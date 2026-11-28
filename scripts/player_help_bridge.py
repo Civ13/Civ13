@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '4a5da7edac067911632f9198dc2c7407fcb68af5'
+WIKI_REVIEWED_REVISION = '4e9a6b005ae3bfb9d051d12e27164603dcdb65b7'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('8e75f80b9be4f692c33889ff538e1bc715851b0e595242e0ec53d6187a36432e', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('fb56f2f26a6d654a671e73447354e8d46b5397bd967a6c7421f50b4fd8151d0b', 'character skills traits languages'),
@@ -182,7 +182,7 @@ WIKI_REVIEWED_GUIDES = {
     'Food_Decay_Times.md': ('f5c43032ed26fac5c67b066093ee584f00a3bf0046a459c063bcf483cda44e22', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
     'Miscellaneous_Crafting.md': ('08922491507f68fb51cac95f2eef84e3cf5ded0edfb9a9fabdd70843a4f47176', 'miscellaneous crafting misc items dress dresses dressmaking tailoring tailor tailored sew sewing pattern patterns design clothes shirt gown cloak sleeves collar dye dyes wool linen fabric book hat hats headwear beret veil gloves boots shoes belt sash backpack satchel quiver bandolier restyle alteration alter candle candles'),
     'maps/The_Americas.md': ('8f926f8eb3d365684968b7e32d7c5de5322d30ad85e166fa7315d5a6db401e5a', 'americas america north south isthmus mainland persistent map world hills tamping grading rammer'),
-    'regions/Regions.md': ('bfd6704a336cad7458062de572ccabf9f7f3630e9fd82018b4d173913d56f343', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
+    'regions/Regions.md': ('3ee2dd6edf494400855fbe6e480b41e51e08bbcd6bb6a4b1bf0ab71af298ad21', 'regions region lands land worlds world europe africa asia oceania greenland antarctica continents travel climate peoples'),
     'maps/Gaia.md': ('2e973629f07a33edbbad6695d26e01faa9a4e33120763bfd91701ea412349769', 'gaia map world underground'),
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),

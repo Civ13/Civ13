@@ -13,7 +13,7 @@ GATE = (PERSISTENCE / "region_gateway.dm").read_text()
 RELAY = (PERSISTENCE / "region_relay.dm").read_text()
 LOBBY = (ROOT / "code/game/mob/new_player/lobby_image.dm").read_text()
 DME = (ROOT / "civ13.dme").read_text()
-SPOTS = {"painting": (2, 10, 5, 13), "overview": (8, 10, 13, 13), "characters": (1, 6, 3, 8),
+SPOTS = {"painting": (7, 13, 7, 13), "overview": (7, 9, 12, 11), "characters": (1, 6, 3, 8),
          "wake": (6, 0, 8, 1)}
 REST = (PERSISTENCE / "character_rest.dm").read_text()
 BED = (PERSISTENCE / "bed_return.dm").read_text()
@@ -113,10 +113,10 @@ class CartographersRoom(unittest.TestCase):
         self.assertIn('shared_records.add(account, "character_rest"', note)
         self.assertIn("== resting", note)  # only a change is written
 
-    def test_painting_is_a_valid_gallery_canvas(self):
+    def test_painting_is_a_valid_wall_canvas(self):
         packed = "".join(re.findall(r'packed \+?= "([0-9a-f~.]*)"', PAINTING))
         found = re.search(r'return list\((\d+), (\d+), "([^"]+)", packed\)', PAINTING)
-        self.assertEqual(("128", "128"), found.groups()[:2])
+        self.assertEqual(("64", "64"), found.groups()[:2])
         palette = found[3].split(",")
         self.assertLessEqual(len(palette), 16)
         self.assertTrue(all(re.fullmatch(r"#[0-9a-f]{6}", c, re.I) for c in palette))
@@ -131,7 +131,7 @@ class CartographersRoom(unittest.TestCase):
                 i = end + 1
             plain.append(c * run)
         plain = "".join(plain)
-        self.assertEqual(128 * 128, len(plain))
+        self.assertEqual(64 * 64, len(plain))
         self.assertLess(max(int(c, 16) for c in plain), len(palette))
         show = proc(ROOM, "/proc/region_gateway_room_painting()")
         self.assertLess(show.index("painting = new"), show.index("painting.finished = TRUE"))

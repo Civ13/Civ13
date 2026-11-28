@@ -136,7 +136,7 @@ var/global/gateway_probe_runtime_error = FALSE
 	bridge.next_answer = null
 	gateway_probe_check("room/silent_directory_goes_on", !region_gateway_room_stop("somebody", 1))
 	var/obj/item/canvas/room_painting = region_gateway_room_painting()
-	gateway_probe_check("room/painting_is_a_full_canvas", room_painting.finished && !(room_painting in painting_registry) && length(painting_unpack(room_painting.paint_data, 128 * 128)) == 128 * 128 && length(painting_palette_list(room_painting.palette)) <= 16)
+	gateway_probe_check("room/painting_is_a_full_canvas", room_painting.finished && !(room_painting in painting_registry) && length(painting_unpack(room_painting.paint_data, 64 * 64)) == 64 * 64 && length(painting_palette_list(room_painting.palette)) <= 16)
 	var/room_page = region_gateway_room_page("byond://?gateway_room=overview", "", "Guests have no characters.", "byond://?gateway_room=wake", "")
 	gateway_probe_check("room/page_cards", findtext(room_page, "World Overview") && findtext(room_page, "Guests have no characters.") && !findtext(room_page, "gateway_room=characters") && findtext(room_page, "gateway_room=wake"))
 

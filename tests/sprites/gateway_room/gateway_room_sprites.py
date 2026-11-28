@@ -6,21 +6,26 @@ icons/lobby/gateway_room_wide.dmi (672x480, 21x15 tiles: the same room with
 the identical 15x15 core centred and three more tiles on each side). States:
 
   lobby           the still room
-  hover_atlas     soft outline round the wall atlas
+  hover_atlas     soft outline round the chart table
   hover_desk      soft outline round the desk
   hover_door      soft outline round the door
-  hover_painting  soft outline round the painting's frame
+  hover_painting  soft outline round the painting
+
+Nothing straddles wall and floor: the back wall is the one row of brick, the
+painting hangs wholly on it, and the atlas is a chart lying on a table that
+stands wholly on the floor.
 
 It also writes code/modules/persistence/region_gateway_room_painting.dm: the
-painting of Gaia's volcano as canvas data (128x128, 16 colours, packed as
-painting_pack() in code/modules/paintings/painting_codec.dm packs it). The
-room shows exactly those pixels, one to one.
+painting of Gaia's volcano as ordinary wall-canvas data (64x64, 16 colours,
+packed as painting_pack() in code/modules/paintings/painting_codec.dm packs
+it). The room shows it as the game shows a hung /obj/item/canvas: shrunk to
+32x32 the way painting_shrink() shrinks it, under the "frame_wall" frame.
 
 Hotspots, in tiles counted from the bottom-left tile of the 480 picture
 (the wide picture adds 3 to x):
 
-  painting  x 2..5,  y 10..13  (its frame reaches 4 pixels further out)
-  atlas     x 8..13, y 10..13
+  painting  x 7,     y 13      (one wall tile)
+  atlas     x 7..12, y 9..11   (the chart table)
   desk      x 1..3,  y 6..8
   door      x 6..8,  y 0..1
 
@@ -28,23 +33,23 @@ Everything is composed from existing Civ13 art with Pillow; nothing is random,
 so a rerun writes the same pictures. Sources (file: states):
 
   icons/lobby/gaia_volcano.dmi: lobby (the painting: its middle 384x384
-      shrunk to 128x128 and reduced to 16 colours)
-  icons/obj/paintings_gallery.dmi: gallery (the gilded frame, nine-sliced)
+      shrunk to 64x64 and reduced to 16 colours)
+  icons/obj/paintings.dmi: frame_wall (the painting's frame)
   icons/turf/walls.dmi: b_stone_wall (outer wall), new_brick12 (back wall),
       stone_brick (door jambs)
   icons/turf/flooring/wood.dmi: wood (floor)
   icons/turf/flooring/carpet.dmi: turcarpet (carpet)
-  icons/obj/windows.dmi: old_window2 (colours of the atlas's wooden frame)
-  icons/obj/structures.dmi: woodtable (desk, nine-sliced), globe,
-      potted_plant (dirs 0 and 4)
+  icons/obj/structures.dmi: woodtable (desk and chart table, nine-sliced),
+      globe, potted_plant (dirs 0 and 4)
   icons/obj/library.dmi: book-5, book-3, book-0, books-4 (bookcases), book1,
-      scroll1
+      scroll1, scrolls4 (the quill and ink on the chart table)
+  icons/obj/lighting.dmi: torch-on (the wall torches)
   icons/obj/candle.dmi: candle2_lit
   icons/obj/scholar_tools.dmi: drafting_set
   icons/obj/flora/filled_plantpots.dmi: plant-05h, plant-05e
   icons/obj/doors/material_doors.dmi: wood (the door, tinted and doubled)
 
-The atlas chart is scripted pixel drawing from the LAND rows below, which
+The chart is scripted pixel drawing from the LAND rows below, which
 trace the schematic of docs/prototypes/persistence-lobby/world-overview.png.
 
   python3 tests/sprites/gateway_room/gateway_room_sprites.py                  write the sheets and the .dm
@@ -60,16 +65,16 @@ from PIL.PngImagePlugin import PngInfo
 ROOT = Path(__file__).resolve().parents[3]
 T = 32
 ROWS = 15
-FRAME = 4  # frame thickness of painting and atlas, pixels
-VOLCANO_CROP = (48, 48, 432, 432)  # the crater and its glow: a third of this is the canvas
-CANVAS = 128  # the painting's side: a gallery canvas, one pixel per pixel
+VOLCANO_CROP = (48, 48, 432, 432)  # the crater and its glow: a sixth of this is the canvas
+CANVAS = 64  # the painting's side: /obj/item/canvas canvas_w and canvas_h
+ART = 32  # its side on the wall: /obj/item/canvas art_w and art_h
 PAINTING_DM = ROOT / 'code/modules/persistence/region_gateway_room_painting.dm'
 LITERAL = 1900  # characters of packed pixels per DM string literal
 HOVERS = ('hover_atlas', 'hover_desk', 'hover_door', 'hover_painting')
 
 # Hotspots in core tiles: x1, y1, x2, y2 from the bottom-left tile, inclusive.
-PAINTING = (2, 10, 5, 13)
-ATLAS = (8, 10, 13, 13)
+PAINTING = (7, 13, 7, 13)
+ATLAS = (7, 9, 12, 11)
 DESK = (1, 6, 3, 8)
 DOOR = (6, 0, 8, 1)
 
@@ -110,6 +115,8 @@ LAND_FILL = (84, 108, 78)
 LAND_EDGE = (136, 158, 118)
 GAIA_FILL = (201, 162, 92)
 GAIA_EDGE = (255, 217, 133)
+PAPER = (214, 196, 150)
+PAPER_EDGE = (150, 128, 88)
 GLOW = (255, 222, 150)
 
 
@@ -159,21 +166,8 @@ def nine_slice(src, box, size, left, top, right, bottom):
 	return out
 
 
-def frame_profile(get):
-	"""The window frame's colours from its outer edge inward."""
-	window = get('icons/obj/windows.dmi')('old_window2')
-	return [window.getpixel((x, 16))[:3] + (255,) for x in range(FRAME)]
-
-
-def draw_frame(layer, box, profile):
-	draw = ImageDraw.Draw(layer)
-	left, top, right, bottom = box
-	for step, colour in enumerate(profile):
-		draw.rectangle((left + step, top + step, right - 1 - step, bottom - 1 - step), outline=colour)
-
-
 def chart(size):
-	"""The wall atlas's chart: a gridded sea, the lands, Gaia picked out in gold."""
+	"""The atlas's chart: a gridded sea, the lands, Gaia picked out in gold."""
 	width, height = size
 	out = Image.new('RGBA', size, SEA + (255,))
 	draw = ImageDraw.Draw(out)
@@ -196,8 +190,8 @@ def chart(size):
 			else:
 				colour = LAND_EDGE if edge else LAND_FILL
 			draw.rectangle((ox + 2 * x, oy + 2 * y, ox + 2 * x + 1, oy + 2 * y + 1), fill=colour)
-	# a compass rose in the empty south-east corner and a plain cartouche line
-	cx, cy = width - 16, height - 16
+	# a compass rose in the empty southern sea
+	cx, cy = width // 2 + 28, height - 12
 	draw.line((cx, cy - 7, cx, cy + 7), fill=LAND_EDGE)
 	draw.line((cx - 7, cy, cx + 7, cy), fill=LAND_EDGE)
 	draw.line((cx - 3, cy - 3, cx + 3, cy + 3), fill=SEA_GRID)
@@ -235,7 +229,7 @@ def drop_shadow(room, sprite, position):
 
 
 def painting():
-	"""Gaia's volcano as a gallery canvas: (palette of 16 rgb, 128x128 list of palette indexes)."""
+	"""Gaia's volcano as a wall canvas: (palette of 16 rgb, 64x64 list of palette indexes)."""
 	source = load('icons/lobby/gaia_volcano.dmi')('lobby').convert('RGB')
 	small = source.crop(VOLCANO_CROP).resize((CANVAS, CANVAS), Image.LANCZOS)
 	reduced = small.quantize(16, method=Image.MEDIANCUT, kmeans=3, dither=Image.FLOYDSTEINBERG)
@@ -251,6 +245,38 @@ def painting_image(palette, pixels):
 	out = Image.new('RGB', (CANVAS, CANVAS))
 	out.putdata([palette[i] for i in pixels])
 	return out
+
+
+def linear(c):
+	v = c / 255
+	return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
+def srgb(v):
+	v = min(max(v, 0.0), 1.0)
+	v = v * 12.92 if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+	return min(max(int(v * 255), 0), 255)
+
+
+def painting_on_wall(palette, pixels):
+	"""The painting as the game hangs it: /proc/painting_shrink to 32x32 (linear-light
+	box average, four bits a channel), then the frame_wall frame over it."""
+	lin = [tuple(linear(c) for c in colour) for colour in palette]
+	out = Image.new('RGBA', (ART, ART))
+	for sy in range(ART):
+		y0 = sy * CANVAS // ART
+		y1 = max(y0 + 1, (sy + 1) * CANVAS // ART)
+		for sx in range(ART):
+			x0 = sx * CANVAS // ART
+			x1 = max(x0 + 1, (sx + 1) * CANVAS // ART)
+			block = [lin[pixels[y * CANVAS + x]] for y in range(y0, y1) for x in range(x0, x1)]
+			out.putpixel((sx, sy), tuple(min((srgb(sum(c[k] for c in block) / len(block)) + 8) // 17, 15) * 17 for k in range(3)) + (255,))
+	out.alpha_composite(load('icons/obj/paintings.dmi')('frame_wall'))
+	return out
+
+
+def trimmed(sprite):
+	return sprite.crop(sprite.getbbox())
 
 
 def painting_pack(pixels):
@@ -271,8 +297,8 @@ def painting_dm(palette, pixels):
 	packed = painting_pack(pixels)
 	lines = [
 		'// The painting on the wall of the cartographer\'s room: Gaia\'s volcano as',
-		'// gallery canvas data, so the room can hang it as a real painting and the',
-		'// lobby picture can show the same pixels. Generated by',
+		'// ordinary 64x64 wall canvas data, so the room can hang it as a real painting',
+		'// and the lobby picture can show it as the game would. Generated by',
 		'// tests/sprites/gateway_room/gateway_room_sprites.py from the "lobby" state',
 		'// of icons/lobby/gaia_volcano.dmi; edit the generator, not this file.',
 		'// Returns list(width, height, palette, pixels packed as painting_pack() packs).',
@@ -295,7 +321,6 @@ def build(columns):
 	structures = load('icons/obj/structures.dmi')
 	library = load('icons/obj/library.dmi')
 	pots = load('icons/obj/flora/filled_plantpots.dmi')
-	profile = frame_profile(load)
 
 	room = Image.new('RGBA', size, (0, 0, 0, 255))
 
@@ -330,26 +355,34 @@ def build(columns):
 
 	hot = {}  # hover name -> opaque mask of the object
 
-	# the painting of the volcano, one canvas pixel per pixel, in the gallery's gilded frame
+	# the painting of the volcano: one tile of the back wall, between two torches
 	art_box = tile_box(PAINTING, shift)
-	room.paste(painting_image(*painting()), art_box[:2])
-	gilt = load('icons/obj/paintings_gallery.dmi')('gallery')
-	framed = (art_box[0] - FRAME, art_box[1] - FRAME, art_box[2] + FRAME, art_box[3] + FRAME)
-	gilt = nine_slice(gilt, gilt.getbbox(), (framed[2] - framed[0], framed[3] - framed[1]), 8, 8, 8, 8)
-	frame_shadow = Image.new('RGBA', size, (0, 0, 0, 0))
-	ImageDraw.Draw(frame_shadow).rectangle((framed[0] + 2, framed[1] + 3, framed[2] + 1, framed[3] + 2), fill=(0, 0, 0, 80))
-	ImageDraw.Draw(frame_shadow).rectangle((art_box[0], art_box[1], art_box[2] - 1, art_box[3] - 1), fill=(0, 0, 0, 0))
-	room.alpha_composite(frame_shadow)
-	room.alpha_composite(gilt, framed[:2])
+	room.alpha_composite(painting_on_wall(*painting()), art_box[:2])
 	hot['painting'] = Image.new('L', size, 0)
-	ImageDraw.Draw(hot['painting']).rectangle((framed[0], framed[1], framed[2] - 1, framed[3] - 1), fill=255)
+	ImageDraw.Draw(hot['painting']).rectangle((art_box[0], art_box[1], art_box[2] - 1, art_box[3] - 1), fill=255)
+	torch = load('icons/obj/lighting.dmi')('torch-on')
+	for tx in (PAINTING[0] - 2, PAINTING[0] + 2):
+		drop_shadow(room, torch, at(tx + shift, PAINTING[1]))
 
-	# wall atlas
+	# the atlas: a chart table on the floor, the chart lying on it under quill and candle
+	atlas_layer = Image.new('RGBA', size, (0, 0, 0, 0))
 	atlas_box = tile_box(ATLAS, shift)
-	room.paste(chart((atlas_box[2] - atlas_box[0] - 2 * FRAME, atlas_box[3] - atlas_box[1] - 2 * FRAME)), (atlas_box[0] + FRAME, atlas_box[1] + FRAME))
-	draw_frame(room, atlas_box, profile)
-	hot['atlas'] = Image.new('L', size, 0)
-	ImageDraw.Draw(hot['atlas']).rectangle((atlas_box[0], atlas_box[1], atlas_box[2] - 1, atlas_box[3] - 1), fill=255)
+	table = structures('woodtable')
+	table = nine_slice(table, table.getbbox(), (atlas_box[2] - atlas_box[0] - 4, atlas_box[3] - atlas_box[1] - 10), 8, 8, 8, 12)
+	top = (atlas_box[0] + 2, atlas_box[1] + 8)
+	atlas_layer.alpha_composite(table, top)
+	sheet = chart((2 * len(LAND[0]) + 4, 2 * len(LAND) + 4))
+	paper = (top[0] + (table.width - sheet.width) // 2 - 2, top[1] + 4)
+	paper_draw = ImageDraw.Draw(atlas_layer)
+	paper_draw.rectangle((paper[0] + 1, paper[1] + 2, paper[0] + sheet.width + 4, paper[1] + sheet.height + 5), fill=(0, 0, 0, 70))
+	paper_draw.rectangle((paper[0], paper[1], paper[0] + sheet.width + 3, paper[1] + sheet.height + 3), fill=PAPER + (255,), outline=PAPER_EDGE + (255,))
+	atlas_layer.alpha_composite(sheet, (paper[0] + 2, paper[1] + 2))
+	quill = trimmed(library('scrolls4'))
+	atlas_layer.alpha_composite(quill, (paper[0] - 2, paper[1] + sheet.height + 6 - quill.height))
+	candle = trimmed(load('icons/obj/candle.dmi')('candle2_lit'))
+	atlas_layer.alpha_composite(candle, (paper[0] + sheet.width + 2 - candle.width, paper[1] - 6))
+	hot['atlas'] = atlas_layer.split()[3].point(lambda a: 255 if a else 0)
+	drop_shadow(room, atlas_layer, (0, 0))
 
 	# desk: bookcases and a globe behind, the table with book, chart and candle
 	desk_layer = Image.new('RGBA', size, (0, 0, 0, 0))
@@ -373,13 +406,14 @@ def build(columns):
 		(library('book-3'), 13, 8), (library('book-5'), 13, 7),
 		(library('books-4'), 1, 2), (library('book-0'), 1, 1),
 		(library('book-3'), 12, 1), (library('book-5'), 13, 1),
-		(pots('plant-05h'), 1, 4), (pots('plant-05e'), 13, 3),
-		(library('books-4'), 1, 12), (library('book-3'), 6, 12), (structures('potted_plant', 0), 7, 12), (structures('potted_plant', 4), 13, 5),
+		(pots('plant-05h'), 1, 4), (pots('plant-05e'), 13, 3), (structures('potted_plant', 4), 13, 5),
+		# the back wall's shelves stand on the floor's top row, clear below the painting
+		(library('books-4'), 1, 12), (library('book-5'), 2, 12), (library('book-3'), 3, 12), (structures('potted_plant', 0), 4, 12),
+		(library('book-3'), 5, 12), (library('books-4'), 6, 12), (library('book-5'), 8, 12), (library('book-3'), 9, 12),
+		(library('book-0'), 10, 12), (library('books-4'), 11, 12), (library('book-5'), 12, 12), (structures('potted_plant', 4), 13, 12),
 	]
 	for sprite, tx, ty in plain:
 		drop_shadow(room, sprite, at(tx + shift, ty))
-	# shadows may not touch the canvas: it shows the painting's own pixels only
-	room.paste(painting_image(*painting()), art_box[:2])
 	# the wide room carries the back wall's shelves on into the extra tiles
 	if shift:
 		for step in range(shift):
@@ -439,11 +473,11 @@ def sheet_for(columns):
 
 
 def preview(path, parts):
-	"""Both rooms and each hover state at 2x, and the painting alone at 3x."""
+	"""Both rooms and each hover state at 2x, the 64x64 painting at 4x and as hung at 8x."""
 	(room, hovers), (wide_room, _wide_hovers) = parts
 	gap = 16
 	rooms = [room.convert('RGB'), wide_room.convert('RGB')]
-	crops = [painting_image(*painting()).resize((CANVAS * 3, CANVAS * 3), Image.NEAREST)]
+	crops = [painting_image(*painting()).resize((CANVAS * 4, CANVAS * 4), Image.NEAREST), painting_on_wall(*painting()).convert('RGB').resize((ART * 8, ART * 8), Image.NEAREST)]
 	for name, rect in (('painting', PAINTING), ('atlas', ATLAS), ('desk', DESK), ('door', DOOR)):
 		box = tile_box(rect, 0)
 		box = (max(0, box[0] - T), max(0, box[1] - T), min(room.width, box[2] + T), min(room.height, box[3] + T))
