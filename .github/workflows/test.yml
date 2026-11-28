@@ -3186,7 +3186,11 @@ jobs:
       - name: Run the full save/load constructor sweep
         timeout-minutes: 20
         shell: bash
+        # Keep the uninterrupted shared-state sweep on master; ordinary
+        # public PRs get the fastest validated parallel layout.
+        env:
+          SWEEP_SHARDS: ${{ github.event_name == 'pull_request' && '3' || '1' }}
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 -B -m unittest discover -s tests/load_construction -p 'test_*.py'
-          /usr/bin/python3 tests/load_construction/run.py --byond-bin "$PWD/BYOND/byond/bin"
+          /usr/bin/python3 tests/load_construction/run.py --byond-bin "$PWD/BYOND/byond/bin" --shards "$SWEEP_SHARDS"

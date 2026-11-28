@@ -32,8 +32,9 @@ build-job fallback instead, never both. Every complete run compares the ordered
 roster from the compiled game against its constructor results.
 
 Use `--shards 2` or `--shards 3` to sweep disjoint ranges with isolated daemons
-from the same compile. The ordinary sweep stays serial while its faster
-replacement is validated. To compare layouts, dispatch **CI** with
+from the same compile. Ordinary public PRs use three daemons. Master pushes,
+extensive runs, and private/fork fallback keep the single, uninterrupted
+shared-state sweep. To compare layouts, dispatch **CI** with
 `load_construction_benchmark` enabled, a full comparison-base SHA, and the
 candidate branch. This runs all three layouts on one standard hosted runner
 and retains timing and coverage evidence. Every layout must complete each
