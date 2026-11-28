@@ -1,0 +1,60 @@
+# Dependabot cannot follow the checked-in rust_g.dll, so this checks the
+# tgstation/rust-g releases weekly and opens a pull request that moves the pin
+# (tools/rust_g/version.json): rust_g.dll, code/__defines/_rust_g.dm and the
+# librust_g.so the Linux native runners download. See scripts/update_rust_g.py.
+# Opening the pull request needs "Allow GitHub Actions to create and approve
+# pull requests" in the repository's Actions settings. Pull requests opened
+# with GITHUB_TOKEN do not start other workflows: run the local checks
+# (compile, preflight) before merging.
+name: rust-g update
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: rust-g-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for a newer rust-g release
+        id: latest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I -B scripts/update_rust_g.py --check
+          result=$(python3 -I -B scripts/update_rust_g.py --latest)
+          echo "$result"
+          echo "tag=$(echo "$result" | python3 -c 'import json,sys; print(json.load(sys.stdin)["latest"])')" >> "$GITHUB_OUTPUT"
+          echo "newer=$(echo "$result" | python3 -c 'import json,sys; print(str(json.load(sys.stdin)["newer"]).lower())')" >> "$GITHUB_OUTPUT"
+      - name: Open the update pull request
+        if: steps.latest.outputs.newer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          branch="automation/rust-g-$TAG"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "$branch already exists"; exit 0
+          fi
+          python3 -I -B scripts/update_rust_g.py --apply "$TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add rust_g.dll code/__defines/_rust_g.dm tools/rust_g/version.json .github/workflows tests docs tools
+          git commit -m "Update rust-g to $TAG"
+          git push origin "$branch"
+          gh pr create --base master --head "$branch" --title "Update rust-g to $TAG" --body "$(printf '%s\n\n%s\n\n%s\n' \
+            "Moves rust_g.dll (32-bit Windows), code/__defines/_rust_g.dm and the Linux runners' librust_g.so to tgstation/rust-g $TAG: https://github.com/tgstation/rust-g/releases/tag/$TAG" \
+            "Before merging: review the release notes for changed bindings, compile civ13.dme, run python3 scripts/agent_preflight.py all, and a rust_g native runner such as tests/region_relay/native_probe.py. This pull request was opened with GITHUB_TOKEN, so CI does not start on its own." \
+            "Changelog:")"

@@ -61,8 +61,8 @@ jobs:
           persist-credentials: false
       - name: Install the pinned BYOND
         run: bash scripts/cloud_byond_setup.sh
-      - name: Fetch rust-g 3.0.0 (the pilot checks its SHA-256)
-        run: curl -sSLf --retry 3 -o "$RUNNER_TEMP/librust_g.so" https://github.com/tgstation/rust-g/releases/download/3.0.0/librust_g.so
+      - name: Fetch rust-g 7.1.0 (the pilot checks its SHA-256)
+        run: curl -sSLf --retry 3 -o "$RUNNER_TEMP/librust_g.so" https://github.com/tgstation/rust-g/releases/download/7.1.0/librust_g.so
       - name: Two-region pilot
         env:
           PILOT_SECONDS: ${{ inputs.seconds }}

@@ -1571,13 +1571,15 @@ class BaselinePolicyTests(unittest.TestCase):
                      'code/game/mob/living/carbon/human/say.dm',
                      'code/game/mob/living/carbon/human/whisper.dm',
                      'tests/dictionary_era/prepare.py', 'tests/dictionary_era/probe.dm',
-                     'tests/dictionary_era/corpus.json', 'code/__defines/_rust_g.dm'):
+                     'tests/dictionary_era/corpus.json'):
             with self.subTest(path=path):
                 self.assertEqual(self.selected([path]),
                                  {'policy', 'bootstrap', 'progress', 'movement_save_inventory', 'dismantle_refunds', 'dictionary'})
                 self.assertEqual(ci.impact([path])['fallback_reasons'], [])
         registered = ci.SUITES['dictionary']['files']
         self.assertFalse(any(path.endswith(('probe.dm', 'prepare.py')) for path in registered))
+        self.assertEqual(self.selected(['code/__defines/_rust_g.dm']),
+                         {'policy', 'bootstrap', 'progress', 'movement_save_inventory', 'dismantle_refunds', 'dictionary', 'rust_g_pin'})
 
     def test_unknown_dependencies_and_failed_comparisons_are_visible_and_bounded(self):
         for paths, comparison in ((['requirements.txt'], 'available'),
