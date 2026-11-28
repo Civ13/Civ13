@@ -84,6 +84,10 @@ var/building_compiled_maxz = 0
 	if (below && stairs_soft_descent(A, below))
 		return
 	if (below)
+		if (ishuman(A))
+			var/mob/living/human/H = A
+			H.fall_to_lower_level(below)
+			return
 		A.forceMove(below)
 		// A falling item hits whoever it lands on (castle_pour.dm).
 		if (isitem(A) && A.loc == below)
@@ -93,12 +97,6 @@ var/building_compiled_maxz = 0
 				fallen.landed_from_fall(below)
 		if (isliving(A))
 			to_chat(A, SPAN_WARNING("The floor gives way beneath you!"))
-		if (ishuman(A))
-			var/mob/living/human/H = A
-			H.Stun(6)
-			for (var/part in list("head", "chest", "l_leg", "r_leg", "l_arm", "r_arm"))
-				H.apply_damage(rand(0, 25), BRUTE, part)
-			H.updatehealth()
 
 /atom/proc/building_support_tier()
 	return 0

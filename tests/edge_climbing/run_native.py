@@ -15,7 +15,26 @@ ROOT = Path(__file__).resolve().parents[2]
 WANTED = ['civ13.dme', 'code', 'icons', 'sound', 'UI', 'interface', 'config', 'tests/edge_climbing']
 
 
+# The map-free fixture does not preload resources named by the real .dmm.
+# DreamMaker then needs exact literal casing on case-sensitive filesystems.
+RESOURCE_CASE = {
+    'icons/mob/Human_face.dmi': 'icons/mob/human_face.dmi',
+    'icons/obj/machines/coinsmelter.dmi': 'icons/obj/machines/Coinsmelter.dmi',
+    'sound/effects/explosion1.ogg': 'sound/effects/Explosion1.ogg',
+    'sound/items/deconstruct.ogg': 'sound/items/Deconstruct.ogg',
+    'sound/items/ratchet.ogg': 'sound/items/Ratchet.ogg',
+    'sound/weapons/genhit.ogg': 'sound/weapons/Genhit.ogg',
+    'sound/weapons/guns/fire/minimi.ogg': 'sound/weapons/guns/fire/Minimi.ogg',
+    'sound/weapons/guns/fire/Thompson.ogg': 'sound/weapons/guns/fire/thompson.ogg',
+    'sound/weapons/guns/interact/garandload.ogg': 'sound/weapons/guns/interact/GarandLoad.ogg',
+}
+
+
 def isolate(stage):
+    for literal, tracked in RESOURCE_CASE.items():
+        alias = stage / literal
+        if not alias.exists():
+            shutil.copyfile(stage / tracked, alias)
     world = stage / 'code/world.dm'
     text = world.read_text(encoding='utf-8')
     start = text.index('/world/New()')
@@ -58,7 +77,7 @@ def main():
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):
             print(compiled.stdout[-4000:], compiled.stderr[-4000:])
             return 1
-        subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible'],
+        subprocess.run([str(args.byond_bin / 'DreamDaemon'), 'civ13.dmb', '-trusted', '-invisible', '-ip', '127.0.0.1', '-nowebclient'],
                        cwd=work, capture_output=True, timeout=300)
         result = (work / 'result.txt').read_text(encoding='utf-8').strip() if (work / 'result.txt').exists() else 'FAIL no result'
         receipt = json.loads((work / 'receipt.json').read_text(encoding='utf-8')) if (work / 'receipt.json').exists() else {}
