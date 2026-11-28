@@ -242,7 +242,8 @@ class PracticeRoomSourceTests(unittest.TestCase):
         board = read('code/modules/1713/practice_workshop.dm').split(
             '/obj/structure/practice_lesson_board/attack_hand', 1)[1].split(
             '/obj/structure/slipway/practice', 1)[0]
-        self.assertEqual(ids, set(re.findall(r'= "([a-z_]+)"', board)))
+        # The quarry lesson is board-only: it reads practice-room text, not a live step.
+        self.assertEqual(ids | {'quarry'}, set(re.findall(r'= "([a-z_]+)"', board)))
         self.assertIn('tutorial_step_text(lessons[choice], connection)', board)
         self.assertNotIn('tutorial_done', board)
         self.assertNotIn('tutorial_state', board)
