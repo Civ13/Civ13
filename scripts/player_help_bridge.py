@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '5c4b132856aee3d01abc2ce8bccaa6fdbd49edc8'
+WIKI_REVIEWED_REVISION = '032611b5d2d794ce58a8ddb1526e8b240171d163'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('8e75f80b9be4f692c33889ff538e1bc715851b0e595242e0ec53d6187a36432e', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('fb56f2f26a6d654a671e73447354e8d46b5397bd967a6c7421f50b4fd8151d0b', 'character skills traits languages'),
@@ -134,8 +134,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Fishing.md': ('bf8032bff6af977f89793883b0c4565f2f87f4497d18dee75ea5efe816898375', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('400a08ebe3ef1c15575eeca295586b6e5011509e9d68f4964cbe7aa4e77c9adc', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('d8fa16a65959d1c7f632c782de1129a9c6dfade1614a9e55ebcdd92851e972df', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('d4effd9fef90a9fdf461c05ae9a4bb3e6086b38725b1c86b2e016c4264e5341d', 'medical heal injury wound surgery'),
-    'guides/Guide_to_Treatments.md': ('5f68f9f86a3a93441183a3e12a9e5af3ae857b7d76023235c3564c5af79f0bd8', 'treatment treatments ailment illness cure remedy first aid'),
+    'guides/Guide_to_Medical.md': ('0ca1bcba8c215012535717a1ef8ebde1aa120cd2873501200f715083f5c58f07', 'medical heal injury wound surgery'),
+    'guides/Guide_to_Treatments.md': ('bec602092f9e4d9765447383aa489d6f7fa551c5e2d26a70ee7ec406a4533896', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('56eb8dc09d3219169bc7d82f066113e5f34cc69fb0e9091cf8c20c481a34e37a', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('6b6295a3bb2bf0eb54d559e32a49eb18d512a50bec9366757df81b049e0e8d00', 'radiation radioactive exposure'),
