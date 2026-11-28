@@ -222,7 +222,32 @@ class OilWellBarrelRecovery(unittest.TestCase):
         spring = vm.extract(vm.read('code/modules/1713/oil_fires.dm'), '/obj/structure/oil_spring/proc/flows')
         self.assertLess(spring.index('continent_land_oil_at'), spring.index('if (counter > 0)'))
         offshore = vm.extract(vm.read('code/modules/1713/offshore_rig.dm'), '/obj/structure/oilwell/offshore/has_source')
-        self.assertIn('return richness() > 0', offshore)
+        self.assertIn('!offshore_supported() || !richness()', offshore)
+        self.assertIn('return !F || F.petroleum_remaining > 0', offshore)
+
+    def test_offshore_reports_stops_and_uses_one_accounted_cargo_transfer(self):
+        source = vm.read('code/modules/1713/offshore_rig.dm')
+        pump = vm.extract(source, '/obj/structure/oilwell/offshore/pump_batch')
+        self.assertLess(pump.index('offshore_storm_hold()'), pump.index('offshore_field_reserve(T, TRUE)'))
+        self.assertLess(pump.index('draw_cable_power()'), pump.index('R.add_reagent'))
+        self.assertIn('min(amount, F.petroleum_remaining)', pump)
+        self.assertIn('F.petroleum_remaining - accepted["amount"]', pump)
+        cargo = vm.extract(source, '/obj/structure/oilwell/offshore/proc/offshore_load_cargo')
+        self.assertLess(cargo.index('offshore_cargo_ready(B)'), cargo.index('B.reagents.add_reagent'))
+        self.assertLess(cargo.index('accepted["amount"]'), cargo.index('R.remove_reagent'))
+        readiness = vm.extract(source, '/obj/structure/oilwell/offshore/proc/offshore_cargo_ready')
+        self.assertIn('C.anchored && !C.making_way() && C.ledger.held()', readiness)
+
+    def test_offshore_platform_rechecks_the_shelf_and_anchored_boat(self):
+        source = vm.read('code/modules/1713/offshore_rig.dm')
+        placement = vm.extract(source, '/obj/item/weapon/bridge_span/offshore/span_problem')
+        self.assertIn('!offshore_on_shelf(T) || !offshore_oil_richness(T)', placement)
+        self.assertIn('!offshore_boat_stationary(H)', placement)
+        self.assertIn('persistence_admission_blocked()', placement)
+        builder = vm.extract(vm.read('code/modules/1713/bridges.dm'), '/obj/item/weapon/bridge_span/proc/build_span')
+        wait = builder.index('do_after(user, build_time, T)')
+        self.assertIn('span_problem(T, user)', builder[:wait])
+        self.assertIn('span_problem(T, user)', builder[wait:])
 
     def test_save_hooks_rebuild_only_runtime_link_from_contents(self):
         after = vm.extract(PRODUCTION, '/obj/structure/oilwell/after_load')
