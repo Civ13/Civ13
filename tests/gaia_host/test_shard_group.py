@@ -3513,6 +3513,7 @@ class HandoverTests(unittest.TestCase):
         host.work('auto-handover', accepted['operation'])
         self.assertEqual(host.read_state()['phase'], 'failed')
         self.assertIn('not confirmed empty', host.read_state()['error'])
+        self.assertTrue(host.read_state()['retryable'])
         self.assertFalse(any(action == 'handover_save' for _, action, _ in self.actions))
         self.assertIn(self.LIVE, self.machine.up)
         self.recover_current_build(host)
@@ -3701,6 +3702,49 @@ class HandoverTests(unittest.TestCase):
         self.group['mainland'] = 'deep'
         self.write_group()
         self.assertEqual(host.automatic_start_action(), 'start')
+
+    def test_launcher_manual_handover_after_player_joins_an_automatic_attempt(self):
+        # Same request path as deploy.bat, with the host's real admission and worker
+        # logic running against a staged Gaia and simulated running worlds.
+        import test_wait_group
+        wait_group = test_wait_group.wait_group
+        group, host = self.staged()
+        target = host.staged_revision()
+        previous = host.built_revision()
+        self.group['shutdown_warning_seconds'] = 45
+        self.write_group()
+        query = self.machine.query
+
+        def warning_capable(port, token, action='status', operation=None, session=None, extra=None):
+            answer = query(port, token, action, operation, session, extra)
+            return dict(answer, shutdown_warning=True) if port == self.LIVE and action == 'status' else answer
+
+        self.machine.query = warning_capable
+        auto = host.request('auto-handover')['operation']
+        requested = []
+
+        def run_shard(config, action, region):
+            self.assertEqual(region, 'gaia')
+            if action == 'status':
+                entry = host.status()
+                entry['world']['revision'] = target if host.built_revision() == target else previous
+                if not requested:
+                    host.work('auto-handover', auto)
+                return {'regions': {'gaia': entry}}
+            self.assertEqual(action, 'handover')
+            result = host.request(action)
+            requested.append(result['operation'])
+            host.work(action, result['operation'])
+            return {'accepted': {'gaia': result}}
+
+        with mock.patch.object(wait_group, 'read_deploy_config', return_value=group), \
+                mock.patch.object(wait_group, 'run_shard', side_effect=run_shard), \
+                mock.patch.object(wait_group.time, 'sleep'):
+            self.assertEqual(wait_group.main(['--config', host.config['group_config'],
+                                              '--region', 'gaia', '--apply-mainland']), 0)
+        self.assertEqual(len(requested), 1)
+        self.assertEqual(host.built_revision(), target)
+        self.assertEqual([extra for _, action, extra in self.actions if action == 'handover_save'], [{'warn': '45'}])
 
     def test_handover_warns_players_for_the_group_configs_current_warning(self):
         group, host = self.staged()
