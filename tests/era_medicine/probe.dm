@@ -43,6 +43,7 @@ var/medicine_runtime_error = FALSE
 		medicine_lab_checks()
 		medicine_first_line_checks()
 		medicine_sickroom_checks()
+		medicine_clean_surgery_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -192,3 +193,32 @@ var/medicine_runtime_error = FALSE
 	qdel(P)
 	qdel(own)
 	qdel(other)
+
+/proc/medicine_clean_surgery_checks()
+	var/turf/T = locate(14, 10, 1)
+	var/area/A = get_area(T)
+	var/old_location = A.location
+	A.location = AREA_INSIDE
+	var/obj/structure/table/table = new(T)
+	var/mob/living/human/medicine_probe/patient = new(T)
+	var/mob/living/human/medicine_probe/surgeon = new(locate(15, 10, 1))
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "no clean-room germ cut before Germ Theory")
+	map.ordinal_age = 5
+	medicine_check(surgery_germ_scale(surgeon, patient) < 1, "a clean table indoors cuts surgery germs at 1903")
+	var/obj/effect/decal/cleanable/blood/B = new(locate(13, 10, 1))
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "blood next to the table spoils the clean room")
+	qdel(B)
+	A.location = AREA_OUTSIDE
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "a table in the open is not a clean room")
+	A.location = AREA_INSIDE
+	patient.bodytemperature = T0C + 39
+	medicine_check(findtext(body_temperature_reading(patient), "a high fever"), "the thermometer names a high fever")
+	patient.bodytemperature = T0C + 37
+	medicine_check(findtext(body_temperature_reading(patient), "normal"), "the thermometer reads a normal temperature")
+	map.ordinal_age = 0
+	A.location = old_location
+	qdel(patient)
+	qdel(surgeon)
+	qdel(table)

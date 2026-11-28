@@ -31,6 +31,8 @@ A sick person's blood and raw flesh carry their illness. Blood drawn from someon
 
 Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. A severely ill patient who is kept well watered aches less. Once your society knows Field Surgery, a **sickroom** helps too: a patient with plague, typhus, cholera or malaria resting in a bed indoors, under a roof, with another bed within two tiles, gets a slow course of care that clears the illness in about half an hour, and the body fights at the treated pace meanwhile. Medicine is faster. Walls and closed doors stop flu and plague spreading, so a closed room keeps the sick apart. Being ill does not stop you using **Sleep** in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor's handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See [Treatments by Ailment](Guide_to_Treatments.md) for the full table.
 
+A filled thermometer used on someone on help intent takes their temperature: 37.5 degrees or more is a fever, 38.5 or more a high fever, under 36 is chilled and 35 or less is dangerously cold.
+
 A handbook shows poisoning only by its signs: something harmful still in the stomach, or poison in the blood. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.
 
 ## First-Aid
@@ -375,6 +377,11 @@ wounds completely. Once your society knows Field Surgery, an open container
 holding at least 5 units of wine, beer or spirits, used on a wounded part on
 help intent, rinses its wounds clean the same way. It stings. None of these
 cure an infection that has already set in; that needs an antibiotic.
+
+**Clean operating room:** Once your society knows Germ Theory, a surgeon
+operating indoors on a patient lying on an operating table, bed or table,
+with no blood on or next to it, passes on only a quarter of the germs on
+their hands or gloves. Wash your hands and mop up blood between patients.
 
 ### Advanced
 
