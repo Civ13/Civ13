@@ -3605,6 +3605,9 @@ RECIPE: /material/clay/,unfired porcelain dentures,/obj/item/weapon/clay/porcela
 RECIPE: /material/rubber/,vulcanite dentures,/obj/item/dentures/vulcanite,2,90,0,1,healthcare,0,0,0,8,null
 RECIPE: /material/plastic/,acrylic dentures,/obj/item/dentures/acrylic,2,60,0,1,healthcare,0,0,0,8,null
 
+// Pigeon post.
+RECIPE: /material/wood/soft/,pigeon loft,/obj/structure/pigeon_loft,6,75,1,1,paper & printing,14,0,0,8,null
+
 //**| GENERATED TOOL MATERIAL VARIANTS: edit config/recipe_variants.json, then run scripts/recipe_variants.py --write |**
 RECIPE: /material/copper/,copper hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,copper
 RECIPE: /material/bronze/,bronze hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,bronze
