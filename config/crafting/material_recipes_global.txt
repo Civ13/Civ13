@@ -3603,6 +3603,11 @@ RECIPE: /material/clay/,unfired porcelain dentures,/obj/item/weapon/clay/porcela
 RECIPE: /material/rubber/,vulcanite dentures,/obj/item/dentures/vulcanite,2,90,0,1,healthcare,0,0,0,8,null
 RECIPE: /material/plastic/,acrylic dentures,/obj/item/dentures/acrylic,2,60,0,1,healthcare,0,0,0,8,null
 
+
+// Powered cultivation
+RECIPE: /material/steel/,grow light,/obj/structure/lamp/grow_light,4,40,0,1,electrical,115,0,0,8,null
+RECIPE: /material/steel/,greenhouse climate controller,/obj/structure/lamp/grow_light/climate_controller,8,60,0,1,electrical,115,0,0,8,null
+
 //**| GENERATED TOOL MATERIAL VARIANTS: edit config/recipe_variants.json, then run scripts/recipe_variants.py --write |**
 RECIPE: /material/copper/,copper hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,copper
 RECIPE: /material/bronze/,bronze hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,bronze
@@ -3629,7 +3634,3 @@ RECIPE: /material/bronze/,bronze hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,
 RECIPE: /material/iron/,iron hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,iron
 RECIPE: /material/steel/,steel hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,steel
 //**| END GENERATED TOOL MATERIAL VARIANTS |**
-
-// Powered cultivation
-RECIPE: /material/steel/,grow light,/obj/structure/lamp/grow_light,4,40,0,1,electrical,115,0,0,8,null
-RECIPE: /material/steel/,greenhouse climate controller,/obj/structure/lamp/grow_light/climate_controller,8,60,0,1,electrical,115,0,0,8,null

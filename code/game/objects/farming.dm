@@ -674,7 +674,7 @@
 
 /obj/structure/farming/plant/turnip/examine(mob/user)
 	..(user)
-	to_chat(user, SPAN_NOTICE("Turnips tolerate winter snowstorms, but still need water and an outdoor plot with open sky. Clear snow before ploughing."))
+	to_chat(user, SPAN_NOTICE("Turnips tolerate winter snowstorms, but still need water and either open sky or a lit greenhouse. Clear snow before ploughing."))
 
 /proc/winter_crop_plot_error(turf/T)
 	if (!istype(T, /turf/floor/dirt/ploughed) || !T.is_plowed || T.density)

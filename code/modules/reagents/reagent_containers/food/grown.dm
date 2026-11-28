@@ -160,6 +160,7 @@
 /obj/item/weapon/reagent_containers/food/snacks/grown/mushroom
 	name = "bunch of mushrooms"
 	icon_state = "mushrooms"
+	nutriment_desc = list("mushroom" = 1)
 	satisfaction = 4
 	decay = 30*600
 

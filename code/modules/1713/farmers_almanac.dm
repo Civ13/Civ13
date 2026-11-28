@@ -180,7 +180,7 @@ var/global/list/farmers_almanac_seed_cache = null
 		dat += "</table>"
 		dat += "<p><i>Rain and monsoons water open fields. Blizzards kill crops that are not winter-hardy, and sandstorms destroy crops. Under a roof, crops are sheltered from storms but must be watered by hand. Under a glass roof, crops suited to this land keep growing out of season, at half speed.</i></p>"
 
-	dat += "<h3>Crops for this land</h3>"
+	dat += "<h3>Crops for this land</h3><p>These are the natural growing conditions. Use a grow light in caves, and a greenhouse climate controller to grow crops out of season or outside their usual climate.</p>"
 	if (!farmers_almanac_climate_matters())
 		dat += "<p>This land is forgiving: any crop will grow in any season, as long as it is sown in ploughed soil and kept watered.</p>"
 	else
@@ -203,6 +203,6 @@ var/global/list/farmers_almanac_seed_cache = null
 		if (later.len)
 			dat += "<p><b>Wait for a better season:</b> [jointext(sortList(later), "; ")].</p>"
 		if (unsuited)
-			dat += "<p>[unsuited] other kind[unsuited == 1 ? "" : "s"] of seed will not take root in this climate at all.</p>"
+			dat += "<p>[unsuited] other kind[unsuited == 1 ? "" : "s"] of seed need a different climate or powered greenhouse equipment.</p>"
 	dat += "</body></html>"
 	return dat
