@@ -337,6 +337,11 @@ var/sewer_runtime_error = FALSE
 	sewer_check(QDELETED(pump) && QDELETED(sandstone) && bare && !bare.well_fitting(), "an exposed waterhole cannot keep a lined-well fitting")
 
 
+// These test contributors use the real field-work counters without selecting a
+// client or running the unrelated character startup stack.
+/mob/living/human/civic_well_probe/New()
+	return
+
 // A real pump must conserve drawn water and only reduce fecal contamination.
 /proc/civic_well_trial_check()
 	var/old_age = map.ordinal_age
@@ -364,6 +369,13 @@ var/sewer_runtime_error = FALSE
 	W.radiation = 0
 	W.dirty = FALSE
 	sewer_check(P.draw_into(W, B) == 20 && !B.reagents.get_reagent_amount("cholera") && W.civic_filter_remaining == 30, "clean water does not consume media")
+	var/mob/living/human/civic_well_probe/capped = new(site)
+	var/mob/living/human/civic_well_probe/fresh = new(site)
+	capped.field_work = list("deed:municipal_trial" = 3)
+	// 4 is the well's commissioning-report bit, not its surveyed status.
+	sewer_check(!W.civic_note(capped, 4, "deed:municipal_trial", "municipal_water", 0) && !(W.civic_well_stages & 4), "a capped operator cannot use up the site's report")
+	sewer_check(W.civic_note(fresh, 4, "deed:municipal_trial", "municipal_water", 0) && fresh.field_work_amount("deed:municipal_trial") == 1, "a collaborator can still report the fresh site")
+	sewer_check(!W.civic_note(fresh, 4, "deed:municipal_trial", "municipal_water", 0) && fresh.field_work_amount("deed:municipal_trial") == 1, "the site does not pay twice")
 	map.ordinal_age = old_age
 	qdel(B)
 	qdel(W)
