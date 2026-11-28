@@ -3374,6 +3374,12 @@ SUITES = {
     'shemagh_toggle': {'files': ('tests/shemagh_toggle/test_appearance.py',),
         'paths': ('tests/shemagh_toggle/',), 'shared_paths': (
         'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
+    'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
+        'paths': ('tests/thermal_goggles/',), 'shared_paths': (
+        'code/game/mob/living/carbon/human/update_icons.dm',
+        'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
+        'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
 }
 BASELINE_SHARDS = 3
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
