@@ -107,14 +107,14 @@ class RunnerContracts(unittest.TestCase):
                            'fatal', 'error:', 'warning:', 'BUG:', 'access violation', 'out of memory'):
             with self.subTest(diagnostic=diagnostic), self.assertRaisesRegex(ValueError, 'diagnostic'):
                 runner.compiler_verdict(clean + diagnostic)
-        for log in ('', clean.replace('516.1689', '516.1689'), clean.replace('516.1689', '516.1681'),
+        for log in ('', clean.replace('516.1689', '516.1688'), clean.replace('516.1689', '516.1681'),
                     clean.replace('0 errors', '1 errors')):
             with self.assertRaisesRegex(ValueError, 'banner/result'):
                 runner.compiler_verdict(log)
 
     def test_compiler_version_banner_is_complete_unique_and_exact(self):
         summary = '\nprobe.dmb - 0 errors, 0 warnings\n'
-        for version in ('516.16890', '516.16891', '516.1689', '1516.1689', '516.1681',
+        for version in ('516.16890', '516.16891', '516.1688', '1516.1689', '516.1681',
                         '516.1689.0', '516.1689-beta', '516.1689extra', ''):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'banner/result'):
                 runner.compiler_verdict('DM compiler version ' + version + summary)

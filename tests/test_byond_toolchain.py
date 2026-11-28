@@ -70,7 +70,7 @@ class ByondToolchainTests(unittest.TestCase):
             del value[key]
             with self.subTest(missing=key), self.assertRaises(ValueError):
                 self.read_value(value)
-        for compiler in ('516.1681', '516.1689'):
+        for compiler in ('516.1681', '516.1688'):
             value = deepcopy(self.value)
             value['minimumCompiler'] = compiler
             with self.subTest(compiler=compiler), self.assertRaises(ValueError):
@@ -132,7 +132,7 @@ class ByondToolchainTests(unittest.TestCase):
         for key, value in (('sha256', None), ('sha256', 'A' * 64), ('sha256', '0' * 63),
                            ('bytes', True), ('bytes', 0), ('bytes', pin.MAX_BYTES + 1),
                            ('integritySource', 'BYOND-published authenticated checksum'),
-                           ('integritySource', self.value['integritySource'].replace('2026-10-24', '2026-99-99'))):
+                           ('integritySource', self.value['integritySource'].replace('2026-11-28', '2026-99-99'))):
             metadata = deepcopy(self.value)
             metadata[key] = value
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
@@ -247,8 +247,8 @@ class ByondToolchainTests(unittest.TestCase):
                     **({'repository_release': deepcopy(archive['repositoryRelease'])} if source == 'repository-release' else {}))
 
     def test_reviewed_mirror_url_is_exact_and_original_official_bytes_stay_pinned(self):
-        self.assertEqual(self.value['linux']['sha256'], '16278f318cdeb4b77c57868dd7135032fde717ea6226269d22b2a1a50968e7f9')
-        self.assertEqual(self.value['linux']['bytes'], 4887281)
+        self.assertEqual(self.value['linux']['sha256'], '9f81b251d075ca904f6e83c1ab47f012c3379667dd2e57368a4a52c6ec807e50')
+        self.assertEqual(self.value['linux']['bytes'], 4888053)
         url = self.value['linux']['communityMirrorUrl']
         self.assertEqual(url, 'https://byond-builds.dm-lang.org/516/516.1689_byond_linux.zip')
         for bad in (url.replace('1689', '1681'), url.replace('1689', 'latest'), url+'?x=1', url+'#part',
@@ -283,7 +283,7 @@ class ByondToolchainTests(unittest.TestCase):
         for change in ('version', 'hash', 'platform'):
             metadata = deepcopy(self.value)
             platform = 'linux'
-            if change == 'version': metadata['version'] = '516.1689'
+            if change == 'version': metadata['version'] = '516.1688'
             if change == 'hash': metadata['linux']['sha256'] = '1'*64
             if change == 'platform': platform = 'windows'
             self.assertNotEqual(original, pin.cache_key(metadata, platform))
@@ -428,13 +428,13 @@ class ByondToolchainTests(unittest.TestCase):
     def test_repository_manifest_requires_exact_release_asset_and_archive_identity(self):
         binding = self.value['linux']['repositoryRelease']
         self.assertEqual(binding['repositoryId'], 141349998)
-        self.assertEqual(binding['releaseId'], 423087014)
-        self.assertEqual(binding['assetId'], 673801489)
-        self.assertEqual(binding['tagTarget'], '3f3dd47f614f4659031a793dc590346f5e4de3e6')
+        self.assertEqual(binding['releaseId'], 461932885)
+        self.assertEqual(binding['assetId'], 806359091)
+        self.assertEqual(binding['tagTarget'], '7df00022a1d19330787b14f384abe297043c6f04')
         self.assertEqual(binding['url'], 'https://github.com/Civ13/Civ13/releases/download/'
-                         'byond-toolchain-cache-516.1689-linux-16278f318cde/516.1689_byond_linux.zip')
+                         'byond-toolchain-cache-516.1689-linux-9f81b251d075/516.1689_byond_linux.zip')
         self.assertEqual(binding['redirectUrl'], 'https://release-assets.githubusercontent.com/'
-                         'github-production-release-asset/141349998/2c92a741-bfd1-4b43-8ec3-8c3813669b82')
+                         'github-production-release-asset/141349998/dd83313e-b495-4d5d-b3a3-2e63f1d1c76a')
         for key in binding:
             for bad in (None, True, 'different', float(binding[key]) if type(binding[key]) is int else binding[key]+'?query=bad'):
                 value = deepcopy(self.value)
@@ -445,12 +445,12 @@ class ByondToolchainTests(unittest.TestCase):
             value = deepcopy(self.value)
             release = value['linux']['repositoryRelease']
             if change == 'repo': release['url'] = release['url'].replace('Civ13/Civ13', 'Civ13/Other')
-            if change == 'tag': release['url'] = release['url'].replace('linux-16278f318cde', 'linux-000000000000')
+            if change == 'tag': release['url'] = release['url'].replace('linux-9f81b251d075', 'linux-000000000000')
             if change == 'filename': release['url'] = release['url'].replace('/516.1689_byond', '/516.1681_byond')
             if change == 'hash': value['linux']['sha256'] = '0'*64
             if change == 'size': value['linux']['bytes'] += 1
             if change == 'version':
-                value = json.loads(json.dumps(value).replace('516.1689', '516.1689'))
+                value = json.loads(json.dumps(value).replace('516.1689', '516.1688'))
             if change == 'missing': del release['assetId']
             if change == 'extra': release['token'] = 'not-allowed'
             with self.subTest(change=change), self.assertRaises(ValueError):
@@ -534,10 +534,10 @@ class ByondToolchainTests(unittest.TestCase):
         good = binding['redirectUrl'] + '?signature=offline-sentinel'
         invalid = [None, '', binding['redirectUrl'], good+'#', good+'#fragment', good+'\n', ' '+good,
                    good.replace('https:', 'http:'), good.replace('141349998', '141349999'),
-                   good.replace('2c92a741', '00000000'), good.replace('.com/', '.com:443/'),
+                   good.replace('dd83313e', '00000000'), good.replace('.com/', '.com:443/'),
                    good.replace('release-assets.', 'user@release-assets.'), good.replace('.com/', '.com.evil/'),
                    good.replace('/github-', '//github-'), good.replace('/141349998/', '/141349998/../'),
-                   good.replace('https://', '//'), good.replace('2c92a741', '%32c92a741'), good+'x'*8192]
+                   good.replace('https://', '//'), good.replace('dd83313e', '%64d83313e'), good+'x'*8192]
         for index, target in enumerate(invalid):
             response = Response(b'', binding['url']); response.status = 302
             response.headers = {'Location': target}

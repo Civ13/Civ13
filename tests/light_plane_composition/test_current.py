@@ -127,7 +127,7 @@ class CurrentRunner(unittest.TestCase):
         with patch.object(current.sys, 'platform', 'win32'), patch.object(current.runtime, 'verify_linux') as verify:
             with self.assertRaises(ValueError): current.selected_runtime(args)
             verify.assert_not_called()
-        for version in ('516.1681', '516.1689'):
+        for version in ('516.1681', '516.1688'):
             with patch.object(current.sys, 'platform', 'linux'), \
                  patch.object(current.runtime, 'verify_linux', return_value={'version': version}), self.assertRaises(ValueError):
                 current.selected_runtime(args)
@@ -178,7 +178,7 @@ class CurrentRunner(unittest.TestCase):
 
     def test_exact_combined_compiler_banner_clean_result_and_original_diagnostics_required(self):
         current.validate_compiler(compiler())
-        wrong = [compiler('516.1681'), compiler('516.1689'), compiler(returncode=1),
+        wrong = [compiler('516.1681'), compiler('516.1688'), compiler(returncode=1),
                  compiler(stderr='DM compiler version 516.1689\n'), compiler(stderr='Cannot open file'),
                  SimpleNamespace(returncode=0, stdout=compiler().stdout.replace('0 warnings', '1 warnings'), stderr='')]
         for result in wrong:

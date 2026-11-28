@@ -161,7 +161,7 @@ try {
     Reject(() => LocalStart(localHost, () => @"C:\BYOND-user"), "C BYOND user cache");
     Reject(() => LocalStart(localHost, () => @"D:\BYOND-user", _ => new(999, localHost.Daemon, "5.0.516.1689")), "reused host PID");
     Reject(() => LocalStart(localHost, () => @"D:\BYOND-user", _ => new(456, localHost.Daemon, "5.0.516.1669")), "wrong native host version");
-    foreach (var bad in new[] { "", "516.1689", "5.0.516", "5.0.516.1681", "5.0.516.1689", "5.0.516.1689 extra" }) {
+    foreach (var bad in new[] { "", "516.1689", "5.0.516", "5.0.516.1681", "5.0.516.1688", "5.0.516.1689 extra" }) {
         try {
             LocalStart(localHost, () => @"D:\BYOND-user", _ => new(456, localHost.Daemon, bad));
             throw new Exception("Incompatible local host metadata accepted");
@@ -215,10 +215,10 @@ try {
     transport.Offline = true;
     await RejectAsync(() => Updater.StageLauncher(exeChannel, new Version(1, 0, 0), install, transport), "offline launcher download");
     var officialRequirement = Civ13.Launcher.Program.RequiredByond();
-    Require(officialRequirement.Version == "516.1689" && officialRequirement.Matches(5, 0, 516, 1688) && !officialRequirement.Matches(5, 0, 516, 1681), "BYOND requirement does not match exact game pin");
+    Require(officialRequirement.Version == "516.1689" && officialRequirement.Matches(5, 0, 516, 1689) && !officialRequirement.Matches(5, 0, 516, 1681), "BYOND requirement does not match exact game pin");
     Reject(() => (officialRequirement with { Url = "https://example.com/byond.exe" }).Validate(), "nonofficial BYOND origin");
     Require(officialRequirement.MatchesPeVersion("5.0.516.1689"), "exact PE version rejected");
-    foreach (var bad in new string?[] { null, "", "516.1689", "5.0.516", "5.0.516.1681", "5.0.516.1689", "5.0.516.1689 extra", " 5.0.516.1689", "5.0.516.01688" })
+    foreach (var bad in new string?[] { null, "", "516.1689", "5.0.516", "5.0.516.1681", "5.0.516.1688", "5.0.516.1689 extra", " 5.0.516.1689", "5.0.516.01689" })
         Require(!officialRequirement.MatchesPeVersion(bad), "malformed or different PE metadata accepted");
     foreach (var bad in new[] { "", "516", "516.01688", " 516.1689", "516.1689.1", "65535.1688" })
         Reject(() => (officialRequirement with { Version = bad }).Validate(), "invalid requirement version");
