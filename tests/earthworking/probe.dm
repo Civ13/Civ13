@@ -126,3 +126,33 @@ var/earthworking_runtime_error = FALSE
 	earthworking_check(C.state == 0 && !C.active, "a new charge is empty")
 	var/obj/item/weapon/grenade/blasting_charge/ready/R = new(locate(1, 1, 1))
 	earthworking_check(R.state == 2 && R.name == "blasting charge", "a ready charge has powder and a fuse")
+
+
+	earthworking_bedrock_checks()
+
+/proc/earthworking_bedrock_checks()
+	var/turf/floor/site = locate(9, 4, 1)
+	site = site.ChangeTurf(/turf/floor/dirt)
+	var/height = terrain_height_at(site)
+	var/levels = world.maxz
+	map.underground_compiled_z = site.z
+	map.underground_depth = 2
+	underground_levels_refresh()
+	earthworking_check(!blasting_charge_break_rock(site, 2), "a floor above the depth limit cannot be blasted")
+	map.underground_depth = 1
+	underground_levels_refresh()
+	earthworking_check(!blasting_charge_break_rock(site, 1), "ordinary charges cannot fracture bedrock")
+	persistence_save_in_progress = TRUE
+	earthworking_check(!blasting_charge_break_rock(site, 2), "world saves block bedrock quarrying")
+	persistence_save_in_progress = FALSE
+	earthworking_check(blasting_charge_break_rock(site, 2) == 1, "reinforced blast opens one bottom-floor stock")
+	var/obj/structure/quarry_cluster/Q = locate() in site
+	earthworking_check(Q && Q.stone_left == 20 && !length(Q.rubble_left), "bottom-floor stock is plain stone only")
+	if (!Q)
+		return
+	earthworking_check(!blasting_charge_break_rock(site, 2), "unmined stock blocks a second blast")
+	for (var/i in 1 to 4)
+		earthworking_check(Q.quarry_take_load(), "bottom-floor stone load [i] can be picked")
+	var/obj/item/stack/material/stone/quarried/stone = locate() in site
+	earthworking_check(stone?.amount == 20 && QDELETED(Q), "the last load exhausts the cluster without generating ore")
+	earthworking_check(blasting_charge_break_rock(site, 2) == 1 && locate(site.x, site.y, site.z) == site && world.maxz == levels && terrain_height_at(site) == height, "the floor can be quarried again without new terrain or a level")
