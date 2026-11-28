@@ -308,7 +308,9 @@ var/global/list/charcoal_unabsorbed_toxins = list("cholera", "typhus", "plague",
 /datum/reagent/penicillin/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	if (istype(M, /mob/living/human))
 		var/mob/living/human/HH = M
-		if (HH.disease_type in list("typhus", "plague", "cholera", "flu"))
+		// An antibiotic: it fights bacterial illness, not flu (eased by
+		// fever remedies) or parasites (docs/era-medicine.md).
+		if (HH.disease_type in list("typhus", "plague", "cholera"))
 			HH.receive_disease_treatment(1)
 
 // Slow, renewable early-era gameplay medicine. No real-world efficacy claim.
@@ -330,11 +332,22 @@ var/global/list/charcoal_unabsorbed_toxins = list("cholera", "typhus", "plague",
 	reagent_state = LIQUID
 	color = "#b4b4b4"
 	metabolism = REM * 0.75
+	ingest_met = 0.05 // Drunk slowly: a 10-unit cup holds up a cholera patient for about three minutes.
 	overdose = REAGENTS_OVERDOSE
 	scannable = TRUE
 
 /datum/reagent/saline_glucose/affect_blood(var/mob/living/human/M, var/alien, var/removed)
-    M.add_chemical_effect(CE_BLOODRESTORE, 4 * removed)
+	M.add_chemical_effect(CE_BLOODRESTORE, 4 * removed)
+	if (istype(M))
+		M.receive_supportive_care()
+
+// Drunk, it is oral rehydration: it quenches thirst and holds up a cholera
+// patient as a drip does. Salt, sugar and water are early-epoch supplies.
+/datum/reagent/saline_glucose/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
+	..()
+	if (istype(M))
+		M.water = min(M.max_water, M.water + removed * 15)
+		M.receive_supportive_care()
 
 /datum/reagent/prontosil
 	name = "Prontosil"

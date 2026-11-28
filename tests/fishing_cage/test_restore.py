@@ -12,6 +12,7 @@ adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
 ENTRY = '/turf/floor/Entered'
 EXIT = '/turf/floor/beach/water/Exited'
+GENERATE = '/obj/structure/fishing_cage/proc/generate_fish'
 FINISH = '/obj/structure/fishing_cage/proc/finish_fishing_soak'
 CANCEL = '/obj/structure/fishing_cage/proc/cancel_fishing_soak'
 RESTORE = '/obj/structure/fishing_cage/after_load'
@@ -53,14 +54,22 @@ def project_exit(source):
     return adapter.project(EXIT + '(atom/movable/O, atom/new_loc)\n' + body + '\n', EXIT, 'src,O,new_loc', env)
 
 
-def project_cage_method(source, signature, fields, args):
+def project_cage_method(source, signature, fields, args, **effects):
     name = signature.split('(', 1)[0]
     body = adapter.extract(source, name).replace(WATER, repr(WATER))
     for field in fields:
         body = re.sub(r'(?<![\w.])' + field + r'\b', 'src.' + field, body)
     env = {'QDELETED': lambda value: getattr(value, 'deleted', False),
            'istype': lambda value, kind: kind in getattr(value, 'kinds', ())}
+    env.update(effects)
     return adapter.project(signature + '\n' + body + '\n', name, args, env)
+
+
+def project_generate(source):
+    return project_cage_method(
+        source, GENERATE + '()',
+        ('generating', 'found', 'loc', 'soak_generation', 'finish_fishing_soak'),
+        'src', rand=lambda low, high: low, deferred=lambda delay: True)
 
 
 def project_policy(source):
@@ -71,22 +80,25 @@ def project_policy(source):
 class Cage:
     kinds = {OBJ, CAGE}
 
-    def __init__(self, loc, found=None, restoring=False):
+    def __init__(self, generate_fish, loc, found=None, restoring=False):
+        self.generate = generate_fish
         self.loc, self.found, self.restoring = loc, found, restoring
         self.generating = False
         self.soak_generation = 0
         self.timers = 0
+        self.last_soak = None
         self.icons = 0
 
     def update_icon(self):
         self.icons += 1
 
     def generate_fish(self):
-        if not self.generating:
-            self.soak_generation += 1
-            self.generating = True
-            self.found = None
-            self.timers += 1
+        self.generate(self)
+
+    def finish_fishing_soak(self, site, generation):
+        # Record the deferred callback without completing the soak.
+        self.last_soak = (site, generation)
+        self.timers += 1
 
     def cancel_fishing_soak(self):
         self.soak_generation += 1
@@ -96,8 +108,12 @@ class Cage:
 class CageRestoreTests(unittest.TestCase):
     def setUp(self):
         self.source = SOURCE.read_text(encoding='utf-8')
+        self.generate = project_generate(self.source)
         self.water = SimpleNamespace(kinds={WATER})
         self.land = SimpleNamespace(kinds=set())
+
+    def cage(self, loc, **state):
+        return Cage(self.generate, loc, **state)
 
     def test_runtime_policy_filters_new_and_legacy_timer_state(self):
         policy = project_policy(self.source)
@@ -114,21 +130,23 @@ class CageRestoreTests(unittest.TestCase):
 
     def test_entry_during_both_restore_phases_never_schedules(self):
         for constructing, restoring in ((True, False), (False, True), (True, True)):
-            cage = Cage(self.water, restoring=restoring)
+            cage = self.cage(self.water, restoring=restoring)
             project_entry(self.source, constructing)(self.water, cage)
             self.assertEqual(cage.timers, 0)
         # Each guard independently matters at its corresponding restore phase.
         for guard, constructing, restoring in (
             ('!persistence_saved_atom_construction && ', True, False),
-            ('!FC.restoring && ', False, True),
+            (' && !FC.restoring', False, True),
         ):
-            cage = Cage(self.water, restoring=restoring)
-            project_entry(self.source.replace(guard, '', 1), constructing)(self.water, cage)
+            mutant = self.source.replace(guard, '', 1)
+            self.assertNotEqual(mutant, self.source)
+            cage = self.cage(self.water, restoring=restoring)
+            project_entry(mutant, constructing)(self.water, cage)
             self.assertEqual(cage.timers, 1)
 
     def test_empty_wet_restore_starts_one_timer_and_dry_waits_for_entry(self):
         for loc in (self.water, self.land):
-            cage = Cage(loc, restoring=True)
+            cage = self.cage(loc, restoring=True)
             # A legacy TRUE is discarded by the import policy; after_load also resets it.
             cage.generating = True
             project_restore(self.source)(cage)
@@ -143,7 +161,7 @@ class CageRestoreTests(unittest.TestCase):
 
     def test_stored_catch_survives_restore_and_entry(self):
         for loc in (self.water, self.land):
-            cage = Cage(loc, found='fish type', restoring=True)
+            cage = self.cage(loc, found='fish type', restoring=True)
             cage.generating = True
             project_restore(self.source)(cage)
             cage.restoring = False
@@ -151,6 +169,13 @@ class CageRestoreTests(unittest.TestCase):
             self.assertEqual(cage.found, 'fish type')
             self.assertFalse(cage.generating)
             self.assertEqual(cage.timers, 0)
+
+    def test_saved_catch_guard_negative_control(self):
+        mutant = self.source.replace('if (generating || found ||', 'if (generating ||', 1)
+        self.assertNotEqual(mutant, self.source)
+        cage = Cage(project_generate(mutant), self.water, found='fish type', restoring=True)
+        project_restore(mutant)(cage)
+        self.assertEqual(cage.timers, 1, 'the control must schedule over a saved catch')
 
     def test_old_callback_cannot_finish_or_clear_a_new_soak(self):
         finish = project_cage_method(
@@ -161,24 +186,24 @@ class CageRestoreTests(unittest.TestCase):
             self.source, CANCEL + '()', ('soak_generation', 'generating'), 'src')
         exit_water = project_exit(self.source)
         enter = project_entry(self.source)
-        start = adapter.extract(self.source, CAGE + '/proc/generate_fish')
+        start = adapter.extract(self.source, GENERATE)
         self.assertLess(start.index('soak_generation++'), start.index('spawn(rand(18000,24000))'))
         self.assertIn('finish_fishing_soak(site, generation)', start)
         for destination in (self.water, SimpleNamespace(kinds={WATER}, tile="other")):
             with self.subTest(same_tile=destination is self.water):
-                cage = Cage(self.water)
+                cage = self.cage(self.water)
                 cage.cancel_fishing_soak = lambda: cancel(cage)
                 debits = []
                 cage.pick_catch = lambda tile: debits.append(tile) or 'fish'
                 enter(self.water, cage)
-                first_timer = cage.soak_generation
+                first_site, first_timer = cage.last_soak
                 cage.loc = self.land
                 exit_water(self.water, cage, self.land)
                 self.assertFalse(cage.generating)
                 cage.loc = destination
                 enter(destination, cage)
                 self.assertEqual(cage.timers, 2)
-                finish(cage, self.water, first_timer)
+                finish(cage, first_site, first_timer)
                 self.assertTrue(cage.generating, 'stale callback must not clear the current timer')
                 self.assertIsNone(cage.found)
                 self.assertEqual(debits, [])
@@ -197,7 +222,7 @@ class CageRestoreTests(unittest.TestCase):
             mutant, FINISH + '(turf/site, generation)',
             ('soak_generation', 'generating', 'found', 'loc', 'pick_catch', 'barren_water', 'generate_fish'),
             'src,site,generation')
-        cage = Cage(self.water)
+        cage = self.cage(self.water)
         cage.generate_fish()
         old_timer = cage.soak_generation
         cage.cancel_fishing_soak()
@@ -214,7 +239,7 @@ class CageRestoreTests(unittest.TestCase):
             ('soak_generation', 'generating', 'found', 'loc', 'pick_catch', 'barren_water', 'generate_fish'),
             'src,site,generation')
         for barren in (False, True):
-            cage = Cage(self.water)
+            cage = self.cage(self.water)
             cage.generate_fish()
             cage.pick_catch = lambda tile: None
             cage.barren_water = lambda tile: barren
@@ -240,11 +265,12 @@ class CageRestoreTests(unittest.TestCase):
             elif kind == 'buoy':
                 value = SimpleNamespace(kinds={OBJ, BUOY}, update_icon=lambda: trace.append('icon'))
             else:
-                value = Cage(loc, found=found, restoring=restoring)
+                value = self.cage(loc, found=found, restoring=restoring)
                 value.generating = generating
-                update, generate = value.update_icon, value.generate_fish
+                update, schedule = value.update_icon, value.finish_fishing_soak
                 value.update_icon = lambda: (trace.append('icon'), update())
-                value.generate_fish = lambda: (trace.append('generate'), generate())
+                value.finish_fishing_soak = lambda site, generation: (
+                    trace.append('schedule'), schedule(site, generation))
                 if kind == 'subtype':
                     value.kinds = {OBJ, CAGE, '/obj/structure/fishing_cage/subtype'}
             result = project_entry(source, constructing, lambda: trace.append('parent'), checks)(loc, value)
@@ -263,7 +289,7 @@ class CageRestoreTests(unittest.TestCase):
         self.assertNotEqual(run(mutant, 'cage')[0], run(original, 'cage')[0])
 
     def test_fresh_entry_still_starts_generation(self):
-        cage = Cage(self.water)
+        cage = self.cage(self.water)
         project_entry(self.source)(self.water, cage)
         self.assertEqual(cage.timers, 1)
         self.assertTrue(cage.generating)

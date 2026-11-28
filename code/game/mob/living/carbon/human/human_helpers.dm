@@ -268,6 +268,7 @@
 			inducedSSD = FALSE
 			finish_rested_learning_sleep()
 			divine_rested()
+			character_rest_note(FALSE) // character_rest.dm
 
 // The end of Wake Up after its 30 seconds, for agent characters, which have no
 // client to use the verb (agent_characters.dm "wake"). Mirrors mob_wakeup above.
@@ -288,6 +289,7 @@
 	inducedSSD = FALSE
 	finish_rested_learning_sleep()
 	divine_rested()
+	character_rest_note(FALSE) // character_rest.dm
 	return TRUE
 
 // The picker button is already explicit confirmation. Keep the regular

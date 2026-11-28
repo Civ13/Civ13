@@ -2295,6 +2295,9 @@ class RegionHost(Host):
             if automatic:
                 before = self.world()
                 if not before or before.get('busy') or not before.get('ready') or before.get('clients') != 0:
+                    # Record this as a deferral, not a failed build. The launcher may
+                    # already be waiting to request an explicit handover with players on.
+                    self.record(retryable=True)
                     raise RuntimeError('the world is not confirmed empty and ready; automatic update deferred')
                 if not self.saved_since_last_client():
                     raise RuntimeError('the world has not saved since the last player; automatic update deferred')

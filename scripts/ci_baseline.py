@@ -622,7 +622,8 @@ SUITES = {
         'paths': ('tests/weather_systems/', 'tools/weather/'),
         'shared_paths': ('icons/effects/weather.dmi', 'icons/effects/weather_chunks.dmi',
                          'icons/effects/weather_roof.dmi', 'code/modules/1713/weather.dm',
-                         'code/modules/1713/weather_systems.dm', 'tests/save_movement/source_adapter.py')},
+                         'code/modules/1713/weather_systems.dm', 'code/modules/1713/weather_lightning.dm',
+                         'tests/save_movement/source_adapter.py')},
     'river_flow': {'files': ('tests/river_flow/test_generation.py', 'tests/river_flow/test_flood.py', 'tests/river_flow/test_carryable_guard.py'),
         'paths': ('tests/river_flow/', 'scripts/river_flow.py', 'scripts/river_flood.py', 'scripts/map_coast.py', 'maps/nomads/', 'maps/heights/'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'code/__defines/qdel.dm', 'code/modules/1713/river_flow.dm', 'code/modules/1713/river_flood.dm', 'code/modules/1713/flood_effects.dm', 'code/modules/1713/flood_ground.dm', 'code/modules/1713/flood_hollows.dm',
@@ -2140,6 +2141,15 @@ SUITES = {
         'tests/region_gateway/test_overview.py', 'code/modules/persistence/region_gateway_overview.dm',
         'code/modules/persistence/region_gateway.dm', 'code/modules/persistence/region_relay.dm',
         'code/modules/persistence/world_links.dm', 'tools/world_links/world_links.json')},
+    'gateway_cartographers_room': {'files': ('tests/region_gateway/test_room.py',), 'paths': (
+        'tests/region_gateway/test_room.py', 'code/modules/persistence/region_gateway_room.dm',
+        'code/modules/persistence/region_gateway_room_page.dm',
+        'code/modules/persistence/region_gateway_room_painting.dm', 'code/modules/persistence/character_rest.dm',
+        'icons/lobby/gateway_room.dmi',
+        'icons/lobby/gateway_room_wide.dmi'), 'shared_paths': (
+            'code/modules/persistence/region_gateway.dm', 'code/modules/persistence/region_relay.dm',
+            'code/game/mob/new_player/lobby_image.dm', 'code/modules/persistence/bed_return.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm')},
     'character_slots': {'files': ('tests/character_slots/test_owner_keys.py', 'tests/character_slots/test_switching.py',
         'tests/character_slots/test_structuring.py',
         'tests/character_slots/test_account_summary.py'),
@@ -3377,6 +3387,15 @@ SUITES = {
     'shemagh_toggle': {'files': ('tests/shemagh_toggle/test_appearance.py',),
         'paths': ('tests/shemagh_toggle/',), 'shared_paths': (
         'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
+    'era_medicine': {'files': ('tests/era_medicine/test_era_medicine.py',),
+        'paths': ('tests/era_medicine/', 'code/modules/medicine/', 'scripts/medicine_matrix.py',
+                  'docs/era-medicine.md'),
+        'shared_paths': ('code/modules/1713/doctor_handbook.dm',
+                         'code/game/mob/living/carbon/human/severe_disease.dm',
+                         'code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Medicine.dm',
+                         'code/modules/reagents/Chemistry-Machinery.dm',
+                         'code/modules/research_tree/research_node.dm',
+                         'docs/disease-survival.md')},
 }
 BASELINE_SHARDS = 3
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
