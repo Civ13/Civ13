@@ -3587,6 +3587,9 @@ def run_unit(name, output):
         spec.loader.exec_module(module)
         suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(module))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
+    extra = {}
+    if name == 'forbidden_patterns' and module.REPOSITORY_SCAN_REPORT is not None:
+        extra['lint_report'] = module.REPOSITORY_SCAN_REPORT
     # CI (Linux) still fails on any skip. A Windows developer host may skip
     # tests that need FIFOs, symlink privilege, Bash or Linux BYOND, as long
     # as some tests in the suite still ran.
@@ -3595,7 +3598,7 @@ def run_unit(name, output):
               and len(result.skipped) <= allowed_skips)
     write_json(output, dict(tests=result.testsRun, failures=len(result.failures),
                             errors=len(result.errors), skipped=len(result.skipped),
-                            status='passed' if passed else 'failed'))
+                            status='passed' if passed else 'failed', **extra))
     return 0 if passed else 1
 
 

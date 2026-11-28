@@ -12,6 +12,7 @@ only lower its count. New files and raised counts fail with the offending lines.
 """
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -280,13 +281,64 @@ def write_baseline(hits, path=BASELINE):
     path.write_text(json.dumps(payload, indent=2, sort_keys=False) + '\n', encoding='utf-8')
 
 
+def print_report(violations, lowered, totals):
+    for name, path, allowed, lines in violations:
+        print(f'{name}: {path} has {len(lines)} occurrence(s), baseline allows {allowed}')
+        print('  ' + PATTERNS[name][0])
+        for number, line in lines[:20]:
+            print(f'  {path}:{number}: {line}')
+    if lowered:
+        print(f'{len(lowered)} baseline row(s) can be lowered: run --write to record the improvement')
+    if violations:
+        print(f'{len(violations)} forbidden-pattern violation(s)')
+        return 1
+    print('No new forbidden patterns: ' + ', '.join(f'{name}={total}' for name, total in totals.items()))
+    return 0
+
+
+def read_ci_report(path, head):
+    """Read only the current job's clean exact-head baseline report, if present."""
+    run = os.environ.get('GITHUB_RUN_ID', '')
+    attempt = os.environ.get('GITHUB_RUN_ATTEMPT', '')
+    if not (head and re.fullmatch(r'[0-9a-f]{40}', head) and run.isdecimal() and attempt.isdecimal()):
+        return None
+    try:
+        receipt = json.loads(path.read_text(encoding='utf-8'))
+        if (receipt['schema_version'] != 1 or receipt['kind'] != 'baseline'
+                or receipt['status'] not in ('passed', 'failed')
+                or any(receipt[key] != head for key in ('head', 'observed_head_before', 'observed_head_after'))
+                or receipt['run_id'] != run or receipt['job_attempt'] != attempt
+                or receipt['source_unchanged'] is not True or receipt['tracked_dirty'] is not False
+                or receipt['tracked_dirty_after'] is not False):
+            return None
+        row = receipt['suites']['forbidden_patterns']
+        report = row['counts']['lint_report']
+        if (row['selected'] is True and row['status'] in ('passed', 'failed')
+                and type(report['exit_code']) is int and report['exit_code'] in (0, 1)
+                and (not report['exit_code'] or row['status'] == 'failed')
+                and isinstance(report['text'], str) and report['text'].strip()):
+            return report
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--write', action='store_true', help='rewrite the baseline to the current counts')
     parser.add_argument('--report', action='store_true', help='print totals per pattern and exit')
     parser.add_argument('--root', default=str(ROOT))
     parser.add_argument('--baseline', default=str(BASELINE))
+    parser.add_argument('--ci-receipt', type=Path)
+    parser.add_argument('--ci-head')
     args = parser.parse_args(argv)
+    if args.ci_receipt is not None and not (args.report or args.write) and (
+            Path(args.root) == ROOT and Path(args.baseline) == BASELINE):
+        report = read_ci_report(args.ci_receipt, args.ci_head)
+        if report is not None:
+            print('Reusing the forbidden-pattern scan from the exact-head offline suite.')
+            print(report['text'], end='')
+            return report['exit_code']
     root = Path(args.root)
     hits = scan(root)
     totals = {name: sum(len(lines) for lines in files.values()) for name, files in hits.items()}
@@ -301,18 +353,7 @@ def main(argv=None):
         print(f'Wrote {baseline_path.relative_to(root) if baseline_path.is_relative_to(root) else baseline_path}: '
               + ', '.join(f'{name}={total}' for name, total in totals.items()))
         return 0
-    for name, path, allowed, lines in violations:
-        print(f'{name}: {path} has {len(lines)} occurrence(s), baseline allows {allowed}')
-        print('  ' + PATTERNS[name][0])
-        for number, line in lines[:20]:
-            print(f'  {path}:{number}: {line}')
-    if lowered:
-        print(f'{len(lowered)} baseline row(s) can be lowered: run --write to record the improvement')
-    if violations:
-        print(f'{len(violations)} forbidden-pattern violation(s)')
-        return 1
-    print('No new forbidden patterns: ' + ', '.join(f'{name}={total}' for name, total in totals.items()))
-    return 0
+    return print_report(violations, lowered, totals)
 
 
 if __name__ == '__main__':

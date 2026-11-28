@@ -298,6 +298,11 @@ and counts into one compressed archive, retaining the same evidence with less
 artifact metadata overhead. Each shard is independently bound
 to the selected head/base, run, selection digest and its producer's attempt.
 Missing, failed, duplicate, or dirty shard evidence cannot yield a pass.
+When it selects the forbidden-pattern suite, the baseline retains the actual
+repository scanner report with the test counts. The coordinator reprints that
+report from its clean exact-head, same-run receipt instead of scanning again.
+If no valid report is available, it runs the advisory scan normally. The
+required suite still fails on a ratchet violation.
 The selector, baseline, shards and aggregate use depth-one exact-head checkouts and
 fetch only the exact event comparison commit when needed. The ping and research
 historical negative controls use checked-in, hash-verified source fixtures, so
