@@ -27,7 +27,10 @@ var/global/list/field_activities = list(
 	"butchering" = "animals butchered",
 	"mining" = "ore veins struck while mining",
 	"smelting" = "ore or metal smelted in a bloomery, blast furnace, kiln or tatara",
-	"firing" = "pieces of clay or loads of glass sand fired in an oven")
+	"firing" = "pieces of clay or loads of glass sand fired in an oven",
+	"deed:municipal_survey" = "municipal wells surveyed",
+	"deed:municipal_filter" = "municipal well filters fitted",
+	"deed:municipal_trial" = "municipal well filters tested on foul water")
 
 // experiment id => list(node id, activity, amount needed, share of the node, what to do)
 var/global/list/field_experiments = field_experiments_table()
@@ -92,7 +95,11 @@ var/global/list/field_experiments = field_experiments_table()
 	"combustion_reactions" = list("combustion", "reactions", 6, 0.2, "Run 6 syntheses at a reaction bench"),
 	"combustion_smelting" = list("combustion", "smelting", 60, 0.15, "Smelt 60 ore or metal"),
 	"alloys_smelting" = list("alloys", "smelting", 120, 0.25, "Smelt 120 ore or metal"),
-	"alloys_mining" = list("alloys", "mining", 20, 0.15, "Strike 20 ore veins while mining"))
+	"alloys_mining" = list("alloys", "mining", 20, 0.15, "Strike 20 ore veins while mining"),
+	"municipal_survey" = list("municipal_water", "deed:municipal_survey", 1, 0.1, "Survey a municipal well"),
+	"municipal_filter" = list("municipal_water", "deed:municipal_filter", 1, 0.15, "Fit a municipal filter to a hand-pumped well"),
+	"municipal_trial" = list("municipal_water", "deed:municipal_trial", 1, 0.2, "Draw a full treated batch from a surveyed, fouled well"),
+	"municipal_replicate" = list("municipal_water", "deed:municipal_trial", 3, 0.1, "Complete three trials at separate wells"))
 
 #define FIELD_EXP_NODE 1
 #define FIELD_EXP_ACTIVITY 2
