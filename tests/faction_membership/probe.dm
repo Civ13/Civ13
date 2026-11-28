@@ -8,6 +8,13 @@ var/global/list/probe_failures = list()
 /proc/to_chat(target, message)
 	return
 
+// Activity records and accolades are outside this fixture.
+/datum/probe_activity/proc/node_done(faction, node_id, era)
+	return
+/datum/probe_activity/proc/faction_event(mob/M, kind, faction)
+	return
+var/global/datum/probe_activity/player_activity = new
+
 /mob/living/human
 	var/civilization = "none"
 	var/leader = FALSE
@@ -16,6 +23,7 @@ var/global/list/probe_failures = list()
 	var/title = ""
 	var/real_name = ""
 	var/research_role = null
+	var/persistence_owner_ckey = null
 	var/stat = 0
 	var/title_verbs = TRUE
 

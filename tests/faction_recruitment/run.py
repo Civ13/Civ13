@@ -3,7 +3,7 @@
 Compiles the production faction_recruitment.dm and faction_membership.dm with
 faction_leaving_proc(), is_faction_leader(), faction_is_extant() and
 faction_rename_assoc_key() copied from their files, plus small stubs, into a
-temporary fixture. DreamDaemon runs it with -safe on port 0 (no clients) and
+temporary fixture. DreamDaemon runs it with -trusted on port 0 (no clients) and
 the probe writes result.txt.
 """
 import argparse
@@ -29,6 +29,7 @@ RESEARCH = 'code/modules/research_tree/research_faction.dm'
 RENAME = 'code/game/mob/groups/faction_rename.dm'
 ROSTER = 'code/game/mob/groups/faction_roster.dm'
 COLONY = 'code/game/mob/groups/colony_charter.dm'
+RECLAIM = 'code/modules/persistence/player_reclaim.dm'
 PARTY = 'code/modules/persistence/party_train.dm'
 
 # Each control breaks one rule; the probe must then fail.
@@ -62,6 +63,8 @@ def build(directory, control):
             '/proc/colony_parent_valid(', '/obj/map_metadata/proc/faction_colonies(', '/obj/map_metadata/proc/colony_normalize(',
             '/obj/map_metadata/proc/colony_rename(', '/obj/map_metadata/proc/colony_named_for(')) + '\n' +
             proc_text(read(PARTY, control), '/proc/party_train_valid_party('),
+        'owner_key.dm': '/client/var/tmp/character_slot = 1\n' + '\n'.join(proc_text(read(RECLAIM, control), name) for name in (
+            '/proc/owner_key_slot(', '/proc/owner_key_account(', '/proc/owner_key_for(', '/client/proc/owner_key(')),
     }
     for name, text in parts.items():
         (directory / name).write_text(text, encoding='utf-8')
@@ -85,7 +88,7 @@ def main():
         if compiled.returncode != 0 or ' 0 errors' not in compiled.stdout:
             print(compiled.stdout + compiled.stderr)
             return 2
-        subprocess.run([str(daemon), 'fixture.dmb', '0', '-safe', '-invisible', '-close', '-logself'], cwd=directory, capture_output=True, text=True, timeout=120)
+        subprocess.run([str(daemon), 'fixture.dmb', '0', '-trusted', '-invisible', '-close', '-logself'], cwd=directory, capture_output=True, text=True, timeout=120)
         result = directory / 'result.txt'
         text = result.read_text(encoding='utf-8') if result.exists() else 'FAIL: probe wrote no result\n'
     print(text.strip())

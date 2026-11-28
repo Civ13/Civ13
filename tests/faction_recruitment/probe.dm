@@ -14,6 +14,49 @@ var/global/persistence_load_recovery_required = FALSE
 	return FALSE
 /proc/to_chat(target, message)
 	return
+
+// Activity records and the faction's other records (seal, coin, treasury, land,
+// offices, courts, bills, papers, treaties, provinces) are outside this fixture.
+/datum/probe_activity/proc/faction_event(mob/M, kind, faction)
+	return
+var/global/datum/probe_activity/player_activity = new
+var/global/character_slots_max = 3
+/proc/province_rename_faction(old_name, new_name)
+	return
+/obj/map_metadata/proc/coin_issuer_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/faction_seal_normalize()
+	return
+/obj/map_metadata/proc/faction_seal_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/treasury_normalize()
+	return
+/obj/map_metadata/proc/treasury_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/land_normalize()
+	return
+/obj/map_metadata/proc/land_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/office_normalize()
+	return
+/obj/map_metadata/proc/office_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/justice_normalize()
+	return
+/obj/map_metadata/proc/justice_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/bill_normalize()
+	return
+/obj/map_metadata/proc/bill_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/papers_normalize()
+	return
+/obj/map_metadata/proc/papers_rename(old_name, new_name)
+	return
+/obj/map_metadata/proc/treaty_normalize()
+	return
+/obj/map_metadata/proc/treaty_rename(old_name, new_name)
+	return
 /proc/sanitize(input, max_length = 1024, encode = TRUE)
 	if (!input)
 		return
