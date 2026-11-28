@@ -385,6 +385,7 @@
 			well_cover = old_well.well_cover
 			well_cover_closed = old_well.well_cover_closed
 			well_drain_dir = old_well.well_drain_dir
+			civic_well_surveyed = old_well.civic_well_surveyed
 			civic_well_stages = old_well.civic_well_stages
 			civic_filter_remaining = old_well.civic_filter_remaining
 		S.dug_settle()
@@ -557,6 +558,7 @@
 	// A shallow apron drain leads downhill from the rim; never into the shaft.
 	var/well_drain_dir = 0
 	// Saved with the site, including when the lining is replaced.
+	var/civic_well_surveyed = FALSE
 	var/civic_well_stages = 0
 	var/civic_filter_remaining = 0
 
@@ -685,13 +687,11 @@
 	return civic_well_available() && well_protection_context(H, site, admission) && H.client && H.client.mob == H && !well_bailed_for_cleanup
 
 /obj/structure/sink/well/proc/civic_note(mob/living/human/H, stage, activity, subject, scholarship)
-	if (civic_well_stages & stage)
+	// A collaborator who has already reached the personal cap must not
+	// consume this site's still-unclaimed research report.
+	if ((civic_well_stages & stage) || !note_field_work(H, activity))
 		return FALSE
-	// The site is surveyed even if its inspector has already earned their
-	// personal credit elsewhere. Collaborators can still test this pump.
 	civic_well_stages |= stage
-	if (!note_field_work(H, activity))
-		return FALSE
 	H.gain_scholarship(subject, scholarship)
 	return TRUE
 
@@ -710,6 +710,8 @@
 	var/state = volume <= 0 || heat_dried() ? "dry or empty" : "holding water"
 	var/status = well_cleanup_source() ? "There is a nearby pollution source." : "No immediate runoff or waste source was found."
 	to_chat(H, SPAN_NOTICE("The well is [state]. [status] This survey does not certify the water as safe."))
+	// Inspection is useful even if this character is done earning survey credit.
+	civic_well_surveyed = TRUE
 	civic_note(H, CIVIC_WELL_SURVEY, "deed:municipal_survey", "germ_theory", 1)
 
 // Install or renew the media only on an actual operating hand pump. The
@@ -936,7 +938,7 @@
 	W.update_icon()
 	if (treated > 0 && operator)
 		to_chat(operator, SPAN_NOTICE("The filter reduces fecal fouling in [round(treated, 0.1)] units of the draw. Boil the water before drinking."))
-		if (empty_vessel && treated >= CIVIC_WELL_MIN_TRIAL && treated == amount && (W.civic_well_stages & CIVIC_WELL_SURVEY) && !W.well_cleanup_source())
+		if (empty_vessel && treated >= CIVIC_WELL_MIN_TRIAL && treated == amount && W.civic_well_surveyed && !W.well_cleanup_source())
 			W.civic_note(operator, CIVIC_WELL_TRIAL, "deed:municipal_trial", "municipal_water", 0.5)
 	return amount
 
