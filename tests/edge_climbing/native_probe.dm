@@ -28,6 +28,23 @@
 /mob/living/human/edge_climbing_native/human_subtile_authority(client/owner)
 	return TRUE
 
+/mob/living/human/edge_climbing_native
+	var/probe_impact_count = 0
+	var/probe_fall_levels = 0
+	var/probe_controlled = FALSE
+	var/probe_impact_brute = 0
+
+/mob/living/human/edge_climbing_native/resolve_lower_level_impact(turf/landing, levels, controlled)
+	probe_impact_count++
+	probe_fall_levels = levels
+	probe_controlled = controlled
+	return ..()
+
+/mob/living/human/edge_climbing_native/apply_damage(damage, damagetype, def_zone, blocked, used_weapon, sharp, edge)
+	if (damagetype == BRUTE)
+		probe_impact_brute += damage
+	return ..()
+
 /obj/structure/edge_probe_block
 	density = TRUE
 
@@ -50,6 +67,59 @@ var/list/edge_probe_log = list()
 	H.lastarea = get_area(H)
 	H.set_human_subtile(TRUE)
 	return H
+
+/proc/edge_probe_impact_cases()
+	// Face and take the real traversal action with both hands occupied.
+	var/turf/top = locate(11, 10, 2)
+	var/turf/landing = locate(12, 10, 1)
+	new /obj/covers/wood(top)
+	var/mob/living/human/edge_climbing_native/jumper = edge_probe_human(top)
+	var/mob/living/human/edge_climbing_native/first = edge_probe_human(landing)
+	var/mob/living/human/edge_climbing_native/second = edge_probe_human(landing)
+	jumper.dir = EAST
+	jumper.r_hand = new /obj/item/stack/rods(jumper)
+	jumper.l_hand = new /obj/item/stack/rods(jumper)
+	edge_probe_check(jumper.try_jump_down_edge() && jumper.loc == landing, "jump_immediate_on_real_tile")
+	edge_probe_check(jumper.probe_impact_count == 1 && jumper.probe_controlled && jumper.probe_fall_levels == 1 && jumper.stunned == 3, "single_level_controlled_impact")
+	edge_probe_check((first.weakened == 2 && second.weakened == 0) || (second.weakened == 2 && first.weakened == 0), "crowd_only_one_knockdown")
+	edge_probe_check(first.probe_impact_brute + second.probe_impact_brute >= 1 && first.probe_impact_brute + second.probe_impact_brute <= 18, "single_cushion_damage_cap")
+	edge_probe_check(!jumper.lower_level_fall && !jumper.jump_down_edge_target, "fall_and_jump_state_cleared")
+	// A candidate who left before impact isn't hit. Ordinary falls still stun fully.
+	first.forceMove(locate(11, 11, 1))
+	second.forceMove(locate(11, 11, 1))
+	var/past_damage = first.probe_impact_brute + second.probe_impact_brute
+	var/mob/living/human/edge_climbing_native/faller = edge_probe_human(top)
+	faller.forceMove(locate(12, 10, 2))
+	edge_probe_check(faller.loc == landing && !faller.probe_controlled && faller.probe_impact_count == 1 && faller.stunned == 6, "plain_drop_stays_accidental")
+	edge_probe_check(first.probe_impact_brute + second.probe_impact_brute == past_damage, "moved_victim_not_hit")
+	// Hold the rolls constant to prove damage is reduced, not just messaged.
+	var/turf/hard = locate(10, 10, 1)
+	var/turf/soft = locate(10, 11, 1)
+	var/mob/living/human/edge_climbing_native/hard_hit = edge_probe_human(hard)
+	var/mob/living/human/edge_climbing_native/soft_hit = edge_probe_human(soft)
+	var/mob/living/human/edge_climbing_native/soft_target = edge_probe_human(soft)
+	rand_seed(20261128)
+	hard_hit.resolve_lower_level_impact(hard, 3, FALSE)
+	rand_seed(20261128)
+	soft_hit.resolve_lower_level_impact(soft, 3, FALSE)
+	var/expected_relief = min(18, round(hard_hit.probe_impact_brute / 4))
+	edge_probe_check(expected_relief > 0 && hard_hit.probe_impact_brute - soft_hit.probe_impact_brute == expected_relief && soft_hit.probe_impact_brute > 0 && soft_hit.stunned == 6, "higher_fall_has_capped_relief")
+	edge_probe_check(soft_target.probe_impact_brute == min(45, max(1, expected_relief) + 16), "higher_impact_also_hurts_cushion")
+	// Use a legacy hole above building sky to exercise both callbacks in one fall.
+	world.maxz = 3
+	var/turf/lower_landing = locate(12, 12, 1)
+	var/turf/hole = new /turf/floor/broken_floor(locate(12, 12, 3))
+	var/mob/living/human/edge_climbing_native/target = edge_probe_human(lower_landing)
+	var/mob/living/human/edge_climbing_native/deep = edge_probe_human(locate(11, 12, 3))
+	deep.forceMove(hole)
+	edge_probe_check(deep.loc == lower_landing && deep.probe_fall_levels == 2 && deep.probe_impact_count == 1, "mixed_open_floors_apply_one_landing")
+	edge_probe_check(target.probe_impact_brute >= 9 && target.probe_impact_brute <= 26 && target.weakened == 3, "two_levels_hurt_and_knock_down")
+	// Intangible or invulnerable bodies cannot serve as cushions.
+	var/mob/living/human/edge_climbing_native/protected_body = edge_probe_human(locate(12, 8, 1))
+	protected_body.status_flags |= GODMODE
+	var/mob/living/human/edge_climbing_native/other = edge_probe_human(locate(11, 12, 3))
+	other.forceMove(locate(12, 8, 2))
+	edge_probe_check(other.loc == protected_body.loc && !protected_body.probe_impact_brute && !protected_body.weakened, "godmode_body_ignored")
 
 /proc/edge_probe_run()
 	config = new
@@ -244,6 +314,7 @@ var/list/edge_probe_log = list()
 	var/water_before = WD.getBruteLoss()
 	WD.forceMove(locate(8, 4, 2))
 	edge_probe_check(WD.loc == locate(8, 4, 1) && WD.getBruteLoss() == water_before, "stairs_on_shallow_water_walk_down")
+	edge_probe_impact_cases()
 
 /proc/edge_probe_check(ok, label)
 	edge_probe_log += label
