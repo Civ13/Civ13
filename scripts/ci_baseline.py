@@ -3405,6 +3405,12 @@ SUITES = {
                          'tests/orbit_flight/README.md', 'tests/region_relay/native_probe.py',
                          'tests/native_sweep/README.md', 'tools/transfer_storage/README.md',
                          'docs/byond-5161688.md')},
+    'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
+        'paths': ('tests/thermal_goggles/',), 'shared_paths': (
+        'code/game/mob/living/carbon/human/update_icons.dm',
+        'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
+        'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
@@ -3668,6 +3674,9 @@ def run_unit(name, output):
         spec.loader.exec_module(module)
         suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(module))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
+    extra = {}
+    if name == 'forbidden_patterns' and module.REPOSITORY_SCAN_REPORT is not None:
+        extra['lint_report'] = module.REPOSITORY_SCAN_REPORT
     # CI (Linux) still fails on any skip. A Windows developer host may skip
     # tests that need FIFOs, symlink privilege, Bash or Linux BYOND, as long
     # as some tests in the suite still ran.
@@ -3676,7 +3685,7 @@ def run_unit(name, output):
               and len(result.skipped) <= allowed_skips)
     write_json(output, dict(tests=result.testsRun, failures=len(result.failures),
                             errors=len(result.errors), skipped=len(result.skipped),
-                            status='passed' if passed else 'failed'))
+                            status='passed' if passed else 'failed', **extra))
     return 0 if passed else 1
 
 
