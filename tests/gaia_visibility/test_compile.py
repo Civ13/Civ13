@@ -9,14 +9,14 @@ import compile_fixture
 
 
 class CompileOnly(unittest.TestCase):
-    def exercise(self, banner='516.1688', status=0, summary=True, binary=True):
+    def exercise(self, banner='516.1689', status=0, summary=True, binary=True):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             compiler = root / 'bin' / 'DreamMaker'
             compiler.parent.mkdir(); compiler.write_text('not executable')
             def stage(packet, head):
                 packet.mkdir()
-                manifest = {'head': head, 'toolchain': '516.1688'}
+                manifest = {'head': head, 'toolchain': '516.1689'}
                 (packet / 'gaia-visibility-manifest.json').write_text(json.dumps(manifest))
                 return manifest
             def fake(command, **kwargs):

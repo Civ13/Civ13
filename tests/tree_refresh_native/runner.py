@@ -98,7 +98,7 @@ def execute(prepared, bin_path, reviewed, until, output, run_index):
         session=Session(output/'compiler-supervision',head,backend_factory=facade)
         dme=prepared/manifest['dme'];result=run_native(session,[str(binaries['dm.exe']),'-max_errors','0',str(dme)],cwd=stage,phase='compile',timeout=120,artifacts=[dme.with_suffix('.dmb'),dme.with_suffix('.rsc')])
         (output/'compiler.log').write_text(result.stdout+result.stderr)
-        require(result.returncode==0 and 'DM compiler version 516.1688' in result.stdout+result.stderr and '0 errors, 0 warnings' in result.stdout+result.stderr,'Pinned native compile failed/warned')
+        require(result.returncode==0 and 'DM compiler version 516.1689' in result.stdout+result.stderr and '0 errors, 0 warnings' in result.stdout+result.stderr,'Pinned native compile failed/warned')
         require(time.monotonic()-started<150 and time.time()+210<deadline,'Compiler/aggregate remaining budget')
         inputs(prepared,manifest,compiled=True)
         receipt['compiled_artifacts']={}

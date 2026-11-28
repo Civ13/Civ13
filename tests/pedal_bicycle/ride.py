@@ -13,8 +13,8 @@ also holds the frames that tests/pedal_bicycle/render.py draws.
 hover, refuse to get off or sink onto water, sink, the lift limit, an upper
 storey in the way and a forced set-down.
 
-    python3 tests/pedal_bicycle/ride.py --byond-bin ~/byond-516.1688/byond/bin
-    python3 tests/pedal_bicycle/ride.py --byond-bin ~/byond-516.1688/byond/bin --probe airship_probe.dm
+    python3 tests/pedal_bicycle/ride.py --byond-bin ~/byond-516.1689/byond/bin
+    python3 tests/pedal_bicycle/ride.py --byond-bin ~/byond-516.1689/byond/bin --probe airship_probe.dm
 """
 import argparse
 import json

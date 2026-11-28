@@ -119,7 +119,7 @@ var/training_probe_overlap = null
 	movementMachine = new
 	map = new /obj/map_metadata/training_probe
 	map.ordinal_age = 0
-	training_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	training_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// --- lifting: six lifts make a set, and the set pays strength ---------
 	var/mob/living/human/training_probe/H = training_probe_actor(3, 3)

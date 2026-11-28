@@ -81,7 +81,7 @@ def install(source, target):
 
 
 def compiled(code, out, dmb, before):
-    """Whether a compile produced dmb. DreamMaker 516.1688 can crash on exit ("double free
+    """Whether a compile produced dmb. DreamMaker 516.1689 can crash on exit ("double free
     or corruption") after it saved a clean build, so a non-zero exit still counts when the
     output reports the saved .dmb with 0 errors and the file is new."""
     try:

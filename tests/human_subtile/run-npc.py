@@ -1,7 +1,7 @@
 """Prepare/compile the exact-Git NPC fixture. Deliberately no runtime launch mode.
 
 NPC runtime admission and real-client rendering require separate scope review.
-Reuses the existing 516.1688 compiler allowlist, owned Job and zero-socket guard.
+Reuses the existing 516.1689 compiler allowlist, owned Job and zero-socket guard.
 """
 import argparse
 import hashlib
@@ -108,7 +108,7 @@ def prepare(out):
 def validate_npc_receipt(row, head):
     """Future native oracle; never treat compile output or counts alone as PASS."""
     current.require(row.get('head') == head and row.get('error') is None and
-                    row.get('port') == 0 and (row.get('byond_version'), row.get('byond_build')) == (516, 1688),
+                    row.get('port') == 0 and (row.get('byond_version'), row.get('byond_build')) == (516, 1689),
                     'Wrong NPC source/engine or failed native fixture')
     current.require(row.get('npc_checks') == 49, 'Incomplete NPC native assertions')
     rows = row.get('npc_rows')
@@ -157,7 +157,7 @@ def main():
         path = out / 'stage' / relative
         current.require(path.stat().st_size == expected['bytes'] and file_digest(path) == expected['sha256'],
                         'Compiler altered staged input: ' + relative)
-    receipt = dict(head=manifest['head'], engine='516.1688', compile_passed=True,
+    receipt = dict(head=manifest['head'], engine='516.1689', compile_passed=True,
                    runtime_executed=False, native_client=False, input_hashes_verified=len(manifest['stage_files']),
                    artifacts={p.name: dict(bytes=p.stat().st_size, sha256=file_digest(p))
                               for p in (dme.with_suffix('.dmb'), dme.with_suffix('.rsc'))})

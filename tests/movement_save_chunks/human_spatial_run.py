@@ -93,7 +93,7 @@ def json_read(path):
 
 def receipt(row, phase, head):
     require(row.get('phase') == phase and row.get('head') == head, 'receipt phase or source mismatch')
-    require((row.get('byond_version'), row.get('byond_build'), row.get('port')) == (516, 1688, 0), 'receipt engine or port mismatch')
+    require((row.get('byond_version'), row.get('byond_build'), row.get('port')) == (516, 1689, 0), 'receipt engine or port mismatch')
     require(row.get('error') is None, 'fixture error: ' + str(row.get('error')))
 
 

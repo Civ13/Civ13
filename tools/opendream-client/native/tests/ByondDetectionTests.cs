@@ -8,8 +8,8 @@ static class ByondDetectionTests {
         var target = Version.Parse(requirement.Version);
         var pe = $"5.0.{requirement.Version}";
         Check(requirement.MatchesPeVersion(pe), "compiler target rejected");
-        foreach (var bad in new string?[] { null, "", "516.1688", "5.0.516", "5.0.516.1681",
-                "5.0.515.1688", "5.0.517.1688", "5.0.516.1689", "5.0.516.01688", "5.0.516.1688 extra" })
+        foreach (var bad in new string?[] { null, "", "516.1689", "5.0.516", "5.0.516.1681",
+                "5.0.515.1688", "5.0.517.1688", "5.0.516.1689", "5.0.516.01688", "5.0.516.1689 extra" })
             Check(!requirement.MatchesPeVersion(bad), "old, unknown future or malformed engine accepted");
         // A future target is accepted only after the pinned compiler contract changes.
         var reviewedNext = requirement with { Version = $"{target.Major}.{target.Minor + 1}",

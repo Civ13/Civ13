@@ -85,7 +85,7 @@ var/held_grip_runtime = null
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/held_grip_probe
-	held_grip_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	held_grip_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// Sensible amounts per hand.
 	var/obj/item/ammo_casing/arrow/iron/A = new(null)

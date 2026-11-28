@@ -174,11 +174,11 @@ class BenchmarkSafetyTests(unittest.TestCase):
         events = []
         def verify(bin_dir, archive):
             events.append('verify')
-            return {'version': '516.1688', 'identity_basis': 'mock-exact-archive'}
+            return {'version': '516.1689', 'identity_basis': 'mock-exact-archive'}
         def run(command, cwd, prefix, limits, deadline):
             events.append('launch')
             if prefix == 'compile':
-                (cwd / 'compile.log').write_text('DM compiler version 516.1688\nbenchmark.dmb - 0 errors, 0 warnings\n')
+                (cwd / 'compile.log').write_text('DM compiler version 516.1689\nbenchmark.dmb - 0 errors, 0 warnings\n')
                 (cwd / 'benchmark.dmb').write_bytes(b'not executable - offline test')
             else:
                 baseline = int(dict(pair.split('=') for pair in command[-1].split('&'))['baseline'])
@@ -202,12 +202,12 @@ class BenchmarkSafetyTests(unittest.TestCase):
     def test_compiler_banner_alone_is_not_a_success(self):
         with tempfile.TemporaryDirectory() as folder:
             dmb = Path(folder) / 'benchmark.dmb'; dmb.touch()
-            log = 'DM compiler version 516.1688\nbenchmark.dmb - 0 errors, 0 warnings\n'
+            log = 'DM compiler version 516.1689\nbenchmark.dmb - 0 errors, 0 warnings\n'
             self.assertFalse(bench.compile_ok({'status': 'exited', 'returncode': 1}, log, dmb))
             self.assertFalse(bench.compile_ok({'status': 'rss_limit', 'returncode': 0}, log, dmb))
-            self.assertFalse(bench.compile_ok({'status': 'exited', 'returncode': 0}, log.replace('1688', '1681'), dmb))
-            self.assertFalse(bench.compile_ok({'status': 'exited', 'returncode': 0}, log.replace('1688', '16880'), dmb))
-            self.assertFalse(bench.compile_ok({'status': 'exited', 'returncode': 0}, log + 'DM compiler version 516.1688\n', dmb))
+            self.assertFalse(bench.compile_ok({'status': 'exited', 'returncode': 0}, log.replace('1689', '1681'), dmb))
+            self.assertFalse(bench.compile_ok({'status': 'exited', 'returncode': 0}, log.replace('1689', '16890'), dmb))
+            self.assertFalse(bench.compile_ok({'status': 'exited', 'returncode': 0}, log + 'DM compiler version 516.1689\n', dmb))
             self.assertTrue(bench.compile_ok({'status': 'exited', 'returncode': 0}, log, dmb))
 
     def test_fixture_baseline_keeps_roster_and_verifies_prior_backup_bytes(self):
@@ -300,7 +300,7 @@ class BudgetReportingTests(unittest.TestCase):
         # One injected case drives the real post-run classifier; no tool executes.
         def run(command, cwd, prefix, limits, deadline):
             if prefix == 'compile':
-                (cwd / 'compile.log').write_text('DM compiler version 516.1688\nbenchmark.dmb - 0 errors, 0 warnings\n')
+                (cwd / 'compile.log').write_text('DM compiler version 516.1689\nbenchmark.dmb - 0 errors, 0 warnings\n')
                 (cwd / 'benchmark.dmb').write_bytes(b'offline fake, never executable')
                 code = 0
             else:
@@ -319,7 +319,7 @@ class BudgetReportingTests(unittest.TestCase):
             binaries.mkdir()
             for name in ('DreamMaker', 'DreamDaemon'):
                 (binaries / name).touch()
-            with patch.object(bench.sys, 'platform', 'linux'), patch.object(bench, 'verify_runtime', return_value={'version': '516.1688'}), patch.object(bench, 'run_monitored', side_effect=run), patch.object(bench.subprocess, 'Popen', side_effect=AssertionError('No native execution')) as spawn:
+            with patch.object(bench.sys, 'platform', 'linux'), patch.object(bench, 'verify_runtime', return_value={'version': '516.1689'}), patch.object(bench, 'run_monitored', side_effect=run), patch.object(bench.subprocess, 'Popen', side_effect=AssertionError('No native execution')) as spawn:
                 receipt = bench.run_native(output, binaries, root / 'pinned.zip', bench.Limits())
                 spawn.assert_not_called()
             return receipt['results'][0], receipt['execution']

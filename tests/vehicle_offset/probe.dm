@@ -146,7 +146,7 @@ var/list/vehicle_offset_probe_receipt = list()
 	GLOB.event_listen_count = list()
 	movementMachine = new
 	map = new /obj/map_metadata/vehicle_offset_probe
-	vehicle_offset_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	vehicle_offset_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// Speed: pixels per tick from deciseconds per tile.
 	vehicle_offset_probe_assert(vehicle_offset_speed(1.6) == 32 * world.tick_lag / 1.6, "speed_from_ladder")

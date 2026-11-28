@@ -33,7 +33,7 @@ class CompileBatchTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tools = tempfile.TemporaryDirectory(prefix="civ13-compiler-stubs-")
         cls.powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-        for version in ("516.1688", "516.1687"):
+        for version in ("516.1689", "516.1687"):
             source = Path(cls.tools.name) / (version + ".cs")
             target = source.with_suffix(".exe")
             source.write_text('''using System;
@@ -74,7 +74,7 @@ class Compiler {
         (self.repo / "civ13.dme").write_text("// sentinel source\n", encoding="utf-8")
         self.manifest = self.repo / "tools/byond/version.json"
         self.manifest.parent.mkdir(parents=True)
-        self.manifest.write_text(json.dumps({"version": "516.1688"}), encoding="utf-8")
+        self.manifest.write_text(json.dumps({"version": "516.1689"}), encoding="utf-8")
         self.caller = self.base / "caller"
         self.caller.mkdir()
         self.log = self.base / "invocation.txt"
@@ -88,7 +88,7 @@ class Compiler {
                          "CIV13_TEST_BATCH": str(self.batch),
                          "CIV13_TEST_LOG": str(self.log), "CIV13_TEST_EXIT": "0"})
 
-    def compiler(self, directory, version="516.1688"):
+    def compiler(self, directory, version="516.1689"):
         directory.mkdir(parents=True, exist_ok=True)
         # with_suffix replaces the final numeric suffix, matching setUpClass.
         shutil.copyfile((Path(self.tools.name) / (version + ".cs")).with_suffix(".exe"),
@@ -156,7 +156,7 @@ class Compiler {
         self.env["BYOND_BIN"] = str(self.compiler(self.base / "old BYOND", "516.1687"))
         result = self.run_batch()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Expected BYOND 516.1688, found 516.1687", result.stderr)
+        self.assertIn("Expected BYOND 516.1689, found 516.1687", result.stderr)
         self.assertFalse(self.log.exists())
 
     def test_invalid_manifest_rejected_before_execution(self):

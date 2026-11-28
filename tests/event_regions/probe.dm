@@ -60,7 +60,7 @@ var/event_regions_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/event_regions_probe
-	event_regions_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	event_regions_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// Someone else's character, a dead one, or one riding cannot be sent.
 	var/mob/living/human/event_regions_probe/H = event_regions_probe_actor(5, 5, "alice")

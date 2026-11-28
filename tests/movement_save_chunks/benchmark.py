@@ -37,7 +37,7 @@ FILES = ('code/predefines.dm', 'tests/world_save/stubs.dm', 'tests/movement_save
          'code/modules/persistence/player_reclaim.dm', 'code/modules/persistence/saving.dm',
          'code/modules/persistence/loading.dm', 'tests/world_save/stream_stubs.dm',
          'code/modules/persistence/stream/save_stream.dm', 'tests/movement_save_chunks/benchmark.dm')
-VERSION = '516.1688'
+VERSION = '516.1689'
 DIAGNOSTIC = re.compile(r'runtime error:|bad ?ref|bad loc|BUG:|##\s*ERROR\s*:|RUNTIME:|assertion failed|infinite loop|segmentation|fatal error|unhandled exception|FAIL:', re.I)
 
 @dataclass(frozen=True)

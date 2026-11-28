@@ -1,4 +1,4 @@
-"""Exact-Git 516.1688 diagonal/default fixture; bounded serial native phases.
+"""Exact-Git 516.1689 diagonal/default fixture; bounded serial native phases.
 
 Uses the current 1688 fixture and records the added diagonal entry adapter.
 Historical 1681 source/evidence remains in Git and preserved failed receipts.
@@ -75,7 +75,7 @@ def main():
     require(args.prepare_only or args.byond_bin, 'Select --prepare-only or --byond-bin')
     out = args.output.resolve()
     manifest = legacy.prepare(ROOT, out, 'human')
-    manifest['target_engine'] = '516.1688'
+    manifest['target_engine'] = '516.1689'
     manifest['diagonal_control'] = args.control
     adapt(out, manifest, 'tests/human_subtile/probe.dm',
           '\t\t\thuman_subtile_fixture_headless()',
@@ -111,7 +111,7 @@ def main():
     require(build.returncode == 0, 'Current-engine compile exit failed')
     legacy.validate_compile(log, dme.with_suffix('.dmb').name)
     if args.compile_only:
-        (out / 'compile-accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1688',
+        (out / 'compile-accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1689',
             compile_passed=True, runtime_executed=False, control=args.control)) + '\n')
         print('PASS current-engine compile; no runtime launched: ' + manifest['head'])
         return
@@ -134,7 +134,7 @@ def main():
         receipt = json.loads(read_bounded(work / 'receipt.json'))
         (out / (suite + '-receipt.json')).write_text(json.dumps(receipt, indent=2) + '\n')
         require(result.returncode == 0 and not legacy.DIAGNOSTICS.search(diagnostics), 'Native runtime diagnostic/exit failure')
-        require(receipt['head'] == manifest['head'] and receipt.get('port') == 0 and (receipt['byond_version'], receipt['byond_build']) == (516, 1688), 'Wrong native source/engine')
+        require(receipt['head'] == manifest['head'] and receipt.get('port') == 0 and (receipt['byond_version'], receipt['byond_build']) == (516, 1689), 'Wrong native source/engine')
         require((work / 'port-closed.txt').read_bytes() == (b'closed\r\n' if os.name == 'nt' else b'closed\n'), 'No closed-port witness')
         expected_error = ('cancel_stop_reverse_realigns_without_snap' if args.control == 'offset-recovery'
                           else 'diagonal_32px_per_axis' if args.control != 'none' else None)
@@ -151,7 +151,7 @@ def main():
             require([(r['enabled'], r['sy']) for r in mining] == [(0, 0), (1, 0), (1, 4), (1, 28)], 'Missing mining cases')
             require(all(r['client'] == 0 and r['effects'] == 1 and r['bumps'] >= 3 for r in mining), 'Mining observations failed')
         rows.append(dict(suite=suite, checks=receipt['checks'], diagonal_checks=receipt['diagonal_checks'], mining_checks=receipt['mining_checks'], expected_error=expected_error))
-    (out / 'accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1688', control=args.control,
+    (out / 'accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1689', control=args.control,
                                                      accepted=True, rows=rows, artifacts=artifacts,
                                                      scope='full-source native fixture; explicit headless authority; no client/rendering acceptance'), indent=2) + '\n')
     print(json.dumps(rows))

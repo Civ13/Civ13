@@ -62,7 +62,7 @@ var/trench_climb_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/trench_climb_probe
-	trench_climb_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	trench_climb_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 	// A trench line along row 5, open ground around it.
 	for (var/tx in 2 to 10)
 		new /turf/floor/trench(locate(tx, 5, 1))

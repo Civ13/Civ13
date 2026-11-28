@@ -2434,7 +2434,7 @@ class RegionHost(Host):
                 pass
             raise
         # world.OpenPort on a port another process still holds fails and closes the standby's
-        # own port (measured on 516.1688), so the old world's port must be free first.
+        # own port (measured on 516.1689), so the old world's port must be free first.
         deadline = self.platform.now() + SWITCH_SECONDS
         killed = False
         while self.platform.listening(port):
@@ -2786,7 +2786,7 @@ def dmb_mtime(path):
 
 
 def compile_succeeded(code, out, dmb, before):
-    """A clean compile: '0 errors' and a .dmb written by it. DreamMaker 516.1688 can crash on
+    """A clean compile: '0 errors' and a .dmb written by it. DreamMaker 516.1689 can crash on
     exit ("double free or corruption") after saving a clean build; that non-zero exit counts
     as success when the output reports the saved .dmb with 0 errors."""
     if '0 errors' not in (out or '') or dmb_mtime(dmb) is None:

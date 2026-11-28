@@ -7,7 +7,7 @@ world reads the relay settings, writes and reads routes over the relay's
 control port with world.Export, and the relay refuses foreign ports and wrong
 tokens. No client, no live server files. Generated sources are removed afterwards.
 
-    python3 tests/region_relay/native_probe.py --byond-bin ~/byond-516.1688/byond/bin --rust-g librust_g.so --output /fresh/dir
+    python3 tests/region_relay/native_probe.py --byond-bin ~/byond-516.1689/byond/bin --rust-g librust_g.so --output /fresh/dir
 
 The world talks to the relay over HTTP through rust_g, so Linux needs the i686
 librust_g.so of rust-g 7.1.0 (as tests/transfer_storage/pilot/run.py does).

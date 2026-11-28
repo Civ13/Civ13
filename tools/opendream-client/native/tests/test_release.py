@@ -178,8 +178,8 @@ class ReleaseTests(unittest.TestCase):
         workflow = Path(release.__file__).resolve().parents[3] / '.github/workflows/native-launcher-release.yml'
         self.assertIn("if: ${{ !startsWith(github.event.release.tag_name, 'byond-toolchain-cache-') }}", workflow.read_text())
         for prerelease in (False, True):
-            for tag in ('byond-toolchain-cache-516.1688-linux-16278f318cde',
-                        'BYOND-TOOLCHAIN-CACHE-516.1688-linux-16278f318cde'):
+            for tag in ('byond-toolchain-cache-516.1689-linux-16278f318cde',
+                        'BYOND-TOOLCHAIN-CACHE-516.1689-linux-16278f318cde'):
                 payload = event(prerelease)
                 payload['release']['tag_name'] = tag
                 with self.subTest(tag=tag, prerelease=prerelease), self.assertRaisesRegex(

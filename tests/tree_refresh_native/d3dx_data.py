@@ -41,7 +41,7 @@ def load_pin():
             ('Microsoft.DXSDK.D3DX', '9.29.952.8', PACKAGE_URL, 9833468), 'Review package pin advance')
     require(re.fullmatch('[0-9a-f]{128}', pin['sha512']) is not None, 'Expected SHA512 pin')
     require(set(pin['entries']) == {D3DX, COMPILER, *LEGAL}, 'Exact selected metadata')
-    require(pin['byond']['version'] == '516.1688' and len(pin['byond']['files']) == 13, 'Original BYOND binding')
+    require(pin['byond']['version'] == '516.1689' and len(pin['byond']['files']) == 13, 'Original BYOND binding')
     return pin
 
 
@@ -379,7 +379,7 @@ def prepare_with_input(source, output):
         require((byond_pin['version'], byond_pin['bytes'], byond_pin['sha256']) ==
                 (pin['byond']['version'], pin['byond']['installer_bytes'], pin['byond']['installer_sha256']),
                 'BYOND installer metadata drift')
-        require(byond_pin['url'] == 'https://www.byond.com/download/build/516/516.1688_byond.exe', 'Exact BYOND URL pin')
+        require(byond_pin['url'] == 'https://www.byond.com/download/build/516/516.1689_byond.exe', 'Exact BYOND URL pin')
         https_url(byond_pin['url'])
         # Existing official BYOND data path, with only tighter acquisition limits.
         # Opener changes are process-local; package fetch uses its own NoRedirect.

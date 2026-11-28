@@ -79,7 +79,7 @@ def main():
                           phase='compile', timeout=120, artifacts=[source.with_suffix('.dmb'), source.with_suffix('.rsc')])
     log = compiled.stdout + compiled.stderr
     (out / 'compile.log').write_text(log, encoding='utf-8')
-    if compiled.returncode or 'DM compiler version 516.1688' not in log or '0 errors, 0 warnings' not in log:
+    if compiled.returncode or 'DM compiler version 516.1689' not in log or '0 errors, 0 warnings' not in log:
         print(log); return 1
     for suffix in ('.dmb', '.rsc'):
         shutil.copy2(source.with_suffix(suffix), run)

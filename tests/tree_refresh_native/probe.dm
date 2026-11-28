@@ -82,7 +82,7 @@ var/global/obj/tree_native_opaque/tree_native_mover
 /client/New()
 	if(!tree_native_ready || address != "127.0.0.1" || copytext(key, 1, 6) != "Guest" || tree_native_clients.len >= 2)
 		return null
-	if(byond_version != 516 || byond_build != 1688)
+	if(byond_version != 516 || byond_build != 1689)
 		return null
 	tree_native_clients += src
 	clients |= src
@@ -539,7 +539,7 @@ var/global/obj/tree_native_opaque/tree_native_mover
 		return
 	tree_native_binding = binding["binding"]
 	try
-		tree_native_require(world.byond_version == 516 && world.byond_build == 1688, "pinned_engine")
+		tree_native_require(world.byond_version == 516 && world.byond_build == 1689, "pinned_engine")
 		rand_seed(13013)
 		human_subtile_fixture_initialize()
 		config.disable_fov = TRUE

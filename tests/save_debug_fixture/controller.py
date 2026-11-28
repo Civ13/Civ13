@@ -105,7 +105,7 @@ def saved_hashes(directory):
 def read_receipt(path, phase, head, reviewed_scope):
     row = json.loads(bounded_bytes(path, 1024**2))
     require(type(row) is dict and row.get('phase') == phase and row.get('head') == head and row.get('scope') == reviewed_scope, 'receipt identity')
-    require((row.get('byond_version'), row.get('byond_build'), row.get('port')) == (516, 1688, 0), 'wrong engine or port')
+    require((row.get('byond_version'), row.get('byond_build'), row.get('port')) == (516, 1689, 0), 'wrong engine or port')
     require(row.get('error') is None, 'fixture error: ' + str(row.get('error'))[:512])
     return row
 
@@ -114,7 +114,7 @@ def validate_compile(log):
     lines = log.splitlines()
     banners = [line for line in lines if re.search(r'DM compiler version', line, re.I)]
     results = [line for line in lines if re.search(r'\berrors?\b|\bwarnings?\b', line, re.I)]
-    require(banners == ['DM compiler version 516.1688'], 'compiler identity')
+    require(banners == ['DM compiler version 516.1689'], 'compiler identity')
     summary = r'human_subtile\.dmb - 0 errors, 0 warnings(?: \(\d{1,2}/\d{1,2}/\d{2,4} \d{1,2}:\d{2}(?::\d{2})? (?:am|pm)\))?'
     require(len(results) == 1 and re.fullmatch(summary, results[0]) and lines.index(banners[0]) < lines.index(results[0]), 'compiler diagnostics')
 
@@ -130,7 +130,7 @@ class RuntimeIdentity:
             spec.loader.exec_module(verifier)
         self.verifier = verifier
         self.identity = verifier.verify_linux(byond, archive)
-        require(self.identity.get('version') == '516.1688', 'runtime pin mismatch')
+        require(self.identity.get('version') == '516.1689', 'runtime pin mismatch')
         require(set(self.identity.get('members', {})) == {'DreamMaker', 'DreamDaemon', 'libbyond.so', 'libext.so'}, 'runtime members incomplete')
         self.checked = []
 

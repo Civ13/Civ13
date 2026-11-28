@@ -98,7 +98,7 @@ var/tree_trunk_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/tree_trunk_probe
-	tree_trunk_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	tree_trunk_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// Random offsets keep every trunk inside its tile, 8..24px across.
 	for (var/i in 1 to 40)

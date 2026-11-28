@@ -7,7 +7,7 @@ var assertions = 0;
 void Check(bool ok, string name) { assertions++; if (!ok) throw new Exception("Registered log: " + name); }
 void Reject(Action action, string name) { bool rejected = false; try { action(); } catch (ContractException) { rejected = true; } Check(rejected, name); }
 var binding = new InstanceBinding("20000000-0000-4000-8000-000000000001", "host-a", "profile-a", 1, new string('a', 64), InstanceKind.Process);
-var manifest = new InstanceManifest(binding, "Synthetic", "civ13-byond", "516.1688", null, DesiredState.Running);
+var manifest = new InstanceManifest(binding, "Synthetic", "civ13-byond", "516.1689", null, DesiredState.Running);
 const string path = @"D:\synthetic\catalog.json";
 var registration = new RegistrationSnapshot(path, "clock-a", 100, 100, RegistrationStatus.Available, new InstanceCatalog([manifest]));
 var request = new LogRequest(binding, "world-log", 4, 8192) { MaximumBytes = 8192 };

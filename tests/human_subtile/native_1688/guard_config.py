@@ -9,8 +9,8 @@ import hashlib
 from pathlib import Path
 
 BINARIES = {
-    'dm.exe': 'f29b3041c46df453b3f999583bef0bb0ff79fe2b53ee1b8686bb46ce18c7df77',
-    'dd.exe': 'abb21de26047724bf64411e17da5e17cacc74221817c3e049a79626156b44866',
+    'dm.exe': '118468e76075e51794677096eb2907226d07e9bf1c9259876d3dc2f557c56a51',
+    'dd.exe': 'acfb1645a8ba23e5babc25d25e569aed82ed062509c89b58c2b1fd4f8ab41838',
 }
 LIMITS = {'process_private_bytes': 1024 * 1024**2, 'watcher_private_bytes': 128 * 1024**2}
 
