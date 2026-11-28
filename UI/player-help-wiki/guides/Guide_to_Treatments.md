@@ -86,7 +86,7 @@ works.
 
 | Treatment | What it does | Available |
 | --- | --- | --- |
-| Bed rest | blood comes back faster when fed and watered | from the start |
+| Bed rest | blood comes back faster when fed, watered and kept warm in bed | from the start |
 | Blood transfusion | replaces lost blood | Surgical Theory (1713) |
 | Saline glucose drip | replaces lost volume | Surgical Theory (1713) |
 
@@ -203,6 +203,8 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | doubles the body's fight | from the start |
+| Plenty to drink | eases the ache | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
 
@@ -215,6 +217,8 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | doubles the body's fight | from the start |
+| Plenty to drink | eases the ache | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
 
@@ -227,6 +231,7 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Salted, sweetened water | replaces lost fluid and helps the body fight it | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Saline glucose drip | replaces lost fluid and helps the body fight it | Surgical Theory (1713) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
@@ -240,6 +245,8 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | doubles the body's fight | from the start |
+| Plenty to drink | eases the ache | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Quinine | a full course | from the start |
 | Chewed healing herbs | a slow full course | from the start |
 
