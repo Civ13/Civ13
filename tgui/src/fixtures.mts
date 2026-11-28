@@ -10,7 +10,8 @@ type Typed = {
   'panel.tmpl': PanelData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
-export type Fixture = { name: string; template: string; title: string; width: number; height: number; data: Data };
+// status: the window's usual server status when it is not 2 (interactive).
+export type Fixture = { name: string; template: string; title: string; width: number; height: number; data: Data; status?: number };
 export const screens: Fixture[] = [];
 // Window sizes as the game opens them (width, height).
 const sizes = {
@@ -22,9 +23,9 @@ const sizes = {
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
   'warehouse_book.tmpl': [400, 500], 'wiremod_circuit.tmpl': [760, 700],
 } satisfies Record<string, [number, number]>;
-function add<T extends keyof typeof sizes>(name: string, template: T, data: T extends keyof Typed ? Typed[T] : Data, title?: string, size?: [number, number]) {
+function add<T extends keyof typeof sizes>(name: string, template: T, data: T extends keyof Typed ? Typed[T] : Data, title?: string, size?: [number, number], status?: number) {
   const [width, height] = size ?? sizes[template];
-  screens.push({ name, template, title: title ?? name.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()), width, height, data });
+  screens.push({ name, template, title: title ?? name.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()), width, height, data, ...(status === undefined ? {} : { status }) });
 }
 const node = (id: string, name: string, status_text: string, extra: Data = {}) => ({ id, name, status_text, cost_ticks: 120, progress_percent: 0, era_tier: 1, min_bench_tier: 1, mode_text: 'Study', ...extra });
 add('research', 'research_bench.tmpl', {
@@ -131,9 +132,32 @@ add('research-book', 'research_book.tmpl', { name: 'Founding book', author: 'Mir
 // Document windows keep their snapshot exactly as sent, so these are in the server's own shape.
 const run = (text: string, bold = 0, italic = 0) => ({ text, bold, italic });
 add('character-flavor', 'character_flavor.tmpl', { name: 'Mara Flint', text: 'A tall woman with soot on her sleeves.\nShe carries a smith&#39;s hammer at her belt.' }, 'Mara Flint');
-add('character-notes', 'character_notes.tmpl', { character: [run('Mara Flint')],
-  sections: [{ title: [run('Role')], entries: [{ runs: [run('Smith ', 1), run('of the Dawnward Guild', 1, 1), { br: 1 }, run('Keep the forge lit.')] }] }],
-  memory: [run('Owes Tom Reed two iron ingots.')], discoveries: [{ br: 1 }, run('Discoveries', 1), { br: 1 }, run('No discoveries recorded.', 0, 1)] }, 'Notes');
+// Notes arrive read-only (status 1). Memories end with a break each; discoveries are the classic page's own lines.
+const br = { br: 1 };
+const noteSection = (title: string, ...entries: unknown[][]) => ({ title: [run(title)], entries: entries.map(runs => ({ runs })) });
+const discoveryHead = [br, br, run('Discoveries', 1), br, br];
+const discovery = (label: string, observation: string, ...cautions: string[]) => [run(label, 1), run(`: ${observation}`), ...cautions.flatMap(caution => [br, run(caution, 0, 1)]), br, br];
+const notesFull = { character: [run('Mara Flint')],
+  sections: [
+    noteSection('Role', [run('You are a '), run('Smith', 1), run('. Keep the forge lit and the village in tools.')]),
+    noteSection('Birth chart', [run('Born under the Anvil, in early autumn: a smith, mason and toolmaker. Strengths: Crafting +10, Strength +5, Stamina +5. Weaknesses: Swimming -10, Bows -5, Farming -5.')]),
+    noteSection('Known Languages', [run('Common')], [run('Old Tongue')]),
+  ],
+  memory: [run('Owes Tom Reed two iron ingots.'), br, run('The spare tongs are under the bench by the quench trough.'), br, run('Promised Odo a ploughshare before the first frost.'), br],
+  discoveries: [...discoveryHead,
+    ...discovery('Speckled red berry', 'smells sharp and sour.', 'One sample&#39;s smell. Eat with care.'),
+    ...discovery('Pale blue berry', 'smells faintly sweet.', 'One sample&#39;s smell. Eat with care.', 'An old note. The berries may have changed since.'),
+    ...discovery('Carrot', 'you enjoy the taste of carrot.')] };
+add('character-notes', 'character_notes.tmpl', notesFull, 'Notes', undefined, 1);
+add('character-notes-empty', 'character_notes.tmpl', { character: [run('Odo Marsh')], sections: [], memory: [run('No memories stored.')],
+  discoveries: [...discoveryHead, run('No discoveries recorded.', 0, 1)] }, 'Notes', undefined, 1);
+add('character-notes-narrow', 'character_notes.tmpl', { ...notesFull,
+  character: [run('Maximiliana Featherstonehaugh-Cholmondeley of the Dawnward Guild')],
+  sections: [...notesFull.sections, noteSection('Guild Mechanics', [run('- Press '), run('C', 1), run(' to bank the forge while holding tongs.'), br, br, run('- A_very_long_unbroken_ledger_reference_that_has_no_spaces_and_must_still_wrap_inside_the_window_0123456789.')])],
+  memory: [...notesFull.memory, run('The long road north: three days past the ford, then east at the split oak, then follow the stream until the old kiln; the ore seam is behind it, and Tom Reed must not hear of it before the guild has met.'), br],
+  discoveries: [...notesFull.discoveries,
+    ...discovery('Grey-capped mushroom from the north wood', 'a long observation about how it smells of wet earth and iron, written down in full so that it wraps over several lines in a small window.'),
+    run('Your discovery notes are full (256). New observations will not be written down.', 0, 1), br, run('Some notes are too long or damaged to show.', 0, 1)] }, 'Notes', [340, 480], 1);
 add('photo', 'photo_viewer.tmpl', { name: 'Harbour at dawn', image: '', width: 192, scribble: 'The first ship of the season.' }, 'Photograph');
 const ink = (text: string, extra: Data = {}) => ({ text, face: 'times', ink: '#000000', bold: false, italic: false, ...extra });
 add('book', 'book_reader.tmpl', { runs: [ink('On the Working of Bronze', { bold: true }), ink('\n\nTin is scarce and copper is not. '), ink('Nine parts copper to one of tin', { italic: true }), ink(' makes a blade that holds its edge.')] }, 'Book');
