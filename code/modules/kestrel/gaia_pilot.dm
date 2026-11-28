@@ -96,14 +96,19 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	if(settings["contract"] != "kestrel-gaia-pathscore-v1" || !(explicit_gaia || explicit_aotd))
 		note("ordinary DM: explicit supported instance/map pair required")
 		return
-	if(world.byond_version != 516 || world.byond_build != 1688 || world.system_type != MS_WINDOWS)
-		note("ordinary DM: requires Windows x86 BYOND 516.1688")
+	var/build = world.byond_build
+	// Keep 1688 behavior unchanged, including on TDM. The Gaia candidate gets
+	// its own filename so staging it cannot replace the 1688 rollback DLL.
+	if(world.byond_version != 516 || world.system_type != MS_WINDOWS || (build != 1688 && !(build == 1689 && explicit_gaia)))
+		note("ordinary DM: unsupported Kestrel engine or instance")
 		return
+	if(build == 1689)
+		dll = "kestrel_gaia_pathscore_516_1689.dll"
 	if(!fexists(dll))
 		note("ordinary DM: reviewed artifact missing")
 		return
 	try
-		if(call_ext(dll, "byond:kestrel_gaia_identity")() != "kestrel-gaia-pathscore-v1;516.1688;windows-x86;ordered3")
+		if(call_ext(dll, "byond:kestrel_gaia_identity")() != "kestrel-gaia-pathscore-v1;516.[build];windows-x86;ordered3")
 			note("ordinary DM: native contract mismatch")
 			return
 		if(call_ext(dll, "byond:kestrel_configure")(TRUE, 1, FALSE) != TRUE)
