@@ -246,21 +246,13 @@ var/list/sky_drop_map = list()
 			if(push_dir)
 				A.forceMove(get_step(src,push_dir))
 				return
+			if (ishuman(A))
+				var/mob/living/human/H = A
+				H.fall_to_lower_level(locate(x, y, z - 1), TRUE)
+				return
 			if (!A.persistence_set_z(A.z - 1))
 				return
 			A.visible_message("[A] falls from the level above and slams into the floor!", "You land on the floor.", "You hear a soft whoosh and a crunch.")
-			if (istype(A, /mob/living/human))
-				playsound(A.loc, 'sound/effects/gore/fallsmash.ogg', 50, TRUE)
-				var/mob/living/human/H = A
-				H.Stun(6)
-				var/damage = 25
-				H.apply_damage(rand(0, damage), BRUTE, "head")
-				H.apply_damage(rand(0, damage), BRUTE, "chest")
-				H.apply_damage(rand(0, damage), BRUTE, "l_leg")
-				H.apply_damage(rand(0, damage), BRUTE, "r_leg")
-				H.apply_damage(rand(0, damage), BRUTE, "l_arm")
-				H.apply_damage(rand(0, damage), BRUTE, "r_arm")
-				H.updatehealth()
 
 		if (istype(A, /obj))
 			if (istype(A, /obj/item/projectile) || istype(A, /obj/effect) || istype(A, /obj/covers) || istype(A, /obj/structure/barricade/ship/mast) || istype(A, /obj/structure/voyage/grid) || istype(A, /obj/structure/cannon/modern/naval))
@@ -274,6 +266,78 @@ var/list/sky_drop_map = list()
 				A.visible_message("\The [A] falls from the level above and slams into the floor!", "You hear something slam into the deck.")
 				if (isitem(A))
 					falling_item_strike(A, get_turf(A))
+
+// These two fields belong to the synchronous descent, not the character save.
+/mob/living/human/var/tmp/list/lower_level_fall
+/mob/living/human/var/tmp/turf/jump_down_edge_target
+
+// Building sky and legacy holes share one impact at the actual landing tile.
+// Entered() can recurse through the next hole before forceMove() returns.
+/mob/living/human/proc/fall_to_lower_level(turf/destination, legacy = FALSE)
+	if (!destination || destination == loc || !persistence_movement_allowed(src, destination))
+		return FALSE
+	var/first = !lower_level_fall
+	var/controlled = first && jump_down_edge_target == loc
+	if (first)
+		lower_level_fall = list(0, null)
+	var/list/fall = lower_level_fall
+	// Bound malformed/cyclic plane links without relying on numeric z ordering.
+	if (fall[1] >= world.maxz)
+		return FALSE
+	var/turf/origin = loc
+	fall[1]++
+	fall[2] = destination
+	var/moved
+	if (legacy && !istype(destination, /turf/sky/building) && !istype(destination, /turf/floor/broken_floor))
+		moved = persistence_set_loc(destination)
+	else
+		moved = forceMove(destination)
+	if (!moved && loc == origin)
+		fall[1]--
+		fall[2] = origin
+	if (first)
+		lower_level_fall = null
+		if (moved && !QDELETED(src) && loc == fall[2] && fall[1] > 0)
+			resolve_lower_level_impact(loc, fall[1], controlled)
+	return moved
+
+/mob/living/human/proc/resolve_lower_level_impact(turf/landing, levels, controlled)
+	var/mob/living/human/cushion
+	if (stat != DEAD)
+		for (var/mob/living/human/H in landing)
+			if (H != src && H.loc == landing && H.stat != DEAD && !QDELETED(H) && !(H.status_flags & GODMODE))
+				cushion = H
+				break
+	var/list/rolls = list()
+	var/total = 0
+	for (var/part in list("head", "chest", "l_leg", "r_leg", "l_arm", "r_arm"))
+		var/damage = 0
+		for (var/i = 1 to levels)
+			damage += rand(0, 25)
+		rolls[part] = damage
+		total += damage
+	// A body absorbs at most a quarter of the blow and never more than 18.
+	// Spend that relief across the hit zones; another body never adds to it.
+	var/relief = cushion ? min(18, round(total / 4)) : 0
+	var/remaining = total
+	var/budget = relief
+	playsound(landing, 'sound/effects/gore/fallsmash.ogg', 50, TRUE)
+	if (cushion)
+		visible_message(SPAN_DANGER("[src] lands on [cushion]!"), SPAN_WARNING("You land on [cushion], softening the impact."))
+		to_chat(cushion, SPAN_DANGER("[src] lands on you and knocks you down!"))
+		cushion.apply_damage(min(45, max(1, relief) + 8 * (levels - 1)), BRUTE, "chest")
+		cushion.Weaken(min(5, 1 + levels))
+		cushion.updatehealth()
+	else
+		visible_message(SPAN_WARNING("[src] drops from above and hits the ground!"), SPAN_WARNING("You hit the ground hard."))
+	Stun(controlled && levels == 1 ? 3 : 6)
+	for (var/part in rolls)
+		var/damage = rolls[part]
+		var/absorbed = remaining ? round(budget * damage / remaining) : 0
+		remaining -= damage
+		budget -= absorbed
+		apply_damage(damage - absorbed, BRUTE, part)
+	updatehealth()
 
 /turf/floor/broken_floor/attackby(mob/user)
 	var/your_dir = "NORTH"
