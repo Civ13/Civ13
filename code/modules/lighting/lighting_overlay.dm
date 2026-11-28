@@ -176,9 +176,10 @@
 	// Opt-in masks compose on a separate light-only plane.
 	blend_mode = LIGHTING_COMPOSITION_V2 ? BLEND_OVERLAY : BLEND_MULTIPLY
 	#endif
-	var/list/L = color ? copylist(color) : list()
+	var/current_color = color
+	var/list/L = current_color ? copylist(current_color) : list()
 	#ifdef OPENDREAM
-	if (!color)
+	if (!current_color)
 		L = LIGHTING_BASE_MATRIX
 	#endif
 
@@ -227,7 +228,7 @@
 	var/new_luminosity = light_lit || (client_tint && daylight_reveals_turfs())
 
 	// Check against last values for early return (the committed matrix in color)
-	var/list/last_color = color_committed ? color : null
+	var/list/last_color = color_committed ? current_color : null
 	if (last_color && islist(last_color) && last_luminosity == new_luminosity && L.len == last_color.len)
 		var/identical = TRUE
 		for (var/i in 1 to L.len)
