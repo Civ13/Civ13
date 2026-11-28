@@ -1,7 +1,7 @@
 // Natural flora regrowth on maps that opt in (every Nomads map by default).
 //
 // Wild plants: a few ripe crops (grains, vegetables, herbs, fibre plants)
-// grow sparsely on natural outdoor ground that suits their biome and the
+// grow sparsely on suitable natural ground, following their biome and the
 // current season, away from settlements and out of every player's view.
 // They do not grow or need water; harvest them like a farmed crop for produce
 // and seeds. Out of season they wither away a few at a time.
@@ -72,7 +72,8 @@ var/global/list/regrowing_stump_list = list()
 		/obj/structure/farming/plant/watermelon = 1,
 		/obj/structure/farming/plant/agave = 1,
 		/obj/structure/farming/plant/juniper = 1,
-		/obj/structure/farming/plant/flax = 2,
+		/obj/structure/farming/plant/flax = 3,
+		/obj/structure/farming/plant/tea = 3,
 		/obj/structure/farming/plant/cotton = 2,
 		/obj/structure/farming/plant/chamomile = 1,
 		/obj/structure/farming/plant/dandelion = 2,
@@ -86,6 +87,24 @@ var/global/list/regrowing_stump_list = list()
 		/obj/structure/farming/plant/poppy = 1,
 		/obj/structure/farming/plant/coca = 1,
 		/obj/structure/farming/plant/khat = 1,
+		/obj/structure/farming/plant/apple = 1,
+		/obj/structure/farming/plant/apricot = 1,
+		/obj/structure/farming/plant/bamboo = 1,
+		/obj/structure/farming/plant/banana = 1,
+		/obj/structure/farming/plant/cherry = 1,
+		/obj/structure/farming/plant/cocoa = 1,
+		/obj/structure/farming/plant/coconut = 1,
+		/obj/structure/farming/plant/lemon = 1,
+		/obj/structure/farming/plant/lime = 1,
+		/obj/structure/farming/plant/liquorice = 1,
+		/obj/structure/farming/plant/mushroompsy = 1,
+		/obj/structure/farming/plant/olives = 1,
+		/obj/structure/farming/plant/orange = 1,
+		/obj/structure/farming/plant/papaya = 1,
+		/obj/structure/farming/plant/peyote = 1,
+		/obj/structure/farming/plant/sapodilla = 1,
+		/obj/structure/farming/plant/sapote = 1,
+		/obj/structure/farming/plant/sugarcane = 1,
 	)
 
 /////// Wild plants
@@ -222,6 +241,15 @@ var/global/list/regrowing_stump_list = list()
 /proc/flora_ground(turf/T)
 	return ecology_ground(T) & (ECO_GRASS | ECO_DIRT | ECO_SAND)
 
+// The natural ground sample never visits added building levels.
+/datum/flora_regrowth/proc/sample_levels()
+	var/top = multiz_top_z()
+	var/list/levels = list()
+	for (var/z in multiz_column())
+		if (z <= top)
+			levels += z
+	return levels
+
 // Player construction, fields or crops close by: leave the land to its owner.
 /proc/flora_near_settlement(turf/T, range = FLORA_SETTLEMENT_RANGE)
 	for (var/obj/O in range(range, T))
@@ -238,12 +266,12 @@ var/global/list/regrowing_stump_list = list()
 	var/hits = 0
 	// Ground levels only: added building levels are open air, and sampling
 	// them would thin the samples each time a level is added.
-	var/top = multiz_top_z()
-	for (var/i = 1, i <= FLORA_HABITAT_SAMPLES, i++)
-		var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), rand(1, top))
+	var/list/levels = sample_levels()
+	for (var/i = 1, i <= FLORA_HABITAT_SAMPLES && levels.len, i++)
+		var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), pick(levels))
 		if (flora_ground(T) && ecology_outdoor_climate(T))
 			hits++
-	habitat_tiles = round(world.maxx * world.maxy * top * hits / FLORA_HABITAT_SAMPLES)
+	habitat_tiles = round(world.maxx * world.maxy * levels.len * hits / FLORA_HABITAT_SAMPLES)
 	var/density = map ? map.wild_plant_density : 2.5
 	var/cap = map ? map.wild_plant_cap : 250
 	plant_target = clamp(round(habitat_tiles * density / 1000), 0, cap)
@@ -278,23 +306,31 @@ var/global/list/regrowing_stump_list = list()
 	return (climate in biomes) && (season in seasons)
 
 // Grows one wild plant suited to T, or returns null.
-/datum/flora_regrowth/proc/grow_plant(turf/T)
+/datum/flora_regrowth/proc/grow_plant(turf/T, list/counts)
 	var/climate = ecology_outdoor_climate(T)
+	if (!climate)
+		return null
 	var/list/pool = wild_plant_pool()
-	var/list/order = list()
-	while (pool.len)
-		var/path = pickweight(pool)
-		pool -= path
-		order += path
-	for (var/path in order)
-		var/known = plant_fits(path, climate)
-		if (known == FALSE)
+	var/list/missing = list()
+	for (var/path in pool.Copy())
+		if (plant_fits(path, climate) == FALSE)
+			pool -= path
 			continue
+		if (counts && !counts[path])
+			missing[path] = pool[path]
+	// Refill absent species first when there is an appropriate vacant site.
+	// Once every eligible crop has a representative, use the normal weights.
+	while (pool.len)
+		var/path = pickweight(missing.len ? missing : pool)
+		pool -= path
+		missing -= path
 		var/obj/structure/farming/plant/P = new path(T)
 		if (!plant_fits(path, climate, P))
 			qdel(P)
 			continue
 		P.make_wild()
+		if (counts)
+			counts[path] = (counts[path] ? counts[path] : 0) + 1
 		return P
 	return null
 
@@ -373,12 +409,18 @@ var/global/list/regrowing_stump_list = list()
 	var/withered = wither_plants()
 	var/grown = 0
 	var/missing = plant_target - wild_plant_list.len
-	for (var/i = 1, i <= min(missing, FLORA_PLANT_BUDGET), i++)
+	var/list/counts = list()
+	var/list/levels = sample_levels()
+	if (missing > 0)
+		for (var/obj/structure/farming/plant/P in wild_plant_list)
+			if (!QDELETED(P) && P.wild)
+				counts[P.type] = (counts[P.type] ? counts[P.type] : 0) + 1
+	for (var/i = 1, i <= min(missing, FLORA_PLANT_BUDGET) && levels.len, i++)
 		for (var/try_n = 1, try_n <= FLORA_PLANT_ATTEMPTS, try_n++)
-			var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), rand(1, multiz_top_z()))
+			var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), pick(levels))
 			if (plant_site_error(T))
 				continue
-			if (grow_plant(T))
+			if (grow_plant(T, counts))
 				grown++
 				break
 	plants_grown += grown

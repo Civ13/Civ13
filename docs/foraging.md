@@ -19,8 +19,7 @@ It is on for Persistence worlds and off elsewhere unless a map opts in.
   connection, map policy, exact turf, habitat and persistence epoch on completion.
 - Open grass/dirt yield one stone or small wood piece; ordinary beach/desert sand
   yield one stone (phase 4 widened this, see below). Caves, snow, farmland,
-  water, roofs, dense/structured/covered tiles and invalid outdoor climates are
-  excluded.
+  water, roofs and dense or built sites are excluded.
 - A fixed 8x8 coordinate patch shares four units across all players and categories.
   A successful completion spends exactly one. No preview, bonus yield or individual
   player cache (phases 4 and 5 added farming practice and renewal). Traversing a boundary accesses
@@ -87,12 +86,12 @@ existing gathering path and still costs exactly one shared unit.
 | --- | --- | --- | --- |
 | Stones | grass, dirt, beach, desert sand | any | 1 stone |
 | Sticks | grass, dirt | not desert | 1 small wood piece |
-| Wild seeds | grass, dirt | the crop's own biomes; not winter | 1 seed of a wild crop (wheat, oat, barley, rice, turnip, potato, beans, flax, cotton, parsley, celery, chamomile, dandelion, mint, sunflower, rose) |
+| Wild seeds | grass, dirt | the crop's own biomes; not winter | 1 seed of a wild crop (wheat, oat, barley, rice, turnip, potato, beans, flax, tea, tree seeds, cotton, parsley, celery, chamomile, dandelion, mint, sunflower, rose) |
 | Mushrooms | grass, dirt | the mushroom crop's biomes; not winter or dry season | 1 bunch of edible mushrooms |
 
 Anything picks a category weighted 3:3:2:2 among those the tile offers. The seed
-list is a subset of the wild crops flora regrowth already plants, so no research
-gate is bypassed. Berries are never found: they keep their own smell-based
+list is drawn from wild crops and generic tree seeds. In the right habitat,
+tea and flax are more likely seed finds than other individual species. Berries are never found: they keep their own smell-based
 identification. Psilocybin mushrooms, herbs and ores are excluded.
 
 Farming skill shortens a search (30 s divided by the farming coefficient, capped
