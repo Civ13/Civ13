@@ -14,6 +14,7 @@ such a field changes on every load) unless known_drift.txt lists it.
 Prints the evidence directory.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 
 HERE = Path(__file__).resolve().parent
@@ -67,6 +69,139 @@ def known_failures():
     return listed('known_failures.txt')
 
 
+RESULT = re.compile(r'PASS: swept (\d+) types; (\d+) synchronous failures; (\d+) async runtime errors')
+TYPE_PATH = re.compile(r'/[A-Za-z0-9_/]+')
+
+
+def validate_coverage(output, shards, index, selected_range):
+    """Bind completed indexes to the ordered, compiled type roster."""
+    roster = (output / 'construction_roster.txt').read_text(encoding='utf-8').splitlines()
+    if not roster or len(set(roster)) != len(roster) or not all(TYPE_PATH.fullmatch(p) for p in roster):
+        raise ValueError('invalid or duplicate compiled type roster')
+    if selected_range:
+        start, stop = selected_range
+    else:
+        if len(roster) < shards:
+            raise ValueError('compiled roster smaller than shard count')
+        start = len(roster) * index // shards + 1
+        stop = len(roster) * (index + 1) // shards + 1
+    expected = [f'{n}\t{roster[n - 1]}' for n in range(start, min(stop, len(roster) + 1))]
+    executed = (output / 'construction_executed.txt').read_text(encoding='utf-8').splitlines()
+    if not expected or executed != expected:
+        raise ValueError(f'shard {index + 1}/{shards} did not complete exactly its assigned types')
+    return roster, {line.split('\t', 1)[1] for line in executed}
+
+
+def check_sweep(output, index, shards, selected_range, returncode):
+    result = (output / 'construction_result.txt').read_text(encoding='utf-8').strip()
+    print(f'Shard {index + 1}/{shards}: {result}', flush=True)
+    match = RESULT.fullmatch(result)
+    if not match or returncode:
+        raise ValueError(f'daemon exited {returncode} without a successful completion record')
+    roster, executed = validate_coverage(output, shards, index, selected_range)
+    failures, drift = set(), set()
+    for filename, target, columns in (
+        ('construction_failures.txt', failures, {'NULL': 2, 'THROW': 3}),
+        ('construction_drift.txt', drift, {'DRIFT': 3}),
+    ):
+        evidence = output / filename
+        if not evidence.exists():
+            continue
+        for line in evidence.read_text(encoding='utf-8').splitlines():
+            parts = line.split('\t', 2)
+            if len(parts) != columns.get(parts[0]) or parts[1] not in executed:
+                raise ValueError(f'invalid or out-of-shard evidence in {filename}: {line!r}')
+            if target is failures:
+                print(line, flush=True)
+                key = parts[1]
+            else:
+                key = f'{parts[1]} {parts[2]}'
+            if key in target:
+                raise ValueError(f'duplicate evidence in {filename}: {line!r}')
+            target.add(key)
+    if int(match[1]) != len(executed) or int(match[2]) != len(failures):
+        raise ValueError('completion counters do not match executed types or synchronous failures')
+    return roster, executed, failures, drift
+
+
+def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_range):
+    def run_one(index):
+        target = output if shards == 1 else output / f'shard-{index + 1}'
+        target.mkdir(exist_ok=True)
+        for path in compiled:
+            shutil.copy2(path, target / path.name.lstrip('.'))
+        for rel in names:
+            destination = target / rel
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / rel, destination)
+        (target / 'data').mkdir(exist_ok=True)
+        if selected_range:
+            (target / 'construction_range.txt').write_text(f'{selected_range[0]} {selected_range[1]}', encoding='utf-8')
+        if shards > 1:
+            (target / 'construction_shard.txt').write_text(f'{index} {shards}', encoding='utf-8')
+        command = [str(daemon), str(target / compiled[0].name.lstrip('.'))]
+        if os.name == 'nt':
+            command += ['-invisible', '-close']
+        started = time.monotonic()
+        process = subprocess.Popen(command + ['-trusted', '-log', 'runtime.log'], cwd=target,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        try:
+            try:
+                process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                log = target / 'runtime.log'
+                progress = [line for line in log.read_text(encoding='utf-8', errors='replace').splitlines()
+                            if line.startswith('swept ')] if log.exists() else []
+                return None, [f'stalled: shard {index + 1}/{shards}, no completion within {timeout}s '
+                              f'(last progress: {progress[-1] if progress else "before the first 200 types"}); '
+                              'bisect with --range START STOP']
+            try:
+                return check_sweep(target, index, shards, selected_range, process.returncode), []
+            except (ValueError, OSError) as exc:
+                return None, [f'shard {index + 1}/{shards} evidence rejected: {exc}']
+        finally:
+            print(f'Shard {index + 1}/{shards} daemon: {time.monotonic() - started:.1f}s', flush=True)
+
+    names = subprocess.check_output(['git', 'ls-files', 'config/names'], cwd=root, text=True).splitlines()
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=shards) as pool:
+        outcomes = list(pool.map(run_one, range(shards)))
+    print(f'Layout {shards}: {time.monotonic() - started:.1f}s elapsed including staging', flush=True)
+    return merge_outcomes(outcomes, selected_range)
+
+
+def merge_outcomes(outcomes, selected_range):
+    problems = [problem for _, errors in outcomes for problem in errors]
+    if problems:
+        return problems
+    roster = outcomes[0][0][0]
+    covered, failures, drift = set(), set(), set()
+    for (shard_roster, executed, shard_failures, shard_drift), _ in outcomes:
+        if shard_roster != roster or covered.intersection(executed):
+            return ['conflicting compiled rosters or overlapping shard completion evidence']
+        covered.update(executed)
+        failures.update(shard_failures)
+        drift.update(shard_drift)
+    if not selected_range and covered != set(roster):
+        return ['incomplete combined roster']
+    known = known_failures()
+    known_drift = listed('known_drift.txt')
+    problems.extend(f'new failure: {path}' for path in sorted(failures - known))
+    problems.extend(f'new drift: {pair} (skip it under restore; see code/modules/persistence/restore_contract.dm)'
+                    for pair in sorted(drift - known_drift))
+    if not selected_range:
+        problems.extend(f'listed in known_failures.txt but constructs cleanly now: {path}'
+                        for path in sorted(known - failures))
+        problems.extend(f'listed in known_drift.txt but no longer drifts: {pair}'
+                        for pair in sorted(known_drift - drift))
+    if not problems:
+        print(f'Coverage verified: {len(covered)} distinct type completions; '
+              f'{len(failures)} known failures; {len(drift)} known drift entries', flush=True)
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, type=Path)
@@ -75,7 +210,17 @@ def main():
     parser.add_argument('--timeout', type=int, default=900, help='seconds before the sweep counts as stalled')
     parser.add_argument('--range', nargs=2, type=int, metavar=('START', 'STOP'),
                         help='only construct saveable types numbered START..STOP-1 (for bisecting a stall)')
+    parser.add_argument('--shards', type=int, choices=(1, 2, 3), default=1,
+                        help='construct disjoint index ranges in parallel with one compilation')
+    parser.add_argument('--benchmark-layouts', action='store_true',
+                        help='validate and time one, two and three daemons on the same compiled source')
     args = parser.parse_args()
+    if args.range and not (1 <= args.range[0] < args.range[1]):
+        parser.error('--range needs positive one-based START and larger STOP')
+    if (args.shards > 1 or args.benchmark_layouts) and (args.range or args.negative_control):
+        parser.error('parallel layouts are incompatible with --range and --negative-control')
+    if args.timeout < 1:
+        parser.error('--timeout must be positive')
     root = HERE.parents[1]
     stem = '.load_construction_' + uuid.uuid4().hex
     generated = {suffix: root / (stem + suffix) for suffix in
@@ -118,71 +263,18 @@ def main():
         if not compiler_matches(text, build.returncode, args.expected_byond_version):
             print(text, flush=True)
             raise RuntimeError('Pinned production-source compilation failed')
-        # The repository copies keep a leading dot so they stay out of sight;
-        # the daemon copies drop it. Linux DreamDaemon cannot create the
-        # dynamic resource cache beside a dot-named .dmb, so every runtime
-        # icon operation (each human's body icons) failed with "failed to add
-        # new icon cache entry".
-        for suffix in ('.dmb', '.rsc'):
-            shutil.copy2(generated[suffix], output / generated[suffix].name.lstrip('.'))
-        for rel in subprocess.check_output(['git', 'ls-files', 'config/names'], cwd=root, text=True).splitlines():
-            destination = output / rel
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(root / rel, destination)
-        (output / 'data').mkdir(exist_ok=True)
-        if args.range:
-            (output / 'construction_range.txt').write_text(f'{args.range[0]} {args.range[1]}', encoding='utf-8')
-        command = [str(daemon), str(output / generated['.dmb'].name.lstrip('.'))]
-        if os.name == 'nt':
-            command += ['-invisible', '-close']
-        process = subprocess.Popen(command + ['-trusted', '-log', 'runtime.log'], cwd=output,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
-        try:
-            process.wait(timeout=args.timeout)
-            stalled = False
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-            stalled = True
-        log = (output / 'runtime.log').read_text(encoding='utf-8', errors='replace') if (output / 'runtime.log').exists() else ''
-        progress = [line for line in log.splitlines() if line.startswith('swept ')]
-        problems = []
-        if stalled:
-            last = progress[-1] if progress else 'before the first 200 types'
-            problems.append(f'stalled: no completion within {args.timeout}s (last progress: {last}); '
-                            'bisect with --range START STOP')
-        failures = set()
-        failure_file = output / 'construction_failures.txt'
-        if failure_file.exists():
-            for line in failure_file.read_text(encoding='utf-8').splitlines():
-                parts = line.split('\t')
-                if len(parts) >= 2:
-                    failures.add(parts[1])
-                    print(line, flush=True)
-        if not stalled:
-            known = known_failures()
-            for path in sorted(failures - known):
-                problems.append(f'new failure: {path}')
-            if not args.range:
-                for path in sorted(known - failures):
-                    problems.append(f'listed in known_failures.txt but constructs cleanly now: {path}')
-            drift = set()
-            drift_file = output / 'construction_drift.txt'
-            if drift_file.exists():
-                for line in drift_file.read_text(encoding='utf-8').splitlines():
-                    parts = line.split('\t')
-                    if len(parts) == 3 and parts[0] == 'DRIFT':
-                        drift.add(f'{parts[1]} {parts[2]}')
-            known_drift = listed('known_drift.txt')
-            for pair in sorted(drift - known_drift):
-                problems.append(f'new drift: {pair} (skip it under restore; see code/modules/persistence/restore_contract.dm)')
-            if not args.range:
-                for pair in sorted(known_drift - drift):
-                    problems.append(f'listed in known_drift.txt but no longer drifts: {pair}')
-            result = output / 'construction_result.txt'
-            print(result.read_text(encoding='utf-8') if result.exists() else 'no construction_result.txt', flush=True)
-            if not result.exists() or process.returncode:
-                problems.append(f'daemon exited {process.returncode} without a result')
+        # Strip the leading dot when staging. DreamDaemon cannot add dynamic
+        # icon cache entries beside a dot-named DMB. Every daemon gets its own
+        # staging directory with the same exact compiler output.
+        compiled = [generated['.dmb'], generated['.rsc']]
+        if args.benchmark_layouts:
+            problems = []
+            for count in (1, 2, 3):
+                layout = output / f'layout-{count}'
+                layout.mkdir()
+                problems.extend(run_sweep(compiled, daemon, root, layout, env, args.timeout, count, None))
+        else:
+            problems = run_sweep(compiled, daemon, root, output, env, args.timeout, args.shards, args.range)
         for problem in problems:
             print('FAIL: ' + problem, flush=True)
         if args.negative_control:

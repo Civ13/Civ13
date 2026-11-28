@@ -26,6 +26,10 @@ on:
         description: 'Opt in to all existing game and offline regression suites'
         type: boolean
         default: false
+      load_construction_benchmark:
+        description: 'Compare one, two and three isolated saveable-object sweep daemons on the same standard runner'
+        type: boolean
+        default: false
       mall_regressions:
         description: 'Opt in only to native mall interactions and seven omission controls'
         type: boolean
@@ -628,11 +632,35 @@ jobs:
         if: needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success'
         timeout-minutes: 20
         shell: bash
+        env:
+          BENCHMARK_SWEEP: ${{ inputs.load_construction_benchmark }}
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
-          /usr/bin/python3 tests/load_construction/run.py --byond-bin "$PWD/BYOND/byond/bin"
+          python3 -B -m unittest discover -s tests/load_construction -p 'test_*.py'
+          if [ "$BENCHMARK_SWEEP" = true ]; then
+            export TMPDIR="$RUNNER_TEMP/load-construction-benchmark"
+            mkdir -p "$TMPDIR"
+            /usr/bin/python3 tests/load_construction/run.py --byond-bin "$PWD/BYOND/byond/bin" --benchmark-layouts 2>&1 | tee "$TMPDIR/layout-times.log"
+          else
+            /usr/bin/python3 tests/load_construction/run.py --byond-bin "$PWD/BYOND/byond/bin"
+          fi
+      - name: Retain native load sweep benchmark evidence
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.load_construction_benchmark && steps.compile.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: load-construction-benchmark-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/load-construction-benchmark/layout-times.log
+            ${{ runner.temp }}/load-construction-benchmark/**/compile.log
+            ${{ runner.temp }}/load-construction-benchmark/**/construction_result.txt
+            ${{ runner.temp }}/load-construction-benchmark/**/construction_roster.txt
+            ${{ runner.temp }}/load-construction-benchmark/**/construction_executed.txt
+            ${{ runner.temp }}/load-construction-benchmark/**/construction_failures.txt
+            ${{ runner.temp }}/load-construction-benchmark/**/construction_drift.txt
+          retention-days: 7
+          if-no-files-found: error
       - name: Verify load construction negative controls
-        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/load_construction')
+        if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/load_construction') || (github.event_name == 'workflow_dispatch' && inputs.load_construction_benchmark)
         timeout-minutes: 30
         shell: bash
         run: |

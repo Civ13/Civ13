@@ -28,7 +28,16 @@ The run fails in any of these cases:
 
 CI runs the sweep in the build job on every change that compiles the game, and
 its three negative controls when the suite is introduced or extensive
-regressions are requested.
+regressions are requested. Every complete run verifies an ordered roster of
+saveable types from the compiled game against the constructor results.
+
+Use `--shards 2` or `--shards 3` to sweep disjoint ranges with isolated daemons
+from the same compile. CI pulls run the serial layout by default. To compare
+layouts, dispatch **CI** with `load_construction_benchmark` enabled, a full
+comparison-base SHA, and the candidate branch. This runs all three layouts on
+one standard hosted runner and retains timings and coverage evidence. Each
+compiled type must complete exactly once per layout, with the same known
+failures and drift; the three serial defect controls still run.
 
 Progress lines in the evidence `runtime.log` (one every 200 types) narrow a
 stall down. Use `--range START STOP` to bisect it.
