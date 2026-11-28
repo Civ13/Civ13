@@ -125,3 +125,33 @@ Every well can be removed, map-placed and older ones included.
 - `python3 tests/ecology_spawning/run_linux.py . tests/river_flow/wells_probe.dm` (native).
 - `tests/river_flow/test_flood.py` `DugWellsTest` (wiring, recipe, art states).
 - `python3 tests/sprites/create_wells.py --check`.
+
+## Municipal Waterworks (1903 and later)
+
+On book-research worlds, a lined well can be a public workshop and research site:
+
+1. Right-click the well and choose **Survey Municipal Well**. This records a
+   Natural Science observation about the water supply and nearby runoff or
+   waste, not a safety certificate.
+2. Fit a cast iron hand pump. A character who has studied **Germ Theory** can
+   hold one cloth and one charcoal and choose **Fit or Service Municipal
+   Filter**. The shared pump works for anyone who can reach it.
+3. Stop the source of pollution at a surveyed, fouled well, then draw at least
+   10 units with the pump into an
+   empty open vessel while there is enough media to treat the whole draw.
+   This records a field trial. Clean wells, short or partial batches, mixed
+   vessels, and radioactive draws do not count. Do not foul or neglect a
+   working well just to get an observation; only the first trial at each well
+   counts and the repeat bonus is capped.
+4. At a research bench working on **Municipal Waterworks** (after Germ Theory
+   and Steam Power), contributors can report the survey, fitting and trials.
+   Different people can do each task. The first trial is worth more than the
+   bonus for completing trials at three separate wells. Read or copy the
+   published chapter as for existing research; someone who knows it can fit
+   longer-lasting replacement media.
+
+The in-game filter reduces fecal contamination in the water drawn through the
+pump, not in the well itself. It does not remove salt, metals or radiation,
+and it never makes a contaminated draw sterile. Keep using the existing
+cleanup, runoff protection and boiling mechanics. This loop does not require
+a shop, buyer or outside faction.
