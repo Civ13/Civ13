@@ -414,3 +414,13 @@ compilation; correctness, memory, movement mutation controls and failed evidence
 retention are unchanged. Installed trees, test outputs and verdicts are not cached.
 Changing this workflow still automatically selects its existing native PR job;
 this optimization does not authorize a new native run.
+
+
+### Reusing the selection policy verdict
+
+Selection still runs the full policy suite before publishing a usable plan.
+The hosted serial baseline and the shard that owns policy reuse those counts
+only from the successful selection job's own artifact. The verdict binds the
+exact clean head, workflow run and producing attempt, and policy test files.
+Missing, incomplete or mismatched evidence fails CI; it is not treated as a
+skip. A standalone baseline invocation without this receipt still runs policy.

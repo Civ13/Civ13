@@ -3627,6 +3627,55 @@ def run_unit(name, output):
     return 0 if passed else 1
 
 
+def validated_policy_counts(counts):
+    if (not isinstance(counts, dict)
+            or set(counts) != {'tests', 'status', 'errors', 'failures', 'skipped'}
+            or counts['status'] != 'passed'
+            or type(counts['tests']) is not int or counts['tests'] <= 0
+            or any(type(counts[key]) is not int or counts[key] != 0
+                   for key in ('errors', 'failures', 'skipped'))):
+        raise ValueError('Policy receipt does not prove a complete passing suite')
+    return counts
+
+
+def publish_policy_counts(head, output, receipt_path):
+    """Execute the full policy suite once on an exact, clean producer checkout."""
+    run_id = os.environ.get('GITHUB_RUN_ID', '')
+    attempt = os.environ.get('GITHUB_RUN_ATTEMPT')
+    if not re.fullmatch(r'[1-9][0-9]*', run_id):
+        raise ValueError('Missing policy producer run identity')
+    attempt_number(attempt)
+
+    def verify_source():
+        if head != revision('HEAD') or git('diff', '--name-only', 'HEAD', '--'):
+            raise ValueError('Policy producer requires the exact clean event head')
+
+    receipt_path = Path(receipt_path)
+    receipt_path.unlink(missing_ok=True)
+    verify_source()
+    if run_unit('policy', output):
+        return 1
+    verify_source()
+    counts = validated_policy_counts(json.loads(Path(output).read_text(encoding='utf-8')))
+    write_json(receipt_path, dict(schema_version=1, kind='selection-policy', head=head,
+                                  run_id=run_id, run_attempt=attempt, files=list(POLICY_FILES),
+                                  counts=counts))
+    return 0
+
+
+def load_policy_counts(path, plan):
+    """Accept only the policy result from the validated selection job's attempt."""
+    receipt = json.loads(Path(path).read_text(encoding='utf-8'))
+    expected = dict(schema_version=1, kind='selection-policy', head=plan['head'],
+                    run_id=plan['run_id'], run_attempt=plan['run_attempt'],
+                    files=list(POLICY_FILES))
+    if (not isinstance(receipt, dict) or set(receipt) != set(expected) | {'counts'}
+            or type(receipt['schema_version']) is not int
+            or any(receipt[key] != value for key, value in expected.items())):
+        raise ValueError('Policy receipt provenance or suite membership mismatch')
+    return validated_policy_counts(receipt['counts'])
+
+
 def suite_environment(name, plan):
     environment = os.environ.copy()
     environment.pop('CIV13_LOCAL_SUITE_TIMEOUT', None)
@@ -3650,7 +3699,7 @@ def baseline_partition(plan, shard=None):
     return {name: suites[name] for name in sorted(suites)[shard::BASELINE_SHARDS]}
 
 
-def execute(plan, output, shard=None):
+def execute(plan, output, shard=None, policy_receipt=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     receipt = dict(schema_version=1, kind='baseline', status='running',
@@ -3669,10 +3718,18 @@ def execute(plan, output, shard=None):
     receipt['tracked_dirty'] = bool(tracked_patch)
     receipt['observed_head_before'] = observed_head_before
     write_json(output / 'baseline.json', receipt)
-    for name, selected in baseline_partition(plan, shard).items():
+    partition = baseline_partition(plan, shard)
+    policy_counts = (load_policy_counts(policy_receipt, plan)
+                     if policy_receipt is not None and 'policy' in partition else None)
+    for name, selected in partition.items():
         row = dict(selected, status='skipped')
         receipt['suites'][name] = row
-        if selected['selected']:
+        if name == 'policy' and selected['selected'] and policy_counts is not None:
+            row.update(status='passed', exit_code=0, counts=policy_counts, files=list(POLICY_FILES),
+                       evidence='verified-selection-policy', producer_attempt=plan['run_attempt'],
+                       duration_seconds=0)
+            write_json(output / 'policy.json', policy_counts)
+        elif selected['selected']:
             counts = output / (name + '.json')
             counts.unlink(missing_ok=True)
             command = [sys.executable, '-B', str(Path(__file__).resolve()), 'unit',
@@ -3892,14 +3949,19 @@ def main():
     parser.add_argument('--baseline')
     parser.add_argument('--compile-receipt')
     parser.add_argument('--selection-attempt')
+    parser.add_argument('--policy-receipt')
     parser.add_argument('--baseline-attempt')
     parser.add_argument('--compile-attempt')
     args = parser.parse_args()
     if args.mode == 'unit':
+        if args.policy_receipt is not None:
+            if args.suite != 'policy':
+                parser.error('--policy-receipt requires the policy suite in unit mode')
+            return publish_policy_counts(args.head, args.output, args.policy_receipt)
         return run_unit(args.suite, args.output)
     plan = load_selection(args.selection, args.head, args.base, args.selection_attempt)
     if args.mode == 'run':
-        return execute(plan, args.output, args.shard)
+        return execute(plan, args.output, args.shard, args.policy_receipt)
     if args.mode == 'join':
         return join_baseline_shards(plan, args.shard_receipt, args.shard_attempt, args.output)
     if args.mode == 'compile':
