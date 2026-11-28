@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '032611b5d2d794ce58a8ddb1526e8b240171d163'
+WIKI_REVIEWED_REVISION = 'df29eb0d710a29f3964251d0c04b0a39466fb403'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('8e75f80b9be4f692c33889ff538e1bc715851b0e595242e0ec53d6187a36432e', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('fb56f2f26a6d654a671e73447354e8d46b5397bd967a6c7421f50b4fd8151d0b', 'character skills traits languages'),
@@ -127,10 +127,10 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Communications.md': ('1760c5bece8ea14a7fa35a1fb9b8a1fdfa505665e315d65f3278bdfe63ed6f85', 'communications radio transmit'),
     'guides/Guide_to_Construction.md': ('da08b4181f1518e1334b077317c31760b59bb0e441b97f4f23910c75a1b30c4f', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('1bc4c71ab7a1f28b2bc5f44c833905aa8615f0637a9d524357fd7fdbfbf99738', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
-    'guides/Guide_to_Cooking.md': ('75302a5ae7e493ab0104ca23548ca9992a6b817efd3b46c0da9f049588ad4291', 'cooking cook food meal ingredients'),
+    'guides/Guide_to_Cooking.md': ('a464f1b883fb12084292dc59be5417a5fdf7b2708ddb31dec5d0e874a8e4693c', 'cooking cook food meal ingredients'),
     'guides/Guide_to_Exercise.md': ('9bc778ebfcf154ac5b1b9c962a16272cd507e57ad06a052c39759238f6ab9057', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('532c1523b02fca732a4b4d170fb6a4e1dc7e94bb72ccaecc9e47196535fea5e5', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
-    'guides/Guide_to_Farming.md': ('9011ce042f01c538c5b16c352635c2d36d34fe716df9b86c455140c01f4bb0ad', 'farming farm plant crops soil water frost mulch cloche'),
+    'guides/Guide_to_Farming.md': ('05f10f8c9901857d904217529249f46878c5b0f88215d56f38a45157a2c4eb1e', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('bf8032bff6af977f89793883b0c4565f2f87f4497d18dee75ea5efe816898375', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('400a08ebe3ef1c15575eeca295586b6e5011509e9d68f4964cbe7aa4e77c9adc', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('d8fa16a65959d1c7f632c782de1129a9c6dfade1614a9e55ebcdd92851e972df', 'leadership squad leader officer commander artillery coordinates'),
@@ -145,7 +145,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Religion.md': ('8f2cba3283be55c895860478ffd6969b9ee7ad70ec90ecde479cd0ef622e9943', 'religion worship clergy shrine'),
     'guides/Guide_to_Epochs.md': ('090561b0e212952bc5eafd5f1a83bb9abb8ae51abe35824d9bbf6d0c1bb60a88', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
     'guides/Guide_to_Research.md': ('49f0c849f99a56d530d4e6ec04ea626ad712c47fd078c4d4385b8eb3c536b84a', 'research unlock study technology research bench'),
-    'guides/Guide_to_Resource_Extraction.md': ('2dfffc0ed35e9be8ddddee06d42c478ff0f650e4c3a7cfe9ec960c25ec70f0aa', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
+    'guides/Guide_to_Resource_Extraction.md': ('8d9540dcaf08007e89d46762997858410104a50ebc76a5faf8961bc18c0ed4af', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('ffe8fbe1c1f66e77dcbbb93abc6f8421bc0398041b0d361a22aabb42ee19f71e', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher'),
     'guides/Guide_to_Tanks.md': ('57958bb76726596c346c641c197eb7812e51fd64b84c4db66fd2646b35d7491a', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('2deb4621f2ced2e94797a89df63f4243be03ddb1e6effb60ab992989ff827366', 'train trains railway track locomotive station switcher rails wagon'),
