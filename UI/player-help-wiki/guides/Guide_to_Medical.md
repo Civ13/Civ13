@@ -613,6 +613,10 @@ Surgery is still needed for serious organ damage.
 Use the bone saw or a hatchet on the affected body part. Not to be used
 on the head or limbs, for obvious reasons.
 
+Once your society knows Surgical Theory, the surgeon ties off the vessels
+at the end of a surgical amputation, so the stump does not bleed. Without
+it, bandage the stump straight away.
+
 ### Shrapnel removal
 
 - Scalpel
