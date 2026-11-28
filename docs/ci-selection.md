@@ -206,8 +206,12 @@ runners execute the registered group when one member introduces coverage.
 `scripts/ci_baseline.py` owns the exact unittest file allowlist, impact mapping,
 30-second per-suite deadline, execution counts and receipt validation. Selector
 policy tests run unconditionally in the reusable selector and again as part of
-the baseline. The baseline job has a six-minute wall-clock limit. No wildcard
-discovery admits future test files automatically.
+the baseline. On the public Civ13/Civ13 repository, three standard
+`ubuntu-latest` jobs run disjoint slices of the sorted registry, including
+each slice's explicit skip records. The `baseline` job checks and joins their
+exact attempt receipts before the unchanged required aggregate checks the
+full registry. Other copies of the repository keep the serial baseline. No
+wildcard discovery admits future test files automatically.
 
 | ID | Reviewed files/effects | Admission |
 |---|---|---|
@@ -287,7 +291,14 @@ keeps JSON booleans). Numeric tokens avoid
 values such as `false`, `False` or `00` are invalid and fail.
 
 Seven-day artifacts use `ci-{selection,baseline,compile,aggregate}-<head>-<run>-<attempt>`.
-The selector, baseline and aggregate use depth-one exact-head checkouts and
+The public shards retain their logs in
+`ci-baseline-shard-<index>-<head>-<run>-<attempt>`; the joined artifact contains
+the full receipt without copying those logs. Each shard packs its per-suite logs
+and counts into one compressed archive, retaining the same evidence with less
+artifact metadata overhead. Each shard is independently bound
+to the selected head/base, run, selection digest and its producer's attempt.
+Missing, failed, duplicate, or dirty shard evidence cannot yield a pass.
+The selector, baseline, shards and aggregate use depth-one exact-head checkouts and
 fetch only the exact event comparison commit when needed. The ping and research
 historical negative controls use checked-in, hash-verified source fixtures, so
 the baseline does not need unrelated repository history. A non-manual build
@@ -313,8 +324,9 @@ and does not erase any failed attempt.
 They retain exact checked-out head, resolved base (or null plus requested base),
 run/attempt, event action/ref, separate compile/native/gating eligibility reasons,
 selection digest, changed paths, fallback/skip reasons, suite commands,
-deadlines, exit codes, counts and logs. Baseline receipts include the committed
-Git source tree and before/after tested patches. The runner and aggregate require
+deadlines, exit codes, counts and logs. Serial baseline artifacts and public
+shard zero include the committed Git source tree; every executing shard
+retains its before/after tested patches. The runner and aggregate require
 the same clean committed head before and after tests; a tracked mutation, changed
 HEAD (even an empty commit), or missing post-test evidence fails. These boundary
 snapshots do not establish that no temporary mutation was restored mid-run.

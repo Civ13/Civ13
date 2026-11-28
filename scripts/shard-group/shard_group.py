@@ -30,7 +30,7 @@ Sleeping (freeze after idle, wake on a connection or a launcher request, cold
 start after a power-down) is done by the host service:
 `gaia_host.py [--config gaia.json] --group group.json serve`, which also keeps
 the group's transfer agents and coordinator running, and (when the group
-config has "player_help") one "Ask for help" bridge per region, and (with
+config has "player_help") one shared "Ask for help" bridge, and (with
 "chat_translator") the Edge chat translator, whose address every region's config gets.
 
 Each region is driven by the same host logic as scripts/gaia-host/gaia_host.py
@@ -61,6 +61,7 @@ import subprocess
 import sys
 import threading
 import time
+import tempfile
 import traceback
 import urllib.request
 
@@ -79,14 +80,16 @@ import agent_runs  # noqa: E402
 import group_ports  # noqa: E402
 import underground_migration  # noqa: E402
 import daily_maintenance  # noqa: E402
+import verified_admission  # noqa: E402
 from shard_map_selection import select_map_block  # noqa: E402
 
 GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'adopt', 'check-update',
                  'kill', 'force-restart', 'stage', 'enrol', 'help-status', 'help-start', 'help-stop', 'unlock', 'force-unlock',
                  'config-apply', 'config-migrate', 'handover', 'epoch', 'fresh-world', 'group-fresh-world', 'update-offline',
                  'update-unsaved', 'expedition-land', 'expedition-archive', 'expedition-status', 'expedition-open', 'expedition-grow', 'add-gateway',
-                 'players', 'send-players', 'magic-whitelist', 'activity', 'agents', 'ports', 'set-gate', 'set-port',
-                 'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status',
+                 'players', 'send-players', 'publish-verified-access', 'consume-verified-access', 'magic-whitelist',
+                 'activity', 'agents', 'ports', 'set-gate', 'set-port',
+                 'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
                  'migrate-underground', 'records', 'accounts', 'add-regions')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
@@ -99,8 +102,9 @@ MAGIC_WHITELIST_HEADER = '# Magic whitelist: one player key per line. Shared by 
 # Kinds nobody can start in: worlds that reset, transit/orbit, battles, events,
 # expedition slots, practice rooms and the gateway (the mainland's own rules).
 START_REGION_REFUSED_KINDS = ('RAID', 'ORBIT', 'BATTLE', 'EVENT', 'EXPEDITION', 'TUTORIAL', 'GATEWAY')
-HELP_STOP_SECONDS = 60  # help-stop waits this long for bridges to finish their answers before ending them
-HELP_STARTING_SECONDS = 300  # a bridge we started may load its corpus this long before it takes the lock
+HELP_STOP_SECONDS = 60  # help-stop waits this long for answers to drain
+HELP_STARTING_SECONDS = 300  # compatibility with a standalone bridge still starting
+HELP_SHARED_START_SECONDS = 10  # group bridge claims its host lock before loading corpora
 # Chat translator (tools/edge-translator): the host service runs one for the whole group.
 TRANSLATOR_PORT = 55581
 TRANSLATOR_SOURCE = 'tools/edge-translator'
@@ -236,6 +240,10 @@ def unused_backup_path(path):
         number += 1
         candidate = path.with_name('%s-%d' % (stem, number))
     return candidate
+
+
+class MainlandUpdateDeferred(Refused):
+    """An update cannot be verified against the currently running mainland."""
 
 
 class OceanUpdateDeferred(Refused):
@@ -488,6 +496,17 @@ def check_group(group, path):
             raise ValueError('relay_capture must be true or false')
     if type(group.setdefault('persistent', True)) is not bool:
         raise ValueError('persistent must be true or false')
+    if type(group.setdefault('gateway_verified_access', False)) is not bool:
+        raise ValueError('gateway_verified_access must be true or false')
+    if type(group.setdefault('gateway_verified_access_inbox', False)) is not bool:
+        raise ValueError('gateway_verified_access_inbox must be true or false')
+    if group['gateway_verified_access_inbox'] and not group['gateway_verified_access']:
+        raise ValueError('gateway access inbox requires gateway verified access')
+    if group['gateway_verified_access'] and (
+            not (group['persistent'] or (barracks and battles)) or not group.get('relay_port')
+            or not any(r['id'] == group.get('gate') and r['kind'] == 'GATEWAY' for r in regions)):
+        raise ValueError('gateway_verified_access needs a dedicated relay gateway in a Persistence or TDM group')
+
     # A resetting raid world never saves; it reboots on a new map every
     # reset_minutes and sends everyone still inside home without their gear.
     for r in regions:
@@ -560,8 +579,7 @@ def check_group(group, path):
             ok = type(value) in (int, float) and value >= 0
         if not ok:
             raise ValueError('%s has the wrong type' % key)
-    # Player Help ("Ask for help"): the host service keeps one bridge per listed region
-    # running (scripts/player_help_bridge.py against that region's SQL/player-help spool).
+    # Player Help ("Ask for help"): one bridge watches separate region spools.
     settings = group.get('player_help')
     if settings is not None:
         if type(settings) is not dict or type(settings.get('config')) is not str or not settings['config']:
@@ -906,6 +924,24 @@ class RegionPlatform(Platform):
         return read_record(self.agent_record())
 
 
+def live_mainland_revision(host):
+    """A fresh lifecycle reply must agree with the active, unmodified DMB stamp."""
+    lock = host.lock
+    if lock.exists() or host.frozen():
+        raise MainlandUpdateDeferred('the mainland is not awake and idle; wait for its active build to settle')
+    revision = host.built_revision()
+    if not HEX40.fullmatch(revision or ''):
+        raise MainlandUpdateDeferred('the mainland has no verified active build')
+    world = host.world()
+    if (not world or world.get('revision') != revision or not world.get('ready') or world.get('restart_hold')
+            or world.get('standby') or not isinstance(world.get('session'), str)
+            or not gaia_host.HEX32.fullmatch(world['session'])
+            or not host.platform.listening(host.config['port']) or lock.exists()
+            or host.built_revision() != revision):
+        raise MainlandUpdateDeferred('the mainland did not confirm its active build; try again when it is ready')
+    return revision
+
+
 def travel_build_refusal(config_path, source, destination, platform=None):
     """An authoritative source-agent check before creating any travel escrow."""
     pending = "The regions' builds cannot be verified right now. Try again later."
@@ -1079,14 +1115,14 @@ class RegionHost(Host):
             answer['stage_cleared'] = True
         return answer
 
-    def request_stage(self, urgent=False):
+    def request_stage(self, urgent=False, allow_gateway=False):
         """Build the latest revision beside the running world. urgent: a person is waiting on
         it (Save, update and restart, the in-game button, Build update), so it takes the group's
         next compile ahead of the host service's background stages; a stage already queued in
         the background is moved up the same way."""
         if not (self.repo / '.git').exists():
             raise Refused('the region is not set up; run setup first')
-        if self.holds_its_port():
+        if self.holds_its_port() and not allow_gateway:
             raise Refused(GATEWAY_PINNED)
         self.check_disk('staging checks out and compiles a whole build')
         self.state_dir.mkdir(parents=True, exist_ok=True)
@@ -1121,13 +1157,22 @@ class RegionHost(Host):
 
     def update_pending(self):
         staged = self.staged_revision()
-        if not staged:
+        if not staged or staged == self.built_revision():
             return False
+        try:
+            group = load_group(self.config['group_config'], persist_ports=False)
+            self.require_mainland_update_ready(group, staged)
+        except (MainlandUpdateDeferred, OSError, ValueError, KeyError):
+            return False
+        pin = daily_maintenance.active_pin_record({'root': self.repo.parent})
+        matching_mainland = bool(pin and pin.get('mode') == 'match-mainland')
+        if matching_mainland and staged != pin['revision']:
+            return False  # an unrelated staged request must not move a region away from this exact match
         built = self.built_revision()
         if staged == built:
             return False
         if built is None:
-            return True
+            return not matching_mainland  # the match cannot prove that an unverified build is older
         # Never go back: a build updated by hand past the staged one leaves it unused.
         code, _ = self.platform.run([self.config['git'], 'merge-base', '--is-ancestor', built, staged],
                                     cwd=self.repo, timeout=60)
@@ -1137,8 +1182,10 @@ class RegionHost(Host):
     def compile_slot(self, wait_seconds=7200):
         """One staged compile per group at a time, so a deploy never compiles every region at once.
         A background stage lets a person's stage of another region go first."""
+        group = load_group(self.config['group_config'])
         def yield_to_urgent():
-            return not self.urgent_marker().exists() and self.urgent_stage_waiting()
+            if not self.urgent_marker().exists() and self.urgent_stage_waiting(group):
+                return 'waiting for a requested build of another region'
         with self.group_slot('compile.lock', 'compile', self.stage_record, wait_seconds, yield_to=yield_to_urgent):
             yield
 
@@ -1161,7 +1208,7 @@ class RegionHost(Host):
         except OSError:
             pass  # only the order of the queue depends on it
 
-    def urgent_stage_waiting(self):
+    def urgent_stage_waiting(self, group):
         """Whether another region has a stage a person is waiting on. A marker whose stage has
         ended (its stage.lock is gone) is stale and removed."""
         try:
@@ -1169,6 +1216,7 @@ class RegionHost(Host):
         except OSError:
             return False
         waiting = False
+        tier = self.compile_tier(group, self.config['region'])
         for entry in entries:
             if entry.name == self.config['region']:
                 continue
@@ -1177,7 +1225,7 @@ class RegionHost(Host):
             except OSError:
                 continue  # being written or removed right now
             if lock.name == 'stage.lock' and lock.exists():
-                waiting = True
+                waiting |= self.compile_tier(group, entry.name) == tier
                 continue
             try:
                 entry.unlink()
@@ -1191,24 +1239,84 @@ class RegionHost(Host):
         with self.group_slot('handover.lock', 'handover', self.record, wait_seconds):
             yield
 
+    @staticmethod
+    def compile_tier(group, region_id):
+        kind = next((r['kind'] for r in group['regions'] if r['id'] == region_id), None)
+        if region_id == group['mainland'] or kind == 'GATEWAY':
+            return 0
+        if kind in ('SURFACE', 'UNDERGROUND'):
+            return 1
+        if kind == 'OCEANIC':
+            return 2
+        return 3  # expedition, tutorial, orbital, rail yard, battle and other specialty worlds
+
+    def has_compile_priority(self, group=None):
+        group = group if group is not None else load_group(self.config['group_config'])
+        return self.compile_tier(group, self.config['region']) == 0
+
+    def higher_compile_waiting(self, directory, tier):
+        for marker in directory.glob('*.json'):
+            waiter = self.read_json(marker)
+            if not waiter:
+                continue  # a Windows sharing violation is retried on the next poll
+            pid, started, other_tier = waiter.get('pid'), waiter.get('started'), waiter.get('tier')
+            if type(pid) is not int or pid <= 0 or type(started) is not int or type(other_tier) is not int:
+                continue
+            worker_alive = getattr(self.platform, 'worker_alive', None)
+            alive = worker_alive(pid, started) if worker_alive else (pid == os.getpid() or self.platform.alive(pid))
+            if not alive or self.booted_since(started):
+                gaia_host.remove_file(marker, quiet=True)
+            elif 0 <= other_tier < tier:
+                return True
+        return False
+
     @contextlib.contextmanager
     def group_slot(self, name, what, record, wait_seconds, yield_to=None):
+        # Every compiler goes through this gate, including stopped-world updates and
+        # battle map rotations. Handover uses its own lock and is unchanged.
+        marker = None
+        if name == 'compile.lock':
+            group = load_group(self.config['group_config'])
+            tier = self.compile_tier(group, self.config['region'])
+            directory = self.repo.parent / '.staging' / 'compile-queue'
+            directory.mkdir(parents=True, exist_ok=True)
+            marker = directory / (secrets.token_hex(16) + '.json')
+            write_json_atomic(marker, {'pid': os.getpid(), 'started': int(time.time()), 'tier': tier})
+            if tier == 0:
+                yield_to = None  # neither first-priority world yields to the other
+            else:
+                ordinary_yield = yield_to
+                def priority_first():
+                    if self.higher_compile_waiting(directory, tier):
+                        return 'waiting for a higher-priority region compile'
+                    return ordinary_yield() if ordinary_yield else None
+                yield_to = priority_first
+        try:
+            with self.take_group_slot(name, what, record, wait_seconds, yield_to):
+                if marker is not None:
+                    gaia_host.remove_file(marker, quiet=True)
+                yield
+        finally:
+            if marker is not None:
+                gaia_host.remove_file(marker, quiet=True)
+
+    @contextlib.contextmanager
+    def take_group_slot(self, name, what, record, wait_seconds, yield_to=None):
         """Hold one of the group's slots (a lock file in .staging). yield_to: while it returns
-        True this waiter lets others take the slot first; that wait does not count against
-        wait_seconds, since the stages it waits for end on their own."""
+        a phase string this waiter lets others take the slot first; yielding to eligible
+        stages does not count against wait_seconds."""
         lock = self.repo.parent / '.staging' / name
         lock.parent.mkdir(parents=True, exist_ok=True)
         deadline = self.platform.now() + wait_seconds
         empty_since = None
         while True:
-            if yield_to is not None and yield_to():
-                record(phase='waiting for a requested build of another region')
+            if yield_to is not None and (waiting := yield_to()):
+                record(phase=waiting)
                 self.platform.sleep(10)
                 deadline = max(deadline, self.platform.now() + wait_seconds)
                 continue
             try:
                 descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                break
             except PermissionError:
                 # Windows: the lock is being deleted by its holder right now.
                 if self.platform.now() > deadline:
@@ -1241,17 +1349,24 @@ class RegionHost(Host):
                     raise RuntimeError('another region kept the %s slot busy too long' % what)
                 record(phase='waiting for another region\'s %s' % what)
                 self.platform.sleep(10)
-        with os.fdopen(descriptor, 'w') as handle:
-            handle.write(str(os.getpid()))
-        try:
-            yield
-        finally:
-            for _ in range(10):
-                try:
-                    lock.unlink(missing_ok=True)
-                    break
-                except PermissionError:  # Windows: another region is reading it
-                    self.platform.sleep(1)
+                continue
+            with os.fdopen(descriptor, 'w') as handle:
+                handle.write(str(os.getpid()))
+            try:
+                # A priority waiter may have arrived since the pre-claim check.
+                if yield_to is None or not (waiting := yield_to()):
+                    yield
+                    return
+            finally:
+                for _ in range(10):
+                    try:
+                        lock.unlink(missing_ok=True)
+                        break
+                    except PermissionError:  # Windows: another region is reading it
+                        self.platform.sleep(1)
+            record(phase=waiting)
+            self.platform.sleep(10)
+            deadline = self.platform.now() + wait_seconds
 
     SLOT_CLAIM_SECONDS = 60
 
@@ -1301,10 +1416,15 @@ class RegionHost(Host):
                 # (deploy.bat pulls before it stages, so a stage the host service queued earlier
                 # would otherwise build the revision of its queueing and hand over onto that).
                 # Build what the group revision names now; this reads the local refs only.
-                try:
-                    newest = self.git_text(['rev-parse', group['revision']], group['repository'])
-                except RuntimeError:
-                    newest = latest
+                group = load_group(self.config['group_config'], persist_ports=False)
+                if self.bounded_by_mainland(group):
+                    newest = self.configured_revision(group)
+                    self.require_forward_update(group, newest)
+                else:
+                    try:
+                        newest = self.git_text(['rev-parse', group['revision']], group['repository'])
+                    except RuntimeError:
+                        newest = latest
                 if HEX40.match(newest or '') and newest != latest:
                     latest = newest
                     if self.built_revision() == latest:
@@ -1337,7 +1457,8 @@ class RegionHost(Host):
             self.stage_record(phase='ready', revision=latest)
             ready = True
         except Exception as error:  # stage.json is the only place a detached worker can report
-            self.stage_record(phase='failed', error=str(error)[:500])
+            self.stage_record(phase='failed', error=str(error)[:500],
+                              retryable=isinstance(error, MainlandUpdateDeferred))
         finally:
             install = self.install_marker.exists()
             gaia_host.remove_file(self.install_marker)
@@ -1363,12 +1484,13 @@ class RegionHost(Host):
     def update_when_empty(self):
         return self.update_settings()[0]
 
-    def region_kind(self):
-        """This region's kind from the group config (read at each check), or None."""
-        try:
-            group = load_group(self.config['group_config'])
-        except (OSError, ValueError, KeyError):
-            return None
+    def region_kind(self, group=None):
+        """This region's configured kind, or None."""
+        if group is None:
+            try:
+                group = load_group(self.config['group_config'])
+            except (OSError, ValueError, KeyError):
+                return None
         return next((r['kind'] for r in group['regions'] if r['id'] == self.config['region']), None)
 
     def is_gateway(self):
@@ -1440,23 +1562,71 @@ class RegionHost(Host):
         if blockers:
             raise OceanUpdateDeferred('ocean update waiting for coastal land builds: ' + ', '.join(blockers))
 
+    def bounded_by_mainland(self, group):
+        return group['persistent'] and self.config['region'] != group['mainland']
+
+    def mainland_ancestor(self, group, older, newer):
+        try:
+            code, _ = self.platform.run([group['git'], 'merge-base', '--is-ancestor', older, newer],
+                                        cwd=group['repository'], timeout=10)
+            return code == 0
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            return False
+
+    def current_mainland_revision(self, group):
+        _region, mainland = hosts(group, group['mainland'], self.platform)[0]
+        revision = live_mainland_revision(mainland)
+        if not self.mainland_ancestor(group, revision, revision):
+            raise MainlandUpdateDeferred('the running mainland build is not available in the local repository')
+        return revision
+
+    def require_mainland_update_ready(self, group, revision):
+        if self.bounded_by_mainland(group):
+            cap = self.current_mainland_revision(group)
+            if not HEX40.fullmatch(revision or '') or not self.mainland_ancestor(group, revision, cap):
+                raise MainlandUpdateDeferred('update waiting for the mainland: the candidate is not on its running build history')
+
+    def require_forward_update(self, group, revision):
+        if self.bounded_by_mainland(group):
+            installed = self.built_revision()
+            if installed and installed != revision and not self.mainland_ancestor(group, installed, revision):
+                raise MainlandUpdateDeferred('the installed build is newer than or diverges from the mainland; it will not be downgraded')
+
     def configured_revision(self, group):
-        code, out = self.platform.run([self.config['git'], 'rev-parse', group['revision']],
+        if self.bounded_by_mainland(group):
+            cap = self.current_mainland_revision(group)
+            if not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
+                return cap
+            # An exact maintenance/Match Gaia target may become an ancestor if
+            # the mainland advances during the run; do not substitute a different build.
+            pinned = group['revision']
+            if not HEX40.fullmatch(pinned or '') or not self.mainland_ancestor(group, pinned, cap):
+                raise MainlandUpdateDeferred('update waiting for the mainland to finish installing the maintenance build')
+            return pinned
+        ref = (group.get('unpinned_revision') or group['revision']) if self.region_kind(group) == 'GATEWAY' else group['revision']
+        code, out = self.platform.run([self.config['git'], 'rev-parse', ref],
                                       cwd=group['repository'], timeout=60)
         revision = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
         if not HEX40.fullmatch(revision or ''):
             raise RuntimeError('could not resolve the group revision')
         return revision
 
-    def require_ocean_install_ready(self):
-        """An offline install runs Update for the configured ref, not merely the stage."""
-        if self.region_kind() == 'OCEANIC':
+    def require_offline_install_ready(self):
+        """Do not evict a sleeper for a candidate the offline worker cannot install."""
+        group = load_group(self.config['group_config'], persist_ports=False)
+        if self.bounded_by_mainland(group):
+            revision = self.configured_revision(group)
+            self.require_forward_update(group, revision)
+            if self.staged_revision() != revision:
+                raise MainlandUpdateDeferred('the staged build is not the current mainland update target')
+        elif self.region_kind() == 'OCEANIC':
             try:
-                group = load_group(self.config['group_config'])
                 revision = self.configured_revision(group)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
                 raise OceanUpdateDeferred('ocean update waiting for a readable candidate build') from error
-            self.require_ocean_update_ready(group, revision)
+        else:
+            return
+        self.require_ocean_update_ready(group, revision)
 
     def automatic_start_action(self):
         # The gateway is every player's way in: a watchdog start brings it back on the build it
@@ -1513,8 +1683,8 @@ class RegionHost(Host):
         if self.holds_its_port():
             return None
         try:
-            self.require_ocean_install_ready()
-        except OceanUpdateDeferred:
+            self.require_offline_install_ready()
+        except (MainlandUpdateDeferred, OceanUpdateDeferred):
             return None
         if not self.protects_mainland_uptime():
             return super().idle_update_action()
@@ -1525,12 +1695,12 @@ class RegionHost(Host):
             return None
 
     def install_staged_while_down(self):
-        if self.protects_mainland_uptime():
+        if self.holds_its_port() or self.protects_mainland_uptime():
             return False
-        if self.region_kind() == 'OCEANIC' and self.update_pending():
+        if self.update_pending():
             try:
-                self.require_ocean_install_ready()
-            except OceanUpdateDeferred:
+                self.require_offline_install_ready()
+            except (MainlandUpdateDeferred, OceanUpdateDeferred):
                 return False
         return super().install_staged_while_down()
 
@@ -1559,7 +1729,7 @@ class RegionHost(Host):
         if not HEX40.match(latest or '') or latest == self.built_revision() or latest == self.staged_revision():
             return False
         stage = self.read_json(self.stage_file) or {}
-        if stage.get('phase') == 'failed' and stage.get('revision') == latest:
+        if stage.get('phase') == 'failed' and stage.get('revision') == latest and not stage.get('retryable'):
             return False  # that build already failed; a new commit or a Build update tries again
         try:
             self.log(dict(self.request_stage(), reason='update available', revision=latest))
@@ -1706,7 +1876,11 @@ class RegionHost(Host):
         Otherwise the update is built beside it while it keeps sleeping (it can still wake at
         once) and installed the same way as soon as the build is ready."""
         if self.update_pending():
-            return dict(self.install_into_sleeper(), state='asleep')
+            try:
+                return dict(self.install_into_sleeper(), state='asleep')
+            except MainlandUpdateDeferred:
+                # A stale stage does not install; request the current authorized target.
+                pass
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.install_marker.write_text('update\n', encoding='utf-8')
         try:
@@ -1721,7 +1895,7 @@ class RegionHost(Host):
     def install_into_sleeper(self, close_seconds=60):
         """Stop an asleep region (it saved before it froze), wait for its port to close, then
         run update, which copies the ready build in; it starts on it at its next wake."""
-        self.require_ocean_install_ready()
+        self.require_offline_install_ready()
         self.evict('installing the update')
         deadline = self.platform.now() + close_seconds
         while self.platform.listening(self.config['port']):
@@ -1744,7 +1918,7 @@ class RegionHost(Host):
             if self.platform.listening(self.config['port']):
                 raise Refused('the region started while its update was building')
             if self.update_pending():
-                self.require_ocean_install_ready()
+                self.require_offline_install_ready()
                 self.request('update')
                 self.stage_record(install='installing')
         except Refused as refusal:
@@ -1755,21 +1929,24 @@ class RegionHost(Host):
         if self.staged_revision() != revision:
             return False
         source = self.stage_dir()
-        ocean = self.region_kind() == 'OCEANIC'
+        group = load_group(self.config['group_config'], persist_ports=False)
+        bounded = self.bounded_by_mainland(group)
+        guarded = bounded or self.region_kind() == 'OCEANIC'
         copies = []
         try:
             for name in STAGED_OUTPUTS:
                 if (source / name).is_file():
                     temporary = self.repo / (name + '.staged')
-                    if ocean:
-                        copies.append((name, temporary))
+                    copies.append((name, temporary))
                     shutil.copy2(source / name, temporary)
-                    if not ocean:
-                        os.replace(temporary, self.repo / name)
             # A concurrent stage cannot silently install other bytes under the
-            # revision whose coastal prerequisites were checked.
-            if ocean and self.staged_revision() != revision:
-                return False  # discard the copy; Update can still compile the checked-out candidate
+            # revision whose mainland/coastal prerequisites were checked.
+            if bounded:
+                self.require_mainland_update_ready(group, revision)
+            if guarded and self.staged_revision() != revision:
+                return False
+            if self.region_kind(group) == 'OCEANIC':
+                self.require_ocean_update_ready(group, revision)
             for name, temporary in copies:
                 os.replace(temporary, self.repo / name)
         finally:
@@ -1789,6 +1966,15 @@ class RegionHost(Host):
         if action == 'update' and self.platform.listening(self.config['port']):
             raise Refused('stop the region before updating')
         return super().request(action)
+
+    def request_operator_start(self):
+        # A plain Start must not queue the front door or mainland behind a compile
+        # when it has an intact installed build. Travel and explicit updating keep
+        # their own revision policies.
+        if (self.has_compile_priority() and self.built_revision() and not self.update_pending()
+                and (self.stage_running() or (self.repo.parent / '.staging' / 'compile.lock').exists())):
+            return self.request('start-current')
+        return self.request('start')
 
     def remember_failed_handover(self):
         # Called under the action lock, before replacing or after writing operation state.
@@ -1847,7 +2033,7 @@ class RegionHost(Host):
 
     BUILD_WAIT_SECONDS = 7200
 
-    def wait_for_build(self, operation):
+    def wait_for_build(self, operation, allow_gateway=False):
         """Build the latest revision beside the running world (stage) and wait until it is
         ready. Nothing is stopped yet: a failed build leaves the world running."""
         self.record(phase='checking for updates')
@@ -1858,7 +2044,7 @@ class RegionHost(Host):
             self.record(revision=latest)
             return
         try:
-            self.request_stage(urgent=True)
+            self.request_stage(urgent=True, **({'allow_gateway': True} if allow_gateway else {}))
         except Refused as refusal:
             if 'already being staged' not in str(refusal):
                 raise RuntimeError('%s; the world was left running' % refusal)
@@ -1868,9 +2054,18 @@ class RegionHost(Host):
             if self.platform.now() > deadline:
                 raise RuntimeError('the update took too long to build; the world was left running')
             self.platform.sleep(10)
-        if self.built_revision() == latest or self.staged_revision() == latest or self.update_pending():
+        if self.built_revision() == latest or self.staged_revision() == latest:
+            return
+        group = load_group(self.config['group_config'], persist_ports=False)
+        if self.bounded_by_mainland(group):
+            # The compile queue can race Gaia's deployment. A different approved
+            # stage can be used by handover, but a deferral is not a compile failure.
+            self.configured_revision(group)
+        if self.update_pending():
             return
         stage = self.read_json(self.stage_file) or {}
+        if stage.get('retryable'):
+            raise MainlandUpdateDeferred(stage.get('error') or 'the mainland build could not be verified')
         raise RuntimeError('the update did not build (%s); the world was left running'
                            % (stage.get('error') or stage.get('phase') or 'no ready build'))
 
@@ -1965,6 +2160,9 @@ class RegionHost(Host):
         staged = self.staged_revision()
         if not staged:
             raise Refused('no staged build is ready; run stage first')
+        group = load_group(self.config['group_config'], persist_ports=False)
+        self.require_mainland_update_ready(group, staged)
+        self.require_forward_update(group, staged)
         if not self.update_pending():
             raise Refused('the region already runs the staged build')
         world = self.world()
@@ -1999,6 +2197,13 @@ class RegionHost(Host):
     def startup_revision(self):
         if self.read_state().get('action') == 'start-current':
             return self.built_revision() or ''
+        group = load_group(self.config['group_config'], persist_ports=False)
+        if self.bounded_by_mainland(group):
+            # A persistent peer may deliberately keep an older installed build.
+            # Do not label its world with the source checkout's revision.
+            installed = self.built_revision()
+            if installed:
+                return installed
         return super().startup_revision()
 
     def do_auto_handover(self, operation):
@@ -2008,6 +2213,13 @@ class RegionHost(Host):
         group = load_group(self.config['group_config'])
         region = next(r for r in group['regions'] if r['id'] == self.config['region'])
         revision = self.staged_revision()
+        if revision:
+            try:
+                self.require_mainland_update_ready(group, revision)
+                self.require_forward_update(group, revision)
+            except MainlandUpdateDeferred:
+                self.record(retryable=True)
+                raise
         if not revision or not self.update_pending():
             raise RuntimeError('no staged build newer than the running one')
         if region['kind'] == 'OCEANIC':
@@ -2025,8 +2237,14 @@ class RegionHost(Host):
                 raise RuntimeError('players are in the %s; automatic update deferred' % region['kind'].lower())
             self.record(phase='restarting the %s on its own port' % region['kind'].lower(), revision=revision)
             with self.handover_slot():
+                self.require_mainland_update_ready(group, revision)
                 self.do_stop(operation)
-                self.do_update(operation)
+                try:
+                    self.do_update(operation, revision=revision)
+                except MainlandUpdateDeferred:
+                    self.record(retryable=True)
+                    self.do_start(operation)
+                    raise
                 self.do_start(operation)
             self.record(phase='restarted onto the staged build', revision=revision, staged=True)
             return
@@ -2057,13 +2275,19 @@ class RegionHost(Host):
                     self.do_stop(operation)
                     try:
                         self.do_update(operation, revision=revision)
-                    except OceanUpdateDeferred:
+                    except (MainlandUpdateDeferred, OceanUpdateDeferred):
                         self.record(retryable=True)
-                        self.do_start(operation)  # a coast began its own operation after we stopped
+                        self.do_start(operation)  # the mainland or a coast changed while we stopped
                         raise
                 else:
+                    self.require_mainland_update_ready(group, revision)
                     self.do_stop(operation)
-                    self.do_update(operation)
+                    try:
+                        self.do_update(operation, revision=revision)
+                    except MainlandUpdateDeferred:
+                        self.record(retryable=True)
+                        self.do_start(operation)
+                        raise
                 self.do_start(operation)
             self.record(phase='restarted onto the staged build', revision=revision, staged=True, legacy=True)
             return
@@ -2080,6 +2304,11 @@ class RegionHost(Host):
             self.handover_work(operation, group, region, revision, port, spare_port, token, before, session, automatic)
 
     def handover_work(self, operation, group, region, revision, port, spare_port, token, before, session, automatic=False):
+        try:
+            self.require_mainland_update_ready(group, revision)
+        except MainlandUpdateDeferred:
+            self.record(retryable=True)
+            raise
         if region.get('kind') == 'OCEANIC':
             try:
                 self.require_ocean_update_ready(group, revision)
@@ -2096,9 +2325,9 @@ class RegionHost(Host):
             temporary = self.repo / (target.name + '.staged')
             shutil.copy2(source / name, temporary)
             gaia_host.replace_file(temporary, target)
-        if region.get('kind') == 'OCEANIC' and self.staged_revision() != revision:
+        if (self.bounded_by_mainland(group) or region.get('kind') == 'OCEANIC') and self.staged_revision() != revision:
             self.record(retryable=True)
-            raise OceanUpdateDeferred('the staged ocean build changed before the standby boot')
+            raise RuntimeError('the staged build changed before the standby boot')
         self.record(phase='booting the standby')
         standby_pid = self.platform.start_standby(spare, spare_port)
         # A standby prepares the whole map before it waits, so a large land
@@ -2161,10 +2390,11 @@ class RegionHost(Host):
                             self.config['load_timeout_seconds'], 'the standby world did not load the save in time',
                             standby=True)
             self.finish_backup(backup)
+            self.require_mainland_update_ready(group, revision)
             if region.get('kind') == 'OCEANIC':
                 self.require_ocean_update_ready(group, revision)
         except Exception as error:
-            if isinstance(error, OceanUpdateDeferred):
+            if isinstance(error, (MainlandUpdateDeferred, OceanUpdateDeferred)):
                 self.record(retryable=True)
             if automatic and isinstance(error, gaia_host.LifecycleRefused) and error.code == 'handover_players_arrived':
                 self.record(retryable=True)
@@ -2375,6 +2605,13 @@ class RegionHost(Host):
     def latest_revision(self):
         """Fetch the group's remote, then the group revision this region should run."""
         group = load_group(self.config['group_config'])
+        if self.bounded_by_mainland(group):
+            latest = self.configured_revision(group)
+            self.require_forward_update(group, latest)
+            return latest
+        pinned = group.get('mainland_match_revision')
+        if pinned and self.config['region'] == group['mainland']:
+            return pinned  # the operator explicitly left the mainland on this build during a match
         # Regions starting together share the repository; a fetch that meets
         # another region's ref lock is retried.
         for attempt in range(3):
@@ -2385,16 +2622,40 @@ class RegionHost(Host):
                 if attempt == 2:
                     raise
                 self.platform.sleep(5)
-        return self.git_text(['rev-parse', group['revision']], group['repository'])
+        return self.configured_revision(group)
 
     def check_update(self):
         """Like Host.check_update, for this region: its worktree's HEAD against the
         group's revision, after fetching the group's remote."""
         group = self.config.get('_group') or load_group(self.config['group_config'])
-        fetch_remote(group, self.platform)
-        available = self.git_text(['rev-parse', group['revision']], group['repository'])
-        answer = self.update_answer(self.git_text(['rev-parse', 'HEAD'], self.repo), available, group['repository'])
+        if self.bounded_by_mainland(group):
+            current = self.built_revision()
+            available = None
+            try:
+                available = self.configured_revision(group)
+                self.require_forward_update(group, available)
+                if not current:
+                    return dict(component='server', region=self.config['region'], current=None, available=available,
+                                behind=0, can_update=False, reason='the installed build is unknown')
+            except MainlandUpdateDeferred as delay:
+                return dict(component='server', region=self.config['region'], current=current, available=available,
+                            behind=0, can_update=False, reason=str(delay))
+        else:
+            fetch_remote(group, self.platform)
+            available = self.configured_revision(group)
+            current = self.git_text(['rev-parse', 'HEAD'], self.repo)
+        answer = self.update_answer(current, available, group['repository'])
         return dict(answer, region=self.config['region'])
+
+    def mainland_match_can_install(self, group, revision):
+        if group.get('mainland_match_revision') != revision or self.region_kind(group) == 'GATEWAY':
+            return True
+        current = self.built_revision()
+        if not current:
+            return False
+        code, _ = self.platform.run([self.config['git'], 'merge-base', '--is-ancestor', current, revision],
+                                    cwd=group['repository'], timeout=60)
+        return code == 0
 
     def do_refresh(self, operation):
         """A restart of an always-up region (the gateway, the tutorial) installs the build
@@ -2402,6 +2663,28 @@ class RegionHost(Host):
         revision with the world stopped kept the TDM front door shut for 35 seconds
         (2026-11-21). The newer revision is staged beside it next and installed by the
         next empty restart. Other regions, or one with nothing staged, refresh as before."""
+        group = load_group(self.config['group_config'])
+        pinned = group.get('mainland_match_revision')
+        if pinned and not self.mainland_match_can_install(group, pinned):
+            current = self.built_revision()
+            if not current:
+                raise Refused('the installed build is unknown; a safe mainland match is not possible')
+            self.record(phase='keeping a newer or diverged build during mainland match', revision=current)
+            return
+        if self.bounded_by_mainland(group):
+            current = self.built_revision()
+            try:
+                revision = self.configured_revision(group)
+                self.require_forward_update(group, revision)
+                if revision == current:
+                    self.record(phase='build is current', revision=current)
+                else:
+                    self.do_update(operation, revision=revision)
+            except (MainlandUpdateDeferred, OceanUpdateDeferred) as delay:
+                if not current:
+                    raise
+                self.record(phase='keeping the current build', revision=current, update_deferred=str(delay))
+            return
         if self.region_kind() == 'OCEANIC':
             current = self.built_revision()
             try:
@@ -2426,7 +2709,8 @@ class RegionHost(Host):
                 # the verified build, rather than staying down behind the policy.
                 self.record(phase='keeping the current ocean build', revision=current, update_deferred=str(delay))
             return
-        staged = self.staged_revision() if self.always_up() else None
+        prefer_staged = self.always_up() or (self.read_state().get('action') == 'start' and self.has_compile_priority())
+        staged = self.staged_revision() if prefer_staged else None
         if staged and self.update_pending():
             group = load_group(self.config['group_config'])
             region = next(r for r in group['regions'] if r['id'] == self.config['region'])
@@ -2447,7 +2731,21 @@ class RegionHost(Host):
         git, path = self.config['git'], self.repo
         self.record(phase='checking out')
         revision = self.configured_revision(group) if revision is None else revision
+        if not self.mainland_match_can_install(group, revision):
+            raise MainlandUpdateDeferred('the mainland match cannot replace a newer, diverged, or unknown build')
+        bounded = self.bounded_by_mainland(group)
+        self.require_mainland_update_ready(group, revision)
+        self.require_forward_update(group, revision)
         self.require_ocean_update_ready(group, revision)
+        if bounded:
+            if self.built_revision() == revision:
+                self.record(phase='build is current', revision=revision)
+                return
+            if self.staged_revision() != revision:
+                self.wait_for_build(operation, allow_gateway=self.region_kind(group) == 'GATEWAY')
+            self.require_mainland_update_ready(group, revision)
+            if self.staged_revision() != revision:
+                raise MainlandUpdateDeferred('the mainland target changed while waiting for the staged build; try the update again')
         prepare_tree(group, region, path, revision, self.platform, git)
         if self.platform.listening(self.config['port']):
             raise RuntimeError('the region started during the update; not compiling')
@@ -2455,6 +2753,8 @@ class RegionHost(Host):
             self.record_build(revision, DMB_SLOTS[0])
             self.record(phase='compiled', revision=revision, map=region['map'], staged=True)
             return
+        if bounded:
+            raise MainlandUpdateDeferred('the staged build changed before install; the current build was kept')
         # Val (2026-11-15): updating every stopped region at once ran twelve DreamMakers side by
         # side and Jungle's died right after "loading interface/skin.dmf", with no error line.
         # The update now takes the group's compile slot like a stage does, and a compiler that
@@ -3040,6 +3340,8 @@ def write_region_files(group, region, path):
                 # The host service's doorman on this machine; regions ask it which peers
                 # sleep (a direct poll would wake them) and to wake one for a traveller.
                 'doorman': '127.0.0.1:%d' % group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])}
+    if group.get('gateway_verified_access'):
+        settings['gateway_verified_access'] = True
     if group['relay_port']:
         settings.update(relay_settings(group))
         (config / 'relay-token.txt').write_text(relay_token(group) + '\n', encoding='utf-8')
@@ -3614,18 +3916,21 @@ def group_busy(group):
 
 def group_check_update(group, only=None, platform=None):
     """One update line for the group (the launcher's server row), with each region's
-    own answer under "regions". Fetches once; never merges or touches a world."""
-    fetch_remote(group, platform)
-    group = dict(group, fetch=None)  # already fetched
+    own answer under "regions". Fetches at most once; never modifies a world."""
+    selected = hosts(group, only, platform)
+    if any(not host.bounded_by_mainland(group) for _region, host in selected):
+        fetch_remote(group, platform)
+    group = dict(group, fetch=None)  # no more fetches for this check
     regions = {}
-    for region, host in hosts(group, only, platform):
+    for region, host in selected:
         host.config['_group'] = group
         regions[region['id']] = host.check_update()
     # The furthest-behind region is the group's line, so "current" is that region's
     # build: a region already updated must not show as "x -> x" beside its count.
-    worst = max(regions.values(), key=lambda answer: answer['behind'])
+    worst = max(regions.values(), key=lambda answer: (answer['behind'], answer['reason'] != 'up to date'))
     behind = worst['behind']
-    reasons = sorted({answer['reason'] for answer in regions.values() if answer['reason'] and answer['behind']})
+    reasons = sorted({answer['reason'] for answer in regions.values()
+                      if answer['reason'] and (answer['behind'] or not behind and answer['reason'] != 'up to date')})
     return {'component': 'server', 'current': worst['current'], 'available': worst['available'], 'behind': behind,
             'can_update': bool(behind) and not reasons, 'reason': None if behind and not reasons else ('; '.join(reasons) or 'up to date'),
             'regions': regions}
@@ -3648,8 +3953,8 @@ def region_summary(group, platform=None):
 
 
 def help_dir(group):
-    """Where the group keeps its Player Help bridge logs, pids and stop marker."""
-    return Path(group['root']) / 'player-help'
+    """Where the group keeps the shared Player Help control files and log."""
+    return Path(group['root']).absolute() / 'player-help'
 
 
 def help_stop_file(group):
@@ -3658,7 +3963,7 @@ def help_stop_file(group):
 
 
 def help_region_file(group, region_id, kind):
-    """<id>.off: that region's bridge is stopped on request (and is its --stop-file);
+    """<id>.off: stop admitting work in that spool (also the legacy --stop-file);
     <id>.on: a region outside player_help's "regions" was started on request."""
     return help_dir(group) / ('%s.%s' % (region_id, kind))
 
@@ -3682,15 +3987,6 @@ def help_pid(group, region_id, now=time.time):
     return None
 
 
-def clear_help_lock(group, region_id):
-    """Remove a worker.lock left by a bridge that is gone (a reboot, a crash, a forced stop);
-    a new bridge refuses to start while it exists."""
-    lock = help_spool(group, region_id) / 'worker.lock'
-    if lock.exists():
-        (lock / 'pid').unlink(missing_ok=True)
-        lock.rmdir()
-
-
 def help_settings(group):
     settings = group.get('player_help')
     if not settings:
@@ -3707,35 +4003,67 @@ def help_wanted(group, region_id):
     return region_id in settings['regions'] or help_region_file(group, region_id, 'on').exists()
 
 
+def help_shared_pid(group):
+    return recorded_pid(help_dir(group) / 'shared' / 'worker.lock' / 'pid')
+
+
+def help_shared_starting_pid(group):
+    path = help_dir(group) / 'shared' / 'pid'
+    try:
+        if time.time() - path.stat().st_mtime < HELP_SHARED_START_SECONDS:
+            return recorded_pid(path)
+    except OSError:
+        pass
+    return None
+
+
 def ensure_help(group, start=detach):
-    """Start a Player Help bridge for every wanted region (help_wanted) that has none.
-    Returns the started region ids and per-region errors."""
+    """Reconcile one worker for this region group, retaining isolated region spools."""
     settings = group.get('player_help')
-    started, errors = [], {}
-    if not settings or help_stop_file(group).exists():
-        return started, errors
     folder = help_dir(group)
-    folder.mkdir(parents=True, exist_ok=True)
-    for region in group['regions']:
-        region_id = region['id']
-        # One region that cannot start its bridge must not keep the others down.
+    manifest = folder / 'regions.json'
+    if not settings and not manifest.is_file():
+        return [], {}
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()),
+                                  'listed': region['id'] in settings['regions']}
+                   for region in group['regions']} if settings else {}
         try:
-            if not help_wanted(group, region_id) or help_pid(group, region_id):
-                continue
-            game = region_dir(group, region_id)
-            bridge = game / 'scripts' / 'player_help_bridge.py'
-            if not bridge.exists():
-                raise OSError('%s is missing (run setup)' % bridge)
-            clear_help_lock(group, region_id)
-            # Each bridge watches its own region's stop file, so one region stops without the others.
-            argv = [group['python'], '-I', str(bridge), '--game-root', str(game), '--config', settings['config'],
-                    '--stop-file', str(help_region_file(group, region_id, 'off'))]
-            pid = start(argv, game, folder / ('%s.log' % region_id))
-            (folder / ('%s.pid' % region_id)).write_text('%d\n' % pid, encoding='utf-8')
-            started.append(region_id)
-        except OSError as error:
-            errors[region_id] = str(error)[:300]
-    return started, errors
+            current = json.loads(manifest.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            current = None
+        if current != regions:
+            # Supervise and an operator's help-start can run at the same time.
+            temp = None
+            try:
+                with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=folder,
+                                                 prefix='regions-', delete=False) as handle:
+                    temp = Path(handle.name)
+                    json.dump(regions, handle)
+                gaia_host.replace_file(temp, manifest)
+            finally:
+                if temp is not None:
+                    temp.unlink(missing_ok=True)
+        if not settings or help_stop_file(group).exists():
+            return [], {}
+        wanted = [region_id for region_id in regions if help_wanted(group, region_id) and not help_pid(group, region_id)]
+        if not wanted or help_shared_pid(group) or help_shared_starting_pid(group):
+            return [], {}
+        shared = folder / 'shared'
+        shared.mkdir(exist_ok=True)
+        starting = shared / 'pid'
+        bridge = HERE.parent / 'player_help_bridge.py'
+        if not bridge.is_file():
+            raise OSError('Host Player Help bridge is missing; update the host scripts together.')
+        config = Path(group['_path']).parent / settings['config']
+        argv = [group['python'], '-I', '-B', str(bridge), '--group-manifest', str(manifest),
+                '--config', str(config)]
+        pid = start(argv, folder, shared / 'worker.log')
+        starting.write_text('%d\n' % pid, encoding='utf-8')
+        return wanted, {}
+    except OSError as error:
+        return [], {'host': str(error)[:300]}
 
 
 def help_status(group, now=time.time):
@@ -3744,15 +4072,19 @@ def help_status(group, now=time.time):
     if not settings:
         return {'configured': False}
     regions = {}
+    shared = help_shared_pid(group)
     for region in group['regions']:
         region_id = region['id']
         pid = help_pid(group, region_id, now)
-        entry = {'running': pid is not None, 'pid': pid, 'wanted': help_wanted(group, region_id),
-                 'listed': region_id in settings['regions'], 'log': str(help_dir(group) / ('%s.log' % region_id))}
+        wanted = help_wanted(group, region_id)
+        shared_log = shared is not None and (pid == shared or (pid is None and wanted))
+        entry = {'running': pid is not None, 'pid': pid, 'wanted': wanted,
+                 'listed': region_id in settings['regions'],
+                 'log': str(help_dir(group) / ('shared/worker.log' if shared_log else '%s.log' % region_id))}
         health = help_spool(group, region_id) / 'health.json'
         try:
             answer = json.loads(health.read_text(encoding='utf-8'))
-            entry['enabled'] = type(answer) is dict and answer.get('enabled') is True
+            entry['enabled'] = pid is not None and type(answer) is dict and answer.get('enabled') is True
             entry['heartbeat_age_seconds'] = max(0, int(now() - health.stat().st_mtime))
         except (OSError, ValueError):
             entry['enabled'] = False
@@ -3769,7 +4101,7 @@ def help_region_ids(group, region_id):
 
 
 def help_start(group, start=detach, region_id=None):
-    """Clear the stop requests (of every region, or one) and start the missing bridges now.
+    """Clear stop markers so the shared bridge can attach the requested spools.
     One region outside player_help's "regions" is kept running from then on."""
     settings = help_settings(group)
     folder = help_dir(group)
@@ -3792,8 +4124,8 @@ def help_start(group, start=detach, region_id=None):
 
 def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.monotonic, kill=None, region_id=None):
     """Stop the bridges (of every region, or one) and keep them stopped until help-start.
-    Bridges see their stop file and finish the answers they are writing; one that has not
-    exited by the timeout (or was started with another stop file) is ended."""
+    The shared worker drains the chosen spools without stopping other regions.
+    A legacy standalone worker that ignores its marker may be ended."""
     help_settings(group)
     help_dir(group).mkdir(parents=True, exist_ok=True)
     ids = help_region_ids(group, region_id)
@@ -3805,23 +4137,41 @@ def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.mon
     running = {r: help_pid(group, r) for r in ids}
     running = {r: pid for r, pid in running.items() if pid}
     stopped = sorted(running)
+    shared = help_shared_pid(group)
+
+    def still_running(region, pid):
+        if pid == shared:
+            # The shared process remains alive when a single spool detaches.
+            return recorded_pid(help_spool(group, region) / 'worker.lock' / 'pid') == pid
+        return process_alive(pid)
+
+    def host_draining():
+        return region_id is None and (help_shared_pid(group) or help_shared_starting_pid(group))
+
     deadline = clock() + timeout
-    while running and clock() < deadline:
+    while (running or host_draining()) and clock() < deadline:
         sleep(1)
-        running = {r: pid for r, pid in running.items() if process_alive(pid)}
+        running = {r: pid for r, pid in running.items() if still_running(r, pid)}
     kill = kill or Platform().kill_tree
     refused = {}
     for one, pid in running.items():
-        # A pid file can outlive its bridge (a reboot, a crash) and name a reused pid: end only
-        # a Python process that is older than the file that names it.
+        if pid == shared or pid == help_shared_pid(group):
+            # Do not interrupt unrelated regions or steal the spool during drain.
+            refused[one] = 'Shared Player Help is still draining this region; retry after its answer finishes'
+            continue
+        # Compatibility for older standalone workers. Verify process identity
+        # through the same guard as before; never clear a refused owner's lock.
         try:
             kill(pid, expect=process_safety.python_expect(born_before=help_pid_written(group, one, pid)))
         except Unverified as error:
             refused[one] = str(error)
-        clear_help_lock(group, one)
+    if host_draining():
+        refused['shared worker'] = 'Still shutting down; wait before starting Player Help again'
     for one in ids:
-        (help_dir(group) / ('%s.pid' % one)).unlink(missing_ok=True)
-    result = {'stopped': stopped, 'forced': sorted(r for r in running if r not in refused)}
+        if one not in refused:
+            (help_dir(group) / ('%s.pid' % one)).unlink(missing_ok=True)
+    result = {'stopped': [region for region in stopped if region not in refused],
+              'forced': sorted(r for r in running if r not in refused)}
     if refused:
         result['not_ended'] = refused
     return result
@@ -4319,6 +4669,16 @@ def supervise(group, start=detach):
     Returns what was started (empty when everything was already running).
     """
     started = {}
+    # Publish only under the ordinary private gateway host process. The legacy
+    # direct publisher is refused in inbox mode, so a queued proposal cannot
+    # restore policy over a newer publication from a second independent writer.
+    if group.get('gateway_verified_access_inbox') and not group_fresh_world.paused(group):
+        try:
+            receipt = verified_admission.publish(group, inbox=True)
+            if receipt.get('changed'):
+                started['gateway_verified_access'] = receipt['revision']
+        except (OSError, ValueError):
+            started['gateway_verified_access_error'] = 'gateway proposal refused'
     # A relay that cannot start must not keep the agents and the coordinator down.
     try:
         if refresh_relay(group):
@@ -4772,7 +5132,9 @@ def main(argv=None):
         RegionHost(config).work(*args.worker)
         return 0
     try:
-        group = load_group(args.config)
+        # These private publishers own the access snapshot, not the region ports.
+        publishing_access = args.action in ('publish-verified-access', 'consume-verified-access')
+        group = load_group(args.config, persist_ports=not publishing_access)
     except (OSError, ValueError) as error:
         print(json.dumps({'ok': False, 'error': 'config: %s' % error}))
         return 2
@@ -4836,23 +5198,40 @@ def main(argv=None):
             result = group_epoch(group, args.epoch)
         elif args.action == 'update-offline':
             result = update_offline(group, args.region)
-        elif args.action in ('maintenance', 'maintenance-status'):
-            # Daily maintenance (daily_maintenance.py): the whole group or nothing.
-            if args.region:
-                raise Refused('daily maintenance moves the whole group onto one build; leave out --region')
+        elif args.action in ('maintenance', 'maintenance-status', 'match-mainland'):
+            if args.region or (args.action == 'match-mainland' and args.scheduled):
+                raise Refused('build synchronization is one manual group action; leave out --region and --scheduled')
+            match_mainland = args.action == 'match-mainland'
             if args.action == 'maintenance-status':
                 result = daily_maintenance.status(this, group)
             elif args.scheduled or args.run:
-                # The detached run itself (the host service's daily start, or Run maintenance now).
-                result = daily_maintenance.run(this, group, scheduled=args.scheduled)
+                result = daily_maintenance.run(this, group, scheduled=args.scheduled, match_mainland=match_mainland)
             else:
-                result = daily_maintenance.request(this, group, lambda argv, cwd, log: detach(argv + ['--run'], cwd, log))
+                result = daily_maintenance.request(this, group, lambda argv, cwd, log: detach(argv + ['--run'], cwd, log),
+                                                   match_mainland=match_mainland)
         elif args.action == 'players':
             result = region_players(group, args.region)
         elif args.action == 'send-players':
             if not args.region or not args.players or not args.to:
                 parser.error('send-players needs --region, --players and --to')
             result = send_players(group, args.region, args.players, args.to, args.landing, args.at, args.ship, not args.send)
+        elif args.action == 'publish-verified-access':
+            # Operator-local stdin only: do not add a remote administration,
+            # Topic or chat route. Content never appears in a result or log.
+            if args.region:
+                raise Refused('gateway verified access is group-wide; leave out --region')
+            try:
+                wire = sys.stdin.buffer.read(verified_admission.MAX_WIRE + 1)
+                result = verified_admission.publish_input(group, wire)
+            except (OSError, ValueError):
+                raise Refused('gateway verified access publication refused')
+        elif args.action == 'consume-verified-access':
+            if args.region:
+                raise Refused('gateway verified access is group-wide; leave out --region')
+            try:
+                result = verified_admission.publish(group, inbox=True)
+            except (OSError, ValueError):
+                raise Refused('gateway verified access proposal refused')
         elif args.action == 'magic-whitelist':
             if args.region:
                 raise Refused('the magic whitelist is shared by the whole group; leave out --region')
@@ -4961,6 +5340,8 @@ def main(argv=None):
                         host.wait_for_byond()
                     if args.action == 'force-restart':
                         accepted[region['id']] = host.force_restart()
+                    elif args.action == 'start':
+                        accepted[region['id']] = host.request_operator_start()
                     elif args.action == 'stage':  # deploy.bat and the launcher's Build update: a person waits
                         accepted[region['id']] = host.request_stage(urgent=True)
                     else:

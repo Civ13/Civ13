@@ -20,9 +20,6 @@
 #define PICKLE_SALT 2
 #define JAM_PER_TOAST 5
 
-/proc/crock_souring_reagents()
-	return list("wine", "cider", "beer", "mead")
-
 /obj/item/weapon/clay/crock
 	name = "unfired clay crock"
 	desc = "A squat clay crock waiting for the kiln."
@@ -44,10 +41,10 @@
 	flammable = FALSE
 	value = 4
 	var/pickle_progress = 0
-	var/tmp/crock_working = FALSE
+	var/tmp/crock_timer
 
 /obj/item/weapon/reagent_containers/glass/crock/persistence_runtime_var(key)
-	return key == "crock_working" || ..()
+	return key == "crock_timer" || ..()
 
 /obj/item/weapon/reagent_containers/glass/crock/after_load()
 	..()
@@ -80,8 +77,15 @@
 		to_chat(user, SPAN_NOTICE("It is quietly working away."))
 
 /obj/item/weapon/reagent_containers/glass/crock/attack_self(mob/user)
-	..()
-	crock_schedule()
+	. = ..()
+	if (is_open_container())
+		crock_cancel()
+	else
+		crock_schedule()
+
+/obj/item/weapon/reagent_containers/glass/crock/Destroy()
+	crock_cancel()
+	return ..()
 
 /obj/item/weapon/reagent_containers/glass/crock/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/butter))
@@ -165,40 +169,49 @@
 /obj/item/weapon/reagent_containers/glass/crock/proc/has_brine_for(count)
 	return count > 0 && reagents.get_reagent_amount("vinegar") >= PICKLE_VINEGAR * count && reagents.get_reagent_amount("sodiumchloride") >= PICKLE_SALT * count
 
+// Return the first alcohol the closed crock can turn into vinegar.
+/obj/item/weapon/reagent_containers/glass/crock/proc/crock_souring_source()
+	for (var/id in list("wine", "cider", "beer", "mead"))
+		if (reagents.get_reagent_amount(id) > 0)
+			return id
+	return null
+
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_has_work()
 	if (is_open_container() || !reagents)
 		return FALSE
-	for (var/id in crock_souring_reagents())
-		if (reagents.get_reagent_amount(id) > 0)
-			return TRUE
+	if (crock_souring_source())
+		return TRUE
 	var/list/food = unpickled_food()
 	var/list/to_pot = unpotted_food()
 	return has_brine_for(food.len) || has_seal_for(to_pot.len)
 
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_schedule()
-	if (crock_working || QDELETED(src) || !crock_has_work())
+	if (crock_timer || QDELETED(src) || !crock_has_work())
 		return
-	crock_working = TRUE
-	addtimer(CALLBACK(src, PROC_REF(crock_work)), CROCK_WORK_TIME)
+	crock_timer = addtimer(CALLBACK(src, PROC_REF(crock_work)), CROCK_WORK_TIME, TIMER_STOPPABLE)
+
+/obj/item/weapon/reagent_containers/glass/crock/proc/crock_cancel()
+	if (crock_timer)
+		deltimer(crock_timer)
+		crock_timer = null
 
 // One working spell of a closed crock. Returns TRUE if anything changed.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_work()
 	if (QDELETED(src))
 		return FALSE
-	crock_working = FALSE
-	if (is_open_container())
+	crock_cancel()
+	if (is_open_container() || !reagents)
 		return FALSE
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		crock_schedule()
 		return FALSE
 	. = FALSE
-	for (var/id in crock_souring_reagents())
+	var/id = crock_souring_source()
+	if (id)
 		var/amount = min(reagents.get_reagent_amount(id), CROCK_SOUR_STEP)
-		if (amount > 0)
-			reagents.remove_reagent(id, amount)
-			reagents.add_reagent("vinegar", amount)
-			. = TRUE
-			break
+		reagents.remove_reagent(id, amount)
+		reagents.add_reagent("vinegar", amount)
+		. = TRUE
 	var/list/food = unpickled_food()
 	if (has_brine_for(food.len))
 		pickle_progress++
@@ -277,9 +290,7 @@
 	var/obj/item/weapon/reagent_containers/food/snacks/jelliedtoast/J = new(T)
 	// The toast keeps whatever was in the slice (bread left after bites, anything
 	// added with a dropper) on top of its own jam layer (#6283).
-	if (B.reagents && B.reagents.total_volume > 0)
-		J.reagents.maximum_volume = max(J.reagents.maximum_volume, J.reagents.total_volume + B.reagents.total_volume)
-		B.reagents.trans_to_holder(J.reagents, B.reagents.total_volume)
+	B.transfer_reagents_to_spread(J.reagents, J.reagents.total_volume)
 	qdel(B)
 	if (held)
 		user.put_in_hands(J)

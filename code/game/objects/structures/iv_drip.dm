@@ -43,17 +43,21 @@
 			overlays += filling
 
 /obj/structure/iv_drip/MouseDrop(over_object, src_location, over_location)
-	..()
-	if (!in_range(src, usr))
+	if (!is_at_floor_level(usr))
 		return
 
+	..()
+
 	if (attached)
+		// Disconnecting only requires reaching the drip.
+		if (!CanMouseDrop(src))
+			return
 		visible_message("[attached] is detached from \the [src].")
 		attached = null
 		update_icon()
 		return
 
-	if (ishuman(over_object) && get_dist(over_object, src) <= 1)
+	if (ishuman(over_object) && CanMouseDrop(over_object) && can_reach_patient(over_object))
 		visible_message("[usr] attaches \the [src] to \the [over_object].")
 		attached = over_object
 		update_icon()
@@ -61,6 +65,8 @@
 
 /obj/structure/iv_drip/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/weapon/reagent_containers))
+		if (!is_at_floor_level(user))
+			return
 		if (!isnull(beaker))
 			to_chat(user, "There is already a reagent container loaded!")
 			return
@@ -74,11 +80,18 @@
 	else
 		return ..()
 
+/obj/structure/iv_drip/proc/is_at_floor_level(mob/person)
+	// Climbers and roof riders are above their underlying turfs.
+	return person && isturf(person.loc) && !los_up_tree(person) && !los_on_vehicle_deck(person)
+
+/obj/structure/iv_drip/proc/can_reach_patient(mob/living/human/patient)
+	return is_at_floor_level(patient) && Adjacent(patient)
+
 /obj/structure/iv_drip/process()
 
 	if (attached)
 
-		if (!(get_dist(src, attached) <= 1 && isturf(attached.loc)))
+		if (!can_reach_patient(attached))
 		/*	visible_message("The needle is ripped out of [attached], doesn't that hurt?")
 			attached:apply_damage(3, BRUTE, pick("r_arm", "l_arm"))*/ // this is dumb - Kachnov
 			attached = null
@@ -136,6 +149,8 @@
 
 /obj/structure/iv_drip/attack_hand(mob/user as mob)
 	if (beaker)
+		if (!is_at_floor_level(user))
+			return
 		beaker.loc = get_turf(src)
 		beaker = null
 		update_icon()
@@ -152,7 +167,7 @@
 		to_chat(usr, "<span class='warning'>You can't do that.</span>")
 		return
 
-	if (usr.stat)
+	if (usr.stat || !is_at_floor_level(usr) || !Adjacent(usr))
 		return
 
 	mode = !mode

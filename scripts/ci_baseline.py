@@ -47,6 +47,8 @@ SUITES = {
     'hull_storm': {'files': ('tests/hull_storm/test_storm.py',), 'paths': ('tests/hull_storm/', 'code/modules/naval/hull_storm.dm')},
     'hull_waterlogging': {'files': ('tests/hull_waterlogging/test_sources.py',), 'paths': ('tests/hull_waterlogging/', 'code/modules/naval/hull_drives.dm')},
     'flight_save_risk': {'files': ('tests/flight_save_risk/test_sources.py',), 'paths': ('tests/flight_save_risk/', 'code/modules/naval/flight_save_risk.dm')},
+    'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
+        'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
     'science_investigations': {'files': ('tests/science_investigations/test_source.py',),
         'paths': ('tests/science_investigations/', 'code/modules/research_tree/science_investigations.dm'),
@@ -357,8 +359,8 @@ SUITES = {
         'paths': ('tests/barricade_projectile/', 'code/game/objects/structures/barricades.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'window_frames': {'files': ('tests/window_frames/test_window_frames.py',),
-        'paths': ('tests/window_frames/', 'code/game/objects/structures/window.dm'),
-        'shared_paths': ('tests/save_movement/source_adapter.py',)},
+        'paths': ('tests/window_frames/', 'code/game/objects/structures/window.dm', 'icons/obj/windows.dmi'),
+        'shared_paths': ('tests/save_movement/source_adapter.py', 'tools/dmi/')},
     'wood_ash_collection': {'files': ('tests/wood_ash_collection/test_collection.py',),
         'paths': ('tests/wood_ash_collection/', 'code/game/objects/items/misc.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
@@ -366,7 +368,7 @@ SUITES = {
     'open_air_view': {'files': ('tests/open_air_view/test_sources.py',), 'paths': ('tests/open_air_view/', 'code/modules/multiz/open_air_view.dm', 'code/modules/multiz/look_up.dm', 'code/processes/open_air_view.dm'), 'shared_paths': ('code/game/objects/building_levels.dm', 'code/modules/multiz/building_lighting.dm', 'code/game/mob/mob_movement.dm', 'code/_onclick/hud/updown_buttons.dm')},
     'burial': {'files': ('tests/burial/test_burial.py',), 'paths': ('tests/burial/', 'code/modules/1713/burial.dm', 'code/game/objects/structures/religious.dm'), 'shared_paths': ('code/game/mob/living/carbon/human/human_life.dm', 'code/game/mob/living/carbon/resist.dm')},
     'underground_excavation': {'files': ('tests/underground_excavation/test_underground_excavation.py',), 'paths': ('tests/underground_excavation/', 'code/modules/1713/underground_excavation.dm'), 'shared_paths': ('code/modules/multiz/structures.dm', 'code/modules/multiz/hole_ladder.dm', 'code/modules/1713/flood_cellars.dm')},
-    'work_speed': {'files': ('tests/work_speed/test_work_speed.py',), 'paths': ('tests/work_speed/', 'code/modules/materials/work_speed.dm', 'code/__defines/tools.dm', 'code/modules/1713/earthworking_tools.dm'), 'shared_paths': ('code/game/turfs/floor_attackby.dm', 'code/modules/1713/trench.dm', 'code/modules/1713/tools.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/underground_excavation.dm', 'code/modules/1713/dug_wells.dm', 'code/modules/1713/road_tamping.dm', 'code/modules/1713/stone_age_storage.dm', 'code/modules/1713/placer.dm', 'code/modules/1713/open_cave_roof.dm', 'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm', 'code/game/objects/structures/wild.dm', 'code/game/objects/covers_types/cover_roads.dm', 'code/modules/multiz/dug_underground.dm')},
+    'work_speed': {'files': ('tests/work_speed/test_work_speed.py', 'tests/work_speed/test_carry_load.py',), 'paths': ('tests/work_speed/', 'code/modules/materials/work_speed.dm', 'code/__defines/tools.dm', 'code/modules/1713/earthworking_tools.dm'), 'shared_paths': ('code/game/mob/mob_movement.dm', 'code/modules/1713/movement_check.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/1713/trench.dm', 'code/modules/1713/tools.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/underground_excavation.dm', 'code/modules/1713/dug_wells.dm', 'code/modules/1713/road_tamping.dm', 'code/modules/1713/stone_age_storage.dm', 'code/modules/1713/placer.dm', 'code/modules/1713/open_cave_roof.dm', 'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm', 'code/game/objects/structures/wild.dm', 'code/game/objects/covers_types/cover_roads.dm', 'code/modules/multiz/dug_underground.dm')},
     'earthworking': {'files': ('tests/earthworking/test_sources.py',), 'paths': ('tests/earthworking/', 'code/modules/1713/earthworking_heavy.dm', 'tests/sprites/create_earthworking_tools.py', 'icons/obj/earthworking_tools.dmi', 'icons/mob/items/lefthand_earthworking.dmi', 'icons/mob/items/righthand_earthworking.dmi'), 'shared_paths': ('code/modules/1713/earthworks.dm', 'code/modules/1713/road_tamping.dm', 'config/crafting/material_recipes_global.txt')},
     'open_cave_roof': {'files': ('tests/open_cave_roof/test_open_cave_roof.py',), 'paths': ('tests/open_cave_roof/', 'code/modules/1713/open_cave_roof.dm', 'docs/open-cave-roof.md'), 'shared_paths': ('code/game/turfs/floor_attackby.dm',)},
     'mine_floor_registry': {'files': ('tests/mine_floor_registry/test_mine_floor_registry.py',), 'paths': ('tests/mine_floor_registry/', 'code/modules/multiz/mine_floor_registry.dm', 'code/__defines/mine_registry.dm')},
@@ -391,6 +393,7 @@ SUITES = {
                   'code/modules/1713/light_fuel.dm', 'code/game/objects/items/devices/flashlight.dm',
                   'code/game/objects/items/weapons/cigs_lighters.dm', 'code/modules/1713/telephone.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'config/crafting/',
+                         'icons/obj/lighting.dmi', 'tools/dmi/__init__.py',
                          'code/modules/research_tree/research_node.dm',
             'code/modules/research_tree/book_pages.dm')},
     'cave_dismantling': {'files': ('tests/cave_dismantling/test_dismantling.py',),
@@ -521,6 +524,9 @@ SUITES = {
         'tests/sign_icons/', 'code/game/objects/structures/signs.dm',
         'code/game/objects/structures/sign_flags.dm', 'icons/obj/decals.dmi',
         'icons/obj/decals_wide.dmi'), 'shared_paths': ('tests/save_movement/source_adapter.py',)},
+    'gib_icons': {'files': ('tests/gib_icons/test_gib_icons.py',), 'paths': (
+        'tests/gib_icons/', 'code/game/objects/effects/decals/Cleanable/humans.dm',
+        'icons/effects/blood.dmi'), 'shared_paths': ('tools/dmi/',)},
     'cremator_tray': {'files': ('tests/cremator_tray/test_retraction.py',), 'paths': (
         'tests/cremator_tray/', 'code/game/objects/structures/morgue.dm'), 'shared_paths': (
         'tests/save_movement/source_adapter.py',)},
@@ -813,8 +819,8 @@ SUITES = {
                          'code/game/objects/structures/transports.dm',
                          'code/modules/research_tree/research_node.dm',
                          'config/crafting/material_recipes_global.txt')},
-    'airship_hull': {'files': ('tests/airship_hull/test_air_hull.py',),
-        'paths': ('tests/airship_hull/', 'code/modules/naval/air_hull.dm',
+    'airship_hull': {'files': ('tests/airship_hull/test_air_hull.py', 'tests/airship_hull/test_airship_voyage.py'),
+        'paths': ('tests/airship_hull/', 'code/modules/naval/air_hull.dm', 'code/modules/naval/airship_voyage.dm',
                   'icons/obj/vehicles/airship_hull.dmi', 'icons/obj/vehicles/airship_gas_cell.dmi',
                   'tests/gas_works/', 'code/modules/naval/gas_works.dm',
                   'icons/obj/gas_works.dmi', 'icons/obj/gas_holder.dmi'),
@@ -848,6 +854,7 @@ SUITES = {
             'code/game/objects/items/weapons/mop.dm', 'code/game/turfs/turf.dm', 'tests/save_movement/source_adapter.py')},
     'extinguisher_cabinet': {'files': ('tests/extinguisher_cabinet/test_alt_click.py',),
         'paths': ('tests/extinguisher_cabinet/',), 'shared_paths': (
+            'code/game/objects/structures/crates_lockers/closets.dm',
             'code/modules/1713/closets.dm', 'tests/save_movement/source_adapter.py')},
     'ration_diets': {'files': ('tests/ration_diets/test_ration_diets.py',),
         'paths': ('tests/ration_diets/',), 'shared_paths': (
@@ -1211,6 +1218,11 @@ SUITES = {
             'code/game/turfs/floor_icon.dm',
             'code/game/turfs/floor.dm',
             'icons/turf/floors.dmi')},
+    'lanyards': {'files': ('tests/lanyards/test_lanyards.py',), 'paths': (
+        'tests/lanyards/', 'code/modules/1713/lanyards.dm',
+        'icons/obj/lanyards.dmi', 'icons/mob/lanyards.dmi'), 'shared_paths': (
+        'code/_onclick/inventory_drag.dm', 'code/game/objects/items.dm',
+        'code/modules/storage_window/storage_window.dm')},
     # Inventory drag-and-drop transfer source contracts; no BYOND runtime.
     'inventory_drag': {'files': ('tests/inventory_drag/test_inventory_drag.py',),
         'paths': ('tests/inventory_drag/',), 'shared_paths': (
@@ -1850,7 +1862,8 @@ SUITES = {
     'horse_breeding': {'files': ('tests/horse_breeding/test_source.py',),
         'paths': ('tests/horse_breeding/',), 'shared_paths': (
             'code/modules/1713/horse_breeding.dm', 'icons/mob/animal_64.dmi', 'icons/obj/horseshoes.dmi',
-            'code/game/mob/mob_movement.dm', 'code/modules/agent_control/agent_movement.dm')},
+            'code/game/mob/mob_movement.dm', 'code/modules/agent_control/agent_movement.dm',
+            'code/game/objects/structures/cart_hitch.dm')},
     # Mounted charges, braced spears and shield walls: source contracts (native probe tests/mounted_combat/probe.dm).
     'mounted_combat': {'files': ('tests/mounted_combat/test_source.py',),
         'paths': ('tests/mounted_combat/',), 'shared_paths': (
@@ -1860,7 +1873,7 @@ SUITES = {
     'timekeeping': {'files': ('tests/timekeeping/test_source.py',),
         'paths': ('tests/timekeeping/',), 'shared_paths': (
             'code/modules/1713/timekeeping.dm', 'icons/obj/timekeeping.dmi', 'icons/obj/lighthouse.dmi',
-            'tests/sprites/create_timekeeping.py')},
+            'tests/sprites/create_timekeeping.py', 'tests/save_movement/source_adapter.py')},
     # Canals and pound locks: source contracts (native probe tests/canals/probe.dm).
     'canals': {'files': ('tests/canals/test_source.py',),
         'paths': ('tests/canals/',), 'shared_paths': (
@@ -1997,7 +2010,8 @@ SUITES = {
             'code/modules/1713/aqueducts.dm',
             'code/modules/1713/factory_plumbing.dm',
             'config/craft_needs.json',
-            'code/modules/1713/clay_lime_fire.dm')},
+            'code/modules/1713/clay_lime_fire.dm', 'code/modules/1713/placer.dm',
+            'code/modules/1713/amalgam.dm', 'tests/save_movement/source_adapter.py')},
     # Reviewed stdlib-only well-odor source projection; no BYOND runtime.
     'well_smell': {'files': ('tests/well_smell/test_well_smell.py',),
         'paths': ('tests/well_smell/',), 'shared_paths': (
@@ -2052,6 +2066,8 @@ SUITES = {
     'storage_runtime': {'files': ('tests/storage_runtime/test_storage_runtime.py',),
         'paths': ('tests/storage_runtime/',), 'shared_paths': (
             'code/game/objects/items/weapons/storage/storage.dm',
+            'code/game/objects/structures/crates_lockers/closets.dm',
+            'code/game/objects/structures/crates_lockers/closets/fridge.dm',
             'code/game/mob/login.dm', 'code/game/mob/living/carbon/human/human_helpers.dm',
             'code/modules/persistence/bed_return.dm', 'code/modules/persistence/functions.dm',
             'code/modules/persistence/saving.dm', 'code/modules/persistence/loading.dm',
@@ -2152,6 +2168,8 @@ SUITES = {
             'config/crafting/material_recipes_global.txt',
             'code/modules/research_tree/research_node.dm',
             'code/modules/research_tree/book_pages.dm',
+            'code/game/turfs/floor_attackby.dm', 'code/modules/1713/rain_gear.dm',
+            'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm',
             'code/game/mob/living/carbon/human/human_life.dm',
             'code/modules/persistence/region_travel.dm')},
 
@@ -2546,6 +2564,7 @@ SUITES = {
             'code/game/mob/living/carbon/human/pull_pair_ownership.dm',
             'code/game/mob/living/carbon/human/human_hud.dm',
             'code/game/mob/living/carbon/human/update_icons.dm',
+            'code/modules/organs/wound.dm',
             'code/game/mob/grab.dm', 'code/game/mob/observer/ghost/ghost.dm',
             'code/game/objects/structures/optable.dm',
             'code/game/objects/items/weapons/explosives.dm',
@@ -2680,10 +2699,12 @@ SUITES = {
         'tests/carriage_glide/',), 'shared_paths': ('code/game/objects/structures/carriage.dm',)},
     'throw_launch': {'files': ('tests/throw_launch_clearance/test_launch.py',
                               'tests/throw_launch_clearance/test_mode_guard.py',
-                              'tests/throw_launch_clearance/test_runtime_plan.py'), 'paths': (
+                              'tests/throw_launch_clearance/test_runtime_plan.py',
+                              'tests/throw_launch_clearance/test_window_lob.py'), 'paths': (
         'tests/throw_launch_clearance/', 'tests/save_movement/source_adapter.py',
         'code/game/atoms_movable.dm', 'code/game/objects/items.dm',
-        'code/processes/throwing.dm', 'code/modules/persistence/functions.dm'),
+        'code/processes/throwing.dm', 'code/modules/multiz/window_lob.dm',
+        'code/modules/persistence/functions.dm'),
         'shared_paths': ('code/game/mob/living/carbon/human/human_defense.dm',
                          'code/game/mob/living/living_defense.dm')},
     'terrain_tumble': {'files': ('tests/terrain_height/test_tumble.py',), 'paths': (
@@ -2797,9 +2818,16 @@ SUITES = {
     'glass_stone_machines': {'files': ('tests/glass_stone_machines/test_contract.py',), 'paths': (
         'tests/glass_stone_machines/', 'code/modules/1713/glass_stone_machines.dm',
         'icons/obj/glass_stone_machines.dmi', 'tests/sprites/create_glass_stone.py')},
+    'clay_doorway_stucco': {'files': ('tests/wall_appearance/test_stucco_doorways.py',), 'paths': (
+        'tests/wall_appearance/test_stucco_doorways.py', 'code/game/objects/covers_types/covers_rendered.dm',
+        'code/game/objects/covers_types/covers_buildable.dm'),
+        'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'clay_lime_fire': {'files': ('tests/clay_lime_fire/test_contract.py',), 'paths': (
         'tests/clay_lime_fire/', 'code/modules/1713/clay_lime_fire.dm',
-        'icons/obj/workshop_machines.dmi', 'tests/sprites/create_clay_lime_fire.py')},
+        'icons/obj/workshop_machines.dmi', 'tests/sprites/create_clay_lime_fire.py'),
+        'shared_paths': ('tests/save_movement/source_adapter.py', 'code/modules/1713/glass_stone_machines.dm',
+                         'code/modules/1713/rolling_mill.dm', 'code/modules/1713/wire_bench.dm',
+                         'code/modules/materials/lathes.dm')},
     'charcoal_clamp': {'files': ('tests/charcoal_clamp/test_contract.py',), 'paths': (
         'tests/charcoal_clamp/', 'code/modules/1713/charcoal_clamp.dm',
         'icons/obj/charcoal_clamp.dmi', 'tests/sprites/create_charcoal_clamp.py')},
@@ -2815,7 +2843,8 @@ SUITES = {
     'placer': {'files': ('tests/placer/test_contract.py',), 'paths': (
         'tests/placer/', 'code/modules/1713/placer.dm', 'docs/placer.md',
         'icons/obj/placer.dmi', 'tests/sprites/create_placer.py'),
-        'shared_paths': ('code/modules/1713/lode.dm', 'code/modules/1713/tatara.dm', 'code/modules/1713/resource_sifting.dm')},
+        'shared_paths': ('code/modules/1713/lode.dm', 'code/modules/1713/tatara.dm',
+                         'code/modules/1713/resource_sifting.dm', 'code/modules/1713/automated_sifting.dm')},
     'lode': {'files': ('tests/lode/test_contract.py',), 'paths': (
         'tests/lode/', 'code/modules/1713/lode.dm', 'docs/lode.md',
         'icons/obj/lode.dmi', 'tests/sprites/create_lode.py')},
@@ -2883,7 +2912,9 @@ SUITES = {
         'tests/furniture_joinery/', 'code/game/objects/items/stacks/furniture_joinery.dm',
         'config/crafting/furniture_joinery.json', 'scripts/audit-crafting-recipes.py',
         'code/modules/1713/cutting_board.dm', 'tests/primitive_woodworking/source_adapter.py',
-        'code/modules/persistence/functions.dm', 'code/modules/reagents/reagent_containers/food.dm')},
+        'code/modules/persistence/functions.dm', 'code/modules/reagents/reagent_containers/food.dm'),
+        'shared_paths': ('code/game/objects/structures/table.dm', 'code/game/objects/structures/table_rack.dm',
+                         'icons/obj/objects.dmi', 'icons/obj/structures.dmi', 'tools/dmi/__init__.py')},
     'dictionary': {'files': ('tests/dictionary_era/test_sources.py',
                              'tests/dictionary_era/test_slang_content.py',
                              'tests/dictionary_era/test_corpus.py'), 'paths': (
@@ -2983,9 +3014,11 @@ SUITES = {
         'tests/medical_care/test_splints.py'), 'paths': (
         'tests/medical_care/', 'code/game/objects/items/stacks/medical.dm',
         'code/game/mob/living/carbon/human/stripping.dm',
+        'code/modules/organs/wound.dm',
         'code/modules/surgery/other.dm', 'code/modules/surgery/limb_reattach.dm',
         'code/modules/1713/doctor_handbook.dm'),
-        'shared_paths': ('code/modules/organs/organ_external.dm', 'code/modules/organs/internal/heart.dm',
+        'shared_paths': ('code/game/mob/living/carbon/human/update_icons.dm',
+            'code/modules/organs/organ_external.dm', 'code/modules/organs/internal/heart.dm',
             'code/modules/organs/organ.dm', 'code/modules/agent_control/agent_characters.dm',
             'code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Elements.dm')},
     # In-game bug reports wiring and safety; tests/bug_reports/native_format.py is the manual native check.
@@ -3094,6 +3127,9 @@ SUITES = {
             'code/game/mob/living/carbon/give.dm'),
         'shared_paths': ('scripts/fixture_source_projection.py', 'code/game/mob/groups/factions.dm', 'code/modules/1713/marketplace.dm',
             'code/modules/research_tree/research_faction.dm', 'civ13.dme')},
+    'item_give': {'files': ('tests/item_give/test_give.py',),
+        'paths': ('tests/item_give/', 'code/game/mob/living/carbon/give.dm'),
+        'shared_paths': ('code/game/mob/inventory.dm', 'tests/save_movement/source_adapter.py')},
     'handcuffs': {'files': ('tests/handcuffs/test_source.py',),
         'paths': ('tests/handcuffs/', 'code/game/objects/items/weapons/handcuffs.dm'),
         'shared_paths': ('code/game/mob/living/carbon/human/stripping.dm',
@@ -3195,7 +3231,9 @@ SUITES = {
                   'code/modules/1713/herbalism.dm', 'icons/obj/herbalism.dmi', 'code/modules/1713/lantern.dm',
                   'code/modules/1713/light_fuel.dm')},
     'preserves': {'files': ('tests/preserves/test_preserves.py',),
-        'paths': ('tests/preserves/', 'code/modules/1713/preserves.dm', 'icons/obj/food/preserves.dmi')},
+        'paths': ('tests/preserves/', 'code/modules/1713/preserves.dm', 'icons/obj/food/preserves.dmi'),
+        'shared_paths': ('code/modules/reagents/reagent_containers/food/snacks.dm',
+                         'tests/save_movement/source_adapter.py')},
     'drug_preparations': {'files': ('tests/drug_preparations/test_drug_preparations.py',),
         'paths': ('tests/drug_preparations/', 'code/modules/1713/drug_preparations.dm', 'tests/sprites/create_drugs.py')},
     'drug_refining': {'files': ('tests/drug_refining/test_drug_refining.py',),
@@ -3321,8 +3359,25 @@ SUITES = {
         'paths': ('tests/specialist_traders/test_purchase_quote.py',),
         'shared_paths': ('code/game/objects/structures/vending/specialist_traders.dm',
                          'tests/save_movement/source_adapter.py')},
+    'k6_3_visor': {'files': ('tests/k6_3_visor/test_initial_sprite.py',),
+        'paths': ('tests/k6_3_visor/',),
+        'shared_paths': ('code/modules/1713/apparel_modern.dm',)},
+    'medicine_items': {'files': ('tests/medicine_items/test_syringe_source.py',),
+        'paths': ('tests/medicine_items/',),
+        'shared_paths': ('code/modules/reagents/reagent_containers/syringe.dm',
+                         'icons/obj/syringe.dmi')},
+    'roller_bed_collapse': {'files': ('tests/roller_bed/test_collapse.py',), 'paths': (
+        'tests/roller_bed/',), 'shared_paths': (
+        'code/game/objects/structures/stool_bed_chair_nest/bed.dm',
+        'code/_onclick/drag_drop.dm', 'code/_onclick/adjacent.dm',
+        'tests/save_movement/source_adapter.py')},
+    'shemagh_toggle': {'files': ('tests/shemagh_toggle/test_appearance.py',),
+        'paths': ('tests/shemagh_toggle/',), 'shared_paths': (
+        'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
 }
+BASELINE_SHARDS = 3
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
+            '.github/workflows/ci-baseline-shard.yml',
             '.github/workflows/ci-selection.yml', '.github/workflows/test.yml')
 TIMEOUT = 30  # per reviewed suite; enclosing job also has a wall-clock limit
 MAX_SUITE_TIMEOUT = 300  # a reviewed per-suite 'timeout' can raise TIMEOUT up to this
@@ -3552,7 +3607,19 @@ def suite_environment(name, plan):
     return environment
 
 
-def execute(plan, output):
+def baseline_partition(plan, shard=None):
+    """Partition the selected work and its skip receipts without changing either."""
+    suites = plan['baseline']['suites']
+    if shard is None:
+        return suites
+    if type(shard) is not int or not 0 <= shard < BASELINE_SHARDS:
+        raise ValueError('Invalid baseline shard')
+    # Partition the sorted registry, not whichever selections happen to be on.
+    # Independent of JSON/key insertion order and of the producing job attempt.
+    return {name: suites[name] for name in sorted(suites)[shard::BASELINE_SHARDS]}
+
+
+def execute(plan, output, shard=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     receipt = dict(schema_version=1, kind='baseline', status='running',
@@ -3561,14 +3628,17 @@ def execute(plan, output):
                    selection_sha256=digest(plan), suites={})
     if 'source_comparison' in plan:
         receipt['source_comparison'] = plan['source_comparison']
-    (output / 'source-tree.txt').write_text(git('ls-tree', '-r', 'HEAD') + '\n', encoding='utf-8')
+    if shard is not None:
+        receipt.update(kind='baseline-shard', shard=shard, shard_count=BASELINE_SHARDS)
+    if shard in (None, 0):
+        (output / 'source-tree.txt').write_text(git('ls-tree', '-r', 'HEAD') + '\n', encoding='utf-8')
     observed_head_before = revision('HEAD')
     tracked_patch = subprocess.check_output(['git', 'diff', '--binary', 'HEAD'], cwd=ROOT, timeout=15)
     (output / 'tested.patch').write_bytes(tracked_patch)
     receipt['tracked_dirty'] = bool(tracked_patch)
     receipt['observed_head_before'] = observed_head_before
     write_json(output / 'baseline.json', receipt)
-    for name, selected in plan['baseline']['suites'].items():
+    for name, selected in baseline_partition(plan, shard).items():
         row = dict(selected, status='skipped')
         receipt['suites'][name] = row
         if selected['selected']:
@@ -3608,6 +3678,55 @@ def execute(plan, output):
     return 0 if receipt['status'] == 'passed' else 1
 
 
+def join_baseline_shards(plan, paths, attempts, output):
+    """Restore the established full baseline receipt from individually bound jobs."""
+    current = os.environ.get('GITHUB_RUN_ATTEMPT')
+    if len(paths) != BASELINE_SHARDS or len(attempts) != BASELINE_SHARDS:
+        raise ValueError('Every required baseline shard must supply one receipt and attempt')
+    merged = {}
+    for index, (path, attempt) in enumerate(zip(paths, attempts)):
+        expected = baseline_partition(plan, index)
+        shard = json.loads(Path(path).read_text(encoding='utf-8'))
+        if (shard.get('schema_version') != 1 or shard.get('kind') != 'baseline-shard'
+                or type(shard.get('shard')) is not int or shard['shard'] != index
+                or shard.get('shard_count') != BASELINE_SHARDS or shard.get('status') != 'passed'):
+            raise ValueError(f'Missing, failed or invalid baseline shard {index}')
+        if any(shard.get(key) != plan.get(key) for key in
+               ('head', 'base', 'requested_base', 'run_id', 'run_attempt', 'source_comparison')):
+            raise ValueError(f'Baseline shard {index} provenance mismatch')
+        if shard.get('selection_sha256') != digest(plan):
+            raise ValueError(f'Baseline shard {index} selection digest mismatch')
+        if shard.get('job_attempt') != attempt or not (
+                attempt_number(plan['run_attempt']) <= attempt_number(attempt) <= attempt_number(current)):
+            raise ValueError(f'Baseline shard {index} attempt mismatch')
+        if (shard.get('source_unchanged') is not True or shard.get('tracked_dirty') is not False
+                or shard.get('tracked_dirty_after') is not False
+                or shard.get('observed_head_before') != plan['head']
+                or shard.get('observed_head_after') != plan['head']):
+            raise ValueError(f'Baseline shard {index} source did not stay at a clean head')
+        rows = shard.get('suites', {})
+        if set(rows) != set(expected) or merged.keys() & rows.keys():
+            raise ValueError(f'Incomplete or overlapping suite set in baseline shard {index}')
+        errors = baseline_row_errors(rows, expected)
+        if errors:
+            raise ValueError(f'Baseline shard {index}: ' + '; '.join(errors))
+        merged.update(rows)
+    if set(merged) != set(plan['baseline']['suites']):
+        raise ValueError('Joined baseline does not cover the selected registry')
+    receipt = dict(schema_version=1, kind='baseline', status='passed',
+                   **{key: plan[key] for key in ('head', 'base', 'requested_base', 'run_id', 'run_attempt')},
+                   job_attempt=current, selection_sha256=digest(plan), suites=merged,
+                   tracked_dirty=False, tracked_dirty_after=False, source_unchanged=True,
+                   observed_head_before=plan['head'], observed_head_after=plan['head'],
+                   shard_job_attempts=attempts)
+    if 'source_comparison' in plan:
+        receipt['source_comparison'] = plan['source_comparison']
+    write_json(Path(output) / 'baseline.json', receipt)
+    selected = sum(row['selected'] for row in merged.values())
+    print(f'Verified {selected} executed and {len(merged) - selected} skipped suites across {BASELINE_SHARDS} shards')
+    return 0
+
+
 def compile_receipt(plan, outcome, output):
     directory = Path(output).parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -3644,6 +3763,23 @@ def compile_receipt(plan, outcome, output):
         receipt['source_comparison'] = plan['source_comparison']
     write_json(output, receipt)
     return 1 if status == 'failed' else 0
+
+
+def baseline_row_errors(actual, expected):
+    errors = []
+    for name, selection in expected.items():
+        row = actual.get(name, {})
+        if row.get('selected') != selection['selected'] or row.get('status') != (
+                'passed' if selection['selected'] else 'skipped'):
+            errors.append('Missing, failed or unexpectedly skipped suite: ' + name)
+        if selection['selected']:
+            counts = row.get('counts', {})
+            if row.get('exit_code') != 0 or counts.get('status') != 'passed' or not counts.get('tests') or any(
+                    counts.get(key) != 0 for key in ('errors', 'failures', 'skipped')):
+                errors.append('Incomplete test execution: ' + name)
+        elif not row.get('reason'):
+            errors.append('Unexplained suite skip: ' + name)
+    return errors
 
 
 def aggregate(plan, baseline, compile_run, jobs, extraction_selected, attempts=None):
@@ -3701,18 +3837,7 @@ def aggregate(plan, baseline, compile_run, jobs, extraction_selected, attempts=N
     actual = baseline.get('suites', {})
     if set(actual) != set(SUITES):
         errors.append('Baseline suite set differs from selection')
-    for name, selection in plan['baseline']['suites'].items():
-        row = actual.get(name, {})
-        if row.get('selected') != selection['selected'] or row.get('status') != (
-                'passed' if selection['selected'] else 'skipped'):
-            errors.append('Missing, failed or unexpectedly skipped suite: ' + name)
-        if selection['selected']:
-            counts = row.get('counts', {})
-            if row.get('exit_code') != 0 or counts.get('status') != 'passed' or not counts.get('tests') or any(
-                    counts.get(key) != 0 for key in ('errors', 'failures', 'skipped')):
-                errors.append('Incomplete test execution: ' + name)
-        elif not row.get('reason'):
-            errors.append('Unexplained suite skip: ' + name)
+    errors.extend(baseline_row_errors(actual, plan['baseline']['suites']))
     selected = plan['compile']['selected']
     if compile_run.get('selected') != selected or compile_run.get('status') != ('passed' if selected else 'skipped'):
         errors.append('Required compilation missing/failed/skipped, or invalid skip')
@@ -3723,8 +3848,11 @@ def aggregate(plan, baseline, compile_run, jobs, extraction_selected, attempts=N
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('unit', 'run', 'compile', 'aggregate'))
+    parser.add_argument('mode', choices=('unit', 'run', 'join', 'compile', 'aggregate'))
     parser.add_argument('--suite', choices=SUITES)
+    parser.add_argument('--shard', type=int, choices=range(BASELINE_SHARDS))
+    parser.add_argument('--shard-receipt', action='append', default=[])
+    parser.add_argument('--shard-attempt', action='append', default=[])
     parser.add_argument('--selection')
     parser.add_argument('--head')
     parser.add_argument('--base', default='')
@@ -3740,7 +3868,9 @@ def main():
         return run_unit(args.suite, args.output)
     plan = load_selection(args.selection, args.head, args.base, args.selection_attempt)
     if args.mode == 'run':
-        return execute(plan, args.output)
+        return execute(plan, args.output, args.shard)
+    if args.mode == 'join':
+        return join_baseline_shards(plan, args.shard_receipt, args.shard_attempt, args.output)
     if args.mode == 'compile':
         return compile_receipt(plan, args.outcome, args.output)
     jobs = json.loads(os.environ['CI_NEEDS'])

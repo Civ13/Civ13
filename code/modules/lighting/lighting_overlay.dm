@@ -158,9 +158,17 @@
 	var/TOD_lum = client_tint ? 0 : daylight_lum(T.get_window_coeff())
 	// Daylight takes the sun's colour (sun_shadows.dm) on maps with a sun.
 	var/list/sun_tint = sun_daylight_tint()
-	var/TOD_r = sun_tint ? TOD_lum * sun_tint[1] : TOD_lum
-	var/TOD_g = sun_tint ? TOD_lum * sun_tint[2] : TOD_lum
-	var/TOD_b = sun_tint ? TOD_lum * sun_tint[3] : TOD_lum
+	var/TOD_r
+	var/TOD_g
+	var/TOD_b
+	if (sun_tint)
+		TOD_r = TOD_lum * sun_tint[1]
+		TOD_g = TOD_lum * sun_tint[2]
+		TOD_b = TOD_lum * sun_tint[3]
+	else
+		TOD_r = TOD_lum
+		TOD_g = TOD_lum
+		TOD_b = TOD_lum
 	#ifdef OPENDREAM
 	blend_mode = BLEND_ADD
 	#endif
@@ -186,18 +194,18 @@
 		var/adjusted_g = C.lum_g + TOD_g
 		var/adjusted_b = C.lum_b + TOD_b
 
-		// Huge switch to determine i based on D.
-		switch(turn(C.master_direction(T), 180))
-			if (NORTHEAST)
+		// The master direction points toward the turf. Use the slot for the opposite corner.
+		switch(C.master_direction(T))
+			if (SOUTHWEST)
 				i = AR
 
-			if (SOUTHEAST)
+			if (NORTHWEST)
 				i = GR
 
-			if (SOUTHWEST)
+			if (NORTHEAST)
 				i = RR
 
-			if (NORTHWEST)
+			if (SOUTHEAST)
 				i = BR
 
 		var/mx = max(adjusted_r, adjusted_g, adjusted_b) // Scale it so 1 is the strongest lum, if it is above 1.
@@ -206,7 +214,7 @@
 		if (mx > 1)
 			. = 1.0 / mx
 
-		L[i + 0]   = adjusted_r * .
+		L[i]   = adjusted_r * .
 		L[i + 1]   = adjusted_g * .
 		L[i + 2]   = adjusted_b * .
 
@@ -220,15 +228,12 @@
 
 	// Check against last values for early return (the committed matrix in color)
 	var/list/last_color = color_committed ? color : null
-	if (last_color && islist(last_color) && last_luminosity == new_luminosity)
+	if (last_color && islist(last_color) && last_luminosity == new_luminosity && L.len == last_color.len)
 		var/identical = TRUE
-		if (L.len != last_color.len)
-			identical = FALSE
-		else
-			for (var/i = 1; i <= L.len; i++)
-				if (L[i] != last_color[i])
-					identical = FALSE
-					break
+		for (var/i in 1 to L.len)
+			if (L[i] != last_color[i])
+				identical = FALSE
+				break
 		if (identical)
 			return
 
@@ -239,6 +244,10 @@
 	#endif
 	// Update last values and apply changes
 	last_luminosity = new_luminosity
+	#ifdef OPENDREAM
 	color = L.Copy()
+	#else
+	color = L
+	#endif
 	color_committed = TRUE
 	luminosity = new_luminosity

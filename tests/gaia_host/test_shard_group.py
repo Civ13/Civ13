@@ -147,6 +147,7 @@ class FakeMachine:
         self.clock = 0.0
         self.pids = set()
         self.revision = REVISION  # what the group revision resolves to
+        self.live_revisions = {}
         self.low_priority = []  # cwd of every compile run at low priority
         self.restore = {}  # worktree -> config.txt a checkout of config/config.txt restores
 
@@ -181,7 +182,7 @@ class FakeMachine:
         return port in self.up
 
     def query(self, port, token, action='status', operation=None, session=None):
-        return {'ok': True, 'ready': True, 'busy': False, 'session': 'b' * 32}
+        return {'ok': True, 'ready': True, 'busy': False, 'session': 'b' * 32, 'revision': self.live_revisions.get(port)}
 
     def start_task(self, name, dmb='region.dmb'):
         self.calls.append((['start', name, dmb], None))
@@ -222,6 +223,29 @@ class FakeMachine:
         for port, owner in list(self.pids_by_port.items()):
             if owner == pid:
                 self.up.discard(port)
+
+
+def stamp_build(host, revision, slot='region.dmb'):
+    host.state_dir.mkdir(parents=True, exist_ok=True)
+    (host.repo / slot).write_bytes(b'installed build fixture ' + revision.encode())
+    host.record_build(revision, slot)
+
+
+def live_mainland(group, machine, revision):
+    region = next(r for r in group['regions'] if r['id'] == group['mainland'])
+    host = shard_group.RegionHost(shard_group.region_config(group, region), machine)
+    stamp_build(host, revision)
+    token = host.repo / 'config' / 'lifecycle-token.txt'
+    token.parent.mkdir(exist_ok=True)
+    if not token.exists():
+        token.write_text('3' * 32)
+    machine.up.add(region['port'])
+    machine.live_revisions[region['port']] = revision
+    return host
+
+
+def stage_now(host, allow_gateway=False):
+    host.work('stage', host.request_stage(allow_gateway=allow_gateway)['operation'])
 
 
 class GroupLandsTests(unittest.TestCase):
@@ -1017,6 +1041,9 @@ class ShardGroupTests(unittest.TestCase):
         shard_group.setup(group, self.machine)
         for region_id, include in [('gaia', 'maps\\small\\tiny.dmm'), ('deep', 'maps\\regions\\deep.dmm')]:
             host = self.host(group, region_id)
+            if region_id != group['mainland']:
+                live_mainland(group, self.machine, REVISION)
+                stage_now(host)
             operation = host.request('update')['operation']
             self.assertEqual(['--worker', 'update', operation], self.machine.detached[-1][-3:])
             host.work('update', operation)
@@ -1306,8 +1333,8 @@ class ShardGroupTests(unittest.TestCase):
                 calls.append(('wait', self.name))
                 return True
 
-            def request(self, action):
-                calls.append((action, self.name))
+            def request_operator_start(self):
+                calls.append(('start', self.name))
                 return {'accepted': True}
 
         regions = [({'id': 'deep'}, Region('deep', False)), ({'id': 'gaia'}, Region('gaia', True)),
@@ -1548,6 +1575,7 @@ class ShardGroupTests(unittest.TestCase):
         (path / 'region.dmb').write_bytes(b'dmb')
         (path / 'data' / 'shard-host' / 'cold.json').write_text(json.dumps({'frozen_at': 0}))
         host = self.host(group, 'deep')
+        host.record_build(REVISION, 'region.dmb')
         self.assertEqual('cold', host.status()['state'])
         accepted = host.start_cold('doorman wake request')
         self.assertTrue(accepted['cold_start'])
@@ -1695,9 +1723,12 @@ class ShardGroupTests(unittest.TestCase):
         self.assertEqual(['ALLOWED_GAMEMODES PERSISTENCE', 'WEBHOOK_CAN_FIRE', '#SKIP_PERSISTENCE_SAVING'],
                          (path / 'config' / 'config.txt').read_text().splitlines())
         deep = self.host(group, 'deep')
+        live_mainland(group, self.machine, REVISION)
+        stage_now(deep)
         deep.work('update', deep.request('update')['operation'])
         self.assertEqual('Everyone', (self.base / 'regions' / 'deep' / 'config' / 'host.txt').read_text())
         (own / 'config' / 'lifecycle-token.txt').write_text('a' * 32)
+        self.machine.up.discard(1720)
         host.work('update', host.request('update')['operation'])
         self.assertIn('must not contain config/lifecycle-token.txt', host.read_state()['error'])
         self.refuse_config('overlay must be', overlay=5)
@@ -1894,11 +1925,13 @@ class ShardGroupTests(unittest.TestCase):
         self.assertTrue(str(host.script).endswith('shard_group.py'))
 
 
-    def test_check_update_reports_each_region_against_the_group_revision(self):
+    def test_check_update_reports_installed_builds_against_the_live_mainland(self):
         self.group['fetch'] = 'origin'
         group = self.write_group()
         shard_group.setup(group, self.machine)
         old = 'e' * 40
+        live_mainland(group, self.machine, REVISION)
+        stamp_build(self.host(group, 'deep'), old)
         real = self.machine.run
         def run(argv, cwd=None, timeout=1800):
             if argv[1:] == ['rev-parse', 'HEAD'] and str(cwd).endswith('deep'):
@@ -1915,10 +1948,20 @@ class ShardGroupTests(unittest.TestCase):
         self.assertNotEqual(answer['current'], answer['available'])
         self.assertEqual(('up to date', 2), (answer['regions']['gaia']['reason'], answer['regions']['deep']['behind']))
         self.assertEqual(1, sum(1 for call, _ in self.machine.calls if call[1:2] == ['fetch']), 'one fetch for the group')
-        self.machine.up = {1721}
+        self.machine.up.add(1721)
         answer = shard_group.group_check_update(group, platform=self.machine)
         self.assertEqual((False, 'stop the server before updating'), (answer['can_update'], answer['reason']))
 
+
+    def test_check_update_does_not_call_an_unverified_mainland_up_to_date(self):
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        stamp_build(self.host(group, 'deep'), REVISION)
+        self.machine.live_revisions[1720] = REVISION  # an old cached reply is not a listener
+        answer = shard_group.group_check_update(group, 'deep', platform=self.machine)
+        self.assertFalse(answer['can_update'])
+        self.assertIn('no verified active build', answer['reason'])
+        self.assertEqual((REVISION, None), (answer['current'], answer['available']))
 
     def test_linux_regions_can_run_in_their_own_systemd_scope(self):
         self.refuse_config('systemd_scope', systemd_scope='yes')
@@ -1937,7 +1980,7 @@ class ShardGroupTests(unittest.TestCase):
 
 
 class PlayerHelpTests(unittest.TestCase):
-    """The host service keeps one Player Help bridge per region; the launcher stops and starts them."""
+    """The host manages shared Player Help while interoperating with old standalone workers."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1979,33 +2022,100 @@ class PlayerHelpTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'player_help'):
                 self.load()
 
-    def test_supervise_starts_missing_bridges_with_the_stop_file(self):
+    def shared_lock(self, group, pid):
+        lock = shard_group.help_dir(group) / 'shared' / 'worker.lock'
+        lock.mkdir(parents=True)
+        (lock / 'pid').write_text(str(pid))
+        return lock
+
+    def test_supervise_starts_one_shared_bridge_with_an_isolated_registry(self):
         group = self.load()
-        started = []
+        workers = []
         def start(argv, cwd, log):
-            started.append((argv, Path(cwd), Path(log)))
-            return 7000 + len(started)
-        stale = self.lock('gaia', 99)  # a bridge that died: its lock would refuse a new one
+            workers.append((argv, Path(cwd), Path(log)))
+            self.alive.add(7000 + len(workers))
+            return 7000 + len(workers)
+        stale = self.lock('gaia', 99)
         self.assertEqual({'player_help': ['gaia', 'deep']}, shard_group.supervise(group, start))
-        self.assertFalse(stale.exists())
-        argv, cwd, log = started[0]
-        self.assertEqual(['python.exe', '-I', str(cwd / 'scripts' / 'player_help_bridge.py'), '--game-root', str(cwd),
-                          '--config', str(self.base / 'help.json'), '--stop-file', str(self.base / 'regions' / 'player-help' / 'gaia.off')], argv)
-        self.assertEqual(self.base / 'regions' / 'player-help' / 'gaia.log', log)
-        # Starting (pid file, before the lock) and running (lock) bridges are both left alone.
-        self.alive.update({7001, 7002})
+        self.assertTrue(stale.exists(), 'lock replacement belongs to the worker')
+        self.assertEqual(1, len(workers))
+        argv, cwd, log = workers[0]
+        manifest = cwd / 'regions.json'
+        self.assertEqual(['python.exe', '-I', '-B', str(shard_group.HERE.parent / 'player_help_bridge.py'),
+                          '--group-manifest', str(manifest), '--config', str(self.base / 'help.json')], argv)
+        self.assertEqual(cwd / 'shared' / 'worker.log', log)
+        self.assertEqual({region: {'game_root': str(self.base / 'regions' / region), 'listed': True}
+                          for region in ('gaia', 'deep')}, json.loads(manifest.read_text()))
+        self.assertEqual({}, shard_group.supervise(group, start))  # in startup
+        lock = self.shared_lock(group, 7001)
         self.lock('gaia', 7001)
         self.assertEqual({}, shard_group.supervise(group, start))
-        self.assertEqual(2, len(started))
-        # A bridge that exits is started again.
-        self.alive.discard(7002)
-        self.assertEqual({'player_help': ['deep']}, shard_group.supervise(group, start))
+        status = shard_group.help_status(group)
+        self.assertEqual(str(log), status['regions']['gaia']['log'])
+        self.assertEqual(1, len(workers))
+        self.alive.remove(7001)
+        self.assertEqual({'player_help': ['gaia', 'deep']}, shard_group.supervise(group, start))
+        self.assertEqual(2, len(workers))
+        self.assertTrue(lock.exists())
 
-    def test_a_region_without_the_bridge_does_not_keep_the_others_down(self):
-        (self.base / 'regions' / 'gaia' / 'scripts' / 'player_help_bridge.py').unlink()
-        started = shard_group.supervise(self.load(), lambda argv, cwd, log: 1)
+    def test_relative_help_config_is_shared_beside_the_group_file(self):
+        self.group['player_help']['config'] = 'private/help.json'
+        group = self.load()
+        calls = []
+        shard_group.ensure_help(group, lambda argv, *_: calls.append(argv) or 123)
+        self.assertEqual(str(self.base / 'private/help.json'), calls[0][-1])
+
+    def test_existing_bridge_keeps_its_lock_while_shared_group_starts(self):
+        group = self.load()
+        self.alive.add(99)
+        old = self.lock('gaia', 99)
+        started = shard_group.supervise(group, lambda argv, cwd, log: 1)
         self.assertEqual(['deep'], started['player_help'])
-        self.assertIn('missing', started['player_help_errors']['gaia'])
+        self.assertEqual('99', (old / 'pid').read_text())
+
+    def test_stop_one_shared_region_never_kills_worker_or_removes_other_lock(self):
+        group = self.load()
+        self.alive.add(100)
+        self.shared_lock(group, 100)
+        gaia, deep = self.lock('gaia', 100), self.lock('deep', 100)
+        no_kill = mock.Mock(side_effect=AssertionError('must not kill the shared process'))
+        result = shard_group.help_stop(group, timeout=0, region_id='gaia', kill=no_kill)
+        self.assertEqual([], result['stopped'])
+        self.assertIn('still draining', result['not_ended']['gaia'])
+        self.assertTrue(gaia.exists())
+        clock = [0]
+        def sleep(seconds):
+            clock[0] += seconds
+            (gaia / 'pid').unlink()
+            gaia.rmdir()
+        self.assertEqual({'stopped': ['gaia'], 'forced': []},
+                         shard_group.help_stop(group, timeout=5, region_id='gaia', kill=no_kill,
+                                               sleep=sleep, clock=lambda: clock[0]))
+        self.assertTrue(deep.exists())
+        status = shard_group.help_status(group)['regions']
+        self.assertFalse(status['gaia']['wanted'])
+        self.assertTrue(status['deep']['running'])
+        self.assertEqual({'started': [], 'errors': {}},
+                         shard_group.help_start(group, no_kill, region_id='gaia'))
+        self.assertTrue(shard_group.help_status(group)['regions']['gaia']['wanted'])
+        no_kill.assert_not_called()
+
+    def test_stop_all_waits_for_shared_host_before_allowing_a_clean_restart(self):
+        group = self.load()
+        self.alive.add(100)
+        host_lock = self.shared_lock(group, 100)
+        gaia = self.lock('gaia', 100)
+        steps = []
+        def sleep(seconds):
+            steps.append(seconds)
+            lock = gaia if len(steps) == 1 else host_lock
+            (lock / 'pid').unlink()
+            lock.rmdir()
+        no_kill = mock.Mock(side_effect=AssertionError('must not kill the shared process'))
+        result = shard_group.help_stop(group, timeout=5, sleep=sleep, clock=lambda: len(steps), kill=no_kill)
+        self.assertEqual({'stopped': ['gaia'], 'forced': []}, result)
+        self.assertEqual([1, 1], steps, 'stop-all must not finish with the shared service still shutting down')
+        no_kill.assert_not_called()
 
     def test_stop_keeps_them_stopped_until_start(self):
         group = self.load()
@@ -2023,7 +2133,7 @@ class PlayerHelpTests(unittest.TestCase):
         result = shard_group.help_stop(group, timeout=5, sleep=sleep, clock=lambda: clock[0], kill=kill)
         self.assertEqual({'stopped': ['deep', 'gaia'], 'forced': ['deep']}, result)
         self.assertEqual([12], killed)
-        self.assertFalse((self.base / 'regions' / 'deep' / 'SQL' / 'player-help' / 'worker.lock').exists())
+        self.assertFalse(shard_group.help_pid(group, 'deep'), 'a stopped legacy owner no longer appears live')
         status = shard_group.help_status(group)
         self.assertTrue(status['stopped'])
         self.assertFalse(status['regions']['gaia']['running'])
@@ -2059,6 +2169,8 @@ class PlayerHelpTests(unittest.TestCase):
         self.assertEqual({'player_help': ['gaia']}, shard_group.supervise(group, start))
         self.alive.add(101)
         self.lock('gaia', 101)
+        # Simulate a standalone Gaia bridge pre-dating the new group worker.
+        (shard_group.help_dir(group) / 'shared' / 'pid').unlink()
         # Starting an unlisted region keeps it running from then on.
         self.assertEqual({'started': ['deep'], 'errors': {}}, shard_group.help_start(group, start, region_id='deep'))
         self.assertTrue(shard_group.help_status(group)['regions']['deep']['wanted'])
@@ -2077,6 +2189,7 @@ class PlayerHelpTests(unittest.TestCase):
         # A stop of the whole group, then one region started: the others stay stopped.
         shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=kill)
         self.assertTrue(shard_group.help_status(group)['stopped'])
+        self.alive.discard(101)
         self.assertEqual(['deep'], shard_group.help_start(group, start, region_id='deep')['started'])
         self.assertEqual((False, True), tuple(shard_group.help_status(group)['regions'][r]['wanted'] for r in ('gaia', 'deep')))
         with self.assertRaises(shard_group.Refused):
@@ -2194,6 +2307,127 @@ class StagedBuildTests(unittest.TestCase):
             self.assertEqual(slot.read_text(), str(os.getpid()))
         self.assertEqual(waits, [])
 
+    def priority_group(self):
+        self.group.update(relay_port=1730, gate='lobby')
+        self.group['regions'].append({'id': 'lobby', 'name': 'Front Door', 'kind': 'GATEWAY',
+                                      'port': 1722, 'map': 'maps/small/tiny.dmm'})
+        return self.write_group()
+
+    def test_both_priority_regions_ignore_ordinary_urgent_waiters(self):
+        group = self.priority_group()
+        self.assertFalse(self.host(group, 'deep').has_compile_priority())
+        for id in ('gaia', 'lobby'):
+            with self.subTest(id=id):
+                host = self.host(group, id)
+                self.assertTrue(host.has_compile_priority())
+                with host.group_slot('compile.lock', 'compile', lambda **_: self.fail('yielded'), 1,
+                                     yield_to=lambda: 'an ordinary urgent build is waiting'):
+                    self.assertTrue((host.repo.parent / '.staging' / 'compile.lock').exists())
+                self.assertFalse(list((host.repo.parent / '.staging' / 'compile-queue').glob('*.json')))
+
+    def test_compile_tiers_and_urgent_stages_do_not_invert_them(self):
+        self.group['regions'] += [
+            {'id': 'shore', 'name': 'Shore', 'kind': 'SURFACE', 'port': 1723, 'map': 'maps/small/tiny.dmm'},
+            {'id': 'sea', 'name': 'Sea', 'kind': 'OCEANIC', 'port': 1724, 'map': 'maps/small/tiny.dmm'},
+            {'id': 'yard', 'name': 'Yard', 'kind': 'RAILYARD', 'port': 1725, 'map': 'maps/small/tiny.dmm'},
+        ]
+        group = self.priority_group()
+        self.assertEqual([0, 0, 1, 1, 2, 3], [shard_group.RegionHost.compile_tier(group, id)
+                         for id in ('gaia', 'lobby', 'deep', 'shore', 'sea', 'yard')])
+        land, ocean, yard = [self.host(group, id) for id in ('shore', 'sea', 'yard')]
+        for host in (land, ocean, yard):
+            host.state_dir.mkdir(parents=True)
+            host.stage_lock.write_text('stage')
+        ocean.mark_stage_urgent()
+        yard.mark_stage_urgent()
+        self.assertFalse(land.urgent_stage_waiting(group))
+        self.assertFalse(ocean.urgent_stage_waiting(group))
+        directory = land.repo.parent / '.staging' / 'compile-queue'
+        directory.mkdir()
+        self.machine.pids.add(4141)
+        for tier in (1, 2):
+            shard_group.write_json_atomic(directory / 'active.json',
+                                          {'pid': 4141, 'started': int(time.time()), 'tier': tier})
+            self.assertFalse(land.higher_compile_waiting(directory, 1))
+            self.assertEqual(tier == 1, ocean.higher_compile_waiting(directory, 2))
+            self.assertTrue(yard.higher_compile_waiting(directory, 3))
+
+    def test_waiting_priority_stage_does_not_preempt_an_active_compile(self):
+        group = self.priority_group()
+        host = self.host(group, 'lobby')
+        slot = host.repo.parent / '.staging' / 'compile.lock'
+        slot.parent.mkdir(parents=True)
+        slot.write_text('4141')
+        self.machine.pids.add(4141)
+        phases = []
+        def sleep(seconds):
+            self.assertEqual('4141', slot.read_text())
+            self.assertTrue(list((slot.parent / 'compile-queue').glob('*.json')))
+            slot.unlink()  # the current compiler finishes on its own
+        self.machine.sleep = sleep
+        with host.group_slot('compile.lock', 'compile', lambda **v: phases.append(v['phase']), 30):
+            self.assertEqual(str(os.getpid()), slot.read_text())
+        self.assertEqual(["waiting for another region's compile"], phases)
+        self.assertFalse(slot.exists())
+
+    def test_normal_compile_yields_even_when_slot_is_free_and_reaps_stale_waiter(self):
+        group = self.priority_group()
+        normal = self.host(group, 'deep')
+        slot = normal.repo.parent / '.staging' / 'compile.lock'
+        directory = slot.parent / 'compile-queue'
+        directory.mkdir(parents=True)
+        waiting = directory / 'active.json'
+        stale = directory / 'stale.json'
+        shard_group.write_json_atomic(waiting, {'pid': 4141, 'started': int(time.time()), 'tier': 0})
+        shard_group.write_json_atomic(stale, {'pid': 4242, 'started': int(time.time()), 'tier': 0})
+        self.machine.pids.add(4141)
+        phases = []
+        def sleep(seconds):
+            self.assertFalse(slot.exists())
+            waiting.unlink()
+        self.machine.sleep = sleep
+        with normal.group_slot('compile.lock', 'compile', lambda **v: phases.append(v['phase']), 30):
+            self.assertFalse(stale.exists())
+            self.assertEqual(str(os.getpid()), slot.read_text())
+        self.assertEqual(['waiting for a higher-priority region compile'], phases)
+
+    def test_priority_arriving_at_claim_gets_next_slot(self):
+        group = self.priority_group()
+        normal = self.host(group, 'deep')
+        slot = normal.repo.parent / '.staging' / 'compile.lock'
+        phases = []
+        normal.higher_compile_waiting = lambda directory, tier: slot.exists() and not phases
+        self.machine.sleep = lambda seconds: self.assertFalse(slot.exists())
+        with normal.group_slot('compile.lock', 'compile', lambda **v: phases.append(v['phase']), 30):
+            self.assertEqual(str(os.getpid()), slot.read_text())
+        self.assertEqual(['waiting for a higher-priority region compile'], phases)
+
+    def test_priority_world_can_start_current_and_accept_save_stop_while_a_stage_waits(self):
+        group = self.priority_group()
+        shard_group.setup(group, self.machine)
+        for id in ('gaia', 'lobby'):
+            with self.subTest(id=id):
+                host = self.host(group, id)
+                host.log = lambda values: None
+                stamp_build(host, REVISION)
+                compile_lock = host.repo.parent / '.staging' / 'compile.lock'
+                compile_lock.parent.mkdir(exist_ok=True)
+                compile_lock.write_text('4141')
+                host.stage_record(phase="waiting for another region's compile")
+                self.assertFalse(host.status()['busy'], 'the stage is not a live operation')
+                accepted = host.request_operator_start()
+                self.assertEqual('start-current', accepted['action'])
+                started = []
+                host.do_start = lambda operation: started.append(host.startup_revision())
+                host.work(accepted['action'], accepted['operation'])
+                self.assertEqual([REVISION], started)
+                self.assertEqual('4141', compile_lock.read_text(), 'start does not take the compile slot')
+                self.assertEqual('done', host.read_state()['phase'])
+                self.machine.up.add(host.config['port'])
+                self.assertEqual('stop', host.request('stop')['action'])
+                self.assertEqual("waiting for another region's compile", host.read_json(host.stage_file)['phase'])
+                compile_lock.unlink()
+
     def test_stage_compiles_beside_the_running_region_and_update_installs_it(self):
         group, host = self.built()
         live, staging = self.base / 'regions' / 'gaia', self.base / 'regions' / '.staging' / 'gaia'
@@ -2227,7 +2461,12 @@ class StagedBuildTests(unittest.TestCase):
     def test_a_background_stage_lets_a_requested_stage_compile_first(self):
         # Val (2026-11-18): Save, update and restart for one region queued behind the host
         # service's background stages of every other region, one compile at a time.
-        group, host = self.built()
+        self.group['regions'].append({'id': 'shore', 'name': 'Shore', 'kind': 'SURFACE',
+                                      'port': 1723, 'map': 'maps/small/tiny.dmm'})
+        group, _mainland = self.built()
+        live_mainland(group, self.machine, REVISION)
+        host = self.host(group, 'shore')
+        host.log = lambda values: None
         deep = self.host(group, 'deep')
         deep.log = lambda values: None
         background = deep.request_stage()  # the host service's own stage of another region
@@ -2244,26 +2483,30 @@ class StagedBuildTests(unittest.TestCase):
         self.assertEqual('ready', host.read_json(host.stage_file)['phase'])
         self.assertEqual('ready', deep.read_json(deep.stage_file)['phase'])
         self.assertFalse(host.urgent_marker().exists(), 'the marker ends with its stage')
-        self.assertFalse(host.urgent_stage_waiting())
+        self.assertFalse(host.urgent_stage_waiting(group))
 
     def test_a_queued_background_stage_is_moved_up_when_a_person_asks(self):
-        group, host = self.built()
+        self.group['regions'].append({'id': 'shore', 'name': 'Shore', 'kind': 'SURFACE',
+                                      'port': 1723, 'map': 'maps/small/tiny.dmm'})
+        group, _mainland = self.built()
+        live_mainland(group, self.machine, REVISION)
+        host = self.host(group, 'shore')
         queued = host.request_stage()
         self.assertFalse(host.urgent_marker().exists())
         with self.assertRaisesRegex(shard_group.Refused, 'already being staged'):
             host.request_stage(urgent=True)
         self.assertTrue(host.urgent_marker().exists())
         deep = self.host(group, 'deep')
-        self.assertTrue(deep.urgent_stage_waiting())
-        self.assertFalse(host.urgent_stage_waiting(), 'a region never waits for itself')
+        self.assertTrue(deep.urgent_stage_waiting(group))
+        self.assertFalse(host.urgent_stage_waiting(group), 'a region never waits for itself')
         host.work('stage', queued['operation'])
-        self.assertFalse(deep.urgent_stage_waiting())
+        self.assertFalse(deep.urgent_stage_waiting(group))
 
     def test_a_stale_urgent_marker_is_ignored_and_removed(self):
         group, host = self.built()
         host.mark_stage_urgent()  # its stage ended without clearing it (a killed worker)
         deep = self.host(group, 'deep')
-        self.assertFalse(deep.urgent_stage_waiting())
+        self.assertFalse(deep.urgent_stage_waiting(group))
         self.assertFalse(host.urgent_marker().exists())
 
     def test_a_stage_builds_the_revision_current_when_its_compile_slot_comes_round(self):
@@ -2333,6 +2576,60 @@ class StagedBuildTests(unittest.TestCase):
         (self.base / 'regions' / 'gaia' / 'region.dmb').write_bytes(b'hand compile')
         host.record_build('f' * 40)
         self.assertFalse(host.update_pending())
+
+    def test_matching_mainland_ignores_staged_builds_away_from_the_pin(self):
+        group, host = self.built()
+        host.work('stage', host.request_stage()['operation'])
+        self.assertTrue(host.update_pending())
+        revision = host.built_revision()
+        pin = shard_group.daily_maintenance.folder(group) / 'pin.json'
+        shard_group.daily_maintenance.write_json(pin, {'revision': revision, 'started': int(time.time()),
+                                                       'mode': 'match-mainland'})
+        self.assertFalse(host.update_pending(), 'an automatic update must not move Gaia off the active pin')
+        pin.unlink()
+        self.assertTrue(host.update_pending(), 'normal update policy resumes after the match')
+
+    def test_matching_mainland_stages_the_local_pin_without_fetching(self):
+        group, host = self.built()
+        revision = host.built_revision()
+        pin = shard_group.daily_maintenance.folder(group) / 'pin.json'
+        shard_group.daily_maintenance.write_json(pin, {'revision': revision, 'started': int(time.time()),
+                                                       'mode': 'match-mainland'})
+        before = len(self.machine.calls)
+        self.assertEqual(revision, host.latest_revision())
+        self.assertEqual(before, len(self.machine.calls), 'a local match does not consult mutable remote refs')
+
+    def test_matching_mainland_will_not_install_over_an_unknown_build(self):
+        group, host = self.built()
+        host.work('stage', host.request_stage()['operation'])
+        pin = shard_group.daily_maintenance.folder(group) / 'pin.json'
+        shard_group.daily_maintenance.write_json(pin, {'revision': host.staged_revision(), 'started': int(time.time()),
+                                                       'mode': 'match-mainland'})
+        host.build_file().unlink()
+        self.assertFalse(host.update_pending(), 'a missing build stamp cannot authorize a match')
+        pin.unlink()
+        self.assertTrue(host.update_pending(), 'ordinary recovery can still install a ready build')
+
+    def test_matching_mainland_rechecks_ancestry_before_replacing_an_installed_build(self):
+        group, host = self.built()
+        revision = host.built_revision()
+        running = 'f' * 40
+        host.record_build(running)
+        pin = shard_group.daily_maintenance.folder(group) / 'pin.json'
+        shard_group.daily_maintenance.write_json(pin, {'revision': revision, 'started': int(time.time()),
+                                                       'mode': 'match-mainland'})
+        real = self.machine.run
+
+        def run(argv, cwd=None, timeout=1800, low_priority=False):
+            if argv[1:3] == ['merge-base', '--is-ancestor']:
+                self.assertEqual([running, revision], argv[-2:])
+                return 1, ''
+            return real(argv, cwd, timeout, low_priority)
+
+        self.machine.run = run
+        with self.assertRaisesRegex(shard_group.Refused, 'cannot replace'):
+            host.do_update('operator-match', revision=revision)
+        self.assertEqual(running, host.built_revision())
 
     def test_regions_take_turns_at_the_staging_compiler(self):
         group, host = self.built()
@@ -2680,15 +2977,15 @@ class StagedBuildTests(unittest.TestCase):
 
 
     def offline_group(self):
-        """gaia runs, deep is stopped; both have a build of REVISION and NEWER is out."""
+        """Gaia is actually running NEWER, and deep has REVISION installed and is stopped."""
         group = self.write_group()
         shard_group.setup(group, self.machine)
         hosts = {name: self.host(group, name) for name in ('gaia', 'deep')}
         for host in hosts.values():
             host.log = lambda values: None
-            host.work('update', host.request('update')['operation'])
-        self.machine.revision = NEWER
-        self.machine.up = {1720}
+        live_mainland(group, self.machine, NEWER)
+        stamp_build(hosts['deep'], REVISION)
+        self.machine.revision = 'f' * 40  # remote HEAD is newer still
         return group, hosts
 
     def run_offline(self, *extra):
@@ -2705,7 +3002,7 @@ class StagedBuildTests(unittest.TestCase):
         self.assertEqual('stopped', result['accepted']['deep']['state'])
         gaia, deep = hosts['gaia'], hosts['deep']
         self.assertFalse(gaia.stage_lock.exists(), 'nothing is staged for the running region')
-        self.assertEqual(1, len(self.machine.detached) - 2, 'one worker: the stopped region\'s stage')
+        self.assertEqual(1, len(self.machine.detached), 'one worker: the stopped region\'s stage')
         stage = self.machine.detached[-1]
         self.assertEqual(['--worker', 'stage'], stage[-3:-1])
         deep.work('stage', stage[-1])
@@ -2714,13 +3011,14 @@ class StagedBuildTests(unittest.TestCase):
         self.assertEqual('installing', deep.read_json(deep.stage_file)['install'])
         deep.work('update', self.machine.detached[-1][-1])
         self.assertEqual((NEWER, True), (deep.built_revision(), deep.read_state().get('staged')), deep.read_state())
-        self.assertEqual(1, self.compiles(self.base / 'regions' / 'deep'), 'installed by copying, not compiled again')
-        self.assertEqual(REVISION, gaia.built_revision(), 'the running region keeps its build')
+        self.assertEqual(0, self.compiles(self.base / 'regions' / 'deep'), 'installed by copying, not compiled again')
+        self.assertEqual(NEWER, gaia.built_revision(), 'the running region keeps its build')
         self.assertEqual({1720}, self.machine.up)
 
     def test_update_offline_never_wakes_an_asleep_region_and_lets_the_host_install_it(self):
         group, hosts = self.offline_group()
         gaia = hosts['gaia']
+        self.machine.revision = 'f' * 40
         self.machine.pids = {77}
         gaia.write_json(gaia.freeze_file, {'pid': 77, 'frozen_at': 0})
         self.machine.up = {1720, 1721}  # deep runs this time
@@ -2737,7 +3035,7 @@ class StagedBuildTests(unittest.TestCase):
         self.assertFalse(gaia.frozen(), 'stopped from its save, never woken')
         self.assertEqual('cold', gaia.status()['state'], 'it starts on the new build at its next wake')
         gaia.work('update', self.machine.detached[-1][-1])
-        self.assertEqual(NEWER, gaia.built_revision())
+        self.assertEqual('f' * 40, gaia.built_revision())
 
     def test_update_on_an_asleep_region_builds_and_installs_it_without_waking_it(self):
         # Val (2026-11-13): asleep regions must be able to take the new update.
@@ -2788,7 +3086,10 @@ class StagedBuildTests(unittest.TestCase):
         self.assertEqual({'gaia': 'busy: stop'}, result['skipped'], result)
         self.assertTrue(result['accepted']['deep']['already_staging'])
         deep.work('stage', operation)
-        self.assertEqual(['--worker', 'update'], self.machine.detached[-1][-3:-1], 'the running stage installs it')
+        self.assertEqual('failed', deep.read_json(deep.stage_file)['phase'])
+        self.assertIn('not awake and idle', deep.read_json(deep.stage_file)['error'])
+        self.assertFalse(deep.install_marker.exists(), 'a stage blocked by Gaia does not enqueue installation')
+        self.assertEqual(REVISION, deep.built_revision())
 
     def test_update_offline_with_everything_running_changes_nothing(self):
         group, hosts = self.offline_group()
@@ -2852,6 +3153,7 @@ class OceanBuildOrderingTests(unittest.TestCase):
     def test_no_change_or_missing_topology_keeps_the_known_build_available(self):
         group, hosts = self.configured_coasts()
         ocean = hosts['atlantic']
+        live_mainland(group, self.machine, NEWER)
         with mock.patch.object(shard_group, 'world_neighbours', return_value={}):
             self.assertEqual([], ocean.ocean_update_blockers(group, REVISION))
             self.assertEqual(['world links unavailable'], ocean.ocean_update_blockers(group, NEWER))
@@ -2865,8 +3167,9 @@ class OceanBuildOrderingTests(unittest.TestCase):
             self.assertEqual('start-current', ocean.automatic_start_action())
 
     def test_replaced_stage_does_not_take_over_the_installed_ocean_slot(self):
-        _group, hosts = self.configured_coasts()
+        group, hosts = self.configured_coasts()
         ocean = hosts['atlantic']
+        live_mainland(group, self.machine, NEWER)
         installed = ocean.repo / 'region.dmb'
         staged = ocean.stage_dir()
         staged.mkdir(parents=True)
@@ -2881,16 +3184,18 @@ class OceanBuildOrderingTests(unittest.TestCase):
     def test_blocked_candidate_does_not_stop_or_compile(self):
         group, hosts = self.configured_coasts()
         ocean = hosts['atlantic']
+        live_mainland(group, self.machine, NEWER)
         self.machine.revision = NEWER
         with mock.patch.object(self.machine, 'run', side_effect=lambda args, **kw:
-                               (1, '') if args[1] == 'merge-base' else (0, NEWER + '\n')):
+                               (int(args[4] != NEWER), '') if args[1] == 'merge-base' else (0, NEWER + '\n')):
             with mock.patch.object(ocean, 'record'), mock.patch.object(shard_group, 'prepare_tree') as prepare:
-                with self.assertRaisesRegex(shard_group.OceanUpdateDeferred, 'europe, gaia, greenland'):
+                with self.assertRaisesRegex(shard_group.OceanUpdateDeferred, 'europe, greenland'):
                     ocean.do_update('op')
                 prepare.assert_not_called()
             with mock.patch.object(ocean, 'evict') as evict:
                 with self.assertRaises(shard_group.OceanUpdateDeferred):
-                    ocean.install_into_sleeper()
+                    with mock.patch.object(ocean, 'staged_revision', return_value=NEWER):
+                        ocean.install_into_sleeper()
                 evict.assert_not_called()
             with mock.patch.object(ocean, 'staged_revision', return_value=NEWER), \
                     mock.patch.object(ocean, 'update_pending', return_value=True), \
@@ -2901,6 +3206,135 @@ class OceanBuildOrderingTests(unittest.TestCase):
                 running.assert_not_called()
                 record.assert_called_with(retryable=True)
                 self.assertFalse(ocean.install_staged_while_down())
+
+
+
+class MainlandBuildCeilingTests(unittest.TestCase):
+    setUp = ShardGroupTests.setUp
+    tearDown = ShardGroupTests.tearDown
+    write_group = ShardGroupTests.write_group
+    host = ShardGroupTests.host
+
+    def builds(self, kind='UNDERGROUND', **settings):
+        self.group['regions'][1]['kind'] = kind
+        self.group.update(settings)
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        built = self.base / 'repo'
+        def git(*args):
+            return subprocess.check_output(['git', *args], cwd=built, text=True).strip()
+        git('init', '-q')
+        git('config', 'user.email', 'ci@example.invalid')
+        git('config', 'user.name', 'CI')
+        git('commit', '--allow-empty', '-qm', 'older')
+        self.older = git('rev-parse', 'HEAD')
+        git('commit', '--allow-empty', '-qm', 'Gaia')
+        self.running = git('rev-parse', 'HEAD')
+        git('commit', '--allow-empty', '-qm', 'master ahead')
+        self.ahead = git('rev-parse', 'HEAD')
+        git('checkout', '--detach', '-q', self.running)
+        git('commit', '--allow-empty', '-qm', 'independent branch')
+        self.diverged = git('rev-parse', 'HEAD')
+
+        default = self.machine.run
+        def run(args, cwd=None, timeout=1800, low_priority=False):
+            if args[1] == 'merge-base':
+                output = subprocess.run(args, cwd=built, timeout=timeout, capture_output=True, text=True)
+                return output.returncode, output.stdout
+            return default(args, cwd, timeout, low_priority)
+        self.machine.run = run
+        self.machine.revision = self.ahead
+        self.gaia = live_mainland(group, self.machine, self.running)
+        self.peer = self.host(group, 'deep')
+        stamp_build(self.peer, self.older)
+        return group
+
+    def test_stage_uses_live_build_not_remote_or_an_inactive_slot(self):
+        group = self.builds()
+        live_mainland(group, self.machine, self.running)
+        stamp_build(self.gaia, self.running, 'region.b.dmb')
+        (self.gaia.repo / 'region.dmb').write_bytes(b'new inactive slot that does not get a vote')
+        self.assertEqual(self.ahead, self.gaia.latest_revision())
+        self.assertEqual(self.running, self.peer.latest_revision())
+        stage_now(self.peer)
+        self.assertEqual(self.running, self.peer.staged_revision())
+        for too_far in (self.ahead, self.diverged):
+            with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'not on its running build history'):
+                self.peer.do_update('manual update', revision=too_far)
+        action = self.peer.request('update')['operation']
+        self.peer.work('update', action)
+        self.assertEqual(self.running, self.peer.built_revision())
+        self.assertEqual(self.running, self.peer.startup_revision(), 'do not mislabel the played artifact as checkout HEAD')
+
+    def test_no_fallback_to_remote_while_mainland_status_is_unverified(self):
+        group = self.builds()
+        stage_now(self.peer)
+        self.assertEqual(self.running, self.peer.staged_revision())
+        for fault in ('closed port', 'mismatched lifecycle reply', 'handover', 'modified active file'):
+            with self.subTest(fault=fault):
+                live_mainland(group, self.machine, self.running)
+                if fault == 'closed port':
+                    self.machine.up.remove(self.gaia.config['port'])
+                elif fault == 'mismatched lifecycle reply':
+                    self.machine.live_revisions[self.gaia.config['port']] = self.ahead
+                elif fault == 'handover':
+                    self.gaia.lock.touch()
+                else:
+                    self.gaia.dmb().write_bytes(b'changed')
+                with self.assertRaises(shard_group.MainlandUpdateDeferred):
+                    self.peer.latest_revision()
+                self.assertFalse(self.peer.update_pending())
+                installed = self.peer.dmb().read_bytes()
+                self.peer.do_refresh('start keeps its verified artifact')
+                self.assertEqual(installed, self.peer.dmb().read_bytes())
+                self.assertEqual(self.older, self.peer.built_revision())
+                self.gaia.lock.unlink(missing_ok=True)
+
+    def test_cap_is_checked_again_after_waiting_and_before_replacing_files(self):
+        group = self.builds()
+        stage_now(self.peer)
+        self.assertEqual(self.running, self.peer.staged_revision())
+        with mock.patch.object(self.peer, 'current_mainland_revision', return_value=self.older):
+            self.assertFalse(self.peer.update_pending())
+            with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'candidate'):
+                self.peer.install_staged(self.running)
+        self.assertEqual(self.older, self.peer.built_revision())
+        self.assertFalse((self.peer.repo / 'region.dmb.staged').exists())
+        self.assertFalse((self.peer.repo / 'region.rsc.staged').exists())
+
+        queue = self.peer.request_stage()
+        # Gaia moved while this job was queued. Neither old stage nor remote HEAD wins.
+        live_mainland(group, self.machine, self.diverged)
+        self.peer.work('stage', queue['operation'])
+        self.assertEqual(self.diverged, self.peer.staged_revision())
+
+    def test_match_pin_never_authorizes_a_not_yet_live_build_or_a_downgrade(self):
+        group = self.builds()
+        planned = dict(group, revision=self.ahead, unpinned_revision=group['revision'])
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'maintenance build'):
+            self.peer.configured_revision(planned)
+        self.assertEqual(self.running, self.peer.configured_revision(dict(planned, revision=self.running)))
+        stamp_build(self.peer, self.ahead)
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'will not be downgraded'):
+            self.peer.latest_revision()
+        self.peer.do_refresh('regular start')
+        self.assertEqual(self.ahead, self.peer.built_revision())
+
+    def test_named_gateway_updates_are_capped_but_tdm_is_not(self):
+        group = self.builds(kind='GATEWAY', relay_port=1740)
+        self.assertTrue(self.peer.holds_its_port())
+        with self.assertRaisesRegex(shard_group.Refused, 'never stages'):
+            self.peer.request_stage()
+        stage_now(self.peer, allow_gateway=True)
+        self.assertEqual(self.running, self.peer.staged_revision())
+        self.assertFalse(self.peer.install_staged_while_down(), 'the watchdog does not install a manually queued Gateway build')
+        self.peer.do_update('named Gateway update')
+        self.assertEqual(self.running, self.peer.built_revision())
+        self.group['persistent'] = False
+        group = self.write_group()
+        self.assertFalse(self.peer.bounded_by_mainland(group))
+        self.assertEqual(self.ahead, self.peer.latest_revision())
+        self.assertEqual(self.ahead, self.peer.startup_revision(), 'TDM retains its checkout-based startup stamp')
 
 
 class HandoverTests(unittest.TestCase):

@@ -28,16 +28,16 @@ python scripts/shard-group/shard_group.py --config group.json stop|restart [--re
   `region.dme` (civ13.dme with only the region's map selected) and compiles it.
   A map path inside the repository is used as is; an absolute path is copied to
   `maps/regions/<id>.dmm` in that region's worktree.
-- `start` and `restart` fetch the group's remote first and run the region's
-  `update` unless its last build (`data/shard-host/build.json`) is already of
-  the group revision, so a region never runs a stale build. A region that was
-  set up but never built is built by its first `start`.
+- `start` and `restart` refresh the region against its permitted update target.
+  In a persistent group the mainland follows the configured ref, and its live
+  build is the ceiling for every other region. A first start needs a verified
+  target; start the mainland first when bringing up a new persistent group.
 - `start`, `stop` and `restart` reuse the host logic of
   [gaia-host](../gaia-host/README.md): one detached worker per action, progress
   in `data/shard-host/operation.json`, save-and-stop through the lifecycle
   topic and a verified backup of every save. Like Gaia, `stop` only saves a
   world that is playing and idle; a world still in the lobby is refused.
-- `stage` builds the group revision beside each running region; see
+- `stage` builds each region's permitted target beside its running world; see
   [staged builds](#staged-builds).
 - `status` reports each region's host state, and for a listening region what
   it answers to the `shard_region` topic, including how it sees its peers
@@ -580,23 +580,51 @@ and off for TDM groups, which update between rounds. The host service starts one
 detached run per day at the time (`maintenance --scheduled`), or up to
 `late_minutes` later if the host was off or busy. The run resolves the group
 revision once and pins it in `<root>/.maintenance/pin.json`, so every stage and
-handover (and any empty-region update meanwhile) builds that commit. It stages
-every region that is not on it; if any build fails, no region is touched. It then
-sends every occupied running region the same countdown (lifecycle
-`planned_notice`, `warning_minutes`), hands each running region over in turn
-(a busy one is asked again later, so it never holds the others), and installs
-the build into asleep, cold and stopped regions without waking them
-(`update_offline`). An admin's **Cancel Planned Restart** keeps that region on
-its build for the day. The gateway is never staged or moved. The result per
+handover (and any empty-region update meanwhile) uses that commit once the
+mainland is running it. Maintenance stages and hands over the mainland first.
+Its players get the configured warning (`planned_notice`, `warning_minutes`);
+if its build or handover fails, or an admin cancels it, no other region is
+updated. Once the mainland confirms its live build, maintenance stages the
+remaining regions, warns their players and hands them over. An asleep, cold
+or stopped region installs without waking. An admin's **Cancel Planned
+Restart** keeps that region on its current build. The Gateway is never
+staged or moved by the bulk action. The result per
 region is in `<root>/.maintenance/state.json`, `maintenance-status` and the
 group status; the launcher's **Daily maintenance...** sets it and **Run daily
 maintenance now** starts a run at once.
 
+**Mainland build ceiling:** The mainland (Gaia in the Earth group) can advance
+to the configured revision. A persistent group's other regions check the
+mainland's live lifecycle reply against the verified active DreamDaemon
+artifact and build that revision, not the source checkout, a staged artifact
+or the newest remote commit. An exact maintenance pin must be on that live
+build's Git history. Missing or inconsistent evidence defers updating; an
+ordinary start can still use its verified installed build. A newer or
+diverged installed build is never downgraded automatically. Gateway keeps
+its existing bulk/automatic exclusions; a named Gateway update obeys the
+same ceiling. TDM groups have no Gaia ceiling.
+
+**Compile priority:** The configured mainland (Gaia in the Earth group) and
+the Gateway share first priority for the next free compile slot, then surface
+and underground lands, then oceans, then expeditions and other specialty
+worlds. A compile already in progress finishes normally. Requested stages
+go before background stages within the same tier. The Gateway's existing exclusions
+from bulk updates and maintenance do not change.
+
+Background builds use a separate lock from live region actions. **Start** on
+the mainland or Gateway can use the verified installed build during a compile
+instead of waiting for an unstaged update; a ready newer build is still
+installed if available. **Save and stop** remains independent of background
+staging. In the Windows launcher's deploy flow, these two per-region controls
+stay available for Gaia and the Gateway during the build step unless the
+region has a live operation. The safeguards for saves, handovers, and the
+other deploy steps still apply.
+
 **Update when empty** (`update_when_empty`, group key, default `true`): the host
 service does not wait for `auto_stage_minutes` or the idle minutes before sleep.
 As soon as an awake region that saves is empty and has saved since its last
-player, it fetches (at most every `update_check_minutes`, default 5) and, when
-the group revision has moved past the region's build, stages it; the region does
+player, it checks for a permitted update (at most every
+`update_check_minutes`, default 5) and stages it if it can advance; the region does
 not fall asleep while that build runs, and is handed over to it (`handover`)
 as soon as it is ready, if it is still empty and saved. An unattended update is
 never a plain restart: the handover backs up the save, the new build loads it
@@ -607,14 +635,15 @@ world plays on; that build is not tried again unattended, and a refused handover
 for players again after the standby boots and defers if anyone has joined; this
 status check is not atomic with the subsequent save request. A failed build leaves the world
 running (and is not retried until the revision changes or a Build update runs).
-An ocean can stage a build at any time. It only installs a different revision
+An ocean can stage a build once the mainland has reached it. It only installs a different revision
 after every configured surface land bordering that ocean in the world-links table
 has a verified active build containing that revision (including islands inside
 the ocean). Other oceans, the gateway and unconfigured lands do not count. A
 source checkout or staged artifact is not an installed build. A blocked ocean
 keeps its current build, including when it wakes or recovers after a stop;
-ordinary land updates do not wait on oceans. Daily maintenance stages every
-region first, then admits each ocean once its coastal land updates finish. If
+ordinary land updates do not wait on oceans. After updating the mainland, daily
+maintenance stages the remaining regions and admits each ocean once its coastal
+land updates finish. If
 a coastal update is cancelled or fails, maintenance reports why that ocean
 stayed on its current build.
 
@@ -654,7 +683,7 @@ reports no round yet, which otherwise reads as saving.
 ### Updating the regions that are not running
 
 `update-offline [--region ID]` brings every region that is not running up to the
-latest group revision, so it is ready when it next starts, and never touches a
+permitted update target, so it is ready when it next starts, and never touches a
 running region (it is not stopped, woken, staged or restarted). Each stopped or
 cold region is staged as above (taking its turn at the compile slot, at low
 priority) with an `install-after-stage` marker in `data/shard-host`; when its
@@ -781,41 +810,47 @@ needs about 1 GB for a few minutes. The state is in `<root>/.validator/state.jso
 
 ## Player help ("Ask for help")
 
-With a `player_help` key, the host service (`gaia_host.py serve`) also keeps
-one Player Help bridge per region running, so help starts with the host:
+With a `player_help` key, the host service (`gaia_host.py serve`) runs one
+shared Python worker for this group:
 
 ```json
 "player_help": {"config": "D:/GitHub/Civ13/data/player-help-config.json", "regions": ["gaia", "railyard"]}
 ```
 
-`regions` (the regions whose bridge starts with the host) defaults to every region.
-Each bridge is the region's own
-`scripts/player_help_bridge.py --game-root <region> --config <config>`, run with
-the group `python` and `--stop-file <root>/player-help/<id>.off`, logging to
-`<root>/player-help/<id>.log`. Every half minute a wanted region without a live
-bridge (its `SQL/player-help/worker.lock` names a dead pid, or there is none) gets
-one, after a lock left by a dead bridge is removed. One region that cannot start
-its bridge does not keep the others down. A region is wanted when it is in
-`regions` or was started on request (`<id>.on`), unless it was stopped on request
-(`<id>.off`, or `stopped` for the whole group).
+`config` names one private config for the group; a relative path is resolved
+next to the group JSON. `regions` defaults to every region. The worker watches each enabled region's
+private `SQL/player-help` folder independently. Requests, replies, limits,
+heartbeats, and knowledge for different game builds stay separate; identical
+knowledge indexes can share memory. `workers` limits total concurrent model
+requests for the group; ready regions take turns. If a question cannot start
+within about 30 seconds, it returns a busy message instead of using a model
+slot too late to deliver the answer. Do not point different game
+worlds at the same spool or share it between Persistence and TDM.
 
-- `help-status` prints every region of the group with `running`, `pid`, `wanted`
-  (kept running by the host service), `listed` (in `regions`), `enabled`, `log`
-  and `heartbeat_age_seconds` (how old its `health.json` is), and `stopped` when
-  no region is wanted.
-- `help-stop [--region ID]` writes the stop files, waits up to 60 seconds for the
-  bridges to finish their answers and exit, then ends any still running (a bridge
-  started with another stop file, such as one from before per-region stop files,
-  never sees it). The host service leaves them stopped.
-- `help-start [--region ID]` removes the stop files and starts the missing
-  bridges at once. A region outside `regions` started this way stays wanted
-  until it is stopped. Starting one region after a whole-group stop keeps the
-  others stopped.
+Update the source checkout used by the host service and restart the **host
+service** through the usual host controls to pick up these scripts. Game worlds
+do not need a rebuild or restart for this change. Old standalone workers will
+keep their spool locks; the shared worker does not take them over while they
+are alive. To migrate an existing host, record which regions are wanted in
+**Player help**, then use **Stop all**, followed by **Start all** for the
+configured regions (or **Start region** only for those previously wanted).
+This briefly interrupts help, not gameplay. If a stop still shows an answer
+draining, wait for it to finish before starting again.
 
-The launcher's **Player help** tab shows this status for every region and has Start all, Stop all, and Start region and Stop region for the region chosen in its list.
-Run only one supervisor per region: a bridge started some other way still holds
-the region's lock, so the host service leaves it alone, but it is not restarted
-when it exits and ignores the stop file until it is ended.
+- `help-status` lists per-region status, PID, and heartbeat freshness. Shared
+  regions have the same PID and log, `player-help/shared/worker.log` under
+  the group directory.
+- `help-stop [--region ID]` stops admitting new questions and lets in-flight
+  answers finish. Stopping one region does not terminate the shared process or
+  interrupt other regions. A stop that times out reports the still-draining
+  region rather than killing the shared process.
+- `help-start [--region ID]` re-enables the configured regions or the chosen
+  region. Explicitly starting an unlisted region keeps it wanted until stopped.
+  Starting one region after a group stop leaves the others stopped.
+
+The launcher's **Player help** tab exposes the same controls. Individual game
+directories can still run a standalone bridge when not managed by a group, but
+do not run two workers against one spool.
 
 ## Fresh world (unlinked regions)
 

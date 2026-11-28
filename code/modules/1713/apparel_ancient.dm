@@ -1019,26 +1019,10 @@
 	set category = null
 	set src in usr
 	set name = "Toggle"
-	if (toggled == TRUE)
-		icon_state = unusedstate
-		item_state = unusedstate
-		body_parts_covered = 0
-		flags_inv = 0
-		to_chat(usr, "<span class = 'danger'>You adjust the [name].</span>")
-		update_icon()
-		toggled = FALSE
-		usr.update_inv_wear_mask(1)
-		return
-	else if (toggled == FALSE)
-		icon_state = usedstate
-		item_state = usedstate
-		body_parts_covered = partscovered
-		flags_inv = HIDEFACE
-		to_chat(usr, "<span class = 'danger'>You adjust the [name].</span>")
-		update_icon()
-		toggled = TRUE
-		usr.update_inv_wear_mask(1)
-		return
+	toggled = !toggled
+	to_chat(usr, "<span class = 'danger'>You adjust the [name].</span>")
+	update_icon()
+	usr.update_inv_wear_mask(1)
 
 /*Miscallaneous*/
 
