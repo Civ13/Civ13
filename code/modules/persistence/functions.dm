@@ -449,6 +449,8 @@ var/global/list/persistence_type_var_names = list()
 // Ignoring historical values during import leaves new mobs at their defaults,
 // without resetting cooldowns or active actions on an existing live mob.
 /mob/persistence_runtime_var(key)
+	if (key == "lower_level_fall" || key == "jump_down_edge_target")
+		return TRUE
 	if (key == "mouth_covered")
 		return TRUE
 	if (key == "actions" || key == "grab_list" || key == "grabbed_by")

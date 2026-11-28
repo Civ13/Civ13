@@ -11,10 +11,11 @@
 	if(current.len != 20)
 		return null
 	var/list/result = list()
-	for(var/i = 1, i <= 20, i++)
-		if(!isnum(current[i]))
+	for(var/i in 1 to 20)
+		var/coefficient = current[i]
+		if(!isnum(coefficient))
 			return null
-		result += current[i]
+		result += coefficient
 	return result
 
 // Sample the actual four-channel mask texture after applying its matrix. That

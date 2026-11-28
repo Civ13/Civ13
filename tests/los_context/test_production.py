@@ -272,6 +272,26 @@ class ProductionGeometry(unittest.TestCase):
             self.assertIn(prefix + '.tile_x = cx - S.eye_x', capture)
             self.assertIn(prefix + '.tile_y = cy - S.eye_y', capture)
 
+    def test_opaque_target_checks_center_and_transparent_target_checks_footprint(self):
+        source = CORE.read_text()
+        # The footprint touches the blocker, but the center ray passes below it.
+        witness = (4, .75, 2, 1, 4, 1, 2, 1)
+
+        def blocked(core, opaque):
+            return _offline.project(
+                core, '/proc/los_target_blocked(', projected_geometry(core),
+            )(*witness, opaque)
+
+        self.assertFalse(blocked(source, True))
+        self.assertTrue(blocked(source, False))
+        for opaque, original, changed in [(True, '0', '0.25'), (False, '0.25', '0')]:
+            mutated = source.replace(
+                f'los_footprint_hits_cell(0, 0, tx, ty, {original}, cx, cy)',
+                f'los_footprint_hits_cell(0, 0, tx, ty, {changed}, cx, cy)',
+                1,
+            )
+            self.assertEqual(blocked(mutated, opaque), opaque)
+
     def test_save_allows_read_only_capture_but_load_suspends(self):
         from types import SimpleNamespace
         import re
@@ -422,8 +442,13 @@ class InventoryHoverName(unittest.TestCase):
                 return int(value)
             except (TypeError, ValueError):
                 return None
+        param_reads=[]
         class Params(dict):
             __missing__=lambda self,key:None
+
+            def __getitem__(self, key):
+                param_reads.append(key)
+                return super().__getitem__(key)
         env.update(params2list=lambda p:Params(parse_qsl(p, keep_blank_values=True)),
                    splittext=lambda t,d:Parts(t.split(d)), text2num=text2num, isnum=lambda n:isinstance(n,int))
         f=method(callbacks,'/client/proc/UpdateMouseScreenLoc','params',
@@ -437,7 +462,7 @@ class InventoryHoverName(unittest.TestCase):
             if item:
                 item.loc=body;item.screen_loc=S.screen_loc;C.screen.append(item);readable.add(item)
             body.slots[slot_id]=item;return S
-        return N(W=W,C=C,H=body,atom=atom,slot=slot,visible=world_visible,on_screen=on_screen,readable=readable,reads=read_calls,source=source,env=env)
+        return N(W=W,C=C,H=body,atom=atom,slot=slot,visible=world_visible,on_screen=on_screen,readable=readable,reads=read_calls,source=source,env=env,param_reads=param_reads)
 
     def test_mouse_callbacks_publish_only_complete_pointer_samples(self):
         m=self.model()
@@ -447,10 +472,19 @@ class InventoryHoverName(unittest.TestCase):
         self.assertEqual(state(), (14,3,20,5))
         m.C.MouseMove(None,None,"map","screen-loc=1:0,-2:8")
         self.assertEqual(state(), (1,-2,0,8))
+        m.C.MouseDrag(None,None,None,None,"map","map","screen-loc=mapwindow.map:-3:8,0:0")
+        self.assertEqual(state(), (-3,0,8,0))
         for invalid in ["screen-loc=9:6,bad:7","screen-loc=9:6,2:bad","screen-loc=9:6,2",
-                        "screen-loc=bad:8,2:7","icon-x=4"]:
+                        "screen-loc=bad:8,2:7","screen-loc=","screen-loc=0","icon-x=4"]:
             m.C.MouseMove(None,None,"map",invalid)
-            self.assertEqual(state(), (1,-2,0,8), invalid)
+            self.assertEqual(state(), (-3,0,8,0), invalid)
+
+    def test_mouse_callbacks_read_screen_loc_once_per_packet(self):
+        m = self.model()
+        m.C.MouseEntered(None, None, "map", "screen-loc=2:0,3:4")
+        m.C.MouseMove(None, None, "map", "screen-loc=4:5,6:7")
+        m.C.MouseDrag(None, None, None, None, "map", "map", "icon-x=4")
+        self.assertEqual(m.param_reads, ["screen-loc"] * 3)
 
     def test_hover_reads_tree_canopy_hidden_from_view(self):
         m=self.model();T=m.atom('/turf/grass',name='grass')

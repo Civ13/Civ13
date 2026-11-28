@@ -369,7 +369,7 @@ var/global/list/root_tree_presenters
 	var/list/channels = rgb2num(rgb)
 	if(!islist(channels) || channels.len < 3)
 		return rgb
-	for(var/i = 1, i <= 3, i++)
+	for(var/i in 1 to 3)
 		channels[i] = min(255, round(channels[i] / 8 + 0.5) * 8)
 	return rgb(channels[1], channels[2], channels[3])
 
@@ -405,8 +405,12 @@ var/global/list/root_tree_presenters
 	budget[1]--
 	if(depth >= 8)
 		return TRUE
-	var/p = A:plane == FLOAT_PLANE ? inherited_plane : A:plane
-	var/l = A:layer < 0 ? inherited_layer : A:layer
+	var/p = A:plane
+	if(p == FLOAT_PLANE)
+		p = inherited_plane
+	var/l = A:layer
+	if(l < 0)
+		l = inherited_layer
 	if(p == GAME_PLANE && l >= 5.11 && (A:icon || A:maptext || A:render_source))
 		return TRUE
 	for(var/O in A:overlays)
