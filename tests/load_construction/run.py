@@ -168,8 +168,9 @@ def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_ran
     started = time.monotonic()
     with ThreadPoolExecutor(max_workers=shards) as pool:
         outcomes = list(pool.map(run_one, range(shards)))
-    print(f'Layout {shards}: {time.monotonic() - started:.1f}s elapsed including staging', flush=True)
-    return merge_outcomes(outcomes, selected_range)
+    elapsed = time.monotonic() - started
+    print(f'Layout {shards}: {elapsed:.1f}s elapsed including staging', flush=True)
+    return merge_outcomes(outcomes, selected_range), elapsed
 
 
 def merge_outcomes(outcomes, selected_range):
@@ -256,6 +257,7 @@ def main():
         generated['.dme'].write_text(source + '\n#include "tests/load_construction/probe.dm"\n', encoding='utf-8')
         compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
         daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
+        build_started = time.monotonic()
         build = subprocess.run([str(compiler), '-max_errors', '0', str(generated['.dme'])], cwd=root,
                                capture_output=True, text=True, timeout=600, env=env)
         text = build.stdout + build.stderr
@@ -263,18 +265,25 @@ def main():
         if not compiler_matches(text, build.returncode, args.expected_byond_version):
             print(text, flush=True)
             raise RuntimeError('Pinned production-source compilation failed')
+        print(f'Fixture compile: {time.monotonic() - build_started:.1f}s', flush=True)
         # Strip the leading dot when staging. DreamDaemon cannot add dynamic
         # icon cache entries beside a dot-named DMB. Every daemon gets its own
         # staging directory with the same exact compiler output.
         compiled = [generated['.dmb'], generated['.rsc']]
         if args.benchmark_layouts:
             problems = []
+            timings = {}
             for count in (1, 2, 3):
                 layout = output / f'layout-{count}'
                 layout.mkdir()
-                problems.extend(run_sweep(compiled, daemon, root, layout, env, args.timeout, count, None))
+                errors, timings[count] = run_sweep(compiled, daemon, root, layout, env, args.timeout, count, None)
+                problems.extend(errors)
+            if not problems:
+                fastest = min(timings, key=timings.get)
+                saved = timings[1] - timings[fastest]
+                print(f'Fastest validated layout: {fastest} daemon(s); {saved:.1f}s faster than serial', flush=True)
         else:
-            problems = run_sweep(compiled, daemon, root, output, env, args.timeout, args.shards, args.range)
+            problems, _ = run_sweep(compiled, daemon, root, output, env, args.timeout, args.shards, args.range)
         for problem in problems:
             print('FAIL: ' + problem, flush=True)
         if args.negative_control:

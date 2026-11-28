@@ -630,7 +630,7 @@ jobs:
       # one that re-rolls a saved field changes it on every load.
       - name: Verify every saveable type constructs the way a load does
         if: needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success'
-        timeout-minutes: 20
+        timeout-minutes: ${{ inputs.load_construction_benchmark && 60 || 20 }}
         shell: bash
         env:
           BENCHMARK_SWEEP: ${{ inputs.load_construction_benchmark }}
