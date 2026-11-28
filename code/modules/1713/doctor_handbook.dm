@@ -77,17 +77,21 @@
 		var/illness = diagnose_disease(H)
 		if (illness)
 			user.show_message("<span class='warning'><b>* [illness]</b></span>")
-			var/cure = disease_cure_text(H.disease_type)
-			if (cure)
-				user.show_message("<span class='notice'>* [cure]</span>")
+			for (var/line in treatment_care_lines(user, H.disease_type))
+				user.show_message("<span class='notice'>* [line]</span>")
 			note_field_diagnosis(user, H)
 		else
 			user.show_message("<span class='notice'>* No signs of disease.</span>")
+		// Signs only: naming the poison and the dose takes a lab test
+		// (a centrifuge blood test, blood_lab_report()).
 		var/list/poisons = diagnose_poisons(H)
 		for (var/line in poisons)
 			user.show_message("<span class='warning'><b>* [line]</b></span>")
-		if (!poisons.len)
-			user.show_message("<span class='notice'>* No poison found in the blood or stomach.</span>")
+		if (poisons.len)
+			for (var/line in treatment_care_lines(user, "poisoning"))
+				user.show_message("<span class='notice'>* [line]</span>")
+		else
+			user.show_message("<span class='notice'>* No signs of poisoning.</span>")
 		for (var/line in diagnose_immunity(H))
 			user.show_message("<span class='notice'>* [line]</span>")
 
@@ -202,10 +206,10 @@
 			var/toxloss = victim.getToxLoss()
 
 			if (oxyloss)
-				user.show_message("<span class='[oxyloss <= 20 ? "warning" : "danger"]'><b>[G.He] has [oxyloss] units of oxygen loss.</b></span>")
+				user.show_message("<span class='[oxyloss <= 20 ? "warning" : "danger"]'><b>[G.He] is [oxyloss <= 20 ? "short of breath" : "struggling to breathe"].</b></span>")
 
 			if (toxloss)
-				user.show_message("<span class='[toxloss <= 20 ? "warning" : "danger"]'><b>[G.He] has [toxloss] units of toxin poisoning.</b></span>")
+				user.show_message("<span class='[toxloss <= 20 ? "warning" : "danger"]'><b>[G.He] shows [toxloss <= 20 ? "mild" : "serious"] signs of poisoning.</b></span>")
 
 			user.show_message("<span class='[hunger_coeff > 0.66 ? "good" : hunger_coeff > 0.40 ? "notice" : "danger"]'>[G.He] is [round((1 - hunger_coeff)*100)]% hungry.</span>")
 			user.show_message("<span class='[thirst_coeff > 0.66 ? "good" : thirst_coeff > 0.40 ? "notice" : "danger"]'>[G.He] is [round((1 - thirst_coeff)*100)]% thirsty.</span>")
@@ -258,27 +262,12 @@
 		return illness + "."
 	return "[illness]."
 
-// How to treat an illness, shown under the diagnosis.
-/proc/disease_cure_text(kind)
-	switch (kind)
-		if ("flu")
-			return "Treatment: rest it out, ideally in bed. Tea, elderflower tea, willow bark, aspirin, chewed healing herbs or penicillin speed recovery."
-		if ("plague", "typhus", "cholera")
-			return "Treatment: a full course of penicillin, or a slower course of chewed healing herbs. Bed rest helps the body fight it."
-		if ("malaria")
-			return "Treatment: keep drinking quinine (tonic water) or chew healing herbs for a full course. Bed rest helps the body fight it."
-		if ("worms")
-			return "Treatment: penicillin does nothing. Wormwood tea, chewed healing herbs or absinthe purge them. They also pass on their own in time, faster in bed."
-		if ("zombie")
-			return "Treatment: potassium iodide in the blood stops it if given early."
-	return null
-
-// Poisons in the blood and stomach, one line each, by reagent name.
+// Signs of poison in the blood and stomach. A handbook cannot tell which
+// poison or how much: that takes a lab test (blood_lab_report()).
 /obj/item/weapon/doctor_handbook/proc/diagnose_poisons(mob/living/human/H)
 	. = list()
-	var/list/blood = list()
-	var/list/stomach = list()
-	var/list/order = list()
+	var/in_blood = FALSE
+	var/in_stomach = FALSE
 	var/list/holders = list(H.reagents, H.ingested)
 	for (var/i in 1 to holders.len)
 		var/datum/reagents/R = holders[i]
@@ -287,16 +276,14 @@
 		for (var/datum/reagent/A in R.reagent_list)
 			if (A.volume <= 0 || !is_handbook_poison(A))
 				continue
-			var/list/into = i == 1 ? blood : stomach
-			into[A.name] = (into[A.name] || 0) + A.volume
-			order |= A.name
-	for (var/poison in order)
-		var/list/where = list()
-		if (blood[poison])
-			where += "[round(blood[poison], 0.1)]u in the blood"
-		if (stomach[poison])
-			where += "[round(stomach[poison], 0.1)]u in the stomach"
-		. += "Poisoned with [poison] ([jointext(where, ", ")])."
+			if (i == 1)
+				in_blood = TRUE
+			else
+				in_stomach = TRUE
+	if (in_stomach)
+		. += "Signs of something harmful still in the stomach: sweating, cramps and nausea."
+	if (in_blood)
+		. += "Signs of poison in the blood: a racing pulse, weakness and pallor."
 
 // Resistance left over from past illnesses and tolerance built up to poisons.
 /obj/item/weapon/doctor_handbook/proc/diagnose_immunity(mob/living/human/H)
@@ -321,4 +308,4 @@
 		. += "Has built a tolerance to [R ? R.name : id] and takes [less]% less harm from it."
 
 /obj/item/weapon/doctor_handbook/proc/is_handbook_poison(datum/reagent/A)
-	return istype(A, /datum/reagent/toxin) || (A.id in list("lexorin", "stoxin", "chloralhydrate", "pacid"))
+	return medicine_is_poison(A)
