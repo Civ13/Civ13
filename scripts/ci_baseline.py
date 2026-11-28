@@ -3378,6 +3378,15 @@ SUITES = {
     'shemagh_toggle': {'files': ('tests/shemagh_toggle/test_appearance.py',),
         'paths': ('tests/shemagh_toggle/',), 'shared_paths': (
         'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
+    'era_medicine': {'files': ('tests/era_medicine/test_era_medicine.py',),
+        'paths': ('tests/era_medicine/', 'code/modules/medicine/', 'scripts/medicine_matrix.py',
+                  'docs/era-medicine.md'),
+        'shared_paths': ('code/modules/1713/doctor_handbook.dm',
+                         'code/game/mob/living/carbon/human/severe_disease.dm',
+                         'code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Medicine.dm',
+                         'code/modules/reagents/Chemistry-Machinery.dm',
+                         'code/modules/research_tree/research_node.dm',
+                         'docs/disease-survival.md')},
 }
 BASELINE_SHARDS = 3
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',

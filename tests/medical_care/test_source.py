@@ -290,8 +290,10 @@ class MedicalCare(unittest.TestCase):
         # reading tolerance must never record a dose
         self.assertIn("H.poison_tolerance(id, 0)", immunity)
         self.assertIn("H.disease_resistance_to(H.disease_type)", disease)
-        self.assertIn("istype(A, /datum/reagent/toxin)",
+        self.assertIn("medicine_is_poison(A)",
                       block(HANDBOOK, "/obj/item/weapon/doctor_handbook/proc/is_handbook_poison"))
+        matrix = (ROOT / "code/modules/medicine/treatment_matrix.dm").read_text(encoding="utf-8")
+        self.assertIn("istype(A, /datum/reagent/toxin)", block(matrix, "/proc/medicine_is_poison"))
 
     def test_tourniquet_stops_limb_bleeding_and_times_out(self):
         bleed = HEART[HEART.index("//Bleeding out"):]

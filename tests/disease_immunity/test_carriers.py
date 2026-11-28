@@ -6,6 +6,7 @@ illness, there were no parasites, and the doctor's handbook named an illness
 without saying how to treat it.
 """
 import pathlib
+import json
 import re
 import unittest
 
@@ -153,11 +154,13 @@ class Worms(unittest.TestCase):
 class Handbook(unittest.TestCase):
     def test_handbook_names_the_cure_and_drops_wrong_claims(self):
         book = read("code/modules/1713/doctor_handbook.dm")
-        self.assertIn("var/cure = disease_cure_text(H.disease_type)", book)
-        cures = proc(book, "/proc/disease_cure_text(")
+        # Care advice comes from the shared treatment matrix (docs/era-medicine.md).
+        self.assertIn("treatment_care_lines(user, H.disease_type)", book)
+        matrix = json.loads(read("code/modules/medicine/treatment_matrix.json"))
+        diseases = {a.get("disease"): a for a in matrix["ailments"] if a.get("disease")}
         for kind in ("flu", "plague", "malaria", "worms", "zombie"):
-            self.assertIn(f'"{kind}"', cures)
-        self.assertIn("penicillin does nothing", cures)
+            self.assertIn(kind, diseases)
+        self.assertIn("penicillin do nothing", diseases["worms"]["limits"])
         self.assertNotIn("will not clear on its own", book)
         self.assertNotIn("fatal without treatment", book)
         self.assertIn('"worms" = "Intestinal worms"', book)

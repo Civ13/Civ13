@@ -5,6 +5,9 @@
 // it, so neither ceiling reaches the 80 that starts shock on its own.
 #define SEVERE_DISEASE_PAIN 30
 #define SEVERE_DISEASE_PAIN_CRITICAL 60
+// Extra water a worsening cholera patient loses each tick (idle awake thirst
+// is about 0.09).
+#define CHOLERA_WATER_LOSS 0.1
 /mob/living/human/proc/is_severe_disease()
 	var/static/list/severe_diseases = list("plague", "typhus", "malaria", "cholera")
 	return disease && (disease_type in severe_diseases)
@@ -48,6 +51,10 @@
 	// loss, starvation and infections remain dangerous independently.
 	if (disease_progression >= 180)
 		apply_effect(3, DROWSY, FALSE)
+		// Cholera dries the body out: thirst runs about twice as fast, so
+		// keeping the patient drinking is the first line of care.
+		if (disease_type == "cholera")
+			water = max(0, water - CHOLERA_WATER_LOSS)
 		// Illness keeps a steady ache rather than stacking pain every tick:
 		// resting only clears 1-3 a second, so an uncapped +3 reached
 		// traumatic shock in about 15 minutes with almost no real damage.
@@ -59,7 +66,17 @@
 			Weaken(2)
 		if (life_tick % 30 == 0)
 			emote(disease_type == "cholera" ? "shiver" : "cough")
-			to_chat(src, SPAN_WARNING("You feel weak from your illness."))
+			to_chat(src, SPAN_WARNING(disease_type == "cholera" ? "You feel weak and terribly thirsty." : "You feel weak from your illness."))
+
+// Fluids (saline glucose, drunk or by drip) hold up a cholera patient. They
+// count as treatment, so the body fights at the treated pace while they last
+// (handle_immunity()); a full course of fluids alone takes about twenty
+// minutes, against three for penicillin. Other illnesses ignore them.
+#define CHOLERA_FLUID_SUPPORT 0.15
+/mob/living/human/proc/receive_supportive_care()
+	if (disease && disease_type == "cholera")
+		receive_disease_treatment(CHOLERA_FLUID_SUPPORT)
+#undef CHOLERA_FLUID_SUPPORT
 
 /mob/living/human/proc/receive_disease_treatment(rate)
 	if (is_severe_disease() || (disease && disease_type == "worms"))
@@ -227,3 +244,4 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 #undef DIRTY_WATER_WORMS
 #undef SEVERE_DISEASE_PAIN
 #undef SEVERE_DISEASE_PAIN_CRITICAL
+#undef CHOLERA_WATER_LOSS
