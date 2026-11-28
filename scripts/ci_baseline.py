@@ -3376,6 +3376,59 @@ SUITES = {
         'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
 }
 BASELINE_SHARDS = 3
+# Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
+# See docs/ci-selection.md for the source runs. The rest use one decisecond.
+# Hosted shards reuse policy counts, so policy uses the default weight, not
+# the runtime of executing the selection policy suite a second time.
+BASELINE_WEIGHTS = {
+    'access_lists': 16,
+    'account_signin': 12,
+    'agent_control': 16,
+    'americas_maps': 71,
+    'anchoring': 11,
+    'atlas_admin_only': 15,
+    'atlas_habitats': 12,
+    'bootstrap': 11,
+    'character_return': 37,
+    'character_traits': 34,
+    'chat_translation': 154,
+    'crop_stage_step': 85,
+    'dictionary': 35,
+    'dismantle_refunds': 252,
+    'divine_approval': 14,
+    'dme_order': 22,
+    'earth_maps': 108,
+    'edge_crossings': 11,
+    'forbidden_patterns': 142,
+    'furniture_joinery': 165,
+    'gaia_host': 72,
+    'game_ready': 22,
+    'grinder': 28,
+    'help_mood_history': 98,
+    'help_toxin_context': 39,
+    'help_wiki_guides': 125,
+    'hud_layout': 187,
+    'los_context': 91,
+    'map_tools': 68,
+    'mood_sleep': 176,
+    'mountain_seams': 31,
+    'npc_friendly_fire_line': 15,
+    'ocean_maps': 12,
+    'paper_documents': 167,
+    'persistence_pointers': 16,
+    'provinces': 31,
+    'river_flow': 27,
+    'root_tree_presentation': 10,
+    'save_policy': 22,
+    'savestream': 12,
+    'sawmill': 146,
+    'sleep_resting': 10,
+    'tanning_rack_appearance': 14,
+    'throw_launch': 25,
+    'weather_systems': 89,
+    'wildlife_offline': 17,
+    'woodworking': 314,
+}
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
             '.github/workflows/ci-baseline-shard.yml',
             '.github/workflows/ci-selection.yml', '.github/workflows/test.yml')
@@ -3663,9 +3716,17 @@ def baseline_partition(plan, shard=None):
         return suites
     if type(shard) is not int or not 0 <= shard < BASELINE_SHARDS:
         raise ValueError('Invalid baseline shard')
-    # Partition the sorted registry, not whichever selections happen to be on.
-    # Independent of JSON/key insertion order and of the producing job attempt.
-    return {name: suites[name] for name in sorted(suites)[shard::BASELINE_SHARDS]}
+    # Use only checked-in estimates and the exact selection shared with the join.
+    # Keep skipped suite receipts, but don't charge them for tests they don't run.
+    weights = {name: BASELINE_WEIGHTS.get(name, 1) if row['selected'] else 0
+               for name, row in suites.items()}
+    partitions = [{} for _ in range(BASELINE_SHARDS)]
+    loads = [0] * BASELINE_SHARDS
+    for name in sorted(suites, key=lambda name: (-weights[name], name)):
+        index = min(range(BASELINE_SHARDS), key=lambda index: (loads[index], len(partitions[index]), index))
+        partitions[index][name] = suites[name]
+        loads[index] += weights[name]
+    return partitions[shard]
 
 
 def execute(plan, output, shard=None, policy_receipt=None):

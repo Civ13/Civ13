@@ -298,6 +298,24 @@ and counts into one compressed archive, retaining the same evidence with less
 artifact metadata overhead. Each shard is independently bound
 to the selected head/base, run, selection digest and its producer's attempt.
 Missing, failed, duplicate, or dirty shard evidence cannot yield a pass.
+
+Shard ownership is recomputed from the same exact selection by each worker and
+the join. The longest estimated selected suites go first, each to the lightest
+shard. Unselected suites still emit skip receipts; they have no estimated
+execution cost. This changes scheduling only, not suite selection or evidence.
+
+`BASELINE_WEIGHTS` in `scripts/ci_baseline.py` contains reviewed median timings
+in tenths of a second from Actions runs
+[46157723503](https://github.com/Civ13/Civ13/actions/runs/46157723503),
+[46165035130](https://github.com/Civ13/Civ13/actions/runs/46165035130),
+[46165934095](https://github.com/Civ13/Civ13/actions/runs/46165934095),
+and [46166183090](https://github.com/Civ13/Civ13/actions/runs/46166183090).
+To refresh, use `duration_seconds` for passing suites in several joined
+`baseline.json` receipts, and round the median to the nearest tenth. Suites
+with no measurement or a median below one second use the light default;
+the hosted policy suite also uses that default because it reuses counts.
+CI does not download timing history to make scheduling decisions.
+
 The selector, baseline, shards and aggregate use depth-one exact-head checkouts and
 fetch only the exact event comparison commit when needed. The ping and research
 historical negative controls use checked-in, hash-verified source fixtures, so
