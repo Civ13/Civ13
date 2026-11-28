@@ -5,15 +5,21 @@ spawn(), "in world" loops, untyped WWinput results, hard del() calls,
 global lists that gain src and are never pruned, and merge markers. The unit
 cases pin the matcher behaviour the baseline relies on.
 """
+from contextlib import redirect_stdout
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts/check_forbidden_patterns.py'
 BASELINE = ROOT / 'tools/lint/forbidden_patterns_baseline.json'
+
+
+REPOSITORY_SCAN_REPORT = None
 
 
 def load():
@@ -139,14 +145,67 @@ class RepositoryContract(unittest.TestCase):
     def test_no_file_exceeds_its_baseline(self):
         module = load()
         self.assertTrue(BASELINE.is_file(), 'tools/lint/forbidden_patterns_baseline.json is missing')
-        violations, _ = module.compare(module.scan(ROOT), module.load_baseline(BASELINE))
-        report = '\n'.join(f'{name}: {path} {len(lines)} > {allowed}: ' + '; '.join(f'{n}: {l}' for n, l in lines[:5])
-                           for name, path, allowed, lines in violations)
-        self.assertEqual(violations, [], 'New forbidden patterns (see scripts/check_forbidden_patterns.py):\n' + report)
+        global REPOSITORY_SCAN_REPORT
+        report = io.StringIO()
+        with redirect_stdout(report):
+            status = module.main([])
+        REPOSITORY_SCAN_REPORT = dict(exit_code=status, text=report.getvalue())
+        self.assertEqual(status, 0, report.getvalue())
 
     def test_zero_tolerance_patterns_have_no_baseline_rows(self):
         baseline = json.loads(BASELINE.read_text(encoding='utf-8'))['patterns']
         self.assertEqual(baseline.get('merge_marker', {}), {})
+
+
+class CIReportTests(unittest.TestCase):
+    def setUp(self):
+        self.module = load()
+        self.head = 'a' * 40
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.path = Path(folder) / 'baseline.json'
+        self.enterContext(patch.dict('os.environ', {'GITHUB_RUN_ID': '42', 'GITHUB_RUN_ATTEMPT': '3'}))
+        self.report = dict(exit_code=0, text='No new forbidden patterns: spawn=5\n')
+        self.row = dict(selected=True, status='passed', counts={'lint_report': self.report})
+        self.receipt = dict(schema_version=1, kind='baseline', status='passed',
+                            head=self.head, observed_head_before=self.head, observed_head_after=self.head,
+                            run_id='42', job_attempt='3', source_unchanged=True,
+                            tracked_dirty=False, tracked_dirty_after=False,
+                            suites={'forbidden_patterns': self.row})
+        self.args = ['--ci-receipt', str(self.path), '--ci-head', self.head]
+
+    def invoke(self):
+        self.path.write_text(json.dumps(self.receipt), encoding='utf-8')
+        with redirect_stdout(io.StringIO()) as out:
+            status = self.module.main(self.args)
+        return status, out.getvalue()
+
+    def test_complete_report_prints_without_a_second_scan(self):
+        with patch.object(self.module, 'scan', side_effect=AssertionError('Duplicate scan')):
+            status, text = self.invoke()
+            self.assertEqual(status, 0)
+            self.assertTrue(text.endswith(self.report['text']))
+            self.receipt['status'] = self.row['status'] = 'failed'
+            self.report.update(exit_code=1, text='1 forbidden-pattern violation(s)\n')
+            status, text = self.invoke()
+            self.assertEqual(status, 1)
+            self.assertTrue(text.endswith(self.report['text']))
+
+    def test_wrong_run_attempt_head_or_dirty_source_scans_again(self):
+        for key, value in dict(head='b' * 40, observed_head_after='b' * 40, run_id='43',
+                               job_attempt='2', tracked_dirty_after=True, status='running').items():
+            with self.subTest(key=key), patch.dict(self.receipt, {key: value}), patch.object(
+                    self.module, 'scan', return_value={name: {} for name in self.module.PATTERNS}) as scan:
+                status, _ = self.invoke()
+                self.assertEqual(status, 0)
+                scan.assert_called_once()
+
+    def test_unselected_missing_and_invalid_reports_scan_again(self):
+        for change in (dict(selected=False), dict(counts={}), dict(counts={
+                'lint_report': {'exit_code': False, 'text': 'bad report'}})):
+            with self.subTest(change=change), patch.dict(self.row, change), patch.object(
+                    self.module, 'scan', return_value={name: {} for name in self.module.PATTERNS}) as scan:
+                self.assertEqual(self.invoke()[0], 0)
+                scan.assert_called_once()
 
 
 if __name__ == '__main__':

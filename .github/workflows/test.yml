@@ -181,13 +181,14 @@ jobs:
             python3 -B scripts/ci_baseline.py run --selection .ci/selection/selection.json --head "$CI_HEAD" --base "$CI_BASE" --selection-attempt "$SELECTION_ATTEMPT" --policy-receipt .ci/selection/policy-receipt.json --output .ci/baseline
           fi
       - name: Report forbidden source patterns above the recorded baseline
-        # Advisory ratchet (spawn, in world, untyped WWinput results, merge
-        # markers); a new occurrence annotates the run and never fails it yet.
+        # Advisory output; the selected offline suite still enforces the ratchet.
         if: always() && steps.baseline.outcome != 'skipped' && steps.baseline.outcome != ''
         continue-on-error: true
+        env:
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p .ci/baseline
-          python3 -B scripts/check_forbidden_patterns.py | tee .ci/baseline/forbidden_patterns.log
+          python3 -B scripts/check_forbidden_patterns.py --ci-receipt .ci/baseline/baseline.json --ci-head "$CI_HEAD" | tee .ci/baseline/forbidden_patterns.log
           status=${PIPESTATUS[0]}
           if [ "$status" != "0" ]; then
             echo '::warning title=forbidden patterns::New forbidden source patterns against tools/lint/forbidden_patterns_baseline.json; see .ci/baseline/forbidden_patterns.log in the ci-baseline artifact.'

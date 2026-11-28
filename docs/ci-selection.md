@@ -319,6 +319,12 @@ with no measurement or a median below one second use the light default;
 the hosted policy suite also uses that default because it reuses counts.
 CI does not download timing history to make scheduling decisions.
 
+When it selects the forbidden-pattern suite, the baseline retains the actual
+repository scanner report with the test counts. The coordinator reprints that
+report from its clean exact-head, same-run receipt instead of scanning again.
+If no valid report is available, it runs the advisory scan normally. The
+required suite still fails on a ratchet violation.
+
 The selector, baseline, shards and aggregate use depth-one exact-head checkouts and
 fetch only the exact event comparison commit when needed. The ping and research
 historical negative controls use checked-in, hash-verified source fixtures, so
