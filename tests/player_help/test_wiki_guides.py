@@ -140,7 +140,7 @@ class WikiGuideTests(unittest.TestCase):
                 self.assertIn(expected, self.prompt(corpus, status, question))
 
     def test_current_revision_changed_topics_reach_injected_transport(self):
-        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '7050020bcefc014620c70f8ff6cdfe47993fcfdb')
+        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '5ac2fcaf1e0be091b0913a8a27441fed60811c13')
         cases = {
             'Chemistry': ('65dc1c21ac2f90de29fbd4f8e6e387336ad03d5fe0d6fcd90d6bd6f96e721da0',
                           'chemistry reaction bench',
@@ -150,7 +150,7 @@ class WikiGuideTests(unittest.TestCase):
                         'medical severe illness treatment penicillin',
                         'Continuous appropriate treatment pauses deterioration and cures the illness after three minutes.',
                         'How do I treat severe illness?'),
-            'Construction': ('97dd8ec394eb9ba605af206a61cadb4b74e8867c99587b910eefdeedd98bf3d5',
+            'Construction': ('da08b4181f1518e1334b077317c31760b59bb0e441b97f4f23910c75a1b30c4f',
                              'construction trench digging save',
                              'Partial trench digging and filling progress survives world saves, alongside trench layout and contents.',
                              'Does trench digging progress survive world saves?'),
