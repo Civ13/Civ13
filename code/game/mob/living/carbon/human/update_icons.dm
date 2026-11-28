@@ -866,7 +866,10 @@ var/global/list/human_face_icon_cache = list()
 			overlays_standing[EYES_LAYER] = image(icon = eyes.icon_override,   icon_state = eyes.icon_state, layer = layer + 0.01)
 
 		else
-			overlays_standing[EYES_LAYER] = image(icon = body_build.eyes_icon, icon_state = eyes.icon_state, layer = layer + 0.01)
+			var/worn_state = eyes.icon_state
+			if (worn_state == "thermal_off" && body_build.eyes_icon == 'icons/mob/eyes.dmi' && istype(eyes, /obj/item/clothing/glasses/thermal))
+				worn_state = "thermal_offX"
+			overlays_standing[EYES_LAYER] = image(icon = body_build.eyes_icon, icon_state = worn_state, layer = layer + 0.01)
 
 	else
 		overlays_standing[EYES_LAYER]	= null

@@ -1,0 +1,29 @@
+#define rustg_cave_system_generator_generate:
+    [{"x":55,"y":65,"w":10,"h":10,"isEnclosed":true},...]: unknown crosslink
+#define rustg_dmi_read_metadata:
+    [STATE_DATA]: unknown crosslink
+#define rustg_csprng_chacha20:
+    [a-z0-9]: unknown crosslink
+    [A-Za-z0-9]: unknown crosslink
+    [A-Z2-7]: unknown crosslink
+    [A-Z2-7=]: unknown crosslink
+    [A-Za-z0-9+/=]: unknown crosslink
+    [reason]: unknown crosslink
+#define rustg_prng_chacha20_seeded:
+    [a-z0-9]: unknown crosslink
+    [A-Za-z0-9]: unknown crosslink
+    [A-Z2-7]: unknown crosslink
+    [A-Z2-7=]: unknown crosslink
+    [A-Za-z0-9+/=]: unknown crosslink
+    [reason]: unknown crosslink
+#define rustg_iconforge_generate:
+    [spritesheet_name]: unknown crosslink
+    [size_id]: unknown crosslink
+    [png or dmi]: unknown crosslink
+    [SPRITE_OBJECT]: unknown crosslink
+    [TRANSFORM_OBJECT]: unknown crosslink
+    [SPRITE_OBJECT]: unknown crosslink
+    [A string, empty if there were no errors.]: unknown crosslink
+#define rustg_iconforge_generate_headless:
+    [whatever you input returned back to you, null if there was a fatal error]: unknown crosslink
+    [A string, null if there were no errors.]: unknown crosslink

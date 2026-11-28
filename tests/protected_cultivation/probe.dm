@@ -36,6 +36,7 @@ var/gh_runtime_error = FALSE
 		movementMachine = new
 		new /obj/map_metadata/greenhouse_probe
 		greenhouse_checks()
+		greenhouse_power_checks()
 	catch(var/exception/e)
 		gh_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = gh_failures, "runtime_error" = gh_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -43,7 +44,7 @@ var/gh_runtime_error = FALSE
 
 /proc/gh_plot(x, y)
 	var/turf/T = locate(x, y, 1)
-	T.ChangeTurf(/turf/floor/dirt/ploughed, FALSE, FALSE)
+	T = T.ChangeTurf(/turf/floor/dirt/ploughed, FALSE, FALSE)
 	T.is_plowed = TRUE
 	return T
 
@@ -111,3 +112,65 @@ var/gh_runtime_error = FALSE
 	dead.stage = 2
 	dead.vstatic = TRUE
 	gh_check(!dead.greenhouse_extends_season(), "display-only crops are excluded")
+
+/proc/gh_grant_power(obj/structure/lamp/grow_light/device)
+	var/obj/structure/cable/C = new(device.loc)
+	C.connections += device
+	device.powersource = C
+	C.powered = TRUE
+	C.powerflow = device.powerneeded
+	C.currentflow = device.powerneeded
+	C.power_consumers[device] = device.powerneeded
+	return C
+
+/proc/greenhouse_power_checks()
+	var/area/caribbean/void/caves/cave = new
+	cave.climate = "desert"
+	var/turf/plot = gh_plot(5, 15)
+	var/turf/lamp_site = gh_plot(3, 15)
+	var/turf/middle = gh_plot(4, 15)
+	cave.contents += list(plot, lamp_site, middle)
+	var/obj/structure/farming/plant/potato/P = new(plot)
+	var/obj/structure/lamp/grow_light/L = new(lamp_site)
+	var/obj/structure/lamp/grow_light/climate_controller/control = new(lamp_site)
+	var/obj/structure/cable/lamp_cable = gh_grant_power(L)
+	var/obj/structure/cable/climate_cable = gh_grant_power(control)
+	gh_check(gh_trials(P) == 200, "powered lighting and conditioning grow a normal crop in an incompatible cave")
+	lamp_cable.powered = FALSE
+	gh_check(gh_trials(P, TRUE) == 0, "even a compatible young crop pauses if the cave grow light loses power")
+	lamp_cable.powered = TRUE
+	climate_cable.powered = FALSE
+	gh_check(gh_trials(P) == 0 && gh_trials(P, TRUE) == 200, "lighting alone helps only when the ordinary crop rules allow growth")
+	climate_cable.powered = TRUE
+	L.lamp_broken = TRUE
+	gh_check(!greenhouse_has_crop_light(plot) && gh_trials(P) == 0, "a broken bulb cannot be replaced by the controller indicator")
+	L.lamp_broken = FALSE
+	middle.density = TRUE
+	gh_check(!greenhouse_has_crop_light(plot) && gh_trials(P) == 0, "a solid barrier blocks both appliances")
+	middle.density = FALSE
+	plot.pollution = 60
+	gh_check(gh_trials(P) == 0, "powered equipment cannot bypass ground pollution")
+	plot.pollution = 0
+	P.stage = P.readyStageMax
+	P.plant_nutrition = 100
+	lamp_cable.powered = FALSE
+	P.advance_stage_if_allowed(FALSE)
+	gh_check(P.stage > P.readyStageMax, "cutting cave power does not preserve overripe crops")
+	lamp_cable.powered = TRUE
+	gh_check(!winter_crop_plot_error(plot), "a lit underground plot is eligible for turnip seed")
+	lamp_cable.powered = FALSE
+	gh_check(winter_crop_plot_error(plot), "an unlit underground plot still rejects turnip seed")
+
+	var/turf/surface = gh_plot(15, 14)
+	var/turf/hvac_site = gh_plot(15, 15)
+	new /obj/roof/glass(surface)
+	new /obj/roof/wood(hvac_site)
+	var/area/G = get_area(surface)
+	G.climate = "desert"
+	var/obj/structure/farming/plant/potato/outside_climate = new(surface)
+	var/obj/structure/lamp/grow_light/climate_controller/surface_control = new(hvac_site)
+	gh_grant_power(surface_control)
+	gh_check(gh_trials(outside_climate) == 200, "a sheltered controller plus a glass roof grows crops out of climate above ground")
+	for (var/obj/roof/R in hvac_site)
+		qdel(R)
+	gh_check(!outside_climate.greenhouse_controls_climate(), "a gap in the shelter prevents climate conditioning")

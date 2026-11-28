@@ -286,8 +286,8 @@ class SelectedToolchains(unittest.TestCase):
                     WORKFLOW_CONTRACT.assert_workflow_contract(before_build + '  build:\n' + build.replace(old, new, 1) + '  ci-required:\n' + after_build)
         prefix, aggregate = workflow.split('  ci-required:\n', 1)
         for old, new in (
-            ('needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances]',
-             'needs: [changes, local-attestation, baseline, evidence-checker, build]'),
+            ('needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances, load-construction]',
+             'needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances]'),
             ('name: ci-baseline-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.baseline.outputs.attempt }}',
              'name: ci-baseline-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}'),
             ('name: ci-selection-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.changes.outputs.attempt }}',

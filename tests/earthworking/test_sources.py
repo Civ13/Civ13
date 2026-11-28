@@ -58,6 +58,19 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('explosion', reinforced)
         self.assertIn('blasting_charge_break_rock(O, quarry_grade)', charge)
 
+    def test_bedrock_uses_only_bottom_floor_and_plain_stone(self):
+        source = read('code/modules/1713/blast_quarry.dm')
+        floor = source.split('/proc/quarry_bedrock_floor(', 1)[1].split('/proc/', 1)[0]
+        self.assertIn('underground_depth_of(T.z) != limit', floor)
+        self.assertIn('T.flooring?.type != T.initial_flooring', floor)
+        self.assertIn('flood_douses(T)', floor)
+        stock = source.split('/proc/quarry_bedrock_break(', 1)[1].split('/obj/structure/quarry_cluster\n', 1)[0]
+        self.assertIn('charge_grade < 2 || persistence_admission_blocked()', stock)
+        for other in ('quarry_drop_ore', 'mining_proc(', 'ChangeTurf(', 'world.maxz'):
+            self.assertNotIn(other, stock)
+        blast = read('code/modules/1713/earthworking_heavy.dm')
+        self.assertIn('if (!broken && quarry_bedrock_break(T, charge_grade))', blast)
+
     def test_steam_shovel_offers_a_cut_job(self):
         works = read('code/modules/1713/earthworks.dm')
         self.assertIn('/obj/structure/workshop_machine/steam_site/steam_shovel/proc/cuttings()', works)

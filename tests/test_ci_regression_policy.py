@@ -369,12 +369,23 @@ class RegressionPolicyTests(unittest.TestCase):
                     # Reviewed exception (Val, 2026-11-18): the constructor
                     # sweep runs on every game build. Its controls stay opt-in.
                     self.assertEqual(re.findall(r'^        if: (.+)$', block, re.M),
-                                     ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success'"])
+                                     ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (github.event.repository.full_name != 'Civ13/Civ13' || toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')"])
                     self.assertIn('timeout-minutes: ${{ inputs.load_construction_benchmark && 60 || 20 }}\n', block)
                     self.assertIn('BENCHMARK_SWEEP: ${{ inputs.load_construction_benchmark }}\n', block)
                     self.assertIn('tests/load_construction/run.py --byond-bin', block)
                     self.assertNotIn('--negative-control', block)
-                    self.assertNotIn('workflow_dispatch', block)
+                    self.assertNotIn('secrets.', block)
+                    continue
+                if block.startswith('      - name: Run the full save/load constructor sweep\n'):
+                    # The dedicated job is selected in one place. The sweep
+                    # itself is unconditional after checksum-verified setup.
+                    job = workflow.split('\n  load-construction:\n', 1)[1]
+                    self.assertIn("needs.changes.outputs.game == 'true'", job.split('    steps:', 1)[0])
+                    self.assertIn(block.splitlines()[0] + '\n', job)
+                    self.assertNotRegex(block, r'(?m)^        if:')
+                    self.assertIn('timeout-minutes: 20\n', block)
+                    self.assertIn('tests/load_construction/run.py --byond-bin', block)
+                    self.assertNotIn('--negative-control', block)
                     self.assertNotIn('secrets.', block)
                     continue
                 if block.startswith('      - name: ' + ROOF_NATIVE_NAME + '\n'):

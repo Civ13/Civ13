@@ -11,7 +11,7 @@ entry that no longer fails, and on a stall (no completion within --timeout).
 It also builds each atom type four times and fails on a scalar field that the
 restore constructor sets differently each time (the saver omits defaults, so
 such a field changes on every load) unless known_drift.txt lists it.
-Prints the evidence directory.
+Prints the evidence directory and wall-clock timings for each layout.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -147,6 +147,7 @@ def check_sweep(output, index, shards, selected_range, returncode, focus=None):
 
 def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_range, focus=None):
     def run_one(index):
+        stage_started = time.monotonic()
         target = output if shards == 1 else output / f'shard-{index + 1}'
         target.mkdir(exist_ok=True)
         for path in compiled:
@@ -166,6 +167,7 @@ def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_ran
         if os.name == 'nt':
             command += ['-invisible', '-close']
         started = time.monotonic()
+        print(f'Shard {index + 1}/{shards} stage runtime: {started - stage_started:.1f}s', flush=True)
         process = subprocess.Popen(command + ['-trusted', '-log', 'runtime.log'], cwd=target,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         try:
@@ -263,6 +265,7 @@ def main():
     print(f'Evidence: {output}', flush=True)
     env = dict(os.environ)
     env['LD_LIBRARY_PATH'] = str(args.byond_bin) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
+    total_started = time.monotonic()
     try:
         world = (root / 'code/world.dm').read_text(encoding='utf-8')
         start = world.index('/world/New()')
@@ -291,6 +294,7 @@ def main():
         compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
         daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
         build_started = time.monotonic()
+        print(f'Timing: prepare fixture: {build_started - total_started:.1f}s', flush=True)
         build = subprocess.run([str(compiler), '-max_errors', '0', str(generated['.dme'])], cwd=root,
                                capture_output=True, text=True, timeout=600, env=env)
         text = build.stdout + build.stderr
@@ -335,6 +339,7 @@ def main():
     finally:
         for path in generated.values():
             path.unlink(missing_ok=True)
+        print(f'Timing: total: {time.monotonic() - total_started:.1f}s', flush=True)
 
 
 if __name__ == '__main__':

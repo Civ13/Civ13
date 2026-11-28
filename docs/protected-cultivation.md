@@ -1,47 +1,31 @@
 # Protected cultivation
 
-Stage 2 of #3049: greenhouses built from existing materials.
+A glass roof lets a watered crop grow out of season at half speed if the local
+climate suits it. It does not make a desert suitable for a cool-weather crop.
+An opaque roof still shelters a plot from weather, but does not extend the
+season by itself. Under any roof, water the crop yourself or set up irrigation.
 
-## Rules
+## Powered greenhouses
 
-Code: `code/modules/ecology/protected_cultivation.dm`.
+1. Prepare a ploughed plot. A cave counts as shelter, as does ground under a
+   roof. On the surface, glass roofing supplies daylight.
+2. Craft a **grow light** (four steel) for caves or plots under opaque roofs.
+   Craft a **greenhouse climate controller** (eight steel) if the climate or
+   season is wrong for the crop. Both are in Electrical under Utilities.
+3. Install the equipment within three tiles of the plot and connect it to a
+   working power cable. These use the same fittings as other electric lamps:
+   anchor with a wrench if necessary, connect a cable, and replace a missing or
+   broken bulb. The light draws 3 units; the controller draws 6.
+4. Leave a clear path on the same floor. A closed door, wall or window blocks
+   the equipment, and the climate controller also needs a sheltered path. A
+   controller is not itself a grow light. No power means no powered bonus.
+5. Sow ordinary seeds and keep the crop watered. Equipment supplies light and
+   suitable growing conditions, not soil fertility or protection from pollution.
 
-| Plot | Storms | Rain | Season | Climate |
-|---|---|---|---|---|
-| Open sky | Blizzards kill crops that are not winter-hardy; sandstorms destroy crops | Waters the crop | Must suit the crop (tropical climates ignore seasons) | Must suit the crop |
-| Any roof (wood, clay, thatch, glass...) | Sheltered: a roof makes an indoor area with the same climate | None, water by hand or from fresh water within two tiles | Unchanged | Unchanged |
-| Glass roof | Sheltered | None | Out of season the crop still grows, at half speed | Must still suit the crop |
+Normal mushrooms do not need a grow light underground. Tree seedlings keep
+their existing outdoor rules. Cave wheat and plump helmets are retired; their
+old objects are omitted when loading an older world save. Other saved objects
+load as before.
 
-- A glass roof grants nothing else: no water, no soil nutrition and no growth
-  in a climate the crop does not suit. Pollution still slows or blocks growth.
-- Opaque roofs are unchanged; they shelter from storms but do not extend the
-  season.
-- Trees keep their open-sky rule. Mushrooms, plump helmets and cave wheat keep
-  their own indoor rules.
-- Glass roofing is crafted from glass and needs the Imperial Architecture
-  research, so greenhouses come after the outdoor farming route rather than
-  replacing it.
-- Examining a crop that the glass is keeping alive says so. The Farmer's
-  Almanac notes the rule.
-
-The hook overrides `advance_stage_if_allowed()`: when ordinary growth is paused
-(`allow_stage` FALSE) and the crop is under glass, alive, not a tree, in a
-suitable climate and out of season, it gets a 50% chance to advance. The file is
-included after `pollution.dm`, so the pollution override still applies.
-
-## Cost compared with outdoor farming
-
-Outdoor plots need only a plough, seed and water, and grow at full speed in
-season with free rain. A greenhouse costs glass roofing over every plot, the
-research, and hand or channel watering, and grows at half speed. It earns its
-keep in winter, when open fields of most crops stand still.
-
-## Verification
-
-`python3 tests/ecology_spawning/run_linux.py . tests/protected_cultivation/probe.dm 300`
-runs 13 native checks: winter pause in the open and under an opaque roof,
-half-speed winter growth under glass (about 100 of 200 trials), no change in
-season, examine text, the climate rule, pollution, the water need, and dead or
-display-only crops excluded.
-
-Not verified: connected-client play, rendering, or a whole winter on a live map.
+Native verification:
+`python3 tests/ecology_spawning/run_linux.py . tests/protected_cultivation/probe.dm`.

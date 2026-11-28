@@ -201,6 +201,10 @@
 		if (2)
 			to_chat(user, active ? SPAN_DANGER("Its fuse is burning!") : "It is ready. Light the fuse with a flame.")
 
+/obj/item/weapon/grenade/blasting_charge/reinforced/examine(mob/user)
+	..()
+	to_chat(user, SPAN_NOTICE("At the deepest level, a blast on a clear cave floor can loosen plain stone without sinking a new shaft."))
+
 // The fuse needs a flame; it is not lit in the hand.
 /obj/item/weapon/grenade/blasting_charge/attack_self(mob/user)
 	if (!active)
@@ -243,11 +247,15 @@
 	qdel(src)
 
 // One geology pass and one finite stone cluster per solid tile opened.
+// With no new walls, a reinforced charge can instead fracture the floor
+// directly underneath it at the bottom of the mine.
 /proc/blasting_charge_break_rock(turf/T, charge_grade = 1)
 	var/broken = 0
 	for (var/turf/floor/dirt/underground/U in range(1, T))
 		if (U.mining_proc(null, charge_grade))
 			broken++
+	if (!broken && quarry_bedrock_break(T, charge_grade))
+		return 1
 	return broken
 
 #undef SCRAPER_LOADS
