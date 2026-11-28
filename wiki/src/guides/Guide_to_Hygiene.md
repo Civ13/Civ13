@@ -159,4 +159,16 @@ Laundry detergent is an industrial product. Mix 10 units of petroleum, 5 units o
 
 Waste and sanitation structures such as outhouses within four tiles of a well can contaminate its water. Keep them away from drinking-water supplies. Examining a well that has been fouled by waste gives off a foul smell; a well that does not smell is not guaranteed to be safe.
 
+### Municipal well filters
+
+From 1903 on, on worlds where [research is written into books](Guide_to_Books_and_Scholars.md), a lined well can be surveyed and its hand pump fitted with a filter. All of it is done from the well's right-click menu while standing next to it.
+
+1. **Survey the well.** Choose **Survey Municipal Well**. After a few seconds you are told whether the well holds water and whether a source of pollution is close by. A survey is not a promise that the water is safe. Your first survey teaches some Medicine and a little Natural Science.
+2. **Fit the filter.** The well needs a [cast iron hand pump](Guide_to_Your_First_Day.md), and you need to have studied **Germ Theory** or **Municipal Waterworks**. Hold one cloth in one hand and one charcoal in the other and choose **Fit or Service Municipal Filter**. Both are used up. A new filter treats 120 units of foul water, or 200 if you know Municipal Waterworks, and it cannot be renewed until it is spent. Examine the well to see how much it has left.
+3. **Draw water as usual.** Anyone who fills a container at the pump gets the benefit. While the well is fouled by waste, the filter removes most of the germs from each draw until it runs out. Clean water does not wear it.
+
+The filter only treats water drawn through the pump. It does not clean the well, it does nothing for radioactive water, and filtered water still carries some germs, so keep boiling it. A fouled well still has to be cleaned out and its source of pollution removed.
+
+Surveying, fitting and testing also count as [field work](Guide_to_Books_and_Scholars.md#field-work) towards **Municipal Waterworks**.
+
 Food scraps and animal remains can be thrown into a **lit stone brazier**, where they burn as a little fuel.
