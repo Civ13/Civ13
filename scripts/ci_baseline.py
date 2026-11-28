@@ -2141,6 +2141,15 @@ SUITES = {
         'tests/region_gateway/test_overview.py', 'code/modules/persistence/region_gateway_overview.dm',
         'code/modules/persistence/region_gateway.dm', 'code/modules/persistence/region_relay.dm',
         'code/modules/persistence/world_links.dm', 'tools/world_links/world_links.json')},
+    'gateway_cartographers_room': {'files': ('tests/region_gateway/test_room.py',), 'paths': (
+        'tests/region_gateway/test_room.py', 'code/modules/persistence/region_gateway_room.dm',
+        'code/modules/persistence/region_gateway_room_page.dm',
+        'code/modules/persistence/region_gateway_room_painting.dm', 'code/modules/persistence/character_rest.dm',
+        'icons/lobby/gateway_room.dmi',
+        'icons/lobby/gateway_room_wide.dmi'), 'shared_paths': (
+            'code/modules/persistence/region_gateway.dm', 'code/modules/persistence/region_relay.dm',
+            'code/game/mob/new_player/lobby_image.dm', 'code/modules/persistence/bed_return.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm')},
     'character_slots': {'files': ('tests/character_slots/test_owner_keys.py', 'tests/character_slots/test_switching.py',
         'tests/character_slots/test_structuring.py',
         'tests/character_slots/test_account_summary.py'),

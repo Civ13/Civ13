@@ -5,6 +5,7 @@
 	if (my_client)
 		my_client.screen -= lobby_image
 		my_client.screen -= lobby_image_wide
+		gateway_room_clear() // region_gateway_room.dm
 		my_client = null
 
 	..()

@@ -11,6 +11,14 @@ activation still apply to those actions. Missing native, graphical or
 save/load evidence belongs in the report and never blocks a source fix.
 Do not turn an evidence limitation into a new approval requirement.
 
+<!-- 2026-11-28: Explicit mainland updates -->
+The Windows **Save, update and restart** action still does a normal warned save and
+validated handover on the mainland with players connected. If an automatic handover
+already took the slot, the deploy waits: if that handover defers, the launcher submits a
+separate manual request, not an empty-only request. A failed save or load still stops the
+deploy. Peers are staged only after the answering mainland world is on the expected build.
+This behavior lives in the host scripts and does not require a new launcher executable.
+
 <!-- 2026-11-28: Launcher timestamps and running commit -->
 Launcher 1.5.50 timestamps its shared window log (including streamed host-script output)
 and the Windows process check log. Each nonblank line uses local wall time with its UTC

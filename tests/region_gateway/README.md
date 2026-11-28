@@ -26,6 +26,13 @@ The optional chooser exercises an exact extra-slot owner lookup with no claim,
 confirmed new-slot destination, stale and travelling refusals, and a parked
 verdict that returns no direct route or wake from the lookup itself.
 
+The gateway's lobby is the cartographer's room (`region_gateway_room.dm`):
+an ordinary login sees the room picture with three clickable objects (wall
+atlas, desk, door) and a panel with the same three choices, and is sent on after
+a short wait unless it opens the atlas or its characters or chooses to stay.
+`test_room.py` checks the room's art states and hotspots and that the room only
+shows windows or uses the ordinary forward.
+
 Run the offline route and owner-source contracts separately with
 `python3 -B -m unittest discover -s tests/region_gateway -p 'test_*.py'`.
 Host-side behaviour (never sleeps, restarts instead of a standby handover,
