@@ -623,10 +623,9 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 -B tests/map_area_export/run.py --byond-bin "$PWD/BYOND/byond/bin"
-      # Every game change: a constructor that throws aborts a world import, and
-      # one that re-rolls a saved field changes it on every load.
+      # Keep the serial route for manual runs, private copies, and forks.
       - name: Verify every saveable type constructs the way a load does
-        if: needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success'
+        if: needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (github.event.repository.full_name != 'Civ13/Civ13' || toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')
         timeout-minutes: 20
         shell: bash
         run: |
@@ -2854,7 +2853,7 @@ jobs:
   ci-required:
     name: ${{ needs.changes.result == 'success' && needs.changes.outputs.gating && needs.changes.outputs.gating == '0' && 'CI informational aggregate' || 'CI required aggregate' }}
     if: always() && (needs.changes.result != 'success' || needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch'))
-    needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances]
+    needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances, load-construction]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -2895,6 +2894,16 @@ jobs:
           case "$BASELINE_RESULT" in success|failure|cancelled|skipped) ;; *) BASELINE_RESULT=unknown ;; esac
           printf '{"status":"failed","reason":"baseline job did not succeed","result":"%s"}\n' "$BASELINE_RESULT" > .ci/aggregate/baseline-failed.json
           exit 1
+      - name: Require the selected parallel load construction sweep
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip != 'true' && github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' && github.event_name != 'workflow_dispatch'
+        env:
+          LOAD_CONSTRUCTION_RESULT: ${{ needs.load-construction.result }}
+        run: |
+          if [ "$LOAD_CONSTRUCTION_RESULT" != success ]; then
+            mkdir -p .ci/aggregate
+            printf '%s\n' '{"status":"failed","reason":"selected load construction sweep did not succeed"}' > .ci/aggregate/load-construction-failed.json
+            exit 1
+          fi
       - name: Record failed build verdict
         if: always() && needs.changes.result == 'success' && needs.local-attestation.outputs.skip != 'true' && needs.baseline.result == 'success' && needs.build.result != 'success'
         env:
@@ -3093,3 +3102,45 @@ jobs:
       shard: 2
       base: ${{ github.event_name == 'workflow_dispatch' && inputs.comparison_base || github.event.pull_request.base.sha || github.event.before || '' }}
       selection_attempt: ${{ needs.changes.outputs.attempt }}
+
+  # The sweep builds its own fixture. It shares neither binaries nor results
+  # with the game build, and stays on a free standard public-repository runner.
+  load-construction:
+    needs: [changes, local-attestation]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip != 'true' && github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 37
+    steps:
+      - name: Check out exact load construction source
+        timeout-minutes: 2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify load construction checkout
+        env:
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CI_HEAD"
+          git diff --quiet HEAD --
+      - name: Read constructor toolchain archive identity
+        id: byond_archive
+        run: echo "key=$(python3 -B scripts/byond_toolchain.py field linux-cache-key)" >> "$GITHUB_OUTPUT"
+      - name: Restore pinned constructor toolchain archive
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/civ13-byond-archives
+          key: ${{ steps.byond_archive.outputs.key }}
+      - name: Install pinned BYOND without compiling the game
+        timeout-minutes: 15
+        env:
+          BYOND_ARCHIVE_SOURCE: repository-release
+          BYOND_ARCHIVE_CACHE: ${{ runner.temp }}/civ13-byond-archives
+        run: bash ./scripts/travis_pre_byond.sh --setup-only
+      - name: Run the full save/load constructor sweep
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          source "$PWD/BYOND/byond/bin/byondsetup"
+          /usr/bin/python3 tests/load_construction/run.py --byond-bin "$PWD/BYOND/byond/bin"
