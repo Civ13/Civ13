@@ -146,7 +146,9 @@ On book-research worlds, a lined well can be a public workshop and research site
 4. At a research bench working on **Municipal Waterworks** (after Germ Theory
    and Steam Power), contributors can report the survey, fitting and trials.
    Different people can do each task. The first trial is worth more than the
-   bonus for completing trials at three separate wells. Read or copy the
+   bonus for one operator completing trials at three separate wells. The
+   survey, fitting, and initial trial can still come from different people.
+   Read or copy the
    published chapter as for existing research; someone who knows it can fit
    longer-lasting replacement media.
 
