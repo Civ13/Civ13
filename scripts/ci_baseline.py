@@ -3369,6 +3369,9 @@ SUITES = {
         'code/game/objects/structures/stool_bed_chair_nest/bed.dm',
         'code/_onclick/drag_drop.dm', 'code/_onclick/adjacent.dm',
         'tests/save_movement/source_adapter.py')},
+    'shemagh_toggle': {'files': ('tests/shemagh_toggle/test_appearance.py',),
+        'paths': ('tests/shemagh_toggle/',), 'shared_paths': (
+        'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
 }
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
             '.github/workflows/ci-selection.yml', '.github/workflows/test.yml')
