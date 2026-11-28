@@ -1,9 +1,12 @@
+/// Something built or placed in the world that is not carried: furniture, machines, fences, workbenches, vehicles' parts.
+///
+/// Covers climbing, dismantling, being broken or crushed and the health shared by buildable things.
 /obj/structure
 	icon = 'icons/obj/structures.dmi'
 	w_class = 10
 
 	var/climbable = FALSE
-	// Saved as a scalar so a deployed ladder never holds a cross-level object reference.
+	/// Saved as a scalar so a deployed ladder never holds a cross-level object reference.
 	var/siege_ladder_support_key
 	var/dismantle_wood_fallback = TRUE // FALSE: not wood, so no recipe means no wood back (crafted_refund_stack)
 	var/breakable = FALSE
@@ -85,11 +88,11 @@
 				persistence_queue_bed_notice(bed_notice_owner, user.real_name)
 			return
 
-// Called before the hammer wait and again before any refund or deletion.
+/// Called before the hammer wait and again before any refund or deletion.
 /obj/structure/proc/can_dismantle_with_hammer(mob/user)
 	return TRUE
 
-// Called after a wrench fastens or unfastens the structure.
+/// Called after a wrench fastens or unfastens the structure.
 /obj/structure/proc/anchor_changed()
 	return
 
@@ -137,7 +140,7 @@
 		siege_ladder_support_key = md5("\ref[src]-[world.realtime]-[rand(1, 1000000000)]")
 	return siege_ladder_support_key
 
-// A ladder is an extra route, not a change to the structure's own climbability.
+/// A ladder is an extra route, not a change to the structure's own climbability.
 /obj/structure/proc/is_climbable_with_support()
 	if (climbable)
 		return TRUE

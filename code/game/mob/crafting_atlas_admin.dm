@@ -71,7 +71,7 @@ var/global/list/crafting_atlas_admin_only = list(
 /proc/crafting_atlas_admin_reader(mob/viewer)
 	return viewer && viewer.client && check_rights(R_ADMIN, FALSE, viewer)
 
-// The nearest listed ancestor (or the type itself) covering a type; null if none.
+/// The nearest listed ancestor (or the type itself) covering a type; null if none.
 /proc/crafting_atlas_admin_root(typepath)
 	var/root
 	for (var/listed in crafting_atlas_admin_only)
@@ -79,7 +79,7 @@ var/global/list/crafting_atlas_admin_only = list(
 			root = listed
 	return root
 
-// The covered type a reader may open; null for every non-admin reader or unknown id.
+/// The covered type a reader may open; null for every non-admin reader or unknown id.
 /proc/crafting_atlas_admin_type(mob/viewer, resource_id)
 	if (!istext(resource_id) || !crafting_atlas_admin_reader(viewer))
 		return null
@@ -88,7 +88,7 @@ var/global/list/crafting_atlas_admin_only = list(
 		return null
 	return typepath
 
-// Every named type the list covers, in list order without repeats.
+/// Every named type the list covers, in list order without repeats.
 /proc/crafting_atlas_admin_types()
 	var/static/list/covered
 	if (!covered)
@@ -99,7 +99,7 @@ var/global/list/crafting_atlas_admin_only = list(
 					covered += typepath
 	return covered
 
-// Things, reagents and reactions keep their own name and examine text.
+/// Things, reagents and reactions keep their own name and examine text.
 /proc/crafting_atlas_admin_name(typepath)
 	if (ispath(typepath, /atom))
 		var/atom/thing = typepath
@@ -147,7 +147,7 @@ var/global/list/crafting_atlas_admin_only = list(
 	var/name = crafting_atlas_admin_name(typepath)
 	return list("id" = id, "name" = html_encode(name ? "[name]" : id), "image" = image_file, "note" = html_encode("[crafting_atlas_admin_only[crafting_atlas_admin_root(typepath)]]"))
 
-// Listed entries matching every search word; all of them for an empty search.
+/// Listed entries matching every search word; all of them for an empty search.
 /datum/crafting_atlas_presenter/tgui/proc/admin_entries(datum/crafting_atlas_reference/reference, mob/viewer, list/words)
 	var/list/rows = list()
 	if (!crafting_atlas_admin_reader(viewer))
@@ -160,7 +160,7 @@ var/global/list/crafting_atlas_admin_only = list(
 		rows += list(admin_view(viewer, typepath))
 	return rows
 
-// The page of one listed type: its own name, examine text and the staff note.
+/// The page of one listed type: its own name, examine text and the staff note.
 /datum/crafting_atlas_presenter/tgui/proc/admin_resource_model(mob/viewer, list/data, typepath)
 	var/list/view = admin_view(viewer, typepath)
 	var/desc = crafting_atlas_admin_desc(typepath)

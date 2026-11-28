@@ -26,6 +26,6 @@
 		burn_tile(temperature)
 	return
 
-//should be a little bit lower than the temperature required to destroy the material
+///should be a little bit lower than the temperature required to destroy the material
 /turf/floor/proc/get_damage_temperature()
 	return flooring ? flooring.damage_temperature : null

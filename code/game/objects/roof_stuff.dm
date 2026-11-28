@@ -30,7 +30,7 @@
 	if (weathering)
 		to_chat(user, weathering)
 
-// Matching roofing restores a damaged or weathered roof and is used up.
+/// Matching roofing restores a damaged or weathered roof and is used up.
 /obj/roof/proc/repair_with(obj/item/weapon/roofbuilder/B, mob/user)
 	if (B.target_type != type)
 		to_chat(user, SPAN_WARNING("That roofing doesn't match \the [src]."))
@@ -301,8 +301,8 @@
 	roofs_list -= roof_overlay
 	..()
 
-// Read-only: whether something holds this roof up. collapse_check and agent
-// characters' observations share it.
+/// Read-only: whether something holds this roof up. collapse_check and agent
+/// characters' observations share it.
 /obj/roof/proc/is_supported()
 	if (building_pair_id)
 		return building_supported_height(get_turf(src)) > 0
@@ -323,15 +323,15 @@
 	// Whatever the roof builder accepted (braced walls, windows, vaults) holds it.
 	return building_supported_height(get_turf(src)) > 0
 
-// How long a sagging roof gives people to prop it up or get out.
+/// How long a sagging roof gives people to prop it up or get out.
 #define ROOF_SAG_TIME 600
 
 /obj/roof
 	var/tmp/sagging = FALSE
 
-// slow is for supports that wore out: the roof sags and warns first. Supports
-// that were knocked down, burnt or taken away creak and fall within seconds.
-// Checks wait in one shared queue (building_collapse.dm).
+/// slow is for supports that wore out: the roof sags and warns first. Supports
+/// that were knocked down, burnt or taken away creak and fall within seconds.
+/// Checks wait in one shared queue (building_collapse.dm).
 /obj/roof/proc/collapse_check(slow = FALSE)
 	building_collapse_queue(src, slow)
 
@@ -439,7 +439,7 @@
 /obj/item/weapon/roofbuilder/loose_pile_can_join(obj/item/weapon/roofbuilder/other)
 	return ..() && !done && !other.done
 
-// Uses one piece of roofing; the rest of the pile stays usable.
+/// Uses one piece of roofing; the rest of the pile stays usable.
 /obj/item/weapon/roofbuilder/proc/use_one_roofing(mob/user)
 	if (amount > 1)
 		done = FALSE

@@ -17,15 +17,15 @@
 	var/health = null
 	var/maxhealth = null
 
-// Take amount of damage. Returns TRUE when the structure broke.
+/// Take amount of damage. Returns TRUE when the structure broke.
 /obj/structure/proc/take_structure_damage(amount)
 	if (isnull(health))
 		return FALSE
 	health -= amount
 	return try_destroy()
 
-// Take a weapon blow: fire damage times fire_mult, brute times brute_mult.
-// Plays the hit sound and the attack animation. Returns TRUE when it broke.
+/// Take a weapon blow: fire damage times fire_mult, brute times brute_mult.
+/// Plays the hit sound and the attack animation. Returns TRUE when it broke.
 /obj/structure/proc/weapon_structure_damage(obj/item/W, mob/user, fire_mult = 1, brute_mult = 1, hit_sound = 'sound/weapons/smash.ogg')
 	if (!W)
 		return FALSE
@@ -43,7 +43,7 @@
 		user.do_attack_animation(src)
 	return take_structure_damage(amount)
 
-// Break the structure if it is worn out. Returns TRUE when it broke.
+/// Break the structure if it is worn out. Returns TRUE when it broke.
 /obj/structure/proc/try_destroy()
 	if (isnull(health) || health > 0)
 		return FALSE
@@ -60,6 +60,6 @@
 /obj/structure/proc/on_break()
 	return
 
-// Tell admins, with a jump link, that a map objective was destroyed.
+/// Tell admins, with a jump link, that a map objective was destroyed.
 /obj/structure/proc/admin_destroyed_notice(label)
 	message_admins("[label] at ([x], [y], [z] - <A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[x];Y=[y];Z=[z]'>JMP</a>) has been destroyed.")

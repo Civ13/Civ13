@@ -19,9 +19,9 @@
 /mob/living/simple_animal/wizard/makes_animal_noises()
 	return FALSE
 
-// typed is TRUE when a player wrote the emote's words (the Me verb, the ^ say
-// prefix or the input box below). Only those words are marked chat-tr, so chat
-// translation (docs/chat-translation.md) never touches canned emotes.
+/// typed is TRUE when a player wrote the emote's words (the Me verb, the ^ say
+/// prefix or the input box below). Only those words are marked chat-tr, so chat
+/// translation (docs/chat-translation.md) never touches canned emotes.
 /mob/proc/custom_emote(var/m_type=1,var/message = null,var/span_class = null,var/typed = FALSE)
 
 	if (usr && stat || !use_me && usr == src)
@@ -95,8 +95,8 @@
 					M.show_chat_overlay(src, message, "#FFC0CB")
 			emote_notify_objects(seen_objs, message, 2)
 
-// One deferred pass over the objects that saw or heard an emote, rather than
-// one spawned proc per object: a crowded view queued thousands of them.
+/// One deferred pass over the objects that saw or heard an emote, rather than
+/// one spawned proc per object: a crowded view queued thousands of them.
 /mob/proc/emote_notify_objects(list/objs, message, m_type)
 	if (!length(objs))
 		return

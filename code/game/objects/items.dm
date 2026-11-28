@@ -1,3 +1,6 @@
+/// Something a character can pick up, carry, wear or use in the hand.
+///
+/// Covers pick-up and drop, equip slots, attack values, storage size and the in-hand and worn icons.
 /obj/item
 	name = "item"
 	icon = 'icons/obj/items.dmi'
@@ -60,9 +63,9 @@
 
 	var/list/item_state_slots = list() //overrides the default item_state for particular slots.
 
-	// Used to specify the icon file to be used when the item is worn. If not set the default icon for that slot will be used.
-	// If icon_override or sprite_sheets are set they will take precedence over this, assuming they apply to the slot in question.
-	// Only slot_l_hand/slot_r_hand are implemented at the moment. Others to be implemented as needed.
+	/// Used to specify the icon file to be used when the item is worn. If not set the default icon for that slot will be used.
+	/// If icon_override or sprite_sheets are set they will take precedence over this, assuming they apply to the slot in question.
+	/// Only slot_l_hand/slot_r_hand are implemented at the moment. Others to be implemented as needed.
 	var/list/item_icons = list()
 
 	var/dropsound = 'sound/effects/drop_default.ogg'
@@ -121,7 +124,7 @@
 			if (G.bayonet)
 				. = TRUE
 
-//Checks if the item is being held by a mob, and if so, updates the held icons
+///Checks if the item is being held by a mob, and if so, updates the held icons
 /obj/item/proc/update_held_icon()
 	if (ismob(loc))
 		var/mob/M = loc
@@ -263,8 +266,8 @@
 				pickup(user)
 	return
 
-// Due to storage type consolidation this should get used more now.
-// I have cleaned it up a little, but it could probably use more.  -Sayu
+/// Due to storage type consolidation this should get used more now.
+/// I have cleaned it up a little, but it could probably use more.  -Sayu
 /obj/item/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (extraction_surface_source) return
 	if (istype(W,/obj/item/weapon/storage))
@@ -309,7 +312,7 @@
 /obj/item/proc/nothrow_special_check()
 	return FALSE
 
-// apparently called whenever an item is removed from a slot, container, or anything else.
+/// apparently called whenever an item is removed from a slot, container, or anything else.
 /obj/item/proc/dropped(mob/user as mob)
 	reset_abandonment()
 	grip_tightened = FALSE
@@ -323,19 +326,19 @@
 			new/mob/living/simple_animal/leech(src.loc)
 			qdel(src)
 
-// called just as an item is picked up (loc is not yet changed)
+/// called just as an item is picked up (loc is not yet changed)
 /obj/item/proc/pickup(mob/user)
 	heap_split_one() // item_heaps.dm: take one item, leave the rest
 	clear_throw_launch()
 	throw_flight_token = null
 	reset_abandonment()
 
-// called when this item is removed from a storage item, which is passed on as S. The loc variable is already set to the new destination before this is called.
+/// called when this item is removed from a storage item, which is passed on as S. The loc variable is already set to the new destination before this is called.
 /obj/item/proc/on_exit_storage(obj/item/weapon/storage/S as obj)
 	reset_abandonment()
 	lanyard_tied = FALSE
 
-// called when this item is added into a storage item, which is passed on as S. The loc variable is already set to the storage item.
+/// called when this item is added into a storage item, which is passed on as S. The loc variable is already set to the storage item.
 /obj/item/proc/on_enter_storage(obj/item/weapon/storage/S as obj)
 	reset_abandonment()
 	if(istype(src,/obj))
@@ -344,20 +347,20 @@
 			O.invisibility = FALSE //Removes item's invisibility to prevent unclickable items in storage
 	return
 
-// called when we're equipped to a slot
+/// called when we're equipped to a slot
 /obj/item/proc/on_changed_slot()
 	for (var/obj/item/I in contents)
 		I.on_changed_slot()
 
-// called when "found" in pockets and storage items. Returns TRUE if the search should end.
+/// called when "found" in pockets and storage items. Returns TRUE if the search should end.
 /obj/item/proc/on_found(mob/finder as mob)
 	return
 
-// called after an item is placed in an equipment slot
-// user is mob that equipped it
-// slot uses the slot_X defines found in setup.dm
-// for items that can be placed in multiple slots
-// note this isn't called during the initial dressing of a player
+/// called after an item is placed in an equipment slot
+/// user is mob that equipped it
+/// slot uses the slot_X defines found in setup.dm
+/// for items that can be placed in multiple slots
+/// note this isn't called during the initial dressing of a player
 /obj/item/proc/equipped(var/mob/user, var/slot)
 	layer = 20
 	plane = HUD_PLANE
@@ -365,7 +368,7 @@
 	if (user.pulling == src) user.stop_pulling()
 	return
 
-//Defines which slots correspond to which slot flags
+///Defines which slots correspond to which slot flags
 var/list/global/slot_flags_enumeration = list(
 	"[slot_wear_mask]" = SLOT_MASK,
 	"[slot_back]" = SLOT_BACK,
@@ -383,10 +386,10 @@ var/list/global/slot_flags_enumeration = list(
 	"[slot_accessory]" = SLOT_ACCESSORY,
 	)
 
-//the mob M is attempting to equip this item into the slot passed through as 'slot'. Return TRUE if it can do this and FALSE if it can't.
-//If you are making custom procs but would like to retain partial or complete functionality of this one, include a 'return ..()' to where you want this to happen.
-//Set disable_warning to TRUE if you wish it to not give you outputs.
-//Should probably move the bulk of this into mob code some time, as most of it is related to the definition of slots and not item-specific
+///the mob M is attempting to equip this item into the slot passed through as 'slot'. Return TRUE if it can do this and FALSE if it can't.
+///If you are making custom procs but would like to retain partial or complete functionality of this one, include a 'return ..()' to where you want this to happen.
+///Set disable_warning to TRUE if you wish it to not give you outputs.
+///Should probably move the bulk of this into mob code some time, as most of it is related to the definition of slots and not item-specific
 /obj/item/proc/mob_can_equip(M as mob, slot, disable_warning = FALSE)
 
 	if (!slot) return FALSE
@@ -517,9 +520,9 @@ var/list/global/slot_flags_enumeration = list(
 	usr.UnarmedAttack(src)
 	return
 
-//This proc is executed when someone clicks the on-screen UI button. To make the UI button show, set the 'icon_action_button' to the icon_state of the image of the button in screen1_action.dmi
-//The default action is attack_self().
-//Checks before we get to here are: mob is alive, mob is not restrained, paralyzed, asleep, resting, laying, item is on the mob.
+///This proc is executed when someone clicks the on-screen UI button. To make the UI button show, set the 'icon_action_button' to the icon_state of the image of the button in screen1_action.dmi
+///The default action is attack_self().
+///Checks before we get to here are: mob is alive, mob is not restrained, paralyzed, asleep, resting, laying, item is on the mob.
 /obj/item/proc/ui_action_click()
 	attack_self(usr)
 
@@ -684,7 +687,7 @@ var/global/list/item_blood_overlay_cache = list()
 	return weight
 
 
-//Kicking an item
+///Kicking an item
 /obj/item/kick_act(var/mob/living/user)
 	if(!..())
 		return

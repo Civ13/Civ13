@@ -492,7 +492,7 @@ proc/RotateHue(hsv, angle)
 
 	return hsv(HSV[1], HSV[2], HSV[3], (HSV.len > 3 ? HSV[4] : null))
 
-// Convert an rgb color to grayscale
+/// Convert an rgb color to grayscale
 proc/GrayScale(rgb)
 	var/list/RGB = ReadRGB(rgb)
 	var/gray = RGB[1]*0.3 + RGB[2]*0.59 + RGB[3]*0.11
@@ -516,7 +516,7 @@ as a single icon. Useful for when you want to manipulate an icon via the above a
 The _flatIcons list is a cache for generated icon files.
 */
 
-// Creates a single icon from a given /atom or /image.  Only the first argument is required.
+/// Creates a single icon from a given /atom or /image.  Only the first argument is required.
 proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT, always_use_defdir = FALSE, no_anim = TRUE)
 	// We start with a blank canvas, otherwise some icon procs crash silently
 	var/static/icon/flat_template = icon('icons/32x32.dmi', "nothing")

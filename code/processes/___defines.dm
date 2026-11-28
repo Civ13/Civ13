@@ -16,7 +16,7 @@
 // Process priorities: code/__defines/subsystem.dm
 
 
-// Used to indicate that the process was going for too long and had to return early
+/// Used to indicate that the process was going for too long and had to return early
 #define PROCESS_TICK_CHECK_RETURNED_EARLY 1234
 
 // this uses world.timeofday because world.time doesn't work

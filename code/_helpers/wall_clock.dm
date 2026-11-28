@@ -10,8 +10,8 @@
 // and world.timeofday is precise but wraps every day, so elapsed wall time is
 // timeofday's difference plus the whole days that realtime says passed.
 
-// Wall time that ran ahead of world.time within one one-second sample before
-// the gap counts as a freeze rather than server lag.
+/// Wall time that ran ahead of world.time within one one-second sample before
+/// the gap counts as a freeze rather than server lag.
 #define WALL_CLOCK_JUMP_THRESHOLD 600
 
 var/global/wall_clock_last_timeofday = null
@@ -21,7 +21,7 @@ var/global/wall_clock_jumps = 0
 var/global/wall_clock_frozen_total = 0
 var/global/wall_clock_watch_started = FALSE
 
-// Deciseconds of wall time between two (timeofday, realtime) readings.
+/// Deciseconds of wall time between two (timeofday, realtime) readings.
 /proc/wall_clock_elapsed(old_timeofday, old_realtime, new_timeofday, new_realtime)
 	var/delta_timeofday = new_timeofday - old_timeofday
 	var/days = round((new_realtime - old_realtime - delta_timeofday) / 864000 + 0.5)
@@ -37,7 +37,7 @@ var/global/wall_clock_watch_started = FALSE
 		sleep(10)
 		wall_clock_sample()
 
-// Returns how far wall time ran ahead of world.time since the last sample.
+/// Returns how far wall time ran ahead of world.time since the last sample.
 /proc/wall_clock_sample(now_timeofday = world.timeofday, now_realtime = world.realtime, now_world_time = world.time)
 	if (isnull(wall_clock_last_timeofday))
 		wall_clock_last_timeofday = now_timeofday
@@ -53,9 +53,9 @@ var/global/wall_clock_watch_started = FALSE
 		wall_clock_resumed(gap)
 	return gap
 
-// The world was paused for gap deciseconds of wall time. Schedules that count
-// the world's own running time move forward by the gap; real-world cooldowns
-// (bans, respawn and faction timers) deliberately keep counting.
+/// The world was paused for gap deciseconds of wall time. Schedules that count
+/// the world's own running time move forward by the gap; real-world cooldowns
+/// (bans, respawn and faction timers) deliberately keep counting.
 /proc/wall_clock_resumed(gap)
 	wall_clock_jumps++
 	wall_clock_frozen_total += gap

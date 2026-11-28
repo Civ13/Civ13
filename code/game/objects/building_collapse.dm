@@ -23,7 +23,7 @@
 #define BUILDING_COLLAPSE_SLOW_DELAY 10
 #define BUILDING_COLLAPSE_PASS_DELAY 2
 #define BUILDING_COLLAPSE_PER_PASS 40
-// Force of a falling wooden roof on the floor under it, in wood-part hit points.
+/// Force of a falling wooden roof on the floor under it, in wood-part hit points.
 #define BUILDING_DEBRIS_FORCE 60
 
 // roof -> world.time it is due, in the order they were queued.
@@ -51,8 +51,8 @@ var/global/building_collapse_running = FALSE
 	building_collapse_running = TRUE
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(building_collapse_pass)), BUILDING_COLLAPSE_PASS_DELAY)
 
-// One pass over the due heads of the queues. Saves wait: a roof never falls
-// while the world is being written.
+/// One pass over the due heads of the queues. Saves wait: a roof never falls
+/// while the world is being written.
 /proc/building_collapse_pass()
 	if (!persistence_save_in_progress)
 		var/budget = BUILDING_COLLAPSE_PER_PASS
@@ -64,7 +64,7 @@ var/global/building_collapse_running = FALSE
 		return
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(building_collapse_pass)), BUILDING_COLLAPSE_PASS_DELAY)
 
-// Handle up to budget due roofs from the head of queue. Returns how many.
+/// Handle up to budget due roofs from the head of queue. Returns how many.
 /proc/building_collapse_run(list/queue, budget, stage)
 	var/done = 0
 	while (done < budget && queue.len)
@@ -92,7 +92,7 @@ var/global/building_collapse_running = FALSE
 
 // ---- what falls ---------------------------------------------------------
 
-// How heavy falling debris of a material is: wood is 1.
+/// How heavy falling debris of a material is: wood is 1.
 /proc/building_debris_weight(material)
 	switch (lowertext("[material]"))
 		if ("cloth", "canvas", "hide", "leather", "paper")
@@ -109,7 +109,7 @@ var/global/building_collapse_running = FALSE
 			return 2.5
 	return 1
 
-// What a roof leaves to salvage when it comes down: list(type, amount) or null.
+/// What a roof leaves to salvage when it comes down: list(type, amount) or null.
 /obj/roof/proc/building_salvage()
 	switch (structure_impact_material())
 		if ("wood")
@@ -133,8 +133,8 @@ var/global/building_collapse_running = FALSE
 		building_collapse_dust(T)
 		building_debris_land(T, weight, salvage)
 
-// Debris of the given weight lands on T: it hits the floor there (an upper
-// floor can give way under it) and leaves rubble when it is heavy enough.
+/// Debris of the given weight lands on T: it hits the floor there (an upper
+/// floor can give way under it) and leaves rubble when it is heavy enough.
 /proc/building_debris_land(turf/T, weight, list/salvage)
 	if (!T)
 		return
@@ -148,8 +148,8 @@ var/global/building_collapse_running = FALSE
 		return
 	new /obj/structure/rubble(T, salvage ? salvage[1] : null, salvage ? salvage[2] : 0)
 
-// A wall, pillar or door whose floor is gone falls to the level below and
-// breaks there. Returns TRUE when it fell.
+/// A wall, pillar or door whose floor is gone falls to the level below and
+/// breaks there. Returns TRUE when it fell.
 /atom/movable/proc/building_fall(material, list/salvage)
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -205,7 +205,7 @@ var/global/building_collapse_running = FALSE
 		icon = 'icons/obj/rubble.dmi'
 		icon_state = "rubble_[rubble_material()][rand(1, 3)]"
 
-// What the rubble looks like it was: wood, brick or stone.
+/// What the rubble looks like it was: wood, brick or stone.
 /obj/structure/rubble/proc/rubble_material()
 	if (ispath(salvage_type, /obj/item/stack/material/wood) || ispath(salvage_type, /obj/item/stack/material/straw) || ispath(salvage_type, /obj/item/stack/material/bamboo))
 		return "wood"
@@ -214,7 +214,7 @@ var/global/building_collapse_running = FALSE
 		return "brick"
 	return "stone"
 
-// A cloud of dust where part of a building came down.
+/// A cloud of dust where part of a building came down.
 /obj/effect/collapse_dust
 	name = "dust"
 	icon = 'icons/effects/collapse_dust.dmi'
@@ -253,7 +253,7 @@ var/global/building_collapse_running = FALSE
 	rubble_salvage()
 	qdel(src)
 
-// Drop what can be saved from the rubble on its tile.
+/// Drop what can be saved from the rubble on its tile.
 /obj/structure/rubble/proc/rubble_salvage()
 	if (!salvage_type || salvage_amount <= 0 || !ispath(salvage_type, /obj/item))
 		return

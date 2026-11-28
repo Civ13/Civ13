@@ -13,17 +13,17 @@
 /obj/map_metadata
 	var/list/faction_hud_icons = null
 
-// The icon state this map gives the faction, or null to use the default.
+/// The icon state this map gives the faction, or null to use the default.
 /obj/map_metadata/proc/faction_hud_icon(mob/living/human/H, faction_flag)
 	if (faction_hud_icons && (faction_flag in faction_hud_icons))
 		return faction_hud_icons[faction_flag]
 	return null
 
-// Add this map's extra marks to a player's faction icon.
+/// Add this map's extra marks to a player's faction icon.
 /obj/map_metadata/proc/add_faction_hud_overlays(mob/living/human/H, image/holder)
 	return
 
-// The faction icon state for H, or null to leave the icon as it is.
+/// The faction icon state for H, or null to leave the icon as it is.
 /proc/faction_hud_icon_state(mob/living/human/H)
 	var/datum/job/J = H.original_job
 	if (!J)
@@ -39,7 +39,7 @@
 		return state
 	return default_faction_hud_icon(H, faction_flag)
 
-// The faction's own icon for the map's era.
+/// The faction's own icon for the map's era.
 /proc/default_faction_hud_icon(mob/living/human/H, faction_flag)
 	var/datum/job/J = H.original_job
 	var/age = map.ordinal_age

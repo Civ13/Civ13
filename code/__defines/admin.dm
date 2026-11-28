@@ -18,4 +18,4 @@
 #define BANTYPE_TEMP		2
 #define BANTYPE_JOB_PERMA   3
 #define BANTYPE_JOB_TEMP	4
-#define BANTYPE_ANY_FULLBAN 5 // Used to locate stuff to unban.
+#define BANTYPE_ANY_FULLBAN 5 /// Used to locate stuff to unban.

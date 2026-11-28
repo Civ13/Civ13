@@ -1,14 +1,14 @@
-// Membership of the global turfs list, kept as one bit per map cell.
-// A replaced turf keeps its cell, so a constructor that runs again for the
-// same cell (ChangeTurf, a repeated New) never adds a second entry.
-// This was an associative list keyed by turf. BYOND inserts sequential
-// references into such a list in quadratic time: measured on 516.1688, one
-// million inserts took 310 s and a 1132 x 920 map spent most of its boot here.
+/// Membership of the global turfs list, kept as one bit per map cell.
+/// A replaced turf keeps its cell, so a constructor that runs again for the
+/// same cell (ChangeTurf, a repeated New) never adds a second entry.
+/// This was an associative list keyed by turf. BYOND inserts sequential
+/// references into such a list in quadratic time: measured on 516.1688, one
+/// million inserts took 310 s and a 1132 x 920 map spent most of its boot here.
 #define TURF_REGISTRY_WORD_BITS 16
 
-// One list of words per z, allocated on first use.
+/// One list of words per z, allocated on first use.
 var/global/list/turf_registry_planes = list()
-// The world width the cell numbers were computed with.
+/// The world width the cell numbers were computed with.
 var/global/turf_registry_width = 0
 
 /proc/turf_registry_plane(z)
@@ -22,8 +22,8 @@ var/global/turf_registry_width = 0
 		turf_registry_planes[z] = plane
 	return plane
 
-// The world was resized (only possible before the first turf registers in
-// production): number the cells again from the list itself.
+/// The world was resized (only possible before the first turf registers in
+/// production): number the cells again from the list itself.
 /proc/turf_registry_rebuild()
 	turf_registry_width = world.maxx
 	turf_registry_planes = list()
@@ -40,7 +40,7 @@ var/global/turf_registry_width = 0
 		return FALSE
 	return (plane[word] & (1 << (cell % TURF_REGISTRY_WORD_BITS))) ? TRUE : FALSE
 
-// TRUE when the cell was not registered before; the caller adds it to turfs.
+/// TRUE when the cell was not registered before; the caller adds it to turfs.
 /proc/turf_registry_add(turf/T)
 	if (!T || T.z < 1)
 		return FALSE

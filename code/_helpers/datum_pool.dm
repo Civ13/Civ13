@@ -11,7 +11,7 @@ Creation/Deletion is laggy, so let's reduce reuse and recycle!
 #define DATUM_POOL_TOTAL_COUNT 1000
 var/global/pooled_count = 0
 var/global/list/pool_idle = list()
-// Preserve reviewed legacy callers; a new type must explicitly opt in here.
+/// Preserve reviewed legacy callers; a new type must explicitly opt in here.
 var/global/list/pool_type_roots = list(/atom/movable/overlay, /atom/movable/lighting_overlay, /obj/effect/mist, /obj/effect/effect/steam, /obj/effect/sparks, /obj/effect/effect/smoke, /obj/effect/projectile, /datum/effect/effect/system/spark_spread, /datum/effect/effect/system/smoke_spread, /obj/effect/decal/cleanable/blood/splatter, /obj/item/stack/rods)
 
 /proc/pool_type_allowed(get_type)
@@ -20,7 +20,7 @@ var/global/list/pool_type_roots = list(/atom/movable/overlay, /atom/movable/ligh
 			return TRUE
 	return FALSE
 
-// Idle pools own only retired objects. Bound each sweep, not live content.
+/// Idle pools own only retired objects. Bound each sweep, not live content.
 /proc/ExpirePools(limit = 32)
 	while (limit-- > 0 && pool_idle.len)
 		var/datum/D = pool_idle[1]
@@ -39,7 +39,7 @@ var/global/list/pool_type_roots = list(/atom/movable/overlay, /atom/movable/ligh
 			D.gcDestroyed = world.time + 1
 			del(D)
 
-// "define DEBUG_ATOM_POOL TRUE
+/// "define DEBUG_ATOM_POOL TRUE
 var/global/list/GlobalPool = list()
 
 //You'll be using this proc 90% of the time.
@@ -128,7 +128,7 @@ var/global/list/GlobalPool = list()
 
 var/list/excluded_vars = list("animate_movement", "contents", "loc", "locs", "parent_type", "vars", "verbs", "type")
 var/list/pooledvariables = list()
-//thanks to clusterfack @ /vg/station for these two procs
+///thanks to clusterfack @ /vg/station for these two procs
 /datum/proc/createVariables(var/list/excluded)
 	pooledvariables[type] = new/list()
 	var/list/all_excluded = excluded_vars + excluded

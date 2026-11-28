@@ -43,8 +43,8 @@
 // ============================================================
 
 #define HOUSE_DESIGNER_WINDOW "house_designer"
-#define HOUSE_DESIGNER_PART 900 // characters per upload part
-#define HOUSE_DESIGNER_PREVIEW_GAP 3 // deciseconds between answers per drawer
+#define HOUSE_DESIGNER_PART 900 /// characters per upload part
+#define HOUSE_DESIGNER_PREVIEW_GAP 3 /// deciseconds between answers per drawer
 
 // mob -> /datum/house_designer. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
@@ -95,7 +95,7 @@
 	house_designer_stats(H, D)
 	qdel(D)
 
-// A plan for the window: list(name, tiles, notes).
+/// A plan for the window: list(name, tiles, notes).
 /proc/house_designer_sheet(datum/house_plan/D)
 	var/list/tiles = list()
 	for (var/s = 1, s <= HOUSE_PLAN_STOREYS, s++)
@@ -149,7 +149,7 @@
 	var/list/halves = splittext(house_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(house_designer_data(A, D)) + halves[2]
 
-// What the window is told of a plan: its figures and its findings.
+/// What the window is told of a plan: its figures and its findings.
 /proc/house_designer_answer(datum/house_plan/D)
 	var/list/box = D.extent()
 	var/list/parts = list()
@@ -181,7 +181,7 @@
 /proc/house_designer_stats(mob/user, datum/house_plan/D)
 	user << output(list2params(list(json_encode(house_designer_answer(D)))), "[HOUSE_DESIGNER_WINDOW].browser:housePlan")
 
-// Tells the window its drawing is the one on the sheet now.
+/// Tells the window its drawing is the one on the sheet now.
 /proc/house_designer_saved(mob/user)
 	user << output(null, "[HOUSE_DESIGNER_WINDOW].browser:houseSaved")
 
@@ -265,8 +265,8 @@
 	qdel(D)
 	return null
 
-// Raw string: no DM interpolation inside, and never a double quote followed
-// by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Raw string: no DM interpolation inside, and never a double quote followed
+/// by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
 /proc/house_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>House plan</title><style>

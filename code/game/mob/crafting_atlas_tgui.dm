@@ -1,5 +1,5 @@
-// Full-game presentation adapter. The standalone catalog fixture retains its
-// existing HTML renderer without importing NanoUI, clients or gameplay systems.
+/// Full-game presentation adapter. The standalone catalog fixture retains its
+/// existing HTML renderer without importing NanoUI, clients or gameplay systems.
 var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = new
 
 /datum/crafting_atlas_presenter/tgui/New()
@@ -27,13 +27,13 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	ui.open()
 	return TRUE
 
-// Only this UI subtype admits navigation. Existing transport limits, owner,
-// generation, ready/snapshot/ack and parent Topic checks still run first.
+/// Only this UI subtype admits navigation. Existing transport limits, owner,
+/// generation, ready/snapshot/ack and parent Topic checks still run first.
 /datum/nanoui/tgui/snapshot/crafting_atlas
 	// Manager refreshes are status only: no catalog queries or resource generation.
 	fixed_classic_page = TRUE
 	var/list/render_arguments
-	// "" lists the recipes of the reader's own map; "all" adds every other map's list.
+	/// "" lists the recipes of the reader's own map; "all" adds every other map's list.
 	var/scope = ""
 
 /datum/nanoui/tgui/snapshot/crafting_atlas/allowed_actions()
@@ -46,10 +46,10 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		return reference.render_html(arglist(arguments))
 	return ..()
 
-// Only this UI subtype admits navigation. Existing transport limits, owner,
-// generation, ready/snapshot/ack and parent Topic checks still run first.
-// Original reference navigation is public to every connected mob, including
-// observers and incapacitated/dead readers. These actions cannot craft items.
+/// Only this UI subtype admits navigation. Existing transport limits, owner,
+/// generation, ready/snapshot/ack and parent Topic checks still run first.
+/// Original reference navigation is public to every connected mob, including
+/// observers and incapacitated/dead readers. These actions cannot craft items.
 /datum/topic_state/reader/crafting_atlas
 	granted_status = STATUS_INTERACTIVE
 
@@ -104,7 +104,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	// Do not broadcast one reader's query to every viewer of the global catalog.
 	return FALSE
 
-// The same current-window checks as navigation, then the Crafting window takes over.
+/// The same current-window checks as navigation, then the Crafting window takes over.
 /datum/crafting_atlas_presenter/tgui/craft(mob/viewer, product, state)
 	var/datum/nanoui/tgui/snapshot/crafting_atlas/ui = GLOB.nanomanager.get_open_ui(viewer, crafting_atlas_reference, "crafting_atlas")
 	if (!istype(ui) || ui.user != viewer || !state || ui.state != state || ui.plain_page || !ui.frontend_ready || !ui.frontend_acknowledged)
@@ -113,15 +113,15 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		return FALSE
 	return crafting_window_from_atlas(viewer, product)
 
-// Each reader keeps the preview filenames already sent to them, so browsing
-// does not rebuild and resend the same sprites on every navigation.
+/// Each reader keeps the preview filenames already sent to them, so browsing
+/// does not rebuild and resend the same sprites on every navigation.
 /client
 	var/list/atlas_icon_cache
 
 /datum/crafting_atlas_presenter/tgui
 	var/list/resource_search
-	// Where each bench-made recipe kind is worked. Presentation only: the
-	// catalog's own station field keeps its research and filter meaning.
+	/// Where each bench-made recipe kind is worked. Presentation only: the
+	/// catalog's own station field keeps its research and filter meaning.
 	var/static/list/kind_stations = list(
 		"Anvil" = "/obj/structure/anvil",
 		"Toolsmith" = "/obj/structure/component_workbench/toolsmith",
@@ -141,7 +141,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		station = "/obj/structure/reaction_bench"
 	return station && reference.resource_exists(station) ? station : ""
 
-// What the game says about the thing itself: examine text and declared basics.
+/// What the game says about the thing itself: examine text and declared basics.
 /datum/crafting_atlas_presenter/tgui/proc/facts_data(datum/crafting_atlas_reference/reference, resource_id)
 	var/list/facts = list("kind" = "", "desc" = "", "stats" = list(), "entity" = FALSE)
 	var/list/resource = reference.resources[resource_id]
@@ -159,7 +159,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	facts["stats"] = rows
 	return facts
 
-// The in-game name where the catalog has one; canonical IDs never change.
+/// The in-game name where the catalog has one; canonical IDs never change.
 /datum/crafting_atlas_presenter/tgui/proc/display_name(datum/crafting_atlas_reference/reference, id, fallback)
 	var/list/resource = reference.resources[id]
 	if (islist(resource))
@@ -182,8 +182,8 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 			reader.atlas_icon_cache[id] = cached
 	return list("id" = id, "name" = html_encode(display_name(reference, id, resource["name"])), "quantity" = html_encode("[resource["quantity"]]"), "image" = cached[1], "preview" = cached[2])
 
-// Research the reader still lacks. Mirrors crafting_recipe_allowed for display
-// only; crafting itself keeps its own server-side checks.
+/// Research the reader still lacks. Mirrors crafting_recipe_allowed for display
+/// only; crafting itself keeps its own server-side checks.
 /datum/crafting_atlas_presenter/tgui/proc/research_data(mob/viewer, list/recipe, list/known)
 	var/list/rows = list()
 	var/list/nodes = recipe["research_nodes"]
@@ -224,8 +224,8 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 /datum/crafting_atlas_presenter/tgui/proc/retired(list/recipe)
 	return map && isnum(recipe["maximum_era"]) && !recipe_age_allowed(recipe["maximum_era"])
 
-// Material recipes come in one list per map family. Keep the reader's own list
-// first; other maps' copies are only shown on request.
+/// Material recipes come in one list per map family. Keep the reader's own list
+/// first; other maps' copies are only shown on request.
 /datum/crafting_atlas_presenter/tgui/proc/catalog_matches(list/matches, catalog, scope)
 	var/list/local = list()
 	var/list/other = list()
@@ -253,7 +253,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 			words += word
 	return words
 
-// Every word must match the same variant; one word keeps the original matching.
+/// Every word must match the same variant; one word keeps the original matching.
 /datum/crafting_atlas_presenter/tgui/proc/search_variants(datum/crafting_atlas_reference/reference, list/recipe, list/words)
 	var/list/matches = reference.matching_variants(recipe, words.len ? words[1] : "")
 	for (var/i in 2 to words.len)
@@ -327,8 +327,8 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	var/station = station_id ? display_name(reference, station_id, recipe["processor_name"]) : ""
 	return list("id" = recipe["id"], "name" = html_encode("[recipe["name"]]"), "kind" = html_encode("[recipe["kind"]]"), "inputs" = inputs, "outputs" = outputs, "manual_hint" = html_encode(manual_hint(viewer, recipe)), "conditions" = html_encode("[recipe["conditions"]]"), "era_label" = html_encode("[recipe["era_label"]]"), "era_basis" = html_encode("[recipe["era_basis"]]"), "file" = recipe["file"], "line" = recipe["line"], "variants" = variants, "research" = research_data(viewer, recipe, known), "retired" = retired(recipe), "maximum_era" = recipe_upper_age_waived() ? null : recipe["maximum_era"], "station" = html_encode(station), "station_id" = station_id, "site" = html_encode("[group["site"]]"), "elsewhere" = !has_local(matches, catalog), "skill" = skill_data(viewer, recipe))
 
-// The skill a material recipe needs beside the viewer's own level
-// (recipe_skill_needs.dm), or null when it needs none.
+/// The skill a material recipe needs beside the viewer's own level
+/// (recipe_skill_needs.dm), or null when it needs none.
 /datum/crafting_atlas_presenter/tgui/proc/skill_data(mob/viewer, list/recipe)
 	if (!findtext("[recipe["kind"]]", "Material") || !istext(recipe["name"]))
 		return null
@@ -387,8 +387,8 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	var/list/view = resource_view(reference, viewer, list("id" = resource_id, "name" = resource_id, "quantity" = ""))
 	return list("found_in" = found_in, "id" = resource_id, "name" = view["name"], "image" = view["image"], "heading" = findtext("[resource_id]", "/turf/") == 1 ? "Gathering from" : "How to obtain", "routes" = entries, "more" = islist(routes) && routes.len > 12, "made_by" = list(), "used_in" = list(), "made_here" = list(), "made_by_count" = 0, "used_in_count" = 0, "made_here_count" = 0) + facts_data(reference, resource_id)
 
-// Family metadata is generated from reviewed public recipe/output identities.
-// Navigation still selects only canonical recipe IDs, never family IDs.
+/// Family metadata is generated from reviewed public recipe/output identities.
+/// Navigation still selects only canonical recipe IDs, never family IDs.
 /datum/crafting_atlas_presenter/tgui/proc/family_variants(datum/crafting_atlas_reference/reference, mob/viewer, list/members, recipe_id, catalog, list/known)
 	var/list/options = list()
 	for (var/list/member in members)
@@ -414,8 +414,8 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		return FALSE
 	return TRUE
 
-// A resource page lists the recipes that make and use exactly that resource,
-// instead of a text search for its type path.
+/// A resource page lists the recipes that make and use exactly that resource,
+/// instead of a text search for its type path.
 /datum/crafting_atlas_presenter/tgui/proc/resource_model(datum/crafting_atlas_reference/reference, mob/viewer, list/data, resource_id, recipe_id, catalog, scope, list/known)
 	var/list/guidance = guidance_data(reference, viewer, resource_id)
 	var/list/made_by = list()
@@ -503,7 +503,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		data["detail"] = detail
 	return data
 
-// Returns TRUE when the recipe starts a new row; otherwise it joins the row it repeats.
+/// Returns TRUE when the recipe starts a new row; otherwise it joins the row it repeats.
 /datum/crafting_atlas_presenter/tgui/proc/merge_row(list/merged, key, list/recipe, list/matches, list/choice, recipe_id)
 	var/list/entry = merged[key]
 	if (!entry)
@@ -526,7 +526,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	entry["row"] = row
 	return row
 
-// "Toolsmith bronze hatchet" and "Toolsmith iron hatchet" read as "Toolsmith hatchet: bronze, iron".
+/// "Toolsmith bronze hatchet" and "Toolsmith iron hatchet" read as "Toolsmith hatchet: bronze, iron".
 /datum/crafting_atlas_presenter/tgui/proc/name_merged_row(list/row, list/names)
 	var/list/common = splittext(names[1], " ")
 	for (var/name in names)
@@ -687,7 +687,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		data["detail"] = detail
 	return data
 
-// Hints describe personal knowledge, never replace server-side crafting admission.
+/// Hints describe personal knowledge, never replace server-side crafting admission.
 /proc/crafting_node_manual_hint(mob/viewer, node_id)
 	if (!map || !map.recipe_knowledge_enabled() || !ishuman(viewer) || !node_id)
 		return ""

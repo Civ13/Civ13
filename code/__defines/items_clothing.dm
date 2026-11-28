@@ -10,18 +10,18 @@
 #define SLOT_ID		 0x100
 #define SLOT_BELT	   0x200
 #define SLOT_BACK	   0x400
-#define SLOT_POCKET	 0x800  // This is to allow items with a w_class of 3 or 4 to fit in pockets.
-#define SLOT_ACCESSORY  0x1000  // This is to  deny items with a w_class of 2 or 1 from fitting in pockets.
+#define SLOT_POCKET	 0x800  /// This is to allow items with a w_class of 3 or 4 to fit in pockets.
+#define SLOT_ACCESSORY  0x1000  /// This is to  deny items with a w_class of 2 or 1 from fitting in pockets.
 #define SLOT_TWOEARS	0x2000
 #define SLOT_SHOULDER   0x4000
-#define SLOT_HOLSTER	0x8000 //16th bit - higher than this will overflow
+#define SLOT_HOLSTER	0x8000 /// 16th bit - higher than this will overflow
 
 // Flags bitmasks.
-#define PLASMAGUARD		0x20 // Does not get contaminated by plasma.
-#define PROXMOVE		   0x80  // Does this object require proximity checking in Enter()?
+#define PLASMAGUARD		0x20 /// Does not get contaminated by plasma.
+#define PROXMOVE		   0x80  /// Does this object require proximity checking in Enter()?
 
 //Flags for items (equipment)
-#define FLEXIBLEMATERIAL	   0x20 // At the moment, masks with this flag will not prevent eating even if they are covering your face.
+#define FLEXIBLEMATERIAL	   0x20 /// At the moment, masks with this flag will not prevent eating even if they are covering your face.
 
 
 

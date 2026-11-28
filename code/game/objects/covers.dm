@@ -36,7 +36,7 @@
 	var/hardness = 50 //for projectile penetration
 
 
-//for mapmaking purposes
+///for mapmaking purposes
 /obj/covers/invisible
 	wood = FALSE
 	opacity = FALSE
@@ -102,10 +102,10 @@
 				call(wake)(T)
 	return TRUE
 
-// A cover taken down or destroyed gives back its material on its tile, never
-// more than its cheapest recipe cost (dismantle_refund.dm). Mapped covers with
-// no recipe give nothing, and nothing is made while the world is being saved,
-// loaded or recovered. Paths that already salvage it set amount to 0 first.
+/// A cover taken down or destroyed gives back its material on its tile, never
+/// more than its cheapest recipe cost (dismantle_refund.dm). Mapped covers with
+/// no recipe give nothing, and nothing is made while the world is being saved,
+/// loaded or recovered. Paths that already salvage it set amount to 0 first.
 /obj/covers/proc/drop_dismantle_refund()
 	if (amount <= 0)
 		return null
@@ -376,8 +376,8 @@
 			qdel(SF)
 			return
 
-// Scraping a spoon, fork or chopsticks on a hard wall or bars. Ten scrapes turn
-// it into a shank of shank_type.
+/// Scraping a spoon, fork or chopsticks on a hard wall or bars. Ten scrapes turn
+/// it into a shank of shank_type.
 /obj/covers/proc/sharpen_utensil(obj/item/weapon/material/kitchen/utensil/I, mob/living/human/user, shank_type = /obj/item/weapon/material/kitchen/utensil/knife/shank)
 	if (I.shiv >= 10)
 		return

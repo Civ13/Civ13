@@ -6,7 +6,7 @@
 #define SEND_SOUND(target, sound) DIRECT_OUTPUT(target, sound)
 #define WRITE_FILE(file, text) DIRECT_OUTPUT(file, text)
 #define READ_FILE(file, text) DIRECT_INPUT(file, text)
-//This is an external call, "true" and "false" are how rust parses out booleans
+///This is an external call, "true" and "false" are how rust parses out booleans
 #define WRITE_LOG(log, text) rustg_log_write(log, text, "true")
 #define WRITE_LOG_NO_FORMAT(log, text) rustg_log_write(log, text, "false")
 
@@ -24,12 +24,12 @@
 
 
 #define WARNING(MSG) warning("[MSG] in [__FILE__] at line [__LINE__] src: [src] usr: [usr].")
-//print a warning message to world.log
+///print a warning message to world.log
 /proc/warning(msg)
 	webhook_send_runtime("## WARNING: [msg][log_end]")
 	world.log << "## WARNING: [msg][log_end]"
 
-//print a testing-mode debug message to world.log
+///print a testing-mode debug message to world.log
 /proc/testing(msg)
 	webhook_send_runtime("## TESTING: [msg][log_end]")
 	world.log << "## TESTING: [msg][log_end]"
@@ -37,7 +37,7 @@
 /proc/game_log(category, text)
 	diary << "\[[time_stamp()]] [game_id] [category]: [text][log_end]"
 
-//sends OOC to a file readable by a bot, who then sends it to the Discord
+///sends OOC to a file readable by a bot, who then sends it to the Discord
 /proc/discord_log(name,text)
 	var/oocdiary = file("ooc.log")
 	if (map)
@@ -183,7 +183,7 @@ var/admin_history_archive_warning_at = 0
 	world.log << "## UNIT_TEST ##: [text]"
 	log_debug(text)
 
-//more or less a logging utility
+///more or less a logging utility
 /proc/key_name(var/whom, var/include_link = null, var/include_name = TRUE, var/highlight_special_characters = TRUE)
 	var/mob/M
 	var/client/C
@@ -247,7 +247,7 @@ var/admin_history_archive_warning_at = 0
 	return key_name(whom, TRUE, include_name)
 
 
-// Helper procs for building detailed log lines
+/// Helper procs for building detailed log lines
 /datum/proc/log_info_line()
 	return "[src] ([type])"
 

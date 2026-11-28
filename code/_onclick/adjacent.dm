@@ -13,7 +13,7 @@
 /atom/proc/Adjacent(var/atom/neighbor) // basic inheritance, unused
 	return FALSE
 
-// Not a sane use of the function and (for now) indicative of an error elsewhere
+/// Not a sane use of the function and (for now) indicative of an error elsewhere
 /area/Adjacent(var/atom/neighbor)
 	CRASH("Call to /area/Adjacent(), unimplemented proc")
 
@@ -118,7 +118,7 @@ Quick adjacency (to turf):
 		if (T.Adjacent(neighbor,src)) return TRUE
 	return FALSE
 
-// This is necessary for storage items not on your person.
+/// This is necessary for storage items not on your person.
 /obj/item/Adjacent(var/atom/neighbor, var/recurse = TRUE)
 	if (neighbor == loc) return TRUE
 	if (istype(loc,/obj/item))

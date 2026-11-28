@@ -1,7 +1,7 @@
 /mob/var/lastgib = -1
 
-//This is the proc for gibbing a mob. Cannot gib ghosts.
-//added different sort of gibs and animations. N
+///This is the proc for gibbing a mob. Cannot gib ghosts.
+///added different sort of gibs and animations. N
 /mob/proc/gib(anim="gibbed-m",do_gibs)
 	// should prevent spam-gibbing that causes immense lag - Kachnov
 	if (lastgib == -1 || world.time - lastgib > 10)
@@ -40,7 +40,7 @@
 			if (src)
 				qdel(src)
 
-// gibbing, but without organ or item dropping
+/// gibbing, but without organ or item dropping
 /mob/proc/crush(anim="gibbed-m",do_gibs)
 	if (lastgib == -1 || world.time - lastgib > 10)
 

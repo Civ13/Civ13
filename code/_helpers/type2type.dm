@@ -12,7 +12,7 @@
 /proc/path2text(var/path)
 	return "[path]"
 
-//Returns an integer given a hex input
+///Returns an integer given a hex input
 /proc/hex2num(hex)
 	if(!istext(hex))
 		return
@@ -46,7 +46,7 @@
 		i--
 	return num
 
-//Returns the hex value of a number given a value assumed to be a base-ten value
+///Returns the hex value of a number given a value assumed to be a base-ten value
 /proc/num2hex(num, placeholder)
 	if(placeholder == null)
 		placeholder = 2
@@ -105,11 +105,11 @@
 		. += copytext_char(text, last_found, found)
 		last_found = found + delim_len
 	while(found)
-// Splits the text of a file at separator and returns them in a list.
+/// Splits the text of a file at separator and returns them in a list.
 /proc/file2list(filename, seperator="\n")
 	return splittext(return_file_text(filename),seperator)
 
-//Turns a direction into text
+///Turns a direction into text
 /proc/num2dir(direction)
 	switch(direction)
 		if(1)
@@ -121,7 +121,7 @@
 		if(8)
 			return WEST
 
-//Turns a direction into text
+///Turns a direction into text
 /proc/dir2text(direction)
 	switch(direction)
 		if(NORTH)
@@ -141,7 +141,7 @@
 		if(SOUTHWEST)
 			return "southwest"
 
-//Turns text into proper directions
+///Turns text into proper directions
 /proc/text2dir(direction)
 	switch(uppertext(direction))
 		if("NORTH")
@@ -161,7 +161,7 @@
 		if("SOUTHWEST")
 			return SOUTHWEST
 
-//Converts an angle (degrees) into an ss13 direction
+///Converts an angle (degrees) into an ss13 direction
 /proc/angle2dir(degree)
 	degree = ((degree + 22.5) % 365)
 	if(degree < 45)
@@ -180,7 +180,7 @@
 		return WEST
 	return NORTH|WEST
 
-//returns the north-zero clockwise angle in degrees, given a direction
+///returns the north-zero clockwise angle in degrees, given a direction
 /proc/dir2angle(D)
 	switch(D)
 		if(NORTH)
@@ -219,7 +219,7 @@
 		if (SOUTHWEST)
 			return list(SOUTH, WEST, SOUTHWEST)
 
-//Converts a blend_mode constant to one acceptable to icon.Blend()
+///Converts a blend_mode constant to one acceptable to icon.Blend()
 /proc/blendMode2iconMode(blend_mode)
 	switch(blend_mode)
 		if(BLEND_MULTIPLY)
@@ -231,7 +231,7 @@
 		else
 			return ICON_OVERLAY
 
-// Converts a rights bitfield into a string
+/// Converts a rights bitfield into a string
 /proc/rights2text(rights,seperator="")
 	if (rights & R_BUILDMODE)
 		. += "[seperator]+BUILDMODE"
