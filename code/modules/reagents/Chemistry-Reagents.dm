@@ -9,6 +9,9 @@
 			continue
 		chemical_reagents_list[D.id] = D
 
+/// A liquid or chemical that can sit in a container or a body: drinks, medicines, poisons, fuels.
+///
+/// Defines what it does when drunk, injected, touched or spilled, and how fast a body uses it up.
 /datum/reagent
 	var/name = "Reagent"
 	var/id = "reagent"

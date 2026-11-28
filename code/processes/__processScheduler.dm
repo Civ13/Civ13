@@ -1,21 +1,22 @@
-// Singleton instance of game_controller_new, setup in world.New()
+/// Singleton instance of game_controller_new, setup in world.New()
 var/global/processScheduler/processScheduler
 
+/// Runs every [/process] on its interval and in priority order, tracks how long each takes and restarts ones that hang.
 /processScheduler
 	parent_type = /datum
-	// Processes known by the scheduler
+	/// Processes known by the scheduler
 	var/tmp/list/processes = list()
 
-	// Processes known by the scheduler, ordered by priority
+	/// Processes known by the scheduler, ordered by priority
 	var/tmp/list/priority_ordered_processes = list()
 
-	// Processes that are currently running
+	/// Processes that are currently running
 	var/tmp/list/running = list()
 
-	// Processes that are idle
+	/// Processes that are idle
 	var/tmp/list/idle = list()
 
-	// Processes that are queued to run
+	/// Processes that are queued to run
 	var/tmp/list/queued = list()
 
 	// Process name -> process object map
@@ -23,33 +24,33 @@ var/global/processScheduler/processScheduler
 
 	var/tmp/list/priorityToProcessMap = list()
 
-	// Process last queued times (world time)
+	/// Process last queued times (world time)
 	var/tmp/list/last_queued = list()
 
-	// Process last start times (real time)
+	/// Process last start times (real time)
 	var/tmp/list/last_start = list()
 
-	// Process last run durations
+	/// Process last run durations
 	var/tmp/list/last_run_time = list()
 
-	// Per process list of the last 20 durations
+	/// Per process list of the last 20 durations
 	var/tmp/list/last_twenty_run_times = list()
 
-	// Process highest run time
+	/// Process highest run time
 	var/tmp/list/highest_run_time = list()
 
-	// How long to sleep between runs (set to tick_lag in New)
+	/// How long to sleep between runs (set to tick_lag in New)
 	var/tmp/scheduler_sleep_interval = 0
 
-	// Controls whether the scheduler is running or not
+	/// Controls whether the scheduler is running or not
 	var/tmp/isRunning = FALSE
-	// Each start retires the previous sleeping scheduler invocation.
+	/// Each start retires the previous sleeping scheduler invocation.
 	var/tmp/list/run_token
 
-	// Setup for these processes will be deferred until all the other processes are set up.
+	/// Setup for these processes will be deferred until all the other processes are set up.
 	var/tmp/list/deferredSetupList = list()
 
-	// When did we last process()
+	/// When did we last process()
 	var/last_process = -1
 
 	// Because get_priority_ordered_processes() is expensive, don't do it every tick: Every second is 33 times less often (@ 33 fps), but still works

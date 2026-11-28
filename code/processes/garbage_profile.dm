@@ -19,7 +19,7 @@
 			deletion_profile[type_name] = row
 	return row
 
-// timeofday is elapsed wall time in deciseconds, including waits and scheduling.
+/// timeofday is elapsed wall time in deciseconds, including waits and scheduling.
 /process/garbage/proc/profile_cost(type_name, forced, started, start_tick)
 	var/elapsed = world.timeofday - started
 	if (elapsed < 0)

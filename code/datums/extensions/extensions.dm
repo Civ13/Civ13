@@ -36,7 +36,7 @@
 		. = construct_extension_instance(extension_data[1], extension_data[2], extension_data.Copy(3))
 		source.extensions[base_type] = .
 
-//Fast way to check if it has an extension, also doesn't trigger instantiation of lazy loaded extensions
+///Fast way to check if it has an extension, also doesn't trigger instantiation of lazy loaded extensions
 /proc/has_extension(var/datum/source, var/base_type)
 	return (source.extensions && source.extensions[base_type])
 
@@ -92,9 +92,9 @@
 	atom_holder.name = replacetext(atom_holder.name, full_label, "", index, index + length(full_label))
 	GLOB.name_set_event.raise_event(src, old_name, atom_holder.name)
 
-// We may have to do something more complex here
-// in case something appends strings to something that's labelled rather than replace the name outright
-// Non-printable characters should be of help if this comes up
+/// We may have to do something more complex here
+/// in case something appends strings to something that's labelled rather than replace the name outright
+/// Non-printable characters should be of help if this comes up
 /datum/extension/labels/proc/AppendLabelsToName(var/name)
 	if(!LAZYLEN(labels))
 		return name

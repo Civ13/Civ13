@@ -43,7 +43,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 		client.pixel_x = 0
 		client.pixel_y = 0
 
-// jitteriness - copy+paste of dizziness
+/// jitteriness - copy+paste of dizziness
 /mob/var/is_jittery = FALSE
 /mob/var/jitteriness = FALSE//Carbon
 /mob/proc/make_jittery(var/amount)
@@ -57,7 +57,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 			jittery_process()
 
 
-// Typo from the oriignal coder here, below lies the jitteriness process. So make of his code what you will, the previous comment here was just a copypaste of the above.
+/// Typo from the oriignal coder here, below lies the jitteriness process. So make of his code what you will, the previous comment here was just a copypaste of the above.
 /mob/proc/jittery_process()
 	//var/old_x = pixel_x
 	//var/old_y = pixel_y
@@ -78,7 +78,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 	pixel_y = old_y
 
 
-//handles up-down floaty effect in space and zero-gravity
+///handles up-down floaty effect in space and zero-gravity
 /mob/var/is_floating = FALSE
 /mob/var/floatiness = FALSE
 
@@ -161,7 +161,7 @@ note dizziness decrements automatically in the mob's Life() proc.
 	animate(src, pixel_x = pixel_x + pixel_x_diff, pixel_y = pixel_y + pixel_y_diff, time = 2)
 	animate(pixel_x = rest_pixel_x(), pixel_y = rest_pixel_y(), time = 2)
 
-// Where attack animations return to; a tree climber rests at the treetop.
+/// Where attack animations return to; a tree climber rests at the treetop.
 /atom/movable/proc/rest_pixel_x()
 	return initial(pixel_x)
 
@@ -361,10 +361,10 @@ note dizziness decrements automatically in the mob's Life() proc.
 			spintime -= speed
 	return
 
-// This is an ownership constructor, not an exception for foreign images.
-// The exact running producer supplies its sealed, still-unanimated strike.
-// A fresh ordinary visual decision is deliberately stricter than canopy-only
-// admission: a visible occluder must not reveal a hidden worker or tool FX.
+/// This is an ownership constructor, not an exception for foreign images.
+/// The exact running producer supplies its sealed, still-unanimated strike.
+/// A fresh ordinary visual decision is deliberately stricter than canopy-only
+/// admission: a visible occluder must not reveal a hidden worker or tool FX.
 /datum/root_tree_presenter/proc/resource_strike(datum/resource_work_animation/A)
 	if(retired || !scene_active || !owner || owner.root_tree_presenter != src || owner.los_context != context || owner.los_dirty || work_images.len >= 64 || !planes_admitted())
 		return null

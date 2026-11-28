@@ -290,7 +290,7 @@
 	water_turf_list += src
 	water_registry_index = water_turf_list.len
 
-// Replacement invokes Del(), and list entries would otherwise follow the new turf.
+/// Replacement invokes Del(), and list entries would otherwise follow the new turf.
 /turf/floor/beach/water/Del()
 	if (water_registry_index)
 		var/last_index = water_turf_list.len

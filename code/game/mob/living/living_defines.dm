@@ -1,3 +1,6 @@
+/// A mob that is alive: it has health, takes damage, breathes, eats and dies.
+///
+/// Players are [/mob/living/human]; animals are [/mob/living/simple_animal].
 /mob/living
 	see_in_dark = 2
 	see_invisible = SEE_INVISIBLE_LIVING

@@ -3,10 +3,10 @@
 // key for that kind falls back to its "melee" value, so armor that has not
 // been given per-kind values protects exactly as before.
 
-// Set on a type whose sharp/edge flags give the wrong kind of hit.
+/// Set on a type whose sharp/edge flags give the wrong kind of hit.
 /obj/var/hit_kind = null
 
-// Edged things cut, pointed things pierce, everything else is blunt.
+/// Edged things cut, pointed things pierce, everything else is blunt.
 /proc/hit_kind_for(sharp, edge)
 	if (edge)
 		return HIT_CUT
@@ -22,7 +22,7 @@
 /proc/is_melee_hit_kind(type)
 	return type == HIT_CUT || type == HIT_PIERCE || type == HIT_BLUNT
 
-// The protection an armor list gives against one kind of hit.
+/// The protection an armor list gives against one kind of hit.
 /proc/armor_rating(list/armor, type)
 	if (!islist(armor))
 		return 0
@@ -31,7 +31,7 @@
 		value = armor["melee"]
 	return isnum(value) ? value : 0
 
-// Weapons whose sharp/edge flags name the wrong kind of hit.
+/// Weapons whose sharp/edge flags name the wrong kind of hit.
 /obj/item/weapon/material/spear
 	hit_kind = HIT_PIERCE
 /obj/item/weapon/material/spear/halberd

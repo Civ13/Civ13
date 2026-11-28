@@ -45,9 +45,9 @@
 				next_can_change_weather = world.realtime + change_delay
 	weather_events()
 
-// Blizzards, sandstorms and heat waves are weather systems like any other:
-// they arrive from upwind, pass over and move on. An admin calls one down by
-// setting the map's triggered_ flag; summer also brings heat waves by itself.
+/// Blizzards, sandstorms and heat waves are weather systems like any other:
+/// they arrive from upwind, pass over and move on. An admin calls one down by
+/// setting the map's triggered_ flag; summer also brings heat waves by itself.
 /proc/weather_events()
 	if (!map)
 		return
@@ -60,7 +60,7 @@
 		if (weather_systems.len == weather_storm_count)
 			weather_system_spawn(WEATHER_SYSTEM_HEAT, FALSE, null, null, 600)
 
-// Draws the weather systems for the players near them (weather_chunks.dm).
+/// Draws the weather systems for the players near them (weather_chunks.dm).
 /process/weather_chunks/setup()
 	name = "weather drawing"
 	schedule_interval = 2 SECONDS

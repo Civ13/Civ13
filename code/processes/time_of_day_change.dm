@@ -5,8 +5,8 @@
 	var/setup_lighting = FALSE
 	var/updating_lighting = FALSE
 	var/lighting_revision = 0
-	// Whether daylight counted as light in the last tint sweep (or the first
-	// full sweep, which runs update_overlay with the same rule).
+	/// Whether daylight counted as light in the last tint sweep (or the first
+	/// full sweep, which runs update_overlay with the same rule).
 	var/tint_daylight_reveals = TRUE
 
 /process/time_of_day_change/setup()
@@ -17,7 +17,7 @@
 	always_runs = TRUE
 	processes.time_of_day_change = src
 
-// Requests share one worker. Calls during a yield replace the pending target.
+/// Requests share one worker. Calls during a yield replace the pending target.
 /process/time_of_day_change/fire(var/special = FALSE)
 	if (!special)
 		return
@@ -52,11 +52,11 @@
 	updating_lighting = FALSE
 	admincaller = null
 
-// Both sweeps index a one-time copy instead of using for-in. A for-in loop
-// over a list this size that sleeps pays a cost proportional to the whole
-// list every time it resumes, outside world.tick_usage. On Gaia that held
-// every day/night change ~50% behind real time for 10-15 seconds, which
-// players saw as stuttering movement. The copy keeps for-in's snapshot.
+/// Both sweeps index a one-time copy instead of using for-in. A for-in loop
+/// over a list this size that sleeps pays a cost proportional to the whole
+/// list every time it resumes, outside world.tick_usage. On Gaia that held
+/// every day/night change ~50% behind real time for 10-15 seconds, which
+/// players saw as stuttering movement. The copy keeps for-in's snapshot.
 /process/time_of_day_change/proc/apply_daylight(target, revision)
 	var/work = 0
 	// Daylight on the client (daylight_on_client): the overlays never carry

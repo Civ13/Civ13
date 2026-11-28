@@ -1,5 +1,5 @@
-// Seeing down through open air (code/modules/multiz/open_air_view.dm): links the
-// open-air cells around each player's screen to the level below.
+/// Seeing down through open air (code/modules/multiz/open_air_view.dm): links the
+/// open-air cells around each player's screen to the level below.
 /process/open_air_view
 	var/tmp/work_index = 1
 	var/tmp/list/paused_work

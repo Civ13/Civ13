@@ -30,9 +30,9 @@
 		PROCESS_LIST_CHECK
 		PROCESS_TICK_CHECK
 
-// Hard safety bound on projectiles in flight. Above it the oldest (launched
-// first, furthest along) are dropped; the old 500 cap dropped the newest, so a
-// big volley lost shots before they moved (100 of 600 in the projectile probe).
+/// Hard safety bound on projectiles in flight. Above it the oldest (launched
+/// first, furthest along) are dropped; the old 500 cap dropped the newest, so a
+/// big volley lost shots before they moved (100 of 600 in the projectile probe).
 #define PROJECTILE_FLIGHT_CAP 1000
 
 /process/projectile/reset_current_list()

@@ -20,7 +20,7 @@
 #define WEAR_WORK "work"
 #define WEAR_HIT "hit"
 
-// Wear the item by amount. Returns TRUE when it broke and is being deleted.
+/// Wear the item by amount. Returns TRUE when it broke and is being deleted.
 /obj/item/proc/apply_wear(amount, cause = WEAR_WORK, consumed = FALSE)
 	if (cause == WEAR_BLOW)
 		amount = plating_wear(amount)
@@ -28,11 +28,11 @@
 	health -= amount
 	return check_health(consumed)
 
-// Break the item if it is worn out. Returns TRUE when it broke.
+/// Break the item if it is worn out. Returns TRUE when it broke.
 /obj/item/proc/check_health(consumed)
 	return FALSE
 
-// How worn the item is, from 1 (as made) to 0, or null when it has no health.
+/// How worn the item is, from 1 (as made) to 0, or null when it has no health.
 /obj/item/proc/wear_fraction()
 	if (isnull(health) || !maxhealth)
 		return null
@@ -51,7 +51,7 @@
 	health = min(health + amount, maxhealth)
 	return TRUE
 
-// TRUE when one more repair would leave less than 1 to repair to; check it
-// before the wait so nobody spends the time for nothing.
+/// TRUE when one more repair would leave less than 1 to repair to; check it
+/// before the wait so nobody spends the time for nothing.
 /obj/item/proc/too_worn_to_repair(strain = 0)
 	return maxhealth - min(strain, maxhealth * 0.1) < 1

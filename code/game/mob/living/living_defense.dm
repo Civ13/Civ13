@@ -10,7 +10,7 @@
 	1 - halfblock
 	2 - fullblock
 */
-// Extra armor penetration a hit of this kind gets from the armor it meets.
+/// Extra armor penetration a hit of this kind gets from the armor it meets.
 /mob/living/proc/armor_gap_penetration(def_zone, attack_flag)
 	return 0
 
@@ -54,13 +54,13 @@
 		return TRUE
 	return FALSE
 
-//if null is passed for def_zone, then this should return something appropriate for all zones (e.g. area effect damage)
+///if null is passed for def_zone, then this should return something appropriate for all zones (e.g. area effect damage)
 /mob/living/proc/getarmor(var/def_zone, var/type)
 	return FALSE
 
-// Damage a projectile still deals through armor. Armor absorbs the share
-// armor/penetration of the hit and stops it at or above the round's
-// penetration. It never raises damage above the round's own.
+/// Damage a projectile still deals through armor. Armor absorbs the share
+/// armor/penetration of the hit and stops it at or above the round's
+/// penetration. It never raises damage above the round's own.
 /proc/projectile_armor_residual(damage, penetration, armor)
 	if (damage <= 0)
 		return 0
@@ -121,7 +121,7 @@
 	// Stun, weaken and agony riders need the round to get through.
 	P.on_hit(src, impact.stopped ? 2 : 0, def_zone)
 
-//Handles the effects of "stun" weapons
+///Handles the effects of "stun" weapons
 /mob/living/proc/stun_effect_act(var/stun_amount, var/agony_amount, var/def_zone, var/used_weapon=null)
 	flash_pain()
 
@@ -148,7 +148,7 @@
 /mob/living/proc/resolve_item_attack(obj/item/I, mob/living/user, var/target_zone)
 	return target_zone
 
-//Called when the mob is hit with an item in combat. Returns the blocked result
+///Called when the mob is hit with an item in combat. Returns the blocked result
 /mob/living/proc/hit_with_weapon(obj/item/I, mob/living/user, var/effective_force, var/hit_zone)
 	visible_message("<span class='danger'>[src] has been [I.attack_verb.len? pick(I.attack_verb) : "attacked"] with the [I.name] by [user]!</span>")
 
@@ -158,7 +158,7 @@
 	I.on_weapon_contact(src, user)
 	return blocked
 
-//returns FALSE if the effects failed to apply for some reason, TRUE otherwise.
+///returns FALSE if the effects failed to apply for some reason, TRUE otherwise.
 /mob/living/proc/standard_weapon_hit_effects(obj/item/I, mob/living/user, var/effective_force, var/blocked, var/hit_zone)
 	if (!effective_force || blocked >= 2)
 		return FALSE
@@ -174,7 +174,7 @@
 
 	return TRUE
 
-//this proc handles being hit by a thrown atom
+///this proc handles being hit by a thrown atom
 /mob/living/hitby(atom/movable/AM as mob|obj,var/speed = THROWFORCE_SPEED_DIVISOR)//Standardization and logging -Sieve
 	if (istype(AM,/obj/))
 		var/obj/O = AM
@@ -249,7 +249,7 @@
 	embedded += O
 	verbs += /mob/proc/yank_out_object
 
-//This is called when the mob is thrown into a dense turf
+///This is called when the mob is thrown into a dense turf
 /mob/living/proc/turf_collision(var/turf/T, var/speed)
 	visible_message(SPAN_DANGER("[src] slams into \the [T]!"))
 	take_organ_damage(speed*5)
@@ -377,7 +377,7 @@ var/obj/human_fire_overlay_lying = null
 /mob/living/proc/get_heat_protection()
 	return FALSE
 
-//Finds the effective temperature that the mob is burning at.
+///Finds the effective temperature that the mob is burning at.
 /mob/living/proc/fire_burn_temperature()
 	if (fire_stacks <= 0)
 		return FALSE

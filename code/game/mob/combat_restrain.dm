@@ -12,8 +12,8 @@
 /obj/item/weapon/grab
 	var/tmp/restrain_locked = FALSE // the Restrain stance has jointlocked them
 
-// Trained enough to follow through an arrest: dexterity well above average or
-// a Student rank in Grappling.
+/// Trained enough to follow through an arrest: dexterity well above average or
+/// a Student rank in Grappling.
 /mob/living/human/proc/restrain_flow_unlocked()
 	if (getStatCoeff("dexterity") >= COMBAT_REACTION_SKILL)
 		return TRUE
@@ -141,8 +141,8 @@
 	put_in_hands(I)
 	return FALSE
 
-// Puts carried legcuffs, a gag or a blindfold from your free hand onto a
-// pinned or cuffed victim, after a short struggle.
+/// Puts carried legcuffs, a gag or a blindfold from your free hand onto a
+/// pinned or cuffed victim, after a short struggle.
 /mob/living/human/proc/restrain_put_on(obj/item/weapon/grab/G, obj/item/I, slot, part, action, logged)
 	var/mob/living/human/T = G.affecting
 	if (!restrain_take_in_hand(I))

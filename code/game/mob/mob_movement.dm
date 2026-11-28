@@ -155,7 +155,7 @@
 				to_chat(usr, SPAN_RED("This mob type cannot drop items."))
 			return
 
-//This gets called when you press the delete button.
+///This gets called when you press the delete button.
 /client/verb/delete_key_pressed()
 	set hidden = TRUE
 
@@ -203,7 +203,7 @@
 /client/Center()
 	return
 
-//This proc should never be overridden elsewhere at /atom/movable to keep directions sane.
+///This proc should never be overridden elsewhere at /atom/movable to keep directions sane.
 /atom/movable/Move(newloc, direct)
 	if (!persistence_movement_allowed(src, newloc))
 		return FALSE
@@ -381,8 +381,8 @@
 /mob/var/next_cannotmove_message = -1
 /mob/var/list/next_change_dir = null
 
-// Reuse the legacy movement cleanup before smooth admission can reject a
-// stale grab at an owned offset. Never remove a live or in-progress grab.
+/// Reuse the legacy movement cleanup before smooth admission can reject a
+/// stale grab at an owned offset. Never remove a live or in-progress grab.
 /mob/proc/prune_destroyed_grab_list()
 	if (!grab_list || !grab_list.len)
 		return
@@ -1241,9 +1241,9 @@
 // loop-based movement magic
 /mob/var/movement_eastwest = null
 /mob/var/movement_northsouth = null
-// The held axes came from Alt+direction: slide by offset instead of by tile.
+/// The held axes came from Alt+direction: slide by offset instead of by tile.
 /mob/var/tmp/movement_fine = FALSE
-// A held Alt+direction starts sliding at this time; a quick tap only nudges.
+/// A held Alt+direction starts sliding at this time; a quick tap only nudges.
 /client/var/tmp/fine_offset_glide_at = 0
 
 /mob/proc/held_movement_direction()
@@ -1251,10 +1251,10 @@
 		click_route.steer()
 	return (movement_northsouth || 0) | (movement_eastwest || 0)
 
-// A bump chop or bump mine consumes the held movement key that walked into
-// the tree or rock: the player stops pushing that way (and cannot nudge out of
-// the work wait) until the key is released and pressed again. Other held axes
-// keep moving, so a diagonal walk slides along. Movement macros do not repeat.
+/// A bump chop or bump mine consumes the held movement key that walked into
+/// the tree or rock: the player stops pushing that way (and cannot nudge out of
+/// the work wait) until the key is released and pressed again. Other held axes
+/// keep moving, so a diagonal walk slides along. Movement macros do not repeat.
 /mob/proc/halt_held_movement_toward(atom/A)
 	var/held = (movement_northsouth || 0) | (movement_eastwest || 0)
 	var/toward = held & get_dir(src, A)
@@ -1269,13 +1269,13 @@
 	if (!movement_northsouth && !movement_eastwest)
 		movement_fine = FALSE
 
-// The fine_step value the movementMachine passes for this mob's held keys.
+/// The fine_step value the movementMachine passes for this mob's held keys.
 /mob/proc/held_fine_step()
 	if (movement_fine)
 		return FINE_STEP_HELD
 	return ishuman(src) ? FINE_STEP_FREE : FALSE
 
-// when a client changes mobs or logs out they stop moving
+/// when a client changes mobs or logs out they stop moving
 /mob/Logout()
 	click_route_cancel()
 	movement_eastwest = null
@@ -1465,9 +1465,9 @@
 				RC.stop_move_drone()
 
 
-// this is a wrapper that checks if the game is running in OpenDream,
-// if YES: Run our own implementation of walk_away(), since it is not implemented
-// if NO: Run the normal walk_away() proc
+/// this is a wrapper that checks if the game is running in OpenDream,
+/// if YES: Run our own implementation of walk_away(), since it is not implemented
+/// if NO: Run the normal walk_away() proc
 /atom/var/walk_id = 0
 
 /atom/proc/walk_away_od(atom/Trg, Max=5, Lag=0, Speed=0)
@@ -1498,11 +1498,11 @@
 			sleep(world.tick_lag)
 	#endif
 
-// Alt+direction: a press nudges 2 pixels at once; holding the chord past
-// FINE_OFFSET_GLIDE_DELAY slides by offset at the ordinary walking or running
-// pace (movementMachine), and releasing it stops within one 2px pulse. The
-// held axes use the same key-up lifecycle as ordinary movement, so release,
-// logout and body handoff clear them exactly as they clear held walking.
+/// Alt+direction: a press nudges 2 pixels at once; holding the chord past
+/// FINE_OFFSET_GLIDE_DELAY slides by offset at the ordinary walking or running
+/// pace (movementMachine), and releasing it stops within one 2px pulse. The
+/// held axes use the same key-up lifecycle as ordinary movement, so release,
+/// logout and body handoff clear them exactly as they clear held walking.
 /client/verb/fine_offset_start(direction as num)
 	set name = ".fine-offset-start"
 	set hidden = TRUE
