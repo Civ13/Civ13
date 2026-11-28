@@ -99,6 +99,8 @@ var/trapdoors_runtime = null
 	var/obj/structure/simple_door/key_door/anyone/trapdoor/TD = trapdoor_at(well)
 	trapdoors_assert(istype(TD) && QDELETED(kit), "kit_laid")
 	trapdoors_assert(!TD.state && !TD.density && !TD.opacity && TD.name == "wooden trapdoor", "laid_shut_flat")
+	TD.inner_dir = 0
+	trapdoors_assert(TD.door_inner_side() == 0, "no_inside_without_chosen_side_or_lock")
 	TD.inner_dir = UP
 	trapdoors_assert(trapdoor_fit_refusal(well, above), "one_per_opening")
 	trapdoors_assert(trapdoor_fit_refusal(locate(3, 5, 2), above), "not_on_floor")
@@ -144,6 +146,13 @@ var/trapdoors_runtime = null
 	trapdoors_hands(below, latch, driver)
 	bottom.attackby(latch, below)
 	trapdoors_assert(TD.door_lock && TD.door_lock.kind == "latch" && TD.door_lock.side == DOWN, "latch_from_below")
+	TD.inner_dir = 0
+	trapdoors_assert(TD.door_inner_side() == UP, "inside_opposite_latch")
+	TD.inner_dir = DOWN
+	trapdoors_assert(TD.door_inner_side() == DOWN, "chosen_inside_takes_precedence_over_latch")
+	TD.inner_dir = -1
+	trapdoors_assert(TD.door_inner_side() == 0, "neither_side_takes_precedence_over_latch")
+	TD.inner_dir = UP
 	TD.Open()
 	sleep(12)
 	trapdoors_assert(TD.state && edge_open_air(well), "open_is_opening")
