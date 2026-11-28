@@ -196,6 +196,10 @@ var/cut_runtime_error = FALSE
 		H.drop_from_inventory(C)
 	C.resolve_attackby(H, H)
 	cut_check(C.amount == 2 && hair_dye_current(H, TRUE) == "#be46aa", "dropping the sheet during application does not pay or recolour")
+	var/datum/body_build/kept_build = H.body_build
+	H.body_build = new /datum/body_build/orc
+	cut_check(hair_dye_style(H, FALSE) == H.h_style && isnull(hair_dye_style(H, TRUE)), "a build without facial hair can still dye scalp hair")
+	H.body_build = kept_build
 
 	// Optional render output uses the same BYOND blend and existing character sprites.
 	if (world.params["dump"])

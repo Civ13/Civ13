@@ -125,7 +125,7 @@
 	return head_organ && !head_organ.is_stump()
 
 /proc/hair_dye_style(mob/living/human/H, facial)
-	if (QDELETED(H) || !H.species || !H.body_build || H.body_build.nohair || H.body_build.nofacialhair)
+	if (QDELETED(H) || !H.species || !H.body_build || (facial ? H.body_build.nofacialhair : H.body_build.nohair))
 		return null
 	var/style = facial ? H.f_style : H.h_style
 	var/datum/sprite_accessory/S = facial ? facial_hair_styles_list[style] : hair_styles_list[style]
