@@ -11,11 +11,11 @@
 	5. The gameticker is created.
 
 */
-// The global_init instance is declared in code/global_init_last.dm, the last
-// file in civ13.dme, so every global it fills already holds its initial value.
+/// The global_init instance is declared in code/global_init_last.dm, the last
+/// file in civ13.dme, so every global it fills already holds its initial value.
 var/global/list/approved_list = list()
 var/global/list/whitelist_list = list()
-// Unavailable is distinct from a successfully published authoritative empty set.
+/// Unavailable is distinct from a successfully published authoritative empty set.
 var/global/approved_list_ready = FALSE
 var/global/whitelist_list_ready = FALSE
 var/global/list/faction_list_blue = list()
@@ -356,7 +356,7 @@ var/world_topic_spam_protect_time = world.timeofday
 	config = new /datum/configuration()
 	config.load("config/config.txt", "config")
 
-// Escape literal listing text and attributes without BYOND's URL auto-detection.
+/// Escape literal listing text and attributes without BYOND's URL auto-detection.
 /proc/hub_status_text(value)
 	var/text = "[value]"
 	text = replacetext(text, "&", "&amp;")
@@ -366,7 +366,7 @@ var/world_topic_spam_protect_time = world.timeofday
 	text = replacetext(text, "'", "&#39;")
 	return text
 
-// Only absolute HTTP(S) links with a conservative ASCII URL alphabet belong here.
+/// Only absolute HTTP(S) links with a conservative ASCII URL alphabet belong here.
 /proc/hub_status_link(url, label, open_new_window = FALSE)
 	if (!istext(url))
 		return ""
@@ -396,8 +396,8 @@ var/world_topic_spam_protect_time = world.timeofday
 		target = " target=\"_blank\" rel=\"noopener noreferrer\""
 	return "<a href=\"[hub_status_text(url)]\"[target]>[hub_status_text(label)]</a>"
 
-// Only fixed public labels leave this snapshot. Never include error strings,
-// file paths, coordinates, sessions, operation IDs or diagnostic payloads.
+/// Only fixed public labels leave this snapshot. Never include error strings,
+/// file paths, coordinates, sessions, operation IDs or diagnostic payloads.
 /proc/player_status_observation()
 	var/datum/persistence_world_operation/P = persistence_active_operation
 	var/recovery_hold = persistence_load_recovery_required
@@ -425,9 +425,9 @@ var/world_topic_spam_protect_time = world.timeofday
 		"character_unconfirmed" = !!(map && map_storage && persistence_bed_return_enabled() && (!persistence_player_restore_ready || map_storage.player_restoration_blocked()))
 	)
 
-// Short player-facing labels (Hub listing and stat panel). The world line is
-// empty while the world simply runs; the joining line says only whether and
-// when a player can join. Wording reviewed by Fable (2026-11-22).
+/// Short player-facing labels (Hub listing and stat panel). The world line is
+/// empty while the world simply runs; the joining line says only whether and
+/// when a player can join. Wording reviewed by Fable (2026-11-22).
 /proc/player_world_activity(list/state)
 	if(state["recovery_hold"]) return "Maintenance"
 	if(state["moving"] || state["standby"]) return "Updating"
@@ -461,7 +461,7 @@ var/world_topic_spam_protect_time = world.timeofday
 	if(state["character_unconfirmed"]) return "Open (characters loading)"
 	return "Open"
 
-// The BYOND hub keeps about this many characters of a listing's status.
+/// The BYOND hub keeps about this many characters of a listing's status.
 #define HUB_STATUS_MAX_LENGTH 255
 
 /world/proc/update_status()
@@ -582,9 +582,9 @@ var/global/persistence_reboot_scheduled = FALSE
 var/global/persistence_played_since_save = FALSE
 var/global/persistence_empty_since = 0
 var/global/persistence_reboot_due = FALSE
-#define PERSISTENCE_EMPTY_SAVE_DELAY 3000 // 5 minutes empty before the catch-up save
+#define PERSISTENCE_EMPTY_SAVE_DELAY 3000 /// 5 minutes empty before the catch-up save
 
-// Clients other than the host (config/host.txt or the hosting key).
+/// Clients other than the host (config/host.txt or the hosting key).
 /proc/persistence_active_players()
 	var/host = fexists("config/host.txt") ? ckey(file2text("config/host.txt")) : null
 	var/count = 0

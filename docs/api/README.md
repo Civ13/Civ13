@@ -53,6 +53,10 @@ annotate the module. Document arguments, return values, side effects and sleep b
 in prose. Crosslinks use `[/type/proc/name]`, `[/type/var/name]`, `[MACRO]` or
 `[label][/type]`; the destination must be documented. Escape literal bracket expressions
 or format them as code. A one-line type note without documented members may not get a page.
+Only `///` and `/** */` are read; a plain `//` comment never reaches the reference. A comment
+above the first of a group of vars or defines documents that one item only, so keep section
+headings as plain `//` comments. The landing page is `docs/api/index.md`, set as `index_file`
+in `SpacemanDMM.toml`; every link on it must point at a documented item.
 See the [upstream conventions](https://github.com/SpaceManiac/SpacemanDMM/blob/suite-1.10/crates/dmdoc/README.md).
 
 ## Validation and publication
@@ -61,8 +65,9 @@ The read-only-permissions PR/default-branch workflow builds and uploads an HTML 
 and diagnostic log. It never deploys PR content and requires no secrets. Bulk HTML stays
 out of history. `build.json` records head SHA, generator hash and page count.
 The script checks local links, fragments, assets, and representative callback proc pages.
-Nine pre-existing crosslink diagnostics are listed exactly in `baseline-diagnostics.txt`;
-any diagnostic change fails and requires review. Do not refresh that file blindly.
+`baseline-diagnostics.txt` lists the crosslink diagnostics the build accepts. It is empty:
+any diagnostic fails the build, so fix the comment (document the target, or put bracketed
+text in backticks) instead of adding a line there.
 dmdoc prints parser errors but may return success, so unexpected stderr also fails validation.
 Coverage is deliberately informational, not a universal annotation requirement.
 

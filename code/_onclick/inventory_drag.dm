@@ -17,7 +17,7 @@
 	so the caller's normal MouseDrop behaviour runs instead.
 */
 
-// Returns TRUE if A is carried by user, at any depth of nested items.
+/// Returns TRUE if A is carried by user, at any depth of nested items.
 /proc/inventory_drag_carried_by(atom/movable/A, mob/user)
 	var/atom/current = A.loc
 	while (current && !isturf(current))
@@ -26,7 +26,7 @@
 		current = current.loc
 	return FALSE
 
-// Returns TRUE if user can reach A: carried, or inside items resting next to user.
+/// Returns TRUE if user can reach A: carried, or inside items resting next to user.
 /proc/inventory_drag_in_reach(atom/movable/A, mob/user)
 	var/atom/movable/current = A
 	while (current)
@@ -40,7 +40,7 @@
 		current = L
 	return FALSE
 
-// Returns TRUE if container is A itself or holds A at any depth.
+/// Returns TRUE if container is A itself or holds A at any depth.
 /proc/inventory_drag_contains(atom/container, atom/A)
 	var/atom/current = A
 	while (current && !isturf(current))
@@ -94,7 +94,7 @@
 		return inventory_drag_to_storage(S, H)
 	return FALSE
 
-// Works out which storage a drop onto over means, or null if it is not a storage drop.
+/// Works out which storage a drop onto over means, or null if it is not a storage drop.
 /obj/item/proc/inventory_drag_target_storage(atom/over, mob/living/human/user)
 	if (istype(over, /obj/screen/storage))
 		var/obj/screen/storage/box = over
@@ -108,7 +108,7 @@
 		return over.loc
 	return null
 
-// Applies the item's pickup delay when it is not already in the user's hands.
+/// Applies the item's pickup delay when it is not already in the user's hands.
 /obj/item/proc/inventory_drag_pickup_delay(mob/living/human/user, fixed_hand = FALSE)
 	if (equiptimer <= 0 || user.item_is_in_hands(src))
 		return TRUE
@@ -120,8 +120,8 @@
 		return FALSE
 	return inventory_drag_in_reach(src, user)
 
-// Takes the item out of wherever it is now (storage or floor) so it can be placed elsewhere.
-// Returns the storage it came from, src's turf when it was on the floor, or null on failure.
+/// Takes the item out of wherever it is now (storage or floor) so it can be placed elsewhere.
+/// Returns the storage it came from, src's turf when it was on the floor, or null on failure.
 /obj/item/proc/inventory_drag_take_out(mob/living/human/user)
 	if (istype(loc, /obj/item/weapon/storage))
 		var/obj/item/weapon/storage/from = loc
@@ -137,14 +137,14 @@
 		return T
 	return null
 
-// Puts the item back where inventory_drag_take_out() found it after a failed placement.
+/// Puts the item back where inventory_drag_take_out() found it after a failed placement.
 /obj/item/proc/inventory_drag_put_back(atom/origin)
 	if (istype(origin, /obj/item/weapon/storage))
 		var/obj/item/weapon/storage/from = origin
 		if (loc != from && !from.handle_item_insertion(src, TRUE))
 			persistence_set_loc(get_turf(from))
 
-// Storage types whose attackby() adds rules beyond can_be_inserted() can refuse drag insertion here.
+/// Storage types whose attackby() adds rules beyond can_be_inserted() can refuse drag insertion here.
 /obj/item/weapon/storage/proc/accepts_inventory_drag(obj/item/W, mob/user)
 	return TRUE
 

@@ -1,3 +1,6 @@
+/// The base of everything that exists on the map: turfs, areas, objects and mobs.
+///
+/// Holds what every map thing shares - examine text, fingerprints and blood, reagents, attack and click entry points, explosion and fire reactions. Things that can move add to it in [/atom/movable].
 /atom
 	layer = 2
 	appearance_flags = TILE_BOUND
@@ -41,10 +44,10 @@
 /atom/proc/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
 	return FALSE
 
-// Joins an adjusting object to matching neighbours: with update_self its
-// icon_state becomes base_state plus the joined directions, and with
-// update_others each matching neighbour rejoins too. Shared by covers, the
-// Japanese barricade and the Abashiri and medieval windows.
+/// Joins an adjusting object to matching neighbours: with update_self its
+/// icon_state becomes base_state plus the joined directions, and with
+/// update_others each matching neighbour rejoins too. Shared by covers, the
+/// Japanese barricade and the Abashiri and medieval windows.
 /proc/join_neighbours(atom/A, adjusts, base_state, update_self, update_others)
 	if (!adjusts)
 		return
@@ -93,9 +96,9 @@
 /atom/proc/Bumped(AM as mob|obj)
 	return
 
-// Convenience proc to see if a container is open for chemistry handling
-// returns true if open
-// false if closed
+/// Convenience proc to see if a container is open for chemistry handling
+/// returns true if open
+/// false if closed
 /atom/proc/is_open_container()
 	return flags & OPENCONTAINER
 
@@ -111,8 +114,8 @@
 /atom/proc/CheckExit(atom/movable/mover, turf/target, exit_direction = null)
 	return TRUE
 
-// Only an authenticated executing experimental large-animal pulse installs a
-// frame. Ordinary movement and native parent Uncross results stay unchanged.
+/// Only an authenticated executing experimental large-animal pulse installs a
+/// frame. Ordinary movement and native parent Uncross results stay unchanged.
 /obj/Uncross(atom/movable/mover, atom/newloc)
 	. = ..()
 	if (!. || !istype(mover, /mob/living/simple_animal))
@@ -199,7 +202,7 @@
 
 	return distance == -1 || (get_dist(src, user) <= distance)
 
-//called to set the atom's dir and used to add behaviour to dir-changes
+///called to set the atom's dir and used to add behaviour to dir-changes
 /atom/proc/set_dir(new_dir)
 	var/old_dir = dir
 	if (new_dir == old_dir)
@@ -384,7 +387,7 @@
 		A.fingerprintshidden |= fingerprintshidden.Copy()	//admin	A.fingerprintslast = fingerprintslast
 
 
-//returns TRUE if made bloody, returns FALSE otherwise
+///returns TRUE if made bloody, returns FALSE otherwise
 /atom/proc/add_blood(mob/living/human/M as mob)
 	if (flags & NOBLOODY)
 		return FALSE
@@ -458,11 +461,11 @@
 			else if (blind_message)
 				M.show_message(blind_message, 2)
 
-// Show a message to all mobs and objects in earshot of this atom
-// Use for objects performing audible actions
-// message is the message output to anyone who can hear.
-// deaf_message (optional) is what deaf people will see.
-// hearing_distance (optional) is the range, how many tiles away the message can be heard.
+/// Show a message to all mobs and objects in earshot of this atom
+/// Use for objects performing audible actions
+/// message is the message output to anyone who can hear.
+/// deaf_message (optional) is what deaf people will see.
+/// hearing_distance (optional) is the range, how many tiles away the message can be heard.
 /atom/proc/audible_message(var/message, var/deaf_message, var/hearing_distance)
 
 	var/range = 7

@@ -1,6 +1,6 @@
-// Save admission owns this restriction, including preparation and cleanup.
-// Imports must be free to reconstruct locations. Same-z save hooks (for
-// example paid rack transfers) remain valid; never wait inside the serializer.
+/// Save admission owns this restriction, including preparation and cleanup.
+/// Imports must be free to reconstruct locations. Same-z save hooks (for
+/// example paid rack transfers) remain valid; never wait inside the serializer.
 /proc/persistence_live_contents(atom/movable/container)
 	for (var/atom/movable/child in container)
 		if (!child.gcDestroyed && !child.gc_destroyed)
@@ -28,6 +28,9 @@
 		return !destination && (mover.gcDestroyed || mover.gc_destroyed) && !persistence_live_contents(mover)
 	return origin.z == target.z
 
+/// An atom that can change location: every [/obj] and [/mob].
+///
+/// Adds movement, pulling, throwing and buckling on top of [/atom]. Turfs and areas are not movable.
 /atom/movable
 	layer = 3
 	plane = GAME_PLANE
@@ -40,14 +43,14 @@
 	var/range = 0
 	var/turf/throw_source = null
 	var/turf/last_throw_source = null // when we need a longterm reference
-	// Only the initial, uninterrupted overlap of a human's released item.
-	// The custom saver enumerates tmp fields; see persistence_runtime_var.
+	/// Only the initial, uninterrupted overlap of a human's released item.
+	/// The custom saver enumerates tmp fields; see persistence_runtime_var.
 	var/tmp/mob/living/human/throw_launch_source = null
 	var/tmp/throw_launch_dx = null
 	var/tmp/throw_launch_dy = null
 	var/tmp/throw_launch_x = null
 	var/tmp/throw_launch_y = null
-	// Identity of one accepted flight, never a reusable permission flag.
+	/// Identity of one accepted flight, never a reusable permission flag.
 	var/tmp/list/throw_flight_token = null
 	var/atom/original_target = null
 	var/throw_speed = 2
@@ -99,8 +102,8 @@
 		pulledby = null
 	forceMove(null)
 
-// called by mobs when e.g. having the atom as their machine, pulledby, loc (AKA mob being inside the atom) or buckled var set.
-// see code/modules/mob/mob_movement.dm for more.
+/// called by mobs when e.g. having the atom as their machine, pulledby, loc (AKA mob being inside the atom) or buckled var set.
+/// see code/modules/mob/mob_movement.dm for more.
 /atom/movable/proc/relaymove(var/mob/mob, direction)
 
 	if (direction)
@@ -210,8 +213,8 @@
 	#endif
 	return TRUE
 
-// Preserve raw loc-assignment semantics at legacy teleport sites: adding
-// forceMove callbacks there changes collision/Entered behavior and can recurse.
+/// Preserve raw loc-assignment semantics at legacy teleport sites: adding
+/// forceMove callbacks there changes collision/Entered behavior and can recurse.
 /atom/movable/proc/persistence_set_loc(atom/destination)
 	if (!persistence_movement_allowed(src, destination))
 		return FALSE
@@ -252,7 +255,7 @@
 	return forceMove(destination, special_event, throw_hop_token)
 
 
-//called when src is thrown into hit_atom
+///called when src is thrown into hit_atom
 /atom/movable/proc/throw_impact(atom/hit_atom, var/speed)
 	if (istype(hit_atom,/mob/living))
 		var/mob/living/M = hit_atom
@@ -307,8 +310,8 @@
 	throw_launch_x = x
 	throw_launch_y = y
 
-// Sample AFTER each attempted hop, including an empty destination. Movement of
-// the human across an anchor before the first hop must not reopen the launch race.
+/// Sample AFTER each attempted hop, including an empty destination. Movement of
+/// the human across an anchor before the first hop must not reopen the launch race.
 /atom/movable/proc/update_throw_launch(advanced)
 	if (!throw_launch_source)
 		return
@@ -325,7 +328,7 @@
 	throw_launch_x = x
 	throw_launch_y = y
 
-// Decide whether a movable atom being thrown can pass through its current turf.
+/// Decide whether a movable atom being thrown can pass through its current turf.
 /atom/movable/proc/hit_check(var/speed, advanced = FALSE)
 	update_throw_launch(advanced)
 	var/list/flight_token = throw_flight_token
@@ -352,11 +355,11 @@
 					if (throw_flight_token != flight_token)
 						return
 
-// A turf's contents include every body overlapping it, however slightly. A
-// thrown thing flies through the middle of the tile and is about half a tile
-// across, so a body filed under a neighbouring tile is hit only when it reaches
-// at least a quarter tile in (where it is drawn). Launch clearance still keeps
-// the thrower's own body out of its first hops (update_throw_launch).
+/// A turf's contents include every body overlapping it, however slightly. A
+/// thrown thing flies through the middle of the tile and is about half a tile
+/// across, so a body filed under a neighbouring tile is hit only when it reaches
+/// at least a quarter tile in (where it is drawn). Launch clearance still keeps
+/// the thrower's own body out of its first hops (update_throw_launch).
 /atom/movable/proc/throw_reaches_body(mob/living/L, turf/T)
 	if (!isturf(L.loc))
 		return FALSE
@@ -477,10 +480,10 @@
 		return master.attack_hand(a, b, c)
 	return
 
-//This list contains the z-level numbers which can be accessed via space travel and the percentile chances to get there.
+///This list contains the z-level numbers which can be accessed via space travel and the percentile chances to get there.
 var/list/accessible_z_levels = list("1" = 5, "3" = 10, "4" = 15, "6" = 60)
 
-//by default, transition randomly to another zlevel
+///by default, transition randomly to another zlevel
 /atom/movable/proc/get_transit_zlevel()
 	var/list/candidates = accessible_z_levels.Copy()
 	candidates.Remove("[z]")

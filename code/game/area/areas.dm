@@ -14,6 +14,7 @@
 #define AREA_INSIDE 0
 #define AREA_OUTSIDE 1
 
+/// A named group of tiles that share properties such as being indoors or outdoors, weather exposure, ambient sound and lighting.
 /area
 	level = null
 	name = "Unknown"
@@ -212,8 +213,8 @@
 
 /turf/var/tmp/list/area_change_owner
 
-// Changes the area of T to A. Do not do this manually.
-// Area is expected to be a non-null instance.
+/// Changes the area of T to A. Do not do this manually.
+/// Area is expected to be a non-null instance.
 /proc/ChangeArea(var/turf/T, var/area/A)
 	if(!istype(A))
 		CRASH("Area change attempt failed: invalid area supplied.")

@@ -29,7 +29,7 @@
 /proc/building_service_hard_wall(obj/covers/C)
 	return building_masonry(C.material) || (lowertext("[C.material]") in list("steel", "iron"))
 
-// The pipe pieces a chase can hold.
+/// The pipe pieces a chase can hold.
 /proc/building_service_pipe(obj/O)
 	if (istype(O, /obj/structure/aqueduct/pipe) || istype(O, /obj/structure/fluid_pipe))
 		return TRUE
@@ -46,7 +46,7 @@
 			return O
 	return null
 
-// Handles a service tool used on a wall. TRUE when it took the action.
+/// Handles a service tool used on a wall. TRUE when it took the action.
 /obj/covers/proc/building_service_attackby(obj/item/W, mob/living/user)
 	if (!wall || incomplete || !ishuman(user))
 		return FALSE
@@ -125,7 +125,7 @@
 	building_service_move(P, get_turf(src))
 	user.visible_message(SPAN_NOTICE("[user] fits \the [P] into \the [src]."), SPAN_NOTICE("You fit \the [P] into the chase."))
 
-// Moves a pipe piece to T and lets both ends of its network know.
+/// Moves a pipe piece to T and lets both ends of its network know.
 /proc/building_service_move(obj/structure/P, turf/T)
 	var/turf/from = get_turf(P)
 	P.forceMove(T)
@@ -157,7 +157,7 @@
 		runs += P.name
 	to_chat(user, "<span class='notice'>[capitalize(english_list(runs))] run[runs.len == 1 ? "s" : ""] through a chase in it.</span>")
 
-// A wall that breaks takes what runs inside with it.
+/// A wall that breaks takes what runs inside with it.
 /obj/covers/Destroy()
 	if (wall && service_chase && isturf(loc))
 		var/turf/T = loc
@@ -220,7 +220,7 @@
 			return S
 	return null
 
-// The turf a sleeve on T joins, on the level above (up) or below, or null.
+/// The turf a sleeve on T joins, on the level above (up) or below, or null.
 /proc/floor_sleeve_link(turf/T, up)
 	if (!floor_sleeve_at(T))
 		return null
@@ -230,7 +230,7 @@
 	var/turf/O = locate(T.x, T.y, level)
 	return floor_sleeve_at(O) ? O : null
 
-// Pipe networks on both ends notice a sleeve set or taken away.
+/// Pipe networks on both ends notice a sleeve set or taken away.
 /proc/floor_sleeve_changed(turf/T)
 	if (!T)
 		return

@@ -9,7 +9,7 @@
 // Wrench fastening shared by fixed objects. Both return TRUE when the anchor
 // changed; structures then get anchor_changed() so networks can rebuild.
 
-// Instant: one ratchet and a message to the user.
+/// Instant: one ratchet and a message to the user.
 /obj/proc/toggle_anchor(mob/user)
 	if (magic_repo_id && magic_repo_unfasten_refused(user)) // repository_wards.dm
 		return FALSE

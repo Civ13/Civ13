@@ -15,14 +15,14 @@
 	var/obj/covers/C = path
 	return !initial(C.wall) && initial(C.layer) < 2.1
 
-// Paths that take the wall slot of a tile.
+/// Paths that take the wall slot of a tile.
 /proc/type_takes_wall_slot(path)
 	if (ispath(path, /obj/covers))
 		var/obj/covers/C = path
 		return initial(C.wall)
 	return ispath(path, /obj/structure/simple_door) || ispath(path, /obj/structure/window_frame) || ispath(path, /obj/structure/wallframe)
 
-// A plain floor cover or upper floor, which a finished floor may replace.
+/// A plain floor cover or upper floor, which a finished floor may replace.
 /obj/covers/proc/is_subfloor()
 	return type == /obj/covers/repairedfloor
 
@@ -34,8 +34,8 @@
 			return C
 	return null
 
-// Footing for recipes built on the floor: the ground itself, or a floor cover
-// on any tile, which is how every upper storey stands over open air.
+/// Footing for recipes built on the floor: the ground itself, or a floor cover
+/// on any tile, which is how every upper storey stands over open air.
 /proc/tile_has_floor(turf/T)
 	return isfloor(T) || tile_floor_cover(T)
 
@@ -64,24 +64,24 @@
 			return O
 	return null
 
-// A wall cover left open as a passage: a door can hang in it.
+/// A wall cover left open as a passage: a door can hang in it.
 /proc/wall_piece_is_opening(atom/A)
 	if (!istype(A, /obj/covers))
 		return FALSE
 	var/obj/covers/C = A
 	return C.wall && !C.density && !C.incomplete
 
-// The subfloor that a floor of new_type would be laid over on T, or null.
+/// The subfloor that a floor of new_type would be laid over on T, or null.
 /proc/tile_subfloor_for(turf/T, new_type)
 	if (!T || !cover_type_is_floor(new_type) || new_type == /obj/covers/repairedfloor)
 		return null
 	var/obj/covers/floor = tile_floor_cover(T)
 	return floor && floor.is_subfloor() ? floor : null
 
-// Lay this floor over the subfloor on its tile. It takes over the subfloor's
-// link to the ceiling below, so the room underneath keeps its roof, and the
-// subfloor is used up. Call it after this floor is on the tile so nothing
-// standing there falls through.
+/// Lay this floor over the subfloor on its tile. It takes over the subfloor's
+/// link to the ceiling below, so the room underneath keeps its roof, and the
+/// subfloor is used up. Call it after this floor is on the tile so nothing
+/// standing there falls through.
 /obj/covers/proc/replace_subfloor(obj/covers/old)
 	if (!old || old == src || QDELETED(old) || old.loc != loc)
 		return FALSE
@@ -94,8 +94,8 @@
 	qdel(old)
 	return TRUE
 
-// Take up a finished floor that is a storey's floor: a plain upper floor goes
-// back under it and keeps the link to the ceiling below. Returns the new floor.
+/// Take up a finished floor that is a storey's floor: a plain upper floor goes
+/// back under it and keeps the link to the ceiling below. Returns the new floor.
 /obj/covers/proc/revert_to_subfloor()
 	var/turf/T = get_turf(src)
 	if (!T || !building_pair_id || is_subfloor() || !is_floor_cover())
@@ -109,7 +109,7 @@
 		return null
 	return sub
 
-// Why new_type cannot be built on T, or null when the tile is free for it.
+/// Why new_type cannot be built on T, or null when the tile is free for it.
 /proc/tile_build_refusal(turf/T, new_type)
 	if (!T || !new_type)
 		return null
@@ -132,7 +132,7 @@
 		return "There is already \a [piece] here."
 	return null
 
-// Wall foundations laid from a held item (bricks, dirt, snow).
+/// Wall foundations laid from a held item (bricks, dirt, snow).
 /proc/wall_foundation_tile_free(mob/user, new_type)
 	var/refusal = tile_build_refusal(get_turf(user), new_type)
 	if (refusal)

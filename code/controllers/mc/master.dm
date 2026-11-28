@@ -18,15 +18,15 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 /datum/controller/master
 	name = "Master"
 
-	// Are we processing (higher values increase the processing delay by n ticks)
+	/// Are we processing (higher values increase the processing delay by n ticks)
 	var/processing = TRUE
-	// How many times have we ran
+	/// How many times have we ran
 	var/iteration = 0
 
 	// world.time of last fire, for tracking lag outside of the mc
 	var/last_run
 
-	// List of subsystems to process().
+	/// List of subsystems to process().
 	var/list/subsystems
 
 	// Vars for keeping track of tick drift.
@@ -43,7 +43,7 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 
 	var/initializations_finished_with_no_players_logged_in	//I wonder what this could be?
 
-	// The type of the last subsystem to be process()'d.
+	/// The type of the last subsystem to be process()'d.
 	var/last_type_processed
 
 	var/datum/controller/subsystem/queue_head //Start of queue linked list
@@ -62,8 +62,8 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 
 	var/static/random_seed
 
-	//current tick limit, assigned before running a subsystem.
-	//used by CHECK_TICK as well so that the procs subsystems call can obey that SS's tick limits
+	///current tick limit, assigned before running a subsystem.
+	///used by CHECK_TICK as well so that the procs subsystems call can obey that SS's tick limits
 	var/static/current_ticklimit = TICK_LIMIT_RUNNING
 
 /datum/controller/master/New()
@@ -113,8 +113,8 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 			report_progress("[ss] shutdown in [(REALTIMEOFDAY - time)/10]s.")
 	report_progress("Shutdown complete")
 
-// Returns 1 if we created a new mc, 0 if we couldn't due to a recent restart,
-//	-1 if we encountered a runtime trying to recreate it
+/// Returns 1 if we created a new mc, 0 if we couldn't due to a recent restart,
+///	-1 if we encountered a runtime trying to recreate it
 /proc/Recreate_MC()
 	. = -1 //so if we runtime, things know we failed
 	if (world.time < Master.restart_timeout)
@@ -182,8 +182,8 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 		Initialize(20, TRUE)
 
 
-// Please don't stuff random bullshit here,
-// 	Make a subsystem, give it the SS_NO_FIRE flag, and do your work in it's Initialize()
+/// Please don't stuff random bullshit here,
+/// 	Make a subsystem, give it the SS_NO_FIRE flag, and do your work in it's Initialize()
 /datum/controller/master/Initialize(delay, init_sss, tgs_prime)
 	set waitfor = 0
 
@@ -242,9 +242,9 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 	if(current_runlevel < 1)
 		CRASH("Attempted to set invalid runlevel: [new_runlevel]")
 
-// Civ13 runs only SStimer on the MC; the process scheduler runs everything else.
-// Initialize() would also force world.fps to 20, so start the loop directly and
-// keep the configured tick rate. Without this no addtimer() callback ever runs.
+/// Civ13 runs only SStimer on the MC; the process scheduler runs everything else.
+/// Initialize() would also force world.fps to 20, so start the loop directly and
+/// keep the configured tick rate. Without this no addtimer() callback ever runs.
 /datum/controller/master/proc/start_timer_loop()
 	if (iteration || timer_loop_started)
 		return
@@ -260,7 +260,7 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 		SetRunLevel(1)
 	StartProcessing(0)
 
-// Starts the mc, and sticks around to restart it if the loop ever ends.
+/// Starts the mc, and sticks around to restart it if the loop ever ends.
 /datum/controller/master/proc/StartProcessing(delay)
 	set waitfor = 0
 	if(delay)
@@ -435,7 +435,7 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 
 
 
-// This is what decides if something should run.
+/// This is what decides if something should run.
 /datum/controller/master/proc/CheckQueue(list/subsystemstocheck)
 	. = 0 //so the mc knows if we runtimed
 
@@ -463,7 +463,7 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 	. = 1
 
 
-// Run thru the queue of subsystems to run, running them while balancing out their allocated tick percentage
+/// Run thru the queue of subsystems to run, running them while balancing out their allocated tick percentage
 /datum/controller/master/proc/RunQueue()
 	. = 0
 	var/datum/controller/subsystem/queue_node
@@ -589,8 +589,8 @@ GLOBAL_REAL(Master, /datum/controller/master) = new
 
 	. = 1
 
-//resets the queue, and all subsystems, while filtering out the subsystem lists
-//	called if any mc's queue procs runtime or exit improperly.
+///resets the queue, and all subsystems, while filtering out the subsystem lists
+///	called if any mc's queue procs runtime or exit improperly.
 /datum/controller/master/proc/SoftReset(list/ticker_SS, list/runlevel_SS)
 	. = 0
 	log_world("MC: SoftReset called, resetting MC queue state.")

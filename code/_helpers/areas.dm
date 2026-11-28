@@ -1,6 +1,6 @@
-//Takes: Area type as text string or as typepath OR an instance of the area.
-//Returns: A list of all turfs in areas of that type in the world.
-//Optional turf_type restricts the fresh snapshot before allocating its entries.
+///Takes: Area type as text string or as typepath OR an instance of the area.
+///Returns: A list of all turfs in areas of that type in the world.
+///Optional turf_type restricts the fresh snapshot before allocating its entries.
 /proc/get_area_turfs(var/areatype, var/list/predicates, var/turf_type, var/obj/map_metadata/season_owner, var/season_epoch)
 #ifdef CIV13_ZONE_PERSISTENCE
 	require_persistence_area_registry()

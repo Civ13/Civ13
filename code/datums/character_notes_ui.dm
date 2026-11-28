@@ -1,12 +1,12 @@
-// Read-only Notes presentation. No saved fields, learning or data repairs.
+/// Read-only Notes presentation. No saved fields, learning or data repairs.
 /datum/character_notes_budget
 	var/units_left = 65536 // Native length() units; never truncate a fragment.
 	var/nodes_left = 2048 // Includes section/entry structure, not only text runs.
 	var/max_depth = 32
 
-// common.text decodes once. Reject ambiguous/unsupported entities so the modern
-// path cannot silently reinterpret the original browser's text. Unknown forms
-// keep the complete original classic snapshot, including all private content.
+/// common.text decodes once. Reject ambiguous/unsupported entities so the modern
+/// path cannot silently reinterpret the original browser's text. Unknown forms
+/// keep the complete original classic snapshot, including all private content.
 /proc/character_notes_entities_safe(value)
 	var/cursor = 1
 	while (cursor <= length(value))
@@ -41,8 +41,8 @@
 		cursor = ending + 1
 	return TRUE
 
-// Attribute-free, balanced b/i/br only. Text remains encoded until React's
-// existing pure text decoder runs once. No raw HTML is inserted by the frontend.
+/// Attribute-free, balanced b/i/br only. Text remains encoded until React's
+/// existing pure text decoder runs once. No raw HTML is inserted by the frontend.
 /proc/character_notes_parse(value, datum/character_notes_budget/budget)
 	if (!istext(value) || !budget || length(value) > budget.units_left || strip_improper(value) != value)
 		return null
@@ -140,7 +140,7 @@
 		return null
 	return list("character" = character_runs, "sections" = sections, "memory" = memory_runs, "discoveries" = discovery_runs)
 
-// Fixed internal presentation hook. No client-selected proc or action forwarding.
+/// Fixed internal presentation hook. No client-selected proc or action forwarding.
 /datum/mind/proc/present_character_notes_ui(mob/user, legacy_snapshot, discovery_snapshot, character_heading)
 	if (!user || !user.client || user.mind != src)
 		return FALSE
@@ -164,10 +164,10 @@
 	ui.open()
 	return TRUE
 
-// The classic renderer is the complete cached Notes page.
+/// The classic renderer is the complete cached Notes page.
 /datum/nanoui/tgui/snapshot/character_notes
 	fixed_classic_page = TRUE
 
-// Notes belong to one mind: a body that no longer holds it loses the window.
+/// Notes belong to one mind: a body that no longer holds it loses the window.
 /datum/topic_state/reader/character_notes/reader_allowed(mob/user)
 	return user.mind == subject

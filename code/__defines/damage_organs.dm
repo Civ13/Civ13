@@ -5,5 +5,5 @@
 #define DAM_EDGE  (1<<1)
 #define DAM_LASER (1<<2)
 
-// Damage above this value must be repaired with surgery.
+/// Damage above this value must be repaired with surgery.
 #define ROBOLIMB_SELF_REPAIR_CAP 30

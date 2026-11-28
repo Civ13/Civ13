@@ -1,4 +1,4 @@
-// ported from /tg/station - Kachnov
+/// ported from /tg/station - Kachnov
 /process/ping_track
 	var/avg = 0
 	var/client_ckey_check[1000]

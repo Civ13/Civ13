@@ -1,6 +1,6 @@
-// Point at something: Shift+middle-click it, or right-click it and choose
-// Point To. A bobbing arrow hangs over its tile for two seconds and everyone
-// nearby reads who pointed at what.
+/// Point at something: Shift+middle-click it, or right-click it and choose
+/// Point To. A bobbing arrow hangs over its tile for two seconds and everyone
+/// nearby reads who pointed at what.
 /mob/living/verb/pointed(atom/A as mob|obj|turf in view(WORLD_VIEW))
 	set name = "Point To"
 	set category = null

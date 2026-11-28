@@ -1,4 +1,4 @@
-//mob verbs are faster than object verbs. See mob/verb/examine.
+///mob verbs are faster than object verbs. See mob/verb/examine.
 /mob/living/verb/pulled(atom/movable/AM as mob|obj in oview(1))
 	set name = "Pull"
 	set category = null
@@ -6,7 +6,7 @@
 	if (AM.Adjacent(src))
 		start_pulling(AM)
 
-//mob verbs are faster than object verbs. See above.
+///mob verbs are faster than object verbs. See above.
 /mob/living/pointed(atom/A as mob|obj|turf in view())
 	if (stat || !canmove || restrained())
 		return FALSE
@@ -42,8 +42,8 @@ default behaviour is:
 			return TRUE
 		return FALSE
 
-// Ordinary human-animal help bumps stay solid: the two legacy forceMove
-// calls can invoke callbacks between legs and do not form an atomic swap.
+/// Ordinary human-animal help bumps stay solid: the two legacy forceMove
+/// calls can invoke callbacks between legs and do not form an atomic swap.
 /mob/living/proc/ordinary_human_animal_swap(var/mob/living/other)
 	var/mob/living/human/H
 	var/mob/living/simple_animal/A
@@ -179,9 +179,9 @@ default behaviour is:
 			return
 	return
 
-// Swap two mobs' exact positions, pixel offsets included. Free movement
-// leaves bodies between tiles; swapping only loc kept each body's own offset
-// and could push it into a wall next to the other's tile.
+/// Swap two mobs' exact positions, pixel offsets included. Free movement
+/// leaves bodies between tiles; swapping only loc kept each body's own offset
+/// and could push it into a wall next to the other's tile.
 /mob/living/proc/swap_exact_positions(var/mob/living/tmob)
 	var/turf/my_loc = loc
 	var/my_sx = step_x
@@ -210,9 +210,9 @@ default behaviour is:
 	else
 		subtile_refile_lower_left(M)
 
-// File a movable under the tile holding its lower-left corner, as a native
-// move would, keeping its pixel position. Offsets copied from a body filed
-// under its centre tile can be negative; other movers expect 0-31.
+/// File a movable under the tile holding its lower-left corner, as a native
+/// move would, keeping its pixel position. Offsets copied from a body filed
+/// under its centre tile can be negative; other movers expect 0-31.
 /proc/subtile_refile_lower_left(atom/movable/M)
 	if (!M || !isturf(M.loc) || !isnum(M.step_x) || !isnum(M.step_y))
 		return FALSE
@@ -240,8 +240,8 @@ default behaviour is:
 		if (!A.CanPass(swapee, T, TRUE))
 			return TRUE
 
-// Whenever two mobs could swap places, they walk through each other instead
-// and may share a tile: the same consent as a swap, without moving anyone.
+/// Whenever two mobs could swap places, they walk through each other instead
+/// and may share a tile: the same consent as a swap, without moving anyone.
 /mob/living/proc/swap_passable(var/mob/living/tmob)
 	if (ishuman(src))
 		var/mob/living/human/shoved = src
@@ -273,7 +273,7 @@ default behaviour is:
 			return TRUE
 	return ..()
 
-// Free-movement pulls: the pulled mob keeps the offset it was dragged to.
+/// Free-movement pulls: the pulled mob keeps the offset it was dragged to.
 /mob/living/proc/pulled_offset_claim()
 	return
 
@@ -302,7 +302,7 @@ default behaviour is:
 
 	return TRUE
 
-// Both mobs agree to swap: intent, restraints, buckles and football rules.
+/// Both mobs agree to swap: intent, restraints, buckles and football rules.
 /mob/living/proc/can_swap_consent(var/mob/living/tmob)
 	if (map && istype(map, /obj/map_metadata/football))
 		return FALSE
@@ -340,13 +340,13 @@ default behaviour is:
 		return
 
 
-//This proc is used for mobs which are affected by pressure to calculate the amount of pressure that actually
-//affects them once clothing is factored in. ~Errorage
+///This proc is used for mobs which are affected by pressure to calculate the amount of pressure that actually
+///affects them once clothing is factored in. ~Errorage
 /mob/living/proc/calculate_affecting_pressure(var/pressure)
 	return
 
 
-//sort of a legacy burn method for /electrocute, /shock, and the e_chair
+///sort of a legacy burn method for /electrocute, /shock, and the e_chair
 /mob/living/proc/burn_skin(burn_amount)
 	if (istype(src, /mob/living/human))
 		//to_chat(world, "DEBUG: burn_skin(), mutations=[mutations]")
@@ -474,7 +474,7 @@ default behaviour is:
 
 /mob/living/proc/getMaxHealth()
 	return maxHealth
-//since gettotalloss() counts halloss it broke the check_instadeath() proc
+///since gettotalloss() counts halloss it broke the check_instadeath() proc
 /mob/living/proc/getTotalDmg()
 	return getBruteLoss() + getToxLoss() + getBurnLoss() + getBrainLoss()
 
@@ -504,7 +504,7 @@ default behaviour is:
 /mob/proc/get_contents()
 
 
-//Recursive function to find everything a mob is holding.
+///Recursive function to find everything a mob is holding.
 /mob/living/get_contents(var/obj/item/weapon/storage/Storage = null)
 	var/list/L = list()
 
@@ -543,13 +543,13 @@ default behaviour is:
 	return def_zone
 
 
-// heal ONE external organ, organ gets randomly selected from damaged ones.
+/// heal ONE external organ, organ gets randomly selected from damaged ones.
 /mob/living/proc/heal_organ_damage(var/brute, var/burn)
 	adjustBruteLoss(-brute)
 	adjustBurnLoss(-burn)
 	updatehealth()
 
-// damage ONE external organ, organ gets randomly selected from damaged ones.
+/// damage ONE external organ, organ gets randomly selected from damaged ones.
 /mob/living/proc/take_organ_damage(var/brute, var/burn, var/emp=0)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (offline_sleep_protected())	return FALSE
@@ -557,13 +557,13 @@ default behaviour is:
 	adjustBurnLoss(burn)
 	updatehealth()
 
-// heal MANY external organs, in random order
+/// heal MANY external organs, in random order
 /mob/living/proc/heal_overall_damage(var/brute, var/burn)
 	adjustBruteLoss(-brute)
 	adjustBurnLoss(-burn)
 	updatehealth()
 
-// damage MANY external organs, in random order
+/// damage MANY external organs, in random order
 /mob/living/proc/take_overall_damage(var/brute, var/burn, var/used_weapon = null)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (offline_sleep_protected())	return FALSE
@@ -788,7 +788,7 @@ default behaviour is:
 		else
 			resist_knockdown()
 
-// Resist while knocked down; humans push themselves back up (self_help.dm).
+/// Resist while knocked down; humans push themselves back up (self_help.dm).
 /mob/living/proc/resist_knockdown()
 	return FALSE
 
@@ -868,12 +868,12 @@ default behaviour is:
 		return
 	return ..()
 
-//damage/heal the mob ears and adjust the deaf amount
+///damage/heal the mob ears and adjust the deaf amount
 /mob/living/adjustEarDamage(var/damage, var/deaf)
 	ear_damage = max(0, ear_damage + damage)
 	ear_deaf = max(0, ear_deaf + deaf)
 
-//pass a negative argument to skip one of the variable
+///pass a negative argument to skip one of the variable
 /mob/living/setEarDamage(var/damage, var/deaf)
 	if (damage >= 0)
 		ear_damage = damage

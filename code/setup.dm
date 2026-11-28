@@ -124,7 +124,7 @@
 		admin_notice("<span class='danger'>Failed to load the dictionary!</span>", R_DEBUG)
 	sleep(-1)
 /////////////////PERSISTENCE STUFF/////////////////////
-	// An intended or incomplete startup restore must resolve before a notice.
+	/// An intended or incomplete startup restore must resolve before a notice.
 	var/startup_round_pending = persistence_restart.startup_hold
 /*	var/Fp = file("set_persistent.py")
 	if (fexists(Fp))
