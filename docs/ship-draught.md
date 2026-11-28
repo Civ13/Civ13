@@ -4,6 +4,11 @@ A ship's draught is a ship drawn on paper before she is built. It is the
 heart of the freeform ship designer: players draw one in a window, build it
 on a slipway and launch her as a built hull.
 
+Players see the paper as a **design sheet** (it holds every kind of plan in
+`draught_kinds.dm`, not just ships); one with a ship drawn on it is a
+**ship sheet**. The code keeps the old `draught` names, so saved sheets load
+unchanged; `after_load()` renames a sheet saved as "ship's draught".
+
 Code: `code/modules/naval/ship_draught.dm`. Limits: `code/__defines/naval.dm`.
 
 ## What a draught holds

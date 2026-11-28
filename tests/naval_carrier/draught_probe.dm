@@ -137,7 +137,7 @@ var/naval_runtime_error = FALSE
 	var/obj/item/ship_draught/sheet = new(yard)
 	sheet.take(D)
 	var/datum/ship_draught/again = sheet.draught()
-	naval_check(again && again.to_code() == code && sheet.name == "ship's draught (Wren)", "the sheet keeps her code")
+	naval_check(again && again.to_code() == code && sheet.name == "ship sheet (Wren)", "the sheet keeps her code")
 
 	// ---- What cannot be built ----
 	var/datum/ship_draught/apart = draught_box(3, 3)

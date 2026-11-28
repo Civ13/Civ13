@@ -102,7 +102,7 @@
 	var/code = refit_code
 	var/datum/ship_draught/D = ship_draught_from_code(code)
 	if (!D)
-		to_chat(H, SPAN_WARNING("The draught cannot be read."))
+		to_chat(H, SPAN_WARNING("The sheet cannot be read."))
 		return
 	var/obj/item/stack/S = H.get_active_hand()
 	var/dug = 0
@@ -113,7 +113,7 @@
 			to_chat(H, SPAN_WARNING(work))
 			break
 		if (!work.len)
-			to_chat(H, SPAN_NOTICE("Her hold is dug out to her draught."))
+			to_chat(H, SPAN_NOTICE("Her hold is dug out to her sheet."))
 			break
 		var/key = (istype(S) && !QDELETED(S)) ? piece_material(S) : null
 		var/list/W = null
