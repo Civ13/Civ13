@@ -1795,6 +1795,22 @@ class BaselineShardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Invalid baseline shard'):
                 ci.baseline_partition(plan, invalid)
 
+    def test_weighting_spreads_heavy_selected_suites_without_losing_skip_receipts(self):
+        suites = {name: {'selected': not name.startswith('skip')} for name in
+                  ('a-heavy', 'b-cheap', 'c-cheap', 'd-heavy', 'e-cheap', 'f-cheap',
+                   'g-heavy', 'skip-heavy')}
+        plan = {'baseline': {'suites': suites}}
+        weights = {'a-heavy': 100, 'd-heavy': 100, 'g-heavy': 100, 'skip-heavy': 5000}
+        with patch.object(ci, 'BASELINE_RUNTIME_WEIGHTS', weights):
+            groups = [ci.baseline_partition(plan, index) for index in range(ci.BASELINE_SHARDS)]
+            # These three suites would all take the same lane under round-robin.
+            self.assertEqual([sum(weights.get(k, 0) == 100 for k in group) for group in groups], [1, 1, 1])
+            self.assertEqual({k for group in groups for k in group}, set(suites))
+            self.assertEqual(sum(map(len, groups)), len(suites))
+            reversed_plan = {'baseline': {'suites': dict(reversed(tuple(suites.items())))}}
+            self.assertEqual(groups, [ci.baseline_partition(reversed_plan, index)
+                                      for index in range(ci.BASELINE_SHARDS)])
+
     def test_join_passes_with_reused_shards_and_rejects_incomplete_or_mismatched_evidence(self):
         plan, full, compiler, jobs = fixtures(('scripts/ci_baseline.py',))
         attempts = ['1', '3', '2']
@@ -2042,14 +2058,23 @@ class AggregateTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/test.yml').read_text()
         aggregate = workflow.split('\n  ci-required:\n')[1]
         self.assertIn('if: always()', aggregate)
-        self.assertIn('needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances]', aggregate)
+        self.assertIn('needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances]', aggregate)
         self.assertIn('CI_NEEDS: ${{ toJSON(needs) }}', aggregate)
         self.assertIn('--compile-receipt .ci/compile/compile.json', aggregate)
         self.assertIn('include-hidden-files: true', aggregate)
         reusable = (ROOT / '.github/workflows/ci-selection.yml').read_text()
-        policy = reusable.split('- name: Selection regression tests on every invocation\n')[1].split('- name:', 1)[0]
-        self.assertNotIn('if:', policy)
+        policy = reusable.split('- name: Run policy tests when not covered by main CI\n')[1].split('- name:', 1)[0]
+        self.assertIn('!inputs.defer_policy_to_baseline', policy)
         self.assertIn('--suite policy', policy)
+        self.assertIs(ci.SUITES['policy']['always'], True)
+        attested = workflow.split('\n  attested-policy:\n', 1)[1].split('\n  baseline-0:', 1)[0]
+        self.assertIn("if: needs.local-attestation.outputs.skip == 'true'", attested)
+        self.assertIn('ref: ${{ github.event.pull_request.head.sha }}', attested)
+        self.assertIn('--suite policy', attested)
+        gate = aggregate.split('- name: Require policy tests when the hosted baseline is waived\n')[1].split('- name:', 1)[0]
+        self.assertIn("if: needs.local-attestation.outputs.skip == 'true'", gate)
+        self.assertIn('POLICY_RESULT: ${{ needs.attested-policy.result }}', gate)
+        self.assertIn('test "$POLICY_RESULT" = success', gate)
 
 
 class AdminCareSelection(unittest.TestCase):

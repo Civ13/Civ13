@@ -298,6 +298,14 @@ and counts into one compressed archive, retaining the same evidence with less
 artifact metadata overhead. Each shard is independently bound
 to the selected head/base, run, selection digest and its producer's attempt.
 Missing, failed, duplicate, or dirty shard evidence cannot yield a pass.
+The three shards assign longest selected suites first to the least-loaded
+shard, using source-controlled runtime estimates and deterministic ties.
+Skipped suites still produce exactly one receipt. The main CI workflow runs
+the always-required policy suite in the offline baseline, in parallel with
+the build, instead of also running it in change selection. If the hosted
+baseline is waived, the aggregate instead requires the exact-head
+`attested-policy` job. Standalone workflow callers and main runs with no
+admitted baseline retain their policy check in selection.
 The selector, baseline, shards and aggregate use depth-one exact-head checkouts and
 fetch only the exact event comparison commit when needed. The ping and research
 historical negative controls use checked-in, hash-verified source fixtures, so

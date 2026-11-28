@@ -3407,6 +3407,21 @@ SUITES = {
                          'docs/byond-5161688.md')},
 }
 BASELINE_SHARDS = 3
+# Rounded median suite times in hundredths of a second for long suites, from
+# standard public runners (runs 46181756503, 46182120829, 46182243187, 46182464611).
+# Unknown/short suites start with a small positive weight, not a special route.
+BASELINE_DEFAULT_WEIGHT = 20
+BASELINE_RUNTIME_WEIGHTS = {
+    'policy': 5623, 'woodworking': 2575, 'dismantle_refunds': 2372,
+    'mood_sleep': 1763, 'chat_translation': 1540, 'hud_layout': 1468,
+    'furniture_joinery': 1442, 'sawmill': 1434, 'forbidden_patterns': 1420,
+    'paper_documents': 1305, 'help_wiki_guides': 994, 'earth_maps': 949,
+    'los_context': 896, 'help_mood_history': 783, 'weather_systems': 761,
+    'crop_stage_step': 756, 'map_tools': 661, 'americas_maps': 648, 'gaia_host': 525,
+    'help_toxin_context': 392, 'character_return': 375, 'dictionary': 352,
+    'character_traits': 322, 'mountain_seams': 307, 'grinder': 287,
+    'provinces': 247, 'game_ready': 222, 'river_flow': 219, 'save_policy': 214,
+}
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
             '.github/workflows/ci-baseline-shard.yml',
             '.github/workflows/ci-selection.yml', '.github/workflows/test.yml')
@@ -3645,9 +3660,20 @@ def baseline_partition(plan, shard=None):
         return suites
     if type(shard) is not int or not 0 <= shard < BASELINE_SHARDS:
         raise ValueError('Invalid baseline shard')
-    # Partition the sorted registry, not whichever selections happen to be on.
-    # Independent of JSON/key insertion order and of the producing job attempt.
-    return {name: suites[name] for name in sorted(suites)[shard::BASELINE_SHARDS]}
+    # Put the longest selected suites first into the least-loaded shard.
+    # Skipped suites cost no test time, but still get exactly one receipt.
+    # Use only the immutable plan and source-controlled weights; retries and
+    # consumers must recreate the same mapping regardless of insertion order.
+    def weight(name):
+        return BASELINE_RUNTIME_WEIGHTS.get(name, BASELINE_DEFAULT_WEIGHT) if suites[name]['selected'] else 0
+
+    elapsed = [0] * BASELINE_SHARDS
+    groups = [[] for _ in elapsed]
+    for name in sorted(suites, key=lambda name: (-weight(name), name)):
+        index = min(range(BASELINE_SHARDS), key=lambda i: (elapsed[i], len(groups[i]), i))
+        elapsed[index] += weight(name)
+        groups[index].append(name)
+    return {name: suites[name] for name in groups[shard]}
 
 
 def execute(plan, output, shard=None):
