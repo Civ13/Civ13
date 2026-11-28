@@ -1,4 +1,4 @@
-"""Fixed-art sofa material conservation, using bounded production-body adapters."""
+"""Fixed-art sofa material and chair rotation checks using production-body adapters."""
 import importlib.util
 import json
 from pathlib import Path
@@ -74,6 +74,47 @@ def recovery_environment(outputs):
                             dict(construct=construct))
     return material, dict(furniture_padding_sheet=sheet, construct=construct,
                          get_turf=lambda obj: 'floor')
+
+
+class ChairRotationTests(unittest.TestCase):
+    def test_turn_verbs_preserve_admission_and_direction(self):
+        source = (ROOT / 'code/game/objects/structures/stool_bed_chair_nest/chairs.dm').read_text()
+        chair_path = '/obj/structure/bed/chair'
+        floor = object()
+        mouse_type = '/mob/living/simple_animal/mouse'
+        human = NS(loc=floor, stat=0, restrained=lambda: False)
+        actors = {
+            'human': human,
+            'mouse': NS(**vars(human), type=mouse_type),
+            'off turf': NS(loc=object(), stat=0, restrained=lambda: False),
+            'incapacitated': NS(loc=floor, stat=1, restrained=lambda: False),
+            'restrained': NS(loc=floor, stat=0, restrained=lambda: True),
+            'no actor': None,
+        }
+        config = NS(ghost_interaction=False)
+        rotate, _ = compile_body(source, chair_path + '/proc/rotate_chair(', 'self,user,angle', {
+            'config': config,
+            'istype': lambda actor, kind: getattr(actor, 'type', None) == kind,
+            'isturf': lambda site: site is floor,
+            'turn': lambda direction, angle: (direction, angle),
+        }, ('set_dir', 'dir'))
+        for name, angle in (('right', -90), ('left', 90)):
+            signature = chair_path + '/verb/rotate_' + name + '('
+            header, *body = block(source, signature).splitlines()
+            self.assertEqual(body[:3], [f'\tset name = "Rotate {name.title()}"',
+                                       '\tset category = null', '\tset src in oview(1)'])
+            verb, _ = compile_body('\n'.join([header, *body[3:]]), signature, 'self,usr', {},
+                                   ('rotate_chair',))
+            for ghost_interaction in (False, True):
+                config.ghost_interaction = ghost_interaction
+                for kind, actor in actors.items():
+                    with self.subTest(verb=name, enabled=ghost_interaction, actor=kind):
+                        turns = []
+                        chair = NS(dir='north', set_dir=turns.append)
+                        chair.rotate_chair = lambda user, degrees: rotate(chair, user, degrees)
+                        verb(chair, actor)
+                        expected = [('north', angle)] if ghost_interaction or kind == 'human' else []
+                        self.assertEqual(turns, expected)
 
 
 class SofaMaterials(unittest.TestCase):
