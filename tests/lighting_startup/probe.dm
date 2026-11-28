@@ -56,6 +56,7 @@ var/list/lighting_overlay_list = list()
 /area/test
 /turf
 	var/has_opaque_atom = FALSE
+	var/tmp/lighting_never = FALSE
 	// The retained baseline keeps a sized corners list; the candidate keeps
 	// four corner vars behind get_corner()/set_corner(). The probe reads
 	// both through probe_corner()/probe_set_corner().
@@ -260,6 +261,21 @@ var/list/lighting_overlay_list = list()
 		probe_startup = FALSE
 		sleep(2)
 		sleep(8)
+		#ifdef PROBE_CANDIDATE
+		// A visibility update attributes a shared corner to the first existing master.
+		var/datum/lighting_corner/interior_corner = probe_corner(locate(3,3,1), 1)
+		var/datum/lighting_corner/west_edge_corner = probe_corner(locate(1,4,1), 3)
+		var/datum/lighting_corner/south_edge_corner = probe_corner(locate(5,1,1), 3)
+		var/datum/lighting_corner/southwest_corner = probe_corner(locate(1,1,1), 3)
+		if (!interior_corner || interior_corner.first_master() != locate(3,3,1))
+			probe_identity++
+		if (!west_edge_corner || west_edge_corner.first_master() != locate(1,3,1))
+			probe_identity++
+		if (!south_edge_corner || south_edge_corner.first_master() != locate(4,1,1))
+			probe_identity++
+		if (!southwest_corner || southwest_corner.first_master() != locate(1,1,1))
+			probe_identity++
+		#endif
 		probe_snapshot("initial")
 		probe_overlays_ready = FALSE
 		probe_startup = TRUE
