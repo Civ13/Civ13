@@ -71,14 +71,20 @@ def known_failures():
 
 RESULT = re.compile(r'PASS: swept (\d+) types; (\d+) synchronous failures; (\d+) async runtime errors')
 TYPE_PATH = re.compile(r'/[A-Za-z0-9_/]+')
+ZERO_TIMER_CANARY = '/obj/effect/spawner/mobspawner/professor_snip'
 
 
-def validate_coverage(output, shards, index, selected_range):
+def validate_coverage(output, shards, index, selected_range, focus=None):
     """Bind completed indexes to the ordered, compiled type roster."""
     roster = (output / 'construction_roster.txt').read_text(encoding='utf-8').splitlines()
     if not roster or len(set(roster)) != len(roster) or not all(TYPE_PATH.fullmatch(p) for p in roster):
         raise ValueError('invalid or duplicate compiled type roster')
-    if selected_range:
+    if focus:
+        if not canary_entered(output, focus):
+            raise ValueError(f'canary {focus} was not reached')
+        start = roster.index(focus) + 1
+        stop = start + 1
+    elif selected_range:
         start, stop = selected_range
     else:
         if len(roster) < shards:
@@ -92,13 +98,28 @@ def validate_coverage(output, shards, index, selected_range):
     return roster, {line.split('\t', 1)[1] for line in executed}
 
 
-def check_sweep(output, index, shards, selected_range, returncode):
+def canary_entered(output, path):
+    evidence = output / 'construction_canary_entered.txt'
+    return evidence.exists() and evidence.read_text(encoding='utf-8').strip() == path
+
+
+def canary_timeout_reason(output, focus, timeout):
+    # Only an unfinished attempt at the specific constructor can satisfy the
+    # omission control; startup and shutdown timeouts are fixture failures.
+    if not canary_entered(output, focus):
+        return f'canary not reached: {focus} before {timeout}s timeout'
+    if (output / 'construction_result.txt').exists():
+        return f'canary completed but daemon did not shut down: {focus}'
+    return f'stalled: reached canary {focus}, but its callback did not yield within {timeout}s'
+
+
+def check_sweep(output, index, shards, selected_range, returncode, focus=None):
     result = (output / 'construction_result.txt').read_text(encoding='utf-8').strip()
     print(f'Shard {index + 1}/{shards}: {result}', flush=True)
     match = RESULT.fullmatch(result)
     if not match or returncode:
         raise ValueError(f'daemon exited {returncode} without a successful completion record')
-    roster, executed = validate_coverage(output, shards, index, selected_range)
+    roster, executed = validate_coverage(output, shards, index, selected_range, focus)
     failures, drift = set(), set()
     for filename, target, columns in (
         ('construction_failures.txt', failures, {'NULL': 2, 'THROW': 3}),
@@ -124,7 +145,7 @@ def check_sweep(output, index, shards, selected_range, returncode):
     return roster, executed, failures, drift
 
 
-def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_range):
+def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_range, focus=None):
     def run_one(index):
         target = output if shards == 1 else output / f'shard-{index + 1}'
         target.mkdir(exist_ok=True)
@@ -137,6 +158,8 @@ def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_ran
         (target / 'data').mkdir(exist_ok=True)
         if selected_range:
             (target / 'construction_range.txt').write_text(f'{selected_range[0]} {selected_range[1]}', encoding='utf-8')
+        if focus:
+            (target / 'construction_focus.txt').write_text(focus, encoding='utf-8')
         if shards > 1:
             (target / 'construction_shard.txt').write_text(f'{index} {shards}', encoding='utf-8')
         command = [str(daemon), str(target / compiled[0].name.lstrip('.'))]
@@ -151,6 +174,8 @@ def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_ran
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+                if focus:
+                    return None, [canary_timeout_reason(target, focus, timeout)]
                 log = target / 'runtime.log'
                 progress = [line for line in log.read_text(encoding='utf-8', errors='replace').splitlines()
                             if line.startswith('swept ')] if log.exists() else []
@@ -158,7 +183,7 @@ def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_ran
                               f'(last progress: {progress[-1] if progress else "before the first 200 types"}); '
                               'bisect with --range START STOP']
             try:
-                return check_sweep(target, index, shards, selected_range, process.returncode), []
+                return check_sweep(target, index, shards, selected_range, process.returncode, focus), []
             except (ValueError, OSError) as exc:
                 return None, [f'shard {index + 1}/{shards} evidence rejected: {exc}']
         finally:
@@ -170,10 +195,10 @@ def run_sweep(compiled, daemon, root, output, env, timeout, shards, selected_ran
         outcomes = list(pool.map(run_one, range(shards)))
     elapsed = time.monotonic() - started
     print(f'Layout {shards}: {elapsed:.1f}s elapsed including staging', flush=True)
-    return merge_outcomes(outcomes, selected_range), elapsed
+    return merge_outcomes(outcomes, bool(selected_range or focus)), elapsed
 
 
-def merge_outcomes(outcomes, selected_range):
+def merge_outcomes(outcomes, partial):
     problems = [problem for _, errors in outcomes for problem in errors]
     if problems:
         return problems
@@ -185,14 +210,14 @@ def merge_outcomes(outcomes, selected_range):
         covered.update(executed)
         failures.update(shard_failures)
         drift.update(shard_drift)
-    if not selected_range and covered != set(roster):
+    if not partial and covered != set(roster):
         return ['incomplete combined roster']
     known = known_failures()
     known_drift = listed('known_drift.txt')
     problems.extend(f'new failure: {path}' for path in sorted(failures - known))
     problems.extend(f'new drift: {pair} (skip it under restore; see code/modules/persistence/restore_contract.dm)'
                     for pair in sorted(drift - known_drift))
-    if not selected_range:
+    if not partial:
         problems.extend(f'listed in known_failures.txt but constructs cleanly now: {path}'
                         for path in sorted(known - failures))
         problems.extend(f'listed in known_drift.txt but no longer drifts: {pair}'
@@ -207,6 +232,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=sorted(CONTROLS))
+    parser.add_argument('--zero-timer-canary', action='store_true', help='run only the fixed zero-timer canary')
     parser.add_argument('--expected-byond-version', default='516.1688')
     parser.add_argument('--timeout', type=int, default=900, help='seconds before the sweep counts as stalled')
     parser.add_argument('--range', nargs=2, type=int, metavar=('START', 'STOP'),
@@ -216,6 +242,11 @@ def main():
     parser.add_argument('--benchmark-layouts', action='store_true',
                         help='validate and time one, two and three daemons on the same compiled source')
     args = parser.parse_args()
+    focus = ZERO_TIMER_CANARY if args.zero_timer_canary or args.negative_control == 'zero-timer' else None
+    if args.zero_timer_canary and args.negative_control:
+        parser.error('--zero-timer-canary is the fixed-source counterpart to --negative-control zero-timer')
+    if focus and (args.range or args.shards != 1 or args.benchmark_layouts):
+        parser.error('the isolated zero-timer canary cannot use ranges, shards or layout benchmarks')
     if args.range and not (1 <= args.range[0] < args.range[1]):
         parser.error('--range needs positive one-based START and larger STOP')
     if args.shards > 1 and args.range:
@@ -285,7 +316,7 @@ def main():
                 saved = timings[1] - timings[fastest]
                 print(f'Fastest validated layout: {fastest} daemon(s); {saved:.1f}s faster than serial', flush=True)
         else:
-            problems, _ = run_sweep(compiled, daemon, root, output, env, args.timeout, args.shards, args.range)
+            problems, _ = run_sweep(compiled, daemon, root, output, env, args.timeout, args.shards, args.range, focus)
         for problem in problems:
             print('FAIL: ' + problem, flush=True)
         if args.negative_control:
@@ -295,6 +326,10 @@ def main():
             print('PASS: negative control failed as expected', flush=True)
         elif problems:
             raise RuntimeError('Load construction sweep failed')
+        elif focus:
+            print(f'PASS: fixed canary {focus} reached and completed', flush=True)
+        elif args.range:
+            print(f'PASS: selected range {args.range[0]}..{args.range[1] - 1} completed', flush=True)
         else:
             print('PASS: every saveable type constructs the way a load does', flush=True)
     finally:

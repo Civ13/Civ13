@@ -53,6 +53,33 @@ class CoverageTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'daemon exited'):
                 run.check_sweep(root, 0, 2, None, 5)
 
+    def test_zero_timer_stall_must_reach_the_exact_canary_before_timeout(self):
+        focus = run.ZERO_TIMER_CANARY
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            marker = root / 'construction_canary_entered.txt'
+            self.assertTrue(run.canary_timeout_reason(root, focus, 60).startswith('canary not reached:'))
+            marker.write_text('/obj/effect/spawner/mobspawner\n')
+            self.assertTrue(run.canary_timeout_reason(root, focus, 60).startswith('canary not reached:'))
+            marker.write_text(focus + '\n')
+            self.assertTrue(run.canary_timeout_reason(root, focus, 60).startswith('stalled: reached canary'))
+            (root / 'construction_result.txt').touch()
+            self.assertTrue(run.canary_timeout_reason(root, focus, 60).startswith('canary completed'))
+
+    def test_fixed_zero_timer_canary_requires_completion_of_only_its_type(self):
+        focus = run.ZERO_TIMER_CANARY
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            roster = [self.types[0], focus, self.types[1]]
+            self.write_evidence(root, roster, [f'2	{focus}'])
+            with self.assertRaisesRegex(ValueError, 'was not reached'):
+                run.check_sweep(root, 0, 1, None, 0, focus)
+            (root / 'construction_canary_entered.txt').write_text(focus + '\n')
+            self.assertEqual(run.check_sweep(root, 0, 1, None, 0, focus)[1], {focus})
+            self.write_evidence(root, roster, [f'2	{focus}', '3	/datum/b'])
+            with self.assertRaisesRegex(ValueError, 'did not complete exactly'):
+                run.check_sweep(root, 0, 1, None, 0, focus)
+
     def test_out_of_shard_drift_fails(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

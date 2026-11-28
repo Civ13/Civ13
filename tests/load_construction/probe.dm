@@ -129,6 +129,14 @@ var/load_construction_stop = 1e9
 		types += T
 		roster += "[T]"
 	text2file(jointext(roster, "\n"), "construction_roster.txt")
+	var/canary = null
+	if(fexists("construction_focus.txt"))
+		canary = text2path(file2text("construction_focus.txt"))
+		load_construction_start = types.Find(canary)
+		if(!load_construction_start)
+			del(world)
+			return
+		load_construction_stop = load_construction_start + 1
 	if(fexists("construction_shard.txt"))
 		var/list/shard = splittext(file2text("construction_shard.txt"), " ")
 		var/index = text2num(shard[1])
@@ -144,6 +152,8 @@ var/load_construction_stop = 1e9
 	for(var/n = max(1, load_construction_start), n < load_construction_stop && n <= length(types), n++)
 		var/T = types[n]
 		load_construction_current = T
+		if(T == canary)
+			text2file("[T]", "construction_canary_entered.txt")
 		var/turf/loc = locate((n % 38) + 2, (round(n / 38) % 38) + 2, 1)
 		try
 			var/datum/D
