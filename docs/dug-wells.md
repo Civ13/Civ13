@@ -130,9 +130,11 @@ Every well can be removed, map-placed and older ones included.
 
 On book-research worlds, a lined well can be a public workshop and research site:
 
-1. Right-click the well and choose **Survey Municipal Well**. This records a
-   Natural Science observation about the water supply and nearby runoff or
-   waste, not a safety certificate.
+1. Right-click the well and choose **Survey Municipal Well**. This records an
+   observation about the water supply and nearby runoff or waste, not a
+   safety certificate. The first survey teaches Medicine, with a smaller
+   share for Natural Science. Before 1903 the municipal choices say so and
+   do nothing.
 2. Fit a cast iron hand pump. A character who has studied **Germ Theory** can
    hold one cloth and one charcoal and choose **Fit or Service Municipal
    Filter**. The shared pump works for anyone who can reach it.

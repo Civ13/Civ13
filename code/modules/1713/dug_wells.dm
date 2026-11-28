@@ -608,7 +608,7 @@
 	if (civic_well_available())
 		to_chat(user, SPAN_NOTICE("Use Survey Municipal Well to record a waterworks inspection. A hand-pumped well can also take a municipal filter."))
 	if (civic_filter_remaining > 0)
-		to_chat(user, SPAN_NOTICE("The municipal filter can treat [round(civic_filter_remaining, 0.1)] more units of foul water through the pump."))
+		to_chat(user, SPAN_NOTICE("The municipal filter can treat [round(civic_filter_remaining, 0.1)] more units of foul water[istype(well_fitting(), /obj/structure/well_fitting/pump) ? " through the pump" : ", once a hand pump is fitted again"]."))
 
 /obj/structure/sink/well/proc/well_protection_context(mob/living/human/H, turf/site, datum/admission)
 	return !persistence_admission_changed(admission) && !QDELETED(src) && istype(H) && !QDELETED(H) && !H.incapacitated() && !H.restrained() && isturf(site) && loc == site && isturf(H.loc) && H.z == z && H.Adjacent(src)
@@ -686,6 +686,21 @@
 /obj/structure/sink/well/proc/civic_well_context(mob/living/human/H, turf/site, datum/admission)
 	return civic_well_available() && well_protection_context(H, site, admission) && H.client && H.client.mob == H && !well_bailed_for_cleanup
 
+// Says why a municipal verb does nothing here. TRUE when it explained a refusal.
+/obj/structure/sink/well/proc/civic_well_refused(mob/living/human/H)
+	if (!istype(H) || persistence_admission_blocked())
+		return FALSE
+	if (!map || !map.book_research_enabled())
+		to_chat(H, SPAN_WARNING("Municipal waterworks research is not available here."))
+		return TRUE
+	if (!civic_well_available())
+		to_chat(H, SPAN_WARNING("Municipal waterworks need the 1903 era or later."))
+		return TRUE
+	if (well_bailed_for_cleanup)
+		to_chat(H, SPAN_WARNING("Wait until the well has been cleaned out."))
+		return TRUE
+	return FALSE
+
 /obj/structure/sink/well/proc/civic_note(mob/living/human/H, stage, activity, subject, scholarship)
 	// A collaborator who has already reached the personal cap must not
 	// consume this site's still-unclaimed research report.
@@ -702,7 +717,7 @@
 	var/mob/living/human/H = usr
 	var/turf/site = loc
 	var/datum/admission = persistence_admission_identity
-	if (!civic_well_context(H, site, admission))
+	if (civic_well_refused(H) || !civic_well_context(H, site, admission))
 		return
 	if (!do_after(H, 80, src) || !civic_well_context(H, site, admission))
 		return
@@ -724,7 +739,7 @@
 	var/mob/living/human/H = usr
 	var/turf/site = loc
 	var/datum/admission = persistence_admission_identity
-	if (!civic_well_context(H, site, admission))
+	if (civic_well_refused(H) || !civic_well_context(H, site, admission))
 		return
 	if (!H.knows_recipe_node("germ_theory") && !H.knows_recipe_node("municipal_water"))
 		to_chat(H, SPAN_WARNING("Study Germ Theory or Municipal Waterworks first."))
