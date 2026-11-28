@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '48d9e06d6501e6b505df5caa9f571f4c850131a2'
+WIKI_REVIEWED_REVISION = 'd572dc3fa0c20ee033de0b2073b841110ee88548'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('8e75f80b9be4f692c33889ff538e1bc715851b0e595242e0ec53d6187a36432e', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('fb56f2f26a6d654a671e73447354e8d46b5397bd967a6c7421f50b4fd8151d0b', 'character skills traits languages'),
@@ -124,7 +124,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chemistry.md': ('f7de86cde97b14e08137ad40eca3622511a870a06a63b9785cfa739ca691f31f', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
     'guides/Guide_to_Combat.md': ('da7579531503a7301a3ad2a865fc2fd717e79e5a5711c35b830b5936b3a7d2af', 'combat fight fighting intent aim shoot melee grenade cover stance arrest'),
-    'guides/Guide_to_Communications.md': ('78466efb615f78fc320718f08d5629b8855042e81a44f13917c17f714321a3d2', 'communications radio transmit'),
+    'guides/Guide_to_Communications.md': ('b37507987ada7b566700c5b8911941d45e4e21aa133852a2f717f100c7be2415', 'communications radio transmit'),
     'guides/Guide_to_Construction.md': ('da08b4181f1518e1334b077317c31760b59bb0e441b97f4f23910c75a1b30c4f', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('1bc4c71ab7a1f28b2bc5f44c833905aa8615f0637a9d524357fd7fdbfbf99738', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Cooking.md': ('a464f1b883fb12084292dc59be5417a5fdf7b2708ddb31dec5d0e874a8e4693c', 'cooking cook food meal ingredients'),
