@@ -244,7 +244,7 @@ var/global/los_eye_offsets_paused = FALSE
 		var/top_row = 2 * k
 		var/left_col = 4 * k + 1
 		var/right_col = 6 * k
-		for (var/c = 0, c < 8 * k, c++)
+		for (var/c in 0 to 8 * k - 1)
 			// Walk the ring: bottom row, top row, left column, right column.
 			var/i
 			var/j
@@ -301,7 +301,6 @@ var/global/los_eye_offsets_paused = FALSE
 	// scattered black specks across an open slope. Ground hidden with at most
 	// LOS_SPECKLE_NEIGHBOURS hidden neighbours is shown instead; real shadows
 	// behind ridges are wide and keep their shape.
-	var/list/clear = list()
 	for (var/h in hidden)
 		var/hi = round((h - 1) / side)
 		var/hj = (h - 1) % side
@@ -312,9 +311,7 @@ var/global/los_eye_offsets_paused = FALSE
 					count++
 		// The count includes the cell itself.
 		if (count - 1 <= LOS_SPECKLE_NEIGHBOURS)
-			clear += h
-	for (var/h in clear)
-		required[h] = ground[h] * LOS_TERRAIN_RELIEF
+			required[h] = ground[h] * LOS_TERRAIN_RELIEF
 	return TRUE
 
 // The shared terrain answer for a body's eye, or null when the body's level

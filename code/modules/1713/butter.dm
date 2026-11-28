@@ -93,7 +93,7 @@
 	if (!churn_batches())
 		to_chat(user, SPAN_WARNING("\The [src] needs at least [CHURN_MILK] milk or [CHURN_CREAM] cream to churn."))
 		return FALSE
-	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
+	if (persistence_admission_blocked())
 		to_chat(user, SPAN_WARNING("You cannot do that during persistence operations."))
 		return FALSE
 	user.visible_message(SPAN_NOTICE("[user] works the dasher of \the [src] up and down."), SPAN_NOTICE("You start churning."))
@@ -188,15 +188,13 @@
 	if (!reagents || reagents.get_reagent_amount("butter") < 1)
 		to_chat(user, SPAN_WARNING("There is not enough butter left."))
 		return FALSE
-	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
+	if (persistence_admission_blocked())
 		to_chat(user, SPAN_WARNING("You cannot do that during persistence operations."))
 		return FALSE
 	var/turf/T = get_turf(S)
 	var/held = (S.loc == user)
 	var/obj/item/weapon/reagent_containers/food/snacks/buttered_bread/BB = new(T)
-	if (S.reagents && S.reagents.total_volume > 0)
-		BB.reagents.maximum_volume = max(BB.reagents.maximum_volume, S.reagents.total_volume + BUTTER_PER_SPREAD)
-		S.reagents.trans_to_holder(BB.reagents, S.reagents.total_volume)
+	S.transfer_reagents_to_spread(BB.reagents, BUTTER_PER_SPREAD)
 	var/spread = min(BUTTER_PER_SPREAD, reagents.get_reagent_amount("butter"))
 	reagents.remove_reagent("butter", spread)
 	BB.reagents.add_reagent("butter", spread)

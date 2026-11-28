@@ -56,7 +56,6 @@ class Balance(unittest.TestCase):
     def test_separator_cuts_loss(self):
         self.assertEqual(define('DRUM_LOSS'), 0.2)
         self.assertEqual(define('DRUM_SEPARATED_LOSS'), 0.03)
-        self.assertIn('river_mercury_spill(T, spend)', SOURCE)
 
     def test_table_uses_no_mercury(self):
         block = SOURCE[SOURCE.index('/obj/structure/drill/stamp_mill/water/mill/table/stamp_one_stone'):]
@@ -65,20 +64,59 @@ class Balance(unittest.TestCase):
 
 
 class Accounting(unittest.TestCase):
+    def test_amalgam_loads_apply_mercury_and_recovery_after_feed_debit(self):
+        drum = SOURCE.split('/drum/stamp_one_stone(', 1)[1].split('\n/', 1)[0]
+        plates = SOURCE.split('/stamp_mill/stamp_one_stone(', 1)[1].split('\n/', 1)[0]
+        self.assertIn(
+            '\ttake_feed()\n\tfinish_amalgam_load(T, metal, spend, DRUM_RECOVERY, roll)\n\treturn TRUE',
+            drum,
+        )
+        self.assertIn(
+            '\tS.amount--\n'
+            '\tif (S.amount <= 0)\n'
+            '\t\tqdel(S)\n'
+            '\tfinish_amalgam_load(T, metal, PLATES_LOSS, PLATES_RECOVERY, roll)\n'
+            '\treturn TRUE',
+            plates,
+        )
+
+        finish_load = SOURCE.split('/proc/finish_amalgam_load(', 1)[1].split('\n\n', 1)[0]
+        self.assertIn(
+            '\treagents.remove_reagent("mercury", spend)\n'
+            '\triver_mercury_spill(T, spend)\n'
+            '\tif (isnull(roll))\n'
+            '\t\troll = rand(1, 1000) / 10\n'
+            '\tif (roll <= LODE_METAL * recovery * 100)\n'
+            '\t\treagents.remove_reagent("mercury", AMALGAM_WET_MERCURY)\n'
+            '\t\tspawn_stack(amalgam_type_for(metal), T, 1)',
+            finish_load,
+        )
+
     def test_mills_admit_water_then_tailings_then_spend(self):
-        for variant in ("drum", "table"):
+        helper = SOURCE.split("/proc/deposit_mill_tailings(", 1)[1].split("\n\n", 1)[0]
+        self.assertIn(
+            "\tif (!mill_water(TRUE))\n\t\treturn null\n"
+            "\tvar/turf/T = get_turf(src)\n"
+            "\tif (!T.deposit_small_resource(tailings_type, 1, output_stack_limit))\n"
+            "\t\treturn null\n"
+            "\tif (!mill_water())\n\t\treturn null\n"
+            "\treturn T",
+            helper,
+        )
+        self.assertIn("check_only ? station_has_water() : station_take_water(null)", SOURCE)
+
+        for variant, tailings in (("drum", "tailings/amalgam"), ("table", "tailings")):
             with self.subTest(variant=variant):
                 body = SOURCE.split(f"/{variant}/stamp_one_stone(", 1)[1].split("\n/", 1)[0]
-                steps = (
-                    "if (!mill_water(TRUE))",
-                    "if (!T.deposit_small_resource(",
-                    "if (!mill_water())",
-                    "take_feed()",
+                self.assertIn(
+                    f"\tvar/turf/T = deposit_mill_tailings(/obj/item/stack/ore/{tailings})\n"
+                    "\tif (!T)\n\t\treturn FALSE\n"
+                    "\tvar/metal = C.metal_type\n"
+                    "\ttake_feed()",
+                    body,
                 )
-                for step in steps:
-                    self.assertIn(step, body)
-                self.assertEqual(sorted(map(body.index, steps)), list(map(body.index, steps)))
-        self.assertIn("check_only ? station_has_water() : station_take_water(null)", SOURCE)
+                self.assertNotIn("mill_water(", body)
+                self.assertNotIn("deposit_small_resource(", body)
 
     def test_trommel_checks_sluice_discharge_before_consuming_inputs(self):
         body = SOURCE.split("/trommel/stamp_one_stone(", 1)[1].split("\n/", 1)[0]
