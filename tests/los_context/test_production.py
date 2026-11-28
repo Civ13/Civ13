@@ -1525,6 +1525,49 @@ class FallbackTreeSource(unittest.TestCase):
         m.outcomes[edge]=1;m.C.root_tree_presenter=N(retired=False,scene_active=True,owns_tree=lambda a:False)
         m.P.refresh(m.S);self.assertIsNone(m.P.tree_images[edge])
 
+    def test_corner_viewport_scans_core_then_fallback_ring_in_order(self):
+        m = model()
+        m.V.body.x, m.V.body.y = 2, 24
+        m.S.radius_x, m.S.radius_y = 3, 5
+        core_tree = atom(7, 17, tree=True, opaque=True)
+        wing_tree = atom(8, 17, tree=True, opaque=True)
+        edge_tree = atom(11, 13, tree=True, opaque=True)
+        far_tree = atom(12, 13, tree=True, opaque=True)
+        for tree in (core_tree, wing_tree, edge_tree, far_tree):
+            m.include(tree)
+        wing_tree.loc.contents.insert(0, core_tree)
+        visits = []
+        decisions = []
+
+        def locate(x, y, z):
+            visits.append((x, y, z))
+            return m.grid.get((x, y, z))
+
+        def decide(target, _, operation):
+            if operation == 'visual_tree':
+                decisions.append(target)
+            return 1
+
+        m.env['locate'] = locate
+        m.V.decision_snapshot = decide
+        core = [(x, y, 1) for x in range(1, 8) for y in range(17, 26)]
+        core_tiles = set(core)
+        ring = [(x, y, 1) for x in range(1, 12) for y in range(13, 26)
+                if (x, y, 1) not in core_tiles]
+
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(visits, core + ring)
+        self.assertEqual(decisions, [core_tree, wing_tree, edge_tree])
+        self.assertEqual([image.loc for image in m.C.images], decisions)
+
+        visits.clear()
+        decisions.clear()
+        m.C.root_tree_presenter = N(retired=False, scene_active=True, owns_tree=lambda _: False)
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(visits, core)
+        self.assertEqual(decisions, [core_tree])
+        self.assertEqual([image.loc for image in m.C.images], decisions)
+
     def test_upper_cell_invalidation_is_synchronous_and_per_client(self):
         m=model();other=model();tree=atom(13,10,tree=True,opaque=True)
         m.include(tree);other.include(tree);m.P.refresh(m.S);other.P.refresh(other.S)

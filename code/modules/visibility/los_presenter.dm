@@ -170,10 +170,16 @@
 	var/list/next_trees = list()
 	var/list/next_appearances = list()
 	context.begin_snapshot_pass(S)
+	var/body_x = context.body.x
+	var/body_y = context.body.y
 	// Two extra root tiles cover ordinary non-tree oversized art. Trees have
 	// their own appearance-aware discovery and whole-root ownership.
-	for(var/cx = max(1, context.body.x-S.radius_x-2), cx <= min(world.maxx, context.body.x+S.radius_x+2), cx++)
-		for(var/cy = max(1, context.body.y-S.radius_y-2), cy <= min(world.maxy, context.body.y+S.radius_y+2), cy++)
+	var/low_x = max(1, body_x-S.radius_x-2)
+	var/high_x = min(world.maxx, body_x+S.radius_x+2)
+	var/low_y = max(1, body_y-S.radius_y-2)
+	var/high_y = min(world.maxy, body_y+S.radius_y+2)
+	for(var/cx = low_x, cx <= high_x, cx++)
+		for(var/cy = low_y, cy <= high_y, cy++)
 			var/turf/T = locate(cx, cy, S.eye_z)
 			if(!T)
 				continue
@@ -206,9 +212,14 @@
 	// the compositor's radius + 6 discovery for those roots only, so their
 	// canopy keeps its unclipped copy or mask.
 	if(!owner.root_tree_presenter || !owner.root_tree_presenter.scene_active)
-		for(var/cx = max(1, context.body.x-S.radius_x-6), cx <= min(world.maxx, context.body.x+S.radius_x+6), cx++)
-			for(var/cy = max(1, context.body.y-S.radius_y-6), cy <= min(world.maxy, context.body.y+S.radius_y+6), cy++)
-				if(abs(cx-context.body.x) <= S.radius_x+2 && abs(cy-context.body.y) <= S.radius_y+2)
+		var/edge_low_x = max(1, body_x-S.radius_x-6)
+		var/edge_high_x = min(world.maxx, body_x+S.radius_x+6)
+		var/edge_low_y = max(1, body_y-S.radius_y-6)
+		var/edge_high_y = min(world.maxy, body_y+S.radius_y+6)
+		for(var/cx = edge_low_x, cx <= edge_high_x, cx++)
+			var/inside_core_x = cx >= low_x && cx <= high_x
+			for(var/cy = edge_low_y, cy <= edge_high_y, cy++)
+				if(inside_core_x && cy >= low_y && cy <= high_y)
 					continue
 				var/turf/T = locate(cx, cy, S.eye_z)
 				if(!T)
