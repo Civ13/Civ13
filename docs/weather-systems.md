@@ -127,8 +127,12 @@ rain storm at heavy strength roll for a strike every two seconds: about one
 every 20 seconds, or every 8 in a severe storm. Snow and sand throw none.
 Players within 90 tiles see a soft white flash (weaker under a roof), see the
 bolt if it lands on their screen, and hear thunder after a third of a second
-for every ten tiles. **A strike is seen and heard only: it starts no fire and
-hurts nobody.** That stays so until firefighting tools exist.
+for every ten tiles. Most bolts are only seen and heard. One in a hundred
+flashes rolls for a ground strike. It can ignite exposed grass, wood, or other
+flammable material on the surface; roofs, standing water, bare sites without
+fuel, and an existing fire prevent a new fire. The bolt itself does not damage
+players. The resulting fire follows the normal burn, spread and rain rules
+and can be put out with the usual firefighting tools.
 
 The shadow and the bolts are placed pixel by pixel by a seeded script, and
 the two thunder sounds are synthesised noise:

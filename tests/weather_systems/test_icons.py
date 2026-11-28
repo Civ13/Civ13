@@ -116,9 +116,15 @@ class StormArtTests(unittest.TestCase):
             foot = frames[0].getpixel((STORM.BOLT_W // 2, STORM.BOLT_H - 17))
             self.assertEqual(foot[3], 255, name)
 
-    def test_lightning_starts_no_fire(self):
+    def test_ground_fire_has_one_rare_roll_outside_client_presentation(self):
         source = (ROOT / "code/modules/1713/weather_lightning.dm").read_text(encoding="utf-8")
-        for word in ("ignite", "fire_act", "/obj/fire", "adjustFireLoss", "apply_damage", "explosion("):
+        step = source.split("/proc/weather_lightning_step()", 1)[1].split("/proc/", 1)[0]
+        visual = source.split("/proc/weather_lightning(x, y)", 1)[1].split("/proc/", 1)[0]
+        self.assertRegex(source, r"(?m)^#define WEATHER_LIGHTNING_GROUND_CHANCE 1\b")
+        self.assertIn("weather_lightning(x, y)\n\t\tif (prob(WEATHER_LIGHTNING_GROUND_CHANCE))\n"
+                      "\t\t\tweather_lightning_fire(x, y)", step)
+        self.assertNotIn("weather_lightning_fire", visual)
+        for word in ("ignite_turf(", "adjustBurnLoss(", "apply_damage", "explosion("):
             self.assertNotIn(word, source)
 
 

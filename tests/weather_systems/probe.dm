@@ -107,6 +107,27 @@ var/ws_runtime_error = FALSE
 	ws_check(weather_lightning_sky(field), "heavy rain is a lightning sky")
 	var/strikes = weather_lightning_count
 	ws_check(weather_lightning(field.x, field.y) == 0 && weather_lightning_count == strikes + 1, "a strike with nobody near is seen by nobody")
+	var/turf/floor/grass/grass = field.ChangeTurf(/turf/floor/grass)
+	var/turf/covered_grass = indoors.ChangeTurf(/turf/floor/grass)
+	var/turf/water = locate(61, 60, 1)
+	water = water.ChangeTurf(/turf/floor/beach/water)
+	var/turf/bare = locate(62, 60, 1)
+	bare = bare.ChangeTurf(/turf/floor/dirt)
+	weather_lightning(grass.x, grass.y)
+	ws_check(!(locate(/obj/effect/fire) in grass), "ordinary lightning does not start a fire")
+	ws_check(!weather_lightning_fire(covered_grass.x, covered_grass.y), "covered grass cannot ignite")
+	ws_check(!weather_lightning_fire(water.x, water.y), "open water cannot ignite")
+	ws_check(!weather_lightning_fire(bare.x, bare.y), "bare dirt without fuel cannot ignite")
+	persistence_save_in_progress = TRUE
+	ws_check(!weather_lightning_fire(grass.x, grass.y), "world save blocks new lightning fires")
+	persistence_save_in_progress = FALSE
+	var/obj/effect/fire/fire = weather_lightning_fire(grass.x, grass.y)
+	ws_check(fire && fire.loc == grass, "a physical strike can light exposed grass without viewers")
+	ws_check(!weather_lightning_fire(grass.x, grass.y), "a strike cannot duplicate a fire")
+	if (fire)
+		qdel(fire)
+	field = grass
+	indoors = covered_grass
 	map.winddirection = "North"
 	S.peak = steady_peak
 	ws_check(weather_shadow_look() == "shadow_s", "cloud shadow slides the way a north wind carries it")
