@@ -1135,6 +1135,7 @@
 #include "code\modules\1713\pigeon_post.dm"
 #include "code\modules\1713\telephone.dm"
 #include "code\modules\1713\telex.dm"
+#include "code\modules\1713\fax_machine.dm"
 #include "code\modules\1713\terrain_height.dm"
 #include "code\modules\1713\sun_hills.dm"
 #include "code\modules\1713\sun_shadows.dm"
