@@ -3405,6 +3405,12 @@ SUITES = {
                          'tests/orbit_flight/README.md', 'tests/region_relay/native_probe.py',
                          'tests/native_sweep/README.md', 'tools/transfer_storage/README.md',
                          'docs/byond-5161688.md')},
+    'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
+        'paths': ('tests/thermal_goggles/',), 'shared_paths': (
+        'code/game/mob/living/carbon/human/update_icons.dm',
+        'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
+        'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
