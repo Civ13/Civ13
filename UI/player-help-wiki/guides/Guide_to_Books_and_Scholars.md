@@ -160,6 +160,9 @@ Most late subjects list one or two pieces of **field work** in their details. Do
 | Striking ore veins while mining | Alloys |
 | Analysing survey samples at a mission console | Planetary Survey and the space subjects after it |
 | Harvesting crops | Soil Science, Crop Breeding |
+| Surveying a well, fitting a [municipal filter](Guide_to_Hygiene.md#municipal-well-filters) to its hand pump, and testing the filter | Municipal Waterworks |
+
+Municipal Waterworks takes four pieces of field work, and different people can bring each one: a survey, a fitted filter, a first test, and tests at three separate wells by the same person. A test is a draw of at least 10 units through the pump into an empty container, from a well that has been surveyed and is still fouled, after the source of the pollution has been removed, with enough filter left to treat the whole draw. Each well counts once for each kind of work, so a second surveyor or tester needs another well.
 
 Your experience stays with your character, but it does not come with you when you travel to another region.
 
