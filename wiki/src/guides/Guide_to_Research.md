@@ -284,6 +284,7 @@ Electricity unlocks the powered soil sifter and river concentrator. Hydraulic Fr
 |---|---|---|---|---|---|
 | Paved Infrastructure | 3 | 165 | 2 | Analysis | Stone Masonry |
 | Utilities | 5 | 235 | 4 | Analysis | Electricity |
+| Municipal Waterworks | 6 | 270 | 5 | Analysis | Germ Theory, Steam Power |
 
 #### Agriculture (gateway)
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
