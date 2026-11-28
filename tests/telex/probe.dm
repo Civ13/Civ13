@@ -26,6 +26,21 @@
 /obj/structure/telex/telex_probe/telex_powered()
 	return probe_power && !QDELETED(src) && anchored && isturf(loc)
 
+// The transfer agent is not running in the fixture: relays on this line count
+// as on the air when the probe relay says so.
+/obj/structure/telex/telex_probe/telex_line_relays()
+	var/list/relays = list()
+	for (var/obj/structure/telecom/relay/R in telex_relays_near(src))
+		if (R.on_air())
+			relays += R
+	return relays
+
+/obj/structure/telecom/relay/telex_probe
+	network_key = "north"
+
+/obj/structure/telecom/relay/telex_probe/on_air()
+	return condition > 0
+
 var/telex_probe_failures = 0
 var/telex_probe_runtime = FALSE
 
@@ -113,6 +128,7 @@ var/telex_probe_runtime = FALSE
 	telex_probe_check(first && findtext(first.info, "HOLD 1"), "the oldest held message prints first")
 
 	telex_probe_save_roundtrip(C)
+	telex_probe_radio(A, B, H)
 
 /proc/telex_probe_save_roundtrip(obj/structure/telex/telex_probe/C)
 	var/turf/home = get_turf(C)
@@ -131,3 +147,25 @@ var/telex_probe_runtime = FALSE
 	var/savefile/restored = new("telex-test.sav")
 	var/obj/structure/telex/telex_probe/R = map_storage.Load_Entry(restored, ref, starting_loc = home)
 	telex_probe_check(R && R.station_name == "CHARLIE" && length(R.held_messages) == 2 && findtext(R.held_messages[1], "HOLD 4") && R.next_send == 0, "station name and held messages survive save and load; the send cooldown does not")
+
+/proc/telex_probe_radio(obj/structure/telex/telex_probe/A, obj/structure/telex/telex_probe/B, mob/living/human/H)
+	var/obj/structure/telecom/relay/telex_probe/near_a = new(locate(6, 6, 1))
+	var/obj/structure/telecom/relay/telex_probe/off_line = new(locate(40, 11, 1))
+	var/list/relays = A.telex_line_relays()
+	telex_probe_check((near_a in relays) && !(off_line in relays), "a relay beside a pole on the line serves the telex; one away from the line does not")
+	civ_relay_outbound_queue.Cut()
+	var/list/via = A.telex_send_radio(H, "BRAVO", "SHIP COAL")
+	var/list/envelope = civ_relay_outbound_queue.len ? civ_relay_outbound_queue[1] : null
+	telex_probe_check(via.len == 1 && envelope && envelope["frequency"] == TELEX_RADIO_CHANNEL && envelope["key"] == "north" && envelope["name"] == "ALPHA" && envelope["verb"] == "BRAVO" && envelope["message"] == "SHIP COAL", "radiotelex queues one envelope on the telex channel with station, address and text")
+	civ_relay_outbound_queue.Cut()
+	// Arrival: the relay here prints at the addressed station on its line only.
+	for (var/obj/item/weapon/paper/P in B.loc)
+		qdel(P)
+	B.paper_sheets = 2
+	A.paper_sheets = 2
+	telex_probe_check(telex_receive_radio(list(near_a), list("name" = "OSLO", "verb" = "BRAVO", "message" = "ship coal <b>"), "Northlands") == 1 && B.paper_sheets == 1 && A.paper_sheets == 2, "an arrival prints once, at the addressed station only")
+	var/list/sheets = telex_probe_sheets(B.loc)
+	var/obj/item/weapon/paper/P = sheets.len ? sheets[1] : null
+	telex_probe_check(P && findtext(P.info, "TELEX OSLO (NORTHLANDS) TO BRAVO") && findtext(P.info, "SHIP COAL B") && !findtext(P.info, "<b>"), "the arrival names the far station and land, in teleprinter characters only")
+	telex_probe_check(telex_receive_radio(list(near_a, near_a), list("name" = "OSLO", "verb" = "ALL", "message" = "TEST"), "Northlands") >= 2 && B.paper_sheets == 0 && A.paper_sheets == 1, "ALL reaches every station on the line, each machine once")
+	telex_probe_check(!telex_receive_radio(list(near_a), list("name" = "<>", "verb" = "BRAVO", "message" = "X"), "Northlands"), "an arrival without a usable station name is dropped")
