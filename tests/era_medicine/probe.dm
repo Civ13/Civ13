@@ -42,6 +42,7 @@ var/medicine_runtime_error = FALSE
 		medicine_cholera_checks()
 		medicine_lab_checks()
 		medicine_first_line_checks()
+		medicine_sickroom_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -154,3 +155,38 @@ var/medicine_runtime_error = FALSE
 	medicine_check(B.wound_rinse_alcohol() == "wine", "five units of wine are a spirits rinse")
 	qdel(B)
 	qdel(reader)
+
+// Phase 3: a sickroom (bed under a roof beside another bed) gives a slow
+// course of care for a severe illness once Field Surgery is known.
+/proc/medicine_sickroom_checks()
+	var/area/A = get_area(locate(10, 10, 1))
+	var/old_location = A.location
+	A.location = AREA_INSIDE
+	var/obj/structure/bed/own = new(locate(10, 10, 1))
+	var/obj/structure/bed/other = new(locate(11, 10, 1))
+	var/mob/living/human/medicine_probe/P = new(locate(10, 10, 1))
+	P.buckled = own
+	P.disease = TRUE
+	P.disease_type = "plague"
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	P.disease_treatment = 0
+	medicine_check(!P.sickroom_care() && !P.disease_treatment, "no sickroom care before Field Surgery")
+	map.ordinal_age = 1
+	P.disease_treatment = 0
+	medicine_check(P.sickroom_care() && P.disease_treatment > 0 && P.disease_treatment < 0.3, "a sickroom gives plague a slow course of care ([P.disease_treatment])")
+	qdel(other)
+	P.disease_treatment = 0
+	medicine_check(!P.sickroom_care(), "one bed alone is not a sickroom")
+	other = new(locate(11, 10, 1))
+	A.location = AREA_OUTSIDE
+	medicine_check(!P.sickroom_care(), "beds in the open are not a sickroom")
+	A.location = AREA_INSIDE
+	P.disease_type = "flu"
+	medicine_check(!P.sickroom_care(), "the sickroom course is for severe illness only")
+	P.buckled = null
+	map.ordinal_age = 0
+	A.location = old_location
+	qdel(P)
+	qdel(own)
+	qdel(other)

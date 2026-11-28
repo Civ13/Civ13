@@ -1,4 +1,4 @@
-"""Offline checks for era medicine phases 1 and 2 (docs/era-medicine.md)."""
+"""Offline checks for era medicine phases 1 to 3 (docs/era-medicine.md)."""
 import json
 import pathlib
 import re
@@ -175,6 +175,36 @@ class FirstLine(unittest.TestCase):
         self.assertIn("bone_set = FALSE", block(organ, "/obj/item/organ/external/proc/mend_fracture()"))
         splint = read("code/game/objects/items/stacks/medical.dm")
         self.assertIn("if (try_set_bone(H, affecting, user))", splint)
+
+
+SICKROOM = read("code/modules/medicine/sickroom_care.dm")
+
+
+class Sickroom(unittest.TestCase):
+    def test_sickroom_is_slow_gated_care(self):
+        self.assertIn("#define SICKROOM_CARE 0.1", SICKROOM)
+        care = block(SICKROOM, "/mob/living/human/proc/sickroom_care()")
+        self.assertIn('medicine_can_supply(src, "field_surgery")', care)
+        self.assertIn("is_severe_disease()", care)
+        room = block(SICKROOM, "/mob/living/human/proc/in_sickroom()")
+        self.assertIn("A.location != AREA_INSIDE", room)
+        self.assertIn("resting_in_bed()", room)
+        disease = read("code/game/mob/living/carbon/human/human_disease.dm")
+        body = block(disease, "/mob/living/human/proc/handle_disease()")
+        self.assertLess(body.index("sickroom_care()"), body.index("if (handle_immunity())"))
+
+    def test_bed_warmth_and_water(self):
+        heart = read("code/modules/organs/internal/heart.dm")
+        self.assertIn("owner.resting_in_bed() && owner.bodytemperature >= species.body_temperature - 5", heart)
+        self.assertIn("B.volume += BED_REST_BLOOD_REGEN", heart)
+        self.assertIn("if (water >= SEVERE_DISEASE_WATERED)\n\t\t\tpain_cap -= SEVERE_DISEASE_WATERED_EASE", SEVERE)
+
+    def test_matrix_lists_sickroom(self):
+        R = MATRIX["remedies"]
+        self.assertEqual(R["sickroom"]["node"], "field_surgery")
+        for kind in ("plague", "typhus", "cholera", "malaria"):
+            A = next(a for a in MATRIX["ailments"] if a["id"] == kind)
+            self.assertIn("sickroom", [p[0] for p in A["remedies"]], kind)
 
 
 class Docs(unittest.TestCase):

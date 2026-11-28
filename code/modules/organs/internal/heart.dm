@@ -1,3 +1,5 @@
+// Extra blood a fed, watered patient kept warm in bed rebuilds each tick.
+#define BED_REST_BLOOD_REGEN 0.1
 /obj/item/organ/heart
 	name = "heart"
 	icon_state = "heart-on"
@@ -101,6 +103,9 @@
 		B.volume += 0.1 // regenerate blood VERY slowly
 		if (owner.nutrition >= 150 && owner.water >= 150)
 			B.volume += 0.1 // well fed and watered bodies rebuild blood twice as fast
+			// ...and a third faster again kept warm in bed (era medicine phase 3)
+			if (owner.resting_in_bed() && owner.bodytemperature >= species.body_temperature - 5)
+				B.volume += BED_REST_BLOOD_REGEN
 		if (CE_BLOODRESTORE in owner.chem_effects)
 			B.volume += owner.chem_effects[CE_BLOODRESTORE]
 
@@ -185,3 +190,5 @@
 		return FALSE
 
 	return pulse > PULSE_NONE || (owner.status_flags & FAKEDEATH)
+
+#undef BED_REST_BLOOD_REGEN
