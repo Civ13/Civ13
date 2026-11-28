@@ -13,8 +13,9 @@ description: Rules and review steps for Civ13 art, sprites, icons, animations, v
 - Reuse and transform existing art assets where possible. Never use image
   generation tools (Stable Diffusion and similar). New art made from scratch
   uses appropriate graphic tools, such as scripted pixel or vector drawing.
-- Keep the generator script for new sprites in the repository with the sprites
-  (existing ones live under `tests/sprites/`), so they can be regenerated.
+- Keep the generator script for new sprites in the repository, so they can be
+  regenerated: `tests/sprites/create_<name>.py` by default (most existing ones
+  live there), or beside the feature's own tests in `tests/<area>/`.
 
 ## Review
 
