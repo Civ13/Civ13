@@ -37,9 +37,8 @@ These entry/turf fixtures do not establish full-world or live-save acceptance.
 `tests/petroleum_lifecycle/offshore_probe.dm` runs through the same launcher
 (`-Probe tests/petroleum_lifecycle/offshore_probe.dm`; on Linux
 `python3 tests/ecology_spawning/run_linux.py . tests/petroleum_lifecycle/offshore_probe.dm`).
-It pins the seabed field model to independently computed values (richness per
-eight-tile square, about one square in three), checks that only deep saltwater
-holds offshore oil, the build refusals (no deck, dry seabed, second rig), a
-thirty-unit cycle on a rich field, save/load relinking, unloading, a rig over
-dry seabed pumping nothing, and barrel return on destruction. It does not
-establish graphical or live-save acceptance.
+It pins the 8-tile field model, checks that old rigs still relink their barrels,
+and verifies production, shared stock, depletion, support loss and a disk
+round trip at zero reserve. A new rig will not pump without a power source and
+cannot substitute an ordinary bridge after its fixed support is destroyed.
+The fixture does not establish player-facing placement or cargo acceptance.

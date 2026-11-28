@@ -33,6 +33,6 @@ python3 tests/orbit_flight/native_flight.py --byond-bin ~/byond-516.1688/byond/b
 
 Each side writes `result-<role>.json`. The runner fails on a failed or missing
 check and on any runtime error in space, orbit, travel, transfer or party
-code. Linux needs the i686 `librust_g.so` of rust-g 3.0.0 (its SHA-256 is
+code. Linux needs the i686 `librust_g.so` of rust-g 7.1.0 (its SHA-256 is
 checked). Compiling takes about 25 s, and the flight takes about 65 s from start
 to finish.

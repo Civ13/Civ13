@@ -48,12 +48,16 @@
 // corner from the lowest turf index that touches it, which is the south-west
 // master; use that turf whenever it exists so the choice is deterministic.
 /datum/lighting_corner/proc/first_master()
-	var/static/list/master_order = list(3, 2, 4, 1)
-	for (var/i in master_order)
-		var/turf/T = master_turf(i)
-		if (T)
-			return T
-	return null
+	var/turf/T = master_turf(3)
+	if (T)
+		return T
+	T = master_turf(2)
+	if (T)
+		return T
+	T = master_turf(4)
+	if (T)
+		return T
+	return master_turf(1)
 
 /datum/lighting_corner/proc/master_count()
 	. = 0

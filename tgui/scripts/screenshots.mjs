@@ -26,9 +26,9 @@ try {
   await mkdir(output, { recursive: true });
   const shots = [];
   // Every window from the shared fixtures, at the size the game opens it; taller content grows the capture.
-  for (const { name, template, title, width, height, data } of screens) {
+  for (const { name, template, title, width, height, data, status = 2 } of screens) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(({ template, title, data }) => window.receiveUpdateData(JSON.stringify({ config: { template, title, status: 2 }, data })), { template, title, data });
+    await page.evaluate(({ template, title, data, status }) => window.receiveUpdateData(JSON.stringify({ config: { template, title, status }, data })), { template, title, data, status });
     await page.waitForTimeout(300);
     const contentHeight = await page.locator('main').evaluate(el => Math.ceil(el.getBoundingClientRect().height));
     const captureViewport = { width, height: Math.max(height, contentHeight + 16) };

@@ -56,7 +56,7 @@
 	return ..()
 
 /obj/structure/car_workshop/airship_yard/menu_text()
-	return "Stored: [stock["wood"] || 0] wood, [stock["aluminium"] || 0] aluminium, [stock["steel"] || 0] steel, [stock["cloth"] || 0] cloth, [stock["plastic"] || 0] plastic, [stock["casings"] || 0] sausage casings. Use an airship sheet on the yard to build her: it lays her deck on the clear, level ground northeast of the yard, bow to the north. Draw one on a ship's draught with \"Draw an airship on the sheet\"."
+	return "Stored: [stock["wood"] || 0] wood, [stock["aluminium"] || 0] aluminium, [stock["steel"] || 0] steel, [stock["cloth"] || 0] cloth, [stock["plastic"] || 0] plastic, [stock["casings"] || 0] sausage casings. Use an airship sheet on the yard to build her: it lays her deck on the clear, level ground northeast of the yard, bow to the north. Draw one on a design sheet with \"Draw an airship on the sheet\"."
 
 /obj/structure/car_workshop/airship_yard/extra_options()
 	return list()

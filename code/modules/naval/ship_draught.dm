@@ -837,7 +837,7 @@ var/global/list/ship_draught_decks = list(
 		maxx = max(maxx, R[1])
 		maxy = max(maxy, R[2])
 	if (maxx - minx >= SHIP_DRAUGHT_SIDE || maxy - miny >= SHIP_DRAUGHT_SIDE)
-		return "She is too long to draw on one sheet: a draught is at most [SHIP_DRAUGHT_SIDE] tiles each way."
+		return "She is too long to draw on one sheet: a sheet is at most [SHIP_DRAUGHT_SIDE] tiles each way."
 	var/datum/ship_draught/D = new
 	D.name = ship_draught_clean_name(craft.name)
 	for (var/i = 1, i <= B.offsets.len, i++)
@@ -882,14 +882,35 @@ var/global/list/ship_draught_decks = list(
 // ---- The sheet ----
 
 /obj/item/ship_draught
-	name = "ship's draught"
-	desc = "A ship drawn on paper: her hull tile by tile, with her fittings and decks."
+	name = "design sheet"
+	desc = "A sheet of drawing paper for planning a build tile by tile: a ship, submarine, vehicle, plane, airship, train, railway, station, rocket, harbor, contraption, house or waterworks."
 	icon = 'icons/obj/items.dmi'
 	icon_state = "blueprints"
 	w_class = ITEM_SIZE_SMALL
 	flammable = TRUE
 	// Saved: the draught as its design code.
 	var/draught_code = ""
+
+// A sheet saved under its old name ("ship's draught") takes the new one.
+/obj/item/ship_draught/after_load()
+	..()
+	if (findtext(name, "ship's draught") == 1)
+		name = draught_code ? replacetext(name, "ship's draught", "ship sheet") : initial(name)
+
+// A sketch (design_sketches.dm) is a sheet kept in its owner's notes rather
+// than in a hand. These answer for either: whether H may draw on it, whether
+// it counts as held, and whether it can be used on the ground (it cannot).
+/obj/item/ship_draught/proc/sketch_for(mob/H)
+	return FALSE
+
+/obj/item/ship_draught/proc/in_reach(mob/H)
+	return sketch_for(H) || loc == H
+
+/obj/item/ship_draught/proc/in_hand(mob/living/human/H)
+	return sketch_for(H) || (istype(H) && loc == H && (H.get_active_hand() == src || H.get_inactive_hand() == src))
+
+/obj/item/ship_draught/proc/sketch_refused(mob/H)
+	return FALSE
 
 /obj/item/ship_draught/proc/draught()
 	return draught_code ? ship_draught_from_code(draught_code) : null
@@ -903,7 +924,7 @@ var/global/list/ship_draught_decks = list(
 
 /obj/item/ship_draught/proc/take(datum/ship_draught/D)
 	draught_code = D ? D.to_code() : ""
-	name = D ? "ship's draught ([D.name])" : initial(name)
+	name = D ? "ship sheet ([D.name])" : initial(name)
 
 /obj/item/ship_draught/examine(mob/user, distance)
 	..()

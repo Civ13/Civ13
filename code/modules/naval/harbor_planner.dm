@@ -305,7 +305,7 @@
 	return open
 
 /proc/harbor_can_draw(mob/living/human/H, obj/item/ship_draught/S)
-	return ship_designer_can_draw(H, S) && H.client.mob == H && S.loc == H && (H.get_active_hand() == S || H.get_inactive_hand() == S) && !persistence_admission_blocked()
+	return ship_designer_can_draw(H, S) && H.client.mob == H && S.in_hand(H) && !persistence_admission_blocked()
 
 /datum/harbor_designer
 	var/mob/living/human/drawer

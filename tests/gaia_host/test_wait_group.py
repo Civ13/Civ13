@@ -132,6 +132,60 @@ class WaitGroupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'no region asia'):
             wait_group.deploy_plan(group, ['asia'])
 
+    def apply_mainland(self, answers):
+        group = {'persistent': True, 'mainland': 'gaia', 'regions': [{'id': 'gaia', 'kind': 'SURFACE'}]}
+        with mock.patch.object(wait_group, 'read_deploy_config', return_value=group), \
+                mock.patch.object(wait_group, 'run_shard', side_effect=answers) as shard, \
+                mock.patch.object(wait_group.time, 'sleep'):
+            code = wait_group.main(['--config', 'g.json', '--apply-mainland', '--region', 'gaia'])
+        return code, [call.args[1:] for call in shard.call_args_list]
+
+    def mainland_status(self, action='auto-handover', operation='automatic', phase='done',
+                        busy=False, updated=False, retryable=False, error=None, world_busy=False):
+        state = region('awake', phase, action, True, 1, busy, error)
+        state['operation'].update(operation=operation, retryable=retryable)
+        state['stage'] = {'phase': 'ready', 'revision': 'b' * 40}
+        state['world'].update(clients=4, revision=('b' if updated else 'a') * 40, busy=world_busy)
+        return {'regions': {'gaia': state}}
+
+    def test_launcher_mainland_requests_warned_manual_handover_even_with_players(self):
+        current = self.mainland_status(action='start', operation='start')
+        is_saving = self.mainland_status(action='start', operation='start', world_busy=True)
+        accepted = {'accepted': {'gaia': {'action': 'handover', 'operation': 'manual'}}}
+        finished = self.mainland_status('handover', 'manual', updated=True)
+        code, calls = self.apply_mainland([is_saving, current, accepted, finished])
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [('status', 'gaia'), ('status', 'gaia'), ('handover', 'gaia'), ('status', 'gaia')])
+
+    def test_launcher_mainland_retries_as_manual_after_concurrent_empty_handover_defers(self):
+        current = self.mainland_status(action='start', operation='start')
+        refused = {'refused': {'gaia': 'another action is still running: auto-handover'}}
+        automatic = self.mainland_status(phase='saving', busy=True)
+        deferred = self.mainland_status(phase='failed', retryable=True, error='players arrived')
+        accepted = {'accepted': {'gaia': {'action': 'handover', 'operation': 'manual'}}}
+        finished = self.mainland_status('handover', 'manual', updated=True)
+        for intermediate in ([], [automatic]):
+            with self.subTest(intermediate=intermediate):
+                code, calls = self.apply_mainland([current, refused, *intermediate, deferred, accepted, finished])
+                self.assertEqual(code, 0)
+                self.assertEqual(calls.count(('handover', 'gaia')), 2)
+
+    def test_launcher_mainland_accepts_completed_automatic_handover_but_not_real_failure(self):
+        running = self.mainland_status(phase='saving', busy=True)
+        for updated, code in ((True, 0), (False, 1)):
+            with self.subTest(updated=updated):
+                final = self.mainland_status(updated=updated, phase='done' if updated else 'failed',
+                                            error=None if updated else 'save failed: disk full')
+                self.assertEqual(self.apply_mainland([running, final]),
+                                 (code, [('status', 'gaia'), ('status', 'gaia')]))
+
+    def test_launcher_mainland_does_not_retry_an_accepted_manual_save_failure(self):
+        current = self.mainland_status(action='start', operation='start')
+        accepted = {'accepted': {'gaia': {'operation': 'manual'}}}
+        failed = self.mainland_status('handover', 'manual', phase='failed', error='load failed')
+        self.assertEqual(self.apply_mainland([current, accepted, failed]),
+                         (1, [('status', 'gaia'), ('handover', 'gaia'), ('status', 'gaia')]))
+
     def test_mainland_active_wait_refuses_old_or_unavailable_world(self):
         revision = 'f' * 40
         entry = region('awake', 'done', action='handover', listening=True, ready=1)

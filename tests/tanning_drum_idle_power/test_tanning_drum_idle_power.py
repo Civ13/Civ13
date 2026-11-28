@@ -28,8 +28,11 @@ class TanningDrumIdlePowerTests(unittest.TestCase):
         self.assertLess(step.index('return drum_wait("its tile is full")'), draw)
         self.assertLess(step.index('drum_supply_wait(wash)'), draw)
         # Bark that can still be soaked needs the drum turning, so power first.
-        self.assertLess(step.index('if (!can_brew)'), draw)
+        self.assertLess(step.index('if (!drum_can_brew())'), draw)
         self.assertLess(draw, step.index('drum_brew()'))
+
+        brew = block(self.text, '/obj/structure/tanning_drum/proc/drum_brew(')
+        self.assertLess(brew.index('if (!drum_can_brew())'), brew.index('bark--'))
 
 
 if __name__ == '__main__':

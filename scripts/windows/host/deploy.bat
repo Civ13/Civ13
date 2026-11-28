@@ -65,8 +65,7 @@ echo [2/5] Building the update beside %MAINLAND% while the worlds keep running..
 call "%CIV13_HOST_DIR%_group.bat" stage %MAINLAND%
 %CIV13_PYTHON% -I -B "%CIV13_HOST_DIR%wait_group.py" --config "%CIV13_GROUP%" --region %MAINLAND% --until staged || goto :failed
 echo [3/5] Handing %MAINLAND% over before the other regions can update...
-call "%CIV13_HOST_DIR%_group.bat" handover %MAINLAND%
-%CIV13_PYTHON% -I -B "%CIV13_HOST_DIR%wait_group.py" --config "%CIV13_GROUP%" --region %MAINLAND% --until mainland-active --timeout 3600 || goto :failed
+%CIV13_PYTHON% -I -B "%CIV13_HOST_DIR%wait_group.py" --config "%CIV13_GROUP%" --region %MAINLAND% --apply-mainland --timeout 3600 || goto :failed
 if "%PEERS%"=="-" goto :restart_host
 set "REGIONS=%PEERS%"
 set "WAIT_REGIONS="

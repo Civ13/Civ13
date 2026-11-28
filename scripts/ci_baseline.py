@@ -622,7 +622,8 @@ SUITES = {
         'paths': ('tests/weather_systems/', 'tools/weather/'),
         'shared_paths': ('icons/effects/weather.dmi', 'icons/effects/weather_chunks.dmi',
                          'icons/effects/weather_roof.dmi', 'code/modules/1713/weather.dm',
-                         'code/modules/1713/weather_systems.dm', 'tests/save_movement/source_adapter.py')},
+                         'code/modules/1713/weather_systems.dm', 'code/modules/1713/weather_lightning.dm',
+                         'tests/save_movement/source_adapter.py')},
     'river_flow': {'files': ('tests/river_flow/test_generation.py', 'tests/river_flow/test_flood.py', 'tests/river_flow/test_carryable_guard.py'),
         'paths': ('tests/river_flow/', 'scripts/river_flow.py', 'scripts/river_flood.py', 'scripts/map_coast.py', 'maps/nomads/', 'maps/heights/'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'code/__defines/qdel.dm', 'code/modules/1713/river_flow.dm', 'code/modules/1713/river_flood.dm', 'code/modules/1713/flood_effects.dm', 'code/modules/1713/flood_ground.dm', 'code/modules/1713/flood_hollows.dm',
@@ -1710,7 +1711,7 @@ SUITES = {
             'code/modules/1713/stone_age_traps.dm', 'icons/obj/stone_age_traps.dmi')},
     # Stdlib-only: ship's draughts cost the hand recipes and weigh like the
     # ledger; every part a vehicle editor offers is described.
-    'ship_draught': {'files': ('tests/ship_draught/test_draught_sources.py', 'tests/ship_draught/test_design_checks.py'),
+    'ship_draught': {'files': ('tests/ship_draught/test_draught_sources.py', 'tests/ship_draught/test_design_checks.py', 'tests/ship_draught/test_sketches.py'),
         'paths': ('tests/ship_draught/',), 'shared_paths': (
             'code/modules/naval/ship_draught.dm', 'code/modules/naval/hull_load.dm',
             'code/modules/naval/ship_designer.dm', 'scripts/build_ship_designer_icons.py',
@@ -1720,7 +1721,7 @@ SUITES = {
             'config/crafting/material_recipes_global.txt', 'code/modules/1713/structures.dm',
             'code/modules/space/station_plan.dm', 'code/modules/space/station_plan_checks.dm',
             'code/modules/space/station_designer.dm', 'scripts/build_station_designer_icons.py',
-            'icons/station_designer/')},
+            'icons/station_designer/', 'code/modules/naval/design_sketches.dm')},
     # Stdlib-only: train sheets' stock cars cost their kits, every part is
     # described and the rail works is wired. The native probe is probe.dm.
     'train_draught': {'files': ('tests/train_draught/test_train_sheet.py', 'tests/train_draught/test_designer_pictures.py'),
@@ -2140,6 +2141,15 @@ SUITES = {
         'tests/region_gateway/test_overview.py', 'code/modules/persistence/region_gateway_overview.dm',
         'code/modules/persistence/region_gateway.dm', 'code/modules/persistence/region_relay.dm',
         'code/modules/persistence/world_links.dm', 'tools/world_links/world_links.json')},
+    'gateway_cartographers_room': {'files': ('tests/region_gateway/test_room.py',), 'paths': (
+        'tests/region_gateway/test_room.py', 'code/modules/persistence/region_gateway_room.dm',
+        'code/modules/persistence/region_gateway_room_page.dm',
+        'code/modules/persistence/region_gateway_room_painting.dm', 'code/modules/persistence/character_rest.dm',
+        'icons/lobby/gateway_room.dmi',
+        'icons/lobby/gateway_room_wide.dmi'), 'shared_paths': (
+            'code/modules/persistence/region_gateway.dm', 'code/modules/persistence/region_relay.dm',
+            'code/game/mob/new_player/lobby_image.dm', 'code/modules/persistence/bed_return.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm')},
     'character_slots': {'files': ('tests/character_slots/test_owner_keys.py', 'tests/character_slots/test_switching.py',
         'tests/character_slots/test_structuring.py',
         'tests/character_slots/test_account_summary.py'),
@@ -2904,6 +2914,7 @@ SUITES = {
                                   'tests/furniture_joinery/test_bedroll_occupancy.py',
                                   'tests/furniture_joinery/test_document_drawers.py',
                                   'tests/furniture_joinery/test_sofa_materials.py',
+                                  'tests/furniture_joinery/test_modular_furniture.py',
                                   'tests/furniture_joinery/test_canopy.py',
                                   'tests/furniture_joinery/test_cutting_board.py',
                                   'tests/furniture_joinery/test_barrel_ingredients.py',
@@ -2911,7 +2922,9 @@ SUITES = {
                                   'tests/furniture_joinery/test_glass_cotton.py'), 'paths': (
         'tests/furniture_joinery/', 'code/game/objects/items/stacks/furniture_joinery.dm',
         'config/crafting/furniture_joinery.json', 'scripts/audit-crafting-recipes.py',
-        'code/modules/1713/cutting_board.dm', 'tests/primitive_woodworking/source_adapter.py',
+        'code/modules/1713/cutting_board.dm', 'code/modules/1713/modular_furniture.dm',
+        'code/modules/1713/furniture_upholstery.dm', 'code/modules/1713/furniture_fabric_dye.dm',
+        'icons/obj/furniture_upholstery.dmi', 'tests/primitive_woodworking/source_adapter.py',
         'code/modules/persistence/functions.dm', 'code/modules/reagents/reagent_containers/food.dm'),
         'shared_paths': ('code/game/objects/structures/table.dm', 'code/game/objects/structures/table_rack.dm',
                          'icons/obj/objects.dmi', 'icons/obj/structures.dmi', 'tools/dmi/__init__.py')},
@@ -3374,6 +3387,24 @@ SUITES = {
     'shemagh_toggle': {'files': ('tests/shemagh_toggle/test_appearance.py',),
         'paths': ('tests/shemagh_toggle/',), 'shared_paths': (
         'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
+    'era_medicine': {'files': ('tests/era_medicine/test_era_medicine.py',),
+        'paths': ('tests/era_medicine/', 'code/modules/medicine/', 'scripts/medicine_matrix.py',
+                  'docs/era-medicine.md'),
+        'shared_paths': ('code/modules/1713/doctor_handbook.dm',
+                         'code/game/mob/living/carbon/human/severe_disease.dm',
+                         'code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Medicine.dm',
+                         'code/modules/reagents/Chemistry-Machinery.dm',
+                         'code/modules/research_tree/research_node.dm',
+                         'docs/disease-survival.md')},
+    'rust_g_pin': {'files': ('tests/rust_g_pin/test_pin.py',),
+        'paths': ('tests/rust_g_pin/', 'tools/rust_g/', 'scripts/update_rust_g.py',
+                  '.github/workflows/rust-g-update.yml'),
+        'shared_paths': ('rust_g.dll', 'code/__defines/_rust_g.dm',
+                         '.github/workflows/native-runner-sweep.yml', '.github/workflows/transfer-storage.yml',
+                         'tests/transfer_storage/pilot/run.py', 'tests/orbit_flight/native_flight.py',
+                         'tests/orbit_flight/README.md', 'tests/region_relay/native_probe.py',
+                         'tests/native_sweep/README.md', 'tools/transfer_storage/README.md',
+                         'docs/byond-5161688.md')},
     'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
         'paths': ('tests/thermal_goggles/',), 'shared_paths': (
         'code/game/mob/living/carbon/human/update_icons.dm',

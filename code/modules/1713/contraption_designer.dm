@@ -6,7 +6,7 @@
 	return open
 
 /obj/item/ship_draught/proc/open_contraption_designer(mob/living/human/H)
-	if (!ship_designer_can_draw(H, src) || (H.get_active_hand() != src && H.get_inactive_hand() != src) || persistence_admission_blocked())
+	if (!ship_designer_can_draw(H, src) || !in_hand(H) || persistence_admission_blocked())
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil, and try again when the world is ready."))
 		return
 	var/datum/contraption_plan/D = contraption_plan()
@@ -238,7 +238,7 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 	var/paper_code = draught_code
 	var/datum/admission = persistence_admission_identity
 	var/choice = WWinput(H, "Review or redraw this contraption, or share its design code.", name, "Cancel", list("Open Contraptions Planner", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
-	if (QDELETED(src) || !ship_designer_can_draw(H, src) || (H.get_active_hand() != src && H.get_inactive_hand() != src) || draught_code != paper_code || persistence_admission_changed(admission))
+	if (QDELETED(src) || !ship_designer_can_draw(H, src) || !in_hand(H) || draught_code != paper_code || persistence_admission_changed(admission))
 		return
 	switch (choice)
 		if ("Open Contraptions Planner")
