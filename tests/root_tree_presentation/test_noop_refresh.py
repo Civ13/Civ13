@@ -3,6 +3,7 @@ from collections import defaultdict
 from types import SimpleNamespace as N
 import unittest
 import importlib.util
+import re
 from pathlib import Path
 _spec = importlib.util.spec_from_file_location('root_noop_contract', Path(__file__).with_name('test_contract.py'))
 _contract = importlib.util.module_from_spec(_spec)
@@ -79,10 +80,93 @@ class NoOpRefresh(unittest.TestCase):
             self.assertIn(field+' -= old',refresh)
             self.assertIn(field+'.Cut()',P.fragment(TREE,'/datum/root_tree_presenter/proc/release_owned_scene('))
 
+    def test_overlay_daylight_tint_preserves_channels_and_lookup_order(self):
+        source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
+        proc = P.fragment(source, '/atom/movable/lighting_overlay/proc/update_overlay(')
+        start = proc.index('\tvar/client_tint =')
+        end = proc.index('\n\t#ifdef OPENDREAM', start)
+        body = proc[start:end].replace('if (', 'if(')
+        # Give the source projector explicit initializers for the DM locals.
+        body = re.sub(r'^(\tvar/TOD_[rgb])$', r'\1 = null', body, flags=re.M)
+
+        def trace(block, tint, *, client_tint=False):
+            calls = []
+
+            class Tint(Values):
+                def __getitem__(self, index):
+                    calls.append(('channel', index))
+                    return super().__getitem__(index)
+
+            def window_coeff():
+                calls.append('window')
+                return 0.75
+
+            def daylight_lum(coefficient):
+                calls.append(('daylight', coefficient))
+                return 0.5
+
+            def sun_daylight_tint():
+                calls.append('tint')
+                return Tint(tint) if tint is not None else None
+
+            env = environment()
+            env.update(daylight_on_client=lambda: client_tint, daylight_lum=daylight_lum,
+                       sun_daylight_tint=sun_daylight_tint)
+            code = '/proc/project_overlay_daylight()\n' + block + '\n\treturn list(TOD_r, TOD_g, TOD_b)\n'
+            project = compile_proc(code, '/proc/project_overlay_daylight(', 'T', env)
+            return project(N(get_window_coeff=window_coeff)), calls
+
+        daylight_calls = ['window', ('daylight', 0.75), 'tint']
+        channel_reads = [('channel', 1), ('channel', 2), ('channel', 3)]
+        tint = [0.5, 1, 1.5]
+        self.assertEqual(trace(body, None), ([0.5, 0.5, 0.5], daylight_calls))
+        self.assertEqual(trace(body, tint), ([0.25, 0.5, 0.75], daylight_calls + channel_reads))
+        self.assertEqual(trace(body, tint[::-1]), ([0.75, 0.5, 0.25], daylight_calls + channel_reads))
+        self.assertEqual(trace(body, tint, client_tint=True), ([0, 0, 0], ['tint'] + channel_reads))
+        self.assertEqual(trace(body, None, client_tint=True), ([0, 0, 0], ['tint']))
+
+        red = 'sun_tint[1]'
+        self.assertIn(red, body)
+        swapped = body.replace(red, 'sun_tint[3]', 1)
+        self.assertEqual(trace(swapped, tint),
+                         ([0.75, 0.5, 0.75], daylight_calls + [('channel', 3)] + channel_reads[1:]))
+
+    def test_overlay_writes_rgb_into_each_corner_matrix_slot(self):
+        source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
+        proc = P.fragment(source, '/atom/movable/lighting_overlay/proc/update_overlay(')
+        writes = proc[proc.index('\n\t\tL[i'):proc.index('\n\tif (L.len')]
+        writes = '\n'.join(line[1:] for line in writes.strip('\n').splitlines())
+        writes = writes.replace('* .', '* factor')
+
+        def project(block):
+            code = '/proc/write_rgb()\n' + block + '\n'
+            return compile_proc(code, '/proc/write_rgb(', 'L, i, adjusted_r, adjusted_g, adjusted_b, factor',
+                                environment())
+
+        write = project(writes)
+        for index in (1, 5, 9, 13):
+            for factor in (1, 0.25):
+                with self.subTest(index=index, factor=factor):
+                    matrix = Values([0] * 20)
+                    write(matrix, index, 1, 2, 4, factor)
+                    expected = [0] * 20
+                    expected[index - 1:index + 2] = [factor, 2 * factor, 4 * factor]
+                    self.assertEqual(matrix, expected)
+
+        shifted = re.sub(r'L\[[^\n\]]+\]', 'L[i + 1]', writes, count=1)
+        matrix = Values([0] * 20)
+        project(shifted)(matrix, 5, 1, 2, 4, 0.25)
+        self.assertEqual(list(matrix)[4:7], [0, 0.5, 1])
+
     def commit_tail(self,old_invalidation=False, *, replace=None):
         source=(ROOT/'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
         proc=P.fragment(source,'/atom/movable/lighting_overlay/proc/update_overlay(')
+        self.assertIn('var/list/L = color ? copylist(color) : list()', proc)
         tail=proc[proc.index('\t// Check against last values'):]
+        # Select the BYOND assignment before dropping the presentation guard.
+        tail, selections = re.subn(r'^\t#ifdef OPENDREAM\n[^\n]+\n\t#else\n([^\n]+)\n\t#endif$',
+                                   r'\1', tail, flags=re.MULTILINE)
+        self.assertEqual(selections, 1)
         tail='\n'.join(line for line in tail.splitlines() if not line.strip().startswith('#'))+'\n'
         if replace:
             self.assertIn(replace[0], tail)
@@ -100,8 +184,18 @@ class NoOpRefresh(unittest.TestCase):
         f,calls=self.commit_tail()
         old=Values([0.25]*20)
         self.assertIsNone(f(Values(old),True,True,old,True));self.assertEqual(calls,[])
-        result=f(Values([0.5]*20),True,True,old,True)
-        self.assertEqual(calls,['root']);self.assertEqual(result[3],[0.5]*20);self.assertTrue(result[1])
+        incoming = Values([0.5] * 20)
+        result = f(incoming, True, True, old, True)
+        self.assertEqual(calls, ['root'])
+        self.assertEqual(result[3], [0.5] * 20)
+        self.assertIs(result[3], incoming)
+        self.assertEqual(old, [0.25] * 20)
+        self.assertTrue(result[1])
+        copied, calls = self.commit_tail(replace=('color = L\n', 'color = L.Copy()\n'))
+        copied_result = copied(incoming, True, True, old, True)
+        self.assertEqual(copied_result, result)
+        self.assertIsNot(copied_result[3], incoming)
+        self.assertEqual(calls, ['root'])
         f,calls=self.commit_tail();f(Values(old),False,True,old,True)
         self.assertEqual(calls,['root'])
         # An overlay that has never committed (pool reset) always commits.
@@ -142,7 +236,7 @@ class NoOpRefresh(unittest.TestCase):
         truncated, notifications = self.commit_tail(replace=('1 to L.len', '1 to L.len - 1'))
         self.assertIsNone(truncated(changed_tail, True, True, displayed, True))
         self.assertEqual(notifications, [])
-        ignored_length, notifications = self.commit_tail(replace=('L.len != last_color.len', 'FALSE'))
+        ignored_length, notifications = self.commit_tail(replace=('L.len == last_color.len', 'TRUE'))
         self.assertIsNone(ignored_length(MatrixValues([0.25] * 19), True, True, displayed, True))
         self.assertEqual(notifications, [])
 
@@ -227,6 +321,43 @@ class PendingLightPublication(unittest.TestCase):
         cached=P.fragment(TREE,'/datum/root_tree_presenter/proc/cached_light(')
         self.assertIn('root_light_mask_snapshot(root, TRUE)',cached)
         self.assertIn('root_light_rgb(root, context.body, TRUE, sample)',cached)
+
+    def test_corner_queues_each_available_master_in_order(self):
+        signature = '/datum/lighting_corner/proc/update_lumcount('
+        path = ROOT / 'code/modules/lighting/lighting_corner.dm'
+        corner = path.read_text(encoding='utf-8')
+        source = corner[corner.index(signature):]
+        # Project the queued branch, with root-tree notifications enabled.
+        source = '\n'.join(
+            line for line in source.splitlines()
+            if not line.lstrip().startswith(('#', '//')) and line.strip() != 'overlay.update_overlay()'
+        )
+        source = re.sub(r'\b(lum_[rgb]|master_turf)\b', r'self.\1', source).replace('if (', 'if(')
+
+        def trace(body):
+            lookups, notifications = [], []
+            masters = [None, N(slot=2, needs_update=True), N(slot=3, needs_update=False), N(slot=4, needs_update=False)]
+
+            def master_turf(index):
+                lookups.append(index)
+                overlay = masters[index - 1]
+                return N(slot=index, lighting_overlay=overlay) if overlay is not None else None
+
+            def changed(turf):
+                notifications.append((turf.slot, turf.lighting_overlay.needs_update))
+
+            env = dict(environment(), root_tree_light_changed=changed)
+            update = compile_proc(body, signature, 'self, delta_r, delta_g, delta_b, lighting_update_overlays', env)
+            queue = Values([])
+            state = N(master_turf=master_turf, lum_r=1, lum_g=2, lum_b=3)
+            update(state, 2, 0.5, -1, queue)
+            return lookups, notifications, [overlay.slot for overlay in queue], (
+                state.lum_r, state.lum_g, state.lum_b
+            )
+
+        self.assertEqual(trace(source), ([1, 2, 3, 4], [(3, False), (4, False)], [3, 4], (3, 2.5, 2)))
+        truncated = source.replace('1 to 4', '1 to 3', 1)
+        self.assertEqual(trace(truncated), ([1, 2, 3], [(3, False)], [3], (3, 2.5, 2)))
 
     def test_legacy_queue_rejects_same_committed_pending_mask_control(self):
         env,f,root=self.snapshot()
@@ -384,6 +515,36 @@ class ResourceStrikes(unittest.TestCase):
             change(T, A, P)
             self.assertIsNone(self.gate()(P, A))
             self.assertIsNotNone(self.gate(STRIKE_SOURCE.replace(deleted, '', 1))(P, A))
+
+    def test_empty_cleanup_skips_copy_and_preserves_other_images(self):
+        class CountingMap(self.Map):
+            copies = 0
+
+            def copy(self):
+                self.copies += 1
+                return super().copy()
+
+        root, _, _, presenter, env = self.subject()
+        presenter.work_images = CountingMap()
+        unrelated = self.Ref()
+        presenter.owner.images += unrelated
+        removals = []
+        env['remove_work_image'] = removals.append
+        signature = '/datum/root_tree_presenter/proc/clear_work_images('
+        clear = compile_proc(TREE, signature, 'self, T=None', env, True)
+        self.assertIsNone(clear(presenter, root))
+        self.assertIsNone(clear(presenter))
+        self.assertEqual(presenter.work_images.copies, 0)
+        self.assertEqual(removals, [])
+        self.assertEqual(presenter.owner.images, [unrelated])
+
+        original = TREE.replace('\tif(!work_images.len)\n\t\treturn\n', '', 1)
+        clear_original = compile_proc(original, signature, 'self, T=None', env, True)
+        self.assertIsNone(clear_original(presenter, root))
+        self.assertIsNone(clear_original(presenter))
+        self.assertEqual(presenter.work_images.copies, 2)
+        self.assertEqual(removals, [])
+        self.assertEqual(presenter.owner.images, [unrelated])
 
     def test_removal_is_scoped_idempotent_and_all_invalidation_paths_clear_fx(self):
         T, actor, A, P, env = self.subject()

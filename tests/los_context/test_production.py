@@ -272,6 +272,26 @@ class ProductionGeometry(unittest.TestCase):
             self.assertIn(prefix + '.tile_x = cx - S.eye_x', capture)
             self.assertIn(prefix + '.tile_y = cy - S.eye_y', capture)
 
+    def test_opaque_target_checks_center_and_transparent_target_checks_footprint(self):
+        source = CORE.read_text()
+        # The footprint touches the blocker, but the center ray passes below it.
+        witness = (4, .75, 2, 1, 4, 1, 2, 1)
+
+        def blocked(core, opaque):
+            return _offline.project(
+                core, '/proc/los_target_blocked(', projected_geometry(core),
+            )(*witness, opaque)
+
+        self.assertFalse(blocked(source, True))
+        self.assertTrue(blocked(source, False))
+        for opaque, original, changed in [(True, '0', '0.25'), (False, '0.25', '0')]:
+            mutated = source.replace(
+                f'los_footprint_hits_cell(0, 0, tx, ty, {original}, cx, cy)',
+                f'los_footprint_hits_cell(0, 0, tx, ty, {changed}, cx, cy)',
+                1,
+            )
+            self.assertEqual(blocked(mutated, opaque), opaque)
+
     def test_save_allows_read_only_capture_but_load_suspends(self):
         from types import SimpleNamespace
         import re
@@ -422,8 +442,13 @@ class InventoryHoverName(unittest.TestCase):
                 return int(value)
             except (TypeError, ValueError):
                 return None
+        param_reads=[]
         class Params(dict):
             __missing__=lambda self,key:None
+
+            def __getitem__(self, key):
+                param_reads.append(key)
+                return super().__getitem__(key)
         env.update(params2list=lambda p:Params(parse_qsl(p, keep_blank_values=True)),
                    splittext=lambda t,d:Parts(t.split(d)), text2num=text2num, isnum=lambda n:isinstance(n,int))
         f=method(callbacks,'/client/proc/UpdateMouseScreenLoc','params',
@@ -437,7 +462,7 @@ class InventoryHoverName(unittest.TestCase):
             if item:
                 item.loc=body;item.screen_loc=S.screen_loc;C.screen.append(item);readable.add(item)
             body.slots[slot_id]=item;return S
-        return N(W=W,C=C,H=body,atom=atom,slot=slot,visible=world_visible,on_screen=on_screen,readable=readable,reads=read_calls,source=source,env=env)
+        return N(W=W,C=C,H=body,atom=atom,slot=slot,visible=world_visible,on_screen=on_screen,readable=readable,reads=read_calls,source=source,env=env,param_reads=param_reads)
 
     def test_mouse_callbacks_publish_only_complete_pointer_samples(self):
         m=self.model()
@@ -447,10 +472,19 @@ class InventoryHoverName(unittest.TestCase):
         self.assertEqual(state(), (14,3,20,5))
         m.C.MouseMove(None,None,"map","screen-loc=1:0,-2:8")
         self.assertEqual(state(), (1,-2,0,8))
+        m.C.MouseDrag(None,None,None,None,"map","map","screen-loc=mapwindow.map:-3:8,0:0")
+        self.assertEqual(state(), (-3,0,8,0))
         for invalid in ["screen-loc=9:6,bad:7","screen-loc=9:6,2:bad","screen-loc=9:6,2",
-                        "screen-loc=bad:8,2:7","icon-x=4"]:
+                        "screen-loc=bad:8,2:7","screen-loc=","screen-loc=0","icon-x=4"]:
             m.C.MouseMove(None,None,"map",invalid)
-            self.assertEqual(state(), (1,-2,0,8), invalid)
+            self.assertEqual(state(), (-3,0,8,0), invalid)
+
+    def test_mouse_callbacks_read_screen_loc_once_per_packet(self):
+        m = self.model()
+        m.C.MouseEntered(None, None, "map", "screen-loc=2:0,3:4")
+        m.C.MouseMove(None, None, "map", "screen-loc=4:5,6:7")
+        m.C.MouseDrag(None, None, None, None, "map", "map", "icon-x=4")
+        self.assertEqual(m.param_reads, ["screen-loc"] * 3)
 
     def test_hover_reads_tree_canopy_hidden_from_view(self):
         m=self.model();T=m.atom('/turf/grass',name='grass')
@@ -1293,9 +1327,7 @@ class BlockingTreeSurface(unittest.TestCase):
         self.assertEqual(len(calls),count)
         root=CORE.parents[3]
         presenter=(root/'code/modules/visibility/root_tree_presenter.dm').read_text()
-        masks=(root/'code/modules/visibility/los_presenter.dm').read_text()
         self.assertIn('decision_snapshot(T, S, "visual_tree")',presenter)
-        self.assertIn('root_tree_family(A) && A.opacity ? "visual_tree" : "visual"',masks)
         self.assertIn('I.appearance_flags &= ~TILE_BOUND',presenter)
         decision_text=fragment(CORE.read_text(),'/datum/los_context/proc/decision(')
         self.assertIn('return decision_snapshot(target, capture(), "visual_tree")',decision_text)
@@ -1391,8 +1423,8 @@ def model(source=None):
         text=re.sub(r'\bsrc\b','self',text)
         for path in ['/obj/screen','/atom/movable/lighting_overlay','/atom/movable/lighting_fullbright']:
             text=text.replace(path,repr(path))
-        text=text.replace('root_tree_family(A) && A.opacity ? "visual_tree" : "visual"',
-                          '("visual_tree" if root_tree_family(A) and A.opacity else "visual")')
+        text=re.sub(r'= ([^\n]+) \? "visual_tree" : "visual"',
+                    r'= ("visual_tree" if \1 else "visual")',text)
         text=re.sub(r'for\(var/(c[xy]) = (.*), \1 <= (.*), \1\+\+\)',
                     r'for(var/\1 in inclusive_range(\2, \3))',text)
         return adapter.project(text,declaration,'self'+(', '+args if args else ''),env)
@@ -1413,10 +1445,39 @@ def model(source=None):
     context.decision_snapshot=lambda a,s,op:outcomes.get(a,1)
     def include(A):
         grid[(A.loc.x,A.loc.y,A.z)]=A.loc;A.loc.contents.append(A)
-    return N(P=presenter,C=owner,V=context,S=S,outcomes=outcomes,grid=grid,include=include,allocations=allocations)
+    return N(P=presenter,C=owner,V=context,S=S,outcomes=outcomes,grid=grid,include=include,allocations=allocations,env=env)
 
 
 class FallbackTreeSource(unittest.TestCase):
+    def test_refresh_classifies_only_opaque_movables_as_tree_candidates(self):
+        m = model()
+        transparent_tree = atom(12, 10, tree=True)
+        opaque_tree = atom(13, 10, tree=True, opaque=True)
+        clutter = atom(14, 10)
+        blocker = atom(15, 10, opaque=True)
+        for target in (transparent_tree, opaque_tree, clutter, blocker):
+            m.include(target)
+        classified = []
+        operations = {}
+        family = m.env['root_tree_family']
+
+        def classify(target):
+            classified.append(target)
+            return family(target)
+
+        def decide(target, snapshot, operation):
+            operations[target] = operation
+            return 1
+
+        m.env['root_tree_family'] = classify
+        m.V.decision_snapshot = decide
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(operations[transparent_tree], 'visual')
+        self.assertEqual(operations[opaque_tree], 'visual_tree')
+        self.assertEqual(operations[clutter], 'visual')
+        self.assertEqual(operations[blocker], 'visual')
+        self.assertEqual(classified, [opaque_tree, blocker])
+
     def test_allowed_copy_identity_light_plane_offsets_and_deduplication(self):
         m=model();tree=atom(13,10,tree=True,opaque=True);m.include(tree)
         other=atom(13,11,turf=True);other.contents=[tree];m.grid[(13,11,1)]=other

@@ -36,5 +36,32 @@ class PottedCinchonaTest(unittest.TestCase):
         self.assertIn('!isnull(potted_quinine)', remove)
 
 
+class PottedFlowerTest(unittest.TestCase):
+    def test_flowers_preserve_each_planters_choices_and_appearance(self):
+        text = POTS.read_text(encoding='utf-8')
+        prompts = []
+        for subtype, suffix in (('clay/light', 'b'), ('medium_planter/clay/yellow', 'p')):
+            with self.subTest(subtype=subtype):
+                handler = block(text, f'/obj/structure/plant_pot/{subtype}/attackby(obj/item/W as obj, mob/user as mob)')
+                flowers = handler[handler.index('if (choice == "Flowers")'):]
+                flowers = flowers[:flowers.index('S.filled = TRUE')]
+                prompts.append(flowers.splitlines()[1])
+                # An explicit cancellation must return before applying any flower.
+                self.assertRegex(flowers, r'if \(choice3 == "Cancel & Empty Pot"\)\n\t{6}return\n')
+                call = f'set_potted_flower_appearance(S, choice3, planttype, "{suffix}")'
+                self.assertLess(flowers.index('if (choice3 == "Cancel & Empty Pot")'),
+                                flowers.index(call))
+                if subtype == 'medium_planter/clay/yellow':
+                    self.assertRegex(flowers, r'if \(choice3 == "Flower Bush"\)\n\t{6}S.icon_state = "\[planttype\]t"')
+                else:
+                    self.assertNotIn('"Flower Bush"', flowers)
+
+        self.assertEqual(prompts[0].replace('"Titan-Anum Corpse Flower"',
+                                           '"Flower Bush", "Titan-Anum Corpse Flower"'), prompts[1])
+        appearance = block(text, '/proc/set_potted_flower_appearance(obj/structure/plant_pot/S, choice, planttype, exotic_bouquet_suffix)')
+        self.assertIn('if (choice == "Exotic Jungle Plant Flower Bouquet")\n'
+                      '\t\tS.icon_state = "[planttype][exotic_bouquet_suffix]"', appearance)
+
+
 if __name__ == '__main__':
     unittest.main()

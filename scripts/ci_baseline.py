@@ -359,8 +359,8 @@ SUITES = {
         'paths': ('tests/barricade_projectile/', 'code/game/objects/structures/barricades.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'window_frames': {'files': ('tests/window_frames/test_window_frames.py',),
-        'paths': ('tests/window_frames/', 'code/game/objects/structures/window.dm'),
-        'shared_paths': ('tests/save_movement/source_adapter.py',)},
+        'paths': ('tests/window_frames/', 'code/game/objects/structures/window.dm', 'icons/obj/windows.dmi'),
+        'shared_paths': ('tests/save_movement/source_adapter.py', 'tools/dmi/')},
     'wood_ash_collection': {'files': ('tests/wood_ash_collection/test_collection.py',),
         'paths': ('tests/wood_ash_collection/', 'code/game/objects/items/misc.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py',)},
@@ -393,6 +393,7 @@ SUITES = {
                   'code/modules/1713/light_fuel.dm', 'code/game/objects/items/devices/flashlight.dm',
                   'code/game/objects/items/weapons/cigs_lighters.dm', 'code/modules/1713/telephone.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'config/crafting/',
+                         'icons/obj/lighting.dmi', 'tools/dmi/__init__.py',
                          'code/modules/research_tree/research_node.dm',
             'code/modules/research_tree/book_pages.dm')},
     'cave_dismantling': {'files': ('tests/cave_dismantling/test_dismantling.py',),
@@ -523,6 +524,9 @@ SUITES = {
         'tests/sign_icons/', 'code/game/objects/structures/signs.dm',
         'code/game/objects/structures/sign_flags.dm', 'icons/obj/decals.dmi',
         'icons/obj/decals_wide.dmi'), 'shared_paths': ('tests/save_movement/source_adapter.py',)},
+    'gib_icons': {'files': ('tests/gib_icons/test_gib_icons.py',), 'paths': (
+        'tests/gib_icons/', 'code/game/objects/effects/decals/Cleanable/humans.dm',
+        'icons/effects/blood.dmi'), 'shared_paths': ('tools/dmi/',)},
     'cremator_tray': {'files': ('tests/cremator_tray/test_retraction.py',), 'paths': (
         'tests/cremator_tray/', 'code/game/objects/structures/morgue.dm'), 'shared_paths': (
         'tests/save_movement/source_adapter.py',)},
@@ -1869,7 +1873,7 @@ SUITES = {
     'timekeeping': {'files': ('tests/timekeeping/test_source.py',),
         'paths': ('tests/timekeeping/',), 'shared_paths': (
             'code/modules/1713/timekeeping.dm', 'icons/obj/timekeeping.dmi', 'icons/obj/lighthouse.dmi',
-            'tests/sprites/create_timekeeping.py')},
+            'tests/sprites/create_timekeeping.py', 'tests/save_movement/source_adapter.py')},
     # Canals and pound locks: source contracts (native probe tests/canals/probe.dm).
     'canals': {'files': ('tests/canals/test_source.py',),
         'paths': ('tests/canals/',), 'shared_paths': (
@@ -2006,7 +2010,8 @@ SUITES = {
             'code/modules/1713/aqueducts.dm',
             'code/modules/1713/factory_plumbing.dm',
             'config/craft_needs.json',
-            'code/modules/1713/clay_lime_fire.dm')},
+            'code/modules/1713/clay_lime_fire.dm', 'code/modules/1713/placer.dm',
+            'code/modules/1713/amalgam.dm', 'tests/save_movement/source_adapter.py')},
     # Reviewed stdlib-only well-odor source projection; no BYOND runtime.
     'well_smell': {'files': ('tests/well_smell/test_well_smell.py',),
         'paths': ('tests/well_smell/',), 'shared_paths': (
@@ -2061,6 +2066,8 @@ SUITES = {
     'storage_runtime': {'files': ('tests/storage_runtime/test_storage_runtime.py',),
         'paths': ('tests/storage_runtime/',), 'shared_paths': (
             'code/game/objects/items/weapons/storage/storage.dm',
+            'code/game/objects/structures/crates_lockers/closets.dm',
+            'code/game/objects/structures/crates_lockers/closets/fridge.dm',
             'code/game/mob/login.dm', 'code/game/mob/living/carbon/human/human_helpers.dm',
             'code/modules/persistence/bed_return.dm', 'code/modules/persistence/functions.dm',
             'code/modules/persistence/saving.dm', 'code/modules/persistence/loading.dm',
@@ -2161,6 +2168,8 @@ SUITES = {
             'config/crafting/material_recipes_global.txt',
             'code/modules/research_tree/research_node.dm',
             'code/modules/research_tree/book_pages.dm',
+            'code/game/turfs/floor_attackby.dm', 'code/modules/1713/rain_gear.dm',
+            'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm',
             'code/game/mob/living/carbon/human/human_life.dm',
             'code/modules/persistence/region_travel.dm')},
 
@@ -2809,9 +2818,16 @@ SUITES = {
     'glass_stone_machines': {'files': ('tests/glass_stone_machines/test_contract.py',), 'paths': (
         'tests/glass_stone_machines/', 'code/modules/1713/glass_stone_machines.dm',
         'icons/obj/glass_stone_machines.dmi', 'tests/sprites/create_glass_stone.py')},
+    'clay_doorway_stucco': {'files': ('tests/wall_appearance/test_stucco_doorways.py',), 'paths': (
+        'tests/wall_appearance/test_stucco_doorways.py', 'code/game/objects/covers_types/covers_rendered.dm',
+        'code/game/objects/covers_types/covers_buildable.dm'),
+        'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'clay_lime_fire': {'files': ('tests/clay_lime_fire/test_contract.py',), 'paths': (
         'tests/clay_lime_fire/', 'code/modules/1713/clay_lime_fire.dm',
-        'icons/obj/workshop_machines.dmi', 'tests/sprites/create_clay_lime_fire.py')},
+        'icons/obj/workshop_machines.dmi', 'tests/sprites/create_clay_lime_fire.py'),
+        'shared_paths': ('tests/save_movement/source_adapter.py', 'code/modules/1713/glass_stone_machines.dm',
+                         'code/modules/1713/rolling_mill.dm', 'code/modules/1713/wire_bench.dm',
+                         'code/modules/materials/lathes.dm')},
     'charcoal_clamp': {'files': ('tests/charcoal_clamp/test_contract.py',), 'paths': (
         'tests/charcoal_clamp/', 'code/modules/1713/charcoal_clamp.dm',
         'icons/obj/charcoal_clamp.dmi', 'tests/sprites/create_charcoal_clamp.py')},
@@ -2896,7 +2912,9 @@ SUITES = {
         'tests/furniture_joinery/', 'code/game/objects/items/stacks/furniture_joinery.dm',
         'config/crafting/furniture_joinery.json', 'scripts/audit-crafting-recipes.py',
         'code/modules/1713/cutting_board.dm', 'tests/primitive_woodworking/source_adapter.py',
-        'code/modules/persistence/functions.dm', 'code/modules/reagents/reagent_containers/food.dm')},
+        'code/modules/persistence/functions.dm', 'code/modules/reagents/reagent_containers/food.dm'),
+        'shared_paths': ('code/game/objects/structures/table.dm', 'code/game/objects/structures/table_rack.dm',
+                         'icons/obj/objects.dmi', 'icons/obj/structures.dmi', 'tools/dmi/__init__.py')},
     'dictionary': {'files': ('tests/dictionary_era/test_sources.py',
                              'tests/dictionary_era/test_slang_content.py',
                              'tests/dictionary_era/test_corpus.py'), 'paths': (
@@ -3213,7 +3231,9 @@ SUITES = {
                   'code/modules/1713/herbalism.dm', 'icons/obj/herbalism.dmi', 'code/modules/1713/lantern.dm',
                   'code/modules/1713/light_fuel.dm')},
     'preserves': {'files': ('tests/preserves/test_preserves.py',),
-        'paths': ('tests/preserves/', 'code/modules/1713/preserves.dm', 'icons/obj/food/preserves.dmi')},
+        'paths': ('tests/preserves/', 'code/modules/1713/preserves.dm', 'icons/obj/food/preserves.dmi'),
+        'shared_paths': ('code/modules/reagents/reagent_containers/food/snacks.dm',
+                         'tests/save_movement/source_adapter.py')},
     'drug_preparations': {'files': ('tests/drug_preparations/test_drug_preparations.py',),
         'paths': ('tests/drug_preparations/', 'code/modules/1713/drug_preparations.dm', 'tests/sprites/create_drugs.py')},
     'drug_refining': {'files': ('tests/drug_refining/test_drug_refining.py',),
@@ -3342,8 +3362,22 @@ SUITES = {
     'k6_3_visor': {'files': ('tests/k6_3_visor/test_initial_sprite.py',),
         'paths': ('tests/k6_3_visor/',),
         'shared_paths': ('code/modules/1713/apparel_modern.dm',)},
+    'medicine_items': {'files': ('tests/medicine_items/test_syringe_source.py',),
+        'paths': ('tests/medicine_items/',),
+        'shared_paths': ('code/modules/reagents/reagent_containers/syringe.dm',
+                         'icons/obj/syringe.dmi')},
+    'roller_bed_collapse': {'files': ('tests/roller_bed/test_collapse.py',), 'paths': (
+        'tests/roller_bed/',), 'shared_paths': (
+        'code/game/objects/structures/stool_bed_chair_nest/bed.dm',
+        'code/_onclick/drag_drop.dm', 'code/_onclick/adjacent.dm',
+        'tests/save_movement/source_adapter.py')},
+    'shemagh_toggle': {'files': ('tests/shemagh_toggle/test_appearance.py',),
+        'paths': ('tests/shemagh_toggle/',), 'shared_paths': (
+        'code/modules/1713/apparel_ancient.dm', 'tests/save_movement/source_adapter.py')},
 }
+BASELINE_SHARDS = 3
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
+            '.github/workflows/ci-baseline-shard.yml',
             '.github/workflows/ci-selection.yml', '.github/workflows/test.yml')
 TIMEOUT = 30  # per reviewed suite; enclosing job also has a wall-clock limit
 MAX_SUITE_TIMEOUT = 300  # a reviewed per-suite 'timeout' can raise TIMEOUT up to this
@@ -3573,7 +3607,19 @@ def suite_environment(name, plan):
     return environment
 
 
-def execute(plan, output):
+def baseline_partition(plan, shard=None):
+    """Partition the selected work and its skip receipts without changing either."""
+    suites = plan['baseline']['suites']
+    if shard is None:
+        return suites
+    if type(shard) is not int or not 0 <= shard < BASELINE_SHARDS:
+        raise ValueError('Invalid baseline shard')
+    # Partition the sorted registry, not whichever selections happen to be on.
+    # Independent of JSON/key insertion order and of the producing job attempt.
+    return {name: suites[name] for name in sorted(suites)[shard::BASELINE_SHARDS]}
+
+
+def execute(plan, output, shard=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     receipt = dict(schema_version=1, kind='baseline', status='running',
@@ -3582,14 +3628,17 @@ def execute(plan, output):
                    selection_sha256=digest(plan), suites={})
     if 'source_comparison' in plan:
         receipt['source_comparison'] = plan['source_comparison']
-    (output / 'source-tree.txt').write_text(git('ls-tree', '-r', 'HEAD') + '\n', encoding='utf-8')
+    if shard is not None:
+        receipt.update(kind='baseline-shard', shard=shard, shard_count=BASELINE_SHARDS)
+    if shard in (None, 0):
+        (output / 'source-tree.txt').write_text(git('ls-tree', '-r', 'HEAD') + '\n', encoding='utf-8')
     observed_head_before = revision('HEAD')
     tracked_patch = subprocess.check_output(['git', 'diff', '--binary', 'HEAD'], cwd=ROOT, timeout=15)
     (output / 'tested.patch').write_bytes(tracked_patch)
     receipt['tracked_dirty'] = bool(tracked_patch)
     receipt['observed_head_before'] = observed_head_before
     write_json(output / 'baseline.json', receipt)
-    for name, selected in plan['baseline']['suites'].items():
+    for name, selected in baseline_partition(plan, shard).items():
         row = dict(selected, status='skipped')
         receipt['suites'][name] = row
         if selected['selected']:
@@ -3629,6 +3678,55 @@ def execute(plan, output):
     return 0 if receipt['status'] == 'passed' else 1
 
 
+def join_baseline_shards(plan, paths, attempts, output):
+    """Restore the established full baseline receipt from individually bound jobs."""
+    current = os.environ.get('GITHUB_RUN_ATTEMPT')
+    if len(paths) != BASELINE_SHARDS or len(attempts) != BASELINE_SHARDS:
+        raise ValueError('Every required baseline shard must supply one receipt and attempt')
+    merged = {}
+    for index, (path, attempt) in enumerate(zip(paths, attempts)):
+        expected = baseline_partition(plan, index)
+        shard = json.loads(Path(path).read_text(encoding='utf-8'))
+        if (shard.get('schema_version') != 1 or shard.get('kind') != 'baseline-shard'
+                or type(shard.get('shard')) is not int or shard['shard'] != index
+                or shard.get('shard_count') != BASELINE_SHARDS or shard.get('status') != 'passed'):
+            raise ValueError(f'Missing, failed or invalid baseline shard {index}')
+        if any(shard.get(key) != plan.get(key) for key in
+               ('head', 'base', 'requested_base', 'run_id', 'run_attempt', 'source_comparison')):
+            raise ValueError(f'Baseline shard {index} provenance mismatch')
+        if shard.get('selection_sha256') != digest(plan):
+            raise ValueError(f'Baseline shard {index} selection digest mismatch')
+        if shard.get('job_attempt') != attempt or not (
+                attempt_number(plan['run_attempt']) <= attempt_number(attempt) <= attempt_number(current)):
+            raise ValueError(f'Baseline shard {index} attempt mismatch')
+        if (shard.get('source_unchanged') is not True or shard.get('tracked_dirty') is not False
+                or shard.get('tracked_dirty_after') is not False
+                or shard.get('observed_head_before') != plan['head']
+                or shard.get('observed_head_after') != plan['head']):
+            raise ValueError(f'Baseline shard {index} source did not stay at a clean head')
+        rows = shard.get('suites', {})
+        if set(rows) != set(expected) or merged.keys() & rows.keys():
+            raise ValueError(f'Incomplete or overlapping suite set in baseline shard {index}')
+        errors = baseline_row_errors(rows, expected)
+        if errors:
+            raise ValueError(f'Baseline shard {index}: ' + '; '.join(errors))
+        merged.update(rows)
+    if set(merged) != set(plan['baseline']['suites']):
+        raise ValueError('Joined baseline does not cover the selected registry')
+    receipt = dict(schema_version=1, kind='baseline', status='passed',
+                   **{key: plan[key] for key in ('head', 'base', 'requested_base', 'run_id', 'run_attempt')},
+                   job_attempt=current, selection_sha256=digest(plan), suites=merged,
+                   tracked_dirty=False, tracked_dirty_after=False, source_unchanged=True,
+                   observed_head_before=plan['head'], observed_head_after=plan['head'],
+                   shard_job_attempts=attempts)
+    if 'source_comparison' in plan:
+        receipt['source_comparison'] = plan['source_comparison']
+    write_json(Path(output) / 'baseline.json', receipt)
+    selected = sum(row['selected'] for row in merged.values())
+    print(f'Verified {selected} executed and {len(merged) - selected} skipped suites across {BASELINE_SHARDS} shards')
+    return 0
+
+
 def compile_receipt(plan, outcome, output):
     directory = Path(output).parent
     directory.mkdir(parents=True, exist_ok=True)
@@ -3665,6 +3763,23 @@ def compile_receipt(plan, outcome, output):
         receipt['source_comparison'] = plan['source_comparison']
     write_json(output, receipt)
     return 1 if status == 'failed' else 0
+
+
+def baseline_row_errors(actual, expected):
+    errors = []
+    for name, selection in expected.items():
+        row = actual.get(name, {})
+        if row.get('selected') != selection['selected'] or row.get('status') != (
+                'passed' if selection['selected'] else 'skipped'):
+            errors.append('Missing, failed or unexpectedly skipped suite: ' + name)
+        if selection['selected']:
+            counts = row.get('counts', {})
+            if row.get('exit_code') != 0 or counts.get('status') != 'passed' or not counts.get('tests') or any(
+                    counts.get(key) != 0 for key in ('errors', 'failures', 'skipped')):
+                errors.append('Incomplete test execution: ' + name)
+        elif not row.get('reason'):
+            errors.append('Unexplained suite skip: ' + name)
+    return errors
 
 
 def aggregate(plan, baseline, compile_run, jobs, extraction_selected, attempts=None):
@@ -3722,18 +3837,7 @@ def aggregate(plan, baseline, compile_run, jobs, extraction_selected, attempts=N
     actual = baseline.get('suites', {})
     if set(actual) != set(SUITES):
         errors.append('Baseline suite set differs from selection')
-    for name, selection in plan['baseline']['suites'].items():
-        row = actual.get(name, {})
-        if row.get('selected') != selection['selected'] or row.get('status') != (
-                'passed' if selection['selected'] else 'skipped'):
-            errors.append('Missing, failed or unexpectedly skipped suite: ' + name)
-        if selection['selected']:
-            counts = row.get('counts', {})
-            if row.get('exit_code') != 0 or counts.get('status') != 'passed' or not counts.get('tests') or any(
-                    counts.get(key) != 0 for key in ('errors', 'failures', 'skipped')):
-                errors.append('Incomplete test execution: ' + name)
-        elif not row.get('reason'):
-            errors.append('Unexplained suite skip: ' + name)
+    errors.extend(baseline_row_errors(actual, plan['baseline']['suites']))
     selected = plan['compile']['selected']
     if compile_run.get('selected') != selected or compile_run.get('status') != ('passed' if selected else 'skipped'):
         errors.append('Required compilation missing/failed/skipped, or invalid skip')
@@ -3744,8 +3848,11 @@ def aggregate(plan, baseline, compile_run, jobs, extraction_selected, attempts=N
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('unit', 'run', 'compile', 'aggregate'))
+    parser.add_argument('mode', choices=('unit', 'run', 'join', 'compile', 'aggregate'))
     parser.add_argument('--suite', choices=SUITES)
+    parser.add_argument('--shard', type=int, choices=range(BASELINE_SHARDS))
+    parser.add_argument('--shard-receipt', action='append', default=[])
+    parser.add_argument('--shard-attempt', action='append', default=[])
     parser.add_argument('--selection')
     parser.add_argument('--head')
     parser.add_argument('--base', default='')
@@ -3761,7 +3868,9 @@ def main():
         return run_unit(args.suite, args.output)
     plan = load_selection(args.selection, args.head, args.base, args.selection_attempt)
     if args.mode == 'run':
-        return execute(plan, args.output)
+        return execute(plan, args.output, args.shard)
+    if args.mode == 'join':
+        return join_baseline_shards(plan, args.shard_receipt, args.shard_attempt, args.output)
     if args.mode == 'compile':
         return compile_receipt(plan, args.outcome, args.output)
     jobs = json.loads(os.environ['CI_NEEDS'])

@@ -3,6 +3,7 @@
 // - Climb down an edge: grab intent with a free hand on the open air beside
 //   you (or IC > Climb Down) lowers you, after a few seconds, onto the ground
 //   below that open tile. It is the reverse of Climb Up (pit_climbing.dm).
+// - Jump Down: face an open edge and jump immediately.
 // - Wooden ladder: use it on open air beside you on an upper level, or on the
 //   ground under open air, to stand a ladder between the two levels.
 // - Stairs: built stairs under open air lead to the level above. Walk onto
@@ -104,6 +105,32 @@
 		first_problem = ledge_climber_problem(src)
 	to_chat(src, SPAN_WARNING(first_problem ? first_problem : "There is no open edge next to you to climb down. Stand beside open air."))
 	return FALSE
+
+// A deliberate jump uses ordinary movement admission, including railings.
+/mob/living/human/verb/jump_down_edge()
+	set name = "Jump Down"
+	set category = "IC"
+	if (!try_jump_down_edge())
+		to_chat(src, SPAN_WARNING("Face an open edge you can move across to jump down."))
+
+/mob/living/human/proc/try_jump_down_edge()
+	if (!canmove || incapacitated() || lying || restrained() || buckled || pulling || pulledby || climbed_tree || vehicle_deck || !isturf(loc) || jump_down_edge_target)
+		return FALSE
+	if (!(dir in cardinal))
+		return FALSE
+	var/turf/here = loc
+	var/turf/edge = get_step(here, dir)
+	if (!edge_open_air(edge) || edge_open_air(here) || (!istype(edge, /turf/sky/building) && !istype(edge, /turf/floor/broken_floor)))
+		return FALSE
+	var/turf/floor/broken_floor/hole = edge
+	var/below_z = istype(hole) ? (hole.push_dir ? 0 : edge.z - 1) : multiz_level_below(edge.z)
+	var/turf/below = below_z > 0 ? locate(edge.x, edge.y, below_z) : null
+	if (!below || below.density || (map && (map.check_caribbean_block(src, edge) || map.check_caribbean_block(src, below))) || !persistence_movement_allowed(src, below))
+		return FALSE
+	jump_down_edge_target = edge
+	Move(edge, dir)
+	jump_down_edge_target = null
+	return loc != here
 
 // Grab intent with an empty hand on open air beside you climbs down over it.
 // Returns TRUE only when it took over the click.
@@ -488,7 +515,7 @@
 		if (M.density && !isliving(M))
 			return FALSE
 	var/mob/living/human/H = A
-	if (!persistence_movement_allowed(H, below))
+	if (H.lower_level_fall || !persistence_movement_allowed(H, below))
 		return FALSE
 	stairs_check_load(H, below, route)
 	if (H.pulledby)

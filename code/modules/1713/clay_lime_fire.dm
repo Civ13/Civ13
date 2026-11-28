@@ -76,6 +76,15 @@ var/global/list/brick_bench_batches = list(
 		return TRUE
 	return FALSE
 
+/obj/structure/workshop_machine/proc/can_start_material_work(mob/living/human/H)
+	if (busy)
+		to_chat(H, SPAN_WARNING("Someone is already at \the [src]."))
+		return FALSE
+	if (!anchored)
+		to_chat(H, SPAN_WARNING("Fasten \the [src] down first."))
+		return FALSE
+	return TRUE
+
 /obj/structure/workshop_machine/proc/dismantled()
 	return
 
@@ -119,11 +128,7 @@ var/global/list/brick_bench_batches = list(
 		return
 	if (!istype(I, /obj/item/stack/material/clay))
 		return ..()
-	if (busy)
-		to_chat(H, SPAN_WARNING("Someone is already at \the [src]."))
-		return
-	if (!anchored)
-		to_chat(H, SPAN_WARNING("Fasten \the [src] down first."))
+	if (!can_start_material_work(H))
 		return
 	var/list/choices = potters_wheel_choices(H)
 	if (!choices.len)
@@ -146,8 +151,7 @@ var/global/list/brick_bench_batches = list(
 	visible_message(SPAN_NOTICE("[H] kicks \the [src] up to speed and centres the clay."))
 	var/made = 0
 	while (worker_ready(H, S) && S.amount >= cost[1])
-		if (!station_has_water())
-			station_take_water(H)
+		if (!station_has_water(user = H))
 			break
 		if (!do_after(H, driven_time(max(5, round(cost[2] / POTTERS_WHEEL_SPEED))), src))
 			break
@@ -218,11 +222,7 @@ var/global/list/brick_bench_batches = list(
 		return
 	if (!istype(I, /obj/item/stack/material/clay))
 		return ..()
-	if (busy)
-		to_chat(H, SPAN_WARNING("Someone is already at \the [src]."))
-		return
-	if (!anchored)
-		to_chat(H, SPAN_WARNING("Fasten \the [src] down first."))
+	if (!can_start_material_work(H))
 		return
 	var/list/choices = brick_bench_choices(H)
 	if (!choices.len)
@@ -254,8 +254,7 @@ var/global/list/brick_bench_batches = list(
 	visible_message(SPAN_NOTICE("[H] packs clay into \the [src]'s mould."))
 	var/batches = 0
 	while (worker_ready(H, S) && !batch_refusal(S, brick))
-		if (!station_has_water())
-			station_take_water(H)
+		if (!station_has_water(user = H))
 			break
 		if (!do_after(H, BRICK_BENCH_TIME, src))
 			break
