@@ -221,6 +221,30 @@ class Phase3b(unittest.TestCase):
         self.assertEqual(MATRIX["remedies"]["tied_off_stump"]["node"], "surgical_theory")
 
 
+CLEAN = read("code/modules/medicine/clean_surgery.dm")
+
+
+class Phase4a(unittest.TestCase):
+    def test_clean_room_scales_surgery_germs(self):
+        spread = block(read("code/modules/surgery/surgery.dm"), "proc/spread_germs_to_organ(")
+        self.assertIn("germ_level *= surgery_germ_scale(user, E.owner)", spread)
+        self.assertLess(spread.index("surgery_germ_scale"), spread.index("E.germ_level = max(germ_level"))
+        scale = block(CLEAN, "/proc/surgery_germ_scale(")
+        self.assertIn('medicine_can_supply(user, "germ_theory")', scale)
+        self.assertIn("AREA_INSIDE", scale)
+        self.assertIn("/obj/effect/decal/cleanable/blood", scale)
+        self.assertEqual(MATRIX["remedies"]["clean_operating_room"]["node"], "germ_theory")
+        A = next(a for a in MATRIX["ailments"] if a["id"] == "wound_infection")
+        self.assertIn("clean_operating_room", [p[0] for p in A["remedies"]])
+
+    def test_thermometer_reads_on_help_intent(self):
+        attack = block(CLEAN, "/obj/item/weapon/thermometer/attack(")
+        self.assertIn("I_HELP", attack)
+        self.assertIn("filled", attack)
+        self.assertIn("body_temperature_reading(M)", attack)
+        self.assertNotIn("/obj/item/weapon/thermometer/attack(", read("code/modules/1713/mercury_crafts.dm"))
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
