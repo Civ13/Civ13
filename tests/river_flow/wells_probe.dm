@@ -34,6 +34,7 @@ var/sewer_runtime_error = FALSE
 		map = new /obj/map_metadata/dug_wells_probe
 		sewer_checks()
 		well_relining_fittings_check()
+		civic_well_trial_check()
 	catch(var/exception/e)
 		sewer_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sewer_failures, "runtime_error" = sewer_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -334,3 +335,35 @@ var/sewer_runtime_error = FALSE
 	sewer_check(!(locate(/obj/item/stack/material/iron) in site) && !(locate(/obj/item/stack/material/rope) in site), "relining does not spawn fitting salvage")
 	var/obj/structure/sink/puddle/waterhole/bare = sandstone.well_break_lining(FALSE)
 	sewer_check(QDELETED(pump) && QDELETED(sandstone) && bare && !bare.well_fitting(), "an exposed waterhole cannot keep a lined-well fitting")
+
+
+// A real pump must conserve drawn water and only reduce fecal contamination.
+/proc/civic_well_trial_check()
+	var/old_age = map.ordinal_age
+	var/turf/site = locate(9, 6, 1)
+	var/obj/structure/sink/well/W = new(site)
+	var/obj/structure/well_fitting/pump/P = new(site)
+	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(site)
+	W.dirty = TRUE
+	W.volume = 20
+	W.civic_filter_remaining = 12
+	map.ordinal_age = 4
+	sewer_check(P.draw_into(W, B) == 20 && sewer_near(B.reagents.get_reagent_amount("cholera"), 1) && W.civic_filter_remaining == 12, "municipal filters do not operate before 1903")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	map.ordinal_age = 5
+	sewer_check(P.draw_into(W, B) == 20 && sewer_near(B.reagents.total_volume, 20) && !W.volume, "treated pump draw conserves the drawn volume")
+	sewer_check(sewer_near(B.reagents.get_reagent_amount("cholera"), 0.52) && !W.civic_filter_remaining && W.dirty, "partial media treats only the available portion and the well remains fouled")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.civic_filter_remaining = 30
+	W.radiation = 10
+	sewer_check(P.draw_into(W, B) == 20 && sewer_near(B.reagents.get_reagent_amount("cholera"), 1) && B.reagents.get_reagent_amount("irradiated_water") > 0 && W.civic_filter_remaining == 30, "the filter leaves radioactive draws and its own media unchanged")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.radiation = 0
+	W.dirty = FALSE
+	sewer_check(P.draw_into(W, B) == 20 && !B.reagents.get_reagent_amount("cholera") && W.civic_filter_remaining == 30, "clean water does not consume media")
+	map.ordinal_age = old_age
+	qdel(B)
+	qdel(W)
