@@ -1,7 +1,7 @@
 // The cartographer's room: the gateway's lobby scene. The lobby picture is the
 // room (icons/lobby/gateway_room.dmi, drawn by Fable from existing sprites).
-// Four things in it can be clicked: the gallery painting of Gaia's volcano
-// opens like any player painting, the wall atlas opens the public World
+// Four things in it can be clicked: the wall painting of Gaia's volcano
+// opens like any player painting, the chart table opens the public World
 // Overview, the desk opens the private Characters screen, and the door
 // continues to the player's land. The room panel offers the last three as
 // ordinary buttons. Nothing here claims, wakes or moves a character by
@@ -75,8 +75,8 @@
 	var/wide = (client.screen.Find(lobby_image_wide)) ? TRUE : FALSE
 	var/left = wide ? -10 : -7
 	gateway_room_spots = list(
-		new /obj/screen/gateway_room_spot(src, "painting", "painting of a volcano", "A gallery painting of the fire mountain of Gaia.", region_gateway_room_rect(left, wide, 2, 10, 5, 13)),
-		new /obj/screen/gateway_room_spot(src, "overview", "World Overview", "The wall atlas: the public map, region status and player counts.", region_gateway_room_rect(left, wide, 8, 10, 13, 13)),
+		new /obj/screen/gateway_room_spot(src, "painting", "painting of a volcano", "A small framed painting of the fire mountain of Gaia.", region_gateway_room_rect(left, wide, 7, 13, 7, 13)),
+		new /obj/screen/gateway_room_spot(src, "overview", "World Overview", "The chart table: the public map, region status and player counts.", region_gateway_room_rect(left, wide, 7, 9, 12, 11)),
 		new /obj/screen/gateway_room_spot(src, "characters", "Your Characters", "The desk: your own characters and where they are.", region_gateway_room_rect(left, wide, 1, 6, 3, 8)),
 		new /obj/screen/gateway_room_spot(src, "wake", "Wake up", "The door: continue as your character.", region_gateway_room_rect(left, wide, 6, 0, 8, 1)))
 	client.screen += gateway_room_spots
@@ -202,10 +202,10 @@
 			return TRUE
 	return FALSE
 
-// The room's painting is an ordinary finished gallery canvas, made on first
+// The room's painting is an ordinary finished wall canvas, made on first
 // look and never placed in the world, so it opens in the usual painting view.
 /proc/region_gateway_room_painting()
-	var/static/obj/item/canvas/gallery/painting = null
+	var/static/obj/item/canvas/painting = null
 	if(!painting || QDELETED(painting))
 		var/list/data = region_gateway_room_painting_data()
 		painting = new
