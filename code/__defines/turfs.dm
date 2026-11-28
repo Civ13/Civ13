@@ -11,7 +11,7 @@
 #define TURF_USE0ICON		   1024
 #define SMOOTH_ONLY_WITH_ITSELF 2048
 
-// Highest terrain height level (terrain_height.dm); levels come in halves.
+/// Highest terrain height level (terrain_height.dm); levels come in halves.
 #define TERRAIN_MAX_LEVEL 31.5
 
 // River floodwater depth bands (flood_effects.dm), in levels over the ground.

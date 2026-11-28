@@ -1,7 +1,7 @@
 // Only human bodies and remains created by their retirement opt in.
 #define CORPSE_DECAY_BATCH 32
 #define CORPSE_GEAR_LIMIT 256
-// Optional listeners observe physical retirement, never an account credit.
+/// Optional listeners observe physical retirement, never an account credit.
 /hook/corpse_retired
 
 var/global/list/corpse_decay_candidates = list()

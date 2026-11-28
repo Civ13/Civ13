@@ -85,7 +85,7 @@
 #define MAP_NOMADS_EARTH_OCEANIA "NOMADS_EARTH_OCEANIA"
 #define MAP_NOMADS_EARTH_GREENLAND "NOMADS_EARTH_GREENLAND"
 #define MAP_NOMADS_EARTH_ANTARCTICA "NOMADS_EARTH_ANTARCTICA"
-// The ocean regions (code/modules/naval/ocean_regions.dm).
+/// The ocean regions (code/modules/naval/ocean_regions.dm).
 #define MAP_NOMADS_OCEAN_ATLANTIC "NOMADS_OCEAN_ATLANTIC"
 #define MAP_NOMADS_OCEAN_PACIFIC "NOMADS_OCEAN_PACIFIC"
 #define MAP_NOMADS_OCEAN_INDIAN "NOMADS_OCEAN_INDIAN"
@@ -223,11 +223,11 @@
 #define MAP_EXTRACTION_MALL "INTERCHANGE_MALL"
 #define MAP_ZOMBIE_CITY "ZOMBIE_CITY"
 
-// Ages (map.ordinal_age): 0 Stone (5000 B.C.) ... 8 Modern (2013), 9 Digital (2026).
+/// Ages (map.ordinal_age): 0 Stone (5000 B.C.) ... 8 Modern (2013), 9 Digital (2026).
 #define LATEST_ORDINAL_AGE 9
-// Crafting recipes list the last age they are available in (field 12). Rows
-// written before the 2026 age use 8 to mean "available to the end", so 8 and
-// above never retire a recipe.
+/// Crafting recipes list the last age they are available in (field 12). Rows
+/// written before the 2026 age use 8 to mean "available to the end", so 8 and
+/// above never retire a recipe.
 #define RECIPE_OPEN_ENDED_AGE 8
-// Legacy research points cap per category (industrial/military/health).
+/// Legacy research points cap per category (industrial/military/health).
 #define LEGACY_RESEARCH_MAX 260

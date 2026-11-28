@@ -1,3 +1,6 @@
+/// The player character: a body with organs, a species, needs, skills, clothing slots and a faction.
+///
+/// Most gameplay systems hang their per-character state here, so prefer a focused file that adds to this type over growing the defines file.
 /mob/living/human
 
 	//Hair colour and style

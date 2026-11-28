@@ -24,7 +24,7 @@
 /obj/item/weapon/grab/proc/fireman_carrier_ready()
 	return !QDELETED(assailant) && assailant.stat == CONSCIOUS && assailant.canmove && !assailant.lying && !assailant.prone
 
-// Returns TRUE when the click was handled as a carry action.
+/// Returns TRUE when the click was handled as a carry action.
 /obj/item/weapon/grab/proc/fireman_carry_click()
 	if (carrying)
 		stop_fireman_carry(TRUE)
@@ -60,14 +60,14 @@
 		if (announce && assailant)
 			assailant.visible_message(SPAN_NOTICE("[assailant] puts [affecting] down."), SPAN_NOTICE("You put [affecting] down."))
 
-// Keep this check shared by the process and immediate positioning paths.
+/// Keep this check shared by the process and immediate positioning paths.
 /obj/item/weapon/grab/proc/check_fireman_carry()
 	if (!carrying)
 		return
 	if (QDELETED(affecting) || !carry_target_downed() || affecting.buckled || !fireman_carrier_ready())
 		stop_fireman_carry(TRUE)
 
-// Keeps the passenger on the carrier's tile, drawn over the shoulders.
+/// Keeps the passenger on the carrier's tile, drawn over the shoulders.
 /obj/item/weapon/grab/proc/fireman_carry_position()
 	check_fireman_carry()
 	if (!carrying || !isturf(assailant.loc))
@@ -80,7 +80,7 @@
 	animate(affecting, pixel_x = FALSE, pixel_y = 14, 3, TRUE, LINEAR_EASING)
 	return TRUE
 
-// Extra step delay while holding grabs; carrying is cheaper than dragging.
+/// Extra step delay while holding grabs; carrying is cheaper than dragging.
 /mob/proc/grab_move_delay()
 	for (var/obj/item/weapon/grab/G in grab_list)
 		if (G.carrying && G.fireman_carrier_ready())
@@ -91,7 +91,7 @@
 			return FIREMAN_CARRY_GRAB_DELAY
 	return DEFAULT_GRAB_MOVE_DELAY
 
-// The same delay without spending stamina (Check Movement reads it).
+/// The same delay without spending stamina (Check Movement reads it).
 /mob/proc/grab_move_cost()
 	for (var/obj/item/weapon/grab/G in grab_list)
 		if (G.carrying && G.fireman_carrier_ready())

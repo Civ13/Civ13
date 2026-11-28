@@ -1,5 +1,5 @@
-// Window frames and glazed windows stand in a wall line and carry a roof
-// like the wall beside them: one tile, at the strength of their material.
+/// Window frames and glazed windows stand in a wall line and carry a roof
+/// like the wall beside them: one tile, at the strength of their material.
 /proc/building_window_tier(atom/A)
 	if (!A || A.gc_destroyed || A.gcDestroyed)
 		return 0
@@ -18,8 +18,8 @@
 /obj/structure/window/classic/building_support_tier()
 	return building_window_tier(src)
 
-// Glazing swaps a frame for a window and breaking swaps it back; the collapse
-// check waits a few seconds, so only a window that is really gone drops a roof.
+/// Glazing swaps a frame for a window and breaking swaps it back; the collapse
+/// check waits a few seconds, so only a window that is really gone drops a roof.
 /proc/building_window_support_lost(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -36,7 +36,7 @@
 	building_window_support_lost(src)
 	..()
 
-// Wall-like things that never hold a roof, named so a refusal can say so.
+/// Wall-like things that never hold a roof, named so a refusal can say so.
 /proc/building_non_support_name(atom/A)
 	if (istype(A, /obj/covers))
 		var/obj/covers/C = A
@@ -47,8 +47,8 @@
 		return "[A.name]"
 	return null
 
-// What the nearest supports are, for a roof refused on T: a sentence naming
-// the closest wall or pillar and how far it is from the tile.
+/// What the nearest supports are, for a roof refused on T: a sentence naming
+/// the closest wall or pillar and how far it is from the tile.
 /proc/building_support_hint(turf/T)
 	if (!T)
 		return ""

@@ -1,5 +1,8 @@
 
 
+/// One tile of the map. Every location is exactly one turf, and movable things sit in its contents.
+///
+/// Floors are [/turf/floor] and walls are [/turf/wall]. Change a tile's type with ChangeTurf rather than creating a new turf over it.
 /turf
 	// Temporary reservation while coupled vehicle parts are being transformed.
 	var/tmp/obj/structure/vehicleparts/axis/vehicle_transforming = null
@@ -8,10 +11,10 @@
 	icon = 'icons/turf/floors.dmi'
 	level = TRUE
 
-	//Properties for airtight tiles (/wall)
+	///Properties for airtight tiles (/wall)
 	var/heat_capacity = TRUE
 
-	//Properties for both
+	///Properties for both
 	var/temperature = T20C	  // Initial turf temperature.
 
 	// General properties.
@@ -245,7 +248,7 @@ var/const/enterloopsanity = 100
 			return TRUE
 	return FALSE
 
-//expects an atom containing the reagents used to clean the turf
+///expects an atom containing the reagents used to clean the turf
 /turf/proc/clean(atom/source, mob/user)
 	if (source.reagents.has_reagent("water", TRUE) || source.reagents.has_reagent("cleaner", TRUE))
 		clean_blood()
@@ -437,7 +440,7 @@ var/const/enterloopsanity = 100
 
 	..()
 
-//returns TRUE if made bloody, returns FALSE otherwise
+///returns TRUE if made bloody, returns FALSE otherwise
 /turf/add_blood(mob/living/human/M as mob)
 	if (!..())
 		return FALSE

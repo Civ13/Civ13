@@ -1,4 +1,4 @@
-// Opt-in lifetime telemetry. No startup singleton, callbacks, entity samples or scans.
+/// Opt-in lifetime telemetry. No startup singleton, callbacks, entity samples or scans.
 /proc/memory_lifetime_snapshot()
 	var/process/garbage/G = processes ? processes.garbage : null
 	var/process/callproc/C = processes ? processes.callproc : null
@@ -41,7 +41,7 @@
 /datum/memory_lifetime_recorder/proc/observed_clock()
 	return world.timeofday
 
-// A second start cannot replace the state of an active sleeping invocation.
+/// A second start cannot replace the state of an active sleeping invocation.
 /datum/memory_lifetime_recorder/proc/start(sample_count = 60)
 	if (active)
 		return FALSE
@@ -69,7 +69,7 @@
 			if (recorded_samples >= requested_samples)
 				stop()
 
-// Real awake intervals in deciseconds, modulo midnight. Not CPU duration.
+/// Real awake intervals in deciseconds, modulo midnight. Not CPU duration.
 /datum/memory_lifetime_recorder/proc/record_tick(now)
 	var/delta = now - last_clock
 	if (delta < 0)
@@ -82,7 +82,7 @@
 		tick_intervals[tick_cursor] = delta / 10
 	tick_cursor = (tick_cursor % 120) + 1
 
-// Sort only bounded numeric copies at snapshot time or on request.
+/// Sort only bounded numeric copies at snapshot time or on request.
 /datum/memory_lifetime_recorder/proc/interval_metrics()
 	var/list/sorted = tick_intervals.Copy()
 	for (var/i in 2 to sorted.len)
@@ -117,7 +117,7 @@
 	recorded_samples++
 	return row
 
-// Export chronological scalar rows, never aliases of internal storage.
+/// Export chronological scalar rows, never aliases of internal storage.
 /datum/memory_lifetime_recorder/proc/export_rows()
 	var/list/result = list()
 	for (var/i in 1 to rows.len)

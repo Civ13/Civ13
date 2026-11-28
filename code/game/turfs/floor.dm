@@ -1,3 +1,6 @@
+/// A walkable tile: ground, flooring, water, roads and decks.
+///
+/// Tracks its flooring, damage, terrain and what may be built, dug or planted on it.
 /turf/floor
 	name = "plating"
 	icon = 'icons/turf/floors.dmi'
@@ -70,8 +73,8 @@ var/global/floor_icon_updates_deferred = TRUE
 		update_icon(1)
 	levelupdate()
 
-//This proc will set floor_type to null and the update_icon() proc will then change the icon_state of the turf
-//This proc auto corrects the grass tiles' siding.
+///This proc will set floor_type to null and the update_icon() proc will then change the icon_state of the turf
+///This proc auto corrects the grass tiles' siding.
 /turf/floor/proc/make_plating(var/place_product, var/defer_icon_update)
 
 	overlays.Cut()

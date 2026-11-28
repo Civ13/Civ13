@@ -4,14 +4,14 @@
 // a part role (ROLE_* ids, /datum/part_role) turns a material's properties
 // into how well it does one job. Ask part_rating(ROLE_X, "bronze") instead
 // of naming one material in code.
-#define SHAPE_KNAPPED  (1<<0) // struck to shape: flint, obsidian
-#define SHAPE_CARVED   (1<<1) // cut by hand: wood, bone, stone
-#define SHAPE_FIRED    (1<<2) // shaped wet and fired: clay
-#define SHAPE_CAST     (1<<3) // poured into a mould
-#define SHAPE_FORGED   (1<<4) // hammered hot at an anvil
-#define SHAPE_MACHINED (1<<5) // cut on a lathe
-#define SHAPE_MOULDED  (1<<6) // pressed or injected: plastic
-#define SHAPE_SEWN     (1<<7) // cut and sewn: leather, cloth
+#define SHAPE_KNAPPED  (1<<0) /// struck to shape: flint, obsidian
+#define SHAPE_CARVED   (1<<1) /// cut by hand: wood, bone, stone
+#define SHAPE_FIRED    (1<<2) /// shaped wet and fired: clay
+#define SHAPE_CAST     (1<<3) /// poured into a mould
+#define SHAPE_FORGED   (1<<4) /// hammered hot at an anvil
+#define SHAPE_MACHINED (1<<5) /// cut on a lathe
+#define SHAPE_MOULDED  (1<<6) /// pressed or injected: plastic
+#define SHAPE_SEWN     (1<<7) /// cut and sewn: leather, cloth
 
 #define ROLE_EDGE      "edge"      // knife, axe, saw, chisel, pick
 #define ROLE_WORK_HEAD "work_head" // pick, axe or shovel head: driven hard into things
@@ -36,10 +36,10 @@
 #define PART_PERFORMANCE_MAX 1.25
 #define PART_LIFETIME_MIN 0.05
 #define PART_LIFETIME_MAX 2
-// Below this toughness a material cracks in a role that takes shocks.
+/// Below this toughness a material cracks in a role that takes shocks.
 #define PART_FRAGILE_TOUGHNESS 10
-// Below this firmness a material smears or strips as a gear, bearing or wheel.
+/// Below this firmness a material smears or strips as a gear, bearing or wheel.
 #define PART_SOFT_FIRMNESS 18
 
-// A machine part's wear runs from 0 (new) to this.
+/// A machine part's wear runs from 0 (new) to this.
 #define MACHINE_PART_WORN_OUT 63

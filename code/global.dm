@@ -16,7 +16,7 @@ var/changelog_hash	  = ""
 
 
 var/round_progressing = TRUE
-// Set once world.New() has finished setting up processes, maps and areas.
+/// Set once world.New() has finished setting up processes, maps and areas.
 var/world_setup_finished = FALSE
 
 var/datum/configuration/config	  = null
@@ -59,7 +59,7 @@ var/global/datum/titlecard/lobby_titlecard
 // Announcer intercom, because too much stuff creates an intercom for one message then hard del()s it.
 //var/global/obj/item/radio/intercom/global_announcer = new(null)
 
-// "convenient" (shitcode) way to make normal windows look like nanoUI, since BYOND won't load stylesheets normally - Kachnov
+/// "convenient" (shitcode) way to make normal windows look like nanoUI, since BYOND won't load stylesheets normally - Kachnov
 var/common_browser_style = {"
 <style>
 @font-face {
@@ -451,7 +451,7 @@ a.job-normal
 }
 </style>
 "}
-//green on black
+///green on black
 var/computer_browser_style = {"
 <meta charset='utf-8'>
 <style>

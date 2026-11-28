@@ -69,7 +69,7 @@
 				dancing = TRUE
 	adjust_position()
 
-//Used by throw code to hand over the mob, instead of throwing the grab. The grab is then deleted by the throw code.
+///Used by throw code to hand over the mob, instead of throwing the grab. The grab is then deleted by the throw code.
 /obj/item/weapon/grab/proc/throw_held()
 	if (affecting)
 		if (affecting.buckled)
@@ -79,7 +79,7 @@
 			return affecting
 	return null
 
-//This makes sure that the grab screen object is displayed in the correct hand.
+///This makes sure that the grab screen object is displayed in the correct hand.
 /obj/item/weapon/grab/proc/synch()
 	if (affecting)
 		hud.screen_loc = screen_loc
@@ -190,8 +190,8 @@
 /obj/item/weapon/grab/attack_self()
 	return s_click(hud)
 
-//Updating pixelshift, position and direction
-//Gets called on process, when the grab gets upgraded or the assailant moves
+///Updating pixelshift, position and direction
+///Gets called on process, when the grab gets upgraded or the assailant moves
 /obj/item/weapon/grab/proc/adjust_position()
 	if (!affecting)
 		return
@@ -293,8 +293,8 @@
 			C.losebreath += 3.5 // This wasn't ACTUALLY strangling anything (value was 1), in fact if you use a doctor's book, the assailant/affecting will always have 1 unit of oxygen damage, this is because you recover 1 unit per tick, and it tries to deal 1 unit of oxygen loss per tick. I've quick-fixed it by changing it to 1 --> 3.5, but needs refactoring.
 	adjust_position()
 
-// Passive to aggressive (hands); a lying victim is pinned. FALSE if this grab
-// cannot be upgraded.
+/// Passive to aggressive (hands); a lying victim is pinned. FALSE if this grab
+/// cannot be upgraded.
 /obj/item/weapon/grab/proc/take_firm_hold()
 	if (!allow_upgrade || state >= GRAB_AGGRESSIVE)
 		return FALSE
@@ -309,15 +309,15 @@
 	hud.icon_state = "reinforce1"
 	return TRUE
 
-// How long a grabber waits between tightening steps: 4 seconds between
-// equals, quicker against a weaker victim and slower against a stronger one.
+/// How long a grabber waits between tightening steps: 4 seconds between
+/// equals, quicker against a weaker victim and slower against a stronger one.
 /obj/item/weapon/grab/proc/grab_upgrade_cooldown()
 	var/ratio = physical_contest_ratio(assailant, affecting, 0.7, 0.3)
 	// Grappling schools tighten holds faster (martial_moves.dm).
 	ratio *= martial_grapple_edge(assailant, affecting)
 	return round(UPGRADE_COOLDOWN / ratio)
 
-//This is used to make sure the victim hasn't managed to yackety sax away before using the grab.
+///This is used to make sure the victim hasn't managed to yackety sax away before using the grab.
 /obj/item/weapon/grab/proc/confirm()
 	if (!assailant || !affecting)
 		qdel(src)

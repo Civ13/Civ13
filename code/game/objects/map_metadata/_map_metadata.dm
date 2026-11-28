@@ -18,6 +18,9 @@ var/global/list/map_id_to_desc = list()
 //Max levels showing players how far to advance, appears on the Character tab
 var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX)
 
+/// The rules of the map being played: its title, era, factions and jobs, round timers, win conditions and feature switches.
+///
+/// Each map has one subtype, and the active instance is the global `map`.
 /obj/map_metadata
 	var/tmp/season_retired = FALSE
 	var/tmp/season_busy = FALSE

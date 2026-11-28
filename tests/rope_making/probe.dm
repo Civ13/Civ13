@@ -235,8 +235,11 @@
 		rope_assert(B.loc == D, "dressing admits held retted bundle")
 		U.wait_mode = "cancel"
 		rope_assert(!D.dress(U) && B.stage == 1 && !D.working, "dressing cancellation retains stage")
+		var/obj/item/laid_rope_work/hemp/unrelated_rope_batch = new(D)
 		U.wait_mode = "remove"
 		rope_assert(!D.dress(U) && B.stage == 1 && B.loc == site, "removed dressing batch cannot finish")
+		rope_assert(unrelated_rope_batch.loc == D, "bench recovery leaves ropewalk work in place")
+		qdel(unrelated_rope_batch)
 		U.hold(B)
 		D.attackby(B, U)
 		U.wait_mode = "overlap"
@@ -293,8 +296,11 @@
 		rope_assert(!R.lay_rope(U) && batch.stage == 0, "cancelled twisting retains stage")
 		U.wait_mode = "admission"
 		rope_assert(!R.lay_rope(U) && batch.stage == 0, "completed admission cancels twisting")
+		var/obj/item/hemp_rope_bundle/unrelated_hemp_bundle = new(R)
 		U.wait_mode = "remove"
 		rope_assert(!R.lay_rope(U) && batch.loc == site && batch.stage == 0, "removed rope batch cannot finish")
+		rope_assert(unrelated_hemp_bundle.loc == R, "ropewalk recovery leaves dressing work in place")
+		qdel(unrelated_hemp_bundle)
 		U.hold(batch)
 		rope_assert(R.load_yarn(U, batch), "paid batch reloads")
 		U.wait_mode = "overlap"

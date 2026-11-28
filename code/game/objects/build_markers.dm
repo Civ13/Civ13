@@ -40,8 +40,8 @@
 			table["waterworks_[key]"] = list("name" = P["name"], "state" = "peg", "type" = P["type"])
 	return table
 
-// Whether work of a kind stands on a tile. Any wall answers a wall and any
-// roofing a roof: the plan says what was meant, the builder what was to hand.
+/// Whether work of a kind stands on a tile. Any wall answers a wall and any
+/// roofing a roof: the plan says what was meant, the builder what was to hand.
 /proc/build_marker_built(kind, turf/T)
 	if (!T)
 		return FALSE
@@ -83,13 +83,13 @@
 			return (locate(/obj/structure/rails) in T) ? TRUE : FALSE
 	return FALSE
 
-// Whether a tile is somewhere to drive a peg: the ground, or a floor over
-// open air (an upper storey's floor lies on the open tile).
+/// Whether a tile is somewhere to drive a peg: the ground, or a floor over
+/// open air (an upper storey's floor lies on the open tile).
 /proc/build_marker_ground(turf/T)
 	return isturf(T) && (!building_open_turf(T) || (locate(/obj/covers) in T))
 
-// Every peg standing in the world. A proc with a static list, not a global:
-// the world's global initialiser has no room to spare.
+/// Every peg standing in the world. A proc with a static list, not a global:
+/// the world's global initialiser has no room to spare.
 /proc/build_marker_registry()
 	var/static/list/standing = list()
 	return standing
@@ -102,7 +102,7 @@
 		if (M.set_id == set_id && !QDELETED(M))
 			. += M
 
-// Pulls the pegs of a marking-out, on one level when z is given. Returns how many.
+/// Pulls the pegs of a marking-out, on one level when z is given. Returns how many.
 /proc/build_markers_pull(set_id, z = 0)
 	. = 0
 	for (var/obj/effect/build_marker/M in build_markers_of(set_id))
@@ -117,10 +117,10 @@
 			return M
 	return null
 
-// Drives a peg into a tile asking for wants (a list of "kind=label"), less
-// whatever already stands there. A peg of the same marking-out on the tile is
-// replaced. Returns the peg, or null when nothing is left to ask for and no
-// note is pinned, or when the world holds its fill of pegs.
+/// Drives a peg into a tile asking for wants (a list of "kind=label"), less
+/// whatever already stands there. A peg of the same marking-out on the tile is
+/// replaced. Returns the peg, or null when nothing is left to ask for and no
+/// note is pinned, or when the world holds its fill of pegs.
 /proc/build_marker_place(turf/T, list/wants, set_id, set_name, note)
 	if (!isturf(T) || !length(set_id))
 		return null
@@ -157,7 +157,7 @@
 	var/list/row = build_marker_kinds()[build_marker_want_kind(want)]
 	return row ? row["name"] : "something"
 
-// What the pegs of a marking-out still ask for: label = how many.
+/// What the pegs of a marking-out still ask for: label = how many.
 /proc/build_markers_left(set_id)
 	. = list()
 	for (var/obj/effect/build_marker/M in build_markers_of(set_id))
@@ -167,7 +167,7 @@
 		for (var/want in M.want_list())
 			.[build_marker_want_label(want)]++
 
-// Looks at every peg in turn while any stands, and pulls those whose work is done.
+/// Looks at every peg in turn while any stands, and pulls those whose work is done.
 /proc/build_marker_sweep()
 	var/static/running = FALSE
 	if (running)
@@ -225,8 +225,8 @@
 		icon_state = length(note) ? "note" : "peg"
 		name = length(note) ? "peg (note)" : initial(name)
 
-// Strikes off what now stands on the tile; the peg goes with its last want
-// unless a note is pinned to it, and goes when its floor does.
+/// Strikes off what now stands on the tile; the peg goes with its last want
+/// unless a note is pinned to it, and goes when its floor does.
 /obj/effect/build_marker/proc/look()
 	var/turf/T = loc
 	if (!isturf(T) || !build_marker_ground(T))
@@ -268,8 +268,8 @@
 		to_chat(user, "<i>Note:</i> [note]")
 	to_chat(user, "<span class='notice'>Alt-click it to pull it up.</span>")
 
-// A peg never takes a click meant for its tile: only examining (shift) and
-// pulling (alt) reach the peg itself.
+/// A peg never takes a click meant for its tile: only examining (shift) and
+/// pulling (alt) reach the peg itself.
 /obj/effect/build_marker/Click(location, control, params)
 	var/list/modifiers = params2list(params)
 	if (modifiers["shift"] || modifiers["alt"] || !isturf(loc))

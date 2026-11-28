@@ -12,8 +12,8 @@ var/global/list/crafted_refund_stack_cache = list()
 // path -> how many units of that refund stack the cheapest recipe cost.
 var/global/list/crafted_refund_units_cache = list()
 
-// The most of crafted_refund_stack(path) that taking it apart may give back:
-// the cheapest recipe's cost in that stack, or 0 with no safe refund.
+/// The most of crafted_refund_stack(path) that taking it apart may give back:
+/// the cheapest recipe's cost in that stack, or 0 with no safe refund.
 /proc/crafted_refund_units(path)
 	var/key = "[path]"
 	if (!(key in crafted_refund_stack_cache))

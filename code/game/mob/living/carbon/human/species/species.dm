@@ -2,13 +2,14 @@
 	Datum-based species. Should make for much cleaner and easier to maintain race code.
 */
 
+/// The kind of body a [/mob/living/human] has: its organs and limbs, icons, natural attacks, tolerances and languages.
 /datum/species
 
 	// Descriptors and strings.
 	var/name											 // Species name.
 	var/name_plural									  // Pluralized name (since "[name]s" is not always valid)
 
-	// Icon/appearance vars.
+	/// Icon/appearance vars.
 	var/icobase = 'icons/mob/human_races/r_human.dmi'	// Normal icon set.
 
 	// Damage overlay and masks.
@@ -63,7 +64,7 @@
 	var/death_sound
 	var/knockout_message = "has been knocked unconscious!"
 
-	// Environment tolerance/life processes vars.
+	/// Environment tolerance/life processes vars.
 	var/reagent_tag								   //Used for metabolizing reagents.
 //	var/breath_pressure = 16						  // Minimum partial pressure safe for breathing, kPa
 //	var/breath_type = "oxygen"						// Non-oxygen gas breathed, if any.
@@ -800,15 +801,15 @@
 /datum/species/proc/handle_death(var/mob/living/human/H) //Handles any species-specific death events (such as dionaea nymph spawns).
 	return
 
-// Builds the HUD using species-specific icons and usable slots.
+/// Builds the HUD using species-specific icons and usable slots.
 /datum/species/proc/build_hud(var/mob/living/human/H)
 	return
 
-//Used by xenos understanding larvae and dionaea understanding nymphs.
+///Used by xenos understanding larvae and dionaea understanding nymphs.
 /datum/species/proc/can_understand(var/mob/other)
 	return
 
-// Called in life() when the mob has no client.
+/// Called in life() when the mob has no client.
 /datum/species/proc/handle_npc(var/mob/living/human/H)
 	return
 

@@ -13,7 +13,7 @@
 		return TRUE
 	return ..()
 
-// Share of the plain weathering rate this building takes.
+/// Share of the plain weathering rate this building takes.
 /obj/proc/seasonal_construction_rate()
 	return 1
 
@@ -27,13 +27,13 @@
 		rate -= 0.25
 	return rate
 
-// Counted seasons a sound building of this kind lasts where it stands.
+/// Counted seasons a sound building of this kind lasts where it stands.
 /obj/proc/seasonal_construction_span()
 	var/lifetime = seasonal_construction_lifetime()
 	var/rate = seasonal_construction_rate()
 	return lifetime && rate > 0 ? lifetime / rate : 0
 
-// Seasons of health left, before any unpaid debt. Negative for a ruin.
+/// Seasons of health left, before any unpaid debt. Negative for a ruin.
 /obj/proc/seasonal_construction_reserve()
 	var/span = seasonal_construction_span()
 	var/design = seasonal_construction_design_health()
@@ -41,8 +41,8 @@
 		return null
 	return seasonal_construction_health() * span / design
 
-// The lowest reserve of the warning band that holds this reserve: sound,
-// last year, last season, ruin.
+/// The lowest reserve of the warning band that holds this reserve: sound,
+/// last year, last season, ruin.
 /obj/proc/seasonal_construction_band_floor(reserve)
 	if (reserve > CONSTRUCTION_WARNING_SEASONS + 0.001)
 		return CONSTRUCTION_WARNING_SEASONS
@@ -52,10 +52,10 @@
 		return 0
 	return -CONSTRUCTION_RUIN_SEASONS
 
-// Turns the plain damage of a service into what this building takes now. A
-// service that would pass a band boundary stops on it and keeps the rest as
-// debt, and a second boundary waits for the next season step, so a backlog
-// after a long absence still gives both warnings before anything falls.
+/// Turns the plain damage of a service into what this building takes now. A
+/// service that would pass a band boundary stops on it and keeps the rest as
+/// debt, and a second boundary waits for the next season step, so a backlog
+/// after a long absence still gives both warnings before anything falls.
 /obj/proc/seasonal_construction_paced(damage)
 	var/lifetime = seasonal_construction_lifetime()
 	var/design = seasonal_construction_design_health()
@@ -81,7 +81,7 @@
 /obj/covers/seasonal_construction_ruined()
 	return wall && health <= 0 && seasonal_construction_lifetime() > 0
 
-// A wall at the end of its life. TRUE while the ruin still stands.
+/// A wall at the end of its life. TRUE while the ruin still stands.
 /obj/covers/proc/seasonal_construction_ruin()
 	var/reserve = seasonal_construction_reserve()
 	if (isnull(reserve) || reserve <= 0.001 - CONSTRUCTION_RUIN_SEASONS)
@@ -95,8 +95,8 @@
 			R.collapse_check(TRUE)
 	return TRUE
 
-// Cracks follow health: half worn, three quarters worn, last year. Reuses
-// the wall crack overlays; a ruin keeps the deepest cracks and says so.
+/// Cracks follow health: half worn, three quarters worn, last year. Reuses
+/// the wall crack overlays; a ruin keeps the deepest cracks and says so.
 /obj/covers/proc/seasonal_construction_stage()
 	if (!wall || !seasonal_construction_lifetime())
 		return

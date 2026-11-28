@@ -157,10 +157,7 @@
 		release_rope_material()
 
 /obj/structure/hemp_dressing_bench/proc/release_rope_material()
-	var/turf/T = get_turf(src)
-	if (T)
-		for (var/obj/item/hemp_rope_bundle/B in contents)
-			B.forceMove(T)
+	rope_release_material(src, /obj/item/hemp_rope_bundle)
 
 /obj/structure/hemp_dressing_bench/Destroy()
 	release_rope_material()
@@ -321,10 +318,7 @@
 		release_rope_material()
 
 /obj/structure/ropewalk/proc/release_rope_material()
-	var/turf/T = get_turf(src)
-	if (T)
-		for (var/obj/item/laid_rope_work/B in contents)
-			B.forceMove(T)
+	rope_release_material(src, /obj/item/laid_rope_work)
 
 /obj/structure/ropewalk/Destroy()
 	release_rope_material()
@@ -333,3 +327,11 @@
 /obj/structure/ropewalk/Del()
 	release_rope_material()
 	return ..()
+
+/proc/rope_release_material(obj/structure/station, batch_type)
+	var/turf/site = get_turf(station)
+	if (!site)
+		return
+	for (var/obj/item/batch in station.contents)
+		if (istype(batch, batch_type))
+			batch.forceMove(site)

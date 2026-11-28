@@ -1,4 +1,4 @@
-// Only local bounded files are read here. The optional bridge owns HTTP/model work.
+/// Only local bounded files are read here. The optional bridge owns HTTP/model work.
 var/global/datum/player_help_service/player_help_service = new
 
 /client
@@ -10,15 +10,15 @@ var/global/datum/player_help_service/player_help_service = new
 	var/tmp/player_help_touched = 0
 	var/tmp/player_help_action_token
 	var/tmp/player_help_acknowledged = FALSE
-	// What the help window shows besides the remembered turns.
+	/// What the help window shows besides the remembered turns.
 	var/tmp/player_help_pending // the question waiting for its answer
 	var/tmp/player_help_notice // one refusal or failure, shown once
 	var/tmp/player_help_draft // a refused question, put back in the box once
 	var/tmp/list/player_help_plain = list() // remembered turns whose answer is plain text
 	var/tmp/list/player_help_standalone // one exchange from a worker without follow-up context: shown, never sent
 
-// The window is the whole interface: the conversation, the question box and
-// every refusal. Nothing is asked through a separate dialog or answered in chat.
+/// The window is the whole interface: the conversation, the question box and
+/// every refusal. Nothing is asked through a separate dialog or answered in chat.
 /client/verb/ask_player_help()
 	set name = "Ask for help"
 	set category = "Help!"
@@ -57,7 +57,7 @@ var/global/datum/player_help_service/player_help_service = new
 	conversation_clients -= C
 	// A pending account reservation survives reset until response/timeout.
 
-// Login calls this even when a client briefly visits another body and returns.
+/// Login calls this even when a client briefly visits another body and returns.
 /datum/player_help_service/proc/bind_body(client/C, mob/body)
 	if (!C || C.player_help_body == body)
 		return
@@ -82,7 +82,7 @@ var/global/datum/player_help_service/player_help_service = new
 	bind_body(C, C.mob)
 	show_window(C)
 
-// Every change to the conversation redraws the window from the server's state.
+/// Every change to the conversation redraws the window from the server's state.
 /datum/player_help_service/proc/show_window(client/C)
 	if (!C || !(C in clients))
 		return
@@ -92,7 +92,7 @@ var/global/datum/player_help_service/player_help_service = new
 	C.player_help_notice = null
 	C.player_help_draft = null
 
-// A refusal or failure goes into the window, with the question back in the box.
+/// A refusal or failure goes into the window, with the question back in the box.
 /datum/player_help_service/proc/refuse(client/C, notice, question = null)
 	if (!C || !(C in clients))
 		return
@@ -146,7 +146,7 @@ var/global/datum/player_help_service/player_help_service = new
 	// a copied URL cannot select another account, client or conversation.
 	handle_action(usr ? usr.client : null, href_list)
 
-// Every refusal tells the player why, inside the window; a click that does nothing reads as broken.
+/// Every refusal tells the player why, inside the window; a click that does nothing reads as broken.
 /datum/player_help_service/proc/handle_action(client/C, list/href_list)
 	if (!C || !islist(href_list))
 		return
@@ -186,8 +186,8 @@ var/global/datum/player_help_service/player_help_service = new
 		bind_body(C, C.mob)
 	return C && (C in clients) && C.player_help_action_token && token == C.player_help_action_token
 
-// Account identity comes only from the authenticated client, never player input.
-// A per-server salt keeps account names out of the bridge and model payload.
+/// Account identity comes only from the authenticated client, never player input.
+/// A per-server salt keeps account names out of the bridge and model payload.
 /datum/player_help_service/proc/account_key(client/C)
 	if (!C || !C.ckey || IsGuestKey(C.ckey))
 		return null
@@ -207,8 +207,8 @@ var/global/datum/player_help_service/player_help_service = new
 		if (isnum(value) && value == round(value) && value >= 1 && value <= ceiling)
 			limits[key] = value
 
-// No sleeps or external calls between admission and reservation.
-// Return a slot number or private rejection text. Reconnects share account state.
+/// No sleeps or external calls between admission and reservation.
+/// Return a slot number or private rejection text. Reconnects share account state.
 /datum/player_help_service/proc/reserve(account)
 	if (!istext(account) || length(account) != 32)
 		return "Sign in to a BYOND account to ask for help. Guests cannot use it."
@@ -284,7 +284,7 @@ var/global/datum/player_help_service/player_help_service = new
 		heartbeat_time = world.time
 	return heartbeat_fresh()
 
-// poll() calls available() every half second, so this is current without reading a file.
+/// poll() calls available() every half second, so this is current without reading a file.
 /datum/player_help_service/proc/heartbeat_fresh()
 	return heartbeat_confirmed && world.time - heartbeat_time < 100
 
@@ -300,8 +300,8 @@ var/global/datum/player_help_service/player_help_service = new
 		return response
 	return null
 
-// Traverse only carried equipment and storage, never implants or other mobs.
-// At most 24 items, 64 inspected entries and two container levels per question.
+/// Traverse only carried equipment and storage, never implants or other mobs.
+/// At most 24 items, 64 inspected entries and two container levels per question.
 /datum/player_help_service/proc/inventory_context(mob/living/human/H)
 	var/list/slots = list("left hand" = H.l_hand, "right hand" = H.r_hand, "back" = H.back, "mask" = H.wear_mask, "suit" = H.wear_suit, "uniform" = H.w_uniform, "shoes" = H.shoes, "belt" = H.belt, "gloves" = H.gloves, "head" = H.head, "left ear" = H.l_ear, "right ear" = H.r_ear, "hip" = H.wear_id, "left pocket" = H.l_store, "right pocket" = H.r_store)
 	var/list/queue = list()
@@ -343,8 +343,8 @@ var/global/datum/player_help_service/player_help_service = new
 						queue += list(list("item" = child, "place" = copytext(html_decode("[I.name]"), 1, 81), "depth" = entry["depth"] + 1))
 	return list("items" = items, "truncated" = truncated)
 
-// Fixed server-controlled categories only; reported categories are invoked at
-// the corresponding direct victim message, never at a generic damage hook.
+/// Fixed server-controlled categories only; reported categories are invoked at
+/// the corresponding direct victim message, never at a generic damage hook.
 /datum/player_help_service/proc/record_observed_injury(client/C, mob/living/human/H, kind)
 	if (!C || !(C in clients) || !H || C.mob != H || H.client != C || H.stat != CONSCIOUS || H.sleeping > 0)
 		return
@@ -355,9 +355,9 @@ var/global/datum/player_help_service/player_help_service = new
 		return
 	retain_injury(C, H, list("kind" = kind, "time" = limit_time()))
 
-// Called only after the animal attack confirms injury. Awareness is captured
-// before damage: the same hit may knock the victim unconscious. Never retain
-// attacker references, renamed labels, account names or raw admin attack logs.
+/// Called only after the animal attack confirms injury. Awareness is captured
+/// before damage: the same hit may knock the victim unconscious. Never retain
+/// attacker references, renamed labels, account names or raw admin attack logs.
 /datum/player_help_service/proc/record_animal_injury(client/C, mob/living/human/H, mob/living/simple_animal/animal, limb, lost_limb)
 	if (!C || !(C in clients) || !H || C.mob != H || H.client != C || !animal)
 		return
@@ -399,7 +399,7 @@ var/global/datum/player_help_service/player_help_service = new
 		results += list(row)
 	return results
 
-// Fixed external body parts only, not a vars walk or internal organ diagnosis.
+/// Fixed external body parts only, not a vars walk or internal organ diagnosis.
 /datum/player_help_service/proc/body_damage_context(mob/living/human/H)
 	var/list/results = list()
 	for (var/part in injury_body_parts())
@@ -422,11 +422,11 @@ var/global/datum/player_help_service/player_help_service = new
 		results += list(row)
 	return results
 
-// Match the categories shown to the character by print_mood(), not raw mood.
+/// Match the categories shown to the character by print_mood(), not raw mood.
 /datum/player_help_service/proc/mood_category(value)
 	return isnum(value) ? capitalize(mood_tier_name(value)) : null
 
-// Read public map metadata directly; never accept player text as server state.
+/// Read public map metadata directly; never accept player text as server state.
 /datum/player_help_service/proc/game_context(mob/asking_player)
 	var/list/context = list("map" = "Unknown", "gamemode" = "Unknown")
 	if (map)
@@ -472,7 +472,7 @@ var/global/datum/player_help_service/player_help_service = new
 	show_window(C)
 	return TRUE
 
-// Server-owned queue boundary; no client/Topic-supplied account identifiers.
+/// Server-owned queue boundary; no client/Topic-supplied account identifiers.
 /datum/player_help_service/proc/enqueue(account, question, client/C, list/target_pair = null)
 	expire_conversations()
 	if (C)
@@ -585,8 +585,8 @@ var/global/datum/player_help_service/player_help_service = new
 		return response["answer_format"]
 	return null
 
-// Answer text as display markup. This is the only place model output becomes
-// HTML: plain answers are escaped whole, Markdown goes through markdown_answer().
+/// Answer text as display markup. This is the only place model output becomes
+/// HTML: plain answers are escaped whole, Markdown goes through markdown_answer().
 /datum/player_help_service/proc/answer_markup(answer, answer_format = "markdown-basic-v1")
 	if (!istext(answer) || length(answer) > 4000)
 		return "<p>AI gameplay help did not receive a usable response.</p>"
@@ -596,9 +596,9 @@ var/global/datum/player_help_service/player_help_service = new
 		return markdown_answer(answer)
 	return null
 
-// The whole window, drawn from the server's state for this client: the
-// conversation in order, the question still waiting, one notice and the question
-// box. Questions, notices and drafts are escaped; answers come from answer_markup().
+/// The whole window, drawn from the server's state for this client: the
+/// conversation in order, the question still waiting, one notice and the question
+/// box. Questions, notices and drafts are escaped; answers come from answer_markup().
 /datum/player_help_service/proc/render_window(client/C)
 	var/token = C.player_help_action_token
 	var/base = "?src=\ref[src];token=[token]"
@@ -740,8 +740,8 @@ if(slow){setTimeout(function(){slow.textContent='Still working. A long answer ca
 })();
 </script></body></html>"}
 
-// Bounded display subset of CommonMark 0.31.2, not an HTML trust boundary
-// delegated to the model. Only these routines generate answer markup.
+/// Bounded display subset of CommonMark 0.31.2, not an HTML trust boundary
+/// delegated to the model. Only these routines generate answer markup.
 /datum/player_help_service/proc/markdown_text(value)
 	return html_encode(value)
 
