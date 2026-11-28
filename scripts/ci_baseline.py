@@ -1710,7 +1710,7 @@ SUITES = {
             'code/modules/1713/stone_age_traps.dm', 'icons/obj/stone_age_traps.dmi')},
     # Stdlib-only: ship's draughts cost the hand recipes and weigh like the
     # ledger; every part a vehicle editor offers is described.
-    'ship_draught': {'files': ('tests/ship_draught/test_draught_sources.py', 'tests/ship_draught/test_design_checks.py'),
+    'ship_draught': {'files': ('tests/ship_draught/test_draught_sources.py', 'tests/ship_draught/test_design_checks.py', 'tests/ship_draught/test_sketches.py'),
         'paths': ('tests/ship_draught/',), 'shared_paths': (
             'code/modules/naval/ship_draught.dm', 'code/modules/naval/hull_load.dm',
             'code/modules/naval/ship_designer.dm', 'scripts/build_ship_designer_icons.py',
@@ -1720,7 +1720,7 @@ SUITES = {
             'config/crafting/material_recipes_global.txt', 'code/modules/1713/structures.dm',
             'code/modules/space/station_plan.dm', 'code/modules/space/station_plan_checks.dm',
             'code/modules/space/station_designer.dm', 'scripts/build_station_designer_icons.py',
-            'icons/station_designer/')},
+            'icons/station_designer/', 'code/modules/naval/design_sketches.dm')},
     # Stdlib-only: train sheets' stock cars cost their kits, every part is
     # described and the rail works is wired. The native probe is probe.dm.
     'train_draught': {'files': ('tests/train_draught/test_train_sheet.py', 'tests/train_draught/test_designer_pictures.py'),

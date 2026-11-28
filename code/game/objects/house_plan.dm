@@ -724,16 +724,21 @@
 /obj/item/ship_draught/proc/house_sheet_menu(mob/living/human/H, datum/house_plan/D)
 	var/pegged = peg_z && length(peg_set)
 	var/list/options = list("Draw on the sheet", pegged ? "Peg out the storey I stand on" : "Peg it out on the ground")
+	var/share = pegged ? peg_share_label(H, peg_set) : null
 	if (pegged)
 		options += "Pull up the pegs and forget the site"
+	if (share)
+		options += share
 	options += list(DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel")
 	var/text = D.summary_text()
 	if (pegged)
 		text += "<br>[house_pegs_text()]"
 	var/choice = WWinput(H, text, name, "Cancel", options)
-	if (QDELETED(src) || loc != H)
+	if (QDELETED(src) || !in_reach(H))
 		return
-	if (choice == "Draw on the sheet")
+	if (share && choice == share)
+		peg_share_toggle(H, peg_set)
+	else if (choice == "Draw on the sheet")
 		open_house_designer(H)
 	else if (choice == "Peg it out on the ground" || choice == "Peg out the storey I stand on")
 		var/datum/house_plan/now = house_plan()

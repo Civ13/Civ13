@@ -130,7 +130,7 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	return null
 
 /proc/ship_designer_can_draw(mob/living/human/H, obj/item/ship_draught/S)
-	return istype(H) && S && !QDELETED(S) && H.client && !H.incapacitated() && (S in H.get_contents()) && ship_designer_pen(H)
+	return istype(H) && S && !QDELETED(S) && H.client && !H.incapacitated() && (S.sketch_for(H) || ((S in H.get_contents()) && ship_designer_pen(H)))
 
 // Ready-made draughts to start from. Each one can be built as drawn (the
 // probe checks).
