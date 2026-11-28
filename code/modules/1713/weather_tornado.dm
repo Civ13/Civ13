@@ -280,15 +280,23 @@ var/global/weather_tornado_cooldown_until = 0
 /datum/weather_tornado/proc/announce(turf/centre, at)
 	if (centre)
 		if (!funnel)
-			funnel = image('icons/obj/magic_icon.dmi', centre, "gust")
+			// 128x192 art (tests/sprites/create_tornado.py): the foot of the
+			// funnel is the middle of the bottom tile, so centre it sideways.
+			funnel = image('icons/effects/tornado.dmi', centre, "forming")
+			funnel.pixel_x = -48
 			funnel.mouse_opacity = 0
 			funnel.plane = GAME_PLANE
 			funnel.layer = MOB_LAYER + 1
-			var/matrix/marker_scale = matrix()
-			marker_scale.Scale(2, 2)
-			funnel.transform = marker_scale
+			if (spin < 0)
+				// The art turns anticlockwise; mirror it for a clockwise funnel.
+				var/matrix/mirror = matrix()
+				mirror.Scale(-1, 1)
+				funnel.transform = mirror
 		else if (funnel.loc != centre)
 			funnel.loc = centre
+		var/look = at < landfall ? "forming" : "touchdown"
+		if (funnel.icon_state != look)
+			funnel.icon_state = look
 	for (var/client/C in clients)
 		var/mob/M = C.mob
 		var/turf/T = get_turf(M)
@@ -330,7 +338,8 @@ var/global/weather_tornado_cooldown_until = 0
 		weather_tornado_clear()
 		return
 	if (at < V.landfall)
-		V.announce(null, at)
+		// The rope funnel hangs over the landfall tile through the warning lead.
+		V.announce(locate(V.origin_x, V.origin_y, V.z), at)
 		return
 	var/turf/T = locate(round(V.x_at(at)), round(V.y_at(at)), V.z)
 	if (!weather_tornado_land(T) || V.parent_storm.strength_at(T.x, T.y) < WEATHER_BAND_STEADY)

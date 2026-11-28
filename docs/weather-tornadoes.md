@@ -36,8 +36,11 @@ thresholds; see [NOAA's tornado overview](https://www.noaa.gov/education/resourc
   and the air model keep reading the undisturbed grid. Under a live funnel,
   local wind includes rotating flow and inflow rather than merely becoming
   a stronger version of the background wind.
-- Once the funnel is on the ground, a local dust/gust marker reuses an
-  existing Civ13 asset. Strong gusts can push and knock down an exposed
+- During the warning lead a thin rope funnel hangs from the cloud base over
+  the landfall tile. Once it is on the ground it is a tall tapered column
+  with dust and debris circling its foot, drawn four tiles wide and six
+  tall (`icons/effects/tornado.dmi`, `tests/sprites/create_tornado.py`) and
+  shown to players within 18 tiles. Strong gusts can push and knock down an exposed
   character or displace small loose items by one tile. No forced teleports,
   projectiles or vehicle damage. Terrain collision still applies; water,
   open floors and shafts are not valid push destinations.
