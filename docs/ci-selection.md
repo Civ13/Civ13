@@ -315,8 +315,8 @@ in tenths of a second from Actions runs
 and [46166183090](https://github.com/Civ13/Civ13/actions/runs/46166183090).
 To refresh, use `duration_seconds` for passing suites in several joined
 `baseline.json` receipts, and round the median to the nearest tenth. Suites
-with no measurement or a median below one second use the light default;
-the hosted policy suite also uses that default because it reuses counts.
+with no measurement or a median below one second use the light default.
+The hosted policy suite uses its measured runtime because it executes in a shard.
 CI does not download timing history to make scheduling decisions.
 
 When it selects the forbidden-pattern suite, the baseline retains the actual
@@ -441,14 +441,15 @@ Changing this workflow still automatically selects its existing native PR job;
 this optimization does not authorize a new native run.
 
 
-### Reusing the selection policy verdict
+### Checking policy without holding up builds
 
-Selection still runs the full policy suite before publishing a usable plan.
-The hosted serial baseline and the shard that owns policy reuse those counts
-only from the successful selection job's own artifact. The verdict binds the
-exact clean head, workflow run and producing attempt, and policy test files.
-Missing, incomplete or mismatched evidence fails CI; it is not treated as a
-skip. A standalone baseline invocation without this receipt still runs policy.
+Admitted main CI runs check policy exactly once in the always-required offline
+baseline, alongside compilation and constructor checks. The aggregate requires
+the exact-head baseline receipt, including its policy result. If a local
+attestation or maintainer waiver skips the hosted baseline, the exact-head
+`attested-policy` job checks the policy suite instead and must pass before the
+aggregate accepts the local result. Other workflow callers and main invocations
+without an admitted baseline still check policy in selection.
 
 ### Native save/load constructor sweep
 
