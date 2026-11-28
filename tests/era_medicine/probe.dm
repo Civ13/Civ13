@@ -144,6 +144,8 @@ var/medicine_runtime_error = FALSE
 	medicine_check(findtext(stone, "Broken bones: Splint the limb"), "first aid names the injury and what to do")
 	medicine_check(findtext(stone, "washing the wound") && !findtext(stone, "rinsing with wine"), "stone-age first aid offers washing but not spirits")
 	medicine_check(!findtext(stone, "setting the bone"), "stone-age first aid leaves out bone setting")
+	var/pain = medicine_text(treatment_first_aid_lines(reader, list("pain")))
+	medicine_check(findtext(pain, "Pain and shock:") && findtext(pain, "willow bark") && !findtext(pain, "morphine"), "stone-age pain advice offers willow bark, not morphine")
 	map.ordinal_age = 1
 	var/classical = medicine_text(treatment_first_aid_lines(reader, list("fracture", "wound_infection")))
 	medicine_check(findtext(classical, "setting the bone") && findtext(classical, "rinsing with wine"), "313 B.C. first aid adds bone setting and spirits")

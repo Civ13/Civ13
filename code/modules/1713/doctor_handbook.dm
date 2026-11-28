@@ -220,6 +220,8 @@
 			var/oxyloss = victim.getOxyLoss()
 			var/toxloss = victim.getToxLoss()
 
+			if (C.halloss >= 40 || C.shock_stage >= 40)
+				first_aid |= "pain"
 			if (oxyloss > 10)
 				first_aid |= "breathing"
 			if (thirst_coeff < 0.4)

@@ -32,3 +32,18 @@
 
 #undef SICKROOM_CARE
 #undef SICKROOM_REACH
+
+// Surgical Theory: a surgeon who knows it ties off the vessels after a
+// surgical amputation, so the new stump does not bleed. Without it the stump
+// bleeds until it is bandaged, as before.
+/proc/tie_off_amputation(mob/user, mob/living/human/target, obj/item/organ/external/parent)
+	if (!parent || QDELETED(parent) || !medicine_can_supply(user, "surgical_theory"))
+		return FALSE
+	var/datum/wound/lost_limb/stump_wound = null
+	for (var/datum/wound/lost_limb/W in parent.wounds)
+		stump_wound = W // the newest one is last
+	if (!stump_wound)
+		return FALSE
+	stump_wound.clamped = TRUE
+	to_chat(user, SPAN_NOTICE("You tie off the vessels in the stump, so it will not bleed."))
+	return TRUE

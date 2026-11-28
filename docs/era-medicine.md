@@ -126,16 +126,22 @@ Built first (proposed numbers, open to Val's tuning):
 - Surface wound healing in bed is unchanged: its numbers are pinned by the
   bed-healing tests and need Val's call before they move.
 
+Then (phase 3b):
+
+- Pain and shock join the matrix: the handbook gives a first-aid line when a
+  patient is in heavy pain or shock (pain or shock stage 40 or more), listing
+  willow bark, spirits, aspirin and morphine as the reader can supply them.
+  Pain relief with overdose limits already existed (laudanum, opium,
+  morphine, willow), as did burn kits and wormwood tea for worms.
+- Safer amputation (Surgical Theory): a surgeon who knows it ties off the
+  stump of a surgical amputation, so it does not bleed (`tie_off_amputation()`).
+- Diagnosis by symptoms already works: the handbook names the illness and its
+  stage from what it sees and lists only what the reader can supply.
+
 Still to build:
 
 - Infirmary role: sanitation (washed bedding, cleaned floors).
-- Apothecary role: better burn dressings, parasite purges in measured doses,
-  pain relief (laudanum, willow) with overdose limits.
-- More capable surgery at Surgical Theory: setting compound fractures, safer
-  amputation with less blood loss.
-- Diagnosis by symptoms: the handbook names likely causes from signs and
-  points to what the reader can supply, so the choice follows the patient and
-  the stores.
+- Setting compound fractures at Surgical Theory.
 
 ## Phase 4 - 1873 and 1903: clean operating rooms and the lab
 
