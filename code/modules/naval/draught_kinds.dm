@@ -29,7 +29,7 @@ var/global/list/draught_kinds = draught_kinds_list()
 
 /proc/draught_kinds_list()
 	return list(
-		"SHIP" = list("name" = "ship", "title" = "Ship's draught", "max" = DESIGN_CODE_SHIP_MAX, "read" = /proc/ship_draught_from_code, "take" = "take", "open" = "open_designer", "window" = "ship_designer"),
+		"SHIP" = list("name" = "ship", "title" = "Ship sheet", "max" = DESIGN_CODE_SHIP_MAX, "read" = /proc/ship_draught_from_code, "take" = "take", "open" = "open_designer", "window" = "ship_designer"),
 		"SUB" = list("name" = "submarine", "title" = "Submarine sheet", "max" = DESIGN_CODE_SUB_MAX, "read" = /proc/sub_draught_from_code, "take" = "take_sub", "open" = "open_sub_designer", "window" = "sub_designer"),
 		"CAR" = list("name" = "vehicle", "title" = "Vehicle sheet", "max" = DESIGN_CODE_CAR_MAX, "read" = /proc/vehicle_draught_from_code, "take" = "take_vehicle", "open" = "open_vehicle_designer", "window" = "vehicle_designer"),
 		"AIR" = list("name" = "airship", "title" = "Airship sheet", "max" = DESIGN_CODE_AIR_MAX, "read" = /proc/air_draught_from_code, "take" = "take_air", "open" = "open_air_designer", "window" = "air_designer"),
@@ -60,7 +60,7 @@ var/global/list/draught_kinds = draught_kinds_list()
 	if (!K)
 		to_chat(H, SPAN_WARNING("There is nothing drawn on the sheet to export."))
 		return
-	design_code_show(H, "[K["title"]]: [plan_name]", draught_code, "Import it into any ship's draught to draw the same [K["name"]].")
+	design_code_show(H, "[K["title"]]: [plan_name]", draught_code, "Import it into any design sheet to draw the same [K["name"]].")
 
 // Imports a pasted code onto the sheet (any kind in draught_kinds). The code
 // is read by the same proc the designer window saves through, so an imported
