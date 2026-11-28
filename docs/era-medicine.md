@@ -145,10 +145,21 @@ Still to build:
 
 ## Phase 4 - 1873 and 1903: clean operating rooms and the lab
 
-- Clean operating rooms: surgery on a washed table in a cleaned room
-  (Germ Theory) carries much less wound infection.
+Built first (phase 4a, proposed numbers open to Val's tuning):
+
+- Clean operating rooms (Germ Theory): a surgeon who knows it, operating
+  indoors on a patient lying on an operating table, bed or table with no blood
+  on or next to it, passes on a quarter of the germs on their hands or gloves
+  (`clean_surgery.dm`, `surgery_germ_scale()`). Operating tables are not
+  craftable, so a clean bed or table counts too. Washing hands still matters.
+- Bedside thermometer: a filled thermometer used on a person on help intent
+  reads their body temperature and names a fever or chill. The matrix gives
+  the readings for fever in infected wounds and flu.
+
+Still to build:
+
 - Anesthesia (Anesthetic Surgery): no pain shock during surgery.
-- Bedside exams: a thermometer reading and pulse check in the handbook.
+- A pulse check in the handbook.
 - Lab confirmation widened: stool and stomach samples, so swallowed poison
   and worms can be confirmed too.
 - Better fluid support: IV saline as standard dehydration care.
