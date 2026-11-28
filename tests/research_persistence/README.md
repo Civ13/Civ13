@@ -19,6 +19,6 @@ Native: `python3 tests/research_persistence/run.py --byond-bin <pinned bin>`
 (source `byondsetup` first on Linux). It compiles the production
 `research_faction.dm`, the tree defines, the real `/datum/research_node` and the
 legacy age helpers from `_map_metadata.dm` with small stubs, runs DreamDaemon
-with `-safe` on port 0 and prints `PASS`. `--negative-control baseline`,
+with `-trusted` on port 0 and prints `PASS`. `--negative-control baseline`,
 `regression` or `specialist` each removes one fix and must report its failure.
 It does not load a real save or run the full game.

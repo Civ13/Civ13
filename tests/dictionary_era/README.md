@@ -26,7 +26,7 @@ python3 tests/dictionary_era/prepare.py --output <new dir> --write   # regenerat
 
 The fixture holds only the dictionary helpers, the production speech prefixes
 (`capitalize(sanitize())` for say, `sanitize()` for whisper) and `probe.dm`.
-It runs with `-safe` in its own directory, opens no game world and starts no
+It runs with `-trusted` in its own directory, opens no game world and starts no
 other process. It reports which engine it used. On Linux without
 `librust_g.so` that is the regex fallback, which the rust_g path must match
 exactly; the helper checks this at load before it uses rust_g.

@@ -18,7 +18,7 @@ Offline: `python3 -m unittest discover -s tests/faction_membership -v`.
 
 Native: `python3 tests/faction_membership/run.py --byond-bin <pinned bin>`
 (source `byondsetup` first on Linux). It compiles the production helpers with
-small stubs, runs DreamDaemon with `-safe` on port 0 and prints `PASS`.
+small stubs, runs DreamDaemon with `-trusted` on port 0 and prints `PASS`.
 `--negative-control cooldown`, `privileges`, `leader_flag` or `switch` each
 removes one rule and must report its failure. It does not run the full game
 or a save/load.

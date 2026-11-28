@@ -151,7 +151,7 @@ def run(output):
                            capture_output=True, text=True)
     if '- 0 errors' not in build.stdout:
         raise SystemExit(build.stdout + build.stderr)
-    subprocess.run(['DreamDaemon', 'fixture.dmb', '-safe', '-close', '-invisible'], cwd=output,
+    subprocess.run(['DreamDaemon', 'fixture.dmb', '-trusted', '-close', '-invisible'], cwd=output,
                    capture_output=True, text=True, timeout=600)
     result = json.loads((output / 'results.json').read_text(encoding='utf-8'))
     records = corpus_lines()
