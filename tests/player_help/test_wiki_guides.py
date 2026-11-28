@@ -140,7 +140,7 @@ class WikiGuideTests(unittest.TestCase):
                 self.assertIn(expected, self.prompt(corpus, status, question))
 
     def test_current_revision_changed_topics_reach_injected_transport(self):
-        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '4b75fcd2c4dba2fd6ee16e061f4459851364f45f')
+        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '7050020bcefc014620c70f8ff6cdfe47993fcfdb')
         cases = {
             'Chemistry': ('65dc1c21ac2f90de29fbd4f8e6e387336ad03d5fe0d6fcd90d6bd6f96e721da0',
                           'chemistry reaction bench',
@@ -150,11 +150,11 @@ class WikiGuideTests(unittest.TestCase):
                         'medical severe illness treatment penicillin',
                         'Continuous appropriate treatment pauses deterioration and cures the illness after three minutes.',
                         'How do I treat severe illness?'),
-            'Construction': ('c5c34f60aa9001bb4803286f91b8bfc750e288c0ac13518c3ea9366b51352817',
+            'Construction': ('97dd8ec394eb9ba605af206a61cadb4b74e8867c99587b910eefdeedd98bf3d5',
                              'construction trench digging save',
                              'Partial trench digging and filling progress survives world saves, alongside trench layout and contents.',
                              'Does trench digging progress survive world saves?'),
-            'Trains': ('24ae81ef09bf210b45e49be2567908270d8006067a8d26342b6b012477de28a9',
+            'Trains': ('2deb4621f2ced2e94797a89df63f4243be03ddb1e6effb60ab992989ff827366',
                        'train trains railway track locomotive station switcher rails wagon',
                        'A split switcher moves the vehicle one tile sideways without changing its heading.',
                        'How does a train switcher work?'),
