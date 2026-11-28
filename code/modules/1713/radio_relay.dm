@@ -406,6 +406,12 @@ var/global/list/civ_relay_outbound_queue = list()
 	for (var/obj/structure/telecom/relay/R in here)
 		if (R.condition > best.condition)
 			best = R
+	// Radiotelex rides the reserved telex channel and prints instead of being heard.
+	if (freq == TELEX_RADIO_CHANNEL)
+		var/list/telex_peer = shard_group.peers[source]
+		var/printed = telex_receive_radio(here, envelope, telex_peer["name"])
+		civ_relay_log_line("IN", "telex [envelope["ckey"]] ([html_encode(copytext("[envelope["name"]]", 1, 65))], [source]) on [key] to [html_encode(copytext("[envelope["verb"]]", 1, 33))], printed at [printed] station\s")
+		return printed > 0
 	var/datum/remote_speaker/S = new
 	S.real_name = html_encode(copytext("[envelope["name"]]", 1, 65))
 	S.name = S.real_name

@@ -107,6 +107,7 @@
 #include "code\__defines\sprint.dm"
 #include "code\__defines\storage_window.dm"
 #include "code\__defines\tdm.dm"
+#include "code\__defines\telex.dm"
 #include "code\__defines\visibility.dm"
 #include "code\_globalvars\configuration.dm"
 #include "code\_helpers\_logging.dm"

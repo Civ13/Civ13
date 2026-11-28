@@ -15,6 +15,8 @@
 #define TELEX_SEND_COOLDOWN (5 SECONDS)
 #define TELEX_PRINT_TIME (2 SECONDS)
 #define UTILITY_LINE_POLE_LIMIT 2000
+#define TELEX_OTHER_LAND "Another land (radiotelex)"
+#define CIV_TELEX_QUEUE_LIMIT 50
 
 // Every station of station_type within two tiles of a pole on the pole line
 // that origin is wired to (within two tiles of one of its poles). The walk is
@@ -210,17 +212,32 @@
 		to_chat(H, SPAN_WARNING("\The [src] has no power."))
 		return
 	var/list/stations = line_stations()
-	if (!stations.len)
+	var/list/relays = telex_line_relays()
+	if (!stations.len && !relays.len)
 		to_chat(H, SPAN_WARNING("No other named telex station answers on this line. Check that both machines stand within two tiles of a connected pole."))
 		return
-	var/list/choices = list("ALL STATIONS")
+	var/list/choices = list()
+	if (stations.len)
+		choices += "ALL STATIONS"
 	for (var/obj/structure/telex/T in stations)
 		if (!(T.station_name in choices))
 			choices += T.station_name
+	if (relays.len)
+		choices += TELEX_OTHER_LAND
 	choices += "Cancel"
 	var/destination = player_input(H, "Send to which station?", name, null, "anything", choices, FALSE)
 	if (!destination || destination == "Cancel" || !telex_operator_ready(H))
 		return
+	var/radio = destination == TELEX_OTHER_LAND
+	if (radio)
+		destination = player_input(H, "Station name in the other land (or ALL STATIONS). The radio relay sends it to every land whose relay shares its key.", name, "", "text", null, TRUE)
+		if (isnull(destination) || !telex_operator_ready(H))
+			return
+		destination = copytext(telex_code_text(destination), 1, TELEX_NAME_LIMIT + 1)
+		if (!length(destination))
+			return
+		if (destination == "ALL")
+			destination = "ALL STATIONS"
 	var/message = player_input(H, "Message (up to [TELEX_MESSAGE_LIMIT] characters: letters, digits and . , ? : ' - / ( ) = +):", name, "", "message", null, TRUE)
 	if (isnull(message) || !telex_operator_ready(H))
 		return
@@ -231,6 +248,14 @@
 	if (world.time < next_send || !telex_powered())
 		return
 	next_send = world.time + TELEX_SEND_COOLDOWN
+	playsound(loc, 'sound/machines/telegraph.ogg', 50)
+	if (radio)
+		var/list/via = telex_send_radio(H, destination, message)
+		if (via.len)
+			to_chat(H, SPAN_NOTICE("Sent by radiotelex through [jointext(via, ", ")]. Radio gives no answer-back."))
+		else
+			to_chat(H, SPAN_WARNING("No relay on this line is on the air and free to send. Check its power, antenna, key and repair."))
+		return
 	var/list/answers = list()
 	// Walk the line again: a pole or machine may have gone while the operator typed.
 	for (var/obj/structure/telex/T in line_stations())
@@ -238,12 +263,92 @@
 			continue
 		if (T.receive_telex(station_name, destination, message))
 			answers += T.station_name
-	playsound(loc, 'sound/machines/telegraph.ogg', 50)
 	log_game("Telex: [key_name(H)] at [station_name] ([x],[y],[z]) to [destination]: [message]")
 	if (answers.len)
 		to_chat(H, SPAN_NOTICE("Answer-back: [jointext(answers, ", ")]."))
 	else
 		to_chat(H, SPAN_WARNING("No answer-back. The station at [destination] has no power or its holder is full."))
+
+// -- radiotelex ---------------------------------------------------------------
+//
+// A long-range radio relay (radio_relay.dm) on the same pole line, or beside
+// the machine, carries telex to other lands. It rides the relay's ordinary
+// envelope on the reserved channel name TELEX_RADIO_CHANNEL, which no radio can
+// tune, so the transfer agent needs no change: the sending station travels as
+// the speaker name, the addressed station as the verb. Both relays must share
+// a key, be powered, have an antenna and be in repair, as for radio traffic.
+
+/proc/telex_relays_near(atom/origin)
+	var/list/relays = list()
+	for (var/obj/structure/telecom/relay/R in utility_line_stations(origin, /obj/structure/telecom/relay))
+		relays |= R
+	for (var/obj/structure/telecom/relay/R in range(1, origin))
+		relays |= R
+	return relays
+
+/obj/structure/telex/proc/telex_line_relays()
+	var/list/relays = list()
+	if (!transfer_bridge || !transfer_bridge.enabled())
+		return relays
+	for (var/obj/structure/telecom/relay/R in telex_relays_near(src))
+		if (R.on_air())
+			relays += R
+	return relays
+
+// Queues one envelope per distinct key. Returns the relay names it went through.
+/obj/structure/telex/proc/telex_send_radio(mob/living/human/H, destination, message)
+	var/list/via = list()
+	var/list/keys = list()
+	for (var/obj/structure/telecom/relay/R in telex_line_relays())
+		if ((R.network_key in keys) || !R.allow_send())
+			continue
+		keys += R.network_key
+		var/list/envelope = list(
+			"key" = R.network_key,
+			"frequency" = TELEX_RADIO_CHANNEL,
+			"name" = station_name,
+			"message" = R.garble(message),
+			"language" = "-",
+			"verb" = destination,
+			"relay" = copytext(R.name, 1, 33),
+			"condition" = R.condition,
+			"ckey" = H && H.ckey ? H.ckey : "-")
+		civ_relay_log_line("OUT", "telex [key_name(H)] at [station_name] to [destination] on [R.network_key] via [R.name]: \"[message]\"")
+		civ_relay_outbound_queue += list(envelope)
+		if (civ_relay_outbound_queue.len > CIV_TELEX_QUEUE_LIMIT)
+			civ_relay_outbound_queue.Cut(1, 2)
+		via += R.name
+	return via
+
+// An arrival on the telex channel, already checked by civ_relay_receive():
+// printed at every matching station on the pole lines of the relays here that
+// share its key, each machine once.
+/proc/telex_receive_radio(list/relays, list/envelope, region_name)
+	var/from_name = copytext(telex_code_text("[envelope["name"]]"), 1, TELEX_NAME_LIMIT + 1)
+	var/to_name = copytext(telex_code_text("[envelope["verb"]]"), 1, TELEX_NAME_LIMIT + 1)
+	if (to_name == "ALL")
+		to_name = "ALL STATIONS"
+	var/region = telex_code_text("[region_name]")
+	if (!length(from_name) || !length(to_name))
+		return 0
+	var/list/reached = list()
+	var/printed = 0
+	for (var/obj/structure/telecom/relay/relay in relays)
+		var/message = telex_code_text(relay.garble("[envelope["message"]]"))
+		if (!length(message))
+			continue
+		var/list/machines = utility_line_stations(relay, /obj/structure/telex)
+		for (var/obj/structure/telex/T in range(1, relay))
+			machines |= T
+		for (var/obj/structure/telex/T in machines)
+			if ((T in reached) || QDELETED(T) || !T.anchored || !length(T.station_name))
+				continue
+			if (to_name != "ALL STATIONS" && T.station_name != to_name)
+				continue
+			reached += T
+			if (T.receive_telex(length(region) ? "[from_name] ([region])" : from_name, to_name, message))
+				printed++
+	return printed
 
 // Returns TRUE when this machine printed or held the message.
 /obj/structure/telex/proc/receive_telex(from_name, to_name, message)
@@ -294,3 +399,5 @@
 #undef TELEX_SEND_COOLDOWN
 #undef TELEX_PRINT_TIME
 #undef UTILITY_LINE_POLE_LIMIT
+#undef TELEX_OTHER_LAND
+#undef CIV_TELEX_QUEUE_LIMIT
