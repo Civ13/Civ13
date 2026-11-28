@@ -115,10 +115,10 @@ var/movementMachine/movementMachine = null
 		movementMachine_clients -= C
 		do_movement_continued(M, started, C)
 
-// The client leaves the scan while its step runs. If it changes body or the
-// body is gone before the step ends (ghosting, a respawn, an admin swap), it
-// must still come back: a client left busy moves one tile per key press for
-// the rest of its connection.
+/// The client leaves the scan while its step runs. If it changes body or the
+/// body is gone before the step ends (ghosting, a respawn, an admin swap), it
+/// must still come back: a client left busy moves one tile per key press for
+/// the rest of its connection.
 /movementMachine/proc/release_movement_client(client/C)
 	if (C && !isDeleted(C))
 		C.movement_busy = FALSE

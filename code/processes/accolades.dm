@@ -1,5 +1,5 @@
-// Counts one minute of play for every played character and checks the
-// accolades that come from time (code/modules/accolades/accolades.dm).
+/// Counts one minute of play for every played character and checks the
+/// accolades that come from time (code/modules/accolades/accolades.dm).
 /process/accolades/setup()
 	name = "accolades"
 	schedule_interval = (60 SECONDS)

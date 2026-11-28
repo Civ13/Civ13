@@ -1,8 +1,9 @@
+/// A role a player can spawn as: its title, faction, spawn point, starting equipment and limits on how many may take it.
 /datum/job
 
-	//The name of the job
+	///The name of the job
 	var/title = "generic job"
-	//English meaning of this job's title, if applicable
+	///English meaning of this job's title, if applicable
 	var/en_meaning = ""
 	var/faction = "None"				  // Players will be allowed to spawn in as jobs that are set to "Human"
 
@@ -44,12 +45,12 @@
 	H.real_name = H.name
 	return FALSE
 
-// Set every stat in job_stats, in the order listed (setStat() adds its own randomness).
+/// Set every stat in job_stats, in the order listed (setStat() adds its own randomness).
 /datum/job/proc/apply_job_stats(var/mob/living/human/H)
 	for (var/stat in job_stats)
 		H.setStat(stat, job_stats[stat])
 
-// Equip every item in job_loadout, in the order listed.
+/// Equip every item in job_loadout, in the order listed.
 /datum/job/proc/equip_loadout(var/mob/living/human/H)
 	for (var/item_type in job_loadout)
 		H.equip_to_slot_or_del(new item_type(H), job_loadout[item_type])

@@ -48,16 +48,16 @@ var/building_compiled_maxz = 0
 		return world_z_budget.finish(reservation, world.maxz == target_z)
 	return world.maxz == target_z
 
-// Unlike broken_floor, empty building sky has no global rendering registry or
-// sleeping constructor per cell. Only entrants need to inspect the level below.
+/// Unlike broken_floor, empty building sky has no global rendering registry or
+/// sleeping constructor per cell. Only entrants need to inspect the level below.
 /turf/sky/building
 	name = "open air"
 	desc = "There is no floor here."
 
-// An empty cell of a plane under allocation needs no registry, render or
-// lighting work: it is not in the turf registry that the daylight sweep walks,
-// keeps its compiled defaults (so the level saves sparsely) and runs the full
-// constructor only when something replaces it.
+/// An empty cell of a plane under allocation needs no registry, render or
+/// lighting work: it is not in the turf registry that the daylight sweep walks,
+/// keeps its compiled defaults (so the level saves sparsely) and runs the full
+/// constructor only when something replaces it.
 /turf/sky/building/New()
 	if (building_allocating_z && z == building_allocating_z)
 		return
@@ -130,8 +130,8 @@ var/building_compiled_maxz = 0
 /obj/covers/vault/building_support_tier()
 	return health > 0 && !gc_destroyed && !gcDestroyed ? 6 : 0
 
-// A concrete wall is cast from cement bricks. Its material reads "Stone" for
-// slits and salvage, but it carries what a concrete pillar carries.
+/// A concrete wall is cast from cement bricks. Its material reads "Stone" for
+/// slits and salvage, but it carries what a concrete pillar carries.
 /obj/covers/cement_wall/building_support_tier()
 	if (!wall || incomplete || health <= 0 || gc_destroyed || gcDestroyed)
 		return 0
@@ -158,7 +158,7 @@ var/building_compiled_maxz = 0
 /obj/roof/persistence_runtime_var(key)
 	return key == "roof_overlay" || key == "sagging" || ..()
 
-// Building levels stack over the surface; an added underground level is never one.
+/// Building levels stack over the surface; an added underground level is never one.
 /proc/building_upper_z(z)
 	return underground_added(z) ? 0 : multiz_level_above(z)
 
@@ -176,12 +176,12 @@ var/building_compiled_maxz = 0
 		if (R.building_pair_id == building_pair_id && R.building_floor_z == z && !R.gc_destroyed && !R.gcDestroyed)
 			return R
 
-// Soft ground carries this many storeys; taller buildings need a foundation.
+/// Soft ground carries this many storeys; taller buildings need a foundation.
 #define BUILDING_UNFOUNDED_STOREYS 2
-// Load that founded ground carries: more than any tier.
+/// Load that founded ground carries: more than any tier.
 #define BUILDING_GROUND_STRENGTH 1000
 
-// Rock, mapped masonry and built stone or metal floors are foundations.
+/// Rock, mapped masonry and built stone or metal floors are foundations.
 /turf/proc/building_foundation()
 	return FALSE
 
@@ -202,12 +202,12 @@ var/building_compiled_maxz = 0
 		return FALSE
 	return (lowertext(material) in list("stone", "steel", "iron", "concrete"))
 
-// A dirt road is packed soil, whatever its parent type is made of.
+/// A dirt road is packed soil, whatever its parent type is made of.
 /obj/covers/roads/dirt/building_foundation()
 	return FALSE
 
-// A ground-floor support is founded on rock or over a stone, brick, concrete
-// or metal floor. Derived from what stands there; nothing is saved for it.
+/// A ground-floor support is founded on rock or over a stone, brick, concrete
+/// or metal floor. Derived from what stands there; nothing is saved for it.
 /proc/building_founded(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -219,11 +219,11 @@ var/building_compiled_maxz = 0
 			return TRUE
 	return FALSE
 
-// Set only while building_design_error asks whether a foundation is all that
-// is missing; no proc sleeps while it is set.
+/// Set only while building_design_error asks whether a foundation is all that
+/// is missing; no proc sleeps while it is set.
 var/global/building_assume_founded = FALSE
 
-// Storeys the ground under a ground-floor support carries.
+/// Storeys the ground under a ground-floor support carries.
 /proc/building_ground_strength(atom/A)
 	return building_assume_founded || building_founded(A) ? BUILDING_GROUND_STRENGTH : BUILDING_UNFOUNDED_STOREYS
 
@@ -241,7 +241,7 @@ var/global/building_assume_founded = FALSE
 			return "fifth"
 	return "[h]th"
 
-// How far a support holds a slab: pillars reach further than walls.
+/// How far a support holds a slab: pillars reach further than walls.
 /proc/building_support_reach(atom/A)
 	if (istype(A, /obj/structure/roof_support))
 		return 3
@@ -256,8 +256,8 @@ var/global/building_assume_founded = FALSE
 		return 1
 	return 0
 
-// What support A stands on: list(storey, strength). Ground is storey 0 and
-// carries anything when founded; an upper floor passes on what holds it.
+/// What support A stands on: list(storey, strength). Ground is storey 0 and
+/// carries anything when founded; an upper floor passes on what holds it.
 /proc/building_support_base(atom/A, list/memo, depth = 0)
 	var/turf/U = get_turf(A)
 	if (!U)
@@ -274,12 +274,12 @@ var/global/building_assume_founded = FALSE
 				return info
 	return null
 
-// The storey a roof on T is and the storeys its strongest support chain
-// carries: list(storey, strength), or null when nothing holds it. Every
-// elevated support must lead through a paired slab to real ground, and a chain
-// is as strong as its weakest support. memo keeps each roof tile's answer for
-// one check, so supports shared between tiles are resolved once and the work
-// grows with the size of the building, not exponentially with its height.
+/// The storey a roof on T is and the storeys its strongest support chain
+/// carries: list(storey, strength), or null when nothing holds it. Every
+/// elevated support must lead through a paired slab to real ground, and a chain
+/// is as strong as its weakest support. memo keeps each roof tile's answer for
+/// one check, so supports shared between tiles are resolved once and the work
+/// grows with the size of the building, not exponentially with its height.
 /proc/building_slab_info(turf/T, list/memo, depth = 0)
 	if (!T || depth > BUILDING_EXTRA_LEVELS)
 		return null
@@ -306,7 +306,7 @@ var/global/building_assume_founded = FALSE
 		memo[T] = best
 	return best
 
-// -1 is unsupported air. Natural/mapped solid ground is a foundation.
+/// -1 is unsupported air. Natural/mapped solid ground is a foundation.
 /proc/building_floor_height(turf/T, depth = 0, required_height = 0)
 	if (!T || depth > BUILDING_EXTRA_LEVELS)
 		return -1
@@ -322,17 +322,17 @@ var/global/building_assume_founded = FALSE
 				return h
 	return -1
 
-// The storey of a roof on T, or 0 when nothing holds it (or nothing that
-// carries required_height storeys).
+/// The storey of a roof on T, or 0 when nothing holds it (or nothing that
+/// carries required_height storeys).
 /proc/building_supported_height(turf/T, depth = 0, required_height = 0)
 	var/list/info = building_slab_info(T, list(), depth)
 	if (!info || info[2] < required_height)
 		return 0
 	return info[1]
 
-// A support on an upper floor carries storey h only over supports that carry
-// it too: walk down, one storey at a time, looking within a tile of the column
-// for a wall or pillar of that strength, founded where it meets the ground.
+/// A support on an upper floor carries storey h only over supports that carry
+/// it too: walk down, one storey at a time, looking within a tile of the column
+/// for a wall or pillar of that strength, founded where it meets the ground.
 /proc/building_column_carries(atom/A, h)
 	var/turf/U = get_turf(A)
 	var/storeys = 0
@@ -362,10 +362,10 @@ var/global/building_assume_founded = FALSE
 		U = get_turf(carrier)
 	return TRUE
 
-// Why a new roof on T may not be built, or null. Standing roofs keep the plain
-// support rule (building_supported_height); new work must also be designed:
-// supports above supports and, from the second storey up, no slab hung from
-// one distant pillar.
+/// Why a new roof on T may not be built, or null. Standing roofs keep the plain
+/// support rule (building_supported_height); new work must also be designed:
+/// supports above supports and, from the second storey up, no slab hung from
+/// one distant pillar.
 /proc/building_design_error(turf/T)
 	var/list/memo = list()
 	var/list/info = building_slab_info(T, memo)
@@ -425,12 +425,12 @@ var/global/building_assume_founded = FALSE
 		return "The level above is in use for a moment. Try again in a few minutes."
 	return null
 
-// TRUE when the map lets its building levels grow above z.
+/// TRUE when the map lets its building levels grow above z.
 /proc/building_stack_room(z)
 	return map && map.building_levels && z >= building_base_maxz() && !underground_added(z) && building_levels_built() < map.building_levels
 
-// A roof adds the next level when it is on the top ground level, as before, or
-// on the highest building level of a map that permits more of them.
+/// A roof adds the next level when it is on the top ground level, as before, or
+/// on the highest building level of a map that permits more of them.
 /proc/building_grows_from(z)
 	if (building_upper_z(z))
 		return FALSE
@@ -438,8 +438,8 @@ var/global/building_assume_founded = FALSE
 	// level or the highest building level.
 	return z == multiz_top_z() || (z > building_base_maxz() && !underground_added(z) && building_stack_room(z))
 
-// Why a roof on T would get no walkable floor above it, or null when it will.
-// Shown before and after building so players know where their building stops.
+/// Why a roof on T would get no walkable floor above it, or null when it will.
+/// Shown before and after building so players know where their building stops.
 /proc/building_floor_above_error(turf/T)
 	if (!T)
 		return "There is no level above this spot."
@@ -516,8 +516,8 @@ var/global/building_assume_founded = FALSE
 	building_link(R, C)
 	return R
 
-// A plain upper floor matches the roof it stands on: a stone or concrete slab
-// does not burn from above.
+/// A plain upper floor matches the roof it stands on: a stone or concrete slab
+/// does not burn from above.
 /obj/covers/proc/building_take_upper_face(obj/roof/R)
 	name = "upper floor"
 	desc = "The walkable upper face of the ceiling below. Removing either face removes both."
@@ -578,8 +578,8 @@ var/global/building_assume_founded = FALSE
 			above.collapse_check()
 		building_recheck_storeys_above(T)
 
-// Both source files define covers lifecycle procedures. This common call is
-// placed in the final definition so paired cleanup cannot be shadowed.
+/// Both source files define covers lifecycle procedures. This common call is
+/// placed in the final definition so paired cleanup cannot be shadowed.
 /obj/covers/Del()
 	unregister_seasonal_construction()
 	building_remove_roof()
@@ -590,9 +590,9 @@ var/global/building_assume_founded = FALSE
 	building_remove_floor()
 	return ..()
 
-// Storeys above rest on the supports below them (building_slab_info recurses
-// down), so losing a wall, pillar, door, brace or foundation floor must also
-// recheck the roofs over it on every building level above, not just its own.
+/// Storeys above rest on the supports below them (building_slab_info recurses
+/// down), so losing a wall, pillar, door, brace or foundation floor must also
+/// recheck the roofs over it on every building level above, not just its own.
 /proc/building_recheck_storeys_above(atom/A, radius = 3)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -609,23 +609,23 @@ var/global/building_assume_founded = FALSE
 			.++
 		z = building_upper_z(z)
 
-// TRUE when removing this floor or roof opens a hole through a storey.
+/// TRUE when removing this floor or roof opens a hole through a storey.
 /obj/covers/proc/building_slab_face()
 	return building_pair_id && building_roof()
 
 /obj/roof/proc/building_slab_face()
 	return building_pair_id && building_floor()
 
-// Ask before taking up a storey floor or the roof under one; FALSE stops.
+/// Ask before taking up a storey floor or the roof under one; FALSE stops.
 /proc/building_slab_removal_confirmed(mob/user, atom/A)
 	if (!user || !A)
 		return FALSE
 	var/question = istype(A, /obj/roof) ? "The floor of the storey above rests on \the [A]. Removing it removes that floor too, and anything on it falls. Remove it?" : "\The [A] is the ceiling of the room below. Removing it removes that ceiling too, and anything on this tile falls. Remove it?"
 	return WWinput(user, question, "Remove storey floor", "Stop", list("Remove", "Stop")) == "Remove"
 
-// Whatever was built on a floor that is gone falls: walls (and the floors'
-// other fixed covers), the pillars and doors that held roofs up, and fittings
-// such as railings (falls_with_floor).
+/// Whatever was built on a floor that is gone falls: walls (and the floors'
+/// other fixed covers), the pillars and doors that held roofs up, and fittings
+/// such as railings (falls_with_floor).
 /proc/building_floor_lost(turf/T)
 	for (var/obj/covers/C in T)
 		if (QDELETED(C) || !C.wall)

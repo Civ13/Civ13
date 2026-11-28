@@ -23,7 +23,7 @@
 	var/a = arccos(x / sqrt(x*x + y*y))
 	return y >= 0 ? a : -a
 
-// Greatest Common Divisor: Euclid's algorithm.
+/// Greatest Common Divisor: Euclid's algorithm.
 /proc/Gcd(a, b)
 	while (TRUE)
 		if (!b) return a

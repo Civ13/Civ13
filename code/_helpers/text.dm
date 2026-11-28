@@ -26,7 +26,7 @@
  * Text sanitization
  */
 
-//Used for preprocessing entered text
+///Used for preprocessing entered text
 /proc/sanitize(var/input, var/max_length = MAX_MESSAGE_LEN, var/encode = TRUE, var/trim = TRUE, var/extra = TRUE)
 	if (!input)
 		return
@@ -61,7 +61,7 @@
 /proc/sanitizeSafe(var/input, var/max_length = MAX_MESSAGE_LEN, var/encode = TRUE, var/trim = TRUE, var/extra = TRUE)
 	return sanitize(replace_characters(input, list(">"=" ","<"=" ", "\""="'")), max_length, encode, trim, extra)
 
-//Filters out undesirable characters from names
+///Filters out undesirable characters from names
 /proc/sanitizeName(var/input, var/max_length = MAX_NAME_LEN, var/allow_numbers = FALSE)
 	if (!input || length(input) > max_length)
 		return //Rejects the input if it is null or if it is longer then the max length allowed
@@ -125,7 +125,7 @@
 
 	return output
 
-//Returns null if there is any bad text in the string
+///Returns null if there is any bad text in the string
 /proc/reject_bad_text(var/text, var/max_length=512)
 	if (length(text) > max_length)	return			//message too long
 	var/non_whitespace = FALSE
@@ -139,7 +139,7 @@
 	if (non_whitespace)		return text		//only accepts the text if it has some non-spaces
 
 
-//Old variant. Haven't dared to replace in some places.
+///Old variant. Haven't dared to replace in some places.
 /proc/sanitize_old(var/t,var/list/repl_chars = list("\n"="#","\t"="#"))
 	return html_encode(replace_characters(t,repl_chars))
 
@@ -147,17 +147,17 @@
  * Text searches
  */
 
-//Checks the beginning of a string for a specified sub-string
-//Returns the position of the substring or FALSE if it was not found
+///Checks the beginning of a string for a specified sub-string
+///Returns the position of the substring or FALSE if it was not found
 /proc/dd_hasprefix(text, prefix)
 	var/start = TRUE
 	var/end = length(prefix) + 1
 	return findtext(text, prefix, start, end)
 
-//Checks the beginning of a string for a specified sub-string. This proc is case sensitive
-//Returns the position of the substring or FALSE if it was not found
-//Checks the end of a string for a specified substring.
-//Returns the position of the substring or FALSE if it was not found
+///Checks the beginning of a string for a specified sub-string. This proc is case sensitive
+///Returns the position of the substring or FALSE if it was not found
+///Checks the end of a string for a specified substring.
+///Returns the position of the substring or FALSE if it was not found
 /proc/dd_hassuffix(text, suffix)
 	var/start = length(text) - length(suffix)
 	if (start)
@@ -180,31 +180,31 @@
 		repl_chars[val] = ""
 	return replace_characters(t, repl_chars)
 
-//Adds 'u' number of zeros ahead of the text 't'
+///Adds 'u' number of zeros ahead of the text 't'
 /proc/add_zero(t, u)
 	while (length(t) < u)
 		t = "0[t]"
 	return t
 
-//Returns a string with reserved characters and spaces before the first letter removed
+///Returns a string with reserved characters and spaces before the first letter removed
 /proc/trim_left(text)
 	for (var/i = TRUE to length(text))
 		if (text2ascii(text, i) > 32)
 			return copytext(text, i)
 	return ""
 
-//Returns a string with reserved characters and spaces after the last letter removed
+///Returns a string with reserved characters and spaces after the last letter removed
 /proc/trim_right(text)
 	for (var/i = length(text), i > 0, i--)
 		if (text2ascii(text, i) > 32)
 			return copytext(text, TRUE, i + 1)
 	return ""
 
-//Returns a string with reserved characters and spaces before the first word and after the last word removed.
+///Returns a string with reserved characters and spaces before the first word and after the last word removed.
 /proc/trim(text)
 	return trim_left(trim_right(text))
 
-//Returns a string with the first element of the string capitalized.
+///Returns a string with the first element of the string capitalized.
 /proc/capitalize(var/t as text)
 	return uppertext(copytext_char(t, TRUE, 2)) + copytext_char(t, 2)
 
@@ -254,8 +254,8 @@
 				return FALSE
 	return newtext
 
-//This proc returns the number of chars of the string that is the character
-//This is used for detective work to determine fingerprint completion.
+///This proc returns the number of chars of the string that is the character
+///This is used for detective work to determine fingerprint completion.
 /proc/stringpercent(var/text,character = "*")
 	if (!text || !character)
 		return FALSE
@@ -278,13 +278,13 @@
 		text = "less than a minute"
 	return text
 
-//alternative copytext() for encoded text, doesn't break html entities (&#34; and other)
+///alternative copytext() for encoded text, doesn't break html entities (&#34; and other)
 /proc/copytext_preserve_html(var/text, var/first, var/last)
 	return html_encode(copytext(html_decode(text), first, last))
 
-//For generating neat chat tag-images
-//The icon var could be local in the proc, but it's a waste of resources
-//	to always create it and then throw it out.
+///For generating neat chat tag-images
+///The icon var could be local in the proc, but it's a waste of resources
+///	to always create it and then throw it out.
 /var/icon/text_tag_icons = new('./icons/chattags.dmi')
 /proc/create_text_tag(var/tagname, var/tagdesc = tagname, var/client/C = null)
 	if (!(C && C.is_preference_enabled(/datum/client_preference/chat_tags)))
@@ -310,7 +310,7 @@
 /proc/strip_improper(var/text)
 	return replacetext(replacetext(text, "\proper", ""), "\improper", "")
 
-//HTML ENCODE/DECODE
+///HTML ENCODE/DECODE
 /proc/rhtml_encode(var/msg)
 	msg = replacetext(msg, "<", "&lt;")
 	msg = replacetext(msg, ">", "&gt;")

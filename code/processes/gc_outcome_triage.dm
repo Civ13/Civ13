@@ -43,8 +43,8 @@
 		result[ref_id] = list("type" = type_name ? type_name : "(type metadata unavailable)", "stamp_ds" = destroyed[ref_id])
 	return result
 
-// Bounded profile buckets with completed forced-delete calls, including overflow.
-// This preserves telemetry without restoring an unbounded type registry.
+/// Bounded profile buckets with completed forced-delete calls, including overflow.
+/// This preserves telemetry without restoring an unbounded type registry.
 /process/garbage/proc/triage_forced_type_buckets()
 	var/count = 0
 	for (var/type_name in deletion_profile)
@@ -53,8 +53,8 @@
 			count++
 	return count
 
-// The caller's existing timing wrapper still owns forced-delete costs.
-// An observed ordinary queue failure and a completed physical delete differ.
+/// The caller's existing timing wrapper still owns forced-delete costs.
+/// An observed ordinary queue failure and a completed physical delete differ.
 /process/garbage/proc/triage_force_delete(datum/A, kind)
 	var/type_name = "[A.type]"
 	var/ref_id = "\ref[A]"

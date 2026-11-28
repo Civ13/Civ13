@@ -1,5 +1,5 @@
-// Ground pollution: spreads queued emissions and decays polluted turfs in
-// bounded batches. See code/modules/ecology/pollution.dm.
+/// Ground pollution: spreads queued emissions and decays polluted turfs in
+/// bounded batches. See code/modules/ecology/pollution.dm.
 /process/pollution/setup()
 	name = "ground pollution"
 	schedule_interval = 10 SECONDS

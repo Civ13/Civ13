@@ -19,11 +19,11 @@
 #define DICTIONARY_NO_ERA "none"
 
 var/global/datum/speech_dictionary/speech_dictionary
-// The table the fallback regex is matching right now, for its callback.
+/// The table the fallback regex is matching right now, for its callback.
 var/global/datum/dictionary_table/dictionary_active_table
 
-// Parses config lines into rows of list(source, replacement, era or null).
-// Bad rows are logged with their line number and skipped.
+/// Parses config lines into rows of list(source, replacement, era or null).
+/// Bad rows are logged with their line number and skipped.
 /proc/parse_dictionary_lines(var/list/lines)
 	var/list/entries = list()
 	var/list/seen = list()
@@ -70,7 +70,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 			return FALSE
 	return TRUE
 
-// Escapes a source for the fallback regex; everything in it is literal.
+/// Escapes a source for the fallback regex; everything in it is literal.
 /proc/dictionary_regex_escape(var/text)
 	var/list/out = list()
 	for (var/position = 1, position <= length(text), position++)
@@ -94,7 +94,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 		return uppertext(replacement)
 	return uppertext(copytext(replacement, 1, 2)) + copytext(replacement, 2)
 
-// The rows that apply in one era (or with no map), ready for both engines.
+/// The rows that apply in one era (or with no map), ready for both engines.
 /datum/dictionary_table
 	var/key
 	var/list/sources = list() // html-encoded sources, as speech arrives
@@ -154,8 +154,8 @@ var/global/datum/dictionary_table/dictionary_active_table
 	if (try_rustg)
 		use_rustg = setup_rustg()
 
-// rust_g is optional. If it is missing, or disagrees with the regex on any
-// source, the regex keeps the dictionary working and that is logged once.
+/// rust_g is optional. If it is missing, or disagrees with the regex on any
+/// source, the regex keeps the dictionary working and that is logged once.
 /datum/speech_dictionary/proc/setup_rustg()
 	try
 		for (var/era in tables)
@@ -230,7 +230,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 	var/datum/dictionary_table/unrestricted = speech_dictionary.tables[DICTIONARY_NO_ERA]
 	world.log << "Dictionary: [dictionary_list.len] rows, [unrestricted.patterns.len] in every era, [speech_dictionary.use_rustg ? "rust_g" : "regex"] matching."
 
-// Reads the live research era; the displayed map.age can lag discoveries.
+/// Reads the live research era; the displayed map.age can lag discoveries.
 /proc/apply_dictionary_replacements(var/message)
 	if (!speech_dictionary)
 		return message

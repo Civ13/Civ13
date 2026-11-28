@@ -1,11 +1,11 @@
-// The underground levels once found (multiz/dug_underground.dm), shallowest
-// first: a cell there that opens forms the unformed rock around it.
+/// The underground levels once found (multiz/dug_underground.dm), shallowest
+/// first: a cell there that opens forms the unformed rock around it.
 var/global/list/underground_live_levels = list()
 
 /turf/proc/underground_opened()
 	return
 
-//Creates a new turf
+///Creates a new turf
 /turf/proc/ChangeTurf(var/path, var/tell_universe=1, var/force_lighting_update = FALSE, datum/durable_nomads_event/nomads_event = null)
 	if (!path)
 		return

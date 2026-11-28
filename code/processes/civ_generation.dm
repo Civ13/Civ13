@@ -1,4 +1,4 @@
-// At most 128 registered sources per second, independent of world dimensions.
+/// At most 128 registered sources per second, independent of world dimensions.
 /process/civ_generation/setup()
 	name = "civilian electrical generation"
 	schedule_interval = 1 SECOND

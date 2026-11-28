@@ -93,19 +93,19 @@
 			else if (blind_message)
 				M.show_message(blind_message, 2)
 
-// Returns an amount of power drawn from the object (-1 if it's not viable).
-// If drain_check is set it will not actually drain power, just return a value.
-// If surge is set, it will destroy/damage the recipient and not return any power.
-// Not sure where to define this, so it can sit here for the rest of time.
+/// Returns an amount of power drawn from the object (-1 if it's not viable).
+/// If drain_check is set it will not actually drain power, just return a value.
+/// If surge is set, it will destroy/damage the recipient and not return any power.
+/// Not sure where to define this, so it can sit here for the rest of time.
 /atom/proc/drain_power(var/drain_check,var/surge, var/amount = FALSE)
 	return -1
 
-// Show a message to all mobs and objects in earshot of this one
-// This would be for audible actions by the src mob
-// message is the message output to anyone who can hear.
-// self_message (optional) is what the src mob hears.
-// deaf_message (optional) is what deaf people will see.
-// hearing_distance (optional) is the range, how many tiles away the message can be heard.
+/// Show a message to all mobs and objects in earshot of this one
+/// This would be for audible actions by the src mob
+/// message is the message output to anyone who can hear.
+/// self_message (optional) is what the src mob hears.
+/// deaf_message (optional) is what deaf people will see.
+/// hearing_distance (optional) is the range, how many tiles away the message can be heard.
 /mob/audible_message(var/message, var/deaf_message, var/hearing_distance, var/self_message)
 
 	var/range = 7
@@ -213,7 +213,7 @@
 		else
 			A.examine(src)
 
-//mob verbs are faster than object verbs. See http://www.byond.com/forum/?post=1326139&page=2#comment8198716 for why this isn't atom/verb/examine()
+///mob verbs are faster than object verbs. See http://www.byond.com/forum/?post=1326139&page=2#comment8198716 for why this isn't atom/verb/examine()
 /mob/verb/examinate(atom/A as mob|obj|turf in view())
 	set name = "Examine"
 	set category = "IC"
@@ -699,14 +699,14 @@
 	for (var/mob/M in viewers())
 		M.see(message)
 
-// this CSS is terrible but its the only thing that works - Kachnov
+/// this CSS is terrible but its the only thing that works - Kachnov
 /mob/proc/stat_header(title)
 	return "<span style = 'font-size: 13px;'><small><b>[title]</b></small></span>"
 
-// Counts connected clients by where their mob is: lobby, alive in the world,
-// or anything else (ghosts, dead bodies). Every bucket comes from clients, so
-// the three numbers always add up to Players Online. Cached for the tick
-// because every connected client's Stat() asks for it.
+/// Counts connected clients by where their mob is: lobby, alive in the world,
+/// or anything else (ghosts, dead bodies). Every bucket comes from clients, so
+/// the three numbers always add up to Players Online. Cached for the tick
+/// because every connected client's Stat() asks for it.
 /proc/client_population_breakdown()
 	var/global/list/client_population_cache = null
 	var/global/client_population_cached_at = -1
@@ -870,7 +870,7 @@
 /mob/proc/cannot_stand()
 	return incapacitated(INCAPACITATION_DEFAULT & (~INCAPACITATION_RESTRAINED))
 
-//Updates canmove, lying and icons. Could perhaps do with a rename but I can't think of anything to describe it.
+///Updates canmove, lying and icons. Could perhaps do with a rename but I can't think of anything to describe it.
 /mob/proc/update_canmove()
 	if(cannot_stand() && using_object && istype(using_object, /obj/item/weapon/gun/projectile/automatic/stationary))
 		var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
@@ -1011,7 +1011,7 @@
 	return facedir(client.client_dir(SOUTH))
 
 
-//This might need a rename but it should replace the can this mob use things check
+///This might need a rename but it should replace the can this mob use things check
 /mob/proc/IsAdvancedToolUser()
 	return FALSE
 

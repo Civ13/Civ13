@@ -38,14 +38,14 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 
 	var/restarting_is_very_bad = FALSE
 
-	//station_explosion used to be a variable for every mob's hud. Which was a waste!
-	//Now we have a general cinematic centrally held within the gameticker....far more efficient!
+	///station_explosion used to be a variable for every mob's hud. Which was a waste!
+	///Now we have a general cinematic centrally held within the gameticker....far more efficient!
 	var/obj/screen/cinematic = null
 
 	//Plus it provides an easy way to make cinematics for other events. Just use this as a template :)
 
-// Cancellation lasts for this lobby, including callbacks that resume after a yield.
-// Start Now remains an explicit override; changing modes back is not a new timer.
+/// Cancellation lasts for this lobby, including callbacks that resume after a yield.
+/// Start Now remains an explicit override; changing modes back is not a new timer.
 /datum/controller/gameticker/proc/cancel_pregame_autostart()
 	pregame_autostart_cancelled = TRUE
 	if (!admin_started && current_state <= GAME_STATE_SETTING_UP)

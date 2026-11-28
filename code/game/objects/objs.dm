@@ -1,3 +1,6 @@
+/// A movable thing that is not a creature: items, structures, effects and map markers.
+///
+/// Carries size, throw and damage values and the hooks shared by [/obj/item] and [/obj/structure].
 /obj
 	//Used to store information about the contents of the object.
 	var/list/matter
@@ -48,8 +51,8 @@
 		arcane_ward_examine(user) // arcane_ward.dm
 	return distance == -1 || (get_dist(src, user) <= distance)
 
-// Shared touch admission for structures and stationary guns. Keep caller-specific
-// can_touch wrappers and the original rejection/feedback order.
+/// Shared touch admission for structures and stationary guns. Keep caller-specific
+/// can_touch wrappers and the original rejection/feedback order.
 /obj/proc/can_physically_interact(var/mob/user)
 	if (!user)
 		return FALSE
@@ -236,13 +239,13 @@
 /obj/proc/secondary_attack_self(mob/living/human/user)
 	return
 
-// Configured cadence in seconds, not wall time since the previous callback.
-// Legacy process signatures may take actors/items: never forward this argument.
+/// Configured cadence in seconds, not wall time since the previous callback.
+/// Legacy process signatures may take actors/items: never forward this argument.
 /obj/proc/process_interval(configured_seconds)
 	return process()
 
-// Preserve a probability calibrated per two-second legacy object callback.
-// Independent-event survival composes across configured intervals.
+/// Preserve a probability calibrated per two-second legacy object callback.
+/// Independent-event survival composes across configured intervals.
 /proc/object_interval_probability(percent, configured_seconds)
 	if (configured_seconds <= 0 || percent <= 0)
 		return 0

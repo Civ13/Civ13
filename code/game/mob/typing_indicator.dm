@@ -7,7 +7,7 @@
 // - it always clears, including when the owner dies or logs out mid-message;
 // - nothing about it is saved with the world.
 
-#define TYPING_INDICATOR_LIFETIME 30 * 10	//grace period after which typing indicator disappears regardless of text in chatbar
+#define TYPING_INDICATOR_LIFETIME 30 * 10	/// grace period after which typing indicator disappears regardless of text in chatbar
 
 mob/var/tmp/hud_typing = FALSE //set when typing in an input window instead of chatline
 mob/var/tmp/typing = null // null, "say" or "emote"
@@ -37,7 +37,7 @@ mob/var/tmp/image/typing_indicator
 	typing_indicator = null
 	typing = null
 
-// state: FALSE clears; TRUE or "say" shows the speech bubble; "emote" shows the emote bubble.
+/// state: FALSE clears; TRUE or "say" shows the speech bubble; "emote" shows the emote bubble.
 /mob/proc/set_typing_indicator(var/state)
 	if (!state)
 		clear_typing_indicator()
@@ -56,7 +56,7 @@ mob/var/tmp/image/typing_indicator
 	typing = kind
 	return kind
 
-// Called after anything that rebuilds a mob's overlays from scratch.
+/// Called after anything that rebuilds a mob's overlays from scratch.
 /mob/proc/reapply_typing_indicator()
 	if (!typing_indicator)
 		return

@@ -40,8 +40,8 @@
 
 	var/list/notes = list()
 
-	// IC knowledge, not account preferences or editable player notes.
-	// Null until first learning so the generic datum saver includes the list.
+	/// IC knowledge, not account preferences or editable player notes.
+	/// Null until first learning so the generic datum saver includes the list.
 	var/list/learned_discoveries
 
 	var/assigned_role
@@ -57,7 +57,7 @@
 	var/datum/faction/faction 			//associated faction
 	var/datum/changeling/changeling		//changeling holder
 
-	//put this here for easier tracking ingame
+	///put this here for easier tracking ingame
 	var/datum/money_account/initial_account
 
 
@@ -98,7 +98,7 @@
 		qdel_list(notes[title])
 		notes -= title
 
-// Reject whole overlong fields: truncating an observation could change its meaning.
+/// Reject whole overlong fields: truncating an observation could change its meaning.
 /datum/mind/proc/discovery_fields_valid(category, identity, context, label, observation)
 	if (!istext(category) || !length(category) || length(category) > 64 || !istext(identity) || !length(identity) || length(identity) > 256)
 		return FALSE
@@ -106,8 +106,8 @@
 		return FALSE
 	return TRUE
 
-// Call only after an actual observation. No hidden effects, truncation or eviction.
-// A rename is not new knowledge: keep the first label for this observation.
+/// Call only after an actual observation. No hidden effects, truncation or eviction.
+/// A rename is not new knowledge: keep the first label for this observation.
 /datum/mind/proc/learn_discovery(category, identity, context, label, observation)
 	if (!discovery_fields_valid(category, identity, context, label, observation))
 		return FALSE
@@ -259,8 +259,8 @@
 	return FALSE
 
 
-// check whether this mind's mob has been brigged for the given duration
-// have to call this periodically for the duration to work properly
+/// check whether this mind's mob has been brigged for the given duration
+/// have to call this periodically for the duration to work properly
 /datum/mind/proc/is_brigged(duration)
 	return FALSE
 
@@ -273,7 +273,7 @@
 //	special_verbs =   list()
 	has_been_rev =	FALSE
 
-//Antagonist role check
+///Antagonist role check
 /mob/living/proc/check_special_role(role)
 	if (mind)
 		if (!role)
