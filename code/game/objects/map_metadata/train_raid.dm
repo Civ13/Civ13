@@ -586,23 +586,23 @@ var/global/list/train_raid_loot_pads = list()
 
 ///////////////////////////////Structures//////////////////////////////////////////////
 
-// Reuse the rail sleeper art in a seamless north-to-south loop. The
-// rendered tile moves client-side; the map, track and collision do not.
+// The Hauler never moves on the map; the track passing under it does the
+// moving. Both states in train_raid_track.dmi are 16-frame loops that step
+// the ground 2px south per frame and wrap inside their own tile, one tile
+// every 0.2 seconds (TRAIN_RAID_HAULER_SPEED). The loop is in the icon, so
+// every tile shares one appearance and stays in step with no animate() or
+// process, and nothing slides out over a neighbouring tile.
+// Redraw with tests/sprites/create_train_raid_track.py.
 /obj/effect/train_raid_track_motion
 	name = "track passing below"
-	icon = 'icons/obj/vehicles/trains.dmi'
-	icon_state = "rails_background"
+	desc = "Sleepers and ballast rush past under the Hauler."
+	icon = 'icons/obj/train_raid_track.dmi'
+	icon_state = "track_motion"
 	plane = FLOOR_PLANE
 	layer = 2.1
 	mouse_opacity = 0
 	anchored = TRUE
 	should_save = FALSE
-
-/obj/effect/train_raid_track_motion/New()
-	..()
-	animate(src, pixel_y = -world.icon_size, time = 10 / TRAIN_RAID_HAULER_SPEED, loop = -1)
-	animate(pixel_y = 0, time = 0)
-
 
 // The off-bridge perimeter is open visually but cannot be walked through
 // or dismantled into a route around the speed interlock.
@@ -610,6 +610,13 @@ var/global/list/train_raid_loot_pads = list()
 	name = "gap between trains"
 	desc = "The track rushes past below. Cross at a boarding bridge."
 	opacity = FALSE
+
+// Show the open track bed instead of a wall face.
+/turf/wall/indestructable/train_raid_gap/set_wall_state(new_state)
+	overlays.Cut()
+	damage_overlay = FALSE
+	icon = 'icons/obj/train_raid_track.dmi'
+	icon_state = "ballast_motion"
 
 // A bridge tile between a shuttle boarding port and the platform. Retracted,
 // it is an impassable gap; extended, it is an ordinary walkway.

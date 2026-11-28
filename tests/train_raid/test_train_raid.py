@@ -15,6 +15,7 @@ from collections import deque
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import unittest
 
@@ -137,8 +138,23 @@ class TrainRaidMapTests(unittest.TestCase):
         backdrop = mode.split("/obj/effect/train_raid_track_motion\n", 1)[1].split("// A bridge tile", 1)[0]
         self.assertIn("mouse_opacity = 0", backdrop)
         self.assertIn("should_save = FALSE", backdrop)
-        self.assertIn("loop = -1", backdrop)
+        # The scroll is a looping icon state, not a per-object animation.
+        self.assertIn("icon_state = \"track_motion\"", backdrop)
+        self.assertIn("icon_state = \"ballast_motion\"", backdrop)
+        self.assertNotIn("animate(", backdrop)
         self.assertNotIn("process(", backdrop)
+
+    def test_track_sheet_loops_seamlessly_at_hauler_speed(self):
+        generator = ROOT / "tests/sprites/create_train_raid_track.py"
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow is needed to redraw the track sheet")
+        result = subprocess.run([sys.executable, str(generator), "--check"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        speed = int(re.search(r"#define TRAIN_RAID_HAULER_SPEED (\d+)", self.mode).group(1))
+        source = generator.read_text(encoding="utf-8")
+        self.assertIn(f"SPEED = {speed} ", source)
 
     def test_round_deadline_gates_recall_boarding_and_collapse(self):
         mode = self.mode

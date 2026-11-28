@@ -29,9 +29,12 @@ is the **line collapse**.
 ## Running alongside the Hauler
 
 The Hauler is a stationary 24 × 200 tile map train; it does not move walls,
-cargo, riders, or lighting. Existing rail-sleeper art scrolls south beside the
-train, making it look like the whole map is travelling north. The strips are
-visual only and do not use the rail network.
+cargo, riders, or lighting. A strip of track on each side of the hull, and
+the open gap around each shuttle, play a looping ballast-and-sleeper icon
+(`icons/obj/train_raid_track.dmi`, drawn by
+`tests/sprites/create_train_raid_track.py` from the existing rail art) that
+runs south at one tile per 0.2 seconds, making it look like the whole map is
+travelling north. The strips are visual only and do not use the rail network.
 
 A recalled shuttle accelerates toward the Hauler's 5 tiles/s. The helm
 shows its speed and arrival countdown; an onboard crew member can trim the
