@@ -217,7 +217,7 @@ def assert_workflow_contract(workflow):
     for fragment in (
         "    name: ${{ needs.changes.result == 'success' && needs.changes.outputs.gating && needs.changes.outputs.gating == '0' && 'CI informational aggregate' || 'CI required aggregate' }}\n",
         "    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch'))\n",
-        '    needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances, load-construction]\n',
+        '    needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances, load-construction]\n',
         '    runs-on: ubuntu-latest\n',
         '    timeout-minutes: 5\n',
         "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n        if: needs.changes.result == 'success'\n        timeout-minutes: 2\n        with:\n          ref: ${{ github.event.pull_request.head.sha || github.sha }}\n          fetch-depth: 1\n",
