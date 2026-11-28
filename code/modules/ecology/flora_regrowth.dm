@@ -3,7 +3,6 @@
 // Wild plants: a few ripe crops (grains, vegetables, herbs, fibre plants)
 // grow sparsely on suitable natural ground, following their biome and the
 // current season, away from settlements and out of every player's view.
-// Cave wheat and plump helmets grow on natural cave ground instead.
 // They do not grow or need water; harvest them like a farmed crop for produce
 // and seeds. Out of season they wither away a few at a time.
 //
@@ -106,13 +105,6 @@ var/global/list/regrowing_stump_list = list()
 		/obj/structure/farming/plant/sapodilla = 1,
 		/obj/structure/farming/plant/sapote = 1,
 		/obj/structure/farming/plant/sugarcane = 1,
-	)
-
-// These crops use natural caves, not merely a roof over a surface tile.
-/proc/wild_cave_plant_pool()
-	return list(
-		/obj/structure/farming/plant/cave_wheat = 1,
-		/obj/structure/farming/plant/plump_helmet = 1,
 	)
 
 /////// Wild plants
@@ -249,20 +241,12 @@ var/global/list/regrowing_stump_list = list()
 /proc/flora_ground(turf/T)
 	return ecology_ground(T) & (ECO_GRASS | ECO_DIRT | ECO_SAND)
 
-// Mapped caves and natural floors exposed by mining share the cave area.
-// Solid rock, debris, lava, constructed floors and ploughed plots are excluded.
-/proc/flora_cave_ground(turf/T)
-	if (ecology_ground(T) != ECO_DIRT)
-		return FALSE
-	var/area/A = get_area(T)
-	return istype(A, /area/caribbean/void/caves) && !A.no_air && A.has_gravity
-
+// The natural ground sample never visits added building levels.
 /datum/flora_regrowth/proc/sample_levels()
 	var/top = multiz_top_z()
-	var/list/caves = underground_levels()
 	var/list/levels = list()
 	for (var/z in multiz_column())
-		if (z <= top || (z in caves))
+		if (z <= top)
 			levels += z
 	return levels
 
@@ -285,7 +269,7 @@ var/global/list/regrowing_stump_list = list()
 	var/list/levels = sample_levels()
 	for (var/i = 1, i <= FLORA_HABITAT_SAMPLES && levels.len, i++)
 		var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), pick(levels))
-		if (flora_cave_ground(T) || (flora_ground(T) && ecology_outdoor_climate(T)))
+		if (flora_ground(T) && ecology_outdoor_climate(T))
 			hits++
 	habitat_tiles = round(world.maxx * world.maxy * levels.len * hits / FLORA_HABITAT_SAMPLES)
 	var/density = map ? map.wild_plant_density : 2.5
@@ -296,7 +280,7 @@ var/global/list/regrowing_stump_list = list()
 /datum/flora_regrowth/proc/plant_site_error(turf/T)
 	if (!flora_ground(T))
 		return "ground"
-	if (!ecology_outdoor_climate(T) && !flora_cave_ground(T))
+	if (!ecology_outdoor_climate(T))
 		return "habitat"
 	if (!istype(T, /turf/floor))
 		return "ground"
@@ -323,14 +307,13 @@ var/global/list/regrowing_stump_list = list()
 
 // Grows one wild plant suited to T, or returns null.
 /datum/flora_regrowth/proc/grow_plant(turf/T, list/counts)
-	var/cave = flora_cave_ground(T)
 	var/climate = ecology_outdoor_climate(T)
-	if (!cave && !climate)
+	if (!climate)
 		return null
-	var/list/pool = cave ? wild_cave_plant_pool() : wild_plant_pool()
+	var/list/pool = wild_plant_pool()
 	var/list/missing = list()
 	for (var/path in pool.Copy())
-		if (!cave && plant_fits(path, climate) == FALSE)
+		if (plant_fits(path, climate) == FALSE)
 			pool -= path
 			continue
 		if (counts && !counts[path])
@@ -342,7 +325,7 @@ var/global/list/regrowing_stump_list = list()
 		pool -= path
 		missing -= path
 		var/obj/structure/farming/plant/P = new path(T)
-		if (!cave && !plant_fits(path, climate, P))
+		if (!plant_fits(path, climate, P))
 			qdel(P)
 			continue
 		P.make_wild()
@@ -361,7 +344,7 @@ var/global/list/regrowing_stump_list = list()
 		remaining--
 		if (QDELETED(P) || !P.wild)
 			continue
-		if (istype(P, /obj/structure/farming/plant/cave_wheat) || istype(P, /obj/structure/farming/plant/plump_helmet) || (season in P.seasons))
+		if (season in P.seasons)
 			wild_plant_list += P
 			continue
 		var/turf/T = get_turf(P)

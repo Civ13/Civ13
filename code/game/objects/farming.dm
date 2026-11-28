@@ -25,30 +25,8 @@
 	seasons = list("WINTER", "SUMMER", "SPRING", "FALL", "Wet Season")
 	biomes = list("temperate", "sea", "tundra", "taiga", "jungle", "savanna")
 
-/obj/item/stack/farming/seeds/plump_helmet
-	name = "plump helmet spores"
-	desc = "Spores of a slow-growing, substantial edible cave fungus. Sow in ploughed soil."
-	plant = "plump_helmet"
-	icon = 'icons/farming/pocket_stronghold_plump_helmet.dmi'
-	icon_state = "plump_helmet-seeds"
-
 // Forage remains available in every biome for cave farms. Reject only sites
 // where inherited mushroom growth cannot advance, before planting pays resources.
-/obj/item/stack/farming/seeds/plump_helmet/planting_error(turf/T)
-	var/area/A = get_area(T)
-	if (!A)
-		return "Plump helmets need a plot in a suitable area."
-	if (A.location == 0)
-		return null
-	if (!(map.ID in list(MAP_NOMADS_CONTINENTAL, MAP_NOMADS_PANGEA, MAP_NOMADS_NEW_WORLD, MAP_NOMADS_MEDITERRANEAN, MAP_NOMADS_EUROPE, MAP_NOMADS_GAIA, MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_EUROPE, MAP_NOMADS_EARTH_MEDITERRANEAN, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA, MAP_NOMADS_EARTH_OCEANIA, MAP_NOMADS_EARTH_GREENLAND, MAP_NOMADS_EARTH_ANTARCTICA)))
-		return null
-	// Keep these lists aligned with the inherited mushroom crop, not forage seeds.
-	if (!(A.climate in list("temperate", "sea", "tundra", "taiga", "jungle", "savanna")))
-		return "Plump helmets cannot grow outdoors in this climate. Try an indoor or underground plot."
-	if (!(A.climate in list("jungle", "desert", "savanna")) && !(season in list("WINTER", "SUMMER", "SPRING", "FALL", "Wet Season")))
-		return "Plump helmets cannot grow outdoors in this season. Try an indoor or underground plot."
-	return null
-
 /obj/item/stack/farming/seeds/mushroompsy
 	name = "strange mushroom spores"
 	plant = "mushroompsy"
@@ -703,7 +681,8 @@
 		return "Turnips need a ploughed plot."
 	var/area/A = get_area(T)
 	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || (locate(/obj/roof) in T))
-		return "Turnips need an outdoor plot with open sky, not an underground farm."
+		if (!greenhouse_has_crop_light(T))
+			return "Turnips need an outdoor plot or a lit greenhouse."
 	return null
 
 /obj/structure/farming/plant/mushroom
@@ -717,24 +696,6 @@
 	max_water = 0
 
 // Explicit mushroom ancestry preserves existing indoor growth and water exemptions.
-/obj/structure/farming/plant/plump_helmet
-	parent_type = /obj/structure/farming/plant/mushroom
-	name = "plump helmet"
-	desc = "A slow-growing edible cave fungus. Needs ploughed soil, but no sunlight or watering."
-	plant = "plump_helmet"
-	icon = 'icons/farming/pocket_stronghold_plump_helmet.dmi'
-	icon_state = "plump_helmet-grow1"
-
-/obj/structure/farming/plant/plump_helmet/stageGrowth()
-	// Twice the food per bunch is paid for by slower growth and more soil consumption.
-	// The same probability applies while ripe, retaining eventual overmaturity.
-	if (prob(50))
-		return ..()
-
-/obj/structure/farming/plant/plump_helmet/examine(mob/user)
-	..(user)
-	to_chat(user, SPAN_NOTICE("Plump helmets grow slowly on ploughed soil indoors or underground without watering. Harvest with a knife and save some spores for replanting."))
-
 /obj/structure/farming/plant/mushroompsy
 	//yes it have equal icon... for fun and roleplay, enjoy
 	name = "Psilocybin mushrooms"

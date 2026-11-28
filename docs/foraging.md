@@ -18,9 +18,8 @@ It is on for Persistence worlds and off elsewhere unless a map opts in.
   active-hand changes and incapacity and prevents repeated actions. Revalidate
   connection, map policy, exact turf, habitat and persistence epoch on completion.
 - Open grass/dirt yield one stone or small wood piece; ordinary beach/desert sand
-  yield one stone (phase 4 widened this, see below). Natural cave soil offers
-  cave seeds only. Snow, farmland, water, roofs, dense or built sites and
-  other indoor sites are excluded.
+  yield one stone (phase 4 widened this, see below). Caves, snow, farmland,
+  water, roofs and dense or built sites are excluded.
 - A fixed 8x8 coordinate patch shares four units across all players and categories.
   A successful completion spends exactly one. No preview, bonus yield or individual
   player cache (phases 4 and 5 added farming practice and renewal). Traversing a boundary accesses
@@ -88,7 +87,6 @@ existing gathering path and still costs exactly one shared unit.
 | Stones | grass, dirt, beach, desert sand | any | 1 stone |
 | Sticks | grass, dirt | not desert | 1 small wood piece |
 | Wild seeds | grass, dirt | the crop's own biomes; not winter | 1 seed of a wild crop (wheat, oat, barley, rice, turnip, potato, beans, flax, tea, tree seeds, cotton, parsley, celery, chamomile, dandelion, mint, sunflower, rose) |
-| Wild seeds | natural cave dirt | any season | 1 cave wheat seed or plump helmet spore |
 | Mushrooms | grass, dirt | the mushroom crop's biomes; not winter or dry season | 1 bunch of edible mushrooms |
 
 Anything picks a category weighted 3:3:2:2 among those the tile offers. The seed

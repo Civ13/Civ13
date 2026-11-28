@@ -100,7 +100,7 @@ def expression(value, fields=()):
         if not isinstance(node, allowed):
             raise ValueError(f'Unsupported projected expression: {value}: {type(node).__name__}')
         if isinstance(node, ast.Call) and not (isinstance(node.func, ast.Name) and
-                node.func.id in {'istype', 'get_area', 'findtext', 'min', 'list', 'range', 'locate', 'prob', 'winter_crop_plot_error', 'get_turf'}):
+                node.func.id in {'istype', 'get_area', 'findtext', 'min', 'list', 'range', 'locate', 'prob', 'winter_crop_plot_error', 'get_turf', 'frost_plant_step', 'flood_plant_step', 'weather_look_at', 'weather_heat_at', 'greenhouse_has_crop_light'}):
             raise ValueError(f'Unsupported call in projection: {value}')
     return value
 
@@ -157,6 +157,10 @@ def compile_proc(body, signature, fields=()):
         output.append('    ' * depth + result)
     namespace = dict(
         istype=is_type,
+        frost_plant_step=lambda: False,
+        flood_plant_step=lambda: False,
+        weather_look_at=lambda crop: crop.loc.area.icon_state,
+        greenhouse_has_crop_light=lambda turf: getattr(turf, 'grow_light', False),
         get_area=lambda obj: getattr(obj, 'area', None),
         findtext=lambda text, sub: sub in text,
         list=lambda *items: items,
@@ -167,6 +171,7 @@ def compile_proc(body, signature, fields=()):
         AREA_OUTSIDE=1,
         map=State(heat_wave=False),
     )
+    namespace['weather_heat_at'] = lambda crop: namespace['map'].heat_wave
     exec(compile('\n'.join(output), '<production-crop-projection>', 'exec'), namespace)
     return namespace[signature.split('(')[0].split()[-1]], namespace
 
@@ -248,13 +253,13 @@ class WinterCrops(unittest.TestCase):
             self.assertEqual((mushroom.water, mushroom.death), (0, None))
 
     def test_omission_controls_detect_changed_production(self):
-        old = 'findtext(A.icon_state, "snow_storm") && !winter_hardy'
+        old = 'falling == "snow_storm" && !winter_hardy'
         self.assertEqual(FARM.count(old), 1)
-        tick, _ = water_proc(FARM.replace(old, 'findtext(A.icon_state, "snow_storm")'))
+        tick, _ = water_proc(FARM.replace(old, 'falling == "snow_storm"'))
         hardy = plant()
         tick(hardy)
         self.assertEqual(hardy.death, 'frozen', 'Removing hardiness must be detected')
-        tick, _ = water_proc(FARM.replace(old, 'findtext(A.icon_state, "snow_storm") && winter_hardy'))
+        tick, _ = water_proc(FARM.replace(old, 'falling == "snow_storm" && winter_hardy'))
         ordinary = plant(winter_hardy=False)
         tick(ordinary)
         self.assertIsNone(ordinary.death, 'Inverting hardiness must break ordinary-crop parity')
@@ -269,6 +274,8 @@ class WinterCrops(unittest.TestCase):
                      Turf(roof=True), Turf(area=None), Turf(area=State(location=0, is_void_area=False)),
                      Turf(area=State(location=1, is_void_area=True))]:
             self.assertIsNotNone(check(turf))
+        self.assertIsNone(check(Turf(roof=True, grow_light=True)))
+        self.assertIsNotNone(check(Turf(is_plowed=False, grow_light=True)))
         seed = block(FARM, '/obj/item/stack/farming/seeds/turnip/planting_error(turf/T)')
         self.assertIn('return winter_crop_plot_error(T)', seed)
         growth = block(FARM, '/obj/structure/farming/plant/turnip/stageGrowth()')
@@ -312,76 +319,19 @@ class WinterCrops(unittest.TestCase):
         self.assertIn('nutriment_amt = 2', food)
         self.assertIn('decay = 90*600', food)
 
-    def test_plump_helmet_inherits_real_mushroom_exemptions(self):
-        crop = block(FARM, '/obj/structure/farming/plant/plump_helmet')
-        self.assertIn('parent_type = /obj/structure/farming/plant/mushroom', crop)
-        self.assertNotIn('max_water =', crop)
+    def test_ordinary_mushrooms_keep_their_existing_indoor_exemption(self):
         self.assertIn('max_water = 0', block(FARM, '/obj/structure/farming/plant/mushroom'))
         tick, _ = water_proc()
-        helmet = plant(type='/obj/structure/farming/plant/plump_helmet',
-                       winter_hardy=False, water=0, max_water=0)
-        self.assertTrue(is_type(helmet, '/obj/structure/farming/plant/mushroom'))
-        tick(helmet)
-        self.assertEqual((helmet.water, helmet.death), (0, None))
+        mushroom = plant(type='/obj/structure/farming/plant/mushroom',
+                         winter_hardy=False, water=0, max_water=0)
+        tick(mushroom)
+        self.assertEqual((mushroom.water, mushroom.death), (0, None))
         growth = block(FARM, '/obj/structure/farming/plant/proc/growth()')
         self.assertIn('a.location == 0 && (istype(src, /obj/structure/farming/plant/mushroom)', growth)
-        self.assertIn('soil_nutrition_proc()', growth)
         self.assertIn('!istype(D, /turf/floor/dirt/ploughed)', growth)
 
-    def test_plump_spores_use_all_biomes_and_winter_default(self):
-        seed = block(FARM, '/obj/item/stack/farming/seeds/plump_helmet')
-        self.assertNotIn('biomes =', seed)
-        self.assertNotIn('seasons =', seed)
-        self.assertNotIn('parent_type =', seed)
-        base = block(FARM, '/obj/item/stack/farming/seeds')
-        biomes = re.search(r'var/list/biomes = list\(([^\n]+)\)', base)[1]
-        seasons = re.search(r'var/list/seasons = list\(([^\n]+)\)', base)[1]
-        self.assertEqual(set(re.findall(r'"([^"]+)"', biomes)),
-                         {'tundra', 'temperate', 'sea', 'desert', 'jungle', 'savanna', 'taiga', 'semiarid'})
-        self.assertIn('"WINTER"', seasons)
-        self.assertIn('"Dry Season"', seasons)
-        food = block(GROWN, '/obj/item/weapon/reagent_containers/food/snacks/grown/plump_helmet')
-        self.assertIn('nutriment_amt = 2', food)
-        self.assertIn('decay = 60*600', food)
-        # Shared harvest retires the crop, and shared planting debits one spore.
-        attack = block(FARM, '/obj/structure/farming/plant/attackby(obj/item/weapon/W as obj, mob/user as mob)')
-        self.assertRegex(attack, r'(?s)else if \(readyHarvest\(\)\).*?spawn_seeds\(bonus\).*?spawn_produce\(bonus\).*?qdel\(src\)')
-        self.assertNotIn('/obj/structure/farming/plant/plump_helmet/attackby', FARM)
-        self.assertIn('new seedpath(loc, harvest_skill_amount(2, bonus))', block(FARM, '/obj/structure/farming/plant/proc/spawn_seeds(bonus = 0)'))
-
-    def test_plump_half_rate_still_advances_ripe_crops(self):
-        body = block(FARM, '/obj/structure/farming/plant/plump_helmet/stageGrowth()')
-        meaningful = [line.split('//')[0].strip() for line in body.splitlines() if line.split('//')[0].strip()]
-        self.assertEqual(meaningful, ['if (prob(50))', 'return ..()'])
-        tick, ns = compile_proc(body, 'def helmet_tick(self):')
-        advance, base_ns = compile_proc(block(FARM, '/obj/structure/farming/plant/proc/stageGrowth()'),
-                                        'def advance(self):', ('stage', 'plant_nutrition'))
-        ns['parent'] = advance
-        chances = []
-        sequence = iter([False, True] * 10)
-        ns['prob'] = lambda chance: chances.append(chance) or next(sequence)
-        helmet = State(stage=1, plant_nutrition=100)
-        for _ in range(12):
-            tick(helmet)
-        self.assertEqual(helmet.stage, 7, 'Six successful growth trials reach harvest')
-        for _ in range(8):
-            tick(helmet)
-        self.assertEqual(helmet.stage, 11, 'Four further successes pass ripe stage 10')
-        self.assertEqual(chances, [50] * 20)
-        # This sequence is deterministic fixture input, not a bounded RNG-time claim.
-        ns['prob'] = lambda chance: False
-        for _ in range(100):
-            tick(helmet)
-        self.assertEqual(helmet.stage, 11)
-        growth = block(FARM, '/obj/structure/farming/plant/proc/growth()')
-        self.assertIn('if (vstatic || stage > readyStageMax)', growth)
-        self.assertIn('advance_stage_if_allowed(allow_stage)', growth)
-        self.assertIn('set_dead()', block(FARM, '/obj/structure/farming/plant/proc/advance_stage_if_allowed(allow_stage)'))
-
     def test_actual_dmis_have_every_referenced_state(self):
-        for crop in ('turnip', 'plump_helmet', 'cave_wheat'):
-            with self.subTest(crop=crop):
-                self.assert_dmi(crop)
+        self.assert_dmi('turnip')
 
     def test_png_checks_reject_corruption(self):
         data = bytearray((ROOT / 'icons/farming/pocket_stronghold_turnip.dmi').read_bytes())

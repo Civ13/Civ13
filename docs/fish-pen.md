@@ -11,7 +11,7 @@ Low-tech aquaculture for #3051. Code: `code/modules/1713/fish_pen.dm`.
 - **Stock**: use raw fish you caught (fishing pole, net, sharpened branch,
   fishing cage) on the pen. The first fish sets the species the pen yields.
   Salted fish cannot stock it. Up to 8 fish.
-- **Feed**: grain (wheat, cave wheat, oat, barley, rice) adds 2 feed, raw meat
+- **Feed**: grain (wheat, oat, barley, rice) adds 2 feed, raw meat
   3, and seeds 1 each (a stack is used up to the cap). Feed holds up to 20.
 - **Cycle**: every 5 minutes the fish eat one feed per two fish (rounded up).
   When they are fed and there are at least two, one more fish is born, up to 8.

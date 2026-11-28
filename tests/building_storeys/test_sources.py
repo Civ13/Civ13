@@ -157,7 +157,7 @@ class BuildingStoreyTests(unittest.TestCase):
         self.assertNotIn('rand(1, world.maxz)', flora)
         levels = body(flora, '/datum/flora_regrowth/proc/sample_levels()')
         self.assertIn('var/top = multiz_top_z()', levels)
-        self.assertIn('if (z <= top || (z in caves))', levels)
+        self.assertIn('if (z <= top)', levels)
         self.assertIn('habitat_tiles = round(world.maxx * world.maxy * levels.len * hits / FLORA_HABITAT_SAMPLES)', flora)
         spawning = read('code/modules/ecology/ecology_spawning.dm')
         self.assertNotIn('rand(1, world.maxz)', spawning)

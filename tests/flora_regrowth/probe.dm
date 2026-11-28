@@ -158,16 +158,9 @@ var/flora_runtime_error = FALSE
 /proc/flora_seed_coverage_checks()
 	var/turf/T = locate(8, 8, 1)
 	var/area/A = get_area(T)
-	var/turf/C = locate(9, 9, 1)
-	C = C.ChangeTurf(/turf/floor/dirt, FALSE, FALSE)
-	var/area/caribbean/void/caves/cave = new
-	cave.contents += C
 	var/datum/flora_regrowth/F = flora_new_worker()
-	flora_check(isnull(F.plant_site_error(C)), "natural cave soil admits wild plants")
-	var/list/surface = wild_plant_pool()
-	var/list/deep = wild_cave_plant_pool()
 	var/list/full = list()
-	for (var/path in (surface + deep))
+	for (var/path in wild_plant_pool())
 		full[path] = 1
 	for (var/seed_path in subtypesof(/obj/item/stack/farming/seeds))
 		var/obj/item/stack/farming/seeds/S = new seed_path(null)
@@ -176,7 +169,6 @@ var/flora_runtime_error = FALSE
 		if (S.plant == "tree")
 			flora_check(seed_path in foraging_finds(T, "seeds"), "tree seed has renewable foraging without a wild seedling")
 		else
-			var/underground = (plant_path in deep)
 			// Make this species the only one not already represented. Production
 			// selection still has to accept its real climate, season and habitat.
 			var/list/counts = full.Copy()
@@ -184,7 +176,7 @@ var/flora_runtime_error = FALSE
 			if (S.biomes.len)
 				A.climate = S.biomes[1]
 			season = SEASON_SUMMER
-			var/turf/site = underground ? C : T
+			var/turf/site = T
 			var/obj/structure/farming/plant/P = F.grow_plant(site, counts)
 			var/valid = P && P.type == plant_path && P.wild && P.readyHarvest()
 			flora_check(valid, "[S.plant] has a ripe wild source in its habitat")
@@ -204,11 +196,6 @@ var/flora_runtime_error = FALSE
 	flora_check(/obj/item/stack/farming/seeds/tea in foraging_finds(T, "seeds"), "tea can be foraged in jungle")
 	A.climate = "temperate"
 	flora_check(!(/obj/item/stack/farming/seeds/tea in foraging_finds(T, "seeds")) && (/obj/item/stack/farming/seeds/flax in foraging_finds(T, "seeds")), "temperate seed searches offer flax, not tea")
-	var/list/cave_seeds = foraging_finds(C, "seeds")
-	flora_check(cave_seeds.len == 2 && (/obj/item/stack/farming/seeds/cave_wheat in cave_seeds) && (/obj/item/stack/farming/seeds/plump_helmet in cave_seeds), "natural cave soil offers exactly the two cave seed types")
-	flora_check(!(/obj/item/stack/farming/seeds/cave_wheat in foraging_finds(T, "seeds")), "cave wheat seeds do not appear on open surface soil")
-	A.contents += C
-	C.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 
 /proc/flora_palm_checks()
 	var/turf/T = locate(15, 15, 1)

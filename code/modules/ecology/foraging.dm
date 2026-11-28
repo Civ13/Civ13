@@ -89,7 +89,7 @@
 	return locate(1 + FORAGING_CELL_SIZE * round((T.x - 1) / FORAGING_CELL_SIZE), 1 + FORAGING_CELL_SIZE * round((T.y - 1) / FORAGING_CELL_SIZE), T.z)
 
 /proc/foraging_site(turf/T)
-	if (!T || T.contents.len > FORAGING_CONTENT_LIMIT || (!ecology_outdoor_climate(T) && !flora_cave_ground(T)))
+	if (!T || !ecology_outdoor_climate(T) || T.contents.len > FORAGING_CONTENT_LIMIT)
 		return FALSE
 	var/ground = ecology_ground(T)
 	if (!(ground == ECO_GRASS || ground == ECO_DIRT || ground == ECO_BEACH || ground == ECO_SAND))
@@ -186,9 +186,6 @@
 	. = list()
 	var/climate = ecology_outdoor_climate(T)
 	if (!climate)
-		if (category == FORAGE_SEEDS && flora_cave_ground(T))
-			.[/obj/item/stack/farming/seeds/cave_wheat] = 1
-			.[/obj/item/stack/farming/seeds/plump_helmet] = 1
 		return
 	var/ground = ecology_ground(T)
 	var/soil = ground == ECO_GRASS || ground == ECO_DIRT
@@ -297,11 +294,10 @@
 /mob/living/human/proc/foraging_panel_body(turf/T)
 	var/list/rows = list("<h3>Foraging</h3>")
 	if (!isturf(T) || !foraging_site(T))
-		rows += "<p>Stand on open grass, dirt, sand or natural cave soil, away from structures and roofs.</p>"
+		rows += "<p>Stand on open outdoor grass, dirt or sand, away from structures and roofs.</p>"
 		return jointext(rows, "")
 	var/units = foraging_available(T)
-	var/habitat = flora_cave_ground(T) ? "Cave soil" : "[capitalize(ecology_outdoor_climate(T))] [foraging_ground_text(T)]"
-	rows += "<p>[habitat], [lowertext(season)].<br>This patch: <b>[foraging_abundance_text(units)]</b>.</p>"
+	rows += "<p>[capitalize(ecology_outdoor_climate(T))] [foraging_ground_text(T)], [lowertext(season)].<br>This patch: <b>[foraging_abundance_text(units)]</b>.</p>"
 	rows += "<p>A search takes about [round(foraging_search_time(T) / 10)] seconds. Moving or changing your held item cancels it.</p>"
 	var/list/labels = list(FORAGE_ANY = "Anything", FORAGE_STONE = "Stones", FORAGE_WOOD = "Sticks", FORAGE_SEEDS = "Wild seeds", FORAGE_FOOD = "Mushrooms")
 	for (var/focus in foraging_focuses())
@@ -349,7 +345,7 @@
 		return FALSE
 	var/turf/T = loc
 	if (!isturf(loc) || !foraging_connected() || incapacitated(INCAPACITATION_DEFAULT) || !foraging_site(T))
-		to_chat(src, SPAN_WARNING("Search on open grass, dirt, sand or natural cave soil, away from structures and roofs."))
+		to_chat(src, SPAN_WARNING("Search on open outdoor grass, dirt or sand, away from structures and roofs."))
 		return FALSE
 	if (!foraging_available(T))
 		to_chat(src, SPAN_NOTICE("This patch has already been picked clean."))

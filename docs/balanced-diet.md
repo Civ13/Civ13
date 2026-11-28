@@ -103,7 +103,7 @@ nutrition eaten, up to the cap.
 | Category | Flavours | Sources |
 |---|---|---|
 | Grain | wheat, oats, barley, rice, corn | farmed crops |
-| Vegetable | potato, carrot, cabbage, tomato, turnip, beans, mushroom | farmed crops; winter turnips; underground plump helmets |
+| Vegetable | potato, carrot, cabbage, tomato, turnip, beans, mushroom | farmed crops; winter turnips; underground mushrooms |
 | Animal | meat, egg | butchery (protein), bird eggs |
 | Fruit and sweet | fruit, honey, sweetness | grown fruit and berries, beekeeping, sweet berries |
 
@@ -149,10 +149,10 @@ supplies in every season, on the surface and underground:
 
 | Group | Surface summer | Winter | Underground or indoors |
 |---|---|---|---|
-| Carbohydrate | grain, potato, corn | stored grain, turnips | **cave wheat**: any season, no sunlight, needs water |
-| Protein | meat, eggs, beans | meat, eggs | plump helmets; meat carried down or hunted on the surface |
+| Carbohydrate | grain, potato, corn | stored grain, turnips | ordinary grain and potatoes in a [powered greenhouse](protected-cultivation.md), or stored grain |
+| Protein | meat, eggs, beans | meat, eggs | beans in a powered greenhouse; meat carried down or hunted on the surface |
 | Fat | meat, eggs, cooking oil | meat, eggs | meat and eggs carried down or hunted on the surface |
-| Vitamins | vegetables, fruit, berries | turnips | plump helmets |
+| Vitamins | vegetables, fruit, berries | turnips | mushrooms and powered greenhouse crops |
 
 Fat comes from meat (30%) and eggs (40%). Ecology spawning puts at least one
 butcherable species in every climate the Nomads maps use: deer, boar, sheep,
@@ -163,17 +163,6 @@ seagulls on beaches. Fishing adds fish (20% fat) wherever there is water. The
 reserve decays with about an hour's half-life and the penalty needs about an
 hour more of imbalance, so one meal of meat or eggs every hour or two keeps
 fat adequate for someone living underground.
-
-### Cave wheat
-
-`code/modules/1713/cave_wheat.dm`. Cave wheat seeds join every biome's bush
-forage pool, like plump helmet spores. They only take a ploughed plot that is
-not under open sky (a cave or a roofed room). The crop grows in every season
-at half the speed of surface wheat, stops developing if its roof is removed,
-and still needs water: underground there is no rain, so it needs fresh water
-within two tiles or a watering can. Harvest gives cave wheat, a wheat subtype,
-so mills, animal feed and wheat recipes accept it, and two seeds back. Art is
-adapted from Pocket Stronghold 13 (see `icons/farming/ATTRIBUTION.md`).
 
 ## Verification
 
@@ -198,10 +187,6 @@ the imbalance counter come back exactly, that the Check Diet trend snapshot does
 not, that the body's saved mind keeps its taste token, tastes and Notes without
 a reroll, and that the reclaimed body keeps eating and enjoying liked food. Each
 negative control must fail the matching assertion.
-
-`tests/cave_wheat/probe.dm` (run with
-`python3 tests/ecology_spawning/run_linux.py . tests/cave_wheat/probe.dm 300`)
-covers cave wheat planting, growth, water, harvest and the per-map gate.
 
 Not verified here: live play with a connected client, a cold-start world load
 (the body round trip runs inside one daemon with a probe body that skips

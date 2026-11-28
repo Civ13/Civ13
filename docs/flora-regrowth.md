@@ -8,14 +8,13 @@ Other maps keep `flora_regrowth = FALSE`.
 
 - Wild crops provide a renewable starter source for plantable seeds. Surface
   crops use the climate and seasons of their farmed plant and grow on natural
-  grass, dirt and desert sand. Cave wheat and plump helmets instead grow on
-  natural cave soil year-round. Generic tree seeds come from foraging or
+  grass, dirt and desert sand. Generic tree seeds come from foraging or
   collecting seeds from small bushes with a knife in Help intent, not from
   harvesting seedlings. The medicinal herbs themselves can be replanted.
 - Tea grows wild in jungle, savanna, coastal and semiarid climates; flax grows
   wild in temperate, taiga and tundra climates. Both are also seed-foraging
-  finds in the right climate. In natural caves, use **Forage nearby** and choose
-  **Wild seeds** for a chance at cave wheat or plump helmet spores.
+  finds in the right climate. For ordinary crops underground, see
+  [powered cultivation](protected-cultivation.md).
 - The target remains `wild_plant_density` (2.5) per 1000 suitable tiles, capped
   by `wild_plant_cap` (250 by default). It is estimated from 600 samples every
   30 minutes. Up to 4 plants grow per minute. When filling an open slot, the
