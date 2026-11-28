@@ -2935,6 +2935,61 @@ jobs:
           BASELINE_ATTEMPT: ${{ needs.baseline.outputs.attempt }}
           COMPILE_ATTEMPT: ${{ needs.build.outputs.attempt }}
         run: python3 -B scripts/ci_baseline.py aggregate --selection .ci/selection/selection.json --head "$CI_HEAD" --base "$CI_BASE" --selection-attempt "$SELECTION_ATTEMPT" --baseline .ci/baseline/baseline.json --baseline-attempt "$BASELINE_ATTEMPT" --compile-receipt .ci/compile/compile.json --compile-attempt "$COMPILE_ATTEMPT" --output .ci/aggregate/aggregate.json
+      # Temporary shadow run for this draft. Required verdict above stays unchanged.
+      - name: Benchmark sparse exact-head checkout
+        if: github.head_ref == 'ci/benchmark-aggregate-sparse' && needs.local-attestation.outputs.skip != 'true'
+        timeout-minutes: 2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: sparse-aggregate
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci_baseline.py
+            /scripts/ci_checkout_refs.py
+            /scripts/ci_skill_prose.py
+            /scripts/byond_toolchain.py
+            /scripts/local_ci.py
+            /tools/byond/version.json
+      - name: Benchmark sparse exact-base preparation
+        if: github.head_ref == 'ci/benchmark-aggregate-sparse' && needs.local-attestation.outputs.skip != 'true'
+        timeout-minutes: 2
+        working-directory: sparse-aggregate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          HEAD_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -B scripts/ci_checkout_refs.py --head "$HEAD_REF" --base "$BASE_REF" --event "$EVENT_NAME"
+      - name: Compare sparse and full aggregate verdicts
+        if: github.head_ref == 'ci/benchmark-aggregate-sparse' && needs.local-attestation.outputs.skip != 'true'
+        working-directory: sparse-aggregate
+        env:
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          CI_NEEDS: ${{ toJSON(needs) }}
+          EXTRACTION_SELECTED: ${{ needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/extraction') }}
+          GATING_SELECTION: ${{ needs.changes.outputs.gating }}
+          SELECTION_ATTEMPT: ${{ needs.changes.outputs.attempt }}
+          BASELINE_ATTEMPT: ${{ needs.baseline.outputs.attempt }}
+          COMPILE_ATTEMPT: ${{ needs.build.outputs.attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          du -sk ../.git/objects .git/objects
+          aggregate() {
+            python3 -B scripts/ci_baseline.py aggregate --selection ../.ci/selection/selection.json --head "$CI_HEAD" --base "$CI_BASE" --selection-attempt "$SELECTION_ATTEMPT" --baseline "$1" --baseline-attempt "$BASELINE_ATTEMPT" --compile-receipt ../.ci/compile/compile.json --compile-attempt "$COMPILE_ATTEMPT" --output "$2"
+          }
+          aggregate ../.ci/baseline/baseline.json ../.ci/aggregate/sparse.json
+          cmp ../.ci/aggregate/aggregate.json ../.ci/aggregate/sparse.json
+          python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); p["head"]="0"*40; print(json.dumps(p))' ../.ci/baseline/baseline.json > "$RUNNER_TEMP/invalid-baseline.json"
+          if aggregate "$RUNNER_TEMP/invalid-baseline.json" ../.ci/aggregate/sparse-negative.json; then
+            echo 'Sparse aggregate accepted mismatched provenance' >&2
+            exit 1
+          fi
+          grep -F 'baseline provenance mismatch: head' ../.ci/aggregate/sparse-negative.json
+          echo 'Sparse and full exact-source verdicts match; sparse negative control rejected.'
       - name: Summarize explicit execution and skip meanings
         if: always()
         run: |
