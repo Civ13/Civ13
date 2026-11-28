@@ -15,9 +15,9 @@
 #define COMBAT_ATTACK_GRAB 4
 #define COMBAT_ATTACK_SHOVE 5
 
-// How long an opponent's last attack on you can still be read (deciseconds).
+/// How long an opponent's last attack on you can still be read (deciseconds).
 #define COMBAT_READ_WINDOW 50
-// How long the zone doll shows an automatic pick (deciseconds).
+/// How long the zone doll shows an automatic pick (deciseconds).
 #define COMBAT_DOLL_FLASH_TIME 8
 
 // Reaction triggers (code/game/mob/combat_reactions.dm).
@@ -25,14 +25,14 @@
 #define COMBAT_TRIGGER_GRAB_REACH "grab reach"
 #define COMBAT_TRIGGER_AFTER_PARRY "after parry"
 #define COMBAT_TRIGGER_AFTER_HIT "after hit"
-// Stance reactions: skill needed (getStatCoeff, 1 = average), cooldown, stamina.
+/// Stance reactions: skill needed (getStatCoeff, 1 = average), cooldown, stamina.
 #define COMBAT_REACTION_SKILL 1.2
 #define COMBAT_REACTION_COOLDOWN 40
 #define COMBAT_REACTION_STAMINA 5
-// Martial reflexes (martial arts plan): idle time, cooldown, stamina.
+/// Martial reflexes (martial arts plan): idle time, cooldown, stamina.
 #define MARTIAL_REFLEX_IDLE 20
 #define MARTIAL_REFLEX_COOLDOWN 20
 #define MARTIAL_REFLEX_STAMINA 4
-// Restrain stance (code/game/mob/combat_restrain.dm): time to bind the legs,
-// gag or blindfold.
+/// Restrain stance (code/game/mob/combat_restrain.dm): time to bind the legs,
+/// gag or blindfold.
 #define COMBAT_RESTRAIN_TIE_TIME 20

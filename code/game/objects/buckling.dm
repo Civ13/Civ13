@@ -33,10 +33,10 @@
 		BR.check_use(M)
 	return TRUE
 
-// Free movement leaves a body at a pixel offset on its tile, and that offset
-// keeps across loc changes. Anything that seats a mob (chairs, beds, vehicles)
-// settles it squarely on its tile, or it sits beside the seat and, being
-// counted on the next tile east or north, gets run into by its own vehicle.
+/// Free movement leaves a body at a pixel offset on its tile, and that offset
+/// keeps across loc changes. Anything that seats a mob (chairs, beds, vehicles)
+/// settles it squarely on its tile, or it sits beside the seat and, being
+/// counted on the next tile east or north, gets run into by its own vehicle.
 /mob/living/proc/settle_on_tile()
 	if (!step_x && !step_y)
 		return

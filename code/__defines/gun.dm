@@ -11,6 +11,6 @@
 #define PROJECTILE_HEIGHT_GROUND 1
 #define PROJECTILE_HEIGHT_OVER 2
 
-// Spent casings one heap on a tile holds before later ones are thrown away,
-// so machine-gun nests do not bury a tile in brass (projectile.dm).
+/// Spent casings one heap on a tile holds before later ones are thrown away,
+/// so machine-gun nests do not bury a tile in brass (projectile.dm).
 #define CASINGS_PER_TILE 30

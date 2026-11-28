@@ -14,7 +14,7 @@
 #define HOUSE_PEG_TIME_BASE 30
 #define HOUSE_PEG_TIME_TILE 1
 #define HOUSE_PEG_TIME_MAX 150
-// How far from the site a builder may stand and still peg one of its storeys.
+/// How far from the site a builder may stand and still peg one of its storeys.
 #define HOUSE_PEG_REACH (HOUSE_PLAN_SIDE + 5)
 
 /obj/item/ship_draught
@@ -26,8 +26,8 @@
 	var/peg_y = 0
 	var/peg_z = 0
 
-// What a tile asks a builder for, as build marker wants: the piece first
-// (the tag shows it), then the floor, then the roof.
+/// What a tile asks a builder for, as build marker wants: the piece first
+/// (the tag shows it), then the floor, then the roof.
 /datum/house_plan/proc/tile_wants(s, x, y)
 	. = list()
 	var/key = piece_key(s, x, y)
@@ -41,8 +41,8 @@
 	if (key)
 		. += "roof=[house_plan_roofs()[key]["name"]]"
 
-// The level storey s of a house whose ground floor is on ground_z stands on,
-// or 0 when no such level has been built yet.
+/// The level storey s of a house whose ground floor is on ground_z stands on,
+/// or 0 when no such level has been built yet.
 /proc/house_peg_level(ground_z, s)
 	. = ground_z
 	for (var/i = 2, i <= s && . > 0, i++)
@@ -50,7 +50,7 @@
 	if (. > world.maxz)
 		. = 0
 
-// The storey of the sheet's site that level z is, or 0.
+/// The storey of the sheet's site that level z is, or 0.
 /obj/item/ship_draught/proc/house_peg_storey(z)
 	if (!peg_z)
 		return 0
@@ -62,10 +62,10 @@
 			return s
 	return 0
 
-// Pegs storey s of plan D out with tile 0,0 of the sheet at origin_x,
-// origin_y on level z. Returns list("pegs", "skipped" (tiles with no floor
-// under them yet), "blocked" (tiles on rock or water), "full" (the world
-// holds its fill of pegs)), or null when the storey does not fit on the map.
+/// Pegs storey s of plan D out with tile 0,0 of the sheet at origin_x,
+/// origin_y on level z. Returns list("pegs", "skipped" (tiles with no floor
+/// under them yet), "blocked" (tiles on rock or water), "full" (the world
+/// holds its fill of pegs)), or null when the storey does not fit on the map.
 /proc/house_plan_peg_out(datum/house_plan/D, s, origin_x, origin_y, z, set_id)
 	var/list/box = D.extent()
 	if (!box || z < 1 || z > world.maxz)
@@ -95,7 +95,7 @@
 				result["blocked"]++
 	return result
 
-// What the sheet's pegs still ask for, as a line for the sheet's menu.
+/// What the sheet's pegs still ask for, as a line for the sheet's menu.
 /obj/item/ship_draught/proc/house_pegs_text()
 	if (!peg_z || !length(peg_set))
 		return ""

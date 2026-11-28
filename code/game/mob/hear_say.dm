@@ -1,4 +1,4 @@
-// At minimum every mob has a hear_say proc.
+/// At minimum every mob has a hear_say proc.
 /mob/var/next_language_learn = -1
 /mob/proc/hear_say(var/message, var/verb = "says", var/datum/language/language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
 	if (!client && !agent_character_for(src))
@@ -140,9 +140,9 @@
 			show_chat_overlay(speaker, message2)
 
 
-// Device speech shares comprehension, not presentation or ordinary speech learning.
-// A one-element list means deliver (even if its message is null/empty); null means
-// suppress an unintelligible animal with no vocabulary, matching the old callers.
+/// Device speech shares comprehension, not presentation or ordinary speech learning.
+/// A one-element list means deliver (even if its message is null/empty); null means
+/// suppress an unintelligible animal with no vocabulary, matching the old callers.
 /mob/proc/comprehend_device_speech(var/message, var/datum/language/language, var/mob/speaker)
 	//non-verbal languages are garbled if you can't see the speaker. Yes, this includes if they are inside a closet.
 	if (language && (language.flags & NONVERBAL))

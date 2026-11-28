@@ -7,19 +7,19 @@
 //Don't run if there is an identical unique timer active
 //if the arguments to addtimer are the same as an existing timer, it doesn't create a new timer, and returns the id of the existing timer
 #define TIMER_UNIQUE (1<<0)
-//For unique timers: Replace the old timer rather then not start this one
+///For unique timers: Replace the old timer rather then not start this one
 #define TIMER_OVERRIDE (1<<1)
-//Timing should be based on how timing progresses on clients, not the sever.
-//	tracking this is more expensive,
-//	should only be used in conjunction with things that have to progress client side, such as animate() or sound()
+///Timing should be based on how timing progresses on clients, not the sever.
+///	tracking this is more expensive,
+///	should only be used in conjunction with things that have to progress client side, such as animate() or sound()
 #define TIMER_CLIENT_TIME (1<<2)
-//Timer can be stopped using deltimer()
+///Timer can be stopped using deltimer()
 #define TIMER_STOPPABLE (1<<3)
-//To be used with TIMER_UNIQUE
-//prevents distinguishing identical timers with the wait variable
+///To be used with TIMER_UNIQUE
+///prevents distinguishing identical timers with the wait variable
 #define TIMER_NO_HASH_WAIT (1<<4)
-//Loops the timer repeatedly until qdeleted
-//In most cases you want a subsystem instead
+///Loops the timer repeatedly until qdeleted
+///In most cases you want a subsystem instead
 #define TIMER_LOOP (1<<5)
 
 ///Delete the timer on parent datum Destroy() and when deltimer'd
@@ -31,9 +31,9 @@
 #define FLIGHTSUIT_PROCESSING_NONE 0
 #define FLIGHTSUIT_PROCESSING_FULL 1
 
-#define INITIALIZATION_INSSATOMS 0	//New should not call Initialize
-#define INITIALIZATION_INNEW_MAPLOAD 2	//New should call Initialize(TRUE)
-#define INITIALIZATION_INNEW_REGULAR 1	//New should call Initialize(FALSE)
+#define INITIALIZATION_INSSATOMS 0	/// New should not call Initialize
+#define INITIALIZATION_INNEW_MAPLOAD 2	/// New should call Initialize(TRUE)
+#define INITIALIZATION_INNEW_REGULAR 1	/// New should call Initialize(FALSE)
 
 
 // Subsystem defines.
@@ -49,12 +49,12 @@
 #define SS_PRIORITY_INPUT			1000
 #define SS_PRIORITY_TIMER			700
 #define SS_PRIORITY_UNSPECIFIED		30
-#define SS_PRIORITY_NANO             20    // Updates to nanoui uis.
+#define SS_PRIORITY_NANO             20    /// Updates to nanoui uis.
 
 
 #define INITIALIZE_HINT_NORMAL 0    //Nothing happens
 #define INITIALIZE_HINT_LATELOAD 1  //Call LateInitialize
-#define INITIALIZE_HINT_QDEL 2  //Call qdel on the atom
+#define INITIALIZE_HINT_QDEL 2  /// Call qdel on the atom
 
 ///Call qdel with a force of TRUE after initialization
 #define INITIALIZE_HINT_QDEL_FORCE 3
@@ -67,6 +67,7 @@
 #define RUNLEVEL_GAME 4
 #define RUNLEVEL_POSTGAME 8
 
+/// Runlevels a subsystem fires in unless it sets its own: round setup, the running game and the post-game.
 #define RUNLEVELS_DEFAULT (RUNLEVEL_SETUP | RUNLEVEL_GAME | RUNLEVEL_POSTGAME)
 
 #define COMPILE_OVERLAYS(A) \
@@ -102,7 +103,7 @@
 */
 #define addtimer(args...) _addtimer(args, file = __FILE__, line = __LINE__)
 
-//type and all subtypes should always call Initialize in New()
+///type and all subtypes should always call Initialize in New()
 #define INITIALIZE_IMMEDIATE(X) ##X/New(loc, ...){\
 	..();\
 	if(!(flags_atom & INITIALIZED)) {\
@@ -199,5 +200,5 @@
 #define PROCESS_PRIORITY_MEDIUM 3
 #define PROCESS_PRIORITY_LOW 4
 #define PROCESS_PRIORITY_VERY_LOW 5
-// PROCESS_PRIORITY_IRRELEVANT: we don't process or don't use loops, meaning PROCESS_TICK_CHECK never happens
+/// PROCESS_PRIORITY_IRRELEVANT: we don't process or don't use loops, meaning PROCESS_TICK_CHECK never happens
 #define PROCESS_PRIORITY_IRRELEVANT 6

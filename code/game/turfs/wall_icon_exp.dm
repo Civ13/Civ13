@@ -89,7 +89,7 @@
 		img.alpha = (i * alpha_inc) - 1
 		damage_overlays[i] = img
 
-//Smoothwall code. update_self for relativewall(), not for relativewall_neighbors()
+///Smoothwall code. update_self for relativewall(), not for relativewall_neighbors()
 /turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
 	if (!material)
 		return

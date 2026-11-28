@@ -1,4 +1,4 @@
-// decisecond click delay (above and beyond mob/next_move)
+/// decisecond click delay (above and beyond mob/next_move)
 /mob/var/next_click = 0
 
 /*	Alternately, you could hardcode every mob's variation in a flat ClickOn() proc; however,
@@ -13,9 +13,9 @@
 	if (src && usr)
 		usr.DblClickOn(los_click_target(usr, src), params)
 
-// A click on a world object that geometric line of sight hides from the
-// clicker acts on that object's tile instead. Shots and throws still go to the
-// spot, but nothing names, examines or locks onto what is hidden there.
+/// A click on a world object that geometric line of sight hides from the
+/// clicker acts on that object's tile instead. Shots and throws still go to the
+/// spot, but nothing names, examines or locks onto what is hidden there.
 /proc/los_click_target(mob/user, atom/A)
 	if (!ismovable(A) || !isturf(A.loc))
 		return A
@@ -342,7 +342,7 @@
 		return TRUE
 	return FALSE
 
-// Default behavior: ignore double clicks, the second click that makes the doubleclick call already calls for a normal click
+/// Default behavior: ignore double clicks, the second click that makes the doubleclick call already calls for a normal click
 /mob/proc/DblClickOn(var/atom/A, var/params)
 	return
 
@@ -480,7 +480,7 @@
 /atom/proc/CtrlShiftClick(var/mob/user)
 	return
 
-// Simple helper to face what you clicked on, in case it should be needed in more than one place
+/// Simple helper to face what you clicked on, in case it should be needed in more than one place
 /mob/proc/face_atom(var/atom/A)
 	if (!A || !x || !y || !A.x || !A.y) return
 	var/dx = A.x - x
@@ -612,9 +612,9 @@
 ///////////////////////////
 /////AUTOMATIC CLICKS//////
 ///////////////////////////
-// Holding the mouse on a full-auto gun or a manned machine gun repeats the
-// click on SStimer, one cycle per burst_delay, until the button comes up or the
-// shooter can no longer fire. Each client owns one /datum/autofire.
+/// Holding the mouse on a full-auto gun or a manned machine gun repeats the
+/// click on SStimer, one cycle per burst_delay, until the button comes up or the
+/// shooter can no longer fire. Each client owns one /datum/autofire.
 /client/MouseDown(object, location, control, params)
 	if (object == mob)
 		return ..(object, location, control, params)
@@ -641,8 +641,8 @@
 	var/control
 	var/params
 	var/timer_id
-	// Bumped on every start and stop, so a cycle that slept inside Click()
-	// cannot schedule a second chain after the button was released or pressed again.
+	/// Bumped on every start and stop, so a cycle that slept inside Click()
+	/// cannot schedule a second chain after the button was released or pressed again.
 	var/generation = 0
 
 /datum/autofire/New(client/C)
@@ -701,8 +701,8 @@
 		return
 	timer_id = addtimer(CALLBACK(src, PROC_REF(cycle), expected_generation), delay, TIMER_STOPPABLE)
 
-// The delayed shot of a full-auto click. The gun must still be in the
-// shooter's hand (or still manned) and the shooter still able to fire.
+/// The delayed shot of a full-auto click. The gun must still be in the
+/// shooter's hand (or still manned) and the shooter still able to fire.
 /proc/autofire_delayed_shot(mob/living/user, obj/item/weapon/gun/G, atom/A, adjacent, params, vehicle_fire)
 	if (QDELETED(user) || QDELETED(G) || QDELETED(A) || user.stat != CONSCIOUS)
 		return

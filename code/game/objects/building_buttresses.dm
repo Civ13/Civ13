@@ -25,9 +25,9 @@
 	not_disassemblable = TRUE
 	health = 600
 	maxhealth = 600
-	// How far out from its wall the brace stands.
+	/// How far out from its wall the brace stands.
 	var/brace_distance = 1
-	// What it adds to the wall it serves.
+	/// What it adds to the wall it serves.
 	var/brace_tier = 1
 	var/brace_reach = 0
 	var/brace_resist = TRUE
@@ -84,7 +84,7 @@
 		return
 	return ..()
 
-// A brace turns to face a wall it can serve, preferring the way it was set.
+/// A brace turns to face a wall it can serve, preferring the way it was set.
 /obj/structure/building_brace/set_dir(new_dir)
 	return ..(brace_best_dir(new_dir))
 
@@ -96,7 +96,7 @@
 			return d
 	return wanted
 
-// The wall this brace would serve facing d, or null.
+/// The wall this brace would serve facing d, or null.
 /obj/structure/building_brace/proc/building_brace_wall(d = dir)
 	var/turf/T = get_turf(src)
 	for (var/i in 1 to brace_distance)
@@ -116,7 +116,7 @@
 	else
 		to_chat(user, SPAN_NOTICE("It braces \the [W]."))
 
-// The wall on T a brace can serve, or null. Buttresses only help masonry.
+/// The wall on T a brace can serve, or null. Buttresses only help masonry.
 /proc/building_brace_target(turf/T, obj/structure/building_brace/B)
 	if (!T)
 		return null
@@ -134,7 +134,7 @@
 /proc/building_masonry(material)
 	return lowertext("[material]") in list("stone", "brick", "concrete", "marble", "sandstone", "granite", "basalt")
 
-// Braces serving wall W. d limits it to braces on that side of the wall.
+/// Braces serving wall W. d limits it to braces on that side of the wall.
 /proc/building_braces(atom/W, d = 0)
 	. = list()
 	var/turf/home = get_turf(W)
@@ -162,8 +162,8 @@
 		best = max(best, B.brace_reach)
 	return best
 
-// A blow travelling dir pushes the wall towards that side: a brace there
-// takes the thrust.
+/// A blow travelling dir pushes the wall towards that side: a brace there
+/// takes the thrust.
 /proc/building_brace_resists(atom/W, dir)
 	if (!dir)
 		return FALSE
@@ -172,7 +172,7 @@
 			return TRUE
 	return FALSE
 
-// The roofs a brace helped hold check whether they still stand.
+/// The roofs a brace helped hold check whether they still stand.
 /obj/structure/building_brace/Destroy()
 	var/atom/W = building_brace_wall()
 	if (W)

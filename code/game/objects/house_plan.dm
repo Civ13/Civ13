@@ -26,19 +26,19 @@
 // ============================================================
 
 #define HOUSE_PLAN_NAME_MAX 40
-// Soft ground carries this many storeys; a foundation carries any (as
-// BUILDING_UNFOUNDED_STOREYS and BUILDING_GROUND_STRENGTH in building_levels.dm).
+/// Soft ground carries this many storeys; a foundation carries any (as
+/// BUILDING_UNFOUNDED_STOREYS and BUILDING_GROUND_STRENGTH in building_levels.dm).
 #define HOUSE_PLAN_SOFT_STOREYS 2
 #define HOUSE_PLAN_GROUND_STRENGTH 1000
 #define HOUSE_AT(x, y) (((y) - 1) * HOUSE_PLAN_SIDE + (x))
 
-// The pieces a tile can hold.
-//   kind    wall, door, window, pillar, stairs or ladder
-//   tier    the storeys it carries (building_support_tier), 0 for none
-//   reach   how many tiles away it holds a roof (building_support_reach)
-//   solid   nobody walks through it
-//   type    what it is built as, for the probe that compares the two
-//   cost    what one costs by its usual recipe
+/// The pieces a tile can hold.
+///   kind    wall, door, window, pillar, stairs or ladder
+///   tier    the storeys it carries (building_support_tier), 0 for none
+///   reach   how many tiles away it holds a roof (building_support_reach)
+///   solid   nobody walks through it
+///   type    what it is built as, for the probe that compares the two
+///   cost    what one costs by its usual recipe
 /proc/house_plan_pieces()
 	var/static/list/table
 	if (!table)
@@ -57,7 +57,7 @@
 		)
 	return table
 
-// The floors. foundation: ground-floor supports on it carry more than two storeys.
+/// The floors. foundation: ground-floor supports on it carry more than two storeys.
 /proc/house_plan_floors()
 	var/static/list/table
 	if (!table)
@@ -68,7 +68,7 @@
 		)
 	return table
 
-// The roofing. Every kind is held up the same way.
+/// The roofing. Every kind is held up the same way.
 /proc/house_plan_roofs()
 	var/static/list/table
 	if (!table)
@@ -88,7 +88,7 @@
 	var/list/storeys
 	// list(list(storey, x, y, text), ...)
 	var/list/notes = list()
-	// One reckoning's answers, dropped when the drawing changes.
+	/// One reckoning's answers, dropped when the drawing changes.
 	var/tmp/list/memo = null
 
 /datum/house_plan/New()
@@ -100,7 +100,7 @@
 /datum/house_plan/proc/in_grid(s, x, y)
 	return isnum(s) && isnum(x) && isnum(y) && s == round(s) && x == round(x) && y == round(y) && s >= 1 && s <= HOUSE_PLAN_STOREYS && x >= 1 && y >= 1 && x <= HOUSE_PLAN_SIDE && y <= HOUSE_PLAN_SIDE
 
-// The three keys of a tile, or null when it is empty or off the sheet.
+/// The three keys of a tile, or null when it is empty or off the sheet.
 /datum/house_plan/proc/cell(s, x, y)
 	if (s < 1 || s > HOUSE_PLAN_STOREYS || x < 1 || y < 1 || x > HOUSE_PLAN_SIDE || y > HOUSE_PLAN_SIDE)
 		return null
@@ -131,13 +131,13 @@
 /datum/house_plan/proc/has_roof(s, x, y)
 	return !isnull(roof_key(s, x, y))
 
-// The piece's row of house_plan_pieces(), or null.
+/// The piece's row of house_plan_pieces(), or null.
 /datum/house_plan/proc/piece_info(s, x, y)
 	var/key = piece_key(s, x, y)
 	return key ? house_plan_pieces()[key] : null
 
-// Sets a tile's three keys; null (or "-") clears one. FALSE when the tile is
-// off the sheet or a key is not in its table.
+/// Sets a tile's three keys; null (or "-") clears one. FALSE when the tile is
+/// off the sheet or a key is not in its table.
 /datum/house_plan/proc/set_cell(s, x, y, floor, piece, roof)
 	if (!in_grid(s, x, y))
 		return FALSE
@@ -154,7 +154,7 @@
 	memo = null
 	return TRUE
 
-// Changes one of a tile's keys and keeps the others.
+/// Changes one of a tile's keys and keeps the others.
 /datum/house_plan/proc/set_floor(s, x, y, key)
 	return set_cell(s, x, y, key, piece_key(s, x, y), roof_key(s, x, y))
 
@@ -164,7 +164,7 @@
 /datum/house_plan/proc/set_roof(s, x, y, key)
 	return set_cell(s, x, y, floor_key(s, x, y), piece_key(s, x, y), key)
 
-// The highest storey with anything drawn on it, or 0 for a blank sheet.
+/// The highest storey with anything drawn on it, or 0 for a blank sheet.
 /datum/house_plan/proc/top_storey()
 	for (var/s = HOUSE_PLAN_STOREYS, s >= 1, s--)
 		var/list/L = storeys[s]
@@ -180,7 +180,7 @@
 			if (text)
 				.++
 
-// The box round everything drawn: list(west, north, east, south), or null.
+/// The box round everything drawn: list(west, north, east, south), or null.
 /datum/house_plan/proc/extent()
 	var/west = 0
 	var/north = 0
@@ -204,8 +204,8 @@
 // building_column_carries() and building_design_error(): the same answers
 // for the same building, which tests/house_plans proves on a real one.
 
-// Whether something stands under a tile of storey s: the ground, or a roof
-// of the storey below that the plan can hold up.
+/// Whether something stands under a tile of storey s: the ground, or a roof
+/// of the storey below that the plan can hold up.
 /datum/house_plan/proc/stands(s, x, y, founded = FALSE)
 	if (s <= 1)
 		return TRUE
@@ -226,8 +226,8 @@
 		return null
 	return slab_info(s - 1, x, y, founded)
 
-// The storey a roof on this tile is and the storeys its strongest chain of
-// supports carries: list(storey, strength), or null when nothing holds it.
+/// The storey a roof on this tile is and the storeys its strongest chain of
+/// supports carries: list(storey, strength), or null when nothing holds it.
 /datum/house_plan/proc/slab_info(s, x, y, founded = FALSE)
 	if (!memo)
 		memo = list()
@@ -256,10 +256,10 @@
 		memo[id] = best
 	return best
 
-// A support on an upper floor carries storey h only over supports that carry
-// it too, within a tile of it on each floor below, founded where they meet
-// the ground. The game follows the first such support it finds; the plan
-// accepts any, the one straight below first.
+/// A support on an upper floor carries storey h only over supports that carry
+/// it too, within a tile of it on each floor below, founded where they meet
+/// the ground. The game follows the first such support it finds; the plan
+/// accepts any, the one straight below first.
 /datum/house_plan/proc/column_carries(s, x, y, h, founded = FALSE)
 	if (s <= 1)
 		return TRUE
@@ -277,13 +277,13 @@
 			return TRUE
 	return FALSE
 
-// Why the roof on a tile cannot be built, or null when it can:
-//   "none"    no wall, window, pillar or support reaches the tile
-//   "soft"    the supports would do on a foundation, but stand on soft ground
-//   "weak"    the supports in reach do not carry this storey
-//   "air"     the supports in reach stand on nothing
-//   "column"  the supports here have nothing strong enough beneath them
-//   "span"    one distant pillar: no support beside the tile or on a second side
+/// Why the roof on a tile cannot be built, or null when it can:
+///   "none"    no wall, window, pillar or support reaches the tile
+///   "soft"    the supports would do on a foundation, but stand on soft ground
+///   "weak"    the supports in reach do not carry this storey
+///   "air"     the supports in reach stand on nothing
+///   "column"  the supports here have nothing strong enough beneath them
+///   "span"    one distant pillar: no support beside the tile or on a second side
 /datum/house_plan/proc/roof_fault(s, x, y, founded = FALSE)
 	if (!memo)
 		memo = list()
@@ -347,14 +347,14 @@
 		return FALSE
 	return !(doors_shut && P["kind"] == "door")
 
-// Stairs or a ladder on this tile with the tile above left open.
+/// Stairs or a ladder on this tile with the tile above left open.
 /datum/house_plan/proc/way_up(s, x, y)
 	var/list/P = piece_info(s, x, y)
 	return P && (P["kind"] == "stairs" || P["kind"] == "ladder") && !has_roof(s, x, y)
 
-// The tiles of storey s reached from beyond the sheet, walking north, south,
-// east and west: a list by HOUSE_AT of TRUE. With doors_shut a door stops the
-// walk, as it stops the weather.
+/// The tiles of storey s reached from beyond the sheet, walking north, south,
+/// east and west: a list by HOUSE_AT of TRUE. With doors_shut a door stops the
+/// walk, as it stops the weather.
 /datum/house_plan/proc/outside(s, doors_shut = FALSE)
 	if (!memo)
 		memo = list()
@@ -380,15 +380,15 @@
 			queue += list(list(x, y))
 	return found
 
-// Whether a tile of storey s is a floor to stand on: the ground, or a roof
-// of the storey below.
+/// Whether a tile of storey s is a floor to stand on: the ground, or a roof
+/// of the storey below.
 /datum/house_plan/proc/is_floor(s, x, y)
 	if (x < 1 || y < 1 || x > HOUSE_PLAN_SIDE || y > HOUSE_PLAN_SIDE)
 		return s <= 1
 	return s <= 1 || has_roof(s - 1, x, y)
 
-// The tiles of storey s a builder can walk to: on the ground from outside,
-// upstairs from the head of stairs or a ladder that can itself be walked to.
+/// The tiles of storey s a builder can walk to: on the ground from outside,
+/// upstairs from the head of stairs or a ladder that can itself be walked to.
 /datum/house_plan/proc/reached(s)
 	if (s <= 1)
 		return outside(1, FALSE)
@@ -418,7 +418,7 @@
 			queue += list(list(x, y))
 	return found
 
-// The stairs and ladders of storey s that lead up: list("x,y", ...).
+/// The stairs and ladders of storey s that lead up: list("x,y", ...).
 /datum/house_plan/proc/ways_up(s)
 	. = list()
 	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
@@ -428,7 +428,7 @@
 
 // ---- What it takes ----
 
-// The parts drawn: name = how many, pieces first, then floors and roofs.
+/// The parts drawn: name = how many, pieces first, then floors and roofs.
 /datum/house_plan/proc/parts()
 	. = list()
 	var/list/pieces = house_plan_pieces()
@@ -455,7 +455,7 @@
 		if (!.[part])
 			. -= part
 
-// The materials for those parts by their usual recipes: material = amount.
+/// The materials for those parts by their usual recipes: material = amount.
 /datum/house_plan/proc/materials()
 	. = list()
 	var/list/count = parts()
@@ -485,7 +485,7 @@
 		words += house_plan_count_text(P[part], part)
 	return words.len ? english_list(words) : "nothing"
 
-// "3 stone walls", "1 door", "2 stairs".
+/// "3 stone walls", "1 door", "2 stairs".
 /proc/house_plan_count_text(n, name)
 	if (n == 1 || copytext(name, length(name)) == "s")
 		return "[n] [name]"
@@ -519,8 +519,8 @@
 
 // ---- Notes ----
 
-// A note's text with only letters, digits, spaces and plain punctuation, so
-// it reads the same after travelling in a design code.
+/// A note's text with only letters, digits, spaces and plain punctuation, so
+/// it reads the same after travelling in a design code.
 /proc/house_plan_clean_note(text)
 	if (!istext(text))
 		return ""
@@ -541,8 +541,8 @@
 			return N[4]
 	return null
 
-// Pins a note to a tile; empty text takes it off. FALSE when the tile is off
-// the sheet or the plan already holds its fill of notes.
+/// Pins a note to a tile; empty text takes it off. FALSE when the tile is off
+/// the sheet or the plan already holds its fill of notes.
 /datum/house_plan/proc/set_note(s, x, y, text)
 	if (!in_grid(s, x, y))
 		return FALSE
@@ -644,7 +644,7 @@
 				continue
 			set_cell(s, west + c - 1, north + r - 1, copytext(text, 1, 2), copytext(text, 2, 3), copytext(text, 3, 4))
 
-// Each one can be built as drawn (the probe checks).
+/// Each one can be built as drawn (the probe checks).
 /proc/house_plan_examples()
 	. = list()
 	// A one-room cabin: timber walls on bare ground under thatch.

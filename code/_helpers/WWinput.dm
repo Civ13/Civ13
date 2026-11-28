@@ -134,6 +134,6 @@
 
 	return .
 
-// alias for WWinput that only accepts the first three arguments. Use it for giving informative popups. Unlike BYOND's alert(), it may not be used for getting user input.
+/// alias for WWinput that only accepts the first three arguments. Use it for giving informative popups. Unlike BYOND's alert(), it may not be used for getting user input.
 /proc/WWalert(client, message, title)
 	return WWinput(client, message, title)

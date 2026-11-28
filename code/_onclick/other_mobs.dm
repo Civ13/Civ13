@@ -1,4 +1,4 @@
-// Generic damage proc (slimes and monkeys).
+/// Generic damage proc (slimes and monkeys).
 /atom/proc/attack_generic(mob/user as mob)
 	return FALSE
 

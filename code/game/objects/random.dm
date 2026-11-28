@@ -27,13 +27,13 @@ Example for later use:
 
 	var/spawn_method = /obj/random/proc/spawn_item
 
-// Creates a new object and deletes itself
+/// Creates a new object and deletes itself
 /obj/random/New()
 	..()
 	call(src, spawn_method)()
 	qdel(src)
 
-// Creates the random item
+/// Creates the random item
 /obj/random/proc/spawn_item()
 	if(prob(spawn_nothing_percentage))
 		return
@@ -46,7 +46,7 @@ Example for later use:
 		for (var/i = 1, i <= number_to_spawn, i++)
 			new build_path(src.loc)
 
-// Returns an associative list in format path:weight
+/// Returns an associative list in format path:weight
 /obj/random/proc/spawn_choices()
 	return list()
 

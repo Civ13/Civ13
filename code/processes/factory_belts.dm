@@ -12,7 +12,7 @@
 	fires_at_gamestates = list(GAME_STATE_PLAYING, GAME_STATE_FINISHED)
 	processes.factory_belts = src
 
-// A new snapshot starts a new belt step.
+/// A new snapshot starts a new belt step.
 /process/factory_belts/reset_current_list()
 	factory_belts_begin_step()
 	PROCESS_USE_FASTEST_LIST(factory_active_belts)

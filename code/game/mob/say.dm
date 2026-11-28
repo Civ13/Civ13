@@ -150,8 +150,8 @@
 		return "2"
 	return "0"
 
-//parses the language code (e.g. :j) from text, such as that supplied to say.
-//returns the language object only if the code corresponds to a language that src can speak, otherwise null.
+///parses the language code (e.g. :j) from text, such as that supplied to say.
+///returns the language object only if the code corresponds to a language that src can speak, otherwise null.
 /mob/proc/parse_language(var/message)
 	var/prefix = copytext(message,1,2)
 	if (length_char(message) >= 1 && prefix == "!")
