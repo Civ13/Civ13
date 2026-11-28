@@ -65,8 +65,8 @@
 /obj/structure/quarry_cluster
 	name = "blasted rock cluster"
 	desc = "A finite heap of fractured rock. Work it with a pickaxe in small loads and clear away the stone as you go."
-	icon = 'icons/obj/mining.dmi'
-	icon_state = "boulder1"
+	icon = 'icons/obj/blast_quarry.dmi'
+	icon_state = "cluster_stone3"
 	anchored = TRUE
 	density = FALSE
 	flammable = FALSE
@@ -88,9 +88,17 @@
 	else
 		update_icon()
 
+// The heap is drawn in four sizes; only a hard band leaves the tallest. Any
+// ore-bearing rubble still in it shows as streaks of that ore.
 /obj/structure/quarry_cluster/update_icon()
-	var/scale = stone_left > 20 ? 1 : (stone_left > 10 ? 0.8 : 0.6)
-	transform = matrix(scale, 0, 0, 0, scale, 0)
+	var/stage = stone_left > 30 ? 4 : (stone_left > 20 ? 3 : (stone_left > 10 ? 2 : 1))
+	var/rock = stone_type == /obj/item/stack/material/marble ? "marble" : (stone_type == /obj/item/stack/material/sandstone ? "sandstone" : "stone")
+	icon_state = "cluster_[rock][stage]"
+	overlays.Cut()
+	if (length(rubble_left))
+		var/obj/item/stack/quarry_rubble/sample = rubble_left[1]
+		if (ispath(sample, /obj/item/stack/quarry_rubble) && initial(sample.ore_type))
+			overlays += image(icon, "vein_[copytext(initial(sample.icon_state), 8)][stage]")
 
 /obj/structure/quarry_cluster/examine(mob/user)
 	..()
@@ -154,12 +162,14 @@
 	return TRUE
 
 /obj/structure/quarry_cluster/practice
+	icon_state = "cluster_stone2"
 	should_save = FALSE
 	stone_left = 15
 
 /obj/structure/quarry_cluster/practice/New()
 	. = ..()
 	rubble_left = list(/obj/item/stack/quarry_rubble/iron = 3)
+	update_icon()
 
 // Same building material and recipes, but its deposit has already paid out
 // any ore. Keep it distinct from stone with no known origin in every stack path.
@@ -204,11 +214,18 @@
 	name = "ore-bearing rubble"
 	singular_name = "chunk of ore-bearing rubble"
 	desc = "Fractured rock with ore still trapped in it. Use it on a stone crusher or load it into a stamp mill to recover one unit per chunk."
-	icon = 'icons/obj/mining.dmi'
-	icon_state = "boulder1"
+	icon = 'icons/obj/blast_quarry.dmi'
+	icon_state = "rubble"
 	max_amount = 50
 	w_class = ITEM_SIZE_NORMAL
 	var/ore_type
+
+/obj/item/stack/quarry_rubble/New()
+	..()
+	update_icon()
+
+/obj/item/stack/quarry_rubble/update_icon()
+	icon_state = "[initial(icon_state)][pile_suffix(amount, list(11, 31))]"
 
 /obj/item/stack/quarry_rubble/stack_compatible(obj/item/stack/S)
 	return S && S.type == type && ..()
@@ -216,81 +233,97 @@
 /obj/item/stack/quarry_rubble/copper
 	name = "copper-bearing rubble"
 	singular_name = "chunk of copper-bearing rubble"
+	icon_state = "rubble_copper"
 	ore_type = /obj/item/stack/ore/copper
 
 /obj/item/stack/quarry_rubble/tin
 	name = "tin-bearing rubble"
 	singular_name = "chunk of tin-bearing rubble"
+	icon_state = "rubble_tin"
 	ore_type = /obj/item/stack/ore/tin
 
 /obj/item/stack/quarry_rubble/iron
 	name = "iron-bearing rubble"
 	singular_name = "chunk of iron-bearing rubble"
+	icon_state = "rubble_iron"
 	ore_type = /obj/item/stack/ore/iron
 
 /obj/item/stack/quarry_rubble/zinc
 	name = "calamine-bearing rubble"
 	singular_name = "chunk of calamine-bearing rubble"
+	icon_state = "rubble_zinc"
 	ore_type = /obj/item/stack/ore/zinc
 
 /obj/item/stack/quarry_rubble/coal
 	name = "coal-bearing rubble"
 	singular_name = "chunk of coal-bearing rubble"
+	icon_state = "rubble_coal"
 	ore_type = /obj/item/stack/ore/coal
 
 /obj/item/stack/quarry_rubble/lead
 	name = "lead-bearing rubble"
 	singular_name = "chunk of lead-bearing rubble"
+	icon_state = "rubble_lead"
 	ore_type = /obj/item/stack/ore/lead
 
 /obj/item/stack/quarry_rubble/saltpeter
 	name = "saltpeter-bearing rubble"
 	singular_name = "chunk of saltpeter-bearing rubble"
+	icon_state = "rubble_saltpeter"
 	ore_type = /obj/item/stack/ore/saltpeter
 
 /obj/item/stack/quarry_rubble/sulphur
 	name = "sulphur-bearing rubble"
 	singular_name = "chunk of sulphur-bearing rubble"
+	icon_state = "rubble_sulphur"
 	ore_type = /obj/item/stack/ore/sulphur
 
 /obj/item/stack/quarry_rubble/silver
 	name = "silver-bearing rubble"
 	singular_name = "chunk of silver-bearing rubble"
+	icon_state = "rubble_silver"
 	ore_type = /obj/item/stack/ore/silver
 
 /obj/item/stack/quarry_rubble/gold
 	name = "gold-bearing rubble"
 	singular_name = "chunk of gold-bearing rubble"
+	icon_state = "rubble_gold"
 	ore_type = /obj/item/stack/ore/gold
 
 /obj/item/stack/quarry_rubble/diamond
 	name = "diamond-bearing rubble"
 	singular_name = "chunk of diamond-bearing rubble"
+	icon_state = "rubble_diamond"
 	ore_type = /obj/item/stack/ore/diamond
 
 /obj/item/stack/quarry_rubble/bauxite
 	name = "bauxite-bearing rubble"
 	singular_name = "chunk of bauxite-bearing rubble"
+	icon_state = "rubble_bauxite"
 	ore_type = /obj/item/stack/ore/bauxite
 
 /obj/item/stack/quarry_rubble/nickel
 	name = "nickel-bearing rubble"
 	singular_name = "chunk of nickel-bearing rubble"
+	icon_state = "rubble_nickel"
 	ore_type = /obj/item/stack/ore/nickel
 
 /obj/item/stack/quarry_rubble/cobalt
 	name = "cobalt-bearing rubble"
 	singular_name = "chunk of cobalt-bearing rubble"
+	icon_state = "rubble_cobalt"
 	ore_type = /obj/item/stack/ore/cobalt
 
 /obj/item/stack/quarry_rubble/chromite
 	name = "chromite-bearing rubble"
 	singular_name = "chunk of chromite-bearing rubble"
+	icon_state = "rubble_chromite"
 	ore_type = /obj/item/stack/ore/chromite
 
 /obj/item/stack/quarry_rubble/obsidian
 	name = "obsidian-bearing rubble"
 	singular_name = "chunk of obsidian-bearing rubble"
+	icon_state = "rubble_obsidian"
 	ore_type = /obj/item/stack/ore/obsidian
 
 #undef QUARRY_LOAD

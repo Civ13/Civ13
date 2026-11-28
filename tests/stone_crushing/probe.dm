@@ -85,6 +85,7 @@ var/crush_runtime_error = FALSE
 		crush_interruption_checks()
 		crush_stamp_mill_checks()
 		crush_quarry_rubble_checks()
+		crush_quarry_sprite_checks()
 		crush_catalog_checks()
 	catch(var/exception/e)
 		crush_check(FALSE, "exception [e] [e.file]:[e.line]")
@@ -267,6 +268,54 @@ var/crush_runtime_error = FALSE
 	qdel(H)
 	qdel(C)
 	qdel(M)
+
+// Drawn stages, not a scaled boulder: every state the cluster and its rubble can ask for is in the sheet.
+/proc/crush_quarry_sprite_checks()
+	var/list/states = icon_states('icons/obj/blast_quarry.dmi')
+	var/missing = ""
+	for (var/path in typesof(/obj/item/stack/quarry_rubble))
+		var/obj/item/stack/quarry_rubble/R = path
+		var/base = initial(R.icon_state)
+		for (var/suffix in list("", "_2", "_3"))
+			if (!("[base][suffix]" in states))
+				missing += " [base][suffix]"
+		if (initial(R.ore_type))
+			for (var/stage in 1 to 4)
+				if (!("vein_[copytext(base, 8)][stage]" in states))
+					missing += " vein_[copytext(base, 8)][stage]"
+	for (var/rock in list("stone", "marble", "sandstone"))
+		for (var/stage in 1 to 4)
+			if (!("cluster_[rock][stage]" in states))
+				missing += " cluster_[rock][stage]"
+	crush_check(!missing, "blast quarry sheet has every cluster, vein and rubble state[missing]")
+	var/obj/item/stack/quarry_rubble/copper/pile = new(null, 5, FALSE)
+	var/small = pile.icon_state
+	pile.amount = 11
+	pile.update_icon()
+	var/middle = pile.icon_state
+	pile.amount = 31
+	pile.update_icon()
+	crush_check(small == "rubble_copper" && middle == "rubble_copper_2" && pile.icon_state == "rubble_copper_3", "rubble piles grow with the stack")
+	qdel(pile)
+	var/obj/structure/quarry_cluster/Q = new(null)
+	Q.stone_type = /obj/item/stack/material/marble
+	Q.stone_left = 31
+	Q.rubble_left = list(/obj/item/stack/quarry_rubble/gold = 2)
+	Q.update_icon()
+	var/matrix/drawn = Q.transform
+	crush_check(Q.icon_state == "cluster_marble4" && Q.overlays.len == 1 && drawn.a == 1 && drawn.e == 1, "a full cluster shows its rock, its ore streaks and no scaling")
+	Q.stone_type = /obj/item/stack/material/stone
+	Q.rubble_left = null
+	var/seen = ""
+	for (var/left in list(30, 21, 20, 11, 10, 1))
+		Q.stone_left = left
+		Q.update_icon()
+		seen += "[Q.icon_state] "
+	crush_check(seen == "cluster_stone3 cluster_stone3 cluster_stone2 cluster_stone2 cluster_stone1 cluster_stone1 " && !Q.overlays.len, "a cluster shrinks through its drawn stages and drops the streaks with the ore")
+	qdel(Q)
+	var/obj/structure/quarry_cluster/practice/P = new(null)
+	crush_check(P.icon_state == "cluster_stone2" && P.overlays.len == 1, "the practice cluster shows its iron")
+	qdel(P)
 
 /proc/crush_catalog_checks()
 	crush_check(get_recipe_node_req("/obj/structure/stone_crusher") == "resource_processing", "hand crusher unlocks at Resource Processing")
