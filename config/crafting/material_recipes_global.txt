@@ -3459,6 +3459,7 @@ RECIPE: /material/electronics/,powered broadcast receiver,/obj/structure/telecom
 RECIPE: /material/electronics/,educational television receiver,/obj/structure/telecom/tv,3,80,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,television program desk,/obj/structure/telecom/station/tv,10,150,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,telex machine,/obj/structure/telex,6,150,1,1,none,105,0,0,8,null
+RECIPE: /material/electronics/,fax machine,/obj/structure/fax_machine,8,150,1,1,none,130,0,0,8,null
 RECIPE: /material/electronics/,network landline telephone,/obj/item/weapon/telephone/landline,2,120,1,1,none,100,0,0,8,null
 RECIPE: /material/electronics/,cable network terminal,/obj/structure/telecom/terminal,8,150,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,land data terminal,/obj/structure/telecom/terminal/data_lan,8,150,1,1,none,160,0,0,8,null
