@@ -15,6 +15,21 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/offshore_probe/New()
+	return
+
+// Tests the production transfer/stop bodies while controlling the two
+// external boundaries (the weather and the vessel's mooring).
+/obj/structure/oilwell/offshore/probe
+	var/test_storm = FALSE
+	var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/allowed_tank
+
+/obj/structure/oilwell/offshore/probe/offshore_storm_hold()
+	return test_storm
+
+/obj/structure/oilwell/offshore/probe/offshore_cargo_ready(obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B)
+	return B && B == allowed_tank
+
 var/offshore_failures = 0
 var/offshore_runtime_error = FALSE
 /proc/offshore_check(condition, label)
@@ -142,7 +157,36 @@ var/offshore_runtime_error = FALSE
 		offshore_check(land_well.base == spring && spring.flows() && land_well.factory_accepts(B), "working land spring accepts while its stock is temporarily empty")
 		qdel(land_well)
 		qdel(spring)
+		offshore_export_checks(rich, F)
 	catch(var/exception/e)
 		offshore_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = offshore_failures, "runtime_error" = offshore_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+
+/proc/offshore_export_checks(turf/rich, obj/structure/offshore_field_reserve/F)
+	var/obj/structure/oilwell/offshore/probe/R = new(rich)
+	var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/buffer = new(R)
+	var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/cargo = new(locate(10, 3, 1))
+	R.load_barrel(FALSE)
+	R.test_storm = TRUE
+	R.pump_batch()
+	offshore_check(!buffer.reagents.total_volume && F.petroleum_remaining == 50 && findtext(R.offshore_status(), "severe weather"), "storm stops pumping, preserves reserves, and reports why")
+	R.test_storm = FALSE
+	R.pump_batch()
+	offshore_check(F.petroleum_remaining == 20 && buffer.reagents.get_reagent_amount("petroleum") == 30, "production resumes after the storm")
+	offshore_check(!R.offshore_load_cargo(cargo) && !cargo.reagents.total_volume, "cargo outside the selected stationary vessel cannot load")
+	R.allowed_tank = cargo
+	cargo.reagents.add_reagent("water", 5)
+	offshore_check(!R.offshore_load_cargo(cargo), "a contaminated cargo tank cannot receive crude")
+	cargo.reagents.remove_reagent("water", 5)
+	cargo.reagents.add_reagent("petroleum", 990)
+	offshore_check(R.offshore_load_cargo(cargo) == 10 && cargo.reagents.get_reagent_amount("petroleum") == 1000 && buffer.reagents.get_reagent_amount("petroleum") == 20, "ship loading debits only what fits")
+	offshore_check(R.fluid_supply_holder() == buffer.reagents, "pipes still use the original wellhead tank")
+	qdel(R)
+	map = new /obj/map_metadata/offshore_probe
+	map.sea_layer_surface_z = 0
+	var/turf/near = new /turf/floor/beach/water/deep/saltwater(locate(10, 4, 1))
+	new /turf/floor/dirt(locate(11, 4, 1))
+	var/turf/far = new /turf/floor/beach/water/deep/saltwater(locate(23, 4, 1))
+	offshore_check(offshore_on_shelf(near) && !offshore_on_shelf(far), "ocean maps without a seabed use real nearby shore, not map edges")

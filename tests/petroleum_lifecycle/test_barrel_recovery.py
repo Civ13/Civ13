@@ -238,6 +238,14 @@ class OilWellBarrelRecovery(unittest.TestCase):
         readiness = vm.extract(source, '/obj/structure/oilwell/offshore/proc/offshore_cargo_ready')
         self.assertIn('C.anchored && !C.making_way() && C.ledger.held()', readiness)
 
+    def test_offshore_geology_does_not_travel_with_a_boat(self):
+        source = vm.read('code/modules/1713/offshore_rig.dm')
+        reserve = vm.extract(source, '/obj/structure/offshore_field_reserve/craft_cargo')
+        self.assertIn('return FALSE', reserve)
+        lookup = vm.extract(source, '/proc/offshore_field_reserve')
+        self.assertIn('offshore_field_anchor(T)', lookup)
+        self.assertIn('if (F || !create || persistence_admission_blocked())', lookup)
+
     def test_offshore_platform_rechecks_the_shelf_and_anchored_boat(self):
         source = vm.read('code/modules/1713/offshore_rig.dm')
         placement = vm.extract(source, '/obj/item/weapon/bridge_span/offshore/span_problem')

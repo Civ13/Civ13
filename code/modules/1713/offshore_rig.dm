@@ -60,6 +60,9 @@
 	should_save = TRUE
 	var/petroleum_remaining = 0
 
+/obj/structure/offshore_field_reserve/craft_cargo()
+	return FALSE // A hull crossing this tile must leave the geology behind.
+
 /obj/structure/offshore_field_reserve/ex_act(severity)
 	return FALSE
 
@@ -108,8 +111,14 @@
 	var/datum/craft/C = offshore_vessel(get_turf(H))
 	if (C)
 		return C.anchored && !C.making_way() && C.ledger.held() && !C.turning_to
-	var/obj/structure/vehicle/boat/B = istype(H.loc, /obj/structure/vehicle/boat) ? H.loc : H.buckled
-	return istype(B) && B.anchored && get_turf(B) == get_turf(H)
+	var/turf/T = get_turf(H)
+	var/obj/structure/vehicle/boat/seat = istype(H.loc, /obj/structure/vehicle/boat) ? H.loc : H.buckled
+	if (istype(seat) && seat.anchored && get_turf(seat) == T)
+		return TRUE
+	for (var/obj/structure/vehicle/boat/B in T)
+		if (B.anchored && (B.driver == H || (H in B.ontop)))
+			return TRUE
+	return FALSE
 
 /obj/item/weapon/offshore_survey_kit
 	name = "offshore survey kit"
