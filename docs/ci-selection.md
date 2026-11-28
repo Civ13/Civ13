@@ -412,3 +412,14 @@ compilation; correctness, memory, movement mutation controls and failed evidence
 retention are unchanged. Installed trees, test outputs and verdicts are not cached.
 Changing this workflow still automatically selects its existing native PR job;
 this optimization does not authorize a new native run.
+
+
+### Native save/load constructor sweep
+
+For ordinary game-changing runs on the public Civ13 repository, the full
+constructor sweep runs on a standard Ubuntu runner alongside game compilation.
+It uses the exact selected head and the same pinned BYOND archive, then compiles
+its own fixture. The required aggregate rejects skipped, failed, or cancelled
+sweeps when selected. Private copies, forks, and manual dispatches keep the
+serial sweep in the build job. Explicit negative controls and exact-head local
+attestation rules are unchanged.

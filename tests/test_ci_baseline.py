@@ -2030,7 +2030,7 @@ class AggregateTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/test.yml').read_text()
         aggregate = workflow.split('\n  ci-required:\n')[1]
         self.assertIn('if: always()', aggregate)
-        self.assertIn('needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances]', aggregate)
+        self.assertIn('needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances, load-construction]', aggregate)
         self.assertIn('CI_NEEDS: ${{ toJSON(needs) }}', aggregate)
         self.assertIn('--compile-receipt .ci/compile/compile.json', aggregate)
         self.assertIn('include-hidden-files: true', aggregate)

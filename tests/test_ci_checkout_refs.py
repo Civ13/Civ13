@@ -499,11 +499,11 @@ class CheckoutRefsTests(unittest.TestCase):
                     self.assertIsInstance(node.value, bool)
             self.assertFalse(eval(compile(parsed, '<shallow build fixture>', 'eval'), {'__builtins__': {}}, {}), name)
 
-        # Reviewed exception (Val, 2026-11-18): the load construction sweep
-        # needs no history and runs on every game build, after compilation.
+        # The sweep needs no history. The serial fallback still runs after
+        # compilation; ordinary public upstream runs use a dedicated job.
         always_on = 'Verify every saveable type constructs the way a load does'
         self.assertEqual(re.findall(r'^        if: (.*)$', named[always_on], re.M),
-                         ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success'"])
+                         ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (github.event.repository.full_name != 'Civ13/Civ13' || toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')"])
         self.assertIn('tests/load_construction/run.py --byond-bin', named[always_on])
         self.assertNotIn('--negative-control', named[always_on])
         for name in named.keys() - plumbing - {always_on}:
@@ -513,6 +513,54 @@ class CheckoutRefsTests(unittest.TestCase):
         named[name] = original.replace("needs.changes.outputs.extensive == 'true'", 'true', 1)
         with self.assertRaises((AssertionError, SyntaxError)):
             fixture_cannot_run(name, set())
+
+    def test_constructor_sweep_has_one_route_and_required_non_skipped_result(self):
+        import itertools
+        workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
+        job = workflow.split('\n  load-construction:\n', 1)[1]
+        self.assertIn('needs: [changes, local-attestation]', job)
+        self.assertIn('runs-on: ubuntu-latest', job)
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha || github.sha }}", job)
+        self.assertIn('persist-credentials: false', job)
+        self.assertIn('test "$(git rev-parse HEAD)" = "$CI_HEAD"', job)
+        self.assertIn('travis_pre_byond.sh --setup-only', job)
+        self.assertEqual(job.count('tests/load_construction/run.py --byond-bin'), 1)
+        self.assertIn('Run the full save/load constructor sweep', job)
+        self.assertNotIn('--range', job)
+        self.assertNotIn('continue-on-error', job)
+        aggregate = workflow.split('      - name: Require the selected parallel load construction sweep\n', 1)[1].split('      - name:', 1)[0]
+        build_step = workflow.split('      - name: Verify every saveable type constructs the way a load does\n', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('${{ needs.load-construction.result }}', aggregate)
+        self.assertIn('[ "$LOAD_CONSTRUCTION_RESULT" != success ]', aggregate)
+        self.assertIn('exit 1', aggregate)
+        guards = [re.search(r'(?m)^ +if: (.*)$', block)[1] for block in (job, aggregate, build_step)]
+        for upstream, public, manual, game, waived, duplicate, selected in itertools.product((False, True), repeat=7):
+            env = {
+                "github.event.repository.full_name == 'Civ13/Civ13'": upstream,
+                "github.event.repository.full_name != 'Civ13/Civ13'": not upstream,
+                "toJSON(github.event.repository.private) == 'false'": public,
+                "toJSON(github.event.repository.private) != 'false'": not public,
+                "github.event_name != 'workflow_dispatch'": not manual,
+                "github.event_name == 'workflow_dispatch'": manual,
+                "needs.changes.outputs.game == 'true'": game,
+                "needs.local-attestation.outputs.skip != 'true'": not waived,
+                "needs.changes.outputs.skip_duplicate != 'true'": not duplicate,
+                "needs.changes.result == 'success'": selected,
+                "steps.compile.outcome == 'success'": selected and not duplicate and not waived,
+                "always()": True,
+                "!cancelled()": True,
+            }
+            def evaluate(expression):
+                for fragment, truth in env.items():
+                    expression = expression.replace(fragment, str(truth))
+                expression = expression.replace('&&', ' and ').replace('||', ' or ')
+                self.assertRegex(expression, r'^[() TrueFalsndor]+$')
+                return eval(expression, {'__builtins__': {}}, {})
+            parallel, required, serial = map(evaluate, guards)
+            self.assertEqual(parallel, required)
+            self.assertFalse(parallel and serial)
+            self.assertEqual(parallel or serial, selected and not duplicate and not waived and game)
+            self.assertEqual(parallel, selected and not duplicate and not waived and game and upstream and public and not manual)
 
     def test_build_rejects_missing_and_invalid_suite_output(self):
         workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
