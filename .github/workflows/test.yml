@@ -2865,6 +2865,14 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci_baseline.py
+            /scripts/ci_checkout_refs.py
+            /scripts/ci_skill_prose.py
+            /scripts/byond_toolchain.py
+            /scripts/local_ci.py
+            /tools/byond/version.json
       - name: Prepare exact comparison commit
         if: needs.changes.result == 'success'
         timeout-minutes: 2
