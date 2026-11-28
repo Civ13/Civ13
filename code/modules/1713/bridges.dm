@@ -137,7 +137,7 @@
 	return TRUE
 
 /obj/item/weapon/bridge_span/proc/build_span(turf/T, mob/user)
-	var/problem = bridge_span_problem(T, user)
+	var/problem = span_problem(T, user)
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return FALSE
@@ -150,7 +150,7 @@
 	var/turf/start = get_turf(user)
 	if (!do_after(user, build_time, T) || get_turf(user) != start || loc != user)
 		return FALSE
-	problem = bridge_span_problem(T, user)
+	problem = span_problem(T, user)
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return FALSE
@@ -164,6 +164,9 @@
 	user.drop_from_inventory(src)
 	qdel(src)
 	return TRUE
+
+/obj/item/weapon/bridge_span/proc/span_problem(turf/T, mob/user)
+	return bridge_span_problem(T, user)
 
 // Why a span cannot go on T for user, or null.
 /proc/bridge_span_problem(turf/T, mob/user)
