@@ -108,12 +108,27 @@ parasite; event-only illnesses (zombie infection) separately.
 
 ## Phase 3 - 1013 and 1713: infirmaries and apothecaries
 
-- Carried from phase 2: a warm, fed and watered patient in bed heals surface
-  wounds and regains blood faster; drinking boiled water while sick eases
-  illness pain; a laid-out sickroom (beds together under a roof) speeds bed
-  rest for everyone in it.
-- Infirmary role: isolation (a closed room with a door halves plague and flu
-  spread to people outside it), sanitation (washed bedding, cleaned floors).
+Built first (proposed numbers, open to Val's tuning):
+
+- Bed rest and warmth: a fed and watered patient rebuilds blood at 0.2 a tick
+  (already in the game); kept warm in a bed (body no more than 5 degrees
+  below normal) it is 0.3 (`heart.dm`, `BED_REST_BLOOD_REGEN`).
+- Drinking eases illness: a severely ill patient whose water is 150 or more
+  aches 10 less (pain ceiling 20 instead of 30, 50 instead of 60 when
+  critical; `severe_disease.dm`).
+- Sickroom (Field Surgery): a patient with plague, typhus, cholera or malaria
+  resting in a bed under a roof, with another bed within two tiles, gets a
+  slow course of care at 0.1 a tick (a full course in about 30 minutes,
+  against 10 for herbs and 20 for cholera fluids). It counts as treatment, so
+  the body also fights at the treated pace (`sickroom_care.dm`).
+- Isolation already works: flu and plague spread needs line of sight or
+  adjacency, so walls and closed doors stop it. No change needed.
+- Surface wound healing in bed is unchanged: its numbers are pinned by the
+  bed-healing tests and need Val's call before they move.
+
+Still to build:
+
+- Infirmary role: sanitation (washed bedding, cleaned floors).
 - Apothecary role: better burn dressings, parasite purges in measured doses,
   pain relief (laudanum, willow) with overdose limits.
 - More capable surgery at Surgical Theory: setting compound fractures, safer
