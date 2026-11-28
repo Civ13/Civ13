@@ -6,8 +6,8 @@
 /obj/structure/pigeon_loft
 	name = "pigeon loft"
 	desc = "An outdoor roost for homing pigeons. Bring a live pigeon here and choose Train Homing Pigeon while pulling it. Returned letters land at the foot of the loft."
-	icon = 'icons/obj/mail.dmi'
-	icon_state = "wood_mailbox_closed"
+	icon = 'icons/obj/pigeon_loft.dmi'
+	icon_state = "pigeon_loft"
 	density = FALSE
 	anchored = TRUE
 	not_disassemblable = FALSE
