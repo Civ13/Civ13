@@ -123,7 +123,8 @@ def assert_workflow_contract(workflow):
             raise AssertionError('Missing job identity boundary: ' + job)
         section = job_body.split(end_marker, 1)[0]
         required = (
-            '    needs: [changes, local-attestation]\n',
+            ('    needs: [changes, local-attestation, baseline-0, baseline-1, baseline-2]\n'
+             if job == 'baseline' else '    needs: [changes, local-attestation]\n'),
             '      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093\n',
             '      attempt: ${{ github.run_attempt }}\n',
             '          name: ci-selection-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.changes.outputs.attempt }}\n',
@@ -135,7 +136,8 @@ def assert_workflow_contract(workflow):
             '          persist-credentials: false\n',
         ) if job == 'baseline' else ())
         for fragment in required:
-            if section.count(fragment) != 1:
+            expected_count = 4 if job == 'baseline' and 'download-artifact@' in fragment else 1
+            if section.count(fragment) != expected_count:
                 raise AssertionError('Missing or duplicate ' + job + ' identity/provenance: ' + fragment.strip())
         if job == 'build':
             # Exactly one of two complementary checkouts runs: shallow with an
@@ -200,7 +202,7 @@ def assert_workflow_contract(workflow):
                 raise AssertionError('Baseline preparation ordering changed')
         # A trusted local attestation (#3777) skips both producers; any doubt
         # leaves skip false and the original selection gate applies unchanged.
-        selection_gate = ("    if: needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'\n" if job == 'baseline' else
+        selection_gate = ("    if: always() && !cancelled() && needs.changes.result == 'success' && needs.local-attestation.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'\n" if job == 'baseline' else
                           "    if: always() && !cancelled() && needs.local-attestation.outputs.skip != 'true' && (needs.changes.result != 'success' || needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch'))\n")
         if section.count(selection_gate) != 1:
             raise AssertionError('Changed ' + job + ' selection or failure gate')
