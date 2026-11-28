@@ -87,7 +87,7 @@ class PresenterSourceContracts(unittest.TestCase):
         self.assertFalse(hidden(0, 4))  # Unrelated region remains visible.
         self.assertTrue(hidden(4, .125, 2.125, 0))  # Smooth-offset blocker.
         self.assertIn('owner.images |= I', block)
-        self.assertIn('owned_images |= I', block)
+        self.assertIn('owned_images[I] = TRUE', block)
         self.assertNotIn('screen_loc', block)
         self.assertIn('blocker.step_x / 32', block)
         self.assertIn('target.step_x / 32', block)
