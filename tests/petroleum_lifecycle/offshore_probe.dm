@@ -15,6 +15,21 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/offshore_probe/New()
+	return
+
+// Tests the production transfer/stop bodies while controlling the two
+// external boundaries (the weather and the vessel's mooring).
+/obj/structure/oilwell/offshore/probe
+	var/test_storm = FALSE
+	var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/allowed_tank
+
+/obj/structure/oilwell/offshore/probe/offshore_storm_hold()
+	return test_storm
+
+/obj/structure/oilwell/offshore/probe/offshore_cargo_ready(obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B)
+	return B && B == allowed_tank
+
 var/offshore_failures = 0
 var/offshore_runtime_error = FALSE
 /proc/offshore_check(condition, label)
@@ -52,18 +67,17 @@ var/offshore_runtime_error = FALSE
 
 		var/mob/builder = new /mob(rich)
 		offshore_check(offshore_rig_build_refusal(builder, /obj/structure/oilwell) == null, "other recipes are not checked")
-		offshore_check(findtext(offshore_rig_build_refusal(builder, /obj/structure/oilwell/offshore), "bridge deck"), "open water without a deck is refused")
-		new /obj/covers/bridge(rich)
-		offshore_check(offshore_rig_build_refusal(builder, /obj/structure/oilwell/offshore) == null, "a deck over an oil field is accepted")
+		offshore_check(findtext(offshore_rig_build_refusal(builder, /obj/structure/oilwell/offshore), "fixed offshore platform"), "open water without a platform is refused")
+		var/obj/covers/bridge/legacy = new(rich)
+		offshore_check(offshore_rig_build_refusal(builder, /obj/structure/oilwell/offshore), "an ordinary deck cannot build a new rig")
 		builder.loc = dry
 		new /obj/covers/bridge(dry)
-		offshore_check(findtext(offshore_rig_build_refusal(builder, /obj/structure/oilwell/offshore), "no oil"), "a deck over dry seabed is refused")
+		offshore_check(findtext(offshore_rig_build_refusal(builder, /obj/structure/oilwell/offshore), "fixed offshore platform"), "an ordinary deck over dry seabed is refused")
 		builder.loc = rich
 
 		var/obj/item/weapon/reagent_containers/glass/barrel/B = new(rich)
 		var/obj/structure/oilwell/offshore/R = new(rich)
 		offshore_check(!R.base && !R.work_barrel && B.loc == rich, "rig needs no spring and leaves floor barrels alone on build")
-		offshore_check(findtext(offshore_rig_build_refusal(builder, /obj/structure/oilwell/offshore), "already"), "a second rig on the same deck is refused")
 		R.load_barrel()
 		offshore_check(R.work_barrel == B && B.loc == R && R.extracting_now && R.extraction_pending, "loading a barrel starts drilling")
 		R.extraction_due = 0
@@ -97,7 +111,44 @@ var/offshore_runtime_error = FALSE
 		incoming.reagents.add_reagent("petroleum", 17)
 		offshore_check(R.factory_accepts(incoming) && R.factory_insert(incoming) && !R.base && R.work_barrel == incoming && incoming.loc == R && incoming.reagents.get_reagent_amount("petroleum") == 17, "feeder accepts exact part-filled barrel on productive offshore field without a spring")
 		offshore_check(!R.factory_accepts(B) && !R.factory_insert(B) && B.loc == rich, "occupied rig refuses another barrel")
+		var/turf/rich2 = new /turf/floor/beach/water/deep/saltwater(locate(10, 3, 1))
+		var/obj/structure/offshore_field_reserve/F = offshore_field_reserve(rich)
+		offshore_check(F && F == offshore_field_reserve(rich2) && F.petroleum_remaining == 8970, "two sites share one debited field reserve")
+		F.petroleum_remaining = 5
+		R.pump_batch()
+		offshore_check(F.petroleum_remaining == 0 && incoming.reagents.get_reagent_amount("petroleum") == 22, "the last batch is bounded by the reserve")
+		R.pump_batch()
+		offshore_check(!R.has_source() && incoming.reagents.get_reagent_amount("petroleum") == 22, "empty reserves never refill from the seed")
+		qdel(legacy)
+		offshore_check(!R.offshore_supported() && !R.fluid_supply_holder() && findtext(R.offshore_status(), "No supporting"), "losing the deck shuts down the rig and pipe output")
 		qdel(R)
+		offshore_check(offshore_field_reserve(rich2) == F && !F.petroleum_remaining && incoming.loc == rich, "teardown preserves both depletion and the original barrel")
+		var/turf/reserve_site = get_turf(F)
+		var/savefile/disk = new("offshore-reserve.sav")
+		disk["/format_version"] << 2
+		map_storage.clear_bookkeeping()
+		map_storage.saving_z = 1
+		var/reserve_id = map_storage.BuildVarDirectory(disk, F, 1)
+		disk.Flush()
+		qdel(F)
+		disk = null
+		map_storage.clear_bookkeeping()
+		disk = new("offshore-reserve.sav")
+		F = map_storage.Load_Entry(disk, reserve_id, null, reserve_site)
+		offshore_check(F && offshore_field_reserve(rich2) == F && F.petroleum_remaining == 0, "disk restore preserves the depleted field independently of rigs")
+		map_storage.clear_bookkeeping()
+		F.petroleum_remaining = 50
+		var/obj/covers/bridge/offshore/deck = new(rich)
+		var/obj/structure/oilwell/offshore/platform_rig = new(rich)
+		offshore_check(platform_rig.fixed_platform_required && platform_rig.offshore_supported(), "a new rig binds to the fixed platform")
+		var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/tank = new(platform_rig)
+		platform_rig.load_barrel(FALSE)
+		platform_rig.pump_batch()
+		offshore_check(!tank.reagents.total_volume && F.petroleum_remaining == 50 && findtext(platform_rig.offshore_status(), "no power"), "a fixed rig without power spends no reserve")
+		qdel(deck)
+		new /obj/covers/bridge(rich)
+		offshore_check(!platform_rig.offshore_supported(), "an ordinary replacement cannot bypass new platform requirements")
+		qdel(platform_rig)
 
 		var/turf/land = locate(15, 2, 1)
 		var/obj/structure/oil_spring/spring = new(land)
@@ -106,7 +157,36 @@ var/offshore_runtime_error = FALSE
 		offshore_check(land_well.base == spring && spring.flows() && land_well.factory_accepts(B), "working land spring accepts while its stock is temporarily empty")
 		qdel(land_well)
 		qdel(spring)
+		offshore_export_checks(rich, F)
 	catch(var/exception/e)
 		offshore_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = offshore_failures, "runtime_error" = offshore_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+
+/proc/offshore_export_checks(turf/rich, obj/structure/offshore_field_reserve/F)
+	var/obj/structure/oilwell/offshore/probe/R = new(rich)
+	var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/buffer = new(R)
+	var/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/cargo = new(locate(10, 3, 1))
+	R.load_barrel(FALSE)
+	R.test_storm = TRUE
+	R.pump_batch()
+	offshore_check(!buffer.reagents.total_volume && F.petroleum_remaining == 50 && findtext(R.offshore_status(), "severe weather"), "storm stops pumping, preserves reserves, and reports why")
+	R.test_storm = FALSE
+	R.pump_batch()
+	offshore_check(F.petroleum_remaining == 20 && buffer.reagents.get_reagent_amount("petroleum") == 30, "production resumes after the storm")
+	offshore_check(!R.offshore_load_cargo(cargo) && !cargo.reagents.total_volume, "cargo outside the selected stationary vessel cannot load")
+	R.allowed_tank = cargo
+	cargo.reagents.add_reagent("water", 5)
+	offshore_check(!R.offshore_load_cargo(cargo), "a contaminated cargo tank cannot receive crude")
+	cargo.reagents.remove_reagent("water", 5)
+	cargo.reagents.add_reagent("petroleum", 990)
+	offshore_check(R.offshore_load_cargo(cargo) == 10 && cargo.reagents.get_reagent_amount("petroleum") == 1000 && buffer.reagents.get_reagent_amount("petroleum") == 20, "ship loading debits only what fits")
+	offshore_check(R.fluid_supply_holder() == buffer.reagents, "pipes still use the original wellhead tank")
+	qdel(R)
+	map = new /obj/map_metadata/offshore_probe
+	map.sea_layer_surface_z = 0
+	var/turf/near = new /turf/floor/beach/water/deep/saltwater(locate(10, 4, 1))
+	new /turf/floor/dirt(locate(11, 4, 1))
+	var/turf/far = new /turf/floor/beach/water/deep/saltwater(locate(23, 4, 1))
+	offshore_check(offshore_on_shelf(near) && !offshore_on_shelf(far), "ocean maps without a seabed use real nearby shore, not map edges")

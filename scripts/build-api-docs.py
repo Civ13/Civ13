@@ -36,6 +36,19 @@ def inject(text, marker, replacement, name):
         raise SystemExit(f'Missing {marker} in {name}; dmdoc markup changed')
     return text.replace(marker, replacement)
 
+# code/__defines/_rust_g.dm is upstream rust-g's rust_g.dm, byte-pinned by
+# tools/rust_g/version.json, so its doc comments cannot be edited here. Drop the
+# dmdoc diagnostics grouped under its rustg_ macros; every other diagnostic must
+# still match the baseline.
+def vendored_filtered(lines):
+    kept, skipping = [], False
+    for line in lines:
+        if not line.startswith((' ', '\t')):
+            skipping = line.startswith('#define rustg_')
+        if not skipping:
+            kept.append(line)
+    return kept
+
 def main():
     os.chdir(ROOT)
     system = platform.system()
@@ -57,7 +70,7 @@ def main():
     print(run.stdout)
     print(run.stderr)
     expected = (ROOT / 'docs/api/baseline-diagnostics.txt').read_text().splitlines()
-    actual = run.stderr.splitlines()
+    actual = vendored_filtered(run.stderr.splitlines())
     if run.returncode or actual != expected:
         raise SystemExit('Generator failed or diagnostics changed; inspect .cache/api-docs/generation.log')
     entries = []

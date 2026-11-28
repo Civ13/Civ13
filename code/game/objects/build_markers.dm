@@ -6,12 +6,21 @@
 // and stops nothing: it is not solid, a click on it goes to its tile, and it
 // goes when everything it asks for stands on the tile.
 //
+// Nobody sees the peg object itself: it is invisible and takes no clicks.
+// Its tag is an image shown only to the player who pegged the plan out (the
+// ckey in its set_id) and, when they share it, to the members of their
+// faction (share_civ). Other players' clients are never sent anything, so
+// pegs cannot clutter the world for them. Each player may have
+// BUILD_MARKER_PLAYER_MAX pegs standing; there is no world-wide limit.
+//
 // A peg knows only text, so it survives a save as it is:
 //   wants     "kind=label;kind=label", what is still to build here, the
 //             first of them shown on the tag
 //   set_id    the pegs of one marking-out share it
 //   set_name  what the plan is called
 //   note      a note pinned to the tile
+//   owner     the ckey of whoever pegged it out
+//   share_civ the faction it is shown to as well, or ""
 //
 // Whoever marks a plan out (house_plan_pegs.dm marks a house) calls
 // build_marker_place() for each tile with a list of "kind=label" and pulls
@@ -125,6 +134,7 @@
 	if (!isturf(T) || !length(set_id))
 		return null
 	var/obj/effect/build_marker/old = build_marker_at(T, set_id)
+	var/old_share = old ? old.share_civ : build_markers_shared_with(set_id)
 	if (old)
 		qdel(old)
 	var/list/kinds = build_marker_kinds()
@@ -135,16 +145,95 @@
 			left += want
 	if (!left.len && !length(note))
 		return null
-	var/list/standing = build_marker_registry()
-	if (standing.len >= BUILD_MARKER_WORLD_MAX)
+	var/owner = build_marker_set_owner(set_id)
+	if (build_markers_full(owner))
 		return null
 	var/obj/effect/build_marker/M = new(T)
 	M.wants = jointext(left, ";")
 	M.set_id = set_id
 	M.set_name = set_name
 	M.note = note ? "[note]" : ""
+	M.owner = owner
+	M.share_civ = old_share
+	M.counted()
 	M.update_tag()
+	M.show()
 	return M
+
+/// The ckey in a set_id ("house-<ckey>-<time>-<n>"), or "" for one with none.
+/proc/build_marker_set_owner(set_id)
+	var/list/parts = splittext("[set_id]", "-")
+	return parts.len >= 4 ? ckey(parts[2]) : ""
+
+/// How many pegs each player has standing: ckey = count.
+/proc/build_marker_owner_counts()
+	var/static/list/counts = list()
+	return counts
+
+/// Whether a player already has their fill of pegs standing.
+/proc/build_markers_full(owner)
+	return length(owner) && build_marker_owner_counts()[owner] >= BUILD_MARKER_PLAYER_MAX
+
+/// The clients a marking-out's pegs are shown to: whoever pegged it out, and
+/// the members of the faction it is shared with.
+/proc/build_marker_viewers(owner, share_civ)
+	. = list()
+	if (!length(owner))
+		return
+	for (var/client/C in clients)
+		if (C.ckey == owner)
+			. += C
+		else if (length(share_civ) && ishuman(C.mob))
+			var/mob/living/human/H = C.mob
+			if (H.stat != DEAD && H.civilization == share_civ)
+				. += C
+
+/// The clients each marking-out is shown to now: set_id = list of clients.
+/proc/build_marker_shown()
+	var/static/list/shown = list()
+	return shown
+
+/// Shows each marking-out to the clients that should see it and hides it from
+/// the rest: whoever just logged in, joined or left the faction, or logged out.
+/proc/build_markers_refresh()
+	var/list/sets = list()
+	for (var/obj/effect/build_marker/M in build_marker_registry())
+		if (QDELETED(M))
+			continue
+		if (!sets[M.set_id])
+			sets[M.set_id] = list()
+		sets[M.set_id] += M
+	var/list/shown = build_marker_shown()
+	for (var/set_id in shown.Copy())
+		if (!sets[set_id])
+			shown -= set_id
+	for (var/set_id in sets)
+		var/list/pegs = sets[set_id]
+		var/obj/effect/build_marker/first = pegs[1]
+		var/list/want = build_marker_viewers(first.owner, first.share_civ)
+		var/list/had = shown[set_id] || list()
+		for (var/client/C in had - want)
+			for (var/obj/effect/build_marker/M in pegs)
+				C.images -= M.tag_image
+		for (var/client/C in want - had)
+			for (var/obj/effect/build_marker/M in pegs)
+				if (M.tag_image)
+					C.images |= M.tag_image
+		shown[set_id] = want
+
+/// Shares a marking-out with a faction (civ), or with nobody ("").
+/proc/build_markers_share(set_id, civ)
+	. = 0
+	for (var/obj/effect/build_marker/M in build_markers_of(set_id))
+		M.share_civ = civ ? "[civ]" : ""
+		.++
+	build_markers_refresh()
+
+/// The faction a marking-out is shared with, or "".
+/proc/build_markers_shared_with(set_id)
+	for (var/obj/effect/build_marker/M in build_markers_of(set_id))
+		return M.share_civ
+	return ""
 
 /proc/build_marker_want_kind(want)
 	var/cut = findtext(want, "=")
@@ -176,6 +265,7 @@
 	spawn (BUILD_MARKER_SWEEP)
 		var/list/standing = build_marker_registry()
 		while (standing.len)
+			build_markers_refresh()
 			var/looked = 0
 			for (var/obj/effect/build_marker/M in standing.Copy())
 				if (!QDELETED(M))
@@ -183,6 +273,7 @@
 				if (++looked % BUILD_MARKER_BATCH == 0)
 					sleep(1)
 			sleep(BUILD_MARKER_SWEEP)
+		build_markers_refresh()
 		running = FALSE
 
 /obj/effect/build_marker
@@ -193,12 +284,18 @@
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
+	invisibility = 101 // only its tag image is seen, and only by its owner
+	mouse_opacity = 0
 	layer = 2.15 // on the floor, under whatever is built on the tile
-	map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note"
+	map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note;owner;share_civ"
 	var/wants = ""
 	var/set_id = ""
 	var/set_name = ""
 	var/note = ""
+	var/owner = ""
+	var/share_civ = ""
+	var/tmp/image/tag_image = null
+	var/tmp/counted = FALSE
 
 /obj/effect/build_marker/New()
 	..()
@@ -206,10 +303,46 @@
 	standing |= src
 	build_marker_sweep()
 
+/obj/effect/build_marker/after_load()
+	..()
+	counted()
+	update_tag()
+	show()
+
 /obj/effect/build_marker/Destroy()
 	var/list/standing = build_marker_registry()
 	standing -= src
+	if (counted && length(owner))
+		var/list/counts = build_marker_owner_counts()
+		counts[owner] = max(0, counts[owner] - 1)
+		if (!counts[owner])
+			counts -= owner
+	var/list/viewers = build_marker_shown()[set_id]
+	if (tag_image)
+		for (var/client/C in viewers)
+			C.images -= tag_image
+		tag_image.loc = null
+		tag_image = null
 	return ..()
+
+/// Counts the peg against its owner's fill, once.
+/obj/effect/build_marker/proc/counted()
+	if (counted || !length(owner))
+		return
+	counted = TRUE
+	var/list/counts = build_marker_owner_counts()
+	counts[owner]++
+
+/// Shows the tag to the clients that already see this marking-out; a new
+/// marking-out is shown to its owner at once.
+/obj/effect/build_marker/proc/show()
+	if (!tag_image || !isturf(loc))
+		return
+	var/list/shown = build_marker_shown()
+	if (!(set_id in shown))
+		shown[set_id] = build_marker_viewers(owner, share_civ)
+	for (var/client/C in shown[set_id])
+		C.images |= tag_image
 
 /obj/effect/build_marker/proc/want_list()
 	return length(wants) ? splittext(wants, ";") : list()
@@ -224,6 +357,14 @@
 	else
 		icon_state = length(note) ? "note" : "peg"
 		name = length(note) ? "peg (note)" : initial(name)
+	if (!isturf(loc))
+		return
+	if (!tag_image)
+		tag_image = image(icon, loc, icon_state, layer)
+		tag_image.plane = plane
+		tag_image.mouse_opacity = 0
+	else
+		tag_image.icon_state = icon_state
 
 /// Strikes off what now stands on the tile; the peg goes with its last want
 /// unless a note is pinned to it, and goes when its floor does.
@@ -266,7 +407,6 @@
 		to_chat(user, "Still to build on this tile: [wants_text()].")
 	if (length(note))
 		to_chat(user, "<i>Note:</i> [note]")
-	to_chat(user, "<span class='notice'>Alt-click it to pull it up.</span>")
 
 /// A peg never takes a click meant for its tile: only examining (shift) and
 /// pulling (alt) reach the peg itself.
@@ -276,22 +416,3 @@
 		return ..()
 	var/turf/T = loc
 	return T.Click(location, control, params)
-
-/obj/effect/build_marker/AltClick(mob/user)
-	if (!ishuman(user) || user.stat || user.restrained() || !Adjacent(user))
-		return ..()
-	var/list/options = list("This peg")
-	if (length(set_id))
-		options += "Every peg of this plan"
-	options += "Cancel"
-	var/choice = WWinput(user, "Pull up which pegs?", name, "Cancel", options)
-	if (QDELETED(src) || QDELETED(user) || user.stat || !Adjacent(user))
-		return TRUE
-	if (choice == "This peg")
-		user.visible_message("<span class='notice'>[user] pulls up a builder's peg.</span>", "<span class='notice'>You pull up the peg.</span>")
-		qdel(src)
-	else if (choice == "Every peg of this plan")
-		var/label = length(set_name) ? set_name : "the plan"
-		var/n = build_markers_pull(set_id)
-		user.visible_message("<span class='notice'>[user] pulls up the pegs of [label].</span>", "<span class='notice'>You pull up [n] peg\s of [label].</span>")
-	return TRUE

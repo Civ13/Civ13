@@ -93,10 +93,13 @@ const STATUS = {
   1: ['warn', 'Read-only'],
 } as const;
 
-type TitleBarProps = { title: string; status?: number; windowId?: string; onSlot: (slot: HTMLElement | null) => void; onClose: () => void };
+// reader: a window made only for reading. Read-only is its normal state, so the
+// status keeps its label but drops the warning colour.
+type TitleBarProps = { title: string; status?: number; reader?: boolean; windowId?: string; onSlot: (slot: HTMLElement | null) => void; onClose: () => void };
 
-export function TitleBar({ title, status, windowId, onSlot, onClose }: TitleBarProps) {
-  const [tone, label] = STATUS[status as 1 | 2] ?? ['bad', 'Unavailable'];
+export function TitleBar({ title, status, reader, windowId, onSlot, onClose }: TitleBarProps) {
+  const [statusTone, label] = STATUS[status as 1 | 2] ?? ['bad', 'Unavailable'];
+  const tone = reader && status === 1 ? 'calm' : statusTone;
   return <div className="civ13-titlebar" onPointerDown={windowId ? event => startGesture(windowId, event, null) : undefined}>
     <span className={`civ13-titlebar__status civ13-titlebar__status--${tone}`} title={label} aria-label={label} role="img">{'●'}</span>
     <h1 className="civ13-titlebar__title">{title}</h1>

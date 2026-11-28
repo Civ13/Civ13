@@ -558,11 +558,26 @@
 	// Avoid consuming tiny residues that reagent holders discard automatically.
 	if(input_amount < 1)
 		return FALSE
+	// A blood sample is also a lab test: print what it carries before it splits.
+	if(largest == "blood")
+		print_blood_report()
 	for(var/id in products)
 		collector.reagents.add_reagent(id, input_amount * products[id], safety = TRUE)
 	reagents.remove_reagent(largest, input_amount)
 	collector.reagents.handle_reactions()
 	return TRUE
+
+// Lab confirmation of poisons and illness (docs/era-medicine.md).
+/obj/structure/centrifuge/proc/print_blood_report()
+	var/text = blood_lab_report(reagents)
+	if(!text)
+		return null
+	var/obj/item/weapon/paper/report = new /obj/item/weapon/paper(get_turf(src))
+	report.name = "blood test report"
+	report.info = text
+	report.update_icon()
+	visible_message(SPAN_NOTICE("\The [src] prints a blood test report."))
+	return report
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

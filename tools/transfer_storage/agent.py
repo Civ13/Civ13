@@ -183,10 +183,12 @@ def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_re
                 with lock:
                     result = route(body)
                 return self._answer(200, {'ok': True, 'result': result})
+            # A refusal is a 200 with ok false: rust_g 4.0+ drops the body of
+            # any 4xx/5xx answer, and the world needs the reason and the hold.
             except RegionHeld as e:
-                return self._answer(409, {'ok': False, 'held': True, 'error': str(e)})
+                return self._answer(200, {'ok': False, 'held': True, 'error': str(e)})
             except (TransferError, RadioError, KeyError, TypeError, ValueError) as e:
-                return self._answer(409, {'ok': False, 'error': str(e)})
+                return self._answer(200, {'ok': False, 'error': str(e)})
 
         def do_GET(self):
             self._answer(405, {'error': 'use POST'})

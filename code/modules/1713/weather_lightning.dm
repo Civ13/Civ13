@@ -1,13 +1,12 @@
 // ============================================================
 // Lightning and thunder (docs/weather-systems.md)
 // ------------------------------------------------------------
-// The heavy core of a rain storm throws lightning. A strike is seen and
-// heard, and that is all it is: it starts no fire and hurts nobody. Each
-// player near enough sees the sky flash, sees the bolt if the place it lands
-// is on their screen, and hears the thunder after a wait that grows with the
-// distance.
+// The heavy core of a rain storm throws lightning. Most bolts are only
+// visual and audible. A rare ground strike can ignite exposed fuel, using
+// the same fire, rain and firefighting rules as any other ground fire.
 // ============================================================
 
+#define WEATHER_LIGHTNING_GROUND_CHANCE 1 // percent of flashes, not of weather ticks
 #define WEATHER_THUNDER_RANGE 90 // tiles the flash and thunder carry
 
 var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
@@ -43,6 +42,8 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy)
 			continue
 		weather_lightning(x, y)
+		if (prob(WEATHER_LIGHTNING_GROUND_CHANCE))
+			weather_lightning_fire(x, y)
 
 // TRUE when the storm over this tile is one that throws lightning: heavy
 // rain, not snow or blowing sand.
@@ -55,6 +56,38 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		return FALSE
 	var/list/state = weather_storm_state(place.climate, strength, weather_storm_severe)
 	return state && (state[1] == "monsoon" || findtext(state[1], "rain") == 1)
+
+// The fire belongs to one tile on the physical surface, not to each viewer's
+// z-level. Rain extinguishes it through the usual fire callbacks.
+/proc/weather_lightning_fire(x, y)
+	if (persistence_save_in_progress || persistence_active_operation)
+		return null
+	var/turf/T = locate(x, y, underground_surface_z())
+	var/area/place = get_area(T)
+	if (!istype(T, /turf/floor) || T.density || !place || place.location != AREA_OUTSIDE)
+		return null
+	if (!weather_lightning_sky(T) || istype(T, /turf/floor/beach/water) || is_open_water(T) || flood_douses(T))
+		return null
+	// A monsoon core puts a ground fire out on its first burn tick.
+	if (weather_at(T) == WEATHER_EXTREME)
+		return null
+	for (var/level = multiz_level_above(T.z), level, level = multiz_level_above(level))
+		if (!istype(locate(x, y, level), /turf/sky))
+			return null
+	if (locate(/obj/effect/fire) in T)
+		return null
+	if (!istype(T, /turf/floor/grass) && !istype(T, /turf/floor/wood))
+		var/fuel = FALSE
+		for (var/obj/O in T)
+			if (O.flammable && !QDELETED(O))
+				fuel = TRUE
+				break
+		if (!fuel)
+			return null
+	var/obj/effect/fire/F = fire_spread_to(T)
+	if (F)
+		T.visible_message(SPAN_DANGER("Lightning strikes the ground and starts a fire!"))
+	return F
 
 // One strike at x,y on every level under that sky. Returns how many players
 // saw or heard it.
@@ -133,3 +166,4 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 	M << S
 
 #undef WEATHER_THUNDER_RANGE
+#undef WEATHER_LIGHTNING_GROUND_CHANCE

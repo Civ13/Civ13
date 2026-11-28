@@ -11,7 +11,7 @@ entry that no longer fails, and on a stall (no completion within --timeout).
 It also builds each atom type four times and fails on a scalar field that the
 restore constructor sets differently each time (the saver omits defaults, so
 such a field changes on every load) unless known_drift.txt lists it.
-Prints the evidence directory.
+Prints the evidence directory and elapsed wall-clock time for each phase.
 """
 import argparse
 import importlib.util
@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from time import perf_counter
 import uuid
 
 HERE = Path(__file__).resolve().parent
@@ -84,6 +85,15 @@ def main():
     print(f'Evidence: {output}', flush=True)
     env = dict(os.environ)
     env['LD_LIBRARY_PATH'] = str(args.byond_bin) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
+    total_started = perf_counter()
+    phase, phase_started = 'prepare fixture', total_started
+
+    def advance_phase(next_phase):
+        nonlocal phase, phase_started
+        now = perf_counter()
+        print(f'Timing: {phase}: {now - phase_started:.2f}s', flush=True)
+        phase, phase_started = next_phase, now
+
     try:
         world = (root / 'code/world.dm').read_text(encoding='utf-8')
         start = world.index('/world/New()')
@@ -111,6 +121,7 @@ def main():
         generated['.dme'].write_text(source + '\n#include "tests/load_construction/probe.dm"\n', encoding='utf-8')
         compiler = args.byond_bin / ('dm.exe' if os.name == 'nt' else 'DreamMaker')
         daemon = args.byond_bin / ('dd.exe' if os.name == 'nt' else 'DreamDaemon')
+        advance_phase('DreamMaker compile')
         build = subprocess.run([str(compiler), '-max_errors', '0', str(generated['.dme'])], cwd=root,
                                capture_output=True, text=True, timeout=600, env=env)
         text = build.stdout + build.stderr
@@ -118,6 +129,7 @@ def main():
         if not compiler_matches(text, build.returncode, args.expected_byond_version):
             print(text, flush=True)
             raise RuntimeError('Pinned production-source compilation failed')
+        advance_phase('stage runtime')
         # The repository copies keep a leading dot so they stay out of sight;
         # the daemon copies drop it. Linux DreamDaemon cannot create the
         # dynamic resource cache beside a dot-named .dmb, so every runtime
@@ -135,6 +147,7 @@ def main():
         command = [str(daemon), str(output / generated['.dmb'].name.lstrip('.'))]
         if os.name == 'nt':
             command += ['-invisible', '-close']
+        advance_phase('DreamDaemon sweep')
         process = subprocess.Popen(command + ['-trusted', '-log', 'runtime.log'], cwd=output,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         try:
@@ -144,6 +157,7 @@ def main():
             process.kill()
             process.wait()
             stalled = True
+        advance_phase('check results')
         log = (output / 'runtime.log').read_text(encoding='utf-8', errors='replace') if (output / 'runtime.log').exists() else ''
         progress = [line for line in log.splitlines() if line.startswith('swept ')]
         problems = []
@@ -195,8 +209,11 @@ def main():
         else:
             print('PASS: every saveable type constructs the way a load does', flush=True)
     finally:
+        advance_phase('clean up')
         for path in generated.values():
             path.unlink(missing_ok=True)
+        advance_phase(None)
+        print(f'Timing: total: {perf_counter() - total_started:.2f}s', flush=True)
 
 
 if __name__ == '__main__':

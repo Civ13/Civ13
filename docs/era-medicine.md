@@ -1,0 +1,157 @@
+# Era medicine
+
+Design and phase plan for medicine that progresses by epoch (Val, 2026-11-28).
+It builds on the existing wound, disease, surgery and resuscitation systems
+rather than replacing them. These are game balance rules, not medical advice.
+
+## Goal
+
+Diagnosis, treatment and research should follow one progression. Each epoch
+can recognise and stabilise every everyday ailment with what it can supply;
+later epochs add certainty, speed and convenience, never a reason the older
+care stops working. An early response may stabilise or manage an ailment
+without curing every injury.
+
+Rules every phase follows:
+
+- Research gates use scarcity of knowledge and materials, never faction gates.
+- No NPC economy: supplies come from players, crops, the wild and crafting.
+- New globals are lazy (`civ13-global-init-limit`).
+- New sprites and UI go through Fable 5.2 (`civ13-art-and-ui`).
+- Player-facing PRs fill `Changelog:`; the wiki Medical guide follows merges.
+
+## The treatment matrix
+
+`code/modules/medicine/treatment_matrix.json` is the single source. For each
+ailment it lists what players can recognise (`signs`), what anyone can do at
+once (`first_aid`), the remedies that treat it and their limits. Each remedy
+names the research node that lets a society supply it (`node`, null for
+anything available from 5000 B.C.) and a `kind`: `care` (rest, warmth,
+pressure), `renewable` (made from crops, the wild or crafting) or `found`
+(event or trade stock that cannot be made).
+
+- The doctor's handbook reads it through `treatment_care_lines()`
+  (`treatment_matrix.dm`). It lists only remedies the reader can supply:
+  their research on civilization maps, the map's epoch elsewhere
+  (`medicine_can_supply()`). Found-only remedies are listed apart, and a
+  line says when later epochs bring more.
+- `python3 scripts/medicine_matrix.py` renders the same table as Markdown for
+  the wiki; `--check` validates remedy references and research nodes.
+- The matrix lists only care that exists in the game. Planned care below
+  joins it when its phase is built.
+
+Groups covered: wounds and burns; fractures and limb loss; blood loss and
+shock; breathing and oxygen loss; poisoning and radiation; dental and organ
+damage; temperature, hunger and dehydration; every named infection and
+parasite; event-only illnesses (zombie infection) separately.
+
+## What master had (2026-11-28)
+
+- Flu: rest, bed rest, fever remedies. Penicillin also sped flu, which the
+  handbook then recommended.
+- Plague, typhus, cholera, malaria: herbs (slow course) from the start;
+  penicillin and quinine later. No timer death: resistance clears them.
+- Worms: wormwood tea, herbs, absinthe; penicillin does nothing.
+- The 1903 immunization clinic prevents cholera only, and region-group
+  dosing waits on `SHARD_IMMUNIZATION_RECORDS` (default off).
+- Injury: dressings, tourniquets, splints, surgery, prosthetics, transfusion,
+  CPR, defibrillation, wound infection rules, slow organ recovery.
+- The handbook (Surgical Theory, 1713) named exact poisons and doses in blood
+  and stomach and recommended medicines without checking the epoch.
+- `docs/disease-survival.md` still said severe illness kills at twenty
+  minutes.
+
+## Phase 1 - one matrix, honest handbook (built)
+
+- Treatment matrix and loader; the handbook's disease and poison advice comes
+  from it, filtered by supply.
+- The handbook shows poisoning as signs (something in the stomach, poison in
+  the blood) and plain-language breath and poison severity, not reagent names
+  or units. Mercury shows as its signs.
+- Lab confirmation: a laboratory centrifuge (Pharmacology) spinning blood
+  prints a blood test report naming bloodstream poisons with doses and
+  confirming plague, typhus, cholera or malaria germs in the sample. Drawn
+  blood already records the donor's bloodstream (`trace_chem`).
+- Antibiotics are separate from fever relief: penicillin no longer treats
+  flu. Fever relief (tea, elderflower tea, willow bark, herbs, aspirin) does.
+- Cholera supportive care: cholera at the worsening stage drains extra water,
+  and saline glucose (salt, sugar and water; drunk or by drip) counts as a
+  slow course of about twenty minutes (about 60 units by mouth; the mix is
+  eight water to one each of salt and sugar), which also lets the body fight
+  at the treated pace. Salt comes from boiled sea water; sugar from sugarcane,
+  parsnips or maple syrup.
+- The disease doc's timer-death claim is corrected.
+- Verified by `tests/era_medicine/` (offline) and its native probe, which
+  checks the matrix loads from the compiled resource and that the first-epoch
+  routes can be supplied with no research.
+
+## Phase 2 - 5000 B.C. and 313 B.C.: a reliable first line (built)
+
+- The handbook ends with a first-aid line for every injury it finds
+  (bleeding, infected wounds, fractures, burns, lost limbs, blood loss,
+  breathing, organ damage, hunger and thirst), read from the matrix with the
+  remedies the reader can supply (`treatment_first_aid_lines()`,
+  `first_line_care.dm`).
+- Wound washing was already in the game (`body_washing.dm`): clean water
+  halves the germs in a part's open wounds, and soap disinfects them, before
+  an infection sets in. The matrix now lists both.
+- Classical wound cleaning (Field Surgery): on help intent, an open
+  container holding 5 units of wine, beer or spirits used on a wounded part
+  rinses its open wounds clean, as soap does. Without Field Surgery the click
+  drinks or washes as before.
+- Bone setting (Field Surgery): using another splint on someone's splinted
+  break sets the bone once per break, halving the mending time left. Nobody
+  sets their own bone.
+- Moved to phase 3, since they change healing and immunity numbers pinned by
+  existing tests: warmth and feeding speeding surface healing and blood, boiled
+  water easing illness pain, and the laid-out sickroom.
+
+## Phase 3 - 1013 and 1713: infirmaries and apothecaries
+
+- Carried from phase 2: a warm, fed and watered patient in bed heals surface
+  wounds and regains blood faster; drinking boiled water while sick eases
+  illness pain; a laid-out sickroom (beds together under a roof) speeds bed
+  rest for everyone in it.
+- Infirmary role: isolation (a closed room with a door halves plague and flu
+  spread to people outside it), sanitation (washed bedding, cleaned floors).
+- Apothecary role: better burn dressings, parasite purges in measured doses,
+  pain relief (laudanum, willow) with overdose limits.
+- More capable surgery at Surgical Theory: setting compound fractures, safer
+  amputation with less blood loss.
+- Diagnosis by symptoms: the handbook names likely causes from signs and
+  points to what the reader can supply, so the choice follows the patient and
+  the stores.
+
+## Phase 4 - 1873 and 1903: clean operating rooms and the lab
+
+- Clean operating rooms: surgery on a washed table in a cleaned room
+  (Germ Theory) carries much less wound infection.
+- Anesthesia (Anesthetic Surgery): no pain shock during surgery.
+- Bedside exams: a thermometer reading and pulse check in the handbook.
+- Lab confirmation widened: stool and stomach samples, so swallowed poison
+  and worms can be confirmed too.
+- Better fluid support: IV saline as standard dehydration care.
+- Practical immunization clinics, and enabling region-group dosing once every
+  receiving build reads the record (an operator switch; needs Val's go-ahead).
+
+## Phase 5 - 1943 and 1969: triage, blood banks, resuscitation
+
+- 1943: field triage tags read by the handbook; blood banking (typed, stored
+  blood packs that keep); scalable antibiotics (penicillin production at
+  volume, sulfa).
+- 1969: ventilation and monitoring (bag valve mask, patient monitor showing
+  pulse and breath), formal resuscitation (trained CPR succeeds more often).
+
+## Phase 6 - 2013 and 2026: certainty and coordination
+
+- Faster diagnostics (a handheld analyzer that reads what the lab reads).
+- Targeted antidotes for named poisons.
+- Better prosthetics and rehabilitation.
+- Shared clinical records and coordinated medical supply between regions,
+  carried by players (no NPC economy).
+
+## Open questions for Val
+
+- Phase 3 isolation and Phase 4 operating rooms change disease spread and
+  surgery risk; the numbers will be proposed in their PRs.
+- Region-group immunization dosing stays off until Val enables it.

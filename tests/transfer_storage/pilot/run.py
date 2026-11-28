@@ -13,7 +13,7 @@ Native execution needs a caller-supplied pinned BYOND directory and rust_g:
         --rust-g librust_g.so --seconds 120
 
 On Windows the repository's rust_g.dll is used when --rust-g is omitted. On
-Linux pass the i686 librust_g.so of rust-g 3.0.0 (the version of rust_g.dll);
+Linux pass the i686 librust_g.so of rust-g 7.1.0 (the version of rust_g.dll);
 its SHA-256 is checked. This program never downloads anything and touches no
 server or save outside its own temporary directory.
 """
@@ -37,7 +37,7 @@ from tools.transfer_storage.agent import make_server  # noqa: E402
 from tools.transfer_storage.coordinator import Coordinator, call  # noqa: E402
 from tools.transfer_storage.region import IN, OUT, RegionStore  # noqa: E402
 
-RUST_G_SHA256 = {'librust_g.so': 'b92f18e19667148628b3f45dbdf58765eab18daa14d1d28db8dfe83211165b45'}
+RUST_G_SHA256 = {'librust_g.so': 'af4bd8796db635c0684976b73f68dfe3252e0b7e2bc336d516cba1e19bf4ce5b'}
 SOURCES = ('code/__defines/_rust_g.dm', 'code/datums/http.dm',
            'code/modules/persistence/transfer_bridge.dm', 'code/modules/persistence/transfer_trade_post.dm')
 HOOKS_START = '// Transfer storage hooks (tools/transfer_storage).'
@@ -127,7 +127,7 @@ def check_rust_g(path):
     path = Path(path)
     expected = RUST_G_SHA256.get(path.name)
     if expected and hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        raise SystemExit('%s is not the pinned rust-g 3.0.0 build' % path)
+        raise SystemExit('%s is not the pinned rust-g 7.1.0 build' % path)
     return path
 
 
@@ -249,7 +249,7 @@ def run(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', required=True, help='directory with DreamMaker and DreamDaemon (pinned 516.1688)')
-    parser.add_argument('--rust-g', help='rust_g library (Linux: rust-g 3.0.0 librust_g.so)')
+    parser.add_argument('--rust-g', help='rust_g library (Linux: rust-g 7.1.0 librust_g.so)')
     parser.add_argument('--seconds', type=float, default=120, help='how long to ship goods while killing worlds')
     parser.add_argument('--drain-seconds', type=float, default=180)
     parser.add_argument('--seed', type=int, default=1)

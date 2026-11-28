@@ -1,0 +1,9 @@
+{
+ "repository": "tgstation/rust-g",
+ "version": "7.1.0",
+ "sha256": {
+  "rust_g.dll": "a28404dae18f77ab91ec3408c9584871d576bd62c72a982412cb0acc3763c0bb",
+  "librust_g.so": "af4bd8796db635c0684976b73f68dfe3252e0b7e2bc336d516cba1e19bf4ce5b",
+  "rust_g.dm": "2aee33f868f3a0d2d8a555a7188f6074185b8e02b4f7d49ad93157a7ab9785c6"
+ }
+}
