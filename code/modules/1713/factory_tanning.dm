@@ -257,9 +257,12 @@ var/global/list/factory_active_tanning_drums = list()
 			fallback = key
 	return fallback
 
+/obj/structure/tanning_drum/proc/drum_can_brew()
+	return bark >= 1 && reagents.get_reagent_amount("tannin") < TANNING_DRUM_COST && reagents.get_reagent_amount("water") >= TANNING_DRUM_BARK_YIELD
+
 // Soak bark for tannin whenever there is not enough to tan the next hide.
 /obj/structure/tanning_drum/proc/drum_brew()
-	if (bark < 1 || reagents.get_reagent_amount("tannin") >= TANNING_DRUM_COST || reagents.get_reagent_amount("water") < TANNING_DRUM_BARK_YIELD)
+	if (!drum_can_brew())
 		return FALSE
 	bark--
 	reagents.remove_reagent("water", TANNING_DRUM_BARK_YIELD)
@@ -302,8 +305,7 @@ var/global/list/factory_active_tanning_drums = list()
 	if (!target && factory_loose_items(T) >= TANNING_DRUM_OUTPUT_LIMIT)
 		return drum_wait("its tile is full")
 	var/wash = tanning_drum_needs_wash(text2path("[key]"))
-	var/can_brew = bark >= 1 && reagents.get_reagent_amount("tannin") < TANNING_DRUM_COST && reagents.get_reagent_amount("water") >= TANNING_DRUM_BARK_YIELD
-	if (!can_brew)
+	if (!drum_can_brew())
 		var/supply_wait = drum_supply_wait(wash)
 		if (supply_wait)
 			return drum_wait(supply_wait)
