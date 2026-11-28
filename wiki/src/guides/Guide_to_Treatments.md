@@ -75,9 +75,24 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Surgery | amputates a ruined limb cleanly and fits prosthetics | Field Surgery (313 B.C.) |
+| Tying off the stump | the stump of a surgical amputation does not bleed | Surgical Theory (1713) |
 
 
 ### Blood loss and shock
+
+#### Pain and shock
+
+- **Signs:** Screaming, shaking, unable to stand from the pain.
+- **First aid:** Lay the patient down and keep them still, then treat what hurts.
+- **Limits:** Strong painkillers such as morphine overdose easily: measure the dose.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Bed rest | rest lets the pain fade | from the start |
+| Willow bark | eases pain | from the start |
+| Wine or spirits | dulls pain | from the start |
+| Aspirin | eases pain | Pharmacology (1903) |
+| Morphine | stops severe pain | Pharmacology (1903) |
 
 #### Blood loss and shock
 
