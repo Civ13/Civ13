@@ -1,7 +1,7 @@
 import { Component, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { NoticeBox } from 'tgui-core/components';
-import { interfaces } from './interfaces';
+import { interfaces, readers } from './interfaces';
 import { text } from './interfaces/common';
 import { emptyState, updateState } from './state';
 import { ResizeHandles, TitleBar, TitleBarSlot, useNativeTitleBar } from './titlebar';
@@ -37,15 +37,16 @@ function App() {
   const template = config.template ?? '';
   const Screen = interfaces[template];
   const interactive = config.status === 2;
+  const reader = readers.has(template);
   const act = (action: string, params: Params = {}) => {
     if (state.config.status === 2) window.Civ13Tgui.send(`act/${action}`, params);
   };
   const title = text(config.title) || 'Civilization 13';
   return <TitleBarSlot.Provider value={ownTitleBar ? slot : null}>
-    {ownTitleBar && <TitleBar title={title} status={config.status} windowId={config.window} onSlot={setSlot} onClose={() => window.Civ13Tgui.send('close')} />}
+    {ownTitleBar && <TitleBar title={title} status={config.status} reader={reader} windowId={config.window} onSlot={setSlot} onClose={() => window.Civ13Tgui.send('close')} />}
     <main className="civ13-app">{!ownTitleBar && <header><h1>{title}</h1></header>}
     {config.status === 0 ? <NoticeBox>This interface is unavailable.</NoticeBox> : config.status === -1 ? <NoticeBox>This interface has closed.</NoticeBox> : <>
-      {config.status === 1 && <NoticeBox>Read-only: interaction is unavailable.</NoticeBox>}
+      {config.status === 1 && !reader && <NoticeBox>Read-only: interaction is unavailable.</NoticeBox>}
       {Screen ? <Screen key={template} template={template} data={data} act={act} interactive={interactive} /> : <NoticeBox>{template ? 'This window is not available.' : 'Waiting for interface data...'}</NoticeBox>}
     </>}
   </main>
