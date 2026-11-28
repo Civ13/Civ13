@@ -53,14 +53,12 @@
 		if (!CanMouseDrop(src))
 			return
 		visible_message("[attached] is detached from \the [src].")
-		attached = null
-		update_icon()
+		set_attached_patient(null)
 		return
 
 	if (ishuman(over_object) && CanMouseDrop(over_object) && can_reach_patient(over_object))
 		visible_message("[usr] attaches \the [src] to \the [over_object].")
-		attached = over_object
-		update_icon()
+		set_attached_patient(over_object)
 
 
 /obj/structure/iv_drip/attackby(obj/item/weapon/W as obj, mob/user as mob)
@@ -87,6 +85,10 @@
 /obj/structure/iv_drip/proc/can_reach_patient(mob/living/human/patient)
 	return is_at_floor_level(patient) && Adjacent(patient)
 
+/obj/structure/iv_drip/proc/set_attached_patient(mob/living/human/patient)
+	attached = patient
+	update_icon()
+
 /obj/structure/iv_drip/process()
 
 	if (attached)
@@ -94,8 +96,7 @@
 		if (!can_reach_patient(attached))
 		/*	visible_message("The needle is ripped out of [attached], doesn't that hurt?")
 			attached:apply_damage(3, BRUTE, pick("r_arm", "l_arm"))*/ // this is dumb - Kachnov
-			attached = null
-			update_icon()
+			set_attached_patient(null)
 			return
 
 	if (attached && beaker)
