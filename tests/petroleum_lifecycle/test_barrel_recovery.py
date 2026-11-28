@@ -238,6 +238,18 @@ class OilWellBarrelRecovery(unittest.TestCase):
         readiness = vm.extract(source, '/obj/structure/oilwell/offshore/proc/offshore_cargo_ready')
         self.assertIn('C.anchored && !C.making_way() && C.ledger.held()', readiness)
 
+    def test_fixed_rig_holds_its_power_while_pumping(self):
+        source = vm.read('code/modules/1713/offshore_rig.dm')
+        pump = vm.extract(source, '/obj/structure/oilwell/offshore/pump_batch')
+        tail = pump[pump.index('R.add_reagent'):]
+        self.assertNotIn('offshore_release_power()', tail.replace('if (!draw)\n\t\toffshore_release_power()', ''))
+        self.assertNotIn('update_power(', pump)
+        for line in pump.splitlines():
+            if line.strip().startswith('return'):
+                self.assertEqual(line.strip(), 'return offshore_release_power()')
+        stop = vm.extract(source, '/obj/structure/oilwell/offshore/stop_extraction')
+        self.assertIn('offshore_release_power()', stop)
+
     def test_offshore_geology_does_not_travel_with_a_boat(self):
         source = vm.read('code/modules/1713/offshore_rig.dm')
         reserve = vm.extract(source, '/obj/structure/offshore_field_reserve/craft_cargo')

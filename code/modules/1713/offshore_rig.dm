@@ -123,8 +123,8 @@
 /obj/item/weapon/offshore_survey_kit
 	name = "offshore survey kit"
 	desc = "Survey an adjacent tile from a stopped, anchored boat. The report identifies oil, the shelf and depleted fields."
-	icon = 'icons/obj/modern_structures.dmi'
-	icon_state = "barrel"
+	icon = 'icons/obj/offshore_survey_kit.dmi'
+	icon_state = "offshore_survey_kit"
 	w_class = ITEM_SIZE_SMALL
 
 /obj/item/weapon/offshore_survey_kit/attack_self(mob/H)
@@ -265,26 +265,36 @@
 /obj/structure/oilwell/offshore/proc/offshore_power_available()
 	return powersource && !smart_power_cut() && (src in powersource.connections) && cable_reach(powersource) && powersource.powerflow > 0
 
+// A fixed rig keeps its pump reservation on the grid for as long as it is
+// pumping, and lets it go when it idles, shuts in or stops.
+/obj/structure/oilwell/offshore/proc/offshore_release_power()
+	if (powersource)
+		powersource.update_power(-powerneeded, 1, src)
+
+/obj/structure/oilwell/offshore/stop_extraction()
+	..()
+	offshore_release_power()
+
 /obj/structure/oilwell/offshore/pump_batch()
 	if (!has_source() || persistence_admission_blocked() || offshore_storm_hold() || !work_barrel || work_barrel.loc != src || !work_barrel.reagents)
-		return
+		return offshore_release_power()
 	var/turf/T = get_turf(src)
 	var/datum/reagents/R = work_barrel.reagents
 	var/amount = min(R.get_free_space(), OFFSHORE_RIG_YIELD_PER_RICHNESS * richness())
 	if (amount < MINIMUM_CHEMICAL_VOLUME)
-		return
+		return offshore_release_power()
 	var/draw = fixed_platform_required
 	if (draw && R.total_volume != R.get_reagent_amount("petroleum"))
-		return
+		return offshore_release_power()
 	if (draw && !draw_cable_power())
-		return
+		return offshore_release_power()
 	var/obj/structure/offshore_field_reserve/F = offshore_field_reserve(T, TRUE)
 	var/list/accepted = list()
 	if (F && F.petroleum_remaining > 0)
 		if (R.add_reagent("petroleum", min(amount, F.petroleum_remaining), accepted_amount = accepted))
 			F.petroleum_remaining = max(0, F.petroleum_remaining - accepted["amount"])
-	if (draw && powersource)
-		powersource.update_power(-powerneeded, 1, src)
+	if (!draw)
+		offshore_release_power()
 
 /obj/structure/oilwell/offshore/fluid_supply_holder()
 	return offshore_supported() ? ..() : null
