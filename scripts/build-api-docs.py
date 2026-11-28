@@ -72,7 +72,8 @@ def main():
     expected = (ROOT / 'docs/api/baseline-diagnostics.txt').read_text().splitlines()
     actual = vendored_filtered(run.stderr.splitlines())
     if run.returncode or actual != expected:
-        raise SystemExit('Generator failed or diagnostics changed; inspect .cache/api-docs/generation.log')
+        detail = f'dmdoc exited with {run.returncode}' if run.returncode else 'diagnostics differ from docs/api/baseline-diagnostics.txt'
+        raise SystemExit(f'Generator failed or diagnostics changed ({detail}); inspect .cache/api-docs/generation.log')
     entries = []
     for path in sorted(output.rglob('*.html')):
         text = path.read_text(encoding='utf-8')
