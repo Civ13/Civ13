@@ -82,6 +82,7 @@ class Body:
         self.refuse_move = False
         self.refuse_key = False
         self.sleep_updates = 0
+        self.rest_notes = []
 
     @property
     def key(self):
@@ -120,6 +121,9 @@ class Body:
 
     def sleep_update(self):
         self.sleep_updates += 1
+
+    def character_rest_note(self, resting):
+        self.rest_notes.append(resting)
 
 
 class Turf(list):
@@ -233,7 +237,7 @@ class ReturnFixture:
                   'dimension_recovery_required', 'dimension_budget_hold', 'persistence_bed_owner_ckey',
                   'persistence_bed_assigned_at',
                   'note_character_return_hold', 'sleep_occupant', 'valid_sleep_bed', 'saved_sleep_bed',
-                  'saved_bed_sleep_refusal', 'assigned_to_other')
+                  'saved_bed_sleep_refusal', 'assigned_to_other', 'character_rest_note')
         with patch.object(adapter, 'FIELDS', fields):
             return adapter.project(source, declaration, args, self.env, method)
 
@@ -774,6 +778,7 @@ class CharacterReturnTests(unittest.TestCase):
         self.assertIs(f.body.inventory, inventory)
         self.assertIsNone(old.persistence_bed_owner_ckey)
         self.assertTrue(f.body.inducedSSD)
+        self.assertEqual([True], f.body.rest_notes)  # the gateway learns of the bed sleep
         self.assertEqual(f.bed.persistence_bed_owner_ckey, 'account')
         # Sleeping again in a bed already theirs keeps its claim date (death_legacy.dm).
         self.assertFalse(hasattr(f.bed, 'persistence_bed_assigned_at'))

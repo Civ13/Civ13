@@ -93,9 +93,11 @@ class HarborPlannerTest(unittest.TestCase):
         for guard in ('H.client == viewer', 'sheet.draught_code == saved_code',
                       '!persistence_admission_changed(admission)', 'harbor_designers()[H] == src'):
             self.assertIn(guard, can_edit)
-        for guard in ('H.client.mob == H', 'S.loc == H',
-                      '(H.get_active_hand() == S || H.get_inactive_hand() == S)'):
+        for guard in ('H.client.mob == H', 'S.in_hand(H)'):
             self.assertIn(guard, can_draw)
+        # A held sheet is in a hand on its holder; a sketch is in its owner's notes.
+        in_hand = (ROOT / 'code/modules/naval/ship_draught.dm').read_text(encoding='utf-8')
+        self.assertIn('sketch_for(H) || (istype(H) && loc == H && (H.get_active_hand() == src || H.get_inactive_hand() == src))', in_hand)
         self.assertIn('if (!can_edit(H))', topic)
         self.assertIn('saved_code = sheet.draught_code', topic)
         self.assertIn('if (plan.site && H.loc != plan.site)', topic)

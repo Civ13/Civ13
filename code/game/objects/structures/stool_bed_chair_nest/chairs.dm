@@ -16,6 +16,7 @@
 
 /obj/structure/bed/chair/update_icon()
 	..()
+	if (modular_furniture_shape) return
 
 /*
 	var/cache_key = "[base_icon]-[material.name]-over"
@@ -63,44 +64,25 @@
 	set category = null
 	set src in oview(1)
 
-	if (config.ghost_interaction)
-		set_dir(turn(dir, -90))
-
-		return
-
-	else
-		if (istype(usr,/mob/living/simple_animal/mouse))
-			return
-		if (!usr || !isturf(usr.loc))
-			return
-		if (usr.stat || usr.restrained())
-			return
-
-		set_dir(turn(dir, -90))
-
-		return
+	rotate_chair(usr, -90)
 
 /obj/structure/bed/chair/verb/rotate_left()
 	set name = "Rotate Left"
 	set category = null
 	set src in oview(1)
 
-	if (config.ghost_interaction)
-		set_dir(turn(dir, 90))
+	rotate_chair(usr, 90)
 
-		return
-
-	else
-		if (istype(usr,/mob/living/simple_animal/mouse))
+/obj/structure/bed/chair/proc/rotate_chair(mob/user, angle)
+	if (!config.ghost_interaction)
+		if (istype(user, /mob/living/simple_animal/mouse))
 			return
-		if (!usr || !isturf(usr.loc))
+		if (!user || !isturf(user.loc))
 			return
-		if (usr.stat || usr.restrained())
+		if (user.stat || user.restrained())
 			return
 
-		set_dir(turn(dir, 90))
-
-		return
+	set_dir(turn(dir, angle))
 
 // Leaving this in for the sake of compilation.
 /obj/structure/bed/chair/comfy

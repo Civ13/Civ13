@@ -13,7 +13,7 @@ describe('shared window fixtures', () => {
   });
   it.each(screens.map(screen => [screen.name, screen] as const))('%s renders from its snapshot the way the app receives it', (_name, screen) => {
     // The same path as a live window: JSON over the wire, then updateState().
-    const { data } = updateState(emptyState, JSON.stringify({ config: { template: screen.template, title: screen.title, status: 2 }, data: screen.data }));
+    const { data } = updateState(emptyState, JSON.stringify({ config: { template: screen.template, title: screen.title, status: screen.status ?? 2 }, data: screen.data }));
     const Screen = interfaces[screen.template], act = vi.fn();
     // The book and paper pages refuse to draw without real layout support; the screenshot script covers them in Chromium.
     if (needsBrowser.has(screen.template)) { expect(() => render(<Screen template={screen.template} data={data} act={act} interactive />)).toThrow(/Unsupported/); return; }

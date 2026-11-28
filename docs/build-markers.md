@@ -29,7 +29,24 @@ A peg holds only text, so it saves and loads as it is (`map_storage_saved_vars`)
 | `set_name` | the plan's name, shown on examine |
 | `note` | a note pinned to the tile |
 
-At most `BUILD_MARKER_WORLD_MAX` pegs stand in a world.
+## Who sees a peg
+
+Val (2026-11-28): plans on the ground are seen only by whoever placed them,
+and one player's pegs must not limit anyone else.
+
+- The peg object is invisible (`invisibility = 101`, `mouse_opacity = 0`):
+  other clients are sent nothing, so pegs cannot clutter the world or its
+  rendering for them. Clicks go to the tile.
+- Its tag is `tag_image`, an image on the tile shown to the `owner` (the ckey
+  in the set_id, saved with the peg) and, when shared, to living members of
+  `share_civ`. The sheet's menu offers **Show the pegs to my faction** /
+  **Hide the pegs from my faction** to the owner (`peg_share_toggle`).
+- `build_markers_refresh()` runs with each sweep and shows or hides each
+  marking-out for whoever logged in, logged out, joined or left the faction.
+- Each player may have `BUILD_MARKER_PLAYER_MAX` pegs standing
+  (`build_markers_full(owner)`); there is no world-wide limit.
+- Pegs cannot be examined or pulled up one by one any more; the owner pulls a
+  plan's pegs from its sheet.
 
 ## Using it from a plan
 

@@ -5,7 +5,7 @@
 Polls `shard_group.py status` every 15 seconds and prints each change. Exits 0 when
 every selected region is there, 1 when a region that is not there yet reports an error
 or fails (for stopped: a region still running with no save under way, such as one whose
-world refused or failed the save), and 2 on timeout. It never changes anything itself.
+world refused or failed the save), and 2 on timeout. Only --apply-mainland requests a handover.
 """
 import argparse
 import importlib.util
@@ -78,12 +78,87 @@ def failed(entry, until=None):
     return None
 
 
-def status(config):
-    """Every region's status, by region id."""
-    command = [sys.executable, '-I', '-B', str(SHARD), '--config', config, 'status']
+def run_shard(config, action, region=None):
+    command = [sys.executable, '-I', '-B', str(SHARD), '--config', config, action]
+    if region:
+        command.extend(('--region', region))
     no_window = 0x08000000 if os.name == 'nt' else 0  # CREATE_NO_WINDOW
     out = subprocess.run(command, capture_output=True, text=True, timeout=120, creationflags=no_window).stdout
-    return json.loads(out)['regions']
+    return json.loads(out)
+
+
+def status(config):
+    """Every region's status, by region id."""
+    return run_shard(config, 'status')['regions']
+
+
+def apply_mainland(config, region, timeout):
+    """Finish the launcher-selected mainland first without inheriting an automatic empty-world guard."""
+    if deploy_plan(read_deploy_config(config), [region])[0] != region:
+        raise ValueError('this action requires the persistent group mainland')
+    deadline = time.monotonic() + timeout
+    target = requested = competing_auto = None
+    last = None
+    refused = None
+    previous_action = None
+    while time.monotonic() < deadline:
+        entry = run_shard(config, 'status', region)['regions'][region]
+        stage = entry.get('stage') or {}
+        world = entry.get('world') or {}
+        operation = entry.get('operation') or {}
+        action, active = operation.get('action'), operation.get('operation')
+        if target is None:
+            target = stage.get('revision')
+            if not target or stage.get('phase') not in ('ready', 'current'):
+                return 1, 'no completed staged build to apply'
+        if stage.get('revision') != target:
+            return 1, 'the staged mainland build changed; run the update again'
+        if requested and active != requested:
+            return 1, 'the requested handover was superseded; check the mainland status'
+        if requested and operation.get('phase') in ('failed', 'killed'):
+            return 1, operation.get('error') or 'the requested handover failed'
+        if (not entry.get('busy') and entry.get('state') == 'awake' and not world.get('busy')
+                and world.get('ready') and world.get('revision') == target):
+            return 0, 'running the staged build'
+        if refused and action == 'auto-handover' and active != previous_action:
+            # The automatic job can finish deferring before the next status poll.
+            competing_auto = active
+            if operation.get('retryable'):
+                refused = None
+        if competing_auto and active == competing_auto and operation.get('phase') in ('failed', 'killed'):
+            if operation.get('phase') == 'killed' or not operation.get('retryable'):
+                return 1, operation.get('error') or 'the concurrent automatic handover failed'
+        if requested:
+            phase = 'waiting for manual handover (%s)' % operation.get('phase')
+        elif entry.get('busy') and action == 'auto-handover':
+            competing_auto = active
+            refused = None
+            phase = 'waiting for the automatic handover to finish or defer'
+        elif entry.get('busy'):
+            return 1, 'another mainland action is still running: %s' % action
+        elif entry.get('state') != 'awake':
+            return 1, 'the mainland must be awake before other regions can update'
+        elif world.get('busy'):
+            refused = None
+            phase = 'waiting for the mainland save or other world operation to finish'
+        elif refused is not None:
+            return 1, refused
+        else:
+            previous_action = active
+            reply = run_shard(config, 'handover', region)
+            requested = (reply.get('accepted') or {}).get(region, {}).get('operation')
+            if not requested:
+                reason = reply.get('refused')
+                refused = (reason.get(region) if isinstance(reason, dict) else reason) or 'manual handover was not accepted'
+                # Re-read once: the watchdog or a world save may have acquired its
+                # lock between status and request. Only a proven wait can clear this refusal.
+                continue
+            phase = 'manual handover accepted'
+        if phase != last:
+            print('%s: %s' % (region, phase), flush=True)
+            last = phase
+        time.sleep(min(5, max(0, deadline - time.monotonic())))
+    return 2, 'timed out waiting for the staged mainland build to come online'
 
 
 def deploy_plan(group, chosen=None):
@@ -111,10 +186,21 @@ def main(argv=None):
     parser.add_argument('--config', required=True)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--until', choices=('staged', 'stopped', 'compiled', 'awake', 'handed-over', 'mainland-active'))
+    action.add_argument('--apply-mainland', action='store_true', help='request and verify an explicit mainland handover')
     action.add_argument('--deploy-plan', action='store_true', help='print the mainland and peer selection for deploy.bat')
     parser.add_argument('--region', action='append', help='only this region; repeat for several (default: every region)')
     parser.add_argument('--timeout', type=int, default=5400)
     args = parser.parse_args(argv)
+    if args.apply_mainland:
+        if not args.region or len(args.region) != 1:
+            parser.error('--apply-mainland requires exactly one --region')
+        region, = args.region
+        try:
+            code, message = apply_mainland(args.config, region, args.timeout)
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+            code, message = 1, str(error)
+        print('%s: %s' % (region, message), flush=True)
+        return code
     if args.deploy_plan:
         try:
             mainland, peers = deploy_plan(read_deploy_config(args.config), args.region)

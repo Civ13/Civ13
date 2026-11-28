@@ -620,13 +620,77 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 			return known[1]
 	var/savefile/value_file = new(file_name)
 	var/value
-	value_file["v"] >> value
+	var/list/rebuilt = decode_inline_appearance(value_file.ExportText("v"))
+	if(rebuilt)
+		value = rebuilt[1]
+	else
+		value_file["v"] >> value
 	del(value_file)
 	fdel(file_name)
 	if(key && !isnull(value) && !istype(value, /datum))
 		if(!decoded_values) decoded_values = list()
 		decoded_values[key] = list(value)
 	return value
+
+// BYOND 516.1688 reads an icon-less appearance saved in its inline
+// mutable_appearance(...) form (a text overlay such as a syringe's "draw" or a
+// rail car's end cap) with one reference too few on its text: dropping the
+// value frees text the world still uses ("BUG: Bad ref (6:...)" from then on).
+// Such a value of plain text and number fields is rebuilt here instead, and is
+// saved again in the ordinary appearance() form. Returns list(value), or null
+// for every other form, which is read natively.
+/datum/save_stream/proc/decode_inline_appearance(text)
+	var/prefix = ". = mutable_appearance("
+	if(!istext(text) || copytext(text, 1, length(prefix) + 1) != prefix) return null
+	while(length(text) && copytext(text, length(text)) == "\n") text = copytext(text, 1, length(text))
+	if(copytext(text, length(text)) != ")") return null
+	var/body = copytext(text, length(prefix) + 1, length(text))
+	var/mutable_appearance/rebuilt = new
+	var/list/fields = list()
+	var/position = 1
+	var/body_length = length(body)
+	while(position <= body_length)
+		var/equals = findtext(body, " = ", position)
+		if(!equals) return null
+		var/field = copytext(body, position, equals)
+		if(!(field in rebuilt.vars) || (field in list("appearance", "type", "parent_type", "vars", "icon", "overlays", "underlays", "filters", "transform"))) return null
+		position = equals + 3
+		var/field_value
+		if(copytext(body, position, position + 1) == "\"")
+			field_value = ""
+			position++
+			while(TRUE)
+				if(position > body_length) return null
+				var/character = copytext(body, position, position + 1)
+				if(character == "\"")
+					position++
+					break
+				if(character == "\\")
+					var/escaped = copytext(body, position + 1, position + 2)
+					switch(escaped)
+						if("\"", "\\", "\[", "]")
+							character = escaped
+						if("n")
+							character = "\n"
+						else
+							return null // a text macro or other escape: read natively
+					position++
+				field_value += character
+				position++
+		else
+			var/stop = findtext(body, ", ", position)
+			var/number_text = copytext(body, position, stop ? stop : 0)
+			field_value = text2num(number_text)
+			if(!isnum(field_value) || "[field_value]" != number_text) return null
+			position = stop ? stop : body_length + 1
+		fields[field] = field_value
+		if(position <= body_length)
+			if(copytext(body, position, position + 2) != ", ") return null
+			position += 2
+	if(!fields.len) return null
+	for(var/field in fields)
+		rebuilt.vars[field] = fields[field]
+	return list(rebuilt.appearance)
 
 /datum/save_stream/proc/decode_savefile_text(body)
 	if(!scratch) scratch = new_scratch_savefile()

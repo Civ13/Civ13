@@ -69,6 +69,12 @@
 		R.status_code = L["status_code"]
 	catch
 		R.error = _raw_response
+		// rust_g 4.0+ (ureq) turns a 4xx/5xx answer into an error ending in
+		// "status code NNN" and drops its body. Keep the status for callers.
+		if (istext(_raw_response))
+			var/regex/status = regex(@"status code (\d{3})$")
+			if (status.Find(_raw_response))
+				R.status_code = text2num(status.group[1])
 
 	return R
 

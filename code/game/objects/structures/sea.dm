@@ -9,7 +9,7 @@
 			if (istype(O, /obj/structure/fishing_cage))
 				var/obj/structure/fishing_cage/FC = O
 				// Entered can run before /atom/New marks an imported cage as restoring.
-				if (!persistence_saved_atom_construction && !FC.restoring && !FC.found && !FC.generating)
+				if (!persistence_saved_atom_construction && !FC.restoring)
 					FC.generate_fish()
 
 /turf/floor/beach/water/Exited(atom/movable/O, atom/new_loc)
@@ -84,8 +84,7 @@
 	// A pending spawn is process-local. Keep a saved catch, or start a fresh wait.
 	cancel_fishing_soak()
 	update_icon()
-	if (!found && istype(loc, /turf/floor/beach/water))
-		generate_fish()
+	generate_fish()
 
 /obj/structure/fishing_cage/update_icon()
 	if (istype(loc, /turf/floor/beach/water))

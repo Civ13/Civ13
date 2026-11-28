@@ -231,3 +231,15 @@ the Americas.
   <commit before this change> --map maps/nomads/nomads_desert.dmm --output
   <fresh dir>` (an old build seeds a body, item, crate and ladder on the old
   level and saves; the current build migrates, validates and restores it).
+
+
+### Quarrying at the bottom
+
+At the map's final underground level, a reinforced quarry charge can loosen
+a new layer of bedrock beneath an exposed, clear cave floor. If the blast
+opens no neighbouring solid rock, it leaves one cluster under the charge.
+Mine it with a pickaxe, then clear the loose stone before repeating. Each
+cluster yields 20 plain quarried stone and no ore, so new ore still requires
+working virgin rock. This does not make a shaft or change the floor level.
+A built floor, structure, ladder, floodwater or unfinished cluster blocks
+a new floor cluster.

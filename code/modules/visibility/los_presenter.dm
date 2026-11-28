@@ -9,6 +9,7 @@
 	var/client/owner
 	var/datum/los_context/context
 	var/list/images = list()
+	// Image keys map to TRUE for membership checks during refresh.
 	var/list/owned_images = list()
 	var/list/visible_targets = list()
 	var/list/tree_images = list()
@@ -49,7 +50,7 @@
 		for(var/atom/A in tree_images.Copy())
 			var/image/tree_mask = hidden_image(A)
 			images[A] = tree_mask
-			owned_images |= tree_mask
+			owned_images[tree_mask] = TRUE
 			owner.images |= tree_mask
 	// Before a blocker write/move, withdraw only content potentially behind
 	// that cell. Do not leave previously visible content exposed until the
@@ -83,7 +84,7 @@
 		if(los_footprint_hits_cell(0, 0, tx, ty, 0.5, cx, cy))
 			var/image/I = hidden_image(A)
 			images[A] = I
-			owned_images |= I
+			owned_images[I] = TRUE
 			owner.images |= I
 
 /datum/los_presenter/proc/owns_atom(atom/A)
@@ -169,10 +170,16 @@
 	var/list/next_trees = list()
 	var/list/next_appearances = list()
 	context.begin_snapshot_pass(S)
+	var/body_x = context.body.x
+	var/body_y = context.body.y
 	// Two extra root tiles cover ordinary non-tree oversized art. Trees have
 	// their own appearance-aware discovery and whole-root ownership.
-	for(var/cx = max(1, context.body.x-S.radius_x-2), cx <= min(world.maxx, context.body.x+S.radius_x+2), cx++)
-		for(var/cy = max(1, context.body.y-S.radius_y-2), cy <= min(world.maxy, context.body.y+S.radius_y+2), cy++)
+	var/low_x = max(1, body_x-S.radius_x-2)
+	var/high_x = min(world.maxx, body_x+S.radius_x+2)
+	var/low_y = max(1, body_y-S.radius_y-2)
+	var/high_y = min(world.maxy, body_y+S.radius_y+2)
+	for(var/cx = low_x, cx <= high_x, cx++)
+		for(var/cy = low_y, cy <= high_y, cy++)
 			var/turf/T = locate(cx, cy, S.eye_z)
 			if(!T)
 				continue
@@ -205,9 +212,14 @@
 	// the compositor's radius + 6 discovery for those roots only, so their
 	// canopy keeps its unclipped copy or mask.
 	if(!owner.root_tree_presenter || !owner.root_tree_presenter.scene_active)
-		for(var/cx = max(1, context.body.x-S.radius_x-6), cx <= min(world.maxx, context.body.x+S.radius_x+6), cx++)
-			for(var/cy = max(1, context.body.y-S.radius_y-6), cy <= min(world.maxy, context.body.y+S.radius_y+6), cy++)
-				if(abs(cx-context.body.x) <= S.radius_x+2 && abs(cy-context.body.y) <= S.radius_y+2)
+		var/edge_low_x = max(1, body_x-S.radius_x-6)
+		var/edge_high_x = min(world.maxx, body_x+S.radius_x+6)
+		var/edge_low_y = max(1, body_y-S.radius_y-6)
+		var/edge_high_y = min(world.maxy, body_y+S.radius_y+6)
+		for(var/cx = edge_low_x, cx <= edge_high_x, cx++)
+			var/inside_core_x = cx >= low_x && cx <= high_x
+			for(var/cy = edge_low_y, cy <= edge_high_y, cy++)
+				if(inside_core_x && cy >= low_y && cy <= high_y)
 					continue
 				var/turf/T = locate(cx, cy, S.eye_z)
 				if(!T)
@@ -232,17 +244,14 @@
 		return FALSE
 	// This non-sleeping publication removes stale masks and adds only changed
 	// ones. Existing image identities are reused instead of resent each tick.
-	// next_owned is a keyed set; plain list subtraction rescanned one whole
-	// image list per entry, making every refresh quadratic in visible masks.
-	var/list/previous_owned = list()
+	// Both ownership lists are keyed sets, so membership needs no list scan.
 	var/list/stale_images = list()
 	for(var/I in owned_images)
-		previous_owned[I] = TRUE
 		if(!next_owned[I])
 			stale_images += I
 	var/list/new_images = list()
 	for(var/I in next_owned)
-		if(!previous_owned[I])
+		if(!owned_images[I])
 			new_images += I
 	owner.images -= stale_images
 	owner.images |= new_images

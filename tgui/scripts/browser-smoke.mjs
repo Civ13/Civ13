@@ -93,8 +93,10 @@ try {
   await update('character_notes.tmpl', { character: [note('Fictional reader')], sections: [{ title: [note('Role')], entries: [{ runs: [note('Guard', 1), { br: 1 }, note('the gate', 0, 1)] }] }], memory: [note('\u65e5\u672c\u8a9e \ud83d\ude00 &amp;lt;b&amp;gt; &lt;img src=x&gt;')], discoveries: [note('Discoveries', 1), { br: 1 }, note('Public observation')] }, 1);
   await page.getByText('You are Fictional reader', { exact: true }).waitFor();
   assert.equal(await page.locator('article button,article a,article input,article img,article script').count(), 0);
-  assert.equal(await page.locator('article strong').count(), 3);
-  assert.equal(await page.locator('article br').count(), 2);
+  assert.equal(await page.locator('article strong').count(), 1);
+  assert.equal(await page.locator('article br').count(), 1);
+  assert.ok((await page.locator('article').textContent()).includes('Public observation'));
+  assert.equal(await page.getByText('Read-only: interaction is unavailable.').count(), 0);
   assert.ok((await page.locator('article').textContent()).includes('\u65e5\u672c\u8a9e \ud83d\ude00 &lt;b&gt; <img src=x>'));
   assert.equal(await page.evaluate(() => window.sent.length), beforeNotes);
   await update('character_notes.tmpl', { character: [note('Reopened reader')], sections: [], memory: [note('No memories stored.')], discoveries: [note('No discoveries recorded.')] }, 1);

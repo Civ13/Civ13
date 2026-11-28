@@ -256,6 +256,12 @@
 	// A public overview connection grants no gateway routes or private UI.
 	if(region_gateway_overview_session(src))
 		return
+	// The cartographer's room panel (region_gateway_room.dm).
+	if(href_list["gateway_room"])
+		var/mob/new_player/room_lobby = mob
+		if(usr == mob && istype(room_lobby))
+			region_gateway_room_act(room_lobby, href_list["gateway_room"])
+		return
 	if(href_list["gateway_character_slot"])
 		var/mob/new_player/lobby = mob
 		if(usr != mob || !istype(lobby) || !region_gateway_roster_enabled(src) || next_region_go > world.time)
@@ -316,9 +322,10 @@
 	// The front door routes normal connections; an explicit Characters
 	// connection first shows its authenticated player's private roster.
 	if(region_gateway_here())
-		var/link = region_gateway_overview_link()
-		if(link && !client.gateway_character_lobby && !region_gateway_overview_session(client))
-			to_chat(src, SPAN_NOTICE("Browse the [link]."))
+		// An ordinary login goes straight back to a character that did not
+		// sleep in its bed; otherwise it stops in the cartographer's room.
+		if(!client.gateway_character_lobby && !region_gateway_overview_session(client) && region_gateway_room_login(src))
+			return
 		region_gateway_forward(src)
 	else if(shard_group.relay_on() && shard_group.region == shard_group.gate)
 		region_gate_forward(src)

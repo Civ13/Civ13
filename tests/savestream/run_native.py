@@ -57,6 +57,11 @@ def main() -> int:
         return 1
     result = json.loads(result_path.read_text())
     print(json.dumps(result, indent=1))
+    # Engine reference-count errors mean a decode corrupted live values.
+    engine_bugs = [line for line in (daemon.stdout + daemon.stderr).splitlines() if "Bad ref" in line or "BUG:" in line]
+    if engine_bugs:
+        print("\n".join(engine_bugs))
+        return 1
     return 0 if result.get("ok") else 1
 
 

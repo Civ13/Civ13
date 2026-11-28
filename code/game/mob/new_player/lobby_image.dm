@@ -46,6 +46,8 @@
 		client.screen += lobby_image_wide
 	else if (lobby_image)
 		client.screen += lobby_image
+	// The gateway's lobby picture is a room with things to click (region_gateway_room.dm).
+	gateway_room_show()
 
 /obj/screen/lobby_image/initialize()
 	var/picture = lobby_picture()

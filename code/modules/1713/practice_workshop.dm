@@ -197,7 +197,7 @@
 	new /obj/item/ship_draught(supply[1])
 	new /obj/item/weapon/pen/pencil(supply[2])
 	var/turf/worksite = locate(px, py, z)
-	. = "Pick up a blank draught and the pencil from the floor south of the desk. Use the draught in hand and select the corresponding Draw option. Use the designer's Checks and parts list to improve your design. The practice stores in the office and in both yards hand out any materials and tools you need."
+	. = "Pick up a blank design sheet and the pencil from the floor south of the desk. Use the sheet in hand and select the corresponding Draw option. Use the designer's Checks and parts list to improve your design. The practice stores in the office and in both yards hand out any materials and tools you need."
 	switch (exercise)
 		if ("car")
 			setup_practice_press(new /obj/structure/car_workshop/practice(worksite))
@@ -214,7 +214,7 @@
 			W.set_dir(NORTH)
 			for (var/turf/T in block(locate(px + 1, py + 6, z), locate(px + 29, paved[4], z)))
 				new /turf/floor/beach/water/deep(T)
-			. += " Draw a ship of any size the sheet allows, up to 29 tiles in the beam. Pin its draught to the slipway at the south wall of the paved yard, fit the pieces with materials from the stores, and launch it north into the pool. A hull longer than five tiles is built out over the water, as on a real slip."
+			. += " Draw a ship of any size the sheet allows, up to 29 tiles in the beam. Pin its sheet to the slipway at the south wall of the paved yard, fit the pieces with materials from the stores, and launch it north into the pool. A hull longer than five tiles is built out over the water, as on a real slip."
 		if ("train")
 			var/obj/structure/rail_works/practice/W = new(locate(px + 27, py, z))
 			W.set_dir(EAST)
@@ -357,12 +357,15 @@
 		"Get a branch" = "branch", "Knap flint and make twine" = "twine",
 		"Whittle a stick and make an axe" = "whittle", "Light a fire" = "fire",
 		"Drink safely" = "water", "Use chat" = "chat", "Learn about book research" = "research",
-		"Find help" = "help",
+		"Quarry stone and process it" = "quarry", "Find help" = "help",
 	)
 	var/client/connection = H.client
 	var/choice = WWinput(H, "Choose a topic to read. Camp has a tree, grass and flint for hands-on practice. Book research is explained here; book progression is not enabled in the tutorial region.", name, "Cancel", lessons + list("Cancel"))
 	if (lessons[choice] && connection && H.client == connection && connection.mob == H && readable_by(H))
-		to_chat(H, SPAN_NOTICE(tutorial_step_text(lessons[choice], connection)))
+		if (lessons[choice] == "quarry")
+			to_chat(H, SPAN_NOTICE("Go through the camp's north door. Pick up the steel pickaxe and use it on the practice rock cluster. Examine the cluster to see how much is left. Use the iron-bearing rubble on the nearby stone crusher to recover iron ore. Mine again for stone and use its crafting menu to make stone bricks. The sample is already fractured; no charge is needed here. In the live world, examine hard quarry rock before blasting: deeper bands need a reinforced quarry charge."))
+		else
+			to_chat(H, SPAN_NOTICE(tutorial_step_text(lessons[choice], connection)))
 
 /obj/structure/slipway/practice
 	should_save = FALSE
@@ -382,7 +385,7 @@
 	return FALSE
 
 /obj/structure/slipway/practice/keel_refusal(datum/slipway_design/D, mob/living/human/H)
-	return "Use your own ship draught on this practice slipway."
+	return "Use your own ship sheet on this practice slipway."
 
 /obj/structure/slipway/practice/draught_refusal(datum/ship_draught/D)
 	if (dir != NORTH || !session?.owns_rect(src, session.props["paved"]) || !D)
@@ -450,7 +453,7 @@
 		"Knife" = /obj/item/weapon/material/kitchen/utensil/knife,
 		"Torch" = /obj/item/flashlight/torch,
 		"Lantern" = /obj/item/flashlight/lantern,
-		"Blank draught" = /obj/item/ship_draught,
+		"Blank design sheet" = /obj/item/ship_draught,
 		"Pencil" = /obj/item/weapon/pen/pencil,
 	)
 
