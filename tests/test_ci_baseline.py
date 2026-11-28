@@ -1777,6 +1777,79 @@ class BaselinePolicyTests(unittest.TestCase):
         self.assertIn("job_attempt=os.environ.get('GITHUB_RUN_ATTEMPT')", execute)
 
 
+
+class BaselineShardTests(unittest.TestCase):
+    def test_partition_preserves_every_suite_and_selection(self):
+        for paths in (('README.md',), ('scripts/ci_baseline.py',)):
+            plan, _, _, _ = fixtures(paths)
+            expected = plan['baseline']['suites']
+            covered = {}
+            for index in range(ci.BASELINE_SHARDS):
+                shard = ci.baseline_partition(plan, index)
+                self.assertFalse(covered.keys() & shard.keys())
+                covered.update(shard)
+            self.assertEqual(covered, expected)
+        for invalid in (-1, 3, True, '0'):
+            with self.assertRaisesRegex(ValueError, 'Invalid baseline shard'):
+                ci.baseline_partition(plan, invalid)
+
+    def test_join_passes_with_reused_shards_and_rejects_incomplete_or_mismatched_evidence(self):
+        plan, full, compiler, jobs = fixtures(('scripts/ci_baseline.py',))
+        attempts = ['1', '3', '2']
+        shards = [dict(full, kind='baseline-shard', shard=n, shard_count=3, job_attempt=attempt,
+                       suites={k: full['suites'][k] for k in ci.baseline_partition(plan, n)})
+                  for n, attempt in enumerate(attempts)]
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '3'}):
+            paths = [Path(folder) / f'{n}.json' for n in range(3)]
+            output = Path(folder) / 'output'
+            for path, shard in zip(paths, shards):
+                ci.write_json(path, shard)
+            self.assertEqual(ci.join_baseline_shards(plan, paths, attempts, output), 0)
+            joined = json.loads((output / 'baseline.json').read_text())
+            self.assertEqual(joined['suites'], full['suites'])
+            self.assertEqual(joined['shard_job_attempts'], attempts)
+            self.assertEqual(ci.aggregate(plan, joined, compiler, jobs, False,
+                                          dict(baseline='3', compile='1', current='3')), [])
+            with self.assertRaisesRegex(ValueError, 'one receipt'):
+                ci.join_baseline_shards(plan, paths[:-1], attempts, output)
+            with self.assertRaisesRegex(ValueError, 'attempt mismatch'):
+                ci.join_baseline_shards(plan, paths, ['2', '3', '2'], output)
+            with self.assertRaisesRegex(ValueError, 'invalid baseline shard'):
+                ci.join_baseline_shards(plan, [paths[0], paths[0], paths[2]], attempts, output)
+            name = next(iter(shards[0]['suites']))
+            mutations = (
+                ('provenance mismatch', dict(head='b' * 40)),
+                ('selection digest mismatch', dict(selection_sha256='wrong')),
+                ('attempt mismatch', dict(job_attempt='4')),
+                ('source did not stay', dict(tracked_dirty_after=True)),
+                ('Incomplete or overlapping suite set', dict(suites={})),
+                ('Incomplete test execution', dict(suites=dict(shards[0]['suites'],
+                    **{name: dict(shards[0]['suites'][name], counts=dict(tests=0, status='passed'))}))),
+            )
+            for message, mutation in mutations:
+                with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                    ci.write_json(paths[0], dict(shards[0], **mutation))
+                    ci.join_baseline_shards(plan, paths, attempts, output)
+
+    def test_workflow_keeps_shard_outputs_distinct_and_all_required(self):
+        workflow = (ROOT / '.github/workflows/test.yml').read_text()
+        worker = (ROOT / '.github/workflows/ci-baseline-shard.yml').read_text()
+        self.assertIn('runs-on: ubuntu-latest', worker)
+        self.assertIn('value: ${{ jobs.shard.outputs.attempt }}', worker)
+        self.assertIn('--shard "$BASELINE_SHARD"', worker)
+        baseline = workflow.split('\n  baseline:\n', 1)[1].split('\n  evidence-checker:\n', 1)[0]
+        for index in range(ci.BASELINE_SHARDS):
+            with self.subTest(index=index):
+                task = workflow.split(f'\n  baseline-{index}:\n', 1)[1].split('\n  baseline-', 1)[0]
+                self.assertIn("toJSON(github.event.repository.private) == 'false'", task)
+                self.assertIn(f'      shard: {index}', task)
+                self.assertIn(f'needs.baseline-{index}.outputs.attempt', baseline)
+                self.assertIn(f'test "$SHARD_{index}_RESULT" = success', baseline)
+                self.assertIn(f'--shard-receipt .ci/baseline-shards/{index}/baseline.json', baseline)
+        self.assertIn('--selection-attempt "$SELECTION_ATTEMPT"', worker)
+        self.assertIn('--selection-attempt "$SELECTION_ATTEMPT"', baseline)
+        self.assertIn('scripts/ci_baseline.py run --selection', baseline)  # serial on forks
+
 class AggregateTests(unittest.TestCase):
     def test_selected_compilation_rejects_missing_or_wrong_archive_provenance(self):
         for bad in (None, {}, {'source':'cache'}, {'url':'https://example.com'}):
