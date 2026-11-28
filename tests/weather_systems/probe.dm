@@ -118,6 +118,14 @@ var/ws_runtime_error = FALSE
 	ws_check(!weather_lightning_fire(covered_grass.x, covered_grass.y), "covered grass cannot ignite")
 	ws_check(!weather_lightning_fire(water.x, water.y), "open water cannot ignite")
 	ws_check(!weather_lightning_fire(bare.x, bare.y), "bare dirt without fuel cannot ignite")
+	var/area/grass_area = get_area(grass)
+	var/old_zone_weather = grass_area.weather
+	grass_area.weather = WEATHER_EXTREME
+	var/obj/effect/fire/drowned = weather_lightning_fire(grass.x, grass.y)
+	ws_check(weather_at(grass) == WEATHER_EXTREME && !drowned, "extreme weather does not light a fire it would drown")
+	if (drowned)
+		qdel(drowned)
+	grass_area.weather = old_zone_weather
 	persistence_save_in_progress = TRUE
 	ws_check(!weather_lightning_fire(grass.x, grass.y), "world save blocks new lightning fires")
 	persistence_save_in_progress = FALSE

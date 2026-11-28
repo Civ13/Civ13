@@ -68,6 +68,9 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		return null
 	if (!weather_lightning_sky(T) || istype(T, /turf/floor/beach/water) || is_open_water(T) || flood_douses(T))
 		return null
+	// A monsoon core puts a ground fire out on its first burn tick.
+	if (weather_at(T) == WEATHER_EXTREME)
+		return null
 	for (var/level = multiz_level_above(T.z), level, level = multiz_level_above(level))
 		if (!istype(locate(x, y, level), /turf/sky))
 			return null
