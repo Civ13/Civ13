@@ -29,7 +29,7 @@ Flu passes to someone standing right next to a sick person, and a sneeze can car
 
 A sick person's blood and raw flesh carry their illness. Blood drawn from someone with plague, typhus, cholera or malaria infects whoever it is injected into, and drinking it is a chance to catch it (malaria only passes by injection). Meat butchered from a sick body carries plague, typhus, cholera or intestinal worms. Cooking meat in an oven or pot kills every germ in it.
 
-Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. Being ill does not stop you using **Sleep** in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor's handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See [Treatments by Ailment](Guide_to_Treatments.md) for the full table.
+Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. A severely ill patient who is kept well watered aches less. Once your society knows Field Surgery, a **sickroom** helps too: a patient with plague, typhus, cholera or malaria resting in a bed indoors, under a roof, with another bed within two tiles, gets a slow course of care that clears the illness in about half an hour, and the body fights at the treated pace meanwhile. Medicine is faster. Walls and closed doors stop flu and plague spreading, so a closed room keeps the sick apart. Being ill does not stop you using **Sleep** in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor's handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See [Treatments by Ailment](Guide_to_Treatments.md) for the full table.
 
 A handbook shows poisoning only by its signs: something harmful still in the stomach, or poison in the blood. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.
 
@@ -271,7 +271,8 @@ break keeps holding the bone after the bleeding stops.
 #### Blood recovery
 
 Lost blood comes back twice as fast while the patient is well fed and
-well watered, so give food and clean water after any big bleed.
+well watered, so give food and clean water after any big bleed. Fed,
+watered and kept warm in a bed, it comes back three times as fast.
 
 Blood only starts to come back once every wound has stopped bleeding.
 Deep cuts do not close on their own, so bandage them all; the game
