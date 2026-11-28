@@ -227,6 +227,26 @@ class Snapshot(unittest.TestCase):
                 self.assertIsNone(previous(self.root))
         self.assertEqual(truncated(self.root), coefficients[:-1])
 
+    def test_snapshot_reads_each_coefficient_once(self):
+        class TracedValues(Values):
+            def __getitem__(self, index):
+                reads.append(index)
+                return super().__getitem__(index)
+
+        coefficients = [index / 4 - 2 for index in range(20)]
+        for invalid in (None, 1, 11, 20):
+            with self.subTest(invalid=invalid):
+                reads = []
+                matrix = TracedValues(coefficients)
+                if invalid is not None:
+                    matrix[invalid] = "not numeric"
+                self.overlay.color = matrix
+                snapshot = self.f(self.root)
+                expected = coefficients if invalid is None else None
+                last_read = len(coefficients) if invalid is None else invalid
+                self.assertEqual(snapshot, expected)
+                self.assertEqual(reads, list(range(1, last_read + 1)))
+
     def test_missing_owner_check_control(self):
         f=compile_proc(SNAP.replace(' || owner.loc != root',''),'/proc/root_light_mask_snapshot(','root, allow_pending=False',self.env)
         self.overlay.loc=object();self.assertIsNotNone(f(self.root))
