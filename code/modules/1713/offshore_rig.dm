@@ -11,6 +11,7 @@
 #define OFFSHORE_RESERVE_PER_RICHNESS 3000
 #define OFFSHORE_LOADING_BATCH 100
 #define OFFSHORE_STORM_WIND 25
+#define OFFSHORE_COAST_SEARCH 6
 
 // A stable number for the current map. Every step stays below 2^24, so the
 // float arithmetic is exact and matches tests/offshore_rig/model.py.
@@ -80,10 +81,22 @@
 	return F
 
 /proc/offshore_on_shelf(turf/T)
-	if (!offshore_sea_turf(T) || !map || T.z != map.sea_layer_surface_z || !seabed_zones_ready)
+	if (!offshore_sea_turf(T) || !map)
 		return FALSE
-	var/z = sea_layer_z()
-	return z && sea_zone_of(locate(T.x, T.y, z)) == SEA_ZONE_SHELF
+	if (map.sea_layer_surface_z == T.z)
+		var/z = sea_layer_z()
+		return seabed_zones_ready && z && sea_zone_of(locate(T.x, T.y, z)) == SEA_ZONE_SHELF
+	if (map.sea_layer_surface_z)
+		return FALSE
+	// Ocean maps without seabed simulation can still have a coastal shelf.
+	// Look only within the same surface radius; map edges are not land.
+	for (var/dx = -OFFSHORE_COAST_SEARCH, dx <= OFFSHORE_COAST_SEARCH, dx++)
+		var/radius_y = OFFSHORE_COAST_SEARCH - abs(dx)
+		for (var/dy = -radius_y, dy <= radius_y, dy++)
+			var/turf/shore = locate(T.x + dx, T.y + dy, T.z)
+			if (istype(shore, /turf/floor) && !shore.density && !istype(shore, /turf/floor/beach/water) && sea_zone_for_distance(abs(dx) + abs(dy)) == SEA_ZONE_SHELF)
+				return TRUE
+	return FALSE
 
 /proc/offshore_vessel(turf/T)
 	var/datum/craft/C = craft_holding(T)
@@ -94,7 +107,7 @@
 		return FALSE
 	var/datum/craft/C = offshore_vessel(get_turf(H))
 	if (C)
-		return C.anchored && !C.making_way() && C.ledger.held()
+		return C.anchored && !C.making_way() && C.ledger.held() && !C.turning_to
 	var/obj/structure/vehicle/boat/B = istype(H.loc, /obj/structure/vehicle/boat) ? H.loc : H.buckled
 	return istype(B) && B.anchored && get_turf(B) == get_turf(H)
 
@@ -288,7 +301,7 @@
 	if (!B || QDELETED(B) || !isturf(B.loc) || B.z != z || get_dist(src, B) > 1 || !B.reagents)
 		return FALSE
 	var/datum/craft/C = offshore_vessel(get_turf(B))
-	return C && C.anchored && !C.making_way() && C.ledger.held() && !C.changing_level && !C.turning_to
+	return C && C.anchored && !C.making_way() && C.ledger.held() && !C.turning_to
 
 /obj/structure/oilwell/offshore/proc/offshore_load_cargo(obj/item/weapon/reagent_containers/glass/barrel/modern/offshore/B)
 	if (persistence_admission_blocked() || !offshore_supported() || offshore_storm_hold() || !offshore_cargo_ready(B) || !work_barrel || work_barrel.loc != src || !work_barrel.reagents)
@@ -341,6 +354,7 @@
 #undef OFFSHORE_RESERVE_PER_RICHNESS
 #undef OFFSHORE_LOADING_BATCH
 #undef OFFSHORE_STORM_WIND
+#undef OFFSHORE_COAST_SEARCH
 
 // Stack recipe guard: the deck is checked again after the wait.
 /datum/craft_guard/offshore_rig
