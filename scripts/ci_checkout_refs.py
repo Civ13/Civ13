@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 SHA = re.compile(r'^[0-9a-f]{40}$')
 
@@ -169,6 +170,8 @@ def new_branch_comparison(head, payload, *, fetch=False, cwd=None):
 
 
 MAX_ATLAS_COMMITS = 2048
+INITIAL_ATLAS_DEPTH = 32
+ATLAS_FETCH_BUDGET_SECONDS = 90
 
 
 def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
@@ -241,9 +244,22 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
     except MissingHistory:
         if not fetch:
             raise
-    # One exact-SHA bounded fetch, no moving branch names or first-parent guess.
-    run('fetch', '--no-tags', '--depth='+str(MAX_ATLAS_COMMITS+1), 'origin', base, head, timeout=90)
-    return derive()
+    # Most PRs can prove their ancestry close to the tips. Only an incomplete
+    # proof warrants the old full-depth attempt; invalid evidence still fails
+    # immediately. Both fetches use the same exact tips and time budget.
+    deadline = time.monotonic() + ATLAS_FETCH_BUDGET_SECONDS
+    maximum_depth = MAX_ATLAS_COMMITS + 1
+    depths = (INITIAL_ATLAS_DEPTH, maximum_depth) if INITIAL_ATLAS_DEPTH < maximum_depth else (maximum_depth,)
+    for depth in depths:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise MissingHistory('Atlas ancestry fetch budget exhausted before proof')
+        run('fetch', '--no-tags', '--depth='+str(depth), 'origin', base, head, timeout=remaining)
+        try:
+            return derive()
+        except MissingHistory:
+            if depth == maximum_depth:
+                raise
 
 
 def prepare(head, base, event, payload=None, *, atlas_ancestry=False):
