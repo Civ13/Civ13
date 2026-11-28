@@ -81,8 +81,8 @@
 	var/organs_decay
 	var/default_brain_health = 200
 
-	//Paincrit knocks someone down once they hit 60 shock_stage, so by default make it so that close to 100 additional damage needs to be dealt,
-	//so that it's similar to HALLOSS. Lowered it a bit since hitting paincrit takes much longer to wear off than a halloss stun.
+	///Paincrit knocks someone down once they hit 60 shock_stage, so by default make it so that close to 100 additional damage needs to be dealt,
+	///so that it's similar to HALLOSS. Lowered it a bit since hitting paincrit takes much longer to wear off than a halloss stun.
 	var/organ_damage_spillover_multiplier = 0.5
 
 	var/bones_can_break = 1
@@ -139,8 +139,8 @@
 	var/scripts_directory = null
 
 	var/daynight_on = TRUE
-	// Day/night as one tint on each client's light mask plane instead of a
-	// rewrite of every lighting overlay (2026-11-07); needs visual sign-off.
+	/// Day/night as one tint on each client's light mask plane instead of a
+	/// rewrite of every lighting overlay (2026-11-07); needs visual sign-off.
 	var/daynight_client_tint = FALSE
 	var/seasons_on = TRUE
 	var/season_duration_minutes = 60 // Shared season loop only; explicit map calendars retain their timing.
@@ -161,7 +161,7 @@
 	var/persistence_segment_size = 4096 // saved entries plus lists per low-memory level segment.
 	var/persistence_stream_saves = TRUE // write levels through the savestream helper when its files are present.
 	var/persistence_candidate_readback = FALSE // walk every stream level back from disk during a save's candidate check instead of checking the pinned objects.
-	// Mirrors the accepted allocator settings; the controller enforces hard bounds.
+	/// Mirrors the accepted allocator settings; the controller enforces hard bounds.
 	var/new_z_cell_budget = 11500000
 	var/new_z_roof_levels = 1
 	var/new_z_instance_reserve = 0
@@ -173,13 +173,13 @@
 	var/webhook_address = null
 	var/voice_token_url = null // public CivilizationBot /voice/token URL launchers fetch voice tokens from
 	var/webhook_key = null
-	// Startup observation is separately opt-in and uses the existing bridge.
+	/// Startup observation is separately opt-in and uses the existing bridge.
 	var/webhook_game_ready = FALSE
-	// Player activity recorder (code/modules/player_activity). Off by default.
+	/// Player activity recorder (code/modules/player_activity). Off by default.
 	var/player_activity = FALSE
 	var/webhook_game_ready_server = null
-	// Server-side chat translation (code/modules/chat/chat_translate.dm): the
-	// host's Edge translator service (tools/edge-translator). Off unless set.
+	/// Server-side chat translation (code/modules/chat/chat_translate.dm): the
+	/// host's Edge translator service (tools/edge-translator). Off unless set.
 	var/chat_translate_url = null
 
 	// In-game bug reports (code/modules/bug_reports). The token is deliberately not kept here.
@@ -612,9 +612,9 @@
 	log_world("Running in OpenDream mode")
 	#endif
 #define CIV13_WIKI_ROOT "https://civ13.github.io/civ13-wiki/"
-// The old MediaWiki at civ13.com/wiki is gone: civ13.com/wiki redirects to the
-// GitHub Pages wiki but drops the path and query, so deep links landed on a
-// broken page. Rewrite old-style links to the page's real path on the new wiki.
+/// The old MediaWiki at civ13.com/wiki is gone: civ13.com/wiki redirects to the
+/// GitHub Pages wiki but drops the path and query, so deep links landed on a
+/// broken page. Rewrite old-style links to the page's real path on the new wiki.
 /proc/wiki_page_url(url)
 	if (!istext(url) || !length(url))
 		return url

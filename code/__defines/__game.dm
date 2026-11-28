@@ -13,11 +13,11 @@
 
 
 //Object specific defines
-#define CANDLE_LUM 3 //For how bright candles are
+#define CANDLE_LUM 3 /// For how bright candles are
 
 
 //some arbitrary defines to be used by self-pruning global lists. (see master_controller)
-#define PROCESS_KILL 26	//Used to trigger removal from a processing list
+#define PROCESS_KILL 26	/// Used to trigger removal from a processing list
 
 //=================================================
 #define HOSTILE_STANCE_IDLE 1
@@ -40,8 +40,8 @@
 // checks (hearing, NPC sight, view(world.view)) are unchanged.
 #define WORLD_VIEW "21x15"
 #define SQUARE_VIEW "15x15"
-// The HUD's default positions are laid out on this grid and anchored from it.
+/// The HUD's default positions are laid out on this grid and anchored from it.
 #define HUD_DESIGN_VIEW "15x15"
 
-// Client animation target, independent of the world's simulation tick rate.
+/// Client animation target, independent of the world's simulation tick rate.
 #define DEFAULT_CLIENT_FPS 100

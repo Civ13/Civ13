@@ -2,7 +2,7 @@
 // (code/modules/accounts/discord_accounts.dm); empty until approved.txt loads.
 var/global/list/approved_discord_ids = list()
 
-// Stage the entire independent file before publishing membership. IDs stay text.
+/// Stage the entire independent file before publishing membership. IDs stay text.
 /proc/parse_verified_access_text(access_text)
 	if (!istext(access_text) || !length(access_text))
 		return null
@@ -36,14 +36,14 @@ var/global/list/approved_discord_ids = list()
 		seen_ids += discord_id
 	return staged_keys
 
-// The mode is set by the host-generated shard directory, not by the
-// authority bundle. An unreadable access bundle cannot turn the mode off.
+/// The mode is set by the host-generated shard directory, not by the
+/// authority bundle. An unreadable access bundle cannot turn the mode off.
 /proc/gateway_access_enabled()
 	return shard_group && shard_group.enabled && shard_group.gateway_verified_access
 
-// The host's protected gateway directory is the trust boundary. Publishing an
-// atomic bundle is also a reload notice: worlds poll only this one authority,
-// not one another. There is no Topic endpoint, credential, or public output.
+/// The host's protected gateway directory is the trust boundary. Publishing an
+/// atomic bundle is also a reload notice: worlds poll only this one authority,
+/// not one another. There is no Topic endpoint, credential, or public output.
 /proc/reload_gateway_verified_access(force = FALSE)
 	var/static/next_read = 0
 	var/static/loaded_revision = 0
@@ -73,7 +73,7 @@ var/global/list/approved_discord_ids = list()
 	whitelist_list_ready = TRUE
 	return TRUE
 
-// Parse both halves before the caller publishes any membership or grant.
+/// Parse both halves before the caller publishes any membership or grant.
 /proc/stage_gateway_verified_access(access_text, group, loaded_revision, loaded_text)
 	var/list/bundle = null
 	try
@@ -147,14 +147,14 @@ var/global/list/approved_discord_ids = list()
 		return whitelist_list_ready && (candidate_key in whitelist_list)
 	return FALSE
 
-// The verified soft whitelist (Val, 2026-11-19): TRUE when the account has
-// linked a Discord account (the approved list the Verify Discord verb fills).
-// Fails closed while the list has not been read.
+/// The verified soft whitelist (Val, 2026-11-19): TRUE when the account has
+/// linked a Discord account (the approved list the Verify Discord verb fills).
+/// Fails closed while the list has not been read.
 /proc/account_verified(account)
 	return istext(account) && verified_access_member("approved", ckey(account))
 
-// The Discord IDs of a file that parse_verified_access_text() already accepted
-// as staged_keys. A file that changed in between (different keys) yields none.
+/// The Discord IDs of a file that parse_verified_access_text() already accepted
+/// as staged_keys. A file that changed in between (different keys) yields none.
 /proc/verified_access_discord_ids(access_text, list/staged_keys)
 	var/list/ids = list()
 	if (!istext(access_text) || !islist(staged_keys))
@@ -180,11 +180,11 @@ var/global/list/approved_discord_ids = list()
 		return null
 	return id
 
-// The bot rewrites SQL/approved.txt and SQL/whitelist.txt as players verify in
-// Discord. Startup and Reload Lists read them once; this watch re-reads a file
-// whenever its text changes, so a new verification reaches a running world
-// within a few minutes. A file that fails validation keeps the prior list and is
-// retried on the next pass.
+/// The bot rewrites SQL/approved.txt and SQL/whitelist.txt as players verify in
+/// Discord. Startup and Reload Lists read them once; this watch re-reads a file
+/// whenever its text changes, so a new verification reaches a running world
+/// within a few minutes. A file that fails validation keeps the prior list and is
+/// retried on the next pass.
 /proc/watch_verified_access_lists()
 	set waitfor = FALSE
 	var/static/watching = FALSE
@@ -207,7 +207,7 @@ var/global/list/approved_discord_ids = list()
 			if (reload_verified_access_list(access_kind))
 				loaded_text[access_kind] = access_text
 
-// The current text of an access file, or null when it is missing or unreadable.
+/// The current text of an access file, or null when it is missing or unreadable.
 /proc/verified_access_file_text(access_kind)
 	var/access_filename = access_kind == "approved" ? "SQL/approved.txt" : (access_kind == "whitelist" ? "SQL/whitelist.txt" : null)
 	if (!access_filename || !fexists(access_filename))

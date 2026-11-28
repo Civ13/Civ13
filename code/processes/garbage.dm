@@ -2,7 +2,7 @@
 #include "gc_outcome_triage.dm"
 #include "gc_reference_triage.dm"
 
-// The time a datum was destroyed by the GC, or null if it hasn't been
+/// The time a datum was destroyed by the GC, or null if it hasn't been
 /datum/var/gcDestroyed = 0
 #define GC_COLLECTIONS_PER_RUN 300
 #define GC_COLLECTION_TIMEOUT (30 SECONDS)
@@ -129,8 +129,8 @@ var/list/delayed_hard_garbage = list()
 /process/garbage/htmlProcess()
 	return ..() + "[garbage_collect ? "On" : "Off"], [destroyed.len] queued, [queue_high_water] peak, [oldest_queue_seconds()]s oldest, [enqueued] enqueued, [hard_references.len] forced owners, [pooled_count] pooled<br>Queue outcomes: [total_dels] legacy total, [soft_dels] absent/stale, [hard_dels] forced calls, [tick_dels] drained last run"
 
-// Should be treated as a replacement for the 'del' keyword.
-// Datums passed to this will be given a chance to clean up references to allow the GC to collect them.
+/// Should be treated as a replacement for the 'del' keyword.
+/// Datums passed to this will be given a chance to clean up references to allow the GC to collect them.
 /proc/qdel(var/datum/A)
 	if (!A)
 		return
@@ -225,16 +225,16 @@ var/list/delayed_hard_garbage = list()
 			qdel(D)
 	L = null // del(L) breaks observing and probably other stuff I have no idea why - Kachnov
 
-// helper for testing
+/// helper for testing
 /datum/proc/qdeleted()
 	qdel(src)
 
-// Plain datums and mobs share the atom queue. A native del() scans every
-// reference in the world, so its cost follows world size rather than the
-// object: 18 ms per datum and 67 ms per mob on a populated Gaia save. Reference
-// counting collects an unreferenced queued target for free; a retained one is
-// still force-deleted after the grace period under the collector's budget.
-// Icons, images and turfs keep immediate deletion below.
+/// Plain datums and mobs share the atom queue. A native del() scans every
+/// reference in the world, so its cost follows world size rather than the
+/// object: 18 ms per datum and 67 ms per mob on a populated Gaia save. Reference
+/// counting collects an unreferenced queued target for free; a retained one is
+/// still force-deleted after the grace period under the collector's budget.
+/// Icons, images and turfs keep immediate deletion below.
 /datum/proc/finalize_qdel()
 	if (IsPooled(src))
 		PlaceInPool(src, TRUE)

@@ -15,8 +15,8 @@
 		..()
 		maxhealth = health
 
-// A plain tool built by a recipe row that names a material takes that material
-// (code/modules/materials/tool_materials.dm).
+/// A plain tool built by a recipe row that names a material takes that material
+/// (code/modules/materials/tool_materials.dm).
 /obj/item/weapon/New(newloc, crafted_material)
 	..()
 	force*=global_damage_modifier

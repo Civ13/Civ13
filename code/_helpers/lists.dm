@@ -21,7 +21,7 @@
 			return A
 	return FALSE
 
-//Returns a list in plain english as a string
+///Returns a list in plain english as a string
 /proc/english_list(var/list/input, nothing_text = "nothing", and_text = " and ", comma_text = ", ", final_comma_text = "" )
 	switch(length(input))
 		if(0) return nothing_text
@@ -29,19 +29,19 @@
 		if(2) return "[input[1]][and_text][input[2]]"
 		else  return "[jointext(input, comma_text, 1, -1)][final_comma_text][and_text][input[input.len]]"
 
-//Returns list element or null. Should prevent "index out of bounds" error.
+///Returns list element or null. Should prevent "index out of bounds" error.
 proc/safepick(list/list)
 	if (!islist(list) || !list.len)
 		return
 	return pick(list)
 
-//Checks if the list is empty
+///Checks if the list is empty
 proc/isemptylist(list/list)
 	if (!list.len)
 		return TRUE
 	return FALSE
 
-//Checks for specific types in a list
+///Checks for specific types in a list
 /proc/is_type_in_list(var/atom/A, var/list/L)
 	for (var/type in L)
 		if (istype(A, type))
@@ -77,7 +77,7 @@ proc/isemptylist(list/list)
  * If skipref = TRUE, repeated elements are treated as one.
  * If either of arguments is not a list, returns null
  */
-//Pretends to pick an element based on its weight but really just seems to pick a random element.
+///Pretends to pick an element based on its weight but really just seems to pick a random element.
 /proc/pickweight(list/L)
 	var/total = FALSE
 	var/item
@@ -94,7 +94,7 @@ proc/isemptylist(list/list)
 
 	return null
 
-//Pick a random element from the list and remove it from the list.
+///Pick a random element from the list and remove it from the list.
 /proc/pick_n_take(list/listfrom)
 	if (listfrom.len > 0)
 		var/picked = pick(listfrom)
@@ -102,7 +102,7 @@ proc/isemptylist(list/list)
 		return picked
 	return null
 
-//Returns the top(last) element from the list and removes it from the list (typical stack function)
+///Returns the top(last) element from the list and removes it from the list (typical stack function)
 /proc/pop(list/listfrom)
 	if (listfrom.len > 0)
 		var/picked = listfrom[listfrom.len]
@@ -110,7 +110,7 @@ proc/isemptylist(list/list)
 		return picked
 	return null
 
-//Returns the next element in parameter list after first appearance of parameter element. If it is the last element of the list or not present in list, returns first element.
+///Returns the next element in parameter list after first appearance of parameter element. If it is the last element of the list or not present in list, returns first element.
 /proc/next_in_list(element, list/L)
 	for (var/i=1, i<L.len, i++)
 		if (L[i] == element)
@@ -161,7 +161,7 @@ proc/isemptylist(list/list)
  * Sorting
  */
 
-//Reverses the order of items in the list
+///Reverses the order of items in the list
 /proc/reverselist(list/L)
 	var/list/output = list()
 	if (L)
@@ -169,7 +169,7 @@ proc/isemptylist(list/list)
 			output += L[i]
 	return output
 
-//Randomize: Return the list in a random order
+///Randomize: Return the list in a random order
 /proc/shuffle(var/list/L)
 	if (!L)
 		return
@@ -180,14 +180,14 @@ proc/isemptylist(list/list)
 		L.Swap(i, rand(i,L.len))
 	return L
 
-//Mergesort: divides up the list into halves to begin the sort
+///Mergesort: divides up the list into halves to begin the sort
 /proc/sortKey(var/list/client/L, var/order = TRUE)
 	if (isnull(L) || L.len < 2)
 		return L
 	var/middle = L.len / 2 + 1
 	return mergeKey(sortKey(L.Copy(0,middle)), sortKey(L.Copy(middle)), order)
 
-//Mergsort: does the actual sorting and returns the results back to sortAtom
+///Mergsort: does the actual sorting and returns the results back to sortAtom
 /proc/mergeKey(var/list/client/L, var/list/client/R, var/order = TRUE)
 	var/Li=1
 	var/Ri=1
@@ -211,14 +211,14 @@ proc/isemptylist(list/list)
 		return (result + L.Copy(Li, FALSE))
 	return (result + R.Copy(Ri, FALSE))
 
-//Mergesort: divides up the list into halves to begin the sort
+///Mergesort: divides up the list into halves to begin the sort
 /proc/sortAtom(var/list/atom/L, var/order = TRUE)
 	if (isnull(L) || L.len < 2)
 		return L
 	var/middle = L.len / 2 + 1
 	return mergeAtoms(sortAtom(L.Copy(0,middle)), sortAtom(L.Copy(middle)), order)
 
-//Mergsort: does the actual sorting and returns the results back to sortAtom
+///Mergsort: does the actual sorting and returns the results back to sortAtom
 /proc/mergeAtoms(var/list/atom/L, var/list/atom/R, var/order = TRUE)
 	var/Li=1
 	var/Ri=1
@@ -275,7 +275,7 @@ proc/isemptylist(list/list)
 
 
 
-//Mergesort: any value in a list
+///Mergesort: any value in a list
 /proc/sortList(var/list/L)
 	if (L.len < 2)
 		return L
@@ -329,7 +329,7 @@ proc/isemptylist(list/list)
 		if (istext(a) && L[a] != null)
 			. = TRUE
 
-//Mergesort: any value in a list, preserves key=value structure
+///Mergesort: any value in a list, preserves key=value structure
 /proc/sortAssoc(var/list/L)
 	if (L.len < 2)
 		return L
@@ -356,7 +356,7 @@ proc/isemptylist(list/list)
 #define BITRESET(bitfield,index) (bitfield)  &= ~(1 << (index))
 #define BITFLIP(bitfield,index)  (bitfield)  ^=  (1 << (index))
 
-//Converts a bitfield to a list of numbers (or words if a wordlist is provided)
+///Converts a bitfield to a list of numbers (or words if a wordlist is provided)
 /proc/bitfield2list(bitfield = FALSE, list/wordlist)
 	var/list/r = list()
 	if (istype(wordlist,/list))
@@ -380,7 +380,7 @@ proc/isemptylist(list/list)
 			i++
 	return i
 
-//Don't use this on lists larger than half a dozen or so
+///Don't use this on lists larger than half a dozen or so
 /proc/insertion_sort_numeric_list_ascending(var/list/L)
 	//world.log << "ascending len input: [L.len]"
 	var/list/out = list(pop(L))
@@ -428,7 +428,7 @@ proc/isemptylist(list/list)
 		return (result + L.Copy(Li, FALSE))
 	return (result + R.Copy(Ri, FALSE))
 
-// Insert an object into a sorted list, preserving sortedness
+/// Insert an object into a sorted list, preserving sortedness
 /proc/dd_insertObjectList(var/list/L, var/O)
 	var/min = TRUE
 	var/max = L.len
@@ -580,8 +580,8 @@ proc/dd_sortedtextlist(list/incoming, case_sensitive = FALSE)
 /proc/subtypesof(prototype)
 	return (typesof(prototype) - prototype)
 
-//creates every subtype of prototype (excluding prototype) and adds it to list L.
-//if no list/L is provided, one is created.
+///creates every subtype of prototype (excluding prototype) and adds it to list L.
+///if no list/L is provided, one is created.
 /proc/init_subtypes(prototype, list/L)
 	if (!istype(L))	L = list()
 	for (var/path in subtypesof(prototype))
@@ -629,7 +629,7 @@ proc/dd_sortedtextlist(list/incoming, case_sensitive = FALSE)
 			L.Cut(fromIndex, fromIndex+1)
 
 
-//replaces reverseList ~Carnie
+///replaces reverseList ~Carnie
 /proc/reverseRange(list/L, start=1, end=0)
 	if(L.len)
 		start = start % L.len
@@ -645,13 +645,13 @@ proc/dd_sortedtextlist(list/incoming, case_sensitive = FALSE)
 
 	return L
 
-// Truncates a list "L" to "max" size by deleting the oldest (from index 1) entries.
-// Will not affect lists that are under the max size.
+/// Truncates a list "L" to "max" size by deleting the oldest (from index 1) entries.
+/// Will not affect lists that are under the max size.
 #define truncate_oldest(L, max) (L.len + 1 > max ? L.Cut(1, 1 + (L.len - max)) : null)
 
 #define listequal(A, B) (A.len == B.len && !length(A^B))
 
-//since alist "len" doesn't work in OD yet
+///since alist "len" doesn't work in OD yet
 proc/alist_length(list/L)
     var/count = 0
     // The `for (var/k in L)` iteration works for both normal lists and alists

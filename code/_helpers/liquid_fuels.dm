@@ -17,12 +17,12 @@ var/global/list/liquid_fuel_table = list(
 	"fat_oil" = list("slick" = 1/3),
 )
 
-// The fuel's value for key, or null when it has none.
+/// The fuel's value for key, or null when it has none.
 /proc/liquid_fuel_value(id, key)
 	var/list/row = liquid_fuel_table[id]
 	return row ? row[key] : null
 
-// Oil slick units from spilling spill_amount of R (before rounding).
+/// Oil slick units from spilling spill_amount of R (before rounding).
 /proc/liquid_fuel_slick_units(datum/reagents/R, spill_amount)
 	if (!R || !R.total_volume)
 		return 0
@@ -33,7 +33,7 @@ var/global/list/liquid_fuel_table = list(
 			units += R.get_reagent_amount(id) * spill_amount / R.total_volume * slick
 	return units
 
-// TRUE when R holds enough of any fuel to burst into flames when shot.
+/// TRUE when R holds enough of any fuel to burst into flames when shot.
 /proc/liquid_fuel_can_explode(datum/reagents/R)
 	if (!R)
 		return FALSE

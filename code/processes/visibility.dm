@@ -1,4 +1,4 @@
-// One budgeted owner for all clients; no perpetual loop per tree presenter.
+/// One budgeted owner for all clients; no perpetual loop per tree presenter.
 /process/visibility/setup()
 	name = "Geometric visibility"
 	schedule_interval = 1

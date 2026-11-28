@@ -5,4 +5,5 @@ environment = "civ13.dme"
 dreamchecker = true
 
 [dmdoc]
+index_file = "docs/api/index.md"
 use_typepath_names = true

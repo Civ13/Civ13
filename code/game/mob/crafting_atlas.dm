@@ -1,7 +1,7 @@
-// Read-only recipe graph. Bounded index and explicit legacy pages, no item constructors.
+/// Read-only recipe graph. Bounded index and explicit legacy pages, no item constructors.
 var/global/datum/crafting_atlas_reference/crafting_atlas_reference = new
-// Optional presentation seam: the isolated catalog renderer has no NanoUI dependency.
-// The full game registers the default modern presenter from crafting_atlas_tgui.dm.
+/// Optional presentation seam: the isolated catalog renderer has no NanoUI dependency.
+/// The full game registers the default modern presenter from crafting_atlas_tgui.dm.
 var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 
 /datum/crafting_atlas_presenter/proc/open(datum/crafting_atlas_reference/reference, mob/viewer, query, page, resource_id, legacy, era, processor, recipe_id)
@@ -10,11 +10,11 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 /datum/crafting_atlas_presenter/proc/navigate(datum/crafting_atlas_reference/reference, mob/viewer, payload, state)
 	return FALSE
 
-// "Craft this": only the full game has a Crafting window to hand over to.
+/// "Craft this": only the full game has a Crafting window to hand over to.
 /datum/crafting_atlas_presenter/proc/craft(mob/viewer, product, state)
 	return FALSE
 
-// Optional per-reader knowledge presentation. Never write it into cached catalog rows.
+/// Optional per-reader knowledge presentation. Never write it into cached catalog rows.
 /datum/crafting_atlas_presenter/proc/manual_hint(mob/viewer, list/recipe)
 	return ""
 
@@ -87,7 +87,7 @@ var/global/datum/crafting_atlas_presenter/crafting_atlas_presenter
 		recipe["searchable"] = searchable
 	return TRUE
 
-// Match presentation text only. Canonical resource and recipe IDs stay unchanged.
+/// Match presentation text only. Canonical resource and recipe IDs stay unchanged.
 /datum/crafting_atlas_reference/proc/search_text(value)
 	var/text = lowertext("[value]")
 	for (var/separator in list("_", ascii2text(9), ascii2text(10), ascii2text(13)))

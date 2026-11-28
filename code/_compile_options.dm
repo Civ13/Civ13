@@ -3,8 +3,8 @@
 
 //#define DATUMVAR_DEBUGGING_MODE //Enables the ability to cache datum vars and retrieve later for debugging which vars changed.
 
-// Comment this out if you are debugging problems that might be obscured by custom error handling in world/Error
-// (defined unconditionally so runtime logging keeps working in non-DEBUG production builds)
+/// Comment this out if you are debugging problems that might be obscured by custom error handling in world/Error
+/// (defined unconditionally so runtime logging keeps working in non-DEBUG production builds)
 #define USE_CUSTOM_ERROR_HANDLER
 
 #ifdef TESTING
@@ -64,7 +64,7 @@
 //#define SHADOW_DEBUG
 
 #ifdef TGS
-// TGS performs its own build of dm.exe, but includes a prepended TGS define.
+/// TGS performs its own build of dm.exe, but includes a prepended TGS define.
 #define CBT
 #endif
 

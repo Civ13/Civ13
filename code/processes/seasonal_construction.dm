@@ -4,9 +4,9 @@
 #define CONSTRUCTION_FIBRE_SEASONS 64
 #define CONSTRUCTION_EARTH_SEASONS 128
 #define CONSTRUCTION_TIMBER_SEASONS 256
-// Players are warned once a building has a year (four seasons) left.
+/// Players are warned once a building has a year (four seasons) left.
 #define CONSTRUCTION_WARNING_SEASONS 4
-// A wall at the end of its life stands as a ruin for a year before it is gone.
+/// A wall at the end of its life stands as a ruin for a year before it is gone.
 #define CONSTRUCTION_RUIN_SEASONS 4
 #define CONSTRUCTION_DECAY_BATCH 64
 
@@ -118,7 +118,7 @@ var/global/seasonal_construction_cursor = 1
 	else
 		seasonal_construction_warn(damage)
 
-// Counted seasons this building can still take, after its unpaid debt.
+/// Counted seasons this building can still take, after its unpaid debt.
 /obj/proc/seasonal_construction_seasons_left()
 	var/lifetime = seasonal_construction_lifetime()
 	var/design = seasonal_construction_design_health()
@@ -132,7 +132,7 @@ var/global/seasonal_construction_cursor = 1
 /obj/proc/seasonal_construction_warning(left)
 	return "\The [src] is badly weathered and will fall apart within [left] season[left == 1 ? "" : "s"] unless it is repaired."
 
-// Warn nearby players when a building enters its last year, and again on its last season.
+/// Warn nearby players when a building enters its last year, and again on its last season.
 /obj/proc/seasonal_construction_warn(damage)
 	var/left = seasonal_construction_seasons_left()
 	if (isnull(left))
@@ -156,7 +156,7 @@ var/global/seasonal_construction_cursor = 1
 /obj/roof/seasonal_construction_repair_hint()
 	return "Repair it by using matching roofing while facing it."
 
-// Examine text for weathering buildings; null when weathering does not apply.
+/// Examine text for weathering buildings; null when weathering does not apply.
 /obj/proc/seasonal_construction_condition()
 	if (!map || !map.persistence || !seasonal_construction_index)
 		return null

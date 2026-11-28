@@ -17,10 +17,10 @@
 	var/tmp/next_combat_reaction = 0
 	var/tmp/next_martial_reflex = 0
 	var/tmp/in_combat_reaction = FALSE
-	// A zone a reaction forces on the attack it throws (resolve_attack_zone).
+	/// A zone a reaction forces on the attack it throws (resolve_attack_zone).
 	var/tmp/forced_attack_zone = null
 
-// Which reactions each stance allows.
+/// Which reactions each stance allows.
 var/global/list/combat_stance_reactions = list(
 	COMBAT_STANCE_MEASURED = list(COMBAT_TRIGGER_INCOMING),
 	COMBAT_STANCE_AGGRESSIVE = list(COMBAT_TRIGGER_AFTER_HIT),
@@ -28,12 +28,12 @@ var/global/list/combat_stance_reactions = list(
 	COMBAT_STANCE_LOW = list(COMBAT_TRIGGER_GRAB_REACH),
 	COMBAT_STANCE_GUARDED = list(COMBAT_TRIGGER_AFTER_PARRY, COMBAT_TRIGGER_AFTER_HIT))
 
-// Martial reflex chance by rank (martial arts plan); Novice has none yet.
+/// Martial reflex chance by rank (martial arts plan); Novice has none yet.
 var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 
-// Trained enough for advanced stance reactions: the weapon's own skill (or
-// dexterity for bare hands) well above average, or a martial rank of Student
-// or more bare-handed.
+/// Trained enough for advanced stance reactions: the weapon's own skill (or
+/// dexterity for bare hands) well above average, or a martial rank of Student
+/// or more bare-handed.
 /mob/proc/combat_reactions_unlocked(obj/item/weapon)
 	return FALSE
 
@@ -45,14 +45,14 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 		return TRUE
 	return !weapon && martial_school && martial_rank(martial_school) >= MARTIAL_RANK_STUDENT
 
-// The weapon in the active hand, if any. Wraps and gloves are worn, not held.
+/// The weapon in the active hand, if any. Wraps and gloves are worn, not held.
 /mob/living/human/proc/combat_reaction_weapon()
 	var/obj/item/I = get_active_hand()
 	if (I && I.force && !(I.flags & NOBLUDGEON) && !istype(I, /obj/item/weapon/grab))
 		return I
 	return null
 
-// Hands free for a hand reflex: the active hand holds nothing.
+/// Hands free for a hand reflex: the active hand holds nothing.
 /mob/living/human/proc/combat_hands_free()
 	return !get_active_hand()
 
@@ -72,14 +72,14 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 		return FALSE
 	return TRUE
 
-// Called from the attack and grab procs with the zone the attack aims at.
-// TRUE means a "before" reaction stopped the opponent's action.
+/// Called from the attack and grab procs with the zone the attack aims at.
+/// TRUE means a "before" reaction stopped the opponent's action.
 /mob/living/human/proc/combat_reaction_try(mob/living/attacker, trigger, zone, obj/item/attacking_weapon)
 	if (martial_reflex_try(attacker, trigger, zone, attacking_weapon))
 		return TRUE
 	return stance_reaction_try(attacker, trigger, zone, attacking_weapon)
 
-// The school reflex for this trigger and zone, or null.
+/// The school reflex for this trigger and zone, or null.
 /mob/living/human/proc/martial_reflex_for(trigger, zone, obj/item/attacking_weapon)
 	switch (martial_school)
 		if ("wing_chun")

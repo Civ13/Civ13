@@ -1,4 +1,4 @@
-// Static More... reader. Stored flavor/editor/preview semantics are unchanged.
+/// Static More... reader. Stored flavor/editor/preview semantics are unchanged.
 /mob/proc/present_character_flavor_ui(mob/viewer, legacy_snapshot)
 	if (!viewer || !viewer.client || !(src in view(viewer)))
 		return FALSE
@@ -29,9 +29,9 @@
 	ui.open()
 	return TRUE
 
-// The classic renderer is the complete existing browser snapshot. The content
-// is a snapshot: walking away does not recollect or erase it. Only an explicit
-// More... rechecks view and refreshes content.
+/// The classic renderer is the complete existing browser snapshot. The content
+/// is a snapshot: walking away does not recollect or erase it. Only an explicit
+/// More... rechecks view and refreshes content.
 /datum/nanoui/tgui/snapshot/character_flavor
 	fixed_classic_page = TRUE
 
