@@ -514,6 +514,7 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("sanitation", "Sanitation", "Health", 165, 2, RESEARCH_MODE_ANALYSIS, list("hygiene"), 3))
 	register_research_node(new /datum/research_node("germ_theory", "Germ Theory", "Health", 235, 4, RESEARCH_MODE_ANALYSIS, list("sanitation"), 5))
 	register_research_node(new /datum/research_node("public_health", "Public Health", "Health", 305, 6, RESEARCH_MODE_ANALYSIS, list("germ_theory"), 7))
+	register_research_node(new /datum/research_node("municipal_water", "Municipal Waterworks", "Industrial", 270, 5, RESEARCH_MODE_ANALYSIS, list("germ_theory", "steam_power"), 6))
 	// --- Tailoring tree: Textiles (clothing by era, reachable via Weaving) ---
 	register_research_node(new /datum/research_node("classical_dress", "Classical Dress", "Textiles", 95, 0, RESEARCH_MODE_ANALYSIS, list("weaving"), 1, null, "Tailoring"))
 	register_research_node(new /datum/research_node("tailoring", "Tailoring", "Textiles", 130, 1, RESEARCH_MODE_ANALYSIS, list("weaving"), 2, null, "Tailoring"))
