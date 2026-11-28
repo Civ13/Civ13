@@ -3,7 +3,7 @@
 Compiles the production research_faction.dm with the research tree defines,
 the real /datum/research_node and the real legacy age helpers copied from
 _map_metadata.dm, plus small stubs, into a temporary fixture. DreamDaemon runs
-it with -safe on port 0 (no clients) and the probe writes result.txt.
+it with -trusted on port 0 (no clients) and the probe writes result.txt.
 """
 import argparse
 import importlib.util
@@ -73,7 +73,7 @@ def main():
         if compiled.returncode != 0 or ' 0 errors' not in compiled.stdout:
             print(compiled.stdout + compiled.stderr)
             return 2
-        subprocess.run([str(daemon), 'fixture.dmb', '0', '-safe', '-invisible', '-close', '-logself'], cwd=directory, capture_output=True, text=True, timeout=120)
+        subprocess.run([str(daemon), 'fixture.dmb', '0', '-trusted', '-invisible', '-close', '-logself'], cwd=directory, capture_output=True, text=True, timeout=120)
         result = directory / 'result.txt'
         text = result.read_text(encoding='utf-8') if result.exists() else 'FAIL: probe wrote no result\n'
     print(text.strip())

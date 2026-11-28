@@ -32,6 +32,8 @@ def main():
         *[project(adjacent, path) for path in
           ('/atom/proc/Adjacent', '/atom/movable/Adjacent', '/turf/Adjacent', '/turf/proc/ClickCross')],
         project(persistence, '/proc/persistence_admission_changed'),
+        project((ROOT / 'code/modules/1713/clay_lime_fire.dm').read_text(),
+                '/obj/structure/workshop_machine/proc/can_start_material_work'),
     ])
     byond = args.byond_bin.resolve()
     with tempfile.TemporaryDirectory(prefix='glass-bench-') as folder:
@@ -42,7 +44,7 @@ def main():
         for name, flags, timeout in (
             ('dm.exe' if os.name == 'nt' else 'DreamMaker', ['bench.dme'], 60),
             ('dd.exe' if os.name == 'nt' else 'DreamDaemon',
-             ['bench.dmb', '-ip', '127.0.0.1', '-nowebclient', '-safe', '-invisible', '-close'], 30),
+             ['bench.dmb', '-ip', '127.0.0.1', '-nowebclient', '-trusted', '-invisible', '-close'], 30),
         ):
             run = subprocess.run([str(byond / name), *flags], cwd=directory, capture_output=True,
                                  text=True, timeout=timeout)
