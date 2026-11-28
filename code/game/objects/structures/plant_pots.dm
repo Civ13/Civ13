@@ -84,6 +84,39 @@
 		C.bitecount = potted_bitecount
 	return P
 
+/proc/set_potted_flower_appearance(obj/structure/plant_pot/S, choice, planttype, exotic_bouquet_suffix)
+	if (choice == "Small Flower Bouquet")
+		S.icon_state = "[planttype]b"
+		S.desc = "A pot with a pretty bouquet of small flowers."
+
+	if (choice == "Sunflower")
+		S.icon_state = "[planttype]s"
+		S.desc = "A pot with a sunflower."
+
+	if (choice == "Purple Angel Trumpet")
+		S.icon_state = "[planttype]v"
+		S.desc = "A pot with a purple angel trumpet."
+
+	if (choice == "Exotic Jungle Plant Flower Bouquet")
+		S.icon_state = "[planttype][exotic_bouquet_suffix]"
+		S.desc = "A pot with a exotic bouquet of jungle flowers."
+
+	if (choice == "Titan-Anum Corpse Flower")
+		S.icon_state = "[planttype]j"
+		S.desc = "A pot filled with very large and brightly colored titan anum flower spilling over the sides, flies come and go to its attractive aroma."
+
+	if (choice == "Corpse Flower")
+		S.icon_state = "[planttype]u"
+		S.desc = "A pot filled with a corpse flower, flies come and go to its attractive aroma."
+
+	if (choice == "Purple Hicynth")
+		S.icon_state = "[planttype]e"
+		S.desc = "A pot with a tall and aromatic purple hicynth stooped under the weight of its own bulbs."
+
+	if (choice == "Carnivorous Pitcher Plant")
+		S.icon_state = "[planttype]k"
+		S.desc = "A pot with a hungry pitcher plant, inert; it will prefer to wait for its prey to arrive."
+
 /* Clay Plant-Pots*/
 
 /obj/structure/plant_pot/clay/light
@@ -184,37 +217,7 @@
 					if (choice3 == "Cancel & Empty Pot")
 						return
 
-					if (choice3 == "Small Flower Bouquet")
-						S.icon_state = "[planttype]b"
-						S.desc = "A pot with a pretty bouquet of small flowers."
-
-					if (choice3 == "Sunflower")
-						S.icon_state = "[planttype]s"
-						S.desc = "A pot with a sunflower."
-
-					if (choice3 == "Purple Angel Trumpet")
-						S.icon_state = "[planttype]v"
-						S.desc = "A pot with a purple angel trumpet."
-
-					if (choice3 == "Exotic Jungle Plant Flower Bouquet")
-						S.icon_state = "[planttype]b"
-						S.desc = "A pot with a exotic bouquet of jungle flowers."
-
-					if (choice3 == "Titan-Anum Corpse Flower")
-						S.icon_state = "[planttype]j"
-						S.desc = "A pot filled with very large and brightly colored titan anum flower spilling over the sides, flies come and go to its attractive aroma."
-
-					if (choice3 == "Corpse Flower")
-						S.icon_state = "[planttype]u"
-						S.desc = "A pot filled with a corpse flower, flies come and go to its attractive aroma."
-
-					if (choice3 == "Purple Hicynth")
-						S.icon_state = "[planttype]e"
-						S.desc = "A pot with a tall and aromatic purple hicynth stooped under the weight of its own bulbs."
-
-					if (choice3 == "Carnivorous Pitcher Plant")
-						S.icon_state = "[planttype]k"
-						S.desc = "A pot with a hungry pitcher plant, inert; it will prefer to wait for its prey to arrive."
+					set_potted_flower_appearance(S, choice3, planttype, "b")
 					S.filled = TRUE
 					return
 
@@ -354,41 +357,11 @@
 					if (choice3 == "Cancel & Empty Pot")
 						return
 
-					if (choice3 == "Small Flower Bouquet")
-						S.icon_state = "[planttype]b"
-						S.desc = "A pot with a pretty bouquet of small flowers."
-
-					if (choice3 == "Sunflower")
-						S.icon_state = "[planttype]s"
-						S.desc = "A pot with a sunflower."
-
-					if (choice3 == "Purple Angel Trumpet")
-						S.icon_state = "[planttype]v"
-						S.desc = "A pot with a purple angel trumpet."
-
-					if (choice3 == "Exotic Jungle Plant Flower Bouquet")
-						S.icon_state = "[planttype]p"
-						S.desc = "A pot with a exotic bouquet of jungle flowers."
-
 					if (choice3 == "Flower Bush")
 						S.icon_state = "[planttype]t"
 						S.desc = "A pot with a flower bush."
-
-					if (choice3 == "Titan-Anum Corpse Flower")
-						S.icon_state = "[planttype]j"
-						S.desc = "A pot filled with very large and brightly colored titan anum flower spilling over the sides, flies come and go to its attractive aroma."
-
-					if (choice3 == "Corpse Flower")
-						S.icon_state = "[planttype]u"
-						S.desc = "A pot filled with a corpse flower, flies come and go to its attractive aroma."
-
-					if (choice3 == "Purple Hicynth")
-						S.icon_state = "[planttype]e"
-						S.desc = "A pot with a tall and aromatic purple hicynth stooped under the weight of its own bulbs."
-
-					if (choice3 == "Carnivorous Pitcher Plant")
-						S.icon_state = "[planttype]k"
-						S.desc = "A pot with a hungry pitcher plant, inert; it will prefer to wait for its prey to arrive."
+					else
+						set_potted_flower_appearance(S, choice3, planttype, "p")
 					S.filled = TRUE
 					return
 
