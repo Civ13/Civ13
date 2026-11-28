@@ -73,7 +73,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | `civ13-merge-and-changelog` | Writing a PR's `Changelog:` line, merging, and the post-merge wiki, atlas, roadmap and master-CI follow-ups |
 | `civ13-wiki-and-help-pins` | Editing civ13-wiki guides or the in-game Help pins |
 | `civ13-tests-and-probes` | Writing or running offline tests, native probes or fixtures |
-| `civ13-compile-skill` | Diagnosing compile errors in isolated BYOND fixtures |
+| `civ13-fixture-compile` | A native test fixture or probe build fails or warns |
 | `civ13-global-init-limit` | Adding global or static variables, or "Procedure is too large" |
 | `civ13-art-and-ui` | Any sprite, icon, animation, visual or UI layout change |
 | `civ13-map-renders` | Any `.dmm` change or map rotation change |
