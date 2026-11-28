@@ -226,7 +226,7 @@
 	var/waterworks_peg_set = ""
 
 /obj/item/ship_draught/proc/waterworks_held(mob/living/human/H)
-	return H && !QDELETED(H) && !H.incapacitated() && (H.get_active_hand() == src || H.get_inactive_hand() == src)
+	return H && !QDELETED(H) && !H.incapacitated() && in_hand(H)
 
 /obj/item/ship_draught/proc/waterworks_context(mob/living/human/H, client/C, datum/identity, expected_code)
 	return !QDELETED(src) && waterworks_held(H) && C && H.client == C && C.mob == H && !persistence_admission_changed(identity) && draught_code == expected_code
@@ -245,12 +245,17 @@
 	var/request = "Peg out the saved route here"
 	var/pull = "Pull up its pegs"
 	var/list/options = list("Edit the route", request, DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel")
+	var/share = length(waterworks_peg_set) ? peg_share_label(H, waterworks_peg_set) : null
 	if (length(waterworks_peg_set))
 		options.Insert(3, pull)
+		if (share)
+			options.Insert(4, share)
 	var/choice = WWinput(H, "[D.name]: [D.route.len] drawn tiles. For a site preview, stand at the south-west corner and open the planner.", name, "Cancel", options)
 	if (!waterworks_context(H, actor, identity, current))
 		return
-	if (choice == "Edit the route")
+	if (share && choice == share)
+		peg_share_toggle(H, waterworks_peg_set)
+	else if (choice == "Edit the route")
 		open_waterworks_designer(H)
 	else if (choice == request)
 		waterworks_peg_menu(H, D)
@@ -283,7 +288,8 @@
 			return null
 		if (!build_marker_built("waterworks_[cell[3]]", T))
 			missing += list(cell)
-	if (length(build_marker_registry()) - length(build_markers_of(set_id)) + missing.len > BUILD_MARKER_WORLD_MAX)
+	var/owner = build_marker_set_owner(set_id)
+	if (length(owner) && build_marker_owner_counts()[owner] - length(build_markers_of(set_id)) + missing.len > BUILD_MARKER_PLAYER_MAX)
 		return null
 	build_markers_pull(set_id)
 	var/list/parts = waterworks_parts()
@@ -292,6 +298,8 @@
 	return missing.len
 
 /obj/item/ship_draught/proc/waterworks_peg_menu(mob/living/human/H, datum/waterworks_plan/D)
+	if (sketch_refused(H))
+		return
 	var/turf/origin = get_turf(H)
 	if (!origin || !waterworks_held(H) || persistence_admission_blocked())
 		return
@@ -317,7 +325,7 @@
 	var/set_id = length(waterworks_peg_set) ? waterworks_peg_set : "waterworks-[H.ckey]-[world.realtime]-[rand(1000, 9999)]"
 	var/n = D.peg_out(origin, set_id, cartography_visible_turfs(H), H)
 	if (isnull(n))
-		to_chat(H, SPAN_WARNING("The route no longer fits or there are too many pegs. Preview the site again."))
+		to_chat(H, SPAN_WARNING("The route no longer fits or you have too many pegs in the ground. Preview the site again."))
 		return
 	waterworks_peg_set = n ? set_id : ""
 	to_chat(H, SPAN_NOTICE(n ? "You drive [n] pegs for the parts still to build." : "Every marked part is already built."))

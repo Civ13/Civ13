@@ -897,6 +897,21 @@ var/global/list/ship_draught_decks = list(
 	if (findtext(name, "ship's draught") == 1)
 		name = draught_code ? replacetext(name, "ship's draught", "ship sheet") : initial(name)
 
+// A sketch (design_sketches.dm) is a sheet kept in its owner's notes rather
+// than in a hand. These answer for either: whether H may draw on it, whether
+// it counts as held, and whether it can be used on the ground (it cannot).
+/obj/item/ship_draught/proc/sketch_for(mob/H)
+	return FALSE
+
+/obj/item/ship_draught/proc/in_reach(mob/H)
+	return sketch_for(H) || loc == H
+
+/obj/item/ship_draught/proc/in_hand(mob/living/human/H)
+	return sketch_for(H) || (istype(H) && loc == H && (H.get_active_hand() == src || H.get_inactive_hand() == src))
+
+/obj/item/ship_draught/proc/sketch_refused(mob/H)
+	return FALSE
+
 /obj/item/ship_draught/proc/draught()
 	return draught_code ? ship_draught_from_code(draught_code) : null
 

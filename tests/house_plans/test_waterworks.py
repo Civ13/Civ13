@@ -43,7 +43,7 @@ class WaterworksSource(unittest.TestCase):
 
     def test_pegs_only_after_checks_and_capacity_and_match_exact_types(self):
         stage = block(PLAN, '/datum/waterworks_plan/proc/peg_out(')
-        ordered = ('check_site(origin, R, seen, H)', 'if (blocked)', 'BUILD_MARKER_WORLD_MAX',
+        ordered = ('check_site(origin, R, seen, H)', 'if (blocked)', 'BUILD_MARKER_PLAYER_MAX',
                    'build_markers_pull(set_id)', 'build_marker_place(')
         self.assertEqual([stage.index(k) for k in ordered], sorted(stage.index(k) for k in ordered))
         self.assertNotIn('new ', stage)

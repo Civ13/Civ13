@@ -622,7 +622,8 @@ SUITES = {
         'paths': ('tests/weather_systems/', 'tools/weather/'),
         'shared_paths': ('icons/effects/weather.dmi', 'icons/effects/weather_chunks.dmi',
                          'icons/effects/weather_roof.dmi', 'code/modules/1713/weather.dm',
-                         'code/modules/1713/weather_systems.dm', 'tests/save_movement/source_adapter.py')},
+                         'code/modules/1713/weather_systems.dm', 'code/modules/1713/weather_lightning.dm',
+                         'tests/save_movement/source_adapter.py')},
     'river_flow': {'files': ('tests/river_flow/test_generation.py', 'tests/river_flow/test_flood.py', 'tests/river_flow/test_carryable_guard.py'),
         'paths': ('tests/river_flow/', 'scripts/river_flow.py', 'scripts/river_flood.py', 'scripts/map_coast.py', 'maps/nomads/', 'maps/heights/'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'code/__defines/qdel.dm', 'code/modules/1713/river_flow.dm', 'code/modules/1713/river_flood.dm', 'code/modules/1713/flood_effects.dm', 'code/modules/1713/flood_ground.dm', 'code/modules/1713/flood_hollows.dm',
@@ -1710,7 +1711,7 @@ SUITES = {
             'code/modules/1713/stone_age_traps.dm', 'icons/obj/stone_age_traps.dmi')},
     # Stdlib-only: ship's draughts cost the hand recipes and weigh like the
     # ledger; every part a vehicle editor offers is described.
-    'ship_draught': {'files': ('tests/ship_draught/test_draught_sources.py', 'tests/ship_draught/test_design_checks.py'),
+    'ship_draught': {'files': ('tests/ship_draught/test_draught_sources.py', 'tests/ship_draught/test_design_checks.py', 'tests/ship_draught/test_sketches.py'),
         'paths': ('tests/ship_draught/',), 'shared_paths': (
             'code/modules/naval/ship_draught.dm', 'code/modules/naval/hull_load.dm',
             'code/modules/naval/ship_designer.dm', 'scripts/build_ship_designer_icons.py',
@@ -1720,7 +1721,7 @@ SUITES = {
             'config/crafting/material_recipes_global.txt', 'code/modules/1713/structures.dm',
             'code/modules/space/station_plan.dm', 'code/modules/space/station_plan_checks.dm',
             'code/modules/space/station_designer.dm', 'scripts/build_station_designer_icons.py',
-            'icons/station_designer/')},
+            'icons/station_designer/', 'code/modules/naval/design_sketches.dm')},
     # Stdlib-only: train sheets' stock cars cost their kits, every part is
     # described and the rail works is wired. The native probe is probe.dm.
     'train_draught': {'files': ('tests/train_draught/test_train_sheet.py', 'tests/train_draught/test_designer_pictures.py'),

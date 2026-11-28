@@ -84,10 +84,9 @@
 			if (!build_marker_ground(T))
 				result["skipped"]++
 				continue
-			var/before = length(build_marker_registry())
 			var/obj/effect/build_marker/M = build_marker_place(T, wants, set_id, D.name, note)
 			if (!M)
-				if (before >= BUILD_MARKER_WORLD_MAX)
+				if (build_markers_full(build_marker_set_owner(set_id)))
 					result["full"] = TRUE
 				continue
 			result["pegs"]++
@@ -109,6 +108,8 @@
 	return "It is pegged out: [pegs] peg\s still ask for [english_list(parts)]."
 
 /obj/item/ship_draught/proc/house_peg_menu(mob/living/human/H, datum/house_plan/D)
+	if (sketch_refused(H))
+		return
 	var/turf/here = get_turf(H)
 	if (!here || loc != H)
 		return
@@ -157,7 +158,7 @@
 		return
 	if (fresh)
 		if (!result["pegs"])
-			to_chat(H, "<span class='warning'>[result["full"] ? "There are too many pegs in the ground already." : "Nothing of the ground floor is left to build here."]</span>")
+			to_chat(H, "<span class='warning'>[result["full"] ? "You have too many pegs in the ground already: pull up an old plan first." : "Nothing of the ground floor is left to build here."]</span>")
 			return
 		peg_set = set_id
 		peg_x = origin_x
@@ -169,10 +170,31 @@
 	if (result["blocked"])
 		lines += "<span class='warning'>[result["blocked"]] peg\s stand on rock or water.</span>"
 	if (result["full"])
-		lines += "<span class='warning'>There are too many pegs in the ground already: some tiles got none.</span>"
+		lines += "<span class='warning'>You have too many pegs in the ground already: some tiles got none. Pull up an old plan first.</span>"
 	if (s < D.top_storey())
 		lines += "For the next storey, stand on its floor and peg the plan out again."
 	to_chat(H, jointext(lines, "<br>"))
+
+/// The menu line that shares a marking-out's pegs with the holder's faction or
+/// hides them again, or null when the holder has no faction or did not peg it.
+/obj/item/ship_draught/proc/peg_share_label(mob/living/human/H, set_id)
+	if (!length(set_id) || !istype(H) || build_marker_set_owner(set_id) != H.ckey)
+		return null
+	if (length(build_markers_shared_with(set_id)))
+		return "Hide the pegs from my faction"
+	if (!length(H.civilization) || H.civilization == "none")
+		return null
+	return "Show the pegs to my faction"
+
+/obj/item/ship_draught/proc/peg_share_toggle(mob/living/human/H, set_id)
+	if (!istype(H) || build_marker_set_owner(set_id) != H.ckey)
+		return
+	if (length(build_markers_shared_with(set_id)))
+		build_markers_share(set_id, "")
+		to_chat(H, SPAN_NOTICE("Only you can see these pegs now."))
+	else if (length(H.civilization) && H.civilization != "none")
+		build_markers_share(set_id, H.civilization)
+		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them."))
 
 /obj/item/ship_draught/proc/house_pegs_forget(mob/living/human/H)
 	var/n = build_markers_pull(peg_set)
