@@ -2969,7 +2969,7 @@ jobs:
           CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           CI_NEEDS: ${{ toJSON(needs) }}
-          EXTRACTION_SELECTED: ${{ needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/extraction') }}
+          EXTRACTION_SELECTED: ${{ needs.extraction-instances.result == 'success' }}
           GATING_SELECTION: ${{ needs.changes.outputs.gating }}
           SELECTION_ATTEMPT: ${{ needs.changes.outputs.attempt }}
           BASELINE_ATTEMPT: ${{ needs.baseline.outputs.attempt }}
