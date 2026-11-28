@@ -99,7 +99,7 @@ var/global/list/field_experiments = field_experiments_table()
 	"municipal_survey" = list("municipal_water", "deed:municipal_survey", 1, 0.1, "Survey a municipal well"),
 	"municipal_filter" = list("municipal_water", "deed:municipal_filter", 1, 0.15, "Fit a municipal filter to a hand-pumped well"),
 	"municipal_trial" = list("municipal_water", "deed:municipal_trial", 1, 0.2, "Draw a full treated batch from a surveyed, fouled well"),
-	"municipal_replicate" = list("municipal_water", "deed:municipal_trial", 3, 0.1, "Complete three trials at separate wells"))
+	"municipal_replicate" = list("municipal_water", "deed:municipal_trial", 3, 0.1, "One operator completes trials at three separate wells"))
 
 #define FIELD_EXP_NODE 1
 #define FIELD_EXP_ACTIVITY 2
