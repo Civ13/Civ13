@@ -72,6 +72,9 @@ def main():
     expected = (ROOT / 'docs/api/baseline-diagnostics.txt').read_text().splitlines()
     actual = vendored_filtered(run.stderr.splitlines())
     if run.returncode or actual != expected:
+        if actual != expected:
+            import difflib
+            print('\n'.join(difflib.unified_diff([repr(x) for x in expected], [repr(x) for x in actual], 'baseline', 'dmdoc stderr', lineterm='')))
         detail = f'dmdoc exited with {run.returncode}' if run.returncode else 'diagnostics differ from docs/api/baseline-diagnostics.txt'
         raise SystemExit(f'Generator failed or diagnostics changed ({detail}); inspect .cache/api-docs/generation.log')
     entries = []
