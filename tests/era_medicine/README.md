@@ -20,3 +20,6 @@ The treatment matrix on the pinned engine:
 
 Render the wiki table: `python3 scripts/medicine_matrix.py` (`--check` validates).
 See [docs/era-medicine.md](../../docs/era-medicine.md).
+- Phase 2: handbook first-aid lines follow the epoch (washing from the start;
+  wine rinses and bone setting at 313 B.C.), and five units of wine count as
+  a spirits rinse while water alone does not.

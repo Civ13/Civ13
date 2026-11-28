@@ -31,6 +31,7 @@
 		var/severity_blood_loss = FALSE
 		var/severity_poisoning = FALSE
 		var/severity_malnourishment = FALSE
+		var/list/first_aid = list() // treatment matrix ids, first-aid lines at the end
 
 		// GENERAL BLOOD LOSS
 		if (H.vessel) // look for any reference to "vessel"
@@ -63,12 +64,15 @@
 		var/is_bad = FALSE	// I hate myself
 		if (severity_blood_loss)
 			is_bad = TRUE
+			if (severity_blood_loss >= 2)
+				first_aid |= "blood_loss"
 			user.show_message("<span class='warning'><b>* [capitalize(severity_adj[severity_blood_loss])] blood loss.</b></span>")
 		if (severity_poisoning)
 			is_bad = TRUE
 			user.show_message("<span class='warning'><b>* [capitalize(severity_adj[severity_poisoning])] general poisoning.</b></span>")
 		if (severity_malnourishment)
 			is_bad = TRUE
+			first_aid |= "hunger_thirst"
 			user.show_message("<span class='warning'><b>* [capitalize(severity_adj[severity_malnourishment])] malnourishment.</b></span>")
 		if (!is_bad)
 			user.show_message("<span class='notice'>* No general health issues.</span>")
@@ -116,6 +120,7 @@
 				continue
 			if (e.status & ORGAN_DESTROYED && !e.is_stump())
 				user.show_message("<span class='warning'><b>* [capitalize(e.name)] is gored at [e.amputation_point] and needs to be amputated properly.</b></span>")
+				first_aid |= "limb_loss"
 				ecount++
 				continue
 			if (e.status & ORGAN_BROKEN)
@@ -132,6 +137,14 @@
 				if (W.bleeding())					bleeding = TRUE
 				if (W.can_be_infected()) 	open = TRUE // returns TRUE when it can be infected, then cosnidered as an open wound
 
+			if (bleeding || internal)
+				first_aid |= "bleeding"
+			if (infected && e.germ_level > 175)
+				first_aid |= "wound_infection"
+			if (broken)
+				first_aid |= "fracture"
+			if (e.burn_dam > 2)
+				first_aid |= "burns"
 			if (wounds || infected || broken || internal || open || bleeding || internal || foreign)
 				var/string = "<span class='warning'>* "
 				var/inner = ""
@@ -172,6 +185,7 @@
 				continue
 			else if (e.status & ORGAN_DESTROYED)
 				user.show_message("<span class='warning'><b>* [capitalize(e.name)] has been destroyed.</b></span>")
+				first_aid |= "organ_damage"
 				icount++
 			else if (e.status & ORGAN_BROKEN || e.damage >= e.min_bruised_damage)
 				var/string = "<span class='warning'>* "
@@ -180,6 +194,7 @@
 				inner += "injuries on"
 				string += "[capitalize(inner)] [G.his] [e.name].</span>"
 				user.show_message("<b>[string]</b>")
+				first_aid |= "organ_damage"
 				icount++
 
 		if (!icount)
@@ -205,6 +220,10 @@
 			var/oxyloss = victim.getOxyLoss()
 			var/toxloss = victim.getToxLoss()
 
+			if (oxyloss > 10)
+				first_aid |= "breathing"
+			if (thirst_coeff < 0.4)
+				first_aid |= "hunger_thirst"
 			if (oxyloss)
 				user.show_message("<span class='[oxyloss <= 20 ? "warning" : "danger"]'><b>[G.He] is [oxyloss <= 20 ? "short of breath" : "struggling to breathe"].</b></span>")
 
@@ -213,6 +232,9 @@
 
 			user.show_message("<span class='[hunger_coeff > 0.66 ? "good" : hunger_coeff > 0.40 ? "notice" : "danger"]'>[G.He] is [round((1 - hunger_coeff)*100)]% hungry.</span>")
 			user.show_message("<span class='[thirst_coeff > 0.66 ? "good" : thirst_coeff > 0.40 ? "notice" : "danger"]'>[G.He] is [round((1 - thirst_coeff)*100)]% thirsty.</span>")
+			// Era medicine phase 2: what to do now for each injury found.
+			for (var/line in treatment_first_aid_lines(user, first_aid))
+				user.show_message("<span class='notice'>* [line]</span>")
 			user.show_message("<b>----------</b>")
 
 

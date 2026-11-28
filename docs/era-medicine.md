@@ -85,21 +85,33 @@ parasite; event-only illnesses (zombie infection) separately.
   checks the matrix loads from the compiled resource and that the first-epoch
   routes can be supplied with no research.
 
-## Phase 2 - 5000 B.C. and 313 B.C.: a reliable first line
+## Phase 2 - 5000 B.C. and 313 B.C.: a reliable first line (built)
 
-- The handbook gives first-aid lines for every injury it finds (bleeding,
-  fractures, burns, blood loss, breathing) from the matrix, not only for
-  illness and poison.
-- Warmth and clean water count: a warm, fed and watered patient in bed heals
-  surface wounds and regains blood faster; drinking boiled water while sick
-  eases illness pain.
-- Classical additions (313 B.C., Field Surgery): washing a wound with boiled
-  water or wine lowers its germ level; a bone setter on a splinted fracture
-  shortens mending; a laid-out sickroom (beds together under a roof) speeds
-  bed rest for everyone in it.
+- The handbook ends with a first-aid line for every injury it finds
+  (bleeding, infected wounds, fractures, burns, lost limbs, blood loss,
+  breathing, organ damage, hunger and thirst), read from the matrix with the
+  remedies the reader can supply (`treatment_first_aid_lines()`,
+  `first_line_care.dm`).
+- Wound washing was already in the game (`body_washing.dm`): clean water
+  halves the germs in a part's open wounds, and soap disinfects them, before
+  an infection sets in. The matrix now lists both.
+- Classical wound cleaning (Field Surgery): on help intent, an open
+  container holding 5 units of wine, beer or spirits used on a wounded part
+  rinses its open wounds clean, as soap does. Without Field Surgery the click
+  drinks or washes as before.
+- Bone setting (Field Surgery): using another splint on someone's splinted
+  break sets the bone once per break, halving the mending time left. Nobody
+  sets their own bone.
+- Moved to phase 3, since they change healing and immunity numbers pinned by
+  existing tests: warmth and feeding speeding surface healing and blood, boiled
+  water easing illness pain, and the laid-out sickroom.
 
 ## Phase 3 - 1013 and 1713: infirmaries and apothecaries
 
+- Carried from phase 2: a warm, fed and watered patient in bed heals surface
+  wounds and regains blood faster; drinking boiled water while sick eases
+  illness pain; a laid-out sickroom (beds together under a roof) speeds bed
+  rest for everyone in it.
 - Infirmary role: isolation (a closed room with a door halves plague and flu
   spread to people outside it), sanitation (washed bedding, cleaned floors).
 - Apothecary role: better burn dressings, parasite purges in measured doses,

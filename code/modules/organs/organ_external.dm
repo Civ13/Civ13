@@ -1038,6 +1038,7 @@ Note that amputating the affected organ does in fact remove the infection from t
 
 	status |= ORGAN_BROKEN
 	fracture_heal_ticks = 0
+	bone_set = FALSE
 	broken_description = "broken"//pick("broken","fracture","hairline fracture")
 	perma_injury = brute_dam
 
@@ -1049,6 +1050,7 @@ Note that amputating the affected organ does in fact remove the infection from t
 /obj/item/organ/external/proc/mend_fracture()
 	status &= ~ORGAN_BROKEN
 	fracture_heal_ticks = 0
+	bone_set = FALSE
 	perma_injury = 0
 	return TRUE
 

@@ -41,6 +41,7 @@ var/medicine_runtime_error = FALSE
 		medicine_supply_checks()
 		medicine_cholera_checks()
 		medicine_lab_checks()
+		medicine_first_line_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -132,3 +133,24 @@ var/medicine_runtime_error = FALSE
 	clean.add_reagent("water", 10)
 	medicine_check(isnull(blood_lab_report(clean)), "no report without blood")
 	qdel(donor)
+
+// Phase 2: first-aid lines follow the epoch, and wine rinses a wound.
+/proc/medicine_first_line_checks()
+	var/mob/living/human/medicine_probe/reader = new(locate(6, 6, 1))
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	var/stone = medicine_text(treatment_first_aid_lines(reader, list("fracture", "wound_infection", "no_such_injury")))
+	medicine_check(findtext(stone, "Broken bones: Splint the limb"), "first aid names the injury and what to do")
+	medicine_check(findtext(stone, "washing the wound") && !findtext(stone, "rinsing with wine"), "stone-age first aid offers washing but not spirits")
+	medicine_check(!findtext(stone, "setting the bone"), "stone-age first aid leaves out bone setting")
+	map.ordinal_age = 1
+	var/classical = medicine_text(treatment_first_aid_lines(reader, list("fracture", "wound_infection")))
+	medicine_check(findtext(classical, "setting the bone") && findtext(classical, "rinsing with wine"), "313 B.C. first aid adds bone setting and spirits")
+	map.ordinal_age = 0
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(6, 6, 1))
+	B.reagents.add_reagent("water", 10)
+	medicine_check(!B.wound_rinse_alcohol(), "water alone is not a spirits rinse")
+	B.reagents.add_reagent("wine", 5)
+	medicine_check(B.wound_rinse_alcohol() == "wine", "five units of wine are a spirits rinse")
+	qdel(B)
+	qdel(reader)
