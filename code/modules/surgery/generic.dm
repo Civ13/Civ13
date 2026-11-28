@@ -234,7 +234,9 @@
 		// Amputations leave no other trace for admins, so record who cut what.
 		var/offline_note = target.client ? "" : " (victim offline)"
 		admin_attack_log(user, target, "amputated the [affected.name] with \the [tool][offline_note]", "had the [affected.name] amputated with \the [tool]", "amputated the [affected.name][offline_note] with \the [tool] from")
+		var/obj/item/organ/external/stump_parent = affected.parent
 		affected.droplimb(1,DROPLIMB_EDGE)
+		tie_off_amputation(user, target, stump_parent) // Surgical Theory (sickroom_care.dm)
 		affected.nationality = target.nationality // For Warlords and Tadojsville head-collecting mechanic
 
 	fail_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)

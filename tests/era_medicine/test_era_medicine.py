@@ -207,6 +207,20 @@ class Sickroom(unittest.TestCase):
             self.assertIn("sickroom", [p[0] for p in A["remedies"]], kind)
 
 
+class Phase3b(unittest.TestCase):
+    def test_pain_first_aid_and_tied_stump(self):
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn('first_aid |= "pain"', attack)
+        self.assertTrue(any(a["id"] == "pain" for a in MATRIX["ailments"]))
+        generic = read("code/modules/surgery/generic.dm")
+        self.assertLess(generic.index("var/obj/item/organ/external/stump_parent = affected.parent"), generic.index("affected.droplimb(1,DROPLIMB_EDGE)"))
+        self.assertIn("tie_off_amputation(user, target, stump_parent)", generic)
+        tie = block(SICKROOM, "/proc/tie_off_amputation(")
+        self.assertIn('medicine_can_supply(user, "surgical_theory")', tie)
+        self.assertIn("stump_wound.clamped = TRUE", tie)
+        self.assertEqual(MATRIX["remedies"]["tied_off_stump"]["node"], "surgical_theory")
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
