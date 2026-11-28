@@ -88,7 +88,7 @@
 			hy = text2num(xy[2])
 			break
 	if (isnull(hx))
-		return "The [D.name] on the draught has no tiller or steering oar to lay on hers."
+		return "The [D.name] on the sheet has no tiller or steering oar to lay on hers."
 	var/turf/helm = get_turf(src)
 	. = list()
 	for (var/key in D.cells)
@@ -155,7 +155,7 @@
 	if (craft.ledger.under_way())
 		return "Bring her to a stop first."
 	if (!craft_berth(craft))
-		return "A hull is refitted to a draught at a berth: a boathouse slip, a slipway or a drydock."
+		return "A hull is refitted to a ship sheet at a berth: a boathouse slip, a slipway or a drydock."
 	return null
 
 // Marks her for the refit to the draught she holds, as she stands now.
@@ -170,7 +170,7 @@
 	var/datum/ship_draught/D = ship_draught_from_code(refit_code)
 	if (!D)
 		refit_code = ""
-		return "The draught cannot be read."
+		return "The sheet cannot be read."
 	var/target = refit_target(D)
 	if (istext(target))
 		qdel(D)
@@ -227,7 +227,7 @@
 				return TRUE
 			var/datum/ship_draught/D = S.draught()
 			if (!D)
-				to_chat(H, SPAN_WARNING("The draught is blank."))
+				to_chat(H, SPAN_WARNING("The sheet is blank."))
 				return TRUE
 			refit_code = S.draught_code
 			qdel(D)
@@ -254,7 +254,7 @@
 		return
 	var/list/diff = result
 	if (!diff.len && !refit_hold_left)
-		to_chat(H, SPAN_NOTICE("She matches her draught: there is nothing to refit."))
+		to_chat(H, SPAN_NOTICE("She matches her sheet: there is nothing to refit."))
 		return
 	if (first)
 		log_game("[key_name(H)] marked out a refit of the [craft.name] at [x],[y],[z] ([diff.len] tiles, [refit_hold_left] in her hold).")
