@@ -1,0 +1,134 @@
+// Native era-medicine probe, included by tests/ecology_spawning/run_linux.py,
+// never by the game DME. Checks the treatment matrix loads from the compiled
+// resource, that handbook advice follows the epoch, that the first-epoch
+// remedies can be made from first-epoch supplies, and the centrifuge report.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 20
+	maxy = 20
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/medicine_probe/New()
+	map = src
+/mob/living/human/medicine_probe/New()
+	icon_update = FALSE
+	return
+var/medicine_failures = 0
+var/medicine_runtime_error = FALSE
+/proc/medicine_check(condition, label)
+	if (!condition)
+		medicine_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	medicine_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		new /obj/map_metadata/medicine_probe
+		initialize_chemical_reagents()
+		initialize_chemical_reactions()
+		build_research_tree()
+		medicine_matrix_checks()
+		medicine_epoch_checks()
+		medicine_supply_checks()
+		medicine_cholera_checks()
+		medicine_lab_checks()
+	catch(var/exception/e)
+		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/medicine_text(list/lines)
+	return jointext(lines, "\n")
+
+/proc/medicine_matrix_checks()
+	var/list/M = treatment_matrix()
+	var/list/ailments = M["ailments"]
+	medicine_check(islist(ailments) && ailments.len >= 15, "matrix loads from the compiled resource ([islist(ailments) ? ailments.len : 0] ailments)")
+	for (var/kind in list("flu", "plague", "typhus", "cholera", "malaria", "worms", "zombie"))
+		medicine_check(treatment_matrix_ailment(kind), "matrix covers [kind]")
+	var/list/R = M["remedies"]
+	for (var/id in R)
+		var/list/remedy = R[id]
+		if (remedy["node"])
+			medicine_check(get_research_node(remedy["node"]), "[id] names a real research node ([remedy["node"]])")
+
+/proc/medicine_epoch_checks()
+	var/mob/living/human/medicine_probe/reader = new(locate(2, 2, 1))
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	var/flu = medicine_text(treatment_care_lines(reader, "flu"))
+	medicine_check(findtext(flu, "willow bark") && findtext(flu, "bed rest"), "stone-age flu advice offers rest and willow bark")
+	medicine_check(!findtext(flu, "aspirin"), "stone-age flu advice leaves out aspirin")
+	medicine_check(!findtext(flu, "Care you can give: penicillin") && !findtext(flu, "penicillin ("), "flu advice never offers penicillin")
+	var/plague = medicine_text(treatment_care_lines(reader, "plague"))
+	medicine_check(!findtext(plague, "penicillin (") && findtext(plague, "Later epochs"), "stone-age plague advice holds back penicillin")
+	medicine_check(findtext(plague, "healing herbs"), "stone-age plague advice offers herbs")
+	map.ordinal_age = 5
+	flu = medicine_text(treatment_care_lines(reader, "flu"))
+	plague = medicine_text(treatment_care_lines(reader, "plague"))
+	medicine_check(findtext(flu, "aspirin"), "1903 flu advice offers aspirin")
+	medicine_check(findtext(plague, "penicillin ("), "1903 plague advice offers penicillin")
+	var/worms = medicine_text(treatment_care_lines(reader, "worms"))
+	medicine_check(findtext(worms, "Also works if you have it: absinthe"), "found-only remedies are listed apart")
+	map.ordinal_age = 0
+	qdel(reader)
+
+// Every first-epoch route uses supplies a fresh region has: wild herbs steep,
+// cinchona grinds, and salt, sugar and water mix into saline glucose.
+/proc/medicine_supply_checks()
+	for (var/path in list(/obj/item/stack/medical/wild_herb/elderflower, /obj/item/stack/medical/wild_herb/milk_thistle, /obj/item/stack/medical/wild_herb/wormwood))
+		var/obj/item/stack/medical/wild_herb/W = new path(locate(3, 3, 1))
+		medicine_check(W.steep_reagent && chemical_reagents_list[W.steep_reagent], "[W.name] steeps into [W.steep_reagent]")
+		qdel(W)
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(3, 3, 1))
+	B.reagents.add_reagent("water", 16)
+	B.reagents.add_reagent("sodiumchloride", 2)
+	B.reagents.add_reagent("sugar", 2)
+	B.reagents.process_reactions() // the chemistry process is not running here
+	medicine_check(B.reagents.get_reagent_amount("saline_glucose") >= 19, "salt, sugar and water make saline glucose with no research ([B.reagents.get_reagent_amount("saline_glucose")])")
+	qdel(B)
+	medicine_check(chemical_reagents_list["herbal_remedy"] && chemical_reagents_list["salicin"] && chemical_reagents_list["quinine"], "herb, willow and cinchona remedies exist")
+
+/proc/medicine_cholera_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(4, 4, 1))
+	P.disease = TRUE
+	P.disease_type = "cholera"
+	P.disease_treatment = 0
+	P.receive_supportive_care()
+	medicine_check(P.disease_treatment > 0 && P.disease_treatment < 1, "fluids give cholera a slow supportive course ([P.disease_treatment])")
+	P.disease_type = "plague"
+	P.disease_treatment = 0
+	P.receive_supportive_care()
+	medicine_check(P.disease_treatment == 0, "fluids do not treat plague")
+	P.disease_type = "flu"
+	P.disease_treatment = 0
+	var/datum/reagent/penicillin/pen = chemical_reagents_list["penicillin"]
+	pen.affect_blood(P, 0, 0.1)
+	medicine_check(!P.disease_treatment, "penicillin does not treat flu")
+	qdel(P)
+
+/proc/medicine_lab_checks()
+	var/mob/living/human/medicine_probe/donor = new(locate(5, 5, 1))
+	donor.real_name = "Probe Donor"
+	var/datum/reagents/sample = new /datum/reagents(60)
+	sample.add_reagent("blood", 20, list("donor" = donor, "blood_type" = "O+", "trace_chem" = list2params(list("amatoxin" = 3.5, "water" = 2))))
+	sample.add_reagent("cholera", 2)
+	var/report = blood_lab_report(sample)
+	medicine_check(findtext(report, "Probe Donor"), "blood test names the donor")
+	medicine_check(findtext(report, "Amatoxin") || findtext(report, "amatoxin"), "blood test names the poison")
+	medicine_check(findtext(report, "3.5 units"), "blood test gives the dose")
+	medicine_check(!findtext(report, "Water"), "blood test skips harmless chemicals")
+	medicine_check(findtext(report, "Illness confirmed: Cholera"), "blood test confirms cholera")
+	var/datum/reagents/clean = new /datum/reagents(60)
+	clean.add_reagent("water", 10)
+	medicine_check(isnull(blood_lab_report(clean)), "no report without blood")
+	qdel(donor)

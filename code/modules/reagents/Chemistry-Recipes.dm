@@ -699,8 +699,9 @@ datum/admins/proc/print_chemical_reactions()
 	name = "Saline Glucose solution"
 	id = "saline_glucose"
 	result = "saline_glucose"
-	required_reagents = list("sodiumchloride" = 1, "water" = 1, "sugar" = 1)
-	result_amount = 2
+	// Mostly water, as oral rehydration is: a pinch each of salt and sugar.
+	required_reagents = list("sodiumchloride" = 1, "water" = 8, "sugar" = 1)
+	result_amount = 10
 
 /datum/chemical_reaction/nitric_acid
 	name = "Nitric acid"
