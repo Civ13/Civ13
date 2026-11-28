@@ -28,9 +28,10 @@
 	ID = MAP_GATEWAY
 	title = "Gateway"
 	description = "The way in: every player is sent on to their land."
-	// The gateway fronts the group, so players see the start region's art (Gaia's volcano).
-	lobby_icon = 'icons/lobby/gaia_volcano.dmi'
-	lobby_icon_wide = 'icons/lobby/gaia_volcano_wide.dmi'
+	// The cartographer's room, with Gaia's volcano framed in its window
+	// (region_gateway_room.dm).
+	lobby_icon = 'icons/lobby/gateway_room.dmi'
+	lobby_icon_wide = 'icons/lobby/gateway_room_wide.dmi'
 	no_winner = "The gateway never closes."
 	faction_organization = list(CIVILIAN)
 	roundend_condition_sides = list(list(CIVILIAN) = /area/caribbean/gateway)

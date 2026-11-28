@@ -171,6 +171,7 @@
 	offline_sleep_protection_lifted = FALSE
 	if(s_active) s_active.close(src)
 	sleep_update()
+	character_rest_note(TRUE) // character_rest.dm
 	return TRUE
 
 /map_storage/proc/character_return_turf(mob/living/human/H)

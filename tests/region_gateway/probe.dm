@@ -122,6 +122,24 @@ var/global/gateway_probe_runtime_error = FALSE
 	sent = bridge.asked[bridge.asked.len]
 	gateway_probe_check("home/normal_connect_uses_exact_slot", where["home"] == "northamerica" && sent["path"] == "/account" && sent["body"]["ckey"] == "@3somebody")
 
+	// The cartographer's room: a new account (no home yet) stops there, and an
+	// account with a character in the world goes straight on. Both ask only the
+	// read-only home lookup, for the exact active slot.
+	bridge.next_answer = list("ok" = TRUE, "result" = list("state" = "NO_HOME", "region" = "gaia"))
+	gateway_probe_check("room/new_account_stops", region_gateway_room_stop("newcomer", 1))
+	sent = bridge.asked[bridge.asked.len]
+	gateway_probe_check("room/read_only_lookup", sent["path"] == "/lobby/home" && sent["body"]["ckey"] == "newcomer" && isnull(sent["body"]["op"]))
+	bridge.next_answer = list("ok" = TRUE, "result" = list("state" = "HOME", "region" = "northamerica"))
+	gateway_probe_check("room/character_in_world_goes_on", !region_gateway_room_stop("somebody", 2))
+	sent = bridge.asked[bridge.asked.len]
+	gateway_probe_check("room/exact_slot_owner", sent["body"]["ckey"] == "@2somebody")
+	bridge.next_answer = null
+	gateway_probe_check("room/silent_directory_goes_on", !region_gateway_room_stop("somebody", 1))
+	var/obj/item/canvas/room_painting = region_gateway_room_painting()
+	gateway_probe_check("room/painting_is_a_full_canvas", room_painting.finished && !(room_painting in painting_registry) && length(painting_unpack(room_painting.paint_data, 128 * 128)) == 128 * 128 && length(painting_palette_list(room_painting.palette)) <= 16)
+	var/room_page = region_gateway_room_page("byond://?gateway_room=overview", "", "Guests have no characters.", "byond://?gateway_room=wake", "")
+	gateway_probe_check("room/page_cards", findtext(room_page, "World Overview") && findtext(room_page, "Guests have no characters.") && !findtext(room_page, "gateway_room=characters") && findtext(room_page, "gateway_room=wake"))
+
 	// Nobody plays here, not even a guest.
 	var/mob/new_player/lobby = new
 	gateway_probe_check("join/refused", !region_home_admit(lobby))

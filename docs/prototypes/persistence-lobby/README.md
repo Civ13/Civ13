@@ -15,7 +15,9 @@ constraint on the final UI. No generated artwork was used.
 Characters**, and the door continues as the selected character. All three
 actions also have ordinary buttons; no movement or hotspot hunting is required.
 Keep the existing Gaia volcano animation in the window rather than using it
-as the whole screen. The draft does not replace the existing lobby scene.
+as the whole screen. Built as the gateway's lobby, with an examinable gallery
+painting of the volcano in place of the window, in
+`code/modules/persistence/region_gateway_room.dm`.
 
 ## 2. Player flow at a glance
 
