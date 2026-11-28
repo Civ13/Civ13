@@ -10,6 +10,9 @@ import { list, str } from './common';
 type UI = ScreenProps<HaircutData>;
 const CELL = 32;
 const sides = ['front', 'east', 'back', 'west'] as const;
+// The server keeps at most this many saved patterns for a character.
+const BOOK = 8;
+const zones = ['Crown and bangs', 'Sides', 'Back and nape'] as const;
 const lengths = [['all', 'All'], ['0', 'Shaven'], ['1', 'Short'], ['2', 'Medium'], ['3', 'Long']] as const;
 const safeFile = (value: unknown) => /^[\w-]+\.png$/.test(str(value)) ? str(value) : '';
 const safeColor = (value: unknown) => /^#[0-9a-f]{6}$/i.test(str(value)) ? str(value) : '#000000';
@@ -104,7 +107,11 @@ export function Haircut(ui: UI) {
   const design = designPick ?? data.design ?? stock;
   const eligible = (value: HairDesign) => value.every(style => designOptions.some(option => option.name === style));
   const canDesign = designOptions.length > 0 || !!data.design;
-  const savedPattern = list(data.patterns).find(entry => entry.name === pattern);
+  const patterns = list(data.patterns);
+  const savedPattern = patterns.find(entry => entry.name === pattern);
+  const newName = patternName.trim();
+  const replaces = patterns.some(entry => entry.name === newName);
+  const bookFull = patterns.length >= BOOK && !replaces;
   const params = { value: design[0], sides: design[1], back: design[2] };
   // A style that stopped being offered (the hair changed meanwhile) falls back to the current one.
   const hair = pickedHair !== null && hairStyles.some(style => style.name === pickedHair) ? pickedHair : nowHair;
@@ -137,11 +144,13 @@ export function Haircut(ui: UI) {
   </>;
 
   return <div className="cut">
-    <p className="cut-lead">{designing ? (self ? 'Styling your own hair.' : `Styling ${name}'s hair.`) : (self ? 'Cutting your own hair.' : `Cutting ${name}'s hair.`)} {designing ? 'Try a design before you apply it.' : 'Pick a style to see it; nothing changes until you start the cut.'}</p>
-    {canDesign && <div className="kit-choice" role="group" aria-label="Grooming mode">
-      <Button selected={!designing} onClick={() => { setDesigning(false); setAfter(true); }}>Cut Hair</Button>
-      <Button selected={designing} onClick={() => { setDesigning(true); setAfter(true); }}>Design Style</Button>
+    {canDesign && <div className="setup-tabs cut-tabs" role="tablist" aria-label="Grooming mode">
+      <button type="button" role="tab" aria-selected={!designing} className={designing ? 'setup-tab' : 'setup-tab setup-tab-on'} onClick={() => { setDesigning(false); setAfter(true); }}>Cut Hair</button>
+      <button type="button" role="tab" aria-selected={designing} className={designing ? 'setup-tab setup-tab-on' : 'setup-tab'} onClick={() => { setDesigning(true); setAfter(true); }}>Design Style</button>
     </div>}
+    <p className="cut-lead">{designing
+      ? <>{self ? 'Styling your own hair.' : `Styling ${name}'s hair.`} Mix pieces of the styles this hair is long enough for. Styling does not cut, grow or dye it.</>
+      : <>{self ? 'Cutting your own hair.' : `Cutting ${name}'s hair.`} Pick a style to see it; nothing changes until you start the cut.</>}</p>
     <div className="cut-columns">
       <div className="cut-side">
         <div className="setup-stage cut-stage"><Figure parts={whole} side={side} label={`${self ? 'You' : name} from the ${sides[side]}, ${after ? afterLabel.toLowerCase() : 'as now'}`} /></div>
@@ -161,12 +170,14 @@ export function Haircut(ui: UI) {
         <p className="kit-hint cut-foot">Shown without headwear.</p>
       </div>
       <div className="cut-main">
-        {designing ? <section className="cut-panel cut-design" aria-label="Design hairstyle">
-          <div className="cut-head"><h2>Design hairstyle</h2></div>
-          <div className="cut-design-fields">
-            <p className="kit-hint">Mix pieces from styles your current hair is long enough for. Styling does not cut, grow, or dye your hair.</p>
-            {['Crown and bangs', 'Sides', 'Back and nape'].map((label, zone) =>
-              <label key={label}>{label}
+        {designing ? <>
+        <section className="cut-panel" aria-label="Style by section">
+          <div className="cut-head"><h2>Style by section</h2></div>
+          <div className="cut-zones">
+            {zones.map((label, zone) =>
+              <label key={label} className="cut-zone">
+                <span className="cut-thumb cut-zone-thumb"><Figure parts={[under, ...part(designOptions, design[zone], hairColor)]} side={0} left={7} top={0} width={18} height={15} /></span>
+                <span className="cut-zone-name">{label}</span>
                 <select className="setup-field" disabled={!ui.interactive} value={design[zone]}
                   onChange={event => {
                     const next = [...design] as HairDesign;
@@ -178,29 +189,38 @@ export function Haircut(ui: UI) {
                   {designOptions.map(entry => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
                 </select>
               </label>)}
-            {list(data.patterns).length > 0 && <div className="cut-pattern">
+          </div>
+        </section>
+        <section className="cut-panel" aria-label="Style book">
+          <div className="cut-head"><h2>Style book</h2><span className="cut-count">{patterns.length} of {BOOK} saved</span></div>
+          <div className="cut-book">
+            {patterns.length > 0 ? <div className="cut-pattern">
               <label>Saved patterns
                 <select className="setup-field" value={pattern} onChange={event => setPattern(event.target.value)} disabled={!ui.interactive}>
                   <option value="">Select a pattern</option>
-                  {list(data.patterns).map(entry => <option key={entry.name}>{entry.name}</option>)}
+                  {patterns.map(entry => <option key={entry.name} value={entry.name}>{entry.name}{eligible(entry.design) ? '' : ' (not available)'}</option>)}
                 </select>
               </label>
-              <Button disabled={!ui.interactive || !savedPattern || !eligible(savedPattern.design)}
-                onClick={() => { if (savedPattern) { setDesignPick(savedPattern.design); setAfter(true); } }}>Preview</Button>
-              <Button disabled={!ui.interactive || !savedPattern} onClick={() => {
-                ui.act('delete_pattern', { value: pattern });
-                setPattern('');
-              }}>Remove</Button>
-              {savedPattern && !eligible(savedPattern.design) && <p className="kit-hint">This pattern needs different hair length or style eligibility.</p>}
-            </div>}
+              <span className="cut-buttons">
+                <Button disabled={!ui.interactive || !savedPattern || !eligible(savedPattern.design)}
+                  onClick={() => { if (savedPattern) { setDesignPick(savedPattern.design); setAfter(true); } }}>Preview</Button>
+                <Button className="cut-cancel" disabled={!ui.interactive || !savedPattern} onClick={() => {
+                  ui.act('delete_pattern', { value: pattern });
+                  setPattern('');
+                }}>Remove</Button>
+              </span>
+              {savedPattern && !eligible(savedPattern.design) && <p className="kit-hint">This pattern uses a style this hair cannot take right now.</p>}
+            </div> : <p className="kit-hint cut-empty">No saved patterns yet. Name the design above and save it to use it again.</p>}
             <div className="cut-pattern">
-              <label>Pattern name <input className="setup-field" maxLength={32} value={patternName} disabled={!ui.interactive}
+              <label>Pattern name <input className="setup-field" type="text" maxLength={32} placeholder="Name this design" value={patternName} disabled={!ui.interactive}
                 onChange={event => setPatternName(event.target.value)} /></label>
-              <Button disabled={!ui.interactive || !patternName.trim() || !eligible(design)}
-                onClick={() => ui.act('save_pattern', { ...params, pattern_name: patternName.trim() })}>Save pattern</Button>
+              <Button disabled={!ui.interactive || !newName || !eligible(design) || bookFull}
+                onClick={() => ui.act('save_pattern', { ...params, pattern_name: newName })}>{replaces ? 'Replace pattern' : 'Save pattern'}</Button>
+              {patterns.length >= BOOK && <p className="kit-hint">The style book is full. Remove a pattern, or use a saved name to replace it.</p>}
             </div>
           </div>
-        </section> : <>
+        </section>
+        </> : <>
         <section className="cut-panel cut-panel-hair" aria-label="Hair">
           <div className="cut-head">
             <h2>Hair</h2>
@@ -222,14 +242,16 @@ export function Haircut(ui: UI) {
     {!designing && hairStyles.length <= 1 && beardStyles.length <= 1 && <NoticeBox>There is nothing shorter to cut to yet.</NoticeBox>}
     <div className="cut-actions">
       <p className="kit-hint">{designing
-        ? 'Restore the base cut at any time. A real haircut replaces the design.'
+        ? (same(design, data.design ?? stock) ? 'Change a section to try a new look. ' : 'The style is set as soon as you apply it. ') + (data.design ? 'Restore the base cut at any time; a real haircut also removes the design.' : 'A real haircut removes the design.')
         : <>A razor only cuts shorter; longer styles come back as hair grows. The cut takes about {Number(data.seconds ?? 8)} seconds{self ? '' : ' and you must stay beside them'}.</>}</p>
-      <Button className="cut-cancel" disabled={!ui.interactive} onClick={() => ui.act('cancel')}>Cancel</Button>
-      {designing ? <>
-        {!!data.design && <Button disabled={!ui.interactive} onClick={() => ui.act('reset_style')}>Restore base cut</Button>}
-        <Button className="cut-go" disabled={!ui.interactive || !eligible(design) || same(design, data.design ?? stock)}
-          onClick={() => ui.act('style', params)}>Apply style</Button>
-      </> : <Button className="cut-go" disabled={!ui.interactive || !changed} onClick={() => ui.act('cut', { value: hair, beard })}>Start cutting</Button>}
+      <span className="cut-buttons">
+        <Button className="cut-cancel" disabled={!ui.interactive} onClick={() => ui.act('cancel')}>Cancel</Button>
+        {designing ? <>
+          {!!data.design && <Button className="cut-cancel" disabled={!ui.interactive} onClick={() => ui.act('reset_style')}>Restore base cut</Button>}
+          <Button className="cut-go" disabled={!ui.interactive || !eligible(design) || same(design, data.design ?? stock)}
+            onClick={() => ui.act('style', params)}>Apply style</Button>
+        </> : <Button className="cut-go" disabled={!ui.interactive || !changed} onClick={() => ui.act('cut', { value: hair, beard })}>Start cutting</Button>}
+      </span>
     </div>
   </div>;
 }

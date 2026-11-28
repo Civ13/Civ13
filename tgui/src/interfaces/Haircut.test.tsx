@@ -147,4 +147,31 @@ describe('hair design editor', () => {
     fireEvent.click(screen.getByText('Restore base cut'));
     expect(ui.act).toHaveBeenLastCalledWith('reset_style');
   });
+
+  it('shows the two modes as tabs and an empty style book with its count', () => {
+    open({ ...data, patterns: [] });
+    expect(screen.getByRole('tab', { name: 'Cut Hair' }).getAttribute('aria-selected')).toBe('true');
+    editor();
+    expect(screen.getByRole('tab', { name: 'Design Style' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('0 of 8 saved')).toBeTruthy();
+    expect(screen.getByText(/No saved patterns yet/)).toBeTruthy();
+    expect(screen.queryByLabelText('Saved patterns')).toBeNull();
+    expect(screen.getByText('Save pattern').closest('.Button')!.className).toContain('Button--disabled');
+  });
+
+  it('marks patterns the hair cannot take and only replaces a name once the book is full', () => {
+    const full = Array.from({ length: 8 }, (_, i) => ({ name: `Look ${i + 1}`, design: [current, 'Mohawk', current] as [string, string, string] }));
+    const ui = open({ ...data, patterns: [...full.slice(0, 7), data.patterns![1]] });
+    editor();
+    expect(within(screen.getByLabelText('Saved patterns')).getByText('Too long (not available)')).toBeTruthy();
+    expect(screen.getByText('8 of 8 saved')).toBeTruthy();
+    expect(screen.getByText(/style book is full/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Pattern name'), { target: { value: 'New look' } });
+    expect(screen.getByText('Save pattern').closest('.Button')!.className).toContain('Button--disabled');
+    fireEvent.click(screen.getByText('Save pattern'));
+    expect(ui.act).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Pattern name'), { target: { value: ' Look 2 ' } });
+    fireEvent.click(screen.getByText('Replace pattern'));
+    expect(ui.act).toHaveBeenLastCalledWith('save_pattern', { value: current, sides: current, back: current, pattern_name: 'Look 2' });
+  });
 });
