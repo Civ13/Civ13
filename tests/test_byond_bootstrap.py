@@ -40,6 +40,28 @@ class ByondBootstrapTests(unittest.TestCase):
             self.assertIn('Unsupported BYOND bootstrap option', result.stderr)
             self.assertNotIn('Setting up', result.stdout)
 
+    def test_setup_only_retains_pin_argument_validation_without_running_main_compile(self):
+        source = SCRIPT.read_text()
+        parser = source.split('script_dir=', 1)[0]
+        tail = source[source.rfind('cd "$repo_root"'):]
+        self.assertIn('build-crafting-atlas.py', tail)
+        self.assertIn('compile_game', tail)
+        with tempfile.TemporaryDirectory() as directory:
+            # The setup boundary is injected: this test cannot invoke sudo,
+            # download an archive, start DreamMaker, or write a catalog.
+            program = parser + '\nprintf "PINNED_SETUP_DONE\\n"\nrepo_root="$PWD"\ntimeout() { printf "ATLAS\\n"; }\ncompile_game() { printf "COMPILE\\n"; }\n' + tail
+            for arguments, expected, reaches_setup, compiles in (
+                    ([], 0, True, True),
+                    (['--setup-only'], 0, True, False),
+                    (['--setup-only', '--unreviewed-version'], 2, False, False)):
+                with self.subTest(arguments=arguments):
+                    result = subprocess.run([BASH, '-c', program, 'bootstrap', *arguments],
+                                            cwd=directory, capture_output=True, text=True, timeout=5)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    self.assertEqual('PINNED_SETUP_DONE' in result.stdout, reaches_setup)
+                    self.assertEqual('ATLAS' in result.stdout, compiles)
+                    self.assertEqual('COMPILE' in result.stdout, compiles)
+
     def run_package_prefix(self, fail_phase='', fail_status=19):
         source = SCRIPT.read_text()
         marker = 'echo "Setting up BYOND."'

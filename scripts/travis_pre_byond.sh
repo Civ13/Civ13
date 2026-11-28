@@ -2,7 +2,10 @@
 set -eo pipefail
 
 # Toolchain selection is exclusively the canonical repository manifest.
-if [ "$#" -ne 0 ]; then
+setup_only=false
+if [ "$#" -eq 1 ] && [ "$1" = '--setup-only' ]; then
+    setup_only=true
+elif [ "$#" -ne 0 ]; then
     echo 'Unsupported BYOND bootstrap option; only the canonical pin is supported' >&2
     exit 2
 fi
@@ -96,6 +99,9 @@ cd byond
 timeout -k 5 60 make here
 source "$repo_root/BYOND/byond/bin/byondsetup"
 cd "$repo_root"
+if "$setup_only"; then
+    exit 0
+fi
 echo "Compiling the dme..."
 timeout -k 5 60 python3 scripts/build-crafting-atlas.py --catalog-only --game-catalog UI/crafting-atlas.json
 compile_game

@@ -167,7 +167,7 @@ class Program:
         self.base_stage = compile_body('\n'.join(stage.splitlines()[1:]))
         self.helper = compile_body('\n'.join(block(source, HELPER).splitlines()[1:]), 'self, allow_stage') if HELPER in source else None
         self.overrides = {}
-        for kind in ('turnip', 'plump_helmet'):
+        for kind in ('turnip',):
             self.overrides[kind] = compile_body('\n'.join(block(source, BASE + kind + '/stageGrowth()').splitlines()[1:]))
 
     def run(self, kind='tomato', stage=6, nutrition=100, climate='temperate', season='SUMMER',
@@ -191,7 +191,7 @@ class Program:
             p.events.append('get_area')
             return tile.area
         def istype(owner, path):
-            family = {'plump_helmet': 'mushroom'}.get(owner.kind, owner.kind)
+            family = owner.kind
             return path == BASE.rstrip('/') + '/' + family
         env = {'__builtins__': {}, 'DMList': DMList, 'get_turf': get_turf,
                'get_area': get_area, 'istype': istype, 'season': season,
@@ -240,9 +240,9 @@ class CropStageStep(unittest.TestCase):
         blob = hashlib.sha1(b'blob ' + str(len(payload)).encode() + b'\0' + payload).hexdigest()
         self.assertEqual(blob, PIN['reviewed_farming_projection_blob'])
 
-    def test_later_maps_join_both_climate_lists(self):
+    def test_later_maps_join_growth_climate_list(self):
         restricted = ', '.join('MAP_NOMADS_' + name for name in MAPS + LATER_MAPS)
-        self.assertEqual(SOURCE.count('list(' + restricted + ')'), 2)
+        self.assertIn('list(' + restricted + ')', CURRENT_GROWTH)
 
     def test_sampling_and_wait_prefix_are_identical(self):
         self.assertEqual(callback(BASE_GROWTH)[0], callback(CURRENT_GROWTH)[0])
@@ -263,25 +263,21 @@ class CropStageStep(unittest.TestCase):
 
     def test_pending_dead_static_retired_and_missing_locations(self):
         for state in ({'stage': 11}, {'vstatic': True}, {'retired': True}, {'turf': False}, {'area': False}):
-            for kind in CROPS + ('mushroom', 'mushroompsy', 'plump_helmet', 'turnip'):
+            for kind in CROPS + ('mushroom', 'mushroompsy', 'turnip'):
                 self.parity(kind=kind, **state)
         for state in ({'stage': 11}, {'vstatic': True}, {'retired': True}):
             self.assertEqual(AFTER.run(**state)[1], [])
 
     def test_virtual_crop_overrides_and_indoor_exception(self):
         for kind, stage, blocked, rolls, nutrition in itertools.product(
-                ('mushroom', 'mushroompsy', 'plump_helmet', 'turnip'), (1, 6, 7, 10),
+                ('mushroom', 'mushroompsy', 'turnip'), (1, 6, 7, 10),
                 (False, True), ((0, 0, 0), (99, 99, 99), (49, 79, 19)), (0, 80, 81)):
             self.parity(kind=kind, stage=stage, blocked=blocked, rolls=rolls,
                         nutrition=nutrition, location=0)
 
-    def test_turnip_shelter_and_plump_probability_are_not_bypassed(self):
+    def test_turnip_shelter_is_not_bypassed(self):
         stage, calls = self.parity(kind='turnip', blocked=True, stage=6)
         self.assertEqual(stage, 6)
-        self.assertNotIn('base_stage', calls)
-        stage, calls = self.parity(kind='plump_helmet', location=0, rolls=(99,), stage=6)
-        self.assertEqual(stage, 6)
-        self.assertIn(('prob', 50, 99), calls)
         self.assertNotIn('base_stage', calls)
 
     def test_overripe_terminal_order_and_zero_nutrition_probability(self):

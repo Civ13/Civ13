@@ -23,7 +23,7 @@
 
 // Global switch for the mild fatigue penalty. It applies only on maps that set
 // diet_penalties (the Nomads maps, where every nutrient group has a renewable
-// route in every season, including cave wheat underground; docs/balanced-diet.md).
+// route in every season; docs/balanced-diet.md).
 var/global/diet_penalties_enabled = TRUE
 
 /obj/map_metadata
@@ -44,7 +44,7 @@ var/global/diet_penalties_enabled = TRUE
 var/global/list/diet_groups = list("carbohydrate", "protein", "fat", "vitamins")
 
 var/global/list/diet_group_sources = list(
-	"carbohydrate" = "bread, grain (cave wheat grows underground), potatoes, corn or honey",
+	"carbohydrate" = "bread, grain, potatoes, corn or honey",
 	"protein" = "meat, eggs, beans or mushrooms",
 	"fat" = "meat, eggs, cheese, coconut or cooking oil",
 	"vitamins" = "vegetables, fruit, berries, turnips or mushrooms")
