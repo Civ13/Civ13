@@ -133,6 +133,14 @@ no paper holds up to five messages and prints them, oldest first, as soon as
 paper is loaded. An unpowered machine gives no answer-back. **Directory** lists
 the named stations on the line.
 
+**Radiotelex to another land:** put a [long-range radio relay](#long-range-radio-relay)
+within two tiles of a pole on the telex line (or right beside the machine) and
+key it to match a relay in the other land. **Send** then offers **Another land
+(radiotelex)**: type the far station's name (or ALL) and the message. It goes
+through every relay on the line that is on the air, and prints at the matching
+station on the far relay's telex line, headed with the sending station and its
+land. Radio gives no answer-back, and a relay in poor repair garbles the text.
+
 ## Fax machine
 
 A fax machine sends a copy of a written page along the telephone pole line. It
