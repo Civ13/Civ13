@@ -3030,7 +3030,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/mask/gas/british" = "trench_warfare",
 		"/obj/item/clothing/mask/gas/german" = "trench_warfare",
 		"/obj/item/clothing/suit/b3" = "trench_warfare",
-		// --- utilities (10) ---
+		// --- utilities (11) ---
 		"/obj/structure/cellar_pump/sump" = "utilities",
 		"/obj/structure/sewer_pump/electric" = "utilities",
 		"/obj/item/lightbulb" = "utilities",
@@ -3041,6 +3041,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/lamp/lamppost_small" = "utilities",
 		"/obj/structure/searchlight" = "utilities",
 		"/obj/structure/phoneline" = "utilities",
+		"/obj/structure/telex" = "utilities",
 		// --- wagons_ships (29) ---
 		"/obj/structure/canal_lock" = "wagons_ships",
 		"/obj/structure/canal_lock/dock_gate" = "wagons_ships",
