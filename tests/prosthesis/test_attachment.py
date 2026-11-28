@@ -27,6 +27,11 @@ class Patient:
                        'l_foot': Limb(), 'r_foot': Limb()}
         self.organs.update(organs)
         self.mutations = []
+        self.reachable = True
+        self.above_user = False
+
+    def Adjacent(self, user):
+        return self.reachable
 
     def get_organ(self, name):
         return self.organs[name]
@@ -49,17 +54,19 @@ class User:
 
 
 class Fixture:
-    def __init__(self, source, limb_type='leg', completed=True):
+    def __init__(self, source, limb_type='leg', completed=True, on_wait=lambda: None):
         self.item = SimpleNamespace()
         self.messages = []
         self.waits = []
         self.deleted = []
         self.finishes = []
         self.completed = completed
-        env = {'src': self.item, 'icon_state': 'pegleg' if limb_type == 'leg' else 'woodfoot',
+        self.on_wait = on_wait
+        env = {'QDELETED': lambda obj: obj is None, 'src': self.item, 'icon_state': 'pegleg' if limb_type == 'leg' else 'woodfoot',
                'visible_message': lambda *messages: self.messages.append(messages),
                'to_chat': lambda *args: self.messages.append(args),
-               'qdel': self.deleted.append, 'do_after': self.wait, 'limb_type': limb_type}
+               'qdel': self.deleted.append, 'do_after': self.wait, 'limb_type': limb_type,
+               'tree_melee_blocked': lambda user, patient: patient.above_user}
         self.finish = adapter.project(source, '/obj/item/weapon/prosthesis/proc/finish_attachment',
                                       'patient, user, limb, limb_description, medical_experience', env)
         env['finish_attachment'] = self.finish_recorded
@@ -85,6 +92,7 @@ class Fixture:
 
     def wait(self, user, delay, patient):
         self.waits.append((user, delay, patient))
+        self.on_wait()
         return self.completed
 
     def finish_recorded(self, patient, user, limb, description, experience):
@@ -143,6 +151,32 @@ class AttachmentTests(unittest.TestCase):
             self.assertEqual(fixture.finishes, [])
             self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
             self.assertFalse(patient.organs['l_' + kind].prosthesis)
+
+    def test_lost_reach_at_completion_preserves_stump_and_item(self):
+        cases = (('leg', 'l_leg', 'reachable', False),
+                 ('foot', 'l_foot', 'reachable', False),
+                 ('foot', 'l_foot', 'above_user', True))
+        for kind, organ, field, value in cases:
+            with self.subTest(kind=kind, field=field):
+                stump = Limb(True)
+                patient, user = Patient(**{organ: stump}), User()
+                fixture = Fixture(self.source, kind, on_wait=lambda: setattr(patient, field, value))
+                fixture.select(patient, user)
+
+                self.assertEqual(len(fixture.waits), 1)
+                self.assertEqual(len(fixture.finishes), 1)
+                self.assertFalse(stump.prosthesis)
+                self.assertEqual(stump.prosthesis_type, 'none')
+                self.assertEqual((patient.mutations, user.experience, fixture.deleted), ([], [], []))
+                self.assertEqual(len(fixture.messages), 1)
+
+    def test_self_attachment_does_not_require_adjacency_to_self(self):
+        user, stump, fixture = User(), Limb(True), Fixture(self.source)
+        user.update_mutations = lambda value: None
+        fixture.finish(user, user, stump, 'left leg', 4)
+        self.assertTrue(stump.prosthesis)
+        self.assertEqual(user.experience, [('medical', 4)])
+        self.assertEqual(fixture.deleted, [fixture.item])
 
     def test_foot_priority_parent_eligibility_and_shaman_award(self):
         for left_leg, left_foot, selected in ((Limb(), Limb(True), 'l_foot'),
