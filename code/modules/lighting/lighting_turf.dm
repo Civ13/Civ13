@@ -184,12 +184,16 @@
 
 	return CLAMP01(totallums)
 
-// Can't think of a good name, this proc will recalculate the has_opaque_atom variable.
+// Cache whether this turf or any of its immediate contents blocks light.
 /turf/proc/recalc_atom_opacity()
-	has_opaque_atom = FALSE
-	for (var/atom/A in contents + src) // Loop through every movable atom on our tile PLUS ourselves (we matter too...)
+	if (opacity)
+		has_opaque_atom = TRUE
+		return
+	for (var/atom/A in contents)
 		if (A.opacity)
 			has_opaque_atom = TRUE
+			return
+	has_opaque_atom = FALSE
 
 // If an opaque movable atom moves around we need to potentially update visibility.
 /turf/Entered(var/atom/movable/Obj, var/atom/OldLoc)
