@@ -8,8 +8,8 @@ var/rollovercheck_last_realtime = 0
 #define REALTIMEOFDAY (world.timeofday + (864000 * MIDNIGHT_ROLLOVER_CHECK))
 #define MIDNIGHT_ROLLOVER_CHECK ( rollovercheck_last_timeofday != world.timeofday ? update_midnight_rollover() : midnight_rollovers )
 
-// Counts every midnight passed since the last check, including several at once
-// after the host froze the server for hours or days (see wall_clock.dm).
+/// Counts every midnight passed since the last check, including several at once
+/// after the host froze the server for hours or days (see wall_clock.dm).
 /proc/update_midnight_rollover(now_timeofday = world.timeofday, now_realtime = world.realtime)
 	if(rollovercheck_last_realtime)
 		var/elapsed = wall_clock_elapsed(rollovercheck_last_timeofday, rollovercheck_last_realtime, now_timeofday, now_realtime)
@@ -63,7 +63,7 @@ var/next_duration_update_days= 0
 var/last_roundduration2text = 0
 var/last_roundduration2text_days = 0
 var/round_start_time = 0
-// Saved active-server time, independent of the new process's world.time.
+/// Saved active-server time, independent of the new process's world.time.
 var/round_elapsed_offset = 0
 
 /hook/roundstart/proc/start_timer()
@@ -111,6 +111,6 @@ var/round_elapsed_offset = 0
 	next_duration_update_days = world.time + 1 MINUTES
 	return last_roundduration2text_days
 
-//Returns the world time in english
+///Returns the world time in english
 /proc/worldtime2text(time = world.time)
 	return "[round(time / 36000)+12]:[(time / 600 % 60) < 10 ? add_zero(time / 600 % 60, 1) : time / 600 % 60]"

@@ -58,10 +58,10 @@ What is the naming convention for planes or layers?
 #define LIGHTING_COMPOSITION_V2 1
 #endif
 #define LIGHTING_MASK_PLANE 4
-// Root composition replays the captured mask here, avoiding a source feedback loop.
+/// Root composition replays the captured mask here, avoiding a source feedback loop.
 #define ROOT_FLOOR_LIGHT_PLANE 5
 #define ROOT_TREE_PLANE 6
-// Roofed areas draw the mask that keeps weather off them here; never shown itself.
+/// Roofed areas draw the mask that keeps weather off them here; never shown itself.
 #define WEATHER_ROOF_PLANE 7
 #define ROOT_SCENE_PLANE 8
 #define ROOT_ROOF_PLANE 9

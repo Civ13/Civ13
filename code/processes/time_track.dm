@@ -1,8 +1,8 @@
 // ported from /tg/station - Kachnov
 #define LAG_CAPTURE_DILATION 50 // percent
-#define LAG_CAPTURE_SECONDS 3 // consecutive fires over the threshold
-#define LAG_CAPTURE_COOLDOWN 3000 // deciseconds of game time between captures
-#define LAG_CAPTURE_WINDOW 100 // deciseconds of game time profiled
+#define LAG_CAPTURE_SECONDS 3 /// consecutive fires over the threshold
+#define LAG_CAPTURE_COOLDOWN 3000 /// deciseconds of game time between captures
+#define LAG_CAPTURE_WINDOW 100 /// deciseconds of game time profiled
 /process/time_track
 	var/dilation = 0
 	var/last_tick_realtime = 0
@@ -11,7 +11,7 @@
 	var/list/averages = list()
 	var/list/average_cpus = list()
 	var/list/average_tick_usages = list()
-	// Lag-spike capture: a profile of the procs running while the server falls behind.
+	/// Lag-spike capture: a profile of the procs running while the server falls behind.
 	var/lag_seconds = 0
 	var/last_lag_capture = -LAG_CAPTURE_COOLDOWN
 	var/lag_capture_due = 0
@@ -110,7 +110,7 @@
 	. /= average_tick_usages.len
 
 
-// Discard an automatic capture that overlaps a load, but leave manual profiling alone.
+/// Discard an automatic capture that overlaps a load, but leave manual profiling alone.
 /process/time_track/proc/ignore_load_dilation()
 	first_run = TRUE
 	dilation = 0
@@ -120,10 +120,10 @@
 	lag_capture_due = 0
 	lag_capture_started_profiler = FALSE
 
-// When the server stays well behind real time, profile what runs during the
-// spike and save it to data/profile/ (see code/modules/admin/profile_dump.dm),
-// so the cause can be read after the round instead of guessed from chat.
-// Called every fire, so the capture finishes on a later fire, not a spawn.
+/// When the server stays well behind real time, profile what runs during the
+/// spike and save it to data/profile/ (see code/modules/admin/profile_dump.dm),
+/// so the cause can be read after the round instead of guessed from chat.
+/// Called every fire, so the capture finishes on a later fire, not a spawn.
 /process/time_track/proc/check_lag_capture()
 	if (lag_capture_due && world.time >= lag_capture_due)
 		finish_lag_capture()

@@ -14,8 +14,8 @@ var/global/list/round_voters = list() //Keeps track of the individuals voting fo
 	proc/resolve()
 		return manager ? manager.result(src) : FALSE
 
-// Keep the round alive even if configuration allows restart votes or a saved
-// round contains an old finished flag. Administrative save/restart is separate.
+/// Keep the round alive even if configuration allows restart votes or a saved
+/// round contains an old finished flag. Administrative save/restart is separate.
 /proc/persistence_round_active()
 	return (map && (map.persistence || map.perschadplus)) || (config && config.allowedgamemodes == "PERSISTENCE")
 
@@ -40,7 +40,7 @@ var/global/list/round_voters = list() //Keeps track of the individuals voting fo
 var/global/last_persistence_save_time = 0
 var/global/last_persistence_save_vote_time = 0
 
-// Returns why players cannot start (or complete) a save vote, or null if they can.
+/// Returns why players cannot start (or complete) a save vote, or null if they can.
 /proc/persistence_save_vote_block_reason()
 	if (!persistence_round_active())
 		return "Save votes are only available in persistent rounds."
@@ -59,7 +59,7 @@ var/global/last_persistence_save_vote_time = 0
 	return null
 
 /datum/vote
-	// Runtime admin policy. Restarting the server restores the existing enabled default.
+	/// Runtime admin policy. Restarting the server restores the existing enabled default.
 	var/disruptive_votes_enabled = TRUE
 	proc/disruptive_action(vote_type, list/completion)
 		if (vote_type in list("restart", "epoch", "map", "battle map")) return TRUE
@@ -139,8 +139,8 @@ var/global/last_persistence_save_vote_time = 0
 	var/autogamemode_triggered = FALSE
 	var/faction = 0
 	var/ship_size = "Small Ships"
-	// Set only while an admin closes the vote: the choice the admin picked
-	// (null closes on the current tally) and the admin's key for the announcement.
+	/// Set only while an admin closes the vote: the choice the admin picked
+	/// (null closes on the current tally) and the admin's key for the announcement.
 	var/forced_choice = null
 	var/forced_by = null
 	New()

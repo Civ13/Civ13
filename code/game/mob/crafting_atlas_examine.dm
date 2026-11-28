@@ -1,5 +1,5 @@
-// Full-game adapter: the standalone Atlas renderer has no gameplay type tree.
-// Only exact public identities are linked; never guess a parent/sibling page.
+/// Full-game adapter: the standalone Atlas renderer has no gameplay type tree.
+/// Only exact public identities are linked; never guess a parent/sibling page.
 /atom/proc/atlas_resource_id()
 	// Do not expose a disguised or renamed object's underlying type through a URL.
 	if (name != initial(name))

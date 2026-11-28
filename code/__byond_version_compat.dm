@@ -6,7 +6,7 @@
 #error The required compiler is 516.1688.
 #endif
 
-// Use the canonical engine major for savefiles; this is not older-engine support.
+/// Use the canonical engine major for savefiles; this is not older-engine support.
 /savefile/byond_version = MIN_COMPILER_VERSION
 
 // So we want to have compile time guarantees these methods exist on local type

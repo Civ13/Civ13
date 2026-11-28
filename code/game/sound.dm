@@ -62,7 +62,7 @@ var/list/doorknock_sounds = list(
 	'sound/effects/doorknock5.ogg',
 	'sound/effects/doorknock6.ogg')
 
-// emote sounds from InterBay
+/// emote sounds from InterBay
 var/list/cough_sounds_male = list(
 	'sound/effects/emotes/male_cough1.ogg',
 	'sound/effects/emotes/male_cough2.ogg',
@@ -334,7 +334,7 @@ var/list/charge_sounds_ballas = list(
 	'sound/effects/emotes/ballas_vsgrov2.ogg',
 	'sound/effects/emotes/ballas_vsgrov3.ogg',
 	'sound/effects/emotes/ballas_vsgrov4.ogg',)
-// generic charge sounds from cm
+/// generic charge sounds from cm
 var/list/charge_sounds_generic_male = list(
 	'sound/effects/emotes/male_generic_warcry1.ogg',
 	'sound/effects/emotes/male_generic_warcry2.ogg',

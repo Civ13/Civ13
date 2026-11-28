@@ -82,8 +82,8 @@ avoid code duplication. This includes items that may sometimes act as a standard
 		note_struck_by(user, tgt, user.attacking_arm())
 	return I.attack(src, user, tgt)
 
-// Proximity_flag is TRUE if this afterattack was called on something adjacent, in your square, or on your person.
-// Click parameters is the params string from byond Click() code, see that documentation.
+/// Proximity_flag is TRUE if this afterattack was called on something adjacent, in your square, or on your person.
+/// Click parameters is the params string from byond Click() code, see that documentation.
 /obj/item/proc/afterattack(atom/target, mob/user, proximity_flag, params)
 	if (istype(target, /obj/structure/table))
 		if(!proximity_flag) return // if this afterattack was not called on something adjacent/in reach, to prevent the item from turning invisible (wrenches/hammers).
@@ -96,7 +96,7 @@ avoid code duplication. This includes items that may sometimes act as a standard
 			return
 	return
 
-//I would prefer to rename this attack_as_weapon(), but that would involve touching hundreds of files.
+///I would prefer to rename this attack_as_weapon(), but that would involve touching hundreds of files.
 /obj/item/proc/on_weapon_contact(mob/living/target, mob/living/user, hit_zone = null)
 	return
 

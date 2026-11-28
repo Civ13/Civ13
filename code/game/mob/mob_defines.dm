@@ -1,4 +1,7 @@
 
+/// A creature or a player's presence in the world: lobby players, observers and every living thing.
+///
+/// Carries the client link, mind, hands and inventory slots, speech and movement state. Things that have health live under [/mob/living].
 /mob
 	density = TRUE
 	layer = 4.0
@@ -62,7 +65,7 @@
 	var/prone = FALSE
 	var/lying_prev = FALSE
 	var/canmove = TRUE
-	//Allows mobs to move through dense areas without restriction. For instance, in space or out of holder objects.
+	///Allows mobs to move through dense areas without restriction. For instance, in space or out of holder objects.
 	var/incorporeal_move = FALSE //0 is off, TRUE is normal, 2 is for ninjas.
 
 	var/list/pinned = list()			// List of things pinning this creature to walls (see living_defense.dm)
@@ -155,8 +158,8 @@
 	var/universal_speak = FALSE // Set to TRUE to enable the mob to speak to everyone -- TLE
 	var/universal_understand = FALSE // Set to TRUE to enable the mob to understand everyone, not necessarily speak
 
-	//If set, indicates that the client "belonging" to this (clientless) mob is currently controlling some other mob
-	//so don't treat them as being SSD even though their client var is null.
+	///If set, indicates that the client "belonging" to this (clientless) mob is currently controlling some other mob
+	///so don't treat them as being SSD even though their client var is null.
 	var/mob/teleop = null
 
 	var/turf/listed_turf = null  	//the current turf being examined in the stat panel

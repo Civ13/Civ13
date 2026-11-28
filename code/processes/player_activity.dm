@@ -1,5 +1,5 @@
-// Fires the player activity recorder once a minute: a heartbeat every five
-// minutes, then a flush (code/modules/player_activity/player_activity.dm).
+/// Fires the player activity recorder once a minute: a heartbeat every five
+/// minutes, then a flush (code/modules/player_activity/player_activity.dm).
 /process/player_activity/setup()
 	name = "player activity"
 	schedule_interval = (60 SECONDS)

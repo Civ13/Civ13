@@ -36,7 +36,7 @@
 	loc = null
 	return ..()
 
-// A bubble only ever shows as its client image; it never lies on the map.
+/// A bubble only ever shows as its client image; it never lies on the map.
 /obj/chat_text/Move()
 	return FALSE
 

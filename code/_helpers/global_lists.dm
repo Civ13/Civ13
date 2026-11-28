@@ -123,7 +123,7 @@ var/global/list/faction2_airstrikes_max = list(10, 4, 1) // Airstrikes size: lig
 var/global/list/faction1_airstrikes_remaining = list(10, 4, 1)
 var/global/list/faction2_airstrikes_remaining = list(10, 4, 1)
 
-// for mass deletion
+/// for mass deletion
 var/global/list/blood = list()
 
 // magic
@@ -133,7 +133,7 @@ var/global/list/all_spells = list()
 
 // Strings which corraspond to slot flags, useful for outputting what slot something is.
 
-// new hair colors
+/// new hair colors
 var/list/hair_colors = list(
 	"Black" = "#090806",
 	"Light Brown" = "#6A4E42",
@@ -147,7 +147,7 @@ var/list/hair_colors = list(
 	"Light Grey" = "#d3d3d3",
 	"Grey" = "#808080"
 )
-// new eye colors
+/// new eye colors
 var/list/eye_colors = list(
 	"Black" = "#000000",
 	"Dark Brown" = "#2B1D0E",
@@ -158,7 +158,7 @@ var/list/eye_colors = list(
 )
 
 var/global/list/global_mutations  = list() // List of hidden mutation things.
-// Noises made when hit while typing.
+/// Noises made when hit while typing.
 var/list/hit_appends = list("-OOF", "-ACK", "-UGH", "-HRNK", "-HURGH", "-GLORF")
 var/list/admin_log	 = list()
 var/list/reg_dna	   = list()

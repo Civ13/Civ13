@@ -1,35 +1,38 @@
 // Process
 
+/// A recurring background job run by the [/processScheduler], such as mobs, weather or the ticker.
+///
+/// Make a subtype, set its name and schedule interval in setup(), and do the work in fire(). Long loops should yield so one job cannot hold the tick. Running instances are listed on the global `processes`.
 /process
 	parent_type = /datum
 	/**
 	 * State vars
 	 */
-	// Main controller ref
+	/// Main controller ref
 	var/tmp/processScheduler/main
 
-	// TRUE if process is not running or queued
+	/// TRUE if process is not running or queued
 	var/tmp/idle = TRUE
 
-	// TRUE if process is queued
+	/// TRUE if process is queued
 	var/tmp/queued = FALSE
 
-	// TRUE if process is running
+	/// TRUE if process is running
 	var/tmp/running = FALSE
 
-	// TRUE if process is blocked up
+	/// TRUE if process is blocked up
 	var/tmp/hung = FALSE
 
-	// TRUE if process was killed
+	/// TRUE if process was killed
 	var/tmp/killed = FALSE
 
-	// Status text var
+	/// Status text var
 	var/tmp/status
 
-	// Previous status text var
+	/// Previous status text var
 	var/tmp/previousStatus
 
-	// TRUE if process is disabled
+	/// TRUE if process is disabled
 	var/tmp/disabled = FALSE
 
 	/**
@@ -38,37 +41,37 @@
 	// Process name
 	var/name
 	
-	// If TRUE, the scheduler will not add this process automatically
+	/// If TRUE, the scheduler will not add this process automatically
 	var/is_subsystem_member = FALSE
 
-	// Process schedule interval
-	// This controls how often the process would run under ideal conditions.
-	// If the process scheduler sees that the process has finished, it will wait until
-	// this amount of time has elapsed from the start of the previous run to start the
-	// process running again.
+	/// Process schedule interval
+	/// This controls how often the process would run under ideal conditions.
+	/// If the process scheduler sees that the process has finished, it will wait until
+	/// this amount of time has elapsed from the start of the previous run to start the
+	/// process running again.
 	var/tmp/schedule_interval = PROCESS_DEFAULT_SCHEDULE_INTERVAL // run every 50 ticks
 
-	// hang_warning_time - this is the time (in 1/10 seconds) after which the server will begin to show "maybe hung" in the context window
+	/// hang_warning_time - this is the time (in 1/10 seconds) after which the server will begin to show "maybe hung" in the context window
 	var/tmp/hang_warning_time = PROCESS_DEFAULT_HANG_WARNING_TIME
 
-	// hang_alert_time - After this much time(in 1/10 seconds), the server will send an admin debug message saying the process may be hung
+	/// hang_alert_time - After this much time(in 1/10 seconds), the server will send an admin debug message saying the process may be hung
 	var/tmp/hang_alert_time = PROCESS_DEFAULT_HANG_ALERT_TIME
 
-	// hang_restart_time - After this much time(in 1/10 seconds), the server will automatically kill and restart the process.
+	/// hang_restart_time - After this much time(in 1/10 seconds), the server will automatically kill and restart the process.
 	var/tmp/hang_restart_time = PROCESS_DEFAULT_HANG_RESTART_TIME
 
 	/**
 	 * recordkeeping vars
 	 */
 
-	// Records the time (1/10s timeoftick) at which the process last began running
+	/// Records the time (1/10s timeoftick) at which the process last began running
 	var/tmp/run_start = 0
 
-	// Records the time (1/10s timeoftick) at which fire_as_member() was last called
-	// Used to enforce schedule_interval when the process is run as a member
+	/// Records the time (1/10s timeoftick) at which fire_as_member() was last called
+	/// Used to enforce schedule_interval when the process is run as a member
 	var/tmp/last_fire_as_member = 0
 
-	// Records the number of times this process has been killed and restarted
+	/// Records the number of times this process has been killed and restarted
 	var/tmp/times_killed = 0
 
 	// Tick count
@@ -76,46 +79,46 @@
 
 	var/tmp/last_task = ""
 
-	// last object in a loop we iterated through
+	/// last object in a loop we iterated through
 	var/tmp/current = null
 
-	// Counts the number of times an exception has occurred; gets reset after 10
+	/// Counts the number of times an exception has occurred; gets reset after 10
 	var/tmp/list/exceptions = list()
 
-	// Number of deciseconds to delay before starting the process
+	/// Number of deciseconds to delay before starting the process
 	var/start_delay = 0
 
-	// are we paused (admin-initiated only)
+	/// are we paused (admin-initiated only)
 	var/paused = FALSE
 
-	// are our non-vital processes paused (admin-initiated only)
-	// currently only implemented for the obj process
+	/// are our non-vital processes paused (admin-initiated only)
+	/// currently only implemented for the obj process
 	var/paused_nonvital = 0
 
-	// when can we call process()
+	/// when can we call process()
 	var/list/fires_at_gamestates = list(GAME_STATE_PREGAME, GAME_STATE_SETTING_UP, GAME_STATE_PLAYING, GAME_STATE_FINISHED)
 
 	// lebenProcessScheduler stuff
 
-	// at what tick usage did we start our more recent run
+	/// at what tick usage did we start our more recent run
 	var/run_time_tick_usage = -1
-	// how long are we allowed to run? set in the scheduler whenever this is -1, not New(), since it relies on other processes
+	/// how long are we allowed to run? set in the scheduler whenever this is -1, not New(), since it relies on other processes
 	var/run_time_tick_usage_allowance = -1
-	// the higher priority, the more CPU we're expected to use
+	/// the higher priority, the more CPU we're expected to use
 	var/priority = PROCESS_PRIORITY_MEDIUM
-	// recorded list of objects we need to go through - never set for processes with priority IRRELEVANT
+	/// recorded list of objects we need to go through - never set for processes with priority IRRELEVANT
 	var/list/current_list = null
-	// move up our priority if we fail to run too many times
+	/// move up our priority if we fail to run too many times
 	var/run_failures = 0
-	// Lazy expiry replaces one sleeping callback per admission denial.
+	/// Lazy expiry replaces one sleeping callback per admission denial.
 	var/tmp/runtime_history_reset_at = 0
-	// do we ignore tick_usage checks and run no matter what
+	/// do we ignore tick_usage checks and run no matter what
 	var/always_runs = FALSE
-	// The last run stopped at the tick budget with entries left. The scheduler
-	// continues it on its next pass instead of waiting out schedule_interval:
-	// waiting capped the mob process at one tick's worth of Life() calls per
-	// second, so with many humans each one lived at a fraction of normal speed
-	// while the server sat idle.
+	/// The last run stopped at the tick budget with entries left. The scheduler
+	/// continues it on its next pass instead of waiting out schedule_interval:
+	/// waiting capped the mob process at one tick's worth of Life() calls per
+	/// second, so with many humans each one lived at a fraction of normal speed
+	/// while the server sat idle.
 	var/tmp/resume_pending = FALSE
 
 /process/New(var/processScheduler/scheduler)
@@ -166,9 +169,9 @@
 /process/proc/fire()
 	return
 
-// Called by a parent subsystem instead of the scheduler.
-// Initializes the tick budget so PROCESS_TICK_CHECK works correctly inside fire().
-// Respects the member's schedule_interval to prevent excessive firing.
+/// Called by a parent subsystem instead of the scheduler.
+/// Initializes the tick budget so PROCESS_TICK_CHECK works correctly inside fire().
+/// Respects the member's schedule_interval to prevent excessive firing.
 /process/proc/fire_as_member()
 	if (disabled || paused)
 		return
@@ -439,7 +442,7 @@
 		return // Only bother with types we can identify and that don't belong
 	catchException("Type [caught.type] does not belong in process' queue")
 
-// sets current_list to an empty list (or null) by default
+/// sets current_list to an empty list (or null) by default
 /process/proc/reset_current_list()
 	if (priority != PROCESS_PRIORITY_IRRELEVANT)
 		PROCESS_USE_FASTEST_LIST(list())
@@ -469,6 +472,6 @@
 /datum/subsystem_module/proc/fire()
 	return
 
-// schedule_interval is BYOND deciseconds. Lag/resumes do not add catch-up time.
+/// schedule_interval is BYOND deciseconds. Lag/resumes do not add catch-up time.
 /process/proc/configured_interval_seconds()
 	return schedule_interval / (1 SECOND)
