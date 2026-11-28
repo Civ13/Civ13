@@ -207,13 +207,14 @@ runners execute the registered group when one member introduces coverage.
 
 `scripts/ci_baseline.py` owns the exact unittest file allowlist, impact mapping,
 30-second per-suite deadline, execution counts and receipt validation. Selector
-policy tests run unconditionally in the reusable selector and again as part of
-the baseline. On the public Civ13/Civ13 repository, three standard
-`ubuntu-latest` jobs run disjoint slices of the sorted registry, including
-each slice's explicit skip records. The `baseline` job checks and joins their
-exact attempt receipts before the unchanged required aggregate checks the
-full registry. Other copies of the repository keep the serial baseline. No
-wildcard discovery admits future test files automatically.
+policy tests run unconditionally in the reusable selector. The hosted offline
+baseline reuses their verified same-run result. On the public Civ13/Civ13
+repository, three standard `ubuntu-latest` jobs run disjoint groups of suites
+balanced by estimated time, including explicit skip records. The `baseline`
+job checks and joins their exact attempt receipts before the unchanged
+required aggregate checks the full registry. Other copies of the repository
+keep the serial baseline. No wildcard discovery admits future test files
+automatically.
 
 | ID | Reviewed files/effects | Admission |
 |---|---|---|
@@ -300,6 +301,24 @@ and counts into one compressed archive, retaining the same evidence with less
 artifact metadata overhead. Each shard is independently bound
 to the selected head/base, run, selection digest and its producer's attempt.
 Missing, failed, duplicate, or dirty shard evidence cannot yield a pass.
+
+Shard ownership is recomputed from the same exact selection by each worker and
+the join. The longest estimated selected suites go first, each to the lightest
+shard. Unselected suites still emit skip receipts; they have no estimated
+execution cost. This changes scheduling only, not suite selection or evidence.
+
+`BASELINE_WEIGHTS` in `scripts/ci_baseline.py` contains reviewed median timings
+in tenths of a second from Actions runs
+[46157723503](https://github.com/Civ13/Civ13/actions/runs/46157723503),
+[46165035130](https://github.com/Civ13/Civ13/actions/runs/46165035130),
+[46165934095](https://github.com/Civ13/Civ13/actions/runs/46165934095),
+and [46166183090](https://github.com/Civ13/Civ13/actions/runs/46166183090).
+To refresh, use `duration_seconds` for passing suites in several joined
+`baseline.json` receipts, and round the median to the nearest tenth. Suites
+with no measurement or a median below one second use the light default;
+the hosted policy suite also uses that default because it reuses counts.
+CI does not download timing history to make scheduling decisions.
+
 The selector, baseline, shards and aggregate use depth-one exact-head checkouts and
 fetch only the exact event comparison commit when needed. The ping and research
 historical negative controls use checked-in, hash-verified source fixtures, so

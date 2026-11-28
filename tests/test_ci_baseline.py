@@ -1862,6 +1862,19 @@ class BaselineShardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Invalid baseline shard'):
                 ci.baseline_partition(plan, invalid)
 
+    def test_selected_slow_suites_do_not_share_a_shard_when_one_is_free(self):
+        # These three all landed on shard zero in the old sorted round-robin.
+        suites = {name: {'selected': name in ('a', 'd', 'g')} for name in 'abcdefg'}
+        weights = {'a': 40, 'd': 30, 'g': 20, 'b': 100}
+        with patch.object(ci, 'BASELINE_WEIGHTS', weights):
+            first = {'baseline': {'suites': suites}}
+            reversed_plan = {'baseline': {'suites': dict(reversed(list(suites.items())))}}
+            for index, heavy in enumerate(('a', 'd', 'g')):
+                shard = ci.baseline_partition(first, index)
+                self.assertEqual([name for name, row in shard.items() if row['selected']], [heavy])
+                self.assertEqual(shard, ci.baseline_partition(reversed_plan, index))
+            self.assertEqual(ci.baseline_partition(first), suites)
+
     def test_join_passes_with_reused_shards_and_rejects_incomplete_or_mismatched_evidence(self):
         plan, full, compiler, jobs = fixtures(('scripts/ci_baseline.py',))
         attempts = ['1', '3', '2']
