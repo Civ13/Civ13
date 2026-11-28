@@ -1,5 +1,6 @@
 // A game blast converts one native rock tile into one finite stock.
 #define QUARRY_LOAD 5
+#define QUARRY_BEDROCK_STOCK 20
 #define QUARRY_OUTPUT_STACKS 12
 
 /turf/proc/quarry_hardness()
@@ -61,6 +62,29 @@
 	Q.stone_left = round(stock * (1.5 + hardness * 0.5))
 	Q.update_icon()
 	return Q
+
+// At the map's real depth limit, break rock from under an exposed cave
+// floor, not another level. Do not run wall geology on a renewable site.
+/proc/quarry_bedrock_floor(turf/floor/T)
+	if (!istype(T) || T.density || !T.is_diggable || T.is_mineable || !istype(get_area(T), /area/caribbean/void/caves))
+		return FALSE
+	var/limit = underground_depth_limit()
+	if (!limit || underground_depth_of(T.z) != limit || tutorial_region_here())
+		return FALSE
+	if (T.type != /turf/floor/dirt && T.type != /turf/floor/dirt/dust && T.type != /turf/floor/dirt/jungledirt)
+		return FALSE
+	if (T.flooring?.type != T.initial_flooring || flood_douses(T))
+		return FALSE
+	return !(locate(/obj/structure) in T) && !(locate(/obj/covers) in T)
+
+/proc/quarry_bedrock_break(turf/T, charge_grade)
+	if (charge_grade < 2 || persistence_admission_blocked() || !quarry_bedrock_floor(T))
+		return FALSE
+	var/obj/structure/quarry_cluster/Q = new(T)
+	Q.stone_left = QUARRY_BEDROCK_STOCK
+	Q.update_icon()
+	Q.visible_message(SPAN_NOTICE("The blast fractures a fresh layer of bedrock."))
+	return TRUE
 
 /obj/structure/quarry_cluster
 	name = "blasted rock cluster"
@@ -328,3 +352,4 @@
 
 #undef QUARRY_LOAD
 #undef QUARRY_OUTPUT_STACKS
+#undef QUARRY_BEDROCK_STOCK
