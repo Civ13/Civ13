@@ -178,7 +178,7 @@ jobs:
               --shard-receipt .ci/baseline-shards/1/baseline.json --shard-attempt "$SHARD_1_ATTEMPT" \
               --shard-receipt .ci/baseline-shards/2/baseline.json --shard-attempt "$SHARD_2_ATTEMPT" --output .ci/baseline
           else
-            python3 -B scripts/ci_baseline.py run --selection .ci/selection/selection.json --head "$CI_HEAD" --base "$CI_BASE" --selection-attempt "$SELECTION_ATTEMPT" --output .ci/baseline
+            python3 -B scripts/ci_baseline.py run --selection .ci/selection/selection.json --head "$CI_HEAD" --base "$CI_BASE" --selection-attempt "$SELECTION_ATTEMPT" --policy-receipt .ci/selection/policy-receipt.json --output .ci/baseline
           fi
       - name: Report forbidden source patterns above the recorded baseline
         # Advisory ratchet (spawn, in world, untyped WWinput results, merge

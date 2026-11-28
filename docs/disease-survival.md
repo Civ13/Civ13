@@ -3,16 +3,23 @@
 These are game balance rules, not real medical advice. Plague, typhus,
 malaria and cholera use active mob processing ticks, nominally one second.
 An untreated illness warns immediately, becomes debilitating after three
-minutes, becomes critical after fifteen, and kills after twenty. Disconnects
-pause progression; there is no offline catch-up. Other injuries, hunger and
-environmental hazards still apply. Flu and zombie infection retain their
-separate legacy behavior.
+minutes and critical after fifteen. It never kills on a timer: the body's
+resistance (`immunity.dm`) clears it after about half an hour of active play,
+about fifteen minutes while buckled to a bed. Disconnects pause progression;
+there is no offline catch-up. A collapsing patient is still at risk from other
+injuries, hunger, thirst and the weather. Flu and zombie infection keep their
+separate behavior.
 
-Continuous appropriate treatment pauses deterioration and clears the illness
-after three minutes. Penicillin treats plague, typhus and cholera; quinine
-treats malaria. An oral dose of two units of penicillin or ten units of quinine
-supplies the complete course. Interrupted treatment resets course completion,
-but a fresh complete course can still cure the patient before the deadline.
+Continuous appropriate treatment clears the illness after a full course
+(180 course points) and also lets the body fight at the treated pace.
+Penicillin treats plague, typhus and cholera; it is an antibiotic and does
+nothing for flu or worms. Quinine treats malaria. An oral dose of two units of
+penicillin or ten units of quinine supplies the complete three-minute course.
+Interrupted treatment resets course completion, but resistance keeps what it
+gained. Cholera also dries the body out, so fluids are its supportive care:
+saline glucose (salt, sugar and water, drunk or by drip) counts as a slow
+course of about twenty minutes. See [era medicine](era-medicine.md) for the
+full treatment matrix and how the doctor's handbook uses it.
 
 Healing herbs provide the early alternative. Use a herb stack in hand while
 conscious and able to eat. Each herb supplies ten units of herbal remedy,

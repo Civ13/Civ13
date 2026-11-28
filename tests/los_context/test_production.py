@@ -1525,6 +1525,49 @@ class FallbackTreeSource(unittest.TestCase):
         m.outcomes[edge]=1;m.C.root_tree_presenter=N(retired=False,scene_active=True,owns_tree=lambda a:False)
         m.P.refresh(m.S);self.assertIsNone(m.P.tree_images[edge])
 
+    def test_corner_viewport_scans_core_then_fallback_ring_in_order(self):
+        m = model()
+        m.V.body.x, m.V.body.y = 2, 24
+        m.S.radius_x, m.S.radius_y = 3, 5
+        core_tree = atom(7, 17, tree=True, opaque=True)
+        wing_tree = atom(8, 17, tree=True, opaque=True)
+        edge_tree = atom(11, 13, tree=True, opaque=True)
+        far_tree = atom(12, 13, tree=True, opaque=True)
+        for tree in (core_tree, wing_tree, edge_tree, far_tree):
+            m.include(tree)
+        wing_tree.loc.contents.insert(0, core_tree)
+        visits = []
+        decisions = []
+
+        def locate(x, y, z):
+            visits.append((x, y, z))
+            return m.grid.get((x, y, z))
+
+        def decide(target, _, operation):
+            if operation == 'visual_tree':
+                decisions.append(target)
+            return 1
+
+        m.env['locate'] = locate
+        m.V.decision_snapshot = decide
+        core = [(x, y, 1) for x in range(1, 8) for y in range(17, 26)]
+        core_tiles = set(core)
+        ring = [(x, y, 1) for x in range(1, 12) for y in range(13, 26)
+                if (x, y, 1) not in core_tiles]
+
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(visits, core + ring)
+        self.assertEqual(decisions, [core_tree, wing_tree, edge_tree])
+        self.assertEqual([image.loc for image in m.C.images], decisions)
+
+        visits.clear()
+        decisions.clear()
+        m.C.root_tree_presenter = N(retired=False, scene_active=True, owns_tree=lambda _: False)
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(visits, core)
+        self.assertEqual(decisions, [core_tree])
+        self.assertEqual([image.loc for image in m.C.images], decisions)
+
     def test_upper_cell_invalidation_is_synchronous_and_per_client(self):
         m=model();other=model();tree=atom(13,10,tree=True,opaque=True)
         m.include(tree);other.include(tree);m.P.refresh(m.S);other.P.refresh(other.S)
@@ -1542,6 +1585,55 @@ class FallbackTreeSource(unittest.TestCase):
         self.assertNotIn(I,m.C.images)
         m.P.refresh(m.S);m.P.clear_images()
         self.assertFalse(m.C.images);self.assertFalse(m.P.tree_appearances)
+
+    def test_full_refresh_reuses_both_kinds_of_invalidation_mask(self):
+        class ClientImages(List):
+            def __init__(self, items=()):
+                super().__init__(items)
+                self.additions = []
+
+            def __ior__(self, other):
+                self.additions.extend(other if isinstance(other, List) else [other])
+                return super().__ior__(other)
+
+        m = model()
+        foreign = Identity()
+        m.C.images = ClientImages([foreign])
+        tree = atom(13, 13, tree=True, opaque=True)
+        ordinary = atom(13, 12)
+        ordinary.step_y = -16  # The blocker clips this mover but misses its turf.
+        stale = atom(15, 15)
+        newly_denied = atom(14, 14)
+        for target in (tree, ordinary, stale, newly_denied):
+            m.include(target)
+        m.outcomes[stale] = 0
+        self.assertTrue(m.P.refresh(m.S))
+        old_tree = m.P.tree_images[tree]
+        stale_mask = m.P.images[stale]
+
+        m.P.invalidate(atom(12, 10), True)
+        tree_mask = m.P.images[tree]
+        ordinary_mask = m.P.images[ordinary]
+        self.assertIsNotNone(tree_mask)
+        self.assertIsNotNone(ordinary_mask)
+        self.assertNotIn(old_tree, m.C.images)
+        self.assertEqual(list(m.C.images), [foreign, stale_mask, tree_mask, ordinary_mask])
+        self.assertTrue(m.P.owned_images[tree_mask], 'fallback tree mask must be keyed')
+        self.assertTrue(m.P.owned_images[ordinary_mask], 'ordinary target mask must be keyed')
+
+        m.outcomes.update({tree: 0, ordinary: 0, stale: 1, newly_denied: 0})
+        m.C.images.additions.clear()
+        self.assertTrue(m.P.refresh(m.S))
+        new_mask = m.P.images[newly_denied]
+        self.assertIs(m.P.images[tree], tree_mask)
+        self.assertIs(m.P.images[ordinary], ordinary_mask)
+        self.assertEqual(m.C.images.additions, [new_mask])
+        self.assertEqual(list(m.C.images), [foreign, tree_mask, ordinary_mask, new_mask])
+        self.assertEqual(list(m.P.owned_images), [ordinary_mask, tree_mask, new_mask])
+
+        m.P.clear_images()
+        self.assertEqual(list(m.C.images), [foreign])
+        self.assertFalse(m.P.owned_images)
 
     def test_transparent_viewer_transaction_keeps_only_fresh_allowed_copies(self):
         m=model();tree=atom(13,10,tree=True,opaque=True);m.include(tree)

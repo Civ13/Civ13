@@ -83,6 +83,8 @@ var/global/list/region_travel_carry_types = list(
 		var/obj/item/weapon/book/node_book/B = I
 		return valid_recipe_node_id(B.node_id) && !length(B.contents) && !B.dat ? "node:[B.node_id]" : null
 	if(istype(I, /obj/item/stack))
+		if(region_travel_quarry_stack(I.type) && !length(I.contents))
+			return "stack:quarry:[I.type]"
 		var/kind = transfer_trade_kind(I)
 		if(kind) return "stack:[kind]"
 		for(var/coin in region_travel_coins)
@@ -192,6 +194,12 @@ var/global/list/region_travel_carry_types = list(
 	var/list/P = list("v" = 1, "kind" = "character", "owner" = persistence_owner_ckey, "name" = real_name,
 		"gender" = gender, "age" = age, "look" = look, "skills" = skills,
 		"nutrition" = clamp(round(nutrition), 0, 1000), "water" = clamp(round(water), 0, 1000), "items" = carried)
+	// Cosmetic only: older peers ignore the optional field and display the stock cut.
+	if(hair_design && grooming_can_style(hair_design))
+		P["hair_design"] = hair_design.Copy()
+	var/list/patterns = grooming_patterns_clean(hair_patterns)
+	if (patterns.len)
+		P["hair_patterns"] = patterns
 	// Version 2 requires knowledge-aware peers. A legacy decoder rejects it
 	// rather than accepting a body while silently dropping its knowledge.
 	if(recipe_knowledge_initialized || length(known_recipe_nodes) || (map && map.recipe_knowledge_enabled()))
@@ -375,6 +383,15 @@ var/global/list/region_travel_carry_types = list(
 	if(!air_crossing_payload_ok(P) || !airship_voyage_payload_ok(P)) return null
 	if(!region_edge_payload_ok(P)) return null
 	if(!region_admin_send_payload_ok(P)) return null
+	// A region need not share the exact sprite roster to accept a character.
+	if (("hair_design" in P) && !grooming_design_valid(P["hair_design"]))
+		P -= "hair_design"
+	if ("hair_patterns" in P)
+		var/list/patterns = grooming_patterns_clean(P["hair_patterns"])
+		if (patterns.len)
+			P["hair_patterns"] = patterns
+		else
+			P -= "hair_patterns"
 	return P
 
 // Strict travel admission never silently drops IDs that a destination cannot
@@ -418,6 +435,15 @@ var/global/list/region_travel_carry_types = list(
 		if(abs(value[id] - clean[id]) > 0.001) return FALSE
 	return TRUE
 
+// Quarry feed stores its mineral identity in a bounded stack subtype, not vars.
+/proc/region_travel_quarry_stack(path)
+	if(path == /obj/item/stack/material/stone/quarried)
+		return path
+	if(!ispath(path, /obj/item/stack/quarry_rubble))
+		return null
+	var/obj/item/stack/quarry_rubble/sample = path
+	return ispath(initial(sample.ore_type), /obj/item/stack/ore) ? path : null
+
 // The path an item entry rebuilds, or null when it is not allowed.
 /proc/region_travel_item_path(kind, amount)
 	if(copytext(kind, 1, 12) == "compendium:")
@@ -426,7 +452,11 @@ var/global/list/region_travel_carry_types = list(
 		return amount == 1 && valid_recipe_node_id(copytext(kind, 6)) ? /obj/item/weapon/book/node_book : null
 	if(copytext(kind, 1, 7) == "stack:")
 		var/good = copytext(kind, 7)
-		var/obj/item/stack/path = transfer_trade_goods[good] || region_travel_coins[good] || region_travel_stack_goods[good]
+		var/obj/item/stack/path
+		if(copytext(good, 1, 8) == "quarry:")
+			path = region_travel_quarry_stack(text2path(copytext(good, 8)))
+		else
+			path = transfer_trade_goods[good] || region_travel_coins[good] || region_travel_stack_goods[good]
 		if(!path || amount < 1 || amount != round(amount) || amount > min(2000, initial(path.max_amount))) return null
 		return path
 	if(copytext(kind, 1, 6) == "ammo:")
@@ -579,6 +609,10 @@ var/global/list/region_travel_carry_types = list(
 	H.fully_replace_character_name(H.real_name, P["name"])
 	for(var/name in P["look"])
 		H.vars[name] = P["look"][name]
+	if(H.grooming_can_style(P["hair_design"]))
+		H.hair_design = P["hair_design"].Copy()
+	if(islist(P["hair_patterns"]))
+		H.hair_patterns = grooming_patterns_clean(P["hair_patterns"])
 	for(var/stat in P["skills"])
 		var/list/pair = P["skills"][stat]
 		if(stat in H.stats)

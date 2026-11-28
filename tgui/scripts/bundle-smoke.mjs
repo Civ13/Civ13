@@ -150,8 +150,11 @@ try {
   await update('character_notes.tmpl', notes, 1);
   assert.ok(w.document.body.textContent.includes('You are Fictional ghost'));
   assert.ok(w.document.body.textContent.includes('\u65e5\u672c\u8a9e \ud83d\ude00 &lt;b&gt; <img src=x>'));
-  assert.equal(w.document.querySelectorAll('article strong').length, 3);
-  assert.equal(w.document.querySelectorAll('article br').length, 2);
+  assert.equal(w.document.querySelectorAll('article strong').length, 1);
+  assert.equal(w.document.querySelectorAll('article br').length, 1);
+  assert.equal(w.document.body.textContent.match(/Discoveries/g).length, 1);
+  assert.ok(w.document.body.textContent.includes('Public observation'));
+  assert.ok(!w.document.body.textContent.includes('Read-only: interaction is unavailable.'));
   assert.equal(w.document.querySelectorAll('article button,article a,article input,article img,article script').length, 0);
   await update('character_notes.tmpl', { character: [note('Reopened owner')], sections: [], memory: [note('No memories stored.')], discoveries: [note('No discoveries recorded.')] }, 1);
   assert.ok(!w.document.body.textContent.includes('Guard'));

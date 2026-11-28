@@ -358,16 +358,21 @@
 /obj/item/ship_draught/proc/rail_sheet_menu(mob/living/human/H, datum/rail_plan/D)
 	var/pegged = peg_z && length(peg_set)
 	var/list/options = list("Draw on the sheet", "Peg it out on the ground")
+	var/share = pegged ? peg_share_label(H, peg_set) : null
 	if (pegged)
 		options += "Pull up the pegs and forget the site"
+	if (share)
+		options += share
 	options += list(DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel")
 	var/text = D.summary_text()
 	if (pegged)
 		text += "<br>[rail_pegs_text()]"
 	var/choice = WWinput(H, text, name, "Cancel", options)
-	if (QDELETED(src) || loc != H)
+	if (QDELETED(src) || !in_reach(H))
 		return
-	if (choice == "Draw on the sheet")
+	if (share && choice == share)
+		peg_share_toggle(H, peg_set)
+	else if (choice == "Draw on the sheet")
 		open_rail_designer(H)
 	else if (choice == "Peg it out on the ground")
 		var/datum/rail_plan/now = rail_plan()
@@ -404,10 +409,9 @@
 		var/turf/T = locate(origin_x + x, origin_y - y, z)
 		if (!T)
 			continue
-		var/before = length(build_marker_registry())
 		var/obj/effect/build_marker/M = build_marker_place(T, list("rail=track"), set_id, D.name, note)
 		if (!M)
-			if (before >= BUILD_MARKER_WORLD_MAX)
+			if (build_markers_full(build_marker_set_owner(set_id)))
 				result["full"] = TRUE
 			continue
 		result["pegs"]++
@@ -424,6 +428,8 @@
 	return "It is pegged out: [pegs] peg\s still stand along the line."
 
 /obj/item/ship_draught/proc/rail_peg_menu(mob/living/human/H, datum/rail_plan/D)
+	if (sketch_refused(H))
+		return
 	var/turf/here = get_turf(H)
 	if (!here || loc != H)
 		return
@@ -458,7 +464,7 @@
 		to_chat(H, SPAN_WARNING("The plan does not fit here: it would run off the edge of the land."))
 		return
 	if (!result["pegs"])
-		to_chat(H, SPAN_WARNING(result["full"] ? "There are too many pegs in the ground already." : "Every tile of this line is laid here already."))
+		to_chat(H, SPAN_WARNING(result["full"] ? "You have too many pegs in the ground already: pull up an old plan first." : "Every tile of this line is laid here already."))
 		return
 	peg_set = set_id
 	peg_x = origin_x
@@ -470,7 +476,7 @@
 	if (result["blocked"])
 		lines += SPAN_WARNING("[result["blocked"]] peg\s stand on rock or water.")
 	if (result["full"])
-		lines += SPAN_WARNING("There are too many pegs in the ground already: some tiles got none.")
+		lines += SPAN_WARNING("You have too many pegs in the ground already: some tiles got none. Pull up an old plan first.")
 	to_chat(H, jointext(lines, "<br>"))
 
 #undef RAIL_PLAN_NAME_MAX

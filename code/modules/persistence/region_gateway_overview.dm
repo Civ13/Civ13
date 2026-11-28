@@ -19,10 +19,6 @@
 	var/atlas = overview ? "<strong aria-current='page'>World Overview</strong>" : "<a href='byond://?gateway_tab=overview'>World Overview</a>"
 	return "<div class='gw-tabs'>[characters][atlas]</div>"
 
-/proc/region_gateway_overview_link()
-	var/address = region_gateway_roster_address()
-	return address ? "<a href='byond://[address]?world_overview=1'>World Overview</a> (read-only)" : ""
-
 /proc/region_gateway_atlas_position(id, kind)
 	if(kind == "SURFACE")
 		var/list/land = continent_layout[id]

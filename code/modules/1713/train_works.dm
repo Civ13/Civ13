@@ -88,7 +88,7 @@
 /obj/structure/rail_works/attack_hand(mob/living/human/H)
 	if (busy || !istype(H) || !Adjacent(H))
 		return
-	var/choice = WWinput(H, "It holds [stock_text()]. Use a train sheet on the works to build its train on the track in front of it: the front car is built on the rail tile two tiles out, and the rest of the train behind it along the line. Draw one on a ship's draught with \"Draw a train on the sheet\".", name, "Cancel", list("Draw the train on the track", "Unload stock", "Cancel"))
+	var/choice = WWinput(H, "It holds [stock_text()]. Use a train sheet on the works to build its train on the track in front of it: the front car is built on the rail tile two tiles out, and the rest of the train behind it along the line. Draw one on a design sheet with \"Draw a train on the sheet\".", name, "Cancel", list("Draw the train on the track", "Unload stock", "Cancel"))
 	if (busy || !Adjacent(H))
 		return
 	if (choice == "Unload stock")

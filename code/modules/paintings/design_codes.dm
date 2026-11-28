@@ -68,7 +68,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 		if ("SYMBOL")
 			return "a faction symbol"
 		if ("SHIP")
-			return "a ship's draught"
+			return "a ship sheet"
 		if ("SUB")
 			return "a submarine sheet"
 		if ("CAR")

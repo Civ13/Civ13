@@ -93,7 +93,7 @@ class BuildersPegs(unittest.TestCase):
         self.assertIn('#include "code\\game\\objects\\build_markers.dm"', DME)
         self.assertIn('#include "code\\game\\objects\\house_plan_pegs.dm"', DME)
         self.assertIn('#include "code\\__defines\\build_markers.dm"', DME)
-        for define in ('BUILD_MARKER_WORLD_MAX', 'BUILD_MARKER_SWEEP', 'BUILD_MARKER_BATCH'):
+        for define in ('BUILD_MARKER_PLAYER_MAX', 'BUILD_MARKER_SWEEP', 'BUILD_MARKER_BATCH'):
             self.assertEqual(len(re.findall(r'^#define %s \d+' % define, MARKER_DEFINES, re.M)), 1)
             self.assertNotIn('#define ' + define, MARKERS + PEGS)
 
@@ -116,7 +116,7 @@ class BuildersPegs(unittest.TestCase):
         self.assertIn('. += "roof=[', PEGS)
 
     def test_a_peg_saves_as_text_and_keeps_no_global(self):
-        self.assertIn('map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note"', MARKERS)
+        self.assertIn('map_storage_saved_vars = "icon_state;name;wants;set_id;set_name;note;owner;share_civ"', MARKERS)
         self.assertNotIn('var/global', MARKERS + PEGS)
         for field in ('peg_set', 'peg_x', 'peg_y', 'peg_z'):
             self.assertEqual(len(re.findall(r'^\tvar/%s = ' % field, PEGS, re.M)), 1)

@@ -59,14 +59,14 @@
 	if (!next)
 		return null
 	var/list/stage = stages[next[1]]
-	return "Building the [name] from her draught: [done] of [total_pieces()] pieces fitted. Stage [next[1]] of [stages.len], [stage["name"]]: the next [stage["verb"]] ([next[2]] of [stage["pieces"]]) needs [piece_cost_text(still_needed(done, paid))]."
+	return "Building the [name] from her sheet: [done] of [total_pieces()] pieces fitted. Stage [next[1]] of [stages.len], [stage["name"]]: the next [stage["verb"]] ([next[2]] of [stage["pieces"]]) needs [piece_cost_text(still_needed(done, paid))]."
 
 // The plan for building draught D. The plan keeps D.
 /proc/slipway_draught_plan(datum/ship_draught/D)
 	var/datum/slipway_design/draught/P = new
 	P.name = D.name
 	P.draught = D
-	P.blurb = "[D.hull_tiles()] tiles of hull drawn on a ship's draught"
+	P.blurb = "[D.hull_tiles()] tiles of hull drawn on a ship sheet"
 	var/list/B = D.extent()
 	if (!B)
 		return P
@@ -294,8 +294,8 @@
 			qdel(D)
 		return
 	lay_draught(D)
-	log_game("[key_name(H)] laid out the ship's draught [D.name] ([D.hull_tiles()] tiles) on [src] at [x],[y],[z].")
-	to_chat(H, SPAN_NOTICE("You pin the draught to the post and mark the [D.name] out on the berth. [status_text()] Bring the materials to the post or to any marked tile; more hands build her faster."))
+	log_game("[key_name(H)] laid out the ship sheet [D.name] ([D.hull_tiles()] tiles) on [src] at [x],[y],[z].")
+	to_chat(H, SPAN_NOTICE("You pin the sheet to the post and mark the [D.name] out on the berth. [status_text()] Bring the materials to the post or to any marked tile; more hands build her faster."))
 	qdel(D)
 
 // Builds piece index i of the draught on the berth.
@@ -539,7 +539,7 @@
 	var/obj/structure/hull_tiller/tiller = locate() in helm_at
 	if (!tiller || !(helm_at in hull))
 		var/list/helm_cell = P.draught.cell(text2num(xy[1]), text2num(xy[2]))
-		return "Her helm is gone: set her [helm_cell[2] == "O" ? "steering oar" : "tiller"] back on its floor where the draught shows it."
+		return "Her helm is gone: set her [helm_cell[2] == "O" ? "steering oar" : "tiller"] back on its floor where the sheet shows it."
 	var/k = draught_landing(berth, draught_length(P.draught))
 	if (k < 0)
 		return "There is no open water for her within [draught_length(P.draught) + SLIPWAY_DRAUGHT_RUN] tiles [dir2text(dir)] of the slipway."
@@ -610,7 +610,7 @@
 		F.icon_state = initial(G.icon_state)
 		F.alpha = 110
 		F.name = "marked place for a [initial(G.name)]"
-		F.desc = "The [P.name]'s draught closes this edge of her deck with a [initial(G.name)]. Bring the materials here or to the slipway post."
+		F.desc = "The [P.name]'s sheet closes this edge of her deck with a [initial(G.name)]. Bring the materials here or to the slipway post."
 		return
 	var/obj/O = piece["path"]
 	F.icon = initial(O.icon)
@@ -618,7 +618,7 @@
 	F.dir = draught_dir(C[3])
 	F.alpha = 110
 	F.name = "marked place for a [piece["name"]]"
-	F.desc = "The [P.name]'s draught puts a [piece["name"]] here. Bring the materials here or to the slipway post."
+	F.desc = "The [P.name]'s sheet puts a [piece["name"]] here. Bring the materials here or to the slipway post."
 
 /obj/structure/slipway/proc/draught_frames()
 	var/datum/slipway_design/draught/P = draught_plan()

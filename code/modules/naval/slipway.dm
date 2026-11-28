@@ -357,7 +357,7 @@ var/global/list/slipway_designs = null
 				options -= label
 	var/text = status_text()
 	if (!D)
-		var/list/lines = list(text, "The berth runs [dir2text(dir)] from the post; turn it with a wrench before a keel is laid. Use a ship's draught on the post to build a ship of your own design.")
+		var/list/lines = list(text, "The berth runs [dir2text(dir)] from the post; turn it with a wrench before a keel is laid. Use a ship sheet on the post to build a ship of your own design.")
 		for (var/name in slipway_design_list())
 			var/datum/slipway_design/S = slipway_design_list()[name]
 			lines += "A [S.name] is [S.blurb]. She takes [S.total_pieces()] pieces: [piece_cost_text(S.total_cost())] in all."
@@ -393,7 +393,7 @@ var/global/list/slipway_designs = null
 		else
 			to_chat(H, SPAN_WARNING(result))
 	else if (action == "abandon")
-		if (WWinput(H, draught_code ? "Give up building the [D.name]? Her draught comes off the post; what is built stays where it stands, and what was paid towards the next piece is put back by the post." : "Break up the [D.name]? Everything fitted so far is taken apart and its materials stacked by the post.", name, "No", list("Yes", "No")) != "Yes" || busy || !Adjacent(H))
+		if (WWinput(H, draught_code ? "Give up building the [D.name]? Her sheet comes off the post; what is built stays where it stands, and what was paid towards the next piece is put back by the post." : "Break up the [D.name]? Everything fitted so far is taken apart and its materials stacked by the post.", name, "No", list("Yes", "No")) != "Yes" || busy || !Adjacent(H))
 			return
 		log_game("[key_name(H)] abandoned a [D.name] ([pieces_done] pieces) at [x],[y],[z].")
 		var/list/back = abandon()

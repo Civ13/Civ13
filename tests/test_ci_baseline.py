@@ -1268,7 +1268,17 @@ class BaselinePolicyTests(unittest.TestCase):
         # including water-treatment consumers and the cutting-board threshold.
         for shared in ('code/modules/reagents/Chemistry-Holder.dm', 'code/__defines/chemistry.dm'):
             self.assertEqual(self.selected([shared]), set(ci.SUITES))
-        self.assertEqual(ci.SUITES['furniture_joinery']['files'], ('tests/furniture_joinery/test_grille_construction.py', 'tests/furniture_joinery/test_table_climb.py', 'tests/furniture_joinery/test_contract.py', 'tests/furniture_joinery/test_wooden_shelf.py', 'tests/furniture_joinery/test_bedroll.py', 'tests/furniture_joinery/test_bedroll_occupancy.py', 'tests/furniture_joinery/test_document_drawers.py', 'tests/furniture_joinery/test_sofa_materials.py', 'tests/furniture_joinery/test_canopy.py', 'tests/furniture_joinery/test_cutting_board.py', 'tests/furniture_joinery/test_barrel_ingredients.py', 'tests/furniture_joinery/test_glass_extraction.py', 'tests/furniture_joinery/test_glass_cotton.py'))
+        for source in ('code/modules/1713/modular_furniture.dm',
+                       'code/modules/1713/furniture_upholstery.dm',
+                       'code/modules/1713/furniture_fabric_dye.dm',
+                       'icons/obj/furniture_upholstery.dmi'):
+            plan = self.selected([source])
+            self.assertIn('furniture_joinery', plan)
+            self.assertNotEqual(plan, set(ci.SUITES), source)
+        registered = set(ci.SUITES['furniture_joinery']['files'])
+        expected = {path.relative_to(ROOT).as_posix()
+                    for path in (ROOT / 'tests/furniture_joinery').glob('test_*.py')}
+        self.assertTrue(expected.issubset(registered), sorted(expected - registered))
         for path in ('code/game/objects/items/stacks/stack.dm', 'scripts/build-crafting-atlas.py',
                      'config/crafting/material_recipes_global.txt'):
             self.assertEqual(self.selected([path]), set(ci.SUITES))
@@ -1561,13 +1571,15 @@ class BaselinePolicyTests(unittest.TestCase):
                      'code/game/mob/living/carbon/human/say.dm',
                      'code/game/mob/living/carbon/human/whisper.dm',
                      'tests/dictionary_era/prepare.py', 'tests/dictionary_era/probe.dm',
-                     'tests/dictionary_era/corpus.json', 'code/__defines/_rust_g.dm'):
+                     'tests/dictionary_era/corpus.json'):
             with self.subTest(path=path):
                 self.assertEqual(self.selected([path]),
                                  {'policy', 'bootstrap', 'progress', 'movement_save_inventory', 'dismantle_refunds', 'dictionary'})
                 self.assertEqual(ci.impact([path])['fallback_reasons'], [])
         registered = ci.SUITES['dictionary']['files']
         self.assertFalse(any(path.endswith(('probe.dm', 'prepare.py')) for path in registered))
+        self.assertEqual(self.selected(['code/__defines/_rust_g.dm']),
+                         {'policy', 'bootstrap', 'progress', 'movement_save_inventory', 'dismantle_refunds', 'dictionary', 'rust_g_pin'})
 
     def test_unknown_dependencies_and_failed_comparisons_are_visible_and_bounded(self):
         for paths, comparison in ((['requirements.txt'], 'available'),
@@ -1768,6 +1780,73 @@ class BaselinePolicyTests(unittest.TestCase):
 
 
 
+class SelectionPolicyReuseTests(unittest.TestCase):
+    counts = dict(status='passed', tests=12, errors=0, failures=0, skipped=0)
+
+    def publish(self, directory, plan, *, status=0, before='', after=''):
+        output = Path(directory) / 'counts.json'
+        receipt = Path(directory) / 'policy-receipt.json'
+        ci.write_json(output, self.counts)
+        with patch.dict(os.environ, {'GITHUB_RUN_ID': plan['run_id'], 'GITHUB_RUN_ATTEMPT': plan['run_attempt']}),              patch.object(ci, 'revision', return_value=plan['head']),              patch.object(ci, 'git', side_effect=[before, after]),              patch.object(ci, 'run_unit', return_value=status) as run:
+            result = ci.publish_policy_counts(plan['head'], output, receipt)
+            run.assert_called_once_with('policy', output)
+        return result, receipt
+
+    def test_reuse_preserves_policy_row_and_does_not_rerun_suite(self):
+        plan, _, _, _ = fixtures()
+        with tempfile.TemporaryDirectory() as directory:
+            code, receipt = self.publish(directory, plan)
+            self.assertEqual(code, 0)
+            out = Path(directory) / 'baseline'
+            selection = {'policy': plan['baseline']['suites']['policy']}
+            with patch.object(ci, 'baseline_partition', return_value=selection),                  patch.object(ci, 'revision', return_value=plan['head']),                  patch.object(ci.subprocess, 'check_output', return_value=b''),                  patch.object(ci.subprocess, 'run', side_effect=AssertionError('Policy executed twice')),                  patch.dict(os.environ, {'GITHUB_RUN_ATTEMPT': '2'}):
+                self.assertEqual(ci.execute(plan, out, 1, receipt), 0)
+            row = json.loads((out / 'baseline.json').read_text())['suites']['policy']
+            self.assertEqual(row['evidence'], 'verified-selection-policy')
+            self.assertEqual(row['producer_attempt'], '1')
+            self.assertEqual(row['counts'], self.counts)
+            self.assertEqual(ci.baseline_row_errors({'policy': row}, selection), [])
+
+    def test_reject_wrong_source_attempt_suite_or_incomplete_counts(self):
+        plan, _, _, _ = fixtures()
+        with tempfile.TemporaryDirectory() as directory:
+            _, receipt = self.publish(directory, plan)
+            good = json.loads(receipt.read_text())
+            for field, value in (('head', 'c' * 40), ('run_id', '456'), ('run_attempt', '2'),
+                                 ('files', []), ('kind', 'baseline'), ('schema_version', True)):
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'provenance'):
+                    ci.write_json(receipt, dict(good, **{field: value}))
+                    ci.load_policy_counts(receipt, plan)
+            for field, value in (('status', 'failed'), ('failures', 1), ('errors', 1),
+                                 ('skipped', 1), ('tests', 0), ('tests', True)):
+                with self.subTest(count=field), self.assertRaisesRegex(ValueError, 'complete passing'):
+                    ci.write_json(receipt, dict(good, counts=dict(good['counts'], **{field: value})))
+                    ci.load_policy_counts(receipt, plan)
+            receipt.unlink()
+            with self.assertRaises(FileNotFoundError):
+                ci.load_policy_counts(receipt, plan)
+
+    def test_producer_does_not_publish_failed_or_source_mutating_execution(self):
+        plan, _, _, _ = fixtures()
+        with tempfile.TemporaryDirectory() as directory:
+            self.publish(directory, plan)
+            code, receipt = self.publish(directory, plan, status=1)
+            self.assertEqual(code, 1)
+            self.assertFalse(receipt.exists())
+            with self.assertRaisesRegex(ValueError, 'exact clean'):
+                self.publish(directory, plan, after='scripts/ci_baseline.py')
+            self.assertFalse(receipt.exists())
+
+    def test_workflows_wire_reuse_in_both_routes(self):
+        for workflow in ('test.yml', 'ci-baseline-shard.yml'):
+            source = (ROOT / '.github/workflows' / workflow).read_text()
+            command = next(line for line in source.splitlines() if 'ci_baseline.py run --selection' in line)
+            self.assertIn('--policy-receipt .ci/selection/policy-receipt.json', command)
+        source = (ROOT / '.github/workflows/ci-selection.yml').read_text()
+        self.assertIn('--suite policy --head "$CI_HEAD"', source)
+        self.assertIn('--policy-receipt .ci/selection/policy-receipt.json', source)
+
+
 class BaselineShardTests(unittest.TestCase):
     def test_partition_preserves_every_suite_and_selection(self):
         for paths in (('README.md',), ('scripts/ci_baseline.py',)):
@@ -1782,6 +1861,19 @@ class BaselineShardTests(unittest.TestCase):
         for invalid in (-1, 3, True, '0'):
             with self.assertRaisesRegex(ValueError, 'Invalid baseline shard'):
                 ci.baseline_partition(plan, invalid)
+
+    def test_selected_slow_suites_do_not_share_a_shard_when_one_is_free(self):
+        # These three all landed on shard zero in the old sorted round-robin.
+        suites = {name: {'selected': name in ('a', 'd', 'g')} for name in 'abcdefg'}
+        weights = {'a': 40, 'd': 30, 'g': 20, 'b': 100}
+        with patch.object(ci, 'BASELINE_WEIGHTS', weights):
+            first = {'baseline': {'suites': suites}}
+            reversed_plan = {'baseline': {'suites': dict(reversed(list(suites.items())))}}
+            for index, heavy in enumerate(('a', 'd', 'g')):
+                shard = ci.baseline_partition(first, index)
+                self.assertEqual([name for name, row in shard.items() if row['selected']], [heavy])
+                self.assertEqual(shard, ci.baseline_partition(reversed_plan, index))
+            self.assertEqual(ci.baseline_partition(first), suites)
 
     def test_join_passes_with_reused_shards_and_rejects_incomplete_or_mismatched_evidence(self):
         plan, full, compiler, jobs = fixtures(('scripts/ci_baseline.py',))

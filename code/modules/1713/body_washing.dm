@@ -293,6 +293,8 @@ var/global/list/wash_zone_order = list("head", "chest", "groin", "l_arm", "r_arm
 
 /obj/item/weapon/reagent_containers/glass/attack(mob/living/M, mob/living/user, target_zone)
 	if (!washes_on_click(M, user))
+		if (rinses_wound_on_click(M, user)) // spirits on a wound (first_line_care.dm)
+			return rinse_wound_with(M, user)
 		return ..()
 	return wash_with(M, user)
 

@@ -827,20 +827,41 @@ class AtlasPRComparisonTests(unittest.TestCase):
             head=g('rev-parse','HEAD')
             self.assertEqual(f['selection'].changed_atlas_tests(base,head,'pull_request'),[])
 
-    def test_shallow_requires_one_exact_tip_fetch_and_preserves_head(self):
+    def test_recent_shallow_pr_proves_ancestry_without_deep_fetch(self):
         with atlas_graph() as f:
             g=f['run'];g('checkout','-q','base');base=f['commit']('base.txt','base\n')
             g('checkout','-q','pr');head=f['commit']('pr.txt','PR\n')
+            expected=refs.atlas_pr_comparison(base,head)
             clone=f['directory']/'shallow';g('clone','-q','--depth=1','--branch','pr',f['root'].as_uri(),str(clone))
             with self.assertRaises(refs.MissingHistory):refs.atlas_pr_comparison(base,head,cwd=clone)
             with patch.object(refs,'git',wraps=refs.git) as commands:
                 proof=refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
             fetches=[c for c in commands.call_args_list if 'fetch' in c.args]
             self.assertEqual(len(fetches),1)
-            self.assertEqual(fetches[0].args,('--no-replace-objects','fetch','--no-tags','--depth=2049','origin',base,head))
-            self.assertEqual(proof['ancestor'],f['fork']);self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
+            self.assertEqual(fetches[0].args,('--no-replace-objects','fetch','--no-tags','--depth=32','origin',base,head))
+            self.assertEqual(proof,expected);self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
 
-    def test_incomplete_bounded_fetch_fails_without_second_attempt(self):
+    def test_shallow_older_pr_deepens_and_returns_the_same_proof(self):
+        with atlas_graph() as f:
+            g=f['run'];g('checkout','-q','base')
+            for i in range(refs.INITIAL_ATLAS_DEPTH+2):
+                base=f['commit']('base.txt',str(i))
+            g('checkout','-q','pr');head=f['commit']('pr.txt','PR\n')
+            expected=refs.atlas_pr_comparison(base,head)
+            clone=f['directory']/'shallow';g('clone','-q','--depth=1','--branch','pr',f['root'].as_uri(),str(clone))
+            with patch.object(refs,'git',wraps=refs.git) as commands:
+                proof=refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
+            fetches=[c for c in commands.call_args_list if 'fetch' in c.args]
+            self.assertEqual([c.args for c in fetches],[
+                ('--no-replace-objects','fetch','--no-tags','--depth=32','origin',base,head),
+                ('--no-replace-objects','fetch','--no-tags','--depth=2049','origin',base,head),
+            ])
+            self.assertGreater(fetches[0].kwargs['timeout'],fetches[1].kwargs['timeout'])
+            self.assertLessEqual(fetches[0].kwargs['timeout'],90)
+            self.assertEqual(proof,expected)
+            self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
+
+    def test_incomplete_bounded_fetch_fails_without_exceeding_depth_limit(self):
         with atlas_graph() as f:
             g=f['run'];g('checkout','-q','base')
             for i in range(4):base=f['commit']('base.txt',str(i))
@@ -859,7 +880,10 @@ class AtlasPRComparisonTests(unittest.TestCase):
             first=g('commit-tree',g('rev-parse',left+'^{tree}'),'-p',left,'-p',right,'-m','cross one')
             second=g('commit-tree',g('rev-parse',right+'^{tree}'),'-p',right,'-p',left,'-m','cross two')
             g('reset','--hard',second)
-            with self.assertRaisesRegex(ValueError,'unique'):refs.atlas_pr_comparison(first,second)
+            with patch.object(refs,'git',wraps=refs.git) as commands:
+                with self.assertRaisesRegex(ValueError,'unique'):
+                    refs.atlas_pr_comparison(first,second,fetch=True)
+            self.assertFalse(any('fetch' in c.args for c in commands.call_args_list))
             empty=g('hash-object','-t','tree','--stdin',input='')
             orphan=g('commit-tree',empty,'-m','unrelated');g('reset','--hard',orphan)
             with self.assertRaisesRegex(ValueError,'unrelated'):refs.atlas_pr_comparison(first,orphan)

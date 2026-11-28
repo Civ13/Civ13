@@ -87,8 +87,10 @@ changes reversed to no net difference do not select a suite. The reviewed Atlas
 path allowlist and added/modified-only filter are unchanged, including deletion
 exclusion. Other selectors keep their original event base/head comparisons.
 
-The shallow selection checkout makes at most one additional exact-SHA fetch of
-both event tips, with depth 2049 and a 90-second timeout. Preparation matches
+When local history cannot prove the merge base, the shallow selection checkout
+fetches both exact event SHAs to depth 32. Only if the history is still incomplete
+does it retry at depth 2049. Both attempts share a 90-second fetch budget;
+invalid evidence or a failed fetch stops selection. Preparation matches
 actual selector eligibility: legacy callers with `build_prefix=false` retain
 all PR bases/actions, while build-prefix callers retain only supported ordinary
 PR scopes. Push/manual events do not take this Atlas-only preparation path. It verifies one merge base and at most 2048 commits above its proven
@@ -205,13 +207,14 @@ runners execute the registered group when one member introduces coverage.
 
 `scripts/ci_baseline.py` owns the exact unittest file allowlist, impact mapping,
 30-second per-suite deadline, execution counts and receipt validation. Selector
-policy tests run unconditionally in the reusable selector and again as part of
-the baseline. On the public Civ13/Civ13 repository, three standard
-`ubuntu-latest` jobs run disjoint slices of the sorted registry, including
-each slice's explicit skip records. The `baseline` job checks and joins their
-exact attempt receipts before the unchanged required aggregate checks the
-full registry. Other copies of the repository keep the serial baseline. No
-wildcard discovery admits future test files automatically.
+policy tests run unconditionally in the reusable selector. The hosted offline
+baseline reuses their verified same-run result. On the public Civ13/Civ13
+repository, three standard `ubuntu-latest` jobs run disjoint groups of suites
+balanced by estimated time, including explicit skip records. The `baseline`
+job checks and joins their exact attempt receipts before the unchanged
+required aggregate checks the full registry. Other copies of the repository
+keep the serial baseline. No wildcard discovery admits future test files
+automatically.
 
 | ID | Reviewed files/effects | Admission |
 |---|---|---|
@@ -298,6 +301,24 @@ and counts into one compressed archive, retaining the same evidence with less
 artifact metadata overhead. Each shard is independently bound
 to the selected head/base, run, selection digest and its producer's attempt.
 Missing, failed, duplicate, or dirty shard evidence cannot yield a pass.
+
+Shard ownership is recomputed from the same exact selection by each worker and
+the join. The longest estimated selected suites go first, each to the lightest
+shard. Unselected suites still emit skip receipts; they have no estimated
+execution cost. This changes scheduling only, not suite selection or evidence.
+
+`BASELINE_WEIGHTS` in `scripts/ci_baseline.py` contains reviewed median timings
+in tenths of a second from Actions runs
+[46157723503](https://github.com/Civ13/Civ13/actions/runs/46157723503),
+[46165035130](https://github.com/Civ13/Civ13/actions/runs/46165035130),
+[46165934095](https://github.com/Civ13/Civ13/actions/runs/46165934095),
+and [46166183090](https://github.com/Civ13/Civ13/actions/runs/46166183090).
+To refresh, use `duration_seconds` for passing suites in several joined
+`baseline.json` receipts, and round the median to the nearest tenth. Suites
+with no measurement or a median below one second use the light default;
+the hosted policy suite also uses that default because it reuses counts.
+CI does not download timing history to make scheduling decisions.
+
 The selector, baseline, shards and aggregate use depth-one exact-head checkouts and
 fetch only the exact event comparison commit when needed. The ping and research
 historical negative controls use checked-in, hash-verified source fixtures, so
@@ -413,6 +434,15 @@ retention are unchanged. Installed trees, test outputs and verdicts are not cach
 Changing this workflow still automatically selects its existing native PR job;
 this optimization does not authorize a new native run.
 
+
+### Reusing the selection policy verdict
+
+Selection still runs the full policy suite before publishing a usable plan.
+The hosted serial baseline and the shard that owns policy reuse those counts
+only from the successful selection job's own artifact. The verdict binds the
+exact clean head, workflow run and producing attempt, and policy test files.
+Missing, incomplete or mismatched evidence fails CI; it is not treated as a
+skip. A standalone baseline invocation without this receipt still runs policy.
 
 ### Native save/load constructor sweep
 

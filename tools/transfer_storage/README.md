@@ -319,7 +319,7 @@ python3 tests/transfer_storage/pilot/run.py --byond-bin ~/byond-516.1688/byond/b
     --rust-g librust_g.so --seconds 120 --seed 7
 ```
 
-On Linux it needs the i686 `librust_g.so` from rust-g 3.0.0 (SHA-256 checked).
+On Linux it needs the i686 `librust_g.so` from rust-g 7.1.0 (SHA-256 checked).
 On Windows it uses the repository's `rust_g.dll`. The "Transfer storage"
 workflow runs it when dispatched by hand. `--workdir` keeps the run directory.
 

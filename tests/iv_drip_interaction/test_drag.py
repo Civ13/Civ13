@@ -52,7 +52,8 @@ class IVDragTests(unittest.TestCase):
         old = source_adapter.FIELDS
         try:
             source_adapter.FIELDS += ('attached', 'update_icon', 'can_reach_patient', 'beaker',
-                                      'CanMouseDrop', 'Adjacent', 'mode', 'is_at_floor_level')
+                                      'CanMouseDrop', 'Adjacent', 'mode', 'is_at_floor_level',
+                                      'set_attached_patient')
             terrain = (ROOT / 'code/modules/visibility/los_terrain.dm').read_text()
             for name in ('los_up_tree', 'los_on_vehicle_deck'):
                 env[name] = source_adapter.project(terrain, '/proc/' + name, 'M', env)
@@ -65,6 +66,10 @@ class IVDragTests(unittest.TestCase):
             )
             self.reach = source_adapter.project(source, '/obj/structure/iv_drip/proc/can_reach_patient',
                                                 'src, patient', env, method=True)
+            self.set_patient = source_adapter.project(
+                source, '/obj/structure/iv_drip/proc/set_attached_patient',
+                'src, patient', env, method=True,
+            )
             drag = '/obj/structure/iv_drip/MouseDrop'
             drag_source = source_adapter.extract(source, drag).replace('\t..()\n', '\tparent_drop()\n')
             self.drag = source_adapter.project(
@@ -103,7 +108,9 @@ class IVDragTests(unittest.TestCase):
 
     def make_drip(self, attached=None):
         drip = SimpleNamespace(attached=attached, z=1, loc=self.floor, beaker=object(), mode=True,
-                               update_icon=lambda: None)
+                               icon_patients=[])
+        drip.update_icon = lambda: drip.icon_patients.append(drip.attached)
+        drip.set_attached_patient = lambda patient: self.set_patient(drip, patient)
         drip.is_at_floor_level = lambda person: self.at_floor_level(drip, person)
         drip.can_reach_patient = lambda patient: self.reach(drip, patient)
         drip.Adjacent = lambda other: (
@@ -151,6 +158,7 @@ class IVDragTests(unittest.TestCase):
         self.patient.distance = 1
         self.drag(drip, self.patient, None, None)
         self.assertIs(drip.attached, self.patient)
+        self.assertEqual(drip.icon_patients, [None, self.patient])
 
     def test_adjacent_floor_is_out_of_reach_when_attaching(self):
         drip = self.make_drip()
@@ -196,6 +204,7 @@ class IVDragTests(unittest.TestCase):
         self.process(drip)
         self.assertIsNone(drip.attached)
         self.assertEqual(self.transfers, [self.patient])
+        self.assertEqual(drip.icon_patients, [None])
 
     def test_border_between_drip_and_patient_prevents_attachment(self):
         # The operator can touch each endpoint from the side of the window.

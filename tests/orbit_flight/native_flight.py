@@ -17,7 +17,7 @@ back to the office. See flight.dm for the exact checks.
     python3 tests/orbit_flight/native_flight.py --byond-bin ~/byond-516.1688/byond/bin \\
         --rust-g librust_g.so --output /fresh/dir
 
-Linux needs the i686 librust_g.so of rust-g 3.0.0 (its SHA-256 is checked, as
+Linux needs the i686 librust_g.so of rust-g 7.1.0 (its SHA-256 is checked, as
 tests/transfer_storage/pilot/run.py does). Nothing here downloads anything or
 touches a server or save outside the output folder. Generated sources are
 removed afterwards.
@@ -50,7 +50,7 @@ WORLDS = {
     'gaia': {'name': 'Gaia', 'kind': 'SURFACE', 'map': 'maps\\nomads\\nomads_gaia.dmm'},
     'orbit': {'name': 'Low Orbit', 'kind': 'ORBIT', 'map': 'maps\\space\\orbit.dmm'},
 }
-RUST_G_SHA256 = {'librust_g.so': 'b92f18e19667148628b3f45dbdf58765eab18daa14d1d28db8dfe83211165b45'}
+RUST_G_SHA256 = {'librust_g.so': 'af4bd8796db635c0684976b73f68dfe3252e0b7e2bc336d516cba1e19bf4ce5b'}
 RUNTIME = re.compile(r'runtime error: (.*)\nproc name: (.*)\n\s*source file: ([^,\n]+),(\d+)')
 REQUIRED = {
     'gaia': ('bridge_reconciled', 'peer_up', 'pad_and_office', 'plan_taken', 'station_ready', 'launched', 'crew_home'),
@@ -103,14 +103,14 @@ def runtime_errors(folder):
 def check_rust_g(path):
     expected = RUST_G_SHA256.get(path.name)
     if expected and hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        raise SystemExit('%s is not the pinned rust-g 3.0.0 build' % path)
+        raise SystemExit('%s is not the pinned rust-g 7.1.0 build' % path)
     return path
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', type=Path, required=True)
-    parser.add_argument('--rust-g', type=Path, required=True, help='rust-g 3.0.0 librust_g.so')
+    parser.add_argument('--rust-g', type=Path, required=True, help='rust-g 7.1.0 librust_g.so')
     parser.add_argument('--output', type=Path, required=True, help='fresh evidence directory')
     parser.add_argument('--deadline', type=int, default=2400, help='seconds both worlds may run')
     args = parser.parse_args()
