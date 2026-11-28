@@ -120,10 +120,33 @@
 		var/savefile/V = new(copy)
 		V["v"] << shown.appearance
 		del(V)
+	// The reads above already cached the stream's value files, which may hold
+	// this same appearance: at most one new entry.
+	var/cached_before = S.decoded_values ? S.decoded_values.len : 0
 	var/first = S.decode_value_file("value_a.sav")
 	var/second = S.decode_value_file("value_b.sav")
-	if(!S.decoded_values || S.decoded_values.len != 1 || first != second || !same(shown.appearance, second)) mismatches += "value file decode reuse"
+	if(!S.decoded_values || S.decoded_values.len > cached_before + 1 || first != second || !same(shown.appearance, second)) mismatches += "value file decode reuse"
 	if(fexists("value_a.sav") || fexists("value_b.sav")) mismatches += "value files kept"
+	// An icon-less text overlay saved in BYOND's inline mutable_appearance form
+	// (copied from a Gaia level save). Reading it natively leaves its text one
+	// reference short; run_native.py fails on the "Bad ref" that follows. The
+	// overlay's text must not appear as a literal anywhere in this world: a
+	// compiled string is never freed, which would hide the fault.
+	fcopy("inline_text_overlay.sav", "value_c.sav")
+	var/text_overlay = S.decode_value_file("value_c.sav")
+	if(istype(text_overlay, /datum) || md5(text_overlay:icon_state) != "817491bc777731f0f0c6e485f28e4d86" || text_overlay:plane != -32767 || text_overlay:icon) mismatches += "inline text overlay"
+	var/obj/holder = new
+	holder.overlays += text_overlay
+	var/savefile/again = new("value_d.sav")
+	again["v"] << holder.overlays[1]
+	result["inline_text_overlay_resaved"] = again.ExportText("v")
+	del(again)
+	var/resaved = S.decode_value_file("value_d.sav")
+	if(istype(resaved, /datum) || md5(resaved:icon_state) != "817491bc777731f0f0c6e485f28e4d86") mismatches += "inline text overlay resaved"
+	resaved = null
+	text_overlay = null
+	holder.overlays.Cut()
+	del(holder)
 	// Closing the stream deletes the kept value-file templates.
 	if(S.value_tokens || flist("savestream_template_").len) mismatches += "templates kept"
 	S.close()
