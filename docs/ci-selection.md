@@ -205,13 +205,14 @@ runners execute the registered group when one member introduces coverage.
 
 `scripts/ci_baseline.py` owns the exact unittest file allowlist, impact mapping,
 30-second per-suite deadline, execution counts and receipt validation. Selector
-policy tests run unconditionally in the reusable selector and again as part of
-the baseline. On the public Civ13/Civ13 repository, three standard
-`ubuntu-latest` jobs run disjoint slices of the sorted registry, including
-each slice's explicit skip records. The `baseline` job checks and joins their
-exact attempt receipts before the unchanged required aggregate checks the
-full registry. Other copies of the repository keep the serial baseline. No
-wildcard discovery admits future test files automatically.
+policy tests run unconditionally in the reusable selector. The hosted offline
+baseline reuses their verified same-run result. On the public Civ13/Civ13
+repository, three standard `ubuntu-latest` jobs run disjoint groups of suites
+balanced by estimated time, including explicit skip records. The `baseline`
+job checks and joins their exact attempt receipts before the unchanged
+required aggregate checks the full registry. Other copies of the repository
+keep the serial baseline. No wildcard discovery admits future test files
+automatically.
 
 | ID | Reviewed files/effects | Admission |
 |---|---|---|
