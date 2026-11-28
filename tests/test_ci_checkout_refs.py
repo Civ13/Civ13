@@ -779,7 +779,7 @@ class AtlasPRComparisonTests(unittest.TestCase):
             head=g('rev-parse','HEAD')
             self.assertEqual(f['selection'].changed_atlas_tests(base,head,'pull_request'),[])
 
-    def test_shallow_requires_one_exact_tip_fetch_and_preserves_head(self):
+    def test_recent_pr_requires_only_one_shallow_exact_tip_fetch_and_preserves_head(self):
         with atlas_graph() as f:
             g=f['run'];g('checkout','-q','base');base=f['commit']('base.txt','base\n')
             g('checkout','-q','pr');head=f['commit']('pr.txt','PR\n')
@@ -789,10 +789,10 @@ class AtlasPRComparisonTests(unittest.TestCase):
                 proof=refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
             fetches=[c for c in commands.call_args_list if 'fetch' in c.args]
             self.assertEqual(len(fetches),1)
-            self.assertEqual(fetches[0].args,('--no-replace-objects','fetch','--no-tags','--depth=2049','origin',base,head))
+            self.assertEqual(fetches[0].args,('--no-replace-objects','fetch','--no-tags','--depth=64','origin',base,head))
             self.assertEqual(proof['ancestor'],f['fork']);self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
 
-    def test_incomplete_bounded_fetch_fails_without_second_attempt(self):
+    def test_incomplete_full_depth_fails_without_another_attempt(self):
         with atlas_graph() as f:
             g=f['run'];g('checkout','-q','base')
             for i in range(4):base=f['commit']('base.txt',str(i))
@@ -803,6 +803,53 @@ class AtlasPRComparisonTests(unittest.TestCase):
                 with self.assertRaises(refs.MissingHistory):refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
             self.assertEqual(sum('fetch' in c.args for c in commands.call_args_list),1)
             self.assertEqual(g('rev-parse','HEAD',cwd=clone),head)
+
+    def test_stale_branch_uses_full_depth_and_produces_the_same_proof(self):
+        with atlas_graph() as f:
+            git = f['run']
+            git('checkout','-q','base')
+            for i in range(4):
+                base = f['commit']('base.txt', str(i))
+            git('checkout','-q','pr')
+            for i in range(4):
+                head = f['commit']('pr.txt', str(i))
+            reference = refs.atlas_pr_comparison(base, head, cwd=f['root'])
+            clone = f['directory'] / 'shallow'
+            git('clone','-q','--depth=1','--branch','pr',f['root'].as_uri(),str(clone))
+            with patch.object(refs,'ATLAS_SHALLOW_DEPTH',2), patch.object(refs,'git',wraps=refs.git) as commands:
+                actual = refs.atlas_pr_comparison(base, head, fetch=True, cwd=clone)
+            self.assertEqual(actual, reference)
+            self.assertEqual(git('rev-parse','HEAD',cwd=clone),head)
+            fetches=[c for c in commands.call_args_list if 'fetch' in c.args]
+            self.assertEqual([c.args[3:] for c in fetches], [('--depth=2','origin',base,head), ('--depth=2049','origin',base,head)])
+            self.assertLess(fetches[1].kwargs['timeout'], 90)
+
+    def test_shallow_timeout_uses_only_remaining_budget_or_refuses(self):
+        real_git = refs.git
+        for elapsed in (15, 90):
+            with self.subTest(elapsed=elapsed), atlas_graph() as f:
+                g=f['run'];g('checkout','-q','base');base=f['commit']('base.txt','base')
+                g('checkout','-q','pr');head=f['commit']('pr.txt','head')
+                clone=f['directory']/'shallow'
+                g('clone','-q','--depth=1','--branch','pr',f['root'].as_uri(),str(clone))
+                now = 100
+                timeouts = []
+                def invoke(*args, **kwargs):
+                    nonlocal now
+                    if 'fetch' in args:
+                        timeouts.append(kwargs['timeout'])
+                        if '--depth=64' in args:
+                            now += elapsed
+                            raise subprocess.TimeoutExpired(args, kwargs['timeout'])
+                    return real_git(*args, **kwargs)
+                with patch.object(refs,'git',side_effect=invoke), patch.object(refs.time,'monotonic',side_effect=lambda: now):
+                    if elapsed == 90:
+                        with self.assertRaisesRegex(RuntimeError,'time budget'):
+                            refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
+                    else:
+                        proof=refs.atlas_pr_comparison(base,head,fetch=True,cwd=clone)
+                        self.assertEqual(proof['ancestor'],f['fork'])
+                self.assertEqual(timeouts,[15] if elapsed == 90 else [15,75])
 
     def test_criss_cross_ambiguity_and_unrelated_roots_fail(self):
         with atlas_graph() as f:

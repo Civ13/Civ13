@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 SHA = re.compile(r'^[0-9a-f]{40}$')
 
@@ -169,6 +170,9 @@ def new_branch_comparison(head, payload, *, fetch=False, cwd=None):
 
 
 MAX_ATLAS_COMMITS = 2048
+ATLAS_SHALLOW_DEPTH = 64
+ATLAS_SHALLOW_TIMEOUT = 15
+ATLAS_FETCH_BUDGET = 90
 
 
 def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
@@ -180,7 +184,13 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
     """
     if any(not isinstance(value, str) or not SHA.fullmatch(value) or value == ZERO for value in (base, head)):
         raise ValueError('Atlas PR comparison requires exact nonzero base and head SHAs')
+    deadline = None
     def run(*args, check=True, timeout=15):
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError('Atlas ancestry exceeded its fetch and proof time budget')
+            timeout = min(timeout, remaining)
         result = git('--no-replace-objects', *args, check=check, cwd=cwd, timeout=timeout)
         if len(result.stdout.encode('utf-8')) > 1024*1024:
             raise ValueError('Atlas ancestry output bound exceeded')
@@ -241,9 +251,30 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
     except MissingHistory:
         if not fetch:
             raise
-    # One exact-SHA bounded fetch, no moving branch names or first-parent guess.
-    run('fetch', '--no-tags', '--depth='+str(MAX_ATLAS_COMMITS+1), 'origin', base, head, timeout=90)
-    return derive()
+    # Start shallow, but accept only the original immutable ancestry proof.
+    # Reserve most of the single budget for older or more diverged branches.
+    start = time.monotonic()
+    deadline = start + ATLAS_FETCH_BUDGET
+    full_depth = MAX_ATLAS_COMMITS + 1
+    if ATLAS_SHALLOW_DEPTH < full_depth:
+        try:
+            run('fetch', '--no-tags', f'--depth={ATLAS_SHALLOW_DEPTH}', 'origin', base, head,
+                timeout=ATLAS_SHALLOW_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            print('Shallow Atlas fetch timed out; trying the full depth within the remaining budget.', file=sys.stderr)
+        else:
+            try:
+                proof = derive()
+            except MissingHistory:
+                print('Shallow Atlas history did not prove ancestry; fetching the full depth.', file=sys.stderr)
+            else:
+                print(f'Atlas ancestry proved at depth {ATLAS_SHALLOW_DEPTH} in {time.monotonic() - start:.1f}s.', file=sys.stderr)
+                return proof
+    run('fetch', '--no-tags', f'--depth={full_depth}', 'origin', base, head,
+        timeout=ATLAS_FETCH_BUDGET)
+    proof = derive()
+    print(f'Atlas ancestry proved at depth {full_depth} in {time.monotonic() - start:.1f}s.', file=sys.stderr)
+    return proof
 
 
 def prepare(head, base, event, payload=None, *, atlas_ancestry=False):

@@ -87,8 +87,10 @@ changes reversed to no net difference do not select a suite. The reviewed Atlas
 path allowlist and added/modified-only filter are unchanged, including deletion
 exclusion. Other selectors keep their original event base/head comparisons.
 
-The shallow selection checkout makes at most one additional exact-SHA fetch of
-both event tips, with depth 2049 and a 90-second timeout. Preparation matches
+If local history cannot prove ancestry, selection first fetches both exact event
+tips at depth 64, with up to 15 seconds for that fetch. If history is still
+incomplete or the shallow fetch times out, selection falls back to depth 2049.
+Both fetches and their proof checks share the same 90-second budget. Preparation matches
 actual selector eligibility: legacy callers with `build_prefix=false` retain
 all PR bases/actions, while build-prefix callers retain only supported ordinary
 PR scopes. Push/manual events do not take this Atlas-only preparation path. It verifies one merge base and at most 2048 commits above its proven
@@ -97,8 +99,7 @@ unrelated histories, criss-cross ambiguity or changed checkout identity fail
 selection. Replacement objects are disabled for this Atlas proof/diff and
 legacy grafts are rejected. Fetch depth is a commit-history limit, not a bound
 on transferred object count or bytes. The 1 MiB stdout/metadata check occurs
-after subprocess capture; it is not a hard capture-memory limit. Existing fetch,
-step and outer-job timeouts remain the hard time limits. No moving base branch or first-parent approximation
+after subprocess capture; it is not a hard capture-memory limit. The step and outer-job timeouts remain in force. No moving base branch or first-parent approximation
 is used. If proof exceeds these limits, update the PR branch from its base;
 if its own history still exceeds the range, shorten or split the PR before
 retrying. The selection receipt retains its original `base`, `requested_base`
