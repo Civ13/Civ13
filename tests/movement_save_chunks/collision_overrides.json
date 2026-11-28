@@ -263,12 +263,12 @@
         {
           "owner": "",
           "declaration": "/obj/structure/railing/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
-          "sha256_body": "487742072e754fb97ac485a87d74cf2c0a9918c5aae90cd8cb2aea581cd1b3bb"
+          "sha256_body": "8e5ebfa032c51766724d5d59c42a1fe38de8e38cbf40414bf9a75df27c862553"
         },
         {
           "owner": "",
           "declaration": "/obj/structure/railing/CheckExit(atom/movable/O as mob|obj, target as turf, exit_direction = null)",
-          "sha256_body": "f4b1db687f60cb91cdaef8a91b0682007a6c0915dde2ab71129c78a4bd55eae3"
+          "sha256_body": "d6601b7dc2b4cc61d650442a0adb74d737fb5d05524459e670316f4328dc917b"
         }
       ]
     },
