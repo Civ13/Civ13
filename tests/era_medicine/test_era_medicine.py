@@ -1,4 +1,4 @@
-"""Offline checks for era medicine phase 1 (docs/era-medicine.md)."""
+"""Offline checks for era medicine phases 1 and 2 (docs/era-medicine.md)."""
 import json
 import pathlib
 import re
@@ -121,6 +121,60 @@ class Lab(unittest.TestCase):
         report = block(DM, "/proc/blood_lab_report(")
         self.assertIn('B.data["trace_chem"]', report)
         self.assertIn("medicine_is_poison(R)", report)
+
+
+FIRST_LINE = read("code/modules/medicine/first_line_care.dm")
+
+
+class FirstLine(unittest.TestCase):
+    def test_handbook_gives_first_aid_for_injuries(self):
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn("treatment_first_aid_lines(user, first_aid)", attack)
+        ids = {a["id"] for a in MATRIX["ailments"]}
+        for found in re.findall(r'first_aid \|= "(\w+)"', attack):
+            self.assertIn(found, ids)
+        for needed in ("bleeding", "fracture", "burns", "blood_loss", "breathing", "limb_loss", "organ_damage"):
+            self.assertIn(f'first_aid |= "{needed}"', attack)
+        lines = block(FIRST_LINE, "/proc/treatment_first_aid_lines(")
+        self.assertIn('A["first_aid"]', lines)
+        self.assertIn("treatment_supplied_names(user, A)", lines)
+        names = block(FIRST_LINE, "/proc/treatment_supplied_names(")
+        self.assertIn('R["kind"] != "found" && medicine_can_supply(user, R["node"])', names)
+
+    def test_matrix_lists_washing_and_bone_setting(self):
+        R = MATRIX["remedies"]
+        self.assertIsNone(R["wound_washing"]["node"])
+        self.assertEqual(R["spirits_rinse"]["node"], "field_surgery")
+        self.assertEqual(R["bone_setting"]["node"], "field_surgery")
+        infection = next(a for a in MATRIX["ailments"] if a["id"] == "wound_infection")
+        self.assertIn("wound_washing", [p[0] for p in infection["remedies"]])
+        fracture = next(a for a in MATRIX["ailments"] if a["id"] == "fracture")
+        self.assertIn("bone_setting", [p[0] for p in fracture["remedies"]])
+
+    def test_spirits_rinse_is_gated_and_hooked(self):
+        click = block(FIRST_LINE, "/obj/item/weapon/reagent_containers/proc/rinses_wound_on_click(")
+        self.assertIn('medicine_can_supply(user, "field_surgery")', click)
+        self.assertIn("user.a_intent != I_HELP", click)
+        rinse = block(FIRST_LINE, "/obj/item/weapon/reagent_containers/proc/rinse_wound_with(")
+        self.assertLess(rinse.index("do_after("), rinse.index("reagents.remove_reagent(id, WOUND_RINSE_ALCOHOL)"))
+        self.assertLess(rinse.index("reagents.remove_reagent(id, WOUND_RINSE_ALCOHOL)"), rinse.index("M.rinse_wounds(E, TRUE)"))
+        wash = read("code/modules/1713/body_washing.dm")
+        glass = block(wash, "/obj/item/weapon/reagent_containers/glass/attack(")
+        self.assertLess(glass.index("washes_on_click(M, user)"), glass.index("rinses_wound_on_click(M, user)"))
+        drinks = read("code/modules/reagents/reagent_containers/food/drinks.dm")
+        self.assertIn("if (rinses_wound_on_click(M, user))", drinks)
+
+    def test_bone_setting_once_per_break(self):
+        setter = block(FIRST_LINE, "/obj/item/stack/medical/splint/proc/try_set_bone(")
+        self.assertIn('medicine_can_supply(user, "field_surgery")', setter)
+        self.assertIn("affecting.bone_set = TRUE", setter)
+        self.assertIn("(FRACTURE_HEAL_TICKS - affecting.fracture_heal_ticks) / 2", setter)
+        self.assertLess(setter.index("kneel_wait("), setter.index("affecting.bone_set = TRUE"))
+        organ = read("code/modules/organs/organ_external.dm")
+        self.assertIn("fracture_heal_ticks = 0\n\tbone_set = FALSE", block(organ, "/obj/item/organ/external/proc/fracture()"))
+        self.assertIn("bone_set = FALSE", block(organ, "/obj/item/organ/external/proc/mend_fracture()"))
+        splint = read("code/game/objects/items/stacks/medical.dm")
+        self.assertIn("if (try_set_bone(H, affecting, user))", splint)
 
 
 class Docs(unittest.TestCase):

@@ -30,6 +30,8 @@
 		// Help intent on any part but the mouth washes it (body_washing.dm).
 		if (washes_on_click(M, user))
 			return wash_with(M, user)
+		if (rinses_wound_on_click(M, user)) // spirits on a wound (first_line_care.dm)
+			return rinse_wound_with(M, user)
 		if (istype(M) && standard_feed_mob(user, M))
 			return TRUE
 		return FALSE

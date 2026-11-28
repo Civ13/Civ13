@@ -329,6 +329,8 @@ var/global/list/splintable_organs = list("chest", "head", "groin", "l_arm", "r_a
 			to_chat(user, SPAN_WARNING("You can't apply a splint there!"))
 			return
 		else if (affecting.status & ORGAN_SPLINTED)
+			if (try_set_bone(H, affecting, user)) // bone setting (first_line_care.dm)
+				return
 			to_chat(user,  SPAN_WARNING("[M]'s [limb] is already splinted!"))
 			return
 		else if (!(affecting.status & ORGAN_BROKEN) && !affecting.is_dislocated())
