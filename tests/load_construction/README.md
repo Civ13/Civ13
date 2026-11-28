@@ -37,7 +37,10 @@ layouts, dispatch **CI** with `load_construction_benchmark` enabled, a full
 comparison-base SHA, and the candidate branch. This runs all three layouts on
 one standard hosted runner and retains timings and coverage evidence. Each
 compiled type must complete exactly once per layout, with the same known
-failures and drift; the three serial defect controls still run.
+failures and drift; the three serial defect controls still run. To recheck only
+one layout and its controls, dispatch with `load_construction_control_shards`
+set to its daemon count instead. Before making a layout the ordinary PR default,
+all three controls must detect their injected defect in that layout too.
 
 Progress lines in the evidence `runtime.log` (one every 200 types) narrow a
 stall down. Use `--range START STOP` to bisect it.

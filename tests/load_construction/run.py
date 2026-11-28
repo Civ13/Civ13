@@ -218,8 +218,10 @@ def main():
     args = parser.parse_args()
     if args.range and not (1 <= args.range[0] < args.range[1]):
         parser.error('--range needs positive one-based START and larger STOP')
-    if (args.shards > 1 or args.benchmark_layouts) and (args.range or args.negative_control):
-        parser.error('parallel layouts are incompatible with --range and --negative-control')
+    if args.shards > 1 and args.range:
+        parser.error('--shards is incompatible with --range')
+    if args.benchmark_layouts and (args.shards > 1 or args.range or args.negative_control):
+        parser.error('--benchmark-layouts is incompatible with --range, --shards and --negative-control')
     if args.timeout < 1:
         parser.error('--timeout must be positive')
     root = HERE.parents[1]
