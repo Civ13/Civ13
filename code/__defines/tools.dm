@@ -21,8 +21,8 @@
 #define WORK_CHOP "chop"
 #define WORK_TILL "till"
 #define WORK_SHIFT "shift" // moving loose earth: piles, backfill, filling roads
-// Bounds on a worker's total wait multiplier against the base wait.
+/// Bounds on a worker's total wait multiplier against the base wait.
 #define WORK_MIN_MULT 0.25
 #define WORK_MAX_MULT 3
-// Wait to fell a tree for an average worker with an iron hatchet (30 x 1.7).
+/// Wait to fell a tree for an average worker with an iron hatchet (30 x 1.7).
 #define CHOP_TREE_TIME 51

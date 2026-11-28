@@ -6,4 +6,4 @@
 #define PAINT_MAX_SIDE 128
 
 // Paintings per world (paintings.dm)
-#define PAINTING_REGION_CAP 300 // finished wall paintings per world; small ones count a quarter
+#define PAINTING_REGION_CAP 300 /// finished wall paintings per world; small ones count a quarter

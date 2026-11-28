@@ -25,38 +25,38 @@
 	var/count = TRUE
 	var/failsafe = 100		//how many checks before the failsafe triggers and the helper stops waiting
 
-//Opens a thread counter
+///Opens a thread counter
 /datum/spawn_sync/proc/open()
 	count++
 
-//Closes a thread counter
+///Closes a thread counter
 /datum/spawn_sync/proc/close()
 	count--
 
-//Finalizes the spawn sync by removing the original starting count
+///Finalizes the spawn sync by removing the original starting count
 /datum/spawn_sync/proc/finalize()
 	close()
 
-//Resets the counter if you want to utilize the same datum multiple times
-// Optional: pass the number of checks you want for the failsafe
+///Resets the counter if you want to utilize the same datum multiple times
+/// Optional: pass the number of checks you want for the failsafe
 /datum/spawn_sync/proc/reset(var/safety = 100)
 	count = TRUE
 	failsafe = safety
 
-//Check if all threads have returned
-// Returns FALSE if not all threads have completed
-// Returns TRUE if all threads have completed
+///Check if all threads have returned
+/// Returns FALSE if not all threads have completed
+/// Returns TRUE if all threads have completed
 /datum/spawn_sync/proc/check()
 	safety_check()
 	return count > 0 ? TRUE : FALSE
 
-//Failsafe in case something breaks horribly
+///Failsafe in case something breaks horribly
 /datum/spawn_sync/proc/safety_check()
 	failsafe--
 	if (failsafe < 1)
 		count = FALSE
 
-//Set failsafe check count in case you need more time for the workers to return
+///Set failsafe check count in case you need more time for the workers to return
 /datum/spawn_sync/proc/set_failsafe(var/safety)
 	failsafe = safety
 

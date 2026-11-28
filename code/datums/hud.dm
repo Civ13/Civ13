@@ -7,9 +7,9 @@
 	var/list/HUDfrippery
 	var/list/HUDoverlays
 	var/list/ConteinerData
-	// TRUE: every "loc" names its own screen edge (WEST/CENTER/EAST, SOUTH/NORTH) and
-	// is used as written. FALSE: locs are tiles on the 15x15 design grid and
-	// hud_layout.dm works out which edge each one follows.
+	/// TRUE: every "loc" names its own screen edge (WEST/CENTER/EAST, SOUTH/NORTH) and
+	/// is used as written. FALSE: locs are tiles on the 15x15 design grid and
+	/// hud_layout.dm works out which edge each one follows.
 	var/anchored_layout = FALSE
 	// "need:<name>" or "inv:<slot>" -> the screen_loc that tile takes instead on
 	// a view at least two tiles wider than HUD_DESIGN_VIEW. A loc here names its
@@ -180,9 +180,9 @@
 
 
 
-// Everything about your own character in one block at the bottom centre,
-// actions in the bottom right corner, clothing in the bottom left.
-// Icons are built from 1713Style by tools/hud-skin/build_console_style.py.
+/// Everything about your own character in one block at the bottom centre,
+/// actions in the bottom right corner, clothing in the bottom left.
+/// Icons are built from 1713Style by tools/hud-skin/build_console_style.py.
 /datum/hud/human/consolestyle
 	name = "ConsoleStyle"
 	icon = 'icons/mob/screen/ConsoleStyle.dmi'

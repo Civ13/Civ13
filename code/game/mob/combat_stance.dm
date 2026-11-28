@@ -37,11 +37,11 @@ var/global/list/combat_stance_blurbs = list(
 	COMBAT_STANCE_GUARDED = "You will keep your guard and answer the limb that strikes you.",
 	COMBAT_STANCE_RESTRAIN = "You will go for the weapon arm; with grab intent each click on them takes the next step of an arrest.")
 
-// Zones an automatic pick may choose; eyes stay a deliberate aim.
+/// Zones an automatic pick may choose; eyes stay a deliberate aim.
 var/global/list/combat_auto_zones = list("head", "mouth", "chest", "groin",
 	"l_arm", "r_arm", "l_hand", "r_hand", "l_leg", "r_leg", "l_foot", "r_foot")
 
-// What a landed hit on each zone is worth before armour.
+/// What a landed hit on each zone is worth before armour.
 var/global/list/combat_zone_payoff = list("head" = 1.3, "mouth" = 0.9, "chest" = 1, "groin" = 0.9,
 	"l_arm" = 0.7, "r_arm" = 0.7, "l_hand" = 0.4, "r_hand" = 0.4,
 	"l_leg" = 0.75, "r_leg" = 0.75, "l_foot" = 0.35, "r_foot" = 0.35)
@@ -80,7 +80,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 /mob/proc/combat_stance_active()
 	return combat_stance && combat_stance != COMBAT_STANCE_MANUAL
 
-// Records an attack this mob just received, so it can be read back.
+/// Records an attack this mob just received, so it can be read back.
 /mob/proc/note_struck_by(mob/attacker, zone, limb)
 	if (!attacker || attacker == src)
 		return
@@ -89,7 +89,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	last_struck_by = "\ref[attacker]"
 	last_struck_time = world.time
 
-// The limb an attacker throws a hand attack with: the active hand's arm.
+/// The limb an attacker throws a hand attack with: the active hand's arm.
 /mob/proc/attacking_arm()
 	return hand ? "l_arm" : "r_arm"
 
@@ -107,7 +107,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	combat_stance_reason(target, zone, weapon, kind)
 	return zone
 
-// Weighted pick. A higher read skill sharpens the weights toward the best zone.
+/// Weighted pick. A higher read skill sharpens the weights toward the best zone.
 /proc/pick_combat_zone(list/scores, read_skill)
 	var/sharpness = 1 + 2 * read_skill
 	var/total = 0
@@ -125,8 +125,8 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 			return zone
 	return weights[weights.len]
 
-// How well this attacker reads a fight: dexterity and weapon skill, tilted by
-// the strength/dexterity contest against the target (physical_contest.dm).
+/// How well this attacker reads a fight: dexterity and weapon skill, tilted by
+/// the strength/dexterity contest against the target (physical_contest.dm).
 /mob/proc/combat_read_skill(mob/living/target, obj/item/weapon)
 	return 1
 
@@ -139,8 +139,8 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	skill *= physical_contest_ratio(src, target, 0, 1)
 	return clamp(skill, 0.25, 3)
 
-// Scores every zone the attack can reach: hit chance x damage that gets past
-// armour x what the zone is worth x stance weight x openings read on the target.
+/// Scores every zone the attack can reach: hit chance x damage that gets past
+/// armour x what the zone is worth x stance weight x openings read on the target.
 /mob/proc/combat_zone_scores(mob/living/human/target, obj/item/weapon, kind)
 	if (!istype(target))
 		return null
@@ -203,7 +203,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 		if (score > 0)
 			.[zone] = score
 
-// The hand holding something that can be knocked away, preferring the active one.
+/// The hand holding something that can be knocked away, preferring the active one.
 /proc/combat_weapon_hand(mob/living/human/target)
 	var/list/order = target.hand ? list("l_hand", "r_hand") : list("r_hand", "l_hand")
 	for (var/hand_zone in order)
@@ -254,8 +254,8 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 			return 0.3
 	return 1
 
-// Openings read on the target: where their last attack on you went, what they
-// are reaching with, and which side a shield covers.
+/// Openings read on the target: where their last attack on you went, what they
+/// are reaching with, and which side a shield covers.
 /mob/proc/combat_opening(zone, mob/living/human/target, read)
 	. = 1
 	if (read)
@@ -275,7 +275,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 		if (istype(I, /obj/item/weapon/shield) && (zone == hand_zone || zone == combat_hand_arm(hand_zone)))
 			. *= 0.5
 
-// Occasional short reason, at most every 5 seconds, so players learn the matchups.
+/// Occasional short reason, at most every 5 seconds, so players learn the matchups.
 /mob/proc/combat_stance_reason(mob/living/human/target, zone, obj/item/weapon, kind)
 	if (!client || world.time - combat_reason_time < 50 || !prob(35))
 		return
@@ -293,7 +293,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 		combat_reason_time = world.time
 		to_chat(src, SPAN_NOTICE(msg))
 
-// Shows an automatic pick on the zone doll for a moment.
+/// Shows an automatic pick on the zone doll for a moment.
 /mob/proc/flash_combat_zone(zone)
 	if (!client || !HUDneed)
 		return
@@ -312,7 +312,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 		var/obj/screen/doll = HUDneed["damage zone"]
 		doll.update_icon()
 
-// The doll overlay for an automatic pick, drawn over the normal selection.
+/// The doll overlay for an automatic pick, drawn over the normal selection.
 /proc/combat_doll_flash_image(icon/doll_icon, zone)
 	var/image/flash = image(doll_icon, "[zone]")
 	flash.color = "#ffb000"
@@ -332,7 +332,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	update_combat_stance_button()
 	return TRUE
 
-// Choosing a zone on the doll or by hotkey takes manual control again.
+/// Choosing a zone on the doll or by hotkey takes manual control again.
 /mob/proc/combat_stance_doll_clicked()
 	if (combat_stance_active())
 		set_combat_stance(COMBAT_STANCE_MANUAL)
@@ -345,7 +345,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 		if (B)
 			B.update_icon()
 
-// A stance takes over from the random toggle: aim where the doll was before.
+/// A stance takes over from the random toggle: aim where the doll was before.
 /mob/proc/leave_random_zone()
 	var/obj/screen/zone_sel_random/B = HUDneed ? HUDneed["random damage zone"] : null
 	targeted_organ = istype(B) && B.previous_s ? B.previous_s : "chest"
@@ -365,7 +365,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 		return
 	set_combat_stance(options[choice])
 
-// One line for examine: a stance others can read and counter.
+/// One line for examine: a stance others can read and counter.
 /mob/living/human/proc/combat_stance_examine_line(datum/gender/T)
 	switch (combat_stance)
 		if (COMBAT_STANCE_MEASURED)

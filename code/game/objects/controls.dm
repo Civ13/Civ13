@@ -175,15 +175,15 @@
 	density = FALSE
 	open = TRUE
 
-// Only the old arched iron gate and its pre-opened map preset use these states.
-// Other gate families have distinct controllers and animations.
+/// Only the old arched iron gate and its pre-opened map preset use these states.
+/// Other gate families have distinct controllers and animations.
 /obj/structure/gate/proc/is_iron_grid_gate()
 	return type == /obj/structure/gate || type == /obj/structure/gate/open
 
 /obj/structure/gate
 	var/tmp/iron_grid_moving = FALSE
 
-// Use one transition for both mechanical and older gate controls.
+/// Use one transition for both mechanical and older gate controls.
 /obj/structure/gate/proc/set_iron_grid_open(raise)
 	if (!is_iron_grid_gate() || iron_grid_moving || open == raise)
 		return FALSE

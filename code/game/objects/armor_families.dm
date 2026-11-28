@@ -9,7 +9,7 @@
 // Pieces without a family keep reading their armor list (hit_kinds.dm).
 
 #define ARMOR_FAMILY_CAP 95
-#define ARMOR_GRADE_CAP 90 // a stock grade never lifts a value past this
+#define ARMOR_GRADE_CAP 90 /// a stock grade never lifts a value past this
 
 var/global/list/armor_family_multipliers = list(
 	ARMOR_FAMILY_PADDED = list(HIT_CUT = 1.0, HIT_PIERCE = 0.7, HIT_BLUNT = 1.3, "arrow" = 1.0),
@@ -20,15 +20,15 @@ var/global/list/armor_family_multipliers = list(
 
 /obj/item/clothing/var/armor_family = null
 /obj/item/clothing/var/armor_tier = 0
-// Graded stock (steel_grades.dm): blows by one factor, arrows by another.
+/// Graded stock (steel_grades.dm): blows by one factor, arrows by another.
 /obj/item/clothing/var/armor_blow_grade = 1
 /obj/item/clothing/var/armor_arrow_grade = 1
-// An under-layer worn beneath other armor only cushions: it keeps its blunt
-// value and half its arrow value, and gives nothing against cuts or thrusts.
+/// An under-layer worn beneath other armor only cushions: it keeps its blunt
+/// value and half its arrow value, and gives nothing against cuts or thrusts.
 /obj/item/clothing/var/armor_underlayer = FALSE
 
-// The family value for one kind of hit, or null when the piece has no family
-// or the family does not set that kind.
+/// The family value for one kind of hit, or null when the piece has no family
+/// or the family does not set that kind.
 /obj/item/clothing/proc/armor_family_value(type)
 	if (!armor_family || armor_tier <= 0)
 		return null
@@ -49,14 +49,14 @@ var/global/list/armor_family_multipliers = list(
 		value = max(value, min(ARMOR_GRADE_CAP, round(value * grade, 1)))
 	return value
 
-// The protection this piece gives against one kind of hit.
+/// The protection this piece gives against one kind of hit.
 /obj/item/clothing/proc/armor_value(type)
 	var/value = armor_family_value(type)
 	if (!isnull(value))
 		return value
 	return armor_rating(armor, type)
 
-// The tier a forged piece takes from the metal it was forged from.
+/// The tier a forged piece takes from the metal it was forged from.
 /proc/armor_tier_for_stock(obj/item/stack/material/stock)
 	if (istype(stock, /obj/item/stack/material/steel))
 		return ARMOR_TIER_STEEL
@@ -78,12 +78,12 @@ var/global/list/armor_family_multipliers = list(
 /obj/item/clothing/suit/armor/ancient/linen
 	armor_family = ARMOR_FAMILY_PADDED
 	armor_tier = ARMOR_TIER_HIDE
-// Worn under armor on the uniform: cushions only.
+/// Worn under armor on the uniform: cushions only.
 /obj/item/clothing/accessory/armor/padded_jack
 	armor_family = ARMOR_FAMILY_PADDED
 	armor_tier = ARMOR_TIER_HIDE
 	armor_underlayer = TRUE
-// Mail worn on the uniform's armor slot protects as mail.
+/// Mail worn on the uniform's armor slot protects as mail.
 /obj/item/clothing/accessory/armor/chainmail
 	armor_family = ARMOR_FAMILY_MAIL
 	armor_tier = ARMOR_TIER_IRON
@@ -99,7 +99,7 @@ var/global/list/armor_family_multipliers = list(
 	armor_family = ARMOR_FAMILY_LEATHER
 	armor_tier = ARMOR_TIER_LACED
 
-// Lamellar and scale
+/// Lamellar and scale
 /obj/item/clothing/suit/armor/samurai
 	armor_family = ARMOR_FAMILY_LAMELLAR
 	armor_tier = ARMOR_TIER_LACED
@@ -200,7 +200,7 @@ var/global/list/armor_family_multipliers = list(
 	armor_family = ARMOR_FAMILY_LAMELLAR
 	armor_tier = ARMOR_TIER_IRON
 
-// Plate, with the mail, padded and lamellar pieces under plate base types.
+/// Plate, with the mail, padded and lamellar pieces under plate base types.
 /obj/item/clothing/head/helmet/samurai/lord
 	armor_family = ARMOR_FAMILY_PLATE
 	armor_tier = ARMOR_TIER_STEEL
@@ -319,9 +319,9 @@ var/global/list/armor_family_multipliers = list(
 	armor_family = ARMOR_FAMILY_PLATE
 	armor_tier = ARMOR_TIER_IRON
 
-// Weapon roles: how hard a hit wears the armor that takes it. Hatchets
-// bite deep; other edged and pointed hits wear a little; a blow wears
-// ARMOR_BLUNT_WEAR times as much, so maces and clubs beat armor down.
+/// Weapon roles: how hard a hit wears the armor that takes it. Hatchets
+/// bite deep; other edged and pointed hits wear a little; a blow wears
+/// ARMOR_BLUNT_WEAR times as much, so maces and clubs beat armor down.
 /proc/armor_hit_wear(obj/item/source, kind)
 	if (!source)
 		return 0
@@ -334,9 +334,9 @@ var/global/list/armor_family_multipliers = list(
 		wear *= ARMOR_BLUNT_WEAR
 	return wear
 
-// A thrust slips between rings and lames: mail and lamellar on the struck
-// part give a pierce hit ARMOR_GAP_PENETRATION extra penetration, unless
-// plate also covers it.
+/// A thrust slips between rings and lames: mail and lamellar on the struck
+/// part give a pierce hit ARMOR_GAP_PENETRATION extra penetration, unless
+/// plate also covers it.
 /mob/living/human/armor_gap_penetration(def_zone, attack_flag)
 	if (attack_flag != HIT_PIERCE || !def_zone)
 		return 0
@@ -356,7 +356,7 @@ var/global/list/armor_family_multipliers = list(
 				gaps = TRUE
 	return gaps ? ARMOR_GAP_PENETRATION : 0
 
-// Tell both sides when a thrust got through the gaps in mail or lamellar.
+/// Tell both sides when a thrust got through the gaps in mail or lamellar.
 /mob/living/human/proc/armor_gap_message(obj/item/I, mob/living/user, blocked, hit_zone)
 	if (blocked >= 2 || !I || I.get_hit_kind() != HIT_PIERCE || !armor_gap_penetration(hit_zone, HIT_PIERCE))
 		return FALSE
@@ -365,7 +365,7 @@ var/global/list/armor_family_multipliers = list(
 		to_chat(user, "<span class='notice'>Your thrust finds a gap in [src]'s armor.</span>")
 	return TRUE
 
-// A blow that armor fully stops still bruises the body under it.
+/// A blow that armor fully stops still bruises the body under it.
 /mob/living/human/proc/armor_bruise(obj/item/I, effective_force, blocked, hit_zone)
 	if (blocked < 2 || !I || !(effective_force > 0) || I.damtype != BRUTE || I.get_hit_kind() != HIT_BLUNT)
 		return FALSE
@@ -376,8 +376,8 @@ var/global/list/armor_family_multipliers = list(
 	to_chat(src, "<span class='warning'>The blow bruises your [affecting.name] through your armor.</span>")
 	return TRUE
 
-// Examine says what a family piece is good and bad against, and what it is
-// made of, so players can choose armor without reading numbers.
+/// Examine says what a family piece is good and bad against, and what it is
+/// made of, so players can choose armor without reading numbers.
 /obj/item/clothing/examine(mob/user)
 	..(user)
 	var/strengths = armor_family_strengths()

@@ -38,8 +38,8 @@
 /obj/item/weapon/grab/proc/hand_hold_intact()
 	return hand_partner && !QDELETED(hand_partner) && !hand_partner.released && hand_partner.held_by(affecting)
 
-// Turns a fresh passive grab on an empty hand into holding hands. FALSE leaves
-// it an ordinary grab (full hand, unusable hand, asleep, restrained or lying).
+/// Turns a fresh passive grab on an empty hand into holding hands. FALSE leaves
+/// it an ordinary grab (full hand, unusable hand, asleep, restrained or lying).
 /obj/item/weapon/grab/proc/try_hand_hold()
 	if (hand_partner || state != GRAB_PASSIVE)
 		return FALSE
@@ -69,7 +69,7 @@
 	name = "[H]'s hand"
 	return TRUE
 
-// Reinforcing a hand hold: passive becomes a firm grip, and goes no further.
+/// Reinforcing a hand hold: passive becomes a firm grip, and goes no further.
 /obj/item/weapon/grab/proc/hand_hold_tighten()
 	if (state >= GRAB_AGGRESSIVE)
 		to_chat(assailant, SPAN_NOTICE("You're already gripping [affecting]'s hand as firmly as you can."))
@@ -86,7 +86,7 @@
 	adjust_position()
 	return TRUE
 
-// The grab is ending (dropped, resisted, out of reach): let the other hand go too.
+/// The grab is ending (dropped, resisted, out of reach): let the other hand go too.
 /obj/item/weapon/grab/proc/hand_hold_release()
 	var/obj/item/hand_hold/P = hand_partner
 	hand_partner = null
@@ -108,7 +108,7 @@
 			return G.assailant
 	return null
 
-// The held person's half of a hand hold.
+/// The held person's half of a hand hold.
 /obj/item/hand_hold
 	name = "hand"
 	desc = "You're holding someone's hand. Drop it to let go. If they grip it firmly, you'll have to resist to pull free."
@@ -126,14 +126,14 @@
 /obj/item/hand_hold/proc/firm()
 	return !released && grab && !QDELETED(grab) && grab.state >= GRAB_AGGRESSIVE
 
-// A firm grip can't be shaken off by dropping it while awake; passing out lets go.
+/// A firm grip can't be shaken off by dropping it while awake; passing out lets go.
 /obj/item/hand_hold/nodrop_special_check()
 	return firm() && holder && holder.stat == CONSCIOUS
 
 /obj/item/hand_hold/nothrow_special_check()
 	return TRUE
 
-// Dropping a firmly held hand is a resist attempt instead.
+/// Dropping a firmly held hand is a resist attempt instead.
 /obj/item/hand_hold/player_drop_refused(mob/user)
 	if (!firm())
 		return FALSE
@@ -157,7 +157,7 @@
 	..()
 	release(TRUE)
 
-// Ends the hold from this side. by_holder: the held person let go themselves.
+/// Ends the hold from this side. by_holder: the held person let go themselves.
 /obj/item/hand_hold/proc/release(by_holder)
 	if (released)
 		return
@@ -183,7 +183,7 @@
 	grab = null
 	return ..()
 
-// Items can refuse a drop the player asked for (Q, the drop button) and do
-// something else instead. Automatic drops still use nodrop_special_check().
+/// Items can refuse a drop the player asked for (Q, the drop button) and do
+/// something else instead. Automatic drops still use nodrop_special_check().
 /obj/item/proc/player_drop_refused(mob/user)
 	return FALSE

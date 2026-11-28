@@ -10,14 +10,14 @@
 
 GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|<\]{2,})"))
 
-//datum may be null, but it does need to be a typed var
+///datum may be null, but it does need to be a typed var
 #define NAMEOF(datum, X) (#X || ##datum.##X)
 
-// get rid of vars causing warnings or just do nothing
+/// get rid of vars causing warnings or just do nothing
 /proc/pass(arg1, arg2, arg3, arg4, arg5)
 	return TRUE
 
-//Inverts the colour of an HTML string
+///Inverts the colour of an HTML string
 /proc/invertHTML(HTMLstring)
 
 	if (!( istext(HTMLstring) ))
@@ -41,17 +41,17 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 		textr = text("0[]", textb)
 	return text("#[][][]", textr, textg, textb)
 
-//Returns the middle-most value
+///Returns the middle-most value
 /proc/dd_range(var/low, var/high, var/num)
 	return max(low,min(high,num))
 
-//Returns whether or not A is the middle most value
+///Returns whether or not A is the middle most value
 /proc/InRange(var/A, var/lower, var/upper)
 	if (A < lower) return FALSE
 	if (A > upper) return FALSE
 	return TRUE
 
-//gives us the stack trace from CRASH() without ending the current proc.
+///gives us the stack trace from CRASH() without ending the current proc.
 /proc/stack_trace(msg)
 	CRASH(msg)
 
@@ -102,7 +102,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 		return TRUE	// it's a real, air blocking door
 	return FALSE
 
-//Ultra-Fast Bresenham Line-Drawing Algorithm
+///Ultra-Fast Bresenham Line-Drawing Algorithm
 /proc/getline(atom/M,atom/N, var/exclude_m_turf = FALSE)
 	var/px=M.x		//starting x
 	var/py=M.y
@@ -138,7 +138,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 			line+=locate(px,py,M.z)
 	return line
 
-//Bresenham's algorithm. This one deals efficiently with all 8 octants.
+///Bresenham's algorithm. This one deals efficiently with all 8 octants.
 /proc/getline2(atom/from_atom, atom/to_atom, include_from_atom = TRUE)
 	if(!from_atom || !to_atom) return 0
 	var/list/turf/turfs = list()
@@ -214,7 +214,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 #undef LOCATE_COORDS
 
-//Returns whether or not a player is a guest using their ckey as an input
+///Returns whether or not a player is a guest using their ckey as an input
 /proc/IsGuestKey(key)
 	if (findtext(key, "Guest-", TRUE, 7) != TRUE) //was findtextEx
 		return FALSE
@@ -229,8 +229,8 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 		if (ch < 48 || ch > 57)
 			return FALSE
 	return TRUE
-//This will update a mob's name, real_name, mind.name, data_core records, pda and id
-//Calling this proc without an oldname will only update the mob and skip updating the pda, id and records ~Carn
+///This will update a mob's name, real_name, mind.name, data_core records, pda and id
+///Calling this proc without an oldname will only update the mob and skip updating the pda, id and records ~Carn
 /mob/proc/fully_replace_character_name(var/oldname,var/newname)
 	if (!newname)	return FALSE
 	real_name = newname
@@ -284,8 +284,8 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 
 
-// returns the turf located at the map edge in the specified direction relative to A
-// used for mass driver
+/// returns the turf located at the map edge in the specified direction relative to A
+/// used for mass driver
 /proc/get_edge_target_turf(var/atom/A, var/direction)
 
 	var/turf/target = locate(A.x, A.y, A.z)
@@ -306,11 +306,11 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 	return target
 
-//Makes sure MIDDLE is between LOW and HIGH. If not, it adjusts it. Returns the adjusted value. Lower bound takes priority.
+///Makes sure MIDDLE is between LOW and HIGH. If not, it adjusts it. Returns the adjusted value. Lower bound takes priority.
 /proc/between(var/low, var/middle, var/high)
 	return max(min(middle, high), low)
 
-//Will return the contents of an atom recursively to a depth of 'searchDepth'
+///Will return the contents of an atom recursively to a depth of 'searchDepth'
 /atom/proc/GetAllContents(searchDepth = 5)
 	var/list/toReturn = list()
 
@@ -375,7 +375,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 	else return get_step(ref, base_dir)
 
-//Returns: all the areas in the world
+///Returns: all the areas in the world
 /proc/return_areas()
 #ifdef CIV13_ZONE_PERSISTENCE
 	require_persistence_area_registry()
@@ -385,12 +385,12 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 		areas += A
 	return areas
 
-//Returns: all the areas in the world, sorted.
+///Returns: all the areas in the world, sorted.
 /proc/return_sorted_areas()
 	return sortAtom(return_areas())
 
-//Takes: Area type as text string or as typepath OR an instance of the area.
-//Returns: A list of all atoms	(objs, turfs, mobs) in areas of that type of that type in the world.
+///Takes: Area type as text string or as typepath OR an instance of the area.
+///Returns: A list of all atoms	(objs, turfs, mobs) in areas of that type of that type in the world.
 /proc/get_area_all_atoms(var/areatype)
 #ifdef CIV13_ZONE_PERSISTENCE
 	require_persistence_area_registry()
@@ -414,7 +414,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 	var/z_pos = null
 
 
-//chances are TRUE:value. anyprob(1) will always return true
+///chances are TRUE:value. anyprob(1) will always return true
 proc/anyprob(value)
 	return (rand(1,value)==value)
 
@@ -481,21 +481,21 @@ proc/is_hot(obj/item/W as obj)
 		else
 			return FALSE
 
-//Whether or not the given item counts as cutting with an edge in terms of removing limbs
+///Whether or not the given item counts as cutting with an edge in terms of removing limbs
 /proc/has_edge(obj/O as obj)
 	if (!O) return 0
 	if (O.edge) return 1
 	return 0
 
 
-//Whether or not the given item counts as sharp in terms of dealing damage
+///Whether or not the given item counts as sharp in terms of dealing damage
 /proc/is_sharp(obj/O as obj)
 	if (!O) return FALSE
 	if (O.sharp) return TRUE
 	if (O.edge) return TRUE
 	return FALSE
 
-//Returns TRUE if the given item is capable of popping things like balloons, inflatable barriers, or cutting police tape.
+///Returns TRUE if the given item is capable of popping things like balloons, inflatable barriers, or cutting police tape.
 /proc/can_puncture(obj/item/W as obj)		// For the record, WHAT THE HELL IS THIS METHOD OF DOING IT?
 	if (!W) return FALSE
 	if (W.sharp) return TRUE
@@ -509,7 +509,7 @@ proc/is_hot(obj/item/W as obj)
 		is_tool(W, TOOL_SHOVEL) \
 	)
 
-//check if mob is lying down on something we can operate him on.
+///check if mob is lying down on something we can operate him on.
 /proc/can_operate(mob/living/human/M)
 	if (istype(M) && M.offline_sleep_protected())
 		return FALSE
@@ -558,7 +558,7 @@ proc/is_hot(obj/item/W as obj)
 
 var/mob/dview/dview_mob = new
 
-//Version of view() which ignores darkness, because BYOND doesn't have it.
+///Version of view() which ignores darkness, because BYOND doesn't have it.
 /proc/dview(var/range = 7, var/center, var/invis_flags = FALSE)
 	if (!center)
 		return
@@ -593,7 +593,7 @@ var/mob/dview/dview_mob = new
 	else
 		unregister_living_mob(src)
 
-// call to generate a stack trace and print to runtime logs
+/// call to generate a stack trace and print to runtime logs
 /proc/crash_with(msg)
 	CRASH(msg)
 

@@ -37,13 +37,13 @@
 /process/python/proc/getScriptDir()
 	return "scripts"
 
-// UNPRIVILEGED_SCRIPTS in config.txt runs server scripts as the DreamDaemon
-// user, for hosts where a service manager owns the server process.
+/// UNPRIVILEGED_SCRIPTS in config.txt runs server scripts as the DreamDaemon
+/// user, for hosts where a service manager owns the server process.
 /process/python/proc/unix_runner()
 	return (config && config.unprivileged_scripts) ? "python3" : "sudo python3"
 
-// OpenDream has no shell(). Only a locally configured supervisor can consume
-// these fixed actions. No arbitrary executable or shell command enters the spool.
+/// OpenDream has no shell(). Only a locally configured supervisor can consume
+/// these fixed actions. No arbitrary executable or shell command enters the spool.
 /proc/opendream_control_request(action, map_id = null)
 	if (!(action in list("mapswap", "restart")))
 		return FALSE

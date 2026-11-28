@@ -102,7 +102,7 @@
 /datum/scheduled_task/proc/post_process()
 	call(task_after_process)(arglist(task_after_process_args))
 
-// Resets the trigger time, has no effect if the task has already triggered
+/// Resets the trigger time, has no effect if the task has already triggered
 /datum/scheduled_task/proc/trigger_task_in(var/trigger_in)
 	trigger_time = world.time + trigger_in
 

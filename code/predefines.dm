@@ -8,37 +8,37 @@
 #define MAX_CHARS_PER_LINE 200
 #define MAX_CHARS_TOTAL 20000
 
-#define TEMPERATURE_DAMAGE_COEFFICIENT  1.5 // This is used in handle_temperature_damage() for humans, and in reagents that affect body temperature. Temperature damage is multiplied by this amount.
-#define BODYTEMP_COLD_DIVISOR		   3   // Similar to the BODYTEMP_AUTORECOVERY_DIVISOR, but this is the divisor which is applied at the stage that follows autorecovery. This is the divisor which comes into play when the human's loc temperature is lower than their body temperature. Make it lower to lose bodytemp faster.
-#define BODYTEMP_HEAT_DIVISOR		   3   // Similar to the BODYTEMP_AUTORECOVERY_DIVISOR, but this is the divisor which is applied at the stage that follows autorecovery. This is the divisor which comes into play when the human's loc temperature is higher than their body temperature. Make it lower to gain bodytemp faster.
-#define BODYTEMP_COOLING_MAX		   -18  // The maximum number of degrees that your body can cool down in 1 tick, when in a cold area.
-#define BODYTEMP_HEATING_MAX			18  // The maximum number of degrees that your body can heat up in 1 tick,   when in a hot area.
-#define	   HELMET_MIN_COLD_PROTECTION_TEMPERATURE 160 // For normal helmets.
+#define TEMPERATURE_DAMAGE_COEFFICIENT  1.5 /// This is used in handle_temperature_damage() for humans, and in reagents that affect body temperature. Temperature damage is multiplied by this amount.
+#define BODYTEMP_COLD_DIVISOR		   3   /// Similar to the BODYTEMP_AUTORECOVERY_DIVISOR, but this is the divisor which is applied at the stage that follows autorecovery. This is the divisor which comes into play when the human's loc temperature is lower than their body temperature. Make it lower to lose bodytemp faster.
+#define BODYTEMP_HEAT_DIVISOR		   3   /// Similar to the BODYTEMP_AUTORECOVERY_DIVISOR, but this is the divisor which is applied at the stage that follows autorecovery. This is the divisor which comes into play when the human's loc temperature is higher than their body temperature. Make it lower to gain bodytemp faster.
+#define BODYTEMP_COOLING_MAX		   -18  /// The maximum number of degrees that your body can cool down in 1 tick, when in a cold area.
+#define BODYTEMP_HEATING_MAX			18  /// The maximum number of degrees that your body can heat up in 1 tick,   when in a hot area.
+#define	   HELMET_MIN_COLD_PROTECTION_TEMPERATURE 160 /// For normal helmets.
 #define		ARMOR_MIN_COLD_PROTECTION_TEMPERATURE 160 // For armor.
-#define	   GLOVES_MIN_COLD_PROTECTION_TEMPERATURE 2.0 // For some gloves.
+#define	   GLOVES_MIN_COLD_PROTECTION_TEMPERATURE 2.0 /// For some gloves.
 #define		 SHOE_MIN_COLD_PROTECTION_TEMPERATURE 2.0 // For shoes.
 
-#define	FIRESUIT_MAX_HEAT_PROTECTION_TEMPERATURE 30000 // What max_heat_protection_temperature is set to for firesuit quality headwear. MUST NOT BE 0.
-#define FIRE_HELMET_MAX_HEAT_PROTECTION_TEMPERATURE 30000 // For fire-helmet quality items. (Red and white hardhats)
-#define	  HELMET_MAX_HEAT_PROTECTION_TEMPERATURE 600   // For normal helmets.
+#define	FIRESUIT_MAX_HEAT_PROTECTION_TEMPERATURE 30000 /// What max_heat_protection_temperature is set to for firesuit quality headwear. MUST NOT BE 0.
+#define FIRE_HELMET_MAX_HEAT_PROTECTION_TEMPERATURE 30000 /// For fire-helmet quality items. (Red and white hardhats)
+#define	  HELMET_MAX_HEAT_PROTECTION_TEMPERATURE 600   /// For normal helmets.
 #define	   ARMOR_MAX_HEAT_PROTECTION_TEMPERATURE 600   // For armor.
-#define	  GLOVES_MAX_HEAT_PROTECTION_TEMPERATURE 1500  // For some gloves.
+#define	  GLOVES_MAX_HEAT_PROTECTION_TEMPERATURE 1500  /// For some gloves.
 #define		SHOE_MAX_HEAT_PROTECTION_TEMPERATURE 1500  // For shoes.
 
 // Fire.
 #define FIRE_MIN_STACKS		  -20
 #define FIRE_MAX_STACKS		   25
-#define FIRE_MAX_FIRESUIT_STACKS  20 // If the number of stacks goes above this firesuits won't protect you anymore. If not, you can walk around while on fire like a badass.
+#define FIRE_MAX_FIRESUIT_STACKS  20 /// If the number of stacks goes above this firesuits won't protect you anymore. If not, you can walk around while on fire like a badass.
 
-#define THROWFORCE_SPEED_DIVISOR	5  // The throwing speed value at which the throwforce multiplier is exactly 1.
-#define THROWNOBJ_KNOCKBACK_SPEED   15 // The minimum speed of a w_class 2 thrown object that will cause living mobs it hits to be knocked back. Heavier objects can cause knockback at lower speeds.
-#define THROWNOBJ_KNOCKBACK_DIVISOR 2  // Affects how much speed the mob is knocked back with.
+#define THROWFORCE_SPEED_DIVISOR	5  /// The throwing speed value at which the throwforce multiplier is exactly 1.
+#define THROWNOBJ_KNOCKBACK_SPEED   15 /// The minimum speed of a w_class 2 thrown object that will cause living mobs it hits to be knocked back. Heavier objects can cause knockback at lower speeds.
+#define THROWNOBJ_KNOCKBACK_DIVISOR 2  /// Affects how much speed the mob is knocked back with.
 
-#define HUNGER_FACTOR			  0.05 // Factor of how fast mob nutrition decreases
+#define HUNGER_FACTOR			  0.05 /// Factor of how fast mob nutrition decreases
 
-#define MINIMUM_TEMPERATURE_RATIO_TO_SUSPEND	  0.012		// Minimum temperature difference before group processing is suspended.
+#define MINIMUM_TEMPERATURE_RATIO_TO_SUSPEND	  0.012		/// Minimum temperature difference before group processing is suspended.
 #define MINIMUM_TEMPERATURE_DELTA_TO_SUSPEND	  4
-#define MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER	 0.5		  // Minimum temperature difference before the gas temperatures are just set to be equal.
+#define MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER	 0.5		  /// Minimum temperature difference before the gas temperatures are just set to be equal.
 #define MINIMUM_TEMPERATURE_FOR_SUPERCONDUCTION   (T20C + 10)
 #define MINIMUM_TEMPERATURE_START_SUPERCONDUCTION (T20C + 200)
 
@@ -54,37 +54,37 @@
 #define T20C 293.15 //   20.0 degrees Celsius
 #define TCMB 2.7	// -270.3 degrees Celsius
 
-#define HUMAN_STRIP_DELAY		40   // Takes 40ds = 4s to strip someone.
-#define SHOES_SLOWDOWN		  -0.2  // How much shoes slow you down by default. Negative values speed you up.
+#define HUMAN_STRIP_DELAY		40   /// Takes 40ds = 4s to strip someone.
+#define SHOES_SLOWDOWN		  -0.2  /// How much shoes slow you down by default. Negative values speed you up.
 
 // Flags bitmasks.
-#define STOPPRESSUREDAMAGE 1 // This flag is used on the flags variable for SUIT and HEAD items which stop pressure damage. Note that the flag 1 was previous used as ONBACK, so it is possible for some code to use (flags & 1) when checking if something can be put on your back. Replace this code with (inv_flags & SLOT_BACK) if you see it anywhere
+#define STOPPRESSUREDAMAGE 1 /// This flag is used on the flags variable for SUIT and HEAD items which stop pressure damage. Note that the flag 1 was previous used as ONBACK, so it is possible for some code to use (flags & 1) when checking if something can be put on your back. Replace this code with (inv_flags & SLOT_BACK) if you see it anywhere
 							 // To successfully stop you taking all pressure damage you must have both a suit and head item with this flag.
-#define NOBLUDGEON		 2	// When an item has this it produces no "X has been hit by Y with Z" message with the default handler.
-#define AIRTIGHT		   4	// Functions with internals.
-#define USEDELAY		   8	// 1 second extra delay on use. (Can be used once every 2s)
-#define NOSHIELD		   16   // Weapon not affected by shield.
-#define CONDUCT			32   // Conducts electricity. (metal etc.)
-#define ON_BORDER		  64   // Item has priority to check when entering or leaving.
-#define NOBLOODY		   512  // Used for items if they don't want to get a blood overlay.
-#define NODELAY			8192 // 1 second attack-by delay skipped (Can be used once every 0.2s). Most objects have a 1s attack-by delay, which doesn't require a flag.
+#define NOBLUDGEON		 2	/// When an item has this it produces no "X has been hit by Y with Z" message with the default handler.
+#define AIRTIGHT		   4	/// Functions with internals.
+#define USEDELAY		   8	/// 1 second extra delay on use. (Can be used once every 2s)
+#define NOSHIELD		   16   /// Weapon not affected by shield.
+#define CONDUCT			32   /// Conducts electricity. (metal etc.)
+#define ON_BORDER		  64   /// Item has priority to check when entering or leaving.
+#define NOBLOODY		   512  /// Used for items if they don't want to get a blood overlay.
+#define NODELAY			8192 /// 1 second attack-by delay skipped (Can be used once every 0.2s). Most objects have a 1s attack-by delay, which doesn't require a flag.
 
 //Use these flags to indicate if an item obscures the specified slots from view, whereas body_parts_covered seems to be used to indicate what body parts the item protects.
 #define GLASSESCOVERSEYES 256
-#define	MASKCOVERSEYES 256 // Get rid of some of the other retardation in these flags.
-#define	HEADCOVERSEYES 256 // Feel free to reallocate these numbers for other purposes.
-#define   MASKCOVERSMOUTH 512 // On other items, these are just for mask/head.
+#define	MASKCOVERSEYES 256 /// Get rid of some of the other retardation in these flags.
+#define	HEADCOVERSEYES 256 /// Feel free to reallocate these numbers for other purposes.
+#define   MASKCOVERSMOUTH 512 /// On other items, these are just for mask/head.
 #define   HEADCOVERSMOUTH 512
 
-#define THICKMATERIAL		  256  // From /tg/station: prevents syringes, parapens and hyposprays if the external suit or helmet (if targeting head) has this flag. Example: space suits, biosuit, bombsuits, thick suits that cover your body. (NOTE: flag shared with NOSLIP for shoes)
-#define NOSLIP				 256  // Prevents from slipping on wet floors, in space, etc.
-#define OPENCONTAINER		  1024 // Is an open container for chemistry purposes.
-#define BLOCK_GAS_SMOKE_EFFECT 2048 // Blocks the effect that chemical clouds would have on a mob -- glasses, mask and helmets ONLY! (NOTE: flag shared with ONESIZEFITSALL)
+#define THICKMATERIAL		  256  /// From /tg/station: prevents syringes, parapens and hyposprays if the external suit or helmet (if targeting head) has this flag. Example: space suits, biosuit, bombsuits, thick suits that cover your body. (NOTE: flag shared with NOSLIP for shoes)
+#define NOSLIP				 256  /// Prevents from slipping on wet floors, in space, etc.
+#define OPENCONTAINER		  1024 /// Is an open container for chemistry purposes.
+#define BLOCK_GAS_SMOKE_EFFECT 2048 /// Blocks the effect that chemical clouds would have on a mob -- glasses, mask and helmets ONLY! (NOTE: flag shared with ONESIZEFITSALL)
 #define ONESIZEFITSALL		 2048
-#define PHORONGUARD			4096 // Does not get contaminated by phoron.
-#define	NOREACT				4096 // Reagents don't react inside this container.
-#define BLOCKHEADHAIR		  4	// Temporarily removes the user's hair overlay. Leaves facial hair.
-#define BLOCKHAIR			  8192 // Temporarily removes the user's hair, facial and otherwise.
+#define PHORONGUARD			4096 /// Does not get contaminated by phoron.
+#define	NOREACT				4096 /// Reagents don't react inside this container.
+#define BLOCKHEADHAIR		  4	/// Temporarily removes the user's hair overlay. Leaves facial hair.
+#define BLOCKHAIR			  8192 /// Temporarily removes the user's hair, facial and otherwise.
 
 // Flags for pass_flags.
 #define PASSTABLE  1
@@ -93,7 +93,7 @@
 #define PASSBLOB   8
 
 // Turf-only flags.
-#define NOJAUNT 1 // This is used in literally one place, turf.dm, to block ethereal jaunt.
+#define NOJAUNT 1 /// This is used in literally one place, turf.dm, to block ethereal jaunt.
 
 // Bitmasks for the flags_inv variable. These determine when a piece of clothing hides another, i.e. a helmet hiding glasses.
 // WARNING: The following flags apply only to the external suit!
@@ -105,9 +105,9 @@
 
 // WARNING: The following flags apply only to the helmets and masks!
 #define HIDEMASK 1
-#define HIDEEARS 2 // Headsets and such.
+#define HIDEEARS 2 /// Headsets and such.
 #define HIDEEYES 4 // Glasses.
-#define HIDEFACE 8 // Dictates whether we appear as "Unknown".
+#define HIDEFACE 8 /// Dictates whether we appear as "Unknown".
 
 // Slots.
 #define slot_back		1
@@ -242,10 +242,10 @@
 #define CANPARALYSE 4
 #define CANPUSH	 8
 #define LEAPING	 16
-#define PASSEMOTES  32	// Mob has a cortical borer or holders inside of it that need to see emotes.
+#define PASSEMOTES  32	/// Mob has a cortical borer or holders inside of it that need to see emotes.
 #define GODMODE	 4096
-#define FAKEDEATH   8192  // Replaces stuff like changeling.changeling_fakedeath.
-#define DISFIGURED  16384 // I'll probably move this elsewhere if I ever get wround to writing a bitflag mob-damage system.
+#define FAKEDEATH   8192  /// Replaces stuff like changeling.changeling_fakedeath.
+#define DISFIGURED  16384 /// I'll probably move this elsewhere if I ever get wround to writing a bitflag mob-damage system.
 
 // Grab levels.
 #define GRAB_PASSIVE	1
@@ -263,10 +263,10 @@
 #define SEE_INVISIBLE_LEVEL_ONE		   35
 #define SEE_INVISIBLE_LEVEL_TWO		   45
 
-//Some mob defines below
+///Some mob defines below
 #define AI_CAMERA_LUMINOSITY 6
 
-#define ROUNDSTART_LOGOUT_REPORT_TIME 6000 // Amount of time (in deciseconds) after the rounds starts, that the player disconnect report is issued.
+#define ROUNDSTART_LOGOUT_REPORT_TIME 6000 /// Amount of time (in deciseconds) after the rounds starts, that the player disconnect report is issued.
 
 // Organ defines.
 #define ORGAN_CUT_AWAY   1
@@ -284,13 +284,13 @@
 
 // Field care timings, in owner life ticks (nominally one second each).
 #define TOURNIQUET_NONE 0
-#define TOURNIQUET_MAKESHIFT 1	// rope or twine: slows bleeding, stops it with a hand on the wound
-#define TOURNIQUET_FULL 2		// a proper (gauze) tourniquet stops all bleeding below it
-#define TOURNIQUET_ROPE_TICKS 300	// a rope tourniquet slips loose after 5 minutes
-#define TOURNIQUET_TWINE_TICKS 120	// crude twine gives way after 2 minutes
-#define TOURNIQUET_CLOT_TICKS 600	// small artery clots under tourniquet + bandage (10 min)
-#define TOURNIQUET_NUMB_TICKS 1800	// limb hurts after 30 min; dies at twice this
-#define FRACTURE_HEAL_TICKS 1200	// splinted break mends (20 min, 10 min resting)
+#define TOURNIQUET_MAKESHIFT 1	/// rope or twine: slows bleeding, stops it with a hand on the wound
+#define TOURNIQUET_FULL 2		/// a proper (gauze) tourniquet stops all bleeding below it
+#define TOURNIQUET_ROPE_TICKS 300	/// a rope tourniquet slips loose after 5 minutes
+#define TOURNIQUET_TWINE_TICKS 120	/// crude twine gives way after 2 minutes
+#define TOURNIQUET_CLOT_TICKS 600	/// small artery clots under tourniquet + bandage (10 min)
+#define TOURNIQUET_NUMB_TICKS 1800	/// limb hurts after 30 min; dies at twice this
+#define FRACTURE_HEAL_TICKS 1200	/// splinted break mends (20 min, 10 min resting)
 
 // Preference toggles: these are no longer bitflags, but list items
 #define SOUND_ADMINHELP 1
@@ -330,33 +330,33 @@
 #define RIGHT 2
 
 // Pulse levels, very simplified.
-#define PULSE_NONE	0 // So !M.pulse checks would be possible.
+#define PULSE_NONE	0 /// So !M.pulse checks would be possible.
 #define PULSE_SLOW	1 // <60	 bpm
 #define PULSE_NORM	2 //  60-90  bpm
 #define PULSE_FAST	3 //  90-120 bpm
 #define PULSE_2FAST   4 // >120	bpm
-#define PULSE_THREADY 5 // Occurs during hypovolemic shock
-#define GETPULSE_HAND 0 // Less accurate. (hand)
-#define GETPULSE_TOOL 1 // More accurate. (med scanner, sleeper, etc.)
+#define PULSE_THREADY 5 /// Occurs during hypovolemic shock
+#define GETPULSE_HAND 0 /// Less accurate. (hand)
+#define GETPULSE_TOOL 1 /// More accurate. (med scanner, sleeper, etc.)
 
 // Species flags.
-#define NO_BLOOD		  1	 // Vessel var is not filled with blood, cannot bleed out.
-#define NO_BREATHE		2	 // Cannot suffocate or take oxygen loss.
-#define NO_SCAN		   4	 // Cannot be scanned in a DNA machine/genome-stolen.
-#define NO_PAIN		   8	 // Cannot suffer halloss/recieves deceptive health indicator.
-#define NO_SLIP		   16	// Cannot fall over.
-#define NO_POISON		 32	// Cannot not suffer toxloss.
-#define HAS_SKIN_TONE	 64	// Skin tone selectable in chargen. (0-255)
-#define HAS_SKIN_COLOR	128   // Skin colour selectable in chargen. (RGB)
-#define HAS_LIPS		  256   // Lips are drawn onto the mob icon. (lipstick)
-#define HAS_UNDERWEAR	 512   // Underwear is drawn onto the mob icon.
-#define HAS_HAIR_COLOR	1024   // Hair colour selectable in chargen. (RGB)
-#define IS_WHITELISTED	2048  // Must be whitelisted to play.
-#define IS_SYNTHETIC	  4096  // Is a machine race.
-#define HAS_EYE_COLOR	 8192  // Eye colour selectable in chargen. (RGB)
-#define CAN_JOIN		  16384 // Species is selectable in chargen.
-#define IS_RESTRICTED	 32768 // Is not a core/normally playable species. (castes, mutantraces)
-#define REGENERATES_LIMBS 65536 // Attempts to regenerate unamputated limbs.
+#define NO_BLOOD		  1	 /// Vessel var is not filled with blood, cannot bleed out.
+#define NO_BREATHE		2	 /// Cannot suffocate or take oxygen loss.
+#define NO_SCAN		   4	 /// Cannot be scanned in a DNA machine/genome-stolen.
+#define NO_PAIN		   8	 /// Cannot suffer halloss/recieves deceptive health indicator.
+#define NO_SLIP		   16	/// Cannot fall over.
+#define NO_POISON		 32	/// Cannot not suffer toxloss.
+#define HAS_SKIN_TONE	 64	/// Skin tone selectable in chargen. (0-255)
+#define HAS_SKIN_COLOR	128   /// Skin colour selectable in chargen. (RGB)
+#define HAS_LIPS		  256   /// Lips are drawn onto the mob icon. (lipstick)
+#define HAS_UNDERWEAR	 512   /// Underwear is drawn onto the mob icon.
+#define HAS_HAIR_COLOR	1024   /// Hair colour selectable in chargen. (RGB)
+#define IS_WHITELISTED	2048  /// Must be whitelisted to play.
+#define IS_SYNTHETIC	  4096  /// Is a machine race.
+#define HAS_EYE_COLOR	 8192  /// Eye colour selectable in chargen. (RGB)
+#define CAN_JOIN		  16384 /// Species is selectable in chargen.
+#define IS_RESTRICTED	 32768 /// Is not a core/normally playable species. (castes, mutantraces)
+#define REGENERATES_LIMBS 65536 /// Attempts to regenerate unamputated limbs.
 
 
 
@@ -364,18 +364,18 @@
  *	Germs and infections.
 */
 
-#define GERM_LEVEL_AMBIENT  110 // Maximum germ level you can reach by standing still.
-#define GERM_LEVEL_MOVE_CAP 200 // Maximum germ level you can reach by running around.
+#define GERM_LEVEL_AMBIENT  110 /// Maximum germ level you can reach by standing still.
+#define GERM_LEVEL_MOVE_CAP 200 /// Maximum germ level you can reach by running around.
 
 #define INFECTION_LEVEL_ONE   100
 #define INFECTION_LEVEL_TWO   500
 #define INFECTION_LEVEL_THREE 1000
 
 // Special return values from bullet_act(). Positive return values are already used to indicate the blocked level of the projectile.
-#define PROJECTILE_CONTINUE   -1 //if the projectile should continue flying after calling bullet_act()
-#define PROJECTILE_FORCE_MISS -2 //if the projectile should treat the attack as a miss (suppresses attack and admin logs) - only applies to mobs.
+#define PROJECTILE_CONTINUE   -1 /// if the projectile should continue flying after calling bullet_act()
+#define PROJECTILE_FORCE_MISS -2 /// if the projectile should treat the attack as a miss (suppresses attack and admin logs) - only applies to mobs.
 
-#define MAX_GEAR_COST 5 // Used in chargen for accessory loadout limit.
+#define MAX_GEAR_COST 5 /// Used in chargen for accessory loadout limit.
 
 
 // Chemistry.
@@ -390,9 +390,9 @@
 #define STATUS_INTERACTIVE 2 // GREEN Visibility
 #define STATUS_UPDATE 1 // ORANGE Visibility
 #define STATUS_DISABLED 0 // RED Visibility
-#define STATUS_CLOSE -1 // Close the interface
+#define STATUS_CLOSE -1 /// Close the interface
 
-//General-purpose life speed define for plants.
+///General-purpose life speed define for plants.
 #define HYDRO_SPEED_MULTIPLIER 1
 
 // Appearance change flags
@@ -413,7 +413,7 @@
 #define MAX_SUPPLIED_LAW_NUMBER 50
 
 //Area flags, possibly more to come
-#define RAD_SHIELDED 1 //shielded from radiation, clearly
+#define RAD_SHIELDED 1 /// shielded from radiation, clearly
 
 //intent flags, why wasn't this done the first time?
 #define I_HELP		"help"
@@ -469,7 +469,7 @@
 #define MATERIAL_BRITTLE 2
 #define MATERIAL_PADDING 4
 
-#define TABLE_BRITTLE_MATERIAL_MULTIPLIER 4 // Amount table damage is multiplied by if it is made of a brittle material (e.g. glass)
+#define TABLE_BRITTLE_MATERIAL_MULTIPLIER 4 /// Amount table damage is multiplied by if it is made of a brittle material (e.g. glass)
 
 #define FOR_DVIEW(type, range, center, invis_flags) \
 	dview_mob.loc = center; \
@@ -478,13 +478,13 @@
 #define END_FOR_DVIEW dview_mob.loc = null
 
 //Gun loading types
-#define SINGLE_CASING 	1	//The gun only accepts ammo_casings. ammo_magazines should never have this as their mag_type.
-#define SPEEDLOADER 	2	//Transfers casings from the mag to the gun when used.
-#define MAGAZINE 		4	//The magazine item itself goes inside the gun
+#define SINGLE_CASING 	1	/// The gun only accepts ammo_casings. ammo_magazines should never have this as their mag_type.
+#define SPEEDLOADER 	2	/// Transfers casings from the mag to the gun when used.
+#define MAGAZINE 		4	/// The magazine item itself goes inside the gun
 
-#define HOLD_CASINGS	0 //do not do anything after firing. Manual action, like pump shotguns, or guns that want to define custom behaviour
-#define EJECT_CASINGS	1 //drop spent casings on the ground after firing
-#define CYCLE_CASINGS 	2 //experimental: cycle casings, like a revolver. Also works for multibarrelled guns
+#define HOLD_CASINGS	0 /// do not do anything after firing. Manual action, like pump shotguns, or guns that want to define custom behaviour
+#define EJECT_CASINGS	1 /// drop spent casings on the ground after firing
+#define CYCLE_CASINGS 	2 /// experimental: cycle casings, like a revolver. Also works for multibarrelled guns
 #define REMOVE_CASINGS	3 //deletes casings
 
 #define list_cmp(l1, l2) (length(l1 & l2) > 0)
@@ -507,9 +507,9 @@
 #define R_SPAWN		 0x1000
 #define R_MOD		   0x2000
 #define R_MENTOR		0x4000
-#define R_HOST		  0x8000 //higher than this will overflow
+#define R_HOST		  0x8000 /// higher than this will overflow
 
-#define R_MAXPERMISSION 0x8000 // This holds the maximum value for a permission. It is used in iteration, so keep it updated.
+#define R_MAXPERMISSION 0x8000 /// This holds the maximum value for a permission. It is used in iteration, so keep it updated.
 
 #define SHORT_RANGE_STILL "short_range_still"
 #define SHORT_RANGE_MOVING "short_range_moving"
@@ -533,19 +533,19 @@
 /////////////////
 
 /*		WIZARD SPELL FLAGS		*/
-#define GHOSTCAST		0x1		//can a ghost cast it?
+#define GHOSTCAST		0x1		/// can a ghost cast it?
 #define NEEDSCLOTHES	0x2		//does it need the wizard garb to cast? Nonwizard spells should not have this
-#define NEEDSHUMAN		0x4		//does it require the caster to be human?
+#define NEEDSHUMAN		0x4		/// does it require the caster to be human?
 #define Z2NOCAST		0x8		//if this is added, the spell can't be cast at centcomm
 #define STATALLOWED		0x10	//if set, the user doesn't have to be conscious to cast. Required for ghost spells
-#define IGNOREPREV		0x20	//if set, each new target does not overlap with the previous one
+#define IGNOREPREV		0x20	/// if set, each new target does not overlap with the previous one
 //The following flags only affect different types of spell, and therefore overlap
 //Targeted spells
 #define INCLUDEUSER		0x40	//does the spell include the caster in its target selection?
 #define SELECTABLE		0x80	//can you select each target for the spell?
 //AOE spells
-#define IGNOREDENSE		0x40	//are dense turfs ignored in selection?
-#define IGNORESPACE		0x80	//are space turfs ignored in selection?
+#define IGNOREDENSE		0x40	/// are dense turfs ignored in selection?
+#define IGNORESPACE		0x80	/// are space turfs ignored in selection?
 //End split flags
 #define CONSTRUCT_CHECK	0x100	//used by construct spells - checks for nullrods
 #define NO_BUTTON		0x200	//spell won't show up in the HUD with this

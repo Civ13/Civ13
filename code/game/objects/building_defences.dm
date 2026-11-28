@@ -7,7 +7,7 @@
 // building parts for structure_impact(), so a vehicle that hits one spends its
 // force there before it reaches the wall behind.
 
-// Chance in 100 that a shot through a pillar's tile is stopped by the pillar.
+/// Chance in 100 that a shot through a pillar's tile is stopped by the pillar.
 #define PILLAR_SHOT_BLOCK 30
 
 /proc/pillar_can_pass(obj/structure/S, atom/movable/mover, turf/target)
@@ -75,7 +75,7 @@
 	maxhealth = 600
 	material_name = "concrete"
 
-// People, animals and anything carried or thrown pass between bollards.
+/// People, animals and anything carried or thrown pass between bollards.
 /obj/structure/bollard/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)
 	if (ismob(mover) || isitem(mover) || istype(mover, /obj/effect))
 		return TRUE
@@ -150,7 +150,7 @@
 		return FALSE
 	return istype(S, /obj/structure/roof_support) || istype(S, /obj/structure/mine_support)
 
-// What a dismantled pillar gives back: list(stack type, amount), or null.
+/// What a dismantled pillar gives back: list(stack type, amount), or null.
 /proc/pillar_refund(obj/structure/S)
 	if (istype(S, /obj/structure/mine_support/stone/concrete))
 		return null
@@ -170,8 +170,8 @@
 	// The plain ionic and solomonic columns are marble.
 	return list(/obj/item/stack/material/marble, 2)
 
-// How many roofs, near S or on the storeys above it, stand only because of S
-// (building_dismantle.dm).
+/// How many roofs, near S or on the storeys above it, stand only because of S
+/// (building_dismantle.dm).
 /proc/pillar_roofs_held(obj/structure/S)
 	return building_load_held(S)
 
