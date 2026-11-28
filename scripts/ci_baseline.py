@@ -3396,6 +3396,15 @@ SUITES = {
                          'code/modules/reagents/Chemistry-Machinery.dm',
                          'code/modules/research_tree/research_node.dm',
                          'docs/disease-survival.md')},
+    'rust_g_pin': {'files': ('tests/rust_g_pin/test_pin.py',),
+        'paths': ('tests/rust_g_pin/', 'tools/rust_g/', 'scripts/update_rust_g.py',
+                  '.github/workflows/rust-g-update.yml'),
+        'shared_paths': ('rust_g.dll', 'code/__defines/_rust_g.dm',
+                         '.github/workflows/native-runner-sweep.yml', '.github/workflows/transfer-storage.yml',
+                         'tests/transfer_storage/pilot/run.py', 'tests/orbit_flight/native_flight.py',
+                         'tests/orbit_flight/README.md', 'tests/region_relay/native_probe.py',
+                         'tests/native_sweep/README.md', 'tools/transfer_storage/README.md',
+                         'docs/byond-5161688.md')},
 }
 BASELINE_SHARDS = 3
 CI_PATHS = ('scripts/select-ci.py', 'scripts/ci_baseline.py', 'scripts/ci_skill_prose.py',
