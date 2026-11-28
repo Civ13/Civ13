@@ -89,7 +89,7 @@
 	return locate(1 + FORAGING_CELL_SIZE * round((T.x - 1) / FORAGING_CELL_SIZE), 1 + FORAGING_CELL_SIZE * round((T.y - 1) / FORAGING_CELL_SIZE), T.z)
 
 /proc/foraging_site(turf/T)
-	if (!T || !ecology_outdoor_climate(T) || T.contents.len > FORAGING_CONTENT_LIMIT)
+	if (!T || T.contents.len > FORAGING_CONTENT_LIMIT || (!ecology_outdoor_climate(T) && !flora_cave_ground(T)))
 		return FALSE
 	var/ground = ecology_ground(T)
 	if (!(ground == ECO_GRASS || ground == ECO_DIRT || ground == ECO_BEACH || ground == ECO_SAND))
@@ -158,6 +158,8 @@
 		/obj/item/stack/farming/seeds/potato = list("temperate", "taiga", "semiarid"),
 		/obj/item/stack/farming/seeds/beans = list("temperate", "savanna", "desert", "sea", "semiarid", "taiga"),
 		/obj/item/stack/farming/seeds/flax = list("temperate", "taiga", "tundra"),
+		/obj/item/stack/farming/seeds/tea = list("jungle", "savanna", "sea", "semiarid"),
+		/obj/item/stack/farming/seeds/tree = list("tundra", "temperate", "sea", "desert", "jungle", "savanna", "taiga", "semiarid"),
 		/obj/item/stack/farming/seeds/cotton = list("temperate", "desert", "sea", "semiarid"),
 		/obj/item/stack/farming/seeds/parsley = list("temperate", "semiarid", "sea"),
 		/obj/item/stack/farming/seeds/celery = list("temperate", "semiarid", "sea", "jungle"),
@@ -184,6 +186,9 @@
 	. = list()
 	var/climate = ecology_outdoor_climate(T)
 	if (!climate)
+		if (category == FORAGE_SEEDS && flora_cave_ground(T))
+			.[/obj/item/stack/farming/seeds/cave_wheat] = 1
+			.[/obj/item/stack/farming/seeds/plump_helmet] = 1
 		return
 	var/ground = ecology_ground(T)
 	var/soil = ground == ECO_GRASS || ground == ECO_DIRT
@@ -199,7 +204,7 @@
 				for (var/path in table)
 					var/list/climates = table[path]
 					if (climate in climates)
-						.[path] = 1
+						.[path] = (path == /obj/item/stack/farming/seeds/flax || path == /obj/item/stack/farming/seeds/tea) ? 3 : 1
 		if (FORAGE_FOOD)
 			if (soil && season != SEASON_WINTER && season != SEASON_DRY && (climate in foraging_mushroom_climates()))
 				.[/obj/item/weapon/reagent_containers/food/snacks/grown/mushroom] = 1
@@ -292,10 +297,11 @@
 /mob/living/human/proc/foraging_panel_body(turf/T)
 	var/list/rows = list("<h3>Foraging</h3>")
 	if (!isturf(T) || !foraging_site(T))
-		rows += "<p>Stand on open outdoor grass, dirt or sand, away from structures and roofs.</p>"
+		rows += "<p>Stand on open grass, dirt, sand or natural cave soil, away from structures and roofs.</p>"
 		return jointext(rows, "")
 	var/units = foraging_available(T)
-	rows += "<p>[capitalize(ecology_outdoor_climate(T))] [foraging_ground_text(T)], [lowertext(season)].<br>This patch: <b>[foraging_abundance_text(units)]</b>.</p>"
+	var/habitat = flora_cave_ground(T) ? "Cave soil" : "[capitalize(ecology_outdoor_climate(T))] [foraging_ground_text(T)]"
+	rows += "<p>[habitat], [lowertext(season)].<br>This patch: <b>[foraging_abundance_text(units)]</b>.</p>"
 	rows += "<p>A search takes about [round(foraging_search_time(T) / 10)] seconds. Moving or changing your held item cancels it.</p>"
 	var/list/labels = list(FORAGE_ANY = "Anything", FORAGE_STONE = "Stones", FORAGE_WOOD = "Sticks", FORAGE_SEEDS = "Wild seeds", FORAGE_FOOD = "Mushrooms")
 	for (var/focus in foraging_focuses())
@@ -343,7 +349,7 @@
 		return FALSE
 	var/turf/T = loc
 	if (!isturf(loc) || !foraging_connected() || incapacitated(INCAPACITATION_DEFAULT) || !foraging_site(T))
-		to_chat(src, SPAN_WARNING("Search on open outdoor grass, dirt or sand, away from structures and roofs."))
+		to_chat(src, SPAN_WARNING("Search on open grass, dirt, sand or natural cave soil, away from structures and roofs."))
 		return FALSE
 	if (!foraging_available(T))
 		to_chat(src, SPAN_NOTICE("This patch has already been picked clean."))

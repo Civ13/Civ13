@@ -6,20 +6,27 @@ Other maps keep `flora_regrowth = FALSE`.
 
 ## Wild plants
 
-- A few ripe crops grow on natural outdoor grass, dirt and desert sand: herbs,
-  mushrooms, wheat, oat, barley, rice, potato, carrot, cabbage, turnip, parsnip,
-  beans, tomato, corn, pumpkin, zucchini, red pepper, celery, parsley, grapes,
-  watermelon, agave, juniper, flax and cotton. Each species only grows in the
-  biomes and seasons its farmed crop accepts (read from the real plant type).
-- The target is `wild_plant_density` (2.5) per 1000 tiles of natural outdoor
-  ground, capped by `wild_plant_cap` (250). The ground share comes from 600
-  random turf samples every 30 minutes. Up to 4 plants grow per minute.
-- A site must be empty, outdoor and more than 12 tiles from every player's body
-  and eye, with no player construction, roof, crop or ploughed field within 3
-  tiles. Wild bushes and trees do not count as construction.
-- Wild plants do not grow, need water or use soil. Harvest them like a farmed
-  crop (knife, scythe, hatchet or bayonet) for produce and two seeds (herbs give
-  medicinal herbs, flax and cotton give fibre).
+- Wild crops provide a renewable starter source for plantable seeds. Surface
+  crops use the climate and seasons of their farmed plant and grow on natural
+  grass, dirt and desert sand. Cave wheat and plump helmets instead grow on
+  natural cave soil year-round. Generic tree seeds come from foraging or
+  collecting seeds from small bushes with a knife in Help intent, not from
+  harvesting seedlings. The medicinal herbs themselves can be replanted.
+- Tea grows wild in jungle, savanna, coastal and semiarid climates; flax grows
+  wild in temperate, taiga and tundra climates. Both are also seed-foraging
+  finds in the right climate. In natural caves, use **Forage nearby** and choose
+  **Wild seeds** for a chance at cave wheat or plump helmet spores.
+- The target remains `wild_plant_density` (2.5) per 1000 suitable tiles, capped
+  by `wild_plant_cap` (250 by default). It is estimated from 600 samples every
+  30 minutes. Up to 4 plants grow per minute. When filling an open slot, the
+  worker favors a suitable species not currently represented over another
+  copy of one already present.
+- A site must be empty and away from players' bodies and eyes, with no player
+  construction, roof, crop or ploughed field within 3 tiles. Wild bushes and
+  trees do not count as construction.
+- Wild plants need no water or tending. Harvest them with a knife, scythe,
+  hatchet or bayonet for produce and seeds. Plant those seeds and farm the crop
+  for steady production.
 - Out of season (for example in winter) up to 8 unseen wild plants wither per
   minute.
 

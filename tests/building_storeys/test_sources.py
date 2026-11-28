@@ -155,7 +155,10 @@ class BuildingStoreyTests(unittest.TestCase):
     def test_wild_growth_samples_ground_levels_only(self):
         flora = read('code/modules/ecology/flora_regrowth.dm')
         self.assertNotIn('rand(1, world.maxz)', flora)
-        self.assertIn('habitat_tiles = round(world.maxx * world.maxy * top * hits / FLORA_HABITAT_SAMPLES)', flora)
+        levels = body(flora, '/datum/flora_regrowth/proc/sample_levels()')
+        self.assertIn('var/top = multiz_top_z()', levels)
+        self.assertIn('if (z <= top || (z in caves))', levels)
+        self.assertIn('habitat_tiles = round(world.maxx * world.maxy * levels.len * hits / FLORA_HABITAT_SAMPLES)', flora)
         spawning = read('code/modules/ecology/ecology_spawning.dm')
         self.assertNotIn('rand(1, world.maxz)', spawning)
         self.assertIn('for (var/z = 1, z <= multiz_top_z(), z++)', spawning)
