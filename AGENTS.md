@@ -46,7 +46,7 @@ skill or guide when its trigger matches, not for every task.
   eagerly initialised global list. Follow `civ13-global-init-limit`.
 - Lint with `dreamchecker` when relevant (`SpacemanDMM.toml`). Keep existing
   formatting, use "-" instead of em dashes, and preserve unrelated work.
-- `_compile_options.dm` controls test/debug flags. Compiled outputs, logs and
+- `code/_compile_options.dm` controls test/debug flags. Compiled outputs, logs and
   runtime `data/` stay out of commits.
 - Art, sprites, animations and UI layout follow `civ13-art-and-ui`: reuse
   existing art, never image generation.

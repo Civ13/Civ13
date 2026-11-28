@@ -12,9 +12,8 @@ results for each new head, including any documented local-build exception below.
 Inspect existing branch ownership and use
 the handoff rules in `civ13-pr-completion` if an action is blocked.
 
-PR body: fill `Changelog:` with player-facing text only when players see the
-change. Otherwise leave the line blank; never write `none (...)`, `n/a` or an
-explanation there (the "Changelog contracts" check fails on that filler).
+PR body: the `Changelog:` line stays blank unless players see the change
+(rules in `civ13-merge-and-changelog`).
 
 ## 1. Compile locally, even in a cloud session
 
@@ -22,10 +21,14 @@ Cloud sessions can compile. Do not report "BYOND unavailable" without trying:
 
 ```bash
 bash scripts/cloud_byond_setup.sh                  # once per container, ~1 min
-source "$HOME/byond-516.1688/byond/bin/byondsetup"  # once per shell
+pin=$(python3 -c 'import json;print(json.load(open("tools/byond/version.json"))["version"])')
+source "$HOME/byond-$pin/byond/bin/byondsetup"     # once per shell
 DreamMaker -max_errors 0 civ13.dme                 # ~20 s, expect "0 errors, 0 warnings"
 rm -f civ13.dmb civ13.rsc civ13.int                # build outputs stay out of commits
 ```
+
+The compiler version always comes from `tools/byond/version.json`; never type
+a version by hand.
 
 The build must also survive the Dream Maker IDE re-sorting `civ13.dme`
 alphabetically (a contributor saw `unexpected token: CIV13_ROOT_TREE_PRESENTATION`
@@ -182,9 +185,7 @@ action permitted by the environment and its action-time requirements;
 otherwise report that gate. Never bypass an approval denial or manufacture a
 successful check.
 
-
-A GitHub build that fails for infrastructure reasons is not a hard merge
-blocker (maintainer policy, 2026-11-03). Rerun the failed jobs once. If they
+Procedure (maintainer policy, 2026-11-03): rerun the failed jobs once. If they
 fail the same way before any test ran, post a dated PR comment that documents
 the local evidence for the exact head SHA:
 
@@ -205,8 +206,8 @@ this policy does not add merge authority the user has not given.
 
 ## 6. Merge conflicts in shared registries
 
-`scripts/ci_baseline.py` `SUITES` gains an entry in most PRs (66 commits
-touched it in the last week), so it conflicts often. Keep both sides' entries,
+`scripts/ci_baseline.py` `SUITES` gains an entry in most PRs, so it conflicts
+often. Keep both sides' entries,
 in master's order with yours appended, then run `python3 scripts/agent_preflight.py suites --affected`.
 
 ## 7. Player Help wiki pins
