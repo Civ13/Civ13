@@ -9,6 +9,7 @@
 	var/client/owner
 	var/datum/los_context/context
 	var/list/images = list()
+	// Image keys map to TRUE for membership checks during refresh.
 	var/list/owned_images = list()
 	var/list/visible_targets = list()
 	var/list/tree_images = list()
@@ -49,7 +50,7 @@
 		for(var/atom/A in tree_images.Copy())
 			var/image/tree_mask = hidden_image(A)
 			images[A] = tree_mask
-			owned_images |= tree_mask
+			owned_images[tree_mask] = TRUE
 			owner.images |= tree_mask
 	// Before a blocker write/move, withdraw only content potentially behind
 	// that cell. Do not leave previously visible content exposed until the
@@ -83,7 +84,7 @@
 		if(los_footprint_hits_cell(0, 0, tx, ty, 0.5, cx, cy))
 			var/image/I = hidden_image(A)
 			images[A] = I
-			owned_images |= I
+			owned_images[I] = TRUE
 			owner.images |= I
 
 /datum/los_presenter/proc/owns_atom(atom/A)
@@ -232,17 +233,14 @@
 		return FALSE
 	// This non-sleeping publication removes stale masks and adds only changed
 	// ones. Existing image identities are reused instead of resent each tick.
-	// next_owned is a keyed set; plain list subtraction rescanned one whole
-	// image list per entry, making every refresh quadratic in visible masks.
-	var/list/previous_owned = list()
+	// Both ownership lists are keyed sets, so membership needs no list scan.
 	var/list/stale_images = list()
 	for(var/I in owned_images)
-		previous_owned[I] = TRUE
 		if(!next_owned[I])
 			stale_images += I
 	var/list/new_images = list()
 	for(var/I in next_owned)
-		if(!previous_owned[I])
+		if(!owned_images[I])
 			new_images += I
 	owner.images -= stale_images
 	owner.images |= new_images

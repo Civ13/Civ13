@@ -294,6 +294,7 @@ var/global/list/node_grid_col_cache = null
 	// Ore processing and quicksilver (mercury.dm, docs/mercury.md): washing and
 	// stamping ore, then mercury amalgamation, then powered milling.
 	register_research_node(new /datum/research_node("ore_dressing", "Ore Dressing", "Industrial", 165, 1, RESEARCH_MODE_ANALYSIS, list("resource_processing"), 2))
+	register_research_node(new /datum/research_node("deep_quarrying", "Deep Quarrying", "Industrial", 185, 3, RESEARCH_MODE_ANALYSIS, list("ore_dressing"), 4))
 	register_research_node(new /datum/research_node("amalgamation", "Amalgamation", "Industrial", 200, 2, RESEARCH_MODE_ANALYSIS, list("ore_dressing","apothecary"), 3))
 	// Open hearth steel (steel_works.dm): pig iron and scrap melted slowly into fine steel.
 	register_research_node(new /datum/research_node("open_hearth", "Open Hearth Steel", "Industrial", 235, 4, RESEARCH_MODE_ANALYSIS, list("steelmaking","factories"), 5))
@@ -1102,6 +1103,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/bed/chair/comfy/brown" = "basic_furniture",
 		"/obj/structure/bed/chair/wood" = "basic_furniture",
 		"/obj/structure/bed/wood" = "basic_furniture",
+		"/obj/item/furniture_project" = "basic_furniture",
+		"/obj/structure/bed/chair/modular" = "basic_furniture",
+		"/obj/structure/bed/wood/modular" = "basic_furniture",
+		"/obj/item/weapon/stool/wood/modular" = "basic_furniture",
 		"/obj/structure/brazier" = "basic_furniture",
 		"/obj/structure/brazier/obsidian" = "basic_furniture",
 		"/obj/item/mirror/obsidian" = "basic_furniture",
@@ -2333,6 +2338,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/wheelbarrow" = "iron_tools",
 		"/obj/structure/closet/crate/cart/slip_scraper" = "wagons_ships",
 		"/obj/item/weapon/grenade/blasting_charge" = "gunpowder",
+		"/obj/item/weapon/grenade/blasting_charge/reinforced" = "deep_quarrying",
 		"/obj/item/weapon/material/hatchet/chainsaw" = "power_tools",
 		"/obj/structure/drill" = "electricity",
 		"/obj/structure/drill/fracking" = "hydraulic_fracturing",

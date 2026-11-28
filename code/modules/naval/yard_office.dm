@@ -30,7 +30,7 @@ var/global/list/yard_offices
 
 /obj/structure/yard_office
 	name = "yard office"
-	desc = "A shipwright's office with a drawing shelf and a stock shed. The slipways, boathouses and docks around it work faster, draw on its stock and keep their draughts on its shelf."
+	desc = "A shipwright's office with a drawing shelf and a stock shed. The slipways, boathouses and docks around it work faster, draw on its stock and keep their design sheets on its shelf."
 	icon = 'icons/obj/berths.dmi'
 	icon_state = "yard_office"
 	anchored = TRUE
@@ -104,7 +104,7 @@ var/global/list/yard_offices
 /obj/structure/yard_office/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/ship_draught))
 		if (length(draughts()) >= YARD_SHELF_MAX)
-			to_chat(user, SPAN_WARNING("The shelf is full: take a draught down first."))
+			to_chat(user, SPAN_WARNING("The shelf is full: take a sheet down first."))
 			return
 		if (user.drop_from_inventory(W, src))
 			W.forceMove(src)
@@ -119,7 +119,7 @@ var/global/list/yard_offices
 
 /obj/structure/yard_office/examine(mob/user, distance)
 	..()
-	to_chat(user, "[stock_text()] [length(draughts())] draught\s on the shelf.")
+	to_chat(user, "[stock_text()] [length(draughts())] design sheet\s on the shelf.")
 
 // ---- The yard ----
 
@@ -169,7 +169,7 @@ var/global/list/yard_offices
 	var/list/S = stock()
 	for (var/key in S)
 		options["Take out the [key] ([S[key]])"] = key
-	var/choice = WWinput(H, "[stock_text()] [shelf.len] draught\s on the shelf. Berths within [YARD_OFFICE_REACH] tiles work faster and can draw on the stock.", name, "Cancel", options + list("Cancel"))
+	var/choice = WWinput(H, "[stock_text()] [shelf.len] design sheet\s on the shelf. Berths within [YARD_OFFICE_REACH] tiles work faster and can draw on the stock.", name, "Cancel", options + list("Cancel"))
 	if (!(choice in options) || busy || !Adjacent(H))
 		return
 	var/action = options[choice]

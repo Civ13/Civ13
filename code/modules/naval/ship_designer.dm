@@ -350,7 +350,7 @@ var/global/list/ship_designer_groups = ship_designer_groups_table()
 // panel lists what the server found (F.checks): pointing at a finding, or
 // clicking it to keep it, lights its tiles on the sheet.
 /proc/ship_designer_page()
-	return @{"<!doctype html><html><head><meta charset='utf-8'><title>Ship's draught</title><style>
+	return @{"<!doctype html><html><head><meta charset='utf-8'><title>Ship sheet</title><style>
 :root{--line:#66513b;--dim:#bfae96;--bg:#211c16;--text:#eee5d3;--panel:#30271e;--accent:#b48c4d;--hi:#ffd985;--soft:#54432f;--chip:#443623;--inset:#262019;--good:#c4e8c0;--goodline:#6caa68;--goodbg:#253b25;--warn:#f3c79a;--warnline:#c77a39;--warnbg:#3a2a1a;--amber:#f2dc8f;--amberline:#c9a52e;--amberbg:#373016}
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:13px Verdana,sans-serif;overflow:hidden;display:flex;flex-direction:column;user-select:none}
@@ -422,7 +422,7 @@ table{border-collapse:collapse;width:100%}td{padding:4px 0;border-bottom:1px sol
 .ck:focus-visible{outline:2px solid var(--hi);outline-offset:1px}
 .cnt{color:var(--dim);font-size:11px;font-weight:normal;float:right;margin-top:2px}
 </style></head><body>
-<div id='top'><h1>Ship's draught</h1><input id='nm' maxlength='40' style='width:210px' title='Her name'><span id='st'></span><span class='sp'></span><span class='dim'>Start from</span><select id='ex' title='Ready-made draughts to start from'><option value=''>a ready-made ship...</option></select><button class='primary' id='save'>Save to the sheet</button><button id='b_export' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button id='b_import' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
+<div id='top'><h1>Ship sheet</h1><input id='nm' maxlength='40' style='width:210px' title='Her name'><span id='st'></span><span class='sp'></span><span class='dim'>Start from</span><select id='ex' title='Ready-made ships to start from'><option value=''>a ready-made ship...</option></select><button class='primary' id='save'>Save to the sheet</button><button id='b_export' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button id='b_import' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
 <div id='main'><div id='sheetcol'>
 <div id='deckbar'><span class='dim'>Deck</span><span class='seg' id='levels'></span><span id='deckkey'></span></div>
 <div id='sheetbar'><span class='dim'>Zoom</span><span class='seg'><button id='z_sheet'>Whole sheet</button><button id='z_ship'>Fit ship</button><button id='z_in' title='Closer (mouse wheel)'>+</button><button id='z_out' title='Further (mouse wheel)'>-</button></span><span class='sp'></span><button id='b_undo' title='Undo'>Undo <kbd>Ctrl Z</kbd></button><button id='b_redo' title='Redo (Ctrl Y)'>Redo</button><button id='b_clear' title='Wipe the sheet (Undo brings it back)'>Clear</button></div>
