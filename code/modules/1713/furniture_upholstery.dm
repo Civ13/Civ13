@@ -104,11 +104,8 @@
 	icon_state = ""
 	overlays.Cut()
 	overlays += furniture_design_layers(modular_furniture_shape, furniture_finish, furniture_upholstery_a, furniture_upholstery_b)
-	if (modular_furniture_shape == "Chair" && buckled_mob && furniture_upholstery_a)
-		var/image/armrest = image('icons/obj/bed_chair.dmi', "chair_armrest")
-		armrest.layer = MOB_LAYER + 0.1
-		armrest.color = furniture_upholstery_color(furniture_upholstery_a)
-		overlays += armrest
+	// No armrest layer over a sitter: the stock "chair_armrest" is shaped for
+	// the padded armchair and does not fit the wooden frame drawn here.
 	return TRUE
 
 /obj/structure/bed/proc/strip_modular_upholstery()

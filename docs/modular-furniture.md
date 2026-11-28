@@ -44,5 +44,8 @@ replacing one while keeping the other, and checking that cancellation or a
 stale request never consumes a sheet. In Dream Seeker, try contrasting wool
 and cloth on a bed: refitting must refuse while someone is using it, then
 replace only the cover once they get up. Check the sheets and colors after
-loading a copied save. The preview above was rendered with BYOND
-from the game sprites; it is not a connected-client screenshot.
+loading a copied save. The pictures here are composited from the game
+sprites with the in-game tints by `tests/sprites/create_furniture_upholstery.py
+--docs`; they are not connected-client screenshots.
+
+![A chair, bed and stool in three example designs](images/modular-furniture-preview.png)

@@ -74,5 +74,9 @@ class ModularFurnitureTests(unittest.TestCase):
         masks = sprite_metadata(ROOT / 'icons/obj/furniture_upholstery.dmi')
         self.assertEqual(dict(re.findall(r'state = "([^"]+)"\s+dirs = (\d+)', masks)),
                          {'chair_seat': '4', 'chair_back': '4', 'bed_mattress': '1', 'bed_cover': '1'})
+        # The committed overlay sheet is the generator's output and sits on the frames.
+        import subprocess, sys
+        subprocess.run([sys.executable, '-W', 'ignore', str(ROOT / 'tests/sprites/create_furniture_upholstery.py'), '--check'],
+                       check=True, capture_output=True)
         self.assertIn('furniture_design_layers(design_shape, design_finish, design_part_a, design_part_b)', DM)
         self.assertIn('furniture_design_layers(modular_furniture_shape, furniture_finish, furniture_upholstery_a, furniture_upholstery_b)', PARTS)
