@@ -22,7 +22,7 @@
 
 	processes.callproc = src
 
-// there are no PROCESS_TICK_CHECKs here, because that would make this proc too unreliable (trains rely on this)
+/// there are no PROCESS_TICK_CHECKs here, because that would make this proc too unreliable (trains rely on this)
 /process/callproc/fire()
 	for (current in queue)
 		var/callproc_helper/C = current
@@ -99,7 +99,7 @@
 	enqueued++
 	queue_high_water = max(queue_high_water, queue.len)
 
-// Cancellation visits only this target's pending callbacks, in enqueue order.
+/// Cancellation visits only this target's pending callbacks, in enqueue order.
 /process/callproc/proc/unqueue(object, maxtimes = INFINITY)
 	. = FALSE
 	if (maxtimes <= 0)

@@ -1,7 +1,7 @@
 #define SOIL_RECOVERY_BATCH 512
-// Dirt turfs whose soil nutrition is below the maximum. Full turfs are not
-// registered, so the registry stays small; see /turf/floor/dirt in
-// code/game/turfs/flooring/flooring_premade.dm for registration.
+/// Dirt turfs whose soil nutrition is below the maximum. Full turfs are not
+/// registered, so the registry stays small; see /turf/floor/dirt in
+/// code/game/turfs/flooring/flooring_premade.dm for registration.
 var/global/list/soil_recovery_pending = list()
 var/global/soil_recovery_cursor = 1
 

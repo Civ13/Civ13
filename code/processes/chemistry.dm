@@ -13,7 +13,7 @@
 	priority = PROCESS_PRIORITY_HIGH
 	processes.chemistry = src
 
-// Restart transfers existing chemistry work; setup would discard live holders.
+/// Restart transfers existing chemistry work; setup would discard live holders.
 /process/chemistry/copyStateFrom(var/process/chemistry/target)
 	..()
 	// BEGIN replacement chemistry

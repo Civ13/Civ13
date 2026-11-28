@@ -36,8 +36,8 @@ proc/hasorgans(A) // Fucking really??
 	return check_rights(R_ADMIN, FALSE, user) != FALSE
 
 
-//Used to weight organs when an organ is hit randomly (i.e. not a directed, aimed attack).
-//Also used to weight the protection value that armor provides for covering that body part when calculating protection from full-body effects.
+///Used to weight organs when an organ is hit randomly (i.e. not a directed, aimed attack).
+///Also used to weight the protection value that armor provides for covering that body part when calculating protection from full-body effects.
 var/list/global/organ_rel_size = list(
 	"head" = 25,
 	"chest" = 70,
@@ -61,9 +61,9 @@ var/list/global/organ_rel_size = list(
 			zone = "head"
 	return zone
 
-// Returns zone with a certain probability. If the probability fails, or no zone is specified, then a random body part is chosen.
-// Do not use this if someone is intentionally trying to hit a specific body part.
-// Use get_zone_with_miss_chance() for that.
+/// Returns zone with a certain probability. If the probability fails, or no zone is specified, then a random body part is chosen.
+/// Do not use this if someone is intentionally trying to hit a specific body part.
+/// Use get_zone_with_miss_chance() for that.
 /proc/ran_zone(zone, probability)
 	if (zone)
 		zone = check_zone(zone)
@@ -271,7 +271,7 @@ It's fairly easy to fix if dealing with single letters but not so much with comp
 
 	return FALSE
 
-//converts intent-strings into numbers and back
+///converts intent-strings into numbers and back
 var/list/intents = list(I_HELP,I_DISARM,I_GRAB,I_HARM)
 /proc/intent_numeric(argument)
 	if (istext(argument))
@@ -297,9 +297,9 @@ proc/is_blind(A)
 			return TRUE
 	return FALSE
 
-//Direct dead say used both by emote and say
-//It is somewhat messy. I don't know what to do.
-//I know you can't see the change, but I rewrote the name code. It is significantly less messy now
+///Direct dead say used both by emote and say
+///It is somewhat messy. I don't know what to do.
+///I know you can't see the change, but I rewrote the name code. It is significantly less messy now
 /proc/say_dead_direct(var/message, var/mob/subject = null)
 	var/name
 	var/keyname
@@ -371,7 +371,7 @@ proc/is_blind(A)
 		else
 			say_dead_direct("<span class='name'>[name]</span> no longer [pick("skulks","lurks","prowls","creeps","stalks")] in the realm of the dead. [message]")
 
-// Returns true if the mob has a client which has been active in the last given X minutes.
+/// Returns true if the mob has a client which has been active in the last given X minutes.
 /mob/proc/is_client_active(var/active = TRUE)
 	return client && client.inactivity < active MINUTES
 
@@ -384,8 +384,8 @@ proc/is_blind(A)
 /mob/proc/can_force_feed()
 	return TRUE
 
-// Rechecks a force-feed after its wait: the patient must still be in reach and
-// still able to be fed (a mask may have gone on during the wait).
+/// Rechecks a force-feed after its wait: the patient must still be in reach and
+/// still able to be fed (a mask may have gone on during the wait).
 /mob/proc/can_finish_force_feed(mob/feeder, food)
 	if (QDELETED(src) || QDELETED(feeder))
 		return FALSE

@@ -8,9 +8,9 @@
 // Art: icons/obj/storey_fittings.dmi, drawn by Fable with
 // tests/sprites/create_storey_fittings.py.
 
-#define CHIMNEY_CARRY 0.5          // share of the heat below that reaches each storey
+#define CHIMNEY_CARRY 0.5          /// share of the heat below that reaches each storey
 #define CHIMNEY_MAX_STOREYS 6
-#define CHIMNEY_SMOKE_CHECK 10     // seconds between looks at the fire below
+#define CHIMNEY_SMOKE_CHECK 10     /// seconds between looks at the fire below
 
 /obj/structure/chimney
 	name = "chimney"
@@ -57,7 +57,7 @@
 	var/turf/B = chimney_turf_below(T)
 	return B ? locate(/obj/structure/chimney) in B : null
 
-// This chimney and the one beneath it look again at how they join.
+/// This chimney and the one beneath it look again at how they join.
 /obj/structure/chimney/proc/chimney_refresh_column()
 	chimney_refresh()
 	var/obj/structure/chimney/below = chimney_below_turf(get_turf(src))
@@ -83,7 +83,7 @@
 	if (smoking)
 		overlays += image(icon, "chimney_smoke")
 
-// Heat the fire below sends up into this chimney's room.
+/// Heat the fire below sends up into this chimney's room.
 /obj/structure/chimney/proc/chimney_heat(depth = 0)
 	if (depth >= CHIMNEY_MAX_STOREYS)
 		return 0
@@ -99,7 +99,7 @@
 			power += building_heat_power(S)
 	return power * CHIMNEY_CARRY
 
-// The top of a stack smokes while a fire burns below; it looks every few seconds.
+/// The top of a stack smokes while a fire burns below; it looks every few seconds.
 /obj/structure/chimney/process_interval(configured_seconds = 2)
 	if (QDELETED(src) || !is_top())
 		processing_objects -= src

@@ -10,8 +10,8 @@
 // wall keeps some of its push). Something that is not a building part returns
 // the whole force untouched; is_structure_impact_part() says which atoms are.
 
-// How much of a crushing force a material shrugs off: breaking a part takes
-// its health times this. Wood is 1.
+/// How much of a crushing force a material shrugs off: breaking a part takes
+/// its health times this. Wood is 1.
 /proc/structure_material_resistance(name)
 	if (!name)
 		return 1
@@ -28,7 +28,7 @@
 			return 5
 	return 1
 
-// The material name an atom is judged by, or null for wood.
+/// The material name an atom is judged by, or null for wood.
 /atom/proc/structure_impact_material()
 	return null
 
@@ -37,7 +37,7 @@
 		return 1
 	return structure_material_resistance(structure_impact_material())
 
-// Whether A is a part of a building that structure_impact() damages.
+/// Whether A is a part of a building that structure_impact() damages.
 /proc/is_structure_impact_part(atom/A)
 	if (!A || QDELETED(A))
 		return FALSE
@@ -46,14 +46,14 @@
 /atom/proc/structure_impact_part()
 	return FALSE
 
-// Hit this part with force. dir is the way the force travels and source what
-// delivered it; both are for the parts and callers that care. Returns the
-// force left over.
+/// Hit this part with force. dir is the way the force travels and source what
+/// delivered it; both are for the parts and callers that care. Returns the
+/// force left over.
 /atom/proc/structure_impact(force, kind = IMPACT_CRUSH, atom/source = null, dir = 0)
 	return force
 
-// Shared bookkeeping: a part with health left takes force / resistance and
-// passes on whatever exceeded what it could stand.
+/// Shared bookkeeping: a part with health left takes force / resistance and
+/// passes on whatever exceeded what it could stand.
 /proc/structure_impact_leftover(force, health_before, resistance)
 	return max(0, force - max(0, health_before) * resistance)
 
@@ -79,7 +79,7 @@
 	try_destroy()
 	return structure_impact_leftover(force, before, resistance)
 
-// Crack stage a wall shows for the damage it has taken: 0 to 3.
+/// Crack stage a wall shows for the damage it has taken: 0 to 3.
 /obj/covers/proc/impact_crack_stage()
 	if (!wall || maxhealth <= 0 || health >= maxhealth * 0.75)
 		return 0
@@ -91,8 +91,8 @@
 
 // ---- mapped walls (turfs) -------------------------------------------------
 
-// A mapped wall stands twice its material's hit points against a crash, so it
-// is about as sturdy as a player-built wall of the same stuff.
+/// A mapped wall stands twice its material's hit points against a crash, so it
+/// is about as sturdy as a player-built wall of the same stuff.
 #define TURF_WALL_IMPACT_SCALE 2
 
 /turf/wall/structure_impact_material()
@@ -114,14 +114,14 @@
 
 #undef TURF_WALL_IMPACT_SCALE
 
-// Natural rock is a hillside, not a building: it stops everything and takes nothing.
+/// Natural rock is a hillside, not a building: it stops everything and takes nothing.
 /turf/wall/rockwall/structure_impact_part()
 	return FALSE
 
 /turf/wall/rockwall/structure_impact(force, kind = IMPACT_CRUSH, atom/source = null, dir = 0)
 	return 0
 
-// The map's edge and other unbreakable walls take nothing and stop everything.
+/// The map's edge and other unbreakable walls take nothing and stop everything.
 /turf/wall/indestructable/structure_impact(force, kind = IMPACT_CRUSH, atom/source = null, dir = 0)
 	return 0
 
@@ -186,8 +186,8 @@
 /obj/structure/structure_impact_part()
 	return !isnull(health) && (istype(src, /obj/structure/roof_support) || istype(src, /obj/structure/mine_support) || istype(src, /obj/structure/simple_door) || istype(src, /obj/structure/gate) || istype(src, /obj/structure/castle_gate) || istype(src, /obj/structure/barricade) || istype(src, /obj/structure/bollard))
 
-// Field barriers (sandbags, jersey barriers, palisades, railings) once built.
-// A ship's rail is part of the ship, not of a building.
+/// Field barriers (sandbags, jersey barriers, palisades, railings) once built.
+/// A ship's rail is part of the ship, not of a building.
 /obj/structure/window/barrier/structure_impact_part()
 	return !isnull(health) && !incomplete && !istype(src, /obj/structure/window/barrier/incomplete) && !istype(src, /obj/structure/window/barrier/ship)
 
@@ -199,7 +199,7 @@
 	impact_structure_damage(force / resistance)
 	return structure_impact_leftover(force, before, resistance)
 
-// How a part loses health to an impact. Doors and gates are smashed apart.
+/// How a part loses health to an impact. Doors and gates are smashed apart.
 /obj/structure/proc/impact_structure_damage(amount)
 	return take_structure_damage(amount)
 

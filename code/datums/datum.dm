@@ -43,7 +43,7 @@
 	/**
 	 * Lazy associative list of currently active cooldowns.
 	 *
-	 * cooldowns [ COOLDOWN_INDEX ] = add_timer()
+	 * `cooldowns[COOLDOWN_INDEX] = add_timer()`
 	 * add_timer() returns the truthy value of -1 when not stoppable, and else a truthy numeric index
 	 */
 	var/list/cooldowns

@@ -84,7 +84,7 @@
 		ready = FALSE
 		vote.initiate_vote("epoch", "EpochSwap Process", TRUE, list(src, "swap"))
 
-// The epochs a TDM server votes between. Each one's map list is in /process/mapswap/fire().
+/// The epochs a TDM server votes between. Each one's map list is in /process/mapswap/fire().
 /proc/tdm_epochs()
 	return list(
 		"Pre-Firearms (3000 B.C-1650 A.D.)" = 0,
@@ -155,8 +155,8 @@
 			vote.initiate_vote("map", "MapSwap Process", TRUE, list(src, "swap"))
 			return
 
-// Each epoch's maps and the players each one needs. The battle world's round-end
-// vote and the Barracks battle map vote (tdm_barracks/barracks_map_vote.dm) both read it.
+/// Each epoch's maps and the players each one needs. The battle world's round-end
+/// vote and the Barracks battle map vote (tdm_barracks/barracks_map_vote.dm) both read it.
 /proc/mapswap_epoch_maps(epoch)
 	. = list()
 	switch(epoch)

@@ -21,7 +21,7 @@
 
 
 
-// Sanitize inputs to avoid SQL injection attacks
+/// Sanitize inputs to avoid SQL injection attacks
 proc/sql_sanitize_text(var/text)
 	text = replacetext(text, "'", "''")
 	text = replacetext(text, ";", "")

@@ -2,7 +2,7 @@
 	Turf manipulation
 */
 
-//Transports a turf from a source turf to a target turf, moving all of the turf's contents and making the target a copy of the source.
+///Transports a turf from a source turf to a target turf, moving all of the turf's contents and making the target a copy of the source.
 /proc/transport_turf_contents(turf/source, turf/target)
 
 	var/turf/new_turf = target.ChangeTurf(source.type, 1, 1)

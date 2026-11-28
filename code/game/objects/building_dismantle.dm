@@ -51,7 +51,7 @@
 		throw E
 	S.loc = T
 
-// The refusal shown for a part that holds held roofs up.
+/// The refusal shown for a part that holds held roofs up.
 /proc/building_load_refusal(atom/A, held, what = "another support or a wall")
 	return "\The [A] is holding up the roof: [held == 1 ? "a stretch of roof" : "[held] stretches of roof"] would fall without it. Put up [what] nearby first."
 
@@ -98,8 +98,8 @@
 
 // ---- buttresses and corbels ---------------------------------------------------
 
-// A brace comes down like any built structure (structures.dm), but not while
-// a roof stands only because it braces its wall.
+/// A brace comes down like any built structure (structures.dm), but not while
+/// a roof stands only because it braces its wall.
 /obj/structure/building_brace/proc/brace_dismantle_check(mob/user)
 	var/atom/W = building_brace_wall()
 	if (!W)

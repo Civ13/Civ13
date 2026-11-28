@@ -41,7 +41,7 @@
 		since = world.time // a full stretch does not bank regrowth
 	return left
 
-// Take n if that many are there. A stock that runs out starts its regrowth now.
+/// Take n if that many are there. A stock that runs out starts its regrowth now.
 /datum/resource_stock/proc/take(n = 1)
 	if (available() < n)
 		return FALSE

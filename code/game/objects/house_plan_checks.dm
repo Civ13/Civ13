@@ -21,7 +21,7 @@
 /datum/design_check/house_plan/proc/plan_check(datum/house_plan/D, datum/design_report/R, top)
 	return
 
-// "is" or "are", "stands" or "stand", by the count.
+/// "is" or "are", "stands" or "stand", by the count.
 /proc/house_plan_verb(n, one, many)
 	return n == 1 ? one : many
 
@@ -32,7 +32,7 @@
 	if (!top)
 		R.error("Nothing is drawn yet. Pick a wall and draw the outline of the ground floor, then a door, the roof and the storeys above.")
 
-// Upstairs, everything stands on a roof of the storey below.
+/// Upstairs, everything stands on a roof of the storey below.
 /datum/design_check/house_plan/standing
 	order = 20
 
@@ -46,7 +46,7 @@
 		if (adrift.len)
 			R.error("[adrift.len] tile\s of the [house_plan_storey_name(s)] [house_plan_verb(adrift.len, "has", "have")] nothing under [house_plan_verb(adrift.len, "it", "them")]. A roof is the floor of the storey above: roof the same tile on the [house_plan_storey_name(s - 1)] first, the tiles its walls stand on included.", adrift, null, s)
 
-// Every roof tile is held up by the rules of building_design_error().
+/// Every roof tile is held up by the rules of building_design_error().
 /datum/design_check/house_plan/roofs
 	order = 30
 
@@ -84,7 +84,7 @@
 				if ("span")
 					R.error("[lead] [house_plan_verb(n, "hangs", "hang")] from one distant pillar. From the second storey up a roof tile needs a wall or pillar right next to it, or supports within reach on two different sides.", cells, "P", s)
 
-// Stairs and ladders, and whether each storey can be walked to.
+/// Stairs and ladders, and whether each storey can be walked to.
 /datum/design_check/house_plan/access
 	order = 40
 
@@ -120,7 +120,7 @@
 		else
 			R.warning("[cut_off.len] tile\s of the [house_plan_storey_name(s)] cannot be walked to from its stairs or ladder: a wall is in the way, or the way up below cannot itself be reached. Draw a door in the wall or another way up.", cut_off, "D", s)
 
-// A way in on the ground floor.
+/// A way in on the ground floor.
 /datum/design_check/house_plan/doors
 	order = 50
 
@@ -136,7 +136,7 @@
 	if (shut_in.len)
 		R.warning("[shut_in.len] tile\s of the ground floor [house_plan_verb(shut_in.len, "is", "are")] walled in with no way in. Draw a door in the wall.", shut_in, "D", 1)
 
-// Rain, cold and warmth.
+/// Rain, cold and warmth.
 /datum/design_check/house_plan/weather
 	order = 60
 
@@ -172,7 +172,7 @@
 	if (!roofed)
 		R.warning("The plan has no roof, so it gives no shelter. Pick a roofing and draw it over every tile, the tiles the walls stand on included.")
 
-// Advice worth having before the first wall goes up.
+/// Advice worth having before the first wall goes up.
 /datum/design_check/house_plan/advice
 	order = 70
 

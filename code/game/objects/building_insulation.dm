@@ -26,15 +26,15 @@
 
 #define BUILDING_ROOM_LIMIT 400
 #define BUILDING_ROOM_KEEP 100
-// Degrees an inside tile moves towards comfort per unit of insulation.
+/// Degrees an inside tile moves towards comfort per unit of insulation.
 #define BUILDING_INSULATION_DEGREES 40
-// Degrees a bare roof shelters from the wind.
+/// Degrees a bare roof shelters from the wind.
 #define BUILDING_ROOF_SHELTER 5
-// Tiles of room one unit of heat warms fully at insulation 1.
+/// Tiles of room one unit of heat warms fully at insulation 1.
 #define BUILDING_HEAT_TILES 30
-// What a closed curtain in a doorway or empty frame is worth.
+/// What a closed curtain in a doorway or empty frame is worth.
 #define BUILDING_CURTAIN_VALUE 0.35
-// What a closed curtain adds over glazing that already seals the room.
+/// What a closed curtain adds over glazing that already seals the room.
 #define BUILDING_GLAZED_CURTAIN_BONUS 0.2
 #define BUILDING_LINING_COST 2
 
@@ -43,22 +43,22 @@ var/global/list/building_room_of = list()
 /datum/building_room
 	var/list/turfs = list()
 	var/expires = 0
-	// Average insulation over the room's edge, before draughts.
+	/// Average insulation over the room's edge, before draughts.
 	var/insulation = 0
 	var/draughty = FALSE
 	var/gaps = 0
 	var/edges = 0
-	// How far the room's fires lift it towards 22 C, 0 to 1.
+	/// How far the room's fires lift it towards 22 C, 0 to 1.
 	var/heat = 0
 
-// Degrees this room moderates the outside temperature by.
+/// Degrees this room moderates the outside temperature by.
 /datum/building_room/proc/moderation()
 	return max(BUILDING_ROOF_SHELTER, round(BUILDING_INSULATION_DEGREES * effective_insulation()))
 
 /datum/building_room/proc/effective_insulation()
 	return draughty ? insulation / 2 : insulation
 
-// The room around T, surveyed or remembered, or null when T is not inside a room.
+/// The room around T, surveyed or remembered, or null when T is not inside a room.
 /proc/building_room_at(turf/T)
 	if (!T || !home_turf_inside(T))
 		return null
@@ -121,8 +121,8 @@ var/global/list/building_room_of = list()
 	R.heat = building_room_heat(R)
 	return R
 
-// How well what stands on an edge tile holds warmth in. from and dir are the
-// room tile it was reached from and the way to it, for what hangs on the wall.
+/// How well what stands on an edge tile holds warmth in. from and dir are the
+/// room tile it was reached from and the way to it, for what hangs on the wall.
 /proc/building_insulation_edge(turf/N, turf/from = null, dir = 0)
 	if (!N)
 		return 0
@@ -167,7 +167,7 @@ var/global/list/building_room_of = list()
 	// An empty window frame or doorway, closed only by a curtain if anything.
 	return curtained ? BUILDING_CURTAIN_VALUE : 0
 
-// Whether a tapestry hangs on T facing dir.
+/// Whether a tapestry hangs on T facing dir.
 /proc/building_tapestry_on(turf/T, dir)
 	for (var/obj/structure/painting_frame/F in T)
 		if (F.dir == dir && istype(F.held_canvas(), /obj/item/canvas/woven/tapestry))
@@ -230,7 +230,7 @@ var/global/list/building_room_of = list()
 			return 0.2
 	return 0.6
 
-// Heat a lit source gives its room.
+/// Heat a lit source gives its room.
 /proc/building_heat_power(obj/O)
 	if (istype(O, /obj/structure/brazier))
 		var/obj/structure/brazier/B = O
@@ -261,7 +261,7 @@ var/global/list/building_room_of = list()
 		return 0
 	return min(1, power * BUILDING_HEAT_TILES * R.effective_insulation() / max(1, R.turfs.len))
 
-// A few words on how a room holds its warmth, for Judge This Room.
+/// A few words on how a room holds its warmth, for Judge This Room.
 /proc/building_room_warmth_text(datum/building_room/R)
 	if (!R)
 		return null

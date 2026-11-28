@@ -24,7 +24,7 @@
 #define CHART_MODE_MIRROR "mirror"
 #define CHART_MODE_STEERED "steered"
 
-// Tiles a chart token sees and is seen at, unless its craft says otherwise.
+/// Tiles a chart token sees and is seen at, unless its craft says otherwise.
 #define CHART_SENSOR_RANGE 40
 
 // Steered charts (craft/chart.dm): seconds between steps while anything on

@@ -1,5 +1,8 @@
 var/list/global/wall_cache = list()
 
+/// A solid tile that blocks movement and sight, built from a material.
+///
+/// Tracks damage and the material it is made of, and smooths its icon against neighbouring walls.
 /turf/wall
 	name = "wall"
 	desc = "A huge chunk of metal used to separate rooms."
@@ -17,8 +20,8 @@ var/list/global/wall_cache = list()
 	var/last_state
 	var/hitsound = 'sound/weapons/Genhit.ogg'
 
-// Extracts ricochet angle's tan if ischance = 1.
-// In other case it just makes bullets and lazorz go where they're supposed to.
+/// Extracts ricochet angle's tan if ischance = 1.
+/// In other case it just makes bullets and lazorz go where they're supposed to.
 /turf/wall/proc/bullet_ricochet(var/obj/item/projectile/Proj, var/ischance = 0)
 	if(Proj.starting)
 		var/turf/curloc = get_turf(src)
@@ -180,7 +183,7 @@ var/list/global/wall_cache = list()
 				return
 	..()
 
-// Walls always hide the stuff below them.
+/// Walls always hide the stuff below them.
 /turf/wall/levelupdate()
 	for (var/obj/O in src)
 		O.hide(1)
