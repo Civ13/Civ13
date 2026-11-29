@@ -607,14 +607,30 @@ class SceneFallback(unittest.TestCase):
         f=compile_proc(mutant,'/proc/root_tree_foreground_appearance(','A, inherited_plane, inherited_layer, depth=0, budget=None',env)
         mixed=self.appearance(overlays=[self.appearance(layer=11.1)])
         self.assertTrue(self.foreground(mixed,1,3));self.assertFalse(f(mixed,1,3))
-    def audit(self,atoms,client_images=(),owned=(),los_owned=(),presenter=None,text=TREE):
+    def audit(self,atoms,client_images=(),owned=(),los_owned=(),presenter=None,text=TREE,roots=None):
         body=N(z=2,see_invisible=25)
         self.env.update(range=lambda radius,b:atoms,get_turf=lambda a:a,get_dist=lambda a,b:0)
         c=N(body=body,root_tree_admitted=lambda a:getattr(a,'root',False))
         r=presenter or N(context=c,owner=N(images=list(client_images),los_presenter=N(owned_images=list(los_owned))),owned_images=list(owned),foreground_verdicts=Values())
         self.presenter=r
-        f=compile_proc(text,'/datum/root_tree_presenter/proc/composition_conflict(','self, S, scene=None',self.env,True)
-        return f(r,N(radius_x=7,radius_y=7))
+        f=compile_proc(text,'/datum/root_tree_presenter/proc/composition_conflict(','self, S, roots',self.env,True)
+        return f(r,N(radius_x=7,radius_y=7),Values() if roots is None else roots)
+
+    def test_audit_collects_only_admitted_roots_in_scan_order(self):
+        first = self.appearance(layer=5.11, root=True)
+        rejected = self.appearance()
+        last = self.appearance(layer=5.11, root=True)
+        scene = [first, rejected, last, first]
+        roots = Values()
+
+        self.assertIsNone(self.audit(scene, roots=roots))
+        self.assertEqual([id(root) for root in roots], [id(first), id(last), id(first)])
+
+        omit_roots = TREE.replace('\t\t\troots += A\n', '', 1)
+        self.assertNotEqual(omit_roots, TREE)
+        roots = Values()
+        self.assertIsNone(self.audit(scene, roots=roots, text=omit_roots))
+        self.assertEqual(roots, [])
     def counted_foreground(self):
         calls=[];real=self.env['root_tree_foreground_appearance']
         def counted(A,*rest,**kw):calls.append(A);return real(A,*rest,**kw)
@@ -683,11 +699,14 @@ class SceneFallback(unittest.TestCase):
         # Execute the production refresh admission prefix; rendering is tested
         # independently and is intentionally not simulated as native pixels.
         prefix=P.fragment(TREE,'/datum/root_tree_presenter/proc/refresh(').split('\tvar/list/current = list()')[0]+'\treturn TRUE\n'
-        prefix=prefix.replace('composition_conflict(S, scene)','self.composition_conflict(S, scene)').replace('setup_scene()','self.setup_scene()').replace('scene_roots(scene)','self.scene_roots(scene)')
+        prefix=prefix.replace('composition_conflict(S, roots)','self.composition_conflict(S, roots)').replace('setup_scene()','self.setup_scene()')
         r.context=N(body=object());r.fallback_reason=None;r.fallback_count=0;r.owner.los_context=r.context
-        reason=['native foreground or mixed-layer appearance']
-        r.composition_conflict=lambda S,scene:reason[0]
-        r.scene_roots=lambda scene:[object()]
+        reason=['client-owned foreground image']
+        scene_roots=[object()]
+        def audit(S, roots):
+            roots.extend(scene_roots)
+            return reason[0]
+        r.composition_conflict=audit
         activated=[]
         def setup():r.scene_active=True;activated.append(True);return True
         r.setup_scene=setup
@@ -695,11 +714,12 @@ class SceneFallback(unittest.TestCase):
         self.assertTrue(f(r,N(radius_x=7,radius_y=7)));self.assertFalse(r.scene_active)
         self.assertIs(r.owner,owner);self.assertIs(owner.root_tree_presenter,r)
         self.assertEqual(owner.images,['foreign']);self.assertEqual(game.filters,['shadow'])
+        self.assertEqual(r.fallback_reason,'client-owned foreground image')
         self.assertEqual(r.fallback_count,1);self.assertFalse(activated)
         self.assertTrue(f(r,N(radius_x=7,radius_y=7)));self.assertEqual(r.fallback_count,1)
         reason[0]=None;self.assertTrue(f(r,N(radius_x=7,radius_y=7)));self.assertTrue(r.scene_active)
         self.assertIsNone(r.fallback_reason);self.assertEqual(activated,[True])
-        r.scene_roots=lambda scene:[]
+        scene_roots.clear()
         self.assertTrue(f(r,N(radius_x=7,radius_y=7)))
         self.assertFalse(r.scene_active);self.assertEqual(r.fallback_reason,'no root trees')
         self.assertEqual(activated,[True])
