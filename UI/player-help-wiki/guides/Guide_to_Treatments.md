@@ -78,6 +78,10 @@ works.
 | --- | --- | --- |
 | Surgery | amputates a ruined limb cleanly and fits prosthetics | Field Surgery (313 B.C.) |
 | Tying off the stump | the stump of a surgical amputation does not bleed | Surgical Theory (1713) |
+| A wooden hook | replaces a lost hand; holds tools but not guns or fine work | Herbalism (5000 B.C.) |
+| An iron hook | a sturdier hook for a lost hand | Field Surgery (313 B.C.) |
+| A wooden arm | replaces a lost arm, with a hook | Field Surgery (313 B.C.) |
+| A jointed arm | replaces a lost arm or hand with a hand that holds anything | Modern Medicine (1969) |
 
 
 ### Blood loss and shock
