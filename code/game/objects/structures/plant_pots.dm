@@ -84,6 +84,23 @@
 		C.bitecount = potted_bitecount
 	return P
 
+/proc/set_potted_tree_appearance(obj/structure/plant_pot/S, choice, planttype)
+	if (choice == "Cherry Blossom Tree")
+		S.icon_state = "[planttype]c"
+		S.desc = "A pot with a cherry blossom tree."
+
+	if (choice == "Small Fruit Tree")
+		S.icon_state = "[planttype]a"
+		S.desc = "A pot with a ornamental fruit tree."
+
+	if (choice == "Bonsai Tree")
+		S.icon_state = "[planttype]h"
+		S.desc = "A pot with a bonsai minature tree."
+
+	if (choice == "Small Cypress Tree")
+		S.icon_state = "[planttype]f"
+		S.desc = "A pot with a small cypress tree."
+
 /proc/set_potted_flower_appearance(obj/structure/plant_pot/S, choice, planttype, exotic_bouquet_suffix)
 	if (choice == "Small Flower Bouquet")
 		S.icon_state = "[planttype]b"
@@ -155,22 +172,7 @@
 					if (choice1 == "Cancel & Empty Pot")
 						return
 
-					if (choice1 == "Cherry Blossom Tree")
-						S.icon_state = "[planttype]c"
-						S.desc = "A pot with a cherry blossom tree."
-
-					if (choice1 == "Small Fruit Tree")
-						S.icon_state = "[planttype]a"
-						S.desc = "A pot with a ornamental fruit tree."
-
-					if (choice1 == "Bonsai Tree")
-						S.icon_state = "[planttype]h"
-						S.desc = "A pot with a bonsai minature tree."
-
-					if (choice1 == "Small Cypress Tree")
-						S.icon_state = "[planttype]f"
-						S.desc = "A pot with a small cypress tree."
-
+					set_potted_tree_appearance(S, choice1, planttype)
 					if (choice1 == "Small Conifer Tree")
 						S.icon_state = "[planttype]m"
 						S.desc = "A pot with a small conifer tree."
@@ -295,22 +297,7 @@
 					if (choice1 == "Cancel & Empty Pot")
 						return
 
-					if (choice1 == "Cherry Blossom Tree")
-						S.icon_state = "[planttype]c"
-						S.desc = "A pot with a cherry blossom tree."
-
-					if (choice1 == "Small Fruit Tree")
-						S.icon_state = "[planttype]a"
-						S.desc = "A pot with a ornamental fruit tree."
-
-					if (choice1 == "Bonsai Tree")
-						S.icon_state = "[planttype]h"
-						S.desc = "A pot with a bonsai minature tree."
-
-					if (choice1 == "Small Cypress Tree")
-						S.icon_state = "[planttype]f"
-						S.desc = "A pot with a small cypress tree."
-
+					set_potted_tree_appearance(S, choice1, planttype)
 					if (choice1 == "Large Cypress Tree")
 						S.icon_state = "[planttype]r"
 						S.desc = "A pot with a large cypress tree."
