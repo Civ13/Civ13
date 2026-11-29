@@ -109,8 +109,11 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 		M.mind.reset()
 	if (!C || C.mob != M)
 		return TRUE
-	if (!shard_group.send_player(C, gate, FALSE) && C)
-		to_chat(C, SPAN_WARNING("The gateway could not be reached from here. Reconnect to the server to go back through it."))
+	// Straight to the gateway's own port, as send_player() does for the gate,
+	// asking it to stop the player in its room rather than send them straight
+	// back here (their home is the start land again after the death).
+	var/list/peer = shard_group.peers[gate]
+	C << link("byond://[peer["address"]]?gateway_room=1")
 	return TRUE
 
 // Watches one binding until it ends. When the spirit has moved on, or its body
