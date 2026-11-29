@@ -1005,6 +1005,7 @@
 #include "code\modules\1713\gilding_dish.dm"
 #include "code\modules\1713\antarctic_meteorite_working.dm"
 #include "code\modules\1713\antarctic_meteorites.dm"
+#include "code\modules\1713\antarctic_programme.dm"
 #include "code\modules\1713\antarctic_polar_station.dm"
 #include "code\modules\1713\alloy_steels.dm"
 #include "code\modules\1713\aluminium.dm"

@@ -1,7 +1,8 @@
 # Antarctic frontier: meteorite field and polar research station
 
-Status: **being built.** Part 1 (blue ice and meteorites) is in
-`code/modules/1713/antarctic_meteorites.dm`. Written 2026-11-29 against master
+Status: **built.** Code: `code/modules/1713/antarctic_meteorites.dm`,
+`antarctic_meteorite_working.dm`, `antarctic_polar_station.dm` and
+`antarctic_programme.dm`; probe `tests/antarctic_frontier/probe.dm`. Written 2026-11-29 against master
 `9ee35a43`. Val asked (2026-11-29) why players would ever go to Antarctica,
 the hardest land to reach, and liked two draws: a meteorite field and a polar
 research station. Val added that a research project done there should unlock
@@ -167,6 +168,11 @@ Like other field work, these counts do not travel between regions.
   (0.3), five deep ice cores (0.2), one Martian meteorite analysed (0.2).
 - It is not an era capstone and does not change the land's era.
 
+As built: era 9 with a tier-7 bench (like the other space subjects), cost
+650, prerequisites Life Support and Local Resources. A bench working on it
+makes no progress unless a working polar station is within 3 tiles
+(`research_facility_required`), and the research window says so.
+
 ### What it unlocks: space tech after 2026
 
 The 2026 Digital Age is the last age (`code/__defines/maps.dm`). Mars and the
@@ -180,9 +186,13 @@ subjects that come after them, all at era tier 9:
 | Closed-loop Habitats | Polar Analogue Programme | Habitat modules that recycle air and water with no resupply, for long stays on the barren world ([space settlement roadmap](space-settlement-roadmap.md), phase 6) |
 | Long-duration Crews | Polar Analogue Programme | Crew health over long missions: lower cold, isolation and radiation wear for people who did a winter-over |
 
-Nuclear Thermal Propulsion is the recommended first build, because it fits the
-existing rocket planner and gives iridium a purpose. The other two follow in
-their own plans. Each subject only exists once it has real content.
+Nuclear Thermal Propulsion is built: prerequisites the programme and Nuclear
+Power, cost 620. It adds the nuclear thermal engine, piece `N` in the rocket
+planner: 6 t dry, 330 kN, exhaust speed 8.5 (a vacuum engine is 3.9), no
+liftoff thrust, from 2026, costing 40 steel, 10 copper, 20 electronics and 2
+iridium at the rocket works. The works refuse a sheet with one unless the
+builder knows the subject. The other two subjects follow in their own plans;
+each only exists once it has real content.
 
 ## Phased PRs
 

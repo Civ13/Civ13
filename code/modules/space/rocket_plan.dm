@@ -42,6 +42,7 @@
 		table = list(
 		"E" = list("name" = "sea-level engine", "what" = "Lifts the rocket off the pad. Put one or more at the bottom of the first stage.", "dry" = 1.5, "prop" = 0, "thrust" = 1100, "ve" = 2.9, "height" = 1, "age" = 7),
 		"V" = list("name" = "vacuum engine", "what" = "Efficient but weak; it cannot lift off. Use it at the bottom of an upper stage.", "dry" = 1.0, "prop" = 0, "thrust" = 250, "ve" = 3.9, "height" = 1, "age" = 7),
+		"N" = list("name" = "nuclear thermal engine", "what" = "A reactor heats the propellant through an iridium-lined chamber: more than twice a vacuum engine's efficiency, but heavy and it cannot lift off. Needs Nuclear Thermal Propulsion research.", "dry" = 6.0, "prop" = 0, "thrust" = 330, "ve" = 8.5, "height" = 1, "age" = 9),
 		"T" = list("name" = "propellant tank", "what" = "Holds 15 tonnes of propellant for the engines of its stage. Its frame sets how much it weighs.", "dry" = 2.0, "prop" = 15, "thrust" = 0, "ve" = 0, "height" = 1, "age" = 7, "framed" = TRUE),
 		"D" = list("name" = "decoupler", "what" = "Ends a stage: everything below it drops away when that stage is empty.", "dry" = 0.5, "prop" = 0, "thrust" = 0, "ve" = 0, "height" = 1, "age" = 7, "framed" = TRUE),
 		"M" = list("name" = "service module", "what" = "A small retro engine, its own propellant and power. It rides with the capsule and burns last, for the trip home or the last push.", "dry" = 1.2, "prop" = 2.5, "thrust" = 60, "ve" = 3.0, "height" = 1, "age" = 7),
@@ -441,6 +442,8 @@
 			return list("steel" = 30, "copper" = 10, "electronics" = 10)
 		if ("V")
 			return list("steel" = 20, "copper" = 10, "electronics" = 10)
+		if ("N")
+			return list("steel" = 40, "copper" = 10, "electronics" = 20, "iridium" = 2)
 		if ("T")
 			return list("frame" = 20)
 		if ("D")
@@ -462,6 +465,10 @@
 		if ("G")
 			return list("frame" = 6)
 	return list()
+
+// Pieces that burn propellant as a stage's engine.
+/proc/rocket_engine_key(key)
+	return key == "E" || key == "V" || key == "N"
 
 // ---- Design codes ----
 

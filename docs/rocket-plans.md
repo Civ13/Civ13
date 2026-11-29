@@ -30,6 +30,7 @@ sections a storey.
 | --- | --- | --- | --- | --- | --- |
 | E | Sea-level engine | 1.5 | - | 1100 | 2.9 |
 | V | Vacuum engine (no liftoff thrust) | 1.0 | - | 250 | 3.9 |
+| N | Nuclear thermal engine (no liftoff thrust; 2026, Nuclear Thermal Propulsion, 2 iridium) | 6.0 | - | 330 | 8.5 |
 | T | Propellant tank (framed) | 2.0 | 15 | - | - |
 | D | Decoupler (framed) | 0.5 | - | - | - |
 | M | Service module | 1.2 | 2.5 | 60 | 3.0 |

@@ -44,6 +44,7 @@ var/af_runtime_error = FALSE
 		af_meteorite_checks()
 		af_working_checks()
 		af_polar_checks()
+		af_programme_checks()
 	catch(var/exception/e)
 		af_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = af_failures, "runtime_error" = af_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -231,3 +232,41 @@ var/af_runtime_error = FALSE
 	map.ID = MAP_NOMADS_EARTH_ANTARCTICA
 	af_check(field_activities["winter_over"] && field_activities["ice_core"], "winter-over and deep cores are field activities")
 	map.ID = old_id
+
+/proc/af_programme_checks()
+	if (!research_nodes || !research_nodes.len)
+		build_research_tree()
+	var/datum/research_node/P = get_research_node("polar_programme")
+	var/datum/research_node/NT = get_research_node("nuclear_thermal")
+	af_check(P && ("life_support" in P.prereqs) && ("local_resources" in P.prereqs), "the programme follows Life Support and Local Resources")
+	af_check(NT && ("polar_programme" in NT.prereqs) && ("nuclear_power" in NT.prereqs), "Nuclear Thermal Propulsion follows the programme and Nuclear Power")
+	af_check(is_big_science("polar_programme") && big_science_nodes["polar_programme"][2] == "polar_station", "the programme is big science at a polar station")
+	af_check(research_facility_required("polar_programme") && !research_facility_required("rocketry"), "only the programme has no fallback without its facility")
+	var/obj/structure/polar_station/S = new(locate(60, 2, 1))
+	af_check(!research_facility_working(S), "an idle station is no facility")
+	af_check(research_facility_working(new /obj/structure/optable(locate(61, 2, 1))), "other facilities count as before")
+	var/shares = 0
+	for (var/id in field_experiments)
+		var/list/E = field_experiments[id]
+		if (E[1] == "polar_programme")
+			shares += E[4]
+	af_check(abs(shares - 0.7) < 0.001, "the programme's field work adds up to 0.7 of it ([shares])")
+
+	// The nuclear thermal engine.
+	var/list/Npiece = rocket_plan_pieces()["N"]
+	af_check(Npiece && Npiece["age"] == 9 && Npiece["ve"] > 2 * rocket_plan_pieces()["V"]["ve"], "a nuclear engine is a 2026 piece, over twice a vacuum engine's efficiency")
+	af_check(rocket_engine_key("N") && rocket_engine_key("E") && !rocket_engine_key("T"), "engine keys")
+	af_check(rocket_plan_piece_costs("N")["iridium"] == 2, "a nuclear engine takes 2 iridium")
+	af_check(rocket_works_stock_types()["iridium"] == /obj/item/stack/iridium, "the rocket works stock iridium")
+	af_check(rocket_piece_node("N") == "nuclear_thermal" && isnull(rocket_piece_node("V")), "only the nuclear engine needs its subject")
+	var/datum/rocket_plan/chem = rocket_plan_make("chem", "a", 0, "EETTTDVTTTTDVTTGQ")
+	var/datum/rocket_plan/nuke = rocket_plan_make("nuke", "a", 0, "EETTTDNTTTTDVTTGQ")
+	af_check(chem && nuke, "both rockets read")
+	var/old_age = map.ordinal_age
+	map.ordinal_age = 9
+	af_check(nuke && !nuke.problems().len, "a nuclear upper stage is a valid design in 2026 ([nuke ? jointext(nuke.problems(), "; ") : "unread"])")
+	af_check(nuke.total_dv() > chem.total_dv(), "and gives more delta-v ([round(nuke.total_dv(), 0.1)] vs [round(chem.total_dv(), 0.1)])")
+	map.ordinal_age = 8
+	af_check(nuke.problems().len, "it cannot be built before 2026")
+	map.ordinal_age = old_age
+	af_check(!isnull(rocket_plan_from_code(nuke.to_code())), "its design code reads back")
