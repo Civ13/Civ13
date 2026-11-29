@@ -36,7 +36,7 @@ Two light planes on a runway, nose to the east.
 ## Building the hangar and the plane
 
 1. Lay a power cable, then craft the aircraft hangar from 40 steel while standing on or next to the cable. The **4x4** square to its **northeast** must be dry, open floor: the finished plane appears there. The hangar is not built if the research, the bay or the cable is missing, and you are told which.
-2. Feed wood or aluminium for the airframe, and steel, glass, cloth and cable stacks into the hangar, and drag four unused, unbroken, unattached wheels onto it. Drag an adjacent laid cable onto it to connect a network with **20 available power**, as for the automobile workshop. Examine the hangar to see what it holds.
+2. Feed wood or aluminium for the airframe, and steel, glass, cloth and cable stacks into the hangar, and drag four unused, unbroken, unattached wheels onto it. Give it a network with **20 available power**: it connects by itself to a laid cable on or next to its tile, or to a transformer or outlet in reach, as for the automobile workshop. Examine the hangar to see what it holds.
 3. Click the hangar, choose a model and stay next to it while it works. Loose objects or people in the bay stop the assembly, and nothing is spent until the plane is finished. **Unload inputs** returns the stock.
 4. The plane is delivered with a gasoline engine, an **empty** fuel tank and its key. Fill the tank with gasoline before you try to taxi; see [Engines](Guide_to_Crafting.md#engines) for fuel.
 
