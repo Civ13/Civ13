@@ -311,6 +311,8 @@
 	return TRUE
 
 /obj/effect/decal/cleanable/vomit/attackby(obj/item/W, mob/user)
+	if(take_stomach_sample(W, user)) // stomach_samples.dm
+		return
 	if(istype(W, /obj/item/weapon/reagent_containers/glass/extraction_kit))
 		var/obj/item/weapon/reagent_containers/glass/extraction_kit/kit = W
 		if(kit.extract_biological(src))

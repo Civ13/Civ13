@@ -547,6 +547,8 @@
 			products = list("purified_gelatin" = 0.8)
 		if("woodpulp")
 			products = list("purified_cellulose" = 0.8)
+		if("stomach_sample")
+			products = list("water" = 0.5)
 	if(!products)
 		return FALSE
 	var/yield_fraction = 0
@@ -561,6 +563,8 @@
 	// A blood sample is also a lab test: print what it carries before it splits.
 	if(largest == "blood")
 		print_blood_report()
+	else if(largest == "stomach_sample")
+		print_stomach_report()
 	for(var/id in products)
 		collector.reagents.add_reagent(id, input_amount * products[id], safety = TRUE)
 	reagents.remove_reagent(largest, input_amount)

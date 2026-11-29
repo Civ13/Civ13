@@ -170,11 +170,17 @@ Then (phase 4b):
   put a patient under, strong painkillers block it, and Anesthetic Surgery
   makes each surgery step 15% more likely to succeed. No change needed.
 
+Then (phase 4c):
+
+- Stomach samples: vomit records the swallowed poisons it brought up and
+  whether the person carries intestinal worms. An empty open beaker or vial
+  used on the vomit scoops up a stomach sample, and a powered laboratory
+  centrifuge (Pharmacology) spinning it prints a stomach test report naming
+  the poisons and confirming worms (`stomach_samples.dm`). There is no stool
+  in the game, so vomit stands in for it.
+
 Still to build:
 
-- Lab confirmation widened: stool and stomach samples, so swallowed poison
-  and worms can be confirmed too.
-- Better fluid support: IV saline as standard dehydration care.
 - Practical immunization clinics, and enabling region-group dosing once every
   receiving build reads the record (an operator switch; needs Val's go-ahead).
 
