@@ -889,7 +889,10 @@ ingots).
   - Click the engine maker, or press Ctrl-Z or Z in the hotkeys mode.
 
   - Choose the engine type. Note that different engines need various
-    amounts of steel per 1000 cc.
+    amounts of steel per 1000 cc. Later designs wait for their era:
+    turbine and Hesselman engines from 1943, and the high efficiency
+    4-stroke gasoline engine from 2013. Vehicle and airship design
+    sheets flag an engine your era cannot build yet.
 
   - Enter the size of the engine to build.
 

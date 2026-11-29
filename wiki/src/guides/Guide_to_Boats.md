@@ -178,6 +178,8 @@ Motorboats take any engine made with the [engine maker](Guide_to_Crafting.md#eng
 | Turbine | 250 cc | 250-400 cc | 250-600 cc |
 | Diesel, biodiesel | 300 cc | 300-400 cc | 300-600 cc |
 
+Turbine and Hesselman engines can be built from 1943, and the high-efficiency 4-stroke from 2013.
+
 An engine of 300 cc or more gives the fastest boat, so a 300-400 cc engine is a good choice for either hull.
 
 ## Driving a motorboat
