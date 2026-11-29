@@ -110,6 +110,7 @@ START_REGION_REFUSED_KINDS = ('RAID', 'ORBIT', 'BATTLE', 'EVENT', 'EXPEDITION', 
 HELP_STOP_SECONDS = 60  # help-stop waits this long for answers to drain
 HELP_STARTING_SECONDS = 300  # compatibility with a standalone bridge still starting
 HELP_SHARED_START_SECONDS = 10  # group bridge claims its host lock before loading corpora
+HELP_HEARTBEAT_FRESH_SECONDS = 10  # match player_help.dm heartbeat_fresh()
 # Chat translator (tools/edge-translator): the host service runs one for the whole group.
 TRANSLATOR_PORT = 55581
 TRANSLATOR_SOURCE = 'tools/edge-translator'
@@ -4249,7 +4250,7 @@ def ensure_help(group, start=detach):
 
 def help_status(group, now=time.time):
     """The one shared service: whether it runs, its pid and log, how many regions it is
-    answering in and its freshest heartbeat. "regions" has each region's spool for detail."""
+    answering in with a fresh heartbeat and its freshest heartbeat. "regions" has each region's spool for detail."""
     settings = group.get('player_help')
     if not settings:
         return {'configured': False}
@@ -4257,6 +4258,7 @@ def help_status(group, now=time.time):
     pid = shared or help_shared_starting_pid(group)
     regions = {}
     ages = []
+    answering = 0
     for region in group['regions']:
         region_id = region['id']
         owner = help_pid(group, region_id, now)
@@ -4269,13 +4271,16 @@ def help_status(group, now=time.time):
             entry['heartbeat_age_seconds'] = age
             if owner is not None and owner == shared:
                 ages.append(age)
+                if (entry['enabled'] and age < HELP_HEARTBEAT_FRESH_SECONDS
+                        and isinstance(answer.get('sequence'), str) and answer['sequence']):
+                    answering += 1
         except (OSError, ValueError):
             pass
         regions[region_id] = entry
     service = {'running': pid is not None, 'pid': pid, 'starting': shared is None and pid is not None,
                'log': str(help_dir(group) / 'shared' / 'worker.log'),
                'regions': len(regions),
-               'answering': sum(1 for entry in regions.values() if entry['enabled'] and shared is not None and entry['pid'] == shared),
+               'answering': answering,
                'heartbeat_age_seconds': min(ages) if ages else None,
                'other_workers': sorted(r for r, entry in regions.items() if entry['pid'] and entry['pid'] != shared)}
     return {'configured': True, 'stopped': not help_wanted(group), 'config': settings['config'],
