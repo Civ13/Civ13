@@ -155,5 +155,78 @@ class MineHeads(unittest.TestCase):
         self.assertIn('region_travel_worn_valid(item["kind"], item["amount"])', made)
 
 
+    def test_nobody_is_left_in_a_mine_that_falls_in(self):
+        character = proc(self.world, '/proc/mine_world_character(')
+        # An arrival never taken counts as somebody inside, so it is never spilled or lost;
+        # a guest's body cannot travel, so it holds nothing open and its gear is spilled.
+        self.assertIn('if(H.persistence_owner_ckey)\n\t\treturn TRUE', character)
+        self.assertIn('!IsGuestKey(key)', character)
+        self.assertIn('(!ishuman(L) || mine_world_character(L))', proc(self.world, '/proc/mine_world_spill_add('))
+        # The host also waits for no clients: a guest is shown out before the spill,
+        # and a connection after the spill cancels it, so later changes are gathered again.
+        check = proc(self.world, '/proc/mine_world_check()')
+        self.assertLess(check.index('if(clients.len)'), check.index('mine_world_spill()'))
+        self.assertIn('if(clients.len)\n\t\treturn', check)
+        # Admission voids a gathered spill before the client can change anything,
+        # and a spill gathered while somebody came in is dropped.
+        login = read('code/modules/client/client_procs.dm')
+        self.assertLess(login.index('mine_world_admit_client(src)'), login.index('clients += src'))
+        admit = proc(self.world, '/proc/mine_world_admit_client(')
+        self.assertLess(admit.index('mine_world_admissions++'), admit.index('fdel(MINE_SPILL_FILE)'))
+        self.assertIn('if(mine_world_spilled)\n\t\tmine_world_spilled = FALSE\n\t\tfdel(MINE_SPILL_FILE)', admit)
+        spill = proc(self.world, '/proc/mine_world_spill()')
+        self.assertLess(spill.index('var/admissions = mine_world_admissions'), spill.index('CHECK_TICK'))
+        self.assertLess(spill.index('admissions != mine_world_admissions || clients.len'), spill.index('text2file('))
+        self.assertIn('mine_world_refuses_guests()) && IsGuestKey(key)', read('code/modules/client/client_procs.dm'))
+        self.assertIn("not world.get('clients')", read('scripts/shard-group/expedition_slots.py'))
+        self.assertIn('mine_world_character(H)', proc(self.world, '/proc/mine_world_occupied()'))
+        sleepers = proc(self.world, '/proc/mine_world_carry_sleepers()')
+        self.assertIn('MINE_SLEEPER_WAIT', sleepers)
+        self.assertIn('if(mine_world_closing)\n\t\t\tcarry += H', sleepers)
+        self.assertIn('#define MINE_SLEEPER_WAIT (30 MINUTES)', self.world)
+        check = proc(self.world, '/proc/mine_world_check()')
+        self.assertLess(check.index('mine_world_carry_sleepers()'), check.index('mine_world_occupied()'))
+
+    def test_carrying_up_keeps_everything(self):
+        carry = proc(self.world, '/proc/mine_world_carry_up(')
+        # A refused carry moves and drops nothing: what cannot travel stays on
+        # the tile, for the entrance store, only once the trip is recorded.
+        self.assertNotIn('region_admin_send_leave_behind', carry)
+        self.assertNotIn('stop_pulling', carry)
+        self.assertIn('/obj/structure/region_gate/mine_way_up/carried/gate = new(get_turf(H))', carry)
+        self.assertIn('return TRUE', proc(self.world, '/obj/structure/region_gate/mine_way_up/carried/departure_in_place()'))
+        self.assertIn('region_admin_send_left_behind(H)', proc(self.world, '/obj/structure/region_gate/mine_way_up/carried/departure_leave_behind('))
+        settle = proc(self.world, '/obj/structure/region_gate/mine_way_up/carried/departure_before_finish(')
+        self.assertIn('H.drop_from_inventory(A, origin)', settle)
+        self.assertIn('S.remove_from_storage(A, origin)', settle)
+        self.assertIn('H.region_arrival_pending = pending', carry)
+        # Ownership is only borrowed for the trip: a refusal (a busy escrow too) puts it back.
+        self.assertNotIn('record_persistence_owner', carry)
+        self.assertLess(carry.index('gate.depart(H)'), carry.index('H.persistence_owner_ckey = recorded'))
+        self.assertIn('if(. != "departed" && !QDELETED(H))\n\t\tH.persistence_owner_ckey = recorded', carry)
+        carried = proc(self.world, '/obj/structure/region_gate/mine_way_up/carried\n')
+        self.assertIn('should_save = FALSE', carried)
+        self.assertIn('invisibility = 101', carried)
+
+    def test_a_mine_open_too_long_warns_then_falls_in(self):
+        self.assertIn('#define MINE_OPEN_LIMIT (6 HOURS)', self.world)
+        timing = proc(self.world, '/proc/mine_world_timing()')
+        self.assertIn('list(15, 5, 1)', timing)
+        self.assertIn('mine_world_closing = TRUE', timing)
+        # The opening time survives a reload, per generation.
+        opened = proc(self.world, '/proc/mine_world_opened()')
+        self.assertIn('opened["generation"] == info["generation"]', opened)
+        self.assertIn('MINE_OPENED_FILE', opened)
+
+    def test_the_last_one_up_may_let_it_fall_in(self):
+        last = proc(self.world, '/obj/structure/region_gate/mine_way_up/travel_confirmed(')
+        self.assertIn('mine_world_others_inside(H) == 0', last)
+        # Only once they are up.
+        self.assertLess(last.index('. = ..()'), last.index('mine_world_called_at = world.time'))
+        self.assertIn('QDELETED(H) || !H.loc', last)
+        check = proc(self.world, '/proc/mine_world_check()')
+        self.assertIn('!mine_world_closing && !called && world.time - mine_world_empty_since < MINE_EMPTY_WAIT', check)
+
+
 if __name__ == '__main__':
     unittest.main()

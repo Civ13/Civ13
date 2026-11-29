@@ -15,6 +15,12 @@
 //   MINE_EMPTY_WAIT, it gathers everything left lying in it into its spill and
 //   says so in its status (mine_empty). The host then stops it and moves the
 //   spill into the mine's entrance store before it deletes anything.
+// - Nobody is left behind (no action may remove a player from the game): a
+//   character asleep in the mine for MINE_SLEEPER_WAIT is carried up the shaft
+//   with everything it wears and carries, and so is a body that arrived and
+//   was never taken. A mine open for MINE_OPEN_LIMIT falls in: everyone inside
+//   is warned MINE_WARNINGS before, then carried up, and so is anyone who comes
+//   down after. The last one up may let it fall in behind them at once.
 
 #define MINE_WORLD_FILE "config/mine.json"
 #define MINE_SPILL_FILE "data/mine-spill.json"
@@ -22,10 +28,26 @@
 #define MINE_SPILL_MAX 20000
 #define MINE_EMPTY_WAIT (10 MINUTES)
 #define MINE_WATCH_EVERY (30 SECONDS)
+#define MINE_OPENED_FILE "data/mine-opened.json"
+#define MINE_SLEEPER_WAIT (30 MINUTES)
+#define MINE_OPEN_LIMIT (6 HOURS)
+#define MINE_CALLED_HOLD (5 MINUTES)
 
 var/global/list/mine_world_info = null
 var/global/mine_world_empty_since = 0
 var/global/mine_world_spilled = FALSE
+// When this generation first started (world.realtime), kept in MINE_OPENED_FILE.
+var/global/mine_world_opened_at
+// TRUE once the mine is falling in: everyone inside is carried up.
+var/global/mine_world_closing
+// When the last one up let it fall in behind them (world.time), or 0.
+var/global/mine_world_called_at
+// Warnings already given, by minutes before the mine falls in.
+var/global/list/mine_world_warned
+// Each sleeping character's ref = world.time it was first seen asleep.
+var/global/list/mine_world_asleep_since
+// How many clients were admitted: a spill gathered while one came in is stale.
+var/global/mine_world_admissions
 
 /obj/map_metadata/nomads/mine
 	title = "A Mine"
@@ -156,6 +178,66 @@ var/global/mine_world_spilled = FALSE
 			destination = trip["region"]
 	return ..()
 
+// The last one inside may let the mine fall in behind them: it then goes
+// without the usual wait once they are up.
+/obj/structure/region_gate/mine_way_up/travel_confirmed(mob/living/human/H)
+	var/last = !mine_world_closing && mine_world() && mine_world_others_inside(H) == 0
+	var/call_it = last && player_alert(H, "You are the last one in the mine. Let it fall in behind you once you are up? Anything left lying down here goes to the entrance store, and the mine forms afresh, with new rock, the next time it is opened.", "Way up", list("Leave it standing", "Let it fall in")) == "Let it fall in"
+	var/who = key_name(H)
+	. = ..()
+	// Only once they are up: a trip refused leaves the mine standing.
+	if(call_it && (QDELETED(H) || !H.loc))
+		mine_world_called_at = world.time
+		log_game("Mine world: [who] let the mine fall in behind them.")
+
+// The hidden way up a character is carried by when they cannot climb it
+// themselves (asleep, or when the mine falls in).
+/obj/structure/region_gate/mine_way_up/carried
+	name = "carried up"
+	invisibility = 101
+	icon = null
+	mouse_opacity = 0
+	should_save = FALSE
+
+/obj/structure/region_gate/mine_way_up/carried/accepts_arrivals()
+	return FALSE
+
+/obj/structure/region_gate/mine_way_up/carried/attack_hand(mob/living/human/user)
+	return
+
+/obj/structure/region_gate/mine_way_up/carried/attack_ghost(mob/user)
+	return
+
+// Carried where they lie: a refused carry moves and drops nothing. What no trip
+// can carry is put on their tile, for the entrance store, only once the trip
+// is recorded.
+/obj/structure/region_gate/mine_way_up/carried/departure_in_place()
+	return TRUE
+
+/obj/structure/region_gate/mine_way_up/carried/departure_leave_behind(mob/living/human/H)
+	if(istext(H.region_travel_items()))
+		return region_admin_send_left_behind(H)
+	return null
+
+/obj/structure/region_gate/mine_way_up/carried/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
+	if(length(leave_behind))
+		log_game("Mine world: [H.real_name] left behind what could not travel, for the entrance store.")
+	H.stop_pulling()
+	if(H.buckled)
+		H.buckled.unbuckle_mob()
+	for(var/atom/movable/A in leave_behind)
+		if(QDELETED(A))
+			continue
+		var/obj/item/weapon/storage/S = A.loc
+		if(istype(S) && S.loc == H && istype(A, /obj/item))
+			S.remove_from_storage(A, origin)
+		else if(A.loc == H && istype(A, /obj/item))
+			H.drop_from_inventory(A, origin)
+		else
+			continue
+		if(!QDELETED(A) && A.loc != origin)
+			A.forceMove(origin)
+
 // The land a mine hangs from, where the home of somebody who dies in it goes; null elsewhere.
 /proc/mine_world_death_origin()
 	if(!istype(map, /obj/map_metadata/nomads/mine))
@@ -163,12 +245,30 @@ var/global/mine_world_spilled = FALSE
 	var/list/info = mine_world()
 	return info ? info["origin"] : null
 
+// TRUE when H is a living player's character: online, asleep, or arrived and
+// not yet taken.
+// A guest's body is no character: it cannot travel, so its gear is spilled.
+/proc/mine_world_character(mob/living/human/H)
+	if(QDELETED(H) || H.stat == DEAD)
+		return FALSE
+	if(H.persistence_owner_ckey)
+		return TRUE
+	var/key = H.client ? H.client.key : H.key
+	return istext(key) && length(key) && !IsGuestKey(key)
+
 // TRUE while a living character, online or asleep, is anywhere in the mine.
 /proc/mine_world_occupied()
 	for(var/mob/living/human/H in human_mob_list)
-		if(H.stat != DEAD && (H.client || H.ckey))
+		if(mine_world_character(H))
 			return TRUE
 	return FALSE
+
+// How many characters other than H are in the mine.
+/proc/mine_world_others_inside(mob/living/human/H)
+	. = 0
+	for(var/mob/living/human/other in human_mob_list)
+		if(other != H && mine_world_character(other))
+			.++
 
 /hook/roundstart/proc/mine_world_begin()
 	if(istype(map, /obj/map_metadata/nomads/mine) && mine_world())
@@ -178,6 +278,7 @@ var/global/mine_world_spilled = FALSE
 /proc/mine_world_watch()
 	set waitfor = FALSE
 	mine_world_resume()
+	mine_world_opened_at = mine_world_opened()
 	while(TRUE)
 		sleep(MINE_WATCH_EVERY)
 		try
@@ -201,9 +302,130 @@ var/global/mine_world_spilled = FALSE
 		return
 	fdel(MINE_SPILL_FILE)
 
+// When this generation of the mine first started (world.realtime): read from
+// MINE_OPENED_FILE, or now, written there, for a new generation.
+/proc/mine_world_opened()
+	var/list/info = mine_world()
+	var/list/opened = null
+	if(fexists(MINE_OPENED_FILE))
+		try
+			opened = json_decode(file2text(MINE_OPENED_FILE))
+		catch
+			opened = null
+	if(islist(opened) && opened["mine"] == info["mine"] && opened["generation"] == info["generation"] && isnum(opened["at"]))
+		return opened["at"]
+	fdel(MINE_OPENED_FILE)
+	text2file(json_encode(list("mine" = info["mine"], "generation" = info["generation"], "at" = world.realtime)), MINE_OPENED_FILE)
+	return world.realtime
+
+// Minutes left before the mine falls in of its own accord.
+/proc/mine_world_minutes_left()
+	return max(0, round((mine_world_opened_at + MINE_OPEN_LIMIT - world.realtime) / (1 MINUTE), 1))
+
+// Warns everyone inside as the mine's time runs out, then lets it fall in.
+/proc/mine_world_timing()
+	if(mine_world_closing || !mine_world_opened_at)
+		return
+	var/left = mine_world_minutes_left()
+	if(left <= 0)
+		mine_world_closing = TRUE
+		log_game("Mine world: open [MINE_OPEN_LIMIT / (1 HOUR)] hours; it falls in and everyone inside is carried up.")
+		mine_world_tell(SPAN_DANGER("The timbers groan and give way: the mine is falling in! You are hurried up the shaft with everything you carry."))
+		return
+	if(!mine_world_warned)
+		mine_world_warned = list()
+	for(var/minutes in list(15, 5, 1))
+		if(left > minutes || ("[minutes]" in mine_world_warned))
+			continue
+		mine_world_warned += "[minutes]"
+		mine_world_tell(SPAN_WARNING("The timbers creak and dust sifts down: the mine will fall in within [minutes] minute\s. Anything left lying here goes to the entrance store; everyone still inside is hurried up the shaft."))
+		break
+
+/proc/mine_world_tell(text)
+	for(var/mob/living/human/H in human_mob_list)
+		if(H.client)
+			to_chat(H, text)
+
+// Carries one character up the shaft to the head: what cannot travel stays
+// on their tile here, for the entrance store. Returns "departed" or why not. Sleeps.
+/proc/mine_world_carry_up(mob/living/human/H, why)
+	if(!mine_world_character(H) || event_stash_holds(H))
+		return "They cannot be carried."
+	var/obj/structure/region_gate/mine_way_up/carried/gate = new(get_turf(H))
+	. = gate.closed_reason()
+	if(!. && shard_group.peers[gate.destination]["state"] != "UP")
+		. = shard_group.wake_peer(gate.destination)
+	// The trip names the account it carries. A body with none yet takes its
+	// player's for the trip only: a refused carry changes no ownership here.
+	var/recorded = H.persistence_owner_ckey
+	if(!. && !recorded && H.client && !IsGuestKey(H.client.key))
+		H.persistence_owner_ckey = H.client.owner_key()
+	if(!. && !H.persistence_owner_ckey)
+		. = "They have no account."
+	if(!.)
+		if(H.client)
+			to_chat(H, SPAN_WARNING(mine_world_closing ? "The mine is falling in. You are hurried up the shaft with everything you carry." : "You are carried up the shaft."))
+		// An arrival never taken is carried as it is, waiting for its player at the head.
+		var/pending = H.region_arrival_pending
+		H.region_arrival_pending = FALSE
+		. = gate.depart(H)
+		if(. != "departed" && !QDELETED(H))
+			H.region_arrival_pending = pending
+	if(. != "departed" && !QDELETED(H))
+		H.persistence_owner_ckey = recorded
+	if(!QDELETED(gate))
+		qdel(gate)
+	if(. == "departed")
+		log_game("Mine world: [why]; [H.persistence_owner_ckey]'s [H.real_name] was carried up.")
+
+// Who is carried up this check: everyone when the mine is falling in, else
+// those asleep (or arrived and not taken) for MINE_SLEEPER_WAIT.
+/proc/mine_world_carry_sleepers()
+	if(!mine_world_asleep_since)
+		mine_world_asleep_since = list()
+	var/list/seen = list()
+	var/list/carry = list()
+	for(var/mob/living/human/H in human_mob_list)
+		if(!mine_world_character(H))
+			continue
+		if(mine_world_closing)
+			carry += H
+			continue
+		if(H.client)
+			continue
+		var/ref = "\ref[H]"
+		seen[ref] = mine_world_asleep_since[ref] || world.time
+		if(world.time - seen[ref] >= MINE_SLEEPER_WAIT)
+			carry += H
+	mine_world_asleep_since = seen
+	for(var/mob/living/human/H in carry)
+		var/result = mine_world_carry_up(H, mine_world_closing ? "the mine fell in" : "asleep in the mine")
+		if(result != "departed")
+			log_game("Mine world: [H.real_name] could not be carried up yet: [result]")
+		CHECK_TICK
+
+// TRUE in a mine world: client/New turns guests away (no account, so no
+// character that can travel up the shaft).
+/proc/mine_world_refuses_guests()
+	return istype(map, /obj/map_metadata/nomads/mine)
+
+// Called by client/New before a client joins the world: in a mine, it voids a
+// gathered spill before the newcomer can change anything, so the mine stays
+// open until it is gathered again.
+/proc/mine_world_admit_client(client/C)
+	if(!istype(map, /obj/map_metadata/nomads/mine))
+		return
+	mine_world_admissions++
+	if(mine_world_spilled)
+		mine_world_spilled = FALSE
+		fdel(MINE_SPILL_FILE)
+		log_game("Mine world: [C.key] came in after the spill; it is gathered again once nobody is left.")
+
 /proc/mine_world_check()
 	if(!ticker || ticker.current_state != GAME_STATE_PLAYING || persistence_save_in_progress)
 		return
+	mine_world_timing()
+	mine_world_carry_sleepers()
 	if(mine_world_occupied())
 		mine_world_empty_since = 0
 		if(mine_world_spilled)
@@ -212,12 +434,18 @@ var/global/mine_world_spilled = FALSE
 			fdel(MINE_SPILL_FILE)
 			log_game("Mine world: somebody is inside again; it is not empty.")
 		return
+	// Gathered only with nobody connected (the host waits for that too); a
+	// newcomer voids a gathered spill on admission (mine_world_admit_client).
+	if(clients.len)
+		return
 	if(mine_world_spilled)
 		return
 	if(!mine_world_empty_since)
 		mine_world_empty_since = world.time
 		return
-	if(world.time - mine_world_empty_since < MINE_EMPTY_WAIT)
+	// Falling in, or let fall by the last one up: no wait.
+	var/called = mine_world_called_at && world.time - mine_world_called_at < MINE_CALLED_HOLD
+	if(!mine_world_closing && !called && world.time - mine_world_empty_since < MINE_EMPTY_WAIT)
 		return
 	mine_world_spilled = mine_world_spill()
 
@@ -229,11 +457,16 @@ var/global/mine_world_spilled = FALSE
 	var/list/info = mine_world()
 	var/list/items = list()
 	var/list/unrecorded = list()
+	var/admissions = mine_world_admissions
 	for(var/z = 1 to world.maxz)
 		for(var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
 			for(var/atom/movable/M in T)
 				mine_world_spill_add(M, items, unrecorded)
 			CHECK_TICK
+	// Somebody came in while it was gathered (it yields): it is gathered again later.
+	if(admissions != mine_world_admissions || clients.len)
+		log_game("Mine world: somebody came in while the spill was gathered; it waits.")
+		return FALSE
 	if(items.len > MINE_SPILL_MAX)
 		log_game("Mine world: [items.len] items are more than one spill holds ([MINE_SPILL_MAX]); it stays open.")
 		message_admins("Mine [info["mine"]] holds [items.len] loose items, more than its entrance store takes. It stays open; clear some by hand.")
@@ -261,7 +494,7 @@ var/global/mine_world_spilled = FALSE
 	// The dead keep nothing; crates, carts and the like give up what they hold.
 	if(istype(M, /mob/living))
 		var/mob/living/L = M
-		if(L.stat != DEAD)
+		if(L.stat != DEAD && (!ishuman(L) || mine_world_character(L)))
 			return
 	else if(!istype(M, /obj/structure) && !istype(M, /obj/machinery))
 		return
@@ -274,3 +507,7 @@ var/global/mine_world_spilled = FALSE
 #undef MINE_SPILL_MAX
 #undef MINE_EMPTY_WAIT
 #undef MINE_WATCH_EVERY
+#undef MINE_OPENED_FILE
+#undef MINE_SLEEPER_WAIT
+#undef MINE_OPEN_LIMIT
+#undef MINE_CALLED_HOLD
