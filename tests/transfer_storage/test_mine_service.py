@@ -181,6 +181,9 @@ class AskTests(Fixture):
         shown = self.mines.snapshots(['alpha', 'far1'])
         self.assertEqual(['mine-1'], sorted(shown['alpha']))
         self.assertEqual(['mine-1', 'mine-2'], sorted(shown['far1']))
+        # The drift's own world shows it and the mine its way up leads to.
+        self.host_forms('far2', 'mine-2')
+        self.assertEqual(['mine-1', 'mine-2'], sorted(self.mines.snapshots(['far2'])['far2']))
         self.assertIn('not reached', self.mines.decide('alpha', {'op': 'open', 'actor': 'ann', 'mine': 'mine-2'}, self.lands)[1])
 
     def test_with_every_slot_taken_the_ask_waits_and_the_host_is_asked_for_more(self):

@@ -240,8 +240,8 @@ class MineService:
 
     def snapshots(self, regions):
         """For each of regions, the mines its world shows: those whose heads
-        stand in it (its own, or drifts dug from the mine it holds) and the mine
-        it holds. Each with its flavor, head, floors, generation, entrance store
+        stand in it (its own, or drifts dug from the mine it holds), the mine it
+        holds and that mine's parent (a drift's way up leads there). Each with its flavor, head, floors, generation, entrance store
         (the generation and how many things it holds, or None) and its trip, if
         it has one. The records are read once for every region."""
         if not self.folder or not self.chart.slots:
@@ -253,11 +253,12 @@ class MineService:
         for region in regions:
             record = self._slot_record(region) if region in self.chart.slots else None
             held = record.get('mine') if record and record.get('state') == 'MINE' else None
+            above = mines[held]['parent'] if held in mines else None
             answer[region] = {
                 mine_id: {'flavor': mine['flavor'], 'origin': mine['origin'], 'parent': mine['parent'], 'head': mine['head'],
                           'top_depth': mine['top_depth'], 'floors': mine['floors'], 'generation': mine['generation'],
                           'store': mine['store'] and {'generation': mine['store']['generation'], 'items': mine['store']['items']},
                           'trip': trips.get(mine_id)}
                 for mine_id, mine in mines.items()
-                if mine_id == held or (mine['parent'] is None and mine['origin'] == region) or (held and mine['parent'] == held)}
+                if mine_id in (held, above) or (mine['parent'] is None and mine['origin'] == region) or (held and mine['parent'] == held)}
         return answer

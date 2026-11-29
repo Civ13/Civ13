@@ -333,7 +333,7 @@ class MineSlotTests(Fixture):
         self.assertIn('/obj/map_metadata/nomads/mine', keys['"f"'])
         way = [xy for xy, key in cells.items() if key == 'e']
         self.assertEqual([landing(side)], way, 'one way up, in the middle')
-        self.assertIn('/obj/structure/mine_way_up', keys['"e"'])
+        self.assertIn('/obj/structure/region_gate/mine_way_up', keys['"e"'])
         # No open cell touches unformed rock: the chamber is ringed by formed rock.
         for (x, y), key in cells.items():
             if key in ('d', 'e'):
