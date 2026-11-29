@@ -27,4 +27,9 @@ is never done, listed or assignable where book research is off.
 Era bills (`docs/era-bills.md`, `code/modules/research_tree/era_bills.dm`): the fixture checks each
 bill names real stacks from earlier subjects, only book-research worlds bill, a damaged saved record is
 cleaned, a bill takes only what it still owes, anyone at the bench may deliver, the World War II capstones
-refuse their old part and take the bill in its place, and a paid bill finishes the chapter.
+refuse their old part, and a paid bill plus the recorded trial finishes the chapter.
+
+Industrial bridge trials (`docs/1903-to-1943-industrial-bridge.md`): a fueled plane in the air
+demonstrates Powered Flight and finishes only on an intact landing; a fueled motor vehicle with a
+loaded crate counts its tiles toward the convoy trial and stops when it runs dry; experimental plane
+parts make the assembled plane experimental; half a Powered Flight chapter allows the plane kit only.

@@ -9,8 +9,10 @@
 // every part itself. Cooperation comes from need, not from a rule.
 // - Deliveries are written into the book (research_bills), so they travel with
 //   it. Copying or printing a book never copies deliveries.
-// - A capstone with no demonstration (the World War II pair) takes its bill in
-//   place of the old bench prototype (a small fuel tank, a shell casing).
+// - A capstone with no demonstration takes its bill in place of the old bench
+//   prototype. Since the industrial bridge (docs/1903-to-1943-industrial-bridge.md)
+//   every billed capstone has a demonstration, so each needs study, bill and
+//   demonstration; the rule stays for any later capstone without one.
 // - The chapter is finished once its study, demonstration or prototype and
 //   bill are all in. Writing a lost capstone again from memory needs no bill.
 // Doc: docs/era-bills.md. Nothing here sleeps.

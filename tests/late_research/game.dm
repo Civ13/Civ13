@@ -181,7 +181,9 @@ var/late_wait_result = TRUE
 	for(var/id in field_experiments)
 		var/list/E = field_experiments[id]
 		var/datum/research_node/N = get_research_node(E[1])
-		var/practice = findtext(E[2], "craft:") == 1 || findtext(E[2], "deed:") == 1
+		// A deed named in field_activities (the municipal well works) is a known
+		// activity, not practice, so late nodes may use it.
+		var/practice = (findtext(E[2], "craft:") == 1 || findtext(E[2], "deed:") == 1) && !(E[2] in field_activities)
 		if(!N || (practice && N.era_tier >= 5) || (!practice && !(E[2] in field_activities)) || E[3] < 1 || E[4] <= 0 || !length(E[5]))
 			formed = FALSE
 			world.log << "FAIL: experiment [id] is malformed"
@@ -253,19 +255,24 @@ var/late_wait_result = TRUE
 		var/datum/research_node/N = get_research_node(node_id)
 		late_check(N && N.mode == RESEARCH_MODE_PROTOTYPE && node_needs_demonstration(node_id) && findtext(prototype_need_label(N), "demonstration"), "[node_id] is a capstone that needs a demonstration")
 	late_check(!node_needs_demonstration("printing_currency") && findtext(prototype_need_label(get_research_node("printing_currency")), "used on the bench"), "other capstones keep their prototype")
-	late_check(!node_needs_demonstration("mechanized_war") && findtext(prototype_need_label(get_research_node("mechanized_war")), "bill of materials"), "the World War II capstones take a bill instead of a prototype")
+	// The World War II pair are trials now (docs/1903-to-1943-industrial-bridge.md):
+	// study, bill and demonstration, like Steam Power and Electricity.
+	for (var/ww_id in list("powered_flight", "mechanized_war"))
+		late_check(node_needs_demonstration(ww_id) && node_has_bill(ww_id) && !capstone_bill_replaces_prototype(ww_id) && findtext(prototype_need_label(get_research_node(ww_id)), "ride in it to record"), "[ww_id] needs study, bill and a trial the recorder rides along on")
+	late_check(findtext(prototype_need_label(get_research_node("powered_flight")), "experimental light plane"), "the flight trial says how to build a plane")
 	// No demonstration may need something its own subject (or a later one)
-	// unlocks, unless an experimental build covers it (Val, 2026-11-18).
+	// unlocks, unless an experimental build covers it (Val, 2026-11-18). A
+	// needed part may come from any subject that does not build on this one,
+	// such as Automobiles' wheels for the flight trial.
 	// Proven failing first: dropping the kit list fails steam_power and electricity.
 	for (var/node_id in capstone_demonstrations)
 		var/list/D = capstone_demonstrations[node_id]
 		var/list/needs = D.len >= 4 ? D[4] : null
 		late_check(islist(needs) && needs.len, "[node_id] lists what its demonstration needs built")
-		var/list/earlier = late_research_ancestors(node_id)
 		for (var/needed in needs)
 			var/req = get_recipe_node_req("[needed]")
 			// An experimental build is allowed whatever subject normally gates it.
-			var/ok = !req || (req in earlier) || (needed in D[3])
+			var/ok = !req || (needed in D[3]) || (req != node_id && !(node_id in late_research_ancestors(req)))
 			late_check(ok, "[node_id]'s demonstration can get [needed] (needs [req ? req : "nothing"]) before [node_id] is learned")
 	late_check(findtext(prototype_need_label(get_research_node("steam_power")), "experimental steam engine"), "the steam power demonstration says how to build the engine")
 	map.book_research = FALSE
@@ -360,7 +367,7 @@ var/late_wait_result = TRUE
 			var/datum/research_node/RQ = req ? get_research_node(req) : null
 			late_check(!req || (req in earlier) || (RQ && RQ.era_tier < N.era_tier), "[node_id]'s [key] comes from an earlier subject (needs [req ? req : "nothing"])")
 	late_check(!node_has_bill("printing_currency") && !node_has_bill("gunpowder") && !node_has_bill("iron_smithing"), "Medieval and Imperial capstones have no bill")
-	late_check(!capstone_bill_replaces_prototype("steam_power") && capstone_bill_replaces_prototype("powered_flight") && capstone_bill_replaces_prototype("mechanized_war"), "only the capstones without a demonstration take the bill as their prototype")
+	late_check(!capstone_bill_replaces_prototype("steam_power") && !capstone_bill_replaces_prototype("powered_flight") && !capstone_bill_replaces_prototype("mechanized_war"), "every billed capstone has a demonstration, so no bill stands in for a prototype")
 	for (var/cid in research_nodes)
 		var/datum/research_node/C = research_nodes[cid]
 		if (C && C.mode == RESEARCH_MODE_PROTOTYPE && C.era_tier >= 4)
@@ -385,7 +392,7 @@ var/late_wait_result = TRUE
 	late_check(plain.deliver_bill("steam_power", "coal", 25) == 25 && plain.deliver_bill("steam_power", "coal", 50) == 35 && plain.deliver_bill("steam_power", "coal", 5) == 0, "a bill takes only what it still needs")
 	late_check(plain.bill_left("steam_power")["iron"] == 40 && !("coal" in plain.bill_left("steam_power")), "what is left is counted per material")
 	late_check(!plain.monk_copy_source_allowed() && !plain.monk_copy_blank(), "a book with deliveries is not a blank or a copy source")
-	// World War II: the old part is refused, the bill stands in for it.
+	// World War II: the old part is refused; bill and trial finish the chapter.
 	var/datum/research_node/MW = get_research_node("mechanized_war")
 	var/mob/living/human/late_fixture/smith = new(locate(5,5,1))
 	smith.teach("field_artillery")
@@ -408,8 +415,81 @@ var/late_wait_result = TRUE
 	var/obj/item/stack/material/wood/wood = new(smith)
 	late_check(!bench.take_bill_delivery(wood, smith, war, MW), "something off the bill is not taken for it")
 	late_pay_bill(bench, smith, war, "mechanized_war")
-	late_check(war.has_research_chapter("mechanized_war") && !length(war.research_bills), "the paid bill finishes the chapter and clears its record")
+	late_check(!war.has_research_chapter("mechanized_war") && war.bill_complete("mechanized_war"), "study and a paid bill still wait for the convoy trial")
+	late_check(commit_demonstration(smith, war, "mechanized_war") && war.has_research_chapter("mechanized_war") && !length(war.research_bills), "the recorded trial finishes the chapter and clears the bill record")
+	late_check(!demonstration_carrier_ok(war, "mechanized_war"), "a finished chapter takes no second trial")
 	qdel(bench)
+
+// The industrial bridge's trials (docs/1903-to-1943-industrial-bridge.md).
+/proc/late_test_industrial_trials()
+	// Flight: a minute up on fuel, then down with the wheels whole.
+	var/obj/structure/vehicleparts/axis/aircraft/airframe/plane = new(locate(6,2,1))
+	var/obj/structure/engine/internal/gasoline/motor = new(locate(6,3,1))
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small/tank = new(locate(6,3,1))
+	motor.fueltank = tank
+	plane.engine = motor
+	plane.flight_state = AIRCRAFT_LOW
+	late_check(!demonstration_machine_running("powered_flight", plane), "a dry, cold engine flies nothing")
+	tank.reagents.add_reagent("gasoline", 50)
+	motor.on = TRUE
+	late_check(demonstration_machine_running("powered_flight", plane), "a fueled plane in the air demonstrates Powered Flight")
+	late_check(!demonstration_machine_running("mechanized_war", plane), "a plane is not a supply convoy")
+	var/list/trial = list()
+	late_check(demonstration_trial_result("powered_flight", plane, trial) == 0, "the flight trial waits for the landing")
+	var/obj/structure/vehicleparts/movement/W = new(locate(6,4,1))
+	plane.wheels += W
+	plane.flight_state = AIRCRAFT_GROUND
+	late_check(demonstration_trial_result("powered_flight", plane, trial) == 1 && demonstration_trial_going("powered_flight", plane), "landing intact finishes the flight trial")
+	W.broken = TRUE
+	late_check(demonstration_trial_result("powered_flight", plane, trial) == 2, "a crash with broken wheels fails it")
+	// The experimental plane is one machine: parts hand their time to the controls.
+	var/obj/structure/bed/chair/drivers/aircraft/loose/seat = new(locate(6,2,1))
+	seat.make_experimental("powered_flight")
+	var/seat_expires = world.realtime + 600
+	seat.experimental_expires = seat_expires
+	var/obj/structure/vehicleparts/frame/car/aircraft/section/F = new(locate(6,2,1))
+	plane.components += F
+	late_check(plane.absorb_experimental_parts() && plane.experimental_node == "powered_flight" && plane.experimental_expires == seat_expires && !seat.experimental_node && seat.name == initial(seat.name), "an experimental seat makes the whole plane experimental")
+	plane.components -= F
+	qdel(F)
+	qdel(seat)
+	// Convoy: a fueled motor vehicle with a loaded crate, counted in tiles.
+	var/obj/structure/vehicleparts/axis/car/truck = new(locate(7,2,1))
+	var/obj/structure/engine/internal/gasoline/truck_motor = new(locate(7,3,1))
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small/truck_tank = new(locate(7,3,1))
+	truck_tank.reagents.add_reagent("gasoline", 50)
+	truck_motor.fueltank = truck_tank
+	truck_motor.on = TRUE
+	truck.engine = truck_motor
+	late_check(!demonstration_machine_running("mechanized_war", truck), "an empty truck carries no supplies")
+	var/obj/structure/closet/crate/crate = new(locate(7,4,1))
+	truck.transporting += crate
+	late_check(!demonstration_machine_running("mechanized_war", truck), "an empty crate is not a load")
+	new /obj/item/stack/material/steel(crate)
+	late_check(demonstration_machine_running("mechanized_war", truck), "a fueled truck with a loaded crate is a supply convoy")
+	var/list/run = list()
+	truck.loc = locate(1,1,1)
+	demonstration_trial_step("mechanized_war", truck, run)
+	for (var/leg = 1 to 7)
+		truck.loc = (leg % 2) ? locate(8,8,1) : locate(1,1,1)
+		demonstration_trial_step("mechanized_war", truck, run)
+	late_check(run["tiles"] == 49 && demonstration_trial_result("mechanized_war", truck, run) == 0, "the convoy counts the tiles it covers and waits for the rest")
+	for (var/leg = 8 to 15)
+		truck.loc = (leg % 2) ? locate(8,8,1) : locate(1,1,1)
+		demonstration_trial_step("mechanized_war", truck, run)
+	late_check(run["tiles"] == 105 && demonstration_trial_result("mechanized_war", truck, run) == 1, "a hundred tiles with the cargo aboard finishes it")
+	truck_tank.reagents.clear_reagents()
+	late_check(!demonstration_trial_going("mechanized_war", truck), "running dry stops the trial")
+	// The kit lets a half-written Powered Flight chapter build a light plane, not a truck.
+	var/mob/living/human/late_fixture/pilot = new(locate(5,3,1))
+	pilot.teach("combustion")
+	var/datum/research_node/PF = get_research_node("powered_flight")
+	var/obj/item/weapon/book/notes = new(pilot)
+	notes.add_research_work("powered_flight", round(PF.cost_ticks * 0.6))
+	late_check(demonstration_kit_allowed(pilot, "/obj/structure/vehicleparts/axis/aircraft/airframe") && demonstration_kit_allowed(pilot, "/obj/structure/vehicleparts/frame/car/aircraft/section") && demonstration_kit_allowed(pilot, "/obj/structure/bed/chair/drivers/aircraft/loose"), "half a Powered Flight chapter lets its carrier build an experimental plane")
+	late_check(!demonstration_kit_allowed(pilot, "/obj/structure/car_workshop/hangar"), "but not a hangar")
+	qdel(plane)
+	qdel(truck)
 
 // Prototypes and field study (subject_prototypes.dm).
 /proc/late_test_subject_prototypes()
@@ -1316,6 +1396,7 @@ var/late_wait_result = TRUE
 		late_test_field_work()
 		late_test_practice_work()
 		late_test_demonstrations()
+		late_test_industrial_trials()
 		late_test_era_bills()
 		late_test_subject_prototypes()
 		late_test_learning_by_doing()
