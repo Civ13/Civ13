@@ -163,9 +163,21 @@ var/global/probe_cpu = 0
 	palm.loc = null
 	for (var/obj/structure/wild/W in trees)
 		W.loc = null
-	text2file(json_encode(list("foliage" = foliage, "forest" = forest, "still_eye" = still_eye, "fields" = out, "builds" = builds, "build_ds" = build_ds, "cached_ds" = cached_ds, "cleared" = cleared, "see_over" = los_see_over_cases(), "rays" = rays, "agree" = agree, "ray_ds" = ray_ds)), "result.json")
+	text2file(json_encode(list("foliage" = foliage, "forest" = forest, "still_eye" = still_eye, "fields" = out, "field_edges" = los_field_edge_cases(), "builds" = builds, "build_ds" = build_ds, "cached_ds" = cached_ds, "cleared" = cleared, "see_over" = los_see_over_cases(), "rays" = rays, "agree" = agree, "ray_ds" = ray_ds)), "result.json")
 	world.log << "LOS_TERRAIN DONE"
 	shutdown()
+
+// Exercise both included and excluded cells at opposite map corners.
+/proc/los_field_edge_cases()
+	var/datum/terrain_heights/H = new
+	H.maxx = 3
+	H.maxy = 3
+	H.rows_by_z["1"] = list("789", "456", "123")
+	var/datum/los_terrain_field/F = new
+	F.build(H, 3, 1, 1, 0, 0, LOS_EYE_STANDING, 1)
+	var/list/southeast = F.ground
+	F.build(H, 1, 3, 1, 0, 0, LOS_EYE_STANDING, 1)
+	return list(southeast, F.ground)
 
 // Seeing over lower blockers: an eye on a 6-level hill looks east over flat
 // ground at height 0. Returns "name=blocked" for each case.

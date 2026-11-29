@@ -218,10 +218,11 @@ var/global/los_eye_offsets_paused = FALSE
 	var/n = 1
 	for (var/i = -radius, i <= radius, i++)
 		var/cx = x + i
+		var/in_bounds_x = cx >= 1 && cx <= maxx
 		for (var/j = -radius, j <= radius, j++)
 			var/cy = y + j
 			var/g = 0
-			if (cx >= 1 && cx <= maxx && cy >= 1 && cy <= maxy)
+			if (in_bounds_x && cy >= 1 && cy <= maxy)
 				g = terrain_height_levels[text2ascii(rows[maxy - cy + 1], cx)]
 			if (g != base)
 				flat = FALSE

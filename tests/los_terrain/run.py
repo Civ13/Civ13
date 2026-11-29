@@ -203,6 +203,12 @@ def main():
             return 1
         result = json.loads((work / 'result.json').read_text())
     bad = len(problems)
+    expected_edges = [[0, 2, 5, 0, 3, 6, 0, 0, 0], [0, 0, 0, 4, 7, 0, 5, 8, 0]]
+    if result['field_edges'] != expected_edges:
+        bad += 1
+        print('MISMATCH field corners:', result['field_edges'], 'want', expected_edges)
+    else:
+        print('field corners: ordered ground including zero fills matches')
     hidden_total = 0
     for eye, got in zip(eyes, result['fields']):
         want = reference(H, *eye)
