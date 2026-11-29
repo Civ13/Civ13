@@ -3437,7 +3437,9 @@ SUITES = {
         'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
     # Raw chemical feedstocks: brine cell, gasbag pours into the bench, calcium from quicklime.
     'chemical_feedstocks': {'files': ('tests/chemical_feedstocks/test_feedstocks.py',),
-        'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'docs/chemical-feedstocks.md'), 'shared_paths': (
+        'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'code/modules/reagents/feedstock_ores.dm',
+            'docs/chemical-feedstocks.md', 'icons/obj/chemical_ores.dmi', 'icons/obj/air_separation.dmi', 'tests/sprites/create_chemical_ores.py'), 'shared_paths': (
+        'code/game/turfs/floor_attackby.dm', 'code/modules/reagents/Chemistry-Machinery.dm', 'tests/chemistry/biochemistry.dm',
         'code/modules/reagents/laboratory.dm', 'code/modules/naval/gas_works.dm', 'code/modules/1713/station_water.dm',
         'code/modules/1713/clay_lime_fire.dm', 'code/modules/research_tree/research_node.dm',
         'code/modules/reagents/biochemistry.dm', 'code/modules/1713/factory_vessel.dm',

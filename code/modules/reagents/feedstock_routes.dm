@@ -83,35 +83,11 @@
 		playsound(src, 'sound/effects/slosh.ogg', 25, TRUE)
 	return TRUE
 
-// Draws chlorine or sodium hydroxide into an open glass container.
-/obj/structure/gas_works/brine_cell/proc/draw_product(obj/item/weapon/reagent_containers/glass/G, mob/user)
-	if (!istype(G) || !G.is_open_container() || !G.reagents)
-		return FALSE
-	var/list/choices = list()
-	for (var/id in list("chlorine", "sodium_hydroxide"))
-		if (reagents.get_reagent_amount(id) >= 1)
-			choices[capitalize(gas_name(id))] = id
-	if (!choices.len)
-		to_chat(user, SPAN_WARNING("\The [src] has no chlorine or sodium hydroxide to give yet."))
-		return TRUE
-	var/id = choices[choices[1]]
-	if (choices.len > 1)
-		var/pick = WWinput(user, "Draw which?", name, choices[1], choices)
-		id = choices[pick]
-		if (!id || get_dist(user, src) > 1 || G.loc != user)
-			return TRUE
-	var/moved = reagents.trans_id_to(G, id, min(G.amount_per_transfer_from_this, G.reagents.get_free_space()))
-	if (moved <= 0)
-		to_chat(user, SPAN_WARNING("\The [G] is full."))
-		return TRUE
-	to_chat(user, SPAN_NOTICE("You draw [round(moved, 0.1)] units of [gas_name(id)] into \the [G]."))
-	return TRUE
-
 /obj/structure/gas_works/brine_cell/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers) && !istype(W, /obj/item/weapon/reagent_containers/gas_vessel))
 		if (pour_brine(W, user))
 			return TRUE
-		if (draw_product(W, user))
+		if (gas_works_draw(src, W, user, list("chlorine", "sodium_hydroxide"))) // feedstock_ores.dm
 			return TRUE
 	return ..()
 

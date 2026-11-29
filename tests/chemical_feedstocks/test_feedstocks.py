@@ -10,6 +10,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = (ROOT / 'code/modules/reagents/feedstock_routes.dm').read_text()
+ORES = (ROOT / 'code/modules/reagents/feedstock_ores.dm').read_text()
 
 
 def proc(text, header):
@@ -87,9 +88,47 @@ class Routes(unittest.TestCase):
         self.assertIn('carbon.use(1)', body)
         self.assertIn('add_reagent("silicon", 5)', body)
 
+    def test_feedstock_ores_are_mined_and_gated(self):
+        floor = (ROOT / 'code/game/turfs/floor_attackby.dm').read_text()
+        self.assertIn('if (mining_feedstock_ores(H, rubble))', floor)
+        hook = proc(ORES, '/turf/proc/mining_feedstock_ores(mob/living/human/H, list/rubble = null)')
+        self.assertIn('map.ordinal_age < initial(O.mine_age)', hook)
+        self.assertIn('continent_ore_factor(resource, src)', hook)
+        expected = {'borax': ('boron', 'galvanic_cells'), 'rutile': ('titanium', 'alloys'),
+                    'wolframite': ('tungsten', 'steelmaking'), 'spodumene': ('lithium', 'galvanic_cells'),
+                    'fluorite': ('fluorine', 'electricity')}
+        for ore, (element, node) in expected.items():
+            body = proc(ORES, '/obj/item/stack/ore/feedstock/' + ore)
+            self.assertIn('element = "%s"' % element, body)
+            self.assertIn('element_node = "%s"' % node, body)
+            self.assertIn('icon_state = "ore_%s"' % ore, body)
+            self.assertIn('/obj/item/stack/ore/feedstock/' + ore, proc(ORES, '/proc/feedstock_ore_types()'))
+        kit = proc(ORES, '/obj/item/stack/ore/feedstock/attackby(obj/item/W, mob/living/human/H)')
+        self.assertLess(kit.index('crafting_node_allowed_or_warn'), kit.index('kit_wait('))
+        self.assertIn('use(1)', kit)
+
+    def test_air_separation_plant_wiring(self):
+        recipes = (ROOT / 'config/crafting/material_recipes_global.txt').read_text()
+        self.assertIn('RECIPE: /material/steel/,air separation plant,/obj/structure/gas_works/air_separation,25,300,1,1,production,126,0,0,8,null', recipes)
+        research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text()
+        self.assertIn('"/obj/structure/gas_works/air_separation" = "electricity"', research)
+        work = proc(ORES, '/obj/structure/gas_works/air_separation/work()')
+        self.assertLess(work.index('powered_now()'), work.index('make("nitrogen", 3)'))
+
+    def test_crafted_laboratory_dispenser_starts_empty(self):
+        machinery = (ROOT / 'code/modules/reagents/Chemistry-Machinery.dm').read_text()
+        body = proc(machinery, '/obj/structure/chemical_dispenser/full/laboratory/New()')
+        self.assertIn('dispensable_reagents = list()', body)
+        self.assertNotIn('100', body)
+
+    def test_sprites_exist(self):
+        for path in ('icons/obj/chemical_ores.dmi', 'icons/obj/air_separation.dmi', 'tests/sprites/create_chemical_ores.py'):
+            self.assertTrue((ROOT / path).exists(), path)
+
     def test_no_npc_supply(self):
-        self.assertNotIn('vendor', SRC.lower())
-        self.assertNotIn('dispensable_reagents', SRC)
+        for text in (SRC, ORES):
+            self.assertNotIn('vendor', text.lower())
+            self.assertNotIn('dispensable_reagents', text)
 
 
 if __name__ == '__main__':

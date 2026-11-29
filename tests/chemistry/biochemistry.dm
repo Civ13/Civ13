@@ -277,6 +277,18 @@
 /proc/biochemistry_acquisition_checks()
 	var/obj/structure/chemical_dispenser/full/laboratory/D = biochemistry_build(/obj/structure/chemical_dispenser/full/laboratory, /material/glass, /obj/item/stack/material/glass, 20, 26)
 	var/obj/structure/reaction_bench/bench = processing_new_bench()
+	// A crafted dispenser starts empty (docs/chemical-feedstocks.md); players
+	// stock it with chemicals they made. Pour 100 units of each in.
+	chemistry_assert(!D.dispensable_reagents.len, "Crafted laboratory dispenser started stocked")
+	var/obj/item/weapon/reagent_containers/glass/beaker/held = new(D)
+	D.beaker = held
+	for(var/stock_id in list("hydrogen", "carbon", "oxygen", "nitrogen", "calcium", "chlorine", "sodium", "sulfur", "titanium", "boron", "fluorine", "aluminum", "water", "pethanol"))
+		var/obj/item/weapon/reagent_containers/glass/beaker/large/pour = new(D)
+		pour.reagents.add_reagent(stock_id, 100)
+		D.attackby(pour, null)
+		qdel(pour)
+	D.beaker = null
+	qdel(held)
 	for(var/id in list("hydrogen", "carbon", "oxygen", "nitrogen", "calcium", "chlorine", "sodium", "sulfur", "titanium", "boron", "fluorine", "aluminum", "water", "pethanol"))
 		biochemistry_supply(D, bench, id, 1)
 	bench.collector.reagents.clear_reagents()
