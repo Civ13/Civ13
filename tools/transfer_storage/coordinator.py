@@ -806,7 +806,16 @@ class Coordinator(TrainCustody):
             if answer.get('chart_rev') != chart_rev:
                 chart = chart or self.chart.snapshot()
                 body['chart'] = chart
+            # Entrance stores the land's agent lacks go to it first, one part a request.
+            stores = self.mines.stores(name)
+            body['mine_stores_keep'] = sorted(stores)
+            have = answer.get('mine_stores') if type(answer.get('mine_stores')) is dict else {}
             try:
+                for mine_id, held in stores.items():
+                    store = self.mines.store_parts(mine_id) if have.get(mine_id) != held else None
+                    for number, items in enumerate(store[1] if store else (), 1):
+                        call(url, token, '/mine/store/put', {'mine': mine_id, 'generation': store[0], 'part': number,
+                                                             'parts': len(store[1]), 'items': items}, timeout=20)
                 call(url, token, '/homes', body)
             except (OSError, ValueError):
                 # Its requests stay queued; deciding them again changes nothing.

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
@@ -185,6 +186,18 @@ class AskTests(Fixture):
         self.host_forms('far2', 'mine-2')
         self.assertEqual(['mine-1', 'mine-2'], sorted(self.mines.snapshots(['far2'])['far2']))
         self.assertIn('not reached', self.mines.decide('alpha', {'op': 'open', 'actor': 'ann', 'mine': 'mine-2'}, self.lands)[1])
+        # Once the drift falls in, its store sits at the land's head: the land sees it, and the
+        # store reaches the land's agent, and the land's head empties it.
+        self.host_collapses('far2')
+        records.next_generation(self.exp, 'mine-2')
+        records.fill_store(self.exp, 'mine-2', {'schema': records.SPILL_SCHEMA, 'mine': 'mine-2', 'generation': 1,
+                                                'items': [{'kind': 'stack:coal', 'amount': 5}]})
+        self.assertEqual(['mine-1', 'mine-2'], sorted(self.mines.snapshots(['alpha'])['alpha']))
+        self.assertEqual({'mine-2': '1/1'}, self.mines.stores('alpha'))
+        self.assertEqual({}, self.mines.stores('far1'))
+        emptied = {'op': 'emptied', 'actor': 'ann', 'mine': 'mine-2', 'generation': 1}
+        self.assertEqual(('mine-2', None), self.mines.decide('alpha', emptied, self.lands))
+        self.assertEqual(['mine-1'], sorted(self.mines.snapshots(['alpha'])['alpha']))
 
     def test_with_every_slot_taken_the_ask_waits_and_the_host_is_asked_for_more(self):
         self.mines.decide('alpha', dig(), self.lands, now=1000)
@@ -275,6 +288,42 @@ class MineAgentTests(unittest.TestCase):
         result = self.ask('alpha', '/mines')['results'][-1]
         self.assertIsNone(result['mine'])
         self.assertIn('not long ago', result['text'])
+
+
+    def test_a_collapsed_mines_store_reaches_its_land_whole_and_goes_once_emptied(self):
+        self.ask('alpha', '/mine/request', dig())
+        self.coordinator.homes_once()
+        os.remove(os.path.join(self.exp, 'wanted', 'far1.json'))
+        records.next_generation(self.exp, 'mine-1')
+        items = [{'kind': '/obj/item/weapon/pickaxe', 'amount': 1}] * 1500 + [{'kind': 'stack:coal', 'amount': 30}]
+        spill = {'schema': records.SPILL_SCHEMA, 'mine': 'mine-1', 'generation': 1, 'items': items}
+        records.fill_store(self.exp, 'mine-1', spill)
+        self.coordinator.homes_once()
+        # Sent in parts that each fit one request, and put together whole.
+        held = self.ask('alpha', '/mine/store', {'mine': 'mine-1'})['store']
+        self.assertEqual({'generation': 1, 'items': items}, held)
+        self.assertEqual({'mine-1': '1/1501'}, self.stores['alpha'].account_requests()['mine_stores'])
+        self.assertEqual(2, self.stores['alpha'].db.execute('SELECT COUNT(*) FROM mine_store').fetchone()[0])
+        self.assertEqual({'generation': 1, 'items': 1501}, self.ask('alpha', '/mines')['mines']['mine-1']['store'])
+        # Another land never gets it.
+        self.assertIsNone(self.ask('far1', '/mine/store', {'mine': 'mine-1'})['store'])
+        # A pass that finds it held whole sends nothing again.
+        with mock.patch('tools.transfer_storage.coordinator.call', wraps=call) as sent:
+            self.coordinator.homes_once()
+        self.assertNotIn('/mine/store/put', [c.args[2] for c in sent.call_args_list])
+        # Emptied: the coordinator forgets it, then so does the agent, and the mine may open again.
+        self.ask('alpha', '/mine/request', {'op': 'emptied', 'actor': 'ann', 'mine': 'mine-1', 'generation': 1})
+        self.coordinator.homes_once()
+        self.coordinator.homes_once()
+        self.assertIsNone(records.read(self.exp, 'mine-1')['store'])
+        self.assertIsNone(self.ask('alpha', '/mine/store', {'mine': 'mine-1'})['store'])
+        self.assertEqual({}, self.stores['alpha'].account_requests()['mine_stores'])
+
+    def test_a_store_part_must_be_well_formed(self):
+        for body in ({'mine': 'mine-0', 'generation': 1, 'part': 1, 'parts': 1, 'items': []},
+                     {'mine': 'mine-1', 'generation': 1, 'part': 2, 'parts': 1, 'items': []},
+                     {'mine': 'mine-1', 'generation': 1, 'part': 1, 'parts': 1, 'items': [1]}):
+            self.assertFalse(call(self.urls['alpha'], TOKENS['alpha'], '/mine/store/put', body)['ok'], body)
 
 
 if __name__ == '__main__':
