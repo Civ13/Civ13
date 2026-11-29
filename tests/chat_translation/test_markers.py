@@ -98,11 +98,16 @@ class SavedChoice(unittest.TestCase):
         saving = (ROOT / 'code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm').read_text(encoding='utf-8')
         self.assertIn('var/chat_translate_mode = ""', prefs)
         self.assertIn('var/chat_translate_lang = ""', prefs)
-        self.assertIn('"chat_translate_mode", "chat_translate_lang"', saving)
+        self.assertIn('var/chat_translate_scope = ""', prefs)
+        self.assertIn('"chat_translate_mode", "chat_translate_lang", "chat_translate_scope"', saving)
         procs = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
-        self.assertIn('chat_translator.save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"])', procs)
+        self.assertIn('chat_translator.save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"], href_list["scope"])', procs)
         self.assertIn('browser_chat:setTranslatePrefs', section(SERVER, '/datum/chat_translator/proc/announce(client/C)', '\n\n'))
         self.assertIn('window.setTranslatePrefs = setTranslatePrefs;', CHAT)
+
+    def test_prefs_arrive_before_queued_chat(self):
+        ready = section(CHAT_DM, '/datum/chat/proc/on_ready()', '\n\n')
+        self.assertLess(ready.index('chat_translator.announce(client)'), ready.index('send_message(message)'))
 
     def test_off_never_reaches_the_translator(self):
         topic = section(SERVER, '/datum/chat_translator/proc/handle_topic(', '\n\n')
@@ -170,7 +175,7 @@ class ClientContract(unittest.TestCase):
         # The one way out is the game server that sent the line, and only once
         # it offers translation; the other link saves the Translate chat choice.
         self.assertEqual(js.count('byond://'), 2)
-        self.assertIn("window.location.href = 'byond://?chat_translate_pref=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang);", js)
+        self.assertIn("window.location.href = 'byond://?chat_translate_pref=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang) + '&scope=' + encodeURIComponent(scope);", js)
         self.assertIn("window.location.href = 'byond://?chat_translate=' + id", js)
         self.assertIn('if (serverTranslate) return serverTranslateJob(job);', js)
 

@@ -1,9 +1,9 @@
 # Walking between connected lands
 
 Where one land mass is split over two regions, players walk off the shared map
-edge and come out on the facing edge of the neighbouring region. Nothing stands
-on the map: `code/modules/persistence/region_edge.dm` asks the walker once and
-sends them as an ordinary region traveller. Mounts, one led animal, a pulled
+edge and come out on the facing edge of the neighbouring region. Keep walking
+straight outward at the border to cross without a menu. Walking along the
+border does not cross. Mounts, one led animal, a pulled
 hand cart, a bicycle and a carriage go with them (see
 [americas-regions.md](americas-regions.md)).
 
@@ -37,7 +37,7 @@ edge_crossings = list("west" = list("africa" = list(0, 0.45), "europe" = list(0.
 A side names one region for the whole edge, or a list of region id =
 `list(from, to)`: the stretch of the edge leading there, as fractions of its
 length counted west to east or south to north. A walker on dry ground of the
-stretch, or wading up to four tiles beside it, is asked. Where they come out is
+stretch, or wading up to four tiles beside it, can continue outward. Where they come out is
 matched by the share of the stretch's dry tiles they were along, so a walker on
 land arrives on land even when the two edges have different coastlines; the
 nearest free dry tile three or more tiles in is used.
@@ -55,7 +55,7 @@ far region must be up or asleep, as for any region travel.
 `code/modules/persistence/region_edge_deep.dm`. The land links hold below the
 surface too. Every underground level has a bedrock rim along the map border, so
 underground the edge is the row just inside the rim. A walker who digs a
-tunnel out to the rim on a linked stretch is asked and travels as on the
+tunnel out to the rim on a linked stretch can continue outward as on the
 surface, and the crossing record carries a fourth field, the depth.
 
 - The place along is counted over the whole stretch, since there is no dry

@@ -87,6 +87,9 @@
 		C.next_action = world.time + 1
 		return list("moved" = crawled ? TRUE : FALSE, "crawled" = TRUE, "self" = character_state(C))
 	var/mob/living/human/H = ishuman(M) ? M : null
+	if (H && !H.client && !H.confused && !H.grab_list?.len && H.region_edge_step(d))
+		C.next_action = world.time + max(1, H.movement_delay())
+		return list("moved" = FALSE, "self" = character_state(C))
 	var/delay = M.movement_delay()
 	var/turf/floor/F = old
 	var/ground = 0

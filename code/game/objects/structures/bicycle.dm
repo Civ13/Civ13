@@ -272,11 +272,15 @@ var/global/list/region_edge_bikes
 	return TRUE
 
 /obj/structure/vehicle/bicycle/do_move(m_dir = null, interval = null)
-	if (!moving || world.time < pedal_next_move || !do_vehicle_check() || !(m_dir in cardinal) || m_dir != driver.dir)
+	if (!moving || world.time < pedal_next_move || !rider_ready() || !(m_dir in cardinal) || m_dir != driver.dir)
 		return FALSE
 	var/mob/living/human/H = driver
 	var/turf/start = get_turf(src)
 	var/turf/target = get_step(src, m_dir)
+	if ((!target || target == start) && H.region_edge_step(m_dir, TRUE))
+		return FALSE
+	if (!do_vehicle_check())
+		return FALSE
 	var/list/ground = ground_ahead(start, target)
 	var/load_ratio = bicycle_load_ratio(bicycle_carried_weight(H), H.getStatCoeff("strength"))
 	var/cost = bicycle_ground_cost(bicycle_step_cost(load_ratio), ground[1], ground[3])
@@ -305,8 +309,6 @@ var/global/list/region_edge_bikes
 		return FALSE
 	H.stats["stamina"][1] = max(0, H.stats["stamina"][1] - cost)
 	H.forceMove(target)
-	// Riding onto a map edge the land carries on beyond (region_edge.dm).
-	H.region_edge_ride()
 	for (var/atom/movable/member in lease.members)
 		member.carriage_glide_step = null
 	update_icon()

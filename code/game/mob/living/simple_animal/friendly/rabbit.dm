@@ -44,3 +44,13 @@
 /mob/living/simple_animal/rabbit/death()
 	layer = MOB_LAYER
 	..()
+
+/mob/living/simple_animal/rabbit/arctic_hare
+	name = "arctic hare"
+	real_name = "arctic hare"
+	desc = "A white hare adapted to northern tundra."
+	body_color = "white"
+	icon_state = "rabbitwhite"
+	item_state = "rabbitwhite"
+	icon_living = "rabbitwhite"
+	icon_dead = "rabbitwhite_dead"

@@ -309,3 +309,9 @@
 			if (!istype(FD, /obj/item/weapon/reagent_containers/food/snacks/poo))
 				smart_step_towards(FD)
 				return
+
+	seek_hunting_food()
+
+// Species that forage by actively hunting can continue after an empty food scan.
+/mob/living/simple_animal/proc/seek_hunting_food()
+	return FALSE

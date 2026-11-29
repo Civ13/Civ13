@@ -956,6 +956,8 @@ var/global/train_solo_move = FALSE
 	var/tmp/obj/structure/trains/drive_head = null // front car of the train while this engine drives it
 	var/tmp/lead_factor = 1 // share of top speed allowed by what leads the train
 
+/obj/structure/trains/locomotive/var/tmp/mob/living/human/edge_throttle_operator
+
 /obj/structure/trains/locomotive/Destroy()
 	clear_body()
 	cab_watchers = null
@@ -1026,6 +1028,7 @@ var/global/train_solo_move = FALSE
 			started(user)
 			switch_linked(TRUE, user)
 		if ("Stop the engine")
+			edge_throttle_operator = null
 			on = FALSE
 			stopped(user)
 			switch_linked(FALSE, user)
@@ -1037,12 +1040,16 @@ var/global/train_solo_move = FALSE
 				to_chat(user, "<span class = 'warning'>[no_power_text()]</span>")
 				return
 			throttle = min(LOCO_NOTCHES, throttle + 1)
+			edge_throttle_operator = ishuman(user) ? user : null
 			braking = FALSE
 			to_chat(user, "You open the throttle to notch [throttle].")
 		if ("Throttle down")
 			throttle = max(0, throttle - 1)
+			if (!throttle)
+				edge_throttle_operator = null
 			to_chat(user, throttle ? "You ease the throttle to notch [throttle]." : "You close the throttle. The train coasts.")
 		if ("Brake")
+			edge_throttle_operator = null
 			throttle = 0
 			braking = TRUE
 			visible_message("[user] applies \the [src]'s brake.", "You apply the engine's brake. It holds the engine alone: a long train needs its handbrakes as well.")

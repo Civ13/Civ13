@@ -231,7 +231,7 @@ class ShipEdgeCrossingTests(unittest.TestCase):
             self.assertIn(line, seaworthy)
         # Round the world in the same ocean: only the seaworthy checks, and no crossing.
         self.assertLess(refusal.index('route[1] == shard_group.region'), refusal.index('crossing_refusal(H)'))
-        self.assertIn('wraps ? sea_edge_wrap(now) : cross(', dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_menu(mob/living/human/H)'))
+        self.assertIn('wraps ? sea_edge_wrap(route) : cross(', dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)'))
         # One sailor is crew enough: no two-player minimum for the open sea or a voyage.
         self.assertNotIn('MIN_CREW', edge)
         self.assertNotIn('MIN_CREW', read('code/modules/naval/ship_voyage.dm'))
@@ -246,7 +246,7 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         self.assertIn("'edge_travel_oceans': group['edge_travel_oceans'],", host)
         hull = read('code/modules/naval/built_hull.dm')
         self.assertIn('edge_body.at_map_edge() && edge_body.sea_edge_link()', hull)
-        self.assertIn('if (choice == "Sail over the horizon")\n\t\tsea_edge_menu(H)', hull)
+        self.assertIn('if (choice == "Sail over the horizon")\n\t\tsea_edge_continue(H)', hull)
 
     def test_islands_lead_into_their_ocean_box(self):
         edge = read('code/modules/naval/ship_edge_crossing.dm')
