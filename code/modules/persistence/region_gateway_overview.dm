@@ -28,6 +28,31 @@
 		return islist(ocean) ? list(ocean[4], ocean[5], "Ocean") : null
 	return null
 
+// Known continent of the last-played character, using their saved sheet.
+// Older sheets only have a display name; a duplicate name is ambiguous.
+/proc/region_gateway_overview_continent(list/summary)
+	var/id = summary?["region"]
+	if(istext(id))
+		return region_gateway_overview_land(id) ? id : null
+	var/saved_land = summary?["land"]
+	if(!istext(saved_land) || !length(saved_land))
+		return null
+	var/match = null
+	for(var/land_id in shard_group.order)
+		if(!region_gateway_overview_land(land_id))
+			continue
+		var/list/peer = shard_group.peers[land_id]
+		if(html_encode(peer["name"]) != saved_land)
+			continue
+		if(match)
+			return null
+		match = land_id
+	return match
+
+/proc/region_gateway_overview_land(id)
+	var/list/entry = shard_group.peers[id]
+	return (id in shard_group.order) && islist(entry) && istext(entry["name"]) && entry["kind"] == "SURFACE" && islist(continent_layout[id])
+
 /proc/region_gateway_public_state(list/peer, now)
 	var/checked = peer["checked"]
 	if(!isnum(checked) || checked > now || now - checked > GATEWAY_PUBLIC_STATUS_AGE)
@@ -70,6 +95,9 @@
 		.gw-place.gw-left{transform:translate(-100%,-50%)}
 		.gw-place.gw-left .gw-pin{margin:0 0 0 5px}
 		.gw-place.gw-sea{font-style:italic;color:#a9c4de}
+		.gw-place.gw-focus{z-index:1;color:#ffd985;font-weight:bold}
+		.gw-pin.gw-focus{outline:2px solid #ffd985;outline-offset:1px}
+		.gw-table .gw-focus td:first-child{color:#ffd985}
 		.gw-pin{display:inline-block;vertical-align:top;box-sizing:border-box;width:16px;height:16px;margin-right:5px;border:1px solid #a99b87;border-radius:8px;background:#443623;color:#eee5d3;font-style:normal;font-size:10px;line-height:14px;text-align:center}
 		.gw-sea .gw-pin{border-radius:3px}
 		.gw-pin.gw-good{border-color:#6caa68;background:#253b25;color:#c4e8c0}
@@ -89,6 +117,8 @@
 		</style>"}
 
 /proc/region_gateway_overview_html(client/C)
+	var/character_land = region_gateway_overview_continent(region_gateway_active_summary(C))
+	var/focus = character_land ? character_land : "gaia"
 	var/list/lines = list("<html><head><title>World Overview</title>[region_gateway_style()][region_gateway_overview_style()]</head><body><div class='gw'>[region_gateway_tabs(C, TRUE)]<div class='gw-eyebrow'>Public &middot; no characters shown</div><h1>World Overview</h1><p class='gw-lede'>The public lands and oceans, with north at the top. The chart shows where they lie, not how far apart they are.</p>")
 	var/list/markers = list()
 	var/list/rows = list()
@@ -111,10 +141,14 @@
 		var/epoch = kind == "Land" ? region_gateway_public_epoch(peer, state) : "&mdash;"
 		var/settlement = kind == "Land" ? html_encode(land_stage_column(id, "SURFACE")) : ""
 		count++
-		var/pin = "<span class='gw-pin [tone]'>[count]</span>"
+		var/selected = id == focus && kind == "Land"
+		var/focus_class = selected ? " gw-focus" : ""
+		var/focus_text = character_land ? "Last known continent" : "Default continent"
+		var/pin = "<span class='gw-pin [tone][focus_class]'[selected ? " aria-label='[count]: [focus_text]'" : ""]>[count]</span>"
+		var/label = selected ? "[name] <span class='gw-detail'>([focus_text])</span>" : name
 		// Near the east edge the name goes to the left of its pin.
-		markers += at_x > 70 ? "<div class='gw-place gw-left[shape]' style='left:[at_x]%;top:[at_y]%'>[name][pin]</div>" : "<div class='gw-place[shape]' style='left:[at_x]%;top:[at_y]%'>[pin][name]</div>"
-		rows += "<tr[shape ? " class='gw-sea'" : ""]><td>[pin]<b>[name]</b></td><td>[kind]</td><td><span class='gw-pill [tone]'>[state]</span></td><td[players == "&mdash;" ? " class='gw-dim'" : ""]>[players]</td><td[epoch == "&mdash;" ? " class='gw-dim'" : ""]>[epoch]</td><td[settlement ? "" : " class='gw-dim'"]>[settlement ? capitalize(settlement) : "&mdash;"]</td></tr>"
+		markers += at_x > 70 ? "<div class='gw-place gw-left[shape][focus_class]' style='left:[at_x]%;top:[at_y]%'>[name][pin]</div>" : "<div class='gw-place[shape][focus_class]' style='left:[at_x]%;top:[at_y]%'>[pin][name]</div>"
+		rows += "<tr class='gw-row[shape][focus_class]'><td>[pin]<b>[label]</b></td><td>[kind]</td><td><span class='gw-pill [tone]'>[state]</span></td><td[players == "&mdash;" ? " class='gw-dim'" : ""]>[players]</td><td[epoch == "&mdash;" ? " class='gw-dim'" : ""]>[epoch]</td><td[settlement ? "" : " class='gw-dim'"]>[settlement ? capitalize(settlement) : "&mdash;"]</td></tr>"
 	if(count)
 		lines += "<div class='gw-chart' aria-label='Public world schematic'><span class='gw-north'>N &uarr;</span>[jointext(markers, "")]</div>"
 		lines += "<p class='gw-key'><span class='gw-pin'>1</span>Land<span class='gw-sea'><span class='gw-pin'>2</span></span>Ocean<span class='gw-pin gw-good'>&nbsp;</span>Online<span class='gw-pin gw-info'>&nbsp;</span>Asleep<span class='gw-pin gw-warn'>&nbsp;</span>Starting<span class='gw-pin'>&nbsp;</span>Offline or unknown</p>"
