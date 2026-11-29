@@ -184,6 +184,8 @@ By default your sign is drawn at random when you are born. Players who have veri
 | The Bear | Mid winter | Stamina +10, Strength +5, Swimming +5 | Dexterity -10, Bows -5, Philosophy -5 | Long marches and heavy labour |
 | The Hawk | Late winter | Rifle +10, Pistol +5, Dexterity +5 | Stamina -10, Farming -5, Swimming -5 | Marksman of the gunpowder ages |
 
+**Birth Chart** (IC tab) opens your character's own chart: a wheel of the twelve signs with yours lit, the houses, and the Sun, Moon and Rising with lines for their aspects. New characters record the land they were born in and, where the world keeps a shared calendar, the in-game day and time. The record never changes, even when you travel. Older characters keep their sign, and anything missing shows as **Not recorded**. **Star Chart** (IC tab) shows the sky right now, when the Sun and Moon next change sign, and how today's sky lines up with your birth chart. The detailed chart is for roleplay only and changes no skills.
+
 Birth charts apply to characters in Nomads and Civilizations games. Characters made before birth charts were added have been given a sign without any change to their skills.
 
 ## Languages
