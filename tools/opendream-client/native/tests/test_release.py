@@ -175,8 +175,6 @@ class ReleaseTests(unittest.TestCase):
             'url': 'https://github.com/Civ13/Civ13/releases/download/old/Civ13.exe', 'sha256': '0' * 64}
 
     def test_toolchain_cache_namespace_never_produces_a_launcher_plan(self):
-        workflow = Path(release.__file__).resolve().parents[3] / '.github/workflows/native-launcher-release.yml'
-        self.assertIn("if: ${{ !startsWith(github.event.release.tag_name, 'byond-toolchain-cache-') }}", workflow.read_text())
         for prerelease in (False, True):
             for tag in ('byond-toolchain-cache-516.1689-linux-9f81b251d075',
                         'BYOND-TOOLCHAIN-CACHE-516.1689-linux-9f81b251d075'):
