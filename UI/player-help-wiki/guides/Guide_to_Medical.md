@@ -41,6 +41,8 @@ A swallowed poison or intestinal worms show up in a stomach test instead. Scoop 
 
 Once your society knows Emergency Medicine, a **medical analyzer** (3 electronics) used on someone on help intent reads it all at the bedside: blood type and volume, pulse, temperature, the poisons in the blood and stomach with their doses, and the illness by name.
 
+Once your society knows Modern Medicine, a **patient monitor** (4 electronics) keeps watch over a patient in bed. Set it beside a bed, medical bed or operating table and click it to switch it on: examine it to read the patient's heartbeat and breathing, and its screen flashes an alarm the moment their heart stops.
+
 ## First-Aid
 
 - The first thing you need to do is drag them (quickly hold CTRL then
