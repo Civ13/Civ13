@@ -157,26 +157,22 @@
 
 	if (map && map.ID == MAP_WIZARD_BOY && (istype(W, /obj/item/stack/money/goldcoin) || istype(W, /obj/item/stack/money/silvercoin)))
 		var/obj/item/stack/money/silvercoin/D = W
-		var/worth = D.value * D.amount
-		if ((worth > 0) && (bet + worth <= 1000))
-			to_chat(user, SPAN_NOTICE("You insert [worth] silver coins into the [src]."))
-			bet += worth
-			user.drop_from_inventory(D)
-			qdel(D)
-		else
-			to_chat(user, SPAN_WARNING("You must bet 1 to [1000 - bet] silver coins! Can't insert [worth], that's too much."))
+		insert_wager(D, user, D.value * D.amount, "silver coins")
 	if (istype(W, /obj/item/stack/money/dollar/))
 		var/obj/item/stack/money/dollar/D = W
 		var/worth = D.value * D.amount
 		if (map.ID == MAP_THE_ART_OF_THE_DEAL)
 			worth = (D.value/4) * D.amount
-		if ((worth > 0) && (bet + worth <= 1000))
-			to_chat(user, SPAN_NOTICE("You insert [worth] dollars into the [src]."))
-			bet += worth
-			user.drop_from_inventory(D)
-			qdel(D)
-		else
-			to_chat(user, SPAN_WARNING("You must bet 1 to [1000 - bet] dollars! Can't insert [worth], that's too much."))
+		insert_wager(D, user, worth, "dollars")
 	else
 		return // To be extended for destruction and deconstruction
 	src.add_fingerprint(user)
+
+/obj/machinery/slotmachine/proc/insert_wager(obj/item/stack/money/payment, mob/living/user, worth, currency)
+	if ((worth > 0) && (bet + worth <= 1000))
+		to_chat(user, SPAN_NOTICE("You insert [worth] [currency] into the [src]."))
+		bet += worth
+		user.drop_from_inventory(payment)
+		qdel(payment)
+	else
+		to_chat(user, SPAN_WARNING("You must bet 1 to [1000 - bet] [currency]! Can't insert [worth], that's too much."))
