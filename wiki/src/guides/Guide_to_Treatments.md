@@ -119,6 +119,7 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Trained resuscitation | restarts a stopped heart more often | Modern Medicine (1969) |
+| A patient monitor | warns the moment the heart stops | Modern Medicine (1969) |
 | A bag valve mask | breathes for the patient | Modern Medicine (1969) |
 | A defibrillator | restarts a stopped heart | Emergency Medicine (2013) |
 
