@@ -739,13 +739,13 @@
             font-size: 0.9em;
         }
 
-        .chat-translate-offer {
+        .chat-translate-offer, .chat-translate-sender-choice {
             margin-left: 6px;
             font-size: 0.85em;
             color: #a68b7d;
         }
 
-        .chat-translate-offer button {
+        .chat-translate-offer button, .chat-translate-sender-choice button {
             background: none;
             border: none;
             color: #7fb48f;
@@ -814,8 +814,11 @@
         </div>
         <h3>Translation</h3>
         <div class="translate-config">
-            <label><input id="chat-translate-on" type="checkbox"> Translate chat into my language</label>
-            <label>My language <select id="chat-translate-lang"></select></label>
+            <label><input id="chat-translate-on" type="checkbox"> Automatically translate chat</label>
+            <label>Speakers <select id="chat-translate-scope"><option value="all">Everyone</option><option value="selected">Tagged speakers only</option></select></label>
+            <label>Translate into <select id="chat-translate-lang"></select></label>
+            <p class="hint" id="chat-translate-tags">Use Auto-translate beside a player's chat to tag them.</p>
+            <button id="chat-translate-clear-tags" type="button" hidden>Clear speaker tags</button>
             <p class="hint" id="chat-translate-status"></p>
             <button id="chat-translate-setup" type="button" hidden>Set up language detection</button>
         </div>
@@ -1559,6 +1562,8 @@
         const TRANSLATE_MAX_CHARS = 500;
         const TRANSLATE_MIN_LETTERS = 3; // shorter lines are too short to tell the language
         const TRANSLATE_MAX_QUEUE = 20;
+        const TRANSLATE_MAX_SPEAKERS = 100;
+        const TRANSLATE_SENDER = 'data-chat-translate-sender';
         const TRANSLATE_TIMEOUT_MS = 8000;
         const TRANSLATE_MIN_CONFIDENCE = 0.6;
         const translateApi = typeof self !== 'undefined' && 'Translator' in self;
@@ -1600,7 +1605,7 @@
         // whose desktop is not in English starts with translation on, into
         // their desktop language; English desktops start with it off.
         function loadTranslatePrefs() {
-            const prefs = { enabled: false, lang: 'en' };
+            const prefs = { enabled: false, lang: 'en', target: '', scope: 'all', speakers: [] };
             try {
                 const store = chatStorage();
                 const raw = store && store.getItem(TRANSLATE_KEY);
@@ -1608,6 +1613,14 @@
                     const saved = JSON.parse(raw);
                     if (saved && typeof saved.enabled === 'boolean') prefs.enabled = saved.enabled;
                     if (saved && offeredLang(saved.lang) === saved.lang) prefs.lang = saved.lang;
+                    if (saved && saved.target === 'system') {
+                        prefs.target = 'system';
+                        prefs.lang = desktopLang() || 'en';
+                    }
+                    if (saved && saved.scope === 'selected') prefs.scope = 'selected';
+                    if (saved && Array.isArray(saved.speakers)) {
+                        prefs.speakers = [...new Set(saved.speakers.filter(validTranslateSender))].slice(-TRANSLATE_MAX_SPEAKERS);
+                    }
                     return prefs;
                 }
                 const old = store && store.getItem(TRANSLATE_OLD_KEY);
@@ -1636,10 +1649,13 @@
 
         // Saved history keeps the original lines only.
         const TRANSLATE_EXTRAS = '.chat-translation, .chat-translate-setup, .chat-translate-offer';
+        const TRANSLATE_TRANSIENT = TRANSLATE_EXTRAS + ', .chat-translate-sender-choice';
         function untranslatedHtml(div) {
-            if (!div.querySelector(TRANSLATE_EXTRAS)) return div.innerHTML;
+            const marked = '[' + TRANSLATE_SENDER + ']';
+            if (!div.querySelector(TRANSLATE_TRANSIENT + ',' + marked)) return div.innerHTML;
             const copy = div.cloneNode(true);
-            copy.querySelectorAll(TRANSLATE_EXTRAS).forEach(function (el) { el.remove(); });
+            copy.querySelectorAll(TRANSLATE_TRANSIENT).forEach(function (el) { el.remove(); });
+            copy.querySelectorAll(marked).forEach(function (el) { el.removeAttribute(TRANSLATE_SENDER); });
             return copy.innerHTML;
         }
 
@@ -1652,6 +1668,73 @@
             const parts = [];
             div.querySelectorAll('.chat-tr').forEach(function (el) { parts.push(el.textContent); });
             return parts.join(' ').trim();
+        }
+
+        function validTranslateSender(sender) {
+            return typeof sender === 'string' && /^(?:ic_[a-f0-9]{32}|ooc_[a-z0-9]{1,64})$/.test(sender);
+        }
+
+        function translationSender(div) {
+            if (div.querySelector('.chat-notr')) return '';
+            const parts = div.querySelectorAll('.chat-tr');
+            if (parts.length !== 1) return '';
+            const sender = parts[0].getAttribute(TRANSLATE_SENDER);
+            return validTranslateSender(sender) ? sender : '';
+        }
+
+        function automaticTranslationFor(sender) {
+            return translatePrefs.enabled && (translatePrefs.scope === 'all' || translatePrefs.speakers.includes(sender));
+        }
+
+        function translateSettingsChanged() {
+            translateGeneration++;
+            translateQueue.splice(0).forEach(finishOffer);
+            saveTranslatePrefs();
+            updateTranslateStatus();
+            updateSpeakerTags();
+        }
+
+        function updateSpeakerTags() {
+            const count = translatePrefs.speakers.length;
+            document.getElementById('chat-translate-tags').textContent = count
+                ? count + ' tagged. Use the speaker’s chat button again to untag.'
+                : "Use Auto-translate beside a player's chat to tag them.";
+            document.getElementById('chat-translate-clear-tags').hidden = !count;
+            messagesContainer.querySelectorAll('.chat-translate-sender-choice button').forEach(function (button) {
+                const tagged = translatePrefs.speakers.includes(button.value);
+                button.textContent = tagged ? 'Untag translation' : 'Auto-translate';
+                button.setAttribute('aria-pressed', String(tagged));
+            });
+        }
+
+        function offerSpeakerTag(div, sender) {
+            const box = document.createElement('span');
+            box.className = 'chat-translate-sender-choice';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.value = sender;
+            button.title = "Toggle automatic translation of this speaker’s future lines";
+            function update() {
+                const tagged = translatePrefs.speakers.includes(sender);
+                button.textContent = tagged ? 'Untag translation' : 'Auto-translate';
+                button.setAttribute('aria-pressed', String(tagged));
+            }
+            update();
+            button.addEventListener('click', function () {
+                const index = translatePrefs.speakers.indexOf(sender);
+                if (index >= 0) {
+                    translatePrefs.speakers.splice(index, 1);
+                } else {
+                    translatePrefs.speakers = translatePrefs.speakers.concat(sender).slice(-TRANSLATE_MAX_SPEAKERS);
+                    translatePrefs.enabled = true;
+                    translatePrefs.scope = 'selected';
+                    document.getElementById('chat-translate-on').checked = true;
+                    document.getElementById('chat-translate-scope').value = 'selected';
+                }
+                translateSettingsChanged();
+            });
+            box.appendChild(button);
+            div.appendChild(box);
         }
 
         function withTimeout(promise, ms) {
@@ -1675,17 +1758,19 @@
         }
 
         function queueTranslation(div, type) {
-            if (!(translateApi || serverTranslate)) return;
             const text = translationSource(div, type);
             if (!text || text.length > TRANSLATE_MAX_CHARS) return;
+            const sender = translationSender(div);
+            if (sender) offerSpeakerTag(div, sender);
+            if (!(translateApi || serverTranslate)) return;
             // Letters outside the Latin script carry more each (你好 is a whole greeting).
             const letters = (text.match(/[A-Za-zÀ-￿]/g) || []).length + (text.match(/[Ͱ-￿]/g) || []).length;
             if (letters < TRANSLATE_MIN_LETTERS) return;
-            if (!translatePrefs.enabled) {
+            if (!automaticTranslationFor(sender)) {
                 offerTranslation(div, text);
                 return;
             }
-            enqueueTranslation({ div: div, text: text, gen: translateGeneration });
+            enqueueTranslation({ div: div, text: text, sender: sender, gen: translateGeneration });
         }
 
         function enqueueTranslation(job) {
@@ -1777,7 +1862,7 @@
         }
 
         function stillWanted(job) {
-            return job.gen === translateGeneration && job.div.isConnected && (translatePrefs.enabled || job.manual);
+            return job.gen === translateGeneration && job.div.isConnected && (job.manual || automaticTranslationFor(job.sender));
         }
 
         function showTranslation(div, source, text) {
@@ -1808,6 +1893,7 @@
             button.type = 'button';
             button.textContent = 'Download ' + langName(source) + ' to ' + langName(target) + ' translation';
             button.addEventListener('click', async function () {
+                if (!stillWanted(job)) { box.remove(); return; }
                 button.disabled = true;
                 button.textContent = 'Downloading...';
                 try {
@@ -1818,7 +1904,7 @@
                     });
                     pairStates[key] = 'available';
                     const out = await withTimeout(translator.translate(job.text), TRANSLATE_TIMEOUT_MS);
-                    if (job.div.isConnected && out && out.trim() && out.trim() !== job.text) showTranslation(job.div, source, out.trim());
+                    if (stillWanted(job) && out && out.trim() && out.trim() !== job.text) showTranslation(job.div, source, out.trim());
                     else box.remove();
                 } catch (e) {
                     button.textContent = 'Could not download this translation.';
@@ -1906,7 +1992,7 @@
             if (!status) return;
             setup.hidden = true;
             if (!translatePrefs.enabled) {
-                status.textContent = 'Off. Tick the box to translate what other players type in another language.';
+                status.textContent = 'Automatic translation is off. You can translate individual lines.';
             } else if (serverTranslate) {
                 status.textContent = 'Lines in other languages appear in ' + langName(translatePrefs.lang) + ' under the original. The game server translates them.';
             } else if (!translateApi || !detectApi) {
@@ -1926,6 +2012,11 @@
         function setupTranslationSettings() {
             const on = document.getElementById('chat-translate-on');
             const select = document.getElementById('chat-translate-lang');
+            const scope = document.getElementById('chat-translate-scope');
+            const system = document.createElement('option');
+            system.value = 'system';
+            system.textContent = 'System language (' + langName(desktopLang() || 'en') + ')';
+            select.appendChild(system);
             TRANSLATE_LANGS.forEach(function (entry) {
                 const option = document.createElement('option');
                 option.value = entry[0];
@@ -1933,16 +2024,23 @@
                 select.appendChild(option);
             });
             on.checked = translatePrefs.enabled;
-            select.value = translatePrefs.lang;
+            select.value = translatePrefs.target || translatePrefs.lang;
+            scope.value = translatePrefs.scope;
             function changed() {
-                translatePrefs = { enabled: on.checked, lang: select.value };
-                translateGeneration++;
-                translateQueue.length = 0;
-                saveTranslatePrefs();
-                updateTranslateStatus();
+                translatePrefs.enabled = on.checked;
+                translatePrefs.scope = scope.value;
+                translatePrefs.target = select.value === 'system' ? 'system' : '';
+                translatePrefs.lang = translatePrefs.target ? (desktopLang() || 'en') : select.value;
+                translateSettingsChanged();
             }
             on.addEventListener('change', changed);
             select.addEventListener('change', changed);
+            scope.addEventListener('change', changed);
+            document.getElementById('chat-translate-clear-tags').addEventListener('click', function () {
+                translatePrefs.speakers = [];
+                translateSettingsChanged();
+            });
+            updateSpeakerTags();
             document.getElementById('chat-translate-setup').addEventListener('click', function () {
                 getDetector(true);
             });

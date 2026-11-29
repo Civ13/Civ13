@@ -43,7 +43,13 @@
 	else
 		return
 	// The chat line marks typed words; overlays and logs keep the plain text.
-	var/shown = typed ? "<b>[src]</b> <span class='chat-tr'>[input]</span>" : message
+	var/shown = message
+	if (typed)
+		var/sender = null
+		if (ishuman(src))
+			var/mob/living/human/H = src
+			sender = H.chat_translate_ic_sender(H.name)
+		shown = "<b>[src]</b> [chat_translate_mark(input, TRUE, sender)]"
 
 	if (span_class)
 		message = "<span class = '[span_class]'>[message]</span>"

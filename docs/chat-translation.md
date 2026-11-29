@@ -41,6 +41,23 @@ more words.
 - Tests: `tests/chat/chat-translate.browser.test.js` (fake on-device APIs in
   headless Chromium) and `tests/chat_translation/test_markers.py`.
 
+### Translate selected speakers
+
+Use **Auto-translate** beside a player's message to tag their future lines.
+That switches automatic translation to **Tagged speakers only**. Use the same
+button again to untag them, or clear tags under **Tabs... > Translation**.
+The language selector offers **English**, **System language** (with English
+fallback), and the existing explicit choices. The original remains visible.
+A tag does not translate prior lines, and untagged eligible lines can still
+be translated one at a time.
+
+Tags cover ordinary understood character speech, typed character emotes and
+LOOC, and player OOC (including a region relay). In-character tags follow the
+displayed persona of the current body, not its BYOND account; tag it again if
+the body is replaced or the world restarts. OOC tags use only the displayed
+account name or alias. Hidden, garbled, private or device-only messages do not
+create a tag. No tag identifier goes to the translation service or chat history.
+
 ### Server translation (Val, 2026-11-21)
 
 Dream Seeker's WebView2 (157) has `Translator` and `LanguageDetector`, but

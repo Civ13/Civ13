@@ -49,6 +49,11 @@ var/tr_runtime_error = FALSE
 	return T.received["\ref[W] [id]"]
 
 /proc/tr_checks()
+	var/ooc_sender = chat_translate_ooc_sender("Visible_Alias")
+	var/tagged = chat_translate_mark("hola amigo", TRUE, ooc_sender, TRUE)
+	tr_check(ooc_sender == "ooc_visiblealias" && findtext(tagged, "data-chat-translate-sender='ooc_visiblealias'") && findtext(tagged, ">hola amigo</span>"), "OOC marker carries the displayed alias separately from the spoken body")
+	var/garbled = chat_translate_mark("h*la", FALSE, ooc_sender)
+	tr_check(findtext(garbled, "chat-notr") && !findtext(garbled, "data-chat-translate-sender"), "garbled chat has neither a sender marker nor a translate affordance")
 	config = new
 	var/datum/chat_translator/tr_probe/T = new
 	var/datum/tr_window/A = new

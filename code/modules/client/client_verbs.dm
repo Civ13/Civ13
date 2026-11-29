@@ -337,6 +337,7 @@
 		if (holder.rights & R_PERMISSIONS)
 			ooc_style = "highstaff"
 
+	var/public_sender = chat_translate_ooc_sender(holder && holder.rank != "HHost" && holder.fakekey ? holder.fakekey : key)
 	for (var/client/target in clients)
 		if (target.is_preference_enabled(/datum/client_preference/show_ooc))
 			var/display_name = key
@@ -349,7 +350,7 @@
 				else
 					display_name = "<span class = 'ping'>[holder.OOC_rank()]</span> [display_name]"
 
-			to_chat(target, "<span class='ooc'><span class='[ooc_style]'>" + create_text_tag("ooc", "OOC:", target) + " <EM>[display_name]:</EM> <span class='message chat-tr'>[msg]</span></span></span>")
+			to_chat(target, "<span class='ooc'><span class='[ooc_style]'>" + create_text_tag("ooc", "OOC:", target) + " <EM>[display_name]:</EM> [chat_translate_mark(msg, TRUE, target == src ? null : public_sender, TRUE)]</span></span>")
 
 	region_ooc_outbound(src, region_msg, ooc_style)
 
@@ -408,6 +409,12 @@
 		display_name = holder.fakekey
 	if (mob.stat != DEAD)
 		display_name = mob.name
+	var/translate_sender = null
+	if (ishuman(mob) && mob.stat != DEAD)
+		var/mob/living/human/H = mob
+		translate_sender = H.chat_translate_ic_sender(display_name)
+	else if (mob.stat == DEAD)
+		translate_sender = chat_translate_ooc_sender(display_name)
 
 	var/turf/T = get_turf(source)
 	var/list/listening = list()
@@ -453,7 +460,7 @@
 			admin_stuff += "/([key])"
 			if (t != src)
 				admin_stuff += "([admin_jump_link(mob, t.holder)])"
-		to_chat(t, "<span class='ooc'><span class='looc'>" + create_text_tag("looc", "LOOC:", t) + " <span class='prefix'>[prefix]</span><EM>[display_name][admin_stuff]:</EM> <span class='message chat-tr'>[msg]</span></span></span>")
+		to_chat(t, "<span class='ooc'><span class='looc'>" + create_text_tag("looc", "LOOC:", t) + " <span class='prefix'>[prefix]</span><EM>[display_name][admin_stuff]:</EM> [chat_translate_mark(msg, TRUE, t == src ? null : translate_sender, TRUE)]</span></span>")
 		if (t.mob)
 			t.mob.show_chat_overlay(mob, "[key] (LOOC): [msg]", "#A8D8FF")
 
@@ -462,7 +469,7 @@
 			var/admin_stuff = "/([key])([admin_jump_link(mob, adm.holder)])"
 			var/prefix = "(R)"
 
-			to_chat(adm, "<span class='ooc'><span class='looc'>" + create_text_tag("looc", "LOOC:", adm) + " <span class='prefix'>[prefix]</span><EM>[display_name][admin_stuff]:</EM> <span class='message chat-tr'>[msg]</span></span></span>")
+			to_chat(adm, "<span class='ooc'><span class='looc'>" + create_text_tag("looc", "LOOC:", adm) + " <span class='prefix'>[prefix]</span><EM>[display_name][admin_stuff]:</EM> [chat_translate_mark(msg, TRUE, translate_sender, TRUE)]</span></span>")
 			if (adm.mob)
 				adm.mob.show_chat_overlay(mob, "[key] (LOOC): [msg]", "#A8D8FF")
 

@@ -46,8 +46,32 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 // Wraps words a player said in the marker the chat window translates (chat-tr),
 // or in chat-notr when this listener did not understand them. Lines without
 // either marker are game messages and are never translated.
-/proc/chat_translate_mark(message, understood)
-	return understood ? "<span class='chat-tr'>[message]</span>" : "<span class='chat-notr'>[message]</span>"
+/proc/chat_translate_mark(message, understood, sender = null, ooc_body = FALSE)
+	if (!understood)
+		return "<span class='chat-notr'>[message]</span>"
+	var/classes = ooc_body ? "message chat-tr" : "chat-tr"
+	return sender ? "<span class='[classes]' data-chat-translate-sender='[sender]'>[message]</span>" : "<span class='[classes]'>[message]</span>"
+
+// A tag may distinguish equal IC names without disclosing the underlying
+// account, save key, reference, or a character's other displayed personas.
+/mob/living/human
+	var/tmp/chat_translate_persona_seed
+	var/tmp/chat_translate_persona_name
+	var/tmp/chat_translate_persona_token
+
+/mob/living/human/proc/chat_translate_ic_sender(public_name)
+	if (!client || !length(public_name))
+		return null
+	if (!chat_translate_persona_seed)
+		chat_translate_persona_seed = md5("\ref[src]:[world.realtime]:[rand(1, 1000000000)]:[rand(1, 1000000000)]")
+	if (chat_translate_persona_name != public_name)
+		chat_translate_persona_name = public_name
+		chat_translate_persona_token = "ic_[md5("[chat_translate_persona_seed]:[public_name]")]"
+	return chat_translate_persona_token
+
+/proc/chat_translate_ooc_sender(public_name)
+	var/sender = ckey(public_name)
+	return length(sender) ? "ooc_[sender]" : null
 
 /datum/chat_translator
 	var/tmp/list/queue = list() // keys waiting for the translator, oldest first
