@@ -526,5 +526,29 @@
     "path": "code/game/mob/living/simple_animal/simple_animal.dm",
     "policy": "runtime",
     "reason": "Declared tmp: the kill a predator is eating is a short AI errand that ends on load; the eaten amount stays on the body for the session only."
+  },
+  {
+    "owner": "/mob/living/simple_animal",
+    "field": "chase_target",
+    "type": "/atom",
+    "path": "code/game/mob/living/simple_animal/simple_animal.dm",
+    "policy": "runtime",
+    "reason": "Declared tmp: the target of the chase an animal is counting tiles for; a chase in progress ends on load."
+  },
+  {
+    "owner": "/mob/living/simple_animal",
+    "field": "chase_last_turf",
+    "type": "/turf",
+    "path": "code/game/mob/living/simple_animal/simple_animal.dm",
+    "policy": "runtime",
+    "reason": "Declared tmp: where the chase count was last taken; the count restarts on load."
+  },
+  {
+    "owner": "/mob/living/simple_animal",
+    "field": "chase_given_up_on",
+    "type": "/atom",
+    "path": "code/game/mob/living/simple_animal/simple_animal.dm",
+    "policy": "runtime",
+    "reason": "Declared tmp: the target an animal recently gave up chasing; the one-minute cooldown ends on load."
   }
 ]

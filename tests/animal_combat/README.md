@@ -41,7 +41,9 @@ triggers, cooldowns, timing limits and client reproduction steps.
 `predator.dm` checks predator temperament and bite pacing on a real human:
 fed predators ignore people beyond `predator_encroach_range` (3 tiles) unless
 starving or hurt by them, give up an unprovoking person past
-`predator_chase_range`, bite once per cooldown (move_to_delay seconds, clamped to
+`predator_chase_range`, give up a chase after `chase_give_up_tiles` (30) tiles
+without a bite and leave that target alone for `chase_give_up_cooldown` (one
+minute) unless it hurts them again, reset the count on each bite, bite once per cooldown (move_to_delay seconds, clamped to
 2-4 s) whichever caller reaches `AttackTarget`, keep biting when hungry instead
 of foraging, bite a provoking adjacent attacker back at once (once per cooldown), roll
 damage across the whole range, and break bone on a heavy bite only with
@@ -68,6 +70,7 @@ starvation, predator, person and other deaths and writes its hourly report.
 
 The Arctic fox fixture checks that an idle, hungry fox hunts a wild hare, eats
 its kill, resumes a chase after resting, and roams when only a person and a
-tame rabbit are nearby. It also verifies that hares can forage on the winter
+tame rabbit are nearby. Its food scan ignores a hare it just gave up chasing,
+can pick a different hare, and can return to the first after the cooldown. It also verifies that hares can forage on the winter
 grass where they spawn and that Antarctica does not receive the northern
 fox or hare through a parent species.

@@ -70,7 +70,7 @@
 	var/mob/living/simple_animal/nearest
 	var/nearest_distance = idle_vision_range + 1
 	for (var/mob/living/simple_animal/prey in view(idle_vision_range, src))
-		if (!is_small_prey(prey))
+		if (!is_small_prey(prey) || chase_cooling_down(prey))
 			continue
 		if (!isturf(prey.loc) || !ecology_wild_animal(prey) || !can_reach_tree_climber(prey))
 			continue

@@ -143,6 +143,11 @@ python shard_group.py --config group.json expedition-status
 - A slot cannot be the mainland or the relay gate; trails never lead there and
   the Regions panel offers no Join link for it.
 - Lands and archived saves are kept under `<root>/expeditions/`; nothing is deleted.
+- A slot can hold a mine instead (`mine-issue`, `mine-give`, `mine-release`,
+  `mine-status`; [expedition-slots.md](../../docs/expedition-slots.md#mines)).
+  A mine collapses once its world reports nobody inside: what was left lying
+  in it moves to its entrance store, its save is deleted, and its next opening
+  forms it afresh once that store is empty.
 
 ## The live group (Gaia)
 
@@ -807,6 +812,14 @@ memory. A failed check is reported once in `supervise`'s result and waits for
 the next save; a validator still running after an hour is ended. Set
 `"save_validator": false` in the group config to turn it off. A Gaia check
 needs about 1 GB for a few minutes. The state is in `<root>/.validator/state.json`.
+
+## Shared compile checkout
+
+Add `"compile_source_region": "<region id>"` to share one compile checkout.
+For Persistence it must be the mainland; for TDM it must be the Barracks.
+This changes where the existing launcher/CLI build actions compile, not how
+they start a server or how they save a region. See the
+[operator migration and rollback plan](../../docs/shared-region-compiles.md).
 
 ## Player help ("Ask for help")
 

@@ -19,6 +19,10 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json expedition-land --region ID --template T.json [--key X,Y]
     python shard_group.py --config group.json expedition-archive --region ID
     python shard_group.py --config group.json expedition-status
+    python shard_group.py --config group.json mine-status                   # every mine and where its world is
+    python shard_group.py --config group.json mine-issue --origin ID --flavor pit|deep|drift --at X,Y,DEPTH [--top-depth N] [--parent mine-N]
+    python shard_group.py --config group.json mine-give --region ID --mine mine-N  # a stopped free slot forms the mine afresh
+    python shard_group.py --config group.json mine-release --region ID             # a stopped slot's mine collapses (save deleted)
     python shard_group.py --config group.json activity                      # player activity report (launcher)
     python shard_group.py --config group.json records [--ckey K | --search T | --export F]  # shared player records
     python shard_group.py --config group.json ports                         # every port, who holds it, clashes
@@ -87,6 +91,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'kill', 'force-restart', 'stage', 'enrol', 'help-status', 'help-start', 'help-stop', 'unlock', 'force-unlock',
                  'config-apply', 'config-migrate', 'handover', 'epoch', 'fresh-world', 'group-fresh-world', 'update-offline',
                  'update-unsaved', 'expedition-land', 'expedition-archive', 'expedition-status', 'expedition-open', 'expedition-grow', 'add-gateway',
+                 'mine-status', 'mine-issue', 'mine-give', 'mine-release',
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access', 'magic-whitelist',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
@@ -152,7 +157,7 @@ CONFIG_NAME = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
 GENERATED = ('config/shard_region.json', 'config/lifecycle-token.txt', 'config/lifecycle-revision.txt',
              'config/transfer-token.txt', 'config/transfer_agent.json', 'config/relay-token.txt',
              'config/tdm-token.txt', 'config/event-token.txt', 'config/shard_build.json', 'config/server-build.json',
-             expedition_slots.WORLD_FILE)
+             expedition_slots.WORLD_FILE, expedition_slots.MINE_WORLD_FILE)
 # BARRACKS is the always-on TDM world players wait and practise in; BATTLE runs the
 # TDM rounds, rotates its map after each vote and sends everyone back to the
 # barracks before it reboots (code/modules/tdm_barracks).
@@ -496,6 +501,11 @@ def check_group(group, path):
             raise ValueError('relay_capture must be true or false')
     if type(group.setdefault('persistent', True)) is not bool:
         raise ValueError('persistent must be true or false')
+    authority = group.get('compile_source_region')
+    if authority is not None:
+        expected = mainland if group['persistent'] else barracks[0]['id'] if barracks else None
+        if type(authority) is not str or authority != expected:
+            raise ValueError('compile_source_region must be the mainland (Persistence) or the barracks (TDM)')
     if type(group.setdefault('gateway_verified_access', False)) is not bool:
         raise ValueError('gateway_verified_access must be true or false')
     if type(group.setdefault('gateway_verified_access_inbox', False)) is not bool:
@@ -1051,6 +1061,12 @@ class RegionHost(Host):
     def stage_dir(self):
         return self.repo.parent / '.staging' / self.config['region']
 
+    def staged_output_dir(self, record=None):
+        record = record if record is not None else self.read_json(self.staged_file) or {}
+        if record.get('layout') == 'shared':
+            return self.stage_dir().parent / '.artifacts' / self.config['region']
+        return self.stage_dir()
+
     def stage_record(self, **values):
         state = self.read_json(self.stage_file) or {}
         state.update(values, updated=int(self.platform.now()))
@@ -1168,10 +1184,15 @@ class RegionHost(Host):
         if not record or not HEX40.match(str(record.get('revision'))):
             return None
         try:
-            stat = (self.stage_dir() / 'region.dmb').stat()
+            folder = self.staged_output_dir(record)
+            names = STAGED_OUTPUTS if record.get('layout') == 'shared' else STAGED_OUTPUTS[:1]
+            for name in names:
+                stat = (folder / name).stat()
+                if record.get(name.rsplit('.', 1)[1]) != [stat.st_size, stat.st_mtime_ns]:
+                    return None
         except OSError:
             return None
-        return record['revision'] if record.get('dmb') == [stat.st_size, stat.st_mtime_ns] else None
+        return record['revision']
 
     def update_pending(self):
         staged = self.staged_revision()
@@ -1452,7 +1473,10 @@ class RegionHost(Host):
                         self.stage_record(phase='ready', revision=latest)
                         ready = True
                         return
-                if not (path / '.git').exists():
+                shared = bool(group.get('compile_source_region'))
+                if shared:
+                    path = shared_compile_tree(group, latest, self.platform, self.config['git'])
+                elif not (path / '.git').exists():
                     if path.exists() and any(path.iterdir()):
                         raise RuntimeError('%s exists and is not a staging worktree' % path)
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1461,7 +1485,8 @@ class RegionHost(Host):
                     if code != 0:
                         raise RuntimeError('staging worktree failed: ' + out.strip()[-300:])
                 self.stage_record(phase='preparing', revision=latest)
-                gaia_host.remove_file(self.staged_file)
+                if not shared:
+                    gaia_host.remove_file(self.staged_file)
                 prepare_tree(group, region, path, latest, self.platform, self.config['git'])
                 self.stage_record(phase='compiling')
                 before = dmb_mtime(path / 'region.dmb')
@@ -1469,9 +1494,20 @@ class RegionHost(Host):
                                               low_priority=True)
                 if not compile_succeeded(code, out, path / 'region.dmb', before):
                     raise RuntimeError('compile failed: ' + out.strip()[-300:])
-                stat = (path / 'region.dmb').stat()
-                self.write_json(self.staged_file, {'revision': latest, 'dmb': [stat.st_size, stat.st_mtime_ns],
-                                                   'staged_at': int(self.platform.now())})
+                artifact = {'revision': latest, 'staged_at': int(self.platform.now())}
+                if shared:
+                    self.require_mainland_update_ready(group, latest)
+                    artifact['layout'] = 'shared'
+                    folder = self.staged_output_dir(artifact)
+                    gaia_host.remove_file(self.staged_file)
+                    publish_compile_outputs(path, folder)
+                    for name in STAGED_OUTPUTS:
+                        stat = (folder / name).stat()
+                        artifact[name.rsplit('.', 1)[1]] = [stat.st_size, stat.st_mtime_ns]
+                else:
+                    stat = (path / 'region.dmb').stat()
+                    artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
+                self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
         except Exception as error:  # stage.json is the only place a detached worker can report
@@ -1581,6 +1617,9 @@ class RegionHost(Host):
             raise OceanUpdateDeferred('ocean update waiting for coastal land builds: ' + ', '.join(blockers))
 
     def bounded_by_mainland(self, group):
+        authority = group.get('compile_source_region')
+        if authority:
+            return self.config['region'] != authority
         return group['persistent'] and self.config['region'] != group['mainland']
 
     def mainland_ancestor(self, group, older, newer):
@@ -1599,7 +1638,16 @@ class RegionHost(Host):
         return bool(self.frozen() or not self.platform.listening(self.config['port']))
 
     def current_mainland_revision(self, group):
-        _region, mainland = hosts(group, group['mainland'], self.platform)[0]
+        authority = group.get('compile_source_region') or group['mainland']
+        _region, mainland = hosts(group, authority, self.platform)[0]
+        if not group['persistent']:
+            if mainland.lock.exists():
+                raise MainlandUpdateDeferred('Barracks is updating; wait for its build to settle')
+            revision = recorded_mainland_revision(mainland)
+            if (not revision or mainland.lock.exists()
+                    or not self.mainland_ancestor(group, revision, revision)):
+                raise MainlandUpdateDeferred('Barracks has no verified installed build')
+            return revision
         try:
             revision = live_mainland_revision(mainland)
         except MainlandUpdateDeferred:
@@ -1615,6 +1663,12 @@ class RegionHost(Host):
     def require_mainland_update_ready(self, group, revision):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
+            if group.get('compile_source_region'):
+                pinned = (group.get('revision') if group['persistent'] and group.get('unpinned_revision')
+                          and self.region_kind(group) != 'GATEWAY' else cap)
+                if revision != pinned:
+                    label = 'Gaia' if group['persistent'] else 'Barracks'
+                    raise MainlandUpdateDeferred('the candidate must match the approved %s build' % label)
             if not HEX40.fullmatch(revision or '') or not self.mainland_ancestor(group, revision, cap):
                 raise MainlandUpdateDeferred('update waiting for the mainland: the candidate is not on its running build history')
 
@@ -1627,7 +1681,7 @@ class RegionHost(Host):
     def configured_revision(self, group):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
-            if not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
+            if not group['persistent'] or not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
                 return cap
             # An exact maintenance/Match Gaia target may become an ancestor if
             # the mainland advances during the run; do not substitute a different build.
@@ -1832,7 +1886,7 @@ class RegionHost(Host):
         always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
         if (group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE' or self.protects_mainland_uptime():
             return None  # saving groups hand over instead; a battle updates when its round ends
-        if not self.battle_moved_on(group):
+        if not group.get('compile_source_region') and not self.battle_moved_on(group):
             # Val (2026-11-18): a restart per merge pinged Discord every few minutes. The
             # barracks follows the battle instead: once per round, after the battle took an update.
             return None
@@ -1958,12 +2012,28 @@ class RegionHost(Host):
 
     def install_staged(self, revision):
         """Copy the staged build of revision into the region; False when there is none."""
+        record = self.read_json(self.staged_file) or {}
         if self.staged_revision() != revision:
             return False
-        source = self.stage_dir()
+        source = self.staged_output_dir(record)
         group = load_group(self.config['group_config'], persist_ports=False)
         bounded = self.bounded_by_mainland(group)
-        guarded = bounded or self.region_kind() == 'OCEANIC'
+        oceanic = self.region_kind(group) == 'OCEANIC'
+        shared = record.get('layout') == 'shared'
+        if shared or group.get('compile_source_region'):
+            def still_ready():
+                if bounded:
+                    self.require_mainland_update_ready(group, revision)
+                if oceanic:
+                    self.require_ocean_update_ready(group, revision)
+                return self.read_json(self.staged_file) == record and self.staged_revision() == revision
+            if record.get('revision') != revision:
+                return False
+            if shared:
+                return publish_compile_outputs(source, self.repo, validate=still_ready)
+            if not still_ready():
+                return False
+        guarded = bounded or oceanic or bool(group.get('compile_source_region'))
         copies = []
         try:
             for name in STAGED_OUTPUTS:
@@ -1975,7 +2045,8 @@ class RegionHost(Host):
             # revision whose mainland/coastal prerequisites were checked.
             if bounded:
                 self.require_mainland_update_ready(group, revision)
-            if guarded and self.staged_revision() != revision:
+            if guarded and (self.staged_revision() != revision or
+                            (group.get('compile_source_region') and self.read_json(self.staged_file) != record)):
                 return False
             if self.region_kind(group) == 'OCEANIC':
                 self.require_ocean_update_ready(group, revision)
@@ -2354,13 +2425,17 @@ class RegionHost(Host):
             raise RuntimeError('port %d (the standby port) is in use' % spare_port)
         spare = self.spare_dmb_name()
         self.record(phase='copying the staged build', revision=revision, build=spare, standby_port=spare_port)
-        source = self.stage_dir()
+        staged_record = self.read_json(self.staged_file) or {}
+        source = self.staged_output_dir(staged_record)
         for name in STAGED_OUTPUTS:
             target = self.repo / (spare[:-4] + name[-4:])  # region.b.dmb, region.b.rsc
             temporary = self.repo / (target.name + '.staged')
             shutil.copy2(source / name, temporary)
             gaia_host.replace_file(temporary, target)
-        if (self.bounded_by_mainland(group) or region.get('kind') == 'OCEANIC') and self.staged_revision() != revision:
+        if ((self.bounded_by_mainland(group) or region.get('kind') == 'OCEANIC'
+             or staged_record.get('layout') == 'shared') and
+                (self.staged_revision() != revision or (staged_record.get('layout') == 'shared'
+                 and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
         self.record(phase='booting the standby')
@@ -2796,16 +2871,24 @@ class RegionHost(Host):
         # died before reporting any result is run once more.
         with self.group_slot('compile.lock', 'compile', self.record, 7200):
             self.record(phase='compiling', revision=revision)
+            build = path
+            if group.get('compile_source_region'):
+                build = shared_compile_tree(group, revision, self.platform, git)
+                prepare_tree(group, region, build, revision, self.platform, git)
             for attempt in range(2):
-                before = dmb_mtime(path / 'region.dmb')
-                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=path, timeout=1800,
+                before = dmb_mtime(build / 'region.dmb')
+                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=build, timeout=1800,
                                               low_priority=True)
-                if compile_succeeded(code, out, path / 'region.dmb', before):
+                if compile_succeeded(code, out, build / 'region.dmb', before):
                     break
                 if attempt or compile_reported(out):
                     raise RuntimeError('compile failed: ' + out.strip()[-300:])
                 self.record(phase='compiling (the compiler stopped without a result; trying again)',
                             revision=revision)
+            if build != path:
+                if self.platform.listening(self.config['port']):
+                    raise RuntimeError('the region started during the compile; not installing')
+                publish_compile_outputs(build, path)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region['map'])
 
@@ -2877,6 +2960,69 @@ def checkout_revision(path, revision, platform, git):
         except OSError:
             pass
     return code, out
+
+
+def shared_compile_tree(group, revision, platform, git):
+    """Prepare the one disposable source checkout. The caller holds the group compile slot."""
+    staging = Path(group['root']).absolute().resolve() / '.staging'
+    path = staging / '.compile-source'
+    if (staging.resolve() != staging or path.resolve() != path or
+            path == Path(group['repository']).resolve()):
+        raise RuntimeError('shared compiler must use its dedicated, non-linked staging directory')
+    staging.mkdir(parents=True, exist_ok=True)
+    if not (path / '.git').is_file():
+        if path.exists() and (not path.is_dir() or any(path.iterdir())):
+            raise RuntimeError('shared compiler directory exists and is not a linked worktree')
+        code, out = platform.run([git, 'worktree', 'add', '--detach', str(path), revision],
+                                 cwd=group['repository'], timeout=600)
+        if code:
+            raise RuntimeError('shared compiler worktree failed: ' + out.strip()[-300:])
+    # Never clean a different repository or a live worktree reached via a link.
+    def git_path(cwd, option):
+        code, out = platform.run([git, 'rev-parse', '--path-format=absolute', option], cwd=cwd, timeout=60)
+        return Path(out.strip()).resolve() if not code and out.strip() else None
+
+    common = git_path(group['repository'], '--git-common-dir')
+    if (not common or common != git_path(path, '--git-common-dir') or
+            git_path(path, '--show-toplevel') != path):
+        raise RuntimeError('shared compiler is not a worktree of the configured repository')
+    code, out = platform.run([git, 'clean', '-ffdx'], cwd=path, timeout=600)
+    if code:
+        raise RuntimeError('could not clean the shared compiler checkout: ' + out.strip()[-300:])
+    return path
+
+
+def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0], validate=None):
+    """Copy both outputs to temporary files before touching either destination file."""
+    destination.mkdir(parents=True, exist_ok=True)
+    temporaries = []
+    def copy_for_publish(path):
+        with tempfile.NamedTemporaryFile(dir=destination, prefix='.shared-build-', delete=False) as handle:
+            temporary = Path(handle.name)
+        temporaries.append(temporary)
+        shutil.copy2(path, temporary)
+        return temporary
+
+    dmb, rsc = destination / slot, destination / (slot[:-4] + '.rsc')
+    try:
+        new_dmb = copy_for_publish(source / 'region.dmb')
+        new_rsc = copy_for_publish(source / 'region.rsc')
+        old_rsc = copy_for_publish(rsc) if rsc.is_file() else None
+        if validate is not None and not validate():
+            return False
+        gaia_host.replace_file(new_rsc, rsc)
+        try:
+            gaia_host.replace_file(new_dmb, dmb)
+        except OSError:
+            if old_rsc:
+                gaia_host.replace_file(old_rsc, rsc)
+            else:
+                rsc.unlink(missing_ok=True)
+            raise
+        return True
+    finally:
+        for temporary in temporaries:
+            temporary.unlink(missing_ok=True)
 
 
 def prepare_tree(group, region, path, revision, platform, git, live=False):
@@ -4814,6 +4960,15 @@ def region_status(group, region, host, view=region_view, platform=None):
     """One region's entry of the group status."""
     entry = host.status()
     entry.update(kind=region['kind'], name=region['name'], built=(region_dir(group, region['id']) / 'region.dmb').exists())
+    if region['kind'] == 'EXPEDITION':
+        # What the slot holds, for the launcher's Host tab: a land across the sea, a mine, or nothing.
+        try:
+            slot = expedition_slots.status({'root': group['root'], 'regions': [region]})[region['id']]
+            entry['slot'] = {k: slot[k] for k in ('state', 'content', 'key', 'mine', 'flavor', 'origin', 'top_depth', 'floors',
+                                                  'generation')
+                             if slot.get(k) is not None}
+        except (KeyError, OSError, ValueError):
+            entry['slot'] = {'state': 'DAMAGED'}
     # A frozen world cannot answer; asking it would only queue a connection.
     if entry.get('listening') and entry.get('state') == 'awake':
         seen = view(region['port'])
@@ -5138,6 +5293,11 @@ def main(argv=None):
     parser.add_argument('--epoch', help='epoch: the epoch to advance to, by name (2026) or index (0-9)')
     parser.add_argument('--template', help='expedition-land: a world-chart template (JSON file)')
     parser.add_argument('--key', help='expedition-land: the chart tile the land belongs to, X,Y')
+    parser.add_argument('--mine', help='mine-give: the mine, mine-N')
+    parser.add_argument('--origin', help='mine-issue: the land region the mine head stands in')
+    parser.add_argument('--flavor', choices=sorted(expedition_slots.mine_records.FLAVORS), help='mine-issue: the mine\'s flavor')
+    parser.add_argument('--top-depth', type=int, help='mine-issue: true depth of its first floor (pit: 1; deep: head depth + 1; drift: head depth)')
+    parser.add_argument('--parent', help='mine-issue: for a drift, the mine it is dug from')
     parser.add_argument('--players', help='send-players: player keys, comma separated')
     parser.add_argument('--to', help='send-players: the region to send them to')
     parser.add_argument('--landing', default='shore', choices=SEND_LANDINGS, help='send-players: where they land')
@@ -5336,6 +5496,33 @@ def main(argv=None):
             result = grow_expeditions(group) or {'grown': False}
         elif args.action == 'expedition-status':
             result = {'slots': expedition_slots.status(group), 'parked': expedition_slots.parked(group)}
+        elif args.action == 'mine-status':
+            result = {'mines': expedition_slots.mine_status(group)}
+        elif args.action == 'mine-issue':
+            # Players open mines in game (a later phase); this is the operator's and the tests' way in.
+            if not args.flavor or not args.at or (args.flavor != 'drift' and not args.origin):
+                parser.error('mine-issue needs --flavor, --at X,Y,DEPTH and --origin (a drift takes --parent instead)')
+            try:
+                x, y, depth = (int(part) for part in args.at.split(','))
+            except ValueError:
+                parser.error('mine-issue --at is X,Y,DEPTH (DEPTH 0 is the surface)')
+            top = args.top_depth if args.top_depth is not None else {'pit': 1, 'deep': depth + 1}.get(args.flavor, depth)
+            result = expedition_slots.mine_records.issue(group, expedition_slots.slots_dir(group), args.origin, args.flavor,
+                                                         {'x': x, 'y': y, 'depth': depth}, top, parent=args.parent)
+        elif args.action in ('mine-give', 'mine-release'):
+            if not args.region or (args.action == 'mine-give' and not args.mine):
+                parser.error('%s needs --region%s' % (args.action, ' and --mine' if args.action == 'mine-give' else ''))
+            (region, host), = hosts(group, args.region)
+            if args.action == 'mine-give':
+                result = expedition_slots.give_mine(group, host, args.region, args.mine)
+            else:
+                # By hand, for an operator: refused while the slot runs. Whoever is still inside must be
+                # brought up by the mine world first (docs/multi-depth-mining.md, collapse).
+                record = expedition_slots.read_slot(group, args.region)
+                if record['state'] == 'MINE' and record.get('phase') == 'started' and not record.get('mine_empty'):
+                    raise Refused('mine %s has not reported that nobody is inside; it collapses on its own once it does'
+                                  % record.get('mine'))
+                result = expedition_slots.release_mine(group, host, args.region)
         elif args.action == 'config-apply':
             done, refused = apply_config(group, args.region)
             if refused and not done:

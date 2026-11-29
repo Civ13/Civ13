@@ -269,7 +269,8 @@ server `host.json` names is one of the group's regions (matched by port): that
 server is then run only through the region rows, and its own Start server button
 and More menu are not offered. If it is not one of the regions the row is **This
 server**, with those buttons and its own card on the board. The status line lists,
-per region, its port, a staged update and its phase, a handover's new build and
+per region, its port, what an expedition slot holds (a land across the sea, or a mine
+with its flavor, depths and the land it hangs from), a staged update and its phase, a handover's new build and
 port, what the watchdog did (restarts, gave up, could not start it), a travel agent
 that is down and a world that does not answer as that region, and whether the
 travel coordinator runs.

@@ -130,6 +130,23 @@
 
 	feeding_clear()
 	F = new(locate(4, 4, 1))
+	F.see_in_dark = 8
+	F.simplehunger = F.predator_hunting_hunger - 1
+	H = new(locate(6, 4, 1))
+	var/mob/living/simple_animal/rabbit/arctic_hare/other = new(locate(1, 4, 1))
+	F.do_behaviour()
+	combat_assert(F.target_mob == H, "Fox did not start with the nearer hare")
+	F.chase_give_up()
+	combat_assert(F.chase_cooling_down(H) && !F.target_mob, "Fox did not enter the shared chase cooldown")
+	F.do_behaviour()
+	combat_assert(F.target_mob == other, "Fox immediately picked the hare it had given up chasing")
+	F.LoseTarget()
+	F.chase_given_up_until = world.time
+	F.do_behaviour()
+	combat_assert(F.target_mob == H, "Fox could not hunt that hare again after the cooldown")
+
+	feeding_clear()
+	F = new(locate(4, 4, 1))
 	F.simplehunger = 100
 	var/mob/living/simple_animal/rabbit/pet = new(locate(5, 4, 1))
 	var/mob/living/human/P = new(locate(3, 4, 1))

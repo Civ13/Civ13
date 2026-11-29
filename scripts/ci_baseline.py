@@ -373,7 +373,6 @@ SUITES = {
     'work_speed': {'files': ('tests/work_speed/test_work_speed.py', 'tests/work_speed/test_carry_load.py',), 'paths': ('tests/work_speed/', 'code/modules/materials/work_speed.dm', 'code/__defines/tools.dm', 'code/modules/1713/earthworking_tools.dm'), 'shared_paths': ('code/game/mob/mob_movement.dm', 'code/modules/1713/movement_check.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/1713/trench.dm', 'code/modules/1713/tools.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/underground_excavation.dm', 'code/modules/1713/dug_wells.dm', 'code/modules/1713/road_tamping.dm', 'code/modules/1713/stone_age_storage.dm', 'code/modules/1713/placer.dm', 'code/modules/1713/open_cave_roof.dm', 'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm', 'code/game/objects/structures/wild.dm', 'code/game/objects/covers_types/cover_roads.dm', 'code/modules/multiz/dug_underground.dm')},
     'earthworking': {'files': ('tests/earthworking/test_sources.py',), 'paths': ('tests/earthworking/', 'code/modules/1713/earthworking_heavy.dm', 'tests/sprites/create_earthworking_tools.py', 'icons/obj/earthworking_tools.dmi', 'icons/mob/items/lefthand_earthworking.dmi', 'icons/mob/items/righthand_earthworking.dmi'), 'shared_paths': ('code/modules/1713/blast_quarry.dm', 'code/modules/1713/earthworks.dm', 'code/modules/1713/road_tamping.dm', 'config/crafting/material_recipes_global.txt')},
     'open_cave_roof': {'files': ('tests/open_cave_roof/test_open_cave_roof.py',), 'paths': ('tests/open_cave_roof/', 'code/modules/1713/open_cave_roof.dm', 'docs/open-cave-roof.md'), 'shared_paths': ('code/game/turfs/floor_attackby.dm',)},
-    'mine_floor_registry': {'files': ('tests/mine_floor_registry/test_mine_floor_registry.py',), 'paths': ('tests/mine_floor_registry/', 'code/modules/multiz/mine_floor_registry.dm', 'code/__defines/mine_registry.dm')},
     'pit_climbing': {'files': ('tests/pit_climbing/test_pit_climbing.py',), 'paths': ('tests/pit_climbing/', 'code/modules/multiz/pit_climbing.dm', 'code/modules/multiz/hole_ladder.dm'), 'shared_paths': ('code/modules/multiz/dug_underground.dm', 'code/modules/1713/tools.dm', 'code/game/turfs/floor_attackby.dm')},
     'physical_interaction': {'files': ('tests/physical_interaction/test_touch.py',),
         'paths': ('tests/physical_interaction/',),
@@ -1182,7 +1181,8 @@ SUITES = {
                            'tests/gaia_host/test_fresh_world.py',
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                            'tests/gaia_host/test_relay.py', 'tests/gaia_host/test_mobile_host.py',
-                           'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_underground_migration.py'),
+                           'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
+                           'tests/gaia_host/test_underground_migration.py'),
         'paths': ('tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
     # Farmer's almanac weather table and crop rule projected from production DM.
@@ -3429,6 +3429,18 @@ SUITES = {
         'code/game/objects/items/clothing/glasses/glasses.dm',
         'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
         'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
+    # Black sheet under the map so undrawn pixels past the edge never smear.
+    'void_backdrop': {'files': ('tests/void_backdrop/test_void_backdrop.py',),
+        'paths': ('tests/void_backdrop/', 'code/_onclick/hud/void_backdrop.dm'), 'shared_paths': (
+        'code/__defines/_planes+layers.dm', 'code/_onclick/hud/hud.dm', 'code/game/mob/living/living_hud.dm',
+        'code/modules/admin/verbs/admin_spectate.dm', 'code/game/mob/living/carbon/human/human.dm',
+        'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    # Raw chemical feedstocks: brine cell, gasbag pours into the bench, calcium from quicklime.
+    'chemical_feedstocks': {'files': ('tests/chemical_feedstocks/test_feedstocks.py',),
+        'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'docs/chemical-feedstocks.md'), 'shared_paths': (
+        'code/modules/reagents/laboratory.dm', 'code/modules/naval/gas_works.dm', 'code/modules/1713/station_water.dm',
+        'code/modules/1713/clay_lime_fire.dm', 'code/modules/research_tree/research_node.dm',
+        'config/crafting/material_recipes_global.txt', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

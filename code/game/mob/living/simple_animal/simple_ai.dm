@@ -211,6 +211,8 @@
 		for (var/mob/living/ML in range(2, src))
 			if (ishuman(ML) && !predator_will_hunt(ML))
 				continue
+			if (chase_cooling_down(ML))
+				continue
 			if ((ML.mob_size <= mob_size || !istype(ML, /mob/living/simple_animal/hostile)) && !istype(ML, type) && !istype(src, ML.type) && istype(src, /mob/living/simple_animal/hostile))
 				npc_subtile_stop_continuous_walk()
 				var/mob/living/simple_animal/hostile/HS = src
@@ -295,6 +297,8 @@
 	if (predatory_carnivore)
 		for (var/mob/living/ML in range(9, src))
 			if (ishuman(ML) && !predator_will_hunt(ML))
+				continue
+			if (chase_cooling_down(ML))
 				continue
 			if ((ML.mob_size <= mob_size || !istype(ML, /mob/living/simple_animal/hostile)) && !istype(ML, type) && !istype(src, ML.type))
 				smart_step_towards(ML)

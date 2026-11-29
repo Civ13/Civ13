@@ -41,6 +41,18 @@ static class LocalHostingTests {
             Require(LocalHosting.RegionDetails(eventRegion.RootElement).Contains("event region"), "event region on the region row: " + LocalHosting.RegionDetails(eventRegion.RootElement));
             Require(HostBoard.Card("fair", "Fair", false, eventRegion.RootElement, 0).Notes.StartsWith("port 1760, event region"), "event region on the board card");
         }
+        using (var mine = JsonDocument.Parse("{\"port\":1811,\"kind\":\"EXPEDITION\",\"slot\":{\"state\":\"MINE\",\"content\":\"mine\",\"mine\":\"mine-12\",\"flavor\":\"deep\",\"origin\":\"gaia\",\"top_depth\":5,\"floors\":4}}")) {
+            Require(LocalHosting.RegionDetails(mine.RootElement).Contains("mine-12, deep shaft, depths 5-8, under gaia"), "mine on the region row: " + LocalHosting.RegionDetails(mine.RootElement));
+            Require(HostBoard.Card("far1", "Far Land 1", false, mine.RootElement, 0).Notes.StartsWith("port 1811, mine-12, deep shaft"), "mine on the board card");
+        }
+        using (var drift = JsonDocument.Parse("{\"slot\":{\"state\":\"MINE\",\"mine\":\"mine-3<b>\",\"flavor\":\"drift\",\"top_depth\":6,\"floors\":1}}"))
+            Require(LocalHosting.SlotText(drift.RootElement) == "mine-3b, drift mine, depth 6", "drift mine text: " + LocalHosting.SlotText(drift.RootElement));
+        using (var landSlot = JsonDocument.Parse("{\"slot\":{\"state\":\"LAND\",\"key\":\"3,4\"}}"))
+            Require(LocalHosting.SlotText(landSlot.RootElement) == "land across the sea (3,4)", "land slot text");
+        using (var freeSlot = JsonDocument.Parse("{\"slot\":{\"state\":\"FREE\"}}"))
+            Require(LocalHosting.SlotText(freeSlot.RootElement) == "free expedition slot", "free slot text");
+        using (var noSlot = JsonDocument.Parse("{\"port\":1714}"))
+            Require(LocalHosting.SlotText(noSlot.RootElement) == null, "a region that is no slot has no slot text");
         using (var land = JsonDocument.Parse("{\"port\":1740,\"land\":{\"stage\":\"OPEN\",\"paused\":true,\"readiness\":{\"homes\":12,\"suggest\":\"RESUME\"}}}")) {
             Require(LocalHosting.RegionDetails(land.RootElement).EndsWith("settled land (new starts paused), 12 homes, ready to resume new starts"), "land stage on the region row: " + LocalHosting.RegionDetails(land.RootElement));
             Require(HostBoard.Card("europe", "Europe", false, land.RootElement, 0).Notes.Contains("settled land (new starts paused)"), "land stage on the board card");
