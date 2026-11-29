@@ -15,8 +15,8 @@ def dm(file, proc):
 class VoyageStorm(unittest.TestCase):
     def test_warning_does_not_remove_cargo_or_immediately_delay_voyage(self):
         event = dm("voyage_provisions", "voyage_event")
-        self.assertIn('!("storm" in done) && prob(VOYAGE_STORM_CHANCE)', event)
-        self.assertLess(event.index('done += "storm"'), event.index("voyage_storm(mine)"))
+        self.assertIn('!("storm" in done) && prob(VOYAGE_STORM_CHANCE * (islist(W) ? W["storm"] : 1))', event)
+        self.assertLess(event.index('done += "storm"'), event.index("voyage_hazard(mine)"))
         warning = dm("voyage_provisions", "voyage_storm")
         self.assertIn('mine["storm_until"] = world.time + VOYAGE_STORM_DECISION', warning)
         self.assertNotIn("qdel(", warning)

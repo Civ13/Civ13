@@ -116,6 +116,50 @@ Code: `code/modules/naval/voyage_provisions.dm`.
   water a tile or two off her course for her owner; sailing short, the crew
   are warned past halfway that rations are low, so they can turn back.
 
+## The waters off each edge
+
+Code: `code/modules/naval/voyage_waters.dm`. A chart-station voyage sails the
+waters that lie out over the edge she leaves by, so the same crew sailing north
+and south from one land have different voyages. The chart station reads the
+waters out when the course is plotted, before she sails.
+
+- **The sea** is what `world_sea_links` puts beyond that stretch of that edge:
+  an ocean, the Mediterranean, or coastal waters where the edge meets another
+  land. An island land inside an ocean (`world_insets`, Gaia and Greenland) is
+  in that ocean on every side. A land across the sea has no links and goes by
+  the chart alone.
+- **The climate** comes from the world chart's row half way along the course:
+  warmth below 0.3 is icy, 0.7 and above tropical, temperate between (the same
+  warmth that sets land biomes in `world_chart.py`). The Arctic and the
+  Southern Ocean are always icy.
+
+| | Hazards | Effects |
+| --- | --- | --- |
+| Icy | ice, fog banks, squalls | crew eat 1.5 rations a tile; sail 1.2x slower |
+| Temperate | squalls, fog banks | none |
+| Tropical | squalls, a cyclone, calms | none |
+| Southern Ocean | ice, squalls | hazards 2x as likely; sail 0.8x (westerlies) |
+| Arctic Ocean | (icy) | hazards 0.75x; sightings 0.5x |
+| Atlantic | (by climate) | hazards 1.25x; a cyclone is a hurricane |
+| Pacific | (by climate) | sightings 1.5x; a cyclone is a typhoon |
+| Indian Ocean | (by climate) | sail 0.85x (monsoon) |
+| Mediterranean | no cyclones or ice | hazards 0.5x; sightings 1.5x |
+| Coastal waters | (by climate) | hazards 0.75x; sightings 2x |
+
+The sea's multipliers apply to the 8% hazard roll and the 10% sighting roll.
+Speed multipliers apply only under sail; engines keep their pace. Still at most
+one hazard a voyage:
+
+- **Squall:** as above (detour one tile, or press on and risk one loose item).
+- **Cyclone:** detour two tiles, or press on at 75% to lose each of up to two loose items.
+- **Ice:** detour one tile, or force a way through: 40% she is beset for two
+  tiles. Ice never takes cargo.
+- **Fog bank:** half a tile slower and the lookout sights nothing more.
+- **Calm:** a ship under sail lies becalmed one tile; engines at full ahead carry her through.
+
+Now and then the per-minute report is a line about her waters instead.
+Scouting runs sail their waters too; fixed sea lanes keep the plain voyage.
+
 ## Landfall
 
 A course is sent to the world directory as she sets out

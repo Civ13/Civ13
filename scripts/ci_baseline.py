@@ -50,6 +50,8 @@ SUITES = {
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
+    'voyage_waters': {'files': ('tests/voyage_waters/test_source.py',), 'paths': ('tests/voyage_waters/', 'code/modules/naval/voyage_waters.dm'),
+        'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'code/modules/naval/ship_voyage.dm', 'code/modules/naval/sea_routes.dm')},
     'science_investigations': {'files': ('tests/science_investigations/test_source.py',),
         'paths': ('tests/science_investigations/', 'code/modules/research_tree/science_investigations.dm'),
         'shared_paths': ('code/modules/research_tree/scholarship.dm', 'code/modules/research_tree/skill_guide.dm',

@@ -28,6 +28,13 @@
 	// Oars tire (rowing_bench.dm): only engines keep up full ahead for a voyage.
 	return craft.sustained_full_ahead() ? VOYAGE_TILE_ENGINE : VOYAGE_TILE_SAIL
 
+// A chart tile's time in waters W (voyage_waters.dm): the winds there take a
+// ship under sail faster or slower; engines keep their own pace.
+/proc/voyage_tile_in_waters(tile, list/W)
+	if (!isnum(tile) || !islist(W) || !isnum(W["sail"]) || tile < VOYAGE_TILE_SAIL)
+		return tile
+	return max(1, round(tile * W["sail"]))
+
 // Every food item aboard, looking into crates, closets, bags and pockets.
 /obj/structure/hull_tiller/proc/voyage_rations()
 	. = list()
@@ -88,12 +95,14 @@
 		done += "short"
 		craft.crew_message(SPAN_WARNING("Rations are running short: [mine["stores"]] for a voyage that needs [mine["rations"]]. Turn back at the tiller, or press on and land hungry."))
 		return TRUE
-	if (!("storm" in done) && prob(VOYAGE_STORM_CHANCE))
+	// The waters she sails through (voyage_waters.dm) set how likely a hazard is and which.
+	var/list/W = mine["waters"]
+	if (!("storm" in done) && prob(VOYAGE_STORM_CHANCE * (islist(W) ? W["storm"] : 1)))
 		done += "storm"
-		voyage_storm(mine)
+		voyage_hazard(mine)
 		return TRUE
 	// A sea lane (sea_lanes.dm) crosses no chart: nothing to sight on it.
-	if (!("sighting" in done) && mine["kind"] != "lane" && prob(VOYAGE_SIGHTING_CHANCE))
+	if (!("sighting" in done) && mine["kind"] != "lane" && prob(VOYAGE_SIGHTING_CHANCE * (islist(W) ? W["sight"] : 1)))
 		done += "sighting"
 		voyage_sighting(mine)
 		return TRUE
@@ -113,12 +122,54 @@
 			loose += I
 	return length(loose) ? pick(loose) : null
 
+// The hazard of her waters this voyage: one of theirs, picked now. A squall, a
+// cyclone or ice asks the crew to choose; a fog bank or a calm just happens.
+/obj/structure/hull_tiller/proc/voyage_hazard(list/mine)
+	var/list/W = mine["waters"]
+	var/list/kinds = islist(W) ? W["hazards"] : null
+	var/kind = length(kinds) ? pick(kinds) : "storm"
+	switch (kind)
+		if ("fog")
+			// The lookout sees nothing more this voyage, and she feels her way.
+			mine["events"] |= "sighting"
+			mine["ends"] = max(mine["ends"], world.time) + round(mine["tile"] / 2)
+			log_game("Voyage: the [craft.name] ran into a fog bank (voyage [mine["id"]]).")
+			craft.crew_message(SPAN_NOTICE("A fog bank closes round her. She feels her way through it at half speed, her lookout blind."))
+			return TRUE
+		if ("calm")
+			if (craft.sustained_full_ahead())
+				craft.crew_message(SPAN_NOTICE("The wind dies away to a flat calm, but her engines carry her on."))
+				return TRUE
+			mine["ends"] = max(mine["ends"], world.time) + mine["tile"]
+			log_game("Voyage: the [craft.name] was becalmed (voyage [mine["id"]]).")
+			craft.crew_message(SPAN_WARNING("The wind dies away to a flat calm. She lies becalmed for a chart tile's time."))
+			return TRUE
+	return voyage_storm(mine, kind)
+
+// What a hazard the crew choose about is called aboard.
+/proc/voyage_hazard_noun(list/mine)
+	var/list/W = mine ? mine["waters"] : null
+	switch (mine ? mine["hazard"] : null)
+		if ("cyclone")
+			return islist(W) && W["cyclone"] ? W["cyclone"] : "cyclone"
+		if ("ice")
+			return "ice"
+	return "squall"
+
 // The voyage is a timed abstraction, not the hull's parked local weather.
-/obj/structure/hull_tiller/proc/voyage_storm(list/mine)
+/obj/structure/hull_tiller/proc/voyage_storm(list/mine, kind = "storm")
 	if (!craft || !mine || voyage != mine || mine["storm_until"] || mine["storm_passed"])
 		return FALSE
+	mine["hazard"] = kind
 	mine["storm_until"] = world.time + VOYAGE_STORM_DECISION
-	craft.crew_message(SPAN_WARNING("Squall ahead! Stow loose deck cargo. Choose at the tiller within 30 seconds: take a slower detour or press on and risk loose cargo. Without orders, she detours."))
+	switch (kind)
+		if ("cyclone")
+			var/noun = capitalize(voyage_hazard_noun(mine))
+			craft.crew_message(SPAN_WARNING("[noun] ahead! The sky turns black. Stow loose deck cargo. Choose at the tiller within 30 seconds: a long detour round it, or press on and risk losing deck cargo. Without orders, she detours."))
+		if ("ice")
+			craft.crew_message(SPAN_WARNING("Ice ahead! The pack lies across her course. Choose at the tiller within 30 seconds: detour round it, or force a way through and risk being beset. Without orders, she detours."))
+		else
+			craft.crew_message(SPAN_WARNING("Squall ahead! Stow loose deck cargo. Choose at the tiller within 30 seconds: take a slower detour or press on and risk loose cargo. Without orders, she detours."))
 	return TRUE
 
 // H answers the warning at the tiller. Recheck after the menu, not just when
@@ -133,18 +184,37 @@
 		return FALSE
 	mine["storm_until"] = null
 	mine["storm_passed"] = TRUE
+	var/kind = mine["hazard"] || "storm"
+	var/noun = voyage_hazard_noun(mine)
 	if (!press_on)
-		mine["ends"] = max(mine["ends"], world.time) + mine["tile"]
-		log_game("Voyage: the [craft.name] took a storm detour of [mine["tile"] / 10] seconds (voyage [mine["id"]]).")
-		craft.crew_message(SPAN_NOTICE("She takes the long way around the squall. The detour costs one chart tile's sailing time."))
+		// A cyclone is a long way round.
+		var/detour = kind == "cyclone" ? 2 : 1
+		mine["ends"] = max(mine["ends"], world.time) + mine["tile"] * detour
+		log_game("Voyage: the [craft.name] took a [noun] detour of [mine["tile"] * detour / 10] seconds (voyage [mine["id"]]).")
+		craft.crew_message(SPAN_NOTICE("She takes the long way around the [noun]. The detour costs [detour == 1 ? "one chart tile's" : "[detour] chart tiles'"] sailing time."))
 		return TRUE
-	var/obj/item/lost = prob(50) ? voyage_loose_cargo() : null
-	if (lost)
-		log_game("Voyage: a storm washed [lost] ([lost.type]) off the [craft.name] (voyage [mine["id"]]).")
+	if (kind == "ice")
+		// Ice takes no cargo, but it can close round her.
+		if (prob(40))
+			mine["ends"] = max(mine["ends"], world.time) + mine["tile"] * 2
+			log_game("Voyage: the [craft.name] was beset in the ice (voyage [mine["id"]]).")
+			craft.crew_message(SPAN_WARNING("She forces her way in and the ice closes round her. She lies beset for two chart tiles' time before a lead opens."))
+		else
+			craft.crew_message(SPAN_NOTICE("She forces her way through the ice and out into open water."))
+		return TRUE
+	// A cyclone is likelier to take cargo, and may take two things.
+	var/losses = kind == "cyclone" ? 2 : 1
+	var/washed = 0
+	for (var/i = 1, i <= losses, i++)
+		var/obj/item/lost = prob(kind == "cyclone" ? 75 : 50) ? voyage_loose_cargo() : null
+		if (!lost)
+			continue
+		log_game("Voyage: a [noun] washed [lost] ([lost.type]) off the [craft.name] (voyage [mine["id"]]).")
 		craft.crew_message(SPAN_WARNING("She presses on. Green water sweeps her deck and takes \the [lost] overboard."))
 		qdel(lost)
-	else
-		craft.crew_message(SPAN_NOTICE("She presses on through the squall without losing any deck cargo."))
+		washed++
+	if (!washed)
+		craft.crew_message(SPAN_NOTICE("She presses on through the [noun] without losing any deck cargo."))
 	return TRUE
 
 // The lookout sees water a tile or two off her course: it goes on her owner's chart.

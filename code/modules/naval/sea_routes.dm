@@ -224,7 +224,13 @@
 	sea_route_key = key
 	sea_route_heading = heading
 	sea_route_by = H.client.ckey
+	// What lies that way (voyage_waters.dm), read before she sails.
+	var/list/target = key ? splittext(key, ",") : voyage_scout_target(from, heading)
+	var/list/at = target ? list(text2num("[target[1]]"), text2num("[target[2]]")) : null
+	var/tiles = key && at ? voyage_distance(from, at[1], at[2]) : voyage_scout_length()
+	var/list/W = voyage_waters_toward(heading, at)
 	to_chat(H, SPAN_NOTICE("[sea_chart_status()] Sail straight out through that edge to depart."))
+	to_chat(H, SPAN_NOTICE(voyage_waters_text(W, length(voyage_crew()), tiles)))
 
 // Only an outward attempt against the actual bound is a departure. In
 // particular a hull touching two edges cannot take the other edge's course.
@@ -288,11 +294,13 @@
 	else if (x == from[1] && y == from[2])
 		to_chat(H, SPAN_WARNING("The chart does not reach any farther on that bearing."))
 		return
-	if (!sea_route_short && length(voyage_rations()) < length(voyage_crew()) * tiles)
+	// The waters out over this edge (voyage_waters.dm), at the place she crossed it.
+	var/list/waters = voyage_waters_toward(heading, list(x, y))
+	if (!sea_route_short && length(voyage_rations()) < voyage_rations_needed(length(voyage_crew()), tiles, waters))
 		to_chat(H, SPAN_WARNING("Not enough rations. Stock the ship or allow short rations at the chart station."))
 		return
 	var/abandon = key && sea_route_abandon && sea_route_abandon == expedition_land_key() && expedition_land_unsettled()
-	if (set_out(H, key ? "course" : "scout", x, y, owner, tiles, label, seed, tile_time))
+	if (set_out(H, key ? "course" : "scout", x, y, owner, tiles, label, seed, tile_time, waters))
 		sea_chart_clear_course()
 		if (voyage && abandon)
 			voyage["abandon"] = TRUE

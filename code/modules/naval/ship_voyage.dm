@@ -196,7 +196,7 @@
 // Sets her on a voyage of minutes chart tiles' time. A course asks the world
 // directory for the land at once, so it can be opened while she sails. A
 // "lane" voyage (sea_lanes.dm) sails for the region id x, already open.
-/obj/structure/hull_tiller/proc/set_out(mob/living/human/H, kind, x, y, owner, tiles_time, label, route_seed = null, planned_tile_time = null)
+/obj/structure/hull_tiller/proc/set_out(mob/living/human/H, kind, x, y, owner, tiles_time, label, route_seed = null, planned_tile_time = null, list/waters = null)
 	// Her crew's prompts slept: another of them may have sent her somewhere meanwhile.
 	var/reason = voyage ? "She is already on a voyage." : crossing_hold_refusal()
 	if (reason)
@@ -223,19 +223,20 @@
 		// No answer: the directory may have the course. She sails on it, asks
 		// after it again under way with the same voyage, and never plots another.
 		unconfirmed = !islist(answer)
-	var/tile = planned_tile_time || voyage_tile_time() // engines sail faster
+	// Engines sail faster; the winds of her waters (voyage_waters.dm) take a ship under sail.
+	var/tile = voyage_tile_in_waters(planned_tile_time || voyage_tile_time(), waters)
 	var/crew = length(voyage_crew())
 	craft.set_speed(VESSEL_SPEED_STOP)
 	craft.set_anchor(TRUE)
 	voyage = list("id" = id, "kind" = kind, "x" = x, "y" = y, "owner" = owner, "label" = label, "by" = by, "tile" = tile, "tiles" = tiles_time,
 		"ends" = world.time + tiles_time * tile, "minute" = world.time + tile, "said" = null,
-		"rations" = crew * tiles_time, "stores" = length(voyage_rations()), "events" = list(), "asked" = world.time + 300,
+		"rations" = voyage_rations_needed(crew, tiles_time, waters), "waters" = waters, "stores" = length(voyage_rations()), "events" = list(), "asked" = world.time + 300,
 		"crew" = voyage_crew_accounts(), "course_body" = kind == "course" ? voyage_course_body(x, y, owner, by, id, route_seed) : null, "unconfirmed" = unconfirmed)
 	if (unconfirmed)
 		log_game("Voyage: no answer to the [craft.name]'s course (voyage [id]); she sails on it and asks again under way.")
 	log_game("Voyage: [key_name(H)] set the [craft.name] on a [kind] voyage to [kind == "lane" ? "the region [x]" : "chart tile [x],[y]"] for [owner || H.ckey] (voyage [id], [crew] crew, [voyage["stores"]]/[voyage["rations"]] rations).")
 	var/minutes = round(tiles_time * tile / 600, 1)
-	craft.crew_message(SPAN_NOTICE("[H] at the tiller: the [craft.name] sets out for [label]. About [max(1, minutes)] minute\s at sea. Stay aboard: whoever leaves her is left behind."))
+	craft.crew_message(SPAN_NOTICE("[H] at the tiller: the [craft.name] sets out for [label][islist(waters) ? " across [waters["name"]]" : ""]. About [max(1, minutes)] minute\s at sea. Stay aboard: whoever leaves her is left behind."))
 	voyage_sea_show() // Her crew see the sea go by (voyage_sea.dm).
 	addtimer(CALLBACK(src, PROC_REF(voyage_tick), voyage), VOYAGE_TICK)
 	if (!QDELETED(H))
@@ -288,10 +289,11 @@
 		return ""
 	if (voyage["storm_until"])
 		var/seconds = max(0, round((voyage["storm_until"] - world.time) / 10))
-		return "Squall ahead: stow loose deck cargo. Detour or press on; if no order is given, she detours in [seconds] second\s."
+		return "[capitalize(voyage_hazard_noun(voyage))] ahead[voyage["hazard"] == "ice" ? "" : ": stow loose deck cargo"]. Detour or press on; if no order is given, she detours in [seconds] second\s."
 	var/left = round((voyage["ends"] - world.time) / 600, 1)
 	if (left > 0)
-		return "The [craft.name] is at sea, bound for [voyage["label"]]: about [left] minute\s to go."
+		var/list/W = voyage["waters"]
+		return "The [craft.name] is at sea[islist(W) ? " in [W["name"]]" : ""], bound for [voyage["label"]]: about [left] minute\s to go."
 	return (voyage["kind"] in list("course", "lane")) ? "The [craft.name] stands off [voyage["label"]]. The coast is not yet in sight." : "The [craft.name] is coming back from [voyage["label"]]."
 
 /obj/structure/hull_tiller/proc/voyage_status_menu(mob/living/human/H)
@@ -307,14 +309,17 @@
 	var/obj/item/weapon/cartography_map/chart = sea_chart()
 	if (chart && sea_chart_access(H, TRUE))
 		choices.Insert(1, "Remove chart")
+	var/noun = voyage_hazard_noun(mine)
+	var/detour_order = "Detour around the [noun]"
+	var/press_order = "Press on through the [noun]"
 	if (voyage_storm_can_choose(H, mine))
-		choices.Insert(1, "Detour around the squall", "Press on through the squall")
+		choices.Insert(1, detour_order, press_order)
 	var/choice = WWinput(H, voyage_status_text(), craft.name, "Cancel", choices)
 	if (QDELETED(src) || QDELETED(H) || !craft || voyage != mine || H.z != z || get_dist(H, src) > 1)
 		return
-	if (choice == "Detour around the squall" || choice == "Press on through the squall")
+	if (choice == detour_order || choice == press_order)
 		if (voyage_storm_can_choose(H, mine))
-			voyage_storm_resolve(mine, choice == "Press on through the squall")
+			voyage_storm_resolve(mine, choice == press_order)
 		return
 	if (choice == "Remove chart")
 		sea_chart_eject(H, chart)
@@ -370,7 +375,9 @@
 		else if (world.time >= mine["minute"])
 			mine["minute"] = world.time + mine["tile"]
 			if (!voyage_event(mine))
-				craft.crew_message(SPAN_NOTICE(voyage_status_text()))
+				// Now and then a word about her waters (voyage_waters.dm) instead.
+				var/line = prob(40) ? voyage_waters_line(mine["waters"]) : null
+				craft.crew_message(SPAN_NOTICE(line || voyage_status_text()))
 	else if (mine["kind"] == "scout")
 		voyage_scouted(mine)
 		return
