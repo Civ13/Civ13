@@ -10,7 +10,7 @@ import prepare
 
 UNCHANGED = {
     'proc/reproduction()': '3ebc53fa5e870cf9a7c2d5173146ba03de352244d49a98072b3d1ca3ee8e5daf',
-    'proc/Ticker()': '60335a115d4cd848c01965a71fc30e23d910fedf243caad8a9678fcd7f7c2ce6',
+    'proc/Ticker()': '8ce90477917760f562697fb8bcce1fda2c0827c7c7db4d47117870ef72dfbd9e',
     'proc/wolf_out()': '8b58ac0e35eeca63f31fb07fc5f4fd8ccdeecb6b4747a38e1e3e7c1a424175b7',
     'proc/aggro()': '82e07a30f7352458e631a51637c92106600b3ea41b5d84ee7403a6859569b3fd',
     'proc/process_cub(': '19e57285e3c08d75c7a9f3b6c0039ad891b76ffa5e2bcd35bef1c5f32f2c3d64',
@@ -52,6 +52,11 @@ class SourceTests(unittest.TestCase):
         for suffix, expected in UNCHANGED.items():
             with self.subTest(suffix=suffix):
                 self.assertEqual(hashlib.sha256(prepare.method(source, suffix).encode()).hexdigest(), expected)
+
+        helper = prepare.method(prepare.read(prepare.PARENT), 'proc/update_population_description(',
+                                '/obj/structure/animalspawner')
+        self.assertEqual(hashlib.sha256(helper.encode()).hexdigest(),
+                         'e7256726ed7957437cef31918a63fab68dfb53c397d420a2e41b10a34b61fdd4')
 
     def test_white_caves_select_one_matching_adult_per_sex(self):
         source = prepare.read(prepare.SOURCE)
@@ -96,9 +101,10 @@ class SourceTests(unittest.TestCase):
         self.assertIn('for(var/obj/structure/animalspawner/wolfcave/B in world)', prepare.method(source, 'proc/Tick()'))
         self.assertIn('if(!wolfcave_ticking)', prepare.method(source, 'full/New()'))
 
-    def test_extraction_keeps_column_zero_comments_inside_ticker(self):
+    def test_extraction_keeps_description_and_population_updates_inside_ticker(self):
         ticker = prepare.method(prepare.read(prepare.SOURCE), 'proc/Ticker()')
-        self.assertIn('//################## Description', ticker)
+        self.assertIn('\tupdate_population_description(', ticker)
+        self.assertLess(ticker.index('update_population_description('), ticker.index('if(!src.wanderer_cooldown)'))
         self.assertIn('src.reproduction()', ticker)
         self.assertIn('spawn(4500)', ticker)
         self.assertTrue(ticker.rstrip().endswith('src.set_cavetype()'))
@@ -121,6 +127,8 @@ class SourceTests(unittest.TestCase):
                 # Keep its inherited declaration and the production override.
                 self.assertIn('/atom/movable\n\tvar/anchored = FALSE\n', fixture)
                 self.assertIn('\tanchored = TRUE\n', parent)
+                self.assertEqual(parent.count('fixture_prob(35)'), 2)
+                self.assertNotIn('proc/can_dismantle()', parent)
                 self.assertIn('sleep(2)', generated)
                 self.assertNotIn('sleep(50)', generated)
                 self.assertIn('spawn(procreate_holder)', generated)

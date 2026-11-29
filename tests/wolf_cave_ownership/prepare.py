@@ -22,8 +22,8 @@ def read(path, root=ROOT):
     return (root / path).read_text(encoding='utf-8').replace('\r\n', '\n')
 
 
-def method(source, suffix):
-    pattern = r'^' + re.escape(CAVE + '/' + suffix) + r'[^\n]*\n.*?(?=^/obj/|\Z)'
+def method(source, suffix, obj_type=CAVE):
+    pattern = r'^' + re.escape(obj_type + '/' + suffix) + r'[^\n]*\n.*?(?=^/obj/|\Z)'
     matches = re.findall(pattern, source, flags=re.M | re.S)
     if len(matches) != 1:
         raise ValueError(f'Expected one cave method: {suffix}')
@@ -72,9 +72,12 @@ def production(case='fixed', root=ROOT):
 
 def prepare(output, root=ROOT):
     output.mkdir(parents=True, exist_ok=False)
-    parent = read(PARENT, root).split('/obj/structure/animalspawner/attackby(')[0]
+    # Include the cave description proc and exclude the dismantling entry points.
+    parent = read(PARENT, root).split('/obj/structure/animalspawner/proc/can_dismantle()')[0]
     # Resource-free declaration adapter: real population/cooldown defaults remain.
     parent = '\n'.join(line for line in parent.splitlines() if not line.startswith('\ticon =')) + '\n'
+    # Keep the extracted description rolls on the fixture's RNG adapter.
+    parent = parent.replace('prob(', 'fixture_prob(')
     fixture = read('tests/wolf_cave_ownership/probe.dm', root)
     manifest = {
         'base': BASE, 'head': subprocess.check_output(
