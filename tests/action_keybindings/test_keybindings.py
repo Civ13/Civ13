@@ -228,6 +228,13 @@ class Keybindings(unittest.TestCase):
         self.assertIn('loose.crafting_stack_accessible(src)', reach)
         self.assertIn('found.len >= CRAFTING_WINDOW_REACH_LIMIT', reach)
 
+    def test_holster_key_addresses_the_wearer_not_an_item_verb(self):
+        entries = catalog(read(SOURCE))
+        self.assertEqual(entries['holster'][1:], ('toggle-worn-holster', [], ['H', 'CTRL+H']))
+        holster = read('code/game/objects/items/clothing/under/accessories/holster.dm')
+        self.assertIn('/mob/living/human/verb/toggle_worn_holster()', holster)
+        self.assertIn('set name = "toggle-worn-holster"', holster)
+
     def test_resist_hotkey_calls_the_resist_verb(self):
         entries = catalog(read(SOURCE))
         self.assertEqual(entries['resist'][1:], ('Resist', ['CTRL+B'], ['CTRL+B']))

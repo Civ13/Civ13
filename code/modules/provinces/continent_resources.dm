@@ -70,12 +70,17 @@
 	var/list/away = continent_away_rates()
 	return isnull(away[resource]) ? 1 : away[resource]
 
+// The map whose continent rates apply here: this one, or for a mine the land
+// it hangs from (mine_world.dm).
+/obj/map_metadata/proc/continent_map_id()
+	return ID
+
 // The resources this land is rich in, or null when it is not a continent.
 /proc/continent_home()
 	if (!map)
 		return null
 	var/list/homes = continent_home_resources()
-	return homes[map.ID]
+	return homes[map.continent_map_id()]
 
 // The realtime the lowered rates started phasing in; set on first use.
 /obj/map_metadata/proc/continent_resources_from()
@@ -102,7 +107,7 @@
 		return 1
 	if (resource in home)
 		return T && province_rich_at(T) == resource ? CONTINENT_RICH : CONTINENT_HOME
-	if (map.ID == MAP_NOMADS_GAIA)
+	if (map.continent_map_id() == MAP_NOMADS_GAIA)
 		var/list/gaia = continent_gaia_rates()
 		if (!isnull(gaia[resource]))
 			return gaia[resource]

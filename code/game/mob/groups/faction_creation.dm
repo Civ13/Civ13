@@ -192,9 +192,11 @@
 		return FALSE
 
 	var/newname = draft_name
+	// The founder's house is the first member on the roster (faction_roster.dm,
+	// faction_houses.dm); every character of it joins.
+	map.faction_house_move(faction_house_key(owner), newname, owner, FALSE)
 	owner.civilization = newname
-	// The founder is the first member on the roster (faction_roster.dm).
-	map.faction_roster_add(newname, faction_roster_account(owner))
+	map.faction_roster_add(newname, faction_house_key(owner))
 	owner.leader = TRUE
 	owner.faction_perms = list(1,1,1,1)
 	map.custom_faction_nr += newname

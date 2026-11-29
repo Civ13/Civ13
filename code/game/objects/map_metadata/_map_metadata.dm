@@ -69,6 +69,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		list(PIRATES) = /area/caribbean/pirates,
 		list(BRITISH) = /area/caribbean/british)
 	var/list/ambience = list("sound/ambience/ship1.ogg")
+	var/list/ambience_area_types // If set, only these area types may play ambience on this map.
 	var/list/songs = list(
 		"Nassau Shores:1" = "sound/music/nassau_shores.ogg",)
 	var/mission_start_message = "Round will start soon!"

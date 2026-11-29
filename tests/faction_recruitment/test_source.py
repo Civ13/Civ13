@@ -131,9 +131,10 @@ class FactionMemberStartSource(unittest.TestCase):
         self.assertLess(dme.index('faction_recruitment.dm"'), dme.index('faction_roster.dm"'))
         self.assertLess(dme.index('faction_roster.dm"'), dme.index('faction_start.dm"'))
         enroll = run.proc_text(read(run.MEMBERSHIP), '/mob/living/human/proc/enroll_in_faction(')
-        self.assertIn('map.faction_roster_add(faction, faction_roster_account(src))', enroll)
+        self.assertIn('map.faction_house_move(faction_house_key(src), faction, src, TRUE)', enroll)
         found = run.proc_text(read('code/game/mob/groups/faction_creation.dm'), '/datum/nano_module/faction_creation/proc/found_faction(')
-        self.assertIn('map.faction_roster_add(newname, faction_roster_account(owner))', found)
+        self.assertIn('map.faction_house_move(faction_house_key(owner), newname, owner, FALSE)', found)
+        self.assertIn('map.faction_roster_add(newname, faction_house_key(owner))', found)
         # Nothing in the lobby adds anyone to a roster.
         prompt = run.proc_text(self.start, '/mob/new_player/proc/faction_start_prompt(')
         self.assertNotIn('faction_roster_add', prompt)
@@ -143,7 +144,7 @@ class FactionMemberStartSource(unittest.TestCase):
 
     def test_a_start_rechecks_the_roster_and_beats_the_bed(self):
         apply = run.proc_text(self.start, '/mob/new_player/proc/faction_start_apply(')
-        self.assertLess(apply.index('map.faction_on_roster(faction, client.ckey)'), apply.index('H.civilization = faction'))
+        self.assertLess(apply.index('map.faction_on_roster(faction, client.ckey)'), apply.index('map.faction_house_move(faction_house_of_key(client.ckey), faction, H, FALSE)'))
         destination = run.proc_text(self.start, '/mob/new_player/proc/faction_start_destination(')
         self.assertIn('map.faction_on_roster(faction_start_choice, client.ckey)', destination)
         gaia = run.proc_text(read('code/game/objects/map_metadata/nomads/nomads_start.dm'), '/obj/map_metadata/nomads/proc/new_player_destination(')

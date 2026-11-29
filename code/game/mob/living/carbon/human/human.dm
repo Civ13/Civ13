@@ -1207,7 +1207,7 @@ var/list/coefflist = list()
 			for (var/obj/O in H.client.screen)
 				// Scope mode hides controls, not the renderer that draws the world.
 				// Plane masters also route lighting/weather and exempt HUD buttons.
-				if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/root_scene_master) || istype(O, /obj/screen/root_scene_relay))
+				if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/void_backdrop) || istype(O, /obj/screen/root_scene_master) || istype(O, /obj/screen/root_scene_relay))
 					if (O.scoped_invisible)
 						O.invisibility = 0
 						O.scoped_invisible = FALSE
@@ -1230,6 +1230,15 @@ var/list/coefflist = list()
 		if (CIV13_GEOMETRIC_LOS_CORE)
 			H.client.los_dirty = TRUE
 			H.client.reconcile_geometric_los()
+
+/mob/living/human/proc/focus_distance_action(obj/screen/movable/action_button/focused_button)
+	if (!focused_button || !focused_button.screen_loc)
+		return
+	for (var/obj/screen/movable/action_button/AB in client.screen)
+		if (AB != focused_button && !AB.invisibility && istype(AB.owner, /datum/action/toggle_scope))
+			AB.scoped_invisible = TRUE
+			AB.invisibility = 101
+	focused_button.UpdateIcon()
 
 /mob/living/human/proc/can_look(mob/living/user)//Largely copied from zoom.dm
 	var/mob/living/human/H = user
@@ -1333,6 +1342,8 @@ var/list/coefflist = list()
 				user.client.pixel_y = world.icon_size*_y
 			user.visible_message("[user] looks into the distance.", "You look into the distance.")
 			handle_ui_visibility()
+			if (W && W.azoom && using_look())
+				focus_distance_action(W.azoom.button)
 			user.dizzycheck = TRUE
 	else//Resets
 		user.client.los_prepare_camera_pan(0, 0, 2, old_camera_view)
@@ -1342,57 +1353,24 @@ var/list/coefflist = list()
 		user.client.view = user.client.default_view()
 		look_amount = initial(look_amount)
 		handle_ui_visibility()
+		for (var/datum/action/toggle_scope/A in actions)
+			if (A.button)
+				if (A.button.scoped_invisible)
+					A.button.invisibility = 0
+					A.button.scoped_invisible = FALSE
+				A.button.UpdateIcon()
 		user.dizzycheck = FALSE
 
 	if (user.aiming)
 		user.aiming.update_aiming()
 
-	if(W)
-		// make other buttons invisible
-
-		var/moved = 0
-		if (ishuman(user))
-			var/mob/living/human/H = user
-			if (H.using_look())
-				for (var/obj/screen/movable/action_button/AB in user.client.screen)
-					if (AB.name == "Look into Distance" && AB != W.azoom.button && W.azoom.button.screen_loc)
-						AB.invisibility = 101
-						if (W.azoom && W.azoom.button && findtext(W.azoom.button.screen_loc,":") && splittext(W.azoom.button.screen_loc, ":").len>=1 && splittext(splittext(W.azoom.button.screen_loc, ":")[1], "+").len>=2)
-							var/azoom_button_screenX = text2num(splittext(splittext(W.azoom.button.screen_loc, ":")[1], "+")[2])
-							var/AB_screenX = text2num(splittext(splittext(AB.screen_loc, ":")[1], "+")[2])
-
-							// see if we need to move this button left to compensate
-							if (azoom_button_screenX > AB_screenX)
-								++moved
-						else if (W.azoom && W.azoom.button)
-							var/azoom_button_screenX = text2num(splittext(W.azoom.button.screen_loc, ",")[1])
-							var/AB_screenX = text2num(splittext(splittext(AB.screen_loc, ":")[1], "+")[2])
-
-							// see if we need to move this button left to compensate
-							if (azoom_button_screenX > AB_screenX)
-								++moved
-			else
-				if (user && user.client)
-					for (var/obj/screen/movable/action_button/AB in user.client.screen)
-						if (AB.name == "Look into Distance")
-							AB.invisibility = FALSE
-
-		// actually shift the button
-		W.azoom.button.pixel_x = -(moved*32)
-		W.azoom.button.UpdateIcon()
-
-		if (W.A_attached)
-			G = W.loc
-	//		var/zoom_offset = round(7 * zoom_amt)
-			if (looking)
-		/*		if (G.accuracy)
-					G.accuracy = G.scoped_accuracy + zoom_offset*/
-				if (G.shake_strength)
-					G.shake_strength = round(G.shake_strength*(W.zoom_amt/5)+1) //shake_strength is worse when looking through a scope
-			else
-				G.shake_strength = initial(G.shake_strength)
-
-
+	if (W && W.A_attached)
+		G = W.loc
+		if (looking)
+			if (G.shake_strength)
+				G.shake_strength = round(G.shake_strength*(W.zoom_amt/5)+1) //shake_strength is worse when looking through a scope
+		else
+			G.shake_strength = initial(G.shake_strength)
 
 /datum/action/toggle_scope
 	name = "Look into Distance"

@@ -1,7 +1,7 @@
 """Native faction membership and recruitment-authority probe (#4237 stage 1).
 
-Compiles the production faction_membership.dm, faction_leaving_proc() from
-factions.dm and is_faction_leader() from research_faction.dm with small stubs
+Compiles the production faction_membership.dm, faction_houses.dm,
+faction_leaving_proc() and faction_depart() from factions.dm and is_faction_leader() from research_faction.dm with small stubs
 into a temporary fixture. DreamDaemon runs it with -trusted on port 0 (no
 clients) and the probe writes result.txt.
 """
@@ -24,11 +24,12 @@ proc_text = _projection.proc_text
 MEMBERSHIP = 'code/game/mob/groups/faction_membership.dm'
 FACTIONS = 'code/game/mob/groups/factions.dm'
 RESEARCH = 'code/modules/research_tree/research_faction.dm'
+HOUSES = 'code/game/mob/groups/faction_houses.dm'
 
 # Each control breaks one rule; the probe must then fail.
 CONTROLS = {
     'cooldown': (MEMBERSHIP, '\tif (faction_rejoin_blocked(faction))\n', '\tif (FALSE)\n'),
-    'privileges': (MEMBERSHIP, '\tclear_faction_privileges()\n\tcivilization = faction\n', '\tcivilization = faction\n'),
+    'privileges': (HOUSES, '\t\tH.clear_faction_privileges()\n\t\tH.civilization = faction\n', '\t\tH.civilization = faction\n'),
     'leader_flag': (MEMBERSHIP, '\tif (perm == FACTION_PERM_MANAGEMENT || perm == FACTION_PERM_RECRUITMENT)\n\t\treturn FALSE\n', '\tif (H.leader)\n\t\treturn TRUE\n'),
     'switch': (MEMBERSHIP, '\tif (civilization && civilization != "none" && !allow_switch)\n', '\tif (FALSE)\n'),
 }
@@ -41,10 +42,12 @@ def read(path, control=None):
 
 def build(directory, control):
     (directory / 'membership.dm').write_text(read(MEMBERSHIP, control), encoding='utf-8')
-    (directory / 'leaving.dm').write_text(proc_text(read(FACTIONS, control), '/mob/living/human/proc/faction_leaving_proc()'), encoding='utf-8')
+    factions = read(FACTIONS, control)
+    (directory / 'leaving.dm').write_text(proc_text(factions, '/mob/living/human/proc/faction_leaving_proc()') + '\n' + proc_text(factions, '/mob/living/human/proc/faction_depart('), encoding='utf-8')
+    (directory / 'houses.dm').write_text(read(HOUSES, control), encoding='utf-8')
     (directory / 'leader.dm').write_text(proc_text(read(RESEARCH, control), '/obj/map_metadata/proc/is_faction_leader('), encoding='utf-8')
     shutil.copy(HERE / 'probe.dm', directory / 'probe.dm')
-    (directory / 'fixture.dme').write_text(''.join(f'#include "{name}"\n' for name in ('probe.dm', 'membership.dm', 'leaving.dm', 'leader.dm')), encoding='utf-8')
+    (directory / 'fixture.dme').write_text(''.join(f'#include "{name}"\n' for name in ('probe.dm', 'membership.dm', 'houses.dm', 'leaving.dm', 'leader.dm')), encoding='utf-8')
 
 
 def main():

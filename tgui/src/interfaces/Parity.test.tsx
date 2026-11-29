@@ -120,6 +120,7 @@ describe('standard screen parity', () => {
       'known_languages.tmpl',
       'panel.tmpl',
       'paper_editor.tmpl',
+      'people_remembered.tmpl',
       'photo_viewer.tmpl',
       'prompt.tmpl',
       'recruitment_station.tmpl',

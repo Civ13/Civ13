@@ -129,7 +129,7 @@ class Contracts(unittest.TestCase):
         self.assertIn('return new stack_type(target)',block(materials,'/material/proc/place_sheet('))
         self.assertIn('stack_type = /obj/item/stack/material/wood',block(materials,'/material/wood\n'))
         self.assertIn('"/obj/item/weapon/stool/wood" = "basic_furniture"',(ROOT/'code/modules/research_tree/research_node.dm').read_text())
-        self.assertIn('C.use(1)',source)
+        self.assertIn('prepare_furniture_padding(src, W, user, padding_material)',source)
         self.assertIn('add_padding(padding_type)',source)
         # Verify reused DMI state names from actual PNG metadata, without new art.
         blob=(ROOT/'icons/obj/bed_chair.dmi').read_bytes();pos=8;metadata=''

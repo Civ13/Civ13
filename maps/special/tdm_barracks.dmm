@@ -399,6 +399,32 @@
 "hx" = (/obj/structure/poster/faction/blue/mil1,/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
 "hy" = (/obj/structure/closet/cabinet,/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
 "hz" = (/obj/structure/sign/custom/plaque{name = "Blue conference room"; desc = "For the Blue faction on event days. The doors open for the Blue roster, coordinators and admins. Orders are on the board; the roster is kept in the briefing room."},/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
+"hL" = (/obj/structure/lamp/lamp_big/alwayson{dir = 8},/turf/floor/plating/concrete,/area/caribbean/barracks)
+"hM" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/plating/concrete,/area/caribbean/barracks)
+"hN" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/carpet/bluecarpet,/area/caribbean/barracks)
+"hO" = (/obj/structure/lamp/lamp_big/alwayson{dir = 8},/turf/floor/plating/tiled/dark,/area/caribbean/barracks)
+"hP" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/plating/tiled,/area/caribbean/barracks)
+"hQ" = (/obj/structure/bed/chair/wood{dir = 4},/turf/floor/plating/tiled,/area/caribbean/barracks)
+"hR" = (/obj/structure/table/wood,/turf/floor/plating/tiled,/area/caribbean/barracks)
+"hS" = (/obj/structure/bed/chair/wood{dir = 8},/turf/floor/plating/tiled,/area/caribbean/barracks)
+"hT" = (/obj/structure/lamp/lamp_big/alwayson{dir = 4},/turf/floor/plating/tiled/dark,/area/caribbean/barracks)
+"hU" = (/obj/structure/noticeboard{pixel_y = 32},/turf/floor/plating/tiled,/area/caribbean/barracks)
+"hV" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/plating/white,/area/caribbean/admin)
+"hW" = (/obj/structure/lamp/lamp_big/alwayson{dir = 4},/turf/floor/plating/concrete,/area/caribbean/barracks/range)
+"hX" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/plating/tiled,/area/caribbean/barracks/annex)
+"hY" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/carpet/redcarpet,/area/caribbean/barracks/annex/faction_room/red)
+"hZ" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/plating/tiled,/area/caribbean/barracks/annex/briefing)
+"ia" = (/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ib" = (/obj/structure/lamp/streetlight/alwayson,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ic" = (/obj/structure/barracks/kit_locker/football_blue,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"id" = (/obj/structure/sign/custom/plaque{name = "Football pitch"; desc = "Take football boots and a jersey from a locker; only boots can kick. Walk into the ball to dribble, click a tile to pass or shoot. Red defends the west goal, Blue the east."},/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ie" = (/obj/structure/bed/chair/wood/bleacher{dir = 1},/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"if" = (/obj/structure/bed/chair/wood/bleacher,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ig" = (/obj/structure/barracks/kit_locker/football_red,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ih" = (/obj/structure/barracks/football_board,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ii" = (/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
+"ij" = (/obj/structure/sign/custom{name = "Airfield"},/obj/structure/lamp/lamp_big/alwayson{dir = 1},/turf/floor/plating/tiled,/area/caribbean/barracks/annex)
+"ik" = (/obj/structure/closet/cabinet/first_aid{layer = 5; pixel_y = 32},/turf/floor/plating/white,/area/caribbean/barracks)
 
 (1,1,1) = {"
 aa
@@ -619,7 +645,7 @@ ae
 ae
 ae
 ae
-af
+hL
 ae
 ad
 ad
@@ -1753,8 +1779,8 @@ ae
 ae
 ad
 ad
+hM
 ae
-af
 ae
 ae
 ae
@@ -2081,7 +2107,7 @@ ae
 ae
 ad
 ad
-bm
+hN
 bl
 bl
 bl
@@ -2597,7 +2623,7 @@ ad
 ad
 bB
 bB
-bA
+hO
 bB
 bB
 bB
@@ -3393,7 +3419,7 @@ ae
 ae
 ad
 ad
-bP
+hP
 bQ
 bQ
 bQ
@@ -3490,7 +3516,7 @@ bQ
 bQ
 bQ
 bS
-bR
+bQ
 ad
 ad
 ae
@@ -3560,19 +3586,19 @@ bV
 bQ
 bQ
 bQ
+hQ
+bQ
+bQ
+hQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
 bQ
 bU
-bQ
-bQ
-bU
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
 ad
 ad
 ae
@@ -3642,6 +3668,10 @@ bV
 bQ
 bQ
 bQ
+hR
+bQ
+bQ
+hR
 bQ
 bQ
 bQ
@@ -3650,11 +3680,7 @@ bQ
 bQ
 bQ
 bQ
-bQ
-bQ
-bQ
-bQ
-bQ
+bU
 ad
 ad
 ae
@@ -3724,11 +3750,11 @@ ad
 bQ
 bQ
 bQ
+hS
 bQ
-bU
 bQ
+hS
 bQ
-bU
 bQ
 bW
 bW
@@ -3736,7 +3762,7 @@ bQ
 bQ
 bQ
 bQ
-bR
+bU
 ad
 ad
 ae
@@ -3818,7 +3844,7 @@ bQ
 bQ
 bQ
 bQ
-bQ
+bU
 ad
 ad
 ae
@@ -3888,19 +3914,19 @@ ad
 bQ
 bQ
 bQ
+hQ
 bQ
-bU
 bQ
+hQ
 bQ
-bU
 bQ
 bW
 bW
 bQ
 bQ
+cp
 bQ
-bQ
-bQ
+bU
 ad
 ad
 ae
@@ -3967,22 +3993,22 @@ ae
 ae
 ad
 ad
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
 bY
 bQ
 bQ
+hR
+bQ
+bQ
+hR
+bQ
+bQ
 bW
 bW
 bQ
 bQ
 bQ
 bQ
-bR
+bU
 ad
 ad
 ae
@@ -4052,19 +4078,19 @@ ad
 bQ
 bQ
 bQ
+hS
+bQ
+bQ
+hS
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
 bQ
 bU
-bQ
-bQ
-bU
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
 ad
 ad
 ae
@@ -4228,7 +4254,7 @@ bQ
 bQ
 bQ
 bQ
-bR
+bQ
 bQ
 bV
 ae
@@ -4319,7 +4345,7 @@ ad
 ad
 bB
 bB
-bA
+hT
 bB
 bB
 bB
@@ -4474,7 +4500,7 @@ bQ
 bQ
 bQ
 bQ
-bR
+bQ
 ad
 ad
 ae
@@ -4545,10 +4571,10 @@ bQ
 bQ
 bQ
 bQ
-bU
 bQ
 bQ
-bU
+bQ
+bQ
 bQ
 bQ
 bQ
@@ -4626,19 +4652,19 @@ ad
 bQ
 bQ
 bQ
+hQ
 bQ
 bQ
-bQ
-cl
-bQ
-bQ
-bQ
-bQ
+hQ
 bQ
 bQ
 bQ
 bQ
 bQ
+bQ
+bQ
+bQ
+bU
 ad
 ad
 ae
@@ -4705,22 +4731,22 @@ ae
 ae
 ad
 ad
+hU
+bQ
+bQ
+hR
+bQ
+bQ
+hR
 bQ
 bQ
 bQ
-bQ
-bU
-bQ
-bQ
-bU
 bQ
 bQ
 bQ
 cp
 bQ
-bQ
-bQ
-bR
+bU
 ad
 ad
 ae
@@ -4790,6 +4816,10 @@ ad
 bQ
 bQ
 bQ
+hS
+bQ
+bQ
+hS
 bQ
 bQ
 bQ
@@ -4798,11 +4828,7 @@ bQ
 bQ
 bQ
 bQ
-bQ
-bQ
-bQ
-bQ
-bQ
+bU
 ad
 ad
 ae
@@ -4873,18 +4899,18 @@ bQ
 bQ
 bQ
 bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
+bQ
 bU
-bQ
-bQ
-bU
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
-bQ
 ad
 ad
 ae
@@ -4954,6 +4980,10 @@ ad
 cw
 bQ
 bQ
+hQ
+bQ
+bQ
+hQ
 bQ
 bQ
 bQ
@@ -4962,11 +4992,7 @@ bQ
 bQ
 bQ
 bQ
-bQ
-bQ
-bQ
-bQ
-bR
+bU
 ad
 ad
 ae
@@ -5036,11 +5062,11 @@ ad
 cA
 bQ
 bQ
+hR
 bQ
-bU
 bQ
+hR
 bQ
-bU
 bQ
 bQ
 bQ
@@ -5048,7 +5074,7 @@ bQ
 cz
 bQ
 bQ
-bQ
+bU
 ad
 ad
 ae
@@ -5118,10 +5144,10 @@ ad
 bQ
 bQ
 bQ
+hS
 bQ
 bQ
-bQ
-bQ
+hS
 bQ
 bQ
 bQ
@@ -5130,7 +5156,7 @@ bQ
 cB
 bQ
 bQ
-bQ
+bU
 ad
 ad
 aM
@@ -5212,7 +5238,7 @@ bQ
 bQ
 bQ
 bQ
-bR
+bQ
 ad
 ad
 ae
@@ -5279,7 +5305,7 @@ ae
 ae
 ad
 ad
-bP
+hP
 bQ
 bQ
 bQ
@@ -6531,22 +6557,22 @@ ae
 ae
 ad
 ad
-cT
-ae
-ae
-ae
-ae
+ib
+ia
+ia
+ia
+ia
 cW
 cV
 cV
 cV
 cV
 cU
-ae
-ae
-ae
-ae
-cT
+ia
+ia
+ia
+ia
+ib
 aa
 aa
 "}
@@ -6613,22 +6639,22 @@ ae
 ae
 ad
 ad
-dc
-ae
-ae
-ae
-ae
+id
+ia
+ia
+ia
+ia
 db
 da
 da
 da
 da
 cZ
-ae
-ae
-ae
-ae
-ae
+ia
+ia
+ia
+ia
+ia
 aa
 aa
 "}
@@ -6695,8 +6721,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -6710,7 +6736,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -6777,8 +6803,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -6792,7 +6818,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -6859,8 +6885,8 @@ ae
 ae
 ad
 ad
-dm
-dg
+ig
+if
 df
 df
 df
@@ -6874,7 +6900,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -6919,8 +6945,8 @@ ae
 ae
 ad
 ad
+ik
 dn
-dr
 dn
 dn
 dn
@@ -6941,8 +6967,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -6956,7 +6982,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7001,8 +7027,8 @@ ae
 ae
 ad
 ad
+ik
 dn
-dr
 dn
 dn
 dn
@@ -7023,8 +7049,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7038,7 +7064,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7105,8 +7131,8 @@ aM
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7120,7 +7146,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7187,8 +7213,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7202,7 +7228,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7269,8 +7295,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7284,7 +7310,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7351,8 +7377,8 @@ ae
 ae
 ae
 ay
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7366,7 +7392,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7433,8 +7459,8 @@ ae
 ae
 ae
 ay
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7448,7 +7474,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7515,8 +7541,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7530,7 +7556,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7597,8 +7623,8 @@ ae
 ae
 ad
 ad
-dz
-dg
+ih
+if
 df
 df
 df
@@ -7612,7 +7638,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7679,8 +7705,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7694,7 +7720,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7753,16 +7779,16 @@ dn
 dn
 dn
 dn
-dC
 dn
+dC
 ad
 ad
 ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7776,7 +7802,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7843,8 +7869,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7858,7 +7884,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7925,8 +7951,8 @@ ae
 ae
 ad
 ad
-dD
-dg
+ic
+if
 df
 df
 df
@@ -7940,7 +7966,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -8007,8 +8033,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -8022,7 +8048,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -8089,8 +8115,8 @@ aM
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -8104,7 +8130,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -8171,8 +8197,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -8186,7 +8212,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -8253,8 +8279,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -8268,7 +8294,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -8313,8 +8339,8 @@ ae
 ae
 ad
 ad
+hV
 dF
-dN
 dF
 dF
 dF
@@ -8335,22 +8361,22 @@ ae
 ae
 ad
 ad
-ae
-ae
-ae
-ae
-ae
+ia
+ia
+ia
+ia
+ia
 db
 dM
 dM
 dM
 dM
 cZ
-ae
-ae
-ae
-ae
-ae
+ia
+ia
+ia
+ia
+ia
 aa
 aa
 "}
@@ -8368,7 +8394,7 @@ cR
 cR
 cR
 cR
-dU
+hW
 cQ
 ad
 ad
@@ -8417,22 +8443,22 @@ ae
 ae
 ad
 ad
-cT
-ae
-ae
-ae
-ae
+ib
+ia
+ia
+ia
+ia
 dR
 dQ
 dQ
 dQ
 dQ
 dP
-ae
-ae
-ae
-ae
-cT
+ia
+ia
+ia
+ia
+ib
 aa
 aa
 "}
@@ -9061,7 +9087,7 @@ en
 ec
 dZ
 dZ
-em
+hX
 ea
 ea
 ea
@@ -9316,7 +9342,7 @@ ea
 el
 dZ
 dZ
-dV
+hY
 dX
 dX
 dX
@@ -9881,7 +9907,7 @@ er
 er
 dZ
 dZ
-em
+hX
 ea
 ea
 ea
@@ -10382,7 +10408,7 @@ ea
 ea
 dZ
 dZ
-dV
+hY
 dX
 dX
 dX
@@ -10701,7 +10727,7 @@ er
 er
 dZ
 dZ
-em
+hX
 ea
 ea
 ea
@@ -11120,7 +11146,7 @@ ea
 ea
 dZ
 dZ
-fi
+hZ
 fj
 fj
 fj
@@ -11521,7 +11547,7 @@ ez
 ez
 ez
 ey
-em
+ea
 ea
 ea
 ea
@@ -11685,7 +11711,7 @@ er
 er
 dZ
 dZ
-ea
+hX
 ea
 ea
 ea
@@ -12022,7 +12048,7 @@ ea
 ea
 dZ
 dZ
-fi
+hZ
 fj
 fj
 fj
@@ -12341,7 +12367,7 @@ er
 er
 dZ
 dZ
-em
+hX
 ea
 ea
 ea
@@ -13161,7 +13187,7 @@ er
 er
 dZ
 dZ
-em
+hX
 ea
 ea
 ea
@@ -13981,7 +14007,7 @@ ec
 ec
 dZ
 dZ
-em
+hX
 ea
 ea
 ea
@@ -14801,7 +14827,7 @@ gm
 gm
 dZ
 dZ
-em
+hX
 ea
 ea
 ea
@@ -15056,7 +15082,7 @@ ea
 ea
 dZ
 dZ
-gZ
+ii
 gB
 gB
 gB
@@ -15621,7 +15647,7 @@ gm
 gm
 dZ
 dZ
-hl
+ij
 ea
 ea
 ea
@@ -16122,7 +16148,7 @@ ea
 ea
 dZ
 dZ
-gZ
+ii
 gB
 gB
 gB
@@ -16441,7 +16467,7 @@ gm
 hq
 dZ
 dZ
-em
+hX
 ea
 ea
 ea

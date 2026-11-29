@@ -34,12 +34,13 @@
 		return FALSE
 	return H.civilization == faction && islist(H.faction_perms) && H.faction_perms.len >= FACTION_PERM_MANAGEMENT && H.faction_perms[FACTION_PERM_MANAGEMENT] == 1
 
-// TRUE while this character is inside the rejoin cooldown for faction.
+// TRUE while this character or its house (faction_houses.dm) is inside the
+// rejoin cooldown for faction.
 /mob/living/human/proc/faction_rejoin_blocked(faction)
 	for (var/list/entry in left_factions)
 		if (entry.len >= 2 && entry[1] == faction && entry[2] > world.realtime)
 			return TRUE
-	return FALSE
+	return map ? map.faction_house_rejoin_blocked(faction_house_key(src), faction) : FALSE
 
 // Returns null when this character may join faction now, otherwise a short
 // player-facing reason. allow_switch lets a consenting member of another
@@ -56,24 +57,26 @@
 		return "They must leave [civilization] first."
 	if (faction_rejoin_blocked(faction))
 		return "They left [faction] recently and cannot rejoin yet."
-	if (map && map.faction_full_for(faction, faction_roster_account(src)))
+	if (map && map.faction_full_for(faction, faction_house_key(src)))
 		return "[faction] is full ([map.faction_member_limit(faction)] members)."
-	return null
+	return map ? map.faction_house_join_block(faction_house_key(src), faction, allow_switch, src) : null
 
-// The one membership transition into a faction. Rechecks eligibility, leaves
-// any previous faction (recording its rejoin cooldown), clears every privilege
-// the character carried, then joins as an ordinary member. Nothing here
-// sleeps, so the checks and the change happen in the same tick.
+// The one membership transition into a faction. Rechecks eligibility, then
+// moves the character's whole house (faction_houses.dm): each character leaves
+// any previous faction (recording its rejoin cooldown), loses every privilege
+// it carried and joins as an ordinary member, and the house takes its roster
+// place. Nothing here sleeps, so the checks and the change happen in the same
+// tick.
 /mob/living/human/proc/enroll_in_faction(faction, allow_switch = FALSE)
 	if (faction_enrollment_block(faction, allow_switch))
 		return FALSE
-	if (civilization && civilization != "none")
-		faction_leaving_proc()
-	clear_faction_privileges()
-	civilization = faction
-	// Joining in play earns the account its place (faction_roster.dm).
 	if (map)
-		map.faction_roster_add(faction, faction_roster_account(src))
+		map.faction_house_move(faction_house_key(src), faction, src, TRUE)
+	else
+		if (civilization && civilization != "none")
+			faction_depart(TRUE)
+		clear_faction_privileges()
+		civilization = faction
 	player_activity.faction_event(src, "faction_join", faction)
 	return TRUE
 
@@ -161,16 +164,30 @@
 	if (previous && (QDELETED(previous) || previous.stat == DEAD || !is_faction_leader(previous, faction)))
 		return FALSE
 	civ_data[4] = next
-	next.make_commander()
-	next.make_title_changer()
-	next.grant_faction_symbol_editor()
-	next.leader = TRUE
-	next.faction_perms = list(1,1,1,1)
-	if (previous)
+	// The seat belongs to a house (faction_houses.dm): every character of the
+	// new leader's house in the faction exercises it.
+	var/list/seat_house = faction_house_characters(faction_house_key(next))
+	if (!(next in seat_house))
+		seat_house += next
+	for (var/mob/living/human/H in seat_house)
+		if (H.civilization != faction)
+			continue
+		H.make_commander()
+		H.make_title_changer()
+		H.grant_faction_symbol_editor()
+		H.leader = TRUE
+		H.faction_perms = list(1,1,1,1)
+	if (previous && !faction_house_shares(previous, next))
 		// A transfer revokes leadership powers, not titles or research roles.
-		previous.leader = FALSE
-		previous.faction_perms = list(0,0,0,0)
-		previous.remove_title_changer()
-		previous.remove_commander()
-		previous.remove_faction_symbol_editor()
+		var/list/old_house = faction_house_characters(faction_house_key(previous))
+		if (!(previous in old_house))
+			old_house += previous
+		for (var/mob/living/human/H in old_house)
+			if (H.civilization != faction)
+				continue
+			H.leader = FALSE
+			H.faction_perms = list(0,0,0,0)
+			H.remove_title_changer()
+			H.remove_commander()
+			H.remove_faction_symbol_editor()
 	return TRUE

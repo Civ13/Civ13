@@ -171,6 +171,34 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(C.open_sea_text(), "lies in the home waters") && C.thrust() > 0 && C.open_sea_place() == chart.home && findtext(C.open_sea_text(), "lies in the home waters"), "she lies in the home waters under sail ([C.open_sea_text()])")
 	var/datum/chart_token/passage/T = C.open_sea_token()
 	naval_check(T && T.x == chart.home.x && T.y == chart.home.y && T.max_speed == OPEN_SEA_SPEED, "her token lies on the home waters")
+
+	// The ordinary Sea chart at the tiller describes contacts in these waters.
+	// Across the tide race the coordinates are nearby, but the waters are separate.
+	var/turf/local_water = locate(48, 44, 2)
+	var/turf/other_water = locate(48, 37, 2)
+	naval_check(sea_same_waters(C.centre(), local_water) && !sea_same_waters(C.centre(), other_water) && get_dist(C.centre(), other_water) <= C.lookout_range(), "both contact sites are in range, across two cells")
+	var/obj/structure/vehicleparts/axis/ship/skiff = new(local_water)
+	skiff.name = "local skiff"
+	var/obj/structure/vehicleparts/axis/ship/other_skiff = new(other_water)
+	other_skiff.name = "other skiff"
+	var/obj/structure/vehicleparts/axis/aircraft/plane = new(locate(local_water.x, local_water.y, 3))
+	plane.name = "local plane"
+	plane.flight_state = AIRCRAFT_LOW
+	var/obj/structure/vehicleparts/axis/aircraft/other_plane = new(locate(other_water.x, other_water.y, 3))
+	other_plane.name = "other plane"
+	other_plane.flight_state = AIRCRAFT_LOW
+	airborne_aircraft |= plane
+	airborne_aircraft |= other_plane
+	var/lookout_text = C.sea_chart_text()
+	naval_check(findtext(lookout_text, "Ship: local skiff") && !findtext(lookout_text, "Ship: other skiff"), "the lookout shows the local skiff and omits the other cell's skiff")
+	naval_check(findtext(lookout_text, "Aircraft: local plane") && !findtext(lookout_text, "Aircraft: other plane"), "the lookout shows the local plane and omits the other cell's plane")
+	airborne_aircraft -= plane
+	airborne_aircraft -= other_plane
+	qdel(plane)
+	qdel(other_plane)
+	qdel(skiff)
+	qdel(other_skiff)
+
 	// The nearest island and the nearest wreck.
 	var/datum/chart_site/sea/island/isle = null
 	var/datum/chart_site/sea/wreck/hulk = null
@@ -262,6 +290,34 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/hull_tiller/other = blockers[1]
 	naval_check(!C.sights(other.craft) && !other.craft.sights(C), "ships in different waters do not sight each other")
 	naval_check(findtext(other.craft.put_to_sea(), "anchor"), "a ship at sea at anchor stays where she is")
+
+	// The radar projects from the upper deck to the same sea level. Place
+	// both hull types on each side of the tide race, inside its radius.
+	var/turf/radar_surface = C.centre()
+	var/turf/other_surface = other.craft.centre()
+	var/obj/structure/vessel_radar/radar = new(locate(radar_surface.x, radar_surface.y, radar_surface.z + 1))
+	var/datum/vessel/local_vessel = new
+	local_vessel.name = "local template"
+	local_vessel.ox = radar_surface.x
+	local_vessel.oy = radar_surface.y
+	local_vessel.base_z = radar_surface.z
+	local_vessel.placed = TRUE
+	var/datum/vessel/other_vessel = new
+	other_vessel.name = "other template"
+	other_vessel.ox = other_surface.x
+	other_vessel.oy = other_surface.y
+	other_vessel.base_z = other_surface.z
+	other_vessel.placed = TRUE
+	naval_check(radar.z != radar_surface.z && radar_surface.z == other_surface.z && !sea_same_waters(radar_surface, other_surface) && get_dist(radar_surface, other_surface) <= VESSEL_RADAR_RANGE, "the radar targets both sea cells within its tile radius")
+	var/list/radar_contacts = radar.contacts()
+	var/radar_text = jointext(radar_contacts, "\n")
+	naval_check(findtext(radar_text, "Hull: Wren,") && findtext(radar_text, "Vessel: local template,"), "the radar still picks up local built and template ships")
+	naval_check(!findtext(radar_text, "Hull: Hulk 2,"), "the radar omits a built ship across the tide race")
+	naval_check(!findtext(radar_text, "Vessel: other template,"), "the radar omits a template ship across the tide race")
+	qdel(radar)
+	qdel(local_vessel)
+	qdel(other_vessel)
+
 	for (var/obj/structure/hull_tiller/H in blockers)
 		var/list/cells = H.craft.body.cells()
 		H.decommission()

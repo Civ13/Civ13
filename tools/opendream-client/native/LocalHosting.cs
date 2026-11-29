@@ -235,7 +235,7 @@ public static class LocalHosting {
         // Run maintenance now only starts the detached run (daily_maintenance.py); it answers at once.
         "maintenance" or "match-mainland" => RequestLimit,
         "start" or "restart" or "force-restart" => StartLimit,
-        "stop" or "kill" or "unlock" or "force-unlock" or "freeze" or "thaw" or "help-start" or "help-stop" or "translator-stop" => RequestLimit,
+        "stop" or "kill" or "unlock" or "force-unlock" or "freeze" or "thaw" or "help-start" or "help-stop" or "help-restart" or "translator-stop" => RequestLimit,
         _ => LongLimit,
     };
 
@@ -290,7 +290,7 @@ public static class LocalHosting {
 
     // freeze/thaw: sleep an empty, saved region now, or wake it; setup: create or refresh a region's worktree and
     // config and enrol it for travel (refused while it runs). stage and handover: staged builds (#3936).
-    public static readonly string[] GroupActions = ["status", "start", "stop", "restart", "update", "kill", "force-restart", "check-update", "help-status", "help-start", "help-stop", "unlock", "force-unlock", "config-apply", "stage", "handover",
+    public static readonly string[] GroupActions = ["status", "start", "stop", "restart", "update", "kill", "force-restart", "check-update", "help-status", "help-start", "help-stop", "help-restart", "unlock", "force-unlock", "config-apply", "stage", "handover",
         "freeze", "thaw", "setup", "epoch", "fresh-world", "group-fresh-world", "update-offline", "update-unsaved",
         "translator-status", "translator-start", "translator-stop", "maintenance", "maintenance-status", "match-mainland"];
 
@@ -676,8 +676,31 @@ public static class LocalHosting {
         }
         if (Str(entry, "kind") == "EVENT") parts.Insert(0, "event region");
         if (Str(entry, "kind") == "GATEWAY") parts.Insert(0, "gateway");
+        if (SlotText(entry) is { } slot) parts.Insert(0, slot);
         if (LandText(entry) is { } land) parts.Add(land);
         return parts.Count == 0 ? text : text + ", " + string.Join(", ", parts);
+    }
+
+    // shard_group.py status "slot" (docs/expedition-slots.md, docs/multi-depth-mining.md): what an expedition
+    // slot holds, a land across the sea or a mine, or nothing. Null for every other region.
+    public static string? SlotText(JsonElement entry) {
+        if (!entry.TryGetProperty("slot", out var slot) || slot.ValueKind != JsonValueKind.Object) return null;
+        static string Clean(string? text) => new((text ?? "").Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or ',').Take(32).ToArray());
+        static int? Number(JsonElement value, string name) =>
+            value.TryGetProperty(name, out var n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out var i) && i is > 0 and < 100 ? i : null;
+        switch (Str(slot, "state")) {
+            case "FREE": return "free expedition slot";
+            case "LAND": return Clean(Str(slot, "key")) is { Length: > 0 } key ? "land across the sea (" + key + ")" : "land across the sea";
+            case "MINE":
+                var flavor = Str(slot, "flavor") switch { "pit" => "pit mine", "deep" => "deep shaft", "drift" => "drift mine", _ => "mine" };
+                var text = Clean(Str(slot, "mine")) is { Length: > 0 } id ? id + ", " + flavor : flavor;
+                if (Number(slot, "top_depth") is { } top && Number(slot, "floors") is { } floors)
+                    text += floors == 1 ? ", depth " + top : ", depths " + top + "-" + (top + floors - 1);
+                if (Clean(Str(slot, "origin")) is { Length: > 0 } origin) text += ", under " + origin;
+                return text;
+            case "DAMAGED": return "slot record damaged";
+            default: return null;
+        }
     }
 
     // shard_group.py status "land" (docs/land-stages.md): the land's settlement stage, how many accounts

@@ -43,6 +43,9 @@ export type PanelData = { notes?: string[]; sections?: PanelSection[] };
 export type PromptData = { message?: string; choices?: string[] };
 // Admin Spawn picker: the server searches its cached type list; results are the best matches.
 export type SpawnMenuEntry = { path?: string; name?: string; kind?: string };
+export type RememberedPortrait = { size?: number; palette?: string[]; pixels?: string };
+export type RememberedPerson = { id?: string; account?: string; name?: string; kind?: string; note?: string; at?: string; portrait?: RememberedPortrait };
+export type PeopleRememberedData = { people?: RememberedPerson[]; refusal?: string | null; note_limit?: number };
 export type SpawnMenuData = { query?: string; kind?: string; results?: SpawnMenuEntry[]; matches?: number; limit?: number; types?: number; max_amount?: number; last?: string };
 // A family is a root language and the daughters that grew out of it on this world; links say how much two members follow of each other.
 export type LanguageFamilyMember = { name?: string; parent?: string; nation?: string; era?: string; depth?: number; known?: Flag; learning?: Flag; mother?: Flag };

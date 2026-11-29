@@ -118,6 +118,14 @@
 	var/predator_encroach_range = 3 // natural predators only go for a person this close...
 	var/predator_starving_hunger = 150 // ...or when their hunger is below this
 	var/predator_chase_range = 6 // an unprovoked, fed predator gives up a person who gets this far away
+	var/chase_give_up_tiles = 30 // tiles an animal chases one target without biting before it gives up; 0 never gives up
+	var/chase_give_up_distance = 10 // a target this many tiles away or more is given up; 0 never
+	var/chase_give_up_cooldown = 600 // ds before it will go after that same target again
+	var/tmp/atom/chase_target // what the current chase is after
+	var/tmp/turf/chase_last_turf
+	var/tmp/chase_tiles = 0 // tiles moved since the chase began or its last bite
+	var/tmp/atom/chase_given_up_on // the last target it gave up on
+	var/tmp/chase_given_up_until = 0
 	var/tmp/mob/living/provoked_by // last mob that hurt this animal; it is always fought
 	var/food_distraction_time = 200 // ds a starving predator spends going after thrown meat instead of a person
 	var/tmp/obj/item/weapon/reagent_containers/food/snacks/distracted_by // thrown meat it left a person for

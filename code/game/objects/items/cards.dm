@@ -152,10 +152,14 @@
 	var/list/newcards = list()
 	while (cards.len)
 		var/datum/playingcard/P = pick(cards)
+		prepare_shuffled_card(P)
 		newcards += P
 		cards -= P
 	cards = newcards
 	user.visible_message("\The [user] shuffles [src].")
+
+/obj/item/weapon/deck/proc/prepare_shuffled_card(datum/playingcard/card)
+	return
 
 /obj/item/weapon/deck/MouseDrop(atom/over)
 	if (!usr || !over) return

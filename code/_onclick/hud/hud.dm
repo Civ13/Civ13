@@ -193,6 +193,7 @@ var/datum/global_hud/global_hud = new()
 /datum/hud
 	var/mob/mymob
 	var/list/obj/screen/plane_master/plane_masters = list()
+	var/obj/screen/void_backdrop/void_backdrop
 	var/list/obj/screen/vehicle/vehicle_hud = list()
 	var/list/wizard_hud = list()
 	var/obj/screen/spell_selector/spell_selector = null
@@ -265,6 +266,9 @@ var/datum/global_hud/global_hud = new()
 		instance.backdrop(mymob)
 		if (mymob)
 			mymob.client.screen |= instance
+	void_backdrop = new /obj/screen/void_backdrop()
+	if (mymob && mymob.client)
+		mymob.client.screen |= void_backdrop
 	..()
 
 /datum/hud/Destroy()
@@ -272,8 +276,15 @@ var/datum/global_hud/global_hud = new()
 		for(var/thing in plane_masters)
 			qdel(plane_masters[thing])
 		plane_masters.Cut()
+	if(void_backdrop)
+		if(mymob && mymob.client)
+			mymob.client.screen -= void_backdrop
+		qdel(void_backdrop)
+		void_backdrop = null
 	if(vehicle_hud.len)
 		remove_vehicle_hud()
+	// Lets go of the engine whose instrument panel was up (hud_trains.dm).
+	set_train_stand(mymob, null)
 	if(wizard_hud.len)
 		remove_wizard_hud(mymob)
 	return ..()

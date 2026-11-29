@@ -409,6 +409,10 @@ var/global/list/hud_icon_px_cache = list()
 			if (!S.hud_layout_key)
 				S.hud_layout_key = "veh:[S.type]"
 			. += S
+		for (var/obj/screen/S in hud_used.train_hud)
+			if (!S.hud_layout_key)
+				S.hud_layout_key = "train:[S.type]"
+			. += S
 
 // Action buttons in bar order, skipping any an older drag pinned in place.
 /mob/living/human/proc/hud_action_buttons()
@@ -706,6 +710,8 @@ var/global/list/hud_icon_px_cache = list()
 	recolor_HUD(client.prefs.UI_style_color, client.prefs.UI_style_alpha)
 	if (hud_used)
 		for (var/obj/screen/S in hud_used.vehicle_hud)
+			S.color = null
+		for (var/obj/screen/S in hud_used.train_hud)
 			S.color = null
 	// Restores each action button's availability colour.
 	update_action_buttons()

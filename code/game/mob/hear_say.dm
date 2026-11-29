@@ -73,7 +73,14 @@
 	// otherwise only see the marker's tag.
 	if (language && !animal)
 		message = capitalize(message)
-	message = understood ? "<span class='chat-tr'>[message]</span>" : "<span class='chat-notr'>[message]</span>"
+	var/sender = null
+	if (understood && !italics && !animal && speaker != src && ishuman(speaker))
+		var/mob/living/human/H = speaker
+		// Match the identity actually spoken under, not the account. Italic
+		// whispers can already be masked before this proc and get no tag.
+		var/public_voice = istype(H.original_job, /datum/job/civilian/prisoner) ? H.name : H.GetVoice()
+		sender = H.chat_translate_ic_sender(public_voice)
+	message = chat_translate_mark(message, understood, sender)
 	if (italics)
 		message = "<i>[message]</i>"
 	alt_name = speaker_name

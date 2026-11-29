@@ -110,12 +110,28 @@ You do not need to find a puddle to have a well. Stand where you want it, use a 
 - Use the shovel on a dug well to dig it deeper.
 - **Removing a well.** Use a **hammer** on any well to take down its windlass or pump, then again to break up the lining; you get about half the materials back. A dug well is left as a bare waterhole, which a shovel fills in. A well built over a spring leaves its puddle behind.
 
+### Well runoff protection
+
+Floodwater that runs over the rim fouls the well. Stand beside a **lined well**, hold the tool in one hand and the materials in the other, then use **Improve Well** on it.
+
+| Upgrade | What to hold | What it blocks |
+| --- | --- | --- |
+| **Build Raised Rim** | Hammer + 3 stone | Ankle- and knee-deep floodwater. Waist-deep water still gets in. |
+| **Build Cover** | Hammer + 2 planks | Ankle-deep runoff, only while the cover is shut. |
+| **Dig Runoff Drain** | Shovel + 2 stone | Ankle-deep runoff, only while the outlet stays clear, dry and downhill. |
+
+- A new cover starts open. Use **Open or Close Well Cover** to shut it. A fitted **hand pump** can fill an open container through a closed cover; open the cover to draw by hand or use a windlass.
+- To dig the drain, stand one tile directly north, south, east or west of the well on lower, uncovered, diggable ground. A flooded outlet or a sewer piece on the outlet stops the protection. This drain protects the well mouth; it does not drain the surrounding flood.
+- Examine the well to see which upgrades are installed and whether the outlet still works. **Improve Well** also removes upgrades with the same tool and no new materials.
+
+These upgrades prevent water from entering at the surface. They do not stop [sewage or polluted river water seeping through the ground](Guide_to_Floods.md#pollution-downstream), and they do not clean a well that is already fouled. Stop the contamination first. With the cover open, stand beside the well holding an empty, open bucket and a shovel, then use **Clean Out Well** and let it refill. This removes fecal fouling, not chemical or radioactive contamination.
+
 If you catch cholera, see [Medical](Guide_to_Medical.md#diseases).
 
 ## Food
 
 - **Berries.** Click a berry bush on **Grab intent** to pick some. Each kind of berry has its own effect, and the effects differ from world to world: some are tasty, some are bad for you. Try a new kind carefully.
-- **Hunting.** Kill small, harmless animals such as deer, rabbits or birds; even fists work. Stay away from bears, wolves, big cats, alligators and snakes. A predator that has eaten leaves you alone unless you come within a few steps of it, and lets you back away; a starving one hunts you on sight, and one you hurt always turns on you and won't let you go. If a starving one you haven't hurt is chasing or watching you, throw meat or fish where it can see it; it goes to eat that instead, which gives you time to get away. Predators only go after other animals when they are hungry. One that brings down its prey stays to eat it until it is full, then leaves the rest of the carcass and won't hunt again until it is hungry again. Hurting it while it eats makes it turn on you. Butcher a carcass with any sharp tool, including sharpened flint, on **Harm intent**; on **Grab intent** you skin it too, for pelts and hides. Carcasses in or beside rivers can drift away, so drag them ashore first.
+- **Hunting.** Kill small, harmless animals such as deer, rabbits or birds; even fists work. Stay away from bears, wolves, big cats, alligators and snakes. A predator that has eaten leaves you alone unless you come within a few steps of it, and lets you back away; a starving one hunts you on sight, and one you hurt always turns on you. A predator gives up the chase once you get 10 tiles away, or after chasing you about 30 tiles without landing a bite, and then leaves you alone for a minute or so unless you hurt it again. One you hurt from 10 or more tiles away, for example with a bow, runs off instead of charging. If a starving one you haven't hurt is chasing or watching you, throw meat or fish where it can see it; it goes to eat that instead, which gives you time to get away. Predators only go after other animals when they are hungry. One that brings down its prey stays to eat it until it is full, then leaves the rest of the carcass and won't hunt again until it is hungry again. Hurting it while it eats makes it turn on you. Butcher a carcass with any sharp tool, including sharpened flint, on **Harm intent**; on **Grab intent** you skin it too, for pelts and hides. Carcasses in or beside rivers can drift away, so drag them ashore first.
 - **Cook your meat.** Raw meat gives food poisoning. Build a **campfire** (4 logs, no chapter needed), put the meat on it and click it to light it. Basic Toolmaking's **dehydrator** dries cutlets for food that keeps.
 - **Bird eggs** are safe raw.
 - **Foraging.** Use **Forage nearby** in the **Crafting** tab while standing on open grass or dirt. A 20 to 45 second search can find a stone, a small wood piece, wild seeds or, outside winter and the dry season, a bunch of edible mushrooms. Each patch of ground holds only a few finds and refills slowly, so keep moving.

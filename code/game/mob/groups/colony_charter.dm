@@ -280,8 +280,10 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 // It starts with this land's research, like any new faction: knowledge lives
 // in books, which travellers can carry over.
 /obj/map_metadata/proc/colony_found(mob/living/human/founder, name, parent)
+	// The founder's house moves into the colony with it (faction_houses.dm).
+	faction_house_move(faction_house_key(founder), name, founder, FALSE)
 	founder.civilization = name
-	faction_roster_add(name, faction_roster_account(founder))
+	faction_roster_add(name, faction_house_key(founder))
 	founder.leader = TRUE
 	founder.faction_perms = list(1,1,1,1)
 	custom_faction_nr += name

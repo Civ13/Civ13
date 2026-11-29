@@ -39,27 +39,35 @@ time you play.
 
 ## Translation
 
-Chat written in another language is translated for you. The translation
-appears under the original line, starting with **Translated from Spanish:**
-(or whichever language it came from). The original line always stays.
+Chat that other players write in another language can be translated into
+your language. The translation appears under the original line, starting with
+**Translated from Spanish:** (or whichever language it came from). The
+original line always stays.
 
-Translation starts on if your computer is set to a language other than
-English, and chat is translated into that language. If your computer is set to
-English, translation starts off and chat is shown as written. Once you tick or
-untick the box yourself, your choice is kept.
+**Translate chat** has three settings:
 
-When translation is on, what other players type in another language (speech,
-emotes, radio, OOC and LOOC) is translated into your language. Game messages
-are never translated, and very short lines are left as they are.
+- **Off**: chat is always shown as written, with no Translate buttons.
+- **When I press Translate**: a **Translate** button appears after any chat
+  line that may be in another language. Click it to translate just that line.
+- **Automatically**: new lines in another language are translated as they
+  arrive.
 
-With translation off, a **Translate** button appears after any chat line that
-may be in another language. Click it to translate just that line.
+Only what other players type (speech, emotes, radio, OOC and LOOC) is
+translated. Game messages are never translated, and very short lines are left
+as they are.
 
-To turn translation on or off, or to change your language:
+Your choice is saved with your game preferences, so it stays the same on any
+computer you play from. Until you choose, translation starts on
+**Automatically** if your computer is set to a language other than English,
+with chat translated into that language. If your computer is set to English,
+it starts on **When I press Translate**.
+
+To change it, or to change your language:
 
 1. Click **Tabs...** at the right end of the chat tab row.
-2. Under **Translation**, tick or untick **Translate chat into my language**.
-3. If translation is on, choose your language in the **My language** list.
+2. Under **Translation**, pick **Off**, **When I press Translate** or
+   **Automatically** in the **Translate chat** list.
+3. Choose your language in the **My language** list.
 4. Click **Done**.
 
 You can choose English, Spanish, Portuguese, French, German, Italian, Dutch,

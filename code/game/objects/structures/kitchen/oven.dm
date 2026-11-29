@@ -415,6 +415,7 @@
 
 /obj/structure/oven/stove/old
 	icon_state = "gasstove"
+	base_state = "gasstove"
 
 /obj/structure/oven/grill
 	name = "metal grill"
