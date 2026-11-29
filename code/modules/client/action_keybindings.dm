@@ -14,7 +14,7 @@
 		"face" = list("Face direction", "Face-Direction", list("F"), list("F")),
 		"buckle" = list("Buckle / unbuckle", "try_to_buckle", list(), list("B")),
 		"equip" = list("Quick equip", "quick-equip", list("CTRL+E"), list("E", "CTRL+E")),
-		"holster" = list("Holster", "holster", list(), list("H", "CTRL+H")),
+		"holster" = list("Holster / draw", "toggle-worn-holster", list(), list("H", "CTRL+H")),
 		"attack" = list("Attack in facing direction", "attack-direction", list(), list("L", "CTRL+L")),
 		"storage" = list("Open worn storage (cycle)", "open-worn-storage", list("CTRL+I"), list("I", "CTRL+I")),
 		"storage_back" = list("Open backpack / back storage", "open-back-storage", list("CTRL+P"), list("P", "CTRL+P")),
