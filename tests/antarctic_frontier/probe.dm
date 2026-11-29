@@ -42,6 +42,7 @@ var/af_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/af_probe
 		af_meteorite_checks()
+		af_working_checks()
 	catch(var/exception/e)
 		af_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = af_failures, "runtime_error" = af_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -116,3 +117,53 @@ var/af_runtime_error = FALSE
 	// Blue ice changed into something else drops out of the count.
 	new /turf/floor/winter(locate(11, 11, 1))
 	af_check(blue_ice_count() == 999, "a changed tile drops out of the blue ice")
+
+/proc/af_working_checks()
+	var/turf/T = locate(60, 60, 1)
+	var/obj/item/meteorite/iron/I = new(T)
+	var/obj/item/meteorite/pallasite/P = new(T)
+	var/obj/item/meteorite/stony/S = new(T)
+
+	// Stone Age: only meteoric iron.
+	var/list/y0 = I.hammer_yield(0)
+	af_check(y0.len == 1 && y0[/obj/item/stack/material/iron/meteoric] >= 3 && y0[/obj/item/stack/material/iron/meteoric] <= 6, "the Stone Age hammers 3-6 meteoric iron bars from an iron meteorite")
+	af_check(!S.hammer_yield(0).len, "a stony meteorite has no metal to hammer")
+	af_check(!(/obj/item/stack/ore/nickel in I.hammer_yield(3)), "no nickel before open hearth steel")
+	var/list/y4 = I.hammer_yield(4)
+	af_check((/obj/item/stack/ore/nickel in y4) && !(/obj/item/stack/ore/cobalt in y4), "nickel from age 4, no cobalt yet")
+	af_check(/obj/item/stack/ore/cobalt in I.hammer_yield(5), "cobalt from age 5")
+	var/list/yp = P.hammer_yield(0)
+	af_check(yp[/obj/item/stack/gemstone/peridot] >= 1 && yp[/obj/item/stack/gemstone/peridot] <= 3, "a stony-iron meteorite gives 1-3 peridots")
+	af_check(!(/obj/item/stack/gemstone/peridot in I.hammer_yield(0)), "an iron meteorite gives no peridots")
+
+	// Iridium only from age 8, only at the bench.
+	af_check(isnull(I.dissolve_yield(7)), "no dissolving before the Modern age")
+	af_check(isnull(S.dissolve_yield(9)), "a stony meteorite has nothing to dissolve")
+	var/list/d = I.dissolve_yield(8)
+	af_check(d[/obj/item/stack/iridium] == 1 && d[/obj/item/stack/ore/nickel] >= 4, "an iron meteorite dissolves into iridium and nickel")
+	var/got_iridium = 0
+	for (var/i = 1 to 200)
+		var/list/dp = P.dissolve_yield(8)
+		if (dp[/obj/item/stack/iridium])
+			got_iridium++
+	af_check(got_iridium > 60 && got_iridium < 140, "a stony-iron meteorite gives iridium about half the time ([got_iridium]/200)")
+	for (var/path in typesof(/obj/item/meteorite))
+		var/obj/item/meteorite/M = new path(T)
+		af_check(!M.hammer_yield(9)[/obj/item/stack/iridium], "[path] never gives iridium on the anvil")
+		qdel(M)
+
+	// Yields spawn as stacks.
+	var/text = I.give_yield(list(/obj/item/stack/material/iron/meteoric = 4, /obj/item/stack/iridium = 1), T)
+	var/obj/item/stack/material/iron/meteoric/bars = locate() in T
+	var/obj/item/stack/iridium/bead = locate() in T
+	af_check(bars && bars.amount == 4 && bars.icon_state == "meteoric_iron", "meteoric iron bars spawn with their own look ([text])")
+	af_check(istype(bars, /obj/item/stack/material/iron), "meteoric iron works as iron")
+	af_check(bead && bead.amount == 1, "an iridium bead spawns")
+
+	// Lunar and Martian meteorites stand for survey samples.
+	var/obj/item/meteorite/martian/Ma = new(T)
+	var/obj/item/space_sample/sample = Ma.as_space_sample()
+	af_check(istype(sample, /obj/item/space_sample/rock) && findtext(sample.name, "martian"), "a Martian meteorite is a rock sample for the console")
+	af_check(isnull(I.as_space_sample()), "an iron meteorite is no survey sample")
+	af_check(findtext(Ma.working_hint(), "mission console") && findtext(I.working_hint(), "anvil") && isnull(S.working_hint()), "examine hints match the kind")
+	af_check(field_activities["meteorite_analysis"], "meteorite analysis is a field activity")
