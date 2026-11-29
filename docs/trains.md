@@ -741,8 +741,11 @@ Code: `code/modules/1713/train_stations.dm`. Tests: the `stations/` checks of
   everybody aboard, where the train is coming into.
 - **Whistle and bell.** The driver's stand has "Sound the whistle" (the horn
   on a diesel, `whistle_name()`), "Ring the bell" and the headlamp.
-  `sound_whistle()` needs the engine running with steam, and tells conscious
-  players up to forty tiles away who cannot see the engine which way it is.
+  The engine needs to be running. On a steam locomotive, a pressurized
+  boiler is required and sounding the whistle releases a brief visible puff
+  that stays behind as the train moves. The diesel horn and electric whistle
+  do not vent steam. A signal tells conscious players up to forty tiles away
+  who cannot see the engine which way it is.
 - **Headlamp and the dark.** `refresh_consist()` multiplies `lead_factor` by
   `night_factor()`: at Night with no lit `headlamp` on the engine that leads,
   and no hand lamp showing white on the leading car, the train runs blind at
