@@ -120,4 +120,15 @@ describe('character setup', () => {
     expect(images.length).toBe(1);
     expect(images[0].getAttribute('src')).toBe('birth_sign_ox.png');
   });
+  it('shows the inline preview picture and refuses any other address', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
+    const character = (front: string) => ({ ...sample, character: { ...sample.character, previews: [{ label: 'Body', front }, { label: 'Clothed', front }] } });
+    open(character(png));
+    expect(screen.getByAltText('Your character from the front').getAttribute('src')).toBe(png);
+    for (const bad of ['setup_abc_1_front.png', 'https://example.com/x.png', 'data:text/html;base64,PHNjcmlwdD4=', `${png}" onerror="x`]) {
+      cleanup();
+      open(character(bad));
+      expect(screen.queryByAltText('Your character from the front')).toBeNull();
+    }
+  });
 });

@@ -6,6 +6,7 @@
 /datum/preferences
 	var/tmp/setup_notice = null
 	var/tmp/preview_key = null
+	var/tmp/list/preview_pictures = null
 
 // Only the owner of these preferences may see or change them.
 /datum/topic_state/character_setup/can_use_topic(var/src_object, var/mob/user)
@@ -50,13 +51,16 @@
 /datum/preferences/proc/setup_cursors()
 	return list("Default" = null, "Red Crosshair" = 'icons/effects/red_cursors.dmi', "Green Crosshair" = 'icons/effects/green_cursors.dmi', "White Crosshair" = 'icons/effects/white_cursors.dmi')
 
-// Sends the preview pictures under names that change with the appearance, so
-// the window never shows a stale one, and rebuilds them only when it changed.
+// The preview pictures travel inside the window's data as PNG data addresses.
+// A browse_rsc'd file can reach the browser after the update that names it,
+// which left a broken picture until the window was reopened (BYOND 516).
+// They are rebuilt only when the appearance changed.
 /datum/preferences/proc/setup_previews(mob/user)
 	var/key = md5("[species]|[gender]|[body_build]|[s_tone]|[r_skin],[g_skin],[b_skin]|[r_eyes],[g_eyes],[b_eyes]|[h_style]|[r_hair],[g_hair],[b_hair]|[f_style]|[r_facial],[g_facial],[b_facial]")
-	if (key != preview_key || !preview_icons.len)
-		update_preview_icons()
-		preview_key = key
+	if (key == preview_key && preview_icons.len && islist(preview_pictures))
+		return preview_pictures
+	update_preview_icons()
+	preview_key = key
 	. = list()
 	var/list/labels = list("Body", "Clothed")
 	for (var/v = 1 to preview_icons.len)
@@ -66,10 +70,11 @@
 			var/list/icons = sides[side]
 			if (v > icons.len || !isicon(icons[v]))
 				continue
-			var/file_name = "setup_[copytext(key, 1, 13)]_[v]_[side].png"
-			user << browse_rsc(icons[v], file_name)
-			views[side] = file_name
+			var/data = agent_icon_base64(icons[v])
+			if (length(data))
+				views[side] = "data:image/png;base64,[data]"
 		. += list(views)
+	preview_pictures = .
 
 /datum/preferences/proc/setup_colors(list/named)
 	. = list()
