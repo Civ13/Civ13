@@ -926,10 +926,6 @@ var/global/list/human_face_icon_cache = list()
 	if (!update_icons)
 		queue_overlay_redraw()
 
-	var/image/band = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l2")
-	var/image/cap = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l1")
-	var/image/symbol = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l3")
-	var/image/helmet = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "montefortino")
 	if (head)
 
 		head.screen_loc = find_inv_position(slot_head)
@@ -971,20 +967,20 @@ var/global/list/human_face_icon_cache = list()
 			standing.overlays += tailored_head.worn_design_layers()
 		else if (istype(head, /obj/item/clothing/head/custom_off_cap))
 			var/obj/item/clothing/head/custom_off_cap/CU = head
-			band = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l2", layer = layer+0.01)
+			var/image/band = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l2", layer = layer+0.01)
 			band.color = CU.bandcolor
-			cap = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l1", layer = layer+0.01)
+			var/image/cap = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l1", layer = layer+0.01)
 			cap.color = CU.capcolor
-			symbol = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l3", layer = layer+0.01)
+			var/image/symbol = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l3", layer = layer+0.01)
 			symbol.color = CU.symbolcolor
 			standing.overlays += band
 			standing.overlays += cap
 			standing.overlays += symbol
 		else if (istype(head, /obj/item/clothing/head/custom_feathered_hat))
 			var/obj/item/clothing/head/custom_feathered_hat/CU = head
-			band = image("icon" = 'icons/mob/head.dmi', "icon_state" = "custfeathercap_f_hat", layer = layer+0.01)
+			var/image/band = image("icon" = 'icons/mob/head.dmi', "icon_state" = "custfeathercap_f_hat", layer = layer+0.01)
 			band.color = CU.bandcolor
-			cap = image("icon" = 'icons/mob/head.dmi', "icon_state" = "custfeathercap_b_hat", layer = layer+0.01)
+			var/image/cap = image("icon" = 'icons/mob/head.dmi', "icon_state" = "custfeathercap_b_hat", layer = layer+0.01)
 			cap.color = CU.capcolor
 			standing.overlays += band
 			standing.overlays += cap
@@ -998,27 +994,27 @@ var/global/list/human_face_icon_cache = list()
 			var/obj/item/clothing/head/helmet/montefortino/CU = head
 			var/image/pattern = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "montefortino_color")
 			pattern.color = CU.patterncolor
-			helmet = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "montefortino")
+			var/image/helmet = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "montefortino")
 			standing.overlays += helmet
 			standing.overlays += pattern
 		else if (istype(head, /obj/item/clothing/head/helmet/roman_decurion/nomads))
 			var/obj/item/clothing/head/helmet/roman_decurion/nomads/CU = head
 			var/image/pattern = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "roman_d_color")
 			pattern.color = CU.patterncolor
-			helmet = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "roman_d")
+			var/image/helmet = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "roman_d")
 			standing.overlays += helmet
 			standing.overlays += pattern
 		else if (istype(head, /obj/item/clothing/head/helmet/roman_centurion/nomads))
 			var/obj/item/clothing/head/helmet/roman_centurion/nomads/CU = head
 			var/image/pattern = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "roman_c_color")
 			pattern.color = CU.patterncolor
-			helmet = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "roman_c")
+			var/image/helmet = image("icon" = 'icons/obj/clothing/head.dmi', "icon_state" = "roman_c")
 			standing.overlays += helmet
 			standing.overlays += pattern
 //
 		else if (istype(head, /obj/item/clothing/head/custom/fieldcap))
 			var/obj/item/clothing/head/custom/fieldcap/CU = head
-			cap = image("icon" = 'icons/mob/head.dmi', "icon_state" = "fieldcap_custom", layer = layer+0.01)
+			var/image/cap = image("icon" = 'icons/mob/head.dmi', "icon_state" = "fieldcap_custom", layer = layer+0.01)
 			cap.color = CU.capcolor
 			standing.overlays += cap
 
