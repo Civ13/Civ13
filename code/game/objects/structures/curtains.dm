@@ -44,6 +44,9 @@
 	else
 		icon_state = "open"
 	refresh_nearby_roofs(!opacity)
+	refresh_nearby_lighting_overlays()
+
+/obj/structure/curtain/proc/refresh_nearby_lighting_overlays()
 	for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 		L.update_overlay()
 
@@ -54,8 +57,7 @@
 
 /obj/structure/curtain/Destroy()
 	var/turf/former_turf = get_turf(src)
-	for (var/atom/movable/lighting_overlay/L in view(7*3, src))
-		L.update_overlay()
+	refresh_nearby_lighting_overlays()
 	..()
 	if (former_turf)
 		for (var/obj/roof/R in range(1, former_turf))
