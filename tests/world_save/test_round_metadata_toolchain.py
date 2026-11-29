@@ -16,7 +16,7 @@ import zipfile
 SPEC = importlib.util.spec_from_file_location('round_metadata_current', Path(__file__).with_name('run-round-metadata.py'))
 RUNNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
-CLEAN = 'DM compiler version 516.1688\nroundtrip.dmb - 0 errors, 0 warnings\n'
+CLEAN = 'DM compiler version 516.1689\nroundtrip.dmb - 0 errors, 0 warnings\n'
 EXPECTED = {
     None: 'PASS',
     'restore': 'FAIL: round-mode flag lost: persistence',
@@ -47,7 +47,7 @@ class CurrentRoundMetadata(unittest.TestCase):
                 events.append('verify:' + role)
                 if role == identity_error_at:
                     raise ValueError('archive member mismatch')
-                return {'version': '516.1688'}
+                return {'version': '516.1689'}
 
             def before_launch(role, evidence):
                 self.assertEqual(evidence, output)
@@ -135,7 +135,7 @@ class CurrentRoundMetadata(unittest.TestCase):
                 self.exercise(control=control, archive_mode=True)
         self.exercise(archive_mode=True, identity_error_at='compile', expected_error='archive member mismatch', launches=0)
         self.exercise(archive_mode=True, identity_error_at='daemon', expected_error='archive member mismatch', launches=1)
-        self.exercise(archive_mode=True, compiler_log=CLEAN.replace('516.1688', '516.1681'),
+        self.exercise(archive_mode=True, compiler_log=CLEAN.replace('516.1689', '516.1681'),
                       expected_error='exact current compiler', launches=1)
 
     def test_current_toolchain_modes_cannot_be_combined(self):
@@ -151,7 +151,7 @@ class CurrentRoundMetadata(unittest.TestCase):
         for control in EXPECTED:
             with self.subTest(control=control):
                 self.exercise(control=control, current_mode=False)
-        self.exercise(current_mode=False, compiler_log=CLEAN.replace('516.1688', '516.1681'),
+        self.exercise(current_mode=False, compiler_log=CLEAN.replace('516.1689', '516.1681'),
                       expected_error='full pinned compiler banner', launches=1)
 
     def test_current_linux_mode_refuses_windows_before_any_effect(self):
@@ -169,10 +169,10 @@ class CurrentRoundMetadata(unittest.TestCase):
         launch.assert_not_called()
 
     def test_historical_extended_duplicate_and_warning_output_stop_before_daemon(self):
-        for log in (CLEAN.replace('516.1688', '516.1681'),
-                    CLEAN.replace('516.1688', '516.16880'),
-                    CLEAN + 'DM compiler version 516.1688\n',
-                    CLEAN + 'prefix DM compiler version 516.1688\n',
+        for log in (CLEAN.replace('516.1689', '516.1681'),
+                    CLEAN.replace('516.1689', '516.16890'),
+                    CLEAN + 'DM compiler version 516.1689\n',
+                    CLEAN + 'prefix DM compiler version 516.1689\n',
                     CLEAN + 'warning: unexpected compiler output\n'):
             with self.subTest(log=log):
                 self.exercise(compiler_log=log, expected_error='exact current compiler', launches=1)
@@ -202,7 +202,7 @@ class CurrentRoundMetadata(unittest.TestCase):
                     entry.external_attr = (stat.S_IFREG | 0o755) << 16
                     package.writestr(entry, body)
                     (binary / name).write_bytes(body)
-            manifest = {'version': '516.1688', 'linux': {
+            manifest = {'version': '516.1689', 'linux': {
                 'bytes': archive.stat().st_size,
                 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest()}}
             with patch.object(RUNNER.current.runtime.pin, 'load', return_value=manifest), \

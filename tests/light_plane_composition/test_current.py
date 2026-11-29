@@ -20,7 +20,7 @@ spec.loader.exec_module(current)
 # The 13 case selections of the original workflow (5b0c1e9), frozen here so the test
 # does not read Git history.
 ORIGINAL_CASES = [[], ['--disabled'], ['--negative-control area-change'], ['--disabled', '--negative-control area-change'], ['--negative-control area-owner'], ['--disabled', '--negative-control area-owner'], ['--negative-control area-policy'], ['--disabled', '--negative-control area-policy'], ['--negative-control area-policy-dynamic'], ['--disabled', '--negative-control area-policy-dynamic'], ['--negative-control coverage'], ['--negative-control bypass'], ['--negative-control ordinary']]
-IDENTITY = {'version': '516.1688', 'archive': {'sha256': 'c' * 64},
+IDENTITY = {'version': '516.1689', 'archive': {'sha256': 'c' * 64},
             'members': {name: {'sha256': 'd' * 64} for name in current.runtime.MEMBERS}}
 SOURCE = {'head': 'a' * 40, 'tree': 'b' * 40, 'tracked_dirty': False,
           'patch_sha256': hashlib.sha256(b'').hexdigest()}
@@ -29,7 +29,7 @@ MATRIX = [(False, None), (True, None)] + [
     for disabled in (False, True)] + [(False, control) for control in ('coverage', 'bypass', 'ordinary')]
 
 
-def compiler(version='516.1688', returncode=0, stderr=''):
+def compiler(version='516.1689', returncode=0, stderr=''):
     return SimpleNamespace(stdout='DM compiler version ' + version + '\nprobe.dmb - 0 errors, 0 warnings (fixture)\n',
                            stderr=stderr, returncode=returncode)
 
@@ -103,7 +103,7 @@ class CurrentRunner(unittest.TestCase):
                 self.assertEqual(receipt['runtime_identity'], IDENTITY)
                 self.assertEqual(receipt['runtime_checks'], ['admission', 'before-compiler', 'before-daemon', 'after-daemon'])
                 self.assertEqual(receipt['status'], 'passed')
-                self.assertEqual(receipt['compiler_version'], '516.1688')
+                self.assertEqual(receipt['compiler_version'], '516.1689')
                 self.assertEqual(receipt['source'], SOURCE)
                 self.assertEqual(set(receipt['generated_sha256']), set(current.legacy.prepare(control, not disabled)))
                 self.assertEqual(receipt['asset_sha256'], hashlib.sha256((current.ROOT / 'icons/effects/icon.png').read_bytes()).hexdigest())
@@ -127,7 +127,7 @@ class CurrentRunner(unittest.TestCase):
         with patch.object(current.sys, 'platform', 'win32'), patch.object(current.runtime, 'verify_linux') as verify:
             with self.assertRaises(ValueError): current.selected_runtime(args)
             verify.assert_not_called()
-        for version in ('516.1681', '516.1689'):
+        for version in ('516.1681', '516.1688'):
             with patch.object(current.sys, 'platform', 'linux'), \
                  patch.object(current.runtime, 'verify_linux', return_value={'version': version}), self.assertRaises(ValueError):
                 current.selected_runtime(args)
@@ -178,8 +178,8 @@ class CurrentRunner(unittest.TestCase):
 
     def test_exact_combined_compiler_banner_clean_result_and_original_diagnostics_required(self):
         current.validate_compiler(compiler())
-        wrong = [compiler('516.1681'), compiler('516.1689'), compiler(returncode=1),
-                 compiler(stderr='DM compiler version 516.1688\n'), compiler(stderr='Cannot open file'),
+        wrong = [compiler('516.1681'), compiler('516.1688'), compiler(returncode=1),
+                 compiler(stderr='DM compiler version 516.1689\n'), compiler(stderr='Cannot open file'),
                  SimpleNamespace(returncode=0, stdout=compiler().stdout.replace('0 warnings', '1 warnings'), stderr='')]
         for result in wrong:
             with self.subTest(result=result), self.assertRaisesRegex(RuntimeError, 'Plane fixture compilation failed'):

@@ -14,7 +14,7 @@ a station plan; the orbit world checks the station was founded from the plan
 and sends them home through the return hatch; the mainland checks they came
 back to the office. See flight.dm for the exact checks.
 
-    python3 tests/orbit_flight/native_flight.py --byond-bin ~/byond-516.1688/byond/bin \\
+    python3 tests/orbit_flight/native_flight.py --byond-bin ~/byond-516.1689/byond/bin \\
         --rust-g librust_g.so --output /fresh/dir
 
 Linux needs the i686 librust_g.so of rust-g 7.1.0 (its SHA-256 is checked, as

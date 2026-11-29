@@ -29,7 +29,7 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	var/since_shadow = 0
 	var/report_interval = 3000 // deciseconds (5 minutes)
 	var/diagnostic = "not requested"
-	var/dll = "kestrel_gaia_pathscore_v1.dll"
+	var/dll = "kestrel_gaia_pathscore_516_1689.dll"
 /datum/kestrel_gaia_pilot/proc/fold(list/total, amount)
 	total[2] += amount
 	while(total[2] >= 1000000)
@@ -97,13 +97,11 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 		note("ordinary DM: explicit supported instance/map pair required")
 		return
 	var/build = world.byond_build
-	// Keep 1688 behavior unchanged, including on TDM. The Gaia candidate gets
-	// its own filename so staging it cannot replace the 1688 rollback DLL.
-	if(world.byond_version != 516 || world.system_type != MS_WINDOWS || (build != 1688 && !(build == 1689 && explicit_gaia)))
+	// The native build matches the canonical 516.1689 pin for Gaia and TDM. Its
+	// versioned filename keeps the retired 1688 DLL (_v1) apart for rollback.
+	if(world.byond_version != 516 || world.system_type != MS_WINDOWS || build != 1689)
 		note("ordinary DM: unsupported Kestrel engine or instance")
 		return
-	if(build == 1689)
-		dll = "kestrel_gaia_pathscore_516_1689.dll"
 	if(!fexists(dll))
 		note("ordinary DM: reviewed artifact missing")
 		return

@@ -281,7 +281,7 @@ class Measurements(unittest.TestCase):
                'files':{p.relative_to(self.inputs).as_posix():m.sha(p) for p in self.inputs.rglob('*') if p.is_file()}}
         (self.inputs/'build.json').write_text(json.dumps(build))
         with patch.object(m.LinuxAdapter,'launch',side_effect=AssertionError('Native launch forbidden')):
-            for version in ('516.1681', '516.16880'):
+            for version in ('516.1681', '516.16890'):
                 build['byond_version'] = version
                 (self.inputs/'build.json').write_text(json.dumps(build))
                 with self.assertRaisesRegex(ValueError, 'Build provenance'):

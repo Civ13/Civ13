@@ -117,7 +117,7 @@ class ReleaseTests(unittest.TestCase):
                                BYOND, inspect=lambda _: copy.deepcopy(BYOND))
 
     def test_embedded_contract_drift_blocks_before_upload(self):
-        for field, value in [('version', '516.1681'), ('version', '516.1689'),
+        for field, value in [('version', '516.1681'), ('version', '516.1688'),
                              ('sha256', '0' * 64), ('bytes', BYOND['bytes'] + 1),
                              ('url', 'https://example.com/byond.exe'), ('schema', 2)]:
             embedded = dict(BYOND, **{field: value})
@@ -142,11 +142,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((self.api.uploads, self.api.activations), (0, 0))
 
     def test_compiler_bump_propagates_without_launcher_semver_change(self):
-        bumped = dict(BYOND, version='516.1689',
-                      url='https://www.byond.com/download/build/516/516.1689_byond.exe', sha256='1' * 64)
+        bumped = dict(BYOND, version='516.1690',
+                      url='https://www.byond.com/download/build/516/516.1690_byond.exe', sha256='1' * 64)
         plan = release.make_plan(event(), {'schema': 1, 'version': '1.0.0'}, HEAD, HEAD, bumped)
         self.assertEqual(plan['version'], '1.0.0')
-        self.assertEqual(plan['byond']['version'], '516.1689')
+        self.assertEqual(plan['byond']['version'], '516.1690')
         self.assertEqual(release.verify_byond(self.exe, bumped, inspect=lambda _: bumped), plan['byond'])
         with self.assertRaisesRegex(ValueError, 'changed after release planning'):
             release.publish(self.api, self.plan, self.exe, self.root / 'output', self.client,
@@ -178,8 +178,8 @@ class ReleaseTests(unittest.TestCase):
         workflow = Path(release.__file__).resolve().parents[3] / '.github/workflows/native-launcher-release.yml'
         self.assertIn("if: ${{ !startsWith(github.event.release.tag_name, 'byond-toolchain-cache-') }}", workflow.read_text())
         for prerelease in (False, True):
-            for tag in ('byond-toolchain-cache-516.1688-linux-16278f318cde',
-                        'BYOND-TOOLCHAIN-CACHE-516.1688-linux-16278f318cde'):
+            for tag in ('byond-toolchain-cache-516.1689-linux-9f81b251d075',
+                        'BYOND-TOOLCHAIN-CACHE-516.1689-linux-9f81b251d075'):
                 payload = event(prerelease)
                 payload['release']['tag_name'] = tag
                 with self.subTest(tag=tag, prerelease=prerelease), self.assertRaisesRegex(

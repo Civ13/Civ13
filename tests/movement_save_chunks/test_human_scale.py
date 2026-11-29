@@ -19,7 +19,7 @@ GENERATION = 'round-v1:' + 'c' * 32
 
 def row(phase, variant):
     value = {'head': HEAD, 'phase': phase, 'variant': variant, 'port': 0,
-             'byond_version': 516, 'byond_build': 1688, 'error': None,
+             'byond_version': 516, 'byond_build': 1689, 'error': None,
              'heartbeat_count': 1, 'heartbeat_max_gap_deciseconds': 2,
              'heartbeat_scope': 'post_initialization_setup_save_or_load_and_inspection',
              'setup_deciseconds': 1, 'inspection_deciseconds': 1,
@@ -326,7 +326,7 @@ class ScaleContracts(unittest.TestCase):
                 if entry is None:
                     artifact = Path(command[-1]).with_suffix('.dmb').name
                     (cwd / artifact).write_bytes(b'fake compiled binary')
-                    (cwd / 'compile-stdout.log').write_text('DM compiler version 516.1688\n' + artifact + ' - 0 errors, 0 warnings\n')
+                    (cwd / 'compile-stdout.log').write_text('DM compiler version 516.1689\n' + artifact + ' - 0 errors, 0 warnings\n')
                     (cwd / 'compile-stderr.log').write_text('')
                 else:
                     _, phase, variant = entry
@@ -341,7 +341,7 @@ class ScaleContracts(unittest.TestCase):
                  mock.patch.object(runner, 'verify_review'), \
                  mock.patch.object(runner, 'pinned_runtime_paths', return_value=(native, root / 'pinned.zip')), \
                  mock.patch.object(runner.stage_adapter, 'prepare', side_effect=prepare), \
-                 mock.patch.object(runner.benchmark, 'verify_runtime', return_value={'version': '516.1688'}), \
+                 mock.patch.object(runner.benchmark, 'verify_runtime', return_value={'version': '516.1689'}), \
                  mock.patch.object(runner, 'launch', side_effect=launch):
                 if fail_at:
                     with self.assertRaisesRegex(RuntimeError, 'injected failure'):

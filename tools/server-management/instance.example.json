@@ -8,7 +8,7 @@
   "kind": "process",
   "label": "Example Civ13 instance",
   "backend": "civ13-byond",
-  "runtimeVersion": "516.1688",
+  "runtimeVersion": "516.1689",
   "shardGroupId": null,
   "desired": "stopped",
   "registration": "observe-only"

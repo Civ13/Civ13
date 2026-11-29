@@ -121,7 +121,7 @@ var/list/default_hud_tiles = list(
 	return null
 /world/New()
 	OpenPort("none")
-	check(port == 0 && byond_version == 516 && byond_build == 1688, "pin and closed port")
+	check(port == 0 && byond_version == 516 && byond_build == 1689, "pin and closed port")
 	// Default HUD positions from _defines.dm parse to anchor + lower-left pixel offset.
 	check(loc_text(hud_parse_screen_loc("EAST-1:28,7:5")) == "EAST|-36|SOUTH|197", "east-anchored health: [loc_text(hud_parse_screen_loc("EAST-1:28,7:5"))]")
 	check(loc_text(hud_parse_screen_loc("WEST+6:16,2:5")) == "WEST|208|SOUTH|37", "west-anchored swap hand")

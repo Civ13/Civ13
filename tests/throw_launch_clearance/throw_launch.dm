@@ -79,7 +79,7 @@ var/throw_launch_fixture_checks = 0
 	P.fire()
 
 /proc/throw_launch_fixture_run()
-	throw_launch_fixture_assert(world.byond_version == 516 && world.byond_build == 1688, "throw_current_engine")
+	throw_launch_fixture_assert(world.byond_version == 516 && world.byond_build == 1689, "throw_current_engine")
 	var/process/throwing/P = new
 	P.priority = PROCESS_PRIORITY_VERY_HIGH
 	for (var/direction in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))

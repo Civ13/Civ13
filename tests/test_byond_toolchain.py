@@ -48,7 +48,7 @@ class ByondToolchainTests(unittest.TestCase):
         return pin.load(path)
 
     def test_canonical_manifest_embedded_directly_and_version_configuration_agrees(self):
-        self.assertEqual(self.value['version'], '516.1688')
+        self.assertEqual(self.value['version'], '516.1689')
         self.assertEqual(self.value['minimumCompiler'], self.value['version'])
         self.assertEqual(self.value['savefileMajor'], 516)
         native = ROOT / 'tools/opendream-client/native'
@@ -61,8 +61,8 @@ class ByondToolchainTests(unittest.TestCase):
         self.assertRegex(project.find('PropertyGroup/Version').text, r'^\d+\.\d+\.\d+$')
 
     def test_missing_malformed_and_noncanonical_versions_reject(self):
-        for value in (None, True, 516.1688, '', '516', '516.01688', '0516.1688', ' 516.1688', '516.1688\n',
-                      '516.1688.1', '516.-1', '65535.1688', '516.65535', '516.1688;echo unsafe'):
+        for value in (None, True, 516.1689, '', '516', '516.01688', '0516.1689', ' 516.1689', '516.1689\n',
+                      '516.1689.1', '516.-1', '65535.1688', '516.65535', '516.1689;echo unsafe'):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 pin.version(value)
         for key in ('version', 'minimumCompiler', 'savefileMajor'):
@@ -70,7 +70,7 @@ class ByondToolchainTests(unittest.TestCase):
             del value[key]
             with self.subTest(missing=key), self.assertRaises(ValueError):
                 self.read_value(value)
-        for compiler in ('516.1681', '516.1689'):
+        for compiler in ('516.1681', '516.1688'):
             value = deepcopy(self.value)
             value['minimumCompiler'] = compiler
             with self.subTest(compiler=compiler), self.assertRaises(ValueError):
@@ -113,11 +113,11 @@ class ByondToolchainTests(unittest.TestCase):
                 self.read_value(metadata)
 
     def test_exact_official_urls_only_and_external_text_never_becomes_code(self):
-        for url in ('http://www.byond.com/download/build/516/516.1688_byond.exe',
+        for url in ('http://www.byond.com/download/build/516/516.1689_byond.exe',
                     self.value['url'] + '?x=1', self.value['url'] + '#fragment',
                     self.value['url'].replace('www.byond.com', 'www.byond.com:443'),
                     self.value['url'].replace('www.byond.com', 'user@www.byond.com'),
-                    self.value['url'].replace('1688', '1681'), 'https://example.com/archive.exe',
+                    self.value['url'].replace('1689', '1681'), 'https://example.com/archive.exe',
                     '$(echo unsafe)', 'https://www.byond.com/download/build/LATEST/latest.exe'):
             metadata = deepcopy(self.value)
             metadata['url'] = url
@@ -132,7 +132,7 @@ class ByondToolchainTests(unittest.TestCase):
         for key, value in (('sha256', None), ('sha256', 'A' * 64), ('sha256', '0' * 63),
                            ('bytes', True), ('bytes', 0), ('bytes', pin.MAX_BYTES + 1),
                            ('integritySource', 'BYOND-published authenticated checksum'),
-                           ('integritySource', self.value['integritySource'].replace('2026-10-24', '2026-99-99'))):
+                           ('integritySource', self.value['integritySource'].replace('2026-11-28', '2026-99-99'))):
             metadata = deepcopy(self.value)
             metadata[key] = value
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
@@ -185,11 +185,11 @@ class ByondToolchainTests(unittest.TestCase):
             pin.NoRedirect().redirect_request(None, None, None, None, None, None)
 
     def test_compiler_log_requires_one_exact_target_banner_and_clean_summary(self):
-        clean = 'DM compiler version 516.1688\nciv13.dmb - 0 errors, 0 warnings\n'
+        clean = 'DM compiler version 516.1689\nciv13.dmb - 0 errors, 0 warnings\n'
         pin.compiler_log(clean, self.value['version'])
-        for text in ('', clean.replace('1688', '1681'), clean.replace('1688', '1689'),
-                     clean.replace('0 warnings', '1 warnings'), clean + 'DM compiler version 516.1688\n',
-                     clean.replace('516.1688', '516.1688 extra')):
+        for text in ('', clean.replace('1689', '1681'), clean.replace('1689', '1688'),
+                     clean.replace('0 warnings', '1 warnings'), clean + 'DM compiler version 516.1689\n',
+                     clean.replace('516.1689', '516.1689 extra')):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 pin.compiler_log(text, self.value['version'])
 
@@ -199,25 +199,25 @@ class ByondToolchainTests(unittest.TestCase):
         spec.loader.exec_module(ci)
         plan = dict(head='a' * 40, base='b' * 40, requested_base='b' * 40, run_id='1', run_attempt='1',
                     compile={'selected': True, 'reason': 'source change'})
-        for actual in ('516.1688', '516.1681', None):
+        for actual in ('516.1689', '516.1681', None):
             folder = self.root / str(actual)
             folder.mkdir()
             if actual is not None:
                 (folder / 'byond-version.txt').write_text(actual + '\n')
-            (folder / 'compiler.log').write_text('DM compiler version 516.1688\nciv13.dmb - 0 errors, 0 warnings\n')
+            (folder / 'compiler.log').write_text('DM compiler version 516.1689\nciv13.dmb - 0 errors, 0 warnings\n')
             (folder / 'byond-download.json').write_text(json.dumps(self.receipt(self.value)))
             with self.subTest(actual=actual), patch.object(ci, 'git', return_value='tree'), patch.object(ci.subprocess, 'check_output', return_value=b''):
                 status = ci.compile_receipt(plan, 'success', folder / 'receipt.json')
             receipt = json.loads((folder / 'receipt.json').read_text())
-            self.assertEqual(status, 0 if actual == '516.1688' else 1)
-            self.assertEqual(receipt['toolchain'], 'BYOND 516.1688')
-            self.assertEqual(receipt['status'], 'passed' if actual == '516.1688' else 'failed')
+            self.assertEqual(status, 0 if actual == '516.1689' else 1)
+            self.assertEqual(receipt['toolchain'], 'BYOND 516.1689')
+            self.assertEqual(receipt['status'], 'passed' if actual == '516.1689' else 'failed')
         with patch.object(ci, 'git', return_value='tree'), patch.object(ci.subprocess, 'check_output', return_value=b''), patch.object(ci.toolchain, 'load', side_effect=ValueError('Malformed version metadata')):
             self.assertEqual(ci.compile_receipt(plan, 'success', self.root / 'invalid.json'), 1)
 
     def test_field_cli_reads_data_only_and_rejects_unknown_field(self):
         command = [sys.executable, '-B', str(ROOT / 'scripts/byond_toolchain.py'), 'field']
-        for field, expected in (('version', '516.1688'), ('build', '1688'), ('linux-bin', '/opt/civ13-byond-516.1688/byond/bin')):
+        for field, expected in (('version', '516.1689'), ('build', '1689'), ('linux-bin', '/opt/civ13-byond-516.1689/byond/bin')):
             result = subprocess.run([*command, field], capture_output=True, text=True, timeout=5)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), expected)
@@ -247,11 +247,11 @@ class ByondToolchainTests(unittest.TestCase):
                     **({'repository_release': deepcopy(archive['repositoryRelease'])} if source == 'repository-release' else {}))
 
     def test_reviewed_mirror_url_is_exact_and_original_official_bytes_stay_pinned(self):
-        self.assertEqual(self.value['linux']['sha256'], '16278f318cdeb4b77c57868dd7135032fde717ea6226269d22b2a1a50968e7f9')
-        self.assertEqual(self.value['linux']['bytes'], 4887281)
+        self.assertEqual(self.value['linux']['sha256'], '9f81b251d075ca904f6e83c1ab47f012c3379667dd2e57368a4a52c6ec807e50')
+        self.assertEqual(self.value['linux']['bytes'], 4888053)
         url = self.value['linux']['communityMirrorUrl']
-        self.assertEqual(url, 'https://byond-builds.dm-lang.org/516/516.1688_byond_linux.zip')
-        for bad in (url.replace('1688', '1681'), url.replace('1688', 'latest'), url+'?x=1', url+'#part',
+        self.assertEqual(url, 'https://byond-builds.dm-lang.org/516/516.1689_byond_linux.zip')
+        for bad in (url.replace('1689', '1681'), url.replace('1689', 'latest'), url+'?x=1', url+'#part',
                     url.replace('https:', 'http:'), url.replace('dm-lang.org', 'dm-lang.org:443'),
                     url.replace('byond-builds.dm-lang.org', 'example.com'), url.replace('/516/', '/515/')):
             value = deepcopy(self.value)
@@ -275,7 +275,7 @@ class ByondToolchainTests(unittest.TestCase):
         self.assertEqual(cold, self.receipt(metadata, 'community-mirror', 'miss'))
         self.assertEqual(warm, dict(cold, source='cache', url=None, cache_status='hit'))
         self.assertEqual((self.root/'warm.zip').read_bytes(), b'offline archive fixture')
-        self.assertIn('-linux-516.1688-'+metadata['linux']['sha256'], warm['cache_key'])
+        self.assertIn('-linux-516.1689-'+metadata['linux']['sha256'], warm['cache_key'])
         self.assertEqual({p.name for p in cache.iterdir()}, {cold['cache_key']+'.zip', cold['cache_key']+'.json'})
 
     def test_cache_key_changes_with_platform_version_and_expected_hash(self):
@@ -283,7 +283,7 @@ class ByondToolchainTests(unittest.TestCase):
         for change in ('version', 'hash', 'platform'):
             metadata = deepcopy(self.value)
             platform = 'linux'
-            if change == 'version': metadata['version'] = '516.1689'
+            if change == 'version': metadata['version'] = '516.1688'
             if change == 'hash': metadata['linux']['sha256'] = '1'*64
             if change == 'platform': platform = 'windows'
             self.assertNotEqual(original, pin.cache_key(metadata, platform))
@@ -312,7 +312,7 @@ class ByondToolchainTests(unittest.TestCase):
             metadata, _ = self.fixture_download()
             url = metadata['linux']['communityMirrorUrl']
             response = Response(b'offline archive fixture', url, metadata['linux']['bytes'])
-            if bad == 'version': response.url = url.replace('1688', '1681')
+            if bad == 'version': response.url = url.replace('1689', '1681')
             if bad == 'origin': response.url = 'https://example.com/archive.zip'
             if bad == 'redirect': response.status = 302
             if bad == 'length': response.headers['Content-Length'] = '999'
@@ -400,8 +400,8 @@ class ByondToolchainTests(unittest.TestCase):
         for bad in ('missing','malformed','wrong-version','mirror','cache','repository-release','repository-identity','repository-missing'):
             directory=self.root/bad
             directory.mkdir()
-            (directory/'byond-version.txt').write_text('516.1688\n')
-            (directory/'compiler.log').write_text('DM compiler version 516.1688\nciv13.dmb - 0 errors, 0 warnings\n')
+            (directory/'byond-version.txt').write_text('516.1689\n')
+            (directory/'compiler.log').write_text('DM compiler version 516.1689\nciv13.dmb - 0 errors, 0 warnings\n')
             receipt=self.receipt(self.value,'repository-release' if bad.startswith('repository-') else 'community-mirror','miss')
             if bad=='repository-identity': receipt['repository_release']['assetId'] += 1
             if bad=='repository-missing': del receipt['repository_release']
@@ -428,13 +428,13 @@ class ByondToolchainTests(unittest.TestCase):
     def test_repository_manifest_requires_exact_release_asset_and_archive_identity(self):
         binding = self.value['linux']['repositoryRelease']
         self.assertEqual(binding['repositoryId'], 141349998)
-        self.assertEqual(binding['releaseId'], 423087014)
-        self.assertEqual(binding['assetId'], 673801489)
-        self.assertEqual(binding['tagTarget'], '3f3dd47f614f4659031a793dc590346f5e4de3e6')
+        self.assertEqual(binding['releaseId'], 461932885)
+        self.assertEqual(binding['assetId'], 806359091)
+        self.assertEqual(binding['tagTarget'], '7df00022a1d19330787b14f384abe297043c6f04')
         self.assertEqual(binding['url'], 'https://github.com/Civ13/Civ13/releases/download/'
-                         'byond-toolchain-cache-516.1688-linux-16278f318cde/516.1688_byond_linux.zip')
+                         'byond-toolchain-cache-516.1689-linux-9f81b251d075/516.1689_byond_linux.zip')
         self.assertEqual(binding['redirectUrl'], 'https://release-assets.githubusercontent.com/'
-                         'github-production-release-asset/141349998/2c92a741-bfd1-4b43-8ec3-8c3813669b82')
+                         'github-production-release-asset/141349998/dd83313e-b495-4d5d-b3a3-2e63f1d1c76a')
         for key in binding:
             for bad in (None, True, 'different', float(binding[key]) if type(binding[key]) is int else binding[key]+'?query=bad'):
                 value = deepcopy(self.value)
@@ -445,12 +445,12 @@ class ByondToolchainTests(unittest.TestCase):
             value = deepcopy(self.value)
             release = value['linux']['repositoryRelease']
             if change == 'repo': release['url'] = release['url'].replace('Civ13/Civ13', 'Civ13/Other')
-            if change == 'tag': release['url'] = release['url'].replace('linux-16278f318cde', 'linux-000000000000')
-            if change == 'filename': release['url'] = release['url'].replace('/516.1688_byond', '/516.1681_byond')
+            if change == 'tag': release['url'] = release['url'].replace('linux-9f81b251d075', 'linux-000000000000')
+            if change == 'filename': release['url'] = release['url'].replace('/516.1689_byond', '/516.1681_byond')
             if change == 'hash': value['linux']['sha256'] = '0'*64
             if change == 'size': value['linux']['bytes'] += 1
             if change == 'version':
-                value = json.loads(json.dumps(value).replace('516.1688', '516.1689'))
+                value = json.loads(json.dumps(value).replace('516.1689', '516.1688'))
             if change == 'missing': del release['assetId']
             if change == 'extra': release['token'] = 'not-allowed'
             with self.subTest(change=change), self.assertRaises(ValueError):
@@ -534,10 +534,10 @@ class ByondToolchainTests(unittest.TestCase):
         good = binding['redirectUrl'] + '?signature=offline-sentinel'
         invalid = [None, '', binding['redirectUrl'], good+'#', good+'#fragment', good+'\n', ' '+good,
                    good.replace('https:', 'http:'), good.replace('141349998', '141349999'),
-                   good.replace('2c92a741', '00000000'), good.replace('.com/', '.com:443/'),
+                   good.replace('dd83313e', '00000000'), good.replace('.com/', '.com:443/'),
                    good.replace('release-assets.', 'user@release-assets.'), good.replace('.com/', '.com.evil/'),
                    good.replace('/github-', '//github-'), good.replace('/141349998/', '/141349998/../'),
-                   good.replace('https://', '//'), good.replace('2c92a741', '%32c92a741'), good+'x'*8192]
+                   good.replace('https://', '//'), good.replace('dd83313e', '%64d83313e'), good+'x'*8192]
         for index, target in enumerate(invalid):
             response = Response(b'', binding['url']); response.status = 302
             response.headers = {'Location': target}
@@ -666,7 +666,7 @@ class ByondToolchainTests(unittest.TestCase):
             restore=step('Restore exact BYOND archive only')
             self.assertIn('      - name: Discard non-exact BYOND archive restore\n',job)
             discard=step('Discard non-exact BYOND archive restore')
-            compile=step('Install verified 516.1688 and compile exact game source')
+            compile=step('Install verified 516.1689 and compile exact game source')
             save=step('Save verified BYOND archive after successful compilation')
             self.assertIn('scripts/byond_toolchain.py field linux-cache-key',identity)
             for cache,action in [(restore,'restore'),(save,'save')]:

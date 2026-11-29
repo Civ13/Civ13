@@ -1,7 +1,7 @@
 """Headless performance probes for the CM-SS13 adoption gates (developer evidence, not CI).
 
-    python3 tests/perf_probes/native_probe.py projectile --byond-bin ~/byond-516.1688/byond/bin --output /fresh/dir
-    python3 tests/perf_probes/native_probe.py range --byond-bin ~/byond-516.1688/byond/bin --output /fresh/dir
+    python3 tests/perf_probes/native_probe.py projectile --byond-bin ~/byond-516.1689/byond/bin --output /fresh/dir
+    python3 tests/perf_probes/native_probe.py range --byond-bin ~/byond-516.1689/byond/bin --output /fresh/dir
 
 Builds a temporary copy of civ13.dme (the selected map, Gaia by default) with
 the probe .dm appended, compiles it with the pinned compiler, runs it once in

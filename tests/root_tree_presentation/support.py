@@ -15,7 +15,7 @@ def fake_compile(root,provenance,head=HEAD):
     inputs=provenance.validate_stage(root,head)
     (root/'fixture.dmb').write_bytes(b'offline fake compiled content, never executed')
     (root/'fixture.rsc').write_bytes(b'offline fake resources, never executed')
-    log=b'DM compiler version 516.1688\nfixture.dmb - 0 errors, 0 warnings\n'
+    log=b'DM compiler version 516.1689\nfixture.dmb - 0 errors, 0 warnings\n'
     command=[str(root/'dm.exe'),'-max_errors','0',str(root/'fixture.dme')]
     audit=dict(head=head,failed=False,phases=[dict(phase='compile',argv=command,cwd=str(root),accepted=True,
         owned_exit_evidence_complete=True,samples=[dict(total=1,retained=1,sockets=[])],

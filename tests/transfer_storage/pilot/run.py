@@ -9,7 +9,7 @@ saves hold exactly the wood the run started with and that nothing is in flight.
 
 Native execution needs a caller-supplied pinned BYOND directory and rust_g:
 
-    python3 tests/transfer_storage/pilot/run.py --byond-bin ~/byond-516.1688/byond/bin \\
+    python3 tests/transfer_storage/pilot/run.py --byond-bin ~/byond-516.1689/byond/bin \\
         --rust-g librust_g.so --seconds 120
 
 On Windows the repository's rust_g.dll is used when --rust-g is omitted. On
@@ -248,7 +248,7 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--byond-bin', required=True, help='directory with DreamMaker and DreamDaemon (pinned 516.1688)')
+    parser.add_argument('--byond-bin', required=True, help='directory with DreamMaker and DreamDaemon (pinned 516.1689)')
     parser.add_argument('--rust-g', help='rust_g library (Linux: rust-g 7.1.0 librust_g.so)')
     parser.add_argument('--seconds', type=float, default=120, help='how long to ship goods while killing worlds')
     parser.add_argument('--drain-seconds', type=float, default=180)

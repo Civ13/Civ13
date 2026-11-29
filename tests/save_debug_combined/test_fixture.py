@@ -153,7 +153,7 @@ class ControllerContracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'receipt.json'
             row = {'phase': 'reader', 'head': 'a' * 40, 'scope': 'b' * 64,
-                   'byond_version': 516, 'byond_build': 1688, 'port': 0, 'error': None}
+                   'byond_version': 516, 'byond_build': 1689, 'port': 0, 'error': None}
             path.write_text(json.dumps(row))
             self.assertEqual(controller.read_receipt(path, 'reader', row['head'], row['scope']), row)
             with self.assertRaises(ValueError): controller.read_receipt(path, 'writer', row['head'], row['scope'])
@@ -166,9 +166,9 @@ class ControllerContracts(unittest.TestCase):
             with self.assertRaises(ValueError): controller.bounded_bytes(path, 10)
 
     def test_compiler_warning_or_wrong_version_is_never_accepted(self):
-        clean = 'DM compiler version 516.1688\nhuman_subtile.dmb - 0 errors, 0 warnings\n'
+        clean = 'DM compiler version 516.1689\nhuman_subtile.dmb - 0 errors, 0 warnings\n'
         controller.validate_compile(clean)
-        for bad in (clean.replace('1688', '1681'), clean + 'other.dm: warning: issue\n', clean.replace('0 warnings', '1 warnings')):
+        for bad in (clean.replace('1689', '1681'), clean + 'other.dm: warning: issue\n', clean.replace('0 warnings', '1 warnings')):
             with self.subTest(bad=bad), self.assertRaises(ValueError): controller.validate_compile(bad)
 
     def test_owned_child_cleanup_and_monitor_failure_with_fake_process(self):
@@ -223,13 +223,13 @@ class ControllerContracts(unittest.TestCase):
             def fake_owned(command, cwd, role, out, deadline, data_root=None, extra_logs=(), env=None):
                 roles.append(role)
                 if role == 'compile':
-                    (out / 'compile.stdout.log').write_text('DM compiler version 516.1688\nhuman_subtile.dmb - 0 errors, 0 warnings\n')
+                    (out / 'compile.stdout.log').write_text('DM compiler version 516.1689\nhuman_subtile.dmb - 0 errors, 0 warnings\n')
                     (out / 'compile.stderr.log').write_text('')
                 else:
                     self.assertEqual(command[-2:], ['-log', role + '.native.log'])
                     self.assertEqual(command[command.index('-params') + 1], f'phase={role}&tested_commit=' + 'a' * 40 + '&scope=' + 'b' * 64)
                     (cwd / (role + '.native.log')).write_text('')
-                    (cwd / ('debug-fixture-' + role + '.json')).write_text(json.dumps({'phase': role, 'head': 'a' * 40, 'scope': 'b' * 64, 'byond_version': 516, 'byond_build': 1688, 'port': 0, 'error': 'synthetic_failure'}))
+                    (cwd / ('debug-fixture-' + role + '.json')).write_text(json.dumps({'phase': role, 'head': 'a' * 40, 'scope': 'b' * 64, 'byond_version': 516, 'byond_build': 1689, 'port': 0, 'error': 'synthetic_failure'}))
                 return {'role': role, 'exit': 0}
             fake_os = SimpleNamespace(name='posix', scandir=controller.os.scandir)
             runtime = SimpleNamespace(before=mock.Mock())
@@ -248,7 +248,7 @@ class ControllerContracts(unittest.TestCase):
             self.assertIn('runtime identity changed', (output2 / 'failure.json').read_text())
 
     def test_runtime_members_rechecked_before_each_launch_and_drift_refused(self):
-        identity = {'version': '516.1688', 'members': {name: {'sha256': name} for name in ('DreamMaker', 'DreamDaemon', 'libbyond.so', 'libext.so')}}
+        identity = {'version': '516.1689', 'members': {name: {'sha256': name} for name in ('DreamMaker', 'DreamDaemon', 'libbyond.so', 'libext.so')}}
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             verifier = SimpleNamespace(verify_linux=mock.Mock(side_effect=[identity, identity, {**identity, 'version': 'wrong'}]))
@@ -260,7 +260,7 @@ class ControllerContracts(unittest.TestCase):
             self.assertEqual(verifier.verify_linux.call_count, 3)
             self.assertIn('runtime identity changed', (output / 'runtime-identity.json').read_text())
             with self.assertRaises(ValueError):
-                controller.RuntimeIdentity(Path('bin'), Path('archive'), 'scope', output, SimpleNamespace(verify_linux=mock.Mock(return_value={'version': '516.1688', 'members': {}})))
+                controller.RuntimeIdentity(Path('bin'), Path('archive'), 'scope', output, SimpleNamespace(verify_linux=mock.Mock(return_value={'version': '516.1689', 'members': {}})))
 
     def test_loader_environment_replaces_untrusted_inherited_ld_variables(self):
         env = {'PATH': 'safe-path', 'LD_PRELOAD': 'untrusted', 'LD_AUDIT': 'untrusted', 'LD_LIBRARY_PATH': 'old'}

@@ -61,7 +61,7 @@ var/tree_climbing_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/tree_climbing_probe
-	tree_climbing_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	tree_climbing_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	var/obj/structure/wild/tree/live_tree/T = new(locate(8, 8, 1))
 	tree_climbing_probe_assert(tree_climbable(T), "live_tree_climbable")

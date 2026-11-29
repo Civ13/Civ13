@@ -101,7 +101,7 @@ var/global/list/human_scale_geometry_metrics = null
 	text2file(json_encode(observed), "human-scale-entry.json")
 	var/error = null
 	try
-		human_scale_assert(!port && byond_version == 516 && byond_build == 1688, "scale_engine_or_port")
+		human_scale_assert(!port && byond_version == 516 && byond_build == 1689, "scale_engine_or_port")
 		human_scale_assert(world.maxx == 700 && world.maxy == 500 && world.maxz == 1, "scale_world_dimensions")
 		observed["world_turfs"] = world.maxx * world.maxy * world.maxz
 		observed["world_turfs_basis"] = "dimension_product_not_a_restored_turf_scan"

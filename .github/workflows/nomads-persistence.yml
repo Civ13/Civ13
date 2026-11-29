@@ -33,7 +33,7 @@ jobs:
         timeout-minutes: 15
         env:
           BYOND_MAJOR: '516'
-          BYOND_MINOR: '1688'
+          BYOND_MINOR: '1689'
           BYOND_ARCHIVE_SOURCE: repository-release
         run: bash scripts/travis_pre_byond.sh
       - name: Native synthetic profiles, corruption controls and spatial matrix

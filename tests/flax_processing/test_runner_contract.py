@@ -20,14 +20,14 @@ spec.loader.exec_module(runner)
 class FlaxRunnerContracts(unittest.TestCase):
     def test_compiler_accepts_only_exact_current_pin_and_one_clean_banner(self):
         expected = runner.byond_toolchain.load()['version']
-        self.assertEqual(expected, '516.1688')
+        self.assertEqual(expected, '516.1689')
         clean = f'DM compiler version {expected}\nprobe.dmb - 0 errors, 0 warnings\n'
         runner.check_compile(NS(returncode=0, stdout=clean, stderr=''), expected)
-        for text in ('', clean.replace('1688', '1681'), clean.replace('1688', '1689'),
-                     clean.replace('1688', '16880'), clean.replace(expected, expected + ' extra'),
+        for text in ('', clean.replace('1689', '1681'), clean.replace('1689', '1688'),
+                     clean.replace('1689', '16890'), clean.replace(expected, expected + ' extra'),
                      clean + f'DM compiler version {expected}\n',
                      clean.replace('0 warnings', '1 warnings'), clean.replace('0 errors', '1 errors'),
-                     'note: 516.1688\nDM compiler version 516.1681\nprobe.dmb - 0 errors, 0 warnings\n'):
+                     'note: 516.1689\nDM compiler version 516.1681\nprobe.dmb - 0 errors, 0 warnings\n'):
             with self.subTest(text=text), self.assertRaisesRegex(RuntimeError, 'version/result contract rejected'):
                 runner.check_compile(NS(returncode=0, stdout=text, stderr=''), expected)
         with self.assertRaisesRegex(RuntimeError, 'exited nonzero'):
@@ -80,7 +80,7 @@ class FlaxRunnerContracts(unittest.TestCase):
             (root / 'civ13.dme').write_text('#include "code\\world.dm"\n#include "code\\controllers\\mc\\globals.dm"\n#include "code\\game\\mob\\inventory.dm"\n#include "code\\game\\mob\\living\\living.dm"\n#include "code\\game\\mob\\living\\carbon\\human\\human.dm"\n#include "code\\modules\\1713\\flax_processing.dm"\n')
             output = root / 'evidence'
             events, launches = [], []
-            identity = {'version': '516.1688', 'identity_basis': 'injected-offline-test'}
+            identity = {'version': '516.1689', 'identity_basis': 'injected-offline-test'}
 
             def verify(binary, archive):
                 events.append('identity')
@@ -110,7 +110,7 @@ class FlaxRunnerContracts(unittest.TestCase):
                         raise runner.subprocess.TimeoutExpired(command, 180)
                     if defect == 'compile_failure':
                         return NS(returncode=9, stdout='compiler failed', stderr='diagnostic')
-                    version = '516.1681' if defect == 'old_banner' else '516.1688'
+                    version = '516.1681' if defect == 'old_banner' else '516.1689'
                     return NS(returncode=0, stdout=f'DM compiler version {version}\nprobe.dmb - 0 errors, 0 warnings\n', stderr='')
                 events.append('daemon')
                 preflight = json.loads((output / 'staging-daemon.json').read_text())
@@ -178,7 +178,7 @@ class FlaxRunnerContracts(unittest.TestCase):
             else:
                 runner.main()
                 metadata = json.loads((output / 'metadata.json').read_text())
-                self.assertEqual(metadata['expected_byond_version'], '516.1688')
+                self.assertEqual(metadata['expected_byond_version'], '516.1689')
                 self.assertIn('scripts/native_fixture.py', metadata['source_sha256'])
                 if human_entry:
                     self.assertTrue(set(runner.ENTRY_CONTRACTS) <= metadata['source_sha256'].keys())

@@ -681,7 +681,7 @@ class InventoryHoverName(unittest.TestCase):
         direct=(fixture/'run.py').read_text();save=(fixture/'run-weakref-save.py').read_text()
         ast.parse(direct);ast.parse(save)
         version=json.loads((root/'tools/byond/version.json').read_text())['version']
-        self.assertEqual(version,'516.1688')
+        self.assertEqual(version,'516.1689')
         for runner in [direct,save]:
             self.assertIn('los_storage_hover_visible(',runner)
             self.assertIn("'tools/byond/version.json'",runner)

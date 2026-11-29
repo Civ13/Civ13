@@ -23,7 +23,7 @@ FIXTURE = Path(__file__).resolve().parent / "roundtrip"
 
 
 def byond_bin() -> Path:
-    for candidate in (os.environ.get("BYOND_BIN"), str(Path.home() / "byond-516.1688" / "byond" / "bin")):
+    for candidate in (os.environ.get("BYOND_BIN"), str(Path.home() / "byond-516.1689" / "byond" / "bin")):
         if candidate and (Path(candidate) / "DreamDaemon").exists():
             return Path(candidate)
     raise SystemExit("pinned BYOND not found; run bash scripts/cloud_byond_setup.sh")

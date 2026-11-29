@@ -51,7 +51,7 @@ def witness():
             for iteration in range(1,26):
                 def state(index,after=False):
                     moved=kind=='viewer_move' and case['mode']=='fallback' and index==1 and after
-                    return dict(client=index,view='15x15',pan=[0,0],client_engine=[516,1688],scene_active=int(case['mode']=='root'),fallback_reason=None if case['mode']=='root' else 'native foreground or mixed-layer appearance',discovered=case['roots'],identities=[dict(root='root'+str(index),image='image'+str(index)+('new' if moved else ''),published_frame='frame' if case['mode']=='root' else None,native_icon_present=1,in_client_images=1,override=1,plane=1,mouse_opacity=1)])
+                    return dict(client=index,view='15x15',pan=[0,0],client_engine=[516,1689],scene_active=int(case['mode']=='root'),fallback_reason=None if case['mode']=='root' else 'native foreground or mixed-layer appearance',discovered=case['roots'],identities=[dict(root='root'+str(index),image='image'+str(index)+('new' if moved else ''),published_frame='frame' if case['mode']=='root' else None,native_icon_present=1,in_client_images=1,override=1,plane=1,mouse_opacity=1)])
                 before=[state(i) for i in range(1,case['viewers']+1)];after=[state(i,True) for i in range(1,case['viewers']+1)]
                 phases=[]
                 if kind=='viewer_move':
@@ -65,7 +65,7 @@ def witness():
                     row['pending_committed']=deepcopy(before);row['light_notifications']=dict(calls=128,resolved=128,unresolved=0,sum_ms=2,max_ms=.02)
                 modeled_trace(row,case,before,after,phases)
                 rows.append(row)
-    return dict(head='a'*40,binding='run',engine=[516,1688],world=dict(map=[64,64,1],view='15x15',fps=20,tick_lag=.5,icon_size=32,seed=13013),error=None,cleanup=1,events=800,pixels_verified=0,trace_schema=1,trace_events=8,trace_bytes=sum(r['trace_bytes'] for r in rows)),rows
+    return dict(head='a'*40,binding='run',engine=[516,1689],world=dict(map=[64,64,1],view='15x15',fps=20,tick_lag=.5,icon_size=32,seed=13013),error=None,cleanup=1,events=800,pixels_verified=0,trace_schema=1,trace_events=8,trace_bytes=sum(r['trace_bytes'] for r in rows)),rows
 
 class Protocol(unittest.TestCase):
     def test_complete_native_schema_and_limits(self):
@@ -228,7 +228,7 @@ class Preparation(unittest.TestCase):
     def test_wrong_pinned_download_never_reaches_extraction_or_installation(self):
         import io
         with tempfile.TemporaryDirectory() as d,patch.dict(A.os.environ,{'RUNNER_ENVIRONMENT':'github-hosted','RUNNER_OS':'Windows'}):
-            pin=dict(version='516.1688',url='https://www.byond.com/download/build/516/516.1688_byond.exe',bytes=3,sha256='0'*64)
+            pin=dict(version='516.1689',url='https://www.byond.com/download/build/516/516.1689_byond.exe',bytes=3,sha256='0'*64)
             with patch.object(A.urllib.request,'urlopen',return_value=io.BytesIO(b'bad')),patch.object(A.subprocess,'run') as extraction:
                 with self.assertRaises(ValueError):A.acquire(Path(d)/'new',pin)
                 extraction.assert_not_called()
@@ -432,7 +432,7 @@ class DependencyAudit(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):D.admit_source('a'*40,dict(env,**{key:value}),'nt')
 
     def test_official_https_redirects_never_allow_observed_http_endpoint(self):
-        D.https_url('https://www.byond.com/download/build/516/516.1688_byond.exe')
+        D.https_url('https://www.byond.com/download/build/516/516.1689_byond.exe')
         for url in ('http://104.21.51.125:80/','http://www.byond.com/','https://www.byond.com:80/','https://byond.com.evil/','https://user:secret@www.byond.com/'):
             with self.subTest(url=url),self.assertRaises(ValueError):D.https_url(url)
         with self.assertRaises(ValueError):D.OfficialRedirect().redirect_request(None,None,302,'',{},'http://104.21.51.125:80/')

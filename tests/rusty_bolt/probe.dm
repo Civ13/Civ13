@@ -63,7 +63,7 @@ var/rusty_bolt_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/rusty_bolt_probe
-	rusty_bolt_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	rusty_bolt_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	rusty_bolt_probe_assert(rusty_bolt_clarity(1) == 64 && rusty_bolt_clarity(6) == 34 && rusty_bolt_clarity(10) == 30, "clarity_falls_with_distance")
 

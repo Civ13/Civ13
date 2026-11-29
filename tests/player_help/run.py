@@ -443,7 +443,7 @@ def compiler_succeeded(result, expected_version):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--byond-bin', type=Path, required=True)
-    parser.add_argument('--expected-byond-version', choices=('516.1681', '516.1688'), default='516.1688')
+    parser.add_argument('--expected-byond-version', choices=('516.1681', '516.1689'), default='516.1689')
     parser.add_argument('--output', type=Path, help='Retain isolated sources, logs and hashes in a new directory')
     parser.add_argument('--prepare-only', action='store_true', help='Write the exact isolated fixture without launching any process; requires --output')
     parser.add_argument('--negative-control', choices=['escaping', 'heartbeat', 'identity', 'player-context', 'inventory-budget', 'rate-limit', 'window-first', 'disconnect', 'conversation-generation', 'conversation-action'])

@@ -1129,7 +1129,7 @@ class ShardGroupTests(unittest.TestCase):
         group = self.write_group()
         shard_group.setup(group, self.machine)
         host = self.host(group, 'gaia')
-        died = 'DM compiler version 516.1688\nloading region.dme\nloading interface/skin.dmf'
+        died = 'DM compiler version 516.1689\nloading region.dme\nloading interface/skin.dmf'
         run = self.machine.run
         outputs = [died]
         def run_once_dead(argv, cwd=None, timeout=1800, low_priority=False):

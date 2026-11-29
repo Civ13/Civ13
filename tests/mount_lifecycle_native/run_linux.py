@@ -72,7 +72,7 @@ def gate(prepared, output, head, manifest_sha, until):
     require(common.digest(path) == manifest_sha, 'Reviewed prepared manifest changed')
     manifest = json.loads(path.read_text())
     require(manifest['head'] == head and manifest['fixture'] == 'mount_lifecycle'
-            and manifest['target_engine'] == '516.1688' and set(manifest['variants']) == set(prepare.VARIANTS)
+            and manifest['target_engine'] == '516.1689' and set(manifest['variants']) == set(prepare.VARIANTS)
             and manifest.get('mount_manifest_schema') == 2 and manifest.get('sequence') == list(prepare.VARIANTS),
             'Wrong source/fixture/variant set')
     return manifest
@@ -194,7 +194,7 @@ def run(prepared, output, byond, archive, head, manifest_sha, until):
     toolchain = Path(os.environ['RUNNER_TEMP']).resolve(strict=True)/'mount-toolchain'
     require(byond == toolchain/'byond/bin' and archive == toolchain/'pinned.zip',
             'Dedicated private pinned CI engine paths required')
-    require(os.environ.get('BYOND_MAJOR') == '516' and os.environ.get('BYOND_MINOR') == '1688', 'CI engine pin mismatch')
+    require(os.environ.get('BYOND_MAJOR') == '516' and os.environ.get('BYOND_MINOR') == '1689', 'CI engine pin mismatch')
     verify_inputs(prepared, manifest)
     require(shutil.disk_usage(output.parent).free >= 6*1024**3, 'Insufficient private evidence disk budget')
     runtime = linux.current_runtime(byond, archive)  # Archive/install hash verifier, no launch.

@@ -60,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=['immortal-caesar'])
-    parser.add_argument('--expected-byond-version', default='516.1688')
+    parser.add_argument('--expected-byond-version', default='516.1689')
     parser.add_argument('--timeout', type=int, default=180)
     args = parser.parse_args()
     root = HERE.parents[1]

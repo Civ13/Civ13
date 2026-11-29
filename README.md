@@ -17,7 +17,7 @@ survival worlds as well as round-based combat (TDM) maps and game modes.
 
 ## Playing
 
-You need Windows (or a Windows VM) and BYOND **516.1688**, the version pinned in
+You need Windows (or a Windows VM) and BYOND **516.1689**, the version pinned in
 [`tools/byond/version.json`](tools/byond/version.json).
 
 ### With the Civ13 launcher (recommended)
@@ -36,7 +36,7 @@ Launcher details: [tools/opendream-client/native/README.md](tools/opendream-clie
 
 ### With plain BYOND
 
-1. Install BYOND 516.1688 from https://www.byond.com/download/ and register at
+1. Install BYOND 516.1689 from https://www.byond.com/download/ and register at
    https://secure.byond.com/Join.
 2. Open BYOND, log in and search the hub for **Civilization 13**, or connect
    directly to `byond://play.valzargaming.com:1714` (Gaia, the Nomads mainland).
@@ -97,7 +97,7 @@ are retired; do not use them.
 
 ## Building and testing
 
-1. Install the pinned compiler. On Windows install BYOND 516.1688; on Linux or a
+1. Install the pinned compiler. On Windows install BYOND 516.1689; on Linux or a
    cloud session run `bash scripts/cloud_byond_setup.sh`.
 2. Compile: `compile.bat` or `dm.exe civ13.dme` on Windows,
    `DreamMaker -max_errors 0 civ13.dme` on Linux.
