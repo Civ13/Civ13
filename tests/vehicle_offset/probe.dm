@@ -1,5 +1,7 @@
 // Full-source probe: vehicle offsets (code/modules/craft/vehicle_offset.dm).
-// A crate, a bicycle with a rider, a frame car and a carriage are moved by
+// A crate, a bicycle with a rider, a frame car, a carriage, a frame ship and a
+// light plane (taxiing, taking off from a runway on z1 into open air on z2,
+// flying and holding at the edge of the world) are moved by
 // pixels: the pixel position advances by the speed on every pulse, across
 // tile crossings, in all four ways; walls stop the body flush with the tile;
 // everything carried keeps the same offset; snap() drops the offset without
@@ -8,9 +10,9 @@
 /world
 	hub = ""
 	visibility = 0
-	maxx = 40
+	maxx = 60
 	maxy = 40
-	maxz = 1
+	maxz = 2
 	fps = 25
 	turf = /turf/floor/plating/vehicle_offset_probe
 	area = /area
@@ -684,6 +686,128 @@ var/list/vehicle_offset_probe_receipt = list()
 			break
 	vehicle_offset_probe_assert(!S.moving && !east_bow.step_x && east_bow.x == shore - 1 && !sailor.step_x, "ship_stops_flush_at_the_shore ([east_bow.x],[east_bow.step_x],[shore])")
 	S.movement_processes = 0
+
+	// Aircraft (vehicle_offset_air.dm): a light plane taxis by pixels at her
+	// own pace, takes off from a runway square on her tiles, flies by pixels on
+	// the open-air level and holds her course square at the edge of the world.
+	for (var/x = 41 to 60)
+		for (var/y = 1 to 40)
+			new /turf/sky/building(locate(x, y, 2))
+	for (var/x = 44 to 47)
+		for (var/y = 1 to 39)
+			new /obj/covers/roads/modern/runway(locate(x, y, 1))
+	var/obj/structure/vehicleparts/axis/aircraft/P = build_light_plane(locate(44, 34, 1))
+	vehicle_offset_probe_assert(istype(P) && P.dir == SOUTH && P.offset_drive, "air_plane_built ([P ? P.dir : 0])")
+	var/obj/structure/engine/internal/PE = P.engine
+	PE.fueltank.reagents.add_reagent(PE.fuels[1], 100, safety = TRUE)
+	PE.on = TRUE
+	var/list/plane_frames = P.frames()
+	var/obj/structure/vehicleparts/frame/nose = plane_frames[1]
+	for (var/obj/structure/vehicleparts/frame/F in plane_frames)
+		if (F.y < nose.y)
+			nose = F
+	var/obj/structure/vehicleparts/frame/seat_frame = plane_frames[1]
+	for (var/obj/structure/vehicleparts/frame/F in plane_frames)
+		if (F.y > seat_frame.y)
+			seat_frame = F
+	var/mob/living/human/vehicle_offset_probe_rider/flyer = new(get_turf(seat_frame))
+	P.moving = TRUE
+	P.currentspeed = 1
+	P.vehicle_m_delay = P.get_speed()
+	vehicle_offset_probe_assert(P.vehicle_offset_drives() && P.vehicle_offset_tile_time() == P.aircraft_step_delay(), "air_taxi_drives_at_her_pace ([P.vehicle_offset_drives()] [isturf(P.loc)] [P.transforming_vehicle] [P.tow_out] [P.tow_in] [P.vehicle_offset_tile_time()] [P.aircraft_step_delay()])")
+	var/taxi_from = vehicle_offset_probe_px(nose)[2]
+	var/taxi_expected = 0
+	for (var/i = 1 to 30)
+		taxi_expected += vehicle_offset_speed(P.aircraft_step_delay())
+		P.movement_processes = 0
+		P.movementloop()
+		var/same = TRUE
+		for (var/obj/structure/vehicleparts/frame/F in plane_frames)
+			if (F.step_y != nose.step_y || F.step_x)
+				same = FALSE
+		vehicle_offset_probe_assert(same && P.movement_processes == 1 && flyer.step_y == nose.step_y && (flyer in P.offset_mover.carried), "air_taxi_[i]_together")
+		vehicle_offset_probe_assert(vehicle_offset_probe_centred(nose), "air_taxi_[i]_filed")
+	var/taxied = taxi_from - vehicle_offset_probe_px(nose)[2]
+	vehicle_offset_probe_assert(taxied > 32 && abs(taxied - taxi_expected) <= 1.5 && !P.airborne(), "air_taxis_by_pixels ([taxied] of [taxi_expected])")
+	vehicle_offset_probe_assert(P.offset_mover.crossings >= 1 && !P.runway_roll, "air_slow_taxi_builds_no_roll ([P.offset_mover.crossings], [P.runway_roll])")
+	vehicle_offset_probe_receipt["plane_taxi_px_in_30_ticks"] = taxied
+	// Full throttle down the runway: each tile step counts towards her roll,
+	// and the lift-off squares her on her tiles one level up.
+	P.currentspeed = P.speeds
+	P.vehicle_m_delay = P.get_speed()
+	var/rolled_ticks = 0
+	var/max_roll = 0
+	for (var/i = 1 to 600)
+		P.movement_processes = 0
+		P.movementloop()
+		rolled_ticks = i
+		max_roll = max(max_roll, P.runway_roll)
+		if (P.airborne())
+			break
+	var/up_square = TRUE
+	for (var/obj/structure/vehicleparts/frame/F in plane_frames)
+		if (F.step_x || F.step_y || F.z != 2)
+			up_square = FALSE
+	vehicle_offset_probe_assert(P.airborne() && max_roll >= P.takeoff_roll - 1, "air_takes_off_after_her_roll ([rolled_ticks] ticks, roll [max_roll] of [P.takeoff_roll])")
+	vehicle_offset_probe_assert(up_square && flyer.z == 2 && !flyer.step_y && !P.offset_mover.carried.len, "air_lift_off_squares_her ([nose.step_y], [flyer.z])")
+	// In the air she flies by pixels at her flight pace, crew aboard.
+	var/fly_from = vehicle_offset_probe_px(nose)[2]
+	var/fly_expected = 0
+	for (var/i = 1 to 20)
+		fly_expected += vehicle_offset_speed(P.aircraft_step_delay())
+		P.movement_processes = 0
+		P.movementloop()
+		var/same = TRUE
+		for (var/obj/structure/vehicleparts/frame/F in plane_frames)
+			if (F.step_y != nose.step_y || F.step_x)
+				same = FALSE
+		vehicle_offset_probe_assert(same && P.airborne() && flyer.step_y == nose.step_y && (flyer in P.offset_mover.carried), "air_flight_[i]_together")
+	var/flown = fly_from - vehicle_offset_probe_px(nose)[2]
+	vehicle_offset_probe_assert(flown > 32 && abs(flown - fly_expected) <= 2 && flyer.z == 2, "air_flies_by_pixels ([flown] of [fly_expected])")
+	vehicle_offset_probe_receipt["plane_flight_px_in_20_ticks"] = flown
+	// At the edge of the world the step is refused: she holds course, square, still flying.
+	var/held_delay = 0
+	for (var/i = 1 to 600)
+		if (P.edge_blocked)
+			break
+		P.movement_processes = 0
+		P.movementloop()
+	if (P.edge_blocked)
+		P.movement_processes = 0
+		held_delay = P.vehicle_offset_tick()
+	vehicle_offset_probe_assert(P.edge_blocked && P.moving && P.airborne() && nose.y == 1 && !nose.step_y && held_delay == P.aircraft_step_delay(), "air_edge_holds_course_square ([nose.y],[nose.step_y],[held_delay])")
+	P.movement_processes = 0
+	P.moving = FALSE
+
+	// A pedal airship aloft pedals along by pixels; sinking to the ground squares it first.
+	var/obj/structure/vehicle/bicycle/airship/blimp = new(locate(52, 10, 2))
+	var/mob/living/human/vehicle_offset_probe_rider/aeronaut = new(locate(52, 10, 2))
+	vehicle_offset_probe_seat(blimp, aeronaut)
+	blimp.set_aloft(TRUE)
+	aeronaut.dir = EAST
+	vehicle_offset_probe_assert(blimp.offset_drive && blimp.rider_ready() && blimp.vehicle_offset_drives(), "airship_pedals_by_pixels_when_near")
+	blimp.moving = TRUE
+	blimp.movement_processes = 1
+	var/list/blimp_start = vehicle_offset_probe_px(blimp)
+	var/blimp_offset_seen = FALSE
+	for (var/i = 1 to 20)
+		blimp.movementloop()
+		if (blimp.pedal_timer)
+			deltimer(blimp.pedal_timer)
+			blimp.pedal_timer = null
+		if (blimp.step_x)
+			blimp_offset_seen = TRUE
+		vehicle_offset_probe_assert(aeronaut.loc == blimp.loc && aeronaut.step_x == blimp.step_x && blimp.z == 2, "airship_tick_[i]_rider_seated")
+	var/blimp_pedalled = vehicle_offset_probe_px(blimp)[1] - blimp_start[1]
+	vehicle_offset_probe_assert(blimp.moving && blimp_offset_seen && blimp_pedalled > 0, "airship_pedals_aloft_by_pixels ([blimp_pedalled],[blimp.x],[blimp.step_x])")
+	vehicle_offset_probe_receipt["airship_px_in_20_ticks"] = blimp_pedalled
+	blimp.stopmovementloop()
+	if (!blimp.step_x)
+		blimp.offset_mover.ox = 7
+		blimp.offset_mover.draw()
+	blimp.float_to(locate(blimp.x, blimp.y, 1))
+	vehicle_offset_probe_assert(blimp.z == 1 && !blimp.step_x && !aeronaut.step_x && aeronaut.loc == blimp.loc, "airship_sinks_square")
+	blimp.set_aloft(FALSE)
 
 	// A hull-sized load: 1000 things on one offset, for the ship and train budget.
 	var/datum/vehicle_offset/H = new(null)

@@ -67,7 +67,10 @@ class VehicleOffsetSources(unittest.TestCase):
     def test_half_tile_wrap(self):
         advance = proc(CORE, '/datum/vehicle_offset/proc/advance(')
         self.assertIn('next >= VEHICLE_OFFSET_HALF || next < -VEHICLE_OFFSET_HALF', advance)
-        self.assertIn('if (commit(way))', advance)
+        self.assertIn('var/stepped = commit(way)', advance)
+        # A check or tile step that squared the vehicle (a crash, a change of level) ends the pulse.
+        self.assertEqual(advance.count('if (snaps != serial)'), 2)
+        self.assertIn('snaps++', proc(CORE, '/datum/vehicle_offset/proc/snap('))
         self.assertIn('if (!can_cover(way))', advance)
 
     def test_wheelchair_transfer_counts_as_carried_for_floor_footsteps(self):
@@ -177,8 +180,10 @@ class VehicleOffsetSources(unittest.TestCase):
 
     def test_bicycles_and_rafts_roll_by_pixels(self):
         self.assertIn('/obj/structure/vehicle/bicycle\n\toffset_drive = TRUE', RIDE)
-        # Pedal airships fly; aircraft are a later phase.
-        self.assertIn('/obj/structure/vehicle/bicycle/airship\n\toffset_drive = FALSE', RIDE)
+        # Pedal airships pedal by pixels aloft; rising and sinking square them first.
+        self.assertIn('/obj/structure/vehicle/bicycle/airship\n\toffset_drive = TRUE', RIDE)
+        airship = (ROOT / 'code/game/objects/structures/pedal_airship.dm').read_text(encoding='utf-8')
+        self.assertIn('vehicle_offset_release()', proc(airship, '/obj/structure/vehicle/bicycle/airship/proc/float_to('))
         bike = proc(RIDE, '/obj/structure/vehicle/bicycle/movementloop(')
         self.assertIn('return ..()', bike)
         self.assertIn('pedal_next_move = world.time', bike)
@@ -204,8 +209,8 @@ class VehicleOffsetSources(unittest.TestCase):
         loop = proc(FRAME, '/obj/structure/vehicleparts/axis/movementloop(')
         self.assertIn('return ..()', loop)
         self.assertIn('if (!vehicle_offset_drives())', loop)
-        # Aircraft and the axes of one-object vehicles stay on whole tiles; frame ships sail by pixels.
-        for kind in ('aircraft', 'boat', 'bike', 'carriage'):
+        # The axes of one-object vehicles stay on whole tiles; frame ships and aircraft move by pixels.
+        for kind in ('boat', 'bike', 'carriage'):
             self.assertIn('/obj/structure/vehicleparts/axis/%s\n\toffset_drive = FALSE' % kind, FRAME)
         drives = proc(FRAME, '/obj/structure/vehicleparts/axis/proc/vehicle_offset_drives(')
         for guard in ('persistence_save_in_progress', 'tow_out', 'tow_in', 'vehicle_offset_has_trailer()'):
@@ -219,6 +224,28 @@ class VehicleOffsetSources(unittest.TestCase):
             self.assertIn('key == "%s"' % key, FRAME)
         self.assertIn('F.axis.offset_coast > 0', proc(RIDE, '/mob/living/human/proc/carried_by_vehicle('))
         for label in ('frame_car_rolls_by_pixels', 'frame_car_coasts_square', 'frame_car_turn_squares_first', 'frame_car_stops_flush_before_a_wall', 'frame_car_unwatched_tile_steps'):
+            self.assertIn(label, PROBE)
+
+    def test_aircraft_move_by_pixels(self):
+        air = (ROOT / 'code/modules/craft/vehicle_offset_air.dm').read_text(encoding='utf-8')
+        loop = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft.dm').read_text(encoding='utf-8')
+        self.assertLess(DME.index('vehicle_offset_frame.dm'), DME.index('vehicle_offset_air.dm'))
+        self.assertIn('/obj/structure/vehicleparts/axis/aircraft\n\toffset_drive = TRUE', air)
+        self.assertNotIn('/obj/structure/vehicleparts/axis/aircraft\n\toffset_drive = FALSE', FRAME)
+        self.assertIn('if (aircraft_offset_movementloop())', proc(loop, '/obj/structure/vehicleparts/axis/aircraft/movementloop('))
+        # Altitude stays on whole tiles: every change of level squares her first.
+        shift = proc(loop, '/obj/structure/vehicleparts/axis/aircraft/proc/aircraft_shift(')
+        self.assertLess(shift.index('vehicle_offset_square()'), shift.index('shift_vehicle_level('))
+        self.assertIn('vehicle_offset_settle()', proc(FRAME, '/obj/structure/vehicleparts/axis/proc/vehicle_offset_square('))
+        # Her own pace, her own per-tile follow-up, and a refused step aloft holds course.
+        self.assertIn('return aircraft_step_delay()', proc(air, '/obj/structure/vehicleparts/axis/aircraft/vehicle_offset_tile_time('))
+        self.assertIn('after_aircraft_move()', proc(air, '/obj/structure/vehicleparts/axis/aircraft/vehicle_offset_stepped('))
+        blocked = proc(air, '/obj/structure/vehicleparts/axis/aircraft/vehicle_offset_blocked(')
+        self.assertIn('if (airborne() && moving)\n\t\treturn aircraft_step_delay()', blocked)
+        self.assertIn('vehicle_offset_speed(vehicle_offset_tile_time())', proc(FRAME, '/obj/structure/vehicleparts/axis/proc/vehicle_offset_tick('))
+        self.assertIn('istype(loc, /obj/structure/vehicleparts/frame)', proc(FRAME, '/obj/structure/vehicleparts/axis/proc/vehicle_offset_drives('))
+        self.assertNotIn('spawn(', air)
+        for label in ('air_taxis_by_pixels', 'air_takes_off_after_her_roll', 'air_lift_off_squares_her', 'air_flies_by_pixels', 'air_edge_holds_course_square', 'airship_pedals_aloft_by_pixels', 'airship_sinks_square'):
             self.assertIn(label, PROBE)
 
     def test_frame_ships_sail_by_pixels(self):

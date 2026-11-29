@@ -4,8 +4,9 @@ Vehicles are moving to pixel positions the way free-moving players do. The
 plan is in five phases. The shared core is `code/modules/craft/vehicle_offset.dm`
 (Phase 0); motorcycles, boats, bicycles and rafts drive with it
 (`vehicle_offset_ride.dm`, Phase 1), and so do carriages, player-built
-hulls under way (`vehicle_offset_hull.dm`) and frame vehicles
-(`vehicle_offset_frame.dm`, Phase 2).
+hulls under way (`vehicle_offset_hull.dm`), frame vehicles
+(`vehicle_offset_frame.dm`, Phase 2), aircraft and pedal airships
+(`vehicle_offset_air.dm`, Phase 3).
 
 ## How it works
 
@@ -50,7 +51,8 @@ hulls under way (`vehicle_offset_hull.dm`) and frame vehicles
   bicycle's `do_move()` still runs once per tile (when the offset passes half a
   tile), so stamina, load, ground and hills are paid and set the pace exactly
   as before. Braking or stopping pedalling stops it where it is. Pedal
-  airships fly and stay on whole tiles until the aircraft phase.
+  airships pedal along by pixels aloft the same way; rising and sinking
+  (`float_to()`) square them on their tile first.
 - Rafts and dugout canoes are paddled by key: while the driver holds a
   direction key for the way they face, the raft moves by pixels that way
   (`offset_paddling`); let go and it drifts to a stop within about half a
@@ -72,7 +74,7 @@ hulls under way (`vehicle_offset_hull.dm`) and frame vehicles
 
 - `/obj/structure/vehicleparts/axis/movementloop()` is overridden in
   `vehicle_offset_frame.dm`; `axis.dm` keeps the tile loop and is called
-  through `..()` whenever pixels are off. Aircraft, the axes of one-object
+  through `..()` whenever pixels are off. The axes of one-object
   boats (`offset_drive = FALSE`), towing rigs (`tow_out`, `tow_in`) and
   vehicles with a cargo trailer hitched stay on whole tiles.
 - While a player is within 12 tiles plus its `maxdist`, and no save is
@@ -91,6 +93,31 @@ hulls under way (`vehicle_offset_hull.dm`) and frame vehicles
   nobody carried. With the engine cut while coasting it stops square at the
   next tile edge. A turn (`do_matrix()`) squares it first and swings round on
   whole tiles.
+
+## Aircraft (Phase 3)
+
+`vehicle_offset_air.dm` taxis and flies planes and helicopters by pixels.
+`aircraft.dm`'s `movementloop()` asks `aircraft_offset_movementloop()` first
+and keeps its tile loop for when nobody is near. The controls sit inside a
+frame, so `vehicle_offset_drives()` accepts an axis filed in one.
+
+- The pace is the tile loop's: `vehicle_offset_tile_time()` is
+  `aircraft_step_delay()` (taxi, low flight and cruise, load included).
+- Starting to overlap the tiles ahead runs `do_vehicle_check()` once: on the
+  ground the deck's crash barrier and the car checks, aloft the edge of the
+  world, what she flies into and the hills in low flight. On the ground a
+  broken landing gear stops her first (`vehicle_offset_tile_ahead()`).
+- After each tile step `vehicle_offset_stepped()` weighs her and runs
+  `after_aircraft_move()`: the takeoff roll, altitude, shadows and ground view,
+  as after a tile loop step.
+- Altitude stays on whole tiles. `aircraft_shift()` squares her before every
+  change of level (lift-off, landing, crashes, set-downs). A level change
+  made inside a pulse ends that pulse square (`snaps` in the core: a
+  `can_cover()` or `commit()` that called `snap()` stops `advance()`).
+- Aloft, a refused step holds her course square on her tiles and tries again
+  at her pace (`vehicle_offset_blocked()`), as the tile loop does; the stall
+  watch brings her down if it lasts. On the ground a refusal stops her and
+  stands down a lined-up takeoff.
 
 ## Frame ships
 
@@ -157,8 +184,10 @@ listed there too.
 ## Cost (native probe, BYOND 516.1688, cloud container)
 
 `python3 tests/vehicle_offset/run.py --byond-bin <BYOND bin>` drives a crate,
-a motorcycle with a rider, a 2x3 frame car with a passenger and a carriage, and
-times the pixel writes of a pulse:
+a motorcycle with a rider, a 2x3 frame car with a passenger, a carriage, a
+frame ship, a light plane (taxi, runway takeoff into open air on z2, flight,
+holding at the edge of the world) and a pedal airship, and times the pixel
+writes of a pulse:
 
 | Load | Things carried | ms per pulse |
 | --- | --- | --- |

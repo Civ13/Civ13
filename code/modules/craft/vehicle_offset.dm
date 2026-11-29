@@ -72,6 +72,7 @@ var/global/list/vehicle_offset_riders = list()
 	var/blocked_dir = 0            // The direction the last pulse was stopped in, or 0.
 	var/pulses = 0
 	var/crossings = 0
+	var/snaps = 0                  // Counts snap(): a check or step that squared the vehicle ends the pulse.
 	var/watch_checked = -1000
 	var/watch_cached = FALSE
 	var/write_changed_steps_only = FALSE
@@ -155,6 +156,7 @@ var/global/list/vehicle_offset_riders = list()
 /datum/vehicle_offset/proc/snap()
 	var/list/walkers = walks_in_step()
 	settle()
+	snaps++
 	speed_x = 0
 	speed_y = 0
 	rest_x = 0
@@ -232,15 +234,24 @@ var/global/list/vehicle_offset_riders = list()
 		var/now = horizontal ? ox : oy
 		var/next = now + part
 		var/way = horizontal ? (part > 0 ? EAST : WEST) : (part > 0 ? NORTH : SOUTH)
+		var/serial = snaps
 		// Starting to overlap the next tile: it has to be open.
 		if ((now <= 0 && next > 0) || (now >= 0 && next < 0))
 			if (!can_cover(way))
 				next = 0
 				blocked_dir = way
 				d = 0
+			// Its checks squared it (a crash, a change of level): the pulse ends square.
+			if (snaps != serial)
+				return
 		// Past half a tile: the vehicle's own tile step, then wrap back by a tile.
 		if (next >= VEHICLE_OFFSET_HALF || next < -VEHICLE_OFFSET_HALF)
-			if (commit(way))
+			var/stepped = commit(way)
+			if (snaps != serial)
+				if (stepped)
+					crossings++
+				return
+			if (stepped)
 				crossings++
 				next += (next > 0) ? -VEHICLE_OFFSET_TILE : VEHICLE_OFFSET_TILE
 			else
@@ -334,8 +345,9 @@ var/global/list/vehicle_offset_riders = list()
 	var/whole_y = round(total_y)
 	rest_x = total_x - whole_x
 	rest_y = total_y - whole_y
+	var/serial = snaps
 	var/moved_x = whole_x ? advance(whole_x, TRUE) : 0
-	var/moved_y = whole_y ? advance(whole_y, FALSE) : 0
+	var/moved_y = (whole_y && snaps == serial) ? advance(whole_y, FALSE) : 0
 	if (blocked_dir & (EAST|WEST))
 		speed_x = 0
 		rest_x = 0
