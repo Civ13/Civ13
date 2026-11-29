@@ -20,7 +20,7 @@ HAZARDS = Path(__file__).with_name('hazards.json')
 BIOMES = {'temperate': 'temperate', 'taiga': 'taiga', 'tundra': 'tundra', 'semiarid': 'semi-arid',
           'desert': 'desert', 'savanna': 'savanna', 'jungle': 'jungle', 'sea': 'coastal'}
 # Ground letters as ecology_default_species() binds them to the ECO_* classes.
-GROUNDS = {'G': 'grass', 'D': 'dirt', 'S': 'snow', 'B': 'beaches', 'A': 'desert sand', 'W': 'shallow fresh water'}
+GROUNDS = {'G': 'grass', 'D': 'dirt', 'S': 'snow', 'P': 'winter grass', 'B': 'beaches', 'A': 'desert sand', 'W': 'shallow fresh water'}
 ZONES = {'SEA_ZONE_SHELF': 1, 'SEA_ZONE_OPEN': 2, 'SEA_ZONE_DEEP': 3, 'SEA_ZONE_ABYSS': 4}
 ZONE_NAMES = {1: 'the shallow shelf', 2: 'open water', 3: 'deep water', 4: 'the abyss'}
 ZONE_ALONE = {1: 'over the shallow shelf', 2: 'in open water', 3: 'in deep water', 4: 'in the abyss'}
