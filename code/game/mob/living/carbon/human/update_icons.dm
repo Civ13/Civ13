@@ -1097,9 +1097,6 @@ var/global/list/human_face_icon_cache = list()
 /mob/living/human/update_inv_wear_suit(var/update_icons=1)
 	if (!update_icons)
 		queue_overlay_redraw()
-	var/image/base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_top")
-	var/image/secondary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_dec")
-	var/image/tertiary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_lines")
 	update_surgery(0)
 	if ( wear_suit && istype(wear_suit, /obj/item/) )
 
@@ -1121,11 +1118,11 @@ var/global/list/human_face_icon_cache = list()
 			standing.overlays += tailored_suit.worn_design_layers()
 		else if (istype(wear_suit, /obj/item/clothing/suit/storage/jacket/customcolonialcoat))
 			var/obj/item/clothing/suit/storage/jacket/customcolonialcoat/CU = wear_suit
-			base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_top")
+			var/image/base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_top")
 			base.color = CU.topcolor
-			secondary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_dec")
+			var/image/secondary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_dec")
 			secondary.color = CU.deccolor
-			tertiary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_lines")
+			var/image/tertiary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonialcoat_lines")
 			tertiary.color = CU.linescolor
 			standing.overlays += base
 			standing.overlays += secondary
@@ -1133,11 +1130,11 @@ var/global/list/human_face_icon_cache = list()
 
 		else if (istype(wear_suit, /obj/item/clothing/suit/storage/jacket/customcolonial))
 			var/obj/item/clothing/suit/storage/jacket/customcolonial/CU = wear_suit
-			base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonial_jacket")
+			var/image/base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonial_jacket")
 			base.color = CU.jacketcolor
-			secondary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonial_cross")
+			var/image/secondary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonial_cross")
 			secondary.color = CU.crosscolor
-			tertiary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonial_plain")
+			var/image/tertiary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customcolonial_plain")
 			standing.overlays += base
 			standing.overlays += secondary
 			standing.overlays += tertiary
@@ -1145,15 +1142,15 @@ var/global/list/human_face_icon_cache = list()
 		else if (istype(wear_suit, /obj/item/clothing/suit/storage/jacket/customtracksuit))
 			var/obj/item/clothing/suit/storage/jacket/customtracksuit/CS = wear_suit
 			if (!CS.uncolored)
-				base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customtracksuit_base")
+				var/image/base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customtracksuit_base")
 				base.color = CS.basecolor
-				secondary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customtracksuit_lines")
+				var/image/secondary = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "customtracksuit_lines")
 				secondary.color = CS.linescolor
 				standing.overlays += base
 				standing.overlays += secondary
 		else if (istype(wear_suit, /obj/item/clothing/suit/storage/jacket/wizard))
 			var/obj/item/clothing/suit/storage/jacket/wizard/WZ = wear_suit
-			base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "magic_boy_robe_decoration")
+			var/image/base = image("icon" = 'icons/mob/suit.dmi', "icon_state" = "magic_boy_robe_decoration")
 			base.color = WZ.house_colors
 			standing.overlays += base
 		if (wear_suit.blood_DNA)
