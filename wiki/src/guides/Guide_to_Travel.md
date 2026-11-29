@@ -48,6 +48,8 @@ Where one land carries on into the next, you can simply walk across. There is no
 
 You come out three tiles inside the facing edge of the other land, about as far along it as you were, always on dry ground. Everything else works as for [walking between North and South America](../maps/The_Americas.md#walking-between-north-and-south-america): you take what you wear and carry, a mount, one led animal, a hand cart, a bicycle or a carriage, your wounds come with you, and the other land must be running or asleep.
 
+A whole train can drive across the same borders on a railway that reaches the edge on both sides (see [Driving into a neighbouring land](Guide_to_Trains.md#driving-into-a-neighbouring-land)).
+
 Seas are not walked: Gaia, Greenland and Antarctica, and the crossing between Asia and North America, are reached by ship or plane.
 
 ## Seeing the other lands
