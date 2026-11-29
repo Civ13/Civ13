@@ -216,7 +216,7 @@
 
 // She cannot go on: all stop, and why.
 /datum/craft/proc/sail_refused()
-	var/obj/structure/hull_tiller/chart_helm = sea_chart_boundary()
+	var/obj/structure/hull_tiller/chart_helm = last_refusal == "the edge of the world" ? sea_chart_boundary() : null
 	if (chart_helm)
 		var/tile_time = chart_helm.voyage_tile_time()
 		set_speed(VESSEL_SPEED_STOP)
