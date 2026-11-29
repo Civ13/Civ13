@@ -2015,9 +2015,11 @@ class PlayerHelpTests(unittest.TestCase):
         return lock
 
     def test_config_validation(self):
-        self.assertEqual(['gaia', 'deep'], self.load()['player_help']['regions'])
-        for bad in ({'regions': ['gaia']}, {'config': ''}, {'config': 'x', 'regions': ['moon']},
-                    {'config': 'x', 'regions': ['gaia', 'gaia']}, {'config': 'x', 'regions': []}, 'help.json'):
+        self.assertNotIn('regions', self.load()['player_help'])
+        # An older "regions" list is dropped: every region gets help now.
+        self.group['player_help']['regions'] = ['gaia']
+        self.assertNotIn('regions', self.load()['player_help'])
+        for bad in ({'regions': ['gaia']}, {'config': ''}, 'help.json'):
             self.group['player_help'] = bad
             with self.assertRaisesRegex(ValueError, 'player_help'):
                 self.load()
@@ -2050,8 +2052,8 @@ class PlayerHelpTests(unittest.TestCase):
         lock = self.shared_lock(group, 7001)
         self.lock('gaia', 7001)
         self.assertEqual({}, shard_group.supervise(group, start))
-        status = shard_group.help_status(group)
-        self.assertEqual(str(log), status['regions']['gaia']['log'])
+        status = shard_group.help_status(group)['service']
+        self.assertEqual((True, 7001, str(log), 2), (status['running'], status['pid'], status['log'], status['regions']))
         self.assertEqual(1, len(workers))
         self.alive.remove(7001)
         self.assertEqual({'player_help': ['gaia', 'deep']}, shard_group.supervise(group, start))
@@ -2073,32 +2075,42 @@ class PlayerHelpTests(unittest.TestCase):
         self.assertEqual(['deep'], started['player_help'])
         self.assertEqual('99', (old / 'pid').read_text())
 
-    def test_stop_one_shared_region_never_kills_worker_or_removes_other_lock(self):
+    def test_restart_waits_for_the_shared_service_then_starts_it_again(self):
+        group = self.load()
+        self.alive.add(100)
+        host_lock = self.shared_lock(group, 100)
+        gaia = self.lock('gaia', 100)
+        (shard_group.help_dir(group) / 'gaia.off').write_text('stopped on request\n')
+        def sleep(seconds):
+            for lock in (gaia, host_lock):
+                if lock.exists():
+                    (lock / 'pid').unlink()
+                    lock.rmdir()
+        no_kill = mock.Mock(side_effect=AssertionError('must not kill the shared process'))
+        started = []
+        def start(argv, cwd, log):
+            started.append(argv)
+            self.alive.add(200)
+            return 200
+        result = shard_group.help_restart(group, start,
+                                          timeout=5, sleep=sleep, clock=lambda: 0.0, kill=no_kill)
+        self.assertEqual({'stopped': ['gaia'], 'forced': [], 'restarted': True, 'started': ['gaia', 'deep'], 'errors': {}}, result)
+        self.assertEqual(1, len(started))
+        self.assertFalse((shard_group.help_dir(group) / 'gaia.off').exists(), 'older per-region markers are cleared')
+        status = shard_group.help_status(group)
+        self.assertFalse(status['stopped'])
+        self.assertEqual((True, 200, True), (status['service']['running'], status['service']['pid'], status['service']['starting']))
+
+    def test_restart_that_is_still_draining_stays_stopped(self):
         group = self.load()
         self.alive.add(100)
         self.shared_lock(group, 100)
-        gaia, deep = self.lock('gaia', 100), self.lock('deep', 100)
-        no_kill = mock.Mock(side_effect=AssertionError('must not kill the shared process'))
-        result = shard_group.help_stop(group, timeout=0, region_id='gaia', kill=no_kill)
-        self.assertEqual([], result['stopped'])
-        self.assertIn('still draining', result['not_ended']['gaia'])
-        self.assertTrue(gaia.exists())
-        clock = [0]
-        def sleep(seconds):
-            clock[0] += seconds
-            (gaia / 'pid').unlink()
-            gaia.rmdir()
-        self.assertEqual({'stopped': ['gaia'], 'forced': []},
-                         shard_group.help_stop(group, timeout=5, region_id='gaia', kill=no_kill,
-                                               sleep=sleep, clock=lambda: clock[0]))
-        self.assertTrue(deep.exists())
-        status = shard_group.help_status(group)['regions']
-        self.assertFalse(status['gaia']['wanted'])
-        self.assertTrue(status['deep']['running'])
-        self.assertEqual({'started': [], 'errors': {}},
-                         shard_group.help_start(group, no_kill, region_id='gaia'))
-        self.assertTrue(shard_group.help_status(group)['regions']['gaia']['wanted'])
-        no_kill.assert_not_called()
+        self.lock('gaia', 100)
+        no_start = mock.Mock(side_effect=AssertionError('must not start while the old service drains'))
+        result = shard_group.help_restart(group, no_start, timeout=0, sleep=lambda s: None, clock=lambda: 0.0)
+        self.assertFalse(result['restarted'])
+        self.assertIn('finishing an answer', result['not_ended']['gaia'])
+        self.assertTrue(shard_group.help_status(group)['stopped'])
 
     def test_stop_all_waits_for_shared_host_before_allowing_a_clean_restart(self):
         group = self.load()
@@ -2136,78 +2148,66 @@ class PlayerHelpTests(unittest.TestCase):
         self.assertFalse(shard_group.help_pid(group, 'deep'), 'a stopped legacy owner no longer appears live')
         status = shard_group.help_status(group)
         self.assertTrue(status['stopped'])
-        self.assertFalse(status['regions']['gaia']['running'])
+        self.assertEqual((False, None), (status['service']['running'], status['regions']['gaia']['pid']))
         started = []
         self.assertEqual({}, shard_group.supervise(group, lambda argv, cwd, log: started.append(argv) or 1))
         self.assertEqual([], started)
         self.assertEqual({'started': ['gaia', 'deep'], 'errors': {}}, shard_group.help_start(group, lambda argv, cwd, log: 5))
         self.assertFalse(shard_group.help_status(group)['stopped'])
 
-    def test_status_reports_the_heartbeat(self):
+    def test_status_reports_one_service_and_its_heartbeat(self):
         group = self.load()
         self.alive.add(21)
+        self.shared_lock(group, 21)
         lock = self.lock('gaia', 21)
         (lock.parent / 'health.json').write_text(json.dumps({'enabled': True, 'sequence': 'a' * 32}))
         mtime = (lock.parent / 'health.json').stat().st_mtime
         status = shard_group.help_status(group, now=lambda: mtime + 4)
-        self.assertEqual({'running': True, 'pid': 21, 'wanted': True, 'listed': True, 'enabled': True, 'heartbeat_age_seconds': 4,
-                          'log': str(self.base / 'regions' / 'player-help' / 'gaia.log')}, status['regions']['gaia'])
-        self.assertEqual({'running': False, 'pid': None, 'wanted': True, 'listed': True, 'enabled': False,
-                          'log': str(self.base / 'regions' / 'player-help' / 'deep.log')}, status['regions']['deep'])
+        self.assertEqual({'running': True, 'pid': 21, 'starting': False, 'regions': 2, 'answering': 1, 'heartbeat_age_seconds': 4,
+                          'other_workers': [], 'log': str(self.base / 'regions' / 'player-help' / 'shared' / 'worker.log')}, status['service'])
+        self.assertEqual({'pid': 21, 'enabled': True, 'heartbeat_age_seconds': 4}, status['regions']['gaia'])
+        self.assertEqual({'pid': None, 'enabled': False}, status['regions']['deep'])
+        self.assertFalse(status['stopped'])
 
-    def test_every_region_is_listed_and_starts_or_stops_on_its_own(self):
-        # Only gaia is listed for help, as on the live earth group (gaia and railyard of four).
+    def test_every_region_is_served_by_one_service(self):
+        # The live earth group once listed only three regions of 25; an old list is ignored.
         self.group['player_help']['regions'] = ['gaia']
         group = self.load()
-        status = shard_group.help_status(group)
-        self.assertEqual(['gaia', 'deep'], list(status['regions']), 'every region of the group is shown')
-        self.assertEqual((True, False), (status['regions']['gaia']['wanted'], status['regions']['deep']['wanted']))
         started = []
         def start(argv, cwd, log):
-            started.append(Path(cwd).name)
-            return 100 + len(started)
-        self.assertEqual({'player_help': ['gaia']}, shard_group.supervise(group, start))
-        self.alive.add(101)
-        self.lock('gaia', 101)
-        # Simulate a standalone Gaia bridge pre-dating the new group worker.
-        (shard_group.help_dir(group) / 'shared' / 'pid').unlink()
-        # Starting an unlisted region keeps it running from then on.
-        self.assertEqual({'started': ['deep'], 'errors': {}}, shard_group.help_start(group, start, region_id='deep'))
-        self.assertTrue(shard_group.help_status(group)['regions']['deep']['wanted'])
-        self.alive.add(102)
-        self.lock('deep', 102)
-        # Stopping one region leaves the other running and is not undone by the host service.
-        def kill(pid, expect=None):
-            self.alive.discard(pid)
-        result = shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=kill, region_id='gaia')
-        self.assertEqual({'stopped': ['gaia'], 'forced': ['gaia']}, result)
-        self.assertTrue((self.base / 'regions' / 'player-help' / 'gaia.off').exists())
-        self.assertIn(102, self.alive)
-        self.assertEqual({}, shard_group.supervise(group, start))
-        status = shard_group.help_status(group)
-        self.assertEqual((False, True, False), (status['regions']['gaia']['wanted'], status['regions']['deep']['wanted'], status['stopped']))
-        # A stop of the whole group, then one region started: the others stay stopped.
-        shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=kill)
-        self.assertTrue(shard_group.help_status(group)['stopped'])
-        self.alive.discard(101)
-        self.assertEqual(['deep'], shard_group.help_start(group, start, region_id='deep')['started'])
-        self.assertEqual((False, True), tuple(shard_group.help_status(group)['regions'][r]['wanted'] for r in ('gaia', 'deep')))
-        with self.assertRaises(shard_group.Refused):
-            shard_group.help_start(group, start, region_id='moon')
+            started.append(argv)
+            return 101
+        self.assertEqual({'player_help': ['gaia', 'deep']}, shard_group.supervise(group, start))
+        manifest = json.loads((shard_group.help_dir(group) / 'regions.json').read_text())
+        self.assertEqual({'gaia', 'deep'}, {region for region, entry in manifest.items() if entry['listed']})
+        self.assertEqual(1, len(started))
+        out = io.StringIO()
+        with mock.patch('sys.stdout', out):
+            self.assertEqual(1, self.cli_exit(['help-start', '--region', 'deep']))
+        self.assertIn('one service for the whole group', json.loads(out.getvalue())['refused'])
         # A pid file naming some other process (a reused pid after a reboot) is never ended.
         self.alive.add(103)
         self.lock('deep', 103)
+        self.assertEqual(['deep'], shard_group.help_status(group)['service']['other_workers'])
         seen = []
 
         def refuse(pid, expect=None):
             seen.append(expect)
             raise shard_group.Unverified('process %d is not Python (it is C:\\x.exe); it was left running' % pid)
-        result = shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=refuse, region_id='deep')
+        result = shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=refuse)
         self.assertEqual([], result['forced'])
         self.assertIn('not Python', result['not_ended']['deep'])
         self.assertIn(103, self.alive)
         self.assertEqual('Python', seen[0].what)
         self.assertIsNotNone(seen[0].born_before, 'the pid file time bounds the process age')
+
+    def cli_exit(self, argv):
+        path = self.base / 'group.json'
+        path.write_text(json.dumps(self.group))
+        try:
+            return shard_group.main(['--config', str(path)] + argv)
+        except SystemExit as error:
+            return error.code
 
     def test_actions_without_player_help(self):
         del self.group['player_help']
