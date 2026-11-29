@@ -336,6 +336,37 @@ Examine the locomotive to see its notch, reverser, speed, a steam locomotive's p
 
 A moving train slides smoothly along the line with everyone and everything aboard. On straight track you can walk up and down a car while it moves and stay with it.
 
+### The instrument panel
+
+While you stand at a locomotive's controls, an instrument panel shows in the top right corner of your screen. On the big engines it appears as soon as you step into the cab. On a small one-tile locomotive it appears when you first click the engine, and stays for as long as you are next to it. It goes away when you walk off.
+
+![Three instrument panels: a steam engine running under a clear signal, a steam engine low on water with a signal at danger, and a diesel coming up to a border](../images/civ13-train-cab-instruments.png)
+
+**The gauges** are along the top:
+
+- **Steam engines** have a boiler pressure gauge, a speedometer and three gauge glasses marked **B**, **T** and **F**: water in the boiler, water in the tank, and how full the firebox is. The pressure gauge is red where the engine has too little steam to move and green where it gives full power. The boiler glass has a red mark a quarter of the way up: below it the water is dangerously low. The small green lamp is lit while the injector is on.
+- **Diesel and small motor engines** have a fuel gauge and a speedometer.
+- **Electric engines** have a line voltmeter and a speedometer. The needle drops to zero when the wire gives no power.
+
+**The buttons** under the gauges are the driver's controls, so you can drive without opening the menu:
+
+| Row | Buttons |
+|---|---|
+| Regulator | **-** closes the throttle a notch, **+** opens it a notch. The handle between them shows the notch you are on. |
+| Brake and direction | The engine **brake** (it shows red while it is on), the **reverser** (a green arrow up for forward, an amber arrow down for backward) and the **whistle** or horn. |
+| Extras | **Sand** the rails, the **headlamp** and the **bell**. |
+
+On the big steam engines only the person at the driver's stand gets the buttons. Everyone else in the cab sees the gauges, and the fireman can click the gauge glasses to turn the injector on or off. Lighting and dropping the fire are still done from the engine's menu.
+
+**The lines of text** under the panel tell you what needs attention and what is coming up the way the reverser is set:
+
+- **Warnings**, the most serious first, such as LOW WATER, FIRE OUT, RAISING STEAM, INJECTOR OFF, NO LINE POWER, WHEEL SLIP, HANDBRAKES ON, RUNNING BLIND and HEAVY TRAIN.
+- **SIGNAL CLEAR** or **SIGNAL DANGER** for the next signal within ten tiles, with how far off it is.
+- The name of the next **station** and how far off it is.
+- **SWITCH** for the next switch you will run into within thirty tiles, with how far off it is and whether it is set STRAIGHT, LEFT or RIGHT.
+- **TRACK ENDS** with the tiles left when the rails stop ahead.
+- Where the line runs on over a border into another land, the name of that land, the tiles left, and **READY**, **WAKE** with the seconds left, or **CLOSED**.
+
 ### Speed, load and stopping
 
 - A steam locomotive at full throttle is faster than a carriage or any tank, about as fast as a running person. The armored locomotive is a little slower.
