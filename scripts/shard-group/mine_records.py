@@ -5,10 +5,19 @@ it (expedition_slots.py, state MINE). When nobody is left inside it collapses:
 its world and save are deleted, and its next opening forms it afresh, a new
 generation from a new seed, so mines are a renewable source of ore that leaves
 no saves behind. This module keeps the records: which mine stands where on its
-origin land, its flavor, and how many times it has formed. It touches no world.
+origin land, its flavor, how many times it has formed, and its entrance store.
+It touches no world.
 
-    <root>/expeditions/mines/mine-<n>.json    one record per mine
-    <root>/expeditions/mines/counter.json     the next number; never goes back
+Nothing loose is lost to a collapse. Before a mine world reports that nobody is
+inside, it gathers every item not carried by a person (on the floors, in crates
+and carts) into its spill (expedition_slots.MINE_SPILL_FILE). The collapse moves
+the spill into the mine's entrance store on its origin land: players may only
+take items out of it, it opens only once the mine has collapsed, and the mine
+cannot form again until it is empty.
+
+    <root>/expeditions/mines/mine-<n>.json         one record per mine
+    <root>/expeditions/mines/counter.json          the next number; never goes back
+    <root>/expeditions/mines/stores/mine-<n>.json  what its entrance store holds, while it holds anything
 
 Rules carried over from the packed registry it replaces: an id is never reused,
 a generation never goes back,
@@ -29,6 +38,11 @@ SCHEMA = 'civ13-mine/1'
 GENERATOR = 1  # the mine world's rock formation version; a saved mine is never regenerated
 FOLDER = 'mines'  # under the expedition slots' folder
 COUNTER = 'counter.json'
+STORES = 'stores'  # under FOLDER
+SPILL_SCHEMA = 'civ13-mine-spill/1'
+STORE_SCHEMA = 'civ13-mine-store/1'
+MAX_STORE_ITEMS = 20000  # entries in one spill; the game's item records are opaque here
+MAX_SPILL_BYTES = 64 * 1024 * 1024
 ID = re.compile(r'^mine-([1-9][0-9]{0,6})$')
 MAX_NUMBER = 9999999
 MAX_GENERATION = 16777215  # a BYOND number holds it exactly
@@ -44,8 +58,10 @@ FLAVORS = {
     'drift': {'floors': 1, 'side': 128},  # through a mine floor's bedrock rim: that floor's depth
 }
 FIELDS = ('schema', 'id', 'flavor', 'origin', 'parent', 'head', 'top_depth', 'floors', 'side', 'seed', 'generator',
-          'generation', 'created', 'last_visit')
+          'generation', 'created', 'last_visit', 'store')
 HEAD_FIELDS = ('x', 'y', 'depth')
+# store: None while the entrance store is empty, else what the last collapse left in it.
+STORE_FIELDS = ('generation', 'items', 'since')
 
 
 def mines_dir(slots_folder):
@@ -111,6 +127,14 @@ def check(record, mine_id=None):
         raise Refused('a deep shaft\'s first floor is the depth below the level it was dug on')
     if record['flavor'] == 'drift' and top != head['depth']:
         raise Refused('a drift mine\'s floor is at the depth of the floor it was dug from')
+    store = record['store']
+    if store is not None:
+        if not isinstance(store, dict) or sorted(store) != sorted(STORE_FIELDS):
+            raise Refused('a mine\'s entrance store is empty (null) or exactly generation, items and since')
+        _integer(store['generation'], 1, record['generation'], 'store generation')
+        _integer(store['items'], 1, MAX_STORE_ITEMS, 'store items')
+        if not isinstance(store['since'], str) or not 0 < len(store['since']) <= NAME_MAX:
+            raise Refused('mine store since must be a short text')
     return record
 
 
@@ -178,7 +202,7 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
     record = {'schema': SCHEMA, 'id': 'mine-%d' % number, 'flavor': flavor, 'origin': origin, 'parent': parent,
               'head': dict(head) if isinstance(head, dict) else head, 'top_depth': top_depth,
               'floors': flavor_info['floors'], 'side': flavor_info['side'], 'seed': secrets.token_hex(8),
-              'generator': GENERATOR, 'generation': 0, 'created': _stamp(now), 'last_visit': _stamp(now)}
+              'generator': GENERATOR, 'generation': 0, 'created': _stamp(now), 'last_visit': _stamp(now), 'store': None}
     check(record)
     path = record_file(slots_folder, record['id'])
     # The counter moves first: a crash between the two writes skips a number, never reuses one.
@@ -194,6 +218,9 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
 def next_generation(slots_folder, mine_id, now=None):
     """The mine forms afresh: its next generation, from a new seed. Returns the record."""
     record = read(slots_folder, mine_id)
+    if record['store'] is not None:
+        raise Refused('the entrance store of %s still holds %d items from its last collapse; it must be emptied before '
+                      'the mine forms again' % (mine_id, record['store']['items']))
     if record['generation'] >= MAX_GENERATION:
         raise Refused('mine %s has formed as often as it can' % mine_id)
     record.update(generation=record['generation'] + 1, seed=secrets.token_hex(8), generator=GENERATOR, last_visit=_stamp(now))
@@ -206,6 +233,83 @@ def visited(slots_folder, mine_id, now=None):
     record = read(slots_folder, mine_id)
     record['last_visit'] = _stamp(now)
     _write(record_file(slots_folder, mine_id), record)
+    return record
+
+
+def store_file(slots_folder, mine_id):
+    return mines_dir(slots_folder) / STORES / (record_file(slots_folder, mine_id).name)
+
+
+def read_spill(path, record, generation):
+    """The items a mine world gathered before it reported nobody inside, refused
+    unless they are exactly that mine's and generation's. Each item is the game's
+    own record, kept as it is."""
+    path = Path(path)
+    try:
+        if path.stat().st_size > MAX_SPILL_BYTES:
+            raise Refused('the spill of %s is too big to move (%s)' % (record['id'], path))
+        spill = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        raise Refused('the spill of %s is damaged (%s); its save is kept: fix or move it by hand' % (record['id'], str(error)[:120]))
+    if not isinstance(spill, dict) or sorted(spill) != ['generation', 'items', 'mine', 'schema'] or spill['schema'] != SPILL_SCHEMA:
+        raise Refused('the spill of %s is not a %s file; its save is kept' % (record['id'], SPILL_SCHEMA))
+    if spill['mine'] != record['id'] or spill['generation'] != generation:
+        raise Refused('the spill is of %r generation %r, not %s generation %s; its save is kept'
+                      % (spill['mine'], spill['generation'], record['id'], generation))
+    if not isinstance(spill['items'], list) or len(spill['items']) > MAX_STORE_ITEMS or \
+            not all(isinstance(item, dict) and item for item in spill['items']):
+        raise Refused('the spill of %s lists at most %d items, each an object; its save is kept' % (record['id'], MAX_STORE_ITEMS))
+    return spill
+
+
+def fill_store(slots_folder, mine_id, spill, now=None):
+    """A collapse puts the mine's spill (read_spill) into its entrance store.
+    Moving the same generation's spill twice (a collapse retried) changes nothing.
+    Returns the record."""
+    record = read(slots_folder, mine_id)
+    store = record['store']
+    if store is not None:
+        if store['generation'] == spill['generation'] and store_file(slots_folder, mine_id).is_file():
+            return record
+        raise Refused('the entrance store of %s already holds generation %d' % (mine_id, store['generation']))
+    if not spill['items']:
+        return record  # nothing was left lying about
+    _write(store_file(slots_folder, mine_id), {
+        'schema': STORE_SCHEMA, 'mine': mine_id, 'origin': record['origin'], 'head': record['head'],
+        'generation': spill['generation'], 'since': _stamp(now), 'items': spill['items']})
+    record['store'] = {'generation': spill['generation'], 'items': len(spill['items']), 'since': _stamp(now)}
+    _write(record_file(slots_folder, mine_id), check(record, mine_id))
+    return record
+
+
+def store_contents(slots_folder, mine_id):
+    """What the entrance store of mine_id holds, for its origin land to show, or None when it is empty."""
+    record = read(slots_folder, mine_id)
+    if record['store'] is None:
+        return None
+    path = store_file(slots_folder, mine_id)
+    try:
+        held = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        raise Refused('the entrance store of %s is damaged (%s); fix it by hand' % (mine_id, str(error)[:120]))
+    if not isinstance(held, dict) or held.get('mine') != mine_id or held.get('generation') != record['store']['generation']:
+        raise Refused('the entrance store file of %s does not match its record; fix it by hand' % mine_id)
+    return held
+
+
+def store_emptied(slots_folder, mine_id, generation, now=None):
+    """The origin land says players took everything out of the entrance store
+    holding generation's spill: the mine may form again. Returns the record."""
+    record = read(slots_folder, mine_id)
+    store = record['store']
+    if store is None:
+        return record
+    if store['generation'] != generation:
+        raise Refused('the entrance store of %s holds generation %d, not %r' % (mine_id, store['generation'], generation))
+    store_file(slots_folder, mine_id).unlink(missing_ok=True)
+    record['store'] = None
+    record['last_visit'] = _stamp(now)
+    _write(record_file(slots_folder, mine_id), check(record, mine_id))
     return record
 
 

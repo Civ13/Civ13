@@ -23,7 +23,8 @@ world whose record is in mine_records.py. A mine world saves like any land
 while it is open, so a restart keeps whoever is inside; once it reports that
 nobody is inside (mine_empty) the slot is stopped and released, its save
 deleted, and the mine's next opening forms it afresh (a new generation). It is
-never parked or archived, so mines leave no saves behind.
+never parked or archived, so mines leave no saves behind. Whatever was left
+lying in it moves first into its entrance store (mine_records.fill_store).
 
     python shard_group.py --config group.json mine-status
 
@@ -50,6 +51,9 @@ SLOT_SCHEMA = 'civ13-expedition-slot/1'
 WORLD_FILE = 'config/expedition_land.json'
 # What a slot world reads about the mine it holds (mine_records.world_summary).
 MINE_WORLD_FILE = 'config/mine.json'
+# What a mine world gathered before it said nobody is inside: every item not
+# carried by a person (mine_records.read_spill). A collapse moves it to the entrance store.
+MINE_SPILL_FILE = 'data/mine-spill.json'
 # The land's hill levels, river currents and flood reaches (tools/procedural_maps/terrain_files.py),
 # beside its map in the land folder and where the slot world reads them. The game finds the
 # other two from the first name.
@@ -230,10 +234,13 @@ def park(group, host, region_id, now=None):
 
 
 def release_mine(group, host, region_id, now=None):
-    """Free a stopped slot holding a mine: the mine collapses. Its saved world is
-    deleted with the map built for it; its record stays, and its
-    next opening forms a new generation. Refused while the slot runs: only a
-    world that reported nobody inside (mine_empty) is stopped for this."""
+    """Free a stopped slot holding a mine: the mine collapses. What its world
+    gathered (MINE_SPILL_FILE) moves into the mine's entrance store first; then its
+    saved world is deleted with the map built for it. Its record stays, and its
+    next opening forms a new generation once the store is empty. Refused while
+    the slot runs: only a world that reported nobody inside (mine_empty) is
+    stopped for this. A world that saved but handed over no spill keeps its save,
+    so nothing loose is ever lost."""
     expedition_region(group, region_id)
     check_stopped(host)
     record = read_slot(group, region_id)
@@ -241,6 +248,18 @@ def release_mine(group, host, region_id, now=None):
         raise Refused('slot %s holds no mine' % region_id)
     mine_id = record.get('mine')
     removed = saved_world(host.repo)
+    spill_path = Path(host.repo) / MINE_SPILL_FILE
+    generation = (record.get('world') or {}).get('generation')
+    stored = 0
+    if spill_path.is_file():
+        mine = mine_records.read(slots_dir(group), mine_id)
+        spill = mine_records.read_spill(spill_path, mine, generation)
+        stored = len(spill['items'])
+        mine_records.fill_store(slots_dir(group), mine_id, spill, now=now)
+    elif removed:
+        raise Refused('mine %s saved but has not handed over what was left lying in it (%s); its save is kept'
+                      % (mine_id, MINE_SPILL_FILE))
+    spill_path.unlink(missing_ok=True)
     for name in removed:
         shutil.rmtree(Path(host.repo) / name, ignore_errors=True)
     host.cold_file.unlink(missing_ok=True)
@@ -250,9 +269,9 @@ def release_mine(group, host, region_id, now=None):
                 built.parent == mine_records.mines_dir(slots_dir(group)) / 'maps':
             shutil.rmtree(built, ignore_errors=True)
     record['history'].append({'at': stamp(now), 'event': 'collapse', 'mine': mine_id,
-                              'generation': (record.get('world') or {}).get('generation'), 'removed': removed})
+                              'generation': generation, 'removed': removed, 'stored': stored})
     free_slot(group, host, record)
-    return {'region': region_id, 'state': 'FREE', 'collapsed': mine_id, 'removed': removed}
+    return {'region': region_id, 'state': 'FREE', 'collapsed': mine_id, 'removed': removed, 'stored': stored}
 
 
 def check_free(group, host, region_id):

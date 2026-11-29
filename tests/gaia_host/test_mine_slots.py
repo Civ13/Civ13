@@ -132,6 +132,14 @@ class MineSlotTests(Fixture):
         self.saved('a tunnel at depth 6')
         self.machine.up.add(1721)
 
+    def spill(self, items, mine_id='mine-1', generation=1):
+        """What the mine world gathers before it says nobody is inside."""
+        path = self.slot / slots.MINE_SPILL_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'schema': mines.SPILL_SCHEMA, 'mine': mine_id, 'generation': generation,
+                                    'items': items}), encoding='utf-8')
+        return path
+
     def test_a_slot_compiles_its_mine_and_writes_the_mine_file(self):
         answer = self.give()
         self.assertEqual(('MINE', 'mine-1', 1), (answer['state'], answer['mine'], answer['generation']))
@@ -174,12 +182,15 @@ class MineSlotTests(Fixture):
     def test_a_collapsed_mine_leaves_no_save_and_forms_afresh(self):
         self.give()
         self.saved('a tunnel at depth 6')
+        self.spill([])
         self.machine.up.add(1721)
         with self.assertRaisesRegex(Refused, 'running'):
             slots.release_mine(self.group, self.host, 'far1')
         self.machine.up.discard(1721)
         answer = slots.release_mine(self.group, self.host, 'far1', now=5000)
-        self.assertEqual(('mine-1', ['map_saves']), (answer['collapsed'], answer['removed']))
+        self.assertEqual(('mine-1', ['map_saves'], 0), (answer['collapsed'], answer['removed'], answer['stored']))
+        self.assertFalse((self.slot / slots.MINE_SPILL_FILE).exists())
+        self.assertIsNone(mines.read(self.folder, 'mine-1')['store'], 'nothing was left lying about')
         self.assertFalse((self.slot / 'map_saves').exists(), 'the save is gone')
         self.assertFalse((self.folder / 'mines' / 'maps' / 'mine-1').exists(), 'and the map built for it')
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
@@ -222,9 +233,51 @@ class MineSlotTests(Fixture):
             self.assertIn('stopping', self.serve()[0]['far1'])
         request.assert_called_once_with('stop')
         self.machine.up.discard(1721)
+        self.spill([{'type': '/obj/item/stack/ore/iron', 'amount': 12}])
         self.assertEqual({'far1': {'collapsed': 'mine-1'}}, self.serve()[0])
+        self.assertEqual(12, mines.store_contents(self.folder, 'mine-1')['items'][0]['amount'])
         self.assertFalse((self.slot / 'map_saves').exists())
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
+
+    def test_loose_loot_goes_to_the_entrance_store_which_must_be_emptied_before_the_mine_forms_again(self):
+        self.started()
+        self.machine.up.discard(1721)
+        record = slots.read_slot(self.group, 'far1')
+        record['mine_empty'] = True
+        slots.write_slot(self.group, record)
+        # A world that saved but handed over nothing keeps its save: nothing loose is lost.
+        with self.assertRaisesRegex(Refused, 'not handed over'):
+            slots.release_mine(self.group, self.host, 'far1')
+        self.assertTrue((self.slot / 'map_saves' / 'level.sav').exists())
+        # Another mine's or generation's spill, or a malformed one, is refused the same way.
+        for spill in (('mine-2', 1, []), ('mine-1', 2, []), ('mine-1', 1, ['a pick'])):
+            self.spill(spill[2], mine_id=spill[0], generation=spill[1])
+            with self.assertRaises(Refused):
+                slots.release_mine(self.group, self.host, 'far1')
+            self.assertEqual('MINE', slots.read_slot(self.group, 'far1')['state'])
+            self.assertTrue((self.slot / 'map_saves' / 'level.sav').exists())
+        loot = [{'type': '/obj/item/weapon/pickaxe'}, {'type': '/obj/item/stack/ore/coal', 'amount': 40}]
+        self.spill(loot)
+        # A collapse retried after the store was filled moves nothing twice.
+        mines.fill_store(self.folder, 'mine-1', mines.read_spill(self.slot / slots.MINE_SPILL_FILE, mines.read(self.folder, 'mine-1'), 1))
+        answer = slots.release_mine(self.group, self.host, 'far1', now=5000)
+        self.assertEqual(2, answer['stored'])
+        store = mines.read(self.folder, 'mine-1')['store']
+        self.assertEqual((1, 2), (store['generation'], store['items']))
+        held = mines.store_contents(self.folder, 'mine-1')
+        self.assertEqual((loot, 'gaia', {'x': 30, 'y': 40, 'depth': 4}), (held['items'], held['origin'], held['head']))
+        self.assertEqual(store, slots.mine_status(self.group)['mine-1']['store'])
+        # Until players have taken everything out, the mine cannot form again.
+        with self.assertRaisesRegex(Refused, 'must be emptied'):
+            self.give()
+        self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
+        self.assertEqual(1, mines.read(self.folder, 'mine-1')['generation'])
+        with self.assertRaisesRegex(Refused, 'holds generation 1'):
+            mines.store_emptied(self.folder, 'mine-1', 2)
+        mines.store_emptied(self.folder, 'mine-1', 1)
+        self.assertIsNone(mines.store_contents(self.folder, 'mine-1'))
+        self.assertFalse(mines.store_file(self.folder, 'mine-1').exists())
+        self.assertEqual(2, self.give()['generation'])
 
     def test_an_empty_mine_asleep_in_memory_collapses_on_its_last_report(self):
         self.started()

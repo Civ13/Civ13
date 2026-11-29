@@ -200,13 +200,20 @@ releases it: the world, its save and the map built for it are deleted, and the
 slot is free. That report is the only way a running mine collapses: park and
 abandon wishes for a mine slot are dropped, archiving and parking a mine slot
 are refused, and `mine-release` by hand is refused for a started mine that has
-not reported empty. A mine whose build fails is released, never archived. A
+not reported empty. Before it reports empty the world gathers everything left
+lying in it into `data/mine-spill.json`; the release moves that into the mine's
+entrance store (`mines/stores/mine-<n>.json`, the record's `store`) before it
+deletes anything. A world that saved but handed over no spill keeps its save
+and stays unreleased. While the store holds anything the mine is not given
+again; the origin land says when players have emptied it
+(`mine_records.store_emptied`). A mine whose build fails is released, never archived. A
 `wanted` wish names a mine with `mine` instead of `key` and `template`. The
 chart's coordinator never gives or parks a mine slot, and the launcher's Host
 tab shows what a slot holds (`slot` in each region's status).
 
 Not built yet: the mine world itself (`give_mine` refuses until it is), its
-`mine_empty` report, the entrances players dig, and the coordinator's own mine
+`mine_empty` report and spill, the entrance store on the origin land and its
+emptied report, the entrances players dig, and the coordinator's own mine
 wishes.
 
 ## Not done yet
