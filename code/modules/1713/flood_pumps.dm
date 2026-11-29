@@ -95,6 +95,15 @@ var/global/list/windmill_pumps = list()
 /obj/structure/cellar_pump/lever/proc/stroke()
 	pumped_until = min(max(pumped_until, world.time) + LEVER_STROKE_DRY, world.time + LEVER_MAX_DRY)
 	flood_draw_revision++
+	refresh_after_dry_window()
+
+/obj/structure/cellar_pump/lever/proc/refresh_after_dry_window()
+	if (cellar_pumping())
+		// A tick-lag change can deliver a queued timer before the deadline.
+		var/wait = pumped_until - world.time + world.tick_lag
+		addtimer(CALLBACK(src, PROC_REF(refresh_after_dry_window)), wait, TIMER_UNIQUE | TIMER_OVERRIDE | TIMER_NO_HASH_WAIT)
+		return
+	flood_draw_revision++
 
 /obj/structure/cellar_pump/lever/attack_hand(mob/living/user)
 	if (!istype(user))

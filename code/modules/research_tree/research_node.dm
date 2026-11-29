@@ -558,6 +558,7 @@ var/global/list/node_grid_col_cache = null
 	recipe_node_requirements = list(
 		// Late lines for book-research worlds (book_only nodes).
 		"/obj/item/weapon/defibrillator/loaded" = "emergency_medicine",
+		"/obj/item/weapon/medical_analyzer" = "emergency_medicine",
 		"/obj/item/weapon/cell/standard" = "emergency_medicine",
 		"/obj/item/weapon/reagent_containers/syringe/autoinjector" = "emergency_medicine",
 		"/obj/item/bodybag" = "emergency_medicine",
@@ -3254,6 +3255,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/whistle/tin" = "law_order",
 		"/obj/item/taperoll/police" = "law_order",
 		"/obj/item/bag_valve_mask" = "modern_medicine",
+		"/obj/structure/patient_monitor" = "modern_medicine",
 		"/obj/item/weapon/pill_pack" = "pharmacology",
 		"/obj/item/clothing/accessory/stethoscope" = "surgical_theory",
 		"/obj/item/glass_jar" = "glassworking",

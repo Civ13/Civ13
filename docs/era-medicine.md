@@ -208,14 +208,27 @@ Then (phase 5b):
   run in a powered reaction vessel (`antibiotic_production.dm`). It fights
   infection at three quarters of penicillin's strength.
 
-Still to build:
+Then (phase 5c):
 
-- A patient monitor showing pulse and breath (needs new art through the art
-  pipeline).
+- Patient monitor (Modern Medicine, 4 electronics): switched on beside a
+  patient lying in a bed, medical bed or on an operating table, it shows their
+  heartbeat and breathing; examine it for pulse, breathing and blood. Its
+  screen goes to a flat red alarm when the heart stops (`patient_monitor.dm`;
+  art by Fable from `tests/sprites/create_patient_monitor.py`). It only
+  processes while switched on, and a saved monitor loads switched off.
 
 ## Phase 6 - 2013 and 2026: certainty and coordination
 
-- Faster diagnostics (a handheld analyzer that reads what the lab reads).
+Built first (phase 6a):
+
+- Medical analyzer (Emergency Medicine): a handheld scanner (3 electronics)
+  that, used on a person on help intent, reads blood type and volume, pulse,
+  temperature, the poisons in the blood and stomach with their doses, and the
+  illness by name: what the lab reads, at the bedside (`diagnostics.dm`). It
+  reuses the unused "analyzer" sprite in `icons/obj/chemical.dmi`.
+
+Still to build:
+
 - Targeted antidotes for named poisons.
 - Better prosthetics and rehabilitation.
 - Shared clinical records and coordinated medical supply between regions,

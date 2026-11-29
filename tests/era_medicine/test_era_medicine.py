@@ -304,6 +304,30 @@ class Phase5b(unittest.TestCase):
         self.assertEqual(MATRIX["remedies"]["sulfa"]["node"], "pharmacology")
 
 
+class Phase6a(unittest.TestCase):
+    def test_medical_analyzer(self):
+        diag = read("code/modules/medicine/diagnostics.dm")
+        attack = block(diag, "/obj/item/weapon/medical_analyzer/attack(")
+        self.assertIn("I_HELP", attack)
+        self.assertIn("medical_analyzer_report(M)", attack)
+        self.assertIn('"/obj/item/weapon/medical_analyzer" = "emergency_medicine"', read("code/modules/research_tree/research_node.dm"))
+        self.assertIn(",/obj/item/weapon/medical_analyzer,", read("config/crafting/material_recipes_global.txt"))
+        self.assertEqual(MATRIX["remedies"]["medical_analyzer"]["node"], "emergency_medicine")
+
+
+class Phase5c(unittest.TestCase):
+    def test_patient_monitor(self):
+        mon = read("code/modules/medicine/patient_monitor.dm")
+        self.assertIn("icons/obj/patient_monitor.dmi", mon)
+        for state in ("monitor_off", "monitor_on", "monitor_alarm"):
+            self.assertIn(state, mon)
+        self.assertIn("processing_objects -= src", block(mon, "/obj/structure/patient_monitor/process("))
+        self.assertIn('key == "on"', mon)
+        self.assertIn('"/obj/structure/patient_monitor" = "modern_medicine"', read("code/modules/research_tree/research_node.dm"))
+        self.assertIn(",/obj/structure/patient_monitor,", read("config/crafting/material_recipes_global.txt"))
+        self.assertTrue((ROOT / "tests/sprites/create_patient_monitor.py").exists())
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
