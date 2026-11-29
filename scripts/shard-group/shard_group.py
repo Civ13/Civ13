@@ -2007,13 +2007,28 @@ class RegionHost(Host):
 
     def install_staged(self, revision):
         """Copy the staged build of revision into the region; False when there is none."""
+        record = self.read_json(self.staged_file) or {}
         if self.staged_revision() != revision:
             return False
-        record = self.read_json(self.staged_file) or {}
         source = self.staged_output_dir(record)
         group = load_group(self.config['group_config'], persist_ports=False)
         bounded = self.bounded_by_mainland(group)
-        guarded = bounded or self.region_kind() == 'OCEANIC' or record.get('layout') == 'shared'
+        oceanic = self.region_kind(group) == 'OCEANIC'
+        shared = record.get('layout') == 'shared'
+        if shared or group.get('compile_source_region'):
+            def still_ready():
+                if bounded:
+                    self.require_mainland_update_ready(group, revision)
+                if oceanic:
+                    self.require_ocean_update_ready(group, revision)
+                return self.read_json(self.staged_file) == record and self.staged_revision() == revision
+            if record.get('revision') != revision:
+                return False
+            if shared:
+                return publish_compile_outputs(source, self.repo, validate=still_ready)
+            if not still_ready():
+                return False
+        guarded = bounded or oceanic or bool(group.get('compile_source_region'))
         copies = []
         try:
             for name in STAGED_OUTPUTS:
@@ -2026,7 +2041,7 @@ class RegionHost(Host):
             if bounded:
                 self.require_mainland_update_ready(group, revision)
             if guarded and (self.staged_revision() != revision or
-                            (record.get('layout') == 'shared' and self.read_json(self.staged_file) != record)):
+                            (group.get('compile_source_region') and self.read_json(self.staged_file) != record)):
                 return False
             if self.region_kind(group) == 'OCEANIC':
                 self.require_ocean_update_ready(group, revision)
@@ -2972,7 +2987,7 @@ def shared_compile_tree(group, revision, platform, git):
     return path
 
 
-def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0]):
+def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0], validate=None):
     """Copy both outputs to temporary files before touching either destination file."""
     destination.mkdir(parents=True, exist_ok=True)
     temporaries = []
@@ -2988,6 +3003,8 @@ def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0]):
         new_dmb = copy_for_publish(source / 'region.dmb')
         new_rsc = copy_for_publish(source / 'region.rsc')
         old_rsc = copy_for_publish(rsc) if rsc.is_file() else None
+        if validate is not None and not validate():
+            return False
         gaia_host.replace_file(new_rsc, rsc)
         try:
             gaia_host.replace_file(new_dmb, dmb)
@@ -2997,6 +3014,7 @@ def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0]):
             else:
                 rsc.unlink(missing_ok=True)
             raise
+        return True
     finally:
         for temporary in temporaries:
             temporary.unlink(missing_ok=True)

@@ -2314,6 +2314,16 @@ class SharedCompileTests(unittest.TestCase):
         self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
         self.assertEqual('leave runtime alone', (follower.repo / 'config' / 'live-sentinel.txt').read_text())
         self.assertFalse(follower.stage_dir().exists())
+        record = follower.read_json(follower.staged_file)
+        real_publish = shard_group.publish_compile_outputs
+        self.machine.up.discard(follower.config['port'])
+        def invalidated_during_copy(src, dest, **options):
+            changed = dict(record, staged_at=record['staged_at'] + 1)
+            follower.write_json(follower.staged_file, changed)
+            return real_publish(src, dest, **options)
+        with mock.patch.object(shard_group, 'publish_compile_outputs', side_effect=invalidated_during_copy):
+            self.assertFalse(follower.install_staged(self.new))
+        self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
         (follower.staged_output_dir() / 'region.rsc').unlink()
         self.assertIsNone(follower.staged_revision())
         self.machine.broken_rsc = True
