@@ -3440,6 +3440,8 @@ SUITES = {
         'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'docs/chemical-feedstocks.md'), 'shared_paths': (
         'code/modules/reagents/laboratory.dm', 'code/modules/naval/gas_works.dm', 'code/modules/1713/station_water.dm',
         'code/modules/1713/clay_lime_fire.dm', 'code/modules/research_tree/research_node.dm',
+        'code/modules/reagents/biochemistry.dm', 'code/modules/1713/factory_vessel.dm',
+        'code/modules/research_tree/science_investigations.dm',
         'config/crafting/material_recipes_global.txt', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3

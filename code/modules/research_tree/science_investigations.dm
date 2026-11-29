@@ -254,7 +254,8 @@
 	var/list/options = list()
 	for (var/path in reaction_paths)
 		var/datum/chemical_reaction/R = new path()
-		options[R.name] = R.id
+		if (R.known_by(H))
+			options[R.name] = R.id
 	var/choice = player_input(H, "Run and investigate which game reaction?", "Investigate Reaction", null, "anything", options, TRUE)
 	if (!choice || !(choice in options) || !science_reaction_actor_valid(H, actor, beaker, admission))
 		return
