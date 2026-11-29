@@ -224,8 +224,13 @@
 		sheet += "<div class='gw-facts'>[jointext(facts, " ")]</div>"
 	if(istext(summary["sign"]))
 		sheet += "<div class='gw-sign'><i>Born under</i>[summary["sign"]]</div>"
-	if(istext(summary["sign_text"]))
-		sheet += "<div class='gw-sign-text'>[summary["sign_text"]]</div>"
+	var/sign_text = summary["sign_text"]
+	if(istext(sign_text))
+		// The line above already names the sign, so the summary starts after it.
+		var/lead = "Born under [summary["sign"]], "
+		if(istext(summary["sign"]) && findtext(sign_text, lead) == 1)
+			sign_text = capitalize(copytext(sign_text, length(lead) + 1))
+		sheet += "<div class='gw-sign-text'>[sign_text]</div>"
 	var/list/skills = summary["skills"]
 	if(islist(skills) && skills.len)
 		// Bars share one scale: the highest a skill can reach.

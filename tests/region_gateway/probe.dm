@@ -148,6 +148,8 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("sheet/portrait_from_body", islist(sheet_portrait) && islist(character_summary_portrait_ok(sheet_portrait)))
 	gateway_probe_check("sheet/skills_listed", islist(sheet["skills"]) && length(sheet["skills"]) == length(character_local_body_skills()))
 	gateway_probe_check("sheet/tampered_portrait_refused", !character_summary_portrait_ok(list(32, 32, "#000000');alert(1)//", "0~1024.")) && !character_summary_portrait_ok(list(32, 32, "#000000", "1~1024.")) && !character_summary_portrait_ok(list(32, 32, "#000000", "0~1000.")))
+	var/sign_sheet = region_gateway_roster_sheet(list("sign" = "the Ox", "sign_text" = "Born under the Ox, in early spring: a ploughman."), "x")
+	gateway_probe_check("sheet/sign_named_once", findtext(sign_sheet, "In early spring: a ploughman.") && !findtext(sign_sheet, "Born under the Ox,"))
 	gateway_probe_check("sheet/saved_date", character_summary_saved_text("1795953600") == "29 Nov 2026" && isnull(character_summary_saved_text("abc")))
 	qdel(sheet_body)
 
