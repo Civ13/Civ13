@@ -82,6 +82,9 @@ class RefundFixture:
         return env['procedure'](self.model,*values)
 
     def destroy(self,mode):
+        self.env['recover_table_parts'] = lambda return_frame=False: self.call(
+            TABLE, '/obj/structure/table/proc/recover_table_parts(', 'return_frame', return_frame
+        )
         self.call(TABLE,'/obj/structure/table/proc/table_destroy(', 'destroy_type,user',mode,None)
 
 
@@ -126,6 +129,32 @@ class WoodenShelfContracts(unittest.TestCase):
         for mode in (2,3):
             f=RefundFixture(wait=False);f.destroy(mode)
             self.assertFalse(f.model.deleted);self.assertFalse(f.outputs)
+
+    def test_teardown_recovers_at_the_original_locations_and_times(self):
+        fixture = RefundFixture(wooden=False)
+        model = fixture.model
+        model.loc = 'container'
+        events = []
+        fixture.env.update(
+            construct=lambda part, location: events.append((part, location)),
+            playsound=lambda location, sound, *args: events.append((sound, location)),
+            do_after=lambda user, ticks, *, target: events.append(('wait', ticks)) or True,
+            qdel=lambda obj: events.append(('delete', obj.loc)),
+        )
+        materials = [(model.framestack, 'floor')] * 2 + [(model.buildstack, 'floor')]
+        deletion = [('delete', 'container')]
+        cases = {
+            1: materials + deletion,
+            2: [('sound/items/Screwdriver.ogg', 'container'), ('wait', 20),
+                (model.frame, 'container'), (model.buildstack, 'floor')] + deletion,
+            3: [('sound/items/Ratchet.ogg', 'container'), ('wait', 40)] + materials
+               + [('sound/items/Deconstruct.ogg', 'container')] + deletion,
+        }
+        for mode, expected in cases.items():
+            with self.subTest(mode=mode):
+                events.clear()
+                fixture.destroy(mode)
+                self.assertEqual(events, expected)
 
     def test_old_inherited_metal_is_detected_and_recovery_cannot_exceed_cost(self):
         old=RefundFixture(wooden=False);old.destroy(3)

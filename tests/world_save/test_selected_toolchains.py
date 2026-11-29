@@ -73,7 +73,7 @@ REVIEWED_LIGHTING_CENSUS = (
     "                    continue\n"
     "                for row in path.read_text().splitlines()[1:]:")
 # Verbatim reviewed #3105 helper; no other branch Git objects are needed in CI.
-REVIEWED_HELPER_SHA256 = 'a89a5191b43b304d7a1e6d6ea74b17a0c1630ed05b25ff09650b5f775268aab2'
+REVIEWED_HELPER_SHA256 = '25b9e0b062258e95069459b0668dcf89271d3a8ca20073aafd99682c2d7aed06'
 STEPS = ('Offline lighting recovery regression',
          'Verify protected sleep transfers and bounded save compatibility',
          'Offline world-save round-trip regression')
@@ -286,7 +286,7 @@ class SelectedToolchains(unittest.TestCase):
                     WORKFLOW_CONTRACT.assert_workflow_contract(before_build + '  build:\n' + build.replace(old, new, 1) + '  ci-required:\n' + after_build)
         prefix, aggregate = workflow.split('  ci-required:\n', 1)
         for old, new in (
-            ('needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances, load-construction]',
+            ('needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances, load-construction]',
              'needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances]'),
             ('name: ci-baseline-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.baseline.outputs.attempt }}',
              'name: ci-baseline-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}'),

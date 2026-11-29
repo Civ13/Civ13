@@ -71,7 +71,7 @@
 
 /mob/new_player/var/tmp/gateway_forwarding = FALSE
 /client/var/tmp/gateway_character_lobby = FALSE // UI preference from the connection, not admission
-/client/var/tmp/gateway_stop_in_room = FALSE // UI preference: a land sent its dead here (spirit_wait.dm)
+/client/var/tmp/gateway_stop_in_room = FALSE // UI preference: stop in the room after returning from a land
 /client/var/tmp/gateway_expected_slot = 0 // untrusted assertion; may only refuse a handoff
 
 // The public front door of a Persistence group, not a TDM waiting room.
@@ -83,6 +83,25 @@
 	if(!islist(front) || front["kind"] != "GATEWAY" || !islist(start) || start["kind"] != "SURFACE" || region_gateway_battle_peer())
 		return null
 	return shard_group.gate_address()
+
+// A region lobby returns straight to the public front door. Reuse the room
+// hint so the Gateway stops here rather than immediately routing them back.
+/proc/region_gateway_lobby_room_url()
+	if(region_gateway_here())
+		return null
+	var/address = region_gateway_roster_address()
+	return address ? "byond://[address]?gateway_room=1" : null
+
+/proc/region_gateway_lobby_return(mob/new_player/lobby)
+	var/client/C = lobby?.client
+	if(!C || usr != lobby || C.mob != lobby || QDELETED(lobby) || lobby.spawning || lobby.lobby_join_active || lobby.region_home_checking || C.next_region_go > world.time)
+		return FALSE
+	var/url = region_gateway_lobby_room_url()
+	if(!url)
+		return FALSE
+	C.next_region_go = world.time + (5 SECONDS)
+	C << link(url)
+	return TRUE
 
 // Requested only as a UI hint. Never pass a slot, owner key, or route on a
 // connect URL; the new world derives those from the authenticated client.

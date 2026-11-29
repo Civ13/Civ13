@@ -1,0 +1,148 @@
+---
+name: civ13-byond-upgrade
+description: Upgrade Civ13's pinned BYOND version end to end - copied-save rehearsal, source re-pin, toolchain cache release, Kestrel DLL, the Windows earth group and the TDM box, verification and rollback. Use when moving tools/byond/version.json to a new BYOND build, rebuilding the Kestrel path-score DLL for that build, or cutting live servers over to one.
+---
+
+# BYOND version upgrade
+
+The 516.1688 to 516.1689 upgrade (2026-11-28/29, issue #6230) took hours
+because steps were found one failure at a time. Do them in this order. `OLD`
+and `NEW` below are versions like `516.1689`; `NEWBUILD` is the build number
+(`1689`).
+
+Authority: the source re-pin is ordinary PR work. Anything on a live host
+(installing BYOND, editing host configs, launcher Update, restarts) needs the
+user's own go-ahead in the thread first; follow `civ13-server-ops`. Host
+paths, user names and service names live in project memory and the private
+server-config repository, not in this file.
+
+## 0. Prepare Kestrel for the target build, if in scope
+
+Read [the Kestrel build and handoff checklist](references/kestrel.md) before
+reusing or rebuilding a DLL. Civ13 has the integration, not the private
+native source. Building the candidate, running a native probe, distributing
+the binary and deploying it are separate steps. For a Kestrel-only task, stop
+at the requested step; do not advance Civ13's BYOND pin or touch a live host.
+
+## 1. Rehearse on a copy of Gaia's save (before re-pinning)
+
+Never use the live region root. Use a separate rehearsal directory with its
+own ports and data, a copy of Gaia's latest save, and NEW installed side by
+side (absolute compiler and daemon paths, no PATH change, no install over OLD).
+
+1. Check a reviewed Kestrel path-score DLL exists for NEW
+   (`kestrel_gaia_pathscore_<major>_<build>.dll`, identity
+   `kestrel-gaia-pathscore-v1;<NEW>;windows-x86;ordered3`). Without one, Gaia
+   runs ordinary DM; decide with the user whether that is acceptable.
+2. Build in a fresh staging directory (the stage cache does not key on the
+   compiler) and check both the DreamMaker and DreamDaemon banners say NEW.
+3. With Kestrel off, load, save and reload: no bad refs or restore errors in
+   world.log.
+4. Repeat with the verified DLL and explicit opt-in: shadow checks and native
+   executions must be nonzero, with zero mismatches.
+5. Travel a character Gaia to Rail Yard (or another peer region) and back.
+6. Repeat the load several times (8 were run for 1689) and record every
+   failure; known Windows flakes are "file is in use" on the scratch savefile
+   and silent exits while loading level 2.
+7. Post the results as a PR comment (template: #7711's rehearsal comment) and
+   update the cutover checklist doc (`docs/byond-5161689-gaia-cutover.md`).
+
+## 2. Re-pin the source (one PR; template #7711 + #7747)
+
+1. Download the official Windows installer, Windows ZIP and Linux ZIP over
+   HTTPS; record bytes and SHA-256 of each.
+2. Ask the user to approve publishing the unchanged Linux ZIP as a Civ13/Civ13
+   prerelease tagged `byond-toolchain-cache-<NEW>-linux-<first 12 hex of the
+   zip sha256>`, not latest. Read the asset back and compare bytes. Record
+   repository, release and asset IDs, tag target and the redirect path.
+3. Update, in one commit:
+   - `tools/byond/version.json` (version, urls, sha256, bytes,
+     `repositoryRelease`, `minimumCompiler`, `integritySource`).
+   - `code/__byond_version_compat.dm` (`MIN_COMPILER_BUILD` and the `#error`
+     text).
+   - `scripts/byond_toolchain.py` (`REPOSITORY_ARCHIVE` and the release URL).
+   - `tools/byond/d3dx-package.json` and fixture `toolchain-contract.json`
+     files (hashes from the official Windows ZIP).
+   - Kestrel gate in `code/modules/kestrel/gaia_pilot.dm` (DLL name and
+     build check) and the DLL list in `scripts/windows/host/make-gaia-overlay.bat`
+     (keep the OLD DLL listed for rollback).
+   - Workflow version literals in `.github/workflows/`, then the remaining
+     literals: `git grep -n "OLD"` and fix every active hit (scripts,
+     launcher tests, server-management tests, watchdog `expected_byond`,
+     README, toolchain guide). Keep historical docs and receipts as they are,
+     and keep OLD as the rejected neighbour in negative-control tests.
+   - New `docs/byond-<major><build>.md` with pinned bytes, release-note
+     summary, Kestrel identity and the rehearsal result.
+4. Launcher and DLL package audit: run the launcher tests in
+   `tools/opendream-client/native/tests/` and its `test_release.py`; if the
+   launcher embeds the pin, bump its version (both `native/version.json` and
+   `native/Civ13.Launcher.csproj`) and give the user release steps.
+5. Verify: `bash scripts/cloud_byond_setup.sh`, `DreamMaker -max_errors 0
+   civ13.dme` (exact NEW banner, 0 errors, 0 warnings), then
+   `python3 scripts/agent_preflight.py all --write`. Fix every
+   version-related failure.
+6. Changelog blank. Admin-merge from a cloud thread: PC Remote Control
+   sessions cannot admin-merge. From this merge on, master compiles only with
+   NEW, so the OLD rollback build is the last pre-merge commit.
+
+## 3. Windows earth group (Gaia first)
+
+Prepare everything before anyone presses Update.
+
+1. Install NEW side by side in its own directory; keep OLD installed.
+2. Back up every file you edit as `<file>.bak-<YYYYMMDD>-pre-<NEW>`.
+3. Repoint `compiler` and `daemon` in BOTH the group config (`earth.json`)
+   AND every region's own `<region root>/data/shard-host/host.json`. The
+   launcher's Update reads each host.json; missing one gives
+   `#error Compile this project with the exact canonical BYOND pin`.
+4. Copy the NEW Kestrel DLL into Gaia's overlay next to the OLD one.
+5. Check, in Windows cmd from the group root:
+   `findstr /s /m /c:"OLD" earth.json host.json` lists no file, and the NEW
+   `dm.exe` prints the NEW banner.
+6. Give the user the launcher steps (they press the buttons; the Remote
+   Control screen-access card times out when nobody is at the PC):
+   1. Update Gaia and wait until it is loaded or has handed over.
+   2. Update the other regions. "mainland not awake and idle" means Gaia has
+      not finished yet; offline regions can update anyway since #7772.
+   3. Restart the Gateway from its row (Restart, not Update).
+   4. Ignore any old "Server" row (retired in #7780).
+7. Verify each region's newest world.log names NEW, Gaia reports Kestrel on,
+   and a player can join and travel.
+
+## 4. TDM box (Linux)
+
+Give every command to the user in a raw fenced block and say which machine
+and shell it runs on (Linux shell on the TDM box, not Windows cmd).
+
+1. Install NEW next to OLD and create new wrappers `~/bin/DreamMaker-<NEW>`
+   and `~/bin/DreamDaemon-<NEW>` (copy the OLD wrappers, change the path).
+2. Copy `librust_g.so` into the NEW `byond/bin`. Without it the gateway
+   handoff fails with `undefined symbol: http_request_async`.
+3. Back up and repoint the TDM group config and all three region host.json
+   files to the NEW wrappers.
+4. Pull the TDM source, restart the host service, then restart the group.
+   Group restart skips the gateway on purpose: restart it with
+   `--region gateway`. A stopped region needs `start`, not `restart`.
+5. Verify each region's newest world.log names NEW.
+
+## 5. Watch for engine regressions after cutover
+
+Check the first hours of runtime logs on every region. Known 516.1689 issues:
+
+- `json_encode()` writes control characters as lone surrogates that rust_g
+  rejects; anything fed to rust_g must avoid them (dictionary fix #7781).
+- `browse_rsc` images can arrive after the window (character preview #7776).
+
+Open a fix PR for each new one and add it to this list.
+
+## Rollback
+
+- Source: revert the re-pin merge (or build the last pre-merge commit) with
+  OLD.
+- Hosts: restore the `*.bak-<date>-pre-<NEW>` configs, which point back at the
+  OLD install, and Update/restart through the launcher (Linux: the restart
+  commands above).
+- Saves: restore the pre-upgrade save written by OLD, never a save written by
+  NEW, together with its matching build, overlay and host config.
+- If only Kestrel fails while the world checks pass, the world can run on
+  ordinary DM; confirm with the user before reopening.

@@ -149,6 +149,9 @@ var/global/redirect_all_players = null
 			output += "<p><a href='byond://?src=\ref[src];late_join=1'>["Join Game!"]</a></p>"
 
 	var/height = 310
+	if (region_gateway_lobby_room_url())
+		output += "<p><a href='byond://?src=\ref[src];return_to_gateway=1'>Return to Cartographer's Room</a></p>"
+		height += 30
 	output += "<p><a href='byond://?src=\ref[src];changelog=1'>What's New</A></p>"
 	if (practice_room_available())
 		output += "<p><a href='byond://?src=\ref[src];practice=1'>Practice Room</A></p>"
@@ -210,6 +213,9 @@ var/global/redirect_all_players = null
 	if (lobby_join_active)
 		return FALSE
 	if (!client)	return FALSE
+
+	if (href_list["return_to_gateway"])
+		return region_gateway_lobby_return(src)
 
 	if (href_list["show_preferences"])
 		client.prefs.ShowChoices(src)

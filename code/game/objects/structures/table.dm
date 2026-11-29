@@ -496,10 +496,7 @@
 		return
 
 	if (destroy_type == TBL_DESTROY)
-		for (var/i = TRUE, i <= framestackamount, i++)
-			new framestack(get_turf(src))
-		for (var/i = TRUE, i <= buildstackamount, i++)
-			new buildstack(get_turf(src))
+		recover_table_parts()
 		qdel(src)
 		return
 
@@ -507,9 +504,7 @@
 		to_chat(user, "<span class='notice'>You start disassembling [src]...</span>")
 		playsound(loc, 'sound/items/Screwdriver.ogg', 50, TRUE)
 		if (do_after(user, 20, target = src))
-			new frame(loc)
-			for (var/i = TRUE, i <= buildstackamount, i++)
-				new buildstack(get_turf(src))
+			recover_table_parts(return_frame = TRUE)
 			qdel(src)
 			return
 
@@ -517,13 +512,19 @@
 		to_chat(user, "<span class='notice'>You start deconstructing [src]...</span>")
 		playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
 		if (do_after(user, 40, target = src))
-			for (var/i = TRUE, i <= framestackamount, i++)
-				new framestack(get_turf(src))
-			for (var/i = TRUE, i <= buildstackamount, i++)
-				new buildstack(get_turf(src))
+			recover_table_parts()
 			playsound(loc, 'sound/items/Deconstruct.ogg', 50, TRUE)
 			qdel(src)
 			return
+
+/obj/structure/table/proc/recover_table_parts(return_frame = FALSE)
+	if (return_frame)
+		new frame(loc)
+	else
+		for (var/i = TRUE, i <= framestackamount, i++)
+			new framestack(get_turf(src))
+	for (var/i = TRUE, i <= buildstackamount, i++)
+		new buildstack(get_turf(src))
 
 /*
  * Glass tables

@@ -78,6 +78,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | `civ13-art-and-ui` | Any sprite, icon, animation, visual or UI layout change |
 | `civ13-map-renders` | Any `.dmm` change or map rotation change |
 | `civ13-server-ops` | Launcher, server, bot or deployment work |
+| `civ13-byond-upgrade` | Moving the BYOND pin to a new build or cutting servers over to one |
 | `github-workflow-troubleshooting` | Ambiguous PR, branch, permission or Actions state |
 
 ## Scoped reading index
