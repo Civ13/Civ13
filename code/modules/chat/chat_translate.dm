@@ -95,11 +95,12 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 /datum/chat_translator/proc/announce(client/C)
 	if (!C)
 		return
-	C << output(enabled() ? "1" : "0", "browser_chat:setTranslateServer")
 	var/datum/preferences/P = C.prefs
 	var/mode = P ? chat_translate_clean_mode(P.chat_translate_mode) : ""
 	var/lang = P ? chat_translate_clean_language_choice(P.chat_translate_lang) : ""
-	C << output(list2params(list(mode, lang)), "browser_chat:setTranslatePrefs")
+	var/scope = P ? chat_translate_clean_scope(P.chat_translate_scope) : ""
+	C << output(list2params(list(mode, lang, scope)), "browser_chat:setTranslatePrefs")
+	C << output(enabled() ? "1" : "0", "browser_chat:setTranslateServer")
 
 // Translate chat (Val, 2026-11-29): "off" (no Translate buttons, nothing is
 // sent), "demand" (a Translate button on lines that may be foreign) or "auto"
@@ -111,9 +112,13 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 /proc/chat_translate_clean_language_choice(lang)
 	return (istext(lang) && (lang == "system" || chat_translate_languages[lang])) ? lang : ""
 
-// The chat window's ?chat_translate_pref=<mode>&lang=<choice>. Saved with the
+// The scope follows the account, but the actual speaker tags do not leave the client.
+/proc/chat_translate_clean_scope(scope)
+	return (scope in list("all", "selected")) ? scope : ""
+
+// The chat window's ?chat_translate_pref=<mode>&lang=<choice>&scope=<scope>. Saved with the
 // player's preferences, so the choice follows the account to other computers.
-/datum/chat_translator/proc/save_reader_choice(client/C, mode, lang)
+/datum/chat_translator/proc/save_reader_choice(client/C, mode, lang, scope)
 	if (!istype(C, /client) || !C.prefs)
 		return
 	mode = chat_translate_clean_mode(mode)
@@ -121,10 +126,14 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	if (!mode || !lang)
 		return
 	var/datum/preferences/P = C.prefs
-	if (P.chat_translate_mode == mode && P.chat_translate_lang == lang)
+	scope = chat_translate_clean_scope(scope)
+	if (!scope)
+		scope = P.chat_translate_scope
+	if (P.chat_translate_mode == mode && P.chat_translate_lang == lang && P.chat_translate_scope == scope)
 		return
 	P.chat_translate_mode = mode
 	P.chat_translate_lang = lang
+	P.chat_translate_scope = scope
 	P.save_preferences()
 
 // A reader who turned translation off never reaches the translator, even if

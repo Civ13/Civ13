@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { pathToFileURL } = require('url');
+const http = require('http');
 const chrome = process.env.CHROME_BIN || process.env.CHROMIUM_PATH;
 const scratch = process.env.CHAT_TEST_TMP;
 if (!chrome || !scratch) throw new Error('Set CHROME_BIN (or CHROMIUM_PATH) and CHAT_TEST_TMP');
@@ -25,7 +25,8 @@ html = html.replace(bridge, 'window.__chatTestReady = true;');
 const dir = fs.mkdtempSync(path.join(scratch, 'chat-translate-'));
 const fixture = path.join(dir, 'fixture.html');
 fs.writeFileSync(fixture, html);
-for (const name of ['Alegreya-Regular.ttf', 'Alegreya-Bold.ttf', 'Alegreya-Italic.ttf', 'Alegreya-BoldItalic.ttf', 'Alegreya-Black.ttf', 'Wizard.ttf']) {
+const fonts = ['Alegreya-Regular.ttf', 'Alegreya-Bold.ttf', 'Alegreya-Italic.ttf', 'Alegreya-BoldItalic.ttf', 'Alegreya-Black.ttf', 'Wizard.ttf'];
+for (const name of fonts) {
   fs.copyFileSync(path.join(root, 'interface/fonts', name), path.join(dir, name));
 }
 fs.copyFileSync(path.join(root, 'code/js/purify.min.js'), path.join(dir, 'purify.min.js'));
@@ -63,18 +64,37 @@ const failures = [];
 const check = (ok, label) => { if (!ok) failures.push(label); };
 const settle = page => page.waitForTimeout(150);
 
+// Chromium does not guarantee localStorage persistence for file: URLs. Use
+// one origin with separate browser profiles so storage isolation is real.
+const assets = new Set(['fixture.html', 'purify.min.js', ...fonts]);
+const fixtureServer = http.createServer((req, res) => {
+  const name = req.url.slice(1);
+  if (!assets.has(name)) { res.writeHead(404).end(); return; }
+  const mime = name.endsWith('.html') ? 'text/html; charset=utf-8' :
+    name.endsWith('.js') ? 'application/javascript' : 'font/ttf';
+  res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+  res.end(fs.readFileSync(path.join(dir, name)));
+});
+
 (async function () {
-  let context;
+  let context, secondContext;
   const errors = [];
   try {
+    await new Promise((resolve, reject) => {
+      fixtureServer.once('error', reject);
+      fixtureServer.listen(0, '127.0.0.1', resolve);
+    });
+    const origin = 'http://127.0.0.1:' + fixtureServer.address().port;
+    const fixtureUrl = origin + '/fixture.html';
+    const localOnly = route => {
+      const url = new URL(route.request().url());
+      return url.origin === origin || url.protocol === 'data:' ? route.continue() : route.abort();
+    };
     context = await chromium.launchPersistentContext(path.join(dir, 'profile'), {
       executablePath: chrome, headless: true, viewport: { width: 560, height: 460 }, timeout: 15000, locale: 'en-US',
-      args: ['--disable-background-networking', '--disable-extensions', '--disable-sync', '--host-resolver-rules=MAP * ~NOTFOUND'],
+      args: ['--disable-background-networking', '--disable-extensions', '--disable-sync', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
     });
-    await context.route('**/*', route => {
-      const protocol = new URL(route.request().url()).protocol;
-      return protocol === 'file:' || protocol === 'data:' ? route.continue() : route.abort();
-    });
+    await context.route('**/*', localOnly);
     const page = context.pages()[0] || await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(fakeApis);
@@ -86,10 +106,10 @@ const settle = page => page.waitForTimeout(150);
       } catch (e) { /* none */ }
     });
     const load = async () => {
-      await page.goto(pathToFileURL(fixture).href, { waitUntil: 'load', timeout: 15000 });
+      await page.goto(fixtureUrl, { waitUntil: 'load', timeout: 15000 });
       await page.waitForFunction(() => window.__chatTestReady === true, null, { timeout: 15000 });
       // Stand-in for the world, which saves the choice with game preferences.
-      await page.evaluate(() => { window.__prefsSent = []; window.chatSendTranslatePrefs = (mode, lang) => window.__prefsSent.push(mode + ':' + lang); });
+      await page.evaluate(() => { window.__prefsSent = []; window.chatSendTranslatePrefs = (mode, lang, scope) => { window.__prefsSent.push(mode + ':' + lang); window.__savedTranslation = { mode, lang, scope }; }; });
     };
     const setMode = mode => page.evaluate(m => { const box = document.getElementById('chat-translate-mode'); box.value = m; box.dispatchEvent(new Event('change')); }, mode);
     await load();
@@ -319,6 +339,43 @@ const settle = page => page.waitForTimeout(150);
     await page.click('#messages > .message:last-child .chat-translate-sender-choice button');
     await settle(page);
     check((await requests()).length === 0, 'tagging does not translate an existing message');
+    const taggedChoice = await page.evaluate(() => window.__savedTranslation);
+    check(taggedChoice.mode === 'auto' && taggedChoice.lang === 'system', 'tagging saves automatic mode with symbolic System');
+    secondContext = await chromium.launchPersistentContext(path.join(dir, 'second-profile'), {
+      executablePath: chrome, headless: true, locale: 'fr-FR',
+      args: ['--disable-background-networking', '--disable-extensions', '--disable-sync', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+    });
+    await secondContext.route('**/*', localOnly);
+    const second = secondContext.pages()[0] || await secondContext.newPage();
+    second.on('pageerror', error => errors.push(error.message));
+    await second.goto(fixtureUrl, { waitUntil: 'load' });
+    await second.waitForFunction(() => window.__chatTestReady === true);
+    check(await second.evaluate(() => !localStorage.getItem('civ13-chat-translate-v2')), 'a second player device has no local translation preferences');
+    await second.evaluate(({ choice, messages }) => {
+      window.__freshDeviceRequests = [];
+      window.chatSendTranslatePrefs = () => {};
+      window.setTranslateServer('1');
+      window.setTranslatePrefs(choice.mode, choice.lang, choice.scope);
+      window.chatSendTranslate = (id, lang, text) => {
+        window.__freshDeviceRequests.push({ lang, text });
+        window.receiveTranslation(id, lang, '');
+      };
+      messages.forEach(message => window.receiveMessage(message));
+    }, { choice: taggedChoice, messages: [line(other, 'hola de otro'), line(alice, 'hola sin etiquetas en este equipo'),
+      say("<span class='chat-tr'>hola sin nombre</span>")] });
+    await settle(second);
+    check(await second.locator('#chat-translate-scope').inputValue() === 'selected', 'tagged-only scope follows the account to a clean device');
+    const beforeEveryone = await second.evaluate(() => window.__freshDeviceRequests.length);
+    check(beforeEveryone === 0, 'a clean device does not auto-translate any untagged line');
+    check(await second.locator('.chat-translate-offer button').count() === 3, 'one-off translation is still available');
+    await second.evaluate(msg => {
+      window.setTranslatePrefs('auto', 'system', 'all');
+      window.receiveMessage(msg);
+    }, line(other, 'hola después de todos'));
+    await second.waitForFunction(count => window.__freshDeviceRequests.length > count, beforeEveryone);
+    check(await second.evaluate(() => window.__freshDeviceRequests.at(-1).lang) === 'fr', 'an explicit Everyone account choice still works in the second device language');
+    await secondContext.close();
+    secondContext = null;
     await insert(line(other, 'hola diferente'), line(alice, 'hola elegida'), line(alice, 'hola oculta', 'chat-notr'));
     await settle(page);
     let filtered = await requests();
@@ -390,7 +447,9 @@ const settle = page => page.waitForTimeout(150);
     }
     check(errors.length === 0, 'no page errors: ' + errors.join('; '));
   } finally {
+    if (secondContext) await secondContext.close();
     if (context) await context.close();
+    if (fixtureServer.listening) await new Promise(resolve => fixtureServer.close(resolve));
   }
   if (failures.length) {
     console.error('FAIL\n- ' + failures.join('\n- '));
