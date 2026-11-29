@@ -1580,11 +1580,16 @@ var/global/list/human_face_icon_cache = list()
 	if (!update_icons)
 		queue_overlay_redraw()
 	overlays_standing[SURGERY_LEVEL] = null
-	var/image/total = new
+	var/obj/item/organ/external/last_open_organ
 	for (var/obj/item/organ/external/E in organs)
 		if (E.open)
-			var/image/I = image("icon"='icons/mob/surgery.dmi', "icon_state"="[E.name][round(E.open)]", "layer"=-SURGERY_LEVEL)
-			total = I
+			last_open_organ = E
+
+	var/image/total
+	if (last_open_organ)
+		total = image("icon"='icons/mob/surgery.dmi', "icon_state"="[last_open_organ.name][round(last_open_organ.open)]", "layer"=-SURGERY_LEVEL)
+	else
+		total = new
 
 	if (disease == TRUE)
 		if (disease_type == "plague")
