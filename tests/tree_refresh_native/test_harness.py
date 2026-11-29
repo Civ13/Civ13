@@ -178,6 +178,23 @@ class Preparation(unittest.TestCase):
         text=(ROOT/'code/modules/client/client_procs.dm').read_text()
         for header in ('/client/New(TopicData)','/client/Topic(href, href_list, hsrc)','/client/Del()'):Q.proc(text,header)
         Q.proc((ROOT/'tests/human_subtile/probe.dm').read_text(),'/proc/human_subtile_fixture_initialize()')
+    def test_frame_cache_counter_preserves_current_and_baseline_calls(self):
+        relative = 'code/modules/visibility/root_tree_presenter.dm'
+        source = (ROOT / relative).read_text()
+        current = (
+            '!frame || frame_appearances[T] != source_appearance || '
+            'frame_lights[T] != rgb || frame_dirs[T] != T.dir'
+        )
+        baseline = '!frame_inputs_unchanged(T, rgb, source_appearance)'
+        for call in (current, baseline):
+            with self.subTest(call=call):
+                adapted = Q.adapt(relative, source.replace(current, call))
+                self.assertEqual(adapted.count(f'var/tree_native_cache_miss = {call}'), 1)
+                self.assertEqual(adapted.count('tree_native_count("frame_cache_hits", src)'), 1)
+                self.assertEqual(adapted.count('if(tree_native_cache_miss)'), 1)
+        with self.assertRaises(ValueError):
+            Q.adapt(relative, source.replace(current, 'FALSE'))
+
     def test_incremental_trace_observations_strip_to_the_existing_adapters(self):
         import re
         for rel in set(Q.SPANS)|{'code/datums/observation/moved.dm','code/modules/visibility/root_light_snapshot.dm'}:

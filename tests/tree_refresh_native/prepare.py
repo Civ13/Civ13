@@ -72,7 +72,16 @@ def adapt(relative,text, trace=True):
         text=once(text,'/proc/los_refresh_moved_viewer(atom/movable/A, force_refresh = FALSE, list/previous_contexts)\n','/proc/los_refresh_moved_viewer(atom/movable/A, force_refresh = FALSE, list/previous_contexts)\n\ttree_native_checkpoint("postmove", A)\n')
     if relative=='code/modules/visibility/root_tree_presenter.dm':
         text=once(text,'\t\t\t\tframe = icon(T.icon, T.icon_state, T.dir)\n','\t\t\t\ttree_native_count("bakes", src)\n\t\t\t\tframe = icon(T.icon, T.icon_state, T.dir)\n')
-        text=once(text,'\t\tif(!frame_inputs_unchanged(T, rgb, source_appearance))\n','\t\tvar/tree_native_cache_hit = frame_inputs_unchanged(T, rgb, source_appearance)\n\t\tif(tree_native_cache_hit)\n\t\t\ttree_native_count("frame_cache_hits", src)\n\t\tif(!tree_native_cache_hit)\n')
+        cache_miss = (
+            '!frame || frame_appearances[T] != source_appearance || '
+            'frame_lights[T] != rgb || frame_dirs[T] != T.dir'
+        )
+        if f'\t\tif({cache_miss})\n' not in text:
+            cache_miss = '!frame_inputs_unchanged(T, rgb, source_appearance)'
+        text = once(text, f'\t\tif({cache_miss})\n',
+                    f'\t\tvar/tree_native_cache_miss = {cache_miss}\n'
+                    '\t\tif(!tree_native_cache_miss)\n\t\t\ttree_native_count("frame_cache_hits", src)\n'
+                    '\t\tif(tree_native_cache_miss)\n')
         text=once(text,'\t\t\troot_tree_set_frame(I, T, frame)\n','\t\t\ttree_native_count("frame_assignments", src)\n\t\t\troot_tree_set_frame(I, T, frame)\n')
         text=once(text,'\tif(light_keys[T] == key)\n\t\treturn light_values[T]','\tif(light_keys[T] == key)\n\t\ttree_native_count("light_cache_hits", src)\n\t\treturn light_values[T]')
         text=once(text,'\t\tfor(var/datum/root_tree_presenter/P in root_tree_presenters)\n','\t\tfor(var/datum/root_tree_presenter/P in root_tree_presenters)\n\t\t\ttree_native_count("notification_presenters", P)\n')
