@@ -29,7 +29,7 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	var/since_shadow = 0
 	var/report_interval = 3000 // deciseconds (5 minutes)
 	var/diagnostic = "not requested"
-	var/dll = "kestrel_gaia_pathscore_v1.dll"
+	var/dll = "kestrel_gaia_pathscore_516_1689.dll"
 /datum/kestrel_gaia_pilot/proc/fold(list/total, amount)
 	total[2] += amount
 	while(total[2] >= 1000000)
@@ -96,14 +96,17 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	if(settings["contract"] != "kestrel-gaia-pathscore-v1" || !(explicit_gaia || explicit_aotd))
 		note("ordinary DM: explicit supported instance/map pair required")
 		return
-	if(world.byond_version != 516 || world.byond_build != 1688 || world.system_type != MS_WINDOWS)
-		note("ordinary DM: requires Windows x86 BYOND 516.1688")
+	var/build = world.byond_build
+	// The native build matches the canonical 516.1689 pin for Gaia and TDM. Its
+	// versioned filename keeps the retired 1688 DLL (_v1) apart for rollback.
+	if(world.byond_version != 516 || world.system_type != MS_WINDOWS || build != 1689)
+		note("ordinary DM: unsupported Kestrel engine or instance")
 		return
 	if(!fexists(dll))
 		note("ordinary DM: reviewed artifact missing")
 		return
 	try
-		if(call_ext(dll, "byond:kestrel_gaia_identity")() != "kestrel-gaia-pathscore-v1;516.1688;windows-x86;ordered3")
+		if(call_ext(dll, "byond:kestrel_gaia_identity")() != "kestrel-gaia-pathscore-v1;516.[build];windows-x86;ordered3")
 			note("ordinary DM: native contract mismatch")
 			return
 		if(call_ext(dll, "byond:kestrel_configure")(TRUE, 1, FALSE) != TRUE)

@@ -44,7 +44,7 @@ def main():
         raise
     log=result.stdout+result.stderr;(a.output/'compiler.log').write_text(log)
     source_head(a.head)
-    ok=result.returncode==0 and 'DM compiler version 516.1688' in log and '0 errors, 0 warnings' in log
+    ok=result.returncode==0 and 'DM compiler version 516.1689' in log and '0 errors, 0 warnings' in log
     receipt.update(passed=ok,exit_code=result.returncode,status='passed' if ok else 'failed')
     receipt['artifacts']={str(p.name):{'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
        for p in [dme.with_suffix('.dmb'),dme.with_suffix('.rsc')] if p.is_file()}

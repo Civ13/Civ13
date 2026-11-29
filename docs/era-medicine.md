@@ -126,23 +126,52 @@ Built first (proposed numbers, open to Val's tuning):
 - Surface wound healing in bed is unchanged: its numbers are pinned by the
   bed-healing tests and need Val's call before they move.
 
+Then (phase 3b):
+
+- Pain and shock join the matrix: the handbook gives a first-aid line when a
+  patient is in heavy pain or shock (pain or shock stage 40 or more), listing
+  willow bark, spirits, aspirin and morphine as the reader can supply them.
+  Pain relief with overdose limits already existed (laudanum, opium,
+  morphine, willow), as did burn kits and wormwood tea for worms.
+- Safer amputation (Surgical Theory): a surgeon who knows it ties off the
+  stump of a surgical amputation, so it does not bleed (`tie_off_amputation()`).
+- Diagnosis by symptoms already works: the handbook names the illness and its
+  stage from what it sees and lists only what the reader can supply.
+
 Still to build:
 
 - Infirmary role: sanitation (washed bedding, cleaned floors).
-- Apothecary role: better burn dressings, parasite purges in measured doses,
-  pain relief (laudanum, willow) with overdose limits.
-- More capable surgery at Surgical Theory: setting compound fractures, safer
-  amputation with less blood loss.
-- Diagnosis by symptoms: the handbook names likely causes from signs and
-  points to what the reader can supply, so the choice follows the patient and
-  the stores.
+- Setting compound fractures at Surgical Theory.
 
 ## Phase 4 - 1873 and 1903: clean operating rooms and the lab
 
-- Clean operating rooms: surgery on a washed table in a cleaned room
-  (Germ Theory) carries much less wound infection.
-- Anesthesia (Anesthetic Surgery): no pain shock during surgery.
-- Bedside exams: a thermometer reading and pulse check in the handbook.
+Built first (phase 4a, proposed numbers open to Val's tuning):
+
+- Clean operating rooms (Germ Theory): a surgeon who knows it, operating
+  indoors on a patient lying on an operating table, bed or table with no blood
+  on or next to it, passes on a quarter of the germs on their hands or gloves
+  (`clean_surgery.dm`, `surgery_germ_scale()`). Operating tables are not
+  craftable, so a clean bed or table counts too. Washing hands still matters.
+- Bedside thermometer: a filled thermometer used on a person on help intent
+  reads their body temperature and names a fever or chill. The matrix gives
+  the readings for fever in infected wounds and flu.
+
+Then (phase 4b):
+
+- Pulse check: the doctor's handbook feels a living patient's pulse and says
+  what a slow, fast, racing, thready or absent pulse points to
+  (`handbook_pulse_line()`). Feeling a pulse is ancient, so it is not gated.
+- IV saline rehydrates: saline glucose in the blood gives 10 water a unit, so
+  a drip keeps up a patient who cannot drink. Drinking it still gives 15 a
+  unit in all (10 from the stomach and 5 from the half dose that reaches the
+  blood).
+- Anaesthesia already works: an unconscious or sleeping patient feels no
+  surgery pain (`custom_pain()` skips them), soporific and chloral hydrate
+  put a patient under, strong painkillers block it, and Anesthetic Surgery
+  makes each surgery step 15% more likely to succeed. No change needed.
+
+Still to build:
+
 - Lab confirmation widened: stool and stomach samples, so swallowed poison
   and worms can be confirmed too.
 - Better fluid support: IV saline as standard dehydration care.

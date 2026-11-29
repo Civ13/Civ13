@@ -99,7 +99,7 @@ var/list/human_subtile_crawl_changes = list()
 
 /proc/human_subtile_fixture_crawl()
 	human_subtile_fixture_phase = "crawl acceptance"
-	human_subtile_crawl_assert(world.byond_version == 516 && world.byond_build == 1688, "crawl_current_engine")
+	human_subtile_crawl_assert(world.byond_version == 516 && world.byond_build == 1689, "crawl_current_engine")
 	for (var/posture in list("prone", "scramble", "weakened"))
 		for (var/direction in list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
 			var/mob/living/human/subtile_fixture/crawl/H = human_subtile_crawl_actor()

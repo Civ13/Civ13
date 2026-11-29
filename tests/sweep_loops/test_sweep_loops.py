@@ -2,7 +2,7 @@
 
 A DM for-in loop over a large list that sleeps between batches pays a cost
 proportional to the whole list each time it resumes, and world.tick_usage
-does not see it. Measured on 516.1688 (300k entries, 20% tick gate): for-in
+does not see it. Measured on 516.1689 (300k entries, 20% tick gate): for-in
 held the server ~44% behind real time; an index loop over the same list had
 no drift. The day/night sweep must therefore index its snapshots.
 """

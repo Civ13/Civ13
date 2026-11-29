@@ -43,6 +43,7 @@ var/medicine_runtime_error = FALSE
 		medicine_lab_checks()
 		medicine_first_line_checks()
 		medicine_sickroom_checks()
+		medicine_clean_surgery_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -144,6 +145,8 @@ var/medicine_runtime_error = FALSE
 	medicine_check(findtext(stone, "Broken bones: Splint the limb"), "first aid names the injury and what to do")
 	medicine_check(findtext(stone, "washing the wound") && !findtext(stone, "rinsing with wine"), "stone-age first aid offers washing but not spirits")
 	medicine_check(!findtext(stone, "setting the bone"), "stone-age first aid leaves out bone setting")
+	var/pain = medicine_text(treatment_first_aid_lines(reader, list("pain")))
+	medicine_check(findtext(pain, "Pain and shock:") && findtext(pain, "willow bark") && !findtext(pain, "morphine"), "stone-age pain advice offers willow bark, not morphine")
 	map.ordinal_age = 1
 	var/classical = medicine_text(treatment_first_aid_lines(reader, list("fracture", "wound_infection")))
 	medicine_check(findtext(classical, "setting the bone") && findtext(classical, "rinsing with wine"), "313 B.C. first aid adds bone setting and spirits")
@@ -190,3 +193,43 @@ var/medicine_runtime_error = FALSE
 	qdel(P)
 	qdel(own)
 	qdel(other)
+
+/proc/medicine_clean_surgery_checks()
+	var/turf/T = locate(14, 10, 1)
+	var/area/A = get_area(T)
+	var/old_location = A.location
+	A.location = AREA_INSIDE
+	var/obj/structure/table/table = new(T)
+	var/mob/living/human/medicine_probe/patient = new(T)
+	var/mob/living/human/medicine_probe/surgeon = new(locate(15, 10, 1))
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "no clean-room germ cut before Germ Theory")
+	map.ordinal_age = 5
+	medicine_check(surgery_germ_scale(surgeon, patient) < 1, "a clean table indoors cuts surgery germs at 1903")
+	var/obj/effect/decal/cleanable/blood/B = new(locate(13, 10, 1))
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "blood next to the table spoils the clean room")
+	qdel(B)
+	A.location = AREA_OUTSIDE
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "a table in the open is not a clean room")
+	A.location = AREA_INSIDE
+	patient.bodytemperature = T0C + 39
+	medicine_check(findtext(body_temperature_reading(patient), "a high fever"), "the thermometer names a high fever")
+	patient.bodytemperature = T0C + 37
+	medicine_check(findtext(body_temperature_reading(patient), "normal"), "the thermometer reads a normal temperature")
+	medicine_check(findtext(handbook_pulse_line(patient), "Pulse"), "the handbook reads a living patient's pulse ([handbook_pulse_line(patient)])")
+	var/old_water = patient.water
+	patient.water = 0
+	var/datum/reagent/saline_glucose/S = new
+	S.affect_blood(patient, 0, 1)
+	medicine_check(patient.water == 10, "a unit of saline in the blood gives 10 water ([patient.water])")
+	patient.water = 0
+	S.affect_ingest(patient, 0, 1)
+	medicine_check(patient.water == 15, "a drunk unit of saline still gives 15 water ([patient.water])")
+	patient.water = old_water
+	qdel(S)
+	map.ordinal_age = 0
+	A.location = old_location
+	qdel(patient)
+	qdel(surgeon)
+	qdel(table)

@@ -172,7 +172,7 @@ var/human_subtile_fixture_deer_watched = FALSE
 	H.step_y = py - ty * 32
 
 /proc/human_subtile_fixture_headless()
-	human_subtile_fixture_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	human_subtile_fixture_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 	human_subtile_fixture_phase = "headless normal"
 	var/mob/living/human/subtile_fixture/H = human_subtile_fixture_actor(2, 2)
 	human_subtile_fixture_assert(!H.human_subtile_enabled, "optin_default_disabled")

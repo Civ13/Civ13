@@ -91,7 +91,7 @@ def stage(output, head, expected_scope):
 def validate_receipt(row, head, phase):
     common.require(isinstance(row, dict) and row.get("head") == head and row.get("phase") == phase,
                    "wrong fixture identity")
-    common.require((row.get("version"), row.get("build"), row.get("port")) == (516, 1688, 0),
+    common.require((row.get("version"), row.get("build"), row.get("port")) == (516, 1689, 0),
                    "wrong engine or port")
     common.require(row.get("ok") == 1 and not row.get("error"), "fixture assertion failed")
     if phase == "writer":

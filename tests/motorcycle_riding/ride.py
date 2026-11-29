@@ -8,7 +8,7 @@ squarely on the bike, never runs into itself, glides with the bike on every
 leg and gets its own glide back after dismounting. result.json also holds the
 frames that tests/motorcycle_riding/render.py draws.
 
-    python3 tests/motorcycle_riding/ride.py --byond-bin ~/byond-516.1688/byond/bin
+    python3 tests/motorcycle_riding/ride.py --byond-bin ~/byond-516.1689/byond/bin
 """
 import argparse
 import json

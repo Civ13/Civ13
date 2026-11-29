@@ -109,18 +109,18 @@ jobs:
         if: steps.byond_cache.outputs.cache-hit != 'true'
         shell: bash
         run: rm -rf -- "$RUNNER_TEMP/civ13-byond-archives"
-      - name: Install verified 516.1688 and compile exact game source
+      - name: Install verified 516.1689 and compile exact game source
         id: compile
         timeout-minutes: 15
         env:
           BYOND_MAJOR: '516'
-          BYOND_MINOR: '1688'
+          BYOND_MINOR: '1689'
           BYOND_ARCHIVE_SOURCE: repository-release
           BYOND_ARCHIVE_CACHE: ${{ runner.temp }}/civ13-byond-archives
         shell: bash
         run: |
           set -euo pipefail
-          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1688
+          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1689
           bash scripts/travis_pre_byond.sh
       - name: Save verified BYOND archive after successful compilation
         if: steps.compile.outcome == 'success' && steps.byond_cache.outputs.cache-hit != 'true'
@@ -237,7 +237,7 @@ jobs:
         run: |
           set -euo pipefail
           trap 'code=$?; printf "{\"exit_code\":%s}\n" "$code" > "$RUNNER_TEMP/lighting-interleave-meta/bootstrap.json"' EXIT
-          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1688
+          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1689
           sudo timeout -k 5 30 dpkg --add-architecture i386
           apt_acquire=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update
@@ -310,7 +310,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/human-spatial-meta"
           trap 'code=$?; printf "{\"exit_code\":%s}\n" "$code" > "$RUNNER_TEMP/human-spatial-meta/bootstrap.json"' EXIT
-          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1688
+          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1689
           sudo timeout -k 5 30 dpkg --add-architecture i386
           apt_acquire=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update
@@ -392,14 +392,14 @@ jobs:
         timeout-minutes: 18
         env:
           BYOND_MAJOR: '516'
-          BYOND_MINOR: '1688'
+          BYOND_MINOR: '1689'
           BYOND_ARCHIVE_SOURCE: repository-release
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/human-scale-meta"
           trap 'code=$?; printf "{\"exit_code\":%s}\n" "$code" > "$RUNNER_TEMP/human-scale-meta/bootstrap.json"' EXIT
-          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1688
+          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1689
           bash scripts/travis_pre_byond.sh
       - name: Run separately approved synthetic scale comparison
         timeout-minutes: 68
@@ -474,7 +474,7 @@ jobs:
         run: |
           set -euo pipefail
           trap 'code=$?; printf "{\"exit_code\":%s}\n" "$code" > "$RUNNER_TEMP/debug-lossy-meta/bootstrap.json"' EXIT
-          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1688
+          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1689
           sudo timeout -k 5 30 dpkg --add-architecture i386
           apt_acquire=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update
@@ -555,7 +555,7 @@ jobs:
         run: |
           set -euo pipefail
           trap 'code=$?; printf "{\"exit_code\":%s}\n" "$code" > "$RUNNER_TEMP/debug-combined-meta/bootstrap.json"' EXIT
-          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1688
+          test "$(python3 scripts/byond_toolchain.py field version)" = 516.1689
           sudo timeout -k 5 30 dpkg --add-architecture i386
           apt_acquire=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
           sudo env DEBIAN_FRONTEND=noninteractive timeout -k 5 120 apt-get "${apt_acquire[@]}" update

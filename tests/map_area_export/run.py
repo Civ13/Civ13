@@ -6,7 +6,7 @@
    object contents, renames and runtime objects left out.
 4. The same for a whole-world export of both levels of the scene.
 
-    python3 tests/map_area_export/run.py --byond-bin ~/byond-516.1688/byond/bin
+    python3 tests/map_area_export/run.py --byond-bin ~/byond-516.1689/byond/bin
 
 Never downloads anything; works only in a temporary directory.
 """

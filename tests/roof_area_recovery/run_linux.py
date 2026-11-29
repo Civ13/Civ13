@@ -20,8 +20,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 19327
-ENGINE = {'DreamMaker': 'b9f175ac9a24662a9ba6fa64652b669aff77ff4787b81b84497dff544f166677',
-          'DreamDaemon': '112b3f4e74b95d82b7e117de35fae70f773e4b770a3302f8c0c33758f9e2f4e1'}
+ENGINE = {'DreamMaker': '1597ddbc0eaabd22fb3a09c66199c50a05854060b21b1dff895597e0a89e5575',
+          'DreamDaemon': '1ca741a85f0334de2f24d9636f5013142e133c7e3ef2fd10cf03b69e9a68d97f'}
 NEGATIVES = ('missing-roof', 'wrong-base', 'missing-scalar', 'disabled-roof', 'unrelated-area',
              'duplicate-area', 'duplicate-placement', 'empty-instance', 'postflight-empty')
 PHASES = {'main': ('write', 'read', *NEGATIVES, 'write-covered', 'read-covered'),

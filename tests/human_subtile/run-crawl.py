@@ -1,4 +1,4 @@
-"""Exact-Git 516.1688 crawl fixture using the unchanged containment policy.
+"""Exact-Git 516.1689 crawl fixture using the unchanged containment policy.
 
 Preparation is offline. Compile-only launches no world. Local native runtime
 remains held unless the existing no-socket profile is separately applicable.
@@ -21,7 +21,7 @@ require = diagonal.require
 
 def prepare(out, control='none'):
     manifest = legacy.prepare(diagonal.ROOT, out, 'human')
-    manifest['target_engine'] = '516.1688'
+    manifest['target_engine'] = '516.1689'
     manifest['crawl_control'] = control
     diagonal.adapt(out, manifest, 'tests/human_subtile/probe.dm',
                    '\t\t\thuman_subtile_fixture_headless()',
@@ -69,7 +69,7 @@ def main():
     require(build.returncode == 0, 'Current-engine compile failed')
     legacy.validate_compile(log, dme.with_suffix('.dmb').name)
     if args.compile_only:
-        (out / 'compile-accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1688',
+        (out / 'compile-accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1689',
             compile_passed=True, runtime_executed=False, control=args.control)) + '\n')
         print('PASS current-engine compile; no world launched: ' + manifest['head'])
         return
@@ -86,7 +86,7 @@ def main():
     receipt = json.loads(diagonal.read_bounded(work / 'receipt.json'))
     (out / 'crawl-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     require(result.returncode == 0 and not legacy.DIAGNOSTICS.search(diagnostics), 'Native diagnostic/exit failure')
-    require(receipt['head'] == manifest['head'] and receipt['port'] == 0 and (receipt['byond_version'], receipt['byond_build']) == (516, 1688), 'Wrong source/engine/port')
+    require(receipt['head'] == manifest['head'] and receipt['port'] == 0 and (receipt['byond_version'], receipt['byond_build']) == (516, 1689), 'Wrong source/engine/port')
     ending = '\r\n' if os.name == 'nt' else '\n'
     require((work / 'port-closed.txt').read_bytes() == ('closed' + ending).encode(), 'No closed-port witness')
     expected = {'none': (None, 200), 'late-start': ('crawl_progress_during_wait_final_arrival_paid', 4),
@@ -94,7 +94,7 @@ def main():
     require((receipt['error'], receipt['crawl_checks']) == expected and receipt['checks'] == 69,
             'Unexpected/incomplete native assertion: ' + str((receipt['error'], receipt['crawl_checks'], receipt['checks'])))
     require((work / 'result.txt').read_bytes() == (('FAIL ' + expected[0] if expected[0] else 'PASS') + ending).encode(), 'Wrong result marker')
-    (out / 'accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1688', control=args.control,
+    (out / 'accepted.json').write_text(json.dumps(dict(head=manifest['head'], engine='516.1689', control=args.control,
         accepted=True, artifacts=artifacts, checks=receipt['crawl_checks'], expected_error=expected[0],
         scope='full-source native fixture, explicit headless authority; no rendering/client acceptance'), indent=2) + '\n')
     print('PASS crawl/control: ' + manifest['head'])

@@ -35,7 +35,7 @@ def load(path):
 
 CURRENT = load(HERE/'current_runtime.py')
 CONTRACT = load(ROOT/'tests/new_z_budget/z_budget_evidence.py')
-IDENTITY = dict(version='516.1688', archive=dict(sha256='a'*64),
+IDENTITY = dict(version='516.1689', archive=dict(sha256='a'*64),
                 members={name: dict(sha256='b'*64) for name in
                          ('DreamMaker','DreamDaemon','libbyond.so','libext.so')})
 STEPS = ('Verify protected sleep transfers and bounded save compatibility',
@@ -114,7 +114,7 @@ class CurrentMatrix(unittest.TestCase):
         self.assertEqual(runtime.checks[-1], 'compile')
         dme = Path(cwd)/command[-1]
         for suffix in ('.dmb','.rsc'): dme.with_suffix(suffix).write_bytes(b'inert mock artifact')
-        return 'DM compiler version 516.1688\n'+(artifact or dme.with_suffix('.dmb').name)+' - 0 errors, 0 warnings\n'
+        return 'DM compiler version 516.1689\n'+(artifact or dme.with_suffix('.dmb').name)+' - 0 errors, 0 warnings\n'
 
     def child(self):
         return NS(pid=123,wait=lambda timeout:None,poll=lambda:0,terminate=lambda:None,kill=lambda:None)
@@ -138,7 +138,7 @@ class CurrentMatrix(unittest.TestCase):
 
     def test_current_mode_rejects_other_versions_and_all_unselected_or_held_flags_before_effects(self):
         with patch.object(CURRENT.sys,'platform','linux'), patch.object(CURRENT,'load',side_effect=[
-                NS(verify_linux=Mock(return_value=dict(IDENTITY,version='516.1681'))),CONTRACT]), self.assertRaisesRegex(ValueError,'exactly 516.1688'):
+                NS(verify_linux=Mock(return_value=dict(IDENTITY,version='516.1681'))),CONTRACT]), self.assertRaisesRegex(ValueError,'exactly 516.1689'):
             CURRENT.CurrentRuntime('unused','unused.zip')
         rejected = {
             'run-durable-world.py': (['--roof-areas'],['--zone-topology'],['--persistence-year'],['--prepare-only'],
@@ -172,10 +172,10 @@ class CurrentMatrix(unittest.TestCase):
         old=(HERE/'dimension_bootstrap_probe.dm').read_text()
         self.assertEqual(hashlib.sha256(old.encode()).hexdigest(), '8d8ed1aee114c8d4bf837b969e25dac779b8d1f1887c91d6afb5574bf73225d7')
         projected,receipt=module.current_probe(old)
-        self.assertEqual(projected,old.replace('world.byond_build == 1681','world.byond_build == 1688',1))
+        self.assertEqual(projected,old.replace('world.byond_build == 1681','world.byond_build == 1689',1))
         self.assertEqual(receipt['original_sha256'],hashlib.sha256(old.encode()).hexdigest())
         self.assertEqual(receipt['projected_sha256'],hashlib.sha256(projected.encode()).hexdigest())
-        for bad in (old+'\n',old.replace('1681','1688'),old.replace('1681','1681 || TRUE'),old+old):
+        for bad in (old+'\n',old.replace('1681','1689'),old.replace('1681','1681 || TRUE'),old+old):
             with self.subTest(), self.assertRaisesRegex(RuntimeError,'hash or runtime assertion'): module.current_probe(bad)
         self.assertEqual((HERE/'dimension_bootstrap_probe.dm').read_text(),old)
 
@@ -226,7 +226,7 @@ class CurrentMatrix(unittest.TestCase):
                     (cwd/'runtime.log').write_text('clean')
                     (cwd/'result.txt').write_text('FAIL: rejected save allocated levels' if control and not writer else 'PASS')
                     (cwd/'receipt.json').write_text(json.dumps(dict(checks=4 if writer else 20,maxz=count,
-                        allocations=0 if writer else int(count==3),byond_version=516,byond_build=1681 if wrong_build else 1688)))
+                        allocations=0 if writer else int(count==3),byond_version=516,byond_build=1681 if wrong_build else 1689)))
                 return self.child()
             args=['dimension','--byond-bin',str(tools),'--byond-archive','inert.zip']
             if control: args+=['--negative-control',control]
@@ -242,7 +242,7 @@ class CurrentMatrix(unittest.TestCase):
             error,launched,checks,receipt=self.dimension(control)
             self.assertIsNone(error); self.assertEqual(launched,checks)
             self.assertEqual(len(launched),31 if control is None else 5)
-            self.assertEqual(receipt['runtime_projection']['contract'],'current-516.1688')
+            self.assertEqual(receipt['runtime_projection']['contract'],'current-516.1689')
         error,launched,checks,_=self.dimension(wrong_build=True)
         self.assertIsInstance(error,RuntimeError); self.assertEqual(len(launched),2)
         error,launched,checks,_=self.dimension(drift=True)
@@ -403,7 +403,7 @@ class CurrentMatrix(unittest.TestCase):
                 if label.endswith('-compile'):
                     artifact=Path(command[-1]).with_suffix('.dmb').name
                     self.compile([command[0],command[-1]],stage,runtime=NS(checks=['compile']),artifact=artifact)
-                    kwargs['stdout'].write(('DM compiler version 516.1688\n'+artifact+' - 0 errors, 0 warnings\n').encode())
+                    kwargs['stdout'].write(('DM compiler version 516.1689\n'+artifact+' - 0 errors, 0 warnings\n').encode())
                 elif label=='writer-fixture':
                     (stage/'fixture.sav').write_bytes(b'synthetic fixture'); (stage/'malformed.sav').write_bytes(b'malformed synthetic fixture')
                     (stage/'writer-ok.txt').write_text('WRITER_OK')
@@ -420,7 +420,7 @@ class CurrentMatrix(unittest.TestCase):
                     patch.object(module.tempfile,'mkdtemp',return_value=str(stage)), patch.object(subprocess,'run',side_effect=run), patch('builtins.print'):
                 module.main()
             self.assertEqual(launched,['writer-compile','reader-compile','writer-fixture','reader-selftest','reader-reject'])
-            self.assertEqual(json.loads((stage/'selftest-summary.json').read_text())['compiler_required'],'516.1688')
+            self.assertEqual(json.loads((stage/'selftest-summary.json').read_text())['compiler_required'],'516.1689')
 
     def test_oracle_tails_and_historical_refusals_are_unchanged(self):
         markers={'tests/world_save/run-durable-world.py':"        result_path = output / 'metadata-result.json'",

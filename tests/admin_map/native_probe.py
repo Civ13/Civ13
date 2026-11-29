@@ -6,7 +6,7 @@ compiler, runs it once in DreamDaemon from a fresh evidence directory and
 checks result.json. No client, no live server files, no ports opened to
 anything but the local daemon. Generated sources are removed afterwards.
 
-    python3 tests/admin_map/native_probe.py --byond-bin ~/byond-516.1688/byond/bin --output /fresh/dir
+    python3 tests/admin_map/native_probe.py --byond-bin ~/byond-516.1689/byond/bin --output /fresh/dir
 """
 import argparse
 import json

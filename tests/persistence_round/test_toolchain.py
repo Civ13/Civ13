@@ -24,7 +24,7 @@ EXPECTED = {None: 'PASS: fixture complete', 'vote': 'FAIL: vote creation blocked
     'ticker': 'FAIL: finished flag cleared', 'deferred': 'FAIL: deferred round end cancelled',
     'save': 'FAIL: save guard preserves persistent round state',
     'startup': 'FAIL: startup guard preserves persistent round state'}
-IDENTITY = dict(version='516.1688', platform='linux', archive=dict(sha256='a'*64, bytes=4887281),
+IDENTITY = dict(version='516.1689', platform='linux', archive=dict(sha256='a'*64, bytes=4887281),
     members={name: dict(sha256='b'*64, bytes=10)
              for name in ('DreamMaker', 'DreamDaemon', 'libbyond.so', 'libext.so')})
 
@@ -83,7 +83,7 @@ class ContinuousRoundToolchain(unittest.TestCase):
                     self.assertIn('#include "tests/persistence_round/probe.dm"', environment)
                     for suffix in ('.dmb', '.rsc'): (root/(prefix+suffix)).write_bytes(b'Nonexecutable compiled placeholder')
                     output = compile_output if compile_output is not None else (
-                        'DM compiler version '+('516.1688' if current else '516.1681')+'\n'+prefix+'.dmb - 0 errors, 0 warnings\n')
+                        'DM compiler version '+('516.1689' if current else '516.1681')+'\n'+prefix+'.dmb - 0 errors, 0 warnings\n')
                     return subprocess.CompletedProcess(command, compile_exit, output, '')
                 self.assertEqual(command[command.index('-ip')+1], '127.0.0.1')
                 self.assertIn('-nowebclient', command)
@@ -128,15 +128,15 @@ class ContinuousRoundToolchain(unittest.TestCase):
                 runner.prepare_world(invalid)
 
     def test_current_compile_rejects_wrong_duplicate_or_dirty_banner_and_process_failure(self):
-        clean = 'DM compiler version 516.1688\n.persistence_round_ci.dmb - 0 errors, 0 warnings\n'
-        for output, code in ((clean.replace('1688', '1681'), 0), (clean+clean, 0),
+        clean = 'DM compiler version 516.1689\n.persistence_round_ci.dmb - 0 errors, 0 warnings\n'
+        for output, code in ((clean.replace('1689', '1681'), 0), (clean+clean, 0),
                              (clean.replace('0 warnings', '1 warning'), 0), (clean+'BUG: injected\n', 0), (clean, 1)):
             with self.subTest(output=output, code=code), self.assertRaises(RuntimeError):
                 self.exercise(compile_output=output, compile_exit=code)
 
     def test_legacy_mode_still_rejects_current_banner(self):
         with self.assertRaisesRegex(RuntimeError, 'Pinned compilation failed'):
-            self.exercise(current=False, compile_output='DM compiler version 516.1688\n.persistence_round_ci.dmb - 0 errors, 0 warnings\n')
+            self.exercise(current=False, compile_output='DM compiler version 516.1689\n.persistence_round_ci.dmb - 0 errors, 0 warnings\n')
 
     def test_identity_drift_and_owned_probe_collision_refuse_progress(self):
         with self.assertRaisesRegex(ValueError, 'member changed'): self.exercise(drift=True)

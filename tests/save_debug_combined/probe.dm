@@ -232,7 +232,7 @@ var/global/list/combined_capsule
 	OpenPort("none")
 	var/list/result = list("phase" = world.params["phase"], "head" = world.params["tested_commit"], "scope" = world.params["scope"], "byond_version" = byond_version, "byond_build" = byond_build, "port" = port, "error" = null)
 	try
-		debug_fixture_assert(!port && byond_version == 516 && byond_build == 1688, "fixture_engine_or_port")
+		debug_fixture_assert(!port && byond_version == 516 && byond_build == 1689, "fixture_engine_or_port")
 		debug_fixture_initialize()
 		if(result["phase"] == "writer") debug_fixture_writer(result)
 		else if(result["phase"] == "reader") debug_fixture_reader(result)

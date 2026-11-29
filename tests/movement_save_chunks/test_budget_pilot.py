@@ -28,13 +28,13 @@ class PilotTests(unittest.TestCase):
             identities.append(True)
             if identity_fail == len(identities):
                 raise ValueError('Pinned identity mismatch')
-            return dict(version='516.1688')
+            return dict(version='516.1689')
         def run(command, cwd, prefix, limits, deadline):
             launches.append((prefix, command, vars(limits).copy(), deadline))
             code = 0
             state = 'exited'
             if prefix == 'compile':
-                (cwd / 'compile.log').write_text('DM compiler version 516.1688\nbenchmark.dmb - 0 errors, 0 warnings\n')
+                (cwd / 'compile.log').write_text('DM compiler version 516.1689\nbenchmark.dmb - 0 errors, 0 warnings\n')
                 (cwd / 'benchmark.dmb').write_bytes(b'offline fake')
             else:
                 index = len([r for r in launches if r[0] == 'daemon']) - 1
@@ -167,7 +167,7 @@ class PilotFinalizationTests(unittest.TestCase):
             if fault == 'daemon_cleanup' and prefix == 'daemon':
                 raise primary
             if prefix == 'compile':
-                (cwd / 'compile.log').write_text('DM compiler version 516.1688\nbenchmark.dmb - 0 errors, 0 warnings\n')
+                (cwd / 'compile.log').write_text('DM compiler version 516.1689\nbenchmark.dmb - 0 errors, 0 warnings\n')
                 (cwd / 'benchmark.dmb').write_bytes(b'offline fake')
             else:
                 baseline = int(command[-1].split('baseline=')[1])
@@ -188,7 +188,7 @@ class PilotFinalizationTests(unittest.TestCase):
                 return real_write(*args, **kwargs)
             with __import__('contextlib').ExitStack() as stack:
                 stack.enter_context(patch.object(pilot.sys, 'platform', 'linux'))
-                stack.enter_context(patch.object(pilot.bench, 'verify_runtime', return_value={'version':'516.1688'}))
+                stack.enter_context(patch.object(pilot.bench, 'verify_runtime', return_value={'version':'516.1689'}))
                 stack.enter_context(patch.object(pilot.bench, 'run_monitored', side_effect=run))
                 stack.enter_context(patch.object(pilot.bench.subprocess, 'Popen', side_effect=AssertionError('No native execution')))
                 stack.enter_context(patch.object(pilot.sys, 'stderr', stderr))

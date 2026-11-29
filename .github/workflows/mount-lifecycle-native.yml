@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 env:
   BYOND_MAJOR: "516"
-  BYOND_MINOR: "1688"
+  BYOND_MINOR: "1689"
   PYTHONDONTWRITEBYTECODE: "1"
 jobs:
   acceptance:

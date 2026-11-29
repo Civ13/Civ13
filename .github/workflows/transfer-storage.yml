@@ -67,5 +67,5 @@ jobs:
         env:
           PILOT_SECONDS: ${{ inputs.seconds }}
         run: |
-          python3 -B tests/transfer_storage/pilot/run.py --byond-bin "$HOME/byond-516.1688/byond/bin" \
+          python3 -B tests/transfer_storage/pilot/run.py --byond-bin "$HOME/byond-516.1689/byond/bin" \
             --rust-g "$RUNNER_TEMP/librust_g.so" --seconds "$PILOT_SECONDS" --seed "$GITHUB_RUN_ID" --keep-logs

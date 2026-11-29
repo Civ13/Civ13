@@ -62,7 +62,7 @@ var/region_admin_send_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/region_admin_send_probe
-	region_admin_send_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	region_admin_send_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// The sea: the six western columns, then land.
 	for (var/tx = 1 to 6)

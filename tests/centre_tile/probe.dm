@@ -125,7 +125,7 @@ var/centre_tile_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/centre_tile_probe
-	centre_tile_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	centre_tile_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// The tile switches at the halfway point in every direction. Before, east
 	// and north kept the old tile for the full 32px; west and south switched

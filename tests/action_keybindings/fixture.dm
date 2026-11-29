@@ -65,7 +65,7 @@ var/list/keybinding_failures = list()
 		keybinding_failures += message
 /world/New()
 	OpenPort("none")
-	check(port == 0 && byond_version == 516 && byond_build == 1688, "pin and closed port")
+	check(port == 0 && byond_version == 516 && byond_build == 1689, "pin and closed port")
 	var/datum/preferences/P = new
 	var/datum/keybinding_client/C = new
 	P.client = C

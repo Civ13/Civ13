@@ -207,6 +207,60 @@ class Sickroom(unittest.TestCase):
             self.assertIn("sickroom", [p[0] for p in A["remedies"]], kind)
 
 
+class Phase3b(unittest.TestCase):
+    def test_pain_first_aid_and_tied_stump(self):
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn('first_aid |= "pain"', attack)
+        self.assertTrue(any(a["id"] == "pain" for a in MATRIX["ailments"]))
+        generic = read("code/modules/surgery/generic.dm")
+        self.assertLess(generic.index("var/obj/item/organ/external/stump_parent = affected.parent"), generic.index("affected.droplimb(1,DROPLIMB_EDGE)"))
+        self.assertIn("tie_off_amputation(user, target, stump_parent)", generic)
+        tie = block(SICKROOM, "/proc/tie_off_amputation(")
+        self.assertIn('medicine_can_supply(user, "surgical_theory")', tie)
+        self.assertIn("stump_wound.clamped = TRUE", tie)
+        self.assertEqual(MATRIX["remedies"]["tied_off_stump"]["node"], "surgical_theory")
+
+
+CLEAN = read("code/modules/medicine/clean_surgery.dm")
+
+
+class Phase4a(unittest.TestCase):
+    def test_clean_room_scales_surgery_germs(self):
+        spread = block(read("code/modules/surgery/surgery.dm"), "proc/spread_germs_to_organ(")
+        self.assertIn("germ_level *= surgery_germ_scale(user, E.owner)", spread)
+        self.assertLess(spread.index("surgery_germ_scale"), spread.index("E.germ_level = max(germ_level"))
+        scale = block(CLEAN, "/proc/surgery_germ_scale(")
+        self.assertIn('medicine_can_supply(user, "germ_theory")', scale)
+        self.assertIn("AREA_INSIDE", scale)
+        self.assertIn("/obj/effect/decal/cleanable/blood", scale)
+        self.assertEqual(MATRIX["remedies"]["clean_operating_room"]["node"], "germ_theory")
+        A = next(a for a in MATRIX["ailments"] if a["id"] == "wound_infection")
+        self.assertIn("clean_operating_room", [p[0] for p in A["remedies"]])
+
+    def test_thermometer_reads_on_help_intent(self):
+        attack = block(CLEAN, "/obj/item/weapon/thermometer/attack(")
+        self.assertIn("I_HELP", attack)
+        self.assertIn("filled", attack)
+        self.assertIn("body_temperature_reading(M)", attack)
+        self.assertNotIn("/obj/item/weapon/thermometer/attack(", read("code/modules/1713/mercury_crafts.dm"))
+
+
+class Phase4b(unittest.TestCase):
+    def test_handbook_feels_the_pulse(self):
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn("handbook_pulse_line(H)", attack)
+        pulse = block(CLEAN, "/proc/handbook_pulse_line(")
+        for state in ("PULSE_NONE", "PULSE_SLOW", "PULSE_FAST", "PULSE_2FAST", "PULSE_THREADY"):
+            self.assertIn(state, pulse)
+
+    def test_drip_rehydrates_and_drinking_is_unchanged(self):
+        saline = MEDICINE[MEDICINE.index("/datum/reagent/saline_glucose/affect_blood("):]
+        blood = saline[:saline.index("/datum/reagent/saline_glucose/affect_ingest(")]
+        ingest = saline[saline.index("/datum/reagent/saline_glucose/affect_ingest("):saline.index("/datum/reagent/prontosil")]
+        self.assertIn("M.water + removed * 10", blood)
+        self.assertIn("M.water + removed * 10", ingest)  # plus half a dose via ..() = 15
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")

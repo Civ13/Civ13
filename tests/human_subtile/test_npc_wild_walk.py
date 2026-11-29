@@ -27,7 +27,7 @@ class WildWalkContracts(unittest.TestCase):
         self.assertIn('var/npc_subtile_species_enabled = FALSE', self.source)
         self.assertNotIn('return lag * world.tick_lag', self.source)
         # Native walk lag is deciseconds rounded down to whole ticks (at least
-        # one), as tests/wildlife_arrival measured on 516.1688.
+        # one), as tests/wildlife_arrival measured on 516.1689.
         world = SimpleNamespace(tick_lag=1)
         convert = project(self.source, '/mob/living/simple_animal/proc/npc_subtile_native_interval', 'src, lag', {'world': world, 'floor': math.floor})
         for tick, lag, expected in ((0.5, 6, 6), (1, 2, 2), (2, 3, 2), (0.4, 3, 2.8), (0.4, 1, 0.8), (0.4, 4, 4), (0.4, 0.1, 0.4)):

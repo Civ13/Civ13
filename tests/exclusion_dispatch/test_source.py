@@ -1036,7 +1036,7 @@ class EventRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             normal = self.execute_runner(directory)
-            omitted = self.execute_runner(directory, 'target-omit', source_version='516.1688')
+            omitted = self.execute_runner(directory, 'target-omit', source_version='516.1689')
             pattern = r'^/atom/movable/(baseline|candidate)_runtime\(key\)\n(?:\t[^\n]*\n)+'
             normal_hooks = [m.group() for m in re.finditer(pattern, normal, re.M)]
             omitted_hooks = [m.group() for m in re.finditer(pattern, omitted, re.M)]
@@ -1051,7 +1051,7 @@ class EventRunnerTests(unittest.TestCase):
             self.assertEqual(normal_hooks[3], omitted_hooks[3])
             evolved_dir = directory / 'evolved'
             evolved_dir.mkdir()
-            evolved = self.execute_runner(evolved_dir, 'target-omit', source_version='516.1688', extra_movable=True)
+            evolved = self.execute_runner(evolved_dir, 'target-omit', source_version='516.1689', extra_movable=True)
             evolved_hooks = [m.group() for m in re.finditer(pattern, evolved, re.M)]
             self.assertEqual(len(evolved_hooks), 4)
             self.assertIn('key == "original_target"', evolved_hooks[0])
@@ -1272,7 +1272,7 @@ class Current1688RunnerTests(unittest.TestCase):
     def result(self, mode='parity'):
         return dict(cases=1000, failures=0 if mode=='parity' else 1,
                     target_failures=1 if mode=='target-omit' else 2 if mode=='parent' else 0,
-                    byond_version=516, byond_build=1688, samples=[], details=[],
+                    byond_version=516, byond_build=1689, samples=[], details=[],
                     network=dict(closed_port=0, reopen_result=0, after_reopen_port=0))
 
     def test_historical_runner_unchanged_and_workflow_only_replaces_existing_guarded_lane(self):
@@ -1342,20 +1342,20 @@ class Current1688RunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); output=root/'packet'; binary=root/'bin'; archive=root/'pinned.zip'
             checks=[]; calls=[]
-            runtime=SimpleNamespace(bin_dir=binary, identity={'version':'516.1688'},
+            runtime=SimpleNamespace(bin_dir=binary, identity={'version':'516.1689'},
                 before_launch=lambda role,where: checks.append((role,where)),
                 validate_compile=Mock())
             def run(command, work, role, deadline):
                 calls.append((role,command))
                 if role.endswith('-prepare'):
                     mode=role.removesuffix('-prepare'); packet=output/(mode+'.json')
-                    self.assertIn('--source-version',command); self.assertIn('516.1688',command)
-                    packet.write_text(json.dumps({'required_version':'516.1688','native_execution':False}))
+                    self.assertIn('--source-version',command); self.assertIn('516.1689',command)
+                    packet.write_text(json.dumps({'required_version':'516.1689','native_execution':False}))
                     packet.with_suffix('.sources').mkdir()
                     return ''
                 mode=Path(work).name.removesuffix('.sources')
                 self.assertEqual(checks[-1][0],mode+'-'+role)
-                if role=='compile': return 'DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings\n'
+                if role=='compile': return 'DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings\n'
                 (Path(work)/'runtime.log').write_text('World opened on network port 1 for address 127.0.0.1.\n')
                 (Path(work)/'result.json').write_text(json.dumps(self.result(mode)))
                 return ''
@@ -1372,9 +1372,9 @@ class Current1688RunnerTests(unittest.TestCase):
 
     def test_current_compiler_contract_rejects_wrong_duplicate_and_dirty_evidence(self):
         runtime=object.__new__(self.runner.current.CurrentRuntime)
-        runtime.identity={'version':'516.1688'}
+        runtime.identity={'version':'516.1689'}
         runtime.compiler=self.runner.current.load('exclusion_compile_contract',ROOT/'tests/new_z_budget/z_budget_evidence.py')
-        clean='DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings\n'
+        clean='DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings\n'
         runtime.validate_compile(0,clean,'probe.dmb')
         for bad in (clean.replace('1688','1681'), clean.replace('1688','16880'), clean+clean,
                     clean.replace('probe.dmb','other.dmb'), clean+'runtime error: bad ref\n'):
@@ -1384,12 +1384,12 @@ class Current1688RunnerTests(unittest.TestCase):
     def test_identity_failure_precedes_first_compiler_and_leaves_native_unexecuted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); output=root/'packet'; binary=root/'bin'; archive=root/'pinned.zip'
-            runtime=SimpleNamespace(bin_dir=binary, identity={'version':'516.1688'},
+            runtime=SimpleNamespace(bin_dir=binary, identity={'version':'516.1689'},
                 before_launch=Mock(side_effect=ValueError('archive member changed')))
             def prepare(command, work, role, deadline):
                 self.assertEqual(role, 'parity-prepare')
                 packet=output/'parity.json'
-                packet.write_text(json.dumps({'required_version':'516.1688','native_execution':False}))
+                packet.write_text(json.dumps({'required_version':'516.1689','native_execution':False}))
                 packet.with_suffix('.sources').mkdir()
                 return ''
             with patch.object(sys,'argv',['runner','--byond-bin',str(binary),'--byond-archive',str(archive),'--output',str(output)]), \

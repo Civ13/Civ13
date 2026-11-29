@@ -28,7 +28,7 @@ class PreparationTests(unittest.TestCase):
             'code/dependency.dm': b'// full dependency retained\n',
             'code/modules/visibility/root_light_snapshot.dm': b'/proc/root_light_rgb(turf/root, mob/viewer)\n\treturn null\n',
             'code/modules/visibility/root_tree_presenter.dm': b'\tI.pixel_x = 0\n',
-            'tools/byond/version.json': b'{"version":"516.1688"}',
+            'tools/byond/version.json': b'{"version":"516.1689"}',
         }
         for name, guards in prepare.isolation.GUARDS.items():
             inputs[name] = ''.join(signature + '\n\treturn \"original unreachable\"\n' for signature, _ in guards).encode()

@@ -29,7 +29,7 @@ class DecayRatePreparationTests(unittest.TestCase):
             for control in (None, 'omit-restart'):
                 output = Path(tmp) / (control or 'baseline')
                 args = [sys.executable, '-B', str(RUNNER), '--probe', 'decay-rate',
-                        '--byond-bin', '.', '--expected-byond-version', '516.1688',
+                        '--byond-bin', '.', '--expected-byond-version', '516.1689',
                         '--prepare-only', '--output', str(output)]
                 if control:
                     args += ['--decay-rate-control', control]

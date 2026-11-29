@@ -1960,7 +1960,7 @@ class AggregateTests(unittest.TestCase):
                       ci.aggregate(plan, baseline, invalid, jobs, False))
 
     def test_selected_compilation_rejects_missing_or_wrong_toolchain_metadata(self):
-        for label in (None, 'BYOND 516.1681', 'BYOND 516.1689'):
+        for label in (None, 'BYOND 516.1681', 'BYOND 516.1688'):
             plan, baseline, compiler, jobs = fixtures()
             plan['compile']['selected'] = True
             baseline['selection_sha256'] = compiler['selection_sha256'] = ci.digest(plan)

@@ -174,7 +174,7 @@ var/global/lighting_interleave_light_calls = 0
 	OpenPort("none")
 	var/list/result = list("phase" = world.params["phase"], "head" = world.params["tested_commit"], "version" = byond_version, "build" = byond_build, "port" = port, "ok" = FALSE, "cases" = list())
 	try
-		lighting_interleave_assert(!port && byond_version == 516 && byond_build == 1688, "engine or port")
+		lighting_interleave_assert(!port && byond_version == 516 && byond_build == 1689, "engine or port")
 		human_subtile_fixture_initialize()
 		global.game_id = "lighting-interleave-round"
 		if(world.params["phase"] == "writer")

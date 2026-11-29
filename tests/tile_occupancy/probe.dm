@@ -84,7 +84,7 @@ var/list/tile_probe_notes = list()
 	build_research_tree()
 	map = new /obj/map_metadata/tile_probe
 	map.ordinal_age = 8
-	tile_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	tile_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// Every floor and wall type is classified by the shared rule.
 	var/floors = 0

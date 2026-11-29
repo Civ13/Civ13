@@ -37,7 +37,7 @@ works.
 
 #### Infected wounds
 
-- **Signs:** A wound that is red, hot and getting worse; fever.
+- **Signs:** A wound that is red, hot and getting worse; fever (a thermometer reads 37.5 degrees or more).
 - **First aid:** Clean and dress the wound; keep the patient washed.
 - **Limits:** Washing only helps before an infection sets in; after that it needs medicine. An infection left long enough kills the limb.
 
@@ -46,6 +46,7 @@ works.
 | Washing the wound | halves the germs before infection sets in | from the start |
 | Washing with soap | cleans the wound before infection sets in | from the start |
 | Rinsing with wine or spirits | cleans the wound before infection sets in | Field Surgery (313 B.C.) |
+| A clean operating room | surgery brings in far fewer germs | Germ Theory (1903) |
 | Chewed healing herbs | fights the infection | from the start |
 | Silver dressings | cleans the wound | Herbalism (5000 B.C.) |
 | Trauma kits | cleans the wound | Apothecary (1013) |
@@ -75,13 +76,28 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Surgery | amputates a ruined limb cleanly and fits prosthetics | Field Surgery (313 B.C.) |
+| Tying off the stump | the stump of a surgical amputation does not bleed | Surgical Theory (1713) |
 
 
 ### Blood loss and shock
 
+#### Pain and shock
+
+- **Signs:** Screaming, shaking, unable to stand from the pain.
+- **First aid:** Lay the patient down and keep them still, then treat what hurts.
+- **Limits:** Strong painkillers such as morphine overdose easily: measure the dose.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Bed rest | rest lets the pain fade | from the start |
+| Willow bark | eases pain | from the start |
+| Wine or spirits | dulls pain | from the start |
+| Aspirin | eases pain | Pharmacology (1903) |
+| Morphine | stops severe pain | Pharmacology (1903) |
+
 #### Blood loss and shock
 
-- **Signs:** Pale, weak and cold; fainting.
+- **Signs:** Pale, weak and cold; fainting; a racing or thready pulse.
 - **First aid:** Stop the bleeding, lay the patient down, keep them warm, fed and drinking.
 
 | Treatment | What it does | Available |
@@ -181,7 +197,7 @@ works.
 
 #### Influenza
 
-- **Signs:** Sniffing, coughing and sneezing, then a high fever.
+- **Signs:** Sniffing, coughing and sneezing, then a high fever (a thermometer reads 38.5 degrees or more).
 - **First aid:** Rest in bed and keep warm. A sterile mask stops it spreading.
 - **Limits:** Antibiotics such as penicillin do nothing for flu.
 
