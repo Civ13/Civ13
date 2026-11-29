@@ -84,7 +84,8 @@ map, and `--check` reports a stale map. The layout came from a design pass on
   with a locked admin room.
 - South: a duelling ring with stands, a mess hall, a tavern and a football
   pitch (goals keep a Red-Blue score; the pitch lockers hand out boots and a
-  jersey and put the player on that side for passes and tackles).
+  jersey and put the player on that side for passes and tackles). The crowd
+  loop plays on the pitch and in its spectator areas only.
 
 Stairs in the arrival hall lead to level 2, the annex (design pass on
 2026-11-08, project file `tdm-barracks/annex-design.md`):

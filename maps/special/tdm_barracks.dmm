@@ -399,6 +399,14 @@
 "hx" = (/obj/structure/poster/faction/blue/mil1,/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
 "hy" = (/obj/structure/closet/cabinet,/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
 "hz" = (/obj/structure/sign/custom/plaque{name = "Blue conference room"; desc = "For the Blue faction on event days. The doors open for the Blue roster, coordinators and admins. Orders are on the board; the roster is kept in the briefing room."},/turf/floor/carpet/bluecarpet,/area/caribbean/barracks/annex/faction_room/blue)
+"ia" = (/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ib" = (/obj/structure/lamp/streetlight/alwayson,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ic" = (/obj/structure/barracks/kit_locker/football_blue,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"id" = (/obj/structure/sign/custom/plaque{name = "Football pitch"; desc = "Take football boots and a jersey from a locker; only boots can kick. Walk into the ball to dribble, click a tile to pass or shoot. Red defends the west goal, Blue the east."},/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ie" = (/obj/structure/bed/chair/wood/bleacher{dir = 1},/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"if" = (/obj/structure/bed/chair/wood/bleacher,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ig" = (/obj/structure/barracks/kit_locker/football_red,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
+"ih" = (/obj/structure/barracks/football_board,/turf/floor/plating/concrete,/area/caribbean/barracks/football_stands)
 
 (1,1,1) = {"
 aa
@@ -6531,22 +6539,22 @@ ae
 ae
 ad
 ad
-cT
-ae
-ae
-ae
-ae
+ib
+ia
+ia
+ia
+ia
 cW
 cV
 cV
 cV
 cV
 cU
-ae
-ae
-ae
-ae
-cT
+ia
+ia
+ia
+ia
+ib
 aa
 aa
 "}
@@ -6613,22 +6621,22 @@ ae
 ae
 ad
 ad
-dc
-ae
-ae
-ae
-ae
+id
+ia
+ia
+ia
+ia
 db
 da
 da
 da
 da
 cZ
-ae
-ae
-ae
-ae
-ae
+ia
+ia
+ia
+ia
+ia
 aa
 aa
 "}
@@ -6695,8 +6703,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -6710,7 +6718,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -6777,8 +6785,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -6792,7 +6800,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -6859,8 +6867,8 @@ ae
 ae
 ad
 ad
-dm
-dg
+ig
+if
 df
 df
 df
@@ -6874,7 +6882,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -6941,8 +6949,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -6956,7 +6964,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7023,8 +7031,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7038,7 +7046,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7105,8 +7113,8 @@ aM
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7120,7 +7128,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7187,8 +7195,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7202,7 +7210,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7269,8 +7277,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7284,7 +7292,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7351,8 +7359,8 @@ ae
 ae
 ae
 ay
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7366,7 +7374,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7433,8 +7441,8 @@ ae
 ae
 ae
 ay
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7448,7 +7456,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7515,8 +7523,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -7530,7 +7538,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -7597,8 +7605,8 @@ ae
 ae
 ad
 ad
-dz
-dg
+ih
+if
 df
 df
 df
@@ -7612,7 +7620,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7679,8 +7687,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7694,7 +7702,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7761,8 +7769,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7776,7 +7784,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7843,8 +7851,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -7858,7 +7866,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -7925,8 +7933,8 @@ ae
 ae
 ad
 ad
-dD
-dg
+ic
+if
 df
 df
 df
@@ -7940,7 +7948,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -8007,8 +8015,8 @@ ae
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -8022,7 +8030,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -8089,8 +8097,8 @@ aM
 ae
 ad
 ad
-ae
-dg
+ia
+if
 df
 df
 df
@@ -8104,7 +8112,7 @@ df
 df
 df
 df
-de
+ie
 aa
 aa
 "}
@@ -8171,8 +8179,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -8186,7 +8194,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -8253,8 +8261,8 @@ ae
 ae
 ad
 ad
-ae
-ae
+ia
+ia
 df
 df
 df
@@ -8268,7 +8276,7 @@ df
 df
 df
 df
-ae
+ia
 aa
 aa
 "}
@@ -8335,22 +8343,22 @@ ae
 ae
 ad
 ad
-ae
-ae
-ae
-ae
-ae
+ia
+ia
+ia
+ia
+ia
 db
 dM
 dM
 dM
 dM
 cZ
-ae
-ae
-ae
-ae
-ae
+ia
+ia
+ia
+ia
+ia
 aa
 aa
 "}
@@ -8417,22 +8425,22 @@ ae
 ae
 ad
 ad
-cT
-ae
-ae
-ae
-ae
+ib
+ia
+ia
+ia
+ia
 dR
 dQ
 dQ
 dQ
 dQ
 dP
-ae
-ae
-ae
-ae
-cT
+ia
+ia
+ia
+ia
+ib
 aa
 aa
 "}
