@@ -16,6 +16,8 @@ shard_group = base.shard_group
 slots = base.slots
 mines = slots.mine_records
 Refused = shard_group.Refused
+sys.path.insert(0, str(HERE.parents[1]))
+from tools.procedural_maps.mine import landing, mine_dmm  # noqa: E402
 
 
 def fake_mine_build(record, out):
@@ -43,6 +45,7 @@ class MineRecordTests(Fixture):
 
     def issue(self, flavor='pit', head=None, top=1, origin='gaia', parent=None):
         return mines.issue(self.group, self.folder, origin, flavor, head or {'x': 10, 'y': 20, 'depth': 0}, top, parent=parent,
+                           origin_map=None if parent else 'NOMADS_GAIA',
                            now=1000)
 
     def test_ids_are_issued_in_order_and_never_reused(self):
@@ -119,7 +122,8 @@ class MineSlotTests(Fixture):
     def setUp(self):
         Fixture.setUp(self)
         self.folder = slots.slots_dir(self.group)
-        self.mine = mines.issue(self.group, self.folder, 'gaia', 'deep', {'x': 30, 'y': 40, 'depth': 4}, 5, now=1000)
+        self.mine = mines.issue(self.group, self.folder, 'gaia', 'deep', {'x': 30, 'y': 40, 'depth': 4}, 5, now=1000,
+                                origin_map='NOMADS_GAIA')
 
     def give(self, mine_id='mine-1'):
         return slots.give_mine(self.group, self.host, 'far1', mine_id, build=fake_mine_build, now=2000)
@@ -162,8 +166,11 @@ class MineSlotTests(Fixture):
         self.assertNotIn('seed', slots.mine_status(self.group)['mine-1'])
 
     def test_a_mine_is_given_to_one_free_stopped_slot_and_never_parked_or_archived(self):
-        with self.assertRaisesRegex(Refused, 'not built yet'):
-            slots.give_mine(self.group, self.host, 'far1', 'mine-1')
+        def broken(record, out):
+            out.mkdir(parents=True)
+            raise ValueError('MINE_SIDE: no')
+        with self.assertRaisesRegex(Refused, 'MINE_SIDE'):
+            slots.give_mine(self.group, self.host, 'far1', 'mine-1', build=broken)
         self.assertFalse((self.folder / 'mines' / 'maps' / 'mine-1').exists(), 'a failed build leaves nothing behind')
         with self.assertRaisesRegex(Refused, 'no mine mine-7'):
             self.give('mine-7')
@@ -306,11 +313,43 @@ class MineSlotTests(Fixture):
 
     def test_a_mine_that_cannot_be_built_tells_the_coordinator(self):
         slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
-        answer = slots.open_land(self.group, self.host, 'far1', mock.Mock())
-        self.assertIn('not built yet', answer['failed'])
+        with mock.patch.object(slots, 'default_mine_build', side_effect=Refused('the rock would not form')):
+            answer = slots.open_land(self.group, self.host, 'far1', mock.Mock())
+        self.assertIn('would not form', answer['failed'])
         failed = slots.read_wish(self.group, slots.FAILED, 'far1')
         self.assertEqual(('mine-1', False), (failed['key'], failed['parked']))
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
+
+    def test_the_mine_map_is_its_first_floor_around_a_landing_chamber(self):
+        answer = slots.give_mine(self.group, self.host, 'far1', 'mine-1', now=2000)  # the real builder
+        text = Path(answer['map']).read_text(encoding='utf-8')
+        keys = dict(line.split(' = ', 1) for line in text.splitlines() if line.startswith('"') and ' = ' in line)
+        rows = text.split('(1,1,1) = {"\n', 1)[1].split('\n"}', 1)[0].splitlines()
+        side = mines.FLAVORS['deep']['side']
+        self.assertEqual([side] * side, [len(row) for row in rows])
+        cells = {(x + 1, side - i): key for i, row in enumerate(rows) for x, key in enumerate(row)}
+        rim = {key for (x, y), key in cells.items() if x in (1, side) or y in (1, side)}
+        self.assertEqual({'"a"', '"f"'}, {'"%s"' % k for k in rim}, 'a bedrock rim, the map metadata in its corner')
+        self.assertIn('/obj/map_metadata/nomads/mine', keys['"f"'])
+        way = [xy for xy, key in cells.items() if key == 'e']
+        self.assertEqual([landing(side)], way, 'one way up, in the middle')
+        self.assertIn('/obj/structure/region_gate/mine_way_up', keys['"e"'])
+        # No open cell touches unformed rock: the chamber is ringed by formed rock.
+        for (x, y), key in cells.items():
+            if key in ('d', 'e'):
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        self.assertNotEqual('b', cells[(x + dx, y + dy)])
+        self.assertGreater(sum(key == 'b' for key in cells.values()), side * side * 0.9, 'the rest is unformed rock')
+        with self.assertRaisesRegex(ValueError, 'MINE_SIDE'):
+            mine_dmm(dict(mines.read(self.folder, 'mine-1'), side=8))
+
+    def test_a_mine_needs_its_origin_lands_map_for_its_continent_rates(self):
+        with self.assertRaisesRegex(Refused, 'origin_map'):
+            mines.issue(self.group, self.folder, 'gaia', 'pit', {'x': 1, 'y': 2, 'depth': 0}, 1)
+        drift = mines.issue(self.group, self.folder, None, 'drift', {'x': 3, 'y': 50, 'depth': 6}, 6, parent='mine-1')
+        self.assertEqual('NOMADS_GAIA', drift['origin_map'])
+        self.assertEqual('NOMADS_GAIA', mines.world_summary(drift, 'far1')['origin_map'])
 
     def test_a_wish_for_a_slot_holding_a_mine_is_refused(self):
         self.give()
@@ -334,7 +373,7 @@ class MineSlotTests(Fixture):
                 code = shard_group.main(['--config', config] + list(argv))
             return code, out.getvalue()
 
-        code, text = run('mine-issue', '--origin', 'gaia', '--flavor', 'pit', '--at', '12,34,0')
+        code, text = run('mine-issue', '--origin', 'gaia', '--origin-map', 'NOMADS_GAIA', '--flavor', 'pit', '--at', '12,34,0')
         self.assertEqual(0, code, text)
         self.assertIn('"mine-2"', text)
         code, text = run('mine-issue', '--flavor', 'drift', '--parent', 'mine-1', '--at', '1,50,6')

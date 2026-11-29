@@ -114,7 +114,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
                                                  body.get('lands'), body.get('land_done'), body.get('chart'),
                                                  body.get('chart_done'), body.get('colony_grants'),
                                                  body.get('nations'), body.get('nation_results'), body.get('start_region'),
-                                                 body.get('travelling'), body.get('chart_pass_results')),
+                                                 body.get('travelling'), body.get('chart_pass_results'),
+                                                 body.get('mines'), body.get('mine_results'), body.get('mine_stores_keep')),
         # Land stages (docs/land-stages.md): DM reads /lands, admins queue /land/set.
         '/lands': lambda body: store.lands(),
         '/land/sample': lambda body: store.land_sample(body.get('players'), body.get('living'), body.get('colonies')),
@@ -129,6 +130,15 @@ def _routes(store, radio, lobby=None, travel_refusal=None):
         '/chart': lambda body: store.chart(),
         '/chart/request': lambda body: store.request_chart(body.get('op'), body.get('x'), body.get('y'), body.get('admin'),
                                                            body.get('owner'), body.get('voyage'), body.get('data')),
+        # Small mines (docs/multi-depth-mining.md): DM reads /mines, asks with
+        # /mine/request, and drops told outcomes with /mine/seen.
+        '/mines': lambda body: store.mines(),
+        '/mine/request': lambda body: store.request_mine(body),
+        '/mine/seen': lambda body: store.mine_seen(body.get('ids')),
+        # A collapsed mine's entrance store: the coordinator puts it, the head reads it.
+        '/mine/store/put': lambda body: store.put_mine_store(body.get('mine'), body.get('generation'), body.get('part'),
+                                                             body.get('parts'), body.get('items')),
+        '/mine/store': lambda body: store.mine_store(body.get('mine')),
         '/chart/pass-result': lambda body: store.chart_pass_result(body.get('id'), body.get('actor')),
     }
     if lobby is not None:

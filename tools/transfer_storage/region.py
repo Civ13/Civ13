@@ -69,6 +69,14 @@ MAX_NATIONS = 200
 MAX_NATION_REQUESTS = 200
 NATION_RESULT_SECONDS = 7 * 24 * 3600
 ISLAND_PASS_RESULT_SECONDS = 24 * 3600
+# Small mines (docs/multi-depth-mining.md): a world's asks of the coordinator
+# for a mine, and the outcomes it has not told yet.
+MAX_MINE_REQUESTS = 100
+MAX_MINES = 500  # mines one land's snapshot lists
+MINE_RESULT_SECONDS = 24 * 3600
+MINE_FLAVORS = ('pit', 'deep', 'drift')
+_MINE_ID = re.compile(r'^mine-[1-9][0-9]{0,6}$')
+_MAP_ID = re.compile(r'^[A-Z][A-Z0-9_]{0,63}$')
 FACTION_NAME_MAX = 64
 
 
@@ -92,6 +100,38 @@ def account_key_valid(ckey):
     limit = 34 if isinstance(ckey, str) and ckey.startswith('@') else 32
     return isinstance(ckey, str) and 0 < len(ckey) <= limit and all(c.isdigit() or ('a' <= c <= 'z') or c == '@' for c in ckey)
 
+
+
+def mine_id_valid(value):
+    return isinstance(value, str) and bool(_MINE_ID.match(value))
+
+
+def mine_request_valid(request):
+    """A world's ask for a mine: 'dig' a new one (its flavor, where its head
+    stands as x, y and depth, the depth of its first floor, the land's map id,
+    and for a drift the mine it is dug from), 'open' a mine already dug, or
+    'emptied': players took everything out of its entrance store, which held
+    that generation's spill. actor is the account asking."""
+    if type(request) is not dict or not account_key_valid(request.get('actor')):
+        return False
+    op = request.get('op')
+    if op == 'dig':
+        head = request.get('head')
+        if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent'} \
+                or request.get('flavor') not in MINE_FLAVORS or type(head) is not dict or sorted(head) != ['depth', 'x', 'y'] \
+                or not all(type(head[k]) is int and 0 <= head[k] <= 4096 for k in head):
+            return False
+        if type(request.get('top_depth')) is not int or not 1 <= request['top_depth'] <= 8:
+            return False
+        if request['flavor'] == 'drift':
+            return mine_id_valid(request.get('parent')) and request.get('origin_map') is None
+        return request.get('parent') is None and isinstance(request.get('origin_map'), str) and bool(_MAP_ID.match(request['origin_map']))
+    if op == 'open':
+        return set(request) == {'op', 'actor', 'mine'} and mine_id_valid(request['mine'])
+    if op == 'emptied':
+        return set(request) == {'op', 'actor', 'mine', 'generation'} and mine_id_valid(request['mine']) \
+            and type(request['generation']) is int and 1 <= request['generation'] <= 16777215
+    return False
 
 
 def _chart_request_row(row):
@@ -318,6 +358,16 @@ class RegionStore(TrainLeaseQueue):
         db.execute('CREATE TABLE IF NOT EXISTS nation_request(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)')
         db.execute('''CREATE TABLE IF NOT EXISTS nation_result(
             id INTEGER PRIMARY KEY, actor TEXT NOT NULL, faction TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)''')
+        # Small mines: the coordinator's list of this land's mines, asks waiting
+        # for its next pass, and outcomes waiting for the world to tell the asker.
+        db.execute("INSERT OR IGNORE INTO meta VALUES ('mines', '{}')")
+        # Entrance stores of this land's collapsed mines, as the coordinator sent them, in parts.
+        db.execute('''CREATE TABLE IF NOT EXISTS mine_store(
+            mine TEXT NOT NULL, generation INTEGER NOT NULL, part INTEGER NOT NULL, parts INTEGER NOT NULL,
+            items TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(mine, part))''')
+        db.execute('CREATE TABLE IF NOT EXISTS mine_request(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)')
+        db.execute('''CREATE TABLE IF NOT EXISTS mine_result(
+            id INTEGER PRIMARY KEY, actor TEXT NOT NULL, op TEXT NOT NULL, mine TEXT, text TEXT, at INTEGER NOT NULL)''')
         db.execute('CREATE TABLE IF NOT EXISTS train_home_wait(ckey TEXT PRIMARY KEY, target TEXT NOT NULL, epoch TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS train_custody_witness(transfer_id TEXT PRIMARY KEY, epoch TEXT NOT NULL)')
         columns = {r[1] for r in db.execute('PRAGMA table_info(account_request)')}
@@ -974,11 +1024,15 @@ class RegionStore(TrainLeaseQueue):
                 'chart_requests': [_chart_request_row(row) for row in self.db.execute(
                     'SELECT id, op, x, y, owner, admin, voyage, data FROM chart_request ORDER BY id')],
                 'nation_requests': [dict(json.loads(b), id=i) for i, b in self.db.execute(
-                    'SELECT id, body FROM nation_request ORDER BY id')]}
+                    'SELECT id, body FROM nation_request ORDER BY id')],
+                'mine_requests': [dict(json.loads(b), id=i) for i, b in self.db.execute(
+                    'SELECT id, body FROM mine_request ORDER BY id')],
+                'mine_stores': self._mine_stores_held()}
 
     def apply_homes(self, epoch, rev, rows, done, reset=False, mainland=None, train_locks=None, train_decisions=None,
                     lands=None, land_done=None, chart=None, chart_done=None, colony_grants=None,
-                    nations=None, nation_results=None, start_region=None, travelling=None, chart_pass_results=None):
+                    nations=None, nation_results=None, start_region=None, travelling=None, chart_pass_results=None,
+                    mines=None, mine_results=None, mine_stores_keep=None):
         """The coordinator's answer: ledger rows newer than our copy (region
         None removes a home) and the request ids it has decided."""
         if not isinstance(epoch, str) or not epoch or not isinstance(rev, int) or rev < 0:
@@ -1077,6 +1131,34 @@ class RegionStore(TrainLeaseQueue):
                     self.db.execute('DELETE FROM nation_request WHERE id = ?', (r['id'],))
                 # A leader who never comes back does not keep outcomes forever.
                 self.db.execute('DELETE FROM nation_result WHERE at < ?', (now - NATION_RESULT_SECONDS,))
+            # An older coordinator sends no mines: keep what we have.
+            if mines is not None:
+                if type(mines) is not dict or len(mines) > MAX_MINES or not all(
+                        mine_id_valid(k) and type(v) is dict for k, v in mines.items()):
+                    raise TransferError('invalid mine list')
+                self._set_meta('mines', json.dumps(mines, sort_keys=True))
+            if mine_results is not None:
+                if type(mine_results) is not list or not all(
+                        type(r) is dict and type(r.get('id')) is int and (r.get('mine') is None or mine_id_valid(r['mine']))
+                        and (r.get('text') is None or isinstance(r['text'], str)) for r in mine_results):
+                    raise TransferError('invalid mine results')
+                now = int(time.time())
+                for r in mine_results:
+                    row = self.db.execute('SELECT body FROM mine_request WHERE id = ?', (r['id'],)).fetchone()
+                    if not row:
+                        continue
+                    asked = json.loads(row[0])
+                    self.db.execute('INSERT OR REPLACE INTO mine_result VALUES (?, ?, ?, ?, ?, ?)',
+                                    (r['id'], asked['actor'], asked['op'], r.get('mine'), (r.get('text') or None) and r['text'][:300], now))
+                    self.db.execute('DELETE FROM mine_request WHERE id = ?', (r['id'],))
+                self.db.execute('DELETE FROM mine_result WHERE at < ?', (now - MINE_RESULT_SECONDS,))
+            # Stores the coordinator no longer holds were emptied: forget them.
+            if mine_stores_keep is not None:
+                if type(mine_stores_keep) is not list or not all(mine_id_valid(m) for m in mine_stores_keep):
+                    raise TransferError('invalid mine store list')
+                for (mine,) in self.db.execute('SELECT DISTINCT mine FROM mine_store').fetchall():
+                    if mine not in mine_stores_keep:
+                        self.db.execute('DELETE FROM mine_store WHERE mine = ?', (mine,))
         return {'rev': rev}
 
     # -- land stages ---------------------------------------------------------
@@ -1160,6 +1242,82 @@ class RegionStore(TrainLeaseQueue):
         with self._tx():
             for i in ids:
                 self.db.execute('DELETE FROM nation_result WHERE id = ?', (i,))
+        return {}
+
+    # -- small mines (docs/multi-depth-mining.md) ----------------------------
+
+    def request_mine(self, body):
+        """A world's ask for a mine (mine_request_valid), decided on the
+        coordinator's next pass."""
+        if type(body) is not dict:
+            raise TransferError('bad mine request')
+        request = {k: body[k] for k in ('op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent', 'mine', 'generation')
+                   if k in body and body[k] is not None}
+        if request.get('op') == 'dig':
+            request.setdefault('parent', None)
+            request.setdefault('origin_map', None)
+        if not mine_request_valid(request):
+            raise TransferError('bad mine request')
+        with self._tx():
+            if self.db.execute('SELECT COUNT(*) FROM mine_request').fetchone()[0] >= MAX_MINE_REQUESTS:
+                raise TransferError('too many mine requests waiting')
+            cursor = self.db.execute('INSERT INTO mine_request(body) VALUES (?)', (json.dumps(request, sort_keys=True),))
+        return {'id': cursor.lastrowid}
+
+    def mines(self):
+        """This land's mines as the coordinator last sent them, asks still
+        waiting for it, and outcomes the world has not told yet: each names the
+        mine it was about (a new mine's id once it is dug) and, when refused, why."""
+        return {'mines': json.loads(self._meta('mines')),
+                'pending': [dict(json.loads(b), id=i) for i, b in self.db.execute('SELECT id, body FROM mine_request ORDER BY id')],
+                'results': [dict(zip(('id', 'actor', 'op', 'mine', 'text'), row)) for row in self.db.execute(
+                    'SELECT id, actor, op, mine, text FROM mine_result ORDER BY id')]}
+
+    def _mine_stores_held(self):
+        """Each store held whole, as 'generation/parts', for the coordinator."""
+        held = {}
+        for mine, generation, parts, count, items in self.db.execute(
+                'SELECT mine, generation, parts, COUNT(*), SUM(count) FROM mine_store GROUP BY mine, generation, parts'):
+            if count == parts:
+                held[mine] = '%d/%d' % (generation, items)
+        return held
+
+    def put_mine_store(self, mine, generation, part, parts, items):
+        """One part of a collapsed mine's entrance store, from the coordinator.
+        A store of another generation or shape is replaced."""
+        if not mine_id_valid(mine) or type(generation) is not int or not 1 <= generation <= 16777215:
+            raise TransferError('bad mine store')
+        if type(parts) is not int or type(part) is not int or not 1 <= part <= parts <= 100:
+            raise TransferError('bad mine store part')
+        if type(items) is not list or not all(type(i) is dict and i for i in items):
+            raise TransferError('bad mine store items')
+        with self._tx():
+            self.db.execute('DELETE FROM mine_store WHERE mine = ? AND (generation != ? OR parts != ?)', (mine, generation, parts))
+            self.db.execute('INSERT OR REPLACE INTO mine_store VALUES (?, ?, ?, ?, ?, ?)',
+                            (mine, generation, part, parts, json.dumps(items, sort_keys=True), len(items)))
+        return {}
+
+    def mine_store(self, mine):
+        """What the entrance store of mine holds, for its head: the generation
+        and the game's item records, or None until all of it has come."""
+        if not mine_id_valid(mine):
+            raise TransferError('bad mine')
+        rows = self.db.execute('SELECT generation, part, parts, items FROM mine_store WHERE mine = ? ORDER BY part',
+                               (mine,)).fetchall()
+        if not rows or len(rows) != rows[0][2]:
+            return {'store': None}
+        items = []
+        for row in rows:
+            items.extend(json.loads(row[3]))
+        return {'store': {'generation': rows[0][0], 'items': items}}
+
+    def mine_seen(self, ids):
+        """Outcomes the world has told."""
+        if type(ids) is not list or not all(type(i) is int for i in ids):
+            raise TransferError('bad mine result ids')
+        with self._tx():
+            for i in ids:
+                self.db.execute('DELETE FROM mine_result WHERE id = ?', (i,))
         return {}
 
     # -- world chart ---------------------------------------------------------

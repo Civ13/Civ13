@@ -20,6 +20,10 @@ var/list/preferences_datums = list()
 	var/UI_style_color = "#FFFFFF"
 	var/UI_style_alpha = 255
 	var/lobby_music_volume = 30
+	// Chat translation (code/modules/chat/chat_translate.dm): "off", "demand" or
+	// "auto", and the reading language. "" until the player picks one.
+	var/chat_translate_mode = ""
+	var/chat_translate_lang = ""
 	var/client_fps = DEFAULT_CLIENT_FPS
 	var/cursor = null
 

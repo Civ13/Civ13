@@ -77,6 +77,27 @@
 			playsound(usr, 'sound/items/unholster_sword02.ogg', 80, 1)
 			return TRUE
 
+// The keyboard path never drops a weapon on a failed draw.
+/obj/item/clothing/accessory/storage/sheath/proc/quick_sheath(mob/living/human/user, obj/item/W)
+	if (W)
+		attackby(W, user)
+		if (W.loc != hold)
+			return FALSE
+		playsound(user, 'sound/items/unholster_sword01.ogg', 50, TRUE)
+		return TRUE
+	var/obj/item/weapon/I = locate(/obj/item/weapon) in hold
+	if (!I)
+		return FALSE
+	if (!user.put_in_active_hand(I) && !user.put_in_inactive_hand(I))
+		to_chat(user, SPAN_WARNING("You can't get \the [I] into your hand right now."))
+		return FALSE
+	I.on_exit_storage(hold)
+	user.update_inv_l_hand()
+	user.update_inv_r_hand()
+	user.visible_message(SPAN_NOTICE("[user] draws \the [I]."), SPAN_NOTICE("You draw \the [I]."))
+	playsound(user, 'sound/items/unholster_sword02.ogg', 80, TRUE)
+	return TRUE
+
 /*obj/item/clothing/accessory/storage/sheath/update_icon()
 	if (hold.contents.len > 0)
 		icon_state = "[base_icon]"

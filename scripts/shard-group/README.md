@@ -583,7 +583,11 @@ time (the quietest hours on the Earth host were 1-5 AM Eastern). It is on by
 default only for the live group (`live: true`) that saves and fetches a remote,
 and off for TDM groups, which update between rounds. The host service starts one
 detached run per day at the time (`maintenance --scheduled`), or up to
-`late_minutes` later if the host was off or busy. The run resolves the group
+`late_minutes` later if the host was off or busy. A scheduled run that finds
+the mainland busy (an empty-world handover or a save under way) waits up to an
+hour for it to settle rather than giving up the day. A region's handover that
+fails because the mainland could not confirm its build (it was saving or
+loading) is asked again a minute later, up to ten times. The run resolves the group
 revision once and pins it in `<root>/.maintenance/pin.json`, so every stage and
 handover (and any empty-region update meanwhile) uses that commit once the
 mainland is running it. Maintenance stages and hands over the mainland first.
@@ -824,15 +828,16 @@ they start a server or how they save a region. See the
 ## Player help ("Ask for help")
 
 With a `player_help` key, the host service (`gaia_host.py serve`) runs one
-shared Python worker for this group:
+shared Python service for this group, answering in every region:
 
 ```json
-"player_help": {"config": "D:/GitHub/Civ13/data/player-help-config.json", "regions": ["gaia", "railyard"]}
+"player_help": {"config": "D:/GitHub/Civ13/data/player-help-config.json"}
 ```
 
 `config` names one private config for the group; a relative path is resolved
-next to the group JSON. `regions` defaults to every region. The worker watches each enabled region's
-private `SQL/player-help` folder independently. Requests, replies, limits,
+next to the group JSON. An older `regions` list is ignored: every region of the
+group gets help. The service watches each region's private `SQL/player-help`
+folder independently. Requests, replies, limits,
 heartbeats, and knowledge for different game builds stay separate; identical
 knowledge indexes can share memory. `workers` limits total concurrent model
 requests for the group; ready regions take turns. If a question cannot start
@@ -840,30 +845,29 @@ within about 30 seconds, it returns a busy message instead of using a model
 slot too late to deliver the answer. Do not point different game
 worlds at the same spool or share it between Persistence and TDM.
 
-Update the source checkout used by the host service and restart the **host
-service** through the usual host controls to pick up these scripts. Game worlds
-do not need a rebuild or restart for this change. Old standalone workers will
-keep their spool locks; the shared worker does not take them over while they
-are alive. To migrate an existing host, record which regions are wanted in
-**Player help**, then use **Stop all**, followed by **Start all** for the
-configured regions (or **Start region** only for those previously wanted).
-This briefly interrupts help, not gameplay. If a stop still shows an answer
-draining, wait for it to finish before starting again.
+Update the source checkout used by the host service to pick up these scripts.
+The running service reads the region list (`player-help/regions.json`) every
+second, so it starts answering in every region once the host service has
+rewritten that list; game worlds do not need a rebuild or restart. An older
+standalone worker keeps its spool lock; **Restart** in the launcher (or
+`help-restart`) ends it once its answers finish.
 
-- `help-status` lists per-region status, PID, and heartbeat freshness. Shared
-  regions have the same PID and log, `player-help/shared/worker.log` under
-  the group directory.
-- `help-stop [--region ID]` stops admitting new questions and lets in-flight
-  answers finish. Stopping one region does not terminate the shared process or
-  interrupt other regions. A stop that times out reports the still-draining
-  region rather than killing the shared process.
-- `help-start [--region ID]` re-enables the configured regions or the chosen
-  region. Explicitly starting an unlisted region keeps it wanted until stopped.
-  Starting one region after a group stop leaves the others stopped.
+- `help-status` reports the one service: `running`, `pid`, `starting` (still
+  loading), `regions`, `answering` (regions it is answering in), the freshest
+  `heartbeat_age_seconds`, `other_workers` (regions held by an older standalone
+  worker) and its `log`, `player-help/shared/worker.log` under the group
+  directory. `regions` lists each region's spool for detail.
+- `help-stop` stops admitting new questions, lets answers in progress finish,
+  and keeps the service stopped until `help-start`. A stop that times out
+  reports what is still draining rather than killing the service.
+- `help-start` clears the stop and starts the service.
+- `help-restart` stops, waits for the service to exit, then starts it again.
+  If it is still draining it stays stopped and says so.
 
-The launcher's **Player help** tab exposes the same controls. Individual game
-directories can still run a standalone bridge when not managed by a group, but
-do not run two workers against one spool.
+These actions act on the whole group and refuse `--region`. The launcher's
+**Player help** tab exposes the same controls. Individual game directories can
+still run a standalone bridge when not managed by a group, but do not run two
+workers against one spool.
 
 ## Fresh world (unlinked regions)
 

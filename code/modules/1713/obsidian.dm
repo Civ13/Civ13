@@ -639,14 +639,6 @@ var/global/list/obsidian_volcano_cells = list()
 	to_chat(user, "You fasten \the [S] with your [H].")
 	qdel(src)
 
-/obj/structure/mirror/obsidian/attackby(obj/item/I as obj, mob/user as mob)
-	if (is_tool(I, TOOL_HAMMER) && !shattered)
-		var/obj/item/mirror/obsidian/M = new /obj/item/mirror/obsidian(loc)
-		to_chat(user, "You unfasten \the [M] with your [I].")
-		qdel(src)
-		return
-	return ..()
-
 #undef OBSIDIAN_ICON
 #undef OBSIDIAN_VOLCANO_RANGE
 #undef OBSIDIAN_VOLCANO_BUCKET

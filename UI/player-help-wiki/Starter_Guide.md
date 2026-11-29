@@ -139,7 +139,7 @@ If you have no boilable container, milk and well water are safer than drinking d
 ```
 
 - To drink, hold a **mug**, **drinking glass**, bottle or **bucket** with its lid off and click yourself on **Help intent**. Aim at your **mouth** to drink. Aiming at any other part on Help intent washes that part instead (see [Hygiene](guides/Guide_to_Hygiene.md)).
-- **Wells** have disease-free freshwater. However, if there is excrement within four tiles of a well, the water becomes contaminated and unsafe to drink.
+- **Clean wells** provide freshwater. Nearby waste or floodwater running into the well can make it unsafe. See [Well runoff protection](guides/Guide_to_Your_First_Day.md#well-runoff-protection) for raised rims, covers, drains and how to clean a fouled well.
 - You can build a well over a **puddle** by using **stone**, if your faction has the required research levels.
 - "Raw" water needs to be **boiled** to be 100% safe. Otherwise, you have a chance of catching **cholera**. If you're dying, raw water may be a risk you'll have to take.
 

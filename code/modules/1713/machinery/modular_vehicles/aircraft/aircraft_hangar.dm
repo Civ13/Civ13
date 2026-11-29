@@ -6,7 +6,7 @@
 /obj/structure/car_workshop/hangar
 	name = "aircraft hangar"
 	desc = "An assembly press and jig for light airframes. Feed wood or aluminium for the airframe, steel for the engine, glass, cloth, cable and four unattached wheels. It builds an aircraft in the clear square northeast of the press. Finished aircraft need fuel and room for a takeoff roll."
-	icon_state = "workbench"
+	icon_state = "hangar"
 
 /obj/structure/car_workshop/hangar/models()
 	return aircraft_models().Copy()

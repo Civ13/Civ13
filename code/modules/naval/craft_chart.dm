@@ -204,7 +204,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		return A.name
 	return (party && C.register.party == party) ? "[C.name] (ours)" : C.name
 
-// Modular boats within reach of a tile of a sea level, one line each. The
+// Modular boats within reach in the same waters, one line each. The
 // sea chart and the carrier's radar both read these.
 /proc/sea_boat_contacts(turf/surface, reach, party = null)
 	. = list()
@@ -212,14 +212,14 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		return
 	for (var/obj/structure/vehicleparts/axis/ship/S in ship_axes)
 		var/turf/T = get_turf(S)
-		if (!T || T.z != surface.z || get_dist(T, surface) > reach)
+		if (!T || T.z != surface.z || get_dist(T, surface) > reach || !sea_same_waters(surface, T))
 			continue
 		// A boat hoisted into a davit's cradle is part of the ship that carries it.
 		if (S.in_cradle())
 			continue
 		. += "Ship: [sea_contact_name(S, party)], [get_dist(T, surface)] tiles [submarine_bearing(surface, T)], heading [dir2text(S.dir)][S.moving ? "" : ", stopped"]."
 
-// Aircraft flying over that level within reach, one line each.
+// Aircraft flying over those waters within reach, one line each.
 /proc/sea_aircraft_contacts(turf/surface, reach, party = null)
 	. = list()
 	if (!surface)
@@ -229,7 +229,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		if (!T || multiz_level_below(T.z) != surface.z)
 			continue
 		var/turf/below = locate(T.x, T.y, surface.z)
-		if (!below || get_dist(below, surface) > reach)
+		if (!below || get_dist(below, surface) > reach || !sea_same_waters(surface, below))
 			continue
 		. += "Aircraft: [sea_contact_name(A, party)], [get_dist(below, surface)] tiles [submarine_bearing(surface, below)], heading [dir2text(A.dir)][A.flight_state == AIRCRAFT_CRUISE ? ", high" : ", low"]."
 

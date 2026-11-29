@@ -585,7 +585,8 @@ SUITES = {
         'tests/bodybag/', 'code/game/objects/items/bodybag.dm', 'tests/save_movement/source_adapter.py')},
     'card_dealing': {'files': ('tests/card_dealing/test_prompt.py',),
         'paths': ('tests/card_dealing/',), 'shared_paths': (
-            'code/game/objects/items/cards.dm', 'tests/save_movement/source_adapter.py')},
+            'code/game/objects/items/cards.dm', 'code/game/objects/items/tarot.dm',
+            'tests/save_movement/source_adapter.py')},
     'stamp_icons': {'files': ('tests/stamp_icons/test_berlin.py',),
         'paths': ('tests/stamp_icons/',), 'shared_paths': (
             'code/game/objects/items/stamp.dm', 'icons/obj/bureaucracy.dmi')},
@@ -795,6 +796,12 @@ SUITES = {
             'code/modules/admin/admin_verbs.dm',
             'scripts/shard-group/shard_group.py')},
     # Send Player to Region: admins and the launcher send players or a ship to another region.
+    # Small mines: mine heads, the trips down and up, the group switch (source checks).
+    'mine_heads': {'files': ('tests/mine_heads/test_source.py',),
+        'paths': ('tests/mine_heads/', 'code/modules/persistence/mine_heads.dm'),
+        'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/region_travel.dm',
+            'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
+            'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
     'island_access': {'files': ('tests/island_access/test_source.py',),
         'paths': ('tests/island_access/', 'code/modules/naval/island_access.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/naval/island_claim.dm', 'code/modules/naval/ship_crossing.dm',
@@ -2560,7 +2567,9 @@ SUITES = {
             'code/modules/reagents/laboratory.dm', 'config/crafting/')},
     'sound_listener_dispatch': {'files': ('tests/sound_listener_dispatch/test_dispatch.py',),
         'paths': ('tests/sound_listener_dispatch/',),
-        'shared_paths': ('code/game/sound.dm',)},
+        'shared_paths': ('code/game/sound.dm', 'code/game/area/areas.dm',
+            'code/game/objects/map_metadata/_map_metadata.dm',
+            'code/modules/tdm_barracks/barracks_world.dm', 'maps/special/tdm_barracks.dmm')},
     'device_hearing': {'files': ('tests/device_hearing/test_contract.py',),
         'paths': ('tests/device_hearing/',),
         'shared_paths': ('code/game/mob/hear_say.dm',)},
@@ -3437,9 +3446,13 @@ SUITES = {
         'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
     # Raw chemical feedstocks: brine cell, gasbag pours into the bench, calcium from quicklime.
     'chemical_feedstocks': {'files': ('tests/chemical_feedstocks/test_feedstocks.py',),
-        'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'docs/chemical-feedstocks.md'), 'shared_paths': (
+        'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'code/modules/reagents/feedstock_ores.dm',
+            'docs/chemical-feedstocks.md', 'icons/obj/chemical_ores.dmi', 'icons/obj/air_separation.dmi', 'tests/sprites/create_chemical_ores.py'), 'shared_paths': (
+        'code/game/turfs/floor_attackby.dm', 'code/modules/reagents/Chemistry-Machinery.dm', 'tests/chemistry/biochemistry.dm',
         'code/modules/reagents/laboratory.dm', 'code/modules/naval/gas_works.dm', 'code/modules/1713/station_water.dm',
         'code/modules/1713/clay_lime_fire.dm', 'code/modules/research_tree/research_node.dm',
+        'code/modules/reagents/biochemistry.dm', 'code/modules/1713/factory_vessel.dm',
+        'code/modules/research_tree/science_investigations.dm',
         'config/crafting/material_recipes_global.txt', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3

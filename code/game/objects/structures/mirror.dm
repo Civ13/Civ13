@@ -16,6 +16,7 @@
 	name = "mirror"
 	desc = "A single piece of obsidian skillfully cut and polished into a reflective surface."
 	icon_state = "obsidian_mirror"
+	item_type = /obj/item/mirror/obsidian
 
 /obj/structure/mirror/attack_hand(mob/user as mob)
 
