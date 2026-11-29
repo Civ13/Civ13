@@ -113,7 +113,7 @@ class InstrumentSongTest(unittest.TestCase):
         self.assertIn('!isliving(loc)', self.read(HERE / 'original_violin.dm.txt'))
         self.assertIn('!anchored', self.read(HERE / 'original_piano.dm.txt'))
 
-    def test_single_line_edits_share_the_prompt_and_keep_distinct_guards(self):
+    def test_line_input_is_encoded_and_bounded(self):
         shared = self.read(SHARED)
         prompt = proc_body(shared, '/proc/instrument_prompt_for_line(')
         self.assertIsNotNone(prompt)
@@ -134,10 +134,25 @@ class InstrumentSongTest(unittest.TestCase):
             '\t\t\tsong.lines.Add(newline)',
             topic,
         )
+
+    def test_delete_and_modify_validate_indices_before_access(self):
+        shared = self.read(SHARED)
+        bounds = proc_body(shared, '/datum/song/proc/has_line(')
+        self.assertIsNotNone(bounds)
+        self.assertEqual(bounds.strip(), 'return line_number >= 1 && line_number <= lines.len')
+        topic = proc_body(shared, '/proc/instrument_topic(')
         self.assertIn(
-            'var/content = instrument_prompt_for_line(user, title, song.lines[num])\n'
+            'var/num = round(text2num(href_list["deleteline"]))\n'
+            '\t\t\tif (!song.has_line(num))\n\t\t\t\treturn\n'
+            '\t\t\tsong.lines.Cut(num, num+1)',
+            topic,
+        )
+        self.assertIn(
+            'var/num = round(text2num(href_list["modifyline"]),1)\n'
+            '\t\t\tif (!song.has_line(num))\n\t\t\t\treturn\n'
+            '\t\t\tvar/content = instrument_prompt_for_line(user, title, song.lines[num])\n'
             '\t\t\tif (!content)\n\t\t\t\treturn\n'
-            '\t\t\tif (num > song.lines.len || num < 1)\n\t\t\t\treturn\n'
+            '\t\t\tif (!song.has_line(num))\n\t\t\t\treturn\n'
             '\t\t\tsong.lines[num] = content',
             topic,
         )

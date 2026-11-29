@@ -73,6 +73,9 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 	var/list/lines = new()
 	var/tempo = 5
 
+/datum/song/proc/has_line(line_number)
+	return line_number >= 1 && line_number <= lines.len
+
 /proc/instrument_ready(obj/I, atom/holder)
 	if (istype(I, /obj/structure))
 		return I.anchored
@@ -227,16 +230,18 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 
 		else if (href_list["deleteline"])
 			var/num = round(text2num(href_list["deleteline"]))
-			if (num > song.lines.len || num < 1)
+			if (!song.has_line(num))
 				return
 			song.lines.Cut(num, num+1)
 
 		else if (href_list["modifyline"])
 			var/num = round(text2num(href_list["modifyline"]),1)
+			if (!song.has_line(num))
+				return
 			var/content = instrument_prompt_for_line(user, title, song.lines[num])
 			if (!content)
 				return
-			if (num > song.lines.len || num < 1)
+			if (!song.has_line(num))
 				return
 			song.lines[num] = content
 
