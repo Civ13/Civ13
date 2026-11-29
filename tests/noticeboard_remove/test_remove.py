@@ -91,7 +91,7 @@ class NoticeboardRemoveTest(unittest.TestCase):
     def test_matching_keys_and_smash_only_pane(self):
         pin = body(self.source, PREFIX + "attackby(")
         keys = pin.split("if (board_glass && board_lock", 1)[1].split("if (noticeboard_blocks_changes())", 1)[0]
-        self.assertLess(keys.index("!board_lock.matching_key(W)"), keys.index("board_glass_closed = !board_glass_closed"))
+        self.assertLess(keys.index("!board_lock.matching_key(W)"), keys.index("noticeboard_toggle_glass(H)"))
         self.assertIn("!F.family || !F.key_taken || !F.code", pin)
         self.assertIn("if (!G.use(1))", pin)
         smash = body(self.source, PREFIX + "proc/noticeboard_shatter(")
@@ -106,7 +106,7 @@ class NoticeboardRemoveTest(unittest.TestCase):
         adapter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(adapter)
         adapter.FIELDS += ("board_glass", "board_glass_closed", "board_lock", "add_fingerprint",
-                           "noticeboard_refresh", "noticeboard_can_handle")
+                           "noticeboard_refresh", "noticeboard_can_handle", "noticeboard_toggle_glass")
 
         def destroy(obj):
             obj.deleted = True
@@ -133,25 +133,28 @@ class NoticeboardRemoveTest(unittest.TestCase):
         key = adapter.project("/proc/apply_key(src, H, W)\n" + keyed, "/proc/apply_key", "src, H, W", env, method=True)
         toggle = adapter.project("/proc/click_cover(src, user, href_list)\n" + click,
                                  "/proc/click_cover", "src, user, href_list", env, method=True)
+        toggle_glass_path = PREFIX + "proc/noticeboard_toggle_glass"
+        toggle_glass = adapter.project(self.source, toggle_glass_path, "src, user", env, method=True)
         smash_path = PREFIX + "proc/noticeboard_shatter"
         smash = adapter.project(self.source, smash_path, "src, user", env, method=True)
 
         class Board:
             board_glass = board_glass_closed = False
             board_lock = None
+            noticeboard_toggle_glass = toggle_glass
 
             def __init__(self):
                 self.contents = [SimpleNamespace(deleted=False), SimpleNamespace(deleted=False)]
-                self.refresh_count = 0
+                self.cover_events = []
 
             def noticeboard_refresh(self):
-                self.refresh_count += 1
+                self.cover_events.append(("refresh", self.board_glass_closed))
 
             def noticeboard_can_handle(self, user):
                 return user.can_handle
 
             def add_fingerprint(self, user):
-                pass
+                self.cover_events.append(("fingerprint", user, self.board_glass_closed))
 
         class Glass:
             kind = "glass"
@@ -175,20 +178,25 @@ class NoticeboardRemoveTest(unittest.TestCase):
         self.assertEqual(stock.amount, 0)
         self.assertTrue(board.board_glass)
         self.assertFalse(board.board_glass_closed)
+        board.cover_events.clear()
         toggle(board, actor, {"cover": True})
         self.assertTrue(board.board_glass_closed)
         fitting = SimpleNamespace(matching_key=lambda item: item.cut == 17)
         board.board_lock = fitting
-        before = board.refresh_count
         toggle(board, actor, {"cover": True})
+        self.assertTrue(board.board_glass_closed)
         key(board, actor, SimpleNamespace(kind="key", cut=16))
-        self.assertEqual(board.refresh_count, before)
         self.assertTrue(board.board_glass_closed)
         good_key = SimpleNamespace(kind="key", cut=17)
         key(board, actor, good_key)
         self.assertFalse(board.board_glass_closed)
         key(board, actor, good_key)
         self.assertTrue(board.board_glass_closed)
+        self.assertEqual(board.cover_events, [
+            ("fingerprint", actor, True), ("refresh", True),
+            ("fingerprint", actor, False), ("refresh", False),
+            ("fingerprint", actor, True), ("refresh", True),
+        ])
         smash(board, actor)
         self.assertEqual(len(board.contents), len(posts))
         for actual, original in zip(board.contents, posts):
