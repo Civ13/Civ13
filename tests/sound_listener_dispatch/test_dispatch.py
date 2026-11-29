@@ -1,6 +1,8 @@
 """Offline source projection of sound dispatch; no BYOND server is launched."""
 import importlib.util
 from pathlib import Path
+import re
+import sys
 from types import SimpleNamespace
 import unittest
 
@@ -103,6 +105,37 @@ class SoundDispatchTests(unittest.TestCase):
         self.assertEqual(execute(self.after, source, [player], distance=22)[:2],
                          execute(self.before, source, [player], distance=22)[:2])
         self.assertEqual(execute(self.after, source, [player], distance=22)[1], [])
+
+
+class BarracksAmbienceTests(unittest.TestCase):
+    def test_crowd_is_allowed_on_the_pitch_and_stands_but_not_at_the_entrance(self):
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from mapmerge2.dmm import DMM
+
+        barracks = (ROOT / 'code/modules/tdm_barracks/barracks_world.dm').read_text(encoding='utf-8')
+        allowed = set(re.search(r'ambience_area_types = list\(([^)]+)\)', barracks)[1].split(', '))
+        venue = DMM.from_file(ROOT / 'maps/special/tdm_barracks.dmm')
+        to_check = {
+            (86, 10, 1): True,  # midfield
+            (79, 3, 1): True,   # south bleachers
+            (89, 17, 1): True,  # north bleachers
+            (92, 18, 1): True,  # football kit apron
+            (85, 19, 1): False, # auditorium entrance
+            (74, 17, 1): False, # west passage
+            (1, 1, 1): False,   # blocking border inherits the football map's track
+        }
+        for point, audible in to_check.items():
+            with self.subTest(point=point):
+                self.assertEqual(audible, venue.get_tile(point)[-1] in allowed)
+
+    def test_leaving_the_venue_clears_the_loop_before_falling_back_to_area_sound(self):
+        area = (ROOT / 'code/game/area/areas.dm').read_text(encoding='utf-8')
+        proc = adapter.extract(area, '/area/proc/play_ambience')
+        gate = proc.index('!is_type_in_list(src, map.ambience_area_types)')
+        selection = proc.index('pick(src.ambience)')
+        self.assertLess(gate, selection)
+        self.assertRegex(proc[gate:selection], r'if \(lastsound\)\s+stop_ambience\(L\)\s+return')
+        self.assertIn('sound(null, channel = SOUND_CHANNEL_AMBIENCE)', adapter.extract(area, '/proc/stop_ambience'))
 
 
 if __name__ == '__main__':
