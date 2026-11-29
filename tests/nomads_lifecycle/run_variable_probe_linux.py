@@ -39,7 +39,7 @@ def native_gate(output, byond, head, archive=None):
     temporary = Path(os.environ['RUNNER_TEMP']).resolve(strict=True)
     need(ROOT.resolve() == workspace and output.resolve().is_relative_to(temporary)
          and output.resolve() != temporary and not output.exists(), 'New output under RUNNER_TEMP required')
-    version = '1688' if archive is not None else '1681'
+    version = '1689' if archive is not None else '1681'
     need(byond.resolve(strict=True) == workspace / 'BYOND/byond/bin'
          and os.environ.get('BYOND_MAJOR') == '516' and os.environ.get('BYOND_MINOR') == version,
          'Existing pinned CI engine required')
@@ -49,7 +49,7 @@ def native_gate(output, byond, head, archive=None):
 
 
 def current_runtime(byond, archive):
-    """Explicit 1688 adapter; the no-archive historical path remains pinned 1681."""
+    """Explicit 1689 adapter; the no-archive historical path remains pinned 1681."""
     if archive is None:
         return None
     spec = importlib.util.spec_from_file_location('collector_current_runtime', ROOT / 'tests/world_save/current_runtime.py')
@@ -336,7 +336,7 @@ def main(output, byond, head, archive=None):
                  'Checkout differs from exact PR head')
             runtime = current_runtime(byond, archive)
             need((archive is None and runtime is None) or
-                 (archive is not None and runtime is not None and runtime.identity['version'] == '516.1688'),
+                 (archive is not None and runtime is not None and runtime.identity['version'] == '516.1689'),
                  'Exact current runtime adapter required')
             need(not native_census(), 'Hosted native baseline must be empty')
             vacant_port(); need(shutil.disk_usage(output).free >= CAPS['disk_free_bytes'], 'Disk floor')
@@ -427,7 +427,7 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--output', type=Path, required=True)
     cli.add_argument('--byond-bin', type=Path, required=True)
-    cli.add_argument('--byond-archive', type=Path, help='Opt in to exact 516.1688 archive and member identity')
+    cli.add_argument('--byond-archive', type=Path, help='Opt in to exact 516.1689 archive and member identity')
     cli.add_argument('--expected-head', required=True)
     args = cli.parse_args()
     raise SystemExit(main(args.output.resolve(), args.byond_bin.resolve(), args.expected_head,

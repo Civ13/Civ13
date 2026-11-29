@@ -225,6 +225,7 @@
 
 	on_reagent_change()
 		update_icon()
+		update_blood_label() // emergency_care.dm
 
 	update_icon()
 		if (reagents)

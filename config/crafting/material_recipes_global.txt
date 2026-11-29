@@ -2936,6 +2936,10 @@ RECIPE: /material/stone/,tar kiln,/obj/structure/tar_kiln,6,120,1,1,production,2
 
 RECIPE: /material/wood/,wooden foot,/obj/item/weapon/prosthesis/woodfoot,3,80,0,1,medical,0,0,18,8,null
 RECIPE: /material/wood/,wooden pegleg,/obj/item/weapon/prosthesis/pegleg,5,110,0,1,medical,0,0,18,8,null
+RECIPE: /material/wood/,wooden hook,/obj/item/weapon/prosthesis/hook_wood,2,80,0,1,medical,0,0,18,8,null
+RECIPE: /material/wood/,wooden arm,/obj/item/weapon/prosthesis/arm_wood,6,120,0,1,medical,0,0,18,8,null
+RECIPE: /material/iron/,iron hook,/obj/item/weapon/prosthesis/hook,2,80,0,1,medical,0,0,18,8,null
+RECIPE: /material/plastic/,jointed arm,/obj/item/weapon/prosthesis/arm_jointed,6,150,0,1,medical,0,0,18,8,null
 RECIPE: /material/wood/,wooden splint,/obj/item/stack/medical/splint/wooden,2,60,0,1,medical,0,0,0,8,null
 RECIPE: /material/wood/,anatomy table,/obj/structure/table/wood/anatomy,4,90,1,1,medical,0,0,0,8,null
 RECIPE: /material/wood/soft/,doctor handbook,/obj/item/weapon/doctor_handbook,12,210,0,1,medical,33,0,48,8,null
@@ -3458,6 +3462,8 @@ RECIPE: /material/electronics/,powered radio program desk,/obj/structure/telecom
 RECIPE: /material/electronics/,powered broadcast receiver,/obj/structure/telecom,3,80,1,1,none,105,0,0,8,null
 RECIPE: /material/electronics/,educational television receiver,/obj/structure/telecom/tv,3,80,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,television program desk,/obj/structure/telecom/station/tv,10,150,1,1,none,160,0,0,8,null
+RECIPE: /material/electronics/,telex machine,/obj/structure/telex,6,150,1,1,none,105,0,0,8,null
+RECIPE: /material/electronics/,fax machine,/obj/structure/fax_machine,8,150,1,1,none,130,0,0,8,null
 RECIPE: /material/electronics/,network landline telephone,/obj/item/weapon/telephone/landline,2,120,1,1,none,100,0,0,8,null
 RECIPE: /material/electronics/,cable network terminal,/obj/structure/telecom/terminal,8,150,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,land data terminal,/obj/structure/telecom/terminal/data_lan,8,150,1,1,none,160,0,0,8,null
@@ -3545,6 +3551,8 @@ RECIPE: /material/electronics/,street television camera,/obj/item/tv_camera/stre
 RECIPE: /material/electronics/,television helmet camera,/obj/item/tv_camera/helmet,4,100,1,1,none,160,0,0,8,null
 // Late Health and Military lines (book-research worlds only; see book_only_research_nodes)
 RECIPE: /material/electronics/,defibrillator,/obj/item/weapon/defibrillator/loaded,6,240,0,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,patient monitor,/obj/structure/patient_monitor,4,120,1,1,medical,0,0,0,8,null
+RECIPE: /material/electronics/,medical analyzer,/obj/item/weapon/medical_analyzer,3,150,0,1,medical,0,0,0,8,null
 RECIPE: /material/electronics/,standard power cell,/obj/item/weapon/cell/standard,2,90,0,1,medical,0,0,0,8,null
 RECIPE: /material/plastic/,autoinjector,/obj/item/weapon/reagent_containers/syringe/autoinjector,1,45,0,1,medical,0,0,0,8,null
 RECIPE: /material/plastic/,body bag,/obj/item/bodybag,3,60,0,1,medical,0,0,0,8,null
@@ -3610,6 +3618,10 @@ RECIPE: /material/plastic/,acrylic dentures,/obj/item/dentures/acrylic,2,60,0,1,
 
 // Pigeon post.
 RECIPE: /material/wood/soft/,pigeon loft,/obj/structure/pigeon_loft,6,75,1,1,paper & printing,14,0,0,8,null
+
+// Powered cultivation
+RECIPE: /material/steel/,grow light,/obj/structure/lamp/grow_light,4,40,0,1,electrical,115,0,0,8,null
+RECIPE: /material/steel/,greenhouse climate controller,/obj/structure/lamp/grow_light/climate_controller,8,60,0,1,electrical,115,0,0,8,null
 
 //**| GENERATED TOOL MATERIAL VARIANTS: edit config/recipe_variants.json, then run scripts/recipe_variants.py --write |**
 RECIPE: /material/copper/,copper hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,copper

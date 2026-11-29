@@ -292,7 +292,7 @@ def launch(command, cwd, label, seconds, job_deadline, byond_bin, expected_entry
 def validate_entry(row, head, phase, variant):
     require(type(row) is dict and row.get('head') == head and row.get('phase') == phase and row.get('variant') == variant,
             'entry identity mismatch')
-    require((row.get('byond_version'), row.get('byond_build'), row.get('port')) == (516, 1688, 0), 'entry engine or port mismatch')
+    require((row.get('byond_version'), row.get('byond_build'), row.get('port')) == (516, 1689, 0), 'entry engine or port mismatch')
 
 
 def load_receipt(path, head, phase, variant):

@@ -186,6 +186,12 @@ public static class BoardAdvice {
             + "Once master compiles, Build update again.", [Build]);
     }
 
+    // Offline regions update on the mainland's installed build without asking it; a running
+    // region's update waits until the mainland answers that its build is active.
+    public static RegionProblem BuildWaiting(string text, string? error) =>
+        new("build", text, "This region keeps the build it has until the mainland finishes loading and confirms its build. "
+            + "Nothing is broken: Build update again once the mainland is running.", [Build], ProblemSeverity.Waiting);
+
     public static RegionProblem WatchdogGaveUp(string text) =>
         new("watchdog", text, "The watchdog stopped retrying after repeated failures. Open the world log to see why it went down, then Start it.", [Start, Log]);
 
@@ -405,6 +411,11 @@ public static class HostBoard {
         if (entry.TryGetProperty("stage", out var stage) && stage.ValueKind == JsonValueKind.Object && Str(stage, "phase") is { } phase) {
             if (phase == "failed") {
                 var error = Str(stage, "error") is { Length: > 0 } failed ? failed : null;
+                // A running region's build waits for the mainland's live answer; nothing failed.
+                if (Bool(stage, "retryable")) {
+                    problems.Add(BoardAdvice.BuildWaiting("Update waiting" + (error != null ? ": " + Short(error) : ""), error));
+                    return (RegionBuild.Behind, "Update waiting");
+                }
                 problems.Add(BoardAdvice.BuildFailed("Update build failed" + (error != null ? ": " + Short(error) : ""), error));
                 return (RegionBuild.Failed, "Build failed");
             }

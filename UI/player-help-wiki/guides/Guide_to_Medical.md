@@ -21,7 +21,7 @@ Continuous appropriate treatment pauses deterioration and cures the illness afte
 
 **Healing herbs** are the early alternative. Activate a herb stack in hand while conscious and able to eat. One herb supplies 10 herbal remedy, lasting about three minutes twenty seconds. Take **three herbs**, redosing before the previous remedy runs out, for a continuous **ten-minute course**. Keep a separate herb for planting; a cultivated harvest starts at three herbs, so building a treatment reserve takes multiple harvests. Herbs come from their jungle-bush forage and herb-stack planting route, not random herb seeds.
 
-For renewable penicillin, extract charcoal and ethanol: **1 charcoal + 2 ethanol makes 1 acetone**, then **10 enzyme + 1 acetone makes 5 penicillin**. Wood-derived charcoal avoids finite coal. The other carbon route uses a barrel: one charcoal item adds three carbon units; a beaker does not accept the item directly. Cinchona supplies quinine. See [Chemistry](Guide_to_Chemistry.md) for bench operations.
+For renewable penicillin, extract charcoal and ethanol: **1 charcoal + 2 ethanol makes 1 acetone**, then **10 enzyme + 1 acetone makes 5 penicillin**. Wood-derived charcoal avoids finite coal. The other carbon route uses a barrel: one charcoal item adds three carbon units; a beaker does not accept the item directly. Cinchona supplies quinine. A powered reaction vessel brews penicillin in bulk, and prontosil (sulfa) is made on a heated laboratory bench; see [Chemistry](Guide_to_Chemistry.md#antibiotics).
 
 A grain or flour starter can ferment without existing yeast. Let the culture grow before withdrawing a yeast container if you want to retain it; each container holds 50 enzyme. Distilling 4 beer produces 2 ethanol. The starter jar needs glass and **Pottery Storage**; apothecary equipment follows **Herbalism** and **Apothecary**. The softwood ethanol-distillery recipe uses the legacy Economy & Production threshold of 45 where that research mode applies.
 
@@ -29,9 +29,27 @@ Flu passes to someone standing right next to a sick person, and a sneeze can car
 
 A sick person's blood and raw flesh carry their illness. Blood drawn from someone with plague, typhus, cholera or malaria infects whoever it is injected into, and drinking it is a chance to catch it (malaria only passes by injection). Meat butchered from a sick body carries plague, typhus, cholera or intestinal worms. Cooking meat in an oven or pot kills every germ in it.
 
-Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. Being ill does not stop you using **Sleep** in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor's handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See [Treatments by Ailment](Guide_to_Treatments.md) for the full table.
+Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. A severely ill patient who is kept well watered aches less. Once your society knows Field Surgery, a **sickroom** helps too: a patient with plague, typhus, cholera or malaria resting in a bed indoors, under a roof, with another bed within two tiles, gets a slow course of care that clears the illness in about half an hour, and the body fights at the treated pace meanwhile. Medicine is faster. Walls and closed doors stop flu and plague spreading, so a closed room keeps the sick apart. Being ill does not stop you using **Sleep** in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor's handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See [Treatments by Ailment](Guide_to_Treatments.md) for the full table.
+
+A filled thermometer used on someone on help intent takes their temperature: 37.5 degrees or more is a fever, 38.5 or more a high fever, under 36 is chilled and 35 or less is dangerously cold.
+
+The handbook also feels a living patient's pulse and says what it points to: slow from deep sleep, cold or a sedative; fast from pain, fever or fright; racing from heavy blood loss or poison; thready when near death from blood loss or shock. No pulse means give CPR at once.
 
 A handbook shows poisoning only by its signs: something harmful still in the stomach, or poison in the blood. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.
+
+A swallowed poison or intestinal worms show up in a stomach test instead. Scoop the patient's vomit into an empty, open beaker or vial and spin it in the centrifuge: it prints a stomach test report naming the swallowed poisons not yet absorbed, and confirming worms.
+
+Once your society knows Emergency Medicine, a **medical analyzer** (3 electronics) used on someone on help intent reads it all at the bedside: blood type and volume, pulse, temperature, the poisons in the blood and stomach with their doses, and the illness by name.
+
+Once your society knows Modern Medicine, a **patient monitor** (4 electronics) keeps watch over a patient in bed. Set it beside a bed, medical bed or operating table and click it to switch it on: examine it to read the patient's heartbeat and breathing, and its screen flashes an alarm the moment their heart stops.
+
+To write down what the handbook finds, hold a blank sheet of paper in your other hand while you consult the handbook on a living patient. The sheet becomes their **medical record**: blood type, current illness, resistances, lost limbs and the prostheses fitted to them, signed with your name. The patient can carry it to a doctor in another land.
+
+Once a test names the poison, some poisons have their own antidote:
+
+- **Arsenic** and mercury: dimercaprol (Modern Medicine age; glycerol, bromine and sodium sulfide) binds them in the blood.
+- **Cyanide**: sodium thiosulfate (Modern Medicine age; mix sodium sulfide, sulfur and water) binds it in the blood and stomach and eases the choking.
+- **Opioid overdose**: naloxone (from 2013; mix morphine, acetone and sulphuric acid) pushes opioids out of the body and brings back the breathing. Anyone dependent on opioids goes straight into withdrawal.
 
 ## First-Aid
 
@@ -129,6 +147,7 @@ Examine a body from the next tile to see roughly how long ago they died. A medic
 Someone who died in the last **8 minutes** can be brought back while their body is still there. On green/help intent, click the body with an empty hand to give CPR: each round of chest compressions takes 5 seconds and has a chance to restart the heart. Keep going until it works. While you keep up compressions the clock stops, so a steady rescuer buys time. Uncover both mouths so your rescue breaths also help.
 
 - A higher **medical** skill, or being a medic, improves the odds.
+- Once your society knows **Modern Medicine**, trained CPR works more often.
 - **Adrenaline** in their blood (a syringe or autoinjector of 5 units or more) makes each round much more likely to work.
 - A charged **defibrillator** restarts the heart in one shock.
 
@@ -145,7 +164,9 @@ Lethal wounds and heavy blood loss only have to be treated first: bandage and he
 
 On persistent worlds such as Gaia, death doesn't send you straight back to the lobby. Your spirit stays with your body: you can't respawn yet, and as a ghost you can't wander more than 15 tiles from your body or its grave.
 
-You are free to respawn once your body is gone, when it rots away or is destroyed. You are also freed if someone brings you back. Otherwise press **Respawn** and choose **Move on**. After 5 minutes you can respawn.
+Your spirit is freed once your body is gone: when it rots away, is destroyed or loses its head. You are also freed if someone brings you back. Otherwise press **Respawn** and choose **Move on**, which takes 5 minutes.
+
+Once you have moved on, or your body is gone, you are sent back to the [gateway](../regions/Regions.md#the-way-in) on your own, from any land. You wait in the cartographer's room until you go through its door, which takes you to where your next character starts: the start land, or the land where you have a bed. If your body is destroyed later while you wait beside it, you are sent back then. **Respawn** takes you to the gateway too.
 
 While your spirit is still there, anyone can right-click your body and choose **Pray for Them**. They kneel for 30 seconds, and the gods may answer by bringing you back, with just enough strength to live. Nobody can be brought back without a head.
 
@@ -161,7 +182,7 @@ On persistent worlds, the dead and anyone who picks **Observe** in the lobby wat
 
 Observers from the lobby start out where new players arrive.
 
-A small bar at the bottom of the screen shows whether your spirit is still bound, how long until you have moved on, and how far you can drift from your body. Its buttons haunt, jump or return you to your body, and clicking the status starts moving on or respawns you once you are free.
+A small bar at the bottom of the screen shows whether your spirit is still bound, how long until you have moved on, and how far you can drift from your body. Its buttons haunt, jump or return you to your body, and clicking the status starts moving on, or takes you back to the gateway once you are free.
 
 ### Triage tags
 
@@ -175,6 +196,8 @@ When several people are hurt at once, a medic, or anyone with a **medical** skil
 | Black | Beyond help or dead |
 
 Choose **Remove the tag** to take it off.
+
+Anyone who can triage also gets a suggested tag from the doctor's handbook: black for the dead, red for someone unconscious, in shock, or badly hurt or bled, yellow for a broken bone or a serious wound, and green for lesser hurts.
 
 The same people see a small badge over wounded people around them: yellow for hurt, a red drop for bleeding, a flashing red cross for critical or unconscious, and a skull for dead. In team rounds they only see their own side.
 
@@ -271,13 +294,16 @@ break keeps holding the bone after the bleeding stops.
 #### Blood recovery
 
 Lost blood comes back twice as fast while the patient is well fed and
-well watered, so give food and clean water after any big bleed.
+well watered, so give food and clean water after any big bleed. Fed,
+watered and kept warm in a bed, it comes back three times as fast.
 
 Blood only starts to come back once every wound has stopped bleeding.
 Deep cuts do not close on their own, so bandage them all; the game
 reminds you while you are short of blood and still bleeding. Blood given
 by syringe must match the patient's blood type. The wrong type sickens
-them instead of helping, and they are told so.
+them instead of helping, and they are told so. A filled blood pack is
+labelled with the blood type it holds, so stored packs can be kept in a
+blood bank and matched to the patient.
 
 #### Stimulants, pain relievers and cleansing agents.
 
@@ -375,6 +401,11 @@ holding at least 5 units of wine, beer or spirits, used on a wounded part on
 help intent, rinses its wounds clean the same way. It stings. None of these
 cure an infection that has already set in; that needs an antibiotic.
 
+**Clean operating room:** Once your society knows Germ Theory, a surgeon
+operating indoors on a patient lying on an operating table, bed or table,
+with no blood on or next to it, passes on only a quarter of the germs on
+their hands or gloves. Wash your hands and mop up blood between patients.
+
 ### Advanced
 
 **Trauma Kit:** Probably the Most useful and effective medical supply,
@@ -444,7 +475,8 @@ A disease caused by water-borne bacteria.
     still die of wounds, hunger, thirst or the cold.
   - **Cures:**
     - **Fluids:** saline glucose, drunk or given by IV drip, quenches
-      thirst and helps the body fight cholera; kept up for about twenty
+      thirst and helps the body fight cholera (a drip rehydrates a
+      patient too weak to drink); kept up for about twenty
       minutes it clears it (about 60 units by mouth). Mix one unit each of
       salt and sugar into eight of water for ten units: salt comes from
       boiling sea water, sugar from sugarcane, parsnips or maple syrup.
@@ -611,6 +643,25 @@ Surgery is still needed for serious organ damage.
 
 Use the bone saw or a hatchet on the affected body part. Not to be used
 on the head or limbs, for obvious reasons.
+
+Once your society knows Surgical Theory, the surgeon ties off the vessels
+at the end of a surgical amputation, so the stump does not bleed. Without
+it, bandage the stump straight away.
+
+### Prosthetics
+
+A surgeon with a medical skill of at least 150 fits a prosthesis by using it on the patient on help intent.
+
+| Prosthesis | Research | Made from | Replaces |
+| --- | --- | --- | --- |
+| Wooden pegleg | Herbalism | 5 wood | a lost leg |
+| Wooden foot | Herbalism | 3 wood | a lost foot |
+| Wooden hook | Herbalism | 2 wood | a lost hand |
+| Iron hook | Field Surgery | 2 iron | a lost hand |
+| Wooden arm | Field Surgery | 6 wood | a lost arm, ending in a hook |
+| Jointed arm | Modern Medicine | 6 plastic | a lost arm, or just a lost hand |
+
+A hook holds tools and weapons, but it cannot grip a gun, surgical tools, a pen or a syringe. A jointed arm ends in a working hand that holds anything. A hook needs the arm above it: someone who lost the whole arm needs a wooden or jointed arm.
 
 ### Shrapnel removal
 

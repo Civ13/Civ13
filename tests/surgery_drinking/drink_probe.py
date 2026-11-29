@@ -45,7 +45,7 @@ def main():
         if compiled.returncode or "0 errors" not in compiled.stdout:
             print(compiled.stdout + compiled.stderr)
             return 2
-        runtime = subprocess.run([str(daemon), "fixture.dmb", "0", "-safe", "-invisible", "-close"], cwd=directory, capture_output=True, text=True, timeout=120)
+        runtime = subprocess.run([str(daemon), "fixture.dmb", "0", "-trusted", "-invisible", "-close"], cwd=directory, capture_output=True, text=True, timeout=120)
         if runtime.returncode:
             print(runtime.stdout + runtime.stderr)
             return 2

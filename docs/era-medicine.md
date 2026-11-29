@@ -108,47 +108,155 @@ parasite; event-only illnesses (zombie infection) separately.
 
 ## Phase 3 - 1013 and 1713: infirmaries and apothecaries
 
-- Carried from phase 2: a warm, fed and watered patient in bed heals surface
-  wounds and regains blood faster; drinking boiled water while sick eases
-  illness pain; a laid-out sickroom (beds together under a roof) speeds bed
-  rest for everyone in it.
-- Infirmary role: isolation (a closed room with a door halves plague and flu
-  spread to people outside it), sanitation (washed bedding, cleaned floors).
-- Apothecary role: better burn dressings, parasite purges in measured doses,
-  pain relief (laudanum, willow) with overdose limits.
-- More capable surgery at Surgical Theory: setting compound fractures, safer
-  amputation with less blood loss.
-- Diagnosis by symptoms: the handbook names likely causes from signs and
-  points to what the reader can supply, so the choice follows the patient and
-  the stores.
+Built first (proposed numbers, open to Val's tuning):
+
+- Bed rest and warmth: a fed and watered patient rebuilds blood at 0.2 a tick
+  (already in the game); kept warm in a bed (body no more than 5 degrees
+  below normal) it is 0.3 (`heart.dm`, `BED_REST_BLOOD_REGEN`).
+- Drinking eases illness: a severely ill patient whose water is 150 or more
+  aches 10 less (pain ceiling 20 instead of 30, 50 instead of 60 when
+  critical; `severe_disease.dm`).
+- Sickroom (Field Surgery): a patient with plague, typhus, cholera or malaria
+  resting in a bed under a roof, with another bed within two tiles, gets a
+  slow course of care at 0.1 a tick (a full course in about 30 minutes,
+  against 10 for herbs and 20 for cholera fluids). It counts as treatment, so
+  the body also fights at the treated pace (`sickroom_care.dm`).
+- Isolation already works: flu and plague spread needs line of sight or
+  adjacency, so walls and closed doors stop it. No change needed.
+- Surface wound healing in bed is unchanged: its numbers are pinned by the
+  bed-healing tests and need Val's call before they move.
+
+Then (phase 3b):
+
+- Pain and shock join the matrix: the handbook gives a first-aid line when a
+  patient is in heavy pain or shock (pain or shock stage 40 or more), listing
+  willow bark, spirits, aspirin and morphine as the reader can supply them.
+  Pain relief with overdose limits already existed (laudanum, opium,
+  morphine, willow), as did burn kits and wormwood tea for worms.
+- Safer amputation (Surgical Theory): a surgeon who knows it ties off the
+  stump of a surgical amputation, so it does not bleed (`tie_off_amputation()`).
+- Diagnosis by symptoms already works: the handbook names the illness and its
+  stage from what it sees and lists only what the reader can supply.
+
+Phase 6b (targeted antidotes, `code/modules/medicine/antidotes.dm`): once a
+blood or stomach test names the poison, the doctor can treat that poison.
+Dimercaprol also binds arsenic in the blood (2 units per unit), and the lab
+tests now count arsenic as a poison. Sodium thiosulfate (sodium sulfide,
+sulfur and water, from the 1969 epoch) binds cyanide (3 units per unit) and
+eases the choking. Naloxone (morphine, acetone and sulphuric acid, from the
+2013 epoch) pushes opioids out of the blood (3 units per unit) and brings
+back breathing, and a dependent patient feels withdrawal.
+
+Phase 6c (hooks and arms, `code/modules/medicine/arm_prostheses.dm`, Val
+chose this on 2026-11-29): a surgeon with medical 1.5 or more fits these on
+help intent, like a peg leg. A wooden hook (Herbalism, 2 wood) or an iron
+hook (Field Surgery, 2 iron) replaces a lost hand. A wooden arm (Field
+Surgery, 6 wood) replaces a lost arm and ends in a hook. A jointed arm
+(Modern Medicine, 6 plastic) replaces a lost arm, or just a lost hand, with
+an articulated hand. A hook holds tools and weapons but cannot hold a gun,
+surgical tools, a pen or a syringe; a jointed hand holds anything. A limb
+that came off cleanly gets a stump made when the prosthesis is fitted.
+
+Phase 6d (paper records, `code/modules/medicine/medical_records.dm`, Val
+chose paper records on 2026-11-29): a doctor who consults the handbook on a
+living patient while holding a blank sheet of paper in the other hand writes
+the patient's record on it: blood type, current illness, resistances, lost
+limbs and fitted prostheses, and the doctor's name. The patient carries the
+sheet like any paper, so it travels between regions with them.
+
+Still to build:
+
+- Infirmary role: sanitation (washed bedding, cleaned floors).
+- Setting compound fractures at Surgical Theory.
 
 ## Phase 4 - 1873 and 1903: clean operating rooms and the lab
 
-- Clean operating rooms: surgery on a washed table in a cleaned room
-  (Germ Theory) carries much less wound infection.
-- Anesthesia (Anesthetic Surgery): no pain shock during surgery.
-- Bedside exams: a thermometer reading and pulse check in the handbook.
-- Lab confirmation widened: stool and stomach samples, so swallowed poison
-  and worms can be confirmed too.
-- Better fluid support: IV saline as standard dehydration care.
+Built first (phase 4a, proposed numbers open to Val's tuning):
+
+- Clean operating rooms (Germ Theory): a surgeon who knows it, operating
+  indoors on a patient lying on an operating table, bed or table with no blood
+  on or next to it, passes on a quarter of the germs on their hands or gloves
+  (`clean_surgery.dm`, `surgery_germ_scale()`). Operating tables are not
+  craftable, so a clean bed or table counts too. Washing hands still matters.
+- Bedside thermometer: a filled thermometer used on a person on help intent
+  reads their body temperature and names a fever or chill. The matrix gives
+  the readings for fever in infected wounds and flu.
+
+Then (phase 4b):
+
+- Pulse check: the doctor's handbook feels a living patient's pulse and says
+  what a slow, fast, racing, thready or absent pulse points to
+  (`handbook_pulse_line()`). Feeling a pulse is ancient, so it is not gated.
+- IV saline rehydrates: saline glucose in the blood gives 10 water a unit, so
+  a drip keeps up a patient who cannot drink. Drinking it still gives 15 a
+  unit in all (10 from the stomach and 5 from the half dose that reaches the
+  blood).
+- Anaesthesia already works: an unconscious or sleeping patient feels no
+  surgery pain (`custom_pain()` skips them), soporific and chloral hydrate
+  put a patient under, strong painkillers block it, and Anesthetic Surgery
+  makes each surgery step 15% more likely to succeed. No change needed.
+
+Then (phase 4c):
+
+- Stomach samples: vomit records the swallowed poisons it brought up and
+  whether the person carries intestinal worms. An empty open beaker or vial
+  used on the vomit scoops up a stomach sample, and a powered laboratory
+  centrifuge (Pharmacology) spinning it prints a stomach test report naming
+  the poisons and confirming worms (`stomach_samples.dm`). There is no stool
+  in the game, so vomit stands in for it.
+
+Still to build:
+
 - Practical immunization clinics, and enabling region-group dosing once every
   receiving build reads the record (an operator switch; needs Val's go-ahead).
 
 ## Phase 5 - 1943 and 1969: triage, blood banks, resuscitation
 
-- 1943: field triage tags read by the handbook; blood banking (typed, stored
-  blood packs that keep); scalable antibiotics (penicillin production at
-  volume, sulfa).
-- 1969: ventilation and monitoring (bag valve mask, patient monitor showing
-  pulse and breath), formal resuscitation (trained CPR succeeds more often).
+Built first (phase 5a, proposed numbers open to Val's tuning):
+
+- Triage advice: a reader who can triage (a medic, or medical skill 50) gets
+  the tag the doctor's handbook would give: black for the dead; red when
+  unconscious, below 70% blood, below 40% health or in shock; yellow for a
+  broken bone or below 80% health; green for lesser hurts
+  (`emergency_care.dm`, `triage_suggestion()`). Triage tags already existed.
+- Blood banks: a filled blood pack is named for the blood type it holds, so
+  stored packs can be sorted and matched. Blood in packs already keeps.
+- Trained resuscitation (Modern Medicine): a rescuer whose society knows it
+  adds 15 to the CPR chance (still capped at 80).
+- Already in the game: bag valve masks, defibrillators, IV drips.
+
+Then (phase 5b):
+
+- Antibiotics at volume: penicillin is also a laboratory recipe, so a powered
+  reaction vessel brews it in whole batches (up to 1000 units in an
+  industrial vessel). Prontosil (sulfa) gets a recipe: one benzene, one
+  sulphuric acid and one ammonia, heated on a laboratory reaction bench or
+  run in a powered reaction vessel (`antibiotic_production.dm`). It fights
+  infection at three quarters of penicillin's strength.
+
+Then (phase 5c):
+
+- Patient monitor (Modern Medicine, 4 electronics): switched on beside a
+  patient lying in a bed, medical bed or on an operating table, it shows their
+  heartbeat and breathing; examine it for pulse, breathing and blood. Its
+  screen goes to a flat red alarm when the heart stops (`patient_monitor.dm`;
+  art by Fable from `tests/sprites/create_patient_monitor.py`). It only
+  processes while switched on, and a saved monitor loads switched off.
 
 ## Phase 6 - 2013 and 2026: certainty and coordination
 
-- Faster diagnostics (a handheld analyzer that reads what the lab reads).
-- Targeted antidotes for named poisons.
-- Better prosthetics and rehabilitation.
-- Shared clinical records and coordinated medical supply between regions,
-  carried by players (no NPC economy).
+Built first (phase 6a):
+
+- Medical analyzer (Emergency Medicine): a handheld scanner (3 electronics)
+  that, used on a person on help intent, reads blood type and volume, pulse,
+  temperature, the poisons in the blood and stomach with their doses, and the
+  illness by name: what the lab reads, at the bedside (`diagnostics.dm`). It
+  reuses the unused "analyzer" sprite in `icons/obj/chemical.dmi`.
+
+Still to build:
+
+- Coordinated medical supply between regions, carried by players (no NPC
+  economy).
 
 ## Open questions for Val
 

@@ -263,7 +263,12 @@ says so),
 settings** (`config-apply`), **Set up** (create or refresh the region's worktree and
 config and enrol it with the running travel agents; refused while it runs, so a new
 region is added without stopping the others), the forced actions, the lock-file
-cleanups and **Open its world log**. Each is confirmed first. The status line lists,
+cleanups and **Open its world log**. Each is confirmed first. A third row holds
+**Check status** and **Setup details**. It is captioned **This host** when the
+server `host.json` names is one of the group's regions (matched by port): that
+server is then run only through the region rows, and its own Start server button
+and More menu are not offered. If it is not one of the regions the row is **This
+server**, with those buttons and its own card on the board. The status line lists,
 per region, its port, a staged update and its phase, a handover's new build and
 port, what the watchdog did (restarts, gave up, could not start it), a travel agent
 that is down and a world that does not answer as that region, and whether the
@@ -372,6 +377,9 @@ to the host service, so closing the launcher leaves them as they are.
 
 An **Updates** tab appears with `control` or `bot`. It has one row each for the
 server (`gaia_host.py check-update`) and the bot (`control.php check-update`).
+With `control.group` set the server row is captioned **Regions**: it checks every
+region (`shard_group.py check-update`) and its button is **Save, update and
+restart**, the same handover deploy as the All regions row.
 Both commands only fetch and print one JSON line with `current`, `available`,
 `behind`, `can_update` and `reason`. The tab checks at startup, when opened and
 every 30 minutes, and its title shows how many updates are waiting. **Update** is

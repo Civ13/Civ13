@@ -18,19 +18,19 @@ MAX_BYTES = 64 * 1024 * 1024
 TRUST_SUFFIX = '; exact-byte reproducibility only, not BYOND-published or independently authenticated checksums'
 
 
-# This one published asset was independently read back anonymously on 2026-10-25.
+# This one published asset was independently read back anonymously on 2026-11-28.
 # A replacement asset, tag or version needs a new review, not a broader redirect rule.
 REPOSITORY_RELEASE = {
-    'url': 'https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1688-linux-16278f318cde/516.1688_byond_linux.zip',
+    'url': 'https://github.com/Civ13/Civ13/releases/download/byond-toolchain-cache-516.1689-linux-9f81b251d075/516.1689_byond_linux.zip',
     'repositoryId': 141349998,
-    'releaseId': 423087014,
-    'assetId': 673801489,
-    'redirectUrl': 'https://release-assets.githubusercontent.com/github-production-release-asset/141349998/2c92a741-bfd1-4b43-8ec3-8c3813669b82',
-    'tagTarget': '3f3dd47f614f4659031a793dc590346f5e4de3e6',
+    'releaseId': 461932885,
+    'assetId': 806359091,
+    'redirectUrl': 'https://release-assets.githubusercontent.com/github-production-release-asset/141349998/dd83313e-b495-4d5d-b3a3-2e63f1d1c76a',
+    'tagTarget': '7df00022a1d19330787b14f384abe297043c6f04',
     'provenance': 'Complete unchanged official-observed Linux archive and bundled notices; user-approved repository mirror, not a vendor-authenticated checksum',
 }
-REPOSITORY_ARCHIVE = ('516.1688', 4887281,
-                      '16278f318cdeb4b77c57868dd7135032fde717ea6226269d22b2a1a50968e7f9')
+REPOSITORY_ARCHIVE = ('516.1689', 4888053,
+                      '9f81b251d075ca904f6e83c1ab47f012c3379667dd2e57368a4a52c6ec807e50')
 
 
 def unique(pairs):

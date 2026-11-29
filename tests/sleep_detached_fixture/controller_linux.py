@@ -203,7 +203,7 @@ def execute(output,isolated_root,byond,archive,expected_controller):
         spec=importlib.util.spec_from_file_location('sleep_pinned_runtime',ROOT/'scripts/byond_runtime.py')
         verifier=importlib.util.module_from_spec(spec);spec.loader.exec_module(verifier)
         identity=verifier.verify_linux(byond,archive)
-        require(identity.get('version')=='516.1688' and set(identity.get('members',{}))=={'DreamMaker','DreamDaemon','libbyond.so','libext.so'},'runtime identity')
+        require(identity.get('version')=='516.1689' and set(identity.get('members',{}))=={'DreamMaker','DreamDaemon','libbyond.so','libext.so'},'runtime identity')
         (output/'runtime-identity.json').write_text(json.dumps(identity,indent=2)+'\n',encoding='utf-8')
         env={'PATH':'/usr/bin:/bin','HOME':str(work),'TMPDIR':str(work),'LANG':'C','LC_ALL':'C','LD_LIBRARY_PATH':str(byond)}
         for role in ('compile','writer','reader'):
@@ -229,7 +229,7 @@ def execute(output,isolated_root,byond,archive,expected_controller):
                 log=''.join(bounded(output/('compile.'+kind+'.log'),MAX_LOG).decode('utf-8','replace') for kind in ('stdout','stderr'))
                 lines=log.splitlines();banners=[x for x in lines if re.search(r'DM compiler version',x,re.I)]
                 results=[x for x in lines if re.search(r'\berrors?\b|\bwarnings?\b',x,re.I)]
-                require(banners==['DM compiler version 516.1688'] and len(results)==1 and re.fullmatch(r'fixture\.dmb - 0 errors, 0 warnings(?: \(\d{1,2}/\d{1,2}/\d{2,4} \d{1,2}:\d{2}(?::\d{2})? (?:am|pm)\))?',results[0]) is not None,'compiler identity or diagnostics')
+                require(banners==['DM compiler version 516.1689'] and len(results)==1 and re.fullmatch(r'fixture\.dmb - 0 errors, 0 warnings(?: \(\d{1,2}/\d{1,2}/\d{2,4} \d{1,2}:\d{2}(?::\d{2})? (?:am|pm)\))?',results[0]) is not None,'compiler identity or diagnostics')
                 build_hashes={ext:digest(bounded(work/('fixture'+ext),MAX_FILE)) for ext in ('.dmb','.rsc')}
             elif role=='writer':
                 writer_receipt_raw=bounded(work/'writer-result.json',65536)

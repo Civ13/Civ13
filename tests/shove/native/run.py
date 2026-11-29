@@ -65,7 +65,7 @@ def main():
     (out / 'receipt.json').write_text(json.dumps(receipt, indent=2))
     base.require(result.returncode == 0 and not legacy.DIAGNOSTICS.search(diagnostics), 'Runtime diagnostic/exit failure')
     base.require(receipt['head'] == manifest['head'] and receipt['port'] == 0 and
-                 (receipt['byond_version'], receipt['byond_build']) == (516, 1688), 'Wrong source/engine or open port')
+                 (receipt['byond_version'], receipt['byond_build']) == (516, 1689), 'Wrong source/engine or open port')
     base.require(receipt['error'] is None and receipt['shove_checks'] == 48, 'Incomplete/failed shove assertions')
     base.require((work / 'result.txt').read_text().strip() == 'PASS', 'No PASS marker')
     base.require((work / 'port-closed.txt').read_text().strip() == 'closed', 'No closed-port witness')

@@ -96,6 +96,7 @@ proc/spread_germs_to_organ(var/obj/item/organ/external/E, var/mob/living/human/u
 	var/germ_level = user.germ_level
 	if (user.gloves)
 		germ_level = user.gloves.germ_level
+	germ_level *= surgery_germ_scale(user, E.owner) // a clean table (clean_surgery.dm)
 
 	E.germ_level = max(germ_level,E.germ_level) //as funny as scrubbing microbes out with clean gloves is - no.
 

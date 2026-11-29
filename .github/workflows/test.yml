@@ -92,7 +92,7 @@ permissions:
 # This does not select or expand any native fixture coverage.
 env:
   BYOND_MAJOR: "516"
-  BYOND_MINOR: "1688"
+  BYOND_MINOR: "1689"
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
@@ -882,7 +882,7 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 -B -m unittest discover -s tests/wildlife_registry -v
-          python3 tests/wildlife_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/wildlife_registry-native" --expected-byond-version 516.1688 --all-controls
+          python3 tests/wildlife_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/wildlife_registry-native" --expected-byond-version 516.1689 --all-controls
       - name: Verify farm and poultry registry production hooks and native controls
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/animal_registry')
         timeout-minutes: 10
@@ -890,8 +890,8 @@ jobs:
         run: |
           source "$PWD/BYOND/byond/bin/byondsetup"
           python3 -B -m unittest discover -s tests/animal_registry -v
-          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-native" --expected-byond-version 516.1688 --all-controls
-          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-poultry-native" --suite poultry --expected-byond-version 516.1688 --all-controls
+          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-native" --expected-byond-version 516.1689 --all-controls
+          python3 tests/animal_registry/run_native.py --byond-bin "$PWD/BYOND/byond/bin" --output "$RUNNER_TEMP/animal_registry-poultry-native" --suite poultry --expected-byond-version 516.1689 --all-controls
 
       - name: Verify accessory removal actor and native controls
         if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests || '[]'), 'tests/accessory_removal')
@@ -2168,9 +2168,9 @@ jobs:
           source "$PWD/BYOND/byond/bin/byondsetup"
           mkdir -p "$RUNNER_TEMP/trench-irrigation"
           export TMPDIR="$RUNNER_TEMP/trench-irrigation"
-          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1688
-          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1688 --negative-control filling
-          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1688 --negative-control digging
+          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1689
+          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1689 --negative-control filling
+          python3 -B tests/trench_save/run.py --byond-bin "$PWD/BYOND/byond/bin" --expected-byond-version 516.1689 --negative-control digging
 
       - name: Retain synthetic trench and irrigation diagnostics
         if: always() && needs.changes.result == 'success' && steps.trench_irrigation.outcome != 'skipped'
@@ -2865,6 +2865,14 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ci_baseline.py
+            /scripts/ci_checkout_refs.py
+            /scripts/ci_skill_prose.py
+            /scripts/byond_toolchain.py
+            /scripts/local_ci.py
+            /tools/byond/version.json
       - name: Prepare exact comparison commit
         if: needs.changes.result == 'success'
         timeout-minutes: 2

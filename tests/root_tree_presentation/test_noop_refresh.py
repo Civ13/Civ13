@@ -161,7 +161,9 @@ class NoOpRefresh(unittest.TestCase):
     def commit_tail(self,old_invalidation=False, *, replace=None):
         source=(ROOT/'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
         proc=P.fragment(source,'/atom/movable/lighting_overlay/proc/update_overlay(')
-        self.assertIn('var/list/L = color ? copylist(color) : list()', proc)
+        snapshot = '\tvar/current_color = color\n'
+        scratch = '\tvar/list/L = current_color ? copylist(current_color) : list()\n'
+        self.assertIn(snapshot + scratch, proc)
         tail=proc[proc.index('\t// Check against last values'):]
         # Select the BYOND assignment before dropping the presentation guard.
         tail, selections = re.subn(r'^\t#ifdef OPENDREAM\n[^\n]+\n\t#else\n([^\n]+)\n\t#endif$',
@@ -175,7 +177,7 @@ class NoOpRefresh(unittest.TestCase):
         if old_invalidation:
             tail=tail.replace('\troot_tree_light_changed(loc)\n','')
             tail='\troot_tree_light_changed(loc)\n'+tail
-        code='/proc/commit_light()\n'+tail+'\treturn list(color_committed, last_luminosity, color, luminosity)\n'
+        code='/proc/commit_light()\n'+snapshot+tail+'\treturn list(color_committed, last_luminosity, color, luminosity)\n'
         calls=[];env=environment();env.update(root_tree_light_changed=lambda loc:calls.append(loc),loc='root')
         f=compile_proc(code,'/proc/commit_light(','L, new_luminosity, color_committed, color, last_luminosity',env)
         return f,calls
@@ -201,6 +203,10 @@ class NoOpRefresh(unittest.TestCase):
         # An overlay that has never committed (pool reset) always commits.
         f,calls=self.commit_tail();f(Values(old),True,False,old,True)
         self.assertEqual(calls,['root'])
+        compared_to_scratch, calls = self.commit_tail(replace=(
+            'color_committed ? current_color : null', 'color_committed ? L : null'))
+        self.assertIsNone(compared_to_scratch(incoming, True, True, old, True))
+        self.assertEqual(calls, [])
         mutant,calls=self.commit_tail(old_invalidation=True)
         mutant(Values(old),True,True,old,True);self.assertEqual(calls,['root'])
 

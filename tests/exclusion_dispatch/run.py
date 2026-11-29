@@ -23,7 +23,7 @@ p.add_argument('--expected-inputs', type=Path)
 p.add_argument('--lease-receipt', type=Path)
 p.add_argument('--negative-control', choices=['omit', 'parent', 'eager', 'target-omit'])
 p.add_argument('--benchmark', action='store_true')
-p.add_argument('--source-version', choices=['516.1681', '516.1688'], default='516.1681',
+p.add_argument('--source-version', choices=['516.1681', '516.1689'], default='516.1681',
                help='Record the intended source-only CI version; the historical default is unchanged')
 p.add_argument('--calls', type=int, default=10000, choices=[10000, 20000, 40000])
 a = p.parse_args()

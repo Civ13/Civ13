@@ -19,7 +19,7 @@ class RunnerTests(unittest.TestCase):
         head = 'a' * 40
         generation = 'round-v1:' + 'b' * 32
         expected = {'generation': generation}
-        row = dict(phase='reader-obstruction', head=head, byond_version=516, byond_build=1688,
+        row = dict(phase='reader-obstruction', head=head, byond_version=516, byond_build=1689,
                    port=0, error=None, load_result=0, afterload_created=1,
                    guard_actor_is_target=1, solid_is_target=1, recovery_hold=1,
                    save_hold=1, active_operation=0,
@@ -41,12 +41,12 @@ class RunnerTests(unittest.TestCase):
         head = 'a' * 40
         capsule = dict(x=1, y=1, z=1, sx=0, sy=0)
         late = dict(x=7, y=9, z=1, sx=0, sy=0)
-        writer = dict(phase='writer', head=head, byond_version=516, byond_build=1688,
+        writer = dict(phase='writer', head=head, byond_version=516, byond_build=1689,
                       port=0, error=None, mode='restart', handoffs=1,
                       pulses_after_handoff=2, seated_moved=1, capsule=capsule, late_capsule=late, late_pulses=2,
                       generation='round-v1:' + 'a' * 32)
         expected = runner.writer_receipt(writer, head, 'restart')
-        reader = dict(phase='reader', head=head, byond_version=516, byond_build=1688,
+        reader = dict(phase='reader', head=head, byond_version=516, byond_build=1689,
                       port=0, error=None, generation=expected['generation'], position=capsule.copy(), late_position=late.copy(), local_clearance_controls=1)
         runner.reader_receipt(reader, head, expected)
         reader['local_clearance_controls'] = 0

@@ -142,7 +142,7 @@ def prepare(root,out,head,toolchain=None):
     dme+='#include "tests\\tree_refresh_native\\initialize.dm"\n#include "tests\\tree_refresh_native\\probe.dm"\n#include "tests\\tree_refresh_native\\fixture.dmf"\n'
     write('tree_refresh.dme',('#define TREE_NATIVE_HEAD "'+head+'"\n'+dme).encode())
     pin_raw=git('show',head+':tools/byond/version.json');pin=json.loads(pin_raw)
-    require(pin['version']=='516.1688','Review canonical pin advance')
+    require(pin['version']=='516.1689','Review canonical pin advance')
     if toolchain:
         require(toolchain['version']==pin['version'] and toolchain['installer_sha256']==pin['sha256'] and toolchain['installer_bytes']==pin['bytes'],'Toolchain does not bind current canonical pin')
     m.update(trace=dict(schema=1,events=8,rows_per_event=64,bytes_per_event=65536,total_bytes=524288,selection='first viewer_move warm-up only',branch_overhead='present in recorded callbacks; detailed sampling only warm-up'),kind='tree-refresh-native',schema=1,head=head,dme='stage/tree_refresh.dme',limits=LIMITS,cases=CASES,

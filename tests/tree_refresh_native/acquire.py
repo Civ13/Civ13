@@ -12,7 +12,7 @@ def acquire(out, pin, *, download_seconds=120, extract_seconds=90, read_timeout=
     require(os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('RUNNER_OS')=='Windows','Hosted Windows data preparation only')
     require(0 < download_seconds <= 120 and 0 < extract_seconds <= 90 and 0 < read_timeout <= 30, 'Acquisition limits may only tighten existing bounds')
     out=Path(out).resolve();out.mkdir(parents=True,exist_ok=False)
-    require(pin['version']=='516.1688','Review pin advance')
+    require(pin['version']=='516.1689','Review pin advance')
     installer=out/'byond-pinned.exe';request=urllib.request.Request(pin['url'],headers={'User-Agent':'Civ13-native-fixture-preparation'})
     began=time.monotonic()
     with urllib.request.urlopen(request,timeout=read_timeout) as response,installer.open('wb') as stream:

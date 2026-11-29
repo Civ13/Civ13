@@ -378,6 +378,12 @@ static class LocalHostingTests {
         var ported = LocalHosting.GroupRegions(host.Control!.Group!);
         Require(ported[0].Mainland && ported[0].Port == 1714 && ported[0].TransferPort == 1724, "the first region is the default mainland, with its ports");
         Require(ported[1].Port == 0 && ported[1].TransferPort == 0, "an out-of-range port was kept");
+        // host.json's own server on a region's port (the earth Gateway's 1714) is that region: its stale
+        // single-server entry is retired. Elsewhere it stays a server of its own; without a group it is the only one.
+        Require(LocalHosting.ServerIsRegion(host with { Port = 1714 }, ported), "a server on a region's port kept its own entry");
+        Require(!LocalHosting.ServerIsRegion(host with { Port = 1730 }, ported), "a server beside the group lost its entry");
+        Require(!LocalHosting.ServerIsRegion(host with { Port = 1714, Control = host.Control! with { Group = null } }, ported), "a server without a group lost its entry");
+        Require(!LocalHosting.ServerIsRegion(host with { Port = 1714 }, [new LocalHosting.GroupRegion("mars", "Mars", false)]), "a region with no port matched the server");
         Require(LocalHosting.RegionLog(host.Control!.Group!, "mars") == Path.Combine(Path.GetFullPath(Path.Combine(dir, "regions")), "mars", "logs", "world.log"), "region log path");
         try { LocalHosting.RegionLog(host.Control!.Group!, "../gaia"); throw new Exception("bad region id accepted for a log"); } catch (ArgumentException) { assertions++; }
         File.WriteAllText(groupConfig, "{\"regions\": [{\"id\": \"gaia\", \"name\": \"Gaia\"}]}");
@@ -608,6 +614,14 @@ static class LocalHostingTests {
         RegionCard BuildCard(string report) {
             using var document = JsonDocument.Parse(report);
             return HostBoard.Card("gaia", "Gaia", true, document.RootElement, 3);
+        }
+        // A running region's update that waits for the mainland's live answer is not a failed build.
+        using (var waiting = JsonDocument.Parse("{\"state\":\"awake\",\"listening\":true,\"world\":{\"ready\":1,\"clients\":2},\"transfer_agent\":true,"
+            + "\"stage\":{\"phase\":\"failed\",\"retryable\":true,\"error\":\"the mainland did not confirm its active build; try again when it is ready\"}}")) {
+            var card = HostBoard.Card("railyard", "Rail Yard", false, waiting.RootElement, 2);
+            Require(card is { Build: RegionBuild.Behind, BuildText: "Update waiting" }
+                && card.Problem == "Update waiting: the mainland did not confirm its active build; try again when it is ready."
+                && card.Problems.Single().Severity == ProblemSeverity.Waiting, "mainland wait row: " + card.Describe());
         }
         var revisionCard = BuildCard(buildReport);
         var commitTime = DateTimeOffset.FromUnixTimeSeconds(1795831200);

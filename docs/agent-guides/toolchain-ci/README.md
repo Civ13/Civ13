@@ -19,7 +19,7 @@ the heavy jobs for that exact head. A `skip-ci:<head sha>` label waives non-game
 diffs. The gate fails open to hosted CI. See docs/local-ci-attestation.md.
 
 <!-- 2026-10-24: target BYOND version and historical fixture boundary -->
-tools/byond/version.json pins target 516.1688 and observed official HTTPS archive
+tools/byond/version.json pins target 516.1689 and observed official HTTPS archive
 bytes; it is embedded directly into source launcher 1.0.8 and consumed by the
 default compiler bootstrap/receipts and WSL setup. This does not establish native
 compatibility or publish the launcher. Compiler admission is the exact canonical
@@ -33,7 +33,7 @@ Their source port is not native acceptance. Other strict old-version harnesses
 remain migration/retirement debt; do not relabel old results or silently skip
 failed current-pin validation.
 Windows fixture callers must inject a reviewed current-pin facade; the shared
-runner refuses the old implicit floor-decal binding. See docs/byond-5161688.md.
+runner refuses the old implicit floor-decal binding. See docs/byond-5161689.md (and the historical docs/byond-5161688.md).
 Active hosted compilation explicitly selects the user-approved Civ13/Civ13
 repository-release asset pinned in the Linux manifest. Only its exact public URL
 may redirect once to its reviewed release-assets.githubusercontent.com path;
@@ -52,8 +52,8 @@ Never use an em dash; use "-" instead.
 - **Build**: `dm civ13.dme` (Windows) or `DreamMaker civ13.dme` (Linux). Outputs `civ13.dmb` + `civ13.rsc`.
 - **Lint**: SpacemanDMM `dreamchecker`, pinned by URL/sha256 per platform in `tools/lint/dreamchecker.json` (suite-1.12). `python3 scripts/dreamchecker_lint.py download --output .ci/lint/dreamchecker`, then `run` and `check` (see the script's docstring). CI runs it as the advisory `dreamchecker` job whenever a game compile is admitted and compares each message category with `tools/lint/dreamchecker_baseline.json` (164 diagnostics on PR head f64d5de, 2026-11-05); counts may only fall. Record an improvement with `check --write`. The job is not in `ci-required`. Config in `SpacemanDMM.toml` (sets `dreamchecker = true` for the langserver).
 - **Forbidden patterns**: `python3 scripts/check_forbidden_patterns.py` (new `spawn(`, `in world` loops, untyped `WWinput()` results, merge markers) against the per-file ratchet `tools/lint/forbidden_patterns_baseline.json`. Advisory step of the `baseline` job; also in `agent_preflight.py all`. Lower a file's count with `--write`. Both ratchets follow CM-SS13's `check_grep.sh`/dreamchecker CI pattern (AGPL-3.0), reimplemented here.
-- **Target BYOND version**: exactly 516.1688 from `tools/byond/version.json`; compiler admission must match that pin. No `.vscode/tasks.json` is tracked at this base.
-- **CI** (`.github/workflows/test.yml`): the default Ubuntu compiler bootstrap targets the manifest version, runs `DreamMaker -max_errors 0 civ13.dme`, and requires the exact version banner plus zero errors/warnings. Exact-head hosted 516.1688 acceptance is pending. The separate evidence-checker and MCP protocol workflows do not establish gameplay or rendering.
+- **Target BYOND version**: exactly 516.1689 from `tools/byond/version.json`; compiler admission must match that pin. No `.vscode/tasks.json` is tracked at this base.
+- **CI** (`.github/workflows/test.yml`): the default Ubuntu compiler bootstrap targets the manifest version, runs `DreamMaker -max_errors 0 civ13.dme`, and requires the exact version banner plus zero errors/warnings. Exact-head hosted 516.1689 acceptance is pending. The separate evidence-checker and MCP protocol workflows do not establish gameplay or rendering.
 
 ## Code structure
 
@@ -193,7 +193,7 @@ two added bounded-build tests; passing them is not native containment evidence.
 
 <!-- 2026-11-02: agent preflight and known red jobs -->
 Linux and cloud sessions can compile: `bash scripts/cloud_byond_setup.sh`
-installs the pinned 516.1688 compiler outside the repository (i386 libraries
+installs the pinned 516.1689 compiler outside the repository (i386 libraries
 plus the repository-release archive, which the agent proxy allows); a full
 `DreamMaker -max_errors 0 civ13.dme` takes about 20 seconds. Local compiles
 are developer evidence, not hosted CI receipts.

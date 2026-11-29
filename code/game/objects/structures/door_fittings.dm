@@ -70,9 +70,9 @@
 /proc/door_turf_indoors(turf/T)
 	return T && (home_turf_inside(T) || (locate(/obj/roof) in T))
 
-// The face a door's hinges and fixings are on: the side opposite its keyhole
-// when it has a keyed lock, otherwise the side that is indoors. 0 when both or
-// neither side is indoors (an inner door or a garden gate): then either works.
+// The face a door's hinges and fixings are on. Use the chosen side first,
+// then the side opposite its lock. Trapdoors default to either side; other
+// doors can infer an inside from the surrounding tiles. 0 means either side.
 /obj/structure/simple_door/proc/door_inner_side()
 	if (inner_dir == -1)
 		return 0
@@ -80,6 +80,8 @@
 		return inner_dir
 	if (door_lock && door_lock.side)
 		return door_opposite_side(door_lock.side)
+	if (is_trapdoor())
+		return 0
 	var/turf/D = get_turf(src)
 	if (!D)
 		return 0

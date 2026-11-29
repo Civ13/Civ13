@@ -2141,8 +2141,10 @@ SUITES = {
         'tests/region_gateway/test_overview.py', 'code/modules/persistence/region_gateway_overview.dm',
         'code/modules/persistence/region_gateway.dm', 'code/modules/persistence/region_relay.dm',
         'code/modules/persistence/world_links.dm', 'tools/world_links/world_links.json')},
-    'gateway_cartographers_room': {'files': ('tests/region_gateway/test_room.py',), 'paths': (
-        'tests/region_gateway/test_room.py', 'code/modules/persistence/region_gateway_room.dm',
+    'gateway_cartographers_room': {'files': ('tests/region_gateway/test_room.py',
+        'tests/region_gateway/test_character_sheet.py'), 'paths': (
+        'tests/region_gateway/test_room.py', 'tests/region_gateway/test_character_sheet.py',
+        'code/modules/persistence/character_summary.dm', 'code/modules/persistence/region_gateway_room.dm',
         'code/modules/persistence/region_gateway_room_page.dm',
         'code/modules/persistence/region_gateway_room_painting.dm', 'code/modules/persistence/character_rest.dm',
         'icons/lobby/gateway_room.dmi',

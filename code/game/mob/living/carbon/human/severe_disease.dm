@@ -5,6 +5,9 @@
 // it, so neither ceiling reaches the 80 that starts shock on its own.
 #define SEVERE_DISEASE_PAIN 30
 #define SEVERE_DISEASE_PAIN_CRITICAL 60
+// A well-watered patient (water at or above this) aches this much less.
+#define SEVERE_DISEASE_WATERED 150
+#define SEVERE_DISEASE_WATERED_EASE 10
 // Extra water a worsening cholera patient loses each tick (idle awake thirst
 // is about 0.09).
 #define CHOLERA_WATER_LOSS 0.1
@@ -59,6 +62,9 @@
 		// resting only clears 1-3 a second, so an uncapped +3 reached
 		// traumatic shock in about 15 minutes with almost no real damage.
 		var/pain_cap = disease_progression >= 900 ? SEVERE_DISEASE_PAIN_CRITICAL : SEVERE_DISEASE_PAIN
+		// Keeping the patient drinking eases the ache (era medicine phase 3).
+		if (water >= SEVERE_DISEASE_WATERED)
+			pain_cap -= SEVERE_DISEASE_WATERED_EASE
 		if (halloss < pain_cap)
 			apply_effect(min(3, pain_cap - halloss), AGONY, FALSE)
 		if (disease_progression >= 900)
@@ -244,4 +250,6 @@ var/global/list/swallowed_germs = list("cholera", "typhus", "plague", "worm_eggs
 #undef DIRTY_WATER_WORMS
 #undef SEVERE_DISEASE_PAIN
 #undef SEVERE_DISEASE_PAIN_CRITICAL
+#undef SEVERE_DISEASE_WATERED
+#undef SEVERE_DISEASE_WATERED_EASE
 #undef CHOLERA_WATER_LOSS

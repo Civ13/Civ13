@@ -37,6 +37,9 @@
 	var/mod = 1
 	if (user.religious_clergy == "Shamans")
 		mod = 2
+	if (limb_type == "hand" || limb_type == "arm")
+		attach_upper_limb(C, user, mod)
+		return
 	switch (limb_type)
 		if ("leg")
 			var/obj/item/organ/external/GR = C.get_organ("groin")

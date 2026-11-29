@@ -514,6 +514,7 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("sanitation", "Sanitation", "Health", 165, 2, RESEARCH_MODE_ANALYSIS, list("hygiene"), 3))
 	register_research_node(new /datum/research_node("germ_theory", "Germ Theory", "Health", 235, 4, RESEARCH_MODE_ANALYSIS, list("sanitation"), 5))
 	register_research_node(new /datum/research_node("public_health", "Public Health", "Health", 305, 6, RESEARCH_MODE_ANALYSIS, list("germ_theory"), 7))
+	register_research_node(new /datum/research_node("municipal_water", "Municipal Waterworks", "Industrial", 270, 5, RESEARCH_MODE_ANALYSIS, list("germ_theory", "steam_power"), 6))
 	// --- Tailoring tree: Textiles (clothing by era, reachable via Weaving) ---
 	register_research_node(new /datum/research_node("classical_dress", "Classical Dress", "Textiles", 95, 0, RESEARCH_MODE_ANALYSIS, list("weaving"), 1, null, "Tailoring"))
 	register_research_node(new /datum/research_node("tailoring", "Tailoring", "Textiles", 130, 1, RESEARCH_MODE_ANALYSIS, list("weaving"), 2, null, "Tailoring"))
@@ -557,6 +558,7 @@ var/global/list/node_grid_col_cache = null
 	recipe_node_requirements = list(
 		// Late lines for book-research worlds (book_only nodes).
 		"/obj/item/weapon/defibrillator/loaded" = "emergency_medicine",
+		"/obj/item/weapon/medical_analyzer" = "emergency_medicine",
 		"/obj/item/weapon/cell/standard" = "emergency_medicine",
 		"/obj/item/weapon/reagent_containers/syringe/autoinjector" = "emergency_medicine",
 		"/obj/item/bodybag" = "emergency_medicine",
@@ -975,8 +977,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/TV/television" = "assembly_line",
 		"/obj/structure/radio/receiver/loudspeaker" = "assembly_line",
 		"/obj/structure/radio/transmitter_receiver" = "assembly_line",
-		// --- automation (16) ---
+		// --- automation (17) ---
 		"/obj/structure/fluid_meter" = "automation",
+		"/obj/structure/fax_machine" = "automation",
 		"/obj/structure/fluid_bottler" = "automation",
 		"/obj/structure/fluid_vessel/fast" = "automation",
 		"/obj/item/camera" = "automation",
@@ -1624,8 +1627,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/practice_dummy/target" = "field_defenses",
 		"/obj/structure/window/barrier/rock" = "field_defenses",
 		"/obj/structure/window/barrier/sandstone" = "field_defenses",
-		// --- field_surgery (18) ---
+		// --- field_surgery (20) ---
 		"/obj/item/dental_bridge" = "field_surgery",
+		"/obj/item/weapon/prosthesis/arm_wood" = "field_surgery",
+		"/obj/item/weapon/prosthesis/hook" = "field_surgery",
 		"/obj/item/weapon/surgery/dental_forceps" = "field_surgery",
 		"/obj/item/weapon/surgery/dental_forceps/bronze" = "field_surgery",
 		"/obj/item/weapon/reagent_containers/syringe" = "field_surgery",
@@ -1909,13 +1914,14 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/head/ww2/sov_ushanka/nomads" = "haberdashery",
 		"/obj/item/clothing/mask/shemagh/greykerchief" = "haberdashery",
 		"/obj/item/clothing/mask/shemagh/redkerchief" = "haberdashery",
-		// --- herbalism (11) ---
+		// --- herbalism (12) ---
 		"/obj/item/stack/medical/bruise_pack/bint" = "herbalism",
 		"/obj/item/stack/medical/bruise_pack/bint/leather" = "herbalism",
 		"/obj/item/stack/medical/splint" = "herbalism",
 		"/obj/item/weapon/bedsheet/medical" = "herbalism",
 		"/obj/item/weapon/prosthesis/pegleg" = "herbalism",
 		"/obj/item/weapon/prosthesis/woodfoot" = "herbalism",
+		"/obj/item/weapon/prosthesis/hook_wood" = "herbalism",
 		"/obj/item/weapon/reagent_containers/food/snacks/leaf_salad" = "herbalism",
 		"/obj/item/weapon/reagent_containers/glass/mortar" = "herbalism",
 		"/obj/item/weapon/reagent_containers/pill/hashish" = "herbalism",
@@ -2165,8 +2171,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/sign/traffic/stop" = "modern_construction",
 		"/obj/structure/sign/traffic/yeld" = "modern_construction",
 		"/obj/structure/window/barrier/jersey" = "modern_construction",
-		// --- modern_medicine (2) ---
+		// --- modern_medicine (3) ---
 		"/obj/item/dentures/acrylic" = "modern_medicine",
+		"/obj/item/weapon/prosthesis/arm_jointed" = "modern_medicine",
 		"/obj/item/weapon/reagent_containers/blood/empty" = "modern_medicine",
 		// --- monuments (17) ---
 		"/obj/item/weapon/material/bust" = "monuments",
@@ -3030,7 +3037,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/mask/gas/british" = "trench_warfare",
 		"/obj/item/clothing/mask/gas/german" = "trench_warfare",
 		"/obj/item/clothing/suit/b3" = "trench_warfare",
-		// --- utilities (10) ---
+		// --- utilities (11) ---
 		"/obj/structure/cellar_pump/sump" = "utilities",
 		"/obj/structure/sewer_pump/electric" = "utilities",
 		"/obj/item/lightbulb" = "utilities",
@@ -3038,9 +3045,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/telephone" = "utilities",
 		"/obj/structure/lamp/lamp_big" = "utilities",
 		"/obj/structure/lamp/lamp_small" = "utilities",
+		"/obj/structure/lamp/grow_light" = "utilities",
+		"/obj/structure/lamp/grow_light/climate_controller" = "utilities",
 		"/obj/structure/lamp/lamppost_small" = "utilities",
 		"/obj/structure/searchlight" = "utilities",
 		"/obj/structure/phoneline" = "utilities",
+		"/obj/structure/telex" = "utilities",
 		// --- wagons_ships (29) ---
 		"/obj/structure/canal_lock" = "wagons_ships",
 		"/obj/structure/canal_lock/dock_gate" = "wagons_ships",
@@ -3249,6 +3259,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/whistle/tin" = "law_order",
 		"/obj/item/taperoll/police" = "law_order",
 		"/obj/item/bag_valve_mask" = "modern_medicine",
+		"/obj/structure/patient_monitor" = "modern_medicine",
 		"/obj/item/weapon/pill_pack" = "pharmacology",
 		"/obj/item/clothing/accessory/stethoscope" = "surgical_theory",
 		"/obj/item/glass_jar" = "glassworking",

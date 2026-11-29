@@ -158,6 +158,8 @@
 		/obj/item/stack/farming/seeds/potato = list("temperate", "taiga", "semiarid"),
 		/obj/item/stack/farming/seeds/beans = list("temperate", "savanna", "desert", "sea", "semiarid", "taiga"),
 		/obj/item/stack/farming/seeds/flax = list("temperate", "taiga", "tundra"),
+		/obj/item/stack/farming/seeds/tea = list("jungle", "savanna", "sea", "semiarid"),
+		/obj/item/stack/farming/seeds/tree = list("tundra", "temperate", "sea", "desert", "jungle", "savanna", "taiga", "semiarid"),
 		/obj/item/stack/farming/seeds/cotton = list("temperate", "desert", "sea", "semiarid"),
 		/obj/item/stack/farming/seeds/parsley = list("temperate", "semiarid", "sea"),
 		/obj/item/stack/farming/seeds/celery = list("temperate", "semiarid", "sea", "jungle"),
@@ -199,7 +201,7 @@
 				for (var/path in table)
 					var/list/climates = table[path]
 					if (climate in climates)
-						.[path] = 1
+						.[path] = (path == /obj/item/stack/farming/seeds/flax || path == /obj/item/stack/farming/seeds/tea) ? 3 : 1
 		if (FORAGE_FOOD)
 			if (soil && season != SEASON_WINTER && season != SEASON_DRY && (climate in foraging_mushroom_climates()))
 				.[/obj/item/weapon/reagent_containers/food/snacks/grown/mushroom] = 1

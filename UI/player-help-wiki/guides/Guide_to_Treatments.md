@@ -37,7 +37,7 @@ works.
 
 #### Infected wounds
 
-- **Signs:** A wound that is red, hot and getting worse; fever.
+- **Signs:** A wound that is red, hot and getting worse; fever (a thermometer reads 37.5 degrees or more).
 - **First aid:** Clean and dress the wound; keep the patient washed.
 - **Limits:** Washing only helps before an infection sets in; after that it needs medicine. An infection left long enough kills the limb.
 
@@ -46,9 +46,11 @@ works.
 | Washing the wound | halves the germs before infection sets in | from the start |
 | Washing with soap | cleans the wound before infection sets in | from the start |
 | Rinsing with wine or spirits | cleans the wound before infection sets in | Field Surgery (313 B.C.) |
+| A clean operating room | surgery brings in far fewer germs | Germ Theory (1903) |
 | Chewed healing herbs | fights the infection | from the start |
 | Silver dressings | cleans the wound | Herbalism (5000 B.C.) |
 | Trauma kits | cleans the wound | Apothecary (1013) |
+| Prontosil (sulfa) | three quarters as strong as penicillin | Pharmacology (1903) |
 | Penicillin | strongest cure | Pharmacology (1903) |
 
 
@@ -75,18 +77,37 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Surgery | amputates a ruined limb cleanly and fits prosthetics | Field Surgery (313 B.C.) |
+| Tying off the stump | the stump of a surgical amputation does not bleed | Surgical Theory (1713) |
+| A wooden hook | replaces a lost hand; holds tools but not guns or fine work | Herbalism (5000 B.C.) |
+| An iron hook | a sturdier hook for a lost hand | Field Surgery (313 B.C.) |
+| A wooden arm | replaces a lost arm, with a hook | Field Surgery (313 B.C.) |
+| A jointed arm | replaces a lost arm or hand with a hand that holds anything | Modern Medicine (1969) |
 
 
 ### Blood loss and shock
 
+#### Pain and shock
+
+- **Signs:** Screaming, shaking, unable to stand from the pain.
+- **First aid:** Lay the patient down and keep them still, then treat what hurts.
+- **Limits:** Strong painkillers such as morphine overdose easily: measure the dose.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Bed rest | rest lets the pain fade | from the start |
+| Willow bark | eases pain | from the start |
+| Wine or spirits | dulls pain | from the start |
+| Aspirin | eases pain | Pharmacology (1903) |
+| Morphine | stops severe pain | Pharmacology (1903) |
+
 #### Blood loss and shock
 
-- **Signs:** Pale, weak and cold; fainting.
+- **Signs:** Pale, weak and cold; fainting; a racing or thready pulse.
 - **First aid:** Stop the bleeding, lay the patient down, keep them warm, fed and drinking.
 
 | Treatment | What it does | Available |
 | --- | --- | --- |
-| Bed rest | blood comes back faster when fed and watered | from the start |
+| Bed rest | blood comes back faster when fed, watered and kept warm in bed | from the start |
 | Blood transfusion | replaces lost blood | Surgical Theory (1713) |
 | Saline glucose drip | replaces lost volume | Surgical Theory (1713) |
 
@@ -101,6 +122,8 @@ works.
 
 | Treatment | What it does | Available |
 | --- | --- | --- |
+| Trained resuscitation | restarts a stopped heart more often | Modern Medicine (1969) |
+| A patient monitor | warns the moment the heart stops | Modern Medicine (1969) |
 | A bag valve mask | breathes for the patient | Modern Medicine (1969) |
 | A defibrillator | restarts a stopped heart | Emergency Medicine (2013) |
 
@@ -119,7 +142,11 @@ works.
 | Milk thistle tea | clears poisons | from the start |
 | Powdered charcoal | binds poisons in the stomach and blood | Apothecary (1013) |
 | A centrifuge blood test | names the poison and how much | Pharmacology (1903) |
-| Dimercaprol | draws out mercury | Modern Medicine (1969) |
+| A centrifuge stomach test | names a swallowed poison not yet absorbed | Pharmacology (1903) |
+| A medical analyzer | names the poisons and doses at the bedside | Emergency Medicine (2013) |
+| Dimercaprol | draws out mercury and arsenic | Modern Medicine (1969) |
+| Sodium thiosulfate | binds cyanide | Modern Medicine (1969) |
+| Naloxone | reverses an opioid overdose | Emergency Medicine (2013) |
 
 #### Radiation sickness
 
@@ -181,7 +208,7 @@ works.
 
 #### Influenza
 
-- **Signs:** Sniffing, coughing and sneezing, then a high fever.
+- **Signs:** Sniffing, coughing and sneezing, then a high fever (a thermometer reads 38.5 degrees or more).
 - **First aid:** Rest in bed and keep warm. A sterile mask stops it spreading.
 - **Limits:** Antibiotics such as penicillin do nothing for flu.
 
@@ -203,6 +230,8 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | doubles the body's fight | from the start |
+| Plenty to drink | eases the ache | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
 
@@ -215,6 +244,8 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | doubles the body's fight | from the start |
+| Plenty to drink | eases the ache | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
 
@@ -227,6 +258,7 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Salted, sweetened water | replaces lost fluid and helps the body fight it | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Saline glucose drip | replaces lost fluid and helps the body fight it | Surgical Theory (1713) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
@@ -240,6 +272,8 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | doubles the body's fight | from the start |
+| Plenty to drink | eases the ache | from the start |
+| A sickroom | a very slow full course | Field Surgery (313 B.C.) |
 | Quinine | a full course | from the start |
 | Chewed healing herbs | a slow full course | from the start |
 
@@ -251,6 +285,7 @@ works.
 
 | Treatment | What it does | Available |
 | --- | --- | --- |
+| A centrifuge stomach test | confirms worms | Pharmacology (1903) |
 | Wormwood tea | purges them | from the start |
 | Chewed healing herbs | purges them | from the start |
 | Absinthe | purges them | found or traded |

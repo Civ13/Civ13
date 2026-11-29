@@ -53,7 +53,7 @@ class LinuxCollector(unittest.TestCase):
             other = root / 'other.zip'; other.write_bytes(b'not the CI path')
             env = dict(GITHUB_ACTIONS='true', RUNNER_OS='Linux', GITHUB_EVENT_NAME='pull_request',
                        GITHUB_REPOSITORY='Civ13/Civ13', GITHUB_WORKSPACE=str(workspace), RUNNER_TEMP=str(temp),
-                       BYOND_MAJOR='516', BYOND_MINOR='1688')
+                       BYOND_MAJOR='516', BYOND_MINOR='1689')
             with mock.patch.object(m.sys, 'platform', 'linux'), mock.patch.object(m, 'ROOT', workspace), \
                     mock.patch.dict(os.environ, env, clear=True):
                 m.native_gate(temp / 'new', byond, 'a' * 40, archive)
@@ -85,11 +85,11 @@ class LinuxCollector(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('collector_current_contract', path)
         current = importlib.util.module_from_spec(spec); spec.loader.exec_module(current)
         runtime = object.__new__(current.CurrentRuntime)
-        runtime.identity = {'version': '516.1688'}
+        runtime.identity = {'version': '516.1689'}
         runtime.compiler = types.SimpleNamespace(MAX_COMPILE_LOG=1024 * 1024, DIAGNOSTIC=m.DIAGNOSTIC)
-        good = 'DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings\n'
+        good = 'DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings\n'
         runtime.validate_compile(0, good, 'probe.dmb')
-        for bad in (good.replace('1688', '1681'), good.replace('0 warnings', '1 warnings'), good + good):
+        for bad in (good.replace('1689', '1681'), good.replace('0 warnings', '1 warnings'), good + good):
             with self.subTest(bad=bad), self.assertRaises(RuntimeError):
                 runtime.validate_compile(0, bad, 'probe.dmb')
         self.assertIn('runtime-identity.json', m.generated())

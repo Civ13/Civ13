@@ -39,6 +39,12 @@
 #define WELL_PUMP_TIME 10
 #define WELL_UNFIT_TIME 80
 #define WELL_BREAK_TIME 200
+#define CIVIC_WELL_SURVEY 1
+#define CIVIC_WELL_BUILD 2
+#define CIVIC_WELL_TRIAL 4
+#define CIVIC_WELL_PROTOTYPE_VOLUME 120
+#define CIVIC_WELL_PUBLISHED_VOLUME 200
+#define CIVIC_WELL_MIN_TRIAL 10
 
 /obj/structure/sink
 	// Spits dug by players; 0 for a spring.
@@ -379,6 +385,9 @@
 			well_cover = old_well.well_cover
 			well_cover_closed = old_well.well_cover_closed
 			well_drain_dir = old_well.well_drain_dir
+			civic_well_surveyed = old_well.civic_well_surveyed
+			civic_well_stages = old_well.civic_well_stages
+			civic_filter_remaining = old_well.civic_filter_remaining
 		S.dug_settle()
 		volume = S.volume
 		well_retire_previous_lining(S)
@@ -548,6 +557,10 @@
 	var/well_cover_closed = FALSE
 	// A shallow apron drain leads downhill from the rim; never into the shaft.
 	var/well_drain_dir = 0
+	// Saved with the site, including when the lining is replaced.
+	var/civic_well_surveyed = FALSE
+	var/civic_well_stages = 0
+	var/civic_filter_remaining = 0
 
 /obj/structure/sink/well/proc/well_runoff_outlet(direction)
 	var/turf/T = get_turf(src)
@@ -592,6 +605,10 @@
 	if (well_drain_dir)
 		to_chat(user, SPAN_NOTICE("Its runoff drain runs [dir2text(well_drain_dir)][well_runoff_outlet(well_drain_dir) ? "." : ", but its outlet is not clear and downhill."]"))
 	to_chat(user, SPAN_NOTICE("Use Improve Well to fit or remove runoff protection."))
+	if (civic_well_available())
+		to_chat(user, SPAN_NOTICE("Use Survey Municipal Well to record a waterworks inspection. A hand-pumped well can also take a municipal filter."))
+	if (civic_filter_remaining > 0)
+		to_chat(user, SPAN_NOTICE("The municipal filter can treat [round(civic_filter_remaining, 0.1)] more units of foul water[istype(well_fitting(), /obj/structure/well_fitting/pump) ? " through the pump" : ", once a hand pump is fitted again"]."))
 
 /obj/structure/sink/well/proc/well_protection_context(mob/living/human/H, turf/site, datum/admission)
 	return !persistence_admission_changed(admission) && !QDELETED(src) && istype(H) && !QDELETED(H) && !H.incapacitated() && !H.restrained() && isturf(site) && loc == site && isturf(H.loc) && H.z == z && H.Adjacent(src)
@@ -660,6 +677,99 @@
 	else
 		well_drain_dir = installed ? 0 : outlet_dir
 	to_chat(H, SPAN_NOTICE("You finish work on the well."))
+
+// ---- municipal well trials --------------------------------------------------------
+
+/obj/structure/sink/well/proc/civic_well_available()
+	return map && map.ordinal_age >= 5 && map.book_research_enabled()
+
+/obj/structure/sink/well/proc/civic_well_context(mob/living/human/H, turf/site, datum/admission)
+	return civic_well_available() && well_protection_context(H, site, admission) && H.client && H.client.mob == H && !well_bailed_for_cleanup
+
+// Says why a municipal verb does nothing here. TRUE when it explained a refusal.
+/obj/structure/sink/well/proc/civic_well_refused(mob/living/human/H)
+	if (!istype(H) || persistence_admission_blocked())
+		return FALSE
+	if (!map || !map.book_research_enabled())
+		to_chat(H, SPAN_WARNING("Municipal waterworks research is not available here."))
+		return TRUE
+	if (!civic_well_available())
+		to_chat(H, SPAN_WARNING("Municipal waterworks need the 1903 era or later."))
+		return TRUE
+	if (well_bailed_for_cleanup)
+		to_chat(H, SPAN_WARNING("Wait until the well has been cleaned out."))
+		return TRUE
+	return FALSE
+
+/obj/structure/sink/well/proc/civic_note(mob/living/human/H, stage, activity, subject, scholarship)
+	// A collaborator who has already reached the personal cap must not
+	// consume this site's still-unclaimed research report.
+	if ((civic_well_stages & stage) || !note_field_work(H, activity))
+		return FALSE
+	civic_well_stages |= stage
+	H.gain_scholarship(subject, scholarship)
+	return TRUE
+
+/obj/structure/sink/well/verb/survey_municipal_well()
+	set name = "Survey Municipal Well"
+	set category = null
+	set src in range(1)
+	var/mob/living/human/H = usr
+	var/turf/site = loc
+	var/datum/admission = persistence_admission_identity
+	if (civic_well_refused(H) || !civic_well_context(H, site, admission))
+		return
+	if (!do_after(H, 80, src) || !civic_well_context(H, site, admission))
+		return
+	dug_settle()
+	var/state = volume <= 0 || heat_dried() ? "dry or empty" : "holding water"
+	var/status = well_cleanup_source() ? "There is a nearby pollution source." : "No immediate runoff or waste source was found."
+	to_chat(H, SPAN_NOTICE("The well is [state]. [status] This survey does not certify the water as safe."))
+	// Inspection is useful even if this character is done earning survey credit.
+	civic_well_surveyed = TRUE
+	civic_note(H, CIVIC_WELL_SURVEY, "deed:municipal_survey", "germ_theory", 1)
+
+// Install or renew the media only on an actual operating hand pump. The
+// published chapter makes each replacement last longer without changing what
+// it can treat. The prototype never requires its own finished chapter.
+/obj/structure/sink/well/verb/service_municipal_filter()
+	set name = "Fit or Service Municipal Filter"
+	set category = null
+	set src in range(1)
+	var/mob/living/human/H = usr
+	var/turf/site = loc
+	var/datum/admission = persistence_admission_identity
+	if (civic_well_refused(H) || !civic_well_context(H, site, admission))
+		return
+	if (!H.knows_recipe_node("germ_theory") && !H.knows_recipe_node("municipal_water"))
+		to_chat(H, SPAN_WARNING("Study Germ Theory or Municipal Waterworks first."))
+		return
+	var/obj/structure/well_fitting/pump/P = well_fitting()
+	if (!istype(P) || QDELETED(P))
+		to_chat(H, SPAN_WARNING("A municipal filter needs a hand pump on this well."))
+		return
+	if (civic_filter_remaining > 0)
+		to_chat(H, SPAN_NOTICE("The installed filter still has usable media."))
+		return
+	var/obj/item/stack/material/cloth/C = H.get_active_hand()
+	var/obj/item/stack/ore/charcoal/F = H.get_inactive_hand()
+	if (!istype(C))
+		C = H.get_inactive_hand()
+		F = H.get_active_hand()
+	if (!istype(C) || !istype(F) || !C.can_use(1) || !F.can_use(1))
+		to_chat(H, SPAN_WARNING("Hold one cloth and one charcoal in separate hands."))
+		return
+	if (!do_after(H, 100, src) || !civic_well_context(H, site, admission) || QDELETED(P) || P != well_fitting() || civic_filter_remaining > 0)
+		return
+	if (QDELETED(C) || QDELETED(F) || !((C == H.get_active_hand() && F == H.get_inactive_hand()) || (F == H.get_active_hand() && C == H.get_inactive_hand())) || !C.can_use(1) || !F.can_use(1))
+		return
+	if (!H.knows_recipe_node("germ_theory") && !H.knows_recipe_node("municipal_water"))
+		return
+	C.use(1, H)
+	F.use(1, H)
+	civic_filter_remaining = H.knows_recipe_node("municipal_water") ? CIVIC_WELL_PUBLISHED_VOLUME : CIVIC_WELL_PROTOTYPE_VOLUME
+	civic_note(H, CIVIC_WELL_BUILD, "deed:municipal_filter", "municipal_water", 1)
+	to_chat(H, SPAN_NOTICE("The pump has fresh filter media. It reduces fecal fouling in drawn water only; it cannot remove salt, metals or radiation."))
 
 // ---- taking a well apart -----------------------------------------------------------
 // A fitting comes off first, then the lining is broken up. A dug shaft is left as
@@ -814,7 +924,7 @@
 	return max(0, min(RG.volume - RG.reagents.total_volume, W.volume))
 
 // Fill RG from the well in one go, foul water and all. Returns the units drawn.
-/obj/structure/well_fitting/proc/draw_into(obj/structure/sink/well/W, obj/item/weapon/reagent_containers/RG)
+/obj/structure/well_fitting/proc/draw_into(obj/structure/sink/well/W, obj/item/weapon/reagent_containers/RG, mob/living/human/operator = null)
 	if (W.well_cover_closed && !istype(src, /obj/structure/well_fitting/pump))
 		return 0
 	W.dug_settle()
@@ -827,14 +937,24 @@
 		W.dirty = TRUE
 	W.flood_foul()
 	var/watertype = W.radiation > 0 ? "irradiated_water" : "water"
+	var/treated = 0
+	var/empty_vessel = RG.reagents.total_volume <= 0
+	if (W.dirty && watertype == "water" && istype(src, /obj/structure/well_fitting/pump) && W.civic_well_available())
+		treated = clamp(W.civic_filter_remaining, 0, amount)
+		W.civic_filter_remaining -= treated
 	if (W.dirty)
-		RG.reagents.add_reagent("cholera", amount * 0.05)
+		var/germs = (amount - treated) * 0.05 + treated * 0.01
+		RG.reagents.add_reagent("cholera", germs)
 		RG.note_food_toxin("unboiled water from a dirty [W.name] (fecal waste nearby) at ([W.x],[W.y],[W.z])")
-		RG.reagents.add_reagent(watertype, amount * 0.95)
+		RG.reagents.add_reagent(watertype, amount - germs)
 	else
 		RG.reagents.add_reagent(watertype, amount)
 	W.volume -= amount
 	W.update_icon()
+	if (treated > 0 && operator)
+		to_chat(operator, SPAN_NOTICE("The filter reduces fecal fouling in [round(treated, 0.1)] units of the draw. Boil the water before drinking."))
+		if (empty_vessel && treated >= CIVIC_WELL_MIN_TRIAL && treated == amount && W.civic_well_surveyed && !W.well_cleanup_source())
+			W.civic_note(operator, CIVIC_WELL_TRIAL, "deed:municipal_trial", "municipal_water", 0.5)
 	return amount
 
 // Drawing with an open container. Returns TRUE when the fitting dealt with it.
@@ -852,12 +972,20 @@
 		return TRUE
 	if (use_state)
 		flick(use_state, src)
-	if (!do_after(user, draw_time, W, check_for_repeats = FALSE) || QDELETED(W) || QDELETED(RG))
+	var/datum/admission = persistence_admission_identity
+	var/turf/site = W.loc
+	if (!do_after(user, draw_time, W, check_for_repeats = FALSE) || persistence_admission_changed(admission) || QDELETED(src) || QDELETED(W) || QDELETED(RG))
 		return TRUE
 	if (W.well_cover_closed && !istype(src, /obj/structure/well_fitting/pump))
 		W.well_open_mouth(user)
 		return TRUE
-	if (draw_into(W, RG))
+	if (W.loc != site || W.well_fitting() != src || !RG.is_open_container() || !RG.reagents)
+		return TRUE
+	var/mob/living/human/H = user
+	var/mob/living/human/operator = null
+	if (W.civic_well_context(H, site, admission) && (RG == H.get_active_hand() || RG == H.get_inactive_hand()))
+		operator = H
+	if (draw_into(W, RG, operator))
 		user.visible_message(SPAN_NOTICE("[user] fills \the [RG] at \the [W]."), SPAN_NOTICE("You [draw_text] and fill \the [RG]."))
 		playsound(W.loc, 'sound/effects/watersplash.ogg', 100, TRUE)
 	else
@@ -909,3 +1037,10 @@
 #undef WELL_DIG_TIME_PER_SPIT
 #undef WELL_WINDLASS_TIME
 #undef WELL_PUMP_TIME
+
+#undef CIVIC_WELL_SURVEY
+#undef CIVIC_WELL_BUILD
+#undef CIVIC_WELL_TRIAL
+#undef CIVIC_WELL_PROTOTYPE_VOLUME
+#undef CIVIC_WELL_PUBLISHED_VOLUME
+#undef CIVIC_WELL_MIN_TRIAL

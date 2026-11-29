@@ -24,8 +24,8 @@ def module(name, path):
 
 
 RUNNERS = (module('reserved_current_runtime_test', ROOT / 'tests/reserved_lighting/run-ci.py'),)
-COMPILER = 'DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n'
-BANNER = 'Welcome BYOND! (5.0 Public Version 516.1688)\n'
+COMPILER = 'DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n'
+BANNER = 'Welcome BYOND! (5.0 Public Version 516.1689)\n'
 
 
 class CurrentLinuxRuntime(unittest.TestCase):
@@ -35,7 +35,7 @@ class CurrentLinuxRuntime(unittest.TestCase):
         self.archive = self.root / 'synthetic.zip'
         self.bodies = {name: ('synthetic unexecuted ' + name).encode()
                        for name in ('DreamMaker', 'DreamDaemon', 'libbyond.so', 'libext.so')}
-        self.pin = {'version': '516.1688', 'linux': {}}
+        self.pin = {'version': '516.1689', 'linux': {}}
         self.make_archive()
         for runner in RUNNERS:
             runtime = runner.runtime_module()
@@ -78,16 +78,16 @@ class CurrentLinuxRuntime(unittest.TestCase):
         for runner in RUNNERS:
             with self.subTest(runner=runner.__name__):
                 value = runner.verify_runtime(self.bin, self.archive)
-                self.assertEqual(value['version'], '516.1688')
+                self.assertEqual(value['version'], '516.1689')
                 self.assertEqual(value['archive'], self.pin['linux'])
                 self.assertEqual(set(value['members']), set(self.bodies))
                 runner.verify_runtime(self.bin, self.archive, value)
 
     def test_old_or_lookalike_target_is_not_a_current_runtime(self):
-        for version in ('516.1681', '516.16880'):
+        for version in ('516.1681', '516.16890'):
             self.pin['version'] = version
             for runner in RUNNERS:
-                with self.subTest(version=version, runner=runner.__name__), self.assertRaisesRegex(RuntimeError, 'Pinned 516.1688'):
+                with self.subTest(version=version, runner=runner.__name__), self.assertRaisesRegex(RuntimeError, 'Pinned 516.1689'):
                     runner.verify_runtime(self.bin, self.archive)
 
     def test_each_mismatched_binary_or_bundled_library_is_refused(self):
@@ -116,8 +116,8 @@ class CurrentLinuxRuntime(unittest.TestCase):
     def test_compiler_requires_one_exact_current_banner_clean_counts_and_exit(self):
         for runner in RUNNERS:
             runner.validate_compiler(0, COMPILER)
-            for code, log in ((1, COMPILER), (0, COMPILER.replace('1688', '1681')),
-                              (0, COMPILER.replace('1688', '16880')), (0, COMPILER + COMPILER),
+            for code, log in ((1, COMPILER), (0, COMPILER.replace('1689', '1681')),
+                              (0, COMPILER.replace('1689', '16890')), (0, COMPILER + COMPILER),
                               (0, COMPILER.replace('0 warnings', '1 warnings')), (0, COMPILER + 'runtime error: bad')):
                 with self.subTest(code=code, runner=runner.__name__), self.assertRaises(RuntimeError):
                     runner.validate_compiler(code, log)
@@ -127,8 +127,8 @@ class CurrentLinuxRuntime(unittest.TestCase):
             runner.validate_runtime_banner(BANNER)
             # stdout and runtime.log may contain the same current banner.
             runner.validate_runtime_banner(BANNER + BANNER)
-            for log in ('', BANNER.replace('1688', '1681'), BANNER.replace('1688', '16880'),
-                        BANNER + BANNER.replace('1688', '1681')):
+            for log in ('', BANNER.replace('1689', '1681'), BANNER.replace('1689', '16890'),
+                        BANNER + BANNER.replace('1689', '1681')):
                 with self.subTest(runner=runner.__name__), self.assertRaises(RuntimeError):
                     runner.validate_runtime_banner(log)
 

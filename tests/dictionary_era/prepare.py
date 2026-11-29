@@ -11,6 +11,7 @@ needs DreamMaker and DreamDaemon on PATH (scripts/cloud_byond_setup.sh).
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -151,8 +152,11 @@ def run(output):
                            capture_output=True, text=True)
     if '- 0 errors' not in build.stdout:
         raise SystemExit(build.stdout + build.stderr)
-    subprocess.run(['DreamDaemon', 'fixture.dmb', '-safe', '-close', '-invisible'], cwd=output,
-                   capture_output=True, text=True, timeout=600)
+    daemon = subprocess.run(['DreamDaemon', 'fixture.dmb', '-trusted', '-close', '-invisible'], cwd=output,
+                            capture_output=True, text=True, errors='replace', timeout=600)
+    for line in (daemon.stdout + daemon.stderr).splitlines():
+        if line.startswith('Dictionary:'):
+            print(line)
     result = json.loads((output / 'results.json').read_text(encoding='utf-8'))
     records = corpus_lines()
     corpus = {'schema': 1, 'engine': result['engine'],
@@ -182,10 +186,18 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--run', action='store_true', help='compile and run, then compare with corpus.json')
     parser.add_argument('--write', action='store_true', help='compile and run, then rewrite corpus.json')
+    parser.add_argument('--rust-g', type=Path,
+                        help='rust_g library to load; the run then fails unless the helper chose rust_g')
     args = parser.parse_args()
     print(json.dumps(prepare(args.output)))
+    if args.rust_g:
+        name = 'rust_g.dll' if os.name == 'nt' else 'librust_g.so'
+        shutil.copy2(args.rust_g, args.output / name)
     if args.run or args.write:
         corpus = run(args.output)
+        if args.rust_g and corpus['engine'] != 'rust_g':
+            raise SystemExit('rust_g was given but the helper used ' + corpus['engine']
+                             + ' (its self-test disagreed with the regex; see the Dream Daemon log)')
         if args.write:
             CORPUS.write_text(dump(corpus), encoding='utf-8', newline='\n')
             print('wrote', CORPUS.relative_to(ROOT), len(corpus['records']), 'records, engine', corpus['engine'])

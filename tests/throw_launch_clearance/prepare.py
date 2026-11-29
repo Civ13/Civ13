@@ -37,7 +37,7 @@ def prepare(out):
         stream.write('\n#include "tests\\throw_launch_clearance\\throw_launch.dm"\n')
     manifest['scope'] = '18x14x1 full-source throw launch probe; harmless human hitby adapter'
     manifest['native_executed'] = False
-    manifest['target_engine'] = '516.1688'
+    manifest['target_engine'] = '516.1689'
     manifest['prepared_files'] = {
         p.relative_to(out / 'stage').as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in (out / 'stage').rglob('*') if p.is_file()}
@@ -72,7 +72,7 @@ def main():
     if result.returncode:
         raise RuntimeError('Compiler failed; complete log retained')
     CURRENT.legacy.validate_compile(log, dme.with_suffix('.dmb').name)
-    receipt = dict(head=manifest['head'], engine='516.1688', compile_passed=True,
+    receipt = dict(head=manifest['head'], engine='516.1689', compile_passed=True,
                    runtime_executed=False, dmb_sha256=hashlib.sha256(dme.with_suffix('.dmb').read_bytes()).hexdigest())
     (out / 'compile-accepted.json').write_text(json.dumps(receipt, indent=2) + '\n')
     print(json.dumps(receipt))

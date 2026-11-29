@@ -339,7 +339,22 @@
 		if (steelamt == 0)
 			return
 
-		var/display = list("Turbine Engine (73 sheets per 1000 cc)","Hot Bulb Engine (33 sheets per 1000 cc)","4-Stroke Gasoline Engine (50 sheets per 1000 cc)","High Efficiency 4-Stroke Gasoline Engine (100 sheets per 1000 cc)","4-Stroke Ethanol-Gasoline Engine (60 sheets per 1000 cc)","2-Stroke Gasoline Engine (40 sheets per 1000 cc)","Diesel Engine (40 sheets per 1000 cc)","Biodiesel Engine (45 sheets per 1000 cc)","Hesselman Engine (43 sheets per 1000 cc)", "Cancel")
+		var/list/display = list()
+		var/list/offered = list(
+			"Turbine Engine (73 sheets per 1000 cc)" = /obj/structure/engine/internal/turbine,
+			"Hot Bulb Engine (33 sheets per 1000 cc)" = /obj/structure/engine/internal/hotbulb,
+			"4-Stroke Gasoline Engine (50 sheets per 1000 cc)" = /obj/structure/engine/internal/gasoline,
+			"High Efficiency 4-Stroke Gasoline Engine (100 sheets per 1000 cc)" = /obj/structure/engine/internal/gasoline/efficient,
+			"4-Stroke Ethanol-Gasoline Engine (60 sheets per 1000 cc)" = /obj/structure/engine/internal/gasoline/ethanol,
+			"2-Stroke Gasoline Engine (40 sheets per 1000 cc)" = /obj/structure/engine/internal/gasoline/twostroke,
+			"Diesel Engine (40 sheets per 1000 cc)" = /obj/structure/engine/internal/diesel,
+			"Biodiesel Engine (45 sheets per 1000 cc)" = /obj/structure/engine/internal/diesel/biodiesel,
+			"Hesselman Engine (43 sheets per 1000 cc)" = /obj/structure/engine/internal/hesselman)
+		// Later engines wait for their era (engine_age_allowed).
+		for (var/label in offered)
+			if (engine_age_allowed(offered[label]))
+				display += label
+		display += "Cancel"
 		var/choice = WWinput(H, "What engine do you want to make?", "Engines", "Cancel", display)
 		if (choice == "Cancel")
 			return

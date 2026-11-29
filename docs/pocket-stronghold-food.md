@@ -44,8 +44,8 @@ stack); `dough`, `dough_slice`, `dough_flat`; `salad` (tossed salad); `gyros`
 - `skewer`, `meat_skewer`, `meatslice1_skewer` to `meatslice4_skewer`,
   `crab_leg_skewer`, `crab_claw_skewer`, `plump_kebab`: Civ13 has no skewer
   cooking.
-- `plump_slice`, `plump_n_steak`, `plump_pie`: Civ13 plump helmets are not
-  sliced or cooked into dishes.
+- `plump_slice`, `plump_n_steak`, `plump_pie`: Civ13 no longer has plump helmets;
+  these dishes do not have a Civ13 equivalent.
 - `troll_meat`, `troll_slice`, `troll_delight`: no trolls in Civ13.
 - `beer_wurst`, `allwurst`: Pocket Stronghold skillet dishes with no Civ13
   recipe.

@@ -148,7 +148,7 @@ class ProductionVisibilityContracts(unittest.TestCase):
 
 class NativeReceiptTests(unittest.TestCase):
     def receipt(self):
-        return {"source_sha256": "a" * 64, "byond_version": 516, "byond_build": 1688,
+        return {"source_sha256": "a" * 64, "byond_version": 516, "byond_build": 1689,
                 "failures": 0, "runtime_error": 0,
                 "checks": [{"label": label, "ok": 1} for label in native.expected_labels()]}
 
@@ -156,11 +156,11 @@ class NativeReceiptTests(unittest.TestCase):
         receipt = self.receipt()
         self.assertEqual(len(receipt["checks"]), 185)
         self.assertEqual(len(set(row["label"] for row in receipt["checks"])), 185)
-        native.validate_result(receipt, "a" * 64, "516.1688")
+        native.validate_result(receipt, "a" * 64, "516.1689")
         for key, value in (("source_sha256", "b" * 64), ("byond_build", 1687),
                            ("failures", 1), ("runtime_error", 1)):
             with self.subTest(key=key), self.assertRaises(ValueError):
-                native.validate_result(dict(receipt, **{key: value}), "a" * 64, "516.1688")
+                native.validate_result(dict(receipt, **{key: value}), "a" * 64, "516.1689")
 
     def test_missing_duplicate_or_failed_assertion_is_not_native_acceptance(self):
         for mutation in ("missing", "duplicate", "failed", "empty"):
@@ -174,7 +174,7 @@ class NativeReceiptTests(unittest.TestCase):
             else:
                 receipt["checks"] = []
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
-                native.validate_result(receipt, "a" * 64, "516.1688")
+                native.validate_result(receipt, "a" * 64, "516.1689")
 
     def test_native_execution_requires_explicit_opt_in(self):
         with mock.patch.object(native, "run_native") as launch, contextlib.redirect_stderr(io.StringIO()):

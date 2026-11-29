@@ -5,7 +5,7 @@ var count = 0;
 void Check(bool result, string label) { count++; if (!result) throw new Exception(label); }
 void Reject(Action action, string label) { bool rejected = false; try { action(); } catch (ContractException) { rejected = true; } Check(rejected, label); }
 var binding = new InstanceBinding("20000000-0000-4000-8000-000000000001", "host-a", "profile-a", 1, new string('a', 64), InstanceKind.Process);
-var manifest = new InstanceManifest(binding, "Synthetic A", "civ13-byond", "516.1688", null, DesiredState.Running);
+var manifest = new InstanceManifest(binding, "Synthetic A", "civ13-byond", "516.1689", null, DesiredState.Running);
 var second = manifest with { Binding = binding with { InstanceId = "20000000-0000-4000-8000-000000000002" }, Label = "Synthetic B" };
 const string path = @"D:\synthetic\catalog.json";
 const long ticks = 638900000000000000;

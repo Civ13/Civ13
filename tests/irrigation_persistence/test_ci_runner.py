@@ -68,7 +68,7 @@ class CIRunner(unittest.TestCase):
         stop = workflow.index('\n      - name:', start + 1)
         step = workflow[start:stop]
         self.assertIn('timeout-minutes: 10', step)
-        self.assertEqual(step.count('--expected-byond-version 516.1688'), 3)
+        self.assertEqual(step.count('--expected-byond-version 516.1689'), 3)
         self.assertIn('--negative-control filling', step)
         self.assertIn('--negative-control digging', step)
         self.assertNotIn('--compile-only', step)
@@ -76,25 +76,25 @@ class CIRunner(unittest.TestCase):
     def test_historical_defaults_and_new_mode_are_not_interchangeable(self):
         parser = runner.argument_parser()
         old = parser.parse_args(['--byond-bin', '/placeholder'])
-        self.assertEqual(old.expected_byond_version, '516.1688')
+        self.assertEqual(old.expected_byond_version, '516.1689')
         self.assertFalse(old.compile_only)
         # The retired 1681 pin is no longer an accepted target.
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             parser.parse_args(['--byond-bin', '/placeholder', '--expected-byond-version', '516.1681'])
-        new = parser.parse_args(['--byond-bin', '/placeholder', '--expected-byond-version', '516.1688', '--compile-only'])
-        self.assertEqual(new.expected_byond_version, '516.1688')
+        new = parser.parse_args(['--byond-bin', '/placeholder', '--expected-byond-version', '516.1689', '--compile-only'])
+        self.assertEqual(new.expected_byond_version, '516.1689')
         self.assertTrue(new.compile_only)
-        for version in ('516.1681', '516.1688'):
+        for version in ('516.1681', '516.1689'):
             text = f'DM compiler version {version}\nfixture.dmb - 0 errors, 0 warnings\n'
             self.assertTrue(runner.compiler_matches(text, 0, version))
-            other = '516.1688' if version == '516.1681' else '516.1681'
+            other = '516.1689' if version == '516.1681' else '516.1681'
             self.assertFalse(runner.compiler_matches(text, 0, other))
             self.assertFalse(runner.compiler_matches(text, 1, version))
-        self.assertFalse(runner.compiler_matches('DM compiler version 516.16880\n0 errors, 0 warnings', 0, '516.1688'))
+        self.assertFalse(runner.compiler_matches('DM compiler version 516.16890\n0 errors, 0 warnings', 0, '516.1689'))
 
     def test_compile_errors_and_warnings_still_fail(self):
         for suffix in ('1 error, 0 warnings', '0 errors, 1 warning', 'incomplete log'):
-            self.assertFalse(runner.compiler_matches('DM compiler version 516.1688\n' + suffix, 0, '516.1688'))
+            self.assertFalse(runner.compiler_matches('DM compiler version 516.1689\n' + suffix, 0, '516.1689'))
 
     def exercise_compile_only(self, expected, observed, should_pass):
         with tempfile.TemporaryDirectory(prefix='irrigation-cli-offline-') as directory:
@@ -138,10 +138,10 @@ class CIRunner(unittest.TestCase):
                 self.assertTrue((output / 'compile.log').is_file())
 
     def test_compile_only_stops_before_daemon_and_config_copy(self):
-        self.exercise_compile_only('516.1688', '516.1688', True)
+        self.exercise_compile_only('516.1689', '516.1689', True)
 
     def test_compile_only_rejects_other_compiler_without_runtime(self):
-        self.exercise_compile_only('516.1688', '516.1681', False)
+        self.exercise_compile_only('516.1689', '516.1681', False)
 
     def test_original_resource_limits_and_control_markers_remain(self):
         source = (ROOT / 'tests/trench_save/run.py').read_text()

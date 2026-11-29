@@ -40,7 +40,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=sorted(CONTROLS))
-    parser.add_argument('--expected-byond-version', default='516.1688')
+    parser.add_argument('--expected-byond-version', default='516.1689')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     stem = '.hud_restore_' + uuid.uuid4().hex

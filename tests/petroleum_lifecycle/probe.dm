@@ -47,7 +47,7 @@ var/petroleum_runtime_error = FALSE
 		S.counter = 2
 		W.extraction_due = 0
 		sleep(21)
-		petroleum_check(B.reagents.get_reagent_amount("petroleum") == 10 && S.counter == 1, "one due batch transfers ten petroleum and spends one charge")
+		petroleum_check(B.reagents.get_reagent_amount("petroleum") == W.batch_amount && W.batch_amount == 20 && S.counter == 1, "one due batch transfers twenty petroleum and spends one charge")
 		W.unload_barrel()
 		sleep(21)
 		petroleum_check(!W.extraction_pending && !W.extracting_now && B.loc == T, "unloading settles callback and returns barrel")
@@ -76,7 +76,7 @@ var/petroleum_runtime_error = FALSE
 		var/obj/structure/oilwell/restored = map_storage.Load_Entry(F, well_id, null, T)
 		for (var/datum/A in map_storage.all_loaded)
 			A.after_load()
-		petroleum_check(restored.name == "saved petroleum well" && B.reagents.get_reagent_amount("petroleum") == 10, "disk entry round trip preserves well identity and barrel petroleum")
+		petroleum_check(restored.name == "saved petroleum well" && B.reagents.get_reagent_amount("petroleum") == 20, "disk entry round trip preserves well identity and barrel petroleum")
 		map_storage.clear_bookkeeping()
 		petroleum_check(restored.work_barrel == B && B.loc == restored && restored.extraction_pending && restored.extraction_due >= world.time + 1200, "load relinks barrel with fresh full interval")
 		B.reagents.add_reagent("petroleum", B.reagents.get_free_space())

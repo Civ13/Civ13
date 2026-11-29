@@ -42,6 +42,16 @@ var/medicine_runtime_error = FALSE
 		medicine_cholera_checks()
 		medicine_lab_checks()
 		medicine_first_line_checks()
+		medicine_sickroom_checks()
+		medicine_clean_surgery_checks()
+		medicine_stomach_sample_checks()
+		medicine_emergency_checks()
+		medicine_antibiotic_checks()
+		medicine_analyzer_checks()
+		medicine_monitor_checks()
+		medicine_antidote_checks()
+		medicine_prosthesis_checks()
+		medicine_record_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -143,6 +153,8 @@ var/medicine_runtime_error = FALSE
 	medicine_check(findtext(stone, "Broken bones: Splint the limb"), "first aid names the injury and what to do")
 	medicine_check(findtext(stone, "washing the wound") && !findtext(stone, "rinsing with wine"), "stone-age first aid offers washing but not spirits")
 	medicine_check(!findtext(stone, "setting the bone"), "stone-age first aid leaves out bone setting")
+	var/pain = medicine_text(treatment_first_aid_lines(reader, list("pain")))
+	medicine_check(findtext(pain, "Pain and shock:") && findtext(pain, "willow bark") && !findtext(pain, "morphine"), "stone-age pain advice offers willow bark, not morphine")
 	map.ordinal_age = 1
 	var/classical = medicine_text(treatment_first_aid_lines(reader, list("fracture", "wound_infection")))
 	medicine_check(findtext(classical, "setting the bone") && findtext(classical, "rinsing with wine"), "313 B.C. first aid adds bone setting and spirits")
@@ -154,3 +166,269 @@ var/medicine_runtime_error = FALSE
 	medicine_check(B.wound_rinse_alcohol() == "wine", "five units of wine are a spirits rinse")
 	qdel(B)
 	qdel(reader)
+
+// Phase 3: a sickroom (bed under a roof beside another bed) gives a slow
+// course of care for a severe illness once Field Surgery is known.
+/proc/medicine_sickroom_checks()
+	var/area/A = get_area(locate(10, 10, 1))
+	var/old_location = A.location
+	A.location = AREA_INSIDE
+	var/obj/structure/bed/own = new(locate(10, 10, 1))
+	var/obj/structure/bed/other = new(locate(11, 10, 1))
+	var/mob/living/human/medicine_probe/P = new(locate(10, 10, 1))
+	P.buckled = own
+	P.disease = TRUE
+	P.disease_type = "plague"
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	P.disease_treatment = 0
+	medicine_check(!P.sickroom_care() && !P.disease_treatment, "no sickroom care before Field Surgery")
+	map.ordinal_age = 1
+	P.disease_treatment = 0
+	medicine_check(P.sickroom_care() && P.disease_treatment > 0 && P.disease_treatment < 0.3, "a sickroom gives plague a slow course of care ([P.disease_treatment])")
+	qdel(other)
+	P.disease_treatment = 0
+	medicine_check(!P.sickroom_care(), "one bed alone is not a sickroom")
+	other = new(locate(11, 10, 1))
+	A.location = AREA_OUTSIDE
+	medicine_check(!P.sickroom_care(), "beds in the open are not a sickroom")
+	A.location = AREA_INSIDE
+	P.disease_type = "flu"
+	medicine_check(!P.sickroom_care(), "the sickroom course is for severe illness only")
+	P.buckled = null
+	map.ordinal_age = 0
+	A.location = old_location
+	qdel(P)
+	qdel(own)
+	qdel(other)
+
+/proc/medicine_clean_surgery_checks()
+	var/turf/T = locate(14, 10, 1)
+	var/area/A = get_area(T)
+	var/old_location = A.location
+	A.location = AREA_INSIDE
+	var/obj/structure/table/table = new(T)
+	var/mob/living/human/medicine_probe/patient = new(T)
+	var/mob/living/human/medicine_probe/surgeon = new(locate(15, 10, 1))
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "no clean-room germ cut before Germ Theory")
+	map.ordinal_age = 5
+	medicine_check(surgery_germ_scale(surgeon, patient) < 1, "a clean table indoors cuts surgery germs at 1903")
+	var/obj/effect/decal/cleanable/blood/B = new(locate(13, 10, 1))
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "blood next to the table spoils the clean room")
+	qdel(B)
+	A.location = AREA_OUTSIDE
+	medicine_check(surgery_germ_scale(surgeon, patient) == 1, "a table in the open is not a clean room")
+	A.location = AREA_INSIDE
+	patient.bodytemperature = T0C + 39
+	medicine_check(findtext(body_temperature_reading(patient), "a high fever"), "the thermometer names a high fever")
+	patient.bodytemperature = T0C + 37
+	medicine_check(findtext(body_temperature_reading(patient), "normal"), "the thermometer reads a normal temperature")
+	medicine_check(findtext(handbook_pulse_line(patient), "Pulse"), "the handbook reads a living patient's pulse ([handbook_pulse_line(patient)])")
+	var/old_water = patient.water
+	patient.water = 0
+	var/datum/reagent/saline_glucose/S = new
+	S.affect_blood(patient, 0, 1)
+	medicine_check(patient.water == 10, "a unit of saline in the blood gives 10 water ([patient.water])")
+	patient.water = 0
+	S.affect_ingest(patient, 0, 1)
+	medicine_check(patient.water == 15, "a drunk unit of saline still gives 15 water ([patient.water])")
+	patient.water = old_water
+	qdel(S)
+	map.ordinal_age = 0
+	A.location = old_location
+	qdel(patient)
+	qdel(surgeon)
+	qdel(table)
+
+/proc/medicine_stomach_sample_checks()
+	var/turf/T = locate(18, 10, 1)
+	var/mob/living/human/medicine_probe/P = new(T)
+	if (!P.ingested)
+		P.ingested = new /datum/reagents(100, P)
+	P.ingested.add_reagent("amatoxin", 4)
+	P.disease = TRUE
+	P.disease_type = "worms"
+	new /obj/effect/decal/cleanable/vomit(T)
+	var/obj/effect/decal/cleanable/vomit/V = P.leave_stomach_sample(T)
+	medicine_check(V && V.sample_worms && V.stomach_sample && V.stomach_sample["amatoxin"] == 4, "vomit records swallowed poison and worms")
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(T)
+	medicine_check(V && V.take_stomach_sample(B, P), "an empty beaker scoops a stomach sample")
+	var/text = stomach_lab_report(B.reagents)
+	medicine_check(text && findtext(text, "Amatoxin") && findtext(text, "intestinal worms"), "the stomach report names the poison and confirms worms ([text])")
+	P.disease = FALSE
+	P.disease_type = null
+	qdel(B)
+	qdel(P)
+
+/proc/medicine_emergency_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(20, 10, 1))
+	var/mob/living/human/medicine_probe/R = new(locate(14, 14, 1))
+	medicine_check(isnull(triage_suggestion(P)) || triage_suggestion(P) == "green", "an unhurt patient needs no urgent tag ([triage_suggestion(P)])")
+	P.stat = UNCONSCIOUS
+	medicine_check(triage_suggestion(P) == "red", "an unconscious patient is tagged red")
+	P.stat = CONSCIOUS
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	medicine_check(cpr_trained_bonus(R) == 0, "no trained-CPR bonus in the stone age")
+	map.ordinal_age = 7
+	medicine_check(cpr_trained_bonus(R) > 0, "trained CPR helps once Modern Medicine is reached")
+	map.ordinal_age = 0
+	var/obj/item/weapon/reagent_containers/blood/empty/pack = new(locate(20, 10, 1))
+	pack.reagents.add_reagent("blood", 50, list("blood_type" = "O-"))
+	medicine_check(findtext(pack.name, "(O-)"), "a filled blood pack is labelled with its type ([pack.name])")
+	qdel(pack)
+	qdel(P)
+	qdel(R)
+
+/proc/medicine_antibiotic_checks()
+	medicine_check(controlled_reaction("penicillin") && controlled_reaction("prontosil"), "reaction vessels can run penicillin and prontosil")
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(12, 14, 1))
+	B.reagents.add_reagent("benzene", 5)
+	B.reagents.add_reagent("sacid", 5)
+	B.reagents.add_reagent("ammonia", 5)
+	medicine_check(!B.reagents.has_reagent("prontosil"), "prontosil does not form in a loose beaker")
+	qdel(B)
+
+/proc/medicine_analyzer_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(13, 14, 1))
+	if (!P.ingested)
+		P.ingested = new /datum/reagents(100, P)
+	P.ingested.add_reagent("amatoxin", 3)
+	P.disease = TRUE
+	P.disease_type = "plague"
+	var/text = medical_analyzer_report(P)
+	medicine_check(findtext(text, "Amatoxin: 3 units in the stomach") && findtext(text, "Illness confirmed: Plague"), "the analyzer names the poison, its dose and the illness ([text])")
+	P.disease = FALSE
+	P.disease_type = null
+	qdel(P)
+
+/proc/medicine_monitor_checks()
+	var/obj/structure/bed/bed = new(locate(10, 14, 1))
+	var/mob/living/human/medicine_probe/P = new(locate(10, 14, 1))
+	var/obj/structure/patient_monitor/M = new(locate(11, 14, 1))
+	medicine_check(M.icon_state == "monitor_off" && !M.patient(), "a monitor starts off and finds no patient standing up")
+	P.buckled = bed
+	medicine_check(M.patient() == P, "the monitor finds the patient lying in the bed beside it")
+	M.attack_hand(P)
+	medicine_check(M.on && (M in processing_objects), "switching it on starts it watching")
+	P.stat = DEAD
+	M.update_icon()
+	medicine_check(M.icon_state == "monitor_alarm" && findtext(patient_monitor_reading(P), "no heartbeat"), "a dead patient sets off the alarm")
+	M.attack_hand(P)
+	medicine_check(!M.on && !(M in processing_objects) && M.icon_state == "monitor_off", "switching it off stops it")
+	P.stat = CONSCIOUS
+	P.buckled = null
+	qdel(M)
+	qdel(P)
+	qdel(bed)
+
+/proc/medicine_antidote_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(12, 14, 1))
+	if (!P.bloodstr)
+		P.bloodstr = new /datum/reagents/metabolism(1000, P, CHEM_BLOOD)
+	P.bloodstr.add_reagent("cyanide", 5)
+	// The probe body has no species, so oxygen healing cannot run here: test the binding.
+	antidote_bind(P, list("cyanide"), 3)
+	medicine_check(P.bloodstr.get_reagent_amount("cyanide") <= 2.01, "sodium thiosulfate binds cyanide ([P.bloodstr.get_reagent_amount("cyanide")] left)")
+	P.bloodstr.add_reagent("arsenic", 4)
+	var/datum/reagent/bal = chemical_reagents_list["dimercaprol"]
+	bal.affect_blood(P, 0, 1)
+	medicine_check(P.bloodstr.get_reagent_amount("arsenic") <= 2.01, "dimercaprol binds arsenic ([P.bloodstr.get_reagent_amount("arsenic")] left)")
+	medicine_check(medicine_is_poison(chemical_reagents_list["arsenic"]), "a lab test counts arsenic as a poison")
+	P.bloodstr.add_reagent("morphine", 5)
+	P.bloodstr.add_reagent("water", 5)
+	var/list/table = drug_class_reagents()
+	antidote_bind(P, table["opioid"], 3)
+	medicine_check(P.bloodstr.get_reagent_amount("morphine") <= 2.01, "naloxone pushes out opioids ([P.bloodstr.get_reagent_amount("morphine")] left)")
+	medicine_check(P.bloodstr.get_reagent_amount("water") >= 4.99, "naloxone leaves other chemicals alone")
+	var/old_age = map.ordinal_age
+	map.ordinal_age = 6
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(13, 14, 1))
+	B.reagents.add_reagent("sodium_sulfide", 5)
+	B.reagents.add_reagent("sulfur", 5)
+	B.reagents.add_reagent("water", 5)
+	B.reagents.process_reactions()
+	medicine_check(!B.reagents.get_reagent_amount("sodium_thiosulfate"), "no sodium thiosulfate before the 1969 epoch")
+	qdel(B)
+	map.ordinal_age = 7
+	B = new(locate(13, 14, 1))
+	B.reagents.add_reagent("sodium_sulfide", 5)
+	B.reagents.add_reagent("sulfur", 5)
+	B.reagents.add_reagent("water", 5)
+	B.reagents.process_reactions()
+	medicine_check(B.reagents.get_reagent_amount("sodium_thiosulfate") >= 9.9, "sodium thiosulfate mixes in the 1969 epoch ([B.reagents.get_reagent_amount("sodium_thiosulfate")])")
+	qdel(B)
+	map.ordinal_age = 8
+	B = new(locate(13, 14, 1))
+	B.reagents.add_reagent("morphine", 3)
+	B.reagents.add_reagent("acetone", 3)
+	B.reagents.add_reagent("sacid", 3)
+	B.reagents.process_reactions()
+	medicine_check(B.reagents.get_reagent_amount("naloxone") >= 2.9, "naloxone is made in the 2013 epoch ([B.reagents.get_reagent_amount("naloxone")])")
+	qdel(B)
+	map.ordinal_age = old_age
+	qdel(P)
+
+/proc/medicine_prosthesis_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(14, 14, 1))
+	if (!P.species)
+		P.species = new /datum/species/human
+	var/obj/item/organ/external/hand = P.prosthesis_free_stump("l_hand")
+	medicine_check(hand && hand.is_stump() && P.organs_by_name["l_hand"] == hand, "a cleanly lost hand gets a stump to fit a hook to")
+	medicine_check(hand && !hand.is_usable() && !P.prosthetic_grip("l_hand"), "a bare stump cannot grip")
+	if (hand)
+		hand.prosthesis = TRUE
+		hand.prosthesis_type = "hook_wood"
+	medicine_check(hand && hand.is_usable() && P.prosthetic_grip("l_hand") == "hook", "a fitted hook grips")
+	var/obj/item/weapon/pen/pen = new(locate(14, 14, 1))
+	medicine_check(!P.prosthetic_hand_can_hold(pen, "l_hand"), "a hook cannot hold a pen")
+	var/obj/item/weapon/prosthesis/pegleg/tool = new(locate(14, 14, 1))
+	medicine_check(P.prosthetic_hand_can_hold(tool, "l_hand"), "a hook holds an ordinary tool")
+	medicine_check(P.prosthetic_hand_can_hold(pen, "r_hand"), "the other, real hand still holds a pen")
+	medicine_check(P.prosthesis_free_stump("l_hand") == null, "a fitted hand takes no second prosthesis")
+	var/list/states = P.prosthesis_overlay_states()
+	medicine_check(("hook_wood_l" in states), "the hook is drawn on the body ([jointext(states, ", ")])")
+	var/obj/item/organ/external/arm = P.prosthesis_free_stump("r_arm")
+	var/obj/item/organ/external/rhand = P.prosthesis_free_stump("r_hand")
+	if (arm && rhand)
+		arm.prosthesis = TRUE
+		arm.prosthesis_type = "arm_jointed"
+		rhand.prosthesis = TRUE
+		rhand.prosthesis_type = "arm_jointed"
+	medicine_check(rhand && rhand.parent == arm, "a hand fitted with a whole arm hangs from that arm")
+	medicine_check(P.prosthetic_grip("r_hand") == "hand" && P.prosthetic_hand_can_hold(pen, "r_hand"), "a jointed hand holds a pen")
+	states = P.prosthesis_overlay_states()
+	medicine_check(("arm_jointed_r" in states) && !("arm_jointed_r" in states - "arm_jointed_r"), "a whole arm is drawn once ([jointext(states, ", ")])")
+	qdel(pen)
+	qdel(tool)
+	qdel(P)
+
+/proc/medicine_record_checks()
+	var/mob/living/human/medicine_probe/patient = new(locate(15, 14, 1))
+	var/mob/living/human/medicine_probe/doctor = new(locate(16, 14, 1))
+	if (!patient.species)
+		patient.species = new /datum/species/human
+	patient.real_name = "Probe Patient"
+	doctor.real_name = "Probe Doctor"
+	patient.b_type = "O-"
+	new /obj/item/organ/external/arm(patient)
+	var/obj/item/organ/external/hand = patient.prosthesis_free_stump("l_hand")
+	if (hand)
+		hand.prosthesis = TRUE
+		hand.prosthesis_type = "hook"
+	var/list/limbs = medical_record_limb_lines(patient)
+	medicine_check(("Lost the left hand, fitted with an iron hook." in limbs), "the record lists a lost hand and its hook ([jointext(limbs, " | ")])")
+	var/obj/item/weapon/doctor_handbook/book = new(locate(16, 14, 1))
+	var/obj/item/weapon/paper/sheet = new(locate(16, 14, 1))
+	doctor.hand = 1
+	doctor.r_hand = sheet
+	var/obj/item/weapon/paper/written = book.write_medical_record(doctor, patient)
+	medicine_check(written == sheet && findtext(sheet.info, "Probe Patient") && findtext(sheet.info, "Blood type: O-") && findtext(sheet.info, "Examined by Probe Doctor"), "a blank sheet in the other hand becomes the patient's record")
+	medicine_check(isnull(book.write_medical_record(doctor, patient)), "a written sheet is not written over")
+	doctor.r_hand = null
+	qdel(sheet)
+	qdel(book)
+	qdel(doctor)
+	qdel(patient)

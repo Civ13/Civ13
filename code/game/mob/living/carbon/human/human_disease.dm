@@ -22,6 +22,7 @@
 	if (stat == DEAD)
 		return
 	handle_death_weakness()
+	sickroom_care() // sickroom_care.dm: counts as treatment for immunity below
 	if (handle_immunity())
 		return
 	if (droid || (disease_type in disease_immunity))

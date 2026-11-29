@@ -126,7 +126,7 @@ def validate_compile(root,head):
     log=read(root/'compile.log');audit=read(root/'compile-supervisor.json')
     if receipt.get('compiler_log_sha256')!=digest(log) or receipt.get('supervisor_sha256')!=digest(audit):raise Invalid('Compiler evidence changed')
     text=log.decode(errors='replace')
-    if 'DM compiler version 516.1688' not in text or '0 errors, 0 warnings' not in text:raise Invalid('Compiler did not accept fixture')
+    if 'DM compiler version 516.1689' not in text or '0 errors, 0 warnings' not in text:raise Invalid('Compiler did not accept fixture')
     supervisor=json.loads(audit);phases=supervisor.get('phases',[])
     if supervisor.get('head')!=head or supervisor.get('failed') is not False or len(phases)!=1:raise Invalid('Wrong compiler supervisor')
     phase=phases[0];final=phase.get('final',{});cleanup=phase.get('cleanup',{})

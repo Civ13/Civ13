@@ -4,7 +4,7 @@ Builds a small fixture from code/_helpers/wall_clock.dm and the midnight
 rollover block of code/_helpers/time.dm, then runs it in DreamDaemon.
 
     python3 tests/wall_clock/run.py --source-check
-    python3 tests/wall_clock/run.py --byond-bin "$HOME/byond-516.1688/byond/bin"
+    python3 tests/wall_clock/run.py --byond-bin "$HOME/byond-516.1689/byond/bin"
     python3 tests/wall_clock/run.py --byond-bin ... --negative-control rollover
     python3 tests/wall_clock/run.py --byond-bin ... --live-freeze 70   # Linux: SIGSTOP the fixture
 

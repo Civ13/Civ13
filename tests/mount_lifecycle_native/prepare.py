@@ -1,4 +1,4 @@
-"""Prepare five exact-Git 516.1688 mount fixtures. No compiler/runtime CLI."""
+"""Prepare five exact-Git 516.1689 mount fixtures. No compiler/runtime CLI."""
 import argparse
 import hashlib
 import importlib.util
@@ -60,7 +60,7 @@ def validate_receipt(row, head, variant):
     require(variant in VARIANTS, 'Unknown variant')
     require(type(row) is dict and row.get('head') == head and row.get('variant') == variant,
             'Receipt source/variant mismatch')
-    require((row.get('byond_version'), row.get('byond_build')) == (516, 1688) and row.get('port') == 0,
+    require((row.get('byond_version'), row.get('byond_build')) == (516, 1689) and row.get('port') == 0,
             'Wrong native engine or open application port')
     require('cleanup_error' in row and row['cleanup_error'] is None, 'Fixture-owned cleanup failed/missing')
     expected = labels()
@@ -135,7 +135,7 @@ def prepare(root, out, expected_head):
     stage = out / 'stage'
     pin_raw = stager.current.legacy.git(root, 'show', expected_head + ':tools/byond/version.json')
     pin = json.loads(pin_raw)
-    require(pin['version'] == '516.1688', 'Review the fixture after any canonical pin advance')
+    require(pin['version'] == '516.1689', 'Review the fixture after any canonical pin advance')
     adaptations = {}
 
     def replace(relative, transform):
@@ -180,7 +180,7 @@ def prepare(root, out, expected_head):
             expected_assertions=len(labels()) if not failure else labels().index(failure)+1,
             sha256=digest(entry.read_bytes()))
     manifest.update(fixture='mount_lifecycle', mount_manifest_schema=2, sequence=list(VARIANTS),
-        target_engine='516.1688', variants=variants,
+        target_engine='516.1689', variants=variants,
         canonical_pin=dict(path='tools/byond/version.json', sha256=digest(pin_raw), data=pin),
         fixture_adaptations=adaptations, prepared_only=True, native_executed=False,
         selector=dict(source=source_relative, source_sha256=digest(source), selected_sha256=digest(selected.encode()),

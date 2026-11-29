@@ -1,4 +1,4 @@
-"""Explicit 516.1688 Linux parity lane; the historical 1681 gate is unchanged."""
+"""Explicit 516.1689 Linux parity lane; the historical 1681 gate is unchanged."""
 import argparse
 import importlib.util
 import json
@@ -12,7 +12,7 @@ from preparation import git
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-VERSION = '516.1688'
+VERSION = '516.1689'
 EXTRA_DIAGNOSTIC = re.compile(r'unexpected runtime|\bOOM\b|out of memory|access violation|\bCRASH(?:ED)?\b|invalid file', re.I)
 
 
@@ -40,13 +40,13 @@ def validate_build(log, diagnostics):
             or lines.index(banners[0]) >= lines.index(results[0])
             or re.search(r'invalid file|file not found|cannot open', log, re.I)
             or diagnostics.search(log) or EXTRA_DIAGNOSTIC.search(log)):
-        raise RuntimeError('Exact 516.1688 clean compilation required')
+        raise RuntimeError('Exact 516.1689 clean compilation required')
 
 
 def validate_observed_result(result, mode='parity'):
     if (type(result.get('byond_version')) is not int or result['byond_version'] != 516 or
-            type(result.get('byond_build')) is not int or result['byond_build'] != 1688):
-        raise RuntimeError('Observed fixture runtime is not exactly 516.1688')
+            type(result.get('byond_build')) is not int or result['byond_build'] != 1689):
+        raise RuntimeError('Observed fixture runtime is not exactly 516.1689')
     # The parent mutation removes mob's fallback to movable; both /mob and
     # /mob/living/human intentionally lose the inherited original_target guard.
     expected = {'parity': 0, 'omit': 0, 'parent': 2, 'eager': 0}
@@ -110,8 +110,8 @@ def execute(args, *, ci=None, runtime=None):
                           '-close', '-trusted', '-log', 'runtime.log'], work, 'daemon', deadline,
                          environment=environment)
             log += (work / 'runtime.log').read_text(errors='replace')
-            if not re.search(r'(?<![\d.])516\.1688(?![\d.])', log):
-                raise RuntimeError('Exact 516.1688 native runtime banner required')
+            if not re.search(r'(?<![\d.])516\.1689(?![\d.])', log):
+                raise RuntimeError('Exact 516.1689 native runtime banner required')
             verify(mode + ':after-daemon')
             result = json.loads((work / 'result.json').read_text())
             ci.validate_result(mode, result, log)

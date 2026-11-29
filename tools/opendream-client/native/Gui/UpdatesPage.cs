@@ -48,7 +48,8 @@ internal sealed partial class LauncherWindow {
         (launcherUpdate, launcherUpdateButton) = Row("Launcher", InstallLauncherUpdate);
         launcherUpdateButton!.Text = "Install and restart";
         if (profile.Control?.Group != null) {
-            (serverUpdate, serverUpdateButton) = Row("Server", ServerDeploy);
+            // One check and one deploy cover every region, so the row is named for them, not for host.json's one server.
+            (serverUpdate, serverUpdateButton) = Row("Regions", ServerDeploy);
             serverUpdateButton!.Text = "Save, update and restart";
         } else if (profile.Control != null) (serverUpdate, serverUpdateButton) = Row("Server", () => HostAction("update", "Update"));
         if (profile.Bot != null) (botUpdate, botUpdateButton) = Row("Civilizationbot", UpdateBot);
@@ -198,6 +199,6 @@ internal sealed partial class LauncherWindow {
         // can_update already says why not: the server must be stopped first; the bot needs a clean main checkout.
         if (button != null) button.Enabled = !(deploys && groupScriptRunning) && check.HasUpdate && (check.CanUpdate || deployable);
         CountUpdates();
-        if (check.HasUpdate) Console.WriteLine($"{(check.Component == "bot" ? "Civilizationbot" : "Server")}: {check.Describe()}");
+        if (check.HasUpdate) Console.WriteLine(check.Announce(deploys));
     }
 }

@@ -26,12 +26,21 @@ The optional chooser exercises an exact extra-slot owner lookup with no claim,
 confirmed new-slot destination, stale and travelling refusals, and a parked
 verdict that returns no direct route or wake from the lookup itself.
 
-The gateway's lobby is the cartographer's room (`region_gateway_room.dm`):
-an ordinary login sees the room picture with three clickable objects (wall
-atlas, desk, door) and a panel with the same three choices, and is sent on after
-a short wait unless it opens the atlas or its characters or chooses to stay.
-`test_room.py` checks the room's art states and hotspots and that the room only
-shows windows or uses the ordinary forward.
+The gateway's lobby is the cartographer's room (`region_gateway_room.dm`).
+When the active character has a saved portrait, the wall frame and its
+close-up show that portrait to its owner only, using the same frame in both
+lobby sizes. Otherwise they show Gaia's volcano. The World Overview highlights
+the active character's last saved continent; it uses Gaia for new characters
+without a sheet, guests, public view-only sessions, and locations not on the
+continent map. Neither feature queries the travel directory or wakes a world.
+
+The probe checks real icon pixels, the empty-art fallback, and the map's
+saved-id, legacy-name, and Gaia fallback rules. It does not join the room with
+a client. To check the visual integration in Dream Seeker, log in to the
+Gateway as a guest and then as an account with a saved bed portrait. Resize
+between 15x15 and 21x15; the picture and its click target should stay in the
+same frame. Open the painting and World Overview in both sessions, and
+confirm the two viewers don't see each other's portrait or continent.
 
 Run the offline route and owner-source contracts separately with
 `python3 -B -m unittest discover -s tests/region_gateway -p 'test_*.py'`.

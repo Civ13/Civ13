@@ -231,6 +231,7 @@
 		if(region_gateway_here())
 			gateway_character_lobby = options["character_lobby"] == "1"
 			gateway_public_overview = options["world_overview"] == "1" && region_gateway_overview_allowed(src)
+			gateway_stop_in_room = options["gateway_room"] == "1"
 		else if("character_expected_slot" in options)
 			var/expected = options["character_expected_slot"]
 			gateway_expected_slot = (expected in list("1", "2", "3", "4")) ? text2num(expected) : -1

@@ -138,16 +138,6 @@
       ]
     },
     {
-      "path": "code/game/objects/farming.dm",
-      "declarations": [
-        {
-          "owner": "/obj/structure/farming/plant/plump_helmet",
-          "declaration": "parent_type = /obj/structure/farming/plant/mushroom",
-          "sha256_body": "37d4d1d73c56f79852e805fc10009405f4addf28e01475f043e9308c90d5c4c6"
-        }
-      ]
-    },
-    {
       "path": "code/game/objects/items/weapons/policetape.dm",
       "declarations": [
         {
@@ -273,12 +263,12 @@
         {
           "owner": "",
           "declaration": "/obj/structure/railing/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
-          "sha256_body": "487742072e754fb97ac485a87d74cf2c0a9918c5aae90cd8cb2aea581cd1b3bb"
+          "sha256_body": "8e5ebfa032c51766724d5d59c42a1fe38de8e38cbf40414bf9a75df27c862553"
         },
         {
           "owner": "",
           "declaration": "/obj/structure/railing/CheckExit(atom/movable/O as mob|obj, target as turf, exit_direction = null)",
-          "sha256_body": "f4b1db687f60cb91cdaef8a91b0682007a6c0915dde2ab71129c78a4bd55eae3"
+          "sha256_body": "d6601b7dc2b4cc61d650442a0adb74d737fb5d05524459e670316f4328dc917b"
         }
       ]
     },
@@ -409,16 +399,6 @@
           "owner": "",
           "declaration": "/obj/structure/window/barrier/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)",
           "sha256_body": "b54b6a35fbdbfbe0302f35ab71781010ccef48c8213343106e3c77e57547b80f"
-        }
-      ]
-    },
-    {
-      "path": "code/modules/1713/cave_wheat.dm",
-      "declarations": [
-        {
-          "owner": "/obj/item/weapon/reagent_containers/food/snacks/grown/cave_wheat",
-          "declaration": "parent_type = /obj/item/weapon/reagent_containers/food/snacks/grown/wheat",
-          "sha256_body": "277f93ceb6d62955025602c1b2a207968f7bc65c4cebeefd36724fa688960bba"
         }
       ]
     },
@@ -604,6 +584,16 @@
           "owner": "dmm_suite/preloader",
           "declaration": "parent_type = /datum",
           "sha256_body": "99815f23a204b2e531dbf28b7b816eb627755244bec49c0fb9fe76124c5347d0"
+        }
+      ]
+    },
+    {
+      "path": "code/modules/ecology/protected_cultivation.dm",
+      "declarations": [
+        {
+          "owner": "/obj/structure/lamp/grow_light",
+          "declaration": "parent_type = /obj/structure/lamp/lamp_small",
+          "sha256_body": "d8c96a65ebc183e11f5ea0c1338f77035363ccd742c8a90704dcbb09574e5a15"
         }
       ]
     },

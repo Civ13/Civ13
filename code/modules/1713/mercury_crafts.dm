@@ -337,7 +337,7 @@ var/global/list/felt_hat_types = list(
 /datum/reagent/dimercaprol
 	name = "dimercaprol"
 	id = "dimercaprol"
-	description = "An oily chelating drug that binds quicksilver in the blood so the body can pass it. A 5 unit dose draws out much of a mercury burden."
+	description = "An oily chelating drug that binds quicksilver and arsenic in the blood so the body can pass them. A 5 unit dose draws out much of a mercury burden."
 	taste_description = "rotten eggs"
 	reagent_state = LIQUID
 	color = "#D8D0A0"
@@ -348,6 +348,7 @@ var/global/list/felt_hat_types = list(
 /datum/reagent/dimercaprol/affect_blood(mob/living/human/M, alien, removed)
 	if (istype(M) && M.mercury_burden > 0)
 		M.mercury_burden = max(0, M.mercury_burden - DIMERCAPROL_PER_UNIT * removed)
+	dimercaprol_bind_arsenic(M, removed)
 
 /datum/chemical_reaction/dimercaprol
 	name = "Dimercaprol"

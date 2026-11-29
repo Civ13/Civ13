@@ -1,4 +1,4 @@
-"""Offline checks for era medicine phases 1 and 2 (docs/era-medicine.md)."""
+"""Offline checks for era medicine phases 1 to 3 (docs/era-medicine.md)."""
 import json
 import pathlib
 import re
@@ -175,6 +175,192 @@ class FirstLine(unittest.TestCase):
         self.assertIn("bone_set = FALSE", block(organ, "/obj/item/organ/external/proc/mend_fracture()"))
         splint = read("code/game/objects/items/stacks/medical.dm")
         self.assertIn("if (try_set_bone(H, affecting, user))", splint)
+
+
+SICKROOM = read("code/modules/medicine/sickroom_care.dm")
+
+
+class Sickroom(unittest.TestCase):
+    def test_sickroom_is_slow_gated_care(self):
+        self.assertIn("#define SICKROOM_CARE 0.1", SICKROOM)
+        care = block(SICKROOM, "/mob/living/human/proc/sickroom_care()")
+        self.assertIn('medicine_can_supply(src, "field_surgery")', care)
+        self.assertIn("is_severe_disease()", care)
+        room = block(SICKROOM, "/mob/living/human/proc/in_sickroom()")
+        self.assertIn("A.location != AREA_INSIDE", room)
+        self.assertIn("resting_in_bed()", room)
+        disease = read("code/game/mob/living/carbon/human/human_disease.dm")
+        body = block(disease, "/mob/living/human/proc/handle_disease()")
+        self.assertLess(body.index("sickroom_care()"), body.index("if (handle_immunity())"))
+
+    def test_bed_warmth_and_water(self):
+        heart = read("code/modules/organs/internal/heart.dm")
+        self.assertIn("owner.resting_in_bed() && owner.bodytemperature >= species.body_temperature - 5", heart)
+        self.assertIn("B.volume += BED_REST_BLOOD_REGEN", heart)
+        self.assertIn("if (water >= SEVERE_DISEASE_WATERED)\n\t\t\tpain_cap -= SEVERE_DISEASE_WATERED_EASE", SEVERE)
+
+    def test_matrix_lists_sickroom(self):
+        R = MATRIX["remedies"]
+        self.assertEqual(R["sickroom"]["node"], "field_surgery")
+        for kind in ("plague", "typhus", "cholera", "malaria"):
+            A = next(a for a in MATRIX["ailments"] if a["id"] == kind)
+            self.assertIn("sickroom", [p[0] for p in A["remedies"]], kind)
+
+
+class Phase3b(unittest.TestCase):
+    def test_pain_first_aid_and_tied_stump(self):
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn('first_aid |= "pain"', attack)
+        self.assertTrue(any(a["id"] == "pain" for a in MATRIX["ailments"]))
+        generic = read("code/modules/surgery/generic.dm")
+        self.assertLess(generic.index("var/obj/item/organ/external/stump_parent = affected.parent"), generic.index("affected.droplimb(1,DROPLIMB_EDGE)"))
+        self.assertIn("tie_off_amputation(user, target, stump_parent)", generic)
+        tie = block(SICKROOM, "/proc/tie_off_amputation(")
+        self.assertIn('medicine_can_supply(user, "surgical_theory")', tie)
+        self.assertIn("stump_wound.clamped = TRUE", tie)
+        self.assertEqual(MATRIX["remedies"]["tied_off_stump"]["node"], "surgical_theory")
+
+
+CLEAN = read("code/modules/medicine/clean_surgery.dm")
+
+
+class Phase4a(unittest.TestCase):
+    def test_clean_room_scales_surgery_germs(self):
+        spread = block(read("code/modules/surgery/surgery.dm"), "proc/spread_germs_to_organ(")
+        self.assertIn("germ_level *= surgery_germ_scale(user, E.owner)", spread)
+        self.assertLess(spread.index("surgery_germ_scale"), spread.index("E.germ_level = max(germ_level"))
+        scale = block(CLEAN, "/proc/surgery_germ_scale(")
+        self.assertIn('medicine_can_supply(user, "germ_theory")', scale)
+        self.assertIn("AREA_INSIDE", scale)
+        self.assertIn("/obj/effect/decal/cleanable/blood", scale)
+        self.assertEqual(MATRIX["remedies"]["clean_operating_room"]["node"], "germ_theory")
+        A = next(a for a in MATRIX["ailments"] if a["id"] == "wound_infection")
+        self.assertIn("clean_operating_room", [p[0] for p in A["remedies"]])
+
+    def test_thermometer_reads_on_help_intent(self):
+        attack = block(CLEAN, "/obj/item/weapon/thermometer/attack(")
+        self.assertIn("I_HELP", attack)
+        self.assertIn("filled", attack)
+        self.assertIn("body_temperature_reading(M)", attack)
+        self.assertNotIn("/obj/item/weapon/thermometer/attack(", read("code/modules/1713/mercury_crafts.dm"))
+
+
+class Phase4b(unittest.TestCase):
+    def test_handbook_feels_the_pulse(self):
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn("handbook_pulse_line(H)", attack)
+        pulse = block(CLEAN, "/proc/handbook_pulse_line(")
+        for state in ("PULSE_NONE", "PULSE_SLOW", "PULSE_FAST", "PULSE_2FAST", "PULSE_THREADY"):
+            self.assertIn(state, pulse)
+
+    def test_drip_rehydrates_and_drinking_is_unchanged(self):
+        saline = MEDICINE[MEDICINE.index("/datum/reagent/saline_glucose/affect_blood("):]
+        blood = saline[:saline.index("/datum/reagent/saline_glucose/affect_ingest(")]
+        ingest = saline[saline.index("/datum/reagent/saline_glucose/affect_ingest("):saline.index("/datum/reagent/prontosil")]
+        self.assertIn("M.water + removed * 10", blood)
+        self.assertIn("M.water + removed * 10", ingest)  # plus half a dose via ..() = 15
+
+
+class StomachSamples(unittest.TestCase):
+    def test_vomit_sample_to_centrifuge_report(self):
+        stomach = read("code/modules/medicine/stomach_samples.dm")
+        human = read("code/game/mob/living/carbon/human/human.dm")
+        throw = block(human, "/mob/living/human/proc/throw_up(")
+        self.assertLess(throw.index("leave_stomach_sample(location)"), throw.index("ingested.remove_any("))
+        bio = read("code/modules/reagents/biochemistry.dm")
+        self.assertIn("if(take_stomach_sample(W, user))", block(bio, "/obj/effect/decal/cleanable/vomit/attackby("))
+        machinery = read("code/modules/reagents/Chemistry-Machinery.dm")
+        batch = block(machinery, "/obj/structure/centrifuge/proc/separate_batch(")
+        self.assertIn('if("stomach_sample")', batch)
+        self.assertIn("print_stomach_report()", batch)
+        self.assertIn("medicine_is_poison(R)", block(stomach, "/mob/living/human/proc/leave_stomach_sample("))
+        self.assertEqual(MATRIX["remedies"]["stomach_test"]["node"], "pharmacology")
+        for kind in ("poisoning", "worms"):
+            A = next(a for a in MATRIX["ailments"] if a["id"] == kind)
+            self.assertIn("stomach_test", [p[0] for p in A["remedies"]], kind)
+
+
+class Phase5a(unittest.TestCase):
+    def test_triage_blood_labels_and_trained_cpr(self):
+        care = read("code/modules/medicine/emergency_care.dm")
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn("handbook_triage_line(user, H)", attack)
+        self.assertIn("can_triage(user)", block(care, "/proc/handbook_triage_line("))
+        self.assertIn("update_blood_label()", read("code/game/objects/structures/iv_drip.dm"))
+        cpr = block(read("code/game/mob/living/carbon/human/resuscitation.dm"), "/mob/living/human/proc/cpr_revival_chance(")
+        self.assertLess(cpr.index("cpr_trained_bonus(rescuer)"), cpr.index("clamp(chance, 5, 80)"))
+        self.assertIn('medicine_can_supply(rescuer, "modern_medicine")', care)
+        self.assertEqual(MATRIX["remedies"]["trained_cpr"]["node"], "modern_medicine")
+
+
+class Phase5b(unittest.TestCase):
+    def test_antibiotics_at_volume(self):
+        lab = read("code/modules/reagents/laboratory.dm")
+        paths = lab[lab.index("/proc/controlled_reaction_paths()"):lab.index("var/global/list/controlled_reactions_by_id")]
+        self.assertIn("/datum/chemical_reaction/penicillin", paths)
+        self.assertIn("/datum/chemical_reaction/prontosil", paths)
+        prod = read("code/modules/medicine/antibiotic_production.dm")
+        self.assertIn("controlled_reaction_site(holder, TRUE)", block(prod, "/datum/chemical_reaction/prontosil/can_happen("))
+        self.assertEqual(MATRIX["remedies"]["sulfa"]["node"], "pharmacology")
+
+
+class Phase6a(unittest.TestCase):
+    def test_medical_analyzer(self):
+        diag = read("code/modules/medicine/diagnostics.dm")
+        attack = block(diag, "/obj/item/weapon/medical_analyzer/attack(")
+        self.assertIn("I_HELP", attack)
+        self.assertIn("medical_analyzer_report(M)", attack)
+        self.assertIn('"/obj/item/weapon/medical_analyzer" = "emergency_medicine"', read("code/modules/research_tree/research_node.dm"))
+        self.assertIn(",/obj/item/weapon/medical_analyzer,", read("config/crafting/material_recipes_global.txt"))
+        self.assertEqual(MATRIX["remedies"]["medical_analyzer"]["node"], "emergency_medicine")
+
+
+class Phase5c(unittest.TestCase):
+    def test_patient_monitor(self):
+        mon = read("code/modules/medicine/patient_monitor.dm")
+        self.assertIn("icons/obj/patient_monitor.dmi", mon)
+        for state in ("monitor_off", "monitor_on", "monitor_alarm"):
+            self.assertIn(state, mon)
+        self.assertIn("processing_objects -= src", block(mon, "/obj/structure/patient_monitor/process("))
+        self.assertIn('key == "on"', mon)
+        self.assertIn('"/obj/structure/patient_monitor" = "modern_medicine"', read("code/modules/research_tree/research_node.dm"))
+        self.assertIn(",/obj/structure/patient_monitor,", read("config/crafting/material_recipes_global.txt"))
+        self.assertTrue((ROOT / "tests/sprites/create_patient_monitor.py").exists())
+
+
+class Phase6b(unittest.TestCase):
+    def test_targeted_antidotes(self):
+        anti = read("code/modules/medicine/antidotes.dm")
+        self.assertIn('list("cyanide")', block(anti, "/datum/reagent/sodium_thiosulfate/affect_blood("))
+        self.assertIn('table["opioid"]', block(anti, "/datum/reagent/naloxone/affect_blood("))
+        self.assertIn("map.ordinal_age < 7", block(anti, "/datum/chemical_reaction/sodium_thiosulfate/can_happen("))
+        self.assertIn("map.ordinal_age < 8", block(anti, "/datum/chemical_reaction/naloxone/can_happen("))
+        self.assertIn("dimercaprol_bind_arsenic(M, removed)", read("code/modules/1713/mercury_crafts.dm"))
+        self.assertEqual(MATRIX["remedies"]["sodium_thiosulfate"]["node"], "modern_medicine")
+        self.assertEqual(MATRIX["remedies"]["naloxone"]["node"], "emergency_medicine")
+
+
+class Phase6c(unittest.TestCase):
+    def test_hooks_and_arms(self):
+        arm = read("code/modules/medicine/arm_prostheses.dm")
+        for path in ("hook_wood", "hook", "arm_wood", "arm_jointed"):
+            self.assertIn(f"/obj/item/weapon/prosthesis/{path}\n", arm)
+            self.assertIn(f",/obj/item/weapon/prosthesis/{path},", read("config/crafting/material_recipes_global.txt"))
+        self.assertIn("/obj/item/weapon/gun", block(arm, "/proc/prosthetic_hook_refuses("))
+        human = read("code/game/mob/living/carbon/human/human.dm")
+        self.assertIn('prosthetic_hand_can_hold(W, "l_hand")', human)
+        self.assertIn('prosthetic_hand_can_hold(W, "r_hand")', human)
+        self.assertIn("attach_upper_limb(C, user, mod)", read("code/modules/surgery/prosthesis.dm"))
+        self.assertIn("prosthesis_overlay_states()", read("code/game/mob/living/carbon/human/update_icons.dm"))
+        self.assertEqual(MATRIX["remedies"]["jointed_arm"]["node"], "modern_medicine")
+
+
+class Phase6d(unittest.TestCase):
+    def test_paper_records(self):
+        rec = read("code/modules/medicine/medical_records.dm")
+        self.assertIn("get_inactive_hand()", block(rec, "/obj/item/weapon/doctor_handbook/proc/write_medical_record("))
+        self.assertIn("length(P.info)", rec)
+        self.assertIn("write_medical_record(user, H)", HANDBOOK)
 
 
 class Docs(unittest.TestCase):

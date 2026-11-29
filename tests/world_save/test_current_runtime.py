@@ -26,7 +26,7 @@ def load(name, path):
 
 current = load('current_runtime_test', HERE/'current_runtime.py')
 compile_contract = load('current_compile_test', ROOT/'tests/new_z_budget/z_budget_evidence.py')
-IDENTITY = dict(version='516.1688', platform='linux', archive=dict(sha256='a'*64, bytes=4887281),
+IDENTITY = dict(version='516.1689', platform='linux', archive=dict(sha256='a'*64, bytes=4887281),
                 members={name:dict(sha256='b'*64, bytes=10) for name in ('DreamMaker','DreamDaemon','libbyond.so','libext.so')})
 
 
@@ -81,10 +81,10 @@ class CurrentRuntimeTests(unittest.TestCase):
 
     def test_exact_compiler_evidence_and_all_old_diagnostic_categories_fail_closed(self):
         runtime=self.runtime()
-        good='DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings\n'
+        good='DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings\n'
         runtime.validate_compile(0,good,'probe.dmb')
         runtime.validate_compile(0,good.replace('warnings','warnings (10/26/26 1:00 am)'),'probe.dmb')
-        bad=(good.replace('1688','1681'),good.replace('1688','16880'),good.replace('1688','1688-beta'),
+        bad=(good.replace('1689', '1681'),good.replace('1689', '16890'),good.replace('1689', '1689-beta'),
              good+good,good.replace('DM compiler','prefix DM compiler'),good.replace('probe.dmb','other.dmb'),
              good.replace('0 errors','1 errors'),good.replace('0 warnings','1 warnings'),
              '\n'.join(good.strip().splitlines()[::-1]),good+'x'*1048576)
@@ -108,7 +108,7 @@ class CurrentRuntimeTests(unittest.TestCase):
             for name in names: (byond/name).write_bytes(b'inert; never executable')
             def popen(command,**kwargs):
                 compiler=Path(command[0]).name==names[0]; calls.append('compile' if compiler else 'daemon')
-                text='DM compiler version 516.1688\nroundtrip.dmb - 0 errors, 0 warnings\n' if compiler else ''
+                text='DM compiler version 516.1689\nroundtrip.dmb - 0 errors, 0 warnings\n' if compiler else ''
                 kwargs['stdout'].write(text)
                 if not compiler:
                     (output/'runtime.log').write_text('runtime error:' if native_error else 'clean')
@@ -174,7 +174,7 @@ class CurrentRuntimeTests(unittest.TestCase):
                 self.assertEqual(runtime.checks,['compile']); self.assertEqual(kwargs['timeout'],180)
                 calls.append('compile'); dme=ROOT/command[-1]
                 for suffix in ('.dmb','.rsc'): dme.with_suffix(suffix).write_bytes(b'inert; not a native artifact')
-                return NS(returncode=0,stdout='DM compiler version 516.1688\n'+dme.with_suffix('.dmb').name+' - 0 errors, 0 warnings\n',stderr='')
+                return NS(returncode=0,stdout='DM compiler version 516.1689\n'+dme.with_suffix('.dmb').name+' - 0 errors, 0 warnings\n',stderr='')
             def collector(command,destination,flags):
                 self.assertEqual(runtime.checks,['compile','daemon']); calls.append('collector')
                 (destination/'runtime.log').write_text('clean')

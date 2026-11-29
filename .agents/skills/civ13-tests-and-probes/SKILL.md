@@ -43,7 +43,7 @@ python3 tests/ecology_spawning/run_linux.py . tests/<area>/probe.dm 300
   adapters, use temporary saves, and never touch live data.
 - Isolated native fixtures, ports and graphical acceptance:
   [Verification guide](../../../docs/agent-guides/verification/README.md) and
-  `docs/game-verification.md`. Compile errors inside fixtures: `civ13-compile-skill`.
+  `docs/game-verification.md`. Compile errors inside fixtures: `civ13-fixture-compile`.
 - The weekly native sweep (`tests/native_sweep/manifest.json`) runs every
   `tests/**/run*.py`; a new runner that cannot run there goes in its skip list
   with a reason.

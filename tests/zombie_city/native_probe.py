@@ -9,7 +9,7 @@ spacing and cost across the runs and renders a preview per seed. No client, no
 live server files, no ports opened to anything but the local daemon. Generated
 sources are removed afterwards.
 
-    python3 tests/zombie_city/native_probe.py --byond-bin ~/byond-516.1688/byond/bin --output /fresh/dir --seeds 1 1 2
+    python3 tests/zombie_city/native_probe.py --byond-bin ~/byond-516.1689/byond/bin --output /fresh/dir --seeds 1 1 2
 """
 from __future__ import annotations
 

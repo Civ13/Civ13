@@ -15536,54 +15536,6 @@
       "status": "Source-reviewed proposed extension of pinned base; native harvest/consumption/save acceptance unverified"
     },
     {
-      "name": "Forage plump helmet starter stock",
-      "file": "code/game/objects/structures/wild.dm",
-      "line": 600,
-      "source_commit": "6b075397bd6efab6ad2e6ffcbd7240b865fcc72e",
-      "inputs": [
-        "/obj/structure/wild/smallbush"
-      ],
-      "outputs": [
-        "/obj/item/stack/farming/seeds/plump_helmet"
-      ],
-      "tools": [
-        "/obj/item/weapon/material/kitchen/utensil/knife"
-      ],
-      "steps": [
-        "Use a kitchen knife in Help intent on a small bush with seed stock. The random seed pool includes this crop."
-      ],
-      "conditions": "Plump helmet spores turn up when foraging in any land. Each bush can be searched every ten minutes and finds are random.",
-      "map_notes": "Requires an accessible bush or traded seed; no cave/spawn placement guarantee.",
-      "era": "Foraging has no new era gate; farming needs existing tools/research.",
-      "status": "Source-reviewed proposed extension of pinned base; native/map reachability unverified"
-    },
-    {
-      "name": "Grow and harvest plump helmet",
-      "file": "code/game/objects/farming.dm",
-      "line": 675,
-      "source_commit": "6b075397bd6efab6ad2e6ffcbd7240b865fcc72e",
-      "inputs": [
-        "/obj/item/stack/farming/seeds/plump_helmet"
-      ],
-      "outputs": [
-        "/obj/item/weapon/reagent_containers/food/snacks/grown/plump_helmet",
-        "/obj/item/stack/farming/seeds/plump_helmet"
-      ],
-      "tools": [
-        "/obj/item/weapon/plough",
-        "/obj/item/weapon/material/kitchen/utensil/knife"
-      ],
-      "steps": [
-        "Sow one seed in a prepared ploughed plot.",
-        "Keep the crop alive until harvest-ready, then harvest with a suitable sharp tool.",
-        "Keep spores/seeds for another planting; eat the produce or store it off the floor."
-      ],
-      "conditions": "Grow in ploughed soil. Indoors or underground they ignore season and climate and need no water or light, but grow at half speed. Each harvest ends the plant and gives two spores and one to three plump helmets, more in fertile soil.",
-      "map_notes": "Rock must be cleared then suitable dirt ploughed. Jungle dirt and Desert-map dust remain unsuitable.",
-      "era": "Plough: four wood planks, Basic Agriculture research rules (node tier 1); no new era gate for seed or food.",
-      "status": "Source-reviewed proposed extension of pinned base; native harvest/consumption/save acceptance unverified"
-    },
-    {
       "name": "Grind logs into chip batches",
       "file": "code/modules/reagents/Chemistry-Machinery.dm",
       "line": 728,

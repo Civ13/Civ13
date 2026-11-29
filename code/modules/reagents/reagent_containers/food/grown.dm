@@ -160,6 +160,7 @@
 /obj/item/weapon/reagent_containers/food/snacks/grown/mushroom
 	name = "bunch of mushrooms"
 	icon_state = "mushrooms"
+	nutriment_desc = list("mushroom" = 1)
 	satisfaction = 4
 	decay = 30*600
 
@@ -384,13 +385,3 @@
 	nutriment_desc = list("turnip" = 1)
 	satisfaction = 4
 	decay = 90*600
-
-/obj/item/weapon/reagent_containers/food/snacks/grown/plump_helmet
-	name = "plump helmet"
-	desc = "A substantial edible cave fungus with a purple cap."
-	icon = 'icons/farming/pocket_stronghold_plump_helmet.dmi'
-	icon_state = "plump_helmet"
-	nutriment_amt = 2
-	nutriment_desc = list("mushroom" = 1)
-	satisfaction = 4
-	decay = 60*600

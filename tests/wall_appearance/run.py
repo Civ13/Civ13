@@ -22,13 +22,22 @@ path = 'code/game/turfs/wall_icon_exp.dm'
 # Frozen copy of the file at BASELINE, so the runner never reads Git history.
 baseline = (Path(__file__).with_name('baseline') / (Path(path).name + '.txt')).read_text()
 current = (repo / path).read_text()
-# Fail closed if this patch grows beyond the measured removal.
-removed = '\tupdate_material()\n\tcheck_relatives(1,1)\n'
-assert baseline.count(removed) == 1
-assert current == baseline.replace(removed, '\tupdate_material()\n'), 'Unexpected production drift'
+# Keep the frozen baseline and allow only the documented source changes.
+expected = baseline
+for old, new in (
+    ('\tupdate_material()\n\tcheck_relatives(1,1)\n', '\tupdate_material()\n'),
+    ('\n//Smoothwall code.', '\n///Smoothwall code.'),
+    ('\t\tif (update_self)\n\t\t\tif (can_join_with(T))\n\t\t\t\tjunction |= get_dir(src,T)\n',
+     '\t\tif (update_self)\n\t\t\tjunction |= get_dir(src,T)\n'),
+):
+    assert expected.count(old) == 1
+    expected = expected.replace(old, new)
+assert current == expected, 'Unexpected production drift'
 candidate = current
 if args.negative_control == 'duplicate':
-    candidate = baseline
+    needle = '\tupdate_material()\n\n/turf/wall/update_icon()\n'
+    assert candidate.count(needle) == 1
+    candidate = candidate.replace(needle, '\tupdate_material()\n\tcheck_relatives(1,1)\n\n/turf/wall/update_icon()\n')
 elif args.negative_control == 'smoothing':
     needle = '\tupdate_icon()\n\tcheck_relatives(1,1)\n'
     assert candidate.count(needle) == 1

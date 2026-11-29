@@ -1,9 +1,9 @@
 // Compile-time projection of tools/byond/version.json; update both together.
 #define MIN_COMPILER_VERSION 516
-#define MIN_COMPILER_BUILD 1688
+#define MIN_COMPILER_BUILD 1689
 #if (DM_VERSION != MIN_COMPILER_VERSION || DM_BUILD != MIN_COMPILER_BUILD) && !defined(SPACEMAN_DMM)
 #error Compile this project with the exact canonical BYOND pin from tools/byond/version.json.
-#error The required compiler is 516.1688.
+#error The required compiler is 516.1689.
 #endif
 
 /// Use the canonical engine major for savefiles; this is not older-engine support.

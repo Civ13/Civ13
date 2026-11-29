@@ -124,12 +124,12 @@ class EntryPreparationContracts(unittest.TestCase):
 
     def test_both_runners_require_current_exact_banner_and_preserve_failure(self):
         expected = flax.byond_toolchain.load()['version']
-        self.assertEqual(expected, '516.1688')
-        clean = 'DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings\n'
+        self.assertEqual(expected, '516.1689')
+        clean = 'DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings\n'
         for runner in (flax, harvest):
             runner.check_compile(NS(returncode=0, stdout=clean, stderr=''), expected)
-            for text in (clean.replace('1688', '1681'), clean.replace('1688', '1689'),
-                         clean + 'DM compiler version 516.1688\n', clean.replace('0 warnings', '1 warnings')):
+            for text in (clean.replace('1689', '1681'), clean.replace('1689', '1688'),
+                         clean + 'DM compiler version 516.1689\n', clean.replace('0 warnings', '1 warnings')):
                 with self.subTest(runner=runner.__name__, text=text), self.assertRaises((RuntimeError, ValueError)):
                     runner.check_compile(NS(returncode=0, stdout=text, stderr=''), expected)
             with self.assertRaises(RuntimeError):
@@ -138,10 +138,10 @@ class EntryPreparationContracts(unittest.TestCase):
     def test_harvest_reuses_exact_identity_and_retains_existing_supervision_bounds(self):
         binary, archive = Path('bin'), Path('pinned.zip')
         with patch.object(harvest.sys, 'platform', 'linux'), \
-                patch.object(harvest.byond_runtime, 'verify_linux', return_value={'version': '516.1688'}) as verify:
+                patch.object(harvest.byond_runtime, 'verify_linux', return_value={'version': '516.1689'}) as verify:
             with self.assertRaises(ValueError):
                 harvest.runtime_identity(binary, None)
-            self.assertEqual(harvest.runtime_identity(binary, archive), {'version': '516.1688'})
+            self.assertEqual(harvest.runtime_identity(binary, archive), {'version': '516.1689'})
             verify.assert_called_once_with(binary, archive)
         tree = ast.parse(inspect.getsource(harvest.main))
         timeouts = [keyword.value.value for node in ast.walk(tree)

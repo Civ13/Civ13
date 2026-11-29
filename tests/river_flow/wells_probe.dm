@@ -34,6 +34,7 @@ var/sewer_runtime_error = FALSE
 		map = new /obj/map_metadata/dug_wells_probe
 		sewer_checks()
 		well_relining_fittings_check()
+		civic_well_trial_check()
 	catch(var/exception/e)
 		sewer_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = sewer_failures, "runtime_error" = sewer_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -334,3 +335,94 @@ var/sewer_runtime_error = FALSE
 	sewer_check(!(locate(/obj/item/stack/material/iron) in site) && !(locate(/obj/item/stack/material/rope) in site), "relining does not spawn fitting salvage")
 	var/obj/structure/sink/puddle/waterhole/bare = sandstone.well_break_lining(FALSE)
 	sewer_check(QDELETED(pump) && QDELETED(sandstone) && bare && !bare.well_fitting(), "an exposed waterhole cannot keep a lined-well fitting")
+
+
+// These test contributors use the real field-work counters without selecting a
+// client or running the unrelated character startup stack.
+/mob/living/human/civic_well_probe/New()
+	return
+
+// A real pump must conserve drawn water and only reduce fecal contamination.
+/proc/civic_well_trial_check()
+	var/old_age = map.ordinal_age
+	var/turf/site = locate(9, 6, 1)
+	var/obj/structure/sink/well/W = new(site)
+	var/obj/structure/well_fitting/pump/P = new(site)
+	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(site)
+	W.dirty = TRUE
+	W.volume = 20
+	W.civic_filter_remaining = 12
+	map.ordinal_age = 4
+	sewer_check(P.draw_into(W, B) == 20 && sewer_near(B.reagents.get_reagent_amount("cholera"), 1) && W.civic_filter_remaining == 12, "municipal filters do not operate before 1903")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	map.ordinal_age = 5
+	sewer_check(P.draw_into(W, B) == 20 && sewer_near(B.reagents.total_volume, 20) && !W.volume, "treated pump draw conserves the drawn volume")
+	sewer_check(sewer_near(B.reagents.get_reagent_amount("cholera"), 0.52) && !W.civic_filter_remaining && W.dirty, "partial media treats only the available portion and the well remains fouled")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.civic_filter_remaining = 30
+	W.radiation = 10
+	sewer_check(P.draw_into(W, B) == 20 && sewer_near(B.reagents.get_reagent_amount("cholera"), 1) && B.reagents.get_reagent_amount("irradiated_water") > 0 && W.civic_filter_remaining == 30, "the filter leaves radioactive draws and its own media unchanged")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.radiation = 0
+	W.dirty = FALSE
+	sewer_check(P.draw_into(W, B) == 20 && !B.reagents.get_reagent_amount("cholera") && W.civic_filter_remaining == 30, "clean water does not consume media")
+	var/mob/living/human/civic_well_probe/capped = new(site)
+	var/mob/living/human/civic_well_probe/fresh = new(site)
+	capped.field_work = list("deed:municipal_trial" = 3)
+	// 4 is the well's commissioning-report bit, not its surveyed status.
+	sewer_check(!W.civic_note(capped, 4, "deed:municipal_trial", "municipal_water", 0) && !(W.civic_well_stages & 4), "a capped operator cannot use up the site's report")
+	sewer_check(W.civic_note(fresh, 4, "deed:municipal_trial", "municipal_water", 0) && fresh.field_work_amount("deed:municipal_trial") == 1, "a collaborator can still report the fresh site")
+	sewer_check(!W.civic_note(fresh, 4, "deed:municipal_trial", "municipal_water", 0) && fresh.field_work_amount("deed:municipal_trial") == 1, "the site does not pay twice")
+	// A trial is a full treated draw of a surveyed, fouled well into an empty
+	// vessel once the source is gone. Each condition is tried on its own.
+	var/mob/living/human/civic_well_probe/operator = new(site)
+	W.civic_well_stages = 0
+	W.dirty = TRUE
+	W.volume = 20
+	W.civic_filter_remaining = 100
+	B.reagents.clear_reagents()
+	P.draw_into(W, B, operator)
+	sewer_check(!operator.field_work_amount("deed:municipal_trial") && !(W.civic_well_stages & 4), "an unsurveyed well records no trial")
+	W.civic_well_surveyed = TRUE
+	W.volume = 20
+	P.draw_into(W, B, operator)
+	sewer_check(!operator.field_work_amount("deed:municipal_trial"), "a draw into a part-full vessel is not a trial")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.civic_filter_remaining = 12
+	P.draw_into(W, B, operator)
+	sewer_check(!operator.field_work_amount("deed:municipal_trial"), "a partly treated draw is not a trial")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.civic_filter_remaining = 100
+	var/obj/item/weapon/reagent_containers/food/snacks/poo/source = s2_poo(site)
+	P.draw_into(W, B, operator)
+	sewer_check(W.well_cleanup_source() && !operator.field_work_amount("deed:municipal_trial"), "a trial waits until the source of fouling is gone")
+	qdel(source)
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.dirty = TRUE
+	P.draw_into(W, B)
+	sewer_check(!(W.civic_well_stages & 4), "a draw with no operator records no trial")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.dirty = TRUE
+	P.draw_into(W, B, operator)
+	sewer_check(!W.well_cleanup_source() && operator.field_work_amount("deed:municipal_trial") == 1 && (W.civic_well_stages & 4), "a full treated draw of a surveyed, fouled well records one trial")
+	B.reagents.clear_reagents()
+	W.volume = 20
+	W.dirty = TRUE
+	P.draw_into(W, B, operator)
+	sewer_check(operator.field_work_amount("deed:municipal_trial") == 1, "a second trial at the same well adds nothing")
+	// The site's record and its remaining media follow a new lining.
+	W.dug_depth = 4
+	var/left = W.civic_filter_remaining
+	var/stages = W.civic_well_stages
+	var/obj/structure/sink/well/sandstone/relined = new(site)
+	sewer_check(QDELETED(W) && relined.civic_well_surveyed && relined.civic_well_stages == stages && relined.civic_filter_remaining == left && left > 0, "relining keeps the survey, the reports and the filter media")
+	map.ordinal_age = old_age
+	qdel(B)
+	qdel(relined)

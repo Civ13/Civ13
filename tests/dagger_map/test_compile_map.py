@@ -52,7 +52,7 @@ class CompileMapTests(unittest.TestCase):
         for log, code in ((good, 1), (good.replace('516.1681', '516.1680'), 0),
                           (good.replace('0 warnings', '1 warnings'), 0), ('', 0)):
             self.assertFalse(compile_map.accepted(log, code, version='516.1681'))
-        self.assertFalse(compile_map.accepted(good, 0, version='516.1688'))
+        self.assertFalse(compile_map.accepted(good, 0, version='516.1689'))
 
     def test_control_requires_exact_missing_type_failure(self):
         good = ('DM compiler version 516.1681\n'

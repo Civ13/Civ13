@@ -101,7 +101,7 @@ def _stage(root, output, head, prefix):
     manifest = {'head_sha': head, 'status':'prepared_source_only', 'native_launch_authorized':False,
         'acceptance_complete':False, 'enabled_by_default':False, 'entry_point':str(entry),
         'activation_preconditions':['separately admitted exact-head isolated native execution',
-            'flax_scene_enabled=1 and tested_commit='+head, 'one pinned 516.1688 native loopback client'],
+            'flax_scene_enabled=1 and tested_commit='+head, 'one pinned 516.1689 native loopback client'],
         'native_or_graphical_validation':'unrun', 'expected_outputs':['connected-events.jsonl','connected-state.jsonl'],
         'generated':[{'path':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()} for path in generated],
         'source_sha256':{relative:hashlib.sha256((root/relative).read_bytes()).hexdigest() for relative in

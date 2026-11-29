@@ -109,7 +109,7 @@ class ContractTests(unittest.TestCase):
             manifest = prepare_module.prepare(output)
             self.assertEqual((output / "gateway_core.dm").read_bytes(), (ROOT / prepare_module.CORE).read_bytes())
             self.assertEqual(manifest["production_sha256"], manifest["prepared_sha256"])
-            self.assertEqual(manifest["target"], "516.1688")
+            self.assertEqual(manifest["target"], "516.1689")
             with self.assertRaises(FileExistsError):
                 prepare_module.prepare(output)
 

@@ -44,6 +44,7 @@ var/flora_runtime_error = FALSE
 			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
 		flora_site_checks()
 		flora_plant_checks()
+		flora_seed_coverage_checks()
 		flora_palm_checks()
 		flora_stump_checks()
 		flora_clearance_checks()
@@ -153,6 +154,48 @@ var/flora_runtime_error = FALSE
 	flora_check(wild_plant_list.len == 32, "in-season plants remain registered")
 	for (var/obj/structure/farming/plant/W in wild_plant_list.Copy())
 		qdel(W)
+
+/proc/flora_seed_coverage_checks()
+	var/turf/T = locate(8, 8, 1)
+	var/area/A = get_area(T)
+	var/datum/flora_regrowth/F = flora_new_worker()
+	var/list/full = list()
+	for (var/path in wild_plant_pool())
+		full[path] = 1
+	for (var/seed_path in subtypesof(/obj/item/stack/farming/seeds))
+		var/obj/item/stack/farming/seeds/S = new seed_path(null)
+		var/plant_path = text2path("/obj/structure/farming/plant/[S.plant]")
+		A.climate = "temperate"
+		if (S.plant == "tree")
+			flora_check(seed_path in foraging_finds(T, "seeds"), "tree seed has renewable foraging without a wild seedling")
+		else
+			// Make this species the only one not already represented. Production
+			// selection still has to accept its real climate, season and habitat.
+			var/list/counts = full.Copy()
+			counts -= plant_path
+			if (S.biomes.len)
+				A.climate = S.biomes[1]
+			season = SEASON_SUMMER
+			var/turf/site = T
+			var/obj/structure/farming/plant/P = F.grow_plant(site, counts)
+			var/valid = P && P.type == plant_path && P.wild && P.readyHarvest()
+			flora_check(valid, "[S.plant] has a ripe wild source in its habitat")
+			if (valid)
+				P.spawn_seeds()
+				P.spawn_produce()
+				if (S.plant == "herbs")
+					flora_check((locate(/obj/item/stack/medical/advanced/herbs) in site), "wild herbs yield plantable herbs instead of placeholder seeds")
+				else
+					flora_check((locate(seed_path) in site), "wild [S.plant] returns its matching seed")
+			if (P)
+				qdel(P)
+			for (var/obj/item/I in site)
+				qdel(I)
+		qdel(S)
+	A.climate = "jungle"
+	flora_check(/obj/item/stack/farming/seeds/tea in foraging_finds(T, "seeds"), "tea can be foraged in jungle")
+	A.climate = "temperate"
+	flora_check(!(/obj/item/stack/farming/seeds/tea in foraging_finds(T, "seeds")) && (/obj/item/stack/farming/seeds/flax in foraging_finds(T, "seeds")), "temperate seed searches offer flax, not tea")
 
 /proc/flora_palm_checks()
 	var/turf/T = locate(15, 15, 1)

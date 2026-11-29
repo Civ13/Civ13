@@ -88,7 +88,7 @@ def assert_workflow_contract(workflow):
     # Pin the version and dispatch identity input in their own scopes, without
     # fixing other inputs or unrelated jobs to a whole-file fingerprint.
     for fragment in (
-        'env:\n  BYOND_MAJOR: "516"\n  BYOND_MINOR: "1688"\n',
+        'env:\n  BYOND_MAJOR: "516"\n  BYOND_MINOR: "1689"\n',
         "      exclusion_comparison_base:\n        description: 'Full immutable base commit SHA, distinct from the selected head; required when running exclusion checks'\n        type: string\n        required: false\n        default: ''\n",
     ):
         if workflow.count(fragment) != 1:

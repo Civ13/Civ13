@@ -61,6 +61,11 @@
 		user.show_message("Consulting [src], you've concluded that [victim] [victim.stat == DEAD ? SPAN_RED("<b>is dead.</b>") : SPAN_GREEN("<b>is alive.</b>")] [G.He] has:")
 
 		user.show_message("<span class='notice'>* [H.b_type] blood type.</span>")
+		if (H.stat != DEAD)
+			user.show_message("<span class='notice'>* [handbook_pulse_line(H)]</span>") // bedside exam (clean_surgery.dm)
+		var/triage = handbook_triage_line(user, H) // emergency_care.dm
+		if (triage)
+			user.show_message("<span class='notice'>* [triage]</span>")
 		var/is_bad = FALSE	// I hate myself
 		if (severity_blood_loss)
 			is_bad = TRUE
@@ -220,6 +225,8 @@
 			var/oxyloss = victim.getOxyLoss()
 			var/toxloss = victim.getToxLoss()
 
+			if (C.halloss >= 40 || C.shock_stage >= 40)
+				first_aid |= "pain"
 			if (oxyloss > 10)
 				first_aid |= "breathing"
 			if (thirst_coeff < 0.4)
@@ -236,6 +243,7 @@
 			for (var/line in treatment_first_aid_lines(user, first_aid))
 				user.show_message("<span class='notice'>* [line]</span>")
 			user.show_message("<b>----------</b>")
+			write_medical_record(user, H) // a blank sheet in the other hand (medical_records.dm)
 
 
 // Internal code for doctor_handbook

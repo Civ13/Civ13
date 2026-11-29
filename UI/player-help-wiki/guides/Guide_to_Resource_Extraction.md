@@ -147,6 +147,14 @@ than blasting ordinary rock; deep bands leave about two-thirds more.
 The bands are pockets: use ordinary rock or an open pocket to dig around
 one if you are only trying to reach the next cave level.
 
+At the **deepest cave level**, a reinforced quarry charge set on a clear,
+exposed dirt floor can loosen a fresh layer of rock beneath it when the blast
+opens no nearby wall. It leaves one quarry cluster of **20 plain stone** and
+no ore; it does not dig a shaft or change the floor. Mine the cluster out and
+clear the stone before blasting the same spot again. A built floor, structure,
+ladder, floodwater or an unfinished cluster stops a new one. New ore still has
+to come from untouched rock.
+
 In the dedicated **Tutorial** region, read **Quarry stone and process it** on
 the camp lesson board. A sample cluster, pickaxe, and crusher are in the yard
 past the camp's north door. It teaches collection and processing without
@@ -175,7 +183,7 @@ Use a **stone crusher** (Resource Processing) or **powered stamp mill** (Electri
 
 ## Petroleum wells
 
-Wooden oil wells remain renewable and must sit on an oil spring. Use a barrel on the well to load it; click a loaded well to remove the barrel, or an empty well to connect a nearby barrel. Extraction runs when the spring and contained barrel are valid. The well does not fill unrelated barrels on the ground. Unloading or destroying the well returns its barrel. Saving retains the barrel and petroleum; check the barrel connection after loading before collecting output.
+Wooden oil wells remain renewable and must sit on an oil spring. Use a barrel on the well to load it; click a loaded well to remove the barrel, or an empty well to connect a nearby barrel. Extraction runs when the spring and contained barrel are valid. The well does not fill unrelated barrels on the ground. Unloading or destroying the well returns its barrel. Saving retains the barrel and petroleum; check the barrel connection after loading before collecting output. A well pumps 20 units of petroleum every two minutes, which is enough to keep one refinery working, so it fills a wood barrel in about 25 minutes.
 
 On the continents, oil springs on land flow only on the **desert ground** (desert sand or dust) of **Africa**. Elsewhere on the continents they run dry for good, after the same two-week phase-in as the scarcer ores, and a well over a dry spring stops. Examine a spring to see whether it still flows. Lands across the sea keep their springs. Offshore rigs work on every continent.
 

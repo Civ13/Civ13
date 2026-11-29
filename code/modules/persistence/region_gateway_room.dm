@@ -1,7 +1,6 @@
 // The cartographer's room: the gateway's lobby scene. The lobby picture is the
 // room (icons/lobby/gateway_room.dmi, drawn by Fable from existing sprites).
-// Four things in it can be clicked: the wall painting of Gaia's volcano
-// opens like any player painting, the chart table opens the public World
+// Four things in it can be clicked: the wall painting opens a closer view, the chart table opens the public World
 // Overview, the desk opens the private Characters screen, and the door
 // continues to the player's land. The room panel offers the last three as
 // ordinary buttons. Nothing here claims, wakes or moves a character by
@@ -12,6 +11,8 @@
 
 /mob/new_player/var/tmp/list/gateway_room_spots = null // their clickable room objects
 /mob/new_player/var/tmp/obj/screen/gateway_room_glow/gateway_room_glow = null
+/mob/new_player/var/tmp/obj/screen/gateway_room_portrait/gateway_room_portrait = null
+/mob/new_player/var/tmp/list/gateway_room_portrait_data = null
 
 // A clickable part of the room. Its tiles are drawn by the lobby picture
 // underneath; the object itself only takes the mouse.
@@ -62,6 +63,38 @@
 	layer = 21.5
 	mouse_opacity = 0
 
+// Private art over the baked volcano tile; the click target and glow are
+// separate objects. Never change the shared lobby image.
+/obj/screen/gateway_room_portrait
+	name = ""
+	plane = HUD_PLANE
+	layer = 21.25
+	mouse_opacity = 0
+
+// Receives checked character-summary data, top row first. Use the exact same
+// picture frame as the volcano and preserve the portrait's saved palette.
+/proc/region_gateway_room_portrait_icon(list/art)
+	var/width = art[1]
+	var/height = art[2]
+	var/plain = painting_unpack(art[4], width * height)
+	if(!plain || !painting_max_index(plain))
+		return null
+	var/list/palette = splittext(art[3], ",")
+	var/icon/P = icon('icons/obj/paintings.dmi', "frame_wall")
+	P.Blend("#00000000", ICON_MULTIPLY)
+	for(var/y = height, y >= 1, y--)
+		var/i = (height - y) * width
+		var/x = 1
+		while(x <= width)
+			var/digit = copytext(plain, i + x, i + x + 1)
+			var/last = x
+			while(last < width && copytext(plain, i + last + 1, i + last + 2) == digit)
+				last++
+			P.DrawBox(palette[hex2num(digit) + 1], x, y, last, y)
+			x = last + 1
+	P.Blend(icon('icons/obj/paintings.dmi', "frame_wall"), ICON_OVERLAY)
+	return P
+
 /proc/region_gateway_room_here()
 	return region_gateway_here() && !!region_gateway_roster_address()
 
@@ -74,8 +107,18 @@
 	// The wide picture is the same room with three more tiles each side.
 	var/wide = (client.screen.Find(lobby_image_wide)) ? TRUE : FALSE
 	var/left = wide ? -10 : -7
+	var/frame_loc = region_gateway_room_rect(left, wide, 7, 13, 7, 13)
+	var/list/summary = region_gateway_active_summary(client)
+	var/list/art = summary?["portrait"]
+	var/icon/portrait_icon = islist(art) ? region_gateway_room_portrait_icon(art) : null
+	if(portrait_icon)
+		gateway_room_portrait_data = art
+		gateway_room_portrait = new
+		gateway_room_portrait.icon = portrait_icon
+		gateway_room_portrait.screen_loc = frame_loc
+		client.screen += gateway_room_portrait
 	gateway_room_spots = list(
-		new /obj/screen/gateway_room_spot(src, "painting", "painting of a volcano", "A small framed painting of the fire mountain of Gaia.", region_gateway_room_rect(left, wide, 7, 13, 7, 13)),
+		new /obj/screen/gateway_room_spot(src, "painting", portrait_icon ? "character portrait" : "painting of a volcano", portrait_icon ? "A framed portrait of your last-played character." : "A small framed painting of the fire mountain of Gaia.", frame_loc),
 		new /obj/screen/gateway_room_spot(src, "overview", "World Overview", "The chart table: the public map, region status and player counts.", region_gateway_room_rect(left, wide, 7, 9, 12, 11)),
 		new /obj/screen/gateway_room_spot(src, "characters", "Your Characters", "The desk: your own characters and where they are.", region_gateway_room_rect(left, wide, 1, 6, 3, 8)),
 		new /obj/screen/gateway_room_spot(src, "wake", "Wake up", "The door: continue as your character.", region_gateway_room_rect(left, wide, 6, 0, 8, 1)))
@@ -100,6 +143,12 @@
 			C.screen -= gateway_room_spots
 		if(gateway_room_glow)
 			C.screen -= gateway_room_glow
+		if(gateway_room_portrait)
+			C.screen -= gateway_room_portrait
+	if(gateway_room_portrait)
+		qdel(gateway_room_portrait)
+	gateway_room_portrait = null
+	gateway_room_portrait_data = null
 	QDEL_NULL_LIST(gateway_room_spots)
 	if(gateway_room_glow)
 		qdel(gateway_room_glow)
@@ -153,6 +202,10 @@
 // the usual forward handles waits and laid-up lands.
 /proc/region_gateway_room_wanted(client/C)
 	if(!C || IsGuestKey(C.key))
+		return TRUE
+	// A land sent its dead here: their character is gone, so they stop in the
+	// room and choose when to go on. Only a UI hint; the door still routes them.
+	if(C.gateway_stop_in_room)
 		return TRUE
 	var/account = accolade_client_ckey(C)
 	if(!account)
@@ -220,8 +273,13 @@
 
 /proc/region_gateway_room_show_painting(mob/new_player/lobby)
 	var/client/C = lobby?.client
-	if(!C || C.mob != lobby)
+	if(!C || C.mob != lobby || !region_gateway_room_here() || region_gateway_overview_session(C))
 		return FALSE
+	var/list/art = lobby.gateway_room_portrait_data
+	if(islist(art))
+		var/html = "<html><head><title>Character Portrait</title>[region_gateway_style()]<style>canvas{image-rendering:pixelated;max-width:100%;height:auto}</style></head><body><div class='gw'><h1>Character Portrait</h1><canvas id='portrait' aria-label='Your last-played character'></canvas></div><script>[painting_draw_script()]drawArt(document.getElementById('portrait'),[art[1]],[art[2]],'[art[3]]'.split(','),unpackArt('[art[4]]',[art[1] * art[2]]),10);</script></body></html>"
+		show_browse(C, html, "window=painting_view;size=380x410")
+		return TRUE
 	painting_show_full(lobby, region_gateway_room_painting())
 	return TRUE
 

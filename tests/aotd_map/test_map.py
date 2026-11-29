@@ -46,15 +46,15 @@ class ArtOfTheDealMapTests(unittest.TestCase):
             validate(self.source.replace('ambience = list(', 'forced_ambience = list(', 1))
 
     def test_native_crash_after_zero_summary_is_not_accepted(self):
-        log = 'DM compiler version 516.1688\nmap.dmb - 0 errors, 0 warnings\n'
-        self.assertTrue(accepted(log, 0, '516.1688', True))
+        log = 'DM compiler version 516.1689\nmap.dmb - 0 errors, 0 warnings\n'
+        self.assertTrue(accepted(log, 0, '516.1689', True))
         for code in (3221226356, 3221225477, -1073741819):
             with self.subTest(code=code):
-                self.assertFalse(accepted(log, code, '516.1688', True))
+                self.assertFalse(accepted(log, code, '516.1689', True))
 
     def test_missing_artifact_and_wrong_compiler_are_not_accepted(self):
-        log = 'DM compiler version 516.1688\nmap.dmb - 0 errors, 0 warnings\n'
-        self.assertFalse(accepted(log, 0, '516.1688', False))
+        log = 'DM compiler version 516.1689\nmap.dmb - 0 errors, 0 warnings\n'
+        self.assertFalse(accepted(log, 0, '516.1689', False))
         self.assertFalse(accepted(log, 0, '516.1681', True))
 
 

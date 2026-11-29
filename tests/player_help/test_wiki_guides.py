@@ -140,13 +140,13 @@ class WikiGuideTests(unittest.TestCase):
                 self.assertIn(expected, self.prompt(corpus, status, question))
 
     def test_current_revision_changed_topics_reach_injected_transport(self):
-        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '032611b5d2d794ce58a8ddb1526e8b240171d163')
+        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, 'f8e767176aedf1a3712d7a69d4d2276f7fc582e6')
         cases = {
-            'Chemistry': ('f7de86cde97b14e08137ad40eca3622511a870a06a63b9785cfa739ca691f31f',
+            'Chemistry': ('cd95416d5a06ff960c17e02abdd6291b67e1e163f05ed6f7a2b9932bfeaa9d92',
                           'chemistry reaction bench',
                           'The installed mixture stays inert, avoiding competing automatic reactions.',
                           'How do I use a laboratory reaction bench?'),
-            'Medical': ('0ca1bcba8c215012535717a1ef8ebde1aa120cd2873501200f715083f5c58f07',
+            'Medical': ('4618353f745da1fa6a511dc9219bdb8355bbf9e44cdb8e0f013ee2bdac3da229',
                         'medical severe illness treatment penicillin',
                         'Continuous appropriate treatment pauses deterioration and cures the illness after three minutes.',
                         'How do I treat severe illness?'),
