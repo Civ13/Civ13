@@ -154,6 +154,10 @@
 /proc/region_gateway_room_wanted(client/C)
 	if(!C || IsGuestKey(C.key))
 		return TRUE
+	// A land sent its dead here: their character is gone, so they stop in the
+	// room and choose when to go on. Only a UI hint; the door still routes them.
+	if(C.gateway_stop_in_room)
+		return TRUE
 	var/account = accolade_client_ckey(C)
 	if(!account)
 		return TRUE

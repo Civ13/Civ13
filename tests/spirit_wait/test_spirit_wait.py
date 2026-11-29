@@ -72,7 +72,10 @@ class SpiritWaitSource(unittest.TestCase):
             self.assertIn(cond, gate)
         send = body(TEXT, '/mob/proc/spirit_return_to_gateway()')
         self.assertIn('new /mob/new_player()', send)
-        self.assertIn('shard_group.send_player(C, gate, FALSE)', send)
+        self.assertIn('?gateway_room=1', send)
+        # the gateway stops them in its room instead of sending them straight back
+        self.assertIn('gateway_stop_in_room = options["gateway_room"] == "1"', read('code/modules/persistence/region_relay.dm'))
+        self.assertIn('if(C.gateway_stop_in_room)', body(read('code/modules/persistence/region_gateway_room.dm'), '/proc/region_gateway_room_wanted('))
         self.assertIn('if (spirit_return_to_gateway())', body(read('code/game/mob/mob.dm'), '/mob/verb/abandon_mob()'))
         # every binding is watched; only moving on or a lost body sends the player
         self.assertIn('spirit_watch(H.ckey, B)', body(TEXT, '/proc/spirit_bind('))

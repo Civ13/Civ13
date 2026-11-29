@@ -71,6 +71,7 @@
 
 /mob/new_player/var/tmp/gateway_forwarding = FALSE
 /client/var/tmp/gateway_character_lobby = FALSE // UI preference from the connection, not admission
+/client/var/tmp/gateway_stop_in_room = FALSE // UI preference: a land sent its dead here (spirit_wait.dm)
 /client/var/tmp/gateway_expected_slot = 0 // untrusted assertion; may only refuse a handoff
 
 // The public front door of a Persistence group, not a TDM waiting room.
