@@ -3381,6 +3381,33 @@ var/global/platform_probe_runtime_error = FALSE
 	qdel(M1)
 	platform_check("electric/mast_comes_down", down && !(M1 in train_catenary) && !(M1 in T.served) && !(M1 in C.connections) && !train_catenary_over(platform_turf(350, 6)))
 
+/proc/platform_steam_whistle_run()
+	var/turf/vent = platform_turf(286, 24)
+	var/obj/structure/trains/locomotive/coal/E = new(vent)
+	var/mob/living/human/platform_rider/driver = new(vent)
+	E.set_dir(EAST)
+	E.on = TRUE
+	E.pressure = 0
+	E.work_control("Sound the whistle", driver)
+	platform_check("stations/cold_whistle_no_steam", !(locate(/obj/effect/effect/train_whistle_steam) in vent))
+	E.pressure = 100
+	E.work_control("Sound the whistle", driver)
+	var/obj/effect/effect/train_whistle_steam/plume = locate() in vent
+	platform_check("stations/hot_whistle_vents_steam", plume && plume.dir == EAST && !plume.density && !plume.mouse_opacity && !plume.should_save)
+	var/quiet = isnull(E.sound_whistle(driver))
+	E.forceMove(platform_turf(287, 24))
+	var/obj/effect/effect/train_whistle_steam/elsewhere = locate() in E.loc
+	platform_check("stations/steam_stays_at_vent_and_cannot_be_spammed", quiet && plume && plume.loc == vent && !elsewhere)
+	// Run the real timer subsystem; the isolated fixture has no master loop.
+	var/deadline = world.time + 20
+	while (world.time < deadline)
+		sleep(world.tick_lag)
+		SStimer.state = SS_RUNNING
+		SStimer.fire()
+	platform_check("stations/steam_expires_and_whistle_can_sound_again", QDELETED(plume) && !(locate(/obj/effect/effect/train_whistle_steam) in vent) && !isnull(E.sound_whistle(driver)) && (locate(/obj/effect/effect/train_whistle_steam) in E.loc))
+	qdel(E)
+	qdel(driver)
+
 /proc/platform_stations_run()
 	for (var/ty in 2 to 25)
 		platform_track(290, ty, NORTH)
@@ -3418,7 +3445,7 @@ var/global/platform_probe_runtime_error = FALSE
 	stand = A.station_controls(A.cab_station(driver))
 	var/lit = A.headlamp && ("Put out the headlamp" in stand) && findtext(A.control_summary(), "Headlamp lit")
 	A.work_control("Put out the headlamp", driver)
-	platform_check("stations/whistle_bell_and_headlamp", has && silent && blown && lit && !A.headlamp)
+	platform_check("stations/whistle_bell_and_headlamp", has && silent && blown && lit && !A.headlamp && !(locate(/obj/effect/effect/train_whistle_steam) in A.loc))
 
 	// In the dark a train with no light ahead runs blind, at half speed.
 	var/was = time_of_day
@@ -4040,6 +4067,7 @@ var/global/platform_offset_watched = FALSE
 		platform_token_isolation()
 		platform_derail_run()
 		platform_stations_run()
+		platform_steam_whistle_run()
 		platform_big_warehouse_run()
 		platform_trackworks_run()
 		platform_turntable_run()

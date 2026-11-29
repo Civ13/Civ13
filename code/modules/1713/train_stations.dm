@@ -11,6 +11,7 @@
 //   car it is the tail lamp the guard's journal looks for.
 
 #define TRAIN_WHISTLE_RANGE 40
+#define TRAIN_WHISTLE_STEAM_TIME (1 SECOND)
 #define TRAIN_BELL_RANGE 12
 #define TRAIN_HEADLAMP_RANGE 5
 #define TRAIN_RUNNING_LIGHT 2
@@ -23,6 +24,7 @@ var/global/list/train_lamps = list()
 /obj/structure/trains/locomotive
 	var/headlamp = FALSE // lit from the driver's stand
 	var/tmp/running_blind = FALSE // in the dark with no light ahead
+	var/tmp/next_steam_whistle = 0
 
 /proc/train_is_dark()
 	return time_of_day == "Night" || time_of_day == "Dark Night"
@@ -87,6 +89,24 @@ var/global/list/train_lamps = list()
 /obj/structure/trains/locomotive/heavy_diesel/whistle_name()
 	return "horn"
 
+// The existing steam animation is drawn above the locomotive and stays on the
+// tile where it was vented, even if the locomotive rolls on.
+/obj/effect/effect/train_whistle_steam
+	name = "whistle steam"
+	anchored = TRUE
+	density = FALSE
+	should_save = FALSE
+	plane = ROOF_PLANE
+	layer = 9
+
+/obj/effect/effect/train_whistle_steam/New(loc, heading, px, py)
+	..()
+	dir = heading
+	pixel_x = px
+	pixel_y = py
+	flick("extinguish", src)
+	QDEL_IN(src, TRAIN_WHISTLE_STEAM_TIME)
+
 // Sounds the whistle. Returns how many people out of sight heard it, or null
 // when it made no sound.
 /obj/structure/trains/locomotive/proc/sound_whistle(mob/user)
@@ -96,6 +116,12 @@ var/global/list/train_lamps = list()
 		if (user)
 			to_chat(user, SPAN_WARNING(whistle_name() == "horn" ? "Start the engine first: the horn works off its air." : "There is no steam to blow the whistle with."))
 		return null
+	// Steam is a boiler effect, not a property of every locomotive signal.
+	if (istype(src, /obj/structure/trains/locomotive/coal))
+		if (world.time < next_steam_whistle)
+			return null
+		next_steam_whistle = world.time + TRAIN_WHISTLE_STEAM_TIME
+		new /obj/effect/effect/train_whistle_steam(loc, dir, step_x, step_y)
 	. = 0
 	var/horn = (whistle_name() == "horn")
 	playsound(loc, horn ? 'sound/effects/blowing_horn.ogg' : 'sound/effects/whistle.ogg', 100, FALSE, 10)
@@ -229,6 +255,7 @@ var/global/list/train_lamps = list()
 	to_chat(user, "By night: white swung across the body is stop, green held steady is right away, red is danger.")
 
 #undef TRAIN_WHISTLE_RANGE
+#undef TRAIN_WHISTLE_STEAM_TIME
 #undef TRAIN_BELL_RANGE
 #undef TRAIN_HEADLAMP_RANGE
 #undef TRAIN_RUNNING_LIGHT
