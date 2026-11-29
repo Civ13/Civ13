@@ -213,10 +213,13 @@
 
 // ---- panic bar ----------------------------------------------------------------------
 
+/obj/structure/simple_door/proc/user_on_panic_bar_side(mob/user)
+	return panic_bar_side && user && door_side_of(user) == panic_bar_side
+
 // From the panic bar's side, pushing the bar draws that side's bolt and opens
 // any lock. Returns TRUE when it released something.
 /obj/structure/simple_door/proc/door_panic_release(mob/user)
-	if (!panic_bar_side || state || !user || door_side_of(user) != panic_bar_side)
+	if (state || !user_on_panic_bar_side(user))
 		return FALSE
 	. = FALSE
 	if (door_bolt_side == panic_bar_side && door_bolt_shot)
@@ -263,7 +266,7 @@
 	user.visible_message(SPAN_NOTICE("[user] starts taking the panic bar off \the [src]."), SPAN_NOTICE("You start taking the panic bar off."))
 	if (!do_after(user, 40, src))
 		return TRUE
-	if (QDELETED(src) || !panic_bar_side || user.get_active_hand() != W || door_side_of(user) != panic_bar_side)
+	if (QDELETED(src) || !user_on_panic_bar_side(user) || user.get_active_hand() != W)
 		return TRUE
 	panic_bar_side = 0
 	user.put_in_hands(new /obj/item/panic_bar(get_turf(user)))
@@ -286,7 +289,7 @@
 			to_chat(user, SPAN_WARNING("Only a fire door takes fire seals."))
 			return TRUE
 		return F.replace_fire_seals(W, user)
-	if (panic_bar_side && user.a_intent != I_HARM && is_tool(W, TOOL_SCREWDRIVER) && door_side_of(user) == panic_bar_side)
+	if (user && user.a_intent != I_HARM && is_tool(W, TOOL_SCREWDRIVER) && user_on_panic_bar_side(user))
 		return remove_panic_bar(W, user)
 	return FALSE
 
