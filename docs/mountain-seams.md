@@ -71,8 +71,8 @@ come from position; stocks and busy flags live in global tables keyed by
 - Era upgrades: a timbered shaft head on a seam (more loads), a windlass
   (faster loads), a pump (faster regrowth); rockwall cores as deep seams for
   diamonds and uranium.
-- [multi-depth-mining.md](multi-depth-mining.md): a seam becomes the shaft head
-  of a deep mine column; districts carry over.
+- [multi-depth-mining.md](multi-depth-mining.md): a shaft sunk on seam ground
+  opens a deep mine, its own small region with four floors below the surface.
 - A measured lower level for the Americas would bring both a seabed for diving
   and deep mining.
 - Proper seam art (Fable).
