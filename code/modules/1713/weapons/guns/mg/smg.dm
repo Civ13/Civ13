@@ -459,9 +459,9 @@
 /obj/item/weapon/gun/projectile/submachinegun/tommy
 	name = "Thompson M1928"
 	desc = "An American submachinegun, chambered in .45 ACP."
-	icon_state = "tommygun"
+	icon_state = "thompson"
 	item_state = "thompson"
-	base_icon = "tommygun"
+	base_icon = "thompson"
 	weight = 3.6
 	caliber = "a45acp"
 	fire_sound = 'sound/weapons/guns/fire/Thompson.ogg'
