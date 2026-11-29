@@ -585,7 +585,8 @@ SUITES = {
         'tests/bodybag/', 'code/game/objects/items/bodybag.dm', 'tests/save_movement/source_adapter.py')},
     'card_dealing': {'files': ('tests/card_dealing/test_prompt.py',),
         'paths': ('tests/card_dealing/',), 'shared_paths': (
-            'code/game/objects/items/cards.dm', 'tests/save_movement/source_adapter.py')},
+            'code/game/objects/items/cards.dm', 'code/game/objects/items/tarot.dm',
+            'tests/save_movement/source_adapter.py')},
     'stamp_icons': {'files': ('tests/stamp_icons/test_berlin.py',),
         'paths': ('tests/stamp_icons/',), 'shared_paths': (
             'code/game/objects/items/stamp.dm', 'icons/obj/bureaucracy.dmi')},
