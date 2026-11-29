@@ -177,7 +177,8 @@
 	blend_mode = LIGHTING_COMPOSITION_V2 ? BLEND_OVERLAY : BLEND_MULTIPLY
 	#endif
 	var/current_color = color
-	var/list/L = current_color ? copylist(current_color) : list()
+	var/list/current_matrix = islist(current_color) ? current_color : null
+	var/list/L = current_matrix ? current_matrix.Copy() : list()
 	#ifdef OPENDREAM
 	if (!current_color)
 		L = LIGHTING_BASE_MATRIX
@@ -229,11 +230,10 @@
 	var/new_luminosity = light_lit || (client_tint && daylight_reveals_turfs())
 
 	// Check against last values for early return (the committed matrix in color)
-	var/list/last_color = color_committed ? current_color : null
-	if (last_color && islist(last_color) && last_luminosity == new_luminosity && matrix_len == last_color.len)
+	if (color_committed && current_matrix && last_luminosity == new_luminosity && matrix_len == current_matrix.len)
 		var/identical = TRUE
 		for (var/i in 1 to matrix_len)
-			if (L[i] != last_color[i])
+			if (L[i] != current_matrix[i])
 				identical = FALSE
 				break
 		if (identical)
