@@ -64,6 +64,8 @@ REVIEWED = {
     'ils_slip_at': 'declared var/tmp on aircraft (aircraft_ils.dm), so never saved',
     'powered_until': 'declared var/tmp on ILS stations (aircraft_ils.dm), so never saved',
     'paired_checked_at': 'declared var/tmp on ILS localizers (aircraft_ils.dm), so never saved',
+    'cab_read_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
+    'cab_poked_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].
