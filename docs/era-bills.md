@@ -16,8 +16,10 @@ provinces, jungle-only rubber), never because a rule forces it.
   membership or knowledge check applies to delivering.
 - Deliveries travel with the book. Copying or printing never copies them, and a
   destroyed book loses them.
-- A capstone without a demonstration (Powered Flight, Mechanized Warfare) takes
-  its bill in place of its old bench prototype (small fuel tank, tank casing).
+- Powered Flight and Mechanized Warfare need their bill and a trial (a flight
+  that lands intact, a supply convoy; see [the industrial bridge](1903-to-1943-industrial-bridge.md)),
+  not their old bench prototype (small fuel tank, tank casing). A capstone with
+  no demonstration would take its bill in place of the prototype; none is left.
 - Writing a lost capstone again from memory (era_loss.dm) needs no bill.
 
 | Subject | Bill |

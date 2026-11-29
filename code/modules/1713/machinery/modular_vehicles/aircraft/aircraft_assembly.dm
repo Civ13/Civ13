@@ -124,6 +124,10 @@
 		if (F.mwheel)
 			N.mwheel = F.mwheel
 			F.mwheel = null
+		// An experimental section's piece is experimental too (demonstrations.dm).
+		if (F.experimental_node)
+			N.make_experimental(F.experimental_node)
+			N.experimental_expires = F.experimental_expires
 		F.broken = TRUE
 		qdel(F)
 
@@ -160,6 +164,8 @@
 	if (twin)
 		maxpower = max(maxpower, aircraft_twin_wing_load(sections_long))
 	finish_airframe_parts()
+	// Experimental parts make the whole plane experimental (demonstrations.dm).
+	absorb_experimental_parts()
 	for (var/obj/O in components)
 		O.update_icon()
 
