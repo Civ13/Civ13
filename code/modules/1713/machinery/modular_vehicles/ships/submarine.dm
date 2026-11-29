@@ -802,7 +802,20 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 /obj/structure/car_workshop/submarine_pen
 	name = "submarine pen"
 	desc = "A covered slipway and riveting press. Feed it steel, glass and cable. It launches a submarine into the clear square of deep sea northeast of the press: 5x5 for a Scout, 7x7 for an Explorer. The boat leaves with an empty diesel tank."
-	icon_state = "workbench"
+	icon = 'icons/obj/submarine_pen.dmi' // tests/sprites/create_submarine_pen.py
+	icon_state = "submarine_pen"
+
+// The press works while a boat is being launched.
+/obj/structure/car_workshop/submarine_pen/wait_for_assembly(mob/living/human/H)
+	icon_state = "submarine_pen_on"
+	. = ..()
+	icon_state = "submarine_pen"
+
+// A pen saved before it had its own art comes back with it.
+/obj/structure/car_workshop/submarine_pen/after_load()
+	..()
+	icon = initial(icon)
+	icon_state = initial(icon_state)
 
 /obj/structure/car_workshop/submarine_pen/models()
 	return list("Scout submarine" = /obj/structure/vehicleparts/axis/ship/submarine, "Explorer submarine" = /obj/structure/vehicleparts/axis/ship/submarine/explorer)
