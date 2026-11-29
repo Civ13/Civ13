@@ -140,7 +140,9 @@ works.
 | A centrifuge blood test | names the poison and how much | Pharmacology (1903) |
 | A centrifuge stomach test | names a swallowed poison not yet absorbed | Pharmacology (1903) |
 | A medical analyzer | names the poisons and doses at the bedside | Emergency Medicine (2013) |
-| Dimercaprol | draws out mercury | Modern Medicine (1969) |
+| Dimercaprol | draws out mercury and arsenic | Modern Medicine (1969) |
+| Sodium thiosulfate | binds cyanide | Modern Medicine (1969) |
+| Naloxone | reverses an opioid overdose | Emergency Medicine (2013) |
 
 #### Radiation sickness
 

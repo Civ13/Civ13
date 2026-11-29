@@ -43,6 +43,12 @@ Once your society knows Emergency Medicine, a **medical analyzer** (3 electronic
 
 Once your society knows Modern Medicine, a **patient monitor** (4 electronics) keeps watch over a patient in bed. Set it beside a bed, medical bed or operating table and click it to switch it on: examine it to read the patient's heartbeat and breathing, and its screen flashes an alarm the moment their heart stops.
 
+Once a test names the poison, some poisons have their own antidote:
+
+- **Arsenic** and mercury: dimercaprol (Modern Medicine age; glycerol, bromine and sodium sulfide) binds them in the blood.
+- **Cyanide**: sodium thiosulfate (Modern Medicine age; mix sodium sulfide, sulfur and water) binds it in the blood and stomach and eases the choking.
+- **Opioid overdose**: naloxone (from 2013; mix morphine, acetone and sulphuric acid) pushes opioids out of the body and brings back the breathing. Anyone dependent on opioids goes straight into withdrawal.
+
 ## First-Aid
 
 - The first thing you need to do is drag them (quickly hold CTRL then
