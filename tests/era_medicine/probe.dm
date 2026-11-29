@@ -47,6 +47,7 @@ var/medicine_runtime_error = FALSE
 		medicine_stomach_sample_checks()
 		medicine_emergency_checks()
 		medicine_antibiotic_checks()
+		medicine_analyzer_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -285,3 +286,16 @@ var/medicine_runtime_error = FALSE
 	B.reagents.add_reagent("ammonia", 5)
 	medicine_check(!B.reagents.has_reagent("prontosil"), "prontosil does not form in a loose beaker")
 	qdel(B)
+
+/proc/medicine_analyzer_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(24, 10, 1))
+	if (!P.ingested)
+		P.ingested = new /datum/reagents(100, P)
+	P.ingested.add_reagent("amatoxin", 3)
+	P.disease = TRUE
+	P.disease_type = "plague"
+	var/text = medical_analyzer_report(P)
+	medicine_check(findtext(text, "Amatoxin: 3 units in the stomach") && findtext(text, "Illness confirmed: Plague"), "the analyzer names the poison, its dose and the illness ([text])")
+	P.disease = FALSE
+	P.disease_type = null
+	qdel(P)

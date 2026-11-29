@@ -304,6 +304,17 @@ class Phase5b(unittest.TestCase):
         self.assertEqual(MATRIX["remedies"]["sulfa"]["node"], "pharmacology")
 
 
+class Phase6a(unittest.TestCase):
+    def test_medical_analyzer(self):
+        diag = read("code/modules/medicine/diagnostics.dm")
+        attack = block(diag, "/obj/item/weapon/medical_analyzer/attack(")
+        self.assertIn("I_HELP", attack)
+        self.assertIn("medical_analyzer_report(M)", attack)
+        self.assertIn('"/obj/item/weapon/medical_analyzer" = "emergency_medicine"', read("code/modules/research_tree/research_node.dm"))
+        self.assertIn(",/obj/item/weapon/medical_analyzer,", read("config/crafting/material_recipes_global.txt"))
+        self.assertEqual(MATRIX["remedies"]["medical_analyzer"]["node"], "emergency_medicine")
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
