@@ -119,7 +119,7 @@
 /proc/region_gateway_overview_html(client/C)
 	var/character_land = region_gateway_overview_continent(region_gateway_active_summary(C))
 	var/focus = character_land ? character_land : "gaia"
-	var/list/lines = list("<html><head><title>World Overview</title>[region_gateway_style()][region_gateway_overview_style()]</head><body><div class='gw'>[region_gateway_tabs(C, TRUE)]<div class='gw-eyebrow'>Public &middot; no characters shown</div><h1>World Overview</h1><p class='gw-lede'>The public lands and oceans, with north at the top. The chart shows where they lie, not how far apart they are.</p>")
+	var/list/lines = list("<html><head><title>World Overview</title>[region_gateway_style()][region_gateway_overview_style()]</head><body><div class='gw'>[region_gateway_tabs(C, TRUE)]<div class='gw-eyebrow'>Public &middot; [character_land ? "only your own last continent is marked" : "no characters shown"]</div><h1>World Overview</h1><p class='gw-lede'>The public lands and oceans, with north at the top. The chart shows where they lie, not how far apart they are.</p>")
 	var/list/markers = list()
 	var/list/rows = list()
 	var/count = 0
