@@ -138,7 +138,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	if (M.client)
 		view_size = M.client.view
 		for (var/atom/movable/O in M.client.screen)
-			if (istype(O, /obj/screen/plane_master) || !O.screen_loc || O.invisibility > M.see_invisible)
+			if (istype(O, /obj/screen/plane_master) || istype(O, /obj/screen/void_backdrop) || !O.screen_loc || O.invisibility > M.see_invisible)
 				continue
 			if (screen.len >= AGENT_VIEW_MAX_SCREEN)
 				break

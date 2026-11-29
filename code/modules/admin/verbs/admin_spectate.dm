@@ -352,6 +352,8 @@ var/global/list/datum/admin_player_view/admin_player_views = list()
 			var/atom/P = ghost.hud_used.plane_masters[key]
 			if (P && !QDELETED(P))
 				screen |= P
+		if (ghost.hud_used.void_backdrop && !QDELETED(ghost.hud_used.void_backdrop))
+			screen |= ghost.hud_used.void_backdrop
 	for (var/I in own_images)
 		if (I)
 			images |= I

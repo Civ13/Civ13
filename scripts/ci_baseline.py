@@ -3429,6 +3429,12 @@ SUITES = {
         'code/game/objects/items/clothing/glasses/glasses.dm',
         'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
         'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
+    # Black sheet under the map so undrawn pixels past the edge never smear.
+    'void_backdrop': {'files': ('tests/void_backdrop/test_void_backdrop.py',),
+        'paths': ('tests/void_backdrop/', 'code/_onclick/hud/void_backdrop.dm'), 'shared_paths': (
+        'code/__defines/_planes+layers.dm', 'code/_onclick/hud/hud.dm', 'code/game/mob/living/living_hud.dm',
+        'code/modules/admin/verbs/admin_spectate.dm', 'code/game/mob/living/carbon/human/human.dm',
+        'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

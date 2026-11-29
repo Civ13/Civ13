@@ -42,6 +42,8 @@
 				// The constructor and sight updates own backdrop policy. In
 				// particular, the root scene leases the raw game plane's filters.
 				src.client.screen |= PM
+			if(hud_used.void_backdrop)
+				client.screen |= hud_used.void_backdrop
 			client.screen |= hud_used.vehicle_hud
 			client.screen |= hud_used.wizard_hud
 //For HUD checking needs
