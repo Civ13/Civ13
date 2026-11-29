@@ -339,14 +339,17 @@ var/global/list/charcoal_unabsorbed_toxins = list("cholera", "typhus", "plague",
 /datum/reagent/saline_glucose/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	M.add_chemical_effect(CE_BLOODRESTORE, 4 * removed)
 	if (istype(M))
+		// A drip rehydrates a patient too weak or senseless to drink.
+		M.water = min(M.max_water, M.water + removed * 10)
 		M.receive_supportive_care()
 
 // Drunk, it is oral rehydration: it quenches thirst and holds up a cholera
 // patient as a drip does. Salt, sugar and water are early-epoch supplies.
+// With the half dose ..() passes to the blood, a drunk unit gives 15 water.
 /datum/reagent/saline_glucose/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
 	..()
 	if (istype(M))
-		M.water = min(M.max_water, M.water + removed * 15)
+		M.water = min(M.max_water, M.water + removed * 10)
 		M.receive_supportive_care()
 
 /datum/reagent/prontosil

@@ -6,6 +6,8 @@
 //   hands or gloves (spread_germs_to_organ(), surgery.dm).
 // - Bedside thermometer: a filled thermometer used on a person on help
 //   intent reads their body temperature, so fever and chill show plainly.
+// - Pulse check: the doctor's handbook feels a living patient's pulse and
+//   says what a slow, racing or thready pulse points to.
 
 #define CLEAN_SURGERY_GERMS 0.25
 
@@ -39,6 +41,22 @@
 	else
 		feel = "normal"
 	return "[H]'s temperature is [celsius] degrees: [feel]."
+
+/proc/handbook_pulse_line(mob/living/human/H)
+	var/pulse = H.pulse()
+	var/reading = pulse == PULSE_THREADY ? null : H.get_pulse(FALSE)
+	switch (pulse)
+		if (PULSE_NONE)
+			return "No pulse: give CPR at once."
+		if (PULSE_SLOW)
+			return "Pulse [reading], slow: deep sleep, cold or a sedative."
+		if (PULSE_FAST)
+			return "Pulse [reading], fast: pain, fever, fright or a stimulant."
+		if (PULSE_2FAST)
+			return "Pulse [reading], racing: heavy blood loss, poison or a strong stimulant."
+		if (PULSE_THREADY)
+			return "Pulse thready, weak and very fast: near death from blood loss or shock."
+	return "Pulse [reading], steady."
 
 /obj/item/weapon/thermometer/attack(mob/living/M, mob/living/user)
 	if (user.a_intent != I_HELP || !ishuman(M))
