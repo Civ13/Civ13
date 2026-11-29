@@ -5,14 +5,13 @@ using System.Windows.Forms;
 
 namespace Civ13.Launcher.Gui;
 
-// Player help tab: per-region status for the host service's shared "Ask for help" worker. Stop asks
-// the worker to drain the chosen region queues and keep them stopped until Start.
-// Closing the launcher leaves the host service and its help worker running.
+// Player help tab: status and controls for the group's one "Ask for help" service, which answers in
+// every region. Stop asks it to finish the answers in progress and stay stopped until Start.
+// Closing the launcher leaves the host service and its help service running.
 internal sealed partial class LauncherWindow {
     private StatusLine? helpState;
     private TextBox? helpLog;
-    private ComboBox? helpLogChoice;
-    private Button? helpStart, helpStop, helpRegionStart, helpRegionStop;
+    private Button? helpStart, helpStop, helpRestart;
     private HelpStatus? helpStatus;
     private bool helpBusy;
 
@@ -26,32 +25,24 @@ internal sealed partial class LauncherWindow {
         helpState.Set(Tone.Idle, Glyph.Arc, "Checking", "");
         layout.Controls.Add(helpState);
         var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
-        helpStart = new Button { Text = "Start all", AutoSize = true, Enabled = false, Margin = new Padding(0, 6, 0, 6) };
+        helpStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 6, 0, 6) };
         helpStart.Click += async (_, _) => await RunHelp(control, "help-start");
-        helpStop = new Button { Text = "Stop all", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
+        helpStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
         helpStop.Click += async (_, _) => {
-            if (MessageBox.Show(this, "Stop player help? Players are told help is unavailable until it is started again.", "Civ13 Launcher",
+            if (MessageBox.Show(this, "Stop player help? Players in every region are told help is unavailable until it is started again.", "Civ13 Launcher",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK) await RunHelp(control, "help-stop");
+        };
+        helpRestart = new Button { Text = "Restart", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
+        helpRestart.Click += async (_, _) => {
+            if (MessageBox.Show(this, "Restart player help? Answers in progress finish first; players get a busy reply for a moment.", "Civ13 Launcher",
+                    MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK) await RunHelp(control, "help-restart");
         };
         buttons.Controls.Add(helpStart);
         buttons.Controls.Add(helpStop);
-        // One region: the list holds every region of the group; its log is shown below.
-        buttons.Controls.Add(new Label { Text = "Region:", AutoSize = true, Margin = new Padding(16, 11, 0, 6) });
-        helpLogChoice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = new Padding(6, 8, 0, 6) };
-        helpLogChoice.SelectedIndexChanged += (_, _) => { RefreshHelpLog(true); UpdateHelpButtons(); };
-        buttons.Controls.Add(helpLogChoice);
-        helpRegionStart = new Button { Text = "Start region", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
-        helpRegionStart.Click += async (_, _) => { if (helpLogChoice.SelectedItem is string id) await RunHelp(control, "help-start", id); };
-        helpRegionStop = new Button { Text = "Stop region", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
-        helpRegionStop.Click += async (_, _) => {
-            if (helpLogChoice.SelectedItem is string id && MessageBox.Show(this, $"Stop player help in {id}? Its players are told help is unavailable until it is started again.",
-                    "Civ13 Launcher", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK) await RunHelp(control, "help-stop", id);
-        };
-        buttons.Controls.Add(helpRegionStart);
-        buttons.Controls.Add(helpRegionStop);
+        buttons.Controls.Add(helpRestart);
         var folder = new LinkLabel { Text = "Open log folder", AutoSize = true, Margin = new Padding(12, 11, 0, 6) };
         folder.LinkClicked += (_, _) => {
-            if (helpStatus?.Regions.FirstOrDefault()?.Log is { } log && Path.GetDirectoryName(log) is { } dir && Directory.Exists(dir))
+            if (helpStatus?.Service?.Log is { } log && Path.GetDirectoryName(log) is { } dir && Directory.Exists(dir))
                 Open(new ProcessStartInfo(dir) { UseShellExecute = true }, "the player help log folder");
         };
         buttons.Controls.Add(folder);
@@ -76,27 +67,18 @@ internal sealed partial class LauncherWindow {
             var (exit, output) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.GroupStep(control, "help-status")));
             status = LocalHelp.ParseStatus(exit, output);
         } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
-            status = new HelpStatus(false, false, false, [], e.Message);
+            status = new HelpStatus(false, false, false, null, e.Message);
         }
         helpStatus = status;
         if (!helpBusy) {
-            var running = status.Regions.Count(region => region.Running);
             var (tone, glyph, pill) = !status.Ok ? (Tone.Bad, Glyph.Alert, "Unavailable")
                 : !status.Configured ? (Tone.Idle, Glyph.Dash, "Not set up")
-                : status.Regions.Any(region => region.Stale) ? (Tone.Bad, Glyph.Alert, "Not answering")
-                : running == 0 ? (Tone.Idle, Glyph.Ring, "Stopped")
-                : running < status.Regions.Count ? (Tone.Busy, Glyph.Dot, $"Running in {running} of {status.Regions.Count}")
-                : (Tone.Good, Glyph.Dot, "Running");
+                : status.Stopped ? status.Running ? (Tone.Busy, Glyph.Arc, "Stopping") : (Tone.Idle, Glyph.Ring, "Stopped")
+                : status.Service is { Starting: true, Running: true } ? (Tone.Busy, Glyph.Arc, "Starting")
+                : status.Service is { Stale: true } ? (Tone.Bad, Glyph.Alert, "Not answering")
+                : status.Running ? (Tone.Good, Glyph.Dot, "Running")
+                : (Tone.Bad, Glyph.Alert, "Not running");
             helpState.Set(tone, glyph, pill, status.Describe());
-        }
-        if (helpLogChoice != null) {
-            var names = status.Regions.Select(region => region.Id).ToArray();
-            if (!names.SequenceEqual(helpLogChoice.Items.Cast<string>())) {
-                var keep = helpLogChoice.SelectedItem as string;
-                helpLogChoice.Items.Clear();
-                helpLogChoice.Items.AddRange(names);
-                if (names.Length > 0) helpLogChoice.SelectedIndex = Math.Max(0, Array.IndexOf(names, keep));
-            }
         }
         UpdateHelpButtons();
     }
@@ -104,16 +86,14 @@ internal sealed partial class LauncherWindow {
     private void UpdateHelpButtons() {
         var status = helpStatus;
         var usable = !helpBusy && status is { Ok: true, Configured: true };
-        if (helpStart != null) helpStart.Enabled = usable && (status!.Stopped || status.Regions.Any(region => !region.Running));
-        if (helpStop != null) helpStop.Enabled = usable && (!status!.Stopped || status.AnyRunning);
-        var chosen = usable && helpLogChoice?.SelectedItem is string id ? status!.Regions.FirstOrDefault(region => region.Id == id) : null;
-        if (helpRegionStart != null) helpRegionStart.Enabled = chosen != null && (!chosen.Running || chosen.Wanted == false);
-        if (helpRegionStop != null) helpRegionStop.Enabled = chosen != null && (chosen.Running || chosen.Wanted != false);
+        if (helpStart != null) helpStart.Enabled = usable && (status!.Stopped || !status.Running);
+        if (helpStop != null) helpStop.Enabled = usable && (!status!.Stopped || status.Running);
+        if (helpRestart != null) helpRestart.Enabled = usable && status!.Running && !status.Stopped;
     }
 
     private void RefreshHelpLog(bool force) {
-        if (helpLog == null || helpLogChoice?.SelectedItem is not string id || helpStatus == null) return;
-        var path = helpStatus.Regions.FirstOrDefault(region => region.Id == id)?.Log;
+        if (helpLog == null || helpStatus == null) return;
+        var path = helpStatus.Service?.Log;
         string text;
         try { text = path == null ? "" : LocalBot.Tail(path); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { text = "Could not read the log: " + e.Message; }
@@ -123,16 +103,15 @@ internal sealed partial class LauncherWindow {
         if (atEnd) { helpLog.SelectionStart = helpLog.TextLength; helpLog.ScrollToCaret(); }
     }
 
-    // region: one region id, or null for every region of the group.
-    private async Task RunHelp(HostControl control, string action, string? region = null) {
+    private async Task RunHelp(HostControl control, string action) {
         if (helpBusy || helpState == null) return;
         helpBusy = true;
         UpdateHelpButtons();
-        var which = region == null ? "" : " in " + region;
-        helpState.Set(Tone.Busy, Glyph.Arc, "Working", action == "help-stop" ? $"Stopping player help{which} (waits for answers in progress)..." : $"Starting player help{which}...");
+        helpState.Set(Tone.Busy, Glyph.Arc, "Working", action == "help-stop" ? "Stopping player help (waits for answers in progress)..."
+            : action == "help-restart" ? "Restarting player help (waits for answers in progress)..." : "Starting player help...");
         string line;
         try {
-            var (exit, output) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.GroupStep(control, action, region)));
+            var (exit, output) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.GroupStep(control, action)));
             line = LocalHelp.DescribeAction(action, exit, output);
         } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) { line = "Player help: " + e.Message; }
         Console.WriteLine(line);

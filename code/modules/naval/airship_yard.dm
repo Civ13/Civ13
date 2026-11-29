@@ -19,7 +19,7 @@
 /obj/structure/car_workshop/airship_yard
 	name = "airship yard"
 	desc = "A rigging shed and slipway for crewed airships. Feed it wood, aluminium, steel, cloth, plastic and sausage casings, then use an airship sheet on it: it lays her deck on the clear, level ground to the northeast and commissions her."
-	icon_state = "workbench"
+	icon_state = "airship_yard"
 	piece_projects = FALSE
 
 /obj/structure/car_workshop/airship_yard/models()

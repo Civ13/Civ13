@@ -1823,6 +1823,18 @@ class ShardGroupTests(unittest.TestCase):
                          json.loads(target.read_text()), 'the gate and everything else stay')
         self.assertFalse(shard_group.refresh_shard_region({'mainland': 'gaia', 'start_region': 'gaia'}, path))
 
+    def test_config_apply_turns_mines_on_in_shard_region(self):
+        # Turning the group option `mines` on while the regions run: config-apply writes it
+        # into each shard_region.json, which a world reads at its next start.
+        path = self.base / 'region'
+        (path / 'config').mkdir(parents=True)
+        target = path / 'config' / 'shard_region.json'
+        target.write_text(json.dumps({'region': 'gaia', 'mainland': 'gaia', 'start_region': 'gaia', 'mines': False}))
+        group = {'mainland': 'gaia', 'start_region': 'gaia', 'mines': True}
+        self.assertTrue(shard_group.refresh_shard_region(group, path))
+        self.assertIs(True, json.loads(target.read_text())['mines'])
+        self.assertFalse(shard_group.refresh_shard_region(group, path))
+
     def test_config_migrate_turns_a_whole_overlay_config_into_overrides(self):
         import subprocess
         repo = self.base / 'repo'
@@ -2015,9 +2027,11 @@ class PlayerHelpTests(unittest.TestCase):
         return lock
 
     def test_config_validation(self):
-        self.assertEqual(['gaia', 'deep'], self.load()['player_help']['regions'])
-        for bad in ({'regions': ['gaia']}, {'config': ''}, {'config': 'x', 'regions': ['moon']},
-                    {'config': 'x', 'regions': ['gaia', 'gaia']}, {'config': 'x', 'regions': []}, 'help.json'):
+        self.assertNotIn('regions', self.load()['player_help'])
+        # An older "regions" list is dropped: every region gets help now.
+        self.group['player_help']['regions'] = ['gaia']
+        self.assertNotIn('regions', self.load()['player_help'])
+        for bad in ({'regions': ['gaia']}, {'config': ''}, 'help.json'):
             self.group['player_help'] = bad
             with self.assertRaisesRegex(ValueError, 'player_help'):
                 self.load()
@@ -2050,8 +2064,8 @@ class PlayerHelpTests(unittest.TestCase):
         lock = self.shared_lock(group, 7001)
         self.lock('gaia', 7001)
         self.assertEqual({}, shard_group.supervise(group, start))
-        status = shard_group.help_status(group)
-        self.assertEqual(str(log), status['regions']['gaia']['log'])
+        status = shard_group.help_status(group)['service']
+        self.assertEqual((True, 7001, str(log), 2), (status['running'], status['pid'], status['log'], status['regions']))
         self.assertEqual(1, len(workers))
         self.alive.remove(7001)
         self.assertEqual({'player_help': ['gaia', 'deep']}, shard_group.supervise(group, start))
@@ -2073,32 +2087,42 @@ class PlayerHelpTests(unittest.TestCase):
         self.assertEqual(['deep'], started['player_help'])
         self.assertEqual('99', (old / 'pid').read_text())
 
-    def test_stop_one_shared_region_never_kills_worker_or_removes_other_lock(self):
+    def test_restart_waits_for_the_shared_service_then_starts_it_again(self):
+        group = self.load()
+        self.alive.add(100)
+        host_lock = self.shared_lock(group, 100)
+        gaia = self.lock('gaia', 100)
+        (shard_group.help_dir(group) / 'gaia.off').write_text('stopped on request\n')
+        def sleep(seconds):
+            for lock in (gaia, host_lock):
+                if lock.exists():
+                    (lock / 'pid').unlink()
+                    lock.rmdir()
+        no_kill = mock.Mock(side_effect=AssertionError('must not kill the shared process'))
+        started = []
+        def start(argv, cwd, log):
+            started.append(argv)
+            self.alive.add(200)
+            return 200
+        result = shard_group.help_restart(group, start,
+                                          timeout=5, sleep=sleep, clock=lambda: 0.0, kill=no_kill)
+        self.assertEqual({'stopped': ['gaia'], 'forced': [], 'restarted': True, 'started': ['gaia', 'deep'], 'errors': {}}, result)
+        self.assertEqual(1, len(started))
+        self.assertFalse((shard_group.help_dir(group) / 'gaia.off').exists(), 'older per-region markers are cleared')
+        status = shard_group.help_status(group)
+        self.assertFalse(status['stopped'])
+        self.assertEqual((True, 200, True), (status['service']['running'], status['service']['pid'], status['service']['starting']))
+
+    def test_restart_that_is_still_draining_stays_stopped(self):
         group = self.load()
         self.alive.add(100)
         self.shared_lock(group, 100)
-        gaia, deep = self.lock('gaia', 100), self.lock('deep', 100)
-        no_kill = mock.Mock(side_effect=AssertionError('must not kill the shared process'))
-        result = shard_group.help_stop(group, timeout=0, region_id='gaia', kill=no_kill)
-        self.assertEqual([], result['stopped'])
-        self.assertIn('still draining', result['not_ended']['gaia'])
-        self.assertTrue(gaia.exists())
-        clock = [0]
-        def sleep(seconds):
-            clock[0] += seconds
-            (gaia / 'pid').unlink()
-            gaia.rmdir()
-        self.assertEqual({'stopped': ['gaia'], 'forced': []},
-                         shard_group.help_stop(group, timeout=5, region_id='gaia', kill=no_kill,
-                                               sleep=sleep, clock=lambda: clock[0]))
-        self.assertTrue(deep.exists())
-        status = shard_group.help_status(group)['regions']
-        self.assertFalse(status['gaia']['wanted'])
-        self.assertTrue(status['deep']['running'])
-        self.assertEqual({'started': [], 'errors': {}},
-                         shard_group.help_start(group, no_kill, region_id='gaia'))
-        self.assertTrue(shard_group.help_status(group)['regions']['gaia']['wanted'])
-        no_kill.assert_not_called()
+        self.lock('gaia', 100)
+        no_start = mock.Mock(side_effect=AssertionError('must not start while the old service drains'))
+        result = shard_group.help_restart(group, no_start, timeout=0, sleep=lambda s: None, clock=lambda: 0.0)
+        self.assertFalse(result['restarted'])
+        self.assertIn('finishing an answer', result['not_ended']['gaia'])
+        self.assertTrue(shard_group.help_status(group)['stopped'])
 
     def test_stop_all_waits_for_shared_host_before_allowing_a_clean_restart(self):
         group = self.load()
@@ -2136,78 +2160,90 @@ class PlayerHelpTests(unittest.TestCase):
         self.assertFalse(shard_group.help_pid(group, 'deep'), 'a stopped legacy owner no longer appears live')
         status = shard_group.help_status(group)
         self.assertTrue(status['stopped'])
-        self.assertFalse(status['regions']['gaia']['running'])
+        self.assertEqual((False, None), (status['service']['running'], status['regions']['gaia']['pid']))
         started = []
         self.assertEqual({}, shard_group.supervise(group, lambda argv, cwd, log: started.append(argv) or 1))
         self.assertEqual([], started)
         self.assertEqual({'started': ['gaia', 'deep'], 'errors': {}}, shard_group.help_start(group, lambda argv, cwd, log: 5))
         self.assertFalse(shard_group.help_status(group)['stopped'])
 
-    def test_status_reports_the_heartbeat(self):
+    def test_status_reports_one_service_and_its_heartbeat(self):
         group = self.load()
         self.alive.add(21)
+        self.shared_lock(group, 21)
         lock = self.lock('gaia', 21)
         (lock.parent / 'health.json').write_text(json.dumps({'enabled': True, 'sequence': 'a' * 32}))
         mtime = (lock.parent / 'health.json').stat().st_mtime
         status = shard_group.help_status(group, now=lambda: mtime + 4)
-        self.assertEqual({'running': True, 'pid': 21, 'wanted': True, 'listed': True, 'enabled': True, 'heartbeat_age_seconds': 4,
-                          'log': str(self.base / 'regions' / 'player-help' / 'gaia.log')}, status['regions']['gaia'])
-        self.assertEqual({'running': False, 'pid': None, 'wanted': True, 'listed': True, 'enabled': False,
-                          'log': str(self.base / 'regions' / 'player-help' / 'deep.log')}, status['regions']['deep'])
+        self.assertEqual({'running': True, 'pid': 21, 'starting': False, 'regions': 2, 'answering': 1, 'heartbeat_age_seconds': 4,
+                          'other_workers': [], 'log': str(self.base / 'regions' / 'player-help' / 'shared' / 'worker.log')}, status['service'])
+        self.assertEqual({'pid': 21, 'enabled': True, 'heartbeat_age_seconds': 4}, status['regions']['gaia'])
+        self.assertEqual({'pid': None, 'enabled': False}, status['regions']['deep'])
+        self.assertFalse(status['stopped'])
 
-    def test_every_region_is_listed_and_starts_or_stops_on_its_own(self):
-        # Only gaia is listed for help, as on the live earth group (gaia and railyard of four).
+    def test_status_does_not_count_stale_spools_from_the_same_worker(self):
+        group = self.load()
+        self.alive.add(21)
+        self.shared_lock(group, 21)
+        health = {region: self.lock(region, 21).parent / 'health.json'
+                  for region in ('gaia', 'deep')}
+        now = time.time()
+        for region, age in (('gaia', 1), ('deep', 90)):
+            path = health[region]
+            path.write_text(json.dumps({'enabled': True, 'sequence': 'a' * 32}))
+            os.utime(path, (now - age, now - age))
+        status = shard_group.help_status(group, now=lambda: now + 0.25)
+        self.assertTrue(status['service']['running'])
+        self.assertEqual(1, status['service']['answering'])
+        self.assertEqual(1, status['service']['heartbeat_age_seconds'])
+        self.assertEqual(90, status['regions']['deep']['heartbeat_age_seconds'])
+        self.assertEqual([], status['service']['other_workers'])
+
+        # At exactly ten seconds, even the newer spool is no longer current.
+        status = shard_group.help_status(group, now=lambda: now + 9.25)
+        self.assertTrue(status['service']['running'])
+        self.assertEqual(0, status['service']['answering'])
+        self.assertEqual(10, status['service']['heartbeat_age_seconds'])
+
+    def test_every_region_is_served_by_one_service(self):
+        # The live earth group once listed only three regions of 25; an old list is ignored.
         self.group['player_help']['regions'] = ['gaia']
         group = self.load()
-        status = shard_group.help_status(group)
-        self.assertEqual(['gaia', 'deep'], list(status['regions']), 'every region of the group is shown')
-        self.assertEqual((True, False), (status['regions']['gaia']['wanted'], status['regions']['deep']['wanted']))
         started = []
         def start(argv, cwd, log):
-            started.append(Path(cwd).name)
-            return 100 + len(started)
-        self.assertEqual({'player_help': ['gaia']}, shard_group.supervise(group, start))
-        self.alive.add(101)
-        self.lock('gaia', 101)
-        # Simulate a standalone Gaia bridge pre-dating the new group worker.
-        (shard_group.help_dir(group) / 'shared' / 'pid').unlink()
-        # Starting an unlisted region keeps it running from then on.
-        self.assertEqual({'started': ['deep'], 'errors': {}}, shard_group.help_start(group, start, region_id='deep'))
-        self.assertTrue(shard_group.help_status(group)['regions']['deep']['wanted'])
-        self.alive.add(102)
-        self.lock('deep', 102)
-        # Stopping one region leaves the other running and is not undone by the host service.
-        def kill(pid, expect=None):
-            self.alive.discard(pid)
-        result = shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=kill, region_id='gaia')
-        self.assertEqual({'stopped': ['gaia'], 'forced': ['gaia']}, result)
-        self.assertTrue((self.base / 'regions' / 'player-help' / 'gaia.off').exists())
-        self.assertIn(102, self.alive)
-        self.assertEqual({}, shard_group.supervise(group, start))
-        status = shard_group.help_status(group)
-        self.assertEqual((False, True, False), (status['regions']['gaia']['wanted'], status['regions']['deep']['wanted'], status['stopped']))
-        # A stop of the whole group, then one region started: the others stay stopped.
-        shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=kill)
-        self.assertTrue(shard_group.help_status(group)['stopped'])
-        self.alive.discard(101)
-        self.assertEqual(['deep'], shard_group.help_start(group, start, region_id='deep')['started'])
-        self.assertEqual((False, True), tuple(shard_group.help_status(group)['regions'][r]['wanted'] for r in ('gaia', 'deep')))
-        with self.assertRaises(shard_group.Refused):
-            shard_group.help_start(group, start, region_id='moon')
+            started.append(argv)
+            return 101
+        self.assertEqual({'player_help': ['gaia', 'deep']}, shard_group.supervise(group, start))
+        manifest = json.loads((shard_group.help_dir(group) / 'regions.json').read_text())
+        self.assertEqual({'gaia', 'deep'}, {region for region, entry in manifest.items() if entry['listed']})
+        self.assertEqual(1, len(started))
+        out = io.StringIO()
+        with mock.patch('sys.stdout', out):
+            self.assertEqual(1, self.cli_exit(['help-start', '--region', 'deep']))
+        self.assertIn('one service for the whole group', json.loads(out.getvalue())['refused'])
         # A pid file naming some other process (a reused pid after a reboot) is never ended.
         self.alive.add(103)
         self.lock('deep', 103)
+        self.assertEqual(['deep'], shard_group.help_status(group)['service']['other_workers'])
         seen = []
 
         def refuse(pid, expect=None):
             seen.append(expect)
             raise shard_group.Unverified('process %d is not Python (it is C:\\x.exe); it was left running' % pid)
-        result = shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=refuse, region_id='deep')
+        result = shard_group.help_stop(group, timeout=0, sleep=lambda s: None, clock=lambda: 0.0, kill=refuse)
         self.assertEqual([], result['forced'])
         self.assertIn('not Python', result['not_ended']['deep'])
         self.assertIn(103, self.alive)
         self.assertEqual('Python', seen[0].what)
         self.assertIsNotNone(seen[0].born_before, 'the pid file time bounds the process age')
+
+    def cli_exit(self, argv):
+        path = self.base / 'group.json'
+        path.write_text(json.dumps(self.group))
+        try:
+            return shard_group.main(['--config', str(path)] + argv)
+        except SystemExit as error:
+            return error.code
 
     def test_actions_without_player_help(self):
         del self.group['player_help']
@@ -2226,6 +2262,181 @@ if __name__ == '__main__':
 
 
 NEWER = 'e' * 40
+
+
+class SharedCompileTests(unittest.TestCase):
+    setUp = ShardGroupTests.setUp
+    tearDown = ShardGroupTests.tearDown
+    write_group = ShardGroupTests.write_group
+    host = ShardGroupTests.host
+    refuse_config = ShardGroupTests.refuse_config
+
+    def git(self, *args, cwd=None):
+        return subprocess.check_output(['git', *args], cwd=cwd or self.base / 'repo', text=True).strip()
+
+    def make_group(self, persistent):
+        class GitMachine(FakeMachine):
+            broken_rsc = False
+
+            def run(self, argv, cwd=None, timeout=1800, low_priority=False):
+                self.calls.append((list(argv), str(cwd)))
+                if argv[0] == 'git':
+                    result = subprocess.run(argv, cwd=cwd, timeout=timeout, capture_output=True, text=True)
+                    return result.returncode, result.stdout + result.stderr
+                if argv[0] == 'DreamMaker':
+                    tree = Path(cwd)
+                    dme = (tree / 'region.dme').read_bytes()
+                    assert (tree / 'config' / 'gaia-only.txt').exists() == (b'tiny.dmm' in dme)
+                    (tree / 'region.dmb').write_bytes(dme)
+                    if not self.broken_rsc:
+                        (tree / 'region.rsc').write_bytes(dme + b' resources')
+                    return 0, 'region.dmb - 0 errors, 0 warnings'
+                raise AssertionError(argv)
+
+        src = self.base / 'repo'
+        self.git('init', '-q')
+        self.git('config', 'user.name', 'CI')
+        self.git('config', 'user.email', 'test@example.invalid')
+        (src / 'maps' / 'small').mkdir(parents=True)
+        (src / 'maps' / 'small' / 'tiny.dmm').write_text('gaia or barracks')
+        (src / 'maps' / 'small' / 'second.dmm').write_text('voted battle map')
+        (src / 'civ13.dme').write_text(DME, newline='')
+        (src / 'config').mkdir()
+        (src / 'config' / 'config.txt').write_text('')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'installed source')
+        self.old = self.git('rev-parse', 'HEAD')
+        self.git('commit', '--allow-empty', '-qm', 'upstream moves ahead')
+        self.new = self.git('rev-parse', 'HEAD')
+        overlay = self.base / 'gaia-overlay' / 'config'
+        overlay.mkdir(parents=True)
+        (overlay / 'gaia-only.txt').write_text('not for any follower')
+        self.group['regions'][0]['overlay'] = str(overlay.parent)
+        self.group['revision'] = 'HEAD'
+        self.group['persistent'] = persistent
+        if not persistent:
+            self.group['regions'][0].update(id='barracks', kind='BARRACKS')
+            self.group['regions'][1].update(kind='BATTLE')
+        authority = self.group['regions'][0]['id']
+        self.group['compile_source_region'] = authority
+        self.machine = GitMachine()
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        return group, self.host(group, authority), self.host(group, 'deep')
+
+    def stage(self, host):
+        host.stage_work(host.request_stage()['operation'])
+        return host.read_json(host.stage_file)
+
+    def test_gaia_compiles_two_maps_once_each_in_the_same_checkout(self):
+        group, gaia, follower = self.make_group(True)
+        stamp_build(gaia, self.old)
+        stamp_build(follower, self.old)
+        self.machine.up = {gaia.config['port'], follower.config['port']}
+        self.machine.live_revisions[gaia.config['port']] = self.old
+        self.assertEqual('ready', self.stage(gaia)['phase'])
+        self.assertEqual(self.old, follower.latest_revision(), 'staged Gaia is not active Gaia')
+        self.assertEqual('current', self.stage(follower)['phase'])
+        stamp_build(gaia, self.new)
+        self.machine.live_revisions[gaia.config['port']] = self.new
+        (follower.repo / 'config' / 'live-sentinel.txt').write_text('leave runtime alone')
+        original = (follower.repo / 'region.dmb').read_bytes()
+        self.assertEqual('ready', self.stage(follower)['phase'])
+        compiles = [cwd for argv, cwd in self.machine.calls if argv[0] == 'DreamMaker']
+        expected = str(Path(group['root']) / '.staging' / '.compile-source')
+        self.assertEqual([expected, expected], compiles)
+        self.assertIn(b'tiny.dmm', (gaia.staged_output_dir() / 'region.dmb').read_bytes())
+        self.assertIn(b'deep.dmm', (follower.staged_output_dir() / 'region.dmb').read_bytes())
+        self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
+        self.assertEqual('leave runtime alone', (follower.repo / 'config' / 'live-sentinel.txt').read_text())
+        self.assertFalse(follower.stage_dir().exists())
+        record = follower.read_json(follower.staged_file)
+        real_publish = shard_group.publish_compile_outputs
+        self.machine.up.discard(follower.config['port'])
+        def invalidated_during_copy(src, dest, **options):
+            changed = dict(record, staged_at=record['staged_at'] + 1)
+            follower.write_json(follower.staged_file, changed)
+            return real_publish(src, dest, **options)
+        with mock.patch.object(shard_group, 'publish_compile_outputs', side_effect=invalidated_during_copy):
+            self.assertFalse(follower.install_staged(self.new))
+        self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
+        (follower.staged_output_dir() / 'region.rsc').unlink()
+        self.assertIsNone(follower.staged_revision())
+        self.machine.broken_rsc = True
+        self.assertEqual('failed', self.stage(follower)['phase'])
+        self.assertIsNone(follower.staged_revision())
+        self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
+
+    def test_tdm_follower_is_pinned_to_barracks_not_head(self):
+        group, barracks, battle = self.make_group(False)
+        stamp_build(barracks, self.old)
+        self.assertEqual(self.old, battle.latest_revision())
+        self.assertEqual(self.new, barracks.latest_revision())
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'match the approved Barracks'):
+            battle.require_mainland_update_ready(group, self.new)
+        (barracks.repo / 'region.dmb').write_bytes(b'bytes no longer match the stamp')
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'no verified installed build'):
+            battle.latest_revision()
+
+    def test_battle_rotation_compiles_at_barracks_revision_under_the_group_lock(self):
+        group, barracks, battle = self.make_group(False)
+        for host in (barracks, battle):
+            self.git('checkout', '-q', '--detach', self.old, cwd=host.repo)
+            stamp_build(host, self.old)
+        battle_mapswap.write_state(battle.repo, state='building', map='second')
+        expected = Path(group['root']) / '.staging' / '.compile-source'
+        def compiler(argv, cwd, timeout):
+            if argv[0] != 'DreamMaker':
+                return self.machine.run(argv, cwd, timeout)
+            self.assertEqual(expected, Path(cwd))
+            self.assertTrue((expected.parent / 'compile.lock').is_file())
+            self.assertEqual(self.old, self.git('rev-parse', 'HEAD', cwd=cwd))
+            return self.machine.run(argv, cwd, timeout)
+        with mock.patch.object(battle_mapswap, 'shard_group_module', return_value=shard_group):
+            include = battle_mapswap.rotate(battle.repo, 'second', runner=compiler, host=battle)
+        self.assertIn('second.dmm', include)
+        self.assertIn(b'second.dmm', (battle.repo / 'region.dmb').read_bytes())
+        self.assertEqual(self.old, battle.built_revision())
+        self.assertFalse((Path(group['root']) / '.rotation').exists())
+
+    def test_failed_dmb_replace_restores_previous_resources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            old, new = root / 'running', root / 'compiled'
+            for directory in (old, new):
+                directory.mkdir()
+                for name in shard_group.STAGED_OUTPUTS:
+                    (directory / name).write_text(directory.name)
+            replace = shard_group.gaia_host.replace_file
+            def fail_dmb(src, dest):
+                if dest.name == 'region.dmb':
+                    raise PermissionError('DMB busy')
+                return replace(src, dest)
+            with mock.patch.object(shard_group.gaia_host, 'replace_file', side_effect=fail_dmb), \
+                    self.assertRaisesRegex(PermissionError, 'DMB busy'):
+                shard_group.publish_compile_outputs(new, old)
+            self.assertEqual({'running'}, {p.read_text() for p in old.iterdir()})
+
+    def test_invalid_authorities_are_rejected(self):
+        for value in ('deep', 'missing', True, ''):
+            with self.subTest(value=value):
+                self.refuse_config('compile_source_region', compile_source_region=value)
+
+    def test_refuses_linked_scratch_before_touching_its_target(self):
+        group, _gaia, _follower = self.make_group(True)
+        parent = Path(group['root']) / '.staging'
+        parent.mkdir()
+        path = parent / '.compile-source'
+        src = Path(group['repository'])
+        try:
+            path.symlink_to(src, target_is_directory=True)
+        except OSError:
+            self.skipTest('symlink permission unavailable')
+        sentinel = src / 'source-kept.txt'
+        sentinel.write_text('must not clean the real source')
+        with self.assertRaisesRegex(RuntimeError, 'dedicated, non-linked'):
+            shard_group.shared_compile_tree(group, self.old, self.machine, 'git')
+        self.assertTrue(sentinel.exists())
 
 
 class StagedBuildTests(unittest.TestCase):

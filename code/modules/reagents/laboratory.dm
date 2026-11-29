@@ -1,7 +1,7 @@
 // Controlled game reactions avoid ambiguous automatic elemental mixtures.
 // The reaction bench and the factory reaction vessel offer these recipes.
 /proc/controlled_reaction_paths()
-	return list(/datum/chemical_reaction/ethanoic_acid, /datum/chemical_reaction/calcium_carbonate, /datum/chemical_reaction/calcium_chloride, /datum/chemical_reaction/gluconic_acid, /datum/chemical_reaction/calcium_gluconate, /datum/chemical_reaction/sodium_sulfide, /datum/chemical_reaction/sodium_hydroxide, /datum/chemical_reaction/sulfurous_acid, /datum/chemical_reaction/hydrogen_sulfites, /datum/chemical_reaction/n_methylmorpholine_n_oxide, /datum/chemical_reaction/isobutylene, /datum/chemical_reaction/butylrubber, /datum/chemical_reaction/titaniumchloride, /datum/chemical_reaction/titaniumtrichloride, /datum/chemical_reaction/aluminumchloride, /datum/chemical_reaction/borontrifluoride, /datum/chemical_reaction/ethylene, /datum/chemical_reaction/propylene, /datum/chemical_reaction/polyethylene, /datum/chemical_reaction/octane, /datum/chemical_reaction/cyclopentane, /datum/chemical_reaction/toluene, /datum/chemical_reaction/butene, /datum/chemical_reaction/gasoline, /datum/chemical_reaction/hydrogen_chloride, /datum/chemical_reaction/hclacid, /datum/chemical_reaction/polypropylene, /datum/chemical_reaction/gelatin_acid, /datum/chemical_reaction/gelatin_enzyme, /datum/chemical_reaction/gelatin_fruit, /datum/chemical_reaction/gelatin_water, /datum/chemical_reaction/gelatin_ethanol, /datum/chemical_reaction/gelatin_mixed_solvent, /datum/chemical_reaction/gelatin_foam, /datum/chemical_reaction/enginefuel, /datum/chemical_reaction/rayon_fiber, /datum/chemical_reaction/lyocell_fiber, /datum/chemical_reaction/penicillin, /datum/chemical_reaction/prontosil)
+	return list(/datum/chemical_reaction/ethanoic_acid, /datum/chemical_reaction/calcium_carbonate, /datum/chemical_reaction/calcium_chloride, /datum/chemical_reaction/gluconic_acid, /datum/chemical_reaction/calcium_gluconate, /datum/chemical_reaction/sodium_sulfide, /datum/chemical_reaction/sodium_hydroxide, /datum/chemical_reaction/sulfurous_acid, /datum/chemical_reaction/hydrogen_sulfites, /datum/chemical_reaction/n_methylmorpholine_n_oxide, /datum/chemical_reaction/isobutylene, /datum/chemical_reaction/butylrubber, /datum/chemical_reaction/titaniumchloride, /datum/chemical_reaction/titaniumtrichloride, /datum/chemical_reaction/aluminumchloride, /datum/chemical_reaction/borontrifluoride, /datum/chemical_reaction/ethylene, /datum/chemical_reaction/propylene, /datum/chemical_reaction/polyethylene, /datum/chemical_reaction/octane, /datum/chemical_reaction/cyclopentane, /datum/chemical_reaction/toluene, /datum/chemical_reaction/butene, /datum/chemical_reaction/gasoline, /datum/chemical_reaction/hydrogen_chloride, /datum/chemical_reaction/hclacid, /datum/chemical_reaction/polypropylene, /datum/chemical_reaction/gelatin_acid, /datum/chemical_reaction/gelatin_enzyme, /datum/chemical_reaction/gelatin_fruit, /datum/chemical_reaction/gelatin_water, /datum/chemical_reaction/gelatin_ethanol, /datum/chemical_reaction/gelatin_mixed_solvent, /datum/chemical_reaction/gelatin_foam, /datum/chemical_reaction/enginefuel, /datum/chemical_reaction/rayon_fiber, /datum/chemical_reaction/lyocell_fiber, /datum/chemical_reaction/penicillin, /datum/chemical_reaction/prontosil, /datum/chemical_reaction/phosphorus_from_bone_ash, /datum/chemical_reaction/bromine_from_brine, /datum/chemical_reaction/iodine_from_brine)
 
 var/global/list/controlled_reactions_by_id = null
 
@@ -98,6 +98,9 @@ var/global/list/controlled_reactions_by_id = null
 	return R.process(holder) > 0
 
 /obj/structure/reaction_bench/attackby(obj/item/W, mob/user)
+	if(istype(W, /obj/item/weapon/reagent_containers/gas_vessel))
+		pour_gas_vessel(W, user) // feedstock_routes.dm
+		return
 	if(istype(W, /obj/item/weapon/laboratory_burner))
 		var/obj/item/weapon/laboratory_burner/burner = W
 		if(burner.heat_bench(src))
@@ -123,7 +126,8 @@ var/global/list/controlled_reactions_by_id = null
 	var/list/options = list()
 	for(var/path in reaction_paths)
 		var/datum/chemical_reaction/R = new path()
-		options[R.name] = R.id
+		if(R.known_by(user))
+			options[R.name] = R.id
 	options["Make cloth from rayon fibre"] = "cloth_rayon"
 	options["Make cloth from lyocell fibre"] = "cloth_lyocell"
 	options["Make stoppered plastic bottle"] = "polymer_bottle"

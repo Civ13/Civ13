@@ -2,8 +2,8 @@
 /obj/structure/car_workshop
 	name = "automobile workshop"
 	desc = "An electric metalworking and assembly press. Feed steel, glass, cloth, cable and four unattached wheels. It builds a car in the clear square northeast of the press. Finished cars need fuel."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "workbench"
+	icon = 'icons/obj/vehicle_presses.dmi' // tests/sprites/create_vehicle_presses.py
+	icon_state = "car_workshop" // every press also has a working loop, "[icon_state]_on"
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
@@ -39,6 +39,9 @@ var/global/list/car_workshop_prototypes = list()
 	busy = FALSE
 	powerneeded = 0
 	powersource = null
+	// A press saved before it had its own art comes back with it.
+	icon = initial(icon)
+	icon_state = initial(icon_state)
 	update_project_frames()
 
 /obj/structure/car_workshop/proc/models()
@@ -201,7 +204,7 @@ var/global/list/car_workshop_prototypes = list()
 			powersource.connections -= src
 		powersource = O
 		powersource.connections |= src
-		to_chat(H, SPAN_NOTICE("Workshop connected to the power cable."))
+		to_chat(H, SPAN_NOTICE("You connect \the [src] to the power cable."))
 		return
 	if (project && istype(O, /obj/structure/vehicleparts/movement))
 		project_add(H, O)
@@ -269,7 +272,9 @@ var/global/list/car_workshop_prototypes = list()
 	return
 
 /obj/structure/car_workshop/proc/wait_for_assembly(mob/living/human/H)
-	return do_after(H, trade_time(H, assembly_time, "mechanic"), src)
+	icon_state = "[initial(icon_state)]_on"
+	. = do_after(H, trade_time(H, assembly_time, "mechanic"), src)
+	icon_state = initial(icon_state)
 
 /obj/structure/car_workshop/proc/assemble_for(mob/living/human/H, choice)
 	if (busy || !Adjacent(H) || !allowed(H))
@@ -297,6 +302,37 @@ var/global/list/car_workshop_prototypes = list()
 			to_chat(H, SPAN_NOTICE(assembled_message(choice)))
 	finish_work()
 	return result
+
+// A press only draws power while it works, so nothing links it to a cable
+// ahead of time: a power point serves machines with a standing demand, and a
+// save does not keep the link. Before each draw the press joins a laid cable
+// on or next to its tile (a live one first), or else the nearest power point
+// in reach. A cable dragged onto the press is kept while it still reaches.
+/obj/structure/car_workshop/proc/find_cable()
+	if (!isturf(loc))
+		return
+	var/obj/structure/cable/linked = powersource
+	if (linked && !QDELETED(linked) && (src in linked.connections) && cable_reach(linked))
+		return
+	var/obj/structure/cable/best = null
+	for (var/obj/structure/cable/C in range(1, src))
+		if (QDELETED(C) || !isturf(C.loc))
+			continue
+		if (!best || (C.powerflow > 0 && best.powerflow <= 0))
+			best = C
+	if (!best)
+		power_point_moved()
+		return
+	power_point_forget_owner()
+	if (powersource)
+		power_point_unlink_source()
+	powersource = best
+	best.connections |= src
+
+/obj/structure/car_workshop/draw_cable_power()
+	if (powerneeded > 0)
+		find_cable()
+	return ..()
 
 /obj/structure/car_workshop/proc/finish_work()
 	if (powersource)

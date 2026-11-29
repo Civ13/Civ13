@@ -4,7 +4,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 452
+	maxx = 470
 	maxy = 26
 	maxz = 1
 	turf = /turf/floor/dirt
@@ -4082,6 +4082,7 @@ var/global/platform_offset_watched = FALSE
 		platform_rail_plans_run()
 		platform_rail_grade_run()
 		platform_offset_run()
+		platform_cab_hud_run()
 	catch (var/exception/E)
 		platform_probe_runtime_error = TRUE
 		world.log << "Fixture aborted: [E] at [E.file]:[E.line]"

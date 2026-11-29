@@ -3,7 +3,9 @@
 Karma is a set of record kinds in the shared player records table
 (records.py), tied to ckeys:
 
-    karma_rating    about the rated ckey; body {giver, rating: kindly|poorly, note, faction, shared_cid}.
+    karma_rating    about the rated ckey; body {giver, rating: kindly|poorly, note, faction, shared_cid,
+                    name, portrait}. name and portrait are the person as the giver saw them, shown
+                    only in the giver's own list.
                     A giver's latest rating of a ckey replaces their earlier ones; when
                     staff revoke that latest one the pair has no rating (an older one
                     never comes back).
@@ -26,6 +28,7 @@ shared-records/ is touched here. Karma is never shown to players.
 """
 import json
 import os
+import re
 import sys
 import time
 
@@ -44,6 +47,10 @@ BURST_SECONDS = 3600
 BURST_COUNT = 3
 DERIVED_MARGIN = 3  # net received ratings that give a ckey with no admin standing a good or poor label
 NOTE_LIMIT = 1000
+NAME_LIMIT = 400  # an html-encoded name of up to 64 characters
+PORTRAIT_EDGE = 32
+PORTRAIT_PALETTE = re.compile(r'#[0-9a-f]{6}(,#[0-9a-f]{6}){0,15}')
+PORTRAIT_PIXELS = re.compile(r'([0-9a-f]|~[0-9]+\.)+')
 BAN_SCOPES = ('game', 'play')  # a server ban or a playing ban; OOC and job bans do not count
 
 
@@ -57,6 +64,26 @@ def playtime_factor(hours):
 
 def age_factor(at, now):
     return 1.0 if now - at <= AGE_DAYS * 86400 else AGE_FACTOR
+
+
+def seen_name(body):
+    """The name the giver saw, or '' (the game html-encodes it before saving)."""
+    name = body.get('name')
+    return name if isinstance(name, str) and 0 < len(name) <= NAME_LIMIT else ''
+
+
+def seen_portrait(body):
+    """The portrait the giver saw if it has the game's painting shape, else
+    None. The game checks the pixels again before drawing them."""
+    art = body.get('portrait')
+    if not isinstance(art, list) or len(art) != 4 or art[0] != PORTRAIT_EDGE or art[1] != PORTRAIT_EDGE:
+        return None
+    palette, pixels = art[2], art[3]
+    if not isinstance(palette, str) or not isinstance(pixels, str) or len(pixels) > 4096:
+        return None
+    if not PORTRAIT_PALETTE.fullmatch(palette) or not PORTRAIT_PIXELS.fullmatch(pixels):
+        return None
+    return [PORTRAIT_EDGE, PORTRAIT_EDGE, palette, pixels]
 
 
 def _date(at):
@@ -97,7 +124,7 @@ def ledger(db, now):
                 'giver': giver, 'kind': body['rating'], 'at_unix': row['at'], 'at': _date(row['at']),
                 'note': str(body.get('note', ''))[:NOTE_LIMIT], 'faction': str(body.get('faction', ''))[:64],
                 'shared_cid': body.get('shared_cid') in (True, 1), 'id': row['id'], 'revoked': row['id'] in revoked,
-                'region': row['region']}
+                'region': row['region'], 'name': seen_name(body), 'portrait': seen_portrait(body)}
     # A revoked latest rating leaves the pair with none: an older one never comes back.
     for target in list(ratings):
         ratings[target] = {g: r for g, r in ratings[target].items() if not r['revoked']}
@@ -126,7 +153,13 @@ def snapshots(db, now, hours=None):
     given = {}
     for target, by_giver in ratings.items():
         for giver, r in by_giver.items():
-            given.setdefault(giver, []).append({'target': target, 'kind': r['kind'], 'at': r['at'], 'note': r['note']})
+            row = {'target': target, 'kind': r['kind'], 'at': r['at'], 'note': r['note']}
+            # Only the giver's own list carries who they saw; the staff rows above do not.
+            if r['name']:
+                row['name'] = r['name']
+            if r['portrait']:
+                row['portrait'] = r['portrait']
+            given.setdefault(giver, []).append(row)
     files = {}
     for ckey in set(ratings) | set(given) | set(standing) | barred:
         rows = []

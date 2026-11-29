@@ -44,6 +44,8 @@ STORE_SCHEMA = 'civ13-mine-store/1'
 MAX_STORE_ITEMS = 20000  # entries in one spill; the game's item records are opaque here
 MAX_SPILL_BYTES = 64 * 1024 * 1024
 ID = re.compile(r'^mine-([1-9][0-9]{0,6})$')
+# The origin land's map id (code/__defines/maps.dm): the mine mines at its continent's rates.
+MAP_ID = re.compile(r'^[A-Z][A-Z0-9_]{0,63}$')
 MAX_NUMBER = 9999999
 MAX_GENERATION = 16777215  # a BYOND number holds it exactly
 MAX_DEPTH = 8  # the deepest true depth below the surface any mine floor counts as
@@ -57,7 +59,7 @@ FLAVORS = {
     'deep': {'floors': 4, 'side': 96},    # the land's lowest level only: the next four depths
     'drift': {'floors': 1, 'side': 128},  # through a mine floor's bedrock rim: that floor's depth
 }
-FIELDS = ('schema', 'id', 'flavor', 'origin', 'parent', 'head', 'top_depth', 'floors', 'side', 'seed', 'generator',
+FIELDS = ('schema', 'id', 'flavor', 'origin', 'origin_map', 'parent', 'head', 'top_depth', 'floors', 'side', 'seed', 'generator',
           'generation', 'created', 'last_visit', 'store')
 HEAD_FIELDS = ('x', 'y', 'depth')
 # store: None while the entrance store is empty, else what the last collapse left in it.
@@ -102,6 +104,8 @@ def check(record, mine_id=None):
     for name in ('origin', 'seed', 'created', 'last_visit'):
         if not isinstance(record[name], str) or not 0 < len(record[name]) <= NAME_MAX:
             raise Refused('mine record %s must be a short text' % name)
+    if not isinstance(record['origin_map'], str) or not MAP_ID.match(record['origin_map']):
+        raise Refused('mine record origin_map must be a map id such as NOMADS_GAIA')
     head = record['head']
     if not isinstance(head, dict) or sorted(head) != sorted(HEAD_FIELDS):
         raise Refused('a mine head is exactly x, y and depth')
@@ -176,16 +180,21 @@ def next_number(slots_folder):
     return number
 
 
-def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now=None):
+def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now=None, origin_map=None):
     """Issue a new mine and write its record. origin: the land region its head
-    stands in (a drift's is its parent's). head: {"x", "y", "depth"} on that land,
-    or in the parent mine for a drift. Returns the record."""
+    stands in (a drift's is its parent's). origin_map: that land's map id, which
+    sets the continent rates the mine mines at (a drift's is its parent's).
+    head: {"x", "y", "depth"} on that land, or in the parent mine for a drift.
+    Returns the record."""
     regions = {r['id']: r for r in group['regions']}
     if parent is not None:
         above = read(slots_folder, parent)
         if origin not in (None, above['origin']):
             raise Refused('a drift mine hangs from its parent mine\'s land, %s' % above['origin'])
         origin = above['origin']
+        if origin_map not in (None, above['origin_map']):
+            raise Refused('a drift mine mines at its parent mine\'s rates, %s' % above['origin_map'])
+        origin_map = above['origin_map']
         if not above['top_depth'] <= top_depth <= above['top_depth'] + above['floors'] - 1:
             raise Refused('mine %s has no floor at depth %d' % (parent, top_depth))
     elif flavor == 'drift':
@@ -199,7 +208,7 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
     folder = mines_dir(slots_folder)
     folder.mkdir(parents=True, exist_ok=True)
     number = next_number(slots_folder)
-    record = {'schema': SCHEMA, 'id': 'mine-%d' % number, 'flavor': flavor, 'origin': origin, 'parent': parent,
+    record = {'schema': SCHEMA, 'id': 'mine-%d' % number, 'flavor': flavor, 'origin': origin, 'origin_map': origin_map, 'parent': parent,
               'head': dict(head) if isinstance(head, dict) else head, 'top_depth': top_depth,
               'floors': flavor_info['floors'], 'side': flavor_info['side'], 'seed': secrets.token_hex(8),
               'generator': GENERATOR, 'generation': 0, 'created': _stamp(now), 'last_visit': _stamp(now), 'store': None}
@@ -330,7 +339,7 @@ def every(slots_folder):
 def world_summary(record, region_id, now=None):
     """What the mine world reads about itself (expedition_slots.MINE_WORLD_FILE)."""
     return {'schema': SCHEMA, 'mine': record['id'], 'flavor': record['flavor'], 'origin': record['origin'],
-            'parent': record['parent'], 'head': record['head'], 'top_depth': record['top_depth'],
+            'origin_map': record['origin_map'], 'parent': record['parent'], 'head': record['head'], 'top_depth': record['top_depth'],
             'floors': record['floors'], 'side': record['side'], 'seed': record['seed'], 'generator': record['generator'],
             'generation': record['generation'],
             # The slot's transfer agent tells one tenant's saves from the next by it (region.py reconcile_load).

@@ -24,6 +24,7 @@ var/global/datum/tdm_barracks/tdm_barracks = new
 		return
 	running = TRUE
 	load()
+	watch_for_empty() // barracks_reset.dm
 
 /datum/tdm_barracks/proc/load()
 	stats = list()

@@ -71,77 +71,44 @@
 	to_chat(user, SPAN_WARNING("You can't get \the [G] into your hand right now."))
 	return FALSE
 
+/obj/item/clothing/accessory/holster/proc/draw_holstered_item(mob/user, obj/item/I)
+	if (istype(user.get_active_hand(),/obj) && istype(user.get_inactive_hand(),/obj))
+		to_chat(user, "<span class='warning'>You need an empty hand to draw \the [I]!</span>")
+		return FALSE
+	if (!holster_draw_into_hand(user, I))
+		return FALSE
+	if (user.a_intent == I_HARM)
+		usr.visible_message(
+			"<span class='danger'>[user] draws \the [I], ready to shoot!</span>",
+			"<span class='warning'>You draw \the [I], ready to shoot!</span>"
+			)
+	else
+		user.visible_message(
+			"<span class='notice'>[user] draws \the [I], pointing it at the ground.</span>",
+			"<span class='notice'>You draw \the [I], pointing it at the ground.</span>"
+			)
+	I.add_fingerprint(user)
+	return TRUE
+
 /obj/item/clothing/accessory/holster/proc/unholster(mob/user as mob)
-	if (capacity == 1)
-		if (!holstered)
-			return
-
-	else if (capacity == 2)
-		if (!holstered && !holstered2)
-			return
-
 	if (holstered && capacity == 1)
-		if (istype(user.get_active_hand(),/obj) && istype(user.get_inactive_hand(),/obj))
-			to_chat(user, "<span class='warning'>You need an empty hand to draw \the [holstered]!</span>")
-		else
-			if (!holster_draw_into_hand(user, holstered))
-				return
-			if (user.a_intent == I_HARM)
-				usr.visible_message(
-					"<span class='danger'>[user] draws \the [holstered], ready to shoot!</span>",
-					"<span class='warning'>You draw \the [holstered], ready to shoot!</span>"
-					)
-			else
-				user.visible_message(
-					"<span class='notice'>[user] draws \the [holstered], pointing it at the ground.</span>",
-					"<span class='notice'>You draw \the [holstered], pointing it at the ground.</span>"
-					)
-			holstered.add_fingerprint(user)
-			w_class = initial(w_class)
-			clear_holster()
+		if (!draw_holstered_item(user, holstered))
 			return
+		w_class = initial(w_class)
+		clear_holster()
 	else if (holstered2 && capacity == 2)
-		if (istype(user.get_active_hand(),/obj) && istype(user.get_inactive_hand(),/obj))
-			to_chat(user, "<span class='warning'>You need an empty hand to draw \the [holstered2]!</span>")
-		else
-			if (!holster_draw_into_hand(user, holstered2))
-				return
-			if (user.a_intent == I_HARM)
-				usr.visible_message(
-					"<span class='danger'>[user] draws \the [holstered2], ready to shoot!</span>",
-					"<span class='warning'>You draw \the [holstered2], ready to shoot!</span>"
-					)
-			else
-				user.visible_message(
-					"<span class='notice'>[user] draws \the [holstered2], pointing it at the ground.</span>",
-					"<span class='notice'>You draw \the [holstered2], pointing it at the ground.</span>"
-					)
-			holstered2.add_fingerprint(user)
-			w_class = initial(w_class)
-			if (holstered)
-				w_class = max(w_class, holstered.w_class)
-			holstered2 = null
-
+		if (!draw_holstered_item(user, holstered2))
+			return
+		w_class = initial(w_class)
+		if (holstered)
+			w_class = max(w_class, holstered.w_class)
+		holstered2 = null
 	else if (holstered && capacity == 2)
-		if (istype(user.get_active_hand(),/obj) && istype(user.get_inactive_hand(),/obj))
-			to_chat(user, "<span class='warning'>You need an empty hand to draw \the [holstered]!</span>")
-		else
-			if (!holster_draw_into_hand(user, holstered))
-				return
-			if (user.a_intent == I_HARM)
-				usr.visible_message(
-					"<span class='danger'>[user] draws \the [holstered], ready to shoot!</span>",
-					"<span class='warning'>You draw \the [holstered], ready to shoot!</span>"
-					)
-			else
-				user.visible_message(
-					"<span class='notice'>[user] draws \the [holstered], pointing it at the ground.</span>",
-					"<span class='notice'>You draw \the [holstered], pointing it at the ground.</span>"
-					)
-			holstered.add_fingerprint(user)
-			w_class = initial(w_class)
-			holstered = null
-			name = initial(name)
+		if (!draw_holstered_item(user, holstered))
+			return
+		w_class = initial(w_class)
+		holstered = null
+		name = initial(name)
 
 /obj/item/clothing/accessory/holster/attack_hand(mob/user as mob)
 	if (has_suit)	//if we are part of a suit
@@ -251,3 +218,43 @@
 	name = "replicant kama"
 	desc = "A kama skirt with a built in holster slung low on the hip."
 	icon_state = "replicant_kama"
+
+// The keyboard action addresses the wearer, not an ambiguous item verb.
+// Only worn garments are scanned; a loose or stored carrier never qualifies.
+/mob/living/human/verb/toggle_worn_holster()
+	set name = "toggle-worn-holster"
+	set hidden = TRUE
+	try_worn_holster()
+
+/mob/living/human/proc/try_worn_holster()
+	if (incapacitated() || using_look())
+		return FALSE
+	var/obj/item/W = get_active_hand()
+	for (var/obj/item/clothing/C in list(belt, w_uniform, wear_suit, shoes))
+		if (C.loc != src)
+			continue
+		for (var/obj/item/clothing/accessory/A in C.accessories)
+			if (A.has_suit != C || A.loc != C)
+				continue
+			if (istype(A, /obj/item/clothing/accessory/holster))
+				var/obj/item/clothing/accessory/holster/H = A
+				if (W)
+					if (!(W.slot_flags & SLOT_HOLSTER) || (H.holstered && (H.capacity == 1 || H.holstered2)))
+						continue
+					if (W.nodrop || W.nodrop_special_check() || !canUnEquip(W) || !persistence_movement_allowed(W, H))
+						return FALSE
+					H.holster(W, src)
+					return W.loc == H
+				if (H.holstered || H.holstered2)
+					var/obj/item/drawn = H.holstered2 ? H.holstered2 : H.holstered
+					H.unholster(src)
+					return drawn == get_active_hand() || drawn == get_inactive_hand()
+			else if (istype(A, /obj/item/clothing/accessory/storage/sheath))
+				var/obj/item/clothing/accessory/storage/sheath/S = A
+				if (!S.hold || (W && (!S.hold.can_be_inserted(W, TRUE) || W.nodrop || W.nodrop_special_check() || !canUnEquip(W))))
+					continue
+				if (!W && !S.hold.contents.len)
+					continue
+				return S.quick_sheath(src, W)
+	to_chat(src, SPAN_NOTICE(W ? "No worn holster or sheath can take that item. Use an empty active hand to draw." : "There is no weapon to draw from your worn holsters or sheaths."))
+	return FALSE

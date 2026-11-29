@@ -12,6 +12,8 @@ Daily maintenance...):
 1-5 AM Eastern). The host service checks every half minute (shard_group.supervise) and starts one
 detached run per day (`shard_group.py maintenance --scheduled`); a host that was down or busy at
 the time still starts it up to `late_minutes` afterwards, and otherwise waits for the next day.
+A scheduled run that finds the mainland busy (an empty-world handover or a save under way at
+the maintenance time) waits up to an hour for it to settle, instead of giving up the day.
 The launcher's "Run maintenance now" starts the same run at once (`shard_group.py maintenance`).
 
 One run:
@@ -53,8 +55,15 @@ STAGE_SECONDS = 4 * 3600  # every region compiles in turn, 2-4 minutes each
 STAGE_ATTEMPTS = 3  # a background stage that was already compiling an older commit is asked again
 HANDOVER_SECONDS = 4 * 3600
 POLL_SECONDS = 15
+# A scheduled run that finds the mainland busy at the maintenance time (an empty-world handover
+# or a save under way) waits this long for it to settle instead of giving up the whole day.
+MAINLAND_WAIT_SECONDS = 60 * 60
 # The handover's own countdown after the maintenance countdown: a short reminder only.
 WARNED_HANDOVER_SECONDS = 30
+# A handover that failed retryably (the mainland was saving or loading, so it could not
+# confirm its build) is asked again after this pause, up to HANDOVER_RETRIES times.
+HANDOVER_RETRY_SECONDS = 60
+HANDOVER_RETRIES = 10
 # Handover refusals that pass (another action, a save under way, memory for the standby).
 RETRY_WORDS = ('another action', 'busy', 'saving', 'memory', 'standby port')
 
@@ -234,6 +243,7 @@ class Run:
         self.match_mainland = match_mainland
         self.dir = folder(group)
         self.state = {}
+        self.wait_until = None
 
     def save(self, **values):
         self.state.update(values, updated=int(self.clock()))
@@ -279,6 +289,27 @@ class Run:
                 except OSError:
                     pass
 
+    def may_wait(self):
+        """Whether a mainland deferral is waited out: only a scheduled run (nobody is watching
+        it, and a refusal costs the whole day), and only until MAINLAND_WAIT_SECONDS after the
+        first deferral. A run a person started answers at once."""
+        if not self.scheduled:
+            return False
+        if self.wait_until is None:
+            self.wait_until = self.clock() + MAINLAND_WAIT_SECONDS
+        return self.clock() < self.wait_until
+
+    def mainland_revision(self, mainland):
+        """The running mainland's confirmed build, waiting for a busy mainland to settle."""
+        while True:
+            try:
+                return self.this.live_mainland_revision(mainland)
+            except self.this.MainlandUpdateDeferred as deferred:
+                if not self.may_wait():
+                    raise
+                self.save(phase='waiting for the mainland to settle', waiting=str(deferred)[:200])
+                self.sleep(POLL_SECONDS)
+
     def forward_build(self, current, target):
         if not self.this.HEX40.fullmatch(current or ''):
             return False
@@ -314,7 +345,7 @@ class Run:
             raise Refused('the mainland is not available to establish the update build')
         mainland = mainland_pair[1]
         self.save(phase='checking the mainland build')
-        current_mainland = this.live_mainland_revision(mainland)
+        current_mainland = self.mainland_revision(mainland)
         if self.match_mainland:
             revision = current_mainland
             blocked = [region['id'] for region, host in regions
@@ -392,7 +423,9 @@ class Run:
         regions whose build failed, with why."""
         self.save(phase='building the update beside the running worlds')
         failed = {}
-        for attempt in range(STAGE_ATTEMPTS):
+        attempt = 0
+        while attempt < STAGE_ATTEMPTS:
+            attempt += 1
             waiting = []
             for region, host in regions:
                 if host.built_revision() == revision or host.staged_revision() == revision:
@@ -415,14 +448,23 @@ class Run:
                             failed[region['id']] = 'the build took too long'
                     return failed
                 self.sleep(POLL_SECONDS)
+            deferred = False
             for region, host in waiting:
                 if host.built_revision() == revision or host.staged_revision() == revision:
                     self.note(region['id'], result='built')
                     continue
                 stage = host.read_json(host.stage_file) or {}
                 if stage.get('phase') == 'failed' and stage.get('revision') in (None, revision):
-                    failed[region['id']] = stage.get('error') or 'the build failed'
+                    if stage.get('retryable') and self.may_wait():
+                        # the mainland was busy (a handover or save): ask again once it settles
+                        self.note(region['id'], result='waiting for the mainland')
+                        deferred = True
+                    else:
+                        failed[region['id']] = stage.get('error') or 'the build failed'
                 # else a stage that was already compiling an older commit finished: ask again
+            if deferred:
+                attempt -= 1  # waiting for the mainland is not a failed attempt
+                self.sleep(POLL_SECONDS)
         for region, host in regions:
             if region['id'] not in failed and host.built_revision() != revision and host.staged_revision() != revision:
                 failed[region['id']] = 'the build is not ready'
@@ -509,8 +551,14 @@ class Run:
         offline = list(offline_oceans)
         operations = {}
         installing_offline = dict(installing or {})
+        pairs = {region['id']: (region, host) for region, host in live}
+        retries, retry_at = {}, {}
         deadline = self.clock() + HANDOVER_SECONDS
-        while pending or offline or operations or installing_offline:
+        while pending or offline or operations or installing_offline or retry_at:
+            for name, when in list(retry_at.items()):
+                if self.clock() >= when:
+                    del retry_at[name]
+                    pending.append(pairs[name])
             for region, host in list(offline):
                 reason, final = self.ocean_waiting(host, revision)
                 if reason:
@@ -554,6 +602,14 @@ class Run:
                               else 'handed over, but runs %s' % host.built_revision())
                 elif state.get('phase') in ('failed', 'killed'):
                     del operations[name]
+                    if (state.get('phase') == 'failed' and state.get('retryable') and name in pairs
+                            and retries.get(name, 0) < HANDOVER_RETRIES):
+                        # The mainland was busy (a save, a load) when this handover checked it:
+                        # the old world plays on, and the handover is asked again shortly.
+                        retries[name] = retries.get(name, 0) + 1
+                        retry_at[name] = self.clock() + HANDOVER_RETRY_SECONDS
+                        self.note(name, result='waiting: %s' % str(state.get('error'))[:200])
+                        continue
                     self.note(name, result='handover failed (the old world plays on): %s' % str(state.get('error'))[:300])
             # Keep the maintenance pin until these newly admitted oceans have
             # taken the candidate build, not merely until the request is queued.
@@ -570,10 +626,10 @@ class Run:
                     elif status.get('action') == 'update' and status.get('phase') in ('failed', 'killed'):
                         del installing_offline[name]
                         self.note(name, result='not updated: %s' % (status.get('error') or 'offline install failed'))
-            if not (pending or offline or operations or installing_offline):
+            if not (pending or offline or operations or installing_offline or retry_at):
                 break
             if self.clock() > deadline:
-                for region, host in pending + offline:
+                for region, host in pending + offline + [pairs[name] for name in retry_at]:
                     reason = self.ocean_waiting(host, revision)[0] if region['kind'] == 'OCEANIC' else None
                     self.note(region['id'], result='not updated: ' + (reason or 'still busy at the end of maintenance'))
                 for name in operations:

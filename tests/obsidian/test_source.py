@@ -46,7 +46,6 @@ OVERRIDES = [
     '/obj/item/weapon/macuahuitl/attackby(obj/item/W, mob/user)',
     '/obj/item/weapon/obsidian_nodule/attackby(obj/item/W, mob/user)',
     '/obj/item/mirror/obsidian/attackby(obj/item/H as obj, mob/user as mob)',
-    '/obj/structure/mirror/obsidian/attackby(obj/item/I as obj, mob/user as mob)',
 ]
 
 
@@ -151,8 +150,11 @@ class ObsidianSource(unittest.TestCase):
         fasten = proc_body(self.text, '/obj/item/mirror/obsidian/attackby(obj/item/H as obj, mob/user as mob)')
         self.assertIn('new /obj/structure/mirror/obsidian(', fasten)
         self.assertIn('can_fasten(user, H)', fasten)
-        unfasten = proc_body(self.text, '/obj/structure/mirror/obsidian/attackby(obj/item/I as obj, mob/user as mob)')
-        self.assertIn('new /obj/item/mirror/obsidian(', unfasten)
+        mirrors = (ROOT / 'code/game/objects/structures/mirror.dm').read_text(encoding='utf-8')
+        obsidian = proc_body(mirrors, '/obj/structure/mirror/obsidian')
+        self.assertIn('\titem_type = /obj/item/mirror/obsidian\n', obsidian)
+        unfasten = proc_body(mirrors, '/obj/structure/mirror/attackby(obj/item/I as obj, mob/user as mob)')
+        self.assertRegex(unfasten, r'if .*TOOL_HAMMER.*!shattered.*\n\t\tvar/obj/item/mirror/S = new item_type\(loc\)')
 
 
 if __name__ == '__main__':

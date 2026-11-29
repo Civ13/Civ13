@@ -314,9 +314,16 @@ var/global/multiz_column_practice = 0
 	return /turf/floor/dirt/underground
 
 // Seeded lattice noise: a cell's rock is the same whenever it forms, so only
-// the cells that formed are saved. The seed is the map's ID.
+// the cells that formed are saved. The seed is the map's ID; a mine world's
+// is its generation's own (mine_world.dm).
+/obj/map_metadata/proc/underground_seed()
+	return ID
+
+/proc/dug_underground_seed()
+	return map ? map.underground_seed() : "map"
+
 /proc/dug_underground_lattice(salt, gx, gy)
-	var/hash = md5("[map ? map.ID : "map"]:[salt]:[gx]:[gy]")
+	var/hash = md5("[dug_underground_seed()]:[salt]:[gx]:[gy]")
 	return text2num(copytext(hash, 1, 7), 16) / 16777216
 
 /proc/dug_underground_noise(salt, x, y)
@@ -336,7 +343,7 @@ var/global/multiz_column_practice = 0
 
 // Per-cell jitter in [0, 1), so pocket edges are ragged but repeatable.
 /proc/dug_underground_jitter(x, y, depth = 1)
-	var/hash = md5(depth > 1 ? "[map ? map.ID : "map"]:cell[depth]:[x]:[y]" : "[map ? map.ID : "map"]:cell:[x]:[y]")
+	var/hash = md5(depth > 1 ? "[dug_underground_seed()]:cell[depth]:[x]:[y]" : "[dug_underground_seed()]:cell:[x]:[y]")
 	return text2num(copytext(hash, 1, 5), 16) / 65536
 
 // Each depth has its own pockets and veins; the cave keeps its original seed.
@@ -682,6 +689,9 @@ var/global/dug_underground_boot_done = FALSE
 	var/turf/floor/here = get_turf(user)
 	if (!istype(here))
 		return FALSE
+	// Where a mine head may be dug, the digger may sink one instead (mine_heads.dm).
+	if (mine_head_dig_offer(user))
+		return TRUE
 	var/depth = underground_depth_of(here.z)
 	if (!depth)
 		if (here.z == underground_surface_z())

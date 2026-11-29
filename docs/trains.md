@@ -1149,6 +1149,48 @@ engines (`train_crash_units()`):
 
 Every engine in the train is left stopped with its throttle shut.
 
+## Cab instruments
+
+Whoever stands at a locomotive's controls gets an instrument panel on their
+HUD, in the corner the vehicle buttons use (`code/_onclick/hud/hud_trains.dm`,
+art in `icons/mob/screen/train.dmi`, drawn by
+`tests/sprites/create_train_cab_hud.py`). `code/modules/1713/train_cab_hud.dm`
+decides who that is and gathers the reading; it changes nothing about how a
+train runs.
+
+- **Who sees it.** Anyone inside the cab of a walk-in engine
+  (`train_cab_engine()`, looked at each life tick from
+  `/datum/hud/proc/watch_train_stand()`), and whoever has worked a one-tile
+  engine's controls for as long as they stay within a tile of it
+  (`cab_take_stand()`, `cab_stand_ok()`). It goes when they step away, fall
+  unconscious or take a driver's seat.
+- **Gauges.** Steam: boiler pressure (red below the pressure the engine needs
+  to move, green from working pressure), speed, and three gauge glasses for
+  boiler water (with its low mark), tank water and the fire, with a lamp for
+  the injector. Diesel and motor engines: fuel and speed. Electric: line
+  voltage and speed. Units worked in multiple show the engine that sets the
+  pace (`linked_driver()`).
+- **Buttons.** At a station that has the driver's controls (`cab_station()`
+  "driver" or "all"): the regulator with throttle down and up, the engine
+  brake, reverser, whistle or horn, sand, headlamp and bell. Clicking the
+  gauge glasses from the fireman's side works the injector. Every button calls
+  `work_control()` with the same choice the controls menu offers, so the
+  station rules and refusals are the menu's own. The fire is still lit and
+  dropped from the menu.
+- **Text under the panel.** Up to three warnings, the gravest first (derailed,
+  melted plug, low water, fire out, raising steam, injector off, no line
+  power, wheel slip, handbrakes on, running blind, heavy train, no sand), then
+  the line ahead the way the reverser is set: the nearest signal within ten
+  tiles and how it stands, the nearest named station board, the first facing
+  switch within thirty tiles and how it is set (`train_line_ahead()`), the end
+  of the track, and the linked border from
+  [Driving into the next land](#driving-into-the-next-land) with the tiles
+  left and whether the far side is ready, waking or closed.
+- **Keeping up.** `cab_gauges()` builds one reading and shares it for half a
+  second. The drive loop calls `cab_hud_poke()` each step and `work_control()`
+  forces one, so needles follow the train between life ticks; with nobody in a
+  cab it costs one list check a step. Nothing of it is saved.
+
 ## Driving into the next land
 
 A train driven forward to the end of a line at a border that leads on into

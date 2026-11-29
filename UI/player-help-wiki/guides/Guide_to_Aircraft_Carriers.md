@@ -15,7 +15,7 @@ An aircraft carrier is a ship forty tiles long and nine wide that is laid down w
 ## Laying the ship down
 
 1. Stand on the shore with the open sea to your **north-east**, lay a power cable, and craft the shipyard office from 60 steel. The ship's stern corner goes on the tile diagonally north-east of the office, and from there it needs a clear box of **deep sea** 40 tiles long and 9 wide along the heading you pick: bow east or west for a box lying east to west, bow north or south for one lying north to south. The office is not built if the research, the cable or the sea is missing, and you are told which heading fails and why.
-2. Feed steel, glass and cable stacks into the office, and drag an adjacent laid cable onto it to connect a network with **20 available power**, as for the automobile workshop. Examine the office to see what it holds.
+2. Feed steel, glass and cable stacks into the office, and give it a network with **20 available power**: it connects by itself to a laid cable on or next to its tile, or to a transformer or outlet in reach, as for the automobile workshop. Examine the office to see what it holds.
 3. Click the office and choose **Aircraft carrier, bow** east, north, west or south. Stay next to it while it works. Nothing is spent until the ship is laid down, and **Unload inputs** returns the stock.
 4. The carrier appears anchored, with empty bunkers. Walk onto the flight deck from the shore, or row out to it, climb the ladder on the **starboard** side amidships to the island, and go down the hatch ladder amidships to the hangar deck.
 

@@ -84,7 +84,8 @@ map, and `--check` reports a stale map. The layout came from a design pass on
   with a locked admin room.
 - South: a duelling ring with stands, a mess hall, a tavern and a football
   pitch (goals keep a Red-Blue score; the pitch lockers hand out boots and a
-  jersey and put the player on that side for passes and tackles).
+  jersey and put the player on that side for passes and tackles). The crowd
+  loop plays on the pitch and in its spectator areas only.
 
 Stairs in the arrival hall lead to level 2, the annex (design pass on
 2026-11-08, project file `tdm-barracks/annex-design.md`):
@@ -106,6 +107,12 @@ Level 3 is open sky over the circuit and airfield (black wall over the wing).
 Planes take off from the runway into it and fly the seven air gates for a
 timed sky lap; the black wall is a soft edge for aircraft. Vehicles left empty
 and still on the circuit or airfield for ten minutes are cleared away.
+
+Once nobody has been connected for five minutes, the Barracks puts itself back
+as mapped (`barracks_reset.dm`): dropped gear, bodies and mess go, crates and
+lockers refill, moved furniture returns and changed turfs are restored. Landmarks,
+step pads, stairs and vehicles are left alone, and the pitch score goes back to
+0 - 0. Records and leaderboards are kept.
 
 Safe areas (`/area/caribbean/barracks`, `.../range`) make everyone in them
 unhurtable; the lanes, yards, pit and arenas (`.../range/lanes`,

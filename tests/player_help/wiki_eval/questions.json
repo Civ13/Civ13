@@ -1,7 +1,7 @@
 [
  {"id": "chat-translation", "question": "How do I change the language that chat gets translated into?", "page": "guides/Guide_to_Chat.md", "section": "Translation",
-  "expected": "Click Tabs... at the right end of the chat tab row, tick Translate chat into my language under Translation, pick a language in the My language list and click Done.",
-  "evidence": ["Translate chat into my language", "My language"], "answer": ["tabs", "my language"]},
+  "expected": "Click Tabs... at the right end of the chat tab row, pick Off, When I press Translate or Automatically in the Translate chat list under Translation, pick a language in the My language list and click Done.",
+  "evidence": ["**Translate chat** list", "My language"], "answer": ["tabs", "my language"]},
  {"id": "ice-fishing", "question": "The lake froze over. Can I still fish?", "page": "guides/Guide_to_Fishing.md", "section": "Ice fishing",
   "expected": "Yes. Cut an ice hole with an axe, pickaxe or chisel, then use a fishing pole or rod on the hole. Nets and spears do not fit, and the hole freezes over after about twenty minutes.",
   "evidence": ["Use an axe, a pickaxe or a chisel on the ice to cut an", "Use a fishing pole or rod on the hole"], "answer": ["ice hole|hole in the ice|cut a hole", "axe|chisel", "pole|rod"]},

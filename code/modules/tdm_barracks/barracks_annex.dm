@@ -357,8 +357,8 @@ var/global/list/barracks_orders = null
 /obj/structure/barracks/vehicle_bay
 	name = "motor pool console"
 	desc = "Builds a fuelled practice vehicle in the bay beside it."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "workbench"
+	icon = 'icons/obj/vehicle_presses.dmi'
+	icon_state = "car_workshop"
 	var/model_name = "Yamasaki Shinobu"
 	var/model = /obj/effects/premadevehicles/yamasaki/shinobu
 	var/size = 5

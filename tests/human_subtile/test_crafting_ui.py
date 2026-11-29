@@ -108,7 +108,7 @@ def restore_crafting_projection(path, source):
         # a land across the sea's lode roll (tests/naval_carrier/voyage_probe.dm),
         # the bauxite roll (tests/aluminium), the cinnabar roll (tests/mercury)
         # the lode ore roll (tests/lode), the nickel and cobalt roll
-        # (tests/steelmaking), one rubble batch for every ore find
+        # (tests/steelmaking), the feedstock ore roll (tests/chemical_feedstocks), one rubble batch for every ore find
         # (tests/mining_yields), each continent's ore rates (tests/provinces) and
         # an ore vein counted as Natural Science field work (tests/late_research),
         # deeper underground levels reading the surface area (tests/building_levels --cave)
@@ -116,7 +116,7 @@ def restore_crafting_projection(path, source):
         mining_start = source.index('/turf/proc/mining_proc(')
         mining_end = source.index('/turf/floor/dirt/underground/attack_hand(', mining_start)
         mining = source[mining_start:mining_end]
-        if hashlib.sha256(mining.encode()).hexdigest() != '13ec6b5c13459ec03f5cc27a8580221834cc076558e5727e5c9f4f8b7257b64f':
+        if hashlib.sha256(mining.encode()).hexdigest() != 'f0bbe6a6b6b74c0b8fccc0db0c9b11d5fba1895350fad04020ef8599182cff0d':
             raise AssertionError('unreviewed mining yield projection drift')
         previous = read('tests/human_subtile/fixtures/mining_before_multi_drop.dm.txt').rstrip('\n') + '\n' * 2
         source = source[:mining_start] + previous + source[mining_end:]

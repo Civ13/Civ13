@@ -235,7 +235,7 @@ public static class LocalHosting {
         // Run maintenance now only starts the detached run (daily_maintenance.py); it answers at once.
         "maintenance" or "match-mainland" => RequestLimit,
         "start" or "restart" or "force-restart" => StartLimit,
-        "stop" or "kill" or "unlock" or "force-unlock" or "freeze" or "thaw" or "help-start" or "help-stop" or "translator-stop" => RequestLimit,
+        "stop" or "kill" or "unlock" or "force-unlock" or "freeze" or "thaw" or "help-start" or "help-stop" or "help-restart" or "translator-stop" => RequestLimit,
         _ => LongLimit,
     };
 
@@ -290,7 +290,7 @@ public static class LocalHosting {
 
     // freeze/thaw: sleep an empty, saved region now, or wake it; setup: create or refresh a region's worktree and
     // config and enrol it for travel (refused while it runs). stage and handover: staged builds (#3936).
-    public static readonly string[] GroupActions = ["status", "start", "stop", "restart", "update", "kill", "force-restart", "check-update", "help-status", "help-start", "help-stop", "unlock", "force-unlock", "config-apply", "stage", "handover",
+    public static readonly string[] GroupActions = ["status", "start", "stop", "restart", "update", "kill", "force-restart", "check-update", "help-status", "help-start", "help-stop", "help-restart", "unlock", "force-unlock", "config-apply", "stage", "handover",
         "freeze", "thaw", "setup", "epoch", "fresh-world", "group-fresh-world", "update-offline", "update-unsaved",
         "translator-status", "translator-start", "translator-stop", "maintenance", "maintenance-status", "match-mainland"];
 

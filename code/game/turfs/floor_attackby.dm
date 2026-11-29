@@ -944,6 +944,8 @@
 	mining_lode(H) // Independent of the ore rolls; see lode.dm.
 	if (mining_alloy_ores(H, rubble)) // Nickel and cobalt, independent of the ore rolls; see alloy_steels.dm.
 		found_ore = TRUE
+	if (mining_feedstock_ores(H, rubble)) // Borax, rutile, wolframite, spodumene, fluorite; see feedstock_ores.dm.
+		found_ore = TRUE
 	mining_expedition_lode(H, rubble) // A land across the sea: its own ores and rare find; see land_resources.dm.
 	if (prob(copper_chance))
 		var/rolled_copper = rand(12,24)
