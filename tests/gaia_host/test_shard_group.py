@@ -2169,6 +2169,30 @@ class PlayerHelpTests(unittest.TestCase):
         self.assertEqual({'pid': None, 'enabled': False}, status['regions']['deep'])
         self.assertFalse(status['stopped'])
 
+    def test_status_does_not_count_stale_spools_from_the_same_worker(self):
+        group = self.load()
+        self.alive.add(21)
+        self.shared_lock(group, 21)
+        health = {region: self.lock(region, 21).parent / 'health.json'
+                  for region in ('gaia', 'deep')}
+        now = time.time()
+        for region, age in (('gaia', 1), ('deep', 90)):
+            path = health[region]
+            path.write_text(json.dumps({'enabled': True, 'sequence': 'a' * 32}))
+            os.utime(path, (now - age, now - age))
+        status = shard_group.help_status(group, now=lambda: now + 0.25)
+        self.assertTrue(status['service']['running'])
+        self.assertEqual(1, status['service']['answering'])
+        self.assertEqual(1, status['service']['heartbeat_age_seconds'])
+        self.assertEqual(90, status['regions']['deep']['heartbeat_age_seconds'])
+        self.assertEqual([], status['service']['other_workers'])
+
+        # At exactly ten seconds, even the newer spool is no longer current.
+        status = shard_group.help_status(group, now=lambda: now + 9.25)
+        self.assertTrue(status['service']['running'])
+        self.assertEqual(0, status['service']['answering'])
+        self.assertEqual(10, status['service']['heartbeat_age_seconds'])
+
     def test_every_region_is_served_by_one_service(self):
         # The live earth group once listed only three regions of 25; an old list is ignored.
         self.group['player_help']['regions'] = ['gaia']
