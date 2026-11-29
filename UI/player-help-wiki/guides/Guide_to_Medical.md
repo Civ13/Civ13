@@ -33,6 +33,8 @@ Resting buckled to a bed (not a chair) helps the body fight any illness twice as
 
 A filled thermometer used on someone on help intent takes their temperature: 37.5 degrees or more is a fever, 38.5 or more a high fever, under 36 is chilled and 35 or less is dangerously cold.
 
+The handbook also feels a living patient's pulse and says what it points to: slow from deep sleep, cold or a sedative; fast from pain, fever or fright; racing from heavy blood loss or poison; thready when near death from blood loss or shock. No pulse means give CPR at once.
+
 A handbook shows poisoning only by its signs: something harmful still in the stomach, or poison in the blood. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.
 
 ## First-Aid
@@ -452,7 +454,8 @@ A disease caused by water-borne bacteria.
     still die of wounds, hunger, thirst or the cold.
   - **Cures:**
     - **Fluids:** saline glucose, drunk or given by IV drip, quenches
-      thirst and helps the body fight cholera; kept up for about twenty
+      thirst and helps the body fight cholera (a drip rehydrates a
+      patient too weak to drink); kept up for about twenty
       minutes it clears it (about 60 units by mouth). Mix one unit each of
       salt and sugar into eight of water for ten units: salt comes from
       boiling sea water, sugar from sugarcane, parsnips or maple syrup.

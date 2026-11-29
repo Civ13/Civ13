@@ -97,7 +97,7 @@ works.
 
 #### Blood loss and shock
 
-- **Signs:** Pale, weak and cold; fainting.
+- **Signs:** Pale, weak and cold; fainting; a racing or thready pulse.
 - **First aid:** Stop the bleeding, lay the patient down, keep them warm, fed and drinking.
 
 | Treatment | What it does | Available |
