@@ -76,18 +76,44 @@ class SpeechMarkers(unittest.TestCase):
         self.assertEqual(REGION.count("<span class='message chat-tr'>[msg]</span>"), 1)
 
 
+class SavedChoice(unittest.TestCase):
+    # Val, 2026-11-29: off, on demand or automatic, saved with the player's
+    # game preferences.
+    def test_saved_with_preferences(self):
+        prefs = (ROOT / 'code/modules/client/preferencesSQLite/preferences.dm').read_text(encoding='utf-8')
+        saving = (ROOT / 'code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm').read_text(encoding='utf-8')
+        self.assertIn('var/chat_translate_mode = ""', prefs)
+        self.assertIn('var/chat_translate_lang = ""', prefs)
+        self.assertIn('"chat_translate_mode", "chat_translate_lang"', saving)
+        procs = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
+        self.assertIn('chat_translator.save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"])', procs)
+        self.assertIn('browser_chat:setTranslatePrefs', section(SERVER, '/datum/chat_translator/proc/announce(client/C)', '\n\n'))
+        self.assertIn('window.setTranslatePrefs = setTranslatePrefs;', CHAT)
+
+    def test_off_never_reaches_the_translator(self):
+        topic = section(SERVER, '/datum/chat_translator/proc/handle_topic(', '\n\n')
+        self.assertLess(topic.index('reader_turned_off(C)'), topic.index('queue += key'))
+        # English and cached lines do not use up the reader's allowance.
+        self.assertLess(topic.index('looks_english(text)'), topic.index('allow(C)'))
+        self.assertIn('id="chat-translate-mode"', CHAT)
+        for value in ('off', 'demand', 'auto'):
+            self.assertIn('<option value="%s">' % value, CHAT)
+
+
 class ClientContract(unittest.TestCase):
     def test_defaults_follow_the_desktop(self):
-        # Val, 2026-11-22: off for English desktops, on into the desktop's
-        # language otherwise; a saved v2 choice always wins. v1 saved "on"
-        # with every language change, so only its language is kept.
+        # Val, 2026-11-22: Translate button only for English desktops, automatic
+        # into the desktop's language otherwise; a saved v2 choice always wins.
+        # v1 saved "on" with every language change, so only its language is
+        # kept. Val, 2026-11-29: three modes; an old v2 "enabled" maps to them.
         load = section(CHAT, 'function loadTranslatePrefs() {', '\n        }\n')
-        self.assertIn("const prefs = { enabled: false, lang: 'en' };", load)
+        self.assertIn("const prefs = { mode: 'demand', lang: 'en', saved: false };", load)
         self.assertIn("const TRANSLATE_KEY = 'civ13-chat-translate-v2';", CHAT)
-        saved = load.index("if (saved && typeof saved.enabled === 'boolean') prefs.enabled = saved.enabled;")
+        self.assertIn("const TRANSLATE_MODES = ['off', 'demand', 'auto'];", CHAT)
+        saved = load.index("else if (saved && typeof saved.enabled === 'boolean') prefs.mode = saved.enabled ? 'auto' : 'demand';")
         self.assertLess(saved, load.index('return prefs;'))
         self.assertLess(load.index('return prefs;'), load.index('desktopLang()'))
-        self.assertIn("prefs.enabled = prefs.lang !== 'en';", load)
+        self.assertIn("prefs.mode = prefs.lang !== 'en' ? 'auto' : 'demand';", load)
         self.assertIn('navigator.languages', section(CHAT, 'function desktopLang() {', '\n        }\n'))
 
     def test_client_honours_markers(self):
@@ -106,7 +132,8 @@ class ClientContract(unittest.TestCase):
         self.assertIn("if (translatePrefs.lang === 'en' && looksEnglish(text)) return;", offer)
         self.assertEqual(offer.count('enqueueTranslation('), 1)
         self.assertLess(offer.index("addEventListener('click'"), offer.index('enqueueTranslation('))
-        self.assertIn('(translatePrefs.enabled || job.manual)', section(CHAT, 'function stillWanted(job) {', '\n        }\n'))
+        self.assertIn("(translatePrefs.mode === 'auto' || (job.manual && translatePrefs.mode !== 'off'))", section(CHAT, 'function stillWanted(job) {', '\n        }\n'))
+        self.assertLess(queue.index("if (translatePrefs.mode === 'off') return;"), queue.index('offerTranslation(div, text);'))
         self.assertIn('.chat-translate-offer', section(CHAT, 'const TRANSLATE_EXTRAS', ';'))
 
     def test_english_words_match_the_server(self):
@@ -126,8 +153,10 @@ class ClientContract(unittest.TestCase):
         js = section(CHAT, 'const TRANSLATE_KEY', 'setupTranslationSettings();')
         for forbidden in ('fetch(', 'XMLHttpRequest', 'WebSocket', 'sendBeacon'):
             self.assertNotIn(forbidden, js)
-        # The one way out is the game server that sent the line, and only once it offers translation.
-        self.assertEqual(js.count('byond://'), 1)
+        # The one way out is the game server that sent the line, and only once
+        # it offers translation; the other link saves the Translate chat choice.
+        self.assertEqual(js.count('byond://'), 2)
+        self.assertIn("window.location.href = 'byond://?chat_translate_pref=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang);", js)
         self.assertIn("window.location.href = 'byond://?chat_translate=' + id", js)
         self.assertIn('if (serverTranslate) return serverTranslateJob(job);', js)
 

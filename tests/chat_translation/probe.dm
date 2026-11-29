@@ -132,9 +132,22 @@ var/tr_runtime_error = FALSE
 	// Per-window limit.
 	T.rate_window = world.time
 	T.rate.Cut()
+	// Plain English lines for an English reader cost the translator nothing
+	// and do not use up the allowance (busy chat in automatic mode).
 	for (var/i in 1 to 45)
 		tr_ask(T, B, 100 + i, "en", "the line [i] is english")
-	tr_check(tr_got(T, B, 145) && tr_got(T, B, 145)[2] == "" && T.rate["\ref[B]"] == 40, "a window is limited to 40 a minute")
+	tr_check(!T.rate["\ref[B]"] && tr_got(T, B, 145) && tr_got(T, B, 145)[2] == "", "English lines do not count against the limit")
+	for (var/i in 1 to 45)
+		T.answers["en\nlinea [i] del rio"] = list("es", "line [i] of the river")
+		tr_ask(T, B, 200 + i, "en", "linea [i] del rio")
+	tr_check(tr_got(T, B, 245) && tr_got(T, B, 245)[2] == "" && T.rate["\ref[B]"] == 40, "a window is limited to 40 a minute")
+	sleep(120)
+	tr_check(tr_got(T, B, 240) && tr_got(T, B, 240)[2] == "line 40 of the river", "lines inside the limit are translated")
+
+	// Translate chat modes (Val, 2026-11-29); stand-in windows are never off.
+	tr_check(chat_translate_clean_mode("off") == "off" && chat_translate_clean_mode("demand") == "demand" && chat_translate_clean_mode("auto") == "auto", "the three modes are known")
+	tr_check(chat_translate_clean_mode("on") == "" && chat_translate_clean_mode(null) == "", "anything else is no mode")
+	tr_check(!T.reader_turned_off(B), "a stand-in window is not a client")
 
 	// Queue limit: the oldest waiting text is dropped and answered empty.
 	T.model_ticks = 50
