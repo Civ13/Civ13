@@ -152,6 +152,8 @@ var/tr_runtime_error = FALSE
 	// Translate chat modes (Val, 2026-11-29); stand-in windows are never off.
 	tr_check(chat_translate_clean_mode("off") == "off" && chat_translate_clean_mode("demand") == "demand" && chat_translate_clean_mode("auto") == "auto", "the three modes are known")
 	tr_check(chat_translate_clean_mode("on") == "" && chat_translate_clean_mode(null) == "", "anything else is no mode")
+	tr_check(chat_translate_clean_scope("all") == "all" && chat_translate_clean_scope("selected") == "selected", "both saved speaker scopes are accepted")
+	tr_check(chat_translate_clean_scope("any") == "" && chat_translate_clean_scope(null) == "", "unknown and legacy absent scopes are not applied")
 	tr_check(chat_translate_clean_language_choice("system") == "system" && chat_translate_clean_language_choice("en") == "en", "save symbolic System and explicit English choices")
 	tr_check(chat_translate_clean_language_choice("zz") == "" && !chat_translate_languages["system"], "reject unknown choices and do not send System to the provider")
 	tr_check(!T.reader_turned_off(B), "a stand-in window is not a client")

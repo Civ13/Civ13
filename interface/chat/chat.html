@@ -1660,8 +1660,8 @@
         }
 
         // Saves the choice with the player's game preferences.
-        function chatSendTranslatePrefs(mode, lang) {
-            window.location.href = 'byond://?chat_translate_pref=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang);
+        function chatSendTranslatePrefs(mode, lang, scope) {
+            window.location.href = 'byond://?chat_translate_pref=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang) + '&scope=' + encodeURIComponent(scope);
         }
 
         function langName(code) {
@@ -1752,7 +1752,7 @@
                     translatePrefs.speakers = translatePrefs.speakers.concat(sender).slice(-TRANSLATE_MAX_SPEAKERS);
                     translatePrefs.scope = 'selected';
                     applyTranslatePrefs('auto', translatePrefs.choice);
-                    window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice);
+                    window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice, translatePrefs.scope);
                     document.getElementById('chat-translate-scope').value = 'selected';
                 }
                 translateSettingsChanged();
@@ -2063,7 +2063,7 @@
                 translatePrefs.scope = scope.value;
                 applyTranslatePrefs(mode.value, select.value);
                 translateSettingsChanged();
-                window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice);
+                window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice, translatePrefs.scope);
             }
             mode.addEventListener('change', changed);
             select.addEventListener('change', changed);
@@ -2082,15 +2082,18 @@
 
         // Switches modes or languages. Waiting and in-flight lines are dropped,
         // and turning translation off removes the Translate buttons on screen.
-        function applyTranslatePrefs(mode, lang) {
+        function applyTranslatePrefs(mode, lang, scope = translatePrefs.scope) {
             if (TRANSLATE_MODES.indexOf(mode) < 0 || !lang || (lang !== 'system' && offeredLang(lang) !== lang)) return false;
             const target = lang === 'system' ? (desktopLang() || 'en') : lang;
-            const changedAny = mode !== translatePrefs.mode || target !== translatePrefs.lang;
-            Object.assign(translatePrefs, { mode: mode, choice: lang, lang: target, saved: true });
+            const nextScope = scope === 'all' || scope === 'selected' ? scope : translatePrefs.scope;
+            const changedAny = mode !== translatePrefs.mode || target !== translatePrefs.lang || nextScope !== translatePrefs.scope;
+            Object.assign(translatePrefs, { mode: mode, choice: lang, lang: target, scope: nextScope, saved: true });
             const modeBox = document.getElementById('chat-translate-mode');
             const langBox = document.getElementById('chat-translate-lang');
             if (modeBox) modeBox.value = mode;
             if (langBox) langBox.value = lang;
+            const scopeBox = document.getElementById('chat-translate-scope');
+            if (scopeBox) scopeBox.value = nextScope;
             if (changedAny) {
                 translateGeneration++;
                 translateQueue.splice(0).forEach(finishOffer);
@@ -2103,14 +2106,14 @@
         // The world's copy of the player's choice, sent when the window is
         // ready. An empty mode means the game preferences have none yet: a
         // choice made on this computer before then is copied into them.
-        function setTranslatePrefs(mode, lang) {
+        function setTranslatePrefs(mode, lang, scope) {
             mode = String(mode || '');
             lang = String(lang || '');
             if (mode) {
-                if (applyTranslatePrefs(mode, lang === 'system' || (lang && offeredLang(lang) === lang) ? lang : translatePrefs.choice)) saveTranslatePrefs();
+                if (applyTranslatePrefs(mode, lang === 'system' || (lang && offeredLang(lang) === lang) ? lang : translatePrefs.choice, scope)) saveTranslatePrefs();
                 return;
             }
-            if (translatePrefs.saved) window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice);
+            if (translatePrefs.saved) window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice, translatePrefs.scope);
         }
         setupTranslationSettings();
 

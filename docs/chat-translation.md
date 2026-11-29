@@ -23,10 +23,10 @@ more words.
   refuses requests from a reader who chose it), **When I press Translate**
   (the button described above) and **Automatically**. The mode and the reading
   language are saved with the player's game preferences
-  (`chat_translate_mode`, `chat_translate_lang`, through
-  `?chat_translate_pref=<mode>&lang=<choice>`) and sent back with
-  `setTranslatePrefs(mode, lang)` when the window is ready, so the choice
-  follows the account. System language is stored as `system`; only a concrete language code goes to the translator. Speaker tags and their scope are saved on this device. The window keeps a copy in `civ13-chat-translate-v2`
+  (`chat_translate_mode`, `chat_translate_lang`, and `chat_translate_scope`, through
+  `?chat_translate_pref=<mode>&lang=<choice>&scope=<scope>`) and sent back with
+  `setTranslatePrefs(mode, lang, scope)` when the window is ready, so the choice
+  follows the account. System language is stored as `system`; only a concrete language code goes to the translator. The scope follows the account, while the actual speaker tags stay on this device. The window keeps a copy in `civ13-chat-translate-v2`
   (`{mode, lang, scope, speakers}`; an older `{enabled}` maps to auto or the button). If the
   game preferences have no choice yet, a choice saved on that computer is
   copied into them; a desktop default never is. In automatic mode with server
