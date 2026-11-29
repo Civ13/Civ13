@@ -2,12 +2,12 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, KnownLanguagesData, PanelData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
+import type { AppearanceData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, KnownLanguagesData, PanelData, PeopleRememberedData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'panel.tmpl': PanelData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
+  'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -18,7 +18,7 @@ const sizes = {
   'appearance_changer.tmpl': [800, 450], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520],
   'faction_creation.tmpl': [620, 900], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
-  'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'photo_viewer.tmpl': [360, 400], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
+  'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
   'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
   'warehouse_book.tmpl': [400, 500], 'wiremod_circuit.tmpl': [760, 700],
@@ -247,6 +247,33 @@ add('spawn-menu', 'spawn_menu.tmpl', { query: 'rifle', kind: 'obj', matches: 212
   { path: '/obj/item/weapon/gun/projectile/semiautomatic/svt', name: 'SVT-40', kind: 'obj' },
   { path: '/obj/structure/closet/crate/rifles', name: 'rifle crate', kind: 'obj' },
 ] }, 'Spawn');
+// A plain standing figure for portrait previews: backdrop, hair, skin, clothes, legs, shoes.
+function figure(hair: string, skin: string, clothes: string, legs: string) {
+  const palette = ['#30271e', hair, skin, clothes, legs, '#1c1814'];
+  const rows: string[] = [];
+  for (let y = 0; y < 32; y++) {
+    let row = '';
+    for (let x = 0; x < 32; x++) {
+      const inside = (left: number, right: number) => x >= left && x <= right;
+      let digit = 0;
+      if (y >= 3 && y <= 5 && inside(12, 19)) digit = 1;
+      else if (y >= 6 && y <= 10 && inside(12, 19)) digit = inside(13, 18) ? 2 : 1;
+      else if (y >= 11 && y <= 12 && inside(14, 17)) digit = 2;
+      else if (y >= 13 && y <= 21 && inside(10, 21)) digit = y >= 20 && (x <= 11 || x >= 20) ? 2 : 3;
+      else if (y >= 22 && y <= 28 && inside(12, 19)) digit = x === 15 || x === 16 ? 0 : 4;
+      else if (y >= 29 && y <= 30 && inside(11, 20)) digit = x === 15 || x === 16 ? 0 : 5;
+      row += digit.toString(16);
+    }
+    rows.push(row);
+  }
+  return { size: 32, palette, pixels: rows.join('') };
+}
+add('people-remembered', 'people_remembered.tmpl', { note_limit: 1000, refusal: null, people: [
+  { id: 'fictionalmira', account: 'fictionalmira', name: 'Mira Ashdown', kind: 'kindly', at: '2026-11-20', note: 'Shared her bread when the stores ran out, and showed me the way back to the ford.', portrait: figure('#5a3a1c', '#d9a77c', '#4d6b3a', '#3b3026') },
+  { id: 'fictionaloswin', account: 'fictionaloswin', name: 'Oswin Thatcher', kind: 'poorly', at: '2026-11-18', note: 'Took the faction tools and would not say where they went.', portrait: figure('#2a2420', '#c08a60', '#6b2e2a', '#2f2a3a') },
+  { id: 'fictionalhalla', account: 'fictionalhalla', name: 'Halla Brook', kind: 'kindly', at: '2026-11-12', note: '', portrait: figure('#b9903f', '#e2b892', '#3a4f6b', '#4a3a26') },
+  { id: 'fictionaltraveller', account: 'fictionaltraveller', kind: 'kindly', at: '2026-10-30', note: 'Guarded the gate all night.' },
+] }, 'People you remember');
 // A compact remote's circuit: each press rolls a die, multiplies or adds a bonus, reports who
 // pressed it and finds a marked key. The texts and colours are the ones the game sends.
 const port = (name: string, type: string, ref: string, extra: Data = {}) =>
