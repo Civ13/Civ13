@@ -11,6 +11,7 @@ Use a laboratory reaction bench when several recipes share feedstocks: it lets y
 | Extraction kit | 14 iron | Apothecary | Collects biological feedstocks into an empty kit. |
 | Laboratory burner | 4 iron | Apothecary | Consumes purified ethanol to heat the installed bench beaker. |
 | Laboratory centrifuge | 24 electronics | Pharmacology | Separates supported mixtures; needs anchoring, cable power, medical skill and an empty collector vial. |
+| Chlor-alkali brine cell | 12 steel | Electricity | Splits salt water into hydrogen, chlorine and sodium hydroxide; needs cable power. |
 
 The bench, dispenser and burner are offered in global and Carib catalogs through the Modern Age; the centrifuge is also available in both. Map catalogs, era, skills and the active research mode still determine what you can craft. The laboratory dispenser includes elemental feedstocks plus water and purified ethanol; it is finite, and the ordinary empty chemical dispenser does not become stocked automatically.
 
@@ -24,6 +25,12 @@ The bench, dispenser and burner are offered in global and Carib catalogs through
 ## Elements from ore
 
 An empty extraction kit also purifies ore into its element. Use the kit on a stack of iron ore (or sponge or pig iron), silver, gold, copper, tin, calamine, lead, uranium, coal, charcoal, sulphur, saltpeter or bauxite. Each use takes **one** ore from the stack and fills the kit with **5 units**. Saltpeter gives 2.5 potassium and 2.5 nitrogen. The rest of the stack stays, so empty the kit and use it again for more.
+
+## Elements from water, salt and lime
+
+- **Hydrogen and oxygen.** An electrolysis tank (or another gas works) fills a gasbag. Use the gasbag on a reaction bench with an installed beaker to bubble **10 units** of its gas into the beaker each time.
+- **Hydrogen, chlorine and sodium hydroxide.** Build a chlor-alkali brine cell, anchor it and connect cable power (6). Pour in salt water or seawater from an open container, or pipe in water and salt. Each step turns 2 salt and 2 water into 1 hydrogen, 1 chlorine and 2 sodium hydroxide. Fill a gasbag with the hydrogen. Use an empty glass container on the cell to draw chlorine or sodium hydroxide, or pipe them away. Seawater is only a little salty, so concentrated brine works much faster.
+- **Calcium.** Once you know Galvanic Cells, use an empty extraction kit on quicklime from a lime kiln. Each use takes one lump and gives 3 calcium and 2 oxygen.
 
 ## Gelatin from meat or papaya
 
