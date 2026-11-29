@@ -496,6 +496,11 @@ def check_group(group, path):
             raise ValueError('relay_capture must be true or false')
     if type(group.setdefault('persistent', True)) is not bool:
         raise ValueError('persistent must be true or false')
+    authority = group.get('compile_source_region')
+    if authority is not None:
+        expected = mainland if group['persistent'] else barracks[0]['id'] if barracks else None
+        if type(authority) is not str or authority != expected:
+            raise ValueError('compile_source_region must be the mainland (Persistence) or the barracks (TDM)')
     if type(group.setdefault('gateway_verified_access', False)) is not bool:
         raise ValueError('gateway_verified_access must be true or false')
     if type(group.setdefault('gateway_verified_access_inbox', False)) is not bool:
@@ -1051,6 +1056,12 @@ class RegionHost(Host):
     def stage_dir(self):
         return self.repo.parent / '.staging' / self.config['region']
 
+    def staged_output_dir(self, record=None):
+        record = record if record is not None else self.read_json(self.staged_file) or {}
+        if record.get('layout') == 'shared':
+            return self.stage_dir().parent / '.artifacts' / self.config['region']
+        return self.stage_dir()
+
     def stage_record(self, **values):
         state = self.read_json(self.stage_file) or {}
         state.update(values, updated=int(self.platform.now()))
@@ -1168,10 +1179,15 @@ class RegionHost(Host):
         if not record or not HEX40.match(str(record.get('revision'))):
             return None
         try:
-            stat = (self.stage_dir() / 'region.dmb').stat()
+            folder = self.staged_output_dir(record)
+            names = STAGED_OUTPUTS if record.get('layout') == 'shared' else STAGED_OUTPUTS[:1]
+            for name in names:
+                stat = (folder / name).stat()
+                if record.get(name.rsplit('.', 1)[1]) != [stat.st_size, stat.st_mtime_ns]:
+                    return None
         except OSError:
             return None
-        return record['revision'] if record.get('dmb') == [stat.st_size, stat.st_mtime_ns] else None
+        return record['revision']
 
     def update_pending(self):
         staged = self.staged_revision()
@@ -1452,7 +1468,10 @@ class RegionHost(Host):
                         self.stage_record(phase='ready', revision=latest)
                         ready = True
                         return
-                if not (path / '.git').exists():
+                shared = bool(group.get('compile_source_region'))
+                if shared:
+                    path = shared_compile_tree(group, latest, self.platform, self.config['git'])
+                elif not (path / '.git').exists():
                     if path.exists() and any(path.iterdir()):
                         raise RuntimeError('%s exists and is not a staging worktree' % path)
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1461,7 +1480,8 @@ class RegionHost(Host):
                     if code != 0:
                         raise RuntimeError('staging worktree failed: ' + out.strip()[-300:])
                 self.stage_record(phase='preparing', revision=latest)
-                gaia_host.remove_file(self.staged_file)
+                if not shared:
+                    gaia_host.remove_file(self.staged_file)
                 prepare_tree(group, region, path, latest, self.platform, self.config['git'])
                 self.stage_record(phase='compiling')
                 before = dmb_mtime(path / 'region.dmb')
@@ -1469,9 +1489,20 @@ class RegionHost(Host):
                                               low_priority=True)
                 if not compile_succeeded(code, out, path / 'region.dmb', before):
                     raise RuntimeError('compile failed: ' + out.strip()[-300:])
-                stat = (path / 'region.dmb').stat()
-                self.write_json(self.staged_file, {'revision': latest, 'dmb': [stat.st_size, stat.st_mtime_ns],
-                                                   'staged_at': int(self.platform.now())})
+                artifact = {'revision': latest, 'staged_at': int(self.platform.now())}
+                if shared:
+                    self.require_mainland_update_ready(group, latest)
+                    artifact['layout'] = 'shared'
+                    folder = self.staged_output_dir(artifact)
+                    gaia_host.remove_file(self.staged_file)
+                    publish_compile_outputs(path, folder)
+                    for name in STAGED_OUTPUTS:
+                        stat = (folder / name).stat()
+                        artifact[name.rsplit('.', 1)[1]] = [stat.st_size, stat.st_mtime_ns]
+                else:
+                    stat = (path / 'region.dmb').stat()
+                    artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
+                self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
         except Exception as error:  # stage.json is the only place a detached worker can report
@@ -1581,6 +1612,9 @@ class RegionHost(Host):
             raise OceanUpdateDeferred('ocean update waiting for coastal land builds: ' + ', '.join(blockers))
 
     def bounded_by_mainland(self, group):
+        authority = group.get('compile_source_region')
+        if authority:
+            return self.config['region'] != authority
         return group['persistent'] and self.config['region'] != group['mainland']
 
     def mainland_ancestor(self, group, older, newer):
@@ -1599,7 +1633,16 @@ class RegionHost(Host):
         return bool(self.frozen() or not self.platform.listening(self.config['port']))
 
     def current_mainland_revision(self, group):
-        _region, mainland = hosts(group, group['mainland'], self.platform)[0]
+        authority = group.get('compile_source_region') or group['mainland']
+        _region, mainland = hosts(group, authority, self.platform)[0]
+        if not group['persistent']:
+            if mainland.lock.exists():
+                raise MainlandUpdateDeferred('Barracks is updating; wait for its build to settle')
+            revision = recorded_mainland_revision(mainland)
+            if (not revision or mainland.lock.exists()
+                    or not self.mainland_ancestor(group, revision, revision)):
+                raise MainlandUpdateDeferred('Barracks has no verified installed build')
+            return revision
         try:
             revision = live_mainland_revision(mainland)
         except MainlandUpdateDeferred:
@@ -1615,6 +1658,12 @@ class RegionHost(Host):
     def require_mainland_update_ready(self, group, revision):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
+            if group.get('compile_source_region'):
+                pinned = (group.get('revision') if group['persistent'] and group.get('unpinned_revision')
+                          and self.region_kind(group) != 'GATEWAY' else cap)
+                if revision != pinned:
+                    label = 'Gaia' if group['persistent'] else 'Barracks'
+                    raise MainlandUpdateDeferred('the candidate must match the approved %s build' % label)
             if not HEX40.fullmatch(revision or '') or not self.mainland_ancestor(group, revision, cap):
                 raise MainlandUpdateDeferred('update waiting for the mainland: the candidate is not on its running build history')
 
@@ -1627,7 +1676,7 @@ class RegionHost(Host):
     def configured_revision(self, group):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
-            if not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
+            if not group['persistent'] or not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
                 return cap
             # An exact maintenance/Match Gaia target may become an ancestor if
             # the mainland advances during the run; do not substitute a different build.
@@ -1832,7 +1881,7 @@ class RegionHost(Host):
         always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
         if (group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE' or self.protects_mainland_uptime():
             return None  # saving groups hand over instead; a battle updates when its round ends
-        if not self.battle_moved_on(group):
+        if not group.get('compile_source_region') and not self.battle_moved_on(group):
             # Val (2026-11-18): a restart per merge pinged Discord every few minutes. The
             # barracks follows the battle instead: once per round, after the battle took an update.
             return None
@@ -1960,10 +2009,11 @@ class RegionHost(Host):
         """Copy the staged build of revision into the region; False when there is none."""
         if self.staged_revision() != revision:
             return False
-        source = self.stage_dir()
+        record = self.read_json(self.staged_file) or {}
+        source = self.staged_output_dir(record)
         group = load_group(self.config['group_config'], persist_ports=False)
         bounded = self.bounded_by_mainland(group)
-        guarded = bounded or self.region_kind() == 'OCEANIC'
+        guarded = bounded or self.region_kind() == 'OCEANIC' or record.get('layout') == 'shared'
         copies = []
         try:
             for name in STAGED_OUTPUTS:
@@ -1975,7 +2025,8 @@ class RegionHost(Host):
             # revision whose mainland/coastal prerequisites were checked.
             if bounded:
                 self.require_mainland_update_ready(group, revision)
-            if guarded and self.staged_revision() != revision:
+            if guarded and (self.staged_revision() != revision or
+                            (record.get('layout') == 'shared' and self.read_json(self.staged_file) != record)):
                 return False
             if self.region_kind(group) == 'OCEANIC':
                 self.require_ocean_update_ready(group, revision)
@@ -2354,13 +2405,17 @@ class RegionHost(Host):
             raise RuntimeError('port %d (the standby port) is in use' % spare_port)
         spare = self.spare_dmb_name()
         self.record(phase='copying the staged build', revision=revision, build=spare, standby_port=spare_port)
-        source = self.stage_dir()
+        staged_record = self.read_json(self.staged_file) or {}
+        source = self.staged_output_dir(staged_record)
         for name in STAGED_OUTPUTS:
             target = self.repo / (spare[:-4] + name[-4:])  # region.b.dmb, region.b.rsc
             temporary = self.repo / (target.name + '.staged')
             shutil.copy2(source / name, temporary)
             gaia_host.replace_file(temporary, target)
-        if (self.bounded_by_mainland(group) or region.get('kind') == 'OCEANIC') and self.staged_revision() != revision:
+        if ((self.bounded_by_mainland(group) or region.get('kind') == 'OCEANIC'
+             or staged_record.get('layout') == 'shared') and
+                (self.staged_revision() != revision or (staged_record.get('layout') == 'shared'
+                 and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
         self.record(phase='booting the standby')
@@ -2796,16 +2851,24 @@ class RegionHost(Host):
         # died before reporting any result is run once more.
         with self.group_slot('compile.lock', 'compile', self.record, 7200):
             self.record(phase='compiling', revision=revision)
+            build = path
+            if group.get('compile_source_region'):
+                build = shared_compile_tree(group, revision, self.platform, git)
+                prepare_tree(group, region, build, revision, self.platform, git)
             for attempt in range(2):
-                before = dmb_mtime(path / 'region.dmb')
-                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=path, timeout=1800,
+                before = dmb_mtime(build / 'region.dmb')
+                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=build, timeout=1800,
                                               low_priority=True)
-                if compile_succeeded(code, out, path / 'region.dmb', before):
+                if compile_succeeded(code, out, build / 'region.dmb', before):
                     break
                 if attempt or compile_reported(out):
                     raise RuntimeError('compile failed: ' + out.strip()[-300:])
                 self.record(phase='compiling (the compiler stopped without a result; trying again)',
                             revision=revision)
+            if build != path:
+                if self.platform.listening(self.config['port']):
+                    raise RuntimeError('the region started during the compile; not installing')
+                publish_compile_outputs(build, path)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region['map'])
 
@@ -2877,6 +2940,66 @@ def checkout_revision(path, revision, platform, git):
         except OSError:
             pass
     return code, out
+
+
+def shared_compile_tree(group, revision, platform, git):
+    """Prepare the one disposable source checkout. The caller holds the group compile slot."""
+    staging = Path(group['root']).absolute().resolve() / '.staging'
+    path = staging / '.compile-source'
+    if (staging.resolve() != staging or path.resolve() != path or
+            path == Path(group['repository']).resolve()):
+        raise RuntimeError('shared compiler must use its dedicated, non-linked staging directory')
+    staging.mkdir(parents=True, exist_ok=True)
+    if not (path / '.git').is_file():
+        if path.exists() and (not path.is_dir() or any(path.iterdir())):
+            raise RuntimeError('shared compiler directory exists and is not a linked worktree')
+        code, out = platform.run([git, 'worktree', 'add', '--detach', str(path), revision],
+                                 cwd=group['repository'], timeout=600)
+        if code:
+            raise RuntimeError('shared compiler worktree failed: ' + out.strip()[-300:])
+    # Never clean a different repository or a live worktree reached via a link.
+    def git_path(cwd, option):
+        code, out = platform.run([git, 'rev-parse', '--path-format=absolute', option], cwd=cwd, timeout=60)
+        return Path(out.strip()).resolve() if not code and out.strip() else None
+
+    common = git_path(group['repository'], '--git-common-dir')
+    if (not common or common != git_path(path, '--git-common-dir') or
+            git_path(path, '--show-toplevel') != path):
+        raise RuntimeError('shared compiler is not a worktree of the configured repository')
+    code, out = platform.run([git, 'clean', '-ffdx'], cwd=path, timeout=600)
+    if code:
+        raise RuntimeError('could not clean the shared compiler checkout: ' + out.strip()[-300:])
+    return path
+
+
+def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0]):
+    """Copy both outputs to temporary files before touching either destination file."""
+    destination.mkdir(parents=True, exist_ok=True)
+    temporaries = []
+    def copy_for_publish(path):
+        with tempfile.NamedTemporaryFile(dir=destination, prefix='.shared-build-', delete=False) as handle:
+            temporary = Path(handle.name)
+        temporaries.append(temporary)
+        shutil.copy2(path, temporary)
+        return temporary
+
+    dmb, rsc = destination / slot, destination / (slot[:-4] + '.rsc')
+    try:
+        new_dmb = copy_for_publish(source / 'region.dmb')
+        new_rsc = copy_for_publish(source / 'region.rsc')
+        old_rsc = copy_for_publish(rsc) if rsc.is_file() else None
+        gaia_host.replace_file(new_rsc, rsc)
+        try:
+            gaia_host.replace_file(new_dmb, dmb)
+        except OSError:
+            if old_rsc:
+                gaia_host.replace_file(old_rsc, rsc)
+            else:
+                rsc.unlink(missing_ok=True)
+            raise
+    finally:
+        for temporary in temporaries:
+            temporary.unlink(missing_ok=True)
 
 
 def prepare_tree(group, region, path, revision, platform, git, live=False):

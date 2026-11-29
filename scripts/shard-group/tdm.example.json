@@ -4,6 +4,7 @@
   "persistent": false,
   "repository": "/home/civ13/civ13-git",
   "root": "/home/civ13/tdm",
+  "compile_source_region": "barracks",
   "revision": "origin/master",
   "fetch": "origin",
   "compiler": "DreamMaker",

@@ -2228,6 +2228,171 @@ if __name__ == '__main__':
 NEWER = 'e' * 40
 
 
+class SharedCompileTests(unittest.TestCase):
+    setUp = ShardGroupTests.setUp
+    tearDown = ShardGroupTests.tearDown
+    write_group = ShardGroupTests.write_group
+    host = ShardGroupTests.host
+    refuse_config = ShardGroupTests.refuse_config
+
+    def git(self, *args, cwd=None):
+        return subprocess.check_output(['git', *args], cwd=cwd or self.base / 'repo', text=True).strip()
+
+    def make_group(self, persistent):
+        class GitMachine(FakeMachine):
+            broken_rsc = False
+
+            def run(self, argv, cwd=None, timeout=1800, low_priority=False):
+                self.calls.append((list(argv), str(cwd)))
+                if argv[0] == 'git':
+                    result = subprocess.run(argv, cwd=cwd, timeout=timeout, capture_output=True, text=True)
+                    return result.returncode, result.stdout + result.stderr
+                if argv[0] == 'DreamMaker':
+                    tree = Path(cwd)
+                    dme = (tree / 'region.dme').read_bytes()
+                    assert (tree / 'config' / 'gaia-only.txt').exists() == (b'tiny.dmm' in dme)
+                    (tree / 'region.dmb').write_bytes(dme)
+                    if not self.broken_rsc:
+                        (tree / 'region.rsc').write_bytes(dme + b' resources')
+                    return 0, 'region.dmb - 0 errors, 0 warnings'
+                raise AssertionError(argv)
+
+        src = self.base / 'repo'
+        self.git('init', '-q')
+        self.git('config', 'user.name', 'CI')
+        self.git('config', 'user.email', 'test@example.invalid')
+        (src / 'maps' / 'small').mkdir(parents=True)
+        (src / 'maps' / 'small' / 'tiny.dmm').write_text('gaia or barracks')
+        (src / 'maps' / 'small' / 'second.dmm').write_text('voted battle map')
+        (src / 'civ13.dme').write_text(DME, newline='')
+        (src / 'config').mkdir()
+        (src / 'config' / 'config.txt').write_text('')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'installed source')
+        self.old = self.git('rev-parse', 'HEAD')
+        self.git('commit', '--allow-empty', '-qm', 'upstream moves ahead')
+        self.new = self.git('rev-parse', 'HEAD')
+        overlay = self.base / 'gaia-overlay' / 'config'
+        overlay.mkdir(parents=True)
+        (overlay / 'gaia-only.txt').write_text('not for any follower')
+        self.group['regions'][0]['overlay'] = str(overlay.parent)
+        self.group['revision'] = 'HEAD'
+        self.group['persistent'] = persistent
+        if not persistent:
+            self.group['regions'][0].update(id='barracks', kind='BARRACKS')
+            self.group['regions'][1].update(kind='BATTLE')
+        authority = self.group['regions'][0]['id']
+        self.group['compile_source_region'] = authority
+        self.machine = GitMachine()
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        return group, self.host(group, authority), self.host(group, 'deep')
+
+    def stage(self, host):
+        host.stage_work(host.request_stage()['operation'])
+        return host.read_json(host.stage_file)
+
+    def test_gaia_compiles_two_maps_once_each_in_the_same_checkout(self):
+        group, gaia, follower = self.make_group(True)
+        stamp_build(gaia, self.old)
+        stamp_build(follower, self.old)
+        self.machine.up = {gaia.config['port'], follower.config['port']}
+        self.machine.live_revisions[gaia.config['port']] = self.old
+        self.assertEqual('ready', self.stage(gaia)['phase'])
+        self.assertEqual(self.old, follower.latest_revision(), 'staged Gaia is not active Gaia')
+        self.assertEqual('current', self.stage(follower)['phase'])
+        stamp_build(gaia, self.new)
+        self.machine.live_revisions[gaia.config['port']] = self.new
+        (follower.repo / 'config' / 'live-sentinel.txt').write_text('leave runtime alone')
+        original = (follower.repo / 'region.dmb').read_bytes()
+        self.assertEqual('ready', self.stage(follower)['phase'])
+        compiles = [cwd for argv, cwd in self.machine.calls if argv[0] == 'DreamMaker']
+        expected = str(Path(group['root']) / '.staging' / '.compile-source')
+        self.assertEqual([expected, expected], compiles)
+        self.assertIn(b'tiny.dmm', (gaia.staged_output_dir() / 'region.dmb').read_bytes())
+        self.assertIn(b'deep.dmm', (follower.staged_output_dir() / 'region.dmb').read_bytes())
+        self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
+        self.assertEqual('leave runtime alone', (follower.repo / 'config' / 'live-sentinel.txt').read_text())
+        self.assertFalse(follower.stage_dir().exists())
+        (follower.staged_output_dir() / 'region.rsc').unlink()
+        self.assertIsNone(follower.staged_revision())
+        self.machine.broken_rsc = True
+        self.assertEqual('failed', self.stage(follower)['phase'])
+        self.assertIsNone(follower.staged_revision())
+        self.assertEqual(original, (follower.repo / 'region.dmb').read_bytes())
+
+    def test_tdm_follower_is_pinned_to_barracks_not_head(self):
+        group, barracks, battle = self.make_group(False)
+        stamp_build(barracks, self.old)
+        self.assertEqual(self.old, battle.latest_revision())
+        self.assertEqual(self.new, barracks.latest_revision())
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'match the approved Barracks'):
+            battle.require_mainland_update_ready(group, self.new)
+        (barracks.repo / 'region.dmb').write_bytes(b'bytes no longer match the stamp')
+        with self.assertRaisesRegex(shard_group.MainlandUpdateDeferred, 'no verified installed build'):
+            battle.latest_revision()
+
+    def test_battle_rotation_compiles_at_barracks_revision_under_the_group_lock(self):
+        group, barracks, battle = self.make_group(False)
+        for host in (barracks, battle):
+            self.git('checkout', '-q', '--detach', self.old, cwd=host.repo)
+            stamp_build(host, self.old)
+        battle_mapswap.write_state(battle.repo, state='building', map='second')
+        expected = Path(group['root']) / '.staging' / '.compile-source'
+        def compiler(argv, cwd, timeout):
+            if argv[0] != 'DreamMaker':
+                return self.machine.run(argv, cwd, timeout)
+            self.assertEqual(expected, Path(cwd))
+            self.assertTrue((expected.parent / 'compile.lock').is_file())
+            self.assertEqual(self.old, self.git('rev-parse', 'HEAD', cwd=cwd))
+            return self.machine.run(argv, cwd, timeout)
+        with mock.patch.object(battle_mapswap, 'shard_group_module', return_value=shard_group):
+            include = battle_mapswap.rotate(battle.repo, 'second', runner=compiler, host=battle)
+        self.assertIn('second.dmm', include)
+        self.assertIn(b'second.dmm', (battle.repo / 'region.dmb').read_bytes())
+        self.assertEqual(self.old, battle.built_revision())
+        self.assertFalse((Path(group['root']) / '.rotation').exists())
+
+    def test_failed_dmb_replace_restores_previous_resources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            old, new = root / 'running', root / 'compiled'
+            for directory in (old, new):
+                directory.mkdir()
+                for name in shard_group.STAGED_OUTPUTS:
+                    (directory / name).write_text(directory.name)
+            replace = shard_group.gaia_host.replace_file
+            def fail_dmb(src, dest):
+                if dest.name == 'region.dmb':
+                    raise PermissionError('DMB busy')
+                return replace(src, dest)
+            with mock.patch.object(shard_group.gaia_host, 'replace_file', side_effect=fail_dmb), \
+                    self.assertRaisesRegex(PermissionError, 'DMB busy'):
+                shard_group.publish_compile_outputs(new, old)
+            self.assertEqual({'running'}, {p.read_text() for p in old.iterdir()})
+
+    def test_invalid_authorities_are_rejected(self):
+        for value in ('deep', 'missing', True, ''):
+            with self.subTest(value=value):
+                self.refuse_config('compile_source_region', compile_source_region=value)
+
+    def test_refuses_linked_scratch_before_touching_its_target(self):
+        group, _gaia, _follower = self.make_group(True)
+        parent = Path(group['root']) / '.staging'
+        parent.mkdir()
+        path = parent / '.compile-source'
+        src = Path(group['repository'])
+        try:
+            path.symlink_to(src, target_is_directory=True)
+        except OSError:
+            self.skipTest('symlink permission unavailable')
+        sentinel = src / 'source-kept.txt'
+        sentinel.write_text('must not clean the real source')
+        with self.assertRaisesRegex(RuntimeError, 'dedicated, non-linked'):
+            shard_group.shared_compile_tree(group, self.old, self.machine, 'git')
+        self.assertTrue(sentinel.exists())
+
+
 class StagedBuildTests(unittest.TestCase):
     """stage compiles the next build beside a running region; the region installs it by
     copying once it is empty or asleep, instead of compiling during its downtime."""

@@ -808,6 +808,14 @@ the next save; a validator still running after an hour is ended. Set
 `"save_validator": false` in the group config to turn it off. A Gaia check
 needs about 1 GB for a few minutes. The state is in `<root>/.validator/state.json`.
 
+## Shared compile checkout
+
+Add `"compile_source_region": "<region id>"` to share one compile checkout.
+For Persistence it must be the mainland; for TDM it must be the Barracks.
+This changes where the existing launcher/CLI build actions compile, not how
+they start a server or how they save a region. See the
+[operator migration and rollback plan](../../docs/shared-region-compiles.md).
+
 ## Player help ("Ask for help")
 
 With a `player_help` key, the host service (`gaia_host.py serve`) runs one
