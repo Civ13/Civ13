@@ -242,18 +242,21 @@
 		src.connected = new /obj/structure/c_tray(src.loc)
 		step(src.connected, dir)
 		connected.layer = OBJ_LAYER
-		var/turf/T = get_step(src, dir)
-		if (T.contents.Find(src.connected))
-			src.connected.connected = src
-			src.icon_state = "crema0"
-			for (var/atom/movable/A as mob|obj in src)
-				A.forceMove(connected.loc)
-			src.connected.icon_state = "cremat"
-		else
-			qdel(connected)
-			src.connected = null
+		if (finish_tray_extension(get_step(src, dir)))
+			connected.icon_state = "cremat"
 	add_fingerprint(user)
 	update()
+
+/obj/structure/cremator/proc/finish_tray_extension(turf/destination)
+	if (!destination.contents.Find(connected))
+		qdel(connected)
+		connected = null
+		return FALSE
+	connected.connected = src
+	icon_state = "crema0"
+	for (var/atom/movable/A as mob|obj in src)
+		A.forceMove(connected.loc)
+	return TRUE
 
 /obj/structure/cremator/attackby(P as obj, mob/user as mob)
 	if (istype(P, /obj/item/weapon/pen))
@@ -276,15 +279,7 @@
 	src.connected = new /obj/structure/c_tray( loc )
 	step(src.connected, SOUTH)
 	connected.layer = OBJ_LAYER
-	var/turf/T = get_step(src, SOUTH)
-	if (T.contents.Find(connected))
-		src.connected.connected = src
-		src.icon_state = "crema0"
-		for (var/atom/movable/A as mob|obj in src)
-			A.forceMove(connected.loc)
-	else
-		qdel(src.connected)
-		src.connected = null
+	finish_tray_extension(get_step(src, SOUTH))
 	return
 
 /obj/structure/cremator/proc/cremate(atom/A, mob/user as mob)
