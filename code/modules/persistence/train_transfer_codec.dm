@@ -423,7 +423,7 @@
 // delivery returns the existing consist, never constructs another train.
 // fresh: the caller keeps its own record of what it built (train_edge_crossing.dm),
 // so the search of the whole world for an earlier delivery is skipped.
-/proc/train_transfer_build(list/M, list/centres, heading = null, fresh = FALSE)
+/proc/train_transfer_build(list/M, list/centres, heading = null, fresh = FALSE, list/headings = null)
 	M = train_transfer_decode(json_encode(M))
 	if(!M || !islist(centres) || centres.len != length(M["segments"])) return null
 	// Digest is a local idempotency witness, not a network authentication proof.
@@ -454,12 +454,15 @@
 	var/list/cars = list()
 	var/list/built = list()
 	var/list/segments = M["segments"]
+	if(headings && headings.len != segments.len) return null
 	// Validate the complete footprint before constructing even the first car.
 	for(var/i = 1, i <= segments.len, i++)
 		var/turf/T = centres[i]
 		if(!isturf(T)) return null
 		var/list/S = segments[i]
-		var/list/tiles = train_platform_tiles(T, heading)
+		var/face = headings ? headings[i] : heading
+		if(!(face in cardinal)) return null
+		var/list/tiles = train_platform_tiles(T, face)
 		if(train_transfer_wide(train_transfer_path(S["type"])) && (!tiles[1] || !tiles[3])) return null
 	for(var/i = 1, i <= segments.len, i++)
 		var/list/S = segments[i]
@@ -471,7 +474,7 @@
 		car.train_transfer_id = M["id"]
 		car.train_transfer_journey = M["journey"]
 		car.train_transfer_digest = digest
-		car.dir = heading
+		car.dir = headings ? headings[i] : heading
 		car.health = S["health"]
 		car.on = FALSE
 		car.automovement = FALSE
@@ -482,13 +485,17 @@
 			if(L.body_kind)
 				L.car_id = S["car_id"]
 				L.build_body()
-		if(istype(car, /obj/structure/trains/platform))
+			if(headings) train_arc_pose(L, L.body_parts, L.dir)
+		else if(istype(car, /obj/structure/trains/platform))
 			var/obj/structure/trains/platform/P = car
 			P.car_kind = S["car_kind"]
 			P.car_id = S["car_id"]
 			P.seg_index = S["seg_index"]
 			P.open_doors = S["open_doors"]
 			P.apply_layout()
+			if(headings) train_arc_pose(P, P.deck_parts, P.dir)
+		else if(headings)
+			train_arc_pose(car, null, car.dir)
 		if(cars.len)
 			var/obj/structure/trains/previous = cars[cars.len]
 			previous.connected = car
@@ -525,7 +532,11 @@
 		A.train_transfer_id = M["id"]
 		A.train_transfer_journey = M["journey"]
 		A.train_transfer_digest = digest
-		A.dir = turn(E["dir"], rotation)
+		var/car_rotation = rotation
+		if(headings)
+			var/list/S = segments[E["segment"]]
+			car_rotation = angles["[car.dir]"] - angles["[S["dir"]]"]
+		A.dir = turn(E["dir"], car_rotation)
 		A.anchored = E["anchored"]
 	var/obj/structure/trains/head = cars[1]
 	head.train_transfer_built = TRUE
