@@ -1671,6 +1671,37 @@ class FallbackTreeSource(unittest.TestCase):
         self.assertEqual(list(m.C.images), [foreign])
         self.assertFalse(m.P.owned_images)
 
+    def test_full_refresh_skips_empty_image_removals(self):
+        class ClientImages(List):
+            def __init__(self, items):
+                super().__init__(items)
+                self.removals = []
+
+            def __isub__(self, other):
+                self.removals.append(list(other))
+                return super().__isub__(other)
+
+        m = model()
+        foreign = Identity()
+        m.C.images = ClientImages([foreign])
+        first = atom(12, 12)
+        second = atom(13, 13)
+        for target in (first, second):
+            m.include(target)
+            m.outcomes[target] = 0
+
+        self.assertTrue(m.P.refresh(m.S))
+        masks = [m.P.images[first], m.P.images[second]]
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(m.C.images.removals, [])
+        self.assertEqual(list(m.C.images), [foreign, *masks])
+
+        m.outcomes.update({first: 1, second: 1})
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(m.C.images.removals, [masks])
+        self.assertEqual(list(m.C.images), [foreign])
+        self.assertFalse(m.P.owned_images)
+
     def test_transparent_viewer_transaction_keeps_only_fresh_allowed_copies(self):
         m=model();tree=atom(13,10,tree=True,opaque=True);m.include(tree)
         m.P.refresh(m.S);image=m.P.tree_images[tree]
