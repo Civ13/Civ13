@@ -171,6 +171,34 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(C.open_sea_text(), "lies in the home waters") && C.thrust() > 0 && C.open_sea_place() == chart.home && findtext(C.open_sea_text(), "lies in the home waters"), "she lies in the home waters under sail ([C.open_sea_text()])")
 	var/datum/chart_token/passage/T = C.open_sea_token()
 	naval_check(T && T.x == chart.home.x && T.y == chart.home.y && T.max_speed == OPEN_SEA_SPEED, "her token lies on the home waters")
+
+	// The ordinary Sea chart at the tiller describes contacts in these waters.
+	// Across the tide race the coordinates are nearby, but the waters are separate.
+	var/turf/local_water = locate(48, 44, 2)
+	var/turf/other_water = locate(48, 37, 2)
+	naval_check(sea_same_waters(C.centre(), local_water) && !sea_same_waters(C.centre(), other_water) && get_dist(C.centre(), other_water) <= C.lookout_range(), "both contact sites are in range, across two cells")
+	var/obj/structure/vehicleparts/axis/ship/skiff = new(local_water)
+	skiff.name = "local skiff"
+	var/obj/structure/vehicleparts/axis/ship/other_skiff = new(other_water)
+	other_skiff.name = "other skiff"
+	var/obj/structure/vehicleparts/axis/aircraft/plane = new(locate(local_water.x, local_water.y, 3))
+	plane.name = "local plane"
+	plane.flight_state = AIRCRAFT_LOW
+	var/obj/structure/vehicleparts/axis/aircraft/other_plane = new(locate(other_water.x, other_water.y, 3))
+	other_plane.name = "other plane"
+	other_plane.flight_state = AIRCRAFT_LOW
+	airborne_aircraft |= plane
+	airborne_aircraft |= other_plane
+	var/lookout_text = C.sea_chart_text()
+	naval_check(findtext(lookout_text, "Ship: local skiff") && !findtext(lookout_text, "Ship: other skiff"), "the lookout shows the local skiff and omits the other cell's skiff")
+	naval_check(findtext(lookout_text, "Aircraft: local plane") && !findtext(lookout_text, "Aircraft: other plane"), "the lookout shows the local plane and omits the other cell's plane")
+	airborne_aircraft -= plane
+	airborne_aircraft -= other_plane
+	qdel(plane)
+	qdel(other_plane)
+	qdel(skiff)
+	qdel(other_skiff)
+
 	// The nearest island and the nearest wreck.
 	var/datum/chart_site/sea/island/isle = null
 	var/datum/chart_site/sea/wreck/hulk = null
