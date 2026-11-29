@@ -1052,6 +1052,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/gas_works/hydrogen_generator" = "powered_flight",
 		"/obj/structure/gas_works/helium_separator" = "powered_flight",
 		"/obj/structure/gas_works/electrolysis_tank" = "galvanic_cells",
+		"/obj/structure/gas_works/brine_cell" = "electricity",
 		"/obj/structure/gas_works/water_gas_retort" = "utilities",
 		"/obj/item/weapon/reagent_containers/gas_vessel/cylinder" = "utilities",
 		"/obj/structure/gas_compressor" = "utilities",
