@@ -376,6 +376,40 @@ class DailyMaintenanceTests(unittest.TestCase):
             daily_maintenance.run(self.this([gaia, peer]), group, platform=gaia.platform,
                                   sleep=self.clock.sleep, clock=self.clock)
 
+    def deferred_handovers(self, host, failures):
+        """host's handover operations fail retryably (the mainland was saving) `failures` times."""
+        left = [failures]
+        succeed = host.request
+
+        def request(action):
+            if left[0]:
+                left[0] -= 1
+                host.state = {'operation': 'op-x', 'phase': 'failed', 'retryable': True,
+                              'error': 'the mainland did not confirm its active build; try again when it is ready'}
+                return {'accepted': True, 'operation': 'op-x'}
+            return succeed(action)
+        host.request = request
+        return left
+
+    def test_a_handover_deferred_by_a_saving_mainland_is_asked_again(self):
+        group = self.load()
+        gaia, europe = FakeHost('gaia', built=NEW), FakeHost('europe', clients=1)
+        self.deferred_handovers(europe, 3)
+        result = daily_maintenance.run(self.this([gaia, europe]), group, platform=gaia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock, match_mainland=True)
+        self.assertEqual({}, result['problems'])
+        self.assertEqual((1, NEW), (europe.handovers, europe.built))
+
+    def test_a_handover_the_mainland_keeps_deferring_is_reported_after_its_retries(self):
+        group = self.load()
+        gaia, europe = FakeHost('gaia', built=NEW), FakeHost('europe')
+        left = self.deferred_handovers(europe, 10 ** 6)
+        result = daily_maintenance.run(self.this([gaia, europe]), group, platform=gaia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock, match_mainland=True)
+        self.assertIn('handover failed', result['problems']['europe'])
+        self.assertEqual(10 ** 6 - daily_maintenance.HANDOVER_RETRIES - 1, left[0])
+        self.assertEqual((0, OLD), (europe.handovers, europe.built))
+
     def test_warned_handover_gets_a_short_reminder_only(self):
         group = self.load()
         folder = daily_maintenance.folder(group)
