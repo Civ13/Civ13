@@ -542,11 +542,13 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 	else
 		curstate = defstate
 
-	if (!noIcon && !(curstate in icon_states(curicon)))
-		if ("" in icon_states(curicon))
-			curstate = ""
-		else
-			noIcon = TRUE // Do not render this object.
+	if (!noIcon)
+		var/list/available_states = icon_states(curicon)
+		if (!(curstate in available_states))
+			if ("" in available_states)
+				curstate = ""
+			else
+				noIcon = TRUE // Do not render this object.
 
 	var/curdir
 	if (A:dir != 2 && !always_use_defdir)
