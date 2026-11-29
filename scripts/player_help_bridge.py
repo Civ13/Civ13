@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'd33022eead1b6f8a56cb6c0dc47f616b65e6f8a9'
+WIKI_REVIEWED_REVISION = '7c586e023e8d208a9c364d2310183ca93cbeb250'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('8e75f80b9be4f692c33889ff538e1bc715851b0e595242e0ec53d6187a36432e', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('fb56f2f26a6d654a671e73447354e8d46b5397bd967a6c7421f50b4fd8151d0b', 'character skills traits languages'),
@@ -134,8 +134,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Fishing.md': ('bf8032bff6af977f89793883b0c4565f2f87f4497d18dee75ea5efe816898375', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('d8fa16a65959d1c7f632c782de1129a9c6dfade1614a9e55ebcdd92851e972df', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('0586085db1ce325ec0b31b75145daed9d53639393e6a278908c8f975767e80d5', 'medical heal injury wound surgery'),
-    'guides/Guide_to_Treatments.md': ('35c3e264e61030baa50cf80503b7449205a7eaa83594bc420b61f7f9d8f6db99', 'treatment treatments ailment illness cure remedy first aid'),
+    'guides/Guide_to_Medical.md': ('84c060d80396cf9fdc62be815b077f0a89bc0c3cb6203bcfe5d98677248abe55', 'medical heal injury wound surgery'),
+    'guides/Guide_to_Treatments.md': ('b502bbb850c0de0342896ad7051768bda29a369ee1adc7d88353dd85acdd1efb', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('56eb8dc09d3219169bc7d82f066113e5f34cc69fb0e9091cf8c20c481a34e37a', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('6b6295a3bb2bf0eb54d559e32a49eb18d512a50bec9366757df81b049e0e8d00', 'radiation radioactive exposure'),
@@ -203,7 +203,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Integrated_Circuits.md': ('01d23f4d3db94d087115db903ee22978c4652a11237df23ec3056ad70d1d2d9f', 'integrated circuits circuit chip chips silicon wafer transistor microprocessor fabrication'),
     'guides/Guide_to_Levers_and_Mechanisms.md': ('a207a4c0fd4ca3d0cf9d229864f3c89526b6c62f22f2529d084b5df23590287d', 'lever levers mechanism mechanisms pressure plate linkage drawbridge trap door gate winch pulley signal'),
     'guides/Guide_to_Map_Making.md': ('2273dcb7306e9ad962a073cef0f53fb026ea564ea81ee35ac74cfe8dc40bc6d9', 'map maps cartography cartographer sketch sketching blank map draw copy chart survey'),
-    'guides/Guide_to_Mercury.md': ('d081529268de0f87ed704069d0a364cb06ab9060b9de98f40aa6cf50608408f5', 'mercury quicksilver cinnabar retort poisoning fumes'),
+    'guides/Guide_to_Mercury.md': ('2063e651555bfb9ab095ebc3e931ed44304551f0cb77fae7facc14c2faeea1de', 'mercury quicksilver cinnabar retort poisoning fumes'),
     'guides/Guide_to_Money.md': ('cee449320c9d206ca57c155b7458214c7b467757f680b9cea29c7699022288c0', 'money coin coins coinage mint minting strike die currency treasury bills notes money changer deed deeds land debased'),
     'guides/Guide_to_Nomad_Visitors.md': ('8245af5806887d8f65354226fa78d2283fb37c5d6b5520a3035aaedc0266f848', 'nomad nomads visitors raiders raid tribute chieftain caravan traders clans war horns'),
     'guides/Guide_to_Obsidian.md': ('280691d71b39a5076ac81daba9d21d612d013ea978afd5b38aeac6c80d710cc1', 'obsidian volcanic glass outcrop nodule lava prismatic blade macuahuitl mirror'),
