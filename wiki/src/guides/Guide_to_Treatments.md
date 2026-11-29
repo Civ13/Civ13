@@ -135,6 +135,7 @@ works.
 | Milk thistle tea | clears poisons | from the start |
 | Powdered charcoal | binds poisons in the stomach and blood | Apothecary (1013) |
 | A centrifuge blood test | names the poison and how much | Pharmacology (1903) |
+| A centrifuge stomach test | names a swallowed poison not yet absorbed | Pharmacology (1903) |
 | Dimercaprol | draws out mercury | Modern Medicine (1969) |
 
 #### Radiation sickness
@@ -274,6 +275,7 @@ works.
 
 | Treatment | What it does | Available |
 | --- | --- | --- |
+| A centrifuge stomach test | confirms worms | Pharmacology (1903) |
 | Wormwood tea | purges them | from the start |
 | Chewed healing herbs | purges them | from the start |
 | Absinthe | purges them | found or traded |
