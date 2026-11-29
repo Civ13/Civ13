@@ -60,6 +60,10 @@ POLL_SECONDS = 15
 MAINLAND_WAIT_SECONDS = 60 * 60
 # The handover's own countdown after the maintenance countdown: a short reminder only.
 WARNED_HANDOVER_SECONDS = 30
+# A handover that failed retryably (the mainland was saving or loading, so it could not
+# confirm its build) is asked again after this pause, up to HANDOVER_RETRIES times.
+HANDOVER_RETRY_SECONDS = 60
+HANDOVER_RETRIES = 10
 # Handover refusals that pass (another action, a save under way, memory for the standby).
 RETRY_WORDS = ('another action', 'busy', 'saving', 'memory', 'standby port')
 
@@ -547,8 +551,14 @@ class Run:
         offline = list(offline_oceans)
         operations = {}
         installing_offline = dict(installing or {})
+        pairs = {region['id']: (region, host) for region, host in live}
+        retries, retry_at = {}, {}
         deadline = self.clock() + HANDOVER_SECONDS
-        while pending or offline or operations or installing_offline:
+        while pending or offline or operations or installing_offline or retry_at:
+            for name, when in list(retry_at.items()):
+                if self.clock() >= when:
+                    del retry_at[name]
+                    pending.append(pairs[name])
             for region, host in list(offline):
                 reason, final = self.ocean_waiting(host, revision)
                 if reason:
@@ -592,6 +602,14 @@ class Run:
                               else 'handed over, but runs %s' % host.built_revision())
                 elif state.get('phase') in ('failed', 'killed'):
                     del operations[name]
+                    if (state.get('phase') == 'failed' and state.get('retryable') and name in pairs
+                            and retries.get(name, 0) < HANDOVER_RETRIES):
+                        # The mainland was busy (a save, a load) when this handover checked it:
+                        # the old world plays on, and the handover is asked again shortly.
+                        retries[name] = retries.get(name, 0) + 1
+                        retry_at[name] = self.clock() + HANDOVER_RETRY_SECONDS
+                        self.note(name, result='waiting: %s' % str(state.get('error'))[:200])
+                        continue
                     self.note(name, result='handover failed (the old world plays on): %s' % str(state.get('error'))[:300])
             # Keep the maintenance pin until these newly admitted oceans have
             # taken the candidate build, not merely until the request is queued.
@@ -608,10 +626,10 @@ class Run:
                     elif status.get('action') == 'update' and status.get('phase') in ('failed', 'killed'):
                         del installing_offline[name]
                         self.note(name, result='not updated: %s' % (status.get('error') or 'offline install failed'))
-            if not (pending or offline or operations or installing_offline):
+            if not (pending or offline or operations or installing_offline or retry_at):
                 break
             if self.clock() > deadline:
-                for region, host in pending + offline:
+                for region, host in pending + offline + [pairs[name] for name in retry_at]:
                     reason = self.ocean_waiting(host, revision)[0] if region['kind'] == 'OCEANIC' else None
                     self.note(region['id'], result='not updated: ' + (reason or 'still busy at the end of maintenance'))
                 for name in operations:
