@@ -58,6 +58,7 @@
 
 /obj/structure/engine/examine(mob/user)
 	..()
+	machine_examine_parts(src, user)
 	if (waterlogged)
 		to_chat(user, SPAN_WARNING("It is waterlogged. Once it is out of the water, service it with a wrench."))
 	if (user in range(1,src))
@@ -232,6 +233,9 @@
 	update_icon()
 
 /obj/structure/engine/attackby(obj/item/W as obj, mob/user as mob)
+	// Spare bearings and springs for a combustion engine (materials/machine_slots.dm).
+	if (istype(W, /obj/item/machine_part) && machine_slots(src) && machine_install_part(src, W, user))
+		return TRUE
 	// A wet engine may still be unfastened by a diver for recovery.
 	if (waterlogged && is_tool(W, TOOL_WRENCH) && (!anchored || !ship_engine_wet(src)))
 		dry_service(W, user)

@@ -172,6 +172,11 @@ the nearest listed ancestor applies.
 | `/obj/structure/civ_generator/waterwheel` | shaft, bearing | wood |
 | `/obj/structure/civ_generator/wind/charger` | gears, shaft, bearing | iron; needs precision |
 | `/obj/structure/civ_generator/wind/turbine` | gears, shaft, bearing | steel; needs precision |
+| `/obj/structure/engine/internal` | bearing, spring (valve springs) | steel; needs precision |
+| `/obj/structure/oilwell` (land wells; not offshore rigs) | shaft, bearing | wood |
+
+The last two rows live in `machine_slot_tables_late()`, a proc-built table that
+keeps the world's global initialiser small ([workshop spares](workshop-spares.md)).
 
 A machine built the usual way stores nothing and runs at 100%. Two values on
 `/obj/structure` hold everything else, so no machine carries a list:

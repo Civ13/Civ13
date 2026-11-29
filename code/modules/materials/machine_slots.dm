@@ -70,6 +70,23 @@ var/global/list/machine_precision_types = list(
 	/obj/structure/sawmill/powered,
 	/obj/structure/civ_generator/wind,
 )
+// The industrial bridge's machines (docs/workshop-spares.md): engines and oil
+// pumps. Built in a proc, not the global table, to keep the world's global
+// initialiser small. Checked after machine_slot_tables, nearest ancestor first.
+/proc/machine_slot_tables_late()
+	var/static/list/late
+	if (!late)
+		late = list(
+			/obj/structure/engine/internal = list(
+				"bearing" = list(/obj/item/machine_part/bearing, "steel"),
+				"spring" = list(/obj/item/machine_part/spring, "steel")),
+			/obj/structure/oilwell = list(
+				"shaft" = list(/obj/item/machine_part/shaft, "wood"),
+				"bearing" = list(/obj/item/machine_part/bearing, "wood")),
+			// An offshore rig draws on its own field and power (offshore_rig.dm): no pump parts.
+			/obj/structure/oilwell/offshore = 0)
+	return late
+
 var/global/list/machine_slot_cache = list()  // type -> slot table, or 0
 var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(material, precise))
 
@@ -85,10 +102,17 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 			if (istype(M, listed) && length("[listed]") > best)
 				best = length("[listed]")
 				cached = machine_slot_tables[listed]
+		var/list/late = machine_slot_tables_late()
+		for (var/listed in late)
+			if (istype(M, listed) && length("[listed]") > best)
+				best = length("[listed]")
+				cached = late[listed]
 		machine_slot_cache[M.type] = cached
 	return cached || null
 
 /proc/machine_needs_precision(obj/structure/M)
+	if (istype(M, /obj/structure/engine/internal))
+		return TRUE
 	for (var/listed in machine_precision_types)
 		if (istype(M, listed))
 			return TRUE
@@ -228,7 +252,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		var/obj/item/machine_part/part = slots[slot][1]
 		var/material/mat = get_material_by_name(fill[1])
 		lines += "[fill[2] ? "precise " : ""][mat ? mat.display_name : fill[1]] [initial(part.part_noun)] ([machine_wear_word(machine_slot_wear(M, slot))])"
-	to_chat(user, "Its parts: [english_list(lines)]. It works at [round(machine_performance(M) * 100)]% of its usual rate. Use a gear set, shaft or bearing on it to fit a replacement.")
+	to_chat(user, "Its parts: [english_list(lines)]. It works at [round(machine_performance(M) * 100)]% of its usual rate. Use a matching part on it to fit a replacement.")
 
 // Fit a part item into the slot it belongs to. TRUE when the item was handled.
 /proc/machine_install_part(obj/structure/M, obj/item/machine_part/P, mob/living/human/H)
@@ -398,3 +422,37 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 
 /obj/structure/civ_generator/waterwheel/rated_output()
 	return round(..() * machine_performance(src), 0.1)
+
+// --- Engines and oil pumps (docs/workshop-spares.md). The bodies are in
+// engines/internal_combustion.dm, engines.dm and production.dm, which call
+// these hooks.
+
+// Running wears an engine's bearing and valve springs: on average one job each
+// MACHINE_ENGINE_JOB_SECONDS running, so a standard set lasts about 22 hours.
+#define MACHINE_ENGINE_JOB_SECONDS 200
+/proc/machine_engine_running_wear(obj/structure/engine/internal/E)
+	if (istype(E) && prob(MACHINE_RUNNING_WEAR_CHANCE))
+		machine_wear(E, 100 / (MACHINE_RUNNING_WEAR_CHANCE * MACHINE_ENGINE_JOB_SECONDS))
+#undef MACHINE_ENGINE_JOB_SECONDS
+
+// TRUE when the engine must stop: a worn-out part. Says so to whoever is near.
+/proc/machine_engine_worn_out(obj/structure/engine/internal/E)
+	var/slot = machine_broken_slot(E)
+	if (!slot)
+		return FALSE
+	var/list/slots = machine_slots(E)
+	var/obj/item/machine_part/part = slots[slot][1]
+	E.visible_message(SPAN_WARNING("\The [E] knocks and dies: its [initial(part.part_noun)] is worn out. Fit a new one."))
+	return TRUE
+
+/obj/structure/oilwell/examine(mob/user, distance = -1)
+	. = ..()
+	machine_examine_parts(src, user)
+
+// One pumping stroke of an oil well: TRUE when the batch may be pumped. A
+// worn-out part stops the well; a failing one may jam and lose this batch.
+/proc/machine_pump_batch_allowed(obj/structure/oilwell/W)
+	if (machine_work_refusal(W, null))
+		return FALSE
+	machine_wear(W)
+	return TRUE
