@@ -290,6 +290,34 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/hull_tiller/other = blockers[1]
 	naval_check(!C.sights(other.craft) && !other.craft.sights(C), "ships in different waters do not sight each other")
 	naval_check(findtext(other.craft.put_to_sea(), "anchor"), "a ship at sea at anchor stays where she is")
+
+	// The radar projects from the upper deck to the same sea level. Place
+	// both hull types on each side of the tide race, inside its radius.
+	var/turf/radar_surface = C.centre()
+	var/turf/other_surface = other.craft.centre()
+	var/obj/structure/vessel_radar/radar = new(locate(radar_surface.x, radar_surface.y, radar_surface.z + 1))
+	var/datum/vessel/local_vessel = new
+	local_vessel.name = "local template"
+	local_vessel.ox = radar_surface.x
+	local_vessel.oy = radar_surface.y
+	local_vessel.base_z = radar_surface.z
+	local_vessel.placed = TRUE
+	var/datum/vessel/other_vessel = new
+	other_vessel.name = "other template"
+	other_vessel.ox = other_surface.x
+	other_vessel.oy = other_surface.y
+	other_vessel.base_z = other_surface.z
+	other_vessel.placed = TRUE
+	naval_check(radar.z != radar_surface.z && radar_surface.z == other_surface.z && !sea_same_waters(radar_surface, other_surface) && get_dist(radar_surface, other_surface) <= VESSEL_RADAR_RANGE, "the radar targets both sea cells within its tile radius")
+	var/list/radar_contacts = radar.contacts()
+	var/radar_text = jointext(radar_contacts, "\n")
+	naval_check(findtext(radar_text, "Hull: Wren,") && findtext(radar_text, "Vessel: local template,"), "the radar still picks up local built and template ships")
+	naval_check(!findtext(radar_text, "Hull: Hulk 2,"), "the radar omits a built ship across the tide race")
+	naval_check(!findtext(radar_text, "Vessel: other template,"), "the radar omits a template ship across the tide race")
+	qdel(radar)
+	qdel(local_vessel)
+	qdel(other_vessel)
+
 	for (var/obj/structure/hull_tiller/H in blockers)
 		var/list/cells = H.craft.body.cells()
 		H.decommission()

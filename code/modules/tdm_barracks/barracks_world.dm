@@ -18,6 +18,7 @@
 	battle_name = "barracks"
 	mission_start_message = "<big><b>Welcome to the Barracks.</b> Practise here while you wait for the next battle.</big>"
 	ambience = list("sound/ambience/football.ogg")
+	ambience_area_types = list(/area/caribbean/barracks/pitch, /area/caribbean/barracks/football_stands)
 	faction1 = CIVILIAN
 	is_singlefaction = TRUE
 	gamemode_vote = FALSE
@@ -69,7 +70,6 @@
 	climate = "temperate"
 	base_turf = /turf/floor/plating/concrete
 	artillery_integrity = INFINITY
-	ambience = list("sound/ambience/football.ogg")
 	// Always lit: no lighting overlays, so no lighting RAM, and nobody waits in the dark.
 	dynamic_lighting = FALSE
 	var/barracks_safe = TRUE
@@ -426,6 +426,9 @@ var/global/list/barracks_football_score = list("Red" = 0, "Blue" = 0)
 /area/caribbean/barracks/pitch
 	name = "Barracks Football Pitch"
 	icon_state = "green1"
+
+/area/caribbean/barracks/football_stands
+	name = "Barracks Football Stands"
 
 /obj/effect/landmark/barracks_ball_spot
 	name = "barracks centre spot"

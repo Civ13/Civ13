@@ -1823,6 +1823,18 @@ class ShardGroupTests(unittest.TestCase):
                          json.loads(target.read_text()), 'the gate and everything else stay')
         self.assertFalse(shard_group.refresh_shard_region({'mainland': 'gaia', 'start_region': 'gaia'}, path))
 
+    def test_config_apply_turns_mines_on_in_shard_region(self):
+        # Turning the group option `mines` on while the regions run: config-apply writes it
+        # into each shard_region.json, which a world reads at its next start.
+        path = self.base / 'region'
+        (path / 'config').mkdir(parents=True)
+        target = path / 'config' / 'shard_region.json'
+        target.write_text(json.dumps({'region': 'gaia', 'mainland': 'gaia', 'start_region': 'gaia', 'mines': False}))
+        group = {'mainland': 'gaia', 'start_region': 'gaia', 'mines': True}
+        self.assertTrue(shard_group.refresh_shard_region(group, path))
+        self.assertIs(True, json.loads(target.read_text())['mines'])
+        self.assertFalse(shard_group.refresh_shard_region(group, path))
+
     def test_config_migrate_turns_a_whole_overlay_config_into_overrides(self):
         import subprocess
         repo = self.base / 'repo'

@@ -218,3 +218,43 @@
 	name = "replicant kama"
 	desc = "A kama skirt with a built in holster slung low on the hip."
 	icon_state = "replicant_kama"
+
+// The keyboard action addresses the wearer, not an ambiguous item verb.
+// Only worn garments are scanned; a loose or stored carrier never qualifies.
+/mob/living/human/verb/toggle_worn_holster()
+	set name = "toggle-worn-holster"
+	set hidden = TRUE
+	try_worn_holster()
+
+/mob/living/human/proc/try_worn_holster()
+	if (incapacitated() || using_look())
+		return FALSE
+	var/obj/item/W = get_active_hand()
+	for (var/obj/item/clothing/C in list(belt, w_uniform, wear_suit, shoes))
+		if (C.loc != src)
+			continue
+		for (var/obj/item/clothing/accessory/A in C.accessories)
+			if (A.has_suit != C || A.loc != C)
+				continue
+			if (istype(A, /obj/item/clothing/accessory/holster))
+				var/obj/item/clothing/accessory/holster/H = A
+				if (W)
+					if (!(W.slot_flags & SLOT_HOLSTER) || (H.holstered && (H.capacity == 1 || H.holstered2)))
+						continue
+					if (W.nodrop || W.nodrop_special_check() || !canUnEquip(W) || !persistence_movement_allowed(W, H))
+						return FALSE
+					H.holster(W, src)
+					return W.loc == H
+				if (H.holstered || H.holstered2)
+					var/obj/item/drawn = H.holstered2 ? H.holstered2 : H.holstered
+					H.unholster(src)
+					return drawn == get_active_hand() || drawn == get_inactive_hand()
+			else if (istype(A, /obj/item/clothing/accessory/storage/sheath))
+				var/obj/item/clothing/accessory/storage/sheath/S = A
+				if (!S.hold || (W && (!S.hold.can_be_inserted(W, TRUE) || W.nodrop || W.nodrop_special_check() || !canUnEquip(W))))
+					continue
+				if (!W && !S.hold.contents.len)
+					continue
+				return S.quick_sheath(src, W)
+	to_chat(src, SPAN_NOTICE(W ? "No worn holster or sheath can take that item. Use an empty active hand to draw." : "There is no weapon to draw from your worn holsters or sheaths."))
+	return FALSE

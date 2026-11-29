@@ -325,7 +325,8 @@ first descent, so an abandoned dig makes no record.
 
 Nothing of this runs until the host turns on the group option `mines` (group
 JSON, default off; `shard_region.json` carries it to every world as
-`shard_group.mines`). Then (`code/modules/persistence/mine_heads.dm`):
+`shard_group.mines`). `setup` writes it, and so does `config-apply`, which works
+while the regions run; each world reads it when it next starts. Then (`code/modules/persistence/mine_heads.dm`):
 
 - **Digging a head.** Dig > Tunnel with a shovel offers "Mine head" where a
   flavor allows: a pit mine on the open surface, a deep shaft on the land's

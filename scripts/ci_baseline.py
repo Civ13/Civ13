@@ -585,7 +585,8 @@ SUITES = {
         'tests/bodybag/', 'code/game/objects/items/bodybag.dm', 'tests/save_movement/source_adapter.py')},
     'card_dealing': {'files': ('tests/card_dealing/test_prompt.py',),
         'paths': ('tests/card_dealing/',), 'shared_paths': (
-            'code/game/objects/items/cards.dm', 'tests/save_movement/source_adapter.py')},
+            'code/game/objects/items/cards.dm', 'code/game/objects/items/tarot.dm',
+            'tests/save_movement/source_adapter.py')},
     'stamp_icons': {'files': ('tests/stamp_icons/test_berlin.py',),
         'paths': ('tests/stamp_icons/',), 'shared_paths': (
             'code/game/objects/items/stamp.dm', 'icons/obj/bureaucracy.dmi')},
@@ -2566,7 +2567,9 @@ SUITES = {
             'code/modules/reagents/laboratory.dm', 'config/crafting/')},
     'sound_listener_dispatch': {'files': ('tests/sound_listener_dispatch/test_dispatch.py',),
         'paths': ('tests/sound_listener_dispatch/',),
-        'shared_paths': ('code/game/sound.dm',)},
+        'shared_paths': ('code/game/sound.dm', 'code/game/area/areas.dm',
+            'code/game/objects/map_metadata/_map_metadata.dm',
+            'code/modules/tdm_barracks/barracks_world.dm', 'maps/special/tdm_barracks.dmm')},
     'device_hearing': {'files': ('tests/device_hearing/test_contract.py',),
         'paths': ('tests/device_hearing/',),
         'shared_paths': ('code/game/mob/hear_say.dm',)},
