@@ -252,7 +252,9 @@ it through a proc on first use, never an eagerly initialised global
   10 minutes pass with nobody coming back down, or at once after a timed or
   called collapse. Dead bodies, a guest's body (no account, so it cannot
   travel: its gear is gathered like the dead's) and loose items do not keep a
-  mine open.
+  mine open. A guest still connected is shown out first, and the world
+  gathers its spill only with nobody connected; a connection after the spill
+  cancels it until they leave.
 - **Collapse while occupied.** A mine also collapses when it has been open 6
   hours, or when the last one climbing the way up lets it fall in behind
   them (only once they are up). The timed collapse warns everyone

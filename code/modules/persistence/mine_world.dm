@@ -402,6 +402,13 @@ var/global/list/mine_world_asleep_since
 			log_game("Mine world: [H.real_name] could not be carried up yet: [result]")
 		CHECK_TICK
 
+/proc/mine_world_show_guests_out()
+	for(var/client/C in clients)
+		if(IsGuestKey(C.key))
+			to_chat(C, SPAN_WARNING("The mine is closing. Only players with a BYOND account can stay in a mine."))
+			log_game("Mine world: guest [C.key] was shown out before the spill.")
+			del(C)
+
 /proc/mine_world_check()
 	if(!ticker || ticker.current_state != GAME_STATE_PLAYING || persistence_save_in_progress)
 		return
@@ -414,6 +421,16 @@ var/global/list/mine_world_asleep_since
 			mine_world_spilled = FALSE
 			fdel(MINE_SPILL_FILE)
 			log_game("Mine world: somebody is inside again; it is not empty.")
+		return
+	// A guest (no account, so no character that can travel) is shown out
+	// before the mine spills, and anyone connected after it spilled cancels
+	// the spill: nothing they did after it was gathered may be lost.
+	mine_world_show_guests_out()
+	if(clients.len)
+		if(mine_world_spilled)
+			mine_world_spilled = FALSE
+			fdel(MINE_SPILL_FILE)
+			log_game("Mine world: somebody connected after the spill; it is gathered again once they leave.")
 		return
 	if(mine_world_spilled)
 		return

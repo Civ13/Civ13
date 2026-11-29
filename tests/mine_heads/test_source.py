@@ -162,6 +162,13 @@ class MineHeads(unittest.TestCase):
         self.assertIn('if(H.persistence_owner_ckey)\n\t\treturn TRUE', character)
         self.assertIn('!IsGuestKey(key)', character)
         self.assertIn('(!ishuman(L) || mine_world_character(L))', proc(self.world, '/proc/mine_world_spill_add('))
+        # The host also waits for no clients: a guest is shown out before the spill,
+        # and a connection after the spill cancels it, so later changes are gathered again.
+        check = proc(self.world, '/proc/mine_world_check()')
+        self.assertLess(check.index('mine_world_show_guests_out()'), check.index('mine_world_spill()'))
+        self.assertIn('if(clients.len)\n\t\tif(mine_world_spilled)\n\t\t\tmine_world_spilled = FALSE\n\t\t\tfdel(MINE_SPILL_FILE)', check)
+        self.assertIn('IsGuestKey(C.key)', proc(self.world, '/proc/mine_world_show_guests_out()'))
+        self.assertIn("not world.get('clients')", read('scripts/shard-group/expedition_slots.py'))
         self.assertIn('mine_world_character(H)', proc(self.world, '/proc/mine_world_occupied()'))
         sleepers = proc(self.world, '/proc/mine_world_carry_sleepers()')
         self.assertIn('MINE_SLEEPER_WAIT', sleepers)
