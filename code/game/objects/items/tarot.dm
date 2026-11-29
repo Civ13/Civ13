@@ -28,14 +28,7 @@
 			P.desc = "A Rider-Waite tarot card."
 			cards += P
 
-/obj/item/weapon/deck/tarot/attack_self(var/mob/user as mob)
-	var/list/newcards = list()
-	while(cards.len)
-		var/datum/playingcard/P = pick(cards)
-		P.name = replacetext(P.name," reversed","")
-		if(prob(50))
-			P.name += " reversed"
-		newcards += P
-		cards -= P
-	cards = newcards
-	user.visible_message("\The [user] shuffles [src].")
+/obj/item/weapon/deck/tarot/prepare_shuffled_card(datum/playingcard/card)
+	card.name = replacetext(card.name, " reversed", "")
+	if (prob(50))
+		card.name += " reversed"
