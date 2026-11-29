@@ -27,7 +27,8 @@
 #define VOICE_STATE_CACHE (5) // deciseconds the in-sight list is reused
 #define VOICE_POLL_INTERVAL (1) // deciseconds between answered polls per voice key
 #define VOICE_ROSTER_INTERVAL (5 SECONDS)
-#define VOICE_ROSTER_KEEPALIVE (60 SECONDS)
+#define VOICE_ROSTER_KEEPALIVE (20 SECONDS) // shorter than CivilizationBot's proposed 45-second lease
+#define VOICE_EMPTY_LINGER (60 SECONDS) // keep serving empty rosters for bots with the old grace policy
 
 /client/var/tmp/voice_key = null // the launcher's voice secret, never logged
 
@@ -263,8 +264,12 @@ var/global/datum/voice_chat/voice_chat = new
 	if(!verify) return null
 	return copytext(verify, 1, length(verify) - length("/discord_verify") + 1) + "/voice_roster"
 
-// Sends the roster when it changed, and once a minute regardless, so the bot
-// can drop members of a world that stopped talking to it. One request at a time.
+// Send changes immediately at the next roster tick and refresh stable rosters
+// before the bot's lease expires. A failed request clears last_roster for retry.
+/datum/voice_chat/proc/roster_due(body, now)
+	return body != last_roster || now < last_roster_at || now >= last_roster_at + VOICE_ROSTER_KEEPALIVE
+
+// One request at a time. If a request is still pending, no second request is made.
 /datum/voice_chat/proc/roster_tick()
 	for(var/key in clients_by_key.Copy())
 		var/client/C = clients_by_key[key]
@@ -284,7 +289,7 @@ var/global/datum/voice_chat/voice_chat = new
 	var/url = voice_roster_endpoint(config.webhook_address)
 	if(!url) return
 	var/body = json_encode(list("v" = 1, "members" = roster()))
-	if(body == last_roster && world.time < last_roster_at + VOICE_ROSTER_KEEPALIVE && world.time >= last_roster_at) return
+	if(!roster_due(body, world.time)) return
 	var/datum/http_request/request = new
 	request.prepare(RUSTG_HTTP_METHOD_POST, url, body, list("Content-Type" = "application/json", "X-Webhook-Key" = config.webhook_key))
 	request.begin_async()
@@ -295,10 +300,9 @@ var/global/datum/voice_chat/voice_chat = new
 		empty_since = null
 	else if(isnull(empty_since))
 		empty_since = world.time
-	// Stop only after an empty roster went out a keepalive after the world
-	// emptied: the bot removes players 30 seconds after the first roster
-	// without them, and needs a later roster to do it. Wake on the next attach.
-	if(!length(clients_by_key) && roster_timer && last_roster_at >= empty_since + VOICE_ROSTER_KEEPALIVE)
+	// Retain a final refresh past the older bot's 30-second removal grace.
+	// Do not shorten this quiescence period with the active heartbeat.
+	if(!length(clients_by_key) && roster_timer && last_roster_at >= empty_since + VOICE_EMPTY_LINGER)
 		deltimer(roster_timer)
 		roster_timer = null
 		empty_since = null
@@ -309,3 +313,4 @@ var/global/datum/voice_chat/voice_chat = new
 #undef VOICE_POLL_INTERVAL
 #undef VOICE_ROSTER_INTERVAL
 #undef VOICE_ROSTER_KEEPALIVE
+#undef VOICE_EMPTY_LINGER
