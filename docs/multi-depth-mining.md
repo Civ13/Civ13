@@ -252,8 +252,7 @@ it through a proc on first use, never an eagerly initialised global
   10 minutes pass with nobody coming back down, or at once after a timed or
   called collapse. Dead bodies, a guest's body (no account, so it cannot
   travel: its gear is gathered like the dead's) and loose items do not keep a
-  mine open. A mine turns guests away when they connect (one already
-  in is shown out), and the world gathers its spill only with nobody
+  mine open. A mine turns guests away when they connect, and the world gathers its spill only with nobody
   connected. Any admission voids a gathered spill before the newcomer can
   change anything, and a spill gathered while somebody came in is dropped.
 - **Collapse while occupied.** A mine also collapses when it has been open 6

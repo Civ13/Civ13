@@ -132,7 +132,8 @@
 		return null
 
 	if (key != world.host)
-		if (!config.guests_allowed && IsGuestKey(key))
+		// A mine world never takes guests: they hold no character that can travel up (mine_world.dm).
+		if ((!config.guests_allowed || mine_world_refuses_guests()) && IsGuestKey(key))
 			WWalert(src, "This server doesn't allow guest accounts to play. Please go to http://www.byond.com/ and register for a key.", "Guest Account Detected")
 			del(src)
 			return
@@ -144,10 +145,8 @@
 	// notice before Login can use a cached grant, even during the poll window.
 	if (gateway_access_enabled())
 		reload_gateway_verified_access(TRUE)
-	// A mine world turns guests away and voids a gathered spill (mine_world.dm).
-	if (!mine_world_admit_client(src))
-		del(src)
-		return
+	// A mine world voids a gathered spill before anyone can change it (mine_world.dm).
+	mine_world_admit_client(src)
 	clients += src
 	directory[ckey] = src
 

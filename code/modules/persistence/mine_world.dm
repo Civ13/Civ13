@@ -404,30 +404,22 @@ var/global/mine_world_admissions
 			log_game("Mine world: [H.real_name] could not be carried up yet: [result]")
 		CHECK_TICK
 
-// Called by client/New before a client joins the world: in a mine, a guest is
-// turned away (no account, so no character that can travel), and anyone else
-// voids a gathered spill before they can change anything, so the mine stays
+// TRUE in a mine world: client/New turns guests away (no account, so no
+// character that can travel up the shaft).
+/proc/mine_world_refuses_guests()
+	return istype(map, /obj/map_metadata/nomads/mine)
+
+// Called by client/New before a client joins the world: in a mine, it voids a
+// gathered spill before the newcomer can change anything, so the mine stays
 // open until it is gathered again.
 /proc/mine_world_admit_client(client/C)
 	if(!istype(map, /obj/map_metadata/nomads/mine))
-		return TRUE
-	if(IsGuestKey(C.key))
-		to_chat(C, SPAN_WARNING("Only players with a BYOND account can enter a mine."))
-		log_game("Mine world: guest [C.key] was turned away.")
-		return FALSE
+		return
 	mine_world_admissions++
 	if(mine_world_spilled)
 		mine_world_spilled = FALSE
 		fdel(MINE_SPILL_FILE)
 		log_game("Mine world: [C.key] came in after the spill; it is gathered again once nobody is left.")
-	return TRUE
-
-/proc/mine_world_show_guests_out()
-	for(var/client/C in clients)
-		if(IsGuestKey(C.key))
-			to_chat(C, SPAN_WARNING("The mine is closing. Only players with a BYOND account can stay in a mine."))
-			log_game("Mine world: guest [C.key] was shown out before the spill.")
-			del(C)
 
 /proc/mine_world_check()
 	if(!ticker || ticker.current_state != GAME_STATE_PLAYING || persistence_save_in_progress)
@@ -442,10 +434,8 @@ var/global/mine_world_admissions
 			fdel(MINE_SPILL_FILE)
 			log_game("Mine world: somebody is inside again; it is not empty.")
 		return
-	// A guest (no account, so no character that can travel) is shown out
-	// before the mine spills, and anyone connected after it spilled cancels
-	// the spill: nothing they did after it was gathered may be lost.
-	mine_world_show_guests_out()
+	// Gathered only with nobody connected (the host waits for that too); a
+	// newcomer voids a gathered spill on admission (mine_world_admit_client).
 	if(clients.len)
 		return
 	if(mine_world_spilled)
