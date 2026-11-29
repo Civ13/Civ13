@@ -165,7 +165,7 @@ var/global/datum/dictionary_table/dictionary_active_table
 			var/list/tokens = list()
 			for (var/index in 1 to table.patterns.len)
 				tokens += table.token(index)
-			RUSTG_CALL(RUST_G, "setup_acreplace_with_options")(table.key, json_encode(list("ascii_case_insensitive" = 1, "match_kind" = "LeftmostLongest")), json_encode(table.patterns), json_encode(tokens))
+			RUSTG_CALL(RUST_G, "setup_acreplace_with_options")(table.key, json_encode(list("ascii_case_insensitive" = 1, "match_kind" = "LeftmostLongest")), dictionary_json_list(table.patterns), dictionary_json_list(tokens))
 		for (var/era in tables)
 			var/datum/dictionary_table/table = tables[era]
 			for (var/source in table.sources)
@@ -177,6 +177,31 @@ var/global/datum/dictionary_table/dictionary_active_table
 		world.log << "Dictionary: rust_g is unavailable; using the regex."
 		return FALSE
 	return TRUE
+
+// BYOND 516 json_encode() writes control characters as lone surrogates
+// ("\x01" -> "\udc01"), which rust_g's JSON parser rejects, so the automaton
+// was never built. Encode the printable text between the markers with
+// json_encode() and write the markers as standard \u00XX escapes.
+/proc/dictionary_json_list(var/list/strings)
+	var/list/encoded = list()
+	for (var/text in strings)
+		encoded += dictionary_json_text(text)
+	return "\[" + jointext(encoded, ",") + "]"
+
+/proc/dictionary_json_text(var/text)
+	var/list/out = list()
+	var/at = 1
+	for (var/position = 1, position <= length(text), position++)
+		var/code = text2ascii(text, position)
+		if (code >= 32)
+			continue
+		if (position > at)
+			out += copytext(json_encode(copytext(text, at, position)), 2, -1)
+		out += "\\u00[code < 16 ? "0" : ""][num2text(code, 1, 16)]"
+		at = position + 1
+	if (at <= length(text))
+		out += copytext(json_encode(copytext(text, at)), 2, -1)
+	return "\"" + jointext(out, "") + "\""
 
 /datum/speech_dictionary/proc/match_regex(var/datum/dictionary_table/table, var/view)
 	if (!table.matcher)

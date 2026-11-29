@@ -55,6 +55,24 @@ class DictionarySources(unittest.TestCase):
         self.assertIn('!= match_regex(table, view)', setup)
         self.assertEqual(setup.count('return FALSE'), 2)
         self.assertIn('use_rustg ? RUSTG_CALL(RUST_G, "acreplace")(table.key, view) : match_regex(table, view)', helper)
+        # BYOND 516 json_encode() turns the control-character markers into lone
+        # surrogates that rust_g rejects, so patterns and tokens never go
+        # through it whole.
+        self.assertIn('dictionary_json_list(table.patterns), dictionary_json_list(tokens)', setup)
+        self.assertNotIn('json_encode(table.patterns)', helper)
+        self.assertNotIn('json_encode(tokens)', helper)
+        self.assertIn('/proc/dictionary_json_text(var/text)', helper)
+
+    def test_native_runner_requires_rustg(self):
+        runner = (Path(prepare.__file__).resolve().parent / 'run_native.py').read_text(encoding='utf-8')
+        self.assertIn("'--byond-bin'", runner)
+        self.assertIn("'--rust-g'", runner)
+        text = prepare.read('tests/dictionary_era/prepare.py')
+        self.assertIn("corpus['engine'] != 'rust_g'", text)
+        corpus = json.loads(prepare.read('tests/dictionary_era/corpus.json'))
+        punctuation = {record['source'] for record in corpus['records']
+                       if record['source'] and not any(c.isalnum() for c in record['source'])}
+        self.assertTrue({';(', ';)', ':(', ':)'} <= punctuation, punctuation)
 
     def test_preparer_is_deterministic(self):
         with tempfile.TemporaryDirectory() as tmp:
