@@ -303,6 +303,44 @@ Slots are never capped, but opening a mine is deliberate work:
 A mine head that is finished but never entered issues its mine id only at the
 first descent, so an abandoned dig makes no record.
 
+### How a land asks for a mine (phase 3, built)
+
+The coordinator decides mines, as it decides the world chart's lands, in
+`tools/transfer_storage/mine_service.py`. A world queues an ask with its
+transfer agent (`/mine/request`) and reads the answer with `/mines` after the
+next pass (`/mine/seen` drops an outcome it has told):
+
+- `dig`: a new mine, at the first descent through a finished head. It names
+  the flavor, the head (x, y and the depth of the level it stands on), the
+  first floor's depth and the land's map id; a drift names the mine it is dug
+  from instead of a map id, and only the world holding that mine may dig it.
+  The coordinator checks the cooldown and the spacing against every mine of
+  that land (or every drift of that mine) on the same level, issues the
+  record (`mine_records.issue`, which keeps the flavor's depth rules) and
+  opens it.
+- `open`: a mine already dug, from the land its head stands on. A mine with
+  a world already, or one forming, is left as it is. One whose entrance store
+  holds anything is refused with how much is left in it.
+- `emptied`: the origin land's entrance store was emptied of that
+  generation's spill (`mine_records.store_emptied`).
+
+Opening takes a free slot through the chart (`WorldChart.take_slot`), so lands
+and mines share the pool: with none free it waits for a land being cleared or
+parked, or asks the host for one more slot, and says to try again in a few
+minutes. It writes `wanted/<slot>.json` naming the mine, and the host forms it
+there (phase 1). Each outcome names the mine (a new mine's id) and, when
+refused, why; the coordinator keeps it until the agent drops the ask, so a lost
+answer is sent again and never decided twice.
+
+Every world's `/mines` lists the mines whose heads stand in it (a land's own;
+a mine world's own and its drifts) with flavor, head, floors, generation,
+entrance store (generation and item count, or none) and trip. The trip is the
+coordinator's word on the mine's world: `ASSIGNED` (forming), `READY` (its
+slot is up: trips go there), `CLOSING` (nobody inside, the host is collapsing
+it) or `REFUSED` (it could not form: why; kept 6 hours). A collapsed mine has
+no trip. A failed wish naming a mine is the mine service's to read and clear;
+the chart leaves it alone.
+
 ## Launcher and host tools
 
 The launcher must stay in step with every server-management feature:
@@ -335,7 +373,7 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 | --- | --- | --- |
 | 1. Shared pool (built) | Slot state `MINE` and content, `wanted` naming a mine, mine records with generations, `mine-status`, give and collapse (release) by mine id, the collapse only on the world's `mine_empty` report, the entrance store record (a collapse moves the world's spill into it; a mine with a full store never forms), launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | `tests/gaia_host/test_mine_slots.py` beside `test_expedition_slots.py`: issue, never reuse, flavors, new seed per generation, collapse deletes the save, no collapse without the report, a saved world with no spill keeps its save, the store blocks the next generation until emptied, land slots unchanged. Launcher tests. |
 | 2. Mine world (built) | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor and generation, depth 5 to 8 ore factors, origin continent and era rates, `mine_empty` in the world status, gathering the spill before it. | Native probe: floors form from the seed, a new seed forms different veins, ore follows the true depth and origin rates, save and reload round trip while open, every loose item (floor, crate, cart, dead body) in the spill. Measured memory and start time of an idle mine world on the pinned BYOND. |
-| 3. Entrances, trips and collapse | Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
+| 3. Entrances, trips and collapse | The coordinator's mine service (built: dig and open asks, slots shared with lands, trips and the `/mines` list). Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
 Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
