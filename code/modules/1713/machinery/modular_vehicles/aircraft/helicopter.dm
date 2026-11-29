@@ -132,6 +132,8 @@
 		return
 	burn_flight_fuel()
 	note_field_work(driver, "flight")
+	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
+	air_approach_tick()
 	if (check_engine())
 		if (stall_seconds)
 			pilot_message(SPAN_NOTICE("The engine catches and the rotor bites again."))

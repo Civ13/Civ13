@@ -190,6 +190,7 @@
 		if (moved)
 			sail_paid(sail_tiles())
 			strait_notice() // naval/strait_boom.dm
+			sea_approach_notice() // naval/ship_edge_approach.dm
 			return TRUE
 	if (hop)
 		last_refusal = body.last_refusal

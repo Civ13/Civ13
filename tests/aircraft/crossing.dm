@@ -105,6 +105,52 @@
 	EP.currentspeed = EP.speeds
 	aircraft_check(!EP.do_vehicle_check() && EP.edge_blocked && !EP.air_crossing_asking, "with edge travel on, an edge with nothing beyond still stops her")
 	qdel(EP)
+
+	// ---- Word sent ahead (aircraft_edge_approach.dm, edge_approach.dm) ----
+	shard_group.region = "europe"
+	shard_group.peers["asia"] = list("name" = "Asia", "kind" = "SURFACE", "state" = "UP")
+	var/obj/structure/vehicleparts/axis/aircraft/WA = build_light_plane(locate(8, 30, 2))
+	var/obj/structure/engine/internal/WAE = WA.engine
+	WAE.fueltank.reagents.add_reagent(WAE.fuels[1], 100, safety = TRUE)
+	WA.set_flight_state(AIRCRAFT_CRUISE)
+	WA.dir = EAST
+	WA.air_approach_tick()
+	var/list/WR = WA.edge_approach_reading()
+	aircraft_check(WR && WR["id"] == "asia" && WR["place"] == "Asia" && WR["state"] == "READY" && WR["tiles"] == world.maxx - 11, "heading east off Europe, the radio names Asia ahead, ready ([WR ? "[WR["place"]] [WR["state"]] [WR["tiles"]] [WR["why"]]" : "nothing"])")
+	aircraft_check(islist(edge_approach_lands) && islist(edge_approach_lands["asia"]) && !isnull(edge_approach_lands["asia"]["asked"]), "word is sent ahead to Asia once")
+	var/asked_at = edge_approach_lands["asia"]["asked"]
+	WA.air_approach_tick()
+	aircraft_check(edge_approach_lands["asia"]["asked"] == asked_at, "a second look ahead sends no second word")
+	shard_group.peers["asia"]["state"] = "ASLEEP"
+	WA.air_approach_tick()
+	WR = WA.edge_approach_reading()
+	aircraft_check(WR && WR["state"] == "CLOSED" && findtext(WR["why"], "nobody answers"), "a sleeping land nobody can wake reads closed ([WR ? WR["why"] : "nothing"])")
+	shard_group.peers["asia"]["state"] = "UP"
+	shard_group.peers["asia"]["transfers_held"] = TRUE
+	WA.air_approach_tick()
+	WR = WA.edge_approach_reading()
+	aircraft_check(WR && WR["state"] == "CLOSED" && findtext(WR["why"], "closed to arrivals"), "a land closed to arrivals reads closed")
+	shard_group.peers["asia"]["transfers_held"] = FALSE
+	WAE.fueltank.reagents.clear_reagents()
+	WA.air_approach_tick()
+	WR = WA.edge_approach_reading()
+	aircraft_check(WR && WR["state"] == "CLOSED" && (findtext(WR["why"], "too little fuel") || findtext(WR["why"], "no word")), "with an empty tank the flight is refused before the edge ([WR ? WR["why"] : "nothing"])")
+	WA.dir = SOUTH
+	WA.set_flight_state(AIRCRAFT_GROUND)
+	WA.air_approach_tick()
+	aircraft_check(isnull(WA.edge_approach_reading()), "on the ground nothing is reckoned ahead")
+	shard_group.edge_travel_oceans = FALSE
+	WA.set_flight_state(AIRCRAFT_CRUISE)
+	WA.air_approach_tick()
+	aircraft_check(isnull(WA.edge_approach_reading()), "without edge travel nothing is reckoned ahead")
+	qdel(WA)
+	// Ships share the land ahead: the navigator's reckoning along her heading.
+	var/list/SA = sea_approach_ahead("europe", list(world.maxx - 9, 30, world.maxx - 7, 32), EAST, 30)
+	aircraft_check(islist(SA) && SA[2] == 4 && islist(SA[1]) && SA[1][1] == "asia", "a ship heading east off Europe reckons Asia four tiles ahead ([islist(SA) ? "[SA[2]] [islist(SA[1]) ? SA[1][1] : SA[1]]" : "nothing"])")
+	aircraft_check(isnull(sea_approach_ahead("europe", list(world.maxx - 9, 30, world.maxx - 7, 32), EAST, 2)), "beyond the reckoning's reach nothing is named")
+	aircraft_check(edge_approach_clause("She cannot sail.") == "she cannot sail", "refusals read as clauses")
+	shard_group.peers -= "asia"
+	edge_approach_lands = null
 	shard_group.edge_travel_oceans = FALSE
 	shard_group.region = "gaia"
 	shard_group.peers -= list("northamerica", "europe", "southamerica")

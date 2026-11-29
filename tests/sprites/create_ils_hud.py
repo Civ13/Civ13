@@ -165,8 +165,32 @@ def same(a, b):
 
 # ------------------------------------------------------------- design preview
 
-def reading_states(reading):
+LINE_CHARS = 18
+
+
+def edge_line(edge):
+    """Mirror of /obj/screen/vehicle/flight/ils/proc/edge_line."""
+    word, colour = 'READY', '#80ff80'
+    if edge['state'] == 'WAKING':
+        word, colour = ('WAKE %dS' % min(edge['eta'], 999) if edge['eta'] > 0 else 'WAKING'), '#ffc040'
+    elif edge['state'] == 'CLOSED':
+        word, colour = 'CLOSED', '#ff6060'
+    rest = ' %d %s' % (edge['tiles'], word)
+    room = max(4, min(8, LINE_CHARS - len(rest)))
+    return (edge['place'][:room].upper() + rest, colour)
+
+
+def reading_states(reading, edge=None):
     """Mirror of /obj/screen/vehicle/flight/ils/refresh_label: overlays and text lines."""
+    over, lines = ils_states(reading)
+    if edge:
+        if reading is None:
+            lines = lines[:1]
+        lines.append(edge_line(edge))
+    return over, lines
+
+
+def ils_states(reading):
     white, grey, red, green, amber = '#ffffff', '#b0b0b0', '#ff6060', '#80ff80', '#ffc040'
     if reading is None:
         return ['ils_flag_loc', 'ils_flag_gs'], [('ILS OFF', grey), ('CLICK TO TUNE', grey)]
@@ -204,6 +228,13 @@ SAMPLES = (
     ('localizer only, wrong heading', dict(name='ILS 09', signal=True, loc_dev=-2, gs=False, gs_dev=0, dist=25, heading_ok=False, coupled=False)),
     ('nothing tuned', None),
 )
+_ON = dict(name='ILS 18', signal=True, loc_dev=1, gs=True, gs_dev=0, dist=26, heading_ok=True, coupled=True)
+EDGE_SAMPLES = (
+    ('edge ahead, ready, no ILS', None, dict(place='Europe', state='READY', eta=0, tiles=12)),
+    ('edge ahead, map waking', None, dict(place='Europe', state='WAKING', eta=40, tiles=24)),
+    ('edge closed, ILS coupled', _ON, dict(place='Mediterranean', state='CLOSED', eta=0, tiles=9)),
+    ('nothing beyond, waking, ILS tuned', dict(_ON, coupled=False), dict(place='The edge', state='WAKING', eta=0, tiles=30)),
+)
 
 
 def font(size):
@@ -236,9 +267,9 @@ def preview(path, states, scale=4):
                (0, 1): 'gear_down', (1, 1): 'speed_3', (2, 1): 'gear_up',
                (0, 2): 'speed_off', (1, 2): 'speed_off', (2, 2): 'speed_off'}
     labels = {(0, 2): 'DESCEND', (1, 2): 'LOW 2', (2, 2): 'CLIMB'}
-    panel_w, panel_h = 3 * SIZE + 8, 5 * SIZE + 4
+    panel_w, panel_h = 3 * SIZE + 8, 5 * SIZE + 14
     panels = []
-    for title, reading in SAMPLES:
+    for title, reading, edge in [s + (None,) for s in SAMPLES] + list(EDGE_SAMPLES):
         im = Image.new('RGBA', (panel_w, panel_h), (88, 108, 68, 255))
         draw = ImageDraw.Draw(im)
         ox, oy = 4, 2
@@ -247,7 +278,7 @@ def preview(path, states, scale=4):
         for (col, row), text in labels.items():
             # the flight row draws its label over the tile, as the game does now
             outlined(draw, ox + col * SIZE + 16, oy + row * SIZE + 11, text, (255, 255, 255), small)
-        over, lines = reading_states(reading)
+        over, lines = reading_states(reading, edge)
         dial = by_name['ils'].copy()
         for state in over:
             dial.alpha_composite(by_name[state])
