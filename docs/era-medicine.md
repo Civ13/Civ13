@@ -215,7 +215,16 @@ Still to build:
 
 ## Phase 6 - 2013 and 2026: certainty and coordination
 
-- Faster diagnostics (a handheld analyzer that reads what the lab reads).
+Built first (phase 6a):
+
+- Medical analyzer (Emergency Medicine): a handheld scanner (3 electronics)
+  that, used on a person on help intent, reads blood type and volume, pulse,
+  temperature, the poisons in the blood and stomach with their doses, and the
+  illness by name: what the lab reads, at the bedside (`diagnostics.dm`). It
+  reuses the unused "analyzer" sprite in `icons/obj/chemical.dmi`.
+
+Still to build:
+
 - Targeted antidotes for named poisons.
 - Better prosthetics and rehabilitation.
 - Shared clinical records and coordinated medical supply between regions,
