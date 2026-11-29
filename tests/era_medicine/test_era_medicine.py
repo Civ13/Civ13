@@ -328,6 +328,18 @@ class Phase5c(unittest.TestCase):
         self.assertTrue((ROOT / "tests/sprites/create_patient_monitor.py").exists())
 
 
+class Phase6b(unittest.TestCase):
+    def test_targeted_antidotes(self):
+        anti = read("code/modules/medicine/antidotes.dm")
+        self.assertIn('list("cyanide")', block(anti, "/datum/reagent/sodium_thiosulfate/affect_blood("))
+        self.assertIn('table["opioid"]', block(anti, "/datum/reagent/naloxone/affect_blood("))
+        self.assertIn("map.ordinal_age < 7", block(anti, "/datum/chemical_reaction/sodium_thiosulfate/can_happen("))
+        self.assertIn("map.ordinal_age < 8", block(anti, "/datum/chemical_reaction/naloxone/can_happen("))
+        self.assertIn("dimercaprol_bind_arsenic(M, removed)", read("code/modules/1713/mercury_crafts.dm"))
+        self.assertEqual(MATRIX["remedies"]["sodium_thiosulfate"]["node"], "modern_medicine")
+        self.assertEqual(MATRIX["remedies"]["naloxone"]["node"], "emergency_medicine")
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")

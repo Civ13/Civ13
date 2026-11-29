@@ -138,6 +138,15 @@ Then (phase 3b):
 - Diagnosis by symptoms already works: the handbook names the illness and its
   stage from what it sees and lists only what the reader can supply.
 
+Phase 6b (targeted antidotes, `code/modules/medicine/antidotes.dm`): once a
+blood or stomach test names the poison, the doctor can treat that poison.
+Dimercaprol also binds arsenic in the blood (2 units per unit), and the lab
+tests now count arsenic as a poison. Sodium thiosulfate (sodium sulfide,
+sulfur and water, from the 1969 epoch) binds cyanide (3 units per unit) and
+eases the choking. Naloxone (morphine, acetone and sulphuric acid, from the
+2013 epoch) pushes opioids out of the blood (3 units per unit) and brings
+back breathing, and a dependent patient feels withdrawal.
+
 Still to build:
 
 - Infirmary role: sanitation (washed bedding, cleaned floors).
@@ -229,7 +238,6 @@ Built first (phase 6a):
 
 Still to build:
 
-- Targeted antidotes for named poisons.
 - Better prosthetics and rehabilitation.
 - Shared clinical records and coordinated medical supply between regions,
   carried by players (no NPC economy).
