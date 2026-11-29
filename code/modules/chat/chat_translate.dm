@@ -89,11 +89,51 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 /datum/chat_translator/proc/enabled()
 	return config && istext(config.chat_translate_url) && length(config.chat_translate_url) && !no_rust_g
 
-// Tells a chat window whether this world translates for it. Sent once the page
-// is ready (/datum/chat/proc/on_ready).
+// Tells a chat window whether this world translates for it, and the reader's
+// saved Translate chat choice. Sent once the page is ready
+// (/datum/chat/proc/on_ready).
 /datum/chat_translator/proc/announce(client/C)
-	if (C)
-		C << output(enabled() ? "1" : "0", "browser_chat:setTranslateServer")
+	if (!C)
+		return
+	C << output(enabled() ? "1" : "0", "browser_chat:setTranslateServer")
+	var/datum/preferences/P = C.prefs
+	var/mode = P ? chat_translate_clean_mode(P.chat_translate_mode) : ""
+	var/lang = P ? chat_translate_clean_language_choice(P.chat_translate_lang) : ""
+	C << output(list2params(list(mode, lang)), "browser_chat:setTranslatePrefs")
+
+// Translate chat (Val, 2026-11-29): "off" (no Translate buttons, nothing is
+// sent), "demand" (a Translate button on lines that may be foreign) or "auto"
+// (new lines are translated as they arrive). "" when not a known mode.
+/proc/chat_translate_clean_mode(mode)
+	return (mode in list("off", "demand", "auto")) ? mode : ""
+
+// System is a saved choice, not a legal language for a translation request.
+/proc/chat_translate_clean_language_choice(lang)
+	return (istext(lang) && (lang == "system" || chat_translate_languages[lang])) ? lang : ""
+
+// The chat window's ?chat_translate_pref=<mode>&lang=<choice>. Saved with the
+// player's preferences, so the choice follows the account to other computers.
+/datum/chat_translator/proc/save_reader_choice(client/C, mode, lang)
+	if (!istype(C, /client) || !C.prefs)
+		return
+	mode = chat_translate_clean_mode(mode)
+	lang = chat_translate_clean_language_choice(lang)
+	if (!mode || !lang)
+		return
+	var/datum/preferences/P = C.prefs
+	if (P.chat_translate_mode == mode && P.chat_translate_lang == lang)
+		return
+	P.chat_translate_mode = mode
+	P.chat_translate_lang = lang
+	P.save_preferences()
+
+// A reader who turned translation off never reaches the translator, even if
+// an old page still asks.
+/datum/chat_translator/proc/reader_turned_off(C)
+	if (!istype(C, /client))
+		return FALSE
+	var/client/reader = C
+	return reader.prefs && reader.prefs.chat_translate_mode == "off"
 
 // The page's request: chat_translate=<id>&lang=<code>&text=<plain text>.
 /datum/chat_translator/proc/handle_topic(client/C, list/href_list)
@@ -109,9 +149,12 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	// From here every request is answered, with an empty translation when
 	// there is none, so the page moves on to its next line at once.
 	text = clean_text(text)
-	if (!text || !enabled() || !allow(C) || world.time < paused_until)
+	if (!text || !enabled() || world.time < paused_until || reader_turned_off(C))
 		deliver_one(C, id, lang, "")
 		return
+	// Cached and plainly English lines cost the translator nothing, so they
+	// do not count against the reader's per-minute allowance (busy chat in
+	// automatic mode would otherwise use it up on English lines).
 	var/key = "[lang]\n[text]"
 	var/list/hit = cache[key]
 	if (hit)
@@ -120,6 +163,9 @@ var/global/list/chat_translate_english_words = chat_translate_english_words_tabl
 	if (lang == "en" && looks_english(text))
 		remember(key, "en", "")
 		deliver_one(C, id, "en", "")
+		return
+	if (!allow(C))
+		deliver_one(C, id, lang, "")
 		return
 	if (waiting[key])
 		var/list/W = waiting[key]

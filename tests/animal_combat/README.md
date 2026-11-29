@@ -42,8 +42,10 @@ triggers, cooldowns, timing limits and client reproduction steps.
 fed predators ignore people beyond `predator_encroach_range` (3 tiles) unless
 starving or hurt by them, give up an unprovoking person past
 `predator_chase_range`, give up a chase after `chase_give_up_tiles` (30) tiles
-without a bite and leave that target alone for `chase_give_up_cooldown` (one
-minute) unless it hurts them again, reset the count on each bite, bite once per cooldown (move_to_delay seconds, clamped to
+without a bite or once the target is `chase_give_up_distance` (10) tiles away,
+and leave that target alone for `chase_give_up_cooldown` (one
+minute) unless it hurts them again from closer than that distance (hurt from
+further away, it flees instead), reset the count on each bite, bite once per cooldown (move_to_delay seconds, clamped to
 2-4 s) whichever caller reaches `AttackTarget`, keep biting when hungry instead
 of foraging, bite a provoking adjacent attacker back at once (once per cooldown), roll
 damage across the whole range, and break bone on a heavy bite only with

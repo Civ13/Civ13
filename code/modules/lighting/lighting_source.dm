@@ -231,11 +231,10 @@
 			if (!T.affecting_lights)
 				T.affecting_lights = list()
 
-			if (T.corner_ne)
-				var/datum/lighting_corner/C = T.corner_ne
-				if (!C.active)
-					END_FOR_DVIEW
-					return
+			var/datum/lighting_corner/northeast_corner = T.corner_ne
+			if (northeast_corner && !northeast_corner.active)
+				END_FOR_DVIEW
+				return
 
 			T.affecting_lights += src
 			affecting_turfs += T

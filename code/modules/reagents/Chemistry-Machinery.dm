@@ -244,12 +244,13 @@
 
 /obj/structure/chemical_dispenser/full/laboratory
 	name = "laboratory feedstock dispenser"
-	desc = "A finite starter supply of game laboratory feedstocks; refill it with reagent containers."
+	desc = "Stores laboratory feedstocks. It starts empty: pour in chemicals you have made from reagent containers, then fill beakers from it."
 
+// It starts empty and is stocked only with what players pour in
+// (docs/chemical-feedstocks.md). A saved dispenser keeps its saved stock.
 /obj/structure/chemical_dispenser/full/laboratory/New()
 	..()
-	for(var/id in list("carbon", "sulfur", "boron", "titanium", "water", "pethanol"))
-		dispensable_reagents += list(list(id, 100))
+	dispensable_reagents = list()
 
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

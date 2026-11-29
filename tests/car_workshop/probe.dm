@@ -87,7 +87,7 @@ var/car_probe_error = FALSE
 		map.ordinal_age = 8
 		for (var/turf/T in world) T.ChangeTurf(/turf/floor/dirt, FALSE, FALSE)
 		var/obj/structure/car_workshop/W = new(locate(12,12,1))
-		car_check("workbench" in icon_states(W.icon), "effective workshop sprite exists")
+		car_check((W.icon_state in icon_states(W.icon)) && ("[W.icon_state]_on" in icon_states(W.icon)), "effective workshop sprite exists, idle and working")
 		car_check(get_recipe_node_req("/obj/structure/car_workshop") == "automobiles", "workshop research mapping")
 		var/list/models = W.models()
 		for (var/model in models)

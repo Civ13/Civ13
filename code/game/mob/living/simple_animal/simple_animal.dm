@@ -119,6 +119,7 @@
 	var/predator_starving_hunger = 150 // ...or when their hunger is below this
 	var/predator_chase_range = 6 // an unprovoked, fed predator gives up a person who gets this far away
 	var/chase_give_up_tiles = 30 // tiles an animal chases one target without biting before it gives up; 0 never gives up
+	var/chase_give_up_distance = 10 // a target this many tiles away or more is given up; 0 never
 	var/chase_give_up_cooldown = 600 // ds before it will go after that same target again
 	var/tmp/atom/chase_target // what the current chase is after
 	var/tmp/turf/chase_last_turf

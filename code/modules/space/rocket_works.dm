@@ -143,8 +143,8 @@
 /obj/structure/rocket_works
 	name = "rocket works"
 	desc = "A tall assembly hall with jigs, welding bays and a test cell. Feed it steel, aluminium, copper and electronics (and iridium for nuclear engines), give it a rocket sheet, and it builds the sheet's sections one by one."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "workbench"
+	icon = 'icons/obj/vehicle_presses.dmi' // tests/sprites/create_vehicle_presses.py
+	icon_state = "rocket_works"
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
@@ -164,6 +164,8 @@
 /obj/structure/rocket_works/after_load()
 	..()
 	busy = FALSE
+	icon = initial(icon)
+	icon_state = initial(icon_state)
 
 /obj/structure/rocket_works/proc/order()
 	return order_code ? rocket_plan_from_code(order_code) : null
@@ -300,7 +302,9 @@
 		return null
 	busy = TRUE
 	visible_message(SPAN_NOTICE("[H] starts \the [src] on the next section."))
+	icon_state = "rocket_works_on"
 	var/done = H ? do_after(H, ROCKET_WORKS_BUILD_TIME, src) : TRUE
+	icon_state = initial(icon_state)
 	busy = FALSE
 	var/turf/T = output_turf()
 	if (QDELETED(src) || !done || !T || order_code != D.to_code() || D.stack[built + 1] != key)

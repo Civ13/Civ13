@@ -1,7 +1,9 @@
 # Deep mines as separate regions
 
-Status: **phase 1 built (the shared slot pool and mine records); no mine
-world or entrance yet.** Revised 2026-11-29 at Val's direction:
+Status: **phases 1 and 2 built (the shared slot pool, mine records and the
+mine world); phase 3 partly built (the coordinator's mine service, mine heads,
+trips and the entrance store); mines stay off until the group switch
+(`mines`) is turned on.** Revised 2026-11-29 at Val's direction:
 small mines are their own regions (shards), and they **collapse and form
 afresh** once nobody is inside, so they are a renewable source of ore that
 leaves no saves behind. Nothing left lying in a mine is lost to a collapse:
@@ -115,7 +117,8 @@ design and sits beside the land's own cave.
 Depths 1 to 4 use the existing table in `underground_ores.dm`. Depths 5 to 8
 extend it the same way: copper, tin, iron and coal at factor 1, while silver,
 gold, gems, diamond, uranium, cobalt, chromite, nickel, obsidian and cinnabar
-keep rising (proposed 3 to 5 at depth 8), and bauxite and flint stay at 0. The
+keep rising (3 to 5 at depth 8), lead, saltpeter and sulphur keep their
+depth 4 factor, and bauxite and flint stay at 0. The
 factor still multiplies `continent_ore_factor` of the **origin land**, so its
 continent rates and every era gate apply in the mine as on the land: depth
 makes an ore richer where it is already found, never earlier. Hot rock and
@@ -125,6 +128,32 @@ needed; any later deep-only find is a separate decision.
 Ore never refills inside an open mine, but a mine is renewable: once it
 collapses (below), its next opening forms new rock and new veins from a new
 seed. A worked-out mine is left, allowed to collapse, and entered again.
+
+### How the mine world is built (phase 2)
+
+- **Map.** `tools/procedural_maps/mine.py` writes the slot's map: the first
+  floor only, a bedrock rim around unformed rock with the 7 x 7 landing
+  chamber and the way up in its middle, ringed by formed rock. The map
+  metadata is `/obj/map_metadata/nomads/mine`, with the first floor as its
+  compiled underground level, so its rock forms as it is dug and **Dig down**
+  adds the next floor under it, down to the flavor's floor count, as on any
+  land (`dug_underground.dm`).
+- **Rock and ore** (`code/modules/persistence/mine_world.dm`). Pockets and
+  veins come from the generation's seed (`underground_seed`), so each opening
+  forms new rock. A floor's ore factor uses its true depth (`top_depth` plus
+  the floor) from the depth table; the origin land's continent rates apply at
+  their settled values (`continent_map_id`, no phase-in), and the mine follows
+  its origin land's era each time it polls it (`region_peer_epoch`). It starts
+  in the Stone Age until the origin land first answers.
+- **Empty and spill.** Every 30 seconds the world checks for a living
+  character, online or asleep. After 10 minutes with none it gathers every
+  item left in it (floors, crates, carts and the gear of the dead, as a trip
+  records it) into `data/mine-spill.json` and reports `mine_empty` in its
+  status. Anyone found inside again cancels the spill. A spill bigger than the
+  store takes (20000 items) keeps the mine open and tells the admins; an item
+  no trip can carry is buried with the mine and named in the log.
+- **Not yet:** the way up does nothing until the entrances and trips of
+  phase 3; sleepers are not yet brought up, so a sleeper keeps a mine open.
 
 ## Identity and records
 
@@ -136,6 +165,7 @@ expedition slots, not in any game world:
 | --- | --- |
 | `id` | Issued from a counter, never reused (`mine-12`). Never derived from a name, a z or a coordinate. |
 | `origin` | Region id of the land the mine head stands in; for a drift, the land its parent mine hangs from. |
+| `origin_map` | That land's map id (`NOMADS_GAIA`): the continent whose rates the mine mines at. A drift takes its parent's. |
 | `parent` | For a drift, the mine id it was dug from (its head is a tile in that mine); empty otherwise. |
 | `flavor` | `pit`, `deep` or `drift`: fixes floors, floor size and depths. |
 | `head` | The mine head's tile on the origin land: x, y and its logical depth. |
@@ -275,6 +305,113 @@ Slots are never capped, but opening a mine is deliberate work:
 A mine head that is finished but never entered issues its mine id only at the
 first descent, so an abandoned dig makes no record.
 
+### Mine heads and trips (phase 3, built)
+
+Nothing of this runs until the host turns on the group option `mines` (group
+JSON, default off; `shard_region.json` carries it to every world as
+`shard_group.mines`). Then (`code/modules/persistence/mine_heads.dm`):
+
+- **Digging a head.** Dig > Tunnel with a shovel offers "Mine head" where a
+  flavor allows: a pit mine on the open surface, a deep shaft on the land's
+  lowest dug level (its floors must end by depth 8), and in a mine world a
+  drift beside the bedrock rim of a floor. Lands across the sea hold none. It
+  takes 10 wood planks in hand and a minute's dig (strength and crafting
+  shorten it), a clear diggable floor, and at least 30 tiles from any other
+  head on the level (15 between pits). The head is a region gate that never
+  burns or blows up, and keeps its flavor and mine through a save.
+- **The first descent** asks the coordinator to dig the mine (op `dig`), after
+  saying the mine is its own world that falls in and forms afresh, and the
+  three-hour wait between new mines. The head keeps the mine id it is given.
+  A later descent asks it to open the mine (op `open`) when the mine has no
+  world or could not form. Each ask waits up to 40 seconds for its outcome and
+  drops it once told.
+- **Going down** is an ordinary region trip (travel hold, wake of a sleeping
+  slot, everything worn and carried), allowed only once the coordinator says
+  the mine is `READY`, to its slot. Until then the head says the mine is being
+  opened, is falling in, or that its entrance store still holds something.
+  The base trail refuses expedition slots unless the gate says
+  `expedition_trip()` (a crossing ship, a mine head or a way up).
+- **Arriving** in the mine world is at the way up, the only gate there.
+- **The way up** (`mine_way_up`, now a region gate) leads to the origin land,
+  or for a drift to the mine it was dug from while that mine is up. It takes
+  hurt travellers too and cannot be destroyed. Coming up arrives at the mine's
+  head, or the nearest safe floor within 7 tiles of it (of where the record
+  says it stood, if the head is gone); a drift's travellers coming out on the
+  land arrive at its parent's head.
+- **Death in a mine** sends the home back to the land the mine hangs from, as
+  the raid rule does (`region_home_death`).
+
+Carts and pulled loads do not ride the shaft yet (a trip still refuses
+pulling); sleepers and the timed and called collapse are the next parts of
+phase 3.
+
+### The entrance store (phase 3, built)
+
+A collapse moves what was left lying in the mine into its store record
+(phase 1). The store is built into the land mine head the mine's chain hangs
+from: a drift's store sits at the surface head, not the drift mouth inside
+another mine, and that head lists each mine's store apart.
+
+- **Delivery.** Each pass, the coordinator tells a land's agent which stores
+  it keeps (`mine_stores_keep` on `/homes`) and reads which it holds whole
+  (`mine_stores`, as `generation/items`). A store the agent lacks is sent with
+  `/mine/store/put` in parts of at most 1,000 things or 600 KiB, so no request
+  nears the agent's 1 MiB limit; one already held is never sent again. The
+  agent drops a store the coordinator no longer keeps. A land's `/mines` shows
+  every drift with a store under its heads, and the mines up to its head.
+- **At the head.** Touching the head fetches a store of a generation it has
+  not taken in (`/mine/store`) and saves it on the head (`store_json`), adding
+  it to any leftovers of an earlier generation. While it holds anything the
+  head offers it first: take one thing, take everything (laid at the head), or
+  climb down when the mine is open. Players only take things out; nothing is
+  put in from the world. A take is checked again after the menu, so two
+  players never take the same thing.
+- **Emptied.** Once a mine's store is taken out to the last thing the head
+  asks `emptied` with that generation, and forgets the store only once the
+  coordinator answers. Until then the coordinator keeps its copy, and the
+  mine cannot form again, so a crash before the head saved gives the store
+  back rather than losing it, and the agent drops it the same pass the
+  coordinator forgets it. A thing that cannot be made any more (a removed
+  type) is logged and dropped.
+
+### How a land asks for a mine (phase 3, built)
+
+The coordinator decides mines, as it decides the world chart's lands, in
+`tools/transfer_storage/mine_service.py`. A world queues an ask with its
+transfer agent (`/mine/request`) and reads the answer with `/mines` after the
+next pass (`/mine/seen` drops an outcome it has told):
+
+- `dig`: a new mine, at the first descent through a finished head. It names
+  the flavor, the head (x, y and the depth of the level it stands on), the
+  first floor's depth and the land's map id; a drift names the mine it is dug
+  from instead of a map id, and only the world holding that mine may dig it.
+  The coordinator checks the cooldown and the spacing against every mine of
+  that land (or every drift of that mine) on the same level, issues the
+  record (`mine_records.issue`, which keeps the flavor's depth rules) and
+  opens it.
+- `open`: a mine already dug, from the land its head stands on. A mine with
+  a world already, or one forming, is left as it is. One whose entrance store
+  holds anything is refused with how much is left in it.
+- `emptied`: the origin land's entrance store was emptied of that
+  generation's spill (`mine_records.store_emptied`).
+
+Opening takes a free slot through the chart (`WorldChart.take_slot`), so lands
+and mines share the pool: with none free it waits for a land being cleared or
+parked, or asks the host for one more slot, and says to try again in a few
+minutes. It writes `wanted/<slot>.json` naming the mine, and the host forms it
+there (phase 1). Each outcome names the mine (a new mine's id) and, when
+refused, why; the coordinator keeps it until the agent drops the ask, so a lost
+answer is sent again and never decided twice.
+
+Every world's `/mines` lists the mines whose heads stand in it (a land's own;
+a mine world's own and its drifts) with flavor, head, floors, generation,
+entrance store (generation and item count, or none) and trip. The trip is the
+coordinator's word on the mine's world: `ASSIGNED` (forming), `READY` (its
+slot is up: trips go there), `CLOSING` (nobody inside, the host is collapsing
+it) or `REFUSED` (it could not form: why; kept 6 hours). A collapsed mine has
+no trip. A failed wish naming a mine is the mine service's to read and clear;
+the chart leaves it alone.
+
 ## Launcher and host tools
 
 The launcher must stay in step with every server-management feature:
@@ -306,8 +443,8 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 | Phase | Delivers | Evidence |
 | --- | --- | --- |
 | 1. Shared pool (built) | Slot state `MINE` and content, `wanted` naming a mine, mine records with generations, `mine-status`, give and collapse (release) by mine id, the collapse only on the world's `mine_empty` report, the entrance store record (a collapse moves the world's spill into it; a mine with a full store never forms), launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | `tests/gaia_host/test_mine_slots.py` beside `test_expedition_slots.py`: issue, never reuse, flavors, new seed per generation, collapse deletes the save, no collapse without the report, a saved world with no spill keeps its save, the store blocks the next generation until emptied, land slots unchanged. Launcher tests. |
-| 2. Mine world | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor and generation, depth 5 to 8 ore factors, origin continent and era rates, `mine_empty` in the world status, gathering the spill before it. | Native probe: floors form from the seed, a new seed forms different veins, ore follows the true depth and origin rates, save and reload round trip while open, every loose item (floor, crate, cart, dead body) in the spill. Measured memory and start time of an idle mine world on the pinned BYOND. |
-| 3. Entrances, trips and collapse | Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
+| 2. Mine world (built) | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor and generation, depth 5 to 8 ore factors, origin continent and era rates, `mine_empty` in the world status, gathering the spill before it. | Native probe: floors form from the seed, a new seed forms different veins, ore follows the true depth and origin rates, save and reload round trip while open, every loose item (floor, crate, cart, dead body) in the spill. Measured memory and start time of an idle mine world on the pinned BYOND. |
+| 3. Entrances, trips and collapse | The coordinator's mine service (built: dig and open asks, slots shared with lands, trips and the `/mines` list). Mine heads, descent and the way up, death and the group switch (built). The entrance store at the head (built). Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
 Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.

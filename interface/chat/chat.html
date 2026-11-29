@@ -781,6 +781,7 @@
             color: #1c1c1c;
             border: 1px solid #271a0c;
             font: inherit;
+            max-width: 100%;
         }
 
         #chat-settings button {
@@ -814,9 +815,14 @@
         </div>
         <h3>Translation</h3>
         <div class="translate-config">
-            <label><input id="chat-translate-on" type="checkbox"> Automatically translate chat</label>
+            <label>Translate chat <select id="chat-translate-mode">
+                <option value="off">Off</option>
+                <option value="demand">When I press Translate</option>
+                <option value="auto">Automatically</option>
+            </select></label>
+            <label>My language <select id="chat-translate-lang"></select></label>
+            <p class="hint">These settings are saved with your game preferences.</p>
             <label>Speakers <select id="chat-translate-scope"><option value="all">Everyone</option><option value="selected">Tagged speakers only</option></select></label>
-            <label>Translate into <select id="chat-translate-lang"></select></label>
             <p class="hint" id="chat-translate-tags">Use Auto-translate beside a player's chat to tag them.</p>
             <button id="chat-translate-clear-tags" type="button" hidden>Clear speaker tags</button>
             <p class="hint" id="chat-translate-status"></p>
@@ -1550,7 +1556,13 @@
         // original stays on screen and restored history is never translated.
         // v1 saved "on" whenever the language was changed, so only its
         // language choice is kept; v2 is saved only when the player changes it.
+        // Translate chat (Val, 2026-11-29) has three modes: off (no Translate
+        // buttons, nothing sent), demand (a Translate button on lines that may
+        // be in another language) and auto. The choice is saved with the
+        // player's game preferences (setTranslatePrefs / chat_translate_pref)
+        // and copied here so the window starts with it before the server says.
         const TRANSLATE_KEY = 'civ13-chat-translate-v2';
+        const TRANSLATE_MODES = ['off', 'demand', 'auto'];
         const TRANSLATE_OLD_KEY = 'civ13-chat-translate-v1';
         const TRANSLATE_LANGS = [
             ['en', 'English'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['fr', 'French'], ['de', 'German'],
@@ -1604,19 +1616,24 @@
         // A saved choice always wins. Without one (Val, 2026-11-22), a player
         // whose desktop is not in English starts with translation on, into
         // their desktop language; English desktops start with it off.
+        // translatePrefs.saved says whether the player ever chose (here or in
+        // their game preferences), so a desktop default is never saved for them.
         function loadTranslatePrefs() {
-            const prefs = { enabled: false, lang: 'en', target: '', scope: 'all', speakers: [] };
+            const prefs = { mode: 'demand', lang: 'en', saved: false, choice: 'en', scope: 'all', speakers: [] };
             try {
                 const store = chatStorage();
                 const raw = store && store.getItem(TRANSLATE_KEY);
                 if (raw) {
                     const saved = JSON.parse(raw);
-                    if (saved && typeof saved.enabled === 'boolean') prefs.enabled = saved.enabled;
-                    if (saved && offeredLang(saved.lang) === saved.lang) prefs.lang = saved.lang;
-                    if (saved && saved.target === 'system') {
-                        prefs.target = 'system';
+                    if (saved && TRANSLATE_MODES.indexOf(saved.mode) >= 0) prefs.mode = saved.mode;
+                    else if (saved && typeof saved.enabled === 'boolean') prefs.mode = saved.enabled ? 'auto' : 'demand';
+                    if (saved && (saved.target === 'system' || saved.lang === 'system')) {
+                        prefs.choice = 'system';
                         prefs.lang = desktopLang() || 'en';
+                    } else if (saved && saved.lang && offeredLang(saved.lang) === saved.lang) {
+                        prefs.choice = prefs.lang = saved.lang;
                     }
+                    prefs.saved = true;
                     if (saved && saved.scope === 'selected') prefs.scope = 'selected';
                     if (saved && Array.isArray(saved.speakers)) {
                         prefs.speakers = [...new Set(saved.speakers.filter(validTranslateSender))].slice(-TRANSLATE_MAX_SPEAKERS);
@@ -1630,15 +1647,21 @@
             } catch (e) {
                 prefs.lang = desktopLang() || 'en';
             }
-            prefs.enabled = prefs.lang !== 'en';
+            prefs.choice = prefs.lang;
+            prefs.mode = prefs.lang !== 'en' ? 'auto' : 'demand';
             return prefs;
         }
 
         function saveTranslatePrefs() {
             try {
                 const store = chatStorage();
-                if (store) store.setItem(TRANSLATE_KEY, JSON.stringify(translatePrefs));
-            } catch (e) { /* this computer only; nothing else to do */ }
+                if (store) store.setItem(TRANSLATE_KEY, JSON.stringify({ mode: translatePrefs.mode, lang: translatePrefs.choice, scope: translatePrefs.scope, speakers: translatePrefs.speakers }));
+            } catch (e) { /* this computer only; the game preferences still have it */ }
+        }
+
+        // Saves the choice with the player's game preferences.
+        function chatSendTranslatePrefs(mode, lang) {
+            window.location.href = 'byond://?chat_translate_pref=' + encodeURIComponent(mode) + '&lang=' + encodeURIComponent(lang);
         }
 
         function langName(code) {
@@ -1683,7 +1706,7 @@
         }
 
         function automaticTranslationFor(sender) {
-            return translatePrefs.enabled && (translatePrefs.scope === 'all' || translatePrefs.speakers.includes(sender));
+            return translatePrefs.mode === 'auto' && (translatePrefs.scope === 'all' || translatePrefs.speakers.includes(sender));
         }
 
         function translateSettingsChanged() {
@@ -1721,14 +1744,15 @@
             }
             update();
             button.addEventListener('click', function () {
+                if (translatePrefs.mode === 'off') return;
                 const index = translatePrefs.speakers.indexOf(sender);
                 if (index >= 0) {
                     translatePrefs.speakers.splice(index, 1);
                 } else {
                     translatePrefs.speakers = translatePrefs.speakers.concat(sender).slice(-TRANSLATE_MAX_SPEAKERS);
-                    translatePrefs.enabled = true;
                     translatePrefs.scope = 'selected';
-                    document.getElementById('chat-translate-on').checked = true;
+                    applyTranslatePrefs('auto', translatePrefs.choice);
+                    window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice);
                     document.getElementById('chat-translate-scope').value = 'selected';
                 }
                 translateSettingsChanged();
@@ -1761,6 +1785,7 @@
             const text = translationSource(div, type);
             if (!text || text.length > TRANSLATE_MAX_CHARS) return;
             const sender = translationSender(div);
+            if (translatePrefs.mode === 'off') return;
             if (sender) offerSpeakerTag(div, sender);
             if (!(translateApi || serverTranslate)) return;
             // Letters outside the Latin script carry more each (你好 is a whole greeting).
@@ -1770,6 +1795,10 @@
                 offerTranslation(div, text);
                 return;
             }
+            // The world skips plainly English lines for an English reader, so
+            // they are never sent: automatic mode stays light on the translator
+            // and the reader's per-minute allowance in busy chat.
+            if (serverTranslate && translatePrefs.lang === 'en' && looksEnglish(text)) return;
             enqueueTranslation({ div: div, text: text, sender: sender, gen: translateGeneration });
         }
 
@@ -1862,7 +1891,7 @@
         }
 
         function stillWanted(job) {
-            return job.gen === translateGeneration && job.div.isConnected && (job.manual || automaticTranslationFor(job.sender));
+            return translatePrefs.mode !== 'off' && job.gen === translateGeneration && job.div.isConnected && (job.manual || automaticTranslationFor(job.sender));
         }
 
         function showTranslation(div, source, text) {
@@ -1991,8 +2020,12 @@
             const setup = document.getElementById('chat-translate-setup');
             if (!status) return;
             setup.hidden = true;
-            if (!translatePrefs.enabled) {
-                status.textContent = 'Automatic translation is off. You can translate individual lines.';
+            if (translatePrefs.mode === 'off') {
+                status.textContent = 'Off. Chat is shown as written, with no Translate buttons.';
+            } else if (translatePrefs.mode === 'demand' && !(translateApi || serverTranslate)) {
+                status.textContent = 'This game window cannot translate chat yet. Chat is shown as written.';
+            } else if (translatePrefs.mode === 'demand') {
+                status.textContent = 'Lines that may be in another language get a Translate button. Press it to see the line in ' + langName(translatePrefs.lang) + '.';
             } else if (serverTranslate) {
                 status.textContent = 'Lines in other languages appear in ' + langName(translatePrefs.lang) + ' under the original. The game server translates them.';
             } else if (!translateApi || !detectApi) {
@@ -2010,7 +2043,7 @@
         }
 
         function setupTranslationSettings() {
-            const on = document.getElementById('chat-translate-on');
+            const mode = document.getElementById('chat-translate-mode');
             const select = document.getElementById('chat-translate-lang');
             const scope = document.getElementById('chat-translate-scope');
             const system = document.createElement('option');
@@ -2023,17 +2056,16 @@
                 option.textContent = entry[1];
                 select.appendChild(option);
             });
-            on.checked = translatePrefs.enabled;
-            select.value = translatePrefs.target || translatePrefs.lang;
+            mode.value = translatePrefs.mode;
+            select.value = translatePrefs.choice;
             scope.value = translatePrefs.scope;
             function changed() {
-                translatePrefs.enabled = on.checked;
                 translatePrefs.scope = scope.value;
-                translatePrefs.target = select.value === 'system' ? 'system' : '';
-                translatePrefs.lang = translatePrefs.target ? (desktopLang() || 'en') : select.value;
+                applyTranslatePrefs(mode.value, select.value);
                 translateSettingsChanged();
+                window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice);
             }
-            on.addEventListener('change', changed);
+            mode.addEventListener('change', changed);
             select.addEventListener('change', changed);
             scope.addEventListener('change', changed);
             document.getElementById('chat-translate-clear-tags').addEventListener('click', function () {
@@ -2044,8 +2076,41 @@
             document.getElementById('chat-translate-setup').addEventListener('click', function () {
                 getDetector(true);
             });
-            if (translateApi && translatePrefs.enabled) getDetector(false);
+            if (translateApi && translatePrefs.mode === 'auto') getDetector(false);
             updateTranslateStatus();
+        }
+
+        // Switches modes or languages. Waiting and in-flight lines are dropped,
+        // and turning translation off removes the Translate buttons on screen.
+        function applyTranslatePrefs(mode, lang) {
+            if (TRANSLATE_MODES.indexOf(mode) < 0 || !lang || (lang !== 'system' && offeredLang(lang) !== lang)) return false;
+            const target = lang === 'system' ? (desktopLang() || 'en') : lang;
+            const changedAny = mode !== translatePrefs.mode || target !== translatePrefs.lang;
+            Object.assign(translatePrefs, { mode: mode, choice: lang, lang: target, saved: true });
+            const modeBox = document.getElementById('chat-translate-mode');
+            const langBox = document.getElementById('chat-translate-lang');
+            if (modeBox) modeBox.value = mode;
+            if (langBox) langBox.value = lang;
+            if (changedAny) {
+                translateGeneration++;
+                translateQueue.splice(0).forEach(finishOffer);
+                if (mode === 'off') document.querySelectorAll('.chat-translate-offer, .chat-translate-sender-choice').forEach(function (el) { el.remove(); });
+            }
+            updateTranslateStatus();
+            return true;
+        }
+
+        // The world's copy of the player's choice, sent when the window is
+        // ready. An empty mode means the game preferences have none yet: a
+        // choice made on this computer before then is copied into them.
+        function setTranslatePrefs(mode, lang) {
+            mode = String(mode || '');
+            lang = String(lang || '');
+            if (mode) {
+                if (applyTranslatePrefs(mode, lang === 'system' || (lang && offeredLang(lang) === lang) ? lang : translatePrefs.choice)) saveTranslatePrefs();
+                return;
+            }
+            if (translatePrefs.saved) window.chatSendTranslatePrefs(translatePrefs.mode, translatePrefs.choice);
         }
         setupTranslationSettings();
 
@@ -2310,6 +2375,8 @@
         window.chatSendTranslate = chatSendTranslate;
         window.receiveTranslation = receiveTranslation;
         window.setTranslateServer = setTranslateServer;
+        window.setTranslatePrefs = setTranslatePrefs;
+        window.chatSendTranslatePrefs = chatSendTranslatePrefs;
         window.chatSendReady = chatSendReady;
         window.chatPong = heardFromServer;
         window.startChatHeartbeat = startHeartbeat;

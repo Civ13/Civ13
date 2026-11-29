@@ -16,3 +16,8 @@ The brine cell and the gasbag pour on the pinned engine, without a client:
   and the bench then makes hydrogen chloride from the cell's products.
 - The quicklime split (Galvanic Cells, one lump per kit use) is covered from
   source because it needs a character and a timed action.
+- Bone ash, sulphuric acid and carbon make phosphorus only at a heated bench;
+  brine and chlorine make bromine, and with sulphuric acid iodine, only at a
+  bench, never in an ordinary beaker. Iodine and bromine need Pharmacology.
+- Silicon from sand (Electricity, coal or charcoal in the other hand) and the
+  bone ash kit hook are covered from source.

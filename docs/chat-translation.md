@@ -18,6 +18,21 @@ messages are never sent ("Thibault Sommer makes a trench." had come back as
 detector needs a clear winner with at least two hints in lines of three or
 more words.
 
+- Translate chat (Val, 2026-11-29) has three modes in **Tabs... >
+  Translation**: **Off** (no Translate buttons, nothing is sent, and the world
+  refuses requests from a reader who chose it), **When I press Translate**
+  (the button described above) and **Automatically**. The mode and the reading
+  language are saved with the player's game preferences
+  (`chat_translate_mode`, `chat_translate_lang`, through
+  `?chat_translate_pref=<mode>&lang=<choice>`) and sent back with
+  `setTranslatePrefs(mode, lang)` when the window is ready, so the choice
+  follows the account. System language is stored as `system`; only a concrete language code goes to the translator. Speaker tags and their scope are saved on this device. The window keeps a copy in `civ13-chat-translate-v2`
+  (`{mode, lang, scope, speakers}`; an older `{enabled}` maps to auto or the button). If the
+  game preferences have no choice yet, a choice saved on that computer is
+  copied into them; a desktop default never is. In automatic mode with server
+  translation, plainly English lines for an English reader are not sent, and
+  on the world cached or plainly English lines do not count against the
+  per-minute allowance, so busy chat does not use it up.
 - Server: `hear_say` wraps speech the listener fully understood in
   `<span class='chat-tr'>` and garbled speech (scrambled, starred, nonverbal
   unseen, animal noises) in `<span class='chat-notr'>`. Radio, phone and
