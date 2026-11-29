@@ -1723,6 +1723,9 @@
 
 // One due batch into the work barrel.
 /obj/structure/oilwell/proc/pump_batch()
+	// The pump's shaft and bearing wear with every stroke (materials/machine_slots.dm).
+	if (!machine_pump_batch_allowed(src))
+		return
 	if (base.counter > 0)
 		work_barrel.reagents.add_reagent("petroleum", min(work_barrel.reagents.get_free_space(), batch_amount))
 		base.counter--
@@ -1792,6 +1795,8 @@
 	work_barrel = null
 
 /obj/structure/oilwell/attackby(obj/item/weapon/W as obj, mob/user as mob)
+	if (istype(W, /obj/item/machine_part) && machine_install_part(src, W, user))
+		return
 	if (istype(W, /obj/item/weapon/reagent_containers/glass/barrel))
 		var/mob/living/loader = user
 		if (!istype(loader))
