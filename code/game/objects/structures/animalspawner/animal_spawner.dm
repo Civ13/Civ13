@@ -24,6 +24,21 @@
 /obj/structure/animalspawner/persistence_runtime_var(key)
 	return key == "dismantling" || ..()
 
+/obj/structure/animalspawner/proc/update_population_description(empty_description)
+	desc = empty_description
+	var/number_flavor = 0
+	if(total_population > 0)
+		if(prob(35))
+			number_flavor = total_population + pick(1, 2)
+		else if(prob(35))
+			number_flavor = total_population - pick(1, 2)
+		if(number_flavor <= 0)
+			number_flavor = total_population
+		desc = "You can see [number_flavor] eyes"
+		desc += " staring at you in the darkness."
+	else
+		desc += pick("You maybe have seen one pair of eyes, but it looks empty.", "You dont see anything inside it.")
+
 /obj/structure/animalspawner/proc/can_dismantle()
 	return !QDELETED(src) && empty && !total_population && !males && !females && !cubs
 
