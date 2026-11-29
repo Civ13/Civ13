@@ -50,6 +50,8 @@ var/medicine_runtime_error = FALSE
 		medicine_analyzer_checks()
 		medicine_monitor_checks()
 		medicine_antidote_checks()
+		medicine_prosthesis_checks()
+		medicine_record_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -368,3 +370,65 @@ var/medicine_runtime_error = FALSE
 	qdel(B)
 	map.ordinal_age = old_age
 	qdel(P)
+
+/proc/medicine_prosthesis_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(14, 14, 1))
+	if (!P.species)
+		P.species = new /datum/species/human
+	var/obj/item/organ/external/hand = P.prosthesis_free_stump("l_hand")
+	medicine_check(hand && hand.is_stump() && P.organs_by_name["l_hand"] == hand, "a cleanly lost hand gets a stump to fit a hook to")
+	medicine_check(hand && !hand.is_usable() && !P.prosthetic_grip("l_hand"), "a bare stump cannot grip")
+	if (hand)
+		hand.prosthesis = TRUE
+		hand.prosthesis_type = "hook_wood"
+	medicine_check(hand && hand.is_usable() && P.prosthetic_grip("l_hand") == "hook", "a fitted hook grips")
+	var/obj/item/weapon/pen/pen = new(locate(14, 14, 1))
+	medicine_check(!P.prosthetic_hand_can_hold(pen, "l_hand"), "a hook cannot hold a pen")
+	var/obj/item/weapon/prosthesis/pegleg/tool = new(locate(14, 14, 1))
+	medicine_check(P.prosthetic_hand_can_hold(tool, "l_hand"), "a hook holds an ordinary tool")
+	medicine_check(P.prosthetic_hand_can_hold(pen, "r_hand"), "the other, real hand still holds a pen")
+	medicine_check(P.prosthesis_free_stump("l_hand") == null, "a fitted hand takes no second prosthesis")
+	var/list/states = P.prosthesis_overlay_states()
+	medicine_check(("hook_wood_l" in states), "the hook is drawn on the body ([jointext(states, ", ")])")
+	var/obj/item/organ/external/arm = P.prosthesis_free_stump("r_arm")
+	var/obj/item/organ/external/rhand = P.prosthesis_free_stump("r_hand")
+	if (arm && rhand)
+		arm.prosthesis = TRUE
+		arm.prosthesis_type = "arm_jointed"
+		rhand.prosthesis = TRUE
+		rhand.prosthesis_type = "arm_jointed"
+	medicine_check(rhand && rhand.parent == arm, "a hand fitted with a whole arm hangs from that arm")
+	medicine_check(P.prosthetic_grip("r_hand") == "hand" && P.prosthetic_hand_can_hold(pen, "r_hand"), "a jointed hand holds a pen")
+	states = P.prosthesis_overlay_states()
+	medicine_check(("arm_jointed_r" in states) && !("arm_jointed_r" in states - "arm_jointed_r"), "a whole arm is drawn once ([jointext(states, ", ")])")
+	qdel(pen)
+	qdel(tool)
+	qdel(P)
+
+/proc/medicine_record_checks()
+	var/mob/living/human/medicine_probe/patient = new(locate(15, 14, 1))
+	var/mob/living/human/medicine_probe/doctor = new(locate(16, 14, 1))
+	if (!patient.species)
+		patient.species = new /datum/species/human
+	patient.real_name = "Probe Patient"
+	doctor.real_name = "Probe Doctor"
+	patient.b_type = "O-"
+	new /obj/item/organ/external/arm(patient)
+	var/obj/item/organ/external/hand = patient.prosthesis_free_stump("l_hand")
+	if (hand)
+		hand.prosthesis = TRUE
+		hand.prosthesis_type = "hook"
+	var/list/limbs = medical_record_limb_lines(patient)
+	medicine_check(("Lost the left hand, fitted with an iron hook." in limbs), "the record lists a lost hand and its hook ([jointext(limbs, " | ")])")
+	var/obj/item/weapon/doctor_handbook/book = new(locate(16, 14, 1))
+	var/obj/item/weapon/paper/sheet = new(locate(16, 14, 1))
+	doctor.hand = 1
+	doctor.r_hand = sheet
+	var/obj/item/weapon/paper/written = book.write_medical_record(doctor, patient)
+	medicine_check(written == sheet && findtext(sheet.info, "Probe Patient") && findtext(sheet.info, "Blood type: O-") && findtext(sheet.info, "Examined by Probe Doctor"), "a blank sheet in the other hand becomes the patient's record")
+	medicine_check(isnull(book.write_medical_record(doctor, patient)), "a written sheet is not written over")
+	doctor.r_hand = null
+	qdel(sheet)
+	qdel(book)
+	qdel(doctor)
+	qdel(patient)

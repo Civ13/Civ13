@@ -340,6 +340,29 @@ class Phase6b(unittest.TestCase):
         self.assertEqual(MATRIX["remedies"]["naloxone"]["node"], "emergency_medicine")
 
 
+class Phase6c(unittest.TestCase):
+    def test_hooks_and_arms(self):
+        arm = read("code/modules/medicine/arm_prostheses.dm")
+        for path in ("hook_wood", "hook", "arm_wood", "arm_jointed"):
+            self.assertIn(f"/obj/item/weapon/prosthesis/{path}\n", arm)
+            self.assertIn(f",/obj/item/weapon/prosthesis/{path},", read("config/crafting/material_recipes_global.txt"))
+        self.assertIn("/obj/item/weapon/gun", block(arm, "/proc/prosthetic_hook_refuses("))
+        human = read("code/game/mob/living/carbon/human/human.dm")
+        self.assertIn('prosthetic_hand_can_hold(W, "l_hand")', human)
+        self.assertIn('prosthetic_hand_can_hold(W, "r_hand")', human)
+        self.assertIn("attach_upper_limb(C, user, mod)", read("code/modules/surgery/prosthesis.dm"))
+        self.assertIn("prosthesis_overlay_states()", read("code/game/mob/living/carbon/human/update_icons.dm"))
+        self.assertEqual(MATRIX["remedies"]["jointed_arm"]["node"], "modern_medicine")
+
+
+class Phase6d(unittest.TestCase):
+    def test_paper_records(self):
+        rec = read("code/modules/medicine/medical_records.dm")
+        self.assertIn("get_inactive_hand()", block(rec, "/obj/item/weapon/doctor_handbook/proc/write_medical_record("))
+        self.assertIn("length(P.info)", rec)
+        self.assertIn("write_medical_record(user, H)", HANDBOOK)
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")

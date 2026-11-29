@@ -7,6 +7,7 @@
 		set_admin_hidden(TRUE)
 	updateghostimages()
 	spirit_update_sight() // spirit_observe.dm
+	spirit_login_check() // spirit_wait.dm: a spirit freed while away goes back to the gateway
 
 	if (admin_sight_selected)
 		updateghostsight()

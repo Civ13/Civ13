@@ -397,9 +397,6 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 /obj/item/organ/proc/is_usable()
 	return !(status & (ORGAN_CUT_AWAY|ORGAN_MUTATED|ORGAN_DEAD))
 
-/obj/item/organ/external/stump/is_usable()
-	return 0
-
 /obj/item/organ/is_usable()
 	return ..() && !is_broken()
 

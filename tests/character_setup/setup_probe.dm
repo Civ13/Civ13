@@ -122,14 +122,16 @@ var/setup_runtime_error = FALSE
 	var/list/character = data["character"]
 	setup_check(character["name"] == "Maren Holt" && character["gender"] == FEMALE, "the snapshot carries the character")
 	setup_check(length(character["hair_styles"]) > 1 && ("Shaved" in character["facial_styles"]), "styles are offered")
-	setup_check(length(character["previews"]) == 2 && character["previews"][2]["front"], "previews are named")
+	setup_check(length(character["previews"]) == 2 && findtext(character["previews"][2]["front"], "data:image/png;base64,iVBORw0KGgo") == 1, "previews travel inline as PNG data")
 	var/first_name = character["previews"][2]["front"]
 	P.setup_named_color(hair_colors, "Red", "hair")
 	setup_check(P.hair_color == "Red" && P.r_hair == 181 && P.g_hair == 82 && P.b_hair == 57, "a named colour sets its red, green and blue")
 	setup_check(!P.setup_named_color(hair_colors, "Puce", "hair") && P.hair_color == "Red", "an unknown colour is refused")
 	data = P.character_setup_data(user)
 	character = data["character"]
-	setup_check(character["previews"][2]["front"] != first_name, "a changed look gets a new preview name")
+	setup_check(character["previews"][2]["front"] != first_name, "a changed look gets a new preview picture")
+	data = P.character_setup_data(user)
+	setup_check(data["character"]["previews"] == character["previews"], "an unchanged look reuses its preview pictures")
 	setup_check(length(data["settings"]["toggles"]) > 5 && length(data["settings"]["fps_choices"]) > 1, "settings are listed")
 	setup_check(!data["locked"], "a lobby body may edit")
 

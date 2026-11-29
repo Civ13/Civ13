@@ -103,8 +103,7 @@
 		if (!can_join_with(T))
 			continue
 		if (update_self)
-			if (can_join_with(T))
-				junction |= get_dir(src,T)
+			junction |= get_dir(src,T)
 		if (update_others)
 			T.check_relatives(1,0)
 	if (!isnull(junction))
