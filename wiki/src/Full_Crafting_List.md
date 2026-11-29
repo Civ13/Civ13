@@ -56,11 +56,11 @@ Ret hemp in a [retting trough](guides/Guide_to_Crafting.md#retting-trough) and t
 
 ### Leather
 
-Butcher animals for pelts and tan them on a [tanning rack](guides/Guide_to_Crafting.md#tanning-rack); see [Leather tanning](Miscellaneous_Crafting.md#leather-tanning).
+Butcher animals for pelts and tan them on a [tanning rack](guides/Guide_to_Crafting.md#tanning-rack); see [Leather tanning](Miscellaneous_Crafting.md#leather-tanning). [What animals give](guides/Guide_to_Wild_Animals.md#what-animals-give) lists which wild animals give pelts and which give raw hide.
 
 ### Bone
 
-Butcher animals; bones craft into tools, needles, decorations and bone armor. The bone helmet, bone armor, hair-pipe armor and skull mask stay craftable in every age, but they give no protection against bullets, so later armor outclasses them.
+Butcher animals; bones craft into tools, needles, decorations and bone armor. The bone helmet, bone armor, hair-pipe armor and skull mask stay craftable in every age, but they give no protection against bullets, so later armor outclasses them. Mammals, larger birds and large reptiles give bone; see [Wild Animals](guides/Guide_to_Wild_Animals.md).
 
 ## Metals
 

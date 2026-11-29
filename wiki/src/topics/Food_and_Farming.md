@@ -12,6 +12,8 @@ Every way to fill a stomach: cooking and storage, then the ways to get food, fro
 - **[Animals, Dogs & Mounts](../guides/Guide_to_Animals.md)**: Taming dogs, riding horses and hitching carriages.
 - **[Beekeeping](../guides/Guide_to_Beekeeping.md)**: Wild nests, kept hives, honey, wax and better harvests.
 - **[Mice & Pests](../guides/Guide_to_Mice.md)**: Keeping mice out of your food stores.
+- **[Wild Animals](../guides/Guide_to_Wild_Animals.md)**: Which animals live in each climate, how dangerous they are and what they give.
+- **[Hunting](../guides/Guide_to_Hunting.md)**: How wild animals behave, hunting them safely, predators, piranhas and stings.
 <!-- /nav -->
 
 Related: [Health & Survival](Health_and_Survival.md), and [Crafting](../guides/Guide_to_Crafting.md) for the tools these guides call for.
