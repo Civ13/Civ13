@@ -181,29 +181,33 @@ A slot can hold a mine instead of a land ([deep mines](multi-depth-mining.md)):
 state `MINE`, with the mine's id. A mine's record is
 `<root>/expeditions/mines/mine-<n>.json` (`scripts/shard-group/mine_records.py`):
 its flavor (pit, deep or drift), the land it hangs from, its head's tile, its
-first floor's depth, floor count and size, and the seed its rock forms from.
-Numbers are issued from `mines/counter.json` and never reused; a record that
-is missing or damaged is refused, never issued again. The slot world reads
-`config/mine.json` (its record and the `placed` stamp) instead of
-`config/expedition_land.json`.
+first floor's depth, floor count and size, its generation and the seed that
+generation forms from. Numbers are issued from `mines/counter.json` and never
+reused; a record that is missing or damaged is refused, never issued again.
+The slot world reads `config/mine.json` (its record and the `placed` stamp)
+instead of `config/expedition_land.json`.
 
     shard_group.py --config group.json mine-issue --origin gaia --flavor deep --at 30,40,4
     shard_group.py --config group.json mine-give --region far1 --mine mine-1
-    shard_group.py --config group.json mine-park --region far1
-    shard_group.py --config group.json mine-restore --region far1 --mine mine-1
+    shard_group.py --config group.json mine-release --region far1
     shard_group.py --config group.json mine-status
 
-A mine is somebody's for good. It is parked (`<root>/expeditions/parked/mine-<n>/`)
-and restored like a land, and never archived or pruned: archiving a mine slot
-is refused, a mine whose build fails goes back to the parked folder, and an
-`abandon` wish for a mine slot is dropped. A `wanted` wish names a mine with
-`mine` instead of `key` and `template`; a `park` wish names it with `mine`.
-The chart's coordinator never gives or parks a mine slot. `expedition-status`
-lists parked mines under `parked_mines`, and the launcher's Host tab shows
-what a slot holds (`slot` in each region's status).
+Mines leave no saves behind. Giving a slot a mine forms its next generation
+from a new seed. The mine world saves like a land while it is open, so a
+restart keeps whoever is inside. Once the world reports `mine_empty` in its
+status (nobody inside, online or asleep), the host's pass stops the slot and
+releases it: the world, its save and the map built for it are deleted, and the
+slot is free. That report is the only way a running mine collapses: park and
+abandon wishes for a mine slot are dropped, archiving and parking a mine slot
+are refused, and `mine-release` by hand is refused for a started mine that has
+not reported empty. A mine whose build fails is released, never archived. A
+`wanted` wish names a mine with `mine` instead of `key` and `template`. The
+chart's coordinator never gives or parks a mine slot, and the launcher's Host
+tab shows what a slot holds (`slot` in each region's status).
 
-Not built yet: the mine world itself (`give_mine` refuses until it is), the
-entrances players dig, and the coordinator's own mine wishes.
+Not built yet: the mine world itself (`give_mine` refuses until it is), its
+`mine_empty` report, the entrances players dig, and the coordinator's own mine
+wishes.
 
 ## Not done yet
 

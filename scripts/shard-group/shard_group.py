@@ -21,9 +21,8 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json expedition-status
     python shard_group.py --config group.json mine-status                   # every mine and where its world is
     python shard_group.py --config group.json mine-issue --origin ID --flavor pit|deep|drift --at X,Y,DEPTH [--top-depth N] [--parent mine-N]
-    python shard_group.py --config group.json mine-give --region ID --mine mine-N     # a stopped free slot builds the mine
-    python shard_group.py --config group.json mine-park --region ID                   # a stopped slot parks its mine
-    python shard_group.py --config group.json mine-restore --region ID --mine mine-N  # a stopped free slot takes it back
+    python shard_group.py --config group.json mine-give --region ID --mine mine-N  # a stopped free slot forms the mine afresh
+    python shard_group.py --config group.json mine-release --region ID             # a stopped slot's mine collapses (save deleted)
     python shard_group.py --config group.json activity                      # player activity report (launcher)
     python shard_group.py --config group.json records [--ckey K | --search T | --export F]  # shared player records
     python shard_group.py --config group.json ports                         # every port, who holds it, clashes
@@ -92,7 +91,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'kill', 'force-restart', 'stage', 'enrol', 'help-status', 'help-start', 'help-stop', 'unlock', 'force-unlock',
                  'config-apply', 'config-migrate', 'handover', 'epoch', 'fresh-world', 'group-fresh-world', 'update-offline',
                  'update-unsaved', 'expedition-land', 'expedition-archive', 'expedition-status', 'expedition-open', 'expedition-grow', 'add-gateway',
-                 'mine-status', 'mine-issue', 'mine-give', 'mine-park', 'mine-restore',
+                 'mine-status', 'mine-issue', 'mine-give', 'mine-release',
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access', 'magic-whitelist',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
@@ -4824,7 +4823,8 @@ def region_status(group, region, host, view=region_view, platform=None):
         # What the slot holds, for the launcher's Host tab: a land across the sea, a mine, or nothing.
         try:
             slot = expedition_slots.status({'root': group['root'], 'regions': [region]})[region['id']]
-            entry['slot'] = {k: slot[k] for k in ('state', 'content', 'key', 'mine', 'flavor', 'origin', 'top_depth', 'floors')
+            entry['slot'] = {k: slot[k] for k in ('state', 'content', 'key', 'mine', 'flavor', 'origin', 'top_depth', 'floors',
+                                                  'generation')
                              if slot.get(k) is not None}
         except (KeyError, OSError, ValueError):
             entry['slot'] = {'state': 'DAMAGED'}
@@ -5152,7 +5152,7 @@ def main(argv=None):
     parser.add_argument('--epoch', help='epoch: the epoch to advance to, by name (2026) or index (0-9)')
     parser.add_argument('--template', help='expedition-land: a world-chart template (JSON file)')
     parser.add_argument('--key', help='expedition-land: the chart tile the land belongs to, X,Y')
-    parser.add_argument('--mine', help='mine-give, mine-restore: the mine, mine-N')
+    parser.add_argument('--mine', help='mine-give: the mine, mine-N')
     parser.add_argument('--origin', help='mine-issue: the land region the mine head stands in')
     parser.add_argument('--flavor', choices=sorted(expedition_slots.mine_records.FLAVORS), help='mine-issue: the mine\'s flavor')
     parser.add_argument('--top-depth', type=int, help='mine-issue: true depth of its first floor (pit: 1; deep: head depth + 1; drift: head depth)')
@@ -5354,8 +5354,7 @@ def main(argv=None):
         elif args.action == 'expedition-grow':
             result = grow_expeditions(group) or {'grown': False}
         elif args.action == 'expedition-status':
-            result = {'slots': expedition_slots.status(group), 'parked': expedition_slots.parked(group),
-                      'parked_mines': expedition_slots.parked_mines(group)}
+            result = {'slots': expedition_slots.status(group), 'parked': expedition_slots.parked(group)}
         elif args.action == 'mine-status':
             result = {'mines': expedition_slots.mine_status(group)}
         elif args.action == 'mine-issue':
@@ -5369,19 +5368,20 @@ def main(argv=None):
             top = args.top_depth if args.top_depth is not None else {'pit': 1, 'deep': depth + 1}.get(args.flavor, depth)
             result = expedition_slots.mine_records.issue(group, expedition_slots.slots_dir(group), args.origin, args.flavor,
                                                          {'x': x, 'y': y, 'depth': depth}, top, parent=args.parent)
-        elif args.action in ('mine-give', 'mine-park', 'mine-restore'):
-            if not args.region or (args.action != 'mine-park' and not args.mine):
-                parser.error('%s needs --region%s' % (args.action, '' if args.action == 'mine-park' else ' and --mine'))
+        elif args.action in ('mine-give', 'mine-release'):
+            if not args.region or (args.action == 'mine-give' and not args.mine):
+                parser.error('%s needs --region%s' % (args.action, ' and --mine' if args.action == 'mine-give' else ''))
             (region, host), = hosts(group, args.region)
             if args.action == 'mine-give':
                 result = expedition_slots.give_mine(group, host, args.region, args.mine)
-            elif args.action == 'mine-restore':
-                result = expedition_slots.restore_mine(group, host, args.region, args.mine)
             else:
-                expedition_slots.expedition_region(group, args.region)
-                if expedition_slots.read_slot(group, args.region)['state'] != 'MINE':
-                    raise Refused('slot %s holds no mine' % args.region)
-                result = expedition_slots.park(group, host, args.region)
+                # By hand, for an operator: refused while the slot runs. Whoever is still inside must be
+                # brought up by the mine world first (docs/multi-depth-mining.md, collapse).
+                record = expedition_slots.read_slot(group, args.region)
+                if record['state'] == 'MINE' and record.get('phase') == 'started' and not record.get('mine_empty'):
+                    raise Refused('mine %s has not reported that nobody is inside; it collapses on its own once it does'
+                                  % record.get('mine'))
+                result = expedition_slots.release_mine(group, host, args.region)
         elif args.action == 'config-apply':
             done, refused = apply_config(group, args.region)
             if refused and not done:

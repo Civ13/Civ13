@@ -143,9 +143,10 @@ python shard_group.py --config group.json expedition-status
 - A slot cannot be the mainland or the relay gate; trails never lead there and
   the Regions panel offers no Join link for it.
 - Lands and archived saves are kept under `<root>/expeditions/`; nothing is deleted.
-- A slot can hold a mine instead (`mine-issue`, `mine-give`, `mine-park`,
-  `mine-restore`, `mine-status`; [expedition-slots.md](../../docs/expedition-slots.md#mines)).
-  A mine is parked, never archived.
+- A slot can hold a mine instead (`mine-issue`, `mine-give`, `mine-release`,
+  `mine-status`; [expedition-slots.md](../../docs/expedition-slots.md#mines)).
+  A mine collapses once its world reports nobody inside: its save is deleted
+  and its next opening forms it afresh.
 
 ## The live group (Gaia)
 

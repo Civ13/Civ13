@@ -2,7 +2,9 @@
 
 Status: **phase 1 built (the shared slot pool and mine records); no mine
 world or entrance yet.** Revised 2026-11-29 at Val's direction:
-small mines are their own regions (shards), the way the
+small mines are their own regions (shards), and they **collapse and form
+afresh** once nobody is inside, so they are a renewable source of ore that
+leaves no saves behind. They are separate regions the way the
 [treasure maps](treasure-maps/README.md) design leases a separate Buried Ruins
 world, instead of small rectangles packed onto shared levels of one world.
 Reviewed against master `78f1272e`. The packed design and its Phase 1 registry
@@ -24,15 +26,16 @@ under its surface, added on first dig and saved sparse
 Packing many small mines onto shared levels of the land's own world (the
 previous plan) would have had to clip sound, light, explosions, pathfinding,
 pipes, power and fluids at every rectangle edge, and every mine would cost
-memory for as long as its land is up. A mine in its own world gets all of that
-isolation for free: it is a different process. It costs memory only while
-somebody is in it, because an empty mine is shut down to its save
-([sleeps on disk](expedition-slots.md#an-empty-land-sleeps-on-disk)). Its own
-world can have its own small levels, so depth is ordinary z inside it.
+memory for as long as its land is up, and every dug tunnel would stay in the
+land's save for good. A mine in its own world gets all of that isolation for
+free: it is a different process. It costs memory only while somebody is in it,
+and once nobody is left inside it collapses: its world and save are deleted,
+and the next descent forms it afresh. Its own world can have its own small
+levels, so depth is ordinary z inside it.
 
-The cost is a world start when a cold mine is entered (about a minute for a
-tiny land; a mine is smaller still) and a region trip each way, with the usual
-carry limits.
+The cost is a world start when a collapsed mine is entered (about a minute for
+a tiny land; a mine is smaller still) and a region trip each way, with the
+usual carry limits.
 
 ## What a player sees
 
@@ -112,8 +115,9 @@ makes an ore richer where it is already found, never earlier. Hot rock and
 lava follow the land's volcanoes as on its deeper levels. No new ore kind is
 needed; any later deep-only find is a separate decision.
 
-Ore never refills. A worked-out mine stays worked out; players open another
-mine somewhere else.
+Ore never refills inside an open mine, but a mine is renewable: once it
+collapses (below), its next opening forms new rock and new veins from a new
+seed. A worked-out mine is left, allowed to collapse, and entered again.
 
 ## Identity and records
 
@@ -129,40 +133,43 @@ expedition slots, not in any game world:
 | `flavor` | `pit`, `deep` or `drift`: fixes floors, floor size and depths. |
 | `head` | The mine head's tile on the origin land: x, y and its logical depth. |
 | `top_depth` | True depth of the mine's first floor (from the flavor table). |
-| `seed`, `generator` | Formation seed and generator version, fixed when issued. |
-| `created`, `last_visit` | Stamps, for parking. |
-| `placed` | Slot and placement stamp while the mine is in a slot; empty while parked. |
+| `seed`, `generator` | The current generation's formation seed and generator version. |
+| `generation` | How many times the mine has formed: 0 when issued, one more each opening after a collapse. Never goes back. |
+| `created`, `last_visit` | Stamps. |
+
+The slot world's `config/mine.json` adds `placed`, the slot and placement
+stamp its transfer agent adopts on a new tenant.
 
 The origin land keeps only the mine head object, which saves its mine `id`
 like any other object var. A mine head whose mine record is missing is
 refused with a clear message, never given a fresh mine: a committed identity
 with no record is corruption, not a request to generate (the rule Phase 1
-established, kept). A mine's saved world is its whole truth; it is never
-regenerated from its seed.
+established, kept). While a mine is open its saved world is its whole truth: a
+restart or crash reloads that save, never a fresh formation, so nobody inside
+is lost. Only a collapse ends a generation.
 
 ## Shared slot pool with treasure maps
 
 Mines, Buried Ruins and lands across the sea all need the same thing from the
 host: a small world opened on demand, given generated content, started, put to
-sleep on disk when empty, parked when the pool is full and restored later. The
-[expedition slots](expedition-slots.md) already do all of that for lands. This
-plan makes the pool hold any of three contents instead of building a second
-one:
+sleep when empty and given up again. The [expedition slots](expedition-slots.md)
+already do that for lands. This plan makes the pool hold any of three contents
+instead of building a second one:
 
 | Slot content | Opened by | Saves | Leaves by |
 | --- | --- | --- | --- |
 | `land` (today) | a ship's course | yes, a persistent land | ship, abandonment |
-| `mine` (this plan) | a mine head, on first descent or wake | yes, a persistent mine | the way up |
+| `mine` (this plan) | a mine head, on the first descent after a collapse | while open; deleted when it collapses | the way up |
 | `ruin` (treasure maps) | a committed stair | the lease run only | the run's return rules |
 
 Shared, written once: the slot record gains `content` (`land`, `mine` or
 `ruin`) and a content id; `wanted/<slot>.json` names the content to open; the
-`supervise` pass, `expedition-grow`, `park`, `restore`, `freeze_cold` eviction,
-the placement stamp the transfer agent adopts on a new tenant
+`supervise` pass, `expedition-grow`, `freeze_cold` eviction, the placement stamp the transfer agent adopts on a new tenant
 (`RegionStore.reconcile_load`) and `expedition-status`. Not shared: a ruin's
-lease, deadline and snapshot custody stay in the treasure-map design. A mine
-uses the ordinary region trip, so a character in a mine is an ordinary
-traveller in an ordinary persistent world.
+lease, deadline and snapshot custody stay in the treasure-map design, and lands
+alone are parked and restored. A mine uses the ordinary region trip, so a
+character in a mine is an ordinary traveller in a world that saves while it is
+open.
 
 A mine world gets `config/mine.json` from the host, as a land gets
 `config/expedition_land.json`: mine id, origin region, its continent and era
@@ -170,31 +177,52 @@ gates, top depth, seed, generator version and the floor size. The world reads
 it through a proc on first use, never an eagerly initialised global
 ([global init limit](../.agents/skills/civ13-global-init-limit/SKILL.md)).
 
-### Waking, sleeping and parking
+### Opening, sleeping and collapsing
 
-- **Waking.** A cold mine (asleep on disk) is started from its save when
-  somebody uses its mine head or reconnects inside it. The traveller waits in
-  the travel hold; the hold outlasts a cold start.
-- **Sleeping.** Every mine slot has `freeze_cold`: after the idle wait (15
-  minutes) with nobody there and a save newer than the last player, it is
-  frozen and shut down to its save. A mine nobody is in costs disk, not memory.
-- **Parking.** When every slot is busy and the pool needs one, the mine empty
-  longest is parked (save moved to `<root>/expeditions/parked/mine-<id>/`).
-  The next descent restores it into a free slot.
-- **Never deleted.** A mine is part of a persistent world: it is never
-  archived or pruned for being idle. Its saves are sparse unformed rock and a
-  few dug tunnels, so a parked mine is small. Only an admin removes one, by
-  hand.
-- **Slots grow, never capped** (Val, 2026-11-22): a new slot is added with
-  free ports when the pool is full and nothing can be parked. New slots never
-  take the gateway's port; the gateway on 1714 is untouched, as are Gaia's
-  lifecycle and port. Gaia never sleeps; a mine head on Gaia only wakes the mine.
+- **Opening.** A collapsed mine (no slot holds it) is formed afresh when
+  somebody uses its mine head: the host gives a free slot the mine's next
+  generation, compiles and starts it. The traveller waits in the travel hold;
+  the hold outlasts a start.
+- **While open it saves** like any land, at least every 4 hours and on every
+  trip, so a restart or crash keeps everyone inside. An empty mine may sleep
+  in memory or on disk (`freeze_cold`) as any slot does; while anybody's
+  character is inside, it never collapses.
+- **Collapsing.** The mine world reports `mine_empty` in its status once no
+  living character, online or asleep, is inside. The host then stops the slot,
+  deletes its world and save and frees the slot; the mine record stays with its
+  generation count. A collapse needs that report: the host never collapses a
+  mine on its own judgement, and a park or abandon wish for a mine slot is
+  dropped. By hand, `mine-release` is refused until the world has said so.
+- **When the world calls it empty:** after the last character has left and
+  10 minutes pass with nobody coming back down (placeholder). Dead bodies and
+  loose items do not keep a mine open.
+- **Collapse while occupied.** A mine also collapses when it has been open 6
+  hours (placeholder) or a player at the head calls **Collapse the mine**
+  (allowed only while nobody is inside). The timed collapse warns everyone
+  inside at 15, 5 and 1 minutes, then brings every living character up (below)
+  before it reports empty.
+- **What a collapse loses:** everything left inside that no character wears or
+  carries, the dug tunnels and any dead bodies. The mine head warns of this.
+- **No clutter.** Nothing of a collapsed mine is kept but its small record:
+  no parked folder, archive or save. Slots grow on demand and are never capped
+  (Val, 2026-11-22); new slots never take the gateway's port, and the gateway
+  on 1714, Gaia's lifecycle and its port are untouched. Gaia never sleeps; a
+  mine head on Gaia only opens the mine.
 
 ### Characters, homes and death
 
-- **Logging out in a mine.** The character sleeps there like on any land; the
-  mine saves and may go cold. Reconnecting wakes it and the relay sends the
-  player down, as for any region the character is in.
+- **Logging out in a mine.** The character sleeps there like on any land, and
+  the mine stays open and saved while it does. A character still asleep inside
+  after 30 minutes (placeholder) is brought up to the mine head as an offline
+  character with everything it wears and carries, so the mine can collapse.
+  Reconnecting before then wakes the mine and the relay sends the player down;
+  afterwards they wake beside the mine head on the origin land.
+- **Brought up, never removed.** Whenever a mine must empty (a timed collapse,
+  a long sleeper), every living character inside goes up the ordinary way,
+  online or not, with what they wear and carry. Nobody is ever left inside a
+  mine that collapses: the persistent rule that no action may remove a player
+  from the game. If the origin land is down, the mine waits open until it is
+  back.
 - **Death in a mine.** Body and gear stay in the mine, and the home goes back
   to the origin land (the raid rule, `region_home_death`). The next character
   starts there under the usual bed rule.
@@ -224,15 +252,14 @@ first descent, so an abandoned dig makes no record.
 
 The launcher must stay in step with every server-management feature:
 
-- **Host tab:** a slot holding a mine shows "Mine 12 under Gaia" (origin region
-  and top depth), its state (awake, asleep on disk, parked) and player count,
-  like a land slot. Mines are not startable regions and have no Join link
-  (`NoStartKinds`, `NoGateKinds` already cover `EXPEDITION`).
-- **Mines list:** every mine record with origin, last visit and where its save
-  is (slot or parked), with **Park** and **Restore** for an admin.
-- **Host tool:** `shard_group.py mine-status` (the same list), plus `content`
-  in `expedition-status`. `expedition-park` and `restore` take a mine id.
-- **Versioning:** a launcher release with the build that first opens a mine.
+- **Host tab (built, 1.5.54):** a slot holding a mine says so, for example
+  "mine-12, deep shaft, depths 5-8, under gaia", beside its state and player
+  count like a land slot. Mines are not startable regions and have no Join
+  link (`NoStartKinds`, `NoGateKinds` already cover `EXPEDITION`).
+- **Host tool (built):** `shard_group.py mine-status` (every mine and the slot
+  holding it, or collapsed), `mine-issue`, `mine-give` and `mine-release`, and
+  `content` and the mine in `expedition-status`.
+- **Later:** a mines list in the launcher, once mines open in game.
 
 ## What happens to the Phase 1 code
 
@@ -251,9 +278,9 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 
 | Phase | Delivers | Evidence |
 | --- | --- | --- |
-| 1. Shared pool (built) | Slot `content` field and content id, `wanted` naming the content, mine records and counter, `mine-status`, park and restore by mine id, launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | Host tests beside `tests/gaia_host/test_expedition_slots.py`: issue, never reuse, park, restore, grow, missing-record refusal, land slots unchanged. Launcher tests. |
-| 2. Mine world | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor, depth 5 to 8 ore factors, origin continent and era rates. | Native probe: floors form from the seed, ore follows the true depth and origin rates, save and reload round trip, a cold start from save. Measured memory and start time of an idle mine world on the pinned BYOND. |
-| 3. Entrances and trips | Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return. | Two-world native fixture: down and up with gear and a loaded cart, cold wake, death in the mine, reconnect inside, destroyed head, refused spacing and cooldown. |
+| 1. Shared pool (built) | Slot state `MINE` and content, `wanted` naming a mine, mine records with generations, `mine-status`, give and collapse (release) by mine id, the collapse only on the world's `mine_empty` report, launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | `tests/gaia_host/test_mine_slots.py` beside `test_expedition_slots.py`: issue, never reuse, flavors, new seed per generation, collapse deletes the save, no collapse without the report, land slots unchanged. Launcher tests. |
+| 2. Mine world | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor and generation, depth 5 to 8 ore factors, origin continent and era rates, `mine_empty` in the world status. | Native probe: floors form from the seed, a new seed forms different veins, ore follows the true depth and origin rates, save and reload round trip while open. Measured memory and start time of an idle mine world on the pinned BYOND. |
+| 3. Entrances, trips and collapse | Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
 Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
@@ -265,12 +292,15 @@ Recommended answers are in bold; the plan above assumes them.
 - The flavors: **pit mine, deep shaft and drift as in the table**, or different
   floor counts and sizes.
 - Whether pit mines need any era or tool beyond a shovel and timber: **no**.
-- An idle mine: **parked and kept forever**, or archived after some months.
+- When an open mine collapses: **when empty for 10 minutes, after 6 hours
+  open (everyone brought up), or when called at the head with nobody inside**,
+  or other times.
+- A sleeper inside: **brought up after 30 minutes asleep**, or a different wait.
 - Who may enter: **anyone**, or only the faction that dug it.
 
 ## Not in this plan
 
-Diving and underwater mines, mine-to-mine tunnels, offline ore refill,
+Diving and underwater mines, mine-to-mine tunnels, ore refill inside an open mine,
 automatic ore hoists, and any change to the land's own four underground
 levels. No live-server action, deployment or feature activation is part of the
 design PR.

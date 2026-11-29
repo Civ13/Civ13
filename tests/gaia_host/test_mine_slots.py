@@ -1,5 +1,5 @@
 """Mines in expedition slots (docs/multi-depth-mining.md): mine records, a slot
-holding a mine, parking and restoring it, and never archiving it."""
+holding a mine, and collapsing it once nobody is inside so it forms afresh."""
 import contextlib
 import io
 import json
@@ -62,7 +62,7 @@ class MineRecordTests(Fixture):
         self.assertEqual(1, americas['top_depth'])
         drift = self.issue('drift', {'x': 1, 'y': 40, 'depth': 7}, 7, origin=None, parent=deep['id'])
         self.assertEqual(('gaia', deep['id'], 1, 128), (drift['origin'], drift['parent'], drift['floors'], drift['side']))
-        self.assertEqual(16, len(drift['seed']))
+        self.assertEqual((16, 0), (len(drift['seed']), drift['generation']))
         with self.assertRaisesRegex(Refused, 'pit mine is dug on the surface'):
             self.issue('pit', {'x': 1, 'y': 1, 'depth': 2}, 1)
         with self.assertRaisesRegex(Refused, 'depth below the level'):
@@ -93,7 +93,7 @@ class MineRecordTests(Fixture):
         record = self.issue()
         path = self.folder / 'mines' / 'mine-1.json'
         self.assertEqual(record, mines.read(self.folder, 'mine-1'))
-        for change in ({'extra': 1}, {'floors': 3}, {'schema': 'civ13-mine/2'}, {'id': 'mine-9'}, {'parent': 'mine-1'}):
+        for change in ({'extra': 1}, {'floors': 3}, {'generation': -1}, {'generation': 1.5}, {'schema': 'civ13-mine/2'}, {'id': 'mine-9'}, {'parent': 'mine-1'}):
             path.write_text(json.dumps(dict(record, **change)))
             with self.assertRaises(Refused):
                 mines.read(self.folder, 'mine-1')
@@ -114,36 +114,46 @@ class MineRecordTests(Fixture):
 
 
 class MineSlotTests(Fixture):
-    """A slot holding a mine."""
+    """A slot holding a mine: formed afresh each time, collapsed once nobody is inside."""
 
     def setUp(self):
         Fixture.setUp(self)
         self.folder = slots.slots_dir(self.group)
         self.mine = mines.issue(self.group, self.folder, 'gaia', 'deep', {'x': 30, 'y': 40, 'depth': 4}, 5, now=1000)
 
-
     def give(self, mine_id='mine-1'):
         return slots.give_mine(self.group, self.host, 'far1', mine_id, build=fake_mine_build, now=2000)
 
+    def started(self):
+        self.give()
+        record = slots.read_slot(self.group, 'far1')
+        record['phase'] = 'started'
+        slots.write_slot(self.group, record)
+        self.saved('a tunnel at depth 6')
+        self.machine.up.add(1721)
+
     def test_a_slot_compiles_its_mine_and_writes_the_mine_file(self):
         answer = self.give()
-        self.assertEqual(('MINE', 'mine-1'), (answer['state'], answer['mine']))
+        self.assertEqual(('MINE', 'mine-1', 1), (answer['state'], answer['mine'], answer['generation']))
         self.assertEqual('maps\\regions\\far1.dmm', shard_group.place_map(self.group, self.region, self.slot))
         world = json.loads((self.slot / slots.MINE_WORLD_FILE).read_text())
-        self.assertEqual(('mine-1', 'deep', 'gaia', 5, 4, 96), (world['mine'], world['flavor'], world['origin'],
-                                                                 world['top_depth'], world['floors'], world['side']))
-        self.assertEqual(self.mine['seed'], world['seed'])
+        self.assertEqual(('mine-1', 'deep', 'gaia', 5, 4, 96, 1), (world['mine'], world['flavor'], world['origin'],
+                                                                    world['top_depth'], world['floors'], world['side'],
+                                                                    world['generation']))
+        self.assertNotEqual(self.mine['seed'], world['seed'], 'each generation forms from a new seed')
+        self.assertEqual(mines.read(self.folder, 'mine-1')['seed'], world['seed'])
         self.assertEqual('far1@' + slots.stamp(2000), world['placed'])
         self.assertFalse((self.slot / slots.WORLD_FILE).exists(), 'a mine slot has no land file')
         for _name, place in slots.TERRAIN_FILES:
             self.assertFalse((self.slot / place).exists())
         state = slots.status(self.group)['far1']
-        self.assertEqual(('MINE', 'mine', 'mine-1', 'deep', 'gaia', 5), (
-            state['state'], state['content'], state['mine'], state['flavor'], state['origin'], state['top_depth']))
+        self.assertEqual(('MINE', 'mine', 'mine-1', 'deep', 'gaia', 5, 1), (
+            state['state'], state['content'], state['mine'], state['flavor'], state['origin'], state['top_depth'],
+            state['generation']))
         self.assertEqual({'slot': 'far1'}, slots.mine_status(self.group)['mine-1']['where'])
         self.assertNotIn('seed', slots.mine_status(self.group)['mine-1'])
 
-    def test_a_mine_is_given_only_once_and_only_to_a_free_stopped_slot(self):
+    def test_a_mine_is_given_to_one_free_stopped_slot_and_never_parked_or_archived(self):
         with self.assertRaisesRegex(Refused, 'not built yet'):
             slots.give_mine(self.group, self.host, 'far1', 'mine-1')
         self.assertFalse((self.folder / 'mines' / 'maps' / 'mine-1').exists(), 'a failed build leaves nothing behind')
@@ -156,41 +166,77 @@ class MineSlotTests(Fixture):
         self.give()
         with self.assertRaisesRegex(Refused, 'already holds mine mine-1'):
             self.give()
-        with self.assertRaisesRegex(Refused, 'never archived'):
+        with self.assertRaisesRegex(Refused, 'no save to archive'):
             slots.archive(self.group, self.host, 'far1')
-        slots.park(self.group, self.host, 'far1')
-        with self.assertRaisesRegex(Refused, 'parked; restore it'):
-            self.give()
+        with self.assertRaisesRegex(Refused, 'no save to park'):
+            slots.park(self.group, self.host, 'far1')
 
-    def test_a_mine_is_parked_and_restored_with_its_save(self):
+    def test_a_collapsed_mine_leaves_no_save_and_forms_afresh(self):
         self.give()
         self.saved('a tunnel at depth 6')
-        answer = slots.park(self.group, self.host, 'far1', now=5000)
-        folder = self.folder / 'parked' / 'mine-1'
-        self.assertEqual((['map_saves'], str(folder), 'mine-1'), (answer['moved'], answer['folder'], answer['parked']))
+        self.machine.up.add(1721)
+        with self.assertRaisesRegex(Refused, 'running'):
+            slots.release_mine(self.group, self.host, 'far1')
+        self.machine.up.discard(1721)
+        answer = slots.release_mine(self.group, self.host, 'far1', now=5000)
+        self.assertEqual(('mine-1', ['map_saves']), (answer['collapsed'], answer['removed']))
+        self.assertFalse((self.slot / 'map_saves').exists(), 'the save is gone')
+        self.assertFalse((self.folder / 'mines' / 'maps' / 'mine-1').exists(), 'and the map built for it')
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
-        self.assertEqual({'mine-1': {'parked_at': slots.stamp(5000), 'from': 'far1'}}, slots.parked_mines(self.group))
-        self.assertEqual({}, slots.parked(self.group), 'mines are not lands of the chart')
-        self.assertTrue(slots.mine_status(self.group)['mine-1']['where']['parked'])
-        self.assertEqual([], slots.prune_archives(self.group, now=5000 + 400 * 86400))
-        self.assertTrue(folder.is_dir(), 'a parked mine is never pruned')
-        # A land uses the slot meanwhile.
-        slots.give_land(self.group, self.host, 'far1', base.TEMPLATE, key='3,4', build=base.fake_build)
-        with self.assertRaisesRegex(Refused, 'already holds land 3,4'):
-            slots.restore_mine(self.group, self.host, 'far1', 'mine-1')
-        slots.archive(self.group, self.host, 'far1')
-        answer = slots.restore_mine(self.group, self.host, 'far1', 'mine-1', now=9000)
-        self.assertEqual(['map_saves'], answer['restored'])
-        self.assertEqual('a tunnel at depth 6', (self.slot / 'map_saves' / 'level.sav').read_text())
-        record = slots.read_slot(self.group, 'far1')
-        self.assertEqual(('MINE', 'mine-1', True), (record['state'], record['mine'], record['restored']))
-        self.assertEqual('far1@' + slots.stamp(9000), record['world']['placed'], 'a new placement for the transfer agent')
-        self.assertFalse(folder.exists())
-        shard_group.place_map(self.group, self.region, self.slot)
-        self.assertFalse((self.slot / slots.WORLD_FILE).exists(), 'the last land\'s file is gone')
-        self.assertTrue((self.slot / slots.MINE_WORLD_FILE).is_file())
+        self.assertEqual({'collapsed': True}, slots.mine_status(self.group)['mine-1']['where'])
+        self.assertEqual([], list((self.folder).glob('parked/*')), 'nothing is parked')
+        self.assertFalse((self.folder / 'archive').exists(), 'nothing is archived')
+        first = mines.read(self.folder, 'mine-1')['seed']
+        answer = self.give()
+        self.assertEqual(2, answer['generation'])
+        self.assertNotEqual(first, mines.read(self.folder, 'mine-1')['seed'])
+        self.assertFalse((self.slot / 'map_saves' / 'level.sav').exists(), 'the new generation starts with no save')
 
-    def test_a_wanted_mine_is_opened_and_a_failed_build_parks_it(self):
+    def test_the_host_collapses_a_mine_only_once_its_world_says_nobody_is_inside(self):
+        self.started()
+        for report in ({'clients': 0}, {'clients': 1, 'mine_empty': True}, {'clients': 0, 'mine_empty': 'yes'}, None):
+            with mock.patch.object(self.host, 'world', return_value=report), \
+                    mock.patch.object(self.host, 'request') as request:
+                self.assertEqual({}, self.serve()[0], report)
+            request.assert_not_called()
+        # Asleep in memory with somebody asleep inside: its last word was "not empty", so it stays.
+        with mock.patch.object(self.host, 'frozen', return_value=True), mock.patch.object(self.host, 'request') as request:
+            self.assertEqual({}, self.serve()[0])
+        request.assert_not_called()
+        # Asleep on disk (it saved and was shut down): not empty, so it stays too, save and all.
+        self.machine.up.discard(1721)
+        self.assertEqual({}, self.serve()[0])
+        self.assertTrue((self.slot / 'map_saves' / 'level.sav').exists())
+        self.machine.up.add(1721)
+        # A park or abandon wish never collapses a mine with somebody inside: it is dropped.
+        slots.write_wish(self.group, slots.PARK, 'far1', {'region': 'far1', 'mine': 'mine-1'})
+        slots.write_wish(self.group, slots.ABANDONED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
+        with mock.patch.object(self.host, 'world', return_value={'clients': 0}):
+            self.assertEqual({}, self.serve()[0])
+        self.assertIsNone(slots.read_wish(self.group, slots.PARK, 'far1'))
+        self.assertIsNone(slots.read_wish(self.group, slots.ABANDONED, 'far1'))
+        self.assertEqual('MINE', slots.read_slot(self.group, 'far1')['state'])
+        # The world reports nobody inside: stopped, then collapsed.
+        with mock.patch.object(self.host, 'world', return_value={'clients': 0, 'mine_empty': True}), \
+                mock.patch.object(self.host, 'request', return_value={'accepted': True}) as request:
+            self.assertIn('stopping', self.serve()[0]['far1'])
+        request.assert_called_once_with('stop')
+        self.machine.up.discard(1721)
+        self.assertEqual({'far1': {'collapsed': 'mine-1'}}, self.serve()[0])
+        self.assertFalse((self.slot / 'map_saves').exists())
+        self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
+
+    def test_an_empty_mine_asleep_in_memory_collapses_on_its_last_report(self):
+        self.started()
+        with mock.patch.object(self.host, 'world', return_value={'clients': 0, 'mine_empty': False}):
+            self.serve()
+        with mock.patch.object(self.host, 'world', return_value={'clients': 0, 'mine_empty': True}), \
+                mock.patch.object(self.host, 'request', return_value={'accepted': True}):
+            self.serve()
+        record = slots.read_slot(self.group, 'far1')
+        self.assertTrue(record['mine_empty'] and record['releasing'])
+
+    def test_a_wanted_mine_is_opened_and_a_failed_build_collapses_it(self):
         slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
         done, launched = self.serve()
         self.assertEqual((['far1'], 'mine-1'), (launched, done['far1']['opening']))
@@ -201,16 +247,9 @@ class MineSlotTests(Fixture):
         self.host.write_json(self.host.stage_file, {'phase': 'failed', 'error': 'compile failed: boom'})
         self.assertIn('compile failed', self.serve()[0]['far1']['failed'])
         failed = slots.read_wish(self.group, slots.FAILED, 'far1')
-        self.assertEqual(('mine-1', True), (failed['key'], failed['parked']))
-        self.assertIn('mine-1', slots.parked_mines(self.group))
+        self.assertEqual(('mine-1', False), (failed['key'], failed['parked']))
+        self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
         self.assertFalse((self.folder / 'archive').exists(), 'a mine is never archived')
-        slots.wish_file(self.group, slots.FAILED, 'far1').unlink()
-        # Wanted again as parked: restored, not built again.
-        slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1', 'parked': True})
-        build = mock.Mock(side_effect=AssertionError('a parked mine is not built again'))
-        answer = slots.open_land(self.group, self.host, 'far1', mock.Mock(return_value={'skipped': {}}), mine_build=build)
-        self.assertEqual('building', answer['phase'])
-        self.assertTrue(slots.read_slot(self.group, 'far1')['restored'])
 
     def test_a_mine_that_cannot_be_built_tells_the_coordinator(self):
         slots.write_wish(self.group, slots.WANTED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
@@ -219,17 +258,6 @@ class MineSlotTests(Fixture):
         failed = slots.read_wish(self.group, slots.FAILED, 'far1')
         self.assertEqual(('mine-1', False), (failed['key'], failed['parked']))
         self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
-
-    def test_the_host_parks_an_idle_mine_and_never_abandons_one(self):
-        self.give()
-        slots.write_wish(self.group, slots.ABANDONED, 'far1', {'region': 'far1', 'mine': 'mine-1'})
-        self.assertEqual({'abandon_refused': 'mine-1'}, self.serve()[0]['far1'])
-        self.assertEqual('MINE', slots.read_slot(self.group, 'far1')['state'])
-        slots.write_wish(self.group, slots.PARK, 'far1', {'region': 'far1', 'mine': 'mine-2'})
-        self.assertEqual({'park_dropped': None}, self.serve()[0]['far1'], 'a wish for another mine is dropped')
-        slots.write_wish(self.group, slots.PARK, 'far1', {'region': 'far1', 'mine': 'mine-1'})
-        self.assertEqual({'parked': 'mine-1'}, self.serve()[0]['far1'])
-        self.assertIn('mine-1', slots.parked_mines(self.group))
 
     def test_a_wish_for_a_slot_holding_a_mine_is_refused(self):
         self.give()
@@ -241,7 +269,7 @@ class MineSlotTests(Fixture):
         self.assertEqual({'state': 'FREE'}, shard_group.region_status(self.group, self.region, self.host)['slot'])
         self.give()
         self.assertEqual({'state': 'MINE', 'content': 'mine', 'mine': 'mine-1', 'flavor': 'deep', 'origin': 'gaia',
-                          'top_depth': 5, 'floors': 4},
+                          'top_depth': 5, 'floors': 4, 'generation': 1},
                          shard_group.region_status(self.group, self.region, self.host)['slot'])
 
     def test_command_line(self):
@@ -265,10 +293,18 @@ class MineSlotTests(Fixture):
         self.assertEqual(0, code)
         status = json.loads(text)
         self.assertEqual({'slot': 'far1'}, status['mines']['mine-2']['where'])
-        self.assertEqual({'never_built': True}, status['mines']['mine-1']['where'])
-        self.assertEqual(0, run('mine-park', '--region', 'far1')[0])
-        self.assertEqual(0, run('mine-restore', '--region', 'far1', '--mine', 'mine-2')[0])
+        self.assertEqual({'collapsed': True}, status['mines']['mine-1']['where'])
         self.assertIn('"MINE"', run('expedition-status')[1])
+        # A started mine that has not said it is empty is not collapsed by hand.
+        record = slots.read_slot(self.group, 'far1')
+        record['phase'] = 'started'
+        slots.write_slot(self.group, record)
+        self.assertNotEqual(0, run('mine-release', '--region', 'far1')[0])
+        self.assertEqual('MINE', slots.read_slot(self.group, 'far1')['state'])
+        record['mine_empty'] = True
+        slots.write_slot(self.group, record)
+        self.assertEqual(0, run('mine-release', '--region', 'far1')[0])
+        self.assertEqual('FREE', slots.read_slot(self.group, 'far1')['state'])
 
 
 if __name__ == '__main__':

@@ -1,14 +1,17 @@
 """Mine records: every small mine of a region group, one file each (docs/multi-depth-mining.md).
 
 A mine is its own small world held by an expedition slot while somebody is in
-it (expedition_slots.py, state MINE) and parked on disk otherwise. This module
-keeps the records: who issued which mine, where its head stands on its origin
-land, its flavor and the seed its rock forms from. It touches no world.
+it (expedition_slots.py, state MINE). When nobody is left inside it collapses:
+its world and save are deleted, and its next opening forms it afresh, a new
+generation from a new seed, so mines are a renewable source of ore that leaves
+no saves behind. This module keeps the records: which mine stands where on its
+origin land, its flavor, and how many times it has formed. It touches no world.
 
     <root>/expeditions/mines/mine-<n>.json    one record per mine
     <root>/expeditions/mines/counter.json     the next number; never goes back
 
 Rules carried over from the packed registry it replaces: an id is never reused,
+a generation never goes back,
 every number is a bounded integer, an unknown or missing field is refused, and
 a record that cannot be read for an issued id is damage to fix by hand, never a
 reason to issue a fresh mine.
@@ -28,6 +31,7 @@ FOLDER = 'mines'  # under the expedition slots' folder
 COUNTER = 'counter.json'
 ID = re.compile(r'^mine-([1-9][0-9]{0,6})$')
 MAX_NUMBER = 9999999
+MAX_GENERATION = 16777215  # a BYOND number holds it exactly
 MAX_DEPTH = 8  # the deepest true depth below the surface any mine floor counts as
 MAX_COORD = 4096
 NAME_MAX = 64
@@ -40,7 +44,7 @@ FLAVORS = {
     'drift': {'floors': 1, 'side': 128},  # through a mine floor's bedrock rim: that floor's depth
 }
 FIELDS = ('schema', 'id', 'flavor', 'origin', 'parent', 'head', 'top_depth', 'floors', 'side', 'seed', 'generator',
-          'created', 'last_visit')
+          'generation', 'created', 'last_visit')
 HEAD_FIELDS = ('x', 'y', 'depth')
 
 
@@ -94,6 +98,7 @@ def check(record, mine_id=None):
     if top + record['floors'] - 1 > MAX_DEPTH:
         raise Refused('a mine never goes below depth %d' % MAX_DEPTH)
     _integer(record['generator'], 1, GENERATOR, 'generator')
+    _integer(record['generation'], 0, MAX_GENERATION, 'generation')
     parent = record['parent']
     if record['flavor'] == 'drift':
         if not isinstance(parent, str) or not ID.match(parent) or parent == record['id']:
@@ -173,7 +178,7 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
     record = {'schema': SCHEMA, 'id': 'mine-%d' % number, 'flavor': flavor, 'origin': origin, 'parent': parent,
               'head': dict(head) if isinstance(head, dict) else head, 'top_depth': top_depth,
               'floors': flavor_info['floors'], 'side': flavor_info['side'], 'seed': secrets.token_hex(8),
-              'generator': GENERATOR, 'created': _stamp(now), 'last_visit': _stamp(now)}
+              'generator': GENERATOR, 'generation': 0, 'created': _stamp(now), 'last_visit': _stamp(now)}
     check(record)
     path = record_file(slots_folder, record['id'])
     # The counter moves first: a crash between the two writes skips a number, never reuses one.
@@ -183,6 +188,16 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
             handle.write(json.dumps(record, indent=1, sort_keys=True) + '\n')
     except FileExistsError:
         raise Refused('mine %s already exists; issue again' % record['id'])
+    return record
+
+
+def next_generation(slots_folder, mine_id, now=None):
+    """The mine forms afresh: its next generation, from a new seed. Returns the record."""
+    record = read(slots_folder, mine_id)
+    if record['generation'] >= MAX_GENERATION:
+        raise Refused('mine %s has formed as often as it can' % mine_id)
+    record.update(generation=record['generation'] + 1, seed=secrets.token_hex(8), generator=GENERATOR, last_visit=_stamp(now))
+    _write(record_file(slots_folder, mine_id), check(record, mine_id))
     return record
 
 
@@ -213,5 +228,6 @@ def world_summary(record, region_id, now=None):
     return {'schema': SCHEMA, 'mine': record['id'], 'flavor': record['flavor'], 'origin': record['origin'],
             'parent': record['parent'], 'head': record['head'], 'top_depth': record['top_depth'],
             'floors': record['floors'], 'side': record['side'], 'seed': record['seed'], 'generator': record['generator'],
+            'generation': record['generation'],
             # The slot's transfer agent tells one tenant's saves from the next by it (region.py reconcile_load).
             'placed': '%s@%s' % (region_id, _stamp(now))}

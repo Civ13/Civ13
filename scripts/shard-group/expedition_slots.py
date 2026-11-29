@@ -19,8 +19,11 @@ it. A parked land is never pruned; only the coordinator discards one.
     python shard_group.py --config group.json expedition-status
 
 A slot holds a MINE the same way (docs/multi-depth-mining.md): a small mine
-world whose record is in mine_records.py. A mine is somebody's for good, so it
-is parked, never archived, and comes back with restore_mine.
+world whose record is in mine_records.py. A mine world saves like any land
+while it is open, so a restart keeps whoever is inside; once it reports that
+nobody is inside (mine_empty) the slot is stopped and released, its save
+deleted, and the mine's next opening forms it afresh (a new generation). It is
+never parked or archived, so mines leave no saves behind.
 
     python shard_group.py --config group.json mine-status
 
@@ -168,18 +171,10 @@ def check_stopped(host):
 
 def parked_dir(group, key):
     """Where the land of chart tile key ("x,y") is kept while parked."""
-    if isinstance(key, str) and mine_records.ID.match(key):
-        return parked_mine_dir(group, key)
     x, _, y = str(key).partition(',')
     if not (x.isdigit() and y.isdigit()):
         raise Refused('a parked land is named by its chart tile, X,Y')
     return slots_dir(group) / PARKED / ('%d-%d' % (int(x), int(y)))
-
-
-def parked_mine_dir(group, mine_id):
-    """Where mine mine_id is kept while no slot holds it."""
-    mine_records.record_file(slots_dir(group), mine_id)  # refuses anything but mine-<n>
-    return slots_dir(group) / PARKED / mine_id
 
 
 def move_world(source, target):
@@ -200,7 +195,7 @@ def move_world(source, target):
 
 def free_slot(group, host, record):
     for field in ('key', 'mine', 'land_dir', 'map', 'world', 'given_at', 'seconds', 'phase', 'voyage', 'refusal', 'building_since',
-                  'restored'):
+                  'restored', 'releasing', 'mine_empty'):
         record.pop(field, None)
     record['state'] = 'FREE'
     write_slot(group, record)
@@ -216,7 +211,7 @@ def park(group, host, region_id, now=None):
     check_stopped(host)
     record = read_slot(group, region_id)
     if record['state'] == 'MINE':
-        return park_mine(group, host, region_id, record, now)
+        raise Refused('slot %s holds mine %s: a mine keeps no save to park; release it' % (region_id, record.get('mine')))
     if record['state'] != 'LAND' or not record.get('key'):
         raise Refused('slot %s holds no land of the chart to park' % region_id)
     target = parked_dir(group, record['key'])
@@ -234,21 +229,30 @@ def park(group, host, region_id, now=None):
     return {'region': region_id, 'state': 'FREE', 'parked': key, 'moved': moved, 'folder': str(target)}
 
 
-def park_mine(group, host, region_id, record, now=None):
-    """park() for a slot holding a mine: its save goes to parked/mine-<n>/."""
+def release_mine(group, host, region_id, now=None):
+    """Free a stopped slot holding a mine: the mine collapses. Its saved world is
+    deleted with the map built for it; its record stays, and its
+    next opening forms a new generation. Refused while the slot runs: only a
+    world that reported nobody inside (mine_empty) is stopped for this."""
+    expedition_region(group, region_id)
+    check_stopped(host)
+    record = read_slot(group, region_id)
+    if record['state'] != 'MINE':
+        raise Refused('slot %s holds no mine' % region_id)
     mine_id = record.get('mine')
-    target = parked_mine_dir(group, mine_id)
-    if target.exists():
-        raise Refused('mine %s is already parked in %s' % (mine_id, target))
-    moved = move_world(host.repo, target)
-    target.mkdir(parents=True, exist_ok=True)  # a mine can be parked before its first save
+    removed = saved_world(host.repo)
+    for name in removed:
+        shutil.rmtree(Path(host.repo) / name, ignore_errors=True)
     host.cold_file.unlink(missing_ok=True)
-    kept = {field: record.get(field) for field in ('mine', 'map', 'world', 'given_at')}
-    (target / 'slot.json').write_text(json.dumps(dict(kept, parked_at=stamp(now), parked_from=region_id), indent=1) + '\n',
-                                      encoding='utf-8')
-    record['history'].append({'at': stamp(now), 'event': 'park', 'mine': mine_id, 'parked': str(target)})
+    if record.get('map'):
+        built = Path(record['map']).parent
+        if built.parent == (mine_records.mines_dir(slots_dir(group)) / 'maps').resolve() or \
+                built.parent == mine_records.mines_dir(slots_dir(group)) / 'maps':
+            shutil.rmtree(built, ignore_errors=True)
+    record['history'].append({'at': stamp(now), 'event': 'collapse', 'mine': mine_id,
+                              'generation': (record.get('world') or {}).get('generation'), 'removed': removed})
     free_slot(group, host, record)
-    return {'region': region_id, 'state': 'FREE', 'parked': mine_id, 'moved': moved, 'folder': str(target)}
+    return {'region': region_id, 'state': 'FREE', 'collapsed': mine_id, 'removed': removed}
 
 
 def check_free(group, host, region_id):
@@ -270,56 +274,32 @@ def default_mine_build(record, out):
 
 
 def give_mine(group, host, region_id, mine_id, build=None, now=None):
-    """Give a FREE, stopped slot with no saved world the new mine mine_id (never
-    entered, so it has no save anywhere). The slot's next update compiles it."""
+    """Give a FREE, stopped slot with no saved world the mine mine_id, formed
+    afresh: its next generation, from a new seed. The slot's next update compiles it."""
     record = check_free(group, host, region_id)
-    mine = mine_records.read(slots_dir(group), mine_id)
-    if parked_mine_dir(group, mine_id).exists():
-        raise Refused('mine %s is parked; restore it instead' % mine_id)
+    mine_records.read(slots_dir(group), mine_id)
     for other in group['regions']:
         if other['kind'] == 'EXPEDITION' and other['id'] != region_id and slot_file(group, other['id']).exists():
             if read_slot(group, other['id']).get('mine') == mine_id:
                 raise Refused('slot %s already holds mine %s' % (other['id'], mine_id))
     out = mine_records.mines_dir(slots_dir(group)) / 'maps' / mine_id
-    if out.exists():
-        raise Refused('mine %s was built before (%s); it has a world, so restore it' % (mine_id, out))
+    shutil.rmtree(out, ignore_errors=True)  # a collapsed generation's leftovers, if any
     out.parent.mkdir(parents=True, exist_ok=True)
+    mine = mine_records.next_generation(slots_dir(group), mine_id, now=now)
     try:
         map_path = Path((build or default_mine_build)(mine, out))
         if not map_path.is_file():
             raise Refused('the mine world for %s was not built' % mine_id)
     except (Refused, ValueError) as error:
-        shutil.rmtree(out, ignore_errors=True)  # nothing was given: the next try builds it afresh
+        shutil.rmtree(out, ignore_errors=True)  # nothing was given: the next try forms it afresh
         raise Refused(str(error)) if isinstance(error, ValueError) else error
     record.update(state='MINE', mine=mine_id, map=str(map_path), world=mine_records.world_summary(mine, region_id, now),
                   given_at=stamp(now))
-    record['history'].append({'at': stamp(now), 'event': 'mine', 'mine': mine_id})
+    record['history'].append({'at': stamp(now), 'event': 'mine', 'mine': mine_id, 'generation': mine['generation']})
     write_slot(group, record)
     forget_build(host)
-    return {'region': region_id, 'state': 'MINE', 'mine': mine_id, 'map': record['map'],
+    return {'region': region_id, 'state': 'MINE', 'mine': mine_id, 'generation': mine['generation'], 'map': record['map'],
             'next': 'update-offline --region %s compiles the mine; then start the slot' % region_id}
-
-
-def restore_mine(group, host, region_id, mine_id, now=None):
-    """Give a FREE, stopped slot the parked mine mine_id with its saved world."""
-    record = check_free(group, host, region_id)
-    mine = mine_records.read(slots_dir(group), mine_id)
-    source = parked_mine_dir(group, mine_id)
-    try:
-        kept = json.loads((source / 'slot.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        raise Refused('no parked mine %s' % mine_id)
-    if not isinstance(kept, dict) or kept.get('mine') != mine_id or not Path(str(kept.get('map') or '')).is_file():
-        raise Refused('parked mine %s is damaged (%s); fix it by hand' % (mine_id, source))
-    moved = move_world(source, host.repo)
-    host.cold_file.unlink(missing_ok=True)
-    record.update(state='MINE', mine=mine_id, map=kept['map'], world=mine_records.world_summary(mine, region_id, now),
-                  given_at=kept.get('given_at'), restored=True)
-    record['history'].append({'at': stamp(now), 'event': 'restore', 'mine': mine_id, 'moved': moved})
-    write_slot(group, record)
-    forget_build(host)
-    shutil.rmtree(source, ignore_errors=True)
-    return {'region': region_id, 'state': 'MINE', 'mine': mine_id, 'restored': moved, 'map': record['map']}
 
 
 def restore(group, host, region_id, key, now=None):
@@ -429,7 +409,7 @@ def archive(group, host, region_id, now=None):
     check_stopped(host)
     record = read_slot(group, region_id)
     if record['state'] == 'MINE':
-        raise Refused('slot %s holds mine %s: a mine is never archived; park it' % (region_id, record.get('mine')))
+        raise Refused('slot %s holds mine %s: a mine keeps no save to archive; release it' % (region_id, record.get('mine')))
     target = unused(slots_dir(group) / 'archive', '%s-%s' % (region_id, stamp(now)))
     moved = move_world(host.repo, target)
     if host.cold_file.exists():  # a slot saved and evicted: its cold record goes with its save
@@ -460,8 +440,8 @@ def status(group):
         if record['state'] == 'MINE':
             world = record.get('world') or {}
             entry.update(mine=record.get('mine'), flavor=world.get('flavor'), origin=world.get('origin'),
-                         top_depth=world.get('top_depth'), floors=world.get('floors'), given_at=record.get('given_at'),
-                         phase=record.get('phase'))
+                         top_depth=world.get('top_depth'), floors=world.get('floors'), generation=world.get('generation'),
+                         given_at=record.get('given_at'), phase=record.get('phase'))
         if record['state'] == 'LAND':
             entry.update(key=record.get('key'), given_at=record.get('given_at'), map=record.get('map'),
                          land=record.get('world'), phase=record.get('phase'))
@@ -477,8 +457,6 @@ def parked(group):
     folder = slots_dir(group) / PARKED
     answer = {}
     for entry in sorted(folder.iterdir()) if folder.is_dir() else ():
-        if mine_records.ID.match(entry.name):
-            continue  # parked mines are listed by parked_mines
         try:
             kept = json.loads((entry / 'slot.json').read_text(encoding='utf-8'))
             answer[str(kept['key'])] = {'parked_at': kept.get('parked_at'), 'from': kept.get('parked_from')}
@@ -487,23 +465,8 @@ def parked(group):
     return answer
 
 
-def parked_mines(group):
-    """Every parked mine: id -> when it was parked and from which slot."""
-    folder = slots_dir(group) / PARKED
-    answer = {}
-    for entry in sorted(folder.iterdir()) if folder.is_dir() else ():
-        if not mine_records.ID.match(entry.name):
-            continue
-        try:
-            kept = json.loads((entry / 'slot.json').read_text(encoding='utf-8'))
-            answer[entry.name] = {'parked_at': kept.get('parked_at'), 'from': kept.get('parked_from')}
-        except (OSError, ValueError, AttributeError):
-            answer[entry.name] = {'error': 'damaged'}
-    return answer
-
-
 def mine_status(group):
-    """Every mine with its record and where its world is: a slot, parked, or never built."""
+    """Every mine with its record and whether a slot holds its world now."""
     folder = slots_dir(group)
     held = {}
     for region in group['regions']:
@@ -514,18 +477,13 @@ def mine_status(group):
                 continue
             if record['state'] == 'MINE':
                 held[record.get('mine')] = region['id']
-    parked_now = parked_mines(group)
     answer = {}
     for mine_id, record in mine_records.every(folder).items():
         entry = dict(record)
         entry.pop('schema', None)
         entry.pop('seed', None)  # the rock's seed is the world's business, not the board's
-        if mine_id in held:
-            entry['where'] = {'slot': held[mine_id]}
-        elif mine_id in parked_now:
-            entry['where'] = dict(parked_now[mine_id], parked=True)
-        else:
-            entry['where'] = {'never_built': True}
+        # A mine no slot holds has no world: its next opening forms it.
+        entry['where'] = {'slot': held[mine_id]} if mine_id in held else {'collapsed': True}
         answer[mine_id] = entry
     return answer
 
@@ -595,10 +553,7 @@ def open_land(group, host, region_id, update, build=None, now=None, mine_build=N
     try:
         if wish and wish.get('mine'):
             key = wish['mine']
-            if wish.get('parked'):
-                restore_mine(group, host, region_id, key, now=now)
-            else:
-                give_mine(group, host, region_id, key, build=mine_build, now=now)
+            give_mine(group, host, region_id, key, build=mine_build, now=now)
         elif not wish or not isinstance(wish.get('template'), dict):
             raise Refused('no land is wanted in slot %s' % region_id)
         else:
@@ -623,11 +578,11 @@ def open_land(group, host, region_id, update, build=None, now=None, mine_build=N
         if held != 'FREE':
             try:
                 # A restored land goes back to the parked folder: it is somebody's, never archived for a failed build.
-                # A mine is always somebody's: parked, never archived.
-                (park if wish.get('parked') or held == 'MINE' else archive)(group, host, region_id, now=now)
+                # A mine keeps nothing: it collapses.
+                (release_mine if held == 'MINE' else park if wish.get('parked') else archive)(group, host, region_id, now=now)
             except (Refused, OSError) as again:
                 error = '%s (and the slot could not be freed: %s)' % (error, again)
-        fail_wish(group, region_id, key, error, now, parked=bool(wish and (wish.get('parked') or (given and wish.get('mine')))))
+        fail_wish(group, region_id, key, error, now, parked=bool(wish and wish.get('parked') and not wish.get('mine')))
         return {'region': region_id, 'key': key, 'failed': str(error)[:300]}
     finally:
         marker.unlink(missing_ok=True)
@@ -703,6 +658,12 @@ def serve(group, hosts, launch, now=None):
         name = region['id']
         try:
             record = read_slot(group, name)
+            if record['state'] == 'MINE':
+                result = serve_mine(group, host, record, now)
+                if result:
+                    done[name] = result
+                    continue
+                # Its park and abandon wishes are gone; a wanted land is refused and a build started below.
             idle = read_wish(group, PARK, name)
             if idle and not read_wish(group, ABANDONED, name):
                 # An idle land gives its slot to another: save, stop, park, free. Somebody
@@ -729,11 +690,6 @@ def serve(group, hosts, launch, now=None):
                 done[name] = {'parked': holds}
                 continue
             gone = read_wish(group, ABANDONED, name)
-            if gone and record['state'] == 'MINE':
-                # A mine is never given up: only parked.
-                wish_file(group, ABANDONED, name).unlink(missing_ok=True)
-                done[name] = {'abandon_refused': record.get('mine')}
-                continue
             if gone:
                 # The land was abandoned (or nobody came for 7 days): save, stop, archive, free.
                 if host.lock.exists():
@@ -772,6 +728,40 @@ def serve(group, hosts, launch, now=None):
     return {k: v for k, v in done.items() if v}
 
 
+def serve_mine(group, host, record, now):
+    """One pass over a slot holding a mine. The mine world says when nobody is
+    inside, online or asleep (its status field mine_empty, after it has brought
+    everyone up): then the slot is stopped and released, and the mine collapses.
+    The host never collapses a mine its world has not reported empty; a park or
+    abandon wish for a mine slot is dropped. Returns what it did, or None."""
+    name = record['region']
+    for folder in (PARK, ABANDONED):
+        if read_wish(group, folder, name):
+            wish_file(group, folder, name).unlink(missing_ok=True)
+    if host.lock.exists() or record.get('phase') == 'building':
+        return None
+    listening = host.platform.listening(host.config['port'])
+    if listening and not host.frozen():
+        world = host.world() or {}
+        empty = world.get('mine_empty') is True and not world.get('clients')
+        if empty != bool(record.get('mine_empty')):
+            # Remembered: a frozen world cannot answer, so its last word stands.
+            record['mine_empty'] = empty
+            write_slot(group, record)
+        if not empty:
+            return None
+    elif listening and not record.get('mine_empty'):
+        return None  # asleep in memory with somebody inside (or never reported empty): it stays
+    if listening or host.frozen():
+        if not record.get('releasing'):
+            record['releasing'] = True
+            write_slot(group, record)
+        return {'stopping': host.request('stop')}
+    if record.get('releasing') or record.get('mine_empty'):
+        return {'collapsed': release_mine(group, host, name, now=now)['collapsed']}
+    return None
+
+
 def start_when_built(group, host, record, now):
     """A slot whose land is building: start it once the build is installed;
     give the land up (and tell the coordinator) when the build failed."""
@@ -791,9 +781,9 @@ def start_when_built(group, host, record, now):
     if problem:
         key = record.get('mine') or record.get('key')
         mine = record['state'] == 'MINE'
-        # A restored land is somebody's: back to the parked folder, never the archive. So is every mine.
-        (park if record.get('restored') or mine else archive)(group, host, name)
-        fail_wish(group, name, key, problem, now, parked=bool(record.get('restored') or mine))
+        # A restored land is somebody's: back to the parked folder, never the archive. A mine keeps nothing.
+        (release_mine if mine else park if record.get('restored') else archive)(group, host, name)
+        fail_wish(group, name, key, problem, now, parked=bool(record.get('restored') and not mine))
         return {'failed': problem}
     if not host.built_revision():
         return None
