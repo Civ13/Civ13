@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '9e7017016bf5ea9fcb35ba5c22205e1f5f664804'
+WIKI_REVIEWED_REVISION = 'a271469ef76a2cf75269617a83e7c8b157dee7c3'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('8e75f80b9be4f692c33889ff538e1bc715851b0e595242e0ec53d6187a36432e', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -145,7 +145,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Religion.md': ('8f2cba3283be55c895860478ffd6969b9ee7ad70ec90ecde479cd0ef622e9943', 'religion worship clergy shrine'),
     'guides/Guide_to_Epochs.md': ('090561b0e212952bc5eafd5f1a83bb9abb8ae51abe35824d9bbf6d0c1bb60a88', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
     'guides/Guide_to_Research.md': ('2dc24df09549993b5c935470d1f899c50bfc15a6dac85557fe90437b51066491', 'research unlock study technology research bench'),
-    'guides/Guide_to_Resource_Extraction.md': ('0350771428c1df443695640488bfd518ef091f2359653022d004b12b33be3cd3', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
+    'guides/Guide_to_Resource_Extraction.md': ('6b27445ed982ae020e72b08bb74a349e53386d34554ecbb3b6fb81113b7fd306', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('ffe8fbe1c1f66e77dcbbb93abc6f8421bc0398041b0d361a22aabb42ee19f71e', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher'),
     'guides/Guide_to_Tanks.md': ('1dd8c971801959fc4a6cb8e3ae4e03ddbbe7ad26d7c12e8e6cf74f16e1f5aeb1', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('a3255731ab17fc9a0aac69dd71ae2838d9517e69c1bfdd0886d2bb3d61c77c12', 'train trains railway track locomotive station switcher rails wagon'),
@@ -214,7 +214,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('dc37bc609b4940d6defc5915e8ec87b21fd5c468beb8a92d8a82556866594065', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
     'guides/Guide_to_Space_Stations.md': ('015fcb6c782ae5daa2fa6d1a2137d72a4ad25e0dca70f7dcda1cb48955e3f4f7', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
-    'guides/Guide_to_Rockets.md': ('31480a9b918dda23c184e4fd4b8cadc79735036680325f8fd200cb5f35ae9deb', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
+    'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('cb69900d9bdc5cb81f6c47ab82fbf9320c7c86f89a0bc08441a67e4fb02bd4fc', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
     'guides/Guide_to_Travel.md': ('585606db408f1191e6a29588fe536d60e1d6af25f49d7fb577b77e393d19efff', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
@@ -235,7 +235,7 @@ WIKI_REVIEWED_GUIDES = {
     'regions/Asia.md': ('0e4ecaaee3c6a2abf65a3ba6b974e7e3f3396f8006c714b0961603f8ce6cffde', 'asia asian land region continent climate resources steppe'),
     'regions/Oceania.md': ('3a19a7841eefc7adc1ca804b9dd1fc9688b9585c0edc9bdf8440260c56de768f', 'oceania australia islands pacific land region climate resources'),
     'regions/Greenland.md': ('8e06f1f914a4ecafd1b6de468f43bbd2888519b5bcf9e309013d1601adcb0286', 'greenland arctic ice land region climate resources'),
-    'regions/Antarctica.md': ('3b0f039b8389ba34a39704b4150ab551377f6cf0320996c3195acfc9bfe5bc07', 'antarctica antarctic ice south pole land region climate resources'),
+    'regions/Antarctica.md': ('133e02be1640374ccb33e18f7c79e9eea9d27d0ca24219f12582689934ef5fbf', 'antarctica antarctic ice south pole land region climate resources'),
     'guides/Guide_to_Pouches_and_Gemstones.md': ('7e142561f68318474ee766dc8adfe07ac1bed831a0eebf8b026894fb9c67cb46', 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble'),
 }
 # Pages left out on purpose; `agent_preflight.py wiki-pins` does not list them as unpinned.

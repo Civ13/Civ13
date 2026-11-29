@@ -44,7 +44,7 @@ On the continents, each one is rich in its own resources, which turn up **twice 
 | [Asia](../regions/Asia.md) | saltpeter, silver and gemstones |
 | [Oceania](../regions/Oceania.md) | bauxite, uranium and gemstones |
 | [Greenland](../regions/Greenland.md) | calamine (zinc), lead and gold |
-| [Antarctica](../regions/Antarctica.md) | coal |
+| [Antarctica](../regions/Antarctica.md) | coal; meteorites on its blue ice (the only source of meteoric iron and iridium) |
 
 Everywhere else these are scarcer: copper, tin, coal, calamine, silver, gold and gems turn up at half the usual rate, and saltpeter, sulphur, lead and bauxite at a third (these lower rates phase in over a world's first two weeks). **Iron** is found at the usual rate on every continent. Gaia also keeps tin at the usual rate, so you can reach bronze and iron there on your own, but it has **no bauxite or uranium**: later industry needs trade or a foothold on another continent. This applies to rock walls, gold and silver lodes, gem pockets and mountain seams. Lands across the sea keep their own ores. **Province Holdings** on the Faction tab shows what your continent is rich in.
 
@@ -56,6 +56,10 @@ Rubber comes only from the jungle. In the jungles of **Africa** and **Asia**, ev
 2. Use a container holding at least 10 latex on a **sulphur rock** to cure one **sheet of rubber**.
 
 Rubber does what plastic sheeting does in these places: a sheet and a copper ingot make **insulated cable**, five sheets rubberise an [airship gas cell](Guide_to_Aircraft.md), and three make **rubber boots**.
+
+### Meteorites and iridium
+
+Meteorites come only from the blue ice of [Antarctica](../regions/Antarctica.md#meteorites-on-the-blue-ice). Hammered on an anvil, iron and stony-iron meteorites give meteoric iron in any age, along with nickel and cobalt once those can be mined. From the Modern age a reaction bench dissolves them for **iridium**, a metal found nowhere else.
 
 ### Rich provinces
 
