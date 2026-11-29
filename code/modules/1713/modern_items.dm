@@ -419,23 +419,26 @@
 	set category = null
 	set name = "Remove Barrel"
 	set src in range(1)
+	remove_output_barrel(usr)
 
+/obj/structure/refinery/proc/remove_output_barrel(mob/user)
+	var/obj/item/weapon/reagent_containers/glass/barrel/B = factory_output_barrel()
 	if (active)
-		to_chat(usr, SPAN_NOTICE("You need to shut the refinery down first!"))
-		return
-	if (!isemptylist(barrel))
-		to_chat(usr, "You start taking \the [barrel[1]] from \the [src]...")
-		if (do_after(usr,35,src))
-			usr.visible_message("[usr] removes \the [barrel[1]] from \the [src].", "You remove \the [barrel[1]] from \the [src].")
-		for(var/obj/item/weapon/reagent_containers/glass/barrel/B in barrel)
-			B.loc = get_turf(src)
-			barrel -= B
-			active = FALSE
-			powered = FALSE
-			return
-	else
-		to_chat(usr, SPAN_NOTICE("There is no barrel to remove from \the [src]."))
-		return
+		to_chat(user, SPAN_NOTICE("You need to shut the refinery down first!"))
+		return FALSE
+	if (!B)
+		to_chat(user, SPAN_NOTICE("There is no barrel to remove from \the [src]."))
+		return FALSE
+	if (!do_after(user, 35, src))
+		return FALSE
+	if (QDELETED(src) || QDELETED(user) || QDELETED(B) || active || !Adjacent(user) || B != factory_output_barrel())
+		return FALSE
+	var/turf/T = get_turf(src)
+	if (!T || !B.forceMove(T) || B.loc != T)
+		return FALSE
+	barrel -= B
+	user.visible_message("[user] removes \the [B] from \the [src].", "You remove \the [B] from \the [src].")
+	return TRUE
 
 /obj/structure/refinery/verb/set_product()
 	set category = null

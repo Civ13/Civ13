@@ -88,6 +88,60 @@ class KeroseneTests(unittest.TestCase):
                 if holder:
                     self.assertEqual(holder.contents, {})
 
+    def test_collecting_output_revalidates_the_exact_barrel_after_the_wait(self):
+        class BarrelList(list):
+            def __isub__(self, barrel):
+                self[:] = [item for item in self if item is not barrel]
+                return self
+
+        for scenario in ('completed', 'cancelled', 'restarted', 'replaced', 'deleted', 'out_of_reach', 'blocked'):
+            with self.subTest(scenario=scenario):
+                user = SimpleNamespace(visible_message=lambda *messages: events.append(messages))
+                events = []
+                refinery = SimpleNamespace(active=False, powered=False)
+                original = SimpleNamespace(loc=refinery)
+                replacement = SimpleNamespace(loc=refinery)
+                refinery.barrel = BarrelList([original])
+                refinery.factory_output_barrel = lambda: refinery.barrel[0] if refinery.barrel else None
+
+                def move(destination):
+                    if scenario == 'blocked':
+                        return False
+                    original.loc = destination
+                    return True
+                original.forceMove = move
+
+                def wait(*_args):
+                    if scenario == 'restarted':
+                        refinery.active = True
+                        refinery.powered = True
+                    if scenario == 'replaced':
+                        original.loc = 'arm'
+                        refinery.barrel[:] = [replacement]
+                    if scenario == 'deleted':
+                        original.loc = None
+                        refinery.barrel.clear()
+                    return scenario != 'cancelled'
+
+                collect = vm.project(SOURCE, '/obj/structure/refinery/proc/remove_output_barrel',
+                    'src, user', dict(to_chat=lambda *_args: None, SPAN_NOTICE=str, do_after=wait,
+                    QDELETED=lambda obj: scenario == 'deleted' and obj is original, Adjacent=lambda _user: scenario != 'out_of_reach',
+                    get_turf=lambda _src: 'floor'), method=True)
+                self.assertEqual(collect(refinery, user), scenario == 'completed')
+                self.assertEqual(len(events), int(scenario == 'completed'))
+                self.assertEqual(refinery.powered, scenario == 'restarted')
+                if scenario == 'completed':
+                    self.assertEqual((refinery.barrel, original.loc), ([], 'floor'))
+                elif scenario == 'replaced':
+                    self.assertIs(refinery.barrel[0], replacement)
+                    self.assertEqual(original.loc, 'arm')
+                elif scenario == 'deleted':
+                    self.assertEqual(refinery.barrel, [])
+                    self.assertIsNone(original.loc)
+                else:
+                    self.assertIs(refinery.barrel[0], original)
+                    self.assertIs(original.loc, refinery)
+
     def test_capacity_debit_mutation_is_detected(self):
         mutant = SOURCE.replace('volume - produced / rate', 'volume - 10', 1)
         refinery = SimpleNamespace(product='kerosene', volume=10)
