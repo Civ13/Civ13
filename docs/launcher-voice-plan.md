@@ -115,7 +115,14 @@ faction in the region hears you.
   per-connection secret. The game lists `{ckey, key, team}` for every voice
   player in a roster it POSTs to the bot (`/webhook/<server>/voice_roster`,
   webhook key in a header, https or loopback only). The bot answers with
-  `{"ids": {ckey: Discord user ID}}`.
+  `{"ids": {ckey: Discord user ID}}`. Stable rosters refresh every 20 seconds
+  so the proposed [45-second bot lease](https://github.com/Valgorithms/Civilizationbot/pull/129)
+  does not expire healthy sessions between updates. Stage this sender change
+  before enabling the shorter lease. Unchanged rosters refresh leases, not
+  Discord membership; scheduled heartbeats do not prove media revocation.
+  With an empty roster, keep retrying at the normal bounded tick cadence until
+  two successful sends span the older bot's grace window, measured starting
+  at acknowledgment of the first empty roster.
 - After the join, the raw key never crosses the network again. The launcher
   asks the bot for its access token with `sha256("civ13-voice-token:" + key)`,
   and the bot seals the answer with AES-256-GCM under
