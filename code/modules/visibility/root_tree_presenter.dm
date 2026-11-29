@@ -243,7 +243,7 @@ var/global/list/root_tree_presenters
 			continue
 		var/source_appearance = T.appearance
 		var/icon/frame = frames[T]
-		if(!frame_inputs_unchanged(T, rgb, source_appearance))
+		if(!frame || frame_appearances[T] != source_appearance || frame_lights[T] != rgb || frame_dirs[T] != T.dir)
 			var/frame_key = "[T.icon]|[T.icon_state]|[T.dir]|[json_encode(T.color)]|[rgb]"
 			if(!frame || frame_keys[T] != frame_key)
 				// Omit frame=1: preserve every animation frame and native timing.
@@ -298,9 +298,6 @@ var/global/list/root_tree_presenters
 	if(isnull(source_appearance))
 		source_appearance = T.appearance
 	return published_frames[T] != frame || source_appearances[T] != source_appearance
-
-/datum/root_tree_presenter/proc/frame_inputs_unchanged(atom/T, rgb, source_appearance)
-	return frames[T] && frame_appearances[T] == source_appearance && frame_lights[T] == rgb && frame_dirs[T] == T.dir
 
 /datum/root_tree_presenter/proc/withdraw_tree(atom/T, image/I)
 	clear_work_images(T)
