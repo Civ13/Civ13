@@ -13,6 +13,9 @@
 	var/mailbox_color = null
 	layer = 3.01
 
+/obj/structure/closet/crate/wall_mailbox/proc/is_mail_item(obj/O)
+	return istype(O, /obj/item/weapon/paper) || istype(O, /obj/item/weapon/photo) || istype(O, /obj/item/weapon/storage/envelope)
+
 /obj/structure/closet/crate/wall_mailbox/close(mob/user as mob)
 	if (!opened)
 		return FALSE
@@ -27,7 +30,7 @@
 			continue
 		if (istype(O, /obj/structure))
 			continue
-		if (!istype(O, /obj/item/weapon/paper) && !istype(O, /obj/item/weapon/photo) && !istype(O, /obj/item/weapon/storage/envelope))
+		if (!is_mail_item(O))
 			continue
 		if (istype(O, /obj/item/weapon/storage/envelope))
 			var/obj/item/weapon/storage/envelope/E = O
@@ -53,10 +56,11 @@
 			return
 
 /obj/structure/closet/crate/wall_mailbox/attackby(var/obj/item/W as obj, mob/user as mob)
-	if (!istype(W, /obj/item/weapon/storage/envelope) && !istype(W, /obj/item/weapon/paper) && !istype(W, /obj/item/weapon/key) && !istype(W, /obj/item/weapon/storage/belt/keychain) && !istype(W, /obj/item/weapon/photo) && !is_tool(W, TOOL_HAMMER))
+	var/is_mail = is_mail_item(W)
+	if (!is_mail && !istype(W, /obj/item/weapon/key) && !istype(W, /obj/item/weapon/storage/belt/keychain) && !is_tool(W, TOOL_HAMMER))
 		to_chat(user, "<span class='notice'>You can't put it in the mailbox!</span>")
 		return TRUE
-	if (istype(W, /obj/item/weapon/paper) || istype(W, /obj/item/weapon/photo) || istype(W, /obj/item/weapon/storage/envelope))
+	if (is_mail)
 		if(!opened)
 			if (closet_item_count(src) >= storagecap)
 				to_chat(user, "<span class='notice'>The mailbox is full!</span>")
