@@ -120,6 +120,9 @@ faction in the region hears you.
   does not expire healthy sessions between updates. Stage this sender change
   before enabling the shorter lease. Unchanged rosters refresh leases, not
   Discord membership; scheduled heartbeats do not prove media revocation.
+  With an empty roster, keep retrying at the normal bounded tick cadence until
+  two successful sends span the older bot's grace window, measured starting
+  at acknowledgment of the first empty roster.
 - After the join, the raw key never crosses the network again. The launcher
   asks the bot for its access token with `sha256("civ13-voice-token:" + key)`,
   and the bot seals the answer with AES-256-GCM under

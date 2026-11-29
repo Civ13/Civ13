@@ -86,12 +86,15 @@ var/global/datum/voice_chat/voice_chat = new
 	var/last_roster_at = -100000
 	var/datum/http_request/roster_request = null
 	var/roster_timer = null
-	var/empty_since = null // world.time the voice roster became empty
+	var/empty_ack_at = null // first confirmed empty delivery in this idle period
+	var/sent_empty = FALSE // the in-flight roster was empty and no client has attached since
 
 /datum/voice_chat/proc/attach(client/C, key)
 	if(!C || !key) return
 	if(clients_by_key[key] && clients_by_key[key] != C)
 		return // a duplicate key keeps its first owner; the second launcher gets nothing
+	empty_ack_at = null
+	sent_empty = FALSE
 	C.voice_key = key
 	clients_by_key[key] = C
 	player_activity.feature_used(C, "voice")
@@ -269,6 +272,22 @@ var/global/datum/voice_chat/voice_chat = new
 /datum/voice_chat/proc/roster_due(body, now)
 	return body != last_roster || now < last_roster_at || now >= last_roster_at + VOICE_ROSTER_KEEPALIVE
 
+// The old receiver measures its removal grace from receipt, not send time.
+// Start at the first successful acknowledgment and finish only after a later
+// request was sent outside the grace window and also acknowledged.
+/datum/voice_chat/proc/empty_delivery_done(sent_at, received_at)
+	if(isnull(empty_ack_at) || sent_at < empty_ack_at || received_at < sent_at)
+		empty_ack_at = received_at
+		return FALSE
+	return sent_at >= empty_ack_at + VOICE_EMPTY_LINGER
+
+// Only a valid successful reply can advance the idle shutdown handshake.
+/datum/voice_chat/proc/accept_roster_reply(datum/http_response/response, now)
+	if(!response || response.error || response.status_code != 200 || !take_ids(response.body))
+		last_roster = null // retry on the next tick
+		return FALSE
+	return sent_empty && !length(clients_by_key) && empty_delivery_done(last_roster_at, now)
+
 // One request at a time. If a request is still pending, no second request is made.
 /datum/voice_chat/proc/roster_tick()
 	for(var/key in clients_by_key.Copy())
@@ -283,8 +302,11 @@ var/global/datum/voice_chat/voice_chat = new
 		if(!roster_request.is_complete()) return
 		var/datum/http_response/response = roster_request.into_response()
 		roster_request = null
-		if(!response || response.error || response.status_code != 200 || !take_ids(response.body))
-			last_roster = null // try again on the next tick
+		if(accept_roster_reply(response, world.time) && roster_timer)
+			deltimer(roster_timer)
+			roster_timer = null
+			empty_ack_at = null
+			return
 	if(!webhook_enabled()) return
 	var/url = voice_roster_endpoint(config.webhook_address)
 	if(!url) return
@@ -296,16 +318,7 @@ var/global/datum/voice_chat/voice_chat = new
 	roster_request = request
 	last_roster = body
 	last_roster_at = world.time
-	if(length(clients_by_key))
-		empty_since = null
-	else if(isnull(empty_since))
-		empty_since = world.time
-	// Retain a final refresh past the older bot's 30-second removal grace.
-	// Do not shorten this quiescence period with the active heartbeat.
-	if(!length(clients_by_key) && roster_timer && last_roster_at >= empty_since + VOICE_EMPTY_LINGER)
-		deltimer(roster_timer)
-		roster_timer = null
-		empty_since = null
+	sent_empty = !length(clients_by_key)
 
 #undef VOICE_KEY_MIN_LENGTH
 #undef VOICE_KEY_MAX_LENGTH

@@ -55,6 +55,7 @@ var/voice_runtime_error = FALSE
 		voice_ids_checks()
 		voice_limiter_checks()
 		voice_roster_cadence_checks()
+		voice_empty_delivery_checks()
 	catch(var/exception/e)
 		voice_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = voice_failures, "runtime_error" = voice_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -174,3 +175,24 @@ var/voice_runtime_error = FALSE
 	voice_check(V.roster_due(roster, 1199), "clock rewind triggers a fresh roster")
 	V.last_roster = null
 	voice_check(V.roster_due(roster, 1201), "failed delivery can retry before the heartbeat")
+
+/proc/voice_empty_delivery_checks()
+	var/datum/voice_chat/V = new
+	var/datum/http_response/ok = new
+	ok.status_code = 200
+	ok.body = json_encode(list("ids" = list()))
+	V.sent_empty = TRUE
+	V.last_roster_at = 1000
+	voice_check(!V.accept_roster_reply(ok, 1700), "first accepted empty roster starts the cleanup window")
+	V.last_roster_at = 1900
+	voice_check(!V.accept_roster_reply(ok, 2400), "a delayed acknowledgment cannot substitute for a later send")
+	V.last_roster = "empty"
+	V.last_roster_at = 2450
+	voice_check(!V.accept_roster_reply(null, 2500) && V.roster_due("empty", 2500), "a failed terminal delivery stays due for retry")
+	V.last_roster_at = 2500
+	voice_check(V.accept_roster_reply(ok, 2550), "only a later acknowledged empty delivery completes cleanup")
+	V.sent_empty = FALSE
+	voice_check(!V.accept_roster_reply(ok, 2551), "a renewed session cannot retire from an old empty reply")
+	V.sent_empty = TRUE
+	V.last_roster_at = 50
+	voice_check(!V.accept_roster_reply(ok, 60), "clock rewind starts a fresh acknowledgment window")
