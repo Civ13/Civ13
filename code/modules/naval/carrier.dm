@@ -704,7 +704,7 @@
 		if (O == V || !O.placed || O.base_z != surface.z)
 			continue
 		var/turf/T = locate(O.ox + round((O.box_w() - 1) / 2), O.oy + round((O.box_h() - 1) / 2), O.base_z)
-		if (!T || get_dist(T, surface) > VESSEL_RADAR_RANGE)
+		if (!T || get_dist(T, surface) > VESSEL_RADAR_RANGE || !sea_same_waters(surface, T))
 			continue
 		var/datum/craft/theirs = craft_of_vessel(O, FALSE)
 		var/known = !theirs || !theirs.running_dark || (mine && mine.knows(theirs))
@@ -714,7 +714,7 @@
 		if (C == mine || istype(C.body, /datum/craft_body/template))
 			continue
 		var/turf/T = C.centre()
-		if (!T || T.z != surface.z || get_dist(T, surface) > VESSEL_RADAR_RANGE)
+		if (!T || T.z != surface.z || get_dist(T, surface) > VESSEL_RADAR_RANGE || !sea_same_waters(surface, T))
 			continue
 		var/known = !C.running_dark || (mine && mine.knows(C))
 		. += "Hull: [known ? C.name : "unknown contact"], [get_dist(T, surface)] tiles [submarine_bearing(surface, T)], bow to the [dir2text(C.body.heading())][C.making_way() ? "" : ", stopped"]."
