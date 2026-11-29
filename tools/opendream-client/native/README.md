@@ -405,6 +405,15 @@ that application's name; `discord.json` beside the launcher
 
 ## Release deployment
 
+If the original 1.5.53 release run cannot be retried after a startup failure,
+maintainers can open **Actions → Deploy Windows launcher installer → Run
+workflow**, select `master`, and check `recover_1_5_53` to explicitly publish
+that existing stable release. This temporary recovery path builds only
+`launcher-v1.5.53` at commit `19dbb3f94af80bb5b3072705828d7b0311f88110`.
+It uses the usual build, readback and stable-feed checks and does not move the
+tag or create a release. Do not run it after a newer installer has gone stable;
+remove the manual recovery entry point once 1.5.53 no longer needs recovery.
+
 Publishing any GitHub release triggers `native-launcher-release.yml`. It checks
 out that release's exact tag, records its resolved commit, and builds the version
 declared in that tag's `native/version.json`. Tags `vX.Y.Z`, `X.Y.Z` and
