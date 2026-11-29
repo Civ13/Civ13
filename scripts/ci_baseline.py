@@ -795,6 +795,12 @@ SUITES = {
             'code/modules/admin/admin_verbs.dm',
             'scripts/shard-group/shard_group.py')},
     # Send Player to Region: admins and the launcher send players or a ship to another region.
+    # Small mines: mine heads, the trips down and up, the group switch (source checks).
+    'mine_heads': {'files': ('tests/mine_heads/test_source.py',),
+        'paths': ('tests/mine_heads/', 'code/modules/persistence/mine_heads.dm'),
+        'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/region_travel.dm',
+            'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
+            'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
     'island_access': {'files': ('tests/island_access/test_source.py',),
         'paths': ('tests/island_access/', 'code/modules/naval/island_access.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/naval/island_claim.dm', 'code/modules/naval/ship_crossing.dm',

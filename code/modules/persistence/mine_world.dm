@@ -116,21 +116,52 @@ var/global/mine_world_spilled = FALSE
 	var/last = info["top_depth"] + info["floors"] - 1
 	return last == info["top_depth"] ? "[flavor], depth [last]" : "[flavor], depths [info["top_depth"]]-[last]"
 
-// The way up, in the landing chamber. Trips through it come with the entrances
-// (docs/multi-depth-mining.md, phase 3); it can never be dug out or built over.
-/obj/structure/mine_way_up
+// The way up, in the landing chamber, where everyone arrives. It leads to the
+// mine head on the land the mine hangs from (a drift's, to the mine it was dug
+// from while that mine is open, else to that land). It can never be dug out or
+// built over, and anyone may climb it hurt: it is the way out.
+/obj/structure/region_gate/mine_way_up
 	name = "way up"
-	desc = "A ladder up a timbered shaft to the mine head on the land above."
+	desc = "A ladder up a timbered shaft to the mine head above."
 	icon = 'icons/obj/stairs.dmi'
 	icon_state = "ladderup"
-	anchored = TRUE
-	density = FALSE
+	crushable = FALSE
 
-/obj/structure/mine_way_up/attack_hand(mob/user)
-	to_chat(user, SPAN_NOTICE("The shaft leads up to the mine head. Nobody can climb it yet."))
-
-/obj/structure/mine_way_up/ex_act(severity)
+/obj/structure/region_gate/mine_way_up/ex_act(severity)
 	return
+
+/obj/structure/region_gate/mine_way_up/expedition_trip()
+	return TRUE
+
+/obj/structure/region_gate/mine_way_up/travel_needs_health()
+	return FALSE
+
+/obj/structure/region_gate/mine_way_up/travel_extra(mob/living/human/H)
+	var/list/info = mine_world()
+	if(!info)
+		return null
+	// A drift's travellers who come out on the land come out at the head of the mine it was dug from.
+	return list("mine" = info["parent"] ? list(info["mine"], "up", info["parent"]) : list(info["mine"], "up"))
+
+/obj/structure/region_gate/mine_way_up/closed_reason()
+	var/list/info = mine_world()
+	if(!info)
+		return "The shaft leads up to the mine head. Nobody can climb it yet."
+	destination = info["origin"]
+	if(info["parent"])
+		var/list/mines = mine_heads_mines()
+		var/list/above = mines[info["parent"]]
+		var/list/trip = islist(above) ? above["trip"] : null
+		if(islist(trip) && trip["state"] == "READY" && istext(trip["region"]))
+			destination = trip["region"]
+	return ..()
+
+// The land a mine hangs from, where the home of somebody who dies in it goes; null elsewhere.
+/proc/mine_world_death_origin()
+	if(!istype(map, /obj/map_metadata/nomads/mine))
+		return null
+	var/list/info = mine_world()
+	return info ? info["origin"] : null
 
 // TRUE while a living character, online or asleep, is anywhere in the mine.
 /proc/mine_world_occupied()

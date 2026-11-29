@@ -21,7 +21,7 @@ KEYS = {
     # Formed rock around the chamber: an open cell must never touch unformed rock.
     'c': '/turf/floor/dirt/underground',
     'd': '/turf/floor/dirt',
-    'e': '/obj/structure/mine_way_up,/turf/floor/dirt',
+    'e': '/obj/structure/region_gate/mine_way_up,/turf/floor/dirt',
     'f': '/obj/map_metadata/nomads/mine,/turf/wall/rockwall/bedrock',
 }
 MIN_SIDE = 32

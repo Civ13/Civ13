@@ -689,6 +689,9 @@ var/global/dug_underground_boot_done = FALSE
 	var/turf/floor/here = get_turf(user)
 	if (!istype(here))
 		return FALSE
+	// Where a mine head may be dug, the digger may sink one instead (mine_heads.dm).
+	if (mine_head_dig_offer(user))
+		return TRUE
 	var/depth = underground_depth_of(here.z)
 	if (!depth)
 		if (here.z == underground_surface_z())
