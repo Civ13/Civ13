@@ -353,8 +353,11 @@ var/global/list/mine_world_asleep_since
 	. = gate.closed_reason()
 	if(!. && shard_group.peers[gate.destination]["state"] != "UP")
 		. = shard_group.wake_peer(gate.destination)
-	if(!. && H.client)
-		H.record_persistence_owner()
+	// The trip names the account it carries. A body with none yet takes its
+	// player's for the trip only: a refused carry changes no ownership here.
+	var/recorded = H.persistence_owner_ckey
+	if(!. && !recorded && H.client && !IsGuestKey(H.client.key))
+		H.persistence_owner_ckey = H.client.owner_key()
 	if(!. && !H.persistence_owner_ckey)
 		. = "They have no account."
 	if(!.)
@@ -366,6 +369,8 @@ var/global/list/mine_world_asleep_since
 		. = gate.depart(H)
 		if(. != "departed" && !QDELETED(H))
 			H.region_arrival_pending = pending
+	if(. != "departed" && !QDELETED(H))
+		H.persistence_owner_ckey = recorded
 	if(!QDELETED(gate))
 		qdel(gate)
 	if(. == "departed")

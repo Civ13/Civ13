@@ -183,6 +183,10 @@ class MineHeads(unittest.TestCase):
         self.assertIn('H.drop_from_inventory(A, origin)', settle)
         self.assertIn('S.remove_from_storage(A, origin)', settle)
         self.assertIn('H.region_arrival_pending = pending', carry)
+        # Ownership is only borrowed for the trip: a refusal (a busy escrow too) puts it back.
+        self.assertNotIn('record_persistence_owner', carry)
+        self.assertLess(carry.index('gate.depart(H)'), carry.index('H.persistence_owner_ckey = recorded'))
+        self.assertIn('if(. != "departed" && !QDELETED(H))\n\t\tH.persistence_owner_ckey = recorded', carry)
         carried = proc(self.world, '/obj/structure/region_gate/mine_way_up/carried\n')
         self.assertIn('should_save = FALSE', carried)
         self.assertIn('invisibility = 101', carried)
