@@ -65,11 +65,15 @@ class WorldOverview(unittest.TestCase):
         self.assertIn('return ordinal_age_name(age)', epoch)
         self.assertIn('kind == "Land" ? region_gateway_public_epoch(peer, state)', ATLAS)
 
-    def test_overview_never_polls_wakes_mutates_or_reads_private_data(self):
+    def test_overview_does_not_poll_wake_or_mutate_and_only_reads_owner_summary(self):
         for forbidden in ("world_chart", '"/chart"', "refresh_peer", "refresh_now(", "poll_once",
                           "wake_peer", "send_player", "region_go", "owner_key", "character_slot_state",
                           "public_address", 'peer["address"]', "doorman", "transfer_bridge", "world.Export"):
             self.assertNotIn(forbidden, ATLAS.lower() if forbidden.islower() else ATLAS)
+        render = proc(ATLAS, "/proc/region_gateway_overview_html(")
+        self.assertIn("region_gateway_active_summary(C)", render)
+        self.assertIn('character_land ? character_land : "gaia"', render)
+        self.assertIn('id == focus && kind == "Land"', render)
         # Existing authenticated roster is presented only after its own guard.
         self.assertIn("region_gateway_roster_enabled(C) && !region_gateway_overview_session(C)", ATLAS)
 

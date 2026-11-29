@@ -28,7 +28,7 @@
 	ID = MAP_GATEWAY
 	title = "Gateway"
 	description = "The way in: every player is sent on to their land."
-	// The cartographer's room, with Gaia's volcano framed in its window
+	// The cartographer's room, with a painting on the back wall
 	// (region_gateway_room.dm).
 	lobby_icon = 'icons/lobby/gateway_room.dmi'
 	lobby_icon_wide = 'icons/lobby/gateway_room_wide.dmi'
@@ -102,6 +102,22 @@
 /proc/region_gateway_active_slot(client/C, list/state)
 	var/slot = state?["active"]
 	return region_gateway_roster_choice_allowed(C, state, slot) ? slot : 1
+
+// Only a play-session viewer may see their own last-played slot's saved sheet.
+/proc/region_gateway_active_summary(client/C)
+	if(!C || !region_gateway_here() || region_gateway_overview_session(C) || IsGuestKey(C.key))
+		return null
+	var/account = accolade_client_ckey(C)
+	if(!account)
+		return null
+	var/list/state = character_slot_state(account)
+	var/slot = region_gateway_active_slot(C, state)
+	var/list/summary = character_summary_for(account, slot)
+	// An old bed record can outlive a character replaced in the same slot.
+	var/list/named = state["names"]?["[slot]"]
+	if(islist(summary) && islist(named) && istext(named[1]) && summary["name"] != html_encode(named[1]))
+		return null
+	return summary
 
 // Never adopt the slot from a URL. The destination still independently
 // restores and verifies its record; a stale copy may not embody another slot.

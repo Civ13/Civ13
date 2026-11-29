@@ -72,6 +72,9 @@
 		"faction" = (istext(civilization) && civilization != "none") ? civilization : null,
 		"sign" = birth_chart_name(birth_chart), "sign_text" = birth_chart_summary(birth_chart),
 		"skills" = skills)
+	// Keep the stable id alongside the display name; old sheets only have the name.
+	if(shard_group.enabled)
+		body["region"] = shard_group.region
 	var/list/portrait = character_summary_portrait()
 	if(portrait)
 		body["portrait"] = portrait
@@ -111,6 +114,9 @@
 	for(var/field in list("name", "land", "faction", "sign", "sign_text"))
 		var/value = body[field]
 		out[field] = (istext(value) && length(value) <= 400) ? html_encode(value) : null
+	var/region_id = body["region"]
+	if(istext(region_id) && length(region_id) <= 50)
+		out["region"] = region_id
 	var/age = body["age"]
 	out["age"] = (isnum(age) && age >= 0 && age < 1000) ? round(age) : null
 	var/list/skills = list()

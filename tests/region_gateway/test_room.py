@@ -54,6 +54,9 @@ class CartographersRoom(unittest.TestCase):
         for action, rect in SPOTS.items():
             self.assertIn(f'"{action}"', show)
             self.assertIn("region_gateway_room_rect(left, wide, %d, %d, %d, %d)" % rect, show)
+            if action == "painting":
+                self.assertIn("gateway_room_portrait.screen_loc = frame_loc", show)
+                self.assertRegex(show, r'"painting"[^\n]+, frame_loc\)')
             x1, y1, x2, y2 = rect
             self.assertTrue(0 <= x1 <= x2 <= 14 and 0 <= y1 <= y2 <= 14)
 
@@ -135,6 +138,22 @@ class CartographersRoom(unittest.TestCase):
         self.assertLess(max(int(c, 16) for c in plain), len(palette))
         show = proc(ROOM, "/proc/region_gateway_room_painting()")
         self.assertLess(show.index("painting = new"), show.index("painting.finished = TRUE"))
+
+    def test_saved_portrait_is_private_to_the_active_slot_and_removed_on_leave(self):
+        active = proc(GATE, "/proc/region_gateway_active_summary(")
+        for guard in ("region_gateway_overview_session(C)", "IsGuestKey(C.key)", "if(!account)"):
+            self.assertLess(active.index(guard), active.index("character_summary_for(account, slot)"))
+        self.assertIn("region_gateway_active_slot(C, state)", active)
+        self.assertIn('summary["name"] != html_encode(named[1])', active)
+        show = proc(ROOM, "/mob/new_player/proc/gateway_room_show()")
+        self.assertIn("client.screen += gateway_room_portrait", show)
+        self.assertNotIn("lobby_image.icon =", show)
+        clear = proc(ROOM, "/mob/new_player/proc/gateway_room_clear()")
+        self.assertIn("C.screen -= gateway_room_portrait", clear)
+        self.assertIn("gateway_room_portrait_data = null", clear)
+        examine = proc(ROOM, "/proc/region_gateway_room_show_painting(")
+        self.assertLess(examine.index("region_gateway_overview_session(C)"), examine.index("lobby.gateway_room_portrait_data"))
+        self.assertIn("painting_show_full(lobby, region_gateway_room_painting())", examine)
 
     def test_public_text_does_not_name_the_mode(self):
         for source in (ROOM, PAGE):
