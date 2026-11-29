@@ -3,7 +3,7 @@
 Ways to make the elements and base chemicals that the [reaction bench](chemistry-recipes.md)
 and the factory reaction vessel use, from resources players gather. Nothing is
 sold by the world. These are simplified game conversions, not laboratory
-instructions. Code: `code/modules/reagents/feedstock_routes.dm`.
+instructions. Code: `code/modules/reagents/feedstock_routes.dm` and `feedstock_ores.dm`.
 
 ## Sources that already existed
 
@@ -46,10 +46,32 @@ Bench and reaction-vessel recipes can name a research node
 (`/datum/chemical_reaction/var/required_node`); the bench, the vessel and the
 reaction investigation only list a recipe to someone who knows it.
 
-## Still to come
+- **Feedstock ores.** Mined rock can give fluorite (from 313 B.C.), borax
+  (from 1013), wolframite and spodumene (from 1873) and rutile (from 1903), at 1.5 to 2 percent a wall each, scaled like other ores by the land
+  and the depth. An empty extraction kit purifies one lump into 5 units:
 
-New ores for boron, titanium, tungsten, lithium and fluorine, and an air
-separation plant. Once every element has a route, a newly crafted laboratory
-feedstock dispenser starts empty and serves as storage.
+  | Ore | Element | Research |
+  | --- | --- | --- |
+  | Borax | Boron | Galvanic Cells |
+  | Spodumene | Lithium | Galvanic Cells |
+  | Wolframite | Tungsten | Steelmaking |
+  | Rutile | Titanium | Alloys |
+  | Fluorite | Fluorine | Electricity |
+
+- **Air separation plant** (25 steel, Electricity, 10 power). It needs no
+  input: each step makes 3 nitrogen and 1 oxygen. Fill a gasbag with the
+  oxygen, draw nitrogen into a glass container, or pipe either away.
+  Code: `code/modules/reagents/feedstock_ores.dm`. Sprites by Fable from
+  `tests/sprites/create_chemical_ores.py`.
+
+## Laboratory feedstock dispenser
+
+With every element now made in the world, a newly crafted laboratory feedstock
+dispenser starts empty (Val's decision, 2026-11-29). Pour chemicals into it from
+reagent containers and fill beakers from it; it is storage, not a supply.
+Mapped and saved dispensers are unchanged.
+
+Magnesium, arsenic, radium and thorium have no route because no recipe needs
+them.
 
 Tests: `tests/chemical_feedstocks/`.
