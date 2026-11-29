@@ -205,3 +205,14 @@ To take freight, bring a vehicle that is registered in its [vehicle papers](#veh
 
 **Freight** works exactly like the [freight contracts](Guide_to_Boats.md#freight-contracts) of a harbour: one faction leaves a sealed crate and a reward, another carries the crate to the depot or harbour it is bound for and is paid there. Freight can go from depot to depot, or between a depot and a harbour's mooring post.
 
+#### Standing requests
+
+A depot also holds **standing requests**: wanted notices for gasoline, diesel, steel sheets, rubber sheets, brass ingots or cloth. Click the depot and choose **Standing requests**.
+
+- **Post a request:** choose the good and how much you want (up to 5000). Hold one stack, such as coins, to put it up as pay, or post it unpaid. For gasoline or diesel, hold the empty container the fuel should go into (the pay in your other hand); the request asks no more than the container holds.
+- **Fill a request:** hold the goods (a stack, or a container with that fuel) and pick the request. The depot takes up to what is still wanted, and you get the matching share of the pay. Part deliveries are fine: the shares add up to the whole pay by the last delivery.
+- **Collect deliveries:** whoever posted the request, or their faction, collects what was handed in at the depot. A fuel container stays until the request is filled.
+- **Withdraw a request:** take it down and get back what was handed in and the pay that is left.
+
+A depot holds 12 requests, 3 per faction. Anyone may fill one. The only pay is what the poster put in, and the goods are the real items handed in. If a depot is destroyed, the goods and pay it held drop on the ground.
+
