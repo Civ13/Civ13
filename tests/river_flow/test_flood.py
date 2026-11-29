@@ -4,7 +4,9 @@ import sys
 import tempfile
 import re
 import unittest
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -360,6 +362,54 @@ class CellarTest(unittest.TestCase):
         pumps = (ROOT / 'code/modules/1713/flood_pumps.dm').read_text(encoding='utf-8')
         self.assertIsNone(re.search(r'(?<![_\w])spawn\(', pumps))
         self.assertNotIn('in world', pumps)
+
+    def test_hand_pump_redraws_when_drainage_expires(self):
+        spec = importlib.util.spec_from_file_location(
+            'pump_source_adapter', ROOT / 'tests/save_movement/source_adapter.py')
+        adapter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(adapter)
+        adapter.FIELDS += ('pumped_until', 'cellar_pumping', 'refresh_after_dry_window')
+
+        pumps = (ROOT / 'code/modules/1713/flood_pumps.dm').read_text(encoding='utf-8')
+        # Isolate the game's global draw revision on this test pump.
+        pumps = pumps.replace('flood_draw_revision++', 'src.draw_revision++')
+        lever = '/obj/structure/cellar_pump/lever'
+        clock = SimpleNamespace(time=100, tick_lag=2)
+        pump = SimpleNamespace(pumped_until=0, draw_revision=0)
+        pending = []
+
+        def add_timer(callback, wait, flags):
+            # The engine can replace a pending callback even when the wait changes.
+            self.assertEqual(flags, 7)
+            pending[:] = [(clock.time + wait, callback)]
+
+        env = dict(world=clock, LEVER_STROKE_DRY=300, LEVER_MAX_DRY=3000,
+                   TIMER_UNIQUE=1, TIMER_OVERRIDE=2, TIMER_NO_HASH_WAIT=4,
+                   CALLBACK=lambda owner, proc: proc, PROC_REF=lambda proc: proc,
+                   addtimer=add_timer)
+        for name, declaration in (('cellar_pumping', '/cellar_pumping'),
+                                  ('refresh_after_dry_window', '/proc/refresh_after_dry_window'),
+                                  ('stroke', '/proc/stroke')):
+            setattr(pump, name, partial(
+                adapter.project(pumps, lever + declaration, 'src', env, method=True), pump))
+
+        pump.stroke()
+        self.assertEqual((pump.pumped_until, pump.draw_revision), (400, 1))
+        clock.time = 110
+        pump.stroke()
+        self.assertEqual((pump.pumped_until, pump.draw_revision), (700, 2))
+        self.assertEqual(len(pending), 1)
+        self.assertGreaterEqual(pending[0][0], 700)
+
+        # Changing the server tick grid can deliver the timer before its deadline.
+        clock.time = 699
+        pending.pop()[1]()
+        self.assertEqual(pump.draw_revision, 2)
+        self.assertEqual([due for due, _ in pending], [702])
+        clock.time = 702
+        pending.pop()[1]()
+        self.assertEqual(pump.draw_revision, 3)
+        self.assertEqual(pending, [])
 
     def test_hand_and_steam_pump_examine_names_bilge_and_land_uses(self):
         pumps = (ROOT / 'code/modules/1713/flood_pumps.dm').read_text(encoding='utf-8')
