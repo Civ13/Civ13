@@ -289,7 +289,8 @@ def check_free(group, host, region_id):
 
 def default_mine_build(record, out):
     """Builds the map of a new mine world into out and returns its path."""
-    raise Refused('mine worlds are not built yet (docs/multi-depth-mining.md, phase 2)')
+    from tools.procedural_maps.mine import build_mine
+    return build_mine(record, out)
 
 
 def give_mine(group, host, region_id, mine_id, build=None, now=None):

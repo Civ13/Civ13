@@ -20,7 +20,7 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json expedition-archive --region ID
     python shard_group.py --config group.json expedition-status
     python shard_group.py --config group.json mine-status                   # every mine and where its world is
-    python shard_group.py --config group.json mine-issue --origin ID --flavor pit|deep|drift --at X,Y,DEPTH [--top-depth N] [--parent mine-N]
+    python shard_group.py --config group.json mine-issue --origin ID --origin-map MAP_ID --flavor pit|deep|drift --at X,Y,DEPTH [--top-depth N] [--parent mine-N]
     python shard_group.py --config group.json mine-give --region ID --mine mine-N  # a stopped free slot forms the mine afresh
     python shard_group.py --config group.json mine-release --region ID             # a stopped slot's mine collapses (save deleted)
     python shard_group.py --config group.json activity                      # player activity report (launcher)
@@ -5154,6 +5154,7 @@ def main(argv=None):
     parser.add_argument('--key', help='expedition-land: the chart tile the land belongs to, X,Y')
     parser.add_argument('--mine', help='mine-give: the mine, mine-N')
     parser.add_argument('--origin', help='mine-issue: the land region the mine head stands in')
+    parser.add_argument('--origin-map', help='mine-issue: the origin land\'s map id (NOMADS_GAIA); its continent rates apply in the mine')
     parser.add_argument('--flavor', choices=sorted(expedition_slots.mine_records.FLAVORS), help='mine-issue: the mine\'s flavor')
     parser.add_argument('--top-depth', type=int, help='mine-issue: true depth of its first floor (pit: 1; deep: head depth + 1; drift: head depth)')
     parser.add_argument('--parent', help='mine-issue: for a drift, the mine it is dug from')
@@ -5359,15 +5360,16 @@ def main(argv=None):
             result = {'mines': expedition_slots.mine_status(group)}
         elif args.action == 'mine-issue':
             # Players open mines in game (a later phase); this is the operator's and the tests' way in.
-            if not args.flavor or not args.at or (args.flavor != 'drift' and not args.origin):
-                parser.error('mine-issue needs --flavor, --at X,Y,DEPTH and --origin (a drift takes --parent instead)')
+            if not args.flavor or not args.at or (args.flavor != 'drift' and not (args.origin and args.origin_map)):
+                parser.error('mine-issue needs --flavor, --at X,Y,DEPTH, --origin and --origin-map (a drift takes --parent instead)')
             try:
                 x, y, depth = (int(part) for part in args.at.split(','))
             except ValueError:
                 parser.error('mine-issue --at is X,Y,DEPTH (DEPTH 0 is the surface)')
             top = args.top_depth if args.top_depth is not None else {'pit': 1, 'deep': depth + 1}.get(args.flavor, depth)
             result = expedition_slots.mine_records.issue(group, expedition_slots.slots_dir(group), args.origin, args.flavor,
-                                                         {'x': x, 'y': y, 'depth': depth}, top, parent=args.parent)
+                                                         {'x': x, 'y': y, 'depth': depth}, top, parent=args.parent,
+                                                         origin_map=args.origin_map)
         elif args.action in ('mine-give', 'mine-release'):
             if not args.region or (args.action == 'mine-give' and not args.mine):
                 parser.error('%s needs --region%s' % (args.action, ' and --mine' if args.action == 'mine-give' else ''))
