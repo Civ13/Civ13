@@ -28,14 +28,16 @@ A new faction holds **10 members**. Build a [faction hall](#the-faction-hall) to
 
 ## Joining and leaving
 
+**Your house.** Factions take houses as members, not single characters. Your house is every character you play in this land, and they always share one faction. When one of your characters joins or leaves a faction, all of them do. **Player Houses** on the **Faction tab** lists your house's characters and its faction. A new character you start in the land joins your house's faction.
+
 **Joining.** There are two ways in:
 
-- **Be recruited:** the leader, or a member with the **Recruitment** permission, stands beside you, right-clicks you and chooses **Recruit**. If you are already in another faction, accepting moves you over as an ordinary member, without the rank or permissions you had before.
-- **Use a recruitment station:** click the faction's station to read its rules, then **Join** at once or **Apply** with a short introduction. You must be factionless to apply. When an application is approved, come back to any of its stations and **Confirm and join**. Applications and approved offers expire after 7 days, and dying ends that character's application.
+- **Be recruited:** the leader, or a member with the **Recruitment** permission, stands beside you, right-clicks you and chooses **Recruit**. If you are already in another faction, accepting moves your whole house over as ordinary members, without the rank or permissions they had before.
+- **Use a recruitment station:** click the faction's station to read its rules, then **Join** at once or **Apply** with a short introduction. Your house must be factionless to apply. When an application is approved, come back to any of its stations and **Confirm and join**. Applications and approved offers expire after 7 days, and dying ends that character's application.
 
-A full faction cannot take new members, but anyone already counted among its members can always rejoin. Your place belongs to your account, so it survives your character's death. It is freed when you leave, or after two weeks without playing a member.
+A full faction cannot take new members, but anyone already counted among its members can always rejoin. A house holds one place however many characters it has, and the place belongs to the house, so it survives a character's death. No one can join while one of their house's characters is held captive. It is freed when you leave, or after two weeks without playing a member.
 
-**Leaving.** **Abandon Faction** on the **Faction tab** makes you a nomad again. You cannot rejoin the same faction for **24 hours**, and others can see that you are a former member. If the leader leaves, the seat stands empty. Leaving also ends your residency for [province stake](#provinces-holding-land-on-a-continent), so a member who leaves and rejoins starts the 3-day count again.
+**Leaving.** **Abandon Faction** on the **Faction tab** makes your whole house nomads again. No character of your house can rejoin the same faction for **24 hours**, and others can see that you are a former member. If the leader leaves, the seat stands empty. Leaving also ends your residency for [province stake](#provinces-holding-land-on-a-continent), so a member who leaves and rejoins starts the 3-day count again.
 
 Nobody can be thrown out of a faction by a button. A faction that wants someone gone has to persuade them, or use its own [laws and courts](../gamemodes/Civilizations_and_Nomads.md#laws-and-courts).
 
@@ -43,9 +45,9 @@ Nobody can be thrown out of a faction by a button. A faction that wants someone 
 
 A faction has three layers of authority.
 
-**The leader** can do everything: recruit, set the member limit (**Set Member Limit**), set taxes and wages, create offices, designate fixtures, write laws, and choose the [defence window](#war-and-sieges). **Transfer Faction Leadership** hands the seat to a member standing nearby. If the seat is empty, any living member can take it with **Become Faction Leader**. Members can also call a leadership election if the leader has not played for more than 3 days or has served past the faction's term.
+**The leader** can do everything: recruit, set the member limit (**Set Member Limit**), set taxes and wages, create offices, designate fixtures, write laws, and choose the [defence window](#war-and-sieges). The seat belongs to the leader's house: any of its characters in the faction can use it. **Transfer Faction Leadership** hands the seat to another house's member standing nearby. If the seat is empty, any living member can take it with **Become Faction Leader**. Members can also call a leadership election if the leader has not played for more than 3 days or has served past the faction's term.
 
-**Permissions** are small grants the leader gives with **Faction Perms** (right-click a member):
+**Permissions** are small grants the leader gives with **Faction Perms** (right-click a member). A permission goes to the member's whole house. Titles stay with each character.
 
 | Permission | What it allows |
 | --- | --- |
