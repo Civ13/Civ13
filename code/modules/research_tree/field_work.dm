@@ -22,6 +22,7 @@ var/global/list/field_activities = list(
 	"diagnosis" = "sick patients diagnosed with a doctor's handbook",
 	"reactions" = "syntheses run at a reaction bench",
 	"samples" = "survey samples analysed at a mission console",
+	"meteorite_analysis" = "lunar or Martian meteorites analysed at a mission console",
 	"harvests" = "crops harvested",
 	"forage" = "finds made foraging",
 	"butchering" = "animals butchered",

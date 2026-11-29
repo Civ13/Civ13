@@ -61,6 +61,9 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 		to_chat(user, "A snow drift with something hard and dark underneath it.")
 		return
 	..()
+	var/hint = working_hint() // antarctic_meteorite_working.dm
+	if (hint)
+		to_chat(user, SPAN_NOTICE(hint))
 
 /obj/item/meteorite/pickup(mob/user)
 	if (buried)

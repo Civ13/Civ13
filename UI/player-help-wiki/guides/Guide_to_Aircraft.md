@@ -102,6 +102,8 @@ On the ground a plane drives like a car. Start the engine with the control colum
 | **Climb** (verb on the control column, or the HUD button) | In the air, aim 5 height levels higher. On the ground, with the engine running, it lines the plane up for takeoff and tells you what is still needed |
 | **Descend** (verb or HUD button) | Aim 5 height levels lower; just above the ground at low speed, land |
 
+A plane taxis and flies smoothly rather than jumping from tile to tile, carrying everyone and everything aboard with it. Taking off, landing and changing between low flight and cruise still happen in one go.
+
 The HUD shows the plane's height while you are in the pilot's seat, such as **LOW 7** or **HIGH 18**. Examining the control column also shows how far above the ground you are and the height you are heading for.
 
 - **Take-off:** on a runway, throttle to full and roll straight ahead: after 8 tiles of runway (for a light plane with a normal load) the plane takes off by itself. Off a runway, press **Climb** first to line up, then roll 16 tiles of open ground at full throttle. Without that, a full-throttle roll over open ground just keeps taxiing. The wheels leave the ground two levels up and the plane climbs on to height 6 in **low flight**. Coming to a stop against something stands the takeoff down again.

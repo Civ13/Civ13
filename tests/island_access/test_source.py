@@ -72,7 +72,8 @@ class IslandAccess(unittest.TestCase):
         self.assertIn("gate.admin_sent = admin_crossing", crossing)
         voyage = read("code/modules/naval/ship_voyage.dm")
         self.assertIn("island && captain && !island_access_admits(captain, island)", proc(voyage, "/proc/voyage_destinations("))
-        self.assertEqual(2, proc(voyage, "/obj/structure/hull_tiller/proc/voyage_menu(").count("voyage_island_refusal(land[1], land[2])"))
+        plotted = proc(read("code/modules/naval/sea_routes.dm"), "/obj/structure/hull_tiller/proc/sea_chart_depart(")
+        self.assertLess(plotted.index("voyage_island_refusal(x, y)"), plotted.index("set_out("))
         # An admin's send is never stopped, nor is the island's own put-ashore gate.
         self.assertIn("return FALSE", proc(self.mod, "/obj/structure/region_gate/admin_send/island_access_checks()"))
         self.assertIn("return FALSE", proc(self.mod, "/obj/structure/region_gate/island_exile/island_access_checks()"))

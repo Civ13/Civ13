@@ -809,6 +809,22 @@ var/global/list/space_survey_maps = list()
 	return book
 
 /obj/structure/survey_console/attackby(obj/item/W as obj, mob/user as mob)
+	if (istype(W, /obj/item/meteorite) && ishuman(user)) // antarctic_meteorite_working.dm
+		var/obj/item/meteorite/M = W
+		var/obj/item/space_sample/sample = M.as_space_sample()
+		if (!sample)
+			to_chat(user, SPAN_WARNING("\The [W] fell from no other world the console knows."))
+			return
+		to_chat(user, SPAN_NOTICE("You feed a chip of \the [W] into the analyser..."))
+		if (!do_after(user, SURVEY_ANALYSIS_TIME, src) || QDELETED(W) || W.loc != user)
+			qdel(sample)
+			return
+		user.remove_from_mob(W)
+		qdel(W)
+		note_field_work(user, "meteorite_analysis")
+		if (analyse(sample, user))
+			to_chat(user, SPAN_NOTICE("The console prints research notes on the meteorite."))
+		return
 	if (istype(W, /obj/item/space_sample) && ishuman(user))
 		to_chat(user, SPAN_NOTICE("You feed \the [W] into the analyser..."))
 		if (!do_after(user, SURVEY_ANALYSIS_TIME, src))
