@@ -51,34 +51,55 @@ class NoOpRefresh(unittest.TestCase):
         self.assertTrue(bad(r,tree,im));self.assertEqual(len(im.writes),15)
 
     def test_frame_input_cache_is_separate_from_publication_and_raw_changes(self):
-        env=environment();f=compile_proc(TREE,'/datum/root_tree_presenter/proc/frame_inputs_unchanged(','self, T, rgb, source_appearance',env,True)
+        refresh = P.fragment(TREE, '/datum/root_tree_presenter/proc/refresh(')
+        lookup = '\t\tvar/icon/frame = frames[T]'
+        guard = refresh.split(lookup + '\n', 1)[1].splitlines()[0]
+        self.assertTrue(guard.startswith('\t\tif(') and guard.endswith(')'))
+        self.assertLess(refresh.index(guard), refresh.index('json_encode(T.color)'))
+        expression = guard.removeprefix('\t\tif(').removesuffix(')')
+        env = environment()
+
+        def compile_miss(condition):
+            return compile_proc(f'/proc/cache_miss()\n\treturn {condition}\n',
+                                '/proc/cache_miss(', 'self, T, frame, rgb, source_appearance',
+                                env, True)
+
+        cache_miss = compile_miss(expression)
+
         class Atom(N):
-            __hash__=object.__hash__
-        tree=Atom(dir=2);appearance=object();frame=object()
-        r=N(frames=defaultdict(lambda:None),frame_appearances=defaultdict(lambda:None),frame_lights=defaultdict(lambda:None),frame_dirs=defaultdict(lambda:None),published_frames={},source_appearances={})
-        self.assertFalse(f(r,tree,'#123456',appearance))
-        r.frames[tree]=frame;r.frame_appearances[tree]=appearance;r.frame_lights[tree]='#123456';r.frame_dirs[tree]=tree.dir
-        for _ in range(10):self.assertTrue(f(r,tree,'#123456',appearance))
-        # Hidden but correctly cached frame is reusable; publication is still a
-        # separate decision. Neither a stale publication nor same RGB permits
-        # use after an actual source appearance change.
-        self.assertFalse(r.published_frames)
-        self.assertFalse(f(r,tree,'#654321',appearance))
-        self.assertFalse(f(r,tree,'#123456',object()))
-        tree.dir=4;self.assertFalse(f(r,tree,'#123456',appearance));tree.dir=2
-        r.frames.pop(tree);self.assertFalse(f(r,tree,'#123456',appearance))
-        for mutation in [' && frame_appearances[T] == source_appearance',' && frame_lights[T] == rgb']:
-            bad=compile_proc(TREE.replace(mutation,''),'/datum/root_tree_presenter/proc/frame_inputs_unchanged(','self, T, rgb, source_appearance',env,True)
-            r.frames[tree]=frame
-            changed_appearance=object() if 'appearances' in mutation else appearance
-            changed_rgb='#123456' if 'appearances' in mutation else '#654321'
-            self.assertTrue(bad(r,tree,changed_rgb,changed_appearance))
-            self.assertFalse(f(r,tree,changed_rgb,changed_appearance))
-        refresh=P.fragment(TREE,'/datum/root_tree_presenter/proc/refresh(')
-        self.assertLess(refresh.index('frame_inputs_unchanged'),refresh.index('json_encode(T.color)'))
-        for field in ['frame_appearances','frame_lights','frame_dirs']:
-            self.assertIn(field+' -= old',refresh)
-            self.assertIn(field+'.Cut()',P.fragment(TREE,'/datum/root_tree_presenter/proc/release_owned_scene('))
+            __hash__ = object.__hash__
+
+        tree = Atom(dir=2)
+        appearance, frame = object(), object()
+        presenter = N(frames=defaultdict(lambda: None),
+                      frame_appearances={tree: appearance},
+                      frame_lights={tree: '#123456'},
+                      frame_dirs={tree: tree.dir},
+                      published_frames={})
+        self.assertTrue(cache_miss(presenter, tree, None, '#123456', appearance))
+        # A withdrawn frame can still be reused. Publication is independent.
+        self.assertFalse(presenter.published_frames)
+        self.assertFalse(cache_miss(presenter, tree, frame, '#123456', appearance))
+        self.assertTrue(cache_miss(presenter, tree, frame, '#654321', appearance))
+        self.assertTrue(cache_miss(presenter, tree, frame, '#123456', object()))
+        tree.dir = 4
+        self.assertTrue(cache_miss(presenter, tree, frame, '#123456', appearance))
+        tree.dir = 2
+
+        duplicate_lookup = compile_miss(expression.replace('!frame ||', '!frames[T] ||'))
+        self.assertTrue(duplicate_lookup(presenter, tree, frame, '#123456', appearance))
+        for condition, rgb, source in [
+            (' || frame_appearances[T] != source_appearance', '#123456', object()),
+            (' || frame_lights[T] != rgb', '#654321', appearance),
+        ]:
+            with self.subTest(condition=condition):
+                self.assertFalse(compile_miss(expression.replace(condition, ''))(
+                    presenter, tree, frame, rgb, source))
+                self.assertTrue(cache_miss(presenter, tree, frame, rgb, source))
+        for field in ['frame_appearances', 'frame_lights', 'frame_dirs']:
+            self.assertIn(field + ' -= old', refresh)
+            release = P.fragment(TREE, '/datum/root_tree_presenter/proc/release_owned_scene(')
+            self.assertIn(field + '.Cut()', release)
 
     def test_overlay_daylight_tint_preserves_channels_and_lookup_order(self):
         source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
