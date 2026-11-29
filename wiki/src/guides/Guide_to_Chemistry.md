@@ -7,13 +7,14 @@ Use a laboratory reaction bench when several recipes share feedstocks: it lets y
 | Equipment | Materials | Tech-tree gate | Use |
 | --- | --- | --- | --- |
 | Laboratory reaction bench | 10 glass | Apothecary | Holds an installed glass container inert while you select a recipe. |
-| Laboratory feedstock dispenser | 20 glass | Pharmacology | Starts with finite 100-unit feedstocks; fill beakers with its UI and refill depleted stocks from reagent containers. |
+| Laboratory feedstock dispenser | 20 glass | Pharmacology | Stores feedstocks. A newly built one starts empty: pour in chemicals you have made from reagent containers, then fill beakers with its UI. |
 | Extraction kit | 14 iron | Apothecary | Collects biological feedstocks into an empty kit. |
 | Laboratory burner | 4 iron | Apothecary | Consumes purified ethanol to heat the installed bench beaker. |
 | Laboratory centrifuge | 24 electronics | Pharmacology | Separates supported mixtures; needs anchoring, cable power, medical skill and an empty collector vial. |
 | Chlor-alkali brine cell | 12 steel | Electricity | Splits salt water into hydrogen, chlorine and sodium hydroxide; needs cable power. |
+| Air separation plant | 25 steel | Electricity | Liquefies and distils air into nitrogen and oxygen; needs cable power. |
 
-The bench, dispenser and burner are offered in global and Carib catalogs through the Modern Age; the centrifuge is also available in both. Map catalogs, era, skills and the active research mode still determine what you can craft. The laboratory dispenser includes elemental feedstocks plus water and purified ethanol; it is finite, and the ordinary empty chemical dispenser does not become stocked automatically.
+The bench, dispenser and burner are offered in global and Carib catalogs through the Modern Age; the centrifuge is also available in both. Map catalogs, era, skills and the active research mode still determine what you can craft. A dispenser you build starts empty and never restocks itself, so make each chemical with the routes below and pour it in. Dispensers already placed in the world keep the stock they came with.
 
 ## Run a selected reaction
 
@@ -34,6 +35,20 @@ An empty extraction kit also purifies ore into its element. Use the kit on a sta
 - **Phosphorus.** Use an empty extraction kit on a bone stack to char and grind one bone into 5 bone ash. At a heated reaction bench, 4 bone ash, 2 sulphuric acid and 2 carbon make 2 phosphorus.
 - **Bromine and iodine.** Once you know Pharmacology, the reaction bench frees halogens from salt brine. 20 salt and 1 chlorine make 1 bromine. 20 salt, 1 chlorine and 1 sulphuric acid make 1 iodine. These only work in the bench's installed beaker.
 - **Silicon.** Once you know Electricity, hold coal or charcoal in your other hand and use an empty extraction kit on sand. Each use takes one sand and one coal and gives 5 silicon.
+
+- **Nitrogen and oxygen.** Build an air separation plant, anchor it and connect cable power (10). Each step makes 3 nitrogen and 1 oxygen. Fill a gasbag with the oxygen, use an empty glass container on the plant to draw liquid nitrogen, or pipe either away.
+
+## Elements from feedstock ores
+
+Mining can also turn up five feedstock ores. Each only appears once your land has reached a late enough age, and some continents have more of one than another. Use an empty extraction kit on a stack: each use takes one lump and gives **5 units** of the element, once you know the research it needs.
+
+| Ore | Element | Research needed |
+| --- | --- | --- |
+| Fluorite | Fluorine | Electricity |
+| Borax | Boron | Galvanic Cells |
+| Spodumene | Lithium | Galvanic Cells |
+| Wolframite | Tungsten | Steelmaking |
+| Rutile | Titanium | Alloys |
 
 The bench only lists recipes whose research you know. The same goes for a factory reaction vessel.
 
