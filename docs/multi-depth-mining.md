@@ -1,258 +1,275 @@
-# Packed multi-depth mining: implementation and acceptance plan
+# Deep mines as separate regions
 
-Status: **Phase 1 (registry schema and validator) is implemented; no playable
-feature, allocation or save wiring exists**. Reviewed against master
-`853ba40e6a8ad1bc36fd35621d30a5399d043895` on 2026-11-13. Since 2026-11-21 every map with an
-underground stacks four whole unformed-rock levels under its surface, each
-added on first dig and saved sparsely ([underground-level.md](underground-level.md#deeper-levels));
-the packed rectangles below remain a separate option for many small mines. The proposed first
-playable version is opt-in, bounded, resident and persistent. Unloading and
-slot reuse are later work.
+Status: **design only, nothing built.** Revised 2026-11-29 at Val's direction:
+small mines are their own regions (shards), the way the
+[treasure maps](treasure-maps/README.md) design leases a separate Buried Ruins
+world, instead of small rectangles packed onto shared levels of one world.
+Reviewed against master `78f1272e`. The packed design and its Phase 1 registry
+are retired (see [What happens to the Phase 1 code](#what-happens-to-the-phase-1-code)).
 
-## Decision and evidence
+## Why separate regions
 
-Several logical mine depths can share rectangles on a capped physical plane.
-That avoids allocating a whole native plane *per logical depth*. It does not
-prove that the resulting lit caves, objects or save peaks fit available RAM.
-BYOND still allocates every cell of any added plane. A full-size underground
-world at every depth cannot be made cheap merely by calling it an instance.
+Every map with an underground already stacks four whole levels of unformed rock
+under its surface, added on first dig and saved sparse
+([underground-level.md](underground-level.md#deeper-levels)). Two gaps remain:
 
-| Current source | Consequence for this design |
+- Nothing goes below the fourth level. A fifth level on a land costs a whole
+  native plane on a world that is already near its level budget
+  ([level budget](new-z-budget.md)).
+- The Americas have no underground at all, because a cave plane would double
+  their cells ([americas-regions.md](americas-regions.md)). Their mining is the
+  surface [mountain seams](mountain-seams.md).
+
+Packing many small mines onto shared levels of the land's own world (the
+previous plan) would have had to clip sound, light, explosions, pathfinding,
+pipes, power and fluids at every rectangle edge, and every mine would cost
+memory for as long as its land is up. A mine in its own world gets all of that
+isolation for free: it is a different process. It costs memory only while
+somebody is in it, because an empty mine is shut down to its save
+([sleeps on disk](expedition-slots.md#an-empty-land-sleeps-on-disk)). Its own
+world can have its own small levels, so depth is ordinary z inside it.
+
+The cost is a world start when a cold mine is entered (about a minute for a
+tiny land; a mine is smaller still) and a region trip each way, with the usual
+carry limits.
+
+## What a player sees
+
+1. **Open a mine.** A mine comes in one of the flavors below. Each is a long
+   timed dig with a pickaxe or shovel and timber for the frame, like the
+   excavation contract ([underground-excavation.md](underground-excavation.md)).
+   The finished entrance is a fixed mine head: a framed pit or a shaft head with a winding cage.
+2. **Go down.** Using the mine head offers **Go down the mine**. The trip is
+   an ordinary region trip through `region_gate/travel()`: the traveller is
+   held ([travel hold](travel-hold.md)) while the mine wakes, and arrives in
+   the landing chamber inside the mine. A pulled hand cart or mine cart
+   goes with them as on a land edge ([edge-crossings.md](edge-crossings.md)).
+3. **Mine.** The mine's floors are unformed rock that forms as it is dug,
+   exactly like a land's underground: shovel or ant Dig "Down" opens the next
+   floor, down to the flavor's last one. Floors are small, inside a bedrock
+   rim. Ore is richer the deeper the floor, by its true depth below the surface.
+4. **Come up.** The way out at the landing chamber (a ladder, or the cage)
+   always offers **Go up**, back to the mine head it came from, or the nearest safe floor within 7 tiles if
+   something was built over it (the event-return rule,
+   [event-regions.md](event-regions.md)). There is no other way out, and no way
+   between two mines.
+
+Anyone can use any mine head (the persistent rules: shared property is fair
+game). A faction can wall in or guard its mine head on the land like any other
+structure.
+
+## Mine flavors
+
+Val (2026-11-29): mines come in several flavors, including surface entrances
+and ones reached only from the lowest level. Every flavor is the same kind of
+mine world; the flavor sets where the entrance may be dug, how many floors the
+mine has, how big they are and which depths they count as.
+
+| Flavor | Entrance dug on | Floors | Depths | Floor size | Dig |
+| --- | --- | --- | --- | --- | --- |
+| Pit mine | Open surface ground of any land, outside buildings and roads | 2 | 1 to 2 | 64 x 64 | Short; Stone Age tools and timber |
+| Deep shaft | The land's lowest level only: its deepest underground level, or the surface of a land with none (the Americas) | 4 | the next four below that level | 96 x 96 | Long; a shaft head with a winding cage |
+| Drift mine | Inside another mine only: dug sideways through the bedrock rim of one of its floors | 1 | the same depth as that floor | 128 x 128 | Medium; timber for the frame |
+
+- **A pit mine** is the cheap, early flavor: it lets a group work
+  its own ore near home without crowding the land's shared cave, and it
+  gives lands without a cave (the Americas, and lands too big for one) shallow
+  mining. Its depths are the shallow table, so copper, tin, iron, coal and
+  flint, as in the land's own cave.
+- **A deep shaft** is the late, rich flavor. On Gaia and most lands it is dug
+  on the fourth underground level and its floors are depths 5 to 8. On the
+  Americas, whose lowest level is the surface, it gives depths 1 to 4. It can
+  never be dug where the land still has a level of its own below.
+- **A drift mine** opens a side gallery from inside another mine (Val,
+  2026-11-29): a mine floor's bedrock rim cannot be mined, so a drift dug
+  through it leads to a new mine world at the same depth, with its own ore.
+  Its mouth stands in rock nothing can remove. At most two drifts per floor,
+  and a drift's own floor may take drifts too (the spacing rule below still
+  applies). Its way back leads to the mine it was dug from.
+- No flavor is dug sideways into a land's mountain. Players can mine the mountain
+  around an adit away, which would leave its mouth standing in open ground
+  with a mine "inside" rock that is no longer there. Entrances on a land
+  go straight down, so nothing on the land can uncover what it leads to. Seam
+  ground on the Americas takes a pit mine like any other open ground.
+- More flavors (a flooded mine that needs pumping, a salt mine, a quarry) are
+  later work; each is a row in this table and a mine-world profile.
+
+## Depth and ore
+
+A mine's floors count as true depths below the surface, set by its flavor
+(above). A deep shaft's floors continue below the land's lowest level, so it never
+duplicates depths the land already has; a pit mine is shallow by
+design and sits beside the land's own cave.
+
+Depths 1 to 4 use the existing table in `underground_ores.dm`. Depths 5 to 8
+extend it the same way: copper, tin, iron and coal at factor 1, while silver,
+gold, gems, diamond, uranium, cobalt, chromite, nickel, obsidian and cinnabar
+keep rising (proposed 3 to 5 at depth 8), and bauxite and flint stay at 0. The
+factor still multiplies `continent_ore_factor` of the **origin land**, so its
+continent rates and every era gate apply in the mine as on the land: depth
+makes an ore richer where it is already found, never earlier. Hot rock and
+lava follow the land's volcanoes as on its deeper levels. No new ore kind is
+needed; any later deep-only find is a separate decision.
+
+Ore never refills. A worked-out mine stays worked out; players open another
+mine somewhere else.
+
+## Identity and records
+
+The mine registry lives with the coordinator, beside the world chart and the
+expedition slots, not in any game world:
+`<root>/expeditions/mines/<id>.json`, one file per mine.
+
+| Field | Meaning |
 | --- | --- |
-| [dug_underground.dm](../code/modules/multiz/dug_underground.dm), `dug_underground_supported`, `underground_admitted`, `dug_underground_create` | An opted-in single compiled level gains exactly one cave at boot, as unformed rock that forms around opened cells ([underground-level.md](underground-level.md)). This is not a multi-depth allocator. |
-| [world_z_budget.dm](../code/modules/multiz/world_z_budget.dm) and [allocation policy](new-z-budget.md) | Whole-world target dimensions, reservations and purpose admission remain mandatory. Arithmetic capacity is not memory admission. No new mine exception is authorized here. |
-| [nomads_gaia.dmm](../maps/nomads/nomads_gaia.dmm) | The shipped map is 500 x 350 x 2: 350,000 cells. Each further physical plane adds 175,000 cells regardless of rectangle occupancy. A generated single-level map has a different starting cost. |
-| [building_admission.dm](../code/modules/multiz/building_admission.dm) | Its empty-sky measurements describe optimized building levels, not lit cave rock. Do not extrapolate those numbers to mines. |
-| [practice_rooms.dm](../code/modules/1713/practice_rooms.dm), `slot_origin`, `drop_level`, `wipe_room` | Rectangular packing exists, but rooms are disposable, excluded from saves, cleared and removed. Reuse the geometric idea only; neither deletion nor admission is a mine persistence contract. |
-| [functions.dm](../code/modules/persistence/functions.dm), `sparse_level_kind` | Dug caves save sparse around unformed rock. Sparse disk encoding never implies a sparse native grid. |
-| [saving.dm](../code/modules/persistence/saving.dm), `level_link_target`, `finish_level_links` | Declared cross-z movable links have a codec. It does not identify logical floors sharing one z or make them independently unloadable. |
-| [persistence guide](agent-guides/persistence/README.md) | Cross-z movement gates and durable zone IDs exist. Same-z slot transfer, slot lifetime and logical reconnect need explicit integration; zone IDs are not geographic floor identities. |
+| `id` | Issued from a counter, never reused (`mine-12`). Never derived from a name, a z or a coordinate. |
+| `origin` | Region id of the land the mine head stands in; for a drift, the land its parent mine hangs from. |
+| `parent` | For a drift, the mine id it was dug from (its head is a tile in that mine); empty otherwise. |
+| `flavor` | `pit`, `deep` or `drift`: fixes floors, floor size and depths. |
+| `head` | The mine head's tile on the origin land: x, y and its logical depth. |
+| `top_depth` | True depth of the mine's first floor (from the flavor table). |
+| `seed`, `generator` | Formation seed and generator version, fixed when issued. |
+| `created`, `last_visit` | Stamps, for parking. |
+| `placed` | Slot and placement stamp while the mine is in a slot; empty while parked. |
 
-Searches of open PRs and issues for mining/underground/mine depth, and branches
-for mine/mining/depth/underground, found no matching active packed-depth owner.
-Related resource progression is [#3046](https://github.com/Civ13/Civ13/issues/3046),
-[#3047](https://github.com/Civ13/Civ13/pull/3047) and
-[#3053](https://github.com/Civ13/Civ13/issues/3053); retain their depletion,
-construction and machinery contracts. Offline cavern generation and playable
-exports already exist in [#3617](https://github.com/Civ13/Civ13/pull/3617) and
-[#3697](https://github.com/Civ13/Civ13/pull/3697). They are useful terrain
-precedents, not runtime slot persistence. Recheck ownership before each source
-slice; one owner edits and publishes each branch. This review contacted no
-other agent or service owner.
+The origin land keeps only the mine head object, which saves its mine `id`
+like any other object var. A mine head whose mine record is missing is
+refused with a clear message, never given a fresh mine: a committed identity
+with no record is corruption, not a request to generate (the rule Phase 1
+established, kept). A mine's saved world is its whole truth; it is never
+regenerated from its seed.
 
-The safe foundation in this draft is the contract below. An unconnected DM
-registry would prematurely freeze save identity and allocation ownership while
-offering no usable floor. Do not wire a flag, global singleton, generation hook
-or player entrance until the corresponding acceptance gates are implemented.
-The OpenDream hold remains in force; this plan targets the pinned BYOND engine.
+## Shared slot pool with treasure maps
 
-## Identity and first-version boundaries
+Mines, Buried Ruins and lands across the sea all need the same thing from the
+host: a small world opened on demand, given generated content, started, put to
+sleep on disk when empty, parked when the pool is full and restored later. The
+[expedition slots](expedition-slots.md) already do all of that for lands. This
+plan makes the pool hold any of three contents instead of building a second
+one:
 
-Proposed durable key: `(world_lineage, mine_id, depth)`, where `mine_id` is an
-opaque server-issued identifier and depth is a bounded positive integer. Never
-derive identity from player name, physical z, a mutable entrance coordinate or
-current occupancy. Multiple entrances may lead to the same mine; creating or
-removing an entrance does not create new ore. Depth is display/geology order,
-not `z + 1` or `z - 1`.
+| Slot content | Opened by | Saves | Leaves by |
+| --- | --- | --- | --- |
+| `land` (today) | a ship's course | yes, a persistent land | ship, abandonment |
+| `mine` (this plan) | a mine head, on first descent or wake | yes, a persistent mine | the way up |
+| `ruin` (treasure maps) | a committed stair | the lease run only | the run's return rules |
 
-Keep existing surface/compiled cave geography unchanged. Start with an authored
-entrance to a separate bounded mine, rather than converting all existing Gaia
-caves or all tunnels. A mine's horizontal edge is solid bedrock; it cannot
-extend into the next rectangle. This means separate mines do not organically
-meet through digging in version 1. If contiguous geographic mines are wanted,
-design explicit shared ownership/topology before lifting that restriction.
+Shared, written once: the slot record gains `content` (`land`, `mine` or
+`ruin`) and a content id; `wanted/<slot>.json` names the content to open; the
+`supervise` pass, `expedition-grow`, `park`, `restore`, `freeze_cold` eviction,
+the placement stamp the transfer agent adopts on a new tenant
+(`RegionStore.reconcile_load`) and `expedition-status`. Not shared: a ruin's
+lease, deadline and snapshot custody stay in the treasure-map design. A mine
+uses the ordinary region trip, so a character in a mine is an ordinary
+traveller in an ordinary persistent world.
 
-Proposed schema, to be finalized with the persistence implementation:
+A mine world gets `config/mine.json` from the host, as a land gets
+`config/expedition_land.json`: mine id, origin region, its continent and era
+gates, top depth, seed, generator version and the floor size. The world reads
+it through a proc on first use, never an eagerly initialised global
+([global init limit](../.agents/skills/civ13-global-init-limit/SKILL.md)).
 
-| Record | Required durable fields and checks |
-| --- | --- |
-| Registry header | Schema version, world lineage, committed save generation, next identity counter, validated limits; reject unsupported versions and wrong world. |
-| Floor | Unique mine/depth, fixed local width/height, generator version and seed, creation receipt, terrain snapshot/deltas, durable entity ownership and zone identities. Missing state for an existing ID is corruption, never a request to generate. |
-| Placement | Floor key, physical plane, bounded rectangle including border, placement generation; validate containment, disjointness and reserved-region conflicts before mutation. Version 1 persists fixed placements. |
-| Shaft | Unique link ID, two typed endpoint identities (surface anchor or mine/depth/local tile), direction and usable state; validate both endpoints and permitted destination geometry. |
-| Occupant/reconnect | Existing character identity plus floor key/local location and committed generation; preserve body, inventory and death state through the existing character owner. Never create a second body as a fallback. |
+### Waking, sleeping and parking
 
-Use structured fields, not ambiguous concatenated keys. Reject fractional,
-negative, oversized, duplicate or missing identities/coordinates. Bound record
-counts, string lengths and decoded payload sizes before allocating lists.
-Runtime indexes, leases, busy flags, callbacks and live references are rebuilt
-and explicitly excluded through the custom save policy (DM `tmp` alone is
-insufficient). Keep local entity references distinct from inter-floor links.
+- **Waking.** A cold mine (asleep on disk) is started from its save when
+  somebody uses its mine head or reconnects inside it. The traveller waits in
+  the travel hold; the hold outlasts a cold start.
+- **Sleeping.** Every mine slot has `freeze_cold`: after the idle wait (15
+  minutes) with nobody there and a save newer than the last player, it is
+  frozen and shut down to its save. A mine nobody is in costs disk, not memory.
+- **Parking.** When every slot is busy and the pool needs one, the mine empty
+  longest is parked (save moved to `<root>/expeditions/parked/mine-<id>/`).
+  The next descent restores it into a free slot.
+- **Never deleted.** A mine is part of a persistent world: it is never
+  archived or pruned for being idle. Its saves are sparse unformed rock and a
+  few dug tunnels, so a parked mine is small. Only an admin removes one, by
+  hand.
+- **Slots grow, never capped** (Val, 2026-11-22): a new slot is added with
+  free ports when the pool is full and nothing can be parked. New slots never
+  take the gateway's port; the gateway on 1714 is untouched, as are Gaia's
+  lifecycle and port. Gaia never sleeps; a mine head on Gaia only wakes the mine.
 
-### Phase 1: registry schema version 1
+### Characters, homes and death
 
-[mine_floor_registry.dm](../code/modules/multiz/mine_floor_registry.dm) holds
-the uninstantiated types and pure decoder; shared limits are in
-[mine_registry.dm](../code/__defines/mine_registry.dm). Nothing creates a
-registry, saves one or calls the decoder yet. Shafts and occupants are not in
-version 1; a registry that carries them is refused as an unknown field.
+- **Logging out in a mine.** The character sleeps there like on any land; the
+  mine saves and may go cold. Reconnecting wakes it and the relay sends the
+  player down, as for any region the character is in.
+- **Death in a mine.** Body and gear stay in the mine, and the home goes back
+  to the origin land (the raid rule, `region_home_death`). The next character
+  starts there under the usual bed rule.
+- **The way up is the rescue route.** It cannot be destroyed or built over. If
+  the origin mine head was destroyed or the tile is blocked, the trip up
+  lands on the nearest safe floor within 7 tiles of it; if the origin land is
+  down, the trip waits as any trip to a stopped region does.
+- **Carrying ore up.** The ordinary trip limits apply (`REGION_TRAVEL_ITEMS_MAX`
+  and the payload cap). A pulled hand cart or mine cart carries its load, so
+  hauling is the way to bring a lot up; a cage that hoists a loaded cart alone
+  is later work.
 
-- Header: `schema`, `lineage`, `generation` (committed world save generation),
-  `next_mine_id`, `limits` (`mines`, `depth`, `floors`, `side`, `border`, each
-  at most its hard cap), then `mines`, `floors` and `placements`.
-- Mine: `id` (issued from the counter, below `next_mine_id`), `deepest`
-  (0 for an issued mine with no floor yet) and `created`.
-- Floor: `mine`, `depth`, `width`, `height`, `generator`, `seed`, `created`.
-  Every depth 1..`deepest` has exactly one floor.
-- Placement: `mine`, `depth`, `z`, `x1`, `y1`, `x2`, `y2`, `border`,
-  `generation`. The rectangle includes the border, fits the caller's planes,
-  avoids caller-reserved rectangles and every other placement.
+### Limits against mine spam
 
-`mine_registry_from_json(text, lineage, maxx, maxy, maxz, reserved)` returns a
-`/datum/mine_registry` or the reason it refused. It checks the text length and
-the schema version first, refuses unknown or missing fields, non-integer,
-negative or oversized numbers (integers stay at or below 2^24 - 1 so BYOND
-holds them exactly), duplicates, wrong lineage and record counts above the
-header limits before walking them. `to_json()` writes one canonical order, so a
-round trip is byte-identical. `floor_state()` answers `new` only for the next
-depth of an issued mine; a committed depth with no record is `corrupt`, never a
-request to generate. `issue_mine_id()` never reuses an id.
+Slots are never capped, but opening a mine is deliberate work:
 
-Tests: `python3 tests/ecology_spawning/run_linux.py . tests/mine_floor_registry/probe.dm`
-(native, production sources and 35 negative fixtures from
-`tests/mine_floor_registry/make_fixtures.py`) and the offline
-`mine_floor_registry` suite, which also checks Phase 1 stays unwired.
+- the timed dig and its timber;
+- at most one mine head within 30 tiles of another on the same level (pit
+  mines, being small, within 15);
+- one new mine per account every 3 hours, as for opening a new land
+  (`OPEN_COOLDOWN_SECONDS`).
 
-## Allocation and spatial containment
+A mine head that is finished but never entered issues its mine id only at the
+first descent, so an abandoned dig makes no record.
 
-Choose a finite layout at map configuration time. For a reserved region of
-width `W`, height `H`, outer margin `m`, interior floor size `w x h`, solid
-border `b` and gutter `g`, use pitches `px = w + 2b + g` and
-`py = h + 2b + g`. With a trailing gutter reserved, capacity is
-`floor((W - 2m) / px) * floor((H - 2m) / py)`, additionally capped by configured
-floor, per-mine depth and global entity limits. Validate all inputs as bounded
-integers before division/multiplication. This is capacity arithmetic only;
-no production sizes or guard-band widths are approved here.
+## Launcher and host tools
 
-Reserve the complete rectangle and its border before generation, with no yield
-between overlap check and ownership acquisition. Include compiled terrain,
-other mines, practice rooms, building levels, orbit and extraction reservations
-in the conflict inventory. An existing plane is usable only when its owner
-explicitly reserves an empty region; never overwrite an inhabited cave because
-it fits. Growth must still go through `world_z_budget` and
-`building_allocate_level` conventions, holding ownership through initialization.
-Unknown purpose, capacity exhaustion or unmeasured admission returns a clear
-refusal with no item debit or fallback allocation. Do not borrow the practice,
-roof, instance or safehouse allowance.
+The launcher must stay in step with every server-management feature:
 
-Initially keep admitted floors resident for the whole world lifetime. A full
-pool refuses new floors; disconnecting everyone does not reset a mine. Cap the
-registry as well as active slots so empty abandoned entrances cannot grow
-unbounded metadata. IDs and depletion tombstones must never wrap or be recycled.
+- **Host tab:** a slot holding a mine shows "Mine 12 under Gaia" (origin region
+  and top depth), its state (awake, asleep on disk, parked) and player count,
+  like a land slot. Mines are not startable regions and have no Join link
+  (`NoStartKinds`, `NoGateKinds` already cover `EXPEDITION`).
+- **Mines list:** every mine record with origin, last visit and where its save
+  is (slot or parked), with **Park** and **Restore** for an admin.
+- **Host tool:** `shard_group.py mine-status` (the same list), plus `content`
+  in `expedition-status`. `expedition-park` and `restore` take a mine id.
+- **Versioning:** a launcher release with the build that first opens a mine.
 
-A border and separate area alone do not isolate same-z simulation. Audit each
-consumer and use logical floor membership at its admission/range boundary:
+## What happens to the Phase 1 code
 
-| System | Required separation and test |
-| --- | --- |
-| Sound, speech, radio, remote views | Ordinary spatial sound/speech cannot reach neighboring slots; intended radios retain explicit range/channel semantics. Test nearest opposing edges and remote eyes. |
-| Lighting and vision | No corner/overlay/light propagation across slots; settle updates after load and turf replacement. Test bright boundary torches and open/closed doors. |
-| Pathfinding, NPCs, projectiles | Search expansions and movement remain inside the owning floor except admitted shafts; no diagonal/corner escape or target acquisition in adjacent slots. |
-| Explosions, collapse, fluids, fire and weather | Clip affected cells to the logical floor. Prove oversized effects cannot cross a gutter, remove borders or damage another mine. Define shaft propagation separately; initially no automatic propagation between floors. |
-| Power, pipes, crafting and machinery | Cable/pipe adjacency, bench proximity, water searches and factory inventories cannot bridge slots. Existing recipes/debits remain authoritative. Test construction at edges and contained inputs across save/load. |
-| Terrain tools and admin/transport movement | Replacement, digging, falling, teleport, pulling, riding and forced movement must honor containment or explicit audited rescue paths. Do not rely only on ordinary Move(). |
+The packed registry (`code/modules/multiz/mine_floor_registry.dm`,
+`code/__defines/mine_registry.dm`, `tests/mine_floor_registry/` and its CI
+baseline entry) described physical rectangles and placements on shared planes.
+None of that exists in this design, and nothing ever called it. The first
+build PR **removes it**. What carries over is the rules, now enforced by the
+coordinator's mine records in Python: ids never reused, bounded integers and
+record counts checked before use, unknown fields refused, a missing record for
+an issued id is corruption, never a regeneration.
 
-Spacing is defense in depth, not the sole guarantee: unbounded-radius or
-whole-z consumers can ignore any fixed gutter. Record each audited call site,
-supported interaction and rejected unsupported behavior before enabling access.
+## Build phases
 
-## Generation, saves and transfers
+Each phase is its own PR, merged on local compile, tests and preflight.
 
-Generate only for a newly reserved, never-before-committed floor ID. Use
-coordinate-stable local generation with a stored generator version; preserve
-biome, era and ore rules from existing mining. A deterministic seed describes
-original terrain, not current depletion. The first implementation should save
-the full materialized floor through existing world persistence; introduce delta
-storage only after proving it preserves every mutable field and empty cell.
-Never regenerate a missing/corrupt saved floor from its seed.
-
-Bind registry, topology, terrain, contents, shaft links and character locations
-to the **same committed world save generation**, using the existing completion
-marker/backup protocol. Do not independently commit a JSON registry beside an
-older terrain save. Acquire operation admission before capturing or replacing
-state; retain it across yields. Freeze logical-floor transfers during capture,
-including same-z transfers that today's cross-z check does not reject. Ordinary
-within-floor movement still needs the existing moving-save ownership semantics.
-
-Restore order: validate the complete candidate and dimensions without changing
-the world; reserve/admit physical capacity; reconstruct proven area/topology;
-restore terrain and owned object graphs; bind typed shaft/cross-floor links;
-reconcile character ownership and reconnect locations; publish ready floors.
-Quarantine the whole dependent generation on missing/duplicate links or floors.
-Preserve original files and block subsequent overwrite; after destructive map
-mutation, use the existing recovery hold rather than claiming in-memory rollback.
-Legacy saves with no mine registry remain legacy worlds. Older binaries must
-refuse newer mine-bearing saves rather than silently dropping the registry.
-
-Shaft travel resolves source and destination through floor identities, never
-the generic z-only helpers. Revalidate actor/body, held or pulled companions,
-endpoint identity, placement generation, save admission, landing occupancy and
-capacity after every wait and immediately before commit. For version 1, refuse
-unsupported vehicles, buckled groups and ambiguous pulls before moving anyone.
-Emit landing effects and success only after movement succeeds. Destroying a
-shaft disables that route, not its saved floor or contents; keep a tested rescue
-route to an authored safe surface location. A temporarily unavailable floor
-holds reconnect/entry with an explanation, without deleting, duplicating or
-silently relocating its body. Rescue must preserve inventory and record the
-change in the next coherent save.
-
-For eventual unload/reuse, require an empty active-client set **and** an audited
-durable snapshot of sleepers, corpses, items, containers, structures, machinery,
-timers, power/water networks and external references. Occupant absence alone
-is insufficient. Define whether each process pauses or accrues bounded elapsed
-time; no offline ore refill or duplicate production. Commit the snapshot before
-retiring runtime ownership, drain callbacks/registries, then clear the slot and
-increment its placement generation. A late callback or link from the previous
-tenant must fail. Restore from that snapshot exactly once. If any durable graph
-cannot be detached safely, keep the floor resident and refuse reuse. Do not
-shrink native z as rollback or promise that clearing a slot returns RAM to the OS.
-
-## Ordered delivery and acceptance gates
-
-Each row is a separate reviewable slice, not an assertion of implementation.
-Recheck current master, scoped guidance, ownership and CI selection each time.
-
-| Phase | Deliverable | Exit evidence |
+| Phase | Delivers | Evidence |
 | --- | --- | --- |
-| 0: contract (this PR) | Design, source inventory and failure policy. | Relative links, source symbols, map arithmetic and docs-only CI selection checked. No feature activation. |
-| 1: registry/schema | Uninstantiated bounded types, pure validation, versioned save contract and fixtures; no world growth or entrances. | Duplicate/malformed/oversize/unknown-version rejection, stable IDs and fixed placement round trip. Production-source tests and negative controls; no Python-only model presented as DM runtime proof. |
-| 2: allocation/admission | Opt-in reservation owner and bounded fixed layout; test-only tiny compiled region first. | Same-slot races, all pair overlaps, edges, exhaustion, save/allocation exclusion and failures at every yield; no unauthorized resize or debris after refusal. Production remains off until memory admission is separately justified. |
-| 3: generation/isolation | Versioned local terrain, immutable border and audited spatial consumers. | Stable same-seed geometry, distinct IDs, existing mining yields/depletion, no neighbor effects in the matrix above, bounded initialization/lighting queues. No player entrance yet. |
-| 4: persistence | Coherent whole-world save/import of fixed resident floors and typed links. | Disk round trips of excavations, depleted ore, rubble, structures, nested items, machines, corpses and sleeping players; reconnect exactness; crash injection before/after marker publication; malformed generation refused before mutation. Repeated reload never adds resources or drops entities. |
-| 5: travel/playable pilot | Authored entrance, explicit two-way shafts and rescue; opted-in disposable world only. | Two players racing/landing, interrupted waits, full slots, deleted shafts, death/disconnect/reconnect, same-z travel during save and rejected movement with no effects; real client movement/lighting/UI verified separately. |
-| 6: memory/rollout | Calibrated bounded production profile, diagnostics and operator recovery instructions. | Measurements below plus long-session save/load/concurrency evidence; reviewed opt-in map and limits. No default enablement based solely on compilation. |
-| 7: unload/reuse (optional) | Snapshot-backed eviction and remapping with generation tokens. | Full durable graph audit, no stale callback/ID alias, repeated unload/reload conservation, delayed reconnect and failure recovery. Resident fallback if any invariant fails. |
+| 1. Shared pool | Slot `content` field and content id, `wanted` naming the content, mine records and counter, `mine-status`, park and restore by mine id, launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | Host tests beside `tests/gaia_host/test_expedition_slots.py`: issue, never reuse, park, restore, grow, missing-record refusal, land slots unchanged. Launcher tests. |
+| 2. Mine world | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor, depth 5 to 8 ore factors, origin continent and era rates. | Native probe: floors form from the seed, ore follows the true depth and origin rates, save and reload round trip, a cold start from save. Measured memory and start time of an idle mine world on the pinned BYOND. |
+| 3. Entrances and trips | Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return. | Two-world native fixture: down and up with gear and a loaded cart, cold wake, death in the mine, reconnect inside, destroyed head, refused spacing and cooldown. |
+| 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
-## Measurement, rollout and rollback
+Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
 
-No RAM benchmark was run for this proposal. Before admission, compare sequential
-fresh processes on the pinned engine, same OS/build/map/save/population and
-settled lighting: baseline, one empty backing plane, increasing generated slots,
-excavated/furnished slots, active players/machines, save/import peak and repeated
-reuse (when implemented). Record process RSS/private or committed bytes with
-platform definitions, high-water marks, entity/lighting counts, init/save/load
-time, worst tick/latency, address-space limits and repeated-run variation.
-Include player and save scratch headroom. Do not convert mixed-world observations
-into bytes-per-tile or treat a lower save file size as recovered heap.
+## Decisions for Val
 
-Native runs are allowed only in isolated cloud/GitHub fixtures whose launcher
-constrains **initial port binding and outbound account/network effects before
-process start**. A world.New() port close, `-close`, or sampled sockets is not
-that proof. If the runner cannot enforce it, use static/offline preparation and
-report native execution unrun. Preserve failed evidence. No OpenDream work,
-desktop checkout, live-save import, deployment, merge, restart, data deletion,
-credential or security-setting change is included in these phases' source work.
+Recommended answers are in bold; the plan above assumes them.
 
-Roll out first on a disposable opted-in map with very few resident slots and
-documented capacity refusal. Enable production only under separate operational
-authorization after acceptance. Diagnostics expose bounded scalar floor IDs,
-slot occupancy, lifecycle states, refused admission reasons and generation IDs;
-do not retain live atom graphs for telemetry.
+- The flavors: **pit mine, deep shaft and drift as in the table**, or different
+  floor counts and sizes.
+- Whether pit mines need any era or tool beyond a shovel and timber: **no**.
+- An idle mine: **parked and kept forever**, or archived after some months.
+- Who may enter: **anyone**, or only the faction that dug it.
 
-Before any mine-bearing save exists, disabling the feature can return to legacy
-behavior. Afterwards, disabling new entrances must preserve the registry,
-existing exit/rescue routes and readers. Reverting to an older binary is unsafe
-without an explicitly reviewed migration. Quarantine damaged generations and
-use a coherent copied backup under authorized recovery; never reset a mine to
-fresh terrain, delete occupants, or overwrite the last known good save to make
-startup succeed.
+## Not in this plan
+
+Diving and underwater mines, mine-to-mine tunnels, offline ore refill,
+automatic ore hoists, and any change to the land's own four underground
+levels. No live-server action, deployment or feature activation is part of the
+design PR.
