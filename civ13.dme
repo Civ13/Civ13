@@ -1717,6 +1717,7 @@
 #include "code\modules\medicine\antibiotic_production.dm"
 #include "code\modules\medicine\antidotes.dm"
 #include "code\modules\medicine\arm_prostheses.dm"
+#include "code\modules\medicine\medical_records.dm"
 #include "code\modules\medicine\clean_surgery.dm"
 #include "code\modules\medicine\diagnostics.dm"
 #include "code\modules\medicine\emergency_care.dm"

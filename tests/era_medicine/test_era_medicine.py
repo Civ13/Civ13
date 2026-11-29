@@ -355,6 +355,14 @@ class Phase6c(unittest.TestCase):
         self.assertEqual(MATRIX["remedies"]["jointed_arm"]["node"], "modern_medicine")
 
 
+class Phase6d(unittest.TestCase):
+    def test_paper_records(self):
+        rec = read("code/modules/medicine/medical_records.dm")
+        self.assertIn("get_inactive_hand()", block(rec, "/obj/item/weapon/doctor_handbook/proc/write_medical_record("))
+        self.assertIn("length(P.info)", rec)
+        self.assertIn("write_medical_record(user, H)", HANDBOOK)
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")

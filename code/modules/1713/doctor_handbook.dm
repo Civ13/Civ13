@@ -243,6 +243,7 @@
 			for (var/line in treatment_first_aid_lines(user, first_aid))
 				user.show_message("<span class='notice'>* [line]</span>")
 			user.show_message("<b>----------</b>")
+			write_medical_record(user, H) // a blank sheet in the other hand (medical_records.dm)
 
 
 // Internal code for doctor_handbook

@@ -157,6 +157,13 @@ an articulated hand. A hook holds tools and weapons but cannot hold a gun,
 surgical tools, a pen or a syringe; a jointed hand holds anything. A limb
 that came off cleanly gets a stump made when the prosthesis is fitted.
 
+Phase 6d (paper records, `code/modules/medicine/medical_records.dm`, Val
+chose paper records on 2026-11-29): a doctor who consults the handbook on a
+living patient while holding a blank sheet of paper in the other hand writes
+the patient's record on it: blood type, current illness, resistances, lost
+limbs and fitted prostheses, and the doctor's name. The patient carries the
+sheet like any paper, so it travels between regions with them.
+
 Still to build:
 
 - Infirmary role: sanitation (washed bedding, cleaned floors).
@@ -248,8 +255,8 @@ Built first (phase 6a):
 
 Still to build:
 
-- Shared clinical records and coordinated medical supply between regions,
-  carried by players (no NPC economy).
+- Coordinated medical supply between regions, carried by players (no NPC
+  economy).
 
 ## Open questions for Val
 

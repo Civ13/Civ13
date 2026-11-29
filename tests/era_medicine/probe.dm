@@ -51,6 +51,7 @@ var/medicine_runtime_error = FALSE
 		medicine_monitor_checks()
 		medicine_antidote_checks()
 		medicine_prosthesis_checks()
+		medicine_record_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -403,3 +404,31 @@ var/medicine_runtime_error = FALSE
 	qdel(pen)
 	qdel(tool)
 	qdel(P)
+
+/proc/medicine_record_checks()
+	var/mob/living/human/medicine_probe/patient = new(locate(15, 14, 1))
+	var/mob/living/human/medicine_probe/doctor = new(locate(16, 14, 1))
+	if (!patient.species)
+		patient.species = new /datum/species/human
+	patient.real_name = "Probe Patient"
+	doctor.real_name = "Probe Doctor"
+	patient.b_type = "O-"
+	new /obj/item/organ/external/arm(patient)
+	var/obj/item/organ/external/hand = patient.prosthesis_free_stump("l_hand")
+	if (hand)
+		hand.prosthesis = TRUE
+		hand.prosthesis_type = "hook"
+	var/list/limbs = medical_record_limb_lines(patient)
+	medicine_check(("Lost the left hand, fitted with an iron hook." in limbs), "the record lists a lost hand and its hook ([jointext(limbs, " | ")])")
+	var/obj/item/weapon/doctor_handbook/book = new(locate(16, 14, 1))
+	var/obj/item/weapon/paper/sheet = new(locate(16, 14, 1))
+	doctor.hand = 1
+	doctor.r_hand = sheet
+	var/obj/item/weapon/paper/written = book.write_medical_record(doctor, patient)
+	medicine_check(written == sheet && findtext(sheet.info, "Probe Patient") && findtext(sheet.info, "Blood type: O-") && findtext(sheet.info, "Examined by Probe Doctor"), "a blank sheet in the other hand becomes the patient's record")
+	medicine_check(isnull(book.write_medical_record(doctor, patient)), "a written sheet is not written over")
+	doctor.r_hand = null
+	qdel(sheet)
+	qdel(book)
+	qdel(doctor)
+	qdel(patient)
