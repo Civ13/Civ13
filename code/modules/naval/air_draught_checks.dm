@@ -92,6 +92,8 @@
 	else if (deck.len && push < deck.len * 2)
 		R.note("Her engines make half ahead but not full ahead; full ahead needs [deck.len * 2] of push.", engines, "E")
 	var/list/E = vehicle_draught_engines[D.engine]
+	if (E && !engine_age_allowed(E["path"]))
+		R.error("Nobody can build her [D.engine_name()] before [engine_age_text(E["path"])]. Draw another engine.", null, D.engine)
 	if (E)
 		R.note("Her [D.engine_name()]s burn [english_list(E["fuels"])]. Built tanks leave empty: fill them before casting off.", tanks, D.engine)
 
@@ -142,7 +144,7 @@
 		// Engines
 		"gasoline" = list("what" = "A 4-stroke gasoline engine: 100 power per 1000 cc.", "use" = "A light, common engine. Burns gasoline.", "how" = "The engine maker makes it for 50 steel per 1000 cc, from 80 to 30000 cc."),
 		"twostroke" = list("what" = "A 2-stroke gasoline engine: 90 power per 1000 cc.", "use" = "A tiny, cheap engine for the smallest gondolas. Burns gasoline.", "how" = "40 steel per 1000 cc, from 49 to 1000 cc."),
-		"efficient" = list("what" = "A high efficiency gasoline engine: 500 power per 1000 cc.", "use" = "Much more power for its size, at a high price in steel.", "how" = "100 steel per 1000 cc, from 100 to 30000 cc."),
+		"efficient" = list("what" = "A high efficiency gasoline engine: 120 power per 1000 cc.", "use" = "A little more power on two thirds of the fuel, at a high price in steel.", "how" = "100 steel per 1000 cc, from 100 to 30000 cc."),
 		"ethanol" = list("what" = "An ethanol-gasoline engine: 86 power per 1000 cc.", "use" = "Runs on gasoline or on ethanol distilled at home.", "how" = "60 steel per 1000 cc, from 80 to 30000 cc."),
 		"diesel" = list("what" = "A diesel engine: 80 power per 1000 cc.", "use" = "Thrifty and strong in big sizes, as the great airships carried. Burns diesel.", "how" = "40 steel per 1000 cc, from 300 to 45000 cc."),
 		"biodiesel" = list("what" = "A biodiesel engine: 72 power per 1000 cc.", "use" = "Burns diesel or biodiesel pressed from crops.", "how" = "45 steel per 1000 cc, from 300 to 45000 cc."),

@@ -1692,6 +1692,9 @@
 	var/tmp/extracting_now = FALSE
 	var/tmp/extraction_pending = FALSE
 	var/tmp/extraction_due = 0
+	// Petroleum per two-minute batch: one well keeps one refinery fed
+	// (it refines 10 crude a minute, modern_items.dm).
+	var/batch_amount = 20
 	not_movable = TRUE
 	not_disassemblable = FALSE
 
@@ -1721,7 +1724,7 @@
 // One due batch into the work barrel.
 /obj/structure/oilwell/proc/pump_batch()
 	if (base.counter > 0)
-		work_barrel.reagents.add_reagent("petroleum", min(work_barrel.reagents.get_free_space(), 10))
+		work_barrel.reagents.add_reagent("petroleum", min(work_barrel.reagents.get_free_space(), batch_amount))
 		base.counter--
 		base.update_icon()
 	if (base.counter < 1 && base.timeout < world.time)
