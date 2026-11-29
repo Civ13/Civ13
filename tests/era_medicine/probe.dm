@@ -50,6 +50,7 @@ var/medicine_runtime_error = FALSE
 		medicine_analyzer_checks()
 		medicine_monitor_checks()
 		medicine_antidote_checks()
+		medicine_prosthesis_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -367,4 +368,38 @@ var/medicine_runtime_error = FALSE
 	medicine_check(B.reagents.get_reagent_amount("naloxone") >= 2.9, "naloxone is made in the 2013 epoch ([B.reagents.get_reagent_amount("naloxone")])")
 	qdel(B)
 	map.ordinal_age = old_age
+	qdel(P)
+
+/proc/medicine_prosthesis_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(14, 14, 1))
+	if (!P.species)
+		P.species = new /datum/species/human
+	var/obj/item/organ/external/hand = P.prosthesis_free_stump("l_hand")
+	medicine_check(hand && hand.is_stump() && P.organs_by_name["l_hand"] == hand, "a cleanly lost hand gets a stump to fit a hook to")
+	medicine_check(hand && !hand.is_usable() && !P.prosthetic_grip("l_hand"), "a bare stump cannot grip")
+	if (hand)
+		hand.prosthesis = TRUE
+		hand.prosthesis_type = "hook_wood"
+	medicine_check(hand && hand.is_usable() && P.prosthetic_grip("l_hand") == "hook", "a fitted hook grips")
+	var/obj/item/weapon/pen/pen = new(locate(14, 14, 1))
+	medicine_check(!P.prosthetic_hand_can_hold(pen, "l_hand"), "a hook cannot hold a pen")
+	var/obj/item/weapon/prosthesis/pegleg/tool = new(locate(14, 14, 1))
+	medicine_check(P.prosthetic_hand_can_hold(tool, "l_hand"), "a hook holds an ordinary tool")
+	medicine_check(P.prosthetic_hand_can_hold(pen, "r_hand"), "the other, real hand still holds a pen")
+	medicine_check(P.prosthesis_free_stump("l_hand") == null, "a fitted hand takes no second prosthesis")
+	var/list/states = P.prosthesis_overlay_states()
+	medicine_check(("hook_wood_l" in states), "the hook is drawn on the body ([jointext(states, ", ")])")
+	var/obj/item/organ/external/arm = P.prosthesis_free_stump("r_arm")
+	var/obj/item/organ/external/rhand = P.prosthesis_free_stump("r_hand")
+	if (arm && rhand)
+		arm.prosthesis = TRUE
+		arm.prosthesis_type = "arm_jointed"
+		rhand.prosthesis = TRUE
+		rhand.prosthesis_type = "arm_jointed"
+	medicine_check(rhand && rhand.parent == arm, "a hand fitted with a whole arm hangs from that arm")
+	medicine_check(P.prosthetic_grip("r_hand") == "hand" && P.prosthetic_hand_can_hold(pen, "r_hand"), "a jointed hand holds a pen")
+	states = P.prosthesis_overlay_states()
+	medicine_check(("arm_jointed_r" in states) && !("arm_jointed_r" in states - "arm_jointed_r"), "a whole arm is drawn once ([jointext(states, ", ")])")
+	qdel(pen)
+	qdel(tool)
 	qdel(P)

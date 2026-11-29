@@ -2936,6 +2936,10 @@ RECIPE: /material/stone/,tar kiln,/obj/structure/tar_kiln,6,120,1,1,production,2
 
 RECIPE: /material/wood/,wooden foot,/obj/item/weapon/prosthesis/woodfoot,3,80,0,1,medical,0,0,18,8,null
 RECIPE: /material/wood/,wooden pegleg,/obj/item/weapon/prosthesis/pegleg,5,110,0,1,medical,0,0,18,8,null
+RECIPE: /material/wood/,wooden hook,/obj/item/weapon/prosthesis/hook_wood,2,80,0,1,medical,0,0,18,8,null
+RECIPE: /material/wood/,wooden arm,/obj/item/weapon/prosthesis/arm_wood,6,120,0,1,medical,0,0,18,8,null
+RECIPE: /material/iron/,iron hook,/obj/item/weapon/prosthesis/hook,2,80,0,1,medical,0,0,18,8,null
+RECIPE: /material/plastic/,jointed arm,/obj/item/weapon/prosthesis/arm_jointed,6,150,0,1,medical,0,0,18,8,null
 RECIPE: /material/wood/,wooden splint,/obj/item/stack/medical/splint/wooden,2,60,0,1,medical,0,0,0,8,null
 RECIPE: /material/wood/,anatomy table,/obj/structure/table/wood/anatomy,4,90,1,1,medical,0,0,0,8,null
 RECIPE: /material/wood/soft/,doctor handbook,/obj/item/weapon/doctor_handbook,12,210,0,1,medical,33,0,48,8,null
