@@ -39,6 +39,8 @@ A handbook shows poisoning only by its signs: something harmful still in the sto
 
 A swallowed poison or intestinal worms show up in a stomach test instead. Scoop the patient's vomit into an empty, open beaker or vial and spin it in the centrifuge: it prints a stomach test report naming the swallowed poisons not yet absorbed, and confirming worms.
 
+Once your society knows Emergency Medicine, a **medical analyzer** (3 electronics) used on someone on help intent reads it all at the bedside: blood type and volume, pulse, temperature, the poisons in the blood and stomach with their doses, and the illness by name.
+
 ## First-Aid
 
 - The first thing you need to do is drag them (quickly hold CTRL then
