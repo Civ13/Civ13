@@ -8,8 +8,9 @@
 //
 // A contract at a depot is taken by the crew of a registered vehicle
 // standing within FREIGHT_DEPOT_REACH tiles (craft/vehicle_papers.dm), or of
-// a registered ship lying that near. A party claims a depot the way it
-// claims a mooring post, and then chooses whether other parties may offer
+// a registered ship lying that near. Standing requests (wanted goods
+// handed in for the poster's own pay) are in standing_requests.dm. A party
+// claims a depot the way it claims a mooring post, and then chooses whether other parties may offer
 // contracts there. Anyone may take a contract or hand freight in. The depot's
 // own work, surveys and lost cargo, is in depot_jobs.dm.
 // ============================================================
@@ -67,7 +68,7 @@
 	if (!istype(H))
 		return
 	var/party = party_train_party_of(H)
-	var/list/options = list("Freight")
+	var/list/options = list("Freight", "Standing requests")
 	// The depot's own paid jobs show only while they are switched on, or
 	// while one is still open from before.
 	if (npc_jobs_enabled || length(jobs()))
@@ -85,6 +86,9 @@
 		return
 	if (choice == "Depot work")
 		jobs_menu(H)
+		return
+	if (choice == "Standing requests")
+		standing_requests_menu(H)
 		return
 	party = party_train_party_of(H)
 	if (choice == "Claim the depot")

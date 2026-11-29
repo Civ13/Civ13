@@ -197,6 +197,7 @@ var/global/list/depot_cargo = list()
 /obj/structure/berth/quay/depot/Destroy()
 	for (var/obj/craft_contract/land/J in contents)
 		qdel(J)
+	spill_standing_requests()
 	return ..()
 
 // TRUE when a spot can be surveyed or a crate can lie there: open ground
