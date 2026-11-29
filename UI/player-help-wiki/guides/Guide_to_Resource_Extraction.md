@@ -183,7 +183,7 @@ Use a **stone crusher** (Resource Processing) or **powered stamp mill** (Electri
 
 ## Petroleum wells
 
-Wooden oil wells remain renewable and must sit on an oil spring. Use a barrel on the well to load it; click a loaded well to remove the barrel, or an empty well to connect a nearby barrel. Extraction runs when the spring and contained barrel are valid. The well does not fill unrelated barrels on the ground. Unloading or destroying the well returns its barrel. Saving retains the barrel and petroleum; check the barrel connection after loading before collecting output.
+Wooden oil wells remain renewable and must sit on an oil spring. Use a barrel on the well to load it; click a loaded well to remove the barrel, or an empty well to connect a nearby barrel. Extraction runs when the spring and contained barrel are valid. The well does not fill unrelated barrels on the ground. Unloading or destroying the well returns its barrel. Saving retains the barrel and petroleum; check the barrel connection after loading before collecting output. A well pumps 20 units of petroleum every two minutes, which is enough to keep one refinery working, so it fills a wood barrel in about 25 minutes.
 
 On the continents, oil springs on land flow only on the **desert ground** (desert sand or dust) of **Africa**. Elsewhere on the continents they run dry for good, after the same two-week phase-in as the scarcer ores, and a well over a dry spring stops. Examine a spring to see whether it still flows. Lands across the sea keep their springs. Offshore rigs work on every continent.
 
