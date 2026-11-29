@@ -423,8 +423,11 @@
 
 /obj/structure/refinery/proc/remove_output_barrel(mob/user)
 	var/obj/item/weapon/reagent_containers/glass/barrel/B = factory_output_barrel()
-	if (active || !B)
-		to_chat(user, SPAN_NOTICE("Stop the refinery and make sure it has an output barrel before removing it."))
+	if (active)
+		to_chat(user, SPAN_NOTICE("You need to shut the refinery down first!"))
+		return FALSE
+	if (!B)
+		to_chat(user, SPAN_NOTICE("There is no barrel to remove from \the [src]."))
 		return FALSE
 	if (!do_after(user, 35, src))
 		return FALSE
