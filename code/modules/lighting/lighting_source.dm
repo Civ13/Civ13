@@ -273,8 +273,19 @@
 
 /datum/light_source/proc/smart_vis_update()
 	var/list/datum/lighting_corner/corners = list()
+	var/list/turf_corners
 	FOR_DVIEW(var/turf/T, light_range, source_turf, FALSE)
-		corners |= T.get_corners()
+		if (T.has_opaque_atom)
+			corners |= null
+			continue
+		if (!turf_corners)
+			turf_corners = new/list(4)
+		// Union copies the values. Fill all four slots in corner_list() order.
+		turf_corners[1] = T.corner_ne
+		turf_corners[2] = T.corner_se
+		turf_corners[3] = T.corner_sw
+		turf_corners[4] = T.corner_nw
+		corners |= turf_corners
 	END_FOR_DVIEW
 
 	#ifndef LIGHTING_INSTANT_UPDATES
