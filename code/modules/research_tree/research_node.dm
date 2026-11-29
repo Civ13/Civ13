@@ -2752,6 +2752,8 @@ var/global/list/node_grid_col_cache = null
 		// --- steam_power (7) ---
 		"/obj/structure/cellar_pump/steam" = "steam_power",
 		"/obj/structure/weather_instrument/anemometer" = "steam_power",
+		"/obj/structure/polar_station" = "steam_power",
+		"/obj/structure/ice_core_drill" = "electricity",
 		"/obj/structure/sewer_pump/steam" = "steam_power",
 		"/obj/structure/workshop_machine/steam_site/steam_shovel" = "steam_power",
 		"/obj/structure/workshop_machine/shear_legs/crane/steam" = "steam_power",

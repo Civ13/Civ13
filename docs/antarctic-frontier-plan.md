@@ -115,36 +115,34 @@ nearly all of them).
 
 ### Building one
 
-- **Station hut.** A new structure, the polar station core, built only on the
-  Antarctica map (refused elsewhere with a plain reason). It needs a roofed,
-  heated room around it (an existing heat source within 3 tiles keeping the
-  room above freezing) and a weather station (`weather_instruments.dm`) in
-  reach. Era: Industrial (age 5) for the core, so early polar expeditions are
-  possible long before space tech.
-- **Staffed.** It runs while at least one character with a bed in the hut is
-  on the map. It does nothing in an empty world.
-- **Ice-core drill.** A deep drill placed on ice next to the station (age 6).
-  Drilling is slow, timed work in stages; each 100 m of core is one ice-core
-  item, up to a placeholder 3,000 m. Deeper cores are older climate records.
+Code: `code/modules/1713/antarctic_polar_station.dm`.
+
+- **Station.** The polar research station (20 iron, Steam Power) can only be
+  built on Antarctica; the build check refuses it anywhere else. It works
+  while it stands indoors, a weather station (`weather_instruments.dm`) is
+  within 3 tiles, and someone conscious is within 7 tiles. Examining it says
+  why it is idle.
+- **Ice-core drill.** 25 iron, Electricity, built only on snow or blue ice on
+  Antarctica. Turning the winch (30 s) brings up one ice-core item from the
+  next 100 m, to 3,000 m where it meets the rock. Each core keeps its depth.
 
 ### What the station produces
 
-- **Polar logs.** At each change of time of day, a staffed station writes a log
-  sheet (like the weather station's log), worth a natural-science find. Logs
-  from the polar night (Antarctica's winter season, when the sun stays down at
-  latitude -78) count double.
-- **Ice cores.** Each core is a natural-science find, and deep cores (1,000 m
-  and below) are field work for later natural-science subjects.
-- **Aurora.** A new night-sky find, the aurora, recorded only on Antarctica
-  (and Greenland, if Val wants a second polar land to benefit).
-- **A facility.** The staffed station is the facility for the programme below
-  (`team_research.dm`, facility id `polar_station`).
+- **Polar logs.** At each change of the time of day a working station writes
+  a polar log on its tile (at most 6 lying there). A log is a natural-science
+  record that a research bench uses like a naturalist's notes; one written in
+  the southern winter (the polar night) counts double.
+- **Ice cores** are natural-science finds.
+- **Aurora.** On Antarctica, outdoors on a clear night, the aurora is a
+  natural-science sky find.
+- **Winter-over.** Someone present for 3 of a station's logs in one winter has
+  done a winter-over.
 
 ### New field activities (`field_work.dm`)
 
 | Activity | One unit is |
 | --- | --- |
-| `winter_over` | A full winter season lived at a staffed station without leaving the map |
+| `winter_over` | Present for 3 of a working station's logs in one winter |
 | `ice_core` | 100 m of ice core drilled below 1,000 m |
 | `meteorite_analysis` | A Martian or lunar meteorite analysed at a mission console |
 

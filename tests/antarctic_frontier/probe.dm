@@ -43,6 +43,7 @@ var/af_runtime_error = FALSE
 		map = new /obj/map_metadata/af_probe
 		af_meteorite_checks()
 		af_working_checks()
+		af_polar_checks()
 	catch(var/exception/e)
 		af_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = af_failures, "runtime_error" = af_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -167,3 +168,66 @@ var/af_runtime_error = FALSE
 	af_check(isnull(I.as_space_sample()), "an iron meteorite is no survey sample")
 	af_check(findtext(Ma.working_hint(), "mission console") && findtext(I.working_hint(), "anvil") && isnull(S.working_hint()), "examine hints match the kind")
 	af_check(field_activities["meteorite_analysis"], "meteorite analysis is a field activity")
+
+/area/caribbean/af_probe/inside
+
+/proc/af_polar_checks()
+	var/old_id = map.ID
+	map.ID = MAP_NOMADS_GAIA
+	af_check(polar_build_refusal(locate(5, 50, 1), /obj/structure/polar_station), "a polar station is refused off Antarctica")
+	af_check(isnull(polar_build_refusal(locate(5, 50, 1), /obj/structure/simple_door)), "other things are not refused")
+	af_check(tile_build_refusal(locate(5, 50, 1), /obj/structure/polar_station), "the build check uses the polar refusal")
+	map.ID = MAP_NOMADS_EARTH_ANTARCTICA
+	af_check(isnull(polar_build_refusal(locate(5, 50, 1), /obj/structure/polar_station)), "a polar station may be built on Antarctica")
+	af_check(polar_build_refusal(locate(5, 50, 1), /obj/structure/ice_core_drill), "a drill is refused off the ice")
+	new /turf/floor/winter(locate(6, 50, 1))
+	af_check(isnull(polar_build_refusal(locate(6, 50, 1), /obj/structure/ice_core_drill)), "a drill may stand on snow")
+	af_check(isnull(polar_build_refusal(locate(20, 20, 1), /obj/structure/ice_core_drill)), "a drill may stand on blue ice")
+
+	// The station: outdoors, alone, it idles.
+	var/obj/structure/polar_station/S = new(locate(3, 55, 1))
+	af_check(S in polar_stations, "stations register")
+	af_check(findtext(S.idle_reason(), "indoors"), "outdoors it idles ([S.idle_reason()])")
+	var/area/caribbean/af_probe/inside/IN = new
+	IN.location = AREA_INSIDE
+	for (var/turf/T in block(locate(1, 52, 1), locate(8, 58, 1)))
+		IN.contents += T
+	af_check(findtext(S.idle_reason(), "weather station"), "it needs a weather station ([S.idle_reason()])")
+	new /obj/structure/weather_instrument/station(locate(5, 55, 1))
+	af_check(findtext(S.idle_reason(), "Nobody"), "and someone to keep it ([S.idle_reason()])")
+	af_check(!S.polar_step(), "an unkept station writes nothing")
+
+	// Logs are natural-science records, double in the polar night.
+	season = SEASON_SUMMER
+	var/obj/item/weapon/paper/polar_log/L = S.write_log()
+	af_check(istype(L) && L.find_discipline == "natural_science" && findtext(L.find_kind, "polar:summer") == 1 && !L.find_double, "a summer log is a natural-science record ([L ? L.find_kind : "none"])")
+	af_check(L.icon_state == "polar_log", "a log keeps its look")
+	season = SEASON_WINTER
+	var/obj/item/weapon/paper/polar_log/W = S.write_log()
+	af_check(W && W.find_double, "a polar-night log is worth double")
+	for (var/i = 1 to 10)
+		S.write_log()
+	var/lying = 0
+	for (var/obj/item/weapon/paper/polar_log/P in S.loc)
+		lying++
+	af_check(lying == 6 && S.logs_written == 12, "at most six logs pile up ([lying], [S.logs_written] written)")
+	season = SEASON_SUMMER
+	S.winter_logs = 2
+	S.polar_step()
+	af_check(S.winter_logs == 0, "the winter count resets after winter")
+	af_check(polar_stations_step() == 0, "no working station without crew")
+
+	// The drill.
+	var/obj/structure/ice_core_drill/D = new(locate(6, 50, 1))
+	var/obj/item/ice_core/C = D.drill_core(null)
+	af_check(istype(C) && C.depth == 100 && D.depth == 100, "the first core comes from 100 m")
+	af_check(find_discipline(C) == "natural_science", "an ice core is a natural-science find")
+	D.depth = 2950
+	D.drill_core(null)
+	af_check(D.depth == 3000 && D.drill_refusal(), "the drill stops at the rock, 3,000 m down")
+	map.ID = MAP_NOMADS_GAIA
+	D.depth = 0
+	af_check(D.drill_refusal(), "a drill off Antarctica refuses")
+	map.ID = MAP_NOMADS_EARTH_ANTARCTICA
+	af_check(field_activities["winter_over"] && field_activities["ice_core"], "winter-over and deep cores are field activities")
+	map.ID = old_id
