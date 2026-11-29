@@ -1837,14 +1837,16 @@ class SelectionPolicyReuseTests(unittest.TestCase):
                 self.publish(directory, plan, after='scripts/ci_baseline.py')
             self.assertFalse(receipt.exists())
 
-    def test_workflows_wire_reuse_in_both_routes(self):
+    def test_workflows_run_policy_with_the_baseline_or_attested_fallback(self):
         for workflow in ('test.yml', 'ci-baseline-shard.yml'):
             source = (ROOT / '.github/workflows' / workflow).read_text()
             command = next(line for line in source.splitlines() if 'ci_baseline.py run --selection' in line)
-            self.assertIn('--policy-receipt .ci/selection/policy-receipt.json', command)
+            self.assertNotIn('--policy-receipt', command)
         source = (ROOT / '.github/workflows/ci-selection.yml').read_text()
         self.assertIn('--suite policy --head "$CI_HEAD"', source)
         self.assertIn('--policy-receipt .ci/selection/policy-receipt.json', source)
+        self.assertIn('!inputs.defer_policy_to_baseline', source)
+        self.assertTrue(ci.SUITES['policy']['always'])
 
 
 class BaselineShardTests(unittest.TestCase):
@@ -2122,14 +2124,20 @@ class AggregateTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/test.yml').read_text()
         aggregate = workflow.split('\n  ci-required:\n')[1]
         self.assertIn('if: always()', aggregate)
-        self.assertIn('needs: [changes, local-attestation, baseline, evidence-checker, build, extraction-instances, load-construction]', aggregate)
+        self.assertIn('needs: [changes, local-attestation, attested-policy, baseline, evidence-checker, build, extraction-instances, load-construction]', aggregate)
         self.assertIn('CI_NEEDS: ${{ toJSON(needs) }}', aggregate)
         self.assertIn('--compile-receipt .ci/compile/compile.json', aggregate)
         self.assertIn('include-hidden-files: true', aggregate)
         reusable = (ROOT / '.github/workflows/ci-selection.yml').read_text()
-        policy = reusable.split('- name: Selection regression tests on every invocation\n')[1].split('- name:', 1)[0]
-        self.assertNotIn('if:', policy)
+        policy = reusable.split('- name: Run policy when not covered by the main CI baseline\n')[1].split('- name:', 1)[0]
+        self.assertIn('!inputs.defer_policy_to_baseline', policy)
         self.assertIn('--suite policy', policy)
+        attested = workflow.split('\n  attested-policy:\n', 1)[1].split('\n  baseline-0:', 1)[0]
+        self.assertIn("if: needs.local-attestation.outputs.skip == 'true'", attested)
+        self.assertIn('--suite policy --head "$HEAD_SHA"', attested)
+        gate = aggregate.split('- name: Require policy tests when the hosted baseline is waived\n')[1].split('- name:', 1)[0]
+        self.assertIn('POLICY_RESULT: ${{ needs.attested-policy.result }}', gate)
+        self.assertIn('test "$POLICY_RESULT" = success', gate)
 
 
 class AdminCareSelection(unittest.TestCase):

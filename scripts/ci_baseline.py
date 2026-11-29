@@ -3417,9 +3417,9 @@ SUITES = {
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
 # See docs/ci-selection.md for the source runs. The rest use one decisecond.
-# Hosted shards reuse policy counts, so policy uses the default weight, not
-# the runtime of executing the selection policy suite a second time.
+# Policy runs once in the hosted baseline; estimate it from the prior suite timings.
 BASELINE_WEIGHTS = {
+    'policy': 562,
     'access_lists': 16,
     'account_signin': 12,
     'agent_control': 16,
