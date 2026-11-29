@@ -85,6 +85,10 @@ BELOW_NORMAL_PRIORITY = 0x00004000  # Windows: staged compiles yield to the runn
 # in slows the wake past the launcher's patience, so it is opt-in.
 # A detached worker records itself within seconds; an accepted action with none after this long has no worker.
 WORKER_START_SECONDS = 120
+# history.jsonl is trimmed to its newest half past this size (about a few thousand entries).
+HISTORY_LIMIT_BYTES = 1024 * 1024
+# The watchdog counts restarts in this window, and status only reports those as recent.
+WATCHDOG_WINDOW_SECONDS = 3600
 FREEZE_DEFAULTS = {'freeze_idle_minutes': 15, 'freeze_trim_memory': False, 'wake_ignore': ['127.0.0.1', '::1'],
                    'wake_poll_seconds': 0.2,
                    # serve: the doorman port the launcher asks before touching a game port
@@ -738,6 +742,12 @@ class Host:
         # running.json: the world should be up (a start finished, or it was seen answering);
         # a stop or a forced stop removes it. The watchdog only restarts such a world.
         self.running_file = self.state_dir / 'running.json'
+        # history.jsonl: every accepted action, how it ended, and the host service's own
+        # decisions (watchdog, idle installs, freezes). operation.json only holds the latest
+        # action and the service runs under pythonw with no console, so on 2026-11-29 Gaia's
+        # 1:40 PM save-and-restart could not be traced to whatever asked for it.
+        self.history_file = self.state_dir / 'history.jsonl'
+        self.via = 'command'  # 'service' in the host service: who asked for an accepted action
         self.watchdog_file = self.state_dir / 'watchdog.json'
         # killed.json: a forced stop that came while an action held the lock. That action
         # must not bring the world back (2026-11-13: regions force-stopped mid-handover
@@ -896,7 +906,16 @@ class Host:
             report['cold'] = cold
         watchdog = self.read_json(self.watchdog_file)
         if watchdog:
+            # watchdog.json keeps its restart list until the next restart, so a crash days ago
+            # read as "restarted it 1 time recently" on the launcher (Gaia, 2026-11-29). Only
+            # restarts inside the watchdog's own window are reported.
+            now = self.platform.now()
+            watchdog['restarts'] = [moment for moment in watchdog.get('restarts', [])
+                                    if type(moment) is int and now - moment < WATCHDOG_WINDOW_SECONDS]
             report['watchdog'] = watchdog
+        history = self.recent_history(10)
+        if history:
+            report['history'] = history
         if world:
             report['world'] = {key: world.get(key) for key in
                                ('ready', 'busy', 'clients', 'map', 'generation', 'revision', 'error')}
@@ -939,6 +958,7 @@ class Host:
             # Nothing was handed to a worker, so nothing would ever release the lock.
             remove_file(self.lock, quiet=True)
             raise
+        self.history({'accepted': action, 'operation': operation, 'via': self.via})
         return {'accepted': True, 'action': action, 'operation': operation}
 
     def before_action_accepted(self, action):
@@ -1237,6 +1257,7 @@ class Host:
         swaps the generation in map_backups back in. A worker still waiting on this
         server (a stuck save-and-stop) sees the port close, fails and frees the lock.
         """
+        self.history({'kill': reason, 'keep_running': bool(keep_running), 'via': self.via})
         state = self.frozen()
         if state and not self.platform.listening(self.config['port']):
             # A frozen world still holds its port. With the port closed the recorded pid
@@ -1557,7 +1578,7 @@ class Host:
         """Start a crashed or hung world from its last completed save. Returns the next wait."""
         now = int(self.platform.now())
         record = self.read_json(self.watchdog_file) or {}
-        recent = [moment for moment in record.get('restarts', []) if type(moment) is int and now - moment < 3600]
+        recent = [moment for moment in record.get('restarts', []) if type(moment) is int and now - moment < WATCHDOG_WINDOW_SECONDS]
         record.update(last_event=kind, last_detail=detail, last_at=now, restarts=recent)
         if len(recent) >= self.config['watchdog_max_restarts']:
             record['gave_up'] = now
@@ -1833,7 +1854,45 @@ class Host:
             self.platform.sleep(wait)
 
     def log(self, values):
-        print(json.dumps(dict(values, time=int(self.platform.now()))), flush=True)
+        entry = dict(values, time=int(self.platform.now()))
+        print(json.dumps(entry), flush=True)
+        self.history(entry)
+
+    def history(self, entry):
+        """Append one JSON line to history.jsonl, keeping the newest half once it passes
+        HISTORY_LIMIT_BYTES. Best effort: a full disk or a reader holding the file never
+        stops an action."""
+        try:
+            self.state_dir.mkdir(parents=True, exist_ok=True)
+            entry = dict(entry)
+            entry.setdefault('time', int(self.platform.now()))
+            with open(self.history_file, 'a', encoding='utf-8') as handle:
+                handle.write(json.dumps(entry, sort_keys=True) + '\n')
+            if self.history_file.stat().st_size > HISTORY_LIMIT_BYTES:
+                data = self.history_file.read_bytes()
+                keep = data[-(HISTORY_LIMIT_BYTES // 2):]
+                keep = keep[keep.find(b'\n') + 1:]
+                temporary = self.history_file.with_name('history.%d.tmp' % os.getpid())
+                temporary.write_bytes(keep)
+                replace_file(temporary, self.history_file)
+        except (OSError, TypeError, ValueError):
+            pass
+
+    def recent_history(self, count=20):
+        """The newest history entries, oldest first."""
+        try:
+            lines = self.history_file.read_text(encoding='utf-8').splitlines()[-count:]
+        except OSError:
+            return []
+        entries = []
+        for line in lines:
+            try:
+                value = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(value, dict):
+                entries.append(value)
+        return entries
 
     # -- worker ------------------------------------------------------------
     def work(self, action, operation):
@@ -1862,6 +1921,7 @@ class Host:
                 self.end_after_forced_stop()
                 raise RuntimeError('the world it started was stopped again')
             self.record(phase='done', error=None)
+            self.history({'finished': action, 'operation': operation, 'phase': 'done'})
             self.action_succeeded(action)
         except Exception as error:  # the state file is the only place a detached worker can report
             try:
@@ -1871,8 +1931,12 @@ class Host:
                     # is what a person did, not the refused connection that followed it.
                     self.record(phase='killed', reason=reason,
                                 error='%s during %s: %s' % (reason, action, str(error)[:300]))
+                    self.history({'finished': action, 'operation': operation, 'phase': 'killed',
+                                  'error': str(error)[:300]})
                 else:
                     self.record(phase='failed', error=str(error)[:500])
+                    self.history({'finished': action, 'operation': operation, 'phase': 'failed',
+                                  'error': str(error)[:300]})
                     self.action_failed(action)
             except OSError as failure:  # the report could not be written; the lock is released all the same
                 self.log({'worker_report_failed': str(failure)[:300], 'action': action, 'error': str(error)[:300]})
@@ -2309,6 +2373,8 @@ def main(argv=None):
         return 0
     if args.action == 'serve':
         from doorman import Doorman
+        for each in hosts:
+            each.via = 'service'
         start_pager_first(hosts)
         try:
             Doorman(hosts, host.platform, supervisors=supervisors, groups=watches).run()
