@@ -164,6 +164,7 @@ var/created_lighting_corners_and_overlays = FALSE
 /proc/apply_time_of_day_effects(target)
 	sun_shadows_phase(target)
 	antarctic_meteorite_step() // antarctic_meteorites.dm
+	polar_stations_step() // antarctic_polar_station.dm
 	if (target == "Night" && map && map.ID == MAP_NOMADS_WASTELAND_2)
 		var/obj/map_metadata/nomads/wasteland/two/map2 = map
 		map2.zombies(TRUE)

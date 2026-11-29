@@ -51,7 +51,7 @@ var/global/list/find_not_animals = list(
 		if (S.stat == DEAD || is_type_in_list(S, find_not_animals))
 			return null
 		return "agriculture"
-	if (istype(A, /obj/item/meteorite)) // antarctic_meteorites.dm
+	if (istype(A, /obj/item/meteorite) || istype(A, /obj/item/ice_core)) // antarctic_meteorites.dm, antarctic_polar_station.dm
 		return "natural_science"
 	if (istype(A, /obj/structure/wild/rock) || istype(A, /obj/item/stack/ore))
 		return istype(A, /obj/item/stack/ore/charcoal) ? null : "natural_science"
@@ -127,6 +127,8 @@ var/global/list/find_not_animals = list(
 		return found
 	if (find_sky_visible(H))
 		found += list(list(find_sky_kind(), "mathematics", FIND_SKY))
+	if (aurora_visible(H)) // antarctic_polar_station.dm
+		found += list(list("sky:aurora:[lowertext("[season]")]", "natural_science", "the aurora"))
 	var/list/W = find_weather(H)
 	if (W)
 		found += list(list(W[1], "natural_science", W[2]))
