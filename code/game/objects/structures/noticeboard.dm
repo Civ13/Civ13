@@ -68,6 +68,11 @@
 	update_icon()
 	GLOB.nanomanager.update_uis(src)
 
+/obj/structure/noticeboard/proc/noticeboard_toggle_glass(mob/user)
+	board_glass_closed = !board_glass_closed
+	add_fingerprint(user)
+	noticeboard_refresh()
+
 /obj/structure/noticeboard/update_icon()
 	..()
 	icon_state = "nboard0[min(NOTICEBOARD_MAX_POSTS, noticeboard_post_count())]"
@@ -125,9 +130,7 @@
 		if (!board_lock.matching_key(W))
 			to_chat(H, SPAN_WARNING("That key does not fit the noticeboard."))
 			return
-		board_glass_closed = !board_glass_closed
-		add_fingerprint(H)
-		noticeboard_refresh()
+		noticeboard_toggle_glass(H)
 		to_chat(H, SPAN_NOTICE(board_glass_closed ? "You lock the glass cover." : "You unlock and open the glass cover."))
 		return
 	if (noticeboard_blocks_changes())
@@ -238,9 +241,7 @@
 	user.set_using_object(src)
 	if (href_list["cover"])
 		if (noticeboard_can_handle(user) && board_glass && !board_lock)
-			board_glass_closed = !board_glass_closed
-			add_fingerprint(user)
-			noticeboard_refresh()
+			noticeboard_toggle_glass(user)
 		return
 	if (href_list["remove"])
 		// A stale panel is not permission to take a notice through closed glass.
