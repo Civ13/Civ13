@@ -88,6 +88,10 @@ Select **Engine fuel - 9:1 blend** with 9 gasoline and 1 purified ethanol to pro
 
 Strip bark from a willow tree with a knife and steep one strip in an open container holding at least 10 units of water; the strip adds 10 units of salicin. Mix 2 salicin with 1 sulphuric acid to get 2 salicylic acid, then mix 2 salicylic acid with 1 ethanol to get 2 aspirin. Both steps happen on their own in any beaker. See the [Guide to Medical](Guide_to_Medical.md) for finding willows and chewing the bark.
 
+## Antibiotics
+
+**Penicillin** (10 enzyme + 1 acetone makes 5) mixes in any beaker, and a powered reaction vessel can also run it as a recipe to brew it in bulk. **Prontosil (sulfa)** is a heated bench recipe: select it with 1 benzene, 1 sulphuric acid and 1 ammonia while the laboratory burner heats the bench beaker to get 2 prontosil, or run it in a reaction vessel. It does not form in a loose beaker. See the [Guide to Medical](Guide_to_Medical.md#wound-infections) for what each one treats.
+
 ## Additional chemical reactions
 
 This table does not list every bench recipe. Use the workflows above and the recipe menu for selected reactions. **Ctrl-F** searches this page.
