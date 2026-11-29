@@ -19,6 +19,8 @@ Two light planes on a runway, nose to the east.
 | Twin-engine plane | 64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Airliner | 90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Rocketry | Built at the hangar |
+| ILS localizer | 10 electronics | Powered Flight | Industrial 126 |
+| ILS glide slope antenna | 8 electronics | Powered Flight | Industrial 126 |
 | Aircraft bomb casing | 8 steel | Powered Flight | Industrial 126 |
 | Airframe section | 4 steel | Powered Flight | Industrial 126 |
 | Airframe controls | 12 steel | Powered Flight | Industrial 126 |
@@ -141,6 +143,27 @@ Descend until the plane skims just above the ground, then fly at **second gear o
 - **Over water, trenches or obstacles:** the plane warns you and keeps flying so you can go round again.
 
 Where you cannot land, **Descend twice within 5 seconds** to force a crash landing. The plane comes down on the nearest clear ground with its engine off and its landing gear broken, and the crew are bruised. With no clear ground within reach the airframe breaks up and everyone aboard falls.
+
+
+## Instrument landing (ILS)
+
+An instrument landing system guides a plane down to a runway by radio, so you can line up and descend on instruments instead of by eye.
+
+**On the ground**, build two stations from electronics (next to the radios in the electronics crafting list) and wire each to a powered cable, like a radio. A station is dark until it has power.
+
+- **ILS localizer:** stand it on the runway's centreline just beyond the far end, facing back down the runway toward where planes come in (**Rotate** turns it). It beams the centreline up to 60 tiles out, in a cone that widens with distance. Pilots know it by the runway number of its landing direction: a localizer that faces north serves planes landing heading south, **ILS 18** (north is 36, east 09, west 27). **Name approach** adds up to three letters, such as L and R for two parallel runways.
+- **ILS glide slope antenna:** stand it beside the runway where planes should touch down, within 5 tiles of the centreline. It adds a glide path that rises one height level for every 2 tiles out from the touchdown point, up to 40 tiles. Without it the localizer gives the course only.
+
+**In the cockpit**, use **Tune ILS** on the control column or click the ILS dial on the HUD, under the height button, and pick an approach in range. The dial works like a real cross-pointer: fly toward the needles. The upright needle is the centreline and the flat one is the glide path. The text under it reads, for example, **ILS 18 - DIST 14** and **LEFT 3 - DOWN 2**: steer 3 tiles left and come down 2 levels. Striped flags show a part of the signal you are not receiving, and **TURN TO RUNWAY** means you are not pointing in the landing direction. A chime and a message mark the **outer marker** 20 tiles from touchdown and the **middle marker** at 6.
+
+**Approach mode** lets the autopilot fly the approach. Choose it from the same menu while in the beam:
+
+1. Turn to point in the landing direction. The autopilot captures the localizer and lamps **AUTO APPROACH**.
+2. It eases the plane sideways back onto the centreline and, once the glide path comes down to you, follows it down. Above the glide path it descends to meet it; below it, it holds height until the path reaches you.
+3. Slow to **second gear** on the way in. The autopilot warns you if you are still too fast.
+4. Three tiles from touchdown it hands the plane back just above the runway. Press **Descend** to land, or **Climb** to go around.
+
+Climb, Descend, turning away from the runway or losing the signal disconnects approach mode. Helicopters can read the dial but have no approach mode.
 
 ## Arming the plane
 
