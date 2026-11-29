@@ -156,10 +156,22 @@ Built first (phase 4a, proposed numbers open to Val's tuning):
   reads their body temperature and names a fever or chill. The matrix gives
   the readings for fever in infected wounds and flu.
 
+Then (phase 4b):
+
+- Pulse check: the doctor's handbook feels a living patient's pulse and says
+  what a slow, fast, racing, thready or absent pulse points to
+  (`handbook_pulse_line()`). Feeling a pulse is ancient, so it is not gated.
+- IV saline rehydrates: saline glucose in the blood gives 10 water a unit, so
+  a drip keeps up a patient who cannot drink. Drinking it still gives 15 a
+  unit in all (10 from the stomach and 5 from the half dose that reaches the
+  blood).
+- Anaesthesia already works: an unconscious or sleeping patient feels no
+  surgery pain (`custom_pain()` skips them), soporific and chloral hydrate
+  put a patient under, strong painkillers block it, and Anesthetic Surgery
+  makes each surgery step 15% more likely to succeed. No change needed.
+
 Still to build:
 
-- Anesthesia (Anesthetic Surgery): no pain shock during surgery.
-- A pulse check in the handbook.
 - Lab confirmation widened: stool and stomach samples, so swallowed poison
   and worms can be confirmed too.
 - Better fluid support: IV saline as standard dehydration care.

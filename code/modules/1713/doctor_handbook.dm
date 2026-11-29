@@ -61,6 +61,8 @@
 		user.show_message("Consulting [src], you've concluded that [victim] [victim.stat == DEAD ? SPAN_RED("<b>is dead.</b>") : SPAN_GREEN("<b>is alive.</b>")] [G.He] has:")
 
 		user.show_message("<span class='notice'>* [H.b_type] blood type.</span>")
+		if (H.stat != DEAD)
+			user.show_message("<span class='notice'>* [handbook_pulse_line(H)]</span>") // bedside exam (clean_surgery.dm)
 		var/is_bad = FALSE	// I hate myself
 		if (severity_blood_loss)
 			is_bad = TRUE

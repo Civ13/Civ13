@@ -217,6 +217,17 @@ var/medicine_runtime_error = FALSE
 	medicine_check(findtext(body_temperature_reading(patient), "a high fever"), "the thermometer names a high fever")
 	patient.bodytemperature = T0C + 37
 	medicine_check(findtext(body_temperature_reading(patient), "normal"), "the thermometer reads a normal temperature")
+	medicine_check(findtext(handbook_pulse_line(patient), "Pulse"), "the handbook reads a living patient's pulse ([handbook_pulse_line(patient)])")
+	var/old_water = patient.water
+	patient.water = 0
+	var/datum/reagent/saline_glucose/S = new
+	S.affect_blood(patient, 0, 1)
+	medicine_check(patient.water == 10, "a unit of saline in the blood gives 10 water ([patient.water])")
+	patient.water = 0
+	S.affect_ingest(patient, 0, 1)
+	medicine_check(patient.water == 15, "a drunk unit of saline still gives 15 water ([patient.water])")
+	patient.water = old_water
+	qdel(S)
 	map.ordinal_age = 0
 	A.location = old_location
 	qdel(patient)

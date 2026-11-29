@@ -245,6 +245,22 @@ class Phase4a(unittest.TestCase):
         self.assertNotIn("/obj/item/weapon/thermometer/attack(", read("code/modules/1713/mercury_crafts.dm"))
 
 
+class Phase4b(unittest.TestCase):
+    def test_handbook_feels_the_pulse(self):
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn("handbook_pulse_line(H)", attack)
+        pulse = block(CLEAN, "/proc/handbook_pulse_line(")
+        for state in ("PULSE_NONE", "PULSE_SLOW", "PULSE_FAST", "PULSE_2FAST", "PULSE_THREADY"):
+            self.assertIn(state, pulse)
+
+    def test_drip_rehydrates_and_drinking_is_unchanged(self):
+        saline = MEDICINE[MEDICINE.index("/datum/reagent/saline_glucose/affect_blood("):]
+        blood = saline[:saline.index("/datum/reagent/saline_glucose/affect_ingest(")]
+        ingest = saline[saline.index("/datum/reagent/saline_glucose/affect_ingest("):saline.index("/datum/reagent/prontosil")]
+        self.assertIn("M.water + removed * 10", blood)
+        self.assertIn("M.water + removed * 10", ingest)  # plus half a dose via ..() = 15
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
