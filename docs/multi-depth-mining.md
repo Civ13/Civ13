@@ -69,6 +69,7 @@ mine has, how big they are and which depths they count as.
 | --- | --- | --- | --- | --- | --- |
 | Pit mine | Open surface ground of any land, outside buildings and roads | 2 | 1 to 2 | 64 x 64 | Short; Stone Age tools and timber |
 | Deep shaft | The land's lowest level only: its deepest underground level, or the surface of a land with none (the Americas) | 4 | the next four below that level | 96 x 96 | Long; a shaft head with a winding cage |
+| Drift mine | Inside another mine only: dug sideways through the bedrock rim of one of its floors | 1 | the same depth as that floor | 128 x 128 | Medium; timber for the frame |
 
 - **A pit mine** is the cheap, early flavor: it lets a group work
   its own ore near home without crowding the land's shared cave, and it
@@ -79,10 +80,16 @@ mine has, how big they are and which depths they count as.
   on the fourth underground level and its floors are depths 5 to 8. On the
   Americas, whose lowest level is the surface, it gives depths 1 to 4. It can
   never be dug where the land still has a level of its own below.
-- No flavor is dug sideways into a mountain. Players can mine the mountain
+- **A drift mine** opens a side gallery from inside another mine (Val,
+  2026-11-29): a mine floor's bedrock rim cannot be mined, so a drift dug
+  through it leads to a new mine world at the same depth, with its own ore.
+  Its mouth stands in rock nothing can remove. At most two drifts per floor,
+  and a drift's own floor may take drifts too (the spacing rule below still
+  applies). Its way back leads to the mine it was dug from.
+- No flavor is dug sideways into a land's mountain. Players can mine the mountain
   around an adit away, which would leave its mouth standing in open ground
-  with a mine "inside" rock that is no longer there. Every entrance goes
-  straight down, so nothing on the land can uncover what it leads to. Seam
+  with a mine "inside" rock that is no longer there. Entrances on a land
+  go straight down, so nothing on the land can uncover what it leads to. Seam
   ground on the Americas takes a pit mine like any other open ground.
 - More flavors (a flooded mine that needs pumping, a salt mine, a quarry) are
   later work; each is a row in this table and a mine-world profile.
@@ -116,8 +123,9 @@ expedition slots, not in any game world:
 | Field | Meaning |
 | --- | --- |
 | `id` | Issued from a counter, never reused (`mine-12`). Never derived from a name, a z or a coordinate. |
-| `origin` | Region id of the land the mine head stands in. |
-| `flavor` | `pit` or `deep`: fixes floors, floor size and depths. |
+| `origin` | Region id of the land the mine head stands in; for a drift, the land its parent mine hangs from. |
+| `parent` | For a drift, the mine id it was dug from (its head is a tile in that mine); empty otherwise. |
+| `flavor` | `pit`, `deep` or `drift`: fixes floors, floor size and depths. |
 | `head` | The mine head's tile on the origin land: x, y and its logical depth. |
 | `top_depth` | True depth of the mine's first floor (from the flavor table). |
 | `seed`, `generator` | Formation seed and generator version, fixed when issued. |
@@ -244,7 +252,7 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 | --- | --- | --- |
 | 1. Shared pool | Slot `content` field and content id, `wanted` naming the content, mine records and counter, `mine-status`, park and restore by mine id, launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | Host tests beside `tests/gaia_host/test_expedition_slots.py`: issue, never reuse, park, restore, grow, missing-record refusal, land slots unchanged. Launcher tests. |
 | 2. Mine world | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor, depth 5 to 8 ore factors, origin continent and era rates. | Native probe: floors form from the seed, ore follows the true depth and origin rates, save and reload round trip, a cold start from save. Measured memory and start time of an idle mine world on the pinned BYOND. |
-| 3. Entrances and trips | Pit and deep-shaft digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return. | Two-world native fixture: down and up with gear and a loaded cart, cold wake, death in the mine, reconnect inside, destroyed head, refused spacing and cooldown. |
+| 3. Entrances and trips | Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return. | Two-world native fixture: down and up with gear and a loaded cart, cold wake, death in the mine, reconnect inside, destroyed head, refused spacing and cooldown. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
 Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
@@ -253,7 +261,7 @@ Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
 
 Recommended answers are in bold; the plan above assumes them.
 
-- The flavors: **pit mine and deep shaft as in the table**, or different
+- The flavors: **pit mine, deep shaft and drift as in the table**, or different
   floor counts and sizes.
 - Whether pit mines need any era or tool beyond a shovel and timber: **no**.
 - An idle mine: **parked and kept forever**, or archived after some months.
