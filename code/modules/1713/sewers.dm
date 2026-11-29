@@ -830,6 +830,8 @@ var/global/list/sewer_pump_fuel_rates = list(
 	. = ..()
 	if (. && is_plumbed() && sewers_apply() && get_dist(src, user) <= 2 && !drains_away())
 		to_chat(user, SPAN_WARNING("No drain runs from it. Lay a drain from it to a river, a lake or a cesspit."))
+	if (.)
+		latrine_examine(user)
 
 // ---- digging ---------------------------------------------------------------
 
