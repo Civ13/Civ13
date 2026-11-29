@@ -351,6 +351,13 @@ public static class LocalHosting {
     // Port and TransferPort are the region's game and travel agent ports from the group config (0 when absent).
     public sealed record GroupRegion(string Id, string Name, bool Mainland, int Port = 0, int TransferPort = 0);
 
+    // host.json's own server is one of the group's regions when a region listens on its port (on the earth
+    // group that is the Gateway's 1714). Its single-server entry is then a leftover copy of that region's
+    // row pointing at an older config, so the launcher neither reads its status nor offers its start, stop
+    // or update: every region has its own row on the board (2026-11-29).
+    public static bool ServerIsRegion(HostProfile profile, IReadOnlyList<GroupRegion> regions) =>
+        profile.Control?.Group != null && regions.Any(region => region.Port > 0 && region.Port == profile.Port);
+
     // The regions of the group config (control.group), in its order, for choosing which ones to update.
     // The mainland is the config's "mainland", or the first region, as shard_group.py decides it.
     public static IReadOnlyList<GroupRegion> GroupRegions(HostGroup group) {

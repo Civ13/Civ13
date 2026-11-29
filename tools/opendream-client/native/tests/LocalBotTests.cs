@@ -36,6 +36,7 @@ static class LocalBotTests {
         Require(check is { Ok: true, HasUpdate: true, CanUpdate: true, Behind: 3 } && check.Describe() == "Update available: 3 new commits (1111111 -> 2222222).", "bot update: " + check.Describe());
         check = UpdateCheck.Parse("bot", 0, "{\"ok\":true,\"component\":\"bot\",\"current\":\"1111111aaaa\",\"available\":\"2222222bbbb\",\"behind\":1,\"can_update\":false,\"reason\":\"local edits retained (update needs a clean checkout): M composer.lock\"}");
         Require(check is { HasUpdate: true, CanUpdate: false } && check.Describe().EndsWith("Local edits retained (update needs a clean checkout): M composer.lock."), "blocked bot update: " + check.Describe());
+        Require(check.Announce(group: true) == "Civilizationbot: " + check.Describe(), "bot line: " + check.Announce(true));
         check = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"abcdef0123\", \"available\": \"abcdef0123\", \"behind\": 0, \"can_update\": false, \"reason\": \"up to date\"}");
         Require(check is { Ok: true, HasUpdate: false } && check.Describe() == "Up to date (abcdef0).", "server up to date: " + check.Describe());
         check = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"abcdef0123\", \"available\": \"9876543210\", \"behind\": 1, \"can_update\": false, \"reason\": \"stop the server before updating\"}");
@@ -46,6 +47,15 @@ static class LocalBotTests {
             "a busy group counted as only running");
         Require(!UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"a\", \"available\": \"a\", \"behind\": 0, \"can_update\": false, \"reason\": \"up to date\"}").OnlyNeedsStop,
             "an up-to-date server offered a deploy");
+        // A group joins its regions' reasons; when every one is a running world a deploy still runs.
+        var joined = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"57fbe25aaaa\", \"available\": \"26bec18bbbb\", \"behind\": 355, \"can_update\": false, \"reason\": \"stop the region before updating; stop the server before updating\"}");
+        Require(joined.OnlyNeedsStop, "running regions' joined reasons held back the deploy");
+        // The group's log line never tells the operator to stop "the server" (host.json's port is the Gateway's).
+        Require(joined.Announce(group: true) == "Regions: Update available: 355 new commits (57fbe25 -> 26bec18). Use Save, update and restart on the Updates or Host server tab.",
+            "group update line: " + joined.Announce(true));
+        Require(check.Announce(group: false) == "Server: Update available: 1 new commit (abcdef0 -> 9876543). Stop the server before updating.", "single server line: " + check.Announce(false));
+        var busyGroup = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"a\", \"available\": \"b\", \"behind\": 2, \"can_update\": false, \"reason\": \"another action is still running\"}");
+        Require(busyGroup.Announce(true) == "Regions: Update available: 2 new commits (a -> b). Another action is still running.", "busy group line: " + busyGroup.Announce(true));
         check = UpdateCheck.Parse("server", 0, "{\"ok\": true, \"component\": \"server\", \"current\": \"a\", \"available\": \"b\", \"behind\": 2, \"can_update\": true, \"reason\": null}");
         Require(check is { HasUpdate: true, CanUpdate: true, Reason: null }, "server null reason");
         check = UpdateCheck.Parse("server", 1, "{\"ok\": false, \"component\": \"server\", \"error\": \"git fetch failed\"}");

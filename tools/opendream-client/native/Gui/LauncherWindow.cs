@@ -374,11 +374,16 @@ internal sealed partial class LauncherWindow : Form {
             hostScriptCancel.Click += (_, _) => CancelGroupScript();
             all.Controls.Add(hostScriptCancel);
         }
-        var server = Row(group != null ? "This server" : "Server");
-        hostStart = new Button { Text = "Start server", AutoSize = true, Enabled = false, Margin = new Padding(0, 3, 6, 3) };
-        hostStart.Click += async (_, _) => await StartHosting();
-        server.Controls.Add(hostStart);
-        if (profile.Control != null) {
+        // When host.json's server is one of the regions, the region rows already act on it: offering it again here
+        // (start, stop, update on its old single-server config) would only take that region down, so the row keeps the checks.
+        var ownRow = group == null || !controlInGroup;
+        var server = Row(group == null ? "Server" : ownRow ? "This server" : "This host");
+        if (ownRow) {
+            hostStart = new Button { Text = "Start server", AutoSize = true, Enabled = false, Margin = new Padding(0, 3, 6, 3) };
+            hostStart.Click += async (_, _) => await StartHosting();
+            server.Controls.Add(hostStart);
+        }
+        if (profile.Control != null && ownRow) {
             var daily = new[] { ("Save and stop", "stop"), ("Restart", "restart"), ("Update", "update") };
             var forceful = new[] { ("Update and restart without saving…", "update-unsaved"), ("Force stop", "kill"), ("Force restart", "force-restart"),
                 ("Clear lock files", "unlock"), ("Force clear lock files", "force-unlock") };
@@ -396,6 +401,9 @@ internal sealed partial class LauncherWindow : Form {
                 return Task.CompletedTask;
             }, null));
             server.Controls.Add(MoreButton([.. menu]));
+        }
+        if (profile.Control != null) {
+            // Group actions poll faster too (ApplyHostGates), so the timer does not depend on the server's own buttons.
             hostPoll = new System.Windows.Forms.Timer { Interval = 5000 };
             hostPoll.Tick += async (_, _) => await RefreshHostState();
         }
@@ -421,7 +429,8 @@ internal sealed partial class LauncherWindow : Form {
             "World: " + profile.World + " on port " + profile.Port + " (listed publicly on the BYOND hub)",
         };
         if (profile.Control is { } control) lines.Add("Control: save-safe start, stop, restart and update through " + Path.GetFileName(control.Script));
-        if (profile.Control?.Group is { } group) lines.Add("Region group: " + group.Config + " (every region, deploy and the host service)");
+        if (profile.Control?.Group is { } group) lines.Add("Region group: " + group.Config + " (every region, deploy and the host service). " +
+            "If the world above is one of its regions, it is shown and run as that region.");
         else lines.Add("Update before start: " + (profile.Update is { } update ? $"fast-forward to origin/{update.Branch} and rebuild" : "off"));
         lines.Add("Civilizationbot: " + (profile.Bot != null ? "started with the server if it is not running; see the Civilizationbot tab" : "not configured"));
         if (profile.MobileUrl is { } mobile) lines.Add("Mobile LAN: " + mobile + " (paired certificate required; companion must be started separately)");
@@ -476,7 +485,7 @@ internal sealed partial class LauncherWindow : Form {
             picker.SelectedIndex = Math.Max(0, index);
             mainlandRegion = regions.FirstOrDefault(region => region.Mainland)?.Id;
             // host.json's own server is normally one of the regions; if not, the board lists it too.
-            controlInGroup = host is not { } profile || regions.Any(region => region.Port == profile.Port);
+            controlInGroup = host is not { } profile || LocalHosting.ServerIsRegion(profile, regions);
         }
         string Chosen() => regions[Math.Max(0, picker.SelectedIndex)].Id;
         Fill(null);
@@ -875,7 +884,12 @@ internal sealed partial class LauncherWindow : Form {
     private async Task ReadHostState(HostProfile profile) {
         if (profile.Control is { } control) {
             ControlAnswer answer;
-            try {
+            // host.json's server is one of the regions: the group status below answers for it, and its own
+            // older config would only report a stale server (LocalHosting.ServerIsRegion).
+            if (control.Group != null && controlInGroup) {
+                answer = new ControlAnswer(true, "", false);
+                serverStatusOutput = "";
+            } else try {
                 var (exit, output) = await Task.Run(() => LocalHosting.RunCaptured(LocalHosting.ControlStep(control, "status")));
                 answer = LocalHosting.ParseControl("status", exit, output);
                 serverStatusOutput = answer.Ok ? output : "";
@@ -896,7 +910,7 @@ internal sealed partial class LauncherWindow : Form {
                     group = new ControlAnswer(false, "Group status unavailable: " + e.Message, false);
                     groupStatusOutput = "";
                 }
-                text += Environment.NewLine + group.Message;
+                text = text.Length == 0 ? group.Message : text + Environment.NewLine + group.Message;
                 // A failed read keeps the last answer, so a busy region is not unlocked by a hiccup.
                 if (group.Ok) busyRegions = HostBoard.BusyRegions(groupStatusOutput);
                 // The group config can change while the launcher is open (a new mainland), so the
