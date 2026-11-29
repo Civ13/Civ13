@@ -1032,9 +1032,9 @@ Stop and unhitch the individual vehicle before turning it toward the optional ea
 Where one land carries on into the next (see [Walking to a neighbouring land](Guide_to_Travel.md#walking-to-a-neighbouring-land)), a railway can carry on too, and a whole train can drive across with everyone and everything aboard.
 
 1. Lay **straight** track right up to the edge of the map, on the stretch of edge that leads into the other land.
-2. Someone in the other land lays straight track up to its own edge, close to where a walker from your side would come out (within about two dozen tiles). That line must run straight in from the edge for at least one tile more than your whole train is long.
+2. Someone in the other land lays track up to its own edge, close to where a walker from your side would come out (within about two dozen tiles). The rail at the edge must point straight inland, and from there the line needs at least one connected rail tile for each section of your train. It can bend, follow a wide curve or run through a switch (the way the switch is set), as long as nothing stands on the track or the tiles beside it.
 3. Drive the train **forward**, front car first, to the end of your line. It stops at the edge, and the driver is asked whether to drive on.
-4. Choose **Drive on**. Everyone aboard is held still while the train leaves, and it comes out on the other land's line: its last car just inside the edge, facing inland and standing still, with each rider back where they stood.
+4. Choose **Drive on**. Everyone aboard is held still while the train leaves, and it comes out on the other land's line: its last car just inside the edge, each car following the track and standing still, with each rider back where they stood.
 
 If no line meets yours on the far side, or it is too short, the driver is told before anything leaves. Everyone aboard goes, or nobody does: a train that cannot leave stays where it stood, with everyone still on it.
 
