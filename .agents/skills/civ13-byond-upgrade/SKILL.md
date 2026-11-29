@@ -1,6 +1,6 @@
 ---
 name: civ13-byond-upgrade
-description: Upgrade Civ13's pinned BYOND version end to end - copied-save rehearsal, source re-pin, toolchain cache release, Kestrel DLL, the Windows earth group and the TDM box, verification and rollback. Use when moving tools/byond/version.json to a new BYOND build or cutting live servers over to one.
+description: Upgrade Civ13's pinned BYOND version end to end - copied-save rehearsal, source re-pin, toolchain cache release, Kestrel DLL, the Windows earth group and the TDM box, verification and rollback. Use when moving tools/byond/version.json to a new BYOND build, rebuilding the Kestrel path-score DLL for that build, or cutting live servers over to one.
 ---
 
 # BYOND version upgrade
@@ -16,20 +16,30 @@ user's own go-ahead in the thread first; follow `civ13-server-ops`. Host
 paths, user names and service names live in project memory and the private
 server-config repository, not in this file.
 
+## 0. Prepare Kestrel for the target build, if in scope
+
+Read [the Kestrel build and handoff checklist](references/kestrel.md) before
+reusing or rebuilding a DLL. Civ13 has the integration, not the private
+native source. Building the candidate, running a native probe, distributing
+the binary and deploying it are separate steps. For a Kestrel-only task, stop
+at the requested step; do not advance Civ13's BYOND pin or touch a live host.
+
 ## 1. Rehearse on a copy of Gaia's save (before re-pinning)
 
 Never use the live region root. Use a separate rehearsal directory with its
 own ports and data, a copy of Gaia's latest save, and NEW installed side by
 side (absolute compiler and daemon paths, no PATH change, no install over OLD).
 
-1. Check a Kestrel path-score DLL exists for NEW
+1. Check a reviewed Kestrel path-score DLL exists for NEW
    (`kestrel_gaia_pathscore_<major>_<build>.dll`, identity
    `kestrel-gaia-pathscore-v1;<NEW>;windows-x86;ordered3`). Without one, Gaia
    runs ordinary DM; decide with the user whether that is acceptable.
 2. Build in a fresh staging directory (the stage cache does not key on the
    compiler) and check both the DreamMaker and DreamDaemon banners say NEW.
-3. Load, save, reload: no bad refs or restore errors in world.log.
-4. Turn Kestrel on: shadow mismatches 0, native path scores counted.
+3. With Kestrel off, load, save and reload: no bad refs or restore errors in
+   world.log.
+4. Repeat with the verified DLL and explicit opt-in: shadow checks and native
+   executions must be nonzero, with zero mismatches.
 5. Travel a character Gaia to Rail Yard (or another peer region) and back.
 6. Repeat the load several times (8 were run for 1689) and record every
    failure; known Windows flakes are "file is in use" on the scratch savefile
