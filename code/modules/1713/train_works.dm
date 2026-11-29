@@ -19,8 +19,8 @@
 /obj/structure/rail_works
 	name = "rail works"
 	desc = "An erecting shop for whole trains. Build it facing the track with one tile between it and the rails. Feed it iron, steel, wood, glass and cloth, then use a train sheet on it: it builds the train on the track in front of it, front car first, and couples it up."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "workbench"
+	icon = 'icons/obj/vehicle_presses.dmi' // tests/sprites/create_vehicle_presses.py
+	icon_state = "rail_works"
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
@@ -35,6 +35,8 @@
 /obj/structure/rail_works/after_load()
 	..()
 	busy = FALSE
+	icon = initial(icon)
+	icon_state = initial(icon_state)
 
 // The rail tile the train's front car is built on.
 /obj/structure/rail_works/proc/centre()
@@ -207,8 +209,10 @@
 		qdel(D)
 		return null
 	busy = TRUE
+	icon_state = "rail_works_on"
 	H.visible_message("[H] sets the rail works to building \the [D.name]...", "You set the works to building the [D.name]...")
 	var/completed = do_after(H, trade_time(H, 60 + 20 * D.cars.len, "mechanic"), src)
+	icon_state = initial(icon_state)
 	if (QDELETED(src))
 		qdel(D)
 		return null

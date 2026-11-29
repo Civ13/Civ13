@@ -7,7 +7,7 @@
 /obj/structure/car_workshop/shipyard
 	name = "shipyard office"
 	desc = "The drawing office and slipway press of a naval shipyard. Feed it steel, glass and cable. It lays an aircraft carrier down on the open deep sea to the north-east of this spot, with a level below for the hangar deck and open sky above for the island."
-	icon_state = "workbench"
+	icon_state = "shipyard"
 
 // The ships this office lays down. Each heading is its own entry so the
 // wheel can be picked from the same menu as the ship.

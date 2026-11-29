@@ -2,8 +2,8 @@
 /obj/structure/car_workshop
 	name = "automobile workshop"
 	desc = "An electric metalworking and assembly press. Feed steel, glass, cloth, cable and four unattached wheels. It builds a car in the clear square northeast of the press. Finished cars need fuel."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "workbench"
+	icon = 'icons/obj/vehicle_presses.dmi' // tests/sprites/create_vehicle_presses.py
+	icon_state = "car_workshop" // every press also has a working loop, "[icon_state]_on"
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
@@ -39,6 +39,9 @@ var/global/list/car_workshop_prototypes = list()
 	busy = FALSE
 	powerneeded = 0
 	powersource = null
+	// A press saved before it had its own art comes back with it.
+	icon = initial(icon)
+	icon_state = initial(icon_state)
 	update_project_frames()
 
 /obj/structure/car_workshop/proc/models()
@@ -269,7 +272,9 @@ var/global/list/car_workshop_prototypes = list()
 	return
 
 /obj/structure/car_workshop/proc/wait_for_assembly(mob/living/human/H)
-	return do_after(H, trade_time(H, assembly_time, "mechanic"), src)
+	icon_state = "[initial(icon_state)]_on"
+	. = do_after(H, trade_time(H, assembly_time, "mechanic"), src)
+	icon_state = initial(icon_state)
 
 /obj/structure/car_workshop/proc/assemble_for(mob/living/human/H, choice)
 	if (busy || !Adjacent(H) || !allowed(H))

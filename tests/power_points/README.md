@@ -17,8 +17,8 @@ every fed machine. A vehicle press (the submarine pen stands in for
 all of them) draws only while it works: idle it joins nothing; at a draw it
 joins the laid cable beside it without being dragged on, finds it again after
 a load, is refused with no cable or point in reach, draws through a power
-point in reach, and keeps a cable that was dragged onto it. The pen's own
-sprite states are checked too.
+point in reach, and keeps a cable that was dragged onto it. Every vehicle
+press type is checked for its own idle and working sprite states.
 
 Not covered: a connected client using a wrench or coil, real movement events
 (the fixture places lamps directly and calls `power_point_moved`), and closed
