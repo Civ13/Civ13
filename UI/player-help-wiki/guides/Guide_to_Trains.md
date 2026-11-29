@@ -334,6 +334,8 @@ An **automatic coupler** is a steel knuckle that takes the place of the hook and
 
 Examine the locomotive to see its notch, reverser, speed, a steam locomotive's pressure and water, and whether the train is too heavy for it.
 
+A moving train slides smoothly along the line with everyone and everything aboard. On straight track you can walk up and down a car while it moves and stay with it.
+
 ### Speed, load and stopping
 
 - A steam locomotive at full throttle is faster than a carriage or any tank, about as fast as a running person. The armored locomotive is a little slower.
