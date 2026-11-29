@@ -2,8 +2,9 @@
 
 This is the Gaia preparation for [#6230](https://github.com/Civ13/Civ13/issues/6230).
 It is not approval to perform the upgrade, change other instances, or replace
-BYOND globally. Keep the exact Civ13 compiler pin on 516.1688 until the separate
-repin and acceptance are complete.
+BYOND globally. The source repin is merged ([#7747](https://github.com/Civ13/Civ13/pull/7747)):
+master compiles only with 516.1689, so a 516.1688 rollback needs a build from
+before that merge. Keep that build with the pre-upgrade save as the rollback pair.
 
 ## Prepare without touching the live instance
 
