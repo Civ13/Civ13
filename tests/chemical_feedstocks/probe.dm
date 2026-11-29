@@ -1,0 +1,95 @@
+// Native probe for raw chemical feedstocks (code/modules/reagents/feedstock_routes.dm).
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/chemical_feedstocks/probe.dm 300
+// Production code runs unchanged; the probe cell stands in for cable power.
+// The quicklime split needs a character and a timed action, so
+// tests/chemical_feedstocks/test_feedstocks.py covers it from source.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 12
+	maxy = 12
+	maxz = 1
+	turf = /turf/floor/dirt
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/feedstock_probe/New()
+	return
+var/fs_failures = 0
+var/fs_runtime_error = FALSE
+/proc/fs_check(condition, label)
+	if (!condition)
+		fs_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	fs_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	sleep(1)
+	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/feedstock_probe
+		initialize_chemical_reagents()
+		initialize_chemical_reactions()
+		Master.start_timer_loop()
+		fs_checks()
+	catch(var/exception/e)
+		fs_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = fs_failures, "runtime_error" = fs_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/obj/structure/gas_works/brine_cell/probe/powered_now()
+	return TRUE
+
+/proc/fs_checks()
+	var/turf/T = locate(5, 5, 1)
+	// Seawater: a 100-unit beaker holds 4 salt and 96 water.
+	var/obj/structure/gas_works/brine_cell/probe/cell = new(T)
+	var/obj/item/weapon/reagent_containers/glass/beaker/large/sea = new(T)
+	sea.reagents.add_reagent("sodiumchloride", 20)
+	sea.reagents.add_reagent("water", 80)
+	fs_check(cell.attackby(sea, null), "the cell takes salt water")
+	fs_check(cell.salt == 20 && cell.water_store == 80 && !sea.reagents.total_volume, "salt [cell.salt], water [cell.water_store], left [sea.reagents.total_volume]")
+	for (var/i = 1 to 5)
+		gas_works_step()
+	fs_check(cell.reagents.get_reagent_amount("hydrogen") == 5 && cell.reagents.get_reagent_amount("chlorine") == 5 && cell.reagents.get_reagent_amount("sodium_hydroxide") == 10, "five steps gave [cell.reagents.get_reagent_amount("hydrogen")] H, [cell.reagents.get_reagent_amount("chlorine")] Cl, [cell.reagents.get_reagent_amount("sodium_hydroxide")] NaOH")
+	fs_check(cell.salt == 10 && cell.water_store == 70, "five steps used salt to [cell.salt], water to [cell.water_store]")
+	fs_check(cell.fluid_supplies("chlorine") && cell.fluid_supplies("sodium_hydroxide") && cell.fluid_supplies("hydrogen") && !cell.fluid_supplies("water"), "pipes carry the cell's products and not its water")
+	fs_check(cell.fluid_demand("sodiumchloride") == 110 && cell.fluid_receive("sodiumchloride", 5) == 5 && cell.salt == 15, "pipes bring salt in")
+	// Drawing a product into an empty beaker (only one kind left to draw).
+	cell.reagents.remove_reagent("chlorine", 5)
+	var/obj/item/weapon/reagent_containers/glass/beaker/draw = new(T)
+	fs_check(cell.attackby(draw, null), "an empty beaker draws from the cell")
+	fs_check(draw.reagents.get_reagent_amount("sodium_hydroxide") == min(10, draw.amount_per_transfer_from_this) && !draw.reagents.get_reagent_amount("chlorine"), "drew [draw.reagents.get_reagent_amount("sodium_hydroxide")] NaOH")
+	// No salt, no work.
+	cell.salt = 0
+	var/h = cell.reagents.get_reagent_amount("hydrogen")
+	gas_works_step()
+	fs_check(cell.reagents.get_reagent_amount("hydrogen") == h, "a cell without salt makes nothing")
+	// A gasbag bubbles hydrogen into a reaction bench's secured beaker.
+	var/obj/structure/reaction_bench/bench = new(locate(6, 5, 1))
+	var/obj/item/weapon/reagent_containers/gas_vessel/bag = new(T)
+	bag.reagents.add_reagent("hydrogen", 25)
+	bench.attackby(bag, null)
+	fs_check(bag.reagents.get_reagent_amount("hydrogen") == 25, "no beaker, no pour")
+	var/obj/item/weapon/reagent_containers/glass/beaker/large/col = new(T)
+	bench.install_beaker(col, null)
+	bench.attackby(bag, null)
+	fs_check(col.reagents.get_reagent_amount("hydrogen") == 10 && bag.reagents.get_reagent_amount("hydrogen") == 15, "one pour moves ten units: beaker [col.reagents.get_reagent_amount("hydrogen")], bag [bag.reagents.get_reagent_amount("hydrogen")]")
+	// Hydrogen and chlorine at the bench make hydrogen chloride.
+	col.reagents.add_reagent("chlorine", 10)
+	fs_check(col.reagents.get_reagent_amount("hydrogen") == 10, "the secured beaker holds the mixture inert")
+	fs_check(bench.synthesize("hydrogen_chloride") && col.reagents.get_reagent_amount("hydrogen_chloride") > 0, "bench makes hydrogen chloride from cell products")

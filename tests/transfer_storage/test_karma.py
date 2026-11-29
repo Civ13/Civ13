@@ -95,6 +95,27 @@ class Karma(unittest.TestCase):
         self.assertEqual(files['dan']['standing']['value'], -1)
         self.assertEqual(karma.label('bob', {}, {'bob': {}}), 'unknown')
 
+    def test_givers_lists_carry_who_they_saw_and_staff_rows_do_not(self):
+        art = [32, 32, '#30271e,#aabbcc', '0~1000.1~24.']
+        self.rate('amy', 'bob', 'kindly', name='Bob the Miller', portrait=art)
+        self.rate('amy', 'cat', 'kindly', name='x' * 401, portrait=[32, 32, "#000000');alert(1)//", '0~1024.'])
+        self.rate('amy', 'dan', 'poorly', name=7, portrait=[64, 64, '#30271e', '0~4096.'])
+        files = karma.snapshots(self.db, NOW)
+        given = {g['target']: g for g in files['amy']['given']}
+        self.assertEqual(given['bob']['name'], 'Bob the Miller')
+        self.assertEqual(given['bob']['portrait'], art)
+        for target in ('cat', 'dan'):
+            self.assertNotIn('name', given[target])
+            self.assertNotIn('portrait', given[target])
+        self.assertNotIn('name', files['bob']['ratings'][0])
+        self.assertNotIn('portrait', files['bob']['ratings'][0])
+
+    def test_a_forgotten_person_leaves_the_givers_journal_list(self):
+        with open(DM, encoding='utf-8') as f:
+            given = re.search(r'\n/proc/karma_given\(.*?(?=\n/|\Z)', f.read(), re.S).group(0)
+        self.assertIn('record["kind"] == "revoke" && body["target_kind"] == "karma_rating" && record["author"] == ckey', given)
+        self.assertEqual(given.count('given -= record["ckey"]'), 2)
+
     def test_files_are_written_beside_the_snapshots_only_when_changed(self):
         with tempfile.TemporaryDirectory() as root:
             writer = karma.KarmaFiles(self.db, root)
@@ -178,10 +199,36 @@ class KarmaGiving(unittest.TestCase):
         self.assertEqual(remember.count('karma_giver_refusal(C)'), 2)
 
     def test_givers_can_change_and_forget_their_own_ratings_only(self):
-        topic = self.proc('Topic')
-        self.assertIn('received[C.ckey]', topic)
-        self.assertIn('shared_records.revoke(record, C.ckey', topic)
+        change = self.proc('change')
+        self.assertIn('received[giver]', change)
+        self.assertIn('shared_records.revoke(record, giver', change)
+        self.assertIn('target == giver', change)
         self.assertIn('/client/verb/karma_notes()', self.dm)
+        # The window acts only for the client pressing the button; forgetting needs no giving rights.
+        act = self.proc('ui_act')
+        self.assertIn('change(C.ckey, action, params, action == "forget" ? null : karma_giver_refusal(C))', act)
+        self.assertLess(change.index('if (action == "forget")'), change.index('if (refusal)'))
+
+    def test_the_list_is_a_tgui_window_not_a_bare_html_page(self):
+        self.assertNotIn('show_browse', self.dm)
+        self.assertIn('open_tgui(user, ui_key, "people_remembered.tmpl"', self.dm)
+        self.assertIn('return list("kind", "note", "forget")', self.proc('ui_actions'))
+        # Each viewer gets their own list.
+        self.assertIn('"people" = people(C.ckey)', self.proc('ui_interact'))
+
+    def test_a_memory_keeps_the_person_as_the_giver_saw_them(self):
+        remember = self.proc('karma_remember')
+        self.assertIn('shared_cid, karma_seen())', remember)
+        seen = self.proc('karma_seen')
+        self.assertIn('html_encode(copytext("[name]", 1, 65))', seen)
+        self.assertIn('character_summary_portrait()', seen)
+        # Changing the kind or the note carries the first name and portrait over.
+        self.assertIn('body["faction"], body["shared_cid"], body)', self.proc('change'))
+        people = self.proc('people')
+        self.assertIn('character_summary_portrait_ok(row["portrait"])', people)
+        with open(DM, encoding='utf-8') as f:
+            ledger = f.read()
+        self.assertIn('character_summary_portrait_ok(seen["portrait"])', ledger)
 
 
 class KarmaAdmin(unittest.TestCase):

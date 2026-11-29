@@ -38,6 +38,15 @@
 		return "You can only remember the living."
 	return null
 
+// How this person looks to whoever remembers them now: the name they go by
+// and a small front portrait (character_summary.dm). The giver's own list
+// shows it; a later change of name or clothes never changes the memory.
+/mob/living/human/proc/karma_seen()
+	. = list("name" = html_encode(copytext("[name]", 1, 65)))
+	var/list/portrait = character_summary_portrait()
+	if (portrait)
+		.["portrait"] = portrait
+
 /mob/living/human/verb/karma_remember()
 	set name = "Remember"
 	set category = null
@@ -69,65 +78,105 @@
 	var/mob/living/human/giver = usr
 	if (istype(giver))
 		faction = istext(giver.civilization) && giver.civilization != "none" ? giver.civilization : ""
-	var/result = karma_rate(C.ckey, target, choice == "Kindly" ? "kindly" : "poorly", note, faction, shared_cid)
+	var/result = karma_rate(C.ckey, target, choice == "Kindly" ? "kindly" : "poorly", note, faction, shared_cid, karma_seen())
 	if (istext(result))
 		to_chat(usr, SPAN_WARNING(result))
 		return
 	to_chat(usr, SPAN_NOTICE("You will remember [name] [choice == "Kindly" ? "kindly" : "poorly"]."))
 
 // -- the giver's own list -----------------------------------------------------
+// One tgui window (tgui/src/interfaces/PeopleRemembered.tsx): each person as
+// the giver saw them, with buttons to change how they are remembered, edit
+// the note or forget them. Every button is one action checked here again.
 
 var/global/datum/karma_notes_window/karma_notes_window = new
 
-/datum/karma_notes_window/proc/show(client/C)
-	if (!C)
-		return
-	var/list/given = karma_given(C.ckey)
-	var/html = "<h3>People you remember</h3><p>Only staff ever see these. Change how you remember someone, edit your note, or forget them.</p>"
-	if (!length(given))
-		html += "<p><i>You have not remembered anyone yet. Right-click a person and choose Remember.</i></p>"
-	else
-		html += "<table width='100%'><tr><th align='left'>Player</th><th align='left'>How</th><th align='left'>Your note</th><th></th></tr>"
-		for (var/target in sortList(given.Copy()))
-			var/list/row = given[target]
-			html += "<tr><td>[html_encode(target)]</td><td>[html_encode("[row["kind"]]")]</td><td>[length(row["note"]) ? row["note"] : "<i>none</i>"]</td>"
-			html += "<td><a href='?src=\ref[src];karma_edit=[url_encode(target)]'>Change</a> <a href='?src=\ref[src];karma_forget=[url_encode(target)]'>Forget</a></td></tr>"
-		html += "</table>"
-	show_browse(C, html, "window=karma_notes;size=560x420")
+// The giver's list as window rows. Text is html-encoded; the window decodes it once.
+/datum/karma_notes_window/proc/people(giver)
+	. = list()
+	var/list/given = karma_given(giver)
+	for (var/target in sortList(given.Copy()))
+		var/list/row = given[target]
+		var/list/person = list("id" = target, "account" = target, "kind" = row["kind"] == "poorly" ? "poorly" : "kindly",
+			"note" = istext(row["note"]) ? row["note"] : "", "at" = istext(row["at"]) ? row["at"] : "")
+		var/seen_name = row["name"]
+		if (istext(seen_name) && length(seen_name) && length(seen_name) <= 400)
+			person["name"] = seen_name
+		var/list/portrait = character_summary_portrait_ok(row["portrait"])
+		if (portrait)
+			person["portrait"] = list("size" = portrait[1], "palette" = splittext(portrait[3], ","),
+				"pixels" = painting_unpack(portrait[4], portrait[1] * portrait[2]))
+		. += list(person)
 
-/datum/karma_notes_window/Topic(href, list/href_list)
-	var/client/C = usr ? usr.client : null
+/datum/karma_notes_window/proc/show(client/C)
+	if (C && C.mob)
+		ui_interact(C.mob)
+
+/datum/karma_notes_window/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
+	var/client/C = user ? user.client : null
 	if (!C)
 		return
-	var/target = ckey(href_list["karma_edit"] || href_list["karma_forget"])
-	if (!length(target) || target == C.ckey)
-		return
+	var/list/data = list("people" = people(C.ckey), "refusal" = karma_giver_refusal(C), "note_limit" = karma_note_limit())
+	open_tgui(user, ui_key, "people_remembered.tmpl", "People you remember", 620, 640, data, ui, force_open, interactive_state)
+
+/datum/karma_notes_window/ui_actions(ui_key)
+	return list("kind", "note", "forget")
+
+/datum/karma_notes_window/ui_action_fields(ui_key, action)
+	if (action == "kind")
+		return list("kind")
+	if (action == "note")
+		return list("note")
+	return null
+
+/datum/karma_notes_window/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	var/client/C = user ? user.client : null
+	if (!C)
+		return TRUE
+	// Forgetting stays open to a giver who may no longer give.
+	var/message = change(C.ckey, action, params, action == "forget" ? null : karma_giver_refusal(C))
+	if (message)
+		to_chat(C, message)
+	return TRUE
+
+// One button press by giver. params["value"] is the remembered account: only
+// the giver's own live rating of it can be changed or forgotten. Returns the
+// line to tell the giver, or null.
+/datum/karma_notes_window/proc/change(giver, action, list/params, refusal)
+	giver = ckey(giver)
+	var/target = ckey("[params["value"]]")
+	if (!length(giver) || !length(target) || target == giver)
+		return null
 	var/list/received = karma_received(target)
-	var/list/record = received[C.ckey]
-	if (!islist(record))
-		to_chat(C, SPAN_WARNING("You do not remember [target]."))
-		show(C)
-		return
-	if (href_list["karma_forget"])
-		if (player_input(C.mob, "Forget how you remember [target]?", "Remember", "No", "anything", list("Yes", "No"), TRUE) == "Yes" && shared_records.revoke(record, C.ckey, "Player", "forgotten by the giver"))
-			to_chat(C, SPAN_NOTICE("You no longer remember [target] either way."))
-		show(C)
-		return
-	var/refusal = karma_giver_refusal(C)
-	if (refusal)
-		to_chat(C, SPAN_WARNING(refusal))
-		return
+	var/list/record = received[giver]
+	if (!islist(record) || !islist(record["body"]))
+		return SPAN_WARNING("You do not remember them.")
 	var/list/body = record["body"]
-	var/choice = player_input(C.mob, "How do you remember [target]?", "Remember", body["rating"] == "kindly" ? "Kindly" : "Poorly", "anything", list("Kindly", "Poorly"), TRUE)
-	if (!choice)
-		return
-	var/note = player_input(C.mob, "Your private note for staff (optional).", "Remember", istext(body["note"]) ? html_decode(body["note"]) : "", "message", null, TRUE)
-	if (isnull(note))
-		return
-	var/result = karma_rate(C.ckey, target, choice == "Kindly" ? "kindly" : "poorly", note, body["faction"], body["shared_cid"])
+	var/who = istext(body["name"]) && length(body["name"]) ? body["name"] : target
+	if (action == "forget")
+		if (shared_records.revoke(record, giver, "Player", "forgotten by the giver"))
+			return SPAN_NOTICE("You no longer remember [who] either way.")
+		return null
+	if (refusal)
+		return SPAN_WARNING(refusal)
+	var/rating = body["rating"]
+	var/note = istext(body["note"]) ? html_decode(body["note"]) : ""
+	switch (action)
+		if ("kind")
+			rating = "[params["kind"]]"
+			if (!(rating in list("kindly", "poorly")) || rating == body["rating"])
+				return null
+		if ("note")
+			note = "[params["note"]]"
+		else
+			return null
+	// The person stays as they were first seen: the name and portrait carry over.
+	var/result = karma_rate(giver, target, rating, note, body["faction"], body["shared_cid"], body)
 	if (istext(result))
-		to_chat(C, SPAN_WARNING(result))
-	show(C)
+		return SPAN_WARNING(result)
+	if (action == "kind")
+		return SPAN_NOTICE("You will remember [who] [rating].")
+	return null
 
 /client/verb/karma_notes()
 	set name = "People I Remember"

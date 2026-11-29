@@ -3435,6 +3435,12 @@ SUITES = {
         'code/__defines/_planes+layers.dm', 'code/_onclick/hud/hud.dm', 'code/game/mob/living/living_hud.dm',
         'code/modules/admin/verbs/admin_spectate.dm', 'code/game/mob/living/carbon/human/human.dm',
         'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    # Raw chemical feedstocks: brine cell, gasbag pours into the bench, calcium from quicklime.
+    'chemical_feedstocks': {'files': ('tests/chemical_feedstocks/test_feedstocks.py',),
+        'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'docs/chemical-feedstocks.md'), 'shared_paths': (
+        'code/modules/reagents/laboratory.dm', 'code/modules/naval/gas_works.dm', 'code/modules/1713/station_water.dm',
+        'code/modules/1713/clay_lime_fire.dm', 'code/modules/research_tree/research_node.dm',
+        'config/crafting/material_recipes_global.txt', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
