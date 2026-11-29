@@ -199,10 +199,19 @@ Built first (phase 5a, proposed numbers open to Val's tuning):
   adds 15 to the CPR chance (still capped at 80).
 - Already in the game: bag valve masks, defibrillators, IV drips.
 
+Then (phase 5b):
+
+- Antibiotics at volume: penicillin is also a laboratory recipe, so a powered
+  reaction vessel brews it in whole batches (up to 1000 units in an
+  industrial vessel). Prontosil (sulfa) gets a recipe: one benzene, one
+  sulphuric acid and one ammonia, heated on a laboratory reaction bench or
+  run in a powered reaction vessel (`antibiotic_production.dm`). It fights
+  infection at three quarters of penicillin's strength.
+
 Still to build:
 
-- Scalable antibiotics (penicillin production at volume, sulfa).
-- A patient monitor showing pulse and breath.
+- A patient monitor showing pulse and breath (needs new art through the art
+  pipeline).
 
 ## Phase 6 - 2013 and 2026: certainty and coordination
 

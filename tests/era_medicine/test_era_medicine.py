@@ -293,6 +293,17 @@ class Phase5a(unittest.TestCase):
         self.assertEqual(MATRIX["remedies"]["trained_cpr"]["node"], "modern_medicine")
 
 
+class Phase5b(unittest.TestCase):
+    def test_antibiotics_at_volume(self):
+        lab = read("code/modules/reagents/laboratory.dm")
+        paths = lab[lab.index("/proc/controlled_reaction_paths()"):lab.index("var/global/list/controlled_reactions_by_id")]
+        self.assertIn("/datum/chemical_reaction/penicillin", paths)
+        self.assertIn("/datum/chemical_reaction/prontosil", paths)
+        prod = read("code/modules/medicine/antibiotic_production.dm")
+        self.assertIn("controlled_reaction_site(holder, TRUE)", block(prod, "/datum/chemical_reaction/prontosil/can_happen("))
+        self.assertEqual(MATRIX["remedies"]["sulfa"]["node"], "pharmacology")
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
