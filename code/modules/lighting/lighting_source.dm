@@ -211,22 +211,31 @@
 
 	if (istype(source_turf))
 		var/falloff_range = max(1, light_range)
+		var/list/turf_corners
 		FOR_DVIEW(var/turf/T, light_range, source_turf, INVISIBILITY_LIGHTING)
-			for (var/A in (T.has_opaque_atom ? null : T.corner_list()))
-				if (!A)
-					continue
+			if (!T.has_opaque_atom)
+				if (!turf_corners)
+					turf_corners = new/list(4)
+				// Snapshot all corners in corner_list() order before applying the light.
+				turf_corners[1] = T.corner_ne
+				turf_corners[2] = T.corner_se
+				turf_corners[3] = T.corner_sw
+				turf_corners[4] = T.corner_nw
+				for (var/A in turf_corners)
+					if (!A)
+						continue
 
-				var/datum/lighting_corner/C = A
-				if (C in effect_str)
-					continue
+					var/datum/lighting_corner/C = A
+					if (C in effect_str)
+						continue
 
-				if (!C.active)
-					continue
+					if (!C.active)
+						continue
 
-				if (!C.affecting)
-					C.affecting = list()
-				C.affecting += src
-				APPLY_CORNER(C, falloff_range)
+					if (!C.affecting)
+						C.affecting = list()
+					C.affecting += src
+					APPLY_CORNER(C, falloff_range)
 
 			if (!T.affecting_lights)
 				T.affecting_lights = list()
