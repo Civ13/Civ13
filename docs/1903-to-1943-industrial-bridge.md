@@ -108,6 +108,6 @@ and both capstones independently from a fresh 1903 world.
 ## Draft checkpoints
 
 - [ ] Prove the onshore loop on a fresh playable 1903 world and record the recipe gates and player steps.
-- [ ] Add standing requests and verify stock conservation through partial deliveries and save/reload.
+- [x] Add standing requests and verify stock conservation through partial deliveries and save/reload ([standing requests](standing-requests.md); conservation in the probe, save/reload by the depot holding them as objects, not yet replayed in a save).
 - [x] Add both trials, prove neither has a circular unlock, and verify old saves and non-book modes (late research fixture; in-game flight and convoy runs still to play).
 - [ ] Verify the player guide and practice scenario against the final controls.

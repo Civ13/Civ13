@@ -378,6 +378,21 @@ client connects, so the depot's menus are not exercised.
 
     python3 tests/ecology_spawning/run_linux.py . tests/naval_carrier/depot_jobs_probe.dm 300
 
+## Standing requests (`standing_requests_probe.dm`)
+
+Standing requests at a freight depot (`code/modules/naval/standing_requests.dm`):
+a request holds the poster's own pay, takes only listed goods in a sane
+quantity, a fuel request needs an empty container and asks no more than it
+holds, three requests per party per depot; a partial delivery is stored,
+counted and paid its share, a bigger stack fills only what is still wanted and
+the last share empties the pay (shares round down, the last gets the rest);
+only the asked fuel is poured over; the poster collects exactly what was handed
+in; a withdrawn fuel request returns its container with the fuel; a destroyed
+depot leaves goods and pay on the ground. No client connects, so the menus are
+not exercised.
+
+    python3 tests/ecology_spawning/run_linux.py . tests/naval_carrier/standing_requests_probe.dm 300
+
 ## Sites at sea in the oceans (`ocean_sites_probe.dm`)
 
 An ocean world (`code/modules/naval/ocean_sites.dm`) on a 600 x 300 fixture:
