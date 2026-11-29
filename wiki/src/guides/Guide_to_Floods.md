@@ -40,9 +40,15 @@ Floodwater puts out fires on the ground, and it puts out campfires that it reach
 
 - **Crops drown.** A crop standing in knee-deep floodwater dies after a few minutes, and faster in deeper water. Shallow floodwater only waters it. **Rice** grows in standing water and never drowns.
 - **Silt.** A crop that comes through a flood alive leaves fresh silt in its plot, which brings back the soil's goodness. This is why people have always farmed floodplains despite the risk.
-- **Wells.** Floodwater that covers a well fouls it, and drinking its water unboiled can give you cholera. When the water has gone down, scrub the well with a bar of soap to clean it. The water in a [dug well](Guide_to_Your_First_Day.md#digging-a-well) rises and falls with the river beside it: wells near a river in flood stand fuller, and at low water a shallow one can go dry.
+- **Wells.** Floodwater that gets over the rim fouls the well, and drinking that water unboiled can give you cholera. A [dug well](Guide_to_Your_First_Day.md#digging-a-well) can also fill faster as the river rises, even before floodwater enters from above. At low water a shallow well can go dry.
 - **Stores.** Floodwater ruins flour sacks, rots grain and seed, and empties gunpowder pouches left on the floor, and from knee depth it floats small things away toward the river. Keep supplies on a table, which keeps them dry until the water is waist-deep, on high ground, or upstairs.
 - **Clothes.** Waist-deep floodwater soaks your clothes, the same as wading in a river. Wring them out or dry them by a fire.
+
+### Protecting wells from floodwater
+
+Use **Improve Well** on a lined well. A **raised stone rim** blocks ankle- and knee-deep floodwater. A **closed cover** or a **working downhill runoff drain** blocks ankle-deep water only. None of them stops waist-deep water or sewage seeping through the ground. If the well site regularly floods waist-deep, choose a higher site.
+
+If floodwater gets in, wait for it to recede and deal with any other contamination source. Open the cover if fitted and use **Clean Out Well** with a shovel and empty, open bucket, or scrub the well with soap. Then let the well refill before drawing drinking water. See [Well runoff protection](Guide_to_Your_First_Day.md#well-runoff-protection) for tools, materials and drain placement.
 
 ## Sewers
 
@@ -71,7 +77,7 @@ What goes into a river travels with it. A drain that has carried waste lately, a
 
 - **Scum.** Fouled river water shows a film of scum, thicker the worse it gets. Examine the water up close to be sure.
 - **Big rivers dilute.** The same sewage barely touches a wide river but makes a small stream foul.
-- **Effects.** Foul water carries more germs for anyone who drinks or washes in it, an aqueduct drawing from it is fouled, and fish grow back more slowly there. A well within three tiles of foul river water draws the filth through the bank and turns dirty. Scrub it with soap once the river runs clean again.
+- **Effects.** Foul water carries more germs for anyone who drinks or washes in it, an aqueduct drawing from it is fouled, and fish grow back more slowly there. A well within three tiles of foul river water draws the filth through the bank and turns dirty, even with a raised rim or closed cover. Once the river runs clean again, [clean out the well](Guide_to_Your_First_Day.md#well-runoff-protection) or scrub it with soap.
 - **What to do.** Put a settling tank on your outfalls, pull bodies out of the river, and if the town upstream is fouling your water, take it from somewhere else.
 
 ## Aqueducts

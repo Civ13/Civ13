@@ -110,6 +110,22 @@ You do not need to find a puddle to have a well. Stand where you want it, use a 
 - Use the shovel on a dug well to dig it deeper.
 - **Removing a well.** Use a **hammer** on any well to take down its windlass or pump, then again to break up the lining; you get about half the materials back. A dug well is left as a bare waterhole, which a shovel fills in. A well built over a spring leaves its puddle behind.
 
+### Well runoff protection
+
+Floodwater that runs over the rim fouls the well. Stand beside a **lined well**, hold the tool in one hand and the materials in the other, then use **Improve Well** on it.
+
+| Upgrade | What to hold | What it blocks |
+| --- | --- | --- |
+| **Build Raised Rim** | Hammer + 3 stone | Ankle- and knee-deep floodwater. Waist-deep water still gets in. |
+| **Build Cover** | Hammer + 2 planks | Ankle-deep runoff, only while the cover is shut. |
+| **Dig Runoff Drain** | Shovel + 2 stone | Ankle-deep runoff, only while the outlet stays clear, dry and downhill. |
+
+- A new cover starts open. Use **Open or Close Well Cover** to shut it. A fitted **hand pump** can fill an open container through a closed cover; open the cover to draw by hand or use a windlass.
+- To dig the drain, stand one tile directly north, south, east or west of the well on lower, uncovered, diggable ground. A flooded outlet or a sewer piece on the outlet stops the protection. This drain protects the well mouth; it does not drain the surrounding flood.
+- Examine the well to see which upgrades are installed and whether the outlet still works. **Improve Well** also removes upgrades with the same tool and no new materials.
+
+These upgrades prevent water from entering at the surface. They do not stop [sewage or polluted river water seeping through the ground](Guide_to_Floods.md#pollution-downstream), and they do not clean a well that is already fouled. Stop the contamination first. With the cover open, stand beside the well holding an empty, open bucket and a shovel, then use **Clean Out Well** and let it refill. This removes fecal fouling, not chemical or radioactive contamination.
+
 If you catch cholera, see [Medical](Guide_to_Medical.md#diseases).
 
 ## Food
