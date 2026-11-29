@@ -48,6 +48,7 @@ var/medicine_runtime_error = FALSE
 		medicine_emergency_checks()
 		medicine_antibiotic_checks()
 		medicine_analyzer_checks()
+		medicine_monitor_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -260,7 +261,7 @@ var/medicine_runtime_error = FALSE
 
 /proc/medicine_emergency_checks()
 	var/mob/living/human/medicine_probe/P = new(locate(20, 10, 1))
-	var/mob/living/human/medicine_probe/R = new(locate(21, 10, 1))
+	var/mob/living/human/medicine_probe/R = new(locate(14, 14, 1))
 	medicine_check(isnull(triage_suggestion(P)) || triage_suggestion(P) == "green", "an unhurt patient needs no urgent tag ([triage_suggestion(P)])")
 	P.stat = UNCONSCIOUS
 	medicine_check(triage_suggestion(P) == "red", "an unconscious patient is tagged red")
@@ -280,7 +281,7 @@ var/medicine_runtime_error = FALSE
 
 /proc/medicine_antibiotic_checks()
 	medicine_check(controlled_reaction("penicillin") && controlled_reaction("prontosil"), "reaction vessels can run penicillin and prontosil")
-	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(22, 10, 1))
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(locate(12, 14, 1))
 	B.reagents.add_reagent("benzene", 5)
 	B.reagents.add_reagent("sacid", 5)
 	B.reagents.add_reagent("ammonia", 5)
@@ -288,7 +289,7 @@ var/medicine_runtime_error = FALSE
 	qdel(B)
 
 /proc/medicine_analyzer_checks()
-	var/mob/living/human/medicine_probe/P = new(locate(24, 10, 1))
+	var/mob/living/human/medicine_probe/P = new(locate(13, 14, 1))
 	if (!P.ingested)
 		P.ingested = new /datum/reagents(100, P)
 	P.ingested.add_reagent("amatoxin", 3)
@@ -299,3 +300,23 @@ var/medicine_runtime_error = FALSE
 	P.disease = FALSE
 	P.disease_type = null
 	qdel(P)
+
+/proc/medicine_monitor_checks()
+	var/obj/structure/bed/bed = new(locate(10, 14, 1))
+	var/mob/living/human/medicine_probe/P = new(locate(10, 14, 1))
+	var/obj/structure/patient_monitor/M = new(locate(11, 14, 1))
+	medicine_check(M.icon_state == "monitor_off" && !M.patient(), "a monitor starts off and finds no patient standing up")
+	P.buckled = bed
+	medicine_check(M.patient() == P, "the monitor finds the patient lying in the bed beside it")
+	M.attack_hand(P)
+	medicine_check(M.on && (M in processing_objects), "switching it on starts it watching")
+	P.stat = DEAD
+	M.update_icon()
+	medicine_check(M.icon_state == "monitor_alarm" && findtext(patient_monitor_reading(P), "no heartbeat"), "a dead patient sets off the alarm")
+	M.attack_hand(P)
+	medicine_check(!M.on && !(M in processing_objects) && M.icon_state == "monitor_off", "switching it off stops it")
+	P.stat = CONSCIOUS
+	P.buckled = null
+	qdel(M)
+	qdel(P)
+	qdel(bed)
