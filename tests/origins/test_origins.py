@@ -91,7 +91,35 @@ class OriginTable(unittest.TestCase):
         choose = ORIGINS[ORIGINS.index('/mob/living/human/proc/choose_origin'):ORIGINS.index('/mob/living/human/proc/apply_origin')]
         # Nobody without a keyboard is asked anything, and a second call is a no-op.
         self.assertIn('if (!map || origin_id)\n\t\treturn FALSE', choose)
-        self.assertLess(choose.index('if (client)'), choose.index('WWinput'))
+        self.assertLess(choose.index('if (player_choosing)'), choose.index('WWinput'))
+
+    def test_new_persistent_bodies_cannot_use_unverified_saved_appearance(self):
+        lobby = (ROOT / 'code/game/mob/new_player/new_player.dm').read_text()
+        create = lobby.split('/mob/new_player/proc/create_character(', 1)[1].split('/mob/new_player/Move()', 1)[0]
+        policy = ORIGINS.split('/proc/can_keep_spawn_appearance(', 1)[1].split('/mob/living/human/proc/randomize_birthplace_styles', 1)[0]
+        self.assertIn('!persistence_round_active() || !!account_discord_id(C)', policy)
+        verify = create.index('if (persistence_round_active() && !can_keep_spawn_appearance(client))')
+        randomize = create.index('new_character.randomize_persistence_spawn_appearance(birthplace?.climate)', verify)
+        self.assertLess(create.index('client.prefs.copy_to(new_character)'), verify)
+        self.assertLess(randomize, create.index('new_character.dna.ready_dna(new_character)'))
+        self.assertLess(randomize, create.index('new_character.key = key'))
+        styles = ORIGINS.split('/mob/living/human/proc/randomize_birthplace_styles(', 1)[1].split('/mob/living/human/proc/randomize_persistence_spawn_appearance(', 1)[0]
+        self.assertIn('random_hair_style(gender, body_type)', styles)
+        self.assertIn('random_facial_hair_style(gender, body_type)', styles)
+
+    def test_keep_setup_requires_live_verification_before_and_after_prompt(self):
+        choose = ORIGINS.split('/mob/living/human/proc/choose_origin(', 1)[1].split('/proc/can_keep_spawn_appearance(', 1)[0]
+        gate = choose.index('if (O && chooser && can_keep_spawn_appearance(chooser))')
+        picker = choose.index('var/answer = WWinput', gate)
+        recheck = choose.index('var/choice_valid = (client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))', picker)
+        keep = choose.index('keep_setup = (choice_valid && answer == keep)', recheck)
+        self.assertLess(choose.index('var/picked = WWinput'), gate)  # Choosing a people is not gated.
+        self.assertIn('persistent ? list(keep, take) : list(take, keep)', choose[gate:picker])
+        self.assertIn('(!persistent && setup_random) ? take : keep', choose[picker:keep])
+        apply = 'apply_origin(O, land_display_name(map), keep_setup, climate, refresh_body && !take_regional_name)'
+        self.assertLess(keep, choose.index(apply))
+        self.assertIn('take_regional_name = (choice_valid && answer == take)', choose[keep:])
+        self.assertIn('if (!keep_name && species && hascall(species, name_proc))', ORIGINS)
 
     def test_inuktitut_survives_the_hearing_capitalisation(self):
         earth = (ROOT / 'code/game/mob/language/earth.dm').read_text()
