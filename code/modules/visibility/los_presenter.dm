@@ -245,15 +245,18 @@
 	// This non-sleeping publication removes stale masks and adds only changed
 	// ones. Existing image identities are reused instead of resent each tick.
 	// Both ownership lists are keyed sets, so membership needs no list scan.
-	var/list/stale_images = list()
+	var/list/stale_images = null
 	for(var/I in owned_images)
 		if(!next_owned[I])
+			if(!stale_images)
+				stale_images = list()
 			stale_images += I
 	var/list/new_images = list()
 	for(var/I in next_owned)
 		if(!owned_images[I])
 			new_images += I
-	owner.images -= stale_images
+	if(stale_images)
+		owner.images -= stale_images
 	owner.images |= new_images
 	visible_targets = next_visible
 	images = next

@@ -118,6 +118,7 @@ var/list/probe_departed = list()
 	H.real_name = name
 	H.name = name
 	H.persistence_owner_ckey = owner
+	H.ckey = owner // set_out records who sent her
 	return H
 
 /proc/probe_peers(state = "ASLEEP")

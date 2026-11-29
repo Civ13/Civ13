@@ -1018,9 +1018,10 @@ var/global/list/human_face_icon_cache = list()
 				for (var/attach in hat.attachments)
 					var/image/NI = image("icon_state" = "[attach]", layer = layer+0.01)
 					standing.overlays |= NI
-			var/cache_key = "[hat.light_overlay]_[species.get_bodytype()]"
-			if (hat.on && light_overlay_cache[cache_key])
-				standing.overlays |= light_overlay_cache[cache_key]
+			if (hat.on)
+				var/cache_key = "[hat.light_overlay]_[species.get_bodytype()]"
+				if (light_overlay_cache[cache_key])
+					standing.overlays |= light_overlay_cache[cache_key]
 
 		standing.color = head.color
 

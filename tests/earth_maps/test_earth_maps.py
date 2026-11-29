@@ -25,6 +25,7 @@ PLAYABLE = NAMES   # every land is a region now; the draft checks stay for a new
 DRAFT_NAMES = tuple(name for name in NAMES if name not in PLAYABLE)
 MEASURED_CELLS = 1050000   # the size the Americas regions were measured at (tests/americas_maps)
 FRESH_ICE = '/turf/floor/beach/water/ice'
+BLUE_ICE = '/turf/floor/blue_ice'   # antarctic_meteorites.dm: Antarctica only
 
 
 def parse(path):
@@ -75,13 +76,30 @@ class EarthDrafts(unittest.TestCase):
             self.assertEqual(used - set(keys), set(), name)
 
     def test_only_paths_the_americas_maps_use(self):
-        known = known_paths() | {FRESH_ICE} | {'/obj/map_metadata/nomads/earth_%s' % name for name in PLAYABLE}
+        known = known_paths() | {FRESH_ICE, BLUE_ICE} | {'/obj/map_metadata/nomads/earth_%s' % name for name in PLAYABLE}
         for name in NAMES:
             keys, _ = self.maps[name]
             for value in keys.values():
                 for path in re.sub(r'\{.*?\}', '', value).split(','):
                     self.assertIn(path, known, name)
         self.assertIn(FRESH_ICE + '\n', (ROOT / 'code/game/turfs/floor_types.dm').read_text(encoding='utf-8', errors='replace'))
+
+    def test_blue_ice_lies_only_on_antarctica_in_its_fields(self):
+        source = (ROOT / 'code/modules/1713/antarctic_meteorites.dm').read_text(encoding='utf-8')
+        self.assertIn(BLUE_ICE + '\n', source)
+        for name in NAMES:
+            keys, rows = self.maps[name]
+            blue = {k for k, v in keys.items() if BLUE_ICE in v.split(',')}
+            count = sum(1 for row in rows for i in range(0, len(row), 2) if row[i:i + 2] in blue)
+            if name == 'antarctica':
+                # Four fields of a few hundred tiles each, enough for meteorites to surface.
+                self.assertGreaterEqual(count, 1200, name)
+                self.assertLessEqual(count, 4000, name)
+            else:
+                self.assertEqual(count, 0, name)
+        for path in ROOT.joinpath('maps').rglob('*.dmm'):
+            if path.name != 'nomads_earth_antarctica.dmm':
+                self.assertNotIn(BLUE_ICE, path.read_text(encoding='utf-8', errors='replace'), path.name)
 
     def test_each_has_land_sea_and_starts(self):
         for name in NAMES:

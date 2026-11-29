@@ -218,7 +218,9 @@
 		return FALSE
 	switched = state
 	for (var/obj/structure/rails/split/switcher/S in range(2,src))
-		S.switched = state
+		if (S.switched != state)
+			S.switched = state
+			rail_network_serial++
 		S.update_icon()
 	update_icon()
 	playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
@@ -523,11 +525,14 @@ var/global/train_solo_move = FALSE
 // Where a car standing here goes next when it rolls towards mdir:
 // list(target turf, facing after the step), or null at the end of the track.
 /obj/structure/trains/proc/rail_target(mdir)
-	var/turf/tgtt = get_step(src, mdir)
-	if (!get_turf(src) || !tgtt)
+	return train_rail_target_from(get_turf(src), mdir)
+
+/proc/train_rail_target_from(turf/from, mdir)
+	var/turf/tgtt = from ? get_step(from, mdir) : null
+	if (!tgtt)
 		return null
 	var/fdir = mdir
-	var/obj/structure/rails/RT = rail_routing_at(get_turf(src))
+	var/obj/structure/rails/RT = rail_routing_at(from)
 	if (istype(RT, /obj/structure/rails/split/switcher) && RT.switched == "split" && RT.dir == mdir)
 		// The split route shifts the car onto the parallel track beside;
 		// with no rail there it runs straight on.
@@ -561,9 +566,12 @@ var/global/train_solo_move = FALSE
 		if (!(mdir in legs) && (OPPOSITE_DIR(mdir) in legs))
 			fdir = (legs[1] == OPPOSITE_DIR(mdir)) ? legs[2] : legs[1]
 		tgtt = get_step(RT, fdir)
-	if (!rail_canmove(fdir))
+	if (!tgtt)
 		return null
-	return list(tgtt, rail_arc_facing(tgtt, fdir))
+	for (var/obj/structure/rails/R in tgtt)
+		if (R.accepts(fdir))
+			return list(tgtt, rail_arc_facing(tgtt, fdir))
+	return null
 
 // How hard this car hits what is in front of it: 1 is the old fixed blow.
 // A locomotive scales it with its speed and the weight behind it.
@@ -952,6 +960,7 @@ var/global/train_solo_move = FALSE
 
 /obj/structure/trains/locomotive/Destroy()
 	clear_body()
+	cab_watchers = null
 	on = FALSE
 	rail_speed = 0
 	return ..()
@@ -968,6 +977,8 @@ var/global/train_solo_move = FALSE
 	if (!station)
 		to_chat(user, "Step into the cab: the driver's stand is on its right, the firebox door in the middle and the fireman's side on the left.")
 		return
+	// Their instrument panel comes up (train_cab_hud.dm).
+	cab_take_stand(user)
 	// Linked diesel units are driven as one (train_diesel.dm): any of their
 	// cabs works the unit that sets the pace.
 	var/obj/structure/trains/locomotive/E = linked_driver()
@@ -1053,6 +1064,7 @@ var/global/train_solo_move = FALSE
 			return
 		if ("Light the headlamp", "Put out the headlamp")
 			set_headlamp(!headlamp, user)
+			cab_hud_poke(TRUE)
 			return
 		if ("Reverser to backward", "Reverser to forward")
 			if (rail_speed > 0)
@@ -1066,6 +1078,7 @@ var/global/train_solo_move = FALSE
 	playsound(loc, 'sound/effects/lever.ogg', 60, TRUE)
 	update_icon()
 	locomotive()
+	cab_hud_poke(TRUE)
 
 /obj/structure/trains/locomotive/proc/control_summary()
 	var/where = reverser > 0 ? "forward" : "backward"
@@ -1381,10 +1394,17 @@ var/global/train_solo_move = FALSE
 			automovement = TRUE
 			var/lead_dir = lead.dir
 			var/turf/lead_from = lead.loc
-			// The whole train slides over the step instead of jumping (train_glide.dm).
-			train_glide_begin(src, clamp(10 / max(0.5, rail_speed), max_train_speed, 20))
-			var/moved = (way > 0) ? process_rail_forward(route) : process_rail_reverse(route, reverse_cars)
-			train_glide_end(src)
+			var/step_time = clamp(10 / max(0.5, rail_speed), max_train_speed, 20)
+			var/moved
+			// On a straight run with someone near, the step is drawn by pixels (train_offset.dm).
+			var/list/next_step = train_offset_dir ? train_offset_next(way, route, reverse_cars) : null
+			if (train_offset_ready(way, next_step))
+				moved = train_offset_drive_step(way, next_step[2], next_step[3], step_time)
+			else
+				// The whole train slides over the step instead of jumping (train_glide.dm).
+				train_glide_begin(src, step_time)
+				moved = !!train_offset_rail_step(way, route, reverse_cars)
+				train_glide_end(src)
 			if (QDELETED(src))
 				return
 			if (!moved)
@@ -1402,6 +1422,11 @@ var/global/train_solo_move = FALSE
 				break
 			steps++
 			since++
+			// The needles of the cab instruments (train_cab_hud.dm).
+			cab_hud_poke()
+			// A border the line runs on over, ahead (train_edge_approach.dm).
+			if (way > 0)
+				rail_approach_watch(lead, steps)
 			// Snow on the line (train_snow.dm).
 			meet_snow()
 			// Wear on the track, and worn track taken too fast (train_trackwear.dm).
@@ -1411,7 +1436,8 @@ var/global/train_solo_move = FALSE
 				sanding--
 			if (steps % 8 == 0)
 				playsound(loc, 'sound/machines/train/moving.ogg', 100, TRUE)
-			sleep(clamp(10 / max(0.5, rail_speed), max_train_speed, 20))
+			// A pixel step runs on to the square over the rest of its time.
+			train_offset_finish(step_time)
 		if (QDELETED(src))
 			return
 		if (rail_speed > 0 || steps)
@@ -1424,9 +1450,11 @@ var/global/train_solo_move = FALSE
 		braking = FALSE
 		driving = FALSE
 		train_glide_rest(src)
+		train_offset_rest()
 		automovement = FALSE
 		set_light(0)
 		drive_ended()
+		cab_hud_poke(TRUE)
 		if (at_edge)
 			train_edge_reached(at_edge, 1)
 

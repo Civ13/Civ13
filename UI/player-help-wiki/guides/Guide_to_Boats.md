@@ -906,14 +906,27 @@ Past the edge of the map lies open sea, and somewhere out there are lands nobody
 
 ### Setting out
 
-1. Bring her within 4 tiles of the edge of the map, ring **All stop**, and make sure she can make way: a rigged mast or a running engine.
-2. Have at least one person aboard and awake; a lone sailor can make the voyage. Stay aboard through landfall if you intend to cross. If you log out while still aboard, your character can still cross with the ship.
-3. Click the tiller and choose **Set out on a voyage**. You see your chart: your faction's chart if you belong to one, otherwise your own.
+1. Have at least one person aboard and awake; a lone sailor can make the voyage. Stay aboard through landfall if you intend to cross. If you log out while still aboard, your character can still cross with the ship.
+2. Use a **map** on her tiller to slot it into her **chart station**. A blank map is enough for scouting; to sail for a land, the map must carry a [sea route](#sea-routes) to it. A map with a sketched coastline will not fit.
+3. Click the tiller, choose **Chart station** and plot a course:
+   - **A land** the map carries a route to. The station works out the bearing for you. Each land shows its name and chart square. The voyage takes about **a minute for each square of the chart** under sail. A ship driven at full ahead by her engines takes about 40 seconds a square.
+   - **Scout north, south, east or west.** She sails 4 squares out and back (8 minutes), and what her crew saw goes on your chart: your faction's chart if you belong to one, otherwise your own.
+4. Make sure she can make way (a rigged mast or a running engine) and sail her straight out through the edge of the map on that bearing. She sets out as soon as she reaches the edge; there is no prompt. Sailing out through any other edge does nothing.
 
-From there you can:
+The navigator who plotted the course must be aboard at the helm when she reaches the edge. **Clear course** or **Remove chart** at the chart station calls the voyage off before she sails; taking the chart out once she is at sea changes nothing. If you are sailing on from a land nobody has settled or claimed, the chart station also offers to **abandon this land on departure**. The chart stays in her station when she crosses to another land with her.
 
-- **Sail for a land** your chart shows. Each land lists its size (tiny or small), its climate, its kind of country (coastal plain, river delta, highlands, fjord coast...) and how long the voyage takes: about **a minute for each square of the chart** under sail. A ship driven at full ahead by her engines takes about 40 seconds a square.
-- **Scout unknown water** to the north, east, south or west. She sails 4 squares out and back (8 minutes); what her crew saw goes on your chart.
+Fixed sea lanes to the other continents (see [Crossing to another continent](#sailing-between-the-continents)) are still chosen at the tiller with **Set out on a voyage**.
+
+### Sea routes
+
+A sea route is the way to one particular land. You know a route to a land your chart shows, to a land someone has settled, and to an island your faction claims or is allowed onto.
+
+- **Transcribe Sea Route** (right-click a blank map) copies a route you know onto the map. Hold the map in one hand and a pen in the other, and have light to write by. A map holds up to 12 routes; a full map replaces its oldest.
+- **Study Sea Route** (right-click a map with routes on it) memorizes one route from it. You remember up to 12, and your oldest is forgotten when you learn another. Routes you remember go with you when you travel.
+- A map with routes can be copied by hand or on a press like any other map. Handing someone a copy shares those routes only, not the rest of your chart.
+- Examining a map or using it in hand lists its routes.
+
+A route leads to the land as it was charted. If that land is abandoned for good or redrawn, the old route is stale: the chart station leaves it off the list, and you need a fresh route.
 
 Any crew may open a new land; nobody has to approve it. A few rules keep the sea from filling up:
 
@@ -925,13 +938,43 @@ Any crew may open a new land; nobody has to approve it. A few rules keep the sea
 
 ### Rations and the sea
 
-Every crew member eats **one ration for each square** of the voyage, and any food aboard counts: in the hold, in crates or in your pack. If she carries too little, the tiller warns you before she sails. The food is eaten when she arrives; if she was short, everyone lands hungry. Nobody starves at sea.
+Every crew member eats **one ration for each square** of the voyage, and any food aboard counts: in the hold, in crates or in your pack. If she carries too little, she will not set out unless you choose **Allow short rations** at the chart station. The food is eaten when she arrives; if she was short, everyone lands hungry. Nobody starves at sea.
 
 On the way the sea may take a hand, at most once of each kind a voyage:
 
-- **A storm** costs her a minute or two, or washes something loose on deck overboard. Stow what you want to keep.
+- **A hazard**, which depends on the waters she sails (below). A squall, a cyclone or ice gives you 30 seconds to choose at the tiller: detour, or press on and take the risk. Without orders she detours.
 - **A sighting**: the lookout spots water off her course, and it goes on your chart.
 - **Short rations**: past halfway on too little food, the crew are warned, so you can still turn back.
+
+### The waters off each edge
+
+Every voyage sails the waters that lie out over the edge she leaves by, so sailing north from a land is a different voyage from sailing south. When you plot a course, the chart station tells you what waters lie that way and what to expect.
+
+- **The sea**: off Africa's south edge lies the Southern Ocean, off Asia's east edge the Pacific, off Europe's south edge the Mediterranean, and so on. Where an edge meets another land she sails coastal waters. Gaia and Greenland lie in the Atlantic on every side.
+- **The climate**: courses toward the top or bottom of the chart run through icy water, courses across its middle through tropical water. The Arctic and the Southern Ocean are always icy.
+
+| Waters | What to expect |
+| --- | --- |
+| Icy | The cold makes everyone eat half as much again, so pack more food. Ships under sail go slower. Watch for ice, fog banks and squalls. |
+| Temperate | Squalls and fog banks. |
+| Tropical | Squalls, a cyclone or a flat calm. |
+| Southern Ocean | Icy and rough: hazards are twice as likely, but the westerlies carry a ship under sail faster. |
+| Arctic Ocean | Icy, calmer, with little to sight. |
+| Atlantic | Hazards a little more likely. Its cyclones are hurricanes. |
+| Pacific | More to sight. Its cyclones are typhoons. |
+| Indian Ocean | The monsoon carries a ship under sail faster. |
+| Mediterranean | Kind weather, no cyclones or ice, and more to sight. |
+| Coastal waters | Kinder weather, and a coast in sight most of the way. |
+
+The hazards:
+
+- **Squall**: detour for a minute or so, or press on and maybe lose one loose thing on deck.
+- **Cyclone**: a detour twice as long, or press on and risk losing two loose things.
+- **Ice**: detour, or force a way through and risk being stuck in the ice for two minutes or so. Ice never takes cargo.
+- **Fog bank**: she slows, and the lookout sees nothing more that voyage.
+- **Calm**: a ship under sail lies becalmed for a minute or so. Engines carry her through.
+
+Wind only matters under sail: a ship driven by her engines keeps her own pace in any waters.
 
 While she is at sea she lies at anchor off the coast and nobody steers. The tiller tells you how long is left. **Turn back** cancels the voyage when the option is available. If the ship is already committed to landfall, wait aboard: "not yet in sight" means the destination is still getting ready, not that you need to choose again. If the coast never becomes ready, the ship turns back after up to 30 minutes of waiting. When she arrives, she and her crew appear anchored off the new land's coast.
 

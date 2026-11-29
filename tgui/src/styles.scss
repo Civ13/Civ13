@@ -656,3 +656,36 @@ button.rs-row-main { cursor: pointer; }
 .computer-text { display: block; width: 100%; min-height: 150px; resize: vertical; line-height: 1.4; }
 .computer-typed { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .computer-typed input { flex: 1 1 auto; border-width: 0 0 1px; }
+
+// People you remember: one card per person, portrait on the left.
+.remember-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }
+.remember-head p { flex: 1 1 260px; margin: 0; font-size: 13px; color: var(--civ-dim); }
+.remember-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.remember-card { display: flex; gap: 12px; padding: 10px 12px 8px 10px; background: var(--civ-inset); border: 1px solid var(--civ-line-soft); border-left: 3px solid var(--civ-good-line); }
+.remember-card--poorly { border-left-color: var(--civ-warn-line); }
+.remember-portrait { flex: 0 0 auto; width: 76px; height: 76px; padding: 1px; background: var(--civ-panel); border: 1px solid var(--civ-line); }
+.remember-portrait canvas { display: block; width: 72px; height: 72px; image-rendering: pixelated; }
+// No portrait saved: a plain head-and-shoulders outline.
+.remember-portrait--none { position: relative; overflow: hidden; }
+.remember-portrait--none span::before, .remember-portrait--none span::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); background: var(--civ-line-soft); }
+.remember-portrait--none span::before { top: 15px; width: 24px; height: 24px; border-radius: 50%; }
+.remember-portrait--none span::after { top: 45px; width: 50px; height: 40px; border-radius: 24px 24px 0 0; }
+.remember-body { flex: 1 1 auto; min-width: 0; }
+.remember-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.remember-top h3 { margin: 0; font-size: 16px; color: var(--civ-highlight); overflow-wrap: anywhere; }
+.remember-meta { margin: 2px 0 6px; font-size: 12.5px; color: var(--civ-faint); }
+.remember-account { color: var(--civ-dim); overflow-wrap: anywhere; }
+.remember-note { margin: 0 0 6px; line-height: 1.45; overflow-wrap: anywhere; }
+.remember-note--none { color: var(--civ-faint); font-size: 13px; }
+.remember-edit textarea { display: block; width: 100%; padding: 6px 8px; font: inherit; line-height: 1.4; color: inherit; background: var(--civ-bg); border: 1px solid var(--civ-line); resize: vertical; }
+.remember-edit textarea:focus-visible { outline: 2px solid var(--civ-highlight); outline-offset: 1px; }
+.remember-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 2px -2px 0; }
+.remember-actions .kit-choice { margin: 2px; } .remember-actions .kit-choice .Button { margin-bottom: 0; }
+.remember-head .kit-choice .Button { margin-bottom: 0; }
+.remember-actions--confirm > span { margin: 0 4px 0 2px; color: var(--civ-warn); }
+.remember-spacer { flex: 1 1 0; }
+.remember-count { margin-left: auto; padding-right: 2px; font-size: 12px; color: var(--civ-faint); }
+.remember-empty { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 44px 16px; text-align: center; color: var(--civ-dim); border: 1px dashed var(--civ-line-soft); }
+.remember-empty p { margin: 0; } .remember-empty .remember-portrait { margin-bottom: 12px; }
+.remember-empty-title { font-size: 16px; color: var(--civ-text); }
+.remember-nobody { color: var(--civ-faint); }

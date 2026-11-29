@@ -258,6 +258,8 @@ var/global/list/region_travel_carry_types = list(
 		P["chart"] = birth_chart
 	if(birth_chart_record_valid(birth_chart_record))
 		P["chart_record"] = birth_chart_record.Copy()
+	if (length(known_sea_routes) && sea_routes_valid(known_sea_routes))
+		P["sea_routes"] = known_sea_routes.Copy()
 	var/list/immunizations = immunization_record_copy(immunization_record)
 	if(immunizations)
 		P["immunization_record"] = immunizations
@@ -299,6 +301,9 @@ var/global/list/region_travel_carry_types = list(
 	for(var/key in extra)
 		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "rail_trip", "rail_seat", "train"))
 			P[key] = extra[key]
+		// The mine a trip goes down into or comes up from (mine_heads.dm).
+		else if(key == "mine")
+			P[key] = extra[key]
 		// Where an admin chose to land them (region_admin_send.dm).
 		else if(key == "admin_send")
 			P[key] = extra[key]
@@ -334,6 +339,7 @@ var/global/list/region_travel_carry_types = list(
 	if(("traits" in P) && !region_travel_traits_valid(P["traits"])) return null
 	if(("chart" in P) && !birth_chart_valid(P["chart"])) return null
 	if(("chart_record" in P) && !birth_chart_record_valid(P["chart_record"])) return null
+	if(("sea_routes" in P) && !sea_routes_valid(P["sea_routes"])) return null
 	if(("immunization_record" in P) && !immunization_record_valid(P["immunization_record"])) return null
 	if(("martial" in P) && !martial_travel_valid(P["martial"])) return null
 	if(("study_field_lock" in P) && !isnum(P["study_field_lock"])) return null
@@ -509,7 +515,8 @@ var/global/list/region_travel_carry_types = list(
 		// A ship's crew arrive aboard her (naval/ship_crossing.dm).
 		// A walker over a shared map edge comes out on the facing edge (region_edge.dm).
 		// Someone an admin sent lands where the admin chose (region_admin_send.dm).
-		var/turf/at = space_flight_arrival_turf(P, incoming) || sea_crossing_arrival_turf(P, incoming) || air_crossing_arrival_turf(P, incoming) || airship_voyage_arrival(P, incoming, T) || region_admin_send_arrival_turf(P, incoming) || train_edge_arrival_turf(P, incoming) || party_train_arrival_turf(P) || region_edge_arrival_turf(P, incoming) || (incoming ? region_travel_return_trail_turf(P) : null) || T
+		// Someone coming up from a mine comes out at its head (mine_heads.dm).
+		var/turf/at = mine_trip_arrival_turf(P, incoming) || space_flight_arrival_turf(P, incoming) || sea_crossing_arrival_turf(P, incoming) || air_crossing_arrival_turf(P, incoming) || airship_voyage_arrival(P, incoming, T) || region_admin_send_arrival_turf(P, incoming) || train_edge_arrival_turf(P, incoming) || party_train_arrival_turf(P) || region_edge_arrival_turf(P, incoming) || (incoming ? region_travel_return_trail_turf(P) : null) || T
 		var/mob/living/human/H = region_travel_build(P, at)
 		space_flight_arrived(H, P, incoming)
 		sea_crossing_arrived(H, P, incoming)
@@ -589,6 +596,8 @@ var/global/list/region_travel_carry_types = list(
 		H.birth_chart = P["chart"]
 	if(birth_chart_record_valid(P["chart_record"]))
 		H.birth_chart_record = P["chart_record"].Copy()
+	var/list/sea_routes = P["sea_routes"]
+	H.known_sea_routes = sea_routes?.Copy()
 	H.immunization_record = immunization_record_copy(P["immunization_record"])
 	if(islist(P["martial"]))
 		H.martial_travel_restore(P["martial"])
@@ -819,6 +828,15 @@ var/global/list/region_travel_carry_types = list(
 /obj/structure/region_gate/proc/ship_crossing()
 	return FALSE
 
+// TRUE when this gate may lead to an expedition slot's world: a crossing
+// ship's, or a mine's (mine_heads.dm, mine_world.dm).
+/obj/structure/region_gate/proc/expedition_trip()
+	return ship_crossing()
+
+// FALSE for a way out a hurt traveller may take (a mine's way up).
+/obj/structure/region_gate/proc/travel_needs_health()
+	return TRUE
+
 // The party train a trip through this gate belongs to (party_train.dm), if any.
 /obj/structure/region_gate/proc/travel_party(mob/living/human/H)
 	return null
@@ -840,7 +858,7 @@ var/global/list/region_travel_carry_types = list(
 	if(peer && peer["kind"] == "EVENT")
 		return "The trail is overgrown. It leads nowhere for now."
 	// Lands across the sea are reached only by ship (expedition_land.dm).
-	if(peer && peer["kind"] == "EXPEDITION" && !ship_crossing())
+	if(peer && peer["kind"] == "EXPEDITION" && !expedition_trip())
 		return "That land lies across the sea. Only a ship can reach it."
 	// A sleeping region is woken when someone sets off (travel()), and a stopped
 	// one is started (Val, 2026-11-22). One kept down on purpose stays down, so the
@@ -871,7 +889,7 @@ var/global/list/region_travel_carry_types = list(
 	// An agent's own character travels under its agent account (agent_travel.dm).
 	if(H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H)) return "Only players with a BYOND account can travel."
 	if(H.stat != CONSCIOUS || H.restrained() || H.buckled || H.pulling || !Adjacent(H)) return "You can't set off right now."
-	if(H.health < H.maxHealth) return "You are too hurt to make the journey."
+	if(H.health < H.maxHealth && travel_needs_health()) return "You are too hurt to make the journey."
 	return null
 
 /obj/structure/region_gate/proc/departure_requires_confirmation()

@@ -12,13 +12,17 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json freeze|thaw [--region ID]
     python shard_group.py --config group.json adopt --region ID --from PATH
     python shard_group.py --config group.json check-update [--region ID]
-    python shard_group.py --config group.json help-status|help-start|help-stop
+    python shard_group.py --config group.json help-status|help-start|help-stop|help-restart
     python shard_group.py --config group.json translator-status|translator-start|translator-stop  # Edge chat translator
     python shard_group.py --config group.json config-apply [--region ID]  # overlays + config.local.txt, no compile
     python shard_group.py --config group.json config-migrate  # whole overlay config.txt -> config.local.txt
     python shard_group.py --config group.json expedition-land --region ID --template T.json [--key X,Y]
     python shard_group.py --config group.json expedition-archive --region ID
     python shard_group.py --config group.json expedition-status
+    python shard_group.py --config group.json mine-status                   # every mine and where its world is
+    python shard_group.py --config group.json mine-issue --origin ID --origin-map MAP_ID --flavor pit|deep|drift --at X,Y,DEPTH [--top-depth N] [--parent mine-N]
+    python shard_group.py --config group.json mine-give --region ID --mine mine-N  # a stopped free slot forms the mine afresh
+    python shard_group.py --config group.json mine-release --region ID             # a stopped slot's mine collapses (save deleted)
     python shard_group.py --config group.json activity                      # player activity report (launcher)
     python shard_group.py --config group.json records [--ckey K | --search T | --export F]  # shared player records
     python shard_group.py --config group.json ports                         # every port, who holds it, clashes
@@ -84,9 +88,10 @@ import verified_admission  # noqa: E402
 from shard_map_selection import select_map_block  # noqa: E402
 
 GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'adopt', 'check-update',
-                 'kill', 'force-restart', 'stage', 'enrol', 'help-status', 'help-start', 'help-stop', 'unlock', 'force-unlock',
+                 'kill', 'force-restart', 'stage', 'enrol', 'help-status', 'help-start', 'help-stop', 'help-restart', 'unlock', 'force-unlock',
                  'config-apply', 'config-migrate', 'handover', 'epoch', 'fresh-world', 'group-fresh-world', 'update-offline',
                  'update-unsaved', 'expedition-land', 'expedition-archive', 'expedition-status', 'expedition-open', 'expedition-grow', 'add-gateway',
+                 'mine-status', 'mine-issue', 'mine-give', 'mine-release',
                  'players', 'send-players', 'publish-verified-access', 'consume-verified-access', 'magic-whitelist',
                  'activity', 'agents', 'ports', 'set-gate', 'set-port',
                  'translator-status', 'translator-start', 'translator-stop', 'maintenance', 'maintenance-status', 'match-mainland',
@@ -105,6 +110,7 @@ START_REGION_REFUSED_KINDS = ('RAID', 'ORBIT', 'BATTLE', 'EVENT', 'EXPEDITION', 
 HELP_STOP_SECONDS = 60  # help-stop waits this long for answers to drain
 HELP_STARTING_SECONDS = 300  # compatibility with a standalone bridge still starting
 HELP_SHARED_START_SECONDS = 10  # group bridge claims its host lock before loading corpora
+HELP_HEARTBEAT_FRESH_SECONDS = 10  # match player_help.dm heartbeat_fresh()
 # Chat translator (tools/edge-translator): the host service runs one for the whole group.
 TRANSLATOR_PORT = 55581
 TRANSLATOR_SOURCE = 'tools/edge-translator'
@@ -152,7 +158,7 @@ CONFIG_NAME = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
 GENERATED = ('config/shard_region.json', 'config/lifecycle-token.txt', 'config/lifecycle-revision.txt',
              'config/transfer-token.txt', 'config/transfer_agent.json', 'config/relay-token.txt',
              'config/tdm-token.txt', 'config/event-token.txt', 'config/shard_build.json', 'config/server-build.json',
-             expedition_slots.WORLD_FILE)
+             expedition_slots.WORLD_FILE, expedition_slots.MINE_WORLD_FILE)
 # BARRACKS is the always-on TDM world players wait and practise in; BATTLE runs the
 # TDM rounds, rotates its map after each vote and sends everyone back to the
 # barracks before it reboots (code/modules/tdm_barracks).
@@ -477,6 +483,9 @@ def check_group(group, path):
     # Ships sail over linked map edges (docs/ocean-regions.md); off until the oceans run.
     if type(group.setdefault('edge_travel_oceans', False)) is not bool:
         raise ValueError('edge_travel_oceans must be true or false')
+    # Small mines (docs/multi-depth-mining.md): mine heads may be dug; off until Val turns them on.
+    if type(group.setdefault('mines', False)) is not bool:
+        raise ValueError('mines must be true or false')
     # Routing relay (scripts/gaia-host/relay.py): one public port for every region.
     # Players join the gate region directly; it (or any region sending a traveller)
     # writes a route for the player's address and links them to relay_port.
@@ -496,6 +505,11 @@ def check_group(group, path):
             raise ValueError('relay_capture must be true or false')
     if type(group.setdefault('persistent', True)) is not bool:
         raise ValueError('persistent must be true or false')
+    authority = group.get('compile_source_region')
+    if authority is not None:
+        expected = mainland if group['persistent'] else barracks[0]['id'] if barracks else None
+        if type(authority) is not str or authority != expected:
+            raise ValueError('compile_source_region must be the mainland (Persistence) or the barracks (TDM)')
     if type(group.setdefault('gateway_verified_access', False)) is not bool:
         raise ValueError('gateway_verified_access must be true or false')
     if type(group.setdefault('gateway_verified_access_inbox', False)) is not bool:
@@ -579,14 +593,13 @@ def check_group(group, path):
             ok = type(value) in (int, float) and value >= 0
         if not ok:
             raise ValueError('%s has the wrong type' % key)
-    # Player Help ("Ask for help"): one bridge watches separate region spools.
+    # Player Help ("Ask for help"): one shared service answers in every region's own spool.
     settings = group.get('player_help')
     if settings is not None:
         if type(settings) is not dict or type(settings.get('config')) is not str or not settings['config']:
             raise ValueError('player_help needs a config path')
-        chosen = settings.setdefault('regions', [r['id'] for r in regions])
-        if type(chosen) is not list or not chosen or len(set(map(str, chosen))) != len(chosen) or any(c not in ids for c in chosen):
-            raise ValueError('player_help regions must be distinct region ids of the group')
+        # An older "regions" list chose which regions got help; every region does now.
+        settings.pop('regions', None)
     # Chat translator: the host service keeps tools/edge-translator running and every
     # region's config gets CHAT_TRANSLATE_URL (code/modules/chat/chat_translate.dm).
     settings = group.get('chat_translator')
@@ -1051,6 +1064,12 @@ class RegionHost(Host):
     def stage_dir(self):
         return self.repo.parent / '.staging' / self.config['region']
 
+    def staged_output_dir(self, record=None):
+        record = record if record is not None else self.read_json(self.staged_file) or {}
+        if record.get('layout') == 'shared':
+            return self.stage_dir().parent / '.artifacts' / self.config['region']
+        return self.stage_dir()
+
     def stage_record(self, **values):
         state = self.read_json(self.stage_file) or {}
         state.update(values, updated=int(self.platform.now()))
@@ -1168,10 +1187,15 @@ class RegionHost(Host):
         if not record or not HEX40.match(str(record.get('revision'))):
             return None
         try:
-            stat = (self.stage_dir() / 'region.dmb').stat()
+            folder = self.staged_output_dir(record)
+            names = STAGED_OUTPUTS if record.get('layout') == 'shared' else STAGED_OUTPUTS[:1]
+            for name in names:
+                stat = (folder / name).stat()
+                if record.get(name.rsplit('.', 1)[1]) != [stat.st_size, stat.st_mtime_ns]:
+                    return None
         except OSError:
             return None
-        return record['revision'] if record.get('dmb') == [stat.st_size, stat.st_mtime_ns] else None
+        return record['revision']
 
     def update_pending(self):
         staged = self.staged_revision()
@@ -1452,7 +1476,10 @@ class RegionHost(Host):
                         self.stage_record(phase='ready', revision=latest)
                         ready = True
                         return
-                if not (path / '.git').exists():
+                shared = bool(group.get('compile_source_region'))
+                if shared:
+                    path = shared_compile_tree(group, latest, self.platform, self.config['git'])
+                elif not (path / '.git').exists():
                     if path.exists() and any(path.iterdir()):
                         raise RuntimeError('%s exists and is not a staging worktree' % path)
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1461,7 +1488,8 @@ class RegionHost(Host):
                     if code != 0:
                         raise RuntimeError('staging worktree failed: ' + out.strip()[-300:])
                 self.stage_record(phase='preparing', revision=latest)
-                gaia_host.remove_file(self.staged_file)
+                if not shared:
+                    gaia_host.remove_file(self.staged_file)
                 prepare_tree(group, region, path, latest, self.platform, self.config['git'])
                 self.stage_record(phase='compiling')
                 before = dmb_mtime(path / 'region.dmb')
@@ -1469,9 +1497,20 @@ class RegionHost(Host):
                                               low_priority=True)
                 if not compile_succeeded(code, out, path / 'region.dmb', before):
                     raise RuntimeError('compile failed: ' + out.strip()[-300:])
-                stat = (path / 'region.dmb').stat()
-                self.write_json(self.staged_file, {'revision': latest, 'dmb': [stat.st_size, stat.st_mtime_ns],
-                                                   'staged_at': int(self.platform.now())})
+                artifact = {'revision': latest, 'staged_at': int(self.platform.now())}
+                if shared:
+                    self.require_mainland_update_ready(group, latest)
+                    artifact['layout'] = 'shared'
+                    folder = self.staged_output_dir(artifact)
+                    gaia_host.remove_file(self.staged_file)
+                    publish_compile_outputs(path, folder)
+                    for name in STAGED_OUTPUTS:
+                        stat = (folder / name).stat()
+                        artifact[name.rsplit('.', 1)[1]] = [stat.st_size, stat.st_mtime_ns]
+                else:
+                    stat = (path / 'region.dmb').stat()
+                    artifact['dmb'] = [stat.st_size, stat.st_mtime_ns]
+                self.write_json(self.staged_file, artifact)
             self.stage_record(phase='ready', revision=latest)
             ready = True
         except Exception as error:  # stage.json is the only place a detached worker can report
@@ -1581,6 +1620,9 @@ class RegionHost(Host):
             raise OceanUpdateDeferred('ocean update waiting for coastal land builds: ' + ', '.join(blockers))
 
     def bounded_by_mainland(self, group):
+        authority = group.get('compile_source_region')
+        if authority:
+            return self.config['region'] != authority
         return group['persistent'] and self.config['region'] != group['mainland']
 
     def mainland_ancestor(self, group, older, newer):
@@ -1599,7 +1641,16 @@ class RegionHost(Host):
         return bool(self.frozen() or not self.platform.listening(self.config['port']))
 
     def current_mainland_revision(self, group):
-        _region, mainland = hosts(group, group['mainland'], self.platform)[0]
+        authority = group.get('compile_source_region') or group['mainland']
+        _region, mainland = hosts(group, authority, self.platform)[0]
+        if not group['persistent']:
+            if mainland.lock.exists():
+                raise MainlandUpdateDeferred('Barracks is updating; wait for its build to settle')
+            revision = recorded_mainland_revision(mainland)
+            if (not revision or mainland.lock.exists()
+                    or not self.mainland_ancestor(group, revision, revision)):
+                raise MainlandUpdateDeferred('Barracks has no verified installed build')
+            return revision
         try:
             revision = live_mainland_revision(mainland)
         except MainlandUpdateDeferred:
@@ -1615,6 +1666,12 @@ class RegionHost(Host):
     def require_mainland_update_ready(self, group, revision):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
+            if group.get('compile_source_region'):
+                pinned = (group.get('revision') if group['persistent'] and group.get('unpinned_revision')
+                          and self.region_kind(group) != 'GATEWAY' else cap)
+                if revision != pinned:
+                    label = 'Gaia' if group['persistent'] else 'Barracks'
+                    raise MainlandUpdateDeferred('the candidate must match the approved %s build' % label)
             if not HEX40.fullmatch(revision or '') or not self.mainland_ancestor(group, revision, cap):
                 raise MainlandUpdateDeferred('update waiting for the mainland: the candidate is not on its running build history')
 
@@ -1627,7 +1684,7 @@ class RegionHost(Host):
     def configured_revision(self, group):
         if self.bounded_by_mainland(group):
             cap = self.current_mainland_revision(group)
-            if not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
+            if not group['persistent'] or not group.get('unpinned_revision') or self.region_kind(group) == 'GATEWAY':
                 return cap
             # An exact maintenance/Match Gaia target may become an ancestor if
             # the mainland advances during the run; do not substitute a different build.
@@ -1832,7 +1889,7 @@ class RegionHost(Host):
         always_up = bool(region) and region['kind'] in ALWAYS_UP_KINDS
         if (group['persistent'] and not always_up) or not region or region['kind'] == 'BATTLE' or self.protects_mainland_uptime():
             return None  # saving groups hand over instead; a battle updates when its round ends
-        if not self.battle_moved_on(group):
+        if not group.get('compile_source_region') and not self.battle_moved_on(group):
             # Val (2026-11-18): a restart per merge pinged Discord every few minutes. The
             # barracks follows the battle instead: once per round, after the battle took an update.
             return None
@@ -1958,12 +2015,28 @@ class RegionHost(Host):
 
     def install_staged(self, revision):
         """Copy the staged build of revision into the region; False when there is none."""
+        record = self.read_json(self.staged_file) or {}
         if self.staged_revision() != revision:
             return False
-        source = self.stage_dir()
+        source = self.staged_output_dir(record)
         group = load_group(self.config['group_config'], persist_ports=False)
         bounded = self.bounded_by_mainland(group)
-        guarded = bounded or self.region_kind() == 'OCEANIC'
+        oceanic = self.region_kind(group) == 'OCEANIC'
+        shared = record.get('layout') == 'shared'
+        if shared or group.get('compile_source_region'):
+            def still_ready():
+                if bounded:
+                    self.require_mainland_update_ready(group, revision)
+                if oceanic:
+                    self.require_ocean_update_ready(group, revision)
+                return self.read_json(self.staged_file) == record and self.staged_revision() == revision
+            if record.get('revision') != revision:
+                return False
+            if shared:
+                return publish_compile_outputs(source, self.repo, validate=still_ready)
+            if not still_ready():
+                return False
+        guarded = bounded or oceanic or bool(group.get('compile_source_region'))
         copies = []
         try:
             for name in STAGED_OUTPUTS:
@@ -1975,7 +2048,8 @@ class RegionHost(Host):
             # revision whose mainland/coastal prerequisites were checked.
             if bounded:
                 self.require_mainland_update_ready(group, revision)
-            if guarded and self.staged_revision() != revision:
+            if guarded and (self.staged_revision() != revision or
+                            (group.get('compile_source_region') and self.read_json(self.staged_file) != record)):
                 return False
             if self.region_kind(group) == 'OCEANIC':
                 self.require_ocean_update_ready(group, revision)
@@ -2354,13 +2428,17 @@ class RegionHost(Host):
             raise RuntimeError('port %d (the standby port) is in use' % spare_port)
         spare = self.spare_dmb_name()
         self.record(phase='copying the staged build', revision=revision, build=spare, standby_port=spare_port)
-        source = self.stage_dir()
+        staged_record = self.read_json(self.staged_file) or {}
+        source = self.staged_output_dir(staged_record)
         for name in STAGED_OUTPUTS:
             target = self.repo / (spare[:-4] + name[-4:])  # region.b.dmb, region.b.rsc
             temporary = self.repo / (target.name + '.staged')
             shutil.copy2(source / name, temporary)
             gaia_host.replace_file(temporary, target)
-        if (self.bounded_by_mainland(group) or region.get('kind') == 'OCEANIC') and self.staged_revision() != revision:
+        if ((self.bounded_by_mainland(group) or region.get('kind') == 'OCEANIC'
+             or staged_record.get('layout') == 'shared') and
+                (self.staged_revision() != revision or (staged_record.get('layout') == 'shared'
+                 and self.read_json(self.staged_file) != staged_record))):
             self.record(retryable=True)
             raise RuntimeError('the staged build changed before the standby boot')
         self.record(phase='booting the standby')
@@ -2796,16 +2874,24 @@ class RegionHost(Host):
         # died before reporting any result is run once more.
         with self.group_slot('compile.lock', 'compile', self.record, 7200):
             self.record(phase='compiling', revision=revision)
+            build = path
+            if group.get('compile_source_region'):
+                build = shared_compile_tree(group, revision, self.platform, git)
+                prepare_tree(group, region, build, revision, self.platform, git)
             for attempt in range(2):
-                before = dmb_mtime(path / 'region.dmb')
-                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=path, timeout=1800,
+                before = dmb_mtime(build / 'region.dmb')
+                code, out = self.platform.run([self.config['compiler'], 'region.dme'], cwd=build, timeout=1800,
                                               low_priority=True)
-                if compile_succeeded(code, out, path / 'region.dmb', before):
+                if compile_succeeded(code, out, build / 'region.dmb', before):
                     break
                 if attempt or compile_reported(out):
                     raise RuntimeError('compile failed: ' + out.strip()[-300:])
                 self.record(phase='compiling (the compiler stopped without a result; trying again)',
                             revision=revision)
+            if build != path:
+                if self.platform.listening(self.config['port']):
+                    raise RuntimeError('the region started during the compile; not installing')
+                publish_compile_outputs(build, path)
         self.record_build(revision, DMB_SLOTS[0])
         self.record(phase='compiled', revision=revision, map=region['map'])
 
@@ -2877,6 +2963,69 @@ def checkout_revision(path, revision, platform, git):
         except OSError:
             pass
     return code, out
+
+
+def shared_compile_tree(group, revision, platform, git):
+    """Prepare the one disposable source checkout. The caller holds the group compile slot."""
+    staging = Path(group['root']).absolute().resolve() / '.staging'
+    path = staging / '.compile-source'
+    if (staging.resolve() != staging or path.resolve() != path or
+            path == Path(group['repository']).resolve()):
+        raise RuntimeError('shared compiler must use its dedicated, non-linked staging directory')
+    staging.mkdir(parents=True, exist_ok=True)
+    if not (path / '.git').is_file():
+        if path.exists() and (not path.is_dir() or any(path.iterdir())):
+            raise RuntimeError('shared compiler directory exists and is not a linked worktree')
+        code, out = platform.run([git, 'worktree', 'add', '--detach', str(path), revision],
+                                 cwd=group['repository'], timeout=600)
+        if code:
+            raise RuntimeError('shared compiler worktree failed: ' + out.strip()[-300:])
+    # Never clean a different repository or a live worktree reached via a link.
+    def git_path(cwd, option):
+        code, out = platform.run([git, 'rev-parse', '--path-format=absolute', option], cwd=cwd, timeout=60)
+        return Path(out.strip()).resolve() if not code and out.strip() else None
+
+    common = git_path(group['repository'], '--git-common-dir')
+    if (not common or common != git_path(path, '--git-common-dir') or
+            git_path(path, '--show-toplevel') != path):
+        raise RuntimeError('shared compiler is not a worktree of the configured repository')
+    code, out = platform.run([git, 'clean', '-ffdx'], cwd=path, timeout=600)
+    if code:
+        raise RuntimeError('could not clean the shared compiler checkout: ' + out.strip()[-300:])
+    return path
+
+
+def publish_compile_outputs(source, destination, slot=DMB_SLOTS[0], validate=None):
+    """Copy both outputs to temporary files before touching either destination file."""
+    destination.mkdir(parents=True, exist_ok=True)
+    temporaries = []
+    def copy_for_publish(path):
+        with tempfile.NamedTemporaryFile(dir=destination, prefix='.shared-build-', delete=False) as handle:
+            temporary = Path(handle.name)
+        temporaries.append(temporary)
+        shutil.copy2(path, temporary)
+        return temporary
+
+    dmb, rsc = destination / slot, destination / (slot[:-4] + '.rsc')
+    try:
+        new_dmb = copy_for_publish(source / 'region.dmb')
+        new_rsc = copy_for_publish(source / 'region.rsc')
+        old_rsc = copy_for_publish(rsc) if rsc.is_file() else None
+        if validate is not None and not validate():
+            return False
+        gaia_host.replace_file(new_rsc, rsc)
+        try:
+            gaia_host.replace_file(new_dmb, dmb)
+        except OSError:
+            if old_rsc:
+                gaia_host.replace_file(old_rsc, rsc)
+            else:
+                rsc.unlink(missing_ok=True)
+            raise
+        return True
+    finally:
+        for temporary in temporaries:
+            temporary.unlink(missing_ok=True)
 
 
 def prepare_tree(group, region, path, revision, platform, git, live=False):
@@ -3094,7 +3243,7 @@ def apply_config(group, region_id=None, platform=None):
     """Write the overlays and config.local.txt into set-up regions without a checkout
     or compile. The region's config/config.txt is first restored from its checkout.
     A world reads config.txt when it starts, so the change takes effect at its next
-    restart; host.txt is read at each login. The mainland and start region in each
+    restart; host.txt is read at each login. The mainland, start region and `mines` in each
     region's config/shard_region.json are brought up to the group config too, so a
     world started later agrees with the coordinator (running worlds take both from
     their transfer agent within a minute)."""
@@ -3124,13 +3273,17 @@ def apply_config(group, region_id=None, platform=None):
 
 
 def refresh_shard_region(group, path):
-    """Rewrite the mainland and start region of a region's config/shard_region.json
-    when the group config moved them. True when the file changed; None without one."""
+    """Rewrite the mainland, start region and group option `mines` of a region's
+    config/shard_region.json when the group config changed them, so the option can be
+    turned on without stopping every region for setup (a world reads it when it starts).
+    True when the file changed; None without one."""
     target = path / 'config' / 'shard_region.json'
     if not target.exists():
         return None
     settings = json.loads(target.read_text(encoding='utf-8'))
     wanted = {'mainland': group['mainland'], 'start_region': group['start_region']}
+    if 'mines' in group:
+        wanted['mines'] = group['mines']
     if all(settings.get(key) == value for key, value in wanted.items()):
         return False
     settings.update(wanted)
@@ -3371,7 +3524,7 @@ def write_region_files(group, region, path):
                 'start_region': group['start_region'],
                 'save_minutes': group['save_minutes'] if group['persistent'] and not region['reset_minutes'] and region['kind'] not in UNSAVED_KINDS else 0,
                 'travel_save_seconds': group['travel_save_seconds'], 'reset_minutes': region['reset_minutes'],
-                'edge_travel_oceans': group['edge_travel_oceans'],
+                'edge_travel_oceans': group['edge_travel_oceans'], 'mines': group['mines'],
                 # The host service's doorman on this machine; regions ask it which peers
                 # sleep (a direct poll would wake them) and to wake one for a traveller.
                 'doorman': '127.0.0.1:%d' % group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])}
@@ -3993,14 +4146,15 @@ def help_dir(group):
 
 
 def help_stop_file(group):
-    """While this exists every bridge stays stopped (help-stop for the whole group)."""
+    """While this exists the shared service stays stopped (help-stop)."""
     return help_dir(group) / 'stopped'
 
 
-def help_region_file(group, region_id, kind):
-    """<id>.off: stop admitting work in that spool (also the legacy --stop-file);
-    <id>.on: a region outside player_help's "regions" was started on request."""
-    return help_dir(group) / ('%s.%s' % (region_id, kind))
+def help_legacy_markers(group):
+    """Per-region <id>.off / <id>.on markers from when regions were started and stopped one
+    by one. The shared service now serves every region; help-start and help-stop clear them."""
+    folder = help_dir(group)
+    return [folder / ('%s.%s' % (region['id'], kind)) for region in group['regions'] for kind in ('off', 'on')]
 
 
 def help_spool(group, region_id):
@@ -4008,8 +4162,8 @@ def help_spool(group, region_id):
 
 
 def help_pid(group, region_id, now=time.time):
-    """The region's running bridge, or None. The bridge's worker.lock names its pid; a
-    bridge we started recently may still be loading its corpus before it takes the lock."""
+    """The process serving this region's spool, or None: the shared service, or an older
+    standalone bridge. A standalone bridge we started recently may still be loading."""
     pid = recorded_pid(help_spool(group, region_id) / 'worker.lock' / 'pid')
     if pid:
         return pid
@@ -4029,13 +4183,9 @@ def help_settings(group):
     return settings
 
 
-def help_wanted(group, region_id):
-    """Whether the host service keeps this region's bridge running: a region of player_help's
-    "regions" (every region by default) or one started on request, unless stopped on request."""
-    settings = group.get('player_help')
-    if not settings or help_stop_file(group).exists() or help_region_file(group, region_id, 'off').exists():
-        return False
-    return region_id in settings['regions'] or help_region_file(group, region_id, 'on').exists()
+def help_wanted(group):
+    """Whether the host service keeps the shared service running: configured and not stopped on request."""
+    return bool(group.get('player_help')) and not help_stop_file(group).exists()
 
 
 def help_shared_pid(group):
@@ -4053,7 +4203,8 @@ def help_shared_starting_pid(group):
 
 
 def ensure_help(group, start=detach):
-    """Reconcile one worker for this region group, retaining isolated region spools."""
+    """Keep one Player Help service running for the whole group. It serves every region's
+    own spool; the regions.json manifest tells it where they are."""
     settings = group.get('player_help')
     folder = help_dir(group)
     manifest = folder / 'regions.json'
@@ -4061,8 +4212,8 @@ def ensure_help(group, start=detach):
         return [], {}
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()),
-                                  'listed': region['id'] in settings['regions']}
+        # "listed" stays in the manifest for a service started by older host scripts.
+        regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()), 'listed': True}
                    for region in group['regions']} if settings else {}
         try:
             current = json.loads(manifest.read_text(encoding='utf-8'))
@@ -4080,9 +4231,9 @@ def ensure_help(group, start=detach):
             finally:
                 if temp is not None:
                     temp.unlink(missing_ok=True)
-        if not settings or help_stop_file(group).exists():
+        if not help_wanted(group):
             return [], {}
-        wanted = [region_id for region_id in regions if help_wanted(group, region_id) and not help_pid(group, region_id)]
+        wanted = [region_id for region_id in regions if not help_pid(group, region_id)]
         if not wanted or help_shared_pid(group) or help_shared_starting_pid(group):
             return [], {}
         shared = folder / 'shared'
@@ -4102,86 +4253,78 @@ def ensure_help(group, start=detach):
 
 
 def help_status(group, now=time.time):
-    """Every region's bridge: whether it runs, is kept running (wanted), and how fresh its heartbeat (health.json) is."""
+    """The one shared service: whether it runs, its pid and log, how many regions it is
+    answering in with a fresh heartbeat and its freshest heartbeat. "regions" has each region's spool for detail."""
     settings = group.get('player_help')
     if not settings:
         return {'configured': False}
-    regions = {}
     shared = help_shared_pid(group)
+    pid = shared or help_shared_starting_pid(group)
+    regions = {}
+    ages = []
+    answering = 0
     for region in group['regions']:
         region_id = region['id']
-        pid = help_pid(group, region_id, now)
-        wanted = help_wanted(group, region_id)
-        shared_log = shared is not None and (pid == shared or (pid is None and wanted))
-        entry = {'running': pid is not None, 'pid': pid, 'wanted': wanted,
-                 'listed': region_id in settings['regions'],
-                 'log': str(help_dir(group) / ('shared/worker.log' if shared_log else '%s.log' % region_id))}
+        owner = help_pid(group, region_id, now)
+        entry = {'pid': owner, 'enabled': False}
         health = help_spool(group, region_id) / 'health.json'
         try:
             answer = json.loads(health.read_text(encoding='utf-8'))
-            entry['enabled'] = pid is not None and type(answer) is dict and answer.get('enabled') is True
-            entry['heartbeat_age_seconds'] = max(0, int(now() - health.stat().st_mtime))
+            age = max(0, int(now() - health.stat().st_mtime))
+            entry['enabled'] = owner is not None and type(answer) is dict and answer.get('enabled') is True
+            entry['heartbeat_age_seconds'] = age
+            if owner is not None and owner == shared:
+                ages.append(age)
+                if (entry['enabled'] and age < HELP_HEARTBEAT_FRESH_SECONDS
+                        and isinstance(answer.get('sequence'), str) and answer['sequence']):
+                    answering += 1
         except (OSError, ValueError):
-            entry['enabled'] = False
+            pass
         regions[region_id] = entry
-    stopped = not any(entry['wanted'] for entry in regions.values())
-    return {'configured': True, 'stopped': stopped, 'config': settings['config'], 'regions': regions}
+    service = {'running': pid is not None, 'pid': pid, 'starting': shared is None and pid is not None,
+               'log': str(help_dir(group) / 'shared' / 'worker.log'),
+               'regions': len(regions),
+               'answering': answering,
+               'heartbeat_age_seconds': min(ages) if ages else None,
+               'other_workers': sorted(r for r, entry in regions.items() if entry['pid'] and entry['pid'] != shared)}
+    return {'configured': True, 'stopped': not help_wanted(group), 'config': settings['config'],
+            'service': service, 'regions': regions}
 
 
-def help_region_ids(group, region_id):
-    ids = [r['id'] for r in group['regions']]
-    if region_id is not None and region_id not in ids:
-        raise Refused('no region %s in the group' % region_id)
-    return ids if region_id is None else [region_id]
-
-
-def help_start(group, start=detach, region_id=None):
-    """Clear stop markers so the shared bridge can attach the requested spools.
-    One region outside player_help's "regions" is kept running from then on."""
-    settings = help_settings(group)
-    folder = help_dir(group)
-    folder.mkdir(parents=True, exist_ok=True)
-    ids = help_region_ids(group, region_id)
-    stop_all = help_stop_file(group)
-    if region_id is not None and stop_all.exists():
-        # The whole group was stopped: keep the other regions stopped while this one starts.
-        for other in help_region_ids(group, None):
-            if other != region_id:
-                help_region_file(group, other, 'off').write_text('stopped on request\n', encoding='utf-8')
-    stop_all.unlink(missing_ok=True)
-    for one in ids:
-        help_region_file(group, one, 'off').unlink(missing_ok=True)
-        if region_id is not None and one not in settings['regions']:
-            help_region_file(group, one, 'on').write_text('started on request\n', encoding='utf-8')
+def help_start(group, start=detach):
+    """Clear the stop marker (and older per-region markers) so the host service keeps the
+    shared service running, and start it now."""
+    help_settings(group)
+    help_dir(group).mkdir(parents=True, exist_ok=True)
+    help_stop_file(group).unlink(missing_ok=True)
+    for marker in help_legacy_markers(group):
+        marker.unlink(missing_ok=True)
     started, errors = ensure_help(group, start)
     return {'started': started, 'errors': errors}
 
 
-def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.monotonic, kill=None, region_id=None):
-    """Stop the bridges (of every region, or one) and keep them stopped until help-start.
-    The shared worker drains the chosen spools without stopping other regions.
-    A legacy standalone worker that ignores its marker may be ended."""
+def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.monotonic, kill=None):
+    """Stop the shared service and keep it stopped until help-start. It stops admitting
+    questions and exits once its answers in progress finish. An older standalone bridge
+    still holding a region's spool is ended after the wait."""
     help_settings(group)
     help_dir(group).mkdir(parents=True, exist_ok=True)
-    ids = help_region_ids(group, region_id)
-    if region_id is None:
-        help_stop_file(group).write_text('stopped on request\n', encoding='utf-8')
-    for one in ids:
-        help_region_file(group, one, 'off').write_text('stopped on request\n', encoding='utf-8')
-        help_region_file(group, one, 'on').unlink(missing_ok=True)
+    help_stop_file(group).write_text('stopped on request\n', encoding='utf-8')
+    for marker in help_legacy_markers(group):
+        marker.unlink(missing_ok=True)
+    ids = [r['id'] for r in group['regions']]
+    shared = help_shared_pid(group)
     running = {r: help_pid(group, r) for r in ids}
     running = {r: pid for r, pid in running.items() if pid}
     stopped = sorted(running)
-    shared = help_shared_pid(group)
 
     def still_running(region, pid):
         if pid == shared:
-            # The shared process remains alive when a single spool detaches.
             return recorded_pid(help_spool(group, region) / 'worker.lock' / 'pid') == pid
         return process_alive(pid)
 
     def host_draining():
-        return region_id is None and (help_shared_pid(group) or help_shared_starting_pid(group))
+        return help_shared_pid(group) or help_shared_starting_pid(group)
 
     deadline = clock() + timeout
     while (running or host_draining()) and clock() < deadline:
@@ -4191,11 +4334,11 @@ def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.mon
     refused = {}
     for one, pid in running.items():
         if pid == shared or pid == help_shared_pid(group):
-            # Do not interrupt unrelated regions or steal the spool during drain.
-            refused[one] = 'Shared Player Help is still draining this region; retry after its answer finishes'
+            # Never kill the shared service mid-answer; it exits on its own once drained.
+            refused[one] = 'Player help is still finishing an answer here; try again shortly'
             continue
-        # Compatibility for older standalone workers. Verify process identity
-        # through the same guard as before; never clear a refused owner's lock.
+        # An older standalone bridge: verify the process before ending it; never clear a
+        # refused owner's lock.
         try:
             kill(pid, expect=process_safety.python_expect(born_before=help_pid_written(group, one, pid)))
         except Unverified as error:
@@ -4210,6 +4353,15 @@ def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.mon
     if refused:
         result['not_ended'] = refused
     return result
+
+
+def help_restart(group, start=detach, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.monotonic, kill=None):
+    """Stop the shared service, then start it again once it has exited. A stop still
+    finishing an answer is reported and leaves it stopped, so help-start can follow."""
+    stopped = help_stop(group, timeout, sleep, clock, kill)
+    if stopped.get('not_ended'):
+        return dict(stopped, restarted=False)
+    return dict(stopped, restarted=True, **help_start(group, start))
 
 
 def help_pid_written(group, region_id, pid):
@@ -4814,6 +4966,15 @@ def region_status(group, region, host, view=region_view, platform=None):
     """One region's entry of the group status."""
     entry = host.status()
     entry.update(kind=region['kind'], name=region['name'], built=(region_dir(group, region['id']) / 'region.dmb').exists())
+    if region['kind'] == 'EXPEDITION':
+        # What the slot holds, for the launcher's Host tab: a land across the sea, a mine, or nothing.
+        try:
+            slot = expedition_slots.status({'root': group['root'], 'regions': [region]})[region['id']]
+            entry['slot'] = {k: slot[k] for k in ('state', 'content', 'key', 'mine', 'flavor', 'origin', 'top_depth', 'floors',
+                                                  'generation')
+                             if slot.get(k) is not None}
+        except (KeyError, OSError, ValueError):
+            entry['slot'] = {'state': 'DAMAGED'}
     # A frozen world cannot answer; asking it would only queue a connection.
     if entry.get('listening') and entry.get('state') == 'awake':
         seen = view(region['port'])
@@ -5138,6 +5299,12 @@ def main(argv=None):
     parser.add_argument('--epoch', help='epoch: the epoch to advance to, by name (2026) or index (0-9)')
     parser.add_argument('--template', help='expedition-land: a world-chart template (JSON file)')
     parser.add_argument('--key', help='expedition-land: the chart tile the land belongs to, X,Y')
+    parser.add_argument('--mine', help='mine-give: the mine, mine-N')
+    parser.add_argument('--origin', help='mine-issue: the land region the mine head stands in')
+    parser.add_argument('--origin-map', help='mine-issue: the origin land\'s map id (NOMADS_GAIA); its continent rates apply in the mine')
+    parser.add_argument('--flavor', choices=sorted(expedition_slots.mine_records.FLAVORS), help='mine-issue: the mine\'s flavor')
+    parser.add_argument('--top-depth', type=int, help='mine-issue: true depth of its first floor (pit: 1; deep: head depth + 1; drift: head depth)')
+    parser.add_argument('--parent', help='mine-issue: for a drift, the mine it is dug from')
     parser.add_argument('--players', help='send-players: player keys, comma separated')
     parser.add_argument('--to', help='send-players: the region to send them to')
     parser.add_argument('--landing', default='shore', choices=SEND_LANDINGS, help='send-players: where they land')
@@ -5212,12 +5379,11 @@ def main(argv=None):
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
                 print(json.dumps({'ok': False, 'component': 'server', 'error': str(error)[:300]}))
                 return 1
-        elif args.action == 'help-status':
-            result = help_status(group)
-        elif args.action == 'help-start':
-            result = help_start(group, region_id=args.region)
-        elif args.action == 'help-stop':
-            result = help_stop(group, region_id=args.region)
+        elif args.action in ('help-status', 'help-start', 'help-stop', 'help-restart'):
+            if args.region:
+                raise Refused('player help is one service for the whole group; leave out --region')
+            result = {'help-status': help_status, 'help-start': help_start, 'help-stop': help_stop,
+                      'help-restart': help_restart}[args.action](group)
         elif args.action in ('translator-status', 'translator-start', 'translator-stop'):
             if args.region:
                 raise Refused('the chat translator serves the whole group; leave out --region')
@@ -5336,6 +5502,34 @@ def main(argv=None):
             result = grow_expeditions(group) or {'grown': False}
         elif args.action == 'expedition-status':
             result = {'slots': expedition_slots.status(group), 'parked': expedition_slots.parked(group)}
+        elif args.action == 'mine-status':
+            result = {'mines': expedition_slots.mine_status(group)}
+        elif args.action == 'mine-issue':
+            # Players open mines in game (a later phase); this is the operator's and the tests' way in.
+            if not args.flavor or not args.at or (args.flavor != 'drift' and not (args.origin and args.origin_map)):
+                parser.error('mine-issue needs --flavor, --at X,Y,DEPTH, --origin and --origin-map (a drift takes --parent instead)')
+            try:
+                x, y, depth = (int(part) for part in args.at.split(','))
+            except ValueError:
+                parser.error('mine-issue --at is X,Y,DEPTH (DEPTH 0 is the surface)')
+            top = args.top_depth if args.top_depth is not None else {'pit': 1, 'deep': depth + 1}.get(args.flavor, depth)
+            result = expedition_slots.mine_records.issue(group, expedition_slots.slots_dir(group), args.origin, args.flavor,
+                                                         {'x': x, 'y': y, 'depth': depth}, top, parent=args.parent,
+                                                         origin_map=args.origin_map)
+        elif args.action in ('mine-give', 'mine-release'):
+            if not args.region or (args.action == 'mine-give' and not args.mine):
+                parser.error('%s needs --region%s' % (args.action, ' and --mine' if args.action == 'mine-give' else ''))
+            (region, host), = hosts(group, args.region)
+            if args.action == 'mine-give':
+                result = expedition_slots.give_mine(group, host, args.region, args.mine)
+            else:
+                # By hand, for an operator: refused while the slot runs. Whoever is still inside must be
+                # brought up by the mine world first (docs/multi-depth-mining.md, collapse).
+                record = expedition_slots.read_slot(group, args.region)
+                if record['state'] == 'MINE' and record.get('phase') == 'started' and not record.get('mine_empty'):
+                    raise Refused('mine %s has not reported that nobody is inside; it collapses on its own once it does'
+                                  % record.get('mine'))
+                result = expedition_slots.release_mine(group, host, args.region)
         elif args.action == 'config-apply':
             done, refused = apply_config(group, args.region)
             if refused and not done:

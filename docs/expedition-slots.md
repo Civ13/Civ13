@@ -175,8 +175,50 @@ still held.
 - The Regions panel calls a slot "land across the sea" and has no Join link for it.
 - Trails never lead to a slot; a trail set to one says only a ship can reach it.
 
+## Mines
+
+A slot can hold a mine instead of a land ([deep mines](multi-depth-mining.md)):
+state `MINE`, with the mine's id. A mine's record is
+`<root>/expeditions/mines/mine-<n>.json` (`scripts/shard-group/mine_records.py`):
+its flavor (pit, deep or drift), the land it hangs from, its head's tile, its
+first floor's depth, floor count and size, its generation and the seed that
+generation forms from. Numbers are issued from `mines/counter.json` and never
+reused; a record that is missing or damaged is refused, never issued again.
+The slot world reads `config/mine.json` (its record and the `placed` stamp)
+instead of `config/expedition_land.json`.
+
+    shard_group.py --config group.json mine-issue --origin gaia --origin-map NOMADS_GAIA --flavor deep --at 30,40,4
+    shard_group.py --config group.json mine-give --region far1 --mine mine-1
+    shard_group.py --config group.json mine-release --region far1
+    shard_group.py --config group.json mine-status
+
+Mines leave no saves behind. Giving a slot a mine forms its next generation
+from a new seed. The mine world saves like a land while it is open, so a
+restart keeps whoever is inside. Once the world reports `mine_empty` in its
+status (nobody inside, online or asleep), the host's pass stops the slot and
+releases it: the world, its save and the map built for it are deleted, and the
+slot is free. That report is the only way a running mine collapses: park and
+abandon wishes for a mine slot are dropped, archiving and parking a mine slot
+are refused, and `mine-release` by hand is refused for a started mine that has
+not reported empty. Before it reports empty the world gathers everything left
+lying in it into `data/mine-spill.json`; the release moves that into the mine's
+entrance store (`mines/stores/mine-<n>.json`, the record's `store`) before it
+deletes anything. A world that saved but handed over no spill keeps its save
+and stays unreleased. While the store holds anything the mine is not given
+again; the origin land says when players have emptied it
+(`mine_records.store_emptied`). A mine whose build fails is released, never archived. A
+`wanted` wish names a mine with `mine` instead of `key` and `template`. The
+chart's coordinator never gives or parks a mine slot, and the launcher's Host
+tab shows what a slot holds (`slot` in each region's status).
+
+The mine world itself is built (`tools/procedural_maps/mine.py`,
+`code/modules/persistence/mine_world.dm`). Not built yet: the entrance store
+on the origin land and its emptied report, the entrances players dig, and the coordinator's own mine
+wishes.
+
 ## Not done yet
 
 - Placing the template's ore kinds, rare finds and game in the slot world.
 
-Tests: `python3 -B tests/gaia_host/test_expedition_slots.py`.
+Tests: `python3 -B tests/gaia_host/test_expedition_slots.py` and
+`python3 -B tests/gaia_host/test_mine_slots.py`.

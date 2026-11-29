@@ -65,6 +65,7 @@ var/naval_runtime_error = FALSE
 	// ---- The chart a crew sees ----
 	var/mob/living/human/naval_probe/H = new(locate(10, 10, 2))
 	H.civilization = "Rome Empire"
+	H.ckey = "voyageprobecaptain" // set_out records who sent her
 	naval_check(voyage_owner(H) == "faction:romeempire", "a crew sails for their faction ([voyage_owner(H)])")
 	probe_chart()
 	naval_check(voyage_seen("faction:romeempire", 1, 2) && voyage_seen("faction:romeempire", 5, 0), "the seen mask shows the tiles the owner saw")
@@ -154,6 +155,44 @@ var/naval_runtime_error = FALSE
 	tiller.voyage_eat(fed)
 	naval_check(length(tiller.voyage_rations()) == rations_left, "and only once")
 	tiller.end_voyage(null)
+	// ---- The waters off each edge (voyage_waters.dm) ----
+	naval_check(voyage_waters_sea_beyond("africa", "south", 0.5) == "southern", "off Africa's south edge lies the Southern Ocean")
+	naval_check(voyage_waters_sea_beyond("asia", "east", 0.5) == "pacific" && voyage_waters_sea_beyond("asia", "east", 0.95) == "coastal", "Asia's east edge is the Pacific, but coastal waters where it meets North America")
+	naval_check(voyage_waters_sea_beyond("gaia", "north", 0.2) == "atlantic", "an island inside an ocean is in it on every side")
+	naval_check(voyage_waters_sea_beyond("europe", "south", 0.5) == "mediterranean" && voyage_waters_sea_beyond("mediterranean", "north", 0.5) == "mediterranean", "the Mediterranean, from Europe and on its own shores")
+	naval_check(isnull(voyage_waters_sea_beyond("far1", "north", 0.5)), "a land across the sea goes by the chart alone")
+	naval_check(voyage_waters_band(0.9) == "tropic" && voyage_waters_band(0.5) == "temperate" && voyage_waters_band(0.1) == "icy" && voyage_waters_band(0.9, "southern") == "icy", "the chart's warmth gives the band; the Southern Ocean is always icy")
+	var/list/south = voyage_waters("southern", "icy")
+	naval_check(south["eat"] == 1.5 && south["storm"] == 2 && south["sail"] == 0.8 && ("ice" in south["hazards"]), "the Southern Ocean is cold, rough and fast under sail")
+	var/list/med = voyage_waters("mediterranean", "tropic")
+	naval_check(med["storm"] < 1 && !("cyclone" in med["hazards"]), "the Mediterranean is kinder and has no cyclones")
+	naval_check(voyage_waters("pacific", "tropic")["cyclone"] == "typhoon" && voyage_waters("atlantic", "tropic")["cyclone"] == "hurricane", "a cyclone is named for its ocean")
+	naval_check(voyage_rations_needed(2, 3, south) == 9 && voyage_rations_needed(2, 3, null) == 6, "icy waters eat half as much again")
+	naval_check(voyage_tile_in_waters(600, south) == 480 && voyage_tile_in_waters(400, south) == 400, "the winds take a ship under sail, not her engines")
+	naval_check(length(voyage_waters_text(south, 2, 3)) && findtext(voyage_waters_text(south, 2, 3), "Southern Ocean"), "the chart station reads the waters out")
+	tiller.set_out(H, "scout", 4, 3, "faction:romeempire", 8, "the unknown water to the north", null, null, voyage_waters("indian", "tropic"))
+	var/list/warm = tiller.voyage
+	naval_check(warm && warm["tile"] == 510 && islist(warm["waters"]) && warm["rations"] == 8 * length(tiller.voyage_crew()), "she sets out at the pace of her waters ([warm && warm["tile"]])")
+	var/list/warm_waters = warm["waters"]
+	warm_waters["hazards"] = list("calm")
+	var/calm_ends = warm["ends"]
+	naval_check(tiller.voyage_hazard(warm) && warm["ends"] == calm_ends + warm["tile"], "a calm holds a ship under sail a chart tile")
+	warm_waters["hazards"] = list("fog")
+	calm_ends = warm["ends"]
+	naval_check(tiller.voyage_hazard(warm) && warm["ends"] == calm_ends + round(warm["tile"] / 2) && ("sighting" in warm["events"]), "a fog bank slows her and blinds her lookout")
+	warm_waters["hazards"] = list("ice")
+	naval_check(tiller.voyage_hazard(warm) && warm["hazard"] == "ice" && warm["storm_until"] > world.time, "ice asks the crew to choose")
+	var/stock = length(tiller.voyage_rations())
+	naval_check(tiller.voyage_storm_resolve(warm, TRUE) && length(tiller.voyage_rations()) == stock, "forcing a way through ice takes no cargo")
+	tiller.end_voyage(null)
+	tiller.set_out(H, "scout", 4, 3, "faction:romeempire", 8, "the unknown water to the north", null, null, voyage_waters("pacific", "tropic"))
+	warm = tiller.voyage
+	warm_waters = warm["waters"]
+	warm_waters["hazards"] = list("cyclone")
+	tiller.voyage_hazard(warm)
+	calm_ends = warm["ends"]
+	naval_check(voyage_hazard_noun(warm) == "typhoon" && tiller.voyage_storm_resolve(warm) && warm["ends"] == calm_ends + 2 * warm["tile"], "a typhoon detour costs two chart tiles")
+	tiller.end_voyage(null)
 	// ---- Her load is measured before she sails (ship_crossing.dm) ----
 	var/load = tiller.craft ? sea_crossing_load(tiller) : null
 	naval_check(isnum(load) && load >= 0 && load <= 100, "her load is measured as a share of what a crossing carries ([load])")
@@ -233,6 +272,7 @@ var/naval_runtime_error = FALSE
 		if ("sighting" in mine["events"])
 			sighted = TRUE
 	naval_check(!sighted, "a lane crosses no chart, so the lookout sights nothing")
+	mine["storm_until"] = null // 200 rolls all but surely raised a squall; it is not under test here
 	mine["ends"] = world.time - 10
 	shard_group.peers["northamerica"]["state"] = "STOPPED"
 	naval_check(!tiller.voyage_lane_landfall(mine) && tiller.voyage == mine && mine["said"] == "The coast is not yet in sight.", "she waits off a coast whose world is down")

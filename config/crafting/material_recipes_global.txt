@@ -497,6 +497,8 @@ RECIPE: /material/electronics/,loudspeaker,/obj/structure/radio/receiver/loudspe
 RECIPE: /material/electronics/,portable radio,/obj/item/weapon/radio,12,100,0,1,none,141,0,0,8,null
 RECIPE: /material/electronics/,walkie-talkie radio,/obj/item/weapon/radio/walkietalkie,16,100,0,1,none,178,0,0,8,null
 RECIPE: /material/electronics/,radio headset,/obj/item/weapon/radio/walkietalkie/headset,8,80,0,1,none,210,0,0,8,null
+RECIPE: /material/electronics/,ILS localizer,/obj/structure/ils/localizer,10,200,1,1,none,126,0,0,8,null
+RECIPE: /material/electronics/,ILS glide slope antenna,/obj/structure/ils/glideslope,8,200,1,1,none,126,0,0,8,null
 RECIPE: /material/electronics/,mobile phone,/obj/item/weapon/telephone/mobile,20,100,0,1,none,212,0,0,8,null
 RECIPE: /material/electronics/,smartphone,/obj/item/weapon/telephone/mobile/smartphone,15,100,0,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,LED panel,/obj/structure/lamp/lamp_big/led,2,55,0,1,electrical,235,0,0,8,null
@@ -790,6 +792,8 @@ RECIPE: /material/leather/,gas hose,/obj/item/gas_hose,3,60,0,1,production,126,0
 RECIPE: /material/steel/,gas cylinder,/obj/item/weapon/reagent_containers/gas_vessel/cylinder,4,80,0,1,production,126,0,0,8,null
 RECIPE: /material/wood/,hydrogen generator,/obj/structure/gas_works/hydrogen_generator,10,150,1,1,production,126,0,0,8,null
 RECIPE: /material/steel/,electrolysis tank,/obj/structure/gas_works/electrolysis_tank,10,200,1,1,production,126,0,0,8,null
+RECIPE: /material/steel/,chlor-alkali brine cell,/obj/structure/gas_works/brine_cell,12,220,1,1,production,126,0,0,8,null
+RECIPE: /material/steel/,air separation plant,/obj/structure/gas_works/air_separation,25,300,1,1,production,126,0,0,8,null
 RECIPE: /material/steel/,water-gas retort,/obj/structure/gas_works/water_gas_retort,15,200,1,1,production,126,0,0,8,null
 RECIPE: /material/steel/,helium separator,/obj/structure/gas_works/helium_separator,20,250,1,1,production,126,0,0,8,null
 RECIPE: /material/steel/,gas compressor,/obj/structure/gas_compressor,15,200,1,1,production,126,0,0,8,null
@@ -3172,6 +3176,8 @@ RECIPE: /material/iron/,telescope,/obj/item/weapon/attachment/scope/adjustable/b
 RECIPE: /material/iron/,compass,/obj/item/weapon/compass,8,140,0,1,tools,46,0,0,8,null
 RECIPE: /material/iron/,barometer,/obj/item/weapon/barometer/empty,8,140,0,1,tools,46,0,0,8,null
 RECIPE: /material/iron/,anemometer,/obj/structure/weather_instrument/anemometer,6,120,1,1,tools,0,0,0,8,null
+RECIPE: /material/iron/,polar research station,/obj/structure/polar_station,20,300,1,1,tools,0,0,0,8,null
+RECIPE: /material/iron/,ice-core drill,/obj/structure/ice_core_drill,25,300,1,1,tools,0,0,0,8,null
 RECIPE: /material/glass/,thermometer,/obj/item/weapon/thermometer/empty,1,80,0,1,tools,46,0,0,8,null
 RECIPE: /material/iron/,firearm cleaning kit,/obj/item/weapon/gun_cleaning_kit,5,80,0,1,tools,0,90,0,8,null
 RECIPE: /material/iron/,clawhammer,/obj/item/weapon/hammer/modern,3,40,0,1,tools,110,0,0,8,null

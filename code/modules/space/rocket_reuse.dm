@@ -46,7 +46,7 @@
 	w_class = ITEM_SIZE_NORMAL
 
 /obj/structure/rocket_section/proc/engine()
-	return piece in list("E", "V", "M")
+	return piece in list("E", "V", "N", "M")
 
 /obj/structure/rocket_section/attackby(obj/item/W, mob/user)
 	var/mob/living/human/H = user

@@ -373,6 +373,10 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("off_world_mining", "Off-world Mining", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("pressure_suits"), 9))
 	register_research_node(new /datum/research_node("surface_vehicles", "Surface Vehicles", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("off_world_mining"), 9))
 	register_research_node(new /datum/research_node("local_resources", "Local Resources", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("surface_vehicles"), 9))
+	// The space tech after 2026 (docs/antarctic-frontier-plan.md): studied only
+	// at a working polar station on Antarctica (antarctic_programme.dm).
+	register_research_node(new /datum/research_node("polar_programme", "Polar Analogue Programme", "Industrial", 650, 7, RESEARCH_MODE_ANALYSIS, list("life_support","local_resources"), 9))
+	register_research_node(new /datum/research_node("nuclear_thermal", "Nuclear Thermal Propulsion", "Industrial", 620, 7, RESEARCH_MODE_ANALYSIS, list("polar_programme","nuclear_power"), 9))
 	// --- Industrial: Textiles gateway (the clothing lines live in the
 	// standalone Tailoring tree, registered at the bottom of this proc) ---
 	register_research_node(new /datum/research_node("weaving", "Weaving", "Industrial", 60, 0, RESEARCH_MODE_ANALYSIS, null, 0))
@@ -1005,6 +1009,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vehicleparts/frame/car/aircraft/section" = "powered_flight",
 		"/obj/structure/vehicleparts/axis/aircraft/airframe" = "powered_flight",
 		"/obj/structure/bed/chair/drivers/aircraft/loose" = "powered_flight",
+		"/obj/structure/ils/localizer" = "powered_flight",
+		"/obj/structure/ils/glideslope" = "powered_flight",
 		"/obj/structure/car_workshop/submarine_pen" = "submarines",
 		"/obj/structure/vehicleparts/frame/ship/steel/submarine/section" = "submarines",
 		"/obj/structure/vehicleparts/axis/ship/submarine/controls" = "submarines",
@@ -1046,6 +1052,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/gas_works/hydrogen_generator" = "powered_flight",
 		"/obj/structure/gas_works/helium_separator" = "powered_flight",
 		"/obj/structure/gas_works/electrolysis_tank" = "galvanic_cells",
+		"/obj/structure/gas_works/brine_cell" = "electricity",
+		"/obj/structure/gas_works/air_separation" = "electricity",
 		"/obj/structure/gas_works/water_gas_retort" = "utilities",
 		"/obj/item/weapon/reagent_containers/gas_vessel/cylinder" = "utilities",
 		"/obj/structure/gas_compressor" = "utilities",
@@ -2750,6 +2758,8 @@ var/global/list/node_grid_col_cache = null
 		// --- steam_power (7) ---
 		"/obj/structure/cellar_pump/steam" = "steam_power",
 		"/obj/structure/weather_instrument/anemometer" = "steam_power",
+		"/obj/structure/polar_station" = "steam_power",
+		"/obj/structure/ice_core_drill" = "electricity",
 		"/obj/structure/sewer_pump/steam" = "steam_power",
 		"/obj/structure/workshop_machine/steam_site/steam_shovel" = "steam_power",
 		"/obj/structure/workshop_machine/shear_legs/crane/steam" = "steam_power",

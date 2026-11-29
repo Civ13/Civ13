@@ -101,6 +101,20 @@ var/global/datum/train_edge_probe/train_edge_probe = new
 		require(!train_edge_route(edge, WEST), "a route heading inland")
 		pass("route", list("fraction" = route[3]))
 
+		mark("approach")
+		var/list/line = rail_approach_line(locate(X - 8, y0, z), EAST, 30)
+		require(islist(line) && line[1] == edge && line[2] == 8, "look down the line: [json_encode(line)]")
+		require(!rail_approach_line(locate(X - 8, y0, z), EAST, 5), "a border beyond range was seen")
+		require(!rail_approach_line(locate(X - 8, y0 + 2, z), EAST, 30), "a border seen with no track")
+		require(islist(train_edge_route(line[1], EAST)), "no route at the end of the line")
+		L.rail_approach_watch(L, 4)
+		require(!L.rail_approach || (L.rail_approach["id"] == "beta" && L.rail_approach["tiles"] == 0), "reckoning [json_encode(L.rail_approach)]")
+		L.rail_approach = null
+		L.rail_approach_told = null
+		L.rail_approach_riders = null
+		edge_approach_lands = null
+		pass("approach")
+
 		mark("railheads")
 		var/list/heads = train_edge_railheads()
 		var/east = 0

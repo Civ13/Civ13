@@ -1,8 +1,8 @@
 # Dynamic level allocation budget
 
-For proposed logical mine depths sharing bounded physical rectangles, see the
-[multi-depth mining plan](multi-depth-mining.md). It is design-only and does not
-add an allocation exception or establish memory admission for lit caves.
+Mines deeper than a land's own levels are planned as separate small regions, not
+levels of the land's world ([deep mines plan](multi-depth-mining.md)). It is
+design-only and adds no allocation exception.
 
 Production refuses new native grid growth with an explicit `UNMEASURED`
 reason, before native allocation, with two exceptions. A map that opts into a

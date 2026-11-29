@@ -269,7 +269,8 @@ server `host.json` names is one of the group's regions (matched by port): that
 server is then run only through the region rows, and its own Start server button
 and More menu are not offered. If it is not one of the regions the row is **This
 server**, with those buttons and its own card on the board. The status line lists,
-per region, its port, a staged update and its phase, a handover's new build and
+per region, its port, what an expedition slot holds (a land across the sea, or a mine
+with its flavor, depths and the land it hangs from), a staged update and its phase, a handover's new build and
 port, what the watchdog did (restarts, gave up, could not start it), a travel agent
 that is down and a world that does not answer as that region, and whether the
 travel coordinator runs.
@@ -364,15 +365,16 @@ of the caller; it waits up to 30 seconds for `control.php status` to report it r
 ### Player help tab
 
 When `control.group` is set the window adds a **Player help** tab for the
-group's "Ask for help" bridges, which the host service keeps running (the
-group config's `player_help`; see `scripts/shard-group/README.md`). It shows
-`shard_group.py help-status` every 5 seconds while open: every region of the
-group, its bridge's PID, whether its heartbeat is fresh, and a region stopped on
-request. **Stop all** runs `help-stop` (bridges finish their answers, then stay
-stopped until **Start all**, which runs `help-start`). The region list chooses one
-region for **Start region** and **Stop region** (`--region`; a region outside the
-config's `regions` started this way keeps running) and for the log view below. The bridges belong
-to the host service, so closing the launcher leaves them as they are.
+group's one "Ask for help" service, a single process that answers in every
+region and that the host service keeps running (the group config's
+`player_help`; see `scripts/shard-group/README.md`). It shows
+`shard_group.py help-status` every 5 seconds while open: the service's PID, how
+many regions it answers in, whether its heartbeat is fresh, and whether it was
+stopped on request. **Start** runs `help-start`, **Stop** runs `help-stop` (it
+finishes the answers in progress, then stays stopped until **Start**) and
+**Restart** runs `help-restart`. The log view below shows
+`player-help/shared/worker.log`. The service belongs to the host service, so
+closing the launcher leaves it running.
 `tests/LocalHelpTests.cs` covers the argv and answer parsing.
 
 An **Updates** tab appears with `control` or `bot`. It has one row each for the

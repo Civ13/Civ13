@@ -17,7 +17,7 @@ PATHS = ("code/_helpers/mobs.dm", "code/game/turfs/floor_attackby.dm",
          "code/modules/gameplay_bridge/bridge.dm", "code/modules/gameplay_bridge/mechanics.dm")
 DISABLED_SHA256 = {
  PATHS[0]: "a34ba95c48c2b2eacca7a64f0640f1339bdaab6a5509802ef6becebd41bf08a6",
- PATHS[1]: "419cda013b28a0f2017e75f6cb211e27cc91b3e023672b03b69c5599187a29f7",
+ PATHS[1]: "eee944dae09185ccdc59c16fc203f436dde1b3ccc322e0d8ad89e21cedb210eb",
  PATHS[2]: "03d24a6cfbdbce40b25d1d085f5eea5871970b64365579dc40d8dddad85ba37d",
  PATHS[3]: "0864eee5ae079c6d3f98bfc50fec6388e499168e21a0ec09a6b0df45edd7ea4b",
 }

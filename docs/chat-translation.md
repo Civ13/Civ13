@@ -18,6 +18,21 @@ messages are never sent ("Thibault Sommer makes a trench." had come back as
 detector needs a clear winner with at least two hints in lines of three or
 more words.
 
+- Translate chat (Val, 2026-11-29) has three modes in **Tabs... >
+  Translation**: **Off** (no Translate buttons, nothing is sent, and the world
+  refuses requests from a reader who chose it), **When I press Translate**
+  (the button described above) and **Automatically**. The mode and the reading
+  language are saved with the player's game preferences
+  (`chat_translate_mode`, `chat_translate_lang`, through
+  `?chat_translate_pref=<mode>&lang=<choice>`) and sent back with
+  `setTranslatePrefs(mode, lang)` when the window is ready, so the choice
+  follows the account. System language is stored as `system`; only a concrete language code goes to the translator. Speaker tags and their scope are saved on this device. The window keeps a copy in `civ13-chat-translate-v2`
+  (`{mode, lang, scope, speakers}`; an older `{enabled}` maps to auto or the button). If the
+  game preferences have no choice yet, a choice saved on that computer is
+  copied into them; a desktop default never is. In automatic mode with server
+  translation, plainly English lines for an English reader are not sent, and
+  on the world cached or plainly English lines do not count against the
+  per-minute allowance, so busy chat does not use it up.
 - Server: `hear_say` wraps speech the listener fully understood in
   `<span class='chat-tr'>` and garbled speech (scrambled, starred, nonverbal
   unseen, animal noises) in `<span class='chat-notr'>`. Radio, phone and
@@ -40,6 +55,23 @@ more words.
   and chat is shown as written.
 - Tests: `tests/chat/chat-translate.browser.test.js` (fake on-device APIs in
   headless Chromium) and `tests/chat_translation/test_markers.py`.
+
+### Translate selected speakers
+
+Use **Auto-translate** beside a player's message to tag their future lines.
+That switches automatic translation to **Tagged speakers only**. Use the same
+button again to untag them, or clear tags under **Tabs... > Translation**.
+The language selector offers **English**, **System language** (with English
+fallback), and the existing explicit choices. The original remains visible.
+A tag does not translate prior lines, and untagged eligible lines can still
+be translated one at a time.
+
+Tags cover ordinary understood character speech, typed character emotes and
+LOOC, and player OOC (including a region relay). In-character tags follow the
+displayed persona of the current body, not its BYOND account; tag it again if
+the body is replaced or the world restarts. OOC tags use only the displayed
+account name or alias. Hidden, garbled, private or device-only messages do not
+create a tag. No tag identifier goes to the translation service or chat history.
 
 ### Server translation (Val, 2026-11-21)
 

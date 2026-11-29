@@ -22,6 +22,9 @@ var/global/list/field_activities = list(
 	"diagnosis" = "sick patients diagnosed with a doctor's handbook",
 	"reactions" = "syntheses run at a reaction bench",
 	"samples" = "survey samples analysed at a mission console",
+	"meteorite_analysis" = "lunar or Martian meteorites analysed at a mission console",
+	"winter_over" = "winters kept at a polar research station",
+	"ice_core" = "ice cores drilled from below 1,000 m",
 	"harvests" = "crops harvested",
 	"forage" = "finds made foraging",
 	"butchering" = "animals butchered",
@@ -39,6 +42,9 @@ var/global/list/field_experiments = field_experiments_table()
 // with a size limit, and this list is large.
 /proc/field_experiments_table()
 	return list(
+	"polar_programme_winter" = list("polar_programme", "winter_over", 1, 0.3, "Keep a polar station through a winter"),
+	"polar_programme_cores" = list("polar_programme", "ice_core", 5, 0.2, "Drill 5 ice cores from below 1,000 m"),
+	"polar_programme_meteorite" = list("polar_programme", "meteorite_analysis", 1, 0.2, "Analyse a lunar or Martian meteorite at a mission console"),
 	"emergency_medicine_theatre" = list("emergency_medicine", "surgery", 15, 0.3, "Complete 15 surgery steps"),
 	"emergency_medicine_cases" = list("emergency_medicine", "diagnosis", 6, 0.2, "Diagnose 6 sick patients with a doctor's handbook"),
 	"soil_science_harvests" = list("soil_science", "harvests", 40, 0.4, "Harvest 40 crops"),

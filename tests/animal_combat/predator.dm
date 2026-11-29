@@ -9,6 +9,8 @@
 	L.stop_feeding()
 	L.next_melee_attack = 0
 	L.stance = HOSTILE_STANCE_IDLE
+	L.chase_forgive()
+	L.chase_target = null
 	L.forceMove(locate(lx, 4, 1))
 	H.forceMove(locate(hx, 4, 1))
 
@@ -106,6 +108,66 @@
 	combat_assert(L.animal_provoked(H) && L.target_mob == H && L.provoked_by == H && L.stance == HOSTILE_STANCE_ATTACK, "Hurt predator did not turn on its attacker")
 	L.AttackTarget()
 	combat_assert(L.target_mob == H, "Predator forgave its attacker")
+
+	// A long chase without a bite ends, and the target is left alone for a while.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.npc_set_combat_target(H)
+	L.stance = HOSTILE_STANCE_ATTACK
+	combat_assert(L.chase_applies() && !L.chase_note_progress(), "Chase did not start counting")
+	var/chase_gave_up_early = FALSE
+	for (var/i = 1, i < L.chase_give_up_tiles, i++)
+		L.forceMove(locate((i % 2) ? 5 : 6, 4, 1))
+		if (L.chase_note_progress())
+			chase_gave_up_early = TRUE
+	combat_assert(!chase_gave_up_early && L.target_mob == H && L.chase_tiles == L.chase_give_up_tiles - 1, "Predator gave up before chase_give_up_tiles")
+	L.forceMove(locate((L.chase_give_up_tiles % 2) ? 5 : 6, 4, 1))
+	combat_assert(L.chase_note_progress() && !L.target_mob && L.stance == HOSTILE_STANCE_IDLE && L.chase_given_up_on == H, "Predator kept chasing past chase_give_up_tiles")
+	combat_assert(L.FindTarget() != H, "Predator went straight back after a person it gave up on")
+	L.chase_given_up_until = world.time
+	combat_assert(L.FindTarget() == H, "Chase cooldown never ended")
+	// Through AttackTarget: one more tile out of reach ends the chase there too.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.npc_set_combat_target(H)
+	L.stance = HOSTILE_STANCE_ATTACK
+	L.chase_note_progress()
+	L.chase_tiles = L.chase_give_up_tiles - 1
+	L.forceMove(locate(5, 4, 1))
+	combat_assert(!L.AttackTarget() && !L.target_mob && L.chase_given_up_on == H, "AttackTarget did not end a long chase")
+	// A target that gets chase_give_up_distance away is given up at once.
+	// The fixture map is 8 tiles wide, so the distance is lowered to 5 here.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.npc_set_combat_target(H)
+	L.stance = HOSTILE_STANCE_ATTACK
+	combat_assert(L.chase_give_up_distance == 10, "Chase give-up distance is not ten tiles")
+	L.chase_give_up_distance = 6
+	combat_assert(!L.chase_note_progress() && L.target_mob == H, "Predator gave up a target closer than chase_give_up_distance")
+	L.chase_give_up_distance = 5
+	combat_assert(!L.AttackTarget() && !L.target_mob && L.stance == HOSTILE_STANCE_IDLE && L.chase_given_up_on == H, "Predator kept chasing a target chase_give_up_distance away")
+	combat_assert(L.FindTarget() != H, "Distance give-up skipped the cooldown")
+	L.chase_give_up_distance = initial(L.chase_give_up_distance)
+	L.forceMove(locate(5, 4, 1))
+	// Hurt by an attacker chase_give_up_distance or more away, it flees instead.
+	predator_reset(L, H, 6, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.chase_give_up_distance = 5
+	combat_assert(!L.animal_provoked(H) && !L.target_mob && L.provoked_by != H && L.chase_cooling_down(H) && L.FindTarget() != H, "Predator hurt from range charged instead of fleeing")
+	L.chase_give_up_distance = initial(L.chase_give_up_distance)
+	walk(L, 0)
+	L.forceMove(locate(5, 4, 1))
+	// Hurting it starts a fresh chase despite the cooldown.
+	L.forceMove(locate(5, 4, 1))
+	combat_assert(L.animal_provoked(H) && L.target_mob == H && !L.chase_cooling_down(H), "Hurt predator ignored an attacker it gave up on")
+	// A bite resets the count.
+	predator_reset(L, H, 2, 1)
+	L.simplehunger = L.predator_starving_hunger - 1
+	L.npc_set_combat_target(H)
+	L.stance = HOSTILE_STANCE_ATTACK
+	L.chase_note_progress()
+	L.chase_tiles = L.chase_give_up_tiles - 1
+	combat_assert(L.AttackTarget() && L.chase_tiles == 0 && L.target_mob == H, "A bite did not reset the chase")
 
 	// One bite per cooldown, however many callers reach it in one tick.
 	predator_reset(L, H, 2, 1)

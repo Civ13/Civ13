@@ -27,6 +27,9 @@
 	var/register_state = ""
 
 /obj/structure/hull_tiller/Destroy()
+	var/obj/item/weapon/cartography_map/M = sea_chart()
+	if (M)
+		M.forceMove(get_turf(src))
 	if (craft)
 		var/datum/craft/C = craft
 		craft = null
@@ -155,7 +158,7 @@
 	var/top = upper ? B.top_tile_count() : 0
 	var/list/open = open_sides()
 	var/open_text = open.len ? " [open.len] side\s of her deck are open: rail them before she can be refitted." : ""
-	return "[capitalize(craft.name)]: [B.tile_count()] tiles of hull[upper ? "[hold ? "," : " and"] [upper] of upper deck[top ? " with [top] of second deck above" : ""]" : ""][hold ? " and [hold] of hold" : ""], [speeds[craft.speed + 1]], bow to the [dir2text(B.dir)], anchor [craft.anchored ? "down" : "up"][craft.running_dark ? ", running dark" : ""][craft.grapple ? ", held by grappling lines" : ""]. [craft.drives_text()] [craft.magnetic_text()][craft.armour_text()][craft.ledger ? " [craft.ledger.status_text()]" : ""][open_text]"
+	return "[capitalize(craft.name)]: [B.tile_count()] tiles of hull[upper ? "[hold ? "," : " and"] [upper] of upper deck[top ? " with [top] of second deck above" : ""]" : ""][hold ? " and [hold] of hold" : ""], [speeds[craft.speed + 1]], bow to the [dir2text(B.dir)], anchor [craft.anchored ? "down" : "up"][craft.running_dark ? ", running dark" : ""][craft.grapple ? ", held by grappling lines" : ""]. [craft.drives_text()] [craft.magnetic_text()][craft.armour_text()][craft.ledger ? " [craft.ledger.status_text()]" : ""][open_text] [sea_chart_status()]"
 
 /obj/structure/hull_tiller/examine(mob/user)
 	..()
@@ -181,7 +184,7 @@
 	if (voyage || crossing_hold_current())
 		voyage_status_menu(H)
 		return
-	var/list/options = list("Sea chart", "Ship's papers", "Draw her lines", "Hail a ship", "Make for a berth")
+	var/list/options = list("Chart station", "Sea chart", "Ship's papers", "Draw her lines", "Hail a ship", "Make for a berth")
 	// Open sides on her deck (hull_sides.dm).
 	if (length(open_sides()))
 		options += "Rail her sides"
@@ -257,6 +260,9 @@
 		return
 	if (choice == "Leave these waters")
 		crossing_menu(H)
+		return
+	if (choice == "Chart station")
+		sea_chart_orders(H)
 		return
 	if (choice == "Set out on a voyage")
 		voyage_menu(H)

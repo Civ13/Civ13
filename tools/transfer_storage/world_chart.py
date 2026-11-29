@@ -133,6 +133,8 @@ SLOT_GROW = 'grow'
 GROW_WISH = 'request.json'
 GROWING = 'a new harbour is being built for that land. Set out for it again in a few minutes.'
 
+# A wish the host failed for a mine names the mine (mine_service.py), never a tile.
+MINE_KEY = re.compile(r'^mine-[1-9][0-9]{0,6}$')
 _VOYAGE = re.compile(r'^[a-z0-9_\-]{1,80}$')
 _OWNER = re.compile(r'^(admin|faction:[a-z0-9_\-]{1,40}|crew:[a-z0-9_\-]{1,40})$')
 
@@ -620,19 +622,28 @@ class WorldChart:
             return True
         return any((self.expeditions / SLOT_ABANDONED / (slot + '.json')).exists() for slot in self.slots)
 
+    def take_slot(self, now):
+        """A free slot for a new world, as (slot, None), or (None, why): 'clearing'
+        (a land is being archived or parked, or the stalest empty land is
+        parked now, so a slot is free soon), 'growing' (the host was asked for
+        one more slot: lands and mines are never capped) or 'none'. Lands and
+        mines (tools/transfer_storage/mine_service.py) share the slots."""
+        slot = next((s for s in self.slots if self.slot_free(s)), None)
+        if slot:
+            return slot, None
+        if self.clearing() or self.make_room(now):
+            return None, 'clearing'
+        return None, ('growing' if self.request_slot(now) else 'none')
+
     def place(self, x, y, voyage=None, now=None):
         """Gives the land of tile (x, y), which has no world, a slot: a new land
         is generated there, a parked one restored. Returns (slot, None) or
         (None, why not)."""
         now = int(time.time() if now is None else now)
         tile = self.template(x, y)
-        slot = next((s for s in self.slots if self.slot_free(s)), None)
+        slot, wait = self.take_slot(now)
         if not slot:
-            # A land being archived or parked frees its slot soon; else the stalest empty land is parked.
-            # With nothing to lay up, the host is asked for one more slot: lands are never capped.
-            if self.clearing() or self.make_room(now):
-                return None, CLEARING
-            return None, (GROWING if self.request_slot(now) else NO_SLOT)
+            return None, {'clearing': CLEARING, 'growing': GROWING}.get(wait, NO_SLOT)
         parked = self.parked(x, y)
         _write_json(self.expeditions / SLOT_WANTED / (slot + '.json'),
                     {'region': slot, 'key': '%d,%d' % (x, y), 'template': tile['template'], 'voyage': voyage, 'at': now,
@@ -658,7 +669,7 @@ class WorldChart:
             return True
         return bool(self.parked(x, y)) and self.place(x, y, None, now)[0] is not None
 
-    def set_course(self, voyage, owner, x, y, origin=None, now=None, by=None):
+    def set_course(self, voyage, owner, x, y, origin=None, now=None, by=None, route_seed=None):
         """A ship of owner sets course for land tile (x, y); by is the account
         at her tiller. Returns the course ({'state': 'ASSIGNED' | 'READY' |
         'REFUSED', 'region', 'reason'...}), the same one again for a voyage
@@ -674,7 +685,9 @@ class WorldChart:
         tile = self.template(x, y)
         if self.terrain(x, y) in ('OCEAN', 'MAINLAND') or not tile:
             return self._refuse(voyage, owner, x, y, origin, 'there is no charted land there', now)
-        if (x, y) not in self.seen(owner) and tile['state'] not in ('SETTLED', 'CLAIMED'):
+        if route_seed is not None and (not isinstance(route_seed, str) or route_seed != tile['template'].get('seed')):
+            return self._refuse(voyage, owner, x, y, origin, 'that sea chart is stale', now)
+        if route_seed is None and (x, y) not in self.seen(owner) and tile['state'] not in ('SETTLED', 'CLAIMED'):
             return self._refuse(voyage, owner, x, y, origin, 'your chart does not show that land', now)
         if tile['state'] == 'LOST':
             return self._refuse(voyage, owner, x, y, origin, 'that land was abandoned for good', now)
@@ -713,6 +726,8 @@ class WorldChart:
             changed = True
         for slot, record in failed.items():
             key = str(record.get('key') or '')
+            if MINE_KEY.match(key):
+                continue  # a mine that could not form: the mine service reads and clears it
             if record.get('parked'):
                 # A parked land that could not be restored is parked still: nothing of it is lost.
                 for voyage, x, y in self.db.execute(

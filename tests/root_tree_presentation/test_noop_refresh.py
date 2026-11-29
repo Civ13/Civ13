@@ -155,7 +155,7 @@ class NoOpRefresh(unittest.TestCase):
     def test_overlay_writes_rgb_into_each_corner_matrix_slot(self):
         source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
         proc = P.fragment(source, '/atom/movable/lighting_overlay/proc/update_overlay(')
-        writes = proc[proc.index('\n\t\tL[i'):proc.index('\n\tif (L.len')]
+        writes = proc[proc.index('\n\t\tL[i'):proc.index('\n\tvar/matrix_len =')]
         writes = '\n'.join(line[1:] for line in writes.strip('\n').splitlines())
         writes = writes.replace('* .', '* factor')
 
@@ -179,12 +179,52 @@ class NoOpRefresh(unittest.TestCase):
         project(shifted)(matrix, 5, 1, 2, 4, 0.25)
         self.assertEqual(list(matrix)[4:7], [0, 0.5, 1])
 
+    def test_overlay_copies_only_validated_color_matrices(self):
+        source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
+        proc = P.fragment(source, '/atom/movable/lighting_overlay/proc/update_overlay(')
+        start = proc.index('\tvar/current_color = color')
+        setup = proc[start:proc.index('\n\t#ifdef OPENDREAM', start)]
+        copies = []
+
+        class ColorMatrix(Values):
+            def __bool__(self):
+                return True
+
+            def copy(self):
+                copies.append(self)
+                return ColorMatrix(self)
+
+        def project(block):
+            code = '/proc/scratch_matrix()\n' + block + '\n\treturn L\n'
+            return compile_proc(code, '/proc/scratch_matrix(', 'color', environment())
+
+        scratch = project(setup)
+        for displayed in (ColorMatrix(), ColorMatrix([0.25] * 20)):
+            with self.subTest(length=len(displayed)):
+                copies.clear()
+                result = scratch(displayed)
+                self.assertIsNot(result, displayed)
+                self.assertEqual(result, displayed)
+                self.assertEqual(copies, [displayed])
+        copies.clear()
+        for value in (None, 0, 7, '#abcdef'):
+            with self.subTest(color=value):
+                self.assertEqual(scratch(value), [])
+                self.assertIsNot(scratch(value), scratch(value))
+        self.assertEqual(copies, [])
+
+        alias = project(setup.replace('current_matrix.Copy()', 'current_matrix'))
+        displayed = ColorMatrix([0.25] * 20)
+        self.assertIs(alias(displayed), displayed)
+        alias(displayed)[1] = 0.75
+        self.assertEqual(displayed[1], 0.75)
+
     def commit_tail(self,old_invalidation=False, *, replace=None):
         source=(ROOT/'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
         proc=P.fragment(source,'/atom/movable/lighting_overlay/proc/update_overlay(')
-        snapshot = '\tvar/current_color = color\n'
-        scratch = '\tvar/list/L = current_color ? copylist(current_color) : list()\n'
-        self.assertIn(snapshot + scratch, proc)
+        start = proc.index('\tvar/current_color = color')
+        snapshot = proc[start:proc.index('\tvar/list/L =', start)]
+        length_assignment = re.search(r'^\tvar/matrix_len = .+\n', proc, re.M)[0]
         tail=proc[proc.index('\t// Check against last values'):]
         # Select the BYOND assignment before dropping the presentation guard.
         tail, selections = re.subn(r'^\t#ifdef OPENDREAM\n[^\n]+\n\t#else\n([^\n]+)\n\t#endif$',
@@ -198,7 +238,7 @@ class NoOpRefresh(unittest.TestCase):
         if old_invalidation:
             tail=tail.replace('\troot_tree_light_changed(loc)\n','')
             tail='\troot_tree_light_changed(loc)\n'+tail
-        code='/proc/commit_light()\n'+snapshot+tail+'\treturn list(color_committed, last_luminosity, color, luminosity)\n'
+        code='/proc/commit_light()\n'+snapshot+length_assignment+tail+'\treturn list(color_committed, last_luminosity, color, luminosity)\n'
         calls=[];env=environment();env.update(root_tree_light_changed=lambda loc:calls.append(loc),loc='root')
         f=compile_proc(code,'/proc/commit_light(','L, new_luminosity, color_committed, color, last_luminosity',env)
         return f,calls
@@ -221,11 +261,16 @@ class NoOpRefresh(unittest.TestCase):
         self.assertEqual(calls, ['root'])
         f,calls=self.commit_tail();f(Values(old),False,True,old,True)
         self.assertEqual(calls,['root'])
+        for invalid_color in (None, 0, 7, '#abcdef'):
+            with self.subTest(invalid_color=invalid_color):
+                f, calls = self.commit_tail()
+                self.assertIsNotNone(f(Values(), True, True, invalid_color, True))
+                self.assertEqual(calls, ['root'])
         # An overlay that has never committed (pool reset) always commits.
         f,calls=self.commit_tail();f(Values(old),True,False,old,True)
         self.assertEqual(calls,['root'])
         compared_to_scratch, calls = self.commit_tail(replace=(
-            'color_committed ? current_color : null', 'color_committed ? L : null'))
+            'L[i] != current_matrix[i]', 'L[i] != L[i]'))
         self.assertIsNone(compared_to_scratch(incoming, True, True, old, True))
         self.assertEqual(calls, [])
         mutant,calls=self.commit_tail(old_invalidation=True)
@@ -260,10 +305,10 @@ class NoOpRefresh(unittest.TestCase):
         displayed = MatrixValues([0.25] * 20)
         changed_tail = MatrixValues(displayed)
         changed_tail[20] = 0.5
-        truncated, notifications = self.commit_tail(replace=('1 to L.len', '1 to L.len - 1'))
+        truncated, notifications = self.commit_tail(replace=('1 to matrix_len', '1 to matrix_len - 1'))
         self.assertIsNone(truncated(changed_tail, True, True, displayed, True))
         self.assertEqual(notifications, [])
-        ignored_length, notifications = self.commit_tail(replace=('L.len == last_color.len', 'TRUE'))
+        ignored_length, notifications = self.commit_tail(replace=('matrix_len == current_matrix.len', 'TRUE'))
         self.assertIsNone(ignored_length(MatrixValues([0.25] * 19), True, True, displayed, True))
         self.assertEqual(notifications, [])
 

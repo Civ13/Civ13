@@ -51,7 +51,7 @@
 /proc/create_all_lighting_corners(var/defer_activity = FALSE)
 	var/list/fresh_corners = list()
 	for (var/zlevel = 1 to max_lighting_z())
-		fresh_corners += create_lighting_corners_zlevel(zlevel, defer_activity)
+		create_lighting_corners_zlevel(zlevel, defer_activity, fresh_corners)
 	if (!defer_activity)
 		global.lighting_corners_initialised = TRUE
 	return fresh_corners
@@ -70,8 +70,10 @@
 		if (environment_sweep_pause(++work))
 			work = 0
 
-/proc/create_lighting_corners_zlevel(var/zlevel, var/defer_activity = FALSE)
-	var/list/fresh_corners = list()
+// Bulk startup appends directly to its accumulator. Standalone calls own a fresh list.
+/proc/create_lighting_corners_zlevel(var/zlevel, var/defer_activity = FALSE, var/list/fresh_corners = null)
+	if (isnull(fresh_corners))
+		fresh_corners = list()
 	var/work = 0
 	for (var/turf/T in block(locate(1, 1, zlevel), locate(world.maxx, world.maxy, zlevel)))
 
@@ -163,6 +165,8 @@ var/created_lighting_corners_and_overlays = FALSE
 // Run map effects for the completed request, after a queued target has settled.
 /proc/apply_time_of_day_effects(target)
 	sun_shadows_phase(target)
+	antarctic_meteorite_step() // antarctic_meteorites.dm
+	polar_stations_step() // antarctic_polar_station.dm
 	if (target == "Night" && map && map.ID == MAP_NOMADS_WASTELAND_2)
 		var/obj/map_metadata/nomads/wasteland/two/map2 = map
 		map2.zombies(TRUE)

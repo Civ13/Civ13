@@ -925,6 +925,17 @@ var/floor_probe_waits = 0
 	sniper.lying = FALSE
 	suit.process_interval(2)
 	probe_check(!sniper.ghillie_hidden, "standing up keeps you visible")
+	sniper.lying = TRUE
+	suit.process_interval(2)
+	probe_check(sniper.ghillie_hidden && sniper.alpha == 40, "the prone wearer fades again before buckling")
+	var/obj/structure/bed/fieldbed/fieldbed = new(get_turf(sniper))
+	probe_check(fieldbed.buckle_mob(sniper) && sniper.buckled == fieldbed && sniper.lying, "buckling to a field bed keeps the wearer prone")
+	suit.process_interval(2)
+	probe_check(!sniper.ghillie_hidden && sniper.alpha == 255, "buckling a prone wearer reveals them at the next camouflage update")
+	sniper.ghillie_moved_at = world.time - 40
+	suit.process_interval(2)
+	probe_check(!sniper.ghillie_hidden && sniper.alpha == 255, "the wearer stays visible while buckled to the bed")
+	qdel(fieldbed)
 	var/mob/living/human/snowman = probe_human(5, 27, "Snowman")
 	var/obj/item/clothing/suit/storage/ghillie/winter/WS = new(locate(5, 27, 1))
 	snowman.equip_to_slot(WS, slot_wear_suit)

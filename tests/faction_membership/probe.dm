@@ -57,6 +57,27 @@ var/global/datum/probe_activity/player_activity = new
 /obj/map_metadata/proc/faction_roster_remove(faction, account)
 	return
 
+// Houses (faction_houses.dm) are probed in tests/faction_houses; here no
+// character has an account, so each one is a house of its own.
+#define SPAN_NOTICE(X) X
+var/global/list/human_mob_list = list()
+/proc/owner_key_account(key)
+	return key
+/proc/faction_rename_assoc_key(list/L, old_key, new_key)
+	return
+/obj/map_metadata/var/list/player_houses_state = list()
+/obj/map_metadata/proc/player_house_bound_id(account)
+	return null
+/obj/map_metadata/proc/faction_rosters()
+	return list()
+/obj/map_metadata/proc/faction_roster(faction)
+	return list()
+/obj/map_metadata/var/list/probe_recruitment = list()
+/obj/map_metadata/proc/recruitment_state()
+	return probe_recruitment
+/mob/living/human/proc/restrained()
+	return FALSE
+
 /proc/check(condition, label)
 	if (!condition)
 		probe_failures += label

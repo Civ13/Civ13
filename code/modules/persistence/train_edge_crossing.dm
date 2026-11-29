@@ -11,8 +11,8 @@
 // their working state and what stands on their decks, by the bounded train
 // codec (train_transfer_codec.dm).
 //
-// The far side must have a line too: track laid straight in from its own edge
-// near the matching place, long enough for the whole train. Every land tells
+// The far side must have a line too: track pointing inland at its edge
+// near the matching place, then a route long enough for the whole train. Every land tells
 // the others where its lines meet the edge (train_edge_railheads(), in its
 // shard status), so a driver is told before setting off when no line meets
 // theirs. The train comes out on that line, tail at the border, heading inland
@@ -31,7 +31,7 @@
 #define TRAIN_EDGE_SNAP 24
 // The most railheads a land tells the others about.
 #define TRAIN_EDGE_RAILHEADS_MAX 32
-// The longest straight run in from the edge a railhead reports.
+// The longest route in from the edge a railhead reports.
 #define TRAIN_EDGE_RUN_MAX 70
 // How far along the edge an arriving train may be laid fresh track as a last
 // resort when every line there is blocked.
@@ -101,16 +101,47 @@ var/global/list/train_edge_trips = null
 	var/list/peer = shard_group && shard_group.peers ? shard_group.peers[id] : null
 	return peer ? peer["name"] : id
 
-// How many straight rail tiles run in from the edge at position a along side.
+// Follow the same active route as a moving train. Return head-first section
+// centres and facings, excluding the outward rim tile. Seen centres bound
+// loops, and an approach may not return to the crossing rim.
+/proc/train_edge_trace(side, a, count)
+	var/border_dir = region_edge_dir(side)
+	var/turf/rim = region_edge_turf(side, a, 0)
+	var/inward = turn(border_dir, 180)
+	if (!border_dir || !rail_straight_along(rim, inward))
+		return null
+	var/list/centres = list()
+	var/list/headings = list()
+	var/list/seen = list(rim)
+	var/turf/current = rim
+	var/heading = inward
+	for (var/i = 1 to min(count, TRAIN_EDGE_RUN_MAX - 1))
+		var/list/next = train_rail_target_from(current, heading)
+		if (!next)
+			break
+		var/turf/T = next[1]
+		if (!T || (T in seen) || T.z != rim.z || rail_turf_on_map_edge(T))
+			break
+		// The border rail itself must lead directly inward, not switch sideways.
+		if (i == 1 && T != get_step(rim, inward))
+			break
+		var/towards = get_dir(current, T)
+		if (headings.len && (towards in cardinal) && rail_bend_at(current))
+			headings[1] = rail_arc_facing(current, towards)
+		current = T
+		heading = next[2]
+		seen += T
+		centres.Insert(1, T)
+		headings.Insert(1, heading)
+	return list(centres, headings)
+
 /proc/train_edge_run(side, a)
-	var/inward = turn(region_edge_dir(side), 180)
-	. = 0
-	while (. < TRAIN_EDGE_RUN_MAX && rail_straight_along(region_edge_turf(side, a, .), inward))
-		.++
+	var/list/trace = train_edge_trace(side, a, TRAIN_EDGE_RUN_MAX - 1)
+	return trace ? length(trace[1]) + 1 : 0
 
 // What this land tells the others about where its lines meet the map edge:
-// list(side, region beyond, fraction along that stretch, straight run,
-// fraction window). Cached until the track changes anywhere.
+// list(side, region beyond, fraction along that stretch, route length,
+// fraction window). Cached until the track or a switch changes.
 var/global/list/train_edge_railheads_cache = null
 var/global/train_edge_railheads_serial = -1
 
@@ -173,8 +204,8 @@ var/global/train_edge_railheads_serial = -1
 			return null
 		short = TRUE
 	if (short)
-		return "The line in [place] is too short for this train: it needs [count + 1] tiles of straight track in from the border."
-	return "No railway meets yours on the [place] side. Lay straight track up to the border there, close to where you would walk out, first."
+		return "The line in [place] is too short for this train: it needs [count + 1] connected rail tiles in from the border."
+	return "No railway meets yours on the [place] side. Lay track pointing inland from the border there, close to where you would walk out, first."
 
 // ---------------------------------------------------------------- leaving
 
@@ -488,30 +519,56 @@ var/global/train_edge_railheads_serial = -1
 // position a: tail one tile in from the border, head count tiles in, every
 // deck tile clear. With rails the line must already run straight in there;
 // without, the ground must be bare and dry, ready for fresh track.
+// Keep the conservative three-wide clearance used by the crossing, with
+// each section checked on its own heading rather than on the border bearing.
+/proc/train_edge_deck_clear(turf/T, heading, bare = FALSE)
+	var/list/tiles = train_platform_tiles(T, heading)
+	if (!tiles[1] || !tiles[2] || !tiles[3])
+		return FALSE
+	for (var/turf/D in tiles)
+		if (D.density || (bare && !region_edge_ground(D, TRUE)))
+			return FALSE
+		for (var/atom/movable/A in D)
+			if (isliving(A) || istype(A, /obj/structure/trains) || istype(A, /obj/structure/train_part))
+				return FALSE
+			if (A.density && !istype(A, /obj/structure/rails) && !istype(A, /atom/movable/lighting_overlay))
+				return FALSE
+	return TRUE
+
+/proc/train_edge_tracked_landing(side, a, count)
+	if (count < 1 || count >= TRAIN_EDGE_RUN_MAX)
+		return null
+	var/list/trace = train_edge_trace(side, a, count)
+	if (!trace)
+		return null
+	var/list/centres = trace[1]
+	var/list/headings = trace[2]
+	if (centres.len != count)
+		return null
+	for (var/i = 1 to count)
+		if (!train_edge_deck_clear(centres[i], headings[i]))
+			return null
+	return trace
+
 /proc/train_edge_strip_at(side, a, count, rails = TRUE)
+	if (rails)
+		var/list/trace = train_edge_tracked_landing(side, a, count)
+		return trace ? trace[1] : null
 	var/inward = turn(region_edge_dir(side), 180)
 	var/list/centres = list()
 	for (var/depth = 0 to count)
 		var/turf/T = region_edge_turf(side, a, depth)
-		if (!T)
-			return null
-		if (rails ? !rail_straight_along(T, inward) : (rail_at(T) || !region_edge_ground(T, TRUE)))
+		if (!T || rail_at(T) || !region_edge_ground(T, TRUE))
 			return null
 		if (!depth)
 			continue
-		for (var/turf/D in train_platform_tiles(T, inward))
-			if (!D || D.density || (!rails && !region_edge_ground(D, TRUE)))
-				return null
-			for (var/atom/movable/A in D)
-				if (isliving(A) || istype(A, /obj/structure/trains) || istype(A, /obj/structure/train_part))
-					return null
-				if (A.density && !istype(A, /obj/structure/rails) && !istype(A, /atom/movable/lighting_overlay))
-					return null
+		if (!train_edge_deck_clear(T, inward, TRUE))
+			return null
 		centres.Insert(1, T)
 	return centres
 
 // Where on this land's side a train from region from comes in at fraction f:
-// list(centres, laid) or null. The line nearest the matching place first, then
+// list(centres, laid, headings) or null. The line nearest the matching place first, then
 // any other clear line on that stretch, then fresh track on bare ground near it.
 /proc/train_edge_landing(side, from, f, count)
 	var/list/bounds = region_edge_bounds(side, from)
@@ -533,9 +590,9 @@ var/global/train_edge_railheads_serial = -1
 				best = i
 		var/a = heads[best]
 		heads.Cut(best, best + 1)
-		var/list/centres = train_edge_strip_at(side, a, count, TRUE)
-		if (centres)
-			return list(centres, FALSE)
+		var/list/trace = train_edge_tracked_landing(side, a, count)
+		if (trace)
+			return list(trace[1], FALSE, trace[2])
 	for (var/off = 0 to TRAIN_EDGE_LAY_SEARCH)
 		for (var/sign in list(1, -1))
 			if (!off && sign < 0)
@@ -548,7 +605,7 @@ var/global/train_edge_railheads_serial = -1
 				var/inward = turn(region_edge_dir(side), 180)
 				for (var/depth = 0 to count)
 					track_make_rail(region_edge_turf(side, a, depth), inward, FALSE)
-				return list(centres, TRUE)
+				return list(centres, TRUE, null)
 	return null
 
 // Where an arriving (or turned back) rider of a train crossing appears. The
@@ -572,6 +629,7 @@ var/global/train_edge_railheads_serial = -1
 	var/count = length(M["segments"])
 	var/list/E = R["edge"]
 	var/list/centres = null
+	var/list/headings = null
 	var/heading = R["heading"]
 	var/laid = FALSE
 	if (!incoming)
@@ -592,8 +650,9 @@ var/global/train_edge_railheads_serial = -1
 		if (landing)
 			centres = landing[1]
 			laid = landing[2]
+			headings = landing[3]
 			heading = turn(region_edge_dir(side), 180)
-	var/obj/structure/trains/head = centres ? train_transfer_build(M, centres, heading, TRUE) : null
+	var/obj/structure/trains/head = centres ? train_transfer_build(M, centres, heading, TRUE, headings) : null
 	var/turf/ashore = head ? get_turf(head) : null
 	if (!ashore)
 		// No line and no ground for one: what it carried is put down where walkers come out.

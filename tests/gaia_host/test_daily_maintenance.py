@@ -154,7 +154,8 @@ class DailyMaintenanceTests(unittest.TestCase):
             fetch_remote=lambda group, platform=None: True, update_offline=update_offline,
             Platform=lambda: FakePlatform(hosts[0]), HEX40=shard_group.HEX40,
             fresh_world=types.SimpleNamespace(pending=lambda host: Path('/nonexistent/fresh-world')),
-            process_alive=lambda pid: False, live_mainland_revision=shard_group.live_mainland_revision)
+            process_alive=lambda pid: False, live_mainland_revision=shard_group.live_mainland_revision,
+            MainlandUpdateDeferred=shard_group.MainlandUpdateDeferred)
 
     def maintain(self, group, hosts, **kwargs):
         return daily_maintenance.run(self.this(hosts, **kwargs), group, platform=hosts[0].platform,
@@ -306,6 +307,108 @@ class DailyMaintenanceTests(unittest.TestCase):
         gaia = FakeHost('gaia', refuse='no staged build newer than the running one')
         result = self.maintain(group, [gaia])
         self.assertIn('not updated', result['problems']['gaia'])
+
+    def busy_mainland(self, gaia, passes):
+        """Gaia's action lock is held (an empty-world handover or a save) for `passes` sleeps."""
+        lock = Path(self.tmp.name) / 'gaia-action.lock'
+        lock.write_text('handover')
+        gaia.lock = lock
+        left = [passes]
+
+        def sleep(seconds):
+            self.clock.sleep(seconds)
+            left[0] -= 1
+            if left[0] == 0:
+                lock.unlink()
+        return sleep
+
+    def test_a_scheduled_run_waits_for_a_busy_mainland_instead_of_losing_the_day(self):
+        group = self.load()
+        gaia, peer = FakeHost('gaia'), FakeHost('asia')
+        sleep = self.busy_mainland(gaia, 3)
+        result = daily_maintenance.run(self.this([gaia, peer]), group, scheduled=True, platform=gaia.platform,
+                                       sleep=sleep, clock=self.clock)
+        self.assertEqual({'revision': NEW, 'problems': {}}, result)
+        self.assertEqual((NEW, NEW), (gaia.built, peer.built))
+
+    def test_a_mainland_that_stays_busy_still_ends_the_scheduled_run(self):
+        group = self.load()
+        gaia, peer = FakeHost('gaia'), FakeHost('asia')
+        sleep = self.busy_mainland(gaia, -1)
+        started = self.clock.now
+        with self.assertRaisesRegex(shard_group.Refused, 'not awake and idle'):
+            daily_maintenance.run(self.this([gaia, peer]), group, scheduled=True, platform=gaia.platform,
+                                  sleep=sleep, clock=self.clock)
+        self.assertGreaterEqual(self.clock.now - started, daily_maintenance.MAINLAND_WAIT_SECONDS)
+        self.assertEqual((0, 0), (gaia.stage_requests, peer.stage_requests))
+
+    def test_a_run_a_person_started_answers_a_busy_mainland_at_once(self):
+        group = self.load()
+        gaia = FakeHost('gaia')
+        sleep = self.busy_mainland(gaia, -1)
+        started = self.clock.now
+        with self.assertRaisesRegex(shard_group.Refused, 'not awake and idle'):
+            daily_maintenance.run(self.this([gaia]), group, platform=gaia.platform, sleep=sleep, clock=self.clock)
+        self.assertEqual(started, self.clock.now)
+
+    def test_a_peer_build_deferred_by_a_busy_mainland_is_asked_again(self):
+        group = self.load()
+        gaia, peer = FakeHost('gaia'), FakeHost('asia', stage_fails=True)
+        deferrals = [4]
+
+        def request_stage(urgent=False):
+            peer.stage_requests += 1
+            if deferrals[0]:
+                deferrals[0] -= 1
+                return {'accepted': True}
+            peer.staged = NEW
+            return {'accepted': True}
+        peer.request_stage = request_stage
+        peer.read_json = lambda path: {'phase': 'failed', 'error': 'the mainland is not awake and idle',
+                                       'retryable': True}
+        result = daily_maintenance.run(self.this([gaia, peer]), group, scheduled=True, platform=gaia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock)
+        self.assertEqual({'revision': NEW, 'problems': {}}, result)
+        self.assertEqual((5, NEW), (peer.stage_requests, peer.built))
+        with self.assertRaisesRegex(RuntimeError, 'asia did not finish'):
+            peer.staged, peer.built, deferrals[0] = None, OLD, 10 ** 6
+            gaia.built = OLD
+            daily_maintenance.run(self.this([gaia, peer]), group, platform=gaia.platform,
+                                  sleep=self.clock.sleep, clock=self.clock)
+
+    def deferred_handovers(self, host, failures):
+        """host's handover operations fail retryably (the mainland was saving) `failures` times."""
+        left = [failures]
+        succeed = host.request
+
+        def request(action):
+            if left[0]:
+                left[0] -= 1
+                host.state = {'operation': 'op-x', 'phase': 'failed', 'retryable': True,
+                              'error': 'the mainland did not confirm its active build; try again when it is ready'}
+                return {'accepted': True, 'operation': 'op-x'}
+            return succeed(action)
+        host.request = request
+        return left
+
+    def test_a_handover_deferred_by_a_saving_mainland_is_asked_again(self):
+        group = self.load()
+        gaia, europe = FakeHost('gaia', built=NEW), FakeHost('europe', clients=1)
+        self.deferred_handovers(europe, 3)
+        result = daily_maintenance.run(self.this([gaia, europe]), group, platform=gaia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock, match_mainland=True)
+        self.assertEqual({}, result['problems'])
+        self.assertEqual((1, NEW), (europe.handovers, europe.built))
+
+    def test_a_handover_the_mainland_keeps_deferring_is_reported_after_its_retries(self):
+        group = self.load()
+        gaia, europe = FakeHost('gaia', built=NEW), FakeHost('europe')
+        left = self.deferred_handovers(europe, 10 ** 6)
+        result = daily_maintenance.run(self.this([gaia, europe]), group, platform=gaia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock, match_mainland=True)
+        self.assertIn('handover failed', result['problems']['europe'])
+        self.assertEqual(10 ** 6 - daily_maintenance.HANDOVER_RETRIES - 1, left[0])
+        self.assertEqual((0, OLD), (europe.handovers, europe.built))
 
     def test_warned_handover_gets_a_short_reminder_only(self):
         group = self.load()

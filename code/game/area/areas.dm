@@ -112,6 +112,13 @@
 		return
 
 	var/lastsound = CL.ambience_playing
+	// A scoped map must clear an already playing loop on exit, even if
+	// the new area would otherwise contribute its own ambient track.
+	if (map?.ambience_area_types && !is_type_in_list(src, map.ambience_area_types))
+		if (lastsound)
+			stop_ambience(L)
+		return
+
 	var/sound = src.ambience && src.ambience.len ? pick(src.ambience) : (map && map.ambience.len) ? pick(map.ambience) : null // Checks for the ambience var of the area first, if it doesn't exist, it goes for the map's ambience variable, if it doesn't exist, it plays nothing
 	var/override_volume = 0
 

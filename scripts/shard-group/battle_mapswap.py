@@ -20,7 +20,9 @@ on (the default) and its revision has moved past the world's, the next map is bu
 that revision instead, the region's worktree is moved onto it and the new build goes into
 the live slot, so the reboot at the end of the round starts the new code. A fetch or
 compile that fails falls back to the map alone at the old revision, and a revision whose
-build failed is not tried again (data/shard-host/round-update.json).
+build failed is not tried again (data/shard-host/round-update.json). With
+compile_source_region configured, rotations and updates use the same group compile
+slot and installed Barracks revision; an old revision cannot be recompiled as fallback.
 
     python3 scripts/shard-group/battle_mapswap.py --update
 
@@ -115,7 +117,7 @@ def write_state(region_path, **state):
     os.replace(temporary, folder / 'rotation.json')
 
 
-def rotate(region_path, map_id, runner=run):
+def rotate(region_path, map_id, runner=run, host=None):
     """Build map_id for the region at region_path and install it. Returns the installed map path."""
     if not MAP_ID.match(map_id or ''):
         raise RuntimeError('invalid map id')
@@ -132,6 +134,12 @@ def rotate(region_path, map_id, runner=run):
     revision = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
     if not re.match(r'^[0-9a-f]{40}$', revision):
         raise RuntimeError('could not read the region commit')
+    if host:
+        sg = shard_group_module()
+        group = sg.load_group(host.config['group_config'])
+        if group.get('compile_source_region'):
+            host.require_mainland_update_ready(group, revision)
+            return compile_shared_rotation(sg, group, region_path, map_id, host, runner, revision)
     build = Path(settings['root']) / '.rotation' / region_id
     if not (build / '.git').exists():
         build.parent.mkdir(parents=True, exist_ok=True)
@@ -207,6 +215,34 @@ def update_revision(region_path, host, runner):
     return latest
 
 
+def compile_shared_rotation(sg, group, region_path, map_id, host, runner, revision):
+    """Keep the compile slot until the voted build is safely copied off the shared checkout."""
+    region = next(r for r in group['regions'] if r['id'] == host.config['region'])
+    git, compiler = host.config['git'], host.config['compiler']
+    with host.group_slot('compile.lock', 'compile', lambda **values: None, COMPILE_SLOT_SECONDS):
+        host.require_mainland_update_ready(group, revision)
+        host.require_forward_update(group, revision)
+        build = sg.shared_compile_tree(group, revision, host.platform, git)
+        sg.prepare_tree(group, region, build, revision, host.platform, git)
+        include = sg.place_map(group, region, build)
+        if map_id:
+            found = find_map(build / 'maps', map_id)
+            if not found or str(found.relative_to(build)).replace('/', '\\') != include:
+                raise RuntimeError('map %s is not in the authority build' % map_id)
+        before = mtime(build / 'region.dmb')
+        code, out = runner([compiler, '-max_errors', '0', 'region.dme'], build, BUILD_SECONDS)
+        if not compiled(code, out, build / 'region.dmb', before) or not (build / 'region.rsc').is_file():
+            raise RuntimeError('compile failed or did not produce both outputs: ' + out.strip()[-300:])
+        host.require_mainland_update_ready(group, revision)
+        if host.git_text(['rev-parse', 'HEAD'], region_path) != revision:
+            sg.prepare_tree(group, region, region_path, revision, host.platform, git, live=True)
+        slot = live_slot(region_path)
+        sg.publish_compile_outputs(build, region_path, slot)
+        host.record_build(revision, slot)
+        host.write_server_build(revision)
+        return include
+
+
 def rotate_onto_update(region_path, map_id, host, sg=None, runner=None):
     """Build the next map (map_id, or the current one when None) at the latest revision
     and install it with the worktree moved onto that revision. Returns the include, or
@@ -218,6 +254,14 @@ def rotate_onto_update(region_path, map_id, host, sg=None, runner=None):
         return None
     try:
         group = sg.load_group(host.config['group_config'])
+        if group.get('compile_source_region'):
+            try:
+                include = compile_shared_rotation(sg, group, region_path, map_id, host, runner, revision)
+            except sg.MainlandUpdateDeferred:
+                record_update(region_path, phase='deferred', revision=revision)
+                return None
+            record_update(region_path, phase='installed', revision=revision)
+            return include
         region = next(r for r in group['regions'] if r['id'] == host.config['region'])
         git, compiler = host.config['git'], host.config['compiler']
         build = Path(group['root']) / '.rotation' / region['id']
@@ -274,6 +318,7 @@ def main(argv):
     else:
         write_state(region_path, state='building')
     include = None
+    host = None
     try:
         host = region_host(region_path)
         if host:
@@ -291,7 +336,7 @@ def main(argv):
         return 0
     else:
         try:
-            include = rotate(region_path, map_id)
+            include = rotate(region_path, map_id, **({'host': host} if host else {}))
         except Exception as error:  # the world reads failed and reboots on the map it has
             write_state(region_path, state='failed', map=map_id, error=str(error)[-300:])
             print('Map rotation failed: %s' % error)

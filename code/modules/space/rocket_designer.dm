@@ -141,7 +141,7 @@
 		var/tank = FALSE
 		for (var/i in seg)
 			var/key = D.stack[i]
-			if (key == "E" || key == "V")
+			if (rocket_engine_key(key))
 				engine = TRUE
 			else if (key == "T")
 				tank = TRUE

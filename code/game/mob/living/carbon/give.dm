@@ -108,7 +108,7 @@
 		to_chat(user, "You can't recruit [src]. [blocked]")
 		return
 
-	var/answer = WWinput(src, "[user] wants to recruit you into their faction, [faction]. Will you accept?", null, "Yes", list("Yes","No"))
+	var/answer = WWinput(src, "[user] wants to recruit your house into their faction, [faction]. Every character of your house would join. Will you accept?", null, "Yes", list("Yes","No"))
 	if (answer == "No")
 		to_chat(user, "[src] has rejected your offer.")
 		return
@@ -188,25 +188,16 @@
 		to_chat(user, "[src] is no longer a member of [faction].")
 		return
 
+	// Permissions are granted to the member's house (faction_houses.dm).
 	if (answer == "Add")
 		if (faction_perms[index] == 1)
 			return
-		faction_perms[index] = 1
-		switch (index)
-			if (2)
-				make_commander()
-			if (3)
-				make_title_changer()
+		faction_house_set_perm(index, TRUE)
 		to_chat(src, "<big>You gained the [choice] permission.</big>")
 	else
 		if (faction_perms[index] == 0)
 			return
-		faction_perms[index] = 0
-		switch (index)
-			if (2)
-				remove_commander()
-			if (3)
-				remove_title_changer()
+		faction_house_set_perm(index, FALSE)
 		to_chat(src, "<big>You lost the [choice] permission.</big>")
 	to_chat(user, "[src] [answer == "Add" ? "now has" : "no longer has"] the [choice] permission.")
 

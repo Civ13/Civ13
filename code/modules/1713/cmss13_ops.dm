@@ -115,7 +115,7 @@
 			H.ghillie_reveal()
 		return PROCESS_KILL
 	if (H.ghillie_hidden)
-		if (!H.lying || H.stat != CONSCIOUS)
+		if (!H.lying || H.stat != CONSCIOUS || H.buckled)
 			H.ghillie_reveal()
 	else if (H.ghillie_can_hide())
 		H.ghillie_hide()

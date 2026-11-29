@@ -50,6 +50,8 @@ SUITES = {
     'voyage_navigation': {'files': ('tests/voyage_navigation/test_source.py',),
         'paths': ('tests/voyage_navigation/', 'code/game/objects/map_metadata/voyage.dm')},
     'voyage_storm': {'files': ('tests/voyage_storm/test_source.py',), 'paths': ('tests/voyage_storm/', 'code/modules/naval/voyage_provisions.dm')},
+    'voyage_waters': {'files': ('tests/voyage_waters/test_source.py',), 'paths': ('tests/voyage_waters/', 'code/modules/naval/voyage_waters.dm'),
+        'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'code/modules/naval/ship_voyage.dm', 'code/modules/naval/sea_routes.dm')},
     'science_investigations': {'files': ('tests/science_investigations/test_source.py',),
         'paths': ('tests/science_investigations/', 'code/modules/research_tree/science_investigations.dm'),
         'shared_paths': ('code/modules/research_tree/scholarship.dm', 'code/modules/research_tree/skill_guide.dm',
@@ -371,7 +373,6 @@ SUITES = {
     'work_speed': {'files': ('tests/work_speed/test_work_speed.py', 'tests/work_speed/test_carry_load.py',), 'paths': ('tests/work_speed/', 'code/modules/materials/work_speed.dm', 'code/__defines/tools.dm', 'code/modules/1713/earthworking_tools.dm'), 'shared_paths': ('code/game/mob/mob_movement.dm', 'code/modules/1713/movement_check.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/1713/trench.dm', 'code/modules/1713/tools.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/underground_excavation.dm', 'code/modules/1713/dug_wells.dm', 'code/modules/1713/road_tamping.dm', 'code/modules/1713/stone_age_storage.dm', 'code/modules/1713/placer.dm', 'code/modules/1713/open_cave_roof.dm', 'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm', 'code/game/objects/structures/wild.dm', 'code/game/objects/covers_types/cover_roads.dm', 'code/modules/multiz/dug_underground.dm')},
     'earthworking': {'files': ('tests/earthworking/test_sources.py',), 'paths': ('tests/earthworking/', 'code/modules/1713/earthworking_heavy.dm', 'tests/sprites/create_earthworking_tools.py', 'icons/obj/earthworking_tools.dmi', 'icons/mob/items/lefthand_earthworking.dmi', 'icons/mob/items/righthand_earthworking.dmi'), 'shared_paths': ('code/modules/1713/blast_quarry.dm', 'code/modules/1713/earthworks.dm', 'code/modules/1713/road_tamping.dm', 'config/crafting/material_recipes_global.txt')},
     'open_cave_roof': {'files': ('tests/open_cave_roof/test_open_cave_roof.py',), 'paths': ('tests/open_cave_roof/', 'code/modules/1713/open_cave_roof.dm', 'docs/open-cave-roof.md'), 'shared_paths': ('code/game/turfs/floor_attackby.dm',)},
-    'mine_floor_registry': {'files': ('tests/mine_floor_registry/test_mine_floor_registry.py',), 'paths': ('tests/mine_floor_registry/', 'code/modules/multiz/mine_floor_registry.dm', 'code/__defines/mine_registry.dm')},
     'pit_climbing': {'files': ('tests/pit_climbing/test_pit_climbing.py',), 'paths': ('tests/pit_climbing/', 'code/modules/multiz/pit_climbing.dm', 'code/modules/multiz/hole_ladder.dm'), 'shared_paths': ('code/modules/multiz/dug_underground.dm', 'code/modules/1713/tools.dm', 'code/game/turfs/floor_attackby.dm')},
     'physical_interaction': {'files': ('tests/physical_interaction/test_touch.py',),
         'paths': ('tests/physical_interaction/',),
@@ -457,7 +458,7 @@ SUITES = {
             'tests/faction_membership/probe.dm', 'tests/faction_recruitment/probe.dm',
             'tests/research_persistence/probe.dm', 'code/game/mob/groups/faction_membership.dm',
             'code/game/mob/groups/faction_recruitment.dm', 'code/game/mob/groups/faction_rename.dm',
-            'code/game/mob/groups/factions.dm', 'code/game/objects/structures/stool_bed_chair_nest/bed.dm', 'code/modules/research_tree/research_faction.dm',
+            'code/game/mob/groups/factions.dm', 'code/game/mob/groups/faction_houses.dm', 'code/game/objects/structures/stool_bed_chair_nest/bed.dm', 'code/modules/research_tree/research_faction.dm',
             'code/modules/research_tree/_research_tree_defines.dm',
             'code/modules/research_tree/research_node.dm', 'code/game/objects/map_metadata/_map_metadata.dm')},
     'item_pile_targeting': {'files': ('tests/item_piles/test_sources.py',),
@@ -584,7 +585,8 @@ SUITES = {
         'tests/bodybag/', 'code/game/objects/items/bodybag.dm', 'tests/save_movement/source_adapter.py')},
     'card_dealing': {'files': ('tests/card_dealing/test_prompt.py',),
         'paths': ('tests/card_dealing/',), 'shared_paths': (
-            'code/game/objects/items/cards.dm', 'tests/save_movement/source_adapter.py')},
+            'code/game/objects/items/cards.dm', 'code/game/objects/items/tarot.dm',
+            'tests/save_movement/source_adapter.py')},
     'stamp_icons': {'files': ('tests/stamp_icons/test_berlin.py',),
         'paths': ('tests/stamp_icons/',), 'shared_paths': (
             'code/game/objects/items/stamp.dm', 'icons/obj/bureaucracy.dmi')},
@@ -794,6 +796,12 @@ SUITES = {
             'code/modules/admin/admin_verbs.dm',
             'scripts/shard-group/shard_group.py')},
     # Send Player to Region: admins and the launcher send players or a ship to another region.
+    # Small mines: mine heads, the trips down and up, the group switch (source checks).
+    'mine_heads': {'files': ('tests/mine_heads/test_source.py',),
+        'paths': ('tests/mine_heads/', 'code/modules/persistence/mine_heads.dm'),
+        'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/region_travel.dm',
+            'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
+            'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
     'island_access': {'files': ('tests/island_access/test_source.py',),
         'paths': ('tests/island_access/', 'code/modules/naval/island_access.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/naval/island_claim.dm', 'code/modules/naval/ship_crossing.dm',
@@ -1180,7 +1188,8 @@ SUITES = {
                            'tests/gaia_host/test_fresh_world.py',
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                            'tests/gaia_host/test_relay.py', 'tests/gaia_host/test_mobile_host.py',
-                           'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_underground_migration.py'),
+                           'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
+                           'tests/gaia_host/test_underground_migration.py'),
         'paths': ('tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
     # Farmer's almanac weather table and crop rule projected from production DM.
@@ -2558,7 +2567,9 @@ SUITES = {
             'code/modules/reagents/laboratory.dm', 'config/crafting/')},
     'sound_listener_dispatch': {'files': ('tests/sound_listener_dispatch/test_dispatch.py',),
         'paths': ('tests/sound_listener_dispatch/',),
-        'shared_paths': ('code/game/sound.dm',)},
+        'shared_paths': ('code/game/sound.dm', 'code/game/area/areas.dm',
+            'code/game/objects/map_metadata/_map_metadata.dm',
+            'code/modules/tdm_barracks/barracks_world.dm', 'maps/special/tdm_barracks.dmm')},
     'device_hearing': {'files': ('tests/device_hearing/test_contract.py',),
         'paths': ('tests/device_hearing/',),
         'shared_paths': ('code/game/mob/hear_say.dm',)},
@@ -3138,6 +3149,14 @@ SUITES = {
             'code/game/mob/groups/factions.dm', 'code/modules/persistence/durable_contract.dm',
             'code/game/mob/living/carbon/human/death.dm', 'code/modules/1713/cmss13_squad.dm',
             'civ13.dme')},
+    # Player houses join factions instead of single characters.
+    'faction_houses': {'files': ('tests/faction_houses/test_source.py',),
+        'paths': ('tests/faction_houses/', 'code/game/mob/groups/faction_houses.dm'),
+        'shared_paths': ('tests/faction_recruitment/run.py', 'tests/faction_recruitment/probe.dm',
+            'code/game/mob/groups/faction_roster.dm', 'code/game/mob/groups/faction_membership.dm',
+            'code/game/mob/groups/factions.dm', 'code/game/mob/living/carbon/give.dm',
+            'code/game/mob/groups/faction_creation.dm', 'code/game/mob/groups/colony_charter.dm',
+            'code/game/mob/groups/faction_start.dm', 'code/modules/research_tree/research_faction.dm', 'civ13.dme')},
     # Faction recruitment authority and the shared enrollment transition (#4237).
     'faction_membership': {'files': ('tests/faction_membership/test_source.py',),
         'paths': ('tests/faction_membership/', 'code/game/mob/groups/faction_membership.dm',
@@ -3419,6 +3438,22 @@ SUITES = {
         'code/game/objects/items/clothing/glasses/glasses.dm',
         'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
         'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
+    # Black sheet under the map so undrawn pixels past the edge never smear.
+    'void_backdrop': {'files': ('tests/void_backdrop/test_void_backdrop.py',),
+        'paths': ('tests/void_backdrop/', 'code/_onclick/hud/void_backdrop.dm'), 'shared_paths': (
+        'code/__defines/_planes+layers.dm', 'code/_onclick/hud/hud.dm', 'code/game/mob/living/living_hud.dm',
+        'code/modules/admin/verbs/admin_spectate.dm', 'code/game/mob/living/carbon/human/human.dm',
+        'code/modules/agent_control/agent_view.dm', 'civ13.dme')},
+    # Raw chemical feedstocks: brine cell, gasbag pours into the bench, calcium from quicklime.
+    'chemical_feedstocks': {'files': ('tests/chemical_feedstocks/test_feedstocks.py',),
+        'paths': ('tests/chemical_feedstocks/', 'code/modules/reagents/feedstock_routes.dm', 'code/modules/reagents/feedstock_ores.dm',
+            'docs/chemical-feedstocks.md', 'icons/obj/chemical_ores.dmi', 'icons/obj/air_separation.dmi', 'tests/sprites/create_chemical_ores.py'), 'shared_paths': (
+        'code/game/turfs/floor_attackby.dm', 'code/modules/reagents/Chemistry-Machinery.dm', 'tests/chemistry/biochemistry.dm',
+        'code/modules/reagents/laboratory.dm', 'code/modules/naval/gas_works.dm', 'code/modules/1713/station_water.dm',
+        'code/modules/1713/clay_lime_fire.dm', 'code/modules/research_tree/research_node.dm',
+        'code/modules/reagents/biochemistry.dm', 'code/modules/1713/factory_vessel.dm',
+        'code/modules/research_tree/science_investigations.dm',
+        'config/crafting/material_recipes_global.txt', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

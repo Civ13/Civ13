@@ -222,7 +222,9 @@
 
 /obj/item/weapon/cartography_map/examine(mob/user)
 	..()
-	if (!chart_land)
+	if (length(sea_routes))
+		to_chat(user, "It records [length(sea_routes)] sea route\s. Use Study Sea Route to memorize one.")
+	else if (!chart_land)
 		to_chat(user, "It is still blank.")
 	else
 		to_chat(user, "It charts [chart_label]; about [explored_percent()]% of it is drawn in.")
@@ -233,6 +235,9 @@
 
 // Using the map in hand sketches what the holder can see, then shows it.
 /obj/item/weapon/cartography_map/attack_self(mob/user)
+	if (length(sea_routes))
+		read_map(user)
+		return
 	sketch(user)
 
 /obj/item/weapon/cartography_map/proc/sketch(mob/user)
@@ -295,6 +300,12 @@
 
 /obj/item/weapon/cartography_map/proc/read_map(mob/user)
 	if (!user || !user.client)
+		return
+	if (length(sea_routes) && sea_routes_valid(sea_routes))
+		var/list/labels = list()
+		for (var/key in sea_routes)
+			labels += sea_route_label(key)
+		to_chat(user, SPAN_NOTICE("Sea routes: [english_list(labels)]."))
 		return
 	if (!chart_valid())
 		to_chat(user, SPAN_NOTICE("The map is still blank. Stop somewhere with a view and use it in hand to sketch."))
