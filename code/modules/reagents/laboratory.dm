@@ -98,6 +98,9 @@ var/global/list/controlled_reactions_by_id = null
 	return R.process(holder) > 0
 
 /obj/structure/reaction_bench/attackby(obj/item/W, mob/user)
+	if(istype(W, /obj/item/weapon/reagent_containers/gas_vessel))
+		pour_gas_vessel(W, user) // feedstock_routes.dm
+		return
 	if(istype(W, /obj/item/weapon/laboratory_burner))
 		var/obj/item/weapon/laboratory_burner/burner = W
 		if(burner.heat_bench(src))
