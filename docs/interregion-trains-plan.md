@@ -1,7 +1,15 @@
 # Physical trains between player-established regions
 
-Status: partial implementation in draft; physical departures are disabled. Source review: master
+Status: partial implementation in draft; physical departures through station
+routes and the Rail Yard are disabled. Source review: master
 `0301cd5f7ad8b348116d05771f1fbba8bce9f27e`, 2026-11-10.
+
+Update 2026-11-29: trains now run between lands over linked map edges
+([trains over linked map edges](train-edge-crossing.md)), using the same
+one-party transfer as ships: riders travel as characters, the driver carries
+the train record, and the far side needs its own line to the border. The
+station route, Rail Yard and grouped-custody phases below remain a separate,
+unbuilt design.
 
 Stopping rule: document the physical-train requirements, dependency-ordered
 implementation and acceptance tests; publish a draft for review without enabling

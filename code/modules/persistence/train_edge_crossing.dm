@@ -1,0 +1,683 @@
+// ============================================================
+// Trains between lands over a shared map edge (docs/train-edge-crossing.md)
+// ------------------------------------------------------------
+// Where one land carries on into the next over a map edge (region_edge.dm),
+// a railway can too. A train driven forward along straight track to the very
+// edge of the map stops there, and its driver is asked whether to drive on.
+// On a yes the whole train goes as one party, the way a ship's crew does
+// (naval/ship_crossing.dm): everyone aboard travels as an ordinary region
+// traveller in one transfer (region_travel.dm depart_party()), and the
+// first of them, the driver, carries the train itself as a record: its cars,
+// their working state and what stands on their decks, by the bounded train
+// codec (train_transfer_codec.dm).
+//
+// The far side must have a line too: track laid straight in from its own edge
+// near the matching place, long enough for the whole train. Every land tells
+// the others where its lines meet the edge (train_edge_railheads(), in its
+// shard status), so a driver is told before setting off when no line meets
+// theirs. The train comes out on that line, tail at the border, heading inland
+// and standing still, with each rider back on the deck they rode.
+//
+// Packing is all or nothing: anyone aboard who cannot travel, an animal, or a
+// load the codec cannot rebuild exactly keeps the whole train here, and the
+// driver is told what. Once packed the train is taken off the rails before
+// anyone leaves, so nothing aboard can change or be taken twice; a train
+// whose crew could not leave is built again where it stood.
+// ============================================================
+
+// Deciseconds before a driver who said no is asked again.
+#define TRAIN_EDGE_ASK_COOLDOWN 300
+// How many tiles along the far edge a line may meet the matching place.
+#define TRAIN_EDGE_SNAP 24
+// The most railheads a land tells the others about.
+#define TRAIN_EDGE_RAILHEADS_MAX 32
+// The longest straight run in from the edge a railhead reports.
+#define TRAIN_EDGE_RUN_MAX 70
+// How far along the edge an arriving train may be laid fresh track as a last
+// resort when every line there is blocked.
+#define TRAIN_EDGE_LAY_SEARCH 40
+
+/obj/structure/trains/var/tmp/train_edge_asking = FALSE
+/obj/structure/trains/var/tmp/train_edge_asked_at = -TRAIN_EDGE_ASK_COOLDOWN
+
+// Trains built from an edge crossing this round, by trip: list(head, ashore).
+// Null until the first one; a reload rebuilds from the journal, not from this.
+var/global/list/train_edge_trips = null
+
+// ---------------------------------------------------------------- the gate
+
+// The way a train's party leaves: a hidden gate at the edge, only while it goes.
+/obj/structure/region_gate/rail_edge
+	name = "the line on"
+	desc = "The railway carries on beyond here."
+	invisibility = 101
+	icon = null
+	should_save = FALSE
+	// The travel fields each rider carries (travel_extra()), by mob.
+	var/list/pending = null
+
+/obj/structure/region_gate/rail_edge/accepts_arrivals()
+	return FALSE
+
+/obj/structure/region_gate/rail_edge/travel_extra(mob/living/human/H)
+	return pending ? pending[H] : null
+
+// The train goes whole or not at all.
+/obj/structure/region_gate/rail_edge/departure_whole_party()
+	return TRUE
+
+/obj/structure/region_gate/rail_edge/attack_hand(mob/living/human/user)
+	return
+
+/obj/structure/region_gate/rail_edge/attack_ghost(mob/user)
+	return
+
+/obj/structure/region_gate/rail_edge/closed_reason()
+	. = ..()
+	if (. && findtext(., "trail"))
+		if (busy || persistence_save_active())
+			return "The line is busy. Try again in a moment."
+		return "The line runs on, but no train can reach [destination_name() || "the land beyond"] right now."
+
+// ---------------------------------------------------------------- where
+
+// list(side, region id, fraction along the stretch) for a train whose front
+// car stands on T heading that way off the map, or null.
+/proc/train_edge_route(turf/T, heading)
+	if (!istype(T) || !(heading in cardinal) || get_step(T, heading))
+		return null
+	if (T.z != (map ? map.edge_crossing_z : 1))
+		return null
+	var/side = region_edge_side(T)
+	if (!side || region_edge_dir(side) != heading)
+		return null
+	var/id = region_edge_destination(side, region_edge_along(side, T))
+	if (!id || id == (shard_group ? shard_group.region : null))
+		return null
+	return list(side, id, region_edge_fraction(side, id, T))
+
+// The name of a land for the crew.
+/proc/train_edge_place(id)
+	var/list/peer = shard_group && shard_group.peers ? shard_group.peers[id] : null
+	return peer ? peer["name"] : id
+
+// How many straight rail tiles run in from the edge at position a along side.
+/proc/train_edge_run(side, a)
+	var/inward = turn(region_edge_dir(side), 180)
+	. = 0
+	while (. < TRAIN_EDGE_RUN_MAX && rail_straight_along(region_edge_turf(side, a, .), inward))
+		.++
+
+// What this land tells the others about where its lines meet the map edge:
+// list(side, region beyond, fraction along that stretch, straight run,
+// fraction window). Cached until the track changes anywhere.
+var/global/list/train_edge_railheads_cache = null
+var/global/train_edge_railheads_serial = -1
+
+/proc/train_edge_railheads()
+	if (train_edge_railheads_serial == rail_network_serial && islist(train_edge_railheads_cache))
+		return train_edge_railheads_cache
+	var/list/result = list()
+	var/list/links = region_edge_links()
+	if (links)
+		for (var/side in list("north", "south", "east", "west"))
+			if (!links[side])
+				continue
+			var/length = region_edge_length(side)
+			for (var/a = 2 to length - 1)
+				if (result.len >= TRAIN_EDGE_RAILHEADS_MAX)
+					break
+				var/turf/T = region_edge_turf(side, a, 0)
+				if (!rail_at(T))
+					continue
+				// Track laid along the border row runs nowhere; a line runs in.
+				var/run = train_edge_run(side, a)
+				var/id = region_edge_destination(side, a)
+				if (run < 2 || !id)
+					continue
+				var/list/dry = region_edge_dry(side, id)
+				var/window = round(min(1, TRAIN_EDGE_SNAP / max(1, length(dry))), 0.001)
+				result += list(list(side, id, region_edge_fraction(side, id, T), run, window))
+	train_edge_railheads_cache = result
+	train_edge_railheads_serial = rail_network_serial
+	return result
+
+// A peer's railheads, keeping only well formed entries.
+/proc/train_edge_clean_railheads(list/records)
+	var/list/result = list()
+	if (!islist(records) || records.len > TRAIN_EDGE_RAILHEADS_MAX)
+		return result
+	for (var/entry in records)
+		var/list/E = entry
+		if (!islist(E) || E.len != 5 || !region_edge_dir(E[1]) || !istext(E[2]) || length(E[2]) > 32)
+			continue
+		if (!isnum(E[3]) || E[3] < 0 || E[3] > 1 || !isnum(E[4]) || E[4] < 0 || E[4] > TRAIN_EDGE_RUN_MAX || !isnum(E[5]) || E[5] < 0 || E[5] > 1)
+			continue
+		result += list(list(E[1], E[2], E[3], E[4], E[5]))
+	return result
+
+// Why the far side has no line for a train of count segments coming over
+// side at fraction f, or null when one meets it.
+/proc/train_edge_far_problem(id, side, f, count)
+	var/list/peer = shard_group.peers[id]
+	var/place = train_edge_place(id)
+	if (!islist(peer) || peer["state"] != "UP")
+		return "Nobody answers from [place] yet. Try again in a moment."
+	var/list/heads = peer["railheads"]
+	var/far = region_edge_opposite(side)
+	var/short = FALSE
+	for (var/list/E in heads)
+		if (E[1] != far || E[2] != shard_group.region || abs(E[3] - f) > E[5])
+			continue
+		if (E[4] >= count + 1)
+			return null
+		short = TRUE
+	if (short)
+		return "The line in [place] is too short for this train: it needs [count + 1] tiles of straight track in from the border."
+	return "No railway meets yours on the [place] side. Lay straight track up to the border there, close to where you would walk out, first."
+
+// ---------------------------------------------------------------- leaving
+
+// Called by the drive loop (trains.dm) when the train stopped at the end of
+// the track. Asks the driver when that end is a border the line runs on over.
+/obj/structure/trains/locomotive/proc/train_edge_reached(obj/structure/trains/lead, way)
+	if (way <= 0 || !lead || QDELETED(lead) || !isturf(lead.loc))
+		return
+	var/list/route = train_edge_route(lead.loc, lead.train_heading())
+	if (!route || train_edge_asking || world.time < train_edge_asked_at + TRAIN_EDGE_ASK_COOLDOWN)
+		return
+	var/mob/living/human/H = train_edge_driver()
+	if (!H)
+		return
+	train_edge_ask(H, lead, route)
+
+// Whoever works this engine's controls: someone awake in its cab.
+/obj/structure/trains/locomotive/proc/train_edge_driver()
+	for (var/obj/structure/trains/S in list(control_spot(), rear_cab()))
+		if (!isturf(S.loc))
+			continue
+		for (var/turf/T in train_platform_tiles(S.loc, S.dir))
+			for (var/mob/living/human/H in T)
+				if (H.client && H.stat == CONSCIOUS && !H.incapacitated())
+					return H
+	if (isturf(loc))
+		for (var/mob/living/human/H in loc)
+			if (H.client && H.stat == CONSCIOUS)
+				return H
+	return null
+
+/obj/structure/trains/locomotive/proc/train_edge_ask(mob/living/human/H, obj/structure/trains/lead, list/route)
+	set waitfor = FALSE
+	train_edge_asking = TRUE
+	train_edge_asked_at = world.time
+	var/turf/at = lead.loc
+	var/place = train_edge_place(route[2])
+	var/reason = train_edge_refusal(lead, route, FALSE)
+	if (reason)
+		to_chat(H, SPAN_WARNING(reason))
+	else if (WWinput(H, "Drive on over the border to [place]? Everyone and everything aboard goes with the train; whoever stays off it is left behind.", name, "Stay", list("Drive on", "Stay")) == "Drive on")
+		// The prompt slept: the train may have moved, or been taken apart.
+		if (QDELETED(lead) || lead.loc != at || QDELETED(H))
+			to_chat(H, SPAN_WARNING("The train is no longer at the border."))
+		else
+			var/list/now = train_edge_route(lead.loc, lead.train_heading())
+			if (!islist(now) || now[2] != route[2])
+				to_chat(H, SPAN_WARNING("The train is no longer at the border."))
+			else
+				reason = train_edge_cross(H, lead, now)
+				if (reason)
+					to_chat(H, SPAN_WARNING(reason))
+	if (!QDELETED(src))
+		train_edge_asking = FALSE
+		train_edge_asked_at = world.time
+
+// Why one person aboard cannot go, or null.
+/proc/train_edge_rider_problem(mob/living/human/H)
+	if (H.client && IsGuestKey(H.client.key))
+		return "[H.real_name] plays as a guest, and only players with a BYOND account can travel"
+	if (!H.client && !agent_travel_account(H))
+		return H.persistence_owner_ckey ? "[H.real_name] is logged out. Wake them or get them off the train" : "[H.real_name] has no player to go with them. Get them off the train"
+	if (H.stat != CONSCIOUS || H.restrained())
+		return "[H.real_name] cannot travel like this"
+	if (H.riding_mob)
+		return "[H.real_name] must get down from \the [H.riding_mob] first"
+	var/list/items = H.region_travel_items()
+	if (istext(items))
+		return "[H.real_name]: [items]"
+	return null
+
+// The people standing on the train, front to back.
+/proc/train_edge_aboard(list/cars)
+	. = list()
+	for (var/turf/T in train_consist_tiles(cars))
+		for (var/mob/living/human/H in T)
+			if (!(H in .))
+				. += H
+
+// Why this train cannot drive on along route now, or null. With final, the
+// destination must be awake and answering.
+/proc/train_edge_refusal(obj/structure/trains/lead, list/route, final = TRUE, setting_off = FALSE)
+	if (!shard_group || !shard_group.enabled || !transfer_bridge || !transfer_bridge.ready())
+		return "The line beyond the border is closed for now."
+	var/obj/structure/trains/head = lead.train_head()
+	if (head != lead)
+		return "Only a train running forward, its front car first, can drive on over the border."
+	var/list/cars = train_consist_list(head)
+	for (var/obj/structure/trains/car in cars)
+		if (car.train_transfer_busy && !setting_off)
+			return "This train is already setting off."
+		if (istype(car, /obj/structure/trains/locomotive))
+			var/obj/structure/trains/locomotive/L = car
+			if (L.driving || L.rail_speed > 0)
+				return "Stop the train first."
+	if (!shard_group.peers[route[2]])
+		return "[train_edge_place(route[2])] is not open to trains yet."
+	if (shard_group.peer_transfers_held(route[2]))
+		return "Nobody can arrive in [train_edge_place(route[2])] for now. Ask an admin."
+	var/list/capture = train_transfer_capture(head, "ckey:[train_edge_party_key(cars)]", shard_group.region, route[2], "edge", null, list())
+	if (capture["error"])
+		return capture["error"]
+	var/list/riders = list()
+	for (var/list/seat in capture["riders"])
+		riders += seat[1]
+	if (!riders.len)
+		return "Nobody is aboard to drive the train."
+	for (var/mob/living/human/H in riders)
+		var/problem = train_edge_rider_problem(H)
+		if (problem)
+			return "The train cannot leave: [problem]."
+	var/list/peer = shard_group.peers[route[2]]
+	if (peer["state"] == "UP" || final)
+		return train_edge_far_problem(route[2], route[1], route[3], length(capture["manifest"]["segments"]))
+	return null
+
+// A key naming the train's owner in its record: the first rider with one.
+/proc/train_edge_party_key(list/cars)
+	for (var/mob/living/human/H in train_edge_aboard(cars))
+		var/account = H.client ? H.client.ckey : (H.persistence_owner_ckey || agent_travel_account(H))
+		if (istext(account) && length(account))
+			return ckey(account)
+	return "railway"
+
+// Sends the train on along route with H driving. Null when it left, else why
+// not. Sleeps.
+/proc/train_edge_cross(mob/living/human/H, obj/structure/trains/lead, list/route)
+	var/obj/structure/trains/head = lead.train_head()
+	var/list/cars = train_consist_list(head)
+	var/list/aboard = train_edge_aboard(cars)
+	var/datum/travel_hold/held = travel_hold_begin(aboard, train_edge_place(route[2]), cars.Copy(), train_consist_tiles(cars))
+	for (var/obj/structure/trains/car in cars)
+		car.train_transfer_busy = TRUE
+	. = train_edge_cross_held(H, head, route)
+	for (var/obj/structure/trains/car in cars)
+		if (!QDELETED(car))
+			car.train_transfer_busy = FALSE
+	travel_hold_end(held)
+
+/proc/train_edge_cross_held(mob/living/human/H, obj/structure/trains/head, list/route)
+	var/id = route[2]
+	// A sleeping or stopped land is woken first; that can take minutes.
+	if (shard_group.peers[id] && shard_group.peers[id]["state"] != "UP")
+		var/woke = shard_group.wake_peer(id, H)
+		if (woke)
+			return woke
+		if (QDELETED(head) || !isturf(head.loc))
+			return "The train is no longer at the border."
+	if (!transfer_bridge.ready() || persistence_save_active())
+		return "The line is busy. Try again in a moment."
+	var/build_problem = transfer_bridge.travel_build_problem(id)
+	if (build_problem)
+		return build_problem
+	var/reason = train_edge_refusal(head, route, TRUE, TRUE)
+	if (reason)
+		return reason
+	// From here nothing sleeps until the party request.
+	var/list/cars = train_consist_list(head)
+	for (var/mob/living/human/rider in train_edge_aboard(cars))
+		rider.stop_pulling()
+		if (rider.buckled)
+			rider.buckled.unbuckle_mob()
+	var/list/capture = train_transfer_capture(head, "ckey:[train_edge_party_key(cars)]", shard_group.region, id, "edge", null, list())
+	if (capture["error"])
+		return capture["error"]
+	var/list/M = capture["manifest"]
+	var/list/seats = capture["riders"]
+	var/list/from = list()
+	for (var/obj/structure/trains/car in capture["cars"])
+		from += list(list(car.x, car.y, car.z))
+	var/list/record = list("manifest" = M, "from" = from, "heading" = head.dir, "edge" = list(route[1], route[3], id))
+	if (!train_edge_record_ok(record))
+		log_game("Train edge: a train at [head.x],[head.y],[head.z] made a record that fails its own check; it stays.")
+		return "The train cannot be made ready to cross here. Ask an admin."
+	// The driver goes first and carries the train; everyone else follows.
+	var/list/order = list()
+	for (var/list/seat in seats)
+		if (seat[1] == H)
+			order += list(seat)
+	for (var/list/seat in seats)
+		if (seat[1] != H)
+			order += list(seat)
+	var/turf/start = get_turf(head)
+	var/obj/structure/region_gate/rail_edge/gate = new(start)
+	gate.destination = id
+	gate.pending = list()
+	var/list/party = list()
+	var/trip = M["journey"]
+	for (var/list/seat in order)
+		var/mob/living/human/R = seat[1]
+		if (R.client)
+			R.record_persistence_owner()
+		else if (agent_travel_account(R))
+			R.persistence_owner_ckey = agent_travel_account(R)
+		var/list/extra = list("rail_trip" = trip, "rail_seat" = list(seat[2], seat[3]))
+		if (!party.len)
+			extra["train"] = record
+		gate.pending[R] = extra
+		party += R
+		R.forceMove(gate)
+	log_game("Train edge: [key_name(H)] drives a train of [length(M["segments"])] segments with [party.len] aboard from [start.x],[start.y],[start.z] to [id] (trip [trip]).")
+	// The train leaves the rails before anyone leaves: nothing aboard can change now.
+	train_edge_strip(capture)
+	var/list/out = gate.depart_party(party)
+	gate.pending = null
+	var/list/gone = out["departed"]
+	var/list/refused = out["stayed"]
+	if (party.len && (party[1] in gone))
+		for (var/mob/living/human/R in party)
+			if (!(R in gone) && !QDELETED(R))
+				R.forceMove(region_travel_arrival_turf() || start)
+				to_chat(R, SPAN_WARNING("The train left without you: [refused[R] || "the crossing could not take you"]."))
+		log_game("Train edge: the train left for [id] with [gone.len] of [party.len] aboard (trip [trip]).")
+		qdel(gate)
+		return null
+	// Nobody could take it: it is built again where it stood, everyone aboard.
+	var/list/centres = list()
+	for (var/list/P in from)
+		centres += locate(P[1], P[2], P[3])
+	var/obj/structure/trains/again = train_transfer_build(M, centres, record["heading"], TRUE)
+	if (!again)
+		train_edge_wreck(M, start)
+		message_admins("Train edge: a train at [start.x],[start.y],[start.z] could not be rebuilt after a refused crossing; its loads were put down there.")
+	var/list/rebuilt = again ? train_consist_list(again) : list()
+	for (var/list/seat in order)
+		var/mob/living/human/R = seat[1]
+		if (!QDELETED(R) && R.loc == gate)
+			R.forceMove(train_edge_seat_in(rebuilt, seat[2], seat[3]) || start)
+	qdel(gate)
+	var/first = party.len ? refused[party[1]] : null
+	log_game("Train edge: nobody could take the train to [id]; it stands where it was ([first]).")
+	return first || "The train could not cross. Try again in a moment."
+
+// Takes a captured train and its loads off the rails, deleting what they hold.
+/proc/train_edge_strip(list/capture)
+	for (var/atom/movable/A in capture["loads"])
+		if (QDELETED(A))
+			continue
+		for (var/atom/movable/inside in A)
+			if (!ismob(inside))
+				qdel(inside)
+		qdel(A)
+	for (var/obj/structure/trains/car in capture["cars"])
+		if (!QDELETED(car))
+			qdel(car)
+
+// The tile of seat (segment, slot) on a built train's cars, or null.
+/proc/train_edge_seat_in(list/cars, segment, slot)
+	if (!isnum(segment) || segment < 1 || segment > length(cars))
+		return null
+	var/obj/structure/trains/car = cars[segment]
+	if (!car || !isturf(car.loc))
+		return null
+	if (!car.wide_body())
+		return car.loc
+	var/list/tiles = train_platform_tiles(car.loc, car.dir)
+	return tiles[clamp(slot, 1, 3)] || car.loc
+
+// Puts down what a train carried, when the train itself could not be built.
+/proc/train_edge_wreck(list/M, turf/T)
+	if (!islist(M) || !istype(T))
+		return
+	for (var/list/E in M["entities"])
+		var/list/P = E["payload"]
+		switch (E["kind"])
+			if ("item")
+				party_freight_build_item(P, T)
+			if ("crate")
+				var/obj/structure/closet/crate/C = new /obj/structure/closet/crate(T)
+				for (var/atom/movable/inside in C)
+					inside.forceMove(T)
+				for (var/list/entry in P["items"])
+					party_freight_build_item(entry, C)
+				C.update_capacity(length(C.contents))
+				C.update_icon()
+
+// ---------------------------------------------------------------- the record
+
+/proc/train_edge_trip_ok(trip)
+	if (!istext(trip) || !length(trip) || length(trip) > 64)
+		return FALSE
+	for (var/i = 1 to length(trip))
+		if (!findtextEx("0123456789abcdef", copytext(trip, i, i + 1)))
+			return FALSE
+	return TRUE
+
+// TRUE when a train record is well formed.
+/proc/train_edge_record_ok(list/R)
+	if (!islist(R) || R.len != 4 || !islist(R["manifest"]) || !islist(R["from"]) || !(R["heading"] in cardinal) || !islist(R["edge"]))
+		return FALSE
+	var/list/M = train_transfer_decode(json_encode(R["manifest"]))
+	if (!M || length(M["accounts"]))
+		return FALSE
+	var/list/from = R["from"]
+	if (from.len != length(M["segments"]))
+		return FALSE
+	for (var/entry in from)
+		var/list/P = entry
+		if (!islist(P) || P.len != 3)
+			return FALSE
+		for (var/v in P)
+			if (!isnum(v) || v < 1 || v > 4096 || v != round(v))
+				return FALSE
+	var/list/E = R["edge"]
+	return E.len == 3 && !!region_edge_dir(E[1]) && isnum(E[2]) && E[2] >= 0 && E[2] <= 1 && istext(E[3]) && length(E[3]) <= 32
+
+// TRUE when a travel payload's train fields are absent or well formed.
+/proc/train_edge_payload_ok(list/P)
+	if (isnull(P["rail_trip"]))
+		return isnull(P["rail_seat"]) && isnull(P["train"])
+	if (!train_edge_trip_ok(P["rail_trip"]))
+		return FALSE
+	var/list/S = P["rail_seat"]
+	if (!islist(S) || S.len != 2 || !isnum(S[1]) || S[1] < 1 || S[1] > 64 || S[1] != round(S[1]) || !(S[2] in list(1, 2, 3)))
+		return FALSE
+	if (isnull(P["train"]))
+		return TRUE
+	if (!train_edge_record_ok(P["train"]))
+		return FALSE
+	var/list/R = P["train"]
+	return R["manifest"]["journey"] == P["rail_trip"]
+
+// ---------------------------------------------------------------- arriving
+
+// The live train built for a trip, or null.
+/proc/train_edge_train(trip)
+	var/list/T = train_edge_trips ? train_edge_trips[trip] : null
+	if (!islist(T))
+		return null
+	var/obj/structure/trains/head = T[1]
+	return (istype(head) && !QDELETED(head) && isturf(head.loc)) ? head : null
+
+/proc/train_edge_note_trip(trip, obj/structure/trains/head, turf/ashore)
+	LAZYINITLIST(train_edge_trips)
+	train_edge_trips[trip] = list(head, ashore)
+
+// Centres, head first, for a train of count segments coming in over side at
+// position a: tail one tile in from the border, head count tiles in, every
+// deck tile clear. With rails the line must already run straight in there;
+// without, the ground must be bare and dry, ready for fresh track.
+/proc/train_edge_strip_at(side, a, count, rails = TRUE)
+	var/inward = turn(region_edge_dir(side), 180)
+	var/list/centres = list()
+	for (var/depth = 0 to count)
+		var/turf/T = region_edge_turf(side, a, depth)
+		if (!T)
+			return null
+		if (rails ? !rail_straight_along(T, inward) : (rail_at(T) || !region_edge_ground(T, TRUE)))
+			return null
+		if (!depth)
+			continue
+		for (var/turf/D in train_platform_tiles(T, inward))
+			if (!D || D.density || (!rails && !region_edge_ground(D, TRUE)))
+				return null
+			for (var/atom/movable/A in D)
+				if (isliving(A) || istype(A, /obj/structure/trains) || istype(A, /obj/structure/train_part))
+					return null
+				if (A.density && !istype(A, /obj/structure/rails) && !istype(A, /atom/movable/lighting_overlay))
+					return null
+		centres.Insert(1, T)
+	return centres
+
+// Where on this land's side a train from region from comes in at fraction f:
+// list(centres, laid) or null. The line nearest the matching place first, then
+// any other clear line on that stretch, then fresh track on bare ground near it.
+/proc/train_edge_landing(side, from, f, count)
+	var/list/bounds = region_edge_bounds(side, from)
+	if (!bounds)
+		return null
+	var/list/dry = region_edge_dry(side, from)
+	var/at = dry ? dry[clamp(round(f * (dry.len - 1)) + 1, 1, dry.len)] : round((bounds[1] + bounds[2]) / 2)
+	return train_edge_landing_between(side, bounds[1], bounds[2], at, count)
+
+/proc/train_edge_landing_between(side, lo, hi, at, count)
+	var/list/heads = list()
+	for (var/a = max(2, lo) to min(hi, region_edge_length(side) - 1))
+		if (rail_at(region_edge_turf(side, a, 0)))
+			heads += a
+	while (heads.len)
+		var/best = 1
+		for (var/i = 2 to heads.len)
+			if (abs(heads[i] - at) < abs(heads[best] - at))
+				best = i
+		var/a = heads[best]
+		heads.Cut(best, best + 1)
+		var/list/centres = train_edge_strip_at(side, a, count, TRUE)
+		if (centres)
+			return list(centres, FALSE)
+	for (var/off = 0 to TRAIN_EDGE_LAY_SEARCH)
+		for (var/sign in list(1, -1))
+			if (!off && sign < 0)
+				continue
+			var/a = at + off * sign
+			if (a < max(2, lo) || a > min(hi, region_edge_length(side) - 1))
+				continue
+			var/list/centres = train_edge_strip_at(side, a, count, FALSE)
+			if (centres)
+				var/inward = turn(region_edge_dir(side), 180)
+				for (var/depth = 0 to count)
+					track_make_rail(region_edge_turf(side, a, depth), inward, FALSE)
+				return list(centres, TRUE)
+	return null
+
+// Where an arriving (or turned back) rider of a train crossing appears. The
+// one carrying the train builds it first; the rest come aboard it.
+/proc/train_edge_arrival_turf(list/P, incoming)
+	if (!islist(P) || !istext(P["rail_trip"]))
+		return null
+	var/trip = P["rail_trip"]
+	var/obj/structure/trains/head = train_edge_train(trip)
+	if (!head && islist(P["train"]))
+		head = train_edge_build_arrival(P, incoming)
+	if (head)
+		var/list/S = P["rail_seat"]
+		return train_edge_seat_in(train_consist_list(head), S[1], S[2]) || get_turf(head)
+	var/list/T = train_edge_trips ? train_edge_trips[trip] : null
+	return islist(T) ? T[2] : null
+
+/proc/train_edge_build_arrival(list/P, incoming)
+	var/list/R = P["train"]
+	var/list/M = R["manifest"]
+	var/count = length(M["segments"])
+	var/list/E = R["edge"]
+	var/list/centres = null
+	var/heading = R["heading"]
+	var/laid = FALSE
+	if (!incoming)
+		// Turned back at the far side: it stands where it left, if that is still clear.
+		var/list/back = list()
+		for (var/list/C in R["from"])
+			back += locate(C[1], C[2], C[3])
+		var/clear = TRUE
+		for (var/turf/T in back)
+			for (var/atom/movable/A in T)
+				if (istype(A, /obj/structure/trains) || istype(A, /obj/structure/train_part))
+					clear = FALSE
+		if (clear && back.len == count)
+			centres = back
+	else
+		var/side = region_edge_opposite(E[1])
+		var/list/landing = train_edge_landing(side, P["from"], E[2], count)
+		if (landing)
+			centres = landing[1]
+			laid = landing[2]
+			heading = turn(region_edge_dir(side), 180)
+	var/obj/structure/trains/head = centres ? train_transfer_build(M, centres, heading, TRUE) : null
+	var/turf/ashore = head ? get_turf(head) : null
+	if (!ashore)
+		// No line and no ground for one: what it carried is put down where walkers come out.
+		ashore = (incoming ? region_edge_arrival_turf(list("edge" = E, "from" = P["from"]), TRUE) : null) || region_travel_arrival_turf()
+		if (ashore)
+			train_edge_wreck(M, ashore)
+		message_admins("Train edge: no line for a train from [html_encode(P["from"])] (trip [P["rail_trip"]]); its loads were put down and the train lost.")
+		log_game("Train edge: no line for a train from [P["from"]] (trip [P["rail_trip"]]); loads put down at [ashore ? "[ashore.x],[ashore.y],[ashore.z]" : "nowhere"].")
+	else
+		log_game("Train edge: a train from [P["from"]] [incoming ? "came in" : "came back"] at [ashore.x],[ashore.y],[ashore.z][laid ? " on fresh track" : ""] (trip [P["rail_trip"]]).")
+	train_edge_note_trip(P["rail_trip"], head, ashore)
+	return head
+
+/proc/train_edge_arrived(mob/living/human/H, list/P, incoming)
+	if (!istype(H) || !islist(P) || !istext(P["rail_trip"]))
+		return
+	var/obj/structure/trains/head = train_edge_train(P["rail_trip"])
+	if (head)
+		H.dir = head.dir
+		if (islist(P["train"]))
+			to_chat(H, SPAN_NOTICE(incoming ? "The train rolls in over the border and stands on the line, ready to drive on." : "The crossing was turned back. The train stands where it set out."))
+	else if (islist(P["train"]))
+		to_chat(H, SPAN_WARNING("There was no line to bring the train in on. What it carried is here."))
+
+// A departure replayed after a reload: the save still holds the train that left.
+/proc/train_edge_replayed(mob/living/human/H, list/P)
+	if (!istype(H) || !islist(P) || !train_edge_record_ok(P["train"]))
+		return
+	var/list/R = P["train"]
+	var/list/M = R["manifest"]
+	var/list/first = R["from"][1]
+	var/turf/T = locate(first[1], first[2], first[3])
+	var/list/segment = M["segments"][1]
+	var/path = train_transfer_path(segment["type"])
+	var/obj/structure/trains/head = null
+	for (var/obj/structure/trains/car in T)
+		if (car.type == path)
+			head = car
+			break
+	if (!head)
+		return
+	var/list/cars = train_consist_list(head)
+	if (cars.len != length(M["segments"]))
+		return
+	for (var/turf/D in train_consist_tiles(cars))
+		for (var/atom/movable/A in D)
+			if (!ismob(A) && !(A in cars) && train_platform_carries(A))
+				for (var/atom/movable/inside in A)
+					if (!ismob(inside))
+						qdel(inside)
+				qdel(A)
+	for (var/obj/structure/trains/car in cars)
+		qdel(car)
+	log_game("Train edge: replayed a train's departure (trip [P["rail_trip"]]); it leaves again.")
+
+#undef TRAIN_EDGE_ASK_COOLDOWN
+#undef TRAIN_EDGE_SNAP
+#undef TRAIN_EDGE_RAILHEADS_MAX
+#undef TRAIN_EDGE_RUN_MAX
+#undef TRAIN_EDGE_LAY_SEARCH

@@ -179,8 +179,9 @@
 			return TRUE
 	return FALSE
 
-/proc/train_transfer_structure_state(obj/structure/A)
-	if(!A || QDELETED(A) || A.buckled_mob) return null
+/proc/train_transfer_structure_state(obj/structure/A, seated_ok = FALSE)
+	// seated_ok: someone sitting on it does not count (they travel on their own).
+	if(!A || QDELETED(A) || (A.buckled_mob && !seated_ok)) return null
 	var/list/fields = train_transfer_structure_fields(A.type)
 	if(!fields) return null
 	if(istype(A, /obj/structure/closet))
@@ -216,7 +217,10 @@
 	return TRUE
 
 // API result: error, or manifest plus live cars/loads for a caller-owned freeze.
-/proc/train_transfer_capture(obj/structure/trains/head, party, source, destination, station, journey = null)
+// riders: a list to collect the people aboard into, as list(mob, segment,
+// slot), instead of encoding them; a train driven over a map edge
+// (train_edge_crossing.dm) sends them as ordinary travellers.
+/proc/train_transfer_capture(obj/structure/trains/head, party, source, destination, station, journey = null, list/riders = null)
 	// Final recapture must retain the journey already bound by the prelease.
 	if(!isnull(journey) && !train_transfer_string(journey)) return list("error" = "Invalid train journey identity.")
 	if(!isnull(journey))
@@ -281,6 +285,10 @@
 			if(slot != 2 && train_centre_of_other(T, car)) continue
 			for(var/atom/movable/A in T)
 				if((A in cars) || istype(A, /obj/structure/train_part) || claimed[A] || !train_platform_carries(A)) continue
+				if(islist(riders) && istype(A, /mob/living/human))
+					riders += list(list(A, i, slot))
+					claimed[A] = TRUE
+					continue
 				if(entities.len >= TRAIN_TRANSFER_ENTITIES) return list("error" = "Too many objects aboard.")
 				var/list/E = list("id" = "[id]:e[entities.len + 1]", "segment" = i, "slot" = slot, "dir" = A.dir, "anchored" = !!A.anchored)
 				if(istype(A, /mob/living/human))
@@ -311,7 +319,7 @@
 					if(!state) return list("error" = "A crate has unsupported custom state.")
 					E["payload"] = list("type" = "[C.type]", "items" = entries, "state" = state)
 				else if(train_transfer_fitting_path("[A.type]") && !length(A.contents))
-					var/list/state = train_transfer_structure_state(A)
+					var/list/state = train_transfer_structure_state(A, islist(riders))
 					if(!state) return list("error" = "A fitting has unsupported custom state or is occupied.")
 					E["kind"] = "fitting"
 					E["payload"] = list("type" = "[A.type]", "state" = state)
@@ -327,7 +335,7 @@
 		A.train_transfer_journey = journey
 		A.train_transfer_digest = digest
 	for(var/obj/structure/trains/C in cars) C.train_transfer_built = FALSE
-	return list("manifest" = M, "cars" = cars, "loads" = loads)
+	return list("manifest" = M, "cars" = cars, "loads" = loads, "riders" = riders)
 
 /proc/train_transfer_decode(text)
 	if(!istext(text) || length(text) > TRAIN_TRANSFER_TEXT) return null
@@ -413,22 +421,25 @@
 
 // Build only after the caller has reserved all arrival deck tiles. Repeated
 // delivery returns the existing consist, never constructs another train.
-/proc/train_transfer_build(list/M, list/centres, heading = null)
+// fresh: the caller keeps its own record of what it built (train_edge_crossing.dm),
+// so the search of the whole world for an earlier delivery is skipped.
+/proc/train_transfer_build(list/M, list/centres, heading = null, fresh = FALSE)
 	M = train_transfer_decode(json_encode(M))
 	if(!M || !islist(centres) || centres.len != length(M["segments"])) return null
 	// Digest is a local idempotency witness, not a network authentication proof.
 	var/digest = md5(json_encode(M))
 	var/found_partial = FALSE
 	var/obj/structure/trains/completed_head = null
-	for(var/atom/movable/existing in world)
-		if(existing.train_transfer_id != M["id"]) continue
-		if(existing.train_transfer_journey != M["journey"] || existing.train_transfer_digest != digest) return null
-		found_partial = TRUE
-		if(istype(existing, /obj/structure/trains))
-			var/obj/structure/trains/car = existing
-			if(car.train_transfer_built)
-				if(completed_head) return null
-				completed_head = car
+	if(!fresh)
+		for(var/atom/movable/existing in world)
+			if(existing.train_transfer_id != M["id"]) continue
+			if(existing.train_transfer_journey != M["journey"] || existing.train_transfer_digest != digest) return null
+			found_partial = TRUE
+			if(istype(existing, /obj/structure/trains))
+				var/obj/structure/trains/car = existing
+				if(car.train_transfer_built)
+					if(completed_head) return null
+					completed_head = car
 	if(completed_head) return completed_head
 	if(found_partial) return null
 	// region_travel_build can clear another body's account ownership. Refuse

@@ -1,0 +1,77 @@
+# Trains over linked map edges
+
+Code: `code/modules/persistence/train_edge_crossing.dm`. Tests: `tests/train_edge/`
+(offline contracts and a one-world native probe) and the `edge_*` checks in
+`tests/train_transfer_codec/run.py`.
+
+Where one land carries on into the next over a map edge (the walk links of
+`region_edge.dm`, from `world_links` in the earth group or a map's
+`edge_crossings`), a railway carries on too.
+
+## Driving over the border
+
+1. Lay straight track up to the border tile on both sides, near the same place
+   along the edge (within about 24 tiles of where a walker would come out).
+   The far side's line must run straight in from its border for at least one
+   tile more than the train is long, counting every section of every car.
+2. Drive the train forward, front car first, to the end of the track at the
+   border. It stops there and the driver (someone awake in a cab, else on the
+   engine) is asked "Drive on over the border?".
+3. On "Drive on" everyone aboard is held still, the far land is woken if it
+   sleeps, and the whole train goes as one party: every rider as an ordinary
+   region traveller in one transfer (`depart_party()`), the driver carrying the
+   train record. The train is taken off the rails before the request, so
+   nothing aboard can change.
+4. On the far side the train is built on the line nearest the matching place,
+   tail one tile in from the border, facing inland and standing still, and
+   each rider stands on the deck they rode (`rail_seat`).
+
+The train goes whole or not at all (`departure_whole_party()`). When the
+departure is refused, it is built again where it stood with everyone aboard.
+A crossing refused by the far side comes back the same way (incoming FALSE:
+the record's `from` tiles).
+
+## What can go
+
+Everything the bounded train codec (`train_transfer_codec.dm`, manifest
+version 2) already carries: every train type in `train_transfer_path()`, car
+working state, plain crates and their items, freight-codec items and the
+whitelisted fittings (benches, booths, tables, brake wheels, hopper levers,
+tank valves). Riders are not encoded in the manifest (`riders` capture mode):
+they travel as characters, so the manifest's `accounts` must be empty.
+
+Refused, with the reason told to the driver: a moving train, reversed or
+derailed cars, track that is not straight under the whole train, animals,
+corpses, unsupported loads or fittings, logged-out or guest riders,
+unconscious or restrained riders, someone riding a mount, and no matching
+line on the far side.
+
+## Railheads
+
+Each land's shard status carries `railheads` (`train_edge_railheads()`,
+cached on `rail_network_serial`): `list(side, region beyond, fraction along
+that stretch, straight run, fraction window)` for every rail on a linked
+border row, at most 32. Peers keep them (`train_edge_clean_railheads()`), and
+a driver is refused before setting off when none on the far side meets the
+crossing within its window or the run is too short. The arrival rechecks the
+real track; if every line there is blocked, fresh straight track is laid on
+bare dry ground nearby (logged), and only when even that fails are the loads
+put down where walkers come out and the admins told (as a ship with no
+anchorage).
+
+## Payload fields
+
+| Field | Who | Meaning |
+| --- | --- | --- |
+| `rail_trip` | every rider | the trip (manifest journey, 32 hex) |
+| `rail_seat` | every rider | `list(segment, slot)` on the train |
+| `train` | the driver | `list(manifest, from, heading, edge)` |
+
+A departure replayed after a reload (`train_edge_replayed()`) removes the
+train the older save still holds at the record's `from` tiles.
+
+## Not verified
+
+A live trip between two running worlds, real clients, and save/load of an
+arrived train. The native probe exercises capture, payload, arrival and the
+turned-back rebuild in one world without a transfer agent.
