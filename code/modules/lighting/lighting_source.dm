@@ -212,7 +212,7 @@
 	if (istype(source_turf))
 		var/falloff_range = max(1, light_range)
 		FOR_DVIEW(var/turf/T, light_range, source_turf, INVISIBILITY_LIGHTING)
-			for (var/A in T.get_corners())
+			for (var/A in (T.has_opaque_atom ? null : T.corner_list()))
 				if (!A)
 					continue
 
