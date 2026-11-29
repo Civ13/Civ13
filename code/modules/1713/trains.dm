@@ -1374,10 +1374,17 @@ var/global/train_solo_move = FALSE
 			automovement = TRUE
 			var/lead_dir = lead.dir
 			var/turf/lead_from = lead.loc
-			// The whole train slides over the step instead of jumping (train_glide.dm).
-			train_glide_begin(src, clamp(10 / max(0.5, rail_speed), max_train_speed, 20))
-			var/moved = (way > 0) ? process_rail_forward(route) : process_rail_reverse(route, reverse_cars)
-			train_glide_end(src)
+			var/step_time = clamp(10 / max(0.5, rail_speed), max_train_speed, 20)
+			var/moved
+			// On a straight run with someone near, the step is drawn by pixels (train_offset.dm).
+			var/list/next_step = train_offset_dir ? train_offset_next(way, route, reverse_cars) : null
+			if (train_offset_ready(way, next_step))
+				moved = train_offset_drive_step(way, next_step[2], next_step[3], step_time)
+			else
+				// The whole train slides over the step instead of jumping (train_glide.dm).
+				train_glide_begin(src, step_time)
+				moved = !!train_offset_rail_step(way, route, reverse_cars)
+				train_glide_end(src)
 			if (QDELETED(src))
 				return
 			if (!moved)
@@ -1404,7 +1411,8 @@ var/global/train_solo_move = FALSE
 				sanding--
 			if (steps % 8 == 0)
 				playsound(loc, 'sound/machines/train/moving.ogg', 100, TRUE)
-			sleep(clamp(10 / max(0.5, rail_speed), max_train_speed, 20))
+			// A pixel step runs on to the square over the rest of its time.
+			train_offset_finish(step_time)
 		if (QDELETED(src))
 			return
 		if (rail_speed > 0 || steps)
@@ -1417,6 +1425,7 @@ var/global/train_solo_move = FALSE
 		braking = FALSE
 		driving = FALSE
 		train_glide_rest(src)
+		train_offset_rest()
 		automovement = FALSE
 		set_light(0)
 		drive_ended()

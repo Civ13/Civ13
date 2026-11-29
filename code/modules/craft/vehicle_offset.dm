@@ -21,9 +21,7 @@
 #define VEHICLE_OFFSET_HALF 16
 // The longest single advance; a faster pulse is split so that no tile edge is skipped.
 #define VEHICLE_OFFSET_CHUNK 15
-// Ticks between checks for a player close enough to see the pixels.
-#define VEHICLE_OFFSET_WATCH_RECHECK 20
-#define VEHICLE_OFFSET_WATCH_RANGE 12
+// VEHICLE_OFFSET_WATCH_RECHECK and VEHICLE_OFFSET_WATCH_RANGE: code/__defines/vehicle_offset.dm.
 
 // Every live vehicle offset, so that a save can drop them all at once.
 var/global/list/vehicle_offsets = list()

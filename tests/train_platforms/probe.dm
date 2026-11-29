@@ -3906,6 +3906,100 @@ var/global/platform_probe_runtime_error = FALSE
 	build_markers_pull("rail-probe")
 	qdel(D)
 
+// Train offsets (train_offset.dm): with a player near, straight runs are drawn
+// by pixels with every car and rider on one offset; bends glide as before.
+var/global/platform_offset_watched = FALSE
+/datum/vehicle_offset/train/watched()
+	return platform_offset_watched
+
+// Every carried thing shares one offset, filed under the tile beneath its centre.
+/proc/platform_offset_together(list/things)
+	var/atom/movable/first = things[1]
+	for (var/atom/movable/A in things)
+		if (A.step_x != first.step_x || A.step_y != first.step_y || A.step_x < -16 || A.step_x > 15 || A.step_y < -16 || A.step_y > 15)
+			return FALSE
+	return TRUE
+
+/proc/platform_offset_square(list/things)
+	for (var/atom/movable/A in things)
+		if (A.step_x || A.step_y)
+			return FALSE
+	return TRUE
+
+/proc/platform_offset_run()
+	platform_offset_watched = TRUE
+	// Straight: north along x = 440.
+	var/obj/structure/trains/locomotive/coal/L = drive_train(440, 5, 2)
+	var/obj/structure/trains/W1 = L.connected
+	var/obj/structure/trains/W2 = W1.connected
+	var/mob/living/human/platform_rider/rider = new(W1.loc)
+	var/list/things = list(L, W1, W2, rider)
+	L.throttle = 3
+	var/from_y = L.y
+	L.drive()
+	var/offset_seen = 0
+	var/together = TRUE
+	var/forward = TRUE
+	var/last_py = L.y * 32 + L.step_y
+	for (var/i in 1 to 200)
+		sleep(1)
+		if (L.step_y)
+			offset_seen++
+		if (!platform_offset_together(things) || rider.loc != W1.loc || L.step_x)
+			together = FALSE
+		var/py = L.y * 32 + L.step_y
+		if (py < last_py)
+			forward = FALSE
+		last_py = py
+		if (L.y >= 12)
+			break
+	platform_check("offset/straight_drawn_by_pixels", offset_seen >= 5 && L.offset_mover && L.offset_mover.carried.len >= 4)
+	platform_check("offset/train_and_rider_together", together)
+	platform_check("offset/never_backs", forward && L.y > from_y + 3)
+	L.throttle = 0
+	L.braking = TRUE
+	drive_wait(L, 300)
+	platform_check("offset/stops_square", !L.driving && platform_offset_square(things) && (!L.offset_mover || !L.offset_mover.carried.len) && rider.loc == W1.loc)
+	platform_offset_watched = FALSE
+
+	// A bend: north along x = 410, then east along y = 15. Cars heading
+	// different ways glide; they never share an offset on two axes. Earlier
+	// runs left track here, so the patch is cleared first.
+	for (var/turf/CT in block(locate(405, 1, 1), locate(432, 25, 1)))
+		for (var/atom/movable/AM in CT)
+			qdel(AM)
+	for (var/ty in 2 to 15)
+		platform_track(410, ty, NORTH)
+	for (var/tx in 411 to 430)
+		platform_track(tx, 15, EAST)
+	var/obj/structure/trains/locomotive/coal/B = new(platform_turf(410, 6))
+	B.dir = NORTH
+	B.fuel = 100
+	B.on = TRUE
+	var/obj/structure/trains/transport/flatbed/BW = new(platform_turf(410, 5))
+	BW.dir = NORTH
+	B.connected = BW
+	platform_offset_watched = TRUE
+	B.throttle = 3
+	B.drive()
+	var/bend_offsets = 0
+	var/bend_ok = TRUE
+	for (var/i in 1 to 250)
+		sleep(1)
+		if (B.step_x || B.step_y || BW.step_x || BW.step_y)
+			bend_offsets++
+			if (B.step_x != BW.step_x || B.step_y != BW.step_y || (B.step_x && B.step_y))
+				bend_ok = FALSE
+		if (BW.x >= 414)
+			break
+	platform_check("offset/bend_rounds", BW.x >= 414 && BW.y == 15)
+	platform_check("offset/bend_never_split", bend_ok && bend_offsets > 0)
+	B.throttle = 0
+	B.braking = TRUE
+	drive_wait(B, 300)
+	platform_check("offset/bend_stops_square", !B.driving && platform_offset_square(list(B, BW)))
+	platform_offset_watched = FALSE
+
 /world/New()
 	OpenPort("none")
 	GLOB.all_observable_events = list()
@@ -3959,6 +4053,7 @@ var/global/platform_probe_runtime_error = FALSE
 		platform_arcs_run()
 		platform_rail_plans_run()
 		platform_rail_grade_run()
+		platform_offset_run()
 	catch (var/exception/E)
 		platform_probe_runtime_error = TRUE
 		world.log << "Fixture aborted: [E] at [E.file]:[E.line]"
