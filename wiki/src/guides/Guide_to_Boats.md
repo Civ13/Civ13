@@ -906,14 +906,27 @@ Past the edge of the map lies open sea, and somewhere out there are lands nobody
 
 ### Setting out
 
-1. Bring her within 4 tiles of the edge of the map, ring **All stop**, and make sure she can make way: a rigged mast or a running engine.
-2. Have at least one person aboard and awake; a lone sailor can make the voyage. Stay aboard through landfall if you intend to cross. If you log out while still aboard, your character can still cross with the ship.
-3. Click the tiller and choose **Set out on a voyage**. You see your chart: your faction's chart if you belong to one, otherwise your own.
+1. Have at least one person aboard and awake; a lone sailor can make the voyage. Stay aboard through landfall if you intend to cross. If you log out while still aboard, your character can still cross with the ship.
+2. Use a **map** on her tiller to slot it into her **chart station**. A blank map is enough for scouting; to sail for a land, the map must carry a [sea route](#sea-routes) to it. A map with a sketched coastline will not fit.
+3. Click the tiller, choose **Chart station** and plot a course:
+   - **A land** the map carries a route to. The station works out the bearing for you. Each land shows its name and chart square. The voyage takes about **a minute for each square of the chart** under sail. A ship driven at full ahead by her engines takes about 40 seconds a square.
+   - **Scout north, south, east or west.** She sails 4 squares out and back (8 minutes), and what her crew saw goes on your chart: your faction's chart if you belong to one, otherwise your own.
+4. Make sure she can make way (a rigged mast or a running engine) and sail her straight out through the edge of the map on that bearing. She sets out as soon as she reaches the edge; there is no prompt. Sailing out through any other edge does nothing.
 
-From there you can:
+The navigator who plotted the course must be aboard at the helm when she reaches the edge. **Clear course** or **Remove chart** at the chart station calls the voyage off before she sails; taking the chart out once she is at sea changes nothing. If you are sailing on from a land nobody has settled or claimed, the chart station also offers to **abandon this land on departure**. The chart stays in her station when she crosses to another land with her.
 
-- **Sail for a land** your chart shows. Each land lists its size (tiny or small), its climate, its kind of country (coastal plain, river delta, highlands, fjord coast...) and how long the voyage takes: about **a minute for each square of the chart** under sail. A ship driven at full ahead by her engines takes about 40 seconds a square.
-- **Scout unknown water** to the north, east, south or west. She sails 4 squares out and back (8 minutes); what her crew saw goes on your chart.
+Fixed sea lanes to the other continents (see [Crossing to another continent](#sailing-between-the-continents)) are still chosen at the tiller with **Set out on a voyage**.
+
+### Sea routes
+
+A sea route is the way to one particular land. You know a route to a land your chart shows, to a land someone has settled, and to an island your faction claims or is allowed onto.
+
+- **Transcribe Sea Route** (right-click a blank map) copies a route you know onto the map. Hold the map in one hand and a pen in the other, and have light to write by. A map holds up to 12 routes; a full map replaces its oldest.
+- **Study Sea Route** (right-click a map with routes on it) memorizes one route from it. You remember up to 12, and your oldest is forgotten when you learn another. Routes you remember go with you when you travel.
+- A map with routes can be copied by hand or on a press like any other map. Handing someone a copy shares those routes only, not the rest of your chart.
+- Examining a map or using it in hand lists its routes.
+
+A route leads to the land as it was charted. If that land is abandoned for good or redrawn, the old route is stale: the chart station leaves it off the list, and you need a fresh route.
 
 Any crew may open a new land; nobody has to approve it. A few rules keep the sea from filling up:
 
@@ -925,7 +938,7 @@ Any crew may open a new land; nobody has to approve it. A few rules keep the sea
 
 ### Rations and the sea
 
-Every crew member eats **one ration for each square** of the voyage, and any food aboard counts: in the hold, in crates or in your pack. If she carries too little, the tiller warns you before she sails. The food is eaten when she arrives; if she was short, everyone lands hungry. Nobody starves at sea.
+Every crew member eats **one ration for each square** of the voyage, and any food aboard counts: in the hold, in crates or in your pack. If she carries too little, she will not set out unless you choose **Allow short rations** at the chart station. The food is eaten when she arrives; if she was short, everyone lands hungry. Nobody starves at sea.
 
 On the way the sea may take a hand, at most once of each kind a voyage:
 
