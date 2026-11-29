@@ -71,6 +71,33 @@ var/global/train_codec_runtime_error = FALSE
 	qdel(bystander)
 	landing = train_edge_landing_between("east", 2, 23, 3, 4)
 	train_codec_check("edge_line_preferred", islist(landing) && !landing[2] && islist(landing[1]) && landing[1][1] == locate(16, 3, 1))
+	// A bend one tile before the tail of the receiving consist finishes moving.
+	for(var/x = 18 to 20)
+		track_make_rail(locate(x, 10, 1), EAST, FALSE)
+	var/obj/structure/rails/turn/right/bend = new(locate(17, 10, 1))
+	bend.set_dir(WEST)
+	track_make_rail(locate(17, 11, 1), NORTH, FALSE)
+	track_make_rail(locate(17, 12, 1), NORTH, FALSE)
+	var/list/curve = train_edge_tracked_landing("east", 10, 5)
+	train_codec_check("edge_curve_advertised", train_edge_run("east", 10) == 6)
+	train_codec_check("edge_curve_centres", islist(curve) && curve[1][1] == locate(17, 12, 1) && curve[1][3] == locate(17, 10, 1) && curve[1][5] == locate(19, 10, 1))
+	train_codec_check("edge_curve_facings", islist(curve) && curve[2][1] == NORTH && curve[2][3] == NORTH && curve[2][5] == WEST)
+	var/mob/living/human/train_codec_rider/bend_blocker = new(locate(16, 11, 1))
+	train_codec_check("edge_curve_deck_blocked", !train_edge_tracked_landing("east", 10, 5))
+	qdel(bend_blocker)
+	track_make_rail(locate(20, 16, 1), EAST, FALSE)
+	track_make_rail(locate(18, 16, 1), EAST, FALSE)
+	track_make_rail(locate(19, 15, 1), EAST, FALSE)
+	track_make_rail(locate(18, 15, 1), EAST, FALSE)
+	var/obj/structure/rails/split/switcher/SW = new(locate(19, 16, 1))
+	SW.set_dir(WEST)
+	var/list/straight = train_edge_tracked_landing("east", 16, 2)
+	var/obj/structure/train_lever/lever = new(locate(19, 16, 1))
+	var/serial_before = rail_network_serial
+	lever.throw_switch("split")
+	var/list/branch = train_edge_tracked_landing("east", 16, 3)
+	train_codec_check("edge_switch_aligned", straight && straight[1][1] == locate(18, 16, 1))
+	train_codec_check("edge_switch_branch", branch && branch[1][1] == locate(18, 15, 1) && branch[2][3] == WEST && rail_network_serial > serial_before)
 	// The record: the rider is collected, never encoded; the crate is.
 	var/obj/structure/trains/locomotive/L = new(locate(14, 20, 1))
 	L.dir = EAST
@@ -102,6 +129,14 @@ var/global/train_codec_runtime_error = FALSE
 	var/obj/structure/trains/B = train_transfer_build(M, one, WEST, TRUE)
 	train_codec_check("edge_built_inland", istype(B) && B != L && B.loc == one[1] && B.dir == WEST && (locate(/obj/structure/closet/crate) in B.loc))
 	train_codec_check("edge_seat_turf", train_edge_seat_in(train_consist_list(B), 1, 2) == one[1])
+	var/list/corner_manifest = json_decode(json_encode(M))
+	var/list/sections = corner_manifest["segments"]
+	var/list/tail = sections[1].Copy()
+	tail["id"] = "[tail["id"]]:tail"
+	sections += list(tail)
+	var/obj/structure/trains/corner = train_transfer_build(corner_manifest, list(locate(17, 12, 1), locate(19, 10, 1)), WEST, TRUE, list(NORTH, WEST))
+	var/obj/structure/closet/crate/curve_load = corner ? (locate(/obj/structure/closet/crate) in corner.loc) : null
+	train_codec_check("edge_rebuild_facings", corner && corner.dir == NORTH && corner.connected && corner.connected.dir == WEST && curve_load && curve_load.dir == turn(M["entities"][1]["dir"], 90))
 	train_codec_check("edge_railheads_clean", length(train_edge_clean_railheads(list(list("east", "beta", 0.4, 9, 0.05), list("up", "beta", 0.4, 9, 0.05), list("east", "beta", 2, 9, 0.05)))) == 1)
 /proc/train_codec_probe()
 	var/obj/structure/closet/crate/C = new(locate(3, 3, 1))

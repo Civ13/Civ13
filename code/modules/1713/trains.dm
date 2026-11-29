@@ -218,7 +218,9 @@
 		return FALSE
 	switched = state
 	for (var/obj/structure/rails/split/switcher/S in range(2,src))
-		S.switched = state
+		if (S.switched != state)
+			S.switched = state
+			rail_network_serial++
 		S.update_icon()
 	update_icon()
 	playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
@@ -523,11 +525,14 @@ var/global/train_solo_move = FALSE
 // Where a car standing here goes next when it rolls towards mdir:
 // list(target turf, facing after the step), or null at the end of the track.
 /obj/structure/trains/proc/rail_target(mdir)
-	var/turf/tgtt = get_step(src, mdir)
-	if (!get_turf(src) || !tgtt)
+	return train_rail_target_from(get_turf(src), mdir)
+
+/proc/train_rail_target_from(turf/from, mdir)
+	var/turf/tgtt = from ? get_step(from, mdir) : null
+	if (!tgtt)
 		return null
 	var/fdir = mdir
-	var/obj/structure/rails/RT = rail_routing_at(get_turf(src))
+	var/obj/structure/rails/RT = rail_routing_at(from)
 	if (istype(RT, /obj/structure/rails/split/switcher) && RT.switched == "split" && RT.dir == mdir)
 		// The split route shifts the car onto the parallel track beside;
 		// with no rail there it runs straight on.
@@ -561,9 +566,12 @@ var/global/train_solo_move = FALSE
 		if (!(mdir in legs) && (OPPOSITE_DIR(mdir) in legs))
 			fdir = (legs[1] == OPPOSITE_DIR(mdir)) ? legs[2] : legs[1]
 		tgtt = get_step(RT, fdir)
-	if (!rail_canmove(fdir))
+	if (!tgtt)
 		return null
-	return list(tgtt, rail_arc_facing(tgtt, fdir))
+	for (var/obj/structure/rails/R in tgtt)
+		if (R.accepts(fdir))
+			return list(tgtt, rail_arc_facing(tgtt, fdir))
+	return null
 
 // How hard this car hits what is in front of it: 1 is the old fixed blow.
 // A locomotive scales it with its speed and the weight behind it.

@@ -12,8 +12,9 @@ Where one land carries on into the next over a map edge (the walk links of
 
 1. Lay straight track up to the border tile on both sides, near the same place
    along the edge (within about 24 tiles of where a walker would come out).
-   The far side's line must run straight in from its border for at least one
-   tile more than the train is long, counting every section of every car.
+   The far side needs one inward-facing border rail followed by at least one
+   connected rail tile per train section. The route can bend or follow the
+   currently selected route through a switch, provided the deck is clear.
 2. Drive the train forward, front car first, to the end of the track at the
    border. It stops there and the driver (someone awake in a cab, else on the
    engine) is asked "Drive on over the border?".
@@ -23,7 +24,8 @@ Where one land carries on into the next over a map edge (the walk links of
    train record. The train is taken off the rails before the request, so
    nothing aboard can change.
 4. On the far side the train is built on the line nearest the matching place,
-   tail one tile in from the border, facing inland and standing still, and
+   tail one tile in from the border, with each section following the track and
+   the train standing still, and
    each rider stands on the deck they rode (`rail_seat`).
 
 The train goes whole or not at all (`departure_whole_party()`). When the
@@ -50,7 +52,7 @@ line on the far side.
 
 Each land's shard status carries `railheads` (`train_edge_railheads()`,
 cached on `rail_network_serial`): `list(side, region beyond, fraction along
-that stretch, straight run, fraction window)` for every rail on a linked
+that stretch, route length, fraction window)` for every rail on a linked
 border row, at most 32. Peers keep them (`train_edge_clean_railheads()`), and
 a driver is refused before setting off when none on the far side meets the
 crossing within its window or the run is too short. The arrival rechecks the
