@@ -60,6 +60,18 @@
 				return
 	return
 
+/obj/structure/morgue/proc/finish_tray_extension(turf/destination)
+	if (!destination.contents.Find(connected))
+		qdel(connected)
+		connected = null
+		return FALSE
+	connected.connected = src
+	icon_state = "morgue0"
+	for (var/atom/movable/A as mob|obj in src)
+		A.forceMove(connected.loc)
+	connected.icon_state = "morguet"
+	return TRUE
+
 /obj/structure/morgue/attack_hand(mob/user as mob)
 	if (connected)
 		for (var/atom/movable/A as mob|obj in connected.loc)
@@ -73,17 +85,8 @@
 		connected = new /obj/structure/m_tray( loc )
 		step(connected, dir)
 		connected.layer = OBJ_LAYER
-		var/turf/T = get_step(src, dir)
-		if (T.contents.Find(connected))
-			connected.connected = src
-			icon_state = "morgue0"
-			for (var/atom/movable/A as mob|obj in src)
-				A.forceMove(connected.loc)
-			connected.icon_state = "morguet"
+		if (finish_tray_extension(get_step(src, dir)))
 			connected.set_dir(dir)
-		else
-			qdel(connected)
-			connected = null
 	add_fingerprint(user)
 	update()
 	return
@@ -110,16 +113,7 @@
 		connected = new /obj/structure/m_tray( loc )
 		step(connected, EAST)
 		connected.layer = OBJ_LAYER
-		var/turf/T = get_step(src, EAST)
-		if (T.contents.Find(connected))
-			connected.connected = src
-			icon_state = "morgue0"
-			for (var/atom/movable/A as mob|obj in src)
-				A.forceMove(connected.loc)
-			connected.icon_state = "morguet"
-		else
-			qdel(connected)
-			connected = null
+		finish_tray_extension(get_step(src, EAST))
 		return
 
 

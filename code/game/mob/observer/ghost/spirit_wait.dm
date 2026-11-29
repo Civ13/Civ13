@@ -6,7 +6,14 @@
 // leash as Linger, code/modules/divine/arcane_spirits.dm). They are freed when
 // the body is gone (it decays, is gibbed or destroyed), when they are brought
 // back, or SPIRIT_MOVE_ON_TIME of real time after they choose to move on.
+// A body without a head counts as gone: nothing can bring it back.
 // Staff free them with "Allow player to respawn".
+//
+// In a region group with a gateway (the front door, region_gateway.dm) the
+// dead do not wait in the land's lobby: a spirit that has moved on, or whose
+// body is gone, is sent back to the gateway, which sends them on to where
+// their next character starts. Respawn goes there too. Staff are told
+// instead of being moved, so a dead admin can keep working where they are.
 //
 // Anyone living may kneel beside a body whose spirit is still bound and pray
 // for them. The prayer reaches staff who hear prayers; on Grant the body is
@@ -19,6 +26,7 @@
 #define SPIRIT_PRAY_TIME 300          // deciseconds kneeling beside the body
 #define SPIRIT_PRAY_COOLDOWN 3000     // deciseconds of real time between prayers over one body
 #define SPIRIT_PRAYER_LIFETIME 6000   // deciseconds a prayer waits for an answer
+#define SPIRIT_WATCH_INTERVAL 100     // deciseconds between checks on a bound spirit
 
 // ckey -> list("body" = the dead body, "until" = world.realtime when moving on ends, or 0)
 var/global/list/spirit_bindings = list()
@@ -34,7 +42,9 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 /proc/spirit_bind(mob/living/human/H)
 	if (!istype(H) || !H.ckey || !map || !map.persistence)
 		return
-	spirit_bindings[H.ckey] = list("body" = H, "until" = 0)
+	var/list/B = list("body" = H, "until" = 0)
+	spirit_bindings[H.ckey] = B
+	spirit_watch(H.ckey, B)
 	to_chat(H, "<span class='notice'><b>Your spirit stays with your body for now.</b> The living may bring you back or pray for you. When you are ready, use Respawn to start moving on.</span>")
 
 /proc/spirit_release(ckey)
@@ -50,10 +60,115 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 		return null
 	var/mob/living/human/body = B["body"]
 	var/until = B["until"]
-	if (!istype(body) || QDELETED(body) || body.stat != DEAD || (until && (world.realtime >= until || world.realtime < until - SPIRIT_MOVE_ON_TIME)))
+	if (spirit_body_lost(body) || body.stat != DEAD || (until && (world.realtime >= until || world.realtime < until - SPIRIT_MOVE_ON_TIME)))
 		spirit_bindings -= ckey
 		return null
 	return B
+
+// TRUE when nothing can bring this body back: it is gone or has no head.
+/proc/spirit_body_lost(mob/living/human/body)
+	if (!istype(body) || QDELETED(body))
+		return TRUE
+	var/obj/item/organ/external/head = body.organs_by_name["head"]
+	return !head || (head.status & ORGAN_DESTROYED)
+
+// ---- Back to the gateway -----------------------------------------------------
+
+// The gateway this land sends its dead to, or null: only lands of a region
+// group with homes whose front door is a gateway world.
+/proc/spirit_gateway_id()
+	if (!map || !map.persistence || !shard_group || !shard_group.enabled || region_gateway_here() || !region_home_enabled())
+		return null
+	var/gate = shard_group.gate
+	var/list/peer = gate ? shard_group.peers[gate] : null
+	if (!islist(peer) || peer["kind"] != "GATEWAY" || !peer["address"] || gate == shard_group.region)
+		return null
+	return gate
+
+/proc/spirit_staff(mob/M)
+	return M && M.client && M.client.holder && (M.client.holder.rights & (R_ADMIN|R_MOD))
+
+// Sends a dead player back to the gateway. Their ghost is let go first, so a
+// later return to this land starts in its lobby, not in the old ghost. TRUE
+// when this land has a gateway and the player was sent (or left in the lobby
+// here when the link could not be made).
+/mob/proc/spirit_return_to_gateway()
+	var/gate = spirit_gateway_id()
+	var/client/C = client
+	if (!gate || !C || stat != DEAD || istype(src, /mob/new_player))
+		return FALSE
+	show_browse(src, null, "window=memory")
+	stop_ambience(src)
+	to_chat(C, SPAN_NOTICE("<b>You have moved on.</b> Taking you back to the gateway, where your next character begins..."))
+	log_game("[key_name(src)] was sent back to the gateway after death.")
+	C.screen.Cut()
+	announce_ghost_joinleave(C, FALSE)
+	var/mob/new_player/M = new /mob/new_player()
+	M.key = key
+	if (M.mind)
+		M.mind.reset()
+	if (!C || C.mob != M)
+		return TRUE
+	// Straight to the gateway's own port, as send_player() does for the gate,
+	// asking it to stop the player in its room rather than send them straight
+	// back here (their home is the start land again after the death).
+	var/list/peer = shard_group.peers[gate]
+	C << link("byond://[peer["address"]]?gateway_room=1")
+	return TRUE
+
+// Watches one binding until it ends. When the spirit has moved on, or its body
+// is gone or past saving, the player goes back to the gateway. A revival, or a
+// spirit staff let go while the body can still be saved, sends nobody.
+/proc/spirit_watch(ckey, list/B)
+	set waitfor = FALSE
+	var/started = world.time
+	while (TRUE)
+		sleep(SPIRIT_WATCH_INTERVAL)
+		if (spirit_bindings[ckey] != B)
+			if (spirit_bindings[ckey])
+				return // a newer death has its own watch
+			break
+		if (!spirit_binding(ckey))
+			break
+	var/until = B["until"]
+	var/moved_on = until && world.realtime >= until
+	if (!moved_on && !spirit_body_lost(B["body"]))
+		return
+	// A death just recorded may still be telling the directory where the next
+	// character starts; give it a moment so the gateway sends them there.
+	if (world.time < started + SPIRIT_WATCH_INTERVAL)
+		sleep(started + SPIRIT_WATCH_INTERVAL - world.time)
+	spirit_freed(ckey, moved_on)
+
+// A freed spirit whose client is here goes back to the gateway; staff are only
+// told. A spirit that is offline goes when it next logs in (spirit_login_check).
+/proc/spirit_freed(ckey, moved_on = FALSE)
+	var/client/C = directory[ckey]
+	var/mob/observer/ghost/G = C ? C.mob : null
+	if (!istype(G) || G.stat != DEAD || spirit_binding(ckey) || !spirit_gateway_id())
+		if (moved_on && istype(G) && !spirit_binding(ckey))
+			to_chat(G, "<span class='good'>You have moved on. <a href='?src=\ref[G];respawn=1'>Respawn</a></span>")
+		return FALSE
+	if (spirit_staff(G))
+		to_chat(G, "<span class='good'>Your spirit is free. As staff you stay here; <a href='?src=\ref[G];respawn=1'>Respawn</a> takes you back to the gateway.</span>")
+		return FALSE
+	return G.spirit_return_to_gateway()
+
+// Called from ghost Login(): a player who was away when their spirit was freed
+// comes back to their old ghost; send them on now.
+/mob/observer/ghost/proc/spirit_login_check()
+	set waitfor = FALSE
+	if (!ckey || spirit_binding(ckey) || !spirit_gateway_id() || spirit_staff(src))
+		return
+	// Only the dead whose spirit was bound here: not observers from the lobby.
+	if (started_as_observer || !can_reenter_corpse)
+		return
+	var/mob/living/human/body = mind ? mind.current : null
+	if (istype(body) && !QDELETED(body) && body.stat != DEAD)
+		return
+	sleep(10)
+	if (client && !spirit_binding(ckey))
+		spirit_return_to_gateway()
 
 // Where a bound spirit is held: the grave its body lies in, or the body.
 /proc/spirit_anchor_of(mob/body)
@@ -96,20 +211,15 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 	if (until)
 		to_chat(src, SPAN_NOTICE("You are moving on. [time2text(until - world.realtime, "mm:ss")] left."))
 		return TRUE
-	if (player_alert(src, "Your spirit is still bound to your body. The living may yet bring you back or pray for you. Move on? It takes 5 minutes, and then you can respawn.", "Move on", list("Move on", "Stay")) != "Move on")
+	if (player_alert(src, "Your spirit is still bound to your body. The living may yet bring you back or pray for you. Move on? It takes 5 minutes, and then [spirit_gateway_id() ? "you go back to the gateway" : "you can respawn"].", "Move on", list("Move on", "Stay")) != "Move on")
 		return TRUE
 	B = spirit_binding(ckey)
 	if (!B || B["until"])
 		return !!B
 	B["until"] = world.realtime + SPIRIT_MOVE_ON_TIME
-	to_chat(src, SPAN_NOTICE("You begin to let go. In 5 minutes you can respawn."))
+	to_chat(src, SPAN_NOTICE(spirit_gateway_id() ? "You begin to let go. In 5 minutes you go back to the gateway." : "You begin to let go. In 5 minutes you can respawn."))
 	log_game("[key_name(src)] began moving on.")
-	var/who = ckey
-	spawn(SPIRIT_MOVE_ON_TIME + 10)
-		if (!spirit_binding(who))
-			var/client/C = directory[who]
-			if (C && C.mob && C.mob.stat == DEAD)
-				to_chat(C.mob, "<span class='good'>You have moved on. <a href='?src=\ref[C.mob];respawn=1'>Respawn</a></span>")
+	// spirit_watch() picks this up when the time is over.
 	return TRUE
 
 // ---- Praying for the dead ----------------------------------------------------
@@ -253,3 +363,4 @@ var/global/list/datum/spirit_revival_prayer/spirit_revival_prayers = list()
 #undef SPIRIT_PRAY_TIME
 #undef SPIRIT_PRAY_COOLDOWN
 #undef SPIRIT_PRAYER_LIFETIME
+#undef SPIRIT_WATCH_INTERVAL

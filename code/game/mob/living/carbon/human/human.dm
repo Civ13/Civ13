@@ -592,6 +592,7 @@ var/list/coefflist = list()
 			location.add_vomit_floor_bloody(src, TRUE)
 		else
 			location.add_vomit_floor(src, TRUE)
+		leave_stomach_sample(location) // stomach_samples.dm
 	var/poisoned = stomach_holds_poison()
 	if (ingested && ingested.total_volume)
 		ingested.remove_any(ingested.total_volume * Clamp(purge, 0, 1))
@@ -1117,6 +1118,7 @@ var/list/coefflist = list()
 
 /mob/living/human/put_in_l_hand(var/obj/item/W)
 	if (W?.extraction_surface_source && (!W.extraction_surface_source.service || !W.extraction_surface_source.service.movement_allowed(W, src))) return FALSE
+	if (W && !prosthetic_hand_can_hold(W, "l_hand")) return FALSE
 	if (!..() || l_hand)
 		return FALSE
 	if (W.loc != src && !W.forceMove(src)) return FALSE
@@ -1130,6 +1132,7 @@ var/list/coefflist = list()
 
 /mob/living/human/put_in_r_hand(var/obj/item/W)
 	if (W?.extraction_surface_source && (!W.extraction_surface_source.service || !W.extraction_surface_source.service.movement_allowed(W, src))) return FALSE
+	if (W && !prosthetic_hand_can_hold(W, "r_hand")) return FALSE
 	if (!..() || r_hand)
 		return FALSE
 	if (W.loc != src && !W.forceMove(src)) return FALSE

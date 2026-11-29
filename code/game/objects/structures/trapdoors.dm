@@ -145,15 +145,6 @@
 		return FALSE
 	return T.z == D.z || T.z == multiz_level_below(D.z)
 
-/obj/structure/simple_door/key_door/anyone/trapdoor/door_inner_side()
-	if (inner_dir == -1)
-		return 0
-	if (inner_dir)
-		return inner_dir
-	if (door_lock && door_lock.side)
-		return door_opposite_side(door_lock.side)
-	return 0
-
 /obj/structure/simple_door/key_door/anyone/trapdoor/proc/trapdoor_side_name(side)
 	return side == DOWN ? "below" : "above"
 

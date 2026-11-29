@@ -140,6 +140,23 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/room_page = region_gateway_room_page("byond://?gateway_room=overview", "", "Guests have no characters.", "byond://?gateway_room=wake", "")
 	gateway_probe_check("room/page_cards", findtext(room_page, "World Overview") && findtext(room_page, "Guests have no characters.") && !findtext(room_page, "gateway_room=characters") && findtext(room_page, "gateway_room=wake"))
 
+	// Character sheets: a real body's portrait is valid painting data, and a
+	// tampered one is refused.
+	var/mob/living/human/sheet_body = new(locate(5, 5, 1))
+	var/list/sheet = sheet_body.character_summary_body(1)
+	var/list/sheet_portrait = sheet["portrait"]
+	gateway_probe_check("sheet/portrait_from_body", islist(sheet_portrait) && islist(character_summary_portrait_ok(sheet_portrait)))
+	gateway_probe_check("sheet/skills_listed", islist(sheet["skills"]) && length(sheet["skills"]) == length(character_local_body_skills()))
+	gateway_probe_check("sheet/tampered_portrait_refused", !character_summary_portrait_ok(list(32, 32, "#000000');alert(1)//", "0~1024.")) && !character_summary_portrait_ok(list(32, 32, "#000000", "1~1024.")) && !character_summary_portrait_ok(list(32, 32, "#000000", "0~1000.")))
+	var/icon/red_portrait = region_gateway_room_portrait_icon(list(32, 32, "#30271e,#ff0000", "1~1024."))
+	var/icon/blue_portrait = region_gateway_room_portrait_icon(list(32, 32, "#30271e,#0000ff", "1~1024."))
+	gateway_probe_check("room/portraits_are_independent", red_portrait?.GetPixel(16, 16) == "#ff0000" && blue_portrait?.GetPixel(16, 16) == "#0000ff")
+	gateway_probe_check("room/empty_portrait_keeps_volcano", isnull(region_gateway_room_portrait_icon(list(32, 32, "#30271e", "0~1024."))))
+	var/sign_sheet = region_gateway_roster_sheet(list("sign" = "the Ox", "sign_text" = "Born under the Ox, in early spring: a ploughman."), "x")
+	gateway_probe_check("sheet/sign_named_once", findtext(sign_sheet, "In early spring: a ploughman.") && !findtext(sign_sheet, "Born under the Ox,"))
+	gateway_probe_check("sheet/saved_date", character_summary_saved_text("1795953600") == "29 Nov 2026" && isnull(character_summary_saved_text("abc")))
+	qdel(sheet_body)
+
 	// Nobody plays here, not even a guest.
 	var/mob/new_player/lobby = new
 	gateway_probe_check("join/refused", !region_home_admit(lobby))
@@ -210,6 +227,15 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("overview/suppresses_private_and_service", !findtext(chart, "Private Expedition") && !findtext(chart, ">Tutorial<") && !findtext(chart, ">Gateway<"))
 	gateway_probe_check("overview/no_addresses_stations_or_travel", !findtext(chart, "private-host.example") && !findtext(chart, "Private Platform") && !findtext(chart, "region_go="))
 	gateway_probe_check("overview/no_agent_queries", before == bridge.asked.len)
+
+	gateway_probe_check("overview/no_character_defaults_to_gaia", findtext(chart, "Gaia &lt;public&gt; <span class='gw-detail'>(Default continent)") && !findtext(chart, "(Last known continent)"))
+	gateway_probe_check("overview/current_sheet_uses_region_id", region_gateway_overview_continent(list("region" = "northamerica", "land" = "Gaia &lt;public&gt;")) == "northamerica")
+	gateway_probe_check("overview/legacy_sheet_resolves_escaped_name", region_gateway_overview_continent(list("land" = "Gaia &lt;public&gt;")) == "gaia")
+	gateway_probe_check("overview/unmapped_or_ocean_defaults", !region_gateway_overview_continent(list("region" = "pacific", "land" = "Gaia &lt;public&gt;")) && !region_gateway_overview_continent(list("land" = "Private Expedition")))
+	var/list/other_land = shard_group.peers["northamerica"]
+	other_land["name"] = "Gaia <public>"
+	gateway_probe_check("overview/ambiguous_old_name_defaults", !region_gateway_overview_continent(list("land" = "Gaia &lt;public&gt;")))
+	other_land["name"] = "North America"
 
 	// Seen from a land: no Join link, no trail, nobody sent there.
 	gateway_probe_check("config/land_view", shard_group.configure(gateway_probe_group("gaia")) && !region_gateway_here())

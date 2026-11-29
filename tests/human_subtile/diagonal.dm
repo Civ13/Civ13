@@ -8,7 +8,7 @@ var/human_subtile_diagonal_checks = 0
 
 /proc/human_subtile_fixture_diagonal()
 	human_subtile_fixture_phase = "diagonal acceptance"
-	human_subtile_diagonal_assert(world.byond_version == 516 && world.byond_build == 1688, "diagonal_current_engine")
+	human_subtile_diagonal_assert(world.byond_version == 516 && world.byond_build == 1689, "diagonal_current_engine")
 	for (var/direction in list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
 		var/mob/living/human/subtile_fixture/H = human_subtile_fixture_actor(8, 7)
 		human_subtile_diagonal_assert(!H.human_subtile_enabled && H.human_subtile_default_pending, "default_waits_for_safe_input")

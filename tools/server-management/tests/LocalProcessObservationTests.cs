@@ -59,7 +59,7 @@ internal static class LocalProcessObservationTests {
             Check(result.Code == ProcessReadCode.InvalidFacts && result.Facts is null, "invalid or wrong requested PID facts refused");
         }
         var binding = new InstanceBinding("20000000-0000-4000-8000-000000000001", "host-a", "profile-a", 1, new string('a', 64), InstanceKind.Process);
-        var manifest = new InstanceManifest(binding, "Synthetic instance", "civ13-byond", "516.1688", null, DesiredState.Running);
+        var manifest = new InstanceManifest(binding, "Synthetic instance", "civ13-byond", "516.1689", null, DesiredState.Running);
         var target = new ProcessTarget(binding, 42, 1000);
         var clock = new Clock(); var reader = new Reader(_ => present);
         var observer = new LocalProcessObserver("host-a", reader, clock, 10);

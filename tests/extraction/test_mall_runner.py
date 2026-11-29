@@ -279,7 +279,7 @@ class NativeOracleTests(unittest.TestCase):
         self.assertIn('\tNew()\n\t\tworld.OpenPort("none")\n', source)
         self.assertIn('mall_assert(!world.port && !world.visibility', source)
         self.assertIn('mall_assert(!world.OpenPort(0) && !world.port', source)
-        self.assertIn('world.byond_version == 516 && world.byond_build == 1688', source)
+        self.assertIn('world.byond_version == 516 && world.byond_build == 1689', source)
         self.assertLess(source.index('try\n'), source.index('mall_assert(!world.port'))
         self.assertLess(source.index('mall_stage("' + run_mall.NETWORK_STAGE + '")'),
                         source.index('\t\t\t\tmall_probe()'))
@@ -721,7 +721,7 @@ class MainTests(unittest.TestCase):
     def invoke(self, *, git_code=0, compile_code=0, compile_error=None,
                daemon_code=0, daemon_error=None, diagnostic='', compile_only=False,
                unlink=None, writer=None, git_output=b'a' * 40 + b'\n',
-               compile_output=b'DM compiler version 516.1688\n0 errors, 0 warnings\n',
+               compile_output=b'DM compiler version 516.1689\n0 errors, 0 warnings\n',
                negative_control=None):
         clock = Clock()
         children = [Child(clock, [(0, git_code)]),
@@ -786,11 +786,11 @@ class MainTests(unittest.TestCase):
 
     def test_compiler_target_banner_is_exact_and_unique(self):
         for banner in (b'DM compiler version 516.1681',
-                       b'DM compiler version 516.16880',
-                       b'DM compiler version 516.1688 extra',
-                       b'prefix DM compiler version 516.1688',
-                       b'DM compiler version 516.1688\nDM compiler version 516.1688',
-                       b'DM compiler version 516.1688\nDM compiler version 516.1681'):
+                       b'DM compiler version 516.16890',
+                       b'DM compiler version 516.1689 extra',
+                       b'prefix DM compiler version 516.1689',
+                       b'DM compiler version 516.1689\nDM compiler version 516.1689',
+                       b'DM compiler version 516.1689\nDM compiler version 516.1681'):
             with self.subTest(banner=banner):
                 with self.assertRaises(RuntimeError):
                     self.invoke(compile_output=banner + b'\n0 errors, 0 warnings\n')
@@ -798,10 +798,10 @@ class MainTests(unittest.TestCase):
                 self.assertNotIn('PASS:', self.stdout.getvalue())
 
     def test_secondary_prefixed_or_case_variant_banner_prevents_daemon(self):
-        clean = b'DM compiler version 516.1688\n0 errors, 0 warnings\n'
+        clean = b'DM compiler version 516.1689\n0 errors, 0 warnings\n'
         for extra in (b'prefix DM compiler version 516.1681\n',
-                      b'dm compiler version 516.1688\n',
-                      b'\tDM compiler version 516.1688\n'):
+                      b'dm compiler version 516.1689\n',
+                      b'\tDM compiler version 516.1689\n'):
             with self.subTest(extra=extra):
                 with self.assertRaises(RuntimeError):
                     self.invoke(compile_output=clean + extra)
@@ -809,7 +809,7 @@ class MainTests(unittest.TestCase):
                 self.assertNotIn('PASS:', self.stdout.getvalue())
 
     def test_compiler_summary_is_single_clean_and_after_banner(self):
-        banner = b'DM compiler version 516.1688\n'
+        banner = b'DM compiler version 516.1689\n'
         clean = b'0 errors, 0 warnings\n'
         for output in (banner + b'10 errors, 0 warnings\n',
                        banner + clean + b'1 warning\n',
@@ -824,8 +824,8 @@ class MainTests(unittest.TestCase):
                 self.assertNotIn('PASS:', self.stdout.getvalue())
 
     def test_clean_compiler_summary_accepts_native_filename_and_crlf(self):
-        for output in (b'DM compiler version 516.1688\r\nprobe.dmb - 0 errors, 0 warnings (10/26/26)\r\n',
-                       b'DM compiler version 516.1688\n0 errors, 0 warnings\n'):
+        for output in (b'DM compiler version 516.1689\r\nprobe.dmb - 0 errors, 0 warnings (10/26/26)\r\n',
+                       b'DM compiler version 516.1689\n0 errors, 0 warnings\n'):
             with self.subTest(output=output):
                 self.invoke(compile_output=output, compile_only=True)
                 self.assertEqual(len(self.spawn.calls), 2)

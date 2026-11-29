@@ -232,7 +232,6 @@ class ProductionGeometry(unittest.TestCase):
         self.assertIn('if (owner_count)\n\t\t\t\tvar/datum/los_cell/B = new', capture)
         self.assertIn('B.owners = owner_count', capture)
         self.assertIn('B.surface_owner = cell_owner', capture)
-        self.assertIn('moving_blocker.cell_x = cx - S.eye_x + AM.step_x / 32', capture)
         self.assertEqual(capture.count('var/datum/los_cell/B = new'), 1)
 
     def test_same_native_tile_exemption_with_offset_objects_and_opaque_owners(self):
@@ -681,7 +680,7 @@ class InventoryHoverName(unittest.TestCase):
         direct=(fixture/'run.py').read_text();save=(fixture/'run-weakref-save.py').read_text()
         ast.parse(direct);ast.parse(save)
         version=json.loads((root/'tools/byond/version.json').read_text())['version']
-        self.assertEqual(version,'516.1688')
+        self.assertEqual(version,'516.1689')
         for runner in [direct,save]:
             self.assertIn('los_storage_hover_visible(',runner)
             self.assertIn("'tools/byond/version.json'",runner)
@@ -1077,11 +1076,12 @@ class BlockingTreeSurface(unittest.TestCase):
         def cell(x,y,owner=None,tile=None,owners=1):
             if isinstance(owner,Atom):snapshot.capture_tree_bounds(owner)
             return N(cell_x=x,cell_y=y,tile_x=(tile or (x,y))[0],tile_y=(tile or (x,y))[1],surface_owner=owner,owners=owners)
-        def capture(objects,opaque_tiles=(),presentation=True):
+        def capture(objects,opaque_tiles=(),presentation=True,eye_step=(0,0)):
             # Engine boundary: native contents lists every strictly overlapping
             # turf, including partial overlaps. Execute the entire DM capture.
             snapshot.tree_bounds=None;snapshot.blocking_tiles=None;snapshot.blockers=Cells();snapshot.clear_footprints.clear()
-            body.x=10;body.y=10;body.z=1;body.step_x=body.step_y=0;body.loc=own_turf
+            body.x=10;body.y=10;body.z=1;body.loc=own_turf
+            body.step_x,body.step_y=eye_step
             def locate(x,y,z):
                 t=Atom(type='/turf/floor',x=x,y=y,z=z,opacity=(x,y) in opaque_tiles)
                 t.contents=[a for a in objects if a.x+(a.step_x+a.bound_x)/32 < x+1 and a.x+(a.step_x+a.bound_x+a.bound_width)/32 > x
@@ -1104,6 +1104,42 @@ class BlockingTreeSurface(unittest.TestCase):
         return N(S=snapshot,env=env,target=target,cell=cell,context=context,
                  capture=capture,own_turf=own_turf,
                  decision=lambda t,op='visual_tree':decision(context,t,snapshot,op))
+
+    def test_static_and_moving_blockers_preserve_distinct_tile_and_cell_coordinates(self):
+        source = CORE.read_text()
+
+        def capture_coordinates(text, presentation):
+            model = self.model(text)
+            mover = model.target(12, 11, kind='/obj/structure/curtain')
+            mover.step_x, mover.step_y = 7, -5
+            # Keep this opaque footprint inside its native tile.
+            mover.bound_y = 16
+            mover.bound_width = mover.bound_height = 8
+            snapshot = model.capture([mover], [(8, 13)], presentation, eye_step=(3, -9))
+            static_x, static_y = 8 - snapshot.eye_x, 13 - snapshot.eye_y
+            moving_x, moving_y = 12 - snapshot.eye_x, 11 - snapshot.eye_y
+            expected = [
+                (static_x, static_y, static_x, static_y),
+                (moving_x, moving_y, moving_x + 7 / 32, moving_y - 5 / 32),
+            ]
+            actual = [(b.tile_x, b.tile_y, b.cell_x, b.cell_y) for b in snapshot.blockers]
+            return actual, expected
+
+        for presentation in (False, True):
+            with self.subTest(presentation=presentation):
+                actual, expected = capture_coordinates(source, presentation)
+                self.assertEqual(actual, expected)
+
+        controls = (
+            (r'(?m)^(\s*B\.cell_x = )[^\n]+$', r'\g<1>B.tile_y'),
+            (r'(?m)^(\s*moving_blocker\.cell_y = )[^\n]+$', r'\g<1>moving_blocker.tile_y'),
+        )
+        for pattern, replacement in controls:
+            with self.subTest(control=pattern):
+                mutant, changes = re.subn(pattern, replacement, source, count=1)
+                self.assertEqual(changes, 1)
+                actual, expected = capture_coordinates(mutant, False)
+                self.assertNotEqual(actual, expected)
 
     def test_exposed_blocking_tree_renders_while_ground_entities_and_reads_stay_denied(self):
         m=self.model();tree=m.target(2,1)

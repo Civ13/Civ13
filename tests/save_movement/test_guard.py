@@ -335,7 +335,9 @@ class GuardTests(unittest.TestCase):
             setattr(human, side + '_hand', None)
             setattr(human, 'update_inv_' + side + '_hand', lambda: events.append('hud'))
             item.equipped = item.add_fingerprint = item.on_changed_slot = lambda *args: events.append('equipped')
-            f.env.update(parent=lambda: True, **{'slot_' + side + '_hand': side})
+            # prosthetic_hand_can_hold (arm_prostheses.dm): a real hand holds anything.
+            f.env.update(parent=lambda: True, prosthetic_hand_can_hold=lambda W, hand: True,
+                         **{'slot_' + side + '_hand': side})
             # Parent dispatch is an explicit engine boundary; the entire child body runs.
             source = read('code/game/mob/living/carbon/human/human.dm').replace('..()', 'parent()')
             put = project(source, '/mob/living/human/put_in_' + side + '_hand', 'src, W', f.env, True)

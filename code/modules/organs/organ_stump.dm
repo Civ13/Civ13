@@ -22,5 +22,6 @@
 	..()
 	qdel(src)
 
+// A hand stump with a hook or artificial hand fitted can grip (arm_prostheses.dm).
 /obj/item/organ/external/stump/is_usable()
-	return FALSE
+	return prosthesis && (limb_name == "l_hand" || limb_name == "r_hand")

@@ -35,7 +35,7 @@ var/global/datum/natural_bootstrap_probe/natural_bootstrap_probe = new
 	var/message_mark = 0
 
 /datum/natural_bootstrap_probe/New()
-	// Linux 516.1688 stops global_init before configuration loads in a probe
+	// Linux 516.1689 stops global_init before configuration loads in a probe
 	// build; finish the same initialisers once before world/New needs them.
 	if(!all_species || !all_species.len)
 		makeDatumRefLists()

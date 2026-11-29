@@ -13,7 +13,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = '516.1688'
+VERSION = '516.1689'
 CONTROLS = {
     'bypass': 'vision 45 coefficient 1',
     'ordinary': 'vision 0 coefficient 1',

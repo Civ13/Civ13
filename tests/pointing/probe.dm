@@ -57,7 +57,7 @@ var/list/pointing_probe_notes = list()
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/pointing_probe
-	pointing_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	pointing_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 
 	// Shift+middle-click on a tile: an arrow over it, drawn above lighting,
 	// roofs and canopies, and the pointer turns to face it.

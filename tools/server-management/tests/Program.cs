@@ -29,7 +29,7 @@ foreach (var pair in new (string, JsonNode?)[] {
     ("profileSha256", JsonValue.Create(new string('A', 64))), ("profileSha256", JsonValue.Create("bad")),
     ("kind", JsonValue.Create("logical-zone")), ("kind", JsonValue.Create("map-layer")),
     ("backend", JsonValue.Create("unrelated-game")), ("runtimeVersion", JsonValue.Create("latest")),
-    ("runtimeVersion", JsonValue.Create("516.1688;command")), ("registration", JsonValue.Create("owned")),
+    ("runtimeVersion", JsonValue.Create("516.1689;command")), ("registration", JsonValue.Create("owned")),
     ("desired", JsonValue.Create("restart")), ("shardGroupId", JsonValue.Create("group-a")),
     ("label", JsonValue.Create("secret\ncontrol")), ("label", JsonValue.Create(new string('x', 97))),
     ("label", null), ("profileId", null), ("kind", JsonValue.Create(1))

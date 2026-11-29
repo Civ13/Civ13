@@ -28,8 +28,8 @@ class CIAdmission(unittest.TestCase):
             if log == 'compile.log':
                 if mutate:
                     (work/'config/names/first_male.txt').write_bytes(b'changed during compile')
-                return SimpleNamespace(returncode=0, stdout='DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n', stderr='')
-            (work/'runtime.log').write_text('Welcome BYOND! (5.0 Public Version 516.1688)\n')
+                return SimpleNamespace(returncode=0, stdout='DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n', stderr='')
+            (work/'runtime.log').write_text('Welcome BYOND! (5.0 Public Version 516.1689)\n')
             (work/'port-closed.txt').write_text('closed')
             (work/'result.txt').write_text('PASS')
             return SimpleNamespace(returncode=0, stdout='', stderr='')
@@ -42,7 +42,7 @@ class CIAdmission(unittest.TestCase):
         with patch.object(sys, 'argv', ['run-ci.py', '--byond-bin', str(parent/'unexecuted-bin'),
                                       '--byond-archive', str(parent/'unexecuted.zip'), '--output', str(parent/'out')]), \
              patch.object(runner, 'startup_module', return_value=SimpleNamespace(run_logged=execute)), \
-             patch.object(runner, 'verify_runtime', return_value={'version':'516.1688'}), \
+             patch.object(runner, 'verify_runtime', return_value={'version':'516.1689'}), \
              patch.object(runner, 'EXPECTED', {'baseline':'PASS', 'candidate':'PASS'}), \
              patch.object(runner, 'compare', side_effect=compare), redirect_stdout(io.StringIO()):
             if mutate:
@@ -64,7 +64,7 @@ class CIAdmission(unittest.TestCase):
     def test_missing_public_file_diagnostic_rejects_an_otherwise_passing_run(self):
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary)
-            (work/'runtime.log').write_text('Welcome BYOND! (5.0 Public Version 516.1688)\n## ERROR: File not found (config/names/first_male.txt)\n')
+            (work/'runtime.log').write_text('Welcome BYOND! (5.0 Public Version 516.1689)\n## ERROR: File not found (config/names/first_male.txt)\n')
             (work/'port-closed.txt').write_text('closed')
             (work/'result.txt').write_text('PASS')
             with self.assertRaisesRegex(RuntimeError, 'Unexpected native diagnostic'):
@@ -85,7 +85,7 @@ class CIAdmission(unittest.TestCase):
     def test_each_control_requires_its_exact_outcome(self):
         with tempfile.TemporaryDirectory() as temp:
             work = Path(temp)
-            (work/'runtime.log').write_text('Welcome BYOND! (5.0 Public Version 516.1688)\n')
+            (work/'runtime.log').write_text('Welcome BYOND! (5.0 Public Version 516.1689)\n')
             (work/'port-closed.txt').write_text('closed\n')
             result = SimpleNamespace(returncode=0, stdout='', stderr='')
             for name, expected in runner.EXPECTED.items():

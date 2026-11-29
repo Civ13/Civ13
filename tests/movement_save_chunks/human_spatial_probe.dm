@@ -164,7 +164,7 @@ var/global/mob/living/human/human_spatial_fixture_obstructed_human = null
 	var/error = null
 	var/list/observed = list("phase" = world.params["phase"], "head" = world.params["tested_commit"], "byond_version" = byond_version, "byond_build" = byond_build, "initial_native_port" = initial_native_port, "port" = port)
 	try
-		human_spatial_fixture_assert(!port && byond_version == 516 && byond_build == 1688, "fixture_engine_or_port")
+		human_spatial_fixture_assert(!port && byond_version == 516 && byond_build == 1689, "fixture_engine_or_port")
 		human_subtile_fixture_initialize()
 		global.game_id = "human-spatial-fixture-round"
 		human_spatial_fixture_assert(map && map.ID == "human-spatial-fixture", "fixture_map_identity")

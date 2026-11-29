@@ -80,49 +80,53 @@
 //for civ mode
 
 /obj/structure/bookcase/proc/anti_abuse(var/mob/living/user, var/tech1, var/tech2, var/tech3, var/sum1, var/sum2, var/sum3)
-	. = TRUE
 	var/check1 = tech1 + sum1
 	var/check2 = tech2 + sum2
 	var/check3 = tech3 + sum3
-	var/sum = check1+check2+check3
-	var/msg = "This holds too much information, you feel tired and can't figure it out. Maybe you should try small bits."
+	if (isnull(research_blocked_until(check1 + check2 + check3)))
+		return FALSE
+	to_chat(user, "This holds too much information, you feel tired and can't figure it out. Maybe you should try small bits.")
+	return TRUE
+
+/obj/structure/bookcase/proc/research_limit_reached(deadline, track_cap, projected_total, mob/living/human/nomad)
+	if (!(world.time < deadline))
+		return FALSE
+	// Before studying, Nomads use the current value of each faction track.
+	// When awarding research, compare the projected total across all three tracks.
+	if (nomad)
+		var/list/research = map.custom_civs[nomad.civilization]
+		return research[1] >= track_cap || research[2] >= track_cap || research[3] >= track_cap
+	return projected_total >= track_cap * 3
+
+/obj/structure/bookcase/proc/research_blocked_until(projected_total, mob/living/human/nomad)
 	if (map.age1_done == FALSE)
-		if (world.time < 36000 && sum >= 57)
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(36000, 19, projected_total, nomad))
+			return 36000
 	else if (map.age1_done == TRUE && map.age2_done == FALSE)
-		if (world.time < map.age2_timer && sum >= (map.age1_top*3))
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(map.age2_timer, map.age1_top, projected_total, nomad))
+			return map.age2_timer
 	if (map.age2_done == TRUE && map.age3_done == FALSE)
-		if (world.time < map.age3_timer && sum >= (map.age2_top*3))
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(map.age3_timer, map.age2_top, projected_total, nomad))
+			return map.age3_timer
 	if (map.age3_done == TRUE && map.age4_done == FALSE)
-		if (world.time < map.age4_timer && sum >= (map.age3_top*3))
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(map.age4_timer, map.age3_top, projected_total, nomad))
+			return map.age4_timer
 	if (map.age4_done == TRUE && map.age5_done == FALSE)
-		if (world.time < map.age5_timer && sum >= (map.age4_top*3))
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(map.age5_timer, map.age4_top, projected_total, nomad))
+			return map.age5_timer
 	if (map.age5_done == TRUE && map.age6_done == FALSE)
-		if (world.time < map.age6_timer && sum >= (map.age5_top*3))
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(map.age6_timer, map.age5_top, projected_total, nomad))
+			return map.age6_timer
 	if (map.age6_done == TRUE && map.age7_done == FALSE)
-		if (world.time < map.age7_timer && sum >= (map.age6_top*3))
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(map.age7_timer, map.age6_top, projected_total, nomad))
+			return map.age7_timer
 	if (map.age7_done == TRUE && map.age8_done == FALSE)
-		if (world.time < map.age8_timer && sum >= (map.age7_top*3))
-			to_chat(user, msg)
-			return
+		if (research_limit_reached(map.age8_timer, map.age7_top, projected_total, nomad))
+			return map.age8_timer
 	if (map.age8_done == TRUE && map.age9_done == FALSE && map.ordinal_age < 9)
-		if (world.time < map.age9_timer && sum >= (map.age8_top*3))
-			to_chat(user, msg)
-			return
-	return FALSE
+		if (research_limit_reached(map.age9_timer, map.age8_top, projected_total, nomad))
+			return map.age9_timer
+	return null
 
 /obj/structure/bookcase/proc/credit_research(mob/living/user, research)
 	if (anti_abuse(user, research[1], research[2], research[3], sum_i, sum_m, sum_h))
@@ -185,42 +189,10 @@
 			return
 		check_research()
 		if (user.original_job_title == "Nomad")
-			if (map.age1_done == FALSE)
-				if (world.time < 36000 && ( (map.custom_civs[user.civilization][1] >= 19) || (map.custom_civs[user.civilization][2] >= 19) || (map.custom_civs[user.civilization][3] >= 19)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(36000-world.time)/600] minutes.")
-					return
-			else if (map.age1_done == TRUE && map.age2_done == FALSE)
-				if (world.time < map.age2_timer && ( (map.custom_civs[user.civilization][1] >= map.age1_top) || (map.custom_civs[user.civilization][2] >= map.age1_top) || (map.custom_civs[user.civilization][3] >= map.age1_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age2_timer-world.time)/600] minutes.")
-					return
-			if (map.age2_done == TRUE && map.age3_done == FALSE)
-				if (world.time < map.age3_timer && ( (map.custom_civs[user.civilization][1] >= map.age2_top) || (map.custom_civs[user.civilization][2] >= map.age2_top) || (map.custom_civs[user.civilization][3] >= map.age2_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age3_timer-world.time)/600] minutes.")
-					return
-			if (map.age3_done == TRUE && map.age4_done == FALSE)
-				if (world.time < map.age4_timer && ( (map.custom_civs[user.civilization][1] >= map.age3_top) || (map.custom_civs[user.civilization][2] >= map.age3_top) || (map.custom_civs[user.civilization][3] >= map.age3_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age4_timer-world.time)/600] minutes.")
-					return
-			if (map.age4_done == TRUE && map.age5_done == FALSE)
-				if (world.time < map.age5_timer && ( (map.custom_civs[user.civilization][1] >= map.age4_top) || (map.custom_civs[user.civilization][2] >= map.age4_top) || (map.custom_civs[user.civilization][3] >= map.age4_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age5_timer-world.time)/600] minutes.")
-					return
-			if (map.age5_done == TRUE && map.age6_done == FALSE)
-				if (world.time < map.age6_timer && ( (map.custom_civs[user.civilization][1] >= map.age5_top) || (map.custom_civs[user.civilization][2] >= map.age5_top) || (map.custom_civs[user.civilization][3] >= map.age5_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age6_timer-world.time)/600] minutes.")
-					return
-			if (map.age6_done == TRUE && map.age7_done == FALSE)
-				if (world.time < map.age7_timer && ( (map.custom_civs[user.civilization][1] >= map.age6_top) || (map.custom_civs[user.civilization][2] >= map.age6_top) || (map.custom_civs[user.civilization][3] >= map.age6_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age7_timer-world.time)/600] minutes.")
-					return
-			if (map.age7_done == TRUE && map.age8_done == FALSE)
-				if (world.time < map.age8_timer && ( (map.custom_civs[user.civilization][1] >= map.age7_top) || (map.custom_civs[user.civilization][2] >= map.age7_top) || (map.custom_civs[user.civilization][3] >= map.age7_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age8_timer-world.time)/600] minutes.")
-					return
-			if (map.age8_done == TRUE && map.age9_done == FALSE && map.ordinal_age < 9)
-				if (world.time < map.age9_timer && ( (map.custom_civs[user.civilization][1] >= map.age8_top) || (map.custom_civs[user.civilization][2] >= map.age8_top) || (map.custom_civs[user.civilization][3] >= map.age8_top)) )
-					to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(map.age9_timer-world.time)/600] minutes.")
-					return
+			var/blocked_until = research_blocked_until(null, user)
+			if (!isnull(blocked_until))
+				to_chat(user, "You are too advanced in one of these research types or are too fast. You can research again in [(blocked_until-world.time)/600] minutes.")
+				return
 
 		var/current_tribesmen = (alive_civilians.len/map.availablefactions.len)
 		if (map.nomads == TRUE)

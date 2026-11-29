@@ -65,7 +65,7 @@ def main():
         output = build.stdout + build.stderr
         (evidence / 'compile.log').write_text(output, encoding='utf-8')
         print(output, flush=True)
-        if build.returncode or not re.search(r'DM compiler version 516\.1688\b', output) or '0 errors, 0 warnings' not in output:
+        if build.returncode or not re.search(r'DM compiler version 516\.1689\b', output) or '0 errors, 0 warnings' not in output:
             raise RuntimeError('Pinned fixture compilation failed')
         daemon_args = [str(daemon), 'probe.dmb']
         if os.name == 'nt':

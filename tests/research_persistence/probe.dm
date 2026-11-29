@@ -13,6 +13,15 @@ var/global/list/probe_failures = list()
 /proc/agent_character_for(mob/M)
 	return null
 
+// Activity records and accolades are outside this fixture.
+/datum/probe_activity/proc/node_done(faction, node_id, era)
+	return
+/datum/probe_activity/proc/faction_event(mob/M, kind, faction)
+	return
+var/global/datum/probe_activity/player_activity = new
+/proc/accolade_era_research(faction)
+	return
+
 /mob/living/human
 	var/civilization = "none"
 	var/leader = FALSE

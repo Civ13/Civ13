@@ -86,6 +86,11 @@ against a few).
 The three marker characters (codes 1-3) are removed from a message before
 matching.
 
+BYOND 516's `json_encode()` writes those markers as lone surrogates
+(`\udc01`), which rust_g's JSON parser rejects, so the patterns and tokens
+handed to `setup_acreplace_with_options` are built by `dictionary_json_list()`,
+which writes them as `\u0001`-style escapes instead.
+
 ## Tests
 
 `tests/dictionary_era` holds the offline checks run by CI:
@@ -108,5 +113,13 @@ python3 tests/dictionary_era/prepare.py --output <new dir> --write
 ```
 
 `--run` instead of `--write` compiles and runs the fixture and checks it
-against the recorded corpus. See [wiki-slang.md](wiki-slang.md) for where
+against the recorded corpus. To check the rust_g path, which must give the
+same output and pass the load-time self-test (punctuation-only sources such as
+`;(` included), run it with rust_g; the native runner sweep does this on Linux:
+
+```text
+python3 tests/dictionary_era/run_native.py --byond-bin <bin> --output <new dir> --rust-g <librust_g.so>
+```
+
+See [wiki-slang.md](wiki-slang.md) for where
 the era slang comes from.

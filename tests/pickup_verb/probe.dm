@@ -87,7 +87,7 @@ var/pickup_verb_probe_log = ""
 	movementMachine = new
 	ticker = new
 	map = new /obj/map_metadata/pickup_verb_probe
-	pickup_verb_probe_assert(world.byond_version == 516 && world.byond_build == 1688, "pinned_native_engine")
+	pickup_verb_probe_assert(world.byond_version == 516 && world.byond_build == 1689, "pinned_native_engine")
 	pickup_verb_probe_assert(pickup_verb_probe_try("", 5, 5), "picks_up_from_own_tile")
 	pickup_verb_probe_assert(pickup_verb_probe_try("", 6, 5), "picks_up_from_next_tile")
 	pickup_verb_probe_assert(pickup_verb_probe_try("offset", 6, 5), "picks_up_mid_step")

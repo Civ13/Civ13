@@ -28,8 +28,11 @@ class SpiritWaitSource(unittest.TestCase):
     def test_freed_by_body_revival_or_moving_on(self):
         self.assertIn('#define SPIRIT_MOVE_ON_TIME 3000', TEXT)
         binding = body(TEXT, '/proc/spirit_binding(')
-        for cond in ('QDELETED(body)', 'body.stat != DEAD', 'world.realtime >= until'):
+        for cond in ('spirit_body_lost(body)', 'body.stat != DEAD', 'world.realtime >= until'):
             self.assertIn(cond, binding)
+        lost = body(TEXT, '/proc/spirit_body_lost(')
+        self.assertIn('QDELETED(body)', lost)
+        self.assertIn('ORGAN_DESTROYED', lost)
 
     def test_respawn_waits_for_moving_on(self):
         self.assertIn('if (spirit_wait_blocks())', body(read('code/game/mob/mob.dm'), '/mob/verb/abandon_mob()'))
@@ -61,6 +64,32 @@ class SpiritWaitSource(unittest.TestCase):
         self.assertIn('ORGAN_DESTROYED', revive)
         self.assertIn('restart_from_death(null)', revive)
         self.assertIn('return_revived_spirit()', revive)
+
+
+    def test_dead_go_back_to_the_gateway(self):
+        gate = body(TEXT, '/proc/spirit_gateway_id()')
+        for cond in ('map.persistence', 'region_gateway_here()', 'region_home_enabled()', 'peer["kind"] != "GATEWAY"'):
+            self.assertIn(cond, gate)
+        send = body(TEXT, '/mob/proc/spirit_return_to_gateway()')
+        self.assertIn('new /mob/new_player()', send)
+        self.assertIn('?gateway_room=1', send)
+        # the gateway stops them in its room instead of sending them straight back
+        self.assertIn('gateway_stop_in_room = options["gateway_room"] == "1"', read('code/modules/persistence/region_relay.dm'))
+        self.assertIn('if(C.gateway_stop_in_room)', body(read('code/modules/persistence/region_gateway_room.dm'), '/proc/region_gateway_room_wanted('))
+        self.assertIn('if (spirit_return_to_gateway())', body(read('code/game/mob/mob.dm'), '/mob/verb/abandon_mob()'))
+        # every binding is watched; only moving on or a lost body sends the player
+        self.assertIn('spirit_watch(H.ckey, B)', body(TEXT, '/proc/spirit_bind('))
+        watch = body(TEXT, '/proc/spirit_watch(')
+        self.assertIn('if (!moved_on && !spirit_body_lost(B["body"]))', watch)
+        self.assertIn('spirit_freed(ckey, moved_on)', watch)
+        freed = body(TEXT, '/proc/spirit_freed(')
+        self.assertIn('spirit_staff(G)', freed)
+        self.assertIn('G.spirit_return_to_gateway()', freed)
+        # a spirit freed while offline goes on its next login
+        self.assertIn('spirit_login_check()', read('code/game/mob/observer/ghost/login.dm'))
+        login = body(TEXT, '/mob/observer/ghost/proc/spirit_login_check()')
+        self.assertIn('started_as_observer', login)
+        self.assertIn('body.stat != DEAD', login)
 
 
 if __name__ == '__main__':

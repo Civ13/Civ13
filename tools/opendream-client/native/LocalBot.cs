@@ -16,7 +16,18 @@ public sealed record BotStatus(bool Ok, bool Running, bool StopPending, string? 
 public sealed record UpdateCheck(bool Ok, string Component, string Current, string Available, int Behind, bool CanUpdate, string? Reason, string? Error) {
     public bool HasUpdate => Ok && Behind > 0;
     // The only thing in the way is a running server: a save, update and restart (deploy) can still run.
-    public bool OnlyNeedsStop => HasUpdate && !CanUpdate && Reason is "stop the server before updating" or "stop the region before updating";
+    // A group joins its regions' reasons with "; ", so each one must be a running world.
+    public bool OnlyNeedsStop => HasUpdate && !CanUpdate && !string.IsNullOrEmpty(Reason) &&
+        Reason.Split("; ").All(reason => reason is "stop the server before updating" or "stop the region before updating");
+
+    // The launcher's log line for an update. A region group's line names the regions and leaves out
+    // "stop the server": its Save, update and restart hands each running region over, and the single
+    // server host.json names is the Gateway's port, which must never be stopped for an update (2026-11-29).
+    public string Announce(bool group) {
+        if (Component == "bot") return "Civilizationbot: " + Describe();
+        if (!group) return "Server: " + Describe();
+        return "Regions: " + Describe(withReason: !OnlyNeedsStop) + (OnlyNeedsStop ? " Use Save, update and restart on the Updates or Host server tab." : "");
+    }
 
     public string Describe(bool withReason = true) {
         if (!Ok) return "Check failed: " + (Error ?? "no answer");

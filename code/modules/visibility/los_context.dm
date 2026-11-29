@@ -804,8 +804,8 @@ var/global/list/los_active_contexts
 							var/datum/los_cell/moving_blocker = new
 							moving_blocker.tile_x = cx - S.eye_x
 							moving_blocker.tile_y = cy - S.eye_y
-							moving_blocker.cell_x = cx - S.eye_x + AM.step_x / 32
-							moving_blocker.cell_y = cy - S.eye_y + AM.step_y / 32
+							moving_blocker.cell_x = moving_blocker.tile_x + AM.step_x / 32
+							moving_blocker.cell_y = moving_blocker.tile_y + AM.step_y / 32
 							moving_blocker.surface_owner = AM
 							moving_blocker.owners = 1
 							if (terrain)
@@ -820,8 +820,8 @@ var/global/list/los_active_contexts
 				var/datum/los_cell/B = new
 				B.tile_x = cx - S.eye_x
 				B.tile_y = cy - S.eye_y
-				B.cell_x = cx - S.eye_x
-				B.cell_y = cy - S.eye_y
+				B.cell_x = B.tile_x
+				B.cell_y = B.tile_y
 				B.surface_owner = cell_owner
 				B.owners = owner_count
 				if (terrain)

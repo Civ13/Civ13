@@ -114,7 +114,7 @@ var/created_lighting_corners_and_overlays = FALSE
 		// Yielding corner creation must not run activity callbacks before overlays.
 		// Release consumed temporary references without retaining a startup registry.
 		var/work = 0
-		for (var/i = 1, i <= fresh_corners.len, i++)
+		for (var/i in 1 to fresh_corners.len)
 			var/datum/lighting_corner/C = fresh_corners[i]
 			fresh_corners[i] = null
 			C.update_active(TRUE)

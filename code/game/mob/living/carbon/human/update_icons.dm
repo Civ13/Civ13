@@ -470,35 +470,12 @@ var/global/list/human_face_icon_cache = list()
 /mob/living/human/update_mutations(var/update_icons=1)
 	if (!update_icons)
 		queue_overlay_redraw()
-	var/obj/item/organ/external/LL = get_organ("l_leg")
-	var/obj/item/organ/external/RL = get_organ("r_leg")
-	var/obj/item/organ/external/LF = get_organ("l_foot")
-	var/obj/item/organ/external/RF = get_organ("r_foot")
-	var/image/standing
-	if (LL)
-		if (LL.prosthesis)
-			if (LL.prosthesis_type == "none")
-				return
-			else
-				standing = image(icon = 'icons/mob/human_races/masks/prosthesis.dmi', icon_state = "[LL.prosthesis_type]_l")
-	if (RL)
-		if  (RL.prosthesis)
-			if (RL.prosthesis_type == "none")
-				return
-			else
-				standing = image(icon = 'icons/mob/human_races/masks/prosthesis.dmi', icon_state = "[RL.prosthesis_type]_r")
-	if (LF)
-		if  (LF.prosthesis)
-			if (LF.prosthesis_type == "none")
-				return
-			else
-				standing = image(icon = 'icons/mob/human_races/masks/prosthesis.dmi', icon_state = "[LF.prosthesis_type]_l")
-	if (RF)
-		if  (RF.prosthesis)
-			if (RF.prosthesis_type == "none")
-				return
-			else
-				standing = image(icon = 'icons/mob/human_races/masks/prosthesis.dmi', icon_state = "[RF.prosthesis_type]_l")
+	var/image/standing = null
+	var/list/states = prosthesis_overlay_states()
+	if (states.len)
+		standing = image(icon = 'icons/mob/human_races/masks/prosthesis.dmi', icon_state = states[1])
+		for (var/i in 2 to states.len)
+			standing.overlays += image(icon = 'icons/mob/human_races/masks/prosthesis.dmi', icon_state = states[i])
 
 	overlays_standing[MUTATIONS_LAYER] = standing
 

@@ -41,7 +41,7 @@ class RuntimeIdentityTests(unittest.TestCase):
         self.bodies = {name: ('offline member ' + name).encode() for name in runtime.MEMBERS}
         for name, body in self.bodies.items():
             (self.bin / name).write_bytes(body)
-        self.metadata = {'version': '516.1688', 'linux': {}}
+        self.metadata = {'version': '516.1689', 'linux': {}}
         self.enterContext(patch.object(runtime.pin, 'load', side_effect=lambda: self.metadata))
         self.make_archive()
 
@@ -69,7 +69,7 @@ class RuntimeIdentityTests(unittest.TestCase):
 
     def test_exact_members_return_version_bound_passive_evidence(self):
         result = self.verify()
-        self.assertEqual(result['version'], '516.1688')
+        self.assertEqual(result['version'], '516.1689')
         self.assertEqual(result['platform'], 'linux')
         self.assertEqual(result['identity_basis'], 'exact-member-match-to-pinned-linux-archive')
         self.assertEqual(result['archive'], self.metadata['linux'])

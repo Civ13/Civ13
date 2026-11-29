@@ -148,7 +148,7 @@ class VehicleOffsetSources(unittest.TestCase):
         self.assertNotIn('persistence', CORE.lower().replace('nothing here is saved', ''))
 
     def test_probe_is_pinned(self):
-        self.assertIn('world.byond_version == 516 && world.byond_build == 1688', PROBE)
+        self.assertIn('world.byond_version == 516 && world.byond_build == 1689', PROBE)
         for label in ('moto_stops_flush_at_wall', 'coasts_to_a_stop', 'turn_keeps_sideways_offset', 'save_snaps_ridden_vehicles', 'car_moves_as_one', 'wall_stops_flush', 'rider_stays_seated', 'carriage_crossed', 'snap_all_before_save'):
             self.assertIn(label, PROBE)
 

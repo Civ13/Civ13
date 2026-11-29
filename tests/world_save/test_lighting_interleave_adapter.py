@@ -67,9 +67,9 @@ class LightingInterleaveAdapter(unittest.TestCase):
 
     def test_receipts_require_exact_phases_engine_and_complete_controls(self):
         head = "a" * 40
-        writer = {"head": head, "phase": "writer", "version": 516, "build": 1688,
+        writer = {"head": head, "phase": "writer", "version": 516, "build": 1689,
                   "port": 0, "ok": 1, "generation": "round-v2:" + "a" * 32}
-        reader = {"head": head, "phase": "reader", "version": 516, "build": 1688,
+        reader = {"head": head, "phase": "reader", "version": 516, "build": 1689,
                   "port": 0, "ok": 1, "cases": list(ADAPTER.CASES)}
         RUNNER.validate_receipt(writer, head, "writer")
         RUNNER.validate_receipt(reader, head, "reader")

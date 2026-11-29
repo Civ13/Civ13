@@ -30,17 +30,17 @@ current = load('current_exclusion_ci_test', 'run-ci-current.py')
 with patch.dict(sys.modules, {'resource': ModuleType('resource')}):
     historical = load('historical_exclusion_ci_test', 'run-ci.py')
 
-BUILD = 'DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings (1/1/26 12:00 am)\n'
+BUILD = 'DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings (1/1/26 12:00 am)\n'
 BIND = 'World opened on network port 12345 for address 127.0.0.1.\n'
 
 
 class CurrentCITests(unittest.TestCase):
-    def harness(self, directory, *, runtime_identity=None, daemon_version='516.1688',
+    def harness(self, directory, *, runtime_identity=None, daemon_version='516.1689',
                 survive=None, bad_network=False, target_counts=None):
         root = Path(directory)
         args = SimpleNamespace(base='a' * 40, head='b' * 40, byond_bin=root / 'byond/bin',
                                byond_archive=root / 'pinned.zip', output=root / 'evidence')
-        selected = dict(version='516.1688', archive={'sha256': 'c' * 64}, members={'stub': 'mock only'})
+        selected = dict(version='516.1689', archive={'sha256': 'c' * 64}, members={'stub': 'mock only'})
         runtime = SimpleNamespace(verify_linux=Mock(return_value=runtime_identity or selected))
 
         def run(command, work, role, deadline, *, environment):
@@ -60,7 +60,7 @@ class CurrentCITests(unittest.TestCase):
                                            '-trusted', '-log', 'runtime.log'])
             mode = work.name.split('.')[0]
             result = dict(cases=1000, failures=0 if mode in ('parity', survive) else 1, samples=[],
-                          byond_version=516, byond_build=1688,
+                          byond_version=516, byond_build=1689,
                           target_failures=(target_counts or {}).get(mode, 2 if mode == 'parent' else 0),
                           network=dict(closed_port=1 if bad_network else 0, reopen_result=0, after_reopen_port=0))
             (work / 'result.json').write_text(json.dumps(result))
@@ -97,10 +97,10 @@ class CurrentCITests(unittest.TestCase):
                 self.assertEqual(call.kwargs['environment']['BYOND_SYSTEM'], str(args.byond_bin.parent))
 
     def test_observed_version_and_target_guard_remain_strict(self):
-        good=dict(byond_version=516, byond_build=1688, target_failures=0)
+        good=dict(byond_version=516, byond_build=1689, target_failures=0)
         current.validate_observed_result(good)
         for field,value in (('byond_version',516.0), ('byond_version',515), ('byond_build',1681),
-                            ('byond_build',16880), ('byond_build',1688.0),
+                            ('byond_build',16890), ('byond_build',1689.0),
                             ('target_failures',1), ('target_failures',True), ('target_failures',None)):
             with self.subTest(field=field,value=value), self.assertRaises(RuntimeError):
                 current.validate_observed_result(dict(good, **{field:value}))
@@ -108,7 +108,7 @@ class CurrentCITests(unittest.TestCase):
     def test_target_counts_are_exact_and_mode_specific(self):
         for mode in historical.MODES:
             expected = 2 if mode == 'parent' else 0
-            good = dict(byond_version=516, byond_build=1688, target_failures=expected)
+            good = dict(byond_version=516, byond_build=1689, target_failures=expected)
             current.validate_observed_result(good, mode)
             for value in (-1, 0, 1, 2, 3, 5, True, None, float(expected)):
                 if type(value) is int and value == expected:
@@ -117,7 +117,7 @@ class CurrentCITests(unittest.TestCase):
                     current.validate_observed_result(dict(good, target_failures=value), mode)
         for mode in ('', None, 'unknown', 'target-omit'):
             with self.subTest(mode=mode), self.assertRaises(RuntimeError):
-                current.validate_observed_result(dict(byond_version=516, byond_build=1688, target_failures=0), mode)
+                current.validate_observed_result(dict(byond_version=516, byond_build=1689, target_failures=0), mode)
 
     def test_parent_target_drift_stops_pipeline_before_eager(self):
         for count in (0, 1, 3):
@@ -150,12 +150,12 @@ class CurrentCITests(unittest.TestCase):
             'environment = dict(os.environ, GIT_CONFIG_COUNT=',
             'environment = dict(os.environ if environment is None else environment, GIT_CONFIG_COUNT='),
             (HERE / 'run-ci.py').read_text())
-        self.assertEqual(current.VERSION, '516.1688')
+        self.assertEqual(current.VERSION, '516.1689')
         self.assertEqual(historical.MODES, ('parity', 'omit', 'parent', 'eager'))
 
     def test_wrong_compiler_banners_warnings_and_diagnostics_fail(self):
         current.validate_build(BUILD, historical.DIAGNOSTIC)
-        for log in (BUILD.replace('1688', '1681'), BUILD.replace('1688', '16880'),
+        for log in (BUILD.replace('1689', '1681'), BUILD.replace('1689', '16890'),
                     'DM compiler version 516.1681\n' + BUILD,
                     BUILD.replace('0 warnings', '1 warning'), BUILD + 'runtime error: bad loc\n',
                     BUILD + 'cannot open file\n', BUILD + BUILD.splitlines()[1] + '\n',
@@ -169,7 +169,7 @@ class CurrentCITests(unittest.TestCase):
     def test_wrong_archive_version_refuses_every_child(self):
         with tempfile.TemporaryDirectory() as directory:
             args, ci, runtime, _, source = self.harness(directory, runtime_identity={'version': '516.1681'})
-            with self.assertRaisesRegex(ValueError, '516.1688'):
+            with self.assertRaisesRegex(ValueError, '516.1689'):
                 self.execute(args, ci, runtime, source)
             ci.run.assert_not_called()
             self.assertFalse(args.output.exists())
@@ -187,7 +187,7 @@ class CurrentCITests(unittest.TestCase):
                 self.assertTrue((args.output / 'parity.json').exists())
 
     def test_wrong_daemon_version_and_surviving_mutation_fail(self):
-        for kwargs in ({'daemon_version': '516.1681'}, {'daemon_version': '516.16880'},
+        for kwargs in ({'daemon_version': '516.1681'}, {'daemon_version': '516.16890'},
                        {'survive': 'omit'}, {'survive': 'parent'}, {'survive': 'eager'}, {'bad_network': True}):
             with self.subTest(kwargs=kwargs), tempfile.TemporaryDirectory() as directory:
                 args, ci, runtime, _, source = self.harness(directory, **kwargs)

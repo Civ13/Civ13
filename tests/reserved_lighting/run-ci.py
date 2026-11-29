@@ -22,7 +22,7 @@ DIAGNOSTIC = re.compile(r'##\s*ERROR|File not found|runtime error|Runtime in|BUG
 # Resource literals in included DM files resolve relative to the generated DME,
 # not the original included source. Bind only immutable checkout resources.
 RESOURCE_DIRECTORIES = ('icons', 'sound', 'UI', 'interface', 'code/js')
-VERSION = '516.1688'
+VERSION = '516.1689'
 
 
 def runtime_module():
@@ -42,7 +42,7 @@ def startup_module():
 def verify_runtime(byond, archive, expected=None):
     identity = runtime_module().verify_linux(byond, archive)
     if identity['version'] != VERSION or expected is not None and identity != expected:
-        raise RuntimeError('Pinned 516.1688 runtime identity required; drift refused')
+        raise RuntimeError('Pinned 516.1689 runtime identity required; drift refused')
     return identity
 
 

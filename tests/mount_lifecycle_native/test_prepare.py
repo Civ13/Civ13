@@ -31,7 +31,7 @@ def receipt(variant='none'):
             observations.append(dict(case=case, phase='native_destroyed_event', values=dict(modern=-2)))
         if operation == 'rider_qdel' or (case.endswith('.retiring') and operation in ('death', 'mount_qdel')):
             observations.append(dict(case=case, phase='native_teardown_forceMove_return', values=dict()))
-    return dict(head='a'*40, variant=variant, byond_version=516, byond_build=1688,
+    return dict(head='a'*40, variant=variant, byond_version=516, byond_build=1689,
                 port=0, checks=checks, observations=observations, error=failure, cleanup_error=None)
 
 

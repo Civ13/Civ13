@@ -67,7 +67,7 @@ class SourceContracts(unittest.TestCase):
         names = {'config/names/n' + str(i) + '.txt' for i in range(146)}
         data = {'civ13.dme': b'#include "code/names.dm"\n',
                 'code/names.dm': '\n'.join('file2list("' + x + '")' for x in sorted(names) + sorted(names)[:11]).encode()}
-        data['tools/byond/version.json'] = b'{\"version\":\"516.1688\"}\n'
+        data['tools/byond/version.json'] = b'{\"version\":\"516.1689\"}\n'
         data.update({name: b'public\n' for name in names})
         return names, data
 
@@ -238,10 +238,10 @@ class AdmissionContracts(unittest.TestCase):
             self.assertEqual(calls, ['reaped'])
 
     def test_real_compiler_exit_and_fatal_diagnostics_not_pipeline_success(self):
-        log = 'DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n'
+        log = 'DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings (1.0s)\n'
         r.compiler_result(0, log, re.compile('## ERROR'))
         for code, text in ((1, log), (0, log.replace('0 warnings', '1 warnings')),
-                           (0, log.replace('516.1688', '516.1681')), (0, log + log),
+                           (0, log.replace('516.1689', '516.1681')), (0, log + log),
                            (0, log + '## ERROR'), (0, log + 'Cannot open config/missing.txt')):
             with self.assertRaisesRegex(ValueError, 'Compiler failed'):
                 r.compiler_result(code, text, re.compile('## ERROR'))
@@ -298,7 +298,7 @@ class AdmissionContracts(unittest.TestCase):
                          (pin['linux']['sha256'], pin['linux']['sha256']))
         self.assertEqual(template['archive_reference'], pin['linux']['url'])
         packet, _ = admitted()
-        for field, value in (('version', '516.1681'), ('version', '516.16880'),
+        for field, value in (('version', '516.1681'), ('version', '516.16890'),
                              ('archive_sha256', 'f' * 64)):
             mutated = copy.deepcopy(packet['toolchain'])
             mutated[field] = value

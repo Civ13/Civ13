@@ -107,7 +107,7 @@ class LocalWslTests(unittest.TestCase):
                     self.assertTrue(any(row['name'] == 'fixture item' for row in catalog['recipes']))
                     (stage / 'civ13.dmb').write_bytes(b'fake compiler output')
                     (stage / 'civ13.rsc').write_bytes(b'fake resource output')
-                    return module.subprocess.CompletedProcess(command, 0, 'DM compiler version 516.1688\n- 0 errors, 0 warnings')
+                    return module.subprocess.CompletedProcess(command, 0, 'DM compiler version 516.1689\n- 0 errors, 0 warnings')
                 if command[0] == 'git':
                     return real_run(command, **kwargs)
                 raise AssertionError('Unexpected executable: ' + command[0])
@@ -208,7 +208,7 @@ class LocalWslTests(unittest.TestCase):
                 metadata.unlink()
             else:
                 metadata.write_text(value)
-            with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, 'Run Build with BYOND 516.1688'):
+            with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, 'Run Build with BYOND 516.1689'):
                 module.main()
             module.subprocess.Popen.assert_not_called()
             process.terminate.assert_not_called()
@@ -245,7 +245,7 @@ class LocalWslTests(unittest.TestCase):
             self.assertFalse(module.process_matches({'pid': 77, 'started': '123'}, Path('/tmp/tdm')))
 
     def test_identity_accepts_only_the_exact_argument_pair_the_daemon_rewrites(self):
-        # Observed on Linux 516.1688: the running daemon's /proc cmdline shows
+        # Observed on Linux 516.1689: the running daemon's /proc cmdline shows
         # the runtime directory and "civ13.dmb" as two separate arguments.
         root = Path('/tmp/nomads')
         fields = ['S'] + ['0'] * 18 + ['123'] + ['0'] * 5

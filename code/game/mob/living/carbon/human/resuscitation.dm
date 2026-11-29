@@ -150,6 +150,7 @@
 		chance += 10
 	if (reagents && reagents.get_reagent_amount("adrenaline") >= 5)
 		chance += 25
+	chance += cpr_trained_bonus(rescuer) // emergency_care.dm
 	return clamp(chance, 5, 80)
 
 // Compressions keep blood moving, so the clock stands still while a completed round lasted.

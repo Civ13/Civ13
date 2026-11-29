@@ -1129,7 +1129,7 @@ class ShardGroupTests(unittest.TestCase):
         group = self.write_group()
         shard_group.setup(group, self.machine)
         host = self.host(group, 'gaia')
-        died = 'DM compiler version 516.1688\nloading region.dme\nloading interface/skin.dmf'
+        died = 'DM compiler version 516.1689\nloading region.dme\nloading interface/skin.dmf'
         run = self.machine.run
         outputs = [died]
         def run_once_dead(argv, cwd=None, timeout=1800, low_priority=False):
@@ -3086,10 +3086,40 @@ class StagedBuildTests(unittest.TestCase):
         self.assertEqual({'gaia': 'busy: stop'}, result['skipped'], result)
         self.assertTrue(result['accepted']['deep']['already_staging'])
         deep.work('stage', operation)
-        self.assertEqual('failed', deep.read_json(deep.stage_file)['phase'])
-        self.assertIn('not awake and idle', deep.read_json(deep.stage_file)['error'])
-        self.assertFalse(deep.install_marker.exists(), 'a stage blocked by Gaia does not enqueue installation')
-        self.assertEqual(REVISION, deep.built_revision())
+        # Val (2026-11-29): an offline region does not wait for a busy or stopped Gaia; it
+        # builds and installs Gaia's installed build.
+        self.assertEqual(('ready', NEWER), (deep.read_json(deep.stage_file)['phase'], deep.staged_revision()))
+        self.assertEqual(['--worker', 'update'], self.machine.detached[-1][-3:-1], 'the ready stage is installed')
+        deep.work('update', self.machine.detached[-1][-1])
+        self.assertEqual(NEWER, deep.built_revision())
+
+    def test_update_offline_does_not_wait_for_a_loading_or_stopped_gaia(self):
+        # 2026-11-29: Rail Yard and the other offline regions failed to update ("the mainland
+        # did not confirm its active build") while Gaia was still loading after a cutover.
+        for gaia_state in ('loading', 'stopped', 'not answering'):
+            with self.subTest(gaia=gaia_state):
+                group, hosts = self.offline_group()
+                gaia, deep = hosts['gaia'], hosts['deep']
+                gaia_port = gaia.config['port']
+                if gaia_state == 'loading':
+                    query = self.machine.query
+                    self.machine.query = lambda port, token, query=query: (
+                        dict(query(port, token), ready=False) if port == gaia_port else query(port, token))
+                elif gaia_state == 'stopped':
+                    self.machine.up.discard(gaia_port)
+                else:
+                    self.machine.live_revisions.pop(gaia_port, None)
+                    self.machine.query = lambda port, token: None
+                with self.assertRaises(shard_group.MainlandUpdateDeferred):
+                    shard_group.live_mainland_revision(gaia)
+                code, result = self.run_offline('--region', 'deep')
+                self.assertEqual(['deep'], sorted(result['accepted']), result)
+                deep.work('stage', self.machine.detached[-1][-1])
+                self.assertEqual(NEWER, deep.staged_revision(), deep.read_json(deep.stage_file))
+                deep.work('update', self.machine.detached[-1][-1])
+                self.assertEqual(NEWER, deep.built_revision(), 'never past Gaia\'s installed build')
+                self.tearDown()
+                self.setUp()
 
     def test_update_offline_with_everything_running_changes_nothing(self):
         group, hosts = self.offline_group()
@@ -3270,6 +3300,7 @@ class MainlandBuildCeilingTests(unittest.TestCase):
         group = self.builds()
         stage_now(self.peer)
         self.assertEqual(self.running, self.peer.staged_revision())
+        self.machine.up.add(self.peer.config['port'])  # a running region waits for Gaia's live answer
         for fault in ('closed port', 'mismatched lifecycle reply', 'handover', 'modified active file'):
             with self.subTest(fault=fault):
                 live_mainland(group, self.machine, self.running)
@@ -3289,6 +3320,35 @@ class MainlandBuildCeilingTests(unittest.TestCase):
                 self.assertEqual(installed, self.peer.dmb().read_bytes())
                 self.assertEqual(self.older, self.peer.built_revision())
                 self.gaia.lock.unlink(missing_ok=True)
+
+    def test_offline_region_follows_gaias_installed_build_only(self):
+        group = self.builds()
+        expected = {'closed port': self.running, 'handover': self.running, 'asleep': self.running,
+                    'mismatched lifecycle reply': None, 'modified active file': None}
+        for fault, cap in expected.items():
+            with self.subTest(fault=fault):
+                live_mainland(group, self.machine, self.running)
+                if fault == 'closed port':
+                    self.machine.up.remove(self.gaia.config['port'])
+                elif fault == 'mismatched lifecycle reply':
+                    self.machine.live_revisions[self.gaia.config['port']] = self.ahead
+                elif fault == 'handover':
+                    self.gaia.lock.touch()
+                elif fault == 'asleep':
+                    self.machine.pids.add(91)
+                    self.gaia.write_json(self.gaia.freeze_file, {'pid': 91, 'frozen_at': self.machine.now() + 60})
+                    self.machine.query = mock.Mock(side_effect=AssertionError('a frozen Gaia is not asked'))
+                else:
+                    self.gaia.dmb().write_bytes(b'changed')
+                self.assertTrue(self.peer.offline())
+                if cap is None:
+                    with self.assertRaises(shard_group.MainlandUpdateDeferred):
+                        self.peer.latest_revision()
+                else:
+                    self.assertEqual(cap, self.peer.latest_revision(), 'Gaia\'s installed build, never master')
+                self.gaia.lock.unlink(missing_ok=True)
+                self.gaia.freeze_file.unlink(missing_ok=True)
+                self.machine.__dict__.pop('query', None)
 
     def test_cap_is_checked_again_after_waiting_and_before_replacing_files(self):
         group = self.builds()

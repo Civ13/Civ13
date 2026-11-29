@@ -41,15 +41,15 @@
 		R.update_icon()
 	..()
 
-/obj/structure/railing/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
-	if (!mover)
-		return TRUE
-	
+/obj/structure/railing/proc/mover_ignores_railing(atom/movable/mover)
 	if (istype(mover, /obj/structure/drone))
 		var/obj/structure/drone/D = mover
 		if (D.flying)
 			return TRUE
-	if (istype(mover) && mover.checkpass(PASSTABLE))
+	return istype(mover) && mover.checkpass(PASSTABLE)
+
+/obj/structure/railing/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
+	if (!mover || mover_ignores_railing(mover))
 		return TRUE
 	if (get_dir(loc, target) == dir)
 		return !density
@@ -165,11 +165,7 @@
 
 
 /obj/structure/railing/CheckExit(atom/movable/O as mob|obj, target as turf, exit_direction = null)
-	if (istype(O, /obj/structure/drone))
-		var/obj/structure/drone/D = O
-		if (D.flying)
-			return TRUE
-	if (istype(O) && O.checkpass(PASSTABLE))
+	if (mover_ignores_railing(O))
 		return TRUE
 	if ((isnull(exit_direction) ? get_dir(O.loc, target) : exit_direction) == dir)
 		return FALSE

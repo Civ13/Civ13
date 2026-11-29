@@ -2,7 +2,7 @@
 
 Compiles the production faction_membership.dm, faction_leaving_proc() from
 factions.dm and is_faction_leader() from research_faction.dm with small stubs
-into a temporary fixture. DreamDaemon runs it with -safe on port 0 (no
+into a temporary fixture. DreamDaemon runs it with -trusted on port 0 (no
 clients) and the probe writes result.txt.
 """
 import argparse
@@ -62,7 +62,7 @@ def main():
         if compiled.returncode != 0 or ' 0 errors' not in compiled.stdout:
             print(compiled.stdout + compiled.stderr)
             return 2
-        subprocess.run([str(daemon), 'fixture.dmb', '0', '-safe', '-invisible', '-close', '-logself'], cwd=directory, capture_output=True, text=True, timeout=120)
+        subprocess.run([str(daemon), 'fixture.dmb', '0', '-trusted', '-invisible', '-close', '-logself'], cwd=directory, capture_output=True, text=True, timeout=120)
         result = directory / 'result.txt'
         text = result.read_text(encoding='utf-8') if result.exists() else 'FAIL: probe wrote no result\n'
     print(text.strip())

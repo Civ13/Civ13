@@ -876,6 +876,31 @@ var/floor_probe_waits = 0
 	probe_check(!SL.on && !SL.beam, "switching it off removes the beam")
 	probe_check("searchlight_on" in icon_states('icons/obj/cmss13_ports.dmi'), "the searchlight has sprites")
 
+	SL.set_dir(EAST)
+	var/obj/structure/simple_door/key_door/anyone/wood/gate = new(wall)
+	SL.attack_hand(lead)
+	probe_check(gate.opacity && SL.beam?.loc == locate(5, 30, 1), "the closed gate stops the switched-on searchlight")
+	gate.Open()
+	sleep(12)
+	probe_check(!gate.opacity && SL.beam_turf() == locate(8, 30, 1), "opening the gate clears the path for the beam")
+	if (SL in processing_objects)
+		SL.process_interval(2)
+	probe_check(SL.beam?.loc == locate(8, 30, 1), "the lit searchlight reaches past the gate after it opens")
+	SL.update_beam() // Start the closing check from an independently correct endpoint.
+	gate.Close()
+	sleep(12)
+	if (SL in processing_objects)
+		SL.process_interval(2)
+	probe_check(gate.opacity && SL.beam?.loc == locate(5, 30, 1), "the lit searchlight retreats when the gate closes")
+	processing_objects -= SL
+	qdel(SL.beam)
+	SL.beam = null
+	SL.after_load()
+	probe_check((SL in processing_objects) && SL.beam?.loc == locate(5, 30, 1), "a restored lit searchlight rebuilds its beam and resumes processing")
+	SL.attack_hand(lead)
+	probe_check(!SL.on && !SL.beam && !(SL in processing_objects), "switching off unregisters the searchlight and clears its beam")
+	qdel(gate)
+
 	// Fire teams are saved with the character
 	probe_check(!scout.persistence_runtime_var("fire_team") && !scout.persistence_runtime_var("fire_team_kind") && !scout.persistence_runtime_var("fire_team_group") && !scout.persistence_runtime_var("fire_team_lead"), "fire teams are saved with the character")
 	map.faction1_squad_leaders[4] = null

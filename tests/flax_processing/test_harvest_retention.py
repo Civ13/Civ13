@@ -57,7 +57,7 @@ class HarvestRetention(unittest.TestCase):
                     Path(command[-1]).with_suffix('.rsc').write_bytes(b'offline resource placeholder')
                     if defect == 'compile_timeout':
                         raise harvest.subprocess.TimeoutExpired(command, timeout)
-                    return NS(returncode=0, stdout='DM compiler version 516.1688\nprobe.dmb - 0 errors, 0 warnings\n', stderr='')
+                    return NS(returncode=0, stdout='DM compiler version 516.1689\nprobe.dmb - 0 errors, 0 warnings\n', stderr='')
                 (cwd/'runtime.log').write_text('offline diagnostic survives')
                 (cwd/'errors.txt').write_text('')
                 (cwd/'port-closed.txt').write_text('closed')

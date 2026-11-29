@@ -356,22 +356,34 @@ var/global/list/field_marks = list()
 		last = next
 	return last
 
+/obj/structure/searchlight/process_interval(configured_seconds)
+	if (!on)
+		return PROCESS_KILL
+	refresh_beam_position()
+
 /obj/structure/searchlight/proc/update_beam()
 	icon_state = on ? "searchlight_on" : "searchlight"
-	if (!on)
+	if (on)
+		processing_objects |= src
+		set_light(2, 1, "#fff6d8")
+	else
+		processing_objects -= src
 		set_light(0)
+	return refresh_beam_position()
+
+/obj/structure/searchlight/proc/refresh_beam_position()
+	var/turf/T = on ? beam_turf() : null
+	if (!T)
 		if (beam)
 			qdel(beam)
 			beam = null
 		return null
-	set_light(2, 1, "#fff6d8")
-	var/turf/T = beam_turf()
 	if (!beam || QDELETED(beam))
 		beam = new /obj/effect/searchlight_beam(T)
 		beam.source = src
-	else
+		beam.set_light(4, 2, "#fff6d8")
+	else if (beam.loc != T)
 		beam.forceMove(T)
-	beam.set_light(4, 2, "#fff6d8")
 	return T
 
 /obj/structure/searchlight/attack_hand(mob/user)

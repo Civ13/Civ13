@@ -10,5 +10,5 @@ aimed at your own mouth always drinks.
 - Native fixture (projects the production `do_surgery()` into stub types):
   `python3 tests/surgery_drinking/drink_probe.py --byond-bin <BYOND-bin>`.
   Add `--negative-control` to restore the old warning order and confirm the
-  fixture fails. It uses DreamDaemon `-safe` on port 0 and does not exercise
+  fixture fails. It uses DreamDaemon `-trusted` on port 0 and does not exercise
   live play.

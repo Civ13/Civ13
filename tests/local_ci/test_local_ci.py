@@ -13,7 +13,7 @@ SPEC.loader.exec_module(local_ci)
 
 HEAD, TREE, OTHER = 'a' * 40, 'b' * 40, 'c' * 40
 VAL, TAISLIN, STRANGER = 7202504, 14982498, 999
-VERSION = '516.1688'
+VERSION = '516.1689'
 
 
 def plan(paths=('code/game/x.dm',), compile_selected=True, extensive=False, new_tests=(), event='pull_request',

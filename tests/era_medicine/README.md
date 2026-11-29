@@ -23,3 +23,6 @@ See [docs/era-medicine.md](../../docs/era-medicine.md).
 - Phase 2: handbook first-aid lines follow the epoch (washing from the start;
   wine rinses and bone setting at 313 B.C.), and five units of wine count as
   a spirits rinse while water alone does not.
+- Phase 3: a sickroom (a bed under a roof with another bed within two tiles)
+  gives a severe illness a slow course of care once Field Surgery is known,
+  and not with one bed, in the open, or for flu.

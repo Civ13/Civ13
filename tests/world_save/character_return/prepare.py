@@ -169,7 +169,7 @@ def prepare(root, output, control=None):
         'source_reference_commit': COMMIT, 'source_sha256': manifest['sha256'],
         'source_tree_sha256': manifest['source_tree_sha256'],
         'prepared_only': True, 'native_executed': False, 'compiled': False,
-        'engine_profile': '516.1688 (execution/provenance caller separately reviewed)',
+        'engine_profile': '516.1689 (execution/provenance caller separately reviewed)',
         'cases': [CONTROLS[control][0]] if control else list(CASES),
         'negative_control': control,
         'expected_result': CONTROLS[control][1] if control else 'PASS',

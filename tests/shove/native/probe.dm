@@ -20,7 +20,7 @@ var/shove_fixture_checks = 0
 		qdel(H)
 
 /proc/shove_fixture()
-	shove_check(world.byond_version == 516 && world.byond_build == 1688, "shove_engine")
+	shove_check(world.byond_version == 516 && world.byond_build == 1689, "shove_engine")
 	for (var/direction in list(EAST, WEST, NORTH, SOUTH))
 		for (var/offset in list(-14, 0, 14))
 			var/mob/living/human/subtile_fixture/T = shove_actor(8, 7)

@@ -460,6 +460,9 @@
 	if (spirit_wait_blocks()) // spirit_wait.dm
 		return
 
+	if (spirit_return_to_gateway()) // spirit_wait.dm: lands behind a gateway send the dead there
+		return
+
 	show_browse(src, null, "window=memory")
 
 	to_chat(src, "You can respawn now, enjoy your new life!")
