@@ -428,7 +428,8 @@ island staying while someone is ashore or a mooring post stands and sinking
 when its count runs out, the same island rising the same, a wreck with her
 hold, the site cap and the admin pause, standing off when no water is free,
 ships in different waters not sighting each other, the lookout listing boats
-and aircraft only in its own cell, a passage saved by the tiller and resumed,
+and aircraft only in its own cell, the radar listing full-size ships only in
+its own cell, a passage saved by the tiller and resumed,
 the way home, and the harbour office (`sea_office.dm`): its
 board on the home island, a survey and a salvage contract taken, done,
 paid and saved, a contract given up, and two ships meeting at sea and
