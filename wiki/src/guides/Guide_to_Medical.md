@@ -644,6 +644,21 @@ Once your society knows Surgical Theory, the surgeon ties off the vessels
 at the end of a surgical amputation, so the stump does not bleed. Without
 it, bandage the stump straight away.
 
+### Prosthetics
+
+A surgeon with a medical skill of at least 150 fits a prosthesis by using it on the patient on help intent.
+
+| Prosthesis | Research | Made from | Replaces |
+| --- | --- | --- | --- |
+| Wooden pegleg | Herbalism | 5 wood | a lost leg |
+| Wooden foot | Herbalism | 3 wood | a lost foot |
+| Wooden hook | Herbalism | 2 wood | a lost hand |
+| Iron hook | Field Surgery | 2 iron | a lost hand |
+| Wooden arm | Field Surgery | 6 wood | a lost arm, ending in a hook |
+| Jointed arm | Modern Medicine | 6 plastic | a lost arm, or just a lost hand |
+
+A hook holds tools and weapons, but it cannot grip a gun, surgical tools, a pen or a syringe. A jointed arm ends in a working hand that holds anything. A hook needs the arm above it: someone who lost the whole arm needs a wooden or jointed arm.
+
 ### Shrapnel removal
 
 - Scalpel
