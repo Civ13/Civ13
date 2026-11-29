@@ -261,6 +261,25 @@ class Phase4b(unittest.TestCase):
         self.assertIn("M.water + removed * 10", ingest)  # plus half a dose via ..() = 15
 
 
+class StomachSamples(unittest.TestCase):
+    def test_vomit_sample_to_centrifuge_report(self):
+        stomach = read("code/modules/medicine/stomach_samples.dm")
+        human = read("code/game/mob/living/carbon/human/human.dm")
+        throw = block(human, "/mob/living/human/proc/throw_up(")
+        self.assertLess(throw.index("leave_stomach_sample(location)"), throw.index("ingested.remove_any("))
+        bio = read("code/modules/reagents/biochemistry.dm")
+        self.assertIn("if(take_stomach_sample(W, user))", block(bio, "/obj/effect/decal/cleanable/vomit/attackby("))
+        machinery = read("code/modules/reagents/Chemistry-Machinery.dm")
+        batch = block(machinery, "/obj/structure/centrifuge/proc/separate_batch(")
+        self.assertIn('if("stomach_sample")', batch)
+        self.assertIn("print_stomach_report()", batch)
+        self.assertIn("medicine_is_poison(R)", block(stomach, "/mob/living/human/proc/leave_stomach_sample("))
+        self.assertEqual(MATRIX["remedies"]["stomach_test"]["node"], "pharmacology")
+        for kind in ("poisoning", "worms"):
+            A = next(a for a in MATRIX["ailments"] if a["id"] == kind)
+            self.assertIn("stomach_test", [p[0] for p in A["remedies"]], kind)
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")

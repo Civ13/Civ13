@@ -592,6 +592,7 @@ var/list/coefflist = list()
 			location.add_vomit_floor_bloody(src, TRUE)
 		else
 			location.add_vomit_floor(src, TRUE)
+		leave_stomach_sample(location) // stomach_samples.dm
 	var/poisoned = stomach_holds_poison()
 	if (ingested && ingested.total_volume)
 		ingested.remove_any(ingested.total_volume * Clamp(purge, 0, 1))

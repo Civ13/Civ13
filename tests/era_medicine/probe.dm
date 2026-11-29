@@ -44,6 +44,7 @@ var/medicine_runtime_error = FALSE
 		medicine_first_line_checks()
 		medicine_sickroom_checks()
 		medicine_clean_surgery_checks()
+		medicine_stomach_sample_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -233,3 +234,23 @@ var/medicine_runtime_error = FALSE
 	qdel(patient)
 	qdel(surgeon)
 	qdel(table)
+
+/proc/medicine_stomach_sample_checks()
+	var/turf/T = locate(18, 10, 1)
+	var/mob/living/human/medicine_probe/P = new(T)
+	if (!P.ingested)
+		P.ingested = new /datum/reagents(100, P)
+	P.ingested.add_reagent("amatoxin", 4)
+	P.disease = TRUE
+	P.disease_type = "worms"
+	new /obj/effect/decal/cleanable/vomit(T)
+	var/obj/effect/decal/cleanable/vomit/V = P.leave_stomach_sample(T)
+	medicine_check(V && V.sample_worms && V.stomach_sample && V.stomach_sample["amatoxin"] == 4, "vomit records swallowed poison and worms")
+	var/obj/item/weapon/reagent_containers/glass/beaker/B = new(T)
+	medicine_check(V && V.take_stomach_sample(B, P), "an empty beaker scoops a stomach sample")
+	var/text = stomach_lab_report(B.reagents)
+	medicine_check(text && findtext(text, "Amatoxin") && findtext(text, "intestinal worms"), "the stomach report names the poison and confirms worms ([text])")
+	P.disease = FALSE
+	P.disease_type = null
+	qdel(B)
+	qdel(P)
