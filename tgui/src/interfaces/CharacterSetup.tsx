@@ -74,6 +74,8 @@ function StylePicker({ ui, action, options, current, label }: { ui: UI; action: 
 }
 
 const sides = ['front', 'east', 'back', 'west'] as const;
+// The server sends each picture inline as a PNG data address.
+const previewSource = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 function Preview({ ui }: { ui: UI }) {
   const views = list(ui.data.character?.previews);
   const [side, setSide] = useState(0);
@@ -81,7 +83,7 @@ function Preview({ ui }: { ui: UI }) {
   const shown = views[Math.min(view, views.length - 1)];
   const file = shown ? str(shown[sides[side]]) : '';
   return <div className="setup-preview">
-    <div className="setup-stage">{/^[\w-]+\.png$/.test(file) ? <img src={file} width={192} height={192} alt={`Your character from the ${sides[side]}`} /> : null}</div>
+    <div className="setup-stage">{previewSource.test(file) ? <img src={file} width={192} height={192} alt={`Your character from the ${sides[side]}`} /> : null}</div>
     <div className="setup-turn">
       <button type="button" className="setup-turn-button" aria-label="Turn left" onClick={() => setSide((side + 3) % 4)}>&#9664;</button>
       <span>{sides[side]}</span>
