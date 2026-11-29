@@ -68,6 +68,9 @@ var/global/list/train_glide_holder_was = null
 // only a one-tile move of a thing square on its tile: a free-moving rider,
 // or a load swung two tiles round a curve, is drawn where it was and slid.
 /proc/train_glide_after(atom/movable/AM, turf/from)
+	// Which way everything went, for drawing straight runs by pixels (train_offset.dm).
+	if (train_step_moves)
+		train_step_moved(AM, from)
 	if (!train_glide_record || !AM || !isturf(AM.loc) || !istype(from) || AM.loc == from || AM.z != from.z)
 		return
 	var/dx = AM.x - from.x

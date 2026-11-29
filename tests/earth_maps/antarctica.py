@@ -77,6 +77,10 @@ ANTARCTICA = {
         ('forest', 270, -45, 20, 20), ('forest', 45, -39, 25, 25), ('forest', 135, -39, 25, 25),
         ('forest', 225, -39, 25, 25), ('forest', 315, -39, 25, 25),
     ],
+    # Blue-ice fields (code/modules/1713/antarctic_meteorites.dm): wind-scoured
+    # ice in the lee of the ranges where meteorites surface. (longitude east,
+    # latitude, half-width and half-height in tiles at the full map size.)
+    'blue_ice': [(159.3, -76.7, 20, 14), (160.3, -72.9, 14, 10), (157.5, -83.3, 16, 11), (35.7, -71.6, 15, 10)],
     'starts': [(166.7, -77.8), (298, -63.6), (77, -68.6), (140, -67), (294, -54.3), (300.5, -51.7), (0, -70.6),
                (62, -67.8), (323, -54.3)],
 }
