@@ -222,6 +222,22 @@ var/global/train_edge_railheads_serial = -1
 		return
 	train_edge_continue(H, lead, route)
 
+// Whoever works this engine's controls: someone awake in its cab. The
+// approach look-ahead (train_edge_approach.dm) tells them what lies ahead.
+/obj/structure/trains/locomotive/proc/train_edge_driver()
+	for (var/obj/structure/trains/S in list(control_spot(), rear_cab()))
+		if (!isturf(S.loc))
+			continue
+		for (var/turf/T in train_platform_tiles(S.loc, S.dir))
+			for (var/mob/living/human/H in T)
+				if (H.client && H.stat == CONSCIOUS && !H.incapacitated())
+					return H
+	if (isturf(loc))
+		for (var/mob/living/human/H in loc)
+			if (H.client && H.stat == CONSCIOUS)
+				return H
+	return null
+
 /obj/structure/trains/locomotive/proc/train_edge_continue(mob/living/human/H, obj/structure/trains/lead, list/route)
 	set waitfor = FALSE
 	train_edge_asking = TRUE

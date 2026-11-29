@@ -77,7 +77,7 @@
 	var/where = "The line runs on over the border to [S["place"]], [S["tiles"]] tile\s ahead"
 	switch (S["state"])
 		if ("READY")
-			return "[where]. The line beyond is ready: stop at the border to drive on."
+			return "[where]. The line beyond is ready: drive on to the border to cross."
 		if ("WAKING")
 			return "[where]. Word is sent down the line[S["eta"] ? ": it should be ready in about [S["eta"]] second\s" : ""]."
 	return "[where], but the train cannot go on: [S["why"]]. Stop before the border."
