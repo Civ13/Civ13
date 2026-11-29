@@ -62,6 +62,31 @@ class Routes(unittest.TestCase):
         hits = [p for p in (ROOT / 'code').rglob('*.dm') if '/obj/item/stack/ore/quicklime/attackby' in p.read_text(errors='ignore')]
         self.assertEqual([p.name for p in hits], ['feedstock_routes.dm'])
 
+    def test_bone_ash_hook_and_bench_list(self):
+        bio = (ROOT / 'code/modules/reagents/biochemistry.dm').read_text()
+        body = proc(bio, '/obj/item/stack/material/bone/attackby(obj/item/W, mob/user)')
+        self.assertLess(body.index('bone_ash_attackby(W, user)'), body.index('TOOL_KNIFE'))
+        lab = (ROOT / 'code/modules/reagents/laboratory.dm').read_text()
+        for path in ('phosphorus_from_bone_ash', 'bromine_from_brine', 'iodine_from_brine'):
+            self.assertIn('/datum/chemical_reaction/' + path + ',' if path != 'iodine_from_brine' else '/datum/chemical_reaction/' + path + ')', lab)
+            self.assertIn('controlled_reaction_site(holder', proc(SRC, '/datum/chemical_reaction/' + path + '/can_happen(datum/reagents/holder)'))
+
+    def test_recipe_menus_hide_unknown_recipes(self):
+        lab = (ROOT / 'code/modules/reagents/laboratory.dm').read_text()
+        self.assertIn('if(R.known_by(user))', proc(lab, '/obj/structure/reaction_bench/attack_hand(mob/user)'))
+        vessel = (ROOT / 'code/modules/1713/factory_vessel.dm').read_text()
+        self.assertIn('R.known_by(user)', proc(vessel, '/obj/structure/fluid_vessel/attack_hand(mob/user)'))
+        sci = (ROOT / 'code/modules/research_tree/science_investigations.dm').read_text()
+        self.assertIn('R.known_by(H)', sci)
+        self.assertIn('required_node = "pharmacology"', proc(SRC, '/datum/chemical_reaction/iodine_from_brine'))
+        self.assertIn('required_node = "pharmacology"', proc(SRC, '/datum/chemical_reaction/bromine_from_brine'))
+
+    def test_silicon_needs_electricity_and_carbon(self):
+        body = proc(SRC, '/obj/item/stack/ore/glass/attackby(obj/item/W, mob/living/human/H)')
+        self.assertLess(body.index('"electricity"'), body.index('kit_wait('))
+        self.assertIn('carbon.use(1)', body)
+        self.assertIn('add_reagent("silicon", 5)', body)
+
     def test_no_npc_supply(self):
         self.assertNotIn('vendor', SRC.lower())
         self.assertNotIn('dispensable_reagents', SRC)

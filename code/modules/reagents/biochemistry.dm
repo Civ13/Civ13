@@ -20,6 +20,8 @@
 	value = 0
 
 /obj/item/stack/material/bone/attackby(obj/item/W, mob/user)
+	if(bone_ash_attackby(W, user)) // feedstock_routes.dm
+		return
 	if(is_tool(W, TOOL_KNIFE) || istype(W, /obj/item/weapon/material/thrown/throwing_knife) || istype(W, /obj/item/weapon/material/thrown/throwing_knife1))
 		var/turf/site = get_turf(src)
 		if(!user || user.stat || gcDestroyed || gc_destroyed || !site || !use(1))

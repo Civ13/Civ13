@@ -33,12 +33,23 @@ instructions. Code: `code/modules/reagents/feedstock_routes.dm`.
   quicklime gives 3 calcium and 2 oxygen, once the character knows Galvanic
   Cells (Davy's electrolysis). Quicklime comes from the lime kiln.
 
+- **Phosphorus from bone ash.** An empty extraction kit used on a bone stack
+  chars and grinds one bone into 5 bone ash. At a heated reaction bench,
+  4 bone ash, 2 sulphuric acid and 2 carbon make 2 phosphorus.
+- **Bromine and iodine from brine** (Pharmacology). At a reaction bench,
+  20 salt and 1 chlorine free 1 bromine; 20 salt, 1 chlorine and 1 sulphuric
+  acid free 1 iodine. Both stand for the trace halogens in brine.
+- **Silicon from sand** (Electricity). Hold coal or charcoal in the other hand
+  and use an empty extraction kit on sand: one sand and one coal give 5 silicon.
+
+Bench and reaction-vessel recipes can name a research node
+(`/datum/chemical_reaction/var/required_node`); the bench, the vessel and the
+reaction investigation only list a recipe to someone who knows it.
+
 ## Still to come
 
-Phosphorus (bone ash), iodine and soda (kelp ash), bromine (brine and chlorine),
-magnesium (seawater electrolysis), silicon (arc furnace), then new ores for
-boron, titanium, tungsten, lithium and fluorine, and an air separation plant.
-Once every element has a route, a newly crafted laboratory feedstock dispenser
-starts empty and serves as storage.
+New ores for boron, titanium, tungsten, lithium and fluorine, and an air
+separation plant. Once every element has a route, a newly crafted laboratory
+feedstock dispenser starts empty and serves as storage.
 
 Tests: `tests/chemical_feedstocks/`.
