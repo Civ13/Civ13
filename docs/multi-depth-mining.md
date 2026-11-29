@@ -38,8 +38,7 @@ carry limits.
 1. **Open a mine.** A mine comes in one of the flavors below. Each is a long
    timed dig with a pickaxe or shovel and timber for the frame, like the
    excavation contract ([underground-excavation.md](underground-excavation.md)).
-   The finished entrance is a fixed mine head: a framed pit, an adit mouth or a
-   shaft head with a winding cage.
+   The finished entrance is a fixed mine head: a framed pit or a shaft head with a winding cage.
 2. **Go down.** Using the mine head offers **Go down the mine**. The trip is
    an ordinary region trip through `region_gate/travel()`: the traveller is
    held ([travel hold](travel-hold.md)) while the mine wakes, and arrives in
@@ -69,18 +68,22 @@ mine has, how big they are and which depths they count as.
 | Flavor | Entrance dug on | Floors | Depths | Floor size | Dig |
 | --- | --- | --- | --- | --- | --- |
 | Pit mine | Open surface ground of any land, outside buildings and roads | 2 | 1 to 2 | 64 x 64 | Short; Stone Age tools and timber |
-| Drift mine | Surface mountain rock or seam ground, dug in from the rock face as an adit | 1 | 1 | 128 x 128 | Medium; worked like mountain rock, so mountain ores |
 | Deep shaft | The land's lowest level only: its deepest underground level, or the surface of a land with none (the Americas) | 4 | the next four below that level | 96 x 96 | Long; a shaft head with a winding cage |
 
-- **Pit and drift mines** are the cheap, early flavors: they let a group work
-  its own ore near home without crowding the land's shared cave, and they
-  give lands without a cave (the Americas, and lands too big for one) shallow
-  mining. Their depths are the shallow table, so copper, tin, iron, coal and
+- **A pit mine** is the cheap, early flavor: it lets a group work
+  its own ore near home without crowding the land's shared cave, and it
+  gives lands without a cave (the Americas, and lands too big for one) shallow
+  mining. Its depths are the shallow table, so copper, tin, iron, coal and
   flint, as in the land's own cave.
 - **A deep shaft** is the late, rich flavor. On Gaia and most lands it is dug
   on the fourth underground level and its floors are depths 5 to 8. On the
   Americas, whose lowest level is the surface, it gives depths 1 to 4. It can
   never be dug where the land still has a level of its own below.
+- No flavor is dug sideways into a mountain. Players can mine the mountain
+  around an adit away, which would leave its mouth standing in open ground
+  with a mine "inside" rock that is no longer there. Every entrance goes
+  straight down, so nothing on the land can uncover what it leads to. Seam
+  ground on the Americas takes a pit mine like any other open ground.
 - More flavors (a flooded mine that needs pumping, a salt mine, a quarry) are
   later work; each is a row in this table and a mine-world profile.
 
@@ -88,7 +91,7 @@ mine has, how big they are and which depths they count as.
 
 A mine's floors count as true depths below the surface, set by its flavor
 (above). A deep shaft's floors continue below the land's lowest level, so it never
-duplicates depths the land already has; a pit or drift mine is shallow by
+duplicates depths the land already has; a pit mine is shallow by
 design and sits beside the land's own cave.
 
 Depths 1 to 4 use the existing table in `underground_ores.dm`. Depths 5 to 8
@@ -114,7 +117,7 @@ expedition slots, not in any game world:
 | --- | --- |
 | `id` | Issued from a counter, never reused (`mine-12`). Never derived from a name, a z or a coordinate. |
 | `origin` | Region id of the land the mine head stands in. |
-| `flavor` | `pit`, `drift` or `deep`: fixes floors, floor size and depths. |
+| `flavor` | `pit` or `deep`: fixes floors, floor size and depths. |
 | `head` | The mine head's tile on the origin land: x, y and its logical depth. |
 | `top_depth` | True depth of the mine's first floor (from the flavor table). |
 | `seed`, `generator` | Formation seed and generator version, fixed when issued. |
@@ -241,7 +244,7 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 | --- | --- | --- |
 | 1. Shared pool | Slot `content` field and content id, `wanted` naming the content, mine records and counter, `mine-status`, park and restore by mine id, launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | Host tests beside `tests/gaia_host/test_expedition_slots.py`: issue, never reuse, park, restore, grow, missing-record refusal, land slots unchanged. Launcher tests. |
 | 2. Mine world | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor, depth 5 to 8 ore factors, origin continent and era rates. | Native probe: floors form from the seed, ore follows the true depth and origin rates, save and reload round trip, a cold start from save. Measured memory and start time of an idle mine world on the pinned BYOND. |
-| 3. Entrances and trips | Pit, drift and deep-shaft digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return. | Two-world native fixture: down and up with gear and a loaded cart, cold wake, death in the mine, reconnect inside, destroyed head, refused spacing and cooldown. |
+| 3. Entrances and trips | Pit and deep-shaft digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return. | Two-world native fixture: down and up with gear and a loaded cart, cold wake, death in the mine, reconnect inside, destroyed head, refused spacing and cooldown. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
 Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
@@ -250,7 +253,7 @@ Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
 
 Recommended answers are in bold; the plan above assumes them.
 
-- The flavors: **pit, drift and deep shaft as in the table**, or different
+- The flavors: **pit mine and deep shaft as in the table**, or different
   floor counts and sizes.
 - Whether pit mines need any era or tool beyond a shovel and timber: **no**.
 - An idle mine: **parked and kept forever**, or archived after some months.
