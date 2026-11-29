@@ -504,6 +504,62 @@ class DistanceCamera(unittest.TestCase):
         self.assertEqual(renderer.invisibility,100)
         m.body.looking=False;m.run();self.assertEqual(renderer.invisibility,0)
 
+    def test_handheld_optic_exit_restores_rival_distance_buttons(self):
+        m = self.ui()
+        scope = '/datum/action/toggle_scope'
+        redraws = []
+
+        class ScopeAction:
+            type = scope
+
+        def button(name, loc, **state):
+            action = ScopeAction()
+            item = m.screen('movable/action_button', name=name, owner=action,
+                            screen_loc=loc, **state)
+            item.UpdateIcon = lambda: redraws.append((name, m.body.looking))
+            action.button = item
+            return item
+
+        focused = button('binoculars', 'EAST:-128,NORTH:0')
+        rival = button('rifle scope', 'WEST:96,NORTH:0')
+        externally_hidden = button('other scope', 'WEST:64,NORTH:0', invisibility=25)
+        no_position = button('unplaced scope', None)
+        m.body.actions = [item.owner for item in (focused, rival, externally_hidden, no_position)]
+        env = dict(
+            client=m.body.client,
+            typed_iter=lambda objects, path: [item for item in objects if item.type.startswith(path)],
+            istype=lambda obj, path: bool(obj and obj.type.startswith(path)),
+        )
+        declaration = '/mob/living/human/proc/focus_distance_action'
+        entry = P.fragment(self.HUMAN, declaration + '(')
+        entry = entry.replace(scope, repr(scope))
+        focus = A.project(entry, declaration, 'focused_button', env)
+        look = P.fragment(self.HUMAN, '/mob/living/human/proc/look_into_distance(')
+        self.assertIn('if (W && W.azoom && using_look())\n\t\t\t\tfocus_distance_action(W.azoom.button)', look)
+        reset_body = look.split('\telse//Resets\n', 1)[1].split('\t\tuser.dizzycheck', 1)[0]
+        reset_body = reset_body[reset_body.index('\t\thandle_ui_visibility()'):]
+        signature = '/mob/living/human/proc/test_distance_reset'
+        reset_source = signature + '()\n' + '\n'.join(line[1:] for line in reset_body.splitlines())
+        env.update(handle_ui_visibility=m.run, actions=m.body.actions)
+        reset = A.project(reset_source, signature, '', env)
+
+        for remove_rival_from_screen in (False, True):
+            m.body.looking = True
+            m.run()
+            focus(focused)
+            focus(focused)
+            self.assertEqual(rival.invisibility, 101)
+            self.assertEqual(focused.screen_loc, 'EAST:-128,NORTH:0')
+            self.assertEqual((no_position.invisibility, externally_hidden.invisibility), (101, 25))
+            self.assertEqual(redraws[-1], ('binoculars', True))
+            if remove_rival_from_screen:
+                m.body.client.screen.remove(rival)
+            m.body.looking = False
+            reset()
+            self.assertEqual((rival.invisibility, rival.scoped_invisible), (0, False))
+            self.assertEqual((no_position.invisibility, externally_hidden.invisibility), (0, 25))
+            self.assertIn(('binoculars', False), redraws)
+
     def camera(self,pan_x=0,pan_y=0,source=CORE,lifecycle=LIFE):
         import math
         from collections import defaultdict
