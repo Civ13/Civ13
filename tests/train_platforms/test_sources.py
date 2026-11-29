@@ -292,7 +292,10 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('train_rail_grade(lead.loc, route[1])', drive)
         self.assertIn('reverse_cars = reverse_consist()', drive)
         self.assertIn('lead = reverse_cars[reverse_cars.len]', drive)
-        self.assertIn('process_rail_forward(route) : process_rail_reverse(route, reverse_cars)', drive)
+        # The step goes through train_offset_rail_step() (train_offset.dm), which records its moves.
+        self.assertIn('train_offset_rail_step(way, route, reverse_cars)', drive)
+        offset = (ROOT / 'code/modules/1713/train_offset.dm').read_text(encoding='utf-8')
+        self.assertIn('process_rail_forward(route) : process_rail_reverse(route, reverse_cars)', offset)
         self.assertIn('var/rise = terrain_step_levels(origin, destination)', TRAINS)
 
     def test_railway_gun_sheet(self):
@@ -968,6 +971,40 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('#include "tests/train_platforms/probe.dm"', generated[run.PREFIX + '.dme'])
         self.assertNotRegex(generated[run.PREFIX + '.dme'], r'(?m)^#include ".*\.dmm"')
 
+
+
+class TrainOffsetSources(unittest.TestCase):
+    OFFSET = (ROOT / 'code/modules/1713/train_offset.dm').read_text(encoding='utf-8')
+    GLIDE = (ROOT / 'code/modules/1713/train_glide.dm').read_text(encoding='utf-8')
+
+    def test_drive_loop_draws_straight_steps_by_pixels(self):
+        drive = TRAINS[TRAINS.index('/obj/structure/trains/locomotive/proc/drive()'):]
+        drive = drive[:drive.index('\n/obj/', 1)]
+        self.assertIn('if (train_offset_ready(way, next_step))', drive)
+        self.assertIn('moved = train_offset_drive_step(way, next_step[2], next_step[3], step_time)', drive)
+        # Bends and switches keep the glide, through the same recorded tile step.
+        self.assertLess(drive.index('train_glide_begin(src, step_time)'), drive.index('moved = !!train_offset_rail_step(way, route, reverse_cars)'))
+        self.assertIn('train_offset_finish(step_time)', drive)
+        self.assertNotIn('sleep(clamp(10 / max(0.5, rail_speed), max_train_speed, 20))', drive)
+        self.assertLess(drive.index('train_glide_rest(src)'), drive.index('train_offset_rest()'))
+
+    def test_moves_recorded_and_offsets_never_saved(self):
+        self.assertIn('if (train_step_moves)\n\t\ttrain_step_moved(AM, from)', self.GLIDE)
+        for key in ('offset_mover', 'train_offset_dir', 'train_offset_args'):
+            self.assertIn('key == "%s"' % key, self.OFFSET)
+        self.assertIn('/datum/vehicle_offset/train', self.OFFSET)
+        self.assertNotIn('spawn(', self.OFFSET)
+        # Only along the rail: a straight run with no wide curve ahead.
+        ready = self.OFFSET[self.OFFSET.index('/obj/structure/trains/locomotive/proc/train_offset_straight('):]
+        self.assertIn('get_step(lead.loc, train_offset_dir) != ahead', ready)
+        self.assertIn('rail_arc_facing(ahead, train_offset_dir) != train_offset_dir', ready)
+        self.assertIn('persistence_save_in_progress', ready)
+
+    def test_probe_covers_offsets(self):
+        probe = (ROOT / 'tests/train_platforms/probe.dm').read_text(encoding='utf-8')
+        for label in ('offset/straight_drawn_by_pixels', 'offset/train_and_rider_together', 'offset/never_backs',
+                      'offset/stops_square', 'offset/bend_rounds', 'offset/bend_never_split', 'offset/bend_stops_square'):
+            self.assertIn(label, probe)
 
 if __name__ == '__main__':
     unittest.main()
