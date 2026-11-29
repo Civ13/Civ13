@@ -25,7 +25,9 @@ should be needed to produce the first usable batch.
 
 Start with barrels, carts, existing freight wagons or ships. Loading a bulk
 tank is an improvement, not a prerequisite. [Offshore oil](../code/modules/1713/offshore_rig.dm)
-adds capacity, not a required step. Record the exact research, recipes,
+adds capacity, not a required step. This draft fixes **Remove Barrel** so
+interrupting collection leaves the output in the refinery. If another player or
+a factory arm replaces the original barrel mid-action, the replacement stays put. Record the exact research, recipes,
 materials and loading controls that a fresh settlement used, then put the
 verified route in the wiki and a practice-room scenario. A source audit alone
 does not establish that a new settlement can do this.
