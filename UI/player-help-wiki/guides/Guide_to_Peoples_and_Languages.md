@@ -14,7 +14,7 @@ When you first arrive on a land you are asked two things:
    - **Among people.** If you start in a settlement, beside a recruitment station or at a bed in town, you are born into that community. The people most common there is the default, and you can pick any other people living there. A nation that has grown a people of its own peoples (see below) has its newcomers born into it.
    - **In the wild.** You can pick any people of that land, or choose **By birthplace** to belong to the people of the climate you arrived in.
    - **Coming back.** A new character who starts close to where your last one died keeps that people, if it lives there.
-2. **Name and looks.** Take a name of your people and looks of your birthplace, or keep the ones from your character setup.
+2. **Name and looks.** Take a name of your people and looks of your birthplace, or keep the ones from your character setup. On the persistent worlds, players with a verified Discord account (**Verify Discord** in the OOC tab) get **Keep my character setup** as the default choice. Other players are not asked: they keep their name and get randomized looks of their birthplace.
 
 Your people gives you your **mother tongue**, your style of name and your starting clothes. Your looks come from your birthplace, never from your people: anyone can look any way. Your people is recorded in your notes under **Origin** together with the land you were born on, and it stays with your character for life. Joining a faction never changes it.
 
