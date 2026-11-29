@@ -1,6 +1,6 @@
 # Animals, Dogs & Mounts
 
-This page covers working animals: taming and commanding dogs, riding horses, and hitching animals to carriages. For breeding livestock and collecting milk, wool, eggs and meat, see [Ranching](Guide_to_Ranching.md).
+This page covers working animals: taming and commanding dogs, riding horses, and hitching animals to carriages. For breeding livestock and collecting milk, wool, eggs and meat, see [Ranching](Guide_to_Ranching.md). For wild animals, see [Wild Animals](Guide_to_Wild_Animals.md).
 
 ## Naming an animal
 

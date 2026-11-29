@@ -1,6 +1,6 @@
 # Trapping
 
-Traps catch food while you are off doing something else. Set a line of them on your way out and check them on the way back. You can build all of them from the first age on.
+Traps catch food while you are off doing something else. Set a line of them on your way out and check them on the way back. You can build all of them from the first age on. For hunting by hand, see [Hunting](Guide_to_Hunting.md).
 
 | Trap | Made from | Research | Where it goes |
 | --- | --- | --- | --- |
