@@ -33,7 +33,7 @@ Every land keeps its own research and its own era, so carry your books with you 
 
 ## Walking to a neighbouring land
 
-Where one land carries on into the next, you can simply walk across. There is no gate or trail post: walk to the very edge of the map on dry land (wading just beside it works too) and the game asks whether you want to travel on.
+Where one land carries on into the next, you can simply walk across. There is no gate or trail post: walk to the very edge of the map on dry land (wading just beside it works too) and keep walking, or pedalling, straight outward to cross. There is no confirmation. Walking along the border does not cross it.
 
 | From | Walk off the | Into |
 | --- | --- | --- |
