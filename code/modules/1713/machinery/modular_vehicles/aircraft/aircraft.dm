@@ -272,6 +272,8 @@ var/global/list/airborne_aircraft = list()
 		airborne_aircraft -= src
 		stall_seconds = 0
 		edge_blocked = FALSE
+		// On the ground an ILS approach is over (aircraft_ils.dm).
+		ils_disconnect()
 		altitude = 0
 		target_altitude = 0
 	update_flight_visuals()
@@ -479,6 +481,11 @@ var/global/list/airborne_aircraft = list()
 		return
 	burn_flight_fuel()
 	note_field_work(driver, "flight")
+	// A coupled ILS approach holds the centreline (aircraft_ils.dm).
+	ils_watch_tick()
+	if (QDELETED(src) || !airborne())
+		flight_watching = FALSE
+		return
 	if (!moving || edge_blocked || currentspeed < stall_gear || !check_engine())
 		stall_seconds++
 		if (stall_seconds == 1)
@@ -596,6 +603,8 @@ var/global/list/airborne_aircraft = list()
 
 /obj/structure/vehicleparts/axis/aircraft/proc/after_aircraft_move()
 	if (airborne())
+		// A coupled ILS approach sets the height for this tile (aircraft_ils.dm).
+		ils_after_move()
 		update_altitude()
 		if (airborne())
 			update_flight_visuals()
