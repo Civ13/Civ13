@@ -283,9 +283,8 @@ var/datum/global_hud/global_hud = new()
 		void_backdrop = null
 	if(vehicle_hud.len)
 		remove_vehicle_hud()
-	if(train_hud.len)
-		remove_train_hud(mymob)
-	train_engine = null
+	// Lets go of the engine whose instrument panel was up (hud_trains.dm).
+	set_train_stand(mymob, null)
 	if(wizard_hud.len)
 		remove_wizard_hud(mymob)
 	return ..()
