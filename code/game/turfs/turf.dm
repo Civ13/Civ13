@@ -355,6 +355,8 @@ var/const/enterloopsanity = 100
 				footstepsound = "grassfootsteps"
 			else if (istype(src, /turf/floor/winter))
 				footstepsound = "snowfootsteps"
+			else if (istype(src, /turf/floor/blue_ice))
+				footstepsound = "icefootsteps"
 			else 	if (istype(src, /turf/floor/beach/water) && src.water_level > 0)
 				if (!istype(src, /turf/floor/beach/water/ice))
 					footstepsound = "waterfootsteps"

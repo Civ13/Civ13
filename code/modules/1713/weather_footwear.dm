@@ -113,7 +113,7 @@
 	return istype(S) && S.waterproof_feet
 
 /proc/footwear_ice_turf(turf/T)
-	if (istype(T, /turf/floor/beach/water/ice))
+	if (istype(T, /turf/floor/beach/water/ice) || istype(T, /turf/floor/blue_ice))
 		return TRUE
 	var/turf/floor/F = T
 	if (istype(F) && F.wet == 3)
