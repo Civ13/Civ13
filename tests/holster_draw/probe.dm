@@ -66,3 +66,44 @@ var/hd_runtime_error = FALSE
 	H.lying = TRUE
 	D.unholster(H)
 	hd_check(D.holstered2 == G2 && G2.loc == D, "a double holster also keeps its gun when the draw fails")
+
+
+	// Go through the same wearer action as H, with the holster attached to a belt.
+	qdel(H)
+	H = new(locate(4, 4, 1))
+	var/obj/item/clothing/pouch_belt/B = new(H)
+	H.equip_to_slot(B, slot_belt)
+	var/obj/item/clothing/accessory/holster/hip/Hip = new(B)
+	B.accessories += Hip
+	Hip.on_attached(B, H)
+	var/obj/item/weapon/pen/sidearm = new(get_turf(H))
+	sidearm.slot_flags |= SLOT_HOLSTER
+	H.put_in_active_hand(sidearm)
+	hd_check(H.try_worn_holster() && Hip.holstered == sidearm && sidearm.loc == Hip, "H stows the active item in a worn belt holster")
+	hd_check(H.try_worn_holster() && H.get_active_hand() == sidearm && !Hip.holstered, "H draws from the worn belt into the empty active hand")
+	sidearm.nodrop = TRUE
+	H.try_worn_holster()
+	hd_check(H.get_active_hand() == sidearm && !Hip.holstered, "H cannot store a no-drop item")
+	sidearm.nodrop = FALSE
+	H.stunned = 3
+	H.try_worn_holster()
+	hd_check(H.get_active_hand() == sidearm && !Hip.holstered, "H is blocked while stunned")
+	H.stunned = 0
+	H.unEquip(B)
+	hd_check(!H.try_worn_holster() && !Hip.holstered && H.get_active_hand() == sidearm, "H ignores an unequipped belt")
+
+	H.drop_from_inventory(sidearm)
+	var/obj/item/clothing/pouch_belt/second_belt = new(H)
+	H.equip_to_slot(second_belt, slot_belt)
+	var/obj/item/clothing/accessory/storage/sheath/katana/saya = new(second_belt)
+	second_belt.accessories += saya
+	saya.on_attached(second_belt, H)
+	var/obj/item/weapon/material/sword/katana/blade = new(get_turf(H))
+	H.put_in_active_hand(blade)
+	usr = H
+	hd_check(H.try_worn_holster() && blade.loc == saya.hold, "H uses a matching worn sheath for the active blade")
+	H.lying = TRUE
+	hd_check(!H.try_worn_holster() && blade.loc == saya.hold, "a failed sheath draw keeps the blade in the sheath")
+	H.lying = FALSE
+	hd_check(H.try_worn_holster() && H.get_active_hand() == blade, "H draws the blade from the worn sheath")
+	usr = null
