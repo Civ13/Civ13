@@ -583,7 +583,9 @@ time (the quietest hours on the Earth host were 1-5 AM Eastern). It is on by
 default only for the live group (`live: true`) that saves and fetches a remote,
 and off for TDM groups, which update between rounds. The host service starts one
 detached run per day at the time (`maintenance --scheduled`), or up to
-`late_minutes` later if the host was off or busy. The run resolves the group
+`late_minutes` later if the host was off or busy. A scheduled run that finds
+the mainland busy (an empty-world handover or a save under way) waits up to an
+hour for it to settle rather than giving up the day. The run resolves the group
 revision once and pins it in `<root>/.maintenance/pin.json`, so every stage and
 handover (and any empty-region update meanwhile) uses that commit once the
 mainland is running it. Maintenance stages and hands over the mainland first.
