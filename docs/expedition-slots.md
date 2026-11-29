@@ -187,7 +187,7 @@ reused; a record that is missing or damaged is refused, never issued again.
 The slot world reads `config/mine.json` (its record and the `placed` stamp)
 instead of `config/expedition_land.json`.
 
-    shard_group.py --config group.json mine-issue --origin gaia --flavor deep --at 30,40,4
+    shard_group.py --config group.json mine-issue --origin gaia --origin-map NOMADS_GAIA --flavor deep --at 30,40,4
     shard_group.py --config group.json mine-give --region far1 --mine mine-1
     shard_group.py --config group.json mine-release --region far1
     shard_group.py --config group.json mine-status
@@ -211,9 +211,9 @@ again; the origin land says when players have emptied it
 chart's coordinator never gives or parks a mine slot, and the launcher's Host
 tab shows what a slot holds (`slot` in each region's status).
 
-Not built yet: the mine world itself (`give_mine` refuses until it is), its
-`mine_empty` report and spill, the entrance store on the origin land and its
-emptied report, the entrances players dig, and the coordinator's own mine
+The mine world itself is built (`tools/procedural_maps/mine.py`,
+`code/modules/persistence/mine_world.dm`). Not built yet: the entrance store
+on the origin land and its emptied report, the entrances players dig, and the coordinator's own mine
 wishes.
 
 ## Not done yet

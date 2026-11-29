@@ -29,9 +29,9 @@ class NomadsCatalogTests(unittest.TestCase):
         admitted = set(re.findall(r'/obj/map_metadata/nomads(?:/[a-z_]+)*', source))
         # Region-only profiles declared outside the Nomads catalog folder.
         regions = {'/obj/map_metadata/nomads/barren', '/obj/map_metadata/nomads/barren/moon', '/obj/map_metadata/nomads/orbit',
-                   '/obj/map_metadata/nomads/expedition'}
+                   '/obj/map_metadata/nomads/expedition', '/obj/map_metadata/nomads/mine'}
         self.assertEqual(set(declarations) | regions, admitted)
-        self.assertEqual(len(admitted), 44)
+        self.assertEqual(len(admitted), 45)
         # The native probe and the --spatial runner pin the same count; keep them in
         # step here so a new profile fails offline instead of in the native lane.
         probe = (ROOT/'tests/nomads_persistence/probe.dm').read_text()
