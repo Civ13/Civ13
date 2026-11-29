@@ -942,9 +942,39 @@ Every crew member eats **one ration for each square** of the voyage, and any foo
 
 On the way the sea may take a hand, at most once of each kind a voyage:
 
-- **A storm** costs her a minute or two, or washes something loose on deck overboard. Stow what you want to keep.
+- **A hazard**, which depends on the waters she sails (below). A squall, a cyclone or ice gives you 30 seconds to choose at the tiller: detour, or press on and take the risk. Without orders she detours.
 - **A sighting**: the lookout spots water off her course, and it goes on your chart.
 - **Short rations**: past halfway on too little food, the crew are warned, so you can still turn back.
+
+### The waters off each edge
+
+Every voyage sails the waters that lie out over the edge she leaves by, so sailing north from a land is a different voyage from sailing south. When you plot a course, the chart station tells you what waters lie that way and what to expect.
+
+- **The sea**: off Africa's south edge lies the Southern Ocean, off Asia's east edge the Pacific, off Europe's south edge the Mediterranean, and so on. Where an edge meets another land she sails coastal waters. Gaia and Greenland lie in the Atlantic on every side.
+- **The climate**: courses toward the top or bottom of the chart run through icy water, courses across its middle through tropical water. The Arctic and the Southern Ocean are always icy.
+
+| Waters | What to expect |
+| --- | --- |
+| Icy | The cold makes everyone eat half as much again, so pack more food. Ships under sail go slower. Watch for ice, fog banks and squalls. |
+| Temperate | Squalls and fog banks. |
+| Tropical | Squalls, a cyclone or a flat calm. |
+| Southern Ocean | Icy and rough: hazards are twice as likely, but the westerlies carry a ship under sail faster. |
+| Arctic Ocean | Icy, calmer, with little to sight. |
+| Atlantic | Hazards a little more likely. Its cyclones are hurricanes. |
+| Pacific | More to sight. Its cyclones are typhoons. |
+| Indian Ocean | The monsoon carries a ship under sail faster. |
+| Mediterranean | Kind weather, no cyclones or ice, and more to sight. |
+| Coastal waters | Kinder weather, and a coast in sight most of the way. |
+
+The hazards:
+
+- **Squall**: detour for a minute or so, or press on and maybe lose one loose thing on deck.
+- **Cyclone**: a detour twice as long, or press on and risk losing two loose things.
+- **Ice**: detour, or force a way through and risk being stuck in the ice for two minutes or so. Ice never takes cargo.
+- **Fog bank**: she slows, and the lookout sees nothing more that voyage.
+- **Calm**: a ship under sail lies becalmed for a minute or so. Engines carry her through.
+
+Wind only matters under sail: a ship driven by her engines keeps her own pace in any waters.
 
 While she is at sea she lies at anchor off the coast and nobody steers. The tiller tells you how long is left. **Turn back** cancels the voyage when the option is available. If the ship is already committed to landfall, wait aboard: "not yet in sight" means the destination is still getting ready, not that you need to choose again. If the coast never becomes ready, the ship turns back after up to 30 minutes of waiting. When she arrives, she and her crew appear anchored off the new land's coast.
 
