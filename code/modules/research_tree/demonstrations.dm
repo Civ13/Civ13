@@ -14,6 +14,9 @@
 //   version. It is unreliable, can fail during a demonstration, and falls
 //   apart after a while.
 // Bench study is still needed; the demonstration replaces only the prototype.
+// - Some demonstrations are trials with an end (docs/1903-to-1943-industrial-bridge.md):
+//   a plane must also land intact, a convoy must cover its distance. The
+//   recorder rides along, since they must stay within DEMO_RANGE.
 // ============================================================
 
 #define DEMO_TEXT 1
@@ -30,6 +33,14 @@
 #define EXPERIMENTAL_LIFETIME 12000
 // Chance per check that an experimental machine fails during a demonstration.
 #define EXPERIMENTAL_MISHAP_CHANCE 4
+// A trial with an end (landing, distance) gets this many more checks to reach it.
+#define DEMO_TRIAL_EXTRA_STEPS 60
+// Tiles a supply convoy must cover for Mechanized Warfare.
+#define DEMO_CONVOY_TILES 100
+// What a trial's end check says.
+#define DEMO_TRIAL_WAIT 0
+#define DEMO_TRIAL_DONE 1
+#define DEMO_TRIAL_FAILED 2
 
 // node id => list(what to do, seconds to watch, types the experimental kit
 // allows, every type the demonstration needs built). A needed type must come
@@ -40,6 +51,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return list(
 	"steam_power" = list("Keep a steam engine running for a minute", 60, list(/obj/structure/engine/external/steam), list(/obj/structure/engine/external/steam)),
 	"electricity" = list("Keep an electric lamp lit from an engine or generator for a minute", 60, list(/obj/structure/lamp/lamp_small, /obj/structure/lamp/lamppost_small), list(/obj/structure/lamp/lamp_small, /obj/structure/engine/external/steam)),
+	"powered_flight" = list("Keep a fueled light plane in the air for a minute, then land it intact; ride in it to record", 60, list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose), list(/obj/structure/vehicleparts/axis/aircraft/airframe, /obj/structure/vehicleparts/frame/car/aircraft/section, /obj/structure/bed/chair/drivers/aircraft/loose, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/vehicleparts/movement)),
+	"mechanized_war" = list("Drive a fueled motor vehicle carrying a loaded crate [DEMO_CONVOY_TILES] tiles; ride in it to record", 30, list(), list(/obj/structure/vehicleparts/axis/car, /obj/structure/vehicleparts/frame, /obj/structure/vehicleparts/movement, /obj/structure/bed/chair/drivers/car, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, /obj/structure/closet/crate)),
 	"nuclear_power" = list("Keep a reactor producing power, below overheating, for three minutes", 180, list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor), list(/obj/structure/civ_generator/nuclear, /obj/structure/reactor_fuel_processor)),
 	"digital_computing" = list("Keep a computerized fabricator running for a minute", 60, list(/obj/structure/factory_fabricator/computerized), list(/obj/structure/factory_fabricator/computerized)),
 	"digital_networks" = list("Keep a mobile phone call connected through a cell tower for a minute", 60, list(), list(/obj/item/weapon/telephone/mobile, /obj/structure/cell_tower)))
@@ -75,6 +88,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	var/list/kit = D[DEMO_KIT]
 	if (!kit.len)
 		return null
+	if (node_id == "powered_flight")
+		return "light plane (airframe controls, airframe sections and a pilot's seat)"
 	var/atom/first = kit[1]
 	return "[initial(first.name)]"
 
@@ -136,7 +151,93 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		if ("digital_networks")
 			var/obj/item/weapon/telephone/mobile/P = A
 			return istype(P) && P.connected && P.wireless
+		if ("powered_flight")
+			var/obj/structure/vehicleparts/axis/aircraft/plane = A
+			return istype(plane) && plane.airborne() && demonstration_engine_fueled(plane)
+		if ("mechanized_war")
+			var/obj/structure/vehicleparts/axis/V = A
+			return demonstration_motor_vehicle(V) && demonstration_engine_fueled(V) && demonstration_loaded_crate(V)
 	return FALSE
+
+// The vehicle's engine is a running internal combustion engine with fuel in its tank.
+/proc/demonstration_engine_fueled(obj/structure/vehicleparts/axis/V)
+	if (!istype(V) || QDELETED(V))
+		return FALSE
+	var/obj/structure/engine/internal/E = V.engine
+	return istype(E) && E.on && E.fueltank && E.fueltank.reagents && E.fueltank.reagents.total_volume > 0
+
+// A land vehicle with an engine: not a plane, boat or ship.
+/proc/demonstration_motor_vehicle(obj/structure/vehicleparts/axis/V)
+	if (!istype(V) || QDELETED(V) || istype(V, /obj/structure/vehicleparts/axis/aircraft) || istype(V, /obj/structure/vehicleparts/axis/ship) || istype(V, /obj/structure/vehicleparts/axis/boat))
+		return FALSE
+	return istype(V.engine, /obj/structure/engine/internal)
+
+// A crate with something in it rides on V.
+/proc/demonstration_loaded_crate(obj/structure/vehicleparts/axis/V)
+	if (!istype(V))
+		return FALSE
+	for (var/obj/structure/closet/crate/C in V.transporting)
+		if (!QDELETED(C) && C.contents.len)
+			return TRUE
+	return FALSE
+
+// Vehicles with a frame within DEMO_RANGE of H.
+/proc/demonstration_nearby_vehicles(mob/living/human/H)
+	var/list/found = list()
+	for (var/obj/structure/vehicleparts/frame/F in range(DEMO_RANGE, get_turf(H)))
+		if (F.axis && !QDELETED(F.axis))
+			found |= F.axis
+	return found
+
+// ---------- Trials with an end ----------
+
+// The recorder of a vehicle trial rides in the vehicle, so moving with it
+// must not end the notes (do_reading stops on any move).
+/proc/demonstration_rides_along(node_id)
+	return node_id == "powered_flight" || node_id == "mechanized_war"
+
+/proc/demonstration_ride_wait(mob/living/human/H)
+	if (!istype(H) || H.too_dark_to_read())
+		return FALSE
+	return do_after(H, DEMO_STEP, null, TRUE, FALSE, INCAPACITATION_DEFAULT, TRUE)
+
+// Called each check while a demonstration is recorded: notes progress.
+/proc/demonstration_trial_step(node_id, atom/machine, list/trial)
+	if (node_id != "mechanized_war" || !islist(trial))
+		return
+	var/turf/T = get_turf(machine)
+	var/turf/last = trial["at"]
+	if (T && istype(last) && T.z == last.z)
+		trial["tiles"] = (trial["tiles"] || 0) + get_dist(T, last)
+	trial["at"] = T
+
+// Once the watching time is up: has the trial ended well, badly, or not yet?
+/proc/demonstration_trial_result(node_id, atom/machine, list/trial)
+	switch (node_id)
+		if ("powered_flight")
+			var/obj/structure/vehicleparts/axis/aircraft/plane = machine
+			if (!istype(plane) || QDELETED(plane))
+				return DEMO_TRIAL_FAILED
+			if (plane.airborne())
+				return DEMO_TRIAL_WAIT
+			// crash_land() breaks the wheels; a landing leaves them whole.
+			for (var/obj/structure/vehicleparts/movement/W in plane.wheels)
+				if (W.broken)
+					return DEMO_TRIAL_FAILED
+			return DEMO_TRIAL_DONE
+		if ("mechanized_war")
+			return (trial && trial["tiles"] >= DEMO_CONVOY_TILES) ? DEMO_TRIAL_DONE : DEMO_TRIAL_WAIT
+	return DEMO_TRIAL_DONE
+
+// While a trial runs past its watching time: is it still going? A plane may
+// be coming in to land; a convoy must keep its engine, fuel and cargo.
+/proc/demonstration_trial_going(node_id, atom/machine)
+	if (!machine || QDELETED(machine))
+		return FALSE
+	if (node_id == "powered_flight")
+		var/obj/structure/vehicleparts/axis/aircraft/plane = machine
+		return istype(plane) && (!plane.airborne() || demonstration_engine_fueled(plane))
+	return demonstration_machine_running(node_id, machine)
 
 // A machine near H that is demonstrating node_id right now, or null.
 /proc/find_demonstration_machine(mob/living/human/H, node_id)
@@ -154,6 +255,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			candidates = typesof_in_range(H, /obj/structure/factory_fabricator/computerized)
 		if ("digital_networks")
 			candidates = demonstration_nearby_phones(H)
+		if ("powered_flight", "mechanized_war")
+			candidates = demonstration_nearby_vehicles(H)
 	for (var/atom/A in candidates)
 		if (demonstration_machine_running(node_id, A))
 			return A
@@ -251,6 +354,56 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	if (experimental_node)
 		schedule_experimental_decay()
 
+// ---------- Experimental planes ----------
+// The experimental airframe controls, sections and pilot's seat assemble into
+// one plane, which is experimental as a whole: assembling hands the parts'
+// time left to the controls, and when that runs out the plane comes down if it
+// is flying and its airframe falls apart. The engine, tank and wheels were
+// never experimental and are left loose.
+
+// Called by the aircraft's assemble() once the plane is whole.
+/obj/structure/vehicleparts/axis/aircraft/proc/absorb_experimental_parts()
+	var/node = experimental_node
+	var/expires = experimental_expires
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		for (var/obj/structure/O in get_turf(F))
+			if (O == src || !O.experimental_node)
+				continue
+			if (!node || O.experimental_expires < expires)
+				node = O.experimental_node
+				expires = O.experimental_expires
+			O.experimental_node = null
+			O.experimental_expires = 0
+			if (!istype(O, /obj/structure/vehicleparts/frame))
+				O.name = initial(O.name)
+			O.desc = initial(O.desc)
+	if (!node)
+		return FALSE
+	if (!experimental_node)
+		make_experimental(node)
+	if (expires < experimental_expires)
+		experimental_expires = expires
+		schedule_experimental_decay()
+	return TRUE
+
+/obj/structure/vehicleparts/axis/aircraft/experimental_fall_apart(how)
+	if (airborne())
+		visible_message(SPAN_WARNING("\The [src]'s experimental airframe shakes itself loose in the air."))
+		crash_land("a crash landing")
+		if (QDELETED(src))
+			return
+	var/list/airframe = list()
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		airframe += F
+		for (var/obj/structure/bed/chair/drivers/aircraft/seat in get_turf(F))
+			airframe += seat
+	visible_message(SPAN_WARNING("\The [src] [how]."))
+	if (components.len)
+		take_apart()
+	for (var/obj/O in airframe)
+		qdel(O)
+	qdel(src)
+
 // One check during a demonstration: an experimental machine may fail. Returns
 // TRUE when it did, which ends the demonstration.
 /proc/demonstration_mishap(atom/machine, node_id)
@@ -272,6 +425,12 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			R.visible_message(SPAN_WARNING("\The [R] lurches hot. Its heat is climbing fast."))
 		if ("digital_computing")
 			O.experimental_fall_apart("sparks, smokes and dies")
+		if ("powered_flight")
+			var/obj/structure/vehicleparts/axis/aircraft/plane = O
+			if (!istype(plane) || !plane.airborne())
+				return FALSE
+			plane.visible_message(SPAN_WARNING("\The [plane]'s experimental engine coughs and dies."))
+			plane.crash_land("a crash landing")
 		else
 			return FALSE
 	return TRUE
@@ -359,13 +518,41 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	var/list/D = capstone_demonstrations[node_id]
 	var/steps = max(1, round(D[DEMO_SECONDS] * 10 / DEMO_STEP))
 	visible_message(SPAN_NOTICE("[src] starts watching \the [machine] and taking notes."), SPAN_NOTICE("You start recording the demonstration of <b>[N.name]</b>. Stay within [DEMO_RANGE] tiles and keep it running for [D[DEMO_SECONDS]] seconds."))
+	var/list/trial = list()
+	demonstration_trial_step(node_id, machine, trial)
 	for (var/i = 1 to steps)
-		if (!do_reading(src, DEMO_STEP, src))
+		if (!(demonstration_rides_along(node_id) ? demonstration_ride_wait(src) : do_reading(src, DEMO_STEP, src)))
 			to_chat(src, SPAN_WARNING("You stop recording. The notes are no use unfinished."))
 			return FALSE
-		if (get_dist(src, machine) > DEMO_RANGE || !demonstration_machine_running(node_id, machine) || !(carrier in list(l_hand, r_hand)))
+		// Vehicle parts sit inside their frames: measure between turfs.
+		if (get_dist(get_turf(src), get_turf(machine)) > DEMO_RANGE || !demonstration_machine_running(node_id, machine) || !(carrier in list(l_hand, r_hand)))
 			to_chat(src, SPAN_WARNING("The demonstration stopped before you could finish your notes."))
 			return FALSE
+		demonstration_trial_step(node_id, machine, trial)
+		if (demonstration_mishap(machine, node_id))
+			to_chat(src, SPAN_WARNING("The experiment failed. You'll have to try again."))
+			return FALSE
+	// A trial with an end keeps going until it is reached: the landing, the distance.
+	var/extra = 0
+	while (TRUE)
+		var/result = demonstration_trial_result(node_id, machine, trial)
+		if (result == DEMO_TRIAL_DONE)
+			break
+		if (result == DEMO_TRIAL_FAILED)
+			to_chat(src, SPAN_WARNING("The trial failed. You'll have to try again."))
+			return FALSE
+		if (++extra == 1)
+			to_chat(src, SPAN_NOTICE(node_id == "powered_flight" ? "That is a minute in the air. Now land it intact." : "Keep going: the trial is [DEMO_CONVOY_TILES] tiles with the cargo aboard."))
+		if (extra > DEMO_TRIAL_EXTRA_STEPS)
+			to_chat(src, SPAN_WARNING("The trial ran out of time before it finished."))
+			return FALSE
+		if (!(demonstration_rides_along(node_id) ? demonstration_ride_wait(src) : do_reading(src, DEMO_STEP, src)))
+			to_chat(src, SPAN_WARNING("You stop recording. The notes are no use unfinished."))
+			return FALSE
+		if (get_dist(get_turf(src), get_turf(machine)) > DEMO_RANGE || !demonstration_trial_going(node_id, machine) || !(carrier in list(l_hand, r_hand)))
+			to_chat(src, SPAN_WARNING("The demonstration stopped before you could finish your notes."))
+			return FALSE
+		demonstration_trial_step(node_id, machine, trial)
 		if (demonstration_mishap(machine, node_id))
 			to_chat(src, SPAN_WARNING("The experiment failed. You'll have to try again."))
 			return FALSE
@@ -429,3 +616,8 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 #undef DEMO_NEEDS
 #undef EXPERIMENTAL_LIFETIME
 #undef EXPERIMENTAL_MISHAP_CHANCE
+#undef DEMO_TRIAL_EXTRA_STEPS
+#undef DEMO_CONVOY_TILES
+#undef DEMO_TRIAL_WAIT
+#undef DEMO_TRIAL_DONE
+#undef DEMO_TRIAL_FAILED

@@ -54,6 +54,8 @@ var/voice_runtime_error = FALSE
 		voice_sight_checks()
 		voice_ids_checks()
 		voice_limiter_checks()
+		voice_roster_cadence_checks()
+		voice_empty_delivery_checks()
 	catch(var/exception/e)
 		voice_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = voice_failures, "runtime_error" = voice_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -156,3 +158,41 @@ var/voice_runtime_error = FALSE
 	V.poll_next[key] = world.time - 1
 	voice_check(V.handle_topic(input, "1.2.3.4:5003") != "", "after the interval it answers again")
 	voice_check(held_keybinding_catalog()["voice_talk"][2] == "voice-talk" && held_keybinding_catalog()["voice_team"][2] == "voice-team", "talk and team radio are rebindable held keys")
+
+/proc/voice_roster_cadence_checks()
+	var/datum/voice_chat/V = new
+	var/roster = "stable roster"
+	voice_check(V.roster_due(roster, 1000), "initial roster sends without waiting")
+	V.last_roster = roster
+	V.last_roster_at = 1000
+	voice_check(!V.roster_due(roster, 1199), "stable roster is coalesced between heartbeats")
+	voice_check(V.roster_due(roster, 1200), "stable roster refreshes at twenty seconds")
+	// A receiver that misses the first scheduled refresh can still get the
+	// following one within CivilizationBot's proposed 45-second lease.
+	V.last_roster_at = 1200
+	voice_check(V.roster_due(roster, 1400), "next refresh is due before the forty-five-second lease expires")
+	voice_check(V.roster_due("different roster", 1201), "membership changes bypass heartbeat suppression")
+	voice_check(V.roster_due(roster, 1199), "clock rewind triggers a fresh roster")
+	V.last_roster = null
+	voice_check(V.roster_due(roster, 1201), "failed delivery can retry before the heartbeat")
+
+/proc/voice_empty_delivery_checks()
+	var/datum/voice_chat/V = new
+	var/datum/http_response/ok = new
+	ok.status_code = 200
+	ok.body = json_encode(list("ids" = list()))
+	V.sent_empty = TRUE
+	V.last_roster_at = 1000
+	voice_check(!V.accept_roster_reply(ok, 1700), "first accepted empty roster starts the cleanup window")
+	V.last_roster_at = 1900
+	voice_check(!V.accept_roster_reply(ok, 2400), "a delayed acknowledgment cannot substitute for a later send")
+	V.last_roster = "empty"
+	V.last_roster_at = 2450
+	voice_check(!V.accept_roster_reply(null, 2500) && V.roster_due("empty", 2500), "a failed terminal delivery stays due for retry")
+	V.last_roster_at = 2500
+	voice_check(V.accept_roster_reply(ok, 2550), "only a later acknowledged empty delivery completes cleanup")
+	V.sent_empty = FALSE
+	voice_check(!V.accept_roster_reply(ok, 2551), "a renewed session cannot retire from an old empty reply")
+	V.sent_empty = TRUE
+	V.last_roster_at = 50
+	voice_check(!V.accept_roster_reply(ok, 60), "clock rewind starts a fresh acknowledgment window")

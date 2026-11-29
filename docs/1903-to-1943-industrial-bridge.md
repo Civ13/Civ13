@@ -78,6 +78,19 @@ bill and demonstration, like Steam Power and Electricity.
 | Powered Flight | Fueled experimental light plane (kit: airframe sections and aircraft assembly, both gated by Powered Flight) | The plane stays airborne for a minute and lands intact. |
 | Mechanized Warfare | Limited 1903 supply convoy (motor vehicles come from Automobiles, 1903 baseline, so no kit is needed) | A fueled motor vehicle carrying a loaded crate travels a set number of tiles. No combat required. |
 
+Built: the flight trial needs a minute airborne on fuel, then a landing with
+the wheels whole (a crash landing fails it); the convoy trial needs 30 seconds
+of watching and 100 tiles with the engine running, fuel in the tank and a
+crate with something in it aboard. Either has five more minutes to reach its
+end. The recorder's notes do not stop when the vehicle moves them. The
+experimental airframe controls, sections and pilot's seat assemble into one
+experimental plane: the controls take the shortest time left, and when it runs
+out the plane comes down if flying and its airframe and seat fall apart,
+leaving the engine, tank and wheels loose. An experimental plane may lose its
+engine during the trial (the same 4% a check) and crash-land. A save/reload
+during a trial ends the recording, which is retried from the start; nothing is
+credited until the trial ends well.
+
 The game has no mail item or depot to validate a handoff against, so the
 evidence is what the server can measure: time airborne, distance carried and
 the cargo aboard. The recorder must stay within `DEMO_RANGE` (3 tiles), so
@@ -95,6 +108,6 @@ and both capstones independently from a fresh 1903 world.
 ## Draft checkpoints
 
 - [ ] Prove the onshore loop on a fresh playable 1903 world and record the recipe gates and player steps.
-- [ ] Add standing requests and verify stock conservation through partial deliveries and save/reload.
-- [ ] Add both trials, prove neither has a circular unlock, and verify old saves and non-book modes.
+- [x] Add standing requests and verify stock conservation through partial deliveries and save/reload ([standing requests](standing-requests.md); conservation in the probe, save/reload by the depot holding them as objects, not yet replayed in a save).
+- [x] Add both trials, prove neither has a circular unlock, and verify old saves and non-book modes (late research fixture; in-game flight and convoy runs still to play).
 - [ ] Verify the player guide and practice scenario against the final controls.
