@@ -327,6 +327,8 @@
 				// A fed predator lets other animals graze in peace.
 				if (!predator_will_hunt_prey(L)) continue
 
+			// Recently gave up chasing it.
+			if (chase_cooling_down(L)) continue
 			// Not seen behind a ridge (los_terrain.dm).
 			if (los_terrain_ray_blocked(src, L)) continue
 			// Out of reach up a tree (tree_climbing.dm).
@@ -613,6 +615,9 @@
 	if (!(target_mob in view(aggro_vision_range, src)))
 		LostTarget()
 		return FALSE
+	// A long chase that never lands a bite ends; the animal wanders off.
+	if (chase_note_progress())
+		return FALSE
 	if (get_dist(src, target_mob) <= 1)
 		// Turf adjacency alone is insufficient after an interrupted owned pulse.
 		if (npc_subtile_pursuit_enabled && npc_subtile_pursuit_unsettled())
@@ -628,6 +633,7 @@
 				return TRUE
 			next_melee_attack = world.time + melee_attack_cooldown()
 		AttackingTarget()
+		chase_reset()
 		return TRUE
 	else
 		MoveToTarget()
@@ -736,6 +742,10 @@
 		if (SA.faction == faction)
 			return FALSE
 	provoked_by = attacker
+	// Being hurt starts a fresh chase, even of a target it gave up on.
+	if (chase_given_up_on == attacker)
+		chase_forgive()
+	chase_target = null
 	end_food_distraction()
 	stop_feeding()
 	if (!target_mob || target_mob.stat == DEAD || get_dist(src, target_mob) > 1)
@@ -920,10 +930,55 @@
 		B.amount = bones
 	qdel(C)
 
+// Chase give-up: animals (not human NPCs) count the tiles they move after one
+// target and give up once chase_give_up_tiles pass without a bite. They then
+// leave that target alone for chase_give_up_cooldown unless it hurts them.
+// Commanded animals chase whoever their owner sets them on.
+/mob/living/simple_animal/proc/chase_applies()
+	return chase_give_up_tiles > 0 && uses_paced_bites() && !client && !istype(src, /mob/living/simple_animal/hostile/commanded)
+
+/mob/living/simple_animal/proc/chase_reset()
+	chase_target = target_mob
+	chase_last_turf = get_turf(src)
+	chase_tiles = 0
+
+// Adds the tiles moved since the last check. Returns TRUE when it gave up.
+/mob/living/simple_animal/proc/chase_note_progress()
+	if (!chase_applies() || !target_mob)
+		return FALSE
+	var/turf/T = get_turf(src)
+	if (chase_target != target_mob || !chase_last_turf || !T || chase_last_turf.z != T.z)
+		chase_reset()
+		return FALSE
+	chase_tiles += get_dist(chase_last_turf, T)
+	chase_last_turf = T
+	if (chase_tiles < chase_give_up_tiles || get_dist(src, target_mob) <= 1)
+		return FALSE
+	chase_give_up()
+	return TRUE
+
+/mob/living/simple_animal/proc/chase_give_up()
+	chase_given_up_on = target_mob
+	chase_given_up_until = world.time + chase_give_up_cooldown
+	chase_target = null
+	chase_last_turf = null
+	chase_tiles = 0
+	custom_emote(1, "gives up the chase.")
+	LoseTarget()
+
+// TRUE while this animal is leaving a target it recently gave up on alone.
+/mob/living/simple_animal/proc/chase_cooling_down(atom/A)
+	return A && A == chase_given_up_on && world.time < chase_given_up_until && chase_applies()
+
+/mob/living/simple_animal/proc/chase_forgive()
+	chase_given_up_on = null
+	chase_given_up_until = 0
+
 /mob/living/simple_animal/proc/LoseTarget()
 	if (npc_subtile_pursuit_enabled)
 		npc_subtile_stop_pursuit()
 	provoked_by = null
+	chase_target = null
 	stance = HOSTILE_STANCE_IDLE
 	npc_set_combat_target(null)
 	walk(src, FALSE)
