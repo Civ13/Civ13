@@ -166,7 +166,7 @@ On persistent worlds such as Gaia, death doesn't send you straight back to the l
 
 Your spirit is freed once your body is gone: when it rots away, is destroyed or loses its head. You are also freed if someone brings you back. Otherwise press **Respawn** and choose **Move on**, which takes 5 minutes.
 
-Once you have moved on, or your body is gone, you are sent back to the [gateway](../regions/Regions.md#the-way-in) on your own, from any land. It sends you on to where your next character starts: the start land, or the land where you have a bed. If your body is destroyed later while you wait beside it, you are sent back then. **Respawn** takes you to the gateway too.
+Once you have moved on, or your body is gone, you are sent back to the [gateway](../regions/Regions.md#the-way-in) on your own, from any land. You wait in the cartographer's room until you go through its door, which takes you to where your next character starts: the start land, or the land where you have a bed. If your body is destroyed later while you wait beside it, you are sent back then. **Respawn** takes you to the gateway too.
 
 While your spirit is still there, anyone can right-click your body and choose **Pray for Them**. They kneel for 30 seconds, and the gods may answer by bringing you back, with just enough strength to live. Nobody can be brought back without a head.
 
