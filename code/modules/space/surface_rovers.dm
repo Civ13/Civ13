@@ -337,6 +337,7 @@
 
 /obj/structure/car_workshop/rover_bay
 	name = "rover assembly bay"
+	icon_state = "rover_bay"
 	desc = "A rover assembly press. Feed steel, glass, cloth, cable and four unattached wheels. It builds a rover in the clear square northeast of the press, with a charged battery."
 
 /obj/structure/car_workshop/rover_bay/models()
