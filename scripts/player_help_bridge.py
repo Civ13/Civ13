@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'f8e767176aedf1a3712d7a69d4d2276f7fc582e6'
+WIKI_REVIEWED_REVISION = 'b4fd7c81b9471dfc176b995110242d1442b16377'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('8e75f80b9be4f692c33889ff538e1bc715851b0e595242e0ec53d6187a36432e', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -148,7 +148,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Resource_Extraction.md': ('0350771428c1df443695640488bfd518ef091f2359653022d004b12b33be3cd3', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('ffe8fbe1c1f66e77dcbbb93abc6f8421bc0398041b0d361a22aabb42ee19f71e', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher'),
     'guides/Guide_to_Tanks.md': ('57958bb76726596c346c641c197eb7812e51fd64b84c4db66fd2646b35d7491a', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('2deb4621f2ced2e94797a89df63f4243be03ddb1e6effb60ab992989ff827366', 'train trains railway track locomotive station switcher rails wagon'),
+    'guides/Guide_to_Trains.md': ('63aac4a7b7204c0eb2b143d576aa952a87c8835ea6993d9780f01374d097fcbc', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('bbcf9ab05840e211a267a326cb47621ff81555a4d3a36c96c4e002624895029b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
@@ -217,7 +217,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Rockets.md': ('31480a9b918dda23c184e4fd4b8cadc79735036680325f8fd200cb5f35ae9deb', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('a9db37d2271c7bb2c6721c3fa7f1885c772e932454ba18de50bfe03307a5db27', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('cb69900d9bdc5cb81f6c47ab82fbf9320c7c86f89a0bc08441a67e4fb02bd4fc', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
-    'guides/Guide_to_Travel.md': ('4a209fd4317571fbacbbd0118bb44c25d2c965bea24ae99a93c148cd1556b671', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
+    'guides/Guide_to_Travel.md': ('585606db408f1191e6a29588fe536d60e1d6af25f49d7fb577b77e393d19efff', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('417a712be4aa2c41f5cf78f776ba2b00ea33b5ffbb11ab43a331311c45d44e70', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
     'guides/Guide_to_Crafting.md': ('c24ee29a26c7b08c042a11342685f3da90404241f5d91b288a5699230dcae447', 'crafting craft recipes workbench materials items make build vehicle designer'),
