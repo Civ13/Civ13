@@ -1,4 +1,4 @@
-"""Exercise the roller-bed collapse drag with projected DM and fake engine effects."""
+"""Exercise roller-bed collapse with projected DM and fake engine effects."""
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -10,7 +10,7 @@ from source_adapter import extract, project, read
 
 
 class RollerBedCollapseTests(unittest.TestCase):
-    def drag_bed(self, *, distance=1, open_reach=True, occupied=False):
+    def attempt_collapse(self, *, distance=1, open_reach=True, occupied=False, tool=None):
         events = []
         actor = SimpleNamespace(
             Adjacent=lambda other: other is actor,
@@ -20,35 +20,59 @@ class RollerBedCollapseTests(unittest.TestCase):
         floor = object()
         bed = SimpleNamespace(loc=floor, Adjacent=lambda other: distance <= 1 and open_reach)
         env = {
-            'usr': actor, 'Adjacent': bed.Adjacent, 'deferred': lambda delay: True,
+            'usr': actor, 'Adjacent': bed.Adjacent,
+            'deferred': lambda delay: events.append(('deferred', delay)) or True,
             'buckled_mob': occupied, 'ishuman': lambda obj: obj is actor,
             'in_range': lambda obj, user: distance <= 1,
-            'visible_message': lambda message: None, 'get_turf': lambda obj: obj.loc,
+            'visible_message': lambda message: events.append(('announced',)),
+            'get_turf': lambda obj: obj.loc,
             'create_roller': lambda loc: events.append(('folded', loc)),
             'qdel': lambda obj: events.append(('deleted', obj)),
+            'user_unbuckle_mob': lambda user: events.append(('unbuckled', user)),
+            'istype': lambda item, type_name: item == type_name,
         }
-        shared = read('code/_onclick/drag_drop.dm')
-        parent = project(shared, '/atom/MouseDrop', 'src, over', env)
-        env['parent_drop'] = lambda: parent(bed, actor)
+        source = read('code/game/objects/structures/stool_bed_chair_nest/bed.dm')
+        source = source.replace('new/obj/item/roller(get_turf(src))', 'create_roller(get_turf(src))')
+        collapse = project(source, '/obj/structure/bed/roller/proc/collapse', 'src, user', env)
+        env['collapse'] = lambda user: collapse(bed, user)
 
-        declaration = '/obj/structure/bed/roller/MouseDrop'
-        body = extract(read('code/game/objects/structures/stool_bed_chair_nest/bed.dm'), declaration)
-        body = body.replace('..()', 'parent_drop()')
-        body = body.replace('new/obj/item/roller(get_turf(src))', 'create_roller(get_turf(src))')
-        drag = project(declaration + '()\n' + body, declaration, 'src, over_object', env)
-        drag(bed, actor)
-        return events, floor, bed
+        if tool is None:
+            shared = read('code/_onclick/drag_drop.dm')
+            parent = project(shared, '/atom/MouseDrop', 'src, over', {**env, 'deferred': lambda delay: True})
+            env['parent_call'] = lambda: parent(bed, actor)
+            declaration = '/obj/structure/bed/roller/MouseDrop'
+            args, inputs = 'src, over_object', (bed, actor)
+        else:
+            env['parent_call'] = lambda: events.append(('parent_attack',))
+            declaration = '/obj/structure/bed/roller/attackby'
+            args, inputs = 'src, W, user', (bed, tool, actor)
+        body = extract(source, declaration).replace('..()', 'parent_call()')
+        for type_name in ('/obj/item/weapon/wrench', '/obj/item/stack',
+                          '/obj/item/weapon/wirecutters', '/obj/item/roller_holder'):
+            body = body.replace(type_name, repr(type_name))
+        interact = project(declaration + '()\n' + body, declaration, args, env)
+        return interact(*inputs), events, floor, bed, actor
 
     def test_window_blocks_collapse(self):
-        events, _, _ = self.drag_bed(open_reach=False)
+        _, events, *_ = self.attempt_collapse(open_reach=False)
         self.assertEqual(events, [])
 
-    def test_reachable_empty_bed_can_collapse(self):
-        events, floor, bed = self.drag_bed()
-        self.assertEqual(events, [('folded', floor), ('deleted', bed)])
+    def test_drag_and_rack_each_fold_an_empty_bed_once(self):
+        for tool in (None, '/obj/item/roller_holder'):
+            with self.subTest(tool=tool):
+                result, events, floor, bed, _ = self.attempt_collapse(tool=tool)
+                self.assertIsNone(result)
+                self.assertEqual(events, [('announced',), ('folded', floor),
+                                          ('deferred', 0), ('deleted', bed)])
 
     def test_distant_or_occupied_bed_does_not_collapse(self):
         for settings in ({'distance': 2}, {'occupied': True}):
             with self.subTest(settings=settings):
-                events, _, _ = self.drag_bed(**settings)
+                result, events, *_ = self.attempt_collapse(**settings)
+                self.assertIs(result, False if settings.get('occupied') else None)
                 self.assertEqual(events, [])
+
+    def test_rack_on_occupied_bed_only_unbuckles(self):
+        result, events, _, _, actor = self.attempt_collapse(tool='/obj/item/roller_holder', occupied=True)
+        self.assertIsNone(result)
+        self.assertEqual(events, [('unbuckled', actor)])
