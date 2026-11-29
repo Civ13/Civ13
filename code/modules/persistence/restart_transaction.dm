@@ -446,8 +446,9 @@ var/global/list/persistence_freeze_notified = list()
 	to_chat(world, "<font color='yellow' size=4><b>The updated server is ready. Reconnecting you now...</b></font>")
 	diagnostic_phase = "shutdown"
 	if(world.system_type == MS_WINDOWS)
-		// DreamDaemon -close exits on reboot and clients keep reconnecting until the standby
-		// answers on this port.
+		// Clients keep reconnecting until the standby answers on this port. The reboot
+		// comes back in this process, so the marker makes that world end at once.
+		persistence_mark_handover_exit(expected_generation)
 		request_restart()
 	// Linux DreamDaemon has no -close and reboots in place, which would put the old world back
 	// on the region's port beside the standby: leave the way a stop does.
@@ -511,3 +512,43 @@ var/global/list/persistence_freeze_notified = list()
 		report("RECOVERY HOLD: [e]. No fresh round or automatic retry will run. Preserve map_saves; repair the matching files, then use Resume Pending Recovery before import begins, or restart from the original map after an import failure.")
 	busy = FALSE
 	return FALSE
+
+// A Windows handover ends the old world with world.Reboot so its players are told
+// to reconnect. DreamDaemon 516 does not exit on that reboot even with -close: the
+// world starts again in the same process, on the region's port, finds a completed
+// save and begins restoring it, until the host kills it for holding the port. A
+// level file it had open then keeps its BYOND lock (map_saves/*.lk), and the host
+// refuses every later save that still has one: Gaia's automatic handover at
+// 5:19 AM ET on 2026-11-29 failed that way. The old world leaves this marker just
+// before the reboot; the rebooted world that finds it ends before it opens any save.
+#define PERSISTENCE_HANDOVER_EXIT_MARKER "data/handover_exit.json"
+// The reboot follows within a second; an older marker is left from a reboot that never came.
+#define PERSISTENCE_HANDOVER_EXIT_WINDOW 1200
+
+/proc/persistence_mark_handover_exit(generation)
+	if(!istext(generation)) return FALSE
+	if(fexists(PERSISTENCE_HANDOVER_EXIT_MARKER)) fdel(PERSISTENCE_HANDOVER_EXIT_MARKER)
+	text2file(json_encode(list("version" = 1, "port" = world.port, "realtime" = world.realtime, "generation" = generation)), PERSISTENCE_HANDOVER_EXIT_MARKER)
+	return fexists(PERSISTENCE_HANDOVER_EXIT_MARKER)
+
+// TRUE once, for the world a handover's reboot brought back: same port, the
+// generation it handed over, within the window. The marker is removed when it is
+// used or stale; a fresh one for another port (none is expected) is left alone.
+/proc/persistence_handover_exit_pending()
+	if(!fexists(PERSISTENCE_HANDOVER_EXIT_MARKER)) return FALSE
+	var/list/marker
+	try
+		marker = json_decode(file2text(PERSISTENCE_HANDOVER_EXIT_MARKER))
+	catch
+		marker = null
+	var/age = islist(marker) && isnum(marker["realtime"]) ? world.realtime - marker["realtime"] : null
+	if(!isnum(age) || age < 0 || age > PERSISTENCE_HANDOVER_EXIT_WINDOW || marker["version"] != 1)
+		fdel(PERSISTENCE_HANDOVER_EXIT_MARKER)
+		return FALSE
+	if(marker["port"] != world.port) return FALSE
+	fdel(PERSISTENCE_HANDOVER_EXIT_MARKER)
+	var/saved = fexists("map_saves/save_complete.txt") ? trim(file2text("map_saves/save_complete.txt")) : null
+	return istext(marker["generation"]) && marker["generation"] == saved
+
+#undef PERSISTENCE_HANDOVER_EXIT_MARKER
+#undef PERSISTENCE_HANDOVER_EXIT_WINDOW

@@ -79,6 +79,12 @@ var/world_is_open = TRUE
 
 #define RECOMMENDED_VERSION 516
 /world/New()
+	// The old world of a handover, rebooted in place (restart_transaction.dm): end
+	// before anything opens map_saves, so the standby can take the region's port.
+	if (persistence_handover_exit_pending())
+		world.log << "Handover complete: the old world rebooted and is closing; the standby is the region now."
+		del(world)
+		return
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
 	// Detect before any startup yield, ticker setup or admission can run.
