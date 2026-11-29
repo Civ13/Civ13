@@ -63,6 +63,28 @@ var/gun_icon_states_errors = 0
 	catch(var/exception/e)
 		text2file("THROW\t[G.type]\t[step]\t[e] on [e.file]:[e.line]", "gun_icon_throws.txt")
 	gun_icon_states_record(G, step, seen)
+
+/proc/gun_icon_states_check_m1928(obj/item/weapon/gun/projectile/submachinegun/tommy/G, state)
+	for (var/slot in list(slot_l_hand_str, slot_r_hand_str))
+		var/icon_file = G.item_icons[slot]
+		var/held = G.sprite_state_for(icon_file, G.item_state)
+		if (held != state || !icon_has_state(icon_file, state))
+			text2file("FAIL: Thompson M1928 [slot] expected [state], got [held]", "gun_icon_result.txt")
+
+/proc/gun_icon_states_check_m1928_magazine(obj/item/weapon/gun/projectile/submachinegun/tommy/G)
+	var/obj/item/ammo_magazine/original_magazine = G.ammo_magazine
+	if (!original_magazine)
+		G.ammo_magazine = new /obj/item/ammo_magazine/tommy(G)
+	G.update_icon()
+	gun_icon_states_check_m1928(G, "thompson")
+	if (!original_magazine)
+		qdel(G.ammo_magazine)
+	G.ammo_magazine = null
+	G.update_icon()
+	gun_icon_states_check_m1928(G, "thompson_open")
+	G.ammo_magazine = original_magazine
+	G.update_icon()
+
 /proc/gun_icon_states_sweep()
 	var/n = 0
 	for(var/T in typesof(/obj/item/weapon/gun))
@@ -76,6 +98,8 @@ var/gun_icon_states_errors = 0
 			continue
 		if(QDELETED(G))
 			continue
+		if (istype(G, /obj/item/weapon/gun/projectile/submachinegun/tommy))
+			gun_icon_states_check_m1928_magazine(G)
 		var/list/seen = list()
 		gun_icon_states_record(G, "spawned", seen)
 		gun_icon_states_step(G, "spawned", seen)

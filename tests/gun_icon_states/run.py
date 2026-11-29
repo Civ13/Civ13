@@ -134,7 +134,9 @@ def main():
         for gap in sorted(known - set(gaps)):
             problems.append(f'listed in known_missing.txt but present now: {gap}')
         result = output / 'gun_icon_result.txt'
-        print(result.read_text(encoding='utf-8') if result.exists() else 'no gun_icon_result.txt', flush=True)
+        report = result.read_text(encoding='utf-8') if result.exists() else ''
+        print(report or 'no gun_icon_result.txt', flush=True)
+        problems += [line.removeprefix('FAIL: ') for line in report.splitlines() if line.startswith('FAIL: ')]
         if not result.exists() or process.returncode:
             problems.append(f'daemon exited {process.returncode} without a result')
         for problem in problems:
