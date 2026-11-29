@@ -174,6 +174,8 @@ The ages from Steam Power on don't advance when you hand a part to the bench. Th
 | --- | --- |
 | Steam Power | A steam engine kept running for a minute |
 | Electricity | An electric lamp lit from an engine or generator for a minute |
+| Powered Flight | A fueled light plane kept in the air for a minute, then landed intact |
+| Mechanized Warfare | A fueled motor vehicle carrying a crate with something in it driven 100 tiles |
 | Nuclear Power | A reactor producing power, below overheating, for three minutes |
 | Digital Computing | A computerized fabricator kept running for a minute |
 | Digital Networks | A mobile phone call kept connected through a cell tower for a minute |
@@ -184,6 +186,10 @@ The ages from Steam Power on don't advance when you hand a part to the bench. Th
 
 The machine usually needs the very chapter it proves. If you carry a book holding at least half of the chapter, you can build a crude **experimental** version of the machine from the usual recipe. Experimental machines can fail during a demonstration (a steam engine can burst and scald anyone next to it) and fall apart after about twenty minutes.
 
+**Flight and convoy trials.** The Powered Flight and Mechanized Warfare demonstrations are trials on the move, so the recorder rides along in the plane or vehicle (a passenger is best; the pilot or driver needs their hands). Start recording once the plane is in the air or the vehicle is under way. A flight trial ends with the landing: a crash landing fails it. A convoy trial needs at least half a minute of watching and the full 100 tiles with the engine running, fuel in the tank and the loaded crate aboard. Each trial has five more minutes to reach its end.
+
+With half the Powered Flight chapter on you, you can build experimental airframe controls, airframe sections and a pilot's seat. Assembled with an engine, a fuel tank and wheels, they make one experimental plane. Its engine can die during the trial and bring it down in a crash landing, and when its time runs out the airframe and seat fall apart, coming down first if it is flying. The engine, fuel tank and wheels are left behind. Motor vehicles come from Automobiles, so the convoy trial needs no experimental build.
+
 ### Bills of materials
 
 Every capstone from Steam Power on, and the biggest late subjects, also need a **bill of materials**: a large stock of materials delivered to the bench while the subject's book is on it. The chapter is finished only once its study, its demonstration or prototype and its bill are all in the book.
@@ -192,8 +198,8 @@ Every capstone from Steam Power on, and the biggest late subjects, also need a *
 | --- | --- |
 | Steam Power | 60 coal, 40 iron ingots, 10 copper ingots |
 | Electricity | 80 copper ingots, 30 zinc ingots, 20 lead ingots, 20 rubber sheets |
-| Powered Flight | 120 steel sheets, 40 rubber sheets, 30 brass ingots, 40 cloth (in place of a prototype) |
-| Mechanized Warfare | 200 steel sheets, 40 rubber sheets, 40 lead ingots, 30 sulphur, 30 saltpeter (in place of a prototype) |
+| Powered Flight | 120 steel sheets, 40 rubber sheets, 30 brass ingots, 40 cloth |
+| Mechanized Warfare | 200 steel sheets, 40 rubber sheets, 40 lead ingots, 30 sulphur, 30 saltpeter |
 | Automatic Weapons | 60 steel sheets, 30 lead ingots, 20 brass ingots |
 | Aviation & Rocketry | 80 steel sheets, 30 aluminium ingots, 20 rubber sheets |
 | Missiles | 60 steel sheets, 40 sulphur, 40 saltpeter |
