@@ -496,7 +496,7 @@ Both are from the **Rail & Steam** node. A platform needs nothing special: car d
 
 **At the driver's stand** there are three more controls:
 
-- **Sound the whistle** (a horn on diesels). The engine has to be running, and a steam engine needs steam. Players up to forty tiles away who can't see the engine are told which way the sound came from. Whistle before a crossing, before you start and when you come into a station.
+- **Sound the whistle** (a horn on diesels). The engine has to be running, and a steam engine needs steam. A steam whistle also vents a short, visible puff of steam where it was blown, and can be sounded again after one second. A diesel horn makes no steam. Players up to forty tiles away who can't see the engine are told which way the sound came from. Whistle before a crossing, before you start and when you come into a station.
 - **Ring the bell.** A short-range warning for a yard or a station.
 - **Light the headlamp** and **Put out the headlamp.** The headlamp throws a much wider light ahead of the engine while it moves.
 
@@ -1064,8 +1064,8 @@ Where one land carries on into the next (see [Walking to a neighbouring land](Gu
 
 1. Lay **straight** track right up to the edge of the map, on the stretch of edge that leads into the other land.
 2. Someone in the other land lays track up to its own edge, close to where a walker from your side would come out (within about two dozen tiles). The rail at the edge must point straight inland, and from there the line needs at least one connected rail tile for each section of your train. It can bend, follow a wide curve or run through a switch (the way the switch is set), as long as nothing stands on the track or the tiles beside it.
-3. Drive the train **forward**, front car first, to the end of your line. It stops at the edge, and the driver is asked whether to drive on.
-4. Choose **Drive on**. Everyone aboard is held still while the train leaves, and it comes out on the other land's line: its last car just inside the edge, each car following the track and standing still, with each rider back where they stood.
+3. Drive the train **forward**, front car first, to the end of your line with the throttle open. There is no prompt: if the player who opened the throttle is still awake and aboard, the train carries on over the edge by itself. Otherwise it stays at the edge.
+4. Everyone aboard is held still while the train leaves, and it comes out on the other land's line: its last car just inside the edge, each car following the track and standing still, with each rider back where they stood.
 
 If no line meets yours on the far side, or it is too short, the driver is told before anything leaves. Everyone aboard goes, or nobody does: a train that cannot leave stays where it stood, with everyone still on it.
 

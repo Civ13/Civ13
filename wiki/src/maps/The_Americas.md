@@ -44,8 +44,8 @@ Each land is one surface level, with rock below it and open sky above it.
 There is no gate or trail post at the isthmus. The land simply runs off the bottom of the North America map and onto the top of the South America map, at a neck 14 tiles wide.
 
 1. Walk to the very edge of the map on the isthmus: the bottom edge in North America, the top edge in South America. Wading in the water just beside the neck works too.
-2. The game asks whether you want to travel on. Say no and you are left alone for 30 seconds.
-3. Choose to travel. Your character leaves with what they wear and carry, under the same rules as a trail (see [What you can take](../guides/Guide_to_Travel.md#what-you-can-take)), and the game sends you to the other land's server. Join it to carry on.
+2. Keep walking straight outward (or pedalling, on a bicycle) to cross. There is no confirmation, and walking along the border does not cross.
+3. Your character leaves with what they wear and carry, under the same rules as a trail (see [What you can take](../guides/Guide_to_Travel.md#what-you-can-take)), and the game sends you to the other land's server. Join it to carry on.
 4. You come out on the facing edge of the other land, as far along the neck as you were, three tiles in and facing inland. Your home moves with you.
 
 Some things to know:
@@ -56,7 +56,7 @@ Some things to know:
 - **A led animal follows you.** One tame animal you lead by hand, close beside you, crosses with its name and health if nobody rides it and it carries nothing. Wild animals stay behind.
 - **Hand carts and travois** that you pull by hand cross with their load, shut inside. Everything in the load must be something that could travel on its own (the same list as above); if not, the game names what to unload first. A cart hitched behind a horse or carriage must be unhitched and pulled by hand.
 - **Bicycles.** Ride or wheel a bicycle or running bike to the edge: you get off and wheel it across, and it stands beside you on the far side.
-- **Carriages.** Drive the team to the edge and the driver is asked. The carriage crosses with its team in harness (horses or cattle) and the shut crates on its seats; the driver climbs back up on the far side. Passengers must get down and walk across themselves, and anything aboard that cannot travel, such as a barrel or a hitched cart, keeps the carriage on this side.
+- **Carriages.** Drive the team straight on at the edge to cross. The carriage crosses with its team in harness (horses or cattle) and the shut crates on its seats; the driver climbs back up on the far side. Passengers must get down and walk across themselves, and anything aboard that cannot travel, such as a barrel or a hitched cart, keeps the carriage on this side.
 - **Motor vehicles and anything else you drag cannot cross.** Get down or let go and walk on.
 - If the other land is asleep, your arrival wakes it. If it is stopped, the crossing is closed and the staff are told someone is waiting.
 - The crossing is closed for a moment while the world saves.

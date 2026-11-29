@@ -52,12 +52,22 @@ original line always stays.
 - **Automatically**: new lines in another language are translated as they
   arrive.
 
+With **Automatically**, the **Speakers** setting picks whose lines are
+translated: **Everyone**, or **Tagged speakers only**. To tag a speaker, click
+**Auto-translate** beside one of their chat lines; that switches **Speakers**
+to **Tagged speakers only**. Click the button again to untag them, or use
+**Clear speaker tags** under **Tabs... > Translation**. A tag only affects
+that speaker's later lines.
+
 Only what other players type (speech, emotes, radio, OOC and LOOC) is
 translated. Game messages are never translated, and very short lines are left
 as they are.
 
-Your choice is saved with your game preferences, so it stays the same on any
-computer you play from. Until you choose, translation starts on
+Your choice, including the **Speakers** setting, is saved with your game
+preferences, so it stays the same on any computer you play from. The speaker
+tags themselves are not: they stay on the computer where you made them. On a
+new computer with **Tagged speakers only**, nobody is translated automatically
+until you tag someone there. Until you choose, translation starts on
 **Automatically** if your computer is set to a language other than English,
 with chat translated into that language. If your computer is set to English,
 it starts on **When I press Translate**.
@@ -68,7 +78,8 @@ To change it, or to change your language:
 2. Under **Translation**, pick **Off**, **When I press Translate** or
    **Automatically** in the **Translate chat** list.
 3. Choose your language in the **My language** list.
-4. Click **Done**.
+4. Pick **Everyone** or **Tagged speakers only** in the **Speakers** list.
+5. Click **Done**.
 
 You can choose English, Spanish, Portuguese, French, German, Italian, Dutch,
 Polish, Russian, Ukrainian, Turkish, Swedish, Finnish, Czech, Romanian,
@@ -82,7 +93,7 @@ Korean.
   brought back after a reconnect, stay as written.
 - The first line in a language can take a few seconds to translate. Later
   lines are almost instant.
-- Your choice is saved on your own computer, like your tabs.
+- Your speaker tags are saved on your own computer, like your tabs.
 
 ## Repeated messages
 
