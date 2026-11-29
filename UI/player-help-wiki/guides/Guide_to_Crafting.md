@@ -1249,7 +1249,7 @@ The airship landed (top) and ridden (bottom).
 1.  With one hand free, click-drag your character onto the airship. You take the **tiller** in that hand.
 2.  **Press C** to rise. It takes a few seconds and a little stamina, and needs open sky straight above: no roof or upper floor.
 3.  **Press Z** (use the tiller) to start pedaling, and steer with the direction keys. The propeller does nothing on the ground.
-4.  **Press C**, or Z again, to stop. The airship hangs where it is.
+4.  **Press C**, or Z again, to stop. The airship hangs where it is. Aloft it glides smoothly as you pedal, and it settles squarely over a tile when it rises or sinks.
 5.  Stopped in the air, **press C** to sink. You need dry, clear ground straight below: not water, a trench, a wall or another person.
 6.  Back on the ground, click the airship to get off. You cannot get off in the air.
 

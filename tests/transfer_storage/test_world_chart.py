@@ -63,6 +63,34 @@ class SlotWorldNamesTests(unittest.TestCase):
             self.assertTrue(set(game) <= species, (biome, sorted(set(game) - species)))
 
 class ChartTests(unittest.TestCase):
+    def test_physical_chart_can_share_one_private_route_without_revealing_the_map(self):
+        c = chart('0123456789abcdef')
+        x, y = first_land(c)
+        c.reveal('faction:explorers', x, y, radius=0)
+        proof = c.template(x, y)['template']['seed']
+        with patch.object(c, 'place', return_value=('island1', None)) as place, patch.object(c, 'slot_ready', return_value=True):
+            without = c.set_course('no-chart', 'faction:traders', x, y, by='navigator')
+            self.assertEqual('REFUSED', without['state'])
+            self.assertNotIn((x, y), c.seen('faction:traders'))
+            stale = c.set_course('stale-chart', 'faction:traders', x, y, by='navigator', route_seed=proof[:-1] + '9')
+            self.assertEqual('REFUSED', stale['state'])
+            place.assert_not_called()
+            copied = c.set_course('copied-chart', 'faction:traders', x, y, by='navigator', route_seed=proof)
+            self.assertEqual('READY', copied['state'])
+            self.assertEqual('faction:traders', copied['owner'])
+            self.assertEqual(set(), c.seen('faction:traders'))
+            place.assert_called_once()
+
+    def test_reroll_invalidates_physical_chart_even_for_its_original_owner(self):
+        c = chart('0123456789abcdef')
+        x, y = first_land(c)
+        c.reveal('crew:navigator', x, y, radius=0)
+        proof = c.template(x, y)['template']['seed']
+        self.assertIsNotNone(c.reroll(x, y, 'navigator'))
+        result = c.set_course('old-chart', 'crew:navigator', x, y, by='navigator', route_seed=proof)
+        self.assertEqual('REFUSED', result['state'])
+        self.assertIn('stale', result['reason'])
+
     def test_the_same_seed_draws_the_same_chart_and_the_mainland_sits_in_open_water(self):
         a, b = chart(), chart()
         self.assertEqual(a.text_rows(), b.text_rows())
@@ -640,6 +668,23 @@ class ChartAgentTests(unittest.TestCase):
         answer = call(self.urls[region], TOKENS[region], '/chart')
         self.assertTrue(answer.get('ok'), answer)
         return answer['result']
+
+    def test_route_proof_survives_agent_queue_and_coordinator(self):
+        chart = self.coordinator.chart
+        x, y = first_land(chart)
+        chart.reveal('crew:explorer', x, y, radius=0)
+        proof = chart.template(x, y)['template']['seed']
+        body = {'op': 'course', 'owner': 'crew:buyer', 'x': x, 'y': y, 'admin': 'buyer',
+                'voyage': 'bad-chart', 'data': {'route_seed': 'invalid'}}
+        self.assertFalse(call(self.urls['alpha'], TOKENS['alpha'], '/chart/request', body)['ok'])
+        body.update(voyage='copied-chart', data={'route_seed': proof})
+        self.assertTrue(call(self.urls['alpha'], TOKENS['alpha'], '/chart/request', body)['ok'])
+        with patch.object(chart, 'place', return_value=('beta', None)) as place, patch.object(chart, 'slot_ready', return_value=True):
+            self.coordinator.homes_once()
+            place.assert_called_once()
+        result = chart.course('copied-chart')
+        self.assertEqual('READY', result['state'])
+        self.assertEqual('crew:buyer', result['owner'])
 
     def test_visitor_pass_receipt_distinguishes_queue_refusal_grant_and_revoke(self):
         directory = self.coordinator.chart

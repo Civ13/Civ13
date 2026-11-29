@@ -3174,6 +3174,8 @@ RECIPE: /material/iron/,telescope,/obj/item/weapon/attachment/scope/adjustable/b
 RECIPE: /material/iron/,compass,/obj/item/weapon/compass,8,140,0,1,tools,46,0,0,8,null
 RECIPE: /material/iron/,barometer,/obj/item/weapon/barometer/empty,8,140,0,1,tools,46,0,0,8,null
 RECIPE: /material/iron/,anemometer,/obj/structure/weather_instrument/anemometer,6,120,1,1,tools,0,0,0,8,null
+RECIPE: /material/iron/,polar research station,/obj/structure/polar_station,20,300,1,1,tools,0,0,0,8,null
+RECIPE: /material/iron/,ice-core drill,/obj/structure/ice_core_drill,25,300,1,1,tools,0,0,0,8,null
 RECIPE: /material/glass/,thermometer,/obj/item/weapon/thermometer/empty,1,80,0,1,tools,46,0,0,8,null
 RECIPE: /material/iron/,firearm cleaning kit,/obj/item/weapon/gun_cleaning_kit,5,80,0,1,tools,0,90,0,8,null
 RECIPE: /material/iron/,clawhammer,/obj/item/weapon/hammer/modern,3,40,0,1,tools,110,0,0,8,null

@@ -453,7 +453,10 @@ class Coordinator(TrainCustody):
         if op in ('reveal', 'scout') and owner_valid(owner):
             return bool(self.chart.reveal(owner, x, y))
         if op == 'course' and owner_valid(owner):
-            return self.chart.set_course(request.get('voyage'), owner, x, y, origin, by=admin) is not None
+            data = request.get('data') or {}
+            if type(data) is not dict:
+                return False
+            return self.chart.set_course(request.get('voyage'), owner, x, y, origin, by=admin, route_seed=data.get('route_seed')) is not None
         if op in ('access', 'pass'):
             # A faction's leader or officers, from any land, for the island it claims at x, y.
             data = request.get('data')

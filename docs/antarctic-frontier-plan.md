@@ -91,18 +91,19 @@ nearly all of them).
 
 - **Stone to Bronze Ages: meteoric iron.** Iron meteorites can be cold-hammered
   on an anvil into a small number of meteoric iron bars without smelting, as
-  people did long before the Iron Age. Bars work like iron of good quality for
-  blades and tools, so an early group that reaches Antarctica by sea gets iron
-  tools ages ahead. Placeholder: 2 to 6 bars per meteorite, by weight.
+  people did long before the Iron Age. Meteoric iron bars work as iron, so an
+  early group that reaches Antarctica by sea gets iron tools ages ahead: 3 to
+  6 bars from an iron meteorite, 2 to 3 from a stony-iron one (plus 1 to 3
+  peridots).
 - **Industrial ages: nickel and cobalt.** Iron meteorites also yield nickel and
-  cobalt ore (`alloy_steels.dm`) without the 3% mining roll, still bound by the
-  existing age gates for the alloys they make.
-- **Age 8 on: iridium.** An arc furnace or laboratory separates iridium from an
-  iron or stony-iron meteorite. Iridium is new, found only in meteorites, and
-  used in small amounts: the programme's iridium-lined thrust chamber (part 3),
-  long-life electrical contacts and spark plugs, and an iridium-tipped pen nib
-  that never wears out (a scholar's prize). Placeholder: 1 iridium per iron
-  meteorite, 50% per pallasite.
+  cobalt ore (`alloy_steels.dm`) without the mining roll: 2 to 4 nickel from
+  age 4, 1 to 2 cobalt from age 5.
+- **Age 8 on: iridium.** A reaction bench dissolves an iron or stony-iron
+  meteorite for its iridium (always from iron, half the time from stony-iron),
+  4 to 8 nickel ore and 2 to 4 cobalt ore, instead of the bars. Iridium is
+  new and found only in meteorites. Its first use is the programme's
+  iridium-lined thrust chamber (part 3); other uses stay optional upgrades.
+  Code: `code/modules/1713/antarctic_meteorite_working.dm`.
 - **Research.** Every kind is a natural-science find
   (`naturalist_finds.dm`). A lunar or Martian meteorite analysed at a mission
   console counts as a survey sample for Planetary Survey, and the Martian one
@@ -114,36 +115,34 @@ nearly all of them).
 
 ### Building one
 
-- **Station hut.** A new structure, the polar station core, built only on the
-  Antarctica map (refused elsewhere with a plain reason). It needs a roofed,
-  heated room around it (an existing heat source within 3 tiles keeping the
-  room above freezing) and a weather station (`weather_instruments.dm`) in
-  reach. Era: Industrial (age 5) for the core, so early polar expeditions are
-  possible long before space tech.
-- **Staffed.** It runs while at least one character with a bed in the hut is
-  on the map. It does nothing in an empty world.
-- **Ice-core drill.** A deep drill placed on ice next to the station (age 6).
-  Drilling is slow, timed work in stages; each 100 m of core is one ice-core
-  item, up to a placeholder 3,000 m. Deeper cores are older climate records.
+Code: `code/modules/1713/antarctic_polar_station.dm`.
+
+- **Station.** The polar research station (20 iron, Steam Power) can only be
+  built on Antarctica; the build check refuses it anywhere else. It works
+  while it stands indoors, a weather station (`weather_instruments.dm`) is
+  within 3 tiles, and someone conscious is within 7 tiles. Examining it says
+  why it is idle.
+- **Ice-core drill.** 25 iron, Electricity, built only on snow or blue ice on
+  Antarctica. Turning the winch (30 s) brings up one ice-core item from the
+  next 100 m, to 3,000 m where it meets the rock. Each core keeps its depth.
 
 ### What the station produces
 
-- **Polar logs.** At each change of time of day, a staffed station writes a log
-  sheet (like the weather station's log), worth a natural-science find. Logs
-  from the polar night (Antarctica's winter season, when the sun stays down at
-  latitude -78) count double.
-- **Ice cores.** Each core is a natural-science find, and deep cores (1,000 m
-  and below) are field work for later natural-science subjects.
-- **Aurora.** A new night-sky find, the aurora, recorded only on Antarctica
-  (and Greenland, if Val wants a second polar land to benefit).
-- **A facility.** The staffed station is the facility for the programme below
-  (`team_research.dm`, facility id `polar_station`).
+- **Polar logs.** At each change of the time of day a working station writes
+  a polar log on its tile (at most 6 lying there). A log is a natural-science
+  record that a research bench uses like a naturalist's notes; one written in
+  the southern winter (the polar night) counts double.
+- **Ice cores** are natural-science finds.
+- **Aurora.** On Antarctica, outdoors on a clear night, the aurora is a
+  natural-science sky find.
+- **Winter-over.** Someone present for 3 of a station's logs in one winter has
+  done a winter-over.
 
 ### New field activities (`field_work.dm`)
 
 | Activity | One unit is |
 | --- | --- |
-| `winter_over` | A full winter season lived at a staffed station without leaving the map |
+| `winter_over` | Present for 3 of a working station's logs in one winter |
 | `ice_core` | 100 m of ice core drilled below 1,000 m |
 | `meteorite_analysis` | A Martian or lunar meteorite analysed at a mission console |
 
