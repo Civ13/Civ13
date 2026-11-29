@@ -113,6 +113,9 @@
 	if (broken)
 		to_chat(user, "\The [src] is broken, you can't turn it on!")
 		return
+	// Worn bearing or springs (materials/machine_slots.dm).
+	if (machine_work_refusal(src, user))
+		return
 	if (!engine_has_air())
 		to_chat(user, SPAN_WARNING("There is no air here for \the [src] to burn."))
 		return
@@ -149,13 +152,15 @@
 				fueltank.reagents.remove_reagent(F, fuelconsumption)
 				pollution_emit(src, fuelconsumption * 0.05, 2)
 				done = TRUE
-		if (broken)
+		if (broken || (done && machine_engine_worn_out(src)))
 			on = FALSE
 			power_off_connections()
 			currentspeed = 0
 			currentpower = 0
 			update_icon()
 			return
+		if (done)
+			machine_engine_running_wear(src)
 		if (!done)
 			visible_message("The engine stalls.")
 			playsound(loc, ending_snd, 100, FALSE, 3)

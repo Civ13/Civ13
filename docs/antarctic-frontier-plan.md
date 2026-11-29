@@ -1,0 +1,230 @@
+# Antarctic frontier: meteorite field and polar research station
+
+Status: **design only, nothing implemented.** Written 2026-11-29 against master
+`9ee35a43`. Val asked (2026-11-29) why players would ever go to Antarctica,
+the hardest land to reach, and liked two draws: a meteorite field and a polar
+research station. Val added that a research project done there should unlock
+the space tech that comes after 2026. This document does not authorize merging,
+deployment, live-server work or feature activation.
+
+## Why Antarctica needs a draw
+
+- **Hardest land to reach.** In `tools/world_links/world_links.json` its only
+  link is its north edge into the Southern Ocean. From Gaia that is two ocean
+  crossings (Atlantic, then Southern), and every other land needs at least two.
+  Ocean edges take only a seaworthy ship (mast or engine, two crew) or a plane
+  ([world links](world-links.md)).
+- **Nothing unique there.** Its one home resource is coal
+  (`code/modules/provinces/continent_resources.dm`), which Europe also has at
+  the same 2x rate and which is reachable on foot. Its wildlife and plant caps
+  are the lowest of any Earth land (`nomads_earth.dm`: 200 and 100).
+- **What it does offer.** No rivals, and a cold, sealed, isolated setting that
+  real space agencies use as a stand-in for other worlds.
+
+The plan gives Antarctica two things found nowhere else: **meteorites on blue
+ice**, useful from the Stone Age on, and **the polar research programme**, the
+only route to the space tech after 2026. Both follow the scarcity rule: the
+reward is a resource or knowledge you can only get there, never an NPC trade.
+
+## Ground rules
+
+- **Scarcity only.** No NPC buyers, sellers or bounties. Meteorites and their
+  metals reach other lands only when players carry or ship them.
+- **Location, not faction.** Nothing is gated on a faction. Province control
+  ([provinces](provinces.md)) decides who can recruit near the fields, as it
+  does for every other rich province.
+- **Knowledge still travels by book.** The programme is researched only at an
+  Antarctic station. Once it is written into a book, that book can be copied,
+  printed, carried or stolen like any other ([land eras](land-eras.md)). The
+  trip is hard once per group of players, not once per player.
+- **Art.** Every new sprite (blue ice, meteorites, the station's structures,
+  the ice-core drill and cores) is drawn by Fable 5.2 or newer, following
+  `civ13-art-and-ui`. Reuse existing art where it fits (the weather station,
+  hut walls, lab benches).
+- **Map changes ship with renders.** Blue-ice fields change the Antarctica map,
+  so that PR follows `civ13-map-renders`.
+
+## Part 1: the meteorite field
+
+### Blue ice
+
+Real meteorites are found mostly in Antarctica: ice flowing against mountain
+ranges is scoured down to old blue ice, and the stones carried inside it are
+left lying on the surface, dark against the ice.
+
+- New turf `/turf/floor/winter/ice/blue` (walkable, slippery like other ice),
+  placed only by the Antarctica generator (`tests/earth_maps/generate.py`) in
+  3 to 5 fields on the lee side of its ranges, about 30 x 20 tiles each.
+- Each field lies in a province that is rich in meteorites
+  (`province_rich.dm`), so its holder gets the province's recruitment rights
+  and players have something worth defending.
+- Blue ice exists on no other map. A test fails if another map places it.
+
+### Meteorites surface slowly
+
+- A meteorite step on Antarctica (in an existing slow process, not a new
+  global list; see `civ13-global-init-limit`) may surface one meteorite on a
+  random blue-ice tile of each field. Placeholder: one chance per field every
+  90 real minutes, up to 6 lying in a field. A world with nobody on it still
+  runs the step, so a long absence leaves full fields.
+- Meteorites are ordinary saved objects. A blizzard can bury them under snow
+  (hidden until the wind clears it), so a search party picks its weather.
+- No meteorites anywhere else. The existing barren-world strikes
+  (`space/surface_hazards.dm`) stay a hazard and drop nothing.
+
+### Kinds (placeholder weights)
+
+| Kind | Weight | What it gives |
+| --- | --- | --- |
+| Stony meteorite | 66 | A naturalist's find, a little nickel-iron grit, a display piece |
+| Iron meteorite | 22 | Meteoric iron, nickel, cobalt, and iridium from age 8 |
+| Stony-iron (pallasite) | 7 | Meteoric iron plus olivine gems (cut like other gems) |
+| Lunar meteorite | 3 | A rare find; analysed as a Moon survey sample |
+| Martian meteorite | 2 | A rare find; analysed as a Mars survey sample and for the programme |
+
+Each find is a heavy item (iron ones need two hands or a cart), named by kind
+and weight, with its fall noted in the description ("fell long ago" for
+nearly all of them).
+
+### What meteorites are good for
+
+- **Stone to Bronze Ages: meteoric iron.** Iron meteorites can be cold-hammered
+  on an anvil into a small number of meteoric iron bars without smelting, as
+  people did long before the Iron Age. Bars work like iron of good quality for
+  blades and tools, so an early group that reaches Antarctica by sea gets iron
+  tools ages ahead. Placeholder: 2 to 6 bars per meteorite, by weight.
+- **Industrial ages: nickel and cobalt.** Iron meteorites also yield nickel and
+  cobalt ore (`alloy_steels.dm`) without the 3% mining roll, still bound by the
+  existing age gates for the alloys they make.
+- **Age 8 on: iridium.** An arc furnace or laboratory separates iridium from an
+  iron or stony-iron meteorite. Iridium is new, found only in meteorites, and
+  used in small amounts: the programme's iridium-lined thrust chamber (part 3),
+  long-life electrical contacts and spark plugs, and an iridium-tipped pen nib
+  that never wears out (a scholar's prize). Placeholder: 1 iridium per iron
+  meteorite, 50% per pallasite.
+- **Research.** Every kind is a natural-science find
+  (`naturalist_finds.dm`). A lunar or Martian meteorite analysed at a mission
+  console counts as a survey sample for Planetary Survey, and the Martian one
+  is one of the programme's field experiments (part 3).
+- **Gems.** Pallasite olivine is a gem only meteorites give, for jewellery
+  and trade between players.
+
+## Part 2: the polar research station
+
+### Building one
+
+- **Station hut.** A new structure, the polar station core, built only on the
+  Antarctica map (refused elsewhere with a plain reason). It needs a roofed,
+  heated room around it (an existing heat source within 3 tiles keeping the
+  room above freezing) and a weather station (`weather_instruments.dm`) in
+  reach. Era: Industrial (age 5) for the core, so early polar expeditions are
+  possible long before space tech.
+- **Staffed.** It runs while at least one character with a bed in the hut is
+  on the map. It does nothing in an empty world.
+- **Ice-core drill.** A deep drill placed on ice next to the station (age 6).
+  Drilling is slow, timed work in stages; each 100 m of core is one ice-core
+  item, up to a placeholder 3,000 m. Deeper cores are older climate records.
+
+### What the station produces
+
+- **Polar logs.** At each change of time of day, a staffed station writes a log
+  sheet (like the weather station's log), worth a natural-science find. Logs
+  from the polar night (Antarctica's winter season, when the sun stays down at
+  latitude -78) count double.
+- **Ice cores.** Each core is a natural-science find, and deep cores (1,000 m
+  and below) are field work for later natural-science subjects.
+- **Aurora.** A new night-sky find, the aurora, recorded only on Antarctica
+  (and Greenland, if Val wants a second polar land to benefit).
+- **A facility.** The staffed station is the facility for the programme below
+  (`team_research.dm`, facility id `polar_station`).
+
+### New field activities (`field_work.dm`)
+
+| Activity | One unit is |
+| --- | --- |
+| `winter_over` | A full winter season lived at a staffed station without leaving the map |
+| `ice_core` | 100 m of ice core drilled below 1,000 m |
+| `meteorite_analysis` | A Martian or lunar meteorite analysed at a mission console |
+
+Like other field work, these counts do not travel between regions.
+
+## Part 3: the polar research programme
+
+### The node
+
+- **Polar Analogue Programme** (`polar_programme`), Industrial branch, era
+  tier 9 (Digital Age, 2026), prerequisites Life Support and Local Resources.
+  RESEARCH_MODE_ANALYSIS, cost about 650 (a little above Orbital Flight).
+- **Big science.** It needs a second scholar in natural science (the usual
+  `big_science_nodes` rule, with the usual solo penalty).
+- **Only at the station.** The bench must be within reach of a staffed polar
+  station on Antarctica. Unlike other big science, there is **no reduced-speed
+  fallback without the facility**: elsewhere the bench refuses the subject with
+  "This can only be studied at a staffed polar station in Antarctica." This is
+  the one deliberate exception to "a solo achiever can still finish", because
+  the location is the point.
+- **Field experiments** (shares of the node, once per book): one winter-over
+  (0.3), five deep ice cores (0.2), one Martian meteorite analysed (0.2).
+- It is not an era capstone and does not change the land's era.
+
+### What it unlocks: space tech after 2026
+
+The 2026 Digital Age is the last age (`code/__defines/maps.dm`). Mars and the
+current space nodes (Sealed Habitats through Local Resources) already open in
+2026 and stay as they are. The programme is the gate to a new branch of space
+subjects that come after them, all at era tier 9:
+
+| Subject | Prerequisites | What it adds |
+| --- | --- | --- |
+| Nuclear Thermal Propulsion | Polar Analogue Programme, Nuclear Power | A new rocket section for the planner ([rocket plans](rocket-plans.md)): high efficiency upper stage with an iridium-lined thrust chamber, shortening Mars legs and raising payloads |
+| Closed-loop Habitats | Polar Analogue Programme | Habitat modules that recycle air and water with no resupply, for long stays on the barren world ([space settlement roadmap](space-settlement-roadmap.md), phase 6) |
+| Long-duration Crews | Polar Analogue Programme | Crew health over long missions: lower cold, isolation and radiation wear for people who did a winter-over |
+
+Nuclear Thermal Propulsion is the recommended first build, because it fits the
+existing rocket planner and gives iridium a purpose. The other two follow in
+their own plans. Each subject only exists once it has real content.
+
+## Phased PRs
+
+1. **Blue ice and meteorites.** Turf, generator fields, rich provinces,
+   surfacing step, five kinds, finds, map renders, Fable art (blue ice and
+   meteorite sprites). Antarctica needs a fresh world on its next update
+   (map change); its live population is the host's call.
+2. **Working meteorites.** Cold-hammered meteoric iron, nickel and cobalt yield,
+   iridium (new material) and its small uses, pallasite gems, meteorite
+   analysis as survey samples.
+3. **Polar station.** Station core, staffing, ice-core drill and cores, polar
+   logs, aurora find, field activities, facility. Fable art for the core, drill
+   and cores.
+4. **Polar Analogue Programme and Nuclear Thermal Propulsion.** The node, its
+   location gate and experiments, and the first post-2026 subject in the rocket
+   planner.
+5. **Player guides.** Wiki pages for Antarctica (meteorites, station), the
+   Resource Extraction ores table, the Rockets guide, Help re-pin, public
+   roadmap.
+
+Each PR carries focused tests: blue ice only on Antarctica, surfacing rate and
+caps, kind weights, the station's map refusal, the node's location gate, and
+the planner section.
+
+## Open questions (with recommendations)
+
+1. **A new age after 2026, or new subjects in the Digital Age?** Recommended:
+   new subjects in the Digital Age. A tenth age touches every age gate and
+   "8 means available to the end" rule; the subjects above need none of that.
+2. **Should Greenland share the polar station?** Recommended: no. Antarctica is
+   the hard trip; Greenland is next to Gaia and already has zinc, lead and gold.
+   Greenland may record the aurora.
+3. **Meteorite rate.** Recommended: start at the placeholders and watch how
+   many lie unclaimed after the first week.
+4. **Should iridium be needed for anything outside the new branch?**
+   Recommended: no. Its other uses stay optional upgrades so no older recipe
+   comes to depend on Antarctica.
+
+## Related
+
+[World links](world-links.md), [provinces](provinces.md),
+[land eras](land-eras.md), [rocket plans](rocket-plans.md),
+[space settlement roadmap](space-settlement-roadmap.md),
+[weather instruments](weather-instruments.md),
+[Earth continents](earth-continents.md).

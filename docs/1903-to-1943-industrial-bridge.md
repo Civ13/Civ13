@@ -62,6 +62,9 @@ does not establish that a new settlement can do this.
   Geography should reward trade, but no action requires a minimum faction or
   account count.
 
+Built: [standing requests](standing-requests.md) at freight depots and
+[workshop spares](workshop-spares.md) for combustion engines and oil wells.
+
 ## 3. Demonstrate the technology before advancing
 
 Keep both routes in the [era bills](era-bills.md). Completion by either route
