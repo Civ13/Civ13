@@ -857,30 +857,23 @@ var/global/list/human_face_icon_cache = list()
 //		if (update_icons)   update_icons()
 //		return
 
-	if (l_ear || r_ear)
-		if (l_ear)
-
-			l_ear.screen_loc = find_inv_position(slot_l_ear)
-			var/t_type = l_ear.icon_state
-			if (l_ear.icon_override)
-				t_type = "[t_type]_l"
-				overlays_standing[EARS_LAYER] = image(icon = l_ear.icon_override, icon_state = t_type, layer = layer + 0.01)
-
-			else
-				overlays_standing[EARS_LAYER] = image(icon = body_build.ears_icon, icon_state = t_type, layer = layer + 0.01)
-
-		if (r_ear)
-			r_ear.screen_loc = find_inv_position(slot_r_ear)
-			var/t_type = r_ear.icon_state
-			if (r_ear.icon_override)
-				t_type = "[t_type]_r"
-				overlays_standing[EARS_LAYER] = image(icon = r_ear.icon_override, icon_state = t_type, layer = layer + 0.01)
-
-			else
-				overlays_standing[EARS_LAYER] = image(icon = body_build.ears_icon, icon_state = t_type, layer = layer + 0.01)
-
-	else
-		overlays_standing[EARS_LAYER]	= null
+	if (l_ear)
+		l_ear.screen_loc = find_inv_position(slot_l_ear)
+	if (r_ear)
+		r_ear.screen_loc = find_inv_position(slot_r_ear)
+		var/t_type = r_ear.icon_state
+		if (r_ear.icon_override)
+			t_type = "[t_type]_r"
+			overlays_standing[EARS_LAYER] = image(icon = r_ear.icon_override, icon_state = t_type, layer = layer + 0.01)
+		else
+			overlays_standing[EARS_LAYER] = image(icon = body_build.ears_icon, icon_state = t_type, layer = layer + 0.01)
+	else if (l_ear)
+		var/t_type = l_ear.icon_state
+		if (l_ear.icon_override)
+			t_type = "[t_type]_l"
+			overlays_standing[EARS_LAYER] = image(icon = l_ear.icon_override, icon_state = t_type, layer = layer + 0.01)
+		else
+			overlays_standing[EARS_LAYER] = image(icon = body_build.ears_icon, icon_state = t_type, layer = layer + 0.01)
 	if (update_icons)   update_icons()
 
 /mob/living/human/update_inv_shoes(var/update_icons=1)
