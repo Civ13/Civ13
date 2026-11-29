@@ -35,6 +35,9 @@ DIG_COOLDOWN_SECONDS = 3 * 3600
 HEAD_SPACING = {'pit': 15, 'deep': 30, 'drift': 30}
 TRIP_STATES = ('ASSIGNED', 'READY', 'CLOSING', 'REFUSED')
 REFUSED_KEEP_SECONDS = 6 * 3600
+# An entrance store goes to its land's agent in parts that fit one request (agent.MAX_BODY).
+STORE_PART_ITEMS = 1000
+STORE_PART_BYTES = 600 * 1024
 WAIT = {
     'clearing': 'every mine crew is busy, but one is clearing a place for another. Try again in about ten minutes.',
     'growing': 'a new mine crew is being found. Try again in a few minutes.',
@@ -116,7 +119,8 @@ class MineService:
                 return self._dig(records, region, request, lands, now)
             mine_id = request.get('mine')
             record = records.read(self.folder, mine_id)
-            if not self._reaches(region, record):
+            # A store is emptied at the root land's head, a drift's too.
+            if not (self._reaches(region, record) or op == 'emptied' and record['origin'] == region):
                 return mine_id, 'that mine is not reached from here.'
             if op == 'open':
                 return mine_id, self._open(records, record, now)
@@ -238,6 +242,39 @@ class MineService:
     def key(self):
         return self.db.execute("SELECT value FROM chart_meta WHERE key = 'mines_rev'").fetchone()[0]
 
+    def stores(self, region):
+        """The entrance stores a land's heads hold out to its players: every
+        mine of that land (drifts dug from its mines too) whose store holds
+        anything, as mine id = 'generation/items'. A land's agent is sent a
+        store (store_parts) only when it does not hold that one whole."""
+        if not self.folder or region in self.chart.slots:
+            return {}
+        return {mine_id: '%d/%d' % (mine['store']['generation'], mine['store']['items'])
+                for mine_id, mine in mine_records().every(self.folder).items()
+                if 'error' not in mine and mine['origin'] == region and mine['store'] is not None}
+
+    def store_parts(self, mine_id):
+        """(generation, parts) of mine_id's entrance store, each part a list of
+        the game's item records small enough for one request, or None when it
+        cannot be read (damage to fix by hand: the mine stays shut)."""
+        records = mine_records()
+        try:
+            held = records.store_contents(self.folder, mine_id)
+        except records.Refused:
+            return None
+        if not held:
+            return None
+        parts, part, size = [], [], 0
+        for item in held['items']:
+            cost = len(json.dumps(item))
+            if part and (len(part) >= STORE_PART_ITEMS or size + cost > STORE_PART_BYTES):
+                parts.append(part)
+                part, size = [], 0
+            part.append(item)
+            size += cost
+        parts.append(part)
+        return held['generation'], parts
+
     def snapshots(self, regions):
         """For each of regions, the mines its world shows: those whose heads
         stand in it (its own, or drifts dug from the mine it holds), the mine it
@@ -254,11 +291,23 @@ class MineService:
             record = self._slot_record(region) if region in self.chart.slots else None
             held = record.get('mine') if record and record.get('state') == 'MINE' else None
             above = mines[held]['parent'] if held in mines else None
+            # A land's heads hold the stores of drifts dug below them, so it
+            # sees each such drift and the chain of mines up to its head.
+            stored = set()
+            if region not in self.chart.slots:
+                for mine_id, mine in mines.items():
+                    if mine['origin'] != region or mine['store'] is None:
+                        continue
+                    step = mine_id
+                    while step in mines and step not in stored:
+                        stored.add(step)
+                        step = mines[step]['parent']
             answer[region] = {
                 mine_id: {'flavor': mine['flavor'], 'origin': mine['origin'], 'parent': mine['parent'], 'head': mine['head'],
                           'top_depth': mine['top_depth'], 'floors': mine['floors'], 'generation': mine['generation'],
                           'store': mine['store'] and {'generation': mine['store']['generation'], 'items': mine['store']['items']},
                           'trip': trips.get(mine_id)}
                 for mine_id, mine in mines.items()
-                if mine_id in (held, above) or (mine['parent'] is None and mine['origin'] == region) or (held and mine['parent'] == held)}
+                if mine_id in (held, above) or mine_id in stored or (mine['parent'] is None and mine['origin'] == region)
+                or (held and mine['parent'] == held)}
         return answer

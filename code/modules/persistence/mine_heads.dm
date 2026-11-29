@@ -21,6 +21,7 @@
 #define MINE_HEAD_SPACING 30
 #define MINE_ASK_WAIT 40 // the coordinator's answer is waited for this many seconds
 #define MINE_READ_EVERY 50 // a world rereads its mines at most this often (deciseconds)
+#define MINE_STORE_LISTED 40 // things one look into the store lists
 
 var/global/list/mine_heads_known = null // the agent's /mines result, decoded
 var/global/mine_heads_read_at = 0
@@ -166,10 +167,14 @@ var/global/mine_heads_read_at = 0
 	icon = 'icons/obj/stairs.dmi'
 	icon_state = "ladderdown_wood"
 	crushable = FALSE
-	map_storage_saved_vars = "icon_state;dir;name;pixel_x;pixel_y;destination;flavor;mine_id"
+	map_storage_saved_vars = "icon_state;dir;name;pixel_x;pixel_y;destination;flavor;mine_id;store_json"
 	var/flavor = "pit"
 	// The mine this head leads into, once its first descent asked for it.
 	var/mine_id = null
+	// Its entrance store: what the collapses of its mine (and of drifts dug from
+	// it) left lying in them, as JSON: mine id = {"generation", "items"}, each
+	// item the game's own record. Players only take things out.
+	var/store_json = null
 
 /obj/structure/region_gate/mine_head/proc/set_flavor(new_flavor)
 	flavor = new_flavor
@@ -208,6 +213,8 @@ var/global/mine_heads_read_at = 0
 	if(!entry)
 		return "No word comes up the shaft. Try again in a minute."
 	var/list/store = entry["store"]
+	if(islist(store) && flavor == "drift")
+		return "The drift has fallen in. What it left lies in the entrance store at the mine head up on the surface; once that is emptied the drift can be opened again."
 	if(islist(store))
 		return "The mine has fallen in. Its entrance store holds [store["items"]] thing\s left in it; once they are all taken out the mine can be opened again."
 	var/list/trip = entry["trip"]
@@ -239,6 +246,13 @@ var/global/mine_heads_read_at = 0
 	if(busy)
 		to_chat(user, SPAN_NOTICE("Word is already on its way down the shaft. Wait a moment."))
 		return
+	// Whatever its store holds is offered first; while it holds anything of the
+	// last collapse, the mine cannot be opened.
+	// A drift's store sits at the head of the mine it was dug from, on the surface.
+	if(mines_enabled() && flavor != "drift")
+		refresh_store()
+	if(store_count() && store_menu(user))
+		return
 	if(mines_enabled() && needs_opening())
 		var/refused = open_mine(user)
 		if(refused)
@@ -249,6 +263,192 @@ var/global/mine_heads_read_at = 0
 		to_chat(user, SPAN_NOTICE(reason))
 		return
 	travel(user)
+
+// -- the entrance store (docs/multi-depth-mining.md) -------------------------
+
+/obj/structure/region_gate/mine_head/proc/held_stores()
+	if(!istext(store_json))
+		return list()
+	var/list/held
+	try
+		held = json_decode(store_json)
+	catch
+		held = null
+	return islist(held) ? held : list()
+
+/obj/structure/region_gate/mine_head/proc/keep_stores(list/held)
+	store_json = length(held) ? json_encode(held) : null
+
+/obj/structure/region_gate/mine_head/proc/store_count()
+	. = 0
+	var/list/held = held_stores()
+	for(var/id in held)
+		var/list/store = held[id]
+		var/list/items = islist(store) ? store["items"] : null
+		. += length(items)
+
+// TRUE when the mine id is this head's mine or a drift dug from it, at any remove.
+/obj/structure/region_gate/mine_head/proc/store_belongs(id, list/mines)
+	for(var/step = 1 to 8)
+		if(!istext(id))
+			return FALSE
+		if(id == mine_id)
+			return TRUE
+		var/list/entry = mines[id]
+		id = islist(entry) ? entry["parent"] : null
+	return FALSE
+
+// Takes in what the coordinator says the collapses left, once each
+// generation: the coordinator keeps its copy until this head says it is empty,
+// so a world that never saved the store takes it in again after a reload.
+// Leftovers of an earlier generation stay with the new one.
+/obj/structure/region_gate/mine_head/proc/refresh_store()
+	if(!mine_id)
+		return
+	var/list/mines = mine_heads_mines()
+	var/list/held = held_stores()
+	var/changed = FALSE
+	for(var/id in mines)
+		var/list/entry = mines[id]
+		var/list/store = islist(entry) ? entry["store"] : null
+		if(!islist(store) || !store_belongs(id, mines))
+			continue
+		var/list/mine = held[id]
+		if(islist(mine) && mine["generation"] == store["generation"])
+			continue
+		var/list/answer = transfer_bridge.request("/mine/store", list("mine" = id))
+		var/list/result = answer && answer["ok"] && islist(answer["result"]) ? answer["result"]["store"] : null
+		if(!islist(result) || result["generation"] != store["generation"] || !islist(result["items"]))
+			continue
+		var/list/items = islist(mine) && islist(mine["items"]) ? mine["items"] : list()
+		held[id] = list("generation" = result["generation"], "items" = items + result["items"])
+		changed = TRUE
+		log_game("Mine heads: the store of [id] at [x],[y],[z] took in [length(result["items"])] thing\s from generation [result["generation"]].")
+	if(changed)
+		keep_stores(held)
+
+/proc/mine_store_entry_name(list/item)
+	var/kind = islist(item) ? item["kind"] : null
+	var/amount = islist(item) ? item["amount"] : null
+	if(!istext(kind))
+		return "something"
+	var/path
+	var/list/R
+	if(copytext(kind, 1, 6) == "gear:")
+		R = region_travel_gear_record(kind)
+	else if(copytext(kind, 1, 5) == "bag:")
+		R = region_travel_bag_record(kind)
+	else if(copytext(kind, 1, 6) == "item:")
+		R = region_travel_generic_record(kind)
+	else if(copytext(kind, 1, 7) == "round:")
+		path = region_travel_round_path(kind)
+	else
+		path = region_travel_item_path(kind, amount)
+	if(islist(R))
+		path = text2path(R["t"])
+	if(!ispath(path, /atom))
+		return "something"
+	var/atom/A = path
+	return isnum(amount) && amount > 1 ? "[initial(A.name)] ([amount])" : "[initial(A.name)]"
+
+// Builds one stored thing at T. Returns it, or null when it cannot be made.
+/proc/mine_store_make(list/item, turf/T)
+	if(!islist(item) || !region_travel_worn_valid(item["kind"], item["amount"]))
+		return null
+	return region_travel_make_worn(item["kind"], item["amount"], T)
+
+// The store's menu. TRUE when the user dealt with it (took something or left),
+// FALSE to go on to the shaft.
+/obj/structure/region_gate/mine_head/proc/store_menu(mob/living/human/user)
+	var/count = store_count()
+	var/list/options = list("Take something", "Take everything", "Leave it")
+	if(!mines_enabled() || mine_entry()?["store"] == null)
+		options.Insert(3, "Climb down")
+	var/choice = WWinput(user, "The entrance store holds [count] thing\s the mine left when it fell in. Take them out; the mine forms again once it is empty.", "Entrance store", "Take something", options)
+	if(choice == "Climb down")
+		return FALSE
+	if(!Adjacent(user) || user.stat != CONSCIOUS || QDELETED(src))
+		return TRUE
+	if(choice == "Take everything")
+		take_everything(user)
+	else if(choice == "Take something")
+		take_one(user)
+	return TRUE
+
+/obj/structure/region_gate/mine_head/proc/take_one(mob/living/human/user)
+	var/list/held = held_stores()
+	var/list/labels = list()
+	var/list/where = list()
+	for(var/id in held)
+		var/list/store = held[id]
+		var/list/items = islist(store) ? store["items"] : null
+		for(var/i = 1 to length(items))
+			if(labels.len >= MINE_STORE_LISTED)
+				break
+			var/label = "[labels.len + 1]. [mine_store_entry_name(items[i])]"
+			labels += label
+			where[label] = list(id, i, items[i])
+	if(!labels.len)
+		return
+	labels += "Cancel"
+	var/choice = WWinput(user, "What do you take out?", "Entrance store", "Cancel", labels)
+	var/list/pick = where[choice]
+	if(!pick || !Adjacent(user) || user.stat != CONSCIOUS || QDELETED(src))
+		return
+	// The menu slept: it is taken only if it is still there.
+	held = held_stores()
+	var/list/store = held[pick[1]]
+	var/list/items = islist(store) ? store["items"] : null
+	if(length(items) < pick[2] || json_encode(items[pick[2]]) != json_encode(pick[3]))
+		to_chat(user, SPAN_WARNING("Somebody else took that."))
+		return
+	items.Cut(pick[2], pick[2] + 1)
+	var/obj/item/I = mine_store_make(pick[3], get_turf(user))
+	keep_stores(held)
+	if(I)
+		user.put_in_hands(I)
+		to_chat(user, SPAN_NOTICE("You take [I] out of the entrance store."))
+	else
+		log_game("Mine heads: [key_name(user)] found a stored thing of [pick[1]] that cannot be made here: [json_encode(pick[3])].")
+		to_chat(user, SPAN_WARNING("It has rotted away to nothing."))
+	empty_stores(user)
+
+/obj/structure/region_gate/mine_head/proc/take_everything(mob/living/human/user)
+	var/list/held = held_stores()
+	var/turf/T = get_turf(src)
+	var/made = 0
+	keep_stores(list())
+	for(var/id in held)
+		var/list/store = held[id]
+		var/list/items = islist(store) ? store["items"] : null
+		held[id] = list("generation" = store["generation"], "items" = list())
+		for(var/list/item in items)
+			if(mine_store_make(item, T))
+				made++
+			else
+				log_game("Mine heads: a stored thing of [id] cannot be made here: [json_encode(item)].")
+			CHECK_TICK
+	keep_stores(held)
+	user.visible_message(SPAN_NOTICE("[user] empties the entrance store of [src]."), SPAN_NOTICE("You take everything out of the entrance store: [made] thing\s."))
+	log_game("Mine heads: [key_name(user)] emptied the store at [x],[y],[z] ([made] things).")
+	empty_stores(user)
+
+// A store taken out to the last thing tells the coordinator, so its mine may form again.
+/obj/structure/region_gate/mine_head/proc/empty_stores(mob/living/human/user)
+	var/list/held = held_stores()
+	for(var/id in held.Copy())
+		var/list/store = held[id]
+		if(!islist(store) || length(store["items"]))
+			continue
+		var/list/outcome = mine_heads_ask(list("op" = "emptied", "actor" = user.ckey, "mine" = id, "generation" = store["generation"]))
+		if(!islist(outcome))
+			continue // no word yet: the next look tries again
+		held = held_stores()
+		held -= id
+		keep_stores(held)
+		if(outcome[2])
+			log_game("Mine heads: the coordinator answered the empty store of [id]: [outcome[2]]")
+	mine_heads_read()
 
 // TRUE when climbing down must first ask for the mine: its first descent, or
 // a mine with no world (fallen in with an empty store, or one that could not form).
@@ -326,3 +526,4 @@ var/global/mine_heads_read_at = 0
 #undef MINE_HEAD_SPACING
 #undef MINE_ASK_WAIT
 #undef MINE_READ_EVERY
+#undef MINE_STORE_LISTED

@@ -119,8 +119,40 @@ class MineHeads(unittest.TestCase):
         self.assertIn('return info ? info["origin"] : null', proc(self.world, '/proc/mine_world_death_origin()'))
 
     def test_heads_keep_their_mine_through_a_save(self):
-        self.assertIn('map_storage_saved_vars = "icon_state;dir;name;pixel_x;pixel_y;destination;flavor;mine_id"', self.heads)
+        self.assertIn('map_storage_saved_vars = "icon_state;dir;name;pixel_x;pixel_y;destination;flavor;mine_id;store_json"', self.heads)
         self.assertIn('/obj/structure/region_gate/mine_head/ex_act(severity)\n\treturn', self.heads)
+
+
+    def test_the_entrance_store_comes_first_and_only_gives_things_out(self):
+        touch = proc(self.heads, '/obj/structure/region_gate/mine_head/attack_hand(')
+        self.assertLess(touch.index('store_menu(user)'), touch.index('open_mine(user)'))
+        self.assertIn('flavor != "drift"', touch)
+        # Nothing is ever put into it from the world: only the coordinator fills it.
+        self.assertNotRegex(self.heads, r'region_travel_worn_entry\(')
+        refresh = proc(self.heads, '/obj/structure/region_gate/mine_head/proc/refresh_store()')
+        self.assertIn('transfer_bridge.request("/mine/store"', refresh)
+        self.assertIn('mine["generation"] == store["generation"]', refresh)
+        # Leftovers of an earlier generation stay.
+        self.assertIn('mine["items"] : list()', refresh)
+        self.assertIn('store_belongs(id, mines)', refresh)
+
+    def test_a_take_is_checked_again_after_the_menu(self):
+        take = proc(self.heads, '/obj/structure/region_gate/mine_head/proc/take_one(')
+        self.assertLess(take.index('WWinput('), take.rindex('held = held_stores()'))
+        self.assertLess(take.index('json_encode(items[pick[2]]) != json_encode(pick[3])'), take.index('items.Cut('))
+        self.assertLess(take.index('items.Cut('), take.index('mine_store_make('))
+        self.assertIn('empty_stores(user)', take)
+        everything = proc(self.heads, '/obj/structure/region_gate/mine_head/proc/take_everything(')
+        self.assertLess(everything.index('keep_stores(list())'), everything.index('mine_store_make('))
+        self.assertIn('empty_stores(user)', everything)
+
+    def test_an_empty_store_is_forgotten_only_once_the_coordinator_answers(self):
+        empty = proc(self.heads, '/obj/structure/region_gate/mine_head/proc/empty_stores(')
+        self.assertIn('"op" = "emptied"', empty)
+        self.assertLess(empty.index('if(!islist(outcome))'), empty.index('held -= id'))
+        self.assertIn('mine_heads_read()', empty)
+        made = proc(self.heads, '/proc/mine_store_make(')
+        self.assertIn('region_travel_worn_valid(item["kind"], item["amount"])', made)
 
 
 if __name__ == '__main__':
