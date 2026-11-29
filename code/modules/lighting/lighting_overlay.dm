@@ -219,7 +219,8 @@
 		L[i + 1]   = adjusted_g * .
 		L[i + 2]   = adjusted_b * .
 
-	if (L.len >= 20)
+	var/matrix_len = L.len
+	if (matrix_len >= 20)
 		L[20] = client_tint ? T.get_window_coeff() : 1
 
 	light_lit = anylums > 0
@@ -229,9 +230,9 @@
 
 	// Check against last values for early return (the committed matrix in color)
 	var/list/last_color = color_committed ? current_color : null
-	if (last_color && islist(last_color) && last_luminosity == new_luminosity && L.len == last_color.len)
+	if (last_color && islist(last_color) && last_luminosity == new_luminosity && matrix_len == last_color.len)
 		var/identical = TRUE
-		for (var/i in 1 to L.len)
+		for (var/i in 1 to matrix_len)
 			if (L[i] != last_color[i])
 				identical = FALSE
 				break

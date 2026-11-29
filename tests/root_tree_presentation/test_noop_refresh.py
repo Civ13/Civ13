@@ -155,7 +155,7 @@ class NoOpRefresh(unittest.TestCase):
     def test_overlay_writes_rgb_into_each_corner_matrix_slot(self):
         source = (ROOT / 'code/modules/lighting/lighting_overlay.dm').read_text(encoding='utf-8')
         proc = P.fragment(source, '/atom/movable/lighting_overlay/proc/update_overlay(')
-        writes = proc[proc.index('\n\t\tL[i'):proc.index('\n\tif (L.len')]
+        writes = proc[proc.index('\n\t\tL[i'):proc.index('\n\tvar/matrix_len =')]
         writes = '\n'.join(line[1:] for line in writes.strip('\n').splitlines())
         writes = writes.replace('* .', '* factor')
 
@@ -185,6 +185,7 @@ class NoOpRefresh(unittest.TestCase):
         snapshot = '\tvar/current_color = color\n'
         scratch = '\tvar/list/L = current_color ? copylist(current_color) : list()\n'
         self.assertIn(snapshot + scratch, proc)
+        length_assignment = re.search(r'^\tvar/matrix_len = .+\n', proc, re.M)[0]
         tail=proc[proc.index('\t// Check against last values'):]
         # Select the BYOND assignment before dropping the presentation guard.
         tail, selections = re.subn(r'^\t#ifdef OPENDREAM\n[^\n]+\n\t#else\n([^\n]+)\n\t#endif$',
@@ -198,7 +199,7 @@ class NoOpRefresh(unittest.TestCase):
         if old_invalidation:
             tail=tail.replace('\troot_tree_light_changed(loc)\n','')
             tail='\troot_tree_light_changed(loc)\n'+tail
-        code='/proc/commit_light()\n'+snapshot+tail+'\treturn list(color_committed, last_luminosity, color, luminosity)\n'
+        code='/proc/commit_light()\n'+snapshot+length_assignment+tail+'\treturn list(color_committed, last_luminosity, color, luminosity)\n'
         calls=[];env=environment();env.update(root_tree_light_changed=lambda loc:calls.append(loc),loc='root')
         f=compile_proc(code,'/proc/commit_light(','L, new_luminosity, color_committed, color, last_luminosity',env)
         return f,calls
@@ -260,10 +261,10 @@ class NoOpRefresh(unittest.TestCase):
         displayed = MatrixValues([0.25] * 20)
         changed_tail = MatrixValues(displayed)
         changed_tail[20] = 0.5
-        truncated, notifications = self.commit_tail(replace=('1 to L.len', '1 to L.len - 1'))
+        truncated, notifications = self.commit_tail(replace=('1 to matrix_len', '1 to matrix_len - 1'))
         self.assertIsNone(truncated(changed_tail, True, True, displayed, True))
         self.assertEqual(notifications, [])
-        ignored_length, notifications = self.commit_tail(replace=('L.len == last_color.len', 'TRUE'))
+        ignored_length, notifications = self.commit_tail(replace=('matrix_len == last_color.len', 'TRUE'))
         self.assertIsNone(ignored_length(MatrixValues([0.25] * 19), True, True, displayed, True))
         self.assertEqual(notifications, [])
 
