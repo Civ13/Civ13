@@ -1627,8 +1627,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/practice_dummy/target" = "field_defenses",
 		"/obj/structure/window/barrier/rock" = "field_defenses",
 		"/obj/structure/window/barrier/sandstone" = "field_defenses",
-		// --- field_surgery (18) ---
+		// --- field_surgery (20) ---
 		"/obj/item/dental_bridge" = "field_surgery",
+		"/obj/item/weapon/prosthesis/arm_wood" = "field_surgery",
+		"/obj/item/weapon/prosthesis/hook" = "field_surgery",
 		"/obj/item/weapon/surgery/dental_forceps" = "field_surgery",
 		"/obj/item/weapon/surgery/dental_forceps/bronze" = "field_surgery",
 		"/obj/item/weapon/reagent_containers/syringe" = "field_surgery",
@@ -1912,13 +1914,14 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/head/ww2/sov_ushanka/nomads" = "haberdashery",
 		"/obj/item/clothing/mask/shemagh/greykerchief" = "haberdashery",
 		"/obj/item/clothing/mask/shemagh/redkerchief" = "haberdashery",
-		// --- herbalism (11) ---
+		// --- herbalism (12) ---
 		"/obj/item/stack/medical/bruise_pack/bint" = "herbalism",
 		"/obj/item/stack/medical/bruise_pack/bint/leather" = "herbalism",
 		"/obj/item/stack/medical/splint" = "herbalism",
 		"/obj/item/weapon/bedsheet/medical" = "herbalism",
 		"/obj/item/weapon/prosthesis/pegleg" = "herbalism",
 		"/obj/item/weapon/prosthesis/woodfoot" = "herbalism",
+		"/obj/item/weapon/prosthesis/hook_wood" = "herbalism",
 		"/obj/item/weapon/reagent_containers/food/snacks/leaf_salad" = "herbalism",
 		"/obj/item/weapon/reagent_containers/glass/mortar" = "herbalism",
 		"/obj/item/weapon/reagent_containers/pill/hashish" = "herbalism",
@@ -2168,8 +2171,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/sign/traffic/stop" = "modern_construction",
 		"/obj/structure/sign/traffic/yeld" = "modern_construction",
 		"/obj/structure/window/barrier/jersey" = "modern_construction",
-		// --- modern_medicine (2) ---
+		// --- modern_medicine (3) ---
 		"/obj/item/dentures/acrylic" = "modern_medicine",
+		"/obj/item/weapon/prosthesis/arm_jointed" = "modern_medicine",
 		"/obj/item/weapon/reagent_containers/blood/empty" = "modern_medicine",
 		// --- monuments (17) ---
 		"/obj/item/weapon/material/bust" = "monuments",

@@ -147,6 +147,16 @@ eases the choking. Naloxone (morphine, acetone and sulphuric acid, from the
 2013 epoch) pushes opioids out of the blood (3 units per unit) and brings
 back breathing, and a dependent patient feels withdrawal.
 
+Phase 6c (hooks and arms, `code/modules/medicine/arm_prostheses.dm`, Val
+chose this on 2026-11-29): a surgeon with medical 1.5 or more fits these on
+help intent, like a peg leg. A wooden hook (Herbalism, 2 wood) or an iron
+hook (Field Surgery, 2 iron) replaces a lost hand. A wooden arm (Field
+Surgery, 6 wood) replaces a lost arm and ends in a hook. A jointed arm
+(Modern Medicine, 6 plastic) replaces a lost arm, or just a lost hand, with
+an articulated hand. A hook holds tools and weapons but cannot hold a gun,
+surgical tools, a pen or a syringe; a jointed hand holds anything. A limb
+that came off cleanly gets a stump made when the prosthesis is fitted.
+
 Still to build:
 
 - Infirmary role: sanitation (washed bedding, cleaned floors).
@@ -238,7 +248,6 @@ Built first (phase 6a):
 
 Still to build:
 
-- Better prosthetics and rehabilitation.
 - Shared clinical records and coordinated medical supply between regions,
   carried by players (no NPC economy).
 
