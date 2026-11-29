@@ -33,7 +33,8 @@ A player at the keyboard is asked which people of the land they belong to (defau
 people of the birthplace). On Persistence, accounts linked through Discord
 default to **Keep my character setup** and can instead take a name of their
 people and randomized birthplace looks. Unverified players still choose their
-people but get the birthplace look without a second prompt. This applies only to
+people and keep their valid chosen name, but get birthplace looks without a
+second prompt. This applies only to
 new bodies; a restored character is never asked again. Outside Persistence,
 the existing name-and-looks choice still applies. Characters without a client,
 such as agents, get the people of their birthplace.

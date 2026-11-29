@@ -111,11 +111,15 @@ class OriginTable(unittest.TestCase):
         choose = ORIGINS.split('/mob/living/human/proc/choose_origin(', 1)[1].split('/proc/can_keep_spawn_appearance(', 1)[0]
         gate = choose.index('if (O && chooser && can_keep_spawn_appearance(chooser))')
         picker = choose.index('var/answer = WWinput', gate)
-        keep = choose.index('keep_setup = (answer == keep && client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))', picker)
+        recheck = choose.index('var/choice_valid = (client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))', picker)
+        keep = choose.index('keep_setup = (choice_valid && answer == keep)', recheck)
         self.assertLess(choose.index('var/picked = WWinput'), gate)  # Choosing a people is not gated.
         self.assertIn('persistent ? list(keep, take) : list(take, keep)', choose[gate:picker])
         self.assertIn('(!persistent && setup_random) ? take : keep', choose[picker:keep])
-        self.assertLess(keep, choose.index('apply_origin(O, land_display_name(map), keep_setup, climate)'))
+        apply = 'apply_origin(O, land_display_name(map), keep_setup, climate, refresh_body && !take_regional_name)'
+        self.assertLess(keep, choose.index(apply))
+        self.assertIn('take_regional_name = (choice_valid && answer == take)', choose[keep:])
+        self.assertIn('if (!keep_name && species && hascall(species, name_proc))', ORIGINS)
 
     def test_inuktitut_survives_the_hearing_capitalisation(self):
         earth = (ROOT / 'code/game/mob/language/earth.dm').read_text()

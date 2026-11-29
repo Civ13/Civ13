@@ -412,6 +412,7 @@ var/global/list/origins_by_id = null
 			O = wished
 		origin_wish = null
 	var/keep_setup = FALSE
+	var/take_regional_name = FALSE
 	var/player_choosing = !!client
 	if (player_choosing)
 		if (peoples.len > 1)
@@ -436,13 +437,16 @@ var/global/list/origins_by_id = null
 			if (QDELETED(src) || origin_id)
 				return FALSE
 			// A waiting dialog can outlive a disconnect, control transfer, or revocation.
-			keep_setup = (answer == keep && client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))
+			var/choice_valid = (client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))
+			keep_setup = (choice_valid && answer == keep)
+			take_regional_name = (choice_valid && answer == take)
 	if (!O)
 		return FALSE
 	var/refresh_body = player_choosing && !keep_setup && persistence_round_active()
 	if (refresh_body)
 		randomize_birthplace_styles()
-	. = apply_origin(O, land_display_name(map), keep_setup, climate)
+	// The appearance gate does not take away an unverified player's valid name.
+	. = apply_origin(O, land_display_name(map), keep_setup, climate, refresh_body && !take_regional_name)
 	if (. && refresh_body && dna)
 		dna.ResetUIFrom(src)
 		sync_organ_dna()
@@ -476,7 +480,7 @@ var/global/list/origins_by_id = null
 // Give a freshly made character their people: mother tongue and, unless the
 // player keeps their own setup, a name of that people and looks of their
 // birthplace.
-/mob/living/human/proc/apply_origin(datum/origin/O, land = null, keep_setup = FALSE, climate = null)
+/mob/living/human/proc/apply_origin(datum/origin/O, land = null, keep_setup = FALSE, climate = null, keep_name = FALSE)
 	if (!istype(O))
 		return FALSE
 	if (O.language != "English" && add_language(O.language, TRUE))
@@ -492,7 +496,7 @@ var/global/list/origins_by_id = null
 	if (keep_setup)
 		return TRUE
 	var/name_proc = "get_random_[O.name_style]_name"
-	if (species && hascall(species, name_proc))
+	if (!keep_name && species && hascall(species, name_proc))
 		name = call(species, name_proc)(gender)
 		real_name = name
 	var/list/looks = birthplace_looks(climate)
