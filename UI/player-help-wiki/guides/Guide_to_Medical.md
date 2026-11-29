@@ -135,6 +135,7 @@ Examine a body from the next tile to see roughly how long ago they died. A medic
 Someone who died in the last **8 minutes** can be brought back while their body is still there. On green/help intent, click the body with an empty hand to give CPR: each round of chest compressions takes 5 seconds and has a chance to restart the heart. Keep going until it works. While you keep up compressions the clock stops, so a steady rescuer buys time. Uncover both mouths so your rescue breaths also help.
 
 - A higher **medical** skill, or being a medic, improves the odds.
+- Once your society knows **Modern Medicine**, trained CPR works more often.
 - **Adrenaline** in their blood (a syringe or autoinjector of 5 units or more) makes each round much more likely to work.
 - A charged **defibrillator** restarts the heart in one shock.
 
@@ -181,6 +182,8 @@ When several people are hurt at once, a medic, or anyone with a **medical** skil
 | Black | Beyond help or dead |
 
 Choose **Remove the tag** to take it off.
+
+Anyone who can triage also gets a suggested tag from the doctor's handbook: black for the dead, red for someone unconscious, in shock, or badly hurt or bled, yellow for a broken bone or a serious wound, and green for lesser hurts.
 
 The same people see a small badge over wounded people around them: yellow for hurt, a red drop for bleeding, a flashing red cross for critical or unconscious, and a skull for dead. In team rounds they only see their own side.
 
@@ -284,7 +287,9 @@ Blood only starts to come back once every wound has stopped bleeding.
 Deep cuts do not close on their own, so bandage them all; the game
 reminds you while you are short of blood and still bleeding. Blood given
 by syringe must match the patient's blood type. The wrong type sickens
-them instead of helping, and they are told so.
+them instead of helping, and they are told so. A filled blood pack is
+labelled with the blood type it holds, so stored packs can be kept in a
+blood bank and matched to the patient.
 
 #### Stimulants, pain relievers and cleansing agents.
 
