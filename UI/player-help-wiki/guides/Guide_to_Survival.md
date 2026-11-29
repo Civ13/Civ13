@@ -1,6 +1,6 @@
 # Winter and Long Rounds
 
-New here? Start with the six-line [first night list](Guide_to_Your_First_Day.md#your-first-night): fire, shelter, water, food, warmth and people. This page covers the harder weather that comes after.
+New here? Start with the six-line [first night list](Guide_to_Your_First_Day.md#your-first-night): fire, shelter, water, food, warmth and people. This page covers the harder weather that comes after. For food from the wild and its dangers, see [Hunting](Guide_to_Hunting.md) and [Wild Animals](Guide_to_Wild_Animals.md).
 
 ## Staying warm
 
