@@ -52,6 +52,12 @@
 			toppaper = P
 	return toppaper
 
+/obj/item/weapon/clipboard/proc/contained_document(reference)
+	var/obj/item/weapon/document = locate(reference)
+	if (document && document.loc == src && (istype(document, /obj/item/weapon/paper) || istype(document, /obj/item/weapon/photo)))
+		return document
+	return null
+
 /obj/item/weapon/clipboard/update_icon()
 	contained_top_paper()
 	if (GLOB.nanomanager)
@@ -136,49 +142,39 @@
 					to_chat(usr, "<span class='notice'>You slot the pen into \the [src].</span>")
 
 		else if (href_list["write"])
-			var/obj/item/weapon/P = locate(href_list["write"])
-
-			if (P && (P.loc == src) && istype(P, /obj/item/weapon/paper) && (P == contained_top_paper()) )
-
+			var/obj/item/weapon/paper/P = contained_document(href_list["write"])
+			if (istype(P) && P == contained_top_paper())
 				var/obj/item/I = usr.get_active_hand()
-
 				if (istype(I, /obj/item/weapon/pen))
-
 					P.attackby(I, usr)
 
 		else if (href_list["remove"])
-			var/obj/item/P = locate(href_list["remove"])
-
-			if (P && (P.loc == src) && (istype(P, /obj/item/weapon/paper) || istype(P, /obj/item/weapon/photo)) )
-
+			var/obj/item/weapon/P = contained_document(href_list["remove"])
+			if (P)
 				P.loc = usr.loc
 				usr.put_in_hands(P)
 
 		else if (href_list["rename"])
-			var/obj/item/weapon/O = locate(href_list["rename"])
-
-			if (O && (O.loc == src))
-				if (istype(O, /obj/item/weapon/paper))
-					var/obj/item/weapon/paper/to_rename = O
-					to_rename.rename()
-
-				else if (istype(O, /obj/item/weapon/photo))
-					var/obj/item/weapon/photo/to_rename = O
-					to_rename.rename()
+			var/obj/item/weapon/O = contained_document(href_list["rename"])
+			if (istype(O, /obj/item/weapon/paper))
+				var/obj/item/weapon/paper/to_rename = O
+				to_rename.rename()
+			else if (istype(O, /obj/item/weapon/photo))
+				var/obj/item/weapon/photo/to_rename = O
+				to_rename.rename()
 
 		else if (href_list["read"])
-			var/obj/item/weapon/paper/P = locate(href_list["read"])
-
-			if (P && (P.loc == src) && istype(P, /obj/item/weapon/paper) )
+			var/obj/item/weapon/paper/P = contained_document(href_list["read"])
+			if (istype(P))
 				P.show_document(usr, FALSE, "clipboard", src)
 		else if (href_list["look"])
-			var/obj/item/weapon/photo/P = locate(href_list["look"])
-			if (P && (P.loc == src) && istype(P, /obj/item/weapon/photo) )
+			var/obj/item/weapon/photo/P = contained_document(href_list["look"])
+			if (istype(P))
 				P.show(usr)
 
 		else if (href_list["top"]) // currently unused
-			var/obj/item/P = locate(href_list["top"])
-			if (P && (P.loc == src) && istype(P, /obj/item/weapon/paper) )
+			var/obj/item/weapon/paper/P = contained_document(href_list["top"])
+			if (istype(P))
 				toppaper = P
 				to_chat(usr, "<span class='notice'>You move [P.name] to the top.</span>")
 
