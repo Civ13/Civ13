@@ -589,35 +589,30 @@ var/global/list/human_face_icon_cache = list()
 				pants.color = CU.shorts_color
 				var/image/shirt = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt")
 				shirt.color = CU.shirt_color
-				var/image/shirt_sleeves = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_sleeves")
-				var/image/shorts_sides = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_short_sides")
-				var/image/shirt_sides = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_sides")
-				var/image/shirt_vstripes = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_stripes_vertical")
-				var/image/shirt_hstripes = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_stripes_horizontal")
-				var/image/symbols = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_symbols")
-
-				if (CU.shorts_sides_color)
-					shorts_sides.color = CU.shorts_sides_color
-				if (CU.shirt_sides_color)
-					shirt_sides.color = CU.shirt_sides_color
-				if (CU.shirt_sleeves_color)
-					shirt_sleeves.color = CU.shirt_sleeves_color
-				if (CU.shirt_vstripes_color)
-					shirt_vstripes.color = CU.shirt_vstripes_color
-				if (CU.shirt_hstripes_color)
-					shirt_hstripes.color = CU.shirt_hstripes_color
 				standing.overlays += pants
 				standing.overlays += shirt
+
 				if (CU.shorts_sides_color)
+					var/image/shorts_sides = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_short_sides")
+					shorts_sides.color = CU.shorts_sides_color
 					standing.overlays += shorts_sides
 				if (CU.shirt_sides_color)
+					var/image/shirt_sides = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_sides")
+					shirt_sides.color = CU.shirt_sides_color
 					standing.overlays += shirt_sides
 				if (CU.shirt_sleeves_color)
+					var/image/shirt_sleeves = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_sleeves")
+					shirt_sleeves.color = CU.shirt_sleeves_color
 					standing.overlays += shirt_sleeves
 				if (CU.shirt_vstripes_color)
+					var/image/shirt_vstripes = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_stripes_vertical")
+					shirt_vstripes.color = CU.shirt_vstripes_color
 					standing.overlays += shirt_vstripes
 				if (CU.shirt_hstripes_color)
+					var/image/shirt_hstripes = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_shirt_stripes_horizontal")
+					shirt_hstripes.color = CU.shirt_hstripes_color
 					standing.overlays += shirt_hstripes
+				var/image/symbols = image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "football_custom_symbols")
 				standing.overlays += symbols
 			if (CU.player_number != 0 &&  CU.player_number != "0")
 				standing.overlays += image("icon" = 'icons/mob/uniform.dmi', "icon_state" = "u_[CU.player_number]")
