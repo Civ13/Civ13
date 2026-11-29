@@ -1410,6 +1410,9 @@ var/global/train_solo_move = FALSE
 				break
 			steps++
 			since++
+			// A border the line runs on over, ahead (train_edge_approach.dm).
+			if (way > 0)
+				rail_approach_watch(lead, steps)
 			// Snow on the line (train_snow.dm).
 			meet_snow()
 			// Wear on the track, and worn track taken too fast (train_trackwear.dm).
