@@ -12,7 +12,7 @@ build, config and map_saves, so regions never share a save or a lock:
     python shard_group.py --config group.json freeze|thaw [--region ID]
     python shard_group.py --config group.json adopt --region ID --from PATH
     python shard_group.py --config group.json check-update [--region ID]
-    python shard_group.py --config group.json help-status|help-start|help-stop
+    python shard_group.py --config group.json help-status|help-start|help-stop|help-restart
     python shard_group.py --config group.json translator-status|translator-start|translator-stop  # Edge chat translator
     python shard_group.py --config group.json config-apply [--region ID]  # overlays + config.local.txt, no compile
     python shard_group.py --config group.json config-migrate  # whole overlay config.txt -> config.local.txt
@@ -88,7 +88,7 @@ import verified_admission  # noqa: E402
 from shard_map_selection import select_map_block  # noqa: E402
 
 GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'adopt', 'check-update',
-                 'kill', 'force-restart', 'stage', 'enrol', 'help-status', 'help-start', 'help-stop', 'unlock', 'force-unlock',
+                 'kill', 'force-restart', 'stage', 'enrol', 'help-status', 'help-start', 'help-stop', 'help-restart', 'unlock', 'force-unlock',
                  'config-apply', 'config-migrate', 'handover', 'epoch', 'fresh-world', 'group-fresh-world', 'update-offline',
                  'update-unsaved', 'expedition-land', 'expedition-archive', 'expedition-status', 'expedition-open', 'expedition-grow', 'add-gateway',
                  'mine-status', 'mine-issue', 'mine-give', 'mine-release',
@@ -589,14 +589,13 @@ def check_group(group, path):
             ok = type(value) in (int, float) and value >= 0
         if not ok:
             raise ValueError('%s has the wrong type' % key)
-    # Player Help ("Ask for help"): one bridge watches separate region spools.
+    # Player Help ("Ask for help"): one shared service answers in every region's own spool.
     settings = group.get('player_help')
     if settings is not None:
         if type(settings) is not dict or type(settings.get('config')) is not str or not settings['config']:
             raise ValueError('player_help needs a config path')
-        chosen = settings.setdefault('regions', [r['id'] for r in regions])
-        if type(chosen) is not list or not chosen or len(set(map(str, chosen))) != len(chosen) or any(c not in ids for c in chosen):
-            raise ValueError('player_help regions must be distinct region ids of the group')
+        # An older "regions" list chose which regions got help; every region does now.
+        settings.pop('regions', None)
     # Chat translator: the host service keeps tools/edge-translator running and every
     # region's config gets CHAT_TRANSLATE_URL (code/modules/chat/chat_translate.dm).
     settings = group.get('chat_translator')
@@ -4139,14 +4138,15 @@ def help_dir(group):
 
 
 def help_stop_file(group):
-    """While this exists every bridge stays stopped (help-stop for the whole group)."""
+    """While this exists the shared service stays stopped (help-stop)."""
     return help_dir(group) / 'stopped'
 
 
-def help_region_file(group, region_id, kind):
-    """<id>.off: stop admitting work in that spool (also the legacy --stop-file);
-    <id>.on: a region outside player_help's "regions" was started on request."""
-    return help_dir(group) / ('%s.%s' % (region_id, kind))
+def help_legacy_markers(group):
+    """Per-region <id>.off / <id>.on markers from when regions were started and stopped one
+    by one. The shared service now serves every region; help-start and help-stop clear them."""
+    folder = help_dir(group)
+    return [folder / ('%s.%s' % (region['id'], kind)) for region in group['regions'] for kind in ('off', 'on')]
 
 
 def help_spool(group, region_id):
@@ -4154,8 +4154,8 @@ def help_spool(group, region_id):
 
 
 def help_pid(group, region_id, now=time.time):
-    """The region's running bridge, or None. The bridge's worker.lock names its pid; a
-    bridge we started recently may still be loading its corpus before it takes the lock."""
+    """The process serving this region's spool, or None: the shared service, or an older
+    standalone bridge. A standalone bridge we started recently may still be loading."""
     pid = recorded_pid(help_spool(group, region_id) / 'worker.lock' / 'pid')
     if pid:
         return pid
@@ -4175,13 +4175,9 @@ def help_settings(group):
     return settings
 
 
-def help_wanted(group, region_id):
-    """Whether the host service keeps this region's bridge running: a region of player_help's
-    "regions" (every region by default) or one started on request, unless stopped on request."""
-    settings = group.get('player_help')
-    if not settings or help_stop_file(group).exists() or help_region_file(group, region_id, 'off').exists():
-        return False
-    return region_id in settings['regions'] or help_region_file(group, region_id, 'on').exists()
+def help_wanted(group):
+    """Whether the host service keeps the shared service running: configured and not stopped on request."""
+    return bool(group.get('player_help')) and not help_stop_file(group).exists()
 
 
 def help_shared_pid(group):
@@ -4199,7 +4195,8 @@ def help_shared_starting_pid(group):
 
 
 def ensure_help(group, start=detach):
-    """Reconcile one worker for this region group, retaining isolated region spools."""
+    """Keep one Player Help service running for the whole group. It serves every region's
+    own spool; the regions.json manifest tells it where they are."""
     settings = group.get('player_help')
     folder = help_dir(group)
     manifest = folder / 'regions.json'
@@ -4207,8 +4204,8 @@ def ensure_help(group, start=detach):
         return [], {}
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()),
-                                  'listed': region['id'] in settings['regions']}
+        # "listed" stays in the manifest for a service started by older host scripts.
+        regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()), 'listed': True}
                    for region in group['regions']} if settings else {}
         try:
             current = json.loads(manifest.read_text(encoding='utf-8'))
@@ -4226,9 +4223,9 @@ def ensure_help(group, start=detach):
             finally:
                 if temp is not None:
                     temp.unlink(missing_ok=True)
-        if not settings or help_stop_file(group).exists():
+        if not help_wanted(group):
             return [], {}
-        wanted = [region_id for region_id in regions if help_wanted(group, region_id) and not help_pid(group, region_id)]
+        wanted = [region_id for region_id in regions if not help_pid(group, region_id)]
         if not wanted or help_shared_pid(group) or help_shared_starting_pid(group):
             return [], {}
         shared = folder / 'shared'
@@ -4248,86 +4245,74 @@ def ensure_help(group, start=detach):
 
 
 def help_status(group, now=time.time):
-    """Every region's bridge: whether it runs, is kept running (wanted), and how fresh its heartbeat (health.json) is."""
+    """The one shared service: whether it runs, its pid and log, how many regions it is
+    answering in and its freshest heartbeat. "regions" has each region's spool for detail."""
     settings = group.get('player_help')
     if not settings:
         return {'configured': False}
-    regions = {}
     shared = help_shared_pid(group)
+    pid = shared or help_shared_starting_pid(group)
+    regions = {}
+    ages = []
     for region in group['regions']:
         region_id = region['id']
-        pid = help_pid(group, region_id, now)
-        wanted = help_wanted(group, region_id)
-        shared_log = shared is not None and (pid == shared or (pid is None and wanted))
-        entry = {'running': pid is not None, 'pid': pid, 'wanted': wanted,
-                 'listed': region_id in settings['regions'],
-                 'log': str(help_dir(group) / ('shared/worker.log' if shared_log else '%s.log' % region_id))}
+        owner = help_pid(group, region_id, now)
+        entry = {'pid': owner, 'enabled': False}
         health = help_spool(group, region_id) / 'health.json'
         try:
             answer = json.loads(health.read_text(encoding='utf-8'))
-            entry['enabled'] = pid is not None and type(answer) is dict and answer.get('enabled') is True
-            entry['heartbeat_age_seconds'] = max(0, int(now() - health.stat().st_mtime))
+            age = max(0, int(now() - health.stat().st_mtime))
+            entry['enabled'] = owner is not None and type(answer) is dict and answer.get('enabled') is True
+            entry['heartbeat_age_seconds'] = age
+            if owner is not None and owner == shared:
+                ages.append(age)
         except (OSError, ValueError):
-            entry['enabled'] = False
+            pass
         regions[region_id] = entry
-    stopped = not any(entry['wanted'] for entry in regions.values())
-    return {'configured': True, 'stopped': stopped, 'config': settings['config'], 'regions': regions}
+    service = {'running': pid is not None, 'pid': pid, 'starting': shared is None and pid is not None,
+               'log': str(help_dir(group) / 'shared' / 'worker.log'),
+               'regions': len(regions),
+               'answering': sum(1 for entry in regions.values() if entry['enabled'] and shared is not None and entry['pid'] == shared),
+               'heartbeat_age_seconds': min(ages) if ages else None,
+               'other_workers': sorted(r for r, entry in regions.items() if entry['pid'] and entry['pid'] != shared)}
+    return {'configured': True, 'stopped': not help_wanted(group), 'config': settings['config'],
+            'service': service, 'regions': regions}
 
 
-def help_region_ids(group, region_id):
-    ids = [r['id'] for r in group['regions']]
-    if region_id is not None and region_id not in ids:
-        raise Refused('no region %s in the group' % region_id)
-    return ids if region_id is None else [region_id]
-
-
-def help_start(group, start=detach, region_id=None):
-    """Clear stop markers so the shared bridge can attach the requested spools.
-    One region outside player_help's "regions" is kept running from then on."""
-    settings = help_settings(group)
-    folder = help_dir(group)
-    folder.mkdir(parents=True, exist_ok=True)
-    ids = help_region_ids(group, region_id)
-    stop_all = help_stop_file(group)
-    if region_id is not None and stop_all.exists():
-        # The whole group was stopped: keep the other regions stopped while this one starts.
-        for other in help_region_ids(group, None):
-            if other != region_id:
-                help_region_file(group, other, 'off').write_text('stopped on request\n', encoding='utf-8')
-    stop_all.unlink(missing_ok=True)
-    for one in ids:
-        help_region_file(group, one, 'off').unlink(missing_ok=True)
-        if region_id is not None and one not in settings['regions']:
-            help_region_file(group, one, 'on').write_text('started on request\n', encoding='utf-8')
+def help_start(group, start=detach):
+    """Clear the stop marker (and older per-region markers) so the host service keeps the
+    shared service running, and start it now."""
+    help_settings(group)
+    help_dir(group).mkdir(parents=True, exist_ok=True)
+    help_stop_file(group).unlink(missing_ok=True)
+    for marker in help_legacy_markers(group):
+        marker.unlink(missing_ok=True)
     started, errors = ensure_help(group, start)
     return {'started': started, 'errors': errors}
 
 
-def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.monotonic, kill=None, region_id=None):
-    """Stop the bridges (of every region, or one) and keep them stopped until help-start.
-    The shared worker drains the chosen spools without stopping other regions.
-    A legacy standalone worker that ignores its marker may be ended."""
+def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.monotonic, kill=None):
+    """Stop the shared service and keep it stopped until help-start. It stops admitting
+    questions and exits once its answers in progress finish. An older standalone bridge
+    still holding a region's spool is ended after the wait."""
     help_settings(group)
     help_dir(group).mkdir(parents=True, exist_ok=True)
-    ids = help_region_ids(group, region_id)
-    if region_id is None:
-        help_stop_file(group).write_text('stopped on request\n', encoding='utf-8')
-    for one in ids:
-        help_region_file(group, one, 'off').write_text('stopped on request\n', encoding='utf-8')
-        help_region_file(group, one, 'on').unlink(missing_ok=True)
+    help_stop_file(group).write_text('stopped on request\n', encoding='utf-8')
+    for marker in help_legacy_markers(group):
+        marker.unlink(missing_ok=True)
+    ids = [r['id'] for r in group['regions']]
+    shared = help_shared_pid(group)
     running = {r: help_pid(group, r) for r in ids}
     running = {r: pid for r, pid in running.items() if pid}
     stopped = sorted(running)
-    shared = help_shared_pid(group)
 
     def still_running(region, pid):
         if pid == shared:
-            # The shared process remains alive when a single spool detaches.
             return recorded_pid(help_spool(group, region) / 'worker.lock' / 'pid') == pid
         return process_alive(pid)
 
     def host_draining():
-        return region_id is None and (help_shared_pid(group) or help_shared_starting_pid(group))
+        return help_shared_pid(group) or help_shared_starting_pid(group)
 
     deadline = clock() + timeout
     while (running or host_draining()) and clock() < deadline:
@@ -4337,11 +4322,11 @@ def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.mon
     refused = {}
     for one, pid in running.items():
         if pid == shared or pid == help_shared_pid(group):
-            # Do not interrupt unrelated regions or steal the spool during drain.
-            refused[one] = 'Shared Player Help is still draining this region; retry after its answer finishes'
+            # Never kill the shared service mid-answer; it exits on its own once drained.
+            refused[one] = 'Player help is still finishing an answer here; try again shortly'
             continue
-        # Compatibility for older standalone workers. Verify process identity
-        # through the same guard as before; never clear a refused owner's lock.
+        # An older standalone bridge: verify the process before ending it; never clear a
+        # refused owner's lock.
         try:
             kill(pid, expect=process_safety.python_expect(born_before=help_pid_written(group, one, pid)))
         except Unverified as error:
@@ -4356,6 +4341,15 @@ def help_stop(group, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.mon
     if refused:
         result['not_ended'] = refused
     return result
+
+
+def help_restart(group, start=detach, timeout=HELP_STOP_SECONDS, sleep=time.sleep, clock=time.monotonic, kill=None):
+    """Stop the shared service, then start it again once it has exited. A stop still
+    finishing an answer is reported and leaves it stopped, so help-start can follow."""
+    stopped = help_stop(group, timeout, sleep, clock, kill)
+    if stopped.get('not_ended'):
+        return dict(stopped, restarted=False)
+    return dict(stopped, restarted=True, **help_start(group, start))
 
 
 def help_pid_written(group, region_id, pid):
@@ -5372,12 +5366,11 @@ def main(argv=None):
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
                 print(json.dumps({'ok': False, 'component': 'server', 'error': str(error)[:300]}))
                 return 1
-        elif args.action == 'help-status':
-            result = help_status(group)
-        elif args.action == 'help-start':
-            result = help_start(group, region_id=args.region)
-        elif args.action == 'help-stop':
-            result = help_stop(group, region_id=args.region)
+        elif args.action in ('help-status', 'help-start', 'help-stop', 'help-restart'):
+            if args.region:
+                raise Refused('player help is one service for the whole group; leave out --region')
+            result = {'help-status': help_status, 'help-start': help_start, 'help-stop': help_stop,
+                      'help-restart': help_restart}[args.action](group)
         elif args.action in ('translator-status', 'translator-start', 'translator-stop'):
             if args.region:
                 raise Refused('the chat translator serves the whole group; leave out --region')

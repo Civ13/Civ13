@@ -22,8 +22,7 @@ class SharedBridgeTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.manifest = self.root / 'regions.json'
-        self.regions = {region: {'game_root': str(self.root / region), 'listed': listed}
-                        for region, listed in (('gaia', True), ('deep', True), ('other', False))}
+        self.regions = {region: {'game_root': str(self.root / region)} for region in ('gaia', 'deep')}
         self.publish()
         self.calls = []
         self.release = {}
@@ -89,16 +88,18 @@ class SharedBridgeTests(unittest.TestCase):
             self.assertEqual(('10-20-1', answer), tuple(json.loads(self.response(region).read_text())[key]
                                                        for key in ('id', 'answer')))
 
-    def test_stop_drains_only_one_spool_and_start_reuses_the_process(self):
+    def test_region_left_out_of_the_manifest_drains_only_its_spool(self):
         self.distinct.add('deep')
         self.until(lambda: len(self.service.bridges) == 2)
         self.assertIsNot(self.service.bridges['gaia'].corpus, self.service.bridges['deep'].corpus)
         self.release['Gaia finishing'] = threading.Event()
         self.question('gaia', 'Gaia finishing')
         self.until(lambda: bool(self.calls))
-        (self.root / 'gaia.off').touch()
+        gaia = self.regions.pop('gaia')
+        self.publish()
         self.question('gaia', 'Gaia blocked', 2)
         self.question('deep', 'Deep still active')
+        self.service.refresh_at = 0
         self.service.tick()
         self.assertFalse(json.loads((self.spool('gaia') / 'health.json').read_text())['enabled'])
         self.assertTrue((self.spool('gaia') / 'worker.lock').exists())
@@ -108,7 +109,8 @@ class SharedBridgeTests(unittest.TestCase):
         self.assertFalse((self.spool('gaia') / 'worker.lock').exists())
         self.assertEqual(['Gaia finishing', 'Deep still active'], self.calls)
         self.assertIn('deep', self.service.bridges)
-        (self.root / 'gaia.off').unlink()
+        self.regions['gaia'] = gaia
+        self.publish()
         self.until(lambda: 'gaia' in self.service.bridges)
         self.assertFalse((self.spool('gaia') / '2.ready').exists())
 
@@ -161,7 +163,8 @@ class SharedBridgeTests(unittest.TestCase):
         old = help_bridge.Bridge(self.spool('gaia'), self.config, [])
         self.addCleanup(old.close)
         self.broken.add('deep')
-        (self.root / 'other.on').touch()
+        self.regions['other'] = {'game_root': str(self.root / 'other')}
+        self.publish()
         self.until(lambda: 'other' in self.service.bridges)
         self.assertEqual({'other'}, set(self.service.bridges))
         self.assertTrue(old.lock.exists())

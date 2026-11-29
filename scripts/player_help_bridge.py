@@ -2043,10 +2043,9 @@ class GroupBridge:
         self.executor = ThreadPoolExecutor(max_workers=self.workers)
         self.loader = ThreadPoolExecutor(max_workers=1)
 
-    def wanted(self, region, listed):
-        folder = self.manifest.parent
-        return (not (folder / 'stopped').exists() and not (folder / f'{region}.off').exists()
-                and (listed or (folder / f'{region}.on').exists()))
+    def wanted(self, region):
+        # One service for the whole group: every region in the manifest, until help-stop.
+        return region in self.regions and not (self.manifest.parent / 'stopped').exists()
 
     def report_failure(self, region, now, error):
         if region not in self.failed and now >= self.retry_at.get(region, 0):
@@ -2066,18 +2065,17 @@ class GroupBridge:
             try:
                 raw = bounded_json(self.manifest, 262144)
                 self.regions = {
-                    region: (Path(entry['game_root']), entry['listed'])
+                    region: Path(entry['game_root'])
                     for region, entry in raw.items()
                     if re.fullmatch(r'[a-z0-9_-]{1,32}', region) and isinstance(entry, dict)
                     and isinstance(entry.get('game_root'), str) and Path(entry['game_root']).is_absolute()
-                    and type(entry.get('listed')) is bool
                 } if isinstance(raw, dict) else {}
                 self.retry_at = {region: retry for region, retry in self.retry_at.items() if region in self.regions}
             except (OSError, ValueError):
                 # Fail closed if the private registry is unreadable.
                 self.regions = {}
         desired = {} if stopping else {
-            region: root for region, (root, listed) in self.regions.items() if self.wanted(region, listed)
+            region: root for region, root in self.regions.items() if self.wanted(region)
         }
 
         for region, bridge in list(self.bridges.items()):
@@ -2150,7 +2148,7 @@ class GroupBridge:
                 if remaining <= 0:
                     break
                 bridge = self.bridges[region]
-                if region in self.failed or not self.wanted(region, self.regions[region][1]):
+                if region in self.failed or not self.wanted(region):
                     continue
                 try:
                     count = bridge.tick(capacity=1)
