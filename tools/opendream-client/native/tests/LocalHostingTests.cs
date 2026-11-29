@@ -609,6 +609,14 @@ static class LocalHostingTests {
             using var document = JsonDocument.Parse(report);
             return HostBoard.Card("gaia", "Gaia", true, document.RootElement, 3);
         }
+        // A running region's update that waits for the mainland's live answer is not a failed build.
+        using (var waiting = JsonDocument.Parse("{\"state\":\"awake\",\"listening\":true,\"world\":{\"ready\":1,\"clients\":2},\"transfer_agent\":true,"
+            + "\"stage\":{\"phase\":\"failed\",\"retryable\":true,\"error\":\"the mainland did not confirm its active build; try again when it is ready\"}}")) {
+            var card = HostBoard.Card("railyard", "Rail Yard", false, waiting.RootElement, 2);
+            Require(card is { Build: RegionBuild.Behind, BuildText: "Update waiting" }
+                && card.Problem == "Update waiting: the mainland did not confirm its active build; try again when it is ready."
+                && card.Problems.Single().Severity == ProblemSeverity.Waiting, "mainland wait row: " + card.Describe());
+        }
         var revisionCard = BuildCard(buildReport);
         var commitTime = DateTimeOffset.FromUnixTimeSeconds(1795831200);
         Require(revisionCard.Build == RegionBuild.Built && revisionCard.Revision?.Sha == liveSha
