@@ -199,16 +199,14 @@ var/global/list/root_tree_presenters
 	if(!S)
 		invalidate()
 		return FALSE
-	// Materialize the neighborhood once; the audit and root pass share it.
-	var/list/scene = length(owner.images) > 2048 ? list() : range(max(S.radius_x, S.radius_y) + 6, context.body)
-	var/reason = composition_conflict(S, scene)
+	var/list/roots = list()
+	var/reason = composition_conflict(S, roots)
 	if(reason)
 		release_owned_scene()
 		if(fallback_reason != reason)
 			fallback_count = min(fallback_count + 1, 1000000)
 		fallback_reason = reason
 		return TRUE
-	var/list/roots = scene_roots(scene)
 	if(!roots.len)
 		release_owned_scene()
 		fallback_reason = "no root trees"
@@ -418,25 +416,18 @@ var/global/list/root_tree_presenters
 			return TRUE
 	return FALSE
 
-/datum/root_tree_presenter/proc/scene_roots(list/scene)
-	var/list/roots = list()
-	for(var/obj/structure/wild/T in scene)
-		if(context.root_tree_admitted(T))
-			roots += T
-	return roots
-
-/datum/root_tree_presenter/proc/composition_conflict(datum/los_snapshot/S, list/scene)
+/datum/root_tree_presenter/proc/composition_conflict(datum/los_snapshot/S, list/roots)
 	if(length(owner.images) > 2048)
 		return "client image audit budget exceeded"
 	var/list/budget = list(4096)
 	var/visits = 0
 	var/radius = max(S.radius_x, S.radius_y) + 6
-	if(isnull(scene))
-		scene = range(radius, context.body)
+	var/list/scene = range(radius, context.body)
 	for(var/atom/A in scene)
 		if(++visits > 4096)
 			return "scene atom audit budget exceeded"
 		if(context.root_tree_admitted(A))
+			roots += A
 			continue
 		var/appearance = A.appearance
 		var/verdict = foreground_verdicts[appearance]

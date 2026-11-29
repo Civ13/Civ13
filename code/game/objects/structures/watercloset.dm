@@ -71,6 +71,8 @@
 	return FALSE
 
 /obj/structure/toilet/attackby(obj/item/I as obj, mob/living/user as mob)
+	if (latrine_waste_tool(I, user))
+		return TRUE
 	if (is_tool(I, TOOL_HAMMER) && !istype(src, /obj/structure/toilet/pit_latrine))
 		user.visible_message("<span class='warning'>[user] starts to deconstruct \the [src].</span>", "<span class='warning'>You start to deconstruct \the [src].</span>", "<span class='warning'>You hear the sound of some ratchetting nearby.</span>")
 		playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)

@@ -268,11 +268,14 @@ class NoOpRefresh(unittest.TestCase):
         self.assertEqual(notifications, [])
 
     def test_one_neighborhood_materialization_for_audit_and_roots(self):
-        refresh=P.fragment(TREE,'/datum/root_tree_presenter/proc/refresh(')
-        self.assertEqual(refresh.count('range('),1)
-        self.assertIn('composition_conflict(S, scene)',refresh)
-        self.assertIn('scene_roots(scene)',refresh)
-        self.assertLess(refresh.index('if(!roots.len)'),refresh.index('if(!setup_scene())'))
+        refresh = P.fragment(TREE, '/datum/root_tree_presenter/proc/refresh(')
+        audit = P.fragment(TREE, '/datum/root_tree_presenter/proc/composition_conflict(')
+        self.assertEqual((refresh + audit).count('range('), 1)
+        self.assertEqual(audit.count('for(var/atom/A in scene)'), 1)
+        self.assertIn('composition_conflict(S, roots)', refresh)
+        self.assertNotIn('scene_roots(', refresh)
+        self.assertLess(refresh.index('if(reason)'), refresh.index('if(!roots.len)'))
+        self.assertLess(refresh.index('if(!roots.len)'), refresh.index('if(!setup_scene())'))
 
 
 class ViewerPublication(unittest.TestCase):

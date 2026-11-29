@@ -65,10 +65,14 @@ class CurtainLightingTests(unittest.TestCase):
                 events.append(('roof', value, recheck_openings))
 
         class Overlay:
+            def __init__(self, name):
+                self.name = name
+
             def update_overlay(self):
-                events.append(('overlay',))
+                events.append(('overlay', self.name))
 
         roofs = [Roof(), Roof()]
+        overlays = [Overlay('first'), Overlay('second')]
         roof_turf = object()
         curtain = SimpleNamespace(opacity=True, loc=roof_turf, icon_state='closed')
 
@@ -81,9 +85,15 @@ class CurtainLightingTests(unittest.TestCase):
                 return roofs
             return []
 
+        def visible_overlays(distance, owner):
+            self.assertEqual(distance, 21)
+            self.assertIs(owner, curtain)
+            self.assertIs(owner.loc, roof_turf)
+            return overlays
+
         env = {
             'range': nearby_roofs,
-            'view': lambda distance, owner: [Overlay()],
+            'view': visible_overlays,
             'get_turf': lambda owner: owner.loc,
             'typed_iter': lambda items, kind: items,
             'los_invalidate': lambda *args: events.append(('invalidate',)),
@@ -93,9 +103,11 @@ class CurtainLightingTests(unittest.TestCase):
         }
         previous = source_adapter.FIELDS
         try:
-            source_adapter.FIELDS += ('opacity', 'refresh_nearby_roofs')
-            helper = source_adapter.project(source, '/obj/structure/curtain/proc/refresh_nearby_roofs',
-                                            'src, transparent', env.copy(), method=True)
+            source_adapter.FIELDS += ('opacity', 'refresh_nearby_roofs', 'refresh_nearby_lighting_overlays')
+            refresh_roofs = source_adapter.project(source, '/obj/structure/curtain/proc/refresh_nearby_roofs',
+                                                   'src, transparent', env.copy(), method=True)
+            refresh_overlays = source_adapter.project(source, '/obj/structure/curtain/proc/refresh_nearby_lighting_overlays',
+                                                      'src', env.copy(), method=True)
             toggle = source_adapter.project(source, '/obj/structure/curtain/proc/toggle',
                                             'src', env.copy(), method=True)
             new_body = source.split('\tNew()\n', 1)[1].split('\n/obj/structure/curtain/open', 1)[0]
@@ -109,7 +121,9 @@ class CurtainLightingTests(unittest.TestCase):
         finally:
             source_adapter.FIELDS = previous
 
-        curtain.refresh_nearby_roofs = lambda transparent: helper(curtain, transparent)
+        curtain.refresh_nearby_roofs = refresh_roofs.__get__(curtain)
+        curtain.refresh_nearby_lighting_overlays = refresh_overlays.__get__(curtain)
+        overlay_updates = [('overlay', 'first'), ('overlay', 'second')]
         new(curtain)
         self.assertEqual(events, [('parent',), ('delay', 1), ('roof', False, False), ('roof', False, False)])
         events.clear()
@@ -120,16 +134,16 @@ class CurtainLightingTests(unittest.TestCase):
         curtain.opacity = True
         toggle(curtain)
         self.assertEqual(curtain.icon_state, 'open')
-        self.assertEqual(events, [('invalidate',), ('roof', True, False), ('roof', True, False), ('overlay',)])
+        self.assertEqual(events, [('invalidate',), ('roof', True, False), ('roof', True, False)] + overlay_updates)
         events.clear()
         toggle(curtain)
         self.assertEqual(curtain.icon_state, 'closed')
-        self.assertEqual(events, [('invalidate',), ('roof', False, False), ('roof', False, False), ('overlay',)])
+        self.assertEqual(events, [('invalidate',), ('roof', False, False), ('roof', False, False)] + overlay_updates)
         events.clear()
         curtain.opacity = False
         destroy(curtain)
         self.assertIsNone(curtain.loc)
-        self.assertEqual(events, [('overlay',), ('parent',), ('roof', True, True), ('roof', True, True)])
+        self.assertEqual(events, overlay_updates + [('parent',), ('roof', True, True), ('roof', True, True)])
 
     def test_roof_recheck_uses_surviving_visible_openings(self):
         source = (ROOT / 'code/game/objects/roof_stuff.dm').read_text()

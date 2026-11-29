@@ -117,26 +117,6 @@
 	if (stored_urine >= 1)
 		to_chat(user, SPAN_NOTICE("Urine stands in it; an open bucket or pot can draw it off."))
 
-/obj/structure/toilet/pit_latrine/attackby(obj/item/I, mob/living/user)
-	if (latrine_waste_tool(I, user))
-		return TRUE
-	return ..()
-
-/obj/structure/toilet/outhouse/attackby(obj/item/I, mob/living/user)
-	if (latrine_waste_tool(I, user))
-		return TRUE
-	return ..()
-
-/obj/structure/toilet/pit_latrine/examine(mob/user, distance = -1)
-	. = ..()
-	if (.)
-		latrine_examine(user)
-
-/obj/structure/toilet/outhouse/examine(mob/user, distance = -1)
-	. = ..()
-	if (.)
-		latrine_examine(user)
-
 // TRUE when a pit latrine or outhouse holding waste stands close to A.
 /proc/latrine_fouls_near(atom/A)
 	for (var/obj/structure/toilet/T in range(LATRINE_FOUL_RANGE, A))

@@ -117,18 +117,43 @@ var/load_construction_stop = 1e9
 				text2file("DRIFT\t[T]\t[key]", "construction_drift.txt")
 				break
 #undef LOAD_CONSTRUCTION_BUILDS
+// Determine coverage before invoking constructors. Every independent daemon
+// enumerates the compiled roster, even when it executes only one shard.
 /proc/sweep()
-	var/n = 0
-	var/fails = 0
-	var/list/types = typesof(/datum)
-	for(var/T in types)
+	var/list/types = list()
+	var/list/roster = list()
+	for(var/T in typesof(/datum))
 		if(load_construction_skip(T)) continue
 		var/datum/proto = T
 		if(!initial(proto.should_save)) continue
-		n++
-		if(n < load_construction_start) continue
-		if(n >= load_construction_stop) break
+		types += T
+		roster += "[T]"
+	text2file(jointext(roster, "\n"), "construction_roster.txt")
+	var/canary = null
+	if(fexists("construction_focus.txt"))
+		canary = text2path(file2text("construction_focus.txt"))
+		load_construction_start = types.Find(canary)
+		if(!load_construction_start)
+			del(world)
+			return
+		load_construction_stop = load_construction_start + 1
+	if(fexists("construction_shard.txt"))
+		var/list/shard = splittext(file2text("construction_shard.txt"), " ")
+		var/index = text2num(shard[1])
+		var/count = text2num(shard[2])
+		if(count < 2 || index < 0 || index >= count || length(types) < count)
+			del(world)
+			return
+		load_construction_start = round(length(types) * index / count) + 1
+		load_construction_stop = round(length(types) * (index + 1) / count) + 1
+	var/fails = 0
+	var/list/executed = list()
+	var/completed = 0
+	for(var/n = max(1, load_construction_start), n < load_construction_stop && n <= length(types), n++)
+		var/T = types[n]
 		load_construction_current = T
+		if(T == canary)
+			text2file("[T]", "construction_canary_entered.txt")
 		var/turf/loc = locate((n % 38) + 2, (round(n / 38) % 38) + 2, 1)
 		try
 			var/datum/D
@@ -139,17 +164,20 @@ var/load_construction_stop = 1e9
 				D = new T()
 			if(!D)
 				fails++
-				text2file("NULL\t[T]\n", "construction_failures.txt")
+				text2file("NULL\t[T]", "construction_failures.txt")
 			else if(ispath(T, /atom))
 				load_construction_record_drift(D, T, loc)
 		catch(var/exception/e)
 			fails++
 			persistence_saved_atom_construction = 0
-			text2file("THROW\t[T]\t[e] on [e.file]:[e.line]\n", "construction_failures.txt")
+			text2file("THROW\t[T]\t[e] on [e.file]:[e.line]", "construction_failures.txt")
+		executed += "[n]\t[T]"
+		completed++
 		if(n % 200 == 0)
 			world.log << "swept [n] types, [fails] synchronous failures"
 			sleep(1)
 	load_construction_current = null
 	sleep(50)
-	text2file("PASS: swept [n] types; [fails] synchronous failures; [load_construction_errors] async runtime errors", "construction_result.txt")
+	text2file(jointext(executed, "\n"), "construction_executed.txt")
+	text2file("PASS: swept [completed] types; [fails] synchronous failures; [load_construction_errors] async runtime errors", "construction_result.txt")
 	del(world)

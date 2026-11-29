@@ -264,10 +264,7 @@
 		if (buckled_mob)
 			user_unbuckle_mob(user)
 		else
-			visible_message("[user] collapses \the [name].")
-			new/obj/item/roller(get_turf(src))
-			spawn(0)
-				qdel(src)
+			collapse(user)
 		return
 	..()
 
@@ -311,11 +308,14 @@
 	..()
 	if (over_object == usr && ishuman(usr) && Adjacent(usr))
 		if (buckled_mob)	return FALSE
-		visible_message("[usr] collapses \the [name].")
-		new/obj/item/roller(get_turf(src))
-		spawn(0)
-			qdel(src)
+		collapse(usr)
 		return
+
+/obj/structure/bed/roller/proc/collapse(mob/user)
+	visible_message("[user] collapses \the [name].")
+	new/obj/item/roller(get_turf(src))
+	spawn(0)
+		qdel(src)
 
 /obj/item/roller
 	name = "roller bed"

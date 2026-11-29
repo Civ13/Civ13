@@ -64,6 +64,54 @@ class CrematorTrayTests(unittest.TestCase):
         self.assertFalse(tray.deleted)
 
 
+class CrematorTrayExtensionTests(unittest.TestCase):
+    def setUp(self):
+        self.source = source_adapter.read('code/game/objects/structures/morgue.dm')
+
+    def test_placement_links_and_empties_the_cremator_only_at_the_expected_destination(self):
+        declaration = '/obj/structure/cremator/proc/finish_tray_extension'
+        body = source_adapter.extract(self.source, declaration).replace(
+            'for (var/atom/movable/A as mob|obj in src)', 'for (A in src.contents)')
+        with patch.object(source_adapter, 'FIELDS', source_adapter.FIELDS + ('connected',)):
+            finish = source_adapter.project(f'{declaration}()\n{body}\n', declaration,
+                                            'src, destination', {'qdel': delete_tray}, method=True)
+
+        for reached in (True, False):
+            with self.subTest(reached=reached):
+                first_location, second_location = object(), object()
+                tray = SimpleNamespace(connected=None, loc=first_location, icon_state='initial', deleted=False)
+                cremator = SimpleNamespace(connected=tray, icon_state='crema2')
+                moves = []
+
+                def move(target):
+                    self.assertIs(tray.connected, cremator)
+                    self.assertEqual(cremator.icon_state, 'crema0')
+                    self.assertEqual(tray.icon_state, 'initial')
+                    moves.append(target)
+                    tray.loc = second_location
+
+                cremator.contents = [SimpleNamespace(forceMove=move), SimpleNamespace(forceMove=move)]
+                destination = SimpleNamespace(contents=SimpleNamespace(Find=lambda item: reached and item is tray))
+                self.assertIs(finish(cremator, destination), reached)
+                self.assertEqual(moves, [first_location, second_location] if reached else [])
+                self.assertIs(cremator.connected, tray if reached else None)
+                self.assertIs(tray.connected, cremator if reached else None)
+                self.assertEqual(cremator.icon_state, 'crema0' if reached else 'crema2')
+                self.assertEqual(tray.icon_state, 'initial')
+                self.assertEqual(tray.deleted, not reached)
+
+    def test_hand_and_inside_opening_keep_their_directions_and_icon_update(self):
+        hand = source_adapter.extract(self.source, '/obj/structure/cremator/attack_hand')
+        self.assertIn('step(src.connected, dir)\n\t\tconnected.layer = OBJ_LAYER\n'
+                      '\t\tif (finish_tray_extension(get_step(src, dir)))\n'
+                      '\t\t\tconnected.icon_state = "cremat"', hand)
+        relay = source_adapter.extract(self.source, '/obj/structure/cremator/relaymove')
+        self.assertIn('if (user.stat || locked)\n\t\treturn', relay)
+        self.assertIn('step(src.connected, SOUTH)\n\tconnected.layer = OBJ_LAYER\n'
+                      '\tfinish_tray_extension(get_step(src, SOUTH))\n\treturn', relay)
+        self.assertNotIn('icon_state', relay)
+
+
 class MorgueTrayExtensionTests(unittest.TestCase):
     def setUp(self):
         self.source = (ROOT / 'code/game/objects/structures/morgue.dm').read_text(encoding='utf-8-sig')

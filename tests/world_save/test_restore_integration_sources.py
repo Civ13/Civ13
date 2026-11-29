@@ -63,7 +63,7 @@ class RestoreIntegrationSources(unittest.TestCase):
         self.assertIn('return ticker.loadmap(src, expected_intent, startup_ready)', source)
         self.assertIn('call(game_ready_hook)("restart_ticket", src)', source)
         self.assertIn('if(import_complete && !matches(I, current_identity()))', source)
-        self.assertIn('transaction.matches(expected_intent, transaction.current_identity())', self.wrapper)
+        self.assertIn('transaction.matches(expected_intent, transaction.current_identity(FALSE))', self.wrapper)
 
     def test_restart_fixture_has_production_client_list_and_preserves_transaction_controls(self):
         production = (ROOT / 'code/modules/persistence/restart_transaction.dm').read_text(encoding='utf-8')
