@@ -1881,6 +1881,7 @@
 #include "code\modules\tdm_barracks\barracks_annex.dm"
 #include "code\modules\tdm_barracks\barracks_map_vote.dm"
 #include "code\modules\tdm_barracks\barracks_racing.dm"
+#include "code\modules\tdm_barracks\barracks_reset.dm"
 #include "code\modules\multiz\dug_underground.dm"
 #include "code\modules\multiz\underground_ores.dm"
 #include "code\modules\multiz\underground_migration.dm"
