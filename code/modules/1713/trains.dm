@@ -1311,6 +1311,8 @@ var/global/train_solo_move = FALSE
 	spawn(0)
 		var/steps = 0
 		var/since = 0
+		// The front car, when the train stopped at a border the line runs on over.
+		var/obj/structure/trains/at_edge = null
 		while (!QDELETED(src) && isturf(loc))
 			if (since >= 6)
 				refresh_consist(since)
@@ -1383,6 +1385,9 @@ var/global/train_solo_move = FALSE
 				// bends too tight for the train (train_bends.dm).
 				if (!overrun_check())
 					tight_bend_check()
+				// At the very edge of the map (train_edge_crossing.dm).
+				if (way > 0 && lead && !get_step(lead, lead.train_heading()))
+					at_edge = lead
 				throttle = 0
 				break
 			// Too fast round a curve or through a switch (train_derail.dm).
@@ -1415,6 +1420,8 @@ var/global/train_solo_move = FALSE
 		automovement = FALSE
 		set_light(0)
 		drive_ended()
+		if (at_edge)
+			train_edge_reached(at_edge, 1)
 
 // Forward: the front car of the train leads. When that is not this engine,
 // the engine pushes it, burning its own fuel.

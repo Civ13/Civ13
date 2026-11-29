@@ -5,7 +5,7 @@
 /obj/structure/trains/var/tmp/train_transfer_busy = FALSE
 
 /obj/structure/trains/persistence_runtime_var(key)
-	if(key == "train_transfer_busy" || key == "train_glide_was" || key == "train_arc_posed") return TRUE
+	if(key == "train_transfer_busy" || key == "train_glide_was" || key == "train_arc_posed" || key == "train_edge_asking" || key == "train_edge_asked_at") return TRUE
 	return ..()
 
 /proc/train_transfer_departure_problem(obj/structure/trains/head, turf/edge)

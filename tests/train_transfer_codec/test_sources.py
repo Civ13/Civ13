@@ -54,7 +54,7 @@ class CodecContracts(unittest.TestCase):
 
     def test_recapture_preserves_preleased_journey_and_rejects_malformed_input(self):
         capture = S.split('/proc/train_transfer_capture', 1)[1].split('/proc/train_transfer_decode', 1)[0]
-        self.assertTrue(capture.startswith('(obj/structure/trains/head, party, source, destination, station, journey = null)'))
+        self.assertTrue(capture.startswith('(obj/structure/trains/head, party, source, destination, station, journey = null, list/riders = null)'))
         guard = 'if(!isnull(journey) && !train_transfer_string(journey))'
         self.assertLess(capture.index(guard), capture.index('head.train_transfer_id ='))
         self.assertIn('if(isnull(journey))\n\t\tjourney = md5(', capture)

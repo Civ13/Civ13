@@ -3407,6 +3407,10 @@ SUITES = {
                          'tests/orbit_flight/README.md', 'tests/region_relay/native_probe.py',
                          'tests/native_sweep/README.md', 'tools/transfer_storage/README.md',
                          'docs/byond-5161688.md')},
+    'train_edge': {'files': ('tests/train_edge/test_sources.py',),
+        'paths': ('tests/train_edge/', 'code/modules/persistence/train_edge_crossing.dm'), 'shared_paths': (
+        'code/modules/persistence/region_travel.dm', 'code/modules/persistence/shard_group.dm',
+        'code/modules/persistence/train_transfer_codec.dm', 'code/modules/1713/trains.dm', 'civ13.dme')},
     'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
         'paths': ('tests/thermal_goggles/',), 'shared_paths': (
         'code/game/mob/living/carbon/human/update_icons.dm',

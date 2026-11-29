@@ -73,3 +73,8 @@ surface, and the crossing record carries a fourth field, the depth.
 The probe is `tests/edge_crossings/deep_probe.dm`:
 
     python3 tests/ecology_spawning/run_linux.py . tests/edge_crossings/deep_probe.dm 300
+
+## Trains
+
+A train driven to the end of a line at a linked border drives on over it
+whole: see [trains over linked map edges](train-edge-crossing.md).

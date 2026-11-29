@@ -297,7 +297,7 @@ var/global/list/region_travel_carry_types = list(
 			P["faction_leader"] = 1
 	// A crewed flight (space/lander.dm) says which lander and where it lands.
 	for(var/key in extra)
-		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id"))
+		if(key in list("lander", "landing", "surveyed", "rough", "return", "orbit", "cargo", "sortie", "seats", "sea_edge", "voyage", "ship", "edge", "mount", "led", "cart", "bike", "wagon", "station_plan", "port", "bike_id", "rail_trip", "rail_seat", "train"))
 			P[key] = extra[key]
 		// Where an admin chose to land them (region_admin_send.dm).
 		else if(key == "admin_send")
@@ -317,7 +317,7 @@ var/global/list/region_travel_carry_types = list(
 		return null
 	if(!islist(P) || !(P["v"] in list(1, 2, 3)) || P["kind"] != "character") return null
 	// Only a crossing vessel's record makes a payload longer than a character's.
-	if(length(payload) > REGION_TRAVEL_PAYLOAD_MAX && !islist(P["ship"]) && !islist(P["plane"]) && !islist(P["airship"])) return null
+	if(length(payload) > REGION_TRAVEL_PAYLOAD_MAX && !islist(P["ship"]) && !islist(P["plane"]) && !islist(P["airship"]) && !islist(P["train"])) return null
 	if(P["v"] >= 2)
 		if(!region_travel_knowledge_valid(P["known_recipe_nodes"]) || !(P["recipe_knowledge_initialized"] in list(FALSE, TRUE))) return null
 	else if(("known_recipe_nodes" in P) || ("recipe_knowledge_initialized" in P))
@@ -382,6 +382,7 @@ var/global/list/region_travel_carry_types = list(
 	if(!sea_edge_payload_ok(P)) return null
 	if(!air_crossing_payload_ok(P) || !airship_voyage_payload_ok(P)) return null
 	if(!region_edge_payload_ok(P)) return null
+	if(!train_edge_payload_ok(P)) return null
 	if(!region_admin_send_payload_ok(P)) return null
 	// A region need not share the exact sprite roster to accept a character.
 	if (("hair_design" in P) && !grooming_design_valid(P["hair_design"]))
@@ -508,13 +509,14 @@ var/global/list/region_travel_carry_types = list(
 		// A ship's crew arrive aboard her (naval/ship_crossing.dm).
 		// A walker over a shared map edge comes out on the facing edge (region_edge.dm).
 		// Someone an admin sent lands where the admin chose (region_admin_send.dm).
-		var/turf/at = space_flight_arrival_turf(P, incoming) || sea_crossing_arrival_turf(P, incoming) || air_crossing_arrival_turf(P, incoming) || airship_voyage_arrival(P, incoming, T) || region_admin_send_arrival_turf(P, incoming) || party_train_arrival_turf(P) || region_edge_arrival_turf(P, incoming) || (incoming ? region_travel_return_trail_turf(P) : null) || T
+		var/turf/at = space_flight_arrival_turf(P, incoming) || sea_crossing_arrival_turf(P, incoming) || air_crossing_arrival_turf(P, incoming) || airship_voyage_arrival(P, incoming, T) || region_admin_send_arrival_turf(P, incoming) || train_edge_arrival_turf(P, incoming) || party_train_arrival_turf(P) || region_edge_arrival_turf(P, incoming) || (incoming ? region_travel_return_trail_turf(P) : null) || T
 		var/mob/living/human/H = region_travel_build(P, at)
 		space_flight_arrived(H, P, incoming)
 		sea_crossing_arrived(H, P, incoming)
 		air_crossing_arrived(H, P, incoming)
 		airship_voyage_arrived(H, P, incoming)
 		region_edge_arrived(H, P, incoming)
+		train_edge_arrived(H, P, incoming)
 		region_admin_send_arrived(H, P, incoming, get_turf(H) || at)
 		// A recorded trip (or a refused one coming back) makes this land the home.
 		// A journal replay after a reload already told the coordinator once;
@@ -563,6 +565,7 @@ var/global/list/region_travel_carry_types = list(
 			space_flight_replayed(H, P)
 			sea_crossing_replayed(H, P)
 			region_edge_replayed(H, P)
+			train_edge_replayed(H, P)
 			qdel(H)
 
 /proc/region_travel_build(list/P, turf/T)
@@ -1061,7 +1064,7 @@ var/global/list/region_stopped_alerted = list()
 			stayed[H] = items
 			continue
 		var/payload = H.region_travel_payload(items, travel_party(H), region_raid_peer(destination), travel_extra(H), leave_behind)
-		if(length(payload) > ((findtext(payload, "\"ship\":") || findtext(payload, "\"plane\":") || findtext(payload, "\"airship\":")) ? REGION_TRAVEL_SHIP_PAYLOAD_MAX : REGION_TRAVEL_PAYLOAD_MAX))
+		if(length(payload) > ((findtext(payload, "\"ship\":") || findtext(payload, "\"plane\":") || findtext(payload, "\"airship\":") || findtext(payload, "\"train\":")) ? REGION_TRAVEL_SHIP_PAYLOAD_MAX : REGION_TRAVEL_PAYLOAD_MAX))
 			stayed[H] = "You carry too much to travel."
 			continue
 		// The destination decodes with the same rules; never escrow what it would drop.

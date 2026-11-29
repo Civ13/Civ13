@@ -1129,3 +1129,10 @@ engines (`train_crash_units()`):
   wagon breaks loose from impact 1.
 
 Every engine in the train is left stopped with its throttle shut.
+
+## Driving into the next land
+
+A train driven forward to the end of a line at a border that leads on into
+another land (a walk link) drives on over it whole, riders and loads included,
+onto the line that meets it on the far side. See
+[trains over linked map edges](train-edge-crossing.md).

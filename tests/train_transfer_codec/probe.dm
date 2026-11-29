@@ -3,7 +3,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 12
+	maxx = 20
 	maxy = 24
 	maxz = 1
 	turf = /turf/floor/dirt
@@ -47,6 +47,62 @@ var/global/train_codec_runtime_error = FALSE
 			raw[key] = value
 		world.log << "CODEC DIAG field=[key] value=[raw[key]] null=[isnull(raw[key])] num=[isnum(raw[key])] text=[istext(raw[key])]"
 	world.log << "CODEC DIAG raw_valid=[train_transfer_structure_state_valid(A.type, raw)] raw_count=[raw.len]"
+// A rider made without a species (it never needs one here).
+/mob/living/human/train_codec_rider/New()
+	return
+/mob/living/human/train_codec_rider/update_icons()
+	return
+// A train driven over the east edge (x 20) of the fixture
+// (train_edge_crossing.dm): where it lands, and the record its driver carries.
+/proc/train_codec_edge_probe()
+	for(var/x = 13 to 20)
+		track_make_rail(locate(x, 4, 1), EAST, FALSE)
+	train_codec_check("edge_run", train_edge_run("east", 4) == 8)
+	var/list/centres = train_edge_strip_at("east", 4, 4, TRUE)
+	train_codec_check("edge_strip_on_line", islist(centres) && centres.len == 4 && centres[1] == locate(16, 4, 1) && centres[4] == locate(19, 4, 1))
+	train_codec_check("edge_strip_too_long", !train_edge_strip_at("east", 4, 8, TRUE))
+	train_codec_check("edge_strip_needs_line", !train_edge_strip_at("east", 12, 3, TRUE))
+	var/mob/living/human/train_codec_rider/bystander = new(locate(17, 5, 1))
+	train_codec_check("edge_strip_bystander_blocks", !train_edge_strip_at("east", 4, 4, TRUE))
+	// The line is blocked: fresh track is laid beside it, never through the bystander.
+	var/list/landing = train_edge_landing_between("east", 2, 23, 4, 4)
+	var/list/laid = islist(landing) ? landing[1] : null
+	train_codec_check("edge_fresh_track", islist(laid) && landing[2] && laid[1] == locate(16, 3, 1) && rail_straight_along(locate(20, 3, 1), WEST) && rail_straight_along(locate(16, 3, 1), WEST))
+	qdel(bystander)
+	landing = train_edge_landing_between("east", 2, 23, 3, 4)
+	train_codec_check("edge_line_preferred", islist(landing) && !landing[2] && islist(landing[1]) && landing[1][1] == locate(16, 3, 1))
+	// The record: the rider is collected, never encoded; the crate is.
+	var/obj/structure/trains/locomotive/L = new(locate(14, 20, 1))
+	L.dir = EAST
+	var/obj/structure/closet/crate/C = new(locate(14, 20, 1))
+	var/mob/living/human/train_codec_rider/R = new(locate(14, 20, 1))
+	var/list/riders = list()
+	var/list/capture = train_transfer_capture(L, "ckey:trainfixture", "alpha", "beta", "edge", null, riders)
+	if(capture["error"]) world.log << "CODEC DIAG edge capture error: [capture["error"]]"
+	var/list/M = capture["manifest"]
+	train_codec_check("edge_rider_collected", islist(M) && riders.len == 1 && riders[1][1] == R && riders[1][2] == 1 && riders[1][3] == 2 && !length(M["accounts"]) && length(M["entities"]) == 1 && M["entities"][1]["kind"] == "crate")
+	if(!islist(M)) return
+	var/list/record = list("manifest" = M, "from" = list(list(14, 20, 1)), "heading" = EAST, "edge" = list("east", 0.5, "beta"))
+	train_codec_check("edge_record_ok", train_edge_record_ok(record))
+	var/list/P = list("rail_trip" = M["journey"], "rail_seat" = list(1, 2), "train" = record)
+	train_codec_check("edge_payload_ok", train_edge_payload_ok(json_decode(json_encode(P))))
+	P["rail_seat"] = list(1, 4)
+	train_codec_check("edge_bad_seat_refused", !train_edge_payload_ok(P))
+	P["rail_seat"] = list(1, 2)
+	P["rail_trip"] = md5("another trip")
+	train_codec_check("edge_other_trip_refused", !train_edge_payload_ok(P))
+	train_codec_check("edge_rider_only_ok", train_edge_payload_ok(list("rail_trip" = M["journey"], "rail_seat" = list(1, 2))))
+	var/list/bad = json_decode(json_encode(record))
+	bad["from"] = list()
+	train_codec_check("edge_short_from_refused", !train_edge_record_ok(bad))
+	// Stripped, then built again facing inland on the laid track.
+	train_edge_strip(capture)
+	train_codec_check("edge_stripped", QDELETED(L) && QDELETED(C) && !QDELETED(R))
+	var/list/one = list(locate(19, 3, 1))
+	var/obj/structure/trains/B = train_transfer_build(M, one, WEST, TRUE)
+	train_codec_check("edge_built_inland", istype(B) && B != L && B.loc == one[1] && B.dir == WEST && (locate(/obj/structure/closet/crate) in B.loc))
+	train_codec_check("edge_seat_turf", train_edge_seat_in(train_consist_list(B), 1, 2) == one[1])
+	train_codec_check("edge_railheads_clean", length(train_edge_clean_railheads(list(list("east", "beta", 0.4, 9, 0.05), list("up", "beta", 0.4, 9, 0.05), list("east", "beta", 2, 9, 0.05)))) == 1)
 /proc/train_codec_probe()
 	var/obj/structure/closet/crate/C = new(locate(3, 3, 1))
 	C.name = "Journey cargo"
@@ -258,6 +314,7 @@ var/global/train_codec_runtime_error = FALSE
 		train_codec_probe()
 		train_codec_baseline_probe()
 		train_codec_heavy_probe()
+		train_codec_edge_probe()
 	catch(var/exception/E)
 		train_codec_runtime_error = TRUE
 		world.log << "Fixture aborted: [E] at [E.file]:[E.line]"
