@@ -43,6 +43,10 @@
 	if (href_list["chat_translate"])
 		chat_translator.handle_topic(src, href_list)
 		return
+	// The reader changed Translate chat or My language in the chat window.
+	if (href_list["chat_translate_pref"])
+		chat_translator.save_reader_choice(src, href_list["chat_translate_pref"], href_list["lang"])
+		return
 
 	if (!usr || usr != mob)	//stops us calling Topic for somebody else's client. Also helps prevent usr=null
 		return

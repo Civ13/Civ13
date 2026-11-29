@@ -88,7 +88,10 @@ const settle = page => page.waitForTimeout(150);
     const load = async () => {
       await page.goto(pathToFileURL(fixture).href, { waitUntil: 'load', timeout: 15000 });
       await page.waitForFunction(() => window.__chatTestReady === true, null, { timeout: 15000 });
+      // Stand-in for the world, which saves the choice with game preferences.
+      await page.evaluate(() => { window.__prefsSent = []; window.chatSendTranslatePrefs = (mode, lang) => window.__prefsSent.push(mode + ':' + lang); });
     };
+    const setMode = mode => page.evaluate(m => { const box = document.getElementById('chat-translate-mode'); box.value = m; box.dispatchEvent(new Event('change')); }, mode);
     await load();
     await page.evaluate(() => localStorage.clear());
     await load();
@@ -98,7 +101,7 @@ const settle = page => page.waitForTimeout(150);
     }));
 
     // Defaults on an English desktop: off, English (Val, 2026-11-22).
-    check(!(await page.evaluate(() => document.getElementById('chat-translate-on').checked)), 'translation is off by default on an English desktop');
+    check(await page.evaluate(() => document.getElementById('chat-translate-mode').value) === 'demand', 'an English desktop starts with the Translate button only');
     check(await page.evaluate(() => document.getElementById('chat-translate-lang').value) === 'en', 'default language is English');
     await page.evaluate(m => window.receiveMessage(m), say("<span class='ooc'>OOC: <EM>Lucia:</EM> <span class='message chat-tr'>hola amigo</span></span>"));
     await settle(page);
@@ -114,7 +117,7 @@ const settle = page => page.waitForTimeout(150);
     await settle(page);
     let firstLine = await page.evaluate(() => { const m = document.querySelector('#messages > .message'); const t = m.querySelector('.chat-translation'); return { tr: t ? t.textContent : null, offer: !!m.querySelector('.chat-translate-offer') }; });
     check(firstLine.tr === 'Translated from Spanish:hello friend' && !firstLine.offer, 'pressing Translate shows the translation: ' + JSON.stringify(firstLine));
-    check((await page.evaluate(() => document.getElementById('chat-translate-on').checked)) === false, 'pressing Translate leaves automatic translation off');
+    check((await page.evaluate(() => document.getElementById('chat-translate-mode').value === 'auto')) === false, 'pressing Translate leaves automatic translation off');
     await page.evaluate(m => window.receiveMessage(m), say("<span class='ooc'>OOC: <EM>Bo:</EM> <span class='message chat-tr'>zzq vvk pplm</span></span>"));
     await settle(page);
     await page.click('#messages > .message:last-child .chat-translate-offer button');
@@ -127,7 +130,7 @@ const settle = page => page.waitForTimeout(150);
     const firstRun = async langs => {
       await page.evaluate(l => { localStorage.clear(); localStorage.setItem('__test_langs', JSON.stringify(l)); }, langs);
       await load();
-      return page.evaluate(() => ({ on: document.getElementById('chat-translate-on').checked, lang: document.getElementById('chat-translate-lang').value }));
+      return page.evaluate(() => ({ on: document.getElementById('chat-translate-mode').value === 'auto', lang: document.getElementById('chat-translate-lang').value }));
     };
     let first = await firstRun(['pt-BR', 'en-US']);
     check(first.on && first.lang === 'pt', 'Portuguese desktop starts on, into Portuguese: ' + JSON.stringify(first));
@@ -138,21 +141,22 @@ const settle = page => page.waitForTimeout(150);
     // A saved choice always wins over the desktop.
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem('__test_langs', JSON.stringify(['de-DE'])); localStorage.setItem('civ13-chat-translate-v2', JSON.stringify({ enabled: false, lang: 'de' })); });
     await load();
-    check(!(await page.evaluate(() => document.getElementById('chat-translate-on').checked)), 'a saved "off" stays off on a German desktop');
+    check(!(await page.evaluate(() => document.getElementById('chat-translate-mode').value === 'auto')), 'a saved "off" stays off on a German desktop');
     // An old v1 setting keeps its language; a non-English one turns it on.
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem('civ13-chat-translate-v1', JSON.stringify({ enabled: false, lang: 'de' })); });
     await load();
     check(await page.evaluate(() => document.getElementById('chat-translate-lang').value) === 'de', 'old saved language is kept');
-    check(await page.evaluate(() => document.getElementById('chat-translate-on').checked), 'old non-English language starts on');
+    check(await page.evaluate(() => document.getElementById('chat-translate-mode').value === 'auto'), 'old non-English language starts on');
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem('civ13-chat-translate-v1', JSON.stringify({ enabled: true, lang: 'en' })); });
     await load();
-    check(!(await page.evaluate(() => document.getElementById('chat-translate-on').checked)), 'old English setting on an English desktop starts off');
+    check(!(await page.evaluate(() => document.getElementById('chat-translate-mode').value === 'auto')), 'old English setting on an English desktop starts off');
     await page.evaluate(() => localStorage.clear());
     await load();
-    await page.evaluate(() => { const on = document.getElementById('chat-translate-on'); on.checked = true; on.dispatchEvent(new Event('change')); });
-    check(JSON.parse(await page.evaluate(() => localStorage.getItem('civ13-chat-translate-v2'))).enabled === true, 'turning it on is saved');
+    await setMode('auto');
+    check(JSON.parse(await page.evaluate(() => localStorage.getItem('civ13-chat-translate-v2'))).mode === 'auto', 'turning it on is saved');
+    check((await page.evaluate(() => window.__prefsSent)).join() === 'auto:en', 'the choice is sent to be saved with game preferences');
     await load();
-    check(await page.evaluate(() => document.getElementById('chat-translate-on').checked), 'turned on stays on after reload');
+    check(await page.evaluate(() => document.getElementById('chat-translate-mode').value === 'auto'), 'turned on stays on after reload');
 
     await page.evaluate(msgs => msgs.forEach(m => window.receiveMessage(m)), [
       say("<span class='ooc'><span class='ooc'>OOC: <EM>Lucia:</EM> <span class='message chat-tr'>hola amigo</span></span></span>"),
@@ -180,7 +184,7 @@ const settle = page => page.waitForTimeout(150);
 
     // A pair that needs a download offers a button and never downloads on arrival.
     await page.evaluate(m => window.receiveMessage(m), say("<span class='ooc'>OOC: <EM>Hans:</EM> <span class='message chat-tr'>Danke fur das Eisen</span></span>"));
-    await settle(page);
+    await page.waitForSelector('.chat-translate-setup button', { timeout: 5000 }).catch(() => {});
     lines = await translations();
     check(lines[7].setup && lines[7].tr === null, 'a downloadable pair shows a download button');
     check((await page.evaluate(() => window.__tr.created)).indexOf('de>en') === -1, 'no download starts without a click');
@@ -188,7 +192,7 @@ const settle = page => page.waitForTimeout(150);
     await settle(page);
     lines = await translations();
     check(!lines[8].setup, 'each pair is offered once');
-    await page.click('.chat-translate-setup button');
+    if (await page.$('.chat-translate-setup button')) await page.click('.chat-translate-setup button');
     await settle(page);
     lines = await translations();
     check(lines[7].tr === 'Translated from German:thanks for the iron', 'clicking downloads and translates that line: ' + lines[5].tr);
@@ -208,13 +212,23 @@ const settle = page => page.waitForTimeout(150);
     check((await page.evaluate(() => window.__tr.detected.length)) === 0, 'restored history is not sent for translation (was ' + before + ' before reload)');
     check((await page.evaluate(() => document.querySelectorAll('.chat-translation').length)) === 0, 'restored lines show no translation');
 
-    // Turning it off stops new work; changing language drops queued results.
-    await page.evaluate(() => { const on = document.getElementById('chat-translate-on'); on.checked = false; on.dispatchEvent(new Event('change')); });
+    // Off stops new work and shows no Translate buttons (Val, 2026-11-29);
+    // changing language drops queued results.
     await page.evaluate(m => window.receiveMessage(m), say("<span class='ooc'>OOC: <EM>Lucia:</EM> <span class='message chat-tr'>hola amigo</span></span>"));
+    await setMode('demand');
+    await page.evaluate(m => window.receiveMessage(m), say("<span class='ooc'>OOC: <EM>Lucia:</EM> <span class='message chat-tr'>hola de nuevo</span></span>"));
     await settle(page);
-    check((await page.evaluate(() => window.__tr.detected.length)) === 0, 'off means nothing is translated');
+    check((await page.evaluate(() => document.querySelectorAll('.chat-translate-offer').length)) === 1, 'on demand offers a Translate button: ' + (await page.evaluate(() => document.querySelectorAll('.chat-translate-offer').length)));
+    await setMode('off');
+    check((await page.evaluate(() => document.querySelectorAll('.chat-translate-offer').length)) === 0, 'turning it off removes Translate buttons on screen');
+    const detectedOff = await page.evaluate(() => window.__tr.detected.length);
+    await page.evaluate(m => window.receiveMessage(m), say("<span class='ooc'>OOC: <EM>Lucia:</EM> <span class='message chat-tr'>hola otra vez</span></span>"));
+    await settle(page);
+    check((await page.evaluate(() => window.__tr.detected.length)) === detectedOff, 'off means nothing is translated');
+    check((await page.evaluate(() => document.querySelectorAll('.chat-translate-offer').length)) === 0, 'off means no Translate buttons');
+    check((await page.evaluate(() => document.getElementById('chat-translate-status').textContent)).indexOf('no Translate buttons') !== -1, 'status says it is off');
     await page.evaluate(() => {
-      const on = document.getElementById('chat-translate-on'); on.checked = true; on.dispatchEvent(new Event('change'));
+      const on = document.getElementById('chat-translate-mode'); on.value = 'auto'; on.dispatchEvent(new Event('change'));
       const sel = document.getElementById('chat-translate-lang'); sel.value = 'de'; sel.dispatchEvent(new Event('change'));
     });
     check(JSON.parse(await page.evaluate(() => localStorage.getItem('civ13-chat-translate-v2'))).lang === 'de', 'language choice saved on this computer');
@@ -245,12 +259,28 @@ const settle = page => page.waitForTimeout(150);
     await settle(page);
     await settle(page);
     const sentToServer = await page.evaluate(() => window.__sent);
-    check(sentToServer.length === 2 && sentToServer[0].text === 'the rain is coming' && sentToServer[1].text === 'hola mundo' && sentToServer[1].lang === 'en', 'server gets marked bodies with the language: ' + JSON.stringify(sentToServer));
+    check(sentToServer.length === 1 && sentToServer[0].text === 'hola mundo' && sentToServer[0].lang === 'en', 'server gets marked non-English bodies with the language, plain English stays home: ' + JSON.stringify(sentToServer));
     check((await page.evaluate(() => window.__tr.detected.length)) === detectedBefore, 'on-device detector unused in server mode');
     lines = await translations();
     check(lines[lines.length - 2].tr === 'Translated from Spanish:hi friend (server)', 'server translation shown: ' + lines[lines.length - 2].tr);
     check(lines[lines.length - 3].tr === null && lines[lines.length - 1].tr === null, 'empty answers and garbled speech show nothing');
     await page.evaluate(() => window.setTranslateServer('0'));
+
+    // The world's saved choice wins over this computer's copy; with none
+    // saved there yet, a choice made here is copied into game preferences.
+    await page.evaluate(() => { window.__prefsSent = []; window.setTranslatePrefs('off', 'fr'); });
+    check(await page.evaluate(() => document.getElementById('chat-translate-mode').value + ':' + document.getElementById('chat-translate-lang').value) === 'off:fr', 'saved game preferences are applied');
+    check(JSON.parse(await page.evaluate(() => localStorage.getItem('civ13-chat-translate-v2'))).mode === 'off', 'and copied to this computer');
+    check((await page.evaluate(() => window.__prefsSent.length)) === 0, 'applying the saved choice does not send it back');
+    await page.evaluate(() => window.setTranslatePrefs('bogus', 'xx'));
+    check(await page.evaluate(() => document.getElementById('chat-translate-mode').value) === 'off', 'an unknown mode is ignored');
+    await page.evaluate(() => window.setTranslatePrefs('', ''));
+    check((await page.evaluate(() => window.__prefsSent)).join() === 'off:fr', 'empty game preferences get this computer\'s choice');
+    await page.evaluate(() => localStorage.clear());
+    await load();
+    await page.evaluate(() => window.setTranslatePrefs('', ''));
+    check((await page.evaluate(() => window.__prefsSent.length)) === 0, 'a desktop default is never saved for the player');
+    await setMode('auto');
 
     // Bursts are bounded.
     await page.evaluate(() => { for (let i = 0; i < 200; i++) window.receiveMessage(encodeURIComponent("<span class='ooc'>OOC: <EM>X:</EM> <span class='message chat-tr'>hola amigo " + i + '</span></span>')); });
