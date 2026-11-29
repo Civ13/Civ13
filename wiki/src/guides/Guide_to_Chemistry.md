@@ -31,6 +31,11 @@ An empty extraction kit also purifies ore into its element. Use the kit on a sta
 - **Hydrogen and oxygen.** An electrolysis tank (or another gas works) fills a gasbag. Use the gasbag on a reaction bench with an installed beaker to bubble **10 units** of its gas into the beaker each time.
 - **Hydrogen, chlorine and sodium hydroxide.** Build a chlor-alkali brine cell, anchor it and connect cable power (6). Pour in salt water or seawater from an open container, or pipe in water and salt. Each step turns 2 salt and 2 water into 1 hydrogen, 1 chlorine and 2 sodium hydroxide. Fill a gasbag with the hydrogen. Use an empty glass container on the cell to draw chlorine or sodium hydroxide, or pipe them away. Seawater is only a little salty, so concentrated brine works much faster.
 - **Calcium.** Once you know Galvanic Cells, use an empty extraction kit on quicklime from a lime kiln. Each use takes one lump and gives 3 calcium and 2 oxygen.
+- **Phosphorus.** Use an empty extraction kit on a bone stack to char and grind one bone into 5 bone ash. At a heated reaction bench, 4 bone ash, 2 sulphuric acid and 2 carbon make 2 phosphorus.
+- **Bromine and iodine.** Once you know Pharmacology, the reaction bench frees halogens from salt brine. 20 salt and 1 chlorine make 1 bromine. 20 salt, 1 chlorine and 1 sulphuric acid make 1 iodine. These only work in the bench's installed beaker.
+- **Silicon.** Once you know Electricity, hold coal or charcoal in your other hand and use an empty extraction kit on sand. Each use takes one sand and one coal and gives 5 silicon.
+
+The bench only lists recipes whose research you know. The same goes for a factory reaction vessel.
 
 ## Gelatin from meat or papaya
 
