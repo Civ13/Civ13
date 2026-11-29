@@ -43,6 +43,8 @@ Once your society knows Emergency Medicine, a **medical analyzer** (3 electronic
 
 Once your society knows Modern Medicine, a **patient monitor** (4 electronics) keeps watch over a patient in bed. Set it beside a bed, medical bed or operating table and click it to switch it on: examine it to read the patient's heartbeat and breathing, and its screen flashes an alarm the moment their heart stops.
 
+To write down what the handbook finds, hold a blank sheet of paper in your other hand while you consult the handbook on a living patient. The sheet becomes their **medical record**: blood type, current illness, resistances, lost limbs and the prostheses fitted to them, signed with your name. The patient can carry it to a doctor in another land.
+
 Once a test names the poison, some poisons have their own antidote:
 
 - **Arsenic** and mercury: dimercaprol (Modern Medicine age; glycerol, bromine and sodium sulfide) binds them in the blood.
