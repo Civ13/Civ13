@@ -32,6 +32,9 @@
 	if(!account || !isnum(slot))
 		return FALSE
 	resting = resting ? 1 : 0
+	// Every bed sleep refreshes the sheet the gateway shows (character_summary.dm).
+	if(resting)
+		character_summary_note()
 	if(character_rest_resting(account, slot) == resting)
 		return FALSE
 	return !!shared_records.add(account, "character_rest", list("slot" = slot, "resting" = resting), account)
