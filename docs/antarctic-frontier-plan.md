@@ -91,18 +91,19 @@ nearly all of them).
 
 - **Stone to Bronze Ages: meteoric iron.** Iron meteorites can be cold-hammered
   on an anvil into a small number of meteoric iron bars without smelting, as
-  people did long before the Iron Age. Bars work like iron of good quality for
-  blades and tools, so an early group that reaches Antarctica by sea gets iron
-  tools ages ahead. Placeholder: 2 to 6 bars per meteorite, by weight.
+  people did long before the Iron Age. Meteoric iron bars work as iron, so an
+  early group that reaches Antarctica by sea gets iron tools ages ahead: 3 to
+  6 bars from an iron meteorite, 2 to 3 from a stony-iron one (plus 1 to 3
+  peridots).
 - **Industrial ages: nickel and cobalt.** Iron meteorites also yield nickel and
-  cobalt ore (`alloy_steels.dm`) without the 3% mining roll, still bound by the
-  existing age gates for the alloys they make.
-- **Age 8 on: iridium.** An arc furnace or laboratory separates iridium from an
-  iron or stony-iron meteorite. Iridium is new, found only in meteorites, and
-  used in small amounts: the programme's iridium-lined thrust chamber (part 3),
-  long-life electrical contacts and spark plugs, and an iridium-tipped pen nib
-  that never wears out (a scholar's prize). Placeholder: 1 iridium per iron
-  meteorite, 50% per pallasite.
+  cobalt ore (`alloy_steels.dm`) without the mining roll: 2 to 4 nickel from
+  age 4, 1 to 2 cobalt from age 5.
+- **Age 8 on: iridium.** A reaction bench dissolves an iron or stony-iron
+  meteorite for its iridium (always from iron, half the time from stony-iron),
+  4 to 8 nickel ore and 2 to 4 cobalt ore, instead of the bars. Iridium is
+  new and found only in meteorites. Its first use is the programme's
+  iridium-lined thrust chamber (part 3); other uses stay optional upgrades.
+  Code: `code/modules/1713/antarctic_meteorite_working.dm`.
 - **Research.** Every kind is a natural-science find
   (`naturalist_finds.dm`). A lunar or Martian meteorite analysed at a mission
   console counts as a survey sample for Planetary Survey, and the Martian one
