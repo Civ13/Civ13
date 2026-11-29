@@ -233,6 +233,12 @@
 	icon_state = "bleacher"
 	applies_material_colour = FALSE
 
+// A bench has no tall back to hide the sitter behind, and a north-facing one
+// drawn above mobs left people walking over it showing only a head and shoes.
+// Keep every bleacher below mobs so the sitter is drawn on the seat.
+/obj/structure/bed/chair/wood/bleacher/update_layer()
+	layer = OBJ_LAYER
+
 /obj/structure/bed/chair/wood/bleacher/r
 	name = "wood bleacher"
 	desc = "A long bench like seat for a church."
