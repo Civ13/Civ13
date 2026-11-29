@@ -1,4 +1,4 @@
-"""Exercise IV attachment and detachment using projected DM and fake engine effects."""
+"""Exercise IV interaction and Examine using projected DM and fake engine effects."""
 import re
 import sys
 import unittest
@@ -304,6 +304,62 @@ class IVDragTests(unittest.TestCase):
         self.process(drip)
         self.assertIsNone(drip.attached)
         self.assertEqual(self.transfers, [self.patient])
+
+
+class IVExamineTests(unittest.TestCase):
+    def setUp(self):
+        self.user = SimpleNamespace(x=2, y=2, z=1)
+        self.drip = SimpleNamespace(x=4, y=4, z=1, loc=object(), beaker=None)
+        self.usr = self.user
+        self.messages = []
+        self.base_examines = []
+
+        def view(radius, center=None):
+            if center is None:
+                center = self.usr
+            return [
+                atom for atom in (self.user, self.drip)
+                if atom.z == center.z and max(abs(atom.x - center.x), abs(atom.y - center.y)) <= radius
+            ]
+
+        declaration = '/obj/structure/iv_drip/examine'
+        source = source_adapter.read('code/game/objects/structures/iv_drip.dm')
+        body = source_adapter.extract(source, declaration).replace('..(user)', 'parent_examine(user)')
+        # The output stub records recipients while leaving the visibility and content branches intact.
+        body = re.sub(r'(?m)^(\t+to_chat\(\w+, ).*\)$', r'\1"detail")', body)
+        self.env = dict(usr=self.usr, view=view, parent_examine=self.base_examines.append,
+                        to_chat=lambda recipient, message: self.messages.append(recipient))
+        old = source_adapter.FIELDS
+        try:
+            source_adapter.FIELDS += ('beaker',)
+            self.examine = source_adapter.project(declaration + '(mob/user)\n' + body + '\n',
+                                                  declaration, 'src, user', self.env, method=True)
+        finally:
+            source_adapter.FIELDS = old
+
+    def test_visible_three_tiles_away_only_gets_base_examine(self):
+        self.drip.x = 5
+        self.examine(self.drip, self.user)
+        self.assertEqual(self.base_examines, [self.user])
+        self.assertEqual(self.messages, [])
+
+    def test_visible_two_tiles_diagonal_gets_details(self):
+        self.examine(self.drip, self.user)
+        self.assertEqual(self.base_examines, [self.user])
+        self.assertEqual(self.messages, [self.user] * 3)
+
+    def test_drip_on_another_level_only_gets_base_examine(self):
+        self.drip.z = 2
+        self.examine(self.drip, self.user)
+        self.assertEqual(self.base_examines, [self.user])
+        self.assertEqual(self.messages, [])
+
+    def test_detail_messages_go_to_explicit_viewer(self):
+        self.usr = SimpleNamespace(x=1, y=2, z=1)
+        self.env['usr'] = self.usr
+        self.drip.beaker = SimpleNamespace(reagents=SimpleNamespace(reagent_list=SimpleNamespace(len=1)))
+        self.examine(self.drip, self.user)
+        self.assertEqual(self.messages, [self.user] * 3)
 
 
 if __name__ == '__main__':

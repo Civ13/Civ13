@@ -176,19 +176,20 @@
 
 /obj/structure/iv_drip/examine(mob/user)
 	..(user)
-	if (!(user in view(2)) && user!=loc) return
+	if (user != loc && !(src in view(2, user)))
+		return
 
 	to_chat(user, "The IV drip is [mode ? "injecting" : "taking blood"].")
 
 	if (beaker)
 		if (beaker.reagents && beaker.reagents.reagent_list.len)
-			to_chat(usr, "<span class='notice'>Attached is \a [beaker] with [beaker.reagents.total_volume] units of liquid.</span>")
+			to_chat(user, "<span class='notice'>Attached is \a [beaker] with [beaker.reagents.total_volume] units of liquid.</span>")
 		else
-			to_chat(usr, "<span class='notice'>Attached is an empty [beaker].</span>")
+			to_chat(user, "<span class='notice'>Attached is an empty [beaker].</span>")
 	else
-		to_chat(usr, "<span class='notice'>No chemicals are attached.</span>")
+		to_chat(user, "<span class='notice'>No chemicals are attached.</span>")
 
-	to_chat(usr, "<span class='notice'>[attached ? attached : "No one"] is attached.</span>")
+	to_chat(user, "<span class='notice'>[attached ? attached : "No one"] is attached.</span>")
 
 /obj/structure/iv_drip/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
 	if (height && istype(mover) && mover.checkpass(PASSTABLE)) //allow bullets, beams, thrown objects, mice, drones, and the like through.
