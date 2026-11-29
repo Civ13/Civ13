@@ -942,6 +942,24 @@ def live_mainland_revision(host):
     return revision
 
 
+def recorded_mainland_revision(host):
+    """The mainland's installed build, read from its build record and DMB stamp alone.
+
+    Offline regions use this when the mainland cannot confirm its build live (it is
+    loading, busy, asleep or down): a build record only moves once a handover's new
+    world holds the port, so it never names a build the mainland will not run. Two
+    equal reads guard against a record being rewritten between them. A world that does
+    answer must not report another build than the record (a frozen one is not asked:
+    probing it only queues a connection)."""
+    first = host.built_revision()
+    if not HEX40.fullmatch(first or ''):
+        return None
+    world = None if host.frozen() else host.world()
+    if world and world.get('revision') not in (None, '', first):
+        return None
+    return first if host.built_revision() == first else None
+
+
 def travel_build_refusal(config_path, source, destination, platform=None):
     """An authoritative source-agent check before creating any travel escrow."""
     pending = "The regions' builds cannot be verified right now. Try again later."
@@ -1573,9 +1591,23 @@ class RegionHost(Host):
         except (OSError, RuntimeError, subprocess.SubprocessError):
             return False
 
+    def offline(self):
+        """Not serving players: stopped, cold or asleep. Such a region's build can be
+        updated without the mainland answering; the build is checked again when it
+        wakes or hands over (Val, 2026-11-29: Rail Yard and the other offline regions
+        failed to update while Gaia was still loading after the 516.1689 cutover)."""
+        return bool(self.frozen() or not self.platform.listening(self.config['port']))
+
     def current_mainland_revision(self, group):
         _region, mainland = hosts(group, group['mainland'], self.platform)[0]
-        revision = live_mainland_revision(mainland)
+        try:
+            revision = live_mainland_revision(mainland)
+        except MainlandUpdateDeferred:
+            # A running region keeps waiting for the live answer before it hands over;
+            # an offline one follows the mainland's installed build instead.
+            revision = recorded_mainland_revision(mainland) if self.offline() else None
+            if not revision:
+                raise
         if not self.mainland_ancestor(group, revision, revision):
             raise MainlandUpdateDeferred('the running mainland build is not available in the local repository')
         return revision
