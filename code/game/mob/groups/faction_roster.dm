@@ -47,6 +47,8 @@
 
 // Drops malformed roster rows and limits (a damaged save is never trusted).
 /obj/map_metadata/proc/faction_roster_normalize()
+	// Older saves: slot rows become house rows, one roster per house.
+	faction_house_normalize()
 	var/list/rosters = faction_rosters()
 	for (var/faction in rosters.Copy())
 		var/list/roster = rosters[faction]
@@ -96,7 +98,10 @@
 		limit = min(limit, limits[faction])
 	return limit
 
+// Roster places belong to houses (faction_houses.dm): a character-slot key
+// asks about its house.
 /obj/map_metadata/proc/faction_on_roster(faction, account)
+	account = faction_house_of_key(account)
 	if (!account)
 		return FALSE
 	var/list/roster = faction_roster(faction)
@@ -105,12 +110,14 @@
 // TRUE when account may not take a new place in faction: the roster is at
 // its limit and the account is not already on it.
 /obj/map_metadata/proc/faction_full_for(faction, account)
+	account = faction_house_of_key(account)
 	if (faction_on_roster(faction, account))
 		return FALSE
 	var/list/roster = faction_roster(faction)
 	return roster.len >= faction_member_limit(faction)
 
 /obj/map_metadata/proc/faction_roster_add(faction, account)
+	account = faction_house_of_key(account)
 	if (!istext(faction) || faction == "none" || !account)
 		return FALSE
 	var/list/rosters = faction_rosters()
@@ -126,22 +133,33 @@
 	return TRUE
 
 /obj/map_metadata/proc/faction_roster_remove(faction, account)
+	account = faction_house_of_key(account)
 	var/list/rosters = faction_rosters()
 	var/list/roster = rosters[faction]
 	if (islist(roster) && account)
 		roster -= account
 
-// A member played: keep the account from going idle. A character that was
-// already a member before rosters existed (or before it went idle) is put back:
-// it is in the faction in play, which is what earns the place.
+// A member played: keep the house from going idle. A character whose house is
+// pledged to another faction (an older save, a new character) follows it
+// (faction_houses.dm). A character that was already a member before rosters
+// existed (or before it went idle) is put back: it is in the faction in play,
+// which is what earns the place.
 /obj/map_metadata/proc/faction_roster_touch(mob/living/human/H)
-	if (!istype(H) || H.stat == DEAD || !H.civilization || H.civilization == "none" || !(H.civilization in custom_civs))
+	if (!istype(H) || H.stat == DEAD)
 		return
-	faction_roster_add(H.civilization, faction_roster_account(H))
+	var/house = faction_house_key(H)
+	var/pledge = faction_house_pledge(house)
+	if (pledge && H.civilization != pledge)
+		faction_house_follow(H, pledge)
+		return
+	if (!H.civilization || H.civilization == "none" || !(H.civilization in custom_civs))
+		return
+	faction_roster_add(H.civilization, house)
 
 /obj/map_metadata/proc/faction_roster_rename(old_name, new_name)
 	faction_rename_assoc_key(faction_rosters(), old_name, new_name)
 	faction_rename_assoc_key(faction_limits(), old_name, new_name)
+	faction_house_rename(old_name, new_name)
 	colony_rename(old_name, new_name)
 	faction_seal_rename(old_name, new_name)
 	coin_issuer_rename(old_name, new_name)

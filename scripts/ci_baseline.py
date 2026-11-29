@@ -459,7 +459,7 @@ SUITES = {
             'tests/faction_membership/probe.dm', 'tests/faction_recruitment/probe.dm',
             'tests/research_persistence/probe.dm', 'code/game/mob/groups/faction_membership.dm',
             'code/game/mob/groups/faction_recruitment.dm', 'code/game/mob/groups/faction_rename.dm',
-            'code/game/mob/groups/factions.dm', 'code/game/objects/structures/stool_bed_chair_nest/bed.dm', 'code/modules/research_tree/research_faction.dm',
+            'code/game/mob/groups/factions.dm', 'code/game/mob/groups/faction_houses.dm', 'code/game/objects/structures/stool_bed_chair_nest/bed.dm', 'code/modules/research_tree/research_faction.dm',
             'code/modules/research_tree/_research_tree_defines.dm',
             'code/modules/research_tree/research_node.dm', 'code/game/objects/map_metadata/_map_metadata.dm')},
     'item_pile_targeting': {'files': ('tests/item_piles/test_sources.py',),
@@ -3140,6 +3140,14 @@ SUITES = {
             'code/game/mob/groups/factions.dm', 'code/modules/persistence/durable_contract.dm',
             'code/game/mob/living/carbon/human/death.dm', 'code/modules/1713/cmss13_squad.dm',
             'civ13.dme')},
+    # Player houses join factions instead of single characters.
+    'faction_houses': {'files': ('tests/faction_houses/test_source.py',),
+        'paths': ('tests/faction_houses/', 'code/game/mob/groups/faction_houses.dm'),
+        'shared_paths': ('tests/faction_recruitment/run.py', 'tests/faction_recruitment/probe.dm',
+            'code/game/mob/groups/faction_roster.dm', 'code/game/mob/groups/faction_membership.dm',
+            'code/game/mob/groups/factions.dm', 'code/game/mob/living/carbon/give.dm',
+            'code/game/mob/groups/faction_creation.dm', 'code/game/mob/groups/colony_charter.dm',
+            'code/game/mob/groups/faction_start.dm', 'code/modules/research_tree/research_faction.dm', 'civ13.dme')},
     # Faction recruitment authority and the shared enrollment transition (#4237).
     'faction_membership': {'files': ('tests/faction_membership/test_source.py',),
         'paths': ('tests/faction_membership/', 'code/game/mob/groups/faction_membership.dm',

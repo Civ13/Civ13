@@ -186,8 +186,9 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 	colony_start_grant = null
 	if (!granted && !map.faction_on_roster(faction, client.ckey))
 		return FALSE
-	H.clear_faction_privileges()
-	H.civilization = faction
+	// The new character's house joins with it (faction_houses.dm); it is
+	// already on this roster unless a colony start was granted.
+	map.faction_house_move(faction_house_of_key(client.ckey), faction, H, FALSE)
 	map.faction_roster_add(faction, client.ckey)
 	H.faction_start_turf = T
 	to_chat(H, SPAN_NOTICE("You start out with [faction]."))

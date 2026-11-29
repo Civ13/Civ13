@@ -103,6 +103,13 @@ var/global/character_slots_max = 3
 	return
 /mob/living/human/proc/remove_faction_symbol_editor()
 	return
+/mob/living/human/var/probe_restrained = FALSE
+/mob/living/human/proc/restrained()
+	return probe_restrained
+// Registered house names (player_houses.dm) are outside this fixture.
+/obj/map_metadata/var/list/player_houses_state = list()
+/obj/map_metadata/proc/player_house_bound_id(account)
+	return null
 
 /obj/map_metadata
 	var/list/custom_civs = list()

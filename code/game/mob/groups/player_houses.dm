@@ -57,6 +57,7 @@
 /mob/living/human/proc/player_houses_menu()
 	set name = "Player Houses"
 	set category = "Faction"
+	faction_house_summary() // faction_houses.dm
 	var/account = player_house_account(src)
 	if(!player_house_feature() || !account)
 		return

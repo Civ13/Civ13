@@ -49,7 +49,9 @@
 		return FALSE
 	var/list/civ_data = faction_leader_record(faction)
 	if (civ_data)
-		return civ_data[4] == H
+		// The seat is held by a house (faction_houses.dm).
+		var/mob/living/human/seat = civ_data[4]
+		return seat == H || (istype(seat) && !QDELETED(seat) && faction_house_shares(seat, H))
 	return H.leader
 
 /obj/map_metadata/proc/is_research_director(mob/living/human/H, faction)
