@@ -373,6 +373,10 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("off_world_mining", "Off-world Mining", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("pressure_suits"), 9))
 	register_research_node(new /datum/research_node("surface_vehicles", "Surface Vehicles", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("off_world_mining"), 9))
 	register_research_node(new /datum/research_node("local_resources", "Local Resources", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("surface_vehicles"), 9))
+	// The space tech after 2026 (docs/antarctic-frontier-plan.md): studied only
+	// at a working polar station on Antarctica (antarctic_programme.dm).
+	register_research_node(new /datum/research_node("polar_programme", "Polar Analogue Programme", "Industrial", 650, 7, RESEARCH_MODE_ANALYSIS, list("life_support","local_resources"), 9))
+	register_research_node(new /datum/research_node("nuclear_thermal", "Nuclear Thermal Propulsion", "Industrial", 620, 7, RESEARCH_MODE_ANALYSIS, list("polar_programme","nuclear_power"), 9))
 	// --- Industrial: Textiles gateway (the clothing lines live in the
 	// standalone Tailoring tree, registered at the bottom of this proc) ---
 	register_research_node(new /datum/research_node("weaving", "Weaving", "Industrial", 60, 0, RESEARCH_MODE_ANALYSIS, null, 0))

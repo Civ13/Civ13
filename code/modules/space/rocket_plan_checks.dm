@@ -72,7 +72,7 @@
 		var/list/cells = list()
 		for (var/i in seg)
 			cells += "[i]"
-			if (D.stack[i] == "E" || D.stack[i] == "V")
+			if (rocket_engine_key(D.stack[i]))
 				engines++
 			if (D.stack[i] == "T")
 				tanks++
@@ -85,7 +85,7 @@
 		var/seen_other = FALSE
 		for (var/i in seg)
 			var/key = D.stack[i]
-			if (key == "E" || key == "V")
+			if (rocket_engine_key(key))
 				if (seen_other)
 					R.error("An engine must sit at the bottom of its stage, under its tanks.", list("[i]"), key)
 					break

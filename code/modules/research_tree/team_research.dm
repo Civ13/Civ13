@@ -33,14 +33,16 @@ var/global/list/big_science_nodes = list(
 	"digital_computing" = list("engineering", "machine_shop"),
 	"rocketry" = list("engineering", "machine_shop"),
 	"orbital_flight" = list("natural_science", "launch_range"),
-	"modern_medicine" = list("natural_science", "operating_theatre"))
+	"modern_medicine" = list("natural_science", "operating_theatre"),
+	"polar_programme" = list("natural_science", "polar_station")) // only there: antarctic_programme.dm
 
 // facility id => list(what to call it, the structure that makes one)
 var/global/list/research_facilities = list(
 	"laboratory" = list("A laboratory (a reaction bench)", /obj/structure/reaction_bench),
 	"machine_shop" = list("A machine shop (a foundry workbench)", /obj/structure/component_workbench/toolsmith/foundry),
 	"launch_range" = list("A launch range (a launch rail)", /obj/structure/launch_rail),
-	"operating_theatre" = list("An operating theatre (an operating table)", /obj/structure/optable))
+	"operating_theatre" = list("An operating theatre (an operating table)", /obj/structure/optable),
+	"polar_station" = list("A working polar research station on Antarctica", /obj/structure/polar_station))
 
 /obj/structure/research_bench
 	var/rushed = FALSE // rushing late subjects: faster, with accidents
@@ -77,7 +79,12 @@ var/global/list/research_facilities = list(
 	if (!B)
 		return TRUE
 	var/list/F = research_facilities[B[2]]
-	return F && !!(locate(F[2]) in range(FACILITY_REACH, src))
+	if (!F)
+		return FALSE
+	for (var/obj/O in range(FACILITY_REACH, src))
+		if (istype(O, F[2]) && research_facility_working(O)) // antarctic_programme.dm
+			return TRUE
+	return FALSE
 
 // Another scholar at the bench who could research this subject alone.
 /obj/structure/research_bench/proc/second_scholar(node_id, mob/living/human/lead)
@@ -127,6 +134,8 @@ var/global/list/research_facilities = list(
 		if (!big_science_assistant(node_id, lead))
 			rate *= BIG_SCIENCE_SOLO_RATE
 		if (!has_research_facility(node_id))
+			if (research_facility_required(node_id)) // antarctic_programme.dm
+				return 0
 			rate *= BIG_SCIENCE_NO_FACILITY_RATE
 		return rate
 	return round(1 + helper_bonus(node_id, lead), 0.01)
@@ -143,7 +152,7 @@ var/global/list/research_facilities = list(
 	if (B)
 		var/list/F = research_facilities[B[2]]
 		rows += list(list("label" = "A second scholar at the bench with [scholar_disciplines[B[1]]] [big_science_assistant_level(node_id)] (a quarter speed without one)", "ok" = big_science_assistant(node_id, lead) ? 1 : 0))
-		rows += list(list("label" = "[F[1]] within [FACILITY_REACH] tiles (half speed without one)", "ok" = has_research_facility(node_id) ? 1 : 0))
+		rows += list(list("label" = "[F[1]] within [FACILITY_REACH] tiles ([research_facility_required(node_id) ? "no progress at all without one" : "half speed without one"])", "ok" = has_research_facility(node_id) ? 1 : 0))
 	else if (lead)
 		var/helpers = research_helpers(node_id, lead).len
 		if (helpers)
