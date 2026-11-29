@@ -932,6 +932,7 @@ var/floor_probe_waits = 0
 	probe_check(fieldbed.buckle_mob(sniper) && sniper.buckled == fieldbed && sniper.lying, "buckling to a field bed keeps the wearer prone")
 	suit.process_interval(2)
 	probe_check(!sniper.ghillie_hidden && sniper.alpha == 255, "buckling a prone wearer reveals them at the next camouflage update")
+	sniper.ghillie_moved_at = world.time - 40
 	suit.process_interval(2)
 	probe_check(!sniper.ghillie_hidden && sniper.alpha == 255, "the wearer stays visible while buckled to the bed")
 	qdel(fieldbed)
