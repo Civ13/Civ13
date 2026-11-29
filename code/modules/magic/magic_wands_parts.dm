@@ -318,7 +318,9 @@
 		return
 
 	examine(mob/user)
-		..(user, 2)
+		..(user)
+		if (!(src in view(2, user)))
+			return
 		var/list/wood_items = list()
 		var/list/core_items = list()
 		for (var/obj/item/O in contents)

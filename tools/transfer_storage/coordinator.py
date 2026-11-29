@@ -48,6 +48,7 @@ from tools.transfer_storage.train_custody import TrainCustody
 from tools.transfer_storage.region import LAND_STAGES, account_key_valid, colony_valid, faction_id_valid, land_id_valid
 from tools.transfer_storage.world_chart import WorldChart, land_home, owner_valid, tile_valid
 from tools.transfer_storage.nations import Nations
+from tools.transfer_storage.mine_service import MineService
 from tools.transfer_storage import records as player_records
 from tools.transfer_storage import karma as player_karma
 
@@ -221,6 +222,11 @@ class Coordinator(TrainCustody):
         self.nations = Nations(self.db)
         self.db.execute('''CREATE TABLE IF NOT EXISTS nation_result(
             store TEXT NOT NULL, id INTEGER NOT NULL, text TEXT, PRIMARY KEY(store, id))''')
+        # Small mines (docs/multi-depth-mining.md), in the chart's slots, and the
+        # outcome of each world's ask until its agent acknowledges it.
+        self.mines = MineService(self.db, self.chart)
+        self.db.execute('''CREATE TABLE IF NOT EXISTS mine_result(
+            store TEXT NOT NULL, id INTEGER NOT NULL, mine TEXT, text TEXT, PRIMARY KEY(store, id))''')
         # Shared player records (records.py): staff records about accounts,
         # written here only, published as files beside the regions.
         player_records.init_group(self.db)
@@ -745,6 +751,22 @@ class Coordinator(TrainCustody):
                         old[r['id']] = self.nations.decide(name, r)
                         self.db.execute('INSERT INTO nation_result VALUES (?, ?, ?)', (store, r['id'], old[r['id']]))
                 nation_results[name] = [{'id': i, 'text': old[i]} for i in sorted(ids)]
+            # Mine asks, the same way: an outcome (the mine, and why it was
+            # refused) is kept until the agent drops the ask.
+            mine_results = {}
+            lands = {r for r in regions if r not in self.chart.slots}
+            for name, a in asked.items():
+                store = 'mine:' + str(a.get('store') or '')
+                requests = [r for r in a.get('mine_requests') or [] if type(r) is dict and isinstance(r.get('id'), int)]
+                ids = {r['id'] for r in requests}
+                old = {i: (m, t) for i, m, t in self.db.execute('SELECT id, mine, text FROM mine_result WHERE store = ?', (store,))}
+                for i in set(old) - ids:
+                    self.db.execute('DELETE FROM mine_result WHERE store = ? AND id = ?', (store, i))
+                for r in requests:
+                    if r['id'] not in old:
+                        old[r['id']] = self.mines.decide(name, r, lands)
+                        self.db.execute('INSERT INTO mine_result VALUES (?, ?, ?, ?)', (store, r['id']) + old[r['id']])
+                mine_results[name] = [{'id': i, 'mine': old[i][0], 'text': old[i][1]} for i in sorted(ids)]
             self.db.execute('COMMIT')
         except Exception:
             self.db.execute('ROLLBACK')
@@ -753,6 +775,7 @@ class Coordinator(TrainCustody):
         lands = self.lands()
         # Courses whose land the host has opened (or could not) since the last pass,
         # and lands nobody has been to for 7 days.
+        self.mines.refresh()
         self.chart.refresh_courses()
         for region in self.chart.expire():
             self.land_lost(region)
@@ -760,6 +783,7 @@ class Coordinator(TrainCustody):
         chart_rev = self.chart.key()
         chart = None
         nations = self.nations.snapshot()
+        mines = self.mines.snapshots(list(asked))
         for name, answer in asked.items():
             url, token = regions[name]
             since = answer.get('rev', 0) if answer.get('epoch') == epoch else 0
@@ -772,6 +796,7 @@ class Coordinator(TrainCustody):
                     'chart_done': chart_done.get(name, []),
                     'chart_pass_results': chart_pass_results.get(name, []),
                     'nations': nations, 'nation_results': nation_results.get(name, []),
+                    'mines': mines.get(name, {}), 'mine_results': mine_results.get(name, []),
                     'colony_grants': [{'ckey': c, 'faction': f} for c, f in self.db.execute(
                         'SELECT ckey, faction FROM colony_grant WHERE region = ? ORDER BY ckey', (name,))],
                     'travelling': dict(self.db.execute(

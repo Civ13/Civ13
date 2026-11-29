@@ -201,7 +201,7 @@ var/global/list/car_workshop_prototypes = list()
 			powersource.connections -= src
 		powersource = O
 		powersource.connections |= src
-		to_chat(H, SPAN_NOTICE("Workshop connected to the power cable."))
+		to_chat(H, SPAN_NOTICE("You connect \the [src] to the power cable."))
 		return
 	if (project && istype(O, /obj/structure/vehicleparts/movement))
 		project_add(H, O)
@@ -297,6 +297,37 @@ var/global/list/car_workshop_prototypes = list()
 			to_chat(H, SPAN_NOTICE(assembled_message(choice)))
 	finish_work()
 	return result
+
+// A press only draws power while it works, so nothing links it to a cable
+// ahead of time: a power point serves machines with a standing demand, and a
+// save does not keep the link. Before each draw the press joins a laid cable
+// on or next to its tile (a live one first), or else the nearest power point
+// in reach. A cable dragged onto the press is kept while it still reaches.
+/obj/structure/car_workshop/proc/find_cable()
+	if (!isturf(loc))
+		return
+	var/obj/structure/cable/linked = powersource
+	if (linked && !QDELETED(linked) && (src in linked.connections) && cable_reach(linked))
+		return
+	var/obj/structure/cable/best = null
+	for (var/obj/structure/cable/C in range(1, src))
+		if (QDELETED(C) || !isturf(C.loc))
+			continue
+		if (!best || (C.powerflow > 0 && best.powerflow <= 0))
+			best = C
+	if (!best)
+		power_point_moved()
+		return
+	power_point_forget_owner()
+	if (powersource)
+		power_point_unlink_source()
+	powersource = best
+	best.connections |= src
+
+/obj/structure/car_workshop/draw_cable_power()
+	if (powerneeded > 0)
+		find_cable()
+	return ..()
 
 /obj/structure/car_workshop/proc/finish_work()
 	if (powersource)
