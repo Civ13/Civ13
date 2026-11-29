@@ -26,6 +26,10 @@ python3 tests/dictionary_era/prepare.py --output <new dir> --write   # regenerat
 
 The fixture holds only the dictionary helpers, the production speech prefixes
 (`capitalize(sanitize())` for say, `sanitize()` for whisper) and `probe.dm`.
+`run_native.py --byond-bin <bin> --output <new dir> --rust-g <library>` runs
+the same check with rust_g loaded and fails if the helper fell back to the
+regex; the native runner sweep picks it up.
+
 It runs with `-trusted` in its own directory, opens no game world and starts no
 other process. It reports which engine it used. On Linux without
 `librust_g.so` that is the regex fallback, which the rust_g path must match
