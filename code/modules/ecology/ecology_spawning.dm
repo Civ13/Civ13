@@ -30,6 +30,7 @@
 #define ECO_BEACH 8
 #define ECO_SAND 16
 #define ECO_WATER 32
+#define ECO_WINTER_PASTURE 64
 
 var/global/datum/ecology_spawner/ecology_spawner = null
 // Set when an admin turns ecology spawning off, so it does not restart itself.
@@ -110,12 +111,12 @@ var/global/ecology_admin_disabled = FALSE
 	var/B = ECO_BEACH
 	var/A = ECO_SAND
 	var/W = ECO_WATER
-	return list(
+	var/list/roster = list(
 		eco_species("deer", list(/mob/living/simple_animal/deer/male, /mob/living/simple_animal/deer/female), list("temperate", "taiga"), G|D|S, 1.2, 70, 2, 3, list(/mob/living/simple_animal/deer)),
 		eco_species("elk", list(/mob/living/simple_animal/deer/elk/male, /mob/living/simple_animal/deer/elk/female), list("taiga", "tundra"), G|D|S, 0.5, 25, 2, 2, list(/mob/living/simple_animal/deer/elk)),
 		eco_species("reindeer", list(/mob/living/simple_animal/deer/reindeer/male, /mob/living/simple_animal/deer/reindeer/female), list("tundra", "taiga"), D|S, 0.8, 30, 2, 4, list(/mob/living/simple_animal/deer/reindeer)),
 		eco_species("dik-dik", list(/mob/living/simple_animal/deer/dikdik/male, /mob/living/simple_animal/deer/dikdik/female), list("savanna", "semiarid"), G|D|A, 0.8, 20, 2, 2, list(/mob/living/simple_animal/deer/dikdik)),
-		eco_species("rabbit", list(/mob/living/simple_animal/rabbit), list("temperate", "taiga", "semiarid"), G|D, 0.8, 40, 1, 2),
+		eco_species("rabbit", list(/mob/living/simple_animal/rabbit), list("temperate", "taiga", "semiarid"), G|D, 0.8, 40, 1, 2, null, list(/mob/living/simple_animal/rabbit/arctic_hare)),
 		eco_species("wild boar", list(/mob/living/simple_animal/boar_boar, /mob/living/simple_animal/boar_gilt), list("temperate", "taiga", "jungle"), G|D|S, 0.4, 30, 2, 2),
 		eco_species("sheep", list(/mob/living/simple_animal/sheep, /mob/living/simple_animal/sheep/female), list("temperate", "taiga", "tundra", "semiarid"), G|D|S, 0.7, 50, 2, 4),
 		eco_species("goat", list(/mob/living/simple_animal/goat, /mob/living/simple_animal/goat/female), list("semiarid", "desert", "taiga", "temperate"), G|D|S|A, 0.4, 40, 2, 3),
@@ -143,8 +144,7 @@ var/global/ecology_admin_disabled = FALSE
 		eco_species("seagull", list(/mob/living/simple_animal/seagull), list("sea", "temperate", "semiarid"), B, 0.8, 20),
 		eco_species("pelican", list(/mob/living/simple_animal/pelican), list("sea"), B, 0.3, 10),
 		eco_species("penguin", list(/mob/living/simple_animal/penguin), list("tundra", "taiga"), S, 0.4, 25, 2, 4),
-		eco_species("fox", list(/mob/living/simple_animal/hostile/fox), list("temperate", "semiarid"), G|D, 0.25, 20),
-		eco_species("arctic fox", list(/mob/living/simple_animal/hostile/fox/arctic), list("tundra", "taiga"), S, 0.3, 15),
+		eco_species("fox", list(/mob/living/simple_animal/hostile/fox), list("temperate", "semiarid"), G|D, 0.25, 20, 1, 1, null, list(/mob/living/simple_animal/hostile/fox/arctic)),
 		eco_species("wolf", list(/mob/living/simple_animal/hostile/wolf, /mob/living/simple_animal/hostile/wolf/female), list("temperate", "taiga"), G|D|S, 0.2, 24, 2, 3),
 		eco_species("white wolf", list(/mob/living/simple_animal/hostile/wolf/white, /mob/living/simple_animal/hostile/wolf/white/female), list("tundra"), S, 0.3, 16, 2, 3),
 		eco_species("black bear", list(/mob/living/simple_animal/hostile/bear/boar/black, /mob/living/simple_animal/hostile/bear/sow/black), list("temperate"), G|D, 0.08, 8),
@@ -154,6 +154,20 @@ var/global/ecology_admin_disabled = FALSE
 		eco_species("jaguar", list(/mob/living/simple_animal/hostile/panther/jaguar), list("jungle", "savanna"), G|D, 0.1, 6),
 		eco_species("wildcat", list(/mob/living/simple_animal/pet/cat/wild), list("temperate", "semiarid", "savanna"), G|D, 0.1, 8),
 		eco_species("lion", list(/mob/living/simple_animal/hostile/sabertooth/lion), list("savanna", "semiarid"), G|D|A, 0.2, 8, 1, 3),
+	)
+
+	// Antarctica shares the tundra/taiga climate labels, not their northern fauna.
+	if (!map || map.ID != MAP_NOMADS_EARTH_ANTARCTICA)
+		roster += ecology_northern_species()
+	return roster
+
+/proc/ecology_northern_species()
+	var/G = ECO_GRASS
+	var/P = ECO_WINTER_PASTURE
+	var/S = ECO_SNOW
+	return list(
+		eco_species("arctic hare", list(/mob/living/simple_animal/rabbit/arctic_hare), list("tundra", "taiga"), G|P, 1.0, 45, 1, 3),
+		eco_species("arctic fox", list(/mob/living/simple_animal/hostile/fox/arctic), list("tundra", "taiga"), S, 0.3, 15),
 	)
 
 // Most specific species whose covered base is an ancestor of the type, or null.
@@ -333,6 +347,14 @@ var/global/list/ecology_species_table = null
 		return ECO_WATER
 	return 0
 
+// Winter grass remains snow for existing species and foraging tables.
+// The habitat index adds a bit for animals which need the edible cover.
+/proc/ecology_habitat_ground(turf/T)
+	var/ground = ecology_ground(T)
+	if (ground == ECO_SNOW && istype(T, /turf/floor/winter/grass))
+		return ground | ECO_WINTER_PASTURE
+	return ground
+
 // Climate of an open outdoor area with air and gravity, or null.
 /proc/ecology_outdoor_climate(turf/T)
 	var/area/A = get_area(T)
@@ -380,7 +402,7 @@ var/global/list/ecology_species_table = null
 	return FALSE
 
 /proc/ecology_habitat_error(turf/T, list/biomes, grounds = ECO_GRASS | ECO_DIRT)
-	if (!T || !(ecology_ground(T) & grounds))
+	if (!T || !(ecology_habitat_ground(T) & grounds))
 		return "ground"
 	var/climate = ecology_outdoor_climate(T)
 	if (!climate || !(climate in biomes))
@@ -412,7 +434,7 @@ var/global/list/ecology_species_table = null
 					var/x = min(world.maxx, (cx - 1) * ECOLOGY_CELL_SIZE + rand(1, ECOLOGY_CELL_SIZE))
 					var/y = min(world.maxy, (cy - 1) * ECOLOGY_CELL_SIZE + rand(1, ECOLOGY_CELL_SIZE))
 					var/turf/T = locate(x, y, z)
-					var/ground = ecology_ground(T)
+					var/ground = ecology_habitat_ground(T)
 					if (!ground)
 						continue
 					var/climate = ecology_outdoor_climate(T)

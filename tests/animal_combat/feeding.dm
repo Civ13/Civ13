@@ -98,3 +98,64 @@
 	combat_assert(wildlife_deaths.tick() && findtext(wildlife_deaths.last_report, "4 animal deaths") && !wildlife_deaths.causes.len, "Hourly report did not write and reset the tally")
 	combat_assert(!wildlife_deaths.tick(), "Report repeated within the hour")
 	feeding_clear()
+
+/proc/combat_arctic_fox_checks()
+	feeding_clear()
+	var/mob/living/simple_animal/hostile/fox/arctic/F = new(locate(4, 4, 1))
+	var/mob/living/simple_animal/rabbit/arctic_hare/H = new(locate(5, 4, 1))
+	F.see_in_dark = 8
+	F.do_behaviour()
+	combat_assert(!F.target_mob, "Fed arctic fox hunted")
+	F.simplehunger = F.predator_hunting_hunger - 1
+	F.do_behaviour()
+	combat_assert(F.target_mob == H && F.stance == HOSTILE_STANCE_ATTACK, "Hungry arctic fox did not hunt an arctic hare")
+	F.LostTarget()
+	combat_assert(!F.target_mob && F.stance == HOSTILE_STANCE_IDLE, "Fox kept a lost food target for generic hostile reacquisition")
+	F.simplehunger = 100
+	F.check_food()
+	combat_assert(F.target_mob == H, "Desperate fox lost its hunt to the empty food scan")
+	F.stance = HOSTILE_STANCE_TIRED
+	F.stance_step = 4
+	F.check_food()
+	combat_assert(F.stance == HOSTILE_STANCE_ATTACK, "Desperate fox could not recover after a chase")
+
+	F.melee_damage_lower = 20
+	F.melee_damage_upper = 20
+	F.next_melee_attack = 0
+	F.AttackTarget()
+	combat_assert(H.stat == DEAD && F.feeding_on == H, "Fox did not eat its kill")
+	F.next_melee_attack = 0
+	F.predator_feeding_tick()
+	combat_assert(F.simplehunger > 100, "Hare did not restore fox hunger")
+
+	feeding_clear()
+	F = new(locate(4, 4, 1))
+	F.simplehunger = 100
+	var/mob/living/simple_animal/rabbit/pet = new(locate(5, 4, 1))
+	var/mob/living/human/P = new(locate(3, 4, 1))
+	pet.friends += P
+	F.npc_subtile_enabled = FALSE
+	F.npc_subtile_species_enabled = FALSE
+	F.turns_since_move = F.move_to_delay
+	var/turf/before_roaming = get_turf(F)
+	F.check_food()
+	combat_assert(!F.target_mob && get_turf(F) != before_roaming, "Empty food scan did not roam, or targeted a person or a tame rabbit")
+
+	feeding_clear()
+	var/turf/floor/WG = locate(4, 4, 1)
+	WG = WG.ChangeTurf(/turf/floor/winter/grass)
+	var/turf/snow = locate(6, 4, 1)
+	snow = snow.ChangeTurf(/turf/floor/winter)
+	var/list/species = ecology_default_species()
+	var/datum/ecology_species/S = ecology_match_species(/mob/living/simple_animal/rabbit/arctic_hare, species)
+	combat_assert(S && S.name == "arctic hare", "Arctic hares did not get independent ecology targets")
+	combat_assert((ecology_habitat_ground(WG) & S.grounds) && !(ecology_habitat_ground(snow) & S.grounds), "Arctic hare habitat includes bare snow or excludes edible winter grass")
+	H = new(locate(3, 4, 1))
+	combat_assert(feeding_until_fed(H), "Arctic hare could not feed on the winter grass it spawns on")
+
+	var/original_id = map.ID
+	map.ID = MAP_NOMADS_EARTH_ANTARCTICA
+	species = ecology_default_species()
+	map.ID = original_id
+	combat_assert(!ecology_match_species(/mob/living/simple_animal/rabbit/arctic_hare, species) && !ecology_match_species(/mob/living/simple_animal/hostile/fox/arctic, species), "Antarctica admitted northern animals through a parent species")
+	feeding_clear()

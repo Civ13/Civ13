@@ -65,3 +65,9 @@ open water. Seeding places swarms only in open water.
 winter grass is pasture, seed eaters forage in grass and bushes, camels browse
 cacti, berry bushes and dead plants are left alone, and the death tally counts
 starvation, predator, person and other deaths and writes its hourly report.
+
+The Arctic fox fixture checks that an idle, hungry fox hunts a wild hare, eats
+its kill, resumes a chase after resting, and roams when only a person and a
+tame rabbit are nearby. It also verifies that hares can forage on the winter
+grass where they spawn and that Antarctica does not receive the northern
+fox or hare through a parent species.
