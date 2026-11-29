@@ -38,5 +38,7 @@ in the same or a follow-up PR, bump its version in both
 and give the maintainer numbered release steps; the maintainer publishes
 releases. Launcher internals: [Launcher guide](../../../docs/agent-guides/launcher/README.md).
 
+Upgrading BYOND on the hosts: `civ13-byond-upgrade`.
+
 Deployment, agent control, MCP and bots:
 [Operations and integrations guide](../../../docs/agent-guides/operations-integrations/README.md).
