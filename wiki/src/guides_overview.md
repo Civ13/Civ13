@@ -43,6 +43,8 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Animals, Dogs & Mounts](guides/Guide_to_Animals.md)
 - [Beekeeping](guides/Guide_to_Beekeeping.md)
 - [Mice & Pests](guides/Guide_to_Mice.md)
+- [Wild Animals](guides/Guide_to_Wild_Animals.md)
+- [Hunting](guides/Guide_to_Hunting.md)
 
 ## [Crafting & Materials](topics/Crafting_and_Materials.md)
 

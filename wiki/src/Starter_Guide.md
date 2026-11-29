@@ -296,9 +296,11 @@ You want to avoid these unless you're robust or need some pelts:
 - Mammoths
 - Panthers and jaguars
 - Snakes
-- Piranhas (inhabit jungle river waters — throw some meat in the water if it looks suspicious)
+- Piranhas (in jungle rivers: a nip on the foot means get out of the water)
 - Mosquitoes
 - Alligators
+
+See [Wild Animals](guides/Guide_to_Wild_Animals.md) for which animals live in each land, and [Hunting](guides/Guide_to_Hunting.md) for how predators behave and how to hunt safely.
 
 ### Night time
 

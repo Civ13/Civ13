@@ -15,4 +15,4 @@ What hurts you and how to deal with it: wounds and illness first, then cold, wea
 - **[Pollution](../guides/Guide_to_Pollution.md)**: How industry soils the ground and what that does to crops.
 <!-- /nav -->
 
-Related: [Food & Farming](Food_and_Farming.md) for hunger and thirst, [Building & Homes](Building_and_Homes.md) for shelter, and [Your First Day](../guides/Guide_to_Your_First_Day.md#your-first-night) for the first-night list.
+Related: [Food & Farming](Food_and_Farming.md) for hunger and thirst, [Building & Homes](Building_and_Homes.md) for shelter, [Hunting](../guides/Guide_to_Hunting.md) for dangerous wildlife, and [Your First Day](../guides/Guide_to_Your_First_Day.md#your-first-night) for the first-night list.

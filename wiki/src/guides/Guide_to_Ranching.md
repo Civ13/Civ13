@@ -195,6 +195,8 @@ While nobody is connected to a world, its animals wait: they don't move, get hun
 
 ## Wildlife
 
+For every wild animal by climate, how dangerous it is and what it gives, see [Wild Animals](Guide_to_Wild_Animals.md); for how they behave, see [Hunting](Guide_to_Hunting.md).
+
 <table class="sortable">
 <thead>
 <tr class="header">
