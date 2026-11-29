@@ -154,28 +154,9 @@
 
 /obj/structure/bed/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (istype(W,/obj/item/stack))
-		if (padding_material)
-			to_chat(user, "\The [src] is already padded.")
-			return
-		var/obj/item/stack/C = W
-		if (C.amount < 1) // How??
-			user.drop_from_inventory(C)
-			qdel(C)
-			return
-		var/padding_type //This is awful but it needs to be like this until tiles are given a material var.
-		if (istype(W,/obj/item/stack/material))
-			var/obj/item/stack/material/M = W
-			if (M.material && (M.material.flags & MATERIAL_PADDING))
-				padding_type = "[M.material.name]"
-		if (!padding_type)
-			to_chat(user, "You cannot pad \the [src] with that.")
-			return
-		C.use(1)
-		if (!istype(loc, /turf))
-			user.drop_from_inventory(src)
-			loc = get_turf(src)
-		to_chat(user, "You add padding to \the [src].")
-		add_padding(padding_type)
+		var/padding_type = prepare_furniture_padding(src, W, user, padding_material)
+		if (padding_type)
+			add_padding(padding_type)
 		return
 
 	else if (istype(W, /obj/item/weapon/wirecutters))
@@ -204,6 +185,29 @@
 			qdel(W)
 	else
 		..()
+
+/proc/prepare_furniture_padding(obj/furniture, obj/item/stack/stock, mob/user, material/installed_padding)
+	if (installed_padding)
+		to_chat(user, "\The [furniture] is already padded.")
+		return
+	if (stock.amount < 1)
+		user.drop_from_inventory(stock)
+		qdel(stock)
+		return
+	var/padding_type
+	if (istype(stock, /obj/item/stack/material))
+		var/obj/item/stack/material/padding_stack = stock
+		if (padding_stack.material && (padding_stack.material.flags & MATERIAL_PADDING))
+			padding_type = "[padding_stack.material.name]"
+	if (!padding_type)
+		to_chat(user, "You cannot pad \the [furniture] with that.")
+		return
+	stock.use(1)
+	if (!istype(furniture.loc, /turf))
+		user.drop_from_inventory(furniture)
+		furniture.loc = get_turf(furniture)
+	to_chat(user, "You add padding to \the [furniture].")
+	return padding_type
 
 /proc/furniture_padding_sheet(material/padding, turf/site)
 	// These two materials have real stacks but no generic stack_type mapping.

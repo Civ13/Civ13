@@ -11,6 +11,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests/primitive_woodworking'))
 from source_adapter import block, compile_body
 BED = (ROOT / 'code/game/objects/structures/stool_bed_chair_nest/bed.dm').read_text()
+STOOL = (ROOT / 'code/game/objects/structures/stool_bed_chair_nest/stools.dm').read_text()
+PADDING_CALLERS = (
+    (BED, '/obj/structure/bed/attackby('),
+    (STOOL, '/obj/item/weapon/stool/attackby('),
+)
 BASES = ('/obj/structure/bed/sofa', '/obj/structure/bed/chair/sofa')
 KINDS = tuple(base + suffix for base in BASES for suffix in ('', '/left', '/right'))
 
@@ -36,19 +41,30 @@ def material_stack(material='cloth', amount=3):
     return stack
 
 
-def padding_parent(sofa, stock):
-    # Execute the stack branch only. Chat/interpolation and uninitialized DM
-    # locals are explicit adapters; retain material flag checks, debit and call.
-    source = block(BED, '/obj/structure/bed/attackby(')
-    source = source[:source.index('\n\telse if (istype(W, /obj/item/weapon/wirecutters))')]
-    source = re.sub(r'(?m)^(\t+)to_chat\(.*$', r'\1fixture_chat()', source)
-    source = source.replace('var/padding_type //', 'var/padding_type = null //')
-    source = source.replace('"[M.material.name]"', 'M.material.name')
-    action, _ = compile_body(source, '/obj/structure/bed/attackby(', 'self,W,user',
-        dict(istype=lambda obj, kind: getattr(obj, 'type', '').startswith(kind),
-             MATERIAL_PADDING=1, fixture_chat=lambda: None),
-        ('padding_material', 'loc', 'add_padding'))
-    action(sofa, stock, None)
+def padding_parent(furniture, stock, caller=PADDING_CALLERS[0], *, floor=None):
+    events = []
+    env = dict(istype=lambda obj, kind: getattr(obj, 'type', '').startswith(kind),
+               MATERIAL_PADDING=1, to_chat=lambda user, message: events.append(('chat', message)),
+               qdel=lambda item: events.append(('delete', item)),
+               get_turf=lambda item: floor)
+    # Project the shared proc and each caller's stack branch from production.
+    signature = '/proc/prepare_furniture_padding('
+    helper = block(BED, signature)
+    helper = (helper.replace('\n\tvar/padding_type\n', '\n\tvar/padding_type = null\n')
+              .replace('"[padding_stack.material.name]"', 'padding_stack.material.name')
+              .replace(r'\The [furniture]', 'The furniture')
+              .replace(r'\the [furniture]', 'the furniture'))
+    env['prepare_furniture_padding'], _ = compile_body(
+        helper, signature, 'furniture,stock,user,installed_padding', env)
+    body, signature = caller
+    source = block(body, signature)
+    stack_branch = source.index('if (istype(W,/obj/item/stack))')
+    wirecutters = source.index('\n\telse if (istype(W, /obj/item/weapon/wirecutters))', stack_branch)
+    action, _ = compile_body(signature + '\n\t' + source[stack_branch:wirecutters],
+                             signature, 'self,W,user', env, ('padding_material', 'add_padding'))
+    user = NS(drop_from_inventory=lambda item: events.append(('drop', item)))
+    action(furniture, stock, user)
+    return events
 
 
 def recovery_environment(outputs):
@@ -195,13 +211,51 @@ class SofaMaterials(unittest.TestCase):
             self.assertEqual(stock.amount, 2)
             self.assertIsNone(sofa.padding_material)
 
-    def test_supported_bed_padding_still_pays_and_records_material(self):
-        for material in ('cloth', 'leather'):
-            bed = NS(padding_material=None, loc=NS(type='/turf'))
-            bed.add_padding = lambda kind: setattr(bed, 'padding_material', kind)
-            stock = material_stack(material)
-            padding_parent(bed, stock)
-            self.assertEqual((stock.amount, bed.padding_material), (2, material))
+    def test_supported_furniture_padding_pays_and_records_material(self):
+        floor = NS(type='/turf')
+        for caller in PADDING_CALLERS:
+            for material in ('cloth', 'leather'):
+                with self.subTest(caller=caller[1], material=material):
+                    furniture = NS(padding_material=None, loc=NS(type='/mob'))
+                    stock = material_stack(material, amount=1)
+
+                    def use_last_sheet(count):
+                        stock.amount -= count
+                        stock.material = None
+
+                    def apply_padding(kind):
+                        self.assertEqual(stock.amount, 0)
+                        self.assertIs(furniture.loc, floor)
+                        furniture.padding_material = kind
+
+                    stock.use = use_last_sheet
+                    furniture.add_padding = apply_padding
+                    events = padding_parent(furniture, stock, caller, floor=floor)
+                    self.assertEqual(furniture.padding_material, material)
+                    self.assertEqual(events, [('drop', furniture), ('chat', 'You add padding to the furniture.')])
+
+    def test_furniture_padding_rejects_ineligible_stock_before_placement(self):
+        for caller in PADDING_CALLERS:
+            with self.subTest(caller=caller[1]):
+                held = NS(type='/mob')
+                furniture = NS(padding_material='cloth', loc=held)
+                empty = material_stack(amount=0)
+                stock = material_stack('wood')
+                stock.material.flags = 0
+                non_material = NS(type='/obj/item/stack', amount=2)
+                missing_material = material_stack()
+                missing_material.material = None
+
+                self.assertEqual(padding_parent(furniture, empty, caller),
+                                 [('chat', 'The furniture is already padded.')])
+                furniture.padding_material = None
+                self.assertEqual(padding_parent(furniture, empty, caller),
+                                 [('drop', empty), ('delete', empty)])
+                for rejected in (stock, non_material, missing_material):
+                    self.assertEqual(padding_parent(furniture, rejected, caller),
+                                     [('chat', 'You cannot pad the furniture with that.')])
+                self.assertEqual((stock.amount, non_material.amount, missing_material.amount), (3, 2, 3))
+                self.assertIs(furniture.loc, held)
 
     def test_actual_hammer_dispatch_preserves_sofas_and_unrelated_bed(self):
         spec = importlib.util.spec_from_file_location('sofa_refund_adapter', Path(__file__).with_name('test_bedroll.py'))
