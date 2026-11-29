@@ -1320,6 +1320,37 @@ class WatchdogTests(unittest.TestCase):
         record = json.loads(self.host.watchdog_file.read_text())
         self.assertEqual((record['last_event'], record['restarts']), ('crash', [120]))
         self.assertEqual(self.host.status()['watchdog']['last_event'], 'crash')
+        self.assertEqual(self.host.status()['watchdog']['restarts'], [120])
+        self.machine.clock += gaia_host.WATCHDOG_WINDOW_SECONDS
+        self.assertEqual(self.host.status()['watchdog']['restarts'], [],
+                         'a restart outside the watchdog window is not reported as recent')
+        self.assertEqual(json.loads(self.host.watchdog_file.read_text())['restarts'], [120], 'status changes nothing')
+
+    def test_history_keeps_actions_outcomes_and_service_decisions(self):
+        host = gaia_host.Host(self.config, self.machine, script=Path('gaia_host.py'))  # the real log
+        host.via = 'service'
+        host.log({'watchdog': 'crash', 'detail': 'the server exited without being stopped'})
+        self.machine.clients = 0
+        host.via = 'command'
+        operation = host.request('stop')['operation']
+        host.work('stop', operation)
+        entries = host.recent_history()
+        self.assertEqual(entries[0]['watchdog'], 'crash')
+        self.assertEqual((entries[1]['accepted'], entries[1]['via'], entries[1]['operation']), ('stop', 'command', operation))
+        self.assertEqual((entries[-1]['finished'], entries[-1]['phase']), ('stop', 'done'))
+        self.assertEqual(host.status()['history'][-1]['finished'], 'stop')
+        host.kill()
+        self.assertEqual(host.recent_history()[-1]['kill'], 'forced stop')
+
+    def test_history_is_trimmed_to_its_newest_half(self):
+        with mock.patch.object(gaia_host, 'HISTORY_LIMIT_BYTES', 2000):
+            for number in range(200):
+                self.host.history({'n': number})
+            size = self.host.history_file.stat().st_size
+            entries = self.host.recent_history(1000)
+        self.assertLessEqual(size, 2000)
+        self.assertEqual(entries[-1]['n'], 199)
+        self.assertEqual([entry['n'] for entry in entries], list(range(entries[0]['n'], 200)))
 
     def test_a_stopped_or_killed_world_stays_down(self):
         self.host.watch_step(None)
