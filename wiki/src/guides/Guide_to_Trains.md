@@ -1024,3 +1024,23 @@ There is **no automatic station stop, signalling or route reservation** in this 
 The rotator changes the heading of vehicles **on its own tile**. It does not turn an entire coupled train or reverse a whole consist.
 
 Stop and unhitch the individual vehicle before turning it toward the optional east-facing spur. Clear the surrounding tracks, rotate the vehicle into the required direction and use the short spur only for detached-vehicle handling. Restore the rotator to **south** before another train uses the west leg. Do not rotate it beneath a moving or coupled train.
+
+## Driving into a neighbouring land
+
+Where one land carries on into the next (see [Walking to a neighbouring land](Guide_to_Travel.md#walking-to-a-neighbouring-land)), a railway can carry on too, and a whole train can drive across with everyone and everything aboard.
+
+1. Lay **straight** track right up to the edge of the map, on the stretch of edge that leads into the other land.
+2. Someone in the other land lays straight track up to its own edge, close to where a walker from your side would come out (within about two dozen tiles). That line must run straight in from the edge for at least one tile more than your whole train is long.
+3. Drive the train **forward**, front car first, to the end of your line. It stops at the edge, and the driver is asked whether to drive on.
+4. Choose **Drive on**. Everyone aboard is held still while the train leaves, and it comes out on the other land's line: its last car just inside the edge, facing inland and standing still, with each rider back where they stood.
+
+If no line meets yours on the far side, or it is too short, the driver is told before anything leaves. Everyone aboard goes, or nobody does: a train that cannot leave stays where it stood, with everyone still on it.
+
+A train cannot drive on while:
+
+- it is still moving, or it is backing up with its rear car first
+- any car faces the wrong way, is off the rails, or stands on a curve or switch (the whole train must be on straight track)
+- an animal, a body or something the train cannot carry over is aboard (crates, loose items, benches, tables, booths, brake wheels, hopper levers and tank valves can go)
+- someone aboard is logged out, playing as a guest, unconscious, restrained or riding a mount
+
+Riders take what they wear and carry, as with any other trip (see [What you can take](Guide_to_Travel.md#what-you-can-take)).
