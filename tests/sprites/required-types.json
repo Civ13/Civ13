@@ -128,5 +128,11 @@
   "/obj/item/weapon/prosthesis/hook",
   "/obj/item/weapon/prosthesis/hook_wood",
   "/obj/item/weapon/prosthesis/arm_wood",
-  "/obj/item/weapon/prosthesis/arm_jointed"
+  "/obj/item/weapon/prosthesis/arm_jointed",
+  "/obj/item/stack/ore/feedstock/borax",
+  "/obj/item/stack/ore/feedstock/rutile",
+  "/obj/item/stack/ore/feedstock/wolframite",
+  "/obj/item/stack/ore/feedstock/spodumene",
+  "/obj/item/stack/ore/feedstock/fluorite",
+  "/obj/structure/gas_works/air_separation"
 ]

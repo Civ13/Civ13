@@ -229,7 +229,8 @@ var/global/list/region_home_summoned = list()
 	var/account = H && H.persistence_owner_ckey
 	if(!account || !region_home_enabled()) return
 	// A raider who dies in a raid world goes home, not to the start region.
-	var/origin = region_raid_death_origin(H)
+	// So does someone who dies in a mine: home is the land it hangs from (mine_world.dm).
+	var/origin = region_raid_death_origin(H) || mine_world_death_origin()
 	if(!origin)
 		// On a land across the sea nobody has settled yet, a bed does not keep the home (land_choices.dm).
 		if(region_home_bed(account) && !expedition_land_unsettled()) return

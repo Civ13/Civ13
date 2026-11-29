@@ -215,7 +215,7 @@ var/global/list/fluid_vessels = list()
 	controlled_reaction(null)
 	for (var/id in controlled_reactions_by_id)
 		var/datum/chemical_reaction/R = controlled_reactions_by_id[id]
-		if (R.result)
+		if (R.result && R.known_by(user))
 			options[R.name] = R.id
 	var/choice = player_input(user, "Choose the game reaction this vessel runs. It takes a full batch of inputs from its pipes.", name, null, "anything", options, TRUE)
 	if (!choice || !user || user.incapacitated() || get_dist(user, src) > 1)

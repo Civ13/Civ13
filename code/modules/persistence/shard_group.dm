@@ -77,6 +77,8 @@ var/global/datum/shard_group/shard_group = new
 	// Ships sail over linked map edges (naval/ship_edge_crossing.dm). Off until
 	// the host turns it on for the group, with the oceans running.
 	var/edge_travel_oceans = FALSE
+	// Small mines may be dug (mine_heads.dm): the host's group option mines.
+	var/mines = FALSE
 	var/saving_loop = FALSE
 	// host:port of the host's doorman (scripts/gaia-host/doorman.py), which knows
 	// which regions are asleep. Null when the host runs none. A sleeping peer is
@@ -150,6 +152,7 @@ var/global/datum/shard_group/shard_group = new
 		reset_minutes = round(settings["reset_minutes"])
 	doorman = null
 	edge_travel_oceans = settings["edge_travel_oceans"] == TRUE || settings["edge_travel_oceans"] == 1
+	mines = settings["mines"] == TRUE || settings["mines"] == 1
 	if(!isnull(settings["doorman"]))
 		if(!shard_address_valid(settings["doorman"]))
 			return refuse("doorman must be a host:port address")
