@@ -3243,7 +3243,7 @@ def apply_config(group, region_id=None, platform=None):
     """Write the overlays and config.local.txt into set-up regions without a checkout
     or compile. The region's config/config.txt is first restored from its checkout.
     A world reads config.txt when it starts, so the change takes effect at its next
-    restart; host.txt is read at each login. The mainland and start region in each
+    restart; host.txt is read at each login. The mainland, start region and `mines` in each
     region's config/shard_region.json are brought up to the group config too, so a
     world started later agrees with the coordinator (running worlds take both from
     their transfer agent within a minute)."""
@@ -3273,13 +3273,17 @@ def apply_config(group, region_id=None, platform=None):
 
 
 def refresh_shard_region(group, path):
-    """Rewrite the mainland and start region of a region's config/shard_region.json
-    when the group config moved them. True when the file changed; None without one."""
+    """Rewrite the mainland, start region and group option `mines` of a region's
+    config/shard_region.json when the group config changed them, so the option can be
+    turned on without stopping every region for setup (a world reads it when it starts).
+    True when the file changed; None without one."""
     target = path / 'config' / 'shard_region.json'
     if not target.exists():
         return None
     settings = json.loads(target.read_text(encoding='utf-8'))
     wanted = {'mainland': group['mainland'], 'start_region': group['start_region']}
+    if 'mines' in group:
+        wanted['mines'] = group['mines']
     if all(settings.get(key) == value for key, value in wanted.items()):
         return False
     settings.update(wanted)
