@@ -306,8 +306,10 @@ var/global/los_eye_offsets_paused = FALSE
 		var/hi = round((h - 1) / side)
 		var/hj = (h - 1) % side
 		var/count = 0
-		for (var/di = max(0, hi - 1), di <= min(side - 1, hi + 1), di++)
-			for (var/dj = max(0, hj - 1), dj <= min(side - 1, hj + 1), dj++)
+		var/low_j = max(0, hj - 1)
+		var/high_j = min(side - 1, hj + 1)
+		for (var/di in max(0, hi - 1) to min(side - 1, hi + 1))
+			for (var/dj in low_j to high_j)
 				if (hidden_flag[di * side + dj + 1])
 					count++
 		// The count includes the cell itself.
