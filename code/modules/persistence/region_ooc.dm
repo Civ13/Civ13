@@ -156,6 +156,8 @@ var/global/region_ooc_next_poll = 0
 		return discord_ooc_show(name, msg)
 	if (region_ooc_ckey_banned(ckey(speaker_ckey)))
 		return FALSE
+	var/public_name = istext(envelope["fakekey"]) && length(envelope["fakekey"]) ? envelope["fakekey"] : name
+	var/translate_sender = chat_translate_ooc_sender(public_name)
 	var/region_name = html_encode(region_ooc_region_name(source))
 	name = html_encode(name)
 	// Before the mute check: a mute here hides the line here, not on Discord.
@@ -175,7 +177,7 @@ var/global/region_ooc_next_poll = 0
 			display_name = target.holder ? "[fakekey]/([name])" : fakekey
 		else if (length(rank))
 			display_name = "<span class = 'ping'>[rank]</span> [name]"
-		to_chat(target, "<span class='ooc'><span class='[style]'>" + create_text_tag("ooc", "OOC:", target) + " <small>\[[region_name]\]</small> <EM>[display_name]:</EM> <span class='message chat-tr'>[msg]</span></span></span>")
+		to_chat(target, "<span class='ooc'><span class='[style]'>" + create_text_tag("ooc", "OOC:", target) + " <small>\[[region_name]\]</small> <EM>[display_name]:</EM> [chat_translate_mark(msg, TRUE, translate_sender, TRUE)]</span></span>")
 	return TRUE
 
 // The mainland posts a line from a region without its own webhook, in the

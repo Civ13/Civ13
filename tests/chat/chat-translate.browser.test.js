@@ -287,6 +287,107 @@ const settle = page => page.waitForTimeout(150);
     await page.waitForTimeout(600);
     const burst = await page.evaluate(() => window.__tr.detected.length);
     check(burst <= 25, 'a burst of 200 lines is capped (' + burst + ' detected)');
+
+    // A tag identifies the speaker, not their displayed name. Exercise the
+    // regular chat insertion path and use the server stub to observe dispatch.
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('__test_langs', JSON.stringify(['de-DE']));
+    });
+    await load();
+    await page.evaluate(() => {
+      window.setChatIdentity('tagtest');
+      window.__tagRequests = [];
+      window.chatSendTranslate = (id, lang, text) => {
+        window.__tagRequests.push({ id, lang, text });
+        setTimeout(() => window.receiveTranslation(id, 'es', 'tag-test ' + text), 30);
+      };
+      window.setTranslateServer('1');
+      const on = document.getElementById('chat-translate-mode');
+      on.value = 'demand'; on.dispatchEvent(new Event('change'));
+      const lang = document.getElementById('chat-translate-lang');
+      lang.value = 'system'; lang.dispatchEvent(new Event('change'));
+    });
+    check((await page.evaluate(() => window.__prefsSent)).includes('demand:system'), 'the account saves System rather than the device language');
+    const alice = 'ic_' + 'a'.repeat(32), other = 'ic_' + 'b'.repeat(32);
+    const line = (id, text, klass = 'chat-tr') =>
+      say("<span class='say'><span class='name'>Same Name</span> says, <span class='" + klass +
+        "' data-chat-translate-sender='" + id + "'>" + text + '</span></span>');
+    const insert = async (...msgs) => page.evaluate(messages => messages.forEach(m => window.receiveMessage(m)), msgs);
+    const requests = () => page.evaluate(() => window.__tagRequests);
+    await insert(line(alice, 'hola primera'));
+    await page.click('#messages > .message:last-child .chat-translate-sender-choice button');
+    await settle(page);
+    check((await requests()).length === 0, 'tagging does not translate an existing message');
+    await insert(line(other, 'hola diferente'), line(alice, 'hola elegida'), line(alice, 'hola oculta', 'chat-notr'));
+    await settle(page);
+    let filtered = await requests();
+    check(filtered.length === 1 && filtered[0].lang === 'de' && filtered[0].text === 'hola elegida', 'only the tag reaches the selected system locale: ' + JSON.stringify(filtered));
+    check(await page.locator('#messages > .message:last-child .chat-translate-sender-choice').count() === 0, 'unreadable speech has no tag control');
+    check(await page.locator('.chat-translation').count() === 1, 'one selected translation is shown');
+    check(await page.locator('#messages > .message').nth(1).locator('.chat-translate-offer button').count() === 1, 'untagged lines can still be translated manually');
+
+    await page.evaluate(() => {
+      const lang = document.getElementById('chat-translate-lang');
+      lang.value = 'en'; lang.dispatchEvent(new Event('change'));
+      window.chatSendTranslate = (id, lang, text) => window.__tagRequests.push({ id, lang, text });
+    });
+    await insert(line(alice, 'hola cancelada'));
+    await page.waitForFunction(() => window.__tagRequests.length === 2);
+    await page.click('#messages > .message:last-child .chat-translate-sender-choice button');
+    await page.evaluate(() => {
+      const item = window.__tagRequests[1];
+      window.receiveTranslation(item.id, 'es', 'must not surface after untagging');
+    });
+    await insert(line(alice, 'hola sin etiqueta'));
+    await settle(page);
+    filtered = await requests();
+    check(filtered.length === 2 && filtered[1].lang === 'en', 'English overrides the system and untagging stops requests');
+    check(await page.locator('.chat-translation').count() === 1, 'late response from the untagged speaker is discarded');
+    await page.click('#messages > .message:last-child .chat-translate-sender-choice button');
+    const taggedHistory = await page.evaluate(() => {
+      window.dispatchEvent(new Event('pagehide'));
+      return localStorage.getItem('civ13-chat-history-v1:tagtest') || '';
+    });
+    check(taggedHistory.includes('hola elegida') && !taggedHistory.includes('data-chat-translate-sender') &&
+      !taggedHistory.includes('chat-translate-sender-choice'), 'history preserves originals and strips tag metadata');
+    await load();
+    const savedTags = await page.evaluate(() => JSON.parse(localStorage.getItem('civ13-chat-translate-v2')));
+    check(savedTags.scope === 'selected' && savedTags.speakers.join() === alice && savedTags.lang === 'en',
+      'speaker choices and English target persist across a chat reload');
+    // A symbolic saved target follows the second device, while English
+    // stays fixed. An account Off cancels any request the old cache began.
+    for (const [locale, expected] of [['de-DE', 'de'], ['fr-FR', 'fr']]) {
+      await page.evaluate(locale => localStorage.setItem('__test_langs', JSON.stringify([locale])), locale);
+      await load();
+      await page.evaluate(() => {
+        window.__tagRequests = [];
+        window.chatSendTranslate = (id, lang, text) => {
+          window.__tagRequests.push({ id, lang, text });
+          if (window.__tagRequests.length < 3) window.receiveTranslation(id, lang, '');
+        };
+        window.setTranslateServer('1');
+        window.setTranslatePrefs('auto', 'system');
+      });
+      check(await page.locator('#chat-translate-lang').inputValue() === 'system', 'keeps System selection on ' + locale);
+      await insert(line(alice, 'hola sistema ' + locale));
+      await page.waitForFunction(() => window.__tagRequests.length === 1);
+      check((await requests())[0].lang === expected, 'System resolves on ' + locale);
+      await page.evaluate(() => window.setTranslatePrefs('auto', 'en'));
+      await insert(line(alice, 'hola inglés ' + locale));
+      await page.waitForFunction(() => window.__tagRequests.length === 2);
+      check((await requests())[1].lang === 'en', 'explicit English stays fixed on ' + locale);
+      await insert(line(alice, 'hola pendiente ' + locale));
+      await page.waitForFunction(() => window.__tagRequests.length === 3);
+      await page.evaluate(() => {
+        window.setTranslatePrefs('off', 'system');
+        window.receiveTranslation(window.__tagRequests[2].id, 'es', 'late answer');
+      });
+      await insert(line(alice, 'hola apagada ' + locale));
+      await settle(page);
+      check((await requests()).length === 3 && await page.locator('.chat-translation, .chat-translate-offer, .chat-translate-sender-choice').count() === 0,
+        'saved Off suppresses both controls and late answers on ' + locale);
+    }
     check(errors.length === 0, 'no page errors: ' + errors.join('; '));
   } finally {
     if (context) await context.close();

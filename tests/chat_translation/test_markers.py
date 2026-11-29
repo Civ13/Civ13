@@ -38,7 +38,7 @@ class SpeechMarkers(unittest.TestCase):
         self.assertIn('understood = FALSE', self.hear[misunderstand:misunderstand + 100])
 
     def test_marker_wraps_before_display(self):
-        mark = self.hear.index("message = understood ? \"<span class='chat-tr'>[message]</span>\" : \"<span class='chat-notr'>[message]</span>\"")
+        mark = self.hear.index("message = chat_translate_mark(message, understood, sender)")
         self.assertLess(self.hear.index('understood = FALSE'), mark)
         self.assertLess(mark, self.hear.index('on_hear_say('))
         # Language formatting capitalizes; do it before the tag hides the first letter.
@@ -56,12 +56,14 @@ class SpeechMarkers(unittest.TestCase):
                 self.assertLess(spoken, body.index('comprehend_device_speech('))
                 mark = body.index('message = chat_translate_mark(message, comprehended[1] == as_spoken)')
                 self.assertLess(mark, body.index('full_message ='))
-        self.assertIn('/proc/chat_translate_mark(message, understood)', SERVER)
+        self.assertIn('/proc/chat_translate_mark(message, understood, sender = null, ooc_body = FALSE)', SERVER)
 
     def test_only_typed_emotes_are_marked(self):
         body = section(EMOTE, '/mob/proc/custom_emote(', '/mob/proc/emote_dead(')
         self.assertIn('var/typed = FALSE)', body.splitlines()[0])
-        self.assertIn('var/shown = typed ? "<b>[src]</b> <span class=\'chat-tr\'>[input]</span>" : message', body)
+        marker = body.index('shown = "<b>[src]</b> [chat_translate_mark(input, TRUE, sender)]"')
+        self.assertLess(body.index('if (typed)'), marker)
+        self.assertLess(marker, body.index('var/chat_message = CHAT_TYPED(CHAT_IC, shown)'))
         self.assertIn('var/chat_message = CHAT_TYPED(CHAT_IC, shown)', body)
         # The input box, the Me verb and the ^ prefix are typed; canned emotes are not.
         self.assertIn('typed = TRUE', body[body.index('Choose an emote to display.'):body.index('if (input)')])
@@ -72,8 +74,20 @@ class SpeechMarkers(unittest.TestCase):
         self.assertIn('custom_emote(m_type,message)\n\t\t\tbody_motion_emote(act)', HUMAN_EMOTE)
 
     def test_ooc_bodies_are_marked(self):
-        self.assertEqual(VERBS.count("<span class='message chat-tr'>[msg]</span>"), 3)  # OOC, LOOC, LOOC admin copy
-        self.assertEqual(REGION.count("<span class='message chat-tr'>[msg]</span>"), 1)
+        self.assertIn('chat_translate_mark(msg, TRUE, target == src ? null : public_sender, TRUE)', VERBS)
+        self.assertIn('chat_translate_mark(msg, TRUE, t == src ? null : translate_sender, TRUE)', VERBS)
+        self.assertIn('chat_translate_mark(msg, TRUE, translate_sender, TRUE)', REGION)
+        self.assertIn('holder.fakekey : key)', VERBS)
+        self.assertIn('chat_translate_ooc_sender(public_name)', REGION)
+        self.assertNotIn('chat_translate_ooc_sender(speaker_ckey)', REGION)
+
+    def test_hidden_identity_is_not_in_the_sender_marker(self):
+        persona = section(SERVER, '/mob/living/human/proc/chat_translate_ic_sender(', '\n/proc/chat_translate_ooc_sender')
+        self.assertNotIn('ckey', persona)
+        self.assertIn('md5("[chat_translate_persona_seed]:[public_name]")', persona)
+        self.assertIn('understood && !italics && !animal && speaker != src && ishuman(speaker)', self.hear)
+        mark = section(SERVER, '/proc/chat_translate_mark(', '\n\n')
+        self.assertLess(mark.index('if (!understood)'), mark.index('data-chat-translate-sender'))
 
 
 class SavedChoice(unittest.TestCase):
@@ -107,12 +121,12 @@ class ClientContract(unittest.TestCase):
         # v1 saved "on" with every language change, so only its language is
         # kept. Val, 2026-11-29: three modes; an old v2 "enabled" maps to them.
         load = section(CHAT, 'function loadTranslatePrefs() {', '\n        }\n')
-        self.assertIn("const prefs = { mode: 'demand', lang: 'en', saved: false };", load)
+        self.assertIn("const prefs = { mode: 'demand', lang: 'en', saved: false, choice: 'en', scope: 'all', speakers: [] };", load)
         self.assertIn("const TRANSLATE_KEY = 'civ13-chat-translate-v2';", CHAT)
         self.assertIn("const TRANSLATE_MODES = ['off', 'demand', 'auto'];", CHAT)
         saved = load.index("else if (saved && typeof saved.enabled === 'boolean') prefs.mode = saved.enabled ? 'auto' : 'demand';")
         self.assertLess(saved, load.index('return prefs;'))
-        self.assertLess(load.index('return prefs;'), load.index('desktopLang()'))
+        self.assertLess(load.index('return prefs;'), load.index('const old ='))
         self.assertIn("prefs.mode = prefs.lang !== 'en' ? 'auto' : 'demand';", load)
         self.assertIn('navigator.languages', section(CHAT, 'function desktopLang() {', '\n        }\n'))
 
@@ -132,7 +146,7 @@ class ClientContract(unittest.TestCase):
         self.assertIn("if (translatePrefs.lang === 'en' && looksEnglish(text)) return;", offer)
         self.assertEqual(offer.count('enqueueTranslation('), 1)
         self.assertLess(offer.index("addEventListener('click'"), offer.index('enqueueTranslation('))
-        self.assertIn("(translatePrefs.mode === 'auto' || (job.manual && translatePrefs.mode !== 'off'))", section(CHAT, 'function stillWanted(job) {', '\n        }\n'))
+        self.assertIn('(job.manual || automaticTranslationFor(job.sender))', section(CHAT, 'function stillWanted(job) {', '\n        }\n'))
         self.assertLess(queue.index("if (translatePrefs.mode === 'off') return;"), queue.index('offerTranslation(div, text);'))
         self.assertIn('.chat-translate-offer', section(CHAT, 'const TRANSLATE_EXTRAS', ';'))
 

@@ -49,6 +49,11 @@ var/tr_runtime_error = FALSE
 	return T.received["\ref[W] [id]"]
 
 /proc/tr_checks()
+	var/ooc_sender = chat_translate_ooc_sender("Visible_Alias")
+	var/tagged = chat_translate_mark("hola amigo", TRUE, ooc_sender, TRUE)
+	tr_check(ooc_sender == "ooc_visiblealias" && findtext(tagged, "data-chat-translate-sender='ooc_visiblealias'") && findtext(tagged, ">hola amigo</span>"), "OOC marker carries the displayed alias separately from the spoken body")
+	var/garbled = chat_translate_mark("h*la", FALSE, ooc_sender)
+	tr_check(findtext(garbled, "chat-notr") && !findtext(garbled, "data-chat-translate-sender"), "garbled chat has neither a sender marker nor a translate affordance")
 	config = new
 	var/datum/chat_translator/tr_probe/T = new
 	var/datum/tr_window/A = new
@@ -147,6 +152,8 @@ var/tr_runtime_error = FALSE
 	// Translate chat modes (Val, 2026-11-29); stand-in windows are never off.
 	tr_check(chat_translate_clean_mode("off") == "off" && chat_translate_clean_mode("demand") == "demand" && chat_translate_clean_mode("auto") == "auto", "the three modes are known")
 	tr_check(chat_translate_clean_mode("on") == "" && chat_translate_clean_mode(null) == "", "anything else is no mode")
+	tr_check(chat_translate_clean_language_choice("system") == "system" && chat_translate_clean_language_choice("en") == "en", "save symbolic System and explicit English choices")
+	tr_check(chat_translate_clean_language_choice("zz") == "" && !chat_translate_languages["system"], "reject unknown choices and do not send System to the provider")
 	tr_check(!T.reader_turned_off(B), "a stand-in window is not a client")
 
 	// Queue limit: the oldest waiting text is dropped and answered empty.
