@@ -37,6 +37,8 @@ The handbook also feels a living patient's pulse and says what it points to: slo
 
 A handbook shows poisoning only by its signs: something harmful still in the stomach, or poison in the blood. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.
 
+A swallowed poison or intestinal worms show up in a stomach test instead. Scoop the patient's vomit into an empty, open beaker or vial and spin it in the centrifuge: it prints a stomach test report naming the swallowed poisons not yet absorbed, and confirming worms.
+
 ## First-Aid
 
 - The first thing you need to do is drag them (quickly hold CTRL then
