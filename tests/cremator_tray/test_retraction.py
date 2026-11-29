@@ -3,6 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests' / 'save_movement'))
@@ -61,6 +62,51 @@ class CrematorTrayTests(unittest.TestCase):
         close_tray()(cremator)
         self.assertIs(cremator.connected, tray)
         self.assertFalse(tray.deleted)
+
+
+class MorgueTrayExtensionTests(unittest.TestCase):
+    def setUp(self):
+        self.source = (ROOT / 'code/game/objects/structures/morgue.dm').read_text(encoding='utf-8-sig')
+
+    def test_placement_links_and_empties_the_morgue_only_when_the_tray_reaches_the_destination(self):
+        declaration = '/obj/structure/morgue/proc/finish_tray_extension'
+        body = source_adapter.extract(self.source, declaration).replace(
+            'for (var/atom/movable/A as mob|obj in src)', 'for (A in src.contents)')
+        with patch.object(source_adapter, 'FIELDS', source_adapter.FIELDS + ('connected',)):
+            finish = source_adapter.project(f'{declaration}()\n{body}\n', declaration,
+                                            'src, destination', {'qdel': delete_tray}, method=True)
+
+        for reached in (True, False):
+            with self.subTest(reached=reached):
+                tray = SimpleNamespace(connected=None, loc=object(), icon_state='initial', deleted=False)
+                morgue = SimpleNamespace(connected=tray, icon_state='morgue2')
+                moves = []
+
+                def move(target):
+                    self.assertIs(tray.connected, morgue)
+                    self.assertEqual(morgue.icon_state, 'morgue0')
+                    self.assertEqual(tray.icon_state, 'initial')
+                    moves.append(target)
+
+                morgue.contents = [SimpleNamespace(forceMove=move), SimpleNamespace(forceMove=move)]
+                destination = SimpleNamespace(contents=SimpleNamespace(Find=lambda item: reached and item is tray))
+                self.assertIs(finish(morgue, destination), reached)
+                self.assertEqual(moves, [tray.loc, tray.loc] if reached else [])
+                self.assertIs(morgue.connected, tray if reached else None)
+                self.assertIs(tray.connected, morgue if reached else None)
+                self.assertEqual(morgue.icon_state, 'morgue0' if reached else 'morgue2')
+                self.assertEqual(tray.icon_state, 'morguet' if reached else 'initial')
+                self.assertEqual(tray.deleted, not reached)
+
+    def test_hand_and_inside_opening_preserve_their_directions_and_gates(self):
+        hand = source_adapter.extract(self.source, '/obj/structure/morgue/attack_hand')
+        self.assertIn('step(connected, dir)\n\t\tconnected.layer = OBJ_LAYER\n'
+                      '\t\tif (finish_tray_extension(get_step(src, dir)))\n\t\t\tconnected.set_dir(dir)', hand)
+        relay = source_adapter.extract(self.source, '/obj/structure/morgue/relaymove')
+        self.assertIn('if (..(user))\n\t\tif (user.stat)\n\t\t\treturn', relay)
+        self.assertIn('step(connected, EAST)\n\t\tconnected.layer = OBJ_LAYER\n'
+                      '\t\tfinish_tray_extension(get_step(src, EAST))\n\t\treturn', relay)
+        self.assertNotIn('set_dir(', relay)
 
 
 class TrayDropTests(unittest.TestCase):
