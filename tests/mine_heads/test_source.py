@@ -166,7 +166,17 @@ class MineHeads(unittest.TestCase):
         # and a connection after the spill cancels it, so later changes are gathered again.
         check = proc(self.world, '/proc/mine_world_check()')
         self.assertLess(check.index('mine_world_show_guests_out()'), check.index('mine_world_spill()'))
-        self.assertIn('if(clients.len)\n\t\tif(mine_world_spilled)\n\t\t\tmine_world_spilled = FALSE\n\t\t\tfdel(MINE_SPILL_FILE)', check)
+        self.assertIn('if(clients.len)\n\t\treturn', check)
+        # Admission voids a gathered spill before the client can change anything,
+        # and a spill gathered while somebody came in is dropped.
+        login = read('code/modules/client/client_procs.dm')
+        self.assertLess(login.index('if (!mine_world_admit_client(src))'), login.index('clients += src'))
+        admit = proc(self.world, '/proc/mine_world_admit_client(')
+        self.assertLess(admit.index('IsGuestKey(C.key)'), admit.index('mine_world_admissions++'))
+        self.assertIn('if(mine_world_spilled)\n\t\tmine_world_spilled = FALSE\n\t\tfdel(MINE_SPILL_FILE)', admit)
+        spill = proc(self.world, '/proc/mine_world_spill()')
+        self.assertLess(spill.index('var/admissions = mine_world_admissions'), spill.index('CHECK_TICK'))
+        self.assertLess(spill.index('admissions != mine_world_admissions || clients.len'), spill.index('text2file('))
         self.assertIn('IsGuestKey(C.key)', proc(self.world, '/proc/mine_world_show_guests_out()'))
         self.assertIn("not world.get('clients')", read('scripts/shard-group/expedition_slots.py'))
         self.assertIn('mine_world_character(H)', proc(self.world, '/proc/mine_world_occupied()'))

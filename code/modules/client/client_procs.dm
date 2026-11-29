@@ -144,6 +144,10 @@
 	// notice before Login can use a cached grant, even during the poll window.
 	if (gateway_access_enabled())
 		reload_gateway_verified_access(TRUE)
+	// A mine world turns guests away and voids a gathered spill (mine_world.dm).
+	if (!mine_world_admit_client(src))
+		del(src)
+		return
 	clients += src
 	directory[ckey] = src
 

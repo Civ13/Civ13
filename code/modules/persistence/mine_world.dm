@@ -46,6 +46,8 @@ var/global/mine_world_called_at
 var/global/list/mine_world_warned
 // Each sleeping character's ref = world.time it was first seen asleep.
 var/global/list/mine_world_asleep_since
+// How many clients were admitted: a spill gathered while one came in is stale.
+var/global/mine_world_admissions
 
 /obj/map_metadata/nomads/mine
 	title = "A Mine"
@@ -402,6 +404,24 @@ var/global/list/mine_world_asleep_since
 			log_game("Mine world: [H.real_name] could not be carried up yet: [result]")
 		CHECK_TICK
 
+// Called by client/New before a client joins the world: in a mine, a guest is
+// turned away (no account, so no character that can travel), and anyone else
+// voids a gathered spill before they can change anything, so the mine stays
+// open until it is gathered again.
+/proc/mine_world_admit_client(client/C)
+	if(!istype(map, /obj/map_metadata/nomads/mine))
+		return TRUE
+	if(IsGuestKey(C.key))
+		to_chat(C, SPAN_WARNING("Only players with a BYOND account can enter a mine."))
+		log_game("Mine world: guest [C.key] was turned away.")
+		return FALSE
+	mine_world_admissions++
+	if(mine_world_spilled)
+		mine_world_spilled = FALSE
+		fdel(MINE_SPILL_FILE)
+		log_game("Mine world: [C.key] came in after the spill; it is gathered again once nobody is left.")
+	return TRUE
+
 /proc/mine_world_show_guests_out()
 	for(var/client/C in clients)
 		if(IsGuestKey(C.key))
@@ -427,10 +447,6 @@ var/global/list/mine_world_asleep_since
 	// the spill: nothing they did after it was gathered may be lost.
 	mine_world_show_guests_out()
 	if(clients.len)
-		if(mine_world_spilled)
-			mine_world_spilled = FALSE
-			fdel(MINE_SPILL_FILE)
-			log_game("Mine world: somebody connected after the spill; it is gathered again once they leave.")
 		return
 	if(mine_world_spilled)
 		return
@@ -451,11 +467,16 @@ var/global/list/mine_world_asleep_since
 	var/list/info = mine_world()
 	var/list/items = list()
 	var/list/unrecorded = list()
+	var/admissions = mine_world_admissions
 	for(var/z = 1 to world.maxz)
 		for(var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
 			for(var/atom/movable/M in T)
 				mine_world_spill_add(M, items, unrecorded)
 			CHECK_TICK
+	// Somebody came in while it was gathered (it yields): it is gathered again later.
+	if(admissions != mine_world_admissions || clients.len)
+		log_game("Mine world: somebody came in while the spill was gathered; it waits.")
+		return FALSE
 	if(items.len > MINE_SPILL_MAX)
 		log_game("Mine world: [items.len] items are more than one spill holds ([MINE_SPILL_MAX]); it stays open.")
 		message_admins("Mine [info["mine"]] holds [items.len] loose items, more than its entrance store takes. It stays open; clear some by hand.")
