@@ -28,7 +28,7 @@
 	ID = MAP_GATEWAY
 	title = "Gateway"
 	description = "The way in: every player is sent on to their land."
-	// The cartographer's room, with Gaia's volcano framed in its window
+	// The cartographer's room, with a painting on the back wall
 	// (region_gateway_room.dm).
 	lobby_icon = 'icons/lobby/gateway_room.dmi'
 	lobby_icon_wide = 'icons/lobby/gateway_room_wide.dmi'
@@ -103,6 +103,22 @@
 	var/slot = state?["active"]
 	return region_gateway_roster_choice_allowed(C, state, slot) ? slot : 1
 
+// Only a play-session viewer may see their own last-played slot's saved sheet.
+/proc/region_gateway_active_summary(client/C)
+	if(!C || !region_gateway_here() || region_gateway_overview_session(C) || IsGuestKey(C.key))
+		return null
+	var/account = accolade_client_ckey(C)
+	if(!account)
+		return null
+	var/list/state = character_slot_state(account)
+	var/slot = region_gateway_active_slot(C, state)
+	var/list/summary = character_summary_for(account, slot)
+	// An old bed record can outlive a character replaced in the same slot.
+	var/list/named = state["names"]?["[slot]"]
+	if(islist(summary) && islist(named) && istext(named[1]) && summary["name"] != html_encode(named[1]))
+		return null
+	return summary
+
 // Never adopt the slot from a URL. The destination still independently
 // restores and verifies its record; a stale copy may not embody another slot.
 /proc/region_gateway_expected_slot_ok(client/C)
@@ -142,11 +158,34 @@
 		.gw-tabs strong{color:#ffd985;font-weight:bold;border-bottom-color:#ffd985}
 		</style>"}
 
-// One page of character cards. A row is list(slot, safe name, kind), where
-// kind is "current", "switch", "wait" or "locked". tabs is ready-made markup
-// placed above the heading.
+// One page of character cards (layout by Fable). A row is list(slot, safe
+// name, kind, summary), where kind is "current", "switch", "wait" or "locked"
+// and summary is the sheet from character_summary_for() or null. tabs is
+// ready-made markup placed above the heading. Each card is a portrait, the
+// name and its state, the saved sheet, and the card's one button.
 /proc/region_gateway_roster_page(list/rows, tabs = "")
-	var/list/cards = list("<html><head><title>Characters</title>[region_gateway_style()]</head><body><div class='gw'>[tabs]<div class='gw-eyebrow'>Private &middot; your account</div><h1>Your characters</h1><p class='gw-lede'>Choose a character to continue.</p>")
+	var/list/cards = list({"<html><head><title>Characters</title>[region_gateway_style()]<style>
+		.gw-card.gw-char{align-items:flex-start}
+		.gw-char>a.gw-btn{align-self:center}
+		.gw-port{flex:0 0 auto;box-sizing:content-box;width:96px;height:96px;border:1px solid #66513b;border-radius:3px;background:#261f18;overflow:hidden}
+		.gw-port canvas{display:block;width:96px;height:96px;image-rendering:pixelated}
+		.gw-port.gw-none{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8c7c66}
+		.gw-sheet{margin-top:8px;padding-top:7px;border-top:1px solid #54432f}
+		.gw-saved{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#c9a25c;margin-bottom:3px}
+		.gw-facts{font-size:12px;color:#eee5d3;overflow-wrap:anywhere}
+		.gw-facts span{white-space:nowrap;margin-right:14px}
+		.gw-facts i,.gw-sign i{font-style:normal;color:#a99b87;margin-right:5px}
+		.gw-sign{font-size:12px;margin-top:2px;color:#ffd985}
+		.gw-sign-text{font-size:11px;line-height:1.4;color:#bfae96;overflow-wrap:anywhere}
+		.gw-skills{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;margin-top:7px}
+		.gw-skill{display:flex;align-items:center;gap:6px;font-size:11px;line-height:16px;min-width:0}
+		.gw-skill b{flex:0 0 70px;font-weight:normal;color:#bfae96}
+		.gw-bar{flex:1 1 auto;height:5px;border-radius:2px;background:#443623;overflow:hidden}
+		.gw-bar i{display:block;height:5px;background:#b48c4d}
+		.gw-skill u{flex:0 0 34px;text-decoration:none;text-align:right;color:#eee5d3}
+		.gw-empty{font-size:11.5px;color:#a99b87}
+		</style></head><body><div class='gw'>[tabs]<div class='gw-eyebrow'>Private &middot; your account</div><h1>Your characters</h1><p class='gw-lede'>Choose a character to continue.</p>"})
+	var/list/draws = list()
 	for(var/list/row in rows)
 		var/slot = row[1]
 		var/pill = ""
@@ -167,9 +206,63 @@
 			else
 				pill = "<span class='gw-pill'>Locked</span>"
 				detail = "Verify your account to play this character."
-		cards += "<div class='gw-card[row[3] == "current" ? " gw-current" : ""]'><div class='gw-who'><div class='gw-slot'>Slot [slot]</div><div class='gw-name'>[row[2]][pill]</div><div class='gw-detail'>[detail]</div></div>[button]</div>"
-	cards += "<p class='gw-note'>New characters are made with Join in the land itself, not here.[region_gateway_practice_link()]</p></div></body></html>"
+		var/list/summary = row.len >= 4 ? row[4] : null
+		var/list/art = islist(summary) ? summary["portrait"] : null
+		var/portrait = "<div class='gw-port gw-none'>No<br>portrait</div>"
+		if(islist(art) && art.len == 4)
+			portrait = "<div class='gw-port'><canvas id='gwp[slot]' width='96' height='96'></canvas></div>"
+			draws += "drawArt(document.getElementById('gwp[slot]'),[art[1]],[art[2]],'[art[3]]'.split(','),unpackArt('[art[4]]',[art[1] * art[2]]),3);"
+		cards += "<div class='gw-card gw-char[row[3] == "current" ? " gw-current" : ""]'>[portrait]<div class='gw-who'><div class='gw-slot'>Slot [slot]</div><div class='gw-name'>[row[2]][pill]</div><div class='gw-detail'>[detail]</div>[region_gateway_roster_sheet(summary, row[2])]</div>[button]</div>"
+	cards += "<p class='gw-note'>New characters are made with Join in the land itself, not here.[region_gateway_practice_link()]</p></div>"
+	if(draws.len)
+		cards += "<script>[painting_draw_script()][jointext(draws, "")]</script>"
+	cards += "</body></html>"
 	return jointext(cards, "")
+
+// The saved sheet under a card's name: when it was saved, the facts line, the
+// birth sign and the skill bars. Every text value arrives html-encoded.
+// card_name is the name already shown on the card, so it is not repeated.
+/proc/region_gateway_roster_sheet(list/summary, card_name)
+	if(!islist(summary))
+		return "<div class='gw-sheet gw-empty'>No sheet yet. It is saved when this character sleeps in their bed.</div>"
+	var/saved = character_summary_saved_text(summary["at"])
+	var/list/sheet = list("<div class='gw-sheet'><div class='gw-saved'>Saved when they last slept[saved ? ", [saved]" : ""]</div>")
+	var/list/facts = list()
+	if(istext(summary["name"]) && summary["name"] != card_name)
+		facts += "<span><i>Name</i>[summary["name"]]</span>"
+	if(isnum(summary["age"]))
+		facts += "<span><i>Age</i>[summary["age"]]</span>"
+	if(istext(summary["land"]))
+		facts += "<span><i>Land</i>[summary["land"]]</span>"
+	if(istext(summary["faction"]))
+		facts += "<span><i>Faction</i>[summary["faction"]]</span>"
+	if(facts.len)
+		sheet += "<div class='gw-facts'>[jointext(facts, " ")]</div>"
+	if(istext(summary["sign"]))
+		sheet += "<div class='gw-sign'><i>Born under</i>[summary["sign"]]</div>"
+	var/sign_text = summary["sign_text"]
+	if(istext(sign_text))
+		// The line above already names the sign, so the summary starts after it.
+		var/lead = "Born under [summary["sign"]], "
+		if(istext(summary["sign"]) && findtext(sign_text, lead) == 1)
+			sign_text = capitalize(copytext(sign_text, length(lead) + 1))
+		sheet += "<div class='gw-sign-text'>[sign_text]</div>"
+	var/list/skills = summary["skills"]
+	if(islist(skills) && skills.len)
+		// Bars share one scale: the highest a skill can reach.
+		var/top = STAT_MAX // stats.dm
+		for(var/skill in skills)
+			if(isnum(skills[skill]))
+				top = max(top, skills[skill])
+		sheet += "<div class='gw-skills'>"
+		for(var/skill in skills)
+			var/value = skills[skill]
+			if(!isnum(value))
+				continue
+			sheet += "<div class='gw-skill'><b>[skill]</b><span class='gw-bar'><i style='width:[clamp(round(value / top * 100), 2, 100)]%'></i></span><u>[value]</u></div>"
+		sheet += "</div>"
+	sheet += "</div>"
+	return jointext(sheet, "")
 
 /proc/region_gateway_show_roster(mob/new_player/lobby)
 	var/client/C = lobby?.client
@@ -192,8 +285,9 @@
 			kind = "wait"
 		else if(region_gateway_roster_choice_allowed(C, state, slot))
 			kind = "switch"
-		rows += list(list(slot, name, kind))
-	show_browse(C, region_gateway_roster_page(rows, region_gateway_tabs(C)), "window=gateway_characters;size=560x560")
+		// The sheet the character's land saved when they last slept in bed.
+		rows += list(list(slot, name, kind, character_summary_for(account, slot)))
+	show_browse(C, region_gateway_roster_page(rows, region_gateway_tabs(C)), "window=gateway_characters;size=700x640")
 	return TRUE
 
 /proc/region_gateway_choose_character(mob/new_player/lobby, slot)

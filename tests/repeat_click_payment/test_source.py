@@ -208,6 +208,83 @@ class RepeatClickPayment(unittest.TestCase):
                           'var/studied = do_after(', 'studying = FALSE', 'if (studied)')
         self.assertIn('var/tmp/studying = FALSE', shelf)
 
+    def test_bookcase_research_age_windows(self):
+        path = 'code/game/objects/structures/bookcase.dm'
+        source = read(path)
+        world = SimpleNamespace(time=0)
+        faction_tracks = {}
+        map_state = SimpleNamespace(custom_civs=faction_tracks)
+        messages = []
+        nomad = SimpleNamespace(civilization='nomads')
+        env = {'world': world, 'map': map_state, 'isnull': lambda value: value is None,
+               'to_chat': lambda user, message: messages.append((user, message))}
+        prefix = '/obj/structure/bookcase/proc/'
+        env['research_limit_reached'] = adapter.project(source, prefix + 'research_limit_reached',
+                                                        'deadline, track_cap, projected_total, nomad', env)
+        blocked_until = adapter.project(source, prefix + 'research_blocked_until',
+                                        'projected_total, nomad=None', env)
+        env['research_blocked_until'] = blocked_until
+        reject_credit = adapter.project(source, prefix + 'anti_abuse',
+                                        'user, tech1, tech2, tech3, sum1, sum2, sum3', env)
+
+        study = proc(path, '/obj/structure/bookcase/attackby')
+        self.assert_order(study, 'if (user.original_job_title == "Nomad")',
+                          'var/blocked_until = research_blocked_until(null, user)',
+                          'if (!isnull(blocked_until))', '[(blocked_until-world.time)/600] minutes.',
+                          'return', 'var/studied = do_after(')
+
+        # Distinct caps and deadlines catch a window bound to the wrong map fields.
+        caps = (19, 35, 65, 95, 105, 125, 178, 195, 225)
+        deadlines = (36000, 43200, 86400, 129600, 172800, 216000, 259200, 302400, 345600)
+        for stage, (cap, deadline) in enumerate(zip(caps, deadlines), 1):
+            if stage > 1:
+                setattr(map_state, f'age{stage - 1}_top', cap)
+                setattr(map_state, f'age{stage}_timer', deadline)
+
+        for stage, (cap, deadline) in enumerate(zip(caps, deadlines), 1):
+            with self.subTest(stage=stage):
+                for age in range(1, 10):
+                    setattr(map_state, f'age{age}_done', age < stage)
+                map_state.ordinal_age = stage - 1
+                world.time = deadline - 1
+                faction_tracks['nomads'] = [None, cap - 1, cap - 1, cap - 1]
+                self.assertIsNone(blocked_until(None, nomad))
+                for track in range(1, 4):
+                    faction_tracks['nomads'][track] = cap
+                    self.assertEqual(blocked_until(None, nomad), deadline)
+                    faction_tracks['nomads'][track] = cap - 1
+                self.assertIsNone(blocked_until(3 * cap - 1))
+                self.assertEqual(blocked_until(3 * cap), deadline)
+
+                world.time = deadline
+                self.assertIsNone(blocked_until(3 * cap))
+                faction_tracks.clear()  # Expired windows must leave faction data alone.
+                self.assertIsNone(blocked_until(None, nomad))
+
+        world.time = deadlines[-1] - 1
+        map_state.ordinal_age = 9
+        self.assertIsNone(blocked_until(3 * caps[-1]))
+        self.assertIsNone(blocked_until(None, nomad))
+
+        # Non-monotonic flags can admit age 1 and age 3 at the same time.
+        for age in range(1, 10):
+            setattr(map_state, f'age{age}_done', age == 2)
+        world.time = 0
+        map_state.age2_top = 10
+        faction_tracks['nomads'] = [None, 10, 0, 0]
+        self.assertEqual(blocked_until(None, nomad), deadlines[2])
+        faction_tracks['nomads'] = [None, 19]  # A matching first track short-circuits.
+        map_state.age3_timer = deadlines[0] - 1
+        self.assertEqual(blocked_until(None, nomad), deadlines[0])
+        self.assertIsNone(blocked_until(19))
+
+        map_state.age2_done = False
+        self.assertFalse(reject_credit(nomad, 18, 18, 18, 1, 1, 0))
+        self.assertEqual(messages, [])
+        self.assertTrue(reject_credit(nomad, 18, 18, 18, 1, 1, 1))
+        self.assertEqual(len(messages), 1)
+        self.assertIn('This holds too much information', messages[0][1])
+
     def test_bookcase_research_credits_and_rejections(self):
         source = read('code/game/objects/structures/bookcase.dm')
         attack = adapter.extract(source, '/obj/structure/bookcase/attackby')

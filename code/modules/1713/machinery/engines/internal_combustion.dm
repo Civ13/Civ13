@@ -18,6 +18,10 @@
 	var/list/fuels = list() //accepted fuels (can be more than one)
 	var/fuelefficiency = 0 //fuel consumption on max power. Lower is better. The default value is per 1000 cc (liter)
 	var/enginesize = 1000 //in cubic centimeters (cc)
+	// Earliest map.ordinal_age at which the engine maker or a workshop builds
+	// this engine (5 = 1903, 6 = 1943, 7 = 1969, 8 = 2013). Engines already in
+	// the world keep running.
+	var/min_age = 0
 	// Each start owns one fuel-consumption chain; callbacks from an earlier start stop (#6333).
 
 
@@ -230,14 +234,17 @@
 
 /obj/structure/engine/internal/gasoline/efficient
 	name = "efficient four-stroke gasoline engine"
+	min_age = 8
 	desc = "A relatively expensive but efficient four-stroke gasoline engine."
 	icon = 'icons/obj/engines32.dmi'
 	icon_state = "gasoline_static"
 	engineclass = "gasoline"
 
-	maxpower = 500
+	// Was 500 power on 0.001 fuel: five times a plain engine on 1/300th of
+	// its fuel, which left fuel nothing to trade for.
+	maxpower = 120
 	torque = 5
-	fuelefficiency = 0.001
+	fuelefficiency = 0.2
 	fuels = list("gasoline")
 
 	starting_snd = 'sound/machines/gasoline_starting.ogg'
@@ -258,6 +265,7 @@
 
 /obj/structure/engine/internal/gasoline/sixstroke
 	name = "six-stroke gasoline engine"
+	min_age = 8
 	desc = "A very efficient, although costly, gasoline engine. Good fuel efficiency."
 	icon = 'icons/obj/engines32.dmi'
 	icon_state = "gasoline6_static"
@@ -282,6 +290,7 @@
 
 /obj/structure/engine/internal/gasoline/wankel
 	name = "Wankel rotary gasoline engine"
+	min_age = 7
 	desc = "A somewhat complex rotary engine. Very high Power-To-Weight ratio, but bad fuel economy."
 	icon = 'icons/obj/engines32.dmi'
 	icon_state = "wankel_static"
@@ -298,6 +307,7 @@
 
 /obj/structure/engine/internal/turbine
 	name = "turbine engine"
+	min_age = 6
 	desc = "A turbine engine using an air compressor. High Power-To-Weight ratio and can run on a lot of fuels, but has bad fuel economy."
 	icon = 'icons/obj/engines32.dmi'
 	icon_state = "turbine_static"
@@ -341,6 +351,7 @@
 
 /obj/structure/engine/internal/hesselman
 	name = "Hesselman engine"
+	min_age = 6
 	desc = "A hybrid gasoline and diesel engine. Better Power-To-Weight ratio than diesel but less efficient. Can run on Gasoline, Diesel, and Biodiesel."
 	icon = 'icons/obj/engines32.dmi'
 	icon_state = "diesel_static"
@@ -352,3 +363,18 @@
 	fuels = list("diesel","biodiesel","gasoline")
 
 #undef FUEL_CONSUMPTION_MODIFIER
+
+// TRUE when engine type path may be built on this map's era.
+/proc/engine_age_allowed(path)
+	if (!ispath(path, /obj/structure/engine/internal))
+		return TRUE
+	var/obj/structure/engine/internal/E = path
+	return !map || map.ordinal_age >= initial(E.min_age)
+
+// "the 1943 era" for an engine type's earliest era.
+/proc/engine_age_text(path)
+	if (!ispath(path, /obj/structure/engine/internal))
+		return "a later era"
+	var/obj/structure/engine/internal/E = path
+	var/year = ordinal_age_year(initial(E.min_age))
+	return year ? "the [year] era" : "a later era"

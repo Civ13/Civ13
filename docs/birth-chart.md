@@ -61,9 +61,11 @@ comparison with the recorded parts of your fixed natal chart.
 ## Region group rollout
 
 Standalone worlds continue to record new births. In a region group, the
-detailed record is not captured for new characters until the operator sets
-`BIRTH_CHART_RECORDS 1` after all receiving worlds (including sleepers and
-their wake images) have the compatible decoder. The existing Sun sign still
+detailed record is captured for new characters only while `BIRTH_CHART_RECORDS 1`
+is set. The shipped `config/config.txt` sets it, now that every world in the
+group runs a build with the compatible decoder (including sleepers and their
+wake images); a host can turn it off with `#BIRTH_CHART_RECORDS` in its
+overlay. The existing Sun sign still
 works throughout the rollout. No old or skipped birth moment is backfilled.
 
 A world with the updated decoder can receive and show a recorded chart even
