@@ -50,6 +50,7 @@ works.
 | Chewed healing herbs | fights the infection | from the start |
 | Silver dressings | cleans the wound | Herbalism (5000 B.C.) |
 | Trauma kits | cleans the wound | Apothecary (1013) |
+| Prontosil (sulfa) | three quarters as strong as penicillin | Pharmacology (1903) |
 | Penicillin | strongest cure | Pharmacology (1903) |
 
 
