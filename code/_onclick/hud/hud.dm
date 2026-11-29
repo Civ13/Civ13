@@ -283,6 +283,9 @@ var/datum/global_hud/global_hud = new()
 		void_backdrop = null
 	if(vehicle_hud.len)
 		remove_vehicle_hud()
+	if(train_hud.len)
+		remove_train_hud(mymob)
+	train_engine = null
 	if(wizard_hud.len)
 		remove_wizard_hud(mymob)
 	return ..()

@@ -958,6 +958,7 @@ var/global/train_solo_move = FALSE
 
 /obj/structure/trains/locomotive/Destroy()
 	clear_body()
+	cab_watchers = null
 	on = FALSE
 	rail_speed = 0
 	return ..()
@@ -974,6 +975,8 @@ var/global/train_solo_move = FALSE
 	if (!station)
 		to_chat(user, "Step into the cab: the driver's stand is on its right, the firebox door in the middle and the fireman's side on the left.")
 		return
+	// Their instrument panel comes up (train_cab_hud.dm).
+	cab_take_stand(user)
 	// Linked diesel units are driven as one (train_diesel.dm): any of their
 	// cabs works the unit that sets the pace.
 	var/obj/structure/trains/locomotive/E = linked_driver()
@@ -1054,6 +1057,7 @@ var/global/train_solo_move = FALSE
 			return
 		if ("Light the headlamp", "Put out the headlamp")
 			set_headlamp(!headlamp, user)
+			cab_hud_poke(TRUE)
 			return
 		if ("Reverser to backward", "Reverser to forward")
 			if (rail_speed > 0)
@@ -1067,6 +1071,7 @@ var/global/train_solo_move = FALSE
 	playsound(loc, 'sound/effects/lever.ogg', 60, TRUE)
 	update_icon()
 	locomotive()
+	cab_hud_poke(TRUE)
 
 /obj/structure/trains/locomotive/proc/control_summary()
 	var/where = reverser > 0 ? "forward" : "backward"
@@ -1410,6 +1415,8 @@ var/global/train_solo_move = FALSE
 				break
 			steps++
 			since++
+			// The needles of the cab instruments (train_cab_hud.dm).
+			cab_hud_poke()
 			// A border the line runs on over, ahead (train_edge_approach.dm).
 			if (way > 0)
 				rail_approach_watch(lead, steps)
@@ -1440,6 +1447,7 @@ var/global/train_solo_move = FALSE
 		automovement = FALSE
 		set_light(0)
 		drive_ended()
+		cab_hud_poke(TRUE)
 		if (at_edge)
 			train_edge_reached(at_edge, 1)
 
