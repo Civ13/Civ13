@@ -63,6 +63,9 @@
 		user.show_message("<span class='notice'>* [H.b_type] blood type.</span>")
 		if (H.stat != DEAD)
 			user.show_message("<span class='notice'>* [handbook_pulse_line(H)]</span>") // bedside exam (clean_surgery.dm)
+		var/triage = handbook_triage_line(user, H) // emergency_care.dm
+		if (triage)
+			user.show_message("<span class='notice'>* [triage]</span>")
 		var/is_bad = FALSE	// I hate myself
 		if (severity_blood_loss)
 			is_bad = TRUE

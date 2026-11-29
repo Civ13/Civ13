@@ -1715,6 +1715,7 @@
 #include "code\modules\materials\vessel_materials.dm"
 #include "code\modules\materials\wire_materials.dm"
 #include "code\modules\medicine\clean_surgery.dm"
+#include "code\modules\medicine\emergency_care.dm"
 #include "code\modules\medicine\first_line_care.dm"
 #include "code\modules\medicine\sickroom_care.dm"
 #include "code\modules\medicine\stomach_samples.dm"

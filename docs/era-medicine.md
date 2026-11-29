@@ -186,11 +186,23 @@ Still to build:
 
 ## Phase 5 - 1943 and 1969: triage, blood banks, resuscitation
 
-- 1943: field triage tags read by the handbook; blood banking (typed, stored
-  blood packs that keep); scalable antibiotics (penicillin production at
-  volume, sulfa).
-- 1969: ventilation and monitoring (bag valve mask, patient monitor showing
-  pulse and breath), formal resuscitation (trained CPR succeeds more often).
+Built first (phase 5a, proposed numbers open to Val's tuning):
+
+- Triage advice: a reader who can triage (a medic, or medical skill 50) gets
+  the tag the doctor's handbook would give: black for the dead; red when
+  unconscious, below 70% blood, below 40% health or in shock; yellow for a
+  broken bone or below 80% health; green for lesser hurts
+  (`emergency_care.dm`, `triage_suggestion()`). Triage tags already existed.
+- Blood banks: a filled blood pack is named for the blood type it holds, so
+  stored packs can be sorted and matched. Blood in packs already keeps.
+- Trained resuscitation (Modern Medicine): a rescuer whose society knows it
+  adds 15 to the CPR chance (still capped at 80).
+- Already in the game: bag valve masks, defibrillators, IV drips.
+
+Still to build:
+
+- Scalable antibiotics (penicillin production at volume, sulfa).
+- A patient monitor showing pulse and breath.
 
 ## Phase 6 - 2013 and 2026: certainty and coordination
 

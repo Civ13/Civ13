@@ -280,6 +280,19 @@ class StomachSamples(unittest.TestCase):
             self.assertIn("stomach_test", [p[0] for p in A["remedies"]], kind)
 
 
+class Phase5a(unittest.TestCase):
+    def test_triage_blood_labels_and_trained_cpr(self):
+        care = read("code/modules/medicine/emergency_care.dm")
+        attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")
+        self.assertIn("handbook_triage_line(user, H)", attack)
+        self.assertIn("can_triage(user)", block(care, "/proc/handbook_triage_line("))
+        self.assertIn("update_blood_label()", read("code/game/objects/structures/iv_drip.dm"))
+        cpr = block(read("code/game/mob/living/carbon/human/resuscitation.dm"), "/mob/living/human/proc/cpr_revival_chance(")
+        self.assertLess(cpr.index("cpr_trained_bonus(rescuer)"), cpr.index("clamp(chance, 5, 80)"))
+        self.assertIn('medicine_can_supply(rescuer, "modern_medicine")', care)
+        self.assertEqual(MATRIX["remedies"]["trained_cpr"]["node"], "modern_medicine")
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
