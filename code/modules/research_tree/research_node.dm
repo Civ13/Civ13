@@ -3255,6 +3255,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/whistle/tin" = "law_order",
 		"/obj/item/taperoll/police" = "law_order",
 		"/obj/item/bag_valve_mask" = "modern_medicine",
+		"/obj/structure/patient_monitor" = "modern_medicine",
 		"/obj/item/weapon/pill_pack" = "pharmacology",
 		"/obj/item/clothing/accessory/stethoscope" = "surgical_theory",
 		"/obj/item/glass_jar" = "glassworking",
