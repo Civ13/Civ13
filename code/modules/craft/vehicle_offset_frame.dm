@@ -11,9 +11,9 @@
 // With nobody near, or once a save starts, the next tick squares it and the
 // tile loop in axis.dm takes over again.
 //
-// Frame ships sail the same way (vehicle_offset_ship.dm). Aircraft, the axes
-// of one-object boats, towing rigs and vehicles with a trailer stay on whole
-// tiles.
+// Frame ships (vehicle_offset_ship.dm) and aircraft (vehicle_offset_air.dm)
+// move the same way. The axes of one-object boats, towing rigs and vehicles
+// with a trailer stay on whole tiles.
 // ============================================================
 
 // Slowest coast, in pixels per tick, so it always reaches the square it rolls to.
@@ -26,9 +26,6 @@
 	var/tmp/offset_last_tick = 0                    // world.time of the last pixel tick.
 	var/tmp/offset_committing = FALSE               // TRUE during the tile step of a pixel roll.
 	var/tmp/offset_quiet_stop = FALSE               // TRUE when the last stop was no crash.
-
-/obj/structure/vehicleparts/axis/aircraft
-	offset_drive = FALSE
 
 /obj/structure/vehicleparts/axis/boat
 	offset_drive = FALSE
@@ -63,7 +60,8 @@
 
 // TRUE while this vehicle should roll by pixels right now.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_drives()
-	if (!offset_drive || !isturf(loc) || persistence_save_in_progress || transforming_vehicle)
+	// An aircraft's controls sit inside one of her frames.
+	if (!offset_drive || !(isturf(loc) || istype(loc, /obj/structure/vehicleparts/frame)) || persistence_save_in_progress || transforming_vehicle)
 		return FALSE
 	if (tow_out || tow_in || vehicle_offset_has_trailer())
 		return FALSE
@@ -131,6 +129,13 @@
 	if (offset_mover && (offset_mover.ox || offset_mover.oy || offset_mover.carried.len))
 		vehicle_offset_release()
 
+// Squares it on its tiles for a whole-tile move of its own (a change of
+// level), keeping any coast so a moving vehicle rolls on afterwards.
+/obj/structure/vehicleparts/axis/proc/vehicle_offset_square()
+	var/coast = offset_coast
+	vehicle_offset_settle()
+	offset_coast = coast
+
 // Ticks of time since the last pixel tick: 1 to 4, 1 after a rest.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_ticks()
 	var/ticks = (world.time - offset_last_tick) / world.tick_lag
@@ -164,7 +169,7 @@
 	var/datum/vehicle_offset/axis/O = offset_mover
 	var/speed = 0
 	if (moving && currentspeed > 0)
-		offset_coast = vehicle_offset_speed(vehicle_m_delay + 1)
+		offset_coast = vehicle_offset_speed(vehicle_offset_tile_time())
 		speed = offset_coast * ticks
 		// Holding for something it does square on its tiles (a ship coming about).
 		if (vehicle_offset_hold())
@@ -186,16 +191,25 @@
 	O.pulse()
 	if (O.blocked_dir)
 		O.blocked_dir = 0
-		// A crash or a stall at speed throws riders off the roof, as on whole tiles.
-		if (!offset_quiet_stop && speed_before >= 2)
-			deck_jolt(speed_before >= 3 ? 100 : 50, d, "The sudden stop throws you off!")
-		offset_coast = 0
-		currentspeed = 0
-		moving = FALSE
-		stopmovementloop()
-		vehicle_offset_release()
-		return 0
+		return vehicle_offset_blocked(speed_before, d)
 	return world.tick_lag
+
+// Deciseconds a tile takes at its pace now: the tile loop's step interval.
+/obj/structure/vehicleparts/axis/proc/vehicle_offset_tile_time()
+	return vehicle_m_delay + 1
+
+// Refused at the tiles ahead. Returns the delay before the next tick, or 0
+// when it has stopped. On the ground that is the tile loop's stop.
+/obj/structure/vehicleparts/axis/proc/vehicle_offset_blocked(speed_before, d)
+	// A crash or a stall at speed throws riders off the roof, as on whole tiles.
+	if (!offset_quiet_stop && speed_before >= 2)
+		deck_jolt(speed_before >= 3 ? 100 : 50, d, "The sudden stop throws you off!")
+	offset_coast = 0
+	currentspeed = 0
+	moving = FALSE
+	stopmovementloop()
+	vehicle_offset_release()
+	return 0
 
 /obj/structure/vehicleparts/axis/movementloop()
 	if (!offset_drive || movement_processes || !(moving || offset_coast > 0))
@@ -258,8 +272,15 @@
 	return FALSE
 
 // Its own checks for the tiles it starts to overlap, before do_vehicle_check()
-// (a ship's sails and the wind). FALSE stops it.
+// (a ship's sails and the wind). FALSE stops it. A broken wheel stops it, as
+// before each step of the tile loop.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_tile_ahead()
+	for (var/obj/structure/vehicleparts/movement/W in wheels)
+		if (W.broken)
+			offset_quiet_stop = TRUE
+			moving = FALSE
+			stopmovementloop()
+			return FALSE
 	return TRUE
 
 // Its tile step under the offset is drawn by the offset, not glided.

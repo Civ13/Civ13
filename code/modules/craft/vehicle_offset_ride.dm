@@ -212,9 +212,10 @@
 /obj/structure/vehicle/bicycle
 	offset_drive = TRUE
 
-// Pedal airships fly: aircraft come later (docs/vehicle-offset.md).
+// Pedal airships pedal along by pixels aloft too; rising and sinking square
+// them first (float_to, pedal_airship.dm).
 /obj/structure/vehicle/bicycle/airship
-	offset_drive = FALSE
+	offset_drive = TRUE
 
 /obj/structure/vehicle/bicycle/movementloop()
 	if (!moving || !vehicle_offset_drives())

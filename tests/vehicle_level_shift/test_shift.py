@@ -20,7 +20,7 @@ RELEASE = AXIS + '/proc/release_transform_tiles'
 VISION = AXIS + '/proc/refresh_passenger_vision'
 FIELDS = ('transforming_vehicle', 'add_transporting', 'transporting', 'components',
           'transform_tiles', 'release_transform_tiles', 'refresh_passenger_vision',
-          'shift_vehicle_level')
+          'shift_vehicle_level', 'vehicle_offset_square')
 LEGACY = Path(__file__).with_name('legacy_shifts.dm').read_text()
 
 
@@ -118,6 +118,10 @@ class Axis(Obj):
         self.transporting, self.components = DMList(), DMList()
         self.transforming_vehicle = False
         self.transform_tiles = None
+
+    def vehicle_offset_square(self):
+        # Squares a vehicle moving by pixels (vehicle_offset_frame.dm); no tiles change.
+        pass
 
     def add_transporting(self, trigger_mines):
         self.scene.events.append(('collect', trigger_mines))

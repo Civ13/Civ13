@@ -88,8 +88,10 @@ var/global/list/aloft_pedal_airships = list()
 	else
 		aloft_pedal_airships -= src
 
-// Moves the airship and whoever sits in it to T.
+// Moves the airship and whoever sits in it to T. Rising and sinking are whole
+// tiles: one pedalled along by pixels squares on its tile first.
 /obj/structure/vehicle/bicycle/airship/proc/float_to(turf/T)
+	vehicle_offset_release()
 	var/list/riders = ontop.Copy()
 	release_carriage_glides()
 	forceMove(T)

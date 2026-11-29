@@ -248,8 +248,10 @@ var/global/list/airborne_aircraft = list()
 	return null
 
 // Moves the whole aircraft and everything aboard to target_z, shifted by
-// dx, dy tiles (straight up or down by default).
+// dx, dy tiles (straight up or down by default). Altitude is whole tiles: a
+// plane moving by pixels squares on her tiles first (vehicle_offset_air.dm).
 /obj/structure/vehicleparts/axis/aircraft/proc/aircraft_shift(target_z, dx = 0, dy = 0)
+	vehicle_offset_square()
 	return shift_vehicle_level(target_z, dx, dy)
 
 /obj/structure/vehicleparts/axis/aircraft/proc/set_flight_state(state)
@@ -556,6 +558,9 @@ var/global/list/airborne_aircraft = list()
 // The parent loop stops on a broken wheel; in the air the gear is tucked away,
 // and a blocked step (the map edge) holds course instead of stopping dead.
 /obj/structure/vehicleparts/axis/aircraft/movementloop()
+	// With someone near she taxis and flies by pixels (craft/vehicle_offset_air.dm).
+	if (aircraft_offset_movementloop())
+		return
 	if (!moving || movement_processes)
 		return
 	get_weight()
