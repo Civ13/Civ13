@@ -190,6 +190,45 @@ var/global/pp_failures = 0
 		left.serve_nearby()
 		pp_check("direct cable survives automatic service scan", !shared.power_point && shared.powersource == direct, TRUE)
 		pp_check("right wire stays connected", right.powersource == right_wire, TRUE)
+
+		// A vehicle press draws only while it works, so it finds its supply
+		// at each draw: a laid cable next to it, or a power point in reach.
+		var/obj/structure/car_workshop/submarine_pen/pen = new(locate(3, 1, 1))
+		pp_check("pen has its own art", ("submarine_pen" in icon_states(pen.icon)) && ("submarine_pen_on" in icon_states(pen.icon)) && pen.icon_state == "submarine_pen", TRUE)
+		pp_check("idle press draws nothing", pen.draw_cable_power() ? 1 : 0, 0)
+		pp_check("idle press joins no cable", pen.powersource ? 1 : 0, 0)
+		pen.powerneeded = 20
+		pp_check("press draws from the cable beside it, never dragged on", pen.draw_cable_power() ? 1 : 0, 1)
+		pp_check("press joined that cable", pen.powersource == c1 && (pen in c1.connections), TRUE)
+		pen.finish_work()
+		pp_check("finished press releases its demand", c1.rebuild_supply() ? c1.currentflow : -1, 0)
+		pen.after_load()
+		pp_check("a loaded press has no link", pen.powersource ? 1 : 0, 0)
+		pen.powerneeded = 20
+		pp_check("a loaded press finds the cable again", pen.draw_cable_power() ? 1 : 0, 1)
+		pen.finish_work()
+		var/obj/structure/car_workshop/submarine_pen/bare = new(locate(8, 2, 1))
+		bare.powerneeded = 20
+		pp_check("press with no cable or point in reach is refused", bare.draw_cable_power() ? 1 : 0, 0)
+		bare.finish_work()
+		var/obj/structure/car_workshop/submarine_pen/pointed = new(locate(11, 7, 1))
+		pp_check("idle press near a point is not served", pointed.powersource ? 1 : 0, 0)
+		pointed.powerneeded = 20
+		pp_check("press draws through a power point in reach", pointed.draw_cable_power() ? 1 : 0, 1)
+		pp_check("press joined the point's cable", pointed.power_point == MT && pointed.powersource == mc, TRUE)
+		pointed.finish_work()
+		pointed.powerneeded = 20
+		pp_check("press draws through the point again", pointed.draw_cable_power() ? 1 : 0, 1)
+		pointed.finish_work()
+		// A cable dragged onto the press stays while it reaches, live or not.
+		var/obj/structure/cable/dead = new(locate(4, 1, 1))
+		pen.power_point_unlink_source()
+		pen.powersource = dead
+		dead.connections |= pen
+		pen.powerneeded = 20
+		pp_check("a dragged cable is kept", pen.draw_cable_power() ? 1 : 0, 0)
+		pp_check("the press stays on the dragged cable", pen.powersource == dead, TRUE)
+		pen.finish_work()
 	catch (var/exception/ex)
 		world.log << "POWER POINT EXCEPTION: [ex.name] [ex.file]:[ex.line]"
 		pp_failures++
