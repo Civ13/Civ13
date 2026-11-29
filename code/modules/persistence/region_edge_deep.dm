@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // The land links (world_links.dm) hold below the surface too: a tunnel dug
 // out to a linked edge on an underground level leads on into the same depth
-// of the land beyond. The walker is asked and travels exactly as on the
+// of the land beyond. The walker continues outward just as on the
 // surface (region_edge.dm); the crossing carries a fourth field, the depth.
 //
 // Every underground level has a bedrock rim along the map's border

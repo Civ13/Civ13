@@ -6,8 +6,8 @@
 // Europe and Asia, Asia and the Desert, the Desert and the Jungle),
 // the edge of the map is not the end of the land. A map names the neighbour
 // beyond an edge in edge_crossings. A player who walks onto dry or wadeable
-// ground at that edge is asked once whether to walk on; on "Travel" they leave
-// as an ordinary region traveller (region_travel.dm) and come out on the
+// ground at that edge and keeps walking outward leaves
+// as an ordinary region traveller (region_travel.dm) and comes out on the
 // matching edge of the neighbour, as far along it as they were here.
 //
 // Nothing stands on the map for this: the hidden gate below exists only while
@@ -24,8 +24,8 @@
 #define REGION_EDGE_ARRIVAL_INSET 3
 // The most things a pulled cart may hold on a crossing.
 #define REGION_EDGE_CART_ITEMS_MAX 60
-// How long a player who said no is left alone.
-#define REGION_EDGE_ASK_COOLDOWN 300
+// Briefly suppress repeated attempts while an outward key is held.
+#define REGION_EDGE_ASK_COOLDOWN 30
 // Wading out past the last dry tile of the edge still counts as the crossing.
 #define REGION_EDGE_SHORE 4
 
@@ -42,7 +42,7 @@
 /obj/map_metadata/var/edge_crossing_z = 1
 
 /mob/living/human/var/tmp/region_edge_asking = FALSE
-/mob/living/human/var/tmp/region_edge_asked_at = 0
+/mob/living/human/var/tmp/region_edge_asked_at = -REGION_EDGE_ASK_COOLDOWN
 
 /mob/living/human/persistence_runtime_var(key)
 	return key == "region_edge_asking" || key == "region_edge_asked_at" || ..()
@@ -168,21 +168,23 @@ var/global/list/region_edge_spans = list()
 	return null
 
 // The side whose crossing T lies on, or null.
-/proc/region_edge_side(turf/T)
+/proc/region_edge_side(turf/T, outward = 0)
 	var/list/links = region_edge_links()
 	if (!links || !istype(T))
 		return null
-	// A tunnel out to the edge underground leads on too (region_edge_deep.dm).
-	if (T.z != map.edge_crossing_z)
-		return region_edge_deep_side(T)
-	var/side = null
-	if (T.y == 1) side = "south"
-	else if (T.y == world.maxy) side = "north"
-	else if (T.x == 1) side = "west"
-	else if (T.x == world.maxx) side = "east"
+	// A tunnel out to the row inside its bedrock rim can lead on too.
+	var/inset = T.z != map.edge_crossing_z ? 1 : 0
+	if (inset && !region_edge_deep_depth(T))
+		return null
+	var/side
+	if ((!outward || outward == SOUTH) && T.y == 1 + inset) side = "south"
+	else if ((!outward || outward == NORTH) && T.y == world.maxy - inset) side = "north"
+	else if ((!outward || outward == WEST) && T.x == 1 + inset) side = "west"
+	else if ((!outward || outward == EAST) && T.x == world.maxx - inset) side = "east"
 	if (!side || !links[side] || !region_edge_ground(T))
 		return null
-	if (!region_edge_destination(side, region_edge_along(side, T)))
+	var/along = region_edge_along(side, T)
+	if (inset ? !region_edge_deep_destination(side, along) : !region_edge_destination(side, along))
 		return null
 	return side
 
@@ -272,6 +274,9 @@ var/global/list/region_edge_spans = list()
 	release_cart()
 	return ..()
 
+/obj/structure/region_gate/land_edge/departure_requires_confirmation()
+	return FALSE
+
 /obj/structure/region_gate/land_edge/attack_hand(mob/living/human/user)
 	return
 
@@ -302,30 +307,31 @@ var/global/list/region_edge_spans = list()
 	if (get_turf(H) != loc && H.loc != src) return "You turned back from the edge of the land."
 	return null
 
-// Called after a human's own step. Asks, and sends them on a yes.
-/mob/living/human/proc/region_edge_check()
-	if (region_edge_asking || !region_edge_links())
-		return
+// Called only by deliberate movement, or by a bicycle trying to pedal past
+// the border. Standing on the rim, being moved, and walking parallel do not
+// initiate travel. Use only cardinal commands so a corner cannot pick for you.
+/mob/living/human/proc/region_edge_step(direction, from_bicycle = FALSE)
+	if (!isturf(loc) || !(direction in cardinal) || (!from_bicycle && !canmove) || stat != CONSCIOUS || restrained() || lying || prone)
+		return FALSE
+	if (pulledby || grabbed_by?.len || (!client && !agent_travel_account(src)))
+		return FALSE
+	if (from_bicycle)
+		var/obj/structure/vehicle/bicycle/B = driver_vehicle
+		if (!istype(B) || buckled != B || B.driver != src || get_turf(B) != loc || !region_edge_bike_ok(B.type))
+			return FALSE
+	else if (buckled || driver || driver_vehicle)
+		return FALSE
 	var/turf/T = loc
-	if (!isturf(T) || ((T.y != 1 && T.x != 1 && T.y != world.maxy && T.x != world.maxx) && !region_edge_deep_on_rim(T)))
-		return
-	var/side = region_edge_side(T)
+	var/side = region_edge_side(T, direction)
 	if (!side)
-		return
-	if (!client && !agent_travel_account(src))
-		return
-	if (world.time < region_edge_asked_at + REGION_EDGE_ASK_COOLDOWN)
-		return
-	region_edge_asking = TRUE
-	region_edge_asked_at = world.time
-	region_edge_cross(side, T)
+		return FALSE
+	if (!region_edge_asking && world.time >= region_edge_asked_at + REGION_EDGE_ASK_COOLDOWN)
+		region_edge_asking = TRUE
+		region_edge_asked_at = world.time
+		region_edge_cross(side, T)
+	return TRUE
 
-// A rider carried onto the edge by what they ride (a bicycle) is asked too.
-/mob/living/human/proc/region_edge_ride()
-	if (region_edge_links())
-		region_edge_check()
-
-// Asks and waits on its own; the step that led here is not held up.
+// Travels asynchronously so a region opening does not block the input loop.
 /mob/living/human/proc/region_edge_cross(side, turf/T)
 	set waitfor = FALSE
 	var/depth = region_edge_deep_depth(T)
@@ -355,7 +361,7 @@ var/global/list/region_edge_spans = list()
 			gate.bike = ridden
 			to_chat(src, SPAN_NOTICE("You get off \the [ridden] to wheel it on."))
 	gate.travel(src)
-	// travel() returns once they left, said no or were refused.
+	// travel() returns once they left or were refused.
 	if (took_mount && QDELETED(src) && !QDELETED(steed))
 		log_game("Region travel: the mount [steed.name] ([steed.type]) crossed the edge with its rider.")
 		qdel(steed)

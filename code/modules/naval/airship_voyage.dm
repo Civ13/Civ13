@@ -89,23 +89,24 @@
 		if (!bearings.len)
 			return
 		arrival_side = bearings[1]
+	if (QDELETED(src) || voyage_pending)
+		return
 	var/list/peer = shard_group.peers[id]
 	if (!islist(peer) || !(id in transfer_bridge.peers) || shard_group.peer_closed(id) || shard_group.peer_transfers_held(id))
 		to_chat(pilot, SPAN_WARNING("There is no open route to that land right now."))
 		return
-	var/confirmed = WWinput(pilot, "Fly to [peer["name"]] with everyone and everything aboard? The crossing completes after this region's next save. You will arrive holding position over the far coast.", name, "Stay", list("Set out", "Stay"))
-	if (confirmed != "Set out" || QDELETED(src) || voyage_pending)
-		return
+	// Ordering the voyage or choosing a destination already gives consent.
 	why = airship_voyage_refusal(pilot)
 	if (!why && air_edge_travel_on())
 		var/datum/craft_body/built/air/B = body()
 		var/list/current = airship_voyage_route()
 		if (!islist(current) || current[1] != id || text2dir_side(current[2]) != arrival_side || current[3] != along || B.dir != heading)
-			why = "The course changed. Choose the destination again."
+			why = "The course changed. Give the helm order again."
 	if (why)
 		to_chat(pilot, SPAN_WARNING(why))
 		return
 	voyage_pending = TRUE
+	to_chat(pilot, SPAN_NOTICE("Setting out for [peer["name"]]. You can continue when this region finishes its next save."))
 	why = airship_voyage_depart(pilot, id, arrival_side, along)
 	if (!QDELETED(src))
 		voyage_pending = FALSE

@@ -262,7 +262,7 @@
 		voyage_menu(H)
 		return
 	if (choice == "Sail over the horizon")
-		sea_edge_menu(H)
+		sea_edge_continue(H)
 		return
 	if (choice == "Settle this land")
 		settle_menu(H)

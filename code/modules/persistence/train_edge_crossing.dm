@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // Where one land carries on into the next over a map edge (region_edge.dm),
 // a railway can too. A train driven forward along straight track to the very
-// edge of the map stops there, and its driver is asked whether to drive on.
+// edge of the map transfers when driven onward and the far line can take it.
 // On a yes the whole train goes as one party, the way a ship's crew does
 // (naval/ship_crossing.dm): everyone aboard travels as an ordinary region
 // traveller in one transfer (region_travel.dm depart_party()), and the
@@ -25,7 +25,7 @@
 // whose crew could not leave is built again where it stood.
 // ============================================================
 
-// Deciseconds before a driver who said no is asked again.
+// Deciseconds before retrying a refused crossing.
 #define TRAIN_EDGE_ASK_COOLDOWN 300
 // How many tiles along the far edge a line may meet the matching place.
 #define TRAIN_EDGE_SNAP 24
@@ -179,54 +179,27 @@ var/global/train_edge_railheads_serial = -1
 // ---------------------------------------------------------------- leaving
 
 // Called by the drive loop (trains.dm) when the train stopped at the end of
-// the track. Asks the driver when that end is a border the line runs on over.
+// the track. Continues across when that end is a border the line runs over.
 /obj/structure/trains/locomotive/proc/train_edge_reached(obj/structure/trains/lead, way)
 	if (way <= 0 || !lead || QDELETED(lead) || !isturf(lead.loc))
 		return
 	var/list/route = train_edge_route(lead.loc, lead.train_heading())
 	if (!route || train_edge_asking || world.time < train_edge_asked_at + TRAIN_EDGE_ASK_COOLDOWN)
 		return
-	var/mob/living/human/H = train_edge_driver()
-	if (!H)
+	var/mob/living/human/H = edge_throttle_operator
+	if (QDELETED(H) || !H.client || H.stat != CONSCIOUS || H.incapacitated() || !(H in train_edge_aboard(train_consist_list(lead))))
 		return
-	train_edge_ask(H, lead, route)
+	train_edge_continue(H, lead, route)
 
-// Whoever works this engine's controls: someone awake in its cab.
-/obj/structure/trains/locomotive/proc/train_edge_driver()
-	for (var/obj/structure/trains/S in list(control_spot(), rear_cab()))
-		if (!isturf(S.loc))
-			continue
-		for (var/turf/T in train_platform_tiles(S.loc, S.dir))
-			for (var/mob/living/human/H in T)
-				if (H.client && H.stat == CONSCIOUS && !H.incapacitated())
-					return H
-	if (isturf(loc))
-		for (var/mob/living/human/H in loc)
-			if (H.client && H.stat == CONSCIOUS)
-				return H
-	return null
-
-/obj/structure/trains/locomotive/proc/train_edge_ask(mob/living/human/H, obj/structure/trains/lead, list/route)
+/obj/structure/trains/locomotive/proc/train_edge_continue(mob/living/human/H, obj/structure/trains/lead, list/route)
 	set waitfor = FALSE
 	train_edge_asking = TRUE
 	train_edge_asked_at = world.time
-	var/turf/at = lead.loc
-	var/place = train_edge_place(route[2])
 	var/reason = train_edge_refusal(lead, route, FALSE)
-	if (reason)
+	if (!reason)
+		reason = train_edge_cross(H, lead, route)
+	if (reason && !QDELETED(H))
 		to_chat(H, SPAN_WARNING(reason))
-	else if (WWinput(H, "Drive on over the border to [place]? Everyone and everything aboard goes with the train; whoever stays off it is left behind.", name, "Stay", list("Drive on", "Stay")) == "Drive on")
-		// The prompt slept: the train may have moved, or been taken apart.
-		if (QDELETED(lead) || lead.loc != at || QDELETED(H))
-			to_chat(H, SPAN_WARNING("The train is no longer at the border."))
-		else
-			var/list/now = train_edge_route(lead.loc, lead.train_heading())
-			if (!islist(now) || now[2] != route[2])
-				to_chat(H, SPAN_WARNING("The train is no longer at the border."))
-			else
-				reason = train_edge_cross(H, lead, now)
-				if (reason)
-					to_chat(H, SPAN_WARNING(reason))
 	if (!QDELETED(src))
 		train_edge_asking = FALSE
 		train_edge_asked_at = world.time

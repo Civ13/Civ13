@@ -874,6 +874,9 @@ var/global/list/region_travel_carry_types = list(
 	if(H.health < H.maxHealth) return "You are too hurt to make the journey."
 	return null
 
+/obj/structure/region_gate/proc/departure_requires_confirmation()
+	return TRUE
+
 /obj/structure/region_gate/proc/travel(mob/living/human/H)
 	var/reason = travel_refusal(H)
 	if(reason)
@@ -884,7 +887,7 @@ var/global/list/region_travel_carry_types = list(
 	if(istext(items))
 		to_chat(H, SPAN_WARNING(items))
 		return
-	if(player_alert(H, "Travel to [destination_name()]? You leave this land with what you wear and carry, and continue there.", "Travel", list("Travel", "Stay")) != "Travel")
+	if(departure_requires_confirmation() && player_alert(H, "Travel to [destination_name()]? You leave this land with what you wear and carry, and continue there.", "Travel", list("Travel", "Stay")) != "Travel")
 		return
 	// From here they are held still, with what they ride or pull guarded, until
 	// they leave or stay (travel_hold.dm).
