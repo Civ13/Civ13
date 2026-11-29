@@ -182,6 +182,7 @@
 #include "code\_onclick\hud\movable_screen_objects.dm"
 #include "code\_onclick\hud\plane_master.dm"
 #include "code\_onclick\hud\updown_buttons.dm"
+#include "code\_onclick\hud\void_backdrop.dm"
 #include "code\controllers\mc\controller.dm"
 #include "code\controllers\mc\failsafe.dm"
 #include "code\controllers\mc\globals.dm"

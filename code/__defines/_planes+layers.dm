@@ -40,6 +40,9 @@ What is the naming convention for planes or layers?
 
 */
 
+/// The black backdrop under everything on the map (void_backdrop.dm). Lowest plane.
+#define VOID_BACKDROP_PLANE -20
+
 #define SPACE_PLANE	 -10
 
 #define PARALLAX_PLANE  -9

@@ -164,17 +164,18 @@ class OwnedHUD(unittest.TestCase):
         def new_hud(owner):
             owner.events.append('new planes')
             return N(plane_masters=Mapping(game=Screen('game'), mask=Screen('mask')),
-                     vehicle_hud=Items(), wizard_hud=Items())
+                     void_backdrop=Screen('void'), vehicle_hud=Items(), wizard_hud=Items())
         create()
         m.events.clear()
         m.creations = 0
         m.hud_used = N(plane_masters=Mapping(game=Screen('game'), mask=Screen('mask')),
-                       vehicle_hud=Items([m.vehicle]), wizard_hud=Items([m.spell]))
+                       void_backdrop=Screen('void'), vehicle_hud=Items([m.vehicle]), wizard_hud=Items([m.spell]))
         m.game = m.hud_used.plane_masters['game']
         m.game.render_target = '*leased-game'
         m.client.screen |= m.private
         m.client.screen |= Items([m.vehicle, m.spell, m.action])
         m.client.screen |= Items(m.hud_used.plane_masters.values())
+        m.client.screen |= Items([m.hud_used.void_backdrop])
         m.create_HUD = create
         m.check_HUDdatum = lambda: m.client.prefs.UI_style in ('old', 'new')
         m.check_HUD_style = lambda: True
@@ -209,7 +210,7 @@ class OwnedHUD(unittest.TestCase):
 
     def assert_unrelated(self, m, renderer):
         self.assertIs(m.hud_used, renderer)
-        for item in [*m.private, m.vehicle, m.spell, *renderer.plane_masters.values()]:
+        for item in [*m.private, m.vehicle, m.spell, renderer.void_backdrop, *renderer.plane_masters.values()]:
             self.assertIn(item, m.client.screen)
             self.assertFalse(item.deleted)
         self.assertEqual(m.game.filters, [])
