@@ -137,7 +137,7 @@ Springs, drive belts and chains are never turned.
 
 ## Parts inside machines
 
-The hand mill, the large mill, the large and powered saw mills, the loom, the printing press and the wind and water generators have working parts that wear out. Examine one to see its parts, their condition and how fast the machine is running.
+The hand mill, the large mill, the large and powered saw mills, the loom, the printing press, the wind and water generators, combustion engines and land oil wells have working parts that wear out. Examine one to see its parts, their condition and how fast the machine is running.
 
 | Machine | Parts | Built with |
 | --- | --- | --- |
@@ -150,14 +150,18 @@ The hand mill, the large mill, the large and powered saw mills, the loom, the pr
 | Waterwheel generator | Shaft, bearing | Wood |
 | Wind charger | Gear set, shaft, bearing | Iron |
 | Wind turbine | Gear set, shaft, bearing | Steel |
+| Combustion engine (in cars, trucks, planes, boats and generators) | Bearing, spring (the valve springs) | Steel |
+| Oil well | Shaft, bearing (the pump) | Wood |
 
 - A new machine runs at its usual speed. Each finished job wears its parts a little; the wooden parts a machine is built with last about 400 jobs.
 - A **worn** part makes the machine a quarter slower. A **failing** part sometimes jams a job before it starts. A **worn out** part stops the machine.
-- To replace a part, use a gear set, shaft or bearing on the machine. A part you fitted earlier comes back out; the original part is scrap.
+- To replace a part, use a matching gear set, shaft, bearing or spring on the machine. A part you fitted earlier comes back out; the original part is scrap.
 - The machine works as fast as its weakest part. Bronze, iron or steel parts in a wooden machine make it faster, up to a quarter faster than usual, and last several times longer.
 - The powered saw mill, the wind charger and the wind turbine need accurate parts. A rough part fitted to one runs at 60% at best, so true your parts on a lathe first.
 - A generator's power follows its parts in the same way: better parts give more power and a worn out part gives none. Generators never jam, and a standard set lasts about 110 hours of running.
-- Taking a machine apart with a hammer gives back the parts you fitted, with their wear. The original parts and worn out parts are lost.
+- A combustion engine wears its bearing and springs while it runs: a standard set lasts about 22 hours of running. A failing part may keep it from starting, and a worn out one makes it knock and die; it won't start again until you fit a new part. Engines need accurate parts, so keep lathe-cut steel springs and bearings as spares.
+- An oil well wears its pump shaft and bearing with every stroke: a standard set lasts about 13 hours of pumping. A failing part sometimes loses a batch, and a worn out one stops the pump. Offshore rigs have no pump parts.
+- Taking a machine apart with a hammer gives back the parts you fitted, with their wear. The original parts and worn out parts are lost. Engines and oil wells keep their fitted parts only while they stand.
 
 ## Pipes
 
