@@ -140,6 +140,17 @@ var/global/gateway_probe_runtime_error = FALSE
 	var/room_page = region_gateway_room_page("byond://?gateway_room=overview", "", "Guests have no characters.", "byond://?gateway_room=wake", "")
 	gateway_probe_check("room/page_cards", findtext(room_page, "World Overview") && findtext(room_page, "Guests have no characters.") && !findtext(room_page, "gateway_room=characters") && findtext(room_page, "gateway_room=wake"))
 
+	// Character sheets: a real body's portrait is valid painting data, and a
+	// tampered one is refused.
+	var/mob/living/human/sheet_body = new(locate(5, 5, 1))
+	var/list/sheet = sheet_body.character_summary_body(1)
+	var/list/sheet_portrait = sheet["portrait"]
+	gateway_probe_check("sheet/portrait_from_body", islist(sheet_portrait) && islist(character_summary_portrait_ok(sheet_portrait)))
+	gateway_probe_check("sheet/skills_listed", islist(sheet["skills"]) && length(sheet["skills"]) == length(character_local_body_skills()))
+	gateway_probe_check("sheet/tampered_portrait_refused", !character_summary_portrait_ok(list(32, 32, "#000000');alert(1)//", "0~1024.")) && !character_summary_portrait_ok(list(32, 32, "#000000", "1~1024.")) && !character_summary_portrait_ok(list(32, 32, "#000000", "0~1000.")))
+	gateway_probe_check("sheet/saved_date", character_summary_saved_text("1795953600") == "29 Nov 2026" && isnull(character_summary_saved_text("abc")))
+	qdel(sheet_body)
+
 	// Nobody plays here, not even a guest.
 	var/mob/new_player/lobby = new
 	gateway_probe_check("join/refused", !region_home_admit(lobby))
