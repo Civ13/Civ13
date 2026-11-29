@@ -30,9 +30,13 @@ All of it is data in `code/game/mob/living/carbon/human/origins.dm`:
 `nomads_spawn()` calls `choose_origin(climate)` on these lands. A character
 who starts among people is born into that community instead (docs/peoples.md).
 A player at the keyboard is asked which people of the land they belong to (default: the
-people of the birthplace) and whether to take a name of that people and looks
-of their birthplace or keep their character setup. Characters without a client, such as agents,
-get the people of their birthplace. A restored character is never asked again.
+people of the birthplace). On Persistence, accounts linked through Discord
+default to **Keep my character setup** and can instead take a name of their
+people and randomized birthplace looks. Unverified players still choose their
+people but get the birthplace look without a second prompt. This applies only to
+new bodies; a restored character is never asked again. Outside Persistence,
+the existing name-and-looks choice still applies. Characters without a client,
+such as agents, get the people of their birthplace.
 An agent may ask for a people of the land when it makes a character
 (`character_spawn` with `origin`: an id or a name); its character state then
 carries `origin` and `languages` (name, score, level, speech key, and which

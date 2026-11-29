@@ -1714,6 +1714,10 @@ var/global/redirect_all_players = null
 			spawning = FALSE
 			return null
 
+	if (persistence_round_active() && !can_keep_spawn_appearance(client))
+		var/area/birthplace = get_area(initial_location)
+		new_character.randomize_persistence_spawn_appearance(birthplace?.climate)
+
 	// Use the actual applied name, including generated names, and check only
 	// fresh admissions. Existing bodies have already gone through reclaim above.
 	if (persistence_bed_return_enabled() && client)

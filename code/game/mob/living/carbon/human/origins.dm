@@ -381,7 +381,8 @@ var/global/list/origins_by_id = null
 // born into that community (peoples.dm): its most common people by default,
 // or another people living there. One who starts in the wild belongs to the
 // people of the birthplace, or another people of this land. Someone at the
-// keyboard picks and may keep the name and looks from character setup.
+// keyboard picks their people. On Persistence, only a Discord-linked
+// account can keep the name and looks from character setup in this prompt.
 /mob/living/human/proc/choose_origin(climate)
 	if (!map || origin_id)
 		return FALSE
@@ -411,7 +412,8 @@ var/global/list/origins_by_id = null
 			O = wished
 		origin_wish = null
 	var/keep_setup = FALSE
-	if (client)
+	var/player_choosing = !!client
+	if (player_choosing)
 		if (peoples.len > 1)
 			var/by_birth = community.len ? "The people here[O ? " ([O.name])" : ""]" : "By birthplace[O ? " ([O.name])" : ""]"
 			var/list/options = list(by_birth)
@@ -423,15 +425,53 @@ var/global/list/origins_by_id = null
 				return FALSE
 			if (picked && peoples[picked])
 				O = peoples[picked]
-		if (O && client)
+		var/client/chooser = client
+		if (O && chooser && can_keep_spawn_appearance(chooser))
 			var/take = "A name of the [O.name] and looks of my birthplace"
 			var/keep = "Keep my character setup"
-			var/setup_random = client.prefs && (client.prefs.be_random_name || client.prefs.be_random_body)
-			var/answer = WWinput(src, "Take a name of the [O.name] and looks of your birthplace, or keep the ones from your character setup?", "Your People", setup_random ? take : keep, list(take, keep))
+			var/persistent = persistence_round_active()
+			var/setup_random = chooser.prefs && (chooser.prefs.be_random_name || chooser.prefs.be_random_body)
+			var/list/choices = persistent ? list(keep, take) : list(take, keep)
+			var/answer = WWinput(src, "Take a name of the [O.name] and looks of your birthplace, or keep the ones from your character setup?", "Your People", (!persistent && setup_random) ? take : keep, choices)
 			if (QDELETED(src) || origin_id)
 				return FALSE
-			keep_setup = (answer == keep)
-	return apply_origin(O, land_display_name(map), keep_setup, climate)
+			// A waiting dialog can outlive a disconnect, control transfer, or revocation.
+			keep_setup = (answer == keep && client == chooser && chooser.mob == src && can_keep_spawn_appearance(chooser))
+	if (!O)
+		return FALSE
+	var/refresh_body = player_choosing && !keep_setup && persistence_round_active()
+	if (refresh_body)
+		randomize_birthplace_styles()
+	. = apply_origin(O, land_display_name(map), keep_setup, climate)
+	if (. && refresh_body && dna)
+		dna.ResetUIFrom(src)
+		sync_organ_dna()
+		update_eyes()
+		update_hair()
+
+// An approved BYOND account or a redeemed launcher ticket supplies the Discord ID.
+/proc/can_keep_spawn_appearance(client/C)
+	return C && (!persistence_round_active() || !!account_discord_id(C))
+
+// Body styles are not in the climate table, which only picks colours and tone.
+/mob/living/human/proc/randomize_birthplace_styles()
+	var/body_type = species ? species.get_bodytype() : "Human"
+	h_style = find_trait("Baldness") ? "Bald" : random_hair_style(gender, body_type)
+	f_style = body_build?.nofacialhair ? "Shaved" : random_facial_hair_style(gender, body_type)
+	var/datum/sprite_accessory/hair = hair_styles_list[h_style]
+	var/datum/sprite_accessory/beard = facial_hair_styles_list[f_style]
+	h_growth = hair ? hair.growth : 0
+	f_growth = beard ? beard.growth : 0
+	r_skin = 0
+	g_skin = 0
+	b_skin = 0
+
+// Apply a regional base before the fresh body receives its key. Maps without
+// a peoples prompt still get the same appearance rule.
+/mob/living/human/proc/randomize_persistence_spawn_appearance(climate)
+	randomize_birthplace_styles()
+	var/list/looks = birthplace_looks(climate)
+	update_character_appearance(looks[1], looks[2], looks[3])
 
 // Give a freshly made character their people: mother tongue and, unless the
 // player keeps their own setup, a name of that people and looks of their
