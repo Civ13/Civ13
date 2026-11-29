@@ -16,6 +16,7 @@ A rocket sheet can be exported as a code and imported on another land, but every
 | --- | --- |
 | **Sea-level engine** | Lifts the rocket off the pad. Put one or more at the bottom of the first stage. |
 | **Vacuum engine** | Efficient but weak, so it cannot lift off. Use it at the bottom of an upper stage. |
+| **Nuclear thermal engine** | From 2026, with **Nuclear Thermal Propulsion** research. More than twice as efficient as a vacuum engine but much heavier, and it cannot lift off. Each one costs 2 **iridium** at the rocket works on top of steel, copper and electronics. |
 | **Propellant tank** | Fuel for the engines of its stage. Its frame sets how much it weighs. |
 | **Decoupler** | Ends a stage: everything below it drops away when that stage is empty. |
 | **Service module** | A small engine with its own fuel that rides with the capsule and burns last. |
@@ -27,6 +28,8 @@ A rocket sheet can be exported as a code and imported on another land, but every
 | **Parachutes** | Go directly over the capsule. They bring it down in water near where the crew land. |
 | **Landing rockets** | Go directly under the heat shield. They set the capsule down softly on dry ground. |
 | **Landing legs** | Go at the bottom of the top stage, for anything that lands on the Moon. |
+
+Nuclear Thermal Propulsion follows Nuclear Power and the **Polar Analogue Programme**, which can only be studied at a polar research station on [Antarctica](../regions/Antarctica.md#polar-research-station). Iridium comes only from [Antarctic meteorites](../regions/Antarctica.md#meteorites-on-the-blue-ice). Stock the rocket works with it as you would with steel.
 
 **Boosters** (0, 2, 4 or 6) burn alongside the first stage. They get a heavier load off the pad, but they do not carry it much farther.
 
