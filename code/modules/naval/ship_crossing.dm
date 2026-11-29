@@ -315,6 +315,12 @@
 		return "She carries too many animals, bodies, carts and fittings to cross. Put some ashore."
 	var/list/record = list("v" = 1, "name" = B.hull_name, "dir" = B.dir, "from" = list(B.px, B.py, B.z),
 		"papers" = (C.register && C.register.party) ? C.register.register_state() : "", "tiles" = tiles, "helm" = "[tiller.type]")
+	var/obj/item/weapon/cartography_map/chart = tiller.sea_chart()
+	if (chart)
+		var/list/chart_record = list("name" = chart.name, "routes" = chart.sea_routes)
+		if (!sea_chart_record_valid(chart_record))
+			return "The chart in her station cannot travel."
+		record["sea_chart"] = chart_record
 	if (hold.len)
 		record["hold"] = hold
 	if (upper.len)
@@ -494,6 +500,8 @@ var/global/list/sea_crossing_marked = list()
 	if (!islist(R) || R["v"] != 1 || !istext(R["name"]) || length(R["name"]) > 40 || !(R["dir"] in cardinal))
 		return FALSE
 	if (!istext(R["papers"]) || length(R["papers"]) > 4000)
+		return FALSE
+	if (!isnull(R["sea_chart"]) && !sea_chart_record_valid(R["sea_chart"]))
 		return FALSE
 	if (!isnull(R["helm"]) && (!istext(R["helm"]) || !sea_crossing_helm_ok(text2path(R["helm"]))))
 		return FALSE
@@ -815,6 +823,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/turf/L in hollowed)
 			L.ChangeTurf(hull_hold_origin_path(hollowed[L]))
 		return null
+	sea_chart_restore(R["sea_chart"], tiller)
 	tiller.craft.anchored = TRUE
 	tiller.crossing_voyage = voyage
 	if (voyage)
@@ -922,6 +931,7 @@ var/global/list/sea_crossing_marked = list()
 	var/list/hold = islist(R["hold"]) ? R["hold"] : list()
 	var/list/upper = islist(R["upper"]) ? R["upper"] : list()
 	var/list/top = islist(R["top"]) ? R["top"] : list()
+	sea_chart_restore(R["sea_chart"], T)
 	sea_crossing_wreck_vehicles(R, T)
 	for (var/list/tile in R["tiles"] + hold + upper + top)
 		for (var/list/E in tile[3])
@@ -963,6 +973,10 @@ var/global/list/sea_crossing_marked = list()
 		var/obj/covers/HC = hull_hold_cover(L)
 		origin[L] = HC ? HC.hold_origin : "[/turf/wall/rockwall]"
 		turfs += L
+	var/obj/item/weapon/cartography_map/chart = tiller.sea_chart()
+	if (chart)
+		qdel(chart)
+	tiller.sea_chart_clear_course()
 	tiller.decommission()
 	sea_crossing_strip_vehicles(turfs)
 	for (var/turf/T in turfs)

@@ -658,7 +658,7 @@ class WorldChart:
             return True
         return bool(self.parked(x, y)) and self.place(x, y, None, now)[0] is not None
 
-    def set_course(self, voyage, owner, x, y, origin=None, now=None, by=None):
+    def set_course(self, voyage, owner, x, y, origin=None, now=None, by=None, route_seed=None):
         """A ship of owner sets course for land tile (x, y); by is the account
         at her tiller. Returns the course ({'state': 'ASSIGNED' | 'READY' |
         'REFUSED', 'region', 'reason'...}), the same one again for a voyage
@@ -674,7 +674,9 @@ class WorldChart:
         tile = self.template(x, y)
         if self.terrain(x, y) in ('OCEAN', 'MAINLAND') or not tile:
             return self._refuse(voyage, owner, x, y, origin, 'there is no charted land there', now)
-        if (x, y) not in self.seen(owner) and tile['state'] not in ('SETTLED', 'CLAIMED'):
+        if route_seed is not None and (not isinstance(route_seed, str) or route_seed != tile['template'].get('seed')):
+            return self._refuse(voyage, owner, x, y, origin, 'that sea chart is stale', now)
+        if route_seed is None and (x, y) not in self.seen(owner) and tile['state'] not in ('SETTLED', 'CLAIMED'):
             return self._refuse(voyage, owner, x, y, origin, 'your chart does not show that land', now)
         if tile['state'] == 'LOST':
             return self._refuse(voyage, owner, x, y, origin, 'that land was abandoned for good', now)

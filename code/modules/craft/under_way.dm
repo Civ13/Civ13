@@ -216,13 +216,19 @@
 
 // She cannot go on: all stop, and why.
 /datum/craft/proc/sail_refused()
+	var/obj/structure/hull_tiller/chart_helm = sea_chart_boundary()
+	if (chart_helm)
+		var/tile_time = chart_helm.voyage_tile_time()
+		set_speed(VESSEL_SPEED_STOP)
+		chart_helm.sea_chart_depart(tile_time)
+		return
 	crew_message(SPAN_WARNING("<b>All stop!</b> [capitalize(last_refusal)]."))
 	// The edge of these waters is where voyages to other lands begin (ship_voyage.dm).
 	if (last_refusal == "the edge of the world" && istype(body, /datum/craft_body/built) && shard_group && shard_group.enabled)
 		if (sea_edge_travel_on())
 			crew_message(SPAN_NOTICE("To sail on over the edge, use the tiller or steering oar and choose <b>Sail over the horizon</b>."))
 		else
-			crew_message(SPAN_NOTICE("To sail on to another land, use the tiller or steering oar and choose <b>Set out on a voyage</b>."))
+			crew_message(SPAN_NOTICE("For an expedition, plot a course at the chart station and sail out on its bearing. Fixed sea lanes are listed at the helm."))
 	speed = VESSEL_SPEED_STOP
 	stop_sailing()
 	show_drives()

@@ -72,7 +72,7 @@
 
 // Anything worth copying: sketched land, ink or notes.
 /obj/item/weapon/cartography_map/proc/map_has_content()
-	return has_known_cells() || chart_ink || length(chart_notes)
+	return has_known_cells() || chart_ink || length(chart_notes) || length(sea_routes)
 
 // A blank map takes a copy; it is used up by turning into the copy.
 /obj/item/weapon/cartography_map/proc/map_copy_blank()
@@ -84,6 +84,7 @@
 		return FALSE
 	M.chart = chart
 	M.chart_land = chart_land
+	M.sea_routes = sea_routes_valid(sea_routes) ? sea_routes.Copy() : null
 	M.chart_label = chart_label
 	M.chart_cell = chart_cell
 	M.chart_cols = chart_cols

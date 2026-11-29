@@ -116,6 +116,9 @@
 		var/tiles_away = voyage_distance(origin, x, y)
 		.["[capitalize(world_chart_tile_label(template))] at [x],[y]: [tiles_away] tile\s, about [tiles_away] minute\s[island ? " ([island_access_member(captain, island) ? "your faction's island" : "[party_train_party_name(island)]'s island"])" : ""][found["region"] ? " (a land already opened)" : (found["parked"] ? " (laid up: its harbour is made ready as she sails)" : "")]"] = list(x, y, tiles_away)
 
+/proc/voyage_scout_length()
+	return VOYAGE_SCOUT_RANGE * 2
+
 // The chart tile a scouting voyage turns round at, toward dir.
 /proc/voyage_scout_target(list/origin, dir)
 	var/width = world_chart["width"]
@@ -171,85 +174,36 @@
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return
-	world_chart_refresh()
-	var/list/origin = voyage_origin()
-	var/owner = voyage_owner(H)
 	if (!length(known))
-		if (!origin)
-			to_chat(H, SPAN_WARNING("These waters are not on the world chart yet."))
-			return
-		if (!owner)
-			to_chat(H, SPAN_WARNING("You cannot keep a chart."))
-			return
-	var/list/lands = list()
-	var/list/scouting = list()
-	if (origin && owner)
-		lands = voyage_destinations(owner, origin, H)
-		scouting = list("Scout the unknown water to the north" = NORTH, "Scout the unknown water to the east" = EAST,
-			"Scout the unknown water to the south" = SOUTH, "Scout the unknown water to the west" = WEST)
-	var/load = sea_crossing_load(src)
-	var/text = isnum(load) ? "She is loaded to [load]% of what a crossing carries. " : ""
-	if (length(known) || length(lands))
-		text += "Where does she sail? A chart tile takes about a minute. Her crew are those aboard when she sets out."
-	else
-		text += "Your chart shows no land a ship can reach yet. Scout the unknown water to chart some: she sails [VOYAGE_SCOUT_RANGE] tiles out and back."
-	var/choice = WWinput(H, text, craft.name, "Stay", known + lands + scouting + list("Stay"))
-	if (!choice || choice == "Stay" || get_dist(H, src) > 1 || !craft)
+		sea_chart_orders(H)
 		return
-	if (choice in known)
-		var/list/lane = known[choice]
-		reason = landfall_rest_refusal() || voyage_refusal(H)
-		if (reason)
-			to_chat(H, SPAN_WARNING(reason))
-			return
-		var/place = copytext(choice, 1, findtext(choice, ","))
-		if (WWinput(H, "Set out for [place]? Everyone aboard sails with her and makes their home there; whoever stays ashore is left behind.", craft.name, "No", list("Yes", "No")) != "Yes" || get_dist(H, src) > 1 || !craft)
-			return
-		if (!provisions_menu(H, lane[2]))
-			return
-		set_out(H, "lane", lane[1], 0, owner, lane[2], place)
+	var/choice = WWinput(H, "Choose a fixed sea lane. For expeditions, plot a course at the chart station.", craft.name, "Stay", known + list("Chart station", "Stay"))
+	if (QDELETED(src) || QDELETED(H) || get_dist(H, src) > 1 || !craft)
 		return
-	reason = voyage_refusal(H)
+	if (choice == "Chart station")
+		sea_chart_orders(H)
+		return
+	var/list/lane = known[choice]
+	if (!lane)
+		return
+	reason = landfall_rest_refusal() || voyage_refusal(H)
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return
-	if (choice in scouting)
-		var/list/target = voyage_scout_target(origin, scouting[choice])
-		if (!target)
-			return
-		if (!provisions_menu(H, VOYAGE_SCOUT_RANGE * 2))
-			return
-		set_out(H, "scout", target[1], target[2], owner, VOYAGE_SCOUT_RANGE * 2, "the unknown water to the [dir2text(scouting[choice])]")
-		return
-	var/list/land = lands[choice]
-	if (!islist(land))
-		return
-	reason = landfall_rest_refusal() || voyage_island_refusal(land[1], land[2])
-	if (reason)
-		to_chat(H, SPAN_WARNING(reason))
-		return
-	if (WWinput(H, "Set out for [choice]? Everyone aboard sails with her; whoever stays ashore is left behind.", craft.name, "No", list("Yes", "No")) != "Yes" || get_dist(H, src) > 1 || !craft)
-		return
-	if (!provisions_menu(H, land[3]))
-		return
-	// Her crew may have changed while the prompts were open.
-	reason = voyage_island_refusal(land[1], land[2])
-	if (reason)
-		to_chat(H, SPAN_WARNING(reason))
-		return
-	// Sailing on from a land nobody settled or claimed, the captain may give it up (land_choices.dm).
-	var/abandon = abandon_choice(H)
-	if (set_out(H, "course", land[1], land[2], owner, land[3], copytext(choice, 1, findtext(choice, ":"))) && abandon && voyage)
-		voyage["abandon"] = TRUE
+	if (provisions_menu(H, lane[2]))
+		set_out(H, "lane", lane[1], 0, voyage_owner(H), lane[2], copytext(choice, 1, findtext(choice, ",")))
 
 // Sets her on a voyage of minutes chart tiles' time. A course asks the world
 // directory for the land at once, so it can be opened while she sails. A
 // "lane" voyage (sea_lanes.dm) sails for the region id x, already open.
-/obj/structure/hull_tiller/proc/set_out(mob/living/human/H, kind, x, y, owner, tiles_time, label)
+/obj/structure/hull_tiller/proc/set_out(mob/living/human/H, kind, x, y, owner, tiles_time, label, route_seed = null, planned_tile_time = null)
 	// Her crew's prompts slept: another of them may have sent her somewhere meanwhile.
 	var/reason = voyage ? "She is already on a voyage." : crossing_hold_refusal()
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
+		return FALSE
+	var/by = H.ckey
+	if (!by)
 		return FALSE
 	var/id = "[ckey(shard_group.region) || "world"]-[num2text(world.realtime, 20)]-[rand(1000, 9999)]"
 	var/unconfirmed = FALSE
@@ -257,7 +211,7 @@
 		// The directory may open a land for this course: nothing else sends her
 		// anywhere while it is asked.
 		var/list/hold = crossing_hold_take("plotting", null, id)
-		var/list/answer = transfer_bridge.request("/chart/request", voyage_course_body(x, y, owner, H.ckey, id))
+		var/list/answer = transfer_bridge.request("/chart/request", voyage_course_body(x, y, owner, by, id, route_seed))
 		if (!crossing_hold_is(hold))
 			return FALSE
 		crossing_hold_release(hold)
@@ -269,14 +223,14 @@
 		// No answer: the directory may have the course. She sails on it, asks
 		// after it again under way with the same voyage, and never plots another.
 		unconfirmed = !islist(answer)
-	var/tile = voyage_tile_time() // read before she stops: engines sail faster
+	var/tile = planned_tile_time || voyage_tile_time() // engines sail faster
 	var/crew = length(voyage_crew())
 	craft.set_speed(VESSEL_SPEED_STOP)
 	craft.set_anchor(TRUE)
-	voyage = list("id" = id, "kind" = kind, "x" = x, "y" = y, "owner" = owner, "label" = label, "by" = H.ckey, "tile" = tile, "tiles" = tiles_time,
+	voyage = list("id" = id, "kind" = kind, "x" = x, "y" = y, "owner" = owner, "label" = label, "by" = by, "tile" = tile, "tiles" = tiles_time,
 		"ends" = world.time + tiles_time * tile, "minute" = world.time + tile, "said" = null,
 		"rations" = crew * tiles_time, "stores" = length(voyage_rations()), "events" = list(), "asked" = world.time + 300,
-		"crew" = voyage_crew_accounts(), "course_body" = kind == "course" ? voyage_course_body(x, y, owner, H.ckey, id) : null, "unconfirmed" = unconfirmed)
+		"crew" = voyage_crew_accounts(), "course_body" = kind == "course" ? voyage_course_body(x, y, owner, by, id, route_seed) : null, "unconfirmed" = unconfirmed)
 	if (unconfirmed)
 		log_game("Voyage: no answer to the [craft.name]'s course (voyage [id]); she sails on it and asks again under way.")
 	log_game("Voyage: [key_name(H)] set the [craft.name] on a [kind] voyage to [kind == "lane" ? "the region [x]" : "chart tile [x],[y]"] for [owner || H.ckey] (voyage [id], [crew] crew, [voyage["stores"]]/[voyage["rations"]] rations).")
@@ -284,8 +238,9 @@
 	craft.crew_message(SPAN_NOTICE("[H] at the tiller: the [craft.name] sets out for [label]. About [max(1, minutes)] minute\s at sea. Stay aboard: whoever leaves her is left behind."))
 	voyage_sea_show() // Her crew see the sea go by (voyage_sea.dm).
 	addtimer(CALLBACK(src, PROC_REF(voyage_tick), voyage), VOYAGE_TICK)
-	player_activity.voyage(H, kind)
-	accolade_meet_mob(H, "sailor")
+	if (!QDELETED(H))
+		player_activity.voyage(H, kind)
+		accolade_meet_mob(H, "sailor")
 	return TRUE
 
 // Why she cannot sail for the land at chart tile (x, y), or null: a faction's
@@ -303,8 +258,10 @@
 			return "She cannot sail there: [reason]. Put them ashore first."
 	return null
 
-/proc/voyage_course_body(x, y, owner, by, id)
-	return list("op" = "course", "x" = x, "y" = y, "owner" = owner, "admin" = by, "voyage" = id)
+/proc/voyage_course_body(x, y, owner, by, id, route_seed = null)
+	. = list("op" = "course", "x" = x, "y" = y, "owner" = owner, "admin" = by, "voyage" = id)
+	if (route_seed)
+		.["data"] = list("route_seed" = route_seed)
 
 // The accounts of her crew aboard and awake: who sailed with her.
 /obj/structure/hull_tiller/proc/voyage_crew_accounts()
@@ -347,6 +304,9 @@
 	if (!mine || !craft)
 		return
 	var/list/choices = list("Turn back", "Cancel")
+	var/obj/item/weapon/cartography_map/chart = sea_chart()
+	if (chart && sea_chart_access(H, TRUE))
+		choices.Insert(1, "Remove chart")
 	if (voyage_storm_can_choose(H, mine))
 		choices.Insert(1, "Detour around the squall", "Press on through the squall")
 	var/choice = WWinput(H, voyage_status_text(), craft.name, "Cancel", choices)
@@ -355,6 +315,9 @@
 	if (choice == "Detour around the squall" || choice == "Press on through the squall")
 		if (voyage_storm_can_choose(H, mine))
 			voyage_storm_resolve(mine, choice == "Press on through the squall")
+		return
+	if (choice == "Remove chart")
+		sea_chart_eject(H, chart)
 		return
 	if (choice != "Turn back")
 		return
