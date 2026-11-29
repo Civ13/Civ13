@@ -339,5 +339,23 @@ class ClipboardTopPaper(unittest.TestCase):
   self.assertIn('if (P)\n\t\t\tP.attackby(W, user)',direct)
   self.assertNotIn('attackby(W, usr)',direct)
 
+ def test_document_lookup_requires_a_paper_or_photo_still_in_this_clipboard(self):
+  paper=self.make(self.PAPER)
+  photo=self.make(self.PHOTO)
+  pen=self.make('/obj/item/weapon/pen')
+  documents={'paper':paper,'photo':photo,'pen':pen}
+
+  def lookup(reference):
+   return self.project('/proc/contained_document',[(' == src',' == board')],{
+    'reference':reference,'locate':documents.get,
+    'istype':lambda item,kind:item.kind==kind})
+
+  self.assertIs(lookup('paper'),paper)
+  self.assertIs(lookup('photo'),photo)
+  self.assertIsNone(lookup('pen'))
+  self.assertIsNone(lookup('missing'))
+  paper.loc=object()
+  self.assertIsNone(lookup('paper'))
+
 
 if __name__=='__main__':unittest.main()
