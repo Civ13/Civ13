@@ -157,8 +157,11 @@ class MineHeads(unittest.TestCase):
 
     def test_nobody_is_left_in_a_mine_that_falls_in(self):
         character = proc(self.world, '/proc/mine_world_character(')
-        # An arrival never taken counts as somebody inside, so it is never spilled or lost.
-        self.assertIn('H.client || H.ckey || H.persistence_owner_ckey', character)
+        # An arrival never taken counts as somebody inside, so it is never spilled or lost;
+        # a guest's body cannot travel, so it holds nothing open and its gear is spilled.
+        self.assertIn('if(H.persistence_owner_ckey)\n\t\treturn TRUE', character)
+        self.assertIn('!IsGuestKey(key)', character)
+        self.assertIn('(!ishuman(L) || mine_world_character(L))', proc(self.world, '/proc/mine_world_spill_add('))
         self.assertIn('mine_world_character(H)', proc(self.world, '/proc/mine_world_occupied()'))
         sleepers = proc(self.world, '/proc/mine_world_carry_sleepers()')
         self.assertIn('MINE_SLEEPER_WAIT', sleepers)
@@ -169,10 +172,16 @@ class MineHeads(unittest.TestCase):
 
     def test_carrying_up_keeps_everything(self):
         carry = proc(self.world, '/proc/mine_world_carry_up(')
-        # What cannot travel stays on the tile, for the entrance store.
-        self.assertIn('region_admin_send_leave_behind(H)', carry)
-        self.assertLess(carry.index('region_admin_send_leave_behind(H)'), carry.index('gate.depart(H)'))
+        # A refused carry moves and drops nothing: what cannot travel stays on
+        # the tile, for the entrance store, only once the trip is recorded.
+        self.assertNotIn('region_admin_send_leave_behind', carry)
+        self.assertNotIn('stop_pulling', carry)
         self.assertIn('/obj/structure/region_gate/mine_way_up/carried/gate = new(get_turf(H))', carry)
+        self.assertIn('return TRUE', proc(self.world, '/obj/structure/region_gate/mine_way_up/carried/departure_in_place()'))
+        self.assertIn('region_admin_send_left_behind(H)', proc(self.world, '/obj/structure/region_gate/mine_way_up/carried/departure_leave_behind('))
+        settle = proc(self.world, '/obj/structure/region_gate/mine_way_up/carried/departure_before_finish(')
+        self.assertIn('H.drop_from_inventory(A, origin)', settle)
+        self.assertIn('S.remove_from_storage(A, origin)', settle)
         self.assertIn('H.region_arrival_pending = pending', carry)
         carried = proc(self.world, '/obj/structure/region_gate/mine_way_up/carried\n')
         self.assertIn('should_save = FALSE', carried)
@@ -191,8 +200,9 @@ class MineHeads(unittest.TestCase):
     def test_the_last_one_up_may_let_it_fall_in(self):
         last = proc(self.world, '/obj/structure/region_gate/mine_way_up/travel_confirmed(')
         self.assertIn('mine_world_others_inside(H) == 0', last)
-        self.assertIn('mine_world_called_at = world.time', last)
-        self.assertIn('return ..()', last)
+        # Only once they are up.
+        self.assertLess(last.index('. = ..()'), last.index('mine_world_called_at = world.time'))
+        self.assertIn('QDELETED(H) || !H.loc', last)
         check = proc(self.world, '/proc/mine_world_check()')
         self.assertIn('!mine_world_closing && !called && world.time - mine_world_empty_since < MINE_EMPTY_WAIT', check)
 

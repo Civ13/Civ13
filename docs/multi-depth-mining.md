@@ -249,11 +249,13 @@ it through a proc on first use, never an eagerly initialised global
   mine on its own judgement, and a park or abandon wish for a mine slot is
   dropped. By hand, `mine-release` is refused until the world has said so.
 - **When the world calls it empty:** after the last character has left and
-  10 minutes pass with nobody coming back down (placeholder). Dead bodies and
-  loose items do not keep a mine open.
+  10 minutes pass with nobody coming back down, or at once after a timed or
+  called collapse. Dead bodies, a guest's body (no account, so it cannot
+  travel: its gear is gathered like the dead's) and loose items do not keep a
+  mine open.
 - **Collapse while occupied.** A mine also collapses when it has been open 6
-  hours (placeholder) or a player at the head calls **Collapse the mine**
-  (allowed only while nobody is inside). The timed collapse warns everyone
+  hours, or when the last one climbing the way up lets it fall in behind
+  them (only once they are up). The timed collapse warns everyone
   inside at 15, 5 and 1 minutes, then brings every living character up (below)
   before it reports empty.
 - **Nothing loose is lost.** Before the world reports `mine_empty`, it

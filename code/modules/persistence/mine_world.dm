@@ -180,10 +180,13 @@ var/global/list/mine_world_asleep_since
 // without the usual wait once they are up.
 /obj/structure/region_gate/mine_way_up/travel_confirmed(mob/living/human/H)
 	var/last = !mine_world_closing && mine_world() && mine_world_others_inside(H) == 0
-	if(last && player_alert(H, "You are the last one in the mine. Let it fall in behind you once you are up? Anything left lying down here goes to the entrance store, and the mine forms afresh, with new rock, the next time it is opened.", "Way up", list("Leave it standing", "Let it fall in")) == "Let it fall in")
+	var/call_it = last && player_alert(H, "You are the last one in the mine. Let it fall in behind you once you are up? Anything left lying down here goes to the entrance store, and the mine forms afresh, with new rock, the next time it is opened.", "Way up", list("Leave it standing", "Let it fall in")) == "Let it fall in"
+	var/who = key_name(H)
+	. = ..()
+	// Only once they are up: a trip refused leaves the mine standing.
+	if(call_it && (QDELETED(H) || !H.loc))
 		mine_world_called_at = world.time
-		log_game("Mine world: [key_name(H)] let the mine fall in behind them.")
-	return ..()
+		log_game("Mine world: [who] let the mine fall in behind them.")
 
 // The hidden way up a character is carried by when they cannot climb it
 // themselves (asleep, or when the mine falls in).
@@ -203,6 +206,36 @@ var/global/list/mine_world_asleep_since
 /obj/structure/region_gate/mine_way_up/carried/attack_ghost(mob/user)
 	return
 
+// Carried where they lie: a refused carry moves and drops nothing. What no trip
+// can carry is put on their tile, for the entrance store, only once the trip
+// is recorded.
+/obj/structure/region_gate/mine_way_up/carried/departure_in_place()
+	return TRUE
+
+/obj/structure/region_gate/mine_way_up/carried/departure_leave_behind(mob/living/human/H)
+	if(istext(H.region_travel_items()))
+		return region_admin_send_left_behind(H)
+	return null
+
+/obj/structure/region_gate/mine_way_up/carried/departure_before_finish(mob/living/human/H, list/leave_behind, turf/origin)
+	if(length(leave_behind))
+		log_game("Mine world: [H.real_name] left behind what could not travel, for the entrance store.")
+	H.stop_pulling()
+	if(H.buckled)
+		H.buckled.unbuckle_mob()
+	for(var/atom/movable/A in leave_behind)
+		if(QDELETED(A))
+			continue
+		var/obj/item/weapon/storage/S = A.loc
+		if(istype(S) && S.loc == H && istype(A, /obj/item))
+			S.remove_from_storage(A, origin)
+		else if(A.loc == H && istype(A, /obj/item))
+			H.drop_from_inventory(A, origin)
+		else
+			continue
+		if(!QDELETED(A) && A.loc != origin)
+			A.forceMove(origin)
+
 // The land a mine hangs from, where the home of somebody who dies in it goes; null elsewhere.
 /proc/mine_world_death_origin()
 	if(!istype(map, /obj/map_metadata/nomads/mine))
@@ -212,8 +245,14 @@ var/global/list/mine_world_asleep_since
 
 // TRUE when H is a living player's character: online, asleep, or arrived and
 // not yet taken.
+// A guest's body is no character: it cannot travel, so its gear is spilled.
 /proc/mine_world_character(mob/living/human/H)
-	return !QDELETED(H) && H.stat != DEAD && (H.client || H.ckey || H.persistence_owner_ckey)
+	if(QDELETED(H) || H.stat == DEAD)
+		return FALSE
+	if(H.persistence_owner_ckey)
+		return TRUE
+	var/key = H.client ? H.client.key : H.key
+	return istext(key) && length(key) && !IsGuestKey(key)
 
 // TRUE while a living character, online or asleep, is anywhere in the mine.
 /proc/mine_world_occupied()
@@ -310,23 +349,17 @@ var/global/list/mine_world_asleep_since
 /proc/mine_world_carry_up(mob/living/human/H, why)
 	if(!mine_world_character(H) || event_stash_holds(H))
 		return "They cannot be carried."
-	if(!isturf(H.loc))
-		H.forceMove(get_turf(H))
-	H.stop_pulling()
-	if(H.buckled)
-		H.buckled.unbuckle_mob()
-	if(region_admin_send_leave_behind(H))
-		log_game("Mine world: [H.real_name] left behind what could not travel, for the entrance store.")
-	if(H.client)
-		to_chat(H, SPAN_WARNING(mine_world_closing ? "The mine is falling in. You are hurried up the shaft with everything you carry." : "You are carried up the shaft."))
-		H.record_persistence_owner()
-	if(!H.persistence_owner_ckey)
-		return "They have no account."
 	var/obj/structure/region_gate/mine_way_up/carried/gate = new(get_turf(H))
 	. = gate.closed_reason()
 	if(!. && shard_group.peers[gate.destination]["state"] != "UP")
 		. = shard_group.wake_peer(gate.destination)
+	if(!. && H.client)
+		H.record_persistence_owner()
+	if(!. && !H.persistence_owner_ckey)
+		. = "They have no account."
 	if(!.)
+		if(H.client)
+			to_chat(H, SPAN_WARNING(mine_world_closing ? "The mine is falling in. You are hurried up the shaft with everything you carry." : "You are carried up the shaft."))
 		// An arrival never taken is carried as it is, waiting for its player at the head.
 		var/pending = H.region_arrival_pending
 		H.region_arrival_pending = FALSE
@@ -428,7 +461,7 @@ var/global/list/mine_world_asleep_since
 	// The dead keep nothing; crates, carts and the like give up what they hold.
 	if(istype(M, /mob/living))
 		var/mob/living/L = M
-		if(L.stat != DEAD)
+		if(L.stat != DEAD && (!ishuman(L) || mine_world_character(L)))
 			return
 	else if(!istype(M, /obj/structure) && !istype(M, /obj/machinery))
 		return
