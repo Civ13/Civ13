@@ -162,7 +162,9 @@ Lethal wounds and heavy blood loss only have to be treated first: bandage and he
 
 On persistent worlds such as Gaia, death doesn't send you straight back to the lobby. Your spirit stays with your body: you can't respawn yet, and as a ghost you can't wander more than 15 tiles from your body or its grave.
 
-You are free to respawn once your body is gone, when it rots away or is destroyed. You are also freed if someone brings you back. Otherwise press **Respawn** and choose **Move on**. After 5 minutes you can respawn.
+Your spirit is freed once your body is gone: when it rots away, is destroyed or loses its head. You are also freed if someone brings you back. Otherwise press **Respawn** and choose **Move on**, which takes 5 minutes.
+
+Once you have moved on, or your body is gone, you are sent back to the [gateway](../regions/Regions.md#the-way-in) on your own, from any land. It sends you on to where your next character starts: the start land, or the land where you have a bed. If your body is destroyed later while you wait beside it, you are sent back then. **Respawn** takes you to the gateway too.
 
 While your spirit is still there, anyone can right-click your body and choose **Pray for Them**. They kneel for 30 seconds, and the gods may answer by bringing you back, with just enough strength to live. Nobody can be brought back without a head.
 
@@ -178,7 +180,7 @@ On persistent worlds, the dead and anyone who picks **Observe** in the lobby wat
 
 Observers from the lobby start out where new players arrive.
 
-A small bar at the bottom of the screen shows whether your spirit is still bound, how long until you have moved on, and how far you can drift from your body. Its buttons haunt, jump or return you to your body, and clicking the status starts moving on or respawns you once you are free.
+A small bar at the bottom of the screen shows whether your spirit is still bound, how long until you have moved on, and how far you can drift from your body. Its buttons haunt, jump or return you to your body, and clicking the status starts moving on, or takes you back to the gateway once you are free.
 
 ### Triage tags
 
