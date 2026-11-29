@@ -502,7 +502,7 @@
 
 	// Faction treasury - withdraw taxes
 	if (href_list["withdrawtaxes"])
-		if (map.custom_civs[H.civilization][4] != H)
+		if (!map.is_faction_leader(H, H.civilization))
 			to_chat(H, "<span class='warning'>You do not have the permissions to do that!</span>")
 			return
 		if (map.faction_strongbox(H.civilization))
@@ -526,7 +526,7 @@
 
 	// Faction treasury - withdraw fiat tax
 	if (href_list["withdrawfiat"])
-		if (map.custom_civs[H.civilization][4] != H)
+		if (!map.is_faction_leader(H, H.civilization))
 			to_chat(H, "<span class='warning'>You do not have the permissions to do that!</span>")
 			return
 		if (map.faction_strongbox(H.civilization))

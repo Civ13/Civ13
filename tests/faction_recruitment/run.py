@@ -31,6 +31,7 @@ ROSTER = 'code/game/mob/groups/faction_roster.dm'
 COLONY = 'code/game/mob/groups/colony_charter.dm'
 RECLAIM = 'code/modules/persistence/player_reclaim.dm'
 PARTY = 'code/modules/persistence/party_train.dm'
+HOUSES = 'code/game/mob/groups/faction_houses.dm'
 
 # Each control breaks one rule; the probe must then fail.
 CONTROLS = {
@@ -40,8 +41,8 @@ CONTROLS = {
     'reviewer': (RECRUITMENT, '\tif (!can_recruit_for_faction(R, faction))\n\t\treturn "You can\'t review', '\tif (FALSE)\n\t\treturn "You can\'t review'),
     'leader-policy': (RECRUITMENT, '\tif (!is_faction_leader(H, faction) || H.stat == DEAD)\n', '\tif (H.stat == DEAD)\n'),
     'cooldown': (MEMBERSHIP, '\tif (faction_rejoin_blocked(faction))\n', '\tif (FALSE)\n'),
-    'member-limit': (MEMBERSHIP, '\tif (map && map.faction_full_for(faction, faction_roster_account(src)))\n', '\tif (FALSE)\n'),
-    'leave-roster': (FACTIONS, '\t\tmap.faction_roster_remove(civilization, faction_roster_account(src))\n', ''),
+    'member-limit': (MEMBERSHIP, '\tif (map && map.faction_full_for(faction, faction_house_key(src)))\n', '\tif (FALSE)\n'),
+    'leave-roster': (HOUSES, '\t\tif (other != faction)\n\t\t\tfaction_roster_remove(other, house)\n', '\t\tif (FALSE)\n\t\t\tfaction_roster_remove(other, house)\n'),
 }
 
 
@@ -55,7 +56,8 @@ def build(directory, control):
     parts = {
         'recruitment.dm': read(RECRUITMENT, control),
         'membership.dm': read(MEMBERSHIP, control),
-        'leaving.dm': proc_text(read(FACTIONS, control), '/mob/living/human/proc/faction_leaving_proc()'),
+        'houses.dm': read(HOUSES, control),
+        'leaving.dm': proc_text(read(FACTIONS, control), '/mob/living/human/proc/faction_leaving_proc()') + '\n' + proc_text(read(FACTIONS, control), '/mob/living/human/proc/faction_depart('),
         'leader.dm': proc_text(research, '/obj/map_metadata/proc/is_faction_leader(') + '\n' + proc_text(research, '/proc/faction_is_extant('),
         'rename.dm': proc_text(read(RENAME, control), '/proc/faction_rename_assoc_key('),
         'roster.dm': read(ROSTER, control),
@@ -69,7 +71,7 @@ def build(directory, control):
     for name, text in parts.items():
         (directory / name).write_text(text, encoding='utf-8')
     shutil.copy(HERE / 'probe.dm', directory / 'probe.dm')
-    (directory / 'prelude.dm').write_text('#define DEAD 2\n#define QDELETED(X) (!X)\n', encoding='utf-8')
+    (directory / 'prelude.dm').write_text('#define DEAD 2\n#define QDELETED(X) (!X)\n#define SPAN_NOTICE(X) X\n', encoding='utf-8')
     (directory / 'fixture.dme').write_text(''.join(f'#include "{name}"\n' for name in ('prelude.dm', *parts, 'probe.dm')), encoding='utf-8')
 
 

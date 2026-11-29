@@ -139,7 +139,7 @@
 			return
 		else
 			var/faction = U.civilization
-			var/confirmation = WWinput(src, "Are you sure you want to leave your faction? You won't be able to re-join it for 24 hours, and everyone will know you're a former member.", "", "Stay in faction", list("Leave", "Stay in faction"))
+			var/confirmation = WWinput(src, "Are you sure you want to leave your faction? Every character of your house leaves with you. You won't be able to re-join it for 24 hours, and everyone will know you're a former member.", "", "Stay in faction", list("Leave", "Stay in faction"))
 			if (confirmation != "Leave" || U.civilization != faction)
 				return
 			else
@@ -149,21 +149,35 @@
 		return
 
 
+// Leaving takes the character's whole house out (faction_houses.dm): each of
+// its characters leaves, and the house loses its roster place and starts the
+// 24-hour rejoin cooldown.
 /mob/living/human/proc/faction_leaving_proc()
 	if (civilization == null || civilization == "none")
 		return FALSE
+	if (map)
+		map.faction_house_move(faction_house_key(src), "none", src, TRUE)
+	else
+		faction_depart(TRUE)
+	to_chat(src, "You left your faction. You are now a Nomad.")
+	return TRUE
+
+// This one character leaves its faction: the activity record, its rejoin
+// cooldown, the leader seat if it held it, its research appointment and every
+// privilege. The house's roster place is faction_house_move()'s to change.
+/mob/living/human/proc/faction_depart(cooldown = TRUE)
+	if (civilization == null || civilization == "none")
+		return FALSE
 	player_activity.faction_event(src, "faction_leave", civilization)
-	left_factions += list(list(civilization,world.realtime+864000)) //24 hours
+	if (cooldown)
+		left_factions += list(list(civilization,world.realtime+864000)) //24 hours
 	if (map)
 		map.clear_faction_leader(src, civilization)
-		// Leaving ends the account's membership (faction_roster.dm).
-		map.faction_roster_remove(civilization, faction_roster_account(src))
 	// Shed any research-tree appointment so it can't carry into a new faction.
 	if (map && map.faction_research_director[civilization] == src)
 		map.faction_research_director[civilization] = null
 	civilization = "none"
 	clear_faction_privileges()
-	to_chat(src, "You left your faction. You are now a Nomad.")
 	return TRUE
 
 /mob/living/human/proc/transfer_faction()
@@ -186,15 +200,17 @@
 	if (!faction_map.is_faction_leader(src, faction) || stat == DEAD)
 		to_chat(src, SPAN_WARNING("You are not the Leader, so you can't transfer the faction's leadership."))
 		return
+	// The seat belongs to a house: any of its characters may hand it on.
+	var/mob/living/human/seat = civ_data[4]
 	var/list/closemobs = list("Cancel")
 	for (var/mob/living/human/M in range(4, loc))
-		if (M != src && M.civilization == faction && M.stat != DEAD)
+		if (M != src && M.civilization == faction && M.stat != DEAD && !faction_house_shares(M, src))
 			closemobs += M
 	var/mob/living/human/choice = WWinput(src, "Who to nominate as the new Leader?", "Faction Leadership", "Cancel", closemobs)
 	// The prompt yields: membership, leadership and location can all change.
 	if (!istype(choice) || !(choice in closemobs) || map != faction_map)
 		return
-	if (!(choice in range(4, loc)) || !faction_map.change_faction_leader(faction, src, choice))
+	if (!(choice in range(4, loc)) || !faction_map.change_faction_leader(faction, seat, choice))
 		to_chat(src, SPAN_WARNING("Leadership could not be transferred. Check that you are still the leader and the chosen member is nearby."))
 		return
 	visible_message("<big>[choice] is the new leader of [faction]!</big>")

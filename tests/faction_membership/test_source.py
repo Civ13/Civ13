@@ -23,9 +23,10 @@ PERMS = GIVE.split('/mob/living/human/verb/faction_perms()', 1)[1]
 class FactionMembershipSource(unittest.TestCase):
     def test_controls_and_extracted_procs_are_unique(self):
         for control in (None, *run.CONTROLS):
-            for path in (run.MEMBERSHIP, run.FACTIONS, run.RESEARCH):
+            for path in (run.MEMBERSHIP, run.FACTIONS, run.RESEARCH, run.HOUSES):
                 run.read(path, control)
-        self.assertIn('clear_faction_privileges()', run.proc_text(run.read(run.FACTIONS), '/mob/living/human/proc/faction_leaving_proc()'))
+        self.assertIn('clear_faction_privileges()', run.proc_text(run.read(run.FACTIONS), '/mob/living/human/proc/faction_depart('))
+        self.assertIn('faction_house_move(faction_house_key(src), "none", src, TRUE)', run.proc_text(run.read(run.FACTIONS), '/mob/living/human/proc/faction_leaving_proc()'))
         self.assertIn('#include "code\\game\\mob\\groups\\faction_membership.dm"', DME)
 
     def test_recruitment_permission_never_grants_leadership(self):
@@ -56,7 +57,9 @@ class FactionMembershipSource(unittest.TestCase):
         self.assertNotIn('H.leader', MARKET)
         self.assertNotIn('user.leader', MARKET)
         # The treasury section of the window and both tax setters.
-        self.assertEqual(MARKET.count('map.is_faction_leader(H, H.civilization)'), 3)
+        # The treasury section of the window, both tax setters and both withdrawals.
+        self.assertEqual(MARKET.count('map.is_faction_leader(H, H.civilization)'), 5)
+        self.assertNotIn('[4] != H', MARKET)
 
     def test_shared_record_keeps_identity_and_legacy_fallback(self):
         source = run.read(run.MEMBERSHIP)
@@ -64,7 +67,8 @@ class FactionMembershipSource(unittest.TestCase):
         self.assertIn('islist(civ_data) && civ_data.len >= 4', record)
         leader = run.proc_text(run.read(run.RESEARCH), '/obj/map_metadata/proc/is_faction_leader(')
         self.assertIn('faction_leader_record(faction)', leader)
-        self.assertIn('return civ_data[4] == H', leader)
+        self.assertIn('var/mob/living/human/seat = civ_data[4]', leader)
+        self.assertIn('return seat == H || (istype(seat) && !QDELETED(seat) && faction_house_shares(seat, H))', leader)
         self.assertIn('return H.leader', leader)
 
     def test_death_and_leaving_share_exact_identity_cleanup(self):
@@ -73,7 +77,7 @@ class FactionMembershipSource(unittest.TestCase):
         self.assertIn('civ_data[4] != H', clear)
         self.assertNotIn('real_name', clear)
         death = run.proc_text((ROOT / 'code/modules/1713/battlereport_variables.dm').read_text(), '/mob/living/human/death()')
-        leaving = run.proc_text(run.read(run.FACTIONS), '/mob/living/human/proc/faction_leaving_proc()')
+        leaving = run.proc_text(run.read(run.FACTIONS), '/mob/living/human/proc/faction_depart(')
         for body in (death, leaving):
             self.assertIn('map.clear_faction_leader(src, civilization)', body)
             self.assertNotIn('real_name', body)
@@ -85,7 +89,8 @@ class FactionMembershipSource(unittest.TestCase):
         for rule in ('civ_data[4] != previous', 'next.civilization != faction', 'next.stat == DEAD',
                      'next == previous', 'previous.stat == DEAD', 'is_faction_leader(previous, faction)'):
             self.assertIn(rule, before)
-        for action in ('next.leader = TRUE', 'previous.leader = FALSE', 'next.grant_faction_symbol_editor()', 'previous.remove_faction_symbol_editor()'):
+        for action in ('H.leader = TRUE', 'H.leader = FALSE', 'H.grant_faction_symbol_editor()', 'H.remove_faction_symbol_editor()',
+                       'faction_house_characters(faction_house_key(next))', 'if (previous && !faction_house_shares(previous, next))'):
             self.assertIn(action, change)
         self.assertNotIn('WWinput', change)
         self.assertNotIn('sleep(', change)
@@ -96,9 +101,10 @@ class FactionMembershipSource(unittest.TestCase):
         transfer = run.proc_text(factions, '/mob/living/human/proc/transfer_faction()')
         after = transfer.split('WWinput(', 1)[1]
         for rule in ('!istype(choice)', 'choice in closemobs', 'map != faction_map', 'choice in range(4, loc)',
-                     'change_faction_leader(faction, src, choice)'):
+                     'change_faction_leader(faction, seat, choice)'):
             self.assertIn(rule, after)
         self.assertNotIn('real_name', transfer)
+        self.assertIn('var/mob/living/human/seat = civ_data[4]', transfer.split('WWinput(', 1)[0])
         abandon = run.proc_text(factions, '/mob/living/human/proc/abandon_faction()')
         self.assertIn('confirmation != "Leave" || U.civilization != faction', abandon)
         claim = run.proc_text(factions, '/mob/living/human/proc/become_leader()')
