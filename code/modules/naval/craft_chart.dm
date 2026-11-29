@@ -185,6 +185,10 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	if (small.len)
 		lines += "Boats and aircraft in sight:"
 		lines += small
+	// What the navigator reckons lies over the horizon ahead (ship_edge_approach.dm).
+	var/ahead = sea_approach_line()
+	if (ahead)
+		lines += ahead
 	lines += harbours.len ? "Harbours on this sea:" : "No harbour is charted on this sea."
 	lines += harbours
 	return jointext(lines, "<br>")

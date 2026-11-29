@@ -91,6 +91,10 @@ var/global/list/air_crossing_planes = list()
 		return 0
 	return E.fuelefficiency * 2 * flight_fuel_node_scale(pilot) * load_scale()
 
+// The fuel a crossing of this many tiles of the layout burns.
+/obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_fuel_need(tiles, mob/pilot)
+	return round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.1)
+
 // The fuel id in her tank that holds amount, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/fuel_holding(amount)
 	var/obj/structure/engine/internal/E = engine
@@ -190,7 +194,7 @@ var/global/list/air_crossing_planes = list()
 	var/reason = air_crossing_refusal(pilot)
 	if (reason)
 		return reason
-	var/need = round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.1)
+	var/need = air_crossing_fuel_need(tiles, pilot)
 	var/fuel = fuel_holding(need)
 	if (!fuel)
 		return "She has too little fuel to reach that land: the flight needs about [need] units."

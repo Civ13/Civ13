@@ -391,6 +391,8 @@ var/global/list/ils_stations
 // Once a second in the air (flight_watch_tick): markers, and the coupled
 // approach's capture, course slips and hand-back.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_watch_tick()
+	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
+	air_approach_tick()
 	if (!ils_tuned_ref || !ils_coupled)
 		return
 	var/list/R = ils_reading()
