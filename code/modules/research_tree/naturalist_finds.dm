@@ -51,6 +51,8 @@ var/global/list/find_not_animals = list(
 		if (S.stat == DEAD || is_type_in_list(S, find_not_animals))
 			return null
 		return "agriculture"
+	if (istype(A, /obj/item/meteorite)) // antarctic_meteorites.dm
+		return "natural_science"
 	if (istype(A, /obj/structure/wild/rock) || istype(A, /obj/item/stack/ore))
 		return istype(A, /obj/item/stack/ore/charcoal) ? null : "natural_science"
 	if (istype(A, /obj/structure/wild))

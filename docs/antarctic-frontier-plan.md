@@ -1,6 +1,7 @@
 # Antarctic frontier: meteorite field and polar research station
 
-Status: **design only, nothing implemented.** Written 2026-11-29 against master
+Status: **being built.** Part 1 (blue ice and meteorites) is in
+`code/modules/1713/antarctic_meteorites.dm`. Written 2026-11-29 against master
 `9ee35a43`. Val asked (2026-11-29) why players would ever go to Antarctica,
 the hardest land to reach, and liked two draws: a meteorite field and a polar
 research station. Val added that a research project done there should unlock
@@ -52,23 +53,23 @@ Real meteorites are found mostly in Antarctica: ice flowing against mountain
 ranges is scoured down to old blue ice, and the stones carried inside it are
 left lying on the surface, dark against the ice.
 
-- New turf `/turf/floor/winter/ice/blue` (walkable, slippery like other ice),
-  placed only by the Antarctica generator (`tests/earth_maps/generate.py`) in
-  3 to 5 fields on the lee side of its ranges, about 30 x 20 tiles each.
-- Each field lies in a province that is rich in meteorites
-  (`province_rich.dm`), so its holder gets the province's recruitment rights
-  and players have something worth defending.
+- New turf `/turf/floor/blue_ice` (walkable, slippery like other ice, no
+  snow, not diggable), placed only by the Antarctica generator
+  (`tests/earth_maps/generate.py`, `blue_ice` in `antarctica.py`) in four
+  fields beside the ranges: 1,578 tiles in all.
+- The fields lie in ordinary provinces ([provinces](provinces.md)), so the
+  side that holds one holds the ice beside its seat.
 - Blue ice exists on no other map. A test fails if another map places it.
 
 ### Meteorites surface slowly
 
-- A meteorite step on Antarctica (in an existing slow process, not a new
-  global list; see `civ13-global-init-limit`) may surface one meteorite on a
-  random blue-ice tile of each field. Placeholder: one chance per field every
-  90 real minutes, up to 6 lying in a field. A world with nobody on it still
-  runs the step, so a long absence leaves full fields.
-- Meteorites are ordinary saved objects. A blizzard can bury them under snow
-  (hidden until the wind clears it), so a search party picks its weather.
+- At each change of the time of day (`apply_time_of_day_effects`), the map
+  makes one try for every 500 tiles of blue ice, each a 25% chance of a
+  meteorite on a free blue-ice tile, until 6 per 500 tiles lie on the ice
+  (18 on Antarctica). Blue-ice turfs and meteorites keep lazy registers.
+- Meteorites are ordinary saved objects, one type per kind. A blizzard drifts
+  snow over the ones lying on the ice (they look like a snow drift) until the
+  wind or a clear sky shows them again, so a search party picks its weather.
 - No meteorites anywhere else. The existing barren-world strikes
   (`space/surface_hazards.dm`) stay a hazard and drop nothing.
 
