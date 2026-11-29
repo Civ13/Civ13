@@ -195,6 +195,11 @@ var/global/pp_failures = 0
 		// at each draw: a laid cable next to it, or a power point in reach.
 		var/obj/structure/car_workshop/submarine_pen/pen = new(locate(3, 1, 1))
 		pp_check("pen has its own art", ("submarine_pen" in icon_states(pen.icon)) && ("submarine_pen_on" in icon_states(pen.icon)) && pen.icon_state == "submarine_pen", TRUE)
+		// Every vehicle press has its own art, idle and working.
+		for (var/press_type in list(/obj/structure/car_workshop, /obj/structure/car_workshop/hangar, /obj/structure/car_workshop/shipyard, /obj/structure/car_workshop/airship_yard, /obj/structure/car_workshop/rover_bay, /obj/structure/car_workshop/submarine_pen, /obj/structure/rail_works, /obj/structure/rocket_works))
+			var/obj/structure/press = press_type
+			var/list/press_states = icon_states(initial(press.icon))
+			pp_check("[press_type] art", initial(press.icon_state) != "workbench" && (initial(press.icon_state) in press_states) && ("[initial(press.icon_state)]_on" in press_states), TRUE)
 		pp_check("idle press draws nothing", pen.draw_cable_power() ? 1 : 0, 0)
 		pp_check("idle press joins no cable", pen.powersource ? 1 : 0, 0)
 		pen.powerneeded = 20
