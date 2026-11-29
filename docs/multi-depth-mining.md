@@ -1,6 +1,7 @@
 # Deep mines as separate regions
 
-Status: **design only, nothing built.** Revised 2026-11-29 at Val's direction:
+Status: **phase 1 built (the shared slot pool and mine records); no mine
+world or entrance yet.** Revised 2026-11-29 at Val's direction:
 small mines are their own regions (shards), the way the
 [treasure maps](treasure-maps/README.md) design leases a separate Buried Ruins
 world, instead of small rectangles packed onto shared levels of one world.
@@ -238,8 +239,8 @@ The launcher must stay in step with every server-management feature:
 The packed registry (`code/modules/multiz/mine_floor_registry.dm`,
 `code/__defines/mine_registry.dm`, `tests/mine_floor_registry/` and its CI
 baseline entry) described physical rectangles and placements on shared planes.
-None of that exists in this design, and nothing ever called it. The first
-build PR **removes it**. What carries over is the rules, now enforced by the
+None of that exists in this design, and nothing ever called it, so phase 1
+removed it. What carries over is the rules, now enforced by the
 coordinator's mine records in Python: ids never reused, bounded integers and
 record counts checked before use, unknown fields refused, a missing record for
 an issued id is corruption, never a regeneration.
@@ -250,7 +251,7 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 
 | Phase | Delivers | Evidence |
 | --- | --- | --- |
-| 1. Shared pool | Slot `content` field and content id, `wanted` naming the content, mine records and counter, `mine-status`, park and restore by mine id, launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | Host tests beside `tests/gaia_host/test_expedition_slots.py`: issue, never reuse, park, restore, grow, missing-record refusal, land slots unchanged. Launcher tests. |
+| 1. Shared pool (built) | Slot `content` field and content id, `wanted` naming the content, mine records and counter, `mine-status`, park and restore by mine id, launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | Host tests beside `tests/gaia_host/test_expedition_slots.py`: issue, never reuse, park, restore, grow, missing-record refusal, land slots unchanged. Launcher tests. |
 | 2. Mine world | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor, depth 5 to 8 ore factors, origin continent and era rates. | Native probe: floors form from the seed, ore follows the true depth and origin rates, save and reload round trip, a cold start from save. Measured memory and start time of an idle mine world on the pinned BYOND. |
 | 3. Entrances and trips | Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return. | Two-world native fixture: down and up with gear and a loaded cart, cold wake, death in the mine, reconnect inside, destroyed head, refused spacing and cooldown. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
