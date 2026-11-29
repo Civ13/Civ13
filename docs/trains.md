@@ -40,6 +40,22 @@ round a curve are drawn back a tile and slid instead. Moves go through
 back when it stops (`train_glide_rest()`). Checks: `glide/` in
 `tests/train_platforms`.
 
+On a straight run, while a player is within 12 tiles (plus a third of what
+the train carries), a driven step is drawn by pixels instead
+(`code/modules/1713/train_offset.dm`, on the vehicle offset core,
+docs/vehicle-offset.md). Every car, deck part, load and rider shares one
+offset (`/datum/vehicle_offset/train`) and moves a few pixels a tick along
+the rails; riders walking on a car keep their own offset on top. Half a tile
+on, the drive loop's own step (`process_rail_forward/reverse`) runs with
+everything square, as on whole tiles; the offset wraps back by a tile and
+runs on to the square over the rest of the step (`train_offset_finish()`).
+A step is drawn by pixels only when everything moved the same way on the last
+step (`train_step_moves`, recorded in `train_glide_after()`) and the track
+ahead runs on that way with no wide curve; round bends and switches the step
+glides. The two meet square on the tiles. A save, nobody near, or the train
+stopping squares it (`train_offset_rest()`). Rolling cars and horse-drawn
+trains still glide. Checks: `offset/` in `tests/train_platforms`.
+
 ## Bends
 
 A bend is one curved tile that each section of a car takes in turn, so a car

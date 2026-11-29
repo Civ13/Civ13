@@ -52,18 +52,29 @@ FLOOR SAFES
 	return FALSE
 
 
-/obj/structure/safe/proc/decrement(num)
-	num -= 1
-	if (num < 0)
-		num = 71
-	return num
+/obj/structure/safe/proc/step_dial_position(position, step)
+	position += step
+	if (step < 0 && position < 0)
+		return 71
+	if (step > 0 && position > 71)
+		return FALSE
+	return position
 
 
-/obj/structure/safe/proc/increment(num)
-	num += 1
-	if (num > 71)
-		num = FALSE
-	return num
+/obj/structure/safe/proc/turn_dial(mob/user, canhear, step)
+	dial = step_dial_position(dial, step)
+	// The dial picks up the first tumbler one position away, including across the wrap.
+	if (dial != tumbler_1_pos - step && dial != tumbler_1_pos + 71 * step)
+		return
+	tumbler_1_pos = step_dial_position(tumbler_1_pos, step)
+	if (canhear)
+		to_chat(user, "<span class='notice'>You hear a [pick("clack", "scrape", "clank")] from [src].</span>")
+	// The first tumbler picks up the second at a 37-position offset on the same 72-position dial.
+	if (tumbler_1_pos == tumbler_2_pos - 37 * step || tumbler_1_pos == tumbler_2_pos + 35 * step)
+		tumbler_2_pos = step_dial_position(tumbler_2_pos, step)
+		if (canhear)
+			to_chat(user, "<span class='notice'>You hear a [pick("click", "chink", "clink")] from [src].</span>")
+	check_unlocked(user, canhear)
 
 
 /obj/structure/safe/update_icon()
@@ -113,31 +124,8 @@ FLOOR SAFES
 			to_chat(user, "<span class='notice'>You can't [open ? "close" : "open"] [src], the lock is engaged!</span>")
 			return
 
-	if (href_list["decrement"])
-		dial = decrement(dial)
-		if (dial == tumbler_1_pos + 1 || dial == tumbler_1_pos - 71)
-			tumbler_1_pos = decrement(tumbler_1_pos)
-			if (canhear)
-				to_chat(user, "<span class='notice'>You hear a [pick("clack", "scrape", "clank")] from [src].</span>")
-			if (tumbler_1_pos == tumbler_2_pos + 37 || tumbler_1_pos == tumbler_2_pos - 35)
-				tumbler_2_pos = decrement(tumbler_2_pos)
-				if (canhear)
-					to_chat(user, "<span class='notice'>You hear a [pick("click", "chink", "clink")] from [src].</span>")
-			check_unlocked(user, canhear)
-		updateUsrDialog()
-		return
-
-	if (href_list["increment"])
-		dial = increment(dial)
-		if (dial == tumbler_1_pos - 1 || dial == tumbler_1_pos + 71)
-			tumbler_1_pos = increment(tumbler_1_pos)
-			if (canhear)
-				to_chat(user, "<span class='notice'>You hear a [pick("clack", "scrape", "clank")] from [src].</span>")
-			if (tumbler_1_pos == tumbler_2_pos - 37 || tumbler_1_pos == tumbler_2_pos + 35)
-				tumbler_2_pos = increment(tumbler_2_pos)
-				if (canhear)
-					to_chat(user, "<span class='notice'>You hear a [pick("click", "chink", "clink")] from [src].</span>")
-			check_unlocked(user, canhear)
+	if (href_list["decrement"] || href_list["increment"])
+		turn_dial(user, canhear, href_list["decrement"] ? -1 : 1)
 		updateUsrDialog()
 		return
 

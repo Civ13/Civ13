@@ -228,7 +228,7 @@ var/datum/global_hud/global_hud = new()
 	V.parentmob = H
 	vehicle_hud += V
 	// Aircraft only: shown by their own process() while the seat is a plane's.
-	for (var/flight_type in list(/obj/screen/vehicle/flight/descend, /obj/screen/vehicle/flight/state, /obj/screen/vehicle/flight/climb))
+	for (var/flight_type in list(/obj/screen/vehicle/flight/descend, /obj/screen/vehicle/flight/state, /obj/screen/vehicle/flight/climb, /obj/screen/vehicle/flight/ils))
 		V = new flight_type()
 		V.parentmob = H
 		vehicle_hud += V

@@ -75,7 +75,43 @@ def build(name, width=None, height=None):
         for spot, obj in list(objects.items()):
             if cap[spot] and obj != builder.O_LANDMARK:
                 del objects[spot]
+    if spec.get('blue_ice'):
+        stats['blue_ice'] = blue_ice(spec, turf, objects)
     return turf, area, objects, stats, elev
+
+
+T_BLUE_ICE = '/turf/floor/blue_ice'
+builder.PREVIEW.setdefault(T_BLUE_ICE, (120, 190, 225))
+
+
+def blue_ice(spec, turf, objects):
+    """Wind-scoured blue-ice fields on bare snow, ragged at the edges (a
+    deterministic noise per field); things placed on them are cleared. Returns
+    the tiles of blue ice in each field."""
+    import numpy as np
+    h, w = turf.shape
+    fr = builder.Frame(spec, w, h)
+    scale = w / spec['size'][0]
+    counts = []
+    for n, (lon, lat, rx, ry) in enumerate(spec['blue_ice']):
+        x, y = lands._polar((lon, lat))
+        cx, cy = fr.xy(-x, y)
+        rx, ry = rx * scale, ry * scale
+        rng = np.random.default_rng(spec['seed'] * 31 + n)
+        x0, x1 = max(0, int(cx - rx * 1.6)), min(w, int(cx + rx * 1.6) + 1)
+        y0, y1 = max(0, int(cy - ry * 1.6)), min(h, int(cy + ry * 1.6) + 1)
+        sub_w, sub_h = x1 - x0, y1 - y0
+        noise = builder.fbm(rng, sub_w, sub_h, 6.0)
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype('float32')
+        d = np.hypot((xx - cx) / rx, (yy - cy) / ry)
+        mask = (d + noise * 0.35) < 1.0
+        mask &= turf[y0:y1, x0:x1] == builder.T_WINTER
+        turf[y0:y1, x0:x1][mask] = T_BLUE_ICE
+        for spot in list(objects):
+            if y0 <= spot[0] < y1 and x0 <= spot[1] < x1 and mask[spot[0] - y0, spot[1] - x0] and objects[spot] != builder.O_LANDMARK:
+                del objects[spot]
+        counts.append(int(mask.sum()))
+    return counts
 
 
 def relief_preview(path, turf, objects, elev):

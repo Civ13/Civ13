@@ -745,6 +745,7 @@ var/aircraft_runtime_error = FALSE
 #include "crossing.dm"
 #include "building_impact.dm"
 #include "huey_cases.dm"
+#include "ils.dm"
 #include "bailout.dm"
 
 /proc/aircraft_run()
@@ -754,6 +755,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_weight_checks()
 		aircraft_assembly_checks()
 		huey_checks()
+		aircraft_ils_checks()
 		aircraft_checks()
 		aircraft_building_impact_checks()
 		aircraft_crossing_checks()
