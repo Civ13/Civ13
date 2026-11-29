@@ -155,5 +155,47 @@ class MineHeads(unittest.TestCase):
         self.assertIn('region_travel_worn_valid(item["kind"], item["amount"])', made)
 
 
+    def test_nobody_is_left_in_a_mine_that_falls_in(self):
+        character = proc(self.world, '/proc/mine_world_character(')
+        # An arrival never taken counts as somebody inside, so it is never spilled or lost.
+        self.assertIn('H.client || H.ckey || H.persistence_owner_ckey', character)
+        self.assertIn('mine_world_character(H)', proc(self.world, '/proc/mine_world_occupied()'))
+        sleepers = proc(self.world, '/proc/mine_world_carry_sleepers()')
+        self.assertIn('MINE_SLEEPER_WAIT', sleepers)
+        self.assertIn('if(mine_world_closing)\n\t\t\tcarry += H', sleepers)
+        self.assertIn('#define MINE_SLEEPER_WAIT (30 MINUTES)', self.world)
+        check = proc(self.world, '/proc/mine_world_check()')
+        self.assertLess(check.index('mine_world_carry_sleepers()'), check.index('mine_world_occupied()'))
+
+    def test_carrying_up_keeps_everything(self):
+        carry = proc(self.world, '/proc/mine_world_carry_up(')
+        # What cannot travel stays on the tile, for the entrance store.
+        self.assertIn('region_admin_send_leave_behind(H)', carry)
+        self.assertLess(carry.index('region_admin_send_leave_behind(H)'), carry.index('gate.depart(H)'))
+        self.assertIn('/obj/structure/region_gate/mine_way_up/carried/gate = new(get_turf(H))', carry)
+        self.assertIn('H.region_arrival_pending = pending', carry)
+        carried = proc(self.world, '/obj/structure/region_gate/mine_way_up/carried\n')
+        self.assertIn('should_save = FALSE', carried)
+        self.assertIn('invisibility = 101', carried)
+
+    def test_a_mine_open_too_long_warns_then_falls_in(self):
+        self.assertIn('#define MINE_OPEN_LIMIT (6 HOURS)', self.world)
+        timing = proc(self.world, '/proc/mine_world_timing()')
+        self.assertIn('list(15, 5, 1)', timing)
+        self.assertIn('mine_world_closing = TRUE', timing)
+        # The opening time survives a reload, per generation.
+        opened = proc(self.world, '/proc/mine_world_opened()')
+        self.assertIn('opened["generation"] == info["generation"]', opened)
+        self.assertIn('MINE_OPENED_FILE', opened)
+
+    def test_the_last_one_up_may_let_it_fall_in(self):
+        last = proc(self.world, '/obj/structure/region_gate/mine_way_up/travel_confirmed(')
+        self.assertIn('mine_world_others_inside(H) == 0', last)
+        self.assertIn('mine_world_called_at = world.time', last)
+        self.assertIn('return ..()', last)
+        check = proc(self.world, '/proc/mine_world_check()')
+        self.assertIn('!mine_world_closing && !called && world.time - mine_world_empty_since < MINE_EMPTY_WAIT', check)
+
+
 if __name__ == '__main__':
     unittest.main()

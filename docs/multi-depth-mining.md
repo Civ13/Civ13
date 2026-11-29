@@ -2,7 +2,7 @@
 
 Status: **phases 1 and 2 built (the shared slot pool, mine records and the
 mine world); phase 3 partly built (the coordinator's mine service, mine heads,
-trips and the entrance store); mines stay off until the group switch
+trips, the entrance store, sleepers carried up and the timed and called collapse); mines stay off until the group switch
 (`mines`) is turned on.** Revised 2026-11-29 at Val's direction:
 small mines are their own regions (shards), and they **collapse and form
 afresh** once nobody is inside, so they are a renewable source of ore that
@@ -152,8 +152,20 @@ seed. A worked-out mine is left, allowed to collapse, and entered again.
   status. Anyone found inside again cancels the spill. A spill bigger than the
   store takes (20000 items) keeps the mine open and tells the admins; an item
   no trip can carry is buried with the mine and named in the log.
-- **Not yet:** the way up does nothing until the entrances and trips of
-  phase 3; sleepers are not yet brought up, so a sleeper keeps a mine open.
+- **Carried up (phase 3, built).** A character asleep in the mine for 30
+  minutes, or a body that arrived and was never taken, is carried up the
+  shaft to the mine head through a hidden way up
+  (`region_gate/mine_way_up/carried`), with everything it wears and carries;
+  what no trip can carry stays on its tile for the entrance store. Such a body
+  counts as somebody inside, so it is never spilled. If the origin land is
+  down the carry is tried again every check (30 seconds), and the mine stays
+  open meanwhile.
+- **Falling in (phase 3, built).** A mine open 6 hours (from its generation's
+  first start, kept in `data/mine-opened.json` through reloads) warns
+  everyone inside 15, 5 and 1 minutes before, then falls in: everyone inside,
+  awake or asleep, is carried up, and so is anyone who comes down after, and
+  the world gathers its spill without the 10-minute wait. The last one
+  climbing up may let it fall in behind them, which also skips that wait.
 
 ## Identity and records
 
@@ -342,8 +354,8 @@ JSON, default off; `shard_region.json` carries it to every world as
   the raid rule does (`region_home_death`).
 
 Carts and pulled loads do not ride the shaft yet (a trip still refuses
-pulling); sleepers and the timed and called collapse are the next parts of
-phase 3.
+pulling). The called collapse is made at the way up by the last one out,
+rather than at the head, since only the mine's own world knows who is inside.
 
 ### The entrance store (phase 3, built)
 
@@ -444,7 +456,7 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 | --- | --- | --- |
 | 1. Shared pool (built) | Slot state `MINE` and content, `wanted` naming a mine, mine records with generations, `mine-status`, give and collapse (release) by mine id, the collapse only on the world's `mine_empty` report, the entrance store record (a collapse moves the world's spill into it; a mine with a full store never forms), launcher rows. Removes the Phase 1 DM registry. No in-game entrance yet. | `tests/gaia_host/test_mine_slots.py` beside `test_expedition_slots.py`: issue, never reuse, flavors, new seed per generation, collapse deletes the save, no collapse without the report, a saved world with no spill keeps its save, the store blocks the next generation until emptied, land slots unchanged. Launcher tests. |
 | 2. Mine world (built) | The mine map (landing chamber, way out, bedrock rim, unformed rock floors per flavor profile), `config/mine.json` with the flavor and generation, depth 5 to 8 ore factors, origin continent and era rates, `mine_empty` in the world status, gathering the spill before it. | Native probe: floors form from the seed, a new seed forms different veins, ore follows the true depth and origin rates, save and reload round trip while open, every loose item (floor, crate, cart, dead body) in the spill. Measured memory and start time of an idle mine world on the pinned BYOND. |
-| 3. Entrances, trips and collapse | The coordinator's mine service (built: dig and open asks, slots shared with lands, trips and the `/mines` list). Mine heads, descent and the way up, death and the group switch (built). The entrance store at the head (built). Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
+| 3. Entrances, trips and collapse | The coordinator's mine service (built: dig and open asks, slots shared with lands, trips and the `/mines` list). Mine heads, descent and the way up, death and the group switch (built). The entrance store at the head (built). Sleepers carried up, the timed collapse with warnings and the called collapse (built). Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
 Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
