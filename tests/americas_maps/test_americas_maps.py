@@ -322,17 +322,18 @@ class AmericasMapsTest(unittest.TestCase):
         edge = (ROOT / 'code/modules/persistence/region_edge.dm').read_text(encoding='utf-8')
         travel = (ROOT / 'code/modules/persistence/region_travel.dm').read_text(encoding='utf-8')
         trails = (ROOT / 'code/modules/persistence/region_trails.dm').read_text(encoding='utf-8')
-        human = (ROOT / 'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
+        movement = (ROOT / 'code/game/mob/mob_movement.dm').read_text(encoding='utf-8')
         # The crossing travels in the payload, is validated on arrival and places the walker.
         self.assertIn('if(!region_edge_payload_ok(P)) return null', travel)
         self.assertIn('region_edge_arrival_turf(P, incoming) ||', travel)
-        self.assertIn('\t\t\tregion_edge_check()\n', human)
-        # The hidden gate is never saved, never an arrival point, and asks through travel().
+        self.assertIn('H.region_edge_step(direct)', movement)
+        # The hidden gate is never saved, never an arrival point, and skips the menu only for this edge.
         gate = edge.split('/obj/structure/region_gate/land_edge\n')[1].split('\n\n')[0]
         self.assertIn('should_save = FALSE', gate)
         self.assertIn('invisibility = 101', gate)
         self.assertIn('/obj/structure/region_gate/land_edge/accepts_arrivals()\n\treturn FALSE', edge)
         self.assertIn('\tgate.travel(src)\n', edge)
+        self.assertIn('/obj/structure/region_gate/land_edge/departure_requires_confirmation()\n\treturn FALSE', edge)
         # The ask lock never rides a save (civ13 saves tmp vars too).
         self.assertIn('return key == "region_edge_asking" || key == "region_edge_asked_at" || ..()', edge)
         # Drivers and draggers are told why, in plain words.
@@ -363,11 +364,11 @@ class AmericasMapsTest(unittest.TestCase):
         carriage = (ROOT / 'code/game/objects/structures/carriage.dm').read_text(encoding='utf-8').replace('\r\n', '\n')
         self.assertIn('\t\tif (!region_edge_reached(m_dir))\n\t\t\trefuse("\\The [src] cannot go further that way.")', carriage)
         # A bicycle's rider gets off at the edge and it is wheeled over; riding one
-        # onto the edge asks like a walk does. The pedal airship never crosses.
+        # past the edge crosses like a walk does. The pedal airship never crosses.
         self.assertIn('!ispath(path, /obj/structure/vehicle/bicycle/airship)', edge)
         self.assertLess(edge.index('ridden.unbuckle_mob()'), edge.index('gate.travel(src)'))
         bicycle = (ROOT / 'code/game/objects/structures/bicycle.dm').read_text(encoding='utf-8').replace('\r\n', '\n')
-        self.assertLess(bicycle.index('H.forceMove(target)\n'), bicycle.index('H.region_edge_ride()'))
+        self.assertIn('(!target || target == start) && H.region_edge_step(m_dir, TRUE)', bicycle)
         self.assertIn('region_edge_cart_valid(P["cart"])', ok)
         self.assertIn('region_edge_mount_valid(P["led"], TRUE)', ok)
         # An animal led by hand goes the same way; anything else dragged stays.

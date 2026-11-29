@@ -108,6 +108,8 @@ def move_fixture(source=SOURCE, blocked=False):
             b.loc = target
         return not blocked
     b.Move = move
+    b.rider_ready = lambda: True
+    h.region_edge_step = lambda direction, from_bicycle: False
     env = dict(src=b, world=NS(time=100), cardinal=[1, 2, 4, 8], max=max,
                bicycle_ground_delay=ground_delay, bicycle_ground_cost=ground_cost,
                Clamp=lambda n, low, high: max(low, min(n, high)),
@@ -116,7 +118,7 @@ def move_fixture(source=SOURCE, blocked=False):
                to_chat=lambda *args: None, SPAN_WARNING=lambda text: text,
                get_turf=lambda atom: atom.loc, get_step=lambda atom, direction: 'destination',
                typed_iter=lambda items, path: list(items))
-    members = ('moving', 'pedal_next_move', 'do_vehicle_check', 'driver',
+    members = ('moving', 'pedal_next_move', 'rider_ready', 'do_vehicle_check', 'driver',
                'vehicle_m_delay', 'claim_ride_glides', 'ground_ahead', 'slope_delay', 'pedal_fastest', 'pedal_slowest', 'Move', 'loc', 'update_icon', 'gcDestroyed')
     move = compile_proc(BASE + '/do_move', 'm_dir=None, interval=None', env, members, source)
     return b, h, lease, moves, env, move
@@ -193,6 +195,16 @@ class BicycleRider(unittest.TestCase):
 
 
 class BicycleMove(unittest.TestCase):
+    def test_outward_pedal_at_border_uses_travel_without_moving_locally(self):
+        b, h, lease, moves, env, move = move_fixture()
+        env['get_step'] = lambda *args: None
+        requests = []
+        h.region_edge_step = lambda *args: requests.append(args) or True
+        self.assertFalse(move(4))
+        self.assertEqual(requests, [(4, True)])
+        self.assertEqual(moves, [])
+        self.assertEqual(h.stats['stamina'][1], 10)
+
     def test_success_charges_one_step_and_updates_interval(self):
         b, h, lease, moves, env, move = move_fixture()
         h.weight = 59

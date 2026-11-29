@@ -936,6 +936,10 @@
 		if (fine_step && (mob != input_actor || !H.human_subtile_fine_ready(direct)))
 			return FALSE
 
+		// Use an outward movement command, not entry onto the rim, as consent.
+		if (mob_is_human && mob == input_actor && fine_step != FINE_STEP_NUDGE && !H.confused && !H.control_object && !H.grab_list?.len && H.region_edge_step(direct))
+			return FALSE
+
 		// Snapshot the approach immediately before the move: held input may
 		// yield, and a partial slide can move without crossing a tile boundary.
 		var/turf/slope_origin

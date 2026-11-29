@@ -16,9 +16,9 @@ Where one land carries on into the next over a map edge (the walk links of
    connected rail tile per train section. The route can bend or follow the
    currently selected route through a switch, provided the deck is clear.
 2. Drive the train forward, front car first, to the end of the track at the
-   border. It stops there and the driver (someone awake in a cab, else on the
-   engine) is asked "Drive on over the border?".
-3. On "Drive on" everyone aboard is held still, the far land is woken if it
+   border. Keep the throttle open to cross without a prompt. The player who
+   opened the throttle must still be awake and aboard.
+3. Everyone aboard is held still, the far land is woken if it
    sleeps, and the whole train goes as one party: every rider as an ordinary
    region traveller in one transfer (`depart_party()`), the driver carrying the
    train record. The train is taken off the rails before the request, so

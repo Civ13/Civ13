@@ -213,7 +213,7 @@
 // ---------------------------------------------------------------- leaving
 
 // Called when a driven carriage cannot step off the map. TRUE when its driver
-// was asked about travelling on (the step itself still does not happen).
+// initiated a crossing (the local step itself does not happen).
 /obj/structure/vehicle/carriage/proc/region_edge_reached(m_dir)
 	var/mob/living/human/H = driver
 	var/list/links = region_edge_links()
@@ -240,7 +240,7 @@
 	H.region_edge_drive(side, src)
 	return TRUE
 
-// Asks and waits on its own, like region_edge_cross() for a walker.
+// Crosses asynchronously, like region_edge_cross() for a walker.
 /mob/living/human/proc/region_edge_drive(side, obj/structure/vehicle/carriage/C)
 	set waitfor = FALSE
 	var/record = region_edge_wagon_record(C, src)
@@ -262,7 +262,7 @@
 	if (!buckled && !driver_vehicle && loc == T)
 		gate.wagon = C
 		gate.travel(src)
-	// travel() returns once they left, said no or were refused.
+	// travel() returns once they left or were refused.
 	if (QDELETED(src) && gate.wagon_record)
 		log_game("Region travel: a carriage ([gate.wagon_record[1]]) crossed the edge with its driver.")
 		gate.wagon_record = null

@@ -172,32 +172,18 @@
 	craft.crew_message(SPAN_NOTICE("The [craft.name] sails on round the world, and the [route[2]] of the [sea_edge_place(route[1])] opens ahead."))
 	return null
 
-/obj/structure/hull_tiller/proc/sea_edge_menu(mob/living/human/H)
+/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	var/list/route = istype(B) ? B.sea_edge_link() : null
 	var/reason = sea_edge_refusal(H, route)
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return
-	var/place = sea_edge_place(route[1])
+	// Choosing "Sail over the horizon" at the helm already gives the order.
 	var/wraps = route[1] == shard_group.region
-	if (wraps)
-		if (WWinput(H, "Sail on round the world into the [route[2]] of the [place]?", craft.name, "Stay", list("Sail on", "Stay")) != "Sail on" || get_dist(H, src) > 1 || !craft)
-			return
-	else if (WWinput(H, "Sail on over the horizon to [place]? Everyone and everything aboard goes with her; whoever stays ashore is left behind.", craft.name, "Stay", list("Sail on", "Stay")) != "Sail on" || get_dist(H, src) > 1 || !craft)
-		return
-	// The prompt slept: she may have drifted, or been sent elsewhere.
-	B = craft.body
-	var/list/now = istype(B) ? B.sea_edge_link() : null
-	if (!islist(now) || now[1] != route[1])
-		to_chat(H, SPAN_WARNING("She has drifted off that edge of the chart."))
-		return
-	reason = sea_edge_refusal(H, now)
-	if (reason)
-		to_chat(H, SPAN_WARNING(reason))
-		return
-	log_game("Sea edge: [key_name(H)] sails the [craft.name] on to [now[1]] ([now[2]], [round(now[3], 0.01)]).")
-	var/result = wraps ? sea_edge_wrap(now) : cross(now[1], H, null, list(now[2], now[3]))
+	to_chat(H, SPAN_NOTICE("Sailing toward [sea_edge_place(route[1])]."))
+	log_game("Sea edge: [key_name(H)] sails the [craft.name] on to [route[1]] ([route[2]], [round(route[3], 0.01)]).")
+	var/result = wraps ? sea_edge_wrap(route) : cross(route[1], H, null, list(route[2], route[3]))
 	if (result)
 		to_chat(H, SPAN_WARNING(result))
 
