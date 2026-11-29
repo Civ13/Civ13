@@ -1197,13 +1197,16 @@ class RegionStore(TrainLeaseQueue):
             owner = None
         elif op != 'reroll' and not (isinstance(owner, str) and re.match(r'^(admin|faction:[a-z0-9_\-]{1,40}|crew:[a-z0-9_\-]{1,40})$', owner)):
             raise TransferError('bad chart owner')
+        if op == 'course' and data is not None:
+            if type(data) is not dict or set(data) != {'route_seed'} or not isinstance(data['route_seed'], str) or not re.fullmatch(r'[0-9a-f]{16}:[0-9]{1,3}:[0-9]{1,3}:r[0-9]{1,8}', data['route_seed']):
+                raise TransferError('bad sea route proof')
         if op == 'course' and not (isinstance(voyage, str) and re.match(r'^[a-z0-9_\-]{1,80}$', voyage)):
             raise TransferError('bad voyage')
         with self._tx():
             cursor = self.db.execute('INSERT INTO chart_request(op, x, y, owner, admin, voyage, data) VALUES (?, ?, ?, ?, ?, ?, ?)',
                                      (op, x, y, owner if op not in ('reroll', 'settle', 'abandon', 'summon') else None, admin,
                                       voyage if op == 'course' else None,
-                                      json.dumps(data, sort_keys=True) if op in ('access', 'pass') else None))
+                                      json.dumps(data, sort_keys=True) if op in ('access', 'pass', 'course') and data is not None else None))
         return {'id': cursor.lastrowid}
 
     def chart(self):

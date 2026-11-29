@@ -7,37 +7,34 @@ a land across the sea, or to scout unknown water. Code:
 
 ## Setting out
 
-At the tiller, **Set out on a voyage** is offered when she lies within 4 tiles
-of the map edge of a region group world: the mainland, or a land across the
-sea (an onward voyage, from that land's own chart tile).
-She must meet the crossing rules ([ship crossing](ship-crossing.md): all stop,
-no grapple, the transfer agent reachable, no save running), be able to make
-way (a rigged mast or a running engine) and have somebody aboard and awake
-(one sailor is enough).
-Everything the crossing would refuse at landfall refuses her at the tiller
-instead (`sea_crossing_load`): something that cannot cross, too much loose
-cargo, or a record over the crossing budget (`SEA_CROSSING_RECORD_MAX`,
-192 KB, carried in the first crew member's payload); the voyage menu shows
-how full she is. The tile caps bind long before the budget does: a 200-tile
-steel battleship with a 96-tile hold, eight loaded turrets over full shell
-racks, a belted side and 390 items in crates packs to about 25 KB
-(`tests/naval_carrier/passage_probe.dm`), so records are never split. Her
-turrets cross with the shells in their breeches, her shell racks with their
-shells, and her belt armour as part of her hull (deck entry `"a"`), not as
-cargo. Packing that hull costs about 140 ms each time the tiller measures her
-and once as she crosses.
+A ship's tiller also has a **Chart station**. Use a physical blank map or a
+transcribed sea chart on the tiller to install it. An authorized navigator
+can then use **Chart station** to plot one known destination, or a cardinal
+scouting bearing. The helm shows the selected course and bearing. Sail out
+through that edge to depart without a confirmation or destination picker.
+A different edge does not start the plotted expedition. Removing the map
+or clearing the course before departure disarms it. A departure uses its
+plotted destination, even if the chart is taken out later.
 
-The chart shown is her owner's: the captain's faction (`faction:<name>` from
-the character's civilization), or the captain alone (`crew:<ckey>`). The world
-reads the chart from its agent; its own tile is its pin on the chart, or the
-mainland's.
-
-- **A land:** every land on the owner's chart, or settled or claimed by
-  anyone, that has a coast and is not lost, with its size, biome, land type
-  and voyage time.
-- **Scouting:** north, east, south or west, 4 tiles out and back (8 minutes).
-  Coming home, she charts the tiles round the turning point and halfway there
-  for her owner.
+- **Scouting** is always available from a charted origin: fit a blank map,
+  plot one of the four compass bearings, and sail out. Existing scouting
+  runs four chart tiles out and back and marks sightings on the captain's
+  personal or faction chart. It does not open a land.
+- **Transcription:** hold a map and a pen and choose **Transcribe Sea Route**
+  to copy one known route. **Study Sea Route** remembers one route from
+  another chart. Physical charts can be hand-copied or printed using the
+  ordinary map-copying system. A person who borrows the chart learns that
+  route, not the entire discovery owner's chart.
+- **Landfall:** the chart identifies the current island template. An old
+  chart does not point to an island that was lost or rerolled. Taking the
+  course still requires the usual clearance, provisions, and party
+  expedition limits. You can explicitly allow short rations when plotting;
+  a ship short of food otherwise stops at the edge.
+- **Scope:** the plotting navigator still needs to be awake and aboard
+  at departure. The existing landfall transfer still carries the ship
+  with a character; uncrewed landfall requires its own custody record.
+  Fixed ocean crossings and legacy continent routes do not require an
+  expedition chart.
 
 A voyage takes about a minute a chart tile under sail (the larger of the two
 distances), or 40 seconds when her engines drive her at full ahead.
@@ -182,7 +179,7 @@ A land opened for a ship is undecided until its crew choose
 | **Settle this land** (tiller) | any crew member: a mooring post that takes ships and 3 beds slept in by different people within 40 tiles of it | tile `SETTLED`, land stage `FRONTIER`: kept for good, on everyone's chart |
 | **Claim** | a faction leader plants the colony charter (`colony_charter.dm`); one claim per faction, one faction per land | tile `CLAIMED`, stage `COLONY`; the world directory keeps `chart_claim` |
 | **Claim this land** (tiller) | any player, for themself: a mooring post that takes ships and their own bed within 40 tiles of it; one land each, besides any land their faction claims; one claimant a land | tile `CLAIMED`, stage `FRONTIER`; claimant `crew:<ckey>` in `chart_claim`. **Give up your claim** at a tiller there puts it back to `SETTLED` |
-| **Abandon** | the captain, asked as she leaves (Leave these waters or a voyage onward) | tile `LOST` for good; homes there go to the mainland; the host saves, stops and archives the slot (`<root>/expeditions/abandon/<slot>.json`) and frees it |
+| **Abandon** | the captain, explicitly from the chart station before a voyage or through Leave these waters | tile `LOST` for good; homes there go to the mainland; the host saves, stops and archives the slot (`<root>/expeditions/abandon/<slot>.json`) and frees it |
 | **Give up the claim** | the colony's leader, at its charter | charter down, tile `SETTLED`, stage `FRONTIER`; the faction may claim another land |
 | nobody chooses | the land waits, and its crew can open no other new land | abandoned after 7 days with no players there (the coordinator's land samples) |
 

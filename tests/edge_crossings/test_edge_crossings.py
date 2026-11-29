@@ -250,7 +250,7 @@ class SeaEdgeTests(unittest.TestCase):
     def test_edge_of_the_world_names_the_voyage(self):
         under_way = (ROOT / 'code/modules/craft/under_way.dm').read_text(encoding='utf-8')
         self.assertIn('last_refusal == "the edge of the world" && istype(body, /datum/craft_body/built)', under_way)
-        self.assertIn('Set out on a voyage', under_way)
+        self.assertIn('plot a course at the chart station', under_way)
 
 
 if __name__ == '__main__':
