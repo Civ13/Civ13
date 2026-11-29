@@ -13,6 +13,7 @@ GATE = (PERSISTENCE / "region_gateway.dm").read_text()
 RELAY = (PERSISTENCE / "region_relay.dm").read_text()
 LOBBY = (ROOT / "code/game/mob/new_player/lobby_image.dm").read_text()
 DME = (ROOT / "civ13.dme").read_text()
+NEW_PLAYER = (ROOT / "code/game/mob/new_player/new_player.dm").read_text()
 SPOTS = {"painting": (7, 13, 7, 13), "overview": (7, 9, 12, 11), "characters": (1, 6, 3, 8),
          "wake": (6, 0, 8, 1)}
 REST = (PERSISTENCE / "character_rest.dm").read_text()
@@ -95,6 +96,23 @@ class CartographersRoom(unittest.TestCase):
         login = proc(RELAY, "/mob/new_player/Login()")
         self.assertIn("!client.gateway_character_lobby && !region_gateway_overview_session(client) && region_gateway_room_login(src)", login)
         self.assertIn("region_gateway_forward(src)", login)
+
+    def test_unspawned_lobby_return_stops_in_the_room_without_claiming_a_body(self):
+        panel = proc(NEW_PLAYER, "/mob/new_player/proc/new_player_panel_proc()")
+        self.assertLess(panel.index("if (region_gateway_lobby_room_url())"), panel.index("return_to_gateway=1"))
+        topic = proc(NEW_PLAYER, "/mob/new_player/Topic(")
+        self.assertIn('if (href_list["return_to_gateway"])\n\t\treturn region_gateway_lobby_return(src)', topic)
+        go = proc(GATE, "/proc/region_gateway_lobby_return(")
+        for guard in ("usr != lobby", "C.mob != lobby", "lobby.spawning",
+                      "lobby.lobby_join_active", "lobby.region_home_checking", "C.next_region_go > world.time"):
+            self.assertLess(go.index(guard), go.index("C << link(url)"))
+        for unwanted in ("send_player(", "region_home_admit(", "region_home_ask(", "region_gateway_choose_character("):
+            self.assertNotIn(unwanted, go)
+        url = proc(GATE, "/proc/region_gateway_lobby_room_url()")
+        self.assertIn("region_gateway_roster_address()", url)
+        self.assertIn('"byond://[address]?gateway_room=1"', url)
+        login = proc(ROOM, "/proc/region_gateway_room_wanted(")
+        self.assertLess(login.index("C.gateway_stop_in_room"), login.index("region_gateway_room_stop("))
 
     def test_only_bed_sleepers_and_new_players_stop_in_the_room(self):
         self.assertIn("IsGuestKey(C.key)", proc(ROOM, "/proc/region_gateway_room_wanted("))

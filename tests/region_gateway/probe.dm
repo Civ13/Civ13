@@ -64,6 +64,8 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("here", region_gateway_here())
 	gateway_probe_check("kind_text", shard_kind_text("GATEWAY", "gateway") == "gateway")
 
+	gateway_probe_check("room/no_return_link_at_gateway", !region_gateway_lobby_room_url())
+
 	// Every account goes on: the home the agent names, or the start region for a new one.
 	bridge.next_answer = gateway_probe_answer("ELSEWHERE", "northamerica")
 	var/list/where = region_gateway_destination("Somebody")
@@ -241,6 +243,10 @@ var/global/gateway_probe_runtime_error = FALSE
 	gateway_probe_check("config/land_view", shard_group.configure(gateway_probe_group("gaia")) && !region_gateway_here())
 	var/list/peer = shard_group.peers["gateway"]
 	peer["state"] = "UP"
+	gateway_probe_check("room/return_link_from_land", region_gateway_lobby_room_url() == "byond://play.example:1714?gateway_room=1")
+	peer["kind"] = "BARRACKS"
+	gateway_probe_check("room/no_return_link_without_persistence_gateway", !region_gateway_lobby_room_url())
+	peer["kind"] = "GATEWAY"
 	shard_group.peers["northamerica"]["state"] = "UP"
 	var/panel = shard_group.panel_html()
 	gateway_probe_check("panel/no_join", !findtext(panel, "play.example:1714") && findtext(panel, "play.example:1744"))
