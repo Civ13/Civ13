@@ -250,7 +250,7 @@ Health, Agriculture and Military carry on past the subjects listed in the [node 
 | --- | --- | --- | --- |
 | Soil Science | 7 | Advanced Agriculture | Richer soil after your harvests |
 | Infantry Support Weapons | 7 | Field Artillery, Automatic Weapons | Foldable mortar, mortar shells and smoke shells, flamethrower hose and fuel backpack, anti-personnel and anti-tank mines (all steel) |
-| Emergency Medicine | 8 | Modern Medicine, Anesthetic Surgery | Defibrillator and power cells (electronics), autoinjectors and body bags (plastic) |
+| Emergency Medicine | 8 | Modern Medicine, Anesthetic Surgery | Defibrillator, medical analyzer and power cells (electronics), autoinjectors and body bags (plastic) |
 | Crop Breeding | 8 | Advanced Agriculture | Bigger harvests |
 | Guided Missiles | 8 | Missiles, Infantry Support Weapons | Foldable anti-tank guided missile system and its HEAT and HE missiles (steel) |
 
