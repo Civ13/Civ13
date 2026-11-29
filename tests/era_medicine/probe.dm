@@ -45,6 +45,7 @@ var/medicine_runtime_error = FALSE
 		medicine_sickroom_checks()
 		medicine_clean_surgery_checks()
 		medicine_stomach_sample_checks()
+		medicine_emergency_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -254,3 +255,23 @@ var/medicine_runtime_error = FALSE
 	P.disease_type = null
 	qdel(B)
 	qdel(P)
+
+/proc/medicine_emergency_checks()
+	var/mob/living/human/medicine_probe/P = new(locate(20, 10, 1))
+	var/mob/living/human/medicine_probe/R = new(locate(21, 10, 1))
+	medicine_check(isnull(triage_suggestion(P)) || triage_suggestion(P) == "green", "an unhurt patient needs no urgent tag ([triage_suggestion(P)])")
+	P.stat = UNCONSCIOUS
+	medicine_check(triage_suggestion(P) == "red", "an unconscious patient is tagged red")
+	P.stat = CONSCIOUS
+	map.civilizations = FALSE
+	map.ordinal_age = 0
+	medicine_check(cpr_trained_bonus(R) == 0, "no trained-CPR bonus in the stone age")
+	map.ordinal_age = 7
+	medicine_check(cpr_trained_bonus(R) > 0, "trained CPR helps once Modern Medicine is reached")
+	map.ordinal_age = 0
+	var/obj/item/weapon/reagent_containers/blood/empty/pack = new(locate(20, 10, 1))
+	pack.reagents.add_reagent("blood", 50, list("blood_type" = "O-"))
+	medicine_check(findtext(pack.name, "(O-)"), "a filled blood pack is labelled with its type ([pack.name])")
+	qdel(pack)
+	qdel(P)
+	qdel(R)
