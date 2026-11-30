@@ -430,7 +430,8 @@ var/global/list/node_grid_col_cache = null
 	// Scuba Diving (1940s aqualung) unlocks the dive mask, swim fins and scuba set.
 	register_research_node(new /datum/research_node("scuba_diving", "Scuba Diving", "Industrial", 305, 6, RESEARCH_MODE_ANALYSIS, list("submarines"), 7))
 	// Naval Mines (1850s) unlock the contact mine; Magnetic Mines & Degaussing
-	// (1939) the magnetic mine and the counters to it (naval/naval_mines.dm).
+	// (1939) the magnetic mine and the counters to it (naval/naval_mines.dm),
+	// and the anti-submarine depth charge, rack and hydrophone (naval/anti_submarine.dm).
 	register_research_node(new /datum/research_node("naval_mines", "Naval Mines", "Military", 235, 4, RESEARCH_MODE_ANALYSIS, list("gunpowder","wagons_ships"), 5))
 	register_research_node(new /datum/research_node("magnetic_mines", "Magnetic Mines & Degaussing", "Military", 305, 5, RESEARCH_MODE_ANALYSIS, list("naval_mines","electricity"), 6))
 	// --- Industrial: Infrastructure ---
@@ -1067,6 +1068,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/hull_armour" = "naval_mines",
 		"/obj/item/naval_torpedo" = "naval_mines",
 		"/obj/item/naval_torpedo/magnetic" = "magnetic_mines",
+		// Anti-submarine gear (naval/anti_submarine.dm).
+		"/obj/item/depth_charge" = "magnetic_mines",
+		"/obj/structure/depth_charge_rack" = "magnetic_mines",
+		"/obj/structure/hydrophone" = "magnetic_mines",
 		"/obj/item/weapon/aircraft_bomb" = "powered_flight",
 		"/obj/item/airship_planks" = "lighter_than_air_flight",
 		"/obj/item/airship_planks/aluminium" = "powered_flight",
