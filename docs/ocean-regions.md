@@ -43,6 +43,21 @@ That is about two thirds of a land region's load peak (1350-1560 MiB in
 almost no objects. The harness's roof check has nothing to build on at sea, so
 its reload run was not reached; the smaller oceans were not measured.
 
+## Cruising speed
+
+Player-built surface ships make five times their usual pace in clear open
+water on the ocean maps. A ship capable of Full Ahead goes from roughly five
+seconds per tile to one; a slower rig is faster offshore too, but keeps its
+usual limits from propulsion, weight and damage. The ship still moves and
+checks for blockers one tile at a time, and travel uses the same fuel for the
+same distance.
+
+Normal pace resumes within eight tiles of a map edge, shore, shallows, ice or
+breakers (including the return routes to Gaia and Greenland), or whenever a
+storm reaches any part of the hull. Storm handling still applies. Small
+boats, frame-built vehicles, aircraft and submerged vessels do not get the
+cruising bonus.
+
 ## Insets
 
 Gaia and Greenland have sea on every side, so their edges cannot face one ocean
