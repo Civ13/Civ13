@@ -22,7 +22,7 @@ var/global/list/computer_program_defs = null
 	id = "unga_cli"
 	name = "Unga OS"
 	version = "1969 edition"
-	bundled = list("files")
+	bundled = list("files", "net", "mail", "chat", "board", "factory")
 	boot_lines = list("UNGA OS - 1969 EDITION", "CORE MEMORY CHECK ... OK", "TYPE A COMMAND OR CHOOSE ONE BELOW.")
 
 /datum/computer_program
@@ -53,3 +53,33 @@ var/global/list/computer_program_defs = null
 			var/datum/computer_program/P = new T
 			computer_program_defs[P.id] = P
 	return computer_program_defs[id]
+
+/datum/computer_program/net
+	id = "net"
+	name = "Network"
+	desc = "Name this machine, list the network and host services."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/mail
+	id = "mail"
+	name = "Mail"
+	desc = "Send and read mail through a mail server."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/chat
+	id = "chat"
+	name = "Chat"
+	desc = "Talk live in a chat server's room."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/board
+	id = "board"
+	name = "Board"
+	desc = "Read and post on a bulletin board server."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/factory
+	id = "factory"
+	name = "Factory"
+	desc = "Read the factory monitors on the network."
+	requires = list(COMPUTER_CAP_NET)

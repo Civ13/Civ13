@@ -20,11 +20,14 @@
 	var/capacity_kb = 0
 	var/list/file_names = null
 	var/list/file_bodies = null
+	// Service records a server keeps (mail, board posts): one text line each,
+	// fields split by tabs. They count against the capacity like files.
+	var/list/service_records = null
 
 /obj/item/computer_module/examine(mob/user)
 	..()
 	if (capacity_kb)
-		to_chat(user, "It holds [file_count()] file\s, [computer_kb_text(used_chars())] of [capacity_kb] KB used.")
+		to_chat(user, "It holds [file_count()] file\s[LAZYLEN(service_records) ? " and [service_records.len] server record\s" : ""], [computer_kb_text(used_chars())] of [capacity_kb] KB used.")
 	else if (tier > 1)
 		to_chat(user, "It is a tier [tier] part.")
 
@@ -47,6 +50,44 @@
 	. = 0
 	for (var/i = 1 to file_count())
 		. += length(file_names[i]) + length(file_bodies[i])
+	for (var/line in service_records)
+		. += length(line)
+
+// Adds a service record from its fields. Returns "" or the reason it failed.
+/obj/item/computer_module/proc/add_record(list/fields)
+	if (!capacity_kb)
+		return "The server has no drive."
+	if (service_records && service_records.len >= COMPUTER_RECORDS_PER_DRIVE)
+		return "The server's drive holds too many records."
+	var/line = jointext(fields, "\t")
+	if (used_chars() + length(line) > capacity_kb * COMPUTER_CHARS_PER_KB)
+		return "The server's drive is full."
+	LAZYADD(service_records, line)
+	return ""
+
+// Indices of records of one kind, oldest first.
+/obj/item/computer_module/proc/records_of(kind)
+	. = list()
+	for (var/i = 1 to LAZYLEN(service_records))
+		if (findtext(service_records[i], "[kind]\t") == 1)
+			. += i
+
+/obj/item/computer_module/proc/record_fields(i)
+	if (i < 1 || i > LAZYLEN(service_records))
+		return null
+	return splittext(service_records[i], "\t")
+
+/obj/item/computer_module/proc/set_record(i, list/fields)
+	if (i >= 1 && i <= LAZYLEN(service_records))
+		service_records[i] = jointext(fields, "\t")
+
+/obj/item/computer_module/proc/delete_record(i)
+	if (i < 1 || i > LAZYLEN(service_records))
+		return FALSE
+	service_records.Cut(i, i + 1)
+	if (!service_records.len)
+		service_records = null
+	return TRUE
 
 /obj/item/computer_module/proc/file_size_kb(i)
 	return round((length(file_names[i]) + length(file_bodies[i])) / COMPUTER_CHARS_PER_KB, 0.1)

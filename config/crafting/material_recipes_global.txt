@@ -510,6 +510,9 @@ RECIPE: /material/electronics/,tape drive,/obj/item/computer_module/storage,2,80
 RECIPE: /material/electronics/,diskette drive,/obj/item/computer_module/media_reader,2,80,0,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,data diskette,/obj/item/computer_module/disk,1,40,0,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,line printer,/obj/item/computer_module/printer,4,100,0,1,none,160,0,0,8,null
+RECIPE: /material/electronics/,network interface card,/obj/item/computer_module/network_card,2,80,0,1,none,160,0,0,8,null
+RECIPE: /material/electronics/,network switch,/obj/structure/data_switch,4,120,1,1,none,160,0,0,8,null
+RECIPE: /material/electronics/,video terminal,/obj/structure/modular_computer/terminal,4,120,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,microprocessor,/obj/item/computer_module/processor/microprocessor,4,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,hard drive,/obj/item/computer_module/storage/hard_drive,3,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,multicore processor,/obj/item/computer_module/processor/multicore,5,80,0,1,none,235,0,0,8,null
