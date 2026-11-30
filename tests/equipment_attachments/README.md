@@ -18,4 +18,7 @@ strip targets, that the belt stays on when the clothes come off, the belt's
 attachment points (two pouches, one sheath or holster, one tool loop), what
 the tool loop holds, and the shoulder belt carrying one sword beside a pouch.
 
+The probe also attaches, removes, colors, and reattaches a customizable armband.
+It checks the color on the tunic item appearance and that removal clears it.
+
 The strip itself needs a game client and is not drawn here.

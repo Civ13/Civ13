@@ -84,6 +84,36 @@ var/ea_runtime_error = FALSE
 	ea_check(locs[1] == "7:16,7:16" && locs[2] == "8:16,7:16", "the strip moves with a dragged storage window")
 	ea_check(attachment_strip_locs(0, 5, 2).len == 0, "no attachments, no tiles")
 
+	// Use the real color prompt through a headless character's scripted answer.
+	var/obj/item/clothing/under/tunic = new(T)
+	var/obj/item/clothing/accessory/custom/armband/armband = new(H)
+	armband.uncolored = TRUE
+	H.l_hand = armband
+	H.hand = TRUE
+	var/starting_overlays = tunic.overlays.len
+	tunic.attackby(armband, H)
+	ea_check(armband.has_suit == tunic && tunic.overlays.len == starting_overlays + 1, "attaching the uncolored armband adds an item overlay")
+	tunic.remove_accessory(H, armband)
+	ea_check(!armband.has_suit && H.get_active_hand() == armband && tunic.overlays.len == starting_overlays, "removing the armband clears its item overlay")
+	var/datum/agent_character/chooser = new
+	chooser.body = H
+	chooser.pending_choice = "#235AA0"
+	chooser.pending_choice_until = world.time + 100
+	agent_characters[H] = chooser
+	armband.attack_self(H)
+	agent_characters -= H
+	ea_check(!armband.uncolored && lowertext(armband.color) == "#235aa0", "the color prompt applies the chosen armband color")
+	tunic.attackby(armband, H)
+	var/colored_overlays = 0
+	for (var/appearance in tunic.overlays)
+		if (appearance:icon_state == armband.icon_state && lowertext(appearance:color) == "#235aa0")
+			colored_overlays++
+	ea_check(armband.has_suit == tunic && tunic.overlays.len == starting_overlays + 1 && colored_overlays == 1, "reattaching the colored armband uses its new color on the tunic item")
+	tunic.remove_accessory(H, armband)
+	ea_check(!armband.has_suit && tunic.overlays.len == starting_overlays, "removing the recolored armband leaves no stale overlay")
+	H.l_hand = null
+	armband.loc = T
+
 	// Two pouches on one outfit: a held item goes into the first only.
 	var/obj/item/clothing/under/shirt = new(H)
 	H.w_uniform = shirt

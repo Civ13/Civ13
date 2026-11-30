@@ -159,6 +159,12 @@
 	else
 		..()
 
+/obj/item/clothing/accessory/custom/on_attached(obj/item/clothing/S, mob/user)
+	// Refresh the tint before attachment copies the appearance used for removal.
+	if (inv_overlay)
+		inv_overlay.color = color
+	return ..()
+
 /obj/item/clothing/accessory/custom/get_mob_overlay()
 	if (!mob_overlay)
 		var/tmp_icon_state = "[overlay_state? "[overlay_state]" : "[icon_state]"]"
