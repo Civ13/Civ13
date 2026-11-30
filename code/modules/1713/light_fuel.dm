@@ -149,6 +149,16 @@
 		to_chat(user, "<span class='notice'>You refuel \the [src] with [lowertext(result[2])].</span>")
 	return result[1]
 
+// Treat a piece of fat as handled even if the torch cannot take any.
+/obj/item/flashlight/proc/try_refuel_from_animal_fat(obj/item/W, mob/user, full_description)
+	if (!istype(W, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
+		return FALSE
+	if (unlimited || fuel >= max_fuel)
+		to_chat(user, "\The [src] is already [full_description].")
+	else
+		refuel_from_container(W, user)
+	return TRUE
+
 // Called when the light runs dry while lit. Returns TRUE if the light was replaced.
 /obj/item/flashlight/proc/burn_out_light()
 	on = FALSE
@@ -188,12 +198,7 @@
 	return TRUE
 
 /obj/item/flashlight/torch/attackby(obj/item/W as obj, mob/user as mob)
-	// Takes only the fat the torch has room for; the rest of the piece is kept.
-	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
-		if (unlimited || fuel >= max_fuel)
-			to_chat(user, "\The [src] is already well soaked.")
-			return TRUE
-		refuel_from_container(W, user)
+	if (try_refuel_from_animal_fat(W, user, "well soaked"))
 		return TRUE
 	return ..()
 
@@ -259,11 +264,7 @@
 
 // A burnt-out (or any unlit) tiki torch comes apart into a tool handle and part of its wood.
 /obj/item/flashlight/tiki_torch/attackby(obj/item/W as obj, mob/user as mob)
-	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
-		if (unlimited || fuel >= max_fuel)
-			to_chat(user, "\The [src] is already full.")
-			return TRUE
-		refuel_from_container(W, user)
+	if (try_refuel_from_animal_fat(W, user, "full"))
 		return TRUE
 	if (tiki_torch_dismantle_tool(W))
 		dismantle_tiki_torch(user)
