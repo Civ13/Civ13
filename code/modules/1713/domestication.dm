@@ -53,6 +53,7 @@
 // Young born (or spawned) on a tile with a wild animal of their kind are wild.
 /mob/living/simple_animal/on_runtime_spawn()
 	..()
+	on_demand_inherit_transient()
 	if (!domesticable || wild || !isturf(loc))
 		return
 	var/family = domestic_family()

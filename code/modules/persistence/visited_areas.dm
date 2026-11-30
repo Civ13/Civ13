@@ -100,6 +100,12 @@ var/global/persistence_visited_running = FALSE
 // of a species a spawner tops up, standing in a chunk no player has visited
 // since the record began. Animals nobody repopulates are always kept.
 /map_storage/save_skips_wildlife(atom/movable/A)
+	// Living temporary on-demand land animals (land_wildlife.dm) are never
+	// saved; their carcasses are, like any other.
+	var/mob/living/simple_animal/temporary = A
+	if(istype(temporary) && temporary.stat != DEAD && temporary.on_demand_temporary())
+		saving_skipped_wildlife["\ref[temporary]"] = TRUE
+		return TRUE
 	if(!persistence_visited_since || !istype(A, /mob/living/simple_animal) || !isturf(A.loc)) return FALSE
 	var/mob/living/simple_animal/animal = A
 	if(!ecology_wild_animal(animal) || visited_chunk(animal.x, animal.y, animal.z)) return FALSE

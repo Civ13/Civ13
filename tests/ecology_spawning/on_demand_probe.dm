@@ -1,0 +1,164 @@
+// On-demand land wildlife (code/modules/ecology/land_wildlife.dm): animals
+// appear around visitors, leave when nobody is near, owned animals stay, and
+// hunting leaves a mark.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 160
+	maxy = 60
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/land_od_probe/New()
+	return
+// The probe never needs AI or life ticks from spawned animals.
+/mob/living/simple_animal/deer/land_od_probe/New()
+	register_living_mob(src)
+var/land_od_failures = 0
+var/land_od_runtime_error = FALSE
+/proc/land_od_check(condition, label)
+	if (!condition)
+		land_od_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	land_od_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/land_od_probe
+		land_od_checks()
+	catch(var/exception/e)
+		land_od_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = land_od_failures, "runtime_error" = land_od_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/land_od_deer()
+	. = list()
+	for (var/mob/living/simple_animal/deer/land_od_probe/D in living_mob_list)
+		if (D.stat != DEAD && !QDELETED(D))
+			. += D
+
+/proc/land_od_temporary()
+	. = list()
+	for (var/mob/living/simple_animal/deer/land_od_probe/D in land_od_deer())
+		if (D.on_demand_transient)
+			. += D
+
+/proc/land_od_checks()
+	var/area/A = get_area(locate(1, 1, 1))
+	A.location = AREA_OUTSIDE
+	A.climate = "temperate"
+	for (var/turf/T in block(locate(1, 1, 1), locate(world.maxx, world.maxy, 1)))
+		T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+	map.ecology_wildlife = TRUE
+	map.ecology_on_demand = TRUE
+	map.ecology_wildlife_cap = 450
+	var/datum/ecology_spawner/E = new
+	var/datum/ecology_species/deer = new("deer", list(/mob/living/simple_animal/deer/land_od_probe), 6, list("temperate"), ECO_GRASS | ECO_DIRT, 0, 6, 2, 3)
+	E.species = list(deer)
+	E.enabled = TRUE
+	E.heatmap = new /datum/ecology_activity_heatmap(4096, 60, 1800, 0.25)
+	E.indexed_at = world.time
+	ecology_spawner = E
+
+	// A deer already standing in the open (as after a load), and two that are not plain wildlife.
+	var/mob/living/simple_animal/deer/land_od_probe/legacy = new(locate(155, 55, 1))
+	var/mob/living/simple_animal/deer/land_od_probe/named = new(locate(6, 5, 1))
+	named.name = "Bambi"
+	var/mob/living/simple_animal/deer/land_od_probe/legacy_friend = new(locate(7, 5, 1))
+	legacy_friend.friends += "someone"
+
+	var/datum/on_demand_population/land_wildlife/P = new
+	land_od_check(P.ready(), "land wildlife runs on an on-demand map once the index is built")
+	map.ecology_on_demand = FALSE
+	land_od_check(!P.ready(), "maps without ecology_on_demand keep their standing population")
+	map.ecology_on_demand = TRUE
+
+	var/turf/V = locate(30, 30, 1)
+	var/placed = P.cycle(list(V))
+	land_od_check(P.adopted && legacy.on_demand_transient && !named.on_demand_transient && !legacy_friend.on_demand_transient, "plain wild animals are adopted once; named and befriended ones are not")
+	land_od_check(QDELETED(legacy), "an adopted deer far from every visitor is removed")
+	land_od_check(!QDELETED(named) && !QDELETED(legacy_friend), "animals with a stake in them are never removed")
+	var/list/temporary = land_od_temporary()
+	land_od_check(placed >= 2 && placed <= 3 && temporary.len == placed, "a herd appears around the visitor ([placed])")
+	var/ring_ok = TRUE
+	for (var/mob/living/simple_animal/deer/land_od_probe/D in temporary)
+		var/d = get_dist(D, V)
+		ring_ok = ring_ok && d >= P.ring_min - P.herd_range && d <= P.ring_max + P.herd_range
+	land_od_check(ring_ok, "new animals stand in the ring around the visitor")
+	P.cycle(list(V))
+	land_od_check(land_od_temporary().len <= deer.herd_max, "one herd of a kind per visitor at a time")
+
+	// A second visitor far away gets its own herd; the species ceiling still holds.
+	var/turf/V2 = locate(140, 30, 1)
+	land_od_check(P.cycle(list(V, V2)) >= 2, "a second visitor gets animals of their own")
+	land_od_check(land_od_temporary().len <= deer.target, "the species ceiling caps the total")
+
+	// Leaving: the first visitor goes; their animals go, the second's stay.
+	var/list/near_first = list()
+	for (var/mob/living/simple_animal/deer/land_od_probe/D in land_od_temporary())
+		if (get_dist(D, V) <= P.keep_range)
+			near_first += D
+	var/mob/living/simple_animal/deer/land_od_probe/claimed = near_first[1]
+	claimed.friends += "tamer"
+	var/mob/living/simple_animal/deer/land_od_probe/carcass = near_first[2]
+	carcass.stat = DEAD
+	P.cycle(list(V2))
+	land_od_check(!QDELETED(claimed) && !claimed.on_demand_transient, "a befriended temporary animal becomes permanent and stays")
+	land_od_check(!QDELETED(carcass), "carcasses are left to rot")
+	var/gone = TRUE
+	for (var/mob/living/simple_animal/deer/land_od_probe/D in land_od_temporary())
+		gone = gone && get_dist(D, V) > P.keep_range
+	land_od_check(gone, "unwatched temporary animals leave")
+	land_od_check(land_od_temporary().len >= 2, "animals near the remaining visitor stay")
+	P.cycle(list())
+	land_od_check(!land_od_temporary().len, "with nobody about, no temporary animals remain")
+
+	// Taming trust, a lead and a pull all count as a stake.
+	var/mob/living/simple_animal/deer/land_od_probe/fed = new(locate(100, 50, 1))
+	fed.on_demand_transient = TRUE
+	fed.tame_trust = 1
+	var/mob/living/simple_animal/deer/land_od_probe/led = new(locate(101, 50, 1))
+	led.on_demand_transient = TRUE
+	led.following_mob = claimed
+	P.cycle(list())
+	land_od_check(!QDELETED(fed) && !fed.on_demand_transient && !QDELETED(led) && !led.on_demand_transient, "taming trust or a lead keeps an animal for good")
+
+	// Young born beside a temporary parent are temporary too.
+	var/mob/living/simple_animal/deer/land_od_probe/mother = new(locate(60, 10, 1))
+	mother.on_demand_transient = TRUE
+	var/mob/living/simple_animal/deer/land_od_probe/fawn = new(locate(60, 10, 1))
+	fawn.on_demand_inherit_transient()
+	land_od_check(fawn.on_demand_transient, "young of a temporary animal are temporary")
+	var/mob/living/simple_animal/deer/land_od_probe/stray = new(locate(61, 10, 1))
+	stray.on_demand_inherit_transient()
+	land_od_check(!stray.on_demand_transient, "an animal born alone is not")
+
+	// Hunting memory.
+	var/turf/H = locate(40, 40, 1)
+	land_od_check(land_wildlife_hunt_refusal(H) == 0, "unhunted ground refuses nothing")
+	land_od_check(land_wildlife_unseen_game(H) == 1, "a trap on wildlife ground counts one unseen animal")
+	mother.loc = H
+	land_od_check(!land_wildlife_record_kill(mother, "predators"), "kills by predators leave no mark")
+	land_od_check(!land_wildlife_record_kill(stray, "people"), "a permanent animal's death leaves no mark")
+	for (var/i = 1, i <= 5, i++)
+		land_wildlife_record_kill(mother, "people")
+	land_od_check(land_wildlife_hunt_kills(H) == 5 && land_wildlife_hunt_refusal(H) == 90, "hunting marks the area, up to a 90% refusal")
+	land_od_check(land_wildlife_unseen_game(H) == 0, "traps in a hunted-out area count no unseen game")
+	land_od_check(land_wildlife_hunt_kills(locate(100, 10, 1)) == 0, "the mark stays in its own part of the map")
+	var/list/entry = land_wildlife_hunted[land_wildlife_hunt_key(H)]
+	entry[2] -= 61 MINUTES
+	land_od_check(land_wildlife_hunt_kills(H) == 3, "the mark fades by one kill each half hour")
+	entry[2] -= 10 HOURS
+	land_od_check(land_wildlife_hunt_kills(H) == 0 && !(land_wildlife_hunt_key(H) in land_wildlife_hunted), "a fully faded mark is forgotten")

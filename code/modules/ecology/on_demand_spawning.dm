@@ -76,6 +76,32 @@
 /datum/on_demand_population/proc/spawned(mob/living/A, datum/on_demand_kind/K)
 	A.should_save = FALSE
 
+// TRUE when this population counts, keeps or removes living mob A. By default
+// every mob of mob_root; a population sharing its root with animals it must
+// never touch (owned land animals) narrows this.
+/datum/on_demand_population/proc/owns(mob/living/A)
+	return istype(A, mob_root)
+
+// TRUE to keep an unwatched animal this cycle anyway.
+/datum/on_demand_population/proc/keep_anyway(mob/living/A)
+	return A.pulledby ? TRUE : FALSE
+
+// The kind a living animal counts as, and the same key for a kind. Kinds with
+// several mob types (a male and a female) share one key.
+/datum/on_demand_population/proc/mob_kind_key(mob/living/A)
+	return "[A.type]"
+
+/datum/on_demand_population/proc/kind_key(datum/on_demand_kind/K)
+	return "[K.path]"
+
+// The kinds worth trying around visitor turf V (default: all of them).
+/datum/on_demand_population/proc/kinds_near(turf/V)
+	return kinds()
+
+// Makes herd member number index of K at T. Returns the mob.
+/datum/on_demand_population/proc/make_animal(datum/on_demand_kind/K, turf/T, index)
+	return new K.path(T)
+
 // ---- The cycle ----
 
 // Turfs of the players who could meet these animals now.
@@ -131,28 +157,29 @@
 	var/list/alive = list()
 	var/removed = 0
 	for (var/mob/living/A in living_mob_list)
-		if (!istype(A, mob_root) || A.stat == DEAD || A.client)
+		if (!istype(A, mob_root) || A.stat == DEAD || A.client || !owns(A))
 			continue
 		var/turf/T = get_turf(A)
-		if (!A.pulledby && unwatched(T, visitors) && !(T && ecology_visible_to_players(T, view_margin)))
+		if (!keep_anyway(A) && unwatched(T, visitors) && !(T && ecology_visible_to_players(T, view_margin)))
 			qdel(A)
 			removed++
 			continue
-		counts["[A.type]"] += 1
+		counts[mob_kind_key(A)] += 1
 		alive += A
 	var/total = alive.len
 	var/limit = cap()
 	var/left = budget
 	var/placed = 0
-	var/list/table = kinds()
 	for (var/turf/V in shuffle(visitors.Copy()))
 		var/list/near = list()
 		for (var/mob/living/A in alive)
 			if (A.z == V.z && get_dist(A, V) <= local_range)
-				near["[A.type]"] += 1
+				near[mob_kind_key(A)] += 1
 				near["all"] += 1
+		var/list/table = kinds_near(V)
 		for (var/datum/on_demand_kind/K in shuffle(table.Copy()))
-			var/deficit = min(K.herd_max - near["[K.path]"], local_share - near["all"], kind_ceiling(K) - counts["[K.path]"], limit - total, left)
+			var/key = kind_key(K)
+			var/deficit = min(K.herd_max - near[key], local_share - near["all"], kind_ceiling(K) - counts[key], limit - total, left)
 			if (deficit <= 0)
 				continue
 			var/turf/site = find_site(K, V)
@@ -165,11 +192,13 @@
 					T = locate(site.x + rand(-herd_range, herd_range), site.y + rand(-herd_range, herd_range), site.z)
 					if (!site_ok(T, K))
 						continue
-				var/mob/living/A = new K.path(T)
+				var/mob/living/A = make_animal(K, T, i)
+				if (!A)
+					continue
 				spawned(A, K)
 				alive += A
-				counts["[K.path]"] += 1
-				near["[K.path]"] += 1
+				counts[key] += 1
+				near[key] += 1
 				near["all"] += 1
 				total++
 				placed++
