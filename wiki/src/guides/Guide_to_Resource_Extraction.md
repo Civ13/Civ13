@@ -212,6 +212,17 @@ To move the crude, connect factory pipes to the rig as you would a land well, or
 
 A hammer takes a rig apart and returns some of its steel. Older rigs that stand on ordinary bridge decks keep working and draw from the same limited fields, but a new rig needs a platform.
 
+## Coal liquefaction
+
+From World War II, a land with coal but no oil can make its own crude. Research **Industrial Plastics** and craft a **coal liquefaction plant** from **30 steel**. It looks like a refinery.
+
+1. Wire it to a cable network with **200 available power**.
+2. Use coal on it to fill its hopper (up to 100), and pour water into it (up to 500 units).
+3. Set an empty barrel, or one holding only petroleum, in it.
+4. Use it to start it.
+
+Every minute it turns **2 coal** and **10 water** into **10 units of crude petroleum** in the barrel. It shuts itself down and says why when the coal, the water, the room in the barrel or the power runs out. Use it again to shut it down. **Take Out Barrel** hands the barrel back. Refine the crude at a petroleum refinery as usual.
+
 ## Hydraulic fracturing
 
 At **Modern**, research **Hydraulic Fracturing**, which requires **Electricity** and **Modern Construction**. Craft the rig from **20 electronics and 20 steel**.

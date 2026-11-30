@@ -222,6 +222,16 @@ Ships are built tile by tile out of frames, like [modular tanks](Guide_to_Crafti
 
    A wall on the left side costs 1 log or sheet per 5 mm of thickness. The other sides cost 1 per 10 mm.
 
+### Landing craft
+
+After **Mechanized Warfare** you can craft a **bow ramp frame** from 8 steel. It is a steel ship frame with a heavy hinged ramp across its front. Lay it in the **bow row** of a steel ship to make a landing craft.
+
+- **Raised:** the ramp is a 20 mm steel wall that shields the troops aboard.
+- **Lowered:** everyone aboard can walk straight off the bow.
+- **Working it:** use the **Raise or Lower Bow Ramp** verb while you stand next to it, either aboard or ashore.
+- **Jamming:** a ramp that has been shot through jams.
+- **Beaching:** a ship stops where the water ends, so run her bow up to the shore before you lower the ramp.
+
 ### Fitting it out
 
 3. Place the **ship rudder control** (the wheel) on one of the frames.
