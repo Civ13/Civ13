@@ -545,6 +545,13 @@ Craft an **atlatl dart shaft** from **1 wood** in the **Weapons** menu. Then use
 </tr>
 </table>
 
+### Greek fire
+
+**Greek fire** is a sticky incendiary that burns longer than ordinary fire, burns on water, and cannot be put out with water. Mix it from **2 resin, 1 sulphur and 1 charcoal** (3 units), or add crude petroleum for 4 units. Both weapons that use it need **Fortifications** research.
+
+- **Fire pot** (2 clay): fill it with 15 units of Greek fire, light its wick with a flame and throw it. It bursts into a 3x3 sheet of fire where it lands. Don't hold a lit pot too long: after about 8 seconds it bursts in your hand.
+- **Greek fire siphon** (12 bronze): a pump that holds 100 units. Use it to throw a jet of fire 5 tiles the way it faces, 10 units a shot, every 3 seconds. Alt-click to turn it. Walls and windows stop the jet. Build it on a wall or on a ship's deck.
+
 ## 1713 A.D. Weapons
 
 <table>

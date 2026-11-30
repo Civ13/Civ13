@@ -98,6 +98,14 @@ A **leather animal harness** (4 leather, Basic Agriculture research) halves the 
 
 Right-click a carriage and choose **Vehicle Papers** to register it to your faction, as with other vehicles. Its owners can name it and sign on crew: a master, coachmen, a wheelwright and grooms. A registered carriage appears in **Our vehicles**. A stranger cannot drive it while none of its owners are around. While an owner is around, a stranger can force the reins, which takes a while and warns the crew.
 
+## War chariots
+
+A **war chariot** (25 soft wood, **Bronze Arms & Armor** research) is a light two-wheeled car for a driver and one warrior standing beside him.
+
+- Only horses draw it, one or two of them. Drag a horse onto it to put it in harness, and drag yourself onto it to take the reins or stand beside the driver.
+- It carries no cargo, but it is so light that a pair of horses canters with both men aboard.
+- Driving into people at speed knocks them down and hurts them more than a carriage does.
+
 ## Hand carts
 
 A **hand cart** is a small wheeled box you pull yourself. Build one from the logistics section:
