@@ -76,3 +76,16 @@ with it on no chat line is italic or underlined while links keep their colour
 and bold stays. The choice is saved and survives a reload. Set
 `CHAT_SCREENSHOT` to save a picture (`CHAT_PLAIN=1` with the switch on,
 `CHAT_SMALL=1` for a small window, `CHAT_SETTINGS=1` with the panel open).
+
+## Overhead speech captions
+
+Run the headless DreamDaemon caption splitter check with the pinned compiler:
+
+```sh
+python3 tests/ecology_spawning/run_linux.py . tests/chat/caption_lines_probe.dm
+```
+
+For a Dream Seeker check, turn speech audio off and have two nearby
+characters speak at about the same time. Then have one speaker send a second
+line before their first caption finishes. The newer line should replace only
+that speaker's caption; the chat tab should already show both full messages.
