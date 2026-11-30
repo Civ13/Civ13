@@ -630,11 +630,12 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 			// Blend the overlay into the flattened icon
 			flat.Blend(add, iconmode, I:pixel_x + 1, I:pixel_y + 1)
 
-	if (A:color)
-		if (islist(A:color))
-			flat.MapColors(arglist(A:color))
+	var/appearance_color = A:color
+	if (appearance_color)
+		if (islist(appearance_color))
+			flat.MapColors(arglist(appearance_color))
 		else
-			flat.Blend(A:color, ICON_MULTIPLY)
+			flat.Blend(appearance_color, ICON_MULTIPLY)
 	if (A:alpha < 255)
 		flat.Blend(rgb(255, 255, 255, A:alpha), ICON_MULTIPLY)
 

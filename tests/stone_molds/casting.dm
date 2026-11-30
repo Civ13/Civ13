@@ -268,10 +268,46 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/defaults = getFlatIcon(source, deficon = default_icon, defstate = "fallback")
 	stone_casting_ci_expect(defaults.GetPixel(2, 2) == "#ffff00", "flat icon selects both defaults when both source properties are absent")
 
+/proc/stone_casting_ci_flat_color()
+	var/icon/base_icon = getFlatIcon(null)
+	base_icon.DrawBox("#ff0000", 2, 2, 2, 2)
+	base_icon.DrawBox("#00ff00", 3, 2, 3, 2)
+	var/image/source = new(base_icon, icon_state = "")
+
+	var/icon/untinted = getFlatIcon(source)
+	stone_casting_ci_expect(untinted.GetPixel(2, 2) == "#ff0000" && untinted.GetPixel(3, 2) == "#00ff00", "flat icon preserves both source pixels without an appearance color")
+
+	source.color = "#00ffff"
+	var/icon/multiplied = getFlatIcon(source)
+	stone_casting_ci_expect(multiplied.GetPixel(2, 2) == "#000000" && multiplied.GetPixel(3, 2) == "#00ff00", "flat icon multiplies both source pixels by a string appearance color")
+
+	source.color = list(
+		0, 0, 1, 0,
+		0, 1, 0, 0,
+		1, 0, 0, 0,
+		0, 0, 0, 1,
+		0, 0, 0, 0
+	)
+	var/icon/mapped = getFlatIcon(source)
+	stone_casting_ci_expect(mapped.GetPixel(2, 2) == "#0000ff" && mapped.GetPixel(3, 2) == "#00ff00", "flat icon swaps red and blue through an appearance color matrix")
+
+	var/icon/overlay_icon = getFlatIcon(null)
+	overlay_icon.DrawBox("#ffffff", 2, 2, 2, 2)
+	source.color = "#ff00ff"
+	var/icon/tinted_before_overlay = getFlatIcon(source)
+	tinted_before_overlay.Blend(overlay_icon, ICON_OVERLAY)
+	stone_casting_ci_expect(tinted_before_overlay.GetPixel(2, 2) == "#ffffff", "flat icon early tint control leaves the overlaid pixel white")
+
+	var/image/overlay = new(overlay_icon, icon_state = "")
+	source.overlays += list(overlay)
+	var/icon/composited = getFlatIcon(source)
+	stone_casting_ci_expect(composited.GetPixel(2, 2) == "#ff00ff" && composited.GetPixel(3, 2) == "#000000", "flat icon applies the appearance color after overlay composition")
+
 /proc/run_stone_casting_checks()
 	stone_casting_ci_flat_canvas()
 	stone_casting_ci_flat_layers()
 	stone_casting_ci_flat_base_properties()
+	stone_casting_ci_flat_color()
 	stone_casting_ci_body()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
 	var/report = "Focused actual ore/pour/anvil path and engine sprite checks.\n"
