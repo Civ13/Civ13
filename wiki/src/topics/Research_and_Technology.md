@@ -11,6 +11,7 @@ How a people moves from the Stone Age to the Digital Age, and the sciences and m
 - **[Factory Automation](../guides/Guide_to_Factory_Automation.md)**: Belts, powered arms and fabricators that work unattended.
 - **[Computers](../guides/Guide_to_Computers.md)**: Getting a minicomputer, setting it up and working with files.
 - **[Integrated Circuits](../guides/Guide_to_Integrated_Circuits.md)**: Programmable boards and remotes wired in a node editor.
+- **[Smart Homes](../guides/Guide_to_Smart_Homes.md)**: Smart hubs, sensors, routines and the station steward.
 <!-- /nav -->
 
 Related: [Crafting & Materials](Crafting_and_Materials.md), [Vehicles](Vehicles.md) and [Civilizations & Nomads](../gamemodes/Civilizations_and_Nomads.md).
