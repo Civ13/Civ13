@@ -44,7 +44,10 @@
 		return 0
 	if (G.density)
 		return istype(G, /turf/wall/rockwall) ? AIRCRAFT_LOW_OBSTACLE : AIRCRAFT_TALL_OBSTACLE
-	. = 0
+	// A barrage balloon's cable stands far above the ground (balloons.dm).
+	. = balloon_cable_height(G)
+	if (.)
+		return
 	for (var/obj/O in G)
 		if (!O.density)
 			continue
