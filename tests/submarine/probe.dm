@@ -361,7 +361,7 @@ var/submarine_runtime_error = FALSE
 	if (!research_nodes.len)
 		build_research_tree()
 	var/datum/research_node/N = get_research_node("submarines")
-	submarine_check(N && ("combustion" in N.prereqs) && ("wagons_ships" in N.prereqs) && N.era_tier == 6, "Submarines research follows ships and combustion")
+	submarine_check(N && ("combustion" in N.prereqs) && ("wagons_ships" in N.prereqs) && N.era_tier == 5, "Submarines research follows ships and combustion")
 	submarine_check(get_recipe_node_req("/obj/structure/car_workshop/submarine_pen") == "submarines", "Submarines research gates the pen (got [get_recipe_node_req("/obj/structure/car_workshop/submarine_pen")])")
 	for (var/gear in list("/obj/item/clothing/suit/pressure_suit/diving", "/obj/item/clothing/head/pressure_helmet/diving", "/obj/item/pressure_tank/diving"))
 		submarine_check(get_recipe_node_req(gear) == "submarines", "Submarines research gates [gear]")

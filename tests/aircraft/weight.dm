@@ -96,10 +96,10 @@
 	if (!research_nodes.len)
 		build_research_tree()
 	var/obj/structure/car_workshop/hangar/hangar = new(locate(14, 2, 1))
-	aircraft_check(aircraft_model_node("Light plane") == "powered_flight" && aircraft_model_node("Trainer") == "powered_flight" && aircraft_model_node("Cabin plane") == "aviation_rocketry" && aircraft_model_node("Cargo plane") == "aviation_rocketry" && aircraft_model_node("Twin-engine plane") == "aviation_rocketry", "Powered Flight builds the trainer and light plane; the cabin, cargo and twin-engine planes need Aviation & Rocketry")
+	aircraft_check(aircraft_model_node("Light plane") == "powered_flight" && aircraft_model_node("Trainer") == "powered_flight" && aircraft_model_node("Cabin plane") == "powered_flight" && aircraft_model_node("Cargo plane") == "powered_flight" && aircraft_model_node("Twin-engine plane") == "powered_flight", "Powered Flight builds every propeller plane: trainer, light, cabin, cargo and twin-engine")
 	var/list/early = hangar.model_missing_research(null, "Light plane")
-	var/list/late = hangar.model_missing_research(null, "Twin-engine plane")
-	aircraft_check(!early.len && late.len == 1 && late[1] == "Aviation & Rocketry", "without Aviation & Rocketry the twin-engine plane is held back ([english_list(late)])")
+	var/list/late = hangar.model_missing_research(null, "Jet fighter")
+	aircraft_check(!early.len && late.len == 1 && late[1] == "Aviation & Rocketry", "without Aviation & Rocketry the jet fighter is held back ([english_list(late)])")
 	var/list/options = hangar.project_options()
 	aircraft_check(("Start a Twin-engine plane piece by piece" in options) && ("Start a Light plane piece by piece" in options), "the full model list is unchanged when no builder is named")
 

@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '982b9f23b34e11ff240b996440fcd5e8243dbd8e'
+WIKI_REVIEWED_REVISION = '75052a91dba22370f67d3dce72f83eb565ec054f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -124,7 +124,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chemistry.md': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
     'guides/Guide_to_Combat.md': ('543a1460875f5c8e14a000f2f7ba6ce1733aebcb9e529a4dcff4ee8517ab41bd', 'combat fight fighting intent aim shoot melee grenade cover stance arrest'),
-    'guides/Guide_to_Communications.md': ('b37507987ada7b566700c5b8911941d45e4e21aa133852a2f717f100c7be2415', 'communications radio transmit'),
+    'guides/Guide_to_Communications.md': ('4d530cdbca8b46c62cba0819107a3e87fad903589832c0631748811b6fb087c2', 'communications radio transmit'),
     'guides/Guide_to_Construction.md': ('361cbfa634b81800c65456c3a4cecbeb6ec8b841a5841e5725497a47c4c0a614', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('925de635f8aeb8832a7a029feb1f6f58f7c849c089407c569f3b6ec6efabd4ce', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('2d5fd36ef78c993e8d9fc775829c3b4737e5792b665f450a56562abe8593e62e', 'decorative craft crafts statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
@@ -147,8 +147,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Mice.md': ('f458302a6b440e2d63417b553f75446470dcf256920a0f216f03ad5263fd3584', 'mice mouse nest nests rats pests vermin mousetrap poison bait fleas plague cats wildcat'),
     'guides/Guide_to_Religion.md': ('8f2cba3283be55c895860478ffd6969b9ee7ad70ec90ecde479cd0ef622e9943', 'religion worship clergy shrine'),
     'guides/Guide_to_Epochs.md': ('090561b0e212952bc5eafd5f1a83bb9abb8ae51abe35824d9bbf6d0c1bb60a88', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
-    'guides/Guide_to_Research.md': ('2dc24df09549993b5c935470d1f899c50bfc15a6dac85557fe90437b51066491', 'research unlock study technology research bench'),
-    'guides/Guide_to_Resource_Extraction.md': ('63c09faef31a565f380ac52cd5c83be4a8f4353e83876d3cd98669ff4255ca93', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
+    'guides/Guide_to_Research.md': ('05ba82acfe2c936f354072824397e270be8c0fdd81aacf9c81a2591633dbed3b', 'research unlock study technology research bench'),
+    'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('17e8d1f3b27e3fb40a8ad14e2f0375c28a2fa4f173fb0c992b8463c52bcbd4ed', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('25fbbcce9a81038011c4753fc39e412ad22ccd5398524602c4245cbeca08e3a1', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('b10e7456fe2936412f90b59fcc05a7fc1be466c67ef418131257e673d8f094d3', 'train trains railway track locomotive station switcher rails wagon'),
@@ -166,7 +166,7 @@ WIKI_REVIEWED_GUIDES = {
     'Colony_Medic.md': ('31a9166ec308b2196006cf409c37dbf861c040986a9d64c04e7f4d1f8aa077d3', 'medic doctor role clinic colony'),
     'Blacksmith.md': ('73e814dbe4cda23643b735dc3d694e8c5b081bb082d6688a1e5d9cc81ee8816e', 'blacksmith role anvil forge colony'),
     'gamemodes/Game_Modes.md': ('aa29af667563cabab26238b30efc94f6e5ec44de1e1ef198bc3c96995e7da01b', 'game mode modes gamemode'),
-    'gamemodes/Team_Combat.md': ('37102cd630a71889feff9884e1cc2cf8521fed380ad9404ad7ff6fa037748975', 'team combat tdm deathmatch siege king hill area control objectives grace'),
+    'gamemodes/Team_Combat.md': ('a4f2a78834e900d1ba9b0c1d120e67362b0adc2780b7e05b5a397ce2eb59423d', 'team combat tdm deathmatch siege king hill area control objectives grace'),
     'gamemodes/Civilizations_and_Nomads.md': ('18296a3bebf4948329e5a20b9eb27114b71f3531d7ed62e9781af1db1725913f', 'civilizations nomads gaia faction nation government monarchy republic democracy revolt'),
     'gamemodes/Colony_Building.md': ('498a18c35178fc60be2ab365642ff9d2540dcc2033018472df5ec9d8e1cbbace', 'colony building colonist colonists'),
     'gamemodes/Survival_Scenarios.md': ('d0102e9cd9e34835ee673175271b91be2b1d69a69473569f2c0e4422d92c67d4', 'survival scenario scenarios stranded wasteland zombie'),
@@ -174,11 +174,11 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
     'guides/Guide_to_Boats.md': ('97b567dc0f87203e504a188adee764b35a9086653f2b3fe8df297c55fe28d2c9', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('e6e2983c314860d5496a20fd4742424c21bb79b3791c26d24d777135893539f0', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
+    'guides/Guide_to_Aircraft.md': ('1727f904f310cf89c484b0f7463669c1aedf16c67034d02403d6cdc7b55f471e', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
-    'guides/Guide_to_Books_and_Scholars.md': ('261a3d3095ccb81e858906919cfb7c5411fdd2bb1cfe36dc8464054c52b0bdb9', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
+    'guides/Guide_to_Books_and_Scholars.md': ('f1e99ca2019362a10cb3e82a90dd8b21489e9ae30e9089c998f38ac343e5cd64', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
     'guides/Guide_to_Your_First_Day.md': ('5f712fa049c2c8f7196dae0469bd3b6fb5568a5925ca32b5c448fcdcab26f41e', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('2fd1ea8cc4c7b121e7fd2c6cb288209b139c974e371b427dd5234706dbbbcc53', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
@@ -196,7 +196,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
     'guides/Guide_to_Factions.md': ('e5d4df57a407800713e55883235c68045482adfed27c614a9378ff365f547773', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
-    'guides/Guide_to_Companies.md': ('3d379d78a9e7890abdf76447494b1f00710dc4a4d008a7c3203c8ce72a54bdf9', 'company companies stock market shares shareholder stall stalls profits dividend business'),
+    'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
     'guides/Guide_to_Computers.md': ('3c929dad5e2a45adbb3f2d4180cfe9f118fcdc856b53d685bd478ac25695f8c4', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),
     'guides/Guide_to_Flint.md': ('436076d6f3dfe6f22ab5106527a2d4c617118a62f92e5a2c8c32466683a48ee3', 'flint knapping knap nodule hand axe stone age tools hammerstone fire striker gunflint'),

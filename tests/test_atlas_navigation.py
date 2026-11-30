@@ -111,7 +111,7 @@ class AtlasNavigationTests(unittest.TestCase):
         recipes = self.catalog['recipes']
         saw = [r for r in recipes if r.get('processor') == 'sawmill']
         self.assertEqual(len(saw), 3)
-        self.assertEqual({r['station']: r['unlock_eras'] for r in saw}, {'/obj/structure/sawmill': [1], '/obj/structure/sawmill/large': [3], '/obj/structure/sawmill/powered': [3]})
+        self.assertEqual({r['station']: r['unlock_eras'] for r in saw}, {'/obj/structure/sawmill': [1], '/obj/structure/sawmill/large': [2], '/obj/structure/sawmill/powered': [2]})
         self.assertEqual({r['outputs'][0]['quantity'] for r in saw}, {'1', '10 nominal', '12 nominal'})
         self.assertTrue(all(r['inputs'][0]['quantity'] == '1' for r in saw))
         primitive = next(r for r in saw if r['station'] == '/obj/structure/sawmill')

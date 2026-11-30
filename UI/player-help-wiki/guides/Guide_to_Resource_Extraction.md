@@ -193,7 +193,7 @@ On the continents, oil springs on land flow only on the **desert ground** (deser
 
 ## Offshore drilling rigs
 
-**Combustion** unlocks offshore oil. You need three steel crafts:
+**Modern Construction** unlocks offshore oil. You need three steel crafts:
 
 | Item | Cost | Use |
 | --- | --- | --- |
