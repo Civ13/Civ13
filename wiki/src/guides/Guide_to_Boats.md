@@ -526,6 +526,25 @@ The seabed has its own animals. They turn up around divers and submarine crews a
 - **Reef eels** hide in crevices where the water meets rock. Swim within two tiles of one and it lunges out and bites, then goes back to its hole. A bite hurts and scores your suit, so keep an eye on its integrity.
 - **Drift jellies** glow softly as they drift through open and deep water. Swimming into one gets you stung. The threads can't get through a hard dive suit.
 
+Deeper down there are predators. Like the rest of the sea life, they only appear around people who are down in the sea.
+
+- **Grey hunter sharks** hunt open and deep water in packs of two or three. They circle divers, and close in on a diver who is on their own or bleeding. A bleeding diver draws them from twice as far, and a sonar ping brings them over to look. Dive in pairs and stay close together: they circle two divers but don't attack. A badly hurt shark flees.
+- **Bone crabs** pick over dead animals in the deep and the abyss. They nip divers who stand still next to them, so keep moving.
+- **Deep rays** are rare. Each one keeps to its own stretch of the deep and goes after light. A diver carrying a lit lamp, or one who swims close to where the ray lives, gets lashed by its tail. It also rams submarines and submersibles that show their lights or ping their sonar. Each ram springs a leak or dents the hull. A ray rams the same boat at most twice and then leaves it alone for a while. Switch off the lights and stop pinging, and it loses interest straight away.
+- **Abyssal hunters** live only in the abyss and are rarer still. They attack any diver they see and ram lit or noisy boats the way deep rays do.
+
+### Personal submersible
+
+The **personal submersible** is a small sealed submersible for two. Craft it from 40 steel in the vehicle parts section once your faction has **Naval Aviation**. You also need a **submersible charger** (10 steel) to charge it. Cable the charger to a power grid like any other machine.
+
+- **Getting in:** click it, or drag yourself onto it, while you stand next to it. The first person aboard is the pilot and steers with the movement keys. Its verbs are in the **Submersible** tab. The hatch only opens on the surface or in a docking bay. Nobody can get in or out on the seabed.
+- **On the surface** it runs over water like a small boat. **Dive** takes it straight down to the seabed where the sea is deep and open enough for a free dive. **Surface** brings it back up, as long as nothing is floating above it.
+- **Depth:** the hull is built for open water. It won't go into the deep. If the hull falls below half strength, it is only safe on the shelf. Repair it with a welder on the surface.
+- **Battery:** moving, the lamps and the air scrubbers all run on the battery. Check it with **Gauges**. If the battery goes flat, the lamps go out and the submersible stops where it is. A powered submersible charger within two tiles recharges it, either at a pier on the surface or in a docking bay.
+- **Air:** the cabin holds its own air. While there is charge, an oxygen flask and the scrubbers keep that air fresh. The cabin airs out every time the submersible is on the surface or docked.
+- **Lamps and sonar:** **Toggle Lamps** lights the water around you, and **Sonar Ping** reports the depth and the rock around you. Both scare off shoals, but both also draw deep rays and abyssal hunters. A ram dents the hull but can't wreck the submersible on its own.
+- **Docking:** a [moon pool module](Guide_to_Underwater_Bases.md) on the seabed works as a docking bay for one submersible. Bring the submersible within a few tiles of the module and choose **Dock or Launch**. It rises into the pool, and the crew can climb out into the module. A charger inside the module recharges it. Choose **Dock or Launch** again to drop back out into the sea.
+
 ## Slipway ships
 
 Bigger ships are built on a **slipway**: a berth on the shore where the crew add the ship one piece at a time, then launch her into the sea. Two ships can be built this way:
