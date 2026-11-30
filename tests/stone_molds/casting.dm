@@ -238,9 +238,40 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/overlay_only = getFlatIcon(parent)
 	stone_casting_ci_expect(overlay_only.GetPixel(2, 2) == "#00ff00" && overlay_only.GetPixel(3, 2) == base.GetPixel(3, 2) && overlay_only.GetPixel(3, 4) == "#0000ff", "flat icon reverses equal-layer winners when the inputs are reversed")
 
+/proc/stone_casting_ci_flat_base_properties()
+	var/icon/marker = getFlatIcon(null)
+	var/icon/source_icon = new
+	marker.DrawBox("#ff0000", 2, 2, 2, 2)
+	source_icon.Insert(marker, "explicit", SOUTH, 1, 0)
+	marker.DrawBox("#0000ff", 2, 2, 2, 2)
+	source_icon.Insert(marker, "fallback", SOUTH, 1, 0)
+	var/icon/default_icon = new
+	marker.DrawBox("#00ff00", 2, 2, 2, 2)
+	default_icon.Insert(marker, "explicit", SOUTH, 1, 0)
+	marker.DrawBox("#ffff00", 2, 2, 2, 2)
+	default_icon.Insert(marker, "fallback", SOUTH, 1, 0)
+
+	var/image/source = new(source_icon, icon_state = "explicit")
+	var/icon/explicit_base = getFlatIcon(source, deficon = default_icon, defstate = "fallback")
+	stone_casting_ci_expect(explicit_base.GetPixel(2, 2) == "#ff0000", "flat icon selects the explicit icon and state over their defaults")
+
+	source.icon_state = ""
+	var/icon/default_state = getFlatIcon(source, deficon = default_icon, defstate = "fallback")
+	stone_casting_ci_expect(default_state.GetPixel(2, 2) == "#0000ff", "flat icon selects the default state for an empty source state")
+
+	source.icon = null
+	source.icon_state = "explicit"
+	var/icon/default_base = getFlatIcon(source, deficon = default_icon, defstate = "fallback")
+	stone_casting_ci_expect(default_base.GetPixel(2, 2) == "#00ff00", "flat icon selects the default icon for a missing source icon")
+
+	source.icon_state = ""
+	var/icon/defaults = getFlatIcon(source, deficon = default_icon, defstate = "fallback")
+	stone_casting_ci_expect(defaults.GetPixel(2, 2) == "#ffff00", "flat icon selects both defaults when both source properties are absent")
+
 /proc/run_stone_casting_checks()
 	stone_casting_ci_flat_canvas()
 	stone_casting_ci_flat_layers()
+	stone_casting_ci_flat_base_properties()
 	stone_casting_ci_body()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
 	var/report = "Focused actual ore/pour/anvil path and engine sprite checks.\n"

@@ -530,19 +530,15 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 		return flat
 	var/noIcon = FALSE
 
-	var/curicon
-	if (A:icon)
-		curicon = A:icon
-	else
+	var/curicon = A:icon
+	if (!curicon)
 		curicon = deficon
 
 	if (!curicon)
 		noIcon = TRUE // Do not render this object.
 
-	var/curstate
-	if (A:icon_state)
-		curstate = A:icon_state
-	else
+	var/curstate = A:icon_state
+	if (!curstate)
 		curstate = defstate
 
 	if (!noIcon)
