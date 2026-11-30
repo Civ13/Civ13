@@ -898,7 +898,7 @@ To dive she needs:
 - enough ballast tanks on her deck to trim every tile of her hull, and a diving station;
 - a **sealed hull**: every tile of her deck inside a compartment with a steel deck, a steel or concrete deck overhead, and watertight bulkheads and doors all round, with the doors shut;
 - no cargo hold, no holes, and her bilge nearly dry;
-- open sea under her, no deeper than her hull is built for. A steel hull is built for open water.
+- open sea under her, no deeper than her hull is built for. A steel hull is built for open water. To rate her for the deep, use [deep hull plating](#battery-floodlights-and-depth) on her diving station while she is on the surface: one sheet for every 40 tiles of her hull.
 
 Use the diving station and choose **Dive**. She goes down onto the dark water under the sea, with her compartments full of air. Under water:
 
