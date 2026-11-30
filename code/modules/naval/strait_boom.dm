@@ -404,7 +404,10 @@ var/global/list/named_straits = list(
 		list("Bab-el-Mandeb", 859, 703)),
 	"asia" = list(
 		list("Strait of Hormuz", 35, 290),
-		list("Strait of Malacca", 372, 33)))
+		list("Strait of Malacca", 372, 33),
+		list("Bering Strait", 1045, 805)),
+	"northamerica" = list(
+		list("Bering Strait", 12, 847)))
 
 /datum/craft
 	var/tmp/in_strait = null

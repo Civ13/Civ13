@@ -109,6 +109,11 @@
 		moving = FALSE
 		stopmovementloop()
 		return FALSE
+	// Against the edge of a narrows she goes on across (naval/strait_boats.dm).
+	if (driver && !get_step(src, driver.dir) && strait_edge_reached())
+		moving = FALSE
+		stopmovementloop()
+		return FALSE
 	return ..()
 
 /obj/structure/vehicle/raft/do_move(m_dir = null, interval = null)

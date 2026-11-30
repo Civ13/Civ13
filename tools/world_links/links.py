@@ -96,7 +96,13 @@ def load(path=TABLE):
         for end in (a, b):
             if end[0] not in regions:
                 raise ValueError('%s: %s is not a land or ocean in the table' % (where, end[0]))
-        links.append({'kind': link['kind'], 'a': a, 'b': b})
+        # A narrows small boats paddle over as well as ships (the Bering Strait).
+        small = link.get('small_boats', False)
+        if not isinstance(small, bool):
+            raise ValueError('%s: small_boats is true or false' % where)
+        if small and link['kind'] == 'walk':
+            raise ValueError('%s: small boats cross only where ships sail' % where)
+        links.append({'kind': link['kind'], 'a': a, 'b': b, 'small_boats': small})
     # Stretches of one edge never overlap, and a region leads only once to another per edge.
     spans = {}
     for link in links:
@@ -116,10 +122,13 @@ def load(path=TABLE):
 def crossings(table, kind=None):
     """{region: {side: [(dest, from, to, kind, dest_from, dest_to)]}}, both ways round.
     With kind 'walk' or 'sail', only the links walked or sailed over (a 'both'
-    link is in each)."""
+    link is in each); with kind 'small', only the narrows small boats cross."""
     out = {}
     for link in table['links']:
-        if kind and link['kind'] not in (kind, 'both'):
+        if kind == 'small':
+            if not link.get('small_boats'):
+                continue
+        elif kind and link['kind'] not in (kind, 'both'):
             continue
         for here, there in ((link['a'], link['b']), (link['b'], link['a'])):
             out.setdefault(here[0], {}).setdefault(here[1], []).append(

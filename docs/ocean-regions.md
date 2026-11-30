@@ -148,8 +148,27 @@ swimmer.
 The named straits (`named_straits`) tell a crew when she enters one: Gibraltar,
 the Dardanelles, the Bosporus and Sicily on the Mediterranean; Dover and the
 Danish straits on Europe; Bab-el-Mandeb on Africa; Hormuz and Malacca on Asia.
-The Bering Strait needs a link between Asia and North America, which the maps
-do not have yet.
+The Bering Strait joins Asia's north-east to North America's north-west.
+
+## Small boats over the Bering Strait
+
+`code/modules/naval/strait_boats.dm`. The Bering link has `small_boats` set in
+the world links table, so besides ships a raft, canoe, outrigger or boat whose
+helm heads her against that stretch of the edge crosses with them, as a walker
+crosses a land edge (`region_edge.dm`'s hidden gate, no prompt). The open sea
+there is deep salt water, so in practice that is an outrigger, a sailboat or a
+motorboat; a dugout or raft is turned back before she gets that far out.
+
+- She goes with only her helm aboard and nothing on her deck. Anyone else must
+  get off first; her outboard and fittings go inside her, as a ship's deck
+  cargo does (`sea_crossing_cargo_entry()`, payload key `boat`).
+- The far side builds her on open water of its own narrows, at the matching
+  place along it and a few tiles in, facing away from the edge, with them at
+  her helm. A crossing turned back puts her where she lay, them at the helm.
+- A departure replayed after a reload takes the boat that left again.
+
+The probe is `tests/edge_crossings/strait_boats_probe.dm`
+(`python3 tests/ecology_spawning/run_linux.py . tests/edge_crossings/strait_boats_probe.dm 300`).
 
 The probe is `tests/naval_carrier/strait_boom_probe.dm`.
 

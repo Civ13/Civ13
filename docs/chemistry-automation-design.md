@@ -41,7 +41,7 @@ option for every decision below on 2026-11-04.
 | 0. Container ports (done) | Barrel ports on the oil well, petroleum and biofuel refineries and internal combustion engines; barrel station; reagent gate. | Machines keep their gates; station at Factories; reagent gate at Automation |
 | 1. Pipes and tanks (done) | Pipes that hold no reagents, valves, powered pumps, inert holding tanks; one process stepping awake networks every 2 seconds; intakes with allowed-reagent lists; water intake; oil well and refinery outputs; engine fuel feed. | Factories |
 | 2. Reaction vessel (done) | Inert vessel that pulls one chosen recipe's reagents in ratio for a batch, reacts only a full batch, pushes product out and sends leftovers to a waste output. Starts with the reaction bench's recipes. | Factories and Apothecary |
-| 3. Packaging and tiers (done) | Bottler and automated tablet press fed by belts; faster vessel tiers. Piped reagents as fabricator inputs were deferred (see Phase 3 as built). | Pharmacology, Automation, Digital Computing |
+| 3. Packaging and tiers (done) | Bottler and automated tablet press fed by belts; faster vessel tiers; piped reagents as fabricator inputs (built later, see Fabricator reagent inputs). | Pharmacology, Automation, Digital Computing |
 | 4. Monitoring and hazards (monitoring done) | Pipe meter and read-only network rows on the factory monitor; optional leak spills (decided after playtesting). | Automation |
 
 ## Phase 0 as built
@@ -169,10 +169,9 @@ disk save/load round trip and in-game play.
   the first powered step. **Industrial reaction vessel** (30 steel, 15 PU,
   Digital Computing): 1,000 units, the same.
 
-Not built: piped reagents as fabricator inputs, and the bench's item products
-(cloth, plastic sheets, bottles) in the vessel. Fabricator recipes take items
-only, and the bottler already moves piped liquids into containers that belts
-carry; both stay open for later if play shows a need.
+Piped reagents as fabricator inputs were built later (see Fabricator reagent
+inputs below). Still not built: the bench's item products in the vessel itself;
+fabricators now make those products from piped liquids instead.
 
 Verification: `tests/factory_automation/packaging_probe.dm`. Not verified: a
 full disk save/load round trip and in-game play.
@@ -199,4 +198,31 @@ whether pipes should leak.
 
 Verification: `tests/factory_automation/meter_probe.dm`. Not verified: a full
 disk save/load round trip, in-game play and how the meter sprite looks in game.
+
+## Fabricator reagent inputs
+
+A factory recipe row may list reagents next to items, written
+`reagent:<id>=<units>` in its input field (`config/crafting/factory_recipes.txt`).
+The loader rejects an unknown reagent id, a repeated id, fewer than one unit,
+or a row whose two buffered cycles of reagents would not fit the tank.
+
+`code/modules/1713/factory_fabricators.dm` gives a fabricator a 200-unit tank the
+first time its recipe needs one (item-only fabricators carry no reagent holder).
+While the recipe takes reagents the fabricator is a pipe **sink**, so tanks,
+wells, refineries and vessels on a pumped network feed it; it asks for two
+cycles of each recipe reagent and nothing else. A container poured into it by
+hand tops up the same reagents and leaves anything else in the container. The
+tank never reacts its contents (NOREACT). Reagents are spent with the items
+when a cycle completes, so a power cut loses nothing; a recipe change drains
+reagents the new recipe does not use.
+
+Rows: polyethylene and polypropylene sheets, the stoppered plastic bottle and
+butyl gasket (Industrial Plastics), rayon and lyocell cloth (Synthetic
+Fabrics), and 9x19mm, .30-06, 7.62x39mm, 5.56x45mm and 7.62x51mm cartridges
+from casings, iron bullets and gunpowder, at the same powder charge as
+handloading (Cartridge Firearms, Self-Loading Firearms, Automatic Weapons).
+
+Verification: `machine_reagent_input_checks()` in
+`tests/factory_automation/fabricators_probe.dm`. Not verified: a disk save/load
+round trip of a filled tank and in-game play.
 

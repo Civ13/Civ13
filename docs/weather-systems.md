@@ -134,6 +134,18 @@ fuel, and an existing fire prevent a new fire. The bolt itself does not damage
 players. The resulting fire follows the normal burn, spread and rain rules
 and can be put out with the usual firefighting tools.
 
+### Lightning rods
+
+A lightning rod (`/obj/structure/lightning_rod`, code/modules/1713/lightning_rod.dm;
+copper, Galvanic Cells research) standing outdoors under the open sky draws
+every strike that would land within 8 tiles of it, 3 more for each storey it
+stands above the ground. `weather_lightning_step()` asks
+`lightning_rod_catching(x, y)` first; a caught strike is drawn and heard on the
+rod (`take_strike()`, `rod_struck` flick) and never rolls for a fire, and
+`weather_lightning_fire()` refuses any tile a rod guards. A rod under a roof, a
+floor above or underground draws nothing. Rods live in the lazy list
+`lightning_rod_list`. Art: `tests/sprites/create_lightning_rod.py`.
+
 The shadow and the bolts are placed pixel by pixel by a seeded script, and
 the two thunder sounds are synthesised noise:
 
@@ -206,5 +218,4 @@ checks.
 
 ## Not yet done
 
-Moisture gained over water and lost over high ground, lightning that starts fires (and poles that draw it
-away), and rip tides.
+Moisture gained over water and lost over high ground.
