@@ -18,4 +18,4 @@ A steel ship frame with a hinged ramp across its front, made from 8 steel with M
 - **Lowered:** people aboard walk straight off the bow.
 - **Working it:** use the Raise or Lower Bow Ramp verb from beside it, aboard or ashore.
 - **Jamming:** a ramp shot through to no health jams.
-- **Beaching:** the boat still stops where the water ends, so run her bow up to the shore first.
+- **Beaching:** a boat with a bow ramp frame aboard runs her bow row one tile up onto a beach or other open ground going ahead, then stops. She cannot go further or turn until she backs off into the water again. A boat without one still stops where the water ends.
