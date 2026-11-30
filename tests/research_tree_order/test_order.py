@@ -154,8 +154,8 @@ class Bypasses(unittest.TestCase):
             if node["milestone"]:
                 milestones.setdefault(node["era"], set()).add(node_id)
         self.assertEqual(milestones, {
-            1: {"bronze_working"}, 2: {"iron_smithing"}, 3: {"gunpowder", "printing_currency"},
-            4: {"steam_power"}, 5: {"electricity"}, 6: {"mechanized_war", "powered_flight"},
+            1: {"bronze_working"}, 2: {"watermills"}, 3: {"gunpowder", "printing_currency"},
+            4: {"steam_power"}, 5: {"electricity", "powered_flight"}, 6: {"mechanized_war", "aviation_rocketry"},
             7: {"nuclear_power"}, 8: {"digital_computing"}, 9: {"digital_networks"}})
 
     def test_weapon_eras_can_be_opened_without_weapons(self):

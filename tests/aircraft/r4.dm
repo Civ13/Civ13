@@ -7,7 +7,7 @@
 		for (var/y = 1, y <= 60, y++)
 			new /turf/sky/building(locate(x, y, 2))
 
-	aircraft_check(aircraft_model_node("Early helicopter") == "powered_flight" && aircraft_model_size("Early helicopter") == 5 && aircraft_model_width("Early helicopter") == 3, "Powered Flight builds the early helicopter in a 5x5 square")
+	aircraft_check(aircraft_model_node("Early helicopter") == "aviation_rocketry" && aircraft_model_size("Early helicopter") == 5 && aircraft_model_width("Early helicopter") == 3, "Aviation & Rocketry builds the early helicopter in a 5x5 square")
 	var/obj/structure/vehicleparts/axis/aircraft/helicopter/r4/A = build_aircraft_model("Early helicopter", locate(12, 40, 1))
 	aircraft_check(istype(A) && A.frames().len == 15, "the early helicopter builds fifteen frames")
 	if (!istype(A))

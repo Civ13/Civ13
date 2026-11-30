@@ -155,7 +155,7 @@ var/naval_runtime_error = FALSE
 	works_clear_bay(G, 7)
 
 	works_fill(G)
-	naval_check(("Helicopter" in G.models()) && G.model_size("Helicopter") == 7 && aircraft_model_node("Helicopter") == "aviation_rocketry", "the hangar offers the helicopter in a 7x7 square after Aviation & Rocketry")
+	naval_check(("Helicopter" in G.models()) && G.model_size("Helicopter") == 7 && aircraft_model_node("Helicopter") == "rotorcraft", "the hangar offers the helicopter in a 7x7 square after Rotorcraft")
 	var/obj/structure/vehicleparts/axis/aircraft/helicopter/huey/heli = G.complete_assembly("Helicopter")
 	naval_check(istype(heli) && heli.engine && heli.engine.fueltank && !heli.engine.fueltank.reagents.total_volume && heli.keyed_vehicle_id, "the hangar builds the helicopter with an empty tank and a key")
 	naval_check(G.stock["aluminium"] == 120 && !G.stock["wheels"], "and spends its stock (aluminium [G.stock["aluminium"]])")
