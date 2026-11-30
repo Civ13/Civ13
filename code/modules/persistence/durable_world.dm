@@ -26,7 +26,12 @@
 	durable_export = new
 	var/list/fields = durable_metadata_snapshot_fields(map, durable_metadata_map_schema())
 	var/list/encoded_fields = list()
-	for(var/key in fields) encoded_fields[key] = durable_export.encode(fields[key])
+	// Name the map field in a refusal, so a log says which list held the atom.
+	for(var/key in fields)
+		try
+			encoded_fields[key] = durable_export.encode(fields[key])
+		catch(var/exception/E)
+			throw EXCEPTION("[E.name] (map field [key])")
 	var/list/environment = list("season" = season, "game_hour" = game_hour, "time_of_day" = time_of_day, "weather" = weather, "weather_intensity" = weather_intensity, "global_radiation" = global_radiation, "global_pollution" = global_pollution, "global_export_tax" = global_export_tax, "global_import_tax" = global_import_tax, "abandonment_season_changes" = abandonment_season_changes, "round_progressing" = round_progressing, "allow_vote_restart" = config.allow_vote_restart, "daynight_on" = config.daynight_on, "seasons_on" = config.seasons_on, "tod_ticks" = processes.time_of_day.TOD_ticks, "tod_gate" = TOD_may_automatically_change, "research_clock" = map.research_time(), "win_hash" = map.win_condition ? map.win_condition.hash : null)
 	durable_metadata_validate_fields(environment, durable_environment_schema())
 	var/list/areas = list()

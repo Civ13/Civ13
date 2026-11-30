@@ -130,6 +130,8 @@
 	if (!crab && F.move_delay)
 		if (swim_skill_applies(F))
 			movement_check_add(., "swimming through [F.name] (swimming skill [round(swimming_skill())])", water_step_delay(F))
+		else if (!F.iscovered() && river_ford_at(F))
+			movement_check_add(., "wading a low-water ford (the river has fallen; it closes when the rains come)", water_step_delay(F))
 		else if (istype(F, /turf/floor/beach/water))
 			movement_check_add(., "wading through [F.name]", water_step_delay(F))
 		else

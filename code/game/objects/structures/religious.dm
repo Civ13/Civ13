@@ -437,15 +437,29 @@ obj/structure/religious/monument
 	anchored = TRUE
 	layer = 3.2
 
-/obj/structure/religious/totem/New()
+// Dedication runs once, when a totem is built: a world load restores the
+// saved name and looks, and must not pay the religion's points again. The
+// crafting code sets religion after new(), hence the short wait. A religion
+// that no longer exists leaves the totem undedicated.
+/obj/structure/religious/totem/on_runtime_spawn()
 	..()
 	spawn(10)
-		if (religion != "none")
-			name = "[religion]'s stone totem"
-			desc = "A stone totem dedicated to the [religion] religion."
-			icon_state = pick("bear","mouse","goose","wolf","turkey","monkey")
-			if (map.custom_religions[religion][7] == "Shamans")
-				map.custom_religions[religion][3] += 25
+		dedicate_totem()
+
+/obj/structure/religious/totem/proc/totem_dedicated_icon_states()
+	return list("bear","mouse","goose","wolf","turkey","monkey")
+
+/obj/structure/religious/totem/proc/dedicate_totem()
+	if (QDELETED(src) || religion == "none" || !map || !islist(map.custom_religions))
+		return
+	var/list/faith = map.custom_religions[religion]
+	if (!islist(faith) || faith.len < 7)
+		return
+	name = "[religion]'s stone totem"
+	desc = "A stone totem dedicated to the [religion] religion."
+	icon_state = pick(totem_dedicated_icon_states())
+	if (faith[7] == "Shamans")
+		faith[3] += 25
 
 /obj/structure/religious/totem/sandstone
 	name = "sandstone totem"
@@ -453,15 +467,8 @@ obj/structure/religious/monument
 	icon = 'icons/obj/cross.dmi'
 	icon_state = "sandstone_snake"
 
-/obj/structure/religious/totem/sandstone/New()
-	..()
-	spawn(10)
-		if (religion != "none")
-			name = "[religion]'s stone totem"
-			desc = "A stone totem dedicated to the [religion] religion."
-			icon_state = pick("sandstone_snake","sandstone_alligator","sandstone_ram","sandstone_eue")
-			if (map.custom_religions[religion][7] == "Shamans")
-				map.custom_religions[religion][3] += 25
+/obj/structure/religious/totem/sandstone/totem_dedicated_icon_states()
+	return list("sandstone_snake","sandstone_alligator","sandstone_ram","sandstone_eue")
 
 /obj/structure/religious/animal_statue
 	name = "statue"
