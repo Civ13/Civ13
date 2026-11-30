@@ -214,6 +214,10 @@ var/list/slot_equipment_priority = list( \
 		if (W.scoped_invisible)
 			W.invisibility = 0
 
+		// Older inventories can contain goggles that stayed active after a transfer into a hand.
+		if (W != eyes && istype(W, /obj/item/clothing/glasses) && ishuman(src))
+			var/mob/living/human/H = src
+			H.deactivate_removed_goggles(W)
 		remove_from_mob(W)
 		if (!(W && W.loc)) return TRUE // self destroying objects (tk, grabs)
 
@@ -332,7 +336,12 @@ var/list/slot_equipment_priority = list( \
 	var/obj/item/clothing/glasses/G = eyes
 	eyes = null
 	update_inv_eyes(redraw)
-	if (!ishuman(src) || !istype(G) || !G.toggleable || !G.active)
+	if (ishuman(src))
+		var/mob/living/human/H = src
+		H.deactivate_removed_goggles(G)
+
+/mob/living/human/proc/deactivate_removed_goggles(obj/item/clothing/glasses/G)
+	if (!istype(G) || !G.toggleable || !G.active)
 		return
 
 	G.active = FALSE
@@ -341,12 +350,21 @@ var/list/slot_equipment_priority = list( \
 	G.tint = TINT_NONE
 	G.restricts_view = 0
 	G.blocks_scope = FALSE
-	var/mob/living/human/H = src
-	if (G.overtype == "nvg")
-		H.nvg = FALSE
-	else if (G.overtype == "thermal")
-		H.thermal = FALSE
-	H.handle_vision()
+	// A pre-split save may still hold the seated optics in the wearable flag.
+	var/obj/structure/bed/chair/commander/nvg/chair = buckled
+	if (isnull(commander_optics_mode) && istype(chair) && chair.buckled_mob == src && chair.overtype == G.overtype && chair.periscope && (chair.periscope == l_hand || chair.periscope == r_hand))
+		commander_optics_mode = chair.overtype
+	clear_unworn_goggle_overlay(G.overtype)
+	handle_vision()
+
+/mob/proc/clear_unworn_goggle_overlay(mode)
+	var/obj/item/clothing/glasses/worn_goggles = eyes
+	if (istype(worn_goggles) && worn_goggles.active && worn_goggles.overtype == mode)
+		return
+	if (mode == "nvg")
+		nvg = FALSE
+	else if (mode == "thermal")
+		thermal = FALSE
 
 /mob/living/proc/item_is_in_hands(var/obj/item/I)
 	return (I == r_hand || I == l_hand)

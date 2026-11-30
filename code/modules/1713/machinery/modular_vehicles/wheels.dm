@@ -808,28 +808,24 @@
 		periscope.commanderchair = src
 
 /obj/structure/bed/chair/commander/nvg/post_buckle_mob()
+	if (buckled_mob)
+		buckled_mob.commander_optics_mode = FALSE
 	if (buckled_mob && istype(buckled_mob, /mob/living/human) && buckled_mob.put_in_active_hand(periscope) == FALSE)
 		to_chat(buckled_mob, "Your hands are full!")
 		return
 	if(buckled_mob)
 		to_chat(buckled_mob, "You activate the optics on the [src].")
-		if (overtype == "nvg")
-			buckled_mob.nvg = TRUE
-			buckled_mob.handle_vision()
-		else if (overtype == "thermal")
-			buckled_mob.thermal = TRUE
-			buckled_mob.handle_vision()
+		buckled_mob.commander_optics_mode = overtype
+		buckled_mob.handle_vision()
 		buckled_mob.update_action_buttons()
 
 /obj/structure/bed/chair/commander/nvg/user_unbuckle_mob(mob/user)
 	if(buckled_mob)
 		to_chat(buckled_mob, "You deactivate the optics on the [src].")
-		if (overtype == "nvg")
-			buckled_mob.nvg = FALSE
-			buckled_mob.handle_vision()
-		else if (overtype == "thermal")
-			buckled_mob.thermal = FALSE
-			buckled_mob.handle_vision()
+		if (isnull(buckled_mob.commander_optics_mode))
+			buckled_mob.clear_unworn_goggle_overlay(overtype) // Pre-split save.
+		buckled_mob.commander_optics_mode = null
+		buckled_mob.handle_vision()
 
 	var/mob/living/M = unbuckle_mob()
 	if (M)

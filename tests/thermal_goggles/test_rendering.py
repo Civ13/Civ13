@@ -49,7 +49,7 @@ def redraw(gear, state, override=None, eyes_icon=EYE_SHEET):
     return overlays[1]
 
 
-def drag_worn_goggles(gear, user):
+def prepare_eye_removal(user):
     inventory = adapter.read("code/game/mob/living/carbon/human/inventory.dm")
     unequip = adapter.extract(inventory, "/mob/living/human/u_equip")
     eyes_branch = re.search(
@@ -59,22 +59,39 @@ def drag_worn_goggles(gear, user):
     unequip_worn = adapter.project(
         f"/proc/unequip_worn()\n{eye_body}", "/proc/unequip_worn", "src, W", {})
 
-    def unequip_eyes():
-        source = adapter.read("code/game/mob/inventory.dm")
-        declaration = "/mob/proc/unequip_eyes"
-        body = adapter.extract(source, declaration)
-        body = re.sub(r"(?<![.\w])\b(eyes|update_inv_eyes)\b", r"src.\1", body)
-        body = body.replace("istype(G)", "istype(G, 'glasses')")
-        teardown = adapter.project(
-            f"{declaration}()\n{body}", declaration, "src, redraw=True", {
-                "ishuman": lambda mob: mob is user,
-                "istype": lambda item, kind: kind == "glasses" and item is gear,
-                "FLASH_PROTECTION_NONE": 0, "TINT_NONE": 0,
-            })
-        teardown(user)
+    source = adapter.read("code/game/mob/inventory.dm")
+    declaration = "/mob/proc/unequip_eyes"
+    body = adapter.extract(source, declaration)
+    body = re.sub(r"(?<![.\w])\b(eyes|update_inv_eyes)\b", r"src.\1", body)
+    unequip_eyes = adapter.project(
+        f"{declaration}()\n{body}", declaration, "src, redraw=True",
+        {"ishuman": lambda mob: mob is user})
 
+    declaration = "/mob/living/human/proc/deactivate_removed_goggles"
+    body = adapter.extract(source, declaration)
+    body = re.sub(r"(?<![.\w])(buckled|commander_optics_mode|l_hand|r_hand|clear_unworn_goggle_overlay|handle_vision)\b",
+                  r"src.\1", body)
+    deactivate = adapter.project(
+        f"{declaration}()\n{body}", declaration, "src, G", {
+            "istype": lambda item: getattr(item, "is_glasses", False)
+            or getattr(item, "is_commander_seat", False),
+            "isnull": lambda value: value is None,
+            "FLASH_PROTECTION_NONE": 0, "TINT_NONE": 0,
+        })
+    declaration = "/mob/proc/clear_unworn_goggle_overlay"
+    body = adapter.extract(source, declaration)
+    body = re.sub(r"(?<![.\w\"])(eyes|nvg|thermal)\b(?!\")", r"src.\1", body)
+    clear_overlay = adapter.project(
+        f"{declaration}()\n{body}", declaration, "src, mode",
+        {"istype": lambda item: getattr(item, "is_glasses", False)})
     user.u_equip = lambda item: unequip_worn(user, item)
-    user.unequip_eyes = unequip_eyes
+    user.unequip_eyes = lambda: unequip_eyes(user)
+    user.deactivate_removed_goggles = lambda gear: deactivate(user, gear)
+    user.clear_unworn_goggle_overlay = lambda mode: clear_overlay(user, mode)
+
+
+def drag_worn_goggles(gear, user):
+    prepare_eye_removal(user)
     user.get_equipped_item = lambda slot: getattr(user, slot)
     user.get_inventory_slot = lambda item: "eyes" if item is user.eyes else None
     user.canUnEquip = lambda _: True
@@ -93,6 +110,64 @@ def drag_worn_goggles(gear, user):
             "QDELETED": lambda _: False,
         })
     return drag(gear, "r_hand", user, user)
+
+
+def drop_active_hand_goggles(gear, user):
+    prepare_eye_removal(user)
+    declaration = "/mob/proc/drop_from_inventory"
+    body = adapter.extract(adapter.read("code/game/mob/inventory.dm"), declaration)
+    body = body.split("\t\tif (W.scoped_invisible)", 1)[1].split("\t\tif (!(W && W.loc))", 1)[0]
+    body = "\t\tif (W.scoped_invisible)" + body
+    body = re.sub(r"(?<![.\w])\b(eyes|remove_from_mob)\b", r"src.\1", body)
+    body = body.replace("istype(W, /obj/item/clothing/glasses)", "istype(W)")
+    drop = adapter.project(
+        f"{declaration}()\n\tif (W)\n{body}", declaration, "src, W", {
+            "ishuman": lambda mob: mob is user,
+            "istype": lambda item: getattr(item, "is_glasses", False),
+        })
+    user.remove_from_mob = lambda item: setattr(user, "r_hand", None)
+    drop(user, gear)
+
+
+def screen_overlay(user, mode):
+    declaration = f"/obj/screen/{mode}overlay/update_icon"
+    body = adapter.extract(adapter.read("code/_onclick/hud/base_screen_objects.dm"), declaration)
+    body = body.replace("underlays.Cut()", "underlays.clear()")
+    body = re.sub(r"underlays \+= (.*)", r"underlays.append(\1)", body)
+    update = adapter.project(
+        f"{declaration}()\n{body}", declaration, "parentmob, underlays", {
+            "global_hud": SimpleNamespace(nvg="nvg", thermal="thermal"),
+        })
+    underlays = ["previous"]
+    update(user, underlays)
+    return underlays
+
+
+def unbuckle_commander_optics(user, mode):
+    prepare_eye_removal(user)
+    declaration = "/obj/structure/bed/chair/commander/nvg/user_unbuckle_mob"
+    path = "code/modules/1713/machinery/modular_vehicles/wheels.dm"
+    body = adapter.extract(adapter.read(path), declaration)
+    body = body.split("\tvar/mob/living/M = unbuckle_mob()", 1)[0]
+    unbuckle = adapter.project(f"{declaration}()\n{body}", declaration,
+                               "buckled_mob, overtype, src",
+                               {"to_chat": lambda *_: None, "isnull": lambda value: value is None})
+    unbuckle(user, mode, user.buckled)
+
+
+def active_goggles(mode):
+    return SimpleNamespace(
+        identity=object(), is_glasses=True, active=True, toggleable=True, overtype=mode, icon_state=mode,
+        off_state=mode + "_off", tint=1, flash_protection=1, scoped_invisible=False,
+        restricts_view=1, blocks_scope=True)
+
+
+def wearer_with_goggles(gear):
+    return SimpleNamespace(
+        eyes=gear, l_hand=None, r_hand=None, lying=False, nvg=True, thermal=True, buckled=None,
+        commander_optics_mode=None, ditch_weed_thermal=False,
+        restrained=lambda: False, incapacitated=lambda: False,
+        update_inv_eyes=lambda *_: None, handle_vision=lambda: None)
 
 
 class ThermalGogglesRenderingTest(unittest.TestCase):
@@ -119,14 +194,8 @@ class ThermalGogglesRenderingTest(unittest.TestCase):
     def test_dragging_active_goggles_to_empty_hand_turns_off_optics(self):
         for mode in ("nvg", "thermal"):
             with self.subTest(mode=mode):
-                gear = SimpleNamespace(
-                    active=True, toggleable=True, overtype=mode, icon_state=mode,
-                    off_state=mode + "_off", tint=1, flash_protection=1,
-                    restricts_view=1, blocks_scope=True)
-                wearer = SimpleNamespace(
-                    eyes=gear, r_hand=None, lying=False, nvg=True, thermal=True,
-                    restrained=lambda: False, incapacitated=lambda: False,
-                    update_inv_eyes=lambda *_: None)
+                gear = active_goggles(mode)
+                wearer = wearer_with_goggles(gear)
                 vision_refreshes = []
                 wearer.handle_vision = lambda: vision_refreshes.append(wearer.eyes)
 
@@ -134,6 +203,7 @@ class ThermalGogglesRenderingTest(unittest.TestCase):
                 self.assertIs(wearer.r_hand, gear)
                 self.assertIsNone(wearer.eyes)
                 self.assertFalse(getattr(wearer, mode))
+                self.assertEqual(screen_overlay(wearer, mode), [])
                 other_mode = "thermal" if mode == "nvg" else "nvg"
                 self.assertTrue(getattr(wearer, other_mode))
                 self.assertFalse(gear.active)
@@ -141,6 +211,78 @@ class ThermalGogglesRenderingTest(unittest.TestCase):
                 self.assertEqual((gear.tint, gear.flash_protection, gear.restricts_view, gear.blocks_scope),
                                  (0, 0, 0, False))
                 self.assertEqual(vision_refreshes, [None])
+
+    def test_removing_goggles_preserves_same_mode_overlay_from_other_sources(self):
+        for mode, source in (("nvg", "commander"), ("thermal", "commander"), ("thermal", "ditch weed")):
+            with self.subTest(mode=mode, source=source):
+                gear = active_goggles(mode)
+                wearer = wearer_with_goggles(gear)
+                if source == "commander":
+                    wearer.commander_optics_mode = mode
+                else:
+                    wearer.ditch_weed_thermal = True
+
+                self.assertTrue(drag_worn_goggles(gear, wearer))
+                self.assertFalse(gear.active)
+                self.assertEqual(screen_overlay(wearer, mode), [mode])
+                wearer.commander_optics_mode = None
+                wearer.ditch_weed_thermal = False
+                self.assertEqual(screen_overlay(wearer, mode), [])
+
+    def test_dropping_legacy_active_goggles_in_hand_recovers_only_their_effect(self):
+        for has_active_replacement in (False, True):
+            with self.subTest(has_active_replacement=has_active_replacement):
+                gear = active_goggles("thermal")
+                replacement = active_goggles("thermal") if has_active_replacement else None
+                wearer = wearer_with_goggles(replacement)
+                wearer.r_hand = gear
+
+                drop_active_hand_goggles(gear, wearer)
+
+                self.assertIsNone(wearer.r_hand)
+                self.assertFalse(gear.active)
+                self.assertEqual(gear.icon_state, gear.off_state)
+                self.assertIs(wearer.eyes, replacement)
+                self.assertEqual(screen_overlay(wearer, "thermal"),
+                                 ["thermal"] if has_active_replacement else [])
+
+    def test_legacy_commander_optics_end_on_unbuckle_with_or_without_goggles_removed(self):
+        for remove_goggles in (False, True):
+            with self.subTest(remove_goggles=remove_goggles):
+                gear = active_goggles("nvg") if remove_goggles else None
+                wearer = wearer_with_goggles(gear)
+                wearer.l_hand = object()
+                wearer.buckled = SimpleNamespace(is_commander_seat=True, overtype="nvg",
+                                                 buckled_mob=wearer, periscope=wearer.l_hand)
+                if remove_goggles:
+                    self.assertTrue(drag_worn_goggles(gear, wearer))
+                    self.assertEqual(screen_overlay(wearer, "nvg"), ["nvg"])
+                unbuckle_commander_optics(wearer, "nvg")
+                self.assertEqual(screen_overlay(wearer, "nvg"), [])
+
+    def test_ditch_weed_optics_are_runtime_only(self):
+        fields = adapter.read("code/game/mob/mob_defines.dm")
+        self.assertRegex(fields, r"(?m)^\tvar/tmp/ditch_weed_thermal = FALSE\b")
+
+    def test_goggles_removal_does_not_activate_seat_that_failed_to_start(self):
+        gear = active_goggles("nvg")
+        wearer = wearer_with_goggles(gear)
+        wearer.l_hand = object()
+        wearer.buckled = SimpleNamespace(is_commander_seat=True, overtype="nvg",
+                                         buckled_mob=wearer, periscope=wearer.l_hand)
+        declaration = "/obj/structure/bed/chair/commander/nvg/post_buckle_mob"
+        source = adapter.read("code/modules/1713/machinery/modular_vehicles/wheels.dm")
+        body = adapter.extract(source, declaration).replace("/mob/living/human", "'human'")
+        buckle = adapter.project(f"{declaration}()\n{body}", declaration,
+                                 "buckled_mob, periscope, overtype, src", {
+                                     "istype": lambda mob, kind: mob is wearer and kind == "human",
+                                     "to_chat": lambda *_: None,
+                                 })
+        wearer.put_in_active_hand = lambda _: False
+        buckle(wearer, wearer.l_hand, "nvg", wearer.buckled)
+
+        self.assertTrue(drag_worn_goggles(gear, wearer))
+        self.assertEqual(screen_overlay(wearer, "nvg"), [])
 
     def test_other_icon_sheets_keep_their_own_state_name(self):
         state = declared_state(THERMAL, "off_state")

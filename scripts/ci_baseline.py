@@ -3513,10 +3513,13 @@ SUITES = {
         'code/modules/persistence/train_transfer_codec.dm', 'code/modules/1713/trains.dm', 'civ13.dme')},
     'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
         'paths': ('tests/thermal_goggles/',), 'shared_paths': (
-        'code/_onclick/inventory_drag.dm', 'code/game/mob/inventory.dm',
+        'code/_onclick/inventory_drag.dm', 'code/_onclick/hud/base_screen_objects.dm',
+        'code/game/mob/inventory.dm', 'code/game/mob/mob_defines.dm',
         'code/game/mob/living/carbon/human/inventory.dm',
         'code/game/mob/living/carbon/human/update_icons.dm',
         'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/modules/1713/machinery/modular_vehicles/wheels.dm',
+        'code/modules/magic/magic_items.dm',
         'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
         'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
     # Black sheet under the map so undrawn pixels past the edge never smear.
