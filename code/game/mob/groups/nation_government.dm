@@ -54,8 +54,13 @@ var/global/list/nation_government_info = nation_government_info_table()
 	var/list/G = nation_government_of(nid)
 	return istext(G["head_account"]) ? G["head_account"] : null
 
+// The person a character speaks and votes for in nations: their house
+// (faction_houses.dm), so a player casts one ballot, stands once and holds a
+// nation's seat or office whichever of their characters plays. Records
+// written before houses may hold a character-slot key, so compare them with
+// faction_house_same().
 /mob/living/human/proc/nation_account()
-	return faction_roster_account(src) || ckey
+	return faction_house_key(src) || ckey
 
 // TRUE when this character is the nation's ruler acting from a member
 // faction's own land (the only place a world may speak for it).
@@ -63,7 +68,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 	var/list/G = nation_government_of(nid)
 	if (!G["personal"] || !nid || stat || !civilization || civilization == "none" || !nation_home_faction(civilization))
 		return FALSE
-	return G["head_account"] == nation_account() && nation_of_id(nation_faction_id(civilization)) == nid
+	return faction_house_same(G["head_account"], nation_account()) && nation_of_id(nation_faction_id(civilization)) == nid
 
 // "The Monarchy of Union, ruled by Queen Val" style line for the views.
 /proc/nation_government_line(nid)
@@ -217,10 +222,12 @@ var/global/list/nation_government_info = nation_government_info_table()
 #define CITIZEN_MEMBER_DAYS 3
 #define CITIZEN_SEEN_DAYS 7
 
-// Whether the account counts as an eligible citizen of the faction: a
-// verified account on its roster for CITIZEN_MEMBER_DAYS that has played a
-// member in the last CITIZEN_SEEN_DAYS.
+// Whether the account's house counts as an eligible citizen of the faction:
+// a verified account whose house has been on its roster for
+// CITIZEN_MEMBER_DAYS and has played a member in the last CITIZEN_SEEN_DAYS.
+// A house is one citizen however many characters it has.
 /proc/nation_citizen_eligible(faction, account)
+	account = faction_house_of_key(account)
 	if (!map || !istext(account) || !account_verified(account))
 		return FALSE
 	var/list/row = map.faction_roster(faction)[account]
@@ -327,7 +334,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 		if (M["kind"] == "election" && eligible)
 			var/standing = FALSE
 			for (var/list/C in M["candidates"])
-				if (C["account"] == account)
+				if (faction_house_same(C["account"], account))
 					standing = TRUE
 			if (!standing)
 				options["Stand for election"] = M
@@ -388,7 +395,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	if (!nid || stat || !civilization || civilization == "none" || !nation_home_faction(civilization))
 		return FALSE
 	var/head = nation_head_account(nid)
-	return head && head == nation_account() && nation_of_id(nation_faction_id(civilization)) == nid
+	return head && faction_house_same(head, nation_account()) && nation_of_id(nation_faction_id(civilization)) == nid
 
 // Tells the coordinator the head is playing here (so the seat does not pass
 // on as if they were away), and in a theocracy who leads the state religion
@@ -406,7 +413,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 				nation_present_sent[nid] = world.time
 				nation_send(list("op" = "present", "actor" = H.nation_account(), "role" = "citizen", "faction" = id))
 			if (G["type"] == "theocracy" && istext(G["religion"]) && H.religious_leader && H.religion == G["religion"] \
-					&& H.nation_account() != G["head_account"] && account_verified(H.nation_account()) \
+					&& !faction_house_same(H.nation_account(), G["head_account"]) && account_verified(H.nation_account()) \
 					&& world.time - (nation_faith_sent[nid] || -NATION_FAITH_EVERY) >= NATION_FAITH_EVERY)
 				nation_faith_sent[nid] = world.time
 				nation_send(list("op" = "faith", "actor" = H.nation_account(), "role" = "citizen", "faction" = id, \
@@ -570,7 +577,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	if (!R || !istext(account))
 		return FALSE
 	for (var/list/S in R["signers"])
-		if (S["account"] == account)
+		if (faction_house_same(S["account"], account))
 			return TRUE
 	return FALSE
 
@@ -605,7 +612,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	var/list/lines = list("<b>Revolt in [html_encode(nation_registry[nid]["name"])]</b>", nation_government_line(nid))
 	lines += "Citizens can overthrow their government: a petition needs the signatures of [nation_revolt_share(nid)] of the eligible citizens within 2 days (fewer the lower the government's legitimacy). Every citizen is then warned, and from a day later the signers have 3 days to hold a member faction's nation assembly for 30 minutes. Signing is not a crime in itself."
 	var/account = nation_account()
-	var/is_head = account == nation_head_account(nid)
+	var/is_head = faction_house_same(account, nation_head_account(nid))
 	if (R)
 		lines += nation_revolt_line(nid)
 		if (nation_revolt_signed(nid, account))
@@ -721,7 +728,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	var/list/O = nation_offices_of(nid)
 	for (var/office in O)
 		var/list/H = O[office]
-		if (islist(H) && H["account"] == account)
+		if (islist(H) && faction_house_same(H["account"], account))
 			return office
 	return null
 

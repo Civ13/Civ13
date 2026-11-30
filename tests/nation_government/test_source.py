@@ -55,7 +55,7 @@ class NationGovernmentSource(unittest.TestCase):
     def test_ruler_acts_only_from_a_home_member_faction(self):
         rules = proc_text(self.text, '/mob/living/human/proc/nation_rules(')
         self.assertIn('nation_home_faction(civilization)', rules)
-        self.assertIn('G["head_account"] == nation_account()', rules)
+        self.assertIn('faction_house_same(G["head_account"], nation_account())', rules)
 
     def test_nation_menu_offers_government_and_gates_the_ruler(self):
         menu = proc_text(read('code/game/mob/groups/nation.dm'), '/mob/living/human/proc/nation_menu(')

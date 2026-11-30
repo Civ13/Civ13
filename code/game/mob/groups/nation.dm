@@ -163,7 +163,7 @@ var/global/list/nation_assembly_tiers = nation_assembly_tiers_table()
 	return TRUE
 
 /mob/living/human/proc/nation_ask(list/body, faction)
-	body["actor"] = faction_roster_account(src) || ckey
+	body["actor"] = nation_account() // one ballot per house (nation_government.dm)
 	// A leader (or a nation's ruler) speaks for the faction; anyone else asks
 	// as a citizen, which only elective governments hear (nation_motions.py).
 	var/nid = nation_of_id(nation_faction_id(faction))
