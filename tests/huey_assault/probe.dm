@@ -49,6 +49,10 @@ var/hp_failures = 0
 	text2file("DONE\n", "hp_log.txt")
 	del(world)
 
+// Probe soldiers have no body to redraw.
+/mob/living/human/huey_probe/Weaken(amount)
+	return
+
 /proc/hp_man(faction, x, y)
 	var/mob/living/human/huey_probe/M = new(locate(x, y, 1))
 	M.faction_text = faction
@@ -102,3 +106,36 @@ var/hp_failures = 0
 	sleep(200)
 	hp_check(H.state == "parked" && get_turf(H) == home && !H.shadow, "she flies home and parks on the pad")
 	hp_check(H.lz == second_lz && second_lz, "the smoke popped during the flight waits for the next lift")
+
+	// Door gunners fire only in the air or at the LZ.
+	var/mob/living/human/huey_probe/vc2 = hp_man(VIETNAMESE, home.x + 3, home.y + 3)
+	hp_check(!H.door_gunners(), "on the pad the door gunners hold fire")
+	var/mob/living/human/T = H.gunner_target()
+	hp_check(T && T.faction_text == VIETNAMESE, "an enemy nearby is a target for the door gunners")
+	H.state = "outbound"
+	H.next_burst = 0
+	H.door_gunners()
+	hp_check(H.next_burst > world.time, "in the air they fire a burst and wait for the next")
+	H.state = "parked"
+
+	// In the air only shots aimed at her stop on her.
+	H.density = TRUE
+	var/obj/item/projectile/aimed = new(get_turf(vc2))
+	aimed.original = H
+	var/obj/item/projectile/stray = new(get_turf(vc2))
+	stray.original = get_turf(vc2)
+	hp_check(!H.CanPass(aimed, get_turf(H)) && H.CanPass(stray, get_turf(H)) && H.CanPass(vc2, get_turf(H)), "in the air she stops shots aimed at her and lets everything else by")
+	qdel(aimed)
+	qdel(stray)
+
+	// Enough hits bring her down.
+	H.board(grunt)
+	H.state = "outbound"
+	H.take_fire(250)
+	hp_check(!QDELETED(H) && H.hull == 150, "she takes hits and keeps flying")
+	H.take_fire(200)
+	hp_check(QDELETED(H) && !huey_of(AMERICAN), "enough hits bring her down")
+	hp_check(isturf(grunt.loc), "everyone aboard is thrown clear of the wreck")
+	var/obj/structure/huey/N = huey_replace(home, AMERICAN)
+	hp_check(istype(N) && huey_of(AMERICAN) == N && get_turf(N) == home, "a new Huey reaches the pad")
+	hp_check(!huey_replace(home, AMERICAN), "only one replacement")

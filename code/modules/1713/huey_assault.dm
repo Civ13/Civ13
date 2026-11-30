@@ -7,7 +7,11 @@
 // Huey lifts off, flies there over roofs and treetops, settles, puts the
 // squad out and flies home for the next one.
 //
-// The Huey cannot be shot down; it only carries people.
+// The door gunners fire M60 bursts at enemy soldiers below while the Huey
+// is in the air or at the LZ. Enemies can shoot back: aim at the Huey while
+// it flies (it is hit about half the time) and enough hits bring it down in a
+// crash that hurts everyone aboard. A new Huey reaches the pad three minutes
+// later.
 // ============================================================
 
 #define HUEY_SEATS 8
@@ -18,12 +22,17 @@
 #define HUEY_LIFT_DELAY 150       // Ticks from "lift off" to wheels up.
 #define HUEY_UNLOAD_TIME 30       // Ticks on the ground at the LZ.
 #define HUEY_SHADOW_SHIFT 20
+#define HUEY_HEALTH 400
+#define HUEY_GUNNER_RANGE 7
+#define HUEY_BURST_GAP 15         // Ticks between door gunner bursts.
+#define HUEY_REPLACE_TIME 1800    // Ticks until a downed Huey is replaced.
 
 #define HUEY_PARKED "parked"
 #define HUEY_BOARDING "boarding"  // Lift-off called, counting down.
 #define HUEY_OUTBOUND "outbound"
 #define HUEY_AT_LZ "at_lz"
 #define HUEY_RETURNING "returning"
+#define HUEY_DOWN "down"
 
 var/global/list/hueys = list()
 
@@ -33,7 +42,7 @@ var/global/list/hueys = list()
 
 /obj/structure/huey
 	name = "UH-1 Huey"
-	desc = "A Bell UH-1 \"slick\": door gunners at the open cargo doors and room for a squad. Climb aboard and the pilot takes you to the landing zone."
+	desc = "A Bell UH-1 \"slick\": door gunners at the open cargo doors and room for a squad. Climb aboard and the pilot takes you to the landing zone. In the air she can be shot at, and enough hits bring her down."
 	icon = 'icons/obj/vehicles/huey.dmi'
 	icon_state = "uh1_landed"
 	anchored = TRUE
@@ -55,6 +64,8 @@ var/global/list/hueys = list()
 	var/tmp/fly_timer
 	var/tmp/turf/flying_to
 	var/tmp/turf/bound_for       // The LZ of the lift in the air.
+	var/hull = HUEY_HEALTH
+	var/tmp/next_burst = 0
 
 /obj/effect/huey_shadow
 	name = "shadow"
@@ -218,7 +229,10 @@ var/global/list/hueys = list()
 	update_icon()
 	plane = ROOF_PLANE
 	layer = 21
-	mouse_opacity = 0
+	// Clickable and dense in the air, so enemies can aim at her; CanPass lets
+	// everything but those shots through.
+	mouse_opacity = 1
+	density = TRUE
 	if (!shadow)
 		shadow = new(get_turf(src))
 	shadow.dir = dir
@@ -226,6 +240,7 @@ var/global/list/hueys = list()
 	playsound(get_turf(src), 'sound/effects/aircraft/uh1.ogg', 100, TRUE, extrarange = 70)
 
 /obj/structure/huey/proc/settle()
+	density = FALSE
 	animate(src, pixel_y = -128, time = HUEY_CLIMB_TIME)
 	if (shadow)
 		qdel(shadow)
@@ -256,6 +271,7 @@ var/global/list/hueys = list()
 		arrive()
 		return
 	forceMove(next)
+	door_gunners()
 	glide_slide(src, sx, sy, HUEY_STEP_TIME)
 	if (shadow)
 		shadow.dir = dir
@@ -278,6 +294,7 @@ var/global/list/hueys = list()
 	plane = initial(plane)
 	layer = initial(layer)
 	visible_message(SPAN_DANGER("The Huey flares and settles. The door gunner yells: \"Go! Go! Go!\""))
+	door_gunners()
 	unload(get_turf(src))
 	// A new smoke popped during the flight stays for the next lift.
 	if (lz == bound_for)
@@ -420,6 +437,106 @@ var/global/list/hueys = list()
 	var/obj/structure/huey/H = new(pad)
 	return H
 
+// ---- door gunners and shooting her down --------------------------------------
+
+// An enemy soldier the door gunners can see from where she is, or null.
+/obj/structure/huey/proc/gunner_target()
+	var/turf/T = get_turf(src)
+	if (!T)
+		return null
+	var/list/targets = list()
+	for (var/mob/living/human/H in range(HUEY_GUNNER_RANGE, T))
+		if (H.stat == DEAD || !isturf(H.loc) || !H.faction_text || H.faction_text == faction)
+			continue
+		targets += H
+	return targets.len ? pick(targets) : null
+
+// One M60 burst from the doors, at most every HUEY_BURST_GAP ticks.
+/obj/structure/huey/proc/door_gunners()
+	if (state != HUEY_OUTBOUND && state != HUEY_RETURNING && state != HUEY_AT_LZ)
+		return 0
+	if (world.time < next_burst)
+		return 0
+	var/mob/living/human/H = gunner_target()
+	if (!H)
+		return 0
+	next_burst = world.time + HUEY_BURST_GAP
+	playsound(get_turf(src), 'sound/weapons/guns/fire/M60.ogg', 100, TRUE, extrarange = 10)
+	var/hits = 0
+	var/chance = state == HUEY_AT_LZ ? 45 : 30
+	for (var/i in 1 to 3)
+		if (prob(chance))
+			hits++
+			H.apply_damage(rand(18, 26), BRUTE, pick("chest", "groin", "l_leg", "r_leg", "l_arm", "r_arm"), used_weapon = "M60 fire from a helicopter")
+	if (hits)
+		to_chat(H, SPAN_DANGER("A burst of M60 fire from the Huey's door rakes you!"))
+	else
+		to_chat(H, SPAN_WARNING("A burst of M60 fire from the Huey's door kicks up the dirt around you!"))
+	return hits
+
+// In the air only shots aimed at her stop on her; everything else passes.
+/obj/structure/huey/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)
+	if (density && istype(mover, /obj/item/projectile))
+		var/obj/item/projectile/P = mover
+		return P.original != src
+	return TRUE
+
+/obj/structure/huey/bullet_act(obj/item/projectile/P, def_zone)
+	if (!density || P.original != src || !prob(50))
+		return PROJECTILE_CONTINUE
+	take_fire(P.damage)
+
+/obj/structure/huey/proc/take_fire(damage)
+	if (state == HUEY_DOWN || damage <= 0)
+		return
+	var/was = hull
+	hull -= damage
+	if (hull <= 0)
+		shot_down()
+		return
+	if (was > HUEY_HEALTH / 2 && hull <= HUEY_HEALTH / 2)
+		visible_message(SPAN_DANGER("Smoke streams from the Huey's engine!"))
+		crew_message(SPAN_DANGER("The pilot: \"We're hit! Hang on!\""))
+	else
+		crew_message(SPAN_WARNING("Rounds punch through the Huey's skin."))
+
+// She comes down where she is: everyone aboard is hurt and thrown clear.
+/obj/structure/huey/proc/shot_down()
+	var/turf/T = get_turf(src)
+	state = HUEY_DOWN
+	if (fly_timer)
+		deltimer(fly_timer)
+		fly_timer = null
+	flying_to = null
+	density = FALSE
+	visible_message(SPAN_DANGER("The Huey spins out of the sky and slams into the ground!"))
+	for (var/mob/living/human/H in passengers.Copy())
+		drop_off(H, T)
+		H.apply_damage(rand(25, 45), BRUTE, pick("chest", "head", "l_leg", "r_leg"), used_weapon = "a helicopter crash")
+		H.Weaken(5)
+	var/turf/home_pad = home
+	var/side = faction
+	for (var/mob/living/human/M in player_list)
+		if (M.faction_text == side && M.stat != DEAD)
+			to_chat(M, SPAN_DANGER("<b>Radio:</b> \"The Huey is down! A new bird reaches the pad in [HUEY_REPLACE_TIME / 600] minutes.\""))
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(huey_replace), home_pad, side), HUEY_REPLACE_TIME)
+	if (T)
+		// The blast goes through the explosion process (absent in headless probes).
+		if (processes && processes.callproc)
+			explosion(T, 0, 1, 3, 4, FALSE)
+		new /obj/effect/fire(T)
+	qdel(src)
+
+/proc/huey_replace(turf/pad, side)
+	if (!pad || !huey_map() || huey_of(side))
+		return null
+	var/obj/structure/huey/H = new(pad)
+	H.faction = side
+	for (var/mob/living/human/M in player_list)
+		if (M.faction_text == side && M.stat != DEAD)
+			to_chat(M, SPAN_NOTICE("<b>Radio:</b> \"A new Huey is on the pad.\""))
+	return H
+
 /proc/huey_give_note(mob/living/human/H)
 	if (!istype(H) || !huey_map() || H.faction_text != AMERICAN)
 		return FALSE
@@ -435,6 +552,11 @@ var/global/list/hueys = list()
 #undef HUEY_LIFT_DELAY
 #undef HUEY_UNLOAD_TIME
 #undef HUEY_SHADOW_SHIFT
+#undef HUEY_HEALTH
+#undef HUEY_GUNNER_RANGE
+#undef HUEY_BURST_GAP
+#undef HUEY_REPLACE_TIME
+#undef HUEY_DOWN
 #undef HUEY_PARKED
 #undef HUEY_BOARDING
 #undef HUEY_OUTBOUND

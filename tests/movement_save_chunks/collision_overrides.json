@@ -448,6 +448,16 @@
       ]
     },
     {
+      "path": "code/modules/1713/huey_assault.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/structure/huey/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "5627cb449320642dfc4ff30567e6c0a9d53b1db2dced253a4fc4417da8ed7883"
+        }
+      ]
+    },
+    {
       "path": "code/modules/1713/machinery/modular_vehicles/frame.dm",
       "declarations": [
         {
