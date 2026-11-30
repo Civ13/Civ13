@@ -79,8 +79,11 @@ outward along it and inward from it for free deep water
 (`sea_edge_anchorage()`).
 
 Island lands: a ship off any edge of Gaia or Greenland comes out beside that
-side of the island's box in the Atlantic, and a ship in the Atlantic lying
-against a box comes out on the island's edge on that side.
+side of the island's box in the Atlantic. To return, take the ship within
+four tiles of the island's breakers and choose "Sail over the horizon" at the
+helm. She lands off the corresponding coast, with no need to sail to the
+Atlantic's outer border. The normal landfall rest and other crossing checks
+still apply.
 
 The whole crew leave as one party: `depart_party()` in `region_travel.dm`
 sends every crew member's payload in one escrow. The transfer agent keeps one

@@ -1060,7 +1060,7 @@ var/global/list/sea_crossing_marked = list()
 	var/tmp/admin_crossing_by = null
 
 // Why she cannot leave the map now, or null.
-/obj/structure/hull_tiller/proc/crossing_refusal(mob/living/human/H)
+/obj/structure/hull_tiller/proc/crossing_refusal(mob/living/human/H, edge_destination = null)
 	if (craft?.ledger?.dived)
 		return "Surface her before leaving these waters."
 	if (craft?.ledger?.depth_disabled)
@@ -1070,8 +1070,13 @@ var/global/list/sea_crossing_marked = list()
 	var/datum/craft_body/built/B = craft.body
 	if (!istype(B))
 		return "She is not commissioned."
-	if (!admin_crossing && !B.at_map_edge())
-		return "She must lie off the edge of the chart, within [SEA_CROSSING_EDGE] tiles of open sea's end, to leave these waters."
+	if (!admin_crossing)
+		if (!isnull(edge_destination))
+			var/list/route = B.sea_edge_link()
+			if (!islist(route) || route[1] != edge_destination)
+				return "She is no longer at the crossing to that coast."
+		else if (!B.at_map_edge())
+			return "She must lie off the edge of the chart, within [SEA_CROSSING_EDGE] tiles of open sea's end, to leave these waters."
 	if (craft.speed || craft.turning_to)
 		return "Ring all stop first."
 	if (craft.grapple)
@@ -1234,7 +1239,7 @@ var/global/list/sea_crossing_marked = list()
 // the voyage she makes the crossing on (ship_voyage.dm), else a new one.
 // Whatever she is bound for holds until she leaves or it ends (crossing_wake()).
 /obj/structure/hull_tiller/proc/cross(id, mob/living/human/notify = null, voyage = null, list/sea_edge = null)
-	var/reason = crossing_refusal(notify)
+	var/reason = crossing_refusal(notify, islist(sea_edge) ? id : null)
 	if (reason)
 		return reason
 	var/list/peer = shard_group.peers[id]
@@ -1295,7 +1300,14 @@ var/global/list/sea_crossing_marked = list()
 // go. Null when she left, else why not.
 /obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null)
 	var/build_problem = transfer_bridge.travel_build_problem(id)
+	if (!crossing_continues(hold, voyage))
+		return "The crossing was called off."
 	if (build_problem)
+		// No escrow was opened. An accepted wake must not keep the helm locked
+		// to a crossing the agent has now refused.
+		crossing_hold_release(hold)
+		if (voyage)
+			end_voyage(SPAN_WARNING("The [craft.name] turns back: [build_problem]"))
 		return build_problem
 	// Refresh the border before checking crew or touching the ship. The chart
 	// request can also wait, so the hold must still belong to this crossing.
@@ -1303,7 +1315,7 @@ var/global/list/sea_crossing_marked = list()
 		world_chart_refresh()
 	if (!crossing_continues(hold, voyage))
 		return "The crossing was called off."
-	var/reason = crossing_refusal()
+	var/reason = crossing_refusal(null, islist(sea_edge) ? id : null)
 	if (reason)
 		return reason
 	var/list/packed = sea_crossing_pack(src)

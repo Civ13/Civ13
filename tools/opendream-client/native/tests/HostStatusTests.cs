@@ -141,6 +141,36 @@ internal static class HostStatusTests {
         Require(verified.Status.Target == gaia && queried.SequenceEqual(new[] { gaia }) && polls.Count == 0 && clock == TimeSpan.FromSeconds(6),
             "Wake did not poll until awake before one direct verification");
         Require(progress[0] == $"Waking {gaia.Name}..." && progress[^1] == $"Verifying {gaia.Name}...", "Wake progress text changed: " + string.Join(" | ", progress));
+        // A slow Discord ticket must run after wake, but before the endpoint
+        // proof (which only lasts 15 seconds). Test the order at the actual query.
+        clock = TimeSpan.Zero;
+        polls = new Queue<string>(["waking", "awake"]);
+        queried.Clear();
+        var prepared = 0;
+        async Task<VerifiedGameServer> VerifyTimed(GameTarget target) {
+            var proof = await Direct(target);
+            return new VerifiedGameServer(proof.Status, new PublicEndpoint(target.Host, ip, () => (long)clock.TotalMilliseconds));
+        }
+        var slowTicket = new ServerDiscovery(target => {
+            Require(prepared == 1 && clock == TimeSpan.FromSeconds(24), "Game verification preceded the slow sign-in");
+            return VerifyTimed(target);
+        }, Poll, _ => Task.FromResult("waking"), (wait, _) => { clock += wait; return Task.CompletedTask; }, () => clock);
+        verified = await slowTicket.WakeAndVerify(sleeping, _ => { }, prepareJoin: () => {
+            Require(polls.Count == 0 && queried.Count == 0, "Sign-in did not run between wake and verification");
+            prepared++;
+            clock += TimeSpan.FromSeconds(20);
+            return Task.CompletedTask;
+        });
+        Require(verified.Status.Target == gaia && queried.SequenceEqual(new[] { gaia }), "Slow sign-in repeated or changed the game query");
+        string LaunchArgument(VerifiedGameServer server) => ServerCatalog.NativeStart(server, root,
+            Civ13.Launcher.Program.RequiredByond(), _ => true, now: now).ArgumentList.Single();
+        Require(LaunchArgument(verified) == $"byond://{ip}:{gaia.Port}", "Slow sign-in left no usable Dream Seeker launch argument");
+        // The old GUI sequence produced a valid proof, then spent the same 20
+        // seconds on sign-in. Prove dispatch still refuses that expired proof.
+        clock = TimeSpan.Zero;
+        var oldOrder = await VerifyTimed(gaia);
+        clock += TimeSpan.FromSeconds(20);
+        await Reject(() => Task.FromResult(LaunchArgument(oldOrder)), "proof aged while signing in");
         queried.Clear();
         await Reject(() => Waker(_ => Task.FromResult<IReadOnlyDictionary<GameTarget, DormantServer>>(
             new Dictionary<GameTarget, DormantServer> { [gaia] = sleeping with { State = "stopped" } })).WakeAndVerify(sleeping, _ => { }), "stopped while waking");

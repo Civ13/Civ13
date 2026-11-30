@@ -51,6 +51,8 @@ var/global/list/computer_lan_state = null
 	var/list/modems = null
 	// Region uplinks standing on this network's cable (uplink.dm).
 	var/list/uplinks = null
+	// Satellite data dishes standing on this network's cable (satellite_data.dm).
+	var/list/dishes = null
 
 // Machines the network can carry: two on bare cable, else the powered ports.
 /datum/data_network/proc/capacity()
@@ -62,7 +64,7 @@ var/global/list/computer_lan_state = null
 
 // Whether anything here can carry traffic to another network.
 /datum/data_network/proc/has_bridges()
-	return routers.len || modems.len
+	return routers.len || modems.len || dishes.len
 
 /datum/data_network/proc/overloaded()
 	return hosts.len > capacity()
@@ -94,6 +96,7 @@ var/global/list/computer_lan_state = null
 	N.hubs = list()
 	N.modems = list()
 	N.uplinks = list()
+	N.dishes = list()
 	var/list/keys = list()
 	for (var/obj/structure/data_lan_cable/S in component)
 		S.lan_network = N
@@ -117,6 +120,9 @@ var/global/list/computer_lan_state = null
 		for (var/obj/structure/data_uplink/U in S.loc)
 			if (U.anchored)
 				N.uplinks += U
+		for (var/obj/structure/data_dish/D in S.loc)
+			if (D.anchored)
+				N.dishes += D
 		for (var/side in list(NORTH, SOUTH, EAST, WEST))
 			for (var/obj/structure/data_router/R in get_step(S, side))
 				if (R.anchored && get_step(R, R.dir) == S.loc)
@@ -162,7 +168,9 @@ var/global/list/computer_lan_state = null
 	// A cellular card also reaches cell towers.
 	var/cellular = FALSE
 
-/obj/item/computer_module/network_card/New()
+// A random hostname is first-spawn work: a load restores the saved one, and a
+// fresh roll in New() would replace it on every load (restore_contract.dm).
+/obj/item/computer_module/network_card/on_runtime_spawn()
 	..()
 	if (!hostname)
 		hostname = "HOST[rand(100, 999)]"

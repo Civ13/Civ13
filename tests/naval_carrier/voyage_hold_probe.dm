@@ -79,7 +79,7 @@ var/list/probe_departed = list()
 	var/list/gone = list()
 	for (var/mob/living/human/H in members)
 		var/list/extra = pending ? pending[H] : null
-		probe_departed += list(list("who" = H.real_name, "to" = destination, "voyage" = extra ? extra["voyage"] : null, "ship" = extra && extra["ship"] ? TRUE : FALSE))
+		probe_departed += list(list("who" = H.real_name, "to" = destination, "voyage" = extra ? extra["voyage"] : null, "ship" = extra && extra["ship"] ? TRUE : FALSE, "sea_edge" = extra ? extra["sea_edge"] : null))
 		gone += H
 	for (var/mob/living/human/H in gone)
 		qdel(H)
@@ -248,6 +248,25 @@ var/list/probe_departed = list()
 	naval_check(probe_wait(other), "the wait ends at the deadline")
 	naval_check(findtext(other.result, "did not answer in time") && isnull(tiller.crossing_hold) && !QDELETED(tiller), "once the wake runs out she is free and still here ([other.result])")
 
+	// ---- A build refusal after an accepted wake leaves this very helm usable ----
+	probe_peers()
+	probe_doorman_reply = list("ok" = 1, "eta" = 0)
+	probe_bridge_reply = list("ok" = 1, "result" = list("problem" = "Wait for this region to update before returning."))
+	other = new
+	other.go(tiller, "far1")
+	sleep(3)
+	naval_check(tiller.crossing_hold && A.travel_held(), "the accepted wake holds the ship and its crew before the build check")
+	probe_awake["far1"] = TRUE
+	naval_check(probe_wait(other) && findtext(other.result, "before returning"), "the agent refuses the build after the land wakes ([other.result])")
+	naval_check(!QDELETED(tiller) && tiller.craft && craft_at(get_turf(tiller)) == tiller.craft && isnull(tiller.crossing_hold) && !A.travel_held(), "the same ship and helm stay in place and both holds end")
+	naval_check(length(probe_departed) == gone_before, "the refused crossing never reaches departure")
+
+	// The chart must turn back immediately, not start a second landfall timer.
+	mine = probe_voyage(tiller, "far1", list("probeann"))
+	naval_check(tiller.voyage_landfall(mine) && !tiller.voyage && !tiller.crossing_hold && !A.travel_held(), "a build refusal ends the chart voyage and returns helm control")
+	naval_check(length(probe_departed) == gone_before, "the refused voyage never reaches departure either")
+	probe_bridge_reply = null
+
 	// ---- Late readiness after a timeout: the same voyage crosses, nothing new is woken ----
 	probe_peers()
 	probe_doorman_reply = list("ok" = 1, "eta" = 0)
@@ -310,9 +329,62 @@ var/list/probe_departed = list()
 	tiller.end_voyage(null)
 	naval_check(probe_wakes_to("far1") == 0 && probe_wakes_to("far2") == 0, "no world was woken for any of it")
 
+// An island inside the ocean is a boundary in its own right, not the
+// map's border. Use a small breaker box and the production arrival placement.
+/proc/probe_inset_return()
+	var/list/inset = list(33, 22, 42, 33)
+	var/list/old_boxes = world_insets["atlantic"]
+	world_insets["atlantic"] = list("gaia" = inset)
+	shard_group.region = "atlantic"
+	shard_group.edge_travel_oceans = TRUE
+	map.edge_crossing_z = 2
+	probe_peers("UP")
+	shard_group.peers["gaia"] = list("name" = "Gaia", "kind" = "SURFACE", "state" = "UP", "address" = "127.0.0.1:1714")
+	probe_bridge_reply = null
+	var/list/offsets = list()
+	for (var/dx = -1, dx <= 2, dx++)
+		for (var/dy = -1, dy <= 1, dy++)
+			offsets += list(list(dx, dy))
+	for (var/x = inset[1], x <= inset[3], x++)
+		for (var/y = inset[2], y <= inset[4], y++)
+			var/turf/T = locate(x, y, 2)
+			T.ChangeTurf(/turf/floor/beach/water/deep/saltwater/breakers)
+	var/turf/east = null
+	for (var/side in list("north", "south", "east", "west"))
+		var/turf/P = sea_edge_anchorage(offsets, list(side, 0.5), "gaia")
+		var/list/route = P ? sea_edge_link_at("atlantic", list(P.x - 1, P.y - 1, P.x + 2, P.y + 1)) : null
+		naval_check(islist(route) && route[1] == "gaia" && route[2] == side, "the [side] landing berth is already inside the matching return band")
+		if (side == "east")
+			east = P
+	naval_check(!sea_edge_link_at("atlantic", list(49, 26, 52, 28)), "ordinary open water away from the breakers does not offer a crossing")
+	if (!east)
+		return
+	for (var/list/O in offsets)
+		hull_lay(east.x + O[1], east.y + O[2])
+	var/obj/structure/hull_tiller/helm = new(east)
+	naval_check(isnull(helm.commission("Shearwater", EAST)), "she is commissioned where the Atlantic places a ship from Gaia")
+	var/datum/craft_body/built/body = helm.body()
+	naval_check(body && !body.at_map_edge() && findtext(helm.crossing_refusal(), "edge of the chart"), "an in-ocean berth does not unlock ordinary chart crossings")
+	var/list/home = body?.sea_edge_link()
+	naval_check(islist(home) && isnull(helm.crossing_refusal(null, "gaia")), "the linked Gaia crossing is usable at the inlet")
+	if (!islist(home))
+		return
+	var/list/edge = list(home[2], home[3])
+	naval_check(findtext(helm.cross("far1", null, null, edge), "no longer at the crossing"), "the same berth cannot be used to send a ship to another region")
+	var/mob/living/human/crew = probe_sailor("Returner", east.x, east.y, "returner")
+	var/list/returning = probe_voyage(helm, "gaia", list("returner"))
+	var/before = length(probe_departed)
+	var/problem = helm.cross("gaia", null, returning["id"], edge)
+	naval_check(isnull(problem) && QDELETED(helm) && QDELETED(crew) && length(probe_departed) == before + 1, "the ship and crew can cross from the berth without sailing back to the outer border ([problem])")
+	var/list/last = length(probe_departed) > before ? probe_departed[before + 1] : null
+	var/list/sent_edge = last?["sea_edge"]
+	naval_check(last?["to"] == "gaia" && last?["ship"] && islist(sent_edge) && sent_edge[1] == "east", "the carrier keeps the ship record and the matching Gaia coast")
+	world_insets["atlantic"] = old_boxes
+
 /proc/naval_run()
 	try
 		naval_checks()
+		probe_inset_return()
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = naval_failures, "runtime_error" = naval_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

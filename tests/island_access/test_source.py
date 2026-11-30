@@ -108,7 +108,12 @@ class IslandAccess(unittest.TestCase):
         crossing = proc(read("code/modules/naval/ship_crossing.dm"), "/obj/structure/hull_tiller/proc/cross_away(")
         refresh = "if (!admin_crossing && island_access_destination(id))\n\t\tworld_chart_refresh()"
         self.assertIn(refresh, crossing)
-        self.assertLess(crossing.index(refresh), crossing.index("crossing_continues(hold, voyage)"))
+        checked = "crossing_continues(hold, voyage)"
+        at_refresh = crossing.index(refresh)
+        self.assertLess(crossing.index("transfer_bridge.travel_build_problem(id)"), crossing.index(checked))
+        self.assertLess(crossing.index(checked), at_refresh)
+        self.assertLess(crossing.index(checked, at_refresh + len(refresh)),
+                        crossing.index("island_access_departure_refusal(id, H)"))
         self.assertLess(crossing.index(refresh), crossing.index("island_access_departure_refusal(id, H)"))
         self.assertLess(crossing.index("island_access_departure_refusal(id, H)"), crossing.index("sea_crossing_strip("))
 

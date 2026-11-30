@@ -219,9 +219,12 @@ class BirthChartTravel(unittest.TestCase):
             ready = poll(peer)
             return vaccine_support and (ready or not needs_chart)
 
+        capabilities = {"skill_mastery_records": False, "airship_voyages": False,
+                        "birth_chart_records": False, "immunization_records": False}
         shard = SimpleNamespace(peer_transfers_held=lambda peer: held,
                                 peer_accepts_birth_chart_records=poll,
-                                peer_accepts_immunization_records=vaccine_poll)
+                                peer_accepts_immunization_records=vaccine_poll,
+                                poll_peer=poll, peers={"land": capabilities})
         escrow = adapter.project(source, '/datum/transfer_bridge/proc/begin_escrow',
             'peer, payloads, fast=False', dict(shard_group=shard, begin_effect=effect,
                 make_args=lambda peer, payloads, fast: (peer, payloads, fast),
@@ -269,6 +272,21 @@ class BirthChartTravel(unittest.TestCase):
         now_held = True
         self.assertIsNone(escrow("land", [vaccine]))
         self.assertEqual(calls, [("poll", "land")])
+
+        mastery = json.dumps({"kind": "character", "skill_mastery": ["mastery:engineering:150"]})
+        batch = [legacy, mastery, detailed]
+        for case in ("old world", "no fresh answer", "missing chart", "held after poll", "supported"):
+            with self.subTest(mastery_receiver=case):
+                calls.clear()
+                held = False
+                now_held = case == "held after poll"
+                supports = case != "no fresh answer"
+                capabilities["skill_mastery_records"] = case != "old world"
+                capabilities["birth_chart_records"] = case != "missing chart"
+                result = escrow("land", batch, True)
+                self.assertEqual(calls[0], ("poll", "land"))
+                self.assertEqual(result, "recorded" if case == "supported" else None)
+                self.assertEqual(len(calls), 2 if case == "supported" else 1)
 
 
 class Bridge(unittest.TestCase):

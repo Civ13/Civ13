@@ -746,11 +746,12 @@ internal sealed partial class LauncherWindow : Form {
         if (byond == null) return;
         SetBusy(true);
         try {
-            var verified = await discovery.WakeAndVerify(selected, message => joinStatus.Text = message);
+            string? ticket = null;
+            var verified = await discovery.WakeAndVerify(selected, message => joinStatus.Text = message,
+                prepareJoin: signIn?.SignedIn == true ? async () => { ticket = await JoinTicket(selected.Target.Port); } : null);
             DormantFor(selected.Provider).Remove(selected.Target);
             KnownFor(selected.Provider)[selected.Target] = new KnownServer(verified.Status, $"Checked {verified.Status.CheckedAt:HH:mm:ss} UTC");
             Populate();
-            var ticket = await JoinTicket(verified.Status.Port);
             var game = Program.StartNativeGame(verified, byond, desktop, Console.Out, ticket);
             WatchGame(game, DiscordPresence.ServerLine(verified.Status));
             joinStatus.Text = $"Started BYOND for {selected.Name}.";
@@ -763,6 +764,7 @@ internal sealed partial class LauncherWindow : Form {
         } catch (IOException error) {
             joinStatus.Text = "";
             notesLabel.Text = error.Message;
+            Console.WriteLine($"Could not join {selected.Name}: {error.Message}");
         } finally {
             SetBusy(false);
         }
@@ -801,12 +803,13 @@ internal sealed partial class LauncherWindow : Form {
             joinStatus.Text = "";
             MarkUnverified(selected, "Checks paused");
             notesLabel.Text = "Public checks paused: shared request timing could not be verified. Local timing state needs review.";
-        } catch (IOException) {
+        } catch (IOException error) {
             // Do not turn a failed recheck into another immediate status sweep; only Refresh probes again.
             pending = null;
             joinStatus.Text = "";
             MarkUnverified(selected, "Could not verify");
-            notesLabel.Text = "The selected server could not be verified or started. Refresh and choose again. No automatic retry.";
+            notesLabel.Text = error.Message;
+            Console.WriteLine($"Could not join {selected.Name}: {error.Message}");
         } finally {
             SetBusy(false);
             UpdatePendingWait();
