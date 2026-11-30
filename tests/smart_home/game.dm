@@ -260,6 +260,38 @@ var/smart_failures = 0
 		smart_check(camera.ring(guest) && findtext(hub.last_alert, "Doorbell at porch camera: Gus") && !radio.smart_off, "the doorbell names the visitor, buzzes phones and runs its routine")
 		smart_check(findtext(hub.run_command(resident, "who's at the door?"), "at porch camera: Gus"), "who is at the door")
 		smart_check(hub.run_command(resident, "forget routine 4") == "Forgot routine 4." && hub.routines.len == 3, "forget a routine")
+		// Phase 3: questions for the Ask for help model and its one action.
+		smart_check(findtext(hub.run_command(resident, "how do i make bronze"), "can't answer questions right now") && findtext(hub.run_command(resident, "how do i make bronze"), "Ask for help"), "with no helper the hub says so in one line")
+		smart_check(findtext(hub.assistant_offline("my kitchen is too dark"), "Try: lights on"), "the offline reply names matching fixed commands")
+		var/list/context = hub.assistant_context(SMART_RESIDENT)
+		var/list/guest_context = hub.assistant_context(SMART_GUEST)
+		var/list/context_devices = context["devices"]
+		var/list/guest_devices = guest_context["devices"]
+		var/list/guest_actions = guest_context["actions"]
+		smart_check(context_devices.len == 10 && context["access"] == "resident" && !guest_devices.len && !guest_actions.len, "residents send devices and actions, guests send neither")
+		var/obj/structure/life_support/heater/habitat_heater = new(locate(3, 3, 1))
+		habitat_heater.powersource = C3
+		C3.connections |= habitat_heater
+		hub.pair(habitat_heater, "habitat heater")
+		hub.assistant_asker = resident
+		lamp.smart_off = FALSE
+		door.locked = TRUE
+		var/timers_before = hub.timer_left.len
+		smart_check(hub.assistant_answer(list("status" = "ok", "answer" = "Sure.", "action" = list("name" = "switch_off", "target" = "kitchen light"))) == "Sure. Kitchen light off." && lamp.smart_off, "the model switches a light for a resident")
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_off", "target" = "front door"))), "switch front door for you") && door.locked, "the model cannot touch a door")
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_off", "target" = "habitat heater"))), "switch habitat heater for you") && !habitat_heater.smart_off, "the model cannot touch life support")
+		smart_check(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "unlock", "target" = "front door"))) == "Okay." && door.locked, "an action off the list is ignored")
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "timer", "value" = 120))), "Timer set for 2 minutes") && hub.timer_left.len == timers_before + 1, "the model sets a timer")
+		hub.timer_left.len = timers_before
+		hub.timer_names.len = timers_before
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "heating", "value" = 19))), "Heating to 19 C") && hub.heating_target == 19, "the model sets the heating")
+		hub.assistant_asker = guest
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_on", "target" = "kitchen light"))), "Only residents") && lamp.smart_off, "a guest's question never switches anything")
+		smart_check(findtext(hub.assistant_answer(list("status" = "busy")), "busy") && findtext(hub.assistant_answer(list("status" = "unavailable")), "Ask for help"), "busy and failed answers")
+		smart_check(hub.assistant_answer(list("status" = "ok", "answer" = "<b>Hi</b>")) == "&lt;b&gt;Hi&lt;/b&gt;", "model text is escaped before it is spoken")
+		hub.assistant_done()
+		hub.unpair(habitat_heater)
+		qdel(habitat_heater)
 		hub.run_command(resident, "heating 18")
 		hub.run_command(resident, "arm alarm")
 		time_of_day = "Morning"
