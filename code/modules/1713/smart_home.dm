@@ -704,7 +704,7 @@ var/global/list/smart_hubs = list()
 	if (!anchored || !isturf(loc) || !draw_cable_power())
 		return
 	for (var/obj/structure/smart_hub/hub in smart_hubs)
-		if (hub.z == z && hub.reaches(src) && hub.heard(M, text, src))
+		if (hub.reaches(src) && hub.heard(M, text, src))
 			return
 
 // The smart lock: fitted to a plain door, cabled like any other device.

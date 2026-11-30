@@ -16,6 +16,14 @@
 // machines pair like plugs, so "steward, scrubber off" works, but the model
 // can never switch them (smart_home_assistant.dm).
 //
+// A station that grows up and down through node modules (orbit_decks.dm) is
+// watched on every deck: modules behind deck hatches count as the station's,
+// and devices, speakers and battery banks on another deck reach the steward
+// through cable risers (cable_risers.dm), which join the same grid.
+//
+// Module pods (orbit_pods.dm) near the station can be steered on their RCS
+// thrusters from the console, with the pod's own party and propellant checks.
+//
 // Nothing here is saved beyond the hub's own settings: what it last warned
 // about is runtime only, so a reload announces any problem still standing.
 // ============================================================
@@ -28,6 +36,8 @@
 #define STEWARD_MIN_PRESSURE 60
 #define STEWARD_BATTERY_WARN_MINUTES 10
 #define STEWARD_REBOOST_DELAY 50
+#define STEWARD_POD_RANGE 12
+#define STEWARD_SCAN_RANGE 12
 
 // Hooks the plain hub leaves empty.
 /obj/structure/smart_hub/proc/station_command(mob/M, level, list/kept, phrase, routine)
@@ -56,7 +66,7 @@
 	return TRUE
 
 /obj/structure/smart_hub/steward/help_text()
-	return "Say \"[hub_name]\" then: air status, modules, life support, how long on batteries, seal module 2, seal all, docking status, altitude, plus every smart hub command. Hatches open, ports dock and thrusters fire only at this console."
+	return "Say \"[hub_name]\" then: air status, modules, life support, how long on batteries, seal module 2, seal all, docking status, altitude, plus every smart hub command. Hatches open, ports dock, pods steer and thrusters fire only at this console."
 
 /obj/structure/smart_hub/steward/station_step()
 	check_count++
@@ -96,9 +106,68 @@
 			var/obj/structure/habitat_core/N = C.neighbour_through(T)
 			if (N && !(N in found))
 				found += N
+		// Decks above and below, through a node's deck hatch, open or shut.
+		if (istype(C, /obj/structure/habitat_core/node))
+			var/obj/structure/habitat_core/node/node = C
+			var/obj/structure/deck_hatch/H = node.deck_hatch()
+			if (H)
+				for (var/direction in list("up", "down"))
+					var/obj/structure/deck_hatch/P = H.partner(direction)
+					var/obj/structure/habitat_core/N = P ? P.core() : null
+					if (N && !QDELETED(N) && !(N in found))
+						found += N
 	return found
 
+// The levels the station's modules stand on, the steward's own first.
+/obj/structure/smart_hub/steward/proc/station_decks()
+	. = list(z)
+	for (var/obj/structure/habitat_core/C in station_cores())
+		. |= C.z
+
+// Everything of type within range of the steward's x and y on every deck.
+/obj/structure/smart_hub/steward/proc/deck_scan(type, distance)
+	. = list()
+	for (var/level in station_decks())
+		var/turf/T = level == z ? get_turf(src) : locate(x, y, level)
+		if (!T)
+			continue
+		for (var/atom/A in range(distance, T))
+			if (istype(A, type) && !QDELETED(A))
+				. += A
+
+// Devices on another deck reach the steward when a cable riser joins their
+// grid to its own.
+/obj/structure/smart_hub/steward/reaches(obj/structure/D)
+	if (!D || QDELETED(D) || D.z == z)
+		return ..()
+	if (!D.anchored || !isturf(D.loc) || !(D.z in station_decks()))
+		return FALSE
+	if (smart_read_only_kind(D.smart_kind()))
+		return FALSE
+	if (!powersource || !D.powersource || !(D in D.powersource.connections) || !D.cable_reach(D.powersource))
+		return FALSE
+	return powersource.component_id && D.powersource.component_id == powersource.component_id
+
+/obj/structure/smart_hub/steward/devices()
+	. = list()
+	if (!hub_id)
+		return
+	for (var/obj/structure/S in deck_scan(/obj/structure, STEWARD_SCAN_RANGE))
+		if (S.smart_hub_id == hub_id && S.smart_label && S.smart_kind())
+			. += S
+
+/obj/structure/smart_hub/steward/pairable()
+	. = list()
+	for (var/obj/structure/S in deck_scan(/obj/structure, STEWARD_SCAN_RANGE))
+		if (!S.smart_kind() || (S.smart_hub_id && smart_hub_by_id(S.smart_hub_id)))
+			continue
+		if (reaches(S))
+			. += S
+
 /obj/structure/smart_hub/steward/proc/module_name(index, obj/structure/habitat_core/C)
+	if (C.z != z)
+		var/deck = C.z > z ? "above" : "below"
+		return "module [index] ([C.kind], deck [deck])"
 	return "module [index] ([C.kind])"
 
 /obj/structure/smart_hub/steward/proc/module_hatches(obj/structure/habitat_core/C)
@@ -155,7 +224,7 @@
 // Says it at the console and at every working smart speaker on its network.
 /obj/structure/smart_hub/steward/proc/announce(message)
 	speak(message)
-	for (var/obj/structure/smart_speaker/S in range(STEWARD_RANGE, src))
+	for (var/obj/structure/smart_speaker/S in deck_scan(/obj/structure/smart_speaker, STEWARD_RANGE))
 		if (reaches(S) && S.draw_cable_power())
 			speak(message, S)
 
@@ -167,7 +236,7 @@
 	var/stored = 0
 	var/banks = 0
 	var/discharging = FALSE
-	for (var/obj/structure/battery/B in range(STEWARD_RANGE, src))
+	for (var/obj/structure/battery/B in deck_scan(/obj/structure/battery, STEWARD_RANGE))
 		if (!B.powersource || B.powersource.component_id != powersource.component_id)
 			continue
 		banks++
@@ -186,8 +255,8 @@
 		return null
 	var/first = kept[1]
 	var/switching = ("on" in kept) || ("off" in kept)
-	if (first in list("dock", "undock", "reboost", "boost", "burn", "fire", "bar", "unbar", "ferry", "launch"))
-		return "Docking and thrusters need a button press at the steward console."
+	if (first in list("dock", "undock", "reboost", "boost", "burn", "fire", "bar", "unbar", "ferry", "launch", "steer", "rcs", "thrust"))
+		return "Docking, pods and thrusters need a button press at the steward console."
 	if (first in list("open", "unseal"))
 		return "Hatches open by hand or at the steward console."
 	if (first == "seal" || (first == "close" && (("hatches" in kept) || ("hatch" in kept) || ("module" in kept))))
@@ -350,7 +419,7 @@
 	var/level = access_level(H)
 	var/list/choices = list("Air report")
 	if (level >= SMART_RESIDENT)
-		choices += list("Open a module's hatches", "Seal a module", "Docking ports", "Fire a reboost thruster")
+		choices += list("Open a module's hatches", "Seal a module", "Docking ports", "Fire a reboost thruster", "Steer a module pod")
 	choices += list("Hub settings", "Cancel")
 	var/choice = WWinput(H, "Station steward \"[hub_name]\". [operational() ? air_report() : "It has no power."]", name, "Cancel", choices)
 	if (!steward_user_ok(H))
@@ -375,6 +444,8 @@
 			docking_console(H)
 		if ("Fire a reboost thruster")
 			reboost_console(H)
+		if ("Steer a module pod")
+			pod_console(H)
 
 /obj/structure/smart_hub/steward/proc/steward_user_ok(mob/living/human/H, crew = FALSE)
 	if (!H || QDELETED(src) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
@@ -453,6 +524,30 @@
 			log_game("Station steward: [key_name(H)] set the port at [P.x],[P.y],[P.z] to welcome [P.welcome].")
 			announce("[capitalize(port_label(P))] now welcomes [lowertext(mode)].")
 
+// Module pods on the steward's deck that this person may steer.
+/obj/structure/smart_hub/steward/proc/station_pods(mob/living/human/H)
+	. = list()
+	for (var/obj/structure/orbit_pod/P in orbit_pods)
+		if (QDELETED(P) || P.z != z || get_dist(P, src) > STEWARD_POD_RANGE || P.burn_refusal(H))
+			continue
+		var/d = dir2text(get_dir(src, P))
+		.["[capitalize(P.name)] ([P.kind]) [d ? d : "here"], [get_dist(src, P)] tiles, [round(P.propellant)] propellant"] = P
+
+// Console only: one RCS burn, through the pod's own steering checks.
+/obj/structure/smart_hub/steward/proc/pod_console(mob/living/human/H)
+	var/list/options = station_pods(H)
+	if (!options.len)
+		to_chat(H, "No module pod you may steer is near the steward.")
+		return
+	var/picked = player_input(H, "Steer which pod?", name, null, "anything", options, TRUE)
+	var/obj/structure/orbit_pod/P = options[picked]
+	if (!P || QDELETED(P) || !steward_user_ok(H, TRUE))
+		return
+	orbit_pod_steer(P, H)
+	if (!QDELETED(P) && P.burn_left > 0)
+		log_game("Station steward: [key_name(H)] steered a [P.kind] pod from [P.x],[P.y],[P.z].")
+		announce("Pod burn under way. Keep clear of the [P.kind] pod.")
+
 /obj/structure/smart_hub/steward/proc/reboost_console(mob/living/human/H)
 	var/list/options = list()
 	for (var/obj/structure/orbit_thruster/T in station_thrusters())
@@ -490,3 +585,5 @@
 #undef STEWARD_MIN_PRESSURE
 #undef STEWARD_BATTERY_WARN_MINUTES
 #undef STEWARD_REBOOST_DELAY
+#undef STEWARD_POD_RANGE
+#undef STEWARD_SCAN_RANGE
