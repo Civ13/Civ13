@@ -78,6 +78,7 @@
     - [Factory Automation](guides/Guide_to_Factory_Automation.md)
     - [Computers](guides/Guide_to_Computers.md)
     - [Integrated Circuits](guides/Guide_to_Integrated_Circuits.md)
+    - [Smart Homes](guides/Guide_to_Smart_Homes.md)
 - [Travel & Regions](topics/Travel_and_Regions.md)
     - [Travel Between Lands](guides/Guide_to_Travel.md)
     - [Map Making](guides/Guide_to_Map_Making.md)
