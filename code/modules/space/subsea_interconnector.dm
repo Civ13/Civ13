@@ -190,6 +190,20 @@ var/global/list/subsea_interconnectors
 		I.peer_at = world.time
 		. = TRUE
 
+// Mail from another land over the subsea cable (radio_relay.dm): filed
+// through the region uplinks beside a ready station on the same key.
+/proc/subsea_interconnector_data_receive(list/envelope, region_name)
+	if (!subsea_interconnectors || !islist(envelope))
+		return FALSE
+	var/list/uplinks = list()
+	for (var/obj/structure/civ_generator/interconnector/I in subsea_interconnectors)
+		if (QDELETED(I) || I.link_key != envelope["key"] || !I.interconnector_ready())
+			continue
+		for (var/obj/structure/data_uplink/U in range(1, I))
+			if (U.powered())
+				uplinks |= U
+	return uplinks.len ? computer_uplink_deliver(uplinks, envelope, region_name) : FALSE
+
 // TRUE while a station here is keyed and switched on: the radio process then
 // reads the agent's inbox even with no relay on the air (radio_relay.dm).
 /proc/subsea_interconnector_listening()

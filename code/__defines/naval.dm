@@ -172,3 +172,5 @@
 // The reserved cross-region channel interconnector stations exchange power
 // offers on (space/subsea_interconnector.dm, radio_relay.dm).
 #define SUBSEA_INTERCONNECTOR_CHANNEL "interconnector"
+// Mail between lands over interconnector stations (space/subsea_interconnector.dm).
+#define SUBSEA_INTERCONNECTOR_DATA_CHANNEL "subsea-data"
