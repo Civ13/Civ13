@@ -134,6 +134,12 @@ FREEZE_DEFAULTS = {'freeze_idle_minutes': 15, 'freeze_trim_memory': False, 'wake
                    # world running
                    'load_timeout_seconds': 1800}
 MARKER = re.compile(r'^round-v([12]):[0-9a-f]{32}$')
+# The savestream helper decodes a stored value into "<level>.stream.sav.value<N>.sav"
+# beside the stream for the loading world to read and delete (savestream_helper.c
+# emit_value_file). A world that ends mid-load leaves that copy and its BYOND .lk
+# behind. They are scratch, not part of the save, so they never block a load:
+# Gaia's handovers failed on one from 2026-11-29 18:25 until 2026-11-30.
+STREAM_VALUE_SCRATCH = re.compile(r'^\d+\.stream\.sav\.value\d+\.sav(\.lk)?$')
 HEX32 = re.compile(r'^[0-9a-f]{32}$')
 BYOND_EPOCH = 946684800  # 2000-01-01 UTC in unix seconds, world.realtime's zero
 HEX40 = re.compile(r'^[0-9a-f]{40}$')
@@ -640,7 +646,7 @@ def check_save(saves):
         level = saves / ('%d.sav' % z)
         if not (level.is_file() and level.stat().st_size):
             raise Refused('level %d of the save is missing' % z)
-    if any(name.endswith('.lk') for name in names):
+    if any(name.endswith('.lk') and not STREAM_VALUE_SCRATCH.match(name) for name in names):
         raise Refused('the save still has BYOND lock files')
     intent_path = saves / 'restart_intent.json'
     if intent_path.exists():
