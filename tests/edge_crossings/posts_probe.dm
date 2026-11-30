@@ -1,7 +1,6 @@
 // Travel posts become signposts once edge travel is on
 // (code/modules/persistence/region_posts_retire.dm): trail markers and plain
-// trails turn into signposts with their wood refunded, launch pads stay, and
-// trail markers can no longer be built.
+// trails turn into signposts with their wood refunded, and launch pads stay.
 /world
 	hub = ""
 	hub_password = ""
@@ -44,9 +43,7 @@ var/deep_runtime_error = FALSE
 	shard_group.region = "europe"
 	shard_group.edge_travel_oceans = FALSE
 	deep_check(region_posts_retire_all() == 0 && !QDELETED(M), "with edge travel off nothing changes")
-	deep_check(isnull(region_trail_build_refusal(null, /obj/structure/region_gate/trail_marker/launch_pad)), "launch pads are not held to the edge rule")
 	shard_group.edge_travel_oceans = TRUE
-	deep_check(findtext(region_trail_build_refusal(null, /obj/structure/region_gate/trail_marker), "not marked any more"), "with edge travel on a trail marker cannot be built")
 	var/n = region_posts_retire_all()
 	deep_check(n == 2 && QDELETED(M) && QDELETED(plain) && !QDELETED(pad), "the marker and the plain trail retire; the launch pad stays ([n])")
 	var/obj/structure/sign/signpost/S = locate() in locate(3, 20, 1)

@@ -2,8 +2,8 @@
 // Planes over linked map edges (docs/ocean-regions.md, "By plane")
 // ------------------------------------------------------------
 // Where the host has switched on edge travel (shard_group edge_travel_oceans),
-// a plane needs no menu to fly to another land: she flies off the edge of the
-// map and comes out where her heading takes her. The world links table
+// a plane flies to another land by flying off the edge of the map, and comes
+// out where her heading takes her. The world links table
 // (world_links.dm) says what lies beyond each stretch of each edge.
 //
 // Oceans have no air level, so a plane flying into one is carried straight
