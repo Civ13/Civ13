@@ -257,6 +257,22 @@ You need to hold the plane's key to hangar it and to roll it out. Examine the ha
 
 A plane on the ground can be towed like a car. Park it in line behind a truck or another vehicle, both facing the same way and standing still, within 2 tiles, and use a **rope** on the plane. It then rolls and turns wherever the tug goes, which is handy for pulling a plane out of a hangar bay or along a taxiway without starting its engine. The tug pulls the plane's weight too: a light plane is too heavy for a small car, so use a truck. A plane cannot take off while it is on a tow line, and a plane in the air cannot take one. Right-click either vehicle and choose **Cast Off Tow Line** to let go.
 
+## Balloons
+
+Balloons rise on a tether over the spot where they are built. From the basket of a balloon aloft you can see for miles: use the spyglass in the basket to look about.
+
+| Balloon | Cost | Research | Lift |
+| --- | --- | --- | --- |
+| **Hot-air balloon** | 30 cloth | **Optics & Instruments** | Wood or charcoal in its brazier |
+| **Observation balloon** | 40 cloth | **Lighter-than-Air Flight** | 120 units of hydrogen or helium |
+| **Barrage balloon** | 40 cloth | **Self-Loading Firearms** | 120 units of hydrogen or helium |
+
+1. Fuel it: feed wood or charcoal to a hot-air balloon's brazier, or empty gasbags or cylinders of hydrogen or helium into a gas balloon.
+2. Drag yourself onto it to climb into the basket, then use the balloon to rise. Use it again to come down. Someone on the ground beside it can also wind it down.
+3. A hot-air balloon comes down when its brazier burns out. A gas balloon stays up until it is wound down, but gunfire can set it alight and bring it down in flames, burning whoever is in the basket.
+
+A **barrage balloon** has no basket: use it from the ground to send it up or wind it down. While it is up, its steel cable stands over its tile, and a plane flying low over that tile hits it.
+
 ## Crewed airships
 
 An airship is a deck you build yourself, on the ground or in the open air, held up by gas cells and steered from a helm. A crew walks around on it while it flies. It flies in the open air above the ground, so only where planes can fly. The planks, gas cells and helm are crafted in the **vehicle parts** category. In tech-tree games, research **Lighter-than-Air Flight** from the Early Modern (1903) age after **Wagons & Ships** and **Utilities**. A faction that already knows **Powered Flight** can also make the basic wooden kit. Lighter-than-Air Flight does not unlock powered aircraft, metal airship frames or the bomb hatch.
@@ -297,7 +313,7 @@ Frames are laid like planks, and one deck can mix them. A wooden deck under a bu
 
 A gas cell takes 60 units of gas and lifts in proportion to how full it is. Hydrogen lifts the most but burns; helium lifts a tenth less and never catches fire. A cell holds one gas: take it down with a wrench to let the gas out before switching. All of these are crafted in the **production** category.
 
-For a first wooden airship, use the **water-gas retort** unlocked by **Utilities**. Feed it coal or charcoal and water, fill a **leather gasbag** at the retort, then use the filled bag on an empty, hung gas cell. You do not need a powered compressor or gas cylinder for this route.
+For a first wooden airship, use the **water-gas retort** unlocked by **Factories**. Feed it coal or charcoal and water, fill a **leather gasbag** at the retort, then use the filled bag on an empty, hung gas cell. You do not need a powered compressor or gas cylinder for this route.
 
 | Gas works | How it works |
 | --- | --- |

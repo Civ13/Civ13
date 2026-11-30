@@ -149,6 +149,20 @@ Each span covers one tile of water. Steel and concrete spans cross the deep sea 
 2. Use the span in your hand to build on the tile in front of you, or use it on the water tile next to you.
 3. Keep going tile by tile. You can walk, drive and craft on the deck. Steel and concrete decks don't sink or burn; a timber deck doesn't sink either, but it is much weaker.
 
+#### Military bridges
+
+**Mechanized Warfare** research brings bridges an army can throw across a river under fire. Vehicles and track use them like any other deck.
+
+| Bridge | Cost | How it goes down |
+| --- | --- | --- |
+| **Pontoon section** | 8 steel | Floats one tile of pontoon bridge onto any water in 3 seconds, like a span. |
+| **Bailey bridge set** | 36 steel | Pushes a whole bridge out from the bank across up to **6 tiles** of water in 15 seconds. |
+| **Bailey bridge section** | 6 steel | Lays one tile of Bailey bridge, like a span. |
+
+To launch a Bailey bridge set, stand on the bank facing the water and use the set on the water in front of you. The far bank must be in reach, at most six tiles of water away, and the water in between must be clear of other decks, boats and anything else in the way. Stay where you are until the bridge lands.
+
+A hammer takes a military bridge up one tile at a time: a pontoon tile gives back a pontoon section and a Bailey tile gives back a Bailey bridge section.
+
 #### Timber piers and the pile driver
 
 A timber pier span needs its log piles driven into the bed, so it only goes down on **shallow water** within **two tiles of a pile driver**. Deep water takes a steel or concrete span.

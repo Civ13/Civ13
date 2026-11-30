@@ -954,6 +954,18 @@ The navigator who plotted the course must be aboard at the helm when she reaches
 
 To sail to one of the known continents instead, see [Sailing between the continents](#sailing-between-the-continents).
 
+### Navigation instruments
+
+Instruments carried aboard shorten a voyage. They count anywhere on the ship: carried by the crew, on deck or packed in the hold.
+
+| Instrument | Cost | Research | Voyage time |
+| --- | --- | --- | --- |
+| **Mariner's astrolabe** | 4 bronze | **Workshops** | 5% shorter |
+| **Sextant** | 4 brass | **Optics & Instruments** | 10% shorter |
+| **Marine chronometer** | 6 brass | **Optics & Instruments** | 20% shorter, with a sextant aboard too |
+
+Only the best set aboard counts. Use a sextant in the open by day to take a noon sight and learn your latitude. Hold a chronometer in your other hand when you take the sight and you get the longitude as well.
+
 ### Sea routes
 
 A sea route is the way to one particular land. You know a route to a land your chart shows, to a land someone has settled, and to an island your faction claims or is allowed onto.
