@@ -8,11 +8,11 @@ A room is the roofed space around you, closed in by walls, doors and windows. Ea
 
 | Comfort | What counts |
 | --- | --- |
-| A covered floor | Wood, stone, marble, tiles, carpet or woven rugs over at least half the floor |
+| A covered floor | Wood, stone, marble, tiles, carpet, woven rugs or mosaics over at least half the floor |
 | Finished walls | At least half the walls limewashed or painted (see below) |
 | A light | A lamp, lantern, brazier, torch stand or fireplace |
 | A bed, a seat and a table | All three; a bedroll is not a bed |
-| A work of art | A painting, a tapestry, a woven rug, a glazed or painted pot set down, a statue or rock art, in the room or on its walls |
+| A work of art | A painting, a tapestry, a woven rug, a glazed or painted pot set down, a statue, a figurine set down, a mosaic, a stained glass window, clipped topiary, a flower bed in bloom or rock art, in the room or on its walls |
 | A living plant | A filled plant pot or flowers |
 | A named house | A custom sign with a name on it, on a wall or inside |
 | A place to wash | A wash basin or washstand with water in it, a sink or tap, a shower, a bath or a public bath |
@@ -103,3 +103,5 @@ A glazed or painted pot set down on a floor or table counts as a work of art.
 4. Hang a tapestry on a wall in front of you like a painting. A wide tapestry hangs on a wall to your north, and the wall must run on to your right.
 
 Rugs count as a covered floor where they lie and as art. Tapestries count as art like any picture on the wall.
+
+Statues, figurines, mosaics, stained glass, jewellery, topiary, flower beds and sheet music are in **[Decorative Crafts](Guide_to_Decorative_Crafts.md)**.
