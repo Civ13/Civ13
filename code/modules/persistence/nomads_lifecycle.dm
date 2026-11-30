@@ -112,12 +112,14 @@ var/global/datum/nomads_lifecycle_control/nomads_lifecycle = new
 
 // A standby world has no lifecycle operation of its own, so its replies echo the host's
 // handover operation (standby_operation) in "operation" like any accepted request.
-// A standby world (DreamDaemon -params standby=PORT) reports "waiting" until the host names the
-// save, "loading" while it restores it and "loaded" until standby_open makes it the region.
+// A standby world (DreamDaemon -params standby=PORT) reports "starting" until its setup reaches
+// the hold, "waiting" until the host names the save, "loading" while it restores it and
+// "loaded" until standby_open makes it the region.
 /datum/nomads_lifecycle_control/proc/standby_state()
 	if(!persistence_restart.standby) return null
 	if(!persistence_restart.startup_hold) return "loaded"
 	if(standby_operation || persistence_restart.busy) return "loading"
+	if(!persistence_restart.standby_boot_ready || !ticker) return "starting"
 	return "waiting"
 
 // Fixed cached state only. No arbitrary vars, logs, file reads or world scans.
