@@ -1036,6 +1036,14 @@ Sea legs and scurvy stay with you wherever you travel.
 - **Houseboats.** A bed aboard a boat or ship lying at your own mooring works like a bed ashore: your next character starts beside it. Away from your mooring, under way or at someone else's buoy, it does not.
 - **Floating platforms.** A boat or ship with no sail, oars or engine, moored at a buoy, is a floating platform: her seams let no water in, so she makes a dry home on the sea.
 
+### Treasure maps
+
+Out on the open oceans between the lands, now and then a treasure map turns up: in a crate of salvage on a wreck, in a corked bottle among floating wreckage you haul in, or in a chest you have already dug up. Each ocean gives up only a few maps a day.
+
+- **Reading it.** Use the map in hand. It marks an X on an islet or a named sea rock of the ocean it was found in, says roughly how far and in which direction that place lies from the landing rock in the middle of the ocean, and how many paces the X lies from the middle of the islet or rock. In other waters the map shows nothing you can find.
+- **Digging.** Stand on dry ground at the X, or within a couple of paces of it, with a **shovel** in your other hand, and use the map. After a little digging a buried chest comes up. Each map can be dug once.
+- **What is in it.** Precious metal of the age the map was found in: copper and silver in the earliest ages, silver and gold later, gold in the modern ages. Sometimes rough gemstones, and sometimes another map.
+
 ### The waters off each edge
 
 Every voyage sails the waters that lie out over the edge she leaves by, so sailing north from a land is a different voyage from sailing south. When you plot a course, the chart station tells you what waters lie that way and what to expect.
@@ -1249,6 +1257,20 @@ These work at the tiller of a hull you built.
 - **Colours.** Choose **Hoist colours** to fly your own faction's colours, a plain ensign or the black flag at her masthead, or haul her flag down. Any crew may fly any of them, so a ship's colours may not tell the truth. Other ships see them in their **Hail a ship** list, and a lookout in the bow calls out each ship in sight and her colours, and calls again when they change. A ship running dark shows neither her name nor her colours. Her colours stay with her through a restart.
 - **Striking her colours.** Her crew choose **Strike her colours** to yield. She stops and will not sail, her guns will not fire, and her crew cannot cut or cast off grappling lines. Her crew and every ship in sight hear it. Once no lines hold her, her crew can **Hoist her colours again**.
 - **Taking a prize.** Aboard a registered ship that is not yours, choose **Take her as a prize** at her tiller (forcing it first, as usual). If she has struck, it takes a few moments. If she has not, none of her crew may be standing free aboard, awake and not in cuffs, and you must hold her tiller for two minutes. Her papers are then made out to your faction, or to you alone, with you as captain, and her old crew list is cleared. A ship can only be taken while one of her owners is in the world.
+
+### A name at sea
+
+- **Piracy.** Throwing grappling lines on a registered ship of another party, or taking her as a prize, is piracy unless you carry a **letter of marque** that covers her. Each act goes on your character's record, which follows you wherever you travel, and on the ship you sailed in. A ship known for piracy shows it on her papers and in other ships' **Hail a ship** lists.
+- **Letters of marque.** A faction member with the **papers** power issues one from **Faction Papers** ("Issue a letter of marque") to someone standing beside them, using a blank sheet of paper. It lasts 1 to 30 days and lets its holder take ships of any party except that faction's own. That is privateering, not piracy. Keep it in your hands, pockets or bag, because the letter is the proof.
+- **Bounty boards.** Craft a **bounty board** (4 wood, furniture, Wagons & Ships research). To post a bounty, hold the reward money in your hand and name a pirate or a ship. To claim it, bring the pirate in cuffs to stand beside the board, or bring the ship to within 12 tiles of it with her papers made out to your party. Whoever posted a bounty can withdraw it while it is unclaimed. A board holds up to 10 bounties and pays out only the money that was put up.
+
+### Crew life
+
+- **The duty tally.** Every job of the ship's work counts points for the sailor who does it, on the ship they do it aboard. That includes bailing, pumping, swabbing, splicing, caulking, the capstan and trimming, plus each half minute on lookout in the bow. Points count double in a storm or while lines hold her. Your tally for each ship follows you between regions until it is shared out.
+- **Ship's articles.** Her papers hold the articles. They set how many shares the captain, an officer (helmsman, engineer or gunner) and a hand each draw. By default these are 2, 1.5 and 1, and half the haul goes by the tally rather than by rank. The captain may hold back or add up to one share for any sailor, and this is written in the papers' log for the crew to read.
+- **Sharing out the haul.** Put the coin in an open chest or crate beside the tiller. At the tiller, the captain or an owner chooses **Share out the haul**, and it is divided among the crew aboard by the articles and the tally. Any coin left over goes to whoever shared it out. **The duty tally** at the tiller shows everyone's points. Each share-out is logged on her papers and spends the tallies for her.
+- **Shanties.** While someone plays an instrument aboard, the capstan, sail handling and pumps go faster for everyone aboard.
+- **Swinging across.** While lines hold two ships, stand beside your mast and click it to swing on a line to the other ship's deck, up to 4 tiles away. It is quicker than walking the boarding lines.
 
 ## Mines, torpedoes and degaussing
 

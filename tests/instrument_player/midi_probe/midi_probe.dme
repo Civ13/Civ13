@@ -1,0 +1,41 @@
+// Web MIDI probe for the BYOND 516 client (Civ13 instrument live play).
+// Standalone: no game code, no saves. Run it in Dream Seeker; it opens one
+// browser window that asks for MIDI access, lists the inputs it sees and
+// sends each key press back to this tiny world, which echoes it in chat.
+
+world
+	name = "MIDI probe"
+	mob = /mob/probe
+	view = 3
+
+var/global/probe_notes = 0
+var/global/probe_first = 0
+
+/mob/probe/Login()
+	..()
+	probe_log("client connected: [client ? client.byond_version : "?"].[client ? client.byond_build : "?"]")
+	src << "<b>MIDI probe.</b> A window called MIDI probe should open. Press keys in VMPK and watch both the window and this chat."
+	src << browse_rsc('midi_probe.html', "midi_probe.html")
+	src << browse('midi_probe.html', "window=midiprobe;size=560x460")
+
+/mob/probe/verb/reopen_probe()
+	set name = "Reopen MIDI Probe"
+	src << browse('midi_probe.html', "window=midiprobe;size=560x460")
+
+// Everything the window reports also goes to probe_log.txt beside the .dmb.
+/proc/probe_log(text)
+	text2file("[time2text(world.realtime, "hh:mm:ss")] [text]", "probe_log.txt")
+
+/client/Topic(href, list/href_list)
+	if (href_list["midiinfo"])
+		probe_log("window: [href_list["midiinfo"]]")
+		src << "<b>Window reports:</b> [html_encode(href_list["midiinfo"])]"
+		return
+	if (href_list["midinote"])
+		probe_notes++
+		if (!probe_first)
+			probe_first = world.time
+		probe_log("note [text2num(href_list["midinote"])] velocity [text2num(href_list["vel"])] total [probe_notes]")
+		src << "Server received note [text2num(href_list["midinote"])] velocity [text2num(href_list["vel"])] (note [probe_notes] in total)."
+		return
+	return ..()
