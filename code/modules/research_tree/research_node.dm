@@ -424,14 +424,15 @@ var/global/list/node_grid_col_cache = null
 	// Submarines (1900s) unlock the submarine pen that launches a diving boat.
 	register_research_node(new /datum/research_node("submarines", "Submarines", "Industrial", 270, 4, RESEARCH_MODE_ANALYSIS, list("wagons_ships","combustion","electricity"), 5))
 	register_research_node(new /datum/research_node("aviation_rocketry", "Aviation & Rocketry", "Industrial", 305, 6, RESEARCH_MODE_ANALYSIS, list("powered_flight","alloys"), 7))
-	// Naval Aviation (1920s) unlocks the shipyard office that lays down an aircraft carrier.
-	register_research_node(new /datum/research_node("naval_aviation", "Naval Aviation", "Industrial", 305, 6, RESEARCH_MODE_ANALYSIS, list("powered_flight","wagons_ships"), 7))
+	// Naval Aviation (1920s) unlocks the shipyard office that lays down an
+	// aircraft carrier. Era 6: the carrier war is 1943's, not 1969's.
+	register_research_node(new /datum/research_node("naval_aviation", "Naval Aviation", "Industrial", 305, 5, RESEARCH_MODE_ANALYSIS, list("powered_flight","wagons_ships"), 6))
 	// Scuba Diving (1940s aqualung) unlocks the dive mask, swim fins and scuba set.
 	register_research_node(new /datum/research_node("scuba_diving", "Scuba Diving", "Industrial", 305, 5, RESEARCH_MODE_ANALYSIS, list("submarines"), 6))
 	// Naval Mines (1850s) unlock the contact mine; Magnetic Mines & Degaussing
 	// (1939) the magnetic mine and the counters to it (naval/naval_mines.dm).
 	register_research_node(new /datum/research_node("naval_mines", "Naval Mines", "Military", 235, 3, RESEARCH_MODE_ANALYSIS, list("gunpowder","wagons_ships"), 4))
-	register_research_node(new /datum/research_node("magnetic_mines", "Magnetic Mines & Degaussing", "Military", 305, 6, RESEARCH_MODE_ANALYSIS, list("naval_mines","electricity"), 7))
+	register_research_node(new /datum/research_node("magnetic_mines", "Magnetic Mines & Degaussing", "Military", 305, 5, RESEARCH_MODE_ANALYSIS, list("naval_mines","electricity"), 6))
 	// --- Industrial: Infrastructure ---
 	// Roman roads, cisterns and culverts are classical; the asphalt road is
 	// under Reinforced Concrete (moved from era 3, 2026-11-30).
@@ -522,6 +523,9 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("apothecary", "Apothecary", "Health", 130, 1, RESEARCH_MODE_ANALYSIS, list("herbalism"), 2))
 	register_research_node(new /datum/research_node("pharmacology", "Pharmacology", "Health", 235, 4, RESEARCH_MODE_ANALYSIS, list("apothecary"), 5))
 	register_research_node(new /datum/research_node("immunization", "Immunization", "Health", 235, 4, RESEARCH_MODE_ANALYSIS, list("germ_theory", "pharmacology"), 5))
+	// Field Medicine (1943): blood banks and stretcher evacuation, the war's
+	// answer to blood loss between the front and the operating table.
+	register_research_node(new /datum/research_node("field_medicine", "Field Medicine", "Health", 270, 5, RESEARCH_MODE_ANALYSIS, list("anesthetic_surgery","germ_theory"), 6))
 	register_research_node(new /datum/research_node("modern_medicine", "Modern Medicine", "Health", 305, 6, RESEARCH_MODE_ANALYSIS, list("pharmacology"), 7))
 	// --- Health: Surgery ---
 	register_research_node(new /datum/research_node("field_surgery", "Field Surgery", "Health", 95, 0, RESEARCH_MODE_ANALYSIS, list("herbalism"), 1))
@@ -553,7 +557,9 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("emergency_medicine", "Emergency Medicine", "Health", 400, 7, RESEARCH_MODE_ANALYSIS, list("modern_medicine","anesthetic_surgery"), 8))
 	register_research_node(new /datum/research_node("soil_science", "Soil Science", "Agriculture", 340, 6, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 7, null, "Agriculture"))
 	register_research_node(new /datum/research_node("crop_breeding", "Crop Breeding", "Agriculture", 400, 7, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 8, null, "Agriculture"))
-	register_research_node(new /datum/research_node("support_weapons", "Infantry Support Weapons", "Military", 340, 6, RESEARCH_MODE_ANALYSIS, list("field_artillery","automatic_weapons"), 7))
+	// Infantry Support Weapons is a 1943 subject (land mines); the WW1 trench
+	// mortar and flamethrower sit on Trench Warfare instead.
+	register_research_node(new /datum/research_node("support_weapons", "Infantry Support Weapons", "Military", 340, 5, RESEARCH_MODE_ANALYSIS, list("field_artillery","selfloading_firearms"), 6))
 	register_research_node(new /datum/research_node("guided_weapons", "Guided Missiles", "Military", 400, 7, RESEARCH_MODE_ANALYSIS, list("missiles","support_weapons"), 8))
 	for (var/late_id in book_only_research_nodes)
 		var/datum/research_node/LN = research_nodes[late_id]
@@ -580,11 +586,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/cell/standard" = "emergency_medicine",
 		"/obj/item/weapon/reagent_containers/syringe/autoinjector" = "emergency_medicine",
 		"/obj/item/bodybag" = "emergency_medicine",
-		"/obj/item/weapon/foldable/generic" = "support_weapons",
-		"/obj/item/cannon_ball/mortar_shell" = "support_weapons",
-		"/obj/item/cannon_ball/mortar_shell/smoke" = "support_weapons",
-		"/obj/item/weapon/flamethrower" = "support_weapons",
-		"/obj/item/weapon/reagent_containers/glass/flamethrower" = "support_weapons",
+		// Trench mortars and flamethrowers are WW1 (1915): Trench Warfare, era 5.
+		"/obj/item/weapon/foldable/generic" = "trench_warfare",
+		"/obj/item/cannon_ball/mortar_shell" = "trench_warfare",
+		"/obj/item/cannon_ball/mortar_shell/smoke" = "trench_warfare",
+		"/obj/item/weapon/flamethrower" = "trench_warfare",
+		"/obj/item/weapon/reagent_containers/glass/flamethrower" = "trench_warfare",
 		"/obj/item/mine/ap" = "support_weapons",
 		"/obj/item/mine/at" = "support_weapons",
 		"/obj/item/weapon/foldable/atgm" = "guided_weapons",
@@ -2153,12 +2160,14 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/storage/lockbox" = "pottery_storage",
 		"/obj/item/weapon/attachment/under/weapon_light" = "consumer_electronics",
 		"/obj/item/weapon/gun_sling" = "gunsmithing",
-		"/obj/item/weapon/grenade/smokebomb/marker/red" = "mechanized_war",
-		"/obj/structure/train_car_kit/armored" = "automatic_weapons",
-		"/obj/structure/train_car_kit/flak" = "automatic_weapons",
-		"/obj/item/weapon/grenade/smokebomb/marker/green" = "mechanized_war",
-		"/obj/item/weapon/grenade/smokebomb/marker/yellow" = "mechanized_war",
-		"/obj/item/weapon/grenade/smokebomb/marker/purple" = "mechanized_war",
+		// Coloured marker smoke and flak cars are WW2 (era 6); armoured
+		// trains go back to the Boer War and WW1 (era 5).
+		"/obj/item/weapon/grenade/smokebomb/marker/red" = "selfloading_firearms",
+		"/obj/structure/train_car_kit/armored" = "cartridge_ammo",
+		"/obj/structure/train_car_kit/flak" = "selfloading_firearms",
+		"/obj/item/weapon/grenade/smokebomb/marker/green" = "selfloading_firearms",
+		"/obj/item/weapon/grenade/smokebomb/marker/yellow" = "selfloading_firearms",
+		"/obj/item/weapon/grenade/smokebomb/marker/purple" = "selfloading_firearms",
 		"/obj/item/weapon/motion_detector" = "digital_computing",
 		"/obj/item/weapon/mine_detector" = "mechanized_war",
 		"/obj/item/weapon/attachment/scope/adjustable/binoculars/binoculars/rangefinder" = "consumer_electronics",
@@ -2234,10 +2243,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/sign/traffic/stop" = "modern_construction",
 		"/obj/structure/sign/traffic/yeld" = "modern_construction",
 		"/obj/structure/window/barrier/jersey" = "modern_construction",
-		// --- modern_medicine (3) ---
+		// --- field_medicine (2) ---
+		"/obj/item/weapon/reagent_containers/blood/empty" = "field_medicine",
+		"/obj/item/roller" = "field_medicine",
+		// --- modern_medicine (2) ---
 		"/obj/item/dentures/acrylic" = "modern_medicine",
 		"/obj/item/weapon/prosthesis/arm_jointed" = "modern_medicine",
-		"/obj/item/weapon/reagent_containers/blood/empty" = "modern_medicine",
 		// --- monuments (17) ---
 		"/obj/item/weapon/material/bust" = "monuments",
 		"/obj/item/weapon/material/hippocratic" = "monuments",

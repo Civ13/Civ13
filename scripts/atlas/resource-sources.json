@@ -11474,7 +11474,7 @@
         "/obj/item/stack/ore/iron_sponge"
       ],
       "file": "code/game/objects/structures/blacksmithing/refining.dm",
-      "conditions": "fuel > 1; fuel payment 2; 250-tick smelting; output amount equals stored iron",
+      "conditions": "A firing costs 2 fuel plus 1 per iron ore. A log gives 1 fuel, charcoal gives 2.5 and coke gives 3. Ten iron ore take 12 logs or 5 charcoal, leaving 0.5 fuel if you use charcoal. Raw mineral coal cannot smelt iron.",
       "status": "source-derived conditional transformation; runtime/map availability unverified"
     },
     {
@@ -11484,7 +11484,7 @@
         "/obj/item/stack/ore/iron_pig"
       ],
       "file": "code/game/objects/structures/blacksmithing/refining.dm",
-      "conditions": "fuel and smelting process; output amount equals stored iron",
+      "conditions": "A firing costs 2 fuel plus 1 per iron ore. A log gives 1 fuel, charcoal gives 2 and coke gives 3. Raw mineral coal cannot smelt iron. A nearby working water wheel or windmill must drive the bellows.",
       "status": "source-derived conditional transformation; runtime/map availability unverified"
     },
     {
@@ -11706,7 +11706,7 @@
       "steps": [
         "Load iron ore and fuel into a bloomery, then turn it on. Collect sponge iron after smelting."
       ],
-      "conditions": "fuel > 1; fuel payment 2; 250-tick smelting; output amount equals stored iron",
+      "conditions": "A firing costs 2 fuel plus 1 per iron ore. A log gives 1 fuel, charcoal gives 2.5 and coke gives 3. Ten iron ore take 12 logs or 5 charcoal, leaving 0.5 fuel if you use charcoal. Raw mineral coal cannot smelt iron.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
@@ -11726,9 +11726,9 @@
         "/obj/structure/furnace/blast_furnace"
       ],
       "steps": [
-        "Load iron ore and fuel into a blast furnace, then turn it on. Collect pig iron after smelting."
+        "Set the blast furnace beside a working water wheel or windmill to drive its bellows. Load iron ore and fuel, then turn it on and collect pig iron."
       ],
-      "conditions": "fuel and smelting process; output amount equals stored iron",
+      "conditions": "A firing costs 2 fuel plus 1 per iron ore. A log gives 1 fuel, charcoal gives 2 and coke gives 3. Raw mineral coal cannot smelt iron. A nearby working water wheel or windmill must drive the bellows.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "No additional era restriction established by this procedure.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"
@@ -14075,7 +14075,7 @@
         "Pour iron sand into a fuelled bloomery and light it.",
         "Each finished smelt turns every 2 iron sand into 1 sponge iron; an odd grain stays in the bloomery for the next smelt."
       ],
-      "conditions": "Bloomery only; the blast furnace refuses iron sand.",
+      "conditions": "Bloomery only; the blast furnace refuses iron sand. A firing costs 2 fuel plus 0.5 per iron sand.",
       "map_notes": "Availability depends on the selected map; placements and construction reachability were not executed.",
       "era": "The bloomery needs the Iron Smithing research.",
       "status": "source-reviewed conditional route; gameplay/map reachability unverified"

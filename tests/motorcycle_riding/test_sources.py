@@ -56,6 +56,12 @@ class RidingSources(unittest.TestCase):
         self.assertLess(skip, body.index('HH.adjustBruteLoss', loop))
         self.assertEqual(body[skip:].split('\n')[1].strip(), 'continue')
 
+    def test_involuntary_exit_clears_driver_before_refreshing_covers(self):
+        body = proc(self.t, '/obj/structure/vehicle/motorcycle/do_vehicle_check')
+        transition = ('driver = null', 'update_overlay()')
+        events = [line for line in map(str.strip, body.splitlines()) if line in transition]
+        self.assertEqual(events, list(transition) * 2)
+
     def test_all_vehicles_lease_rider_glide(self):
         body = proc(self.t, '/obj/structure/vehicle/proc/do_move')
         self.assertLess(body.index('claim_ride_glides(m_dir, interval)'), body.index('ML.forceMove('))
