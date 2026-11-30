@@ -32,10 +32,8 @@
 // her token's place and motion. Nothing here stores world.time.
 // ============================================================
 
-// The most modules on one deck, and on all her decks together.
-#define SPACECRAFT_MAX_MODULES 5
-#define SPACECRAFT_MAX_TOTAL_MODULES 12
-#define SPACECRAFT_MAX_DECKS 4
+// SPACECRAFT_MAX_MODULES, SPACECRAFT_MAX_TOTAL_MODULES, SPACECRAFT_MAX_DECKS:
+// code/__defines/space.dm (spacecraft plans use them too).
 #define SPACECRAFT_TANK 120
 #define SPACECRAFT_THRUST 50
 // Propellant a chart step at full burn costs.
@@ -754,6 +752,9 @@ var/global/list/spacecraft_helms = list()
 		token.name = new_name
 
 /obj/structure/chart_helm/orbit/attackby(obj/item/W, mob/user)
+	// A spacecraft plan or blank paper (spacecraft_plan.dm).
+	if (ishuman(user) && plan_sheet_used(W, user))
+		return
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
 		var/amount = min(SPACECRAFT_TANK - propellant, W.reagents.get_reagent_amount("rocket_propellant"))
 		if (amount <= 0)
