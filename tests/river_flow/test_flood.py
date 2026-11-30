@@ -343,6 +343,51 @@ class DefencesTest(unittest.TestCase):
 
 
 
+class WorksTest(unittest.TestCase):
+    """Fords, culverts and flood walls; behaviour is in works_probe.dm."""
+
+    def test_wiring(self):
+        fords = (ROOT / 'code/modules/1713/flood_fords.dm').read_text(encoding='utf-8')
+        works = (ROOT / 'code/modules/1713/flood_works.dm').read_text(encoding='utf-8')
+        for text in (fords, works):
+            self.assertIsNone(re.search(r'(?<![_\w])spawn\(', text))
+            self.assertNotIn('in world', text)
+        self.assertIn('var/global/list/flood_culverts = null', works)
+        self.assertIn('fords_update()', MODULE)
+        ground = (ROOT / 'code/modules/1713/flood_ground.dm').read_text(encoding='utf-8')
+        self.assertIn('for (var/obj/structure/flood_wall/W in T)', ground)
+        sewers = (ROOT / 'code/modules/1713/sewers.dm').read_text(encoding='utf-8')
+        self.assertIn('\tculverts_minute()', sewers)
+        turfs = (ROOT / 'code/game/turfs/floor_types.dm').read_text(encoding='utf-8')
+        self.assertIn('if (!istype(mover, /mob/living/simple_animal) && river_ford_at(src))\n\t\t\treturn TRUE', turfs)
+        swim = (ROOT / 'code/modules/1713/swimming.dm').read_text(encoding='utf-8')
+        self.assertIn('&& !river_ford_at(T)', swim)
+        effects = (ROOT / 'code/modules/1713/flood_effects.dm').read_text(encoding='utf-8')
+        self.assertIn('candidates[flood_image(T, "ford")] = T', effects)
+
+    def test_recipes_and_art(self):
+        recipes = (ROOT / 'config/crafting/material_recipes_global.txt').read_text(encoding='utf-8')
+        research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text(encoding='utf-8')
+        for name, path, node in (
+                ('stone culvert', '/obj/structure/culvert', 'paved_infrastructure'),
+                ('corrugated iron culvert', '/obj/structure/culvert/iron', 'rail_steam'),
+                ('brick flood wall', '/obj/structure/flood_wall', 'imperial_architecture'),
+                ('concrete flood wall', '/obj/structure/flood_wall/concrete', 'reinforced_concrete'),
+                ('demountable flood barrier', '/obj/structure/flood_wall/barrier', 'modern_construction')):
+            self.assertRegex(recipes, rf'RECIPE: /material/\w+/,{name},{path},')
+            self.assertIn(f'"{path}" = "{node}",', research)
+        from PIL import Image
+        meta = Image.open(ROOT / 'icons/obj/flood_works.dmi').info['Description']
+        states = {line.split('"')[1] for line in meta.splitlines() if line.startswith('state = ')}
+        wanted = {'flood_barrier_stowed', 'culvert_stone', 'culvert_stone_clogged', 'culvert_iron', 'culvert_iron_clogged'}
+        for prefix in ('flood_wall_stone', 'flood_wall_concrete', 'flood_barrier'):
+            wanted |= {f'{prefix}{n}' for n in range(16)}
+        self.assertFalse(wanted - states)
+        water = Image.open(ROOT / 'icons/effects/floodwater.dmi').info['Description']
+        self.assertIn('state = "ford"', water)
+
+
+
 class CellarTest(unittest.TestCase):
     """Seepage and bailing; behaviour is in cellar_probe.dm."""
 

@@ -3,8 +3,8 @@
 Rivers on maps with terrain heights rise and fall with rain, snowmelt and the
 season. This page covers the water model in `code/modules/1713/river_flood.dm`
 and its sidecar tool `scripts/river_flood.py`. The effects players feel are
-in `code/modules/1713/flood_effects.dm`; defences and Fable's water art come
-later (the flooding plan).
+in `code/modules/1713/flood_effects.dm`; the defences, fords, culverts and
+flood walls are in the sections below.
 
 ## The sidecar
 
@@ -293,6 +293,48 @@ switched) so depth lookups stay cheap.
 
 Saved: steam `on`/`fuel`, sump `on`/`battery`, windmill `braked`.
 
+## Fords
+
+`flood_fords.dm`. A reach's ford width follows its flow against an ordinary
+year's (`flow / (upstream x RIVER_FLOOD_MEAN_FLOW)`), worked out in
+`stages_changed()`: at 0.42 or less the deep fresh water beside the bank
+(1 tile out) can be waded, at 0.33 or less 2 tiles out. A river with no rain
+settles at 0.5 (0.3 in summer and dry seasons), so a dry spell opens the
+edges, a dry season or a drought the wider fords, and rain closes them. A
+river 2 tiles wide becomes a crossing in a dry spell, 4 wide in a drought;
+a wider channel never does. The distance from a deep tile to the nearest
+shallows or land (dense tiles don't count) is worked out once per tile
+(`ford_bank`, unsaved).
+
+On a ford (`river_ford_at()`) people (not animals, which keep their own
+rule) can enter deep water and wade instead of swimming (step delay 8 before footwear, no tiring, no drowning),
+dropped things don't sink, Check Movement and examine say so, and the view
+scan draws Fable's `ford` riffle (`icons/effects/floodwater.dmi`) over it.
+Salt water never fords. Nothing ticks.
+
+## Culverts and flood walls
+
+`flood_works.dm`, art `icons/obj/flood_works.dmi` (Fable,
+`tests/sprites/create_flood_works.py`).
+
+- **Culverts.** A stone culvert (4 stone, Paved Infrastructure) or corrugated
+  iron culvert (4 iron, Rail & Steam) on a hollow tile carries the hollow's
+  water away under the rim: 2 or 6 tile-levels a minute at the end of
+  `drain_hollows()`, down to its mouth (the tile's graded height) or the
+  river's stage there, whichever is higher. When the river stands above both
+  the mouth and the water, it runs back in at the same rate up to the river's
+  level, unless a flap gate (sewers S2) stands on the culvert's tile. Each
+  minute of running may silt it up (stone 0.5%, iron 0.2%); a shovel digs it
+  clear. Saved: `clogged`.
+- **Flood walls.** A brick flood wall (4 stone bricks, Imperial
+  Architecture) holds 2 levels and a concrete flood wall (4 concrete,
+  Reinforced Concrete) 2.5, added in `flood_tile_ground()` like a half-wall's
+  crest. A demountable flood barrier (6 steel, Modern Construction) holds 2
+  while its stop-logs are fitted and nothing while they are taken down by hand
+  (5 seconds), when it is passable. Building, breaking, fitting and taking
+  down mark the flood window. Walls and barriers join up with their neighbours
+  (junction bitmask N=1, S=2, E=4, W=8). Saved: the barrier's `fitted`.
+
 ## Saving
 
 The water held, the snowpack and the high-water mark of every reach are the
@@ -322,4 +364,5 @@ tiles around you, blue where the water is now).
     python3 tests/ecology_spawning/run_linux.py . tests/sewers/s3_probe.dm
     python3 tests/ecology_spawning/run_linux.py . tests/river_flow/defences_probe.dm
     python3 tests/ecology_spawning/run_linux.py . tests/river_flow/cellar_probe.dm
+    python3 tests/ecology_spawning/run_linux.py . tests/river_flow/works_probe.dm
     python3 tests/durable_map_migration/run.py --byond-bin <dir>

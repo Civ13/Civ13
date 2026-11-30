@@ -1971,6 +1971,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/clay/washbasin" = "hygiene",
 		"/obj/structure/washbasin/washstand" = "hygiene",
 		// --- imperial_architecture (48) ---
+		"/obj/structure/flood_wall" = "imperial_architecture",
 		"/obj/structure/workshop_machine/shear_legs/crane" = "imperial_architecture",
 		"/obj/structure/lift_platform" = "imperial_architecture",
 		"/obj/structure/lift_call" = "imperial_architecture",
@@ -2185,6 +2186,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/suit/nbc" = "modern_armor",
 		"/obj/item/clothing/suit/nbc/olive" = "modern_armor",
 		// --- modern_construction (11) ---
+		"/obj/structure/flood_wall/barrier" = "modern_construction",
 		"/obj/structure/workshop_machine/shear_legs/crane/steam/tower" = "modern_construction",
 		"/obj/structure/railing/built/glass" = "modern_construction",
 		"/obj/structure/railing/built/glass/gate" = "modern_construction",
@@ -2306,6 +2308,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/covers/roads/modern" = "paved_infrastructure",
 		"/obj/covers/roads/modern/runway" = "powered_flight",
 		"/obj/covers/roads/roman" = "paved_infrastructure",
+		"/obj/structure/culvert" = "paved_infrastructure",
 		// --- pharmacology (5) ---
 		"/obj/structure/fluid_tablet_press" = "pharmacology",
 		"/obj/structure/centrifuge" = "pharmacology",
@@ -2550,6 +2553,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/storage/bag/trash" = "public_health",
 		"/obj/structure/closet/crate/dumpster" = "public_health",
 		// --- rail_steam (23) ---
+		"/obj/structure/culvert/iron" = "rail_steam",
 		"/obj/structure/workshop_machine/rolling_mill" = "rail_steam",
 		"/obj/structure/workshop_machine/steam_site/road_roller" = "rail_steam",
 		"/obj/structure/rail_warehouse" = "rail_steam",
@@ -2669,6 +2673,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/banner/faction/banner_b" = "regalia",
 		"/obj/structure/flag/pole" = "regalia",
 		// --- reinforced_concrete (14) ---
+		"/obj/structure/flood_wall/concrete" = "reinforced_concrete",
 		"/obj/covers/concretefloor" = "reinforced_concrete",
 		"/obj/covers/concretefloor/ramp" = "reinforced_concrete",
 		"/obj/covers/cobblestone/ramp_gentle" = "reinforced_concrete",
