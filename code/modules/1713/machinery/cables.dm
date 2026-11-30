@@ -304,8 +304,7 @@ var/global/cable_identity_sequence = 0
 				if (istype(OB, /obj/structure/civ_generator))
 					var/obj/structure/civ_generator/G = OB
 					G.stop_generation()
-				OB.powersource = null
-				OB.powered = FALSE
+				OB.clear_cable_connection()
 			if (istype(OB, /obj/structure/engine))
 				var/obj/structure/engine/EN = OB
 				EN.connections -= src
@@ -313,6 +312,10 @@ var/global/cable_identity_sequence = 0
 		CB.rebuild_supply()
 	for (var/obj/OB in auto_retry)
 		OB.power_point_moved()
+
+/obj/proc/clear_cable_connection()
+	powersource = null
+	powered = FALSE
 
 // One graph for delivery and storage. Ordinary cable links require local
 // contact. Risers and overhead spans use reciprocal runtime links.

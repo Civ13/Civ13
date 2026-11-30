@@ -104,6 +104,18 @@ var/global/meter_failures = 0
 		meter_check("new incident can alert", M.shortage_alarm(160, 10, 99), TRUE)
 		meter_check("switching grid resets alarm", M.shortage_alarm(161, 10, 100), FALSE)
 
+		meter_check("connected cable: on sprite", M.icon_state, "terminal_on")
+		qdel(c2)
+		meter_check("cut cable: out of service", M.in_service() ? TRUE : FALSE, FALSE)
+		meter_check("cut cable: meter stays secured", M.anchored, TRUE)
+		meter_check("cut cable: off sprite", M.icon_state, "terminal")
+		M.sample()
+		meter_check("disconnected sample: off sprite", M.icon_state, "terminal")
+		meter_check("cut cable: chart history retained", M.supply_log.len, 60)
+		new /obj/structure/cable(locate(3, 2, 1))
+		meter_check("replacement cable: in service", M.attach_cable(), TRUE)
+		meter_check("replacement cable: on sprite", M.icon_state, "terminal_on")
+
 		// Unfastened: no service, and the log clears.
 		M.detach_cable()
 		M.anchored = FALSE
