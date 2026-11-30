@@ -6,25 +6,34 @@
 // cruise, shadows, ground view and fire from the ground. What differs:
 //
 // - Vertical takeoff. It sits on skids and can't taxi. With the engine
-//   running, Climb spools the rotor up for a few seconds and then lifts the
-//   whole airframe straight up to the level above, like the pedal airship
-//   (pedal_airship.dm) rising on the spot.
+//   running, raising the collective (Climb) spools the rotor up for a few
+//   seconds and then lifts the whole airframe straight up to the level above,
+//   like the pedal airship (pedal_airship.dm) rising on the spot.
+// - Flight controls (helicopter_controls.dm): the collective sets the climb
+//   or sink rate, five notches from a fast sink through hover to a fast
+//   climb; the cyclic flies her forward (the gears), backward slowly and
+//   sideways a tile at a time; the pedals turn her, on the spot in a hover.
 // - Hover. Stopping, or holding at the edge of the world, is no stall: while
-//   the engine runs it hangs in place, keeps climbing or sinking toward the
-//   height Climb and Descend set, and pivots on the spot when steered.
-// - Landing anywhere clear. Descending close to the ground at low speed sets
-//   it down on any dry ground with a slope of at most one level under the
-//   skids, runway or not. Water, trenches and obstacles still refuse it.
+//   the engine runs it hangs in place at the height the collective holds.
+// - Landing anywhere clear. Lowering the collective close to the ground at
+//   low speed sets it down on any dry ground with a slope of at most one
+//   level under the skids, runway or not. Water, trenches and obstacles
+//   still refuse it.
 // - Engine failure. Losing the engine in the air is not a three-second stall
-//   but an autorotation: the helicopter sinks a few levels a second and comes
-//   down hard (airframe damage, as a rough landing) where the ground is clear
-//   and it still had forward speed, and crashes otherwise. A restarted
-//   engine recovers it.
+//   but an autorotation: the helicopter sinks a few levels a second. With
+//   the collective down the rotor keeps its speed and she comes down hard
+//   (airframe damage, as a rough landing) where the ground is clear and she
+//   still had forward speed; with it up the rotor slows, she drops faster
+//   and crashes. A restarted engine recovers it.
 
-// Seconds the rotor needs to spool up before the skids leave the ground.
-#define HELICOPTER_SPOOL_TIME (3 SECONDS)
-// Levels lost per second while autorotating with a dead engine.
+// Levels lost per second while autorotating with a dead engine, and with the
+// rotor too slow to hold her up.
 #define HELICOPTER_AUTOROTATION_SINK 3
+#define HELICOPTER_AUTOROTATION_DROP 5
+// Rotor percent gained a second with the collective down while autorotating,
+// and lost with it up.
+#define HELICOPTER_AUTOROTATION_RECOVER 10
+#define HELICOPTER_AUTOROTATION_DECAY 20
 // The rotor overlay is 224x224, centred on the mast frame.
 #define HELICOPTER_ROTOR_OFFSET (-96)
 
@@ -38,13 +47,16 @@
 	landing_gear = 2
 	maxpower = 2000
 	var/tmp/spooling = FALSE
+	var/tmp/spool_started_at = 0 // world.time the rotor began to spool up
 
 /obj/structure/vehicleparts/axis/aircraft/helicopter/persistence_runtime_var(key)
-	return (key == "spooling") || ..(key)
+	return (key in list("spooling", "spool_started_at", "collective", "rotor_rpm", "vertical_speed", "last_altitude", "slide_ready_at", "settle_warned")) || ..(key)
 
 // Skids don't roll: on the ground the helicopter stays put.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/do_vehicle_check()
 	if (airborne())
+		// She flies backward, but slowly (helicopter_controls.dm).
+		cap_reverse_speed()
 		return ..()
 	if (moving && currentspeed > 0)
 		pilot_message(SPAN_WARNING("\The [src] sits on skids and can't taxi. Use Climb to lift off, then fly it where you want it."))
@@ -58,7 +70,7 @@
 		return "Start the engine first: use the cyclic."
 	if (landing_gear_broken())
 		return "The skids are bent. Weld any part of the airframe to fix them before you lift off."
-	return "Use Climb to spool the rotor up and lift off."
+	return "Raise the collective (Climb) to spool the rotor up and lift off."
 
 // Whether it is in the air with the rotor driven: free to hover and pivot.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/hovering()
@@ -66,7 +78,7 @@
 
 /obj/structure/vehicleparts/axis/aircraft/helicopter/climb(mob/user)
 	if (airborne())
-		return ..()
+		return set_collective(collective + 1, user)
 	if (spooling)
 		to_chat(user, SPAN_NOTICE("The rotor is already spooling up."))
 		return FALSE
@@ -77,6 +89,7 @@
 		to_chat(user, SPAN_WARNING("There is no open sky above this place to fly into."))
 		return FALSE
 	spooling = TRUE
+	spool_started_at = world.time
 	to_chat(user, SPAN_NOTICE("You open the throttle and pull up on the collective. The rotor spools up..."))
 	visible_message(SPAN_NOTICE("\The [src]'s rotor beats faster and faster."))
 	playsound(get_turf(src), 'sound/effects/aircraft/uh1.ogg', 60, TRUE)
@@ -95,14 +108,24 @@
 		return FALSE
 	moving = FALSE
 	currentspeed = 0
-	return try_takeoff()
+	if (!try_takeoff())
+		return FALSE
+	// The collective is up a notch: she climbs on until the pilot sets a hover.
+	collective = 1
+	rotor_rpm = HELICOPTER_ROTOR_FLIGHT
+	last_altitude = altitude
+	pilot_message(SPAN_NOTICE("The skids leave the ground. Lower the collective to hold a hover."))
+	return TRUE
 
-// Near the ground, at low speed, it sets down vertically on any dry ground
-// level enough for its skids. Everything else (higher up, over water or an
-// obstacle) goes the planes' way.
+// Descend lowers the collective a notch. Near the ground, at low speed, it
+// sets down vertically on any dry ground level enough for its skids; over
+// water or an obstacle there it goes the planes' way (a warning, then a
+// forced landing).
 /obj/structure/vehicleparts/axis/aircraft/helicopter/descend(mob/user)
-	if (flight_state != AIRCRAFT_LOW || altitude - ground_level() > AIRCRAFT_LANDING_CLEARANCE)
+	if (!airborne())
 		return ..()
+	if (flight_state != AIRCRAFT_LOW || altitude - ground_level() > AIRCRAFT_LANDING_CLEARANCE)
+		return set_collective(collective - 1, user)
 	var/down = multiz_level_below(flight_z())
 	if (!down || clear_at_level(down) || !rough_ground_below(down))
 		return ..()
@@ -121,6 +144,7 @@
 	set_flight_state(AIRCRAFT_GROUND)
 	moving = FALSE
 	currentspeed = 0
+	collective = 0
 	visible_message(SPAN_NOTICE("\The [src] settles gently onto its skids."))
 	accolade_meet_mob(driver, "aviator")
 	return TRUE
@@ -130,6 +154,14 @@
 	if (QDELETED(src) || !airborne())
 		flight_watching = FALSE
 		return
+	// Packed for a flight to another land, or waiting for her pilot to come
+	// aboard after one (aircraft_crossing.dm): she holds steady, engine or not.
+	if (air_crossing_hold > world.time || air_crossing_asking)
+		stall_seconds = 0
+		if (check_engine())
+			rotor_rpm = HELICOPTER_ROTOR_FLIGHT
+		addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
+		return
 	burn_flight_fuel()
 	note_field_work(driver, "flight")
 	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
@@ -138,26 +170,41 @@
 		if (stall_seconds)
 			pilot_message(SPAN_NOTICE("The engine catches and the rotor bites again."))
 		stall_seconds = 0
-		// Not flying a tile this second: the height still follows Climb and Descend.
+		rotor_rpm = rotor_droops() ? HELICOPTER_ROTOR_DROOP : HELICOPTER_ROTOR_FLIGHT
+		// The collective sets the height for this second.
+		apply_collective()
+		// Not flying a tile this second: the height still follows the collective.
 		if (!moving || currentspeed < stall_gear)
 			update_altitude()
 			if (airborne())
 				update_flight_visuals()
+		// Collective down just off the ground: she settles onto her skids.
+		if (airborne() && settle_if_down())
+			flight_watching = FALSE
+			note_vertical_speed()
+			return
 	else if (autorotate())
 		flight_watching = FALSE
 		return
 	if (!airborne())
 		flight_watching = FALSE
 		return
+	note_vertical_speed()
 	addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
 
 // One second of autorotation. TRUE once the helicopter is down.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/autorotate()
 	stall_seconds++
 	if (stall_seconds == 1)
-		pilot_message(SPAN_DANGER("The engine has quit! The rotor is autorotating: keep your airspeed up and get her down on clear ground."))
+		pilot_message(SPAN_DANGER("The engine has quit! Lower the collective to keep the rotor turning, keep your airspeed up and get her down on clear ground."))
+	// The collective down lets the air drive the rotor; up, it slows it.
+	if (collective < 0)
+		rotor_rpm = min(HELICOPTER_ROTOR_FLIGHT, rotor_rpm + HELICOPTER_AUTOROTATION_RECOVER)
+	else
+		rotor_rpm = max(0, rotor_rpm - HELICOPTER_AUTOROTATION_DECAY)
 	var/ground = ground_level()
-	altitude = max(ground, altitude - HELICOPTER_AUTOROTATION_SINK)
+	var/sink = rotor_rpm < HELICOPTER_ROTOR_MIN_LAND ? HELICOPTER_AUTOROTATION_DROP : HELICOPTER_AUTOROTATION_SINK
+	altitude = max(ground, altitude - sink)
 	target_altitude = altitude
 	if (flight_state == AIRCRAFT_CRUISE && altitude <= AIRCRAFT_SURFACE_CEILING)
 		var/hit = low_flight_blocked()
@@ -169,7 +216,8 @@
 	if (altitude > ground)
 		return FALSE
 	var/down = multiz_level_below(flight_z())
-	if (down && !clear_at_level(down) && rough_ground_below(down) && moving && currentspeed >= landing_gear && rough_landing(down))
+	if (down && rotor_rpm >= HELICOPTER_ROTOR_MIN_LAND && !clear_at_level(down) && rough_ground_below(down) && moving && currentspeed >= landing_gear && rough_landing(down))
+		collective = 0
 		visible_message(SPAN_WARNING("\The [src] autorotates down and lands hard on its skids."))
 		return TRUE
 	crash_land("an engine-out crash")
@@ -297,7 +345,7 @@
 
 /obj/item/vehicleparts/wheel/modular/aircraft/helicopter
 	name = "cyclic"
-	desc = "Use it to start the engine and throttle up, right-click it to slow down, steer with the arrow keys. Climb spools the rotor up and lifts off straight up; Descend close to the ground at low speed sets her down on any dry, fairly level ground. She hovers when stopped and turns on the spot."
+	desc = "Use it to start the engine and fly forward faster, right-click it to slow down; the left and right keys work the pedals and turn her, on the spot in a hover. Climb and Descend raise and lower the collective: raised on the ground it spools the rotor up and lifts her straight off, lowered close to the ground at low speed it sets her down on any dry, fairly level ground. In a hover she backs up slowly in reverse, and the side-slip buttons move her a tile to either side."
 
 // A hovering helicopter pivots on the spot, where a plane or car must be moving to turn.
 /obj/item/vehicleparts/wheel/modular/aircraft/helicopter/turndir(var/mob/living/mob = null, var/newdir = "left")
@@ -396,4 +444,6 @@ var/global/list/aircraft_huey_layout = aircraft_huey_layout_table()
 
 #undef HELICOPTER_ROTOR_OFFSET
 #undef HELICOPTER_AUTOROTATION_SINK
-#undef HELICOPTER_SPOOL_TIME
+#undef HELICOPTER_AUTOROTATION_DROP
+#undef HELICOPTER_AUTOROTATION_RECOVER
+#undef HELICOPTER_AUTOROTATION_DECAY
