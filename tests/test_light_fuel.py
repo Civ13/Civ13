@@ -202,7 +202,7 @@ class LightFuelTests(unittest.TestCase):
         fuel = source(FUEL)
         self.assertIn('var/frame_material = "wood"', type_block(source(LANTERN), '/obj/item/flashlight/tiki_torch'))
         hit = proc_body(fuel, '/obj/item/flashlight/tiki_torch/attackby')
-        self.assertIn('/obj/item/weapon/reagent_containers/food/snacks/animalfat', hit)
+        self.assertLess(hit.index('if (try_refuel_from_animal_fat'), hit.index('if (tiki_torch_dismantle_tool(W))'))
         self.assertIn('dismantle_tiki_torch(user)', hit)
         tool = proc_body(fuel, '/proc/tiki_torch_dismantle_tool')
         self.assertIn('is_tool(W, TOOL_HAMMER)', tool)

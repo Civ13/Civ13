@@ -346,8 +346,12 @@ var/global/list/los_active_contexts
 		var/row_low = v_low
 		var/row_high = v_high
 		if(slope_known)
-			row_low = max(v_low, min(slab_low * slope_low, slab_low * slope_high, slab_high * slope_low, slab_high * slope_high))
-			row_high = min(v_high, max(slab_low * slope_low, slab_low * slope_high, slab_high * slope_low, slab_high * slope_high))
+			var/low_at_low_slope = slab_low * slope_low
+			var/low_at_high_slope = slab_low * slope_high
+			var/high_at_low_slope = slab_high * slope_low
+			var/high_at_high_slope = slab_high * slope_high
+			row_low = max(v_low, min(low_at_low_slope, low_at_high_slope, high_at_low_slope, high_at_high_slope))
+			row_high = min(v_high, max(low_at_low_slope, low_at_high_slope, high_at_low_slope, high_at_high_slope))
 			if(row_low > row_high)
 				continue
 		var/kv_low = max(v_min, -round(-(row_low - 0.5 + frac_v - 0.001)))
