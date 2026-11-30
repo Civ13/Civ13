@@ -3191,6 +3191,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/berth/deck" = "wagons_ships",
 		"/obj/structure/hull_tiller" = "wagons_ships",
 		"/obj/structure/hull_anchor" = "wagons_ships",
+		"/obj/structure/hull_capstan" = "wagons_ships",
 		"/obj/structure/strait_winch" = "wagons_ships",
 		"/obj/structure/hull_tiller/steering_oar" = "oared_ships",
 		"/obj/structure/hull_anchor/stone" = "oared_ships",

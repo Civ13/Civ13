@@ -842,6 +842,13 @@ Every mast on a hull you built carries its sail one of three ways. A new sail is
 - **A torn sail** pushes less than a third of what it did. Use **two pieces of cloth** on its mast to mend it, which takes six seconds.
 - A furled sail does not count as a rigged mast for [ballast](#load-and-ballast), so furling also stops a crank ship heeling.
 - The tiller lists how her sails are carried and how many are torn. Sails on small craft of 12 tiles or fewer never tear.
+- **Chafed rigging:** the ropes that work a sail wear while it is set under way, twice as fast in a strong wind. After a few hours of sailing the rigging is **chafed** and the sail pushes a little less; worn through, it has **parted** and the sail pushes half. Use a **length of rope** on the mast to splice it, which takes six seconds. A furled sail does not wear its rigging.
+
+### The ship's work
+
+Choose **The ship's work** at the tiller to see every job she needs, most pressing first: holes to patch, water to bail, torn sails, chafed rigging, seams to caulk, a dry deck to swab and a weedy bottom to scrape. When nothing is listed she is a tight ship. Finishing one of these jobs lifts your mood a little, at most once every half hour.
+
+**Swabbing the deck:** a wooden deck dries out in sun and wind while anyone is aboard, and a dry deck shrinks and works her seams loose faster, up to twice as fast when it is parched. Rain and a deck awash wet it again. Use a **mop** or a **bucket** with water in it on one of her planks to swab it; each go takes five seconds, uses five units of water and wets twelve tiles of her deck. The crew is told when the deck is drying out. Small craft of 12 tiles or fewer need no swabbing.
 
 ### The watch
 
