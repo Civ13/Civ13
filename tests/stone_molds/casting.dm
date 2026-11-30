@@ -206,8 +206,41 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/layered = getFlatIcon(parent)
 	stone_casting_ci_expect(layered.GetPixel(6, 7) == "#ff00ff" && layered.GetPixel(2, 2) == blank_pixel, "recursive overlay paints the marker only at its offset")
 
+/proc/stone_casting_ci_flat_layers()
+	var/icon/base = getFlatIcon(null)
+	base.DrawBox("#00ff00", 2, 2, 2, 2)
+	var/icon/red = getFlatIcon(null)
+	red.DrawBox("#ff0000", 2, 2, 4, 2)
+	var/icon/blue = getFlatIcon(null)
+	blue.DrawBox("#0000ff", 3, 2, 4, 2)
+	var/image/parent = new(base, icon_state = "")
+
+	var/icon/base_only = getFlatIcon(parent)
+	stone_casting_ci_expect(base_only.GetPixel(2, 2) == "#00ff00" && base_only.GetPixel(3, 2) == base.GetPixel(3, 2), "flat icon keeps the base with both layer lists empty")
+
+	var/image/under_high = new(blue, icon_state = "", layer = 3)
+	var/image/under_low = new(red, icon_state = "", layer = 2)
+	parent.underlays += list(under_high, under_low)
+	var/icon/underlay_only = getFlatIcon(parent)
+	stone_casting_ci_expect(underlay_only.GetPixel(2, 2) == "#00ff00" && underlay_only.GetPixel(3, 2) == "#0000ff", "flat icon sorts underlays before drawing the base")
+
+	var/image/over_first = new(blue, icon_state = "", layer = 3)
+	var/image/over_second = new(red, icon_state = "", layer = 3)
+	over_first.pixel_y = 2
+	over_second.pixel_y = 2
+	parent.overlays += list(over_first, over_second)
+	var/icon/both = getFlatIcon(parent)
+	stone_casting_ci_expect(both.GetPixel(3, 2) == "#0000ff" && both.GetPixel(3, 4) == "#ff0000", "flat icon draws both layer lists and keeps overlay insertion order for equal layers")
+
+	parent.underlays.Cut()
+	parent.overlays.Cut()
+	parent.overlays += list(over_second, over_first)
+	var/icon/overlay_only = getFlatIcon(parent)
+	stone_casting_ci_expect(overlay_only.GetPixel(2, 2) == "#00ff00" && overlay_only.GetPixel(3, 2) == base.GetPixel(3, 2) && overlay_only.GetPixel(3, 4) == "#0000ff", "flat icon reverses equal-layer winners when the inputs are reversed")
+
 /proc/run_stone_casting_checks()
 	stone_casting_ci_flat_canvas()
+	stone_casting_ci_flat_layers()
 	stone_casting_ci_body()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
 	var/report = "Focused actual ore/pour/anvil path and engine sprite checks.\n"
