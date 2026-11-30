@@ -84,6 +84,10 @@ var/global/list/power_meters = list()
 	update_icon()
 	return TRUE
 
+/obj/structure/power_meter/clear_cable_connection()
+	..()
+	update_icon()
+
 /obj/structure/power_meter/proc/detach_cable()
 	if (powersource)
 		powersource.connections -= src
