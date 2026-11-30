@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'c2d97c4d78dc024057cf441aa21ab698cdffd3ea'
+WIKI_REVIEWED_REVISION = 'f69a3ba1ed28a48e83ca6ae8a495697e31dd7910'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -216,7 +216,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('dc37bc609b4940d6defc5915e8ec87b21fd5c468beb8a92d8a82556866594065', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
     'guides/Guide_to_Space_Stations.md': ('d25a33d93e411418254eb601aae33a0dc29a77c78a36a6a89d9c30d4ee70c609', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
-    'guides/Guide_to_Underwater_Bases.md': ('2d2a6d76884d9adf40fdcf2aefcea53a184b035d510ec9e18f5ab6bf2b788adb', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works'),
+    'guides/Guide_to_Underwater_Bases.md': ('c25889db71e71a88c7c08702326057fe944f5537849aa195b36829acbb59f23c', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works subsea cable gland landing station'),
     'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
