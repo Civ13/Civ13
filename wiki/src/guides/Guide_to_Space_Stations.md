@@ -13,6 +13,7 @@ Everything here is in the crafting menu's **spaceflight** section.
 | **Sealed Habitats** (after Crewed Flight) | Habitat, greenhouse, workshop, storage and airlock module kits, hull patch kit |
 | **Life Support** (after Sealed Habitats) | CO2 scrubber, heater, electrolyser, water recycler, oxygen reclaimer, sorbent cartridge |
 | **Pressure Suits** (after Sealed Habitats) | Pressure suit, helmet, suit air tank, suit patch kit |
+| **Closed-loop Habitats** (after the [Polar Analogue Programme](../regions/Antarctica.md#polar-research-station)) | Sabatier reactor, swing-bed scrubber, closed-loop water processor |
 
 The station transceiver is researched like the long-range radio relay (see [Communications](Guide_to_Communications.md)). The methalox plant is unlocked with the propellant plant.
 
@@ -90,6 +91,7 @@ To copy a station you already have, use a blank sheet of paper on its orbit cons
 - **Air.** Each module keeps its own air. With the hatches between modules open, they share it. An open hatch to nothing, or a hole in the hull, is a breach: patch it with a hull patch kit.
 - **Power.** Solar wings and arrays only charge while the station is in sunlight. The radioisotope generator gives steady power in the shade, and a fuel cell burns hydrogen and oxygen. The orbit console shows the orbital day.
 - **Sorbent.** In orbit a CO2 scrubber uses up its sorbent bed as it works, a little under three hours of steady scrubbing. An empty bed stops the scrubber. A **sorbent cartridge** (4 plastic) refills it.
+- **Closed loops.** Closed-loop Habitats machines need less from the ground. A **Sabatier reactor** (30 electronics) scrubs CO2 like the oxygen reclaimer but returns nearly all of it as oxygen instead of half. A **swing-bed scrubber** (25 electronics) never needs sorbent cartridges. A **closed-loop water processor** (25 electronics) reclaims twice the water of a water recycler into a tank twice the size. All three need cabling inside a module.
 - **Solar wear.** Solar wings and arrays lose about 3% of their output an hour in sunlight, down to half. Two glass sheets replace the worst cells.
 - **Heat.** A **radiator** (15 steel) sheds heat into space while a module is warmer than room temperature.
 
