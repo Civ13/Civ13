@@ -257,6 +257,7 @@ var/list/coefflist = list()
 	var/turf/target = get_turf(src)
 	if (!. || !target || origin == target)
 		return .
+	process_static_roofs()
 	var/obj/structure/vehicleparts/axis/vehicle = target.vehicle_transforming
 	if (!vehicle && origin)
 		vehicle = origin.vehicle_transforming
@@ -1404,6 +1405,7 @@ var/list/coefflist = list()
 	. = ..()
 	if (loc != old_location)
 		reset_corpse_decay_age()
+		process_static_roofs() // show or hide roofs on the step, not the next Life()
 	if (human_subtile_pulse)
 		return .
 	if (subtile_pull_ownership.owners[src])

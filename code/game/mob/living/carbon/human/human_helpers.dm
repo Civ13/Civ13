@@ -532,6 +532,9 @@
 			if (locate(FR) in range(view_dist, view_loc))
 				client.images += FR.roof
 
+// Called from Life() and on every change of tile (Move, forceMove and the
+// subtile re-filing), so stepping under a roof updates the view on that step.
+// Unchanged indoor/outdoor state costs one get_area and two flag checks.
 /mob/living/human/proc/process_static_roofs()
 	if (!client)
 		return

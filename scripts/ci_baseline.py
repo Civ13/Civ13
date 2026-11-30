@@ -664,6 +664,12 @@ SUITES = {
             'code/game/mob/living/living.dm',
             'code/game/turfs/floor_attackby.dm',
             'code/modules/1713/trench.dm')},
+    'roof_view_step': {'files': ('tests/roof_view_step/test_sources.py',),
+        'paths': ('tests/roof_view_step/',), 'shared_paths': (
+            'code/game/mob/living/carbon/human/human.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm',
+            'code/game/mob/living/carbon/human/human_life.dm',
+            'code/game/mob/living/carbon/human/subtile_movement.dm')},
     'tree_trunk_collision': {'files': ('tests/tree_trunk_collision/test_sources.py',),
         'paths': ('tests/tree_trunk_collision/',), 'shared_paths': (
             'code/game/objects/structures/wild.dm',
