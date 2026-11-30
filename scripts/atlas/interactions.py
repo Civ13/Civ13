@@ -35,6 +35,7 @@ DENTISTRY = 'code/modules/1713/dentistry.dm'
 ORGANS = 'code/modules/organs/organ_external.dm'
 CASINGS = 'code/modules/projectiles/_ammo_casing.dm'
 NODES = 'code/modules/research_tree/research_node.dm'
+DISHES = 'code/game/objects/structures/kitchen/cooked_dishes.dm'
 VARS = {'name', 'dried_type', 'dry_size', 'steep_reagent', 'steep_amount', 'sprig_type', 'plant', 'stack',
         'condiment', 'stack_amount', 'biomes', 'seasons'}
 MAP_NOTE = 'Availability depends on the selected map; placements and construction reachability were not executed.'
@@ -260,6 +261,50 @@ def add_interactions(files, add, records, covered):
           [('/obj/item/weapon/obsidian_nodule', 1)], OBSIDIAN, line_of(obs, '/obj/item/stack/ore/obsidian/attackby'),
           ('Hold a hammerstone and use it on rough obsidian (3 seconds).',), 'One rough obsidian per nodule.',
           ('Hammerstone',))
+
+    # Station dishes: a grill, griddle, fryer or oven cooks some raw foods into their own dish.
+    dishes = files.get(DISHES)
+    if dishes is not None:
+        require(dishes, DISHES, '/proc/station_dish_for(station, obj/item/weapon/reagent_containers/food/snacks/S)',
+                'S.type != D.input', 'D.reagents.multiply_reagent("nutriment", 5)',
+                '/obj/structure/oven/grill\n\tdish_station = "grill"', '/obj/structure/oven/griddle\n\tdish_station = "griddle"',
+                '/obj/structure/oven/fryer\n\tdish_station = "fryer"', '/obj/structure/oven/fireplace\n\tdish_station = null')
+        stations = {'grill': ('a metal grill', '/obj/structure/oven/grill'),
+                    'griddle': ('a griddle', '/obj/structure/oven/griddle'),
+                    'fryer': ('a fryer', '/obj/structure/oven/fryer'),
+                    'oven': ('an oven or stove', '/obj/structure/oven')}
+        for station, inp, out, crumbed in re.findall(
+                r'new /datum/station_dish\("(\w+)", (/[\w/]+), (/[\w/]+)(, TRUE)?\)', dishes):
+            where, station_path = stations[station]
+            first = 'Crumb it with flour first (flatten a breast with a hammer before crumbing), then put it in ' if crumbed else 'Put it in '
+            route(f'Cook {own_name(types, out) or out.rsplit("/", 1)[1]}', 'Cooking', [(inp, 1)], [(out, 1)], DISHES,
+                  line_of(dishes, f'new /datum/station_dish("{station}", {inp}, {out}'),
+                  (f'{first}{where}, add fuel and light it.',
+                   'A campfire or fireplace only roasts it. Season the dish with salt, pepper, dried herbs, vinegar or oil, '
+                   'and garnish it with fresh mint, parsley, pickles, roasted seeds or jam, for a better meal.'),
+                  'Rotten food only roasts. A dish holds the same food that roasting would give.', (), station_path)
+
+    # The raw pieces those dishes start from: meat strips and chicken parts.
+    meat = files.get(FISH)
+    if meat is not None:
+        require(meat, FISH, 'var/obj/item/weapon/reagent_containers/food/snacks/rawcutlet/cutlet = new(src)',
+                'to_chat(user, "You cut the meat into thin strips.")')
+        route('Cut meat into raw cutlets', 'Food preparation', [('/obj/item/weapon/reagent_containers/food/snacks/meat', 1)],
+              [('/obj/item/weapon/reagent_containers/food/snacks/rawcutlet', 2)], FISH,
+              line_of(meat, 'to_chat(user, "You cut the meat into thin strips.")'),
+              ('Use a knife, hatchet or bayonet on a raw slab of meat.',), 'The meat must be raw and fresh enough to cut.',
+              ('/obj/item/weapon/material/kitchen/utensil/knife',))
+    poultry_path = 'code/modules/1713/complex_production.dm'
+    poultry = files.get(poultry_path)
+    if poultry is not None:
+        require(poultry, poultry_path, '/obj/item/weapon/chicken_carcass/attackby(', 'for (var/part_type in list(/obj/item/weapon/reagent_containers/food/snacks/chicken/breast, '
+                '/obj/item/weapon/reagent_containers/food/snacks/chicken/wing, /obj/item/weapon/reagent_containers/food/snacks/chicken/drumstick))')
+        route('Cut a chicken into parts', 'Food preparation', [('/obj/item/weapon/chicken_carcass', 1)],
+              [('/obj/item/weapon/reagent_containers/food/snacks/chicken/breast', 1), ('/obj/item/weapon/reagent_containers/food/snacks/chicken/wing', 1),
+               ('/obj/item/weapon/reagent_containers/food/snacks/chicken/drumstick', 1)], poultry_path,
+              line_of(poultry, '/obj/item/weapon/chicken_carcass/attackby('),
+              ('Use a knife on a fresh chicken carcass (about 8 seconds).',), 'The carcass must not be rotten.',
+              ('/obj/item/weapon/material/kitchen/utensil/knife',))
 
     # Wild herb patches: pick by hand on help intent.
     for typepath in sorted(types):
