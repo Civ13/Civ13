@@ -1991,6 +1991,7 @@
 #include "code\modules\naval\hull_diving.dm"
 #include "code\modules\naval\hull_docking.dm"
 #include "code\modules\naval\hull_storm.dm"
+#include "code\modules\naval\hull_sub_bay.dm"
 #include "code\modules\naval\hull_roll.dm"
 #include "code\modules\naval\hull_pressure.dm"
 #include "code\modules\naval\flight_save_risk.dm"
