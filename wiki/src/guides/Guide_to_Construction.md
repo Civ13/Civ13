@@ -2189,4 +2189,12 @@ Remember to restart the engine to power newly connected lights to the existing p
 </tbody>
 </table>
 
+### Gas lamps
+
+Before electric street lights, towns burned gas. A **gas lamp** (6 iron, **Factories** research, in the construction menu) burns town gas from the nearest **gas holder** within 12 tiles. Make the gas in a [water-gas retort](Guide_to_Aircraft.md) and store it in the gas holder.
+
+- Light a gas lamp with any flame; use it with an empty hand to put it out.
+- A lit lamp burns 1 unit of gas every 2 minutes and goes out when the holder runs dry.
+- Examine a lamp to see whether a gas holder with gas is in reach.
+
 A **searchlight** (6 steel, in the **Electrical** menu after **Utilities** research) lights the ground up to six tiles ahead, stopping at walls. It needs no cable. Click it to switch it on or off, and right-click it and choose **Turn Searchlight** to turn it a quarter turn. It is useful for watching a gate or a field at night.
