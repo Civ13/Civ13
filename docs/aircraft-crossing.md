@@ -1,24 +1,20 @@
 # Flying between continents
 
 Code: `code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_crossing.dm`.
-Routes come from the shared continent layout in `code/modules/naval/sea_lanes.dm`
-([ship voyages](ship-voyage.md#sea-routes-between-the-continents)): every
-continent marked with a flight level (the fourth field of `continent_layout`)
-can be flown to from any other continent on the layout. Today that is every
-continent. On Europe and Asia the open-air level is the level above the
+A plane reaches another continent only by flying off a linked map edge (see
+"Over the map edges" below); there is no destination menu. A continent can
+receive planes when it is marked with a flight level (the fourth field of
+`continent_layout`). Today that is every continent. On Europe and Asia the open-air level is the level above the
 surface and the dug cave comes after it; arriving planes look for the lowest
 open-air level, not a fixed z.
 
 ## Setting off
 
-The pilot uses **Fly to another land** on the control column (or is told to
-at the edge of the land). She must be in the air, with a frame within 8 tiles
+The pilot flies her off the edge of the land. She must be in the air, with a frame within 8 tiles
 of the map edge, no tow line, the transfer agent reachable and no save running.
-The menu lists each continent whose world is up or can wake, with its bearing
-and its distance in layout tiles. The flight burns 20 seconds of cruise fuel
-for each tile at once, from her tank; with too little she is refused before
-anything moves. While the menu is open she holds steady instead of stalling at
-the edge.
+The flight burns 20 seconds of cruise fuel for each leg at once, from her
+tank; with too little she is refused before anything moves and stalls at the
+edge unless she turns back.
 
 Everyone aboard must be a player character with a BYOND account, conscious
 and free, carrying only what region travel takes. An animal aboard keeps her
@@ -50,8 +46,7 @@ was not saved after she left.
 ## Over the map edges
 
 Where the host has switched on edge travel (the group option
-`edge_travel_oceans`), there is no destination menu: Fly to another land only
-says to fly on over the edge. A plane that flies into the edge of the map
+`edge_travel_oceans`), a plane that flies into the edge of the map
 (`do_vehicle_check`) sets off by itself to whatever her heading meets beyond
 it, by the world links table (`aircraft_edge.dm`, `air_edge_route()`).
 

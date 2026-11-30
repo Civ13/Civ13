@@ -71,29 +71,18 @@ sleep (`freeze_idle_minutes`, 15). The world a crew left empties, saves at
 once and is asleep by the time the same crew can leave the next one, so a crew
 hopping from land to land keeps two worlds awake at most.
 
-## Sea routes between the continents
+## The continents' layout
 
-Code: `code/modules/naval/sea_lanes.dm`. The continents of the region group need
-no world chart: each has a place on one shared layout, `continent_layout`
-(region id = x east, y north, in chart tiles, and the map edges with open deep
-water along them, best first). The voyage between two coastal continents takes
-the larger of the two distances in tiles. Today: North America (0,6), South
-America (2,0), Gaia (6,7), Europe (11,9), Desert (12,4), Jungle (13,1), Asia
-(18,8). The Desert's sea is off its north edge and the Jungle's off its west edge
-(docs/map-coasts.md). The ids
-are the host's region ids in earth.json.
-
-**Set out on a voyage** lists every other coastal continent whose world is in
-the group and up or able to wake, for example "Gaia, across the sea to the east: 6 tiles,
-about 6 minutes". These come above any chart lands. A route needs no chart owner or pin and only one
-crew member aboard. The other voyage rules above still apply: a mast or running engine, the
-crossing rules and load, rations and storms. There are no sightings, since a route
-crosses no chart. When her time is up she crosses to that world on the voyage
-id, like **Leave these waters**, or waits off the coast while it wakes (up to 30
-minutes, then turns back). She makes landfall off the arriving continent's
-coasts facing where she came from, then its other coasts, then any side with
-room. The crew make their home in the land they sail to, as with any trip
-between regions.
+Code: `code/modules/naval/sea_lanes.dm`. Each continent of the region group has a
+place on one shared layout, `continent_layout` (region id = x east, y north, in
+chart tiles, and the map edges with open deep water along them, best first),
+written from the world links table (docs/world-links.md). Ships no longer sail
+fixed lanes between the continents: they sail off a linked map edge
+(docs/ocean-regions.md). The layout still says which coast a ship from a land
+across the sea makes landfall off: the arriving continent's coasts facing where
+she came from, then its other coasts, then any side with room
+(`sea_lane_sides()`, `sea_crossing_sides()`). **Set out on a voyage** goes to the
+chart station.
 
 ## Rations and happenings
 
@@ -158,7 +147,7 @@ one hazard a voyage:
 - **Calm:** a ship under sail lies becalmed one tile; engines at full ahead carry her through.
 
 Now and then the per-minute report is a line about her waters instead.
-Scouting runs sail their waters too; fixed sea lanes keep the plain voyage.
+Scouting runs sail their waters too.
 
 ## Landfall
 
