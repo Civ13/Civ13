@@ -447,6 +447,10 @@ var/global/list/fishing_grounds_published = null
 	if (ishuman(user) && ice_salt_ok(C))
 		ice_salt(src, C, user)
 		return
+	// A longline is paid out and buoyed (naval/ship_fishing.dm).
+	if (ishuman(user) && istype(C, /obj/item/weapon/longline))
+		longline_set(C, user, src)
+		return
 	..()
 
 // An axe, pick or chisel on ice cuts a fishing hole (ice_fishing.dm), or on

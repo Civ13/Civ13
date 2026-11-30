@@ -1901,6 +1901,7 @@ RECIPE: /material/rope/,snare,/obj/item/weapon/trap_kit/snare,2,40,0,1,none,0,0,
 RECIPE: /material/rope/,pull cord,/obj/structure/mechanism/pull_cord,1,30,1,1,mechanisms,0,0,0,8,null
 RECIPE: /material/rope/,fishing net,/obj/item/weapon/fishing/net,4,100,0,1,none,0,0,0,8,null
 RECIPE: /material/rope/,trawl net,/obj/item/weapon/fishing/trawl,12,200,0,1,none,0,0,0,8,null
+RECIPE: /material/rope/,longline,/obj/item/weapon/longline,6,150,0,1,none,0,0,0,8,null
 RECIPE: /material/rope/,rope hammock,/obj/structure/bed/hammock,6,180,1,1,furniture,0,0,0,8,rope
 RECIPE: /material/rope/,leash,/obj/item/weapon/leash,1,20,0,1,none,0,0,0,8,null
 RECIPE: /material/rope/,garrote,/obj/item/garrote,3,120,0,1,none,0,43,0,8,null
