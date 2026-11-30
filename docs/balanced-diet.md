@@ -37,6 +37,10 @@ can store and spend. Hunger, thirst and digestion work exactly as before.
   fatigue penalty (stamina refills 25% slower after about 45 minutes of
   imbalance) applies on the Nomads maps, where every group has a renewable
   route in every season; see below. Other maps keep only the bonus.
+- **Scurvy** (`code/modules/naval/life_aboard.dm`). Where the fatigue penalty
+  applies, depleted vitamins for about an hour bring on scurvy: stamina refills
+  25% slower, 50% after another hour. Adequate vitamins clear it four times as
+  fast as it came. Check Diet says so. It travels between regions.
 
 Ordinary meals stay viable: the base stamina ceiling never shrinks, and nothing
 here causes damage, disease or death.

@@ -306,9 +306,10 @@ var/global/list/diet_validated_category_cache
 
 // Mild fatigue only after prolonged imbalance, only when enabled, never on top of starvation.
 /mob/living/human/proc/diet_recovery_factor()
+	// Scurvy slows it too (naval/life_aboard.dm).
+	. = scurvy_recovery_factor()
 	if (diet_penalties_active() && diet_imbalance_ticks >= DIET_FATIGUE_TICKS && nutrition > 0)
-		return DIET_FATIGUE_FACTOR
-	return 1
+		. *= DIET_FATIGUE_FACTOR
 
 /mob/living/human/proc/diet_recover_stamina()
 	stats["stamina"][1] = min(stats["stamina"][1] + round(stats["stamina"][2] * 0.02 * diet_recovery_factor()), diet_stamina_cap())
@@ -389,6 +390,7 @@ var/global/list/diet_validated_category_cache
 	diet_enjoyment = max(0, diet_enjoyment - diet_enjoyment * decay)
 	if (stat == UNCONSCIOUS)
 		return
+	handle_scurvy() // naval/life_aboard.dm
 	if (diet_adequate_groups() <= 2)
 		diet_imbalance_ticks = min(DIET_FATIGUE_TICKS * 2, diet_imbalance_ticks + 1)
 		if (diet_imbalance_ticks == DIET_WARN_TICKS)
@@ -439,6 +441,10 @@ var/global/list/diet_validated_category_cache
 		lines += "For more [group], eat [diet_group_sources[group]]."
 	if (!low.len)
 		lines += "Your diet is balanced. Variety keeps it that way; one missed meal will not undo it."
+	// Scurvy (naval/life_aboard.dm).
+	var/scurvy_line = scurvy_text()
+	if (scurvy_line)
+		lines += "<span class='warning'>[scurvy_line]</span>"
 	return jointext(lines, "<br>")
 
 /mob/living/human/verb/check_diet()
