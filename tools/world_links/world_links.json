@@ -53,6 +53,6 @@
     {"kind": "sail", "a": ["africa", "south", 0, 1], "b": ["southern", "north", 0.42, 0.48]},
     {"kind": "sail", "a": ["oceania", "south", 0, 1], "b": ["southern", "north", 0.65, 1]},
     {"kind": "sail", "a": ["southern", "south", 0, 1], "b": ["antarctica", "north", 0, 1]},
-    {"kind": "sail", "a": ["asia", "east", 0.85, 1], "b": ["northamerica", "west", 0.85, 1]}
+    {"kind": "sail", "small_boats": true, "a": ["asia", "east", 0.85, 1], "b": ["northamerica", "west", 0.85, 1]}
   ]
 }
