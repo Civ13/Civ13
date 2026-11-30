@@ -18,7 +18,7 @@ Linked by data cable, computers form **networks** with mail, chat, bulletin boar
 | Data diskette | 1 | Removable storage, 4 KB. |
 | Line printer | 4 | Prints files on paper (expansion slot). |
 
-Later research brings faster parts that fit the same case: the **microprocessor** and **hard drive** (64 KB) with Digital Computing, and the **multicore processor** and **solid-state drive** (256 KB) with Consumer Electronics.
+Later research brings faster parts that fit the same case: the **microprocessor**, **hard drive** (64 KB) and **multicore processor** with Digital Computing, and the **solid-state drive** (256 KB) with Consumer Electronics.
 
 ## Setting it up
 

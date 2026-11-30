@@ -11,7 +11,7 @@ These recipes are in the global crafting catalog. Map catalogs, era and characte
 | Baghdad-style jar cell | Craft an assembly from 2 copper. Fit a fired clay vase, then 1 iron sheet and 10 units of grape juice. | 167 Wh / 1 kW |
 | Iron-copper voltaic-style pile | Craft from 5 copper, then add 5 iron sheets and 50 units of grape juice. | 833 Wh / 5 kW |
 | Lead-acid accumulator | Craft from 5 lead. Add 20 units of sulfuric acid to commission it; it remains empty until electrically charged. | 3.33 kWh / 10 kW; charge limit 10 kW |
-| Lithium-ion battery bank | Digital Age, Consumer Electronics research. Craft from 25 electronics. It arrives sealed and commissioned, but empty: charge it like the accumulator. | 13.33 kWh / 40 kW; charge limit 40 kW |
+| Lithium-ion battery bank | Modern Age, Digital Computing research. Craft from 25 electronics. It arrives sealed and commissioned, but empty: charge it like the accumulator. | 13.33 kWh / 40 kW; charge limit 40 kW |
 
 Output and demand are shown in kilowatts (kW) and stored energy in watt-hours (Wh, kWh).
 
@@ -30,7 +30,7 @@ Wind output follows the wind speed where the generator stands, shown when you ex
 
 The **waterwheel generator** runs on a river current. Rivers flow on North America, South America, Gaia, Europe, Jungle and Asia; lakes, ponds, swamps and the sea are still. Examine the water to see which way it flows. To build a wheel, stand on the bank, face a flowing river tile and craft it: the wheel goes into the water in front of you and turns to face the current. It gives its full output day and night as long as its own tile flows, and nothing in still water. Use a cable coil on the wheel from the bank to run the cable ashore.
 
-**LED panels** (Digital Age, Consumer Electronics, 2 electronics) are light fixtures built like a [light tube](Guide_to_Construction.md#lighting). They light a little farther than a tube, with a whiter light, on a third of the power, and take ordinary replacement tubes.
+**LED panels** (Modern Age, Digital Computing, 2 electronics) are light fixtures built like a [light tube](Guide_to_Construction.md#lighting). They light a little farther than a tube, with a whiter light, on a third of the power, and take ordinary replacement tubes.
 
 Machines that use the cable grid include [hydroponics trays](Guide_to_Farming.md#hydroponics) and the belts, arms and fabricators in [Factory Automation](Guide_to_Factory_Automation.md).
 
