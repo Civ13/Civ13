@@ -153,10 +153,10 @@
 // Entries a kind of craft adds to its papers, and what they do. An action
 // returns TRUE when it handled the choice.
 /datum/craft/proc/papers_extra(mob/living/human/H, datum/craft_register/R)
-	return list()
+	return articles_papers_extra(H, R) // crew_life.dm
 
 /datum/craft/proc/papers_extra_action(mob/living/human/H, datum/craft_register/R, choice, atom/at)
-	return FALSE
+	return articles_papers_action(H, R, choice, at) // crew_life.dm
 
 // Everyone aboard hears it.
 /datum/craft/proc/crew_message(text)
@@ -204,6 +204,12 @@
 	var/text = R.summary_text(name, src)
 	if (R.memo && R.is_crew(H))
 		text += " Memo: [R.memo]"
+	// Her articles and share log (crew_life.dm).
+	if (R.is_crew(H))
+		text += articles_papers_text(R)
+	// Her name at sea (sea_names.dm).
+	if (piracy)
+		text += " She is known for piracy."
 	var/choice = WWinput(H, text, papers_title, "Close", options + list("Close"))
 	if (!(choice in options) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1 || register != R)
 		return

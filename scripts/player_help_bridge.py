@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '5bd0af49a6e636b9a0f58017e97a23975bdd7b16'
+WIKI_REVIEWED_REVISION = '750aa94bed0e2db5dbd69ebd275ed99cd4c2639a'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -124,11 +124,12 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Chemistry.md': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
     'guides/Guide_to_Combat.md': ('543a1460875f5c8e14a000f2f7ba6ce1733aebcb9e529a4dcff4ee8517ab41bd', 'combat fight fighting intent aim shoot melee grenade cover stance arrest'),
-    'guides/Guide_to_Communications.md': ('4d530cdbca8b46c62cba0819107a3e87fad903589832c0631748811b6fb087c2', 'communications radio transmit'),
+    'guides/Guide_to_Criminal_Investigation.md': ('6c9052a02bcd49192271d1bbd1a5905e68e79e214ceaab9cf35453211d27ecbb', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
+    'guides/Guide_to_Communications.md': ('4c352cc76d510a76491cf8779b947fc5ce04ff906ab705746ef1673e965b1379', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
     'guides/Guide_to_Construction.md': ('dd453b79d9ea893f996c248e8912077d34a22728fdfc40d75ebb44bc8bbb1094', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('925de635f8aeb8832a7a029feb1f6f58f7c849c089407c569f3b6ec6efabd4ce', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
-    'guides/Guide_to_Decorative_Crafts.md': ('2d5fd36ef78c993e8d9fc775829c3b4737e5792b665f450a56562abe8593e62e', 'decorative craft crafts statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
-    'guides/Guide_to_Cooking.md': ('242d1e38f3adfd484fedf259621c3dfdc61b47d978f7a27809509752582b212f', 'cooking cook food meal ingredients'),
+    'guides/Guide_to_Decorative_Crafts.md': ('63d220cd32a1be15a59463ada5403c7f13c2abb15a790d144305eb1a2304c6d3', 'decorative craft crafts statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
+    'guides/Guide_to_Cooking.md': ('ed9acb2546ff14b5a6571e6c32d0faafe344b1efde09ec438cad479dc7bfdadd', 'cooking cook food meal ingredients field kitchen'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Farming.md': ('e76e024854ecf363b3e10adde764c901c1350de457d62f37a1513e61395aec32', 'farming farm plant crops soil water frost mulch cloche'),
@@ -142,7 +143,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Radiation.md': ('6b6295a3bb2bf0eb54d559e32a49eb18d512a50bec9366757df81b049e0e8d00', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('c5b92460b874621e2889ff2d1f4da25885f89060857e1133be2d5bb0c2748f39', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('31e2cc1f221e883c7498f1d5abfdc710a7beb24937ebdbbd42d2ce839af0d6ec', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
-    'guides/Guide_to_Hunting.md': ('06e543889fcdf7d461232dd7d47cf5d607ba65cfa3a65c34969299a24ab60c73', 'hunting hunt hunter prey predator predators chase flee bite bites wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
+    'guides/Guide_to_Hunting.md': ('51d11e2ea2d3c98d83a3043140efdde277096dc1fb0960531b37a70839fc965a', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
     'guides/Guide_to_Beekeeping.md': ('b977db7511ce86997466d4f929d03099d7f7f8e03c7336356534f5d6c5e7c8f6', 'bees bee beekeeping hive hives honey honeycomb beeswax wax candle swarm sting stings smoker extractor pollination mead sealing veil'),
     'guides/Guide_to_Mice.md': ('f458302a6b440e2d63417b553f75446470dcf256920a0f216f03ad5263fd3584', 'mice mouse nest nests rats pests vermin mousetrap poison bait fleas plague cats wildcat'),
     'guides/Guide_to_Religion.md': ('8f2cba3283be55c895860478ffd6969b9ee7ad70ec90ecde479cd0ef622e9943', 'religion worship clergy shrine'),
@@ -173,7 +174,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('a39a626895eb5566ef765f9ff4ca1b81acf920373acdec5a59e50ad8aecf630e', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Boats.md': ('1eac95c43a4406fa8901a3c527f4555c28917528fb4b226949366ffa57f511af', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
     'guides/Guide_to_Aircraft.md': ('8c4453ed159d82f8986e7f2afeb501fb93035e235d7a80aae45fb8f8816bae3c', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -190,12 +191,12 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('6a7d36262daa7da6c0f1d123961098633ef7a4bfd3a207fa1b59dbbdffa63b74', 'guides overview list of guides index'),
+    'guides_overview.md': ('cbbfb2614f13ca97b8615f83a8f3be9e0fa190ef70ebc5097dae240cc6c39bf3', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
-    'guides/Guide_to_Factions.md': ('e5d4df57a407800713e55883235c68045482adfed27c614a9378ff365f547773', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
+    'guides/Guide_to_Factions.md': ('17a744b43152ec840650f2346401f978f72cf45870783633bac1902c2319b06b', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
     'guides/Guide_to_Computers.md': ('c36f2b7a4a5917ae41f5abffdc6927e7ad2a34d89c9885c6bcbeaf92fee9c738', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),

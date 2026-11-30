@@ -4,6 +4,11 @@
 	var/meal_quality = 0
 	var/meal_has_meat = FALSE
 	var/tmp/meal_cooking = FALSE
+	var/ingredient_cap = 15 // most ingredients the pot takes
+
+// Portions one cooking of count ingredients makes; bigger kettles override it.
+/obj/structure/pot/proc/meal_batch(count)
+	return 3
 
 /obj/structure/pot/persistence_runtime_var(key)
 	return key == "meal_cooking" || ..()
@@ -24,7 +29,7 @@
 	var/list/vegetables = list()
 	var/volume = reagents.total_volume
 	var/nutrition = 0
-	if (!contents.len || contents.len > 15)
+	if (!contents.len || contents.len > ingredient_cap)
 		return 0
 	for (var/obj/item/I in contents)
 		if (!istype(I, /obj/item/weapon/reagent_containers/food/snacks))
@@ -91,12 +96,12 @@
 		F.reagents.trans_to_holder(reagents, F.reagents.total_volume)
 		qdel(F)
 	clean_boiled_reagents(reagents)
-	meal_portions = 3
+	meal_portions = meal_batch(ingredients.len)
 	state = STATE_STEWING
 	fullness = 0 // Cooking water is spent; no nutrition or hydration is created.
 	meal_cooking = FALSE
 	update_icon()
-	visible_message("[H] finishes preparing three portions of [meal_quality == 3 ? "seasoned hearty stew" : (meal_quality == 2 ? "hearty stew" : "vegetable potage")].")
+	visible_message("[H] finishes preparing [meal_portions] portions of [meal_quality == 3 ? "seasoned hearty stew" : (meal_quality == 2 ? "hearty stew" : "vegetable potage")].")
 	return TRUE
 
 /obj/structure/pot/proc/serve_meal(obj/item/I, mob/living/human/H)

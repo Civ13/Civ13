@@ -1443,6 +1443,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/storage/foodbox" = "cooperage",
 		"/obj/item/weapon/storage/ww2/shaving_kit" = "cooperage",
 		"/obj/structure/closet/crate/chest" = "cooperage",
+		"/obj/structure/closet/crate/sea_strongbox" = "wagons_ships",
+		"/obj/structure/sea_bounty_board" = "wagons_ships",
 		"/obj/structure/closet/crate/empty" = "cooperage",
 		"/obj/structure/cargo_hatch" = "cooperage",
 		"/obj/structure/closet/crate/empty/large" = "cooperage",
@@ -3395,6 +3397,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/mine_fan" = "steam_power",
 		"/obj/item/weapon/material/harpoon/iron" = "wagons_ships",
 		"/obj/item/weapon/harpoon_gun" = "field_artillery",
+		"/obj/structure/pot/field_kitchen" = "trench_warfare",
 		// --- era instruments (era_instruments.dm) ---
 		"/obj/item/shamisen/era/lyre" = "bronze_working",
 		"/obj/item/shamisen/era/lute" = "workshops",
