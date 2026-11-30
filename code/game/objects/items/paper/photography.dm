@@ -364,7 +364,7 @@ proc/generate_image(var/tx as num, var/ty as num, var/tz as num, var/range as nu
 			else
 				atoms.Add(A)
 	//Lines below actually render all collected data
-	atoms = sort_atoms_by_layer(atoms)
+	sort_atoms_by_layer(atoms, in_place = TRUE)
 	var/icon/cap = icon('icons/effects/96x96.dmi', "")
 	cap.Scale(range*32, range*32)
 	cap.Blend("#000", ICON_OVERLAY)

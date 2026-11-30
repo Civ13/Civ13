@@ -80,7 +80,7 @@
 				continue
 			movables += A
 		CHECK_TICK
-	for (var/atom/movable/A in sort_atoms_by_layer(movables))
+	for (var/atom/movable/A in sort_atoms_by_layer(movables, in_place = TRUE))
 		if (!QDELETED(A))
 			bug_report_draw(canvas, A, left, bottom, flats)
 		CHECK_TICK
