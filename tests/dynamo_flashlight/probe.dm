@@ -1,4 +1,4 @@
-// Native probe: the dynamo flashlight intensity cycle keeps its light in step (#6756).
+// Native probe for portable flashlight range and off-state behavior (#6756, #7965).
 // Run: python3 tests/ecology_spawning/run_linux.py . tests/dynamo_flashlight/probe.dm
 /world
 	hub = ""
@@ -38,6 +38,7 @@ var/df_runtime_error = FALSE
 		movementMachine = new
 		map = new /obj/map_metadata/df_probe
 		df_checks()
+		df_darknight_checks()
 	catch(var/exception/e)
 		df_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = df_failures, "runtime_error" = df_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -66,3 +67,17 @@ var/df_runtime_error = FALSE
 	lighting_update_lights -= F.light
 	F.secondary_attack_self(user)
 	df_check(F.light_range == 5 && F.light.needs_update, "cycling back to normal queues full range")
+
+/proc/df_darknight_checks()
+	var/mob/living/human/user = new(locate(5, 5, 1))
+	var/obj/item/flashlight/modern/darknight/red_light = new(user)
+	df_check(!red_light.on && !red_light.light_range && !red_light.light, "the issued Lights Out flashlight starts dark")
+	for (var/attempt = 1 to 2)
+		var/turned_on = red_light.attack_self(user)
+		df_check(turned_on && red_light.on && red_light.light_range == 2.5 && red_light.light?.light_range == 2.5, "activation [attempt] lights the Lights Out flashlight at range 2.5 ([red_light.light_range])")
+		df_check(red_light.light?.light_color == "#ad2005" && red_light.icon_state == "militarylight_on_red", "activation [attempt] keeps the red beam and lit sprite")
+		var/turned_off = red_light.attack_self(user)
+		df_check(turned_off && !red_light.on && !red_light.light_range && !red_light.light, "deactivation [attempt] removes the red light")
+	var/obj/item/flashlight/modern/ordinary_light = new(user)
+	var/ordinary_turned_on = ordinary_light.attack_self(user)
+	df_check(ordinary_turned_on && ordinary_light.light_range == 5 && ordinary_light.light?.light_range == 5, "the ordinary modern flashlight still lights at range 5")

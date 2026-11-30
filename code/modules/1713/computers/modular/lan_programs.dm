@@ -9,7 +9,7 @@
 // to everyone on the network, needs a Discord-verified account.
 
 /proc/computer_lan_programs()
-	return list("net", "mail", "chat", "board", "factory", "dir", "web", "market", "registry")
+	return list("net", "mail", "chat", "board", "factory", "dir", "web", "market", "registry", "smarthome")
 
 /proc/computer_lan_actions()
 	return list("net_rename", "net_service", "mail_send", "mail_open", "mail_delete", "mail_close", "chat_join", "chat_send",
@@ -63,14 +63,21 @@
 	return N ? N.hostname : ""
 
 /obj/structure/modular_computer/proc/lan()
-	if (!network_card() || !anchored || !isturf(loc))
+	var/obj/item/computer_module/network_card/card = network_card()
+	if (card && card.wireless)
+		var/obj/structure/radio = wireless_link()
+		return radio ? computer_lan_network_at(radio.loc) : null
+	if (!card || !anchored || !isturf(loc))
 		return null
 	return computer_lan_network(locate(/obj/structure/data_lan_cable) in loc)
 
 // Why this machine is off the network, or "".
 /obj/structure/modular_computer/proc/lan_fault()
-	if (!network_card())
+	var/obj/item/computer_module/network_card/card = network_card()
+	if (!card)
 		return "It has no network card."
+	if (card.wireless)
+		return wireless_fault()
 	if (!isturf(loc) || !(locate(/obj/structure/data_lan_cable) in loc))
 		return "It is not standing on data cable."
 	var/datum/data_network/N = lan()
@@ -86,7 +93,7 @@
 	if (lan_fault() != "")
 		return
 	var/datum/data_network/N = lan()
-	for (var/obj/structure/modular_computer/M in N.hosts)
+	for (var/obj/structure/modular_computer/M in N.members())
 		if (!QDELETED(M) && M.loc && M.operational())
 			. += M
 
@@ -97,7 +104,7 @@
 	if (!length(.))
 		return
 	var/datum/data_network/start = lan()
-	if (!start.routers.len)
+	if (!start.has_bridges())
 		return
 	var/me = hostname()
 	var/list/reach = computer_lan_reach(start, me)
@@ -105,7 +112,7 @@
 		if (N == start)
 			continue
 		var/list/path = reach[N]
-		for (var/obj/structure/modular_computer/M in N.hosts)
+		for (var/obj/structure/modular_computer/M in N.members())
 			if (QDELETED(M) || !M.loc || !M.operational())
 				continue
 			var/name = M.hostname()
@@ -119,7 +126,7 @@
 
 /obj/structure/modular_computer/proc/lan_address()
 	var/datum/data_network/N = lan()
-	return N ? N.hosts.Find(src) : 0
+	return N ? N.members().Find(src) : 0
 
 /obj/structure/modular_computer/proc/hosts_service(service)
 	return (service in hosted_services) && !istype(src, /obj/structure/modular_computer/terminal) && (service == COMPUTER_SERVICE_TERMINALS || drive())
@@ -191,13 +198,14 @@
 
 /obj/structure/modular_computer/proc/net_data()
 	var/datum/data_network/N = lan()
+	var/list/members = N.members()
 	var/list/hosts = list()
 	for (var/obj/structure/modular_computer/M in lan_peers())
 		var/list/services = list()
 		for (var/service in M.hosted_services)
 			if (M.hosts_service(service))
 				services += computer_service_name(service)
-		hosts += list(list("address" = N.hosts.Find(M), "hostname" = M.hostname(), "services" = services, "self" = M == src ? 1 : 0))
+		hosts += list(list("address" = members.Find(M), "hostname" = M.hostname(), "services" = services, "self" = M == src ? 1 : 0))
 	var/list/offered = list()
 	for (var/service in computer_all_services())
 		var/reason = ""
@@ -364,6 +372,8 @@
 	if (computer_muted(H))
 		return "You cannot send messages right now."
 	var/to_text = uppertext("[params["to"]]")
+	if (findtext(to_text, "/"))
+		return uplink_mail_send(to_text, params, H, key)
 	var/at = findtext(to_text, "@")
 	var/recipient = computer_clean_hostname(at ? copytext(to_text, 1, at) : to_text)
 	var/obj/structure/modular_computer/S = null
