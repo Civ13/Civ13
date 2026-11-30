@@ -194,6 +194,9 @@ Please contact me on #coderbus IRC. ~Carn x
 			overlays += I
 		if (species && species.has_floating_eyes)
 			overlays |= species.get_eyes(src)
+	else if (overlays_standing[FIRE_LAYER])
+		// Werewolf bodies skip clothing redraws but still show flames.
+		overlays += overlays_standing[FIRE_LAYER]
 
 	update_posture_transform()
 	if (riding && riding_mob)

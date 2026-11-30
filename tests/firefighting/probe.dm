@@ -58,6 +58,18 @@
 /mob/living/human/fire_resist_tester/visible_message(message, self_message, blind_message)
 	if (findtext(self_message, "You extinguish yourself."))
 		extinguish_messages++
+
+// Isolate damage and emotes while exercising the real flame compositor.
+/mob/living/human/fire_overlay_tester/New()
+	species = new /datum/species/human
+	status_flags &= ~CANWEAKEN
+
+/mob/living/human/fire_overlay_tester/apply_damage()
+	return
+
+/mob/living/human/fire_overlay_tester/emote()
+	return
+
 var/fire_failures = 0
 var/fire_runtime_error = FALSE
 /proc/fire_check(condition, label)
@@ -81,6 +93,7 @@ var/fire_runtime_error = FALSE
 		fire_soak_checks()
 		fire_mob_checks()
 		fire_personal_checks()
+		fire_overlay_checks()
 		fire_smother_checks()
 		fire_water_checks()
 		fire_blanket_checks()
@@ -248,6 +261,30 @@ var/fire_runtime_error = FALSE
 	P.resist()
 	fire_check(P.roll_animations == 3 && abs(P.fire_stacks - 2.8) < 0.01, "an unconscious character cannot Resist to roll")
 	qdel(P)
+
+/proc/fire_overlay_checks()
+	var/mob/living/human/fire_overlay_tester/H = new(locate(5, 2, 1))
+	H.adjust_fire_stacks(4)
+	H.IgniteMob()
+	fire_check(H.overlays.len == 1, "ignition attaches one human flame")
+	H.life_tick = 1
+	H.life_water_refresh()
+	H.handle_fire()
+	H.life_water_refresh()
+	fire_check(H.overlays.len == 1, "standing fire ticks leave one flame")
+	H.lying = TRUE
+	H.update_icons()
+	for (var/i = 1, i <= 4, i++)
+		H.life_tick++
+		H.handle_fire()
+		H.life_water_refresh()
+	fire_check(H.overlays.len == 1, "lying fire ticks leave one flame")
+	H.icon_update = FALSE
+	H.update_icons()
+	fire_check(H.overlays.len == 1, "custom body redraw keeps one flame")
+	H.ExtinguishMob()
+	fire_check(!H.overlays.len, "extinguishing removes the human flame")
+	qdel(H)
 
 /proc/fire_smother_checks()
 	var/mob/living/fire_tester/U = new(locate(5, 15, 1))
