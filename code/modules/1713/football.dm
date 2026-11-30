@@ -26,6 +26,7 @@
 		src.do_attack_animation(get_step(src,src.dir))
 		playsound(loc, 'sound/effects/football_kick.ogg', 100, 1)
 		visible_message("[src] passes \the [FB] to [NEAR].")
+		leisure_football(src, NEAR)
 		return
 //with ball, pressing Z (targeted at mouse position)
 /mob/living/human/proc/football_shoot(atom/A = null)

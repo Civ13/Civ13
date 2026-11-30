@@ -3612,6 +3612,12 @@ RECIPE: /material/steel/,roller bed,/obj/item/roller,5,120,0,1,medical,0,0,0,8,n
 RECIPE: /material/glass/,glass jar,/obj/item/glass_jar,2,50,0,1,none,0,0,0,8,null
 RECIPE: /material/glass/,small telescope,/obj/item/weapon/attachment/scope/adjustable/binoculars/small,3,120,0,1,none,0,46,0,8,null
 RECIPE: /material/wood/soft/,shamisen,/obj/item/shamisen,10,135,0,1,entertainment & other,50,0,0,8,null
+RECIPE: /material/wood/soft/,lyre,/obj/item/shamisen/era/lyre,6,120,0,1,entertainment & other,0,0,0,8,null
+RECIPE: /material/wood/soft/,lute,/obj/item/shamisen/era/lute,8,135,0,1,entertainment & other,0,0,0,8,null
+RECIPE: /material/wood/soft/,harp,/obj/item/shamisen/era/harp,10,150,0,1,entertainment & other,0,0,0,8,null
+RECIPE: /material/wood/soft/,guitar,/obj/item/shamisen/era/guitar,8,135,0,1,entertainment & other,0,0,0,8,null
+RECIPE: /material/wood/soft/,banjo,/obj/item/shamisen/era/banjo,8,135,0,1,entertainment & other,0,0,0,8,null
+RECIPE: /material/brass/,cornet,/obj/item/trombone/cornet,5,150,0,1,entertainment & other,0,0,0,8,null
 RECIPE: /material/wood/soft/,pencil,/obj/item/weapon/pen/pencil,1,40,0,1,paper & printing,19,0,0,8,null
 RECIPE: /material/gold/,fancy pen,/obj/item/weapon/pen/fancy,1,60,0,1,paper & printing,19,0,0,8,null
 RECIPE: /material/gold/,gold cable coil (10m),/obj/item/stack/cable_coil/gold,1,35,0,1,electrical,105,0,0,8,null
