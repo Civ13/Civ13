@@ -1016,6 +1016,11 @@ var/global/list/ship_draught_decks = list(
 		station_sheet_menu(H, station)
 		qdel(station)
 		return
+	var/datum/seabase_plan/seabase = seabase_plan()
+	if (seabase)
+		seabase_sheet_menu(H, seabase)
+		qdel(seabase)
+		return
 	var/datum/rocket_plan/rocket = rocket_plan()
 	if (rocket)
 		rocket_sheet_menu(H, rocket)
@@ -1065,6 +1070,7 @@ var/global/list/ship_draught_decks = list(
 		if (draught_age_available(H, ORBIT_MIN_AGE))
 			options.Insert(12, "Draw a space station on the sheet")
 			options.Insert(13, "Draw a rocket on the sheet")
+			options.Insert(14, "Draw an underwater base on the sheet")
 	var/client/harbor_connection = H.client
 	var/datum/harbor_admission = persistence_admission_identity
 	var/choice = WWinput(H, D ? D.summary_text() : "The sheet is blank. Hold a pen or pencil to draw a ship on it.", name, "Cancel", options)
@@ -1096,6 +1102,8 @@ var/global/list/ship_draught_decks = list(
 		open_station_designer(H)
 	else if (choice == "Draw a rocket on the sheet" && !draught_code && draught_age_available(H, ORBIT_MIN_AGE))
 		open_rocket_designer(H)
+	else if (choice == "Draw an underwater base on the sheet" && !draught_code && draught_age_available(H, ORBIT_MIN_AGE))
+		open_seabase_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL && D)
 		draught_export(H, D.name)
 	else if (choice == DRAUGHT_IMPORT_LABEL)

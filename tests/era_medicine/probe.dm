@@ -54,6 +54,7 @@ var/medicine_runtime_error = FALSE
 		medicine_record_checks()
 		medicine_open_fracture_checks()
 		medicine_sanitation_checks()
+		medicine_manifest_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -515,3 +516,40 @@ var/medicine_runtime_error = FALSE
 	qdel(P)
 	qdel(own)
 	qdel(other)
+
+// Phase 6e: a supply manifest lists a container's medical stock on paper.
+/proc/medicine_manifest_checks()
+	var/turf/T = locate(8, 18, 1)
+	var/mob/living/human/medicine_probe/doctor = new(T)
+	doctor.real_name = "Probe Doctor"
+	var/obj/item/weapon/storage/box/box = new(T)
+	var/obj/item/stack/medical/bruise_pack/pack = new(box)
+	pack.amount = 4
+	var/obj/item/weapon/reagent_containers/glass/bottle/bottle = new(box)
+	bottle.reagents.add_reagent("penicillin", 30)
+	var/obj/item/weapon/storage/box/inner = new(box)
+	var/obj/item/weapon/reagent_containers/glass/bottle/inner_bottle = new(inner)
+	inner_bottle.reagents.add_reagent("saline_glucose", 20)
+	var/obj/item/weapon/doctor_handbook/book = new(T)
+	var/obj/item/weapon/paper/sheet = new(T)
+	doctor.hand = 1
+	doctor.r_hand = sheet
+	doctor.a_intent = I_HELP
+	medicine_check(medical_manifest_click(book, doctor, box), "the handbook on a box with blank paper in hand writes a manifest")
+	medicine_check(findtext(sheet.info, "Medical supply manifest") && findtext(sheet.info, ": 4") && findtext(sheet.info, "30 units") && findtext(sheet.info, "20 units") && findtext(sheet.info, "Packed by Probe Doctor"), "the manifest lists dressings, doses and nested stock ([sheet.info])")
+	medicine_check(box.contents.Find(pack) && !(book in box.contents), "writing a manifest moves nothing in or out")
+	medicine_check(!medical_manifest_click(book, doctor, box), "a written sheet is not written over")
+	var/obj/item/weapon/paper/blank = new(T)
+	doctor.r_hand = blank
+	var/obj/structure/closet/crate/crate = new(T)
+	crate.opened = FALSE
+	medicine_check(medical_manifest_click(book, doctor, crate) && !length(blank.info), "a closed crate must be opened first")
+	crate.opened = TRUE
+	medicine_check(medical_manifest_click(book, doctor, crate) && findtext(blank.info, "No medical supplies"), "an empty crate's manifest says so")
+	doctor.r_hand = null
+	qdel(crate)
+	qdel(blank)
+	qdel(sheet)
+	qdel(book)
+	qdel(box)
+	qdel(doctor)

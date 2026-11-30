@@ -4,8 +4,8 @@
 	hub = ""
 	hub_password = ""
 	maxx = 30
-	maxy = 20
-	maxz = 1
+	maxy = 40
+	maxz = 2
 	turf = /turf
 	area = /area
 	visibility = 0
@@ -13,6 +13,8 @@
 	if (port == "none")
 		return ..()
 	return FALSE
+/obj/map_metadata/underwater_probe
+	sea_layer_surface_z = 2
 /obj/map_metadata/underwater_probe/New()
 	return
 var/underwater_failures = 0
@@ -208,6 +210,133 @@ var/underwater_runtime_error = FALSE
 
 var/obj/structure/habitat_core/B_water_probe
 
+// Step 4: the seabed works office, the marker buoy and founding from a plan.
+/proc/underwater_works_checks()
+	for (var/turf/T in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
+		T.ChangeTurf(/turf/floor/beach/water/deep/saltwater, FALSE, FALSE)
+	var/turf/dock = locate(6, 30, 2)
+	dock = dock.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	underwater_check(sea_layer_z() == 1, "the fixture's sea layer lies under its surface")
+	var/obj/structure/buoy/marker/B = new(locate(14, 30, 2))
+	var/obj/structure/buoy/marker/dry = new(dock)
+	underwater_check(B.over_seabed() && !dry.over_seabed(), "a marker buoy marks seabed only floating on open sea")
+	qdel(dry)
+	var/obj/structure/seabed_works/W = new(dock)
+	underwater_check(W in seabed_works_offices(), "the office joins the lazy office registry")
+	underwater_check(W.buoy() == B && !length(W.requirements()) && W.progress_text() == "no plan yet", "the office finds the buoy in reach and needs a plan first")
+	var/datum/seabase_plan/D = seabase_plan_examples()[2]
+	W.party = "probe party"
+	W.plan_code = D.to_code()
+	var/list/needs = W.requirements()
+	var/list/costs = D.costs()
+	underwater_check(needs["steel"] && needs["steel"][2] == costs["steel"] && length(W.remaining()) == length(needs), "the plan sets what the office needs")
+	for (var/kind in needs)
+		W.delivered[kind] = needs[kind][2]
+	underwater_check(!length(W.remaining()), "once everything is handed over nothing remains")
+
+	var/datum/seabase_plan/shelf_only = seabase_plan_from_code(D.to_code())
+	shelf_only.set_rating(SEA_ZONE_SHELF)
+	underwater_check(findtext(seabase_site_refusal(shelf_only, locate(14, 30, 1)), "deeper than her hull"), "a hull built for the shelf is refused over open water")
+	underwater_check(findtext(seabase_site_refusal(D, locate(26, 30, 1)), "deeper"), "a base that would reach into deeper water than its rating is refused")
+	underwater_check(findtext(seabase_site_refusal(D, locate(14, 38, 1)), "edge") || findtext(seabase_site_refusal(D, locate(14, 38, 1)), "fit"), "a base that would run off the seabed is refused")
+	qdel(shelf_only)
+
+	var/mob/living/human/underwater_probe_crew/boss = new(locate(7, 30, 2))
+	var/obj/structure/habitat_core/C = W.found(boss)
+	underwater_check(istype(C) && W.founded && C.x == 14 && C.z == 1, "the office founds the base under the buoy, command module in the middle")
+	var/count = 0
+	var/rated = TRUE
+	var/pool = FALSE
+	var/lock = FALSE
+	for (var/obj/structure/habitat_core/M in habitat_cores)
+		if (M.z != 1 || M.y < 21)
+			continue
+		count++
+		if (M.hull_rating != D.hull_rating || !M.submerged())
+			rated = FALSE
+		if (istype(M, /obj/structure/habitat_core/moon_pool))
+			pool = TRUE
+		if (istype(M, /obj/structure/habitat_core/airlock))
+			lock = TRUE
+	underwater_check(count == D.module_count() && rated && pool && lock, "every module of the plan is built on the seabed to the plan's hull rating")
+	var/list/kit = list()
+	for (var/turf/T in C.interior())
+		for (var/obj/O in T)
+			kit |= O.type
+	underwater_check((/obj/structure/life_support/heater in kit) && (/obj/structure/life_support/scrubber in kit) && (/obj/structure/life_support/electrolyser in kit) && (/obj/structure/life_support/bilge_pump in kit) && (/obj/structure/civ_generator/fuel_cell in kit) && (/obj/structure/closet/crate in kit), "the command module comes with life support, a bilge pump, a fuel cell and a crate")
+	var/obj/structure/life_support/heater/H = locate() in locate(C.x - 1, C.y + 1, 1)
+	var/obj/structure/life_support/bilge_pump/P = locate() in locate(C.x, C.y - 1, 1)
+	underwater_check(H && H.powersource && P && P.powersource, "the command module's machines are cabled")
+	underwater_check(C.breaches() == 0 && C.water == 0 && C.air().breathable(), "the new base is sealed, dry and breathable")
+	underwater_check(B.line_foot() && sea_layer_cell(B.line_foot()), "the buoy's line comes down onto open seabed beside the base")
+	underwater_check(!W.buoy() || W.founded, "a founded office stays founded")
+	boss.loc = null
+
+	build_research_tree()
+	underwater_check(get_recipe_node_req("/obj/structure/seabed_works") == "sealed_habitats" && get_recipe_node_req("/obj/structure/buoy/marker") == "sealed_habitats", "the office and the marker buoy are gated on Sealed Habitats")
+
+// Step 3: base plan sheets, codes, checks and costs.
+/proc/underwater_plan_has(datum/seabase_plan/D, text)
+	for (var/line in D.problems())
+		if (findtext(line, text))
+			return TRUE
+	return FALSE
+
+/proc/underwater_plan_checks()
+	build_research_tree()
+	var/list/examples = seabase_plan_examples()
+	var/all_clear = examples.len == 3
+	for (var/datum/seabase_plan/E in examples)
+		if (length(E.problems()))
+			all_clear = FALSE
+			world.log << "example [E.name]: [jointext(E.problems(), " | ")]"
+	underwater_check(all_clear, "every ready-made base plan can be built as drawn")
+	var/datum/seabase_plan/shelf = examples[1]
+	var/datum/seabase_plan/deep = examples[3]
+	var/code = deep.to_code()
+	var/datum/seabase_plan/back = seabase_plan_from_code(code)
+	underwater_check(findtext(code, "C13SEABASE/1/deep_research_base/3/") == 1 && back && back.to_code() == code && back.hull_rating == SEA_ZONE_DEEP, "a plan travels as a C13SEABASE code with its hull rating and reads back the same")
+	underwater_check(!seabase_plan_from_code("C13SEABASE/1/x/0/4,4,C") && !seabase_plan_from_code("C13SEABASE/1/x/5/4,4,C") && !seabase_plan_from_code("C13SEABASE/1/x/1/4,4,Z") && !seabase_plan_from_code("C13SEABASE/1/x/1/9,4,C") && !seabase_plan_from_code("C13SEABASE/1/x/1/4,4,C;4,4,Q") && !seabase_plan_from_code("C13STATION/1/x/4,4,C"), "bad ratings, unknown pieces, slots off the grid, doubled slots and other kinds are refused")
+	var/list/many = list()
+	for (var/i in 1 to 13)
+		many += "[((i - 1) % 7) + 1],[round((i - 1) / 7) + 1],Q"
+	underwater_check(!seabase_plan_from_code("C13SEABASE/1/x/1/[jointext(many, ";")]"), "a code with more than 12 modules is refused")
+	var/datum/seabase_plan/D = seabase_plan_from_code("C13SEABASE/1/x/1/4,4,Q")
+	underwater_check(D && underwater_plan_has(D, "no command module") && underwater_plan_has(D, "no way in"), "a plan needs a command module and a way in")
+	D.set_piece(4, 4, "C")
+	D.set_piece(5, 4, "C")
+	underwater_check(underwater_plan_has(D, "2 command modules"), "a base has one command module")
+	D.set_piece(5, 4, "M")
+	D.set_piece(7, 7, "Q")
+	underwater_check(underwater_plan_has(D, "does not dock"), "a module standing apart does not dock")
+	D.set_piece(7, 7, null)
+	D.set_piece(4, 5, "A")
+	D.set_piece(3, 5, "Q")
+	underwater_check(underwater_plan_has(D, "airlock must dock to exactly one module"), "an airlock docked on two sides has no outer hatch to the sea")
+	D.set_piece(3, 5, null)
+	underwater_check(!length(D.problems()), "with those fixed the plan is ready")
+	var/datum/design_report/R = D.check_design()
+	underwater_check(R.count(DESIGN_WARNING) == 1 && findtext(jointext(R.texts(DESIGN_WARNING), ""), "no quarters"), "a base without quarters is warned it has no bunk")
+	qdel(R)
+	var/steel = D.costs()["steel"]
+	D.set_rating(SEA_ZONE_DEEP)
+	underwater_check(D.costs()["steel"] == steel + 3 * 2 * 20 && !D.set_rating(0) && !D.set_rating(SEA_ZONE_ABYSS + 1) && D.hull_rating == SEA_ZONE_DEEP, "a deeper hull costs 20 steel per module per zone and ratings stay on the scale")
+	var/list/N = shelf.nodes()
+	underwater_check(("life_support" in N) && ("sealed_habitats" in N), "a base needs Sealed Habitats and Life Support")
+	var/list/book = design_part_help_for("seabase_plan")
+	var/described = TRUE
+	for (var/key in seabase_plan_pieces())
+		if (!book[key])
+			described = FALSE
+	underwater_check(described, "every module a plan can hold is described")
+	var/list/K = draught_kinds["SEABASE"]
+	underwater_check(K && K["read"] == /proc/seabase_plan_from_code && design_code_kind_name("SEABASE") == "an underwater base plan", "the ship's draught carries base plans and names their codes")
+	var/obj/item/ship_draught/sheet = new(locate(1, 1, 1))
+	sheet.take_seabase(shelf)
+	var/datum/seabase_plan/on_sheet = sheet.seabase_plan()
+	underwater_check(sheet.seabase_plan_kind() && on_sheet && on_sheet.to_code() == shelf.to_code() && findtext(sheet.name, "shelf habitat"), "a plan drawn on a sheet reads back from it")
+	qdel(sheet)
+
 /world/New()
 	OpenPort("none")
 	try
@@ -226,6 +355,8 @@ var/obj/structure/habitat_core/B_water_probe
 		underwater_airlock_checks()
 		B_water_probe = locate(/obj/structure/habitat_core) in locate(15, 17, 1)
 		underwater_space_checks()
+		underwater_plan_checks()
+		underwater_works_checks()
 	catch(var/exception/e)
 		underwater_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = underwater_failures, "runtime_error" = underwater_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

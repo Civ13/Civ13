@@ -565,6 +565,8 @@
 
 //This proc is called when you want to place an item into the storage item.
 /obj/item/weapon/storage/attackby(obj/item/W as obj, mob/user as mob)
+	if (medical_manifest_click(W, user, src)) // supply_manifests.dm
+		return TRUE
 	..()
 
 	if (!can_be_inserted(W, TRUE))

@@ -396,6 +396,18 @@ class Phase3c(unittest.TestCase):
         self.assertIn("open_fracture_setting", [p[0] for p in ail["remedies"]])
 
 
+class Phase6e(unittest.TestCase):
+    def test_supply_manifests(self):
+        dm = read("code/modules/medicine/supply_manifests.dm")
+        click = block(dm, "/proc/medical_manifest_click(")
+        self.assertIn("P.type != /obj/item/weapon/paper || length(P.info)", click)
+        self.assertIn("if (!C.opened)", click)
+        storage = block(read("code/game/objects/items/weapons/storage/storage.dm"), "/obj/item/weapon/storage/attackby(")
+        self.assertLess(storage.index("medical_manifest_click(W, user, src)"), storage.index("can_be_inserted(W, TRUE)"))
+        closet = block(read("code/game/objects/structures/crates_lockers/closets.dm"), "/obj/structure/closet/attackby(")
+        self.assertLess(closet.index("lock_attackby(src, W, user)"), closet.index("medical_manifest_click(W, user, src)"))
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")
