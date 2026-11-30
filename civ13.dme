@@ -2258,6 +2258,7 @@
 #include "code\modules\space\seabed_works.dm"
 #include "code\modules\space\seabase_designer.dm"
 #include "code\modules\space\subsea_cable.dm"
+#include "code\modules\space\subsea_interconnector.dm"
 #include "code\modules\space\water_scarcity.dm"
 #include "code\modules\storage_window\closet_storage.dm"
 #include "code\modules\storage_window\false_bottom.dm"
