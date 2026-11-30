@@ -61,6 +61,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 ## [Mining & Metalwork](topics/Mining_and_Metalwork.md)
 
 - [Resource Extraction](guides/Guide_to_Resource_Extraction.md)
+- [Mines](guides/Guide_to_Mines.md)
 - [Flint](guides/Guide_to_Flint.md)
 - [Obsidian](guides/Guide_to_Obsidian.md)
 - [Metallurgy](guides/Guide_to_Metallurgy.md)

@@ -4,6 +4,7 @@ From the first flint to plated steel. The guides run in the order you meet them:
 
 <!-- nav-list:Mining & Metalwork -->
 - **[Resource Extraction](../guides/Guide_to_Resource_Extraction.md)**: Gathering, mining, digging down, blasting and drilling for oil.
+- **[Mines](../guides/Guide_to_Mines.md)**: Digging a mine head, working a mine and emptying its entrance store.
 - **[Flint](../guides/Guide_to_Flint.md)**: Finding flint and knapping it into the first tools.
 - **[Obsidian](../guides/Guide_to_Obsidian.md)**: Volcanic glass: keener than flint, quicker to chip.
 - **[Metallurgy](../guides/Guide_to_Metallurgy.md)**: Molds, furnaces, ores, metals and anvils.

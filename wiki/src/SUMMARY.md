@@ -51,6 +51,7 @@
     - [Painting](guides/Guide_to_Painting.md)
 - [Mining & Metalwork](topics/Mining_and_Metalwork.md)
     - [Resource Extraction](guides/Guide_to_Resource_Extraction.md)
+    - [Mines](guides/Guide_to_Mines.md)
     - [Flint](guides/Guide_to_Flint.md)
     - [Obsidian](guides/Guide_to_Obsidian.md)
     - [Metallurgy](guides/Guide_to_Metallurgy.md)
