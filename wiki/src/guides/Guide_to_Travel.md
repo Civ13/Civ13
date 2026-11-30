@@ -19,9 +19,9 @@ Every land of Earth, and Gaia in its Atlantic, has a page in [Regions of the Wor
 
 | Land | What it is | How to get there |
 | --- | --- | --- |
-| [Gaia](../maps/Gaia.md) | The mainland. New characters start here. A land of several continents in the Atlantic, with a seabed for submarines and the fastest-growing crops. | You start here. Sail there (see [Sailing between the continents](Guide_to_Boats.md#sailing-between-the-continents)), fly there (see [Flying to another continent](Guide_to_Aircraft.md#flying-to-another-continent)), or take a trail. |
+| [Gaia](../maps/Gaia.md) | The mainland. New characters start here. A land of several continents in the Atlantic, with a seabed for submarines and the fastest-growing crops. | You start here. Sail there (see [Sailing between the continents](Guide_to_Boats.md#sailing-between-the-continents)) or fly there (see [Flying to another continent](Guide_to_Aircraft.md#flying-to-another-continent)). |
 | [North America](../maps/The_Americas.md) and [South America](../maps/The_Americas.md) | Two continents joined at the isthmus, each with hills, flooding rivers and every climate from ice to jungle. | By ship or plane, then on foot between the two (see [Walking between North and South America](../maps/The_Americas.md#walking-between-north-and-south-america)). |
-| [Europe](../regions/Europe.md), [Africa](../regions/Africa.md), [Asia](../regions/Asia.md) and [Oceania](../regions/Oceania.md) | Lands drawn after the real continents, each rich in its own ores. | On foot where the land carries on (see [Walking to a neighbouring land](#walking-to-a-neighbouring-land)), by ship, by plane or by trail (see [Marking out a new trail](#marking-out-a-new-trail)). |
+| [Europe](../regions/Europe.md), [Africa](../regions/Africa.md), [Asia](../regions/Asia.md) and [Oceania](../regions/Oceania.md) | Lands drawn after the real continents, each rich in its own ores. | On foot where the land carries on (see [Walking to a neighbouring land](#walking-to-a-neighbouring-land)), by ship or by plane. |
 | [Greenland](../regions/Greenland.md) and [Antarctica](../regions/Antarctica.md) | Islands of ice at the ends of the Earth. | By ship or plane only. |
 | New lands across the sea | Lands found by a ship's crew, which they can settle, claim or abandon. | A sea voyage (see [Voyages to new lands](Guide_to_Boats.md#voyages-to-new-lands)). |
 | Rail yard | Each party's own train berth. | Your party's train (see [Party trains](#party-trains)). |
@@ -87,16 +87,6 @@ A few things stay behind:
 - An unusually heavy load. You can take at most 40 worn or held things, and if all of it together is too much to send, the trail says so.
 
 If something cannot travel, the trail lists what to leave behind first.
-
-## Marking out a new trail
-
-Anyone can build a **trail marker** from **10 wood** (construction section). Trails leave the land at its edge, so the marker must be built **outdoors, on the ground, within 10 tiles of the edge of the map**. Anywhere else, including indoors, in caves or on upper floors, the build is refused before any wood is used. A new marker is closed.
-
-1. Use it and choose the land the trail should lead to.
-2. The staff are asked to approve it. They may approve it, change where it leads, or reject it.
-3. Once approved, the marker opens and works like any other trail, both for leaving and for arriving travellers.
-
-Only the player who marked out a trail can change an unanswered request. You can have at most three trails waiting at once, and must wait about ten minutes between requests. Trail markers only join lands on the same world: they never lead to the rail yard, orbit, the Moon or Mars.
 
 ## Factions and colonies
 

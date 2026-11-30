@@ -2,7 +2,7 @@
 
 The Moon is its own land in the region group: a grey, airless world under a black sky. From 1969 any party can map it with survey probes, fly a crew there in a lander, and settle in sealed habitats. Mars works the same way and opens in 2026.
 
-Nothing walks there. A trail marker only joins lands on the same world, so no trail on Earth leads to the Moon or Mars, and trails on the Moon only join other Moon lands. The only way up is a rocket from a launch pad.
+Nothing walks, sails or flies there from Earth. The only way up is a rocket from a launch pad.
 
 ## When it opens
 
