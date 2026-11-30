@@ -467,6 +467,8 @@ button.rs-row-main { cursor: pointer; }
 .setup-chart-random, .setup-chart-verify { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
 .setup-chart-glyph { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
 .setup-chart-up, .setup-chart-down { margin: 2px 0; font-size: 12.5px; } .setup-chart-up { color: var(--civ-good); } .setup-chart-down { color: var(--civ-bad-text); }
+.setup-martial-closed { border-style: dashed; } .setup-martial-closed strong, .setup-martial-closed .setup-trait-desc { color: var(--civ-faint); }
+.setup-martial-era { margin: 2px 0; font-size: 12.5px; color: var(--civ-warn); }
 
 // Haircut: the figure on the left, style tiles on the right, one action bar.
 .cut { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 80px); min-height: 440px; }

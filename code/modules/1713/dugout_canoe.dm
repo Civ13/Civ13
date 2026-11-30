@@ -127,6 +127,10 @@
 		to_chat(driver, SPAN_WARNING("The booms and float are loose on \the [src]. Lash them with rope first."))
 		return FALSE
 	var/turf/DT = get_step(src, driver.dir)
+	// Against the edge of a narrows she paddles on across (naval/strait_boats.dm).
+	// A plain raft never gets that far out: the open sea turns her back.
+	if (!DT && strait_edge_reached())
+		return FALSE
 	if (istype(DT, /turf/floor/beach/water))
 		var/turf/floor/beach/water/W = DT
 		if (!can_travel_open_sea() && W.salty && istype(W, /turf/floor/beach/water/deep))

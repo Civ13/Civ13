@@ -202,6 +202,14 @@ const setup: CharacterSetupData = {
       { id: 'owl', name: 'The Owl', season: 'Early winter', calling: 'Scholar, researcher and teacher', strengths: 'Philosophy +10, Medical +5, Crafting +5', weaknesses: 'Strength -10, Stamina -5, Swords -5' },
     ],
   },
+  martial: {
+    choice: 'wrestling', era: 'Stone Age',
+    schools: [
+      { id: 'wrestling', name: 'Wrestling', era: 'Stone Age', open: 1, style: 'Grappling', desc: 'Holds, throws and pins that bring an opponent to the ground and keep them there.' },
+      { id: 'boxing', name: 'Boxing', era: 'Stone Age', open: 1, style: 'Striking', desc: 'Fast, guarded punches and steady footwork.' },
+      { id: 'wing_chun', name: 'Wing Chun', era: 'Early Modern Age', open: 0, style: 'Striking and grappling', desc: 'Close-range chained strikes and trapping hands.' },
+    ],
+  },
   settings: {
     ui_style: 'ConsoleStyle', ui_styles: ['ConsoleStyle', '1713Style', 'NewStyle'], cursor: 'Default', cursors: ['Default', 'Red Crosshair', 'Green Crosshair', 'White Crosshair'],
     client_fps: 60, fps_choices: [30, 60, 100, 120, 144], tutorial: 'in progress (3 of 9 steps done)',
@@ -211,6 +219,7 @@ const setup: CharacterSetupData = {
 add('character-setup', 'character_setup.tmpl', setup, 'Character Setup');
 add('character-setup-traits', 'character_setup.tmpl', { ...setup, tab: 'traits' }, 'Character Setup');
 add('character-setup-chart', 'character_setup.tmpl', { ...setup, tab: 'chart' }, 'Character Setup');
+add('character-setup-martial', 'character_setup.tmpl', { ...setup, tab: 'martial' }, 'Character Setup');
 add('character-setup-settings', 'character_setup.tmpl', { ...setup, tab: 'settings' }, 'Character Setup');
 // Haircut: a long-haired, bearded character choosing among shorter styles.
 const cuts = (names: string[], lengths: number[], first: number) => names.map((name, i) => ({ name, length: lengths[i], row: first + i, tint: 1 }));

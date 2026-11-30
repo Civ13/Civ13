@@ -38,6 +38,10 @@ coasts; a world outside the earth group (a test fixture) can still set
   `kind` is `walk` (dry ground on both ends), `sail` (open water, ocean regions)
   or `both` (a land edge that is partly shore: walked where it is dry, sailed
   where it is water; it is in both `world_links` and `world_sea_links`).
+  `small_boats: true` on a `sail` or `both` link makes it a narrows that small
+  boats paddle over too (the Bering Strait); those links are written into
+  `world_small_boat_links()`, a proc rather than a global because the world's
+  global initialiser is full (`code/modules/naval/strait_boats.dm`).
 
 `load()` refuses a link whose ends do not face each other, a stretch outside 0 to
 1, overlapping stretches on one edge, and a region not listed under `lands`.

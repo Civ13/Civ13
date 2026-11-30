@@ -59,7 +59,7 @@ export type PeopleFamily = { name?: string; language?: string; land?: string; li
 export type SetupTrait = { name?: string; cost?: number; desc?: string; note?: string; block?: string; taken?: Flag; conflicts?: string[] };
 export type SetupColor = { name?: string; hex?: string };
 export type CharacterSetupData = {
-  // tab: the tab a newly opened window starts on (character, traits or settings).
+  // tab: the tab a newly opened window starts on (character, traits, chart, martial or settings).
   tab?: string; locked?: Flag; notice?: string | null;
   character?: {
     name?: string; name_max?: number; random_name?: Flag; random_body?: Flag; summary?: string; gender?: string;
@@ -76,6 +76,12 @@ export type CharacterSetupData = {
   chart?: {
     choice?: string; verified?: Flag; current?: string;
     signs?: { id?: string; name?: string; season?: string; calling?: string; strengths?: string; weaknesses?: string; image?: string }[];
+  };
+  // martial: the school a new character is born following. choice is "none" or a school id;
+  // current and current_text describe the living character's own school.
+  martial?: {
+    choice?: string; era?: string; current?: string; current_text?: string;
+    schools?: { id?: string; name?: string; era?: string; open?: Flag; style?: string; desc?: string }[];
   };
   settings?: {
     ui_style?: string; ui_styles?: string[]; cursor?: string; cursors?: string[]; client_fps?: number; fps_choices?: number[]; tutorial?: string;
