@@ -58,7 +58,14 @@
 	submarine_check(!sub_draught_from_code(copytext(code, 1, findtext(code, ";", -12))), "a code missing a section is refused")
 	submarine_check(!sub_draught_from_code("C13SHIP/1/ship/"), "a ship code is not a submarine")
 	submarine_check(design_code_kind_name("SUB") == "a submarine sheet", "submarine codes are named in refusals")
-	submarine_check(draught_code_max() == max(DESIGN_CODE_SHIP_MAX, DESIGN_CODE_SUB_MAX), "the sheet accepts the longest code of any kind")
+	var/longest_kind = 0
+	var/code_max_covers = TRUE
+	for (var/kind in draught_kinds)
+		var/kind_max = draught_kinds[kind]["max"]
+		longest_kind = max(longest_kind, kind_max)
+		if (draught_code_max() < kind_max)
+			code_max_covers = FALSE
+	submarine_check(code_max_covers && draught_code_max() == longest_kind && draught_code_max() >= max(DESIGN_CODE_SHIP_MAX, DESIGN_CODE_SUB_MAX), "the sheet accepts the longest code of any kind")
 	var/datum/sub_draught/read = call(draught_kinds["SUB"]["read"])(code)
 	submarine_check(read && read.length == 7, "the kinds table reads a submarine code")
 
