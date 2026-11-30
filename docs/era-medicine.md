@@ -173,9 +173,14 @@ clean (soap or a spirits rinse). Once set, or once the wound closes, it
 mends at the usual pace. The handbook names an open fracture and gives its
 first aid.
 
-Still to build:
-
-- Infirmary role: sanitation (washed bedding, cleaned floors).
+Phase 3d (sanitation, `sickroom_care.dm`): once the patient's society knows
+Sanitation, a clean sickroom gives its course of care at 0.15 a tick instead
+of 0.1 (a full course in about 20 minutes instead of 30). Clean means a sheet
+on the patient's bed that is not bloodied or soiled, and no blood, vomit,
+mucus, urine, dirt or dung within two tiles. A patient bleeding from an open,
+unbandaged wound bloodies the sheet on their bed; wash it at a sink or in a
+washing machine. The doctor's handbook says whether the sickroom is clean
+and, if not, what to clean.
 
 ## Phase 4 - 1873 and 1903: clean operating rooms and the lab
 
