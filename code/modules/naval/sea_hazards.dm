@@ -153,6 +153,16 @@
 		return ..()
 	sea_flotsam_haul(src, H)
 
+// What the wreckage gives up at T when it is hauled in.
+/obj/structure/flotsam/proc/haul_out(turf/T)
+	var/list/got = sea_flotsam_contents()
+	for (var/path in got)
+		if (ispath(path, /obj/item/stack))
+			new path(T, got[path])
+		else
+			for (var/i = 1 to got[path])
+				new path(T)
+
 // What floats up: a list of item paths and amounts.
 /proc/sea_flotsam_contents()
 	. = list()
@@ -173,14 +183,7 @@
 		if (!QDELETED(F))
 			F.hauling = FALSE
 		return FALSE
-	var/turf/T = get_turf(H)
-	var/list/got = sea_flotsam_contents()
-	for (var/path in got)
-		if (ispath(path, /obj/item/stack))
-			new path(T, got[path])
-		else
-			for (var/i = 1 to got[path])
-				new path(T)
+	F.haul_out(get_turf(H))
 	to_chat(H, SPAN_NOTICE("You haul the wreckage in and pick out what is still good."))
 	qdel(F)
 	return TRUE

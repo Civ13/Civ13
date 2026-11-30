@@ -907,6 +907,12 @@ Any hull you built can be holed, whatever her size and whether she is wood or st
 - **Trapped air:** a sealed steel compartment, with intact watertight walls, closed watertight doors and a solid deck overhead, keeps a limited supply of air shared by everyone inside. It does not refill. Opening it to the sea or letting it flood loses the air. Ordinary roofs, hatches and ladder openings do not seal.
 - **Heavy seas:** a storm can roll an unstable ship. Anyone standing loose on her open main deck can slide across it and be thrown over the lee rail into the water. Something solid in the way stops the slide, and people below deck, in a closed cabin or buckled into a seat stay aboard.
 
+### Cargo, wrecks and strongboxes
+
+- **Floating cargo.** When a ship founders on open sea with a seabed below, part of her loose cargo breaks free: about a quarter of the crates, barrels and loose goods on her deck and in her hold, up to six pieces, each afloat in floating wreckage near where she went down. Her crew is told when it happens. Stand beside a piece, on a deck or swimming, and click it to haul it in and get what it holds. It does not drift. Left unhauled for half an hour while nobody is watching, it sinks, and what it held goes down to the seabed below.
+- **The wreck.** Everything else stays aboard her and goes down with her. Dive the wreck to recover it, or raise her as described above.
+- **Ship's strongbox** (8 iron, furniture, Wagons & Ships research): an iron-bound chest that stands bolted down where you build it, so it never breaks loose when she founders. Fit a lock to it as to any chest. Picking, cutting or forcing that lock takes four times as long as on an ordinary chest. To move it, open it and unbolt it with a wrench; a shut strongbox cannot be unbolted. A wrench bolts it down again.
+
 ### Diving a hull you built
 
 On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea. The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
@@ -1235,6 +1241,14 @@ Bring your ship alongside another so that **3 tiles of open water or less** lie 
 - **Grapnels:** craft a **grapnel** (3 iron, vehicle parts, Iron Smithing). Standing on your ship's deck, click another ship within **5 tiles** with it in hand to throw it. It catches about three times in five; a miss is hauled back to try again. A grapnel that catches throws your lines on her as the helm does, even while the helm's lines are still being coiled, or adds to the lines already holding the two ships. Either crew can throw more grapnels onto the lines to make them slower to cut. The hooks come back to the deck of the ship that threw the lines when they part.
 
 A ship takes one set of lines at a time. Grappling is an order like setting a speed, so on a registered ship it answers only to her crew, but anyone can cut a line they can reach. The lines do not last through a server restart.
+
+### Colours, striking and prizes
+
+These work at the tiller of a hull you built.
+
+- **Colours.** Choose **Hoist colours** to fly your own faction's colours, a plain ensign or the black flag at her masthead, or haul her flag down. Any crew may fly any of them, so a ship's colours may not tell the truth. Other ships see them in their **Hail a ship** list, and a lookout in the bow calls out each ship in sight and her colours, and calls again when they change. A ship running dark shows neither her name nor her colours. Her colours stay with her through a restart.
+- **Striking her colours.** Her crew choose **Strike her colours** to yield. She stops and will not sail, her guns will not fire, and her crew cannot cut or cast off grappling lines. Her crew and every ship in sight hear it. Once no lines hold her, her crew can **Hoist her colours again**.
+- **Taking a prize.** Aboard a registered ship that is not yours, choose **Take her as a prize** at her tiller (forcing it first, as usual). If she has struck, it takes a few moments. If she has not, none of her crew may be standing free aboard, awake and not in cuffs, and you must hold her tiller for two minutes. Her papers are then made out to your faction, or to you alone, with you as captain, and her old crew list is cleared. A ship can only be taken while one of her owners is in the world.
 
 ## Mines, torpedoes and degaussing
 

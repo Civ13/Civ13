@@ -456,3 +456,51 @@ Code: `code/modules/naval/floating_homes.dm` (life-at-sea phase 5).
   wiring that runs onto a hull's deck parts if she sails.
 
 Probe: `floating_home_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Plunder and wrecks
+
+Code: `code/modules/naval/plunder.dm` (pirate-age sailing, phase 1).
+
+- **Floating cargo.** When `sink()` takes a hull's buoyancy on the sea-layer
+  surface level, `release_cargo()` frees part of her loose cargo (unanchored
+  crates, large crates, barrels and items on her deck and in her hold): a
+  quarter of it, at least one piece and at most six. Each piece floats in a
+  `/obj/structure/flotsam/cargo` on open sea within four tiles. It is saved,
+  and anyone beside it hauls it in for what it holds. Left unhauled and
+  unwatched for 30 minutes it sinks: its contents go to the seabed straight
+  below (`subsea_seabed_under`), or are lost where there is none.
+- **The wreck.** Everything else stays aboard and goes down with her
+  (`step_hull_depth()`), to be dived.
+- **Ship's strongbox** (8 iron, furniture): a chest that stands bolted down. A
+  wrench bolts it, and unbolts it only while it is open. It takes a fitted lock,
+  and picking, cutting or forcing that lock takes four times as long
+  (`lock_hardness`, read by `lock_time_factor()` in `fitted_locks.dm`). It is
+  anchored, so it never breaks loose as flotsam.
+
+Probe: `plunder_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Prizes and colours
+
+Code: `code/modules/naval/prizes.dm` (pirate-age sailing, phase 2).
+
+- **Colours.** At the tiller her crew choose **Hoist colours**: their own
+  party's colours, a plain ensign, the black flag, or none. Any crew may fly
+  any of them. `craft.colours` is saved in the tiller's `hull_state`. Other
+  ships read them in the hail list (`hail_candidates`), the tiller status
+  shows them, and her lookout calls each ship in sight and her colours once,
+  and again when they change (`step_colours()`, after `step_watch()`).
+  Running dark hides them with her name.
+- **Striking the colours.** Her crew choose **Strike her colours**: she stops
+  and refuses every sailing order, her guns do not fire
+  (`craft_guns_refusal()` in the cannon's `discharge()`), and her crew cannot
+  cut or cast off grappling lines (`struck_grapple_refusal()`). Her crew and
+  every ship in sight hear it. **Hoist her colours again** works once no lines
+  hold her. `struck` is not saved.
+- **Prizes.** A stranger at the tiller of a registered ship chooses **Take
+  her as a prize** (after forcing the tiller as usual). She must have struck
+  (10 seconds), or none of her crew may stand free aboard (awake and not
+  restrained) for the 2 minutes they hold the tiller. Only while one of her
+  owners is in the world (`owners_online()`). The papers are rewritten to the
+  taker's party with the taker as captain; her old crew list is cleared.
+
+Probe: `prize_checks()` in `tests/naval_carrier/bilge_probe.dm`.

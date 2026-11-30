@@ -99,6 +99,10 @@
 /obj/covers/repairedfloor/rope/boarding/attack_hand(mob/living/human/H)
 	if (!istype(H) || !grapple)
 		return ..()
+	var/datum/craft/side = craft_at(get_turf(H))
+	if (side && side.struck)
+		to_chat(H, SPAN_WARNING(side.struck_grapple_refusal()))
+		return
 	to_chat(H, SPAN_NOTICE("You start cutting the boarding lines..."))
 	if (!do_after(H, grapple.cut_time(), src) || QDELETED(src) || !grapple)
 		return
@@ -226,6 +230,9 @@
 // The helm's grapple menu.
 /datum/craft/proc/grapple_menu(mob/living/human/H, atom/at)
 	if (!istype(H) || QDELETED(at))
+		return
+	if (grapple && struck_grapple_refusal())
+		to_chat(H, SPAN_WARNING(struck_grapple_refusal()))
 		return
 	if (grapple)
 		var/datum/craft_grapple/G = grapple
