@@ -1234,6 +1234,7 @@ var/naval_runtime_error = FALSE
 	A.grapple.release(A)
 	sea_name_checks(A, B, rover, master)
 	crew_life_checks(A, B, t2, rover, master)
+	sea_event_checks(A, B, rover)
 	qdel(gun)
 	qdel(watch)
 	qdel(rover)
@@ -1357,6 +1358,62 @@ var/naval_runtime_error = FALSE
 	qdel(mast)
 	qdel(chest)
 	qdel(hand)
+
+// The admin's sea events (naval/sea_events.dm).
+/proc/sea_event_checks(datum/craft/A, datum/craft/B, mob/living/human/naval_probe/rover)
+	var/list/ships = sea_event_ships()
+	var/found = FALSE
+	for (var/label in ships)
+		if (ships[label] == B)
+			found = TRUE
+	naval_check(found, "the admin can pick her from the ships afloat")
+	// A treasure race is won once.
+	var/obj/item/sea_treasure_map/M1 = new(locate(10, 30, 2))
+	var/obj/item/sea_treasure_map/M2 = new(locate(10, 30, 2))
+	M1.race = "probe race"
+	M2.race = "probe race"
+	LAZYADD(map.sea_treasure_race_maps, M1)
+	LAZYADD(map.sea_treasure_race_maps, M2)
+	sea_treasure_race_won(M1, rover)
+	naval_check(M2.dug && !LAZYLEN(map.sea_treasure_race_maps), "the first dig spends every other map of the race")
+	qdel(M1)
+	qdel(M2)
+	// A strongroom.
+	var/obj/structure/closet/box = sea_stock_strongroom(locate(12, 30, 2), 2)
+	naval_check(istype(box, /obj/structure/closet/crate/sea_strongbox) && box.contents.len >= 2, "a strongroom is stocked in a new strongbox ([box.contents.len])")
+	qdel(box)
+	// A rogue whale rams her.
+	var/before = 0
+	for (var/turf/T in B.body.cells())
+		for (var/obj/covers/C in T)
+			before += C.health
+	var/mob/living/simple_animal/sea_mammal/whale/rogue/W = new(locate(64, 36, 2), B)
+	W.stat = CONSCIOUS
+	W.rogue_ram(locate(63, 36, 2))
+	var/after = 0
+	for (var/turf/T in B.body.cells())
+		for (var/obj/covers/C in T)
+			after += C.health
+	naval_check(after < before && W.next_ram > world.time, "the whale's ram batters her planking ([before] to [after])")
+	W.quarry = null
+	W.handle_ai()
+	naval_check(QDELETED(W), "with its quarry gone it sounds and is gone")
+	// A ghost ship.
+	naval_check(A.ghost_set(A), "a ghost ship cannot hunt herself")
+	var/obj/structure/cannon/G = new(locate(58, 36, 2))
+	G.face_dir(EAST)
+	G.minrange = 1
+	G.loaded += new /obj/item/cannon_ball/mortar_shell/smoke(G)
+	var/obj/structure/cannon/W2 = new(locate(56, 36, 2))
+	W2.face_dir(WEST)
+	W2.minrange = 1
+	W2.loaded += new /obj/item/cannon_ball/mortar_shell/smoke(W2)
+	naval_check(isnull(A.ghost_set(B)) && A.ghost_quarry == B && A.ghost_timer, "she is set on her quarry")
+	naval_check(!A.anchored && !G.loaded.len && W2.loaded.len == 1, "she weighs anchor and fires the loaded gun that bears, not the one on her far side")
+	A.ghost_set(null)
+	naval_check(!A.ghost_quarry && !A.ghost_timer && A.speed == VESSEL_SPEED_STOP, "called off, she stops")
+	A.set_anchor(TRUE)
+	// The guns stay: the fired shot is still in flight from G.
 
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar

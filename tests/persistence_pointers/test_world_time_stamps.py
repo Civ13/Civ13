@@ -76,6 +76,8 @@ REVIEWED = {
     'paired_checked_at': 'declared var/tmp on ILS localizers (aircraft_ils.dm), so never saved',
     'cab_read_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
     'cab_poked_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
+    'dives_at': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
+    'next_ram': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].
