@@ -162,7 +162,9 @@ var/global/list/computer_lan_state = null
 	// A cellular card also reaches cell towers.
 	var/cellular = FALSE
 
-/obj/item/computer_module/network_card/New()
+// A random hostname is first-spawn work: a load restores the saved one, and a
+// fresh roll in New() would replace it on every load (restore_contract.dm).
+/obj/item/computer_module/network_card/on_runtime_spawn()
 	..()
 	if (!hostname)
 		hostname = "HOST[rand(100, 999)]"
