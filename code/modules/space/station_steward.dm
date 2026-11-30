@@ -49,14 +49,17 @@
 /obj/structure/smart_hub/steward
 	name = "station steward"
 	desc = "A station console with a speaker grille. It watches the air, breaches, flooding and battery time of every habitat module joined to its own, and warns the crew through the smart speakers on its cable network. Say its name, then a command. Docking and thrusters are worked here by hand."
-	icon = 'icons/obj/computers.dmi'
-	icon_state = "comm_monitor"
+	icon = 'icons/obj/smart_home.dmi'
+	icon_state = "station_steward"
 	density = TRUE
 	powerneeded = 5
 	hub_name = "steward"
 	// What it last warned about: "module:issue" = text. Null until its first check.
 	var/tmp/list/warned = null
 	var/tmp/check_count = 0
+
+/obj/structure/smart_hub/steward/smart_icon_base()
+	return "station_steward"
 
 /obj/structure/smart_hub/steward/New()
 	..()
