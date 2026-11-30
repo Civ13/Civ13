@@ -431,6 +431,7 @@ var/naval_runtime_error = FALSE
 	C.set_anchor(FALSE)
 	C.set_speed(VESSEL_SPEED_SLOW)
 	L.water = 0
+	L.deck_dry = 0 // the hour at anchor dried her deck; swabbed, she wears at the plain rate (hull_duties.dm)
 	L.step_ledger(3600)
 	naval_check(near(L.seams, 1 / 3 + 0.25), "an hour under way wears her seams a quarter of the way ([L.seams])")
 	naval_check(L.seam_name() == "fair" && L.seams_told == 0, "they are fair still")
@@ -811,12 +812,16 @@ var/naval_runtime_error = FALSE
 	naval_check(!torn_count && !L.gale_told, "nor does a strong wind tear a reefed one")
 	// Full in a strong wind: sooner or later.
 	main.set_canvas(SAIL_FULL)
+	fore.chafe = 0 // rigging chafe (hull_duties.dm) is checked in duties_checks
+	main.chafe = 0
 	var/before = C.thrust()
 	for (var/i = 1, i <= 200 && !main.torn, i++)
 		torn_count += L.step_rigging(30)
 	naval_check(main.torn && torn_count == 1 && !fore.torn && L.gale_told, "a full sail in a strong wind tears, and her crew was warned")
 	naval_check(C.thrust() < before && findtext(L.rigging_text(), "1 torn"), "torn, it pushes little ([C.thrust()] of [before])")
 	naval_check(!L.step_rigging(30) || fore.torn, "a torn sail does not tear twice")
+	fore.chafe = 0
+	main.chafe = 0
 	main.mend_sail()
 	naval_check(!main.torn && C.thrust() == before, "mended, it pushes as before")
 	// At anchor nothing tears.
@@ -829,6 +834,84 @@ var/naval_runtime_error = FALSE
 	naval_check(!torn_count, "at anchor the wind tears nothing")
 	map.windspeedvar = wind_was
 	map.winddirection = from_was
+	qdel(tiller)
+
+// The ship's work (naval/hull_duties.dm): a drying deck, chafed rigging and
+// the tiller's list of jobs.
+/proc/duties_checks()
+	var/wind_was = map.windspeedvar
+	var/from_was = map.winddirection
+	map.windspeedvar = 1
+	map.winddirection = "West"
+	var/obj/structure/hull_tiller/tiller = bilge_hull(36, 20, 38, 29, "Galiot")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	naval_check(L.deck_dries() && L.deck_dry == 0 && L.deck_name() == "wet" && near(L.deck_seam_factor(), 1), "a new wooden deck is wet and wears her seams at the plain rate")
+	naval_check(findtext(L.duties_text(), "nothing needs doing"), "a new hull has no work to do ([L.duties_text()])")
+	// Drying: only while she is awake.
+	L.step_deck(1800)
+	naval_check(near(L.deck_dry, 0.5) && L.deck_name() == "dry" && L.deck_told, "half an hour in sun and wind dries her deck halfway, and her crew is told")
+	naval_check(near(L.deck_seam_factor(), 1.5), "a half-dry deck wears her seams half again as fast")
+	L.step_deck(3600)
+	naval_check(L.deck_dry == 1 && L.deck_name() == "parched" && near(L.deck_seam_factor(), 2), "parched, it wears them twice as fast")
+	var/seams_was = L.seams
+	L.wear_seams(3600)
+	naval_check(near(L.seams - seams_was, 0.5), "an hour under way on a parched deck wears her seams half the way ([L.seams - seams_was])")
+	naval_check(findtext(L.duties_text(), "Swab her parched deck") && findtext(L.duties_text(), "Caulk her seams"), "the ship's work lists swabbing and caulking ([L.duties_text()])")
+	var/list/saved = L.to_list()
+	L.deck_dry = 0
+	L.from_list(saved)
+	naval_check(L.deck_dry == 1, "the tiller saves how dry her deck is")
+	// Swabbing with a bucket of water.
+	var/mob/living/human/naval_probe/H = new(locate(37, 24, 2))
+	var/obj/item/weapon/reagent_containers/glass/bucket/B = new(locate(37, 24, 2))
+	var/obj/covers/P = locate(/obj/covers) in locate(37, 25, 2)
+	naval_check(isnull(hull_swab_refusal(H, P)), "standing on her deck you may swab it")
+	naval_check(!hull_swab(H, B, P) && L.deck_dry == 1, "an empty bucket swabs nothing")
+	B.reagents.add_reagent("water", 20)
+	naval_check(hull_swab(H, B, P), "a bucket of water swabs her deck")
+	naval_check(near(L.deck_dry, 0.6) && near(B.reagents.get_reagent_amount("water"), 15), "one swab covers twelve of her thirty tiles and uses five units of water ([L.deck_dry])")
+	var/obj/item/weapon/mop/M = new(locate(37, 24, 2))
+	M.reagents.add_reagent("water", 20)
+	naval_check(hull_mop_swab(M, P, H) && near(L.deck_dry, 0.2), "a wet mop swabs as well ([L.deck_dry])")
+	hull_swab(H, M, P)
+	naval_check(L.deck_dry == 0 && findtext(hull_swab_refusal(H, P), "wet already") && !hull_mop_swab(M, P, H), "swabbed down, her deck needs no more and a mop on it mops as before")
+	// Rain wets a dry deck.
+	L.deck_dry = 0.7
+	L.depth_told = HULL_DEPTH_AWASH
+	L.water = L.limit()
+	L.step_deck(30)
+	naval_check(L.deck_dry == 0, "a deck awash is wet again")
+	L.water = 0
+	L.depth_told = HULL_DEPTH_DRY
+	// Rigging chafe.
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(37, 27, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	var/fresh = C.thrust()
+	naval_check(mast.chafe == 0 && mast.chafe_name() == "sound" && fresh > 0, "new rigging is sound (push [fresh])")
+	L.step_chafe(3600)
+	naval_check(near(mast.chafe, 0.5) && C.thrust() == fresh, "an hour under sail in a light wind wears it halfway, still sound")
+	map.windspeedvar = 3
+	L.step_chafe(360)
+	naval_check(near(mast.chafe, 0.6) && mast.chafe_name() == "chafed" && C.thrust() == round(fresh * 0.85), "a strong wind wears it twice as fast: chafed, the sail pushes 85 parts in a hundred ([C.thrust()])")
+	naval_check(findtext(L.duties_text(), "Splice the rigging of 1 mast") && findtext(L.rigging_text(), "chafed rigging"), "the ship's work and the tiller say so")
+	L.step_chafe(3600)
+	naval_check(mast.chafe == 1 && mast.chafe_name() == "parted" && C.thrust() == round(fresh * 0.5), "parted, it pushes half ([C.thrust()])")
+	mast.set_canvas(SAIL_FURLED)
+	L.step_chafe(3600)
+	naval_check(mast.chafe == 1, "a furled sail wears nothing more")
+	mast.set_canvas(SAIL_FULL)
+	var/obj/item/stack/material/rope/R = new(locate(37, 26, 2))
+	R.amount = 2
+	H.loc = locate(37, 26, 2)
+	C.set_speed(VESSEL_SPEED_STOP)
+	naval_check(mast.splice_rigging(R, H) && mast.chafe == 0 && R.amount == 1 && C.thrust() == fresh, "a length of rope spliced in at the mast makes the rigging sound again")
+	map.windspeedvar = wind_was
+	map.winddirection = from_was
+	qdel(mast)
 	qdel(tiller)
 
 // Stations and the watch (hull_watch.dm).
@@ -1231,6 +1314,7 @@ var/naval_runtime_error = FALSE
 		load_checks()
 		anchor_checks()
 		rigging_checks()
+		duties_checks()
 		watch_checks()
 		fouling_checks()
 		awash_checks()

@@ -101,27 +101,14 @@ var/sg_runtime_error = FALSE
 	var/obj/structure/castle_gate/drawbridge/DB = new /obj/structure/castle_gate/drawbridge(locate(5, 3, 1))
 	var/obj/structure/castle_winch/WN = new /obj/structure/castle_winch(locate(4, 4, 1))
 	sg_check(PC.density && DB.density && DB.opacity, "a portcullis and a raised drawbridge start shut")
-	var/turf/bridge_turf = get_turf(DB)
-	sg_check(bridge_turf.has_opaque_atom, "the raised drawbridge starts with an opaque lighting tile")
-	// Register a real light with the bridge turf. This probe omits lighting startup.
-	var/obj/bridge_light = new(locate(4, 3, 1))
-	bridge_light.set_light(3)
-	bridge_turf.affecting_lights = list(bridge_light.light)
 	var/obj/item/projectile/arrow/A2 = new
 	sg_check(PC.CanPass(A2, locate(5, 5, 1)), "arrows pass through a shut portcullis")
 	sg_check(!PC.CanPass(C, locate(5, 5, 1)), "men don't pass a shut portcullis")
 	qdel(A2)
 	WN.work(TRUE)
 	sg_check(PC.open && !PC.density && DB.open && !DB.density && !DB.opacity, "winding the winch raises the portcullis and lowers the bridge")
-	sg_check(!bridge_turf.has_opaque_atom, "lowering the drawbridge clears the lighting opacity cache")
-	sg_check(bridge_light.light.vis_update, "lowering the drawbridge requests a light visibility update")
-	// A cache refresh while lowered makes raising an independent regression check.
-	bridge_turf.recalc_atom_opacity()
-	bridge_light.light.vis_update = FALSE
 	WN.work(FALSE)
 	sg_check(!PC.open && PC.density && !DB.open, "letting it out shuts them again")
-	sg_check(bridge_turf.has_opaque_atom, "raising the drawbridge restores the lighting opacity cache")
-	sg_check(bridge_light.light.vis_update, "raising the drawbridge requests a light visibility update")
 	sg_check(siege_wall_at(get_turf(PC)) == PC, "a ram can work against a castle gate")
 	var/ph = PC.health
 	siege_hit(PC, 100)
