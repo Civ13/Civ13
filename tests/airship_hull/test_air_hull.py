@@ -292,7 +292,7 @@ class Wiring(unittest.TestCase):
                       'RESEARCH_MODE_ANALYSIS, list("wagons_ships","utilities"), 5)', research)
         self.assertIn('"powered_flight", "Powered Flight", "Industrial", 270, 4, '
                       'RESEARCH_MODE_PROTOTYPE, list("combustion"), 5,', research)
-        self.assertIn('"/obj/structure/gas_works/water_gas_retort" = "utilities"', research)
+        self.assertIn('"/obj/structure/gas_works/water_gas_retort" = "factories"', research)
         self.assertIn('RECIPE: /material/leather/,gasbag,/obj/item/weapon/reagent_containers/gas_vessel,',
                       (ROOT / 'config/crafting/material_recipes_global.txt').read_text())
         self.assertIn('make("hydrogen", 2)', extract(GAS, '/obj/structure/gas_works/water_gas_retort/work'))

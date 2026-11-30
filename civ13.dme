@@ -993,6 +993,7 @@
 #include "code\modules\1713\factory_belts.dm"
 #include "code\modules\1713\factory_chemistry.dm"
 #include "code\modules\1713\factory_fabricators.dm"
+#include "code\modules\1713\gas_lighting.dm"
 #include "code\modules\1713\navigation_instruments.dm"
 #include "code\modules\1713\greek_fire.dm"
 #include "code\modules\1713\plastic_molding.dm"

@@ -2549,6 +2549,7 @@ RECIPE: /material/wood/,log rollers,/obj/item/boat_rollers,3,40,0,1,vehicle part
 RECIPE: /material/wood/,hand pump fire engine,/obj/structure/fire_pump,20,200,1,1,logistics,20,0,0,8,null
 
 RECIPE: /material/wood/soft/,carriage,/obj/structure/vehicle/carriage,50,180,1,1,vehicle parts,22,0,0,8,null
+RECIPE: /material/iron/,gas lamp,/obj/structure/gas_lamp,6,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/bronze/,mariner's astrolabe,/obj/item/navigation_instrument/astrolabe,4,120,0,1,tools,0,0,0,8,null
 RECIPE: /material/brass/,sextant,/obj/item/navigation_instrument/sextant,4,160,0,1,tools,0,0,0,8,null
 RECIPE: /material/brass/,marine chronometer,/obj/item/navigation_instrument/chronometer,6,200,0,1,tools,0,0,0,8,null
