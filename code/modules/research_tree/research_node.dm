@@ -3384,6 +3384,11 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/legcuffs" = "law_order",
 		"/obj/item/weapon/whistle/tin" = "law_order",
 		"/obj/item/taperoll/police" = "law_order",
+		// --- visual signalling (visual_signals.dm) ---
+		"/obj/item/signal_flags" = "wagons_ships",
+		"/obj/structure/semaphore_tower" = "optics_instruments",
+		"/obj/item/flash_signaller/heliograph" = "field_artillery",
+		"/obj/item/flash_signaller/signal_lamp" = "electricity",
 		// --- criminal_investigation (9) ---
 		"/obj/item/weapon/forensics/sample_kit" = "criminal_investigation",
 		"/obj/item/weapon/forensics/sample/print" = "criminal_investigation",
