@@ -128,6 +128,8 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 					sleep(song.tempo / text2num(notes[2]))
 				else
 					sleep(song.tempo)
+		// Played through: the listeners enjoyed it (sheet_music.dm).
+		instrument_performance_heard(I)
 		if (I:repeat > 0)
 			I:repeat-- //Infinite loops are baaaad.
 	while (I:repeat > 0)
@@ -157,7 +159,12 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 	else
 		dat += "<A href='?src=\ref[I];edit=1'>Hide Editor</A><BR>"
 		dat += "<A href='?src=\ref[I];newsong=1'>Start a New Song</A><BR>"
-		dat += "<A href='?src=\ref[I];import=1'>Import a Song</A><BR><BR>"
+		dat += "<A href='?src=\ref[I];import=1'>Import a Song</A><BR>"
+		// Sheet music (sheet_music.dm): write the song down, or play from a held sheet.
+		dat += "<A href='?src=\ref[I];readsheet=1'>Play From Held Sheet Music</A><BR>"
+		if (song && song.lines.len)
+			dat += "<A href='?src=\ref[I];writesheet=1'>Write It Down on Held Paper</A><BR>"
+		dat += "<BR>"
 		if (song)
 			var/calctempo = (10/song.tempo)*60
 			dat += "Tempo : <A href='?src=\ref[I];tempo=10'>-</A><A href='?src=\ref[I];tempo=1'>-</A> [calctempo] BPM <A href='?src=\ref[I];tempo=-1'>+</A><A href='?src=\ref[I];tempo=-10'>+</A><BR><BR>"
@@ -206,6 +213,10 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 	var/datum/song/song = I:song
 	if (href_list["newsong"])
 		I:song = new /datum/song
+	else if (href_list["readsheet"])
+		sheet_music_read(I, user)
+	else if (href_list["writesheet"])
+		sheet_music_write(I, user)
 	else if (song)
 		if (href_list["repeat"]) //Changing this from a toggle to a number of repeats to avoid infinite loops.
 			if (I:playing) return //So that people can't keep adding to repeat. If the do it intentionally, it could result in the server crashing.
