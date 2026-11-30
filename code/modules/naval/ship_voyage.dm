@@ -420,6 +420,8 @@
 		else
 			voyage_eat(mine) // what she ate at sea stays behind
 			problem = cross(id, null, mine["id"])
+			if (problem && voyage != mine)
+				return TRUE
 			if (!problem)
 				if (mine["abandon"])
 					expedition_land_ask("abandon", mine["by"])

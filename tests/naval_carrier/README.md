@@ -601,6 +601,7 @@ The host doorman, peer polls, the transfer agent and the sea-crossing gate's dep
 - **Two crews, two lands:** while the doorman is asked for Far One the other crew member's crossing to Far Two, a stale Leave these waters prompt, a stale voyage prompt and Turn back are refused; once the slow wake is accepted the tiller shows "Bound for Far One", a second crossing to the same land waits on the first, failed polls keep her waiting, and when Far One answers both crew (logged out, but aboard when she set out) leave on the same voyage. Far Two gets zero wake requests.
 - **Refusal:** a definite doorman refusal holds nothing, Turn back works again and the crew may choose another land.
 - **Island inset:** all four Atlantic arrival berths are in range of the matching return coast. A hull placed by the east breakers crosses to Gaia without reaching the outer map edge; ordinary chart travel and other destinations are refused there.
+- **Build refusal after wake:** the original ship and helm stay put, the crew are released, and a refused chart voyage ends without packing or sending anyone.
 - **Stale continuation:** a crossing whose hold was replaced comes back "called off", without moving her or clearing the newer hold.
 - **Lost reply:** no doorman reply holds her for Far One and Far Two is not asked; when the wake runs out she is free and still there.
 - **Late readiness:** after a wake ran out her voyage still holds Far One, and when it answers late she crosses with no second wake.

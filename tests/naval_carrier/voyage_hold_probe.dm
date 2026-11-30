@@ -248,6 +248,25 @@ var/list/probe_departed = list()
 	naval_check(probe_wait(other), "the wait ends at the deadline")
 	naval_check(findtext(other.result, "did not answer in time") && isnull(tiller.crossing_hold) && !QDELETED(tiller), "once the wake runs out she is free and still here ([other.result])")
 
+	// ---- A build refusal after an accepted wake leaves this very helm usable ----
+	probe_peers()
+	probe_doorman_reply = list("ok" = 1, "eta" = 0)
+	probe_bridge_reply = list("ok" = 1, "result" = list("problem" = "Wait for this region to update before returning."))
+	other = new
+	other.go(tiller, "far1")
+	sleep(3)
+	naval_check(tiller.crossing_hold && A.travel_held(), "the accepted wake holds the ship and its crew before the build check")
+	probe_awake["far1"] = TRUE
+	naval_check(probe_wait(other) && findtext(other.result, "before returning"), "the agent refuses the build after the land wakes ([other.result])")
+	naval_check(!QDELETED(tiller) && tiller.craft && craft_at(get_turf(tiller)) == tiller.craft && isnull(tiller.crossing_hold) && !A.travel_held(), "the same ship and helm stay in place and both holds end")
+	naval_check(length(probe_departed) == gone_before, "the refused crossing never reaches departure")
+
+	// The chart must turn back immediately, not start a second landfall timer.
+	mine = probe_voyage(tiller, "far1", list("probeann"))
+	naval_check(tiller.voyage_landfall(mine) && !tiller.voyage && !tiller.crossing_hold && !A.travel_held(), "a build refusal ends the chart voyage and returns helm control")
+	naval_check(length(probe_departed) == gone_before, "the refused voyage never reaches departure either")
+	probe_bridge_reply = null
+
 	// ---- Late readiness after a timeout: the same voyage crosses, nothing new is woken ----
 	probe_peers()
 	probe_doorman_reply = list("ok" = 1, "eta" = 0)
