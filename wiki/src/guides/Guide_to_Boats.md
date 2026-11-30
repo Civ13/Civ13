@@ -1036,6 +1036,14 @@ Sea legs and scurvy stay with you wherever you travel.
 - **Houseboats.** A bed aboard a boat or ship lying at your own mooring works like a bed ashore: your next character starts beside it. Away from your mooring, under way or at someone else's buoy, it does not.
 - **Floating platforms.** A boat or ship with no sail, oars or engine, moored at a buoy, is a floating platform: her seams let no water in, so she makes a dry home on the sea.
 
+### Treasure maps
+
+Out on the open oceans between the lands, now and then a treasure map turns up: in a crate of salvage on a wreck, in a corked bottle among floating wreckage you haul in, or in a chest you have already dug up. Each ocean gives up only a few maps a day.
+
+- **Reading it.** Use the map in hand. It marks an X on an islet or a named sea rock of the ocean it was found in, says roughly how far and in which direction that place lies from the landing rock in the middle of the ocean, and how many paces the X lies from the middle of the islet or rock. In other waters the map shows nothing you can find.
+- **Digging.** Stand on dry ground at the X, or within a couple of paces of it, with a **shovel** in your other hand, and use the map. After a little digging a buried chest comes up. Each map can be dug once.
+- **What is in it.** Precious metal of the age the map was found in: copper and silver in the earliest ages, silver and gold later, gold in the modern ages. Sometimes rough gemstones, and sometimes another map.
+
 ### The waters off each edge
 
 Every voyage sails the waters that lie out over the edge she leaves by, so sailing north from a land is a different voyage from sailing south. When you plot a course, the chart station tells you what waters lie that way and what to expect.
