@@ -699,6 +699,52 @@ var/aircraft_runtime_error = FALSE
 	else
 		aircraft_check(FALSE, "the twin-engine plane builds")
 
+	// The jet fighter: the twin's airframe with a turbojet on each wing.
+	aircraft_check(hangar.model_size("Jet fighter") == 5 && aircraft_model_width("Jet fighter") == 5 && aircraft_model_node("Jet fighter") == "aviation_rocketry" && hangar.costs("Jet fighter")["aluminium"] == 70, "the hangar offers the jet fighter in a 5x5 square with Aviation & Rocketry")
+	aircraft_clear_ground(13, 29, 19, 35)
+	var/obj/structure/vehicleparts/axis/aircraft/jet_fighter/jet = build_aircraft_model("Jet fighter", locate(14, 30, 1))
+	if (istype(jet))
+		var/list/jet_wings = jet.wing_engines()
+		var/obj/structure/engine/internal/jet_other = jet_wings.len ? jet_wings[1] : null
+		var/jseats = 0
+		for (var/obj/structure/vehicleparts/frame/F in jet.frames())
+			for (var/obj/structure/bed/chair/seat in F.loc)
+				jseats++
+		aircraft_check(jet.frames().len == 20 && jseats == 1 && jet.takeoff_roll == 16 && jet.rough_takeoff_roll == 32, "the jet has twenty frames, the pilot's seat alone and a longer roll ([jet.frames().len] frames, [jseats] seats)")
+		aircraft_check(istype(jet.engine, /obj/structure/engine/internal/diesel/premade/v6/turbojet) && istype(jet_other, /obj/structure/engine/internal/diesel/premade/v6/turbojet) && jet.engine.fueltank != jet_other.fueltank, "both engines are turbojets with their own tanks")
+		jet.engine.on = TRUE
+		jet.engine.update_icon()
+		aircraft_check(jet.check_engine() && jet_other.on, "starting the pilot's turbojet runs the other")
+		var/burning = 0
+		for (var/obj/structure/vehicleparts/frame/car/aircraft/twin_engine/jet/JE in jet.frames())
+			for (var/O in JE.overlays)
+				var/image/I = O
+				if (findtext(I.icon_state, "jet_burn_"))
+					burning++
+		aircraft_check(burning == 2, "both turbojets show their running state ([burning])")
+		var/ground_step = jet.aircraft_step_delay()
+		jet.flight_state = AIRCRAFT_LOW
+		airborne_aircraft |= jet
+		var/obj/structure/vehicleparts/axis/aircraft/twin_plane/rival = new(locate(1, 1, 1))
+		rival.flight_state = AIRCRAFT_LOW
+		rival.vehicle_m_delay = jet.vehicle_m_delay
+		airborne_aircraft |= rival
+		aircraft_check(jet.aircraft_step_delay() < rival.aircraft_step_delay(), "in the air the jet steps faster than a propeller plane ([jet.aircraft_step_delay()] against [rival.aircraft_step_delay()], [ground_step] on the ground)")
+		airborne_aircraft -= rival
+		airborne_aircraft -= jet
+		rival.loc = null
+		qdel(rival)
+		jet.flight_state = AIRCRAFT_GROUND
+		jet.engine.on = FALSE
+		jet.check_engine()
+		for (var/atom/movable/part in jet.components.Copy())
+			if (part != jet)
+				qdel(part)
+		aircraft_clear_ground(13, 29, 19, 35)
+		qdel(jet)
+	else
+		aircraft_check(FALSE, "the jet fighter builds")
+
 	// The airliner: the twin's airframe with a three-row walk-through cabin.
 	aircraft_check(hangar.model_size("Airliner") == 6 && hangar.costs("Airliner")["aluminium"] == 90 && hangar.largest_model_size() == 4 && aircraft_model_node("Airliner") == "aviation_rocketry", "the hangar offers the airliner in a 6x6 square, after Aviation & Rocketry")
 	var/list/liner_layout = hangar.project_layout("Airliner")
@@ -746,6 +792,7 @@ var/aircraft_runtime_error = FALSE
 #include "building_impact.dm"
 #include "huey_cases.dm"
 #include "ils.dm"
+#include "radar.dm"
 #include "bailout.dm"
 
 /proc/aircraft_run()
@@ -756,6 +803,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_assembly_checks()
 		huey_checks()
 		aircraft_ils_checks()
+		aircraft_radar_checks()
 		aircraft_checks()
 		aircraft_building_impact_checks()
 		aircraft_crossing_checks()

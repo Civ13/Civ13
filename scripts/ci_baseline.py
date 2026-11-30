@@ -3038,6 +3038,10 @@ SUITES = {
     'camel_pack_range': {'files': ('tests/camel_pack_range/test_withdraw_range.py',), 'paths': (
         'tests/camel_pack_range/',),
         'shared_paths': ('code/game/mob/living/simple_animal/friendly/farm_animals.dm',)},
+    # WW2 anti-tank launchers and their rounds follow Mechanized Warfare.
+    'ww2_antitank': {'files': ('tests/ww2_antitank/test_antitank_rockets.py',),
+        'paths': ('tests/ww2_antitank/',),
+        'shared_paths': ('code/modules/projectiles/ammo_crafting.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
     'powder_loading_container': {'files': ('tests/powder_loading_container/test_powder_loading_container.py',),
         'paths': ('tests/powder_loading_container/',),
         'shared_paths': ('code/modules/projectiles/ammo_crafting.dm',)},

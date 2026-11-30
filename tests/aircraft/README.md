@@ -66,3 +66,5 @@ workflow or runtime entry point is added.
 
 The new cases have been source-reviewed only; pinned compilation and native
 execution are not established by adding this fixture.
+- **Radar station (`radar.dm`, `radar_station.dm`):** a new station is off and will not switch on without power; powered, it turns its array and an aircraft already in range raises no alarm; an aircraft 30 tiles off shows on the scope with its distance and bearing; a new contact lights the alarm lamp, which goes out after two quiet sweeps; with nothing in the air the scope reads clear; when the power fails the station switches itself off.
+- **Jet fighter (`aircraft_jet.dm`):** the hangar offers it in a 5x5 square with Aviation & Rocketry; it builds twenty frames with the pilot's seat alone and a 16 / 32 tile roll; both engines are turbojets with their own tanks and run together; both show their running state; in the air it steps faster than a propeller plane with the same engine pace.
