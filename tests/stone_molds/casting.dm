@@ -245,6 +245,15 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/overlay_only = getFlatIcon(parent)
 	stone_casting_ci_expect(overlay_only.GetPixel(2, 2) == "#00ff00" && overlay_only.GetPixel(3, 2) == base.GetPixel(3, 2) && overlay_only.GetPixel(3, 4) == "#0000ff", "flat icon reverses equal-layer winners when the inputs are reversed")
 
+	parent.overlays.Cut()
+	var/image/over_low = new(red, icon_state = "", layer = 1)
+	var/image/over_middle = new(red, icon_state = "", layer = 2)
+	over_low.pixel_y = 2
+	over_middle.pixel_y = 2
+	parent.overlays += list(over_low, over_first, over_middle)
+	var/icon/insert_before_last = getFlatIcon(parent)
+	stone_casting_ci_expect(insert_before_last.GetPixel(3, 4) == "#0000ff", "flat icon compares the last overlay slot before appending")
+
 /proc/stone_casting_ci_flat_base_properties()
 	var/icon/marker = getFlatIcon(null)
 	var/icon/source_icon = new

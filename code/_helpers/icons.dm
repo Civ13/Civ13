@@ -565,7 +565,7 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 				currentLayer = (A:layer || 4)+currentLayer/1000
 
 			var/inserted = FALSE
-			for (var/j=1, j<=underlays_list.len, j++)
+			for (var/j in 1 to underlays_list.len)
 				var/compare = underlays_list[j]
 				if (currentLayer < compare:layer)
 					underlays_list.Insert(j, I)
@@ -599,7 +599,7 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 				currentLayer = (A:layer || 4)+(1000+currentLayer)/1000
 
 			var/inserted = FALSE
-			for (var/j=1, j<=overlays_list.len, j++)
+			for (var/j in 1 to overlays_list.len)
 				var/compare = overlays_list[j]
 				if (currentLayer < compare:layer)
 					overlays_list.Insert(j, I)
