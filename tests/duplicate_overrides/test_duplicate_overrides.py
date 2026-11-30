@@ -63,6 +63,14 @@ class DuplicateOverrides(unittest.TestCase):
     def test_no_dead_duplicate_overrides(self):
         self.assertEqual(scan(), [])
 
+    def test_wall_sign_has_a_single_damage_override(self):
+        structures = ROOT / 'code/game/objects/structures'
+        header = '/obj/structure/sign/ex_act('
+        signs = (structures / 'signs.dm').read_text(encoding='utf-8')
+        flags = (structures / 'sign_flags.dm').read_text(encoding='utf-8')
+        self.assertEqual(sum(line.startswith(header) for line in signs.splitlines()), 1)
+        self.assertFalse(any(line.startswith(header) for line in flags.splitlines()))
+
     def test_detects_hidden_override(self):
         text = '/obj/a/foo()\n\treturn 1\n\n/obj/a/foo()\n\treturn 2\n'
         self.assertEqual(len(dead_overrides('x.dm', text)), 1)
