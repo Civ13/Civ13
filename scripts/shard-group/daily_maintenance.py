@@ -30,8 +30,11 @@ One run:
    without waking. Oceans also wait for their configured coastal lands;
 5. removes the pin and records what each region did (<root>/.maintenance/state.json).
 
-The gateway (the always-up world on the front door's port) is never staged, stopped or moved
-(Val, 2026-11-21): it is left out. A group that does not save (TDM) is left out too: its battle
+The gateway (the always-up world on the front door's port) never moves off its port and is never
+handed over (Val, 2026-11-21). Val (2026-11-30): it may update during maintenance hours, so once
+every other region is done the run builds the pinned revision beside it and restarts it by name
+on its own port (a short gap at the front door, at the quietest hour). A run that only matches the
+mainland leaves it running. A group that does not save (TDM) is left out too: its battle
 updates between rounds and its barracks when empty (battle_mapswap.py).
 """
 import datetime
@@ -328,10 +331,15 @@ class Run:
         except OSError:
             pass
         regions = []
+        gateways = []
         for region, host in this.hosts(group, platform=self.platform):
             name = region['id']
             if host.holds_its_port():
-                self.note(name, result='left running: the gateway stays on its port')
+                if self.match_mainland:
+                    self.note(name, result='left running: the gateway stays on its port')
+                else:
+                    self.note(name, result='waiting: the gateway updates on its port after the other regions')
+                    gateways.append((region, host))
                 continue
             if not (host.repo / '.git').exists():
                 self.note(name, result='skipped: not set up')
@@ -389,10 +397,10 @@ class Run:
                     if why == 'handed over':
                         why = 'handover not confirmed by the running mainland'
                         self.note(group['mainland'], result=why)
-                    for region, _host in regions:
+                    for region, _host in regions + gateways:
                         self.note(region['id'], result='not updated: waiting for the mainland build')
                     return {'revision': revision, 'problems': {group['mainland']: why, **{
-                        region['id']: 'not updated: waiting for the mainland build' for region, _host in regions}}}
+                        region['id']: 'not updated: waiting for the mainland build' for region, _host in regions + gateways}}}
         self.stage_or_fail(regions, revision, 'no other region was updated')
         behind = [(r, h) for r, h in regions if h.built_revision() != revision]
         live, offline = [], []
@@ -406,8 +414,10 @@ class Run:
         self.hand_over([(r, h) for r, h in live if r['id'] not in cancelled], revision,
                        offline_oceans=[(r, h) for r, h in offline if r['kind'] == 'OCEANIC'],
                        installing=installing)
+        for pair in gateways:
+            self.update_gateway(pair, revision)
         problems = {name: entry.get('result') for name, entry in self.state['regions'].items()
-                    if not str(entry.get('result', '')).startswith(('already on', 'handed over', 'left running: the gateway',
+                    if not str(entry.get('result', '')).startswith(('already on', 'handed over', 'left running: the gateway', 'restarted on the build',
                                                                      'installing while', 'installed while', 'skipped: not set up'))}
         return {'revision': revision, 'problems': problems}
 
@@ -532,6 +542,63 @@ class Run:
                     cancelled.add(region['id'])
                     self.note(region['id'], result='called off in game by an admin; left on its build today')
         return cancelled
+
+    def update_gateway(self, pair, revision):
+        """Build the revision beside the gateway, warn its players, then restart it by name on its
+        own port (restart installs the staged build). It is never handed over or moved."""
+        region, host = pair
+        name = region['id']
+        if host.built_revision() == revision:
+            self.note(name, result='already on the build')
+            return
+        self.save(phase='updating the gateway on its port')
+        if host.staged_revision() != revision:
+            try:
+                host.request_stage(urgent=True, allow_gateway=True)
+            except Refused as refusal:
+                if 'already being staged' not in str(refusal):
+                    self.note(name, result='not updated: %s' % str(refusal)[:300])
+                    return
+            self.note(name, result='building')
+            deadline = self.clock() + STAGE_SECONDS
+            while host.stage_running():
+                if self.clock() > deadline:
+                    self.note(name, result='not updated: the build took too long')
+                    return
+                self.sleep(POLL_SECONDS)
+            if host.staged_revision() != revision:
+                stage = host.read_json(host.stage_file) or {}
+                self.note(name, result='not updated: build failed: %s' % str(stage.get('error') or 'the build is not ready')[:300])
+                return
+        if name in self.warn([pair]):
+            return  # an admin called the countdown off; warn noted it
+        deadline = self.clock() + HANDOVER_SECONDS
+        operation = None
+        while operation is None:
+            try:
+                operation = host.request('restart')['operation']
+            except Refused as refusal:
+                text = str(refusal)
+                if not any(word in text.lower() for word in RETRY_WORDS) or self.clock() > deadline:
+                    self.note(name, result='not updated: %s' % text[:300])
+                    return
+                self.note(name, result='waiting: %s' % text[:200])
+                self.sleep(POLL_SECONDS)
+        self.note(name, result='restarting on its port')
+        while True:
+            state = host.read_state() or {}
+            if state.get('operation') == operation and state.get('phase') in ('done', 'failed', 'killed'):
+                break
+            if self.clock() > deadline:
+                self.note(name, result='restart still running at the end of maintenance')
+                return
+            self.sleep(POLL_SECONDS)
+        if state.get('phase') != 'done':
+            self.note(name, result='restart failed: %s' % str(state.get('error'))[:300])
+        elif host.built_revision() == revision:
+            self.note(name, result='restarted on the build (on its port)')
+        else:
+            self.note(name, result='restarted, but runs %s' % host.built_revision())
 
     def ocean_waiting(self, host, revision):
         """Return (coastal reason, final) for an ocean not ready in this run."""
