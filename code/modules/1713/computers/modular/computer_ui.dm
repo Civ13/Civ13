@@ -18,6 +18,10 @@
 	var/height = shell == "desktop" ? 600 : (shell == "mobile" ? 640 : 480)
 	open_tgui(user, ui_key, "computer.tmpl", name, width, height, ui_data(user), ui, force_open, ui_state())
 
+// Battery left as a whole percentage, or null for a machine without one shown.
+/obj/structure/modular_computer/proc/battery_percent()
+	return null
+
 // The window's reach rule; null is the default (beside it). A phone uses its holder's inventory.
 /obj/structure/modular_computer/proc/ui_state()
 	return null
@@ -80,6 +84,12 @@
 		"active" = active_program,
 		"files" = active_program == "files" ? files_data() : null)
 	lan_ui_data(.)
+	// A phone shows its signal on every screen.
+	if (!.["lan"] && O && O.shell == "mobile" && network_card())
+		.["lan"] = list("hostname" = hostname(), "address" = lan_address(), "fault" = lan_fault())
+	var/battery = battery_percent()
+	if (!isnull(battery))
+		.["battery"] = battery
 	if (active_program == "smarthome" && .["lan"] && .["lan"]["fault"] == "")
 		.["smarthome"] = smarthome_data(user)
 

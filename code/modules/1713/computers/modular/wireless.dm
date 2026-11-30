@@ -254,6 +254,10 @@
 /obj/structure/modular_computer/phone/ui_state()
 	return deep_inventory_state
 
+/obj/structure/modular_computer/phone/battery_percent()
+	var/obj/item/weapon/telephone/mobile/smartphone/P = handset()
+	return P ? round(100 * max(0, P.torch_charge) / max(1, P.torch_max_charge)) : 0
+
 /obj/structure/modular_computer/phone/update_icon()
 	return
 

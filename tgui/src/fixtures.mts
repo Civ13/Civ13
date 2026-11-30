@@ -375,7 +375,8 @@ const desk: [number, number] = [800, 600];
 const lanPrograms = [['net', 'Network', 'Name this machine, list the network and host services.'], ['dir', 'Directory', 'Every machine and service you can reach, routers included.'],
   ['mail', 'Mail', 'Send and read mail through a mail server.'], ['chat', 'Chat', 'Talk live in a chat server\'s room.'], ['board', 'Board', 'Read and post on a bulletin board server.'],
   ['web', 'Browser', 'Read the sites other players host.'], ['market', 'Market', 'Read and post listings on a player market.'],
-  ['registry', 'Registry', 'Look up permits, plates, deeds and warrants in a registry.'], ['factory', 'Factory', 'Read the factory monitors on the network.']];
+  ['registry', 'Registry', 'Look up permits, plates, deeds and warrants in a registry.'], ['factory', 'Factory', 'Read the factory monitors on the network.'],
+  ['smarthome', 'Smart Home', 'Send commands to the smart hubs on the network.']];
 const desktop: ComputerData = {
   name: 'desktop computer', shell: 'desktop', os_name: 'Unga OS 94', os_version: '2013 edition', powered: 1, case_open: 0, status: '', boot_lines: ['Unga OS 94', 'Starting the desktop...'],
   hardware: [
@@ -413,3 +414,34 @@ add('computer-desktop-registry', 'computer.tmpl', { ...desktopLan, active: 'regi
 add('computer-desktop-registry-clerk', 'computer.tmpl', { ...desktopLan, lan: { hostname: 'TOWNHALL', address: 1, fault: '' }, active: 'registry', status: 'Entry saved in PERMITS.', registry: { ...registry, clerk: 1 } }, 'Desktop computer', desk);
 add('computer-registry', 'computer.tmpl', { ...computerLan, active: 'registry', registry: { ...registry, book: '', query: 'vale', entries: [registry.entries![0], { index: 12, book: 'DEEDS', id: 'D-003', holder: 'Mira Vale', notes: 'Boathouse, east quay.' }] } }, 'Minicomputer');
 add('computer-laptop', 'computer.tmpl', { ...desktop, name: 'laptop', empty_slots: [], hardware: [...desktop.hardware!, { index: 4, slot: 'power', slot_label: 'Battery', name: 'laptop battery', detail: '82% charge', icon: 'laptop_battery' }] }, 'Laptop', desk);
+// The smart hubs in reach, as a resident sees them; a guest gets no devices.
+const smarthome: ComputerData['smarthome'] = {
+  hubs: [{ id: 'hub-4f2a', name: 'hearth', owner: 'Mira Vale', access: 'resident' }, { id: 'hub-9c11', name: 'boathouse', owner: 'Tomas Reed', access: 'guest' }],
+  hub: 'hub-4f2a', access: 'resident', max_command: 200,
+  devices: [{ label: 'kitchen lamp', kind: 'light', state: 'on' }, { label: 'porch lamp', kind: 'light', state: 'off' }, { label: 'kettle', kind: 'plug', state: 'off' }, { label: 'front door', kind: 'lock', state: 'locked' }],
+  help: 'Say "hearth" then: status, devices, time, lights on or off, a device name with on or off, lock or unlock a door, lock up, timer 5 minutes, timers, cancel timers.',
+};
+add('computer-desktop-smarthome', 'computer.tmpl', { ...desktopLan, active: 'smarthome', status: 'Hearth: Porch lamp off.', smarthome }, 'Desktop computer', desk);
+// The 2026 phone: the same snapshot in the "mobile" shell, in the 380 x 640 window a smartphone opens.
+const phoneSize: [number, number] = [380, 640];
+const phone: ComputerData = {
+  name: 'smartphone', shell: 'mobile', os_name: 'Unga Mobile', os_version: '2026 edition', powered: 1, case_open: 0, status: '', boot_lines: ['Unga Mobile', 'Looking for a signal...'],
+  hardware: [
+    { index: 1, slot: 'cpu', slot_label: 'Processor', name: 'multicore processor', detail: 'tier 3', icon: 'cpu_chip_blue' },
+    { index: 2, slot: 'drive', slot_label: 'Storage', name: 'solid-state drive', detail: '256 KB', icon: 'card_small' },
+    { index: 3, slot: 'net', slot_label: 'Network', name: 'cellular modem', detail: '', icon: 'card_wireless' },
+  ],
+  empty_slots: [],
+  programs: [{ id: 'files', name: 'Files', desc: 'Write, read, print and copy text files.', available: 1, reason: '' },
+    ...lanPrograms.filter(([id]) => id !== 'factory').map(([id, name, desc]) => ({ id, name, desc, available: 1, reason: '' }))],
+  active: '', files: null, battery: 82,
+};
+const phoneLan: ComputerData = { ...phone, lan: { hostname: 'PHONE5550142', address: 7, fault: '' } };
+add('computer-mobile', 'computer.tmpl', phoneLan, 'Smartphone', phoneSize);
+add('computer-mobile-mail', 'computer.tmpl', { ...phoneLan, active: 'mail', mail: {
+  servers: ['HARBOUR-1'], inbox: [{ server: 'HARBOUR-1', index: 1, from: 'TOWNHALL', subject: 'Dock fees due', unread: 1 }, { server: 'HARBOUR-1', index: 2, from: 'MILL', subject: 'Flour is ready', unread: 0 }],
+  open: null, max_subject: 40, max_body: 1000 } }, 'Smartphone', phoneSize);
+add('computer-mobile-market', 'computer.tmpl', { ...phoneLan, active: 'market', market }, 'Smartphone', phoneSize);
+add('computer-mobile-smarthome', 'computer.tmpl', { ...phoneLan, active: 'smarthome', status: 'Hearth: Porch lamp off.', smarthome }, 'Smartphone', phoneSize);
+add('computer-mobile-no-signal', 'computer.tmpl', { ...phone, battery: 15, active: 'chat', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No signal: no cell tower or access point is in range.' } }, 'Smartphone', phoneSize);
+add('computer-mobile-parts', 'computer.tmpl', { ...phone, tab: 'hardware' }, 'Smartphone', phoneSize);

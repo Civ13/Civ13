@@ -207,6 +207,9 @@ var/mc_failures = 0
 	mc_check(T.data_radio_range(card) == 0 && T.data_radio_range(PCard) == T.maxrange, "only cellular cards use cell towers")
 	mc_act(PC, "open_program", "dir")
 	mc_check(length(PC.ui_data(null)["dir"]["hosts"]) == 3, "the phone's Directory lists the network")
+	mc_act(PC, "home")
+	var/list/phone_data = PC.ui_data(null)
+	mc_check(phone_data["lan"] && phone_data["lan"]["fault"] == "" && phone_data["battery"] == 100, "the phone shows its signal and battery on the home screen")
 	var/charge = P.torch_charge
 	mc_check(PC.spend_power() && P.torch_charge == charge - COMPUTER_PHONE_ACTION_COST, "each app action spends phone battery")
 	P.torch_charge = 0
