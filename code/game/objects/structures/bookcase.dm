@@ -50,12 +50,15 @@
 			return
 		if (3.0)
 			if (prob(50))
-				for (var/obj/item/weapon/book/b in contents)
-					b.loc = (get_turf(src))
-				qdel(src)
+				spill_books_and_delete()
 			return
 		else
 	return
+
+/obj/structure/bookcase/proc/spill_books_and_delete()
+	for (var/obj/item/weapon/book/b in contents)
+		b.loc = (get_turf(src))
+	qdel(src)
 
 /obj/structure/bookcase/update_icon()
 	var/book_count = contents.len
@@ -163,9 +166,7 @@
 		if (do_after(user,25,src))
 			to_chat(user, "<span class='notice'>You dismantle \the [src].</span>")
 			new /obj/item/stack/material/woodplank(get_turf(src))
-			for (var/obj/item/weapon/book/b in contents)
-				b.loc = (get_turf(src))
-			qdel(src)
+			spill_books_and_delete()
 	else if (istype(O, /obj/item/weapon/researchkit))
 		if (!map.civilizations || map.tribes)
 			return
