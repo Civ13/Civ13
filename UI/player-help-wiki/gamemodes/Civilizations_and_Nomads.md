@@ -146,7 +146,7 @@ Every nation starts as a **confederation**: the rules above, one vote per member
 
 A government's age counts when most member factions' lands have reached it. Under a confederation, two thirds of the member factions must agree to a change. A ruler decides alone, and elective governments put it to a vote. A change takes effect a day after it passes, at most once a week. The head must be a citizen with a verified Discord account.
 
-**Citizens.** In elective governments, eligible citizens can vote, stand for election and, in a democracy, propose motions from **Nation > Motions and elections**. An eligible citizen has a verified account, has been a member for 3 days and has played this week. In a democracy, a motion needs over half the votes, with at least a third of eligible citizens taking part. A change of government needs two thirds of the votes, with half of them taking part. In a senate or council, motions pass on the weighted votes of faction leaders, and a change of government still needs two thirds.
+**Citizens.** In elective governments, eligible citizens can vote, stand for election and, in a democracy, propose motions from **Nation > Motions and elections**. An eligible citizen has a verified account, has been a member for 3 days and has played this week. Your house counts as one citizen with one vote, and a nation seat or office you win belongs to your house. In a democracy, a motion needs over half the votes, with at least a third of eligible citizens taking part. A change of government needs two thirds of the votes, with half of them taking part. In a senate or council, motions pass on the weighted votes of faction leaders, and a change of government still needs two thirds.
 
 **Succession.** A head who stays away too long loses the seat. That is 7 days for a monarch, king, eldest or High Priest and 3 days for the others.
 
@@ -305,10 +305,10 @@ You can take a new name, for a new faith, a trade, a fresh start or any other re
 
   - A faction starts with a **Treasurer**, who keeps the [strongbox](../guides/Guide_to_Money.md#faction-treasury), and a **Registrar**, who keeps the [land register](../guides/Guide_to_Money.md#land-and-deeds).
   - The leader can create up to 12 offices, such as Judge or Herald, and choose what each one may do. The choices are keeping the treasury, keeping the land register, cutting and revoking [seals](../guides/Guide_to_Paperwork.md), cutting coin dies, holding court, issuing papers, making treaties, and moving the faction's hall and fixtures.
-  - The leader appoints members to offices, for a set number of days or with no limit, and can dismiss them.
+  - The leader appoints members to offices, for a set number of days or with no limit, and can dismiss them. An office belongs to the holder's house, so any of their characters in the faction can act for it.
   - A [faction seal](../guides/Guide_to_Paperwork.md) cut for an office gives that office's powers to whoever carries it. To lend an office, hand over its seal. Revoke the seal to take it back.
   - The leader can call an **election** for the leadership or for any office. The leader can also set a **term**. Any member can call a leadership election if the leader has served longer than the term, if no one leads, or if the leader hasn't played for more than 3 days.
-  - An election lasts 30 minutes. Members **stand** as candidates and **vote**, one vote each. The most votes wins, and a tie goes to whoever stood first. An elected leader takes over the faction. An elected officer serves for the faction's term.
+  - An election lasts 30 minutes. Members **stand** as candidates and **vote**, one vote per house: however many of your characters are in the faction, you stand once and vote once. The most votes wins, and a tie goes to whoever stood first. An elected leader takes over the faction. An elected officer serves for the faction's term.
 
 #### Laws and courts
 
