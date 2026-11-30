@@ -10,12 +10,13 @@ ROOT = Path(__file__).resolve().parents[2]
 BASE = '9db2b2f42a5fbbb0bdd49d50a2672da6111a7709'
 SOURCE = 'code/game/objects/structures/animalspawner/wolfcave.dm'
 PARENT = 'code/game/objects/structures/animalspawner/animal_spawner.dm'
-CAVE = '/obj/structure/animalspawner/wolfcave'
+PARENT_CAVE = '/obj/structure/animalspawner'
+CAVE = PARENT_CAVE + '/wolfcave'
 CASES = ('fixed', 'world-scan', 'duplicate-start', 'missing-stop',
          'saved-flag', 'missing-recount', 'baseline')
 METHODS = ('New()', 'Destroy()', 'persistence_runtime_var(key)',
-           'proc/Tick()', 'proc/Ticker()', 'proc/reproduction()',
-           'proc/wolf_out()', 'proc/process_cub(', 'proc/set_cavetype()', 'full/New()')
+           'proc/Tick()', 'proc/Ticker()', 'proc/wolf_out()', 'proc/process_cub(', 'full/New()')
+POPULATION_METHODS = ('proc/set_cavetype()', 'proc/reproduction()', 'proc/update_cave_population()')
 
 
 def read(path, root=ROOT):
@@ -43,9 +44,14 @@ def production(case='fixed', root=ROOT):
     if case == 'baseline':
         source = subprocess.check_output(
             ['git', '-C', str(root), 'show', f'{BASE}:{SOURCE}'], timeout=10).decode('utf-8').replace('\r\n', '\n')
-    suffixes = METHODS if case != 'baseline' else tuple(
-        s for s in METHODS if s not in ('Destroy()', 'persistence_runtime_var(key)'))
-    result = '\n'.join(method(source, s) for s in suffixes)
+        suffixes = ('New()', 'proc/Tick()', 'proc/Ticker()', 'proc/reproduction()',
+                    'proc/wolf_out()', 'proc/process_cub(', 'proc/set_cavetype()', 'full/New()')
+        result = '\n'.join(method(source, suffix) for suffix in suffixes)
+    else:
+        parent = read(PARENT, root)
+        methods = [method(parent, suffix, PARENT_CAVE) for suffix in POPULATION_METHODS]
+        methods.extend(method(source, suffix) for suffix in (*METHODS, 'set_cavetype()'))
+        result = '\n'.join(methods)
     if case == 'world-scan':
         result = once(result, '\t\ttotal_population = males + females + cubs\n\t\tTicker()\n',
                       '\t\tfor(var/obj/structure/animalspawner/wolfcave/B in world)\n'

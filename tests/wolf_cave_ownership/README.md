@@ -63,8 +63,9 @@ Run with a verified Python executable (use its full path on Windows):
 ```
 
 The source checks enforce ownership, recount ordering, five-second wait, retirement
-and custom-save exclusions, and compare six unchanged gameplay procedure hashes
-with the audited base. Generated-source negative controls independently restore a
+and custom-save exclusions. They check both species' population update order
+and compare the audited wolf-specific and shared population procedure hashes.
+Generated-source negative controls independently restore a
 world scan, remove the duplicate-start guard, remove the stop, omit the save hook,
 and omit the recount. The historical source is loaded directly from the pinned
 Git object. These checks do not compile or execute DM.
@@ -77,8 +78,10 @@ dirty candidate; preparation alone is not exact-commit runtime acceptance.
 
 ## Native controls prepared for parent review; runtime pending
 
-The generated fixture extracts the actual cave constructors, Tick, Destroy,
-persistence hook, Ticker, reproduction, climate and wolf emission procedures.
+The current fixture cases extract the cave constructors, Tick, Destroy,
+persistence hook, Ticker, climate and wolf emission procedures, along with the
+shared population procedures. The historical control retains its own population
+procedures.
 Adapters replace the parent environment, area lookup and wolf mobs, including
 Civ13's inherited `/atom/movable` declaration of `var/anchored = FALSE`;
 there is no normal game startup, map import, serializer, AI, client or external
