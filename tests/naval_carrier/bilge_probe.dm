@@ -967,6 +967,105 @@ var/naval_runtime_error = FALSE
 	qdel(mast)
 	qdel(tiller)
 
+// Sea legs, seasickness and scurvy (naval/life_aboard.dm).
+// Life ring and sea still (naval/life_ring.dm).
+/proc/life_ring_checks()
+	var/mob/living/human/naval_probe/H = new(locate(10, 12, 2))
+	H.stat = CONSCIOUS
+	naval_check(!H.holds_life_ring(), "empty hands hold no life ring")
+	var/obj/item/life_ring/ring = new(locate(10, 12, 2))
+	H.put_in_hands(ring)
+	naval_check(H.holds_life_ring(), "a life ring in hand is held")
+	H.drop_from_inventory(ring)
+	ring.forceMove(locate(40, 12, 2))
+	naval_check(ring.icon_state == "life_ring_water", "on open water it lies flat ([ring.icon_state])")
+	naval_check(!ring.sinkable, "and the sea does not take it")
+	ring.forceMove(locate(10, 12, 2))
+	naval_check(ring.icon_state == "life_ring", "on the sand it stands ([ring.icon_state])")
+	qdel(ring)
+	qdel(H)
+	var/obj/structure/sea_still/still = new(locate(5, 5, 2))
+	still.reagents.add_reagent("water", 10)
+	still.reagents.add_reagent("sodiumchloride", 2)
+	still.process()
+	naval_check(still.fresh == 0 && !still.working, "a cold still makes no fresh water")
+	var/obj/structure/brazier/B = new(locate(6, 5, 2))
+	B.on = TRUE
+	still.process()
+	naval_check(still.fresh == 1 && still.working && still.icon_state == "distillery1", "over a lit brazier it boils a unit a step ([still.fresh])")
+	for (var/i = 1 to 20)
+		still.process()
+	naval_check(still.fresh == 10 && still.reagents.get_reagent_amount("water") <= 0 && !still.working, "the brine boils dry into ten units of fresh water ([still.fresh])")
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(5, 6, 2))
+	naval_check(sea_still_draw(still, pail, null) && pail.reagents.get_reagent_amount("water") == 10 && still.fresh == 0, "an empty pail draws the fresh water")
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail2 = new(locate(5, 6, 2))
+	naval_check(sea_still_draw(still, pail2, null) && near(pail2.reagents.get_reagent_amount("sodiumchloride"), 2), "a second pail scrapes out the salt")
+	naval_check(!sea_still_draw(still, new /obj/item/weapon/reagent_containers/glass/bucket(locate(5, 6, 2)), null), "then the still is empty")
+	qdel(B)
+	qdel(still)
+
+/proc/aboard_checks()
+	var/wind_was = map.windspeedvar
+	var/from_was = map.winddirection
+	map.windspeedvar = 1
+	map.winddirection = "West"
+	var/obj/structure/hull_tiller/tiller = bilge_hull(22, 44, 24, 50, "Lugger")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/mob/living/human/naval_probe/H = new(locate(23, 45, 2))
+	H.stat = CONSCIOUS
+	L.step_aboard(30)
+	naval_check(H.sea_legs == 0, "lying at anchor earns no sea legs")
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(23, 48, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(L.under_way(), "under way")
+	L.step_aboard(30)
+	naval_check(abs(H.sea_legs - 0.5) < 0.01 && H.sea_legs_name() == "no sea legs yet", "half a minute under way earns half a point ([H.sea_legs])")
+	for (var/i = 1 to 200)
+		L.step_aboard(30)
+	naval_check(H.sea_legs == 100 && H.sea_legs_name() == "an old salt's sea legs", "a hundred minutes under way earns them all")
+	H.sea_legs_at = world.realtime - 20 MINUTES
+	naval_check(abs(H.sea_legs_now() - 99) < 0.05, "twenty minutes ashore fade them by a point ([H.sea_legs])")
+	// Seasickness only without sea legs.
+	naval_check(!H.seasick_roll(30), "with sea legs nobody is sick")
+	H.sea_legs = 0
+	var/sick = FALSE
+	for (var/i = 1 to 100)
+		if (H.seasick_roll(30))
+			sick = TRUE
+			break
+	naval_check(sick && H.seasick_next > world.time, "without them a rough sea makes you sick")
+	naval_check(!H.seasick_roll(30), "but not twice in five minutes")
+	// Scurvy.
+	var/gate_was = map.diet_penalties
+	map.diet_penalties = TRUE
+	H.diet_ensure()
+	H.diet_reserves["vitamins"] = 0
+	for (var/i = 1 to 3599)
+		H.handle_scurvy()
+	naval_check(H.scurvy_recovery_factor() == 1 && isnull(H.scurvy_text()), "an hour short of vitamins shows nothing yet")
+	H.handle_scurvy()
+	naval_check(H.scurvy_recovery_factor() == 0.75 && findtext(H.scurvy_text(), "scurvy"), "then scurvy slows stamina recovery to three quarters")
+	H.scurvy = 7200
+	naval_check(H.scurvy_recovery_factor() == 0.5, "bad scurvy halves it")
+	H.diet_reserves["vitamins"] = 60
+	for (var/i = 1 to 1800)
+		H.handle_scurvy()
+	naval_check(H.scurvy == 0 && H.scurvy_recovery_factor() == 1, "vitamins cure it four times as fast as it came")
+	map.diet_penalties = FALSE
+	H.scurvy = 0
+	H.diet_reserves["vitamins"] = 0
+	H.handle_scurvy()
+	naval_check(H.scurvy == 0, "where the diet does not matter there is no scurvy")
+	map.diet_penalties = gate_was
+	map.windspeedvar = wind_was
+	map.winddirection = from_was
+	qdel(mast)
+	qdel(tiller)
+
 // Stations and the watch (hull_watch.dm).
 /proc/watch_checks()
 	var/obj/structure/hull_tiller/tiller = bilge_hull(52, 5, 54, 14, "Snow")
@@ -1368,6 +1467,8 @@ var/naval_runtime_error = FALSE
 		anchor_checks()
 		rigging_checks()
 		duties_checks()
+		aboard_checks()
+		life_ring_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()

@@ -367,3 +367,38 @@ are left out.
   trims it too. `aback` is not saved; the ship's work lists sails aback.
 
 Probe: `capstan_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Living aboard: sea legs, seasickness and scurvy
+
+Code: `code/modules/naval/life_aboard.dm` (life-at-sea phase 3a).
+
+- **Sea legs** (`sea_legs`, 0 to 100) grow by a point a minute for everyone
+  aboard a built hull while she is under way (`step_aboard`, from
+  `step_ledger`), and fade a point every 20 minutes ashore, worked out from
+  `sea_legs_at` (world.realtime) the next time they are read.
+- **Seasickness:** under way in wind 3 or more, someone with fewer than 50 sea
+  legs rolls each step: (50 - legs) x 0.4% per half minute. Sick, they lose 3
+  mood and vomit, at most once in 5 minutes.
+- **Scurvy** (`scurvy`, life ticks) builds a point a tick where diet penalties
+  are on and the vitamins reserve is depleted (below 13.3), and falls 4 a tick
+  once vitamins are adequate (40). At 3600 stamina recovers at 0.75
+  (`diet_recovery_factor`), at 7200 at 0.5. Check Diet says so.
+- Both travel between regions in the `sea` entry of the travel `condition`.
+
+Probe: `aboard_checks()` in `tests/naval_carrier/bilge_probe.dm`; travel in
+`tests/travel_condition/probe.dm`.
+
+## Life rings and the sea still
+
+Code: `code/modules/naval/life_ring.dm` (life-at-sea phase 3b).
+
+- **Life ring** (4 cloth, Wagons & Ships): held in either hand, it floats its
+  holder in deep open water the way a lifejacket does (`holds_life_ring`, in
+  the floating check of `human_helpers.dm`). Thrown, it lies flat on the water
+  where it lands and can be picked up by a swimmer.
+- **Sea still** (10 copper, Wagons & Ships): salt water poured into its pan
+  (100 units) boils off at a unit a step into a 100-unit fresh tank while a lit
+  brazier, stove or oven stands within a tile. An empty open container used on
+  it draws the fresh water; once the pan boils dry it scrapes out the salt.
+
+Probe: `life_ring_checks()` in `tests/naval_carrier/bilge_probe.dm`.
