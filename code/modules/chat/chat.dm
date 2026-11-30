@@ -114,9 +114,9 @@
 	return TRUE
 
 // Live ship-work cue only: never put it in the chat backlog.
-/datum/chat/proc/send_shanty_cue(session, beat, duration)
+/datum/chat/proc/send_shanty_cue(session, beat, duration, volume = 0)
 	if (client && is_ready)
-		client << output(list2params(list(session, beat, duration)), "browser_chat:receiveShanty")
+		client << output(list2params(list(session, beat, duration, volume)), "browser_chat:receiveShanty")
 
 //this skips sanitisation so make sure you use it on safe html ONLY
 //DO NOT use this for player inputs!

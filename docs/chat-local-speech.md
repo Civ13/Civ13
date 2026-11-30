@@ -26,7 +26,10 @@ unaffected.
 On a commissioned ship, choose **Weigh anchor with a shanty** at the tiller.
 Crew can click a nearby capstan to join or leave the response. The verse ends
 with the work and does not affect how fast the anchor comes up. The call and
-response stays within earshot aboard that ship, with captions in IC chat.
+response stays within five tiles and within earshot aboard that ship, with
+captions in IC chat. Audio is loudest at the lead singer or the nearest capstan
+that is answering, and fades toward the edge of earshot. Walking out of range
+stops an active cue.
 To hear it aloud, turn on **Play sea shanties on this device** under **Tabs...**.
 This is separate from ordinary speech and starts off. On a client without local
 speech, the captions still work.

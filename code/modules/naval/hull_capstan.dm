@@ -20,6 +20,8 @@
 #define HULL_TRIM_TIME 20
 #define SHANTY_BEAT (2 SECONDS)
 #define SHANTY_VERSE_BEATS 6
+#define SHANTY_HEARING_RANGE 5
+#define SHANTY_HEARING_CHECK 5
 
 /obj/structure/hull_capstan
 	name = "capstan"
@@ -61,6 +63,8 @@
 	var/deadline
 	var/beat = 0
 	var/timer
+	var/hearing_timer
+	var/beat_ends
 	var/list/hands = list()
 	var/list/listeners = list()
 
@@ -75,6 +79,8 @@
 /datum/anchor_shanty/Destroy()
 	if (timer)
 		deltimer(timer)
+	if (hearing_timer)
+		deltimer(hearing_timer)
 	for (var/client/C in listeners)
 		C.chat?.send_shanty_cue(session, 0, 0)
 	if (ledger && ledger.anchor_shanty == src)
@@ -105,28 +111,70 @@
 		hands[H] = C
 		to_chat(H, SPAN_NOTICE("You join the shanty chorus."))
 
+// Use the singer for a call and only the capstans actually answering for a
+// response. A chorus heard from multiple capstans is still one voice cue.
+/datum/anchor_shanty/proc/beat_sources()
+	if (beat % 2)
+		return list(leader)
+	. = list()
+	for (var/mob/living/human/H in hands)
+		if (H.client && at_capstan(H, hands[H]))
+			. |= hands[H]
+
+/datum/anchor_shanty/proc/listener_volume(atom/source, mob/living/M)
+	var/turf/origin = get_turf(source)
+	var/turf/target = get_turf(M)
+	if (!origin || !target || origin.z != target.z || !istype(M) || M.stat || M.ear_deaf > 0 || !ledger.deck_holds(target))
+		return 0
+	return local_performance_volume(get_dist(origin, target), SHANTY_HEARING_RANGE)
+
+// Check only the recipients of the current beat between cues. The full
+// earshot query runs again for the next beat. A stale client or deck departure
+// doesn't stay subscribed to the rest of the song.
+/datum/anchor_shanty/proc/check_listener_range()
+	hearing_timer = null
+	if (!working())
+		qdel(src)
+		return
+	var/list/sources = beat_sources()
+	for (var/client/C in listeners.Copy())
+		var/in_range = FALSE
+		for (var/atom/source in sources)
+			if (listener_volume(source, C.mob))
+				in_range = TRUE
+				break
+		if (!in_range)
+			C.chat?.send_shanty_cue(session, 0, 0)
+			listeners -= C
+	if (listeners.len && world.time + SHANTY_HEARING_CHECK < beat_ends)
+		hearing_timer = addtimer(CALLBACK(src, PROC_REF(check_listener_range)), SHANTY_HEARING_CHECK, TIMER_STOPPABLE)
+
 /datum/anchor_shanty/proc/next_beat()
 	timer = null
+	if (hearing_timer)
+		deltimer(hearing_timer)
+		hearing_timer = null
 	if (!working() || beat >= SHANTY_VERSE_BEATS)
 		qdel(src)
 		return
 	beat++
 	var/duration = min(SHANTY_BEAT, deadline - world.time)
+	beat_ends = world.time + duration
 	var/list/nearby = list()
-	for (var/mob/living/M in hearers(5, helm))
-		if (M.client && !M.stat && ledger.deck_holds(get_turf(M)))
-			nearby |= M.client
+	for (var/atom/source in beat_sources())
+		for (var/mob/living/M in hearers(SHANTY_HEARING_RANGE, source))
+			if (!M.client)
+				continue
+			var/volume = listener_volume(source, M)
+			if (volume && (!nearby[M.client] || volume > nearby[M.client]))
+				nearby[M.client] = volume
 	for (var/client/C in listeners - nearby)
 		C.chat?.send_shanty_cue(session, 0, 0)
 	listeners = nearby
-	var/chorus = FALSE
-	for (var/mob/living/human/H in hands)
-		if (at_capstan(H, hands[H]) && H.client && (H.client in nearby))
-			chorus = TRUE
-	// Calls are odd. Leave space for the response until someone joins.
-	if (beat % 2 || chorus)
-		for (var/client/C in listeners)
-			C.chat?.send_shanty_cue(session, beat, duration)
+	for (var/client/C in listeners)
+		C.chat?.send_shanty_cue(session, beat, duration, listeners[C])
+	if (listeners.len && duration > SHANTY_HEARING_CHECK)
+		hearing_timer = addtimer(CALLBACK(src, PROC_REF(check_listener_range)), SHANTY_HEARING_CHECK, TIMER_STOPPABLE)
 	timer = addtimer(CALLBACK(src, PROC_REF(next_beat)), duration, TIMER_STOPPABLE)
 
 // ---- Weighing anchor ----
@@ -246,3 +294,5 @@
 
 #undef SHANTY_BEAT
 #undef SHANTY_VERSE_BEATS
+#undef SHANTY_HEARING_RANGE
+#undef SHANTY_HEARING_CHECK

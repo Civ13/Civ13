@@ -2228,6 +2228,7 @@
                 if (shanty) {
                     utterance.pitch = shanty.chorus ? 1.05 : 0.85;
                     utterance.rate = 1.1;
+                    utterance.volume = shanty.volume;
                 }
                 activeLocalSpeech = utterance;
                 activeShanty = shanty ? shanty.session : null;
@@ -2282,20 +2283,22 @@
             nextLocalSpeech();
         }
 
-        function receiveShanty(session, beat, duration) {
+        function receiveShanty(session, beat, duration, volume) {
             if (!/^[0-9a-f]{32}$/.test(session) || !/^[0-6]$/.test(beat)
-                || !/^(?:0|[1-9]|1[0-9]|20)$/.test(duration)) return;
+                || !/^(?:0|[1-9]|1[0-9]|20)$/.test(duration)
+                || !/^(?:0|[1-9][0-9]?|100)$/.test(volume)) return;
             beat = Number(beat);
             duration = Number(duration);
+            volume = Number(volume);
             if (beat === 0) {
-                if (duration !== 0) return;
+                if (duration !== 0 || volume !== 0) return;
                 if (activeShanty === session) {
                     cancelSpeechUtterance();
                     nextLocalSpeech();
                 }
                 return;
             }
-            if (!duration || !ANCHOR_SHANTY[beat - 1]
+            if (!duration || !volume || !ANCHOR_SHANTY[beat - 1]
                 || (lastShantySession === session && beat <= lastShantyBeat)) return;
             lastShantySession = session;
             lastShantyBeat = beat;
@@ -2310,7 +2313,7 @@
             if (activeShanty) cancelSpeechUtterance();
             if (activeLocalSpeech) return;
             const voice = localSpeechVoice();
-            if (voice) speakLocally(line, voice, null, { session, chorus, duration: duration * 100 });
+            if (voice) speakLocally(line, voice, null, { session, chorus, duration: duration * 100, volume: volume / 100 });
         }
 
         function loadSpeechPreference(key) {

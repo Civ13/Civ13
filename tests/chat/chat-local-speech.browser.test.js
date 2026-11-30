@@ -161,8 +161,9 @@ async function verifySpeech(storageMode) {
 
     const session = 'a'.repeat(32);
     const other = 'b'.repeat(32);
-    const cue = (id, beat, duration = 20) => page.evaluate(
-      ([key, step, time]) => window.receiveShanty(key, String(step), String(time)), [id, beat, duration]);
+    const cue = (id, beat, duration = 20, volume = beat === 0 ? 0 : 100) => page.evaluate(
+      ([key, step, time, gain]) => window.receiveShanty(key, String(step), String(time), String(gain)),
+      [id, beat, duration, volume]);
     const shantyOption = page.locator('#chat-shanty-on');
     await page.evaluate(() => { window.calls.length = 0; });
     assert.ok(!(await shantyOption.isChecked()));
@@ -171,21 +172,25 @@ async function verifySpeech(storageMode) {
     assert.deepEqual(await speakLog(page), [], 'ordinary TTS does not opt in to shanties');
     await page.locator('#chat-tts-on').uncheck();
     await shantyOption.check();
-    await cue(session, 2);
+    await cue(session, 2, 20, 25);
     assert.deepEqual(await speakLog(page), [['Heave, my hearties, heave!', 'Local voice']]);
-    assert.deepEqual(await page.evaluate(() => [window.active.pitch, window.active.rate]), [1.05, 1.1]);
+    assert.deepEqual(await page.evaluate(() => [window.active.pitch, window.active.rate, window.active.volume]), [1.05, 1.1, 0.25]);
     await cue(session, 2);
     await cue(other, 0, 0);
     const beforeStop = await page.evaluate(() => window.cancels);
+    await cue(session, 0, 0, 25);
+    assert.equal(await page.evaluate(() => window.cancels), beforeStop, 'invalid stop keeps active sound');
     await cue(session, 0, 0);
     assert.equal(await page.evaluate(() => window.cancels), beforeStop + 1, 'only a matching stop cancels');
     await finish(page);
     await cue(session, 3, 1); // Re-entering hearing range in the same work session.
-    assert.equal(await page.evaluate(() => window.active.pitch), 0.85);
+    assert.deepEqual(await page.evaluate(() => [window.active.pitch, window.active.volume]), [0.85, 1]);
     await page.waitForFunction(count => window.cancels === count, beforeStop + 2);
     await cue(session, 'arbitrary text');
     await cue('bad-session', 4);
     await cue(session, 4, 21);
+    await cue(session, 4, 20, 101);
+    await cue(session, 4, 20, 0);
     await page.evaluate(() => window.selectChatTab(2));
     await cue(session, 4);
     await page.evaluate(() => window.selectChatTab(0));

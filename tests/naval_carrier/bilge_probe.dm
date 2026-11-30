@@ -938,6 +938,11 @@ var/naval_runtime_error = FALSE
 	L.anchor_shanty = verse
 	verse.next_beat()
 	naval_check(verse.beat == 1 && verse.timer, "anchored crew work starts a bounded shanty")
+	naval_check(local_performance_volume(0, 5) == 100 && local_performance_volume(2, 5) == 70 && local_performance_volume(5, 5) == 25 && local_performance_volume(6, 5) == 0, "shanty volume falls with tile distance and stops past five tiles")
+	naval_check(verse.listener_volume(H, H) == 100 && verse.listener_volume(H, hand) == 25 && !verse.listener_volume(H, ashore), "distance is taken from the call, and an off-ship listener is excluded")
+	hand.ear_deaf = 10
+	naval_check(!verse.listener_volume(H, hand), "a deaf listener receives no audible shanty")
+	hand.ear_deaf = 0
 	verse.toggle_hand(ashore, cap)
 	verse.toggle_hand(hand, cap)
 	naval_check((hand in verse.hands) && !(ashore in verse.hands), "only a hand beside the ship's capstan can join the chorus")
