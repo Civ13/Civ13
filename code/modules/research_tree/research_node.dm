@@ -3385,6 +3385,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/legcuffs" = "law_order",
 		"/obj/item/weapon/whistle/tin" = "law_order",
 		"/obj/item/taperoll/police" = "law_order",
+		// --- mine safety (mine_damp.dm) ---
+		"/obj/item/flashlight/lantern/safety" = "blast_furnaces",
+		"/obj/item/canary_cage" = "deep_quarrying",
+		"/obj/structure/mine_fan" = "steam_power",
 		// --- era instruments (era_instruments.dm) ---
 		"/obj/item/shamisen/era/lyre" = "bronze_working",
 		"/obj/item/shamisen/era/lute" = "workshops",

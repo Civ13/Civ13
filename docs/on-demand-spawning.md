@@ -35,8 +35,41 @@ and override:
 | `kind_ceiling(K)` | most of one kind alive at once (default `max_target`) |
 | `site_ok(T, K)` | TRUE when K may stand at T |
 | `spawned(A, K)` | hook on each new animal (call `..()`) |
+| `owns(A)` | TRUE when the population counts, keeps or removes A (default: any `mob_root`) |
+| `keep_anyway(A)` | TRUE to keep an unwatched animal this cycle (default: being pulled) |
+| `mob_kind_key(A)` / `kind_key(K)` | the key an animal and a kind count under (default: the type path) |
+| `kinds_near(V)` | the kinds worth trying around visitor turf V (default: `kinds()`) |
+| `make_animal(K, T, index)` | makes herd member `index` of K at T (default: `new K.path(T)`) |
 
 Every concrete subtype (one with `mob_root` set) runs automatically; there is
 nothing to register. `on_demand_population(path)` returns the running
 instance, and a test can call `cycle(list_of_turfs)` on it to stand in for
 visitors (see `tests/submarine/sea_life_probe.dm`).
+
+## Land wildlife
+
+Code: `code/modules/ecology/land_wildlife.dm`; probe
+`tests/ecology_spawning/on_demand_probe.dm`.
+
+On maps with `ecology_on_demand` (every Nomads map), the ecology spawner no
+longer tops up a standing map-wide population. `/datum/on_demand_population/land_wildlife`
+uses the ecology species table instead: kinds whose biome is at the visitor or
+at the edge of the ring, each capped at the species' habitat-sized target and
+the map's `ecology_wildlife_cap`. Visitors are living players and Ada
+characters off the seabed and out of practice rooms. Sites follow the usual
+habitat rules, stay out of busy (settled) heatmap cells and away from crowds.
+Ranges: share 12 within 32 tiles, ring 18-30, removal past 48.
+
+Owned animals never vanish. Its `mob_root` is every simple animal, so `owns()`
+narrows it to animals marked `on_demand_transient`: the ones it spawned, wild
+young born beside them, and, once per world start, plainly wild animals
+already standing in the open (an ecology species with no friend, name, lead,
+rider, buckle, taming trust or homing loft, a domestic kind still wild).
+Any of those stakes later clears the mark for good. Living temporary animals
+are never saved (`save_skips_wildlife`); carcasses are kept and rot as usual.
+
+Hunting memory: each temporary animal people kill marks its 32x32 block;
+new animals are refused there with 20% per remembered kill (at most 90%),
+and one kill is forgotten each half hour. Trap lines (`stone_age_traps.dm`)
+roll their catches when someone looks, so on wildlife ground they count one
+unseen animal unless the block holds three or more remembered kills.

@@ -291,6 +291,9 @@ var/eco_runtime_error = FALSE
 // Shy spawning: a crowd of any species blocks wild spawns and matings there.
 /proc/eco_shy_checks()
 	var/turf/T = locate(30, 30, 1)
+	// Deer left by the cycle checks stand at random sites; clear them so none crowds the spot.
+	for (var/mob/living/simple_animal/deer/eco_probe/old in living_mob_list)
+		qdel(old)
 	var/list/crowd = list()
 	for (var/i = 1, i <= 7, i++)
 		crowd += new /mob/living/simple_animal/deer/eco_probe(locate(28 + i % 4, 28 + round(i / 4), 1))

@@ -111,6 +111,7 @@ var/global/datum/wildlife_deaths/wildlife_deaths = new
 		return
 	var/cause = A.death_cause()
 	causes[cause] = (causes[cause] || 0) + 1
+	land_wildlife_record_kill(A, cause)
 	if (cause == "starvation")
 		var/datum/ecology_species/S = ecology_species_for_type(A.type)
 		var/kind = S ? S.name : "[initial(A.name)]"
