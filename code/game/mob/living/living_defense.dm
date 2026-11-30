@@ -309,14 +309,11 @@
 	fire_stacks = Clamp(fire_stacks + add_fire_stacks, FIRE_MIN_STACKS, FIRE_MAX_STACKS)
 
 var/obj/generic_living_fire_overlay = null
-var/obj/human_fire_overlay = null
-var/obj/human_fire_overlay_lying = null
 
 /mob/living/proc/handle_fire()
 
-	if (human_fire_overlay)
+	if (generic_living_fire_overlay)
 		overlays -= generic_living_fire_overlay
-		overlays -= human_fire_overlay
 
 	if (fire_stacks < 0)
 		fire_stacks = min(0, ++fire_stacks) //If we've doused ourselves in water to avoid fire, dry off slowly
@@ -336,35 +333,19 @@ var/obj/human_fire_overlay_lying = null
 	var/turf/location = get_turf(src)
 	location.hotspot_expose(fire_burn_temperature(), 50, TRUE)
 */
-	if (!human_fire_overlay)
-		human_fire_overlay = new
-		human_fire_overlay.icon = 'icons/mob/OnFire.dmi'
-		human_fire_overlay.icon_state = "Standing"
-		human_fire_overlay.layer = MOB_LAYER + 1
-
-		human_fire_overlay_lying = new
-		human_fire_overlay_lying.icon = 'icons/mob/OnFire.dmi'
-		human_fire_overlay_lying.icon_state = "Lying"
-		human_fire_overlay_lying.layer = MOB_LAYER + 1
-
-		generic_living_fire_overlay = new
-		generic_living_fire_overlay.icon = 'icons/mob/OnFire.dmi'
-		generic_living_fire_overlay.icon_state = "Generic_mob_burning"
-		generic_living_fire_overlay.layer = MOB_LAYER + 1
-
 	apply_damage(ceil(fire_stacks/3)+1, BURN, "chest", FALSE) // because fire does 0.2 damage per tick
 	if (prob((fire_stacks * 10) + 5))
 		if (!lying)
 			visible_message("<span class = 'danger'>[src] falls over in pain.</span>")
 		Weaken(fire_stacks+1)
 
-	if (ishuman(src))
-		var/mob/living/human/H = src
-		if (H.lying)
-			overlays += human_fire_overlay_lying
-		else
-			overlays += human_fire_overlay
-	else
+	// The human appearance compositor owns its flame layer.
+	if (!ishuman(src))
+		if (!generic_living_fire_overlay)
+			generic_living_fire_overlay = new
+			generic_living_fire_overlay.icon = 'icons/mob/OnFire.dmi'
+			generic_living_fire_overlay.icon_state = "Generic_mob_burning"
+			generic_living_fire_overlay.layer = MOB_LAYER + 1
 		overlays += generic_living_fire_overlay
 
 /mob/living/fire_act()
