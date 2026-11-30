@@ -249,7 +249,7 @@ var/global/list/los_active_contexts
 		return FALSE
 	if (blockers.len != other.blockers.len)
 		return FALSE
-	for (var/i = 1, i <= blockers.len, i++)
+	for (var/i in 1 to blockers.len)
 		var/datum/los_cell/A = blockers[i]
 		var/datum/los_cell/B = other.blockers[i]
 		if (!A || !B || A.tile_x != B.tile_x || A.tile_y != B.tile_y || A.cell_x != B.cell_x || A.cell_y != B.cell_y || A.surface_owner != B.surface_owner || A.owners != B.owners)
