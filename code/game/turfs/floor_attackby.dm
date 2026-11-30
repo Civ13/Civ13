@@ -934,6 +934,7 @@
 	for (var/chance in list(copper_chance, tin_chance, iron_chance, zinc_chance, coal_chance, saltpeter_chance, sulphur_chance, lead_chance, uranium_chance, silver_chance, gold_chance, diamond_chance, bauxite_chance))
 		no_ore_chance *= 1 - chance / 100
 	var/found_ore = FALSE
+	var/found_coal = FALSE
 	var/list/rubble = bulk_quarry ? list() : null
 	if (H)
 		H.adaptStat("strength", 1) // One completed action, even with several ores.
@@ -992,6 +993,8 @@
 		if (H)
 			to_chat(H, SPAN_GREEN_BOLD("You found some <font color=#A9A9A9><b>coal</font></b>!")) // no material
 		found_ore = TRUE
+		found_coal = TRUE
+	mining_damp(H, area_above || istype(map, /obj/map_metadata/nomads/mine), found_coal) // Firedamp and blackdamp below ground; see mine_damp.dm.
 	if (prob(saltpeter_chance) && saltpeter_chance)
 		var/rolled_saltpeter = 8
 		if (istype(get_area(src), /area/caribbean/void/caves/special))
