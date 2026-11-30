@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '71f9640c1b1651294feb5faea237bcf93548fc9f'
+WIKI_REVIEWED_REVISION = '740d6b3211bd055805b406afa9c48307d9857f2a'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -134,7 +134,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Fishing.md': ('bf8032bff6af977f89793883b0c4565f2f87f4497d18dee75ea5efe816898375', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('d8fa16a65959d1c7f632c782de1129a9c6dfade1614a9e55ebcdd92851e972df', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('df64411e18439f8f71e0ae1a9d8677ddac9ac2022ab15c1f81d518905ff2c4b7', 'medical heal injury wound surgery'),
+    'guides/Guide_to_Medical.md': ('fd02f6a20be3f32686f9ce2b2757bbae9f7b19762b9bc887db06196191023dc9', 'medical heal injury wound surgery'),
     'guides/Guide_to_Treatments.md': ('94239b3de9402f74d3aceb776580475a2547b702481d236c420386049ae83e11', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('56eb8dc09d3219169bc7d82f066113e5f34cc69fb0e9091cf8c20c481a34e37a', 'power battery batteries electricity generator'),
@@ -172,7 +172,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('9e5fbb38bef7101d4f81dc03843d6a96c84898edde7d6b76c5633cb76551cc3c', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping'),
+    'guides/Guide_to_Boats.md': ('ef4fdb5b5db7c559109646810241fab7b5b40cd89c7677b378ea1112a9a85ecd', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping'),
     'guides/Guide_to_Aircraft.md': ('aa62f6f26bf4ec680e58cf85217a33a3ceef1e91f8246fbd87b5c85af4e3a528', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -189,7 +189,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('a0729e7a804493ee42572e72b415571fff6d10d2356307f4c0c9c958003bbe71', 'guides overview list of guides index'),
+    'guides_overview.md': ('5601566a2e4ddbc077fd0d79404d4b0f37fc8bb479ce4fcb1f1e89ed5448e348', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
@@ -215,7 +215,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Pottery_and_Lime.md': ('a2011da6650c69805f700235d90f1e9ca64e448fc85e2de2d6f1d16bdaba5df3', 'pottery potter wheel brick bricks mould bench lime kiln quicklime bellows glassblowing glass mason saw line shaft gear box clutch steam engine hopper'),
     'guides/Guide_to_Quicksilver_Crafts.md': ('a00df82d17e266c222ab1dfb3a28d8523a975ff41af7285ae0d0d9a395f5b6ba', 'quicksilver mercury barometer thermometer mirror silvering felt hat'),
     'guides/Guide_to_Resins_and_Fabrics.md': ('dc37bc609b4940d6defc5915e8ec87b21fd5c468beb8a92d8a82556866594065', 'resin resins pitch tar turpentine rubber latex silk silkworm fabric fabrics waxed cloth oilcloth laminate'),
-    'guides/Guide_to_Space_Stations.md': ('015fcb6c782ae5daa2fa6d1a2137d72a4ad25e0dca70f7dcda1cb48955e3f4f7', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
+    'guides/Guide_to_Space_Stations.md': ('d25a33d93e411418254eb601aae33a0dc29a77c78a36a6a89d9c30d4ee70c609', 'space station stations orbit orbital module rocket launch dock docking airlock spacesuit satellite'),
+    'guides/Guide_to_Underwater_Bases.md': ('2d2a6d76884d9adf40fdcf2aefcea53a184b035d510ec9e18f5ab6bf2b788adb', 'underwater base bases seabed habitat moon pool bilge pump flooding flood marker buoy seabed works'),
     'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
@@ -237,7 +238,7 @@ WIKI_REVIEWED_GUIDES = {
     'regions/Asia.md': ('0e4ecaaee3c6a2abf65a3ba6b974e7e3f3396f8006c714b0961603f8ce6cffde', 'asia asian land region continent climate resources steppe'),
     'regions/Oceania.md': ('3a19a7841eefc7adc1ca804b9dd1fc9688b9585c0edc9bdf8440260c56de768f', 'oceania australia islands pacific land region climate resources'),
     'regions/Greenland.md': ('8e06f1f914a4ecafd1b6de468f43bbd2888519b5bcf9e309013d1601adcb0286', 'greenland arctic ice land region climate resources'),
-    'regions/Antarctica.md': ('133e02be1640374ccb33e18f7c79e9eea9d27d0ca24219f12582689934ef5fbf', 'antarctica antarctic ice south pole land region climate resources'),
+    'regions/Antarctica.md': ('243138c25bec2baa1bb66a639dfd845b7bf696f60dbd66c9f2d0b8327ce92059', 'antarctica antarctic ice south pole land region climate resources'),
     'guides/Guide_to_Pouches_and_Gemstones.md': ('7e142561f68318474ee766dc8adfe07ac1bed831a0eebf8b026894fb9c67cb46', 'pouch pouches belt belts lanyard necklace gem gems gemstone gemstones jewel jewellery jewelry cut polish marble'),
 }
 # Pages left out on purpose; `agent_preflight.py wiki-pins` does not list them as unpinned.
