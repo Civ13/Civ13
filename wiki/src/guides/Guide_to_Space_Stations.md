@@ -9,7 +9,7 @@ Everything here is in the crafting menu's **spaceflight** section.
 | Node (Industrial) | Unlocks |
 | --- | --- |
 | **Crewed Flight** | Launch pad, crewed lander |
-| **Orbital Flight** (after Crewed Flight) | Rockets, launch complex office, orbit console, truss, safety tether, orbital workshop kit, node module kit, sector beacon, edge coupler, reboost thruster, solar wings and arrays, radioisotope generator, fuel cell, radiator, cargo freighter, freight dispatcher, satellite launcher, ground station, satellites, GPS receiver, docking port, microgravity lab, orbital refinery, orbital battery, orbital shell, target designator, hull armour plate, point-defence turret |
+| **Orbital Flight** (after Crewed Flight) | Rockets, launch complex office, orbit console, truss, safety tether, orbital workshop kit, node module kit, orbital helm, sector beacon, edge coupler, reboost thruster, solar wings and arrays, radioisotope generator, fuel cell, radiator, cargo freighter, freight dispatcher, satellite launcher, ground station, satellites, GPS receiver, docking port, microgravity lab, orbital refinery, orbital battery, orbital shell, target designator, hull armour plate, point-defence turret |
 | **Sealed Habitats** (after Crewed Flight) | Habitat, greenhouse, workshop, storage and airlock module kits, hull patch kit |
 | **Life Support** (after Sealed Habitats) | CO2 scrubber, heater, electrolyser, water recycler, oxygen reclaimer, sorbent cartridge |
 | **Pressure Suits** (after Sealed Habitats) | Pressure suit, helmet, suit air tank, suit patch kit |
@@ -109,6 +109,15 @@ A **safety tether** (1 steel) clips you to a handhold: use it beside one to clip
 - **Decks.** A **node module kit** (70 steel) used on a node's open deck hatch builds a new deck above or below, with a node at the same spot. Climb between decks through open deck hatches on both sides; with both open, the two decks share air. Carry power between decks with **cable risers**.
 - **Sectors (from 2026).** Stand within 4 tiles of the edge of your station's area and use a **sector beacon** (15 electronics) to claim the space beyond it. Walk or drift off that edge to cross into the new sector. **Edge couplers** (4 copper) carry power across: secure one on a cable one tile in from the edge and another at the matching spot on the far side.
 - **Limits.** A station holds at most six decks and sectors in total. Modules and pods must stay two tiles back from every edge.
+
+## Spacecraft
+
+An **orbital helm** (electronics) turns habitat modules into a ship. Set it on the floor of a module: that module and every module docked to it fly together, with everything and everyone aboard. Pour **rocket propellant** into the helm to fill her tank (120 units).
+
+- **Thrusters.** Lying off a station or the arrival beacon, choose **Thrusters** at the helm to move her up to 8 tiles in one direction, a unit of propellant a tile.
+- **Travel.** Lay a course on the helm's chart to cross to another station, the arrival beacon or a site you have found. She burns propellant on the way. Another party's station takes her in only if one of its docking ports welcomes your party.
+- **Decks.** A node module in her hull can grow a deck: use a **node module kit** on its open deck hatch while she lies off a station or the beacon. The new deck flies with her, and so does every module you dock to it. She can have up to four decks.
+- **Limits.** A ship has at most five modules on one deck and twelve in all. Any bigger and she is a station, and the helm says so.
 
 ## Visiting other stations (from 2013)
 
