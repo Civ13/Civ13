@@ -337,6 +337,91 @@ var/obj/structure/habitat_core/B_water_probe
 	underwater_check(sheet.seabase_plan_kind() && on_sheet && on_sheet.to_code() == shelf.to_code() && findtext(sheet.name, "shelf habitat"), "a plan drawn on a sheet reads back from it")
 	qdel(sheet)
 
+// Step 5: subsea cable, hull cable glands and the cable landing station.
+/obj/structure/civ_generator/underwater_test_source/available_output()
+	return 1000
+/obj/structure/life_support/heater/underwater_cable_load
+	powerneeded = 100
+
+/proc/underwater_subsea(path, turf/T, end_a, end_b)
+	var/obj/structure/cable/C = new path(T)
+	C.set_cable_shape(end_a, end_b)
+	C.link_end_neighbors()
+	return C
+
+/proc/underwater_cable_checks()
+	// Shore at x 6 on the surface; open sea beyond it, seabed below.
+	var/turf/shore = locate(22, 8, 2)
+	shore = shore.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	var/obj/structure/habitat_core/Q0 = null
+	for (var/obj/structure/habitat_core/M in habitat_cores)
+		if (M.z == 1 && M.y >= 21)
+			Q0 = M
+	var/obj/structure/cable/bare_seabed = underwater_subsea(/obj/structure/cable, locate(28, 9, 1), EAST, WEST)
+	var/obj/structure/cable/bare_floor = underwater_subsea(/obj/structure/cable, locate(Q0.x, Q0.y, 1), EAST, WEST)
+	underwater_check(!bare_seabed.conducts() && bare_floor.conducts(), "bare cable shorts on the open seabed but not on a base's floor")
+	for (var/obj/structure/habitat_core/M in habitat_cores)
+		qdel(bare_seabed)
+	qdel(bare_floor)
+
+	var/obj/structure/cable/land = underwater_subsea(/obj/structure/cable, shore, NORTH, SOUTH)
+	var/obj/structure/civ_generator/underwater_test_source/G = new(shore)
+	G.powersource = land
+	land.connections |= G
+	var/obj/structure/cable/subsea/S0 = underwater_subsea(/obj/structure/cable/subsea, shore, EAST, WEST)
+	var/obj/structure/cable_landing/L = new(shore)
+	underwater_check(L.join_cables() == 2 && (S0 in land.connections) && (land in S0.connections), "the landing station joins the land cable and the subsea cable on its tile")
+	var/obj/structure/cable/subsea/S1 = underwater_subsea(/obj/structure/cable/subsea, locate(23, 8, 2), EAST, WEST)
+	var/obj/structure/cable/subsea/S2 = underwater_subsea(/obj/structure/cable/subsea, locate(24, 8, 2), EAST, WEST)
+	var/obj/structure/cable/subsea/S3 = underwater_subsea(/obj/structure/cable/subsea, locate(24, 8, 1), EAST, WEST)
+	underwater_check(S2.feed_tile() == S3.loc && S3.feed_link() && !length(S1.riser_links) && (S2 in S3.riser_links) && (S3 in S2.riser_links), "subsea cable on open sea joins the subsea cable on the seabed straight below")
+	var/obj/structure/cable/subsea/S4 = underwater_subsea(/obj/structure/cable/subsea, locate(25, 8, 1), EAST, WEST)
+	var/obj/structure/cable/P = underwater_subsea(/obj/structure/cable, locate(26, 8, 1), EAST, WEST)
+	underwater_check(S4.rebuild_supply() == 1000 && S0.powerflow == 1000, "the shore's supply reaches the seabed through the subsea cable")
+	var/obj/structure/life_support/heater/underwater_cable_load/on_subsea = new(locate(25, 8, 1))
+	on_subsea.powersource = S4
+	S4.connections |= on_subsea
+	var/obj/structure/life_support/heater/underwater_cable_load/on_bare = new(locate(26, 8, 1))
+	on_bare.powersource = P
+	P.connections |= on_bare
+	underwater_check(on_subsea.draw_cable_power() && !on_bare.draw_cable_power(), "a load on subsea cable is powered and one on bare seabed cable is not")
+	var/list/survey = L.survey()
+	underwater_check(survey["subsea"] == 5 && !length(survey["breaks"]) && survey["shorted"] == 1, "the station's board counts the subsea run and the shorted bare cable")
+
+	// A hull cable gland through the west wall of the workshop.
+	var/obj/structure/habitat_core/Q = null
+	for (var/obj/structure/habitat_core/M in habitat_cores)
+		if (M.z == 1 && M.y >= 21 && M.kind == "workshop")
+			Q = M
+	var/turf/wall/habitat_shell/W = Q ? locate(Q.x - 2, Q.y, 1) : null
+	underwater_check(istype(W) && sea_layer_cell(locate(Q.x - 3, Q.y, 1)), "the workshop's west hull panel faces the sea")
+	var/sealed_before = Q && Q.breaches() == 0
+	var/obj/structure/hull_gland/gland = hull_gland_fit(W, WEST)
+	var/obj/structure/cable/subsea/gland/GC = locate() in W
+	underwater_check(gland && GC && GC.cable_ends().Find(EAST) && GC.cable_ends().Find(WEST) && sealed_before && Q.breaches() == 0, "a gland carries cable through the hull without breaching it")
+	var/obj/structure/cable/subsea/out_run = underwater_subsea(/obj/structure/cable/subsea, locate(Q.x - 3, Q.y, 1), EAST, WEST)
+	var/obj/structure/cable/in_run = underwater_subsea(/obj/structure/cable, locate(Q.x - 1, Q.y, 1), EAST, WEST)
+	underwater_check((out_run in GC.connections) && (in_run in GC.connections), "the gland's cable joins the runs on both sides of the hull")
+	underwater_check(civ_data_lan_site(W, TRUE) && !civ_data_lan_site(locate(Q.x - 2, Q.y + 1, 1), TRUE), "sealed data cable can be laid through a gland and not through bare hull")
+
+	// Cuts and splicing.
+	underwater_check(S3.sever() && !S3.conducts() && S4.rebuild_supply() == 0 && S1.rebuild_supply() == 1000, "a cut subsea cable splits the run")
+	survey = L.survey()
+	underwater_check(length(survey["breaks"]) == 1 && findtext(L.board_text(), "1 break"), "the station's board reports the break")
+	underwater_check(S3.splice() && S4.rebuild_supply() == 1000, "a spliced cable carries power again")
+	underwater_check(subsea_cable_trawled(locate(25, 8, 2)) == 1 && S4.severed && subsea_cable_trawled(locate(25, 8, 2)) == 0, "a trawl dragged over subsea cable cuts it, once")
+	S4.splice()
+	S3.ex_act(3)
+	underwater_check(!S3.severed, "a distant blast leaves subsea cable whole")
+	S3.ex_act(2)
+	underwater_check(S3.severed && !QDELETED(S3), "a near blast cuts subsea cable without taking it away")
+	S3.splice()
+	underwater_check(findtext(S3.map_storage_saved_vars, "severed") && !findtext(land.map_storage_saved_vars, "severed"), "whether a subsea cable is cut is saved")
+	underwater_check(subsea_seabed_under(locate(24, 8, 2)) == S3.loc && !subsea_seabed_under(shore), "an anchor or trawl reaches the seabed only under open sea")
+
+	build_research_tree()
+	underwater_check(get_recipe_node_req("/obj/item/stack/cable_coil/subsea") == "sealed_habitats" && get_recipe_node_req("/obj/item/hull_gland") == "sealed_habitats" && get_recipe_node_req("/obj/structure/cable_landing") == "sealed_habitats", "subsea cable, the gland and the landing station are gated on Sealed Habitats")
+
 /world/New()
 	OpenPort("none")
 	try
@@ -357,6 +442,7 @@ var/obj/structure/habitat_core/B_water_probe
 		underwater_space_checks()
 		underwater_plan_checks()
 		underwater_works_checks()
+		underwater_cable_checks()
 	catch(var/exception/e)
 		underwater_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = underwater_failures, "runtime_error" = underwater_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

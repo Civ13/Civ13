@@ -8,6 +8,9 @@
 /proc/civ_data_lan_site(turf/T, sealed)
 	if (civ_data_lan_land(T))
 		return TRUE
+	// Sealed cable passes a habitat hull through a gland (space/subsea_cable.dm).
+	if (sealed && hull_gland_at(T))
+		return TRUE
 	return sealed && istype(T, /turf/floor/beach/water) && !T.density
 
 /proc/civ_data_lan_reach_seabed(mob/living/human/H, turf/T)

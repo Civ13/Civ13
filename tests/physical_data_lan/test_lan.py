@@ -101,12 +101,17 @@ class PhysicalLANTests(unittest.TestCase):
         dry = SimpleNamespace(water=False, density=False)
         wet = SimpleNamespace(water=True, density=False)
         wall = SimpleNamespace(water=True, density=True)
+        gland = SimpleNamespace(water=False, density=True, gland=True)
         source = SOURCE.replace('/turf/floor/beach/water)', 'WATER)')
         admission = adapter.project(source, '/proc/civ_data_lan_site', 'T, sealed', {
             'civ_data_lan_land': lambda t: t is dry,
             'istype': lambda t, _: t is not None and t.water,
+            'hull_gland_at': lambda t: getattr(t, 'gland', False),
             'WATER': 'water',
         })
+        # Only sealed cable passes a habitat hull, and only through a gland.
+        self.assertTrue(admission(gland, True))
+        self.assertFalse(admission(gland, False))
         self.assertTrue(admission(dry, False))
         self.assertTrue(admission(dry, True))
         self.assertFalse(admission(wet, False))

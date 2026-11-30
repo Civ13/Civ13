@@ -111,6 +111,9 @@
 
 /datum/craft/proc/set_anchor(down)
 	anchored = down
+	// An anchor that falls on subsea cable cuts it (space/subsea_cable.dm).
+	if (anchored)
+		subsea_cable_anchor_drop(src)
 	if (!anchored && speed > 0)
 		start_sailing()
 	else if (anchored)

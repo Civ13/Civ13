@@ -646,6 +646,9 @@ var/global/list/fishing_grounds_published = null
 	if (baited && line.bait_uses > 0)
 		line.bait_uses--
 	var/turf/water = fish_water_beside(H, ship)
+	// A trawl dragged along the bottom cuts subsea cable (space/subsea_cable.dm).
+	if (trawl && water)
+		subsea_cable_trawled(water)
 	var/datum/fishing_ground/G = water && fishing_ground_at(water)
 	if (!G || (G.available() < 1 && !fish_shoal_at(water)))
 		to_chat(H, trawl ? "The trawl comes up empty. These waters are fished out; sail on." : "Nothing follows the lure. These waters seem fished out; sail on.")

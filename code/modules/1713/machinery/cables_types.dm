@@ -236,7 +236,7 @@
 		to_chat(user, SPAN_WARNING("There's already a cable using one of those ends!"))
 		return
 
-	var/obj/structure/cable/C = new /obj/structure/cable(T)
+	var/obj/structure/cable/C = new cable_type(T)
 	C.color = color
 	C.cable_color = cable_color
 	amount -= 1
@@ -251,6 +251,7 @@
 			junction.connect_cables()
 			break
 	C.rebuild_supply()
+	C.cable_laid(user)
 	if (amount <= 0)
 		user.remove_from_mob(src)
 		qdel(src)

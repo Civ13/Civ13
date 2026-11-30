@@ -122,6 +122,12 @@ By design, d1 is the smallest direction and d2 is the highest
 	. = ..()
 	rebuild_supply()
 	to_chat(user, "Supply capacity: [power_text(powerflow)]. Reserved demand: [power_text(currentflow)]. Connected cables: [component_size].")
+	if (!istype(src, /obj/structure/cable/subsea) && cable_shorted_at(loc))
+		to_chat(user, "<span class='warning'>Bare cable on the open seabed shorts out in the sea and carries nothing. Lay subsea cable here.</span>")
+
+// FALSE while the cable carries nothing (subsea_cable.dm).
+/obj/structure/cable/proc/conducts()
+	return !cable_shorted_at(loc)
 
 
 ///////////////////////////////////
@@ -383,6 +389,13 @@ var/global/cable_identity_sequence = 0
 			wire_loss += cable_wire_loss(CB.cable_color)
 		identity = min(identity, CB.grid_identity())
 		if (!isturf(CB.loc))
+			continue
+		// Bare cable on the open seabed shorts out, and a cut subsea cable
+		// carries nothing (subsea_cable.dm): its loads lose their reservations.
+		if (!CB.conducts())
+			for (var/obj/consumer in CB.power_consumers)
+				consumer.powered = FALSE
+			CB.power_consumers.Cut()
 			continue
 		for (var/obj/consumer in CB.power_consumers.Copy())
 			if (consumer.powersource != CB || !(consumer in CB.connections) || !consumer.cable_reach(CB))
