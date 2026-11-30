@@ -1831,7 +1831,8 @@ SUITES = {
         'paths': ('tests/faction_offices/',), 'shared_paths': (
             'code/game/mob/groups/faction_offices.dm', 'code/game/mob/groups/factions.dm',
             'code/game/mob/groups/faction_roster.dm', 'code/modules/paperwork/faction_seals.dm',
-            'code/modules/1713/coin_mint.dm')},
+            'code/modules/1713/coin_mint.dm', 'code/game/mob/groups/faction_houses.dm',
+            'code/game/mob/living/carbon/human/name_change.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

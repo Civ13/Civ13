@@ -25,6 +25,12 @@
 /proc/faction_house_key(mob/living/human/H)
 	return faction_house_of_key(faction_roster_account(H))
 
+// TRUE when two owner keys or accounts belong to the same house. Older
+// records may still hold a character-slot key.
+/proc/faction_house_same(a, b)
+	var/house = faction_house_of_key(a)
+	return house && house == faction_house_of_key(b)
+
 // TRUE when A and B are characters of the same house.
 /proc/faction_house_shares(mob/living/human/A, mob/living/human/B)
 	if (!istype(A) || !istype(B))
