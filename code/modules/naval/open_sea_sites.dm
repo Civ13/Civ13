@@ -327,4 +327,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 			var/path = hold[dice.cast(hold.len)]
 			var/obj/item/stack/S = new path(C)
 			S.amount = max(1, round(hold[path] * (dice.cast(100) + 50) / 100))
+		// Her first crate may hold a treasure map (treasure.dm).
+		if (i == 1)
+			sea_treasure_wreck(C)
 	return deck.len

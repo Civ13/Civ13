@@ -162,6 +162,8 @@
 		else
 			for (var/i = 1 to got[path])
 				new path(T)
+	// Now and then a corked bottle with a map in it (treasure.dm).
+	sea_treasure_bottle(T)
 
 // What floats up: a list of item paths and amounts.
 /proc/sea_flotsam_contents()

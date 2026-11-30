@@ -504,3 +504,27 @@ Code: `code/modules/naval/prizes.dm` (pirate-age sailing, phase 2).
   taker's party with the taker as captain; her old crew list is cleared.
 
 Probe: `prize_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Treasure
+
+Code: `code/modules/naval/treasure.dm` (pirate-age sailing, phase 4).
+
+- A **treasure map** (`/obj/item/sea_treasure_map`) marks a spot on one islet
+  or sea mark of the ocean it came from (`ocean_sites.dm`): its site id and
+  the X's offset from the site's middle are saved on the map. Read, it gives
+  the site's distance and bearing from the landing rock in the middle of the
+  ocean and the X's offset from the site's middle; in other waters it shows
+  nothing.
+- **Where maps come from:** the first salvage crate of a raised wreck site
+  (25%), a corked bottle among hauled-in flotsam (4%), and a dug cache (15%).
+  An ocean gives out at most 4 a day (`map.sea_treasure_issued`, not saved).
+- **Digging:** use the map in hand within 2 tiles of the X on dry ground with
+  a shovel in the other hand; 10 seconds later a buried chest comes up. A map
+  is dug once. Nothing exists in the world until then.
+- **What is in it** (`sea_treasure_loot()`, by the epoch the map was found
+  in): copper and silver before 1013, silver and gold to 1873, gold after;
+  40% rough gems. Never money.
+- Ocean upkeep now fills an abandoned ship with water before she founders, so
+  she stays down instead of floating straight up again.
+
+Probe: the treasure checks in `tests/naval_carrier/ocean_sites_probe.dm`.
