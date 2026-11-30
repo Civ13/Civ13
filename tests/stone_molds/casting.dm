@@ -320,11 +320,14 @@ var/list/stone_casting_ci_sprites = list()
 	child.blend_mode = BLEND_ADD
 	source.overlays += child
 	var/icon/additive = getFlatIcon(source)
-	stone_casting_ci_expect(additive.GetPixel(2, 2) == "#ff00ff" && additive.GetPixel(3, 2) == "#0000ff", "flat icon blends a child overlay additively")
+	// ICON_ADD makes a pixel transparent when either input is transparent.
+	if (!stone_casting_ci_expect(additive.GetPixel(2, 2) == "#ff00ff" && isnull(additive.GetPixel(3, 2)), "flat icon blends a child overlay additively"))
+		world.log << "[json_encode(list(additive.GetPixel(2, 2), additive.GetPixel(3, 2)))]"
 
 	source.blend_mode = BLEND_MULTIPLY
 	var/icon/parent_blend = getFlatIcon(source, defblend = BLEND_SUBTRACT)
-	stone_casting_ci_expect(parent_blend.GetPixel(2, 2) == "#ff00ff" && parent_blend.GetPixel(3, 2) == "#0000ff", "flat icon keeps the child's additive blend with a parent mode and caller default")
+	if (!stone_casting_ci_expect(parent_blend.GetPixel(2, 2) == "#ff00ff" && isnull(parent_blend.GetPixel(3, 2)), "flat icon keeps the child's additive blend with a parent mode and caller default"))
+		world.log << "[json_encode(list(parent_blend.GetPixel(2, 2), parent_blend.GetPixel(3, 2)))]"
 
 	source.overlays.Cut()
 	child.blend_mode = BLEND_DEFAULT
