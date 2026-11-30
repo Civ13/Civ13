@@ -224,13 +224,13 @@ class ShipEdgeCrossingTests(unittest.TestCase):
     def test_only_a_seaworthy_crewed_ship_sails_on_and_only_when_switched_on(self):
         edge = read('code/modules/naval/ship_edge_crossing.dm')
         refusal = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_refusal(mob/living/human/H, list/route)')
-        for line in ('sea_edge_seaworthy_refusal()', 'crossing_refusal(H)', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
+        for line in ('sea_edge_seaworthy_refusal()', 'crossing_refusal(H, route[1])', 'sea_crossing_load(src)', 'landfall_rest_refusal()'):
             self.assertIn(line, refusal)
         seaworthy = dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_seaworthy_refusal()')
         for line in ('craft.max_speed() < VESSEL_SPEED_SLOW', '!length(voyage_crew())'):
             self.assertIn(line, seaworthy)
         # Round the world in the same ocean: only the seaworthy checks, and no crossing.
-        self.assertLess(refusal.index('route[1] == shard_group.region'), refusal.index('crossing_refusal(H)'))
+        self.assertLess(refusal.index('route[1] == shard_group.region'), refusal.index('crossing_refusal(H, route[1])'))
         self.assertIn('wraps ? sea_edge_wrap(route) : cross(', dm_body(edge, '/obj/structure/hull_tiller/proc/sea_edge_continue(mob/living/human/H)'))
         # One sailor is crew enough: no two-player minimum for the open sea or a voyage.
         self.assertNotIn('MIN_CREW', edge)
@@ -245,7 +245,7 @@ class ShipEdgeCrossingTests(unittest.TestCase):
         self.assertIn("group.setdefault('edge_travel_oceans', False)", host)
         self.assertIn("'edge_travel_oceans': group['edge_travel_oceans'],", host)
         hull = read('code/modules/naval/built_hull.dm')
-        self.assertIn('edge_body.at_map_edge() && edge_body.sea_edge_link()', hull)
+        self.assertIn('if (istype(edge_body) && edge_body.sea_edge_link())\n\t\toptions.Insert(2, "Sail over the horizon")', hull)
         self.assertIn('if (choice == "Sail over the horizon")\n\t\tsea_edge_continue(H)', hull)
 
     def test_islands_lead_into_their_ocean_box(self):
