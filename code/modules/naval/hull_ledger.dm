@@ -391,6 +391,8 @@ var/global/hull_ledger_timer_off = FALSE
 	step_rigging(seconds)
 	// Sun and rain on her deck (hull_duties.dm).
 	step_deck(seconds)
+	// Sea legs and seasickness for everyone aboard (life_aboard.dm).
+	step_aboard(seconds)
 	// Open gun ports on a deck awash ship water (hull_ports.dm).
 	step_ports(seconds)
 	// What her load lets over the side (hull_load.dm).
