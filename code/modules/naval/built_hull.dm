@@ -123,6 +123,9 @@
 	// What she flies at the masthead (prizes.dm).
 	if (craft.colours)
 		state["colours"] = craft.colours
+	// Her name for piracy (sea_names.dm).
+	if (craft.piracy)
+		state["piracy"] = craft.piracy
 	hull_state = json_encode(state)
 	register_state = (craft.register && craft.register.party) ? craft.register.register_state() : ""
 
@@ -148,6 +151,8 @@
 		craft.register = craft_register_restore(register_state)
 	if (istext(state["colours"]))
 		craft.colours = copytext(state["colours"], 1, 100)
+	if (isnum(state["piracy"]))
+		craft.piracy = clamp(round(state["piracy"]), 0, 1000)
 	if (isnum(state["speed"]) && state["speed"] > 0)
 		craft.set_speed(state["speed"])
 	if (islist(state["sea"]) && open_sea_world())
@@ -226,6 +231,8 @@
 	options += list("Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", craft.anchored ? "Weigh anchor" : "Drop anchor", craft.running_dark ? "Show her lights" : "Run dark", craft.grapple ? (craft.grapple.thrower == craft ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Refit the hull", "Strike the hull", "Cancel")
 	// Colours, striking them and prizes (prizes.dm).
 	options.Insert(options.Find("Refit the hull"), craft.prize_helm_options(H))
+	// The duty tally and sharing out a haul (crew_life.dm).
+	options.Insert(options.Find("Refit the hull"), craft.articles_helm_options(H))
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
 	if (!choice || choice == "Cancel" || !craft || get_dist(H, src) > 1)
 		return
@@ -250,6 +257,8 @@
 		if (craft.ledger)
 			to_chat(H, SPAN_NOTICE(craft.ledger.muster_text()))
 		return
+	if (choice == "The duty tally" && craft.articles_helm_action(H, src, choice))
+		return
 	if (choice == "The ship's work")
 		if (craft.ledger)
 			to_chat(H, SPAN_NOTICE(craft.ledger.duties_text()))
@@ -263,6 +272,8 @@
 			if (!craft.force_helm(H, src) || !craft)
 				return
 	if (craft.prize_helm_action(H, src, choice))
+		return
+	if (craft.articles_helm_action(H, src, choice))
 		return
 	if (choice == "Draw her lines")
 		draw_lines(H)

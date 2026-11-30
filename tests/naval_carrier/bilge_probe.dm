@@ -1232,10 +1232,131 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(B.prize_refusal(rover), "none of her owners"), "never while none of her owners are in the world")
 	B.register = R
 	A.grapple.release(A)
+	sea_name_checks(A, B, rover, master)
+	crew_life_checks(A, B, t2, rover, master)
 	qdel(gun)
 	qdel(watch)
 	qdel(rover)
 	qdel(master)
+
+// Piracy, letters of marque and bounties (naval/sea_names.dm).
+/proc/sea_name_checks(datum/craft/A, datum/craft/B, mob/living/human/naval_probe/rover, mob/living/human/naval_probe/master)
+	master.handcuffed = null
+	rover.persistence_owner_ckey = "rover"
+	rover.piracy = 0
+	A.piracy = 0
+	naval_check(!sea_piracy_act(master, B, B), "nothing done to your own ship is piracy")
+	naval_check(sea_piracy_act(rover, B, A, "grappled") && rover.piracy == 1 && rover.piracy_last == "Indiaman" && A.piracy == 1, "grappling her without a licence is piracy, on the rover and his ship")
+	naval_check(findtext(B.hail_candidates()[1], "known for piracy"), "other ships hear she is known for piracy ([B.hail_candidates()[1]])")
+	var/obj/item/sea_letter_of_marque/own = sea_marque_make("Company", "Chairman", rover, 7)
+	own.forceMove(rover)
+	naval_check(!sea_marque_of(rover, B.register.party), "a letter of her own owners does not cover her")
+	var/obj/item/sea_letter_of_marque/L = sea_marque_make("Rovers", "Queen", rover, 7)
+	L.forceMove(rover)
+	naval_check(sea_marque_of(rover, B.register.party) == L && !sea_piracy_act(rover, B, A, "grappled") && rover.piracy == 1, "with a letter of marque it is privateering")
+	L.good_until = world.realtime - 1
+	naval_check(!sea_marque_of(rover, B.register.party), "a letter that has run out covers nothing")
+	qdel(L)
+	qdel(own)
+	var/list/cond = rover.region_travel_condition()
+	var/mob/living/human/naval_probe/arrived = new(locate(10, 30, 2))
+	arrived.region_travel_restore_condition(cond)
+	naval_check(arrived.piracy == 1 && arrived.piracy_last == "Indiaman", "his name for piracy travels with him ([arrived.piracy])")
+	qdel(arrived)
+	// The bounty board.
+	var/obj/structure/sea_bounty_board/board = new(locate(57, 40, 2))
+	var/obj/item/stack/money/dollar/purse = new(locate(57, 39, 2), 50)
+	naval_check(isnull(board.post_bounty(master, purse, "pirate", "Rover")) && QDELETED(purse) && board.bounties().len == 1, "a bounty on the pirate is posted from the poster's own purse")
+	var/obj/item/stack/money/dollar/small = new(locate(57, 39, 2), 5)
+	naval_check(findtext(board.post_bounty(master, small, "ship", "No Such Ship"), "No registered ship") && !QDELETED(small), "a ship bounty must name a ship that sails, and keeps the money")
+	qdel(small)
+	master.forceMove(locate(57, 39, 2))
+	rover.forceMove(locate(56, 40, 2))
+	naval_check(!board.claim_bounties(master), "the pirate free beside the board is no proof")
+	rover.handcuffed = new /obj/item/weapon/handcuffs(rover)
+	var/obj/item/stack/money/dollar/paid = null
+	naval_check(board.claim_bounties(master) == 1 && !board.bounties().len, "in cuffs beside the board he is: the bounty is paid")
+	paid = locate() in get_turf(master)
+	naval_check(paid && paid.amount == 50, "the board pays what was put up ([paid ? paid.amount : 0])")
+	rover.handcuffed = null
+	naval_check(isnull(board.post_bounty(master, paid, "ship", "Indiaman")), "a bounty on a ship is posted")
+	var/owner_was = B.register.party
+	naval_check(!board.claim_bounties(rover), "her own owners still hold her: no claim")
+	B.register.party = party_train_party_of(rover)
+	naval_check(board.claim_bounties(rover) == 1, "brought near the board under the taker's papers, she is proof")
+	B.register.party = owner_was
+	var/obj/item/stack/money/dollar/back = new(locate(57, 39, 2), 7)
+	board.post_bounty(master, back, "pirate", "Someone")
+	naval_check(board.withdraw_bounty(master) && !board.bounties().len, "a poster may take down an unclaimed bounty")
+	qdel(board)
+
+// Articles, the duty tally, shanties and swinging across (naval/crew_life.dm).
+/proc/crew_life_checks(datum/craft/A, datum/craft/B, obj/structure/hull_tiller/t2, mob/living/human/naval_probe/rover, mob/living/human/naval_probe/master)
+	var/datum/craft_register/R = B.register
+	R.party = party_train_party_of(master)
+	R.set_role("Master", CRAFT_ROLE_CAPTAIN)
+	master.handcuffed = null
+	master.forceMove(locate(62, 34, 2))
+	var/mob/living/human/naval_probe/hand = new(locate(62, 38, 2))
+	hand.stat = CONSCIOUS
+	hand.real_name = "Hand"
+	hand.civilization = "Company"
+	R.set_role("Hand", CRAFT_ROLE_HAND)
+	hand.sea_tally = null
+	master.sea_tally = null
+	naval_check(sea_tally_add(hand, 1) == 1 && hand.tally_for("Indiaman") == 1, "a job aboard counts on the duty tally")
+	B.struck = TRUE
+	naval_check(sea_tally_add(hand, 1) == 2 && hand.tally_for("Indiaman") == 3, "and counts double when it matters most")
+	B.struck = FALSE
+	hull_duty_done(hand)
+	naval_check(hand.tally_for("Indiaman") == 4, "every job of the ship's work counts")
+	naval_check(findtext(B.tally_text(), "Hand 4"), "the tiller shows the tally ([B.tally_text()])")
+	var/list/cond = hand.region_travel_condition()
+	var/mob/living/human/naval_probe/arrived = new(locate(10, 30, 2))
+	arrived.region_travel_restore_condition(cond)
+	naval_check(arrived.tally_for("Indiaman") == 4, "the tally travels with the sailor")
+	qdel(arrived)
+	naval_check(R.rank_shares(master) == 2 && R.rank_shares(hand) == 1 && R.article("tally") == 50, "by the articles a captain draws two shares, a hand one, and half goes by the tally")
+	// Sharing out a haul.
+	var/obj/structure/closet/crate/chest = new(locate(62, 32, 2))
+	chest.opened = TRUE
+	new /obj/item/stack/money/dollar(locate(62, 32, 2), 100)
+	var/result = B.share_out(master, t2)
+	var/got_hand = 0
+	for (var/obj/item/stack/money/dollar/D in get_turf(hand))
+		got_hand += D.amount
+	for (var/obj/item/stack/money/dollar/D in hand.contents)
+		got_hand += D.amount
+	var/got_master = 0
+	for (var/obj/item/stack/money/dollar/D in get_turf(master))
+		got_master += D.amount
+	for (var/obj/item/stack/money/dollar/D in master.contents)
+		got_master += D.amount
+	naval_check(islist(result) && got_hand == 66 && got_master == 34, "the haul is split by rank and tally: the hard-working hand draws 66, the captain 34 ([got_hand], [got_master])")
+	naval_check(!(locate(/obj/item/stack/money) in locate(62, 32, 2)) && hand.tally_for("Indiaman") == 0, "the chest is emptied and her tallies are spent")
+	naval_check(LAZYLEN(R.share_log) && findtext(R.share_log[R.share_log.len], "shared out a haul"), "the share-out is written in her papers")
+	naval_check(istext(B.share_out(master, t2)), "with no coin beside the tiller there is nothing to share")
+	LAZYSET(R.say, "Hand", 1)
+	naval_check(R.rank_shares(hand) == 2, "the captain's say adds a share")
+	var/datum/craft_register/back = craft_register_restore(R.register_state())
+	naval_check(back && back.say["Hand"] == 1 && LAZYLEN(back.share_log) == LAZYLEN(R.share_log), "the say and the log are kept with her papers")
+	// Shanties.
+	naval_check(sea_shanty_factor(hand) == 1, "without music the work goes as usual")
+	sea_shanty_note(get_turf(hand))
+	naval_check(sea_shanty_factor(hand) < 1 && sea_shanty_factor(rover) == 1, "a tune played aboard speeds her crew, not the other ship's")
+	// Swinging across.
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(58, 36, 2))
+	rover.forceMove(locate(57, 36, 2))
+	naval_check(!mast.swing_target(rover), "with no lines out there is nowhere to swing")
+	A.grapple_ready_at = 0
+	naval_check(A.order_grapple(B), "grappled again")
+	var/turf/land = mast.swing_target(rover)
+	naval_check(land && B.body.contains(land) && get_dist(land, mast) <= 4, "a line from her mast reaches the other deck ([land ? "[land.x],[land.y]" : "none"])")
+	if (A.grapple)
+		A.grapple.release(A)
+	qdel(mast)
+	qdel(chest)
+	qdel(hand)
 
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar

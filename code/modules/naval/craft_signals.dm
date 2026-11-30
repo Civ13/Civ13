@@ -92,7 +92,7 @@
 				best = d
 				nearest = C
 		found -= nearest
-		var/label = "[capitalize(name_of(nearest))], [best] tile\s [submarine_bearing(here, nearest.centre())][knows(nearest) ? ", [nearest.colours_text()]" : ""]"
+		var/label = "[capitalize(name_of(nearest))], [best] tile\s [submarine_bearing(here, nearest.centre())][knows(nearest) ? ", [nearest.colours_text()][nearest.piracy_text()]" : ""]"
 		while (.[label])
 			label += " "
 		.[label] = nearest

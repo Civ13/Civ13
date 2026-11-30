@@ -528,3 +528,59 @@ Code: `code/modules/naval/treasure.dm` (pirate-age sailing, phase 4).
   she stays down instead of floating straight up again.
 
 Probe: the treasure checks in `tests/naval_carrier/ocean_sites_probe.dm`.
+## A name at sea: piracy, letters of marque and bounties
+
+Code: `code/modules/naval/sea_names.dm` (pirate-age sailing, phase 3).
+
+- **Piracy** (`sea_piracy_act()`): throwing grappling lines on a registered
+  ship of another party (`grapple_menu`), or taking one as a prize
+  (`take_prize`), without a letter of marque that covers her. It adds to
+  `piracy` on the character (travels in the region travel condition's `sea`
+  entry with `piracy_last`) and on the ship it was done from (saved in the
+  tiller's `hull_state`). Her papers and other ships' hail lists then say she
+  is known for piracy.
+- **Letters of marque**: the Faction Papers verb, for anyone with the papers
+  power, issues one on a blank sheet to someone beside them, for 1 to 30
+  days. It covers ships of every party but the issuing faction's own, and
+  only for its holder's account. It is a carried item, so it travels.
+- **Bounty board** (4 wood, furniture, Wagons & Ships): post a bounty with
+  money in the active hand, on a pirate or a registered ship by name (the
+  ship's owner party is noted). It pays the claimant exactly what was put up
+  when the pirate stands beside the board in cuffs, or the ship lies within
+  12 tiles of it with her papers made out to the claimant's party (not the
+  party she had when the bounty was posted). The poster may withdraw an
+  unclaimed bounty. Bounties are saved on the board as JSON (`bounty_state`).
+
+Probe: `sea_name_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Crew life: articles, the duty tally, shanties, swinging across
+
+Code: `code/modules/naval/crew_life.dm` (pirate-age sailing, phase 5).
+
+- **Duty tally** (`sea_tally_add()`): every `hull_duty_done()` job counts 1
+  point, each pump stroke 0.2, and each ledger step standing lookout 1
+  (`tally_lookout()`), for the ship the sailor stands on, double while she is
+  grappled, struck or warned of a storm (`tally_hot()`). Kept on the
+  character as `sea_tally` (ship name -> points, at most 10 ships); it
+  travels in the region travel condition's `sea` entry. "The duty tally" at
+  the tiller lists it for everyone aboard.
+- **Articles** (on the register, saved in `register_state()`): shares for a
+  captain (2), an officer (helmsman, engineer, gunner: 1.5) and a hand (1),
+  and the tally's weight (50%). Set under **Set the articles** in her papers.
+  **The captain's say** holds back or adds up to one share to a listed
+  sailor. Both are written in the papers' log (last 6 lines), which her crew
+  read in the papers.
+- **Sharing out**: her captain or an owner chooses **Share out the haul** at
+  the tiller. All money on the tiles of open crates and chests within a tile
+  of the tiller is split among her crew aboard: each draws
+  `(1 - w) * rank share + w * tally share`; what does not divide goes to
+  whoever shares it out. Their tallies for her are spent and the split is
+  logged.
+- **Shanties**: an instrument note played aboard (`instrument_play_note()`)
+  makes her hull_wait jobs (capstan, sail handling, trimming, mending) and
+  pump strokes take 80% as long for 10 seconds.
+- **Swinging across**: while lines hold her, the mast menu offers **Swing
+  across on a line** to the nearest boardable deck tile of the other ship
+  within 4 tiles of the mast (1 second).
+
+Probe: `crew_life_checks()` in `tests/naval_carrier/bilge_probe.dm`.

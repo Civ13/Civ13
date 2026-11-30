@@ -255,5 +255,7 @@
 		to_chat(H, SPAN_WARNING("The lines do not hold: [last_refusal]."))
 		return
 	log_game("[key_name(H)] grappled the [other.name] from the [name].")
+	// Unlicensed, it is piracy (sea_names.dm).
+	sea_piracy_act(H, other, src, "grappled")
 	crew_message(SPAN_NOTICE("[H] at the [at.name]: grapple! Lines hold the [name_of(other)] fast alongside. Neither ship sails until they are let go."))
 	other.crew_message(SPAN_DANGER("<b>Grappling lines from [other.knows(src) ? "the [name]" : "an unknown ship"] bite into the rail!</b> The [other.name] is held fast. Cut the lines at the helm or at the lines themselves."))
