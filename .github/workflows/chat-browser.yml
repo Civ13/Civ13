@@ -8,6 +8,7 @@ on:
       - 'code/js/purify.min.js'
       - 'code/modules/chat/chat.dm'
       - 'tests/chat/**'
+      - 'scripts/local-voice/**'
       - 'tgui/package.json'
       - 'tgui/package-lock.json'
       - '.github/workflows/chat-browser.yml'
@@ -19,6 +20,7 @@ on:
       - 'code/js/purify.min.js'
       - 'code/modules/chat/chat.dm'
       - 'tests/chat/**'
+      - 'scripts/local-voice/**'
       - 'tgui/package.json'
       - 'tgui/package-lock.json'
       - '.github/workflows/chat-browser.yml'
@@ -41,6 +43,8 @@ jobs:
           cache-dependency-path: tgui/package-lock.json
       - name: Verify chat delivery and workflow scope
         run: node tests/chat/workflow-contract.test.js
+      - name: Test bounded local speech worker
+        run: python3 -B tests/chat/test_local_voice_worker.py
       - name: Install integrity-locked browser tooling without lifecycle hooks
         timeout-minutes: 5
         run: npm ci --ignore-scripts --prefix tgui
