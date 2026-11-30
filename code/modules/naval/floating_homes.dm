@@ -18,10 +18,8 @@
 // - A floating platform: a boat or ship with no drives fitted at all (no
 //   sail, oar or engine) lying at a mooring. Her tiller calls her one, and her
 //   seams let nothing in: she is a home, not a vessel.
-// - Power and data reach a moored home the ordinary way: subsea cable laid on
-//   the open water beside her joins the cable on the seabed below
-//   (subsea_cable.dm), and wiring run onto her deck parts cleanly if she
-//   sails.
+// - Power and data are left to the existing cable rules (subsea_cable.dm):
+//   nothing here changes them.
 // ============================================================
 
 #define MOORING_LAY_TIME 50

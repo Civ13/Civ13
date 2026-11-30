@@ -451,8 +451,8 @@ Code: `code/modules/naval/floating_homes.dm` (life-at-sea phase 5).
 - **Floating platforms.** A boat or ship (not a small craft) with no fitted
   drives lying to a mooring buoy is a floating platform: the tiller says so and
   her seams let nothing in (`seep_rate()` is 0).
-- **Power and data.** A moored home is wired like any hull: subsea cable laid
-  on the open water beside her joins the seabed cable below
-  (`subsea_cable.dm`), and wiring onto her deck parts if she sails.
+- **Power and data** use the existing rules, untested here: subsea cable on
+  open surface water joins the seabed cable below (`subsea_cable.dm`), and
+  wiring that runs onto a hull's deck parts if she sails.
 
 Probe: `floating_home_checks()` in `tests/naval_carrier/bilge_probe.dm`.

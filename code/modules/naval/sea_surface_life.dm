@@ -47,9 +47,6 @@
 	..()
 	swim_dir = pick(alldirs)
 
-/mob/living/simple_animal/sea_surface/persistence_runtime_var(key)
-	return (key in list("swim_dir", "flee_until", "flee_from")) || ..(key)
-
 /mob/living/simple_animal/sea_surface/can_cross_deep_water()
 	return TRUE
 
@@ -176,9 +173,6 @@
 	attack_sound = 'sound/weapons/bite.ogg'
 	sea_meat_amount = 3
 	var/tmp/bite_next = 0
-
-/mob/living/simple_animal/sea_surface/shark/persistence_runtime_var(key)
-	return key == "bite_next" || ..(key)
 
 // TRUE for a living person in the open sea, not on a deck or in a boat.
 /proc/sea_swimmer(mob/living/M)
