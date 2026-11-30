@@ -28,6 +28,8 @@
 // Maps this ocean gave out today (never saved: a restart is a new count).
 /obj/map_metadata/var/tmp/sea_treasure_day = 0
 /obj/map_metadata/var/tmp/sea_treasure_issued = 0
+// Treasure race maps still out (naval/sea_events.dm): the first dig spends them all.
+/obj/map_metadata/var/tmp/list/sea_treasure_race_maps = null
 
 /obj/item/sea_treasure_map
 	name = "treasure map"
@@ -45,6 +47,7 @@
 	var/mark_dy = 0
 	var/epoch = 0
 	var/dug = FALSE
+	var/race = "" // a treasure race the map was handed out for (naval/sea_events.dm)
 
 // The site the map marks, while its ocean is this world, or null.
 /obj/item/sea_treasure_map/proc/site()
@@ -108,6 +111,7 @@
 	var/obj/structure/closet/crate/chest/C = sea_treasure_cache(get_turf(H), M.epoch)
 	M.dug = TRUE
 	M.name = "old treasure map"
+	sea_treasure_race_won(M, H)
 	log_game("[key_name(H)] dug up the treasure of a map ([M.site_id]) at [C.x],[C.y],[C.z].")
 	H.visible_message(SPAN_NOTICE("[H]'s shovel strikes wood: a chest comes up out of the ground!"))
 	return C
@@ -141,22 +145,20 @@
 			. += list(list(pick(gems), rand(1, 3)))
 
 // A new map of this ocean at loc, or null when there is none to give today.
-/proc/sea_treasure_issue(atom/loc)
+// An admin's treasure race passes its site and skips the daily count.
+/proc/sea_treasure_issue(atom/loc, datum/ocean_site/S = null, counted = TRUE)
 	if (!map || !ocean_id() || !loc)
 		return null
 	var/day = round(world.realtime / (24 * 36000))
 	if (map.sea_treasure_day != day)
 		map.sea_treasure_day = day
 		map.sea_treasure_issued = 0
-	if (map.sea_treasure_issued >= SEA_TREASURE_DAILY)
+	if (counted && map.sea_treasure_issued >= SEA_TREASURE_DAILY)
 		return null
-	var/list/spots = list()
-	for (var/datum/ocean_site/S in ocean_sites)
-		if (S.kind == "islet" || S.kind == "mark")
-			spots += S
-	if (!spots.len)
+	if (!S)
+		S = sea_treasure_site()
+	if (!S)
 		return null
-	var/datum/ocean_site/S = pick(spots)
 	var/obj/item/sea_treasure_map/M = new(loc)
 	M.ocean = ocean_id()
 	M.site_id = S.id
@@ -165,8 +167,17 @@
 	M.mark_dx = rand(-reach, reach)
 	M.mark_dy = rand(-reach, reach)
 	M.epoch = map.ordinal_age
-	map.sea_treasure_issued++
+	if (counted)
+		map.sea_treasure_issued++
 	return M
+
+// An islet or sea mark of this ocean to bury treasure on, or null.
+/proc/sea_treasure_site()
+	var/list/spots = list()
+	for (var/datum/ocean_site/S in ocean_sites)
+		if (S.kind == "islet" || S.kind == "mark")
+			spots += S
+	return spots.len ? pick(spots) : null
 
 // A wreck raised with her salvage may hold a map.
 /proc/sea_treasure_wreck(obj/structure/closet/crate/C)

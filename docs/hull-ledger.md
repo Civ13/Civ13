@@ -584,3 +584,33 @@ Code: `code/modules/naval/crew_life.dm` (pirate-age sailing, phase 5).
   within 4 tiles of the mast (1 second).
 
 Probe: `crew_life_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Sea events: the admin kit
+
+Pirate-age sailing phase 6, `code/modules/naval/sea_events.dm`. The **Sea
+Events** verb (Fun, `R_FUN`) starts each one; nothing is saved, so a restart
+ends any event.
+
+- **Treasure race**: one treasure map to the same X (`sea_treasure_issue()`
+  with a fixed site, outside the daily count) goes to a sailor aboard every
+  crewed ship afloat: her captain, else one of her crew, else anyone aboard
+  with a player. The first dig spends every other map of the race
+  (`sea_treasure_race_won()`, tracked in the map metadata's tmp
+  `sea_treasure_race_maps`).
+- **Stock a strongroom**: fills the closet or crate where the admin stands,
+  or a new ship's strongbox, with 1 to 5 lots of `sea_treasure_loot()` for
+  the current epoch.
+- **Rogue whale**: a great bull whale (the whale art and on-demand rules of
+  `whaling.dm`) rises 8 to 14 tiles from the chosen ship and rams her every
+  12 seconds (`hazard_damage(40)` on one plank) until she is gone, it is
+  killed, or 20 minutes pass and it sounds. It never flees.
+- **Ghost ship**: a hull is set on another ship (`ghost_set()`). Every 5
+  seconds she weighs anchor, steers toward her quarry at her best speed,
+  then lies broadside at slow ahead within 8 tiles, and every loaded gun
+  aboard (not tank guns) whose facing covers a tile of her quarry within
+  24 tiles and its own range fires once. Guns do not reload themselves. She
+  stops when called off, when either ship is gone, or after 5 minutes
+  without her quarry on her level.
+- **Word to every ship**: a message to everyone aboard every ship afloat.
+
+Probe: `sea_event_checks()` in `tests/naval_carrier/bilge_probe.dm`.
