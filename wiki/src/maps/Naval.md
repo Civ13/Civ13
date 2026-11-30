@@ -14,6 +14,6 @@ ends when one side controls the other's ship.
 
 ## Broadsides
 
-Each ship has six guns facing the enemy. Gun crews load and aim their own guns, and the captain carries a **boatswain's call**: use it on deck, pick a side, and every loaded gun on that side of your ship fires one after another. Guns nobody aimed fire straight out from the side of the ship. The call needs a short rest between broadsides, and no gun fires before the battle starts.
+Each ship has six guns facing the enemy. Gun crews load and aim their own guns, and the captain carries a **boatswain's call**: use it on deck, pick a side, and every loaded gun on that side of your ship fires one after another. Guns nobody aimed fire straight out from the side of the ship. The call needs a short rest between broadsides, and no gun fires before the battle starts. After a broadside, the crew standing at each gun reload it themselves from cannon balls lying beside it or in a crate next to it: about ten seconds for one sailor, quicker with more hands, down to four seconds for a full crew. Shots that miss into the open sea throw up a column of spray.
 
 French (Hostile) Pirates (Hostile)
