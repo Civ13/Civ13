@@ -141,3 +141,14 @@ Tests: `tests/fishing_grounds/`.
 The old fishing spot objects (`/obj/structure/fish`, salmon, cod) and the 8x8
 open-sea stock are gone, from code, world-start seeding, maps and the land
 generator.
+
+**Longlines** (`code/modules/naval/ship_fishing.dm`, life-at-sea phase 2). A
+longline (6 rope, basic tools) is baited whole with one piece of raw meat or
+fish, then used on open deep water beside a deck, pier or the shore. It is paid
+out (3 s) under an orange buoy and soaks for up to 20 minutes; nothing ticks,
+the soak is worked out when someone beside the buoy hauls it (5 s). Each of its
+10 hooks rolls once against 10% (40% baited) scaled by the ground's fullness,
+the soak, the open-sea share (0.6) and the conditions, and every fish comes out
+of the ground under the buoy. A restored buoy soaks again from the load. Raw
+fish takes a unit of table salt like meat (`can_salt_meat`) and keeps twice as
+long. Probe: `longline_checks()` in `tests/fishing_grounds/probe.dm`.

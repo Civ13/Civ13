@@ -986,6 +986,7 @@ var/naval_runtime_error = FALSE
 	H.drop_from_inventory(ring)
 	ring.forceMove(locate(40, 12, 2))
 	naval_check(ring.icon_state == "life_ring_water", "on open water it lies flat ([ring.icon_state])")
+	naval_check(!ring.sinkable, "and the sea does not take it")
 	ring.forceMove(locate(10, 12, 2))
 	naval_check(ring.icon_state == "life_ring", "on the sand it stands ([ring.icon_state])")
 	qdel(ring)

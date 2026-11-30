@@ -34,6 +34,8 @@
 	throwforce = WEAPON_FORCE_HARMLESS
 	throw_range = 6
 	flammable = TRUE
+	// It floats: deep water never takes it (check_sinking).
+	sinkable = FALSE
 
 // Afloat on open water it lies flat on the surface.
 /obj/item/life_ring/update_icon()
