@@ -1,0 +1,70 @@
+// ============================================================
+// Docking a dived submarine to a seabed base (step 6 of the underwater
+// bases plan)
+// ------------------------------------------------------------
+// A dived hull (hull_diving.dm) docks where a watertight door on her edge
+// stands right against a hatch in the hull of a dry base module on the
+// seabed (space/habitat_modules.dm). The collar between them is sealed:
+//
+// - her compartment stays sealed with that door open while the module's
+//   hatch is shut, or open onto the module's dry air;
+// - the module's hatch, open onto her door, is no breach while her door is
+//   shut, or open onto her sealed compartment;
+// - her crew step between the two without diving suits.
+//
+// Undock by shutting the door and the hatch. If she moves off, or the
+// module floods, the collar is open sea again and both flood as usual.
+// ============================================================
+
+// The dry seabed module whose hatch on N meets the watertight door on T, or
+// null. Either may be open or shut.
+/proc/hull_dock_module(turf/T, turf/N)
+	if (!T || !N || T.z != N.z || get_dist(T, N) != 1 || !istype(N, /turf/floor/habitat))
+		return null
+	if ((T.x != N.x) && (T.y != N.y))
+		return null
+	var/obj/structure/simple_door/habitat_hatch/H = locate() in N
+	if (!H || QDELETED(H))
+		return null
+	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D = locate() in T
+	if (!D || QDELETED(D) || D.loc != T)
+		return null
+	var/turf/floor/habitat/F = N
+	var/obj/structure/habitat_core/C = F.habitat_core()
+	if (!C || QDELETED(C) || !C.submerged() || C.flooded())
+		return null
+	return C
+
+// TRUE when the edge of her deck tile T onto N, outside her hull, is a
+// docking collar (hull_pressure.dm).
+/datum/hull_ledger/proc/pressure_docked_edge(turf/T, turf/N)
+	return dived && hull_dock_module(T, N) ? TRUE : FALSE
+
+// TRUE when the hatch on ring tile T of module C opens onto a docked
+// submarine (habitat_modules.dm): her shut door, or her sealed compartment.
+/proc/habitat_hatch_docked_hull(turf/T, obj/structure/habitat_core/C)
+	if (!T || !C)
+		return FALSE
+	var/dx = T.x - C.x
+	var/dy = T.y - C.y
+	if (dx && dy)
+		return FALSE
+	var/turf/beyond = locate(T.x + ((dx > 0) - (dx < 0)), T.y + ((dy > 0) - (dy < 0)), T.z)
+	if (!beyond || hull_dock_module(beyond, T) != C)
+		return FALSE
+	var/datum/hull_ledger/L = hull_ledger_at(beyond)
+	if (!L || !L.dived)
+		return FALSE
+	if (hull_pressure_barrier(beyond))
+		return TRUE
+	return L.pressure_room_intact(beyond)
+
+// TRUE when a step from a base's hatch onto her deck tile dest goes through a
+// docking collar into her sealed compartment (sea_layer.dm).
+/proc/hull_docked_step(turf/from, turf/dest)
+	if (!from || !dest || !istype(from, /turf/floor/habitat))
+		return FALSE
+	var/datum/hull_ledger/L = hull_ledger_at(dest)
+	if (!L || !L.dived || !L.pressure_docked_edge(dest, from))
+		return FALSE
+	return L.pressure_room_intact(dest)

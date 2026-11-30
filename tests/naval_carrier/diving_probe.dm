@@ -3,7 +3,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 10
+	maxx = 16
 	maxy = 10
 	maxz = 4
 	turf = /turf
@@ -85,11 +85,61 @@ var/diving_runtime_error = FALSE
 			var/obj/structure/roof_support/S = new(T)
 			S.density = FALSE
 			building_construct_roof(T, /obj/roof/concrete, null)
-			if (x == 3 || x == 7 || y == 3 || y == 7)
+			if (x == 7 && y == 5)
+				new /obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight(T)
+			else if (x == 3 || x == 7 || y == 3 || y == 7)
 				new /obj/structure/hull_bulkhead(T)
 	var/obj/structure/hull_tiller/H = new(locate(5, 5, 3))
 	diving_probe_check(isnull(H.commission("Diving test", NORTH)) && H.craft && H.craft.ledger, "a sealed steel hull commissions")
 	return H
+
+// Docks her east door (8,5) to a lone seabed airlock whose outer hatch
+// (9,5) faces it (code/modules/naval/hull_docking.dm).
+/proc/diving_probe_docking(datum/hull_ledger/L)
+	var/obj/structure/habitat_core/airlock/A = habitat_unfold(locate(11, 5, 2), "airlock", /obj/structure/habitat_core/airlock, WEST)
+	A.hull_rating = SEA_ZONE_DEEP
+	var/turf/collar = locate(9, 5, 2)
+	var/turf/door_tile = locate(8, 5, 2)
+	var/turf/inside = locate(6, 5, 2)
+	var/obj/structure/simple_door/habitat_hatch/hatch = locate() in collar
+	var/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/D = locate() in door_tile
+	diving_probe_check(hatch && D && A.submerged() && A.breaches() == 0 && !A.flooded(), "a dry seabed airlock stands with its outer hatch against her shut door")
+	diving_probe_check(hull_dock_module(door_tile, collar) == A && L.pressure_docked_edge(door_tile, collar), "her door and the hatch make a docking collar")
+	hatch.density = FALSE
+	diving_probe_check(A.breaches() == 0, "the hatch opens onto her shut door without a breach")
+	D.state = TRUE
+	D.door_opened()
+	diving_probe_check(L.pressure_room_intact(inside) && L.pressure_room_intact(door_tile) && sunken_hull_pressure_breath(inside), "with both open her compartment stays sealed and breathable")
+	diving_probe_check(A.breaches() == 0, "and the module takes no water through the collar")
+	var/mob/living/human/crew = new(collar)
+	// The door animation timer never runs here: open its way as it would.
+	D.density = FALSE
+	diving_probe_check(!crew.can_walk_seabed() && door_tile.Enter(crew), "unsuited crew step aboard from the base")
+	crew.loc = door_tile
+	diving_probe_check(inside.Enter(crew) || sunken_hull_pressure_same_shelter(door_tile, inside), "and on into her compartment")
+	diving_probe_check(!hull_docked_step(locate(10, 5, 2), door_tile), "only the collar's hatch leads aboard")
+	hatch.density = TRUE
+	L.pressure_mapped_at = -1
+	diving_probe_check(L.pressure_room_intact(inside), "with the hatch shut again her open door is still sealed")
+	A.set_water(A.max_water())
+	L.pressure_mapped_at = -1
+	diving_probe_check(A.flooded() && !hull_dock_module(door_tile, collar) && !L.pressure_room_intact(inside), "a flooded module is no collar: her open door lets the sea in")
+	A.set_water(0)
+	D.density = TRUE
+	D.state = FALSE
+	D.door_closed()
+	L.pressure_mapped_at = -1
+	diving_probe_check(L.pressure_room_intact(inside), "shutting her door seals her again")
+	hatch.density = FALSE
+	var/turf/east = locate(13, 5, 2)
+	east = east.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)
+	var/obj/structure/simple_door/habitat_hatch/plain = new(east)
+	plain.density = FALSE
+	diving_probe_check(!habitat_hatch_docked_hull(plain.loc, A) && A.breaches() == 1, "a hatch open to the sea with no submarine there is a breach")
+	qdel(plain)
+	locate(13, 5, 2).ChangeTurf(/turf/wall/habitat_shell, FALSE, FALSE)
+	hatch.density = TRUE
+	qdel(crew)
 
 /proc/diving_probe()
 	diving_probe_world()
@@ -132,6 +182,7 @@ var/diving_runtime_error = FALSE
 	diving_probe_check(C.last_refusal != "she sits on the bottom", "dived she may be ordered to turn ([C.last_refusal])")
 	C.turning_to = null
 	diving_probe_check(findtext(H.crossing_refusal(null), "Surface her"), "she must surface before leaving the map")
+	diving_probe_docking(L)
 	L.step_ledger(30)
 	diving_probe_check(B.z == 2 && L.dived && L.depth_disabled, "a ledger step leaves her holding her trim, not sinking")
 

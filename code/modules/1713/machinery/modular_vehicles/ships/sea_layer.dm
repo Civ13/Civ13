@@ -43,6 +43,9 @@
 	// not swimming through its hull. Normal turf/object collision still applies.
 	if (stepping && iscovered() && from.iscovered() && sunken_hull_pressure_same_shelter(from, src))
 		return ..()
+	// Aboard from a seabed base through a docking collar (naval/hull_docking.dm).
+	if (stepping && iscovered() && hull_docked_step(from, src))
+		return ..()
 	if (iscovered() && !submerged_built_hull_deck(src))
 		// Aboard a boat; never straight in from the open sea.
 		if (stepping && sea_layer_cell(from) && (!from.iscovered() || submerged_built_hull_deck(from)))
