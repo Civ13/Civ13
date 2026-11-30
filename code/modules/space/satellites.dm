@@ -40,13 +40,17 @@
 
 var/global/list/satellite_stations = list()
 
-// kind = list(name, minimum age)
-var/global/list/satellite_kinds = list(
-	"weather" = list("weather satellite", 7),
-	"comms" = list("comms satellite", 7),
-	"navigation" = list("navigation satellite", 8),
-	"survey" = list("survey orbiter", 7),
-	"spy" = list("spy satellite", 7))
+// kind = list(name, minimum age). A proc, not a global: the world's global
+// initialiser is at its size limit. "data" relays carry computer networks
+// between ground dishes (computers/modular/satellite_data.dm).
+/proc/satellite_kinds()
+	return list(
+		"weather" = list("weather satellite", 7),
+		"comms" = list("comms satellite", 7),
+		"navigation" = list("navigation satellite", 8),
+		"survey" = list("survey orbiter", 7),
+		"spy" = list("spy satellite", 7),
+		"data" = list("data relay satellite", 8))
 
 // TRUE when a ground station in this world holds a satellite of kind that
 // serves party (its own, or a station nobody owns).
@@ -165,7 +169,7 @@ var/global/list/satellite_kinds = list(
 	var/obj/item/satellite/S = payload()
 	if (!S)
 		return "Load a satellite first."
-	var/list/info = satellite_kinds[S.kind]
+	var/list/info = satellite_kinds()[S.kind]
 	if (!info)
 		return "\The [S] cannot fly."
 	if (!map || map.ordinal_age < info[2])
@@ -277,7 +281,7 @@ var/global/list/satellite_kinds = list(
 	..()
 	var/list/names = list()
 	for (var/kind in satellites)
-		var/list/info = satellite_kinds[kind]
+		var/list/info = satellite_kinds()[kind]
 		if (info)
 			names += info[1]
 	to_chat(user, SPAN_NOTICE(names.len ? "It talks to: [english_list(names)]." : "No satellite is up yet."))
@@ -289,7 +293,7 @@ var/global/list/satellite_kinds = list(
 /proc/satellite_kind_names(list/kinds)
 	var/list/names = list()
 	for (var/kind in kinds)
-		var/list/info = satellite_kinds[kind]
+		var/list/info = satellite_kinds()[kind]
 		names += info ? info[1] : kind
 	return names
 
@@ -306,7 +310,7 @@ var/global/list/satellite_kinds = list(
 	if (length(lost))
 		var/list/options = list("Read the receivers")
 		for (var/kind in lost)
-			var/list/info = satellite_kinds[kind]
+			var/list/info = satellite_kinds()[kind]
 			options += "Reacquire the [info ? info[1] : kind]"
 		options += "Cancel"
 		var/choice = WWinput(user, "Out of contact: [english_list(satellite_kind_names(lost))].", capitalize(name), "Cancel", options)
@@ -314,7 +318,7 @@ var/global/list/satellite_kinds = list(
 			return
 		if (choice != "Read the receivers")
 			for (var/kind in lost)
-				var/list/info = satellite_kinds[kind]
+				var/list/info = satellite_kinds()[kind]
 				if (choice == "Reacquire the [info ? info[1] : kind]")
 					relink_prompt(user, kind)
 					return
@@ -356,7 +360,7 @@ var/global/list/satellite_kinds = list(
 		return
 	var/list/options = list("Take it over")
 	for (var/kind in satellites)
-		var/list/info = satellite_kinds[kind]
+		var/list/info = satellite_kinds()[kind]
 		if (info)
 			options += "Cut the [info[1]]"
 	options += "Cancel"
@@ -374,7 +378,7 @@ var/global/list/satellite_kinds = list(
 	var/kind = null
 	if (choice != "Take it over")
 		for (var/k in satellites)
-			var/list/info = satellite_kinds[k]
+			var/list/info = satellite_kinds()[k]
 			if (info && choice == "Cut the [info[1]]")
 				kind = k
 		if (!kind)
@@ -389,7 +393,7 @@ var/global/list/satellite_kinds = list(
 	if (kind)
 		satellites -= kind
 		lost |= kind
-		var/list/info = satellite_kinds[kind]
+		var/list/info = satellite_kinds()[kind]
 		log_game("Satellite: [key_name(user)] of [party] cut the [kind] satellite of [old] at [x],[y],[z].")
 		satellite_raid_alert(old, "Your [info ? info[1] : "satellite"] has gone silent.")
 		return "The [info ? info[1] : "satellite"] drifts out of contact. Its owners can still reacquire it here."
@@ -412,7 +416,7 @@ var/global/list/satellite_kinds = list(
 		return "\The [src] no longer answers to you."
 	lost -= kind
 	satellites |= kind
-	var/list/info = satellite_kinds[kind]
+	var/list/info = satellite_kinds()[kind]
 	log_game("Satellite: [key_name(user)] reacquired the [kind] satellite at [x],[y],[z] for [owner].")
 	return "The dish locks on to the [info ? info[1] : "satellite"] again."
 

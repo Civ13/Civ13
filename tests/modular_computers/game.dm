@@ -5,7 +5,7 @@ var/mc_failures = 0
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 30
+	maxx = 130
 	maxy = 12
 	maxz = 2
 	turf = /turf/floor/plating
@@ -321,6 +321,33 @@ var/mc_failures = 0
 	mc_check(!computer_uplink_receive(list(R), list("verb" = "CAROL@POST/west", "message" = "a\tb", "name" = "ZED"), "East") && !computer_uplink_receive(list(R), list("verb" = "CAROL@NONE/home", "message" = "a\tb", "name" = "ZED"), "East"), "mail for another land or an unknown server is not filed")
 	shard_group = old_group
 
+/proc/mc_satellite_tests()
+	if (!satellite_stations)
+		satellite_stations = list()
+	for (var/x in list(2, 3, 124, 125))
+		var/obj/structure/data_lan_cable/S = new(locate(x, 11, 2))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/HA = mc_z2_computer(3, 11, "FARM")
+	var/obj/structure/modular_computer/HB = mc_z2_computer(124, 11, "TOWN")
+	var/obj/structure/data_dish/DA = new(locate(2, 11, 2))
+	var/obj/structure/data_dish/DB = new(locate(125, 11, 2))
+	mc_power(DA)
+	mc_power(DB)
+	mc_check(!DA.linked_dishes().len && HA.reachable_peers().len == 1, "a dish with no relay overhead reaches nothing")
+	var/obj/structure/satellite_station/S1 = new(locate(15, 9, 2))
+	var/obj/structure/satellite_station/S2 = new(locate(120, 9, 2))
+	S1.satellites = list("data")
+	S2.satellites = list("data")
+	mc_check(computer_relay_chain(DA).len == 1 && !DA.linked_dishes().len && HA.reachable_peers().len == 1, "two relays too far apart do not link")
+	var/obj/structure/satellite_station/S3 = new(locate(70, 9, 2))
+	S3.satellites = list("navigation")
+	mc_check(!DA.linked_dishes().len, "only data relay satellites pass data")
+	S3.satellites = list("navigation", "data")
+	mc_check(computer_relay_chain(DA).len == 3 && DA.linked_dishes().len == 1 && HA.reachable_peers().len == 2 && HA.lan_find("TOWN") == HB && HB.lan_find("FARM") == HA, "a chain of overlapping relays joins dishes across the land")
+	S3.satellites -= "data"
+	mc_check(HA.reachable_peers().len == 1, "losing a relay in the middle breaks the chain")
+	S3.satellites |= "data"
+
 /proc/mc_lan_tests()
 	for (var/x = 3 to 14)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 9, 1))
@@ -523,6 +550,7 @@ var/mc_failures = 0
 		mc_wireless_tests()
 		mc_modem_tests()
 		mc_uplink_tests()
+		mc_satellite_tests()
 		// Native save round trip.
 		mc_check(map_storage.Save_World() && map_storage.validate_world_save(), "native save")
 		map_storage.ClearMap()
@@ -563,6 +591,8 @@ var/mc_failures = 0
 		mc_check(RPC && RPC.hostname() == "PHONE1234" && RPC.drive() && RPC.drive().file_index("CONTACTS") && RPhone.apps_computer() == RPC, "a phone keeps its apps and their files")
 		var/obj/structure/data_modem/RM = locate(/obj/structure/data_modem) in locate(3, 3, 2)
 		mc_check(RM && RM.number == 1111 && !RM.peer && (RM in computer_modems()), "a modem keeps its number but not its call")
+		var/obj/structure/data_dish/RDish = locate(/obj/structure/data_dish) in locate(2, 11, 2)
+		mc_check(RDish && (RDish in computer_lan_table("dishes")) && RDish.linked_dishes().len == 1, "dishes and relay satellites survive and link again")
 		var/obj/structure/data_access_point/RAP = locate(/obj/structure/data_access_point) in locate(6, 3, 1)
 		mc_check(RAP && (RAP in computer_lan_table("radios")) && (locate(/obj/structure/cell_tower) in locate(5, 3, 1)), "access points and cell towers survive and register again")
 	catch (var/exception/e)

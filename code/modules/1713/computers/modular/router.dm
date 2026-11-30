@@ -107,7 +107,7 @@
 	return allowed ? "\The [src] now lets through only: [english_list(allowed)]." : "\The [src] now lets every hostname through."
 
 // Every network reachable from start for a machine called from_host: network
-// -> the routers and modems crossed on the way, so each far host is checked against
+// -> the routers, modems and dishes crossed on the way, so each far host is checked against
 // every filter it passes. Bounded to COMPUTER_ROUTER_NETWORKS networks.
 /proc/computer_lan_reach(datum/data_network/start, from_host)
 	var/list/reach = list()
@@ -116,24 +116,32 @@
 	var/cursor = 1
 	while (cursor <= queue.len)
 		var/datum/data_network/N = queue[cursor++]
-		// Routers filter hostnames; a modem call (modem.dm) carries everything.
-		for (var/obj/structure/B in N.routers + N.modems)
-			var/datum/data_network/M = null
-			if (istype(B, /obj/structure/data_router))
-				var/obj/structure/data_router/R = B
-				if (QDELETED(R) || !R.working() || !R.passes(from_host))
+		for (var/obj/structure/B in N.routers + N.modems + N.dishes)
+			for (var/datum/data_network/M in computer_bridge_targets(B, N, from_host))
+				if ((M in reach) || M.overloaded())
 					continue
-				M = R.other_side(N)
-			else
-				var/obj/structure/data_modem/D = B
-				if (QDELETED(D))
-					continue
-				M = D.other_side(N)
-			if (!M || (M in reach) || M.overloaded())
-				continue
-			if (queue.len >= COMPUTER_ROUTER_NETWORKS)
-				return reach
-			var/list/path = reach[N]
-			reach[M] = path + B
-			queue += M
+				if (queue.len >= COMPUTER_ROUTER_NETWORKS)
+					return reach
+				var/list/path = reach[N]
+				reach[M] = path + B
+				queue += M
 	return reach
+
+// The networks a bridge on N carries from_host's traffic to. Routers filter
+// hostnames; a modem call (modem.dm) and the satellite relay chain over a
+// data dish (satellite_data.dm) carry everything.
+/proc/computer_bridge_targets(obj/structure/B, datum/data_network/N, from_host)
+	. = list()
+	if (QDELETED(B))
+		return
+	if (istype(B, /obj/structure/data_router))
+		var/obj/structure/data_router/R = B
+		if (R.working() && R.passes(from_host) && R.other_side(N))
+			. += R.other_side(N)
+	else if (istype(B, /obj/structure/data_modem))
+		var/obj/structure/data_modem/D = B
+		if (D.other_side(N))
+			. += D.other_side(N)
+	else if (istype(B, /obj/structure/data_dish))
+		var/obj/structure/data_dish/S = B
+		. += S.far_networks(N)
