@@ -1865,6 +1865,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/glasses/monocle" = "glassworking",
 		"/obj/item/clothing/glasses/regular" = "glassworking",
 		"/obj/item/hourglass" = "glassworking",
+		"/obj/item/canvas/stained_glass" = "glassworking",
 		"/obj/structure/lighthouse_lantern" = "glassworking",
 		"/obj/item/weapon/reagent_containers/food/drinks/bottle/large" = "glassworking",
 		"/obj/item/weapon/reagent_containers/food/drinks/bottle/small" = "glassworking",
