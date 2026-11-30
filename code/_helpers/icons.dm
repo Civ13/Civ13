@@ -665,7 +665,7 @@ proc/sort_atoms_by_layer(var/list/atoms)
 			gap = round(gap / 1.3) // 1.3 is the emperic comb sort coefficient
 		if (gap < 1)
 			gap = TRUE
-		for (var/i = TRUE; gap + i <= result.len; i++)
+		for (var/i in 1 to (result.len - gap))
 			var/atom/l = result[i]		//Fucking hate
 			var/atom/r = result[gap+i]	//how lists work here
 			if (l.layer > r.layer)		//no "result[i].layer" for me

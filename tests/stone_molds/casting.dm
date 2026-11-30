@@ -396,6 +396,31 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/inherited = getFlatIcon(parent, defdir = EAST)
 	stone_casting_ci_expect(inherited.GetPixel(2, 2) == "#00ff00", "flat icon passes the resolved parent direction to a south-facing overlay")
 
+/proc/stone_casting_ci_capture_layer_order()
+	var/obj/low = new
+	var/obj/middle = new
+	var/obj/high = new
+	var/obj/tied = new
+	low.layer = 1
+	middle.layer = 2
+	high.layer = 3
+	tied.layer = 2
+
+	var/list/empty = list()
+	var/list/sorted = sort_atoms_by_layer(empty)
+	stone_casting_ci_expect(sorted != empty && !sorted.len, "capture layer sort returns a fresh empty list")
+	var/list/single = list(middle)
+	sorted = sort_atoms_by_layer(single)
+	stone_casting_ci_expect(sorted != single && sorted.len == 1 && sorted[1] == middle, "capture layer sort preserves a single atom")
+
+	var/list/unsorted = list(low, high, middle)
+	sorted = sort_atoms_by_layer(unsorted)
+	stone_casting_ci_expect(sorted.len == 3 && sorted[1] == low && sorted[2] == middle && sorted[3] == high, "capture layer sort compares the final adjacent pair")
+	stone_casting_ci_expect(unsorted[1] == low && unsorted[2] == high && unsorted[3] == middle, "capture layer sort leaves the input order intact")
+
+	sorted = sort_atoms_by_layer(list(middle, low, tied))
+	stone_casting_ci_expect(sorted.len == 3 && sorted[1] == low && sorted[2] == middle && sorted[3] == tied, "capture layer sort leaves equal compared layers in place")
+
 /proc/run_stone_casting_checks()
 	stone_casting_ci_flat_canvas()
 	stone_casting_ci_flat_layers()
@@ -405,6 +430,7 @@ var/list/stone_casting_ci_sprites = list()
 	stone_casting_ci_flat_alpha()
 	stone_casting_ci_flat_direction()
 	stone_casting_ci_body()
+	stone_casting_ci_capture_layer_order()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
 	var/report = "Focused actual ore/pour/anvil path and engine sprite checks.\n"
 	for (var/error in recipe_ci_errors)
