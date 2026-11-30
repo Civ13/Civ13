@@ -1477,6 +1477,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/smart_sensor/doorbell" = "smart_home",
 		"/obj/structure/smart_thermostat" = "smart_home",
 		"/obj/structure/smart_heater" = "smart_home",
+		"/obj/structure/smart_hub/steward" = "smart_home",
 		// --- uav_drones (9) ---
 		"/obj/item/drone_controller" = "uav_drones",
 		"/obj/structure/drone/flying" = "uav_drones",

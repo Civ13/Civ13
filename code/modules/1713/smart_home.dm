@@ -297,6 +297,10 @@ var/global/list/smart_hubs = list()
 	var/phrase = jointext(kept, " ")
 	if (!phrase || phrase == "help" || phrase == "commands" || phrase == "what do" || phrase == "what")
 		return help_text()
+	// A station steward's own commands come first (space/station_steward.dm).
+	var/station_reply = station_command(M, level, kept, phrase, routine)
+	if (station_reply)
+		return station_reply
 	var/sensor_reply = sensor_command(M, level, kept, phrase, routine)
 	if (sensor_reply)
 		return sensor_reply
@@ -472,6 +476,7 @@ var/global/list/smart_hubs = list()
 	advance_timers(configured_seconds * 10)
 	routine_step()
 	assistant_poll()
+	station_step()
 	if (!needs_processing())
 		return PROCESS_KILL
 

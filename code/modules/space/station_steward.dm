@@ -1,0 +1,492 @@
+// ============================================================
+// Station steward (smart home phases 4 and 5)
+// ------------------------------------------------------------
+// A smart hub built as a station console. It watches every habitat module
+// joined to its own through hatches (habitat_modules.dm): air, breaches,
+// flooding, and battery time on its cable grid. New problems are announced
+// through the console and every smart speaker on its network, and buzz the
+// crew's phones; it says so again when every module is safe.
+//
+// Voice takes fixed commands only for reading and for sealing: "steward, air
+// status", "seal module 3", "how long on batteries". It never opens a hatch.
+// Docking ports and reboost thrusters (orbit_docking.dm, orbit_upkeep.dm) are
+// worked only with a button press at the console, each with its own
+// confirmation and the same party checks as the port or thruster itself;
+// voice, routines and the language model cannot reach them. Life support
+// machines pair like plugs, so "steward, scrubber off" works, but the model
+// can never switch them (smart_home_assistant.dm).
+//
+// Nothing here is saved beyond the hub's own settings: what it last warned
+// about is runtime only, so a reload announces any problem still standing.
+// ============================================================
+
+#define STEWARD_MODULE_LIMIT 32
+#define STEWARD_RANGE 20
+#define STEWARD_CHECK_TICKS 5
+#define STEWARD_MIN_OXYGEN 16
+#define STEWARD_MAX_CO2 2
+#define STEWARD_MIN_PRESSURE 60
+#define STEWARD_BATTERY_WARN_MINUTES 10
+#define STEWARD_REBOOST_DELAY 50
+
+// Hooks the plain hub leaves empty.
+/obj/structure/smart_hub/proc/station_command(mob/M, level, list/kept, phrase, routine)
+	return null
+
+/obj/structure/smart_hub/proc/station_step()
+	return
+
+/obj/structure/smart_hub/steward
+	name = "station steward"
+	desc = "A station console with a speaker grille. It watches the air, breaches, flooding and battery time of every habitat module joined to its own, and warns the crew through the smart speakers on its cable network. Say its name, then a command. Docking and thrusters are worked here by hand."
+	icon = 'icons/obj/computers.dmi'
+	icon_state = "comm_monitor"
+	density = TRUE
+	powerneeded = 5
+	hub_name = "steward"
+	// What it last warned about: "module:issue" = text. Null until its first check.
+	var/tmp/list/warned = null
+	var/tmp/check_count = 0
+
+/obj/structure/smart_hub/steward/New()
+	..()
+	processing_objects |= src
+
+/obj/structure/smart_hub/steward/needs_processing()
+	return TRUE
+
+/obj/structure/smart_hub/steward/help_text()
+	return "Say \"[hub_name]\" then: air status, modules, life support, how long on batteries, seal module 2, seal all, docking status, altitude, plus every smart hub command. Hatches open, ports dock and thrusters fire only at this console."
+
+/obj/structure/smart_hub/steward/station_step()
+	check_count++
+	if (check_count % STEWARD_CHECK_TICKS)
+		return
+	station_check()
+
+// ---------------------------------------------------------------- modules
+
+// The module the steward stands in, or the nearest within three tiles.
+/obj/structure/smart_hub/steward/proc/home_core()
+	var/turf/floor/habitat/F = get_turf(src)
+	if (istype(F))
+		var/obj/structure/habitat_core/C = F.habitat_core()
+		if (C)
+			return C
+	var/obj/structure/habitat_core/best = null
+	for (var/obj/structure/habitat_core/C in range(3, src))
+		if (!QDELETED(C) && (!best || get_dist(src, C) < get_dist(src, best)))
+			best = C
+	return best
+
+// Every module joined to the steward's own through a hatch, open or shut,
+// starting with its own.
+/obj/structure/smart_hub/steward/proc/station_cores()
+	var/obj/structure/habitat_core/start = home_core()
+	if (!start)
+		return list()
+	var/list/found = list(start)
+	var/i = 1
+	while (i <= found.len && found.len < STEWARD_MODULE_LIMIT)
+		var/obj/structure/habitat_core/C = found[i]
+		i++
+		for (var/turf/T in C.ring())
+			if (!(locate(/obj/structure/simple_door/habitat_hatch) in T))
+				continue
+			var/obj/structure/habitat_core/N = C.neighbour_through(T)
+			if (N && !(N in found))
+				found += N
+	return found
+
+/obj/structure/smart_hub/steward/proc/module_name(index, obj/structure/habitat_core/C)
+	return "module [index] ([C.kind])"
+
+/obj/structure/smart_hub/steward/proc/module_hatches(obj/structure/habitat_core/C)
+	. = list()
+	for (var/turf/T in C.ring())
+		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
+		if (H && !QDELETED(H))
+			. += H
+
+// "module:issue" = what to say, for every problem now.
+/obj/structure/smart_hub/steward/proc/station_issues()
+	. = list()
+	var/list/cores = station_cores()
+	for (var/i = 1, i <= cores.len, i++)
+		var/obj/structure/habitat_core/C = cores[i]
+		var/datum/habitat_ledger/L = C.air()
+		var/label = module_name(i, C)
+		if (C.flooded())
+			.["[i]:flood"] = "[label] is flooding"
+			continue
+		var/holes = C.breaches()
+		if (holes)
+			.["[i]:breach"] = "[label] has [holes] breach[holes == 1 ? "" : "es"]"
+		if (L.pressure_kpa() < STEWARD_MIN_PRESSURE)
+			.["[i]:pressure"] = "[label] pressure is down to [round(L.pressure_kpa())] kPa"
+		if (L.oxygen_kpa() < STEWARD_MIN_OXYGEN)
+			.["[i]:oxygen"] = "[label] oxygen is low"
+		if (L.co2_kpa() > STEWARD_MAX_CO2)
+			.["[i]:co2"] = "[label] CO2 is high"
+	var/list/power = battery_state()
+	if (power && power["discharging"] && power["minutes"] < STEWARD_BATTERY_WARN_MINUTES)
+		.["power"] = "the batteries have about [round(power["minutes"])] minutes left"
+
+// One check: announce what is new, and say when everything is safe again.
+/obj/structure/smart_hub/steward/proc/station_check()
+	if (!operational())
+		return
+	var/list/issues = station_issues()
+	var/list/fresh = list()
+	for (var/key in issues)
+		if (!warned || !(key in warned))
+			fresh += issues[key]
+	var/had_problems = warned && warned.len
+	warned = issues
+	if (fresh.len)
+		var/text = "Warning: [jointext(fresh, "; ")]."
+		playsound(get_turf(src), 'sound/effects/border_alarm.ogg', 60)
+		announce(text)
+		alert_phones(text)
+	else if (had_problems && !issues.len)
+		announce("All modules are safe again.")
+		alert_phones("All modules are safe again.")
+
+// Says it at the console and at every working smart speaker on its network.
+/obj/structure/smart_hub/steward/proc/announce(message)
+	speak(message)
+	for (var/obj/structure/smart_speaker/S in range(STEWARD_RANGE, src))
+		if (reaches(S) && S.draw_cable_power())
+			speak(message, S)
+
+// list(stored PU s, draw PU, minutes, discharging) for battery banks on the
+// steward's own grid, or null when there are none.
+/obj/structure/smart_hub/steward/proc/battery_state()
+	if (!powersource || !powersource.component_id)
+		return null
+	var/stored = 0
+	var/banks = 0
+	var/discharging = FALSE
+	for (var/obj/structure/battery/B in range(STEWARD_RANGE, src))
+		if (!B.powersource || B.powersource.component_id != powersource.component_id)
+			continue
+		banks++
+		stored += max(0, B.stored_energy)
+		if (B.mode == "discharge")
+			discharging = TRUE
+	if (!banks)
+		return null
+	var/draw = max(1, powersource.currentflow)
+	return list("stored" = stored, "draw" = draw, "minutes" = stored / draw / 60, "discharging" = discharging, "banks" = banks)
+
+// ---------------------------------------------------------------- voice
+
+/obj/structure/smart_hub/steward/station_command(mob/M, level, list/kept, phrase, routine)
+	if (!kept.len)
+		return null
+	var/first = kept[1]
+	var/switching = ("on" in kept) || ("off" in kept)
+	if (first in list("dock", "undock", "reboost", "boost", "burn", "fire", "bar", "unbar", "ferry", "launch"))
+		return "Docking and thrusters need a button press at the steward console."
+	if (first in list("open", "unseal"))
+		return "Hatches open by hand or at the steward console."
+	if (first == "seal" || (first == "close" && (("hatches" in kept) || ("hatch" in kept) || ("module" in kept))))
+		if (level < SMART_RESIDENT)
+			return "Only the crew can seal modules."
+		return seal_command(kept)
+	if (("batteries" in kept) || ("battery" in kept))
+		if (level < SMART_RESIDENT)
+			return "Only the crew can hear the power readings."
+		return power_report()
+	if (switching)
+		return null
+	if (("air" in kept) || ("oxygen" in kept) || ("pressure" in kept) || ("breaches" in kept) || ("breach" in kept))
+		return air_report()
+	if (("modules" in kept) || ("module" in kept) || phrase == "station")
+		return module_report()
+	if (("life" in kept) && ("support" in kept))
+		if (level < SMART_RESIDENT)
+			return "Only the crew can hear the life support readings."
+		return life_support_report()
+	if (("power" in kept) || ("grid" in kept))
+		if (level < SMART_RESIDENT)
+			return "Only the crew can hear the power readings."
+		return power_report()
+	if (("docking" in kept) || ("ports" in kept) || ("port" in kept) || ("berths" in kept))
+		if (level < SMART_RESIDENT)
+			return "Only the crew can hear the docking readings."
+		return docking_report()
+	if (("altitude" in kept) || ("orbit" in kept) || ("height" in kept))
+		return altitude_report()
+	return null
+
+/obj/structure/smart_hub/steward/proc/air_report()
+	var/list/cores = station_cores()
+	if (!cores.len)
+		return "I am not in a habitat module."
+	var/list/problems = list()
+	var/list/issues = station_issues()
+	for (var/key in issues)
+		if (key != "power")
+			problems += issues[key]
+	if (problems.len)
+		return "[capitalize(jointext(problems, "; "))]."
+	var/obj/structure/habitat_core/home = cores[1]
+	var/datum/habitat_ledger/L = home.air()
+	return "All [cores.len] module[cores.len == 1 ? " is" : "s are"] breathable. Here: [round(L.pressure_kpa())] kPa, [round(L.oxygen_kpa(), 0.1)] kPa oxygen, [round(L.co2_kpa(), 0.1)] kPa CO2, [round(L.temperature)] C."
+
+/obj/structure/smart_hub/steward/proc/module_report()
+	var/list/cores = station_cores()
+	if (!cores.len)
+		return "I am not in a habitat module."
+	var/list/parts = list()
+	for (var/i = 1, i <= cores.len, i++)
+		var/obj/structure/habitat_core/C = cores[i]
+		var/open = 0
+		for (var/obj/structure/simple_door/habitat_hatch/H in module_hatches(C))
+			if (H.is_open())
+				open++
+		parts += "[module_name(i, C)][open ? ", [open] hatch[open == 1 ? "" : "es"] open" : ""]"
+	return "[capitalize(jointext(parts, "; "))]."
+
+/obj/structure/smart_hub/steward/proc/life_support_report()
+	var/list/cores = station_cores()
+	var/list/parts = list()
+	for (var/i = 1, i <= cores.len, i++)
+		var/obj/structure/habitat_core/C = cores[i]
+		for (var/turf/T in C.interior())
+			for (var/obj/structure/life_support/M in T)
+				var/state = M.smart_off ? "switched off" : (M.has_power() ? "running" : "no power")
+				parts += "[M.smart_label ? M.smart_label : M.name] in module [i] [state]"
+	if (!parts.len)
+		return "No life support machines are in the station's modules."
+	return "[capitalize(jointext(parts, "; "))]."
+
+/obj/structure/smart_hub/steward/proc/power_report()
+	var/list/power = battery_state()
+	if (!power)
+		return "No battery bank is on my grid."
+	var/text = "[power["banks"]] battery bank[power["banks"] == 1 ? "" : "s"] hold [round(power["stored"])] PU s."
+	if (power["discharging"])
+		text += " At [round(power["draw"], 0.1)] PU that lasts about [round(power["minutes"])] minutes."
+	else
+		text += " They are not being drawn on."
+	return text
+
+/obj/structure/smart_hub/steward/proc/station_ports()
+	. = list()
+	for (var/obj/structure/docking_port/P in range(STEWARD_RANGE, src))
+		if (!QDELETED(P))
+			. += P
+
+/obj/structure/smart_hub/steward/proc/station_thrusters()
+	. = list()
+	for (var/obj/structure/orbit_thruster/T in range(STEWARD_RANGE, src))
+		if (!QDELETED(T))
+			. += T
+
+/obj/structure/smart_hub/steward/proc/port_label(obj/structure/docking_port/P)
+	var/d = dir2text(get_dir(src, P))
+	return "the port [d ? d : "here"], [get_dist(src, P)] tiles"
+
+/obj/structure/smart_hub/steward/proc/docking_report()
+	var/list/ports = station_ports()
+	if (!ports.len)
+		return "No docking port is near me."
+	var/list/parts = list()
+	for (var/obj/structure/docking_port/P in ports)
+		var/mode = P.welcome == "everyone" ? "every party" : (P.welcome == "guests" ? "guests" : "only its owners")
+		parts += "[port_label(P)] welcomes [mode][P.barred_inside ? " and is barred from inside" : ""]"
+	return "[capitalize(jointext(parts, "; "))]."
+
+/obj/structure/smart_hub/steward/proc/altitude_report()
+	var/party = orbit_station_party(z)
+	if (!party)
+		return "This station is not in orbit."
+	return "The station is at [round(orbit_station_altitude(party))] km."
+
+// Closes every open hatch of one module, or of the whole station. Never opens.
+/obj/structure/smart_hub/steward/proc/seal_command(list/kept)
+	var/list/cores = station_cores()
+	if (!cores.len)
+		return "I am not in a habitat module."
+	var/list/targets = list()
+	var/index = null
+	for (var/word in kept)
+		var/n = text2num(word)
+		if (isnum(n))
+			index = n
+			break
+	if (!isnull(index))
+		if (index < 1 || index > cores.len || index != round(index))
+			return "There is no module [index]."
+		targets += cores[index]
+	else
+		targets = cores
+	var/closing = 0
+	var/blocked = 0
+	for (var/obj/structure/habitat_core/C in targets)
+		for (var/obj/structure/simple_door/habitat_hatch/H in module_hatches(C))
+			if (!H.is_open() || H.isSwitchingStates)
+				continue
+			if (H.door_doorway_blocked())
+				blocked++
+				continue
+			H.Close()
+			closing++
+	var/what = isnull(index) ? "the station" : "module [index]"
+	if (!closing && !blocked)
+		return "[capitalize(what)] is already sealed."
+	var/reply = "Sealing [what]: [closing] hatch[closing == 1 ? "" : "es"] closing."
+	if (blocked)
+		reply += " [blocked] hatch[blocked == 1 ? " is" : "es are"] blocked."
+	return reply
+
+// ---------------------------------------------------------------- console
+
+/obj/structure/smart_hub/steward/attack_hand(mob/living/human/H)
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+		return
+	var/level = access_level(H)
+	var/list/choices = list("Air report")
+	if (level >= SMART_RESIDENT)
+		choices += list("Open a module's hatches", "Seal a module", "Docking ports", "Fire a reboost thruster")
+	choices += list("Hub settings", "Cancel")
+	var/choice = WWinput(H, "Station steward \"[hub_name]\". [operational() ? air_report() : "It has no power."]", name, "Cancel", choices)
+	if (!steward_user_ok(H))
+		return
+	switch (choice)
+		if ("Air report")
+			to_chat(H, operational() ? air_report() : "The steward has no power.")
+		if ("Hub settings")
+			..()
+		if ("Seal a module")
+			var/index = pick_module(H, "Seal which module?")
+			if (index && steward_user_ok(H, TRUE))
+				to_chat(H, seal_command(list("seal", "[index]")))
+		if ("Open a module's hatches")
+			var/index = pick_module(H, "Open the hatches of which module? Check the air on both sides first.")
+			if (!index || !steward_user_ok(H, TRUE))
+				return
+			if (WWinput(H, "Open every closed hatch of module [index]?", name, "Cancel", list("Open", "Cancel")) != "Open" || !steward_user_ok(H, TRUE))
+				return
+			to_chat(H, open_module(index))
+		if ("Docking ports")
+			docking_console(H)
+		if ("Fire a reboost thruster")
+			reboost_console(H)
+
+/obj/structure/smart_hub/steward/proc/steward_user_ok(mob/living/human/H, crew = FALSE)
+	if (!H || QDELETED(src) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
+		return FALSE
+	if (crew && (access_level(H) < SMART_RESIDENT || !operational()))
+		return FALSE
+	return TRUE
+
+/obj/structure/smart_hub/steward/proc/pick_module(mob/living/human/H, message)
+	var/list/cores = station_cores()
+	if (!cores.len)
+		to_chat(H, "The steward is not in a habitat module.")
+		return null
+	var/list/options = list()
+	for (var/i = 1, i <= cores.len, i++)
+		options[capitalize(module_name(i, cores[i]))] = i
+	var/picked = player_input(H, message, name, null, "anything", options, TRUE)
+	return options[picked]
+
+// Console only: opens every closed, unlocked hatch of one module.
+/obj/structure/smart_hub/steward/proc/open_module(index)
+	var/list/cores = station_cores()
+	if (index < 1 || index > cores.len)
+		return "There is no module [index]."
+	var/opening = 0
+	for (var/obj/structure/simple_door/habitat_hatch/H in module_hatches(cores[index]))
+		if (H.is_open() || H.isSwitchingStates || H.locked)
+			continue
+		H.Open()
+		opening++
+	return opening ? "Opening [opening] hatch[opening == 1 ? "" : "es"] of module [index]." : "Module [index] has no closed hatch to open."
+
+// Null when H's party may work this port's settings, else why not.
+/obj/structure/smart_hub/steward/proc/port_refusal(obj/structure/docking_port/P, mob/living/human/H)
+	if (!P || QDELETED(P) || P.z != z)
+		return "That port is gone."
+	var/owner = P.owner()
+	if (!owner)
+		return "That port stands on no station."
+	if (party_train_party_of(H) != owner)
+		return "Only the station's own party can work its ports."
+	return null
+
+/obj/structure/smart_hub/steward/proc/docking_console(mob/living/human/H)
+	var/list/options = list()
+	for (var/obj/structure/docking_port/P in station_ports())
+		options[capitalize(port_label(P))] = P
+	if (!options.len)
+		to_chat(H, "No docking port is near the steward.")
+		return
+	var/picked = player_input(H, "Which docking port?", name, null, "anything", options, TRUE)
+	var/obj/structure/docking_port/P = options[picked]
+	if (!P || !steward_user_ok(H, TRUE))
+		return
+	var/reason = port_refusal(P, H)
+	if (reason)
+		to_chat(H, SPAN_WARNING(reason))
+		return
+	var/choice = WWinput(H, "[capitalize(port_label(P))]. [P.berth_text()]", name, "Cancel", list(P.barred_inside ? "Unbar it from inside" : "Bar it from inside", "Who may dock", "Cancel"))
+	if (!steward_user_ok(H, TRUE) || port_refusal(P, H))
+		return
+	switch (choice)
+		if ("Bar it from inside", "Unbar it from inside")
+			var/bar = choice == "Bar it from inside"
+			if (WWinput(H, "[bar ? "Bar" : "Unbar"] [port_label(P)] from inside?", name, "Cancel", list("Confirm", "Cancel")) != "Confirm" || !steward_user_ok(H, TRUE) || port_refusal(P, H))
+				return
+			P.set_bar(H, "inside", bar)
+			announce("[capitalize(port_label(P))] is [bar ? "barred" : "unbarred"] from inside.")
+		if ("Who may dock")
+			var/mode = WWinput(H, "Who may dock at [port_label(P)]?", name, "Cancel", list("Only us", "Our guests", "Everyone", "Cancel"))
+			if (mode == "Cancel" || !steward_user_ok(H, TRUE) || port_refusal(P, H))
+				return
+			if (WWinput(H, "Let [lowertext(mode)] dock at [port_label(P)]?", name, "Cancel", list("Confirm", "Cancel")) != "Confirm" || !steward_user_ok(H, TRUE) || port_refusal(P, H))
+				return
+			P.welcome = mode == "Everyone" ? "everyone" : (mode == "Our guests" ? "guests" : "owners")
+			log_game("Station steward: [key_name(H)] set the port at [P.x],[P.y],[P.z] to welcome [P.welcome].")
+			announce("[capitalize(port_label(P))] now welcomes [lowertext(mode)].")
+
+/obj/structure/smart_hub/steward/proc/reboost_console(mob/living/human/H)
+	var/list/options = list()
+	for (var/obj/structure/orbit_thruster/T in station_thrusters())
+		var/d = dir2text(get_dir(src, T))
+		options["[capitalize(T.name)] [d ? d : "here"], [get_dist(src, T)] tiles"] = T
+	if (!options.len)
+		to_chat(H, "No reboost thruster is near the steward.")
+		return
+	var/picked = player_input(H, "Fire which thruster?", name, null, "anything", options, TRUE)
+	var/obj/structure/orbit_thruster/T = options[picked]
+	if (!T || !steward_user_ok(H, TRUE))
+		return
+	var/reason = T.reboost_refusal(H)
+	if (reason)
+		to_chat(H, SPAN_WARNING(reason))
+		return
+	if (WWinput(H, "Fire \the [T]? It burns rocket propellant to lift the station.", name, "Cancel", list("Fire", "Cancel")) != "Fire" || !steward_user_ok(H, TRUE))
+		return
+	announce("Reboost burn starting. Hold on.")
+	if (!do_after(H, STEWARD_REBOOST_DELAY, src))
+		return
+	reason = T.reboost_refusal(H)
+	if (reason)
+		to_chat(H, SPAN_WARNING(reason))
+		return
+	var/km = T.reboost()
+	if (km)
+		announce("Reboost complete. The station is at [round(km)] km.")
+
+#undef STEWARD_MODULE_LIMIT
+#undef STEWARD_RANGE
+#undef STEWARD_CHECK_TICKS
+#undef STEWARD_MIN_OXYGEN
+#undef STEWARD_MAX_CO2
+#undef STEWARD_MIN_PRESSURE
+#undef STEWARD_BATTERY_WARN_MINUTES
+#undef STEWARD_REBOOST_DELAY
