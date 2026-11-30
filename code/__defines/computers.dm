@@ -61,3 +61,15 @@
 #define COMPUTER_REGISTRY_ENTRIES 100
 #define COMPUTER_REGISTRY_FIELD_MAX 40
 #define COMPUTER_BATTERY_MAX 100
+
+// Wireless, phones and the smart hub service (phase 5).
+// Tiles an access point reaches on its own level, and wireless machines it serves.
+#define COMPUTER_AP_RANGE 7
+#define COMPUTER_AP_CLIENTS 8
+// Seconds of a smartphone's battery each thing done in its apps costs.
+#define COMPUTER_PHONE_ACTION_COST 5
+// Smart hub access levels (code/modules/1713/smart_home.dm), also read by the
+// computers' Smart Home program.
+#define SMART_GUEST 0
+#define SMART_RESIDENT 1
+#define SMART_OWNER 2

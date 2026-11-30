@@ -31,7 +31,7 @@ var/global/list/computer_program_defs = null
 	version = "2013 edition"
 	shell = "desktop"
 	min_cpu = 2
-	bundled = list("files", "net", "dir", "mail", "chat", "board", "web", "market", "registry", "factory")
+	bundled = list("files", "net", "dir", "mail", "chat", "board", "web", "market", "registry", "factory", "smarthome")
 	boot_lines = list("Unga OS 94", "Starting the desktop...")
 
 /datum/computer_program
@@ -115,4 +115,19 @@ var/global/list/computer_program_defs = null
 	id = "market"
 	name = "Market"
 	desc = "Read and post listings on a player market."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_os/unga_mobile
+	id = "unga_mobile"
+	name = "Unga Mobile"
+	version = "2026 edition"
+	shell = "mobile"
+	min_cpu = 3
+	bundled = list("files", "net", "dir", "mail", "chat", "board", "web", "market", "registry", "smarthome")
+	boot_lines = list("Unga Mobile", "Looking for a signal...")
+
+/datum/computer_program/smarthome
+	id = "smarthome"
+	name = "Smart Home"
+	desc = "Send commands to the smart hubs on the network."
 	requires = list(COMPUTER_CAP_NET)
