@@ -591,7 +591,7 @@ class DistanceCamera(unittest.TestCase):
             for field in fields:code=re.sub(r'(?<![\w./])'+field+r'\b','self.'+field,code)
             code=code.replace('var/datum/los_snapshot/S = new','var/datum/los_snapshot/S = new_snapshot()')
             code=re.sub(r'(var/datum/los_cell/\w+) = new',r'\1 = new_cell()',code)
-            code=re.sub(r'for \(var/(c[xy]) = (.*), \1 <= (.*), \1\+\+\)',r'for (var/\1 in inclusive_range(\2, \3))',code)
+            code=P.project_capture_ranges(code)
             code=code.replace('/mob/living/human',repr('/mob/living/human'))
             code=code.replace('target.opacity ? LOS_SURFACE : LOS_WORLD','(LOS_SURFACE if target.opacity else LOS_WORLD)')
             code=code.replace('"[target.opacity]|[target_tile_x],[target_tile_y]|[tx],[ty]"','(target.opacity,target_tile_x,target_tile_y,tx,ty)')
@@ -632,6 +632,16 @@ class DistanceCamera(unittest.TestCase):
         prepare=A.project(head+'\n'+code,'/client/proc/los_prepare_camera_pan','self, target_x, target_y, animation_time, previous_view',env)
         return N(V=context,C=owner,body=body,capture=capture,decision=decision,target=target,opaque=opaque,visited=visited,
                  env=env,prepare=lambda x,y,d,old_view=None:prepare(owner,x,y,d,owner.view if old_view is None else old_view))
+
+    def test_focused_capture_includes_both_clipped_endpoints_in_tile_order(self):
+        for x, y, first, last in ((1, 1, 1, 4), (200, 200, 197, 200)):
+            with self.subTest(x=x, y=y):
+                m = self.camera()
+                m.body.x, m.body.y = x, y
+                m.capture(False, m.target(x, y))
+                expected = [(cx, cy) for cx in range(first, last + 1)
+                            for cy in range(first, last + 1)]
+                self.assertEqual(m.visited, expected)
 
     def test_renderer_pass_checks_policy_once_and_only_for_its_own_live_snapshot(self):
         m=self.camera()
