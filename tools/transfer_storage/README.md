@@ -247,16 +247,24 @@ network key (`docs/cross-shard-radio.md`). `radio.py` keeps an in-memory ring
 of 200 envelopes per direction, each deliverable for 30 seconds, and the relay
 heartbeats of this region and its peers. The world posts `/radio/send` (or
 `/radio/send_batch` with up to 50 envelopes, checked one by one) and
-`/radio/heartbeat` and polls `/radio/inbox` and `/radio/status`; the
+`/radio/heartbeat` and polls `/messages/inbox` and `/radio/status`; the
 coordinator drains `/radio/outbox` and fans each envelope out to every other
 region's `/radio/deliver` once a second (`--radio-interval`, never longer than
 `--interval`). Nothing touches the SQLite ledger: a restart loses what was in
 flight, duplicates, stale envelopes, wrong-group envelopes and envelopes from
 unknown or self regions are dropped and counted in `/radio/status`.
 
+The game requests only due inboxes in a single `/messages/inbox` POST
+(`channels`: radio, ooc, asay, or announce). Each stays distinct and keeps
+any unread FIFO remainder within the existing ring size and expiry. A poll
+takes up to 50 lines per channel (20 announcements) and at most 128 KiB of
+encoded messages per channel. The world requests radio only with an operational
+relay and falls back to individual inbox routes when an older agent returns
+404. An ordinary timeout does not trigger fallback.
+
 OOC chat is shared by every region of the group the same way, in its own ring
 and without relay stations (`code/modules/persistence/region_ooc.dm`). The
-world posts each OOC line said there to `/ooc/send` and polls `/ooc/inbox`;
+world posts each OOC line said there to `/ooc/send` and requests the OOC inbox;
 the coordinator's radio pass carries the lines in the `ooc` list of
 `/radio/outbox` and `/radio/deliver`. Only the region a line was said in posts
 it to Discord, so CivilizationBot sees it once; receiving regions show it

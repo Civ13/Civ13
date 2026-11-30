@@ -88,7 +88,7 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 
 // One request to the agent. Returns the decoded answer, or null when the agent
 // cannot be reached within five seconds.
-/datum/transfer_bridge/proc/request(path, list/body)
+/datum/transfer_bridge/proc/request(path, list/body, list/http_meta)
 	if(!enabled()) return null
 	for(var/datum/http_request/stale in abandoned.Copy())
 		if(stale.is_complete())
@@ -106,6 +106,8 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 			return null
 		sleep(1)
 	var/datum/http_response/response = R.into_response()
+	if(islist(http_meta))
+		http_meta["status"] = response.status_code
 	if(response.error || !istext(response.body)) return null
 	var/list/answer
 	try

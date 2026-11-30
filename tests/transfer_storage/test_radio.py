@@ -1,4 +1,5 @@
 """Cross-region radio: the ephemeral ring, the agent routes and the coordinator fan-out."""
+import json
 import os
 import sys
 import tempfile
@@ -9,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 from tools.transfer_storage.agent import make_server  # noqa: E402
 from tools.transfer_storage.coordinator import Coordinator, call  # noqa: E402
-from tools.transfer_storage.radio import MAX_BATCH, MAX_OOC, RING, TTL, RadioError, RadioRelay  # noqa: E402
+from tools.transfer_storage.radio import INBOX_CHANNEL_BYTES, MAX_BATCH, MAX_OOC, RING, TTL, RadioError, RadioRelay  # noqa: E402
 from tools.transfer_storage.region import RegionStore  # noqa: E402
 
 TOKENS = {'alpha': 'a' * 40, 'beta': 'b' * 40, 'gamma': 'c' * 40}
@@ -59,6 +60,18 @@ class RingTests(unittest.TestCase):
     def setUp(self):
         self.clock = Clock()
         self.relay = RadioRelay('alpha', 'g', self.clock)
+
+    def test_batched_inbox_drops_expired_lines_even_behind_newer_ones(self):
+        fresh = RadioRelay('beta', 'g', self.clock)
+        older = RadioRelay('gamma', 'g', self.clock)
+        older.ooc_send(ooc(message='expires soon'))
+        self.clock.now += TTL - 1
+        fresh.ooc_send(ooc(message='still fresh'))
+        for source in (fresh, older):
+            self.relay.deliver_ooc(source.outbox()['ooc'])
+        self.clock.now += 2
+        self.assertEqual(['still fresh'], [row['message'] for row in self.relay.message_inbox(['ooc'])['ooc']])
+        self.assertEqual(1, self.relay.status()['dropped'])
 
     def test_send_validates_and_queues(self):
         ident = self.relay.send(envelope())
@@ -318,6 +331,57 @@ class AgentRadioTests(unittest.TestCase):
 
     def post(self, region, path, body=None):
         return call(self.urls[region], TOKENS[region], path, body)
+
+    def test_selected_inboxes_stay_separate_and_burst_survives_next_poll(self):
+        def deliver():
+            for index in range(55):
+                self.post('alpha', '/radio/send', {'envelope': envelope(message=f'radio {index}')})
+                self.post('alpha', '/ooc/send', {'envelope': ooc(message=f'ooc {index}')})
+                self.post('alpha', '/asay/send', {'envelope': asay(message=f'asay {index}')})
+                self.post('alpha', '/announce/send', {'envelope': announce(message=f'announce {index}')})
+            self.post('alpha', '/strike/send', {'envelope': strike()})
+            self.coordinator.relay_radio_once()
+
+        deliver()
+        path = '/messages/inbox'
+        invalid = [['ooc', 'strike'], ['asay', 'asay'], [], [{}], 'ooc']
+        for channels in invalid:
+            self.assertFalse(self.post('beta', path, {'channels': channels})['ok'], channels)
+        self.assertEqual('bad token', call(self.urls['beta'], TOKENS['alpha'], path)['error'])
+        # No radio relay: do not request or consume radio. Staff never appears as OOC.
+        first = self.post('beta', path, {'channels': ['ooc', 'announce', 'asay']})['result']
+        for channel, limit in (('ooc', 50), ('asay', 50), ('announce', 20)):
+            self.assertEqual([f'{channel} {i}' for i in range(limit)], [row['message'] for row in first[channel]])
+        self.assertNotIn('radio', first)
+        later = self.post('beta', path, {'channels': ['radio', 'ooc', 'asay', 'announce']})['result']
+        self.assertEqual([f'radio {i}' for i in range(50)], [row['message'] for row in later['radio']])
+        self.assertEqual([f'ooc {i}' for i in range(50, 55)], [row['message'] for row in later['ooc']])
+        self.assertEqual([f'asay {i}' for i in range(50, 55)], [row['message'] for row in later['asay']])
+        self.assertEqual([f'announce {i}' for i in range(20, 40)], [row['message'] for row in later['announce']])
+        # Legacy wire shape still works, with the same safe prefix behavior.
+        self.assertEqual([f'radio {i}' for i in range(50, 55)],
+                         [row['message'] for row in self.post('beta', '/radio/inbox')['result']['envelopes']])
+        first_legacy = self.post('gamma', '/radio/inbox')['result']['envelopes']
+        next_legacy = self.post('gamma', '/radio/inbox')['result']['envelopes']
+        self.assertEqual([f'radio {i}' for i in range(55)],
+                         [row['message'] for row in first_legacy + next_legacy])
+        self.assertEqual((50, 5), (len(first_legacy), len(next_legacy)))
+        self.assertEqual(1, len(self.post('beta', '/strike/inbox')['result']['envelopes']))
+
+    def test_inbox_budget_counts_escaped_utf8_and_keeps_fifo_remainder(self):
+        # Each legal line grows to >64 KiB when the HTTP JSON encoder escapes it.
+        cases = ['🧪' * (MAX_OOC - 1) + suffix for suffix in 'abc']
+        for message in cases:
+            self.post('alpha', '/asay/send', {'envelope': asay(message=message)})
+        self.coordinator.relay_radio_once()
+        received = []
+        for _ in cases:
+            reply = self.post('beta', '/messages/inbox', {'channels': ['asay', 'ooc']})['result']
+            self.assertLessEqual(len(json.dumps(reply['asay']).encode('utf-8')), INBOX_CHANNEL_BYTES)
+            self.assertEqual([], reply['ooc'])
+            self.assertEqual(1, len(reply['asay']))
+            received.append(reply['asay'][0]['message'])
+        self.assertEqual(cases, received)
 
     def test_message_reaches_every_other_region_once(self):
         self.post('alpha', '/radio/heartbeat', {'relays': [{'key': 'village', 'condition': 77}]})

@@ -54,7 +54,8 @@ The link uses the transfer agent each region already runs for travel
 (`tools/transfer_storage/README.md`). Nothing new has to be started:
 
 - the world posts each outbound message to its agent (`/radio/send`) and
-  polls arrivals (`/radio/inbox`) once a second while a relay is on the air;
+  requests the radio inbox once a second while a relay is on the air,
+  batched together with any other message inboxes due that tick;
 - the agent keeps an in-memory ring of 200 envelopes per direction, each good
   for 30 seconds, and drops duplicates, stale envelopes, messages from
   unknown regions and messages for the wrong group;
@@ -71,8 +72,8 @@ heartbeating so other regions show it as unlinked.
 
 The world never listens for pushes: `world/Topic` rate-limits callers to one
 request every two seconds per address and bans repeat offenders for the round,
-so the agent cannot deliver by Topic. Polling costs one loopback request a
-second only while a relay is on the air.
+so the agent cannot deliver by Topic. Radio adds no separate inbox request
+when chat or announcement inboxes are already being polled.
 
 The relay's key and condition save with the world. Condition is a plain number
 and never a `world.time` stamp. The outbound rate window is runtime only.
@@ -96,8 +97,9 @@ Envelope fields, all validated on both sides (`tools/transfer_storage/radio.py`)
 | `age` | seconds since it was heard, so stale envelopes expire in transit |
 
 Routes on the agent: `/radio/send`, `/radio/send_batch`, `/radio/heartbeat`,
-`/radio/inbox`, `/radio/status` (the world's side) and `/radio/outbox`, `/radio/deliver` (the
-coordinator's side). All require the agent token like every other route.
+`/messages/inbox`, `/radio/status` (the world's side) and `/radio/outbox`,
+`/radio/deliver` (the coordinator's side). An older agent still uses the
+separate `/radio/inbox` route. All require the agent token like every other route.
 `/radio/send_batch` takes `{"envelopes": [...]}` (at most 50) and answers
 `{"ids": [...], "errors": [{"index", "error"}]}`: each envelope is checked on
 its own, so a refused one leaves `null` in `ids` and the rest still go out.

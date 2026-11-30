@@ -52,8 +52,7 @@ var/global/region_announce_next_poll = 0
 	log_admin("Announce (All Regions): \[[region_name]\] [envelope["ckey"]] as [name] : [msg]")
 	return admin_announce_show(html_encode(name), msg)
 
-// Called by the radio process once a second: sends queued announcements and
-// shows those from the other regions.
+// Called by the radio process: sends queued announcements and reports when its inbox is due.
 /proc/region_announce_tick()
 	if (!region_ooc_linked())
 		region_announce_outbound_queue.Cut()
@@ -81,11 +80,13 @@ var/global/region_announce_next_poll = 0
 	if (world.time < region_announce_next_poll)
 		return
 	region_announce_next_poll = world.time + REGION_ANNOUNCE_POLL_INTERVAL
-	var/list/answer = transfer_bridge.request("/announce/inbox", list())
-	if (!islist(answer) || !answer["ok"] || !islist(answer["result"]) || !islist(answer["result"]["envelopes"]))
+	return TRUE // the shared poll can now receive this channel
+
+/proc/region_announce_take_inbox(list/envelopes)
+	if (!islist(envelopes))
 		return
 	var/count = 0
-	for (var/list/envelope in answer["result"]["envelopes"])
+	for (var/list/envelope in envelopes)
 		if (++count > REGION_ANNOUNCE_RECEIVE_LIMIT)
 			break
 		region_announce_receive(envelope)

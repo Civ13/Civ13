@@ -64,8 +64,7 @@ var/global/region_asay_next_poll = 0
 		discord_asay_log(name, msg, region_name)
 	return admin_say_show(name, msg, rank, region_name)
 
-// Called by the radio process once a second: sends queued lines and shows
-// lines from the other regions.
+// Called by the radio process: sends queued lines and reports when its inbox is due.
 /proc/region_asay_tick()
 	if (!region_ooc_linked())
 		region_asay_outbound_queue.Cut()
@@ -92,11 +91,13 @@ var/global/region_asay_next_poll = 0
 	if (world.time < region_asay_next_poll)
 		return
 	region_asay_next_poll = world.time + REGION_ASAY_POLL_INTERVAL
-	var/list/answer = transfer_bridge.request("/asay/inbox", list())
-	if (!islist(answer) || !answer["ok"] || !islist(answer["result"]) || !islist(answer["result"]["envelopes"]))
+	return TRUE // the shared poll can now receive this channel
+
+/proc/region_asay_take_inbox(list/envelopes)
+	if (!islist(envelopes))
 		return
 	var/count = 0
-	for (var/list/envelope in answer["result"]["envelopes"])
+	for (var/list/envelope in envelopes)
 		if (++count > REGION_ASAY_RECEIVE_LIMIT)
 			break
 		region_asay_receive(envelope)
