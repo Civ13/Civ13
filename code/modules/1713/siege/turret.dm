@@ -20,7 +20,7 @@
 
 	var/obj/structure/bed/chair/gunner/gunner_seat = null
 	var/obj/structure/bed/chair/loader/loader_seat = null
-	var/obj/structure/bed/chair/loader/commander_seat = null
+	var/obj/structure/bed/chair/commander/commander_seat = null
 
 	var/gunner_x = 16
 	var/gunner_y = -16
@@ -187,6 +187,9 @@
 
 	if(selected_weapon > weapons.len)
 		selected_weapon = 1
+	// The new weapon may not reach as far as the old one was aimed.
+	set_target_distance(distance)
+	tank_hud_poke()
 
 /obj/structure/turret/proc/increase_target_azimuth(var/value)
 	azimuth_to_target += value
@@ -195,10 +198,22 @@
 		rotate_to_target()
 
 /obj/structure/turret/proc/increase_target_distance(var/value)
-	distance += value
-	if(distance < 5)
-		distance = 5
-	update_icon()
+	set_target_distance(distance + value)
+
+// Aim is kept between 5 tiles and the reach of the selected weapon: before,
+// holding the range key ran it up without end, drawing a dot on every tile.
+/obj/structure/turret/proc/set_target_distance(var/value)
+	var/old = distance
+	distance = clamp(round(value), 5, max_aim_distance())
+	if (distance != old)
+		update_icon()
+		tank_hud_poke()
+
+/obj/structure/turret/proc/max_aim_distance()
+	if (weapons.len >= selected_weapon && istype(weapons[selected_weapon], /obj/structure/cannon))
+		var/obj/structure/cannon/C = weapons[selected_weapon]
+		return max(5, C.maxrange)
+	return TURRET_GUN_AIM_DISTANCE
 
 /obj/structure/turret/proc/update_dir()
 	if(azimuth >= 45 && azimuth < 135)
@@ -230,6 +245,7 @@
 			rotate_to_target()
 	else
 		stopped_rotation_time = world.time
+	tank_hud_poke()
 
 /obj/structure/turret/proc/update_seats()
 	if(gunner_seat)
@@ -246,6 +262,7 @@
 
 /obj/structure/turret/proc/fire()
 	if(weapons.len < selected_weapon)
+		is_firing = FALSE
 		return
 	if(!gunner_seat || !gunner || gunner.stat != CONSCIOUS)
 		is_firing = FALSE
@@ -276,6 +293,7 @@
 		C.loc = loc
 		C.do_tank_fire(gunner)
 		C.forceMove(src)
+		tank_hud_poke()
 
 	if(is_firing)
 		spawn(next_shot_delay)
@@ -299,42 +317,66 @@
 /obj/structure/turret/Topic(href, href_list, hsrc)
 
 	var/mob/user = usr
+	// Only the gunner in the seat works the weapons panel; a stale window or a
+	// forged link from anyone else did the same before.
+	if (!user || user != gunner || user.stat != CONSCIOUS)
+		return FALSE
 
 	if (href_list["switch"])
 		switch_weapon()
 	if (href_list["load"])
-		if(weapons.len >= selected_weapon)
-			if(istype(weapons[selected_weapon], /obj/item/weapon/gun/projectile/automatic))
-				var/obj/item/weapon/gun/projectile/automatic/G = weapons[selected_weapon]
-				G.unload_ammo(user)
-			else if(istype(weapons[selected_weapon], /obj/structure/cannon/modern/tank))
-				var/obj/structure/cannon/modern/tank/C = weapons[selected_weapon]
-				var/obj/structure/cannon/modern/tank/autoloader/A = C
-				if (istype(A) && A.is_loading)
-					to_chat(user, SPAN_WARNING("The autoloader is currently in use."))
-					return FALSE
-				if(C.loaded.len > 0)
-					var/obj/item/cannon_ball/S = C.loaded[1]
-					if (!S.persistence_set_loc(get_turf(user))) return FALSE
-					C.loaded -= S
-					to_chat(user, SPAN_NOTICE("You unload \the [src]."))
-				if (istype(A))
-					A.is_loading = TRUE
-					var/list/loadable = list()
-					for (var/obj/structure/shellrack/autoloader/AL in range(1,src))
-						if (AL.storage.contents)
-							for (var/obj/item/cannon_ball/shell/tank/TS in AL.storage.contents)
-								if (istype(TS, A.ammotype))
-									if (A.caliber != TS.caliber && A.caliber != null && A.caliber != 0)
-										to_chat(user, SPAN_WARNING("\The [TS] is of the wrong caliber! You need [A.caliber] mm shells for this cannon."))
-										continue
-									loadable += TS
-
-					playsound(loc, 'sound/machines/autoloader.ogg', 100, TRUE)
-					to_chat(user, SPAN_NOTICE("The autoloader begins loading a shell."))
-					spawn (6 SECONDS)
-						finish_autoload(A, user, loadable)
+		cycle_breech(user)
 	do_html(user)
+
+// The breech button. A gun or a hand-loaded cannon gives up what it holds; an
+// autoloader clears the breech and loads again from a rack within reach. The
+// button used to say "Load" although a hand-loaded gun was only ever unloaded.
+/obj/structure/turret/proc/cycle_breech(mob/user)
+	if (!user || user.stat != CONSCIOUS || (user != gunner && user != loader))
+		return FALSE
+	if(weapons.len >= selected_weapon)
+		if(istype(weapons[selected_weapon], /obj/item/weapon/gun/projectile/automatic))
+			var/obj/item/weapon/gun/projectile/automatic/G = weapons[selected_weapon]
+			if (!G.ammo_magazine)
+				to_chat(user, SPAN_WARNING("\The [G] has no ammunition to take out."))
+				return FALSE
+			G.unload_ammo(user)
+			tank_hud_poke()
+		else if(istype(weapons[selected_weapon], /obj/structure/cannon/modern/tank))
+			var/obj/structure/cannon/modern/tank/C = weapons[selected_weapon]
+			var/obj/structure/cannon/modern/tank/autoloader/A = C
+			if (istype(A) && A.is_loading)
+				to_chat(user, SPAN_WARNING("The autoloader is currently in use."))
+				return FALSE
+			if (istype(A) && user != gunner)
+				to_chat(user, SPAN_WARNING("The autoloader is worked from the gunner's seat."))
+				return FALSE
+			if(C.loaded.len > 0)
+				var/obj/item/cannon_ball/S = C.loaded[1]
+				if (!S.persistence_set_loc(get_turf(user))) return FALSE
+				C.loaded -= S
+				to_chat(user, SPAN_NOTICE("You take \the [S] out of \the [C]."))
+				tank_hud_poke()
+			else if (!istype(A))
+				to_chat(user, SPAN_WARNING("\The [C] is empty. Load it by using a shell on the turret."))
+				return FALSE
+			if (istype(A))
+				A.is_loading = TRUE
+				var/list/loadable = list()
+				for (var/obj/structure/shellrack/autoloader/AL in range(1,src))
+					if (AL.storage.contents)
+						for (var/obj/item/cannon_ball/shell/tank/TS in AL.storage.contents)
+							if (istype(TS, A.ammotype))
+								if (A.caliber != TS.caliber && A.caliber != null && A.caliber != 0)
+									to_chat(user, SPAN_WARNING("\The [TS] is of the wrong caliber! You need [A.caliber] mm shells for this cannon."))
+									continue
+								loadable += TS
+
+				playsound(loc, 'sound/machines/autoloader.ogg', 100, TRUE)
+				to_chat(user, SPAN_NOTICE("The autoloader begins loading a shell."))
+				spawn (6 SECONDS)
+					finish_autoload(A, user, loadable)
+	return TRUE
 
 // Release the in-flight flag for every finished selection, including cancellations.
 /obj/structure/turret/proc/finish_autoload(obj/structure/cannon/modern/tank/autoloader/cannon, mob/actor, list/loadable)
@@ -345,6 +387,7 @@
 	if (did_load && !QDELETED(src))
 		to_chat(actor, SPAN_NOTICE("The autoloader loads \the [src]."))
 		GLOB.nanomanager.update_uis(src)
+		tank_hud_poke()
 
 /obj/structure/turret/proc/choose_autoload_shell(obj/structure/cannon/modern/tank/autoloader/cannon, mob/actor, list/loadable)
 	if (QDELETED(src) || QDELETED(cannon) || QDELETED(actor) || actor != gunner || !(cannon in weapons))
@@ -392,7 +435,13 @@
 				loaded = C.loaded[1].name
 	open_panel(m, name, 420, 260, list(panel_section("Weapons", rows = list(
 		panel_row("Selected", weapon_name, buttons = list(panel_button("Switch", "switch"))),
-		panel_row("Loaded", loaded, buttons = list(panel_button("Load", "load")))))), ui_key = ui_key, ui = ui, force_open = force_open, state = conscious_state)
+		panel_row("Loaded", loaded, buttons = list(panel_button(breech_button_label(), "load"))),
+		panel_row("Aim", "[round(azimuth)]&deg; at [distance] tiles (max [max_aim_distance()])")))), ui_key = ui_key, ui = ui, force_open = force_open, state = conscious_state)
+
+/obj/structure/turret/proc/breech_button_label()
+	if (weapons.len >= selected_weapon && istype(weapons[selected_weapon], /obj/structure/cannon/modern/tank/autoloader))
+		return "Reload"
+	return "Unload"
 
 /obj/structure/turret/ui_actions(ui_key)
 	return list("switch", "load")

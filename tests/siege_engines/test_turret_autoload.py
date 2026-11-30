@@ -15,12 +15,21 @@ class TurretAutoloadTest(unittest.TestCase):
     def setUp(self):
         self.source = (ROOT / TURRET).read_text(encoding='utf-8')
         self.topic = entry(self.source, '/obj/structure/turret/Topic(')
+        # The panel's breech button works through cycle_breech(), which the HUD shares.
+        self.breech = entry(self.source, '/obj/structure/turret/proc/cycle_breech(')
 
     def test_busy_guard_precedes_unload_and_delay_claim(self):
         guard = 'if (istype(A) && A.is_loading)'
+        self.assertIn(guard, self.breech)
+        self.assertLess(self.breech.index(guard), self.breech.index('C.loaded -= S'))
+        self.assertLess(self.breech.index('A.is_loading = TRUE'), self.breech.index('finish_autoload(A, user, loadable)'))
+
+    def test_panel_answers_only_the_seated_gunner(self):
+        guard = 'if (!user || user != gunner || user.stat != CONSCIOUS)\n\t\treturn FALSE'
         self.assertIn(guard, self.topic)
-        self.assertLess(self.topic.index(guard), self.topic.index('C.loaded -= S'))
-        self.assertLess(self.topic.index('A.is_loading = TRUE'), self.topic.index('finish_autoload(A, user, loadable)'))
+        self.assertLess(self.topic.index(guard), self.topic.index('switch_weapon()'))
+        self.assertIn('cycle_breech(user)', self.topic)
+        self.assertIn('(user != gunner && user != loader)', self.breech)
 
     def test_cancelled_and_empty_attempts_share_cleanup_without_releasing_early(self):
         self.assertIn('/proc/finish_autoload(', self.source)
