@@ -9,7 +9,7 @@ import { Choice, Pill, Row, Rows } from './kit';
 // Character setup: who you are, the traits you take and your own settings.
 // Every control sends one action at once; the server answers with the new state.
 type UI = ScreenProps<CharacterSetupData>;
-const tabs = [['character', 'Character'], ['traits', 'Traits'], ['chart', 'Birth chart'], ['settings', 'Settings']] as const;
+const tabs = [['character', 'Character'], ['traits', 'Traits'], ['chart', 'Birth chart'], ['martial', 'Martial school'], ['settings', 'Settings']] as const;
 type Tab = typeof tabs[number][0];
 
 export function CharacterSetup(ui: UI) {
@@ -27,10 +27,11 @@ export function CharacterSetup(ui: UI) {
         {key === 'traits' && over <= 0 && list(traits.chosen).length ? <Pill tone="muted">{list(traits.chosen).length}</Pill> : null}
       </button>)}</div>
     {!!data.notice && <NoticeBox danger>{str(data.notice)}</NoticeBox>}
-    {locked && tab !== 'settings' && tab !== 'chart' && <NoticeBox>You can change your character and traits once this one has died.</NoticeBox>}
+    {locked && tab !== 'settings' && tab !== 'chart' && tab !== 'martial' && <NoticeBox>You can change your character and traits once this one has died.</NoticeBox>}
     {tab === 'character' && <Character ui={own} />}
     {tab === 'traits' && <Traits ui={own} />}
     {tab === 'chart' && <Chart ui={own} />}
+    {tab === 'martial' && <Martial ui={own} />}
     {tab === 'settings' && <Settings ui={ui} />}
   </div>;
 }
@@ -249,6 +250,36 @@ function Chart({ ui }: { ui: UI }) {
         <p className="setup-chart-up">{str(sign.strengths)}</p>
         <p className="setup-chart-down">{str(sign.weaknesses)}</p>
         {!living && <div className="setup-trait-foot"><Action ui={ui} action="birth_chart" value={id} selected={on} disabled={!verified}>{on ? 'Chosen' : 'Choose'}</Action></div>}
+      </div>;
+    })}</div>
+  </>;
+}
+
+// The martial school a new character is born following, as a Novice.
+function Martial({ ui }: { ui: UI }) {
+  const martial = ui.data.martial ?? {};
+  const schools = list(martial.schools);
+  const choice = str(martial.choice) || 'none', current = martial.current ? str(martial.current) : '', era = str(martial.era);
+  const living = !!ui.data.locked;
+  const chosen = schools.find(school => str(school.id) === choice);
+  return <>
+    <Section title="Martial school">
+      <p className="kit-hint">A new character can be born following one school as a Novice. It needs no research, gives nothing beyond a Novice's start, and you can leave it at once. Taking up another school in play needs its research.</p>
+      {living
+        ? <NoticeBox>{str(martial.current_text) || (current ? `This character follows ${str(schools.find(school => str(school.id) === current)?.name) || current}.` : 'This character follows no school.')} A new character can be born following another school.</NoticeBox>
+        : <div className="setup-chart-random">
+          <Action ui={ui} action="martial_school" value="none" selected={choice === 'none'}>No school</Action>
+          <span className="kit-hint">{era ? `This land is in the ${era}. ` : ''}A school from a later era can still be chosen, in case you are born in another land - here you would be born following none.</span>
+        </div>}
+      {!living && !!chosen && !chosen.open && <NoticeBox>{str(chosen.name)} opens in the {str(chosen.era)}. Born in this land now, your character would follow no school.</NoticeBox>}
+    </Section>
+    <div className="setup-traits" role="group" aria-label="Schools">{schools.map(school => {
+      const id = str(school.id), on = living ? id === current : id === choice;
+      return <div key={id} className={`setup-trait${on ? ' setup-trait-on' : ''}${school.open ? '' : ' setup-martial-closed'}`}>
+        <div className="setup-trait-head"><strong>{str(school.name)}</strong><Pill tone="muted">{str(school.style)}</Pill>{on && <Pill tone="ready">{living ? 'Yours' : 'Chosen'}</Pill>}</div>
+        <p className="setup-trait-desc">{str(school.desc)}</p>
+        {!school.open && <p className="setup-martial-era">Opens in the {str(school.era)}</p>}
+        {!living && <div className="setup-trait-foot"><Action ui={ui} action="martial_school" value={id} selected={on}>{on ? 'Chosen' : 'Choose'}</Action></div>}
       </div>;
     })}</div>
   </>;

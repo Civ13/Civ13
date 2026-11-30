@@ -329,6 +329,40 @@ var/martial_probe_scholarly = FALSE
 	for (var/school_id in martial_schools)
 		martial_probe_assert(islist(martial_school_moves(school_id)), "moves_[school_id]")
 
+	// --- a school picked in Character Setup (martial_setup.dm) ----------------------------
+	map.ordinal_age = 3
+	var/mob/living/human/martial_probe/N = new(locate(8, 7, 1))
+	N.martial_school_wish = "wing_chun"
+	martial_probe_assert(N.apply_martial_school_wish() && N.martial_rank("wing_chun") == MARTIAL_RANK_NOVICE, "setup_school_followed_at_birth")
+	martial_probe_assert(N.martial_points("wing_chun") == 0 && !N.martial_school_wait_text(), "setup_school_novice_without_lock")
+	martial_probe_assert(isnull(N.martial_school_wish) && !N.apply_martial_school_wish(), "setup_wish_used_once")
+	var/mob/living/human/martial_probe/N2 = new(locate(8, 8, 1))
+	N2.martial_school_wish = "judo"
+	martial_probe_assert(!N2.apply_martial_school_wish() && isnull(N2.martial_school), "setup_school_above_era_not_taken")
+	N2.martial_school_wish = "sleeping_carp"
+	martial_probe_assert(!N2.apply_martial_school_wish() && isnull(N2.martial_school), "setup_unknown_school_refused")
+	N2.martial_progress = list("grappling" = 50)
+	N2.martial_school_wish = "grappling"
+	martial_probe_assert(!N2.apply_martial_school_wish() && isnull(N2.martial_school), "setup_does_not_touch_a_trained_body")
+	N2.martial_progress = null
+	N2.persistence_restored = TRUE
+	N2.martial_school_wish = "grappling"
+	martial_probe_assert(!N2.apply_martial_school_wish() && isnull(N2.martial_school), "setup_skips_a_restored_body")
+	martial_probe_assert(martial_setup_choice_valid("none") && martial_setup_choice_valid("mma") && !martial_setup_choice_valid("sleeping_carp") && !martial_setup_choice_valid(5), "setup_choice_validation")
+	var/datum/preferences/prefs = new
+	prefs.setup_martial_school("pugilism")
+	martial_probe_assert(prefs.martial_school == "pugilism", "setup_pick_saved")
+	prefs.setup_martial_school("sleeping_carp")
+	martial_probe_assert(prefs.martial_school == "pugilism", "setup_bad_pick_ignored")
+	var/list/setup = prefs.martial_setup_data(null)
+	var/list/rows = setup["schools"]
+	martial_probe_assert(setup["choice"] == "pugilism" && rows.len == 12 && setup["era"] == "Imperial Age", "setup_data_lists_schools")
+	var/open_count = 0
+	for (var/list/row in rows)
+		open_count += row["open"]
+	martial_probe_assert(open_count == 6, "setup_data_marks_open_schools")
+	map.ordinal_age = 0
+
 	// --- the old SS13 arts are gone -----------------------------------------------------------
 	martial_probe_assert(!text2path("/datum/martial_art"), "old_martial_art_datum_removed")
 

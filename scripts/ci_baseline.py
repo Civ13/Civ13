@@ -711,7 +711,8 @@ SUITES = {
     # Martial schools: era coverage, research nodes, rank defines, travel hooks.
     'martial_schools': {'files': ('tests/martial_schools/test_sources.py',),
         'paths': ('tests/martial_schools/', 'code/modules/1713/martial_arts/martial_schools.dm',
-                  'code/modules/1713/martial_arts/martial_training.dm', 'code/__defines/martial.dm'),
+                  'code/modules/1713/martial_arts/martial_training.dm', 'code/modules/1713/martial_arts/martial_setup.dm',
+                  'code/__defines/martial.dm'),
         'shared_paths': ('code/modules/research_tree/research_node.dm',
                          'code/modules/persistence/region_travel.dm')},
     # Whole-body motion: transform-only channel, posture handshake, hit recoil hooks, config.
