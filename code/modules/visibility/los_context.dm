@@ -338,6 +338,8 @@ var/global/list/los_active_contexts
 	var/u_stride = x_major ? grid_height : 1
 	ku_low = max(ku_low, u_min)
 	ku_high = min(ku_high, u_min + u_count - 1)
+	var/v_max = v_min + v_count - 1
+	var/v_offset = v_min * stride
 	for(var/ku = ku_low, ku <= ku_high, ku++)
 		var/slab_low = ku - frac_u - 0.5
 		var/slab_high = slab_low + 1
@@ -349,8 +351,8 @@ var/global/list/los_active_contexts
 			if(row_low > row_high)
 				continue
 		var/kv_low = max(v_min, -round(-(row_low - 0.5 + frac_v - 0.001)))
-		var/kv_high = min(v_min + v_count - 1, round(row_high + 0.5 + frac_v + 0.001))
-		var/base = (ku - u_min) * u_stride - v_min * stride + 1
+		var/kv_high = min(v_max, round(row_high + 0.5 + frac_v + 0.001))
+		var/base = (ku - u_min) * u_stride - v_offset + 1
 		for(var/kv = kv_low, kv <= kv_high, kv++)
 			var/datum/los_cell/B = blocker_grid[base + kv * stride]
 			if(B && los_target_blocked(tx, ty, B.cell_x, B.cell_y, target_tile_x, target_tile_y, B.tile_x, B.tile_y, opaque_target) && !los_height_clears(src, B, tx, ty))
