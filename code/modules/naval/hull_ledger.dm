@@ -403,7 +403,11 @@ var/global/hull_ledger_timer_off = FALSE
 	// Her powered pumps answer the water (hull_pumps.dm).
 	pump_bilge(seconds)
 	if (depth_disabled)
-		step_hull_depth()
+		// A dived submarine holds her trim (hull_diving.dm).
+		if (dived)
+			step_dive(seconds)
+		else
+			step_hull_depth()
 		return
 	check_founder()
 	// Unheld and crewed, she drifts (hull_anchors.dm).
@@ -434,7 +438,8 @@ var/global/hull_ledger_timer_off = FALSE
 	. += fouling_text()
 	. += rigging_text()
 	. += pumps_text()
-	if (depth_disabled)
+	. += dive_text()
+	if (depth_disabled && !dived)
 		. += " She cannot make way until patched and pumped below 40% of bilge capacity."
 	if (grounded)
 		. += " <b>She sits on the bottom.</b> Patch every hole and bail her below awash to float her."
@@ -454,6 +459,12 @@ var/global/hull_ledger_timer_off = FALSE
 	if (bays)
 		.["bays"] = bays
 		.["bay_order_heading"] = bay_order_heading
+	if (dived)
+		.["dived"] = 1
+	if (air_bank != HULL_AIR_BANK_MAX)
+		.["air_bank"] = air_bank
+	if (dive_rating != SEA_ZONE_OPEN)
+		.["dive_rating"] = dive_rating
 	if (depth_disabled)
 		var/list/air = pressure_to_list()
 		if (length(air))
@@ -471,6 +482,11 @@ var/global/hull_ledger_timer_off = FALSE
 		patches = clamp(round(state["patches"]), 0, tiles)
 	grounded = state["grounded"] ? TRUE : FALSE
 	depth_disabled = state["depth_disabled"] ? TRUE : FALSE
+	dived = (depth_disabled && state["dived"]) ? TRUE : FALSE
+	if (isnum(state["air_bank"]))
+		air_bank = clamp(round(state["air_bank"]), 0, HULL_AIR_BANK_MAX)
+	if (isnum(state["dive_rating"]))
+		dive_rating = clamp(round(state["dive_rating"]), SEA_ZONE_SHELF, SEA_ZONE_ABYSS)
 	// A record from before anchors were things: she keeps the one she had.
 	old_anchor = (isnull(state["old_anchor"]) || state["old_anchor"]) ? TRUE : FALSE
 	if (isnum(state["seams"]))
@@ -506,19 +522,22 @@ var/global/hull_ledger_timer_off = FALSE
 // A hull that lists makes slow ahead at best, and one on the bottom none.
 /datum/craft/max_speed()
 	. = ..()
-	if (ledger?.depth_disabled)
+	if (ledger?.depth_disabled && !ledger.dived)
 		return VESSEL_SPEED_STOP
+	// Dived, she makes way on her motors alone.
+	if (ledger?.dived)
+		. = min(., VESSEL_SPEED_HALF)
 	if (ledger && ledger.fill() >= HULL_LISTING)
 		. = min(., VESSEL_SPEED_SLOW)
 
 /datum/craft/set_speed(new_speed)
-	if (ledger && (ledger.grounded || ledger.depth_disabled) && new_speed > VESSEL_SPEED_STOP)
+	if (ledger && (ledger.grounded || (ledger.depth_disabled && !ledger.dived)) && new_speed > VESSEL_SPEED_STOP)
 		crew_message(SPAN_WARNING("The [name] cannot make way. Check her bilge and patch her leaks."))
 		new_speed = VESSEL_SPEED_STOP
 	return ..(new_speed)
 
 /datum/craft/order_turn(heading)
-	if (ledger && (ledger.grounded || ledger.depth_disabled))
+	if (ledger && (ledger.grounded || (ledger.depth_disabled && !ledger.dived)))
 		last_refusal = "she sits on the bottom"
 		return FALSE
 	return ..()

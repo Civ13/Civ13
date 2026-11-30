@@ -1,0 +1,324 @@
+// ============================================================
+// Diving a player-built hull: large submarines (step 6 of the underwater
+// bases plan)
+// ------------------------------------------------------------
+// A commissioned hull from the slipway can dive when she is built for it:
+//
+// - ballast tanks on her deck that trim every tile of her hull (each tank
+//   trims HULL_BALLAST_TILES);
+// - a diving station on her deck to dive and surface her;
+// - a sealed hull: every tile of her main deck inside a pressure compartment
+//   (steel deck, steel or concrete overhead, watertight bulkheads and doors
+//   shut: hull_pressure.dm), and no hold.
+//
+// Diving moves her decks one level down onto the sea layer, the way a
+// foundering hull goes down (hull_depth.dm), but under control. A dived hull
+// is depth_disabled, so her compartments, breathing, crew movement and wet
+// engines follow the same rules as a sunken one, and dived marks that she is
+// trimmed: she still makes way (at most half ahead, on her motors) and turns.
+// Her deck above the main deck rides awash on the surface.
+//
+// Her air bank tops up her sealed compartments while she is down. It fills
+// on the surface, and under water only from a cabled, powered diving station.
+// Blowing her tanks to surface takes a breath of air for every tile of hull:
+// with too little air she stays down until power refills the bank.
+//
+// She keeps to water no deeper than her hull is rated for. Too much water in
+// her and she loses her trim: she settles on the bottom like any foundered
+// hull and is raised by patching and pumping her out.
+// ============================================================
+
+#define HULL_BALLAST_TILES 40
+// Breaths a powered diving station adds to her bank every ledger step.
+#define HULL_AIR_BANK_POWERED 10
+// Compartment cells are topped up when they fall below this many breaths.
+#define HULL_AIR_TOP_UP_BELOW 20
+#define HULL_DIVE_MAX_FILL 0.20
+#define HULL_DIVE_FOUNDER_FILL 0.80
+
+/datum/hull_ledger/var/dived = FALSE
+// Breaths of compressed air in her bank.
+/datum/hull_ledger/var/air_bank = HULL_AIR_BANK_MAX
+// The deepest sea zone her hull is built for.
+/datum/hull_ledger/var/dive_rating = SEA_ZONE_OPEN
+
+// Tiles of hull her ballast tanks trim.
+/datum/hull_ledger/proc/ballast()
+	. = 0
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return
+	for (var/obj/structure/hull_ballast/T in B.aboard())
+		if (!QDELETED(T) && deck_holds(get_turf(T)))
+			. += HULL_BALLAST_TILES
+
+/datum/hull_ledger/proc/dive_station()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return null
+	for (var/obj/structure/hull_dive_station/S in B.aboard())
+		if (!QDELETED(S) && deck_holds(get_turf(S)))
+			return S
+	return null
+
+// TRUE when she is built to dive: tanks for every tile and a diving station.
+/datum/hull_ledger/proc/submersible()
+	return dive_station() && ballast() >= tiles
+
+// The sealed-hull check: the first tile of her main deck outside a pressure
+// compartment, or null when every tile is inside one.
+/datum/hull_ledger/proc/unsealed_tile()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return null
+	for (var/turf/T in B.cells())
+		if (hull_pressure_barrier(T))
+			continue
+		if (!pressure_room_intact(T))
+			return T
+	return null
+
+/datum/hull_ledger/proc/dive_refusal()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return "She is not afloat."
+	if (dived)
+		return "She is already dived."
+	if (depth_disabled || grounded || sinking)
+		return "She has lost buoyancy. Patch and pump her out first."
+	if (persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
+		return "The world is being saved. Try again in a moment."
+	if (holes > 0)
+		return "Patch every hole in her hull first."
+	if (fill() >= HULL_DIVE_MAX_FILL)
+		return "Pump her bilge out first."
+	if (!dive_station())
+		return "She has no diving station."
+	var/trim = ballast()
+	if (trim < tiles)
+		return "Her ballast tanks trim [trim] of her [tiles] tiles of hull. Build more ballast tanks on her deck."
+	var/list/main = B.cells()
+	for (var/turf/L in B.lower_cells(main))
+		return "A submarine has no hold. Refit her without one."
+	var/z = sea_layer_z()
+	if (!z || B.z != map.sea_layer_surface_z)
+		return "She can dive only on the open sea."
+	for (var/turf/T in main)
+		if (!sea_layer_open_surface(T))
+			return "She can dive only on the open sea, clear of the shallows."
+		var/turf/below = locate(T.x, T.y, z)
+		if (!sea_layer_cell(below))
+			return "There is no open water under her to dive into."
+		if (sea_zone_of(below) > dive_rating)
+			return "The water here is deeper than her hull is built for. She is rated for [sea_zone_name(dive_rating)] at most."
+	var/turf/open = unsealed_tile()
+	if (open)
+		return "Her hull is not sealed at [open.x],[open.y]: every tile of her deck must be inside a plated, roofed compartment with its watertight doors shut."
+	return null
+
+// Dives her. Returns null when she is down, else why not.
+/datum/hull_ledger/proc/dive()
+	var/why = dive_refusal()
+	if (why)
+		return why
+	var/datum/craft_body/built/B = craft.body
+	// On the surface her compressors fill the bank before she goes down.
+	air_bank = HULL_AIR_BANK_MAX
+	var/speed = craft.speed
+	craft.set_speed(VESSEL_SPEED_STOP)
+	if (!B.shift_foundering_level(sea_layer_z(), FALSE))
+		if (speed > 0)
+			craft.set_speed(speed)
+		return "Something below is in her way."
+	depth_disabled = TRUE
+	dived = TRUE
+	pressure_prepare_descent()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] floods her ballast tanks and dives. Ring ahead to make way on her motors."))
+	return null
+
+// Air it takes to blow her tanks.
+/datum/hull_ledger/proc/blow_cost()
+	return tiles
+
+/datum/hull_ledger/proc/surface_refusal()
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return "She is not afloat."
+	if (!dived)
+		return "She is not dived."
+	if (persistence_save_active() || persistence_active_operation || persistence_load_recovery_required)
+		return "The world is being saved. Try again in a moment."
+	if (air_bank < blow_cost())
+		return "Her air bank holds [air_bank] of the [blow_cost()] it takes to blow her tanks. Power the diving station to refill it."
+	return null
+
+// Surfaces her. Returns null when she is up, else why not.
+/datum/hull_ledger/proc/surface()
+	var/why = surface_refusal()
+	if (why)
+		return why
+	var/datum/craft_body/built/B = craft.body
+	var/speed = craft.speed
+	craft.set_speed(VESSEL_SPEED_STOP)
+	if (!B.shift_foundering_level(multiz_level_above(B.z), TRUE))
+		if (speed > 0)
+			craft.set_speed(speed)
+		return "Something above is in her way."
+	air_bank -= blow_cost()
+	dived = FALSE
+	depth_disabled = FALSE
+	pressure_clear()
+	craft.crew_message(SPAN_NOTICE("The [craft.name] blows her tanks and breaks the surface."))
+	return null
+
+// One ledger step while she is dived (hull_ledger.dm).
+/datum/hull_ledger/proc/step_dive(seconds)
+	var/datum/craft_body/built/B = craft ? craft.body : null
+	if (!istype(B) || !B.placed())
+		return
+	var/turf/at = depth_reference_cell(B)
+	// Raised some other way: she is a surface ship again.
+	if (!at || !hull_depth_underwater(at))
+		dived = FALSE
+		depth_disabled = FALSE
+		pressure_clear()
+		return
+	if (fill() >= HULL_DIVE_FOUNDER_FILL)
+		dived = FALSE
+		craft.set_speed(VESSEL_SPEED_STOP)
+		craft.crew_message(SPAN_DANGER("The [craft.name] is too heavy with water to hold her trim and settles on the bottom. Patch and pump her out to raise her."))
+		return
+	var/obj/structure/hull_dive_station/S = dive_station()
+	if (S && S.has_power())
+		air_bank = min(HULL_AIR_BANK_MAX, air_bank + HULL_AIR_BANK_POWERED)
+	top_up_air()
+
+// Refills her sealed, dry compartments from the bank.
+/datum/hull_ledger/proc/top_up_air()
+	pressure_scan()
+	for (var/key in pressure_rooms)
+		if (air_bank <= 0)
+			return
+		var/now = pressure_air ? pressure_air[key] : null
+		if (isnum(now) && now >= HULL_AIR_TOP_UP_BELOW)
+			continue
+		var/give = min(HULL_PRESSURE_CELL_BREATHS - (isnum(now) ? now : 0), air_bank)
+		if (give <= 0)
+			continue
+		LAZYINITLIST(pressure_air)
+		pressure_air[key] = (isnum(now) ? now : 0) + give
+		air_bank -= give
+
+// Why a dived hull cannot take seabed tile D (craft/built_body.dm), or null.
+/datum/hull_ledger/proc/dived_tile_refusal(turf/D)
+	if (!dived || !sea_layer_cell(D))
+		return null
+	if (sea_zone_of(D) > dive_rating)
+		return "water deeper than her hull is built for at [D.x],[D.y]"
+	return null
+
+// A dived hull's deck above rides awash on the surface: open sea takes it.
+/datum/hull_ledger/proc/dived_upper_refusal(turf/D)
+	if (!dived || !sea_layer_open_surface(D))
+		return built_hull_upper_refusal(D)
+	for (var/obj/covers/C in D)
+		if (C.loc == D)
+			return "a floor in the way of her upper deck at [D.x],[D.y]"
+	var/datum/craft/other = craft_holding(D)
+	if (other && other != craft)
+		return "another ship over her at [D.x],[D.y]"
+	for (var/atom/movable/M in D)
+		if (M.loc == D && M.density && !istype(M, /atom/movable/lighting_overlay))
+			return "[M.name] in the way of her upper deck at [D.x],[D.y]"
+	return null
+
+/datum/hull_ledger/proc/dive_text()
+	if (!dive_station() && !ballast())
+		return ""
+	. = " Her ballast tanks trim [ballast()] of her [tiles] tiles of hull."
+	. += " Her hull is built for [sea_zone_name(dive_rating)]."
+	. += " Her air bank holds [air_bank] of [HULL_AIR_BANK_MAX]."
+	if (dived)
+		. += " <b>She is dived.</b>"
+
+// ---------------------------------------------------------------- fittings
+
+/obj/structure/hull_ballast
+	name = "ballast tank"
+	desc = "A steel tank that floods to take a hull down and is blown dry with compressed air to bring her up. Built on a commissioned hull's deck, each tank trims 40 tiles of her."
+	icon = 'icons/obj/machines/submarine.dmi'
+	icon_state = "ballast"
+	anchored = TRUE
+	density = TRUE
+	not_movable = TRUE
+	flammable = FALSE
+
+/obj/structure/hull_ballast/examine(mob/user)
+	. = ..()
+	var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
+	if (L && L.craft)
+		to_chat(user, SPAN_NOTICE("Aboard the [L.craft.name]: her tanks trim [L.ballast()] of her [L.tiles] tiles of hull."))
+	else
+		to_chat(user, SPAN_NOTICE("It trims nothing here. Build it on the deck of a commissioned hull."))
+
+/obj/structure/hull_dive_station
+	name = "diving station"
+	desc = "The trim and diving board of a submarine: ballast valves, depth gauges and the air bank's controls. Built on a commissioned hull's deck, it dives and surfaces her. Cabled to power, it refills her air bank under water."
+	icon = 'icons/obj/computers.dmi'
+	icon_state = "sonar_screen"
+	anchored = TRUE
+	density = TRUE
+	not_movable = TRUE
+	flammable = FALSE
+	powerneeded = 50
+
+/obj/structure/hull_dive_station/proc/has_power()
+	return draw_cable_power()
+
+/obj/structure/hull_dive_station/proc/ledger()
+	var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
+	return (L && L.craft) ? L : null
+
+/obj/structure/hull_dive_station/examine(mob/user)
+	. = ..()
+	var/datum/hull_ledger/L = ledger()
+	if (!L)
+		to_chat(user, SPAN_NOTICE("It serves no hull here. Build it on the deck of a commissioned hull."))
+		return
+	to_chat(user, SPAN_NOTICE("Aboard the [L.craft.name].[L.dive_text()]"))
+	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to refill her air bank under water."))
+
+/obj/structure/hull_dive_station/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/stack/cable_coil))
+		if (powersource)
+			to_chat(user, SPAN_WARNING("It is already cabled."))
+			return
+		var/obj/item/stack/cable_coil/CC = W
+		var/obj/structure/cable/CB = CC.place_turf(get_turf(src), user, turn(get_dir(user, src), 180))
+		if (CB)
+			powersource = CB
+			CB.connections |= src
+			to_chat(user, SPAN_NOTICE("You cable \the [src]."))
+		return
+	return ..()
+
+/obj/structure/hull_dive_station/attack_hand(mob/user)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.stat != CONSCIOUS || get_dist(H, src) > 1)
+		return ..()
+	var/datum/hull_ledger/L = ledger()
+	if (!L)
+		to_chat(H, SPAN_WARNING("It serves no hull here. Build it on the deck of a commissioned hull."))
+		return
+	var/choice = WWinput(H, "The [L.craft.name]:[L.dive_text()]", name, "Cancel", list(L.dived ? "Surface" : "Dive", "Cancel"))
+	if (choice == "Cancel" || get_dist(H, src) > 1 || H.stat != CONSCIOUS || ledger() != L)
+		return
+	var/why = choice == "Dive" ? L.dive() : L.surface()
+	if (why)
+		to_chat(H, SPAN_WARNING(why))
+
+#undef HULL_BALLAST_TILES
+#undef HULL_AIR_BANK_POWERED
+#undef HULL_AIR_TOP_UP_BELOW
+#undef HULL_DIVE_MAX_FILL
+#undef HULL_DIVE_FOUNDER_FILL

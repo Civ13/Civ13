@@ -164,3 +164,8 @@
 // (naval/draught_kinds.dm), so players meet one wording everywhere.
 #define DRAUGHT_EXPORT_LABEL "Export its design code"
 #define DRAUGHT_IMPORT_LABEL "Import a design code"
+
+// Breaths of compressed air a submarine's bank holds (naval/hull_diving.dm).
+#define HULL_AIR_BANK_MAX 900
+// Breaths each sealed cell of a hull pressure pocket holds (naval/hull_pressure.dm).
+#define HULL_PRESSURE_CELL_BREATHS 30

@@ -1924,6 +1924,7 @@
 #include "code\modules\naval\hull_drives.dm"
 #include "code\modules\naval\hull_ledger.dm"
 #include "code\modules\naval\hull_depth.dm"
+#include "code\modules\naval\hull_diving.dm"
 #include "code\modules\naval\hull_storm.dm"
 #include "code\modules\naval\hull_roll.dm"
 #include "code\modules\naval\hull_pressure.dm"

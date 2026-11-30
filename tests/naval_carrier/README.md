@@ -613,3 +613,11 @@ python3 tests/ecology_spawning/run_linux.py . tests/naval_carrier/sea_lighting_p
 ```
 
 A slipway schooner hops three tiles north over lit deep sea. Every tile of sea she leaves still has its lighting overlay once deep water's six-second sinking delay has passed, and a dropped item still sinks. Before the fix deep water sank the overlays carried onto the restored turfs, and the water behind her drew black.
+
+## Large submarines (`diving_probe.dm`)
+
+```bash
+python3 tests/ecology_spawning/run_linux.py . tests/naval_carrier/diving_probe.dm 300
+```
+
+A 5x5 steel hull on a synthetic open sea, every tile plated and under a concrete slab, its rim watertight bulkheads (`code/modules/naval/hull_diving.dm`, step 6 of the underwater bases plan). A plain hull is not a submarine; she needs a diving station and ballast tanks that trim every tile; a shelf-rated hull cannot dive over open water and a wet bilge must be pumped out first. She dives onto the sea layer with her compartment full of air and her bank full, her crew breathe inside, she makes way at half ahead at most, answers a ring and may be ordered to turn, moves along the seabed but not into water deeper than her rating, and must surface before leaving the map. A ledger step leaves her holding her trim; the air bank tops her compartment up; she saves and loads dived with her air bank, and a record not under water never loads dived. With too little air she cannot blow her tanks; surfacing spends a breath a tile and she makes her old way again. Flooded past her trim she lies foundered. The fittings are gated on Sealed Habitats.
