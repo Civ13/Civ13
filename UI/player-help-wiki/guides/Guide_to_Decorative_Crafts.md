@@ -75,7 +75,7 @@ At most ten notes of a chord sound at once from one instrument; any more are dro
 ## Sheet music
 
 - **Writing it down.** Compose a song in an instrument's song window, hold a blank sheet of plain paper and choose **Write It Down on Held Paper**. Give it a title and the paper becomes sheet music with your name on it.
-- **Playing from it.** Anyone holding sheet music can choose **Play From Held Sheet Music** on any instrument to set the song up.
+- **Playing from it.** Anyone holding sheet music can choose **Play From Held Sheet Music** on any instrument to set the song up. A piano holds up to 1,000 lines of music and a hand-held instrument 200, so a longer sheet plays only the lines that fit.
 - **Copying.** Use a blank sheet of paper on sheet music to copy it out by hand. Use sheet music in hand to read the notes.
 - **Songbooks.** A **songbook** (2 soft wood, Papermaking) holds twelve sheets.
 - **Performing.** Playing a proper tune of at least 16 chords through to its end lifts the mood of everyone who hears it nearby, at most once every 20 minutes for each listener. It does not lift the player's own mood.
