@@ -272,6 +272,7 @@
 #include "code\game\mob\groups\player_houses.dm"
 #include "code\game\mob\groups\faction_creation.dm"
 #include "code\game\mob\groups\faction_houses.dm"
+#include "code\game\mob\groups\house_arms.dm"
 #include "code\game\mob\groups\faction_membership.dm"
 #include "code\game\mob\groups\faction_recruitment.dm"
 #include "code\game\mob\groups\faction_roster.dm"

@@ -3233,6 +3233,11 @@ SUITES = {
         'paths': ('tests/house_staff/', 'code/modules/admin/house_staff.dm', 'code/modules/admin/house_staff_view.dm'),
         'shared_paths': ('code/game/mob/groups/faction_houses.dm', 'code/game/mob/groups/faction_roster.dm',
             'code/modules/admin/admin_verbs.dm', 'civ13.dme')},
+    # Unaligned player houses take arms and raise them on banners (native probe tests/house_arms/probe.dm).
+    'house_arms': {'files': ('tests/house_arms/test_source.py',),
+        'paths': ('tests/house_arms/', 'code/game/mob/groups/house_arms.dm'),
+        'shared_paths': ('code/game/mob/groups/player_houses.dm', 'code/game/mob/groups/factions.dm',
+            'code/game/objects/items/stacks/stack.dm', 'civ13.dme')},
     # Faction recruitment authority and the shared enrollment transition (#4237).
     'faction_membership': {'files': ('tests/faction_membership/test_source.py',),
         'paths': ('tests/faction_membership/', 'code/game/mob/groups/faction_membership.dm',

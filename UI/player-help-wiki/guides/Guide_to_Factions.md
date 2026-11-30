@@ -37,6 +37,8 @@ A new faction holds **10 members**. Build a [faction hall](#the-faction-hall) to
 
 A full faction cannot take new members, but anyone already counted among its members can always rejoin. A house holds one place however many characters it has, and the place belongs to the house, so it survives a character's death. No one can join while one of their house's characters is held captive. It is freed when you leave, or after two weeks without playing a member.
 
+**A house of its own.** A house that belongs to no faction can register its name in **Player Houses** and, once your account is verified, take **arms**: one charge (star, sun, moon, cross, big cross or saltire) in one tincture on a field of another. Arms can be changed once a day. An unaligned house with arms can make the cloth **faction banner** (square or gonfalon) to fly them. When the house joins a faction it flies that faction's banner instead, and its arms come back if it leaves.
+
 **Leaving.** **Abandon Faction** on the **Faction tab** makes your whole house nomads again. No character of your house can rejoin the same faction for **24 hours**, and others can see that you are a former member. If the leader leaves, the seat stands empty. Leaving also ends your residency for [province stake](#provinces-holding-land-on-a-continent), so a member who leaves and rejoins starts the 3-day count again.
 
 Nobody can be thrown out of a faction by a button. A faction that wants someone gone has to persuade them, or use its own [laws and courts](../gamemodes/Civilizations_and_Nomads.md#laws-and-courts).
