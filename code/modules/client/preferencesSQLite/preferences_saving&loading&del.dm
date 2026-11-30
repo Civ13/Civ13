@@ -51,32 +51,12 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 	var/path = shared_prefs_path(account)
 	if (!path || !shared_prefs_writable() || !istext(row))
 		return FALSE
-	var/text = "[row]|||"
-	if (fexists(path) && file2text(path) == text)
-		return TRUE
-	var/temp = "[path].[world.port]-[world.time].tmp"
-	fdel(temp)
-	text2file(text, temp)
-	if (!fexists(temp))
-		return FALSE
-	. = fcopy(temp, path)
-	fdel(temp)
+	return account_file_write(path, "[row]|||")
 
 // Before an account has its shared file, its settings are in each region's own
-// SQL/charprefs.txt. The mainland's row comes first (every character starts
-// there), then this region's, then the other lands'; never the gateway's.
+// SQL/charprefs.txt, searched in account_region_copies order.
 /datum/preferences/proc/regional_charprefs_row()
-	var/list/sources = list()
-	if (shard_id_valid(shard_group.mainland) && shard_group.mainland != shard_group.region)
-		sources += "../[shard_group.mainland]/SQL/charprefs.txt"
-	if (shard_group.kind != "GATEWAY")
-		sources += "SQL/charprefs.txt"
-	for (var/id in shard_group.order)
-		var/list/peer = shard_group.peers[id]
-		if (id == shard_group.mainland || !shard_id_valid(id) || !islist(peer) || peer["kind"] == "GATEWAY")
-			continue
-		sources += "../[id]/SQL/charprefs.txt"
-	for (var/path in sources)
+	for (var/path in account_region_copies("SQL/charprefs.txt"))
 		var/row = charprefs_row_for(charprefs_file_rows(path), client_ckey)
 		if (row)
 			return row
