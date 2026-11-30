@@ -402,3 +402,31 @@ Code: `code/modules/naval/life_ring.dm` (life-at-sea phase 3b).
   it draws the fresh water; once the pan boils dry it scrapes out the salt.
 
 Probe: `life_ring_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Weather and life at sea: lightning, the sea state, flotsam, dolphins and sharks
+
+Code: `code/modules/naval/sea_hazards.dm` and `sea_surface_life.dm`
+(life-at-sea phase 4).
+
+- **Lightning seeks masts.** A storm's bolt that would land within 6 tiles of
+  a ship's mast standing under the open sky strikes the mast instead
+  (`sea_mast_catching`, from `weather_lightning_step`). A lightning rod in
+  reach still takes it first, so one on her deck guards her. The strike burns
+  through a sail that is set (torn, mended with cloth), burns whoever is aloft
+  (25) and brings them down, and burns and knocks down anyone beside the mast
+  (10).
+- **Sea state.** Under way on the open sea her tiller reads it out
+  (`weather_sea_state`: calm, choppy, rough or raging).
+- **Flotsam.** A ship under way with a player aboard has a 3% chance a step
+  of passing floating wreckage 10 to 14 tiles off, out of sight (at most 12
+  afloat on the map; `map.sea_flotsam_afloat`). It floats, is never saved, and
+  sinks after 15 minutes once nobody is watching. Anyone beside it hauls it in
+  (3 s) for 2 to 5 planks, and sometimes rope, cloth or a cask.
+- **Dolphins and sharks** are an on-demand population
+  (docs/on-demand-spawning.md). Dolphins close in on a ship under way and ride
+  alongside, lifting the mood of those aboard who see them (3, at most once in
+  30 minutes). Sharks circle; a swimmer within 6 tiles (12 when bleeding)
+  draws one in and it bites (15) every 5 seconds. Nobody on a deck is bitten.
+  Seabirds over fish are the existing fish signs.
+
+Probe: `sea_hazard_checks()` in `tests/naval_carrier/bilge_probe.dm`.

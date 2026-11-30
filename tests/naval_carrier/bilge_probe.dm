@@ -22,6 +22,13 @@ var/naval_research_done = FALSE
 	return naval_research_done
 /mob/living/human/naval_probe/New()
 	return
+// Probe bodies have no species or organs: count the damage dealt instead.
+/mob/living/human/naval_probe/var/probe_damage = 0
+/mob/living/human/naval_probe/Weaken(amount)
+	return TRUE
+/mob/living/human/naval_probe/apply_damage(damage = 0, damagetype = BRUTE, def_zone = null, blocked = 0, used_weapon = null, sharp = 0, edge = 0)
+	probe_damage += damage
+	return TRUE
 var/naval_failures = 0
 var/naval_runtime_error = FALSE
 /proc/naval_check(condition, label)
@@ -1003,6 +1010,80 @@ var/naval_runtime_error = FALSE
 	qdel(B)
 	qdel(still)
 
+// Lightning on masts, sea state, flotsam, dolphins and sharks (naval/sea_hazards.dm, sea_surface_life.dm).
+/proc/sea_hazard_checks()
+	var/wind_was = map.windspeedvar
+	var/from_was = map.winddirection
+	map.windspeedvar = 3
+	map.winddirection = "West"
+	var/obj/structure/hull_tiller/tiller = bilge_hull(42, 5, 44, 12, "Ketch")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(43, 9, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	naval_check(sea_mast_exposed(mast), "her mast stands under the open sky")
+	naval_check(sea_mast_catching(46, 9) == mast, "a bolt three tiles off is drawn to her mast")
+	naval_check(isnull(sea_mast_catching(55, 9)), "one twelve tiles off is not")
+	var/mob/living/human/naval_probe/hand = new(locate(43, 10, 2))
+	hand.stat = CONSCIOUS
+	sea_mast_strike(mast)
+	naval_check(mast.torn, "the strike burns through her set sail")
+	naval_check(hand.probe_damage > 0, "and burns the hand beside the mast")
+	mast.torn = FALSE
+	var/obj/structure/lightning_rod/rod = new(locate(43, 7, 2))
+	rod.anchored = TRUE
+	naval_check(lightning_rod_catching(46, 9) == rod, "a lightning rod on her deck takes the strike first")
+	qdel(rod)
+	// Sea state at the tiller.
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(L.under_way() && findtext(L.status_text(), "The sea is rough"), "under way in a strong wind her tiller says the sea is rough")
+	// Flotsam.
+	var/obj/structure/flotsam/F = L.step_flotsam(30, 100, FALSE)
+	naval_check(F && is_open_sea(F.loc) && get_dist(F, locate(43, 5, 2)) >= 9, "under way she passes flotsam out on the open sea ([F ? "[F.x],[F.y]" : "none"])")
+	naval_check(F && !F.sinkable && !F.should_save, "it floats and is never saved")
+	naval_check(isnull(L.step_flotsam(30, 0, FALSE)), "and not at every step")
+	var/mob/living/human/naval_probe/swimmer = null
+	if (F)
+		swimmer = new(get_step(F, NORTH))
+		swimmer.stat = CONSCIOUS
+		var/turf/at = swimmer.loc
+		naval_check(sea_flotsam_haul(F, swimmer) && QDELETED(F), "a swimmer beside it hauls it in")
+		naval_check(locate(/obj/item/stack/material/wood) in at, "and it gives up planks")
+	// Dolphins and sharks on demand.
+	var/datum/on_demand_population/sea_surface/P = new
+	var/turf/visit = locate(43, 6, 2)
+	naval_check(P.visitor_at(hand) == hand.loc, "a hand aboard her under way is a visitor")
+	var/placed = P.cycle(list(visit))
+	var/stray = 0
+	var/count = 0
+	for (var/mob/living/simple_animal/sea_surface/A in living_mob_list)
+		count++
+		if (!is_open_sea(A.loc) || craft_at(A.loc))
+			stray++
+	naval_check(placed > 0 && count == placed && !stray, "surface sea life appears around her on open sea ([placed] placed)")
+	P.cycle(list())
+	count = 0
+	for (var/mob/living/simple_animal/sea_surface/A in living_mob_list)
+		count++
+	naval_check(count == 0, "and is gone when nobody is near")
+	var/mob/living/simple_animal/sea_surface/shark/shark = new(locate(30, 14, 2))
+	var/mob/living/human/naval_probe/bather = new(locate(31, 14, 2))
+	bather.stat = CONSCIOUS
+	naval_check(sea_swimmer(bather) && shark.prey() == bather, "a shark finds a swimmer")
+	naval_check(shark.shark_bite(bather) && bather.probe_damage > 0, "and bites")
+	naval_check(!sea_swimmer(hand), "nobody on her deck counts as a swimmer")
+	qdel(shark)
+	qdel(bather)
+	if (swimmer)
+		qdel(swimmer)
+	qdel(hand)
+	C.set_speed(VESSEL_SPEED_STOP)
+	C.set_anchor(TRUE)
+	map.windspeedvar = wind_was
+	map.winddirection = from_was
+
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar
 	var/from_was = map.winddirection
@@ -1468,6 +1549,7 @@ var/naval_runtime_error = FALSE
 		duties_checks()
 		aboard_checks()
 		life_ring_checks()
+		sea_hazard_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()
