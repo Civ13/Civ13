@@ -280,6 +280,24 @@ Crops grow about a quarter faster on **Gaia**, the starting continent: they reac
 Wet (winter and spring) and dry (summer and fall) seasons apply to the
 Desert, Savanna and Jungles biomes.
 
+## Farm machinery
+
+Larger fields can be worked faster with machines. Each one works the ground on every tile it rolls onto.
+
+| Machine | Cost | Research | Drawn by | What it does |
+| --- | --- | --- | --- | --- |
+| **Scythe** | 3 iron or 3 steel | **Iron Tools** | Held in hand | Reaping a ripe crop also reaps the ripe crops either side of it. |
+| **Seed drill** | 20 wood | **Advanced Agriculture** | A horse or an ox | Sows the seed packed in its box into every empty ploughed tile of a three-tile swath. |
+| **Reaping machine** | 10 iron | **Advanced Agriculture** | A horse or an ox | Reaps the ripe crops (produce and seed) of a three-tile swath into its box. It leaves unripe crops and trees alone. |
+| **Gang plough** | 12 steel | **Automobiles** | A car or tractor | Ploughs a three-tile swath. |
+| **Combine harvester** | 30 steel | **Power Tools** | A car or tractor | Reaps a five-tile swath into its grain tank, which holds 80 loads. |
+
+Hitch a seed drill or reaping machine to a horse, cow or bull the same way as a [hand cart](Guide_to_Animals.md#hitching-a-cart), and tow a gang plough or combine behind a car or tractor like a cargo trailer. Open the box or tank to take out what the machine has gathered.
+
+### Superphosphate
+
+**Superphosphate** is the first factory fertiliser. Mix **2 bone ash** with **1 sulphuric acid** to make 3 units. Pour it into a seed drill's hopper (60 units): the drill spends 1 unit on each tile it sows and adds 40 soil nutrition there.
+
 ## Hydroponics
 
 Powered hydroponics trays grow vegetables and wheat indoors, all year round.
