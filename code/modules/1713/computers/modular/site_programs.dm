@@ -7,7 +7,7 @@
 
 /proc/computer_site_actions()
 	return list("web_open", "web_page", "web_back", "market_join", "market_post", "market_delete",
-		"registry_join", "registry_book", "registry_search", "registry_save", "registry_delete")
+		"registry_join", "registry_book", "registry_search", "registry_save", "registry_delete", "home_hub", "home_command")
 
 /proc/computer_site_action_fields(action)
 	switch (action)
@@ -21,6 +21,8 @@
 			return list("query")
 		if ("registry_save")
 			return list("book", "id", "holder", "notes")
+		if ("home_command")
+			return list("text")
 	return null
 
 /obj/structure/modular_computer/proc/site_ui_data(list/data)
@@ -36,13 +38,14 @@
 
 /obj/structure/modular_computer/proc/dir_data()
 	var/datum/data_network/local = lan()
+	var/list/local_members = local ? local.members() : list()
 	var/list/hosts = list()
 	for (var/obj/structure/modular_computer/M in reachable_peers())
 		var/list/services = list()
 		for (var/service in M.hosted_services)
 			if (M.hosts_service(service))
 				services += computer_service_name(service)
-		hosts += list(list("hostname" = M.hostname(), "services" = services, "local" = (M in local.hosts) ? 1 : 0, "self" = M == src ? 1 : 0))
+		hosts += list(list("hostname" = M.hostname(), "services" = services, "local" = (M in local_members) ? 1 : 0, "self" = M == src ? 1 : 0))
 	return list("hosts" = hosts)
 
 // A web server's page names (without the WWW- prefix), in drive order.
@@ -158,6 +161,8 @@
 			drive().delete_record(index)
 			computer_log(key, "struck registry entry [f.len >= 3 ? f[3] : ""] on [hostname()]")
 			return "Entry struck."
+		if ("home_hub", "home_command")
+			return smarthome_action(action, params, H, key)
 	return ""
 
 /obj/structure/modular_computer/proc/market_post(list/params, mob/living/human/H, key)

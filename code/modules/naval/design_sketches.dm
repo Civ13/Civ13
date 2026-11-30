@@ -10,7 +10,9 @@
 // Each sketch is an /obj/item/ship_draught/sketch kept out of the world, so
 // every designer takes it as it takes a sheet. The notes belong to the
 // account (not the character) and are saved as design codes in
-// data/player_saves/<k>/<ckey>/sketches.sav, a few seconds after a change.
+// data/player_saves/<k>/<ckey>/sketches.sav, a few seconds after a change; in
+// a shard group in the shared account folder (account_files.dm), so they
+// follow the player to every region.
 // ============================================================
 
 #define DESIGN_SKETCH_MAX 12       // sketches one player keeps
@@ -48,6 +50,7 @@
 	var/list/sketches = list()   // /obj/item/ship_draught/sketch, oldest first
 	var/list/saved_codes = list() // the codes as last written to disk
 	var/watching = FALSE
+	var/dropped = FALSE // replaced by a fresh read (design_sketchbook_arrived); never saves again
 
 /datum/design_sketchbook/New(owner)
 	..()
@@ -55,7 +58,30 @@
 	load()
 
 /datum/design_sketchbook/proc/file_path()
-	return "data/player_saves/[copytext(ckey, 1, 2)]/[ckey]/sketches.sav"
+	var/relative = "data/player_saves/[copytext(ckey, 1, 2)]/[ckey]/sketches.sav"
+	var/shared = account_shared_path("sketches", ckey, "sav")
+	if (!shared)
+		return relative
+	if (!fexists(shared))
+		for (var/source in account_region_copies(relative))
+			if (fexists(source))
+				fcopy(source, shared)
+				break
+	return shared
+
+/// The owner is back, maybe from another region: keep any change made here,
+/// then drop the notes so they are read again from the shared file.
+/proc/design_sketchbook_arrived(ckey)
+	var/list/books = design_sketchbooks()
+	var/datum/design_sketchbook/B = books[ckey]
+	if (!B)
+		return
+	B.save()
+	B.dropped = TRUE
+	books -= ckey
+	for (var/obj/item/ship_draught/sketch/S in B.sketches)
+		qdel(S)
+	B.sketches = list()
 
 /datum/design_sketchbook/proc/load()
 	var/savefile/F = new(file_path())
@@ -78,6 +104,8 @@
 
 /// Writes the notes when they have changed since they were last written.
 /datum/design_sketchbook/proc/save()
+	if (dropped)
+		return FALSE
 	var/list/codes = codes_now()
 	if (codes.len == saved_codes.len && !length(codes - saved_codes) && !length(saved_codes - codes))
 		var/same = TRUE
@@ -102,7 +130,7 @@
 
 /datum/design_sketchbook/proc/look()
 	save()
-	if (directory[ckey])
+	if (directory[ckey] && !dropped)
 		addtimer(CALLBACK(src, PROC_REF(look)), DESIGN_SKETCH_SAVE_WAIT)
 	else
 		watching = FALSE

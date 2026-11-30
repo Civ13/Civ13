@@ -54,7 +54,7 @@ describe('Computer, command-line shell', () => {
     expect(container.querySelectorAll('button,input,textarea')).toHaveLength(0);
   });
   it('falls back to the command-line shell for a shell it does not know, and copes with an empty snapshot', () => {
-    render(<Computer {...ui({ ...base, shell: 'mobile' })} />);
+    render(<Computer {...ui({ ...base, shell: 'hologram' })} />);
     expect(screen.getByRole('button', { name: 'RUN FILES' })).toBeTruthy();
     cleanup();
     expect(() => render(<Computer {...ui({ powered: 1 })} />)).not.toThrow();
@@ -610,5 +610,170 @@ describe('Computer, 2013 network programs', () => {
     fireEvent.change(screen.getByLabelText('Number or name'), { target: { value: 'QY-77' } });
     press('Save entry');
     expect(props.act).toHaveBeenLastCalledWith('registry_save', { value: 0, book: 'PLATES', id: 'QY-77', holder: '', notes: '' });
+  });
+});
+
+const hubs: NonNullable<ComputerData['smarthome']> = {
+  hubs: [{ id: 'hub-1', name: 'hearth', owner: 'Mira Vale', access: 'resident' }, { id: 'hub-2', name: 'boathouse', owner: '', access: 'guest' }], hub: 'hub-1', access: 'resident', max_command: 200,
+  devices: [{ label: 'porch lamp', kind: 'light', state: 'off' }, { label: 'kettle', kind: 'plug', state: 'on, no power' }, { label: 'front door', kind: 'lock', state: 'locked' }],
+  help: 'Say "hearth" then: status, devices, time.',
+};
+const home = (shell: string, extra: NonNullable<ComputerData['smarthome']> = {}, more: ComputerData = {}): ComputerData =>
+  ({ ...base, shell, active: 'smarthome', lan: { hostname: 'PHONE5550142', address: 7, fault: '' }, smarthome: { ...hubs, ...extra }, ...more });
+describe('Computer, Smart Home program', () => {
+  it('lists the hubs and the chosen hub\'s devices, and switches hub by its id', () => {
+    const props = ui(home('desktop')); const { container } = render(<Computer {...props} />);
+    expect(container.textContent).toContain('Hub: hearth - owned by Mira Vale. You are a resident.');
+    const devices = screen.getByRole('table', { name: 'Devices on hearth' });
+    expect(within(devices).getAllByRole('row')).toHaveLength(4);
+    expect(devices.textContent).toContain('On, no power');
+    expect(screen.getByRole('button', { name: /hearth$/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Smart hubs' })).getByRole('button', { name: 'boathouse' }));
+    expect(props.act).toHaveBeenLastCalledWith('home_hub', { value: 'hub-2' });
+    expect(container.textContent).toContain('Say "hearth" then: status, devices, time.');
+  });
+  it('sends quick commands and a toggle for each device, worded by what the press will do', () => {
+    const props = ui(home('cli')); render(<Computer {...props} />);
+    // The command box is the one place to type.
+    expect(screen.queryByLabelText('Type a command')).toBeNull();
+    press('LIGHTS OFF');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'lights off' });
+    press('LOCK UP');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'lock up' });
+    press('SWITCH ON porch lamp');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'toggle porch lamp' });
+    press('SWITCH OFF kettle');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'toggle kettle' });
+    press('UNLOCK front door');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'toggle front door' });
+  });
+  it('sends a typed command once on Enter or Send, and shows the hub\'s reply from the status line', () => {
+    const props = ui(home('desktop', {}, { status: 'Hearth: 2 devices off.' })); render(<Computer {...props} />);
+    expect(screen.getByRole('status').textContent).toBe('Hearth: 2 devices off.');
+    const box = screen.getByLabelText('Command for hearth') as HTMLInputElement;
+    expect(box.maxLength).toBe(200);
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(props.act).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: '  timer 5 minutes ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(props.act).toHaveBeenCalledWith('home_command', { value: 1, text: 'timer 5 minutes' });
+    expect(box.value).toBe('');
+    fireEvent.change(box, { target: { value: 'status' } });
+    press('Send');
+    expect(props.act).toHaveBeenCalledTimes(2);
+  });
+  it('gives a guest the status command only, with no devices, and says so', () => {
+    const props = ui(home('desktop', { access: 'guest', devices: [] })); const { container } = render(<Computer {...props} />);
+    expect(container.textContent).toContain('You are a guest.');
+    expect(container.textContent).toContain('Only residents and the owner see and switch the devices.');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lights on' })).toBeNull();
+    press('Status');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'status' });
+  });
+  it('says when no hub answers, when the hub has no devices, and shows a network fault instead', () => {
+    const none = render(<Computer {...ui(home('cli', { hubs: [], hub: '', devices: [], help: '' }))} />);
+    expect(none.container.textContent).toContain('NO SMART HUB ON THE NETWORK.');
+    expect(screen.queryByLabelText(/^Command for/)).toBeNull();
+    cleanup();
+    const empty = render(<Computer {...ui(home('cli', { devices: [], access: 'owner' }))} />);
+    expect(empty.container.textContent).toContain('NO DEVICES PAIRED WITH THIS HUB.');
+    expect(empty.container.textContent).toContain('You are its owner.');
+    cleanup();
+    const off = render(<Computer {...ui({ ...base, active: 'smarthome', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No wireless access point is in range.' } })} />);
+    expect(off.container.textContent).toContain('OFF THE NETWORK. No wireless access point is in range.');
+  });
+  it('disables every command when the window is read-only', () => {
+    render(<Computer {...ui(home('desktop'), false)} />);
+    for (const name of ['Status', 'Lights on', 'SWITCH ON porch lamp', 'boathouse', 'Send']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled, name).toBe(true);
+    expect((screen.getByLabelText('Command for hearth') as HTMLInputElement).disabled).toBe(true);
+  });
+});
+
+const phone: ComputerData = { ...base, shell: 'mobile', os_name: 'Unga Mobile', os_version: '2026 edition' };
+describe('Computer, phone shell', () => {
+  it('shows a home screen of app icons, opens one and says why another cannot run without calling the server', () => {
+    const props = ui(phone); const { container } = render(<Computer {...props} />);
+    expect(container.querySelector('.computer-mobile')).toBeTruthy();
+    expect(screen.queryByLabelText('Type a command')).toBeNull();
+    expect(container.querySelector('.computer-phone-bar')!.textContent).toBe('Unga Mobile');
+    const apps = within(screen.getByRole('region', { name: 'Apps' }));
+    expect(apps.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /Home$/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(apps.getByRole('button', { name: /^Ledger/ }));
+    expect(props.act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('Ledger is not available: Needs a tier 2 processor.');
+    fireEvent.click(apps.getByRole('button', { name: 'Files' }));
+    expect(props.act).toHaveBeenLastCalledWith('open_program', { value: 'files' });
+    press('Power off');
+    expect(props.act).toHaveBeenLastCalledWith('power', { value: 1 });
+  });
+  it('opens an app full screen with a Back button that sends home, and leaves out the program\'s own Home command', () => {
+    const props = ui({ ...files({}), shell: 'mobile' }); const { container } = render(<Computer {...props} />);
+    expect(screen.getByRole('region', { name: 'Files app' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Apps' })).toBeNull();
+    expect(container.textContent).toContain('Printer ready - 12 sheets of paper');
+    press('Copy to disk');
+    expect(props.act).toHaveBeenLastCalledWith('copy_to_disk', { value: 1 });
+    press('Back from Files');
+    expect(props.act).toHaveBeenLastCalledWith('home', { value: 1 });
+    press('Home');
+    expect(props.act).toHaveBeenCalledTimes(3);
+  });
+  it('names each folded table cell by its column so a card reads without the column heads', () => {
+    render(<Computer {...ui({ ...files({}), shell: 'mobile' })} />);
+    const row = within(screen.getByRole('table', { name: 'Files on the drive' })).getAllByRole('row')[1];
+    expect(Array.from(row.querySelectorAll('td')).map(cell => cell.getAttribute('data-label'))).toEqual(['Size', 'Commands']);
+  });
+  it('shows the signal in words while a network app is open, and the fault when there is none', () => {
+    const { container } = render(<Computer {...ui({ ...phone, ...home('mobile') })} />);
+    expect(container.querySelector('.computer-signal')!.textContent).toBe('Connected');
+    expect(screen.getByRole('region', { name: 'Smart home app' })).toBeTruthy();
+    cleanup();
+    const off = render(<Computer {...ui({ ...phone, active: 'mail', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No signal: no cell tower or access point is in range.' } })} />);
+    expect(off.container.querySelector('.computer-signal')!.textContent).toBe('No signal');
+    expect(screen.getByRole('region', { name: 'Mail app' }).textContent).toContain('Off the network. No signal: no cell tower or access point is in range.');
+    cleanup();
+    render(<Computer {...ui(phone)} />);
+    expect(document.querySelector('.computer-signal')).toBeNull();
+  });
+  it('shows the phone\'s charge in the status bar, says when it is low, and shows none when it is not sent', () => {
+    const { container } = render(<Computer {...ui({ ...phone, battery: 82, lan: { hostname: 'PHONE5550142', address: 7, fault: '' } })} />);
+    expect(container.querySelector('.computer-phone-bar')!.textContent).toBe('Unga MobileConnected82%');
+    expect(screen.getByLabelText('Battery 82%')).toBeTruthy();
+    cleanup();
+    render(<Computer {...ui({ ...phone, battery: 15 })} />);
+    expect(screen.getByLabelText('Battery 15% - low').textContent).toBe('15% low');
+    cleanup();
+    render(<Computer {...ui({ ...phone, battery: 0 })} />);
+    expect(screen.getByLabelText('Battery 0% - low')).toBeTruthy();
+    cleanup();
+    render(<Computer {...ui(phone)} />);
+    expect(document.querySelector('.computer-battery')).toBeNull();
+  });
+  it('keeps a draft behind the Parts view, and offers nothing to press without power', () => {
+    const props = ui({ ...files({ open: { index: 1, name: 'NOTES', body: 'old' } }), shell: 'mobile' });
+    render(<Computer {...props} />);
+    fireEvent.change(screen.getByLabelText('File text'), { target: { value: 'new text' } });
+    press('Parts');
+    expect(screen.getByRole('region', { name: 'Parts app' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Installed parts' })).toBeTruthy();
+    press('Back from Parts');
+    expect(props.act).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('File text') as HTMLTextAreaElement).value).toBe('new text');
+    cleanup();
+    const off = render(<Computer {...ui({ ...phone, powered: 0 })} />);
+    expect(screen.getByRole('status').textContent).toBe('No power.');
+    expect(off.container.querySelectorAll('button,input,textarea')).toHaveLength(0);
+  });
+  it('disables the apps, Back and Power off when read-only, but not a look at the parts', () => {
+    render(<Computer {...ui(phone, false)} />);
+    expect((screen.getByRole('button', { name: 'Files' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Power off' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Parts' }) as HTMLButtonElement).disabled).toBe(false);
+    cleanup();
+    render(<Computer {...ui({ ...files({}), shell: 'mobile' }, false)} />);
+    expect((screen.getByRole('button', { name: 'Back from Files' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

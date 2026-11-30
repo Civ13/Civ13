@@ -28,11 +28,23 @@ class StandbyPrepareSources(unittest.TestCase):
 
     def test_standby_prepares_while_it_waits_and_the_load_stops_it_first(self):
         setup = read('code/setup.dm')
-        self.assertIn('if(persistence_restart.standby)\n\t\t\tmap_storage.prepare_standby_world()', setup)
+        self.assertIn('if(persistence_restart.standby)\n\t\t\tpersistence_restart.standby_boot_ready = TRUE\n\t\t\tmap_storage.prepare_standby_world()', setup)
         lifecycle = read('code/modules/persistence/nomads_lifecycle.dm')
         run = lifecycle[lifecycle.index('/datum/nomads_lifecycle_control/proc/standby_run()'):]
         # The lifecycle fixture compiles without standby_prepare.dm.
         self.assertLess(run.index('call(map_storage, "stop_standby_prepare")()'), run.index('persistence_restart.resume_startup()'))
+
+    def test_standby_waits_only_once_its_setup_reached_the_hold(self):
+        # world/New yields and answers the host before setup_everything makes the ticker.
+        # An ocean save takes seconds, so a "waiting" reported then sent the load into
+        # null.loadmap() (Atlantic Ocean, 2026-11-29).
+        lifecycle = read('code/modules/persistence/nomads_lifecycle.dm')
+        state = lifecycle[lifecycle.index('/datum/nomads_lifecycle_control/proc/standby_state()'):]
+        state = state[:state.index('return "waiting"')]
+        self.assertIn('if(!persistence_restart.standby_boot_ready || !ticker) return "starting"', state)
+        load = lifecycle[lifecycle.index('if(action == "standby_load")'):]
+        self.assertIn('if(standby_state() != "waiting"', load[:200])
+        self.assertIn('var/tmp/standby_boot_ready = FALSE', read('code/modules/persistence/restart_transaction.dm'))
 
     def test_load_clear_keeps_what_prepared_turfs_made(self):
         functions = read('code/modules/persistence/functions.dm')

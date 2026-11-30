@@ -122,6 +122,11 @@ class RegionAdminSendSeams(unittest.TestCase):
         self.assertIn('var/tmp/admin_crossing = FALSE', SHIP)
         # A ship goes only where a crossing could anchor her.
         self.assertIn('region_admin_send_ship_destinations()', body(SEND, '/proc/region_admin_send_preflight(list/bodies, id, list/landing, ship = FALSE)'))
+        # Every coastal earth land takes a ship, not only the lands across the sea.
+        dest = body(SEND, '/proc/region_admin_send_ship_destinations()')
+        self.assertIn('sea_crossing_destinations()', dest)
+        self.assertIn('var/list/layout = continent_layout[id]', dest)
+        self.assertIn('(islist(layout) && length(layout[3])) || islist(world_oceans[id])', dest)
 
     def test_wounds_travel_limb_by_limb(self):
         build = body(TRAVEL, '/proc/region_travel_build(list/P, turf/T)')

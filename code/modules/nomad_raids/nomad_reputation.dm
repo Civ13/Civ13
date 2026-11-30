@@ -2,7 +2,9 @@
 // clans, so one score covers raiders and traders alike. Trading and paying
 // tribute raise it; theft, striking first and killing traders lower it. It
 // fades toward zero by one point per real day. Stored with world.realtime in
-// data/nomad_reputation.json, never in the world save.
+// data/nomad_reputation.json, never in the world save; in a shard group one
+// file per player in the shared account folder (account_files.dm), so the
+// clans know a player in every region.
 //
 // Effects: trusted players get better prices; distrusted ones pay more;
 // wanted players are refused trade, and raiders who meet them attack on sight.
@@ -20,45 +22,95 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 /proc/nomad_rep_weights()
 	return list("trade" = 1, "tribute" = 2, "theft" = -4, "attack" = -3, "kill" = -6)
 
+/proc/nomad_rep_clean_row(list/row)
+	if (!islist(row))
+		return null
+	if (istext(row["at"]))
+		row["at"] = text2num(row["at"])
+	return isnum(row["score"]) && isnum(row["at"]) ? row : null
+
+/proc/nomad_rep_load_file(path)
+	var/list/data = null
+	if (fexists(path))
+		try
+			data = json_decode(file2text(path))
+		catch
+			data = null
+	return islist(data) ? data : list()
+
 /proc/nomad_rep_load()
 	if (islist(nomad_reputation))
 		return
 	nomad_reputation = list()
-	if (!fexists(NOMAD_REP_FILE))
+	// In a shard group rows are read one player at a time (nomad_rep_row).
+	if (account_files_shared())
 		return
-	var/list/data = json_decode(file2text(NOMAD_REP_FILE))
-	if (!islist(data))
-		return
+	var/list/data = nomad_rep_load_file(NOMAD_REP_FILE)
 	for (var/ckey in data)
-		var/list/row = data[ckey]
-		if (islist(row) && istext(row["at"]))
-			row["at"] = text2num(row["at"])
-		if (istext(ckey) && islist(row) && isnum(row["score"]) && isnum(row["at"]))
+		var/list/row = nomad_rep_clean_row(data[ckey])
+		if (istext(ckey) && row)
 			nomad_reputation[ckey] = row
 
-/proc/nomad_rep_save()
+// A player's row, read from the shared file the first time it is needed (and
+// again after they arrive from another region), seeded from the region files.
+/proc/nomad_rep_row(ckey)
+	nomad_rep_load()
+	if (!ckey)
+		return null
+	if (account_files_shared() && !(ckey in nomad_reputation))
+		var/list/row = null
+		var/path = account_shared_path("nomad_reputation", ckey, "json")
+		if (fexists(path))
+			row = nomad_rep_clean_row(nomad_rep_load_file(path))
+		else if (path)
+			for (var/source in account_region_copies(NOMAD_REP_FILE))
+				var/list/data = nomad_rep_load_file(source)
+				row = nomad_rep_clean_row(data[ckey])
+				if (row)
+					break
+		nomad_reputation[ckey] = row // null: read, nothing kept
+	return nomad_reputation[ckey]
+
+/proc/nomad_rep_arrived(ckey)
+	if (islist(nomad_reputation))
+		nomad_reputation -= ckey
+
+// json_encode keeps six digits of a number, which moves a world.realtime
+// stamp by up to several minutes; the stamp is written out in full instead.
+/proc/nomad_rep_row_out(list/row)
+	row = row.Copy()
+	row["at"] = num2text(row["at"], 12)
+	return row
+
+/proc/nomad_rep_save(ckey = null)
 	if (!islist(nomad_reputation))
 		return
+	if (account_files_shared())
+		if (!ckey)
+			return
+		var/path = account_shared_path("nomad_reputation", ckey, "json")
+		if (!path)
+			return
+		// A cleared row is written too, so the region files never seed it again.
+		var/list/row = nomad_reputation[ckey]
+		if (!islist(row))
+			row = list("score" = 0, "at" = world.realtime)
+		account_file_write(path, json_encode(nomad_rep_row_out(row)))
+		return
 	var/list/keep = list()
-	for (var/ckey in nomad_reputation)
-		if (nomad_rep_score(ckey) != 0)
-			keep[ckey] = nomad_reputation[ckey]
+	for (var/ckey_kept in nomad_reputation)
+		if (nomad_rep_score(ckey_kept) != 0)
+			keep[ckey_kept] = nomad_reputation[ckey_kept]
 	nomad_reputation = keep
-	// json_encode keeps six digits of a number, which moves a world.realtime
-	// stamp by up to several minutes; the stamp is written out in full instead.
 	var/list/out = list()
-	for (var/ckey in keep)
-		var/list/row = keep[ckey]
-		row = row.Copy()
-		row["at"] = num2text(row["at"], 12)
-		out[ckey] = row
+	for (var/ckey_kept in keep)
+		out[ckey_kept] = nomad_rep_row_out(keep[ckey_kept])
 	fdel(NOMAD_REP_FILE)
 	text2file(json_encode(out), NOMAD_REP_FILE)
 
 // The score after fading toward zero since it last changed.
 /proc/nomad_rep_score(ckey)
-	nomad_rep_load()
-	var/list/row = ckey ? nomad_reputation[ckey] : null
+	var/list/row = nomad_rep_row(ckey)
 	if (!islist(row))
 		return 0
 	var/score = row["score"]
@@ -91,7 +143,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 	row["at"] = world.realtime
 	row["[what]s"] = (row["[what]s"] || 0) + 1
 	nomad_reputation[ckey] = row
-	nomad_rep_save()
+	nomad_rep_save(ckey)
 	return score
 
 // A trader's price for this buyer.
@@ -120,6 +172,12 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 	if (!check_rights(R_FUN))
 		return
 	nomad_rep_load()
+	// In a shard group every player's file is read, wherever they were seen.
+	if (account_files_shared())
+		for (var/folder in flist("../shared-accounts/nomad_reputation/"))
+			for (var/name in flist("../shared-accounts/nomad_reputation/[folder]"))
+				if (copytext(name, -5) == ".json")
+					nomad_rep_row(copytext(name, 1, -5))
 	var/list/lines = list()
 	for (var/ckey in nomad_reputation)
 		var/score = nomad_rep_score(ckey)
@@ -129,7 +187,11 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 	var/who = player_input(src, "Clear a player's reputation? Enter their ckey, or leave blank.", "Nomad reputation", null, "text", null, TRUE)
 	who = ckey(who)
 	if (who && nomad_reputation[who])
-		nomad_reputation -= who
-		nomad_rep_save()
+		if (account_files_shared())
+			nomad_reputation[who] = list("score" = 0, "at" = world.realtime)
+			nomad_rep_save(who)
+		else
+			nomad_reputation -= who
+			nomad_rep_save()
 		log_admin("[key_name(src)] cleared the nomad reputation of [who].")
 		message_admins("[key_name(src)] cleared the nomad reputation of [who].")

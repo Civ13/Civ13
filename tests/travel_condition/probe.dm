@@ -1,0 +1,94 @@
+// Isolated native smoke test for physical hair length, cover and travel.
+// Run: python3 tests/ecology_spawning/run_linux.py . tests/razor_grooming/travel_condition_probe.dm 300
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 12
+	maxy = 12
+	maxz = 1
+	turf = /turf/floor/dirt
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/travel_condition_probe/New()
+	return
+var/travel_condition_failures = 0
+var/travel_condition_runtime_error = FALSE
+/proc/travel_condition_check(condition, label)
+	if (!condition)
+		travel_condition_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	travel_condition_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	sleep(1)
+	try
+		config = new
+		config.webhook_can_fire = FALSE
+		makeDatumRefLists()
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		GLOB.stat_set_event = new
+		GLOB.name_set_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/travel_condition_probe
+		Master.start_timer_loop()
+		travel_condition_checks()
+	catch(var/exception/e)
+		travel_condition_check(FALSE, "exception [e] [e.file]:[e.line] [e.desc]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = travel_condition_failures, "runtime_error" = travel_condition_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/travel_condition_checks()
+	map.persistence = FALSE
+	var/turf/T = locate(5, 5, 1)
+	var/mob/living/human/H = new(T)
+	H.persistence_owner_ckey = "conditiontest"
+	H.real_name = "Ada Marsh"
+	H.gender = FEMALE
+	H.age = 30
+	travel_condition_check(!("illness" in json_decode(H.region_travel_payload(list()))["condition"]), "a healthy body carries no illness")
+	H.disease = TRUE
+	H.disease_type = "typhus"
+	H.disease_progression = 42
+	H.disease_treatment = 3
+	H.disease_course = 90
+	H.disease_resist_checked = "typhus"
+	H.disease_immunity = list("flu")
+	H.disease_resistance = list("cholera" = 55)
+	H.poison_exposure = list("arsenic" = 12)
+	H.addictions["opioid"] = 70
+	H.drug_tolerance = list("alcohol" = 30)
+	H.mercury_burden = 18
+	H.mercury_stage = 2
+	H.mercury_cause = "cinnabar dust"
+	H.mercury_told = TRUE
+	H.hygiene = 77
+	H.pending_deeds = list("hunt" = "felled a great bear")
+	H.carved_deeds = list("war")
+	H.studied_paper_sections = list("0123456789abcdef0123456789abcdef" = 3)
+	H.circumcised = TRUE
+	var/payload = H.region_travel_payload(list())
+	var/list/decoded = region_travel_decode(payload)
+	travel_condition_check(islist(decoded) && islist(decoded["condition"]), "the condition rides the travel wire format")
+	var/mob/living/human/A = decoded ? region_travel_build(decoded, T) : null
+	travel_condition_check(A && A.disease && A.disease_type == "typhus" && A.disease_progression == 42 && A.disease_treatment == 3 && A.disease_course == 90 && A.disease_resist_checked == "typhus", "the illness arrives as it was")
+	travel_condition_check(A && ("flu" in A.disease_immunity) && A.disease_resistance["cholera"] == 55 && A.poison_exposure["arsenic"] == 12, "immunity, resistance and poison tolerance arrive")
+	travel_condition_check(A && A.addictions["opioid"] == 70 && A.drug_tolerance["alcohol"] == 30, "addiction and drug tolerance arrive")
+	travel_condition_check(A && A.mercury_burden == 18 && A.mercury_stage == 2 && A.mercury_cause == "cinnabar dust" && A.mercury_told, "mercury poisoning arrives")
+	travel_condition_check(A && A.hygiene == 77 && A.circumcised, "hygiene and the body arrive")
+	travel_condition_check(A && A.pending_deeds["hunt"] == "felled a great bear" && ("war" in A.carved_deeds), "deeds to carve and carved deeds arrive")
+	travel_condition_check(A && A.studied_paper_sections["0123456789abcdef0123456789abcdef"] == 3, "studied papers arrive")
+	var/list/bad = json_decode(payload)
+	bad["condition"] = list("illness" = list("type" = "dragon pox"), "addictions" = list("opioid" = 900, "glitter" = 5), "hygiene" = "clean")
+	var/list/cleaned = region_travel_decode(json_encode(bad))
+	travel_condition_check(islist(cleaned) && !cleaned["condition"]["illness"] && cleaned["condition"]["addictions"]["opioid"] == 100 && !("glitter" in cleaned["condition"]["addictions"]) && !("hygiene" in cleaned["condition"]), "unknown entries are dropped and amounts clamped, never the character")
+	bad["condition"] = "sick"
+	travel_condition_check(isnull(region_travel_decode(json_encode(bad))), "a condition that is not a list refuses the payload")

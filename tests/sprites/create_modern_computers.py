@@ -1,4 +1,4 @@
-"""Original scripted 32px art for the 2013 computers: desktop, router, battery.
+"""Original scripted 32px art for the 2013 computers: desktop, router, battery, wireless, modem, uplink, dish.
 
 Every pixel comes from the fixed palette and the rectangles and points placed
 in this file; there is no external, traced or generated artwork. Released
@@ -17,6 +17,26 @@ It writes icons/obj/modern_computers.dmi (32x32) with these states:
   side. router is 4 frames of 3 ds: the power lamp stays green and the link
   lamps flicker.
 - laptop_battery: a slim black battery pack with gold contacts, a label and charge marks.
+- access_point_off, access_point: a pale wireless access point, a low box
+  with a splayed aerial at each end, vents and a round status lamp on its
+  face. One direction. The lamp is dark when off and green with a lit ring
+  when the point is working.
+- card_wireless: a green expansion card with a steel bracket carrying a stub
+  aerial, a shielded radio can and a gold edge connector, drawn to sit with
+  the cards in icons/obj/computers.dmi.
+- modem_off, modem, modem_call: a beige telephone modem, a low box with two
+  rubber cups on its lid for a handset, three lamps and a telephone socket
+  with its grey lead on the face. One direction. modem_off is dark, modem
+  shows a green power lamp, and modem_call is 2 frames of 3 ds: power green,
+  carrier amber and the data lamp blinking.
+- uplink_off, uplink: a floor-standing data cabinet for a region uplink, a
+  tall dark rack of five units behind a steel frame with a coax lead rising
+  from a socket on its roof. One direction. uplink_off is dark; uplink
+  lights a green power lamp and blue link lamps on every unit.
+- data_dish_off, data_dish: a small satellite data dish on a tripod, its
+  pale bowl turned up to the sky with a feed horn held over it on three
+  struts, and a dark control box under the bowl. One direction. The box's
+  lamp is dark when off and green when the dish is powered.
 
 --check verifies the committed sheet against this script. To change the look,
 edit this script and rerun it; do not hand-edit the DMI.
@@ -50,6 +70,16 @@ PAL = {
     'bat': '#2a2c31', 'bat_hi': '#50545c', 'bat_dk': '#18191d',
     'gold': '#e6c14a', 'gold_dk': '#a3832a',
     'label': '#e9ebee', 'label_dk': '#b4b8bf', 'bolt': '#c0392b',
+    # access point (pale plastic, to tell it from the dark router)
+    'ap': '#d9dde3', 'ap_hi': '#f4f6f8', 'ap_front': '#b9bfc8', 'ap_dk': '#8b929c', 'ap_vent': '#737a84',
+    'ring': '#b8f7c0',
+    # wireless card
+    'pcb': '#1f9a52', 'pcb_hi': '#34c670', 'pcb_dk': '#146d3a', 'trace': '#5fdc8e',
+    'can': '#aeb4bc', 'can_hi': '#dfe3e8', 'can_dk': '#7b828b', 'red': '#e4493f',
+    # modem (beige, older than the rest)
+    'm_top': '#cfc5a8', 'm_hi': '#e8e0c8', 'm_front': '#b0a688', 'm_dk': '#7f7760',
+    'cup': '#2c2e33', 'cup_hi': '#555962', 'cup_in': '#111215',
+    'amber': '#ffb02e', 'amber_dk': '#96621a', 'lead': '#9a9fa6', 'lead_dk': '#62666d',
     'shadow': '#1a1a1a',
 }
 
@@ -317,6 +347,177 @@ def battery():
     return c.im
 
 
+# ---- wireless access point and card -------------------------------------------
+
+def access_point(lit):
+    c = canvas()
+    for x, lean in ((8, -1), (22, 1)):                 # an aerial at each end, splayed outward
+        antenna(c, x, 6, 17)
+        c.clear((x, 6), (x + 1, 6), (x, 7), (x + 1, 7), (x, 8), (x + 1, 8))
+        c.rect(x + lean, 4, x + lean + 1, 8, 'ant')    # the tip leans away from the box
+        c.rect(x + lean, 5, x + lean, 8, 'ant_hi')
+    c.rect(5, 16, 26, 18, 'ap')                        # lid
+    c.rect(5, 16, 26, 16, 'ap_hi')
+    c.clear((5, 16), (26, 16))
+    c.rect(5, 19, 26, 25, 'ap_front')                  # face
+    c.rect(5, 19, 26, 19, 'ap')
+    c.rect(5, 25, 26, 25, 'ap_dk')
+    c.rect(26, 19, 26, 25, 'ap_dk')
+    c.clear((5, 25), (26, 25))
+    c.pts('ant', (7, 17), (10, 17), (21, 17), (24, 17))
+    for x in (7, 9, 11, 20, 22, 24):                   # vents either side of the lamp
+        c.rect(x, 21, x, 23, 'ap_vent')
+    c.rect(14, 20, 17, 23, 'ap_dk')                    # round status lamp
+    c.pts('ap_front', (14, 20), (17, 20), (14, 23), (17, 23))
+    c.rect(15, 21, 16, 22, 'green' if lit else 'lamp_off')
+    if lit:
+        c.pts('ring', (15, 20), (16, 20), (14, 21), (14, 22), (17, 21), (17, 22), (15, 23), (16, 23))
+        c.px(15, 21, 'ring')
+    c.rect(7, 26, 8, 26, 'shadow')                     # feet
+    c.rect(23, 26, 24, 26, 'shadow')
+    return c.im
+
+
+def card_wireless():
+    c = canvas()
+    c.rect(7, 13, 27, 22, 'pcb')                       # board
+    c.rect(7, 13, 27, 13, 'pcb_hi')
+    c.rect(7, 22, 27, 22, 'pcb_dk')
+    c.rect(27, 14, 27, 22, 'pcb_dk')
+    c.rect(16, 23, 25, 24, 'gold')                     # edge connector
+    for x in range(17, 26, 2):
+        c.rect(x, 23, x, 24, 'gold_dk')
+    c.rect(17, 25, 24, 25, 'gold_dk')
+    c.rect(4, 11, 6, 24, 'can')                        # steel bracket
+    c.rect(4, 11, 4, 24, 'can_hi')
+    c.rect(6, 12, 6, 24, 'can_dk')
+    c.px(5, 22, 'slot')                                # screw hole
+    c.rect(3, 9, 7, 10, 'ant')                         # aerial socket on the bracket
+    c.px(5, 9, 'gold')
+    c.rect(4, 2, 5, 8, 'ant')                          # the stub aerial
+    c.rect(4, 3, 4, 8, 'ant_hi')
+    c.rect(9, 15, 16, 20, 'can')                       # shielded radio can
+    c.rect(9, 15, 16, 15, 'can_hi')
+    c.rect(9, 20, 16, 20, 'can_dk')
+    c.rect(16, 16, 16, 20, 'can_dk')
+    c.pts('can_dk', (11, 17), (13, 17), (11, 18), (13, 18))
+    c.rect(19, 15, 23, 18, 'key_bed')                  # controller chip
+    c.rect(19, 15, 23, 15, 'key')
+    c.pts('steel', (19, 19), (21, 19), (23, 19))
+    c.pts('trace', (17, 17), (18, 17), (8, 21), (9, 21), (10, 21), (18, 21), (19, 21), (20, 21), (25, 20), (25, 21))
+    c.pts('ico', (25, 15), (25, 17))                   # small parts and a link lamp
+    c.px(26, 15, 'red')
+    c.px(13, 21, 'green')
+    return c.im
+
+
+# ---- telephone modem ---------------------------------------------------------
+
+def modem(frame):
+    """frame None is switched off, 'idle' is powered, 0 and 1 are the two frames of a call."""
+    c = canvas()
+    c.rect(4, 15, 27, 20, 'm_top')                     # lid
+    c.rect(4, 15, 27, 15, 'm_hi')
+    c.clear((4, 15), (27, 15))
+    c.rect(4, 21, 27, 26, 'm_front')                   # face
+    c.rect(4, 21, 27, 21, 'm_dk')
+    c.rect(4, 26, 27, 26, 'm_dk')
+    c.rect(27, 22, 27, 26, 'm_dk')
+    for x in (6, 19):                                  # the two cups a handset rests in
+        c.rect(x + 1, 11, x + 5, 18, 'cup')
+        c.rect(x, 12, x + 6, 17, 'cup')
+        c.rect(x + 1, 11, x + 5, 11, 'cup_hi')
+        c.pts('cup_hi', (x, 12), (x, 13))
+        c.rect(x + 2, 13, x + 4, 16, 'cup_in')
+        c.rect(x + 1, 14, x + 5, 15, 'cup_in')
+    c.rect(14, 17, 17, 18, 'm_dk')                     # maker's plate between them
+    power = 'lamp_off' if frame is None else 'green'
+    carrier = 'amber' if frame in (0, 1) else 'lamp_off'
+    data = {0: 'amber', 1: 'amber_dk'}.get(frame, 'lamp_off')
+    for x, name in ((7, power), (11, carrier), (15, data)):
+        c.rect(x, 23, x + 1, 24, name)
+    c.rect(20, 23, 24, 25, 'slot')                     # telephone socket and its lead
+    c.rect(21, 24, 23, 24, 'plug')
+    c.rect(22, 25, 23, 30, 'lead')
+    c.rect(23, 26, 23, 30, 'lead_dk')
+    c.rect(5, 27, 6, 27, 'shadow')
+    c.rect(25, 27, 26, 27, 'shadow')
+    return c.im
+
+
+# ---- region uplink cabinet ------------------------------------------------------
+
+def uplink(lit):
+    c = canvas()
+    c.rect(15, 0, 16, 4, 'cable')                      # coax lead going up
+    c.rect(16, 0, 16, 4, 'cable_dk')
+    c.rect(14, 3, 17, 4, 'plug')                       # its socket on the roof
+    c.rect(7, 5, 24, 6, 'r_top')                       # roof
+    c.rect(7, 5, 24, 5, 'r_hi')
+    c.clear((7, 5), (24, 5))
+    c.rect(7, 7, 24, 28, 'r_front')                    # cabinet face
+    c.rect(7, 7, 7, 28, 'steel_dk')                    # steel rack rails
+    c.rect(24, 7, 24, 28, 'steel_dk')
+    c.rect(7, 7, 7, 8, 'steel')
+    c.rect(7, 28, 24, 28, 'r_dk')
+    for i in range(5):                                 # five rack units
+        y = 8 + i * 4
+        c.rect(9, y, 22, y + 2, 'case')
+        c.rect(9, y, 22, y, 'case_hi')
+        c.rect(9, y + 2, 22, y + 2, 'case_dk')
+        c.pts('steel', (8, y + 1), (23, y + 1))        # mounting screws
+        if i == 4:                                     # the bottom unit is the power supply
+            for x in (10, 12, 14, 16):
+                c.px(x, y + 1, 'slot')
+            c.px(20, y + 1, 'green' if lit else 'lamp_off')
+            continue
+        for x in (10, 12, 14):                         # sockets
+            c.px(x, y + 1, 'slot')
+        link = ('blue', 'blue', 'blue_dk') if i % 2 == 0 else ('blue', 'blue_dk', 'blue')
+        for n, x in enumerate((17, 19, 21)):
+            c.px(x, y + 1, link[n] if lit else 'lamp_off')
+    c.rect(8, 29, 10, 29, 'shadow')                    # feet
+    c.rect(21, 29, 23, 29, 'shadow')
+    return c.im
+
+
+# ---- satellite data dish ---------------------------------------------------------
+
+def data_dish(lit):
+    c = canvas()
+    for i in range(6):                                 # tripod: two splayed legs and one straight
+        c.rect(13 - i, 23 + i, 14 - i, 23 + i, 'steel_dk')
+        c.rect(17 + i, 23 + i, 18 + i, 23 + i, 'steel_dk')
+        c.px(13 - i, 23 + i, 'steel')
+    c.rect(15, 23, 16, 29, 'steel')
+    c.rect(16, 23, 16, 29, 'steel_dk')
+    c.rect(7, 29, 9, 29, 'shadow')                     # feet
+    c.rect(22, 29, 24, 29, 'shadow')
+    c.rect(14, 30, 17, 30, 'shadow')
+    c.rect(12, 19, 19, 23, 'r_front')                  # control box under the bowl
+    c.rect(12, 19, 19, 19, 'r_hi')
+    c.rect(12, 23, 19, 23, 'r_dk')
+    c.px(14, 21, 'slot')
+    c.rect(17, 21, 17, 22, 'green' if lit else 'lamp_off')
+    for y, x0, x1 in ((11, 5, 26), (12, 5, 26), (13, 6, 25), (14, 7, 24), (15, 9, 22), (16, 11, 20), (17, 13, 18), (18, 14, 17)):
+        c.rect(x0, y, x1, y, 'ap_front')               # the bowl's underside, narrowing to its mount
+        c.px(x0, y, 'ap_dk')
+        c.px(x1, y, 'ap_dk')
+    c.rect(14, 18, 17, 18, 'ap_dk')
+    c.rect(6, 9, 25, 11, 'ap')                         # the open rim, seen a little from above
+    c.rect(8, 8, 23, 8, 'ap_hi')
+    c.rect(5, 10, 26, 10, 'ap_hi')
+    c.pts('ap_hi', (6, 9), (7, 9), (24, 9), (25, 9))
+    c.rect(9, 9, 22, 10, 'ap_front')                   # the hollow of the bowl
+    c.rect(11, 10, 20, 10, 'ap_dk')
+    c.pts('steel_dk', (9, 8), (10, 7), (11, 6), (12, 5), (13, 4),      # struts up to the feed horn
+          (22, 8), (21, 7), (20, 6), (19, 5), (18, 4), (15, 8), (15, 7), (15, 6), (15, 5))
+    c.rect(14, 2, 17, 4, 'case')                       # feed horn
+    c.rect(14, 2, 17, 2, 'case_hi')
+    c.rect(15, 4, 16, 4, 'slot')
+    return c.im
+
+
 def states():
     """[(state, dirs, frames, delay)]; frames is a list of per-direction lists (S, N, E, W)."""
     return [
@@ -325,6 +526,16 @@ def states():
         ('router_off', 4, [router(None)], 0),
         ('router', 4, [router(i) for i in range(4)], 3),
         ('laptop_battery', 1, [[battery()]], 0),
+        ('access_point_off', 1, [[access_point(False)]], 0),
+        ('access_point', 1, [[access_point(True)]], 0),
+        ('card_wireless', 1, [[card_wireless()]], 0),
+        ('modem_off', 1, [[modem(None)]], 0),
+        ('modem', 1, [[modem('idle')]], 0),
+        ('modem_call', 1, [[modem(0)], [modem(1)]], 3),
+        ('uplink_off', 1, [[uplink(False)]], 0),
+        ('uplink', 1, [[uplink(True)]], 0),
+        ('data_dish_off', 1, [[data_dish(False)]], 0),
+        ('data_dish', 1, [[data_dish(True)]], 0),
     ]
 
 

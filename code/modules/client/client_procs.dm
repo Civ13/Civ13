@@ -155,6 +155,7 @@
 
 	//preferences datum - also holds some persistent data for the client (because we may as well keep these datums to a minimum)
 	prefs = preferences_datums[ckey]
+	var/cached_prefs = !!prefs
 	if (prefs)
 		if ((prefs.last_ip != public_address()) || (prefs.last_id != computer_id))
 			log_admin("[ckey] has logged in from [public_address()] with [computer_id]. (previously logged in from [prefs.last_ip] with [prefs.last_id])")
@@ -167,6 +168,12 @@
 
 	// Cached account preferences must save through the current connection.
 	prefs.client = src
+	// In a shard group the file is shared by every region (shared_prefs_path): a
+	// player back from another region brings what they changed or finished there.
+	if (cached_prefs && shared_prefs_path(ckey))
+		prefs.load_preferences()
+	// The other account files (sketches, album, nomad reputation) are read again too.
+	account_files_arrived(ckey)
 
 	//these are gonna be used for banning
 	prefs.last_ip = public_address()

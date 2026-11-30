@@ -34,3 +34,16 @@ Code: `code/modules/1713/furniture_fabric_dye.dm`.
   colour with textile mills.
 - `padding_color` saves with the furniture and clears with the padding; the
   existing `_padding` overlay states are tinted, so no new sprites.
+
+## Custom terracotta floor patterns
+
+Lay a plain terracotta floor from kiln-fired tiles. Bring painting pigments,
+stand on or next to the floor, and choose **Design Floor Tile**. The same
+brush, fill, undo and Design Code tools as canvas painting work on a 16×16
+grid. The base colour leaves the clay showing; finishing spends pigment and
+sets the pattern. It does not change the floor's structure or salvage.
+
+Choose **Copy Floor Design** to reuse a finished pattern. On another plain
+terracotta floor, open the editor and use **Import**. You still need the
+pigments. The artist or an admin can **Strip Floor Design** without removing
+the tile. Pre-made border, corner and inset variants keep their original art.

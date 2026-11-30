@@ -10,7 +10,13 @@
 /proc/persistence_bed_notice_path(owner)
 	if (!istext(owner) || !length(owner) || length(owner) > 64 || !persistence_owner_valid(owner) || IsGuestKey(owner_key_account(owner)))
 		return null
-	return "data/persistence-bed-notices/bed-[owner].pending"
+	// In a shard group the notice waits beside the regions (account_files.dm), so
+	// the owner reads it in whichever region they next join.
+	return account_files_shared() ? "../shared-accounts/bed-notices/bed-[owner].pending" : "data/persistence-bed-notices/bed-[owner].pending"
+
+// The land the bed was in, named in a notice the owner may read elsewhere.
+/proc/persistence_bed_notice_region()
+	return account_files_shared() && istext(shard_group.name) && length(shard_group.name) ? shard_group.name : null
 
 /obj/structure/bed/proc/persistence_bed_notice_recipient(mob/user)
 	var/client/actor = user?.client
@@ -29,11 +35,15 @@
 	var/list/details = list()
 	details["hour_utc"] = hour_utc
 	details["actor_name"] = actor_name
+	var/region = persistence_bed_notice_region()
+	if (region)
+		details["region"] = region
 	if (!text2file(json_encode(details), path))
 		log_world("Could not queue a registered bed destruction notice.")
 
 /proc/persistence_bed_notice_message(record)
 	var/who = "Another player"
+	var/where = "this region"
 	var/when_text = ""
 	// A legacy "1" marker has neither detail. Invalid data still tells the
 	// owner that their bed was lost, without guessing who or when.
@@ -45,11 +55,14 @@
 				var/actor_name = details["actor_name"]
 				if (istext(actor_name) && length(actor_name))
 					who = html_encode(actor_name)
+				var/region = details["region"]
+				if (istext(region) && length(region))
+					where = html_encode(region)
 				if (istext(hour_utc) && length(hour_utc))
 					when_text = " during the hour starting " + html_encode(hour_utc) + " UTC"
 		catch
 			return "Another player destroyed your assigned bed in this region."
-	return who + " destroyed your assigned bed in this region" + when_text + "."
+	return who + " destroyed your assigned bed in " + where + when_text + "."
 
 /proc/persistence_deliver_bed_notice(client/recipient)
 	if (!persistence_bed_return_enabled() || !recipient || !recipient.key || IsGuestKey(recipient.key))
