@@ -364,6 +364,9 @@ var/space_runtime_error = FALSE
 	species = new /datum/species/human
 /mob/living/human/space_probe_crew/adjustOxyLoss(amount)
 	oxyloss += amount
+// The baseline crew: long-duration crew training is checked in tests/antarctic_frontier.
+/mob/living/human/space_probe_crew/long_duration_crew()
+	return FALSE
 
 // The fixture has no clients; the test says whether the world counts as awake.
 /datum/flooding_controller/space_probe_test

@@ -30,11 +30,13 @@
 	desc = "Condenses and filters the water a module's crew breathe and sweat out. It feeds electrolysers in the module first; draw the rest with a container. Cable it."
 	powerneeded = 5
 	var/water = 0
+	var/reclaim_per_second = SPACE_RECYCLE_WATER_PER_SECOND // per occupant
+	var/reclaim_capacity = SPACE_RECYCLER_CAPACITY
 
 /obj/structure/life_support/water_recycler/examine(mob/user)
 	..()
 	pipe_settle()
-	to_chat(user, SPAN_NOTICE("Reclaimed water: [round(water, 0.1)]/[SPACE_RECYCLER_CAPACITY] units."))
+	to_chat(user, SPAN_NOTICE("Reclaimed water: [round(water, 0.1)]/[reclaim_capacity] units."))
 
 /obj/structure/life_support/water_recycler/proc/module_core()
 	var/turf/floor/habitat/F = get_turf(src)
@@ -47,7 +49,7 @@
 		return FALSE
 	var/occupants = C.breathers()
 	if (occupants > 0)
-		water = min(SPACE_RECYCLER_CAPACITY, water + occupants * SPACE_RECYCLE_WATER_PER_SECOND * seconds)
+		water = min(reclaim_capacity, water + occupants * reclaim_per_second * seconds)
 	return feed_electrolysers(C) > 0 || occupants > 0
 
 // Tops up the module's electrolysers from the reclaimed water.
@@ -80,13 +82,14 @@
 	name = "oxygen reclaimer"
 	desc = "Scrubs CO2 from the module's air and cracks half of it back into oxygen. Cable it."
 	powerneeded = 15
+	var/oxygen_fraction = SPACE_RECLAIM_OXYGEN_FRACTION // of the scrubbed CO2
 
 /obj/structure/life_support/oxygen_reclaimer/work(datum/habitat_ledger/L, seconds)
 	var/excess = L.co2 - HABITAT_CO2_TARGET_KPA * L.volume
 	if (excess <= 0 || !has_power())
 		return FALSE
 	var/scrubbed = L.scrub_co2(min(excess, SPACE_RECLAIM_PER_SECOND * seconds))
-	L.add_gas(scrubbed * SPACE_RECLAIM_OXYGEN_FRACTION)
+	L.add_gas(scrubbed * oxygen_fraction)
 	return TRUE
 
 // ---------------------------------------------------------------- propellant
@@ -211,7 +214,7 @@
 /obj/structure/life_support/water_recycler/fluid_supply_holder()
 	pipe_settle()
 	if (!pipe_out)
-		pipe_out = new /datum/reagents(SPACE_RECYCLER_CAPACITY, src)
+		pipe_out = new /datum/reagents(reclaim_capacity, src)
 	if (water > 0)
 		pipe_out.add_reagent("water", water)
 	pipe_offered = water

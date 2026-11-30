@@ -420,6 +420,7 @@ Original node names, all era 9 unless Val chooses a later age (D2):
 | Surface Vehicles | Open and sealed rovers, rover charger | 5 |
 | Off-world Mining | Regolith drill rig, ice melter, printed module kits | 5 |
 | Local Resources | Propellant plant | 6 |
+| Closed-loop Habitats | Sabatier reactor, swing-bed scrubber, closed-loop water processor (after the [Polar Analogue Programme](antarctic-frontier-plan.md)) | 6 |
 
 ## Decisions for Val
 

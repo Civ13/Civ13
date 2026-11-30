@@ -1,8 +1,8 @@
 # Antarctic frontier: meteorite field and polar research station
 
 Status: **built.** Code: `code/modules/1713/antarctic_meteorites.dm`,
-`antarctic_meteorite_working.dm`, `antarctic_polar_station.dm` and
-`antarctic_programme.dm`; probe `tests/antarctic_frontier/probe.dm`. Written 2026-11-29 against master
+`antarctic_meteorite_working.dm`, `antarctic_polar_station.dm`,
+`antarctic_programme.dm` and `code/modules/space/long_stays.dm`; probe `tests/antarctic_frontier/probe.dm`. Written 2026-11-29 against master
 `9ee35a43`. Val asked (2026-11-29) why players would ever go to Antarctica,
 the hardest land to reach, and liked two draws: a meteorite field and a polar
 research station. Val added that a research project done there should unlock
@@ -191,8 +191,27 @@ Power, cost 620. It adds the nuclear thermal engine, piece `N` in the rocket
 planner: 6 t dry, 330 kN, exhaust speed 8.5 (a vacuum engine is 3.9), no
 liftoff thrust, from 2026, costing 40 steel, 10 copper, 20 electronics and 2
 iridium at the rocket works. The works refuse a sheet with one unless the
-builder knows the subject. The other two subjects follow in their own plans;
-each only exists once it has real content.
+builder knows the subject. Closed-loop Habitats and Long-duration Crews are built too
+(`code/modules/space/long_stays.dm`), each era 9 with a tier-7 bench, cost
+600, prerequisite the programme:
+
+- **Closed-loop Habitats** unlocks three life support machines made from
+  electronics, like the Life Support ones, that need less resupply. The
+  Sabatier reactor (30 electronics, 25 power) scrubs CO2 like the oxygen
+  reclaimer but returns 90% of it as oxygen instead of half. The swing-bed
+  scrubber (25 electronics, 10 power) scrubs like the CO2 scrubber, and its
+  sorbent never wears out in orbit, so it takes no cartridges. The
+  closed-loop water processor (25 electronics, 10 power) reclaims 0.04 units
+  of water per occupant per second into a 400-unit tank, twice the plain
+  recycler, and feeds electrolysers and pipes the same way.
+- **Long-duration Crews** has no machines. Someone who knows it and has kept
+  a polar station through a winter (the `winter_over` field work) takes half
+  the dose of a solar flare on open ground, their pressure suit heater
+  battery lasts twice as long, and an unheated suit keeps them 10 C warmer
+  (40 C above the outside instead of 30). On worlds without book research,
+  where field work is not counted, knowing the subject is enough. The plan
+  also named isolation wear, but the game has no isolation wear to lower, so
+  none was added; a new hardship would need its own decision.
 
 ## Phased PRs
 
