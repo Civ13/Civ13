@@ -198,7 +198,7 @@ The first bonus slot costs 300 silver-equivalent, the second costs 600, the thir
 | Bronze Working | 1 | 142 | 0 | **Prototype** (cast axehead mold) | Basic Toolmaking |
 | Iron Smithing | 2 | 195 | 1 | **Prototype** (ingot mold) | Bronze Working |
 | Steelmaking | 4 | 200 | 3 | Analysis | Iron Smithing |
-| Alloys | 6 | 270 | 5 | Analysis | Steelmaking |
+| Alloys | 5 | 270 | 4 | Analysis | Steelmaking |
 
 #### Construction
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
@@ -256,7 +256,7 @@ The first bonus slot costs 300 silver-equivalent, the second costs 600, the thir
 #### Power
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
 |---|---|---|---|---|---|
-| Watermills | 3 | 165 | 2 | Analysis | Resource Processing |
+| Watermills | 2 | 165 | 1 | Analysis | Resource Processing |
 | Steam Power | 4 | 300 | 3 | **Prototype** (machined handle) | Watermills, Iron Smithing |
 | Electricity | 5 | 352 | 4 | **Prototype** (cable coil) | Steam Power, Galvanic Cells |
 | Combustion Engine | 5 | 235 | 4 | Analysis | Steam Power, Steelmaking |
@@ -275,14 +275,14 @@ Electricity unlocks the powered soil sifter and river concentrator. Hydraulic Fr
 | Automobiles | 5 | 235 | 4 | Analysis | Wagons & Ships, Combustion Engine |
 | Lighter-than-Air Flight | 5 | 235 | 4 | Analysis | Wagons & Ships, Utilities |
 | Powered Flight | 6 | 270 | 5 | **Prototype** (small fuel tank) | Combustion Engine |
-| Submarines | 6 | 270 | 5 | Analysis | Wagons & Ships, Combustion Engine, Electricity |
+| Submarines | 5 | 270 | 4 | Analysis | Wagons & Ships, Combustion Engine, Electricity |
 | Aviation & Rocketry | 7 | 305 | 6 | Analysis | Powered Flight, Alloys |
 | Naval Aviation | 7 | 305 | 6 | Analysis | Powered Flight, Wagons & Ships |
 
 #### Infrastructure
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
 |---|---|---|---|---|---|
-| Paved Infrastructure | 3 | 165 | 2 | Analysis | Stone Masonry |
+| Paved Infrastructure | 1 | 165 | 0 | Analysis | Stone Masonry |
 | Utilities | 5 | 235 | 4 | Analysis | Electricity |
 | Municipal Waterworks | 6 | 270 | 5 | Analysis | Germ Theory, Steam Power |
 
@@ -350,7 +350,7 @@ Its own standalone tab, reachable once Basic Agriculture (in the Main tree) is r
 |---|---|---|---|---|---|
 | Law & Order | 1 | 95 | 0 | Analysis | - |
 | Field Defenses | 0 | 60 | 0 | Analysis | - |
-| Fortifications | 3 | 165 | 2 | Analysis | Field Defenses, Stone Masonry |
+| Fortifications | 2 | 165 | 1 | Analysis | Field Defenses, Stone Masonry |
 
 #### Firearms
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
@@ -367,7 +367,7 @@ Its own standalone tab, reachable once Basic Agriculture (in the Main tree) is r
 #### Artillery
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
 |---|---|---|---|---|---|
-| Siege Engines | 2 | 130 | 1 | Analysis | Primitive Construction |
+| Siege Engines | 1 | 130 | 0 | Analysis | Primitive Construction |
 | Cannon | 3 | 165 | 2 | Analysis | Gunpowder |
 | Field Artillery | 4 | 200 | 3 | Analysis | Cannon, Steelmaking |
 | Mechanized Warfare | 6 | 405 | 5 | **Prototype** (tank shell casing) | Field Artillery, Combustion Engine, Steelmaking |
@@ -396,14 +396,14 @@ Its own standalone tab, reachable once Basic Agriculture (in the Main tree) is r
 |---|---|---|---|---|---|
 | Field Surgery | 1 | 95 | 0 | Analysis | Herbalism |
 | Surgical Theory | 3 | 165 | 2 | Analysis | Field Surgery, Papermaking |
-| Anesthetic Surgery | 5 | 235 | 4 | Analysis | Surgical Theory, Apothecary |
+| Anesthetic Surgery | 4 | 235 | 3 | Analysis | Surgical Theory, Apothecary |
 
 #### Sanitation
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
 |---|---|---|---|---|---|
 | Hygiene | 1 | 95 | 0 | Analysis | - |
 | Sanitation | 3 | 165 | 2 | Analysis | Hygiene |
-| Germ Theory | 5 | 235 | 4 | Analysis | Sanitation |
+| Germ Theory | 4 | 235 | 3 | Analysis | Sanitation |
 | Public Health | 7 | 305 | 6 | Analysis | Germ Theory |
 
 ---

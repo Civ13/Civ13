@@ -13,11 +13,11 @@ Two light planes on a runway, nose to the east.
 | Aircraft hangar | 40 steel | Powered Flight | Industrial 126 |
 | Runway (one tile) | 1 stone | Powered Flight | Industrial 126 |
 | Light plane | 40 wood, 10 steel, 6 glass, 8 cloth, 8 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
-| Cabin plane | 48 aluminium, 16 steel, 8 glass, 8 cloth, 8 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Cabin plane | 48 aluminium, 16 steel, 8 glass, 8 cloth, 8 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
 | Trainer | 28 wood, 8 steel, 4 glass, 6 cloth, 6 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
-| Cargo plane | 44 aluminium, 16 steel, 6 glass, 2 cloth, 8 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
-| Twin-engine plane | 64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
-| Airliner | 90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Cargo plane | 44 aluminium, 16 steel, 6 glass, 2 cloth, 8 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
+| Twin-engine plane | 64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
+| Airliner | 90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
 | Jet fighter | 70 aluminium, 40 steel, 6 glass, 2 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |

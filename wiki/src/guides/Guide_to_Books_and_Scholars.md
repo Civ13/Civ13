@@ -153,8 +153,8 @@ Most late subjects list one or two pieces of **field work** in their details. Do
 | --- | --- |
 | Firing firearms | Cartridge Firearms, Self-Loading Firearms, Automatic Weapons, Mechanized Warfare, Missiles, Modern Armor, Infantry Support Weapons, Guided Missiles |
 | Flying an aircraft as its pilot | Aviation & Rocketry, Naval Aviation, Missiles, Rocketry, Crewed Flight, Pressure Suits, Drones |
-| Completing surgery steps | Anesthetic Surgery, Modern Medicine, Emergency Medicine |
-| Diagnosing sick patients with a doctor's handbook | Pharmacology, Germ Theory, Public Health, Emergency Medicine |
+| Completing surgery steps | Modern Medicine, Emergency Medicine |
+| Diagnosing sick patients with a doctor's handbook | Pharmacology, Public Health, Emergency Medicine |
 | Running syntheses at a reaction bench | Pharmacology, Synthetic Fabrics, Modern Medicine, Life Support, Local Resources, Combustion Engine |
 | Smelting ore or metal | Combustion Engine, Alloys |
 | Striking ore veins while mining | Alloys |
