@@ -298,7 +298,8 @@ var/global/hull_ledger_timer_off = FALSE
 /datum/hull_ledger/proc/wear_seams(seconds)
 	if (!has_seams() || seams >= 1)
 		return
-	seams = min(1, seams + seconds / HULL_SEAM_LIFE)
+	// A dry deck works them loose faster (hull_duties.dm).
+	seams = min(1, seams + seconds / HULL_SEAM_LIFE * deck_seam_factor())
 	var/now = seams >= HULL_SEAMS_OPEN ? 2 : (seams >= HULL_SEAMS_WORKING ? 1 : 0)
 	if (now > seams_told && craft)
 		if (now == 2)
@@ -388,6 +389,8 @@ var/global/hull_ledger_timer_off = FALSE
 		flood_holes(holes * HULL_HOLE_PER_MINUTE * seconds / 60)
 	// What the wind does to her sails (hull_rigging.dm).
 	step_rigging(seconds)
+	// Sun and rain on her deck (hull_duties.dm).
+	step_deck(seconds)
 	// Open gun ports on a deck awash ship water (hull_ports.dm).
 	step_ports(seconds)
 	// What her load lets over the side (hull_load.dm).
@@ -459,6 +462,8 @@ var/global/hull_ledger_timer_off = FALSE
 	if (bays)
 		.["bays"] = bays
 		.["bay_order_heading"] = bay_order_heading
+	if (deck_dry > 0)
+		.["deck_dry"] = round(deck_dry, 0.001)
 	if (dived)
 		.["dived"] = 1
 	if (air_bank != HULL_AIR_BANK_MAX)
@@ -495,6 +500,7 @@ var/global/hull_ledger_timer_off = FALSE
 	old_anchor = (isnull(state["old_anchor"]) || state["old_anchor"]) ? TRUE : FALSE
 	if (isnum(state["seams"]))
 		seams = clamp(state["seams"], 0, 1)
+	deck_dry = isnum(state["deck_dry"]) ? clamp(state["deck_dry"], 0, 1) : 0
 	seams_told = seams >= HULL_SEAMS_OPEN ? 2 : (seams >= HULL_SEAMS_WORKING ? 1 : 0)
 	depth_told = depth()
 	if (state["bay_order_heading"] in cardinal)
@@ -806,6 +812,7 @@ var/global/hull_ledger_timer_off = FALSE
 	if (!QDELETED(L))
 		L.bailers -= H
 		if (.)
+			hull_duty_done(H)
 			to_chat(H, SPAN_NOTICE("You bail [round(., 0.1)] bucketful\s over the side. Her bilge is [hull_depth_name(L.depth())]."))
 
 // An empty bucket used on a plank of a hull with water in her bails. A full
@@ -817,6 +824,10 @@ var/global/hull_ledger_timer_off = FALSE
 		var/datum/craft/C = plank ? craft_at(plank) : null
 		if (C && C.ledger && C.ledger.water_at(plank) >= 1 && !(B.reagents && B.reagents.total_volume > 0) && C.body.contains(get_turf(user)))
 			hull_bail(user, B, src)
+			return TRUE
+		// A bucket of water swabs a dry deck (hull_duties.dm).
+		if (C && C.ledger && C.ledger.deck_dries() && C.ledger.deck_dry >= 0.05 && B.reagents && B.reagents.has_reagent("water", 1) && C.body.contains(get_turf(user)))
+			hull_swab(user, B, src)
 			return TRUE
 	return ..()
 

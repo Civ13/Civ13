@@ -18,6 +18,9 @@
 
 /obj/item/weapon/mop/afterattack(atom/A, mob/user, proximity)
 	if (!proximity) return
+	// A dry deck afloat is swabbed (naval/hull_duties.dm).
+	if (hull_mop_swab(src, A, user))
+		return
 	if (istype(A, /turf) || istype(A, /obj/effect/decal/cleanable) || istype(A, /obj/effect/overlay) || istype(A, /obj/covers))
 		if (reagents.total_volume < 1)
 			to_chat(user, "<span class='notice'>Your mop is dry!</span>")

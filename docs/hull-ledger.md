@@ -328,3 +328,23 @@ when this was added, builds as before: dry, sound and under full sail.
 ## Tests
 
     python3 tests/ecology_spawning/run_linux.py . tests/naval_carrier/bilge_probe.dm 300
+
+## The ship's work
+
+Code: `code/modules/naval/hull_duties.dm` (life-at-sea phase 1). Small craft are
+left out.
+
+- **Deck care.** `deck_dry` (0 wet, 1 parched, saved in the ledger) rises over
+  an hour while she is awake and falls to 0 in rain or with her deck awash. Seam
+  wear is multiplied by `deck_seam_factor()`, 1 to 2. A mop or bucket holding 5
+  units of water used on a deck plank swabs 12 tiles' worth (5 s).
+- **Rigging chafe.** A mast's `chafe` (0 to 1, saved on the mast and in sea
+  crossing records) rises over two hours of sail set under way, twice as fast
+  in wind 3+. From 0.6 the sail pushes 85%, at 1 (parted) 50%. A length of rope
+  used on the mast splices it (6 s).
+- **The ship's work** at the tiller lists her jobs worst first: holes, bilge,
+  torn sails, chafed rigging, seams, a dry deck, a weedy bottom.
+- Finishing a job (bailing, caulking, mending, splicing, swabbing) lifts mood
+  by 2, at most once in 30 minutes (`hull_duty_done()`).
+
+Probe: `duties_checks()` in `tests/naval_carrier/bilge_probe.dm`.
