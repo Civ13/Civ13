@@ -310,11 +310,34 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/composited = getFlatIcon(source)
 	stone_casting_ci_expect(composited.GetPixel(2, 2) == "#ff00ff" && composited.GetPixel(3, 2) == "#000000", "flat icon applies the appearance color after overlay composition")
 
+/proc/stone_casting_ci_flat_blend()
+	var/icon/base = getFlatIcon(null)
+	base.DrawBox("#0000ff", 2, 2, 3, 2)
+	var/icon/marker = getFlatIcon(null)
+	marker.DrawBox("#ff0000", 2, 2, 2, 2)
+	var/image/source = new(base, icon_state = "")
+	var/image/child = new(marker, icon_state = "")
+	child.blend_mode = BLEND_ADD
+	source.overlays += child
+	var/icon/additive = getFlatIcon(source)
+	stone_casting_ci_expect(additive.GetPixel(2, 2) == "#ff00ff" && additive.GetPixel(3, 2) == "#0000ff", "flat icon blends a child overlay additively")
+
+	source.blend_mode = BLEND_MULTIPLY
+	var/icon/parent_blend = getFlatIcon(source, defblend = BLEND_SUBTRACT)
+	stone_casting_ci_expect(parent_blend.GetPixel(2, 2) == "#ff00ff" && parent_blend.GetPixel(3, 2) == "#0000ff", "flat icon keeps the child's additive blend with a parent mode and caller default")
+
+	source.overlays.Cut()
+	child.blend_mode = BLEND_DEFAULT
+	source.overlays += child
+	var/icon/default_blend = getFlatIcon(source, defblend = BLEND_ADD)
+	stone_casting_ci_expect(default_blend.GetPixel(2, 2) == "#ff0000" && default_blend.GetPixel(3, 2) == "#0000ff", "flat icon uses ordinary overlay for a default child despite the parent mode and caller default")
+
 /proc/run_stone_casting_checks()
 	stone_casting_ci_flat_canvas()
 	stone_casting_ci_flat_layers()
 	stone_casting_ci_flat_base_properties()
 	stone_casting_ci_flat_color()
+	stone_casting_ci_flat_blend()
 	stone_casting_ci_body()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
 	var/report = "Focused actual ore/pour/anvil path and engine sprite checks.\n"
