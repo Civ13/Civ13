@@ -145,6 +145,57 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
       ['Live after reload', 'Only new speech after editing']);
     await finish(page);
 
+    const session = 'a'.repeat(32);
+    const other = 'b'.repeat(32);
+    const cue = (id, beat, duration = 20) => page.evaluate(
+      ([key, step, time]) => window.receiveShanty(key, String(step), String(time)), [id, beat, duration]);
+    const shantyOption = page.locator('#chat-shanty-on');
+    await page.evaluate(() => { window.calls.length = 0; });
+    assert.ok(!(await shantyOption.isChecked()));
+    await cue(session, 1);
+    assert.match(await page.locator('#messages').textContent(), /Shanty lead: Hands to the capstan!/);
+    assert.deepEqual(await speakLog(page), [], 'ordinary TTS does not opt in to shanties');
+    await page.locator('#chat-tts-on').uncheck();
+    await shantyOption.check();
+    await cue(session, 2);
+    assert.deepEqual(await speakLog(page), [['Heave, my hearties, heave!', 'Local voice']]);
+    assert.deepEqual(await page.evaluate(() => [window.active.pitch, window.active.rate]), [1.05, 1.1]);
+    await cue(session, 2);
+    await cue(other, 0, 0);
+    const beforeStop = await page.evaluate(() => window.cancels);
+    await cue(session, 0, 0);
+    assert.equal(await page.evaluate(() => window.cancels), beforeStop + 1, 'only a matching stop cancels');
+    await finish(page);
+    await cue(session, 3, 1); // Re-entering hearing range in the same work session.
+    assert.equal(await page.evaluate(() => window.active.pitch), 0.85);
+    await page.waitForFunction(count => window.cancels === count, beforeStop + 2);
+    await cue(session, 'arbitrary text');
+    await cue('bad-session', 4);
+    await cue(session, 4, 21);
+    await page.evaluate(() => window.selectChatTab(2));
+    await cue(session, 4);
+    await page.evaluate(() => window.selectChatTab(0));
+    await page.evaluate(() => { window.voices = window.voices.filter(v => v.localService !== true); });
+    await cue(session, 5);
+    assert.equal((await speakLog(page)).length, 2, 'no off-tab, invalid or network-voice shanties');
+    await page.evaluate(() => window.voices.push({ name: 'Local voice', localService: true, lang: 'en-US' }));
+    await cue(session, 6);
+    await shantyOption.uncheck();
+    assert.equal(await page.evaluate(() => window.cancels), beforeStop + 3, 'mute stops a live shanty');
+    await shantyOption.check();
+    await page.locator('#chat-tts-on').check();
+    await send(page, tts('Ordinary speech has priority'));
+    await cue(other, 1);
+    await cue(other, 0, 0);
+    await finish(page);
+    assert.deepEqual((await speakLog(page)).slice(-2).map(line => line[0]),
+      ['Up she comes, heave!', 'Ordinary speech has priority'], 'no late cue or stop can interrupt regular speech');
+    await page.reload();
+    await page.evaluate(() => window.setChatIdentity('fixturelistener'));
+    await openSettings(page);
+    assert.ok(await shantyOption.isChecked(), 'shanty opt-in is saved separately');
+    assert.deepEqual(await speakLog(page), [], 'shanty captions in history are not replayed');
+
     const legacy = await context.newPage();
     await legacy.addInitScript(() => {
       Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: undefined, configurable: true });
@@ -152,6 +203,7 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     await legacy.goto(pathToFileURL(file).href);
     assert.ok(await legacy.locator('#chat-tts-on').isDisabled());
     assert.ok(await legacy.locator('#chat-tts-preview').isDisabled());
+    assert.ok(await legacy.locator('#chat-shanty-on').isDisabled());
     assert.match(await status(legacy), /does not support/);
     await send(legacy, tts('Still readable'));
     assert.match(await legacy.locator('#messages').textContent(), /Still readable/);

@@ -219,6 +219,8 @@
 	if (best >= VESSEL_SPEED_HALF)
 		options += "Half ahead"
 	options += list("Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", craft.anchored ? "Weigh anchor" : "Drop anchor", craft.running_dark ? "Show her lights" : "Run dark", craft.grapple ? (craft.grapple.thrower == craft ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Refit the hull", "Strike the hull", "Cancel")
+	if (craft.anchored && craft.ledger?.weigh_time() > 0)
+		options += "Weigh anchor with a shanty"
 	var/choice = WWinput(H, status_text(), name, "Cancel", options)
 	if (!choice || choice == "Cancel" || !craft || get_dist(H, src) > 1)
 		return
@@ -301,10 +303,11 @@
 		if ("Half ahead") craft.set_speed(VESSEL_SPEED_HALF)
 		if ("Slow ahead") craft.set_speed(VESSEL_SPEED_SLOW)
 		if ("All stop") craft.set_speed(VESSEL_SPEED_STOP)
-		if ("Weigh anchor")
+		if ("Weigh anchor", "Weigh anchor with a shanty")
 			// Her crew heave her anchors up (hull_capstan.dm).
-			if (!weigh_anchor(H) || !craft)
+			if (!weigh_anchor(H, choice == "Weigh anchor with a shanty") || !craft)
 				return
+			choice = "Weigh anchor"
 		if ("Drop anchor") craft.set_anchor(TRUE)
 		if ("Head north", "Head east", "Head south", "Head west")
 			var/heading = text2dir(copytext(choice, 6))

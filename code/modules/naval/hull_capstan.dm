@@ -18,6 +18,8 @@
 #define HULL_WEIGH_PER_TILE 2
 #define HULL_ABACK_PUSH 0.5
 #define HULL_TRIM_TIME 20
+#define SHANTY_BEAT (2 SECONDS)
+#define SHANTY_VERSE_BEATS 6
 
 /obj/structure/hull_capstan
 	name = "capstan"
@@ -38,6 +40,94 @@
 		to_chat(user, SPAN_NOTICE("Aboard the [L.craft.name]. Weighing her anchors by hand takes [round(L.weigh_time() / 10)] seconds; each hand beside a capstan shares it."))
 	else
 		to_chat(user, SPAN_NOTICE("It turns nothing here. A capstan has to be built on the deck of a commissioned hull."))
+
+/obj/structure/hull_capstan/attack_hand(mob/living/human/H)
+	if (!istype(H))
+		return ..()
+	var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
+	if (!L || !L.anchor_shanty)
+		return ..()
+	L.anchor_shanty.toggle_hand(H, src)
+
+/datum/hull_ledger
+	var/tmp/datum/anchor_shanty/anchor_shanty
+
+// Session-only and cosmetic. The browser owns the verse, audio and mute setting.
+/datum/anchor_shanty
+	var/datum/hull_ledger/ledger
+	var/obj/structure/hull_tiller/helm
+	var/mob/living/human/leader
+	var/session
+	var/deadline
+	var/beat = 0
+	var/timer
+	var/list/hands = list()
+	var/list/listeners = list()
+
+/datum/anchor_shanty/New(datum/hull_ledger/L, obj/structure/hull_tiller/T, mob/living/human/H, duration)
+	..()
+	ledger = L
+	helm = T
+	leader = H
+	session = md5("[world.realtime]|[world.time]|\ref[src]|[rand(1, 1000000000)]")
+	deadline = world.time + duration
+
+/datum/anchor_shanty/Destroy()
+	if (timer)
+		deltimer(timer)
+	for (var/client/C in listeners)
+		C.chat?.send_shanty_cue(session, 0, 0)
+	if (ledger && ledger.anchor_shanty == src)
+		ledger.anchor_shanty = null
+	listeners = null
+	hands = null
+	ledger = null
+	helm = null
+	leader = null
+	return ..()
+
+/datum/anchor_shanty/proc/fit_aboard(mob/living/human/H)
+	return !QDELETED(H) && !H.stat && !H.lying && !H.restrained() && ledger.deck_holds(get_turf(H))
+
+/datum/anchor_shanty/proc/working()
+	return !QDELETED(helm) && !QDELETED(ledger) && helm.craft == ledger.craft && ledger.craft?.anchored && !helm.voyage && !helm.crossing_hold_current() && fit_aboard(leader) && leader.z == helm.z && get_dist(leader, helm) <= 1 && world.time < deadline
+
+/datum/anchor_shanty/proc/at_capstan(mob/living/human/H, obj/structure/hull_capstan/C)
+	return !QDELETED(C) && fit_aboard(H) && H.z == C.z && get_dist(H, C) <= 1 && hull_ledger_at(get_turf(C)) == ledger
+
+/datum/anchor_shanty/proc/toggle_hand(mob/living/human/H, obj/structure/hull_capstan/C)
+	if (!working() || H == leader || !at_capstan(H, C))
+		return
+	if (H in hands)
+		hands -= H
+		to_chat(H, SPAN_NOTICE("You leave the shanty chorus."))
+	else
+		hands[H] = C
+		to_chat(H, SPAN_NOTICE("You join the shanty chorus."))
+
+/datum/anchor_shanty/proc/next_beat()
+	timer = null
+	if (!working() || beat >= SHANTY_VERSE_BEATS)
+		qdel(src)
+		return
+	beat++
+	var/duration = min(SHANTY_BEAT, deadline - world.time)
+	var/list/nearby = list()
+	for (var/mob/living/M in hearers(5, helm))
+		if (M.client && !M.stat && ledger.deck_holds(get_turf(M)))
+			nearby |= M.client
+	for (var/client/C in listeners - nearby)
+		C.chat?.send_shanty_cue(session, 0, 0)
+	listeners = nearby
+	var/chorus = FALSE
+	for (var/mob/living/human/H in hands)
+		if (at_capstan(H, hands[H]) && H.client && (H.client in nearby))
+			chorus = TRUE
+	// Calls are odd. Leave space for the response until someone joins.
+	if (beat % 2 || chorus)
+		for (var/client/C in listeners)
+			C.chat?.send_shanty_cue(session, beat, duration)
+	timer = addtimer(CALLBACK(src, PROC_REF(next_beat)), duration, TIMER_STOPPABLE)
 
 // ---- Weighing anchor ----
 
@@ -63,7 +153,7 @@
 			. += M
 
 // H at the tiller orders her anchor weighed. TRUE once it is up.
-/obj/structure/hull_tiller/proc/weigh_anchor(mob/living/human/H)
+/obj/structure/hull_tiller/proc/weigh_anchor(mob/living/human/H, with_shanty = FALSE)
 	var/datum/hull_ledger/L = craft ? craft.ledger : null
 	var/time = L ? L.weigh_time() : 0
 	if (time <= 0)
@@ -75,9 +165,22 @@
 		craft.crew_message(SPAN_NOTICE("[H] at the tiller: all hands to the capstan! [english_list(hands)] heave[hands.len == 1 ? "s" : ""] her anchor up."))
 	else
 		H.visible_message(SPAN_NOTICE("[H] starts hauling in the [craft.name]'s anchor cable."), SPAN_NOTICE("You start weighing her anchor alone. A capstan with hands beside it would make quicker work of it."))
-	if (!hull_wait(H, time, src) || !craft || !craft.anchored || get_dist(H, src) > 1)
+	var/datum/anchor_shanty/verse
+	if (with_shanty && L && !L.anchor_shanty)
+		verse = new(L, src, H, time)
+		L.anchor_shanty = verse
+		to_chat(H, SPAN_NOTICE("You call a shanty. Hands can click a nearby capstan to join the chorus."))
+		for (var/mob/living/human/M in hands)
+			to_chat(M, SPAN_NOTICE("Click the capstan to join the anchor shanty."))
+		verse.next_beat()
+	var/done = hull_wait(H, time, src)
+	if (verse && !QDELETED(verse))
+		qdel(verse)
+	if (!done || !craft || !craft.anchored || get_dist(H, src) > 1)
 		to_chat(H, SPAN_WARNING("Her anchor is still down."))
 		return FALSE
+	if (L && L.anchor_shanty)
+		qdel(L.anchor_shanty)
 	craft.set_anchor(FALSE)
 	hull_duty_done(H)
 	for (var/mob/living/human/M in hands)
@@ -140,3 +243,6 @@
 #undef HULL_WEIGH_PER_TILE
 #undef HULL_ABACK_PUSH
 #undef HULL_TRIM_TIME
+
+#undef SHANTY_BEAT
+#undef SHANTY_VERSE_BEATS

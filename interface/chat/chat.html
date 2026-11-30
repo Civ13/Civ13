@@ -833,6 +833,7 @@
             <label><input id="chat-tts-on" type="checkbox"> Read incoming IC speech aloud on this device</label>
             <p class="hint" id="chat-tts-status" role="status"></p>
             <button id="chat-tts-preview" type="button">Preview local voice</button>
+            <label><input id="chat-shanty-on" type="checkbox"> Play sea shanties on this device</label>
         </div>
         <button id="chat-settings-close" type="button">Done</button>
     </div>
@@ -2148,6 +2149,7 @@
         // Speech is opt-in, per device, and uses only voices explicitly
         // advertised by the browser as local. No default or network fallback.
         const TTS_KEY = 'civ13-chat-local-speech-v1';
+        const SHANTY_KEY = 'civ13-chat-shanty-v1';
         const TTS_QUEUE_LIMIT = 3;
         const TTS_TEXT_LIMIT = 300;
         const TTS_EXPIRY_MS = 10000;
@@ -2160,6 +2162,20 @@
         let activeLocalSpeech = null;
         let localSpeechTimer = null;
         let localSpeechEnabled = false;
+        let shantiesEnabled = false;
+        let activeShanty = null;
+        let lastShantySession = '';
+        let lastShantyBeat = 0;
+
+        // Original fixed verse. Never synthesize arbitrary text from a ship cue.
+        const ANCHOR_SHANTY = [
+            'Hands to the capstan!',
+            'Heave, my hearties, heave!',
+            'Bring her cable home!',
+            'Heave, my hearties, heave!',
+            'Lift her from the deep!',
+            'Up she comes, heave!',
+        ];
 
         function localSpeechVoice() {
             if (!localSpeech) return null;
@@ -2193,31 +2209,48 @@
 
         function cancelLocalSpeech() {
             localSpeechQueue.length = 0;
+            cancelSpeechUtterance();
+        }
+
+        function cancelSpeechUtterance() {
             if (!activeLocalSpeech) return;
             activeLocalSpeech = null;
+            activeShanty = null;
             clearTimeout(localSpeechTimer);
             try { localSpeech.cancel(); } catch (e) { /* keep chat usable */ }
         }
 
-        function speakLocally(text, voice, onDone) {
+        function speakLocally(text, voice, onDone, shanty) {
             try {
                 const utterance = new window.SpeechSynthesisUtterance(text);
                 utterance.voice = voice;
                 utterance.lang = voice.lang;
+                if (shanty) {
+                    utterance.pitch = shanty.chorus ? 1.05 : 0.85;
+                    utterance.rate = 1.1;
+                }
                 activeLocalSpeech = utterance;
+                activeShanty = shanty ? shanty.session : null;
                 function finish(ok) {
                     if (activeLocalSpeech !== utterance) return;
                     clearTimeout(localSpeechTimer);
                     activeLocalSpeech = null;
+                    activeShanty = null;
                     if (onDone) onDone(ok);
                     nextLocalSpeech();
                 }
                 utterance.onend = function () { finish(true); };
                 utterance.onerror = function () { finish(false); };
                 localSpeechTimer = setTimeout(function () {
-                    cancelLocalSpeech();
-                    if (onDone) onDone(false);
-                }, TTS_DEADLINE_MS);
+                    if (activeLocalSpeech !== utterance) return;
+                    if (shanty) {
+                        cancelSpeechUtterance();
+                        nextLocalSpeech();
+                    } else {
+                        cancelLocalSpeech();
+                        if (onDone) onDone(false);
+                    }
+                }, shanty ? shanty.duration : TTS_DEADLINE_MS);
                 localSpeech.speak(utterance);
             } catch (e) {
                 cancelLocalSpeech();
@@ -2249,14 +2282,60 @@
             nextLocalSpeech();
         }
 
+        function receiveShanty(session, beat, duration) {
+            if (!/^[0-9a-f]{32}$/.test(session) || !/^[0-6]$/.test(beat)
+                || !/^(?:0|[1-9]|1[0-9]|20)$/.test(duration)) return;
+            beat = Number(beat);
+            duration = Number(duration);
+            if (beat === 0) {
+                if (duration !== 0) return;
+                if (activeShanty === session) {
+                    cancelSpeechUtterance();
+                    nextLocalSpeech();
+                }
+                return;
+            }
+            if (!duration || !ANCHOR_SHANTY[beat - 1]
+                || (lastShantySession === session && beat <= lastShantyBeat)) return;
+            lastShantySession = session;
+            lastShantyBeat = beat;
+            const chorus = beat % 2 === 0;
+            const line = ANCHOR_SHANTY[beat - 1];
+            // The markup and all its text come from this fixed local catalog.
+            displayMessage('<span class="chattype-ic"><i>' + (chorus ? 'Crew' : 'Shanty lead')
+                + ': ' + line + '</i></span>', false);
+            if (!shantiesEnabled || !voiceActivated() || !tabShows(activeTab, 'ic')) return;
+            // Do not queue late beats or interrupt ordinary speech. Different
+            // installed voices and delivery latency can affect the cadence.
+            if (activeShanty) cancelSpeechUtterance();
+            if (activeLocalSpeech) return;
+            const voice = localSpeechVoice();
+            if (voice) speakLocally(line, voice, null, { session, chorus, duration: duration * 100 });
+        }
+
         function setupLocalSpeech() {
             const option = document.getElementById('chat-tts-on');
+            const shantyOption = document.getElementById('chat-shanty-on');
             try { localSpeechEnabled = window.localStorage.getItem(TTS_KEY) === '1'; } catch (e) { /* off */ }
             option.checked = localSpeechEnabled;
             option.disabled = !localSpeech;
+            try { shantiesEnabled = window.localStorage.getItem(SHANTY_KEY) === '1'; } catch (e) { /* off */ }
+            shantyOption.checked = shantiesEnabled;
+            shantyOption.disabled = !localSpeech;
+            shantyOption.addEventListener('change', function () {
+                shantiesEnabled = shantyOption.checked;
+                if (!shantiesEnabled && activeShanty) {
+                    cancelSpeechUtterance();
+                    nextLocalSpeech();
+                }
+                try { window.localStorage.setItem(SHANTY_KEY, shantiesEnabled ? '1' : '0'); } catch (e) { /* session only */ }
+            });
             option.addEventListener('change', function () {
                 localSpeechEnabled = option.checked;
-                if (!localSpeechEnabled) cancelLocalSpeech();
+                if (!localSpeechEnabled) {
+                    localSpeechQueue.length = 0;
+                    if (!activeShanty) cancelSpeechUtterance();
+                }
                 try { window.localStorage.setItem(TTS_KEY, localSpeechEnabled ? '1' : '0'); } catch (e) { /* this session only */ }
                 updateLocalSpeechStatus();
             });
@@ -2386,6 +2465,7 @@
 
         // Expose to global scope for BYOND
         window.receiveMessage = receiveMessage;
+        window.receiveShanty = receiveShanty;
         window.receiveExamine = receiveExamine;
         window.clearChat = clearChat;
         window.setChatIdentity = setChatIdentity;

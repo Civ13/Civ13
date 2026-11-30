@@ -113,6 +113,11 @@
 	client << output(payload, "browser_chat:receiveExamine")
 	return TRUE
 
+// Live ship-work cue only: never put it in the chat backlog.
+/datum/chat/proc/send_shanty_cue(session, beat, duration)
+	if (client && is_ready)
+		client << output(list2params(list(session, beat, duration)), "browser_chat:receiveShanty")
+
 //this skips sanitisation so make sure you use it on safe html ONLY
 //DO NOT use this for player inputs!
 /datum/chat/proc/send_message_html(message)
