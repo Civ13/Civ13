@@ -209,10 +209,16 @@ var/global/list/skill_mastery_milestones = list(
 
 /proc/clean_skill_mastery(value)
 	var/list/result = list()
-	if (islist(value))
-		for (var/key in value)
-			if (istext(key) && findtext(key, "mastery:") == 1 && length(key) <= 60 && result.len < 40)
-				result |= key
+	if (!islist(value) || !length(value))
+		return result
+	var/list/allowed = list(skill_mastery_key("military", "school"))
+	for (var/statname in skill_mastery_disciplines)
+		var/discipline = skill_mastery_disciplines[statname]
+		for (var/list/M in skill_mastery_milestones)
+			allowed |= skill_mastery_key(discipline, M[1])
+	for (var/key in value)
+		if (istext(key) && (key in allowed) && isnull(value[key]))
+			result |= key
 	return result
 
 /proc/skill_mastery_key(discipline, value)
