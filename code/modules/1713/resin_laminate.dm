@@ -75,13 +75,13 @@
 // Built per call: proc-static and global lists add to the world's global
 // initialiser, which is at the compiler's size limit.
 /proc/bakelizer_settings()
-	return list("plastic" = "plastic sheets", "polymer_pellets" = "thermoplastic pellets", "phenolic_resin" = "phenolic resin", "nylon_thread" = "nylon thread", "epoxy" = "epoxy", "photopolymer" = "photopolymer resin")
+	return list("plastic" = "plastic sheets", "polymer_pellets" = "thermoplastic pellets", "phenolic_resin" = "phenolic resin", "nylon_thread" = "nylon thread", "epoxy" = "epoxy", "photopolymer" = "photopolymer resin", "synthetic_rubber" = "synthetic rubber")
 
 // The earliest ordinal age (research_faction.dm) a setting can be chosen in.
 /proc/bakelizer_setting_age(id)
 	switch (id)
-		if ("nylon_thread", "polymer_pellets")
-			return 6 // WW2
+		if ("nylon_thread", "polymer_pellets", "synthetic_rubber")
+			return 6 // WW2 (synthetic_rubber.dm)
 		if ("epoxy")
 			return 7 // Cold War (fiberglass.dm)
 		if ("photopolymer")
@@ -90,7 +90,7 @@
 
 // Settings that make solid goods, drawn out with the Remove verb, not poured.
 /proc/bakelizer_solid_setting(id)
-	return id == "plastic" || id == "polymer_pellets" || id == "nylon_thread" || id == "photopolymer"
+	return id == "plastic" || id == "polymer_pellets" || id == "nylon_thread" || id == "photopolymer" || id == "synthetic_rubber"
 
 /obj/structure/bakelizer/var/setting = "plastic"
 /obj/structure/bakelizer/var/polymer_pellets = 0
@@ -113,6 +113,9 @@
 	if (setting == "photopolymer")
 		photopolymer += BAKELIZER_NYLON_SKEINS // resin_printer.dm: bottles
 		return
+	if (setting == "synthetic_rubber")
+		synthetic_rubber += 1 // synthetic_rubber.dm: sheets
+		return
 	if (!stock)
 		stock = list()
 	stock[setting] = (stock[setting] || 0) + BAKELIZER_LIQUID_UNITS
@@ -125,9 +128,11 @@
 		parts += "[nylon_thread] skeins of nylon thread"
 	if (photopolymer)
 		parts += "[photopolymer] bottles of photopolymer resin"
+	if (synthetic_rubber)
+		parts += "[synthetic_rubber] sheets of synthetic rubber"
 	for (var/id in stock)
 		parts += "[stock[id]] units of [bakelizer_settings()[id] || id]"
-	desc = "A machine used to transform petroleum into plastics and resins. It is set to make [bakelizer_settings()[setting]]. Has [volume] petroleum, [english_list(parts)] inside."
+	desc = "A machine used to transform petroleum into plastics and resins. It is set to make [bakelizer_settings()[setting]]. Has [volume] petroleum[alcohol ? ", [alcohol] alcohol" : ""], [english_list(parts)] inside."
 
 // Draw the bakelizer's liquid products into an empty-handed container.
 /obj/structure/bakelizer/proc/bakelizer_fill(obj/item/weapon/reagent_containers/C, mob/user)
