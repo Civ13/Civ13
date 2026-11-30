@@ -48,6 +48,41 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     await page.addInitScript(() => {
       window.calls = [];
       window.cancels = 0;
+      window.pcmStarts = [];
+      window.pcmStops = 0;
+      window.workerRequests = [];
+      window.workerTracks = [];
+      window.workerMode = 'ok';
+      window.finishAudio = () => {
+        for (const node of window.workerTracks.splice(0)) if (node.onended) node.onended();
+      };
+      window.AudioContext = class {
+        constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+        createBuffer(channels, frames, rate) {
+          return { duration: frames / rate, getChannelData: () => new Float32Array(frames) };
+        }
+        createBufferSource() {
+          const node = {
+            connect() {}, disconnect() {},
+            start(at) { window.pcmStarts.push(at); window.workerTracks.push(node); },
+            stop() { window.pcmStops++; },
+          };
+          return node;
+        }
+        resume() { return Promise.resolve(); }
+      };
+      const realFetch = window.fetch;
+      window.fetch = (url, options) => {
+        if (url !== 'http://127.0.0.1:62138/speech') return realFetch(url, options);
+        window.workerRequests.push({ url, options, text: JSON.parse(options.body).text });
+        if (window.workerMode === 'busy') return Promise.resolve(new Response('', { status: 503 }));
+        return Promise.resolve(new Response(new ReadableStream({
+          start(controller) { window.workerStream = controller; },
+          cancel() {},
+        }), { headers: { 'Content-Type': 'application/x-ndjson' } }));
+      };
+      window.sendWorkerData = line => window.workerStream.enqueue(new TextEncoder().encode(line));
+
       window.voices = [
         { name: 'Hosted Default', localService: false, lang: 'en-US', default: true },
         { name: 'Missing flag', lang: 'en-US' },
@@ -145,6 +180,57 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
       ['Live after reload', 'Only new speech after editing']);
     await finish(page);
 
+    const code = 'A'.repeat(43);
+    await page.locator('#chat-tts-worker-code').fill(code);
+    await page.locator('#chat-tts-worker-pair').click();
+    assert.equal(await page.locator('#chat-tts-worker-code').inputValue(), '');
+    await send(page, tts('A local worker sentence. Then another.'));
+    const request = await page.evaluate(() => window.workerRequests.map(r => ({
+      text: r.text, auth: r.options.headers['X-Civ13-Voice-Token'],
+      credentials: r.options.credentials, redirects: r.options.redirect,
+    })));
+    assert.deepEqual(request, [{ text: 'A local worker sentence. Then another.', auth: code,
+      credentials: 'omit', redirects: 'error' }]);
+    await page.evaluate(() => window.sendWorkerData('{"engine":"Kok'));
+    assert.equal(await page.evaluate(() => window.pcmStarts.length), 0);
+    await page.evaluate(() => window.sendWorkerData('oro","rate":24000,"pcm":"AQD//w=="}\n'));
+    await page.waitForFunction(() => window.pcmStarts.length === 1);
+    assert.equal(await page.evaluate(() => window.workerTracks.length), 1, 'first sentence starts before stream completion');
+    await page.evaluate(() => {
+      window.sendWorkerData('{"engine":"Kokoro","rate":24000,"pcm":"AQD//w=="}\n{"done":true}\n');
+      window.workerStream.close();
+    });
+    await page.waitForFunction(() => window.pcmStarts.length === 2);
+    const starts = await page.evaluate(() => window.pcmStarts);
+    assert.ok(starts[1] > starts[0] && starts[1] < starts[0] + 0.001);
+    await page.evaluate(() => window.finishAudio());
+
+    await send(page, tts('Fallback only before audio'));
+    await page.evaluate(() => {
+      window.sendWorkerData('{"done":false}\n');
+      window.workerStream.close();
+    });
+    await page.waitForFunction(() => window.calls.at(-1)[0] === 'Fallback only before audio');
+    await finish(page);
+
+    await send(page, tts('No repeated partial audio'));
+    await page.evaluate(() => {
+      window.sendWorkerData('{"engine":"KittenTTS","rate":24000,"pcm":"AQD//w=="}\n{"done":false}\n');
+      window.workerStream.close();
+    });
+    await page.waitForFunction(() => window.pcmStops === 1);
+    assert.equal((await speakLog(page)).at(-1)[0], 'Fallback only before audio');
+
+    await send(page, tts('Stop and forget'));
+    await page.evaluate(() => window.sendWorkerData('{"engine":"Kokoro","rate":24000,"pcm":"AQD//w=="}\n'));
+    await page.waitForFunction(() => window.pcmStarts.length === 4);
+    await page.locator('#chat-tts-worker-disconnect').click();
+    assert.equal(await page.evaluate(() => window.pcmStops), 2);
+    assert.ok(await page.evaluate(() => window.workerRequests.at(-1).options.signal.aborted));
+    await send(page, tts('System voice after forgetting'));
+    assert.equal((await speakLog(page)).at(-1)[0], 'System voice after forgetting');
+    await finish(page);
+
     const legacy = await context.newPage();
     await legacy.addInitScript(() => {
       Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: undefined, configurable: true });
@@ -156,7 +242,7 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     await send(legacy, tts('Still readable'));
     assert.match(await legacy.locator('#messages').textContent(), /Still readable/);
     assert.deepEqual(errors, []);
-    assert.deepEqual(external, [], 'speech submits no network requests');
+    assert.deepEqual(external, [], 'no request left the test browser; the optional worker is a loopback-only mock');
     console.log('PASS actual chat page: local voice only, opt in, scope, bounds, cancellation, history, legacy and no egress');
   } catch (e) {
     fs.writeFileSync(path.join(dir, 'browser.failure'), String(e.stack));
