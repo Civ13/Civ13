@@ -86,8 +86,8 @@
 		. *= SAIL_REEF_PUSH
 	if (M.torn)
 		. *= SAIL_TORN_PUSH
-	// Chafed or parted rigging (hull_duties.dm).
-	. *= M.chafe_push()
+	// Chafed or parted rigging (hull_duties.dm), sails aback (hull_capstan.dm).
+	. *= M.chafe_push() * M.aback_push()
 	return round(.)
 
 // A wait that a step of the hull under the worker does not spoil: the hull
@@ -135,6 +135,7 @@
 // Carries the sail a new way and tells the hull under it.
 /obj/structure/vehicleparts/movement/sail/proc/set_canvas(new_canvas)
 	canvas = clamp(new_canvas, SAIL_FURLED, SAIL_FULL)
+	aback = FALSE // handling a sail trims it (hull_capstan.dm)
 	update_icon()
 	var/datum/craft/C = isturf(loc) ? craft_at(loc) : null
 	if (C && C.ledger)
@@ -146,16 +147,20 @@
 	if (!istype(H) || !handled_here() || !hull_ledger_at(get_turf(src)))
 		return ..()
 	var/list/choices = list()
+	if (aback)
+		choices += "Trim the sail"
 	if (canvas != SAIL_FULL)
 		choices += "Set full sail"
 	if (canvas != SAIL_REEFED)
 		choices += "Reef"
 	if (canvas != SAIL_FURLED)
 		choices += "Furl"
-	var/picked = player_input(H, "Her sail is [canvas_name()][torn ? " and torn" : ""]. A reefed sail pushes less and stands a strong wind; a furled sail pushes nothing and is safe in a gale.", name, null, "list", choices, TRUE)
+	var/picked = player_input(H, "Her sail is [canvas_name()][torn ? " and torn" : ""][aback ? " and taken aback" : ""]. A reefed sail pushes less and stands a strong wind; a furled sail pushes nothing and is safe in a gale.", name, null, "list", choices, TRUE)
 	if (!picked || QDELETED(src) || get_dist(H, src) > 1)
 		return
 	switch (picked)
+		if ("Trim the sail")
+			trim_sail(H)
 		if ("Set full sail")
 			handle_sail(H, SAIL_FULL)
 		if ("Reef")

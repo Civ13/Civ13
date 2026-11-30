@@ -147,6 +147,9 @@ var/global/list/crafts = list()
 /datum/craft/proc/on_turn(angle)
 	if (berth)
 		cast_off()
+	// Her set sails are taken aback (naval/hull_capstan.dm).
+	if (angle && ledger)
+		ledger.sails_taken_aback()
 
 // ---------------------------------------------------------------- bodies
 

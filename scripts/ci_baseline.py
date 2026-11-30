@@ -891,14 +891,16 @@ SUITES = {
     'football_tackle': {'files': ('tests/football_tackle/test_target.py', 'tests/football_tackle/test_catch.py'),
         'paths': ('tests/football_tackle/',), 'shared_paths': (
             'code/modules/1713/football.dm', 'tests/save_movement/source_adapter.py')},
-    # Every piano, violin, shamisen and trumpet note resolves to a real .ogg
-    # sample, retuned from the nearest one when the note has none of its own.
+    # Every piano, violin, shamisen, trumpet and era instrument note resolves
+    # to a real .ogg sample, retuned from the nearest one when it has none.
     'instrument_samples': {'files': ('tests/instrument_samples/test_instrument_samples.py',),
         'paths': ('tests/instrument_samples/',), 'shared_paths': (
             'code/game/objects/items/devices/instrument_song.dm', 'code/game/objects/items/devices/violin.dm',
             'code/game/objects/items/devices/shamisen.dm', 'code/game/objects/items/devices/trombone.dm',
             'code/game/objects/structures/piano.dm', 'sound/piano/', 'sound/violin/', 'sound/shamisen/',
-            'sound/trombone/')},
+            'sound/trombone/', 'code/game/objects/items/devices/era_instruments.dm', 'sound/harp/',
+            'sound/lute/', 'sound/guitar/', 'sound/banjo/', 'sound/cornet/', 'sound/instruments-credits.txt',
+            'tools/instrument_samples/')},
     'instrument_player': {'files': ('tests/instrument_player/test_instrument_player.py',),
         'paths': ('tests/instrument_player/',), 'shared_paths': (
             'code/game/objects/items/devices/instrument_song.dm',)},

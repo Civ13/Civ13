@@ -14,17 +14,17 @@
 
 /process/battle_report/statProcess(client/C)
 	..(C)
-	if (map && map.persistence)
+	if (persistence_round_active())
 		return
 	C.add_stat("Next battle report: [(max_BR_ticks - BR_ticks) * schedule_interval / 10] seconds")
 
 /process/battle_report/htmlProcess()
-	if (map && map.persistence)
+	if (persistence_round_active())
 		return ..()
 	return ..() + "Next battle report: [(max_BR_ticks - BR_ticks) * schedule_interval / 10] seconds"
 
 /process/battle_report/fire()
-	if (map && map.persistence)
+	if (persistence_round_active())
 		return
 	++BR_ticks
 	if (BR_ticks >= max_BR_ticks)
