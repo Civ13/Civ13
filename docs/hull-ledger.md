@@ -430,3 +430,29 @@ Code: `code/modules/naval/sea_hazards.dm` and `sea_surface_life.dm`
   Seabirds over fish are the existing fish signs.
 
 Probe: `sea_hazard_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Floating homes: moorings, houseboats and platforms
+
+Code: `code/modules/naval/floating_homes.dm` (life-at-sea phase 5).
+
+- **Mooring tackle** (10 rope, Wagons & Ships) is used on open deep water from
+  a deck, a pier or the shore (the water's `attackby` in
+  `fishing_grounds.dm`), like a longline. It lays a yellow **mooring buoy**
+  owned by whoever laid it (`owner_ckey`, `owner_name`); only they can haul it
+  up again.
+- A mooring buoy within two tiles of a hull holds her when her anchor is
+  called down, as a mooring post or bollard does (`mooring()` in
+  `hull_anchors.dm`), whatever her size. `mooring_buoy()` names the buoy she
+  lies to; nothing about it is stored.
+- **Houseboats.** A bed aboard a built hull is a start bed (`valid_start_bed`,
+  used by `region_home_bed_spawn` and the Nomads start) only while she lies to
+  a mooring of the bed's owner. A sleeper's return to their bed
+  (`valid_character_bed`) is unchanged.
+- **Floating platforms.** A boat or ship (not a small craft) with no fitted
+  drives lying to a mooring buoy is a floating platform: the tiller says so and
+  her seams let nothing in (`seep_rate()` is 0).
+- **Power and data.** A moored home is wired like any hull: subsea cable laid
+  on the open water beside her joins the seabed cable below
+  (`subsea_cable.dm`), and wiring onto her deck parts if she sails.
+
+Probe: `floating_home_checks()` in `tests/naval_carrier/bilge_probe.dm`.
