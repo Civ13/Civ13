@@ -28,9 +28,11 @@ seconds. A step that is not done is shown again after 3 and 6 minutes.
 
 ## Progress and reset
 
-Progress lives in the player's preferences (`tutorial_state`, `tutorial_done`
-in `SQL/charprefs.txt`), so it carries over between rounds, characters and
-regions sharing that file. States: 0 unset, 1 active, 2 finished or stopped,
+Progress lives in the player's preferences (`tutorial_state`, `tutorial_done`),
+so it carries over between rounds and characters. A lone server keeps them in
+`SQL/charprefs.txt`; every region of a shard group shares one file per account
+(`<group root>/shared-prefs/<k>/<ckey>.txt`, [shard group README](../scripts/shard-group/README.md#player-preferences)),
+so finishing or skipping the tutorial in one region holds in all of them. States: 0 unset, 1 active, 2 finished or stopped,
 3 offered.
 
 - A player whose preferences are created for the first time starts at 1.

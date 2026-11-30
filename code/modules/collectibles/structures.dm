@@ -121,12 +121,10 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 		GLOB.sticker_collections[ckey] = load_sticker_collection(ckey)
 	return GLOB.sticker_collections[ckey]
 
-/proc/load_sticker_collection(ckey)
-	if(!ckey)
-		return list()
-	if(!fexists("SQL/collectibles.txt"))
-		return list()
-	var/list/lines = file2list("SQL/collectibles.txt")
+// In a shard group each album is its own file in the shared account folder
+// (account_files.dm), so it follows the player to every region; a lone server
+// keeps one line per player in SQL/collectibles.txt.
+/proc/sticker_ids_in(list/lines, ckey)
 	for(var/line in lines)
 		if(!line)
 			continue
@@ -139,7 +137,24 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 					if(id)
 						ret += id
 			return ret
-	return list()
+	return null
+
+/proc/load_sticker_collection(ckey)
+	if(!ckey)
+		return list()
+	var/shared = account_shared_path("stickers", ckey, "txt")
+	if(shared)
+		if(fexists(shared))
+			return sticker_ids_in(file2list(shared), ckey) || list()
+		for(var/source in account_region_copies("SQL/collectibles.txt"))
+			if(fexists(source))
+				var/list/found = sticker_ids_in(file2list(source), ckey)
+				if(found)
+					return found
+		return list()
+	if(!fexists("SQL/collectibles.txt"))
+		return list()
+	return sticker_ids_in(file2list("SQL/collectibles.txt"), ckey) || list()
 
 /proc/save_sticker_collection(ckey, list/ids)
 	if(!ckey || !istype(ids))
@@ -151,6 +166,11 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 	ids = list()
 	for(var/id in temp)
 		ids += id
+	var/shared = account_shared_path("stickers", ckey, "txt")
+	if(shared)
+		account_file_write(shared, length(ids) ? "[ckey];[jointext(ids, ";")]" : "[ckey]")
+		GLOB.sticker_collections[ckey] = ids
+		return
 	var/list/new_lines = list()
 	var/found = FALSE
 	if(fexists("SQL/collectibles.txt"))

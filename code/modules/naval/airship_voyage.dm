@@ -6,6 +6,14 @@
 #define AIRSHIP_VOYAGE_OFFSET 59
 #define AIRSHIP_VOYAGE_MAX_CREW 20
 
+// How near the edge ahead she must be to set out, and how many may go
+// (airship_edge_approach.dm reads these).
+/proc/airship_voyage_edge_tiles()
+	return AIRSHIP_VOYAGE_EDGE
+
+/proc/airship_voyage_max_crew()
+	return AIRSHIP_VOYAGE_MAX_CREW
+
 /obj/structure/airship_helm/proc/airship_voyage_hull_id()
 	if (!voyage_hull_id)
 		voyage_hull_id = md5("[shard_group.region]|[world.realtime]|[rand(1, 1000000000)]|[REF(src)]")

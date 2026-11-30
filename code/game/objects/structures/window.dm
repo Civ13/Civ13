@@ -658,6 +658,9 @@
 	stucco_window = FALSE
 
 /obj/structure/window_frame/attackby(obj/item/W as obj, mob/user as mob)
+	if (istype(W, /obj/item/canvas/stained_glass)) // stained_glass.dm
+		stained_glass_fit(W, src, user)
+		return
 	if (istype(W, /obj/item/weapon/stucco/generic) && (stucco_window))
 		if (!istype(src, /obj/structure/window_frame/stonefull) && !istype(src, /obj/structure/window_frame/stone))
 			to_chat(user, "You start adding stucco to the wood window frame...")
