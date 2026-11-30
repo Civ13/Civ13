@@ -121,5 +121,13 @@ var/TOD_loop_started = FALSE
 	if (hr < 10)
 		str_hr = "0[hr]"
 	return "[str_hr]:[str_min] [ampm]"
+
+// Read the displayed hour, minute and AM/PM from a clock_time() result.
+/proc/clock_display_parts(clock_text)
+	var/hr = text2num(copytext(clock_text, 1, 3))
+	var/min = text2num(copytext(clock_text, 4, 6))
+	var/ampm = copytext(clock_text, 7)
+	return list(hr, min, ampm)
+
 #undef MAX_LIGHT_AMOUNT
 #undef BASIC_LIGHT_AMOUNT
