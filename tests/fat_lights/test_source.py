@@ -51,9 +51,15 @@ class FatLightsSource(unittest.TestCase):
         fuel = read('code/modules/1713/light_fuel.dm')
         self.assertIn('light_fuel_fat_used(C)', fuel)
         self.assertNotIn('TORCH_FAT_FUEL', fuel)
-        body = fuel.split('/obj/item/flashlight/torch/attackby(', 1)[1].split('\n/', 1)[0]
-        self.assertIn('refuel_from_container(W, user)', body)
+        body = fuel.split('/obj/item/flashlight/proc/try_refuel_from_animal_fat(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (!istype(W, /obj/item/weapon/reagent_containers/food/snacks/animalfat))\n\t\treturn FALSE', body)
+        self.assertIn('if (unlimited || fuel >= max_fuel)', body)
+        self.assertIn('else\n\t\trefuel_from_container(W, user)\n\treturn TRUE', body)
         self.assertNotIn('qdel(W)', body)
+        for kind, full_description in (('torch', 'well soaked'), ('tiki_torch', 'full')):
+            handler = fuel.split(f'/obj/item/flashlight/{kind}/attackby(', 1)[1].split('\n/', 1)[0]
+            self.assertIn(f'if (try_refuel_from_animal_fat(W, user, "{full_description}"))\n\t\treturn TRUE', handler)
+            self.assertIn('\n\treturn ..()', handler)
 
     def test_fat_by_species_is_not_capped_at_two(self):
         harvest = read('code/modules/1713/animal_harvest.dm')
