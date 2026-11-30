@@ -344,6 +344,29 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/default_blend = getFlatIcon(source, defblend = BLEND_ADD)
 	stone_casting_ci_expect(default_blend.GetPixel(2, 2) == "#ff0000" && default_blend.GetPixel(3, 2) == "#0000ff", "flat icon uses ordinary overlay for a default child despite the parent mode and caller default")
 
+/proc/stone_casting_ci_flat_alpha()
+	var/icon/base = getFlatIcon(null)
+	base.DrawBox("#ff0000", 2, 2, 2, 2)
+	var/icon/overlay = getFlatIcon(null)
+	overlay.DrawBox("#0000ff", 3, 2, 3, 2)
+	var/image/parent = new(base, icon_state = "")
+	parent.overlays += image(overlay, icon_state = "")
+
+	var/icon/opaque = getFlatIcon(parent)
+	var/icon/expected = icon(opaque)
+	expected.Blend(rgb(255, 255, 255, 128), ICON_MULTIPLY)
+	stone_casting_ci_expect(opaque.GetPixel(2, 2) == "#ff0000" && opaque.GetPixel(3, 2) == "#0000ff", "flat icon at full alpha preserves the base and overlay")
+	stone_casting_ci_expect(expected.GetPixel(2, 2) != opaque.GetPixel(2, 2) && expected.GetPixel(3, 2) != opaque.GetPixel(3, 2), "flat icon alpha control distinguishes an opaque base and overlay")
+
+	parent.alpha = 128
+	var/icon/translucent = getFlatIcon(parent)
+	stone_casting_ci_expect(translucent.GetPixel(2, 2) == expected.GetPixel(2, 2) && translucent.GetPixel(3, 2) == expected.GetPixel(3, 2), "flat icon applies partial alpha after compositing the overlay")
+
+	parent.alpha = 0
+	var/icon/invisible = getFlatIcon(parent)
+	var/icon/blank = getFlatIcon(null)
+	stone_casting_ci_expect(invisible.GetPixel(2, 2) == blank.GetPixel(2, 2) && invisible.GetPixel(3, 2) == blank.GetPixel(3, 2), "flat icon returns blank for a fully transparent source")
+
 /proc/stone_casting_ci_flat_direction()
 	var/icon/marker = getFlatIcon(null)
 	var/icon/directional = new
@@ -379,6 +402,7 @@ var/list/stone_casting_ci_sprites = list()
 	stone_casting_ci_flat_base_properties()
 	stone_casting_ci_flat_color()
 	stone_casting_ci_flat_blend()
+	stone_casting_ci_flat_alpha()
 	stone_casting_ci_flat_direction()
 	stone_casting_ci_body()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
