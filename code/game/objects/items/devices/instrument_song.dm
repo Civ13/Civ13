@@ -8,10 +8,20 @@
 #define INSTRUMENT_SEMITONES 121
 // The furthest a sample is retuned to stand in for a missing note.
 #define INSTRUMENT_MAX_RETUNE 40
+// Tiles a note carries.
+#define INSTRUMENT_REACH 15
+// Notes one instrument sounds together in one beat; the rest are dropped.
+#define INSTRUMENT_CHORD_MAX 10
+// Live notes (instrument_live_note) one player may play in a second.
+#define INSTRUMENT_LIVE_RATE 20
+// Entries kept in each of the caches below before they are cleared.
+#define INSTRUMENT_BEAT_CACHE 64
 
 var/global/list/instrument_sample_tables = list()
 var/global/list/instrument_note_bases = list("C" = 0, "D" = 2, "E" = 4, "F" = 5, "G" = 7, "A" = 9, "B" = 11)
 var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
+var/global/list/instrument_beats = null // "\ref[instrument]" = list(time, turf, listeners, notes)
+var/global/list/instrument_live_windows = null // ckey = list(window start, notes)
 
 // "C#3" -> semitones above C0, or null for anything that is not a note.
 /proc/instrument_note_semitone(note)
@@ -40,7 +50,7 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 	instrument_sample_tables["[I.type]"] = table
 	return table
 
-// Plays one note to everyone in earshot. A note without its own sample uses
+// Plays one note to every player in earshot. A note without its own sample uses
 // the nearest sample, retuned by changing its playback rate.
 /proc/instrument_play_note(obj/I, note, list/samples)
 	var/target = instrument_note_semitone(note)
@@ -63,9 +73,76 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 	var/turf/source = get_turf(I)
 	if (!source)
 		return FALSE
+	var/list/listeners = instrument_listeners(I, source)
+	if (!listeners)
+		return FALSE // this beat already holds INSTRUMENT_CHORD_MAX notes
 	var/frequency = shift ? 2 ** (shift / 12) : 0
-	for (var/mob/M in hearers(15, source))
+	for (var/mob/M in listeners)
 		M.playsound_local(source, soundfile, 100, shift != 0, frequency, 5)
+	return TRUE
+
+// Everyone in earshot of I for this beat. Every note of a chord is played in
+// the same tick, so the hearers() scan runs once per beat, not once per note.
+// Returns null once the beat already holds INSTRUMENT_CHORD_MAX notes.
+/proc/instrument_listeners(obj/I, turf/source)
+	var/key = "\ref[I]"
+	var/list/beat = LAZYACCESS(instrument_beats, key)
+	if (beat && beat[1] == world.time && beat[2] == source)
+		if (beat[4] >= INSTRUMENT_CHORD_MAX)
+			return null
+		beat[4]++
+		return beat[3]
+	// Beats from silent or deleted instruments are dropped wholesale.
+	if (LAZYLEN(instrument_beats) > INSTRUMENT_BEAT_CACHE)
+		instrument_beats = null
+	var/list/heard = list()
+	for (var/mob/M in hearers(INSTRUMENT_REACH, source))
+		if (M.hears_instruments())
+			heard += M
+	LAZYSET(instrument_beats, key, list(world.time, source, heard, 1))
+	return heard
+
+// Only players are sent notes: a mob without a client has nothing to play them on.
+/mob/proc/hears_instruments()
+	return client != null
+
+// MIDI note number (60 is middle C, C4) to a note name such as "C#4", or null
+// outside the instrument range.
+/proc/instrument_midi_note_name(number)
+	if (!isnum(number) || number != round(number))
+		return null
+	var/semitone = number - 12
+	if (semitone < 0 || semitone >= INSTRUMENT_SEMITONES)
+		return null
+	var/static/list/names = list("Cn", "C#", "Dn", "D#", "En", "Fn", "F#", "Gn", "G#", "An", "A#", "Bn")
+	return names[semitone % 12 + 1] + "[round(semitone / 12)]"
+
+// One note played live, for example from a MIDI keyboard. The single entry
+// point for live input (its callers answer a client's request): only the one holding the instrument (or standing at
+// a fixed one) may play it, at most INSTRUMENT_LIVE_RATE notes a second, and a
+// chord is capped like a written song's.
+/proc/instrument_live_note(obj/I, mob/user, number)
+	if (!I || !user || user.stat || user.restrained())
+		return FALSE
+	if (istype(I, /obj/structure))
+		if (!in_range(I, user) || !instrument_ready(I, user))
+			return FALSE
+	else if (I.loc != user || !instrument_ready(I, user))
+		return FALSE
+	var/note = instrument_midi_note_name(number)
+	if (!note)
+		return FALSE
+	var/key = user.ckey || "\ref[user]"
+	var/list/window = LAZYACCESS(instrument_live_windows, key)
+	if (!window || world.time >= window[1] + 10)
+		if (LAZYLEN(instrument_live_windows) > INSTRUMENT_BEAT_CACHE)
+			instrument_live_windows = null
+		window = list(world.time, 0)
+		LAZYSET(instrument_live_windows, key, window)
+	if (window[2] >= INSTRUMENT_LIVE_RATE)
+		return FALSE
+	window[2]++
+	I:playnote(note)
 	return TRUE
 
 /datum/song
@@ -308,3 +385,7 @@ var/global/list/instrument_note_accidentals = list("b" = -1, "n" = 0, "#" = 1)
 
 #undef INSTRUMENT_SEMITONES
 #undef INSTRUMENT_MAX_RETUNE
+#undef INSTRUMENT_REACH
+#undef INSTRUMENT_CHORD_MAX
+#undef INSTRUMENT_LIVE_RATE
+#undef INSTRUMENT_BEAT_CACHE
