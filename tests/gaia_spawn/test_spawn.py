@@ -68,6 +68,7 @@ class Fixture:
         self.region = False
         self.near_people = None
         self.fire_turf = None
+        self.town_turf = None
         self.env = dict(re.findall(r'^#define (START_\w+) (\d+)$', self.source, re.M))
         self.env = {key: int(value) for key, value in self.env.items()}
         self.env.update(new_player_start_z=2, istype=istype, list=lambda *args: DMList(args),
@@ -84,7 +85,8 @@ class Fixture:
                         region_home_bed=lambda key: self.bed,
                         get_turf=lambda bed: bed.turf,
                         pick_newcomer_ground=lambda client: self.near_people,
-                        immigration_start_turf=lambda lobby: self.fire_turf)
+                        immigration_start_turf=lambda lobby: self.fire_turf,
+                        town_start_turf=lambda lobby: self.town_turf)
         for name, args in [('new_player_ground', 'T'), ('new_player_has_exit', 'start'),
                            ('pick_new_player_ground', ''), ('new_player_destination', 'lobby')]:
             body = adapter.extract(self.source.split('\n#undef START_SPAWN_ATTEMPTS')[0], BASE+name)
@@ -237,6 +239,12 @@ class GaiaSpawn(unittest.TestCase):
         fire=tile(z=2)
         f.fire_turf=fire; f.near_people=near; f.region=True
         self.assertIs(f.new_player_destination(lobby),fire)
+        # A chosen town comes after the fire and before the bed.
+        town=tile(z=2)
+        f.town_turf=town
+        self.assertIs(f.new_player_destination(lobby),fire)
+        f.fire_turf=None
+        self.assertIs(f.new_player_destination(lobby),town)
 
     def test_new_body_selected_after_reclaim_before_creation_and_handoff(self):
         src=(ROOT/'code/game/mob/new_player/new_player.dm').read_text()
