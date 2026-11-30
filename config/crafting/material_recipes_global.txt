@@ -505,6 +505,10 @@ RECIPE: /material/electronics/,smartphone,/obj/item/weapon/telephone/mobile/smar
 RECIPE: /material/electronics/,LED panel,/obj/structure/lamp/lamp_big/led,2,55,0,1,electrical,235,0,0,8,null
 RECIPE: /material/electronics/,smart hub,/obj/structure/smart_hub,6,80,1,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,smart speaker,/obj/structure/smart_speaker,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,motion sensor,/obj/structure/smart_sensor,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,doorbell camera,/obj/structure/smart_sensor/doorbell,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,smart thermostat,/obj/structure/smart_thermostat,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,smart heater,/obj/structure/smart_heater,3,60,1,1,electrical,235,0,0,8,null
 RECIPE: /material/electronics/,minicomputer,/obj/structure/modular_computer,8,150,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,transistor logic board,/obj/item/computer_module/processor,3,80,0,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,tape drive,/obj/item/computer_module/storage,2,80,0,1,none,160,0,0,8,null
@@ -582,6 +586,7 @@ RECIPE: /material/steel/,marker buoy,/obj/structure/buoy/marker,5,100,1,1,spacef
 RECIPE: /material/steel/,subsea cable (10m),/obj/item/stack/cable_coil/subsea,3,60,0,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,hull cable gland,/obj/item/hull_gland,5,100,0,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,cable landing station,/obj/structure/cable_landing,30,300,1,1,spaceflight,235,0,0,8,null
+RECIPE: /material/electronics/,interconnector station,/obj/structure/civ_generator/interconnector,40,400,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,ballast tank,/obj/structure/hull_ballast,20,250,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,diving station,/obj/structure/hull_dive_station,30,300,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,orbit console,/obj/structure/orbit_console,20,200,1,1,spaceflight,235,0,0,8,null

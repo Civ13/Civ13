@@ -178,6 +178,62 @@
      "sea_bite(L, rand(melee_damage_lower, melee_damage_upper))"
     ]
    ]
+  },
+  {
+   "type": "/mob/living/simple_animal/sea/predator/hunter_shark",
+   "hazard": "Hunts in packs: circles divers and bites one who is alone or bleeding. A sonar ping draws it in.",
+   "evidence": [
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "/mob/living/simple_animal/sea/predator/hunter_shark/proc/pick_prey()"
+    ],
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "if ((bleeding || sea_diver_alone(M)) && d < strike_d)"
+    ]
+   ]
+  },
+  {
+   "type": "/mob/living/simple_animal/sea/predator/great/deep_ray",
+   "hazard": "Lashes divers who carry a lit lamp or come near its home, and rams submarines that show floodlights or ping, springing leaks. It leaves a boat alone after two rams or once she goes dark and quiet.",
+   "evidence": [
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "/mob/living/simple_animal/sea/predator/great/deep_ray/proc/lit_diver()"
+    ],
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "if (sea_hull_ram(target_hull, T, src))"
+    ],
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "#define SEA_RAM_PER_ENCOUNTER 2"
+    ]
+   ]
+  },
+  {
+   "type": "/mob/living/simple_animal/sea/predator/great/abyssal_hunter",
+   "hazard": "Attacks any diver it sees in the abyss and rams lit or noisy submarines, springing leaks.",
+   "evidence": [
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "prey = sea_nearest_diver(8)"
+    ],
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "if (sea_hull_ram(target_hull, T, src))"
+    ]
+   ]
+  },
+  {
+   "type": "/mob/living/simple_animal/sea/predator/bone_crab",
+   "hazard": "Nips divers who stand still beside it.",
+   "evidence": [
+    [
+     "code/modules/1713/machinery/modular_vehicles/ships/sea_predators.dm",
+     "/mob/living/simple_animal/sea/predator/bone_crab/proc/still_diver()"
+    ]
+   ]
   }
  ]
 }
