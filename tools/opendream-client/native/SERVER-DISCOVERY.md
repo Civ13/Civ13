@@ -195,6 +195,10 @@ it does not bypass server query limits or guarantee a temporarily refused query
 will recover. The checked-in game source has a non-whitelisted Topic cooldown,
 but the running server's configuration and any live ban must be verified separately.
 
+In the window, a dormant server is woken before acquiring the optional
+Discord join ticket. The ticket is requested before the game verification,
+so even a slow sign-in does not age the 15-second endpoint proof.
+
 The successful result binds status, public literal and configured port together.
 Dispatch verifies catalog membership, original UTC and process-monotonic status
 age <=60 seconds when a recent proof is present, and the DNS literal lifetime <=15 seconds and the required verified BYOND client, then passes

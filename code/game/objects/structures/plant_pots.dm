@@ -101,6 +101,27 @@
 		S.icon_state = "[planttype]f"
 		S.desc = "A pot with a small cypress tree."
 
+/proc/set_potted_shrub_appearance(obj/structure/plant_pot/S, choice, planttype)
+	if (choice == "Small Succulent")
+		S.icon_state = "[planttype]d"
+		S.desc = "A pot with a small, spiky succulent cacti."
+
+	if (choice == "Rubber Plant")
+		S.icon_state = "[planttype]g"
+		S.desc = "A pot with a plant with wide rubbery leaves."
+
+	if (choice == "Thin Stemmmed House Plant")
+		S.icon_state = "[planttype]n"
+		S.desc = "A pot with a ordinary thin stemmed house plant."
+
+	if (choice == "Leafy Creeper")
+		S.icon_state = "[planttype]i"
+		S.desc = "A pot with a leafy creeper supported a wood stick-pole."
+
+	if (choice == "Large Leafy Bush")
+		S.icon_state = "[planttype]l"
+		S.desc = "A pot with a large leafy bush."
+
 /proc/set_potted_flower_appearance(obj/structure/plant_pot/S, choice, planttype, exotic_bouquet_suffix)
 	if (choice == "Small Flower Bouquet")
 		S.icon_state = "[planttype]b"
@@ -184,33 +205,16 @@
 					if (choice2 == "Cancel & Empty Pot")
 						return
 
+					set_potted_shrub_appearance(S, choice2, planttype)
+
 					if (choice2 == "Leafy Plant")
 						S.icon_state = "[planttype]"
 						S.desc = "A pot with a leafy plant."
-
-					if (choice2 == "Small Succulent")
-						S.icon_state = "[planttype]d"
-						S.desc = "A pot with a small, spiky succulent cacti."
-
-					if (choice2 == "Rubber Plant")
-						S.icon_state = "[planttype]g"
-						S.desc = "A pot with a plant with wide rubbery leaves."
-
-					if (choice2 == "Thin Stemmmed House Plant")
-						S.icon_state = "[planttype]n"
-						S.desc = "A pot with a ordinary thin stemmed house plant."
 
 					if (choice2 == "Thick Stemmed House Plant")
 						S.icon_state = "[planttype]o"
 						S.desc = "A pot with a ordinary thick stemmed house plant."
 
-					if (choice2 == "Leafy Creeper")
-						S.icon_state = "[planttype]i"
-						S.desc = "A pot with a leafy creeper supported a wood stick-pole."
-
-					if (choice2 == "Large Leafy Bush")
-						S.icon_state = "[planttype]l"
-						S.desc = "A pot with a large leafy bush."
 					S.filled = TRUE
 					return
 
@@ -309,29 +313,11 @@
 					if (choice2 == "Cancel & Empty Pot")
 						return
 
-					if (choice2 == "Small Succulent")
-						S.icon_state = "[planttype]d"
-						S.desc = "A pot with a small, spiky succulent cacti."
+					set_potted_shrub_appearance(S, choice2, planttype)
 
 					if (choice2 == "Apple Topiary Bush")
 						S.icon_state = "[planttype]applebush"
 						S.desc = "A pot with a topiary bush in the shape of a apple."
-
-					if (choice2 == "Rubber Plant")
-						S.icon_state = "[planttype]g"
-						S.desc = "A pot with a plant with wide rubbery leaves."
-
-					if (choice2 == "Thin Stemmmed House Plant")
-						S.icon_state = "[planttype]n"
-						S.desc = "A pot with a ordinary thin stemmed house plant."
-
-					if (choice2 == "Leafy Creeper")
-						S.icon_state = "[planttype]i"
-						S.desc = "A pot with a leafy creeper supported a wood stick-pole."
-
-					if (choice2 == "Large Leafy Bush")
-						S.icon_state = "[planttype]l"
-						S.desc = "A pot with a large leafy bush."
 
 					if (choice2 == "Large Jungle Bush")
 						S.icon_state = "[planttype]q"

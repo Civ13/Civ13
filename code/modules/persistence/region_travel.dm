@@ -221,6 +221,10 @@ var/global/list/region_travel_carry_types = list(
 		var/list/investigated = clean_science_investigations(science_investigations)
 		if(investigated.len)
 			P["science_investigations"] = investigated
+	// Keep one-time scholarship rewards spent when the destination rebuilds the body.
+	var/list/paid_mastery = clean_skill_mastery(skill_mastery)
+	if(paid_mastery.len)
+		P["skill_mastery"] = paid_mastery
 	// Chapters read part-way (study_progress.dm) travel too, so a reader
 	// continues them in the next region. Optional: absent means none.
 	var/list/reading = clean_study_progress(study_progress)
@@ -337,6 +341,7 @@ var/global/list/region_travel_carry_types = list(
 		if(!region_travel_scholarship_valid(P["scholarship"])) return null
 	else if("scholarship" in P)
 		return null
+	if(("skill_mastery" in P) && !region_travel_mastery_valid(P["skill_mastery"])) return null
 	if(("rested_research_points" in P) && !rested_research_points_valid(P["rested_research_points"])) return null
 	if(("science_investigations" in P) && (P["v"] != 3 || !science_investigations_valid(P["science_investigations"]))) return null
 	if(("tongues" in P) && !region_travel_tongues_valid(P["tongues"])) return null
@@ -427,6 +432,11 @@ var/global/list/region_travel_carry_types = list(
 	for(var/discipline in value)
 		if(value[discipline] != clean[discipline]) return FALSE
 	return TRUE
+
+// A bounded, nonempty set of known paid milestones, with no duplicate keys.
+/proc/region_travel_mastery_valid(value)
+	if(!islist(value) || !length(value) || length(value) > 40) return FALSE
+	return length(clean_skill_mastery(value)) == length(value)
 
 // Traits travel when every entry is a known trait, once each.
 /proc/region_travel_traits(list/value)
@@ -592,6 +602,7 @@ var/global/list/region_travel_carry_types = list(
 	H.known_recipe_nodes = P["v"] >= 2 ? P["known_recipe_nodes"].Copy() : list()
 	H.recipe_knowledge_initialized = P["v"] >= 2 ? P["recipe_knowledge_initialized"] : FALSE
 	H.scholarship = P["v"] == 3 ? clean_scholarship(P["scholarship"]) : list()
+	H.skill_mastery = clean_skill_mastery(P["skill_mastery"])
 	H.science_investigations = clean_science_investigations(P["science_investigations"])
 	H.study_progress = clean_study_progress(P["reading"])
 	if(rested_research_points_valid(P["rested_research_points"]))

@@ -75,7 +75,8 @@ public interface IServerDiscovery {
     Task<VerifiedGameServer> Recheck(GameServer selected);
     // Thaw a dormant instance through its host, wait until it reports awake, then
     // verify the game port directly exactly as a normal refresh would.
-    Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress, CancellationToken token = default) =>
+    Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
+        CancellationToken token = default, Func<Task>? prepareJoin = null) =>
         throw new IOException("This server list cannot wake servers.");
 }
 
@@ -127,7 +128,8 @@ public sealed class ServerDiscovery : IServerDiscovery {
             Array.AsReadOnly(dormant));
     }
     public Task<VerifiedGameServer> Recheck(GameServer selected) => ServerCatalog.NativeEndpoint(selected);
-    public async Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress, CancellationToken token = default) {
+    public async Task<VerifiedGameServer> WakeAndVerify(DormantServer server, Action<string> progress,
+        CancellationToken token = default, Func<Task>? prepareJoin = null) {
         server.Target.Validate();
         if (doorman == null) throw new IOException("This server list cannot wake servers.");
         // A host that lost power starts the world from its last save, which takes minutes, not seconds.
@@ -144,6 +146,12 @@ public sealed class ServerDiscovery : IServerDiscovery {
             await delay(HostStatus.PollInterval, token);
             var current = await doorman(server.Provider);
             state = current.TryGetValue(server.Target, out var latest) ? latest.State : "stopped";
+        }
+        // Optional sign-in can take longer than a fresh endpoint proof lasts.
+        // Do it after the world wakes (tickets expire too), but before the proof.
+        if (prepareJoin != null) {
+            progress($"Preparing sign-in for {server.Name}...");
+            await prepareJoin();
         }
         progress($"Verifying {server.Name}...");
         return await query(server.Target);
