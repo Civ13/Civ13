@@ -907,6 +907,12 @@ Any hull you built can be holed, whatever her size and whether she is wood or st
 - **Trapped air:** a sealed steel compartment, with intact watertight walls, closed watertight doors and a solid deck overhead, keeps a limited supply of air shared by everyone inside. It does not refill. Opening it to the sea or letting it flood loses the air. Ordinary roofs, hatches and ladder openings do not seal.
 - **Heavy seas:** a storm can roll an unstable ship. Anyone standing loose on her open main deck can slide across it and be thrown over the lee rail into the water. Something solid in the way stops the slide, and people below deck, in a closed cabin or buckled into a seat stay aboard.
 
+### Cargo, wrecks and strongboxes
+
+- **Floating cargo.** When a ship founders on open sea with a seabed below, part of her loose cargo breaks free: about a quarter of the crates, barrels and loose goods on her deck and in her hold, up to six pieces, each afloat in floating wreckage near where she went down. Her crew is told when it happens. Stand beside a piece, on a deck or swimming, and click it to haul it in and get what it holds. It does not drift. Left unhauled for half an hour while nobody is watching, it sinks, and what it held goes down to the seabed below.
+- **The wreck.** Everything else stays aboard her and goes down with her. Dive the wreck to recover it, or raise her as described above.
+- **Ship's strongbox** (8 iron, furniture, Wagons & Ships research): an iron-bound chest that stands bolted down where you build it, so it never breaks loose when she founders. Fit a lock to it as to any chest. Picking, cutting or forcing that lock takes four times as long as on an ordinary chest. To move it, open it and unbolt it with a wrench; a shut strongbox cannot be unbolted. A wrench bolts it down again.
+
 ### Diving a hull you built
 
 On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea. The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
