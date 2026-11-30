@@ -210,6 +210,8 @@
 				contents += fired
 			consume_processed_item(I)
 
+		else if (cook_station_dish(I)) // cooked_dishes.dm: grill, griddle, fryer and oven dishes
+			continue
 		else if (!istype(I, /obj/item/weapon/reagent_containers/food) || istype(I, /obj/item/weapon/reagent_containers/food/drinks) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/badrecipe) || I.name == "Stew" || findtext(I.name, "soup") || (I.vars.Find("roasted") && I:roasted))
 			if (!istype(I, /obj/item/organ))
 				contents += new /obj/item/weapon/reagent_containers/food/snacks/badrecipe(src)
