@@ -2051,6 +2051,7 @@
 #include "code\modules\naval\voyage_provisions.dm"
 #include "code\modules\naval\voyage_sea.dm"
 #include "code\modules\naval\voyage_waters.dm"
+#include "code\modules\naval\whaling.dm"
 #include "code\modules\naval\yard_office.dm"
 #include "code\modules\naval\shipyard.dm"
 #include "code\modules\naval\slipway.dm"

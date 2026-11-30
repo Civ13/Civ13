@@ -3614,6 +3614,8 @@ RECIPE: /material/steel/,signal lamp,/obj/item/flash_signaller/signal_lamp,4,120
 RECIPE: /material/brass/,safety lamp,/obj/item/flashlight/lantern/safety,3,90,0,1,mining,0,0,0,8,null
 RECIPE: /material/wood/,canary cage,/obj/item/canary_cage,3,60,0,1,mining,0,0,0,8,null
 RECIPE: /material/wood/,mine fan,/obj/structure/mine_fan,12,200,1,1,mining,0,0,0,8,null
+RECIPE: /material/iron/,iron harpoon,/obj/item/weapon/material/harpoon/iron,4,90,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,harpoon gun,/obj/item/weapon/harpoon_gun,10,200,0,1,weapons,0,0,0,8,null
 RECIPE: /material/plastic/,bag valve mask,/obj/item/bag_valve_mask,4,90,0,1,medical,0,0,60,8,null
 RECIPE: /material/plastic/,empty pill pack,/obj/item/weapon/pill_pack,1,30,0,1,medical,0,0,60,8,null
 RECIPE: /material/steel/,stethoscope,/obj/item/clothing/accessory/stethoscope,2,70,0,1,medical,0,0,40,8,null

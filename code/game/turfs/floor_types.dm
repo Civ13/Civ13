@@ -367,7 +367,7 @@
 					return
 				if (istype(H.wear_suit, /obj/item/clothing/suit/lifejacket))
 					return
-			if (ML && ML.stat == DEAD)
+			if (ML && ML.stat == DEAD && !ML.floats_when_dead()) // whales and seals float (whaling.dm)
 				spawn(60)
 					if (A && A.loc == src && !iscovered())
 						qdel(A)
