@@ -104,7 +104,7 @@ var/martial_probe_scholarly = FALSE
 		martial_probe_assert(N && N.era_tier == S[2] && N.category == "Military" && ("martial_disciplines" in N.prereqs), "node_[school_id]")
 	for (var/era in 0 to 9)
 		martial_probe_assert(eras["[era]"], "era_[era]_has_a_school")
-	martial_probe_assert(martial_schools.len == 12, "twelve_schools")
+	martial_probe_assert(martial_schools.len == 19, "nineteen_schools")
 
 	var/mob/living/human/martial_probe/H = new(locate(3, 3, 1))
 	H.stat = CONSCIOUS
@@ -327,7 +327,7 @@ var/martial_probe_scholarly = FALSE
 	martial_probe_assert(abs(martial_grapple_edge(K, fresh) - 1.3) < 0.001 && abs(martial_grapple_edge(fresh, K) - 1 / 1.3) < 0.001, "grapple_edge_both_ways")
 	martial_probe_assert(martial_grapple_edge(fresh, null) == 1, "grapple_edge_without_human_is_even")
 	for (var/school_id in martial_schools)
-		martial_probe_assert(islist(martial_school_moves(school_id)), "moves_[school_id]")
+		martial_probe_assert(islist(martial_school_moves(school_id)) != !!martial_school_weapon(school_id), "moves_or_weapon_[school_id]")
 
 	// --- a school picked in Character Setup (martial_setup.dm) ----------------------------
 	map.ordinal_age = 3
@@ -356,12 +356,71 @@ var/martial_probe_scholarly = FALSE
 	martial_probe_assert(prefs.martial_school == "pugilism", "setup_bad_pick_ignored")
 	var/list/setup = prefs.martial_setup_data(null)
 	var/list/rows = setup["schools"]
-	martial_probe_assert(setup["choice"] == "pugilism" && rows.len == 12 && setup["era"] == "Imperial Age", "setup_data_lists_schools")
+	martial_probe_assert(setup["choice"] == "pugilism" && rows.len == 19 && setup["era"] == "Imperial Age", "setup_data_lists_schools")
 	var/open_count = 0
 	for (var/list/row in rows)
 		open_count += row["open"]
-	martial_probe_assert(open_count == 6, "setup_data_marks_open_schools")
+	martial_probe_assert(open_count == 11, "setup_data_marks_open_schools")
 	map.ordinal_age = 0
+
+	// --- weapon schools (martial_weapons.dm) -------------------------------------------
+	var/mob/living/human/martial_probe/WS = new(locate(9, 3, 1))
+	WS.stat = CONSCIOUS
+	WS.canmove = TRUE
+	WS.hand = 0
+	martial_probe_rest(WS)
+	WS.a_intent = I_HARM
+	var/obj/item/weapon/material/spear/spear = new(WS.loc)
+	var/obj/item/weapon/material/sword/rapier/rapier = new(WS.loc)
+	var/obj/item/weapon/material/sword/gladius/gladius = new(WS.loc)
+	var/obj/item/weapon/material/sword/training/trainer = new(WS.loc)
+	var/obj/item/weapon/material/kitchen/utensil/knife/dagger/dagger = new(WS.loc)
+	var/obj/item/weapon/material/kitchen/utensil/knife/sickle/sickle = new(WS.loc)
+	var/obj/item/weapon/gun/projectile/bow/longbow/longbow = new(WS.loc)
+	martial_probe_assert(("spear" in martial_weapon_families(spear)) && ("fencing" in martial_weapon_families(rapier)) && ("sword" in martial_weapon_families(gladius)), "weapon_families")
+	martial_probe_assert(("longsword" in martial_weapon_families(trainer)) && ("knife" in martial_weapon_families(dagger)) && isnull(martial_weapon_families(sickle)) && ("bow" in martial_weapon_families(longbow)), "weapon_families_edges")
+	WS.set_martial_school("spear")
+	martial_probe_assert(WS.martial_weapon_school() == "spear" && WS.martial_school_weapon_ok(spear) && !WS.martial_school_weapon_ok(rapier), "spear_school_knows_its_weapon")
+	martial_probe_assert(!WS.practise_martial_forms(), "weapon_forms_need_the_weapon")
+	WS.put_in_active_hand(spear)
+	before = WS.martial_points("spear")
+	martial_probe_assert(WS.practise_martial_forms() && WS.martial_points("spear") > before, "weapon_forms_with_the_weapon")
+	martial_probe_rest(WS)
+	before = WS.martial_points("spear")
+	WS.practice_unarmed(1)
+	martial_probe_assert(WS.martial_points("spear") == before, "punches_do_not_train_a_weapon_school")
+	martial_probe_assert(martial_weapon_mult(WS, spear) == 1, "novice_spear_no_bonus")
+	var/mob/living/human/martial_probe/WT = new(locate(9, 4, 1))
+	WT.stat = CONSCIOUS
+	before = WS.martial_points("spear")
+	martial_probe_assert(martial_weapon_hit(WS, spear, WT) == 1 && abs(WS.martial_points("spear") - before - 0.25) < 0.001, "spear_hit_counts")
+	martial_probe_assert(martial_weapon_hit(WS, rapier, WT) == 1, "other_weapon_does_not_count")
+	WS.martial_progress["spear"] = 400
+	martial_probe_assert(abs(martial_weapon_mult(WS, spear) - 1.15) < 0.001 && martial_weapon_mult(WS, rapier) == 1, "master_spear_hits_harder")
+	martial_probe_assert(WS.combat_reactions_unlocked(spear) && WS.martial_reflex_hands_ok(), "spear_master_reflex_ready")
+	martial_probe_assert(WS.martial_reflex_for(COMBAT_TRIGGER_INCOMING, "chest", rapier) == "weapon_parry", "spear_parries")
+	martial_probe_assert(WS.martial_punch_mult("head") == 1 && WS.martial_grapple_power() == 1, "weapon_school_has_no_unarmed_moves")
+	WS.drop_from_inventory(spear)
+	martial_probe_assert(!WS.martial_reflex_hands_ok() && !WS.combat_reactions_unlocked(null), "no_weapon_no_reflex")
+	var/obj/structure/martial_gear/heavy_bag/WB = new(locate(9, 2, 1))
+	WS.put_in_active_hand(spear)
+	before = WS.martial_points("spear")
+	WB.attackby(spear, WS)
+	martial_probe_assert(WS.martial_points("spear") > before, "weapon_drill_on_gear")
+	martial_probe_rest(WS)
+	WS.drop_from_inventory(spear)
+	before = WS.martial_points("spear")
+	WB.attack_hand(WS)
+	martial_probe_assert(WS.martial_points("spear") == before, "bare_drill_does_not_train_a_weapon_school")
+	martial_probe_rest(WS)
+	WS.martial_school = "archery"
+	WS.martial_progress["archery"] = 150
+	martial_probe_assert(abs(martial_weapon_mult(WS, longbow) - 1.1) < 0.001 && isnull(WS.martial_reflex_for(COMBAT_TRIGGER_INCOMING, "chest", null)), "archery_aims_truer_without_a_reflex")
+	WS.martial_school = "shield_sword"
+	var/obj/item/weapon/shield/iron/shield = new(WS.loc)
+	WS.put_in_active_hand(gladius)
+	WS.put_in_inactive_hand(shield)
+	martial_probe_assert(WS.martial_reflex_bonus() == 10 && !WS.martial_weapon_forms_refusal(), "shield_and_sword_together")
 
 	// --- the old SS13 arts are gone -----------------------------------------------------------
 	martial_probe_assert(!text2path("/datum/martial_art"), "old_martial_art_datum_removed")

@@ -35,3 +35,20 @@ separately authorized reconciliation. There is no in-game reassignment command.
 The writer still reads and writes the same durable map field schema (v8, with
 v1–v7 readers). Keep a tested pre-update backup; do not downgrade to an older
 invitation-based writer to recover access.
+
+## Staff tools
+
+**Admin > Houses** (`code/modules/admin/house_staff.dm`) lists every house the
+land knows: houses on a faction roster, under a rejoin cooldown, or with a
+living character here. Each row shows the house's characters (online or not),
+its faction, when it joined and last played, the leader's seat, the offices it
+holds and its rejoin cooldowns. Staff can then pick a house and:
+
+- clear its rejoin cooldown for one faction, on the house and its characters;
+- remove it from its faction, with no rejoin cooldown;
+- put it into a faction, ignoring the member limit and any cooldown.
+
+A move goes through `faction_house_move()`, so every character of the house
+changes faction together and the roster place follows. Every act needs a
+reason, which goes to the admin log and the faction's recruitment audit.
+Native probe: `python3 tests/ecology_spawning/run_linux.py . tests/house_staff/probe.dm`.

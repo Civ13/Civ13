@@ -66,7 +66,10 @@
 		var/list/S = martial_schools[school_id]
 		var/list/moves = martial_school_moves(school_id)
 		var/style = "Striking and grappling"
-		if (islist(moves))
+		var/family = martial_school_weapon(school_id)
+		if (family)
+			style = "Weapon: [martial_weapon_family_name(family)]"
+		else if (islist(moves))
 			if (moves[1] >= 0.75 && moves[2] < 0.5)
 				style = "Striking"
 			else if (moves[2] >= 0.75 && moves[1] < 0.5)

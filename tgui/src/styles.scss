@@ -647,13 +647,13 @@ button.rs-row-main { cursor: pointer; }
 .computer-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .computer-prompt > span:first-child { margin-right: 4px; }
 .computer-status { min-height: 1.45em; }
-.computer-table { width: 100%; margin: 4px 0 8px; border-collapse: collapse; }
+.computer-table { width: 100%; margin: 4px 0 8px; border-collapse: collapse; overflow-wrap: break-word; }
 .computer-table th, .computer-table td { padding: 3px 8px 3px 0; text-align: left; vertical-align: middle; font-weight: normal; border-bottom: 1px dotted #1d3a22; }
 .computer-table thead th { color: var(--term-dim); border-bottom: 1px dashed var(--term-dim); }
 .computer-table .computer-num { text-align: right; padding-right: 16px; white-space: nowrap; }
 .computer-cli input, .computer-text { background: var(--term-bg); color: var(--term); border: 1px solid var(--term-dim); border-radius: 0; font: inherit; padding: 2px 6px; caret-color: var(--term); }
 .computer-cli input::placeholder { color: var(--term-dim); opacity: 1; }
-.computer-field { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.computer-field { display: flex; align-items: center; gap: 8px; margin: 6px 0; white-space: nowrap; }
 .computer-field input { flex: 0 1 320px; }
 .computer-text { display: block; width: 100%; min-height: 150px; resize: vertical; line-height: 1.4; }
 .computer-typed { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
@@ -666,6 +666,82 @@ button.rs-row-main { cursor: pointer; }
 .computer-chat { height: 190px; margin: 4px 0; padding: 4px 8px; overflow-y: auto; border: 1px solid var(--term-dim); white-space: pre-wrap; }
 .computer-posts { margin: 6px 0; padding: 0; list-style: none; }
 .computer-posts .computer-cmd { margin-left: 8px; }
+// The 2013 programs: a site's page, its address line and registry notes.
+.computer-page { margin: 6px 0 8px; padding: 6px 10px; border: 1px solid var(--term-dim); }
+.computer-page p { margin: 4px 0; white-space: pre-wrap; }
+.computer-heading { margin: 8px 0 4px; font: inherit; font-weight: bold; font-size: 17px; border-bottom: 1px solid var(--term-dim); }
+.computer-heading:first-child { margin-top: 2px; }
+.computer-bullets { margin: 4px 0; padding-left: 22px; list-style: square; }
+.computer-link { margin: 0 2px; text-decoration: underline; }
+.computer-address > span:last-child { padding: 1px 8px; border: 1px solid var(--term-dim); }
+.computer-notes { white-space: pre-wrap; }
+.computer-table .computer-message { font-weight: normal; }
+div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { margin: 0 4px 0 0; }
+
+// The desktop shell (2013): dark type on white windows over a blue desk, 15px with a 14px floor. It gives the
+// shared classes above its own colours through the same variables, so every program screen is restyled, not rewritten.
+.computer-desktop { --term: #1b2430; --term-dim: #4a5563; --term-bg: #fff; --desk-line: #b6bfcc; --desk-accent: #1d5fa8; display: flex; flex-direction: column; min-height: 506px; color: var(--term);
+  background: linear-gradient(160deg, #1e4f8a, #1b6f78); border: 2px solid #0f2740; border-radius: 4px; font: 15px/1.45 'Segoe UI', Tahoma, Verdana, sans-serif; overflow-wrap: anywhere; }
+.computer-desktop p { margin: 6px 0; line-height: 1.45; }
+.computer-desktop .computer-dim { color: var(--term-dim); }
+.computer-desktop--off { justify-content: center; align-items: center; background: #05070a; color: #e6e9ee; }
+.computer-desktop--off .computer-dim { color: #b8c0cc; }
+.computer-desk { flex: 1 1 auto; padding: 12px; }
+.computer-window { background: var(--term-bg); border: 1px solid #0f2740; border-radius: 4px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); overflow: hidden; }
+.computer-window-bar { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; background: #dde4ee; border-bottom: 1px solid var(--desk-line); }
+.computer-window-bar .computer-title { flex: 1 1 auto; }
+.computer-window-body { padding: 6px 12px 10px; }
+.computer-glyph { flex: 0 0 auto; padding: 3px; border-radius: 3px; background: #4a5568; color: #fff; }
+.computer-glyph--files { background: #9a6200; } .computer-glyph--net { background: #2b6cb0; } .computer-glyph--mail { background: #b83227; } .computer-glyph--chat { background: #2a7a52; }
+.computer-glyph--board { background: #6b46c1; } .computer-glyph--web { background: #1b6f8b; } .computer-glyph--market { background: #b02a78; } .computer-glyph--registry { background: #7b4a2a; }
+.computer-glyph--factory { background: #5a4e3c; } .computer-glyph--hardware { background: #2d3748; }
+.computer-close { display: flex; align-items: center; justify-content: center; width: 30px; height: 26px; padding: 0; background: transparent; color: var(--term); border: 1px solid transparent; border-radius: 3px; cursor: pointer; }
+.computer-close:hover:not(:disabled) { background: #b83227; color: #fff; }
+.computer-close:disabled { color: #8a94a3; cursor: default; }
+.computer-desktop .computer-cmd { margin: 2px 6px 2px 0; padding: 2px 10px; background: #eef1f5; color: var(--term); border: 1px solid #6f7b8c; border-radius: 3px; }
+.computer-desktop .computer-cmd:hover:not(:disabled), .computer-desktop .computer-cmd[aria-current] { background: var(--desk-accent); border-color: var(--desk-accent); color: #fff; }
+.computer-desktop .computer-cmd:disabled { background: transparent; border-style: dashed; border-color: #8a94a3; color: var(--term-dim); text-decoration: none; }
+.computer-desktop .computer-link { padding: 0 3px; background: transparent; border-color: transparent; color: var(--desk-accent); }
+.computer-desktop button:focus-visible, .computer-desktop input:focus-visible, .computer-desktop textarea:focus-visible { outline: 2px solid #0b3d75; outline-offset: 1px; }
+.computer-taskbar button:focus-visible { outline-color: #fff; }
+// The ">" before a row of commands belongs to the command line; a row left with no command is not drawn.
+.computer-desktop .computer-prompt > span[aria-hidden], .computer-desktop .computer-typed > span[aria-hidden] { display: none; }
+.computer-desktop p.computer-prompt:not(:has(button)) { display: none; }
+.computer-desktop .computer-prompt > span:first-child { color: var(--term-dim); }
+.computer-desktop .computer-table th, .computer-desktop .computer-table td { border-bottom: 1px solid #dfe4eb; }
+.computer-desktop .computer-table thead th { border-bottom: 1px solid var(--desk-line); font-weight: 600; }
+.computer-desktop .computer-table tbody th { font-weight: 600; }
+.computer-desktop input, .computer-desktop .computer-text { background: #fff; color: var(--term); border: 1px solid #6f7b8c; border-radius: 3px; font: inherit; padding: 2px 6px; }
+.computer-desktop input::placeholder { color: #5b6675; opacity: 1; }
+.computer-desktop .computer-typed input { border-width: 1px; }
+.computer-desktop .computer-message { border-left: 3px solid var(--desk-line); }
+.computer-desktop .computer-chat, .computer-desktop .computer-page { border-color: var(--desk-line); border-radius: 3px; background: #f7f9fb; }
+.computer-desktop .computer-heading { border-bottom-color: var(--desk-line); }
+.computer-desktop .computer-address > span:last-child { border-color: var(--desk-line); border-radius: 3px; background: #f7f9fb; }
+.computer-desktop .computer-status { min-height: 1.45em; margin: 0; padding: 3px 12px; background: rgba(8, 20, 34, .82); color: #fff; }
+.computer-desktop .computer-status:empty { background: transparent; }
+.computer-taskbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; background: #101c2a; color: #fff; }
+.computer-task { padding: 3px 12px; background: transparent; color: #fff; border: 1px solid #7d8b9c; border-radius: 3px; font: inherit; cursor: pointer; }
+.computer-task:hover:not(:disabled), .computer-task[aria-current] { background: #fff; color: #101c2a; border-color: #fff; }
+.computer-task:disabled { border-style: dashed; color: #b8c0cc; cursor: default; }
+.computer-task-gap { flex: 1 1 auto; }
+.computer-battery { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; }
+.computer-battery-meter { position: relative; width: 26px; height: 12px; border: 1px solid #fff; border-radius: 2px; }
+.computer-battery-meter::after { content: ''; position: absolute; top: 2px; right: -4px; width: 2px; height: 6px; background: #fff; }
+.computer-battery-meter > span { display: block; height: 100%; background: #fff; }
+.computer-brand { margin: 0 0 10px; color: #fff; font-size: 20px; font-weight: 600; } .computer-desktop .computer-brand { margin: 0 0 10px; }
+.computer-brand span { font-size: 15px; font-weight: normal; color: #e3ebf5; }
+.computer-launcher li { display: flex; }
+.computer-launcher ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.computer-launcher > p:not(.computer-brand) { color: #fff; }
+.computer-launch { display: grid; grid-template-columns: 40px 1fr; column-gap: 10px; align-items: center; width: 100%; min-height: 60px; padding: 5px 10px; background: #f4f6f9; color: var(--term); border: 1px solid #0f2740; border-radius: 4px; font: inherit; text-align: left; cursor: pointer; }
+.computer-launch .computer-glyph { grid-row: 1 / span 2; width: 40px; height: 40px; padding: 7px; border-radius: 4px; }
+.computer-launch-name { align-self: end; font-size: 16px; font-weight: 600; }
+.computer-launch-desc { align-self: start; font-size: 14px; line-height: 1.3; color: var(--term-dim); }
+.computer-launch:hover:not(:disabled) { background: #fff; border-color: #fff; box-shadow: 0 0 0 2px #fff; }
+.computer-launch:disabled { background: #cfd6df; border-style: dashed; cursor: default; }
+.computer-launch:disabled .computer-glyph { background: #5b6675; }
+.computer-launch:disabled .computer-launch-desc { color: #2f3946; }
 
 // People you remember: one card per person, portrait on the left.
 .remember-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }

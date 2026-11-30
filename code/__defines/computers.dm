@@ -46,3 +46,18 @@
 #define COMPUTER_POSTS_PER_HOUR 30
 // Terminal seats a timesharing host serves per processor tier.
 #define COMPUTER_SEATS_PER_TIER 4
+
+// 2013 desktops, laptops, routers and sites (phase 4).
+#define COMPUTER_SLOT_POWER "power"
+#define COMPUTER_SERVICE_WEB "web"
+#define COMPUTER_SERVICE_MARKET "market"
+#define COMPUTER_SERVICE_REGISTRY "registry"
+// Networks one search crosses through routers, and hostnames a router's filter holds.
+#define COMPUTER_ROUTER_NETWORKS 8
+#define COMPUTER_ROUTER_FILTER_MAX 16
+// Drive files whose names start with this are a site's pages.
+#define COMPUTER_WEB_PREFIX "WWW-"
+#define COMPUTER_MARKET_ADS 40
+#define COMPUTER_REGISTRY_ENTRIES 100
+#define COMPUTER_REGISTRY_FIELD_MAX 40
+#define COMPUTER_BATTERY_MAX 100
