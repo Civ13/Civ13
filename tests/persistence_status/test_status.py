@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COUNTS = (ROOT / 'code/modules/1713/battlereport_variables.dm').read_text()
 REPORT = (ROOT / 'code/modules/admin/verbs/1713.dm').read_text()
 PROCESS = (ROOT / 'code/processes/battlereport.dm').read_text()
+VOTE = (ROOT / 'code/datums/vote.dm').read_text()
 FACTIONS = (ROOT / 'code/game/mob/groups/factions.dm').read_text()
 spec = importlib.util.spec_from_file_location('status_dm_adapter', ROOT / 'tests/save_movement/source_adapter.py')
 adapter = importlib.util.module_from_spec(spec)
@@ -255,34 +256,39 @@ class PersistenceStatus(unittest.TestCase):
                 (True, False, None, True), (True, False, NS(kind='save'), True),
                 (True, False, NS(kind='load'), None), (True, True, None, None),
                 (False, True, NS(kind='load'), True)):
-            env.update(map=NS(persistence=persistence), persistence_load_recovery_required=recovery,
+            env.update(map=NS(persistence=persistence, perschadplus=False), persistence_load_recovery_required=recovery,
                        persistence_active_operation=operation)
+            env['persistence_round_active'] = adapter.project(VOTE, '/proc/persistence_round_active', '',
+                                                       dict(env, config=None))
             proc = project(source, '/proc/show_global_battle_report', 'shower, private=False', env)
             self.assertEqual(proc(object(), True), expected)
 
-    def test_persistence_suppresses_all_public_reports_before_the_census(self):
+    def test_public_reports_and_timer_use_the_same_persistence_modes(self):
         source = REPORT[REPORT.index('/proc/show_global_battle_report('):]
         source = source.split('\n\tvar/total_pirates', 1)[0] + '\n\treturn TRUE\n'
-        for persistence in (True, False):
-            env = dict(map=NS(persistence=persistence), persistence_load_recovery_required=False,
-                       persistence_active_operation=None)
-            run = project(source, '/proc/show_global_battle_report', 'shower, private=False', env)
-            self.assertEqual(run(None), None if persistence else True)
-            self.assertEqual(run(object()), None if persistence else True)
-            self.assertTrue(run(object(), True))
+        tick_guard = PROCESS.split('/process/battle_report/fire()\n', 1)[1].split('\t++BR_ticks', 1)[0]
+        for persist, chad, games, blocked in (
+                (False, False, 'TDM', False), (True, False, 'TDM', True),
+                (False, True, 'TDM', True), (False, False, 'PERSISTENCE', True)):
+            with self.subTest(persistence=persist, chad=chad, allowedgamemodes=games):
+                env = dict(map=NS(persistence=persist, perschadplus=chad),
+                           config=NS(allowedgamemodes=games),
+                           persistence_load_recovery_required=False, persistence_active_operation=None)
+                env['persistence_round_active'] = adapter.project(VOTE, '/proc/persistence_round_active', '', env)
+                run = project(source, '/proc/show_global_battle_report', 'shower, private=False', env)
+                self.assertEqual(run(None), None if blocked else True)
+                self.assertEqual(run(object()), None if blocked else True)
+                self.assertTrue(run(object(), True))
+                tick = adapter.project('/proc/guard()\n' + tick_guard + '\treturn TRUE\n',
+                                       '/proc/guard', '', env)
+                self.assertEqual(tick(), None if blocked else True)
+                action = REPORT.split('/client/proc/show_battle_report()\n', 1)[1]
+                entry = action.split('\n\tif (!processes', 1)[0]
+                action_guard = adapter.project('/proc/guard()\n' + entry + '\n\treturn TRUE\n',
+                                               '/proc/guard', 'src', dict(env, to_chat=lambda *args: None))
+                self.assertEqual(action_guard(object()), None if blocked else True)
 
-    def test_persistence_report_timer_never_advances(self):
-        prefix = PROCESS.split('/process/battle_report/fire()\n', 1)[1].split('\t++BR_ticks', 1)[0]
-        self.assertIn('show_global_battle_report(null)', PROCESS.split('/process/battle_report/fire()', 1)[1])
-        for persistence in (True, False):
-            run = adapter.project('/proc/guard()\n' + prefix + '\treturn TRUE\n',
-                                  '/proc/guard', '', {'map': NS(persistence=persistence)})
-            self.assertEqual(run(), None if persistence else True)
-
-    def test_admin_public_action_does_not_queue_or_claim_a_persistence_broadcast(self):
-        public = REPORT.split('/client/proc/show_battle_report()', 1)[1].split('/client/proc/see_battle_report()', 1)[0]
-        self.assertLess(public.index('if (map && map.persistence)'), public.index('message_admins('))
-        self.assertLess(public.index('\t\treturn'), public.index('BR_ticks ='))
+    def test_admin_can_still_view_a_private_report(self):
         private = REPORT.split('/client/proc/see_battle_report()', 1)[1].split('/proc/show_global_battle_report(', 1)[0]
         self.assertIn('show_global_battle_report(src, TRUE)', private)
 
