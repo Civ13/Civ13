@@ -3655,6 +3655,9 @@ RECIPE: /material/steel/,ship's gun turret,/obj/structure/cannon/modern/ship_tur
 RECIPE: /material/steel/,belt armour plate,/obj/structure/hull_armour,15,200,1,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,torpedo,/obj/item/naval_torpedo,14,240,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,magnetic torpedo,/obj/item/naval_torpedo/magnetic,16,280,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,depth charge,/obj/item/depth_charge,10,200,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,depth charge rack,/obj/structure/depth_charge_rack,15,240,1,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/steel/,hydrophone set,/obj/structure/hydrophone,12,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,anti-tank guided missile system,/obj/item/weapon/foldable/atgm,30,600,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,HEAT guided missile,/obj/item/ammo_casing/rocket/atgm,12,300,0,1,ammunition,0,0,0,8,null
 RECIPE: /material/steel/,HE guided missile,/obj/item/ammo_casing/rocket/atgm/he,12,300,0,1,ammunition,0,0,0,8,null

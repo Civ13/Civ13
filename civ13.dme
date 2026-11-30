@@ -1931,6 +1931,7 @@
 #include "code\modules\multiz\look_up.dm"
 #include "code\modules\multiz\window_lob.dm"
 #include "code\modules\multiz\standing_building_level.dm"
+#include "code\modules\naval\anti_submarine.dm"
 #include "code\modules\naval\berth.dm"
 #include "code\modules\naval\berth_breakup.dm"
 #include "code\modules\naval\berth_build.dm"
