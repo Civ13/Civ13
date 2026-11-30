@@ -240,9 +240,7 @@
 	if (!opened)
 		icon_state = "dumpster"
 	else
-		var/content_size = FALSE
-		for (var/obj/item/I in contents)
-			content_size += ceil(I.w_class/2)
+		var/content_size = occupied_item_units()
 		if (content_size <= storage_capacity*0.25)
 			icon_state = "dumpsteropen"
 		else if (content_size > storage_capacity*0.25 && content_size <= storage_capacity*0.75)
