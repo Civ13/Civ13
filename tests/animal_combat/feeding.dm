@@ -176,3 +176,43 @@
 	map.ID = original_id
 	combat_assert(!ecology_match_species(/mob/living/simple_animal/rabbit/arctic_hare, species) && !ecology_match_species(/mob/living/simple_animal/hostile/fox/arctic, species), "Antarctica admitted northern animals through a parent species")
 	feeding_clear()
+
+/mob/living/simple_animal/forage_probe
+	var/atom/forage_target
+	var/empty_searches = 0
+
+/mob/living/simple_animal/forage_probe/smart_step_towards(atom/target)
+	forage_target = target
+	return TRUE
+
+/mob/living/simple_animal/forage_probe/seek_hunting_food()
+	empty_searches++
+	return FALSE
+
+/proc/combat_forage_scan_checks()
+	feeding_clear()
+	var/mob/living/simple_animal/forage_probe/A = new(locate(1, 4, 1))
+	A.herbivore = TRUE
+	var/obj/structure/wild/smallbush/too_far = new(locate(8, 4, 1))
+	A.check_food()
+	combat_assert(!A.forage_target && A.empty_searches == 1, "Empty pasture scanned beyond six tiles or skipped the fallback")
+	var/obj/structure/wild/smallbush/nearby = new(locate(7, 4, 1))
+	A.check_food()
+	combat_assert(A.forage_target == nearby && A.empty_searches == 1, "Browse search missed a new bush after an empty pass")
+	var/turf/floor/grass/pasture = locate(6, 4, 1).ChangeTurf(/turf/floor/grass)
+	A.check_food()
+	combat_assert(A.forage_target == pasture, "Browse overrode available pasture")
+	var/obj/structure/hay_bale/bale = new(locate(4, 4, 1))
+	A.check_food()
+	combat_assert(A.forage_target == pasture, "Distant hay overrode available pasture")
+	pasture.graze_down()
+	A.check_food()
+	combat_assert(A.forage_target == bale, "No pasture available, but animal ignored distant hay")
+	qdel(bale)
+	A.check_food()
+	combat_assert(A.forage_target == nearby, "Grazed-down pasture masked a browsable bush")
+	qdel(too_far)
+	qdel(nearby)
+
+	qdel(A)
+	feeding_clear()
