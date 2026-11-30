@@ -104,13 +104,13 @@ The assigned bench ticks forward automatically, once every **10 seconds**, contr
 
 A bench must be at least the node's **minimum bench tier** (the era) before it can work on it at all — see [Bench tiers](#bench-tiers).
 
-### 2. Build a prototype (Prototype mode — 11 key nodes)
+### 2. Build a prototype (Prototype mode — 12 key nodes)
 
-Some inventions (Bronze Working, Iron Smithing, Gunpowder, Printing Press, Steam Power, Electricity, Nuclear Power, Mechanized Warfare, Powered Flight, Digital Computing, Digital Networks) need more than theory — they need a **working prototype**. These require **both** the full passive study **and** the matching prototype item fed to the bench (see the [reference table](#full-node-reference)) — it's an extra requirement, not a shortcut. Whichever you finish second is what completes the node: submit the prototype after study is done and it finishes at once; submit it early and the node completes the moment the ticks catch up.
+Some inventions (Bronze Working, Watermills, Gunpowder, Printing Press, Steam Power, Electricity, Powered Flight, Mechanized Warfare, Aviation & Rocketry, Nuclear Power, Digital Computing, Digital Networks) need more than theory — they need a **working prototype**. These require **both** the full passive study **and** the matching prototype item fed to the bench (see the [reference table](#full-node-reference)) — it's an extra requirement, not a shortcut. Whichever you finish second is what completes the node: submit the prototype after study is done and it finishes at once; submit it early and the node completes the moment the ticks catch up.
 
 [Research notes](#research-trade-goods-notes-and-books) still help on these techs, since they grant ticks toward the study half.
 
-**These are the era-changing capstones.** The first time *any* faction completes one ahead of the current era, the **whole world advances into that era**, with a server-wide announcement. Two eras can be opened from either side: the **Imperial** era opens with Gunpowder *or* the Printing Press, and the **World War II** era opens with Mechanized Warfare *or* Powered Flight, so a peaceful people never has to study weapons to move the world on. Existing factions retain their founding Main-tree baseline; they must earn later nodes. New factions receive the Main-tree baseline of their founding era, while factionless players follow the current Main-tree baseline. Specialist trees do not gain automatic completion. Capstones have a **passive tick cost of 5× the listed base cost** (the tick numbers in the reference table below are the pre-multiplier base values).
+**These are the era-changing capstones.** The first time *any* faction completes one ahead of the current era, the **whole world advances into that era**, with a server-wide announcement. Three eras can be opened from either side: the **Imperial** era opens with Gunpowder *or* the Printing Press, the **Industrial (1903)** era with Electricity *or* Powered Flight, and the **World War II** era with Mechanized Warfare *or* Aviation & Rocketry, so a peaceful people never has to study weapons to move the world on. Existing factions retain their founding Main-tree baseline; they must earn later nodes. New factions receive the Main-tree baseline of their founding era, while factionless players follow the current Main-tree baseline. Specialist trees do not gain automatic completion. Capstones have a **passive tick cost of 5× the listed base cost** (the tick numbers in the reference table below are the pre-multiplier base values).
 
 ### Studying samples (any Analysis/Prototype node)
 
@@ -188,7 +188,7 @@ The first bonus slot costs 300 silver-equivalent, the second costs 600, the thir
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
 |---|---|---|---|---|---|
 | Basic Toolmaking | 0 | 60 | 0 | Analysis | - |
-| Iron Tools | 2 | 130 | 1 | Analysis | Basic Toolmaking, Iron Smithing |
+| Iron Tools | 1 | 130 | 0 | Analysis | Basic Toolmaking, Iron Smithing |
 | Machined Tools | 4 | 200 | 3 | Analysis | Iron Tools, Steelmaking |
 | Power Tools | 6 | 270 | 5 | Analysis | Machined Tools, Electricity |
 
@@ -196,7 +196,7 @@ The first bonus slot costs 300 silver-equivalent, the second costs 600, the thir
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
 |---|---|---|---|---|---|
 | Bronze Working | 1 | 142 | 0 | **Prototype** (cast axehead mold) | Basic Toolmaking |
-| Iron Smithing | 2 | 195 | 1 | **Prototype** (ingot mold) | Bronze Working |
+| Iron Smithing | 1 | 195 | 0 | Analysis | Bronze Working |
 | Steelmaking | 4 | 200 | 3 | Analysis | Iron Smithing |
 | Alloys | 5 | 270 | 4 | Analysis | Steelmaking |
 
@@ -256,10 +256,10 @@ The first bonus slot costs 300 silver-equivalent, the second costs 600, the thir
 #### Power
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
 |---|---|---|---|---|---|
-| Watermills | 2 | 165 | 1 | Analysis | Resource Processing |
+| Watermills | 2 | 165 | 1 | **Prototype** (flour) | Resource Processing, Iron Smithing |
 | Steam Power | 4 | 300 | 3 | **Prototype** (machined handle) | Watermills, Iron Smithing |
 | Electricity | 5 | 352 | 4 | **Prototype** (cable coil) | Steam Power, Galvanic Cells |
-| Combustion Engine | 5 | 235 | 4 | Analysis | Steam Power, Steelmaking |
+| Combustion Engine | 4 | 235 | 3 | Analysis | Steam Power, Steelmaking |
 | Nuclear Power | 7 | 458 | 6 | **Prototype** (geiger counter) | Electricity, Alloys |
 | Hydraulic Fracturing | 8 | 400 | 7 | Analysis | Combustion Engine, Electricity |
 
@@ -274,9 +274,10 @@ Electricity unlocks the powered soil sifter and river concentrator. Hydraulic Fr
 | Rail & Steam | 4 | 200 | 3 | Analysis | Wagons & Ships, Steam Power |
 | Automobiles | 5 | 235 | 4 | Analysis | Wagons & Ships, Combustion Engine |
 | Lighter-than-Air Flight | 5 | 235 | 4 | Analysis | Wagons & Ships, Utilities |
-| Powered Flight | 6 | 270 | 5 | **Prototype** (small fuel tank) | Combustion Engine |
+| Powered Flight | 5 | 270 | 4 | **Prototype** (small fuel tank) | Combustion Engine |
 | Submarines | 5 | 270 | 4 | Analysis | Wagons & Ships, Combustion Engine, Electricity |
-| Aviation & Rocketry | 7 | 305 | 6 | Analysis | Powered Flight, Alloys |
+| Aviation & Rocketry | 6 | 305 | 5 | **Prototype** (aluminium airship plank) | Powered Flight, Alloys |
+| Rotorcraft | 7 | 340 | 6 | Analysis | Aviation & Rocketry |
 | Naval Aviation | 6 | 305 | 5 | Analysis | Powered Flight, Wagons & Ships |
 
 #### Infrastructure

@@ -13,14 +13,14 @@ Two light planes on a runway, nose to the east.
 | Aircraft hangar | 40 steel | Powered Flight | Industrial 126 |
 | Runway (one tile) | 1 stone | Powered Flight | Industrial 126 |
 | Light plane | 40 wood, 10 steel, 6 glass, 8 cloth, 8 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
-| Cabin plane | 48 aluminium, 16 steel, 8 glass, 8 cloth, 8 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
+| Cabin plane | 48 aluminium, 16 steel, 8 glass, 8 cloth, 8 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Trainer | 28 wood, 8 steel, 4 glass, 6 cloth, 6 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
-| Cargo plane | 44 aluminium, 16 steel, 6 glass, 2 cloth, 8 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
-| Twin-engine plane | 64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
-| Airliner | 90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
+| Cargo plane | 44 aluminium, 16 steel, 6 glass, 2 cloth, 8 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Twin-engine plane | 64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Airliner | 90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Jet fighter | 70 aluminium, 40 steel, 6 glass, 2 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
-| Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
-| Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
+| Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Rotorcraft | Built at the hangar |
+| Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Radar station | 25 steel | Powered Flight | None |
 | ILS localizer | 10 electronics | Powered Flight | Industrial 126 |
 | ILS glide slope antenna | 8 electronics | Powered Flight | Industrial 126 |
@@ -34,7 +34,7 @@ Two light planes on a runway, nose to the east.
 | Gasbag | 4 leather | Lighter-than-Air Flight | Industrial 126 |
 | Airship yard | 40 wood | Lighter-than-Air Flight | Industrial 126 |
 
-**Powered Flight** is a World War II (1943) node in the Vehicles line. It needs **Combustion Engine**, and Aviation & Rocketry is researched after it. The hangar is in the **production** crafting category and runway in **roads**. The hangar only assembles planes for a faction that has finished the Powered Flight node. With Powered Flight alone it builds the wood-and-cloth **trainer** and **light plane** and the **early helicopter**. The all-metal **cabin**, **cargo** and **twin-engine** planes, the **airliner**, the **jet fighter** and the **helicopter** also need **Aviation & Rocketry**, and so does a twin-engine plane built by hand.
+**Powered Flight** is an Early Modern (1903) node in the Vehicles line. It needs **Combustion Engine**; **Aviation & Rocketry** (World War II, 1943) is researched after it, and **Rotorcraft** (Cold War, 1969) after that. The hangar is in the **production** crafting category and runway in **roads**. The hangar only assembles planes for a faction that has finished the Powered Flight node. With Powered Flight alone it builds the wood-and-cloth **trainer** and **light plane**. The all-metal **cabin**, **cargo** and **twin-engine** planes, the **airliner**, the **jet fighter** and the **early helicopter** also need **Aviation & Rocketry**, and so does a twin-engine plane built by hand. The **helicopter** needs **Rotorcraft**.
 
 ## Building the hangar and the plane
 
@@ -63,7 +63,7 @@ The **jet fighter** uses the twin-engine plane's airframe, 5 tiles across and 4 
 
 ## The helicopter
 
-After **Aviation & Rocketry** the hangar also builds a **UH-1 helicopter**. It is 3 tiles wide and 7 long, with the pilot on the front right, a co-pilot beside them and five cabin seats. It is built in the **7x7** square northeast of the hangar, so clear that much room first. Its turboshaft engine burns **diesel**. It needs no runway, and it is too big to hangar.
+After **Rotorcraft** the hangar also builds a **UH-1 helicopter**. It is 3 tiles wide and 7 long, with the pilot on the front right, a co-pilot beside them and five cabin seats. It is built in the **7x7** square northeast of the hangar, so clear that much room first. Its turboshaft engine burns **diesel**. It needs no runway, and it is too big to hangar.
 
 **Flying it:**
 - **Cyclic.** The pilot flies from the cyclic: use it to start the engine and fly forward faster, and right-click it to slow down. The left and right keys work the pedals and turn it, on the spot while it hovers.
@@ -80,7 +80,7 @@ After **Aviation & Rocketry** the hangar also builds a **UH-1 helicopter**. It i
 - **Caution lamps:** engine out and low rotor speed (red), and low fuel and terrain ahead (amber).
 - **Text under the panel:** your heading and speed, your height above the ground, and the map edge ahead when there is one.
 
-**The early helicopter.** With Powered Flight alone the hangar builds a small two-seat **early helicopter**.
+**The early helicopter.** After Aviation & Rocketry the hangar builds a small two-seat **early helicopter**.
 - **Size:** it is 3 tiles wide and 5 long, built in the **5x5** square northeast of the hangar. The pilot and one passenger sit side by side.
 - **Fuel:** its piston engine burns **gasoline**.
 - **Flying:** it flies with the same controls and panel as the UH-1. Its engine is weak, so it climbs only slowly. At the top notch of the collective, the rotor droops and the low rotor lamp lights.
