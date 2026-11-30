@@ -356,6 +356,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 		"Cargo plane" = /obj/structure/vehicleparts/axis/aircraft/cargo_plane,
 		"Twin-engine plane" = /obj/structure/vehicleparts/axis/aircraft/twin_plane,
 		"Airliner" = /obj/structure/vehicleparts/axis/aircraft/airliner,
+		"Jet fighter" = /obj/structure/vehicleparts/axis/aircraft/jet_fighter,
 		"Helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/huey,
 		)
 	return models
@@ -374,6 +375,8 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 			return aircraft_twin_plane_layout
 		if ("Airliner")
 			return aircraft_airliner_layout()
+		if ("Jet fighter")
+			return aircraft_jet_fighter_layout()
 		if ("Helicopter")
 			return aircraft_huey_layout
 	return null
@@ -384,7 +387,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 	switch (model)
 		if ("Trainer")
 			return 3
-		if ("Twin-engine plane")
+		if ("Twin-engine plane", "Jet fighter")
 			return 5
 		if ("Airliner")
 			return 6
@@ -394,7 +397,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 
 // How many sections wide a hangar model is: its wingspan.
 /proc/aircraft_model_width(model)
-	return (model == "Twin-engine plane" || model == "Airliner") ? 5 : 3
+	return (model == "Twin-engine plane" || model == "Airliner" || model == "Jet fighter") ? 5 : 3
 
 /proc/build_aircraft_model(model, turf/origin)
 	var/axis_type = aircraft_models()[model]

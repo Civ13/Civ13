@@ -1,0 +1,209 @@
+// Radar station (Val, 2026-11-30): early warning of aircraft, from 1943.
+//
+// A lattice mast with a bedspring array and an operator's cabinet, built
+// with Powered Flight. Wire it to a powered cable and switch it on: while it
+// runs it draws RADAR_POWER from the grid and sweeps every RADAR_SWEEP. Any
+// aircraft in the air within RADAR_RANGE tiles of the mast shows on the scope
+// (use the station to read it), and a new contact sets the alarm lamp and
+// tells everyone standing by it. When the grid fails it switches itself off.
+//
+// Only `on` is saved; the sweep starts again after a load. Nothing sleeps.
+
+#define RADAR_RANGE 60
+#define RADAR_POWER 40
+#define RADAR_SWEEP (5 SECONDS)
+#define RADAR_ALARM_SWEEPS 2 // how many sweeps the lamp stays lit after a new contact
+
+/obj/structure/radar_station
+	name = "radar station"
+	desc = "A lattice mast carrying a turning dipole array, with an operator's cabinet and scope at its foot. Wire it to a powered cable and switch it on to see aircraft in the air for sixty tiles around."
+	icon = 'icons/obj/structures/radar_station.dmi'
+	icon_state = "radar_off"
+	anchored = TRUE
+	density = TRUE
+	flags = CONDUCT
+	powerneeded = 0
+	var/on = FALSE
+	var/tmp/list/known_contacts // aircraft seen on the last sweep
+	var/tmp/alarm = 0 // sweeps the alarm lamp has left to burn
+	var/tmp/sweeping = FALSE
+
+/obj/structure/radar_station/Destroy()
+	on = FALSE
+	known_contacts = null
+	if (powersource)
+		powerneeded = 0
+		draw_cable_power()
+	return ..()
+
+/obj/structure/radar_station/update_icon()
+	if (!on)
+		icon_state = "radar_off"
+	else
+		icon_state = alarm > 0 ? "radar_alert" : "radar_on"
+
+/obj/structure/radar_station/after_load()
+	..()
+	if (on)
+		on = FALSE
+		switch_on(null, TRUE)
+
+// The aircraft in the air within range of the mast, by distance.
+/obj/structure/radar_station/proc/radar_contacts()
+	. = list()
+	var/turf/here = get_turf(src)
+	if (!here)
+		return
+	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
+		if (QDELETED(A))
+			continue
+		var/turf/T = get_turf(A)
+		if (!T)
+			continue
+		var/turf/ground = radar_ground_under(T, here.z)
+		if (!ground || get_dist(ground, here) > RADAR_RANGE)
+			continue
+		.[A] = get_dist(ground, here)
+	sortTim(., /proc/cmp_numeric_asc, TRUE)
+
+// The tile on the radar's level under an aircraft, or null when it flies
+// over some other ground.
+/obj/structure/radar_station/proc/radar_ground_under(turf/T, z)
+	var/level = T.z
+	for (var/i in 1 to 4)
+		if (level == z)
+			return locate(T.x, T.y, z)
+		level = multiz_level_below(level)
+		if (!level)
+			return null
+	return null
+
+/obj/structure/radar_station/proc/radar_contact_line(obj/structure/vehicleparts/axis/aircraft/A, distance, party)
+	var/turf/here = get_turf(src)
+	var/turf/T = get_turf(A)
+	var/turf/ground = locate(T.x, T.y, here.z)
+	return "[sea_contact_name(A, party)]: [distance] tiles [submarine_bearing(here, ground)], heading [dir2text(A.dir)], [A.flight_state == AIRCRAFT_CRUISE ? "high" : "low"]."
+
+// The party whose craft are marked as ours: the reader's faction.
+/obj/structure/radar_station/proc/radar_party(mob/living/human/H)
+	return istype(H) ? party_train_party_of(H) : null
+
+/obj/structure/radar_station/proc/scope_text(mob/living/human/H)
+	var/list/contacts = radar_contacts()
+	if (!contacts.len)
+		return "The scope is clear: no aircraft within [RADAR_RANGE] tiles."
+	var/list/lines = list("Aircraft within [RADAR_RANGE] tiles:")
+	for (var/obj/structure/vehicleparts/axis/aircraft/A in contacts)
+		lines += radar_contact_line(A, contacts[A], radar_party(H))
+	return jointext(lines, "<br>")
+
+// TRUE when the grid gave it power.
+/obj/structure/radar_station/proc/radar_powered()
+	powerneeded = RADAR_POWER
+	if (draw_cable_power())
+		return TRUE
+	powerneeded = 0
+	draw_cable_power()
+	return FALSE
+
+/obj/structure/radar_station/proc/switch_on(mob/user, quiet = FALSE)
+	if (on)
+		return TRUE
+	if (!radar_powered())
+		if (user)
+			to_chat(user, SPAN_WARNING("\The [src] needs a powered cable with [RADAR_POWER] power to spare."))
+		return FALSE
+	on = TRUE
+	known_contacts = list()
+	for (var/A in radar_contacts())
+		known_contacts += A
+	alarm = 0
+	update_icon()
+	if (user && !quiet)
+		user.visible_message(SPAN_NOTICE("[user] switches \the [src] on. The array starts to turn."))
+	if (!sweeping)
+		sweeping = TRUE
+		addtimer(CALLBACK(src, PROC_REF(radar_sweep)), RADAR_SWEEP)
+	return TRUE
+
+/obj/structure/radar_station/proc/switch_off(mob/user, reason)
+	if (!on)
+		return
+	on = FALSE
+	alarm = 0
+	known_contacts = null
+	powerneeded = 0
+	draw_cable_power()
+	update_icon()
+	if (user)
+		user.visible_message(SPAN_NOTICE("[user] switches \the [src] off."))
+	else if (reason)
+		visible_message(SPAN_WARNING(reason))
+
+// One turn of the array: power, then any new contacts.
+/obj/structure/radar_station/proc/radar_sweep()
+	if (QDELETED(src) || !on)
+		sweeping = FALSE
+		return
+	if (!radar_powered())
+		sweeping = FALSE
+		switch_off(null, "\The [src] winds down: the power has failed.")
+		return
+	var/list/contacts = radar_contacts()
+	var/list/fresh = list()
+	for (var/A in contacts)
+		if (!(A in known_contacts))
+			fresh += A
+	known_contacts = list()
+	for (var/A in contacts)
+		known_contacts += A
+	if (fresh.len)
+		alarm = RADAR_ALARM_SWEEPS
+		for (var/obj/structure/vehicleparts/axis/aircraft/A in fresh)
+			radar_announce(A, contacts[A])
+	else if (alarm > 0)
+		alarm--
+	update_icon()
+	addtimer(CALLBACK(src, PROC_REF(radar_sweep)), RADAR_SWEEP)
+
+/obj/structure/radar_station/proc/radar_announce(obj/structure/vehicleparts/axis/aircraft/A, distance)
+	var/turf/here = get_turf(src)
+	var/turf/T = get_turf(A)
+	if (!here || !T)
+		return
+	var/turf/ground = locate(T.x, T.y, here.z)
+	playsound(here, 'sound/machines/ping.ogg', 40, TRUE)
+	for (var/mob/living/human/H in view(7, here))
+		to_chat(H, SPAN_WARNING("\The [src] buzzes: new aircraft, [sea_contact_name(A, radar_party(H))], [distance] tiles [submarine_bearing(here, ground)]."))
+
+/obj/structure/radar_station/attack_hand(mob/living/human/H)
+	if (!istype(H))
+		return ..()
+	if (!on)
+		switch_on(H)
+		return
+	var/choice = player_input(H, "The array is turning.", "[src]", null, "anything", list("Read the scope", "Switch off"), TRUE)
+	if (!choice || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
+		return
+	if (choice == "Switch off")
+		switch_off(H)
+		return
+	to_chat(H, SPAN_NOTICE(scope_text(H)))
+
+/obj/structure/radar_station/attackby(obj/item/W, mob/user)
+	if (is_tool(W, TOOL_WRENCH))
+		if (on)
+			to_chat(user, SPAN_WARNING("Switch it off first."))
+			return
+		toggle_anchor(user)
+		return
+	return ..()
+
+/obj/structure/radar_station/examine(mob/user)
+	..()
+	to_chat(user, SPAN_NOTICE("It is [on ? "on, drawing [RADAR_POWER] power" : "off"][anchored ? "" : " and not bolted down"]."))
+
+#undef RADAR_RANGE
+#undef RADAR_POWER
+#undef RADAR_SWEEP
+#undef RADAR_ALARM_SWEEPS

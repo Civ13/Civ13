@@ -2366,6 +2366,7 @@ RECIPE: /material/steel/,hot press,/obj/structure/hot_press,12,240,1,1,productio
 RECIPE: /material/steel/,industrial acidic bath,/obj/structure/converter/acid_bath,12,200,1,1,production,175,0,180,8,null
 
 RECIPE: /material/steel/,petroleum refinery,/obj/structure/refinery,22,230,1,1,production,110,0,0,8,null
+RECIPE: /material/steel/,coal liquefaction plant,/obj/structure/coal_liquefaction,30,300,1,1,production,110,0,0,8,null
 RECIPE: /material/steel/,biofuel refinery,/obj/structure/refinery/biofuel,18,200,1,1,production,115,0,0,8,null
 RECIPE: /material/steel/,offshore survey kit,/obj/item/weapon/offshore_survey_kit,2,80,0,1,production,90,0,0,8,null
 RECIPE: /material/steel/,offshore platform kit,/obj/item/weapon/bridge_span/offshore,24,220,0,1,production,110,0,0,8,null
@@ -3637,10 +3638,14 @@ RECIPE: /material/steel/,flamethrower hose,/obj/item/weapon/flamethrower,8,240,0
 RECIPE: /material/steel/,flamethrower fuel backpack,/obj/item/weapon/reagent_containers/glass/flamethrower,10,240,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,anti-personnel mine,/obj/item/mine/ap,4,120,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,anti-tank mine,/obj/item/mine/at,8,180,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,M1A1 bazooka,/obj/item/weapon/gun/launcher/rocket/bazooka,12,300,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,Panzerschreck rocket launcher,/obj/item/weapon/gun/launcher/rocket/rpb54,14,320,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,PIAT launcher,/obj/item/weapon/gun/launcher/rocket/piat,14,320,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,contact naval mine,/obj/item/naval_mine,10,200,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,magnetic naval mine,/obj/item/naval_mine/magnetic,12,240,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,degaussing coil,/obj/structure/degaussing_coil,15,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,wiping station,/obj/structure/wiping_station,20,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,radar station,/obj/structure/radar_station,25,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,magnetic sweep reel,/obj/structure/mine_sweep/magnetic,10,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,Oropesa sweep,/obj/structure/mine_sweep/oropesa,8,200,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,torpedo tube,/obj/structure/torpedo_tube,25,300,1,1,weapons,0,0,0,8,null

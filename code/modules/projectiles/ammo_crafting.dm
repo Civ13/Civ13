@@ -92,6 +92,18 @@
 	return
 
 //Rockets!
+// The rounds a booster and warhead can be made into, by name, for what user knows.
+/proc/rocket_round_choices(mob/user)
+	. = list()
+	var/mob/living/human/H = ishuman(user) ? user : null
+	if (crafting_node_allowed(H, "mechanized_war"))
+		.["Bazooka rocket (M6A1 HEAT)"] = /obj/item/ammo_casing/rocket/bazooka
+		.["Panzerschreck rocket (HEAT)"] = /obj/item/ammo_casing/rocket/rpb54
+		.["PIAT bomb (HEAT)"] = /obj/item/ammo_casing/rocket/piat
+	if (crafting_node_allowed(H, "missiles"))
+		.["RPG-7 rocket (HEAT)"] = /obj/item/ammo_casing/rocket/pg7v
+		.["RPG-7 rocket (fragmentation)"] = /obj/item/ammo_casing/rocket/og7v
+
 /obj/item/stack/ammopart/casing/booster/attackby(obj/item/W as obj, mob/user as mob)
 	if (!istype(W)) return
 	if (istype(W, /obj/item/weapon/reagent_containers) && gunpowder < gunpowder_max*amount)
@@ -104,17 +116,16 @@
 		else if (W.amount < amount)
 			to_chat(user, "<span class = 'notice'>Not enough warheads. Add more warheads to the stack.</span>")
 		else if (W.amount >= amount)
-			var/list/listing = list("Cancel")
-			listing += list("HEAT", "Fragmentation")
-
-			var/input = WWinput(user, "What warhead do you want to make?", "Rocket Propeled Grenade Making", "Cancel", listing)
-			switch (input)
-				if ("Cancel")
-					return
-				if ("HEAT")
-					resultpath = /obj/item/ammo_casing/rocket/pg7v
-				if ("Fragmentation")
-					resultpath = /obj/item/ammo_casing/rocket/og7v
+			// The WW2 launchers' rounds come with Mechanized Warfare, the RPG-7's with Missiles.
+			var/list/rounds = rocket_round_choices(user)
+			if (!rounds.len)
+				to_chat(user, SPAN_WARNING("You don't know how to make any rocket rounds."))
+				return
+			var/list/listing = list("Cancel") + rounds
+			var/input = WWinput(user, "What rocket do you want to make?", "Rocket Making", "Cancel", listing)
+			if (!input || input == "Cancel" || !(input in rounds))
+				return
+			resultpath = rounds[input]
 
 			// The menu sleeps: a lagged repeat click must not reuse a booster or
 			// warheads that the first answer already spent.
