@@ -164,10 +164,18 @@ the patient's record on it: blood type, current illness, resistances, lost
 limbs and fitted prostheses, and the doctor's name. The patient carries the
 sheet like any paper, so it travels between regions with them.
 
+Phase 3c (open fractures, `code/modules/medicine/open_fractures.dm`): a
+break under a deep cut or puncture (20 damage or more) on the same part is an
+open fracture. Splinted, it still mends, but at half pace until the bone is
+set. Only a surgeon whose society knows Surgical Theory can set it, by using
+another splint as for a closed break, and only once the wound over it is
+clean (soap or a spirits rinse). Once set, or once the wound closes, it
+mends at the usual pace. The handbook names an open fracture and gives its
+first aid.
+
 Still to build:
 
 - Infirmary role: sanitation (washed bedding, cleaned floors).
-- Setting compound fractures at Surgical Theory.
 
 ## Phase 4 - 1873 and 1903: clean operating rooms and the lab
 

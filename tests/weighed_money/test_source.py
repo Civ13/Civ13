@@ -25,7 +25,18 @@ class WeighedMoneySource(unittest.TestCase):
         self.assertIn('"copper" = 0.1,', self.text)
         self.assertIn('"silver" = 1,', self.text)
         self.assertIn('"gold" = 4)', self.text)
-        self.assertIn('C.amount * C.value', self.text)
+
+    def test_only_classified_coins_use_their_live_stack_value(self):
+        block = self.text.split('/proc/weighed_money_of(obj/item/I)\n', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn(
+            '\tvar/obj/item/stack/money/C = I\n'
+            '\tif (istype(C))\n'
+            '\t\tvar/metal = C.coin_metal()\n'
+            '\t\tif (!isnull(metal))\n'
+            '\t\t\treturn list(metal, C.amount, C.amount * C.value)\n',
+            block,
+        )
+        self.assertNotRegex(block, r'istype\([^\n]+,\s*/obj/item/stack/money/')
 
     def test_mat_override_calls_parent(self):
         block = self.text.split('/obj/structure/barter_mat/attackby(obj/item/I, mob/user)')[1]

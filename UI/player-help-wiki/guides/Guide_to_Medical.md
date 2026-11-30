@@ -281,6 +281,13 @@ splint on someone's splinted broken limb to set the bone. It takes about
 6 seconds, does not use up the splint, and halves the mending time left.
 Each break can be set once, and nobody can set their own bone.
 
+**Open fractures:** A break under a deep cut or puncture on the same limb is
+an open fracture, and the doctor's handbook names it. Splinted, it mends at
+half pace until the bone is set. Setting an open fracture needs a surgeon
+whose society knows Surgical Theory, and the wound over the break must be
+clean first: wash it with soap in hand, or rinse it with wine or spirits.
+Once set, or once the wound has closed, it mends at the usual pace.
+
 **Holding a broken bone:** With no splint to hand, hold the break still
 yourself. Use grab intent with an empty hand and click yourself while
 aiming at the broken limb. While that hand stays empty the bone counts as

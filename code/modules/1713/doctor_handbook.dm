@@ -148,6 +148,8 @@
 				first_aid |= "wound_infection"
 			if (broken)
 				first_aid |= "fracture"
+			if (e.is_compound_fracture())
+				first_aid |= "open_fracture"
 			if (e.burn_dam > 2)
 				first_aid |= "burns"
 			if (wounds || infected || broken || internal || open || bleeding || internal || foreign)
@@ -169,7 +171,7 @@
 					inner += "[sev ? severity_adj[sev] : "dismissable"] burns"
 					inner += " [foreign || internal || broken ? "and " : "at"]"
 				if (broken)
-					inner += "broken bones"
+					inner += e.is_compound_fracture() ? "an open fracture" : "broken bones"
 					inner += " [foreign || internal ? "and " : "in"]"
 				if (internal)
 					inner += "signs of internal bleeding"

@@ -363,6 +363,24 @@ class Phase6d(unittest.TestCase):
         self.assertIn("write_medical_record(user, H)", HANDBOOK)
 
 
+class Phase3c(unittest.TestCase):
+    def test_open_fractures(self):
+        dm = read("code/modules/medicine/open_fractures.dm")
+        self.assertIn('medicine_can_supply(user, "surgical_theory")', dm)
+        self.assertIn("has_unclean_open_wound()", dm)
+        self.assertIn("if (bone_set || !is_compound_fracture())", dm)
+        organ = read("code/modules/organs/organ_external.dm")
+        heal = block(organ, "/obj/item/organ/external/proc/handle_fracture_healing(")
+        self.assertLess(heal.index("fracture_heal_ticks += owner.lying ? 2 : 1"), heal.index("fracture_heal_ticks -= open_fracture_lag()"))
+        setter = block(FIRST_LINE, "/obj/item/stack/medical/splint/proc/try_set_bone(")
+        self.assertEqual(setter.count("open_fracture_refusal(user)"), 2)
+        self.assertLess(setter.index("open_fracture_refusal(user)"), setter.index("kneel_wait("))
+        self.assertIn('first_aid |= "open_fracture"', HANDBOOK)
+        self.assertEqual(MATRIX["remedies"]["open_fracture_setting"]["node"], "surgical_theory")
+        ail = next(a for a in MATRIX["ailments"] if a["id"] == "open_fracture")
+        self.assertIn("open_fracture_setting", [p[0] for p in ail["remedies"]])
+
+
 class Docs(unittest.TestCase):
     def test_no_timer_death_claim(self):
         doc = read("docs/disease-survival.md")

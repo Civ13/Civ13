@@ -26,15 +26,11 @@ var/global/list/weighed_metal_worth = list(
 
 // list(metal, shekels, silver worth) for something a balance can weigh, or null.
 /proc/weighed_money_of(obj/item/I)
-	if (istype(I, /obj/item/stack/money/coppercoin))
-		var/obj/item/stack/money/C = I
-		return list("copper", C.amount, C.amount * C.value)
-	if (istype(I, /obj/item/stack/money/silvercoin))
-		var/obj/item/stack/money/C = I
-		return list("silver", C.amount, C.amount * C.value)
-	if (istype(I, /obj/item/stack/money/goldcoin))
-		var/obj/item/stack/money/C = I
-		return list("gold", C.amount, C.amount * C.value)
+	var/obj/item/stack/money/C = I
+	if (istype(C))
+		var/metal = C.coin_metal()
+		if (!isnull(metal))
+			return list(metal, C.amount, C.amount * C.value)
 	if (istype(I, /obj/item/stack/material))
 		var/obj/item/stack/material/S = I
 		var/metal = S.material ? S.material.name : null
