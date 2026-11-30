@@ -1,0 +1,183 @@
+// Large submarines from the slipway (code/modules/naval/hull_diving.dm, step 6
+// of the underwater bases plan), on a synthetic open sea with no clients.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 10
+	maxy = 10
+	maxz = 4
+	turf = /turf
+	visibility = 0
+	sleep_offline = FALSE
+
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+
+/world/Topic()
+	return null
+
+/client/New()
+	del(src)
+
+/obj/map_metadata/diving_probe_fixture
+	sea_layer_surface_z = 3
+	building_levels = TRUE
+/obj/map_metadata/diving_probe_fixture/New()
+	return
+
+var/diving_failures = 0
+var/diving_runtime_error = FALSE
+/proc/diving_probe_check(condition, label)
+	if (!condition)
+		diving_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	diving_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/proc/diving_probe_world()
+	config = new
+	config.webhook_can_fire = FALSE
+	config.ToRban = FALSE
+	makeDatumRefLists()
+	GLOB.all_observable_events = list()
+	GLOB.moved_event = new /decl/observ/moved
+	GLOB.dir_set_event = new /decl/observ/dir_set
+	GLOB.name_set_event = new /decl/observ/name_set
+	GLOB.stat_set_event = new /decl/observ/stat_set
+	GLOB.nanomanager = new /datum/nanomanager
+	job_master = new /datum/controller/occupations()
+	ticker = new
+	ticker.current_state = GAME_STATE_PLAYING
+	processes.time_of_day = new
+	processes.weather = new
+	map = new /obj/map_metadata/diving_probe_fixture
+	map.ID = MAP_NOMADS_CONTINENTAL
+	map.persistence = TRUE
+	map.times_of_day = list("Morning", "Evening")
+	times_of_day = map.times_of_day
+	season = "SUMMER"
+	time_of_day = "Evening"
+	game_id = "synthetic-diving"
+	var/area/caribbean/nomads/semiarid/base = new
+	for (var/turf/T in world)
+		base.contents += T
+		T.ChangeTurf(T.z <= 2 ? /turf/floor/beach/water/deep/saltwater/underwater/sea_layer : (T.z == 3 ? /turf/floor/beach/water/deep/saltwater : /turf/sky/building), FALSE, FALSE)
+	initialize_persistence_zones()
+	map_storage.record_compiled_dimensions()
+	seabed_zone_pass(1)
+	seabed_zone_pass(2)
+	hull_ledger_timer_off = TRUE
+	diving_probe_check(multiz_level_below(3) == 2 && multiz_level_below(2) == 1 && sea_layer_cell(locate(4, 4, 2)) && sea_layer_open_surface(locate(4, 4, 3)) && building_open_turf(locate(4, 4, 4)) && seabed_zones_ready, "synthetic navigable shelf exists under the hull")
+
+
+
+// A 5x5 steel hull: every tile plated and under a concrete slab, the rim
+// watertight bulkheads round a 3x3 compartment.
+/proc/diving_probe_hull()
+	for (var/x = 3 to 7)
+		for (var/y = 3 to 7)
+			var/turf/T = locate(x, y, 3)
+			var/obj/covers/steelplating/F = new(T)
+			F.updateturf()
+			var/obj/structure/roof_support/S = new(T)
+			S.density = FALSE
+			building_construct_roof(T, /obj/roof/concrete, null)
+			if (x == 3 || x == 7 || y == 3 || y == 7)
+				new /obj/structure/hull_bulkhead(T)
+	var/obj/structure/hull_tiller/H = new(locate(5, 5, 3))
+	diving_probe_check(isnull(H.commission("Diving test", NORTH)) && H.craft && H.craft.ledger, "a sealed steel hull commissions")
+	return H
+
+/proc/diving_probe()
+	diving_probe_world()
+	// The seabed under her is open water out to x 8, the deep beyond.
+	for (var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S in block(locate(1, 1, 2), locate(world.maxx, world.maxy, 2)))
+		S.depth_zone = S.x <= 8 ? SEA_ZONE_OPEN : SEA_ZONE_DEEP
+	var/obj/structure/hull_tiller/H = diving_probe_hull()
+	var/datum/craft/C = H.craft
+	var/datum/craft_body/built/B = C.body
+	var/datum/hull_ledger/L = C.ledger
+	diving_probe_check(L.tiles == 25 && !L.submersible(), "a plain hull is not a submarine")
+	diving_probe_check(findtext(L.dive_refusal(), "diving station"), "she cannot dive with no diving station ([L.dive_refusal()])")
+	var/obj/structure/hull_dive_station/station = new(locate(4, 4, 3))
+	diving_probe_check(station.ledger() == L && findtext(L.dive_refusal(), "ballast"), "with a station she still needs ballast tanks ([L.dive_refusal()])")
+	new /obj/structure/hull_ballast(locate(6, 6, 3))
+	diving_probe_check(L.ballast() == 40 && L.submersible(), "one tank trims her 25 tiles")
+	diving_probe_check(isnull(L.unsealed_tile()), "every tile of her deck is inside a sealed compartment or a bulkhead")
+	L.dive_rating = SEA_ZONE_SHELF
+	diving_probe_check(findtext(L.dive_refusal(), "deeper than her hull"), "a shelf hull cannot dive over open water ([L.dive_refusal()])")
+	L.dive_rating = SEA_ZONE_OPEN
+	L.add_water(L.capacity() * 0.30, L.capacity())
+	diving_probe_check(findtext(L.dive_refusal(), "bilge"), "she must be pumped out to dive ([L.dive_refusal()])")
+	L.water = 0
+	diving_probe_check(isnull(L.dive_refusal()), "a sealed, trimmed hull over open water may dive")
+
+	var/surfaced_speed = C.max_speed()
+	diving_probe_check(isnull(L.dive()), "she dives")
+	diving_probe_check(B.z == 2 && H.z == 2 && station.z == 2 && L.dived && L.depth_disabled, "diving takes her decks down onto the sea layer")
+	diving_probe_check(length(L.pressure_air) && L.air_bank == HULL_AIR_BANK_MAX, "her compartment holds air and her bank is full")
+	var/turf/inside = locate(5, 4, 2)
+	diving_probe_check(sunken_hull_pressure_sheltered(inside) && sunken_hull_pressure_breath(inside), "her crew breathe in the sealed compartment")
+	diving_probe_check(C.max_speed() == min(surfaced_speed, VESSEL_SPEED_HALF), "dived she makes way at half ahead at most")
+	C.set_speed(VESSEL_SPEED_SLOW)
+	diving_probe_check(C.speed == VESSEL_SPEED_SLOW, "dived she answers a ring for way")
+	C.set_speed(VESSEL_SPEED_STOP)
+	diving_probe_check(B.move_to(4, 3, B.dir) && B.px == 6 && B.z == 2, "she moves along the seabed ([B.last_refusal])")
+	diving_probe_check(!B.can_move_to(5, 3, B.dir) && findtext(B.last_refusal, "deeper than her hull"), "she will not go into water deeper than her rating ([B.last_refusal])")
+	C.last_refusal = null
+	C.order_turn(WEST)
+	diving_probe_check(C.last_refusal != "she sits on the bottom", "dived she may be ordered to turn ([C.last_refusal])")
+	C.turning_to = null
+	diving_probe_check(findtext(H.crossing_refusal(null), "Surface her"), "she must surface before leaving the map")
+	L.step_ledger(30)
+	diving_probe_check(B.z == 2 && L.dived && L.depth_disabled, "a ledger step leaves her holding her trim, not sinking")
+
+	for (var/key in L.pressure_air)
+		L.pressure_air[key] = 5
+	var/bank = L.air_bank
+	L.step_dive(30)
+	var/topped = TRUE
+	for (var/key in L.pressure_air)
+		if (L.pressure_air[key] != 30)
+			topped = FALSE
+	diving_probe_check(topped && L.air_bank < bank, "her air bank tops up her compartment")
+	var/list/saved = L.to_list()
+	diving_probe_check(saved["dived"] == 1 && saved["air_bank"] == L.air_bank && saved["depth_disabled"] == 1, "a dived hull saves as dived, with her air bank")
+	L.dived = FALSE
+	L.air_bank = 0
+	L.from_list(saved)
+	diving_probe_check(L.dived && L.air_bank == saved["air_bank"], "and loads dived again")
+	saved["depth_disabled"] = 0
+	L.from_list(saved)
+	diving_probe_check(!L.dived, "a record that is not under water never loads as dived")
+	L.from_list(L.to_list() + list("depth_disabled" = 1, "dived" = 1))
+	diving_probe_check(L.dived, "restore the dived record")
+
+	L.air_bank = 10
+	diving_probe_check(findtext(L.surface_refusal(), "air bank"), "with too little air she cannot blow her tanks ([L.surface_refusal()])")
+	L.air_bank = HULL_AIR_BANK_MAX
+	diving_probe_check(isnull(L.surface()), "she surfaces")
+	diving_probe_check(B.z == 3 && !L.dived && !L.depth_disabled && !length(L.pressure_air) && L.air_bank == HULL_AIR_BANK_MAX - 25, "blowing her tanks brings her up and spends a breath per tile")
+	diving_probe_check(C.max_speed() == surfaced_speed, "surfaced she makes the way she made before")
+	diving_probe_check(isnull(L.dive_refusal()) && findtext(L.dive_text(), "ballast"), "her board reports her tanks and air")
+
+	diving_probe_check(isnull(L.dive()) && L.dived, "she dives again")
+	L.add_water(L.capacity() * 0.85, L.capacity())
+	L.step_dive(30)
+	diving_probe_check(!L.dived && L.depth_disabled && C.max_speed() == VESSEL_SPEED_STOP, "too much water and she loses her trim and lies foundered")
+
+	build_research_tree()
+	diving_probe_check(get_recipe_node_req("/obj/structure/hull_ballast") == "sealed_habitats" && get_recipe_node_req("/obj/structure/hull_dive_station") == "sealed_habitats", "ballast tanks and the diving station are gated on Sealed Habitats")
+
+/world/New()
+	OpenPort("none")
+	try
+		diving_probe_check(!world.port, "fixture has no listening port")
+		diving_probe()
+	catch (var/exception/e)
+		diving_probe_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = diving_failures, "runtime_error" = diving_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)

@@ -145,6 +145,9 @@
 // Why a tile of the building level cannot take a tile of her upper deck, or
 // null. Only open air with nothing built or standing in it will do.
 /datum/craft_body/built/proc/upper_tile_refusal(turf/D)
+	// A dived submarine's upper deck rides awash (naval/hull_diving.dm).
+	if (craft?.ledger)
+		return craft.ledger.dived_upper_refusal(D)
 	return built_hull_upper_refusal(D)
 
 // The same for any tile, so a ship built from a crossing record can ask it
@@ -238,6 +241,9 @@
 	// ground of its berth; she floats in a flooded dock basin (drydock.dm).
 	// A flooded trench is a canal (canals.dm): she floats in it as a boat
 	// does, and plan() keeps her to its levels.
+	var/deep = craft?.ledger?.dived_tile_refusal(D)
+	if (deep)
+		return deep
 	if (!istype(D, /turf/floor/beach/water) && !istype(D, /turf/floor/trench/flooded) && !(ways_tiles && ways_tiles[D]) && !dock_floats(D))
 		return "[D.name] ahead at [D.x],[D.y]"
 	// A turf lists what overlaps it by pixels too (a hull sailing by pixels,
@@ -429,7 +435,7 @@
 		. = max(., C.origin_water_level)
 
 /datum/craft_body/built/move_to(x, y, heading)
-	if (craft?.ledger?.depth_disabled)
+	if (craft?.ledger?.depth_disabled && !craft.ledger.dived)
 		last_refusal = "she has lost buoyancy"
 		return FALSE
 	if (moving)

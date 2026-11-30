@@ -3,7 +3,6 @@
 // walls form pockets on the main deck or in the hold. Neither a cover nor
 // a painted room is a seal. There is no underwater source of fresh room air.
 
-#define HULL_PRESSURE_CELL_BREATHS 30
 #define HULL_PRESSURE_MIN_INTEGRITY 0.75
 
 /datum/hull_ledger
@@ -223,5 +222,4 @@
 			return TRUE
 	return FALSE
 
-#undef HULL_PRESSURE_CELL_BREATHS
 #undef HULL_PRESSURE_MIN_INTEGRITY
