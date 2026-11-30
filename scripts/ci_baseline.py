@@ -899,6 +899,9 @@ SUITES = {
             'code/game/objects/items/devices/shamisen.dm', 'code/game/objects/items/devices/trombone.dm',
             'code/game/objects/structures/piano.dm', 'sound/piano/', 'sound/violin/', 'sound/shamisen/',
             'sound/trombone/')},
+    'instrument_player': {'files': ('tests/instrument_player/test_instrument_player.py',),
+        'paths': ('tests/instrument_player/',), 'shared_paths': (
+            'code/game/objects/items/devices/instrument_song.dm',)},
     'mine_damp': {'files': ('tests/mine_damp/test_source.py',),
         'paths': ('tests/mine_damp/',), 'shared_paths': (
             'code/modules/1713/mine_damp.dm', 'icons/obj/mine_safety.dmi')},
