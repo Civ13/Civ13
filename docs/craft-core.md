@@ -392,14 +392,26 @@ place, on the same level or another, inside one rigid carry, and leaves
 `open_turf` behind. `plan()` checks every tile the hull does not already
 cover with `tile_refusal()`; `ready_refusal()` is where a subtype says the
 hull cannot move as built. It does not turn, and it assumes the levels it
-moves between share one area.
+moves between share one area. An offset may carry a third number, its deck
+counted from the main deck; deck d lies on the level `stack_level()` finds d
+links above or below the main deck (`multiz_level_above/below`, the plane
+registry on an orbit world), and every deck moves in the same step. A place
+with no level for one of her decks refuses her.
 
 `space/spacecraft.dm`: a spacecraft is the habitat module an orbital helm
-stands in and every module docked to it, up to `SPACECRAFT_MAX_MODULES` (5).
-The helm reads the hull again (`survey()`) each time it is used, so modules
-docked or folded later are picked up; a node module, a hull built into a
-module that is not docked to her, a second helm or a region gate aboard keep
-her from flying, and the console says why. The helm holds the propellant
+stands in, every module docked to it and every deck joined to them through a
+node shaft (a node whose deck hatch has a node beyond it on the linked plane),
+up to `SPACECRAFT_MAX_MODULES` (5) on a deck, `SPACECRAFT_MAX_TOTAL_MODULES`
+(12) in all and `SPACECRAFT_MAX_DECKS` (4) decks. The helm reads the hull
+again (`survey()`) each time it is used, so modules docked or folded later
+are picked up; too many modules or decks, decks that do not lie over one
+another, a hull built into a module that is not docked to her, a second helm
+or a region gate aboard keep her from flying, and the console says why.
+
+A node module kit on an open deck hatch aboard her builds a deck on the
+plane linked there, or on a berth plane (owned by `SPACECRAFT_BERTHS`, never
+a station's) lent and linked for it; a ship builds decks only while lying
+off a place. A station never grows a deck onto a berth plane a ship is using. The helm holds the propellant
 (rocket propellant poured in, `SPACECRAFT_TANK` 120) and is her one drive.
 
 - Lying off a place her token is pinned to that place's token. Which place
@@ -407,13 +419,18 @@ her from flying, and the console says why. The helm holds the propellant
   station, or nothing in the lanes.
 - A burn or a course calls `depart()`: she is given a slot of the lanes
   (planes owned by `transit`, 32-tile slots, claimed past the pool's pause
-  like a station's own planes) and shifted there. `spacecraft_lanes_sweep()`
+  like a station's own planes) and shifted there. A ship with decks holds the
+  same slot on each plane of a stack of linked lanes planes (slot owners
+  `ship:id#deck`), and the stack grows as needed. `spacecraft_lanes_sweep()`
   frees the slots of ships that are gone.
 - `arrived()` calls `arrive()`: the station token under her names the level,
   `spacecraft_welcome()` asks whether her party (the party of whoever last
   gave an order) owns the station or one of its docking ports welcomes it,
   and `berth_on()` finds clear space nearest the middle of the plane with two
-  tiles free all round. Refused, she holds off in the lanes.
+  tiles free all round on every deck. Where the place has no plane above or
+  below for a deck, `spacecraft_berth_decks()` lends a berth plane linked
+  there; `spacecraft_berths_sweep()` gives back berth planes left as open
+  space. Refused, she holds off in the lanes.
 - "Thrusters" at the helm moves her up to 8 tiles, one every half second, a
   unit of propellant a tile, only while she lies off a place.
 

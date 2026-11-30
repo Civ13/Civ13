@@ -18,12 +18,24 @@
 //  - Lying off a station her thrusters move her a tile at a time, a unit of
 //    propellant a tile, to bring a hatch near.
 //
+// She can have up to SPACECRAFT_MAX_DECKS decks (the multi-deck plan, Phase
+// 6): a node module whose deck hatch has a node beyond it on the plane
+// linked above or below joins that node and every module docked to it to
+// her as a deck. Her decks move in one step. In the lanes the planes are
+// stacked, and her decks hold the same slot on each plane of the stack.
+// Arriving somewhere that has no plane above or below for a deck, she is
+// lent a berth plane linked there (SPACECRAFT_BERTHS), given back once
+// nothing is left on it.
+//
 // Where she is on the chart is read from the plane her hull lies on, so the
 // helm saves only her name, her tank, her party and (with the base console)
 // her token's place and motion. Nothing here stores world.time.
 // ============================================================
 
+// The most modules on one deck, and on all her decks together.
 #define SPACECRAFT_MAX_MODULES 5
+#define SPACECRAFT_MAX_TOTAL_MODULES 12
+#define SPACECRAFT_MAX_DECKS 4
 #define SPACECRAFT_TANK 120
 #define SPACECRAFT_THRUST 50
 // Propellant a chart step at full burn costs.
@@ -52,55 +64,90 @@ var/global/list/spacecraft_helms = list()
 	open_turf = /turf/floor/space/orbit
 	var/obj/structure/chart_helm/orbit/helm
 	var/list/cores = list()
+	var/list/core_decks = list()  // core = the deck it is on (0 is the helm's).
 	var/fault = ""                // Why she cannot fly as she is built.
 
 /datum/craft_body/turfs/spacecraft/Destroy()
 	helm = null
 	cores = null
+	core_decks = null
 	return ..()
 
 /datum/craft_body/turfs/spacecraft/placed()
 	return helm && !QDELETED(helm) && isturf(helm.loc) && helm.z == z && ..()
 
-// Reads the hull again from the module the helm stands in: that module and
-// every module docked to it. Sets fault when she cannot fly as built.
+// Reads the hull again from the module the helm stands in: that module,
+// every module docked to it and every deck joined to them through node
+// shafts. Sets fault when she cannot fly as built.
 /datum/craft_body/turfs/spacecraft/proc/survey(obj/structure/habitat_core/start)
 	fault = ""
 	var/list/found = list(start)
+	var/list/deck_of = list()
+	deck_of[start] = 0
 	var/list/queue = list(start)
 	while (queue.len)
 		var/obj/structure/habitat_core/C = queue[1]
 		queue.Cut(1, 2)
+		var/list/next = list()
 		for (var/d in cardinal)
 			var/turf/far = get_turf(C)
 			for (var/i in 1 to HABITAT_MODULE_SPACING)
 				far = far ? get_step(far, d) : null
 			var/obj/structure/habitat_core/N = far ? (locate(/obj/structure/habitat_core) in far) : null
-			if (N && !QDELETED(N) && !(N in found))
-				found += N
-				queue += N
+			if (N && !QDELETED(N))
+				next[N] = deck_of[C]
+		// A node shaft joins the deck beyond it (orbit_decks.dm).
+		var/obj/structure/habitat_core/node/node = C
+		var/obj/structure/deck_hatch/hatch = istype(node) ? node.deck_hatch() : null
+		if (hatch)
+			for (var/direction in list("up", "down"))
+				var/obj/structure/deck_hatch/P = hatch.partner(direction)
+				var/obj/structure/habitat_core/N = P ? P.core() : null
+				if (N && !QDELETED(N))
+					next[N] = deck_of[C] + (direction == "up" ? 1 : -1)
+		for (var/obj/structure/habitat_core/N in next)
+			if (N in found)
+				continue
+			found += N
+			deck_of[N] = next[N]
+			queue += N
 	cores = found
+	core_decks = deck_of
 	z = start.z
 	px = start.x
 	py = start.y
 	var/list/seen = list()
 	var/list/of = list()
+	var/list/per_deck = list()
+	var/low = 0
+	var/high = 0
 	var/r = HABITAT_MODULE_RADIUS
 	for (var/obj/structure/habitat_core/C in found)
+		var/deck = deck_of[C]
+		low = min(low, deck)
+		high = max(high, deck)
+		per_deck["[deck]"] = (per_deck["[deck]"] || 0) + 1
 		for (var/dx = -r, dx <= r, dx++)
 			for (var/dy = -r, dy <= r, dy++)
-				var/key = "[C.x + dx - px],[C.y + dy - py]"
+				var/key = "[C.x + dx - px],[C.y + dy - py],[deck]"
 				if (seen[key])
 					continue
 				seen[key] = TRUE
-				of += list(list(C.x + dx - px, C.y + dy - py))
+				of += list(deck ? list(C.x + dx - px, C.y + dy - py, deck) : list(C.x + dx - px, C.y + dy - py))
 	set_offsets(of)
-	if (found.len > SPACECRAFT_MAX_MODULES)
-		fault = "she is [found.len] modules, and more than [SPACECRAFT_MAX_MODULES] is a station, not a ship"
+	for (var/deck in per_deck)
+		if (per_deck[deck] > SPACECRAFT_MAX_MODULES)
+			fault = "she is [per_deck[deck]] modules on one deck, and more than [SPACECRAFT_MAX_MODULES] is a station, not a ship"
+			return
+	if (found.len > SPACECRAFT_MAX_TOTAL_MODULES)
+		fault = "she is [found.len] modules, and more than [SPACECRAFT_MAX_TOTAL_MODULES] is a station, not a ship"
+		return
+	if (high - low + 1 > SPACECRAFT_MAX_DECKS)
+		fault = "she has [high - low + 1] decks, and a ship has at most [SPACECRAFT_MAX_DECKS]"
 		return
 	for (var/obj/structure/habitat_core/C in found)
-		if (istype(C, /obj/structure/habitat_core/node))
-			fault = "a node module joins her to other decks"
+		if (C.z != stack_level(z, deck_of[C]))
+			fault = "her decks do not lie one over another"
 			return
 		for (var/turf/T in C.ring())
 			var/obj/structure/habitat_core/other = orbit_other_ring_core(T, C)
@@ -111,6 +158,13 @@ var/global/list/spacecraft_helms = list()
 			if (locate(/obj/structure/region_gate) in T)
 				fault = "a gate aboard is fixed where it stands"
 				return
+
+// Her decks below and above the helm's: list(below, above).
+/datum/craft_body/turfs/spacecraft/proc/deck_reach()
+	. = list(0, 0)
+	for (var/d in decks())
+		.[1] = max(.[1], -d)
+		.[2] = max(.[2], d)
 
 /datum/craft_body/turfs/spacecraft/ready_refusal()
 	if (length(fault))
@@ -149,15 +203,31 @@ var/global/list/spacecraft_helms = list()
 				if (!plan(x, y, level))
 					continue
 				var/clear = TRUE
-				for (var/turf/T in block(locate(max(1, x - c), max(1, y - c), level), locate(min(world.maxx, x + w - 1 + c), min(world.maxy, y + h - 1 + c), level)))
-					if (level == z && contains(T))
-						continue
-					if (blocker(T))
-						clear = FALSE
+				for (var/deck in decks())
+					var/deck_level = stack_level(level, deck)
+					for (var/turf/T in block(locate(max(1, x - c), max(1, y - c), deck_level), locate(min(world.maxx, x + w - 1 + c), min(world.maxy, y + h - 1 + c), deck_level)))
+						if (contains(T))
+							continue
+						if (blocker(T))
+							clear = FALSE
+							break
+					if (!clear)
 						break
 				if (clear)
 					return list(x, y)
 	last_refusal = "there is no clear space to lie in"
+	return null
+
+// The helm of the spacecraft whose hull T is part of, or null.
+/proc/spacecraft_carrying(turf/T)
+	if (!T)
+		return null
+	for (var/obj/structure/chart_helm/orbit/O in spacecraft_helms)
+		if (QDELETED(O) || !isturf(O.loc))
+			continue
+		var/datum/craft/S = O.helm_craft()
+		if (S && S.body && S.body.contains(T))
+			return O
 	return null
 
 // ---------------------------------------------------------------- the drive
@@ -225,8 +295,31 @@ var/global/list/spacecraft_helms = list()
 
 // ---------------------------------------------------------------- the lanes
 
-// The slot of the lanes a ship holds or is given: list(z, n), or null.
-/proc/spacecraft_lane_slot(id)
+// The lanes planes from below planes under z to above planes over it,
+// lowest first, following the lane links; null when the stack is short.
+/proc/spacecraft_lane_stack(z, below = 0, above = 0)
+	. = list(z)
+	var/at = z
+	for (var/i in 1 to above)
+		at = orbit_plane_link(at, "up")
+		if (!at || orbit_plane_owner(at) != SPACECRAFT_LANES)
+			return null
+		. += at
+	at = z
+	for (var/i in 1 to below)
+		at = orbit_plane_link(at, "down")
+		if (!at || orbit_plane_owner(at) != SPACECRAFT_LANES)
+			return null
+		. = list(at) + .
+
+// The slot owner a ship's deck holds: her id for the helm's deck.
+/proc/spacecraft_deck_slot_owner(id, deck)
+	return deck ? "[id]#[deck]" : id
+
+// The slot of the lanes a ship holds or is given: list(z, n), or null. A
+// ship with decks below or above holds the same slot on each plane of a
+// stack of lanes planes, which grows as it needs to.
+/proc/spacecraft_lane_slot(id, below = 0, above = 0)
 	var/datum/plane_pool/orbit/pool = orbit_pool()
 	if (!pool || !istext(id) || !length(id))
 		return null
@@ -234,16 +327,44 @@ var/global/list/spacecraft_helms = list()
 	if (have)
 		return have
 	spacecraft_lanes_sweep()
-	for (var/z in orbit_owned_planes(SPACECRAFT_LANES))
-		var/n = pool.claim_slot(id, z)
-		if (n)
-			return list(z, n)
-	// Like a station's own planes, the lanes are not held up by the pause.
-	var/fresh = orbit_claim_plane(SPACECRAFT_LANES)
-	if (!fresh)
-		return null
-	var/n = pool.claim_slot(id, fresh)
-	return n ? list(fresh, n) : null
+	for (var/tries = 0, tries <= ORBIT_STATION_PLANE_QUOTA, tries++)
+		for (var/z in orbit_owned_planes(SPACECRAFT_LANES))
+			var/list/stack = spacecraft_lane_stack(z, below, above)
+			if (!stack)
+				continue
+			for (var/n = 1, n <= pool.slot_count(), n++)
+				var/free = TRUE
+				for (var/level in stack)
+					if (pool.slot_owner(level, n))
+						free = FALSE
+						break
+				if (!free)
+					continue
+				for (var/i = 1, i <= stack.len, i++)
+					pool.claim_slot_at(spacecraft_deck_slot_owner(id, i - 1 - below), stack[i], n)
+				return list(z, n)
+		// Like a station's own planes, the lanes are not held up by the pause.
+		var/fresh = orbit_claim_plane(SPACECRAFT_LANES)
+		if (!fresh)
+			return null
+		// A ship with decks needs the lanes stacked: the new plane goes on
+		// top of the lanes plane with nothing above it.
+		if (below || above)
+			for (var/z in orbit_owned_planes(SPACECRAFT_LANES))
+				if (z != fresh && !orbit_plane_link(z, "up") && orbit_link_planes(z, "up", fresh))
+					break
+	return null
+
+// Gives back every slot a ship's decks hold.
+/proc/spacecraft_lane_release(id)
+	var/datum/plane_pool/orbit/pool = orbit_pool()
+	if (!pool || !istext(id) || !length(id))
+		return
+	var/list/table = pool.slot_table()
+	for (var/key in table.Copy())
+		var/owner = table[key]
+		if (owner == id || (istext(owner) && findtext(owner, "[id]#") == 1))
+			table -= key
 
 // Gives back the slots of ships that are no longer in the lanes.
 /proc/spacecraft_lanes_sweep()
@@ -257,8 +378,44 @@ var/global/list/spacecraft_helms = list()
 	var/list/table = pool.slot_table()
 	for (var/key in table.Copy())
 		var/owner = table[key]
-		if (istext(owner) && findtext(owner, "ship:") == 1 && !flying[owner])
+		if (!istext(owner) || findtext(owner, "ship:") != 1)
+			continue
+		var/mark = findtext(owner, "#")
+		if (!flying[mark ? copytext(owner, 1, mark) : owner])
 			table -= key
+
+// ---------------------------------------------------------------- berths
+
+// Makes sure level has planes linked below and above it for a ship's decks,
+// lending berth planes where it has none. Returns null, or why not.
+/proc/spacecraft_berth_decks(level, below, above)
+	for (var/direction in list("down", "up"))
+		var/at = level
+		for (var/i in 1 to (direction == "up" ? above : below))
+			var/next = orbit_plane_link(at, direction)
+			if (!next)
+				next = orbit_claim_plane(SPACECRAFT_BERTHS)
+				if (!next)
+					return "there is no plane free for her [direction == "up" ? "upper" : "lower"] decks"
+				if (!orbit_link_planes(at, direction, next))
+					orbit_release_plane(next)
+					return "there is no plane free for her [direction == "up" ? "upper" : "lower"] decks"
+			at = next
+	return null
+
+// Gives back berth planes with nothing left on them but open space.
+/proc/spacecraft_berths_sweep()
+	var/datum/plane_pool/orbit/pool = orbit_pool()
+	if (!pool)
+		return
+	for (var/z in orbit_owned_planes(SPACECRAFT_BERTHS))
+		var/empty = TRUE
+		for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
+			if (T.type != /turf/floor/space/orbit)
+				empty = FALSE
+				break
+		if (empty && !pool.clear_refusal(z))
+			pool.release(z, TRUE)
 
 // TRUE when a station plane takes in a ship of this party: her own station,
 // a plane nobody's station owns, or a docking port that welcomes her.
@@ -397,15 +554,17 @@ var/global/list/spacecraft_helms = list()
 	if (propellant <= 0)
 		return "her tank is dry"
 	var/datum/plane_pool/orbit/pool = orbit_pool()
-	var/list/slot = spacecraft_lane_slot(ship_id)
+	var/list/reach = B.deck_reach()
+	var/list/slot = spacecraft_lane_slot(ship_id, reach[1], reach[2])
 	if (!pool || !slot)
 		return "the lanes are full"
 	var/list/box = pool.slot_box(slot[2])
 	var/x = box[1] + round((pool.slot_size - B.beam_tiles()) / 2)
 	var/y = box[2] + round((pool.slot_size - B.length_tiles()) / 2)
 	if (!B.shift(x, y, slot[1]))
-		pool.release_slot(slot[1], slot[2])
+		spacecraft_lane_release(ship_id)
 		return B.last_refusal
+	spacecraft_berths_sweep()
 	S.crew_message(SPAN_NOTICE("The [S.name] pulls away into open space."))
 	return null
 
@@ -450,14 +609,14 @@ var/global/list/spacecraft_helms = list()
 		S.crew_message(SPAN_WARNING("[capitalize(place.name)] does not answer: no docking port there welcomes you. The [S.name] holds off in open space."))
 		return FALSE
 	var/datum/craft_body/turfs/spacecraft/B = S.body
-	var/list/at = B.berth_on(level)
+	var/list/reach = B.deck_reach()
+	var/why = spacecraft_berth_decks(level, reach[1], reach[2])
+	var/list/at = why ? null : B.berth_on(level)
 	if (!at || !B.shift(at[1], at[2], level))
-		S.crew_message(SPAN_WARNING("The [S.name] cannot close [place.name]: [B.last_refusal]. She holds off in open space."))
+		spacecraft_berths_sweep()
+		S.crew_message(SPAN_WARNING("The [S.name] cannot close [place.name]: [why || B.last_refusal]. She holds off in open space."))
 		return FALSE
-	var/datum/plane_pool/orbit/pool = orbit_pool()
-	var/list/slot = pool ? pool.slot_of(ship_id) : null
-	if (slot)
-		pool.release_slot(slot[1], slot[2])
+	spacecraft_lane_release(ship_id)
 	helm_token()
 	if (istype(found) && found.site)
 		found.site.charted = TRUE
@@ -538,6 +697,9 @@ var/global/list/spacecraft_helms = list()
 	var/datum/chart_token/place = lies_at()
 	. += "<br>[place ? "She lies off [place.name]." : "She is in open space, in the lanes."]"
 	. += "<br>Propellant: [round(propellant, 0.1)]/[SPACECRAFT_TANK]."
+	var/datum/craft_body/turfs/spacecraft/B = ship ? ship.body : null
+	if (B && B.deck_count() > 1)
+		. += "<br>Decks: [B.deck_count()]."
 	if (length(fault))
 		. += "<br>She cannot fly as she is: [fault]."
 
