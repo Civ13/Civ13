@@ -167,6 +167,84 @@ class StationDesigner(unittest.TestCase):
         self.assertLess(topic.index('station_plan_from_code(code)'), topic.index('sheet.take_station(D)'))
 
 
+class SeabaseDesigner(unittest.TestCase):
+    """The underwater base designer window (code/modules/space/seabase_designer.dm)."""
+    SOURCE = (SPACE / 'seabase_designer.dm').read_text(encoding='utf-8')
+    PLAN = (SPACE / 'seabase_plan.dm').read_text(encoding='utf-8')
+
+    def pictures(self):
+        block = self.SOURCE.split('/proc/seabase_designer_sprites()', 1)[1].split('\treturn table', 1)[0]
+        return re.findall(r'"(\w+)" = \'(icons/(\w+)_designer/(\w+)\.png)\'', block)
+
+    def test_every_module_has_a_picture(self):
+        # Shared modules use the station designer's pictures; the base's own
+        # are cut by scripts/build_seabase_designer_icons.py.
+        pairs = self.pictures()
+        names = [name for name, _path, _folder, _stem in pairs]
+        self.assertEqual(len({name.lower() for name in names}), len(names))
+        own = []
+        for name, path, folder, stem in pairs:
+            with self.subTest(picture=name):
+                self.assertEqual(name, stem)
+                self.assertIn(folder, ('station', 'seabase'))
+                data = (ROOT / path).read_bytes()
+                self.assertEqual(data[:8], b'\x89PNG\r\n\x1a\n')
+                self.assertEqual(data[16:24], b'\x00\x00\x00\x20\x00\x00\x00\x20')
+                if folder == 'seabase':
+                    own.append(name)
+        block = self.PLAN.split('/proc/seabase_plan_pieces()', 1)[1].split('\treturn table', 1)[0]
+        keys = re.findall(r'^\t\t"(\w)" = list\(', block, re.M)
+        self.assertEqual(len(keys), 7)
+        for key in keys:
+            self.assertIn('mod_' + key, names)
+        for name in ('hull', 'floor', 'hatch'):
+            self.assertIn(name, names)
+        on_disk = sorted(path.stem for path in (ROOT / 'icons/seabase_designer').glob('*.png'))
+        self.assertEqual(on_disk, sorted(own))
+        script = (ROOT / 'scripts/build_seabase_designer_icons.py').read_text(encoding='utf-8')
+        self.assertEqual(sorted(re.findall(r"^    '(\w+)': \{'layers'", script, re.M)), sorted(own))
+
+    def test_the_window_replaces_the_stopgap_and_is_built(self):
+        self.assertIn('#include "code\\modules\\space\\seabase_designer.dm"', DME)
+        self.assertEqual(self.PLAN.count('proc/open_seabase_designer'), 0)
+        self.assertEqual(self.SOURCE.count('/obj/item/ship_draught/proc/open_seabase_designer(mob/living/human/H)'), 1)
+        opener = self.SOURCE.split('/obj/item/ship_draught/proc/open_seabase_designer(', 1)[1].split('\n/proc/', 1)[0]
+        for needed in ('ship_designer_can_draw(H, src)', 'draught_code && !seabase_plan_kind()', 'The sheet already holds another drawing.'):
+            self.assertIn(needed, opener)
+        # No global initialiser: the world's global init proc is full.
+        self.assertNotRegex(self.SOURCE, r'var/global/')
+        for define in re.findall(r'^#define (\w+)', self.SOURCE, re.M):
+            self.assertIn('#undef %s\n' % define, self.SOURCE)
+
+    def test_the_page_is_one_raw_string_with_one_block_of_data(self):
+        page = self.SOURCE.split('/proc/seabase_designer_page()\n\treturn @{"', 1)[1]
+        self.assertEqual(page.count('"}'), 1)
+        page = page.split('"}', 1)[0]
+        self.assertEqual(page.count('@@DATA@@'), 1)
+        self.assertNotIn('—', self.SOURCE)
+        for name in ('seabasePlan', 'seabaseStatus'):
+            self.assertIn('function %s(' % name, page)
+            self.assertIn('.browser:%s"' % name, self.SOURCE)
+
+    def test_the_window_picks_the_hull_rating_and_marks_outer_hatches(self):
+        data = self.SOURCE.split('/proc/seabase_designer_data(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('for (var/zone = SEA_ZONE_SHELF, zone <= SEA_ZONE_ABYSS, zone++)', data)
+        self.assertIn('sea_zone_name(zone)', data)
+        locks = self.SOURCE.split('/proc/seabase_designer_locks(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('D.outer_dir(at)', locks)
+        self.assertIn('"locks" = seabase_designer_locks(D)', self.SOURCE)
+        self.assertIn('"rating" = D.hull_rating', self.SOURCE)
+        page = self.SOURCE.split('/proc/seabase_designer_page()', 1)[1]
+        for needed in ("'C13SEABASE/1/'+nm+'/'+RATING+'/'", 'A.locks', 'function rate(z)', 'hull rating', "M:'a well to the sea'"):
+            self.assertIn(needed, page)
+
+    def test_what_the_window_sends_is_checked(self):
+        topic = self.SOURCE.split('/datum/seabase_designer/Topic(', 1)[1].split('\n/proc/', 1)[0]
+        for needed in ('H != drawer', 'seabase_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_SEABASE_MAX', 'seabase_plan_from_code(code)', 'seabase_plan_clean_name(href_list["name"])', 'sheet.take_seabase(D)', 'sheet.draught_code && !sheet.seabase_plan_kind()'):
+            self.assertIn(needed, topic)
+        self.assertLess(topic.index('seabase_plan_from_code(code)'), topic.index('sheet.take_seabase(D)'))
+
+
 class Checks(unittest.TestCase):
     def test_check_parents_name_a_kind_and_skip_themselves(self):
         for path, kind in (('code/modules/naval/draught_checks.dm', 'ship'), ('code/modules/naval/draught_checks.dm', 'sub'), ('code/modules/craft/vehicle_checks.dm', 'vehicle'), ('code/modules/craft/vehicle_draught_checks.dm', 'vehicle_sheet')):

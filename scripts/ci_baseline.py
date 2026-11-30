@@ -1732,7 +1732,8 @@ SUITES = {
             'config/crafting/material_recipes_global.txt', 'code/modules/1713/structures.dm',
             'code/modules/space/station_plan.dm', 'code/modules/space/station_plan_checks.dm',
             'code/modules/space/station_designer.dm', 'scripts/build_station_designer_icons.py',
-            'icons/station_designer/', 'code/modules/naval/design_sketches.dm')},
+            'icons/station_designer/', 'code/modules/space/seabase_designer.dm', 'code/modules/space/seabase_plan.dm',
+            'scripts/build_seabase_designer_icons.py', 'icons/seabase_designer/', 'code/modules/naval/design_sketches.dm')},
     # Stdlib-only: train sheets' stock cars cost their kits, every part is
     # described and the rail works is wired. The native probe is probe.dm.
     'train_draught': {'files': ('tests/train_draught/test_train_sheet.py', 'tests/train_draught/test_designer_pictures.py'),
@@ -3252,7 +3253,7 @@ SUITES = {
             'code/modules/naval/draught_kinds.dm', 'code/__defines/naval.dm',
             'code/modules/naval/ship_designer.dm', 'code/modules/naval/sub_designer.dm',
             'code/modules/naval/air_designer.dm', 'code/modules/craft/vehicle_designer.dm',
-            'code/modules/1713/train_designer.dm', 'code/modules/space/station_designer.dm',
+            'code/modules/1713/train_designer.dm', 'code/modules/space/station_designer.dm', 'code/modules/space/seabase_designer.dm', 'code/modules/space/seabase_plan.dm',
             'code/game/objects/house_designer.dm')},
     'modern_bridges': {'files': ('tests/modern_bridges/test_sources.py',),
         'paths': ('tests/modern_bridges/', 'code/modules/1713/bridges.dm', 'code/modules/1713/offshore_rig.dm')},
