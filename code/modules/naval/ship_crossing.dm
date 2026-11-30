@@ -1295,7 +1295,14 @@ var/global/list/sea_crossing_marked = list()
 // go. Null when she left, else why not.
 /obj/structure/hull_tiller/proc/cross_away(id, voyage, list/hold, list/sea_edge = null)
 	var/build_problem = transfer_bridge.travel_build_problem(id)
+	if (!crossing_continues(hold, voyage))
+		return "The crossing was called off."
 	if (build_problem)
+		// No escrow was opened. An accepted wake must not keep the helm locked
+		// to a crossing the agent has now refused.
+		crossing_hold_release(hold)
+		if (voyage)
+			end_voyage(SPAN_WARNING("The [craft.name] turns back: [build_problem]"))
 		return build_problem
 	// Refresh the border before checking crew or touching the ship. The chart
 	// request can also wait, so the hold must still belong to this crossing.
