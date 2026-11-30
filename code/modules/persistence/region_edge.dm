@@ -258,6 +258,10 @@ var/global/list/region_edge_spans = list()
 	var/list/driven = pack_wagon(H)
 	if (driven)
 		.["wagon"] = driven
+	// A small boat over a narrows goes the same way (naval/strait_boats.dm).
+	var/list/boat = pack_strait_boat(H)
+	if (boat)
+		.["boat"] = boat
 
 // A walker who stayed, or could not leave, gets the cart back where it stood.
 /obj/structure/region_gate/land_edge/proc/release_cart()
@@ -269,6 +273,7 @@ var/global/list/region_edge_spans = list()
 	bike_held = FALSE
 	bike = null
 	release_wagon()
+	release_strait_boat()
 
 /obj/structure/region_gate/land_edge/Destroy()
 	release_cart()
@@ -297,7 +302,7 @@ var/global/list/region_edge_spans = list()
 	var/reason = closed_reason()
 	if (reason) return reason
 	if (H.client ? IsGuestKey(H.client.key) : !agent_travel_account(H)) return "Only players with a BYOND account can travel."
-	if (H.buckled || H.driver || H.driver_vehicle) return "You cannot drive across yet. Get down and walk on."
+	if ((H.buckled || H.driver || H.driver_vehicle) && !strait_boat_aboard(H)) return "You cannot drive across yet. Get down and walk on."
 	if ((H.riding || H.riding_mob) && !region_edge_mount_record(H)) return "Your mount cannot make the crossing. Get down and walk on."
 	if (H.pulling && !region_edge_led_record(H))
 		var/load = region_edge_cart_record(H)
@@ -541,7 +546,7 @@ var/global/list/region_edge_spans = list()
 /proc/region_edge_payload_ok(list/P)
 	var/list/E = P["edge"]
 	if (isnull(E))
-		return isnull(P["mount"]) && isnull(P["led"]) && isnull(P["cart"]) && isnull(P["bike"]) && isnull(P["wagon"]) && isnull(P["bike_id"])
+		return isnull(P["mount"]) && isnull(P["led"]) && isnull(P["cart"]) && isnull(P["bike"]) && isnull(P["wagon"]) && isnull(P["bike_id"]) && isnull(P["boat"])
 	if (!isnull(P["bike_id"]) && (isnull(P["bike"]) || !region_edge_bike_id_valid(P["bike_id"])))
 		return FALSE
 	if (!isnull(P["cart"]) && !region_edge_cart_valid(P["cart"]))
@@ -549,6 +554,8 @@ var/global/list/region_edge_spans = list()
 	if (!isnull(P["bike"]) && !region_edge_bike_valid(P["bike"]))
 		return FALSE
 	if (!isnull(P["wagon"]) && !region_edge_wagon_valid(P["wagon"]))
+		return FALSE
+	if (!isnull(P["boat"]) && !strait_boat_record_valid(P["boat"]))
 		return FALSE
 	if (!isnull(P["mount"]) && !region_edge_mount_valid(P["mount"]))
 		return FALSE
@@ -562,6 +569,9 @@ var/global/list/region_edge_spans = list()
 	if (!islist(P) || !islist(P["edge"]) || !region_edge_links())
 		return null
 	var/list/E = P["edge"]
+	// A small boat comes out on the water of the narrows (naval/strait_boats.dm).
+	if (!isnull(P["boat"]))
+		return strait_boat_arrival_turf(P, incoming)
 	// Turned back at the far side: they stand where they left.
 	var/side = incoming ? region_edge_opposite(E[1]) : E[1]
 	var/id = incoming ? P["from"] : E[3]
@@ -639,6 +649,8 @@ var/global/list/region_edge_spans = list()
 			to_chat(H, SPAN_NOTICE("You wheeled \the [B] across."))
 	// And the carriage they drove, with its team and crates.
 	region_edge_wagon_arrived(H, P, side)
+	// And the small boat they brought over a narrows, with them at her helm.
+	strait_boat_arrived(H, P, side)
 
 // A departure replayed after a reload: the save still holds the mount that left.
 /proc/region_edge_replayed(mob/living/human/H, list/P)
@@ -658,6 +670,7 @@ var/global/list/region_edge_spans = list()
 	for (var/mob/living/simple_animal/A in gone)
 		qdel(A)
 	region_edge_wagon_replayed(H, P)
+	strait_boat_replayed(H, P)
 	region_edge_bike_replayed(H, P["bike"], P["bike_id"])
 	// The cart that left stands near them in the older save, load and all.
 	if (region_edge_cart_valid(P["cart"]))

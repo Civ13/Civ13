@@ -129,7 +129,7 @@ class DistributionContract(unittest.TestCase):
         body = proc(source, "/obj/structure/printingpress/attack_hand")
         legacy = body.split("var/obj/item/weapon/book/research/NC = B", 1)[1]
         legacy = legacy.split("else if (istype(B, /obj/item/weapon/book/language_book))", 1)[0]
-        self.assertIn("NB.completed = 0", legacy)
+        self.assertIn("NB.completed = list()", legacy)
         self.assertIn('NB.k_class = "none"', legacy)
         self.assertNotRegex(legacy, r"NC\.(completed|k_class|k_level|styleb)\s*=")
 
@@ -142,5 +142,32 @@ class DistributionContract(unittest.TestCase):
                 body = proc(read(file), "/obj/structure/printingpress/proc/" + finish)
                 self.assertLess(body.index("!press_retains_document(original) || !press_retains_document(stock)"),
                                 body.index(side_effect))
+class LiveSweepContract(unittest.TestCase):
+    """Gaia runtime log fixes from 2026-11-29."""
+    def test_research_book_readers_are_text_not_mob_refs(self):
+        source = read("code/modules/1713/research.dm")
+        self.assertNotRegex(source, r"completed \+= user\b")
+        self.assertEqual(source.count("completed += research_book_reader_id(user)"), 2)
+        restore = proc(source, "/obj/item/weapon/book/research/after_load")
+        self.assertIn("completed[i] = research_book_reader_id(entry)", restore)
+        self.assertIn('completed[i] = ""', restore)
+        self.assertNotIn("completed = 0", read("code/modules/1713/book.dm"))
+
+    def test_totem_dedicates_once_and_tolerates_missing_religion(self):
+        source = read("code/game/objects/structures/religious.dm")
+        self.assertNotIn("/obj/structure/religious/totem/New()", source)
+        self.assertNotIn("/obj/structure/religious/totem/sandstone/New()", source)
+        dedicate = proc(source, "/obj/structure/religious/totem/proc/dedicate_totem")
+        self.assertLess(dedicate.index("!islist(faith)"), dedicate.index("faith[3] += 25"))
+
+    def test_press_retries_other_adjacent_cables(self):
+        source = read("code/modules/1713/machinery/modular_vehicles/car_workshop.dm")
+        draw = proc(source, "/obj/structure/car_workshop/draw_cable_power")
+        self.assertIn("for (var/obj/structure/cable/C in range(1, src))", draw)
+        self.assertLess(draw.index("power_point_unlink_source()"), draw.index("powersource = C"))
+
+    def test_lighting_corner_sweep_runs_in_background(self):
+        source = read("code/modules/lighting/lighting_system.dm")
+        self.assertIn("set background = TRUE", proc(source, "/proc/activate_existing_lighting_corners"))
 if __name__ == "__main__":
     unittest.main()

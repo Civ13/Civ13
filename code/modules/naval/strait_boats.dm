@@ -1,0 +1,317 @@
+// ============================================================
+// Small boats over a narrows (docs/ocean-regions.md, "Small boats over the Bering Strait")
+// ------------------------------------------------------------
+// Most sea edges of the earth group lead into open ocean, where only a
+// seaworthy ship goes (ship_edge_crossing.dm). A few links in the world links
+// table are narrows with small_boats set (world_small_boat_links(), written
+// from tools/world_links/world_links.json): the Bering Strait between Asia's
+// north-east and North America's north-west. There a raft, canoe, outrigger
+// or boat paddled or motored against the edge crosses with the one at her
+// helm, as a walker crosses a land edge (region_edge.dm): the hidden gate of
+// the walk asks and sends them, and she goes in their payload as a cargo
+// record of the kind a ship's deck uses (ship_crossing_cargo.dm), empty but
+// for her own fittings. The far side builds her on the water a few tiles in,
+// facing away from the edge, with them at the helm again.
+//
+// She goes only with nobody else aboard and nothing on her deck; a turned
+// back crossing puts her back where she lay with them at the helm.
+// ============================================================
+
+// Briefly suppress repeated attempts while she is held against the edge.
+#define STRAIT_BOAT_ASK_COOLDOWN 30
+// How far in from the edge, and along it, an arriving boat may be put.
+#define STRAIT_BOAT_ARRIVAL_INSET 3
+#define STRAIT_BOAT_ARRIVAL_DEPTH 20
+#define STRAIT_BOAT_ARRIVAL_ALONG 30
+
+/obj/structure/region_gate/land_edge
+	// The small boat the traveller sits at the helm of, until it is recorded.
+	var/obj/structure/vehicle/strait_boat = null
+	var/turf/strait_boat_from = null
+	var/strait_boat_held = FALSE
+	var/mob/living/human/strait_boat_helm = null
+
+// TRUE for a small boat that crosses a narrows: rafts, canoes, outriggers and
+// boats. Their helm meets the edge in do_vehicle_check (small_craft_leaks.dm,
+// dugout_canoe.dm).
+/proc/strait_boat_ok(path)
+	return ispath(path, /obj/structure/vehicle/raft) || ispath(path, /obj/structure/vehicle/boat)
+
+// This world's narrows, in the shape of world_links, or null.
+/proc/strait_boat_links()
+	if (!shard_group || !shard_group.enabled || !istext(shard_group.region))
+		return null
+	var/list/all = world_small_boat_links()
+	var/list/here = all[shard_group.region]
+	return length(here) ? here : null
+
+// list(first, last) positions of the stretch of a side whose narrows lead to id, or null.
+/proc/strait_boat_bounds(side, id)
+	var/list/links = strait_boat_links()
+	var/list/sides = links ? links[side] : null
+	var/list/R = islist(sides) ? sides[id] : null
+	if (!islist(R) || R.len != 2 || !isnum(R[1]) || !isnum(R[2]))
+		return null
+	var/length = region_edge_length(side)
+	var/lo = clamp(round(R[1] * length) + 1, 1, length)
+	return list(lo, clamp(round(R[2] * length), lo, length))
+
+// The region a small boat at position a along a side paddles on into, or null.
+/proc/strait_boat_destination(side, a)
+	var/list/links = strait_boat_links()
+	var/list/sides = links ? links[side] : null
+	if (!islist(sides))
+		return null
+	for (var/id in sides)
+		var/list/B = strait_boat_bounds(side, id)
+		if (B && a >= B[1] && a <= B[2])
+			return id
+	return null
+
+// How far along the narrows T is, 0 to 1.
+/proc/strait_boat_fraction(side, id, turf/T)
+	var/list/B = strait_boat_bounds(side, id)
+	if (!B || B[2] <= B[1])
+		return 0.5
+	return round(clamp((region_edge_along(side, T) - B[1]) / (B[2] - B[1]), 0, 1), 0.001)
+
+// The side whose narrows T lies on going that way, or null.
+/proc/strait_boat_side(turf/T, direction)
+	if (!istype(T) || !(direction in cardinal) || T.z != (map ? map.edge_crossing_z : 1))
+		return null
+	var/side = null
+	switch (direction)
+		if (NORTH) side = T.y == world.maxy ? "north" : null
+		if (SOUTH) side = T.y == 1 ? "south" : null
+		if (EAST) side = T.x == world.maxx ? "east" : null
+		if (WEST) side = T.x == 1 ? "west" : null
+	if (!side || !strait_boat_destination(side, region_edge_along(side, T)))
+		return null
+	return side
+
+// Why boat V cannot cross with H at her helm, or null.
+/proc/strait_boat_refusal(obj/structure/vehicle/V, mob/living/human/H)
+	if (!istype(V) || QDELETED(V) || !strait_boat_ok(V.type) || !isturf(V.loc))
+		return "She cannot make the crossing."
+	if (V.driver != H)
+		return "Only the one at her helm can take her across."
+	for (var/mob/M in V.ontop)
+		if (M != H)
+			return "[M.name] must get off first: only the one at the helm paddles her across."
+	if (length(V.ontop_o))
+		return "Unload \the [V] first; she crosses empty."
+	if (V.buckled_mob && V.buckled_mob != H)
+		return "[V.buckled_mob.name] must get off first."
+	var/list/E = sea_crossing_cargo_entry(V)
+	if (istext(E))
+		return "[capitalize(E)]."
+	return null
+
+// TRUE when a payload's boat is well formed: a cargo record of a small boat.
+/proc/strait_boat_record_valid(list/E)
+	if (!sea_crossing_cargo_valid(E))
+		return FALSE
+	var/list/R = region_travel_generic_record(E[2], TRUE)
+	return R && strait_boat_ok(text2path(R["t"]))
+
+// ---------------------------------------------------------------- the helm
+
+// Puts H at V's helm at once, as getting aboard does (transports.dm MouseDrop_T).
+/proc/strait_boat_board(obj/structure/vehicle/V, mob/living/human/H)
+	if (!istype(V) || !istype(H) || QDELETED(V) || QDELETED(H) || V.driver || H.driver || H.buckled)
+		return FALSE
+	H.plane = GAME_PLANE
+	H.forceMove(get_turf(V))
+	H.settle_on_tile()
+	if (V.wheeled && V.dwheel && V.dwheel.loc == V)
+		H.put_in_active_hand(V.dwheel)
+	H.driver = TRUE
+	H.driver_vehicle = V
+	V.driver = H
+	V.ontop |= H
+	V.buckle_mob(H)
+	V.updatepassdir()
+	V.update_overlay()
+	V.update_icon()
+	return TRUE
+
+// Takes H from V's helm at once, the tiller or wheel left aboard.
+/proc/strait_boat_leave_helm(obj/structure/vehicle/V, mob/living/human/H)
+	if (!istype(V) || !istype(H) || V.driver != H)
+		return
+	H.release_carriage_glide()
+	V.ontop -= H
+	H.pixel_x = 0
+	H.pixel_y = 0
+	H.driver = FALSE
+	V.unbuckle_mob()
+	H.driver_vehicle = null
+	V.driver = null
+	if (V.wheeled && V.dwheel && (H.l_hand == V.dwheel || H.r_hand == V.dwheel))
+		H.remove_from_mob(V.dwheel)
+		V.dwheel.forceMove(V)
+	H.update_icons()
+	V.update_overlay()
+	V.update_icon()
+
+// ---------------------------------------------------------------- leaving
+
+// Called when a small boat's helm heads her against the edge of the map.
+// TRUE when that edge is a narrows (her own step does not happen).
+/obj/structure/vehicle/proc/strait_edge_reached()
+	var/mob/living/human/H = driver
+	if (!istype(H) || !strait_boat_ok(type) || !isturf(loc))
+		return FALSE
+	var/side = strait_boat_side(get_turf(src), H.dir)
+	if (!side)
+		return FALSE
+	if (H.region_edge_asking || world.time < H.region_edge_asked_at + STRAIT_BOAT_ASK_COOLDOWN)
+		return TRUE
+	if (!H.client && !agent_travel_account(H))
+		return FALSE
+	H.region_edge_asking = TRUE
+	H.region_edge_asked_at = world.time
+	H.strait_boat_cross(side, src)
+	return TRUE
+
+// Crosses asynchronously, like region_edge_cross() for a walker.
+/mob/living/human/proc/strait_boat_cross(side, obj/structure/vehicle/V)
+	set waitfor = FALSE
+	var/reason = strait_boat_refusal(V, src)
+	var/turf/T = get_turf(V)
+	var/id = T ? strait_boat_destination(side, region_edge_along(side, T)) : null
+	if (reason || !id)
+		if (reason)
+			to_chat(src, SPAN_WARNING(reason))
+		region_edge_asking = FALSE
+		return
+	V.moving = FALSE
+	V.stopmovementloop()
+	var/obj/structure/region_gate/land_edge/gate = new(T)
+	gate.destination = id
+	gate.crossing = list(side, strait_boat_fraction(side, id, T), id)
+	gate.strait_boat = V
+	gate.strait_boat_helm = src
+	to_chat(src, SPAN_NOTICE("You make for the far shore of the strait."))
+	gate.travel(src)
+	// travel() returns once they left or were refused.
+	if (QDELETED(src) && gate.strait_boat_held && gate.strait_boat && !QDELETED(gate.strait_boat))
+		log_game("Region travel: the boat [gate.strait_boat.name] ([gate.strait_boat.type]) crossed the strait with her helm.")
+		for (var/atom/movable/M in gate.strait_boat)
+			qdel(M)
+		qdel(gate.strait_boat)
+		gate.strait_boat = null
+		gate.strait_boat_held = FALSE
+	if (!QDELETED(gate))
+		qdel(gate)
+	if (!QDELETED(src))
+		region_edge_asking = FALSE
+		region_edge_asked_at = world.time
+
+// The boat's record as her helm leaves: they come off her, she is recorded
+// and taken out of reach at once. Null when no boat goes.
+/obj/structure/region_gate/land_edge/proc/pack_strait_boat(mob/living/human/H)
+	var/obj/structure/vehicle/V = strait_boat
+	if (!V || QDELETED(V) || H != strait_boat_helm || strait_boat_refusal(V, H))
+		return null
+	strait_boat_from = get_turf(V)
+	strait_boat_leave_helm(V, H)
+	var/list/E = sea_crossing_cargo_entry(V)
+	if (!strait_boat_record_valid(E))
+		strait_boat_board(V, H)
+		return null
+	V.forceMove(src)
+	strait_boat_held = TRUE
+	return E
+
+// A helm who stayed, or could not leave, gets the boat back where she lay.
+/obj/structure/region_gate/land_edge/proc/release_strait_boat()
+	var/obj/structure/vehicle/V = strait_boat
+	if (strait_boat_held && V && !QDELETED(V) && V.loc == src)
+		V.forceMove(strait_boat_from || get_turf(src))
+		var/mob/living/human/H = strait_boat_helm
+		if (istype(H) && !QDELETED(H) && H.stat != DEAD && get_turf(H) == get_turf(V))
+			strait_boat_board(V, H)
+	strait_boat_held = FALSE
+	strait_boat = null
+	strait_boat_helm = null
+
+// TRUE while H sits at the helm of the boat this gate takes across.
+/obj/structure/region_gate/land_edge/proc/strait_boat_aboard(mob/living/human/H)
+	return strait_boat && H && strait_boat_helm == H && H.driver_vehicle == strait_boat
+
+// ---------------------------------------------------------------- arriving
+
+/proc/strait_boat_water(turf/T)
+	if (!istype(T, /turf/floor/beach/water) || T.density || istype(T, /turf/floor/beach/water/ice))
+		return FALSE
+	for (var/atom/movable/M in T)
+		if (M.density && !istype(M, /atom/movable/lighting_overlay))
+			return FALSE
+		if (istype(M, /obj/structure/vehicle))
+			return FALSE
+	return TRUE
+
+// Where a boat that crossed comes out: open water at the matching place on
+// the facing narrows here, a few tiles in. Null when there is none.
+/proc/strait_boat_arrival_turf(list/P, incoming)
+	var/list/E = P["edge"]
+	if (!islist(E))
+		return null
+	var/side = incoming ? region_edge_opposite(E[1]) : E[1]
+	var/id = incoming ? P["from"] : E[3]
+	var/list/B = istext(id) ? strait_boat_bounds(side, id) : null
+	if (!B)
+		return null
+	var/at = B[1] + round(E[2] * (B[2] - B[1]))
+	for (var/depth = STRAIT_BOAT_ARRIVAL_INSET, depth <= STRAIT_BOAT_ARRIVAL_DEPTH, depth++)
+		for (var/off = 0, off <= STRAIT_BOAT_ARRIVAL_ALONG, off++)
+			for (var/sign in list(1, -1))
+				if (!off && sign < 0)
+					continue
+				var/a = at + off * sign
+				if (a < B[1] || a > B[2])
+					continue
+				var/turf/T = region_edge_turf(side, a, depth)
+				if (strait_boat_water(T))
+					return T
+	return null
+
+// Builds the boat under them and puts them at her helm.
+/proc/strait_boat_arrived(mob/living/human/H, list/P, side)
+	if (!istype(H) || !strait_boat_record_valid(P["boat"]))
+		return
+	var/obj/structure/vehicle/V = sea_crossing_cargo_build(P["boat"], get_turf(H))
+	if (!istype(V))
+		return
+	// She takes her heading from her helm (transports.dm update_icon).
+	var/facing = turn(region_edge_dir(side), 180)
+	V.dir = facing
+	V.buckle_dir = facing
+	if (strait_boat_board(V, H))
+		H.set_dir(facing)
+		V.update_icon()
+		to_chat(H, SPAN_NOTICE("You brought \the [V] across the strait."))
+	else
+		to_chat(H, SPAN_NOTICE("\The [V] came across the strait with you."))
+
+// A departure replayed after a reload: the save still holds the boat that left.
+/proc/strait_boat_replayed(mob/living/human/H, list/P)
+	if (!istype(H) || !strait_boat_record_valid(P["boat"]))
+		return
+	var/list/R = region_travel_generic_record(P["boat"][2], TRUE)
+	var/path = text2path(R["t"])
+	for (var/obj/structure/vehicle/V in range(2, H))
+		if (V.type == path && (!V.driver || V.driver == H))
+			log_game("Region travel: replayed the crossing of the boat [V.name]; she leaves again.")
+			if (V.driver)
+				strait_boat_leave_helm(V, H)
+			for (var/atom/movable/M in V)
+				qdel(M)
+			qdel(V)
+			return
+
+#undef STRAIT_BOAT_ASK_COOLDOWN
+#undef STRAIT_BOAT_ARRIVAL_INSET
+#undef STRAIT_BOAT_ARRIVAL_DEPTH
+#undef STRAIT_BOAT_ARRIVAL_ALONG

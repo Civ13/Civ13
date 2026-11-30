@@ -30,6 +30,11 @@ RECIPES = read('config/crafting/material_recipes_global.txt')
 ATTACK = read('code/game/mob/living/carbon/human/human_attackhand.dm')
 CONDITIONING = read('code/modules/1713/martial_arts/hand_conditioning.dm')
 DME = read('civ13.dme')
+SETUP = read('code/modules/1713/martial_arts/martial_setup.dm')
+PREFS = read('code/modules/client/preferencesSQLite/preferences.dm')
+PREFS_SAVE = read('code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm')
+SETUP_UI = read('code/modules/client/preferencesSQLite/character_setup_ui.dm')
+NEW_PLAYER = read('code/game/mob/new_player/new_player.dm')
 
 SCHOOL = re.compile(r'^\t"(\w+)" = list\("([^"]+)", (\d), "(\w+)", "[^"]+"\)', re.M)
 
@@ -133,6 +138,26 @@ class Wiring(unittest.TestCase):
     def test_file_local_defines_are_undefined(self):
         for name in re.findall(r'^#define (\w+)', SOURCE, re.M):
             self.assertIn('#undef %s' % name, SOURCE)
+
+
+class CharacterSetup(unittest.TestCase):
+    def test_pick_is_saved_and_reaches_the_new_body(self):
+        self.assertIn('var/martial_school = "none"', PREFS)
+        self.assertIn('"birth_chart", "martial_school")', PREFS_SAVE)
+        self.assertIn('character.martial_school_wish = martial_setup_choice_valid(martial_school)', PREFS)
+        self.assertIn('new_character.apply_martial_school_wish()', NEW_PLAYER)
+
+    def test_setup_window_wiring(self):
+        self.assertIn('"martial_school", "verify_discord")', SETUP_UI)
+        self.assertIn('data["martial"] = martial_setup_data(user)', SETUP_UI)
+        self.assertIn('setup_martial_school(value)', SETUP_UI)
+        self.assertIn('#include "code\\modules\\1713\\martial_arts\\martial_setup.dm"', DME)
+
+    def test_birth_pick_respects_era_and_saves(self):
+        self.assertIn('era <= martial_setup_era()', SETUP)
+        self.assertIn('persistence_restored', SETUP)
+        self.assertIn('/mob/living/human/var/tmp/martial_school_wish', SETUP)
+        self.assertNotRegex(SETUP, r'(?m)^var/')
 
 
 if __name__ == '__main__':

@@ -68,7 +68,7 @@ def graph(*segments):
         DMMap=lambda: __import__('collections').defaultdict(bool),
         get_step=step, turn=lambda side, _: OPPOSITE[side],
         NORTH=NORTH, SOUTH=SOUTH, EAST=EAST, WEST=WEST,
-        CIV_DATA_LAN_MAX_SEGMENTS=limit))
+        CIV_DATA_LAN_MAX_SEGMENTS=limit, limit=limit))
 
 
 class PhysicalLANTests(unittest.TestCase):

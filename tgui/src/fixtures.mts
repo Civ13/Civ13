@@ -202,6 +202,14 @@ const setup: CharacterSetupData = {
       { id: 'owl', name: 'The Owl', season: 'Early winter', calling: 'Scholar, researcher and teacher', strengths: 'Philosophy +10, Medical +5, Crafting +5', weaknesses: 'Strength -10, Stamina -5, Swords -5' },
     ],
   },
+  martial: {
+    choice: 'wrestling', era: 'Stone Age',
+    schools: [
+      { id: 'wrestling', name: 'Wrestling', era: 'Stone Age', open: 1, style: 'Grappling', desc: 'Holds, throws and pins that bring an opponent to the ground and keep them there.' },
+      { id: 'boxing', name: 'Boxing', era: 'Stone Age', open: 1, style: 'Striking', desc: 'Fast, guarded punches and steady footwork.' },
+      { id: 'wing_chun', name: 'Wing Chun', era: 'Early Modern Age', open: 0, style: 'Striking and grappling', desc: 'Close-range chained strikes and trapping hands.' },
+    ],
+  },
   settings: {
     ui_style: 'ConsoleStyle', ui_styles: ['ConsoleStyle', '1713Style', 'NewStyle'], cursor: 'Default', cursors: ['Default', 'Red Crosshair', 'Green Crosshair', 'White Crosshair'],
     client_fps: 60, fps_choices: [30, 60, 100, 120, 144], tutorial: 'in progress (3 of 9 steps done)',
@@ -211,6 +219,7 @@ const setup: CharacterSetupData = {
 add('character-setup', 'character_setup.tmpl', setup, 'Character Setup');
 add('character-setup-traits', 'character_setup.tmpl', { ...setup, tab: 'traits' }, 'Character Setup');
 add('character-setup-chart', 'character_setup.tmpl', { ...setup, tab: 'chart' }, 'Character Setup');
+add('character-setup-martial', 'character_setup.tmpl', { ...setup, tab: 'martial' }, 'Character Setup');
 add('character-setup-settings', 'character_setup.tmpl', { ...setup, tab: 'settings' }, 'Character Setup');
 // Haircut: a long-haired, bearded character choosing among shorter styles.
 const cuts = (names: string[], lengths: number[], first: number) => names.map((name, i) => ({ name, length: lengths[i], row: first + i, tint: 1 }));
@@ -327,3 +336,37 @@ add('computer', 'computer.tmpl', computer, 'Minicomputer');
 add('computer-files', 'computer.tmpl', { ...computer, active: 'files', status: 'Saved NOTES.', files: computerFiles }, 'Minicomputer');
 add('computer-editor', 'computer.tmpl', { ...computer, active: 'files', files: { ...computerFiles, open: { index: 1, name: 'NOTES', body: 'Grain count, east store: 41 sacks.\nAsk Mira about the second tape.' } } }, 'Minicomputer');
 add('computer-hardware', 'computer.tmpl', { ...computer, tab: 'hardware', case_open: 1 }, 'Minicomputer');
+// The wired network programs: one fixture per program, and a machine that is off the network.
+const computerLan: ComputerData = { ...computer, lan: { hostname: 'HARBOUR-1', address: 2, fault: '' } };
+add('computer-net', 'computer.tmpl', { ...computerLan, active: 'net', status: 'Started the mail server.', net: {
+  hosts: [{ address: 1, hostname: 'TOWNHALL', services: ['chat server', 'bulletin board'], self: 0 }, { address: 2, hostname: 'HARBOUR-1', services: ['mail server'], self: 1 }, { address: 3, hostname: 'MILL', services: [], self: 0 }],
+  machines: 3, capacity: 8, max_name: 16,
+  services: [{ id: 'mail', name: 'mail server', on: 1, verified: 0, reason: '' }, { id: 'chat', name: 'chat server', on: 0, verified: 1, reason: '' },
+    { id: 'board', name: 'bulletin board', on: 0, verified: 1, reason: '' }, { id: 'terminals', name: 'terminal host', on: 0, verified: 0, reason: '' }],
+} }, 'Minicomputer');
+add('computer-mail', 'computer.tmpl', { ...computerLan, active: 'mail', mail: {
+  servers: ['HARBOUR-1'], open: null, max_subject: 40, max_body: 1000,
+  inbox: [{ server: 'HARBOUR-1', index: 4, from: 'TOWNHALL', subject: 'Grain tally due', unread: 1 }, { server: 'HARBOUR-1', index: 2, from: 'MILL', subject: 'Flour ready', unread: 0 }],
+} }, 'Minicomputer');
+add('computer-mail-open', 'computer.tmpl', { ...computerLan, active: 'mail', mail: {
+  servers: ['HARBOUR-1'], max_subject: 40, max_body: 1000,
+  inbox: [{ server: 'HARBOUR-1', index: 4, from: 'TOWNHALL', subject: 'Grain tally due', unread: 0 }],
+  open: { server: 'HARBOUR-1', index: 4, from: 'TOWNHALL', to: 'HARBOUR-1', subject: 'Grain tally due', body: 'Send the east store count before the next ship.\nForty sacks were promised to the mill.' },
+} }, 'Minicomputer');
+add('computer-chat', 'computer.tmpl', { ...computerLan, active: 'chat', chat: {
+  servers: ['TOWNHALL', 'MILL'], server: 'TOWNHALL', max_line: 200,
+  lines: ['TOWNHALL: Chat server is up.', 'MILL: Flour is bagged, who has a cart?', 'HARBOUR-1: Cart leaves the dock at noon.', 'MILL: Good. Twelve sacks.'],
+} }, 'Minicomputer');
+add('computer-board', 'computer.tmpl', { ...computerLan, active: 'board', board: {
+  servers: ['TOWNHALL'], server: 'TOWNHALL', thread: '', posts: null, moderator: 0, max_threads: 20, max_body: 600,
+  threads: [{ title: 'Harbour rota', posts: 3, last: 'MILL' }, { title: 'Lost: one brass key', posts: 1, last: 'HARBOUR-1' }],
+} }, 'Minicomputer');
+add('computer-board-thread', 'computer.tmpl', { ...computerLan, active: 'board', lan: { hostname: 'TOWNHALL', address: 1, fault: '' }, board: {
+  servers: ['TOWNHALL'], server: 'TOWNHALL', thread: 'Harbour rota', moderator: 1, max_threads: 20, max_body: 600,
+  threads: [{ title: 'Harbour rota', posts: 2, last: 'MILL' }],
+  posts: [{ index: 3, author: 'HARBOUR-1', body: 'Night watch on the east dock needs two more hands.' }, { index: 5, author: 'MILL', body: 'I can take the second night.' }],
+} }, 'Minicomputer');
+add('computer-factory', 'computer.tmpl', { ...computerLan, active: 'factory', factory: { monitors: [{ where: '41, 87', rows: [
+  { name: 'ore crusher', state: 'working', rate: 12, power: 3.5, detail: 'iron ore' }, { name: 'smelter', state: 'starved', rate: 0, power: 0.4, detail: 'waiting for crushed ore' },
+  { name: 'ingot press', state: 'working', rate: 6, power: 2, detail: '' }] }] } }, 'Minicomputer');
+add('computer-lan-fault', 'computer.tmpl', { ...computer, active: 'mail', lan: { hostname: 'HARBOUR-1', address: 0, fault: 'It is not standing on data cable.' } }, 'Minicomputer');
