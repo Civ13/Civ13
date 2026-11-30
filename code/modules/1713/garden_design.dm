@@ -1,0 +1,286 @@
+// Gardens and topiary (home decoration plan, phase 4, C8; Val 2026-11-16).
+// - A knife used on a bush (help intent) takes a hedge cutting; planted in
+//   earth it grows into a hedge, and a knife on the hedge clips it into a
+//   ball, cone, spiral, tiers or a bird. A clipped hedge grows shaggy again
+//   after TOPIARY_REGROW_DAYS real days unless it is clipped once more.
+// - A flower bed (a raised bed in a wood edging) takes flower seeds - rose,
+//   sunflower, chamomile or dandelion - in a colour the flower can have, and
+//   blooms while it is watered. Dry for FLOWER_BED_DRY_DAYS real days, it wilts
+//   until watered again; rain waters a bed under open sky.
+// A clipped hedge and a blooming bed count as art for mood and for a home.
+// Art by Fable (icons/obj/topiary.dmi; tests/sprites/create_topiary.py).
+
+#define TOPIARY_REGROW_DAYS 10
+#define TOPIARY_CUTTING_GAP 6000 // ten minutes between cuttings from one bush
+#define TOPIARY_CLIP_TIME 80
+#define FLOWER_BED_DRY_DAYS 3
+#define FLOWER_BED_WATER 10 // units of water a watering uses
+
+// shape -> name shown
+/proc/topiary_shape_table()
+	var/static/list/shapes
+	if (!shapes)
+		shapes = list("ball" = "ball", "cone" = "cone", "spiral" = "spiral", "tiers" = "tiered", "bird" = "bird")
+	return shapes
+
+// flower -> list(seed path, colour name -> hex)
+/proc/flower_bed_species()
+	var/static/list/species
+	if (!species)
+		species = list(
+			"rose" = list(/obj/item/stack/farming/seeds/rose, list("red" = "#c2253a", "pink" = "#e88aa8", "white" = "#f2efe6", "yellow" = "#f0cd3c", "orange" = "#ea8a32")),
+			"sunflower" = list(/obj/item/stack/farming/seeds/sunflower, list("yellow" = "#f2c42b", "orange" = "#e5882c")),
+			"chamomile" = list(/obj/item/stack/farming/seeds/chamomile, list("white" = "#f4f1e4")),
+			"dandelion" = list(/obj/item/stack/farming/seeds/dandelion, list("yellow" = "#f1d531")),
+		)
+	return species
+
+// Earth a hedge or bed can be dug into.
+/proc/garden_soil(turf/T)
+	return istype(T, /turf/floor/grass) || istype(T, /turf/floor/dirt)
+
+// Room for a hedge or a bed: nothing dense and no other garden piece.
+/proc/garden_clear(turf/T)
+	if (!T || T.density || (locate(/obj/structure/topiary) in T) || (locate(/obj/structure/flower_bed) in T))
+		return FALSE
+	for (var/obj/structure/S in T)
+		if (S.density)
+			return FALSE
+	return TRUE
+
+/proc/garden_days_since(stamp)
+	return isnum(stamp) ? (world.realtime - stamp) / 864000 : 0
+
+// --- Hedges -------------------------------------------------------------------
+
+/obj/structure/wild/bush/var/tmp/next_cutting = 0
+
+/obj/structure/wild/bush/attackby(obj/item/W, mob/user)
+	if (!is_tool(W, TOOL_KNIFE) || user.a_intent != I_HELP)
+		return ..()
+	if (world.time < next_cutting)
+		to_chat(user, SPAN_WARNING("This bush has had a cutting taken lately."))
+		return
+	next_cutting = world.time + TOPIARY_CUTTING_GAP
+	user.do_attack_animation(src)
+	var/obj/item/hedge_cutting/C = new(get_turf(user))
+	user.put_in_hands(C)
+	to_chat(user, SPAN_NOTICE("You take a cutting from \the [src]. Plant it in earth to grow a hedge."))
+
+/obj/item/hedge_cutting
+	name = "hedge cutting"
+	desc = "A leafy cutting from a bush. Use it on grass or earth to plant a hedge you can clip into shape."
+	icon = 'icons/obj/topiary.dmi'
+	icon_state = "hedge_untrimmed"
+	w_class = ITEM_SIZE_SMALL
+	flammable = TRUE
+
+/obj/item/hedge_cutting/afterattack(atom/target, mob/user, proximity_flag, params)
+	if (!proximity_flag)
+		return
+	var/turf/T = get_turf(target)
+	if (!garden_soil(T))
+		to_chat(user, SPAN_WARNING("Plant it in grass or earth."))
+		return
+	if (!garden_clear(T))
+		to_chat(user, SPAN_WARNING("There is something in the way."))
+		return
+	if (!do_after(user, 30, T) || QDELETED(src) || loc != user || !garden_clear(T))
+		return
+	new /obj/structure/topiary(T)
+	user.visible_message(SPAN_NOTICE("[user] plants a hedge."), SPAN_NOTICE("You plant the hedge."))
+	qdel(src)
+
+/obj/structure/topiary
+	name = "hedge"
+	desc = "A leafy hedge. A knife clips it into shape."
+	icon = 'icons/obj/topiary.dmi'
+	icon_state = "hedge_untrimmed"
+	anchored = TRUE
+	density = TRUE
+	opacity = FALSE
+	flammable = TRUE
+	layer = 3.1
+	var/shape = null // a topiary_shape_table() key once clipped
+	var/clipped_at = null // world.realtime of the last clipping
+	var/clipped_by = null
+
+/obj/structure/topiary/New()
+	..()
+	update_icon()
+
+/obj/structure/topiary/after_load()
+	..()
+	update_icon()
+
+// The shape while it is still kept, or null once it has grown shaggy.
+/obj/structure/topiary/proc/kept_shape()
+	if (!(shape in topiary_shape_table()))
+		return null
+	if (garden_days_since(clipped_at) >= TOPIARY_REGROW_DAYS)
+		return null
+	return shape
+
+/obj/structure/topiary/update_icon()
+	var/kept = kept_shape()
+	icon_state = kept ? "topiary_[kept]" : "hedge_untrimmed"
+	name = kept ? "[topiary_shape_table()[kept]] topiary" : "hedge"
+
+/obj/structure/topiary/examine(mob/user)
+	update_icon()
+	..()
+	if (kept_shape())
+		to_chat(user, "Clipped into a [topiary_shape_table()[shape]][clipped_by ? " by [clipped_by]" : ""]. It will grow shaggy in about [max(1, round(TOPIARY_REGROW_DAYS - garden_days_since(clipped_at)))] day\s unless clipped again.")
+	else if (shape)
+		to_chat(user, "It has grown out of its [topiary_shape_table()[shape] || "old"] shape. A knife can clip it back.")
+
+/obj/structure/topiary/attackby(obj/item/W, mob/user)
+	if (!is_tool(W, TOOL_KNIFE))
+		return ..()
+	var/list/names = list()
+	for (var/key in topiary_shape_table())
+		names[topiary_shape_table()[key]] = key
+	var/default = kept_shape() ? topiary_shape_table()[shape] : names[1]
+	var/pick = WWinput(user, "Clip the hedge into which shape?", "Topiary", default, names + "Cancel")
+	if (!(pick in names) || !Adjacent(user))
+		return
+	user.visible_message(SPAN_NOTICE("[user] starts clipping \the [src]."), SPAN_NOTICE("You start clipping \the [src]."))
+	if (!do_after(user, TOPIARY_CLIP_TIME, src) || QDELETED(src) || W.loc != user)
+		return
+	shape = names[pick]
+	clipped_at = world.realtime
+	clipped_by = user.real_name
+	update_icon()
+	to_chat(user, SPAN_NOTICE("You clip \the [src] into a [pick] shape."))
+
+// --- Flower beds ------------------------------------------------------------------
+
+/obj/structure/flower_bed
+	name = "flower bed"
+	desc = "A raised bed of earth in a low wooden edging. Plant flower seeds in it, then keep it watered."
+	icon = 'icons/obj/topiary.dmi'
+	icon_state = "flowerbed_soil"
+	anchored = TRUE
+	density = FALSE
+	opacity = FALSE
+	flammable = TRUE
+	layer = 2.1
+	not_movable = TRUE
+	var/flower = null // a flower_bed_species() key
+	var/bloom = null // colour name
+	var/watered_at = null // world.realtime of the last watering
+	var/planted_by = null
+
+/obj/structure/flower_bed/New()
+	..()
+	if (!watered_at)
+		watered_at = world.realtime
+	update_icon()
+
+/obj/structure/flower_bed/after_load()
+	..()
+	update_icon()
+
+/obj/structure/flower_bed/persistence_runtime_var(key)
+	return key == "overlays" || ..()
+
+/obj/structure/flower_bed/proc/bloom_hex()
+	var/list/S = flower_bed_species()[flower]
+	return S ? S[2][bloom] : null
+
+/obj/structure/flower_bed/proc/rained_on()
+	var/area/A = get_area(src)
+	return A && A.location == AREA_OUTSIDE && A.weather == WEATHER_WET
+
+/obj/structure/flower_bed/proc/blooming()
+	if (!bloom_hex())
+		return FALSE
+	if (rained_on())
+		watered_at = world.realtime
+	return garden_days_since(watered_at) < FLOWER_BED_DRY_DAYS
+
+/obj/structure/flower_bed/update_icon()
+	overlays.Cut()
+	if (!bloom_hex())
+		name = "flower bed"
+		return
+	if (!blooming())
+		overlays += image(icon, "flowerbed_wilted")
+		name = "wilted [flower] bed"
+		return
+	overlays += image(icon, "flowerbed_leaves")
+	var/image/B = image(icon, "flowerbed_bloom")
+	B.color = bloom_hex()
+	overlays += B
+	name = "bed of [bloom] [flower]s"
+
+/obj/structure/flower_bed/examine(mob/user)
+	update_icon()
+	..()
+	if (!bloom_hex())
+		to_chat(user, "Nothing is planted in it yet.")
+	else if (blooming())
+		to_chat(user, "It is in bloom[planted_by ? ", planted by [planted_by]" : ""]. It wants watering within [max(1, round(FLOWER_BED_DRY_DAYS - garden_days_since(watered_at)))] day\s.")
+	else
+		to_chat(user, SPAN_WARNING("It has dried out and wilted. Water it to bring it back."))
+
+/obj/structure/flower_bed/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/stack/farming/seeds))
+		plant_seeds(W, user)
+		return
+	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (!W.reagents.has_reagent("water", FLOWER_BED_WATER))
+			to_chat(user, SPAN_WARNING("You need at least [FLOWER_BED_WATER] units of water to water the bed."))
+			return
+		W.reagents.remove_reagent("water", FLOWER_BED_WATER)
+		watered_at = world.realtime
+		update_icon()
+		to_chat(user, SPAN_NOTICE("You water \the [src]."))
+		return
+	if (is_tool(W, TOOL_SHOVEL) && flower)
+		flower = null
+		bloom = null
+		update_icon()
+		to_chat(user, SPAN_NOTICE("You dig the flowers out of \the [src]."))
+		return
+	return ..()
+
+/obj/structure/flower_bed/proc/plant_seeds(obj/item/stack/farming/seeds/S, mob/user)
+	if (flower)
+		to_chat(user, SPAN_WARNING("Flowers already grow here. Dig them out with a shovel first."))
+		return FALSE
+	var/list/species = flower_bed_species()
+	var/kind = null
+	for (var/name in species)
+		if (istype(S, species[name][1]))
+			kind = name
+	if (!kind)
+		to_chat(user, SPAN_WARNING("Only roses, sunflowers, chamomile and dandelions grow in a flower bed."))
+		return FALSE
+	var/list/colours = species[kind][2]
+	var/pick = colours.len == 1 ? colours[1] : WWinput(user, "Which colour of [kind] should bloom?", "Flower bed", colours[1], colours + "Cancel")
+	if (!(pick in colours) || QDELETED(S) || S.loc != user || flower || !S.use(1))
+		return FALSE
+	flower = kind
+	bloom = pick
+	watered_at = world.realtime
+	planted_by = user.real_name
+	update_icon()
+	to_chat(user, SPAN_NOTICE("You plant [pick] [kind]s in \the [src]."))
+	return TRUE
+
+// Kept topiary and a blooming bed count as art (mood_living.dm).
+/proc/garden_is_art(obj/S)
+	if (istype(S, /obj/structure/topiary))
+		var/obj/structure/topiary/T = S
+		return !isnull(T.kept_shape())
+	if (istype(S, /obj/structure/flower_bed))
+		var/obj/structure/flower_bed/B = S
+		return B.blooming()
+	return FALSE
+
+#undef TOPIARY_REGROW_DAYS
+#undef TOPIARY_CUTTING_GAP
+#undef TOPIARY_CLIP_TIME
+#undef FLOWER_BED_DRY_DAYS
+#undef FLOWER_BED_WATER
