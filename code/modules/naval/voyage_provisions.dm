@@ -26,7 +26,8 @@
 		return VOYAGE_TILE_SAIL
 	craft.fit_drives()
 	// Oars tire (rowing_bench.dm): only engines keep up full ahead for a voyage.
-	return craft.sustained_full_ahead() ? VOYAGE_TILE_ENGINE : VOYAGE_TILE_SAIL
+	// Navigation instruments aboard shorten the passage (navigation_instruments.dm).
+	return round((craft.sustained_full_ahead() ? VOYAGE_TILE_ENGINE : VOYAGE_TILE_SAIL) * voyage_navigation_factor())
 
 // A chart tile's time in waters W (voyage_waters.dm): the winds there take a
 // ship under sail faster or slower; engines keep their own pace.
