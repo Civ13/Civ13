@@ -1073,6 +1073,7 @@
 #include "code\modules\1713\visual_signals.dm"
 #include "code\modules\1713\leisure_company.dm"
 #include "code\modules\1713\mine_damp.dm"
+#include "code\modules\1713\field_kitchen.dm"
 #include "code\modules\1713\helmet.dm"
 #include "code\modules\1713\holidays.dm"
 #include "code\modules\1713\huey_assault.dm"
