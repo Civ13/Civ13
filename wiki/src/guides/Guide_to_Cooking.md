@@ -180,6 +180,12 @@ Each seasoning counts once, and a dish takes one garnish. Meat you salted before
 
 A dish's quality is up to two seasonings plus one for a garnish, out of 3. Examine it to see. Each one makes the food taste better, and eating a good helping of a seasoned dish lifts your **[mood](../Starter_Guide.md#mood)** to the same level as a prepared stew of that quality. Liked flavours in it also count towards your [balanced diet](#balanced-diet), like prepared stews.
 
+### Field kitchen
+
+A **field kitchen** (20 iron, **Trench Warfare**, kitchen category) is a large iron kettle on a two-wheeled cart, with its own firebox. It cooks like a cooking pot: add water and ingredients and choose **Prepare meal**. It holds up to 45 ingredients and serves three portions for every five ingredients, up to 27 portions. The portions share the food that went in, so a bigger batch does not make more food.
+
+Put wood or coal in the firebox and light it with any flame. The fuel burns away minute by minute; choose **Put Out Firebox** to rake it out. A fire beside the kitchen works too. The kitchen can be pulled along like a cart, and a wrench sets its brake.
+
 ## Ingredients
 
 All great dishes require ingredients! Here you will find the

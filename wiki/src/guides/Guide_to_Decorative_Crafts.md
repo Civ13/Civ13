@@ -57,6 +57,21 @@ Each piece shows its metal's colour, and silver and gold pieces are worth three 
 
 A clipped hedge and a bed in bloom count as art.
 
+## Instruments
+
+Each age has its own instruments. Hold one and use it in hand to open its song window. All are in the **entertainment & other** crafting category.
+
+| Instrument | Recipe | Research |
+| --- | --- | --- |
+| Lyre | 6 soft wood | Bronze Working |
+| Lute | 8 soft wood | Workshops |
+| Harp | 10 soft wood | Workshops |
+| Guitar | 8 soft wood | Manufactured Furniture |
+| Banjo | 8 soft wood | Manufactured Furniture |
+| Cornet | 5 brass | Machined Tools |
+
+At most ten notes of a chord sound at once from one instrument; any more are dropped. Everyone within about 15 tiles hears it.
+
 ## Sheet music
 
 - **Writing it down.** Compose a song in an instrument's song window, hold a blank sheet of plain paper and choose **Write It Down on Held Paper**. Give it a title and the paper becomes sheet music with your name on it.
@@ -64,3 +79,11 @@ A clipped hedge and a bed in bloom count as art.
 - **Copying.** Use a blank sheet of paper on sheet music to copy it out by hand. Use sheet music in hand to read the notes.
 - **Songbooks.** A **songbook** (2 soft wood, Papermaking) holds twelve sheets.
 - **Performing.** Playing a proper tune of at least 16 chords through to its end lifts the mood of everyone who hears it nearby, at most once every 20 minutes for each listener. It does not lift the player's own mood.
+
+## Games and company
+
+Dice come with **Basic Furniture** (2 bone) and a deck of playing cards with **Papermaking** (2 soft wood). Time spent with other people lifts your mood:
+
+- **Cards.** Dealing a card to another player lifts both of you, at most once every 10 minutes.
+- **Football.** Passing a football to another player lifts both of you, at most once every 10 minutes.
+- **Drinking together.** A drink of alcohol at a table, with someone awake within 2 tiles, lifts your mood at most once every 15 minutes.

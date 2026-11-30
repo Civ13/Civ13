@@ -4,7 +4,8 @@ Living with other people: talking to them, belonging to a people and a faith, tr
 
 <!-- nav-list:Society & Trade -->
 - **[Factions, Provinces & Nations](../guides/Guide_to_Factions.md)**: Founding and running a faction, holding provinces, faction islands, nations and war.
-- **[Communications](../guides/Guide_to_Communications.md)**: Towers, radios and other devices, radio and TV stations, clocks and bells.
+- **[Communications](../guides/Guide_to_Communications.md)**: Towers, radios and other devices, radio and TV stations, clocks and bells, visual signals.
+- **[Criminal Investigation](../guides/Guide_to_Criminal_Investigation.md)**: Lifting fingerprints, evidence and the fingerprint register.
 - **[Peoples and Languages](../guides/Guide_to_Peoples_and_Languages.md)**: Your people, your mother tongue and learning new languages.
 - **[Races](../guides/Guide_to_Races.md)**: Playable species and their traits.
 - **[Tribal Life](../guides/Guide_to_Tribal_Life.md)**: Deeds, burials, feasts, music and fair trade from the first age on.
