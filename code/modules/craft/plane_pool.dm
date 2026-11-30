@@ -169,6 +169,14 @@
 			return n
 	return 0
 
+// Slot n of plane z for owner when nobody holds it. TRUE when claimed.
+// Unlike claim_slot() an owner may hold several this way (a ship's decks).
+/datum/plane_pool/proc/claim_slot_at(owner, z, n)
+	if (!istext(owner) || !length(owner) || !(z in all_planes()) || !isnum(n) || n < 1 || n > slot_count() || slot_owner(z, n))
+		return FALSE
+	slot_table()["[z]:[n]"] = owner
+	return TRUE
+
 // Drops every slot claim on plane z.
 /datum/plane_pool/proc/forget_slots(z)
 	var/list/table = slot_table()
