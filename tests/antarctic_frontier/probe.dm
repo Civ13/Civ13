@@ -17,6 +17,12 @@
 /obj/map_metadata/af_probe/New()
 	return
 /area/caribbean/af_probe
+/mob/living/human/af_crew/New(newloc)
+	loc = newloc
+/obj/structure/life_support/oxygen_reclaimer/af_test/has_power()
+	return TRUE
+/obj/structure/life_support/oxygen_reclaimer/sabatier/af_test/has_power()
+	return TRUE
 var/af_failures = 0
 var/af_runtime_error = FALSE
 /proc/af_check(condition, label)
@@ -45,6 +51,7 @@ var/af_runtime_error = FALSE
 		af_working_checks()
 		af_polar_checks()
 		af_programme_checks()
+		af_long_stay_checks()
 	catch(var/exception/e)
 		af_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = af_failures, "runtime_error" = af_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -270,3 +277,60 @@ var/af_runtime_error = FALSE
 	af_check(nuke.problems().len, "it cannot be built before 2026")
 	map.ordinal_age = old_age
 	af_check(!isnull(rocket_plan_from_code(nuke.to_code())), "its design code reads back")
+
+// Closed-loop Habitats and Long-duration Crews (code/modules/space/long_stays.dm).
+/proc/af_long_stay_checks()
+	if (!research_nodes || !research_nodes.len)
+		build_research_tree()
+	var/datum/research_node/CL = get_research_node("closed_loop_habitats")
+	var/datum/research_node/LD = get_research_node("long_duration_crews")
+	af_check(CL && CL.era_tier == 9 && ("polar_programme" in CL.prereqs), "Closed-loop Habitats is a 2026 subject after the programme")
+	af_check(LD && LD.era_tier == 9 && ("polar_programme" in LD.prereqs), "Long-duration Crews is a 2026 subject after the programme")
+	af_check(get_recipe_node_req("/obj/structure/life_support/oxygen_reclaimer/sabatier") == "closed_loop_habitats" && get_recipe_node_req("/obj/structure/life_support/scrubber/swing_bed") == "closed_loop_habitats" && get_recipe_node_req("/obj/structure/life_support/water_recycler/closed_loop") == "closed_loop_habitats", "the three machines need Closed-loop Habitats")
+
+	// The Sabatier reactor returns nearly all the CO2 it scrubs; the reclaimer half.
+	var/datum/habitat_ledger/L1 = new(100)
+	var/datum/habitat_ledger/L2 = new(100)
+	L1.co2 = 200
+	L2.co2 = 200
+	var/obj/structure/life_support/oxygen_reclaimer/af_test/R = new(locate(2, 60, 1))
+	var/obj/structure/life_support/oxygen_reclaimer/sabatier/af_test/SB = new(locate(3, 60, 1))
+	af_check(R.work(L1, 10) && SB.work(L2, 10), "both reclaim while powered")
+	af_check(abs(L1.oxygen - 0.5) < 0.001 && abs(L2.oxygen - 0.9) < 0.001, "a Sabatier reactor returns 90% as oxygen, a reclaimer 50% ([L1.oxygen], [L2.oxygen])")
+
+	// The swing-bed scrubber never wears its sorbent.
+	var/obj/structure/life_support/scrubber/plain = new(locate(4, 60, 1))
+	var/obj/structure/life_support/scrubber/swing_bed/SW = new(locate(5, 60, 1))
+	af_check(SW.regenerates && !plain.regenerates, "only the swing-bed scrubber regenerates")
+	af_check(orbit_sorbent_ready(SW), "a swing-bed scrubber is always ready")
+	orbit_sorbent_use(SW, 5000)
+	af_check(SW.sorbent == 100, "its bed never wears")
+
+	// The closed-loop water processor reclaims twice as much into twice the tank.
+	var/obj/structure/life_support/water_recycler/W1 = new(locate(6, 60, 1))
+	var/obj/structure/life_support/water_recycler/closed_loop/W2 = new(locate(7, 60, 1))
+	af_check(W2.reclaim_per_second == 2 * W1.reclaim_per_second && W2.reclaim_capacity == 2 * W1.reclaim_capacity, "a closed-loop processor reclaims twice as much into twice the tank")
+
+	// Long-duration crews.
+	var/old_persistence = map.persistence
+	var/old_books = map.recipe_books
+	var/old_book_research = map.book_research
+	map.persistence = TRUE
+	map.recipe_books = TRUE
+	map.book_research = TRUE
+	var/mob/living/human/af_crew/H = new(locate(8, 60, 1))
+	H.stat = CONSCIOUS
+	H.known_recipe_nodes = list()
+	af_check(!H.long_duration_crew() && H.barren_flare_dose(1) == 1, "an untrained person takes the full flare dose")
+	H.known_recipe_nodes = list("long_duration_crews")
+	af_check(!H.long_duration_crew(), "training alone is not enough on a book-research world")
+	H.field_work = list("winter_over" = 1)
+	af_check(H.long_duration_crew(), "training and a winter-over make a long-duration crew member")
+	af_check(H.barren_flare_dose(1) == 0.5, "they take half a flare's dose")
+	af_check(H.suit_heater_drain(2) == 1, "their suit heater lasts twice as long")
+	af_check(H.suit_unheated_insulation(30) == 40, "an unheated suit keeps them 10 C warmer")
+	H.known_recipe_nodes = list()
+	af_check(!H.long_duration_crew(), "a winter-over without the training gives nothing")
+	map.persistence = old_persistence
+	map.recipe_books = old_books
+	map.book_research = old_book_research

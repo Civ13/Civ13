@@ -246,9 +246,9 @@
 	if (!istype(S) || ambient >= SUIT_ROOM_C)
 		return ambient
 	if (!S.has_heater || S.heater_charge <= 0)
-		return min(SUIT_ROOM_C, ambient + SUIT_UNHEATED_INSULATION_C)
+		return min(SUIT_ROOM_C, ambient + suit_unheated_insulation(SUIT_UNHEATED_INSULATION_C)) // long_stays.dm
 	var/before = S.heater_charge
-	S.heater_charge = max(0, S.heater_charge - SUIT_LIFE_SECONDS)
+	S.heater_charge = max(0, S.heater_charge - suit_heater_drain(SUIT_LIFE_SECONDS)) // long_stays.dm
 	if (S.heater_charge <= 0)
 		to_chat(src, SPAN_DANGER("Your suit heater has run flat."))
 	else if (pressure_crossed(before, S.heater_charge, SUIT_LOW_HEATER_SECONDS))
