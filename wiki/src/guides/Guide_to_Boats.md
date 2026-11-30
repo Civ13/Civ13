@@ -427,7 +427,7 @@ Surface next to a pier, a beach or another ship. Then walk off through the lock-
 
 ### Diving on the seabed
 
-Under the open ocean lies the seabed: cold, dark water where nothing can breathe. You can walk it if you are sealed in diving gear. All three pieces need **Submarines** research:
+Under the open ocean lies the seabed: cold, dark water where nothing can breathe. You can walk it if you are sealed in diving gear. From 1969 a party can also build a sealed base down there (see [Underwater Bases](Guide_to_Underwater_Bases.md)). All three pieces need **Submarines** research:
 
 - **Diving dress**: 12 cloth.
 - **Diving helmet**: 8 brass. Use it in your hand to turn its lamp on or off. The seabed is pitch dark.

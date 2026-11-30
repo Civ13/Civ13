@@ -10,6 +10,7 @@ Everything that carries you over water, along rails, across a battlefield, throu
 - **[Aircraft](../guides/Guide_to_Aircraft.md)**: Planes, helicopters and airships: building, flying, landing and repair.
 - **[Aircraft Carriers](../guides/Guide_to_Aircraft_Carriers.md)**: Laying down a carrier and running its decks.
 - **[Space Stations](../guides/Guide_to_Space_Stations.md)**: Reaching orbit, building a station and living aboard.
+- **[Underwater Bases](../guides/Guide_to_Underwater_Bases.md)**: Planning, founding and keeping a sealed base dry on the seabed.
 - **[Rockets](../guides/Guide_to_Rockets.md)**: Designing, building and flying rockets for crew, cargo and lunar probe missions, and keeping their parts flying.
 <!-- /nav -->
 
