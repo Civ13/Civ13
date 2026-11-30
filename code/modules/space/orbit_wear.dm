@@ -25,12 +25,14 @@
 // ---------------------------------------------------------------- sorbent
 
 /obj/structure/life_support/scrubber/var/sorbent = 100
+// A swing-bed scrubber (long_stays.dm) regenerates its own sorbent.
+/obj/structure/life_support/scrubber/var/regenerates = FALSE
 
 /proc/orbit_sorbent_ready(obj/structure/life_support/scrubber/S)
-	return !orbit_world() || S.sorbent > 0
+	return !orbit_world() || S.regenerates || S.sorbent > 0
 
 /proc/orbit_sorbent_use(obj/structure/life_support/scrubber/S, amount)
-	if (!orbit_world() || !isnum(amount) || amount <= 0)
+	if (!orbit_world() || S.regenerates || !isnum(amount) || amount <= 0)
 		return
 	var/before = S.sorbent
 	S.sorbent = max(0, S.sorbent - amount / ORBIT_SORBENT_PER_PERCENT)
@@ -39,11 +41,16 @@
 
 /obj/structure/life_support/scrubber/examine(mob/user)
 	..()
-	if (orbit_world())
+	if (regenerates)
+		to_chat(user, SPAN_NOTICE("Its sorbent beds regenerate; it never needs a cartridge."))
+	else if (orbit_world())
 		to_chat(user, SPAN_NOTICE("Sorbent bed: [round(sorbent)]%."))
 
 /obj/structure/life_support/scrubber/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/sorbent_cartridge))
+		if (regenerates)
+			to_chat(user, SPAN_NOTICE("\The [src] regenerates its own sorbent."))
+			return
 		if (sorbent >= 100)
 			to_chat(user, SPAN_NOTICE("The sorbent bed is fresh."))
 			return

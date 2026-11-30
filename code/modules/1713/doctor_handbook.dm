@@ -66,6 +66,9 @@
 		var/triage = handbook_triage_line(user, H) // emergency_care.dm
 		if (triage)
 			user.show_message("<span class='notice'>* [triage]</span>")
+		var/sanitation = handbook_sanitation_line(user, H) // sickroom_care.dm
+		if (sanitation)
+			user.show_message("<span class='notice'>* [sanitation]</span>")
 		var/is_bad = FALSE	// I hate myself
 		if (severity_blood_loss)
 			is_bad = TRUE
@@ -148,6 +151,8 @@
 				first_aid |= "wound_infection"
 			if (broken)
 				first_aid |= "fracture"
+			if (e.is_compound_fracture())
+				first_aid |= "open_fracture"
 			if (e.burn_dam > 2)
 				first_aid |= "burns"
 			if (wounds || infected || broken || internal || open || bleeding || internal || foreign)
@@ -169,7 +174,7 @@
 					inner += "[sev ? severity_adj[sev] : "dismissable"] burns"
 					inner += " [foreign || internal || broken ? "and " : "at"]"
 				if (broken)
-					inner += "broken bones"
+					inner += e.is_compound_fracture() ? "an open fracture" : "broken bones"
 					inner += " [foreign || internal ? "and " : "in"]"
 				if (internal)
 					inner += "signs of internal bleeding"

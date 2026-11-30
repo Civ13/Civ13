@@ -74,6 +74,13 @@ var/rw_runtime_error = FALSE
 	rw_check(tank.piece == "T" && tank.frame == "a" && tank.name == "aluminium propellant tank", "a tank comes out in the sheet's frame ([tank.name])")
 	var/obj/structure/rocket_section/engine = sections[1]
 	rw_check(engine.piece == "E" && !engine.frame, "an engine has no frame")
+	rw_check(tank.icon_state == "section_t_a" && engine.icon_state == "section_e", "sections show their piece and frame ([tank.icon_state], [engine.icon_state])")
+	var/list/states = icon_states('icons/obj/rocket_sections.dmi')
+	for (var/key in rocket_plan_pieces())
+		var/obj/structure/rocket_section/drawn = new(null, key, rocket_plan_pieces()[key]["framed"] ? "s" : null)
+		rw_check(drawn.icon_state in states, "the [drawn.name] has a sprite ([drawn.icon_state])")
+		qdel(drawn)
+	rw_check((stand.icon_state in states) && ("overhaul_kit" in states), "the stand and the overhaul kit have sprites")
 
 	// ---- The stand ----
 	var/turf/beside = locate(9, 10, 1)

@@ -29,7 +29,7 @@ Flu passes to someone standing right next to a sick person, and a sneeze can car
 
 A sick person's blood and raw flesh carry their illness. Blood drawn from someone with plague, typhus, cholera or malaria infects whoever it is injected into, and drinking it is a chance to catch it (malaria only passes by injection). Meat butchered from a sick body carries plague, typhus, cholera or intestinal worms. Cooking meat in an oven or pot kills every germ in it.
 
-Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. A severely ill patient who is kept well watered aches less. Once your society knows Field Surgery, a **sickroom** helps too: a patient with plague, typhus, cholera or malaria resting in a bed indoors, under a roof, with another bed within two tiles, gets a slow course of care that clears the illness in about half an hour, and the body fights at the treated pace meanwhile. Medicine is faster. Walls and closed doors stop flu and plague spreading, so a closed room keeps the sick apart. Being ill does not stop you using **Sleep** in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor's handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See [Treatments by Ailment](Guide_to_Treatments.md) for the full table.
+Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. A severely ill patient who is kept well watered aches less. Once your society knows Field Surgery, a **sickroom** helps too: a patient with plague, typhus, cholera or malaria resting in a bed indoors, under a roof, with another bed within two tiles, gets a slow course of care that clears the illness in about half an hour, and the body fights at the treated pace meanwhile. Once your society also knows Sanitation, a **clean sickroom** works half again as fast (about twenty minutes): put a bedsheet on the patient's bed and keep blood, vomit, mucus, urine, dirt and dung off the floor within two tiles. A patient bleeding from an open, unbandaged wound bloodies the sheet; wash it at a sink or in a washing machine. The doctor's handbook says whether the sickroom is clean and what to clean. Medicine is faster. Walls and closed doors stop flu and plague spreading, so a closed room keeps the sick apart. Being ill does not stop you using **Sleep** in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor's handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See [Treatments by Ailment](Guide_to_Treatments.md) for the full table.
 
 A filled thermometer used on someone on help intent takes their temperature: 37.5 degrees or more is a fever, 38.5 or more a high fever, under 36 is chilled and 35 or less is dangerously cold.
 
@@ -280,6 +280,13 @@ fracture.
 splint on someone's splinted broken limb to set the bone. It takes about
 6 seconds, does not use up the splint, and halves the mending time left.
 Each break can be set once, and nobody can set their own bone.
+
+**Open fractures:** A break under a deep cut or puncture on the same limb is
+an open fracture, and the doctor's handbook names it. Splinted, it mends at
+half pace until the bone is set. Setting an open fracture needs a surgeon
+whose society knows Surgical Theory, and the wound over the break must be
+clean first: wash it with soap in hand, or rinse it with wine or spirits.
+Once set, or once the wound has closed, it mends at the usual pace.
 
 **Holding a broken bone:** With no splint to hand, hold the break still
 yourself. Use grab intent with an empty hand and click yourself while

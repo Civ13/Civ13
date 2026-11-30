@@ -106,7 +106,7 @@ var/global/barren_hazard_last_pulse = -1
 // What a person on open ground suffers from the hazards in progress.
 /mob/living/human/proc/barren_hazard_exposure(turf/T)
 	if (barren_flare_seconds > 0)
-		rad_act(BARREN_FLARE_DOSE)
+		rad_act(barren_flare_dose(BARREN_FLARE_DOSE)) // long_stays.dm
 	if (barren_dust_seconds > 0)
 		eye_blurry = max(eye_blurry, BARREN_DUST_BLUR)
 

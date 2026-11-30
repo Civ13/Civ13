@@ -164,10 +164,23 @@ the patient's record on it: blood type, current illness, resistances, lost
 limbs and fitted prostheses, and the doctor's name. The patient carries the
 sheet like any paper, so it travels between regions with them.
 
-Still to build:
+Phase 3c (open fractures, `code/modules/medicine/open_fractures.dm`): a
+break under a deep cut or puncture (20 damage or more) on the same part is an
+open fracture. Splinted, it still mends, but at half pace until the bone is
+set. Only a surgeon whose society knows Surgical Theory can set it, by using
+another splint as for a closed break, and only once the wound over it is
+clean (soap or a spirits rinse). Once set, or once the wound closes, it
+mends at the usual pace. The handbook names an open fracture and gives its
+first aid.
 
-- Infirmary role: sanitation (washed bedding, cleaned floors).
-- Setting compound fractures at Surgical Theory.
+Phase 3d (sanitation, `sickroom_care.dm`): once the patient's society knows
+Sanitation, a clean sickroom gives its course of care at 0.15 a tick instead
+of 0.1 (a full course in about 20 minutes instead of 30). Clean means a sheet
+on the patient's bed that is not bloodied or soiled, and no blood, vomit,
+mucus, urine, dirt or dung within two tiles. A patient bleeding from an open,
+unbandaged wound bloodies the sheet on their bed; wash it at a sink or in a
+washing machine. The doctor's handbook says whether the sickroom is clean
+and, if not, what to clean.
 
 ## Phase 4 - 1873 and 1903: clean operating rooms and the lab
 

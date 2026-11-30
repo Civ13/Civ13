@@ -41,8 +41,8 @@
 /obj/item/engine_overhaul_kit
 	name = "engine overhaul kit"
 	desc = "Turbopump seals, injector plates and a fresh igniter for a rocket engine. Use it on a worn engine section to restore it."
-	icon = 'icons/obj/modern_structures.dmi'
-	icon_state = "airfilter_canister"
+	icon = 'icons/obj/rocket_sections.dmi' // tests/sprites/create_rocket_sections.py
+	icon_state = "overhaul_kit"
 	w_class = ITEM_SIZE_NORMAL
 
 /obj/structure/rocket_section/proc/engine()

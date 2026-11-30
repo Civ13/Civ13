@@ -52,6 +52,8 @@ var/medicine_runtime_error = FALSE
 		medicine_antidote_checks()
 		medicine_prosthesis_checks()
 		medicine_record_checks()
+		medicine_open_fracture_checks()
+		medicine_sanitation_checks()
 	catch(var/exception/e)
 		medicine_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = medicine_failures, "runtime_error" = medicine_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -432,3 +434,84 @@ var/medicine_runtime_error = FALSE
 	qdel(book)
 	qdel(doctor)
 	qdel(patient)
+
+// Phase 3c: an open fracture mends at half pace until set, and only a
+// surgeon who knows Surgical Theory sets it, once the wound is clean.
+/proc/medicine_open_fracture_checks()
+	var/mob/living/human/medicine_probe/patient = new(locate(17, 14, 1))
+	var/mob/living/human/medicine_probe/doctor = new(locate(18, 14, 1))
+	if (!patient.species)
+		patient.species = new /datum/species/human
+	map.civilizations = FALSE
+	var/obj/item/organ/external/leg/E = new(patient)
+	E.status |= ORGAN_BROKEN | ORGAN_SPLINTED
+	patient.lying = 0
+	medicine_check(!E.is_compound_fracture() && E.open_fracture_lag() == 0, "a closed break mends at the usual pace")
+	medicine_check(isnull(E.open_fracture_refusal(doctor)), "a closed break needs no surgeon")
+	var/datum/wound/W = new /datum/wound/cut/flesh(25, E)
+	E.wounds += W
+	medicine_check(E.is_compound_fracture() && E.open_fracture_lag() == 0.5, "a break under a deep cut is open and mends at half pace")
+	patient.lying = 1
+	medicine_check(E.open_fracture_lag() == 1, "resting still doubles an open fracture's pace")
+	map.ordinal_age = 1
+	medicine_check(findtext(E.open_fracture_refusal(doctor), "Surgical Theory"), "Field Surgery alone cannot set an open fracture")
+	map.ordinal_age = 3
+	medicine_check(findtext(E.open_fracture_refusal(doctor), "Clean the wound"), "the wound must be clean before setting")
+	E.disinfect()
+	medicine_check(isnull(E.open_fracture_refusal(doctor)), "a surgeon sets a clean open fracture")
+	E.bone_set = TRUE
+	medicine_check(E.open_fracture_lag() == 0, "a set open fracture mends at the usual pace")
+	var/lines = medicine_text(treatment_first_aid_lines(doctor, list("open_fracture")))
+	medicine_check(findtext(lines, "Open fractures:") && findtext(lines, "setting an open fracture"), "first aid explains open fractures")
+	map.ordinal_age = 0
+	qdel(doctor)
+	qdel(patient)
+
+// Phase 3d: with Sanitation known, a clean sickroom (washed sheet, clean
+// floor) cares faster, and a bleeding patient soils the sheet.
+/proc/medicine_sanitation_checks()
+	var/area/A = get_area(locate(4, 16, 1))
+	var/old_location = A.location
+	A.location = AREA_INSIDE
+	var/obj/structure/bed/own = new(locate(4, 16, 1))
+	var/obj/structure/bed/other = new(locate(5, 16, 1))
+	var/mob/living/human/medicine_probe/P = new(locate(4, 16, 1))
+	var/mob/living/human/medicine_probe/doctor = new(locate(3, 16, 1))
+	P.buckled = own
+	P.disease = TRUE
+	P.disease_type = "plague"
+	map.civilizations = FALSE
+	map.ordinal_age = 3
+	P.disease_treatment = 0
+	P.sickroom_care()
+	var/plain = P.disease_treatment
+	medicine_check(P.sickroom_unclean_reason() == "the bed has no sheet", "a bare bed is not a clean sickroom")
+	var/obj/item/weapon/bedsheet/sheet = new(locate(4, 16, 1))
+	medicine_check(isnull(P.sickroom_unclean_reason()), "a sheet on the bed and a clean floor make a clean sickroom")
+	P.disease_treatment = 0
+	P.sickroom_care()
+	medicine_check(P.disease_treatment > plain, "a clean sickroom cares faster ([P.disease_treatment] against [plain])")
+	medicine_check(findtext(handbook_sanitation_line(doctor, P), "is clean"), "the handbook says the sickroom is clean")
+	var/obj/effect/decal/cleanable/vomit/V = new(locate(6, 16, 1))
+	medicine_check(findtext(P.sickroom_unclean_reason(), "on the floor"), "vomit within two tiles spoils it")
+	medicine_check(findtext(handbook_sanitation_line(doctor, P), "Clean the sickroom"), "the handbook asks for the sickroom to be cleaned")
+	qdel(V)
+	sheet.add_blood(P)
+	medicine_check(P.sickroom_unclean_reason() == "the bedsheet needs washing", "a bloodied sheet needs washing")
+	sheet.clean_blood()
+	medicine_check(isnull(P.sickroom_unclean_reason()), "a washed sheet is clean again")
+	map.ordinal_age = 1
+	P.disease_treatment = 0
+	P.sickroom_care()
+	medicine_check(P.disease_treatment == plain, "no faster care before Sanitation")
+	medicine_check(isnull(handbook_sanitation_line(doctor, P)), "no sanitation advice before Sanitation")
+	P.buckled = null
+	P.disease = FALSE
+	P.disease_type = null
+	map.ordinal_age = 0
+	A.location = old_location
+	qdel(sheet)
+	qdel(doctor)
+	qdel(P)
+	qdel(own)
+	qdel(other)

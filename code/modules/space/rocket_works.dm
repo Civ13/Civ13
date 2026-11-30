@@ -62,8 +62,8 @@
 /obj/structure/rocket_section
 	name = "rocket section"
 	desc = "A section of a rocket, built at a rocket works. Mount it on a launch stand in the order its sheet calls for. It is too heavy for a ladder: hoist it."
-	icon = 'icons/obj/decals_wider.dmi'
-	icon_state = "rocket"
+	icon = 'icons/obj/rocket_sections.dmi' // tests/sprites/create_rocket_sections.py
+	icon_state = "section_t"
 	anchored = FALSE
 	density = TRUE
 	flammable = FALSE
@@ -83,7 +83,17 @@
 		frame = new_frame
 	refresh_name()
 
+// Sections saved before they had their own sprites carry the old whole-rocket icon.
+/obj/structure/rocket_section/after_load()
+	..()
+	icon = initial(icon)
+	refresh_name()
+
+// Sets the name and the sprite: section_<piece>, with _<frame> on the framed tank and decoupler.
 /obj/structure/rocket_section/proc/refresh_name()
+	icon_state = "section_[lowertext(piece)]"
+	if (frame && (piece in list("T", "D")))
+		icon_state = "[icon_state]_[frame]"
 	var/list/P = rocket_plan_pieces()[piece]
 	if (!P)
 		return
@@ -338,8 +348,8 @@
 /obj/structure/rocket_stand
 	name = "launch stand"
 	desc = "A steel launch mount with hold-down clamps and a flame trench, built beside a launch pad. Give it a rocket sheet and mount the sections on it in order from the bottom; storeys above the first mount from the levels above, so hoist their sections up by crane."
-	icon = 'icons/obj/structures.dmi'
-	icon_state = "catwalk"
+	icon = 'icons/obj/rocket_sections.dmi' // tests/sprites/create_rocket_sections.py
+	icon_state = "launch_stand"
 	anchored = TRUE
 	density = FALSE
 	flammable = FALSE
@@ -354,6 +364,8 @@
 /obj/structure/rocket_stand/after_load()
 	..()
 	busy = FALSE
+	icon = initial(icon)
+	icon_state = initial(icon_state)
 
 /obj/structure/rocket_stand/proc/plan()
 	return plan_code ? rocket_plan_from_code(plan_code) : null

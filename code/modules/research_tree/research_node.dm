@@ -377,6 +377,9 @@ var/global/list/node_grid_col_cache = null
 	// at a working polar station on Antarctica (antarctic_programme.dm).
 	register_research_node(new /datum/research_node("polar_programme", "Polar Analogue Programme", "Industrial", 650, 7, RESEARCH_MODE_ANALYSIS, list("life_support","local_resources"), 9))
 	register_research_node(new /datum/research_node("nuclear_thermal", "Nuclear Thermal Propulsion", "Industrial", 620, 7, RESEARCH_MODE_ANALYSIS, list("polar_programme","nuclear_power"), 9))
+	// Long stays in space (long_stays.dm).
+	register_research_node(new /datum/research_node("closed_loop_habitats", "Closed-loop Habitats", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("polar_programme"), 9))
+	register_research_node(new /datum/research_node("long_duration_crews", "Long-duration Crews", "Industrial", 600, 7, RESEARCH_MODE_ANALYSIS, list("polar_programme"), 9))
 	// --- Industrial: Textiles gateway (the clothing lines live in the
 	// standalone Tailoring tree, registered at the bottom of this proc) ---
 	register_research_node(new /datum/research_node("weaving", "Weaving", "Industrial", 60, 0, RESEARCH_MODE_ANALYSIS, null, 0))
@@ -1452,13 +1455,18 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/habitat_kit/workshop" = "sealed_habitats",
 		"/obj/item/habitat_kit/storage" = "sealed_habitats",
 		"/obj/item/habitat_kit/airlock" = "sealed_habitats",
+		"/obj/item/habitat_kit/moon_pool" = "sealed_habitats",
 		"/obj/item/habitat_sealant" = "sealed_habitats",
 		"/obj/structure/life_support/electrolyser" = "life_support",
 		"/obj/structure/life_support/scrubber" = "life_support",
 		"/obj/item/sorbent_cartridge" = "life_support",
 		"/obj/structure/life_support/heater" = "life_support",
+		"/obj/structure/life_support/bilge_pump" = "life_support",
 		"/obj/structure/life_support/water_recycler" = "life_support",
 		"/obj/structure/life_support/oxygen_reclaimer" = "life_support",
+		"/obj/structure/life_support/oxygen_reclaimer/sabatier" = "closed_loop_habitats",
+		"/obj/structure/life_support/scrubber/swing_bed" = "closed_loop_habitats",
+		"/obj/structure/life_support/water_recycler/closed_loop" = "closed_loop_habitats",
 		"/obj/item/clothing/suit/pressure_suit" = "pressure_suits",
 		"/obj/item/clothing/head/pressure_helmet" = "pressure_suits",
 		"/obj/item/pressure_tank" = "pressure_suits",
