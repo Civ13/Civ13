@@ -526,7 +526,10 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 		template.Scale(32, 32) // Force into memory as single state
 		flat_template = template
 	var/icon/flat = icon(flat_template)
-	if (!A || (!istype(A, /image) && !istype(A, /atom)) || A:alpha <= 0)
+	if (!A || (!istype(A, /image) && !istype(A, /atom)))
+		return flat
+	var/appearance_alpha = A:alpha
+	if (appearance_alpha <= 0)
 		return flat
 	var/noIcon = FALSE
 
@@ -628,8 +631,8 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 			flat.MapColors(arglist(appearance_color))
 		else
 			flat.Blend(appearance_color, ICON_MULTIPLY)
-	if (A:alpha < 255)
-		flat.Blend(rgb(255, 255, 255, A:alpha), ICON_MULTIPLY)
+	if (appearance_alpha < 255)
+		flat.Blend(rgb(255, 255, 255, appearance_alpha), ICON_MULTIPLY)
 
 	flat.Crop(1, 1, 32, 32)
 
