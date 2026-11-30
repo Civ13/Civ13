@@ -114,8 +114,10 @@ class RegionAdminSendSeams(unittest.TestCase):
         self.assertIn('region_admin_send_probe_roundtrip()', read('tests/region_admin_send/probe.dm'))
 
     def test_ship_override_only_skips_the_map_edge(self):
-        refusal = body(SHIP, '/obj/structure/hull_tiller/proc/crossing_refusal(mob/living/human/H)')
-        self.assertIn('if (!admin_crossing && !B.at_map_edge())', refusal)
+        refusal = body(SHIP, '/obj/structure/hull_tiller/proc/crossing_refusal(mob/living/human/H, edge_destination = null)')
+        self.assertIn('if (!admin_crossing)\n\t\tif (!isnull(edge_destination))', refusal)
+        self.assertIn('route[1] != edge_destination', refusal)
+        self.assertIn('else if (!B.at_map_edge())', refusal)
         self.assertIn('if (craft.speed || craft.turning_to)', refusal)
         self.assertIn('var/tmp/admin_crossing = FALSE', SHIP)
         # A ship goes only where a crossing could anchor her.

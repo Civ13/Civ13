@@ -78,7 +78,9 @@
 	if (islist(boxes))
 		for (var/land in boxes)
 			var/list/X = boxes[land]
-			if (B[1] > X[3] + 1 || B[3] < X[1] - 1 || B[2] > X[4] + 1 || B[4] < X[2] - 1)
+			// Use the same approach band as outer edges, including the normal
+			// arrival anchorage two tiles clear of the breakers.
+			if (B[1] > X[3] + SEA_EDGE_BAND || B[3] < X[1] - SEA_EDGE_BAND || B[2] > X[4] + SEA_EDGE_BAND || B[4] < X[2] - SEA_EDGE_BAND)
 				continue
 			// The side of the box she lies against: where her middle is furthest out.
 			var/dx = (cx - (X[1] + X[3]) / 2) / max(1, (X[3] - X[1]) / 2)
@@ -133,7 +135,7 @@
 		return "She is on a voyage. Her crew sail on with it."
 	if (route[1] == shard_group.region)
 		return sea_edge_seaworthy_refusal()
-	var/reason = crossing_refusal(H)
+	var/reason = crossing_refusal(H, route[1])
 	if (reason)
 		return reason
 	if (!shard_group.peers[route[1]])

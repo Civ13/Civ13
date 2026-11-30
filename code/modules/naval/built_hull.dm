@@ -197,8 +197,8 @@
 	var/datum/craft_body/built/edge_body = craft.body
 	if (istype(edge_body) && edge_body.at_map_edge() && !sea_edge_travel_on() && length(sea_crossing_destinations()))
 		options.Insert(2, "Leave these waters")
-	// Off a linked edge of the earth group she sails on over it (ship_edge_crossing.dm).
-	if (istype(edge_body) && edge_body.at_map_edge() && edge_body.sea_edge_link())
+	// The linked boundary may be the edge of the map or an island's breakers.
+	if (istype(edge_body) && edge_body.sea_edge_link())
 		options.Insert(2, "Sail over the horizon")
 	// Off a mainland's edge she can set out across the world chart (ship_voyage.dm).
 	if (istype(edge_body) && edge_body.at_map_edge() && shard_group && shard_group.enabled)
