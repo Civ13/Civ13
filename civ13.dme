@@ -1271,6 +1271,7 @@
 #include "code\modules\ecology\mouse_poison_fleas.dm"
 #include "code\modules\ecology\mouse_traps.dm"
 #include "code\modules\ecology\mouser_cats.dm"
+#include "code\modules\ecology\land_wildlife.dm"
 #include "code\modules\ecology\on_demand_spawning.dm"
 #include "code\modules\ecology\pollution.dm"
 #include "code\modules\ecology\protected_cultivation.dm"
