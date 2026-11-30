@@ -20,5 +20,15 @@ board threads (20-thread cap, console-only removal, 30 posts an hour),
 terminal seats borrowing a host's processor, drive and OS, the Factory
 program finding a monitor on the cable, cutting the cable splitting the
 network, and a save round trip of hostnames, hosted services, mail and board
-records (chat is not saved). They do not cover
+records (chat is not saved).
+
+2013 checks (phase 4): the desktop's Unga OS 94 needing a microprocessor,
+a router joining two networks without merging them and its hostname filter,
+the Directory listing routed machines, browser pages from WWW- files only,
+market listings by their seller, registry entries written only at the clerk's
+console and found by book or search, mail across a router, laptop battery
+use and recharge, folding and unfolding a laptop with its files, the circuit
+Network Port reaching only ports on its own network, and a save round trip of
+the router's facing and filter, registry and site files, a folded laptop and
+the desktop. They do not cover
 the window in a real client or graphical acceptance.

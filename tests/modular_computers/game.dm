@@ -35,8 +35,17 @@ var/mc_failures = 0
 		params += fields
 	return C.computer_action(action, params, null, key)
 // A powered, switched-on computer on the LAN row with a processor, tape drive and network card.
-/proc/mc_lan_computer(x, type = /obj/structure/modular_computer, parts = TRUE)
-	var/turf/T = locate(x, 9, 1)
+/proc/mc_power(atom/movable/A)
+	var/obj/structure/cable/cable = new(A.loc)
+	var/obj/structure/engine/E = new(A.loc)
+	E.on = TRUE
+	E.maxpower = 100
+	cable.connections |= E
+	E.connections |= cable
+	A:powersource = cable
+	cable.connections |= A
+/proc/mc_lan_computer(x, type = /obj/structure/modular_computer, parts = TRUE, y = 9)
+	var/turf/T = locate(x, y, 1)
 	var/obj/structure/cable/cable = new(T)
 	var/obj/structure/engine/E = new(T)
 	E.on = TRUE
@@ -48,11 +57,235 @@ var/mc_failures = 0
 	cable.connections |= C
 	C.case_open = TRUE
 	if (parts)
-		C.install_module(new /obj/item/computer_module/processor(T), null)
+		C.install_module(ispath(type, /obj/structure/modular_computer/desktop) ? new /obj/item/computer_module/processor/microprocessor(T) : new /obj/item/computer_module/processor(T), null)
 		C.install_module(new /obj/item/computer_module/storage(T), null)
 	C.install_module(new /obj/item/computer_module/network_card(T), null)
 	C.enabled = TRUE
 	return C
+/proc/mc_site_tests()
+	for (var/x = 3 to 10)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 11, 1))
+		S.port_mask = EAST|WEST
+	for (var/x = 10 to 20)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 10, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/desktop/D = mc_lan_computer(4, /obj/structure/modular_computer/desktop, TRUE, 11)
+	var/obj/structure/modular_computer/Bs = mc_lan_computer(15, /obj/structure/modular_computer, TRUE, 10)
+	mc_check(D.os_id == "unga_94" && D.os().shell == "desktop" && D.operational(), "a desktop runs Unga OS 94's desktop shell")
+	var/obj/item/computer_module/processor/slow = new(D.loc)
+	D.remove_module(D.module_in(COMPUTER_SLOT_CPU), null)
+	D.install_module(slow, null)
+	mc_check(findtext(D.fault(), "too slow"), "Unga OS 94 needs a microprocessor")
+	D.remove_module(slow, null)
+	D.install_module(new /obj/item/computer_module/processor/microprocessor(D.loc), null)
+	D.enabled = TRUE
+	D.network_card().hostname = "ALPHA"
+	Bs.network_card().hostname = "BETA"
+	Bs.hosted_services = list(COMPUTER_SERVICE_WEB, COMPUTER_SERVICE_MARKET, COMPUTER_SERVICE_REGISTRY, COMPUTER_SERVICE_MAIL)
+	mc_check(D.reachable_peers().len == 1 && !D.lan_find("BETA"), "two networks stay apart without a router")
+	var/obj/structure/data_router/R = new(locate(10, 11, 1))
+	R.set_dir(SOUTH)
+	mc_power(R)
+	mc_check(R.working() && D.reachable_peers().len == 2 && D.lan_find("BETA") == Bs && D.lan().hosts.len == 1, "a router joins two networks without merging them")
+	R.set_filter("gamma")
+	mc_check(!D.lan_find("BETA") && D.reachable_peers().len == 1, "the router's filter keeps other hostnames out")
+	R.set_filter("alpha, beta")
+	mc_check(D.lan_find("BETA") == Bs && R.allowed.len == 2, "a filter listing both machines lets them talk")
+	mc_act(D, "open_program", "dir")
+	var/list/dir_hosts = D.ui_data(null)["dir"]["hosts"]
+	mc_check(dir_hosts.len == 2 && dir_hosts[2]["local"] == 0 && length(dir_hosts[2]["services"]) == 4, "the Directory lists routed machines and their services")
+	// Sites.
+	Bs.drive().write_file("WWW-INDEX", "# Beta Trading\nWelcome.")
+	Bs.drive().write_file("WWW-PRICES", "Grain 2 coins.")
+	Bs.drive().write_file("NOTES", "private")
+	mc_act(D, "open_program", "web")
+	mc_check(mc_act(D, "web_open", "beta") == "" && D.ui_data(null)["web"]["page"] == "INDEX" && findtext(D.ui_data(null)["web"]["body"], "Beta Trading"), "the browser opens a site's index page")
+	var/list/pages = D.ui_data(null)["web"]["pages"]
+	mc_check(pages.len == 2 && !("NOTES" in pages), "only WWW- files are pages")
+	mc_check(mc_act(D, "web_page", null, list("page" = "prices")) == "" && D.ui_data(null)["web"]["body"] == "Grain 2 coins.", "open another page")
+	mc_check(findtext(mc_act(D, "web_page", null, list("page" = "notes")), "not there"), "a private file is not a page")
+	// Market.
+	mc_act(D, "open_program", "market")
+	mc_check(mc_act(D, "market_post", null, list("title" = "Plough", "price" = "40 coins", "body" = "Iron share."), "m1") == "Listed.", "post a market listing")
+	var/list/ads = D.ui_data(null)["market"]["ads"]
+	mc_check(ads.len == 1 && ads[1]["seller"] == "ALPHA" && ads[1]["mine"] == 1, "the listing names its seller")
+	mc_check(mc_act(D, "market_delete", ads[1]["index"]) == "Listing removed.", "a seller takes a listing down")
+	// Registry.
+	mc_act(D, "open_program", "registry")
+	mc_check(findtext(mc_act(D, "registry_save", 0, list("book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill")), "own console"), "only the registry console writes")
+	mc_act(Bs, "open_program", "registry")
+	mc_check(mc_act(Bs, "registry_save", 0, list("book" = "permits", "id" = "42", "holder" = "Ada", "notes" = "Mill")) == "Entry saved in PERMITS.", "the clerk enters a permit")
+	mc_act(D, "registry_book", null, list("book" = "PERMITS"))
+	var/list/reg = D.ui_data(null)["registry"]
+	mc_check(length(reg["books"]) == 1 && length(reg["entries"]) == 1 && reg["entries"][1]["holder"] == "Ada", "anyone reached reads the book")
+	mc_act(D, "registry_search", null, list("query" = "Ada"))
+	mc_check(length(D.ui_data(null)["registry"]["entries"]) == 1, "search the registry")
+	mc_act(Bs, "open_program", "mail")
+	mc_act(D, "open_program", "mail")
+	mc_check(mc_act(D, "mail_send", null, list("to" = "beta", "subject" = "Hi", "body" = "Over the router."), "m2") == "Mail sent to BETA@BETA." && Bs.ui_data(null)["mail"]["inbox"].len == 1, "mail crosses the router")
+	// Laptop.
+	var/obj/structure/modular_computer/laptop/L = new(locate(6, 11, 1))
+	L.case_open = TRUE
+	L.install_module(new /obj/item/computer_module/processor/microprocessor(L.loc), null)
+	L.install_module(new /obj/item/computer_module/storage/hard_drive(L.loc), null)
+	var/obj/item/computer_module/battery/battery = new(L.loc)
+	L.install_module(battery, null)
+	mc_check(L.slot_capacity(COMPUTER_SLOT_MEDIA) == 0 && L.has_power() && L.fault() == "", "a laptop runs on its battery")
+	L.enabled = TRUE
+	battery.charge = 2
+	mc_check(L.spend_power() && L.spend_power() && !L.spend_power() && !L.has_power(), "each action spends one charge until it is flat")
+	mc_power(L)
+	mc_check(L.spend_power() && battery.charge == COMPUTER_BATTERY_MAX, "cable power refills the battery")
+	L.powersource = null
+	L.drive().write_file("diary", "Day one.")
+	var/obj/item/folded_laptop/F = L.fold(null)
+	mc_check(F && L.loc == F && !L.enabled && isturf(F.loc), "Alt-click folds the laptop into an item")
+	var/obj/structure/modular_computer/laptop/L2 = F.unfold(null)
+	mc_check(L2 == L && isturf(L.loc) && QDELETED(F) && L.drive().file_count() == 1, "unfolding puts it back with its files")
+	L.fold(null)
+	// Circuit bridge.
+	var/obj/item/integrated_circuit/c1 = new(locate(8, 11, 1))
+	var/obj/item/integrated_circuit/c2 = new(locate(3, 11, 1))
+	var/obj/item/circuit_component/network_port/p1 = new
+	var/obj/item/circuit_component/network_port/p2 = new
+	c1.add_component(p1)
+	c2.add_component(p2)
+	p1.name_input.set_input("ONE", FALSE)
+	p2.name_input.set_input("two", FALSE)
+	p1.target_input.set_input("TWO", FALSE)
+	p1.message_input.set_input("hello wire", FALSE)
+	p1.send_line()
+	mc_check(p2.received_output.value == "hello wire" && p2.sender_output.value == "ONE", "a Network Port reaches another circuit by name")
+	p1.send_line()
+	p2.received_output.set_output(null)
+	p1.last_send = -100
+	var/obj/item/integrated_circuit/c3 = new(locate(16, 10, 1))
+	var/obj/item/circuit_component/network_port/p3 = new
+	c3.add_component(p3)
+	p3.name_input.set_input("TWO", FALSE)
+	p1.send_line()
+	mc_check(isnull(p3.received_output.value), "ports talk only on their own network")
+	return R
+
+/proc/mc_wireless_tests()
+	for (var/x = 3 to 6)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 3, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/W = mc_lan_computer(3, /obj/structure/modular_computer, TRUE, 3)
+	W.network_card().hostname = "WIRED"
+	W.hosted_services = list(COMPUTER_SERVICE_MAIL)
+	var/obj/structure/modular_computer/laptop/L = new(locate(12, 3, 1))
+	L.case_open = TRUE
+	L.install_module(new /obj/item/computer_module/processor/microprocessor(L.loc), null)
+	L.install_module(new /obj/item/computer_module/storage/hard_drive(L.loc), null)
+	L.install_module(new /obj/item/computer_module/battery(L.loc), null)
+	var/obj/item/computer_module/network_card/wireless/card = new(L.loc)
+	card.hostname = "AIR"
+	L.install_module(card, null)
+	L.enabled = TRUE
+	mc_check(L.lan_fault() == "No wireless access point is in range." && !L.lan(), "a wireless card needs an access point")
+	var/obj/structure/data_access_point/AP = new(locate(6, 3, 1))
+	mc_check(!AP.working() && !L.lan(), "an unpowered access point carries nothing")
+	mc_power(AP)
+	mc_check(AP.working() && L.lan_fault() == "" && L.lan() == W.lan() && L.lan_peers().len == 2, "a powered access point joins the laptop to the cable's network")
+	mc_check(W.lan_peers().len == 2 && W.lan().hosts.len == 1 && L.lan_address() == 2, "wireless machines come after the cabled ones and need no switch port")
+	L.forceMove(locate(14, 3, 1))
+	mc_check(!L.lan() && findtext(L.lan_fault(), "access point") && W.lan_peers().len == 1, "out of range the laptop drops off")
+	L.forceMove(locate(12, 3, 1))
+	mc_act(L, "open_program", "mail")
+	mc_check(mc_act(L, "mail_send", null, list("to" = "wired", "subject" = "Air", "body" = "Over the air."), "w1") == "Mail sent to WIRED@WIRED.", "mail goes over the air")
+	// Cell tower and phone.
+	var/obj/structure/cell_tower/T = new(locate(5, 3, 1))
+	var/obj/item/weapon/telephone/mobile/smartphone/P = new(locate(25, 3, 1))
+	P.phonenumber = 1234
+	var/obj/structure/modular_computer/phone/PC = P.apps_computer()
+	var/obj/item/computer_module/network_card/PCard = PC.wireless_card()
+	mc_check(PC.loc == P && PC.os_id == "unga_mobile" && PC.os().shell == "mobile" && PC.cpu_tier() == 3 && PCard && PCard.cellular && PC.hostname() == "PHONE1234" && PC.fault() == "", "a smartphone carries a computer with a cellular modem")
+	mc_check(P.apps_computer() == PC, "the phone's computer is made once")
+	PC.enabled = TRUE
+	mc_check(PC.wireless_link() == T && PC.lan() == W.lan() && PC.lan_peers().len == 3, "a cell tower on data cable carries the phone's data")
+	mc_check(T.data_radio_range(card) == 0 && T.data_radio_range(PCard) == T.maxrange, "only cellular cards use cell towers")
+	mc_act(PC, "open_program", "dir")
+	mc_check(length(PC.ui_data(null)["dir"]["hosts"]) == 3, "the phone's Directory lists the network")
+	mc_act(PC, "home")
+	var/list/phone_data = PC.ui_data(null)
+	mc_check(phone_data["lan"] && phone_data["lan"]["fault"] == "" && phone_data["battery"] == 100, "the phone shows its signal and battery on the home screen")
+	var/charge = P.torch_charge
+	mc_check(PC.spend_power() && P.torch_charge == charge - COMPUTER_PHONE_ACTION_COST, "each app action spends phone battery")
+	P.torch_charge = 0
+	mc_check(!PC.has_power() && PC.fault() == "It has no power.", "a flat phone cannot run its apps")
+	P.torch_charge = P.torch_max_charge
+	PC.forceMove(P.loc)
+	mc_check(PC.fault() == "It is not in a phone.", "the apps run only inside the phone")
+	PC.forceMove(P)
+	PC.drive().write_file("contacts", "Ada 4321")
+	// Smart Home over the network.
+	if (!smart_hubs)
+		smart_hubs = list()
+	var/obj/structure/smart_hub/hub = new(locate(4, 3, 1))
+	hub.hub_id = "probe-hub"
+	hub.hub_name = "hearth"
+	mc_power(hub)
+	computer_lan_changed()
+	mc_act(L, "open_program", "smarthome")
+	var/list/home = L.ui_data(null)["smarthome"]
+	mc_check(home && length(home["hubs"]) == 1 && home["hub"] == "probe-hub" && home["access"] == "guest", "Smart Home lists the hub on the network")
+	mc_check(mc_act(L, "home_command", null, list("text" = "status"), "h1") == "Hearth: Hearth is online.", "a command reaches the hub over the network")
+	mc_check(findtext(mc_act(L, "home_command", null, list("text" = "lights off"), "h2"), "Only residents"), "the hub's own rights still apply")
+	mc_act(PC, "open_program", "smarthome")
+	mc_check(length(PC.ui_data(null)["smarthome"]["hubs"]) == 1, "the phone reaches the hub through the cell tower")
+
+// Two cable networks on level 2 joined by modems over a line of utility poles.
+/proc/mc_z2_computer(x, y, hostname)
+	var/turf/T = locate(x, y, 2)
+	var/obj/structure/modular_computer/C = new(T)
+	mc_power(C)
+	C.case_open = TRUE
+	C.install_module(new /obj/item/computer_module/processor(T), null)
+	C.install_module(new /obj/item/computer_module/storage(T), null)
+	var/obj/item/computer_module/network_card/card = new(T)
+	card.hostname = hostname
+	C.install_module(card, null)
+	C.enabled = TRUE
+	return C
+
+/proc/mc_modem_tests()
+	for (var/x in list(2, 3, 21, 22))
+		var/obj/structure/data_lan_cable/S = new(locate(x, 3, 2))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/A = mc_z2_computer(2, 3, "HOME")
+	var/obj/structure/modular_computer/B = mc_z2_computer(22, 3, "BBS")
+	B.hosted_services = list(COMPUTER_SERVICE_MAIL)
+	var/obj/structure/data_modem/MA = new(locate(3, 3, 2))
+	var/obj/structure/data_modem/MB = new(locate(21, 3, 2))
+	MA.number = 1111
+	MB.number = 2222
+	mc_check(findtext(MA.dial(2222), "not working"), "an unpowered modem cannot dial")
+	mc_power(MA)
+	mc_power(MB)
+	mc_check(findtext(MA.dial(2222), "utility pole"), "a modem needs a utility pole nearby")
+	for (var/x = 3 to 18 step 3)
+		new /obj/structure/phoneline(locate(x, 5, 2))
+	mc_check(MA.dial(2222) == "No modem answers at 2222.", "a modem off the line does not answer")
+	new /obj/structure/phoneline(locate(21, 5, 2))
+	mc_check(A.reachable_peers().len == 1, "without a call the networks stay apart")
+	mc_check(MA.dial(2222) == "Connected to 2222." && MA.linked() && MB.linked(), "dialling along the line opens a call")
+	mc_check(A.reachable_peers().len == 2 && A.lan_find("BBS") == B && B.lan_find("HOME") == A, "a call joins the two networks")
+	var/obj/structure/data_modem/MC = new(locate(22, 4, 2))
+	MC.number = 3333
+	mc_power(MC)
+	new /obj/structure/data_lan_cable(locate(22, 4, 2))
+	mc_check(MC.dial(1111) == "1111 is busy.", "a modem on a call is busy")
+	mc_act(A, "open_program", "mail")
+	mc_check(mc_act(A, "mail_send", null, list("to" = "bbs", "subject" = "Dial", "body" = "Over the phone."), "d1") == "Mail sent to BBS@BBS.", "mail crosses the modem call")
+	MB.hang_up()
+	mc_check(!MA.linked() && !MA.peer && A.reachable_peers().len == 1, "hanging up drops the link at both ends")
+	MA.dial(2222)
+	MB.anchored = FALSE
+	MB.anchor_toggled()
+	mc_check(!MA.linked() && A.reachable_peers().len == 1, "unfastening a modem drops its call")
+	MB.anchored = TRUE
+
 /proc/mc_lan_tests()
 	for (var/x = 3 to 14)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 9, 1))
@@ -251,6 +484,9 @@ var/mc_failures = 0
 		var/hub_files = tape.file_count()
 		var/disk_files = disk.file_count()
 		mc_lan_tests()
+		mc_site_tests()
+		mc_wireless_tests()
+		mc_modem_tests()
 		// Native save round trip.
 		mc_check(map_storage.Save_World() && map_storage.validate_world_save(), "native save")
 		map_storage.ClearMap()
@@ -276,6 +512,23 @@ var/mc_failures = 0
 		mc_check(RA && RN && RN.hostname == "POST" && (COMPUTER_SERVICE_MAIL in RA.hosted_services) && (COMPUTER_SERVICE_TERMINALS in RA.hosted_services), "hostname and hosted services survive")
 		mc_check(RA && RA.drive() && RA.drive().records_of("mail").len == 1 && RA.drive().records_of("post").len >= 1 && !RA.chat_lines, "mail and posts survive on the drive; chat does not")
 		mc_check(locate(/obj/structure/data_switch) in locate(10, 9, 1), "the switch survives")
+		var/obj/structure/data_router/RR = locate(/obj/structure/data_router) in locate(10, 11, 1)
+		mc_check(RR && RR.dir == SOUTH && RR.allowed && RR.allowed.len == 2, "the router keeps its facing and filter")
+		var/obj/structure/modular_computer/RB = locate(/obj/structure/modular_computer) in locate(15, 10, 1)
+		mc_check(RB && RB.drive().records_of("reg").len == 1 && RB.drive().file_index("WWW-INDEX"), "registry entries and site pages survive")
+		var/obj/item/folded_laptop/RF = locate(/obj/item/folded_laptop) in locate(6, 11, 1)
+		var/obj/structure/modular_computer/laptop/RL = RF ? RF.laptop() : null
+		var/obj/item/computer_module/battery/RBat = RL ? RL.battery() : null
+		mc_check(RL && RBat && RBat.charge == COMPUTER_BATTERY_MAX && RL.drive().file_index("DIARY"), "a folded laptop keeps its parts, charge and files")
+		var/obj/structure/modular_computer/desktop/RD2 = locate(/obj/structure/modular_computer/desktop) in locate(4, 11, 1)
+		mc_check(RD2 && RD2.cpu_tier() == 2, "the desktop survives")
+		var/obj/item/weapon/telephone/mobile/smartphone/RPhone = locate(/obj/item/weapon/telephone/mobile/smartphone) in locate(25, 3, 1)
+		var/obj/structure/modular_computer/phone/RPC = RPhone ? locate(/obj/structure/modular_computer/phone) in RPhone : null
+		mc_check(RPC && RPC.hostname() == "PHONE1234" && RPC.drive() && RPC.drive().file_index("CONTACTS") && RPhone.apps_computer() == RPC, "a phone keeps its apps and their files")
+		var/obj/structure/data_modem/RM = locate(/obj/structure/data_modem) in locate(3, 3, 2)
+		mc_check(RM && RM.number == 1111 && !RM.peer && (RM in computer_modems()), "a modem keeps its number but not its call")
+		var/obj/structure/data_access_point/RAP = locate(/obj/structure/data_access_point) in locate(6, 3, 1)
+		mc_check(RAP && (RAP in computer_lan_table("radios")) && (locate(/obj/structure/cell_tower) in locate(5, 3, 1)), "access points and cell towers survive and register again")
 	catch (var/exception/e)
 		mc_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = mc_failures, "byond_build" = world.byond_build)), "result.json")

@@ -1,22 +1,89 @@
-var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id")
+// Runtime state a load must not reset: an admin mute and the last address stay
+// while a cached datum reloads for a player back from another region.
+var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip", "muted")
+
+// Every region of a shard group keeps one preferences file per account beside
+// the region folders, so settings, tutorial progress and HUD choices travel with
+// the player from region to region. A lone server keeps SQL/charprefs.txt.
+/proc/shared_prefs_path(account)
+	if (!istext(account) || !length(account) || account != ckey(account))
+		return null
+	if (!shard_group || !shard_group.enabled || !shard_id_valid(shard_group.region))
+		return null
+	return "../shared-prefs/[copytext(account, 1, 2)]/[account].txt"
+
+// The gateway only passes players on; its fresh, unseen preferences never
+// replace what the player chose in their lands.
+/proc/shared_prefs_writable()
+	return shard_group && shard_group.enabled && shard_group.kind != "GATEWAY"
+
+// The rows of one account's file in the shape the loaders walk: the row, then
+// an empty end (they stop one short of the last entry, as for charprefs.txt).
+/proc/shared_prefs_rows(text)
+	if (!istext(text) || !length(text))
+		return list()
+	text = replacetext(replacetext(text, ascii2text(13), ""), "\n", "")
+	var/end = findtext(text, "|||")
+	if (end)
+		text = copytext(text, 1, end)
+	if (!length(text))
+		return list()
+	return list(text, "")
+
+/proc/charprefs_file_rows(path)
+	if (!fexists(path))
+		return list()
+	var/text = file2text(path)
+	if (!istext(text) || !length(text))
+		return list()
+	return splittext(replacetext(text, ascii2text(13), ""), "|||\n")
+
+/proc/charprefs_row_for(list/rows, account)
+	for (var/i = 1, i < rows.len, i++)
+		var/list/fields = splittext(rows[i], ";")
+		if (fields[1] == account)
+			return rows[i]
+	return null
+
+// Replaces the account's file without ever leaving it missing, so another
+// region reading it mid-write never falls back to an older regional copy.
+/proc/write_shared_prefs(account, row)
+	var/path = shared_prefs_path(account)
+	if (!path || !shared_prefs_writable() || !istext(row))
+		return FALSE
+	return account_file_write(path, "[row]|||")
+
+// Before an account has its shared file, its settings are in each region's own
+// SQL/charprefs.txt, searched in account_region_copies order.
+/datum/preferences/proc/regional_charprefs_row()
+	for (var/path in account_region_copies("SQL/charprefs.txt"))
+		var/row = charprefs_row_for(charprefs_file_rows(path), client_ckey)
+		if (row)
+			return row
+	return null
+
+// The stored rows this account loads from: its shared file in a shard group
+// (seeded from a regional row until it is first written), else charprefs.txt.
+/datum/preferences/proc/stored_charprefs()
+	var/path = shared_prefs_path(client_ckey)
+	if (!path)
+		return charprefs_file_rows("SQL/charprefs.txt")
+	if (fexists(path))
+		return shared_prefs_rows(file2text(path))
+	var/row = regional_charprefs_row()
+	return row ? list(row, "") : list()
 
 /datum/preferences/proc/preferences_exist(var/list/l_charprefs = list())
 	if (isemptylist(l_charprefs))
 		return FALSE
-	var/F = file("SQL/charprefs.txt")
-	var/list/charprefs = splittext(file2text(F), "|||\n")
-	for (var/i=1;i<charprefs.len;i++)
-		var/list/charprefs2 = splittext(charprefs[i], ";")
-		if (charprefs2[1] == client_ckey)
-			return TRUE
-	return FALSE
+	return !!charprefs_row_for(l_charprefs, client_ckey)
 
 /datum/preferences/proc/load_preferences(var/list/charprefs = list())
 
 	if (!client_ckey)
 		return FALSE
 	if (isemptylist(charprefs))
-		charprefs = splittext(file2text("SQL/charprefs.txt"), "|||\n")
+		charprefs = stored_charprefs()
 
 	var/done1 = FALSE
 	var/table = 0
@@ -54,7 +121,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id")
 			else
 				vars[varname] = key_val_pairs[varname]
 		else // reset to default, getting rid of previous setting
-			if (isnum(vars[varname]) || istext(vars[varname]) && !forbidden_pref_save_varnames.Find(varname))
+			if ((isnum(vars[varname]) || istext(vars[varname])) && !forbidden_pref_save_varnames.Find(varname))
 				vars[varname] = initial(vars[varname])
 
 	for(var/prf in preferences_disabled)
@@ -123,6 +190,8 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id")
 
 	if (dd_hassuffix(params, ";"))
 		params = copytext(params, 1, length(params))
+	if (shared_prefs_path(client_ckey))
+		return write_shared_prefs(client_ckey, "[client_ckey];[params]")
 	var/F = file("SQL/charprefs.txt")
 	var/done1 = FALSE
 	if (isemptylist(charprefs))

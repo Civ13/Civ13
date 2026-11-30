@@ -90,10 +90,13 @@ var/list/preferences_datums = list()
 		client = C
 		client_ckey = C.ckey
 
-		var/F = file("SQL/charprefs.txt")
-		var/list/charprefs = splittext(file2text(F), "|||\n")
+		var/list/charprefs = stored_charprefs()
 		if (preferences_exist(charprefs))
 			load_preferences(charprefs)
+			// The first visit after the shared file: seed it from the regional row.
+			var/shared = shared_prefs_path(client_ckey)
+			if (shared && !fexists(shared))
+				save_preferences()
 		else
 			real_name = random_name(gender, species)
 			// Only brand new players are walked through the tutorial.

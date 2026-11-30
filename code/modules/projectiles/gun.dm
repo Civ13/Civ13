@@ -214,7 +214,7 @@
 								else
 									visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
 									playsound(get_turf(src), a.attack_sound, rand(90,100))
-									H.apply_damage(a.mounted_dmg, BRUTE, def_zone)
+									H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
 									if (L.stat == CONSCIOUS && prob(50))
 										H.emote("painscream")
 							//Helmet? no? kinda hard to hit
@@ -228,7 +228,7 @@
 									else
 										visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
 										playsound(get_turf(src), a.attack_sound, rand(90,100))
-										H.apply_damage(a.mounted_dmg, BRUTE, def_zone)
+										H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
 										if (L.stat == CONSCIOUS && prob(50))
 											H.emote("painscream")
 							//mouth armor? no? you're honestly safe
@@ -242,7 +242,7 @@
 								else
 									visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
 									playsound(get_turf(src), a.attack_sound, rand(90,100))
-									H.apply_damage(a.mounted_dmg, BRUTE, def_zone)
+									H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
 									if (L.stat == CONSCIOUS && prob(50))
 										H.emote("painscream")
 							//your limbs are still only a 25% chance to hit, which makes the chest the best option. if they're armored then you're simply better off shooting them.
@@ -253,13 +253,13 @@
 									else
 										visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
 										playsound(get_turf(src), a.attack_sound, rand(90,100))
-										H.apply_damage(a.mounted_dmg, BRUTE, def_zone)
+										H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
 										if (L.stat == CONSCIOUS && prob(50))
 											H.emote("painscream")
 				else //if its a mob like a bear or turkey
 					visible_message("<span class = 'danger'>[user] impales [L] with their gun's bayonet!</span>")
 					playsound(get_turf(src), a.attack_sound, rand(90,100))
-					L.apply_damage(a.mounted_dmg, BRUTE, def_zone)
+					L.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
 		else
 			..() //Pistolwhipping - now help intent only (or when the gun is empty)
 

@@ -77,9 +77,15 @@
 		return null
 	return splittext(service_records[i], "\t")
 
+// Replaces a record. Returns "" or the reason it failed.
 /obj/item/computer_module/proc/set_record(i, list/fields)
-	if (i >= 1 && i <= LAZYLEN(service_records))
-		service_records[i] = jointext(fields, "\t")
+	if (i < 1 || i > LAZYLEN(service_records))
+		return "That record is gone."
+	var/line = jointext(fields, "\t")
+	if (used_chars() - length(service_records[i]) + length(line) > capacity_kb * COMPUTER_CHARS_PER_KB)
+		return "The server's drive is full."
+	service_records[i] = line
+	return ""
 
 /obj/item/computer_module/proc/delete_record(i)
 	if (i < 1 || i > LAZYLEN(service_records))

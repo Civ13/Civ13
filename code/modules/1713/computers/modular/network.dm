@@ -43,6 +43,12 @@ var/global/list/computer_lan_state = null
 	// Machines with a network card, in address order.
 	var/list/hosts = null
 	var/list/switches = null
+	// Routers with either side on this network (router.dm).
+	var/list/routers = null
+	// Smart hubs standing on this network's cable (wireless.dm).
+	var/list/hubs = null
+	// Modems standing on this network's cable (modem.dm).
+	var/list/modems = null
 
 // Machines the network can carry: two on bare cable, else the powered ports.
 /datum/data_network/proc/capacity()
@@ -52,8 +58,17 @@ var/global/list/computer_lan_state = null
 			ports += W.ports
 	return max(COMPUTER_LAN_FREE_HOSTS, ports)
 
+// Whether anything here can carry traffic to another network.
+/datum/data_network/proc/has_bridges()
+	return routers.len || modems.len
+
 /datum/data_network/proc/overloaded()
 	return hosts.len > capacity()
+
+// Cabled machines, then the wireless ones its access points and cell towers
+// serve right now (wireless.dm). Worked out on each use: phones move.
+/datum/data_network/proc/members()
+	return hosts + computer_wireless_members(src)
 
 // The cached network under a cable segment, rebuilt when anything changed.
 // Null when the cable is unusable or the network is past the rebuild cap.
@@ -73,16 +88,33 @@ var/global/list/computer_lan_state = null
 	N.segments = component
 	N.hosts = list()
 	N.switches = list()
+	N.routers = list()
+	N.hubs = list()
+	N.modems = list()
 	var/list/keys = list()
 	for (var/obj/structure/data_lan_cable/S in component)
 		S.lan_network = N
 		for (var/obj/structure/modular_computer/M in S.loc)
-			if (M.anchored && M.network_card())
+			var/obj/item/computer_module/network_card/card = M.network_card()
+			if (M.anchored && card && !card.wireless)
 				N.hosts += M
 				keys += (M.z * 1000000) + (M.y * 1000) + M.x
 		for (var/obj/structure/data_switch/W in S.loc)
 			if (W.anchored)
 				N.switches += W
+		for (var/obj/structure/data_router/R in S.loc)
+			if (R.anchored)
+				N.routers |= R
+		for (var/obj/structure/smart_hub/H in S.loc)
+			if (H.anchored)
+				N.hubs += H
+		for (var/obj/structure/data_modem/D in S.loc)
+			if (D.anchored)
+				N.modems += D
+		for (var/side in list(NORTH, SOUTH, EAST, WEST))
+			for (var/obj/structure/data_router/R in get_step(S, side))
+				if (R.anchored && get_step(R, R.dir) == S.loc)
+					N.routers |= R
 	// Insertion sort by position: addresses stay put across rebuilds.
 	for (var/i = 2 to N.hosts.len)
 		var/j = i
@@ -91,6 +123,10 @@ var/global/list/computer_lan_state = null
 			N.hosts.Swap(j - 1, j)
 			j--
 	return N
+
+// The network under a tile's data cable, or null.
+/proc/computer_lan_network_at(turf/T)
+	return isturf(T) ? computer_lan_network(locate(/obj/structure/data_lan_cable) in T) : null
 
 /proc/computer_clean_hostname(name)
 	name = uppertext(sanitize(copytext("[name]", 1, COMPUTER_HOSTNAME_MAX * 2)))
@@ -115,6 +151,10 @@ var/global/list/computer_lan_state = null
 	slot = COMPUTER_SLOT_NET
 	capabilities = list(COMPUTER_CAP_NET)
 	var/hostname = ""
+	// A wireless card joins an access point's network (wireless.dm), not the cable.
+	var/wireless = FALSE
+	// A cellular card also reaches cell towers.
+	var/cellular = FALSE
 
 /obj/item/computer_module/network_card/New()
 	..()

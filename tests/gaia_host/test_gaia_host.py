@@ -1030,6 +1030,18 @@ class ForcedStopTests(GaiaHostTests):
         self.assertEqual(['2.sav.lk'], result['released_locks'])
         gaia_host.check_save(saves)
 
+    def test_a_stream_value_copy_left_mid_load_never_blocks_the_save(self):
+        # Gaia, 2026-11-29: a load that ended mid-level left the helper's decoded
+        # value copy and its lock, and every handover after refused the save.
+        saves = self.repo / 'map_saves'
+        write_save(saves)
+        (saves / '2.stream.sav.value6510.sav').write_bytes(b'x')
+        (saves / '2.stream.sav.value6510.sav.lk').write_bytes(b'')
+        gaia_host.check_save(saves)
+        (saves / '2.stream.sav.lk').write_bytes(b'')
+        with self.assertRaisesRegex(gaia_host.Refused, 'lock files'):
+            gaia_host.check_save(saves)
+
     def test_forced_stop_refuses_an_unverified_port_holder(self):
         self.machine.up = True
 
