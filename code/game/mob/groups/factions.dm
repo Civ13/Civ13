@@ -456,6 +456,9 @@
 	var/symbol = "cross"
 	var/color1 = "#000000"
 	var/color2 = "#FFFFFF"
+	// Raised by an unaligned player house (house_arms.dm): faction holds the
+	// house's name and symbol its charge, so no faction row is read.
+	var/house_arms = FALSE
 	flammable = TRUE
 	layer = 3.21
 
@@ -471,7 +474,7 @@
 			name = "[faction]'s banner"
 			desc = "This is a [faction] banner."
 			icon_state = bstyle
-			var/list/civ = faction_banner_civ_data(faction)
+			var/list/civ = house_arms ? null : faction_banner_civ_data(faction)
 			var/image/overc = image("icon" = icon, "icon_state" = "[bstyle]_1")
 			overc.color = color1
 			overlays += overc
@@ -483,12 +486,16 @@
 			// one. It's already full-color pixel art, so -- unlike the fixed
 			// shapes -- it's laid down untinted; tinting it with color1 would
 			// just recolor over whatever the player actually drew.
-			var/icon/custom_symbol = map.get_faction_symbol_icon(faction)
+			var/icon/custom_symbol = house_arms ? null : map.get_faction_symbol_icon(faction)
 			var/image/overs
 			if (custom_symbol)
 				overs = image("icon" = custom_symbol)
 			else if (civ)
 				overs = image("icon" = icon, "icon_state" = "b_[civ[6]]")
+				overs.color = color1
+			else if (house_arms && (symbol in faction_symbol_shapes))
+				desc = "This is the banner of [faction], a house of no faction."
+				overs = image("icon" = icon, "icon_state" = "b_[symbol]")
 				overs.color = color1
 			if (overs)
 				overlays += overs
