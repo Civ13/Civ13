@@ -51,6 +51,12 @@ var/list/stone_casting_ci_sprites = list()
 	populate_material_list()
 	map = new /obj/map_metadata/recipe_ci
 	map.ordinal_age = 0
+	// The anvil's mold outputs are research-gated (crafting_recipe_allowed), and
+	// only build_research_tree() maps an output to its node.
+	build_research_tree()
+	for (var/node_id in research_nodes)
+		var/list/entry = map.ensure_node_entry("recipe_ci", node_id)
+		entry[RNODE_ENTRY_STATUS] = RNODE_DONE
 	GLOB.all_observable_events = list()
 	GLOB.moved_event = new
 	GLOB.dir_set_event = new
@@ -60,6 +66,7 @@ var/list/stone_casting_ci_sprites = list()
 	var/turf/T = locate(2,1,1)
 	var/mob/living/human/handle_ci/stone_casting_ci/H = new(T)
 	H.original_job_title = "Blacksmith"
+	H.civilization = "recipe_ci"
 	H.a_intent = I_HELP
 	var/obj/structure/furnace/kiln/stone/K = new(T)
 	var/obj/structure/anvil/stone/A = new(T)
