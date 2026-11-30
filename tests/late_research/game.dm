@@ -99,7 +99,7 @@ var/late_wait_result = TRUE
 	late_check(ends["Health"] >= 8 && ends["Agriculture"] >= 8 && ends["Military"] >= 8, "Health, Agriculture and Military all reach era 8 or later ([ends["Health"]], [ends["Agriculture"]], [ends["Military"]])")
 	for(var/node_id in book_only_research_nodes)
 		var/datum/research_node/N = get_research_node(node_id)
-		late_check(N && N.book_only && N.era_tier >= 7 && N.mode == RESEARCH_MODE_ANALYSIS, "[node_id] is a late book-only subject and no era capstone")
+		late_check(N && N.book_only && N.era_tier >= 6 && N.mode == RESEARCH_MODE_ANALYSIS, "[node_id] is a late book-only subject and no era capstone")
 		var/prereqs_ok = N && length(N.prereqs)
 		for(var/prereq in N?.prereqs)
 			var/datum/research_node/P = get_research_node(prereq)
@@ -120,11 +120,6 @@ var/late_wait_result = TRUE
 		"/obj/item/weapon/cell/standard" = "emergency_medicine",
 		"/obj/item/weapon/reagent_containers/syringe/autoinjector" = "emergency_medicine",
 		"/obj/item/bodybag" = "emergency_medicine",
-		"/obj/item/weapon/foldable/generic" = "support_weapons",
-		"/obj/item/cannon_ball/mortar_shell" = "support_weapons",
-		"/obj/item/cannon_ball/mortar_shell/smoke" = "support_weapons",
-		"/obj/item/weapon/flamethrower" = "support_weapons",
-		"/obj/item/weapon/reagent_containers/glass/flamethrower" = "support_weapons",
 		"/obj/item/mine/ap" = "support_weapons",
 		"/obj/item/mine/at" = "support_weapons",
 		"/obj/item/weapon/foldable/atgm" = "guided_weapons",

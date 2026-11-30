@@ -3575,6 +3575,7 @@ RECIPE: /material/plastic/,police tape,/obj/item/taperoll/police,2,40,0,1,none,0
 RECIPE: /material/plastic/,bag valve mask,/obj/item/bag_valve_mask,4,90,0,1,medical,0,0,60,8,null
 RECIPE: /material/plastic/,empty pill pack,/obj/item/weapon/pill_pack,1,30,0,1,medical,0,0,60,8,null
 RECIPE: /material/steel/,stethoscope,/obj/item/clothing/accessory/stethoscope,2,70,0,1,medical,0,0,40,8,null
+RECIPE: /material/steel/,roller bed,/obj/item/roller,5,120,0,1,medical,0,0,0,8,null
 RECIPE: /material/glass/,glass jar,/obj/item/glass_jar,2,50,0,1,none,0,0,0,8,null
 RECIPE: /material/glass/,small telescope,/obj/item/weapon/attachment/scope/adjustable/binoculars/small,3,120,0,1,none,0,46,0,8,null
 RECIPE: /material/wood/soft/,shamisen,/obj/item/shamisen,10,135,0,1,entertainment & other,50,0,0,8,null
