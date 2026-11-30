@@ -855,6 +855,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/gun/projectile/shotgun/coachgun" = "rifling",
 		// ritual_worship
 		"/obj/item/statue_figurine" = "ritual_worship",
+		"/obj/item/canvas/mosaic" = "stone_masonry",
+		"/obj/item/canvas/mosaic/medium" = "stone_masonry",
+		"/obj/item/canvas/mosaic/large" = "stone_masonry",
+		"/obj/item/canvas/mosaic/grand" = "stone_masonry",
 		"/obj/structure/altar/bamboo" = "ritual_worship",
 		"/obj/structure/altar/stone/material/obsidian" = "ritual_worship",
 		"/obj/structure/researchdesk/chad" = "ritual_worship",

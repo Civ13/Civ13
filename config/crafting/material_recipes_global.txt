@@ -1723,6 +1723,10 @@ RECIPE: /material/stone/,stone anvil,/obj/structure/anvil/stone,25,150,1,1,produ
 RECIPE: /material/stone/,stone bust,/obj/item/weapon/material/bust,3,10,0,0,none,20,0,0,8,stone
 RECIPE: /material/stone/,stone bust of hippocrates,/obj/item/weapon/material/hippocratic,3,10,0,0,none,20,0,0,8,stone
 RECIPE: /material/stone/,stone figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,stone
+RECIPE: /material/stone/,tray of tesserae,/obj/item/canvas/mosaic,2,60,0,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,tray of tesserae (2x2),/obj/item/canvas/mosaic/medium,4,90,0,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,tray of tesserae (3x3),/obj/item/canvas/mosaic/large,8,120,0,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,crate of tesserae (5x5),/obj/item/canvas/mosaic/grand,16,180,0,1,religious & decoration,0,0,0,8,null
 
 RECIPE: /material/stone/,sling projectile (x5),/obj/item/ammo_casing/stone,1,25,0,1,projectiles,0,0,0,8,null
 RECIPE: /material/stone/,stone arrowhead (x4),/obj/item/stack/arrowhead/stone,1,10,0,1,projectiles,0,14,0,8,null

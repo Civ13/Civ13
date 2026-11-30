@@ -1094,6 +1094,7 @@
 #include "code\modules\1713\particle_board.dm"
 #include "code\modules\1713\resin_printer.dm"
 #include "code\modules\1713\silk.dm"
+#include "code\modules\1713\mosaics.dm"
 #include "code\modules\1713\statue_design.dm"
 #include "code\modules\1713\steel_grades.dm"
 #include "code\modules\1713\steel_works.dm"
