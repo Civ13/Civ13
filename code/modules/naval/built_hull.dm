@@ -301,7 +301,10 @@
 		if ("Half ahead") craft.set_speed(VESSEL_SPEED_HALF)
 		if ("Slow ahead") craft.set_speed(VESSEL_SPEED_SLOW)
 		if ("All stop") craft.set_speed(VESSEL_SPEED_STOP)
-		if ("Weigh anchor") craft.set_anchor(FALSE)
+		if ("Weigh anchor")
+			// Her crew heave her anchors up (hull_capstan.dm).
+			if (!weigh_anchor(H) || !craft)
+				return
 		if ("Drop anchor") craft.set_anchor(TRUE)
 		if ("Head north", "Head east", "Head south", "Head west")
 			var/heading = text2dir(copytext(choice, 6))
