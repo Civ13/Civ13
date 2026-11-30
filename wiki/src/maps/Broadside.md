@@ -20,7 +20,7 @@ Railings line both ships, with gaps at the gun ports and amidships for boarding.
 
 ## Broadsides
 
-The guns are loaded when the round starts, and cannon balls lie beside each gun for reloading. The captain carries a **boatswain's call**: use it on deck, pick a side, and every loaded gun on that side fires one after another. When the enemy ship lies in a gun's line, its crew lay the gun on her deck. Otherwise each gun fires where it was aimed.
+The guns are loaded when the round starts, and cannon balls lie beside each gun for reloading. The captain carries a **boatswain's call**: use it on deck, pick a side, and every loaded gun on that side fires one after another. When the enemy ship lies in a gun's line, its crew lay the gun on her deck. Otherwise each gun fires where it was aimed. After a broadside, the crew standing at each gun reload it themselves from cannon balls lying beside it or in a crate next to it: about ten seconds for one sailor, quicker with more hands, down to four seconds for a full crew. Shots that miss into the open sea throw up a column of spray.
 
 ## Winning
 
