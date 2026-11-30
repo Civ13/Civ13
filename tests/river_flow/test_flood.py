@@ -521,5 +521,24 @@ class DugWellsTest(unittest.TestCase):
             self.assertIn(state, states)
 
 
+class ExtrasTest(unittest.TestCase):
+    """Silt, retention ponds and flood bells; behaviour is in extras_probe.dm."""
+
+    def test_wiring(self):
+        extras = (ROOT / 'code/modules/1713/flood_extras.dm').read_text(encoding='utf-8')
+        self.assertIsNone(re.search(r'(?<![_\w])spawn\(', extras))
+        self.assertNotIn('in world', extras)
+        self.assertIn('var/global/list/retention_ponds = null', extras)
+        self.assertIn('var/global/list/river_gauge_bells = null', extras)
+        self.assertIn('silt_update()', MODULE)
+        self.assertIn('river_gauge_bells_minute()', MODULE)
+        sewers = (ROOT / 'code/modules/1713/sewers.dm').read_text(encoding='utf-8')
+        self.assertIn('\tretention_ponds_minute()', sewers)
+        effects = (ROOT / 'code/modules/1713/flood_effects.dm').read_text(encoding='utf-8')
+        self.assertIn('!F.silt_showing', effects)
+        self.assertIn('F.silt_candidates(candidates', effects)
+        self.assertTrue((ROOT / 'tests/river_flow/extras_probe.dm').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

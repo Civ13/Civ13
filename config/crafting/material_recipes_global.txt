@@ -1594,6 +1594,7 @@ RECIPE: /material/stone/,stone drain,/obj/structure/sewer_piece/drain/stone,2,80
 RECIPE: /material/stone/,floor drain,/obj/structure/sewer_piece/drain/floor,1,60,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,stone plinth,/obj/structure/flood_platform/plinth,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,stone culvert,/obj/structure/culvert,4,120,1,1,construction,0,0,0,8,null
+RECIPE: /material/stone/,retention pond,/obj/structure/retention_pond,6,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,cistern,/obj/structure/reagent_dispensers/cistern,10,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,aqueduct channel,/obj/structure/aqueduct/channel,2,80,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,aqueduct arches,/obj/structure/aqueduct/arch,5,160,1,1,construction,0,0,0,8,null

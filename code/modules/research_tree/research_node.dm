@@ -1123,6 +1123,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vehicleparts/movement" = "automobiles",
 		// --- irrigation (10) ---
 		"/obj/structure/sluice_gate" = "irrigation",
+		"/obj/structure/retention_pond" = "irrigation",
 		"/obj/structure/water_lift/archimedes_screw" = "irrigation",
 		"/obj/structure/aqueduct/channel" = "irrigation",
 		"/obj/structure/aqueduct/flume" = "irrigation",
