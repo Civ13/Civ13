@@ -465,6 +465,8 @@ var/global/hull_ledger_timer_off = FALSE
 		.["air_bank"] = air_bank
 	if (dive_rating != SEA_ZONE_OPEN)
 		.["dive_rating"] = dive_rating
+	if (dive_plates)
+		.["dive_plates"] = dive_plates
 	if (depth_disabled)
 		var/list/air = pressure_to_list()
 		if (length(air))
@@ -487,6 +489,8 @@ var/global/hull_ledger_timer_off = FALSE
 		air_bank = clamp(round(state["air_bank"]), 0, HULL_AIR_BANK_MAX)
 	if (isnum(state["dive_rating"]))
 		dive_rating = clamp(round(state["dive_rating"]), SEA_ZONE_SHELF, SEA_ZONE_ABYSS)
+	if (isnum(state["dive_plates"]))
+		dive_plates = clamp(round(state["dive_plates"]), 0, 1000)
 	// A record from before anchors were things: she keeps the one she had.
 	old_anchor = (isnull(state["old_anchor"]) || state["old_anchor"]) ? TRUE : FALSE
 	if (isnum(state["seams"]))

@@ -35,12 +35,33 @@
 #define HULL_AIR_TOP_UP_BELOW 20
 #define HULL_DIVE_MAX_FILL 0.20
 #define HULL_DIVE_FOUNDER_FILL 0.80
+// Tiles of hull one sheet of deep hull plating covers.
+#define HULL_DIVE_PLATE_TILES 40
+#define HULL_DIVE_PLATING_TIME (10 SECONDS)
 
 /datum/hull_ledger/var/dived = FALSE
 // Breaths of compressed air in her bank.
 /datum/hull_ledger/var/air_bank = HULL_AIR_BANK_MAX
 // The deepest sea zone her hull is built for.
 /datum/hull_ledger/var/dive_rating = SEA_ZONE_OPEN
+// Sheets of deep hull plating riveted on toward her deep rating.
+/datum/hull_ledger/var/dive_plates = 0
+
+// Sheets of deep hull plating it takes to rate her for the deep.
+/datum/hull_ledger/proc/plates_needed()
+	return max(1, CEILING(tiles / HULL_DIVE_PLATE_TILES, 1))
+
+// Rivets one sheet of deep hull plating on her. Returns why not, or null.
+/datum/hull_ledger/proc/add_plating()
+	if (dive_rating >= SEA_ZONE_DEEP)
+		return "She is already rated for the deep."
+	if (depth_disabled)
+		return "Fit the plating on the surface."
+	dive_plates++
+	if (dive_plates >= plates_needed())
+		dive_plates = 0
+		dive_rating = SEA_ZONE_DEEP
+	return null
 
 // Tiles of hull her ballast tanks trim.
 /datum/hull_ledger/proc/ballast()
@@ -237,6 +258,8 @@
 		return ""
 	. = " Her ballast tanks trim [ballast()] of her [tiles] tiles of hull."
 	. += " Her hull is built for [sea_zone_name(dive_rating)]."
+	if (dive_rating < SEA_ZONE_DEEP)
+		. += " [dive_plates] of the [plates_needed()] sheets of deep hull plating that rate her for the deep are fitted."
 	. += " Her air bank holds [air_bank] of [HULL_AIR_BANK_MAX]."
 	if (dived)
 		. += " <b>She is dived.</b>"
@@ -289,6 +312,24 @@
 	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to refill her air bank under water."))
 
 /obj/structure/hull_dive_station/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/sub_hull_plating))
+		var/datum/hull_ledger/L = ledger()
+		if (!L)
+			to_chat(user, SPAN_WARNING("It serves no hull here."))
+			return
+		if (L.dive_rating >= SEA_ZONE_DEEP || L.depth_disabled)
+			to_chat(user, SPAN_WARNING(L.add_plating()))
+			return
+		to_chat(user, SPAN_NOTICE("You start riveting the plating over her hull..."))
+		if (!do_after(user, trade_time(user, HULL_DIVE_PLATING_TIME, "mechanic"), src) || QDELETED(W) || ledger() != L)
+			return
+		var/why = L.add_plating()
+		if (why)
+			to_chat(user, SPAN_WARNING(why))
+			return
+		qdel(W)
+		to_chat(user, SPAN_NOTICE(L.dive_rating >= SEA_ZONE_DEEP ? "The [L.craft.name] is now rated for the deep." : "[L.dive_plates] of the [L.plates_needed()] sheets of plating are fitted."))
+		return
 	if (istype(W, /obj/item/stack/cable_coil))
 		if (powersource)
 			to_chat(user, SPAN_WARNING("It is already cabled."))
@@ -322,3 +363,5 @@
 #undef HULL_AIR_TOP_UP_BELOW
 #undef HULL_DIVE_MAX_FILL
 #undef HULL_DIVE_FOUNDER_FILL
+#undef HULL_DIVE_PLATE_TILES
+#undef HULL_DIVE_PLATING_TIME
