@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '5c86b4679ec345406a6c2bfddebbe777d371f9cf'
+WIKI_REVIEWED_REVISION = 'cbd40ab52b53166e9f5931a6802ba2bcaab23ed5'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Homes.md': ('1bc4c71ab7a1f28b2bc5f44c833905aa8615f0637a9d524357fd7fdbfbf99738', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Cooking.md': ('242d1e38f3adfd484fedf259621c3dfdc61b47d978f7a27809509752582b212f', 'cooking cook food meal ingredients'),
     'guides/Guide_to_Exercise.md': ('9bc778ebfcf154ac5b1b9c962a16272cd507e57ad06a052c39759238f6ab9057', 'exercise training strength weights running fatigue'),
-    'guides/Guide_to_Factory_Automation.md': ('532c1523b02fca732a4b4d170fb6a4e1dc7e94bb72ccaecc9e47196535fea5e5', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
+    'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Farming.md': ('05f10f8c9901857d904217529249f46878c5b0f88215d56f38a45157a2c4eb1e', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('bf8032bff6af977f89793883b0c4565f2f87f4497d18dee75ea5efe816898375', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
@@ -148,10 +148,10 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Epochs.md': ('090561b0e212952bc5eafd5f1a83bb9abb8ae51abe35824d9bbf6d0c1bb60a88', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
     'guides/Guide_to_Research.md': ('2dc24df09549993b5c935470d1f899c50bfc15a6dac85557fe90437b51066491', 'research unlock study technology research bench'),
     'guides/Guide_to_Resource_Extraction.md': ('6b27445ed982ae020e72b08bb74a349e53386d34554ecbb3b6fb81113b7fd306', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
-    'guides/Guide_to_Survival.md': ('140d3325a63504c41526fbb603e1f0a42531968f78dea7103b5b7a1a41ed7ff2', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher'),
+    'guides/Guide_to_Survival.md': ('17e8d1f3b27e3fb40a8ad14e2f0375c28a2fa4f173fb0c992b8463c52bcbd4ed', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher'),
     'guides/Guide_to_Tanks.md': ('1dd8c971801959fc4a6cb8e3ae4e03ddbbe7ad26d7c12e8e6cf74f16e1f5aeb1', 'tank driving crew ammunition'),
     'guides/Guide_to_Trains.md': ('b10e7456fe2936412f90b59fcc05a7fc1be466c67ef418131257e673d8f094d3', 'train trains railway track locomotive station switcher rails wagon'),
-    'guides/Guide_to_Weather.md': ('bbcf9ab05840e211a267a326cb47621ff81555a4d3a36c96c4e002624895029b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
+    'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
     'guides/Guide_to_Gunsmithing.md': ('ab4f1b431a1c13ac6b537c84b99cbe04624b65b157828a51ec2e7f3f4b00b23a', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
@@ -166,13 +166,13 @@ WIKI_REVIEWED_GUIDES = {
     'Blacksmith.md': ('73e814dbe4cda23643b735dc3d694e8c5b081bb082d6688a1e5d9cc81ee8816e', 'blacksmith role anvil forge colony'),
     'gamemodes/Game_Modes.md': ('aa29af667563cabab26238b30efc94f6e5ec44de1e1ef198bc3c96995e7da01b', 'game mode modes gamemode'),
     'gamemodes/Team_Combat.md': ('37102cd630a71889feff9884e1cc2cf8521fed380ad9404ad7ff6fa037748975', 'team combat tdm deathmatch siege king hill area control objectives grace'),
-    'gamemodes/Civilizations_and_Nomads.md': ('797626e821a20cc27addebf986343f22bc75f6cc5e821963ba3b2292cf89b9fa', 'civilizations nomads gaia faction nation government monarchy republic democracy revolt'),
+    'gamemodes/Civilizations_and_Nomads.md': ('18296a3bebf4948329e5a20b9eb27114b71f3531d7ed62e9781af1db1725913f', 'civilizations nomads gaia faction nation government monarchy republic democracy revolt'),
     'gamemodes/Colony_Building.md': ('498a18c35178fc60be2ab365642ff9d2540dcc2033018472df5ec9d8e1cbbace', 'colony building colonist colonists'),
     'gamemodes/Survival_Scenarios.md': ('d0102e9cd9e34835ee673175271b91be2b1d69a69473569f2c0e4422d92c67d4', 'survival scenario scenarios stranded wasteland zombie'),
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('6416340ead7e895d55cb829024b58c7a3b566896710a556e88c592332da51324', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast'),
+    'guides/Guide_to_Boats.md': ('a858a9795d8ce0b966d7b1af686dfab70114982fe5bbbb0ffac36631df0a2642', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast'),
     'guides/Guide_to_Aircraft.md': ('aa62f6f26bf4ec680e58cf85217a33a3ceef1e91f8246fbd87b5c85af4e3a528', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -194,7 +194,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
-    'guides/Guide_to_Factions.md': ('a0e0c789b37579558df41a82788d3e8b77008eb6004ba4ec6375ed84bd339694', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
+    'guides/Guide_to_Factions.md': ('e5d4df57a407800713e55883235c68045482adfed27c614a9378ff365f547773', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('3d379d78a9e7890abdf76447494b1f00710dc4a4d008a7c3203c8ce72a54bdf9', 'company companies stock market shares shareholder stall stalls profits dividend business'),
     'guides/Guide_to_Computers.md': ('18a43fae4409a102f307b90632d49c701f707afbc464769cc003a1e1197515d0', 'computer computers minicomputer processor tape drive diskette terminal files program unga os electronic computing'),
     'guides/Guide_to_Electroplating.md': ('cb4d98759963fa316d4de487a7061b7cbf0b1a99255cfb2c3c8a53bea46230e2', 'electroplating plating plated gilding silver gold nickel chrome bath anode'),

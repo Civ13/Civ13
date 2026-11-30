@@ -3,7 +3,8 @@
 // ------------------------------------------------------------
 // The heavy core of a rain storm throws lightning. Most bolts are only
 // visual and audible. A rare ground strike can ignite exposed fuel, using
-// the same fire, rain and firefighting rules as any other ground fire.
+// the same fire, rain and firefighting rules as any other ground fire. A
+// lightning rod in reach takes the strike instead (lightning_rod.dm).
 // ============================================================
 
 #define WEATHER_LIGHTNING_GROUND_CHANCE 1 // percent of flashes, not of weather ticks
@@ -41,6 +42,11 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		var/y = round(S.centre_y() + sin(angle) * S.radius_y * out)
 		if (x < 1 || y < 1 || x > world.maxx || y > world.maxy)
 			continue
+		// A lightning rod in reach draws the strike to itself (lightning_rod.dm).
+		var/obj/structure/lightning_rod/rod = lightning_rod_catching(x, y)
+		if (rod)
+			rod.take_strike()
+			continue
 		weather_lightning(x, y)
 		if (prob(WEATHER_LIGHTNING_GROUND_CHANCE))
 			weather_lightning_fire(x, y)
@@ -75,6 +81,8 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		if (!istype(locate(x, y, level), /turf/sky))
 			return null
 	if (locate(/obj/effect/fire) in T)
+		return null
+	if (lightning_rod_catching(x, y))
 		return null
 	if (!istype(T, /turf/floor/grass) && !istype(T, /turf/floor/wood))
 		var/fuel = FALSE

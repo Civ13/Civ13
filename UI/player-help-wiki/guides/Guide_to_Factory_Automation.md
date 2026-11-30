@@ -95,6 +95,19 @@ A fabricator turns belt-fed parts into goods from a fixed factory recipe list. W
 | Electronic circuits | 3 electronics | 2 copper, 1 plastic | 2 | Automation |
 | Ammo belt | 1 empty belt | 7 copper | 2 | Automation |
 | Electronic components | 1 component | 3 electronics, 1 gold | 3 | Digital Computing |
+| Cast polyethylene sheet | 1 plastic | 4 units of polyethylene | 1 | Industrial Plastics |
+| Cast polypropylene sheet | 1 plastic | 4 units of polypropylene | 1 | Industrial Plastics |
+| Stoppered plastic bottle | 1 bottle | 4 units of polyethylene, 1 unit of butyl rubber | 1 | Industrial Plastics |
+| Butyl gasket | 1 gasket | 1 unit of butyl rubber | 1 | Industrial Plastics |
+| Rayon cloth | 1 cloth | 4 units of rayon fibre | 1 | Synthetic Fabrics |
+| Lyocell cloth | 1 cloth | 4 units of lyocell fibre | 1 | Synthetic Fabrics |
+| 9x19mm cartridges | 5 cartridges | 5 pistol casings, 5 iron bullets, 5 units of gunpowder | 1 | Cartridge Firearms |
+| .30-06 cartridges | 4 cartridges | 4 rifle casings, 4 iron bullets, 6 units of gunpowder | 1 | Cartridge Firearms |
+| 7.62x39mm cartridges | 4 cartridges | 4 rifle casings, 4 iron bullets, 6 units of gunpowder | 1 | Self-Loading Firearms |
+| 5.56x45mm cartridges | 4 cartridges | 4 rifle casings, 4 iron bullets, 6 units of gunpowder | 1 | Automatic Weapons |
+| 7.62x51mm cartridges | 4 cartridges | 4 rifle casings, 4 iron bullets, 6 units of gunpowder | 1 | Automatic Weapons |
+
+Recipes that take liquids fill a small tank in the fabricator. Pipe them in from a pumped network, where the fabricator counts as a sink, or pour them from any open container. It takes only the liquids its recipe uses, up to two cycles' worth, and uses them up together with the items when a cycle finishes. Choosing a new recipe empties any liquid the new one does not use.
 
 Synthetic leather is plastic-coated cloth. It crafts everything ordinary leather does, but it does not stack with tanned leather.
 
@@ -166,7 +179,7 @@ Pipes move liquids and gases between machines. There is no separate gas pipe: hy
 
 - **Sources** offer liquid or gas: oil wells, water intakes (set beside open water), refinery output, barrel stations set to drain, steel barrels fitted to a pipe, and the hydrogen generator, electrolysis tank, water-gas retort and helium separator.
 - **Holding tanks** store liquid or gas, and a **gas holder** stores a large amount of one gas. Hold a container and use **Set Tank Filter** to keep a tank to one reagent. Tanks never feed other tanks.
-- **Sinks** take liquid or gas: gas compressors, refinery feed, engine fuel tanks, barrel stations set to fill, bottlers, reaction vessels, the automatic tablet press, water taps, piped showers and piped washing machines.
+- **Sinks** take liquid or gas: gas compressors, fabricators set to a recipe that takes liquids, refinery feed, engine fuel tanks, barrel stations set to fill, bottlers, reaction vessels, the automatic tablet press, water taps, piped showers and piped washing machines.
 - A **pipe valve** splits the network in two while closed. Click it to open or close it.
 - A **pipe meter** clamped on a pipe reports that network's pumps, what moved and each machine's state. Its dial lights while anything is moving.
 

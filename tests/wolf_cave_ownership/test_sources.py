@@ -8,13 +8,17 @@ import unittest
 
 import prepare
 
-UNCHANGED = {
-    'proc/reproduction()': '3ebc53fa5e870cf9a7c2d5173146ba03de352244d49a98072b3d1ca3ee8e5daf',
-    'proc/Ticker()': '8ce90477917760f562697fb8bcce1fda2c0827c7c7db4d47117870ef72dfbd9e',
+WOLF_PROCS = {
+    'proc/Ticker()': 'a3634032e5e8642eba61724a958de6bd4fa04abdd39ec3d82e8ba908f495816a',
     'proc/wolf_out()': '8b58ac0e35eeca63f31fb07fc5f4fd8ccdeecb6b4747a38e1e3e7c1a424175b7',
     'proc/aggro()': '82e07a30f7352458e631a51637c92106600b3ea41b5d84ee7403a6859569b3fd',
     'proc/process_cub(': '19e57285e3c08d75c7a9f3b6c0039ad891b76ffa5e2bcd35bef1c5f32f2c3d64',
-    'proc/set_cavetype()': '0d33759d5daab35f8aa7498f209d72a09b392d5ac450e56e82f8cb156e774ecd',
+    'set_cavetype()': '28b7bae6e3b24ad4562bc480c081c4d9b33f051bf37cf20fb54865d7946dac5d',
+}
+POPULATION_PROCS = {
+    'proc/reproduction()': 'b007bc442eeda1b7df27cfeb19d95258e9684cbc5d081ab09f18d59b6430e1dc',
+    'proc/update_cave_population()': '26d4b921d0fbe8b4e3a9e8758ebc56f82d32ff943568d3d8390a379b6ddc92ed',
+    'proc/update_population_description(': 'e7256726ed7957437cef31918a63fab68dfb53c397d420a2e41b10a34b61fdd4',
 }
 
 
@@ -48,19 +52,17 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn('wolfcave_ticking', prepare.read('code/global.dm'))
 
     def test_existing_population_rng_and_cooldown_bodies_are_unchanged(self):
-        source = prepare.read(prepare.SOURCE)
-        for suffix, expected in UNCHANGED.items():
-            with self.subTest(suffix=suffix):
-                self.assertEqual(hashlib.sha256(prepare.method(source, suffix).encode()).hexdigest(), expected)
-
-        helper = prepare.method(prepare.read(prepare.PARENT), 'proc/update_population_description(',
-                                '/obj/structure/animalspawner')
-        self.assertEqual(hashlib.sha256(helper.encode()).hexdigest(),
-                         'e7256726ed7957437cef31918a63fab68dfb53c397d420a2e41b10a34b61fdd4')
+        for path, owner, procedures in ((prepare.SOURCE, prepare.CAVE, WOLF_PROCS),
+                                        (prepare.PARENT, prepare.PARENT_CAVE, POPULATION_PROCS)):
+            source = prepare.read(path)
+            for suffix, expected in procedures.items():
+                with self.subTest(suffix=suffix):
+                    body = prepare.method(source, suffix, owner)
+                    self.assertEqual(hashlib.sha256(body.encode()).hexdigest(), expected)
 
     def test_white_caves_select_one_matching_adult_per_sex(self):
         source = prepare.read(prepare.SOURCE)
-        climate = prepare.method(source, 'proc/set_cavetype()')
+        climate = prepare.method(source, 'set_cavetype()')
         out = prepare.method(source, 'proc/wolf_out()')
         self.assertIn('src.t_climate = "white"', climate)
         self.assertEqual(out.count('if(src.t_climate == "white")'), 2)
@@ -101,13 +103,19 @@ class SourceTests(unittest.TestCase):
         self.assertIn('for(var/obj/structure/animalspawner/wolfcave/B in world)', prepare.method(source, 'proc/Tick()'))
         self.assertIn('if(!wolfcave_ticking)', prepare.method(source, 'full/New()'))
 
-    def test_extraction_keeps_description_and_population_updates_inside_ticker(self):
+    def test_both_species_update_population_after_their_wanderer_logic(self):
         ticker = prepare.method(prepare.read(prepare.SOURCE), 'proc/Ticker()')
-        self.assertIn('\tupdate_population_description(', ticker)
         self.assertLess(ticker.index('update_population_description('), ticker.index('if(!src.wanderer_cooldown)'))
-        self.assertIn('src.reproduction()', ticker)
-        self.assertIn('spawn(4500)', ticker)
-        self.assertTrue(ticker.rstrip().endswith('src.set_cavetype()'))
+        self.assertLess(ticker.index('range(6,src)'), ticker.index('if(prob(18) && !wolfsAround)'))
+        self.assertIn('\t\t\tspawn(wanderer_holder)', ticker)
+        self.assertTrue(ticker.endswith('\tupdate_cave_population()\n'))
+
+        bear_source = prepare.read(str(Path(prepare.SOURCE).with_name('bearcave.dm')))
+        bear_ticker = prepare.method(bear_source, 'proc/Ticker()', prepare.PARENT_CAVE + '/bearcave')
+        self.assertLess(bear_ticker.index('update_population_description('),
+                        bear_ticker.index('if(!wanderer_cooldown)'))
+        self.assertIn('\t\tif(prob(18))\n\t\t\tbear_out()\n\t\twanderer_cooldown = TRUE', bear_ticker)
+        self.assertTrue(bear_ticker.endswith('\tupdate_cave_population()\n'))
 
     def test_preparation_is_fresh_hashed_and_never_runs_native_tools(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -133,6 +141,8 @@ class SourceTests(unittest.TestCase):
                 self.assertNotIn('sleep(50)', generated)
                 self.assertIn('spawn(procreate_holder)', generated)
                 self.assertIn('spawn(wanderer_holder)', generated)
+                self.assertEqual(generated.count('spawn(6)'), 1)
+                self.assertEqual('update_cave_population()' in generated, case != 'baseline')
             self.assertEqual(json.loads((output / 'manifest.json').read_text()), manifest)
             with self.assertRaises(FileExistsError):
                 prepare.prepare(output)

@@ -125,6 +125,8 @@ A forecast supposes the wind holds. If the wind shifts, a storm can turn away fr
 - Farmers: watch the hygrometer on clear autumn and spring evenings, and cover tender crops when it promises frost.
 - Sailors: a falling barometer and a rising wind mean it is time to reef or make for harbour.
 - Everyone: a tornado warning means shelter now, below ground or in a sturdy closed room.
+- Builders: a lightning rod near a thatched roof, a haystack or a wooden village keeps storms from setting it alight.
+- Swimmers: on a sandy beach in a rough sea, watch for rip currents and swim along the shore to get out of one.
 - Travellers: in fog, keep to roads you know, and wait for the midday sun to burn it off.
 - Rain barrels and crops are only watered where the rain actually falls, so a rain gauge shows you which fields got it.
 

@@ -697,6 +697,7 @@ var/global/list/node_grid_col_cache = null
 		// galvanic_cells
 		"/obj/structure/battery/lead_acid" = "galvanic_cells",
 		"/obj/structure/battery/pile" = "galvanic_cells",
+		"/obj/structure/lightning_rod" = "galvanic_cells",
 		// gunsmithing
 		"/obj/item/blackpowder_part/barrel/musket" = "gunsmithing",
 		"/obj/item/blackpowder_part/barrel/pistol" = "gunsmithing",

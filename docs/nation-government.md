@@ -76,8 +76,10 @@ An **eligible citizen** has a Discord-verified account, has been on the
 faction's roster for 3 days and has played a member in the last 7. Each world
 reports its member factions' eligible citizens and strongbox worth (`census`
 op) and says whether a request comes from the faction's leader or a citizen
-(`role`). One account casts one ballot per motion; a new ballot replaces the
-old one.
+(`role`). One house (a player's characters, `nation_account()`) casts one
+ballot per motion and counts as one citizen; a new ballot replaces the old
+one. The head and the nation's officers are houses too, so any of the
+player's characters exercises the seat.
 
 - Senate and council motions run 12 hours and close as soon as the outcome is
   certain; referendums and elections run 24 hours.

@@ -559,6 +559,8 @@ var/world_topic_spam_protect_time = world.timeofday
 	// Append new fields after the legacy positional record used by existing bots.
 	. += "<b>World activity</b>: [player_world_activity(player_status)];"
 	. += "<b>Joining</b>: [player_join_status(player_status)];"
+	// Settlements of Village rank or higher (province_town_start.dm), for the bot's Towns list.
+	. += "[town_listing_field()];"
 
 
 /proc/start_serverdata_loop()
