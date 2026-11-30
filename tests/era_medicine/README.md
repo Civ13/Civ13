@@ -26,3 +26,6 @@ See [docs/era-medicine.md](../../docs/era-medicine.md).
 - Phase 3: a sickroom (a bed under a roof with another bed within two tiles)
   gives a severe illness a slow course of care once Field Surgery is known,
   and not with one bed, in the open, or for flu.
+- Phase 3c: a break under a deep cut or puncture is an open fracture; it
+  mends at half pace until set, and only a Surgical Theory surgeon sets it,
+  once the wound is clean.

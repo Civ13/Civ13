@@ -1060,6 +1060,7 @@ Note that amputating the affected organ does in fact remove the infection from t
 	if (!owner || !(status & ORGAN_BROKEN) || !(status & ORGAN_SPLINTED) || (status & ORGAN_DEAD))
 		return
 	fracture_heal_ticks += owner.lying ? 2 : 1
+	fracture_heal_ticks -= open_fracture_lag() // open_fractures.dm
 	if (fracture_heal_ticks < FRACTURE_HEAL_TICKS)
 		return
 	mend_fracture()

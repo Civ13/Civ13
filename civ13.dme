@@ -1734,6 +1734,7 @@
 #include "code\modules\medicine\diagnostics.dm"
 #include "code\modules\medicine\emergency_care.dm"
 #include "code\modules\medicine\first_line_care.dm"
+#include "code\modules\medicine\open_fractures.dm"
 #include "code\modules\medicine\patient_monitor.dm"
 #include "code\modules\medicine\sickroom_care.dm"
 #include "code\modules\medicine\stomach_samples.dm"
