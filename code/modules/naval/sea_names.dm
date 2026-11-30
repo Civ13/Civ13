@@ -50,11 +50,11 @@
 	var/issued_by = ""
 	var/holder_name = ""
 	var/holder_account = ""
-	var/expires = 0 // world.realtime
+	var/good_until = 0 // world.realtime
 
 /obj/item/sea_letter_of_marque/examine(mob/user, distance = -1)
 	. = ..()
-	to_chat(user, SPAN_NOTICE("A letter of marque of [issuer_faction], issued by [issued_by] to [holder_name]. [world.realtime < expires ? "It is good for [max(1, round((expires - world.realtime) / SEA_REAL_DAY))] more day\s." : "It has run out."]"))
+	to_chat(user, SPAN_NOTICE("A letter of marque of [issuer_faction], issued by [issued_by] to [holder_name]. [world.realtime < good_until ? "It is good for [max(1, round((good_until - world.realtime) / SEA_REAL_DAY))] more day\s." : "It has run out."]"))
 
 // The letter H carries that licenses taking a ship of party, or null.
 /proc/sea_marque_of(mob/living/human/H, party)
@@ -64,7 +64,7 @@
 	if (!account)
 		return null
 	for (var/obj/item/sea_letter_of_marque/L in H.contents)
-		if (L.holder_account == account && world.realtime < L.expires && L.issuer_party != party)
+		if (L.holder_account == account && world.realtime < L.good_until && L.issuer_party != party)
 			return L
 	return null
 
@@ -107,7 +107,7 @@
 	L.issued_by = issuer_name
 	L.holder_name = M.real_name
 	L.holder_account = faction_roster_account(M)
-	L.expires = world.realtime + days * SEA_REAL_DAY
+	L.good_until = world.realtime + days * SEA_REAL_DAY
 	L.name = "letter of marque ([faction])"
 	return L
 

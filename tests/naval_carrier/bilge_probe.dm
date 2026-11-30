@@ -1254,7 +1254,7 @@ var/naval_runtime_error = FALSE
 	var/obj/item/sea_letter_of_marque/L = sea_marque_make("Rovers", "Queen", rover, 7)
 	L.forceMove(rover)
 	naval_check(sea_marque_of(rover, B.register.party) == L && !sea_piracy_act(rover, B, A, "grappled") && rover.piracy == 1, "with a letter of marque it is privateering")
-	L.expires = world.realtime - 1
+	L.good_until = world.realtime - 1
 	naval_check(!sea_marque_of(rover, B.register.party), "a letter that has run out covers nothing")
 	qdel(L)
 	qdel(own)
