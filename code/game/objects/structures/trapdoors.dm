@@ -116,8 +116,9 @@
 
 // UP for anyone on its own level, DOWN for anyone on the level below.
 /obj/structure/simple_door/key_door/anyone/trapdoor/door_side_of(atom/A)
-	var/turf/T = get_turf(A)
-	var/turf/D = get_turf(src)
+	return trapdoor_side_from_turfs(get_turf(A), get_turf(src))
+
+/obj/structure/simple_door/key_door/anyone/trapdoor/proc/trapdoor_side_from_turfs(turf/T, turf/D)
 	if (!T || !D)
 		return 0
 	if (T.z == D.z)
@@ -143,7 +144,7 @@
 	var/turf/D = get_turf(src)
 	if (!T || !D || max(abs(T.x - D.x), abs(T.y - D.y)) > 1)
 		return FALSE
-	return T.z == D.z || T.z == multiz_level_below(D.z)
+	return trapdoor_side_from_turfs(T, D) != 0
 
 /obj/structure/simple_door/key_door/anyone/trapdoor/proc/trapdoor_side_name(side)
 	return side == DOWN ? "below" : "above"
