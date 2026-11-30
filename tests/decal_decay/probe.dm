@@ -94,6 +94,8 @@
 			P.fire(); P.fire(); P.fire()
 			decal_assert(!timed_cleanables.len && !cleanables.len, "repeated disposal releases both registries")
 			sleep(1)
+
+		probe_blood_footprints(locate(3,1,1))
 #endif
 		text2file("PASS: native decal lifecycle observation", "result.txt")
 	catch (var/exception/e)
