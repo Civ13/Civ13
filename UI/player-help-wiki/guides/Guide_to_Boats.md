@@ -69,6 +69,8 @@ A **lighthouse beacon** (4 iron, needs **Iron Smithing**) is a fire basket for t
 
 **Currents.** From about 4 to 16 tiles off the coast the sea flows along the shore, round bays and islands. The water right by the beach and the open sea further out are still. Faint streaks on the water show the direction, and examining the water says which way the current sets. Every few seconds the current carries loose items, swimmers and **empty rafts** one tile along the coast. It never pushes anything ashore, so to get out of it head for the beach or straight out to sea. A raft with anyone or anything aboard stays put, and so do boats and ships. Pull an empty raft into the shallows if you want to find it again. Nothing drifts on sea ice.
 
+**Rip currents.** When the surf is up, with a choppy sea and the wind blowing onshore or a rough sea under any wind, the water piled onto a **sandy beach** runs back out to sea in narrow channels a few tiles wide. They reach about 6 tiles out and move along the beach over time. Examining the water shows one. A rip drags a swimmer out to sea and tires them faster, and swimming straight back against it tires them most of all. Swim **along the shore**, across the channel: a few paces sideways and it lets you go, and then you can swim in. Grassy and rocky shores have none.
+
 **Swimming.** On the open-world maps you can walk out of your depth and swim in deep water. Swimming is tiring:
 
 - In calm water an untrained swimmer lasts about 50 seconds. In rain a little less, and in a storm about half as long. Heavy armour or a bulky suit tires you faster.
