@@ -97,8 +97,14 @@
 		.["circumcised"] = 1
 	// Sea legs and scurvy (naval/life_aboard.dm).
 	var/list/sea = C["sea"]
-	if (islist(sea) && isnum(sea["legs"]) && isnum(sea["scurvy"]) && (sea["legs"] > 0 || sea["scurvy"] > 0))
-		.["sea"] = list("legs" = clamp(sea["legs"], 0, 100), "scurvy" = clamp(round(sea["scurvy"]), 0, 9000))
+	if (islist(sea) && isnum(sea["legs"]) && isnum(sea["scurvy"]))
+		var/list/kept_sea = list("legs" = clamp(sea["legs"], 0, 100), "scurvy" = clamp(round(sea["scurvy"]), 0, 9000))
+		// Piracy on record (naval/sea_names.dm).
+		if (isnum(sea["piracy"]) && sea["piracy"] > 0)
+			kept_sea["piracy"] = clamp(round(sea["piracy"]), 0, 1000)
+			kept_sea["piracy_last"] = region_travel_condition_text(sea["piracy_last"], 64) ? sea["piracy_last"] : ""
+		if (kept_sea["legs"] > 0 || kept_sea["scurvy"] > 0 || kept_sea["piracy"])
+			.["sea"] = kept_sea
 
 /mob/living/human/proc/region_travel_condition()
 	var/list/C = list()
@@ -117,7 +123,7 @@
 	C["studied"] = studied_paper_sections
 	if (circumcised)
 		C["circumcised"] = 1
-	C["sea"] = list("legs" = sea_legs_now(), "scurvy" = scurvy)
+	C["sea"] = list("legs" = sea_legs_now(), "scurvy" = scurvy, "piracy" = piracy, "piracy_last" = piracy_last)
 	C = region_travel_condition_clean(C)
 	return C.len ? C : null
 
@@ -163,6 +169,9 @@
 		sea_legs = sea["legs"]
 		sea_legs_at = world.realtime
 		scurvy = sea["scurvy"]
+		if (sea["piracy"])
+			piracy = sea["piracy"]
+			piracy_last = sea["piracy_last"]
 
 #undef REGION_TRAVEL_STUDIED_MAX
 #undef REGION_TRAVEL_DEEDS_MAX

@@ -204,6 +204,9 @@
 	var/text = R.summary_text(name, src)
 	if (R.memo && R.is_crew(H))
 		text += " Memo: [R.memo]"
+	// Her name at sea (sea_names.dm).
+	if (piracy)
+		text += " She is known for piracy."
 	var/choice = WWinput(H, text, papers_title, "Close", options + list("Close"))
 	if (!(choice in options) || QDELETED(src) || QDELETED(at) || get_dist(H, at) > 1 || register != R)
 		return

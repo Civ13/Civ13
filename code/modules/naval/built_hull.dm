@@ -123,6 +123,9 @@
 	// What she flies at the masthead (prizes.dm).
 	if (craft.colours)
 		state["colours"] = craft.colours
+	// Her name for piracy (sea_names.dm).
+	if (craft.piracy)
+		state["piracy"] = craft.piracy
 	hull_state = json_encode(state)
 	register_state = (craft.register && craft.register.party) ? craft.register.register_state() : ""
 
@@ -148,6 +151,8 @@
 		craft.register = craft_register_restore(register_state)
 	if (istext(state["colours"]))
 		craft.colours = copytext(state["colours"], 1, 100)
+	if (isnum(state["piracy"]))
+		craft.piracy = clamp(round(state["piracy"]), 0, 1000)
 	if (isnum(state["speed"]) && state["speed"] > 0)
 		craft.set_speed(state["speed"])
 	if (islist(state["sea"]) && open_sea_world())

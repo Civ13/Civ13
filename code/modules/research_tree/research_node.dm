@@ -1444,6 +1444,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/storage/ww2/shaving_kit" = "cooperage",
 		"/obj/structure/closet/crate/chest" = "cooperage",
 		"/obj/structure/closet/crate/sea_strongbox" = "wagons_ships",
+		"/obj/structure/sea_bounty_board" = "wagons_ships",
 		"/obj/structure/closet/crate/empty" = "cooperage",
 		"/obj/structure/cargo_hatch" = "cooperage",
 		"/obj/structure/closet/crate/empty/large" = "cooperage",

@@ -1232,10 +1232,62 @@ var/naval_runtime_error = FALSE
 	naval_check(findtext(B.prize_refusal(rover), "none of her owners"), "never while none of her owners are in the world")
 	B.register = R
 	A.grapple.release(A)
+	sea_name_checks(A, B, rover, master)
 	qdel(gun)
 	qdel(watch)
 	qdel(rover)
 	qdel(master)
+
+// Piracy, letters of marque and bounties (naval/sea_names.dm).
+/proc/sea_name_checks(datum/craft/A, datum/craft/B, mob/living/human/naval_probe/rover, mob/living/human/naval_probe/master)
+	master.handcuffed = null
+	rover.persistence_owner_ckey = "rover"
+	rover.piracy = 0
+	A.piracy = 0
+	naval_check(!sea_piracy_act(master, B, B), "nothing done to your own ship is piracy")
+	naval_check(sea_piracy_act(rover, B, A, "grappled") && rover.piracy == 1 && rover.piracy_last == "Indiaman" && A.piracy == 1, "grappling her without a licence is piracy, on the rover and his ship")
+	naval_check(findtext(B.hail_candidates()[1], "known for piracy"), "other ships hear she is known for piracy ([B.hail_candidates()[1]])")
+	var/obj/item/sea_letter_of_marque/own = sea_marque_make("Company", "Chairman", rover, 7)
+	own.forceMove(rover)
+	naval_check(!sea_marque_of(rover, B.register.party), "a letter of her own owners does not cover her")
+	var/obj/item/sea_letter_of_marque/L = sea_marque_make("Rovers", "Queen", rover, 7)
+	L.forceMove(rover)
+	naval_check(sea_marque_of(rover, B.register.party) == L && !sea_piracy_act(rover, B, A, "grappled") && rover.piracy == 1, "with a letter of marque it is privateering")
+	L.expires = world.realtime - 1
+	naval_check(!sea_marque_of(rover, B.register.party), "a letter that has run out covers nothing")
+	qdel(L)
+	qdel(own)
+	var/list/cond = rover.region_travel_condition()
+	var/mob/living/human/naval_probe/arrived = new(locate(10, 30, 2))
+	arrived.region_travel_restore_condition(cond)
+	naval_check(arrived.piracy == 1 && arrived.piracy_last == "Indiaman", "his name for piracy travels with him ([arrived.piracy])")
+	qdel(arrived)
+	// The bounty board.
+	var/obj/structure/sea_bounty_board/board = new(locate(57, 40, 2))
+	var/obj/item/stack/money/dollar/purse = new(locate(57, 39, 2), 50)
+	naval_check(isnull(board.post_bounty(master, purse, "pirate", "Rover")) && QDELETED(purse) && board.bounties().len == 1, "a bounty on the pirate is posted from the poster's own purse")
+	var/obj/item/stack/money/dollar/small = new(locate(57, 39, 2), 5)
+	naval_check(findtext(board.post_bounty(master, small, "ship", "No Such Ship"), "No registered ship") && !QDELETED(small), "a ship bounty must name a ship that sails, and keeps the money")
+	qdel(small)
+	master.forceMove(locate(57, 39, 2))
+	rover.forceMove(locate(56, 40, 2))
+	naval_check(!board.claim_bounties(master), "the pirate free beside the board is no proof")
+	rover.handcuffed = new /obj/item/weapon/handcuffs(rover)
+	var/obj/item/stack/money/dollar/paid = null
+	naval_check(board.claim_bounties(master) == 1 && !board.bounties().len, "in cuffs beside the board he is: the bounty is paid")
+	paid = locate() in get_turf(master)
+	naval_check(paid && paid.amount == 50, "the board pays what was put up ([paid ? paid.amount : 0])")
+	rover.handcuffed = null
+	naval_check(isnull(board.post_bounty(master, paid, "ship", "Indiaman")), "a bounty on a ship is posted")
+	var/owner_was = B.register.party
+	naval_check(!board.claim_bounties(rover), "her own owners still hold her: no claim")
+	B.register.party = party_train_party_of(rover)
+	naval_check(board.claim_bounties(rover) == 1, "brought near the board under the taker's papers, she is proof")
+	B.register.party = owner_was
+	var/obj/item/stack/money/dollar/back = new(locate(57, 39, 2), 7)
+	board.post_bounty(master, back, "pirate", "Someone")
+	naval_check(board.withdraw_bounty(master) && !board.bounties().len, "a poster may take down an unclaimed bounty")
+	qdel(board)
 
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar

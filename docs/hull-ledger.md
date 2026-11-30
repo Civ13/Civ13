@@ -504,3 +504,28 @@ Code: `code/modules/naval/prizes.dm` (pirate-age sailing, phase 2).
   taker's party with the taker as captain; her old crew list is cleared.
 
 Probe: `prize_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## A name at sea: piracy, letters of marque and bounties
+
+Code: `code/modules/naval/sea_names.dm` (pirate-age sailing, phase 3).
+
+- **Piracy** (`sea_piracy_act()`): throwing grappling lines on a registered
+  ship of another party (`grapple_menu`), or taking one as a prize
+  (`take_prize`), without a letter of marque that covers her. It adds to
+  `piracy` on the character (travels in the region travel condition's `sea`
+  entry with `piracy_last`) and on the ship it was done from (saved in the
+  tiller's `hull_state`). Her papers and other ships' hail lists then say she
+  is known for piracy.
+- **Letters of marque**: the Faction Papers verb, for anyone with the papers
+  power, issues one on a blank sheet to someone beside them, for 1 to 30
+  days. It covers ships of every party but the issuing faction's own, and
+  only for its holder's account. It is a carried item, so it travels.
+- **Bounty board** (4 wood, furniture, Wagons & Ships): post a bounty with
+  money in the active hand, on a pirate or a registered ship by name (the
+  ship's owner party is noted). It pays the claimant exactly what was put up
+  when the pirate stands beside the board in cuffs, or the ship lies within
+  12 tiles of it with her papers made out to the claimant's party (not the
+  party she had when the bounty was posted). The poster may withdraw an
+  unclaimed bounty. Bounties are saved on the board as JSON (`bounty_state`).
+
+Probe: `sea_name_checks()` in `tests/naval_carrier/bilge_probe.dm`.

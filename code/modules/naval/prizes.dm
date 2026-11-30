@@ -144,6 +144,8 @@
 	if (prize_refusal(H))
 		return FALSE
 	var/old = party_train_party_name(register.party)
+	// Unlicensed, it is piracy (sea_names.dm).
+	sea_piracy_act(H, src, null, "took as a prize")
 	register.give_up()
 	if (!register.claim(H))
 		return FALSE
