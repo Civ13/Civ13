@@ -549,10 +549,8 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 			else
 				noIcon = TRUE // Do not render this object.
 
-	var/curdir
-	if (A:dir != 2 && !always_use_defdir)
-		curdir = A:dir
-	else
+	var/curdir = A:dir
+	if (curdir == SOUTH || always_use_defdir)
 		curdir = defdir
 
 	// 1. Process Underlays

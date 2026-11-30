@@ -335,12 +335,42 @@ var/list/stone_casting_ci_sprites = list()
 	var/icon/default_blend = getFlatIcon(source, defblend = BLEND_ADD)
 	stone_casting_ci_expect(default_blend.GetPixel(2, 2) == "#ff0000" && default_blend.GetPixel(3, 2) == "#0000ff", "flat icon uses ordinary overlay for a default child despite the parent mode and caller default")
 
+/proc/stone_casting_ci_flat_direction()
+	var/icon/marker = getFlatIcon(null)
+	var/icon/directional = new
+	marker.DrawBox("#ff0000", 2, 2, 2, 2)
+	directional.Insert(marker, "marker", SOUTH, 1, 0)
+	marker.DrawBox("#00ff00", 2, 2, 2, 2)
+	directional.Insert(marker, "marker", NORTH, 1, 0)
+	marker.DrawBox("#0000ff", 2, 2, 2, 2)
+	directional.Insert(marker, "marker", EAST, 1, 0)
+	marker.DrawBox("#ffff00", 2, 2, 2, 2)
+	directional.Insert(marker, "marker", WEST, 1, 0)
+
+	var/image/source = new(directional, icon_state = "marker", dir = NORTH)
+	var/icon/explicit = getFlatIcon(source, defdir = EAST)
+	stone_casting_ci_expect(explicit.GetPixel(2, 2) == "#00ff00", "flat icon keeps a non-south source direction over the default")
+	var/icon/forced = getFlatIcon(source, defdir = EAST, always_use_defdir = TRUE)
+	stone_casting_ci_expect(forced.GetPixel(2, 2) == "#0000ff", "flat icon honors the forced direction over a non-south source")
+
+	source.dir = SOUTH
+	var/icon/south = getFlatIcon(source)
+	var/icon/fallback = getFlatIcon(source, defdir = WEST)
+	stone_casting_ci_expect(south.GetPixel(2, 2) == "#ff0000" && fallback.GetPixel(2, 2) == "#ffff00", "flat icon uses the caller default for a south-facing source")
+
+	var/image/parent = new
+	parent.dir = NORTH
+	parent.overlays += source
+	var/icon/inherited = getFlatIcon(parent, defdir = EAST)
+	stone_casting_ci_expect(inherited.GetPixel(2, 2) == "#00ff00", "flat icon passes the resolved parent direction to a south-facing overlay")
+
 /proc/run_stone_casting_checks()
 	stone_casting_ci_flat_canvas()
 	stone_casting_ci_flat_layers()
 	stone_casting_ci_flat_base_properties()
 	stone_casting_ci_flat_color()
 	stone_casting_ci_flat_blend()
+	stone_casting_ci_flat_direction()
 	stone_casting_ci_body()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
 	var/report = "Focused actual ore/pour/anvil path and engine sprite checks.\n"
