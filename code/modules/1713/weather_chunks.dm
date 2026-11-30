@@ -87,9 +87,16 @@ var/global/list/weather_chunk_images = list() // image key = image
 	var/rain_mask = weather_edge_mask(weather_rain_level(west, south), weather_rain_level(east, south), weather_rain_level(west, north), weather_rain_level(east, north))
 	var/strength = weather_storm_strength(x + WEATHER_CHUNK / 2, y + WEATHER_CHUNK / 2)
 	var/severe = weather_storm_severe
-	// The climate of the open ground in the chunk: its middle, else a corner.
+	// Prefer the middle or a corner for the chunk's climate. A narrow gap
+	// in the roofs can leave any other tile as the only open ground.
 	var/area/place
-	var/static/list/sample_offsets = list(list(2, 2), list(0, 0), list(3, 3), list(0, 3), list(3, 0))
+	var/static/list/sample_offsets = list(
+		list(2, 2), list(0, 0), list(3, 3), list(0, 3), list(3, 0),
+		list(1, 0), list(2, 0),
+		list(0, 1), list(1, 1), list(2, 1), list(3, 1),
+		list(0, 2), list(1, 2), list(3, 2),
+		list(1, 3), list(2, 3)
+	)
 	for (var/list/at in sample_offsets)
 		var/turf/T = locate(min(x + at[1], world.maxx), min(y + at[2], world.maxy), z)
 		var/area/here = T ? T.loc : null
