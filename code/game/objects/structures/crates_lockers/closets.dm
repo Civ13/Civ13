@@ -231,6 +231,8 @@
 /obj/structure/closet/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (lock_attackby(src, W, user))
 		return
+	if (medical_manifest_click(W, user, src)) // supply_manifests.dm
+		return
 	if (!opened && !istype(src, /obj/structure/closet/hideout) && !istype(src, /obj/structure/closet/coffin) && !istype(src, /obj/structure/closet/old_coffin))
 		if (istype(W, /obj/item/weapon/key))
 			var/obj/item/weapon/key/K = W

@@ -266,10 +266,15 @@ Built first (phase 6a):
   illness by name: what the lab reads, at the bedside (`diagnostics.dm`). It
   reuses the unused "analyzer" sprite in `icons/obj/chemical.dmi`.
 
-Still to build:
-
-- Coordinated medical supply between regions, carried by players (no NPC
-  economy).
+Phase 6e (supply manifests, `code/modules/medicine/supply_manifests.dm`,
+Val chose these on 2026-11-30 for coordinated supply between regions): a
+doctor holding the doctor's handbook, with a blank sheet of paper in the
+other hand, uses the handbook on a bag, box or open crate and writes a
+manifest of the medical stock inside: dressings and splints by count, and
+each container's chemicals with their doses, looking into bags and boxes
+packed inside. Players carry the shipment and its manifest between regions
+like any goods; whoever receives it can check the stock against the sheet.
+Nothing is stored anywhere else and no NPC buys or sells medicine.
 
 ## Open questions for Val
 
