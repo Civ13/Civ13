@@ -220,6 +220,7 @@
 		// A standby world holds until the host names the save (nomads_lifecycle standby_load),
 		// doing the load's map clearing and turf work meanwhile (standby_prepare.dm).
 		if(persistence_restart.standby)
+			persistence_restart.standby_boot_ready = TRUE
 			map_storage.prepare_standby_world()
 		else
 			spawn(50)

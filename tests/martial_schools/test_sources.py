@@ -30,6 +30,11 @@ RECIPES = read('config/crafting/material_recipes_global.txt')
 ATTACK = read('code/game/mob/living/carbon/human/human_attackhand.dm')
 CONDITIONING = read('code/modules/1713/martial_arts/hand_conditioning.dm')
 DME = read('civ13.dme')
+WEAPONS = read('code/modules/1713/martial_arts/martial_weapons.dm')
+REACTIONS = read('code/game/mob/combat_reactions.dm')
+ITEM_ATTACK = read('code/_onclick/item_attack.dm')
+GUN = read('code/modules/projectiles/gun.dm')
+BOW = read('code/modules/1713/weapons/guns/bow.dm')
 SETUP = read('code/modules/1713/martial_arts/martial_setup.dm')
 PREFS = read('code/modules/client/preferencesSQLite/preferences.dm')
 PREFS_SAVE = read('code/modules/client/preferencesSQLite/preferences_saving&loading&del.dm')
@@ -44,7 +49,7 @@ class Schools(unittest.TestCase):
         self.schools = SCHOOL.findall(SOURCE)
 
     def test_every_era_opens_a_school(self):
-        self.assertEqual(len(self.schools), 12)
+        self.assertEqual(len(self.schools), 19)
         self.assertEqual({int(era) for _, _, era, _ in self.schools}, set(range(10)))
 
     def test_each_school_has_its_node_in_its_era(self):
@@ -54,9 +59,11 @@ class Schools(unittest.TestCase):
             self.assertTrue(m, school_id)
             self.assertEqual(m[1], era, school_id)
 
-    def test_schools_are_unarmed_and_never_retire(self):
+    def test_schools_never_retire_and_weapons_stay_out_of_the_framework(self):
         # Minimum era only: nothing in the file closes a school later.
         self.assertNotIn('ordinal_age', SOURCE)
+        self.assertNotIn('ordinal_age', WEAPONS)
+        # The school framework names no weapon; martial_weapons.dm does.
         self.assertNotIn('/obj/item/weapon', SOURCE)
 
 
@@ -85,9 +92,14 @@ class Training(unittest.TestCase):
 
 
 class Moves(unittest.TestCase):
-    def test_every_school_has_moves(self):
+    def test_every_school_has_moves_or_a_weapon(self):
+        weapons = 0
         for school_id, _, _, _ in SCHOOL.findall(SOURCE):
-            self.assertIn('if ("%s")' % school_id, MOVES)
+            in_moves = 'if ("%s")' % school_id in MOVES
+            in_weapons = 'if ("%s")' % school_id in WEAPONS
+            self.assertTrue(in_moves != in_weapons, school_id)
+            weapons += in_weapons
+        self.assertEqual(weapons, 7)
 
     def test_moves_ride_the_normal_paths(self):
         self.assertIn('real_damage *= H.martial_punch_mult(hit_zone)', ATTACK)
@@ -138,6 +150,22 @@ class Wiring(unittest.TestCase):
     def test_file_local_defines_are_undefined(self):
         for name in re.findall(r'^#define (\w+)', SOURCE, re.M):
             self.assertIn('#undef %s' % name, SOURCE)
+
+
+class WeaponSchools(unittest.TestCase):
+    def test_hooks_on_the_normal_attack_paths(self):
+        self.assertIn('power *= martial_weapon_hit(user, src, target)', ITEM_ATTACK)
+        self.assertEqual(GUN.count('martial_bayonet_damage(user, src, L, a.mounted_dmg)'), 5)
+        self.assertNotIn('apply_damage(a.mounted_dmg', GUN)
+        self.assertIn('accuracy_mod * martial_weapon_mult(user, src)', BOW)
+        self.assertIn('#include "code\\modules\\1713\\martial_arts\\martial_weapons.dm"', DME)
+
+    def test_reflex_and_training_rules(self):
+        self.assertIn('return "weapon_parry"', REACTIONS)
+        self.assertIn('martial_reflex_hands_ok()', REACTIONS)
+        self.assertIn('if (!martial_school_weapon(martial_school))\n\t\tmartial_practice(amount / 2, sparring)', CONDITIONING)
+        self.assertIn('H.drill_martial_gear(src, I)', TRAINING)
+        self.assertNotRegex(WEAPONS, r'(?m)^var/')
 
 
 class CharacterSetup(unittest.TestCase):

@@ -111,7 +111,7 @@ export type StorageWindowData = {
   hands_id?: string; hands?: { side?: string; active?: Flag; item?: StorageItem }[]; you?: StorageGroup[]; near?: StorageGroup[];
   queue?: { name?: string; image?: string; to?: string; time?: number; done?: number }[]; more_images?: Flag; move_limit?: number;
 };
-// The modular computer. shell picks the look ("cli" today; "desktop" and "mobile" later) and every shell reads this one snapshot.
+// The modular computer. shell picks the look ("cli", "desktop" or "mobile") and every shell reads this one snapshot.
 // index fields are the values the server expects back; files is present while the Files program is the active one.
 export type ComputerModule = { index?: number; slot?: string; slot_label?: string; name?: string; detail?: string; icon?: string };
 export type ComputerProgram = { id?: string; name?: string; desc?: string; available?: Flag; reason?: string };
@@ -123,14 +123,37 @@ export type ComputerFiles = {
 };
 export type ComputerData = {
   name?: string; shell?: string; os_name?: string; os_version?: string; boot_lines?: string[]; powered?: Flag; case_open?: Flag; status?: string;
+  // battery: a phone's charge, a whole percent from 0 to 100; absent on every other machine.
+  battery?: number;
   // tab: optional; the tab a newly opened window starts on (terminal or hardware).
   tab?: string;
   hardware?: ComputerModule[]; empty_slots?: { slot?: string; slot_label?: string }[];
   programs?: ComputerProgram[]; active?: string; files?: ComputerFiles | null;
-  // The wired network. lan is present while a network program is the active one; a non-empty fault means the machine
+  // The network, wired or wireless. lan is present while a network program is the active one, and on every screen of a phone with a network card; a non-empty fault means the machine
   // is off the network and none of the program keys below is sent. Each program key is present only while it is active.
   lan?: { hostname?: string; address?: number; fault?: string } | null;
   net?: ComputerNet | null; mail?: ComputerMail | null; chat?: ComputerChat | null; board?: ComputerBoard | null; factory?: ComputerFactory | null;
+  dir?: ComputerDirectory | null; web?: ComputerWeb | null; market?: ComputerMarket | null; registry?: ComputerRegistry | null; smarthome?: ComputerSmartHome | null;
+};
+// The smart hubs this machine reaches. hub is the chosen hub's id and access the viewer's standing on it; devices are sent
+// only to residents and owners. A command is typed text; the hub's reply comes back in status.
+export type ComputerSmartHome = {
+  hubs?: { id?: string; name?: string; owner?: string; access?: string }[]; hub?: string; access?: string;
+  devices?: { label?: string; kind?: string; state?: string }[]; help?: string; max_command?: number;
+};
+// local: on this machine's own network; otherwise it is reached through a router.
+export type ComputerDirectory = { hosts?: { hostname?: string; services?: string[]; local?: Flag; self?: Flag }[] };
+// site and page are "" when none is open. pages are names without the prefix; body is plain text, drawn only as text.
+export type ComputerWeb = { sites?: string[]; site?: string; pages?: string[] | null; page?: string; body?: string | null; prefix?: string };
+export type ComputerMarket = {
+  servers?: string[]; server?: string; ads?: { index?: number; title?: string; price?: string; seller?: string; body?: string; mine?: Flag }[];
+  // moderator: this machine is the market, so it may remove any listing.
+  moderator?: Flag; max_ads?: number; max_title?: number; max_body?: number;
+};
+export type ComputerRegistry = {
+  servers?: string[]; server?: string; books?: string[]; book?: string; query?: string;
+  // clerk: this machine is the registry, so it may write and strike entries.
+  entries?: { index?: number; book?: string; id?: string; holder?: string; notes?: string }[]; clerk?: Flag; max_field?: number; max_notes?: number;
 };
 export type ComputerNet = {
   hosts?: { address?: number; hostname?: string; services?: string[]; self?: Flag }[]; machines?: number; capacity?: number;

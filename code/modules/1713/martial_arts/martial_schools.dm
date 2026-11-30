@@ -1,5 +1,5 @@
 // Martial schools (martial arts plan, Val 2026-11-21). A character follows one
-// unarmed school at a time and climbs its ranks, Novice to Master, by training.
+// school, unarmed or weapon (martial_weapons.dm), at a time and climbs its ranks, Novice to Master, by training.
 // Each school opens with its own research node from the era it belongs to and
 // never closes in a later era, and every era opens at least one. Every school
 // can be trained alone all the way to Master; partners and masters only speed
@@ -39,7 +39,15 @@ var/global/list/martial_schools = martial_schools_table()
 	"combatives" = list("Military Combatives", 6, "school_combatives", "Short, brutal drills for soldiers who lose their weapon."),
 	"krav_maga" = list("Krav Maga", 7, "school_krav_maga", "Self-defence that strikes while it defends, against armed and unarmed attackers."),
 	"bjj" = list("Brazilian Jiu-Jitsu", 8, "school_bjj", "Ground fighting: guard, sweeps and submissions."),
-	"mma" = list("Mixed Martial Arts", 9, "school_mma", "Striking and grappling drilled together for the cage."))
+	"mma" = list("Mixed Martial Arts", 9, "school_mma", "Striking and grappling drilled together for the cage."),
+	// Weapon schools (martial_weapons.dm).
+	"spear" = list("Spear and Staff", 0, "school_spear", "Thrusts, sweeps and guards with the spear and the fighting staff."),
+	"shield_sword" = list("Shield and Short Sword", 1, "school_shield_sword", "Close-order drill with a one-handed sword, best behind a shield."),
+	"longsword" = list("Longsword", 2, "school_longsword", "Cuts, thrusts and binds with the great two-handed swords."),
+	"archery" = list("Archery", 2, "school_archery", "Drawing, aiming and loosing the bow until it is second nature."),
+	"fencing" = list("Fencing", 3, "school_fencing", "The point and the parry with rapier, small sword and sabre."),
+	"bayonet" = list("Bayonet Drill", 4, "school_bayonet", "Lunges and parries with a rifle and fixed bayonet."),
+	"knife" = list("Knife Fighting", 6, "school_knife", "Fast, close work with the knife and the dagger."))
 
 /proc/martial_school_name(school_id)
 	var/list/S = martial_schools[school_id]
@@ -183,7 +191,7 @@ var/global/list/martial_schools = martial_schools_table()
 /mob/living/human/verb/choose_martial_school()
 	set name = "Choose martial school"
 	set category = "IC"
-	set desc = "Follow one school of unarmed fighting and train up its ranks."
+	set desc = "Follow one school of fighting, unarmed or with a weapon, and train up its ranks."
 	if (stat == DEAD)
 		return
 	var/wait = martial_school_wait_text()
@@ -229,7 +237,11 @@ var/global/list/martial_schools = martial_schools_table()
 		return "You follow no martial school. Choose one first."
 	if (stat != CONSCIOUS || lying || restrained() || buckled)
 		return "You need to be up and free to drill your forms."
-	if (get_active_hand() || get_inactive_hand())
+	if (martial_school_weapon(martial_school))
+		var/weapon_refusal = martial_weapon_forms_refusal()
+		if (weapon_refusal)
+			return weapon_refusal
+	else if (get_active_hand() || get_inactive_hand())
 		return "Empty your hands to drill your forms."
 	return exercise_refusal()
 
@@ -248,7 +260,8 @@ var/global/list/martial_schools = martial_schools_table()
 		return FALSE
 	var/gain = 1 - exercise_fatigue / 8
 	exercise_spend(2)
-	practice_unarmed(0.5)
+	if (!martial_school_weapon(martial_school))
+		practice_unarmed(0.5)
 	martial_practice(gain)
 	to_chat(src, SPAN_NOTICE("You finish a set of forms. [martial_status_text()]"))
 	return TRUE
@@ -256,7 +269,7 @@ var/global/list/martial_schools = martial_schools_table()
 /mob/living/human/verb/practise_martial_forms_verb()
 	set name = "Practise martial forms"
 	set category = "IC"
-	set desc = "Drill your martial school's forms alone. A set takes about eight seconds and tires you like any exercise."
+	set desc = "Drill your martial school's forms alone, with your school's weapon in hand if it has one. A set takes about eight seconds and tires you like any exercise."
 	practise_martial_forms()
 
 // --- Region travel ------------------------------------------------------------

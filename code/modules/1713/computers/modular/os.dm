@@ -22,8 +22,17 @@ var/global/list/computer_program_defs = null
 	id = "unga_cli"
 	name = "Unga OS"
 	version = "1969 edition"
-	bundled = list("files", "net", "mail", "chat", "board", "factory")
+	bundled = list("files", "net", "mail", "chat", "board", "factory", "registry")
 	boot_lines = list("UNGA OS - 1969 EDITION", "CORE MEMORY CHECK ... OK", "TYPE A COMMAND OR CHOOSE ONE BELOW.")
+
+/datum/computer_os/unga_94
+	id = "unga_94"
+	name = "Unga OS 94"
+	version = "2013 edition"
+	shell = "desktop"
+	min_cpu = 2
+	bundled = list("files", "net", "dir", "mail", "chat", "board", "web", "market", "registry", "factory", "smarthome")
+	boot_lines = list("Unga OS 94", "Starting the desktop...")
 
 /datum/computer_program
 	var/id = ""
@@ -82,4 +91,43 @@ var/global/list/computer_program_defs = null
 	id = "factory"
 	name = "Factory"
 	desc = "Read the factory monitors on the network."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/registry
+	id = "registry"
+	name = "Registry"
+	desc = "Look up permits, plates, deeds and warrants in a registry."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/dir
+	id = "dir"
+	name = "Directory"
+	desc = "Every machine and service you can reach, routers included."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/web
+	id = "web"
+	name = "Browser"
+	desc = "Read the sites other players host."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_program/market
+	id = "market"
+	name = "Market"
+	desc = "Read and post listings on a player market."
+	requires = list(COMPUTER_CAP_NET)
+
+/datum/computer_os/unga_mobile
+	id = "unga_mobile"
+	name = "Unga Mobile"
+	version = "2026 edition"
+	shell = "mobile"
+	min_cpu = 3
+	bundled = list("files", "net", "dir", "mail", "chat", "board", "web", "market", "registry", "smarthome")
+	boot_lines = list("Unga Mobile", "Looking for a signal...")
+
+/datum/computer_program/smarthome
+	id = "smarthome"
+	name = "Smart Home"
+	desc = "Send commands to the smart hubs on the network."
 	requires = list(COMPUTER_CAP_NET)

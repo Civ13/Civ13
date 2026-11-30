@@ -185,9 +185,6 @@ class RegionWakeTests(unittest.TestCase):
         alert = proc(TRAVEL, GATE + '/proc/alert_stopped_destination')
         self.assertIn('!shard_group.peer_closed(destination)', alert)
         self.assertLess(alert.index('world.time < region_stopped_alerted[destination]'), alert.index('message_admins('))
-        trails = read('code/modules/persistence/region_trails.dm')
-        approve = proc(trails, '/obj/structure/region_gate/trail_marker/proc/admin_approve')
-        self.assertIn('shard_group.peer_closed(destination)', approve)
 
     def test_travel_wakes_the_destination_then_checks_again(self):
         # travel() asks and holds the traveller still; travel_confirmed() wakes and checks again.

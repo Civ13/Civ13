@@ -21,6 +21,8 @@
 	var/chassis_age = 7
 	var/enabled = FALSE
 	var/case_open = FALSE
+	// A laptop sits wherever it is unfolded: no wrench, it folds instead.
+	var/portable = FALSE
 	var/tmp/active_program = ""
 	// File open in the editor: -1 none, 0 a new unsaved file, else its index.
 	var/tmp/open_file = -1
@@ -60,6 +62,8 @@
 			return "Expansion"
 		if (COMPUTER_SLOT_NET)
 			return "Network"
+		if (COMPUTER_SLOT_POWER)
+			return "Battery"
 	return "Slot"
 
 /obj/structure/modular_computer/proc/modules()
@@ -117,6 +121,7 @@
 /obj/structure/modular_computer/after_load()
 	. = ..()
 	computer_lan_changed()
+	computer_wireless_register(src)
 
 /obj/structure/modular_computer/anchor_toggled()
 	computer_lan_changed()
@@ -128,17 +133,34 @@
 		return "It has no operating system."
 	if (cpu_tier() < O.min_cpu)
 		return cpu_tier() ? "Its processor is too slow for [O.name]." : "It has no processor."
-	if (!anchored || !isturf(loc))
-		return "It must be fastened down."
-	if (!draw_cable_power())
+	var/placement = placement_fault()
+	if (placement != "")
+		return placement
+	if (!has_power())
 		return "It has no power."
 	return ""
+
+// Why it cannot run where it is, or "". A phone (wireless.dm) runs in a pocket.
+/obj/structure/modular_computer/proc/placement_fault()
+	return anchored && isturf(loc) ? "" : "It must be fastened down."
+
+// Whether H is close enough to work it: beside it, or holding the phone.
+/obj/structure/modular_computer/proc/user_reaches(mob/living/human/H)
+	return H.Adjacent(src)
+
+// Power for running: cable power here; a laptop can also run off its battery.
+/obj/structure/modular_computer/proc/has_power()
+	return draw_cable_power()
+
+// Called once per window action on a running machine; FALSE stops it.
+/obj/structure/modular_computer/proc/spend_power()
+	return TRUE
 
 /obj/structure/modular_computer/proc/operational()
 	return enabled && fault() == ""
 
 /obj/structure/modular_computer/update_icon()
-	icon_state = "[base_icon]_[enabled && powersource && draw_cable_power() ? "on" : "off"]"
+	icon_state = "[base_icon]_[enabled && has_power() ? "on" : "off"]"
 
 /obj/structure/modular_computer/examine(mob/user)
 	..()
@@ -168,7 +190,7 @@
 	update_icon()
 
 /obj/structure/modular_computer/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.Adjacent(src))
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !user_reaches(H))
 		return
 	if (!enabled)
 		var/reason = fault()
@@ -194,7 +216,7 @@
 		to_chat(H, "You [case_open ? "open" : "close"] the case of \the [src].")
 		refresh_windows()
 		return
-	if (is_tool(W, TOOL_WRENCH))
+	if (is_tool(W, TOOL_WRENCH) && !portable)
 		if (enabled)
 			to_chat(H, "<span class='notice'>Turn it off first.</span>")
 			return
@@ -252,6 +274,7 @@
 	to_chat(H, "You fit \the [M] into \the [src].")
 	if (M.slot == COMPUTER_SLOT_NET)
 		computer_lan_changed()
+		computer_wireless_register(src)
 	refresh_windows()
 	return TRUE
 
@@ -267,7 +290,7 @@
 		H.put_in_hands(M)
 	if (M.slot == COMPUTER_SLOT_NET)
 		computer_lan_changed()
-		if (active_program in list("net", "mail", "chat", "board", "factory"))
+		if (active_program in computer_lan_programs())
 			active_program = ""
 	if (enabled && !operational())
 		power_down()
