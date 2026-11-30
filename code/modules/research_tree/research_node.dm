@@ -2307,6 +2307,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/book" = "papermaking",
 		"/obj/item/weapon/book/holybook" = "papermaking",
 		"/obj/item/weapon/book/language_book" = "papermaking",
+		"/obj/item/weapon/storage/songbook" = "papermaking",
 		"/obj/item/weapon/clipboard" = "papermaking",
 		"/obj/item/weapon/folder" = "papermaking",
 		"/obj/item/weapon/folder/red" = "papermaking",

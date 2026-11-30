@@ -2931,6 +2931,7 @@ RECIPE: /material/wood/soft/,research kit,/obj/item/weapon/researchkit,10,190,0,
 RECIPE: /material/wood/soft/,scientific literature,/obj/item/weapon/book/research,4,110,0,1,paper & printing,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,language book,/obj/item/weapon/book/language_book,10,160,0,1,paper & printing,0,0,0,8,null
+RECIPE: /material/wood/soft/,songbook,/obj/item/weapon/storage/songbook,2,60,0,1,paper & printing,0,0,0,8,null
 RECIPE: /material/wood/soft/,holy book,/obj/item/weapon/book/holybook,15,240,1,1,paper & printing,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,visa (empty),/obj/item/weapon/visa,1,40,0,1,paper & printing,19,0,0,8,null
