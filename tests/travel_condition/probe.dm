@@ -75,6 +75,9 @@ var/travel_condition_runtime_error = FALSE
 	H.carved_deeds = list("war")
 	H.studied_paper_sections = list("0123456789abcdef0123456789abcdef" = 3)
 	H.circumcised = TRUE
+	H.sea_legs = 64
+	H.sea_legs_at = world.realtime
+	H.scurvy = 4000
 	var/payload = H.region_travel_payload(list())
 	var/list/decoded = region_travel_decode(payload)
 	travel_condition_check(islist(decoded) && islist(decoded["condition"]), "the condition rides the travel wire format")
@@ -86,9 +89,10 @@ var/travel_condition_runtime_error = FALSE
 	travel_condition_check(A && A.hygiene == 77 && A.circumcised, "hygiene and the body arrive")
 	travel_condition_check(A && A.pending_deeds["hunt"] == "felled a great bear" && ("war" in A.carved_deeds), "deeds to carve and carved deeds arrive")
 	travel_condition_check(A && A.studied_paper_sections["0123456789abcdef0123456789abcdef"] == 3, "studied papers arrive")
+	travel_condition_check(A && round(A.sea_legs) == 64 && A.scurvy == 4000, "sea legs and scurvy arrive")
 	var/list/bad = json_decode(payload)
-	bad["condition"] = list("illness" = list("type" = "dragon pox"), "addictions" = list("opioid" = 900, "glitter" = 5), "hygiene" = "clean")
+	bad["condition"] = list("illness" = list("type" = "dragon pox"), "addictions" = list("opioid" = 900, "glitter" = 5), "hygiene" = "clean", "sea" = list("legs" = 500, "scurvy" = -3))
 	var/list/cleaned = region_travel_decode(json_encode(bad))
-	travel_condition_check(islist(cleaned) && !cleaned["condition"]["illness"] && cleaned["condition"]["addictions"]["opioid"] == 100 && !("glitter" in cleaned["condition"]["addictions"]) && !("hygiene" in cleaned["condition"]), "unknown entries are dropped and amounts clamped, never the character")
+	travel_condition_check(islist(cleaned) && !cleaned["condition"]["illness"] && cleaned["condition"]["addictions"]["opioid"] == 100 && !("glitter" in cleaned["condition"]["addictions"]) && !("hygiene" in cleaned["condition"]) && cleaned["condition"]["sea"]["legs"] == 100 && cleaned["condition"]["sea"]["scurvy"] == 0, "unknown entries are dropped and amounts clamped, never the character")
 	bad["condition"] = "sick"
 	travel_condition_check(isnull(region_travel_decode(json_encode(bad))), "a condition that is not a list refuses the payload")

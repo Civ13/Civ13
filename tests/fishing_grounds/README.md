@@ -10,7 +10,8 @@ python3 tests/ecology_spawning/run_linux.py . tests/fishing_grounds/probe.dm
 `test_source.py` is offline: the include, the absence of any fishing spot object
 in code, maps and the land generator, and the order of checks in the cast.
 
-`probe.dm` runs the production file natively in a 64x64 fixture: water kinds and
+`probe.dm` runs the production file natively in a 64x64 fixture (and the longline
+and salt fish of `code/modules/naval/ship_fishing.dm`): water kinds and
 capacities, one ground per 16x16 stretch and kind, takes, the reading a player
 gets, regrowth at half stock, near full and from empty (with and without fish
 in neighbouring grounds), the catch tables and the tool profiles, and breaking ice: tool times, the

@@ -828,6 +828,8 @@ A boat or ship of 13 tiles or more needs something to hold her when you choose *
 - The tiller and the anchor itself tell you whether she is held. An anchor weighs on her like any other load.
 - A hull that was already afloat before anchors had to be built keeps the anchor she always had.
 
+**Weighing anchor** takes work. Whoever chooses **Weigh anchor** at the tiller heaves her anchors up, and has to stay beside the tiller while it happens: a killick takes eight seconds, an iron anchor twenty, and two anchors take as long as both. A **capstan** (10 soft wood, vehicle parts, **Wagons & Ships**) built on her deck shares the work: everyone standing beside a capstan when the order is given adds a pair of hands, so one hand at the capstan halves the time and three cut it to a quarter. Lines to a mooring post alone are cast off at once, and small craft weigh anchor at once.
+
 ### Handling sail
 
 Every mast on a hull you built carries its sail one of three ways. A new sail is **set full**, and a hull you leave alone sails as she always did. Click a rigged mast to change it; it takes four seconds and you can do it under way.
@@ -842,6 +844,14 @@ Every mast on a hull you built carries its sail one of three ways. A new sail is
 - **A torn sail** pushes less than a third of what it did. Use **two pieces of cloth** on its mast to mend it, which takes six seconds.
 - A furled sail does not count as a rigged mast for [ballast](#load-and-ballast), so furling also stops a crank ship heeling.
 - The tiller lists how her sails are carried and how many are torn. Sails on small craft of 12 tiles or fewer never tear.
+- **Chafed rigging:** the ropes that work a sail wear while it is set under way, twice as fast in a strong wind. After a few hours of sailing the rigging is **chafed** and the sail pushes a little less; worn through, it has **parted** and the sail pushes half. Use a **length of rope** on the mast to splice it, which takes six seconds. A furled sail does not wear its rigging.
+- **Coming about:** when she turns, every set sail is **taken aback** and pushes half until someone trims it. Click the mast and choose **Trim the sail**, which takes two seconds. Setting, reefing or furling a sail trims it too. Everyone aboard is told how many sails are aback.
+
+### The ship's work
+
+Choose **The ship's work** at the tiller to see every job she needs, most pressing first: holes to patch, water to bail, torn sails, chafed rigging, sails taken aback, seams to caulk, a dry deck to swab and a weedy bottom to scrape. When nothing is listed she is a tight ship. Finishing one of these jobs lifts your mood a little, at most once every half hour.
+
+**Swabbing the deck:** a wooden deck dries out in sun and wind while anyone is aboard, and a dry deck shrinks and works her seams loose faster, up to twice as fast when it is parched. Rain and a deck awash wet it again. Use a **mop** or a **bucket** with water in it on one of her planks to swab it; each go takes five seconds, uses five units of water and wets twelve tiles of her deck. The crew is told when the deck is drying out. Small craft of 12 tiles or fewer need no swabbing.
 
 ### The watch
 
