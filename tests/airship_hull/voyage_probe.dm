@@ -86,6 +86,14 @@ var/voyage_probe_runtime = FALSE
 	var/list/R = packed["record"]
 	voyage_probe_check(get_turf(G) == W && get_turf(helm) == T && rope.loc == chest && engine.fueltank == tank && tank.reagents.total_volume == 18, "packing does not move, refuel, heal or delete the source")
 	voyage_probe_check(helm.airship_voyage_near(WEST) && !helm.airship_voyage_near(EAST), "the selected edge must be the edge ahead")
+	var/datum/craft/air/flyer = helm.craft
+	voyage_probe_check(flyer.air_approach_helm() == helm, "the helm's reckoning finds her own helm")
+	flyer.sea_approach = list("state" = "READY")
+	flyer.sea_approach_hops = 2
+	flyer.sea_approach_notice()
+	voyage_probe_check(isnull(flyer.sea_approach) && !flyer.sea_approach_hops, "with no linked edges the helm reckons nothing ahead")
+	var/list/deck_bounds = flyer.body:sea_edge_bounds()
+	voyage_probe_check(islist(deck_bounds) && edge_approach_distance(deck_bounds, "west") == 3 && edge_approach_distance(deck_bounds, "east") == world.maxx - 6, "the edge ahead is measured from her deck: [json_encode(deck_bounds)]")
 	var/obj/structure/airship_bomb_hatch/unsupported = new(W)
 	voyage_probe_check(istext(helm.airship_voyage_pack(ready, WEST, null)) && get_turf(unsupported) == W, "unsupported fixtures stop the complete pack without moving them")
 	qdel(unsupported)
