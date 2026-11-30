@@ -431,11 +431,14 @@
 	var/roofs_removed = TRUE
 	// The client whose image list roofs_removed describes. Never saved.
 	var/tmp/roofs_client
+	// Indoors: the roof images of the building the body stands in, which the
+	// viewer does not hold (image = TRUE). Never saved.
+	var/tmp/list/roofs_hidden
 
 // Roof images live in the client's image list, which a reconnect or a world
 // load starts empty. The flag alone would be restored from the save.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "roofs_removed" || key == "roofs_client" || key == "character_picker_waking" || ..()
+	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "character_picker_waking" || ..()
 
 /mob/living/human/proc/process_turret_roofs()
 	if (!client)
@@ -534,26 +537,44 @@
 
 // Called from Life() and on every change of tile (Move, forceMove and the
 // subtile re-filing), so stepping under a roof updates the view on that step.
-// Unchanged indoor/outdoor state costs one get_area and two flag checks.
+// Staying in the same building costs one get_turf, one locate and a lookup.
 /mob/living/human/proc/process_static_roofs()
 	if (!client)
 		return
-	var/area/A = get_area(loc)
-	sync_static_roofs(client, client.images, A && A.location == AREA_INSIDE)
+	var/turf/T = get_turf(src)
+	var/area/A = T ? T.loc : null
+	sync_static_roofs(client, client.images, A && A.location == AREA_INSIDE, T)
 
-// viewer owns the images list. A new or reconnected client has no roof images
-// yet, even when a world load restored roofs_removed from an older client.
-/mob/living/human/proc/sync_static_roofs(viewer, list/images, inside)
+// viewer owns the images list. Outdoors it holds every roof image; indoors it
+// holds every roof except the building the body stands in (roofs_hidden), so
+// other buildings keep their roofs. Indoors with no turf hides every roof.
+// A new or reconnected client has no roof images yet, even when a world load
+// restored roofs_removed from an older client.
+/mob/living/human/proc/sync_static_roofs(viewer, list/images, inside, turf/where)
 	if (roofs_client != viewer)
 		roofs_client = viewer
 		roofs_removed = TRUE
-	if (inside)
-		if (!roofs_removed)
-			images -= roofs_list
-			roofs_removed = TRUE
-	else if (roofs_removed)
+	if (roofs_removed)
 		images |= roofs_list
 		roofs_removed = FALSE
+		roofs_hidden = null
+	var/list/want = null
+	if (inside)
+		if (!where)
+			want = list()
+			for (var/image/I in roofs_list)
+				want[I] = TRUE
+		else if (roofs_hidden && roof_building_holds(roofs_hidden, where))
+			return
+		else
+			want = roof_building_images(where)
+	if (!want && !roofs_hidden)
+		return
+	if (roofs_hidden)
+		images |= roofs_hidden
+	if (want)
+		images -= want
+	roofs_hidden = length(want) ? want : null
 
 /mob/living/human
 	var/drowning = FALSE

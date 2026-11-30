@@ -6,6 +6,9 @@ roof drawn over the player for up to a second (longer on a busy tick). Tile
 changes now refresh it at once: Move, forceMove and the subtile re-filing to
 the centre tile, which can cross into a roofed area without any Entered()
 event. Life() keeps the refresh as the fallback for raw loc writes.
+
+Indoors hides only the roof of the building the body stands in (roofs joined
+through cardinal neighbours); tests/roof_support_load checks it natively.
 """
 from pathlib import Path
 import re
@@ -43,11 +46,17 @@ class RoofViewStep(unittest.TestCase):
     def test_life_keeps_the_fallback(self):
         self.assertIn('\tprocess_static_roofs()\n', LIFE)
 
-    def test_unchanged_state_is_cheap(self):
+    def test_same_building_is_cheap(self):
         body = proc(HELPERS, '/mob/living/human/proc/sync_static_roofs(')
-        self.assertIn('else if (roofs_removed)', body)
-        self.assertIn('if (!roofs_removed)', body)
+        held = body.index('roof_building_holds(roofs_hidden, where)')
+        self.assertLess(held, body.index('roof_building_images(where)'))
+        self.assertIn('\t\t\treturn\n', body[held:])
 
+    def test_indoors_hides_only_its_building(self):
+        body = proc(HELPERS, '/mob/living/human/proc/sync_static_roofs(')
+        self.assertIn('images |= roofs_hidden', body)
+        self.assertIn('images -= want', body)
+        self.assertNotIn('images -= roofs_list', body)
 
 if __name__ == '__main__':
     unittest.main()

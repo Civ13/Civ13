@@ -80,6 +80,7 @@
 	roof_load_check(map_storage.Load_World(), "production whole-world import succeeds: [map_storage.last_error]")
 	var/list/loaded = roof_load_roofs()
 	roof_load_check(loaded.len == before.len + 1, "every roof is restored ([loaded.len]/[before.len + 1])")
+	roof_view_check() // before the collapse wait: the view does not depend on it
 	sleep(80)
 	var/list/after = roof_load_roofs()
 	roof_load_check(!after["12,1,1"], "unsupported restored roof collapses")
@@ -88,7 +89,6 @@
 	var/obj/roof/restored = after["5,7,1"]
 	roof_load_check(restored.building_pair_id && restored.building_floor(), "restored constructed roof keeps its upper floor")
 	roof_load_check(!building_roof_error(locate(2,4,1)), "a new roof next to a restored support is buildable: [building_roof_error(locate(2,4,1))]")
-	roof_view_check()
 	text2file("PASS: restored roofs keep their supports and reconnecting players see them", "roof_result.txt")
 	del(world)
 
@@ -114,4 +114,30 @@
 	H.roofs_removed = FALSE
 	H.sync_static_roofs(new /datum, indoor_images, TRUE)
 	roof_load_check(!indoor_images.len, "reconnected viewer indoors gets no roofs")
-	roof_load_check(H.persistence_runtime_var("roofs_removed") && H.persistence_runtime_var("roofs_client"), "roof view state is not saved")
+	roof_load_check(H.persistence_runtime_var("roofs_removed") && H.persistence_runtime_var("roofs_client") && H.persistence_runtime_var("roofs_hidden"), "roof view state is not saved")
+	roof_building_check(H)
+
+// Indoors hides only the building the body stands in: roofs joined through
+// cardinal neighbours. Other buildings keep their roofs.
+/proc/roof_building_check(mob/living/human/H)
+	var/obj/roof/west = locate(/obj/roof) in locate(2,5,1)
+	var/obj/roof/east = new /obj/roof/wood(locate(3,5,1))
+	var/obj/roof/other = locate(/obj/roof) in locate(6,4,1)
+	roof_load_check(west && other, "fixture roofs for the building check exist")
+	var/datum/viewer = new
+	var/list/images = list()
+	H.sync_static_roofs(viewer, images, FALSE, locate(2,5,1))
+	roof_load_check(images.len == roofs_list.len, "outdoors every roof is shown ([images.len]/[roofs_list.len])")
+	H.sync_static_roofs(viewer, images, TRUE, locate(2,5,1))
+	roof_load_check(images.len == roofs_list.len - 2 && !(west.roof_overlay in images) && !(east.roof_overlay in images) && (other.roof_overlay in images), "indoor viewer hides only its building ([images.len]/[roofs_list.len])")
+	var/list/held = H.roofs_hidden
+	H.sync_static_roofs(viewer, images, TRUE, locate(3,5,1))
+	roof_load_check(H.roofs_hidden == held && images.len == roofs_list.len - 2, "walking inside one building keeps the same hidden roof")
+	H.sync_static_roofs(viewer, images, TRUE, locate(6,4,1))
+	roof_load_check(images.len == roofs_list.len - 1 && (west.roof_overlay in images) && (east.roof_overlay in images) && !(other.roof_overlay in images), "entering another building swaps the hidden roof")
+	var/obj/roof/annex = new /obj/roof/wood(locate(7,4,1))
+	roof_load_check(roof_joins_hidden(annex, H.roofs_hidden) && !roof_joins_hidden(east, H.roofs_hidden), "a roof built onto the hidden building joins it")
+	qdel(annex)
+	roof_load_check(!H.roofs_hidden[annex.roof_overlay], "a removed roof leaves the hidden building")
+	H.sync_static_roofs(viewer, images, FALSE, locate(1,1,1))
+	roof_load_check(images.len == roofs_list.len && !H.roofs_hidden, "stepping outside shows every roof again ([images.len]/[roofs_list.len])")
