@@ -88,7 +88,7 @@ Every reported position lets your side request support within **15 tiles** of it
 
 ### Rangefinder
 
-Anyone can use a **rangefinder** (2 electronics, Tools menu, after Consumer Electronics). Look through it like binoculars and click a spot. After a moment it gives the exact range, bearing, coordinates and offset. Once coordinates are allowed in the round, each spot you range also counts as a reported position for support requests.
+Anyone can use a **rangefinder** (2 electronics, Tools menu, after Digital Computing). Look through it like binoculars and click a spot. After a moment it gives the exact range, bearing, coordinates and offset. Once coordinates are allowed in the round, each spot you range also counts as a reported position for support requests.
 
 ## Cell timers
 

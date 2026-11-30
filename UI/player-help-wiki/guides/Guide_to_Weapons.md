@@ -941,7 +941,7 @@ The bipod is **braced** when you have kept still for a second and are either lyi
 
 ### Weapon light
 
-Craft a weapon light from **1 electronics** in the **Weapons** menu after **Consumer Electronics**. It takes the underbarrel rail, so a gun can carry a bipod or a weapon light but not both. Right-click the gun and choose **Toggle Weapon Light**. The light shines only while the gun is in your hands.
+Craft a weapon light from **1 electronics** in the **Weapons** menu after **Digital Computing**. It takes the underbarrel rail, so a gun can carry a bipod or a weapon light but not both. Right-click the gun and choose **Toggle Weapon Light**. The light shines only while the gun is in your hands.
 
 ### Gun sling
 
