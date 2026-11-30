@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '75052a91dba22370f67d3dce72f83eb565ec054f'
+WIKI_REVIEWED_REVISION = 'd16406d3f8856e44330060e89b93b0cd4f66ba58'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -135,8 +135,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Fishing.md': ('bf8032bff6af977f89793883b0c4565f2f87f4497d18dee75ea5efe816898375', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('d8fa16a65959d1c7f632c782de1129a9c6dfade1614a9e55ebcdd92851e972df', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('fd02f6a20be3f32686f9ce2b2757bbae9f7b19762b9bc887db06196191023dc9', 'medical heal injury wound surgery'),
-    'guides/Guide_to_Treatments.md': ('94239b3de9402f74d3aceb776580475a2547b702481d236c420386049ae83e11', 'treatment treatments ailment illness cure remedy first aid'),
+    'guides/Guide_to_Medical.md': ('a0be5897c96dc08ee3f27f472db4ef441be0c337c22747b859bf88e9a4d8269c', 'medical heal injury wound surgery'),
+    'guides/Guide_to_Treatments.md': ('0e2eeda30273d9193435308d5c7eac323fb967b134b65f10bfe45de6cff8e602', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('56eb8dc09d3219169bc7d82f066113e5f34cc69fb0e9091cf8c20c481a34e37a', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('6b6295a3bb2bf0eb54d559e32a49eb18d512a50bec9366757df81b049e0e8d00', 'radiation radioactive exposure'),
@@ -147,11 +147,11 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Mice.md': ('f458302a6b440e2d63417b553f75446470dcf256920a0f216f03ad5263fd3584', 'mice mouse nest nests rats pests vermin mousetrap poison bait fleas plague cats wildcat'),
     'guides/Guide_to_Religion.md': ('8f2cba3283be55c895860478ffd6969b9ee7ad70ec90ecde479cd0ef622e9943', 'religion worship clergy shrine'),
     'guides/Guide_to_Epochs.md': ('090561b0e212952bc5eafd5f1a83bb9abb8ae51abe35824d9bbf6d0c1bb60a88', 'epoch epochs age ages era eras capstone bill demonstration stone bronze classical medieval imperial industrial early modern ww1 ww2 cold war digital next age era loss'),
-    'guides/Guide_to_Research.md': ('05ba82acfe2c936f354072824397e270be8c0fdd81aacf9c81a2591633dbed3b', 'research unlock study technology research bench'),
+    'guides/Guide_to_Research.md': ('de47764da150fc458752774a9dd8d513006ef680d5ab5f34757d15dfbfb2e121', 'research unlock study technology research bench'),
     'guides/Guide_to_Resource_Extraction.md': ('1f63a20a0216510a618ed010130379cd95a552f36dfe4de9c159eb3d68e7cabe', 'resource extraction gathering oil petroleum well fracturing quarry blasting rock ore-bearing rubble'),
     'guides/Guide_to_Survival.md': ('17e8d1f3b27e3fb40a8ad14e2f0375c28a2fa4f173fb0c992b8463c52bcbd4ed', 'survival winter cold warm freezing hypothermia shelter debris footwear boots snowshoes shoes ice mud rain wet umbrella raincoat cape storm storms lightning thunder blizzard sandstorm heat wave weather fog mist dew frost wind chill humid humidity sun hat robe barometer thermometer hygrometer anemometer rain gauge weather station forecast fire fires wildfire firefighting beater flapper smother burning bucket blanket extinguish smoke signal signals hook firebreak pump engine nozzle hose jet reel extinguisher rod rods'),
     'guides/Guide_to_Tanks.md': ('25fbbcce9a81038011c4753fc39e412ad22ccd5398524602c4245cbeca08e3a1', 'tank driving crew ammunition'),
-    'guides/Guide_to_Trains.md': ('b10e7456fe2936412f90b59fcc05a7fc1be466c67ef418131257e673d8f094d3', 'train trains railway track locomotive station switcher rails wagon'),
+    'guides/Guide_to_Trains.md': ('f6d71a791bea14eb730cf673b057b81f4302c35a4832f024236566ea2d305002', 'train trains railway track locomotive station switcher rails wagon'),
     'guides/Guide_to_Weather.md': ('4ec33eb6a2d7a47b3f6780909966bf31a6068db51ea9f4d17a0e95133995722b', 'weather climate forecast predict storm storms pressure hpa low lows high highs front fronts barometer hygrometer anemometer rain gauge weather station beaufort dew point sleet hail freezing rain rain shadow sea breeze land breeze'),
     'guides/Guide_to_Castles.md': ('478f47a0fb7fc8060e7912b7eabc2d71a406058026b01278ae4fc4b69562e75f', 'castle castles defend defending siege gatehouse portcullis murder hole arrow slit battlement caltrops trapdoor'),
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
@@ -173,8 +173,8 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('97b567dc0f87203e504a188adee764b35a9086653f2b3fe8df297c55fe28d2c9', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
-    'guides/Guide_to_Aircraft.md': ('1727f904f310cf89c484b0f7463669c1aedf16c67034d02403d6cdc7b55f471e', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
+    'guides/Guide_to_Boats.md': ('02619edcf71904a4be209d525eaadff9f07c3afec038a3f2d34b1fba0c16227e', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping submarine dive diving ballast rip riptide rips'),
+    'guides/Guide_to_Aircraft.md': ('fbdd6bbb5cc7e68773dfd91c5213d50cb1b4a02687a4a4332ef0be4c44f212f5', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),

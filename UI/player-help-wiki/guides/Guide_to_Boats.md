@@ -1204,6 +1204,9 @@ Naval mines and torpedoes sink ships from below. Steel hulls are easiest to hit,
 | Degaussing coil | 15 steel | vehicle parts | Magnetic Mines & Degaussing |
 | Wiping station | 20 steel | production | Magnetic Mines & Degaussing |
 | Magnetic sweep reel | 10 steel | vehicle parts | Magnetic Mines & Degaussing |
+| Hydrophone set | 12 steel | vehicle parts | Magnetic Mines & Degaussing |
+| Depth charge | 10 steel | weapons | Magnetic Mines & Degaussing |
+| Depth charge rack | 15 steel | vehicle parts | Magnetic Mines & Degaussing |
 
 ### Magnetic signature
 
@@ -1238,6 +1241,16 @@ Both sweeps are bolted to a deck with a wrench, then clicked to stream them over
 - A **torpedo** goes off when it strikes a hull, so its path has to cross her.
 - A **magnetic torpedo** also goes off under a steel hull it passes close to, by the same rule as a magnetic mine. A wooden, wiped or degaussed hull lets it run past unless it strikes her.
 - A torpedo never goes off under the ship that fired it. A ship that runs onto a torpedo sets it off.
+
+### Hunting submarines
+
+A submerged [submarine](#submarines) is out of sight and out of reach of everything on the surface. Surface ships hunt her with a hydrophone and depth charges.
+
+- **Hydrophone set:** bolt it to a deck, or to a quay beside the sea, with a wrench, then click it and listen for four seconds. It names no boat, but gives each submerged boat's bearing and rough range. A boat running under way is heard out to **25 tiles**; a stopped one only within **6**.
+- **Depth charge:** hold it and click a tile of **open water** next to you to roll it over the side. Four seconds later it goes off deep below. A submerged boat with any part of her hull within **2 tiles** of the burst takes the blow of a mine: her frames are sprung and she springs leaks, one more if the charge went off right over her. The burst stays under water and never harms the ship that dropped it. Over the shallows a charge only throws up a column of water.
+- **Depth charge rack:** holds six charges. Unbolted, click it to swing it round; bolt it at the stern facing the sea, load charges into it and click it to roll one off onto the first tile past the hull. Alt-click lifts a charge back off.
+
+Listen first, run over the bearing, then drop a pattern: a stopped boat is quiet, but she cannot dodge what she cannot hear coming.
 
 ## Sailing and the wind
 
