@@ -59,6 +59,15 @@ def render(table):
     lines += [
         ')',
         '',
+        '// The narrows small boats paddle over as well as ships, in the same shape',
+        '// (strait_boats.dm). A proc, not a global: the global initialiser is full.',
+        '/proc/world_small_boat_links()',
+        '\treturn list(',
+    ]
+    lines += ['\t' + line for line in edges(crossings(table, 'small'))]
+    lines += [
+        '\t)',
+        '',
         '// Ocean id = list(width, height, name, chart x, chart y, wrap sides).',
         'var/global/list/world_oceans = list(',
     ]

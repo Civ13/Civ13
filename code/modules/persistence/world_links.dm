@@ -35,6 +35,14 @@ var/global/list/world_sea_links = list(
 	"southern" = list("north" = list("pacific" = list(0, 0.25), "southamerica" = list(0.25, 0.3), "atlantic" = list(0.3, 0.42), "africa" = list(0.42, 0.48), "indian" = list(0.48, 0.65), "oceania" = list(0.65, 1)), "south" = list("antarctica" = list(0, 1)))
 )
 
+// The narrows small boats paddle over as well as ships, in the same shape
+// (strait_boats.dm). A proc, not a global: the global initialiser is full.
+/proc/world_small_boat_links()
+	return list(
+		"asia" = list("east" = list("northamerica" = list(0.85, 1))),
+		"northamerica" = list("west" = list("asia" = list(0.85, 1)))
+	)
+
 // Ocean id = list(width, height, name, chart x, chart y, wrap sides).
 var/global/list/world_oceans = list(
 	"atlantic" = list(600, 900, "Atlantic Ocean", 7, 5, list()),

@@ -115,6 +115,23 @@ class EdgeCrossingTests(unittest.TestCase):
                     ground = stretch_dry(self.level(region), side, lo, hi)
                     self.assertGreaterEqual(len(ground), 10, f'{region} {side} stretch has little dry ground')
 
+    def test_bering_strait_is_the_one_narrows_for_small_boats(self):
+        small = crossings(self.table, 'small')
+        self.assertEqual(set(small), {'asia', 'northamerica'})
+        self.assertEqual([s[0] for s in small['asia']['east']], ['northamerica'])
+        self.assertEqual([s[0] for s in small['northamerica']['west']], ['asia'])
+        dm = (ROOT / 'code/modules/persistence/world_links.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/world_small_boat_links()', dm)
+        self.assertNotIn('var/global/list/world_small_boat_links', dm)
+        # Open water at both ends, so a boat can lie against the edge and come out on it.
+        for region, side in (('asia', 'east'), ('northamerica', 'west')):
+            lo, hi = small[region][side][0][1:3]
+            row = edge_row(self.level(region), side)
+            first, last = round(lo * len(row)) + 1, round(hi * len(row))
+            water = [t for t in row[first - 1:last] if t.startswith('/turf/floor/beach/water') and '/ice' not in t]
+            with self.subTest(region=region):
+                self.assertGreater(len(water), 50)
+
     def test_ends_face_each_other(self):
         for link in self.table['links']:
             self.assertEqual(link['b'][1], OPPOSITE[link['a'][1]])
