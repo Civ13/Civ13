@@ -372,6 +372,8 @@
 	if (computer_muted(H))
 		return "You cannot send messages right now."
 	var/to_text = uppertext("[params["to"]]")
+	if (findtext(to_text, "/"))
+		return uplink_mail_send(to_text, params, H, key)
 	var/at = findtext(to_text, "@")
 	var/recipient = computer_clean_hostname(at ? copytext(to_text, 1, at) : to_text)
 	var/obj/structure/modular_computer/S = null
