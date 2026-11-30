@@ -2313,13 +2313,27 @@
             if (voice) speakLocally(line, voice, null, { session, chorus, duration: duration * 100 });
         }
 
+        function loadSpeechPreference(key) {
+            try {
+                const store = chatStorage();
+                return !!store && store.getItem(key) === '1';
+            } catch (e) { return false; }
+        }
+
+        function saveSpeechPreference(key, value) {
+            try {
+                const store = chatStorage();
+                if (store) store.setItem(key, value ? '1' : '0');
+            } catch (e) { /* session only */ }
+        }
+
         function setupLocalSpeech() {
             const option = document.getElementById('chat-tts-on');
             const shantyOption = document.getElementById('chat-shanty-on');
-            try { localSpeechEnabled = window.localStorage.getItem(TTS_KEY) === '1'; } catch (e) { /* off */ }
+            localSpeechEnabled = loadSpeechPreference(TTS_KEY);
             option.checked = localSpeechEnabled;
             option.disabled = !localSpeech;
-            try { shantiesEnabled = window.localStorage.getItem(SHANTY_KEY) === '1'; } catch (e) { /* off */ }
+            shantiesEnabled = loadSpeechPreference(SHANTY_KEY);
             shantyOption.checked = shantiesEnabled;
             shantyOption.disabled = !localSpeech;
             shantyOption.addEventListener('change', function () {
@@ -2328,7 +2342,7 @@
                     cancelSpeechUtterance();
                     nextLocalSpeech();
                 }
-                try { window.localStorage.setItem(SHANTY_KEY, shantiesEnabled ? '1' : '0'); } catch (e) { /* session only */ }
+                saveSpeechPreference(SHANTY_KEY, shantiesEnabled);
             });
             option.addEventListener('change', function () {
                 localSpeechEnabled = option.checked;
@@ -2336,7 +2350,7 @@
                     localSpeechQueue.length = 0;
                     if (!activeShanty) cancelSpeechUtterance();
                 }
-                try { window.localStorage.setItem(TTS_KEY, localSpeechEnabled ? '1' : '0'); } catch (e) { /* this session only */ }
+                saveSpeechPreference(TTS_KEY, localSpeechEnabled);
                 updateLocalSpeechStatus();
             });
             document.getElementById('chat-tts-preview').addEventListener('click', function () {

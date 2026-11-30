@@ -32,7 +32,7 @@ const finish = page => page.evaluate(() => window.active.onend());
 const status = page => page.locator('#chat-tts-status').textContent();
 const openSettings = page => page.locator('#chat-tab-settings').click();
 
-(async () => {
+async function verifySpeech(storageMode) {
   const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
   try {
     const context = await browser.newContext();
@@ -45,7 +45,21 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
-    await page.addInitScript(() => {
+    await page.addInitScript(useHubStorage => {
+      if (useHubStorage) {
+        // Stand in for Dream Seeker's persistent browser API across reloads.
+        const prefix = 'mock-hub:';
+        Object.defineProperty(window, 'hubStorage', {
+          value: {
+            getItem: key => sessionStorage.getItem(prefix + key),
+            setItem: (key, value) => sessionStorage.setItem(prefix + key, value),
+            removeItem: key => sessionStorage.removeItem(prefix + key),
+          },
+        });
+        Object.defineProperty(window, 'localStorage', {
+          get() { throw new DOMException('Storage unavailable', 'SecurityError'); },
+        });
+      }
       window.calls = [];
       window.cancels = 0;
       window.voices = [
@@ -65,7 +79,7 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
         value: function (text) { this.text = text; },
         configurable: true,
       });
-    });
+    }, storageMode === 'hubStorage');
     await page.goto(pathToFileURL(file).href);
     await page.evaluate(() => window.setChatIdentity('fixturelistener'));
     await send(page, tts('Off by default'));
@@ -190,10 +204,12 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     await finish(page);
     assert.deepEqual((await speakLog(page)).slice(-2).map(line => line[0]),
       ['Up she comes, heave!', 'Ordinary speech has priority'], 'no late cue or stop can interrupt regular speech');
+    await page.locator('#chat-tts-on').uncheck();
     await page.reload();
     await page.evaluate(() => window.setChatIdentity('fixturelistener'));
     await openSettings(page);
     assert.ok(await shantyOption.isChecked(), 'shanty opt-in is saved separately');
+    assert.ok(!(await page.locator('#chat-tts-on').isChecked()), 'ordinary mute is saved separately');
     assert.deepEqual(await speakLog(page), [], 'shanty captions in history are not replayed');
 
     const legacy = await context.newPage();
@@ -209,11 +225,16 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     assert.match(await legacy.locator('#messages').textContent(), /Still readable/);
     assert.deepEqual(errors, []);
     assert.deepEqual(external, [], 'speech submits no network requests');
-    console.log('PASS actual chat page: local voice only, opt in, scope, bounds, cancellation, history, legacy and no egress');
+    console.log('PASS actual chat page with ' + storageMode + ': local voice only, opt in, scope, bounds, cancellation, history, legacy and no egress');
   } catch (e) {
     fs.writeFileSync(path.join(dir, 'browser.failure'), String(e.stack));
     throw e;
   } finally {
     await browser.close();
   }
+}
+
+(async () => {
+  await verifySpeech('localStorage');
+  await verifySpeech('hubStorage');
 })().catch(error => { console.error(error); process.exitCode = 1; });
