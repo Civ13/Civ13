@@ -405,6 +405,8 @@ var/global/ocean_founder_scans = 0
 		if (now - helm.unmanned_since < OCEAN_FOUNDER_AFTER)
 			continue
 		log_game("Ocean upkeep: the [C.name] founders after a week with nobody aboard.")
+		// Filled to the gunwales first: a dry hull that founders floats straight up again.
+		C.ledger.add_water(C.ledger.capacity())
 		if (C.ledger.sink())
 			.++
 

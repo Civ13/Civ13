@@ -94,6 +94,8 @@
 // carries worker and work together, so the wait starts again.
 // climb: 1 pulls the body up, -1 down, for each attempt (body_motion.dm).
 /proc/hull_wait(mob/living/H, time, atom/target, climb = 0)
+	// A shanty aboard keeps the work going (crew_life.dm).
+	time = max(1, round(time * sea_shanty_factor(H)))
 	for (var/tries = 1, tries <= 20, tries++)
 		var/off_x = H.x - target.x
 		var/off_y = H.y - target.y
@@ -155,6 +157,7 @@
 		choices += "Reef"
 	if (canvas != SAIL_FURLED)
 		choices += "Furl"
+	choices += swing_choices(H) // crew_life.dm
 	var/picked = player_input(H, "Her sail is [canvas_name()][torn ? " and torn" : ""][aback ? " and taken aback" : ""]. A reefed sail pushes less and stands a strong wind; a furled sail pushes nothing and is safe in a gale.", name, null, "list", choices, TRUE)
 	if (!picked || QDELETED(src) || get_dist(H, src) > 1)
 		return
@@ -167,6 +170,8 @@
 			handle_sail(H, SAIL_REEFED)
 		if ("Furl")
 			handle_sail(H, SAIL_FURLED)
+		if ("Swing across on a line")
+			swing_across(H)
 
 // Cloth on a torn sail mends it.
 /obj/structure/vehicleparts/movement/sail/attackby(obj/item/I, mob/living/human/H)

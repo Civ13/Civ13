@@ -121,7 +121,8 @@
 		var/off_x = H.x - x
 		var/off_y = H.y - y
 		var/began = world.time
-		if (!do_after(H, BILGE_LEVER_TIME, src))
+		// A shanty aboard keeps the stroke (crew_life.dm).
+		if (!do_after(H, max(1, round(BILGE_LEVER_TIME * sea_shanty_factor(H))), src))
 			// A step of the hull carries pump and hand together and breaks
 			// the wait: that stroke starts again. Anything else stops them.
 			if (!QDELETED(src) && !QDELETED(L) && !QDELETED(H) && L.under_way() && world.time > began && H.x - x == off_x && H.y - y == off_y && !bilge_refusal(H, L))
@@ -130,6 +131,7 @@
 		if (QDELETED(src) || bilge_refusal(H, L))
 			break
 		. += L.remove_water(BILGE_LEVER_STROKE, get_turf(src))
+		sea_tally_add(H, 0.2) // the duty tally (crew_life.dm)
 		playsound(get_turf(src), 'sound/effects/slosh.ogg', 25, TRUE)
 	if (QDELETED(src))
 		return

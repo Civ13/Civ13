@@ -86,7 +86,7 @@
 	// body reclaim is. Match the established region_home_bed_spawn contract.
 	if (region_home_enabled() && lobby.client && !IsGuestKey(lobby.client.key))
 		var/obj/structure/bed/B = region_home_bed(lobby.client.owner_key())
-		if (B && B.valid_character_bed(null))
+		if (B && B.valid_start_bed(null))
 			return get_turf(B)
 	// An account in its first two days starts near people (newcomer_start.dm).
 	var/turf/near_people = pick_newcomer_ground(lobby.client)

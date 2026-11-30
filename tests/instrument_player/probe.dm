@@ -170,3 +170,18 @@ var/obj/structure/piano/ip_piano = null
 	ip_check(!instrument_live_note(piano, player, 11) && !instrument_live_note(piano, player, 133), "keys outside C0-B#9 are refused")
 	var/mob/instrument_probe_player/stranger = new(locate(10, 3, 1))
 	ip_check(!instrument_live_note(piano, stranger, 60), "someone away from the piano cannot play it")
+
+	// 6. MIDI keyboards (instrument_midi.dm): the launcher's join key, its hash
+	// and the note topic. A probe cannot connect a client, so the topic route is
+	// checked for an unknown key. World topics arrive without the leading "?".
+	var/midi_key = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde"
+	ip_check(midi_key_from_topic("civ13_voice=x&civ13_midi=[midi_key]") == midi_key, "a join link's MIDI key is read")
+	ip_check(isnull(midi_key_from_topic("civ13_midi=short")) && isnull(midi_key_from_topic("civ13_midi=[midi_key]%26admin")), "malformed MIDI keys are ignored")
+	ip_check(midi_poll_id(midi_key) == "2f40c731c97ed46a52538a773fa4349ecdd8291b", "the MIDI poll id matches the launcher's sha1")
+	ip_check(midi_notes_from_text("60,64,67") ~= list(60, 64, 67), "a chord topic gives its notes")
+	ip_check(midi_notes_from_text("60,abc,128,064,-1,61") ~= list(60, 61), "bad note numbers are dropped")
+	ip_check(length(midi_notes_from_text("40,41,42,43,44,45,46,47,48,49,50,51")) == 10, "one topic carries at most 10 notes")
+	var/midi_answer = world.Topic("civ13_midi=[midi_poll_id(midi_key)]&n=60", "127.0.0.1:1")
+	ip_check(midi_answer == "-1", "a key this world does not know answers -1 (got [json_encode(midi_answer)])")
+	ip_check(world.Topic("civ13_midi=nothex&n=60", "127.0.0.1:1") == "", "a malformed MIDI topic gets nothing")
+	ip_check(isnull(midi_instrument_for(player)), "a mob that is not alive has no instrument to play")

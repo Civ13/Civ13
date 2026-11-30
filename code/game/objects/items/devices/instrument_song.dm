@@ -73,6 +73,7 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	var/turf/source = get_turf(I)
 	if (!source)
 		return FALSE
+	sea_shanty_note(source) // a shanty aboard a ship (naval/crew_life.dm)
 	var/list/listeners = instrument_listeners(I, source)
 	if (!listeners)
 		return FALSE // this beat already holds INSTRUMENT_CHORD_MAX notes

@@ -904,6 +904,13 @@ SUITES = {
     'instrument_player': {'files': ('tests/instrument_player/test_instrument_player.py',),
         'paths': ('tests/instrument_player/',), 'shared_paths': (
             'code/game/objects/items/devices/instrument_song.dm',)},
+    'whaling': {'files': ('tests/whaling/test_source.py',),
+        'paths': ('tests/whaling/',), 'shared_paths': (
+            'code/modules/naval/whaling.dm', 'icons/mob/whale.dmi', 'icons/obj/whaling.dmi')},
+    'field_kitchen': {'files': ('tests/field_kitchen/test_source.py',),
+        'paths': ('tests/field_kitchen/',), 'shared_paths': (
+            'code/modules/1713/field_kitchen.dm', 'code/game/objects/structures/kitchen/pot.dm',
+            'code/game/objects/structures/kitchen/cooked_meals.dm', 'icons/obj/structures/field_kitchen.dmi')},
     'mine_damp': {'files': ('tests/mine_damp/test_source.py',),
         'paths': ('tests/mine_damp/',), 'shared_paths': (
             'code/modules/1713/mine_damp.dm', 'icons/obj/mine_safety.dmi')},

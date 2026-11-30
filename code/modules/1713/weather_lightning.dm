@@ -47,6 +47,11 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 		if (rod)
 			rod.take_strike()
 			continue
+		// A ship's mast in reach draws it next (naval/sea_weather.dm).
+		var/obj/structure/vehicleparts/movement/sail/mast = sea_mast_catching(x, y)
+		if (mast)
+			sea_mast_strike(mast)
+			continue
 		weather_lightning(x, y)
 		if (prob(WEATHER_LIGHTNING_GROUND_CHANCE))
 			weather_lightning_fire(x, y)
