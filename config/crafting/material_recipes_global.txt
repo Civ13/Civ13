@@ -509,6 +509,7 @@ RECIPE: /material/electronics/,motion sensor,/obj/structure/smart_sensor,2,40,1,
 RECIPE: /material/electronics/,doorbell camera,/obj/structure/smart_sensor/doorbell,2,40,1,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,smart thermostat,/obj/structure/smart_thermostat,2,40,1,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,smart heater,/obj/structure/smart_heater,3,60,1,1,electrical,235,0,0,8,null
+RECIPE: /material/electronics/,station steward,/obj/structure/smart_hub/steward,8,120,1,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,minicomputer,/obj/structure/modular_computer,8,150,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,transistor logic board,/obj/item/computer_module/processor,3,80,0,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,tape drive,/obj/item/computer_module/storage,2,80,0,1,none,160,0,0,8,null
