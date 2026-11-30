@@ -38,15 +38,16 @@ var/global/list/arcane_rites = null
 /mob/living/simple_animal
 	var/tmp/arcane_sacrificed = FALSE
 
-/proc/arcane_rites_load()
-	if (islist(arcane_rites))
+/proc/arcane_rites_load(fresh = FALSE)
+	var/path = account_shared_whole_file("divine_rites.json", ARCANE_RITES_FILE)
+	if (islist(arcane_rites) && !account_whole_file_stale(path, fresh))
 		return arcane_rites
 	arcane_rites = list()
-	if (!fexists(ARCANE_RITES_FILE))
+	if (!fexists(path))
 		return arcane_rites
 	var/list/raw = null
 	try
-		raw = json_decode(file2text(ARCANE_RITES_FILE))
+		raw = json_decode(file2text(path))
 	catch
 		raw = null
 	if (!islist(raw))
@@ -64,10 +65,8 @@ var/global/list/arcane_rites = null
 	return arcane_rites
 
 /proc/arcane_rites_save()
-	var/list/L = arcane_rites_load()
-	if (fexists(ARCANE_RITES_FILE))
-		fdel(ARCANE_RITES_FILE)
-	return text2file(json_encode(L), ARCANE_RITES_FILE)
+	var/list/L = islist(arcane_rites) ? arcane_rites : arcane_rites_load()
+	return account_whole_file_save(account_shared_whole_file("divine_rites.json", ARCANE_RITES_FILE), json_encode(L))
 
 /proc/arcane_rites_of(god)
 	var/list/L = arcane_rites_load()
@@ -222,7 +221,7 @@ var/global/list/arcane_rites = null
 			current += list(list("kind" = kind, "what" = what))
 	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
 		return
-	var/list/L = arcane_rites_load()
+	var/list/L = arcane_rites_load(TRUE)
 	if (current.len)
 		L[claim] = current
 	else

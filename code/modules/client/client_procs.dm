@@ -172,6 +172,8 @@
 	// player back from another region brings what they changed or finished there.
 	if (cached_prefs && shared_prefs_path(ckey))
 		prefs.load_preferences()
+	// The other account files (sketches, album, nomad reputation) are read again too.
+	account_files_arrived(ckey)
 
 	//these are gonna be used for banning
 	prefs.last_ip = public_address()

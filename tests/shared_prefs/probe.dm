@@ -83,6 +83,42 @@ var/global/shared_prefs_probe_runtime_error = FALSE
 	shared_prefs_probe_check("reload/picks_up_changes", P.tutorial_state == 3 && P.tutorial_done.len == 1)
 	shared_prefs_probe_check("reload/keeps_runtime", P.muted == 4 && P.last_ip == "1.2.3.4" && P.client_ckey == "alice")
 
+	// Other account files: seeded from the mainland, then kept beside the regions.
+	shard_group.name = "Europe"
+	var/savefile/legacy = new("../gaia/data/player_saves/a/alice/sketches.sav")
+	legacy["codes"] << list()
+	legacy = null
+	var/datum/design_sketchbook/B = design_sketchbook_for("alice")
+	shared_prefs_probe_check("sketches/seeded_shared", B.file_path() == "../shared-accounts/sketches/a/alice.sav" && fexists("../shared-accounts/sketches/a/alice.sav"))
+	design_sketchbook_arrived("alice")
+	shared_prefs_probe_check("sketches/dropped_on_arrival", B.dropped && !B.save() && design_sketchbook_for("alice") != B)
+
+	GLOB.sticker_collections = list() // the global datum is not built in this fixture
+	text2file("erin;s1;s2", "../gaia/SQL/collectibles.txt")
+	var/list/album = load_sticker_collection("erin")
+	shared_prefs_probe_check("stickers/seeded", album.len == 2 && album[2] == "s2")
+	save_sticker_collection("erin", list("s1", "s2", "s3"))
+	album = load_sticker_collection("erin")
+	shared_prefs_probe_check("stickers/shared_file", album.len == 3 && fexists("../shared-accounts/stickers/e/erin.txt") && !findtext(file2text("../gaia/SQL/collectibles.txt"), "s3"))
+
+	text2file(json_encode(list("frank" = list("score" = 10, "at" = num2text(world.realtime, 12)))), "../gaia/data/nomad_reputation.json")
+	shared_prefs_probe_check("nomad/seeded", nomad_rep_score("frank") == 10)
+	shared_prefs_probe_check("nomad/saved_shared", nomad_rep_record("frank", "trade") == 11 && fexists("../shared-accounts/nomad_reputation/f/frank.json"))
+	account_file_write("../shared-accounts/nomad_reputation/f/frank.json", json_encode(list("score" = -9, "at" = num2text(world.realtime, 12))))
+	account_files_arrived("frank")
+	shared_prefs_probe_check("nomad/reread_on_arrival", nomad_rep_score("frank") == -9)
+
+	text2file(json_encode(list("gina" = list("name" = "Valithor", "title" = "The Weaver"))), "../gaia/data/divine_identities.json")
+	var/list/gods = divine_identities_load()
+	shared_prefs_probe_check("divine/seeded", islist(gods["gina"]) && fexists("../shared-accounts/divine_identities.json"))
+	account_file_write("../shared-accounts/divine_identities.json", json_encode(list("hank" = list("name" = "Orun"))))
+	gods = divine_identities_load(TRUE)
+	shared_prefs_probe_check("divine/reread_when_changed", islist(gods["hank"]) && !gods["gina"])
+
+	shared_prefs_probe_check("bed/shared_path", persistence_bed_notice_path("alice") == "../shared-accounts/bed-notices/bed-alice.pending")
+	persistence_queue_bed_notice("alice", "Bob")
+	shared_prefs_probe_check("bed/names_region", findtext(persistence_bed_notice_message(file2text("../shared-accounts/bed-notices/bed-alice.pending")), "bed in Europe"))
+
 	// The gateway reads, never writes.
 	shard_group.kind = "GATEWAY"
 	shared_prefs_probe_check("gateway/refused", !write_shared_prefs("alice", "alice;tutorial_state=1"))
