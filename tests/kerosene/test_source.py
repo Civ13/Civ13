@@ -264,7 +264,7 @@ class KeroseneTests(unittest.TestCase):
         catalog = json.loads((ROOT / 'UI/crafting-atlas.json').read_text(encoding='utf-8'))
         recipe, = [r for r in catalog['recipes'] if r['name'] == 'Refine crude petroleum into kerosene']
         self.assertEqual(recipe['station'], '/obj/structure/refinery')
-        self.assertEqual(recipe['unlock_eras'], [5])
+        self.assertEqual(recipe['unlock_eras'], [4])
         self.assertEqual([(r['id'], r['quantity']) for r in recipe['inputs']], [('petroleum', '10')])
         self.assertEqual([(r['id'], r['quantity']) for r in recipe['outputs']], [('kerosene', '8')])
 

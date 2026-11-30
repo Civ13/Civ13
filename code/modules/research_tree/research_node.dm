@@ -271,15 +271,16 @@ var/global/list/node_grid_col_cache = null
 	// catalogue so every node earns its place (see recipe_node_requirements).
 	// --- Industrial: Toolmaking ---
 	register_research_node(new /datum/research_node("basic_tools", "Basic Toolmaking", "Industrial", 60, 0, RESEARCH_MODE_ANALYSIS, null, 0))
-	register_research_node(new /datum/research_node("iron_tools", "Iron Tools", "Industrial", 130, 1, RESEARCH_MODE_ANALYSIS, list("basic_tools","iron_smithing"), 2))
+	register_research_node(new /datum/research_node("iron_tools", "Iron Tools", "Industrial", 130, 0, RESEARCH_MODE_ANALYSIS, list("basic_tools","iron_smithing"), 1))
 	register_research_node(new /datum/research_node("machined_tools", "Machined Tools", "Industrial", 200, 3, RESEARCH_MODE_ANALYSIS, list("iron_tools","steelmaking"), 4))
 	register_research_node(new /datum/research_node("power_tools", "Power Tools", "Industrial", 270, 5, RESEARCH_MODE_ANALYSIS, list("machined_tools","electricity"), 6))
 	// --- Industrial: Metallurgy ---
 	// Prototype: a cast axehead mold (gated on stone_arms, era-0 baseline --
 	// always available, so it can never be circular with bronze_working itself).
 	register_research_node(new /datum/research_node("bronze_working", "Bronze Working", "Industrial", 142, 0, RESEARCH_MODE_PROTOTYPE, list("basic_tools"), 1, /obj/item/weapon/clay/mold/axehead))
-	// Prototype: a bronze ingot mold (gated on bronze_working, its own direct prereq).
-	register_research_node(new /datum/research_node("iron_smithing", "Iron Smithing", "Industrial", 195, 1, RESEARCH_MODE_PROTOTYPE, list("bronze_working"), 2, /obj/item/weapon/clay/mold))
+	// Iron is Classical (313 B.C. is the Iron Age); Watermills opens the
+	// Medieval age instead (2026-11-30).
+	register_research_node(new /datum/research_node("iron_smithing", "Iron Smithing", "Industrial", 195, 0, RESEARCH_MODE_ANALYSIS, list("bronze_working"), 1))
 	register_research_node(new /datum/research_node("steelmaking", "Steelmaking", "Industrial", 200, 3, RESEARCH_MODE_ANALYSIS, list("blast_furnaces"), 4))
 	// Japanese iron-sand steel (tatara.dm): iron sand smelted in a clay
 	// furnace, so steel without rock ore. A trunk metal: Iron Smithing's clay
@@ -394,8 +395,10 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("manufactured_furniture", "Manufactured Furniture", "Industrial", 200, 3, RESEARCH_MODE_ANALYSIS, list("fine_furniture"), 4))
 	// --- Industrial: Power ---
 	// Medieval: water and wind mills, trip hammers and water-driven saws were
-	// common long before 1713 (moved from era 3, 2026-11-30).
-	register_research_node(new /datum/research_node("watermills", "Watermills", "Industrial", 165, 1, RESEARCH_MODE_ANALYSIS, list("resource_processing"), 2))
+	// common long before 1713. Watermills is the milestone that opens the
+	// Medieval age; its mills are ironbound. Prototype: a bag of flour (taught
+	// by Resource Processing, its own direct prereq).
+	register_research_node(new /datum/research_node("watermills", "Watermills", "Industrial", 165, 1, RESEARCH_MODE_PROTOTYPE, list("resource_processing","iron_smithing"), 2, /obj/item/weapon/reagent_containers/food/condiment/flour))
 	// Prototype: a machined component (gated on basic_tools, era0 baseline --
 	// placeholder until a dedicated "engine prototype" item exists).
 	register_research_node(new /datum/research_node("steam_power", "Steam Power", "Industrial", 300, 3, RESEARCH_MODE_PROTOTYPE, list("watermills","iron_smithing"), 4, /obj/item/weapon/material/handle))
@@ -403,7 +406,7 @@ var/global/list/node_grid_col_cache = null
 	// before this node's era5).
 	register_research_node(new /datum/research_node("hydraulic_fracturing", "Hydraulic Fracturing", "Industrial", 400, 7, RESEARCH_MODE_ANALYSIS, list("combustion","electricity"), 8))
 	register_research_node(new /datum/research_node("electricity", "Electricity", "Industrial", 352, 4, RESEARCH_MODE_PROTOTYPE, list("steam_power","galvanic_cells"), 5, /obj/item/stack/cable_coil))
-	register_research_node(new /datum/research_node("combustion", "Combustion Engine", "Industrial", 235, 4, RESEARCH_MODE_ANALYSIS, list("steam_power","steelmaking"), 5))
+	register_research_node(new /datum/research_node("combustion", "Combustion Engine", "Industrial", 235, 3, RESEARCH_MODE_ANALYSIS, list("steam_power","steelmaking"), 4))
 	// Prototype: a geiger counter (gated on factories, era4, well before this
 	// node's era7).
 	register_research_node(new /datum/research_node("nuclear_power", "Nuclear Power", "Industrial", 458, 6, RESEARCH_MODE_PROTOTYPE, list("electricity","alloys"), 7, /obj/item/weapon/geiger_counter))
@@ -417,13 +420,19 @@ var/global/list/node_grid_col_cache = null
 	// A wooden dirigible can fly on hydrogen from the Utilities water-gas retort.
 	// This analysis subject does not advance the era or unlock powered aircraft.
 	register_research_node(new /datum/research_node("lighter_than_air_flight", "Lighter-than-Air Flight", "Industrial", 235, 4, RESEARCH_MODE_ANALYSIS, list("wagons_ships","utilities"), 5))
-	// Powered Flight unlocks the light plane's hangar and advances the era to 1943.
-	// The civil twin of Mechanized Warfare: also opens WW2. Prototype: a small
-	// fuel tank (gated on combustion, its own direct prereq).
-	register_research_node(new /datum/research_node("powered_flight", "Powered Flight", "Industrial", 270, 5, RESEARCH_MODE_PROTOTYPE, list("combustion"), 6, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small))
+	// Powered Flight unlocks the light plane's hangar and advances the era to 1903:
+	// aircraft are WW1's, alongside Electricity. Prototype: a small fuel tank
+	// (gated on combustion, its own direct prereq). Combustion (Otto 1876, Benz
+	// 1886) is 1873's.
+	register_research_node(new /datum/research_node("powered_flight", "Powered Flight", "Industrial", 270, 4, RESEARCH_MODE_PROTOTYPE, list("combustion"), 5, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small))
 	// Submarines (1900s) unlock the submarine pen that launches a diving boat.
 	register_research_node(new /datum/research_node("submarines", "Submarines", "Industrial", 270, 4, RESEARCH_MODE_ANALYSIS, list("wagons_ships","combustion","electricity"), 5))
-	register_research_node(new /datum/research_node("aviation_rocketry", "Aviation & Rocketry", "Industrial", 305, 6, RESEARCH_MODE_ANALYSIS, list("powered_flight","alloys"), 7))
+	// Aviation & Rocketry is the civil twin of Mechanized Warfare: either opens
+	// 1943. Prototype: an aluminium airframe plank (taught by Powered Flight,
+	// its own direct prereq).
+	register_research_node(new /datum/research_node("aviation_rocketry", "Aviation & Rocketry", "Industrial", 305, 5, RESEARCH_MODE_PROTOTYPE, list("powered_flight","alloys"), 6, /obj/item/airship_planks/aluminium))
+	// Rotorcraft (1950s turboshaft helicopters) builds the UH-1 at the hangar.
+	register_research_node(new /datum/research_node("rotorcraft", "Rotorcraft", "Industrial", 340, 6, RESEARCH_MODE_ANALYSIS, list("aviation_rocketry"), 7))
 	// Naval Aviation (1920s) unlocks the shipyard office that lays down an
 	// aircraft carrier. Era 6: the carrier war is 1943's, not 1969's.
 	register_research_node(new /datum/research_node("naval_aviation", "Naval Aviation", "Industrial", 305, 5, RESEARCH_MODE_ANALYSIS, list("powered_flight","wagons_ships"), 6))
@@ -1431,8 +1440,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/factory_fabricator/printer/resin" = "additive_manufacturing",
 		// --- consumer_electronics (9) ---
 		"/obj/item/weapon/telephone/mobile/smartphone" = "consumer_electronics",
-		"/obj/structure/lamp/lamp_big/led" = "consumer_electronics",
-		"/obj/structure/battery/lithium_ion" = "consumer_electronics",
+		"/obj/structure/lamp/lamp_big/led" = "digital_computing",
+		"/obj/structure/battery/lithium_ion" = "digital_computing",
 		// --- smart_home (9) ---
 		"/obj/structure/smart_hub" = "smart_home",
 		"/obj/structure/smart_speaker" = "smart_home",
@@ -1538,7 +1547,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/data_dish" = "digital_networks",
 		"/obj/item/computer_module/network_card/wireless" = "digital_computing",
 		"/obj/item/stack/data_lan_cable/fibre" = "digital_computing",
-		"/obj/item/computer_module/processor/multicore" = "consumer_electronics",
+		"/obj/item/computer_module/processor/multicore" = "digital_computing",
 		"/obj/item/computer_module/storage/solid_state" = "consumer_electronics",
 		// --- electronic_computing (7) ---
 		"/obj/structure/modular_computer" = "electronic_computing",
@@ -2167,7 +2176,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/workshop_machine/glass_bench" = "glassworking",
 		"/obj/item/weapon/attachment/under/bipod" = "gunsmithing",
 		"/obj/item/weapon/storage/lockbox" = "pottery_storage",
-		"/obj/item/weapon/attachment/under/weapon_light" = "consumer_electronics",
+		"/obj/item/weapon/attachment/under/weapon_light" = "digital_computing",
 		"/obj/item/weapon/gun_sling" = "gunsmithing",
 		// Coloured marker smoke and flak cars are WW2 (era 6); armoured
 		// trains go back to the Boer War and WW1 (era 5).
@@ -2179,7 +2188,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/grenade/smokebomb/marker/purple" = "selfloading_firearms",
 		"/obj/item/weapon/motion_detector" = "digital_computing",
 		"/obj/item/weapon/mine_detector" = "mechanized_war",
-		"/obj/item/weapon/attachment/scope/adjustable/binoculars/binoculars/rangefinder" = "consumer_electronics",
+		"/obj/item/weapon/attachment/scope/adjustable/binoculars/binoculars/rangefinder" = "digital_computing",
 		"/obj/item/clothing/glasses/nvg" = "electronic_computing",
 		"/obj/item/weapon/breaching_charge" = "automatic_weapons",
 		"/obj/item/helmet_camera" = "digital_computing",

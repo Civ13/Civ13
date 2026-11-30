@@ -63,6 +63,7 @@ var/global/list/field_experiments = field_experiments_table()
 	"public_health_cases" = list("public_health", "diagnosis", 6, 0.4, "Diagnose 6 sick patients with a doctor's handbook"),
 	"synthetics_bench" = list("synthetics", "reactions", 8, 0.35, "Run 8 syntheses at a reaction bench"),
 	"aviation_rocketry_hours" = list("aviation_rocketry", "flight", 120, 0.4, "Fly an aircraft for 2 minutes"),
+	"rotorcraft_hours" = list("rotorcraft", "flight", 150, 0.4, "Fly an aircraft for 2 and a half minutes"),
 	"naval_aviation_hours" = list("naval_aviation", "flight", 180, 0.4, "Fly an aircraft for 3 minutes"),
 	"missiles_hours" = list("missiles", "flight", 150, 0.2, "Fly an aircraft for 2 and a half minutes"),
 	"missiles_gunnery" = list("missiles", "shots", 100, 0.2, "Fire 100 shots from firearms"),

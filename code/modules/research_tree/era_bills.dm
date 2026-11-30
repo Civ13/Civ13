@@ -30,12 +30,13 @@
 			"electricity" = list("copper" = 80, "zinc" = 30, "lead" = 20, "rubber" = 20),
 			"powered_flight" = list("steel" = 120, "rubber" = 40, "brass" = 30, "cloth" = 40),
 			"mechanized_war" = list("steel" = 200, "rubber" = 40, "lead" = 40, "sulphur" = 30, "saltpeter" = 30),
+			// No demonstration, so its bill stands in for the prototype.
+			"aviation_rocketry" = list("steel" = 80, "aluminium" = 30, "rubber" = 20),
 			"nuclear_power" = list("uranium" = 30, "lead" = 120, "steel" = 150, "concrete" = 100),
 			"digital_computing" = list("copper" = 250, "aluminium" = 100, "gold" = 60, "silver" = 60, "electronics" = 60, "gems" = 15),
 			"digital_networks" = list("copper" = 350, "aluminium" = 150, "gold" = 80, "silver" = 80, "electronics" = 100, "gems" = 25),
 			// Big late subjects
 			"automatic_weapons" = list("steel" = 60, "lead" = 30, "brass" = 20),
-			"aviation_rocketry" = list("steel" = 80, "aluminium" = 30, "rubber" = 20),
 			"missiles" = list("steel" = 60, "sulphur" = 40, "saltpeter" = 40),
 			"composite_armour" = list("steel" = 100, "aluminium" = 60, "rubber" = 20),
 			"rocketry" = list("aluminium" = 100, "steel" = 80, "sulphur" = 40, "copper" = 40),
