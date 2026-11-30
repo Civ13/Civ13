@@ -182,24 +182,6 @@
 	icon = 'icons/obj/decals_wide.dmi'
 	icon_state = "grestin"
 
-/obj/structure/sign
-	anchored = TRUE
-
-/obj/structure/sign/ex_act(severity)
-	switch(severity)
-		if (1.0)
-			qdel(src)
-			return
-		if (2.0)
-			if (prob(66))
-				qdel(src)
-			return
-		if (3.0)
-			if (prob(33))
-				qdel(src)
-			return
-		else
-	return
 /obj/structure/sign/radiation
 	name = "radiation in the area!"
 	icon_state = "radiation"
