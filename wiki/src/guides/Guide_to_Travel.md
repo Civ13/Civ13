@@ -88,6 +88,8 @@ A few things stay behind:
 
 If something cannot travel, the trail lists what to leave behind first.
 
+Your character arrives as they left: wounds, an illness you are fighting, what your body has built up against sickness and poison, habits and tolerance for drink and drugs, mercury poisoning, how clean you are, deeds still waiting to be carved and the papers you have studied all come with you. Your settings, tutorial progress, design sketches, sticker album and standing with the nomad clans are kept with your account, so they are the same in every land.
+
 ## Factions and colonies
 
 Each faction lives in the land where it was founded. **You stay a member when you travel:** arriving back in your faction's own land, you rejoin it, and arriving in a land where your faction has a colony, you join the colony. Anywhere else you arrive without a faction, but you are still counted as one of its members.
