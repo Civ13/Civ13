@@ -1477,6 +1477,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\ships\scuba.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\submarine_systems.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\sea_life.dm"
+#include "code\modules\1713\machinery\modular_vehicles\ships\sea_predators.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\submarine.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\submarine_assembly.dm"
 #include "code\modules\1713\machinery\modular_vehicles\ships\wheels.dm"
