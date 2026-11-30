@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -357,6 +358,51 @@ public static class LocalHosting {
     // or update: every region has its own row on the board (2026-11-29).
     public static bool ServerIsRegion(HostProfile profile, IReadOnlyList<GroupRegion> regions) =>
         profile.Control?.Group != null && regions.Any(region => region.Port > 0 && region.Port == profile.Port);
+
+    // Automatic refresh uses the host's private snapshot. A missing, stale, malformed
+    // or differently configured host is indistinguishable from an older host: run live
+    // status. This file is presentation only, and never authorizes an operation.
+    public static (int Exit, string Output, DateTimeOffset? SampledAt) GroupStatus(HostControl control, bool live,
+        Func<ProcessStartInfo, (int Exit, string Output)>? run = null, DateTimeOffset? now = null) {
+        if (!live && control.Group is { } group && ReadGroupStatusSnapshot(group, now ?? DateTimeOffset.UtcNow) is { } cached)
+            return (0, cached.Output, cached.SampledAt);
+        var (exit, output) = (run ?? RunCaptured)(GroupStep(control, "status"));
+        return (exit, output, null);
+    }
+
+    private static (string Output, DateTimeOffset SampledAt)? ReadGroupStatusSnapshot(HostGroup group, DateTimeOffset now) {
+        const int MaxSnapshotBytes = 8 * 1024 * 1024;
+        const int FreshForSeconds = 20;
+        try {
+            byte[] config = File.ReadAllBytes(group.Config);
+            // shard_group.py accepts BOM-prefixed configs and hashes the original bytes.
+            int bom = config.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) ? 3 : 0;
+            using var settings = JsonDocument.Parse(config.AsMemory(bom));
+            if (settings.RootElement.ValueKind != JsonValueKind.Object ||
+                Str(settings.RootElement, "root") is not { Length: > 0 } root || !Path.IsPathFullyQualified(root))
+                return null;
+            using var stream = new FileStream(Path.Combine(root, "launcher-host-status.json"),
+                FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length is <= 0 or > MaxSnapshotBytes) return null;
+            using var snapshot = JsonDocument.Parse(stream);
+            var record = snapshot.RootElement;
+            long seconds = now.ToUnixTimeSeconds();
+            if (record.ValueKind != JsonValueKind.Object ||
+                !record.TryGetProperty("schema", out var schema) || schema.ValueKind != JsonValueKind.Number ||
+                !schema.TryGetInt32(out var version) || version != 1 ||
+                !record.TryGetProperty("sampled_at", out var stamp) || stamp.ValueKind != JsonValueKind.Number ||
+                !stamp.TryGetInt64(out var sampled) || sampled < seconds - FreshForSeconds || sampled > seconds + 2 ||
+                !string.Equals(Str(record, "config_sha256"), Convert.ToHexString(SHA256.HashData(config)), StringComparison.OrdinalIgnoreCase) ||
+                !record.TryGetProperty("status", out var report) || report.ValueKind != JsonValueKind.Object || !Bool(report, "ok") ||
+                !string.Equals(Str(report, "group"), Str(settings.RootElement, "group"), StringComparison.Ordinal) ||
+                !report.TryGetProperty("regions", out var regions) || regions.ValueKind != JsonValueKind.Object ||
+                !regions.EnumerateObject().Any() || regions.EnumerateObject().Any(region => region.Value.ValueKind != JsonValueKind.Object))
+                return null;
+            return (report.GetRawText(), DateTimeOffset.FromUnixTimeSeconds(sampled));
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException) {
+            return null;
+        }
+    }
 
     // The regions of the group config (control.group), in its order, for choosing which ones to update.
     // The mainland is the config's "mainland", or the first region, as shard_group.py decides it.

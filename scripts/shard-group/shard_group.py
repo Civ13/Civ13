@@ -1050,16 +1050,31 @@ class RegionHost(Host):
         reminder = daily_maintenance.handover_warning(group, self.config['region'])
         return group['shutdown_warning_seconds'] if reminder is None else reminder
 
-    def status(self):
-        report = super().status()
+    def status(self, observed_world=None):
+        report = super().status(observed_world)
         stage = self.read_json(self.stage_file)
-        if stage and not self.stage_failure_superseded(stage):
-            report['stage'] = dict(stage, pending=self.update_pending())
+        cached = observed_world is not None
+        if stage and not self.stage_failure_superseded(stage, observe_only=cached):
+            if cached:
+                # The regular world watch already checked the build policy. Do not
+                # run git or probe the mainland to paint a staging badge every tick.
+                seen = self.read_json(self.world_file('host_status.json')) or {}
+                at = seen.get('at')
+                staged = self.staged_revision()
+                built = self.built_revision() if staged else None
+                pending = False
+                if staged and staged != built:
+                    verified = (type(at) is int and 0 <= self.platform.now() - at <= 90
+                                and staged == seen.get('staged') and built == seen.get('built'))
+                    pending = bool(seen.get('update_pending')) if verified else None
+            else:
+                pending = self.update_pending()
+            report['stage'] = dict(stage, pending=pending)
         report['build'] = self.live_dmb_name()
-        if self.keep_down():
+        if not cached and self.keep_down():
             report['keep_down'] = True  # travellers never start it (group config keep_down)
         if self.lock.exists() and (self.read_state() or {}).get('action') in ('handover', 'auto-handover'):
-            port = self.standby_port()
+            port = self.config['standby_port'] if cached else self.standby_port()
             report['standby'] = {'port': port, 'listening': self.platform.listening(port)}
         return report
 
@@ -1139,14 +1154,14 @@ class RegionHost(Host):
         print('stale stage lock removed for %s (%s)' % (self.config['region'], reason), file=sys.stderr, flush=True)  # as Host.busy
         return False
 
-    def stage_failure_superseded(self, stage):
+    def stage_failure_superseded(self, stage, observe_only=False):
         """A failed stage is out of date once the region has a newer, intact build.
 
         stage.json is only written by a stage, so without this a failure (such as the
         compile.lock sharing violation fixed in #4701) stayed on the region's status line
         through every later update, kill and unlock, as if something still held its files.
         """
-        if stage.get('phase') != 'failed' or self.stage_running() or not self.built_revision():
+        if stage.get('phase') != 'failed' or (self.stage_lock.exists() if observe_only else self.stage_running()) or not self.built_revision():
             return False
         try:
             return self.build_file().stat().st_mtime_ns > self.stage_file.stat().st_mtime_ns
@@ -4999,10 +5014,12 @@ def calendar_view(calendar):
     return view
 
 
-def region_status(group, region, host, view=region_view, platform=None):
+def region_status(group, region, host, view=region_view, platform=None, observation=None):
     """One region's entry of the group status."""
-    entry = host.status()
+    entry = host.status() if observation is None else host.status(lambda: observation[0])
     entry.update(kind=region['kind'], name=region['name'], built=(region_dir(group, region['id']) / 'region.dmb').exists())
+    if observation is not None and region.get('keep_down'):
+        entry['keep_down'] = True
     if region['kind'] == 'EXPEDITION':
         # What the slot holds, for the launcher's Host tab: a land across the sea, a mine, or nothing.
         try:
@@ -5013,8 +5030,8 @@ def region_status(group, region, host, view=region_view, platform=None):
         except (KeyError, OSError, ValueError):
             entry['slot'] = {'state': 'DAMAGED'}
     # A frozen world cannot answer; asking it would only queue a connection.
-    if entry.get('listening') and entry.get('state') == 'awake':
-        seen = view(region['port'])
+    if entry.get('listening') and entry.get('state') == 'awake' and (observation is None or observation[1] is not None):
+        seen = view(region['port']) if observation is None else observation[1]
         # A world that answers for another group or id is not this region.
         if not seen or seen.get('group') != group['group'] or seen.get('region') != region['id']:
             entry['region_view'] = {'error': 'no matching shard_region answer'}
@@ -5041,7 +5058,7 @@ def region_status(group, region, host, view=region_view, platform=None):
     return entry
 
 
-def group_status(group, only=None, view=region_view, platform=None):
+def group_status(group, only=None, view=region_view, platform=None, observations=None):
     """Every region's status.
 
     The regions are asked side by side: each world gets up to 15 seconds to answer its
@@ -5052,9 +5069,14 @@ def group_status(group, only=None, view=region_view, platform=None):
     def one(pair):
         region, host = pair
         try:
-            return region_status(group, region, host, view, platform)
+            observation = None if observations is None else observations.get(region['port'], (None, None))
+            return region_status(group, region, host, view, platform, observation)
         except (OSError, RuntimeError, ValueError) as error:
-            return {'port': region['port'], 'state': 'unknown', 'busy': False, 'kind': region['kind'], 'name': region['name'],
+            try:
+                held = host.lock.exists()
+            except OSError:
+                held = False  # an inaccessible lock is unknown, not proof of idle
+            return {'port': region['port'], 'state': 'unknown', 'busy': held, 'kind': region['kind'], 'name': region['name'],
                     'error': 'its status could not be read: %s' % str(error)[:300]}
     pairs = hosts(group, only, platform)
     if platform is None and len(pairs) > 1:

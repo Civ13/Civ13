@@ -1,5 +1,6 @@
 using Civ13.Launcher;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 // Process starts and port probes are injected. This suite launches nothing and opens no socket.
@@ -207,6 +208,39 @@ static class LocalHostingTests {
         host = LocalHosting.Load(launcher)!;
         Require(host.Control?.Group is { } grouped && grouped.Config == groupConfig && grouped.ShardScript == shard && grouped.Deploy == deploy && grouped.RestartHost == restartHost,
             "control.group not read");
+        var statusRoot = Path.Combine(dir, "host status outside checkout");
+        Directory.CreateDirectory(statusRoot);
+        File.WriteAllText(groupConfig, JsonSerializer.Serialize(new { root = statusRoot, group = "earth" }));
+        var snapshotPath = Path.Combine(statusRoot, "launcher-host-status.json");
+        var sampleTime = DateTimeOffset.FromUnixTimeSeconds(100);
+        var cliCalls = 0;
+        (int Exit, string Output) LiveStatus(ProcessStartInfo step) {
+            cliCalls++;
+            Require(step.ArgumentList.Last() == "status", "snapshot fallback must only run status");
+            return (0, "{\"ok\":true,\"regions\":{}}");
+        }
+        void Snapshot(int timestamp) => File.WriteAllText(snapshotPath, JsonSerializer.Serialize(new {
+            schema = 1, sampled_at = timestamp, config_sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(groupConfig))),
+            status = new { ok = true, group = "earth", regions = new { gaia = new { state = "stopped", port = 1714 } } }
+        }));
+        LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime);
+        Require(cliCalls == 1, "an older host should fall back to the live status CLI");
+        Snapshot(99);
+        var cachedStatus = LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime);
+        Require(cliCalls == 1 && cachedStatus.SampledAt == sampleTime.AddSeconds(-1) &&
+            LocalHosting.ParseGroup("status", cachedStatus.Exit, cachedStatus.Output).Message.Contains("gaia: stopped"),
+            "a fresh snapshot should supply the board without a subprocess");
+        LocalHosting.GroupStatus(host.Control!, true, LiveStatus, sampleTime);
+        Require(cliCalls == 2, "an explicit check should bypass a fresh snapshot");
+        LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime.AddSeconds(21));
+        Snapshot(103);
+        LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime);
+        Snapshot(100);
+        File.AppendAllText(groupConfig, "\n");
+        LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime);
+        File.WriteAllText(snapshotPath, "invalid JSON");
+        LocalHosting.GroupStatus(host.Control!, false, LiveStatus, sampleTime);
+        Require(cliCalls == 6, "stale, future, configuration-mismatched and malformed snapshots should fall back");
         Require(LocalHosting.GroupStep(host.Control!, "fresh-world", "gaia", null, "gaia").ArgumentList.SequenceEqual(
             new[] { "-I", "-B", shard, "--config", groupConfig, "fresh-world", "--region", "gaia", "--confirm-region", "gaia" }), "fresh world explicit region confirmation argv");
         foreach (var (selected, confirmation) in new (string?, string?)[] { (null, null), ("gaia", null), ("gaia", "deep"), ("gaia", "GAIA") })
@@ -651,6 +685,13 @@ static class LocalHostingTests {
             && BuildCard(buildReport.Insert(1, "\"region_view\":{\"error\":\"wrong region\"},")).Revision == null,
             "the board must not label an unverified or transitioning world as running a commit");
 
+        var cachedRevisionCard = BuildCard(buildReport.Insert(1, "\"world_cached\":true,"));
+        Require(cachedRevisionCard.Build == RegionBuild.Built && cachedRevisionCard.Revision?.Sha == liveSha
+            && cachedRevisionCard.Revision.Describe(commitTime.AddHours(3)) == "last observed commit 1234567 (3 hours ago)"
+            && !cachedRevisionCard.Describe().Contains(stagedSha), "cached running build must be labelled and kept distinct from staged");
+        var needsVerification = BuildCard(buildReport.Replace("\"pending\":true", "\"pending\":null"));
+        Require(needsVerification.BuildText == "Update staged" && needsVerification.Notes.Contains("verify handover readiness"),
+            "an unverified stage must not disappear or be presented as ready for handover");
         var behindNow = HostBoard.RegionsBehind("{\"component\": \"server\", \"behind\": 3, \"regions\": {\"gaia\": {\"behind\": 3}, \"railyard\": {\"behind\": 0}, \"barren\": {\"behind\": 3}, \"moon\": {\"behind\": -1}, \"orbit\": \"x\"}, \"ok\": true}");
         Require(behindNow.Count == 3 && behindNow["gaia"] == 3 && behindNow["railyard"] == 0, "regions behind: " + behindNow.Count);
         Require(HostBoard.RegionsBehind("{\"ok\": false, \"regions\": {\"gaia\": {\"behind\": 3}}}").Count == 0 && HostBoard.RegionsBehind("Traceback").Count == 0, "a refused check counted");
@@ -659,6 +700,21 @@ static class LocalHostingTests {
         var busyNow = HostBoard.BusyRegions(boardStatus);
         Require(busyNow.SetEquals(["barren", "sea"]), "busy regions: " + string.Join(",", busyNow));
         Require(HostBoard.BusyRegions("{\"ok\": false, \"refused\": \"x\"}").Count == 0 && HostBoard.BusyRegions("Traceback").Count == 0, "busy regions from a refusal");
+        const string handover = """
+            {"ok":true,"regions":{"a":{"state":"awake","standby":{"port":1731}},"b":{"state":"awake","busy":false}}}
+            """;
+        const string partialStatus = """
+            {"ok":true,"regions":{"a":{"state":"unknown","busy":false,"error":"not readable"},"b":{"state":"awake","busy":false}}}
+            """;
+        const string verifiedIdle = """
+            {"ok":true,"regions":{"a":{"state":"awake","busy":false},"b":{"state":"awake","busy":false}}}
+            """;
+        var handoverBusy = HostBoard.BusyRegions(handover);
+        var partialBusy = HostBoard.BusyRegions(partialStatus, handoverBusy);
+        Require(handoverBusy.SetEquals(["a"]) && partialBusy.SetEquals(["a"]) &&
+            HostBoard.Regions(partialStatus, null).Single(row => row.Id == "a").Run == RegionRun.Unknown &&
+            HostBoard.BusyRegions(verifiedIdle, partialBusy).Count == 0,
+            "a failed row must stay unknown and hold only its old lock until a healthy status confirms idle");
         const string priorityStatus = """
             {"ok":true,"mainland":"gaia","regions":{"gaia":{"kind":"SURFACE"},"front":{"kind":"GATEWAY"},"ocean":{"kind":"OCEANIC"}}}
             """;
