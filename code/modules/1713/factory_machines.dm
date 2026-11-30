@@ -77,10 +77,14 @@ var/global/list/factory_active_mills = list()
 	var/value = solid_fuel_unit_value(S, fuel_rates())
 	if (value <= 0)
 		return 0
-	return max(0, min(S.amount, round((factory_fuel_limit() - fuel) / value)))
+	var/space = factory_fuel_limit() - fuel
+	if (space <= 0)
+		return 0
+	// The final whole piece may cross the cap by less than its own value.
+	return min(S.amount, CEILING(space / value, 1))
 
-// Automation tops fuel up to what the fullest load it can hold needs to fire,
-// so a bloomery filled with ore first never waits on fuel it cannot take.
+// Aim for enough fuel to fire the fullest load, so loading ore first
+// cannot leave the furnace stuck just short of ignition.
 /obj/structure/furnace/proc/factory_fuel_limit()
 	return max(FACTORY_FURNACE_LIMIT, firing_fuel_cost_for(max(iron, FACTORY_FURNACE_LIMIT), iron_sand))
 

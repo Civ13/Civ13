@@ -167,12 +167,12 @@
 	update_icon()
 
 //////////////////////////////////////////////////////////////////////////////
-// Bloomery fuel: charcoal, or wood at half its worth. Raw coal's sulphur
+// Bloomery fuel: charcoal, wood or coke. Raw coal's sulphur
 // ruins iron, so it is refused. A firing costs a base load to bring the
 // furnace up to heat, plus fuel for each unit of ore.
 
-#define BLOOMERY_FIRING_BASE 2 // fuel to bring a furnace to heat (one charcoal)
-#define BLOOMERY_FUEL_PER_ORE 1 // fuel per unit of iron ore (one charcoal per two ore)
+#define BLOOMERY_FIRING_BASE 2 // fuel to bring a furnace to heat
+#define BLOOMERY_FUEL_PER_ORE 1 // fuel per unit of iron ore
 
 /obj/structure/furnace/proc/firing_fuel_cost()
 	return firing_fuel_cost_for(iron, iron_sand)
@@ -209,6 +209,13 @@
 /obj/structure/furnace/proc/fuel_rates()
 	return bloomery_fuel_rates
 
+/obj/structure/furnace/blast_furnace/fuel_rates()
+	var/static/list/blast_rates
+	if (!blast_rates)
+		blast_rates = bloomery_fuel_rates.Copy()
+		blast_rates["charcoal"] = 2
+	return blast_rates
+
 /obj/structure/furnace/kiln/fuel_rates()
 	return furnace_fuel_rates
 
@@ -221,7 +228,8 @@
 	. = ..()
 	if (istype(src, /obj/structure/furnace/kiln) || istype(src, /obj/structure/furnace/lime_kiln))
 		return
-	to_chat(user, SPAN_NOTICE("It holds [round(fuel, 0.1)] fuel. Its next firing needs [firing_fuel_cost()]: one charcoal brings it to heat, and every two ore take another. A log is worth half a charcoal."))
+	var/list/rates = fuel_rates()
+	to_chat(user, SPAN_NOTICE("It holds [round(fuel, 0.1)] fuel. Its next firing needs [firing_fuel_cost()]. Each log adds [rates["wood"]] fuel; each charcoal adds [rates["charcoal"]]."))
 
 #undef STEELY_BLOOM_CHANCE
 #undef BLOOMERY_FIRING_BASE

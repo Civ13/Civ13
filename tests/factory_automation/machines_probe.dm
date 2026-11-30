@@ -104,7 +104,7 @@ var/machine_runtime_error = FALSE
 	machine_check(F.factory_insert(ore) == 50 && F.iron == 50 && ore.amount == 10 && !F.on, "ore alone loads without starting a smelt and the rest stays behind")
 	machine_check(!F.factory_accepts(ore), "a full bloomery refuses more ore")
 	machine_check(!F.factory_accepts(coal) && coal.amount == 5, "a bloomery refuses raw coal from automation")
-	machine_check(F.factory_insert(charcoal) == 26 && charcoal.amount == 4 && F.on && F.fuel == 0, "charcoal from automation covers a full load's firing, starts the smelt and pays for it")
+	machine_check(F.factory_insert(charcoal) == 21 && charcoal.amount == 9 && F.on && F.fuel == 0.5, "charcoal from automation covers a full load's firing, starts the smelt and pays for it")
 	machine_check(!F.factory_offer(), "a smelting bloomery offers nothing yet")
 	sleep(10)
 	var/obj/item/stack/ore/iron_sponge/sponge = locate() in F.loc
@@ -113,14 +113,26 @@ var/machine_runtime_error = FALSE
 	var/obj/structure/closet/crate/C = belt_closed_crate(locate(3, 2, 1))
 	machine_check(F.factory_take(sponge, C) && sponge.loc == C, "an arm can take the sponge iron away")
 	var/obj/item/stack/ore/iron/more = new(locate(1, 7, 1), 5)
-	machine_check(F.factory_insert(charcoal) == 4 && QDELETED(charcoal) && !F.on && F.fuel == 8, "fuel alone loads without starting a smelt")
-	machine_check(F.factory_insert(more) == 5 && F.on && F.fuel == 1, "a fuelled bloomery restarts when more ore arrives")
+	machine_check(F.factory_insert(charcoal) == 9 && QDELETED(charcoal) && !F.on && F.fuel == 23, "fuel alone loads without starting a smelt")
+	machine_check(F.factory_insert(more) == 5 && F.on && F.fuel == 16, "a fuelled bloomery restarts when more ore arrives")
 	var/obj/structure/furnace/kiln/K = new(locate(5, 2, 1))
 	var/obj/item/stack/ore/iron/kiln_ore = new(locate(1, 8, 1), 5)
 	machine_check(!K.factory_accepts(kiln_ore) && !K.factory_offer(), "clay kilns stay manual")
 	for (var/obj/O in list(ore, coal, charcoal, stone, C, K, kiln_ore))
 		qdel(O)
-	F.on = FALSE
+	qdel(F)
+
+	var/obj/structure/furnace/coke_furnace = new(locate(2, 3, 1))
+	coke_furnace.smelt_time = 5
+	var/obj/item/stack/ore/iron/coke_ore = new(locate(1, 3, 1), 50)
+	var/obj/item/stack/ore/coke/coke = new(locate(1, 3, 1), 17)
+	var/obj/item/stack/ore/coke/final_coke = new(locate(1, 4, 1), 2)
+	machine_check(coke_furnace.factory_insert(coke_ore) == 50 && coke_furnace.factory_insert(coke) == 17 && !coke_furnace.on && coke_furnace.fuel == 51, "a full coke-fired bloomery still waits while short of fuel")
+	machine_check(coke_furnace.factory_insert(final_coke) == 1 && final_coke.amount == 1 && coke_furnace.on && coke_furnace.fuel == 2, "automation accepts just the last whole coke piece and preserves the surplus")
+	sleep(10)
+	machine_check(!coke_furnace.on && !coke_furnace.iron && belt_count(coke_furnace.loc, /obj/item/stack/ore/iron_sponge) == 50, "the full coke-fired batch smelts")
+	qdel(coke_furnace)
+	qdel(final_coke)
 
 /proc/machine_blast_furnace_checks()
 	var/obj/structure/furnace/blast_furnace/B = new(locate(2, 5, 1))

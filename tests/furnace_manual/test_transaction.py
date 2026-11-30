@@ -65,11 +65,11 @@ class FurnaceManual(unittest.TestCase):
         self.assertNotIn('accept_manual_stack', '\n'.join(line for _, line in p.proc('/obj/structure/furnace/kiln/attackby')))
 
     def test_fuel_values_and_credits_consume_once(self):
-        # Bloomery fuel counts a charcoal as 2 and a log as 1 (steel_grades.dm).
+        # Bloomery fuel counts a charcoal as 2.5 and a log as 1 (steel_grades.dm).
         fuels = {
             '/obj/item/stack/material/wood': 2,
             '/obj/item/stack/material/bamboo': 2,
-            '/obj/item/stack/ore/charcoal': 4,
+            '/obj/item/stack/ore/charcoal': 5,
             '/obj/item/stack/material/woodplank': 2,
         }
         for kind, credit in fuels.items():
