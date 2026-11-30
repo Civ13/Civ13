@@ -152,10 +152,13 @@
 
 // TRUE where the swimming skill sets the step cost: open deep water.
 /mob/living/human/proc/swim_skill_applies(turf/T)
-	return istype(T, /turf/floor/beach/water/deep) && !sea_layer_cell(T) && !T.iscovered()
+	return istype(T, /turf/floor/beach/water/deep) && !sea_layer_cell(T) && !T.iscovered() && !river_ford_at(T)
 
 // The step cost of water F for this person, footwear included.
 /mob/living/human/proc/water_step_delay(turf/floor/F)
+	// Wading a low-water ford (flood_fords.dm).
+	if (!F.iscovered() && river_ford_at(F))
+		return river_ford_step_delay() * footwear_terrain_mult(src, "wade")
 	. = F.move_delay * footwear_terrain_mult(src, "wade")
 	if (swim_skill_applies(F))
 		// Never slower than an unskilled swimmer, never faster than the floor.

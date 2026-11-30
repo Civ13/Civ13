@@ -283,6 +283,8 @@ var/global/next_river_flood_tick = 0
 			break
 		if (stage[i] > 0)
 			flooding = TRUE
+	// Low water opens fords (flood_fords.dm).
+	fords_update()
 	flood_draw_revision++
 
 // Saves the water on the map, where the durable world save picks it up.
@@ -309,6 +311,10 @@ var/global/next_river_flood_tick = 0
 	bed_mercury_ready()
 	for (var/i in 1 to count)
 		. += round(bed_mercury[i], 0.001)
+
+// A reach's flow against an ordinary year's (fords, flood_fords.dm).
+/datum/river_flood/proc/flow_ratio(i)
+	return flow[i] / (upstream[i] * RIVER_FLOOD_MEAN_FLOW)
 
 // Big rivers rise furthest: a stream draining a few hundred tiles moves about
 // half as much for the same rain.

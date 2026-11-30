@@ -448,6 +448,8 @@ var/global/list/sewer_pumps = list()
 // the hollow. Only drains on hollow tiles do anything.
 /datum/river_flood/proc/drain_hollows()
 	drain_hollow_water()
+	// Culverts carry hollow water away under the ground (flood_works.dm).
+	culverts_minute()
 	// Pumps burn the minute they just ran.
 	for (var/obj/structure/sewer_pump/P in sewer_pumps)
 		if (P.z == z_level)
