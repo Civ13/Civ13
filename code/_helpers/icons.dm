@@ -519,10 +519,13 @@ The _flatIcons list is a cache for generated icon files.
 /// Creates a single icon from a given /atom or /image.  Only the first argument is required.
 proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT, always_use_defdir = FALSE, no_anim = TRUE)
 	// We start with a blank canvas, otherwise some icon procs crash silently
-	var/static/icon/flat_template = icon('icons/32x32.dmi', "nothing")
+	var/static/icon/flat_template
+	if (!flat_template)
+		var/icon/template = icon(icon('icons/32x32.dmi', "nothing"))
+		template.Insert(icon('icons/effects/effects.dmi', "nothing"), "", SOUTH, 1, 0)
+		template.Scale(32, 32) // Force into memory as single state
+		flat_template = template
 	var/icon/flat = icon(flat_template)
-	flat.Insert(icon('icons/effects/effects.dmi', "nothing"), "", SOUTH, 1, 0)
-	flat.Scale(32, 32) // Force into memory as single state
 	if (!A || (!istype(A, /image) && !istype(A, /atom)) || A:alpha <= 0)
 		return flat
 	var/noIcon = FALSE

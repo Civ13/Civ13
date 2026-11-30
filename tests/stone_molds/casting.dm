@@ -176,7 +176,38 @@ var/list/stone_casting_ci_sprites = list()
 	stone_casting_ci_expect(AJ.capacity == 3 && AJ.current_material == "copper" && !AJ.contents_materials.len, "the spare copper melts on the next firing")
 	stone_casting_ci_expect(G.capacity + gold_mold.capacity == 6, "all gold preserved after rejected casting")
 
+/proc/stone_casting_ci_flat_canvas()
+	var/icon/expected = icon(icon('icons/32x32.dmi', "nothing"))
+	expected.Insert(icon('icons/effects/effects.dmi', "nothing"), "", SOUTH, 1, 0)
+	expected.Scale(32, 32)
+	var/icon/painted = getFlatIcon(null)
+	var/image/invisible_input = new
+	invisible_input.alpha = 0
+	var/icon/untouched = getFlatIcon(invisible_input)
+	stone_casting_ci_expect(painted.Width() == expected.Width() && painted.Height() == expected.Height() && json_encode(icon_states(painted)) == json_encode(icon_states(expected)), "flat canvas preserves dimensions and states")
+	var/pixels_match = TRUE
+	for (var/x in 1 to 32)
+		for (var/y in 1 to 32)
+			if (painted.GetPixel(x, y) != expected.GetPixel(x, y))
+				pixels_match = FALSE
+	stone_casting_ci_expect(pixels_match, "flat canvas preserves every blank pixel")
+
+	painted.DrawBox("#ff00ff", 2, 2, 2, 2)
+	var/icon/later = getFlatIcon(null)
+	var/blank_pixel = expected.GetPixel(2, 2)
+	stone_casting_ci_expect(painted.GetPixel(2, 2) != blank_pixel, "painting the returned canvas changes the negative control")
+	stone_casting_ci_expect(untouched.GetPixel(2, 2) == blank_pixel && later.GetPixel(2, 2) == blank_pixel, "painting one canvas leaves prior and later results blank")
+
+	var/image/parent = new
+	var/image/child = new(painted, icon_state = "")
+	child.pixel_x = 4
+	child.pixel_y = 5
+	parent.overlays += child
+	var/icon/layered = getFlatIcon(parent)
+	stone_casting_ci_expect(layered.GetPixel(6, 7) == "#ff00ff" && layered.GetPixel(2, 2) == blank_pixel, "recursive overlay paints the marker only at its offset")
+
 /proc/run_stone_casting_checks()
+	stone_casting_ci_flat_canvas()
 	stone_casting_ci_body()
 	text2file(json_encode(list("cases" = stone_casting_ci_cases, "sprites" = stone_casting_ci_sprites, "limits" = "Headless getFlatIcon/MapColors output; no connected client, scene lighting, fuel cycle or save/load")), "stone-casting-checks.json")
 	var/report = "Focused actual ore/pour/anvil path and engine sprite checks.\n"
