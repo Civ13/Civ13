@@ -123,7 +123,7 @@ Steps 9 to 13 appear on the maps where you settle and live off the land. Each on
 
 On worlds where research is written into books, one more step covers placing a book on a research bench and studying a chapter.
 
-Use **Got it** or **Skip** in chat to move on. Your progress is saved, so the tutorial picks up where you left off in a later round. To see the current step, stop the tutorial, start it again or **Reset tutorial progress**, open the **Game Menu** with Esc and choose **Tutorial** (also the **Tutorial** verb in the OOC tab). The **Settings** page of character setup shows your tutorial status with a **Reset progress** link.
+Use **Got it** or **Skip** in chat to move on. Your progress is saved, so the tutorial picks up where you left off in a later round or another land, and finishing or skipping it in one land holds everywhere. To see the current step, stop the tutorial, start it again or **Reset tutorial progress**, open the **Game Menu** with Esc and choose **Tutorial** (also the **Tutorial** verb in the OOC tab). The **Settings** page of character setup shows your tutorial status with a **Reset progress** link.
 
 ### Tips when you need them
 
