@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '53f88f59f18900f78cbee7e6de43444a8b7363c8'
+WIKI_REVIEWED_REVISION = '7b77406b8ed554feecada37a8bc889956b2570ae'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -132,7 +132,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Farming.md': ('e76e024854ecf363b3e10adde764c901c1350de457d62f37a1513e61395aec32', 'farming farm plant crops soil water frost mulch cloche'),
-    'guides/Guide_to_Fishing.md': ('bf8032bff6af977f89793883b0c4565f2f87f4497d18dee75ea5efe816898375', 'fishing fish rod bait'),
+    'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('c3da246c624de4d3632ac793369db503834425785307a3e24a3266a1eaf75c9c', 'leadership squad leader officer commander artillery coordinates'),
     'guides/Guide_to_Medical.md': ('a0be5897c96dc08ee3f27f472db4ef441be0c337c22747b859bf88e9a4d8269c', 'medical heal injury wound surgery'),
