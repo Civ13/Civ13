@@ -471,6 +471,14 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("school_krav_maga", "Krav Maga", "Military", 325, 6, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 7))
 	register_research_node(new /datum/research_node("school_bjj", "Brazilian Jiu-Jitsu", "Military", 360, 7, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 8))
 	register_research_node(new /datum/research_node("school_mma", "Mixed Martial Arts", "Military", 395, 8, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 9))
+	// Weapon schools (martial_weapons.dm).
+	register_research_node(new /datum/research_node("school_spear", "Spear and Staff", "Military", 80, 0, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 0))
+	register_research_node(new /datum/research_node("school_shield_sword", "Shield and Short Sword", "Military", 115, 0, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 1))
+	register_research_node(new /datum/research_node("school_longsword", "Longsword", "Military", 150, 1, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 2))
+	register_research_node(new /datum/research_node("school_archery", "Archery", "Military", 150, 1, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 2))
+	register_research_node(new /datum/research_node("school_fencing", "Fencing", "Military", 185, 2, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 3))
+	register_research_node(new /datum/research_node("school_bayonet", "Bayonet Drill", "Military", 220, 3, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 4))
+	register_research_node(new /datum/research_node("school_knife", "Knife Fighting", "Military", 290, 5, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 6))
 	// --- Military: Order & Defense ---
 	// Law & Order era 1: organized justice (jails, cuffs, batons). The truly
 	// primitive pieces (noose, rope cuffs) live in stone_arms era0 instead.
@@ -855,6 +863,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/gun/projectile/shotgun/coachgun" = "rifling",
 		// ritual_worship
 		"/obj/item/statue_figurine" = "ritual_worship",
+		"/obj/item/canvas/mosaic" = "stone_masonry",
+		"/obj/item/canvas/mosaic/medium" = "stone_masonry",
+		"/obj/item/canvas/mosaic/large" = "stone_masonry",
+		"/obj/item/canvas/mosaic/grand" = "stone_masonry",
 		"/obj/structure/altar/bamboo" = "ritual_worship",
 		"/obj/structure/altar/stone/material/obsidian" = "ritual_worship",
 		"/obj/structure/researchdesk/chad" = "ritual_worship",

@@ -134,4 +134,6 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	if (hitsound)
 		playsound(loc, hitsound, 50, TRUE, -1)
 	var/power = force
+	// A weapon school's practice and damage (martial_weapons.dm).
+	power *= martial_weapon_hit(user, src, target)
 	return target.hit_with_weapon(src, user, power, hit_zone)

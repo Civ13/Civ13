@@ -1481,6 +1481,9 @@ SUITES = {
     'statue_design': {'files': ('tests/statue_design/test_statue_design.py',),
         'paths': ('tests/statue_design/', 'code/modules/1713/statue_design.dm', 'icons/obj/statue_poses.dmi'),
         'shared_paths': ('code/game/objects/structures/religious.dm',)},
+    'mosaics': {'files': ('tests/mosaics/test_mosaics.py',),
+        'paths': ('tests/mosaics/', 'code/modules/1713/mosaics.dm', 'icons/obj/mosaics.dmi'),
+        'shared_paths': ('code/game/mob/living/carbon/human/home_comfort.dm',)},
     'town_start': {'files': ('tests/town_start/test_town_start.py',),
         'paths': ('tests/town_start/', 'code/modules/provinces/province_town_start.dm'), 'shared_paths': ()},
     'immigration_fires': {'files': ('tests/immigration_fires/test_immigration_fires.py',),
@@ -3165,6 +3168,11 @@ SUITES = {
             'code/game/mob/groups/factions.dm', 'code/game/mob/living/carbon/give.dm',
             'code/game/mob/groups/faction_creation.dm', 'code/game/mob/groups/colony_charter.dm',
             'code/game/mob/groups/faction_start.dm', 'code/modules/research_tree/research_faction.dm', 'civ13.dme')},
+    # Admin > Houses: staff view and moves of player houses (native probe tests/house_staff/probe.dm).
+    'house_staff': {'files': ('tests/house_staff/test_source.py',),
+        'paths': ('tests/house_staff/', 'code/modules/admin/house_staff.dm', 'code/modules/admin/house_staff_view.dm'),
+        'shared_paths': ('code/game/mob/groups/faction_houses.dm', 'code/game/mob/groups/faction_roster.dm',
+            'code/modules/admin/admin_verbs.dm', 'civ13.dme')},
     # Faction recruitment authority and the shared enrollment transition (#4237).
     'faction_membership': {'files': ('tests/faction_membership/test_source.py',),
         'paths': ('tests/faction_membership/', 'code/game/mob/groups/faction_membership.dm',
