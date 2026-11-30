@@ -129,11 +129,18 @@ var/list/probe_departed = list()
 	probe_polls = list()
 	probe_wakes = list()
 
-// A voyage under way to region id, as voyage_menu() leaves one.
+// A course under way whose land is ready in region id, as the chart station
+// leaves one once the directory has opened it.
 /proc/probe_voyage(obj/structure/hull_tiller/tiller, id, list/crew)
-	tiller.voyage = list("id" = "gaia-[id]-[rand(1000, 9999)]", "kind" = "lane", "x" = id, "y" = 0, "owner" = "crew:probe", "label" = id, "by" = "probe",
+	var/voyage_id = "gaia-[id]-[rand(1000, 9999)]"
+	tiller.voyage = list("id" = voyage_id, "kind" = "course", "x" = 1, "y" = 2, "owner" = "crew:probe", "label" = id, "by" = "probe",
 		"tile" = 600, "tiles" = 1, "ends" = world.time - 10, "minute" = world.time + 600, "said" = null, "rations" = 0, "stores" = 0,
 		"events" = list(), "asked" = world.time + 300, "crew" = crew)
+	if (!islist(world_chart))
+		world_chart = list()
+	if (!islist(world_chart["courses"]))
+		world_chart["courses"] = list()
+	world_chart["courses"][voyage_id] = list("state" = "READY", "region" = id)
 	return tiller.voyage
 
 // Runs a crossing in the background, keeping what it answered.
@@ -180,7 +187,7 @@ var/list/probe_departed = list()
 	naval_check(tiller.crossing_hold && tiller.crossing_hold["state"] == "asking" && tiller.crossing_hold["region"] == "far1", "her course is held while the doorman is asked")
 	naval_check(findtext(tiller.cross("far2"), "on a voyage"), "the other crew member's crossing elsewhere is refused while she is on a voyage")
 	naval_check(findtext(tiller.crossing_menu_refusal(B, "far2"), "on a voyage"), "and so is a stale Leave these waters prompt")
-	naval_check(!tiller.set_out(B, "lane", "far2", 0, "crew:probe", 1, "Far Two"), "and a stale voyage prompt for another land")
+	naval_check(!tiller.set_out(B, "course", 1, 2, "crew:probe", 1, "Far Two"), "and a stale voyage prompt for another land")
 	naval_check(findtext(tiller.voyage_turn_back(B), "cannot turn back now"), "Turn back is refused while word is sent ahead")
 	sleep(10)
 	naval_check(tiller.crossing_hold && tiller.crossing_hold["state"] == "committed" && tiller.crossing_hold["busy"], "the doorman took the wake: she is bound for Far One")
@@ -254,7 +261,7 @@ var/list/probe_departed = list()
 	probe_awake["far1"] = TRUE
 	shard_group.peers["far1"]["state"] = "UP"
 	var/departed_before = length(probe_departed)
-	naval_check(tiller.voyage_lane_landfall(mine) && QDELETED(tiller), "Far One answers late: on her next look she crosses")
+	naval_check(tiller.voyage_landfall(mine) && QDELETED(tiller), "Far One answers late: on her next look she crosses")
 	naval_check(probe_wakes_to("far1") == 1 && probe_wakes_to("far2") == 0 && length(probe_departed) == departed_before + 1, "with no second wake")
 
 	// ---- A same-land retry while bound sends no second word ----

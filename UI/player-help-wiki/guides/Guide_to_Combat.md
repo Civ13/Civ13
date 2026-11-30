@@ -56,14 +56,14 @@ The stance only chooses where you strike. It adds no accuracy and no damage, so 
 
 ### Automatic reactions
 
-A well-trained fighter's stance can also react on its own. This needs weapon skill well above average for the weapon in your hand, or, bare-handed, dexterity well above average or a Student rank in a martial school.
+A well-trained fighter's stance can also react on its own. This needs weapon skill well above average for the weapon in your hand, or, bare-handed, dexterity well above average or a Student rank in an unarmed martial school. A Student of a weapon school also unlocks it with that school's weapon.
 
 - **Measured** strikes the arm swinging at you, and that swing is spoiled.
 - **Guarded** strikes back after you parry a blow, and after you are hit.
 - **Aggressive** strikes back after you are hit.
 - **Disarming** and **Low line** strike the arm reaching to grab you, and the grab fails.
 
-A martial school's training reacts the same way when your hands are empty, you aren't on Help intent and you haven't clicked for two seconds. A Wing Chun student turns a punch to the chest aside, a boxer slips a punch to the head, a grappler sprawls out of a grab, and a hard-hand fighter blocks a punch and counters. Higher ranks react more often.
+A martial school's training reacts the same way when your hands are empty, you aren't on Help intent and you haven't clicked for two seconds. A Wing Chun student turns a punch to the chest aside, a boxer slips a punch to the head, a grappler sprawls out of a grab, and a hard-hand fighter blocks a punch and counters. Higher ranks react more often. A student of a weapon school does the same with the school's weapon in hand, parrying melee attacks with it.
 
 A reaction only happens while you are standing, awake and free of any grab, and only against someone in front of you. It never answers someone else's reaction. Each one costs stamina and needs a few seconds before it can happen again.
 

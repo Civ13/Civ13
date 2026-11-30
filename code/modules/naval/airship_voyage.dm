@@ -6,6 +6,14 @@
 #define AIRSHIP_VOYAGE_OFFSET 59
 #define AIRSHIP_VOYAGE_MAX_CREW 20
 
+// How near the edge ahead she must be to set out, and how many may go
+// (airship_edge_approach.dm reads these).
+/proc/airship_voyage_edge_tiles()
+	return AIRSHIP_VOYAGE_EDGE
+
+/proc/airship_voyage_max_crew()
+	return AIRSHIP_VOYAGE_MAX_CREW
+
 /obj/structure/airship_helm/proc/airship_voyage_hull_id()
 	if (!voyage_hull_id)
 		voyage_hull_id = md5("[shard_group.region]|[world.realtime]|[rand(1, 1000000000)]|[REF(src)]")
@@ -61,34 +69,19 @@
 	if (why)
 		to_chat(pilot, SPAN_WARNING(why))
 		return
-	var/id
-	var/arrival_side
-	var/along
-	var/heading
-	if (air_edge_travel_on())
-		var/list/route = airship_voyage_route()
-		if (!islist(route))
-			to_chat(pilot, SPAN_WARNING("She cannot set out: [route]."))
-			return
-		id = route[1]
-		arrival_side = text2dir_side(route[2])
-		along = route[3]
-		var/datum/craft_body/built/air/B = body()
-		heading = B.dir
-	else
-		var/list/options = air_crossing_destinations()
-		if (!options.len)
-			to_chat(pilot, SPAN_WARNING("No other land can receive a voyage right now."))
-			return
-		var/choice = WWinput(pilot, "Which land should the airship fly to?", name, "Stay", options + list("Stay"))
-		if (QDELETED(src) || !choice || !islist(options[choice]))
-			return
-		var/list/route = options[choice]
-		id = route[1]
-		var/list/bearings = continent_sides_toward(id, shard_group.region)
-		if (!bearings.len)
-			return
-		arrival_side = bearings[1]
+	// Her heading over the map edge picks the land (aircraft_edge.dm).
+	if (!air_edge_travel_on())
+		to_chat(pilot, SPAN_WARNING("No other land can receive a voyage right now."))
+		return
+	var/list/route = airship_voyage_route()
+	if (!islist(route))
+		to_chat(pilot, SPAN_WARNING("She cannot set out: [route]."))
+		return
+	var/id = route[1]
+	var/arrival_side = text2dir_side(route[2])
+	var/along = route[3]
+	var/datum/craft_body/built/air/B = body()
+	var/heading = B.dir
 	if (QDELETED(src) || voyage_pending)
 		return
 	var/list/peer = shard_group.peers[id]
@@ -97,10 +90,10 @@
 		return
 	// Ordering the voyage or choosing a destination already gives consent.
 	why = airship_voyage_refusal(pilot)
-	if (!why && air_edge_travel_on())
-		var/datum/craft_body/built/air/B = body()
+	if (!why)
+		var/datum/craft_body/built/air/now = body()
 		var/list/current = airship_voyage_route()
-		if (!islist(current) || current[1] != id || text2dir_side(current[2]) != arrival_side || current[3] != along || B.dir != heading)
+		if (!islist(current) || !now || current[1] != id || text2dir_side(current[2]) != arrival_side || current[3] != along || now.dir != heading)
 			why = "The course changed. Give the helm order again."
 	if (why)
 		to_chat(pilot, SPAN_WARNING(why))

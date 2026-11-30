@@ -23,7 +23,9 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
     'civilization': 'regex hit on a comparison, not an assignment',
+    'last_send': 'declared var/tmp on the circuit Network Port (network_port.dm); circuits are never saved',
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
+    'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
     'next_steam_whistle': 'declared var/tmp on locomotives (train_stations.dm), so never saved',
     'next_sprint_collision': 'declared var/tmp on humans (sprint.dm), so never saved',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',

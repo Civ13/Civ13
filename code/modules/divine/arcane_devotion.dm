@@ -35,15 +35,16 @@ var/global/list/arcane_customs = null
 /mob/living/human
 	var/tmp/arcane_devoting = FALSE
 
-/proc/arcane_customs_load()
-	if (islist(arcane_customs))
+/proc/arcane_customs_load(fresh = FALSE)
+	var/path = account_shared_whole_file("divine_customs.json", ARCANE_CUSTOMS_FILE)
+	if (islist(arcane_customs) && !account_whole_file_stale(path, fresh))
 		return arcane_customs
 	arcane_customs = list()
-	if (!fexists(ARCANE_CUSTOMS_FILE))
+	if (!fexists(path))
 		return arcane_customs
 	var/list/raw = null
 	try
-		raw = json_decode(file2text(ARCANE_CUSTOMS_FILE))
+		raw = json_decode(file2text(path))
 	catch
 		raw = null
 	if (!islist(raw))
@@ -61,10 +62,8 @@ var/global/list/arcane_customs = null
 	return arcane_customs
 
 /proc/arcane_customs_save()
-	var/list/L = arcane_customs_load()
-	if (fexists(ARCANE_CUSTOMS_FILE))
-		fdel(ARCANE_CUSTOMS_FILE)
-	return text2file(json_encode(L), ARCANE_CUSTOMS_FILE)
+	var/list/L = islist(arcane_customs) ? arcane_customs : arcane_customs_load()
+	return account_whole_file_save(account_shared_whole_file("divine_customs.json", ARCANE_CUSTOMS_FILE), json_encode(L))
 
 /proc/arcane_customs_of(god)
 	var/list/L = arcane_customs_load()
@@ -196,7 +195,7 @@ var/global/list/arcane_customs = null
 			to_chat(src, SPAN_WARNING("A god can ask for at most [ARCANE_CUSTOMS_MAX] customs."))
 	if (!check_rights(R_ADMIN) || divine_claim_of(src) != claim)
 		return
-	var/list/L = arcane_customs_load()
+	var/list/L = arcane_customs_load(TRUE)
 	if (current.len)
 		L[claim] = current
 	else

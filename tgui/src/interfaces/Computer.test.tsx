@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from '../testing';
 import { Computer, PAYLOAD_LIMIT } from './Computer';
 import type { ComputerData } from '../data';
@@ -54,7 +54,7 @@ describe('Computer, command-line shell', () => {
     expect(container.querySelectorAll('button,input,textarea')).toHaveLength(0);
   });
   it('falls back to the command-line shell for a shell it does not know, and copes with an empty snapshot', () => {
-    render(<Computer {...ui({ ...base, shell: 'desktop' })} />);
+    render(<Computer {...ui({ ...base, shell: 'hologram' })} />);
     expect(screen.getByRole('button', { name: 'RUN FILES' })).toBeTruthy();
     cleanup();
     expect(() => render(<Computer {...ui({ powered: 1 })} />)).not.toThrow();
@@ -379,5 +379,401 @@ describe('Computer, network programs', () => {
     for (const name of ['READ Flour', 'WRITE', 'HOME']) expect(button(name).disabled).toBe(true);
     fireEvent.click(screen.getAllByRole('button', { name: 'DELETE' })[0]);
     expect(props.act).not.toHaveBeenCalled();
+  });
+});
+
+const desktop: ComputerData = { ...base, name: 'desktop computer', shell: 'desktop', os_name: 'Unga OS 94', os_version: '2013 edition',
+  programs: [...base.programs!, { id: 'registry', name: 'Registry', desc: 'Look up permits.', available: 1, reason: '' }] };
+const deskLan = (active: string, extra: ComputerData = {}): ComputerData => ({ ...desktop, active, lan: { hostname: 'QUAY-OFFICE', address: 3, fault: '' }, ...extra });
+const cliLan = (active: string, extra: ComputerData = {}): ComputerData => ({ ...base, active, lan: { hostname: 'HARBOUR-1', address: 2, fault: '' }, ...extra });
+describe('Computer, desktop shell', () => {
+  it('shows launcher tiles in sentence case, says why one is unavailable and opens a program', () => {
+    const props = ui(desktop); const { container } = render(<Computer {...props} />);
+    expect(container.querySelector('.computer-desktop')).toBeTruthy();
+    expect(screen.queryByLabelText('Type a command')).toBeNull();
+    expect(container.textContent).toContain('Unga OS 94');
+    const ledger = screen.getByRole('button', { name: /^Ledger/ }) as HTMLButtonElement;
+    expect(ledger.disabled).toBe(true);
+    expect(ledger.textContent).toContain('Not available: Needs a tier 2 processor.');
+    fireEvent.click(screen.getByRole('button', { name: /^Files/ }));
+    expect(props.act).toHaveBeenCalledWith('open_program', { value: 'files' });
+    expect(screen.getByRole('button', { name: /Desktop$/ }).getAttribute('aria-current')).toBe('true');
+    press('Power off');
+    expect(props.act).toHaveBeenLastCalledWith('power', { value: 1 });
+  });
+  it('frames one program, names it in the taskbar and closes it from the window or the Desktop button', () => {
+    const props = ui(files({})); props.data = { ...props.data, shell: 'desktop' };
+    const { container } = render(<Computer {...props} />);
+    expect(screen.getByRole('region', { name: 'Files window' })).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'Taskbar' })).getByRole('button', { name: /Files$/ }).getAttribute('aria-current')).toBe('true');
+    // The same screen as the command line, in sentence case and without its HOME command.
+    expect(container.textContent).toContain('Printer ready - 12 sheets of paper');
+    expect(screen.queryByRole('button', { name: /^home$/i })).toBeNull();
+    press('Copy to disk');
+    expect(props.act).toHaveBeenLastCalledWith('copy_to_disk', { value: 1 });
+    press('Close Files');
+    expect(props.act).toHaveBeenLastCalledWith('home', { value: 1 });
+    press('Desktop');
+    expect(props.act).toHaveBeenCalledTimes(3);
+  });
+  it('keeps a file draft behind the Hardware window and sends it only on Save', () => {
+    const props = ui({ ...files({ open: { index: 1, name: 'NOTES', body: 'old' } }), shell: 'desktop', case_open: 1 });
+    render(<Computer {...props} />);
+    fireEvent.change(screen.getByLabelText('File text'), { target: { value: 'new text' } });
+    press('Hardware');
+    expect(screen.getByRole('region', { name: 'Hardware window' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Installed parts' })).toBeTruthy();
+    press('Remove');
+    expect(props.act).toHaveBeenLastCalledWith('remove_module', { value: 3 });
+    press('Close Hardware');
+    expect((screen.getByLabelText('File text') as HTMLTextAreaElement).value).toBe('new text');
+    press('Save');
+    expect(props.act).toHaveBeenLastCalledWith('save_file', { value: 1, name: 'NOTES', body: 'new text' });
+  });
+  it('refuses an oversized save with a message in the status line', () => {
+    const props = ui({ ...files({ open: { index: 1, name: 'NOTES', body: '' } }), shell: 'desktop' });
+    render(<Computer {...props} />);
+    fireEvent.change(screen.getByLabelText('File text'), { target: { value: 'x'.repeat(PAYLOAD_LIMIT + 1) } });
+    press('Save');
+    expect(props.act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('too long to send');
+  });
+  it('shows the server status, the laptop battery in words, and nothing to press without power', () => {
+    const laptop: ComputerData = { ...desktop, status: 'Running FILES.', hardware: [...base.hardware!, { index: 4, slot: 'power', slot_label: 'Battery', name: 'laptop battery', detail: '15% charge' }] };
+    const { container } = render(<Computer {...ui(laptop)} />);
+    expect(screen.getByRole('status').textContent).toBe('Running FILES.');
+    expect(container.querySelector('.computer-battery')!.textContent).toBe('Battery 15% - low');
+    cleanup();
+    render(<Computer {...ui(desktop)} />);
+    expect(document.querySelector('.computer-battery')).toBeNull();
+    cleanup();
+    const off = render(<Computer {...ui({ ...desktop, powered: 0 })} />);
+    expect(screen.getByRole('status').textContent).toBe('No power.');
+    expect(off.container.querySelectorAll('button,input,textarea')).toHaveLength(0);
+  });
+  it('shows a network fault and disables server commands when read-only', () => {
+    render(<Computer {...ui({ ...desktop, active: 'registry', lan: { hostname: 'QUAY-OFFICE', address: 0, fault: 'It is not standing on data cable.' } })} />);
+    expect(screen.getByRole('region', { name: 'Registry window' }).textContent).toContain('Off the network. It is not standing on data cable.');
+    cleanup();
+    render(<Computer {...ui(desktop, false)} />);
+    expect((screen.getByRole('button', { name: /^Files/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Power off' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Hardware' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('Computer, 2013 network programs', () => {
+  const hosts = [{ hostname: 'QUAY-OFFICE', services: [], local: 1 as const, self: 1 as const }, { hostname: 'TOWNHALL', services: ['bulletin board', 'registry'], local: 0 as const, self: 0 as const }];
+  it('lists every machine in reach and says which are through a router, in both shells', () => {
+    const props = ui(deskLan('dir', { dir: { hosts } })); const { container } = render(<Computer {...props} />);
+    expect(container.textContent).toContain('2 machines in reach, 1 through a router.');
+    const rows = screen.getAllByRole('row');
+    expect(rows[1].textContent).toBe('QUAY-OFFICE (this machine)This network-');
+    expect(rows[2].textContent).toBe('TOWNHALLThrough a routerbulletin board, registry');
+    cleanup();
+    const cli = ui(cliLan('dir', { dir: { hosts } })); const second = render(<Computer {...cli} />);
+    expect(second.container.textContent).toContain('2 MACHINES IN REACH, 1 THROUGH A ROUTER.');
+    expect(screen.getAllByRole('row')[2].textContent).toContain('THROUGH A ROUTER');
+    press('HOME');
+    expect(cli.act).toHaveBeenCalledWith('home', { value: 1 });
+  });
+  const web = (extra: NonNullable<ComputerData['web']> = {}): ComputerData => deskLan('web', { web: { sites: ['MILL', 'TOWNHALL'], site: '', pages: null, page: '', body: null, prefix: 'WWW-', ...extra } });
+  it('lists the web sites, opens one by hostname and says how sites are written when there is none', () => {
+    const props = ui(web()); render(<Computer {...props} />);
+    press('OPEN TOWNHALL');
+    expect(props.act).toHaveBeenCalledWith('web_open', { value: 'TOWNHALL' });
+    cleanup();
+    const { container } = render(<Computer {...ui(web({ sites: [] }))} />);
+    expect(container.textContent).toContain('No web sites on the network.');
+    expect(container.textContent).toContain('files named WWW-NAME. WWW-INDEX opens first.');
+    cleanup();
+    const empty = render(<Computer {...ui(web({ site: 'MILL', pages: [] }))} />);
+    expect(empty.container.textContent).toContain('This site has no pages yet.');
+    expect(empty.container.textContent).toContain('files named WWW-NAME');
+  });
+  it('draws a page as text with headings, bullets and links, and never as HTML', () => {
+    const body = '# Mill <b>prices</b>\nFlour today, see [[PRICES]] or [[TOWNHALL/FEES]] and [[MILL/HOURS]].\n* first <img src=x onerror=alert(1)>\n* second\n\nplain [[ not a link ]] [[]]';
+    const props = ui(web({ site: 'MILL', pages: ['INDEX', 'PRICES', 'HOURS'], page: 'INDEX', body }));
+    const { container } = render(<Computer {...props} />);
+    const page = screen.getByRole('article', { name: 'Page INDEX' });
+    expect(page.querySelector('h3')!.textContent).toBe('Mill <b>prices</b>');
+    expect(page.querySelectorAll('b,img,script,a')).toHaveLength(0);
+    expect([...page.querySelectorAll('li')].map(li => li.textContent)).toEqual(['first <img src=x onerror=alert(1)>', 'second']);
+    expect(container.textContent).toContain('MILL/INDEX');
+    press('OPEN PAGE PRICES');
+    expect(props.act).toHaveBeenLastCalledWith('web_page', { value: 1, page: 'PRICES' });
+    // A link to this site by its own hostname opens the page; one to another site can only open that site.
+    press('OPEN PAGE HOURS');
+    expect(props.act).toHaveBeenLastCalledWith('web_page', { value: 1, page: 'HOURS' });
+    press('OPEN SITE TOWNHALL');
+    expect(props.act).toHaveBeenLastCalledWith('web_open', { value: 'TOWNHALL' });
+    expect(screen.getByRole('button', { name: /INDEX$/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(screen.getByRole('group', { name: 'Pages on MILL' }).querySelectorAll('button')[1]);
+    expect(props.act).toHaveBeenLastCalledWith('web_page', { value: 1, page: 'PRICES' });
+    press('Close page');
+    expect(props.act).toHaveBeenLastCalledWith('web_back', { value: 1 });
+  });
+  const ads = [{ index: 3, title: 'Twelve sacks of flour', price: '4 silver', seller: 'MILL', body: 'East bank.', mine: 0 as const }, { index: 5, title: 'Rope', price: '2 silver', seller: 'QUAY-OFFICE', body: '', mine: 1 as const }];
+  const market = (extra: NonNullable<ComputerData['market']> = {}): ComputerData => deskLan('market', { market: { servers: ['MILL', 'DOCK'], server: 'MILL', ads, moderator: 0, max_ads: 40, max_title: 40, max_body: 600, ...extra } });
+  it('lists the market, lets only the seller or the market machine remove a listing, and switches market', () => {
+    const props = ui(market()); const { container } = render(<Computer {...props} />);
+    expect(container.textContent).toContain('Market on MILL - 2 of 40 listings');
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(1);
+    press('Remove');
+    expect(props.act).not.toHaveBeenCalled();
+    expect(screen.getByRole('group', { name: 'Remove Rope?' })).toBeTruthy();
+    press('Confirm remove');
+    expect(props.act).toHaveBeenCalledWith('market_delete', { value: 5 });
+    press('DOCK');
+    expect(props.act).toHaveBeenLastCalledWith('market_join', { value: 'DOCK' });
+    cleanup();
+    render(<Computer {...ui(market({ moderator: 1 }))} />);
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
+    cleanup();
+    const none = render(<Computer {...ui(market({ servers: [], server: '', ads: [] }))} />);
+    expect(none.container.textContent).toContain('No market on the network.');
+    cleanup();
+    render(<Computer {...ui(market({ max_ads: 2 }))} />);
+    expect((screen.getByRole('button', { name: 'New listing' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+  it('keeps a listing draft in the window and clears it only when the server says it is listed', () => {
+    const props = ui(market()); const view = render(<Computer {...props} />);
+    press('New listing');
+    press('List it');
+    expect(props.act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('A listing needs an item and a price.');
+    fireEvent.change(screen.getByLabelText('Item'), { target: { value: ' Salt cod ' } });
+    fireEvent.change(screen.getByLabelText('Price'), { target: { value: '9 silver' } });
+    fireEvent.change(screen.getByLabelText('Listing text'), { target: { value: 'x'.repeat(PAYLOAD_LIMIT + 1) } });
+    press('List it');
+    expect(props.act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('too long to send');
+    fireEvent.change(screen.getByLabelText('Listing text'), { target: { value: 'One barrel.' } });
+    press('List it');
+    expect(props.act).toHaveBeenCalledWith('market_post', { value: 1, title: 'Salt cod', price: '9 silver', body: 'One barrel.' });
+    view.rerender(<Computer {...props} data={{ ...market(), status: 'The market is full.' }} />);
+    expect((screen.getByLabelText('Item') as HTMLInputElement).value).toBe(' Salt cod ');
+    press('List it');
+    view.rerender(<Computer {...props} data={{ ...market(), status: 'Listed.' }} />);
+    expect(screen.queryByLabelText('Item')).toBeNull();
+    expect(screen.getByRole('table', { name: 'Listings' })).toBeTruthy();
+  });
+  const entries = [{ index: 7, book: 'PERMITS', id: 'P-014', holder: 'Mira Vale', notes: 'Fishing.' }];
+  const reg = (extra: NonNullable<ComputerData['registry']> = {}, cli = false): ComputerData => (cli ? cliLan : deskLan)('registry', { registry: {
+    servers: ['TOWNHALL'], server: 'TOWNHALL', books: ['DEEDS', 'PERMITS'], book: 'PERMITS', query: '', entries, clerk: 0, max_field: 40, max_notes: 600, ...extra } });
+  it('reads a registry on the command line: opens a book, searches, and offers no writing away from the registry', () => {
+    const props = ui(reg({}, true)); const { container } = render(<Computer {...props} />);
+    expect(container.textContent).toContain("REGISTRY ON TOWNHALL. Entries are written only at the registry's own console.");
+    expect(screen.queryByLabelText('Type a command')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'NEW ENTRY' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'STRIKE' })).toBeNull();
+    expect(screen.getByRole('button', { name: /PERMITS$/ }).textContent).toBe('> PERMITS');
+    press('DEEDS');
+    expect(props.act).toHaveBeenLastCalledWith('registry_book', { value: 1, book: 'DEEDS' });
+    const box = screen.getByLabelText('Search by number, name or holder');
+    expect((screen.getByRole('button', { name: 'SEARCH' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(box, { target: { value: ' vale ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(props.act).toHaveBeenLastCalledWith('registry_search', { value: 1, query: 'vale' });
+    cleanup();
+    const found = ui(reg({ book: '', query: 'vale' }, true)); const second = render(<Computer {...found} />);
+    expect(second.container.textContent).toContain('SEARCH: vale - 1 found in every book');
+    expect(screen.getByRole('columnheader', { name: 'BOOK' })).toBeTruthy();
+    press('CLEAR SEARCH');
+    expect(found.act).toHaveBeenLastCalledWith('registry_search', { value: 1, query: '' });
+    cleanup();
+    const none = render(<Computer {...ui(reg({ servers: [], server: '', books: [], entries: [] }, true))} />);
+    expect(none.container.textContent).toContain('NO REGISTRY ON THE NETWORK.');
+    expect(none.container.textContent).toContain('run NETWORK on a machine with a storage drive and start the registry.');
+  });
+  it('lets the registry machine write, amend and strike entries, keeping the draft until the server saves it', () => {
+    const props = ui(reg({ clerk: 1 })); const view = render(<Computer {...props} />);
+    press('Strike');
+    expect(props.act).not.toHaveBeenCalled();
+    press('Confirm strike');
+    expect(props.act).toHaveBeenCalledWith('registry_delete', { value: 7 });
+    press('AMEND P-014');
+    expect((screen.getByLabelText('Book') as HTMLInputElement).value).toBe('PERMITS');
+    fireEvent.change(screen.getByLabelText('Holder'), { target: { value: 'Mira Vale-Dunn' } });
+    press('Save entry');
+    expect(props.act).toHaveBeenLastCalledWith('registry_save', { value: 7, book: 'PERMITS', id: 'P-014', holder: 'Mira Vale-Dunn', notes: 'Fishing.' });
+    view.rerender(<Computer {...props} data={{ ...reg({ clerk: 1 }), status: 'That entry is gone.' }} />);
+    expect((screen.getByLabelText('Holder') as HTMLInputElement).value).toBe('Mira Vale-Dunn');
+    press('Save entry');
+    view.rerender(<Computer {...props} data={{ ...reg({ clerk: 1 }), status: 'Entry saved in PERMITS.' }} />);
+    expect(screen.queryByLabelText('Holder')).toBeNull();
+    press('New entry');
+    expect((screen.getByLabelText('Book') as HTMLInputElement).value).toBe('PERMITS');
+    press('Save entry');
+    expect(screen.getByRole('status').textContent).toBe('An entry needs a book and a number or name.');
+    fireEvent.change(screen.getByLabelText('Book'), { target: { value: 'plates' } });
+    fireEvent.change(screen.getByLabelText('Number or name'), { target: { value: 'QY-77' } });
+    press('Save entry');
+    expect(props.act).toHaveBeenLastCalledWith('registry_save', { value: 0, book: 'PLATES', id: 'QY-77', holder: '', notes: '' });
+  });
+});
+
+const hubs: NonNullable<ComputerData['smarthome']> = {
+  hubs: [{ id: 'hub-1', name: 'hearth', owner: 'Mira Vale', access: 'resident' }, { id: 'hub-2', name: 'boathouse', owner: '', access: 'guest' }], hub: 'hub-1', access: 'resident', max_command: 200,
+  devices: [{ label: 'porch lamp', kind: 'light', state: 'off' }, { label: 'kettle', kind: 'plug', state: 'on, no power' }, { label: 'front door', kind: 'lock', state: 'locked' }],
+  help: 'Say "hearth" then: status, devices, time.',
+};
+const home = (shell: string, extra: NonNullable<ComputerData['smarthome']> = {}, more: ComputerData = {}): ComputerData =>
+  ({ ...base, shell, active: 'smarthome', lan: { hostname: 'PHONE5550142', address: 7, fault: '' }, smarthome: { ...hubs, ...extra }, ...more });
+describe('Computer, Smart Home program', () => {
+  it('lists the hubs and the chosen hub\'s devices, and switches hub by its id', () => {
+    const props = ui(home('desktop')); const { container } = render(<Computer {...props} />);
+    expect(container.textContent).toContain('Hub: hearth - owned by Mira Vale. You are a resident.');
+    const devices = screen.getByRole('table', { name: 'Devices on hearth' });
+    expect(within(devices).getAllByRole('row')).toHaveLength(4);
+    expect(devices.textContent).toContain('On, no power');
+    expect(screen.getByRole('button', { name: /hearth$/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Smart hubs' })).getByRole('button', { name: 'boathouse' }));
+    expect(props.act).toHaveBeenLastCalledWith('home_hub', { value: 'hub-2' });
+    expect(container.textContent).toContain('Say "hearth" then: status, devices, time.');
+  });
+  it('sends quick commands and a toggle for each device, worded by what the press will do', () => {
+    const props = ui(home('cli')); render(<Computer {...props} />);
+    // The command box is the one place to type.
+    expect(screen.queryByLabelText('Type a command')).toBeNull();
+    press('LIGHTS OFF');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'lights off' });
+    press('LOCK UP');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'lock up' });
+    press('SWITCH ON porch lamp');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'toggle porch lamp' });
+    press('SWITCH OFF kettle');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'toggle kettle' });
+    press('UNLOCK front door');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'toggle front door' });
+  });
+  it('sends a typed command once on Enter or Send, and shows the hub\'s reply from the status line', () => {
+    const props = ui(home('desktop', {}, { status: 'Hearth: 2 devices off.' })); render(<Computer {...props} />);
+    expect(screen.getByRole('status').textContent).toBe('Hearth: 2 devices off.');
+    const box = screen.getByLabelText('Command for hearth') as HTMLInputElement;
+    expect(box.maxLength).toBe(200);
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(props.act).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: '  timer 5 minutes ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(props.act).toHaveBeenCalledWith('home_command', { value: 1, text: 'timer 5 minutes' });
+    expect(box.value).toBe('');
+    fireEvent.change(box, { target: { value: 'status' } });
+    press('Send');
+    expect(props.act).toHaveBeenCalledTimes(2);
+  });
+  it('gives a guest the status command only, with no devices, and says so', () => {
+    const props = ui(home('desktop', { access: 'guest', devices: [] })); const { container } = render(<Computer {...props} />);
+    expect(container.textContent).toContain('You are a guest.');
+    expect(container.textContent).toContain('Only residents and the owner see and switch the devices.');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lights on' })).toBeNull();
+    press('Status');
+    expect(props.act).toHaveBeenLastCalledWith('home_command', { value: 1, text: 'status' });
+  });
+  it('says when no hub answers, when the hub has no devices, and shows a network fault instead', () => {
+    const none = render(<Computer {...ui(home('cli', { hubs: [], hub: '', devices: [], help: '' }))} />);
+    expect(none.container.textContent).toContain('NO SMART HUB ON THE NETWORK.');
+    expect(screen.queryByLabelText(/^Command for/)).toBeNull();
+    cleanup();
+    const empty = render(<Computer {...ui(home('cli', { devices: [], access: 'owner' }))} />);
+    expect(empty.container.textContent).toContain('NO DEVICES PAIRED WITH THIS HUB.');
+    expect(empty.container.textContent).toContain('You are its owner.');
+    cleanup();
+    const off = render(<Computer {...ui({ ...base, active: 'smarthome', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No wireless access point is in range.' } })} />);
+    expect(off.container.textContent).toContain('OFF THE NETWORK. No wireless access point is in range.');
+  });
+  it('disables every command when the window is read-only', () => {
+    render(<Computer {...ui(home('desktop'), false)} />);
+    for (const name of ['Status', 'Lights on', 'SWITCH ON porch lamp', 'boathouse', 'Send']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled, name).toBe(true);
+    expect((screen.getByLabelText('Command for hearth') as HTMLInputElement).disabled).toBe(true);
+  });
+});
+
+const phone: ComputerData = { ...base, shell: 'mobile', os_name: 'Unga Mobile', os_version: '2026 edition' };
+describe('Computer, phone shell', () => {
+  it('shows a home screen of app icons, opens one and says why another cannot run without calling the server', () => {
+    const props = ui(phone); const { container } = render(<Computer {...props} />);
+    expect(container.querySelector('.computer-mobile')).toBeTruthy();
+    expect(screen.queryByLabelText('Type a command')).toBeNull();
+    expect(container.querySelector('.computer-phone-bar')!.textContent).toBe('Unga Mobile');
+    const apps = within(screen.getByRole('region', { name: 'Apps' }));
+    expect(apps.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /Home$/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(apps.getByRole('button', { name: /^Ledger/ }));
+    expect(props.act).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('Ledger is not available: Needs a tier 2 processor.');
+    fireEvent.click(apps.getByRole('button', { name: 'Files' }));
+    expect(props.act).toHaveBeenLastCalledWith('open_program', { value: 'files' });
+    press('Power off');
+    expect(props.act).toHaveBeenLastCalledWith('power', { value: 1 });
+  });
+  it('opens an app full screen with a Back button that sends home, and leaves out the program\'s own Home command', () => {
+    const props = ui({ ...files({}), shell: 'mobile' }); const { container } = render(<Computer {...props} />);
+    expect(screen.getByRole('region', { name: 'Files app' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Apps' })).toBeNull();
+    expect(container.textContent).toContain('Printer ready - 12 sheets of paper');
+    press('Copy to disk');
+    expect(props.act).toHaveBeenLastCalledWith('copy_to_disk', { value: 1 });
+    press('Back from Files');
+    expect(props.act).toHaveBeenLastCalledWith('home', { value: 1 });
+    press('Home');
+    expect(props.act).toHaveBeenCalledTimes(3);
+  });
+  it('names each folded table cell by its column so a card reads without the column heads', () => {
+    render(<Computer {...ui({ ...files({}), shell: 'mobile' })} />);
+    const row = within(screen.getByRole('table', { name: 'Files on the drive' })).getAllByRole('row')[1];
+    expect(Array.from(row.querySelectorAll('td')).map(cell => cell.getAttribute('data-label'))).toEqual(['Size', 'Commands']);
+  });
+  it('shows the signal in words while a network app is open, and the fault when there is none', () => {
+    const { container } = render(<Computer {...ui({ ...phone, ...home('mobile') })} />);
+    expect(container.querySelector('.computer-signal')!.textContent).toBe('Connected');
+    expect(screen.getByRole('region', { name: 'Smart home app' })).toBeTruthy();
+    cleanup();
+    const off = render(<Computer {...ui({ ...phone, active: 'mail', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No signal: no cell tower or access point is in range.' } })} />);
+    expect(off.container.querySelector('.computer-signal')!.textContent).toBe('No signal');
+    expect(screen.getByRole('region', { name: 'Mail app' }).textContent).toContain('Off the network. No signal: no cell tower or access point is in range.');
+    cleanup();
+    render(<Computer {...ui(phone)} />);
+    expect(document.querySelector('.computer-signal')).toBeNull();
+  });
+  it('shows the phone\'s charge in the status bar, says when it is low, and shows none when it is not sent', () => {
+    const { container } = render(<Computer {...ui({ ...phone, battery: 82, lan: { hostname: 'PHONE5550142', address: 7, fault: '' } })} />);
+    expect(container.querySelector('.computer-phone-bar')!.textContent).toBe('Unga MobileConnected82%');
+    expect(screen.getByLabelText('Battery 82%')).toBeTruthy();
+    cleanup();
+    render(<Computer {...ui({ ...phone, battery: 15 })} />);
+    expect(screen.getByLabelText('Battery 15% - low').textContent).toBe('15% low');
+    cleanup();
+    render(<Computer {...ui({ ...phone, battery: 0 })} />);
+    expect(screen.getByLabelText('Battery 0% - low')).toBeTruthy();
+    cleanup();
+    render(<Computer {...ui(phone)} />);
+    expect(document.querySelector('.computer-battery')).toBeNull();
+  });
+  it('keeps a draft behind the Parts view, and offers nothing to press without power', () => {
+    const props = ui({ ...files({ open: { index: 1, name: 'NOTES', body: 'old' } }), shell: 'mobile' });
+    render(<Computer {...props} />);
+    fireEvent.change(screen.getByLabelText('File text'), { target: { value: 'new text' } });
+    press('Parts');
+    expect(screen.getByRole('region', { name: 'Parts app' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Installed parts' })).toBeTruthy();
+    press('Back from Parts');
+    expect(props.act).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('File text') as HTMLTextAreaElement).value).toBe('new text');
+    cleanup();
+    const off = render(<Computer {...ui({ ...phone, powered: 0 })} />);
+    expect(screen.getByRole('status').textContent).toBe('No power.');
+    expect(off.container.querySelectorAll('button,input,textarea')).toHaveLength(0);
+  });
+  it('disables the apps, Back and Power off when read-only, but not a look at the parts', () => {
+    render(<Computer {...ui(phone, false)} />);
+    expect((screen.getByRole('button', { name: 'Files' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Power off' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Parts' }) as HTMLButtonElement).disabled).toBe(false);
+    cleanup();
+    render(<Computer {...ui({ ...files({}), shell: 'mobile' }, false)} />);
+    expect((screen.getByRole('button', { name: 'Back from Files' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -514,6 +514,14 @@ RECIPE: /material/electronics/,line printer,/obj/item/computer_module/printer,4,
 RECIPE: /material/electronics/,network interface card,/obj/item/computer_module/network_card,2,80,0,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,network switch,/obj/structure/data_switch,4,120,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,video terminal,/obj/structure/modular_computer/terminal,4,120,1,1,none,160,0,0,8,null
+RECIPE: /material/electronics/,modem,/obj/structure/data_modem,3,100,1,1,none,160,0,0,8,null
+RECIPE: /material/electronics/,desktop computer,/obj/structure/modular_computer/desktop,6,150,1,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,laptop,/obj/structure/modular_computer/laptop,6,150,1,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,laptop battery,/obj/item/computer_module/battery,2,80,0,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,network router,/obj/structure/data_router,5,120,1,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,wireless access point,/obj/structure/data_access_point,4,120,1,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,wireless network card,/obj/item/computer_module/network_card/wireless,2,80,0,1,none,205,0,0,8,null
+RECIPE: /material/glass/,fibre data cable coil,/obj/item/stack/data_lan_cable/fibre,1,40,0,1,electrical,205,0,0,8,null
 RECIPE: /material/electronics/,microprocessor,/obj/item/computer_module/processor/microprocessor,4,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,hard drive,/obj/item/computer_module/storage/hard_drive,3,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,multicore processor,/obj/item/computer_module/processor/multicore,5,80,0,1,none,235,0,0,8,null
@@ -1603,6 +1611,7 @@ RECIPE: /material/iron/,lighthouse beacon,/obj/structure/lighthouse_beacon,4,150
 RECIPE: /material/bronze/,reflector lighthouse lamp,/obj/structure/lighthouse_beacon/reflector,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,lantern room glazing,/obj/structure/lighthouse_lantern,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/glass/,casement window,/obj/structure/simple_door/key_door/anyone/casement,4,60,1,1,construction,0,0,0,8,null
+RECIPE: /material/glass/,glass cartoon,/obj/item/canvas/stained_glass,3,60,0,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/stone/,pound lock,/obj/structure/canal_lock,12,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,dock gate,/obj/structure/canal_lock/dock_gate,24,300,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,keel blocks,/obj/structure/keel_blocks,6,60,1,1,construction,0,0,0,8,null
@@ -1722,6 +1731,11 @@ RECIPE: /material/stone/,stone anvil,/obj/structure/anvil/stone,25,150,1,1,produ
 
 RECIPE: /material/stone/,stone bust,/obj/item/weapon/material/bust,3,10,0,0,none,20,0,0,8,stone
 RECIPE: /material/stone/,stone bust of hippocrates,/obj/item/weapon/material/hippocratic,3,10,0,0,none,20,0,0,8,stone
+RECIPE: /material/stone/,stone figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,stone
+RECIPE: /material/stone/,tray of tesserae,/obj/item/canvas/mosaic,2,60,0,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,tray of tesserae (2x2),/obj/item/canvas/mosaic/medium,4,90,0,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,tray of tesserae (3x3),/obj/item/canvas/mosaic/large,8,120,0,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/stone/,crate of tesserae (5x5),/obj/item/canvas/mosaic/grand,16,180,0,1,religious & decoration,0,0,0,8,null
 
 RECIPE: /material/stone/,sling projectile (x5),/obj/item/ammo_casing/stone,1,25,0,1,projectiles,0,0,0,8,null
 RECIPE: /material/stone/,stone arrowhead (x4),/obj/item/stack/arrowhead/stone,1,10,0,1,projectiles,0,14,0,8,null
@@ -1834,6 +1848,7 @@ RECIPE: /material/marble/,grindstone,/obj/structure/repair/grindstone,18,180,1,1
 
 RECIPE: /material/marble/,marble bust,/obj/item/weapon/material/bust,3,10,0,0,none,20,0,0,8,marble
 RECIPE: /material/marble/,marble bust of hippocrates,/obj/item/weapon/material/hippocratic,3,10,0,0,none,20,0,0,8,marble
+RECIPE: /material/marble/,marble figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,marble
 
 //*************| MARBLE WALL & DOORWAY CONSTRUCTIONS |***************
 
@@ -1974,6 +1989,10 @@ RECIPE: /material/stone/,stone cart,/obj/structure/closet/crate/cart/stone,50,19
 RECIPE: /material/copper/,lightning rod,/obj/structure/lightning_rod,8,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/copper/,copper cart,/obj/structure/closet/crate/cart/copper,30,190,1,1,logistics,80,0,0,3,null
 RECIPE: /material/copper/,copper chain necklace,/obj/item/clothing/accessory/necklace/copper,1,60,0,1,none,0,0,0,8,null
+RECIPE: /material/copper/,copper ring,/obj/item/clothing/accessory/jewellery,1,40,0,1,religious & decoration,0,0,0,8,copper
+RECIPE: /material/copper/,copper brooch,/obj/item/clothing/accessory/jewellery/brooch,1,50,0,1,religious & decoration,0,0,0,8,copper
+RECIPE: /material/copper/,copper pendant,/obj/item/clothing/accessory/jewellery/pendant,1,50,0,1,religious & decoration,0,0,0,8,copper
+RECIPE: /material/copper/,copper circlet,/obj/item/clothing/head/circlet,2,70,0,1,religious & decoration,0,0,0,8,copper
 //RENAISSANCE AGE COPPER CART//
 
 //NAPOLEONIC AGE BRONZE CART//
@@ -2071,6 +2090,10 @@ RECIPE: /material/gold/,large gold double doors,/obj/structure/simple_door/key_d
 
 RECIPE: /material/gold/,gold crown,/obj/item/clothing/head/helmet/gold_crown,3,135,0,1,none,25,0,0,8,null
 RECIPE: /material/gold/,gold chain necklace,/obj/item/clothing/accessory/necklace/gold,1,60,0,1,none,0,0,0,8,null
+RECIPE: /material/gold/,gold ring,/obj/item/clothing/accessory/jewellery,1,40,0,1,religious & decoration,0,0,0,8,gold
+RECIPE: /material/gold/,gold brooch,/obj/item/clothing/accessory/jewellery/brooch,1,50,0,1,religious & decoration,0,0,0,8,gold
+RECIPE: /material/gold/,gold pendant,/obj/item/clothing/accessory/jewellery/pendant,1,50,0,1,religious & decoration,0,0,0,8,gold
+RECIPE: /material/gold/,gold circlet,/obj/item/clothing/head/circlet,2,70,0,1,religious & decoration,0,0,0,8,gold
 RECIPE: /material/gold/,gold arm bangles,/obj/item/clothing/accessory/armband/armbangle/gold,2,95,0,1,none,0,0,0,8,null
 RECIPE: /material/gold/,gold watch,/obj/item/clothing/gloves/watch/goldwatch,6,200,0,1,none,110,60,0,8,null
 RECIPE: /material/gold/,gold medal,/obj/item/clothing/accessory/medal/gold,2,150,0,1,none,60,60,0,8,null
@@ -2078,6 +2101,7 @@ RECIPE: /material/gold/,gold medal,/obj/item/clothing/accessory/medal/gold,2,150
 //*****************| GOLD DECORATION |***************************
 
 RECIPE: /material/gold/,gold statue,/obj/structure/religious/statue,10,250,1,1,none,10,0,0,8,gold
+RECIPE: /material/gold/,gold figurine,/obj/item/statue_figurine,2,60,0,0,none,0,0,0,8,gold
 RECIPE: /material/gold/,gold sarcophagus,/obj/structure/closet/coffin/sarcophagus/gold,15,350,1,1,none,0,0,0,1,gold
 
 //*****************| GOLD WEAPONS & TOOLS |***************************
@@ -2089,6 +2113,10 @@ RECIPE: /material/gold/,gold sceptre,/obj/item/weapon/goldsceptre,3,105,0,1,none
 //************************************************************
 
 RECIPE: /material/silver/,silver chain necklace,/obj/item/clothing/accessory/necklace/silver,1,60,0,1,none,0,0,0,8,null
+RECIPE: /material/silver/,silver ring,/obj/item/clothing/accessory/jewellery,1,40,0,1,religious & decoration,0,0,0,8,silver
+RECIPE: /material/silver/,silver brooch,/obj/item/clothing/accessory/jewellery/brooch,1,50,0,1,religious & decoration,0,0,0,8,silver
+RECIPE: /material/silver/,silver pendant,/obj/item/clothing/accessory/jewellery/pendant,1,50,0,1,religious & decoration,0,0,0,8,silver
+RECIPE: /material/silver/,silver circlet,/obj/item/clothing/head/circlet,2,70,0,1,religious & decoration,0,0,0,8,silver
 
 RECIPE: /material/silver/,large silver double doors,/obj/structure/simple_door/key_door/anyone/doubledoor/silver,5,100,1,1,none,18,0,0,8,null
 
@@ -2105,6 +2133,7 @@ RECIPE: /material/silver/,silver medal,/obj/item/clothing/accessory/medal/silver
 //*****************| SILVER DECORATION |***************************
 
 RECIPE: /material/silver/,silver statue,/obj/structure/religious/statue,10,250,1,1,none,10,0,0,8,silver
+RECIPE: /material/silver/,silver figurine,/obj/item/statue_figurine,2,60,0,0,none,0,0,0,8,silver
 RECIPE: /material/silver/,silver cable coil (10m),/obj/item/stack/cable_coil/silver,1,35,0,1,electrical,105,0,0,8,null
 
 //*********************************************************
@@ -2279,6 +2308,10 @@ RECIPE: /material/wood/soft/,shoring kit,/obj/item/weapon/shoring_kit,6,120,0,1,
 RECIPE: /material/cloth/,diving dress,/obj/item/clothing/suit/pressure_suit/diving,12,200,0,1,clothing,126,0,0,8,null
 RECIPE: /material/brass/,fusible link,/obj/item/fusible_link,1,40,0,1,construction,62,0,0,8,null
 RECIPE: /material/brass/,peep-hole,/obj/item/door_feature/peephole,1,40,0,1,construction,0,0,0,8,null
+RECIPE: /material/brass/,brass ring,/obj/item/clothing/accessory/jewellery,1,40,0,1,religious & decoration,0,0,0,8,brass
+RECIPE: /material/brass/,brass brooch,/obj/item/clothing/accessory/jewellery/brooch,1,50,0,1,religious & decoration,0,0,0,8,brass
+RECIPE: /material/brass/,brass pendant,/obj/item/clothing/accessory/jewellery/pendant,1,50,0,1,religious & decoration,0,0,0,8,brass
+RECIPE: /material/brass/,brass circlet,/obj/item/clothing/head/circlet,2,70,0,1,religious & decoration,0,0,0,8,brass
 RECIPE: /material/brass/,mail slot,/obj/item/door_feature/mail_slot,1,40,0,1,construction,0,0,0,8,null
 RECIPE: /material/brass/,diving helmet,/obj/item/clothing/head/pressure_helmet/diving,8,200,0,1,none,126,0,0,8,null
 RECIPE: /material/steel/,diving air bottle,/obj/item/pressure_tank/diving,5,120,0,1,none,126,0,0,8,null
@@ -2458,6 +2491,11 @@ RECIPE: /material/bronze/,bronze medal,/obj/item/clothing/accessory/medal/bronze
 //*********************| BRONZE DECORATION & MONUMENTS |*************************
 
 RECIPE: /material/bronze/,bronze statue,/obj/structure/religious/statue,10,250,1,1,religious & decoration,10,0,0,8,bronze
+RECIPE: /material/bronze/,bronze figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,bronze
+RECIPE: /material/bronze/,bronze ring,/obj/item/clothing/accessory/jewellery,1,40,0,1,religious & decoration,0,0,0,8,bronze
+RECIPE: /material/bronze/,bronze brooch,/obj/item/clothing/accessory/jewellery/brooch,1,50,0,1,religious & decoration,0,0,0,8,bronze
+RECIPE: /material/bronze/,bronze pendant,/obj/item/clothing/accessory/jewellery/pendant,1,50,0,1,religious & decoration,0,0,0,8,bronze
+RECIPE: /material/bronze/,bronze circlet,/obj/item/clothing/head/circlet,2,70,0,1,religious & decoration,0,0,0,8,bronze
 RECIPE: /material/bronze/,bronze sarcophagus,/obj/structure/closet/coffin/sarcophagus,25,350,1,1,religious & decoration,0,0,0,1,bronze
 RECIPE: /material/bronze/,monumental bronze statue of karl marx,/obj/structure/religious/monument/karl_marx,30,300,1,1,religious & decoration,125,0,0,8,null
 RECIPE: /material/bronze/,bronze bust of karl marx,/obj/item/weapon/material/marx,3,80,0,0,religious & decoration,125,0,0,8,bronze
@@ -2617,7 +2655,6 @@ RECIPE: /material/wood/,roof support,/obj/structure/roof_support,2,30,1,1,constr
 RECIPE: /material/wood/,wooden bollard,/obj/structure/bollard,2,40,1,1,fortifications,0,0,0,8,null
 RECIPE: /material/wood/,wooden corbel,/obj/structure/building_brace/corbel/wood,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,mine support,/obj/structure/mine_support,2,30,1,1,construction,0,0,0,8,null
-RECIPE: /material/wood/,trail marker,/obj/structure/region_gate/trail_marker,10,100,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,nordic roof support,/obj/structure/roof_support/nordic,2,30,1,1,construction,47,0,0,8,null
 
 RECIPE: /material/wood/soft/,wood roof builder,/obj/item/weapon/roofbuilder,1,20,0,1,construction,0,0,0,8,null
@@ -2840,6 +2877,7 @@ RECIPE: /material/wood/,decorative wood mask,/obj/structure/religious/tribalmask
 RECIPE: /material/wood/,impaled skull,/obj/structure/religious/impaledskull,2,50,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,tiki statue,/obj/structure/religious/tiki_statue,10,150,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,small tiki statue,/obj/structure/religious/tiki_statue/small,8,150,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/,wood figurine,/obj/item/statue_figurine,1,60,0,0,religious & decoration,0,0,0,8,wood
 RECIPE: /material/wood/,wood totem pole,/obj/structure/religious/totem_pole,10,250,1,1,religious & decoration,0,0,0,2,null
 RECIPE: /material/wood/soft/,cross,/obj/structure/religious/woodcross2,4,80,1,1,religious & decoration,47,0,0,8,null
 RECIPE: /material/wood/soft/,small cross,/obj/structure/religious/woodcross1,2,50,1,1,religious & decoration,47,0,0,8,null
@@ -2894,6 +2932,7 @@ RECIPE: /material/wood/soft/,research kit,/obj/item/weapon/researchkit,10,190,0,
 RECIPE: /material/wood/soft/,scientific literature,/obj/item/weapon/book/research,4,110,0,1,paper & printing,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,language book,/obj/item/weapon/book/language_book,10,160,0,1,paper & printing,0,0,0,8,null
+RECIPE: /material/wood/soft/,songbook,/obj/item/weapon/storage/songbook,2,60,0,1,paper & printing,0,0,0,8,null
 RECIPE: /material/wood/soft/,holy book,/obj/item/weapon/book/holybook,15,240,1,1,paper & printing,0,0,0,8,null
 
 RECIPE: /material/wood/soft/,visa (empty),/obj/item/weapon/visa,1,40,0,1,paper & printing,19,0,0,8,null
@@ -2975,6 +3014,7 @@ RECIPE: /material/wood/,easel,/obj/structure/easel,4,80,1,1,paintings,0,0,0,8,nu
 RECIPE: /material/wood/,miniature panel,/obj/item/canvas/miniature,1,30,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/,table picture panel,/obj/item/canvas/table,1,40,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/,wall canvas,/obj/item/canvas,2,60,0,1,paintings,0,0,0,8,null
+RECIPE: /material/wood/,flower bed,/obj/structure/flower_bed,3,60,1,1,plant pots & decoration,0,0,0,8,null
 RECIPE: /material/wood/,gallery canvas,/obj/item/canvas/gallery,4,120,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/,wide gallery canvas,/obj/item/canvas/gallery/wide,3,100,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/soft/,stormy sea,/obj/structure/sign/painting1,3,40,1,1,paintings,65,0,0,8,null
@@ -3383,6 +3423,7 @@ RECIPE: /material/sandstone/,red sandstone block archway,/obj/covers/sandstone_w
 
 RECIPE: /material/sandstone/,egyptian archway,/obj/covers/sandstone_wall/egyptian/archway,6,125,1,1,construction,0,0,0,1,null
 RECIPE: /material/sandstone/,sandstone statue,/obj/structure/religious/statue,15,250,1,1,religious & decoration,10,0,0,8,sandstone
+RECIPE: /material/sandstone/,sandstone figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,sandstone
 
 RECIPE: /material/sandstone/,sandstone floor,/obj/covers/sandstone,1,25,1,1,floors,0,0,0,8,null
 RECIPE: /material/sandstone/,sandstone brick floor,/obj/covers/sandstone/brick,1,25,1,1,floors,0,0,0,8,null

@@ -911,7 +911,7 @@ var/global/datum/shard_group/shard_group = new
 		return
 	var/html = shard_group.panel_html()
 	if(holder)
-		html += shard_group.panel_admin_html() + region_trail_pending_html()
+		html += shard_group.panel_admin_html()
 	// A bare fragment is shown as plain text by the 516 client: browse it as a whole page.
 	var/datum/browser/popup = new(mob, "shard_regions", shard_group.name, 560, 440)
 	popup.add_head_content("<style>table.regions{border-collapse:collapse;width:100%}table.regions th,table.regions td{padding:3px 6px;text-align:left;border-bottom:1px solid #444}tr.here td{font-weight:bold}tr.down td,tr.stopped td{opacity:0.6}p.note{color:#c96}</style>")

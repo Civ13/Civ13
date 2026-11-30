@@ -9,11 +9,11 @@
 // to everyone on the network, needs a Discord-verified account.
 
 /proc/computer_lan_programs()
-	return list("net", "mail", "chat", "board", "factory")
+	return list("net", "mail", "chat", "board", "factory", "dir", "web", "market", "registry", "smarthome")
 
 /proc/computer_lan_actions()
 	return list("net_rename", "net_service", "mail_send", "mail_open", "mail_delete", "mail_close", "chat_join", "chat_send",
-		"board_join", "board_thread", "board_post", "board_back", "board_delete", "factory_refresh")
+		"board_join", "board_thread", "board_post", "board_back", "board_delete", "factory_refresh") + computer_site_actions()
 
 /proc/computer_lan_action_fields(action)
 	switch (action)
@@ -29,7 +29,12 @@
 			return list("title")
 		if ("board_post")
 			return list("title", "body")
-	return null
+	return computer_site_action_fields(action)
+
+// Services in the order the Network program offers them.
+/proc/computer_all_services()
+	return list(COMPUTER_SERVICE_MAIL, COMPUTER_SERVICE_CHAT, COMPUTER_SERVICE_BOARD, COMPUTER_SERVICE_TERMINALS,
+		COMPUTER_SERVICE_REGISTRY, COMPUTER_SERVICE_WEB, COMPUTER_SERVICE_MARKET)
 
 /proc/computer_service_name(service)
 	switch (service)
@@ -41,25 +46,38 @@
 			return "bulletin board"
 		if (COMPUTER_SERVICE_TERMINALS)
 			return "terminal host"
+		if (COMPUTER_SERVICE_REGISTRY)
+			return "registry"
+		if (COMPUTER_SERVICE_WEB)
+			return "web site"
+		if (COMPUTER_SERVICE_MARKET)
+			return "market"
 	return service
 
 // Publishing to the whole network needs a verified account.
 /proc/computer_service_needs_verified(service)
-	return service == COMPUTER_SERVICE_CHAT || service == COMPUTER_SERVICE_BOARD
+	return service in list(COMPUTER_SERVICE_CHAT, COMPUTER_SERVICE_BOARD, COMPUTER_SERVICE_WEB, COMPUTER_SERVICE_MARKET)
 
 /obj/structure/modular_computer/proc/hostname()
 	var/obj/item/computer_module/network_card/N = network_card()
 	return N ? N.hostname : ""
 
 /obj/structure/modular_computer/proc/lan()
-	if (!network_card() || !anchored || !isturf(loc))
+	var/obj/item/computer_module/network_card/card = network_card()
+	if (card && card.wireless)
+		var/obj/structure/radio = wireless_link()
+		return radio ? computer_lan_network_at(radio.loc) : null
+	if (!card || !anchored || !isturf(loc))
 		return null
 	return computer_lan_network(locate(/obj/structure/data_lan_cable) in loc)
 
 // Why this machine is off the network, or "".
 /obj/structure/modular_computer/proc/lan_fault()
-	if (!network_card())
+	var/obj/item/computer_module/network_card/card = network_card()
+	if (!card)
 		return "It has no network card."
+	if (card.wireless)
+		return wireless_fault()
 	if (!isturf(loc) || !(locate(/obj/structure/data_lan_cable) in loc))
 		return "It is not standing on data cable."
 	var/datum/data_network/N = lan()
@@ -75,13 +93,40 @@
 	if (lan_fault() != "")
 		return
 	var/datum/data_network/N = lan()
-	for (var/obj/structure/modular_computer/M in N.hosts)
+	for (var/obj/structure/modular_computer/M in N.members())
 		if (!QDELETED(M) && M.loc && M.operational())
 			. += M
 
+// Working machines this one reaches: its own network, then any network a
+// router joins to it whose filters let both hostnames through.
+/obj/structure/modular_computer/proc/reachable_peers()
+	. = lan_peers()
+	if (!length(.))
+		return
+	var/datum/data_network/start = lan()
+	if (!start.has_bridges())
+		return
+	var/me = hostname()
+	var/list/reach = computer_lan_reach(start, me)
+	for (var/datum/data_network/N in reach)
+		if (N == start)
+			continue
+		var/list/path = reach[N]
+		for (var/obj/structure/modular_computer/M in N.members())
+			if (QDELETED(M) || !M.loc || !M.operational())
+				continue
+			var/name = M.hostname()
+			var/ok = TRUE
+			for (var/obj/structure/data_router/R in path)
+				if (!R.passes(name))
+					ok = FALSE
+					break
+			if (ok)
+				. += M
+
 /obj/structure/modular_computer/proc/lan_address()
 	var/datum/data_network/N = lan()
-	return N ? N.hosts.Find(src) : 0
+	return N ? N.members().Find(src) : 0
 
 /obj/structure/modular_computer/proc/hosts_service(service)
 	return (service in hosted_services) && !istype(src, /obj/structure/modular_computer/terminal) && (service == COMPUTER_SERVICE_TERMINALS || drive())
@@ -89,14 +134,14 @@
 // Working servers of one kind on this network.
 /obj/structure/modular_computer/proc/lan_servers(service)
 	. = list()
-	for (var/obj/structure/modular_computer/M in lan_peers())
+	for (var/obj/structure/modular_computer/M in reachable_peers())
 		if (M.hosts_service(service))
 			. += M
 
 // The one working machine with this hostname, or null (none, or a clash).
 /obj/structure/modular_computer/proc/lan_find(hostname, service = null)
 	var/obj/structure/modular_computer/found = null
-	for (var/obj/structure/modular_computer/M in lan_peers())
+	for (var/obj/structure/modular_computer/M in reachable_peers())
 		if (M.hostname() == hostname)
 			if (found)
 				return null
@@ -121,7 +166,7 @@
 		. += M.hostname()
 
 /obj/structure/modular_computer/proc/refresh_lan(program, obj/structure/modular_computer/server)
-	for (var/obj/structure/modular_computer/M in lan_peers())
+	for (var/obj/structure/modular_computer/M in reachable_peers())
 		if (M.active_program == program && (!server || M.viewed_server(program) == server))
 			M.refresh_windows()
 
@@ -148,18 +193,21 @@
 			data["board"] = board_data()
 		if ("factory")
 			data["factory"] = factory_data()
+		else
+			site_ui_data(data)
 
 /obj/structure/modular_computer/proc/net_data()
 	var/datum/data_network/N = lan()
+	var/list/members = N.members()
 	var/list/hosts = list()
 	for (var/obj/structure/modular_computer/M in lan_peers())
 		var/list/services = list()
 		for (var/service in M.hosted_services)
 			if (M.hosts_service(service))
 				services += computer_service_name(service)
-		hosts += list(list("address" = N.hosts.Find(M), "hostname" = M.hostname(), "services" = services, "self" = M == src ? 1 : 0))
+		hosts += list(list("address" = members.Find(M), "hostname" = M.hostname(), "services" = services, "self" = M == src ? 1 : 0))
 	var/list/offered = list()
-	for (var/service in list(COMPUTER_SERVICE_MAIL, COMPUTER_SERVICE_CHAT, COMPUTER_SERVICE_BOARD, COMPUTER_SERVICE_TERMINALS))
+	for (var/service in computer_all_services())
 		var/reason = ""
 		if (istype(src, /obj/structure/modular_computer/terminal))
 			reason = "A terminal cannot host services."
@@ -298,10 +346,10 @@
 			return "Post removed."
 		if ("factory_refresh")
 			return ""
-	return ""
+	return site_action(action, params, H, key, index)
 
 /obj/structure/modular_computer/proc/toggle_service(service, key)
-	if (!(service in list(COMPUTER_SERVICE_MAIL, COMPUTER_SERVICE_CHAT, COMPUTER_SERVICE_BOARD, COMPUTER_SERVICE_TERMINALS)))
+	if (!(service in computer_all_services()))
 		return "No such service."
 	if (service in hosted_services)
 		hosted_services -= service
@@ -356,7 +404,7 @@
 	if (reason != "")
 		return reason
 	computer_log(key, "mailed [recipient]@[S.hostname()] from [hostname()]: [subject]")
-	for (var/obj/structure/modular_computer/M in lan_peers())
+	for (var/obj/structure/modular_computer/M in reachable_peers())
 		if (M.hostname() == recipient && M.active_program == "mail")
 			M.refresh_windows()
 	return "Mail sent to [recipient]@[S.hostname()]."

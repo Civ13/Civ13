@@ -956,6 +956,10 @@ var/global/list/human_face_icon_cache = list()
 		if (istype(tailored_head) && tailored_head.design_body)
 			// Tailored headwear (dressmaking.dm) draws its coloured design layers.
 			standing.overlays += tailored_head.worn_design_layers()
+		else if (istype(head, /obj/item/clothing/head/circlet))
+			// A circlet (jewellery.dm) shows its metal and its stone.
+			var/obj/item/clothing/head/circlet/CI = head
+			CI.worn_layers(standing)
 		else if (istype(head, /obj/item/clothing/head/custom_off_cap))
 			var/obj/item/clothing/head/custom_off_cap/CU = head
 			var/image/band = image("icon" = 'icons/mob/head.dmi', "icon_state" = "customcap_l2", layer = layer+0.01)
