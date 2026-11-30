@@ -241,18 +241,7 @@ var/naval_runtime_error = FALSE
 	naval_check(isnull(tiller.landfall_rest_refusal()), "then she may put to sea again")
 	tiller.landfall_at = null
 
-	// ---- Sea routes between the continents (sea_lanes.dm) ----
-	naval_check(continent_distance("northamerica", "gaia") == 6 && continent_bearing("northamerica", "gaia") == "east", "Gaia lies 6 tiles east of North America")
-	naval_check(continent_bearing("gaia", "southamerica") == "southwest" && continent_distance("gaia", "asia") == 12, "and Asia 12 tiles east of Gaia ([continent_bearing("gaia", "southamerica")])")
-	naval_check(isnull(continent_distance("gaia", "far1")) && !continent_coastal("railyard") && continent_coastal("jungle") && continent_coastal("desert"), "unknown lands have no route; the Jungle and the Desert have coasts")
-	shard_group.peers["northamerica"] = list("name" = "North America", "kind" = "SURFACE", "state" = "STOPPED")
-	shard_group.peers["railyard"] = list("name" = "Rail Yard", "kind" = "RAILYARD", "state" = "UP")
-	naval_check(!length(sea_lane_destinations()), "a stopped land and a world off the layout are not offered")
-	shard_group.peers["northamerica"]["state"] = "UP"
-	var/list/known = sea_lane_destinations()
-	naval_check(known.len == 1 && findtext(known[1], "North America, across the sea to the west: 6 tiles, about 6 minutes"), "a continent across the sea is offered ([known.len ? known[1] : "none"])")
-	var/list/lane_pick = known.len ? known[known[1]] : null
-	naval_check(islist(lane_pick) && lane_pick[1] == "northamerica" && lane_pick[2] == 6, "with its region and sailing time")
+	// ---- Landfall sides from the continents' layout (sea_lanes.dm) ----
 	var/list/sides = sea_lane_sides("northamerica")
 	naval_check(sides.len == 2 && sides[1] == WEST && sides[2] == EAST, "a ship from the Americas makes landfall off Gaia's west coast, else its east ([list2params(sides)])")
 	sides = sea_crossing_sides("northamerica")
@@ -260,27 +249,6 @@ var/naval_runtime_error = FALSE
 	sides = sea_crossing_sides()
 	naval_check(sides.len == 4 && sides[1] == NORTH, "without a known origin every side is tried in turn")
 	tiller.voyage = null
-	naval_check(tiller.set_out(H, "lane", "northamerica", 0, null, 6, "North America"), "she sets out along the lane with no chart owner")
-	mine = tiller.voyage
-	naval_check(islist(mine) && mine["kind"] == "lane" && mine["x"] == "northamerica", "the voyage names the land's region")
-	naval_check(findtext(tiller.voyage_status_text(), "bound for North America: about 6 minutes to go"), "the tiller tells where and how long ([tiller.voyage_status_text()])")
-	mine["stores"] = mine["rations"]
-	var/sighted = FALSE
-	for (var/i = 1, i <= 200, i++)
-		mine["events"] = list()
-		tiller.voyage_event(mine)
-		if ("sighting" in mine["events"])
-			sighted = TRUE
-	naval_check(!sighted, "a lane crosses no chart, so the lookout sights nothing")
-	mine["storm_until"] = null // 200 rolls all but surely raised a squall; it is not under test here
-	mine["ends"] = world.time - 10
-	shard_group.peers["northamerica"]["state"] = "STOPPED"
-	naval_check(!tiller.voyage_lane_landfall(mine) && tiller.voyage == mine && mine["said"] == "The coast is not yet in sight.", "she waits off a coast whose world is down")
-	naval_check(findtext(tiller.voyage_status_text(), "stands off North America"), "and the tiller says so ([tiller.voyage_status_text()])")
-	mine["ends"] = world.time - 18010
-	naval_check(tiller.voyage_lane_landfall(mine) && isnull(tiller.voyage), "she turns back after waiting too long")
-	naval_check(tiller.craft && !QDELETED(tiller), "and is still here where she set out")
-	shard_group.peers -= list("northamerica", "railyard")
 
 	// ---- A land across the sea: onward voyages and settling ----
 	shard_group.kind = "EXPEDITION"

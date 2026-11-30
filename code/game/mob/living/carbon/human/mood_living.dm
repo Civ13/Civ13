@@ -214,6 +214,8 @@
 	if (istype(S, /obj/item/weapon/reagent_containers/food/drinks/clay/designed)) // pottery_design.dm
 		var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/P = S
 		return isturf(P.loc) && P.decorated()
+	if (istype(S, /obj/item/statue_figurine)) // statue_design.dm: set down, not carried
+		return isturf(S.loc)
 	return istype(S, /obj/structure/religious) && !istype(S, /obj/structure/religious/gravestone)
 
 // Works of art in sight, counted up to LIVING_ART_PIECES.

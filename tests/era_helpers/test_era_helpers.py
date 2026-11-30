@@ -99,7 +99,7 @@ FROZEN_BRONZE = ladder((0, 2, ['cancel', 'shields', 'helmets', 'armor']), (3, 9,
 
 class EraHelperTest(unittest.TestCase):
     def test_statue_options_match_the_old_branches(self):
-        stack = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text()
+        stack = (ROOT / 'code/modules/1713/statue_design.dm').read_text()
         for variable, frozen in (('possible_clothes', FROZEN_CLOTHES), ('possible_objects', FROZEN_OBJECTS)):
             options = options_call(stack, variable)
             for age in ERAS:

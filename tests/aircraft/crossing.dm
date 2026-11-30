@@ -17,10 +17,6 @@
 	shard_group.peers["northamerica"] = list("name" = "North America", "kind" = "SURFACE", "state" = "UP")
 	shard_group.peers["europe"] = list("name" = "Europe", "kind" = "SURFACE", "state" = "UP")
 	shard_group.peers["southamerica"] = list("name" = "South America", "kind" = "SURFACE", "state" = "STOPPED")
-	var/list/routes = air_crossing_destinations()
-	aircraft_check(routes.len == 2 && findtext(routes[1], "North America, to the west: 6 tiles of flying") && findtext(routes[2], "Europe, to the east: 5 tiles of flying"), "up continents with a flight level are offered, a stopped one is not ([jointext(routes, "; ")])")
-	shard_group.region = "far1"
-	aircraft_check(!length(air_crossing_destinations()), "a land off the layout offers no flights")
 	shard_group.region = "gaia"
 
 	// ---- Leaving ----

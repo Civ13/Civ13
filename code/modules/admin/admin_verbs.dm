@@ -38,7 +38,6 @@ var/list/admin_verbs_admin = list(
 	/client/proc/disable_whitelist,
 	/client/proc/disable_campaign_whitelist,
 	/datum/admins/proc/event_transfer,	//send players to an event region and back, characters kept safe
-	/datum/admins/proc/place_region_trail,	//place an open trail to another land where you stand, ghosts too
 	/datum/admins/proc/house_staff_panel,	//see player houses; clear a rejoin cooldown or move a house
 	/datum/admins/proc/nation_staff_panel,	//see nation governments; freeze, void a motion or revolt, or set a government by hand
 	/datum/admins/proc/send_player_to_region,	//send players or their ship to another region with everything they carry, dry run first
