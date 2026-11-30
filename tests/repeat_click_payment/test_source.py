@@ -287,6 +287,7 @@ class RepeatClickPayment(unittest.TestCase):
 
     def test_bookcase_research_credits_and_rejections(self):
         source = read('code/game/objects/structures/bookcase.dm')
+        research_source = read('code/modules/1713/research.dm')
         attack = adapter.extract(source, '/obj/structure/bookcase/attackby')
         start = attack.index('\t\t\tif (user.civilization != null')
         end = attack.index('\n\t\t\tuser.adaptStat', start)
@@ -306,8 +307,9 @@ class RepeatClickPayment(unittest.TestCase):
 
         old_fields = adapter.FIELDS
         try:
-            adapter.FIELDS += ('sum_i', 'sum_m', 'sum_h', 'anti_abuse', 'credit_research')
             named_factions = 'abcdef'
+            adapter.FIELDS += ('sum_i', 'sum_m', 'sum_h', 'anti_abuse', 'credit_research',
+                               *(f'civ{letter}_research' for letter in named_factions))
             for faction in (*named_factions, 'custom'):
                 has_named_pool = faction in named_factions
                 rejections = (None, 1, 2) if has_named_pool else (None, 1)
@@ -325,7 +327,11 @@ class RepeatClickPayment(unittest.TestCase):
                             return len(calls) == reject
                         shelf.anti_abuse = anti_abuse
                         env = {'map': world_map, 'to_chat': lambda *args: messages.append(args),
+                               'isnull': lambda value: value is None,
                                **{f'civname_{letter}': letter for letter in named_factions}}
+                        pick_pool = adapter.project(research_source, '/obj/map_metadata/proc/named_civilization_research',
+                                                    'src, civilization', env.copy(), method=True)
+                        world_map.named_civilization_research = lambda civilization: pick_pool(world_map, civilization)
                         helper = adapter.project(source, '/obj/structure/bookcase/proc/credit_research',
                                                  'src, user, research', env.copy(), method=True)
                         shelf.credit_research = lambda user, research: helper(shelf, user, research)
@@ -345,6 +351,50 @@ class RepeatClickPayment(unittest.TestCase):
                         self.assertFalse(messages)
         finally:
             adapter.FIELDS = old_fields
+
+    def test_individual_research_book_credits_custom_and_named_pools(self):
+        source = read('code/modules/1713/research.dm')
+        attack = adapter.extract(source, '/obj/item/weapon/book/research/attackby')
+        start = attack.index('\t\t\tif (user.civilization != null && user.civilization != "none")',
+                             attack.index('if (do_after(user,'))
+        end = attack.index('\n\t\t\tto_chat(user, "You finish studying', start)
+        body = '\n'.join(line[2:] if line.startswith('\t\t') else line
+                         for line in attack[start:end].splitlines())
+        fixture = '/fixture/credit()\n' + body
+        names = {f'civname_{letter}': letter for letter in 'abcdef'}
+        pool_fields = tuple(f'civ{letter}_research' for letter in 'abcdef')
+        world_map = SimpleNamespace(availablefactions=SimpleNamespace(len=3))
+        env = {'map': world_map, 'alive_civilians': SimpleNamespace(len=18),
+               'isnull': lambda value: value is None, 'to_chat': lambda *_: None}
+        old_fields = adapter.FIELDS
+        try:
+            adapter.FIELDS += pool_fields
+            pick_pool = adapter.project(source, '/obj/map_metadata/proc/named_civilization_research',
+                                        'src, civilization', names, method=True)
+        finally:
+            adapter.FIELDS = old_fields
+        world_map.named_civilization_research = lambda civilization: pick_pool(world_map, civilization)
+        credit = adapter.project(fixture, '/fixture/credit', 'user, k_class, k_level', env)
+
+        names['civname_f'] = 'a'  # Duplicate names retain the first named pool.
+        names['civname_e'] = 'renamed'
+        cases = [('a', 'civa_research', kind, slot) for kind, slot in (
+            ('anatomy', 3), ('medicine', 3), ('fencing', 2), ('archery', 2), ('gunpowder', 2),
+            ('philosophy', 1), ('industry', 1), ('unknown', None),
+        )]
+        cases += [('renamed', 'cive_research', 'industry', 1), ('custom', None, 'industry', 1)]
+        for faction, named_field, kind, slot in cases:
+            with self.subTest(faction=faction, kind=kind):
+                world_map.availablefactions.len = 3 if named_field else 0
+                world_map.custom_civs = {faction: dict.fromkeys((1, 2, 3), 10)}
+                for field in pool_fields:
+                    setattr(world_map, field, dict.fromkeys((1, 2, 3), 100))
+                credit(SimpleNamespace(civilization=faction), kind, 36)
+                self.assertEqual(world_map.custom_civs[faction],
+                                 {i: 10 + (4 if i == slot else 0) for i in (1, 2, 3)})
+                for field in pool_fields:
+                    self.assertEqual(getattr(world_map, field),
+                                     {i: 100 + (6 if field == named_field and i == slot else 0) for i in (1, 2, 3)})
 
     def test_roulette_brick_wall_and_trench(self):
         roulette = proc('code/game/objects/structures/roulette_table.dm', '/obj/structure/roulette/attackby')

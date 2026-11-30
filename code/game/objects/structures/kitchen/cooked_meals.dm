@@ -182,3 +182,5 @@
 		if (!rotten)
 			H.credit_prepared_meal(M.meal_quality, paid_credit)
 			H.diet_credit_dish(M.meal_quality, paid_credit, diet_flavours)
+	else
+		dish_bite_credit(H, max(0, before - reagents.get_reagent_amount("nutriment") - reagents.get_reagent_amount("protein")), diet_flavours) // cooked_dishes.dm

@@ -1,6 +1,23 @@
 //////////////////////////////////////////////////////////////////
 //  Research books  //////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////
+
+// Return the original pool so research from a book or bookcase is credited in place.
+/obj/map_metadata/proc/named_civilization_research(civilization)
+	if (civilization == civname_a)
+		return civa_research
+	if (civilization == civname_b)
+		return civb_research
+	if (civilization == civname_c)
+		return civc_research
+	if (civilization == civname_d)
+		return civd_research
+	if (civilization == civname_e)
+		return cive_research
+	if (civilization == civname_f)
+		return civf_research
+	return null
+
 //TO DO: Split research book items to diiferent items
 /obj/item/weapon/book/research
 	name = "blank scroll"
@@ -219,54 +236,15 @@
 				to_chat(user, "You don't belong to any faction.")
 				return
 
-			if (user.civilization == civname_a)
+			var/list/named_research = map.named_civilization_research(user.civilization)
+			if (!isnull(named_research))
 				current_tribesmen = (alive_civilians.len/map.availablefactions.len)
 				if (k_class == "medicine" || k_class == "anatomy")
-					map.civa_research[3] += k_level/current_tribesmen
+					named_research[3] += k_level/current_tribesmen
 				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					map.civa_research[2] += k_level/current_tribesmen
+					named_research[2] += k_level/current_tribesmen
 				if (k_class == "industry" || k_class == "philosophy")
-					map.civa_research[1] += k_level/current_tribesmen
-			else if (user.civilization == civname_b)
-				current_tribesmen = (alive_civilians.len/map.availablefactions.len)
-				if (k_class == "medicine" || k_class == "anatomy")
-					map.civb_research[3] += k_level/current_tribesmen
-				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					map.civb_research[2] += k_level/current_tribesmen
-				if (k_class == "industry" || k_class == "philosophy")
-					map.civb_research[1] += k_level/current_tribesmen
-			else if (user.civilization == civname_c)
-				current_tribesmen = (alive_civilians.len/map.availablefactions.len)
-				if (k_class == "medicine" || k_class == "anatomy")
-					map.civc_research[3] += k_level/current_tribesmen
-				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					map.civc_research[2] += k_level/current_tribesmen
-				if (k_class == "industry" || k_class == "philosophy")
-					map.civc_research[1] += k_level/current_tribesmen
-			else if (user.civilization == civname_d)
-				current_tribesmen = (alive_civilians.len/map.availablefactions.len)
-				if (k_class == "medicine" || k_class == "anatomy")
-					map.civd_research[3] += k_level/current_tribesmen
-				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					map.civd_research[2] += k_level/current_tribesmen
-				if (k_class == "industry" || k_class == "philosophy")
-					map.civd_research[1] += k_level/current_tribesmen
-			else if (user.civilization == civname_e)
-				current_tribesmen = (alive_civilians.len/map.availablefactions.len)
-				if (k_class == "medicine" || k_class == "anatomy")
-					map.cive_research[3] += k_level/current_tribesmen
-				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					map.cive_research[2] += k_level/current_tribesmen
-				if (k_class == "industry" || k_class == "philosophy")
-					map.cive_research[1] += k_level/current_tribesmen
-			else if (user.civilization == civname_f)
-				current_tribesmen = (alive_civilians.len/map.availablefactions.len)
-				if (k_class == "medicine" || k_class == "anatomy")
-					map.civf_research[3] += k_level/current_tribesmen
-				if (k_class == "gunpowder" || k_class == "fencing" || k_class == "archery")
-					map.civf_research[2] += k_level/current_tribesmen
-				if (k_class == "industry" || k_class == "philosophy")
-					map.civf_research[1] += k_level/current_tribesmen
+					named_research[1] += k_level/current_tribesmen
 
 			to_chat(user, "You finish studying this document. The knowledge gained will be useful in the development of our society.")
 			user.adaptStat("philosophy", 1*k_level*modif)

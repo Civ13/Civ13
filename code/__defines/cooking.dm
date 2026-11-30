@@ -6,3 +6,10 @@
 #define STATE_WATER "water"
 #define STATE_BOILING "boiling"
 #define STATE_STEWING "stew"
+
+// Dish seasonings (cooked_dishes.dm), stored as bit flags in dish_seasoning.
+#define DISH_SALT 1
+#define DISH_PEPPER 2
+#define DISH_HERBS 4
+#define DISH_VINEGAR 8
+#define DISH_OIL 16

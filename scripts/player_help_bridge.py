@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '740d6b3211bd055805b406afa9c48307d9857f2a'
+WIKI_REVIEWED_REVISION = 'c2d97c4d78dc024057cf441aa21ab698cdffd3ea'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -127,7 +127,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Communications.md': ('b37507987ada7b566700c5b8911941d45e4e21aa133852a2f717f100c7be2415', 'communications radio transmit'),
     'guides/Guide_to_Construction.md': ('da08b4181f1518e1334b077317c31760b59bb0e441b97f4f23910c75a1b30c4f', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('1bc4c71ab7a1f28b2bc5f44c833905aa8615f0637a9d524357fd7fdbfbf99738', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
-    'guides/Guide_to_Cooking.md': ('a464f1b883fb12084292dc59be5417a5fdf7b2708ddb31dec5d0e874a8e4693c', 'cooking cook food meal ingredients'),
+    'guides/Guide_to_Cooking.md': ('242d1e38f3adfd484fedf259621c3dfdc61b47d978f7a27809509752582b212f', 'cooking cook food meal ingredients'),
     'guides/Guide_to_Exercise.md': ('9bc778ebfcf154ac5b1b9c962a16272cd507e57ad06a052c39759238f6ab9057', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('532c1523b02fca732a4b4d170fb6a4e1dc7e94bb72ccaecc9e47196535fea5e5', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Farming.md': ('05f10f8c9901857d904217529249f46878c5b0f88215d56f38a45157a2c4eb1e', 'farming farm plant crops soil water frost mulch cloche'),

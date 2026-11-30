@@ -211,24 +211,9 @@
 				to_chat(user, "You don't belong to any faction.")
 				return
 
-			if (user.civilization == civname_a)
-				if (!credit_research(user, map.civa_research))
-					return
-			else if (user.civilization == civname_b)
-				if (!credit_research(user, map.civb_research))
-					return
-			else if (user.civilization == civname_c)
-				if (!credit_research(user, map.civc_research))
-					return
-			else if (user.civilization == civname_d)
-				if (!credit_research(user, map.civd_research))
-					return
-			else if (user.civilization == civname_e)
-				if (!credit_research(user, map.cive_research))
-					return
-			else if (user.civilization == civname_f)
-				if (!credit_research(user, map.civf_research))
-					return
+			var/list/named_research = map.named_civilization_research(user.civilization)
+			if (!isnull(named_research) && !credit_research(user, named_research))
+				return
 
 			user.adaptStat("philosophy", 1*current_research)
 			to_chat(user, "You finish studying these documents. The knowledge gained will be useful in the development of our society.")

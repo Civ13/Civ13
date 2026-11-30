@@ -265,6 +265,7 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 		var/diet_summary = H.diet_food_summary(src)
 		if (diet_summary)
 			to_chat(user, "<span class='notice'>[diet_summary]</span>")
+	dish_examine(user) // cooked_dishes.dm
 	if (rotten && isturf(loc))
 		to_chat(user, "<span class='warning'>Flies buzz around it.</span>")
 	if (rodent_fouled)
@@ -293,6 +294,8 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	if (istype(W,/obj/item/weapon/storage) && user.a_intent != I_HARM)
 		..() // -> item/attackby()
 		return
+	if (dish_attackby(W, user)) // cooked_dishes.dm: seasoning and garnish
+		return TRUE
 	var/obj/item/weapon/material/kitchen/utensil/U = W
 	// Edged forks and chopsticks scoop food; knives still slice it.
 	if (W.edge && !(istype(U) && U.scoop_food))

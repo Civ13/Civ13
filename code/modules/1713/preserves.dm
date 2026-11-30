@@ -228,6 +228,7 @@
 
 /proc/pickle_food(obj/item/weapon/reagent_containers/food/snacks/S)
 	S.name = "pickled [S.name]"
+	S.pickled = TRUE // a garnish (cooked_dishes.dm)
 	S.desc = "[S.desc] It has been pickled in vinegar and salt, and will keep."
 	S.decay = 0
 	S.decaytimer = 0
