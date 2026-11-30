@@ -45,7 +45,7 @@ Red, green, yellow and purple **signal smoke grenades** mark a position, a landi
 
 ## Mine detector
 
-Armed mines are hard to see. Craft a **mine detector** from **2 electronics** in the **Tools** menu after **Electricity** research, where crafting is available. Switch it on and hold it. It beeps once when an armed mine is within five tiles, twice within three tiles and three times right next to one, and it circles the mines within three tiles for you. Disarm a mine with wirecutters, or dig it up carefully.
+Armed mines are hard to see. Craft a **mine detector** from **2 electronics** in the **Tools** menu after **Mechanized Warfare** research, where crafting is available. Switch it on and hold it. It beeps once when an armed mine is within five tiles, twice within three tiles and three times right next to one, and it circles the mines within three tiles for you. Disarm a mine with wirecutters, or dig it up carefully.
 
 ## Ghillie suits
 
