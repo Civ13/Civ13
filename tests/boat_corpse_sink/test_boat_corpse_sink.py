@@ -15,7 +15,7 @@ OLD = '''			if (ML && ML.stat == DEAD)
 
 
 def corpse_condition(source):
-    start = source.index('if (ML && ML.stat == DEAD)')
+    start = source.index('if (ML && ML.stat == DEAD')
     return re.search(r'spawn\(60\)\n\t+if \((.*)\)\n\t+qdel\(A\)', source[start:]).group(1)
 
 
@@ -38,6 +38,10 @@ class BoatCorpseSinkTest(unittest.TestCase):
 
     def test_moved_corpse_does_not_sink(self):
         self.assertFalse(sinks(self.source, False, False))
+
+    def test_floating_carcasses_are_left(self):
+        # Whales and seals float when dead (code/modules/naval/whaling.dm).
+        self.assertIn('if (ML && ML.stat == DEAD && !ML.floats_when_dead())', self.source)
 
     def test_negative_control_old_callback_sinks_covered_corpse(self):
         self.assertTrue(sinks(OLD, True, True))
