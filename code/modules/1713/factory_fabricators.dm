@@ -6,16 +6,23 @@
 // duration, and inputs are consumed only when a cycle completes, so a power
 // cut pauses it without losing anything. Output is left on its own tile for
 // arms to take. Higher tiers run longer recipes and cycle faster.
+//
+// A recipe may also take reagents ("reagent:id=units" in its input list).
+// Those go into a small tank on the fabricator, filled by a pumped pipe
+// network (the fabricator is a sink, see factory_pipes.dm) or poured by hand,
+// and are spent with the items when a cycle completes.
 
 #define FACTORY_FAB_BUFFER_CYCLES 2 // cycles of each input a fabricator buffers
 #define FACTORY_FAB_OUTPUT_LIMIT 12 // loose items left on the tile before it waits
 #define FACTORY_FAB_STEP 10 // deciseconds of work per powered step
+#define FACTORY_FAB_TANK 200 // units of reagent a fabricator's tank holds
 
 /datum/factory_recipe
 	var/name = ""
 	var/output_type = null
 	var/output_amount = 1
 	var/list/inputs = null // type => amount per cycle
+	var/list/reagent_inputs = null // reagent id => units per cycle
 	var/time = 10 // deciseconds at tier 1
 	var/tier = 1
 	var/node = null
@@ -46,20 +53,41 @@ var/global/list/factory_active_fabricators = list()
 		R.tier = text2num(fields[6])
 		R.node = trim(fields[7])
 		R.inputs = list()
+		R.reagent_inputs = list()
 		var/valid = R.name && ispath(R.output_type, /obj/item) && R.output_amount >= 1 && R.time >= FACTORY_FAB_STEP && R.tier >= 1 && R.node
+		var/reagent_units = 0
 		for (var/entry in splittext(fields[4], ";"))
 			var/list/parts = splittext(entry, "=")
-			var/input_type = parts.len == 2 ? text2path(trim(parts[1])) : null
+			var/key = parts.len == 2 ? trim(parts[1]) : ""
 			var/amount = parts.len == 2 ? text2num(parts[2]) : 0
+			if (findtext(key, "reagent:") == 1)
+				var/id = copytext(key, 9)
+				if (!factory_reagent_known(id) || amount < 1 || R.reagent_inputs[id])
+					valid = FALSE
+					break
+				R.reagent_inputs[id] = amount
+				reagent_units += amount
+				continue
+			var/input_type = text2path(key)
 			if (!ispath(input_type, /obj/item) || amount < 1)
 				valid = FALSE
 				break
 			R.inputs[input_type] = amount
-		if (!valid || !R.inputs.len || factory_recipes[R.name])
+		// Two cycles of every reagent must fit the tank at once.
+		if (reagent_units * FACTORY_FAB_BUFFER_CYCLES > FACTORY_FAB_TANK)
+			valid = FALSE
+		if (!valid || !(R.inputs.len + R.reagent_inputs.len) || factory_recipes[R.name])
 			factory_recipe_errors += "invalid recipe: [line]"
 			continue
 		factory_recipes[R.name] = R
 	return factory_recipes
+
+/proc/factory_reagent_known(id)
+	if (!id)
+		return FALSE
+	if (!chemical_reagents_list)
+		initialize_chemical_reagents()
+	return chemical_reagents_list[id] ? TRUE : FALSE
 
 /proc/factory_get_recipes()
 	if (!factory_recipes)
@@ -161,8 +189,11 @@ var/global/list/factory_active_fabricators = list()
 /obj/structure/factory_fabricator/after_load()
 	. = ..()
 	powered = FALSE
+	if (reagents)
+		flags |= NOREACT
 	if (recipe_name && !current_recipe())
 		recipe_name = null
+	drain_unused_reagents()
 	var/datum/factory_recipe/R = current_recipe()
 	progress = R ? clamp(round(progress), 0, cycle_time(R)) : 0
 	if (R)
@@ -211,8 +242,12 @@ var/global/list/factory_active_fabricators = list()
 	for (var/input_type in R.inputs)
 		var/atom/A = input_type
 		needs += "[R.inputs[input_type]] [initial(A.name)] ([buffered(input_type)] loaded)"
+	for (var/id in R.reagent_inputs)
+		needs += "[R.reagent_inputs[id]] units of [factory_reagent_name(id)] ([round(tank_amount(id), 0.1)] in its tank)"
 	var/atom/O = R.output_type
 	to_chat(user, SPAN_NOTICE("It makes [R.output_amount] [initial(O.name)] from [english_list(needs)] every [cycle_time(R) / 10] seconds of power."))
+	if (R.reagent_inputs.len)
+		to_chat(user, SPAN_NOTICE("Its tank fills from a pumped pipe network or from a container poured into it."))
 	if (fab_active && !powered)
 		to_chat(user, SPAN_WARNING("It is waiting for power."))
 
@@ -286,6 +321,11 @@ var/global/list/factory_active_fabricators = list()
 	if (istype(W, /obj/item/stack/cable_coil))
 		connect_cable(user, W)
 		return
+	var/datum/factory_recipe/R = current_recipe()
+	if (R && R.reagent_inputs.len && istype(W, /obj/item/weapon/reagent_containers))
+		if (user.Adjacent(src))
+			fab_pour(W, user)
+		return
 	return ..()
 
 // Changing the recipe returns the old buffer to the floor and restarts the cycle.
@@ -298,6 +338,8 @@ var/global/list/factory_active_fabricators = list()
 		I.forceMove(get_turf(src))
 	recipe_name = name
 	progress = 0
+	drain_unused_reagents()
+	fluid_mark_dirty()
 	if (recipe_name)
 		fab_wake()
 	else
@@ -356,7 +398,90 @@ var/global/list/factory_active_fabricators = list()
 	for (var/input_type in R.inputs)
 		if (buffered(input_type) < R.inputs[input_type])
 			return FALSE
+	for (var/id in R.reagent_inputs)
+		if (tank_amount(id) < R.reagent_inputs[id])
+			return FALSE
 	return TRUE
+
+//////////////////////////////////////////////////////////////////////////////
+// Reagent inputs. The tank is made the first time a recipe needs it, so
+// fabricators that only take items carry no reagent holder.
+
+/proc/factory_reagent_name(id)
+	if (!chemical_reagents_list)
+		initialize_chemical_reagents()
+	var/datum/reagent/D = chemical_reagents_list[id]
+	return D ? D.name : id
+
+/obj/structure/factory_fabricator/proc/fab_tank()
+	if (!reagents)
+		create_reagents(FACTORY_FAB_TANK)
+		flags |= NOREACT // feedstock waits in the tank; it never reacts there
+	return reagents
+
+/obj/structure/factory_fabricator/proc/tank_amount(id)
+	return reagents ? reagents.get_reagent_amount(id) : 0
+
+// Units of reagent id the current recipe still wants in the tank.
+/obj/structure/factory_fabricator/proc/tank_room(id)
+	var/datum/factory_recipe/R = current_recipe()
+	if (!R || !R.reagent_inputs || !R.reagent_inputs[id])
+		return 0
+	var/datum/reagents/tank = fab_tank()
+	return max(0, min(R.reagent_inputs[id] * FACTORY_FAB_BUFFER_CYCLES - tank.get_reagent_amount(id), tank.get_free_space()))
+
+// A new recipe empties what the old one left in the tank but does not use.
+/obj/structure/factory_fabricator/proc/drain_unused_reagents()
+	if (!reagents)
+		return
+	var/datum/factory_recipe/R = current_recipe()
+	for (var/datum/reagent/reagent in reagents.reagent_list.Copy())
+		if (!R || !R.reagent_inputs || !R.reagent_inputs[reagent.id])
+			reagents.del_reagent(reagent.id)
+
+/obj/structure/factory_fabricator/proc/tank_add(id, amount, data)
+	amount = min(amount, tank_room(id))
+	if (amount <= 0)
+		return 0
+	. = fluid_add_to(fab_tank(), id, amount, data)
+	if (.)
+		fab_wake()
+
+/obj/structure/factory_fabricator/fluid_demand_tier()
+	var/datum/factory_recipe/R = anchored && isturf(loc) ? current_recipe() : null
+	return R && R.reagent_inputs.len ? FLUID_TIER_SINK : 0
+
+/obj/structure/factory_fabricator/fluid_demand(id)
+	return anchored ? tank_room(id) : 0
+
+/obj/structure/factory_fabricator/fluid_receive(id, amount, data)
+	return anchored ? tank_add(id, amount, data) : 0
+
+// Pour the recipe's reagents from a container. Anything else stays in it.
+/obj/structure/factory_fabricator/proc/fab_pour(obj/item/weapon/reagent_containers/C, mob/user)
+	var/datum/factory_recipe/R = current_recipe()
+	if (!R || !R.reagent_inputs.len)
+		return 0
+	if (!C.reagents || !C.is_open_container())
+		to_chat(user, SPAN_WARNING("Open \the [C] first."))
+		return 0
+	var/moved = 0
+	for (var/id in R.reagent_inputs)
+		var/amount = min(C.reagents.get_reagent_amount(id), tank_room(id))
+		if (amount <= 0)
+			continue
+		var/data = C.reagents.get_data(id)
+		C.reagents.remove_reagent(id, amount)
+		moved += tank_add(id, amount, data)
+	if (moved > 0)
+		to_chat(user, SPAN_NOTICE("You pour [round(moved, 0.1)] units into \the [src]."))
+		playsound(loc, 'sound/effects/slosh.ogg', 25, TRUE)
+	else
+		var/list/names = list()
+		for (var/id in R.reagent_inputs)
+			names += factory_reagent_name(id)
+		to_chat(user, SPAN_WARNING("\The [src] takes only [english_list(names)] for this recipe, and has no room for what \the [C] holds."))
+	return moved
 
 /obj/structure/factory_fabricator/proc/fab_wake()
 	if (!QDELETED(src) && !fab_active)
@@ -416,6 +541,8 @@ var/global/list/factory_active_fabricators = list()
 			else
 				qdel(I)
 				needed--
+	for (var/id in R.reagent_inputs)
+		reagents.remove_reagent(id, R.reagent_inputs[id])
 	if (ispath(R.output_type, /obj/item/stack))
 		new R.output_type(T, R.output_amount)
 	else
@@ -433,4 +560,5 @@ var/global/list/factory_active_fabricators = list()
 #undef FACTORY_FAB_BUFFER_CYCLES
 #undef FACTORY_FAB_OUTPUT_LIMIT
 #undef FACTORY_FAB_STEP
+#undef FACTORY_FAB_TANK
 #undef FACTORY_PRINTER_TIER

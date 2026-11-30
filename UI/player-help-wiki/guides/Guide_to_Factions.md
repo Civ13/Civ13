@@ -69,7 +69,7 @@ A faction has three layers of authority.
 | Diplomacy | Draft and sign treaties between factions |
 | Hall and fixtures | Fasten, unfasten and move the hall, stations, charter and strongbox |
 
-The leader appoints a member for a set number of days or with no limit. A **faction seal** cut for an office carries its powers: hand the seal over to lend the office, and revoke it to take it back. Offices can also be filled by a 30-minute **election**. See [Offices and elections](../gamemodes/Civilizations_and_Nomads.md#offices-and-elections).
+The leader appoints a member for a set number of days or with no limit. A **faction seal** cut for an office carries its powers: hand the seal over to lend the office, and revoke it to take it back. An office belongs to the holder's house, so any of their characters in the faction can act for it. Offices can also be filled by a 30-minute **election**, where each house stands once and votes once. See [Offices and elections](../gamemodes/Civilizations_and_Nomads.md#offices-and-elections).
 
 When this guide says **officer**, it means someone holding an office with the power in question.
 
