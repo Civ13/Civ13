@@ -1061,6 +1061,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/degaussing_coil" = "magnetic_mines",
 		"/obj/structure/wiping_station" = "magnetic_mines",
 		"/obj/structure/radar_station" = "powered_flight",
+		"/obj/item/weapon/storage/backpack/paratrooper" = "powered_flight",
 		"/obj/structure/mine_sweep/magnetic" = "magnetic_mines",
 		"/obj/structure/mine_sweep/oropesa" = "naval_mines",
 		"/obj/structure/torpedo_tube" = "naval_mines",
@@ -1297,6 +1298,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/gun/projectile/automatic/stationary/type98" = "selfloading_firearms",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/dshk" = "selfloading_firearms",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/m2browning" = "selfloading_firearms",
+		// The 40mm anti-aircraft gun and its flak (aa_gun.dm).
+		"/obj/item/weapon/gun/projectile/automatic/stationary/autocannon/bofors" = "selfloading_firearms",
+		"/obj/item/ammo_magazine/a40mm_flak" = "selfloading_firearms",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/pkm" = "automatic_weapons",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/mg3" = "automatic_weapons",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/fnmag" = "automatic_weapons",

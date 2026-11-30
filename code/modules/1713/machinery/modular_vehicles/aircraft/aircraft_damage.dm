@@ -15,6 +15,7 @@
 #define AIRCRAFT_AA_DAMAGE 100         // projectile damage needed to reach cruise height: heavy machine guns and cannon
 #define AIRCRAFT_HULL_FAILURE 150      // accumulated hit damage that breaks the airframe
 #define AIRCRAFT_ENGINE_HIT_CHANCE 30  // a nose hit's chance of stopping the engine
+#define AIRCRAFT_FLAK_HIT_BONUS 30     // anti-aircraft rounds (aa_gun.dm) are fused and aimed for aircraft
 #define AIRCRAFT_WELD_REPAIR 50
 // Airframe damage a rough landing on open ground adds; a plane already shaken
 // to half its hull strength lands rough on a broken landing gear instead.
@@ -22,6 +23,10 @@
 
 /obj/structure/vehicleparts/axis/aircraft
 	var/airframe_damage = 0
+
+// TRUE for flak: it reaches cruise height and hits a crossed shadow far more often.
+/obj/item/projectile
+	var/anti_aircraft = FALSE
 
 // The airborne frame whose shadow falls on T, if any.
 /obj/structure/vehicleparts/axis/aircraft/proc/frame_over(turf/T)
@@ -56,7 +61,7 @@
 			continue
 		if (!A.reachable_by(P))
 			continue
-		if (!prob(A.hit_chance()))
+		if (!prob(A.hit_chance() + (P.anti_aircraft ? AIRCRAFT_FLAK_HIT_BONUS : 0)))
 			continue
 		A.airframe_hit(F, P)
 		return TRUE
@@ -157,5 +162,6 @@
 #undef AIRCRAFT_AA_DAMAGE
 #undef AIRCRAFT_HULL_FAILURE
 #undef AIRCRAFT_ENGINE_HIT_CHANCE
+#undef AIRCRAFT_FLAK_HIT_BONUS
 #undef AIRCRAFT_WELD_REPAIR
 #undef AIRCRAFT_ROUGH_LANDING_DAMAGE

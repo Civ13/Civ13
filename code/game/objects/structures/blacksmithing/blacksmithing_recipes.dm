@@ -78,6 +78,7 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 	"Type 92 Machine Gun" = list("Type 92 Machine Gun","machine guns",6,8,45,0,0,0,/obj/item/weapon/gun/projectile/automatic/stationary/type98),
 	"DShK Heavy Machine Gun" = list("DShK Heavy Machine Gun","machine guns",6,8,70,0,0,0,/obj/item/weapon/gun/projectile/automatic/stationary/dshk),
 	"M2 Browning Heavy Machine Gun" = list("M2 Browning Heavy Machine Gun","machine guns",6,8,70,0,0,0,/obj/item/weapon/gun/projectile/automatic/stationary/m2browning),
+	"40mm Anti-Aircraft Gun" = list("40mm Anti-Aircraft Gun","machine guns",6,8,100,0,0,0,/obj/item/weapon/gun/projectile/automatic/stationary/autocannon/bofors),
 	"Mounted PKM" = list("Mounted PKM","machine guns",7,8,40,0,0,0,/obj/item/weapon/gun/projectile/automatic/stationary/pkm),
 	"Mounted MG 3" = list("Mounted MG 3","machine guns",7,8,40,0,0,0,/obj/item/weapon/gun/projectile/automatic/stationary/mg3),
 	"Mounted FN MAG" = list("Mounted FN MAG","machine guns",7,8,40,0,0,0,/obj/item/weapon/gun/projectile/automatic/stationary/fnmag),

@@ -3,8 +3,8 @@
  "source": "tests/firearm_coverage/run.py (pinned compiler, initial() values)",
  "scope_rule": "modern = cartridge revolvers, pistols, rifles, shotguns, SMGs and machine guns; blackpowder, energy, launchers, bows, darts and custom gunsmith guns are separate categories",
  "summary": {
-  "types": 535,
-  "modern": 432,
+  "types": 536,
+  "modern": 433,
   "by_category": {
    "base": 2,
    "blackpowder": 33,
@@ -14,7 +14,7 @@
    "energy": 23,
    "launcher": 31,
    "machine_gun": 49,
-   "machine_gun_mounted": 32,
+   "machine_gun_mounted": 33,
    "pistol": 58,
    "revolver": 42,
    "rifle_bolt": 66,
@@ -23,9 +23,9 @@
    "shotgun": 11,
    "submachine_gun": 125
   },
-  "modern_calibers": 61,
+  "modern_calibers": 62,
   "migrated": 382,
-  "fixed": 39
+  "fixed": 40
  },
  "modern_calibers": [
   "12gauge",
@@ -45,6 +45,7 @@
   "a357",
   "a38",
   "a380acp",
+  "a40",
   "a41",
   "a43",
   "a44",
@@ -1289,6 +1290,20 @@
    "max_shells": 500,
    "magazine_type": "/obj/item/ammo_magazine/a30mm_ap",
    "ammo_type": "/obj/item/ammo_casing/a30mm_ap",
+   "family": null,
+   "migration": "fixed",
+   "fixed_reason": "emplaced or vehicle-mounted weapon, serviced in place"
+  },
+  {
+   "path": "/obj/item/weapon/gun/projectile/automatic/stationary/autocannon/bofors",
+   "name": "40mm anti-aircraft gun",
+   "category": "machine_gun_mounted",
+   "scope": "modern",
+   "caliber": "a40",
+   "load_method": 4,
+   "max_shells": 500,
+   "magazine_type": "/obj/item/ammo_magazine/a40mm_flak",
+   "ammo_type": "/obj/item/ammo_casing/a40mm_flak",
    "family": null,
    "migration": "fixed",
    "fixed_reason": "emplaced or vehicle-mounted weapon, serviced in place"
