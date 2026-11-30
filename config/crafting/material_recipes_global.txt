@@ -2549,6 +2549,9 @@ RECIPE: /material/wood/,log rollers,/obj/item/boat_rollers,3,40,0,1,vehicle part
 RECIPE: /material/wood/,hand pump fire engine,/obj/structure/fire_pump,20,200,1,1,logistics,20,0,0,8,null
 
 RECIPE: /material/wood/soft/,carriage,/obj/structure/vehicle/carriage,50,180,1,1,vehicle parts,22,0,0,8,null
+RECIPE: /material/steel/,pontoon section,/obj/item/weapon/bridge_span/pontoon,8,120,0,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/steel/,Bailey bridge section,/obj/item/weapon/bridge_span/bailey,6,100,0,1,vehicle parts,0,0,0,8,null
+RECIPE: /material/steel/,Bailey bridge set,/obj/item/weapon/bridge_span/bailey_set,36,300,0,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/cloth/,hot-air balloon,/obj/structure/balloon/hot_air,30,250,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/cloth/,observation balloon,/obj/structure/balloon/gas/observation,40,250,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/cloth/,barrage balloon,/obj/structure/balloon/gas/barrage,40,250,1,1,vehicle parts,0,0,0,8,null
