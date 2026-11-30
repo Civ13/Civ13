@@ -884,6 +884,29 @@ Any hull you built can be holed, whatever her size and whether she is wood or st
 - **Trapped air:** a sealed steel compartment, with intact watertight walls, closed watertight doors and a solid deck overhead, keeps a limited supply of air shared by everyone inside. It does not refill. Opening it to the sea or letting it flood loses the air. Ordinary roofs, hatches and ladder openings do not seal.
 - **Heavy seas:** a storm can roll an unstable ship. Anyone standing loose on her open main deck can slide across it and be thrown over the lee rail into the water. Something solid in the way stops the slide, and people below deck, in a closed cabin or buckled into a seat stay aboard.
 
+### Diving a hull you built
+
+On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea. The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
+
+| Fitting | Cost | What it does |
+| --- | --- | --- |
+| **Ballast tank** | 20 steel | Floods to take her down and is blown dry to bring her up. Each tank trims 40 tiles of her hull. |
+| **Diving station** | 30 electronics | Dives and surfaces her and shows her trim, her hull rating and her air bank. Cable it to power to refill the air bank under water. |
+
+To dive she needs:
+
+- enough ballast tanks on her deck to trim every tile of her hull, and a diving station;
+- a **sealed hull**: every tile of her deck inside a compartment with a steel deck, a steel or concrete deck overhead, and watertight bulkheads and doors all round, with the doors shut;
+- no cargo hold, no holes, and her bilge nearly dry;
+- open sea under her, no deeper than her hull is built for. A steel hull is built for open water.
+
+Use the diving station and choose **Dive**. She goes down onto the dark water under the sea, with her compartments full of air. Under water:
+
+- She makes way at **half ahead** at most and turns as usual. She will not go into water deeper than her hull is built for, and she must surface before she leaves the map.
+- Her **air bank** tops up the air in her compartments. It fills on the surface, and under water only from a cabled, powered diving station.
+- To come up, use the diving station and choose **Surface**. Blowing her tanks takes one breath of air from the bank for every tile of her hull, so with too little air she stays down until power refills it.
+- If she floods too far she loses her trim and lies on the bottom like any foundered hull. Patch her and pump her out to raise her.
+
 ### Ship's boats
 
 A ship with a deck, whether a [hull you built yourself](#building-your-own-hull), a [slipway ship](#slipway-ships) or an aircraft carrier, can carry a [modular boat](#modular-ships) on her deck and put it back in the water wherever she stops. Craft a **boat davit** (10 wood, vehicle parts, the same research as boats) and build it on her deck. The davit's **cradle** is the patch of deck ahead of it, 3 by 3 tiles to begin with. Click the davit to:
