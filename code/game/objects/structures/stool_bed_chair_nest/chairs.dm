@@ -89,33 +89,40 @@
 	desc = "It's a chair. It looks comfy."
 	icon_state = "chair_padding"
 	not_disassemblable = TRUE // Steel/leather frames cannot use the generic wood refund.
+	var/tmp/preset_padding
 
-/obj/structure/bed/chair/comfy/brown/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","leather")
+/obj/structure/bed/chair/comfy/New(var/newloc, var/new_material, var/new_padding_material)
+	if (preset_padding)
+		..(newloc, "steel", preset_padding)
+	else
+		..()
 
-/obj/structure/bed/chair/comfy/red/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","carpet")
+/obj/structure/bed/chair/comfy/brown
+	preset_padding = "leather"
 
-/obj/structure/bed/chair/comfy/teal/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","teal")
+/obj/structure/bed/chair/comfy/red
+	preset_padding = "carpet"
 
-/obj/structure/bed/chair/comfy/black/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","black")
+/obj/structure/bed/chair/comfy/teal
+	preset_padding = "teal"
 
-/obj/structure/bed/chair/comfy/green/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","green")
+/obj/structure/bed/chair/comfy/black
+	preset_padding = "black"
 
-/obj/structure/bed/chair/comfy/purp/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","purple")
+/obj/structure/bed/chair/comfy/green
+	preset_padding = "green"
 
-/obj/structure/bed/chair/comfy/blue/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","blue")
+/obj/structure/bed/chair/comfy/purp
+	preset_padding = "purple"
 
-/obj/structure/bed/chair/comfy/beige/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","beige")
+/obj/structure/bed/chair/comfy/blue
+	preset_padding = "blue"
 
-/obj/structure/bed/chair/comfy/lime/New(var/newloc,var/newmaterial)
-	..(newloc,"steel","lime")
+/obj/structure/bed/chair/comfy/beige
+	preset_padding = "beige"
+
+/obj/structure/bed/chair/comfy/lime
+	preset_padding = "lime"
 
 /obj/structure/bed/chair/comfy/fancy_sofa
 	name = "fancy sofa"
