@@ -227,7 +227,7 @@ class LateLines(unittest.TestCase):
         rows = [line.split(",") for line in self.recipes.splitlines() if line.startswith("RECIPE: ")]
         gates = dict(re.findall(r'"(/[\w/]+)" = "(\w+)"', self.nodes))
         mine = {path: node for path, node in gates.items() if node in self.NEW}
-        self.assertEqual(len(mine), 15)
+        self.assertEqual(len(mine), 10)
         by_path = {row[2]: row for row in rows}
         for path in mine:
             self.assertIn(path, by_path, path)
@@ -615,6 +615,28 @@ class EraBills(unittest.TestCase):
         self.assertEqual(ui.count("bill_rows("), 2)
     def test_copies_never_carry_deliveries(self):
         self.assertEqual(read("code/modules/1713/book.dm").count("!length(research_bills)"), 2)
+
+
+class WartimeGates(unittest.TestCase):
+    """1903 and 1943 staples are gated on their own era, not 1969's."""
+    def setUp(self):
+        self.nodes = read("code/modules/research_tree/research_node.dm")
+        self.gates = dict(re.findall(r'"(/[\w/]+)" = "(\w+)"', self.nodes))
+        self.eras = {m[0]: int(m[1]) for m in re.findall(r'research_node\("(\w+)", "[^"]+", "[^"]+", \d+, \d+, RESEARCH_MODE_\w+, (?:list\([^)]*\)|null), (\d+)', self.nodes)}
+    def era_of(self, path):
+        return self.eras[self.gates[path]]
+    def test_1943_items_open_in_1943(self):
+        for path in ("/obj/structure/car_workshop/shipyard", "/obj/item/naval_mine/magnetic", "/obj/structure/degaussing_coil",
+                     "/obj/item/mine/ap", "/obj/item/mine/at", "/obj/structure/train_car_kit/flak",
+                     "/obj/item/weapon/grenade/smokebomb/marker/red", "/obj/item/weapon/reagent_containers/blood/empty", "/obj/item/roller"):
+            self.assertEqual(self.era_of(path), 6, path)
+    def test_1903_items_open_in_1903(self):
+        for path in ("/obj/item/weapon/foldable/generic", "/obj/item/cannon_ball/mortar_shell", "/obj/item/weapon/flamethrower",
+                     "/obj/item/weapon/reagent_containers/glass/flamethrower", "/obj/structure/train_car_kit/armored"):
+            self.assertEqual(self.era_of(path), 5, path)
+    def test_field_medicine_fills_1943_health(self):
+        self.assertEqual(self.eras["field_medicine"], 6)
+        self.assertIn("RECIPE: /material/steel/,roller bed,/obj/item/roller,", read("config/crafting/material_recipes_global.txt"))
 
 
 if __name__ == "__main__":
