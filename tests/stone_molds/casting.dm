@@ -421,6 +421,14 @@ var/list/stone_casting_ci_sprites = list()
 	sorted = sort_atoms_by_layer(list(middle, low, tied))
 	stone_casting_ci_expect(sorted.len == 3 && sorted[1] == low && sorted[2] == middle && sorted[3] == tied, "capture layer sort leaves equal compared layers in place")
 
+	stone_casting_ci_expect(sort_atoms_by_layer(empty, in_place = TRUE) == empty && !empty.len, "capture in-place layer sort returns the empty input list")
+	stone_casting_ci_expect(sort_atoms_by_layer(single, in_place = TRUE) == single && single.len == 1 && single[1] == middle, "capture in-place layer sort returns the singleton input list")
+
+	var/list/private_atoms = list(middle, low, tied)
+	var/list/in_place_result = sort_atoms_by_layer(private_atoms, in_place = TRUE)
+	stone_casting_ci_expect(in_place_result == private_atoms, "capture in-place layer sort returns the input list")
+	stone_casting_ci_expect(private_atoms.len == sorted.len && private_atoms[1] == sorted[1] && private_atoms[2] == sorted[2] && private_atoms[3] == sorted[3], "capture in-place layer sort preserves the copying sort order for tied layers")
+
 /proc/run_stone_casting_checks()
 	stone_casting_ci_flat_canvas()
 	stone_casting_ci_flat_layers()
