@@ -127,9 +127,9 @@
 	return result
 
 // This hook receives the exact listener-rendered message after hear_say has
-// applied language/nonverbal/deafness/sleep filtering. Never capture message2,
-// which may still contain the original unscrumbled utterance.
-/mob/living/human/on_hear_say(message, mob/speaker = null, message2 = "")
+// applied language/nonverbal/deafness/sleep filtering. Keep the final rendered
+// chat message, not the separately formatted overhead caption.
+/mob/living/human/on_hear_say(message, mob/speaker = null, message2 = "", progressive_caption = FALSE)
 	gameplay_bridge.capture_speech(src, speaker, message)
 	return ..()
 
