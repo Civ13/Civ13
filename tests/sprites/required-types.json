@@ -144,5 +144,8 @@
   "/obj/item/shamisen/era/harp",
   "/obj/item/shamisen/era/guitar",
   "/obj/item/shamisen/era/banjo",
-  "/obj/item/trombone/cornet"
+  "/obj/item/trombone/cornet",
+  "/obj/item/flashlight/lantern/safety",
+  "/obj/item/canary_cage",
+  "/obj/structure/mine_fan"
 ]

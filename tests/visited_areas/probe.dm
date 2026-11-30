@@ -31,6 +31,10 @@ var/global/map_storage/map_storage = new
 	var/rider = null
 	var/following_mob = null
 	var/wild = TRUE
+	var/on_demand_transient = FALSE
+// The real one also clears the mark once someone claims the animal (land_wildlife.dm).
+/mob/living/simple_animal/proc/on_demand_temporary()
+	return on_demand_transient
 /mob/living/simple_animal/pet/cat
 /mob/living/simple_animal/deer
 /mob/living/simple_animal/pigeon
@@ -126,6 +130,14 @@ var/global/list/failures = list()
 	check(!map_storage.save_skips_wildlife(new /mob/living/simple_animal/unique_boss(far)), "an animal no spawner repopulates is kept")
 	check(map_storage.save_skips_wildlife(new /mob/living/simple_animal/sea/shoal(far)), "spawned sea life where nobody has been is left out")
 	check(!map_storage.save_skips_wildlife(new /mob/living/simple_animal/sea/mystery(far)), "sea life outside the spawn table is kept")
+	var/before = map_storage.saving_skipped_wildlife.len
+	var/mob/living/simple_animal/deer/temporary = new(locate(40, 20, 2))
+	temporary.on_demand_transient = TRUE
+	check(map_storage.save_skips_wildlife(temporary) && map_storage.saving_skipped_wildlife.len == before + 1, "a temporary on-demand animal is left out even where players have been")
+	var/mob/living/simple_animal/deer/temporary_dead = new(locate(40, 20, 2))
+	temporary_dead.on_demand_transient = TRUE
+	temporary_dead.stat = DEAD
+	check(!map_storage.save_skips_wildlife(temporary_dead), "a temporary animal's carcass is kept")
 	var/obj/crate = new(far)
 	var/mob/living/simple_animal/deer/boxed = new(crate)
 	check(!map_storage.save_skips_wildlife(boxed), "an animal inside something is kept")

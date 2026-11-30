@@ -914,6 +914,59 @@ var/naval_runtime_error = FALSE
 	qdel(mast)
 	qdel(tiller)
 
+// Weighing anchor and trimming sail (naval/hull_capstan.dm).
+/proc/capstan_checks()
+	var/wind_was = map.windspeedvar
+	var/from_was = map.winddirection
+	map.windspeedvar = 1
+	map.winddirection = "West"
+	var/obj/structure/hull_tiller/tiller = bilge_hull(35, 31, 37, 40, "Sloop")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/mob/living/human/naval_probe/H = new(locate(36, 32, 2))
+	naval_check(L.weigh_time() == 0 && tiller.weigh_anchor(H) && !C.anchored, "with no anchor aboard her helm weighs at once")
+	C.set_anchor(TRUE)
+	var/obj/structure/hull_anchor/stone/killick = new(locate(37, 34, 2))
+	naval_check(L.weigh_time() == 80, "a killick takes eight seconds to weigh by hand ([L.weigh_time()])")
+	var/obj/structure/hull_capstan/cap = new(locate(36, 36, 2))
+	var/mob/living/human/naval_probe/hand = new(locate(36, 37, 2))
+	var/mob/living/human/naval_probe/ashore = new(locate(10, 10, 2))
+	var/list/hands = L.capstan_hands(H)
+	naval_check(hands.len == 1 && (hand in hands) && !(ashore in hands), "a hand beside her capstan is counted, one ashore is not")
+	naval_check(!length(L.capstan_hands(hand)), "the one giving the order is not counted twice")
+	var/started = world.time
+	naval_check(tiller.weigh_anchor(H) && !C.anchored, "her anchor is weighed")
+	naval_check(world.time - started >= 40 && world.time - started < 80, "with a hand at the capstan it takes half as long ([world.time - started])")
+	C.set_anchor(TRUE)
+	H.loc = locate(10, 11, 2)
+	naval_check(!tiller.weigh_anchor(H) && C.anchored, "walking away from the tiller leaves her anchor down")
+	qdel(killick)
+	qdel(cap)
+	qdel(hand)
+	qdel(ashore)
+	// Sails taken aback when she comes about.
+	H.loc = locate(36, 38, 2)
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(36, 38, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	C.set_anchor(FALSE)
+	var/full = C.thrust()
+	naval_check(full > 0 && !mast.aback && !L.sails_aback(), "a set sail draws (push [full])")
+	C.on_turn(90)
+	naval_check(mast.aback && L.sails_aback() == 1 && C.thrust() == round(full * 0.5), "coming about takes it aback: it pushes half ([C.thrust()])")
+	naval_check(findtext(L.duties_text(), "aback"), "the ship's work says so ([L.duties_text()])")
+	C.on_turn(0)
+	naval_check(mast.aback, "a turn of nothing changes nothing")
+	naval_check(mast.trim_sail(H) && !mast.aback && C.thrust() == full, "trimmed at the mast it draws again")
+	naval_check(!mast.trim_sail(H), "a drawing sail needs no trim")
+	C.on_turn(90)
+	mast.set_canvas(SAIL_REEFED)
+	naval_check(!mast.aback, "reefing a sail trims it too")
+	map.windspeedvar = wind_was
+	map.winddirection = from_was
+	qdel(mast)
+	qdel(tiller)
+
 // Stations and the watch (hull_watch.dm).
 /proc/watch_checks()
 	var/obj/structure/hull_tiller/tiller = bilge_hull(52, 5, 54, 14, "Snow")
@@ -1315,6 +1368,7 @@ var/naval_runtime_error = FALSE
 		anchor_checks()
 		rigging_checks()
 		duties_checks()
+		capstan_checks()
 		watch_checks()
 		fouling_checks()
 		awash_checks()

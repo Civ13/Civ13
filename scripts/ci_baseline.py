@@ -901,6 +901,9 @@ SUITES = {
             'sound/trombone/', 'code/game/objects/items/devices/era_instruments.dm', 'sound/harp/',
             'sound/lute/', 'sound/guitar/', 'sound/banjo/', 'sound/cornet/', 'sound/instruments-credits.txt',
             'tools/instrument_samples/')},
+    'mine_damp': {'files': ('tests/mine_damp/test_source.py',),
+        'paths': ('tests/mine_damp/',), 'shared_paths': (
+            'code/modules/1713/mine_damp.dm', 'icons/obj/mine_safety.dmi')},
     'leisure_music': {'files': ('tests/leisure_music/test_source.py',),
         'paths': ('tests/leisure_music/',), 'shared_paths': (
             'code/game/objects/items/devices/era_instruments.dm', 'code/modules/1713/leisure_company.dm',

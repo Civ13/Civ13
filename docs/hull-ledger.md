@@ -348,3 +348,22 @@ left out.
   by 2, at most once in 30 minutes (`hull_duty_done()`).
 
 Probe: `duties_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Weighing anchor and trimming sail
+
+Code: `code/modules/naval/hull_capstan.dm` (life-at-sea phase 1b). Small craft
+are left out.
+
+- **Weighing anchor.** "Weigh anchor" at the tiller takes `holding() * 2`
+  deciseconds for the one giving the order (a killick 8 s, an iron anchor
+  20 s). Each other person standing beside a capstan (`/obj/structure/hull_capstan`,
+  10 soft wood, vehicle parts, wagons and ships research) on her deck when the
+  order is given adds a pair of hands: the time is divided by `1 + hands`. The
+  helmsman must stay beside the tiller. With no anchor holding (a mooring only)
+  or when grounded it is instant.
+- **Sails taken aback.** When she comes about (`/datum/craft/on_turn` with a
+  non-zero angle), every set sail is marked `aback` and pushes half until a hand
+  uses "Trim the sail" at its mast (2 s). Setting, reefing or furling a sail
+  trims it too. `aback` is not saved; the ship's work lists sails aback.
+
+Probe: `capstan_checks()` in `tests/naval_carrier/bilge_probe.dm`.
