@@ -58,9 +58,19 @@ FLAVORS = {
     'pit': {'floors': 2, 'side': 64},     # open surface ground of any land: depths 1 and 2
     'deep': {'floors': 4, 'side': 96},    # the land's lowest level only: the next four depths
     'drift': {'floors': 1, 'side': 128},  # through a mine floor's bedrock rim: that floor's depth
+    # Buried Ruins (docs/treasure-maps/README.md): one floor of rooms under a stair
+    # dug at a treasure map's X, one size per expedition tier. A ruin forms once
+    # from the seed it was issued with; once explored it is spent for good.
+    'ruin_survey': {'floors': 1, 'side': 40},
+    'ruin_expedition': {'floors': 1, 'side': 52},
+    'ruin_deep': {'floors': 1, 'side': 66},
 }
+RUINS = ('ruin_survey', 'ruin_expedition', 'ruin_deep')
+MAX_EPOCH = 9  # the origin land's epoch ordinal when the map was found (persistence/functions.dm)
 FIELDS = ('schema', 'id', 'flavor', 'origin', 'origin_map', 'parent', 'head', 'top_depth', 'floors', 'side', 'seed', 'generator',
           'generation', 'created', 'last_visit', 'store')
+# A ruin's record also keeps the epoch its loot comes from and whether it was explored.
+RUIN_FIELDS = ('epoch', 'spent')
 HEAD_FIELDS = ('x', 'y', 'depth')
 # store: None while the entrance store is empty, else what the last collapse left in it.
 STORE_FIELDS = ('generation', 'items', 'since')
@@ -90,8 +100,9 @@ def check(record, mine_id=None):
     """Refuse a record that is not exactly a valid mine record (of mine_id)."""
     if not isinstance(record, dict):
         raise Refused('a mine record is a JSON object')
-    unknown = sorted(set(record) - set(FIELDS))
-    missing = [name for name in FIELDS if name not in record]
+    fields = FIELDS + RUIN_FIELDS if record.get('flavor') in RUINS else FIELDS
+    unknown = sorted(set(record) - set(fields))
+    missing = [name for name in fields if name not in record]
     if unknown or missing:
         raise Refused('mine record fields: unknown %s, missing %s' % (unknown or 'none', missing or 'none'))
     if record['schema'] != SCHEMA:
@@ -131,6 +142,12 @@ def check(record, mine_id=None):
         raise Refused('a deep shaft\'s first floor is the depth below the level it was dug on')
     if record['flavor'] == 'drift' and top != head['depth']:
         raise Refused('a drift mine\'s floor is at the depth of the floor it was dug from')
+    if record['flavor'] in RUINS:
+        if top != 1 or head['depth'] != 0:
+            raise Refused('a buried ruin lies under a stair dug on the surface')
+        _integer(record['epoch'], 0, MAX_EPOCH, 'ruin epoch')
+        if type(record['spent']) is not bool:
+            raise Refused('a ruin is spent (true) or not (false)')
     store = record['store']
     if store is not None:
         if not isinstance(store, dict) or sorted(store) != sorted(STORE_FIELDS):
@@ -180,11 +197,12 @@ def next_number(slots_folder):
     return number
 
 
-def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now=None, origin_map=None):
+def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now=None, origin_map=None, epoch=None):
     """Issue a new mine and write its record. origin: the land region its head
     stands in (a drift's is its parent's). origin_map: that land's map id, which
     sets the continent rates the mine mines at (a drift's is its parent's).
     head: {"x", "y", "depth"} on that land, or in the parent mine for a drift.
+    epoch: for a buried ruin only, the land's epoch ordinal when its map was found.
     Returns the record."""
     regions = {r['id']: r for r in group['regions']}
     if parent is not None:
@@ -205,6 +223,10 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
     flavor_info = FLAVORS.get(flavor)
     if flavor_info is None:
         raise Refused('mine flavor %r is not one of %s' % (flavor, ', '.join(FLAVORS)))
+    if (flavor in RUINS) != (epoch is not None):
+        raise Refused('a buried ruin, and only a ruin, keeps the epoch of its map')
+    if flavor in RUINS and parent is not None:
+        raise Refused('a buried ruin is dug on a land')
     folder = mines_dir(slots_folder)
     folder.mkdir(parents=True, exist_ok=True)
     number = next_number(slots_folder)
@@ -212,6 +234,8 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
               'head': dict(head) if isinstance(head, dict) else head, 'top_depth': top_depth,
               'floors': flavor_info['floors'], 'side': flavor_info['side'], 'seed': secrets.token_hex(8),
               'generator': GENERATOR, 'generation': 0, 'created': _stamp(now), 'last_visit': _stamp(now), 'store': None}
+    if flavor in RUINS:
+        record.update(epoch=epoch, spent=False)
     check(record)
     path = record_file(slots_folder, record['id'])
     # The counter moves first: a crash between the two writes skips a number, never reuses one.
@@ -225,14 +249,30 @@ def issue(group, slots_folder, origin, flavor, head, top_depth, parent=None, now
 
 
 def next_generation(slots_folder, mine_id, now=None):
-    """The mine forms afresh: its next generation, from a new seed. Returns the record."""
+    """The mine forms afresh: its next generation, from a new seed. Returns the record.
+    A buried ruin keeps the seed it was issued with (the map promised that ruin),
+    and once it has been explored it never forms again."""
     record = read(slots_folder, mine_id)
+    if record['flavor'] in RUINS and record['spent']:
+        raise Refused('ruin %s has been explored and lies buried for good' % mine_id)
     if record['store'] is not None:
         raise Refused('the entrance store of %s still holds %d items from its last collapse; it must be emptied before '
                       'the mine forms again' % (mine_id, record['store']['items']))
     if record['generation'] >= MAX_GENERATION:
         raise Refused('mine %s has formed as often as it can' % mine_id)
-    record.update(generation=record['generation'] + 1, seed=secrets.token_hex(8), generator=GENERATOR, last_visit=_stamp(now))
+    seed = record['seed'] if record['flavor'] in RUINS else secrets.token_hex(8)
+    record.update(generation=record['generation'] + 1, seed=seed, generator=GENERATOR, last_visit=_stamp(now))
+    _write(record_file(slots_folder, mine_id), check(record, mine_id))
+    return record
+
+
+def spend_ruin(slots_folder, mine_id, now=None):
+    """A ruin's world ran and gathered what was left in it: it is spent and never
+    forms again. Anything else is left as it is. Returns the record."""
+    record = read(slots_folder, mine_id)
+    if record['flavor'] not in RUINS or record['spent']:
+        return record
+    record.update(spent=True, last_visit=_stamp(now))
     _write(record_file(slots_folder, mine_id), check(record, mine_id))
     return record
 
@@ -338,9 +378,12 @@ def every(slots_folder):
 
 def world_summary(record, region_id, now=None):
     """What the mine world reads about itself (expedition_slots.MINE_WORLD_FILE)."""
-    return {'schema': SCHEMA, 'mine': record['id'], 'flavor': record['flavor'], 'origin': record['origin'],
-            'origin_map': record['origin_map'], 'parent': record['parent'], 'head': record['head'], 'top_depth': record['top_depth'],
-            'floors': record['floors'], 'side': record['side'], 'seed': record['seed'], 'generator': record['generator'],
-            'generation': record['generation'],
-            # The slot's transfer agent tells one tenant's saves from the next by it (region.py reconcile_load).
-            'placed': '%s@%s' % (region_id, _stamp(now))}
+    summary = {'schema': SCHEMA, 'mine': record['id'], 'flavor': record['flavor'], 'origin': record['origin'],
+               'origin_map': record['origin_map'], 'parent': record['parent'], 'head': record['head'], 'top_depth': record['top_depth'],
+               'floors': record['floors'], 'side': record['side'], 'seed': record['seed'], 'generator': record['generator'],
+               'generation': record['generation'],
+               # The slot's transfer agent tells one tenant's saves from the next by it (region.py reconcile_load).
+               'placed': '%s@%s' % (region_id, _stamp(now))}
+    if record['flavor'] in RUINS:
+        summary['epoch'] = record['epoch']
+    return summary

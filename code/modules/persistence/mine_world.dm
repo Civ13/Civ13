@@ -134,6 +134,8 @@ var/global/mine_world_admissions
 
 // "deep shaft, depths 5-8"
 /proc/mine_world_text(list/info)
+	if(ruin_flavor_tier(info["flavor"]))
+		return ruin_tier_name(info["flavor"])
 	var/flavor = info["flavor"] == "deep" ? "deep shaft" : "[info["flavor"]] mine"
 	var/last = info["top_depth"] + info["floors"] - 1
 	return last == info["top_depth"] ? "[flavor], depth [last]" : "[flavor], depths [info["top_depth"]]-[last]"
@@ -182,7 +184,8 @@ var/global/mine_world_admissions
 // without the usual wait once they are up.
 /obj/structure/region_gate/mine_way_up/travel_confirmed(mob/living/human/H)
 	var/last = !mine_world_closing && mine_world() && mine_world_others_inside(H) == 0
-	var/call_it = last && player_alert(H, "You are the last one in the mine. Let it fall in behind you once you are up? Anything left lying down here goes to the entrance store, and the mine forms afresh, with new rock, the next time it is opened.", "Way up", list("Leave it standing", "Let it fall in")) == "Let it fall in"
+	var/question = ruin_world() ? "You are the last one in the ruin. Let it fall in behind you once you are up? Anything left lying down here goes to the store at the stair, and nobody can go down again." : "You are the last one in the mine. Let it fall in behind you once you are up? Anything left lying down here goes to the entrance store, and the mine forms afresh, with new rock, the next time it is opened."
+	var/call_it = last && player_alert(H, question, "Way up", list("Leave it standing", "Let it fall in")) == "Let it fall in"
 	var/who = key_name(H)
 	. = ..()
 	// Only once they are up: a trip refused leaves the mine standing.
@@ -278,7 +281,8 @@ var/global/mine_world_admissions
 /proc/mine_world_watch()
 	set waitfor = FALSE
 	mine_world_resume()
-	mine_world_opened_at = mine_world_opened()
+	// A buried ruin's deadline runs from the first arrival (mine_world_check), not the start.
+	mine_world_opened_at = mine_world_opened(!!ruin_world())
 	while(TRUE)
 		sleep(MINE_WATCH_EVERY)
 		try
@@ -303,8 +307,9 @@ var/global/mine_world_admissions
 	fdel(MINE_SPILL_FILE)
 
 // When this generation of the mine first started (world.realtime): read from
-// MINE_OPENED_FILE, or now, written there, for a new generation.
-/proc/mine_world_opened()
+// MINE_OPENED_FILE, or now, written there, for a new generation. With
+// only_kept, null instead of a new stamp.
+/proc/mine_world_opened(only_kept = FALSE)
 	var/list/info = mine_world()
 	var/list/opened = null
 	if(fexists(MINE_OPENED_FILE))
@@ -314,31 +319,44 @@ var/global/mine_world_admissions
 			opened = null
 	if(islist(opened) && opened["mine"] == info["mine"] && opened["generation"] == info["generation"] && isnum(opened["at"]))
 		return opened["at"]
+	if(only_kept)
+		return null
 	fdel(MINE_OPENED_FILE)
 	text2file(json_encode(list("mine" = info["mine"], "generation" = info["generation"], "at" = world.realtime)), MINE_OPENED_FILE)
 	return world.realtime
 
+// How long the mine stands open before it falls in: a buried ruin's deadline by tier.
+/proc/mine_world_open_limit()
+	return ruin_world_deadline() || MINE_OPEN_LIMIT
+
 // Minutes left before the mine falls in of its own accord.
 /proc/mine_world_minutes_left()
-	return max(0, round((mine_world_opened_at + MINE_OPEN_LIMIT - world.realtime) / (1 MINUTE), 1))
+	return max(0, round((mine_world_opened_at + mine_world_open_limit() - world.realtime) / (1 MINUTE), 1))
 
 // Warns everyone inside as the mine's time runs out, then lets it fall in.
 /proc/mine_world_timing()
 	if(mine_world_closing || !mine_world_opened_at)
 		return
 	var/left = mine_world_minutes_left()
+	var/ruin = !!ruin_world()
 	if(left <= 0)
 		mine_world_closing = TRUE
-		log_game("Mine world: open [MINE_OPEN_LIMIT / (1 HOUR)] hours; it falls in and everyone inside is carried up.")
-		mine_world_tell(SPAN_DANGER("The timbers groan and give way: the mine is falling in! You are hurried up the shaft with everything you carry."))
+		log_game("Mine world: open [mine_world_open_limit() / (1 MINUTE)] minutes; it falls in and everyone inside is carried up.")
+		if(ruin)
+			mine_world_tell(SPAN_DANGER("The old vaults groan and the ceiling gives way: the ruin is falling in! You are hurried up the stair with everything you carry."))
+		else
+			mine_world_tell(SPAN_DANGER("The timbers groan and give way: the mine is falling in! You are hurried up the shaft with everything you carry."))
 		return
 	if(!mine_world_warned)
 		mine_world_warned = list()
-	for(var/minutes in list(15, 5, 1))
+	for(var/minutes in ruin ? list(5, 1) : list(15, 5, 1))
 		if(left > minutes || ("[minutes]" in mine_world_warned))
 			continue
 		mine_world_warned += "[minutes]"
-		mine_world_tell(SPAN_WARNING("The timbers creak and dust sifts down: the mine will fall in within [minutes] minute\s. Anything left lying here goes to the entrance store; everyone still inside is hurried up the shaft."))
+		if(ruin)
+			mine_world_tell(SPAN_WARNING("Dust trickles from the old vaults: the ruin will fall in within [minutes] minute\s. Anything left lying here goes to the store at the stair; everyone still inside is hurried up."))
+		else
+			mine_world_tell(SPAN_WARNING("The timbers creak and dust sifts down: the mine will fall in within [minutes] minute\s. Anything left lying here goes to the entrance store; everyone still inside is hurried up the shaft."))
 		break
 
 /proc/mine_world_tell(text)
@@ -421,12 +439,22 @@ var/global/mine_world_admissions
 		fdel(MINE_SPILL_FILE)
 		log_game("Mine world: [C.key] came in after the spill; it is gathered again once nobody is left.")
 
+// A buried ruin's time starts with the first one down (a mine's with its world).
+/proc/mine_world_ruin_begins()
+	mine_world_opened_at = mine_world_opened()
+	var/list/info = ruin_world()
+	if(info)
+		log_game("Ruin [info["mine"]]: the first one is down; [ruin_tier_minutes(info["flavor"])] minutes before it falls in.")
+		mine_world_tell(SPAN_NOTICE("<big>The air is old and still. You have [ruin_tier_minutes(info["flavor"])] minutes before this ruin falls in.</big>"))
+
 /proc/mine_world_check()
 	if(!ticker || ticker.current_state != GAME_STATE_PLAYING || persistence_save_in_progress)
 		return
 	mine_world_timing()
 	mine_world_carry_sleepers()
 	if(mine_world_occupied())
+		if(!mine_world_opened_at)
+			mine_world_ruin_begins()
 		mine_world_empty_since = 0
 		if(mine_world_spilled)
 			// Somebody is back (an admin sent them): the spill no longer holds.
@@ -484,6 +512,11 @@ var/global/mine_world_admissions
 		return
 	if(istype(M, /obj/item))
 		if(istype(M, /obj/item/organ) || istype(M, /obj/item/weapon/grab))
+			return
+		// A built thing's own holder (a torch mount's, a pouch's) is no thing to take: only what it holds.
+		if(istype(M, /obj/item/weapon/storage/internal) && !istype(M.loc, /turf))
+			for(var/atom/movable/inside in M)
+				mine_world_spill_add(inside, items, unrecorded, depth + 1)
 			return
 		var/list/entry = region_travel_worn_entry(M)
 		if(entry)

@@ -1869,6 +1869,8 @@
 #include "code\modules\persistence\expedition_land.dm"
 #include "code\modules\persistence\mine_heads.dm"
 #include "code\modules\persistence\mine_world.dm"
+#include "code\modules\persistence\ruin_maps.dm"
+#include "code\modules\persistence\ruin_world.dm"
 #include "code\modules\persistence\derived_assets.dm"
 #include "code\modules\persistence\admission_contract.dm"
 #include "code\modules\persistence\restart_transaction.dm"
