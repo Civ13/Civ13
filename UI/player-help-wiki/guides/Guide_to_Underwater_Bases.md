@@ -96,6 +96,18 @@ The fuel cell runs out in time. To run a base on the land's generators, bring th
 - To get the cable inside, stand beside a hull panel, inside the module or outside it, and use a **hull cable gland** on the panel. Lay cable up to the gland from both sides. A wrench takes the gland out again.
 - Sealed data cable can be laid through a gland too, so the base can join the land's data network.
 
+### Power from another land
+
+An **interconnector station** (40 electronics, spaceflight section, after **Sealed Habitats**) trades power with another land along a subsea cable run out to the edge of the world.
+
+1. Build the station on the shore and fasten it. Run your land cable into it with a coil of cable, and your subsea cable with a coil of subsea cable.
+2. Lay the subsea cable out across the water until it reaches the edge of the world.
+3. Use the station to set a **link key**, then switch it on. The other land builds a station of its own, runs its cable to the edge and uses the same key.
+
+Once a minute each station tells the other what its grid can spare and what it lacks. Power then flows from the land with power to spare to the land that is short of it, up to 300 each way. The receiving station feeds it into its grid like a generator, and the sending station draws it from its grid like any load. Use the station to read its board: the link, both lands' offers and the power flowing each way.
+
+If the cable is cut, the station is switched off or nothing is heard from the other land for a few minutes, the flow stops. The station wears while it trades. Repair it with electronics or copper.
+
 ### Cuts and splicing
 
 An anchor dropped on a subsea cable, a trawl dragged over it or an explosion close by cuts it, and nothing flows past the cut. Use the landing station to read its board: the supply and demand, the length of the run, and where each break is. A diver mends a cut by using a piece of subsea cable on it. Wirecutters take subsea cable up, slowly.
