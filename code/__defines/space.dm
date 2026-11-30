@@ -18,6 +18,8 @@
 #define STATION_PLAN_SIDE 7
 #define STATION_PLAN_MAX_MODULES 12
 #define DESIGN_CODE_STATION_MAX 400
+// Underwater base plans (space/seabase_plan.dm): name, hull rating, 12 slots.
+#define DESIGN_CODE_SEABASE_MAX 400
 
 /// Rocket plans (space/rocket_plan.dm): one stack of pieces from the pad up.
 #define ROCKET_PLAN_MAX_PIECES 20
