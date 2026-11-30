@@ -107,6 +107,7 @@ var/global/list/river_moved = list()
 			to_chat(user, "A sea current sets [dir2text(direction)] here. It will carry off anything left adrift.")
 		else
 			to_chat(user, "The current flows [dir2text(direction)].")
+	rip_examine(user)
 
 /turf/floor/beach/water/proc/river_wake_if_occupied()
 	if (!river_current_direction(src))
