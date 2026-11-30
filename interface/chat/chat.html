@@ -2201,6 +2201,7 @@
             const askedAt = performance.now();
             let firstAudioMs = 0;
             let finished = false;
+            let drained = false;
             let deadline = null;
             let firstChunk = null;
             const job = { cancel: stop };
@@ -2252,7 +2253,7 @@
                 node.onended = function () {
                     nodes.delete(node);
                     node.disconnect();
-                    if (finished && !nodes.size) complete(true);
+                    if (drained && !nodes.size) complete(true);
                 };
                 const start = Math.max(end, context.currentTime + (end ? 0.02 : 0.08));
                 node.start(start);
@@ -2294,6 +2295,7 @@
                         }
                     }
                     if (!finished || partial) throw new Error('Incomplete local speech');
+                    drained = true;
                     if (!nodes.size) complete(true);
                 } finally {
                     reader.releaseLock();
