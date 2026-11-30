@@ -2543,8 +2543,18 @@ class StagedBuildTests(unittest.TestCase):
             {'id': 'yard', 'name': 'Yard', 'kind': 'RAILYARD', 'port': 1725, 'map': 'maps/small/tiny.dmm'},
         ]
         group = self.priority_group()
-        self.assertEqual([0, 0, 1, 1, 2, 3], [shard_group.RegionHost.compile_tier(group, id)
+        tier = shard_group.RegionHost.compile_tier
+        # Nothing linked to the mainland: land, then sea, then specialty worlds, after any linked region.
+        self.assertEqual([0, 0, 101, 101, 102, 103], [tier(group, id, links={})
                          for id in ('gaia', 'lobby', 'deep', 'shore', 'sea', 'yard')])
+        # Val (2026-11-30): linked regions compile in order of their link distance from the mainland.
+        links = {'gaia': {'sea'}, 'sea': {'gaia', 'shore'}, 'shore': {'sea'}}
+        self.assertEqual([0, 1, 2, 101, 103], [tier(group, id, links=links)
+                         for id in ('gaia', 'sea', 'shore', 'deep', 'yard')])
+        # The real world links table: Atlantic Ocean compiles first after Gaia.
+        distances = shard_group.link_distances('gaia', shard_group.world_neighbours())
+        self.assertEqual(1, distances['atlantic'])
+        self.assertEqual(['atlantic'], [id for id, steps in distances.items() if steps == 1])
         land, ocean, yard = [self.host(group, id) for id in ('shore', 'sea', 'yard')]
         for host in (land, ocean, yard):
             host.state_dir.mkdir(parents=True)
@@ -2556,11 +2566,11 @@ class StagedBuildTests(unittest.TestCase):
         directory = land.repo.parent / '.staging' / 'compile-queue'
         directory.mkdir()
         self.machine.pids.add(4141)
-        for tier in (1, 2):
+        for level in (1, 2):
             shard_group.write_json_atomic(directory / 'active.json',
-                                          {'pid': 4141, 'started': int(time.time()), 'tier': tier})
+                                          {'pid': 4141, 'started': int(time.time()), 'tier': level})
             self.assertFalse(land.higher_compile_waiting(directory, 1))
-            self.assertEqual(tier == 1, ocean.higher_compile_waiting(directory, 2))
+            self.assertEqual(level == 1, ocean.higher_compile_waiting(directory, 2))
             self.assertTrue(yard.higher_compile_waiting(directory, 3))
 
     def test_waiting_priority_stage_does_not_preempt_an_active_compile(self):

@@ -294,6 +294,21 @@ def world_neighbours(table=None):
     return out
 
 
+def link_distances(start, links):
+    """{region id: links walked from start} over a world_neighbours map (start itself is 0)."""
+    distances = {start: 0}
+    frontier = [start]
+    while frontier:
+        following = []
+        for here in frontier:
+            for there in sorted(links.get(here) or ()):
+                if there not in distances:
+                    distances[there] = distances[here] + 1
+                    following.append(there)
+        frontier = following
+    return distances
+
+
 def load_group(path, persist_ports=True):
     group = json.loads(Path(path).read_text(encoding='utf-8-sig'))
     if not isinstance(group, dict):
@@ -1281,16 +1296,27 @@ class RegionHost(Host):
         with self.group_slot('handover.lock', 'handover', self.record, wait_seconds):
             yield
 
+    # Val (2026-11-30): after an update, regions compile in the order players can reach them
+    # from the mainland, Atlantic Ocean first after Gaia. A region the world links table joins
+    # to the mainland compiles at its link distance (1, 2, ...); one it does not reach follows
+    # every reachable region, land before sea before the specialty worlds.
+    UNREACHED_COMPILE_TIER = 100
+
     @staticmethod
-    def compile_tier(group, region_id):
+    def compile_tier(group, region_id, links=None):
         kind = next((r['kind'] for r in group['regions'] if r['id'] == region_id), None)
-        if region_id == group['mainland'] or kind == 'GATEWAY':
+        mainland = group['mainland']
+        if region_id == mainland or kind == 'GATEWAY':
             return 0
+        distance = link_distances(mainland, world_neighbours() if links is None else links).get(region_id)
+        if distance:
+            return distance
+        base = RegionHost.UNREACHED_COMPILE_TIER
         if kind in ('SURFACE', 'UNDERGROUND'):
-            return 1
+            return base + 1
         if kind == 'OCEANIC':
-            return 2
-        return 3  # expedition, tutorial, orbital, rail yard, battle and other specialty worlds
+            return base + 2
+        return base + 3  # expedition, tutorial, orbital, rail yard, battle and other specialty worlds
 
     def has_compile_priority(self, group=None):
         group = group if group is not None else load_group(self.config['group_config'])
