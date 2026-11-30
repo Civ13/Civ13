@@ -96,7 +96,7 @@ Wolves, bears, big cats and other predators can't be tamed.
 
 - Carcasses in or beside rivers can drift away. Drag a kill ashore before you butcher it.
 - A predator that has just eaten is the safest one to walk past. One that is wandering and watching you may be hungry.
-- Game near a busy camp gets hunted out. New animals arrive away from people, so go further out to hunt.
+- Game turns up around you as you travel, but never near a busy camp. An area where several animals were killed stays scarce for a few hours, so move on to fresh ground to keep hunting.
 - In winter, snares catch half as often. Fur from bears, wolves and foxes makes the warmest clothes (see [Fur Clothing](../Starter_Guide.md#fur-clothing)).
 
 ## See also
