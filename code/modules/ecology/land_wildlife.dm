@@ -72,6 +72,8 @@
 
 /datum/on_demand_kind/land/New(datum/ecology_species/S)
 	..()
+	if (!istype(S) || !length(S.spawn_types))
+		return // constructed bare (load-construction sweep): an empty kind
 	species = S
 	name = S.name
 	path = S.spawn_types[1]
