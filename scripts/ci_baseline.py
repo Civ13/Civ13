@@ -3517,7 +3517,7 @@ SUITES = {
         'code/game/mob/inventory.dm', 'code/game/mob/mob_defines.dm',
         'code/game/mob/living/carbon/human/inventory.dm',
         'code/game/mob/living/carbon/human/update_icons.dm',
-        'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/game/objects/buckling.dm', 'code/game/objects/items/clothing/glasses/glasses.dm',
         'code/modules/1713/machinery/modular_vehicles/wheels.dm',
         'code/modules/magic/magic_items.dm',
         'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',

@@ -145,14 +145,21 @@ def screen_overlay(user, mode):
 
 def unbuckle_commander_optics(user, mode):
     prepare_eye_removal(user)
-    declaration = "/obj/structure/bed/chair/commander/nvg/user_unbuckle_mob"
+    declaration = "/obj/structure/bed/chair/commander/nvg/unbuckle_mob"
     path = "code/modules/1713/machinery/modular_vehicles/wheels.dm"
-    body = adapter.extract(adapter.read(path), declaration)
-    body = body.split("\tvar/mob/living/M = unbuckle_mob()", 1)[0]
-    unbuckle = adapter.project(f"{declaration}()\n{body}", declaration,
-                               "buckled_mob, overtype, src",
-                               {"to_chat": lambda *_: None, "isnull": lambda value: value is None})
-    unbuckle(user, mode, user.buckled)
+    body = adapter.extract(adapter.read(path), declaration).replace("..()", "parent_unbuckle(src)")
+
+    def parent_unbuckle(seat):
+        if seat.buckled_mob is not user or user.buckled is not seat:
+            return None
+        user.buckled = None
+        seat.buckled_mob = None
+        return user
+
+    unbuckle = adapter.project(f"{declaration}()\n{body}", declaration, "src, overtype", {
+        "parent_unbuckle": parent_unbuckle, "isnull": lambda value: value is None,
+    })
+    return unbuckle(user.buckled, mode)
 
 
 def active_goggles(mode):
@@ -259,6 +266,32 @@ class ThermalGogglesRenderingTest(unittest.TestCase):
                     self.assertEqual(screen_overlay(wearer, "nvg"), ["nvg"])
                 unbuckle_commander_optics(wearer, "nvg")
                 self.assertEqual(screen_overlay(wearer, "nvg"), [])
+
+    def test_forced_seat_exit_preserves_only_wearable_optics(self):
+        buckling = adapter.read("code/game/objects/buckling.dm")
+        for entry_point in ("/obj/Destroy", "/obj/proc/user_buckle_mob"):
+            self.assertIn("\tunbuckle_mob()", adapter.extract(buckling, entry_point).splitlines())
+        wheels = adapter.read("code/modules/1713/machinery/modular_vehicles/wheels.dm")
+        manual_exit = adapter.extract(wheels, "/obj/structure/bed/chair/commander/nvg/user_unbuckle_mob")
+        self.assertIn("\tvar/mob/living/M = unbuckle_mob()", manual_exit.splitlines())
+
+        for mode in ("nvg", "thermal"):
+            for has_goggles in (False, True):
+                with self.subTest(mode=mode, has_goggles=has_goggles):
+                    gear = active_goggles(mode) if has_goggles else None
+                    wearer = wearer_with_goggles(gear)
+                    setattr(wearer, mode, has_goggles)
+                    wearer.commander_optics_mode = mode
+                    wearer.buckled = SimpleNamespace(buckled_mob=wearer)
+                    self.assertEqual(screen_overlay(wearer, mode), [mode])
+
+                    self.assertIs(unbuckle_commander_optics(wearer, mode), wearer)
+                    self.assertIsNone(wearer.buckled)
+                    self.assertIsNone(wearer.commander_optics_mode)
+                    self.assertEqual(screen_overlay(wearer, mode), [mode] if has_goggles else [])
+                    if has_goggles:
+                        self.assertTrue(drag_worn_goggles(gear, wearer))
+                        self.assertEqual(screen_overlay(wearer, mode), [])
 
     def test_ditch_weed_optics_are_runtime_only(self):
         fields = adapter.read("code/game/mob/mob_defines.dm")
