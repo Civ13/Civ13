@@ -230,7 +230,7 @@ After **Mechanized Warfare** you can craft a **bow ramp frame** from 8 steel. It
 - **Lowered:** everyone aboard can walk straight off the bow.
 - **Working it:** use the **Raise or Lower Bow Ramp** verb while you stand next to it, either aboard or ashore.
 - **Jamming:** a ramp that has been shot through jams.
-- **Beaching:** a ship stops where the water ends, so run her bow up to the shore before you lower the ramp.
+- **Beaching:** a landing craft can run her bow one tile up onto a beach or other open ground. Steer straight in and she stops there; she cannot go further or turn until you back her off into the water. A ship without a bow ramp still stops where the water ends.
 
 ### Fitting it out
 
