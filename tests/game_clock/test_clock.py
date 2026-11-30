@@ -19,7 +19,7 @@ SOURCE = ROOT / 'code/__defines/time_of_day.dm'
 def clock(source):
     # Translate DM's switch labels to equivalent if/else-if tests. Everything
     # else is projected by the shared adapter, which fails on unknown syntax.
-    body = source.split('/proc/clock_time()\n', 1)[1].split('\n#undef', 1)[0]
+    body = adapter.extract(source, '/proc/clock_time')
     lines = []
     in_switch = False
     labels = 0
@@ -48,6 +48,26 @@ def clock(source):
 
 
 class ClockTests(unittest.TestCase):
+    def test_display_parts(self):
+        source = SOURCE.read_text(encoding='utf-8-sig')
+        format_clock = clock(source)
+        source_before_undef = source.split('\n#undef ', 1)[0]
+        read_parts = adapter.project(source_before_undef, '/proc/clock_display_parts', 'clock_text', {
+            'copytext': lambda text, start, end=None: text[start - 1:end - 1 if end else None],
+            'text2num': int,
+            'list': lambda *values: values,
+        })
+        for minutes, phase, expected in (
+            (62, 'Morning', (8, 2, 'AM')),
+            (60, 'Midday', (12, 0, 'PM')),
+            (60, 'Night', (12, 0, 'AM')),
+            (35, 'Afternoon', (3, 35, 'PM')),
+            (0, 'Dark Night', (0, 0, 'AM')),
+            (2.5, 'Morning', (7, 2, '5 AM')),
+        ):
+            with self.subTest(minutes=minutes, phase=phase):
+                self.assertEqual(read_parts(format_clock(minutes, phase)), expected)
+
     def test_minute_boundaries(self):
         format_clock = clock(SOURCE.read_text(encoding='utf-8-sig'))
         for minutes, expected in ((0, '07:00 AM'), (2, '07:02 AM'),

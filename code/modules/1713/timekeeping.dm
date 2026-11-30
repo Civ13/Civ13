@@ -28,10 +28,10 @@
 // "about 3 o'clock in the afternoon", from the current game time rounded to
 // step minutes (60 or 30).
 /proc/rough_clock(step = 60)
-	var/exact = clock_time()
-	var/hr = text2num(copytext(exact, 1, 3))
-	var/mn = text2num(copytext(exact, 4, 6))
-	var/pm = copytext(exact, 7) == "PM"
+	var/list/parts = clock_display_parts(clock_time())
+	var/hr = parts[1]
+	var/mn = parts[2]
+	var/pm = parts[3] == "PM"
 	var/h24 = (hr % 12) + (pm ? 12 : 0)
 	var/total = round((h24 * 60 + mn) / step + 0.5) * step
 	total %= 1440

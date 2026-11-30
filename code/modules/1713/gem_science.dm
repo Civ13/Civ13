@@ -141,9 +141,10 @@
 	var/exact = clock_time()
 	if (watch && (watch.jewelled || watch.quartz_movement))
 		return "It is now [exact]."
-	var/hr = text2num(copytext(exact, 1, 3))
-	var/min = text2num(copytext(exact, 4, 6))
-	var/ampm = copytext(exact, 7)
+	var/list/parts = clock_display_parts(exact)
+	var/hr = parts[1]
+	var/min = parts[2]
+	var/ampm = parts[3]
 	min = round(min / 15) * 15
 	if (min >= 60)
 		min = 0
