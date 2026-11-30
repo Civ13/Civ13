@@ -58,8 +58,10 @@
 	var/sleeping = FALSE		//Carbon
 	var/resting = FALSE			//Carbon
 
-	var/nvg = FALSE
-	var/thermal = FALSE
+	var/nvg = FALSE // Wearable optics.
+	var/thermal = FALSE // Wearable optics.
+	var/commander_optics_mode // FALSE records a seat that could not activate its optics.
+	var/tmp/ditch_weed_thermal = FALSE // Its expiry runs on an in-process timer.
 
 	var/lying = FALSE
 	var/prone = FALSE

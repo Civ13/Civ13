@@ -360,8 +360,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 		shoes = null
 		update_inv_shoes()
 	else if (W == eyes)
-		eyes = null
-		update_inv_eyes()
+		unequip_eyes()
 	else if (W == shoulder)
 		shoulder = null
 		update_inv_shoulder()
