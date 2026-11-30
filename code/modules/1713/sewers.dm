@@ -450,6 +450,8 @@ var/global/list/sewer_pumps = list()
 	drain_hollow_water()
 	// Culverts carry hollow water away under the ground (flood_works.dm).
 	culverts_minute()
+	// Retention ponds take in hollow water and soak it away (flood_extras.dm).
+	retention_ponds_minute()
 	// Pumps burn the minute they just ran.
 	for (var/obj/structure/sewer_pump/P in sewer_pumps)
 		if (P.z == z_level)
