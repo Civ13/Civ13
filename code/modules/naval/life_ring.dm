@@ -46,6 +46,15 @@
 	..()
 	update_icon()
 
+// Thrown, it lands flat on the water where it comes down.
+/obj/item/life_ring/throw_impact(atom/hit_atom, speed)
+	. = ..()
+	update_icon()
+
+/obj/item/life_ring/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	. = ..()
+	update_icon()
+
 /obj/item/life_ring/pickup(mob/user)
 	..()
 	icon_state = "life_ring"
