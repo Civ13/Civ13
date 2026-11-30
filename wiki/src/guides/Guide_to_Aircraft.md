@@ -59,7 +59,7 @@ The **twin-engine plane** is **5 tiles** across the wings and 4 long, with an en
 
 The **airliner** is the twin-engine plane with a long cabin: 5 tiles across and **6** long, with the pilot and **six passenger seats** either side of an aisle you can walk down, and a door on each cabin row. The hangar builds it in a **6x6** square northeast of the press. Like the twin it has an engine and a fuel tank on each wing. It needs **16 tiles** of runway, 5 wide, or **30** of open ground, and more when it is loaded. It is too big to hangar.
 
-The **jet fighter** uses the twin-engine plane's airframe, 5 tiles across and 4 long, with a **turbojet** under each wing instead of propellers and room for the **pilot only**. Both turbojets burn **diesel**, and they burn a lot of it. Each one has its own tank, so fill both. They start and stop together, like the twin's engines. It needs a long roll: **16 tiles** of runway, 5 wide, or **32** of open ground. In the air it is the fastest plane there is. It is too big to hangar.
+The **jet fighter** uses the twin-engine plane's airframe, 5 tiles across and 4 long, with a **turbojet** under each wing instead of propellers and room for the **pilot only**. Both turbojets burn **diesel**, and they burn a lot of it. Each one has its own tank, so fill both. They start and stop together, like the twin's engines, and their nozzles glow while they run. It needs a long roll: **16 tiles** of runway, 5 wide, or **32** of open ground. In the air it is the fastest plane there is. It is too big to hangar.
 
 ## The helicopter
 
