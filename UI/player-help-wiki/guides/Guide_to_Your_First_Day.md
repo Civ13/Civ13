@@ -247,6 +247,8 @@ During your first two days your characters start a short walk from where the mos
 
 When the game asks where your new character should start, look for **Near NAME's signal fire**. Someone at that fire has invited newcomers: choose it and you start a short walk from the fire, and you are told which way it lies. You arrive on your own, not as a member of anything; joining a faction still happens face to face.
 
+On lands with random starts you may also see **Near the Town of NAME** (or Village, City and so on). Every settlement of Village rank or higher with a standing hall is listed, best first. You start a fair walk outside the settlement, are told which way its hall lies, and people near the hall hear that a newcomer is on the way. You still arrive on your own.
+
 ## If you die
 
 **Death clears what your character knew**, but for one real day it can be recovered. Your next character keeps the subjects, scholarship and body skills of the last one if it starts within 150 tiles of where you died, in one of two ways:
