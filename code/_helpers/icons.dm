@@ -654,9 +654,10 @@ proc/adjust_brightness(var/color, var/value)
 	RGB[3] = Clamp(RGB[3]+value,0,255)
 	return rgb(RGB[1],RGB[2],RGB[3])
 
-proc/sort_atoms_by_layer(var/list/atoms)
+/// Sort atoms by layer. Pass in_place only when the caller owns the input list.
+proc/sort_atoms_by_layer(var/list/atoms, in_place = FALSE)
 	// Comb sort icons based on levels
-	var/list/result = atoms.Copy()
+	var/list/result = in_place ? atoms : atoms.Copy()
 	var/gap = result.len
 	var/swapped = TRUE
 	while (gap > 1 || swapped)
