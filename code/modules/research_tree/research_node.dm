@@ -1333,6 +1333,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/closet/crate/cart/wooden" = "carts",
 		"/obj/covers/wood/ramp" = "carts",
 		"/obj/structure/vehicle/carriage" = "carts",
+		"/obj/structure/vehicle/carriage/chariot" = "bronze_weapons",
 		"/obj/structure/vehicle/bicycle/running" = "wagons_ships",
 		"/obj/structure/vehicle/raft" = "carts",
 		"/obj/structure/safehouse_depot" = "carts",
