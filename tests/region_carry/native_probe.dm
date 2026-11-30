@@ -335,13 +335,39 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 		require(istype(rebuilt_manual) && rebuilt_manual.node_id == "basic_tools", "travel lost manual ID")
 		H.persistence_owner_ckey = "carryprobescholar"
 		H.scholarship = list("engineering" = 30.5, "mathematics" = 15)
+		H.stats["crafting"] = list(160, 160)
+		H.skill_mastery = list(skill_mastery_key("engineering", 150), skill_mastery_key("military", "school"))
 		var/list/scholar_payload = region_travel_decode(H.region_travel_payload(list()))
 		require(scholar_payload && scholar_payload["v"] == 3, "scholarship payload not version 3")
 		var/mob/living/human/scholar = region_travel_build(scholar_payload, D)
 		require(scholar.scholar_level("engineering") == 30.5 && scholar.scholar_level("mathematics") == 15 && scholar.known_recipe_nodes.len == 2, "travel lost scholarship")
+		require(length(scholar.skill_mastery) == 2 && (skill_mastery_key("engineering", 150) in scholar.skill_mastery) && (skill_mastery_key("military", "school") in scholar.skill_mastery), "travel lost paid mastery milestones")
+		var/old_persistence = map.persistence
+		var/old_recipe_books = map.recipe_books
+		var/old_book_research = map.book_research
+		map.persistence = TRUE
+		map.recipe_books = TRUE
+		map.book_research = TRUE
+		require(!scholar.note_skill_mastery("crafting") && scholar.scholar_level("engineering") == 30.5, "first skill use after travel paid the old milestone again")
+		require(!scholar.note_martial_mastery(8), "first martial use paid the old mastery again")
+		scholar.stats["crafting"] = list(200, 200)
+		require(scholar.note_skill_mastery("crafting") == 8 && scholar.scholar_level("engineering") == 38.5, "a new milestone did not pay normally after travel")
+		map.persistence = old_persistence
+		map.recipe_books = old_recipe_books
+		map.book_research = old_book_research
+		var/list/duplicate_mastery = scholar_payload.Copy()
+		var/milestone = skill_mastery_key("engineering", 150)
+		duplicate_mastery["skill_mastery"] = list(milestone, milestone)
+		require(!region_travel_decode(json_encode(duplicate_mastery)), "duplicate mastery record was accepted")
+		duplicate_mastery["skill_mastery"] = list("mastery:engineering:999")
+		require(!region_travel_decode(json_encode(duplicate_mastery)), "unknown mastery record was accepted")
+		duplicate_mastery["skill_mastery"] = list()
+		duplicate_mastery["skill_mastery"][milestone] = "hidden value"
+		require(!region_travel_decode(json_encode(duplicate_mastery)), "associative mastery record was accepted")
 		scholar_payload["scholarship"] = list("engineering" = 500)
 		require(!region_travel_decode(json_encode(scholar_payload)), "out-of-range scholarship accepted")
 		H.scholarship = null
+		H.skill_mastery = null
 		book_payload["v"] = 99
 		require(!region_travel_decode(json_encode(book_payload)), "future payload accepted")
 		book_payload["v"] = 1
