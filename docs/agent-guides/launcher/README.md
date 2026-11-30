@@ -11,6 +11,13 @@ activation still apply to those actions. Missing native, graphical or
 save/load evidence belongs in the report and never blocks a source fix.
 Do not turn an evidence limitation into a new approval requirement.
 
+<!-- 2026-11-30: MIDI keyboards -->
+Launcher 1.5.56 adds MIDI keyboards (MidiKeyboard.cs, game side instrument_midi.dm). BYOND 516's browser refuses
+Web MIDI, so when Windows lists a MIDI input the join link carries `civ13_midi=<random key>` and the launcher starts
+itself again as `--midi --host --port --watch-pid` (key on stdin, no window). The helper opens every MIDI input
+through winmm and sends each chord as one world topic with only the key's sha1; it closes with the game, and stops
+after 20 answers of `-1` (the player left that world). No settings or UI: VMPK works through loopMIDI.
+
 <!-- 2026-11-28: Explicit mainland updates -->
 The Windows **Save, update and restart** action still does a normal warned save and
 validated handover on the mainland with players connected. If an automatic handover

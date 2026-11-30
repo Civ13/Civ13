@@ -1,5 +1,7 @@
 # VMPK to BYOND 516 MIDI check (about 10 minutes)
 
+Result (2026-11-30, BYOND 516.1689): FAIL B, the browser refuses MIDI with no prompt. The launcher reads the keyboard instead; see ../README.md.
+
 This checks one thing: can a page in the BYOND 516 client's built-in browser hear a MIDI keyboard? If it can, VMPK (or a real keyboard) can play Civ13 instruments live later. The probe is a tiny standalone world with no game code and no saves.
 
 ## What you need
