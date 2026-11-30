@@ -2280,38 +2280,17 @@
 			C.color1 = map.custom_civs[H.civilization][7]
 			C.color2 = map.custom_civs[H.civilization][8]
 			C.update_icon()
+		else if (istype(O, /obj/item/statue_figurine))
+			var/obj/item/statue_figurine/SF = O
+			SF.figurine_design(user, recipe.use_material)
+
 		else if (istype(O, /obj/structure/religious/statue))
 			var/obj/structure/religious/statue/RB = O
 			RB.statue_material = recipe.use_material
 			RB.name = customname
 			RB.desc = customdesc
-			var/list/possible_clothes = era_options(list("none" = null, "toga" = null, "tunic" = 1, "medieval" = 2, "king" = 2,
-				"templar" = 2, "knight" = 2, "colonial" = 3, "modern civilian" = 4, "modern military" = 5))
-			var/inpc = WWinput(user, "What clothing to add?", "Statue", "none", possible_clothes)
-			var/list/possible_objects = era_options(list("none" = null, "spear" = null, "spear and roman shield" = 1,
-				"spear and oval shield" = 1, "spear and semioval shield" = 2, "sword and roman shield" = 2,
-				"sword and oval shield" = 2, "sword and semioval shield" = 2, "flag" = 2, "rifle" = 3,
-				"pistol" = list(4, 6), "assault rifle" = 7))
-
-			var/inpo = WWinput(user, "What object or objects to add?", "Statue", "none", possible_objects)
-			if (inpc != "none")
-				RB.statue_layers += "cl_[inpc]"
-			if (inpo != "none")
-				if (findtext(inpo, " and "))
-					if (findtext(inpo, "spear"))
-						RB.statue_layers += "obj_spear"
-					else if (findtext(inpo, "sword"))
-						RB.statue_layers += "obj_sword"
-
-					if (findtext(inpo, "roman shield"))
-						RB.statue_layers += "obj_shield1"
-					else if (findtext(inpo, "oval shield"))
-						RB.statue_layers += "obj_shield3"
-					else if (findtext(inpo, "semioval shield"))
-						RB.statue_layers += "obj_shield2"
-				else
-					RB.statue_layers += "obj_[inpo]"
-			RB.update_icon()
+			// Pose, clothing, objects and inscription (statue_design.dm).
+			RB.statue_design(user)
 
 		else if (istype(O, /obj/structure/supplier))
 			build_override_supply = new /obj/structure/supplier

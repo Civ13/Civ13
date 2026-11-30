@@ -908,6 +908,12 @@ obj/structure/religious/monument
 /obj/structure/religious/statue/update_icon()
 	..()
 	overlays.Cut()
+	// A seated, raised-arm, kneeling or riding figure (statue_design.dm).
+	if (statue_pose_icon())
+		var/material/PM = get_material_by_name(statue_material)
+		if (PM)
+			color = PM.icon_colour
+		return
 	for (var/i in statue_layers)
 		if (findtext(i, "cl_"))
 			var/image/timg = image(icon, i)

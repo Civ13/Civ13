@@ -855,6 +855,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/gun/projectile/revolver/peacemaker" = "rifling",
 		"/obj/item/weapon/gun/projectile/shotgun/coachgun" = "rifling",
 		// ritual_worship
+		"/obj/item/statue_figurine" = "ritual_worship",
 		"/obj/structure/altar/bamboo" = "ritual_worship",
 		"/obj/structure/altar/stone/material/obsidian" = "ritual_worship",
 		"/obj/structure/researchdesk/chad" = "ritual_worship",
