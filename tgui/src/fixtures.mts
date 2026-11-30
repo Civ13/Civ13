@@ -370,3 +370,78 @@ add('computer-factory', 'computer.tmpl', { ...computerLan, active: 'factory', fa
   { name: 'ore crusher', state: 'working', rate: 12, power: 3.5, detail: 'iron ore' }, { name: 'smelter', state: 'starved', rate: 0, power: 0.4, detail: 'waiting for crushed ore' },
   { name: 'ingot press', state: 'working', rate: 6, power: 2, detail: '' }] }] } }, 'Minicomputer');
 add('computer-lan-fault', 'computer.tmpl', { ...computer, active: 'mail', lan: { hostname: 'HARBOUR-1', address: 0, fault: 'It is not standing on data cable.' } }, 'Minicomputer');
+// The 2013 desktop shell; the game opens it larger than the command line.
+const desk: [number, number] = [800, 600];
+const lanPrograms = [['net', 'Network', 'Name this machine, list the network and host services.'], ['dir', 'Directory', 'Every machine and service you can reach, routers included.'],
+  ['mail', 'Mail', 'Send and read mail through a mail server.'], ['chat', 'Chat', 'Talk live in a chat server\'s room.'], ['board', 'Board', 'Read and post on a bulletin board server.'],
+  ['web', 'Browser', 'Read the sites other players host.'], ['market', 'Market', 'Read and post listings on a player market.'],
+  ['registry', 'Registry', 'Look up permits, plates, deeds and warrants in a registry.'], ['factory', 'Factory', 'Read the factory monitors on the network.'],
+  ['smarthome', 'Smart Home', 'Send commands to the smart hubs on the network.']];
+const desktop: ComputerData = {
+  name: 'desktop computer', shell: 'desktop', os_name: 'Unga OS 94', os_version: '2013 edition', powered: 1, case_open: 0, status: '', boot_lines: ['Unga OS 94', 'Starting the desktop...'],
+  hardware: [
+    { index: 1, slot: 'cpu', slot_label: 'Processor', name: 'microprocessor', detail: 'tier 2', icon: 'cpu_chip_blue' },
+    { index: 2, slot: 'drive', slot_label: 'Storage', name: 'hard drive', detail: '64 KB', icon: 'card_small' },
+    { index: 3, slot: 'net', slot_label: 'Network', name: 'network card', detail: '', icon: 'card_ram' },
+  ],
+  empty_slots: [{ slot: 'media', slot_label: 'Media' }, { slot: 'expansion', slot_label: 'Expansion' }],
+  programs: [{ id: 'files', name: 'Files', desc: 'Write, read, print and copy text files.', available: 1, reason: '' },
+    ...lanPrograms.map(([id, name, desc]) => ({ id, name, desc, available: 1, reason: '' }))],
+  active: '', files: null,
+};
+const desktopLan: ComputerData = { ...desktop, lan: { hostname: 'QUAY-OFFICE', address: 3, fault: '' } };
+add('computer-desktop', 'computer.tmpl', desktop, 'Desktop computer', desk);
+add('computer-desktop-hardware', 'computer.tmpl', { ...desktop, tab: 'hardware', case_open: 1 }, 'Desktop computer', desk);
+add('computer-desktop-files', 'computer.tmpl', { ...desktop, active: 'files', status: 'Saved WWW-INDEX.', files: { ...computerFiles, drive: { name: 'hard drive', used_kb: 1.9, capacity_kb: 64 },
+  list: [{ index: 1, name: 'NOTES', size_kb: 0.4 }, { index: 2, name: 'WWW-INDEX', size_kb: 0.3 }, { index: 3, name: 'WWW-PRICES', size_kb: 0.2 }], disk: null, printer: null } }, 'Desktop computer', desk);
+add('computer-desktop-mail', 'computer.tmpl', { ...desktopLan, active: 'mail', mail: {
+  servers: ['HARBOUR-1'], inbox: [{ server: 'HARBOUR-1', index: 4, from: 'MILL', subject: 'Flour is ready', unread: 1 }, { server: 'HARBOUR-1', index: 2, from: 'TOWNHALL', subject: 'Dock fees', unread: 0 }],
+  open: null, max_subject: 40, max_body: 1000 } }, 'Desktop computer', desk);
+add('computer-desktop-dir', 'computer.tmpl', { ...desktopLan, active: 'dir', dir: { hosts: [
+  { hostname: 'QUAY-OFFICE', services: [], local: 1, self: 1 }, { hostname: 'HARBOUR-1', services: ['mail server', 'chat server'], local: 1, self: 0 },
+  { hostname: 'TOWNHALL', services: ['bulletin board', 'registry'], local: 0, self: 0 }, { hostname: 'MILL', services: ['web site', 'market'], local: 0, self: 0 }] } }, 'Desktop computer', desk);
+add('computer-desktop-web', 'computer.tmpl', { ...desktopLan, active: 'web', web: { sites: ['MILL', 'TOWNHALL'], site: 'MILL', pages: ['INDEX', 'PRICES', 'HOURS'], page: 'INDEX', prefix: 'WWW-',
+  body: '# The mill on the east bank\nFlour, bran and feed, ground to order.\n\n* Today\'s list is on [[PRICES]]\n* We are open as on [[HOURS]]\n* Dock fees are posted at [[TOWNHALL/FEES]]\n\nBring your own sacks.' } }, 'Desktop computer', desk);
+add('computer-desktop-web-sites', 'computer.tmpl', { ...desktopLan, active: 'web', web: { sites: ['MILL', 'TOWNHALL'], site: '', pages: null, page: '', body: null, prefix: 'WWW-' } }, 'Desktop computer', desk);
+const market: ComputerData['market'] = { servers: ['MILL'], server: 'MILL', moderator: 0, max_ads: 40, max_title: 40, max_body: 600, ads: [
+  { index: 3, title: 'Twelve sacks of flour', price: '4 silver a sack', seller: 'MILL', body: 'Collect at the east bank before dusk.', mine: 0 },
+  { index: 5, title: 'Rope, 30 fathoms', price: '2 silver', seller: 'QUAY-OFFICE', body: '', mine: 1 }] };
+add('computer-desktop-market', 'computer.tmpl', { ...desktopLan, active: 'market', status: 'Listed.', market }, 'Desktop computer', desk);
+const registry: ComputerData['registry'] = { servers: ['TOWNHALL'], server: 'TOWNHALL', books: ['DEEDS', 'PERMITS', 'PLATES'], book: 'PERMITS', query: '', clerk: 0, max_field: 40, max_notes: 600, entries: [
+  { index: 7, book: 'PERMITS', id: 'P-014', holder: 'Mira Vale', notes: 'Fishing, east quay. Runs to midwinter.' },
+  { index: 9, book: 'PERMITS', id: 'P-015', holder: 'Oskar Dunn', notes: 'Market stall, two carts.' }] };
+add('computer-desktop-registry', 'computer.tmpl', { ...desktopLan, active: 'registry', registry }, 'Desktop computer', desk);
+add('computer-desktop-registry-clerk', 'computer.tmpl', { ...desktopLan, lan: { hostname: 'TOWNHALL', address: 1, fault: '' }, active: 'registry', status: 'Entry saved in PERMITS.', registry: { ...registry, clerk: 1 } }, 'Desktop computer', desk);
+add('computer-registry', 'computer.tmpl', { ...computerLan, active: 'registry', registry: { ...registry, book: '', query: 'vale', entries: [registry.entries![0], { index: 12, book: 'DEEDS', id: 'D-003', holder: 'Mira Vale', notes: 'Boathouse, east quay.' }] } }, 'Minicomputer');
+add('computer-laptop', 'computer.tmpl', { ...desktop, name: 'laptop', empty_slots: [], hardware: [...desktop.hardware!, { index: 4, slot: 'power', slot_label: 'Battery', name: 'laptop battery', detail: '82% charge', icon: 'laptop_battery' }] }, 'Laptop', desk);
+// The smart hubs in reach, as a resident sees them; a guest gets no devices.
+const smarthome: ComputerData['smarthome'] = {
+  hubs: [{ id: 'hub-4f2a', name: 'hearth', owner: 'Mira Vale', access: 'resident' }, { id: 'hub-9c11', name: 'boathouse', owner: 'Tomas Reed', access: 'guest' }],
+  hub: 'hub-4f2a', access: 'resident', max_command: 200,
+  devices: [{ label: 'kitchen lamp', kind: 'light', state: 'on' }, { label: 'porch lamp', kind: 'light', state: 'off' }, { label: 'kettle', kind: 'plug', state: 'off' }, { label: 'front door', kind: 'lock', state: 'locked' }],
+  help: 'Say "hearth" then: status, devices, time, lights on or off, a device name with on or off, lock or unlock a door, lock up, timer 5 minutes, timers, cancel timers.',
+};
+add('computer-desktop-smarthome', 'computer.tmpl', { ...desktopLan, active: 'smarthome', status: 'Hearth: Porch lamp off.', smarthome }, 'Desktop computer', desk);
+// The 2026 phone: the same snapshot in the "mobile" shell, in the 380 x 640 window a smartphone opens.
+const phoneSize: [number, number] = [380, 640];
+const phone: ComputerData = {
+  name: 'smartphone', shell: 'mobile', os_name: 'Unga Mobile', os_version: '2026 edition', powered: 1, case_open: 0, status: '', boot_lines: ['Unga Mobile', 'Looking for a signal...'],
+  hardware: [
+    { index: 1, slot: 'cpu', slot_label: 'Processor', name: 'multicore processor', detail: 'tier 3', icon: 'cpu_chip_blue' },
+    { index: 2, slot: 'drive', slot_label: 'Storage', name: 'solid-state drive', detail: '256 KB', icon: 'card_small' },
+    { index: 3, slot: 'net', slot_label: 'Network', name: 'cellular modem', detail: '', icon: 'card_wireless' },
+  ],
+  empty_slots: [],
+  programs: [{ id: 'files', name: 'Files', desc: 'Write, read, print and copy text files.', available: 1, reason: '' },
+    ...lanPrograms.filter(([id]) => id !== 'factory').map(([id, name, desc]) => ({ id, name, desc, available: 1, reason: '' }))],
+  active: '', files: null, battery: 82,
+};
+const phoneLan: ComputerData = { ...phone, lan: { hostname: 'PHONE5550142', address: 7, fault: '' } };
+add('computer-mobile', 'computer.tmpl', phoneLan, 'Smartphone', phoneSize);
+add('computer-mobile-mail', 'computer.tmpl', { ...phoneLan, active: 'mail', mail: {
+  servers: ['HARBOUR-1'], inbox: [{ server: 'HARBOUR-1', index: 1, from: 'TOWNHALL', subject: 'Dock fees due', unread: 1 }, { server: 'HARBOUR-1', index: 2, from: 'MILL', subject: 'Flour is ready', unread: 0 }],
+  open: null, max_subject: 40, max_body: 1000 } }, 'Smartphone', phoneSize);
+add('computer-mobile-market', 'computer.tmpl', { ...phoneLan, active: 'market', market }, 'Smartphone', phoneSize);
+add('computer-mobile-smarthome', 'computer.tmpl', { ...phoneLan, active: 'smarthome', status: 'Hearth: Porch lamp off.', smarthome }, 'Smartphone', phoneSize);
+add('computer-mobile-no-signal', 'computer.tmpl', { ...phone, battery: 15, active: 'chat', lan: { hostname: 'PHONE5550142', address: 0, fault: 'No signal: no cell tower or access point is in range.' } }, 'Smartphone', phoneSize);
+add('computer-mobile-parts', 'computer.tmpl', { ...phone, tab: 'hardware' }, 'Smartphone', phoneSize);

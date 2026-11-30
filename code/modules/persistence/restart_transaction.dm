@@ -105,6 +105,12 @@ var/global/list/persistence_freeze_notified = list()
 	// A standby world (DreamDaemon -params standby=PORT): booted beside the running world by a
 	// handover, it holds like a restart boot but waits for the host to name the save.
 	var/standby = FALSE
+	// Set by setup_everything when a standby reaches its hold, with the ticker and every
+	// constructor in place. world/New yields long before that (floor icons, lighting) and
+	// the world answers the host meanwhile, so until then the standby reports "starting":
+	// an ocean save finishes in seconds, and a load sent during world/New failed on
+	// null.loadmap() (Atlantic Ocean, 2026-11-29).
+	var/tmp/standby_boot_ready = FALSE
 	// The running world's side of a handover: null, "saving", "saved", "released" or "cancelled".
 	var/handover_state = null
 	var/handover_wait_timeout = 36000 // 1 hour; a host that never comes back releases the freeze

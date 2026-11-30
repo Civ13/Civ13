@@ -152,7 +152,8 @@
 	if (lob_mode && can_lob && user && los_turf_roofed(get_turf(user)))
 		to_chat(user, SPAN_WARNING("There is no room to lob an arrow under a roof. Alt-click \the [src] to shoot straight."))
 		return
-	..()
+	// An archery school shoots truer with its bow (martial_weapons.dm).
+	..(target, user, clickparams, pointblank, reflex, forceburst, force, accuracy_mod * martial_weapon_mult(user, src))
 	update_icon()
 
 // Direct fire shoots straight at what you click (with arrow drop on hill maps);

@@ -471,6 +471,14 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("school_krav_maga", "Krav Maga", "Military", 325, 6, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 7))
 	register_research_node(new /datum/research_node("school_bjj", "Brazilian Jiu-Jitsu", "Military", 360, 7, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 8))
 	register_research_node(new /datum/research_node("school_mma", "Mixed Martial Arts", "Military", 395, 8, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 9))
+	// Weapon schools (martial_weapons.dm).
+	register_research_node(new /datum/research_node("school_spear", "Spear and Staff", "Military", 80, 0, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 0))
+	register_research_node(new /datum/research_node("school_shield_sword", "Shield and Short Sword", "Military", 115, 0, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 1))
+	register_research_node(new /datum/research_node("school_longsword", "Longsword", "Military", 150, 1, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 2))
+	register_research_node(new /datum/research_node("school_archery", "Archery", "Military", 150, 1, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 2))
+	register_research_node(new /datum/research_node("school_fencing", "Fencing", "Military", 185, 2, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 3))
+	register_research_node(new /datum/research_node("school_bayonet", "Bayonet Drill", "Military", 220, 3, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 4))
+	register_research_node(new /datum/research_node("school_knife", "Knife Fighting", "Military", 290, 5, RESEARCH_MODE_ANALYSIS, list("martial_disciplines"), 6))
 	// --- Military: Order & Defense ---
 	// Law & Order era 1: organized justice (jails, cuffs, batons). The truly
 	// primitive pieces (noose, rope cuffs) live in stone_arms era0 instead.
@@ -1495,6 +1503,13 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/integrated_circuit" = "digital_computing",
 		"/obj/item/computer_module/processor/microprocessor" = "digital_computing",
 		"/obj/item/computer_module/storage/hard_drive" = "digital_computing",
+		"/obj/structure/modular_computer/desktop" = "digital_computing",
+		"/obj/structure/modular_computer/laptop" = "digital_computing",
+		"/obj/item/computer_module/battery" = "digital_computing",
+		"/obj/structure/data_router" = "digital_computing",
+		"/obj/structure/data_access_point" = "digital_computing",
+		"/obj/item/computer_module/network_card/wireless" = "digital_computing",
+		"/obj/item/stack/data_lan_cable/fibre" = "digital_computing",
 		"/obj/item/computer_module/processor/multicore" = "consumer_electronics",
 		"/obj/item/computer_module/storage/solid_state" = "consumer_electronics",
 		// --- electronic_computing (7) ---
@@ -1506,6 +1521,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/computer_module/network_card" = "electronic_computing",
 		"/obj/structure/data_switch" = "electronic_computing",
 		"/obj/structure/modular_computer/terminal" = "electronic_computing",
+		"/obj/structure/data_modem" = "electronic_computing",
 		"/obj/item/computer_module/printer" = "electronic_computing",
 		"/obj/item/circuit_shell/compact_remote" = "digital_computing",
 		"/obj/item/circuit_shell/mechanism_port" = "digital_computing",
@@ -1865,6 +1881,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/glasses/monocle" = "glassworking",
 		"/obj/item/clothing/glasses/regular" = "glassworking",
 		"/obj/item/hourglass" = "glassworking",
+		"/obj/item/canvas/stained_glass" = "glassworking",
 		"/obj/structure/lighthouse_lantern" = "glassworking",
 		"/obj/item/weapon/reagent_containers/food/drinks/bottle/large" = "glassworking",
 		"/obj/item/weapon/reagent_containers/food/drinks/bottle/small" = "glassworking",
@@ -2291,6 +2308,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/book" = "papermaking",
 		"/obj/item/weapon/book/holybook" = "papermaking",
 		"/obj/item/weapon/book/language_book" = "papermaking",
+		"/obj/item/weapon/storage/songbook" = "papermaking",
 		"/obj/item/weapon/clipboard" = "papermaking",
 		"/obj/item/weapon/folder" = "papermaking",
 		"/obj/item/weapon/folder/red" = "papermaking",
@@ -2372,6 +2390,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/reagent_containers/glass/small_pot/copper_small" = "pottery_storage",
 		"/obj/item/weapon/reagent_containers/glass/preserve_jar" = "pottery_storage",
 		"/obj/item/weapon/starterjar" = "pottery_storage",
+		"/obj/structure/flower_bed" = "basic_agriculture",
 		"/obj/structure/plant_pot/clay/light" = "pottery_storage",
 		"/obj/structure/plant_pot/medium_planter/clay/yellow" = "pottery_storage",
 		"/obj/structure/pot" = "pottery_storage",
@@ -2655,6 +2674,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/accessory/necklace/copper" = "regalia",
 		"/obj/item/clothing/accessory/necklace/silver" = "regalia",
 		"/obj/item/clothing/accessory/necklace/gold" = "regalia",
+		"/obj/item/clothing/accessory/jewellery" = "regalia",
+		"/obj/item/clothing/accessory/jewellery/brooch" = "regalia",
+		"/obj/item/clothing/accessory/jewellery/pendant" = "regalia",
+		"/obj/item/clothing/head/circlet" = "regalia",
 		"/obj/item/clothing/accessory/custom/armband" = "regalia",
 		"/obj/item/clothing/accessory/custom/cape" = "regalia",
 		"/obj/item/clothing/accessory/custom/sash" = "regalia",
