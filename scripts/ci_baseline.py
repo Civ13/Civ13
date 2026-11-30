@@ -670,7 +670,8 @@ SUITES = {
             'code/game/mob/living/carbon/human/human.dm',
             'code/game/mob/living/carbon/human/human_helpers.dm',
             'code/game/mob/living/carbon/human/human_life.dm',
-            'code/game/mob/living/carbon/human/subtile_movement.dm')},
+            'code/game/mob/living/carbon/human/subtile_movement.dm',
+            'code/game/objects/roof_stuff.dm')},
     'tree_trunk_collision': {'files': ('tests/tree_trunk_collision/test_sources.py',),
         'paths': ('tests/tree_trunk_collision/',), 'shared_paths': (
             'code/game/objects/structures/wild.dm',
