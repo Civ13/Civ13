@@ -791,6 +791,7 @@ var/aircraft_runtime_error = FALSE
 #include "crossing.dm"
 #include "building_impact.dm"
 #include "huey_cases.dm"
+#include "r4.dm"
 #include "ils.dm"
 #include "radar.dm"
 #include "bailout.dm"
@@ -802,6 +803,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_weight_checks()
 		aircraft_assembly_checks()
 		huey_checks()
+		aircraft_r4_checks()
 		aircraft_ils_checks()
 		aircraft_radar_checks()
 		aircraft_checks()
