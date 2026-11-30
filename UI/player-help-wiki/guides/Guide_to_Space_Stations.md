@@ -210,6 +210,7 @@ A **satellite launcher** (50 electronics) puts one satellite into orbit for your
 | **Comms satellite** (30 electronics) | 1969 | Long-range relays within 7 tiles of the ground station need no antenna and wear half as fast. |
 | **Navigation satellite** (40 electronics) | 2013 | **GPS receivers** (5 electronics) in your world show where you are and point you to up to five saved waypoints. |
 | **Survey orbiter** (40 electronics) | 1969 | Point the pad at the Moon or Mars instead, with a mission console within 7 tiles. The orbiter maps the whole world for the console and marks up to six flat landing sites. |
+| **Data relay satellite** (35 electronics) | 2013 | Covers 50 tiles around its ground station and passes computer data to **satellite data dishes** and to other data relays whose coverage overlaps. See [Computers](Guide_to_Computers.md#satellite-data-links). |
 | **Spy satellite** (35 electronics) | 1969 | Use the ground station to see what stands outdoors on its level: other parties' ground stations, launch pads, vehicles, and how many people who aren't in your party are near each spot. Anything indoors or underground stays hidden. |
 
 ### Raiding ground stations
