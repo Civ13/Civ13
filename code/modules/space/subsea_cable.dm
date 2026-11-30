@@ -335,9 +335,7 @@
 
 /obj/structure/cable_landing/New()
 	..()
-	spawn(1)
-		if (!QDELETED(src))
-			join_cables()
+	join_cables()
 
 /obj/structure/cable_landing/after_load()
 	. = ..()
