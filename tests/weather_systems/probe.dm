@@ -134,6 +134,20 @@ var/ws_runtime_error = FALSE
 	ws_check(!weather_lightning_fire(grass.x, grass.y), "a strike cannot duplicate a fire")
 	if (fire)
 		qdel(fire)
+	// Lightning rods (lightning_rod.dm) draw strikes in reach to themselves.
+	var/turf/rod_turf = locate(grass.x + 3, grass.y, 1)
+	var/obj/structure/lightning_rod/rod = new(rod_turf)
+	ws_check(lightning_rod_catching(grass.x, grass.y) == rod, "a rod in the open catches a strike within reach")
+	ws_check(!lightning_rod_catching(grass.x - 20, grass.y), "a rod does not reach far off")
+	ws_check(!weather_lightning_fire(grass.x, grass.y) && !(locate(/obj/effect/fire) in grass), "a strike a rod guards lights no fire")
+	var/rod_strikes = weather_lightning_count
+	rod.take_strike()
+	ws_check(rod.strikes == 1 && weather_lightning_count == rod_strikes + 1, "a rod takes the strike as a bolt of its own")
+	var/obj/structure/lightning_rod/sheltered_rod = new(indoors)
+	ws_check(!sheltered_rod.lightning_rod_reach(), "a rod under cover cannot draw lightning")
+	qdel(sheltered_rod)
+	qdel(rod)
+	ws_check(!lightning_rod_catching(grass.x, grass.y) && !(rod in lightning_rods()), "a removed rod guards nothing")
 	field = grass
 	indoors = covered_grass
 	map.winddirection = "North"

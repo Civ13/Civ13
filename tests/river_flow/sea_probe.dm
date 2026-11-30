@@ -238,3 +238,50 @@ var/sea_runtime_error = FALSE
 	calm.terrain_shade_refresh()
 	sea_check(isnull(calm.terrain_shade_overlay), "still water wears nothing")
 
+
+	// Rip currents (rip_currents.dm): off a sandy beach in a rough sea, a
+	// narrow channel drags a swimmer out; swimming along the shore escapes it.
+	map.windspeedvar = 3
+	var/rip_x = 0
+	for (var/x in 2 to 39)
+		if (rip_current_at(locate(x, 11, 1)))
+			rip_x = x
+	sea_check(!rip_x, "a grassy shore feeds no rip currents")
+	for (var/turf/T in block(locate(1, 9, 1), locate(40, 9, 1)))
+		T.ChangeTurf(/turf/floor/beach/sand, FALSE, FALSE)
+	rip_shore_cache = null
+	var/rip_tiles = 0
+	for (var/x in 2 to 39)
+		if (rip_current_at(locate(x, 11, 1)))
+			rip_tiles++
+			rip_x = x
+	sea_check(rip_x && rip_tiles <= 15 && rip_current_at(locate(rip_x, 11, 1)) == NORTH, "a sandy beach in a rough sea has narrow rips running out to sea ([rip_tiles] tiles)")
+	sea_check(!rip_current_at(locate(rip_x, 18, 1)), "a rip ends a few tiles off the beach")
+	map.windspeedvar = 1
+	sea_check(!rip_current_at(locate(rip_x, 11, 1)), "a calm sea has no rips")
+	map.windspeedvar = 3
+	var/turf/rip_turf = locate(rip_x, 11, 1)
+	H.loc = rip_turf
+	H.swim_in_rip = FALSE
+	H.dir = EAST
+	var/across = H.swim_rip_step(rip_turf)
+	sea_check(across > 0 && H.swim_in_rip, "a rip tires a swimmer caught in it")
+	H.loc = rip_turf
+	H.dir = SOUTH
+	var/against = H.swim_rip_step(rip_turf)
+	sea_check(against > across, "swimming against a rip tires more than swimming across it")
+	H.loc = rip_turf
+	H.dir = EAST
+	for (var/i in 1 to 30)
+		if (H.y != 11)
+			break
+		H.swim_rip_step(H.loc)
+	sea_check(H.y > 11 && H.x == rip_x && H.dir == EAST, "a rip carries a swimmer out to sea without turning them")
+	var/turf/clear = null
+	for (var/x in 2 to 39)
+		if (!rip_current_at(locate(x, 11, 1)))
+			clear = locate(x, 11, 1)
+			break
+	H.loc = clear
+	sea_check(clear && H.swim_rip_step(clear) == 0 && !H.swim_in_rip, "out of the channel the rip lets go")
+	map.windspeedvar = 1
