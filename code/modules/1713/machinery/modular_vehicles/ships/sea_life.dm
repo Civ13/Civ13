@@ -11,10 +11,10 @@
 //   crevice and lunges at divers who swim close, the drift jelly drifts and
 //   stings whatever it touches.
 //
-// They spawn through the ecology spawner (ecology_spawning.dm) with their
-// own cap (map.sea_life_cap), out of every player's sight, once the depth
-// zones are known. Like land wildlife they rest far from players and hold
-// still while nobody is connected.
+// They exist only while someone is down in the sea to meet them: a player in
+// the water or in a submerged boat. The ecology cycle (ecology_spawning.dm)
+// places a few out of sight around each such visitor and removes living ones
+// no visitor is near, so an empty sea costs nothing. They are never saved.
 
 // Seconds a frightened animal keeps fleeing.
 #define SEA_FLEE_TIME (4 SECONDS)
@@ -26,6 +26,14 @@
 #define SEA_SPAWN_ATTEMPTS 24
 #define SEA_SPAWN_VIEW_MARGIN 12
 #define SEA_HERD_RANGE 2
+// On demand: animals counted around a visitor and kept up to a share, the ring
+// new ones appear in (just out of sight), and how far from every visitor an
+// animal may be before it is removed.
+#define SEA_LOCAL_RANGE 24
+#define SEA_LOCAL_SHARE 8
+#define SEA_RING_MIN 13
+#define SEA_RING_MAX 22
+#define SEA_KEEP_RANGE 40
 
 /obj/map_metadata/var/sea_life_cap = 120
 
@@ -104,6 +112,8 @@ var/global/list/sea_noises = list()
 	response_disarm = "pushes aside"
 	response_harm = "hits"
 	stop_automated_movement_when_pulled = FALSE
+	// Spawned on demand around visitors and removed after: never saved.
+	should_save = FALSE
 	// Depth zones it lives in (SEA_ZONE_*).
 	var/zone_min = SEA_ZONE_SHELF
 	var/zone_max = SEA_ZONE_ABYSS
@@ -623,9 +633,18 @@ var/global/sea_life_last_report = "not started"
 		return FALSE
 	return TRUE
 
-/proc/sea_find_site(datum/sea_species/S, z)
+// A free site for S in the ring around a visitor at V, out of every player's
+// sight, or null.
+/proc/sea_find_site(datum/sea_species/S, turf/V)
 	for (var/i = 1, i <= SEA_SPAWN_ATTEMPTS, i++)
-		var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), z)
+		var/r = rand(SEA_RING_MIN, SEA_RING_MAX)
+		var/dx = rand(-r, r)
+		var/dy = rand(-r, r)
+		if (prob(50))
+			dx = pick(-r, r)
+		else
+			dy = pick(-r, r)
+		var/turf/T = locate(V.x + dx, V.y + dy, V.z)
 		if (!sea_spawn_site_ok(T, S))
 			continue
 		if (ecology_visible_to_players(T, SEA_SPAWN_VIEW_MARGIN))
@@ -633,49 +652,84 @@ var/global/sea_life_last_report = "not started"
 		return T
 	return null
 
-// Tops up sea life below target, out of sight. Run by the ecology spawner
-// each cycle; returns the animals placed.
-/proc/sea_life_cycle()
+// Where living players are down in the sea on level z: in the water or in a
+// submerged boat (its hull covers sea cells). A list of turfs.
+/proc/sea_life_visitors(z)
+	. = list()
+	for (var/client/C in clients)
+		var/mob/living/M = C.mob
+		if (!istype(M) || M.stat == DEAD || istype(M, /mob/living/simple_animal/sea))
+			continue
+		var/turf/T = get_turf(M)
+		if (T && T.z == z && sea_layer_cell(T))
+			. += T
+
+// TRUE when no visitor is within SEA_KEEP_RANGE of T.
+/proc/sea_life_unwatched(turf/T, list/visitors)
+	if (!T)
+		return TRUE
+	for (var/turf/V in visitors)
+		if (V.z == T.z && get_dist(V, T) <= SEA_KEEP_RANGE)
+			return FALSE
+	return TRUE
+
+// Run by the ecology spawner each cycle: removes living sea animals nobody is
+// near, then tops up a few around each visitor. visitors defaults to the
+// players down in the sea (tests pass their own). Returns the animals placed.
+/proc/sea_life_cycle(list/visitors = null)
 	var/z = sea_layer_z()
 	if (!z || !seabed_zones_ready || !map)
 		sea_life_last_report = "no seabed on this map yet"
 		return 0
 	if (!sea_life_table)
 		sea_life_table = sea_life_species()
+	if (isnull(visitors))
+		visitors = sea_life_visitors(z)
 	var/list/counts = list()
-	var/total = 0
+	var/list/alive = list()
+	var/removed = 0
 	for (var/mob/living/simple_animal/sea/A in living_mob_list)
 		if (A.stat == DEAD || A.client)
 			continue
+		var/turf/T = get_turf(A)
+		if (!A.pulledby && sea_life_unwatched(T, visitors) && !(T && ecology_visible_to_players(T, SEA_SPAWN_VIEW_MARGIN)))
+			qdel(A)
+			removed++
+			continue
 		counts["[A.type]"] += 1
-		total++
+		alive += A
+	var/total = alive.len
 	var/cap = map.sea_life_cap
 	var/budget = SEA_SPAWN_BUDGET
 	var/placed = 0
-	var/list/notes = list()
-	for (var/datum/sea_species/S in shuffle(sea_life_table.Copy()))
-		var/have = counts["[S.path]"]
-		var/target = sea_species_target(S)
-		var/deficit = min(target - have, cap - total, budget)
-		if (deficit > 0)
-			var/turf/site = sea_find_site(S, z)
-			if (site)
-				var/herd = min(deficit, rand(S.herd_min, S.herd_max))
-				var/n = 0
-				for (var/i = 1, i <= herd, i++)
-					var/turf/T = site
-					if (i > 1)
-						T = locate(site.x + rand(-SEA_HERD_RANGE, SEA_HERD_RANGE), site.y + rand(-SEA_HERD_RANGE, SEA_HERD_RANGE), z)
-						if (!sea_spawn_site_ok(T, S))
-							continue
-					new S.path(T)
-					n++
-				have += n
-				total += n
-				placed += n
-				budget -= n
-		notes += "[S.name] [have]/[target]"
-	sea_life_last_report = "[total]/[cap] sea animals, +[placed]: [jointext(notes, ", ")]"
+	for (var/turf/V in shuffle(visitors.Copy()))
+		var/list/near = list()
+		for (var/mob/living/simple_animal/sea/A in alive)
+			if (A.z == V.z && get_dist(A, V) <= SEA_LOCAL_RANGE)
+				near["[A.type]"] += 1
+				near["all"] += 1
+		for (var/datum/sea_species/S in shuffle(sea_life_table.Copy()))
+			var/deficit = min(S.herd_max - near["[S.path]"], SEA_LOCAL_SHARE - near["all"], sea_species_target(S) - counts["[S.path]"], cap - total, budget)
+			if (deficit <= 0)
+				continue
+			var/turf/site = sea_find_site(S, V)
+			if (!site)
+				continue
+			var/herd = min(deficit, rand(S.herd_min, S.herd_max))
+			for (var/i = 1, i <= herd, i++)
+				var/turf/T = site
+				if (i > 1)
+					T = locate(site.x + rand(-SEA_HERD_RANGE, SEA_HERD_RANGE), site.y + rand(-SEA_HERD_RANGE, SEA_HERD_RANGE), z)
+					if (!sea_spawn_site_ok(T, S))
+						continue
+				alive += new S.path(T)
+				counts["[S.path]"] += 1
+				near["[S.path]"] += 1
+				near["all"] += 1
+				total++
+				placed++
+				budget--
+	sea_life_last_report = "[total]/[cap] sea animals around [visitors.len] visitor\s, +[placed] -[removed]"
 	return placed
 
 #undef SEA_FLEE_TIME
@@ -685,3 +739,8 @@ var/global/sea_life_last_report = "not started"
 #undef SEA_SPAWN_ATTEMPTS
 #undef SEA_SPAWN_VIEW_MARGIN
 #undef SEA_HERD_RANGE
+#undef SEA_LOCAL_RANGE
+#undef SEA_LOCAL_SHARE
+#undef SEA_RING_MIN
+#undef SEA_RING_MAX
+#undef SEA_KEEP_RANGE
