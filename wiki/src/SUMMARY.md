@@ -64,6 +64,7 @@
 - [Building & Homes](topics/Building_and_Homes.md)
     - [Construction](guides/Guide_to_Construction.md)
     - [Making a Home](guides/Guide_to_Homes.md)
+    - [Decorative Crafts](guides/Guide_to_Decorative_Crafts.md)
     - [Levers & Mechanisms](guides/Guide_to_Levers_and_Mechanisms.md)
     - [Trenches & Fortifications](guides/Guide_to_Trenches.md)
     - [Defending a Castle](guides/Guide_to_Castles.md)
