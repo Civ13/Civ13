@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'bb82cfe3adea48b92b5eaff2388e93cc2d90196c'
+WIKI_REVIEWED_REVISION = 'e2938d1043598247ac195cd2c7286543d061cf18'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -126,7 +126,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Combat.md': ('543a1460875f5c8e14a000f2f7ba6ce1733aebcb9e529a4dcff4ee8517ab41bd', 'combat fight fighting intent aim shoot melee grenade cover stance arrest'),
     'guides/Guide_to_Communications.md': ('b37507987ada7b566700c5b8911941d45e4e21aa133852a2f717f100c7be2415', 'communications radio transmit'),
     'guides/Guide_to_Construction.md': ('361cbfa634b81800c65456c3a4cecbeb6ec8b841a5841e5725497a47c4c0a614', 'construction build building walls roof floor'),
-    'guides/Guide_to_Homes.md': ('1bc4c71ab7a1f28b2bc5f44c833905aa8615f0637a9d524357fd7fdbfbf99738', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
+    'guides/Guide_to_Homes.md': ('925de635f8aeb8832a7a029feb1f6f58f7c849c089407c569f3b6ec6efabd4ce', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
+    'guides/Guide_to_Decorative_Crafts.md': ('2d5fd36ef78c993e8d9fc775829c3b4737e5792b665f450a56562abe8593e62e', 'decorative craft crafts statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
     'guides/Guide_to_Cooking.md': ('242d1e38f3adfd484fedf259621c3dfdc61b47d978f7a27809509752582b212f', 'cooking cook food meal ingredients'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
@@ -178,7 +179,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
     'guides/Guide_to_Slang.md': ('a1fdc4fc0d8417d0b45f023f9005d27929a0684950e20bb8d4ded4c3a49cbf95', 'slang terms jargon abbreviation meaning mean word words'),
     'guides/Guide_to_Books_and_Scholars.md': ('261a3d3095ccb81e858906919cfb7c5411fdd2bb1cfe36dc8464054c52b0bdb9', 'books scholars scholarship study chapter research bench apprentice tutor library writing slate abacus'),
-    'guides/Guide_to_Your_First_Day.md': ('5065007dc682fb1e68cbfd769387dd0e3c356b21836a5ba539858b98c8cbc58f', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
+    'guides/Guide_to_Your_First_Day.md': ('5f712fa049c2c8f7196dae0469bd3b6fb5568a5925ca32b5c448fcdcab26f41e', 'first day new character start starting survive survival research book study chapter food water shelter bag bags carry carrying basket travois storage chest jar pit window dump take all move moving container inventory search searching loot crate crates closet gather'),
     'guides/Guide_to_Paperwork.md': ('2fd1ea8cc4c7b121e7fd2c6cb288209b139c974e371b427dd5234706dbbbcc53', 'paper paperwork writing write pen book sign signature stamp'),
     'Crafting_Skill_Level_Requirements.md': ('2fca6dcd694c88a8c7c06dc16738beb7e84ba71a38dfecbed62110e7c48b81ea', 'crafting skill level levels requirement requirements unlock'),
     'Food_Decay_Times.md': ('f5c43032ed26fac5c67b066093ee584f00a3bf0046a459c063bcf483cda44e22', 'food decay rot spoil spoils spoiled expire expires lasts preserve storage'),
@@ -189,7 +190,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('5601566a2e4ddbc077fd0d79404d4b0f37fc8bb479ce4fcb1f1e89ed5448e348', 'guides overview list of guides index'),
+    'guides_overview.md': ('6386aa51a3adb0272c47f625519fcacbad98497adf2f86f0ad983929c7537876', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
@@ -220,7 +221,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
-    'guides/Guide_to_Travel.md': ('f90bea8b2a0dfe1d002e9a7a1b8fe01129d93be29653386412e904f2444012f1', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
+    'guides/Guide_to_Travel.md': ('3874047ba907c1e09961d01989ef8dc18737913f903bc58719006b716a542a1b', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
     'guides/Guide_to_Crafting.md': ('91cf069c4e4f6a7161fd5ce31757271ae9e148613a893318908fa79142bc67ea', 'crafting craft recipes workbench materials items make build vehicle designer'),

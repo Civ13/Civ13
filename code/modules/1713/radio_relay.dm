@@ -412,6 +412,12 @@ var/global/list/civ_relay_outbound_queue = list()
 		var/printed = telex_receive_radio(here, envelope, telex_peer["name"])
 		civ_relay_log_line("IN", "telex [envelope["ckey"]] ([html_encode(copytext("[envelope["name"]]", 1, 65))], [source]) on [key] to [html_encode(copytext("[envelope["verb"]]", 1, 33))], printed at [printed] station\s")
 		return printed > 0
+	// Region uplinks ride the reserved data channel and file mail (computers/modular/uplink.dm).
+	if (freq == COMPUTER_UPLINK_CHANNEL)
+		var/list/data_peer = shard_group.peers[source]
+		var/filed = computer_uplink_receive(here, envelope, data_peer["name"])
+		civ_relay_log_line("IN", "data mail [envelope["ckey"]] ([source]) on [key] to [html_encode(copytext("[envelope["verb"]]", 1, 33))]: [filed ? "filed" : "not delivered"]")
+		return filed
 	var/datum/remote_speaker/S = new
 	S.real_name = html_encode(copytext("[envelope["name"]]", 1, 65))
 	S.name = S.real_name

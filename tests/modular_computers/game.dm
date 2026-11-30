@@ -286,6 +286,41 @@ var/mc_failures = 0
 	mc_check(!MA.linked() && A.reachable_peers().len == 1, "unfastening a modem drops its call")
 	MB.anchored = TRUE
 
+/obj/structure/telecom/relay/mc_test
+	network_key = "mckey"
+/obj/structure/telecom/relay/mc_test/on_air()
+	return TRUE
+
+/proc/mc_uplink_tests()
+	var/datum/shard_group/old_group = shard_group
+	shard_group = new /datum/shard_group
+	shard_group.region = "home"
+	shard_group.name = "Home Land"
+	for (var/x = 2 to 4)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 8, 2))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/P = mc_z2_computer(2, 8, "POST")
+	P.hosted_services = list(COMPUTER_SERVICE_MAIL)
+	mc_act(P, "open_program", "mail")
+	var/list/far = list("to" = "bob@far/east", "subject" = "Grain", "body" = "Ship forty sacks.")
+	mc_check(findtext(mc_act(P, "mail_send", null, far, "nobody"), "verified"), "mail to another land needs a verified account")
+	mc_check(findtext(mc_act(P, "mail_send", null, far, "probe"), "No region uplink"), "and a region uplink")
+	var/obj/structure/data_uplink/U = new(locate(3, 8, 2))
+	mc_power(U)
+	mc_check(!U.working(), "an uplink needs an on-air relay beside it")
+	var/obj/structure/telecom/relay/mc_test/R = new(locate(3, 9, 2))
+	civ_relay_outbound_queue = list()
+	mc_check(U.working() && mc_act(P, "mail_send", null, far, "probe") == "Mail sent to BOB@FAR/EAST." && civ_relay_outbound_queue.len == 1, "mail to another land goes out through the relay")
+	var/list/envelope = civ_relay_outbound_queue.len ? civ_relay_outbound_queue[1] : list()
+	mc_check(envelope["frequency"] == COMPUTER_UPLINK_CHANNEL && envelope["key"] == "mckey" && envelope["verb"] == "BOB@FAR/east" && envelope["name"] == "POST@POST" && envelope["message"] == "Grain\tShip forty sacks.", "the envelope carries the address, the reply address and the mail")
+	mc_check(findtext(mc_act(P, "mail_send", null, list("to" = "bob@far/home", "body" = "x"), "probe"), "this land"), "an address in this land is refused")
+	var/mails = P.drive().records_of("mail").len
+	mc_check(computer_uplink_receive(list(R), list("verb" = "CAROL@POST/home", "message" = "Hi\tFrom afar.", "name" = "ZED@ZED"), "East"), "mail from another land is filed")
+	var/list/f = P.drive().record_fields(P.drive().records_of("mail")[mails + 1])
+	mc_check(P.drive().records_of("mail").len == mails + 1 && f[2] == "CAROL" && f[3] == "ZED@ZED/EAST" && f[5] == "From afar.", "in the named server, with a reply address")
+	mc_check(!computer_uplink_receive(list(R), list("verb" = "CAROL@POST/west", "message" = "a\tb", "name" = "ZED"), "East") && !computer_uplink_receive(list(R), list("verb" = "CAROL@NONE/home", "message" = "a\tb", "name" = "ZED"), "East"), "mail for another land or an unknown server is not filed")
+	shard_group = old_group
+
 /proc/mc_lan_tests()
 	for (var/x = 3 to 14)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 9, 1))
@@ -487,6 +522,7 @@ var/mc_failures = 0
 		mc_site_tests()
 		mc_wireless_tests()
 		mc_modem_tests()
+		mc_uplink_tests()
 		// Native save round trip.
 		mc_check(map_storage.Save_World() && map_storage.validate_world_save(), "native save")
 		map_storage.ClearMap()
