@@ -27,18 +27,17 @@ together.
     click on the shell. After taking the shell into your hand, click on
     the turret of the tank. Check that you loaded the requested shell type.
 
-  - **The Gunner**: As a gunner, your job is to enter the parameters
-    commander told you. Depending on the type of tank you might have to load the gun yourself using the autoloader (In your firing panel there is a button to load a shell). After that wait for his order to fire. To accomplish
-    that, you must get to the side of the turret (preferably, you can
-    buckle yourself down to the Gunners Seat) and left click on the
-    turret. You will now access a menu, telling you what shell is
-    loaded, what is the firing distance in meters, what is the
-    left/right sway in numbers and a big fire button. To enter a
-    parameter, you must click on the meter or left right sway button,
-    then type down the numbers your commander gave you. After doing
-    that, you must left click on the fire button and wait a couple of
-    seconds to fire. Congratulations, you fired the turret. (Probably
-    missed though)
+  - **The Gunner**: As a gunner, you lay and fire the turret's guns.
+    Click the turret to climb in: the first free seat is the gunner's.
+    Seated, you hold the turret controls. A and D traverse the turret
+    left and right, W and S set the range a tile further or closer
+    (from 5 tiles up to the selected weapon's reach), and using the
+    controls (Z) fires. The secondary use switches between the cannon
+    and the turret's machine gun. A dotted line on the ground shows
+    where you are aiming. Your weapons panel shows the selected weapon
+    and what is loaded; its Unload button takes the round out, or on a
+    tank with an autoloader, Reload loads a shell from a rack within
+    reach. (Probably missed though)
 
   - **The Machine-Gunner**; You are expected to operate the machine gun
     in front of the tank. To do that, approach to the machine gun in
@@ -63,6 +62,30 @@ together.
     blitzkrieg/encirclement skills.(You will probably run over your own
     soldiers)
 
+
+### Instrument panels
+Every crew seat puts up a small instrument panel in the top right corner
+of the screen, next to the driving buttons. It goes away when you get up
+or are knocked out.
+
+  - **Driver** (also in cars, trucks and APCs): a fuel gauge, the hull
+    seen from above with each side's armour (green, amber, red, or
+    black and cracked when breached) and any broken track, and the
+    engine lamp with your gear. Warnings underneath tell you about a
+    broken engine, low fuel, tracks out or breached sides.
+  - **Gunner**: buttons to traverse left and right, a dial showing
+    where the gun points against the tank's nose, buttons to set the
+    range with the range in a window between them, a button to switch
+    weapon, the breech (green when loaded; click it to unload or, with
+    an autoloader, reload) and a fire button. Underneath: the weapon
+    and what is in it.
+  - **Loader**: the breech, the weapon and its load, and how many shells
+    of the right calibre sit in racks within reach.
+  - **Commander**: the gun's bearing dial, the hull, a crew board with a
+    lamp for each seat (driver, gunner, loader, commander: dark when
+    empty, green when crewed, red when that crewman is down), fuel, the
+    breech and the engine, with the gun's bearing and range and any
+    warnings underneath.
 
 **Tips:**
 * The tank can only go forward or backwards and rotate to left and
