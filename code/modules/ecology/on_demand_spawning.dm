@@ -1,0 +1,206 @@
+// On-demand populations (docs/on-demand-spawning.md).
+//
+// Some animals cost too much to keep as a standing population (Val,
+// 2026-11-30: "they should not exist at all until they're needed"). An
+// on-demand population exists only around "visitors", the players who could
+// meet it. Each ecology cycle it:
+//
+// - removes its living animals that no visitor is near and nobody can see;
+// - tops up a small share around each visitor, placed in a ring just out of
+//   sight, one herd per kind at a time.
+//
+// Nothing it spawns is saved. To add a scenario, subclass
+// /datum/on_demand_population, set mob_root and the ranges, and override
+// level(), visitor_at(), kinds() and site_ok() (and cap(), ready(),
+// kind_ceiling() or spawned() where needed). Kinds are
+// /datum/on_demand_kind or a subtype. Every concrete subtype (mob_root set)
+// runs from the ecology spawner through on_demand_cycle_all(); a test can call
+// cycle(visitors) on its own instance with a list of turfs.
+// Seabed sea life (ships/sea_life.dm) is the first user.
+
+/datum/on_demand_kind
+	var/name
+	var/path
+	var/herd_min = 1
+	var/herd_max = 1
+	var/max_target = 0 // most of this kind alive at once on the map
+
+/datum/on_demand_population
+	var/name = "on-demand animals"
+	// The animals this population owns: every living mob of this type is
+	// counted, kept or removed by it. null marks an abstract type.
+	var/mob_root = null
+	var/local_range = 24 // animals counted toward a visitor's share
+	var/local_share = 8 // animals kept around each visitor
+	var/ring_min = 13 // new animals appear this far from the visitor...
+	var/ring_max = 22 // ...and no farther
+	var/keep_range = 40 // farther than this from every visitor, an animal goes
+	var/view_margin = 12 // never spawn or remove within this of a player's view
+	var/herd_range = 2 // herd members scatter this far around the first
+	var/budget = 12 // most animals placed in one cycle
+	var/attempts = 24 // site tries per kind per visitor
+	var/last_report = "not started"
+
+// ---- Hooks for each scenario ----
+
+// TRUE when the population can run on this map at all.
+/datum/on_demand_population/proc/ready()
+	return TRUE
+
+// The z-level it lives on, or 0 for any.
+/datum/on_demand_population/proc/level()
+	return 0
+
+// Where a player could meet these animals: the turf of a living client mob
+// that counts as a visitor, or null.
+/datum/on_demand_population/proc/visitor_at(mob/living/M)
+	return null
+
+// The kinds it spawns: a list of /datum/on_demand_kind.
+/datum/on_demand_population/proc/kinds()
+	return list()
+
+// Most animals alive at once on the map.
+/datum/on_demand_population/proc/cap()
+	return 0
+
+// Most of one kind alive at once.
+/datum/on_demand_population/proc/kind_ceiling(datum/on_demand_kind/K)
+	return K.max_target
+
+// TRUE when K may stand at T.
+/datum/on_demand_population/proc/site_ok(turf/T, datum/on_demand_kind/K)
+	return T && !T.density
+
+// Called on each new animal.
+/datum/on_demand_population/proc/spawned(mob/living/A, datum/on_demand_kind/K)
+	A.should_save = FALSE
+
+// ---- The cycle ----
+
+// Turfs of the players who could meet these animals now.
+/datum/on_demand_population/proc/visitors()
+	. = list()
+	var/z = level()
+	for (var/client/C in clients)
+		var/mob/living/M = C.mob
+		if (!istype(M) || M.stat == DEAD || istype(M, mob_root))
+			continue
+		var/turf/T = visitor_at(M)
+		if (T && (!z || T.z == z))
+			. += T
+
+// TRUE when no visitor is within keep_range of T.
+/datum/on_demand_population/proc/unwatched(turf/T, list/visitors)
+	if (!T)
+		return TRUE
+	for (var/turf/V in visitors)
+		if (V.z == T.z && get_dist(V, T) <= keep_range)
+			return FALSE
+	return TRUE
+
+// A free site for K in the ring around V, out of every player's sight, or null.
+/datum/on_demand_population/proc/find_site(datum/on_demand_kind/K, turf/V)
+	for (var/i = 1, i <= attempts, i++)
+		var/r = rand(ring_min, ring_max)
+		var/dx = rand(-r, r)
+		var/dy = rand(-r, r)
+		if (prob(50))
+			dx = pick(-r, r)
+		else
+			dy = pick(-r, r)
+		var/turf/T = locate(V.x + dx, V.y + dy, V.z)
+		if (!site_ok(T, K) || ecology_visible_to_players(T, view_margin))
+			continue
+		for (var/mob/living/L in T)
+			T = null
+			break
+		if (T)
+			return T
+	return null
+
+// One cycle: remove the animals nobody is near, then top up around each
+// visitor. visitors defaults to visitors(). Returns the animals placed.
+/datum/on_demand_population/proc/cycle(list/visitors = null)
+	if (!mob_root || !ready())
+		last_report = "not running here"
+		return 0
+	if (isnull(visitors))
+		visitors = visitors()
+	var/list/counts = list()
+	var/list/alive = list()
+	var/removed = 0
+	for (var/mob/living/A in living_mob_list)
+		if (!istype(A, mob_root) || A.stat == DEAD || A.client)
+			continue
+		var/turf/T = get_turf(A)
+		if (!A.pulledby && unwatched(T, visitors) && !(T && ecology_visible_to_players(T, view_margin)))
+			qdel(A)
+			removed++
+			continue
+		counts["[A.type]"] += 1
+		alive += A
+	var/total = alive.len
+	var/limit = cap()
+	var/left = budget
+	var/placed = 0
+	var/list/table = kinds()
+	for (var/turf/V in shuffle(visitors.Copy()))
+		var/list/near = list()
+		for (var/mob/living/A in alive)
+			if (A.z == V.z && get_dist(A, V) <= local_range)
+				near["[A.type]"] += 1
+				near["all"] += 1
+		for (var/datum/on_demand_kind/K in shuffle(table.Copy()))
+			var/deficit = min(K.herd_max - near["[K.path]"], local_share - near["all"], kind_ceiling(K) - counts["[K.path]"], limit - total, left)
+			if (deficit <= 0)
+				continue
+			var/turf/site = find_site(K, V)
+			if (!site)
+				continue
+			var/herd = min(deficit, rand(K.herd_min, K.herd_max))
+			for (var/i = 1, i <= herd, i++)
+				var/turf/T = site
+				if (i > 1)
+					T = locate(site.x + rand(-herd_range, herd_range), site.y + rand(-herd_range, herd_range), site.z)
+					if (!site_ok(T, K))
+						continue
+				var/mob/living/A = new K.path(T)
+				spawned(A, K)
+				alive += A
+				counts["[K.path]"] += 1
+				near["[K.path]"] += 1
+				near["all"] += 1
+				total++
+				placed++
+				left--
+	last_report = "[total]/[limit] [name] around [visitors.len] visitor\s, +[placed] -[removed]"
+	return placed
+
+// ---- Running them ----
+
+// One instance of every concrete population, made on first use.
+var/global/list/on_demand_population_list = null
+
+/proc/on_demand_populations()
+	if (!on_demand_population_list)
+		on_demand_population_list = list()
+		for (var/path in typesof(/datum/on_demand_population))
+			var/datum/on_demand_population/P = path
+			if (initial(P.mob_root))
+				on_demand_population_list += new path
+	return on_demand_population_list
+
+// The population of one type, or null.
+/proc/on_demand_population(path)
+	for (var/datum/on_demand_population/P in on_demand_populations())
+		if (P.type == path)
+			return P
+	return null
+
+// Runs every population once (from the ecology spawner). Returns the animals
+// placed; each population keeps its own last_report.
+/proc/on_demand_cycle_all()
+	. = 0
+	for (var/datum/on_demand_population/P in on_demand_populations())
+		. += P.cycle()

@@ -113,7 +113,7 @@ var/global/persistence_visited_running = FALSE
 /proc/wildlife_repopulated(path)
 	if(ispath(path, /mob/living/simple_animal/sea))
 		if(!sea_life_table) sea_life_table = sea_life_species()
-		for(var/datum/sea_species/S in sea_life_table)
+		for(var/datum/on_demand_kind/sea/S in sea_life_table)
 			if(S.path == path) return TRUE
 		return FALSE
 	return ecology_spawner && ecology_spawner.species_for_type(path)
