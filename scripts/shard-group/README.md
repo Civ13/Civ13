@@ -97,8 +97,14 @@ keybinding settings and tutorial progress travel with the player. An account
 with no shared file yet is seeded from its row in the mainland's
 `SQL/charprefs.txt`, else the region it joins, else another land's (never the
 gateway's, which only reads). A world that already holds a returning player's
-preferences reloads them on login. Back the folder up with the group root; a
-lone server keeps `SQL/charprefs.txt`.
+preferences reloads them on login. A lone server keeps `SQL/charprefs.txt`.
+
+The other files that belong to an account rather than a land live in
+`<root>/shared-accounts/` the same way: ship design sketches, the sticker
+album, nomad reputation (one file per player), god names, rites and customs,
+and bed loss notices, which name the land the bed was in. Each is seeded from
+the region copies on first use, in the same order. Back up `shared-prefs/` and
+`shared-accounts/` with the group root.
 
 ## TDM: Barracks and battle worlds
 

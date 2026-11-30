@@ -960,6 +960,7 @@ class BedDestructionNoticeTests(unittest.TestCase):
 
         env = dict(persistence_bed_return_enabled=lambda: True, IsGuestKey=lambda key: key.lower().startswith('guest'),
                    persistence_bed_notice_path=lambda owner: 'bed-' + owner, fexists=files.__contains__,
+                   persistence_bed_notice_region=lambda: None,
                    text2file=store, fdel=remove, file2text=files.get, SPAN_WARNING=lambda message: message,
                    to_chat=lambda recipient, message: messages.append((recipient.ckey, message)),
                    log_world=self.fail, world=clock, time2text=time2text, list=DmList,

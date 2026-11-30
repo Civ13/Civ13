@@ -1510,6 +1510,12 @@ The border and corner pieces go down facing one way. Stand beside one, right-cli
 **Rotate Terracotta Border** to turn it. Terracotta does not burn, but it breaks sooner than cut stone.
 Brick paving needs Brickmaking research and is the toughest of the three.
 
+You can paint a plain terracotta floor tile. Bring painting pigments, stand next to the tile, right-click it and
+choose **Design Floor Tile**. The editor is a 16x16 grid with the usual brush, fill, undo and Import tools. Blank
+pixels leave the clay showing, and finishing spends pigment. Choose **Copy Floor Design** to get a Design Code you can
+import on another plain terracotta tile (you still need the pigments). Only the artist or an admin can use
+**Strip Floor Design** to remove a finished pattern. The pre-made border, corner and inset pieces cannot be painted.
+
 <table>
 <tbody>
 <tr>

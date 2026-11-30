@@ -271,6 +271,10 @@ var/global/list/region_travel_carry_types = list(
 	var/list/martial = martial_travel_record()
 	if(martial)
 		P["martial"] = martial
+	// Illness, habits, poisoning, deeds and studied papers (region_travel_condition.dm).
+	var/list/condition = region_travel_condition()
+	if(condition)
+		P["condition"] = condition
 	// Accolade progress (accolades.dm): time played, seasons, time in the faction.
 	var/list/progress = accolade_progress_clean(accolade_progress)
 	if(progress.len)
@@ -347,6 +351,10 @@ var/global/list/region_travel_carry_types = list(
 	if(("sea_routes" in P) && !sea_routes_valid(P["sea_routes"])) return null
 	if(("immunization_record" in P) && !immunization_record_valid(P["immunization_record"])) return null
 	if(("martial" in P) && !martial_travel_valid(P["martial"])) return null
+	// Cleaned, never refused: an entry this world does not know is dropped.
+	if("condition" in P)
+		if(!islist(P["condition"])) return null
+		P["condition"] = region_travel_condition_clean(P["condition"])
 	if(("study_field_lock" in P) && !isnum(P["study_field_lock"])) return null
 	if(("trade_lock" in P) && !isnum(P["trade_lock"])) return null
 	if(("study_interest" in P) && !(P["study_interest"] in scholar_disciplines)) return null
@@ -615,6 +623,8 @@ var/global/list/region_travel_carry_types = list(
 	var/list/progress = accolade_progress_clean(P["accolades"])
 	if(progress.len)
 		H.accolade_progress = progress
+	if(islist(P["condition"]))
+		H.region_travel_restore_condition(P["condition"])
 	if(isnum(P["study_field_lock"]))
 		H.study_field_lock = P["study_field_lock"]
 	if(isnum(P["trade_lock"]))

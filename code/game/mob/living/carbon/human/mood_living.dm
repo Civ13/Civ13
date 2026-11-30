@@ -216,6 +216,8 @@
 		return isturf(P.loc) && P.decorated()
 	if (istype(S, /obj/structure/window/classic/stained)) // stained_glass.dm
 		return stained_glass_is_art(S)
+	if (istype(S, /obj/structure/topiary) || istype(S, /obj/structure/flower_bed)) // garden_design.dm
+		return garden_is_art(S)
 	if (istype(S, /obj/item/statue_figurine)) // statue_design.dm: set down, not carried
 		return isturf(S.loc)
 	return istype(S, /obj/structure/religious) && !istype(S, /obj/structure/religious/gravestone)

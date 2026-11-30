@@ -13,8 +13,18 @@
 
 /obj/structure/modular_computer/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	var/datum/computer_os/O = os()
-	var/desktop = O && O.shell == "desktop"
-	open_tgui(user, ui_key, "computer.tmpl", name, desktop ? 800 : 640, desktop ? 600 : 480, ui_data(user), ui, force_open)
+	var/shell = O ? O.shell : "cli"
+	var/width = shell == "desktop" ? 800 : (shell == "mobile" ? 380 : 640)
+	var/height = shell == "desktop" ? 600 : (shell == "mobile" ? 640 : 480)
+	open_tgui(user, ui_key, "computer.tmpl", name, width, height, ui_data(user), ui, force_open, ui_state())
+
+// Battery left as a whole percentage, or null for a machine without one shown.
+/obj/structure/modular_computer/proc/battery_percent()
+	return null
+
+// The window's reach rule; null is the default (beside it). A phone uses its holder's inventory.
+/obj/structure/modular_computer/proc/ui_state()
+	return null
 
 /obj/structure/modular_computer/proc/program_available(datum/computer_program/P, list/caps)
 	for (var/need in P.requires)
@@ -74,6 +84,14 @@
 		"active" = active_program,
 		"files" = active_program == "files" ? files_data() : null)
 	lan_ui_data(.)
+	// A phone shows its signal on every screen.
+	if (!.["lan"] && O && O.shell == "mobile" && network_card())
+		.["lan"] = list("hostname" = hostname(), "address" = lan_address(), "fault" = lan_fault())
+	var/battery = battery_percent()
+	if (!isnull(battery))
+		.["battery"] = battery
+	if (active_program == "smarthome" && .["lan"] && .["lan"]["fault"] == "")
+		.["smarthome"] = smarthome_data(user)
 
 /obj/structure/modular_computer/proc/files_data()
 	var/obj/item/computer_module/D = drive()
@@ -95,7 +113,7 @@
 
 /obj/structure/modular_computer/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.Adjacent(src))
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !user_reaches(H))
 		return TRUE
 	if (action == "remove_module")
 		var/list/modules = modules()

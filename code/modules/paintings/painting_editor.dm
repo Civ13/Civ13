@@ -15,6 +15,9 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 		return !QDELETED(S.target) && (S.target in user.get_contents()) && drawing_tool(user)
 	if (istype(C, /obj/item/canvas/woven)) // woven_art.dm: hold it beside a loom
 		return (C in user.get_contents()) && (locate(/obj/structure/loom) in range(1, user))
+	if (istype(C, /obj/item/canvas/floor_tile)) // terracotta_floors.dm: stand at the floor
+		var/obj/item/canvas/floor_tile/F = C
+		return F.target?.floor_design_access(user)
 	if (istype(C, /obj/item/canvas/pottery_band)) // pottery_design.dm: hold the pot
 		var/obj/item/canvas/pottery_band/B = C
 		return !QDELETED(B.target) && (B.target in user.get_contents())
@@ -41,6 +44,8 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 	var/obj/item/canvas/previous = painting_editors[user]
 	if (previous && previous != C)
 		previous.editing = null
+		if (istype(previous, /obj/item/canvas/floor_tile))
+			previous.editor_closed()
 	C.editing = user
 	painting_editors[user] = C
 	var/list/allowed = painting_allowed_colours(user, C)

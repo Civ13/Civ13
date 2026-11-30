@@ -121,6 +121,7 @@
 /obj/structure/modular_computer/after_load()
 	. = ..()
 	computer_lan_changed()
+	computer_wireless_register(src)
 
 /obj/structure/modular_computer/anchor_toggled()
 	computer_lan_changed()
@@ -132,11 +133,20 @@
 		return "It has no operating system."
 	if (cpu_tier() < O.min_cpu)
 		return cpu_tier() ? "Its processor is too slow for [O.name]." : "It has no processor."
-	if (!anchored || !isturf(loc))
-		return "It must be fastened down."
+	var/placement = placement_fault()
+	if (placement != "")
+		return placement
 	if (!has_power())
 		return "It has no power."
 	return ""
+
+// Why it cannot run where it is, or "". A phone (wireless.dm) runs in a pocket.
+/obj/structure/modular_computer/proc/placement_fault()
+	return anchored && isturf(loc) ? "" : "It must be fastened down."
+
+// Whether H is close enough to work it: beside it, or holding the phone.
+/obj/structure/modular_computer/proc/user_reaches(mob/living/human/H)
+	return H.Adjacent(src)
 
 // Power for running: cable power here; a laptop can also run off its battery.
 /obj/structure/modular_computer/proc/has_power()
@@ -180,7 +190,7 @@
 	update_icon()
 
 /obj/structure/modular_computer/attack_hand(mob/living/human/H)
-	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.Adjacent(src))
+	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !user_reaches(H))
 		return
 	if (!enabled)
 		var/reason = fault()
@@ -264,6 +274,7 @@
 	to_chat(H, "You fit \the [M] into \the [src].")
 	if (M.slot == COMPUTER_SLOT_NET)
 		computer_lan_changed()
+		computer_wireless_register(src)
 	refresh_windows()
 	return TRUE
 
@@ -279,7 +290,7 @@
 		H.put_in_hands(M)
 	if (M.slot == COMPUTER_SLOT_NET)
 		computer_lan_changed()
-		if (active_program in list("net", "mail", "chat", "board", "factory"))
+		if (active_program in computer_lan_programs())
 			active_program = ""
 	if (enabled && !operational())
 		power_down()

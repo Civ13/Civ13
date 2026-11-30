@@ -742,6 +742,60 @@ div.computer-prompt { margin: 6px 0; } div.computer-prompt .computer-field { mar
 .computer-launch:disabled { background: #cfd6df; border-style: dashed; cursor: default; }
 .computer-launch:disabled .computer-glyph { background: #5b6675; }
 .computer-launch:disabled .computer-launch-desc { color: #2f3946; }
+.computer-glyph--smarthome { background: #2f7d6d; }
+// The phone shell (2026): the desktop's colours and classes in a 380px window, 16px with a 14px floor. A status bar, a
+// home screen of app icons or one app full screen, and three phone buttons. Everything pressable is at least 38px tall.
+.computer-mobile { min-height: 560px; font-size: 16px; border-radius: 14px; overflow: hidden; }
+.computer-phone-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; padding: 3px 14px; background: #0b1420; color: #fff; font-size: 14px; }
+.computer-signal { display: inline-flex; align-items: center; gap: 6px; }
+.computer-phone-tray { display: inline-flex; align-items: center; gap: 12px; }
+.computer-phone-tray .computer-battery { padding: 0; }
+.computer-phone-screen, .computer-phone-screen > div:not([hidden]) { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.computer-app { flex: 1 1 auto; background: var(--term-bg); }
+.computer-app-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 8px; background: #dde4ee; border-bottom: 1px solid var(--desk-line); }
+.computer-app-bar .computer-title { font-size: 17px; }
+.computer-back { display: inline-flex; align-items: center; gap: 2px; min-height: 38px; margin-right: 4px; padding: 0 14px 0 8px; background: #fff; color: var(--term); border: 1px solid #6f7b8c; border-radius: 19px; font: inherit; cursor: pointer; }
+.computer-back:hover:not(:disabled) { background: var(--desk-accent); border-color: var(--desk-accent); color: #fff; }
+.computer-back:disabled { border-style: dashed; color: var(--term-dim); cursor: default; }
+.computer-app-body { padding: 6px 12px 12px; }
+.computer-apps { display: flex; flex: 1 1 auto; flex-direction: column; padding: 18px 12px 8px; }
+.computer-apps ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 6px; margin: 0; padding: 0; list-style: none; }
+.computer-apps > p { color: #fff; }
+.computer-desktop .computer-apps-os { margin: auto 0 0; padding-top: 14px; text-align: center; font-size: 14px; color: #e3ebf5; }
+.computer-app-icon { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; padding: 4px 0; background: transparent; color: #fff; border: 0; border-radius: 12px; font: inherit; font-size: 15px; line-height: 1.2; cursor: pointer; }
+.computer-app-icon .computer-glyph { width: 58px; height: 58px; padding: 13px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 15px; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
+.computer-app-icon:hover:not(:disabled) .computer-glyph { border-color: #fff; box-shadow: 0 0 0 2px #fff; }
+.computer-app-icon[aria-disabled='true'] .computer-glyph { background: #5b6675; border-style: dashed; }
+.computer-app-icon:disabled { cursor: default; }
+.computer-app-off { font-size: 14px; color: #e3ebf5; }
+.computer-mobile .computer-app-icon:focus-visible, .computer-phone-nav button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.computer-phone-nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: #0b1420; }
+.computer-phone-nav button { min-height: 46px; padding: 0 4px; background: transparent; color: #fff; border: 0; border-top: 3px solid transparent; font: inherit; font-size: 15px; cursor: pointer; }
+.computer-phone-nav button[aria-current] { border-top-color: #fff; font-weight: 600; }
+.computer-phone-nav button:hover:not(:disabled) { background: #1c2b3d; }
+.computer-phone-nav button:disabled { color: #b8c0cc; cursor: default; }
+.computer-mobile .computer-cmd { min-height: 38px; margin: 3px 6px 3px 0; padding: 5px 14px; border-radius: 19px; }
+.computer-mobile .computer-link { min-height: 0; margin: 0 2px; padding: 0 3px; border-radius: 3px; }
+.computer-mobile input, .computer-mobile .computer-text { min-height: 40px; padding: 6px 10px; border-radius: 8px; }
+.computer-mobile .computer-field { flex-wrap: wrap; gap: 2px 8px; white-space: normal; }
+.computer-mobile .computer-field input { flex: 1 1 100%; min-width: 0; }
+.computer-mobile .computer-typed input { min-width: 0; }
+.computer-mobile div.computer-prompt .computer-field { flex: 1 1 100%; margin: 0 0 4px; }
+.computer-mobile .computer-facts { grid-template-columns: max-content minmax(0, 1fr); }
+.computer-mobile .computer-chat { height: 220px; }
+.computer-mobile .computer-status:empty { min-height: 0; padding: 0; }
+// Tables fold into one card a row: the row's name on top, then each cell with its column's name (data-label, set by the
+// shell), then the row's buttons on a line of their own.
+.computer-mobile .computer-table, .computer-mobile .computer-table tbody { display: block; }
+.computer-mobile .computer-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.computer-mobile .computer-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 6px 0; padding: 8px 10px; background: #f7f9fb; border: 1px solid var(--desk-line); border-radius: 10px; }
+.computer-mobile .computer-table tbody th, .computer-mobile .computer-table td { display: block; min-width: 0; padding: 0; border: 0; }
+.computer-mobile .computer-table tbody th { flex: 1 0 100%; order: -1; font-size: 17px; }
+.computer-mobile .computer-table td:empty { display: none; }
+.computer-mobile .computer-table td[data-label]::before { content: attr(data-label) ': '; color: var(--term-dim); }
+.computer-mobile .computer-table td:has(button) { flex: 1 0 100%; order: 1; margin-top: 2px; }
+.computer-mobile .computer-table td[data-label]:has(button)::before { content: none; }
+.computer-mobile .computer-table .computer-num { padding-right: 0; text-align: left; white-space: normal; }
 
 // People you remember: one card per person, portrait on the left.
 .remember-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }

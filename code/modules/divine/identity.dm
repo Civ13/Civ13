@@ -9,7 +9,8 @@
 // it never shows who is on right now.
 //
 // Saved in its own small file next to the world's other data, so a name
-// survives restarts and world wipes.
+// survives restarts and world wipes; in a shard group one file beside the
+// regions (account_files.dm), so every region knows it.
 // ============================================================
 
 #define DIVINE_IDENTITY_FILE "data/divine_identities.json"
@@ -19,15 +20,16 @@
 // ckey -> list("name" = text, "title" = text). Loaded on first use.
 var/global/list/divine_identities = null
 
-/proc/divine_identities_load()
-	if (islist(divine_identities))
+/proc/divine_identities_load(fresh = FALSE)
+	var/path = account_shared_whole_file("divine_identities.json", DIVINE_IDENTITY_FILE)
+	if (islist(divine_identities) && !account_whole_file_stale(path, fresh))
 		return divine_identities
 	divine_identities = list()
-	if (!fexists(DIVINE_IDENTITY_FILE))
+	if (!fexists(path))
 		return divine_identities
 	var/list/raw = null
 	try
-		raw = json_decode(file2text(DIVINE_IDENTITY_FILE))
+		raw = json_decode(file2text(path))
 	catch
 		raw = null
 	if (!islist(raw))
@@ -43,10 +45,8 @@ var/global/list/divine_identities = null
 	return divine_identities
 
 /proc/divine_identities_save()
-	var/list/L = divine_identities_load()
-	if (fexists(DIVINE_IDENTITY_FILE))
-		fdel(DIVINE_IDENTITY_FILE)
-	return text2file(json_encode(L), DIVINE_IDENTITY_FILE)
+	var/list/L = islist(divine_identities) ? divine_identities : divine_identities_load()
+	return account_whole_file_save(account_shared_whole_file("divine_identities.json", DIVINE_IDENTITY_FILE), json_encode(L))
 
 /proc/divine_clean_name(text, max_length)
 	if (!istext(text))
@@ -71,12 +71,12 @@ var/global/list/divine_identities = null
 	name = divine_clean_name(name, DIVINE_NAME_MAX)
 	if (!istext(who) || !name)
 		return FALSE
-	var/list/L = divine_identities_load()
+	var/list/L = divine_identities_load(TRUE)
 	L[ckey(who)] = list("name" = name, "title" = divine_clean_name(title, DIVINE_TITLE_MAX))
 	return divine_identities_save()
 
 /proc/divine_clear_identity(who)
-	var/list/L = divine_identities_load()
+	var/list/L = divine_identities_load(TRUE)
 	if (!istext(who) || !(ckey(who) in L))
 		return FALSE
 	L -= ckey(who)
@@ -159,7 +159,7 @@ var/global/list/divine_identities = null
 // it, unless another admin still plays the old name.
 /proc/divine_rename_deity(old_name, new_name)
 	var/old_key = divine_book_key(old_name)
-	var/list/L = divine_identities_load()
+	var/list/L = divine_identities_load(TRUE)
 	for (var/who in L)
 		var/list/entry = L[who]
 		if (divine_book_key(entry["name"]) == old_key)
