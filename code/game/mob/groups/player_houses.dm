@@ -66,6 +66,7 @@
 	if(id)
 		var/list/house = land.player_houses_state[id]
 		to_chat(src, SPAN_NOTICE("House [html_encode(house["name"])] belongs to your account. All characters you own share it in this region."))
+		house_arms_menu(id) // house_arms.dm
 		return
 	var/datum/save_identity = persistence_admission_identity
 	var/slot_owner = persistence_owner_ckey

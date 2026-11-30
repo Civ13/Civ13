@@ -586,6 +586,7 @@ RECIPE: /material/steel/,marker buoy,/obj/structure/buoy/marker,5,100,1,1,spacef
 RECIPE: /material/steel/,subsea cable (10m),/obj/item/stack/cable_coil/subsea,3,60,0,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,hull cable gland,/obj/item/hull_gland,5,100,0,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,cable landing station,/obj/structure/cable_landing,30,300,1,1,spaceflight,235,0,0,8,null
+RECIPE: /material/electronics/,interconnector station,/obj/structure/civ_generator/interconnector,40,400,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,ballast tank,/obj/structure/hull_ballast,20,250,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,diving station,/obj/structure/hull_dive_station,30,300,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,orbit console,/obj/structure/orbit_console,20,200,1,1,spaceflight,235,0,0,8,null
