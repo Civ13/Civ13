@@ -60,7 +60,7 @@ A **research bench** costs 8 soft wood. Benches belong to nobody: anyone can use
 3. Speed it up by using **samples** on the bench: existing examples of things the subject unlocks. The first two kinds of sample you take apart for a chapter are worth the most, a fifth of the chapter each. Capstones also need their **prototype** before the chapter is finished, or from Steam Power on a [demonstration](#demonstrations), and from Steam Power on a [bill of materials](#bills-of-materials).
 4. When the research is done, the chapter is written into the book. **It teaches nobody**, not even the researcher. Whoever wants it still has to study it.
 
-The first time anyone finishes a capstone chapter, the land they are in moves into the next age. Other lands follow only when a copy of the capstone is carried there (see [Epochs](Guide_to_Epochs.md)). Two ages have a peaceful capstone as well as a military one: the Printing Press opens the same age as Gunpowder, and Powered Flight opens the same age as Mechanized Warfare. Either one is enough.
+The first time anyone finishes a capstone chapter, the land they are in moves into the next age. Other lands follow only when a copy of the capstone is carried there (see [Epochs](Guide_to_Epochs.md)). Three ages can be opened by either of two capstones: Gunpowder or the Printing Press (1713), Electricity or Powered Flight (1903), and Mechanized Warfare or Aviation & Rocketry (1943). Either one is enough, so a peaceful people never has to study weapons to move on.
 
 ### Moving or taking down a bench
 
@@ -152,7 +152,7 @@ Most late subjects list one or two pieces of **field work** in their details. Do
 | Field work | Counts towards |
 | --- | --- |
 | Firing firearms | Cartridge Firearms, Self-Loading Firearms, Automatic Weapons, Mechanized Warfare, Missiles, Modern Armor, Infantry Support Weapons, Guided Missiles |
-| Flying an aircraft as its pilot | Aviation & Rocketry, Naval Aviation, Missiles, Rocketry, Crewed Flight, Pressure Suits, Drones |
+| Flying an aircraft as its pilot | Aviation & Rocketry, Naval Aviation, Rotorcraft, Missiles, Rocketry, Crewed Flight, Pressure Suits, Drones |
 | Completing surgery steps | Modern Medicine, Emergency Medicine |
 | Diagnosing sick patients with a doctor's handbook | Pharmacology, Public Health, Emergency Medicine |
 | Running syntheses at a reaction bench | Pharmacology, Synthetic Fabrics, Modern Medicine, Life Support, Local Resources, Combustion Engine |
@@ -192,7 +192,7 @@ With half the Powered Flight chapter on you, you can build experimental airframe
 
 ### Bills of materials
 
-Every capstone from Steam Power on, and the biggest late subjects, also need a **bill of materials**: a large stock of materials delivered to the bench while the subject's book is on it. The chapter is finished only once its study, its demonstration or prototype and its bill are all in the book.
+Every capstone from Steam Power on, and the biggest late subjects, also need a **bill of materials**: a large stock of materials delivered to the bench while the subject's book is on it. The chapter is finished only once its study, its demonstration or prototype and its bill are all in the book. Aviation & Rocketry has no demonstration, so its bill takes the place of its prototype.
 
 | Subject | Bill |
 | --- | --- |

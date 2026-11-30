@@ -8,11 +8,11 @@ Civ13 uses ten epochs. The date identifies the stage of the game, not the tier o
 | --- | --- | --- | --- |
 | 0 | [5000 B.C.](#stone-age-5000-bc) | Stone Age | (starting age) |
 | 1 | [313 B.C.](#bronze-or-classical-age-313-bc) | Bronze Age (also Classical Age) | Bronze Working |
-| 2 | [1013](#medieval-age-1013) | Medieval Age (also Middle Ages) | Iron Smithing |
+| 2 | [1013](#medieval-age-1013) | Medieval Age (also Middle Ages) | Watermills |
 | 3 | [1713](#imperial-age-1713) | Imperial Age | Printing Press or Gunpowder |
 | 4 | [1873](#industrial-age-1873) | Industrial Age | Steam Power |
-| 5 | [1903](#early-modern-age-1903) | Early Modern Age (also WW1) | Electricity |
-| 6 | [1943](#world-war-ii-1943) | World War II (WW2) | Powered Flight or Mechanized Warfare |
+| 5 | [1903](#early-modern-age-1903) | Early Modern Age (also WW1) | Electricity or Powered Flight |
+| 6 | [1943](#world-war-ii-1943) | World War II (WW2) | Aviation & Rocketry or Mechanized Warfare |
 | 7 | [1969](#cold-war-1969) | Cold War | Nuclear Power |
 | 8 | [2013](#modern-age-2013) | Modern Age | Digital Computing |
 | 9 | [2026](#digital-age-2026) | Digital Age | Digital Networks |
@@ -39,15 +39,15 @@ Each age below has three parts: **what changes** when the world enters it, what 
 
 ## Bronze or Classical Age (313 B.C.)
 
-- **What changes:** **Bronze Working** opens this age. Bronze tools and other cast goods become possible for those who have studied it, and masonry, monuments and better containers come through their own chapters.
+- **What changes:** **Bronze Working** opens this age. Bronze tools and other cast goods become possible for those who have studied it, and masonry, monuments and better containers come through their own chapters. **Iron Smithing** belongs to this age too, so a bloomery and **Iron Tools** can follow bronze.
 - **Focus:** Get copper and tin reliably, fire clay molds, and set up a kiln so you can make bronze tools rather than replacing stone ones one at a time. See [Metallurgy](Guide_to_Metallurgy.md).
-- **Prepare for 1013:** Have a scholar research **Iron Smithing**. Save clay for its prototype, an unfired clay ingot mold, and locate iron ore and fuel for the next workshop.
+- **Prepare for 1013:** Research **Iron Smithing** and **Resource Processing**, then **Watermills**. Its prototype is flour, so grind some grain and keep it for the bench.
 
 ## Medieval Age (1013)
 
-- **What changes:** **Iron Smithing** opens this age. Ironworking, brickmaking, glassworking and papermaking give settlements new ways to build, equip and teach.
-- **Focus:** Establish a bloomery and learn **Iron Tools** so the settlement can make better equipment. Use paper and books to spread knowledge beyond one smith or scholar.
-- **Prepare for 1713:** Choose a route, or take both: **Papermaking** leads to **Printing Press**, whose prototype is a carved stamp; **Iron Smithing** leads to **Gunpowder**, which has its own prototype. Either one opens the next age. Also research **Watermills** (it needs **Resource Processing**), because Steam Power needs it later.
+- **What changes:** **Watermills** opens this age. Mill wheels and windmills, brickmaking, glassworking and papermaking give settlements new ways to build, equip and teach.
+- **Focus:** Put mills to work and build up iron production so the settlement can make better equipment. Use paper and books to spread knowledge beyond one smith or scholar.
+- **Prepare for 1713:** Choose a route, or take both: **Papermaking** leads to **Printing Press**, whose prototype is a carved stamp; **Iron Smithing** leads to **Gunpowder**, which has its own prototype. Either one opens the next age.
 
 ## Imperial Age (1713)
 
@@ -59,17 +59,17 @@ Each age below has three parts: **what changes** when the world enters it, what 
 
 - **What changes:** **Steam Power** opens the Industrial Age. Steam machinery, factories, steelmaking and rail make bulk production and freight practical as their own chapters are learned.
 - **Focus:** Pick one production chain to keep supplied and use [rail](Guide_to_Trains.md) where hauling is the bottleneck. Grow your fuel and metal supply before building more machines.
-- **Prepare for 1903:** **Electricity** needs **Steam Power** and **Galvanic Cells**. Its bill is 80 copper ingots, 30 zinc ingots, 20 lead ingots and 20 rubber sheets, and the demonstration is an electric lamp kept lit from an engine or generator for one minute. Rubber comes from only some lands, so arrange a supply early.
+- **Prepare for 1903:** Choose **Electricity** (needs **Steam Power** and **Galvanic Cells**) or **Powered Flight** (needs the **Combustion Engine**, which follows Steam Power and Steelmaking). Electricity's bill is 80 copper ingots, 30 zinc ingots, 20 lead ingots and 20 rubber sheets, and its demonstration is an electric lamp kept lit from an engine or generator for one minute. Powered Flight's bill is 120 steel sheets, 40 rubber sheets, 30 brass ingots and 40 cloth, and its demonstration is a fueled light plane kept in the air for a minute and landed intact. Rubber comes from only some lands, so arrange a supply early.
 
 ## Early Modern Age (1903)
 
-- **What changes:** **Electricity** opens this age, called **WW1** in some research announcements. Power generation, batteries and wiring support machines; the combustion engine and assembly lines open through separate chapters.
+- **What changes:** **Electricity** or **Powered Flight** opens this age, called **WW1** in some research announcements. Power generation, batteries and wiring support machines, and the first light planes take to the air; assembly lines open through separate chapters.
 - **Focus:** Build a small, reliable [power grid](Guide_to_Power.md) and organize [factory production](Guide_to_Factory_Automation.md). Work out what your settlement can produce steadily and what you need to trade for.
-- **Prepare for 1943:** Choose **Powered Flight** (needs the **Combustion Engine**) or **Mechanized Warfare** (needs **Field Artillery**, the **Combustion Engine** and **Steelmaking**). Powered Flight's bill is 120 steel sheets, 40 rubber sheets, 30 brass ingots and 40 cloth; Mechanized Warfare's is 200 steel sheets, 40 rubber sheets, 40 lead ingots, 30 sulphur and 30 saltpeter. These two have no demonstration; the bill takes the place of a prototype, but study is still required.
+- **Prepare for 1943:** Choose **Aviation & Rocketry** (needs **Powered Flight** and **Alloys**) or **Mechanized Warfare** (needs **Field Artillery**, the **Combustion Engine** and **Steelmaking**). Aviation & Rocketry's bill is 80 steel sheets, 30 aluminium ingots and 20 rubber sheets; it has no demonstration, so the bill takes the place of a prototype, but study is still required. Mechanized Warfare's bill is 200 steel sheets, 40 rubber sheets, 40 lead ingots, 30 sulphur and 30 saltpeter, and its demonstration is a fueled motor vehicle carrying a loaded crate on a convoy run.
 
 ## World War II (1943)
 
-- **What changes:** **Powered Flight** or **Mechanized Warfare** opens this age. [Aircraft](Guide_to_Aircraft.md), armour and heavier industry have their own downstream chapters; the two capstones do not grant each other's knowledge.
+- **What changes:** **Aviation & Rocketry** or **Mechanized Warfare** opens this age. Aluminium [aircraft](Guide_to_Aircraft.md), armour and heavier industry have their own downstream chapters; the two capstones do not grant each other's knowledge.
 - **Focus:** Secure steel, rubber, fuel and spare parts before relying on aircraft or industrial machinery. Research **Alloys**, which much of the later tree builds on, and keep experienced crews and working infrastructure supplied.
 - **Prepare for 1969:** **Nuclear Power** needs **Electricity** and **Alloys**. Its bill is 30 uranium ore, 120 lead ingots, 150 steel sheets and 100 concrete, and the demonstration is a reactor kept producing power, below overheating, for three minutes. Practise running a reactor safely before you record it.
 
