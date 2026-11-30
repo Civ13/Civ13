@@ -3168,6 +3168,11 @@ SUITES = {
             'code/game/mob/groups/factions.dm', 'code/game/mob/living/carbon/give.dm',
             'code/game/mob/groups/faction_creation.dm', 'code/game/mob/groups/colony_charter.dm',
             'code/game/mob/groups/faction_start.dm', 'code/modules/research_tree/research_faction.dm', 'civ13.dme')},
+    # Admin > Houses: staff view and moves of player houses (native probe tests/house_staff/probe.dm).
+    'house_staff': {'files': ('tests/house_staff/test_source.py',),
+        'paths': ('tests/house_staff/', 'code/modules/admin/house_staff.dm', 'code/modules/admin/house_staff_view.dm'),
+        'shared_paths': ('code/game/mob/groups/faction_houses.dm', 'code/game/mob/groups/faction_roster.dm',
+            'code/modules/admin/admin_verbs.dm', 'civ13.dme')},
     # Faction recruitment authority and the shared enrollment transition (#4237).
     'faction_membership': {'files': ('tests/faction_membership/test_source.py',),
         'paths': ('tests/faction_membership/', 'code/game/mob/groups/faction_membership.dm',
