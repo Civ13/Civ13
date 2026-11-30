@@ -130,7 +130,7 @@ class PhysicalLANTests(unittest.TestCase):
         path = '/obj/item/stack/data_lan_cable/sealed'
         costs = json.loads((ROOT / 'config/craft_needs.json').read_text())
         self.assertEqual(costs[path]['inputs']['/obj/item/stack/material/plastic'], 1)
-        self.assertIn('"' + path + '" = "electricity"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text())
+        self.assertIn('"' + path + '" = "electronic_computing"', (ROOT / 'code/modules/research_tree/research_node.dm').read_text())
 
     def test_vertical_tile_pair_matches_only_open_ocean_and_actual_seabed(self):
         class Tile:

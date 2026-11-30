@@ -68,8 +68,12 @@ class Earthworks(unittest.TestCase):
         self.assertNotIn(' input(', SOURCE)
         self.assertIn('(direction & (direction - 1))', hand)
         types = re.search(r'road_roller_types = list\((.*?)\n\)', SOURCE, re.S).group(1)
-        for path in re.findall(r'= (/obj/covers/roads/[a-z/]+)', types):
-            self.assertIn('"%s" = "paved_infrastructure"' % path, NODES)
+        # Roman and cobble roads are classical; the asphalt road needs concrete.
+        expected = {'/obj/covers/roads/roman': 'paved_infrastructure', '/obj/covers/roads/cobble': 'paved_infrastructure', '/obj/covers/roads/modern': 'reinforced_concrete'}
+        paths = re.findall(r'= (/obj/covers/roads/[a-z/]+)', types)
+        self.assertEqual(sorted(paths), sorted(expected))
+        for path in paths:
+            self.assertIn('"%s" = "%s"' % (path, expected[path]), NODES)
             self.assertIn(',%s,' % path, RECIPES)
 
     def test_roller_follows_the_floor_rules_and_pays_a_stone_a_tile(self):
