@@ -108,6 +108,8 @@ Once a minute each station tells the other what its grid can spare and what it l
 
 If the cable is cut, the station is switched off or nothing is heard from the other land for a few minutes, the flow stops. The station wears while it trades. Repair it with electronics or copper.
 
+A working station also carries mail. A region uplink standing next to the station sends and receives mail with the other land over the cable, with no radio relay needed.
+
 ### Cuts and splicing
 
 An anchor dropped on a subsea cable, a trawl dragged over it or an explosion close by cuts it, and nothing flows past the cut. Use the landing station to read its board: the supply and demand, the length of the run, and where each break is. A diver mends a cut by using a piece of subsea cable on it. Wirecutters take subsea cable up, slowly.
