@@ -26,6 +26,8 @@
 
 	var/custom_code = 0
 	var/locked = 0
+	// Times longer a fitted lock on it takes to pick, cut or force (fitted_locks.dm).
+	var/lock_hardness = 1
 	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;opened;locked;custom_code"
 /obj/structure/closet/initialize()
 	..()
