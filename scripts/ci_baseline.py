@@ -2592,6 +2592,10 @@ SUITES = {
                          'code/game/mob/living/carbon/human/human_stats.dm')},
     # Only stdlib source contracts; the shared DM inputs stay unmapped so their
     # existing all-suite fallback and other owners' coverage remain intact.
+    'smart_hub_assistant': {'files': ('tests/player_help/test_smart_hub_assistant.py',),
+        'paths': ('tests/player_help/test_smart_hub_assistant.py',),
+        'shared_paths': ('scripts/player_help_bridge.py', 'code/game/mob/player_help.dm',
+                         'code/modules/1713/smart_home_assistant.dm')},
     'help_tab_links': {'files': ('tests/player_help/test_help_links.py',),
         'paths': (), 'shared_paths': ('code/modules/client/client_verbs.dm',
                                      'code/game/mob/crafting_atlas.dm')},

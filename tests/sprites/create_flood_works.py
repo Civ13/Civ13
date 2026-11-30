@@ -34,6 +34,20 @@ States, all 32x32, 1 dir and 1 frame:
                               round ribbed galvanised pipe mouth coming out
                               of an earth bank into the same cut.
   culvert_iron_clogged        The same, choked.
+  retention_pond0             A retention pond, dry: a shallow basin dug over
+                              most of the tile, seen from above. A ragged cut
+                              edge, a trodden rim of packed spoil, earth and
+                              clay banks (the far, north bank shows more of
+                              its slope), a damp mud bottom and a few stones.
+  retention_pond1 .. 3        The same basin holding storm water: a third
+                              full (a film over the bottom, the stones still
+                              dry), two thirds (up the foot of the banks) and
+                              full (to the top of the banks; the rim stays
+                              dry). The water is the floodwater of
+                              icons/effects/floodwater.dmi - bands 2, 3 and 4
+                              of create_floodwater.py on the first frame of
+                              the shared ripple - laid over the bed, so a
+                              pond matches flood water standing next to it.
 
 The number on a wall or barrier state is the junction bitmask of sewers.dmi
 and aqueducts.dmi: the cardinal neighbours it joins, in BYOND dir values
@@ -54,8 +68,9 @@ Run with Pillow to rewrite icons/obj/flood_works.dmi (safe to rerun).
 `--out <dmi>` writes the sheet somewhere else, `--preview <png>` writes a 4x
 review sheet with every state on grass and dirt and sample scenes (a wall
 line with a corner and a T in stone and in concrete, a barrier line with a
-stowed gap, the culverts at ditches), `--check` only verifies that the
-committed sheet is what this script draws. Released under Civ13 AGPL-3.0.
+stowed gap, the culverts at ditches), `--pond-preview <png>` writes a 4x
+sheet of the four retention pond states beside flood1 and ditch0, `--check`
+only verifies that the committed sheet is what this script draws. Released under Civ13 AGPL-3.0.
 """
 import math
 import sys
@@ -63,7 +78,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from create_water_animation import SIZE, write_dmi  # noqa: E402
+from create_water_animation import SIZE, pattern, write_dmi  # noqa: E402
+import create_floodwater as floodwater  # noqa: E402
 from create_sewers import (  # noqa: E402
     BANK_LIT, BANK_SHADE, CHIP, CLEAR, CLEAR_GLINT, CLEAR_SHADE, CONCRETE, DARK, EAST, FOOT_LIT, FOOT_SHADE, IRON,
     MORTAR, MUD, NORTH, RAG, RIM, SHADOW, SILT, SLAB, SLAB_SHADE, SLOT, SOUTH, STICK, WEST, WET, borders,
@@ -596,13 +612,118 @@ def culvert_iron(clogged=False):
     return image(px)
 
 
+# ----------------------------------------------------------- retention pond
+
+POND_MID = (15.5, 15.6)
+POND_HALF = (14.4, 13.9)                 # half the width and height of the cut
+POND_POWER = 3.2                         # of the superellipse: a rounded square
+POND_NORTH, POND_SOUTH = 0.72, 1.3       # the far bank shows more slope than the near one
+POND_RIM, POND_TROD, POND_BANK, POND_FOOT = 1.0, 2.9, 5.2, 6.8    # where each ring ends, px in from the edge
+POND_FILLS = {1: (2, 6.8), 2: (3, 4.9), 3: (4, 3.9)}              # floodwater band, and how far up it stands
+TROD = [(166, 134, 94), (152, 121, 83), (126, 97, 64)]            # packed spoil: lit, plain, a footmark
+CLAY = [(152, 104, 74), (128, 86, 60)]                            # a seam of clay in the bank, lit and shaded
+# stones on the bottom: x, y of the top left, then rows of l(it) p(lain) s(haded)
+POND_STONES = ((11, 13, ('lp', 'ps')), (19, 18, ('lpp', 'pss')), (14, 21, ('lp',)), (21, 12, ('l', 's')))
+STONE = {'l': SLAB[1], 'p': CHIP, 's': MORTAR}
+
+
+def pond_inside(x, y):
+    dx, dy = (x - POND_MID[0]) / POND_HALF[0], (y - POND_MID[1]) / POND_HALF[1]
+    # a dug edge is never true: let it wander half a pixel
+    wobble = 0.018 * math.sin(math.atan2(dy, dx) * 5 + 0.8) + 0.012 * math.sin(math.atan2(dy, dx) * 11)
+    return abs(dx) ** POND_POWER + abs(dy) ** POND_POWER <= (1 + wobble) ** POND_POWER
+
+
+def pond_depths():
+    """{(x, y): (depth, shaded)} for the basin: how far the pixel is in from
+    the edge, with rows counted short toward the north edge and long toward
+    the south one, and whether its nearest edge is north or west of it."""
+    outside = [(x, y) for y in range(-1, SIZE + 1) for x in range(-1, SIZE + 1) if not pond_inside(x, y)]
+    out = {}
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if not pond_inside(x, y):
+                continue
+            best = None
+            for qx, qy in outside:
+                dy = (qy - y) * (POND_NORTH if qy < y else POND_SOUTH)
+                d = math.hypot(qx - x, dy)
+                if best is None or d < best[0]:
+                    best = (d, (qx - x) + (qy - y) < 0)
+            out[(x, y)] = (best[0] - 0.5, best[1])
+    return out
+
+
+def over(under, colour):
+    """An RGBA colour laid over an opaque RGB one."""
+    a = colour[3] / 255.0
+    return tuple(int(round(colour[i] * a + under[i] * (1 - a))) for i in range(3))
+
+
+def retention_pond(fill=0):
+    depths = pond_depths()
+    px = {}
+    for (x, y), (d, shaded) in depths.items():
+        grain = noise(x, y, 931)
+        if d < POND_RIM:
+            c = RIM[1] if (grain < 0.45) != shaded else RIM[0]
+        elif d < POND_TROD:
+            c = TROD[0 if grain < 0.5 else 1]
+            if noise(x // 2, y, 933) < 0.1:
+                c = TROD[2]
+        elif d < POND_BANK:
+            c = (BANK_SHADE if shaded else BANK_LIT)[grain < 0.4]
+            # the clay shows as a broken seam half way down
+            if abs(d - (POND_TROD + POND_BANK) / 2) < 0.6 and noise(x // 3, y // 2, 935) < 0.4:
+                c = CLAY[shaded]
+        elif d < POND_FOOT:
+            c = FOOT_SHADE if shaded else FOOT_LIT
+            if grain < 0.18:
+                c = (BANK_SHADE if shaded else BANK_LIT)[1]
+        else:
+            c = MUD[grain < 0.4]
+            if noise(x // 3, y // 2, 937) < 0.22:
+                c = WET                                  # where the last water lay longest
+            elif grain > 0.9:
+                c = SILT[1]
+        px[(x, y)] = c
+    stones = {}
+    for sx, sy, rows in POND_STONES:
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                stones[(sx + i, sy + j)] = STONE[ch]
+        for i in range(1, len(rows[-1]) + 1):            # and its shadow on the mud
+            stones.setdefault((sx + i, sy + len(rows)), WET)
+    px.update(stones)
+    if fill:
+        band, edge = POND_FILLS[fill]
+        ripple = pattern()[0]
+        for (x, y), (d, shaded) in depths.items():
+            if d < edge - 1.0:
+                continue
+            if d < edge:
+                # the bank is dark and wet just above the water
+                wet = floodwater.WET[band]
+                px[(x, y)] = over(px[(x, y)], wet[:3] + (min(255, wet[3] * 2),))
+                continue
+            if fill == 1 and (x, y) in stones and stones[(x, y)] != WET:
+                continue                                 # the stones stand out of the first water
+            c = over(px[(x, y)], floodwater.PALETTES[band][ripple[y][x]])
+            if d < edge + 0.9 and noise(x, y, 939) < 0.3:
+                c = over(c, floodwater.FOAM_SOFT[band])  # a broken scum line along the bank
+            px[(x, y)] = c
+    return image(px)
+
+
 # -------------------------------------------------------------------- sheet
 
 FAMILIES = (('flood_wall_stone', flood_wall_stone), ('flood_wall_concrete', flood_wall_concrete),
             ('flood_barrier', flood_barrier))
 FLATS = (('flood_barrier_stowed', flood_barrier_stowed),
          ('culvert_stone', lambda: culvert_stone(False)), ('culvert_stone_clogged', lambda: culvert_stone(True)),
-         ('culvert_iron', lambda: culvert_iron(False)), ('culvert_iron_clogged', lambda: culvert_iron(True)))
+         ('culvert_iron', lambda: culvert_iron(False)), ('culvert_iron_clogged', lambda: culvert_iron(True)),
+         ('retention_pond0', lambda: retention_pond(0)), ('retention_pond1', lambda: retention_pond(1)),
+         ('retention_pond2', lambda: retention_pond(2)), ('retention_pond3', lambda: retention_pond(3)))
 SIDES = {NORTH: 'north', SOUTH: 'south', EAST: 'east', WEST: 'west'}
 
 
@@ -661,6 +782,17 @@ def check_drawing(states):
                 problems.append('%s has no water' % clean)
             if any(p[:3] in water for p in pixels(by[choked][0])):
                 problems.append('%s still runs' % choked)
+    ponds = [by['retention_pond%d' % n][0] for n in range(4) if 'retention_pond%d' % n in by]
+    if len(ponds) == 4:
+        dry = pixels(ponds[0])
+        wet = [sum(1 for a, b in zip(dry, pixels(im)) if a != b) for im in ponds]
+        if not 0 < wet[1] < wet[2] < wet[3]:
+            problems.append('the retention pond does not fill in steps: %r' % wet)
+        if any((a[3] == 0) != (b[3] == 0) for im in ponds for a, b in zip(dry, pixels(im))):
+            problems.append('the retention pond changes its outline as it fills')
+        trod = sum(1 for p in pixels(ponds[3]) if p[:3] in TROD)
+        if trod < sum(1 for p in dry if p[:3] in TROD) or trod < 100:
+            problems.append('a full retention pond covers its rim')
     return problems
 
 
@@ -714,9 +846,10 @@ def write_preview(path, states, scale=4):
     label_h, pad = 12, 6
     cell = SIZE * scale
     rows = [[('%s%d' % (family, mask), str(mask)) for mask in MASKS] for family, _ in FAMILIES]
-    rows.append([(name, name.replace('flood_barrier_', 'barrier ').replace('culvert_', '').replace('_', ' '))
+    rows.append([(name, name.replace('flood_barrier_', 'barrier ').replace('culvert_', '').replace('retention_', '')
+                  .replace('_', ' '))
                  for name, _ in FLATS])
-    titles = [family for family, _ in FAMILIES] + ['flat pieces: stowed barrier and culverts']
+    titles = [family for family, _ in FAMILIES] + ['flat pieces: stowed barrier, culverts and the retention pond']
     scenes = [('stone wall: a line with corners and T joints', scene(by, WALL_SCENE, grass, 'flood_wall_stone')),
               ('concrete wall on dirt', scene(by, WALL_SCENE, dirt, 'flood_wall_concrete')),
               ('barrier line with one bay stowed', scene(by, BARRIER_SCENE, grass, 'flood_barrier')),
@@ -762,6 +895,26 @@ def write_preview(path, states, scale=4):
     sheet.save(path)
 
 
+def write_pond_preview(path, states, scale=4):
+    """The four retention pond states beside flood1 and ditch0, on grass and dirt."""
+    by = {name: images for name, _, images in states}
+    flood = floodwater.bodies()[1][0]
+    row = [('retention_pond%d' % n, by['retention_pond%d' % n][0]) for n in range(4)]
+    row += [('flood1', flood), ('ditch0', ditch(0))]
+    label_h, pad = 12, 6
+    cell = SIZE * scale
+    sheet = Image.new('RGB', (pad + len(row) * (cell + pad), pad + 2 * (label_h + cell + pad)), DARK)
+    draw = ImageDraw.Draw(sheet)
+    for g, ground in enumerate(ground_tiles()):
+        for n, (label, im) in enumerate(row):
+            x, y = pad + n * (cell + pad), pad + g * (label_h + cell + pad)
+            draw.text((x, y), label, fill=(220, 220, 220))
+            out = ground.convert('RGBA').copy()
+            out.alpha_composite(im)
+            sheet.paste(out.convert('RGB').resize((cell, cell), Image.NEAREST), (x, y + label_h))
+    sheet.save(path)
+
+
 def main():
     states = build()
     problems = check_drawing(states)
@@ -777,6 +930,8 @@ def main():
     write_dmi(option('--out') or SHEET, states)
     if option('--preview'):
         write_preview(option('--preview'), states)
+    if option('--pond-preview'):
+        write_pond_preview(option('--pond-preview'), states)
     return 0
 
 

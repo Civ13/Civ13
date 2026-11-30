@@ -1,6 +1,7 @@
 // Digital Age (2026) smart home, phases 0 and 1 of the smart home plan:
 // a powered hub that listens for its name and runs devices paired on its own
-// electricity cable network. It is an appliance, not a character: nobody plays
+// electricity cable network. Sensors, readings and routines (phase 2) are in
+// smart_home_sensors.dm. It is an appliance, not a character: nobody plays
 // it, it cannot move, and it only touches devices its owner paired.
 // Independent Civ13 implementation; no upstream station AI code or assets.
 #define SMART_HUB_DEVICE_LIMIT 24
@@ -102,7 +103,22 @@ var/global/list/smart_hubs = list()
 	var/owner_faction = null
 	var/list/timer_names = list()
 	var/list/timer_left = list()
+	// Phase 2 (smart_home_sensors.dm): routines as "event|target|when|action"
+	// text, the alarm and the heating setpoint (C, null when off).
+	var/list/routines = list()
+	var/armed = FALSE
+	var/heating_target = null
 	var/tmp/last_reply = -100
+	var/tmp/last_period = null
+	var/tmp/next_alarm = 0
+	var/tmp/next_heating_switch = 0
+	var/tmp/last_alert = null
+	// Phase 3 (smart_home_assistant.dm): the question waiting on the helper.
+	var/tmp/assistant_slot = null
+	var/tmp/assistant_id = null
+	var/tmp/assistant_deadline = 0
+	var/tmp/mob/assistant_asker = null
+	var/tmp/atom/assistant_voice = null
 
 /obj/structure/smart_hub/New()
 	..()
@@ -115,8 +131,12 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_hub/after_load()
 	..()
 	smart_hubs |= src
-	if (timer_left.len)
+	if (needs_processing())
 		processing_objects |= src
+
+// Timers, routines, the alarm and the heating all need the hub's process.
+/obj/structure/smart_hub/proc/needs_processing()
+	return timer_left.len || routines.len || armed || !isnull(heating_target) || assistant_slot
 
 /obj/structure/smart_hub/Destroy()
 	smart_hubs -= src
@@ -124,7 +144,7 @@ var/global/list/smart_hubs = list()
 	return ..()
 
 /obj/structure/smart_hub/persistence_runtime_var(var_name)
-	return var_name == "last_reply" || ..()
+	return (var_name in list("last_reply", "next_alarm", "next_heating_switch", "assistant_deadline")) || ..()
 
 /obj/structure/smart_hub/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	if (istype(O, /obj/structure/cable))
@@ -162,6 +182,9 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_hub/proc/reaches(obj/structure/D)
 	if (!D || QDELETED(D) || D.z != z || !D.anchored || !isturf(D.loc))
 		return FALSE
+	// Monitors that need no power only have to be near the hub.
+	if (smart_read_only_kind(D.smart_kind()))
+		return get_dist(src, D) <= SMART_HUB_SCAN_RANGE
 	if (!powersource || !D.powersource || !(D in D.powersource.connections) || !D.cable_reach(D.powersource))
 		return FALSE
 	return powersource.component_id && D.powersource.component_id == powersource.component_id
@@ -183,6 +206,9 @@ var/global/list/smart_hubs = list()
 			. += S
 
 /obj/structure/smart_hub/proc/device_state(obj/structure/S)
+	var/reading = sensor_state(S)
+	if (reading)
+		return reading
 	switch (S.smart_kind())
 		if ("lock")
 			var/obj/structure/simple_door/D = S
@@ -251,16 +277,18 @@ var/global/list/smart_hubs = list()
 	if (isnull(command) || !operational() || world.time < last_reply + SMART_HUB_REPLY_GAP)
 		return FALSE
 	last_reply = world.time
+	assistant_voice = voice_point
 	speak(run_command(M, command), voice_point)
 	return TRUE
 
 /obj/structure/smart_hub/proc/help_text()
-	return "Say \"[hub_name]\" then: status, devices, time, lights on or off, a device name with on or off, lock or unlock a door, lock up, timer 5 minutes, timers, cancel timers."
+	return "Say \"[hub_name]\" then: status, devices, time, lights on or off, a device name with on or off, lock or unlock a door, lock up, timer 5 minutes, timers, cancel timers, arm or disarm the alarm, heating 20 or heating off, temperature, what's in the fridge, do the plants need water, who's at the door, factory status, routines, at dusk porch light on, when hall sensor sees someone at night call me, forget routine 1."
 
 // Fixed commands only: phase 1 has no language model. Anything else gets a
-// pointer to the help list.
-/obj/structure/smart_hub/proc/run_command(mob/M, command)
-	var/level = access_level(M)
+// pointer to the help list. A routine runs with a resident's rights, except
+// that it can never unlock a door.
+/obj/structure/smart_hub/proc/run_command(mob/M, command, routine = FALSE)
+	var/level = routine ? SMART_RESIDENT : access_level(M)
 	var/list/words = splittext(smart_clean_text(command, 200), " ")
 	var/list/kept = list()
 	for (var/word in words)
@@ -269,6 +297,9 @@ var/global/list/smart_hubs = list()
 	var/phrase = jointext(kept, " ")
 	if (!phrase || phrase == "help" || phrase == "commands" || phrase == "what do" || phrase == "what")
 		return help_text()
+	var/sensor_reply = sensor_command(M, level, kept, phrase, routine)
+	if (sensor_reply)
+		return sensor_reply
 	if ((phrase in list("time", "what time is it", "what time is", "whats time", "what time")) || (findtext(phrase, "time") && !findtext(phrase, "timer")))
 		return "It is [lowertext(time_of_day)]."
 	if (phrase == "status" || phrase == "report")
@@ -284,10 +315,14 @@ var/global/list/smart_hubs = list()
 	if (kept.len && (kept[1] == "lock" || kept[1] == "unlock"))
 		if (level < SMART_RESIDENT)
 			return "Only residents can use the locks."
+		if (routine && kept[1] == "unlock")
+			return "Routines never unlock doors."
 		return lock_command(kept[1] == "lock", jointext(kept.Copy(2), " "))
 	if (kept.len && kept[1] == "toggle")
 		if (level < SMART_RESIDENT)
 			return "Only residents can switch devices."
+		if (routine)
+			return "Routines switch things on or off, never toggle."
 		return toggle_command(jointext(kept.Copy(2), " "))
 	var/on_index = kept.Find("on")
 	var/off_index = kept.Find("off")
@@ -298,7 +333,9 @@ var/global/list/smart_hubs = list()
 		target_words -= "on"
 		target_words -= "off"
 		return switch_command(!off_index, jointext(target_words, " "))
-	return "I don't know that one. Say \"[hub_name], help\" for the list."
+	if (routine)
+		return "I don't know that one."
+	return assistant_ask(M, command)
 
 /obj/structure/smart_hub/proc/match_devices(target, kind)
 	. = list()
@@ -330,7 +367,7 @@ var/global/list/smart_hubs = list()
 		found = match_devices("lights", "light")
 	else
 		for (var/obj/structure/S in match_devices(target, null))
-			if (S.smart_kind() == "light" || S.smart_kind() == "plug")
+			if (smart_switchable_kind(S.smart_kind()))
 				found += S
 		if (!found.len && findtext(target, "light"))
 			found = match_devices(trim(replacetext(replacetext(target, "lights", ""), "light", "")), "light")
@@ -351,6 +388,8 @@ var/global/list/smart_hubs = list()
 	if (S.smart_kind() == "lock")
 		var/obj/structure/simple_door/D = S
 		return lock_command(!D.locked, S.smart_label)
+	if (!smart_switchable_kind(S.smart_kind()))
+		return "[capitalize(S.smart_label)] has no switch. [device_state(S)]."
 	return switch_command(S.smart_off, S.smart_label)
 
 /obj/structure/smart_hub/proc/lock_command(lock, target)
@@ -383,7 +422,8 @@ var/global/list/smart_hubs = list()
 		var/count = timer_left.len
 		timer_names = list()
 		timer_left = list()
-		processing_objects -= src
+		if (!needs_processing())
+			processing_objects -= src
 		return count ? "Cancelled [count] timer[count == 1 ? "" : "s"]." : "No timers are running."
 	var/amount = 0
 	var/unit = 0
@@ -429,11 +469,15 @@ var/global/list/smart_hubs = list()
 // Remaining time counts down by the process interval, so a save holds no
 // world.time stamp and a restart resumes the count.
 /obj/structure/smart_hub/process_interval(configured_seconds)
-	return advance_timers(configured_seconds * 10)
+	advance_timers(configured_seconds * 10)
+	routine_step()
+	assistant_poll()
+	if (!needs_processing())
+		return PROCESS_KILL
 
 /obj/structure/smart_hub/proc/advance_timers(deciseconds)
 	if (!timer_left.len)
-		return PROCESS_KILL
+		return needs_processing() ? null : PROCESS_KILL
 	if (!operational())
 		return
 	for (var/i = timer_left.len, i >= 1, i--)
@@ -444,8 +488,22 @@ var/global/list/smart_hubs = list()
 			timer_names.Cut(i, i + 1)
 			playsound(get_turf(src), 'sound/machines/ping.ogg', 60)
 			speak("Your [label] timer is done.")
-	if (!timer_left.len)
+	if (!needs_processing())
 		return PROCESS_KILL
+
+// Buzzes the smartphones of the owner and residents in phone range, and
+// remembers the last alert (the fixture reads it; no client needed).
+/obj/structure/smart_hub/proc/alert_phones(message)
+	last_alert = message
+	for (var/client/C in clients)
+		var/mob/living/human/H = C.mob
+		if (!istype(H) || H.stat == DEAD || H.z != z || get_dist(H, src) > SMART_HUB_PHONE_RANGE || access_level(H) < SMART_RESIDENT)
+			continue
+		var/obj/item/weapon/telephone/mobile/smartphone/P = locate() in H.get_contents()
+		if (!P)
+			continue
+		H << sound('sound/machines/ping.ogg', volume = 40)
+		to_chat(H, "<b><font color=#FFAE19>\icon[getFlatIcon(P)] [capitalize(hub_name)]:</font></b> [message]")
 
 /obj/structure/smart_hub/proc/device_list()
 	var/list/current = devices()
@@ -465,6 +523,7 @@ var/global/list/smart_hubs = list()
 	var/locks = 0
 	var/locked = 0
 	var/plugs = 0
+	var/monitors = 0
 	var/unreached = 0
 	for (var/obj/structure/S in current)
 		if (!reaches(S))
@@ -480,7 +539,10 @@ var/global/list/smart_hubs = list()
 				if (D.locked && !D.state)
 					locked++
 			else
-				plugs++
+				if (smart_switchable_kind(S.smart_kind()))
+					plugs++
+				else
+					monitors++
 	var/list/parts = list()
 	if (lights)
 		parts += "[lights_on] of [lights] light[lights == 1 ? "" : "s"] on"
@@ -488,10 +550,18 @@ var/global/list/smart_hubs = list()
 		parts += "[locked] of [locks] door[locks == 1 ? "" : "s"] locked"
 	if (plugs)
 		parts += "[plugs] plug[plugs == 1 ? "" : "s"]"
+	if (monitors)
+		parts += "[monitors] sensor[monitors == 1 ? "" : "s"]"
+	if (armed)
+		parts += "alarm armed"
+	if (!isnull(heating_target))
+		parts += "heating to [heating_target] C"
 	if (unreached)
 		parts += "[unreached] off the network"
 	if (timer_left.len)
 		parts += "[timer_left.len] timer[timer_left.len == 1 ? "" : "s"] running"
+	if (routines.len)
+		parts += "[routines.len] routine[routines.len == 1 ? "" : "s"]"
 	if (!parts.len)
 		return "All quiet. No devices are paired."
 	return "[capitalize(jointext(parts, ", "))]."
@@ -504,7 +574,7 @@ var/global/list/smart_hubs = list()
 	if (!owner_ckey)
 		choices += "Claim this hub"
 	if (level >= SMART_RESIDENT)
-		choices += "Devices"
+		choices += list("Devices", "Routines", "Alarm: [armed ? "armed" : "off"]")
 	if (level == SMART_OWNER)
 		choices += list("Pair device", "Unpair device", "Rename hub", "Add resident", "Remove resident", "Share with my faction: [share_faction ? "on" : "off"]", "Power: [enabled ? "on" : "off"]")
 	choices += "Cancel"
@@ -520,6 +590,9 @@ var/global/list/smart_hubs = list()
 		if ("Devices")
 			if (level >= SMART_RESIDENT)
 				to_chat(H, device_list())
+		if ("Routines")
+			if (level >= SMART_RESIDENT)
+				routine_panel(H)
 		if ("Claim this hub")
 			if (!owner_ckey && H.smart_hub_identity())
 				owner_ckey = H.smart_hub_identity()
@@ -587,6 +660,10 @@ var/global/list/smart_hubs = list()
 		if ("Cancel")
 			return
 		else
+			if (findtext(choice, "Alarm") == 1)
+				if (level >= SMART_RESIDENT)
+					to_chat(H, run_command(H, armed ? "disarm alarm" : "arm alarm"))
+				return
 			if (level < SMART_OWNER)
 				return
 			if (findtext(choice, "Share with my faction") == 1)

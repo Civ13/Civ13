@@ -76,8 +76,8 @@ var/global/datum/chart/orbit/orbit_chart_made = null
 	var/list/owners = list()
 	for (var/key in R.owners)
 		var/owner = R.owners[key]
-		// The lanes and loaded sites hold planes but are not stations.
-		if (istext(owner) && length(owner) && owner != "arrival" && owner != "transit" && findtext(owner, "site:") != 1)
+		// The lanes, berth planes and loaded sites hold planes but are not stations.
+		if (istext(owner) && length(owner) && owner != "arrival" && owner != "transit" && owner != SPACECRAFT_BERTHS && findtext(owner, "site:") != 1)
 			owners |= owner
 	for (var/owner in stations.Copy())
 		if (!(owner in owners))

@@ -285,6 +285,8 @@ var/global/next_river_flood_tick = 0
 			flooding = TRUE
 	// Low water opens fords (flood_fords.dm).
 	fords_update()
+	// Receded floods leave silt (flood_extras.dm).
+	silt_update()
 	flood_draw_revision++
 
 // Saves the water on the map, where the durable world save picks it up.
@@ -407,6 +409,8 @@ var/global/next_river_flood_tick = 0
 	F.step_foul() // river_foul.dm
 	F.step_bed_mercury() // amalgam.dm
 	F.publish()
+	// Flood bells on river gauges (flood_extras.dm).
+	river_gauge_bells_minute()
 
 // Stage of the reach a tile belongs to, in levels above normal (0 without a sidecar).
 /proc/river_stage_at(turf/T)

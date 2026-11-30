@@ -25,6 +25,11 @@ var/smart_failures = 0
 	vessel = new /datum/reagents(1000, src)
 /mob/living/human/smart_fixture/smart_hub_identity()
 	return fixture_identity
+// A thermostat whose reading the fixture sets, so heating checks need no climate.
+/obj/structure/smart_thermostat/fixture
+	var/fixed_reading = 10
+/obj/structure/smart_thermostat/fixture/reading()
+	return fixed_reading
 /proc/smart_check(condition, label)
 	if (!condition)
 		smart_failures++
@@ -166,6 +171,133 @@ var/smart_failures = 0
 		smart_check(hub.pair(far_lamp, "lights") == "Pick another name.", "reserved names are refused")
 		hub.hub_name = "jarvis two"
 		smart_check(hub.strip_wake("Jarvis two, lights on") == "lights on" && isnull(hub.strip_wake("hub, lights on")), "renamed hub answers its new name")
+		// Phase 2: sensors, readings, alarm, heating and routines.
+		var/obj/structure/smart_sensor/sensor = new(locate(7, 3, 1))
+		var/obj/structure/smart_sensor/doorbell/camera = new(locate(6, 3, 1))
+		var/obj/structure/smart_thermostat/fixture/thermostat = new(locate(4, 3, 1))
+		var/obj/structure/smart_heater/heater = new(locate(4, 3, 1))
+		var/obj/structure/closet/fridge/fridge = new(locate(5, 3, 1))
+		var/obj/structure/hydroponics_tray/tray = new(locate(8, 3, 1))
+		var/obj/structure/factory_monitor/monitor = new(locate(9, 6, 1))
+		var/obj/structure/factory_monitor/far_monitor = new(locate(30, 10, 1))
+		for (var/obj/O in list(sensor, camera, thermostat, heater, fridge, tray))
+			var/obj/structure/cable/under = locate(/obj/structure/cable) in O.loc
+			O.powersource = under
+			under.connections |= O
+		smart_check(sensor.smart_kind() == "sensor" && camera.smart_kind() == "camera" && thermostat.smart_kind() == "thermostat" && heater.smart_kind() == "heater" && fridge.smart_kind() == "fridge" && tray.smart_kind() == "garden" && monitor.smart_kind() == "factory", "phase 2 device kinds")
+		smart_check(get_recipe_node_req("/obj/structure/smart_sensor") == "smart_home" && get_recipe_node_req("/obj/structure/smart_sensor/doorbell") == "smart_home" && get_recipe_node_req("/obj/structure/smart_thermostat") == "smart_home" && get_recipe_node_req("/obj/structure/smart_heater") == "smart_home", "phase 2 recipes need the Smart Home node")
+		var/list/offered = hub.pairable()
+		smart_check((monitor in offered) && !(far_monitor in offered), "a factory monitor pairs by being near the hub, not by cable")
+		smart_check(hub.pair(sensor, "hall sensor") == "Paired hall sensor." && hub.pair(camera, "porch camera") == "Paired porch camera." && hub.pair(thermostat, "hall thermostat") == "Paired hall thermostat." && hub.pair(heater, "hall heater") == "Paired hall heater." && hub.pair(fridge, "fridge") == "Paired fridge." && hub.pair(tray, "tomato tray") == "Paired tomato tray." && hub.pair(monitor, "factory") == "Paired factory.", "pair seven phase 2 devices")
+		smart_check(hub.devices().len == 10, "ten paired devices")
+		guest.loc = locate(30, 5, 1)
+		owner.loc = locate(31, 5, 1)
+		resident.loc = locate(32, 5, 1)
+		visitor.loc = locate(33, 5, 1)
+		var/obj/item/weapon/smart_lock/spare = new(fridge)
+		smart_check(findtext(hub.run_command(guest, "what's in the fridge"), "Only residents"), "a guest cannot read the fridge")
+		smart_check(findtext(hub.run_command(resident, "what's in the fridge?"), "Fridge: smart lock."), "the fridge lists what is inside")
+		qdel(spare)
+		tray.crop = "tomato"
+		tray.stage = 2
+		tray.water_units = 0
+		smart_check(findtext(hub.run_command(resident, "do the plants need water"), "tomato tray has tomato at stage 2 with 0 water, needs water"), "the garden sensor reports a thirsty tray")
+		smart_check(findtext(hub.run_command(resident, "factory status"), "factory sees no machines"), "the factory link reads its monitor")
+		smart_check(findtext(hub.run_command(resident, "temperature"), "Hall thermostat reads 10 C. The heating is off."), "the thermostat reading")
+		smart_check(findtext(hub.run_command(guest, "heating 20"), "Only residents") && isnull(hub.heating_target), "a guest cannot set the heating")
+		smart_check(hub.run_command(resident, "set the heating to 20") == "Heating to 20 C." && hub.heating_target == 20 && (hub in processing_objects), "set the heating")
+		smart_check(findtext(hub.run_command(resident, "heating 90"), "from 5 to 30") && hub.heating_target == 20, "the heating has a sane range")
+		heater.smart_off = TRUE
+		hub.heating_step(hub.devices())
+		smart_check(!heater.smart_off && heater.heating() && smart_heater_near(locate(4, 4, 1)) && !smart_heater_near(locate(4, 9, 1)), "a cold room turns the heater on and it warms the tiles near it")
+		thermostat.fixed_reading = 23
+		hub.heating_step(hub.devices())
+		smart_check(!heater.smart_off, "the heater holds its state for a minute")
+		hub.next_heating_switch = 0
+		hub.heating_step(hub.devices())
+		smart_check(heater.smart_off && !heater.heating() && !smart_heater_near(locate(4, 4, 1)), "a warm room turns the heater off")
+		smart_check(hub.run_command(resident, "heating off") == "Heating off." && isnull(hub.heating_target), "heating off")
+		smart_check(hub.run_command(resident, "warm the hall") == "Warming up hall heater." && !heater.smart_off, "warm a room by voice")
+		smart_check(findtext(hub.run_command(guest, "at dusk kitchen light off"), "Only residents") && !hub.routines.len, "a guest cannot set routines")
+		smart_check(hub.run_command(resident, "at dusk kitchen light off") == "Routine 1: at dusk, kitchen light off.", "a time-of-day routine")
+		smart_check(hub.run_command(resident, "when the hall sensor sees someone at night call me") == "Routine 2: when hall sensor sees someone at night, call residents' phones.", "a sensor routine at night")
+		smart_check(hub.run_command(resident, "when front door opens kitchen light on") == "Routine 3: when front door opens, kitchen light on.", "a door routine")
+		smart_check(hub.run_command(resident, "when porch camera rings radio on") == "Routine 4: when porch camera rings, radio on.", "a doorbell routine")
+		smart_check(findtext(hub.run_command(resident, "at dusk unlock the front door"), "cannot unlock") && hub.routines.len == 4, "a routine can never unlock a door")
+		smart_check(findtext(hub.run_command(resident, "when the attic sensor sees someone lights on"), "can't find a sensor called attic sensor"), "a routine needs a real sensor")
+		smart_check(findtext(hub.run_command(resident, "at teatime lights on"), "dawn, morning"), "a routine needs a time of day")
+		smart_check(hub.run_command(null, "unlock front door", TRUE) == "Routines never unlock doors." && hub.run_command(null, "disarm alarm", TRUE) == "Routines never disarm the alarm.", "routine rights stop short of unlocking and disarming")
+		smart_check(findtext(hub.run_command(resident, "routines"), "1: at dusk, kitchen light off"), "list routines")
+		time_of_day = "Afternoon"
+		lamp.smart_off = FALSE
+		hub.routine_step()
+		smart_check(!lamp.smart_off && hub.last_period == "afternoon", "the hub notes the time without firing")
+		time_of_day = "Evening"
+		hub.routine_step()
+		smart_check(lamp.smart_off, "at dusk the routine switches the light off")
+		smart_check(findtext(hub.run_command(resident, "arm the alarm"), "Alarm armed") && hub.armed, "arm the alarm")
+		time_of_day = "Night"
+		hub.routine_step()
+		smart_check(!isnull(sensor.last_seen) && !sensor.last_seen.len, "the sensor's first look sees nobody")
+		guest.loc = locate(7, 5, 1)
+		hub.last_alert = null
+		hub.routine_step()
+		smart_check(hub.next_alarm > world.time && findtext(hub.last_alert, "Someone passed hall sensor"), "a stranger at night sounds the alarm and the routine calls the phones")
+		hub.last_alert = null
+		hub.routine_step()
+		smart_check(isnull(hub.last_alert), "someone standing still does not set it off again")
+		smart_check(hub.run_command(resident, "disarm alarm") == "Alarm disarmed." && !hub.armed, "disarm the alarm")
+		door.locked = FALSE
+		door.state = FALSE
+		hub.routine_step()
+		door.state = TRUE
+		hub.routine_step()
+		smart_check(!lamp.smart_off, "an opened smart door runs its routine")
+		door.state = FALSE
+		guest.loc = locate(6, 4, 1)
+		radio.smart_off = TRUE
+		hub.last_alert = null
+		smart_check(camera.ring(guest) && findtext(hub.last_alert, "Doorbell at porch camera: Gus") && !radio.smart_off, "the doorbell names the visitor, buzzes phones and runs its routine")
+		smart_check(findtext(hub.run_command(resident, "who's at the door?"), "at porch camera: Gus"), "who is at the door")
+		smart_check(hub.run_command(resident, "forget routine 4") == "Forgot routine 4." && hub.routines.len == 3, "forget a routine")
+		// Phase 3: questions for the Ask for help model and its one action.
+		smart_check(findtext(hub.run_command(resident, "how do i make bronze"), "can't answer questions right now") && findtext(hub.run_command(resident, "how do i make bronze"), "Ask for help"), "with no helper the hub says so in one line")
+		smart_check(findtext(hub.assistant_offline("my kitchen is too dark"), "Try: lights on"), "the offline reply names matching fixed commands")
+		var/list/context = hub.assistant_context(SMART_RESIDENT)
+		var/list/guest_context = hub.assistant_context(SMART_GUEST)
+		var/list/context_devices = context["devices"]
+		var/list/guest_devices = guest_context["devices"]
+		var/list/guest_actions = guest_context["actions"]
+		smart_check(context_devices.len == 10 && context["access"] == "resident" && !guest_devices.len && !guest_actions.len, "residents send devices and actions, guests send neither")
+		var/obj/structure/life_support/heater/habitat_heater = new(locate(3, 3, 1))
+		habitat_heater.powersource = C3
+		C3.connections |= habitat_heater
+		hub.pair(habitat_heater, "habitat heater")
+		hub.assistant_asker = resident
+		lamp.smart_off = FALSE
+		door.locked = TRUE
+		var/timers_before = hub.timer_left.len
+		smart_check(hub.assistant_answer(list("status" = "ok", "answer" = "Sure.", "action" = list("name" = "switch_off", "target" = "kitchen light"))) == "Sure. Kitchen light off." && lamp.smart_off, "the model switches a light for a resident")
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_off", "target" = "front door"))), "switch front door for you") && door.locked, "the model cannot touch a door")
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_off", "target" = "habitat heater"))), "switch habitat heater for you") && !habitat_heater.smart_off, "the model cannot touch life support")
+		smart_check(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "unlock", "target" = "front door"))) == "Okay." && door.locked, "an action off the list is ignored")
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "timer", "value" = 120))), "Timer set for 2 minutes") && hub.timer_left.len == timers_before + 1, "the model sets a timer")
+		hub.timer_left.len = timers_before
+		hub.timer_names.len = timers_before
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "heating", "value" = 19))), "Heating to 19 C") && hub.heating_target == 19, "the model sets the heating")
+		hub.assistant_asker = guest
+		smart_check(findtext(hub.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_on", "target" = "kitchen light"))), "Only residents") && lamp.smart_off, "a guest's question never switches anything")
+		smart_check(findtext(hub.assistant_answer(list("status" = "busy")), "busy") && findtext(hub.assistant_answer(list("status" = "unavailable")), "Ask for help"), "busy and failed answers")
+		smart_check(hub.assistant_answer(list("status" = "ok", "answer" = "<b>Hi</b>")) == "&lt;b&gt;Hi&lt;/b&gt;", "model text is escaped before it is spoken")
+		hub.assistant_done()
+		hub.unpair(habitat_heater)
+		qdel(habitat_heater)
+		hub.run_command(resident, "heating 18")
+		hub.run_command(resident, "arm alarm")
+		time_of_day = "Morning"
+		guest.loc = locate(30, 5, 1)
+		lamp.smart_off = TRUE
+		door.locked = TRUE
 		hub.run_command(resident, "timer 3 minutes")
 		var/hub_id = hub.hub_id
 		qdel(owner)
@@ -182,7 +314,10 @@ var/smart_failures = 0
 		smart_check(restored && restored.timer_left.len == 1 && restored.timer_left[1] == 1800 && (restored in processing_objects), "a running timer resumes after a load")
 		smart_check(restored_lamp && restored_lamp.smart_hub_id == hub_id && restored_lamp.smart_label == "kitchen light" && restored_lamp.smart_off, "light pairing and state survive")
 		smart_check(restored_door && restored_door.smart_lock_fitted && restored_door.locked && restored_door.smart_label == "front door", "smart lock survives")
-		smart_check(restored && restored.operational() && restored.devices().len == 3 && restored.reaches(restored_lamp), "restored hub reaches its devices")
+		smart_check(restored && restored.operational() && restored.devices().len == 10 && restored.reaches(restored_lamp), "restored hub reaches its devices")
+		smart_check(restored && restored.routines.len == 3 && restored.armed && restored.heating_target == 18 && isnull(restored.last_period), "routines, the alarm and the heating survive a save")
+		var/obj/structure/smart_sensor/restored_sensor = locate(/obj/structure/smart_sensor) in locate(7, 3, 1)
+		smart_check(restored_sensor && restored_sensor.smart_label == "hall sensor" && isnull(restored_sensor.last_seen), "a sensor keeps its pairing and forgets what it saw")
 	catch (var/exception/e)
 		smart_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = smart_failures, "byond_build" = world.byond_build)), "result.json")

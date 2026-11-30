@@ -319,6 +319,32 @@ var/mc_failures = 0
 	var/list/f = P.drive().record_fields(P.drive().records_of("mail")[mails + 1])
 	mc_check(P.drive().records_of("mail").len == mails + 1 && f[2] == "CAROL" && f[3] == "ZED@ZED/EAST" && f[5] == "From afar.", "in the named server, with a reply address")
 	mc_check(!computer_uplink_receive(list(R), list("verb" = "CAROL@POST/west", "message" = "a\tb", "name" = "ZED"), "East") && !computer_uplink_receive(list(R), list("verb" = "CAROL@NONE/home", "message" = "a\tb", "name" = "ZED"), "East"), "mail for another land or an unknown server is not filed")
+	// Over a subsea interconnector station instead of a relay (space/subsea_interconnector.dm).
+	qdel(R)
+	mc_check(!U.working(), "with the relay gone the uplink stops")
+	var/old_age = map.ordinal_age
+	map.ordinal_age = 9
+	var/obj/structure/civ_generator/interconnector/I = new(locate(4, 9, 2))
+	var/obj/structure/cable/link_cable = new(I.loc)
+	I.powersource = link_cable
+	link_cable.connections |= I
+	I.enabled = TRUE
+	I.link_key = "northsea"
+	I.reaches_edge = TRUE
+	mc_check(I.interconnector_ready() && U.working(), "an uplink beside a ready interconnector station works with no relay")
+	civ_relay_outbound_queue = list()
+	// The per-key send pause is not what this checks.
+	var/list/sends = computer_lan_table("sends")
+	sends -= "probe"
+	mc_check(mc_act(P, "mail_send", null, far, "probe") == "Mail sent to BOB@FAR/EAST." && civ_relay_outbound_queue.len == 1, "mail to another land goes out over the subsea cable")
+	envelope = civ_relay_outbound_queue.len ? civ_relay_outbound_queue[1] : list()
+	mc_check(envelope["frequency"] == SUBSEA_INTERCONNECTOR_DATA_CHANNEL && envelope["key"] == "northsea" && envelope["verb"] == "BOB@FAR/east" && envelope["message"] == "Grain\tShip forty sacks.", "on the station's link key and the subsea data channel")
+	mails = P.drive().records_of("mail").len
+	mc_check(subsea_interconnector_data_receive(list("key" = "northsea", "verb" = "CAROL@POST/home", "message" = "Hi\tBy cable.", "name" = "ZED@ZED"), "East") && P.drive().records_of("mail").len == mails + 1, "mail from another land over the cable is filed")
+	mc_check(!subsea_interconnector_data_receive(list("key" = "other", "verb" = "CAROL@POST/home", "message" = "Hi\tx", "name" = "ZED"), "East"), "only a station on the mail's key delivers it")
+	I.enabled = FALSE
+	mc_check(!U.working() && !subsea_interconnector_data_receive(list("key" = "northsea", "verb" = "CAROL@POST/home", "message" = "Hi\tx", "name" = "ZED"), "East"), "a station switched off carries no mail")
+	map.ordinal_age = old_age
 	shard_group = old_group
 
 /proc/mc_satellite_tests()

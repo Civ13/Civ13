@@ -505,6 +505,10 @@ RECIPE: /material/electronics/,smartphone,/obj/item/weapon/telephone/mobile/smar
 RECIPE: /material/electronics/,LED panel,/obj/structure/lamp/lamp_big/led,2,55,0,1,electrical,235,0,0,8,null
 RECIPE: /material/electronics/,smart hub,/obj/structure/smart_hub,6,80,1,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,smart speaker,/obj/structure/smart_speaker,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,motion sensor,/obj/structure/smart_sensor,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,doorbell camera,/obj/structure/smart_sensor/doorbell,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,smart thermostat,/obj/structure/smart_thermostat,2,40,1,1,none,235,0,0,8,null
+RECIPE: /material/electronics/,smart heater,/obj/structure/smart_heater,3,60,1,1,electrical,235,0,0,8,null
 RECIPE: /material/electronics/,minicomputer,/obj/structure/modular_computer,8,150,1,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,transistor logic board,/obj/item/computer_module/processor,3,80,0,1,none,160,0,0,8,null
 RECIPE: /material/electronics/,tape drive,/obj/item/computer_module/storage,2,80,0,1,none,160,0,0,8,null
@@ -1590,6 +1594,7 @@ RECIPE: /material/stone/,stone drain,/obj/structure/sewer_piece/drain/stone,2,80
 RECIPE: /material/stone/,floor drain,/obj/structure/sewer_piece/drain/floor,1,60,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,stone plinth,/obj/structure/flood_platform/plinth,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,stone culvert,/obj/structure/culvert,4,120,1,1,construction,0,0,0,8,null
+RECIPE: /material/stone/,retention pond,/obj/structure/retention_pond,6,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,cistern,/obj/structure/reagent_dispensers/cistern,10,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,aqueduct channel,/obj/structure/aqueduct/channel,2,80,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,aqueduct arches,/obj/structure/aqueduct/arch,5,160,1,1,construction,0,0,0,8,null

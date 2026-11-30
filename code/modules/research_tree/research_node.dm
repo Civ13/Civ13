@@ -1125,6 +1125,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vehicleparts/movement" = "automobiles",
 		// --- irrigation (10) ---
 		"/obj/structure/sluice_gate" = "irrigation",
+		"/obj/structure/retention_pond" = "irrigation",
 		"/obj/structure/water_lift/archimedes_screw" = "irrigation",
 		"/obj/structure/aqueduct/channel" = "irrigation",
 		"/obj/structure/aqueduct/flume" = "irrigation",
@@ -1474,6 +1475,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/smart_hub" = "smart_home",
 		"/obj/structure/smart_speaker" = "smart_home",
 		"/obj/item/weapon/smart_lock" = "smart_home",
+		"/obj/structure/smart_sensor" = "smart_home",
+		"/obj/structure/smart_sensor/doorbell" = "smart_home",
+		"/obj/structure/smart_thermostat" = "smart_home",
+		"/obj/structure/smart_heater" = "smart_home",
 		// --- uav_drones (9) ---
 		"/obj/item/drone_controller" = "uav_drones",
 		"/obj/structure/drone/flying" = "uav_drones",
