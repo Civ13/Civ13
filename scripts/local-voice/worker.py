@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
 import json
 from pathlib import Path
+import re
 import secrets
 import socket
 import threading
@@ -14,9 +15,43 @@ PORT = 62138
 MAX_TEXT = 300
 MAX_BODY = 4096
 MAX_SAMPLES = 480_000
+# Synthesis time grows with the text handed to the model, so a long sentence
+# is cut into clauses: the first one is audible while the rest is generated.
+CLAUSE_MIN = 24
+CLAUSE_MAX = 120
+CLAUSE_SPLIT = 80
+LEAD_SILENCE_KEPT = 0.02
 
 
-def load_voice(kind, directory, threads, speaker):
+def split_clauses(text):
+    """Cut text after clause punctuation into pieces that are worth a model call."""
+    pieces = []
+    for piece in re.split(r"(?<=[,;:.!?])\s+", text.strip()):
+        # An unpunctuated run still has to start playing in time.
+        while len(piece) > CLAUSE_MAX:
+            aim = min(len(piece) // 2, CLAUSE_SPLIT)
+            cut = piece.rfind(" ", CLAUSE_MIN, aim + 1)
+            if cut == -1:
+                cut = piece.find(" ", aim)
+            if cut == -1:
+                break
+            pieces.append(piece[:cut])
+            piece = piece[cut + 1:]
+        if piece:
+            pieces.append(piece)
+    chunks = []
+    for piece in pieces:
+        if chunks and len(chunks[-1]) < CLAUSE_MIN:
+            chunks[-1] += " " + piece
+        else:
+            chunks.append(piece)
+    if len(chunks) > 1 and len(chunks[-1]) < CLAUSE_MIN:
+        last = chunks.pop()
+        chunks[-1] += " " + last
+    return chunks
+
+
+def load_voice(kind, directory, threads, speaker, clauses=True):
     import numpy as np
     import sherpa_onnx as sherpa
 
@@ -44,20 +79,29 @@ def load_voice(kind, directory, threads, speaker):
         raise ValueError("Invalid speaker ID")
 
     def synthesize(text, emit):
-        sent = False
+        for chunk in split_clauses(text) if clauses else [text]:
+            sent = False
+            more = True
 
-        def on_audio(samples, _):
-            nonlocal sent
-            samples = np.asarray(samples)
-            if not len(samples) or len(samples) > MAX_SAMPLES or not np.isfinite(samples).all():
-                raise ValueError("Invalid generated audio")
-            pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
-            sent = True
-            return int(emit(tts.sample_rate, pcm))
+            def on_audio(samples, _):
+                nonlocal sent, more
+                samples = np.asarray(samples)
+                if not len(samples) or len(samples) > MAX_SAMPLES or not np.isfinite(samples).all():
+                    raise ValueError("Invalid generated audio")
+                # The models pad each piece with silence; drop most of the lead-in.
+                loud = np.flatnonzero(np.abs(samples) > 0.005)
+                if len(loud):
+                    samples = samples[max(0, int(loud[0]) - int(LEAD_SILENCE_KEPT * tts.sample_rate)):]
+                pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
+                sent = True
+                more = bool(emit(tts.sample_rate, pcm))
+                return int(more)
 
-        audio = tts.generate(text, sid=speaker, speed=1.0, callback=on_audio)
-        if not sent:
-            on_audio(audio.samples, 1.0)
+            audio = tts.generate(chunk, sid=speaker, speed=1.0, callback=on_audio)
+            if not sent:
+                on_audio(audio.samples, 1.0)
+            if not more:
+                break
 
     return synthesize
 
@@ -187,6 +231,8 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(204)
             self.send_header("Access-Control-Allow-Methods", "POST")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Civ13-Voice-Token")
+            # Let the browser skip this round trip for the following lines.
+            self.send_header("Access-Control-Max-Age", "600")
             if self.headers.get("Access-Control-Request-Private-Network") == "true":
                 self.send_header("Access-Control-Allow-Private-Network", "true")
         self.end_headers()
@@ -252,12 +298,14 @@ def main():
     parser.add_argument("--kokoro-speaker", type=int, default=2)
     parser.add_argument("--kitten-speaker", type=int, default=0)
     parser.add_argument("--threads", type=int, choices=range(1, 5), default=4)
+    parser.add_argument("--whole-sentences", action="store_true",
+                        help="Do not cut long sentences into clauses (slower first audio)")
     args = parser.parse_args()
     voices = []
     for name, path, speaker in (("Kokoro", args.kokoro, args.kokoro_speaker),
                                 ("KittenTTS", args.kitten, args.kitten_speaker)):
         if path is not None:
-            voices.append((name, lambda n=name, p=path.resolve(), s=speaker: load_voice(n, p, args.threads, s)))
+            voices.append((name, lambda n=name, p=path.resolve(), s=speaker: load_voice(n, p, args.threads, s, not args.whole_sentences)))
     if not voices:
         parser.error("Supply at least one local model pack")
     token = secrets.token_urlsafe(32)

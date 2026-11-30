@@ -24,6 +24,7 @@ send chat to another service. The model packs are not bundled.
    Either pack can be omitted. For a lower-powered machine, supply just Kitten.
    For controlled comparisons, `--threads` accepts 1 to 4, and the optional
    `--kokoro-speaker` and `--kitten-speaker` select an ID in the pack.
+   `--whole-sentences` turns off clause splitting, described below.
 4. Wait for the warmed-up message. In the Civ13 chat settings, paste the
    pairing code into **Experimental local voice worker pairing code**, click
    **Pair**, and then **Preview local voice**. Only pair chat windows you trust;
@@ -37,7 +38,12 @@ send chat to another service. The model packs are not bundled.
 
 The helper binds only to `127.0.0.1:62138`. It accepts a single bounded
 synthesis request at a time, requires the per-process pairing token, does
-not log request bodies, and streams PCM chunks as sentences finish. It tries
+not log request bodies, and streams PCM chunks as sentences finish. A long
+sentence is cut after commas and similar punctuation (or between words when
+it has none), so its first clause plays while the rest is generated. On a
+four-core cloud CPU that cut the wait for a 140-character sentence from about
+2.1 s to 0.7 s with Kokoro. Use the full-precision Kokoro pack: the INT8 one
+was about three times slower in the same test. It tries
 Kokoro first, then KittenTTS if Kokoro cannot load or fails before emitting
 audio. If the helper is unavailable, busy, or does not return a first chunk
 within three seconds, chat can use an explicitly local system voice. It

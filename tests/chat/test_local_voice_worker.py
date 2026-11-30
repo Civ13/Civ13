@@ -99,6 +99,7 @@ class VoiceWorkerTest(unittest.TestCase):
             self.assertEqual(response.status, 204)
             self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "null")
             self.assertEqual(response.getheader("Access-Control-Allow-Private-Network"), "true")
+            self.assertEqual(response.getheader("Access-Control-Max-Age"), "600")
             conn.close()
         self.assertEqual(calls, [])
 
@@ -117,6 +118,25 @@ class VoiceWorkerTest(unittest.TestCase):
                 conn.close()
             self.assertEqual([record.get("engine") for record in records[:-1]], [engine])
             self.assertEqual(records[-1], {"done": done})
+
+    def test_long_sentences_are_cut_into_clauses_without_losing_text(self):
+        split = worker.split_clauses
+        self.assertEqual(split("Hello there."), ["Hello there."])
+        self.assertEqual(split("Wait! Stop. Who goes there?"), ["Wait! Stop. Who goes there?"])
+        self.assertEqual(split("It cost 1,000 coins at 3:15, more or less."), ["It cost 1,000 coins at 3:15, more or less."])
+        line = ("We should move the camp closer to the river, build a palisade around it, "
+                "and post two guards at the gate before the raiders come back tonight.")
+        self.assertEqual(split(line), [
+            "We should move the camp closer to the river,", "build a palisade around it,",
+            "and post two guards at the gate before the raiders come back tonight."])
+        for text in (line, "word " * 59 + "end", "A" * 300, "a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p",
+                     "Go. " * 70):
+            chunks = split(text)
+            self.assertEqual(" ".join(chunks).split(), text.split())
+            self.assertTrue(all(chunks))
+            if " " in text:
+                self.assertLessEqual(max(map(len, chunks)), worker.CLAUSE_MAX + worker.CLAUSE_MIN)
+                self.assertTrue(all(len(chunk) >= worker.CLAUSE_MIN for chunk in chunks) or len(chunks) == 1)
 
 
 if __name__ == "__main__":

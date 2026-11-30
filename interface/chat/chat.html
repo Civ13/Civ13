@@ -2255,7 +2255,7 @@
                     node.disconnect();
                     if (drained && !nodes.size) complete(true);
                 };
-                const start = Math.max(end, context.currentTime + (end ? 0.02 : 0.08));
+                const start = Math.max(end, context.currentTime + (end ? 0.02 : 0.03));
                 node.start(start);
                 if (!sampleCount) firstAudioMs = Math.round(performance.now() - askedAt);
                 end = start + audio.duration;
