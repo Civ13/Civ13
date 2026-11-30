@@ -896,6 +896,23 @@ Craft an **atlatl dart shaft** from **1 wood** in the **Weapons** menu. Then use
 
 ***
 
+### Rocket launchers
+
+After **Mechanized Warfare** you can craft three World War II anti-tank launchers from steel, in the weapons category:
+
+| Launcher | Steel |
+| --- | --- |
+| M1A1 bazooka | 12 |
+| Panzerschreck | 14 |
+| PIAT | 14 |
+
+**Making rounds:**
+1. Craft a rocket booster (5 steel) and a rocket warhead (10 steel).
+2. Fill the booster with gunpowder.
+3. Use the warhead on the booster and choose the round you want.
+   - Mechanized Warfare gives the bazooka, Panzerschreck and PIAT rounds.
+   - **Missiles** adds the RPG-7's anti-tank and fragmentation rockets.
+
 ## Firearm maintenance and configuration
 
 Before working, **unload the chamber and internal ammunition, remove the inserted magazine even if empty, and unload any attached grenade launcher**. Hold the gun and keep the part in your active hand. Installation or removal takes **15 ticks** and cancels if access, compatibility, tools or ammunition change. A gun under work cannot fire or reload.

@@ -60,10 +60,19 @@ The bakelizer cooks petroleum into plastic sheets. Use its **Change Setting** ve
 | Phenolic resin | Always | 10 units of liquid resin | Click with an empty container |
 | Thermoplastic pellets | World War II, needs Industrial Plastics | 1 measure of pellets | **Remove Plastic** |
 | Nylon thread | World War II | 2 skeins of nylon thread | Remove verb |
+| Synthetic rubber | World War II | 1 sheet of rubber, or from 10 units of alcohol instead | Remove verb |
 | Epoxy | Cold War | 10 units of epoxy | Click with an empty container |
 | Photopolymer | Digital Age | 2 bottles of photopolymer resin | Remove verb |
 
 Turn the bakelizer off before changing its setting. Each batch takes a minute and needs cable power.
+
+### Synthetic rubber
+
+On the **synthetic rubber** setting the bakelizer makes the same rubber sheets as cured latex. This gives lands without rubber trees a source of rubber.
+- **From petroleum:** each batch takes five units of crude petroleum, like any other setting.
+- **From alcohol:** pour ethanol into the bakelizer while it is on this setting. Ten units of alcohol make one batch.
+- **Which feed goes first:** alcohol is used before petroleum. The bakelizer only takes alcohol on this setting.
+- **Collecting:** take the sheets out with the Remove verb. Examine the bakelizer to see how much alcohol and how many sheets it holds.
 
 ### Making thermoplastic pellets
 
