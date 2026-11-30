@@ -120,7 +120,8 @@ near it, a bunk on it is kept as home, or a mooring post that takes ships makes
 a harbour of it (up to `SEA_KEPT_CAP`, 4, per ocean). Nothing rises or goes
 under during a world save.
 
-Sea life keeps its own cap (`sea_life_cap` in the metadata), and someone who
+Sea life exists only around players down in the sea and keeps its own cap
+(`sea_life_cap` in the metadata). Someone who
 logs out at sea stays aboard and wakes there, as anywhere else.
 
 A ship nobody has been aboard for a week (awake, asleep or logged out) and that
