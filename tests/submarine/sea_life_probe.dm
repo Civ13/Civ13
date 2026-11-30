@@ -174,19 +174,32 @@ var/sea_life_runtime_error = FALSE
 			art = FALSE
 	sea_life_check(art && ("fish1" in icon_states('icons/mob/fish.dmi')) && ("fish2" in icon_states('icons/mob/fish.dmi')), "every sea animal has its art")
 
-	// ---- Spawning ----
+	// ---- Spawning on demand ----
 	for (var/mob/living/simple_animal/sea/S in world)
 		qdel(S)
 	sleep(1)
+	sea_life_check(!initial(F.should_save), "sea animals are never saved")
 	sea_life_table = list(
 		new /datum/sea_species("probe shoal", /mob/living/simple_animal/sea/shoal, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 20, 6, 2, 3),
 		new /datum/sea_species("probe eel", /mob/living/simple_animal/sea/reef_eel, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 20, 3, 1, 1, TRUE),
 		new /datum/sea_species("probe turtle", /mob/living/simple_animal/sea/kelp_turtle, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 20, 3, 1, 2))
+	var/sea_before = 0
+	for (var/mob/living/simple_animal/sea/S in world)
+		sea_before++
+	var/sea_after = -1
+	if (sea_life_cycle(list()) == 0)
+		sea_after = 0
+		for (var/mob/living/simple_animal/sea/S in world)
+			sea_after++
+	sea_life_check(sea_after == sea_before, "with nobody down in the sea, nothing spawns ([sea_life_last_report])")
+	var/turf/visitor = locate(5, 5, 1)
+	var/list/visitors = list(visitor)
 	var/placed = 0
-	for (var/i = 1, i <= 6, i++)
-		placed += sea_life_cycle()
+	for (var/i = 1, i <= 8, i++)
+		placed += sea_life_cycle(visitors)
 	var/total = 0
 	var/good = TRUE
+	var/near = TRUE
 	var/list/bad = list()
 	for (var/mob/living/simple_animal/sea/S in world)
 		if (S.stat == DEAD || !S.loc)
@@ -199,17 +212,29 @@ var/sea_life_runtime_error = FALSE
 		if (istype(S, /mob/living/simple_animal/sea/reef_eel) && !sea_crevice(get_turf(S)))
 			good = FALSE
 			bad += "eel off the rock at [S.x],[S.y]"
-	sea_life_check(placed == total && total == 12, "the ecology cycle tops each kind up to its target ([total] placed): [sea_life_last_report]")
+		if (get_dist(S, visitor) > 24 || get_dist(S, visitor) < 11)
+			near = FALSE
+	sea_life_check(placed == total && total == 6, "a diver gets a small share of each kind around them ([total] placed): [sea_life_last_report]")
+	sea_life_check(near, "they appear in a ring just out of the diver's sight")
 	sea_life_check(good, "every animal spawns in open water of its own zones, eels against rock [jointext(bad, "; ")]")
-	sea_life_check(sea_life_cycle() == 0, "a full sea spawns nothing more")
-	map.sea_life_cap = total - 2
+	sea_life_check(sea_life_cycle(visitors) == 0, "a full share spawns nothing more")
+	var/kept = 0
 	for (var/mob/living/simple_animal/sea/S in world)
-		qdel(S)
-	sleep(1)
+		if (S.stat != DEAD && S.loc)
+			kept++
+	sea_life_check(kept == total, "animals within reach of a diver are kept ([kept])")
+	sea_life_cycle(list())
+	var/left = 0
+	for (var/mob/living/simple_animal/sea/S in world)
+		if (S.stat != DEAD && S.loc && !QDELETED(S))
+			left++
+	sea_life_check(!left, "once nobody is down in the sea, the living animals are removed ([left] left)")
+	map.sea_life_cap = 4
 	placed = 0
-	for (var/i = 1, i <= 6, i++)
-		placed += sea_life_cycle()
-	sea_life_check(placed == total - 2, "sea life stops at its own cap ([placed])")
+	for (var/i = 1, i <= 8, i++)
+		placed += sea_life_cycle(visitors)
+	sea_life_check(placed == 4, "sea life stops at its own cap ([placed])")
+	sea_life_cycle(list())
 	map.sea_life_cap = initial(map.sea_life_cap)
 	sea_life_table = sea_life_species()
 	sea_life_check(sea_life_table.len == 5, "the sea has five kinds of animal")
