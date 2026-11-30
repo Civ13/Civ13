@@ -127,4 +127,25 @@ export type ComputerData = {
   tab?: string;
   hardware?: ComputerModule[]; empty_slots?: { slot?: string; slot_label?: string }[];
   programs?: ComputerProgram[]; active?: string; files?: ComputerFiles | null;
+  // The wired network. lan is present while a network program is the active one; a non-empty fault means the machine
+  // is off the network and none of the program keys below is sent. Each program key is present only while it is active.
+  lan?: { hostname?: string; address?: number; fault?: string } | null;
+  net?: ComputerNet | null; mail?: ComputerMail | null; chat?: ComputerChat | null; board?: ComputerBoard | null; factory?: ComputerFactory | null;
 };
+export type ComputerNet = {
+  hosts?: { address?: number; hostname?: string; services?: string[]; self?: Flag }[]; machines?: number; capacity?: number;
+  // verified: hosting this service needs a Discord-verified account. reason: non-empty when this machine cannot host it.
+  services?: { id?: string; name?: string; on?: Flag; verified?: Flag; reason?: string }[]; max_name?: number;
+};
+export type ComputerMailRow = { server?: string; index?: number; from?: string; subject?: string; unread?: Flag };
+export type ComputerMail = {
+  servers?: string[]; inbox?: ComputerMailRow[]; open?: { server?: string; index?: number; from?: string; to?: string; subject?: string; body?: string } | null;
+  max_subject?: number; max_body?: number;
+};
+export type ComputerChat = { servers?: string[]; server?: string; lines?: string[]; max_line?: number };
+export type ComputerBoard = {
+  servers?: string[]; server?: string; threads?: { title?: string; posts?: number; last?: string }[]; thread?: string;
+  // moderator: this machine is the board, so it may remove posts.
+  posts?: { index?: number; author?: string; body?: string }[] | null; moderator?: Flag; max_threads?: number; max_body?: number;
+};
+export type ComputerFactory = { monitors?: { where?: string; rows?: { name?: string; state?: string; rate?: number; power?: number; detail?: string }[] }[] };

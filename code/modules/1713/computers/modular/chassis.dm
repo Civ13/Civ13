@@ -25,6 +25,14 @@
 	// File open in the editor: -1 none, 0 a new unsaved file, else its index.
 	var/tmp/open_file = -1
 	var/tmp/status_line = ""
+	// Services this machine hosts for its network (network.dm), saved.
+	var/list/hosted_services = null
+	// Which server the mail, chat and board programs are looking at, and the
+	// open message or thread. Runtime only.
+	var/tmp/view_server = ""
+	var/tmp/view_item = ""
+	// A chat server's scrollback: never saved.
+	var/tmp/list/chat_lines = null
 
 /obj/structure/modular_computer/persistence_runtime_var(var_name)
 	if (var_name in list("active_program", "open_file", "status_line"))
@@ -34,7 +42,7 @@
 // Slots per chassis; later chassis override this.
 /obj/structure/modular_computer/proc/slot_capacity(slot)
 	switch (slot)
-		if (COMPUTER_SLOT_CPU, COMPUTER_SLOT_DRIVE, COMPUTER_SLOT_MEDIA)
+		if (COMPUTER_SLOT_CPU, COMPUTER_SLOT_DRIVE, COMPUTER_SLOT_MEDIA, COMPUTER_SLOT_NET)
 			return 1
 		if (COMPUTER_SLOT_EXPANSION)
 			return 2
@@ -50,6 +58,8 @@
 			return "Diskette drive"
 		if (COMPUTER_SLOT_EXPANSION)
 			return "Expansion"
+		if (COMPUTER_SLOT_NET)
+			return "Network"
 	return "Slot"
 
 /obj/structure/modular_computer/proc/modules()
@@ -92,6 +102,24 @@
 
 /obj/structure/modular_computer/proc/os()
 	return computer_os_def(os_id)
+
+/obj/structure/modular_computer/proc/network_card()
+	return locate(/obj/item/computer_module/network_card) in contents
+
+/obj/structure/modular_computer/New()
+	..()
+	computer_lan_changed()
+
+/obj/structure/modular_computer/Destroy()
+	computer_lan_changed()
+	return ..()
+
+/obj/structure/modular_computer/after_load()
+	. = ..()
+	computer_lan_changed()
+
+/obj/structure/modular_computer/anchor_toggled()
+	computer_lan_changed()
 
 // Why the computer cannot run, or "" when it can.
 /obj/structure/modular_computer/proc/fault()
@@ -222,6 +250,8 @@
 	else
 		M.forceMove(src)
 	to_chat(H, "You fit \the [M] into \the [src].")
+	if (M.slot == COMPUTER_SLOT_NET)
+		computer_lan_changed()
 	refresh_windows()
 	return TRUE
 
@@ -235,6 +265,10 @@
 	M.forceMove(loc)
 	if (H)
 		H.put_in_hands(M)
+	if (M.slot == COMPUTER_SLOT_NET)
+		computer_lan_changed()
+		if (active_program in list("net", "mail", "chat", "board", "factory"))
+			active_program = ""
 	if (enabled && !operational())
 		power_down()
 	status_line = "Removed [M.name]."
