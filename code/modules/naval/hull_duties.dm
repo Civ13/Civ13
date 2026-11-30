@@ -42,6 +42,7 @@
 /proc/hull_duty_done(mob/living/human/H)
 	if (istype(H))
 		H.mood_leisure("ship's work", HULL_DUTY_MOOD, HULL_DUTY_MOOD_GAP)
+		sea_tally_add(H, 1) // the duty tally (crew_life.dm)
 
 // ---- Deck care ----
 

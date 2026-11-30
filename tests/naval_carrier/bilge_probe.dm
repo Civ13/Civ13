@@ -1233,6 +1233,7 @@ var/naval_runtime_error = FALSE
 	B.register = R
 	A.grapple.release(A)
 	sea_name_checks(A, B, rover, master)
+	crew_life_checks(A, B, t2, rover, master)
 	qdel(gun)
 	qdel(watch)
 	qdel(rover)
@@ -1288,6 +1289,74 @@ var/naval_runtime_error = FALSE
 	board.post_bounty(master, back, "pirate", "Someone")
 	naval_check(board.withdraw_bounty(master) && !board.bounties().len, "a poster may take down an unclaimed bounty")
 	qdel(board)
+
+// Articles, the duty tally, shanties and swinging across (naval/crew_life.dm).
+/proc/crew_life_checks(datum/craft/A, datum/craft/B, obj/structure/hull_tiller/t2, mob/living/human/naval_probe/rover, mob/living/human/naval_probe/master)
+	var/datum/craft_register/R = B.register
+	R.party = party_train_party_of(master)
+	R.set_role("Master", CRAFT_ROLE_CAPTAIN)
+	master.handcuffed = null
+	master.forceMove(locate(62, 34, 2))
+	var/mob/living/human/naval_probe/hand = new(locate(62, 38, 2))
+	hand.stat = CONSCIOUS
+	hand.real_name = "Hand"
+	hand.civilization = "Company"
+	R.set_role("Hand", CRAFT_ROLE_HAND)
+	hand.sea_tally = null
+	master.sea_tally = null
+	naval_check(sea_tally_add(hand, 1) == 1 && hand.tally_for("Indiaman") == 1, "a job aboard counts on the duty tally")
+	B.struck = TRUE
+	naval_check(sea_tally_add(hand, 1) == 2 && hand.tally_for("Indiaman") == 3, "and counts double when it matters most")
+	B.struck = FALSE
+	hull_duty_done(hand)
+	naval_check(hand.tally_for("Indiaman") == 4, "every job of the ship's work counts")
+	naval_check(findtext(B.tally_text(), "Hand 4"), "the tiller shows the tally ([B.tally_text()])")
+	var/list/cond = hand.region_travel_condition()
+	var/mob/living/human/naval_probe/arrived = new(locate(10, 30, 2))
+	arrived.region_travel_restore_condition(cond)
+	naval_check(arrived.tally_for("Indiaman") == 4, "the tally travels with the sailor")
+	qdel(arrived)
+	naval_check(R.rank_shares(master) == 2 && R.rank_shares(hand) == 1 && R.article("tally") == 50, "by the articles a captain draws two shares, a hand one, and half goes by the tally")
+	// Sharing out a haul.
+	var/obj/structure/closet/crate/chest = new(locate(62, 32, 2))
+	chest.opened = TRUE
+	new /obj/item/stack/money/dollar(locate(62, 32, 2), 100)
+	var/result = B.share_out(master, t2)
+	var/got_hand = 0
+	for (var/obj/item/stack/money/dollar/D in get_turf(hand))
+		got_hand += D.amount
+	for (var/obj/item/stack/money/dollar/D in hand.contents)
+		got_hand += D.amount
+	var/got_master = 0
+	for (var/obj/item/stack/money/dollar/D in get_turf(master))
+		got_master += D.amount
+	for (var/obj/item/stack/money/dollar/D in master.contents)
+		got_master += D.amount
+	naval_check(islist(result) && got_hand == 66 && got_master == 34, "the haul is split by rank and tally: the hard-working hand draws 66, the captain 34 ([got_hand], [got_master])")
+	naval_check(!(locate(/obj/item/stack/money) in locate(62, 32, 2)) && hand.tally_for("Indiaman") == 0, "the chest is emptied and her tallies are spent")
+	naval_check(LAZYLEN(R.share_log) && findtext(R.share_log[R.share_log.len], "shared out a haul"), "the share-out is written in her papers")
+	naval_check(istext(B.share_out(master, t2)), "with no coin beside the tiller there is nothing to share")
+	LAZYSET(R.say, "Hand", 1)
+	naval_check(R.rank_shares(hand) == 2, "the captain's say adds a share")
+	var/datum/craft_register/back = craft_register_restore(R.register_state())
+	naval_check(back && back.say["Hand"] == 1 && LAZYLEN(back.share_log) == LAZYLEN(R.share_log), "the say and the log are kept with her papers")
+	// Shanties.
+	naval_check(sea_shanty_factor(hand) == 1, "without music the work goes as usual")
+	sea_shanty_note(get_turf(hand))
+	naval_check(sea_shanty_factor(hand) < 1 && sea_shanty_factor(rover) == 1, "a tune played aboard speeds her crew, not the other ship's")
+	// Swinging across.
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(58, 36, 2))
+	rover.forceMove(locate(57, 36, 2))
+	naval_check(!mast.swing_target(rover), "with no lines out there is nowhere to swing")
+	A.grapple_ready_at = 0
+	naval_check(A.order_grapple(B), "grappled again")
+	var/turf/land = mast.swing_target(rover)
+	naval_check(land && B.body.contains(land) && get_dist(land, mast) <= 4, "a line from her mast reaches the other deck ([land ? "[land.x],[land.y]" : "none"])")
+	if (A.grapple)
+		A.grapple.release(A)
+	qdel(mast)
+	qdel(chest)
+	qdel(hand)
 
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar

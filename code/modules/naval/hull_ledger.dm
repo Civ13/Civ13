@@ -428,6 +428,8 @@ var/global/hull_ledger_timer_off = FALSE
 	step_watch()
 	// And the colours of ships in sight (prizes.dm).
 	step_colours()
+	// Standing lookout counts on the duty tally (crew_life.dm).
+	tally_lookout()
 
 /datum/hull_ledger/proc/status_text()
 	. = "She is a [class_name()]."

@@ -103,7 +103,12 @@
 		if (isnum(sea["piracy"]) && sea["piracy"] > 0)
 			kept_sea["piracy"] = clamp(round(sea["piracy"]), 0, 1000)
 			kept_sea["piracy_last"] = region_travel_condition_text(sea["piracy_last"], 64) ? sea["piracy_last"] : ""
-		if (kept_sea["legs"] > 0 || kept_sea["scurvy"] > 0 || kept_sea["piracy"])
+		// The duty tally not yet shared out (naval/crew_life.dm).
+		if (islist(sea["tally"]))
+			var/list/tally = region_travel_condition_amounts(sea["tally"], null, 0, 100000, 10)
+			if (tally.len)
+				kept_sea["tally"] = tally
+		if (kept_sea["legs"] > 0 || kept_sea["scurvy"] > 0 || kept_sea["piracy"] || kept_sea["tally"])
 			.["sea"] = kept_sea
 
 /mob/living/human/proc/region_travel_condition()
@@ -123,7 +128,7 @@
 	C["studied"] = studied_paper_sections
 	if (circumcised)
 		C["circumcised"] = 1
-	C["sea"] = list("legs" = sea_legs_now(), "scurvy" = scurvy, "piracy" = piracy, "piracy_last" = piracy_last)
+	C["sea"] = list("legs" = sea_legs_now(), "scurvy" = scurvy, "piracy" = piracy, "piracy_last" = piracy_last, "tally" = sea_tally)
 	C = region_travel_condition_clean(C)
 	return C.len ? C : null
 
@@ -169,6 +174,8 @@
 		sea_legs = sea["legs"]
 		sea_legs_at = world.realtime
 		scurvy = sea["scurvy"]
+		if (sea["tally"])
+			sea_tally = sea["tally"]
 		if (sea["piracy"])
 			piracy = sea["piracy"]
 			piracy_last = sea["piracy_last"]
