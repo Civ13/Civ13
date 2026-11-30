@@ -165,6 +165,8 @@ for p,s in files.items():
                     conditions = f'Plastics molding machine only; research node {node}; {int(t)/10:g} s per powered cycle.'
                 else:
                     conditions = f'Fabricator tier {tier} or higher; research node {node}; {int(t)/10:g} s per cycle at tier 1, needs cable power.'
+                if any(item.startswith('reagent:') for item, _ in ingredients):
+                    conditions += ' Liquids fill its tank from a pumped pipe network or poured by hand.'
                 add(n,'Factory fabricator',ingredients,[(b,c)],p,ln,conditions,row)
                 continue
             if 'RECIPE: ' not in row or '//' in row: continue

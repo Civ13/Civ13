@@ -717,3 +717,15 @@ FACTORY: Injection - plastic comb|/obj/item/weapon/haircomb|1|/obj/item/stack/po
 FACTORY: Blow molding - empty plastic bottle|/obj/item/weapon/reagent_containers/food/drinks/bottle/plastic|1|/obj/item/stack/polymer_pellets=1|30|1|industrial_plastics
 FACTORY: Blow molding - plastic play ball|/obj/item/weapon/basketball/plastic|1|/obj/item/stack/polymer_pellets=1|40|1|industrial_plastics
 FACTORY: Film forming - plastic bag|/obj/item/weapon/storage/bag/plasticbag|1|/obj/item/stack/polymer_pellets=1|30|1|industrial_plastics
+// Piped reagents: these rows take liquids into the fabricator's tank from a pumped pipe network or poured by hand ("reagent:id=units").
+FACTORY: cast polyethylene sheet|/obj/item/stack/material/plastic|1|reagent:polyethylene=4|30|1|industrial_plastics
+FACTORY: cast polypropylene sheet|/obj/item/stack/material/plastic|1|reagent:polypropylene=4|30|1|industrial_plastics
+FACTORY: stoppered plastic bottle|/obj/item/weapon/reagent_containers/food/drinks/bottle/plastic/stoppered|1|reagent:polyethylene=4;reagent:butylrubber=1|30|1|industrial_plastics
+FACTORY: butyl gasket|/obj/item/butyl_stopper/gasket|1|reagent:butylrubber=1|20|1|industrial_plastics
+FACTORY: rayon cloth|/obj/item/stack/material/cloth|1|reagent:rayon_fiber=4|30|1|synthetics
+FACTORY: lyocell cloth|/obj/item/stack/material/cloth|1|reagent:lyocell_fiber=4|30|1|synthetics
+FACTORY: 9x19mm cartridges|/obj/item/ammo_casing/a9x19|5|/obj/item/stack/ammopart/casing/pistol=5;/obj/item/stack/ammopart/bullet=5;reagent:gunpowder=5|60|1|cartridge_ammo
+FACTORY: .30-06 cartridges|/obj/item/ammo_casing/a3006|4|/obj/item/stack/ammopart/casing/rifle=4;/obj/item/stack/ammopart/bullet=4;reagent:gunpowder=6|60|1|cartridge_ammo
+FACTORY: 7.62x39mm cartridges|/obj/item/ammo_casing/a762x39|4|/obj/item/stack/ammopart/casing/rifle=4;/obj/item/stack/ammopart/bullet=4;reagent:gunpowder=6|60|1|selfloading_firearms
+FACTORY: 5.56x45mm cartridges|/obj/item/ammo_casing/a556x45|4|/obj/item/stack/ammopart/casing/rifle=4;/obj/item/stack/ammopart/bullet=4;reagent:gunpowder=6|60|1|automatic_weapons
+FACTORY: 7.62x51mm cartridges|/obj/item/ammo_casing/a762x51|4|/obj/item/stack/ammopart/casing/rifle=4;/obj/item/stack/ammopart/bullet=4;reagent:gunpowder=6|60|1|automatic_weapons
