@@ -325,6 +325,7 @@ var/submarine_runtime_error = FALSE
 	submarine_check(!findtext(text, "deep boat"), "sonar does not name the other boat")
 	var/list/surface_lines = surface_ship.contacts()
 	submarine_check(!findtext(jointext(surface_lines, "\n"), "submerged"), "a surface ship cannot see submerged boats ([jointext(surface_lines, "|")])")
+	submarine_asw_checks(S, deep_boat)
 
 	// Submerged movement follows the sea layer and stops at the seabed.
 	var/obj/structure/engine/internal/E = S.engine
@@ -457,6 +458,77 @@ var/submarine_runtime_error = FALSE
 	submarine_sheet_checks()
 	submarine_assembly_checks()
 	submarine_sheet_assembly_checks()
+
+// Anti-submarine gear (code/modules/naval/anti_submarine.dm): a hydrophone on
+// the shore hears the submerged boat, a depth charge over her springs leaks.
+var/list/submarine_depth_blasts = list()
+/obj/effect/depth_charge_sinking/blast_at(turf/B)
+	submarine_depth_blasts += B
+
+/proc/submarine_asw_checks(obj/structure/vehicleparts/axis/ship/submarine/S, obj/structure/vehicleparts/axis/ship/submarine/other)
+	var/turf/boat = get_turf(S)
+	var/obj/structure/hydrophone/phone = new(locate(3, boat.y, 2))
+	submarine_check(findtext(phone.listen_problem(), "Bolt"), "an unbolted hydrophone hears nothing")
+	phone.anchored = TRUE
+	submarine_check(!phone.listen_problem(), "bolted on the shore by the sea it listens ([phone.listen_problem()])")
+	var/obj/structure/hydrophone/inland = new(locate(1, 1, 2))
+	inland.anchored = TRUE
+	submarine_check(findtext(inland.listen_problem(), "beside the water"), "inland it has no water to listen to")
+	var/obj/structure/engine/internal/E = S.engine
+	var/was_on = E.on
+	var/was_moving = S.moving
+	E.on = FALSE
+	S.moving = FALSE
+	var/list/quiet = phone.hydrophone_lines()
+	submarine_check(!quiet.len, "a stopped boat [get_dist(locate(3, boat.y, 1), boat)] tiles off is silent ([jointext(quiet, "|")])")
+	E.on = TRUE
+	S.moving = TRUE
+	var/heard = jointext(phone.hydrophone_lines(), "|")
+	submarine_check(findtext(heard, "Screws: a submerged boat east") && !findtext(heard, S.name), "a running boat is heard by bearing, never by name ([heard])")
+	E.on = was_on
+	S.moving = was_moving
+	var/obj/structure/hydrophone/over = new(locate(boat.x, boat.y, 2))
+	var/close = jointext(over.hydrophone_lines(), "|")
+	submarine_check(findtext(close, "Machinery: a stopped boat") && findtext(close, "close"), "right over her even a stopped boat is heard ([close])")
+	qdel(phone)
+	qdel(inland)
+	qdel(over)
+
+	// Depth charges.
+	var/turf/above = locate(boat.x, boat.y, 2)
+	submarine_check(findtext(depth_charge_drop_problem(locate(2, 2, 2)), "open water"), "a depth charge only goes over onto water")
+	submarine_check(!depth_charge_drop_problem(above), "it goes in over open sea above the boat")
+	S.hull_leaks = 0
+	other.hull_leaks = 0
+	var/obj/effect/depth_charge_sinking/charge = new(above, FALSE)
+	var/shaken = charge.burst()
+	submarine_check(shaken == 1 && S.hull_leaks >= 3 && !other.hull_leaks, "a charge right over her springs her leaks and leaves the far boat alone (shook [shaken], leaks [S.hull_leaks]/[other.hull_leaks])")
+	submarine_check(submarine_depth_blasts.len == 1 && submarine_depth_blasts[1] == locate(boat.x, boat.y, 1), "the burst is on the sea layer below, not on the surface")
+	S.hull_leaks = 0
+	var/obj/effect/depth_charge_sinking/wide = new(locate(boat.x + 6, boat.y, 2), FALSE)
+	submarine_check(!wide.burst() && !S.hull_leaks, "a charge six tiles wide does her no harm")
+	var/obj/effect/depth_charge_sinking/shallow = new(locate(4, boat.y, 2), FALSE)
+	var/blasts = submarine_depth_blasts.len
+	submarine_check(!shallow.burst() && submarine_depth_blasts.len == blasts, "over the shallows a charge only throws up water")
+
+	// The stern rack rolls its charges onto the sea past the hull.
+	var/obj/structure/depth_charge_rack/rack = new(locate(5, boat.y, 2))
+	submarine_check(findtext(rack.release_problem(), "empty"), "an empty rack has nothing to roll")
+	var/mob/living/submarine_probe/loader = new(locate(5, boat.y - 1, 2))
+	var/obj/item/depth_charge/D = new(locate(5, boat.y - 1, 2))
+	rack.attackby(D, loader)
+	submarine_check(rack.charges == 1 && rack.icon_state == "depth_charge_rack_loaded", "a charge rolls onto the rack")
+	submarine_check(findtext(rack.release_problem(), "Bolt"), "an unbolted rack will not let go")
+	rack.anchored = TRUE
+	rack.set_dir(EAST)
+	var/turf/went = rack.release(null, FALSE)
+	submarine_check(went == locate(6, boat.y, 2) && !rack.charges && rack.icon_state == "depth_charge_rack" && (locate(/obj/effect/depth_charge_sinking) in went), "bolted and facing the sea it rolls the charge in next to it")
+	for (var/obj/effect/depth_charge_sinking/left in went)
+		left.fired = TRUE
+		qdel(left)
+	qdel(rack)
+	S.hull_leaks = 0
+	other.hull_leaks = 0
 
 /proc/submarine_run()
 	try
