@@ -1262,6 +1262,12 @@
 // Fires the loaded shot: smoke, sound, flight and impact. user is whoever pulled
 // the lanyard, or null when the gun is fired by an order (see naval_broadside.dm).
 /obj/structure/cannon/proc/discharge(mob/user)
+	// A ship that has struck her colours keeps her guns silent (naval/prizes.dm).
+	var/silent = craft_guns_refusal(src)
+	if (silent)
+		if (user)
+			to_chat(user, SPAN_WARNING(silent))
+		return
 	if (loaded.len)
 		// firing code
 

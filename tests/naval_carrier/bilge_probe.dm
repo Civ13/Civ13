@@ -1169,6 +1169,74 @@ var/naval_runtime_error = FALSE
 	qdel(hand)
 	qdel(box)
 
+// A register whose owners count as in the world (probe mobs have no client).
+/datum/craft_register/probe_online/owners_online()
+	return TRUE
+
+// Colours, striking and prizes (naval/prizes.dm).
+/proc/prize_checks()
+	var/obj/structure/hull_tiller/t1 = bilge_hull(56, 32, 58, 41, "Corsair")
+	var/obj/structure/hull_tiller/t2 = bilge_hull(61, 32, 63, 41, "Indiaman")
+	var/datum/craft/A = t1.craft
+	var/datum/craft/B = t2.craft
+	var/mob/living/human/naval_probe/rover = new(locate(57, 34, 2))
+	rover.stat = CONSCIOUS
+	rover.real_name = "Rover"
+	rover.civilization = "Rovers"
+	var/mob/living/human/naval_probe/master = new(locate(62, 34, 2))
+	master.stat = CONSCIOUS
+	master.real_name = "Master"
+	master.civilization = "Company"
+	B.register = new /datum/craft_register/probe_online
+	B.register.claim(master)
+	// Colours.
+	naval_check(A.colours_text() == "flying no colours", "a new ship flies no colours")
+	var/list/flags = A.colours_choices(rover)
+	naval_check(flags["The black flag"] == "the black flag" && flags["A plain ensign"] && ("Haul down her flag" in flags), "she may fly the black flag, a plain ensign or her owners' colours")
+	A.set_colours("the black flag")
+	naval_check(findtext(B.hail_candidates()[1], "flying the black flag"), "another ship reads her colours ([B.hail_candidates()[1]])")
+	A.set_dark(TRUE)
+	naval_check(!findtext(B.hail_candidates()[1], "black flag"), "running dark hides them")
+	A.set_dark(FALSE)
+	t1.before_save()
+	naval_check(findtext(t1.hull_state, "the black flag"), "her colours are saved with her")
+	// The lookout calls them.
+	var/mob/living/human/naval_probe/watch = new(locate(62, 41, 2))
+	watch.stat = CONSCIOUS
+	naval_check(B.ledger.step_colours() >= 1 && B.ledger.step_colours() == 0, "her lookout calls a ship's colours once")
+	// Prizes: her crew hold her.
+	naval_check(findtext(B.prize_refusal(rover), "crew still hold her"), "with her crew free aboard she cannot be taken ([B.prize_refusal(rover)])")
+	naval_check(!("Strike her colours" in B.prize_helm_options(rover)) && ("Take her as a prize" in B.prize_helm_options(rover)), "a stranger cannot strike her colours, only take her")
+	// Striking.
+	naval_check(A.order_grapple(B), "the rover grapples her")
+	B.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(B.strike_colours(TRUE, master) && B.struck && B.speed == VESSEL_SPEED_STOP, "she strikes her colours and lies stopped")
+	naval_check(B.colours_text() == "her colours struck", "her masthead shows it")
+	naval_check(B.struck_grapple_refusal() && !B.strike_colours(FALSE), "she cannot cut the lines or fight on while they hold her")
+	var/obj/structure/cannon/gun = new(locate(62, 36, 2))
+	naval_check(craft_guns_refusal(gun) && isnull(craft_guns_refusal(new /obj/structure/cannon(locate(57, 36, 2)))), "her guns are silent, the rover's are not")
+	naval_check(B.prize_helm_action(master, t2, "Full ahead"), "struck, she answers no sailing order")
+	naval_check(isnull(B.prize_refusal(rover)), "struck, she can be taken as a prize")
+	var/datum/craft_register/probe_online/R = B.register
+	naval_check(B.take_prize(rover) && R.party == party_train_party_of(rover) && R.role_of(rover) == CRAFT_ROLE_CAPTAIN && !B.struck, "her papers pass to the rovers with the taker as captain")
+	naval_check(!R.is_crew(master), "her old crew are struck off")
+	// Held with none of her crew free aboard.
+	R.party = party_train_party_of(master)
+	R.crew = list()
+	naval_check(findtext(B.prize_refusal(rover), "crew still hold her"), "taken back, her crew hold her again")
+	master.handcuffed = new /obj/item/weapon/handcuffs(master)
+	naval_check(isnull(B.prize_refusal(rover)), "with her crew in irons she can be taken")
+	var/datum/craft_register/offline = new
+	offline.party = R.party
+	B.register = offline
+	naval_check(findtext(B.prize_refusal(rover), "none of her owners"), "never while none of her owners are in the world")
+	B.register = R
+	A.grapple.release(A)
+	qdel(gun)
+	qdel(watch)
+	qdel(rover)
+	qdel(master)
+
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar
 	var/from_was = map.winddirection
@@ -1637,6 +1705,7 @@ var/naval_runtime_error = FALSE
 		sea_hazard_checks()
 		floating_home_checks()
 		plunder_checks()
+		prize_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()
