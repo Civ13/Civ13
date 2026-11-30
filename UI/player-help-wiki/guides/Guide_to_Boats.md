@@ -1242,6 +1242,14 @@ Bring your ship alongside another so that **3 tiles of open water or less** lie 
 
 A ship takes one set of lines at a time. Grappling is an order like setting a speed, so on a registered ship it answers only to her crew, but anyone can cut a line they can reach. The lines do not last through a server restart.
 
+### Colours, striking and prizes
+
+These work at the tiller of a hull you built.
+
+- **Colours.** Choose **Hoist colours** to fly your own faction's colours, a plain ensign or the black flag at her masthead, or haul her flag down. Any crew may fly any of them, so a ship's colours may not tell the truth. Other ships see them in their **Hail a ship** list, and a lookout in the bow calls out each ship in sight and her colours, and calls again when they change. A ship running dark shows neither her name nor her colours. Her colours stay with her through a restart.
+- **Striking her colours.** Her crew choose **Strike her colours** to yield. She stops and will not sail, her guns will not fire, and her crew cannot cut or cast off grappling lines. Her crew and every ship in sight hear it. Once no lines hold her, her crew can **Hoist her colours again**.
+- **Taking a prize.** Aboard a registered ship that is not yours, choose **Take her as a prize** at her tiller (forcing it first, as usual). If she has struck, it takes a few moments. If she has not, none of her crew may be standing free aboard, awake and not in cuffs, and you must hold her tiller for two minutes. Her papers are then made out to your faction, or to you alone, with you as captain, and her old crew list is cleared. A ship can only be taken while one of her owners is in the world.
+
 ## Mines, torpedoes and degaussing
 
 Naval mines and torpedoes sink ships from below. Steel hulls are easiest to hit, because they carry a **magnetic signature** that magnetic weapons can feel.
