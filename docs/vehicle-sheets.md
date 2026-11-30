@@ -75,7 +75,7 @@ shipyard office, submarine pen, rover bay and private workshop take none.
   (`assemble()`), with empty tanks and a key. It draws 20 power for the
   usual assembly time.
 
-The aircraft hangar also builds the UH-1 helicopter (`"Helicopter"`, Rocketry,
+The aircraft hangar also builds the UH-1 helicopter (`"Helicopter"`, Aviation & Rocketry,
 a 7x7 square) from `aircraft_huey_layout`.
 
 Test: `tests/vehicle_papers/sheet_works_probe.dm`.

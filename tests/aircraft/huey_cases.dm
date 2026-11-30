@@ -20,12 +20,27 @@
 		return FALSE
 	return A.finish_spool()
 
-// Hover ticks until the helicopter is within landing clearance of the ground.
+// Collective a notch down until the helicopter is within landing clearance
+// of the ground, then back to a hover.
 /proc/huey_sink(obj/structure/vehicleparts/axis/aircraft/helicopter/A, mob/M)
-	A.descend(M)
+	A.set_collective(-1)
 	for (var/i = 1, i <= 6 && A.clearance() > AIRCRAFT_LANDING_CLEARANCE, i++)
 		A.flight_watch_tick()
-	return A.clearance() <= AIRCRAFT_LANDING_CLEARANCE
+	A.set_collective(0)
+	return A.airborne() && A.clearance() <= AIRCRAFT_LANDING_CLEARANCE
+
+// Climbs at full collective for a few seconds, then holds a hover.
+/proc/huey_climb_to(obj/structure/vehicleparts/axis/aircraft/helicopter/A, height)
+	A.set_collective(HELICOPTER_COLLECTIVE_MAX)
+	for (var/i = 1, i <= 10 && A.altitude < height, i++)
+		A.flight_watch_tick()
+	A.set_collective(0)
+	return A.altitude >= height
+
+/proc/huey_mend(obj/structure/vehicleparts/axis/aircraft/helicopter/A)
+	A.airframe_damage = 0
+	for (var/obj/structure/vehicleparts/movement/W in A.wheels)
+		W.broken = FALSE
 
 /proc/huey_checks()
 	for (var/x = 11, x <= 20, x++)
@@ -85,19 +100,51 @@
 	aircraft_check(!A.climb(M), "a second Climb while spooling is refused")
 	aircraft_check(A.finish_spool() && A.airborne() && A.flight_state == AIRCRAFT_LOW && !A.spooling, "once spooled up it lifts off without a takeoff roll")
 	aircraft_check(huey_frames_z(A, 2) && E.z == 2 && M.z == 2 && aircraft_front_y(A) == y_before, "the airframe, its engine and the passenger rise straight up to the level above")
-	aircraft_check(A.altitude == 2 && A.target_altitude == 6, "the skids leave the ground two levels up, climbing on toward six")
+	aircraft_check(A.altitude == 2 && A.collective == 1 && A.rotor_reading() == HELICOPTER_ROTOR_FLIGHT, "the skids leave the ground two levels up with the collective raised a notch and the rotor at flying speed")
 
-	// Hover: stopped is not stalled, and the height still follows the target.
+	// The collective: a notch up climbs a level a second, full up the load's rate, the middle holds a hover.
 	A.moving = FALSE
 	A.currentspeed = 0
 	A.flight_watch_tick()
-	aircraft_check(A.airborne() && A.stall_seconds == 0 && A.altitude == 4, "hovering is no stall, and it keeps climbing toward the target")
+	aircraft_check(A.airborne() && A.stall_seconds == 0 && A.altitude == 3 && A.vertical_speed == 1, "a notch of collective climbs a level a second, even stopped")
+	aircraft_check(A.climb(M) && A.collective == 2 && !A.climb(M), "Climb in the air raises the collective, up to full")
 	A.flight_watch_tick()
+	aircraft_check(A.altitude == 5, "full collective climbs at the load's rate")
+	aircraft_check(A.descend(M) && A.descend(M) && A.collective == 0, "Descend in the air lowers the collective a notch at a time")
 	A.edge_blocked = TRUE
 	for (var/i = 1, i <= 4, i++)
 		A.flight_watch_tick()
-	aircraft_check(A.airborne() && A.stall_seconds == 0 && A.altitude == 6, "holding at the edge of the world or hovering for seconds never stalls it")
+	aircraft_check(A.airborne() && A.stall_seconds == 0 && A.altitude == 5 && A.vertical_speed == 0, "at the middle notch she holds her height, at the edge of the world too, and never stalls")
 	A.edge_blocked = FALSE
+
+	// The panel's reading in a steady hover.
+	var/list/R = A.helicopter_panel_reading()
+	aircraft_check(R["airborne"] && R["rpm"] == HELICOPTER_ROTOR_FLIGHT && R["collective"] == 0 && R["altitude"] == 5 && R["vs"] == 0 && R["fuel"] > 0 && !R["lamp_eng"] && !R["lamp_rpm"] && !R["lamp_fuel"] && !R["lamp_terr"], "the panel reads a steady hover: rotor at speed, level, fuel aboard, no lamps")
+	var/obj/screen/vehicle/flight/ils/ils_tile = new
+	var/obj/screen/vehicle/flight/helo/tach/tach_tile = new
+	aircraft_check(!ils_tile.shows_for(A) && tach_tile.shows_for(A), "a helicopter's pilot gets the helicopter panel in place of the ILS dial")
+	qdel(ils_tile)
+	qdel(tach_tile)
+
+	// The cyclic's side-slip: a tile to her right, not again within a second, then back left.
+	var/sx = mast.x
+	var/sy = mast.y
+	var/right = TURN_RIGHT(A.dir)
+	aircraft_check(A.cyclic_slide(1, M) && mast.x == sx + ((right & EAST) ? 1 : ((right & WEST) ? -1 : 0)) && mast.y == sy + ((right & NORTH) ? 1 : ((right & SOUTH) ? -1 : 0)) && huey_frames_z(A, 2), "the cyclic slips her a tile to her right without turning")
+	aircraft_check(!A.cyclic_slide(-1, M), "one side-slip a second")
+	A.slide_ready_at = 0
+	aircraft_check(A.cyclic_slide(-1, M) && mast.x == sx && mast.y == sy, "and back a tile to her left")
+	A.slide_ready_at = 0
+	A.moving = TRUE
+	A.currentspeed = 3
+	aircraft_check(!A.cyclic_slide(1, M) && mast.x == sx, "too fast to slip sideways")
+	// The cyclic back: she reverses, but slowly.
+	A.reverse = TRUE
+	A.cap_reverse_speed()
+	aircraft_check(A.currentspeed == 2, "she backs up no faster than gear 2")
+	A.reverse = FALSE
+	A.moving = FALSE
+	A.currentspeed = 0
 
 	// It pivots on the spot while hovering.
 	var/obj/item/vehicleparts/wheel/modular/aircraft/helicopter/cyclic = A.wheel
@@ -119,15 +166,62 @@
 	aircraft_check(A.descend(M) && !A.airborne() && huey_frames_z(A, 1) && M.z == 1 && A.airframe_damage == 0 && !A.landing_gear_broken(), "at a hover it sets down gently on plain ground with the passenger")
 	aircraft_check(!(A in airborne_aircraft), "it leaves the airborne list on landing")
 
+	// The panel on the ground: the rotor idles, then spools up.
+	R = A.helicopter_panel_reading()
+	aircraft_check(!R["airborne"] && R["rpm"] == HELICOPTER_ROTOR_IDLE && !R["lamp_eng"] && !R["lamp_rpm"], "on the ground with the engine running the rotor idles and no lamp is lit")
+
 	// Water under the skids: no landing there. (Just off the ground, Descend lands at once.)
 	aircraft_check(huey_lift(A, M) && A.airborne() && A.clearance() <= AIRCRAFT_LANDING_CLEARANCE, "it lifts off again from where it landed")
 	var/turf/wet = locate(mast.x, mast.y, 1)
 	new /turf/floor/beach/water(wet)
 	aircraft_check(!A.descend(M) && A.airborne(), "over water it won't set down")
+	A.set_collective(-1)
+	A.flight_watch_tick()
+	A.flight_watch_tick()
+	aircraft_check(A.airborne() && A.clearance() == 1 && A.settle_warned, "with the collective down over water she hangs just off it and the pilot is told why")
 	new /turf(wet)
+	A.flight_watch_tick()
+	aircraft_check(!A.airborne() && huey_frames_z(A, 1) && A.airframe_damage == 0 && A.collective == 0, "over dry ground the lowered collective settles her gently onto her skids")
 
-	// Engine out with forward speed: an autorotation and a hard landing.
-	A.target_altitude = A.altitude
+	// Packed for a crossing or waiting for her pilot after one, she holds steady with the engine off.
+	aircraft_check(huey_lift(A, M) && huey_climb_to(A, 6), "she lifts off and climbs to six")
+	E.on = FALSE
+	A.air_crossing_hold = world.time + 100
+	var/held_at = A.altitude
+	for (var/i = 1, i <= 3, i++)
+		A.flight_watch_tick()
+	aircraft_check(A.airborne() && A.altitude == held_at && A.stall_seconds == 0, "held for a crossing she neither autorotates nor sinks")
+	A.air_crossing_hold = 0
+	E.on = TRUE
+
+	// Engine out up high with the collective left up: the rotor slows, she drops and crashes.
+	A.moving = TRUE
+	A.currentspeed = 2
+	E.on = FALSE
+	A.flight_watch_tick()
+	R = A.helicopter_panel_reading()
+	aircraft_check(R["lamp_eng"] && R["lamp_rpm"] && R["rpm"] < HELICOPTER_ROTOR_FLIGHT, "an engine failure lights the engine and rotor lamps")
+	for (var/i = 1, i <= 8 && A.airborne(), i++)
+		A.flight_watch_tick()
+	aircraft_check(!A.airborne() && A.landing_gear_broken() && A.rotor_rpm < HELICOPTER_ROTOR_MIN_LAND, "with the collective up the rotor runs down and she crashes even with forward speed")
+	huey_mend(A)
+	E.on = TRUE
+
+	// The same with the collective lowered: the rotor keeps its speed and she lands hard.
+	aircraft_check(huey_lift(A, M) && huey_climb_to(A, 6), "she lifts off and climbs to six again")
+	A.moving = TRUE
+	A.currentspeed = 2
+	E.on = FALSE
+	A.set_collective(-1)
+	for (var/i = 1, i <= 8 && A.airborne(), i++)
+		A.flight_watch_tick()
+	aircraft_check(!A.airborne() && !A.landing_gear_broken() && A.airframe_damage == 25, "with the collective down she autorotates from height to a hard landing")
+	huey_mend(A)
+	E.on = TRUE
+
+	// Engine out low with forward speed: an autorotation and a hard landing.
+	aircraft_check(huey_lift(A, M) && A.airborne(), "it lifts off for the engine failure")
+	A.set_collective(0)
 	E.on = FALSE
 	A.moving = TRUE
 	A.currentspeed = 2

@@ -33,7 +33,7 @@
 #define AIR_HULL_PATCH_TIME 40
 // Units of gas that fill one cell (naval/gas_works.dm).
 #define AIR_HULL_CELL_GAS AIR_DRAUGHT_CELL_GAS
-// Plastic sheets to rubberise a cloth cell, and skin layers to line one.
+// Rubber or plastic sheets to rubberise a cloth cell, and skin layers to line one.
 #define AIR_HULL_RUBBER_SHEETS 5
 #define AIR_HULL_SKIN_LAYERS 6
 #define AIR_HULL_HATCH_BOMBS 2
@@ -203,7 +203,7 @@ var/global/list/air_hull_crafts = list()
 
 /obj/item/airship_gas_cell
 	name = "folded gas cell"
-	desc = "An oiled-cloth gas cell, rolled tight. Use it on an airship deck to hang it there. Each cell holds up 12 tiles of wooden deck or people aboard, and loses a quarter of that for each hole. Coat it with 5 plastic sheets to rubberise it, or line it with 6 sausage casings of goldbeater's skin."
+	desc = "An oiled-cloth gas cell, rolled tight. Use it on an airship deck to hang it there. Each cell holds up 12 tiles of wooden deck or people aboard, and loses a quarter of that for each hole. Coat it with 5 sheets of rubber or plastic to rubberise it, or line it with 6 sausage casings of goldbeater's skin."
 	icon = 'icons/obj/vehicles/airship_hull.dmi'
 	icon_state = "gas_cell_folded"
 	w_class = ITEM_SIZE_LARGE
@@ -215,7 +215,7 @@ var/global/list/air_hull_crafts = list()
 
 /obj/item/airship_gas_cell/rubber
 	name = "folded rubberised gas cell"
-	desc = "A gas cell of rubberised cloth, rolled tight. Use it on an airship deck to hang it there. It holds up 12 tiles of wooden deck or people aboard and holds its gas better when holed than plain cloth. Patch it with cloth or plastic."
+	desc = "A gas cell of rubberised cloth, rolled tight. Use it on an airship deck to hang it there. It holds up 12 tiles of wooden deck or people aboard and holds its gas better when holed than plain cloth. Patch it with cloth, rubber or plastic."
 	icon_state = "gas_cell_folded_rubber"
 	cell_type = /obj/structure/airship_gas_cell/rubber
 
@@ -226,7 +226,7 @@ var/global/list/air_hull_crafts = list()
 	weight = 7
 	cell_type = /obj/structure/airship_gas_cell/skin
 
-// A cloth cell is rubberised with plastic sheeting or lined with skin.
+// A cloth cell is rubberised with rubber or plastic sheeting or lined with skin.
 /obj/item/airship_gas_cell/attackby(obj/item/W, mob/user)
 	if (type != /obj/item/airship_gas_cell)
 		return ..()
@@ -318,12 +318,12 @@ var/global/list/air_hull_crafts = list()
 
 /obj/structure/airship_gas_cell/rubber
 	name = "rubberised gas cell"
-	desc = "A rubberised cloth gas cell rigged over an airship's deck. It holds its gas better than plain cloth when holed. Cloth or plastic patches its holes; a wrench takes it down."
+	desc = "A rubberised cloth gas cell rigged over an airship's deck. It holds its gas better than plain cloth when holed. Cloth, rubber or plastic patches its holes; a wrench takes it down."
 	icon_state = "gas_cell_rubber"
 	hole_lift = 2
 	base_state = "gas_cell_rubber"
 	folded_type = /obj/item/airship_gas_cell/rubber
-	patches = list(/obj/item/stack/material/cloth, /obj/item/stack/material/plastic)
+	patches = list(/obj/item/stack/material/cloth, /obj/item/stack/material/rubber, /obj/item/stack/material/plastic)
 	patch_text = "cloth or plastic"
 
 /obj/structure/airship_gas_cell/skin

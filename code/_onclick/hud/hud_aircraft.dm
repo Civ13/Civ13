@@ -1,6 +1,7 @@
 // Aircraft HUD: three buttons under the gear controls that only show while the driver's
 // seat belongs to an aircraft: the height state, Climb and Descend. Under them sits the
-// ILS cross-pointer indicator.
+// ILS cross-pointer indicator. A helicopter shows its own instrument panel there instead
+// (hud_helicopter.dm).
 
 /obj/screen/vehicle/flight
 	icon_state = "speed_off"
@@ -24,7 +25,7 @@
 /obj/screen/vehicle/flight/update_icon()
 	..()
 	var/obj/structure/vehicleparts/axis/aircraft/A = flown_aircraft()
-	if (!A)
+	if (!A || !shows_for(A))
 		alpha = 0
 		mouse_opacity = 0
 		maptext = null
@@ -35,6 +36,11 @@
 
 /obj/screen/vehicle/flight/proc/refresh_label(obj/structure/vehicleparts/axis/aircraft/A)
 	return
+
+// Whether this tile belongs on the panel of aircraft A. A helicopter has its
+// own panel (hud_helicopter.dm) in place of the height buttons and the ILS.
+/obj/screen/vehicle/flight/proc/shows_for(obj/structure/vehicleparts/axis/aircraft/A)
+	return !istype(A, /obj/structure/vehicleparts/axis/aircraft/helicopter)
 
 /obj/screen/vehicle/flight/state
 	name = "height"
