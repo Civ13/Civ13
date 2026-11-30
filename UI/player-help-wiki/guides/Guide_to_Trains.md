@@ -24,10 +24,10 @@ Platform car kits (see [Platform cars](#platform-cars)):
 
 Wartime cars (see [Wartime cars](#wartime-cars)):
 
-| Mode | Railway gun car, armored locomotive | Armored wagon, flak car |
-| --- | --- | --- |
-| [Tech tree](Guide_to_Research.md) | **Field Artillery** node | **Automatic Weapons** node |
-| [Legacy research](../gamemodes/Civilizations_and_Nomads.md#research) | Industrial **101** and military **109** | Industrial **101** and military **125** |
+| Mode | Railway gun car, armored locomotive | Armored wagon | Flak car |
+| --- | --- | --- | --- |
+| [Tech tree](Guide_to_Research.md) | **Field Artillery** node | **Cartridge Firearms** node | **Self-Loading Firearms** node |
+| [Legacy research](../gamemodes/Civilizations_and_Nomads.md#research) | Industrial **101** and military **109** | Industrial **101** and military **125** | Industrial **101** and military **125** |
 
 ## What you can build
 
