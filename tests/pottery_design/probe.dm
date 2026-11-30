@@ -28,6 +28,7 @@ var/pd_runtime_error = FALSE
 	OpenPort("none")
 	try
 		pd_checks()
+		pd_tile_checks()
 	catch(var/exception/e)
 		pd_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = pd_failures, "runtime_error" = pd_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -85,3 +86,48 @@ var/pd_runtime_error = FALSE
 	pd_check(!mood_is_art(P), "but not while carried")
 	var/obj/item/weapon/reagent_containers/food/drinks/clay/designed/bare = new(T)
 	pd_check(!mood_is_art(bare), "a bare pot is not art")
+
+/mob/living/human/pd_painter/New()
+	return
+
+/proc/pd_tile_checks()
+	var/turf/T = locate(3, 3, 1)
+	T.ChangeTurf(/turf/floor/dirt, FALSE, FALSE)
+	T = locate(3, 3, 1)
+	var/obj/covers/stone/slab/decorative/terracotta/F = new(T)
+	var/mob/living/human/pd_painter/H = new(T)
+	H.ckey = "tileprobe"
+	var/list/design_verbs = list(/obj/covers/stone/slab/decorative/terracotta/verb/design_floor_tile, /obj/covers/stone/slab/decorative/terracotta/verb/copy_floor_design)
+	var/obj/covers/stone/slab/decorative/terracotta/edge/E = new(locate(3, 4, 1))
+	pd_check(length(F.verbs & design_verbs) == 2 && !length(E.verbs & design_verbs), "ordinary terracotta is paintable and fixed borders retain their own art")
+	var/obj/item/canvas/floor_tile/C = new(null)
+	C.target = F
+	F.tile_design_editor = C
+	pd_check(painting_can_reach(H, C), "the painter can work on the tile they stand on")
+	var/mob/living/human/pd_painter/far = new(locate(1, 1, 1))
+	pd_check(!painting_can_reach(far, C) && !C.should_save && F.persistence_runtime_var("tile_design_editor"), "distant edits and saving a temporary editor are refused")
+	var/obj/item/pigment/charcoal/pigment = new(H)
+	pigment.pigment_uses = 4
+	var/blank = ""
+	for (var/i = 1 to 256)
+		blank += "0"
+	pd_check(istext(C.accept_painting(H, painting_pack(blank), C.base_colour, TRUE, "Blank")) && !F.tile_design_pixels, "a blank upload does not finish")
+	var/packed = painting_pack("1" + copytext(blank, 2))
+	var/pal = "[C.base_colour],#1e1b19"
+	pd_check(istext(C.accept_painting(far, packed, pal, TRUE, "Far")) && pigment.pigment_uses == 4, "a stale remote commit does not spend pigments")
+	pd_check(isnull(C.accept_painting(H, packed, pal, TRUE, "Northwest")) && QDELETED(C) && !F.tile_design_editor, "finishing applies the pattern and removes the editor")
+	pd_check(pigment.pigment_uses == 3 && F.tile_design_title == "Northwest" && F.tile_design_pixels == packed && F.tile_design_author == "tileprobe", "finishing costs one pigment use and preserves the title, pixels and owner")
+	var/icon/I = floor_design_icon(F.tile_design_palette, F.tile_design_pixels)
+	pd_check(I && I.GetPixel(1, 32) == "#1e1b19" && I.GetPixel(2, 31) == "#1e1b19" && !I.GetPixel(3, 32), "one northwest pixel paints a two-by-two square and leaves blank clay visible")
+	pd_check(!floor_design_icon(pal, "2" + copytext(blank, 2)), "out-of-range palette indices never render")
+	var/list/D = painting_parse_design_code(painting_design_code(16, 16, pal, packed))
+	pd_check(D && D["plain"] == "1" + copytext(blank, 2), "a tile pattern exports and parses as an ordinary design code")
+	var/list/saved = F.get_saved_vars()
+	pd_check(("tile_design_pixels" in saved) && ("tile_design_palette" in saved) && ("tile_design_title" in saved) && !("tile_design_editor" in saved), "save captures the design fields but not the editor")
+	var/obj/covers/stone/slab/decorative/terracotta/L = new(T)
+	L.tile_design_title = F.tile_design_title
+	L.tile_design_palette = F.tile_design_palette
+	L.tile_design_pixels = F.tile_design_pixels
+	L.after_load()
+	pd_check(length(L.overlays) == 1 && L.health == F.health && L.buildstack == F.buildstack, "the restored pattern is visible and keeps standard terracotta mechanics")
+	pd_check(F.can_strip_floor_design(H) && !F.can_strip_floor_design(far), "the artist may strip their design, another player cannot")
