@@ -27,13 +27,13 @@ quench tub then hardens it to `QUENCHED_QUALITY * forged_grade` (blister
 
 ## Bloomery fuel
 
-Bloomeries and blast furnaces burn from `bloomery_fuel_rates`: a charcoal is
-2 fuel, a log, plank or bamboo 1, a branch 0.5. Raw coal is refused (its
-sulphur ruins iron; it can be coked later), and leaves and dung no longer
-smelt. A firing costs `firing_fuel_cost()`: 2 to bring it to heat plus 1 per
-ore (half per iron sand), so ten ore take six charcoal. Hand lighting and
-automation both check `has_firing_fuel()`. Kilns and lime kilns keep their
-flat firing and old fuel table.
+Charcoal gives 2.5 fuel in a bloomery and 2 in a blast furnace. Both give
+1 fuel per log, plank or bamboo, 0.5 per branch and 3 per coke. Raw coal,
+leaves and dung cannot smelt iron. A firing costs 2 fuel to heat the furnace
+plus 1 per ore (0.5 per iron sand). Ten ore in a bloomery need 12 fuel, so
+five charcoal will do it and leave 0.5 fuel for the next firing. Automation
+can load the last whole fuel piece needed for a full batch and keeps any
+leftover fuel. Kilns and lime kilns keep their previous fuel rules.
 
 ## Steely bloom
 

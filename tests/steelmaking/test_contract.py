@@ -72,7 +72,7 @@ class BloomeryFuel(unittest.TestCase):
 
     def test_charcoal_or_wood_only(self):
         rates = self.rates()
-        self.assertEqual(rates['charcoal'], 2)
+        self.assertEqual(rates['charcoal'], 2.5)
         self.assertEqual(rates['wood'], 1)
         for refused in ('coal', 'leaf', 'dung'):
             self.assertNotIn(refused, rates)
