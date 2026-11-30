@@ -725,6 +725,8 @@
 		if (barrelamt)
 			H.visible_message("[H] pours \the [W] into \the [src].", "You pour [barrelamt] units of petroleum from \the [W] into \the [src].")
 			return
+		else if (bakelizer_load_alcohol(C, H)) // synthetic_rubber.dm: alcohol for Buna rubber
+			return
 		else if (bakelizer_fill(C, H)) // resin_laminate.dm: draw off liquid resins
 			return
 		else
@@ -755,8 +757,8 @@
 		stop_refining()
 		to_chat(H, SPAN_NOTICE("You power off the [src]."))
 		return
-	if (volume < 5)
-		to_chat(H, SPAN_NOTICE("The bakelizer needs at least five units of crude petroleum for one batch."))
+	if (!bakelizer_batch_ready())
+		to_chat(H, SPAN_NOTICE(bakelizer_feed_hint()))
 		return
 	if (!bakelizer_setting_allowed(setting, H))
 		to_chat(H, SPAN_WARNING("You don't have the research or era for this setting."))
@@ -780,9 +782,11 @@
 	bakelizer_desc()
 
 /obj/structure/bakelizer/proc/bakelizer_refine_batch()
-	if (volume < 5 || !(setting in bakelizer_settings()) || (map && map.ordinal_age < bakelizer_setting_age(setting)) || persistence_admission_blocked())
+	if (!bakelizer_batch_ready() || !(setting in bakelizer_settings()) || (map && map.ordinal_age < bakelizer_setting_age(setting)) || persistence_admission_blocked())
 		return FALSE
-	volume -= 5
+	// Buna rubber can be made from alcohol instead (synthetic_rubber.dm).
+	if (!bakelizer_use_alcohol())
+		volume -= 5
 	bakelizer_make()
 	bakelizer_desc()
 	return TRUE
@@ -797,11 +801,11 @@
 	if (persistence_admission_blocked())
 		queue_refine(epoch)
 		return
-	if (!isturf(loc) || volume < 5 || !draw_cable_power() || !bakelizer_refine_batch())
+	if (!isturf(loc) || !bakelizer_batch_ready() || !draw_cable_power() || !bakelizer_refine_batch())
 		stop_refining()
 		return
 	powered = TRUE
-	if (volume < 5)
+	if (!bakelizer_batch_ready())
 		stop_refining()
 		return
 	queue_refine(epoch)
@@ -828,6 +832,7 @@
 		return
 	var/ejected = bakelizer_eject_pellets(usr) // resin_laminate.dm
 	ejected = bakelizer_eject_nylon(usr) || ejected
+	ejected = bakelizer_eject_rubber(usr) || ejected // synthetic_rubber.dm
 	ejected = bakelizer_eject_photopolymer(usr) || ejected // resin_printer.dm
 	if (ejected && !plastic)
 		return

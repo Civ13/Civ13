@@ -10,7 +10,8 @@
 // Latex cures with sulphur: use a container holding 10 latex on a sulphur rock
 // for a sheet of rubber. Rubber does what plastic sheeting does in older
 // trades: it insulates copper into cable, rubberises an airship gas cell and
-// makes rubber boots.
+// makes rubber boots. From 1943 the bakelizer also makes it from oil or
+// alcohol (synthetic_rubber.dm).
 //
 // The tapping wait is runtime only (world.time, never saved: world_time_stamps.dm). In harm intent a container
 // hits the tree as before. Nothing here sleeps.

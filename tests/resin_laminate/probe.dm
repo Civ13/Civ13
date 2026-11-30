@@ -67,6 +67,34 @@ var/laminate_wait_ok = TRUE
 	K.setting = "photopolymer"
 	K.bakelizer_make()
 	laminate_check(K.photopolymer == 2 && K.bakelizer_eject_photopolymer(null) && K.photopolymer == 0 && bakelizer_setting_age("photopolymer") == 9, "the Digital Age photopolymer setting fills two bottles per step")
+	// Synthetic rubber (synthetic_rubber.dm): from petroleum or alcohol.
+	laminate_check(bakelizer_setting_age("synthetic_rubber") == 6 && bakelizer_solid_setting("synthetic_rubber"), "synthetic rubber is a WW2 setting with a solid product")
+	var/obj/item/weapon/reagent_containers/glass/bucket/spirit = new(H)
+	spirit.reagents.add_reagent("ethanol", 25)
+	K.setting = "plastic"
+	K.attackby(spirit, H)
+	laminate_check(spirit.reagents.get_reagent_amount("ethanol") == 25 && K.alcohol == 0, "set to anything else, the bakelizer won't take alcohol")
+	K.setting = "synthetic_rubber"
+	K.volume = 0
+	K.attackby(spirit, H)
+	laminate_check(spirit.reagents.total_volume == 0 && K.alcohol == 25 && K.bakelizer_batch_ready(), "set to synthetic rubber, alcohol pours in and is a batch's feed")
+	var/old_age = map ? map.ordinal_age : null
+	if (map)
+		map.ordinal_age = 6
+	K.bakelizer_refine_batch()
+	K.bakelizer_refine_batch()
+	laminate_check(K.synthetic_rubber == 2 && K.alcohol == 5 && K.volume == 0 && !K.bakelizer_batch_ready(), "ten units of alcohol make a sheet of rubber, and five are not enough")
+	K.volume = 5
+	K.bakelizer_refine_batch()
+	laminate_check(K.synthetic_rubber == 3 && K.volume == 0 && K.alcohol == 5, "five units of petroleum make one too")
+	if (map)
+		map.ordinal_age = old_age
+	laminate_check(K.bakelizer_eject_rubber(null) && K.synthetic_rubber == 0, "the Remove verb hands out the rubber")
+	var/rubber = 0
+	for (var/obj/item/stack/material/rubber/RS in get_turf(K))
+		rubber += RS.amount
+	laminate_check(rubber == 3, "three sheets of rubber, the same rubber the era bills take, lie by the bakelizer")
+	K.setting = "plastic"
 	var/material/NY = get_material_by_name("nylon")
 	laminate_check(NY && NY.stack_type == /obj/item/stack/material/nylon, "nylon is a material")
 	// Hot press.
