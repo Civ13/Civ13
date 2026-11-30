@@ -149,6 +149,29 @@ owner; plots count when their centre is in the settlement.
 
 State: `faction_recruitment["province_ranks"]`: char -> list(rank, short since).
 
+## Starting near a town
+
+Code: `code/modules/provinces/province_town_start.dm`.
+
+On a land with random starts, the lobby's "Where should your new character
+start?" list offers every held settlement of Village rank or higher that has
+a standing seat on the starting level, best rank first: "Near the Town of
+Rivermen in the Lowlands". The character starts 44 to 60 tiles from the seat,
+outside the settlement, on a tile that passes the usual safe-start checks,
+and is told which way the hall is; awake people within 40 tiles of the seat
+hear that a newcomer is on the way. Nobody is put into a faction. The town is
+checked again when the character is made: one that lost its rank or hall
+gives the ordinary start. In the start order it comes after a chosen signal
+fire and before a home bed. Nothing is saved.
+
+The world heartbeat (`serverdata.txt`, `get_packaged_server_status_data` in
+`code/world.dm`) ends with `towns=<titles>;`: up to 8 settlements of Village
+rank or higher, best first, each url-encoded (spaces as `+`) and joined by
+`&`. CivilizationBot lists them in its status embed. A land with no provinces
+writes `towns=;`.
+
+Tests: `tests/town_start` (offline suite `town_start`, native probe).
+
 ## Upkeep and ruins
 
 Code: `code/modules/provinces/province_upkeep.dm`.

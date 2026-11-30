@@ -224,7 +224,8 @@
 	if (swim_under)
 		return FALSE // spent: under until out of deep water
 	var/before = swim_tiredness
-	swim_tiredness = min(SWIM_LIMIT, swim_tiredness + swim_effort_for(T))
+	// A rip current drags a swimmer out and tires them faster (rip_currents.dm).
+	swim_tiredness = min(SWIM_LIMIT, swim_tiredness + swim_effort_for(T) + swim_rip_step(T))
 	if (before < 50 && swim_tiredness >= 50)
 		to_chat(src, SPAN_WARNING("Your arms and legs are tiring. You cannot swim much longer."))
 	else if (before < 80 && swim_tiredness >= 80)

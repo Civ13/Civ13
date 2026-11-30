@@ -18,7 +18,11 @@
 // is vacant, or the leader has been away for OFFICE_LEADER_AWAY_DAYS (Val,
 // 2026-11-17: an absent leader must not lock the faction out of its mint,
 // offices and elections), any member may call a leader election. For ELECTION_TIME members
-// may stand as candidates and vote, one vote per account. The most votes wins
+// may stand as candidates and vote, one vote per house (faction_houses.dm):
+// however many characters a player has in the faction, they stand once and
+// vote once. Offices are held by a house, so any of its characters in the
+// faction acts for the office; the holder's name shown is the character
+// appointed or elected. The most votes wins
 // (a tie goes to whoever stood first); an elected leader takes the leadership
 // through change_faction_leader(), an elected officer is appointed for the
 // faction's term. Elections close on a timer and, after a restart, the next
@@ -27,9 +31,11 @@
 // State in map.faction_recruitment["offices"] (durable, renamed with the
 // faction):
 //   faction -> list("offices" = list(name = list(power, ...)),
-//                   "holders" = list(name = list(account, character name, until or 0)),
-//                   "term" = days (0 = none), "leader" = list(account, since),
-//                   "election" = null or list(office, closes, list(account = name), list(voter = account)))
+//                   "holders" = list(name = list(house, character name, until or 0)),
+//                   "term" = days (0 = none), "leader" = list(house, since),
+//                   "election" = null or list(office, closes, list(house = name), list(voter house = house)))
+// Older saves keyed these by character slot; office_normalize moves them to
+// houses.
 // Nothing sleeps except the prompts, which recheck after.
 
 #define OFFICE_NAME_MAX 32
@@ -94,12 +100,35 @@ var/global/list/faction_power_labels = list(
 			var/list/row = holders[name]
 			if (!(name in offices) || !islist(row) || row.len != 3 || !istext(row[1]) || !istext(row[2]) || !isnum(row[3]))
 				holders -= name
+			else
+				row[1] = faction_house_of_key(row[1]) || row[1]
 		var/list/leader = R["leader"]
 		if (!isnull(leader) && (!islist(leader) || leader.len != 2 || !istext(leader[1]) || !isnum(leader[2])))
 			R -= "leader"
+		else if (islist(leader))
+			leader[1] = faction_house_of_key(leader[1]) || leader[1]
 		var/list/E = R["election"]
 		if (!isnull(E) && !office_election_valid(E, offices))
 			R -= "election"
+		else if (islist(E))
+			office_election_houses(E)
+
+// Older elections were keyed by character slot: one house now stands once
+// and votes once, keeping whichever of its entries came first.
+/proc/office_election_houses(list/E)
+	var/list/candidates = list()
+	for (var/key in E[3])
+		var/house = faction_house_of_key(key)
+		if (istext(house) && !(house in candidates))
+			candidates[house] = E[3][key]
+	var/list/votes = list()
+	for (var/key in E[4])
+		var/house = faction_house_of_key(key)
+		var/choice = faction_house_of_key(E[4][key])
+		if (istext(house) && !(house in votes) && (choice in candidates))
+			votes[house] = choice
+	E[3] = candidates
+	E[4] = votes
 
 /proc/office_election_valid(list/E, list/offices)
 	if (!islist(E) || E.len != 4 || !istext(E[1]) || !isnum(E[2]) || !islist(E[3]) || !islist(E[4]))
@@ -159,13 +188,13 @@ var/global/list/faction_power_labels = list(
 	var/list/R = office_record(faction)
 	var/list/offices = R["offices"]
 	if (H.civilization == faction)
-		var/account = faction_roster_account(H)
-		if (account)
+		var/house = faction_house_key(H)
+		if (house)
 			for (var/office in offices)
 				if (!(power in offices[office]))
 					continue
 				var/list/row = office_holder_row(faction, office)
-				if (row && row[1] == account)
+				if (row && faction_house_same(row[1], house))
 					return TRUE
 	for (var/obj/item/weapon/stamp/faction_seal/S in list(H.get_active_hand(), H.get_inactive_hand()))
 		if (S.seal_faction != faction || !office_has_power(faction, S.seal_office, power))
@@ -180,15 +209,17 @@ var/global/list/faction_power_labels = list(
 	var/list/held = list()
 	if (!istype(H) || !H.civilization || H.civilization == "none")
 		return held
-	var/account = faction_roster_account(H)
+	var/house = faction_house_key(H)
 	var/list/R = office_record(H.civilization)
 	for (var/office in R["offices"])
 		var/list/row = office_holder_row(H.civilization, office)
-		if (row && row[1] == account)
+		if (row && faction_house_same(row[1], house))
 			held += office
 	return held
 
+// account may be a house or a character-slot key; the office goes to the house.
 /obj/map_metadata/proc/office_appoint(faction, office, account, name, days)
+	account = faction_house_of_key(account)
 	office = office_find(faction, office)
 	if (!office || !istext(account) || !length(account))
 		return FALSE
@@ -212,9 +243,9 @@ var/global/list/faction_power_labels = list(
 /obj/map_metadata/proc/office_leader_since(faction)
 	var/list/R = office_record(faction)
 	var/mob/living/human/L = office_leader_mob(faction)
-	var/account = L ? faction_roster_account(L) : ""
+	var/account = (L ? faction_house_key(L) : "") || ""
 	var/list/row = R["leader"]
-	if (!islist(row) || row[1] != account)
+	if (!islist(row) || (faction_house_of_key(row[1]) || "") != account)
 		row = list(account || "", recruitment_now())
 		R["leader"] = row
 	return row[2]
@@ -230,7 +261,7 @@ var/global/list/faction_power_labels = list(
 	return R["term"] > 0 && recruitment_now() - office_leader_since(faction) > R["term"] * OFFICE_DAY
 
 // TRUE when the leader is not playing and has not played for
-// OFFICE_LEADER_AWAY_DAYS. Last played is the account's roster row
+// OFFICE_LEADER_AWAY_DAYS. Last played is the leader's house's roster row
 // (faction_roster.dm, touched on every login); without one, it is when the
 // leadership began. A leader who is connected is never away.
 /obj/map_metadata/proc/office_leader_away(faction)
@@ -238,7 +269,7 @@ var/global/list/faction_power_labels = list(
 	if (!L || L.client)
 		return FALSE
 	var/seen = 0
-	var/account = faction_roster_account(L)
+	var/account = faction_house_key(L)
 	var/list/rosters = faction_rosters()
 	var/list/roster = rosters[faction]
 	if (account && islist(roster))
@@ -281,7 +312,9 @@ var/global/list/faction_power_labels = list(
 	if (office_election_valid(E, R["offices"]) && E[2] == closes)
 		office_election_close(faction)
 
+// account and voter are houses (character-slot keys are taken to their house).
 /obj/map_metadata/proc/office_stand(faction, account, name)
+	account = faction_house_of_key(account)
 	var/list/E = office_election(faction)
 	if (!E || !istext(account) || (account in E[3]))
 		return FALSE
@@ -289,6 +322,7 @@ var/global/list/faction_power_labels = list(
 	return TRUE
 
 /obj/map_metadata/proc/office_vote(faction, voter, candidate)
+	voter = faction_house_of_key(voter)
 	var/list/E = office_election(faction)
 	if (!E || !istext(voter) || (voter in E[4]) || !(candidate in E[3]))
 		return FALSE
@@ -306,11 +340,18 @@ var/global/list/faction_power_labels = list(
 			count[choice]++
 	return count
 
-/proc/office_find_member(faction, account)
+// A living member of faction from account's house: the character named name
+// when it is in play, else any of the house's characters in the faction.
+/proc/office_find_member(faction, account, name)
+	var/mob/living/human/found = null
 	for (var/mob/living/human/M in human_mob_list)
-		if (!QDELETED(M) && M.stat != DEAD && M.civilization == faction && faction_roster_account(M) == account)
+		if (QDELETED(M) || M.stat == DEAD || M.civilization != faction || !faction_house_same(faction_roster_account(M), account))
+			continue
+		if (istext(name) && M.real_name == name)
 			return M
-	return null
+		if (!found)
+			found = M
+	return found
 
 /obj/map_metadata/proc/office_election_close(faction)
 	var/list/R = office_record(faction)
@@ -331,7 +372,7 @@ var/global/list/faction_power_labels = list(
 		return null
 	var/winner_name = E[3][winner]
 	if (E[1] == ELECTION_LEADER)
-		var/mob/living/human/W = office_find_member(faction, winner)
+		var/mob/living/human/W = office_find_member(faction, winner, winner_name)
 		if (!W)
 			office_announce(faction, "[winner_name] won the election for [what] of [faction], but is no longer a living member. Nothing changes.")
 			return null
@@ -344,6 +385,7 @@ var/global/list/faction_power_labels = list(
 			office_announce(faction, "[winner_name] won the election for [what] of [faction], but the leadership could not change hands.")
 			return null
 		R["leader"] = list(winner, recruitment_now())
+		winner_name = W.real_name
 	else
 		office_appoint(faction, E[1], winner, winner_name, R["term"])
 	office_announce(faction, "[winner_name] won the election for [what] of [faction] with [best] vote[best == 1 ? "" : "s"].")
@@ -386,7 +428,7 @@ var/global/list/faction_power_labels = list(
 		to_chat(src, SPAN_NOTICE("You belong to no faction."))
 		return
 	var/leader = map.is_faction_leader(src, faction)
-	var/account = faction_roster_account(src)
+	var/account = faction_house_key(src) // one candidacy and one vote per house
 	var/list/E = map.office_election(faction)
 	var/list/choices = list("List the offices")
 	if (E && account)
@@ -418,7 +460,7 @@ var/global/list/faction_power_labels = list(
 			var/list/options = list()
 			for (var/candidate in E[3])
 				options[E[3][candidate]] = candidate
-			var/pick = WWinput(src, "Vote for whom? You have one vote.", "Vote", "Cancel", options + "Cancel")
+			var/pick = WWinput(src, "Vote for whom? Your house has one vote.", "Vote", "Cancel", options + "Cancel")
 			if (!pick || pick == "Cancel" || !(pick in options) || civilization != faction)
 				return
 			if (map.office_vote(faction, account, options[pick]))
@@ -478,7 +520,7 @@ var/global/list/faction_power_labels = list(
 			var/mob/living/human/M = members[pick]
 			if (!isnum(days) || QDELETED(M) || M.civilization != faction || !map.is_faction_leader(src, faction))
 				return
-			if (map.office_appoint(faction, office, faction_roster_account(M), M.real_name, days))
+			if (map.office_appoint(faction, office, faction_house_key(M), M.real_name, days))
 				map.office_announce(faction, "[M.real_name] is appointed [office].")
 		if ("Dismiss from an office")
 			var/office = office_pick(faction, "Dismiss the holder of which office?")

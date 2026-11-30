@@ -1477,6 +1477,8 @@ SUITES = {
             'code/game/objects/structures/wild.dm',)},
     'log_runtimes': {'files': ('tests/log_runtimes/test_log_runtimes.py',),
         'paths': ('tests/log_runtimes/', 'code/modules/statpanel/statpanel.dm', 'code/controllers/subsystem/timer.dm'), 'shared_paths': ()},
+    'town_start': {'files': ('tests/town_start/test_town_start.py',),
+        'paths': ('tests/town_start/', 'code/modules/provinces/province_town_start.dm'), 'shared_paths': ()},
     'immigration_fires': {'files': ('tests/immigration_fires/test_immigration_fires.py',),
         'paths': ('tests/immigration_fires/', 'code/modules/1713/immigration_fires.dm'), 'shared_paths': ()},
     'craft_products': {'files': ('tests/craft_products/test_craft_products.py',),
@@ -1829,7 +1831,8 @@ SUITES = {
         'paths': ('tests/faction_offices/',), 'shared_paths': (
             'code/game/mob/groups/faction_offices.dm', 'code/game/mob/groups/factions.dm',
             'code/game/mob/groups/faction_roster.dm', 'code/modules/paperwork/faction_seals.dm',
-            'code/modules/1713/coin_mint.dm')},
+            'code/modules/1713/coin_mint.dm', 'code/game/mob/groups/faction_houses.dm',
+            'code/game/mob/living/carbon/human/name_change.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

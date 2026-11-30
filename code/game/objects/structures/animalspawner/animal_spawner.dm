@@ -59,3 +59,33 @@
 	for(var/i = 1, i <= 10, i++)
 		new /obj/item/stack/material/stone(loc)
 	qdel(src)
+
+/obj/structure/animalspawner/proc/set_cavetype()
+	return
+
+/obj/structure/animalspawner/proc/reproduction()
+	if(total_population >= 0 && total_population < 10)
+		if((females && males) && !procreate_cooldown)
+			cubs++
+			procreate_cooldown = TRUE
+			spawn(procreate_holder)
+				procreate_cooldown = FALSE
+
+/obj/structure/animalspawner/proc/update_cave_population()
+	if(males && females)
+		reproduction()
+	if(cubs && !cub_growing)
+		cub_growing = TRUE
+		spawn(4500)
+			cubs--
+			cub_growing = FALSE
+			if(prob(50))
+				females++
+			else
+				males++
+	if(!total_population && !empty)
+		empty = TRUE
+		icon_state = "cave_den-blocked" + pick("", "2")
+	if(empty && total_population)
+		empty = FALSE
+		set_cavetype()

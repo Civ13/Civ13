@@ -161,18 +161,20 @@
 		rows.Cut(1, 2)
 	// Wages follow the account and preserve their accrued balance.
 	treasury_refresh_wage_name(account, old_name, new_name)
-	// Offices and candidates.
+	// Offices and candidates are held by the house; only the entries showing
+	// this character's old name take the new one.
+	var/house = faction_house_of_key(account)
 	for (var/f in office_state())
 		if (!istext(f))
 			continue
 		var/list/R = office_record(f)
 		for (var/office in R["holders"])
 			var/list/row = R["holders"][office]
-			if (islist(row) && row.len == 3 && row[1] == account)
+			if (islist(row) && row.len == 3 && faction_house_same(row[1], house) && row[2] == old_name)
 				row[2] = new_name
 		var/list/E = R["election"]
-		if (islist(E) && E.len >= 3 && islist(E[3]) && (account in E[3]))
-			E[3][account] = new_name
+		if (islist(E) && E.len >= 3 && islist(E[3]) && (house in E[3]) && E[3][house] == old_name)
+			E[3][house] = new_name
 	// Papers stay in force under the new name, on the register and on paper.
 	for (var/f in papers_state())
 		if (!istext(f))

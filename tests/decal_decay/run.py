@@ -55,7 +55,10 @@ def main():
         source = "\n".join(line for line in source.splitlines() if not line.strip().startswith('#include "maps\\'))
         if a.baseline:
             source = source.replace('code\\game\\objects\\effects\\decals\\cleanable.dm', 'tests\\decal_decay\\legacy_cleanable.dm')
-        generated[0].write_text(source + ('\n#define DECAL_BASELINE\n' if a.baseline else '') + '\n#include "tests/decal_decay/probe.dm"\n')
+            source += '\n#define DECAL_BASELINE\n'
+        else:
+            source += '\n#include "tests/decal_decay/blood_footprints.dm"\n'
+        generated[0].write_text(source + '\n#include "tests/decal_decay/probe.dm"\n')
         head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
         build = subprocess.run([str(compiler), '-max_errors', '0', str(generated[0])], cwd=root, capture_output=True, text=True, timeout=120, creationflags=flags)
         text = build.stdout + build.stderr

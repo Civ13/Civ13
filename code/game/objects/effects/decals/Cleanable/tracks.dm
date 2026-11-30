@@ -39,23 +39,10 @@
 /obj/effect/decal/cleanable/blood/tracks
 	amount = FALSE
 	random_icon_states = null
-	var/dirs=0
 	icon = 'icons/effects/fluidtracks.dmi'
 	icon_state = ""
 	var/coming_state="blood1"
 	var/going_state="blood2"
-
-	// dir = id in stack
-	var/list/setdirs=list(
-		"1"=0,
-		"2"=0,
-		"4"=0,
-		"8"=0,
-		"16"=0,
-		"32"=0,
-		"64"=0,
-		"128"=0
-	)
 
 	// List of laid tracks and their colors.
 	var/list/datum/fluidtrack/stack=list()
@@ -69,67 +56,39 @@
 	* @param bloodcolor Color of the blood when wet.
 	*/
 	proc/AddTracks(var/list/DNA, var/comingdir, var/goingdir, var/bloodcolor="#A10808")
-		var/updated=0
-		// Shift our goingdir 4 spaces to the left so it's in the GOING bitblock.
-		var/realgoing=goingdir<<4
+		var/updated = FALSE
+		var/wet_until = world.time + TRACKS_CRUSTIFY_TIME
+		for (var/i = 0; i < 4; i++)
+			var/coming_bit = 1 << i
+			var/going_bit = coming_bit << 4
+			if ((comingdir & coming_bit) && set_track(coming_bit, bloodcolor, wet_until))
+				updated = TRUE
+			if ((goingdir & coming_bit) && set_track(going_bit, bloodcolor, wet_until))
+				updated = TRUE
 
-		// Current bit
-		var/b=0
-
-		// When tracks will start to dry out
-		var/t=world.time + TRACKS_CRUSTIFY_TIME
-
-		var/datum/fluidtrack/track
-
-		// Process 4 bits
-		for (var/bi=0;bi<4;bi++)
-			b=1<<bi
-			// COMING BIT
-			// If setting
-			if (comingdir&b)
-				// If not wet or not set
-				if (dirs&b)
-					var/sid=setdirs["[b]"]
-					track=stack[sid]
-					if (track.wet==t && track.basecolor==bloodcolor)
-						continue
-					// Remove existing stack entry
-					stack.Remove(track)
-				track=new /datum/fluidtrack(b,bloodcolor,t)
-				stack.Add(track)
-				setdirs["[b]"]=stack.Find(track)
-				updated=1
-
-			// GOING BIT (shift up 4)
-			b=b<<4
-			if (realgoing&b)
-				// If not wet or not set
-				if (dirs&b)
-					var/sid=setdirs["[b]"]
-					track=stack[sid]
-					if (track.wet==t && track.basecolor==bloodcolor)
-						continue
-					// Remove existing stack entry
-					stack.Remove(track)
-				track=new /datum/fluidtrack(b,bloodcolor,t)
-				stack.Add(track)
-				setdirs["[b]"]=stack.Find(track)
-				updated=1
-
-		dirs |= comingdir|realgoing
 		if (islist(blood_DNA))
 			blood_DNA |= DNA.Copy()
 		if (updated)
 			update_icon()
+
+	proc/set_track(direction, bloodcolor, wet_until)
+		for (var/datum/fluidtrack/track in stack)
+			if (track.direction != direction)
+				continue
+			if (track.wet == wet_until && track.basecolor == bloodcolor)
+				return FALSE
+			stack.Remove(track)
+			break
+		// Draw the refreshed segment above older ones.
+		stack.Add(new /datum/fluidtrack(direction, bloodcolor, wet_until))
+		return TRUE
 
 	update_icon()
 		overlays.Cut()
 		color = "#FFFFFF"
 		var/truedir=0
 
-		// Update ONLY the overlays that have changed.
 		for (var/datum/fluidtrack/track in stack)
-			var/stack_idx=setdirs["[track.direction]"]
 			var/state=coming_state
 			truedir=track.direction
 			if (truedir&240) // Check if we're in the GOING block
@@ -143,7 +102,6 @@
 
 			track.fresh=0
 			track.overlay=I
-			stack[stack_idx]=track
 			overlays += I
 
 /obj/effect/decal/cleanable/blood/tracks/footprints
