@@ -65,6 +65,8 @@ REVIEWED = {
     'bandaged_at': 'declared var/tmp on wounds (wound.dm), so never saved',
     'heteromorph_breath_ready': 'declared var/tmp on heteromorph forms (heteromorph_breath.dm); saves return every form to human first',
     'ils_slip_at': 'declared var/tmp on aircraft (aircraft_ils.dm), so never saved',
+    'slide_ready_at': 'declared var/tmp on the helicopter (helicopter_controls.dm), so never saved',
+    'spool_started_at': 'declared var/tmp on the helicopter (helicopter.dm), so never saved',
     'powered_until': 'declared var/tmp on ILS stations (aircraft_ils.dm), so never saved',
     'paired_checked_at': 'declared var/tmp on ILS localizers (aircraft_ils.dm), so never saved',
     'cab_read_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',

@@ -296,11 +296,14 @@ var/global/datum/region_carry_probe/region_carry_probe = new
 		require(istext(sea_crossing_cargo_entry(nanny)), "a played animal would ride as cargo")
 		nanny.ckey = null
 		require(!sea_crossing_cargo_valid(list("g", "item:[json_encode(list("t" = "/obj/structure/hull_tiller"))]")), "helm accepted as cargo")
-		require(!sea_crossing_cargo_valid(list("g", "item:[json_encode(list("t" = "/obj/structure/vehicle"))]")), "vehicle accepted as cargo")
+		// Carts and small boats go whole (region_travel_generic_cargo_type_ok);
+		// frame vehicle parts never do.
+		require(sea_crossing_cargo_valid(list("g", "item:[json_encode(list("t" = "/obj/structure/vehicle/raft"))]")), "raft refused as cargo")
+		require(!sea_crossing_cargo_valid(list("g", "item:[json_encode(list("t" = "/obj/structure/vehicleparts/frame"))]")), "vehicle frame accepted as cargo")
 		require(!region_travel_generic_record(cask_entry[2]), "barrel accepted as a worn item")
 		require(!sea_crossing_cargo_valid(list("g", "item:[json_encode(list("t" = "/obj/item/weapon/paddle", "c" = list(list("t" = "/obj/structure/props/barrel"))))]")), "structure accepted inside an item")
 		// Admin and map structures never come from a record, nor a barrel past any real size.
-		for (var/forged_cargo in list("/obj/structure/engine", "/obj/structure/animalspawner", "/obj/structure/money_printer", "/obj/structure/docking_port"))
+		for (var/forged_cargo in list("/obj/structure/npc_vendor", "/obj/structure/animalspawner", "/obj/structure/money_printer", "/obj/structure/docking_port"))
 			require(!sea_crossing_cargo_valid(list("g", "item:[json_encode(list("t" = forged_cargo))]")), "[forged_cargo] accepted as cargo")
 		require(!sea_crossing_cargo_valid(list("g", "item:[json_encode(list("t" = "/obj/structure/reagent_dispensers/largebarrel", "r" = list(list("water", 9000), list("water", 9000))))]")), "a barrel of 18000 units accepted")
 		// A failed crossing puts back the animals and dead that waited, so a

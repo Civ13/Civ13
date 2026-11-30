@@ -19,3 +19,4 @@ It checks the following:
 - **Photopolymer:** the Digital Age photopolymer setting fills two bottles per step, handed out by the Remove verb.
 - **Hot press:** no resin and three sheets press nothing, an interrupted pressing uses nothing, phenolic resin presses four cloth into two sheets and four silk into three, plain pine resin gives half, and oilcloth is refused.
 - **Material:** resin laminate is a material.
+- **Synthetic rubber:** set to synthetic rubber (a WW2 setting with a solid product) the bakelizer refuses alcohol under any other setting, takes ethanol as a batch's feed (ten units a sheet; five are not enough), also makes a sheet from five units of petroleum, and the Remove verb hands out ordinary rubber sheets.
