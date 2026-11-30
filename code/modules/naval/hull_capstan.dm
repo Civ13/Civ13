@@ -126,7 +126,8 @@
 	var/turf/target = get_turf(M)
 	if (!origin || !target || origin.z != target.z || !istype(M) || M.stat || M.ear_deaf > 0 || !ledger.deck_holds(target))
 		return 0
-	return local_performance_volume(get_dist(origin, target), SHANTY_HEARING_RANGE)
+	// get_dist returns -1 for the same turf, not zero.
+	return local_performance_volume(origin == target ? 0 : get_dist(origin, target), SHANTY_HEARING_RANGE)
 
 // Check only the recipients of the current beat between cues. The full
 // earshot query runs again for the next beat. A stale client or deck departure
