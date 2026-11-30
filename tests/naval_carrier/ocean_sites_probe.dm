@@ -190,6 +190,38 @@ var/naval_runtime_error = FALSE
 	var/obj/structure/wild/rock/R = locate() in locate(mark.x, mark.y, 1)
 	naval_check(mark.raised() && R && R.name == "Gull Rock", "the sea mark stands, named Gull Rock")
 
+	// ---- treasure (treasure.dm): a map of the sea mark, dug on its rock
+	ocean_sites = list(mark)
+	map.sea_treasure_issued = 0
+	var/obj/item/sea_treasure_map/M = sea_treasure_issue(locate(300, 20, 1))
+	naval_check(M && M.site_id == mark.id && M.site_name == "Gull Rock" && abs(M.mark_dx) <= 1 && abs(M.mark_dy) <= 1, "a treasure map marks a spot on Gull Rock")
+	naval_check(findtext(M.read_text(), "An X on Gull Rock") && findtext(M.read_text(), "landing rock"), "it tells where the rock lies and the X on it ([M.read_text()])")
+	var/mob/living/human/naval_probe/digger = new(locate(300, 20, 1))
+	naval_check(findtext(sea_treasure_dig_refusal(M, digger), "not the place"), "far from the X nobody can dig it up")
+	digger.forceMove(M.spot())
+	naval_check(isnull(sea_treasure_dig_refusal(M, digger)), "at the X on dry ground it can be dug ([sea_treasure_dig_refusal(M, digger)])")
+	var/obj/structure/closet/crate/chest/cache = sea_treasure_cache(get_turf(digger), 3)
+	var/obj/item/stack/material/silver/coin = locate() in cache
+	naval_check(coin && coin.amount >= 3 && (locate(/obj/item/stack/material/gold) in cache) && !(locate(/obj/item/stack/money) in cache), "a 1713 cache holds silver and gold, never coin of any realm")
+	M.dug = TRUE
+	naval_check(findtext(sea_treasure_dig_refusal(M, digger), "dug out"), "a map is dug once")
+	var/list/early = sea_treasure_loot(0)
+	var/list/late = sea_treasure_loot(9)
+	naval_check(early[1][1] == /obj/item/stack/material/copper && late[1][1] == /obj/item/stack/material/gold, "older ages give copper, later ones gold")
+	map.sea_treasure_issued = 0
+	var/given = 0
+	for (var/i = 1 to 6)
+		if (sea_treasure_issue(locate(300, 20, 1)))
+			given++
+	naval_check(given == 4, "an ocean gives out four maps a day ([given])")
+	var/turf/home = locate(300, 21, 1)
+	var/obj/item/sea_treasure_map/far = new(home)
+	far.ocean = "elsewhere"
+	naval_check(findtext(far.read_text(), "other waters"), "a map of another ocean shows nothing here")
+	qdel(digger)
+	qdel(cache)
+	ocean_sites = list(isle, reef, wreck, mark)
+
 	// ---- upkeep: a ship nobody has been aboard for a week founders
 	var/start = 100000
 	ocean_ships_upkeep(start)
@@ -199,7 +231,9 @@ var/naval_runtime_error = FALSE
 	ocean_ships_upkeep(start)
 	naval_check(kept.unmanned_since == 0, "a ship with someone aboard is looked after")
 	naval_check(ocean_ships_upkeep(start + 7 * 24 * 36000 - 10) == 0 && tiller.craft, "six days and more later the Wren is still afloat")
-	naval_check(ocean_ships_upkeep(start + 7 * 24 * 36000 + 10) == 1 && !tiller.craft && kept.craft, "after a week with nobody aboard she founders; the crewed Lark sails on")
+	var/sunk = ocean_ships_upkeep(start + 7 * 24 * 36000 + 10)
+	// A foundered hull is not destroyed: she keeps her craft and settles (hull_depth.dm).
+	naval_check(sunk == 1 && (!tiller.craft || tiller.craft.ledger.depth_disabled) && kept.craft && !kept.craft.ledger.depth_disabled, "after a week with nobody aboard she founders; the crewed Lark sails on ([sunk] [tiller.craft ? tiller.craft.ledger.depth_disabled : "gone"] [kept.craft ? kept.craft.ledger.depth_disabled : "gone"])")
 	qdel(sailor)
 
 	// ---- round the world in an ocean whose west and east edges join

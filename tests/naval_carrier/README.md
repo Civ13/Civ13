@@ -400,6 +400,7 @@ the same sites rolled on every start, clear of the edges; an islet raised
 when a ship comes near and gone after she leaves, rising the same again; a
 bunk kept as home, a mooring post and a world save each keeping it; a reef of
 shallows richer in fish than open sea; a wreck with salvage; a named sea mark;
+a treasure map of the sea mark dug up for an era's cache, four maps a day;
 a ship nobody has been aboard for a week foundering while a crewed one does not;
 and a ship off the Arctic's west edge coming out at its east edge.
 
