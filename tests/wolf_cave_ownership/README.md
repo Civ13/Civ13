@@ -6,8 +6,9 @@ reviewed Windows invocations stopped during the first fixed-case compile at the
 unchanged one-member Job guard; no daemon or cave runtime case ran. The third
 captured an owned conhost identity and a compiler error for the fixture's missing
 inherited `anchored` declaration. That declaration is now supplied on the fixture
-movable base; this revised fixture has not been compiled. Prior frozen packets and
-failed receipts remain unchanged. This update authorizes no native retry.
+movable base. The reviewed Windows executor has not rerun the revised cases.
+Prior frozen packets and failed receipts remain unchanged. This update authorizes
+no native retry.
 
 Related to #3267; pinned audited base:
 `9db2b2f42a5fbbb0bdd49d50a2672da6111a7709`.
@@ -58,13 +59,15 @@ timer start is removed. Bear caves and all unrelated processors are out of scope
 Run with a verified Python executable (use its full path on Windows):
 
 ```text
-<python> -B -m unittest discover -s tests/wolf_cave_ownership -p test_*.py -v
+<python> -B -m unittest discover -s tests/wolf_cave_ownership -p test_sources.py -v
+<python> -B -m unittest discover -s tests/wolf_cave_ownership -p test_executor.py -v
 <python> -B tests/wolf_cave_ownership/prepare.py --output <fresh-temporary-directory>
 ```
 
 The source checks enforce ownership, recount ordering, five-second wait, retirement
-and custom-save exclusions, and compare six unchanged gameplay procedure hashes
-with the audited base. Generated-source negative controls independently restore a
+and custom-save exclusions. They check both species' population update order
+and compare the audited wolf-specific and shared population procedure hashes.
+Generated-source negative controls independently restore a
 world scan, remove the duplicate-start guard, remove the stop, omit the save hook,
 and omit the recount. The historical source is loaded directly from the pinned
 Git object. These checks do not compile or execute DM.
@@ -77,8 +80,10 @@ dirty candidate; preparation alone is not exact-commit runtime acceptance.
 
 ## Native controls prepared for parent review; runtime pending
 
-The generated fixture extracts the actual cave constructors, Tick, Destroy,
-persistence hook, Ticker, reproduction, climate and wolf emission procedures.
+The current fixture cases extract the cave constructors, Tick, Destroy,
+persistence hook, Ticker, climate and wolf emission procedures, along with the
+shared population procedures. The historical control retains its own population
+procedures.
 Adapters replace the parent environment, area lookup and wolf mobs, including
 Civ13's inherited `/atom/movable` declaration of `var/anchored = FALSE`;
 there is no normal game startup, map import, serializer, AI, client or external
@@ -105,11 +110,11 @@ round trip. Six negative cases share the fixed oracle. Expected first failures:
 | missing-recount | `population recount` after counters change |
 | baseline | duplicate initial/recurring callbacks (full single cave already duplicates) |
 
-The revised cases are **uncompiled and unexecuted**. The three earlier attempts
-establish neither a successful fixture build nor a cave runtime result.
-Source-control rejection is separate
-from native negative-control detection. Check native mutation collateral and
-record actual first failures before claiming targeted causal evidence.
+BYOND 516.1689 compiled all seven generated cases with zero errors and warnings
+during the shared population update. The cases still await runtime execution.
+Source-control rejection is separate from native negative-control detection.
+Check native mutation collateral and record actual first failures before claiming
+targeted causal evidence.
 
 Proposed admission bounds for the parent to review against resource availability:
 

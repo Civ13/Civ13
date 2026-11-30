@@ -21,7 +21,7 @@
 	// Constructors own their timer; saved flags must not stop or duplicate it.
 	return key == "ticking" || ..()
 
-/obj/structure/animalspawner/bearcave/proc/set_cavetype()
+/obj/structure/animalspawner/bearcave/set_cavetype()
 	var/area/A = get_area(src)
 	var/current_climate = A.climate
 	if(current_climate == "jungle")
@@ -40,14 +40,6 @@
 		src.t_climate = "black"
 	if (istype(get_area(src), /area/caribbean/void/caves/special))
 		src.t_climate = "brown"
-
-/obj/structure/animalspawner/bearcave/proc/reproduction()
-	if(total_population >= 0 && total_population < 10) //Greater than 0 or zero, and less than ten
-		if((females && males) && !procreate_cooldown) //Just one pregnancy at time, doesn't matter the amount of females
-			cubs++
-			procreate_cooldown = TRUE
-			spawn(procreate_holder)
-				procreate_cooldown = FALSE
 
 /obj/structure/animalspawner/bearcave/proc/Tick()
 	if(ticking || gcDestroyed || gc_destroyed)
@@ -68,23 +60,7 @@
 		wanderer_cooldown = TRUE
 		spawn(wanderer_holder)
 			wanderer_cooldown = FALSE
-	if(src.males && src.females)
-		src.reproduction() //Couples the couple
-	if(src.cubs && !cub_growing)
-		cub_growing = TRUE
-		spawn(4500)
-			cubs--
-			cub_growing = FALSE
-			if(prob(50))
-				females++
-			else
-				males++
-	if (!total_population && !empty) //Is it unpopulated? No hope left, ready to be destroyed
-		src.empty = TRUE // It will change it's icon just once
-		src.icon_state = "cave_den-blocked" + pick("", "2")
-	if(empty && total_population)
-		src.empty = FALSE
-		src.set_cavetype()
+	update_cave_population()
 
 /obj/structure/animalspawner/bearcave/proc/process_cub(var/is_cub = FALSE, var/mob/living/simple_animal/hostile/bear/C)
 	if(is_cub)
