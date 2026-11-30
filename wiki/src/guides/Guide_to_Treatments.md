@@ -68,6 +68,20 @@ works.
 | Setting the bone | halves the mending time left | Field Surgery (313 B.C.) |
 | Surgery | mends the bone at once | Field Surgery (313 B.C.) |
 
+#### Open fractures
+
+- **Signs:** A broken limb under a deep cut or puncture, the bone showing through the wound.
+- **First aid:** Cover the wound and splint the limb; clean the wound before anyone sets the bone.
+- **Limits:** Only a surgeon who knows Surgical Theory can set an open fracture, and only once the wound is clean; Field Surgery alone sets closed breaks. Once the wound closes, it mends as a closed break.
+
+| Treatment | What it does | Available |
+| --- | --- | --- |
+| Wooden splints | holds the bone; it mends at half pace until set | Herbalism (5000 B.C.) |
+| Washing with soap | cleans the wound over the break | from the start |
+| Rinsing with wine or spirits | cleans the wound over the break | Field Surgery (313 B.C.) |
+| Setting an open fracture | mends at the normal pace again and halves the time left | Surgical Theory (1713) |
+| Surgery | mends the bone at once | Field Surgery (313 B.C.) |
+
 #### Lost or ruined limbs
 
 - **Signs:** A gored limb or a stump.
