@@ -722,6 +722,13 @@ var/aircraft_runtime_error = FALSE
 				if (findtext(I.icon_state, "jet_burn_"))
 					burning++
 		aircraft_check(burning == 2, "both turbojets show their running state ([burning])")
+		var/glowing = 0
+		for (var/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/JN in jet.frames())
+			for (var/O in JN.overlays)
+				var/image/I = O
+				if (findtext(I.icon_state, "jet_exhaust_"))
+					glowing++
+		aircraft_check(glowing == 2, "both nozzles glow while the turbojets run ([glowing])")
 		var/ground_step = jet.aircraft_step_delay()
 		jet.flight_state = AIRCRAFT_LOW
 		airborne_aircraft |= jet
@@ -737,6 +744,15 @@ var/aircraft_runtime_error = FALSE
 		jet.flight_state = AIRCRAFT_GROUND
 		jet.engine.on = FALSE
 		jet.check_engine()
+		jet.engine.update_icon()
+		jet_other.update_icon()
+		var/still_glowing = 0
+		for (var/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/JN in jet.frames())
+			for (var/O in JN.overlays)
+				var/image/I = O
+				if (findtext(I.icon_state, "jet_exhaust_"))
+					still_glowing++
+		aircraft_check(!still_glowing, "the nozzles go dark when the turbojets stop ([still_glowing])")
 		for (var/atom/movable/part in jet.components.Copy())
 			if (part != jet)
 				qdel(part)

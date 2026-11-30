@@ -7,4 +7,4 @@ The aircraft hangar builds a jet fighter with Aviation & Rocketry (`code/modules
 - **Takeoff:** a 16-tile runway roll, or 32 tiles of open ground after Climb.
 - **Speed:** in the air it steps at 0.6 times a propeller plane's interval.
 - **Building:** only the hangar builds it. A hand-built 5-wide airframe is still shaped as a twin-engine plane.
-- **Unused art:** the sheet has `jet_exhaust_*` overlay states for the nozzle. They are not wired yet, because a nacelle frame only redraws when an engine stands on its own tile.
+- **Exhaust:** while a turbojet runs, the nozzle on the wing behind it glows (`jet_exhaust_*`). Each engine tile redraws the nacelle behind it when it starts or stops.

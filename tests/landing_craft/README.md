@@ -13,4 +13,5 @@ It checks that:
 - the ramp lowers, and people then walk off the bow;
 - lowering it twice does nothing;
 - it winches back up and walls the bow again;
-- a shot-through ramp jams.
+- a shot-through ramp jams;
+- only a boat with a bow ramp runs her bow row up onto sand, only going ahead, and once beached she goes no further.

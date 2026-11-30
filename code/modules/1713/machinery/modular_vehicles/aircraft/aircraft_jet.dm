@@ -31,10 +31,40 @@
 /obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet
 	name = "jet wing"
 	desc = "A light metal wing section with a turbojet's exhaust nozzle at its back."
+/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet
+	var/exhaust_state = null // the nozzle's glow while the turbojet ahead runs
 /obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/left
 	hull_state = "jet_nacelle_left"
+	exhaust_state = "jet_exhaust_left"
 /obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/right
 	hull_state = "jet_nacelle_right"
+	exhaust_state = "jet_exhaust_right"
+
+// The engine tile is the one ahead of the nozzle, along the plane's heading.
+/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/proc/turbojet_running()
+	var/turf/ahead = get_step(src, dir)
+	if (!ahead)
+		return FALSE
+	for (var/obj/structure/engine/E in ahead)
+		if (E.on)
+			return TRUE
+	return FALSE
+
+/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/update_icon()
+	..()
+	if (exhaust_state && turbojet_running())
+		overlays += image(icon=icon, icon_state=exhaust_state, layer=11.2, dir=dir)
+
+// A turbojet starting or stopping redraws its own tile (engines.dm), and the
+// nozzle behind it with it.
+/obj/structure/vehicleparts/frame/car/aircraft/twin_engine/jet/update_icon()
+	..()
+	var/turf/behind = get_step(src, turn(dir, 180))
+	if (!behind)
+		return
+	for (var/obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/N in behind)
+		if (N.axis == axis)
+			N.update_icon()
 
 // An early axial-flow turbojet. Thirstier than an aero engine.
 /obj/structure/engine/internal/diesel/premade/v6/turbojet

@@ -205,7 +205,8 @@
 				if ((!(I in transporting) || istype(I, /obj/item/ammo_casing)) && !istype(I, /obj/item/weapon/grenade))
 					qdel(I)
 
-			if (!is_open_water(T))
+			// A landing craft runs her bow up onto the beach (ships/landing_ramp.dm).
+			if (!is_open_water(T) && !beach_landing_ok(FR, T))
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
