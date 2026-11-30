@@ -35,15 +35,20 @@
 			if (I.density || I.anchored || I == src) continue
 			I.forceMove(src)
 		// adjust locker size to hold all items with 5 units of free store room
-		var/content_size = FALSE
-		for (I in contents)
-			content_size += ceil(I.w_class/2)
+		var/content_size = occupied_item_units()
 		if (content_size > 0 && content_size > storage_capacity-5)
 			storage_capacity = content_size + 5
 
 // max w_class/2 * items = enough to fit items amount of items no matter the size
 /obj/structure/closet/proc/update_capacity(items)
 	storage_capacity = max((2 * items) + 5,storage_capacity)
+
+/obj/structure/closet/proc/occupied_item_units(include_anchored = TRUE)
+	var/units = 0
+	for (var/obj/item/I in contents)
+		if (include_anchored || !I.anchored)
+			units += ceil(I.w_class / 2)
+	return units
 
 /obj/structure/closet/examine(mob/user)
 	lock_examine(src, user)
@@ -58,10 +63,7 @@
 			else
 				to_chat(user, "There is something inside.")
 		else
-			var/content_size = FALSE
-			for (var/obj/item/I in contents)
-				if (!I.anchored)
-					content_size += ceil(I.w_class/2)
+			var/content_size = occupied_item_units(include_anchored = FALSE)
 			if (!content_size)
 				to_chat(user, "It is empty.")
 			else if (storage_capacity > content_size*4)
@@ -296,10 +298,7 @@
 		usr.drop_item()
 		if (W)
 			if (istype(src, /obj/structure/closet/crate/dumpster))
-				var/content_size = FALSE
-				for (var/obj/item/I in contents)
-					content_size += ceil(I.w_class/2)
-				if (content_size < storage_capacity)
+				if (occupied_item_units() < storage_capacity)
 					W.forceMove(src)
 					to_chat(user, "You throw \the [W] into \the [src].")
 					update_icon()

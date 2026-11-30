@@ -1,5 +1,6 @@
 """Storage-session and legacy-import projections; no BYOND or live state."""
 import importlib.util
+from math import ceil
 from pathlib import Path
 import re
 import unittest
@@ -380,6 +381,48 @@ class ClosetOpening(unittest.TestCase):
                         ])
                         self.assertEqual((closet.opened, closet.icon_state, closet.density),
                                          (True, 'open', remains_dense))
+
+
+class ClosetItemCapacity(unittest.TestCase):
+    def test_weighted_closet_capacity_keeps_anchored_items_and_crates_keep_slot_counts(self):
+        closets = (ROOT/'code/game/objects/structures/crates_lockers/closets.dm').read_text(encoding='utf8')
+        storage = (ROOT/'code/modules/storage_window/closet_storage.dm').read_text(encoding='utf8')
+
+        class StoredItem(SimpleNamespace):
+            pass
+
+        class Grab(StoredItem):
+            pass
+
+        class Closet(SimpleNamespace):
+            occupied_item_units = A.project(
+                closets, '/obj/structure/closet/proc/occupied_item_units', 'src,include_anchored=True',
+                {'ceil': ceil, 'typed_iter': lambda entries, _: [i for i in entries if isinstance(i, StoredItem)]},
+                method=True,
+            )
+
+        class Crate(Closet):
+            pass
+
+        room = A.extract(storage, '/proc/closet_has_room')
+        room = room.replace('istype(I)', 'isinstance(I, StoredItem)')
+        room = room.replace('istype(I, /obj/item/weapon/grab)', 'isinstance(I, Grab)')
+        room = room.replace('istype(C, /obj/structure/closet/crate)', 'isinstance(C, Crate)')
+        has_room = A.project('/fixture()\n'+room+'\n', '/fixture', 'C,I,user,quiet=True', {
+            'ceil': ceil, 'StoredItem': StoredItem, 'Grab': Grab, 'Crate': Crate,
+            'typed_iter': lambda entries, _: [i for i in entries if isinstance(i, StoredItem)],
+        })
+        loose = StoredItem(w_class=3, anchored=False)
+        anchored = StoredItem(w_class=1, anchored=True)
+        contents = [loose, anchored, object()]
+        incoming = StoredItem(w_class=3, anchored=False)
+        self.assertEqual(Closet(contents=[]).occupied_item_units(), 0)
+        self.assertEqual(Closet(contents=contents).occupied_item_units(), 3)
+        self.assertEqual(Closet(contents=contents).occupied_item_units(include_anchored=False), 2)
+        self.assertTrue(has_room(Closet(contents=contents, storage_capacity=5), incoming, None))
+        self.assertFalse(has_room(Closet(contents=contents, storage_capacity=4), incoming, None))
+        self.assertTrue(has_room(Crate(contents=contents, storagecap=3), incoming, None))
+        self.assertFalse(has_room(Crate(contents=contents, storagecap=2), incoming, None))
 
 
 class ClassicCrateClose(unittest.TestCase):

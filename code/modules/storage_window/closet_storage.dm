@@ -102,10 +102,7 @@
 			count++
 		full = count >= CR.storagecap
 	else
-		var/units = 0
-		for (var/obj/item/other in C.contents)
-			units += ceil(other.w_class / 2)
-		full = units + ceil(I.w_class / 2) > C.storage_capacity
+		full = C.occupied_item_units() + ceil(I.w_class / 2) > C.storage_capacity
 	if (full && !quiet && user)
 		to_chat(user, SPAN_NOTICE("\The [C] is full."))
 	return !full
