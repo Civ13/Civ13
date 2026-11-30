@@ -99,7 +99,9 @@
 			for (var/d in cardinal)
 				var/turf/N = get_step(T, d)
 				if (!N || isnull(shell[N]))
-					intact = FALSE
+					// A docking collar to a base seals her edge (hull_docking.dm).
+					if (!pressure_docked_edge(T, N))
+						intact = FALSE
 					continue
 				if (walls[N])
 					if (!shell[N])

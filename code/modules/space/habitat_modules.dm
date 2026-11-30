@@ -204,7 +204,7 @@ var/global/list/habitat_cores = list()
 			continue
 		var/obj/structure/simple_door/habitat_hatch/H = locate() in T
 		if (H && !QDELETED(H))
-			if (!H.is_open() || neighbour_through(T) || habitat_hatch_on_capsule(T, src))
+			if (!H.is_open() || neighbour_through(T) || habitat_hatch_on_capsule(T, src) || habitat_hatch_docked_hull(T, src))
 				continue
 		.++
 
