@@ -114,12 +114,21 @@ var/global/region_admin_send_running = FALSE
 	return null
 
 // The regions a ship can be sent to: those an ordinary crossing could reach,
-// since only they make room for her off their coasts (naval/ship_crossing.dm).
+// since only they make room for her off their coasts (naval/ship_crossing.dm):
+// a land across the sea (or the mainland from one), and every coastal land and
+// ocean of the earth group (continent_layout and world_oceans, world_links.dm),
+// which ships reach over the map edges.
 /proc/region_admin_send_ship_destinations()
 	. = list()
 	var/list/lands = sea_crossing_destinations()
 	for(var/name in lands)
 		. += lands[name]
+	if(!shard_group || !shard_group.enabled || shard_group.kind == "EXPEDITION")
+		return
+	for(var/id in shard_group.peers)
+		var/list/layout = continent_layout[id]
+		if(!(id in .) && ((islist(layout) && length(layout[3])) || islist(world_oceans[id])))
+			. += id
 
 // list("landing" = mode, "by" = who, and "at" = list(x, y, z) for coordinates),
 // or a text reason. at_text: "x,y,z".
@@ -250,7 +259,7 @@ var/global/region_admin_send_running = FALSE
 	. = list()
 	var/destination = region_admin_send_destination_refusal(id)
 	if(!destination && ship && !(id in region_admin_send_ship_destinations()))
-		destination = "A ship sails only to a land across the sea, or from there home to the mainland."
+		destination = "A ship sails only to a coastal land or an ocean, or to a land across the sea and from there home to the mainland."
 	var/list/tillers = list()
 	for(var/i = 1 to length(bodies))
 		var/mob/living/human/H = bodies[i]
