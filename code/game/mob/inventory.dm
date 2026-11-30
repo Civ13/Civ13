@@ -214,26 +214,10 @@ var/list/slot_equipment_priority = list( \
 		if (W.scoped_invisible)
 			W.invisibility = 0
 
-		if (istype(W, /obj/item/clothing/glasses) && ishuman(src))
-			var/obj/item/clothing/glasses/G = W
-			var/mob/living/human/user = src
-			if(G.toggleable && G.active)
-				G.active = FALSE
-				G.icon_state = G.off_state
-				user.update_inv_eyes()
-				user.flash_protection = FLASH_PROTECTION_NONE
-				G.tint = TINT_NONE
-				switch (G.overtype)
-					if ("nvg")
-						user.nvg = FALSE
-						G.restricts_view = 0
-						G.blocks_scope = FALSE
-						user.handle_vision()
-					if ("thermal")
-						user.thermal = FALSE
-						G.restricts_view = 0
-						G.blocks_scope = FALSE
-						user.handle_vision()
+		// Older inventories can contain goggles that stayed active after a transfer into a hand.
+		if (W != eyes && istype(W, /obj/item/clothing/glasses) && ishuman(src))
+			var/mob/living/human/H = src
+			H.deactivate_removed_goggles(W)
 		remove_from_mob(W)
 		if (!(W && W.loc)) return TRUE // self destroying objects (tk, grabs)
 
@@ -341,12 +325,46 @@ var/list/slot_equipment_priority = list( \
 		wear_mask = null
 		update_inv_wear_mask(0)
 	else if (W == eyes)
-		eyes = null
-		update_inv_eyes(0)
+		unequip_eyes(0)
 	else if (W == shoulder)
 		shoulder = null
 		update_inv_shoulder(0)
 	return
+
+/// Clear the equipped optics on any eye-slot removal, including transfers without a drop.
+/mob/proc/unequip_eyes(redraw = TRUE)
+	var/obj/item/clothing/glasses/G = eyes
+	eyes = null
+	update_inv_eyes(redraw)
+	if (ishuman(src))
+		var/mob/living/human/H = src
+		H.deactivate_removed_goggles(G)
+
+/mob/living/human/proc/deactivate_removed_goggles(obj/item/clothing/glasses/G)
+	if (!istype(G) || !G.toggleable || !G.active)
+		return
+
+	G.active = FALSE
+	G.icon_state = G.off_state
+	G.flash_protection = FLASH_PROTECTION_NONE
+	G.tint = TINT_NONE
+	G.restricts_view = 0
+	G.blocks_scope = FALSE
+	// A pre-split save may still hold the seated optics in the wearable flag.
+	var/obj/structure/bed/chair/commander/nvg/chair = buckled
+	if (isnull(commander_optics_mode) && istype(chair) && chair.buckled_mob == src && chair.overtype == G.overtype && chair.periscope && (chair.periscope == l_hand || chair.periscope == r_hand))
+		commander_optics_mode = chair.overtype
+	clear_unworn_goggle_overlay(G.overtype)
+	handle_vision()
+
+/mob/proc/clear_unworn_goggle_overlay(mode)
+	var/obj/item/clothing/glasses/worn_goggles = eyes
+	if (istype(worn_goggles) && worn_goggles.active && worn_goggles.overtype == mode)
+		return
+	if (mode == "nvg")
+		nvg = FALSE
+	else if (mode == "thermal")
+		thermal = FALSE
 
 /mob/living/proc/item_is_in_hands(var/obj/item/I)
 	return (I == r_hand || I == l_hand)

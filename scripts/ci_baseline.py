@@ -3233,6 +3233,11 @@ SUITES = {
         'paths': ('tests/house_staff/', 'code/modules/admin/house_staff.dm', 'code/modules/admin/house_staff_view.dm'),
         'shared_paths': ('code/game/mob/groups/faction_houses.dm', 'code/game/mob/groups/faction_roster.dm',
             'code/modules/admin/admin_verbs.dm', 'civ13.dme')},
+    # Unaligned player houses take arms and raise them on banners (native probe tests/house_arms/probe.dm).
+    'house_arms': {'files': ('tests/house_arms/test_source.py',),
+        'paths': ('tests/house_arms/', 'code/game/mob/groups/house_arms.dm'),
+        'shared_paths': ('code/game/mob/groups/player_houses.dm', 'code/game/mob/groups/factions.dm',
+            'code/game/objects/items/stacks/stack.dm', 'civ13.dme')},
     # Faction recruitment authority and the shared enrollment transition (#4237).
     'faction_membership': {'files': ('tests/faction_membership/test_source.py',),
         'paths': ('tests/faction_membership/', 'code/game/mob/groups/faction_membership.dm',
@@ -3513,8 +3518,13 @@ SUITES = {
         'code/modules/persistence/train_transfer_codec.dm', 'code/modules/1713/trains.dm', 'civ13.dme')},
     'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
         'paths': ('tests/thermal_goggles/',), 'shared_paths': (
+        'code/_onclick/inventory_drag.dm', 'code/_onclick/hud/base_screen_objects.dm',
+        'code/game/mob/inventory.dm', 'code/game/mob/mob_defines.dm',
+        'code/game/mob/living/carbon/human/inventory.dm',
         'code/game/mob/living/carbon/human/update_icons.dm',
-        'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/game/objects/buckling.dm', 'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/modules/1713/machinery/modular_vehicles/wheels.dm',
+        'code/modules/magic/magic_items.dm',
         'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
         'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
     # Black sheet under the map so undrawn pixels past the edge never smear.

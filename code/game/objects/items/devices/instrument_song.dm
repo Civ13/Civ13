@@ -292,7 +292,7 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	if (href_list["newsong"])
 		I:song = new /datum/song
 	else if (href_list["readsheet"])
-		sheet_music_read(I, user)
+		sheet_music_read(I, user, max_lines)
 	else if (href_list["writesheet"])
 		sheet_music_write(I, user)
 	else if (song)
