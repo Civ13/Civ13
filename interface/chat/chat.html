@@ -2170,6 +2170,7 @@
         let localSpeechEnabled = false;
         const LOCAL_VOICE_URL = 'http://127.0.0.1:62138/speech';
         const LOCAL_VOICE_FIRST_CHUNK_MS = 3000;
+        const LOCAL_VOICE_PLAYBACK_GRACE_MS = 2000;
         const LOCAL_VOICE_STREAM_LIMIT = 1400000;
         const LocalAudioContext = window.AudioContext || window.webkitAudioContext;
         const localVoiceSupported = typeof LocalAudioContext === 'function'
@@ -2296,7 +2297,14 @@
                     }
                     if (!finished || partial) throw new Error('Incomplete local speech');
                     drained = true;
-                    if (!nodes.size) complete(true);
+                    clearTimeout(deadline);
+                    if (!nodes.size) {
+                        complete(true);
+                    } else {
+                        // A complete stream can contain more audio than the synthesis timeout.
+                        const remainingMs = Math.max(0, Math.ceil((end - context.currentTime) * 1000));
+                        deadline = setTimeout(function () { complete(false); }, remainingMs + LOCAL_VOICE_PLAYBACK_GRACE_MS);
+                    }
                 } finally {
                     reader.releaseLock();
                 }
@@ -2411,7 +2419,10 @@
 
         function setupLocalSpeech() {
             const option = document.getElementById('chat-tts-on');
-            try { localSpeechEnabled = window.localStorage.getItem(TTS_KEY) === '1'; } catch (e) { /* off */ }
+            try {
+                const store = chatStorage();
+                localSpeechEnabled = !!store && store.getItem(TTS_KEY) === '1';
+            } catch (e) { /* off */ }
             option.checked = localSpeechEnabled;
             const code = document.getElementById('chat-tts-worker-code');
             const pair = document.getElementById('chat-tts-worker-pair');
@@ -2447,7 +2458,10 @@
                 localSpeechEnabled = option.checked;
                 if (!localSpeechEnabled) cancelLocalSpeech();
                 else resumeLocalVoice();
-                try { window.localStorage.setItem(TTS_KEY, localSpeechEnabled ? '1' : '0'); } catch (e) { /* this session only */ }
+                try {
+                    const store = chatStorage();
+                    if (store) store.setItem(TTS_KEY, localSpeechEnabled ? '1' : '0');
+                } catch (e) { /* this session only */ }
                 updateLocalSpeechStatus();
             });
             document.getElementById('chat-tts-preview').addEventListener('click', function () {
