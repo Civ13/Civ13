@@ -3492,6 +3492,9 @@ SUITES = {
         'code/modules/reagents/biochemistry.dm', 'code/modules/1713/factory_vessel.dm',
         'code/modules/research_tree/science_investigations.dm',
         'config/crafting/material_recipes_global.txt', 'civ13.dme')},
+    'medieval_visor': {'files': ('tests/medieval_visor/test_toggle.py',),
+        'paths': ('tests/medieval_visor/',),
+        'shared_paths': ('code/modules/1713/apparel_medieval.dm',)},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
