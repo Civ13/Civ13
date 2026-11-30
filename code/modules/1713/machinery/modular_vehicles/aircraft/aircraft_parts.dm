@@ -358,6 +358,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 		"Airliner" = /obj/structure/vehicleparts/axis/aircraft/airliner,
 		"Jet fighter" = /obj/structure/vehicleparts/axis/aircraft/jet_fighter,
 		"Helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/huey,
+		"Early helicopter" = /obj/structure/vehicleparts/axis/aircraft/helicopter/r4,
 		)
 	return models
 
@@ -379,6 +380,8 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 			return aircraft_jet_fighter_layout()
 		if ("Helicopter")
 			return aircraft_huey_layout
+		if ("Early helicopter")
+			return aircraft_r4_layout()
 	return null
 
 /proc/aircraft_model_size(model)
@@ -387,7 +390,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 	switch (model)
 		if ("Trainer")
 			return 3
-		if ("Twin-engine plane", "Jet fighter")
+		if ("Twin-engine plane", "Jet fighter", "Early helicopter")
 			return 5
 		if ("Airliner")
 			return 6
