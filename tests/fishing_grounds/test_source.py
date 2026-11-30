@@ -43,7 +43,9 @@ class FishingGrounds(unittest.TestCase):
                       '\t// Salt keeps water and ice open (ice_dynamics.dm).\n'
                       '\tif (ishuman(user) && ice_salt_ok(C))\n\t\tice_salt(src, C, user)\n\t\treturn\n'
                       '\t// A longline is paid out and buoyed (naval/ship_fishing.dm).\n'
-                      '\tif (ishuman(user) && istype(C, /obj/item/weapon/longline))\n\t\tlongline_set(C, user, src)\n\t\treturn\n\t..()\n',
+                      '\tif (ishuman(user) && istype(C, /obj/item/weapon/longline))\n\t\tlongline_set(C, user, src)\n\t\treturn\n'
+                      '\t// Mooring tackle lays a private mooring (naval/floating_homes.dm).\n'
+                      '\tif (ishuman(user) && istype(C, /obj/item/weapon/mooring))\n\t\tmooring_lay(C, user, src)\n\t\treturn\n\t..()\n',
                       self.source)
         cast = self.source[self.source.index('/turf/floor/beach/water/proc/fish_cast('):]
         # The stock is asked before the wait and debited after the roll.

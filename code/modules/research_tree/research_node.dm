@@ -1220,6 +1220,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/fishing" = "basic_tools",
 		"/obj/item/weapon/fishing/net" = "basic_tools",
 		"/obj/item/weapon/longline" = "basic_tools",
+		"/obj/item/weapon/mooring" = "wagons_ships",
 		"/obj/item/weapon/hammer" = "basic_tools",
 		"/obj/item/weapon/material/handle" = "basic_tools",
 		"/obj/item/weapon/material/hatchet/tribal" = "basic_tools",

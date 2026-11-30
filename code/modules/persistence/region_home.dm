@@ -217,7 +217,8 @@ var/global/list/region_home_summoned = list()
 /proc/region_home_bed_spawn(mob/living/human/H)
 	if(!istype(H) || !H.client || IsGuestKey(H.client.key) || !region_home_enabled()) return FALSE
 	var/obj/structure/bed/B = region_home_bed(H.client.owner_key())
-	if(!B || !B.valid_character_bed(H)) return FALSE
+	// A bed afloat counts only at its owner's mooring (naval/floating_homes.dm).
+	if(!B || !B.valid_start_bed(H)) return FALSE
 	H.forceMove(get_turf(B))
 	to_chat(H, SPAN_NOTICE("You start out beside your bed."))
 	return TRUE
