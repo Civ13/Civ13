@@ -33,7 +33,7 @@ Customers put coins (or the stall's fiat currency) into the stall, then pick a p
 
 ## The stock market
 
-Build a **stock market** from 25 soft wood (economy & production category). In tech-tree research mode, it unlocks with **Trade & Coinage**. Click it to open the market:
+Build a **stock market** from 25 soft wood (economy & production category). In tech-tree research mode, it unlocks with **Printing Press**. Click it to open the market:
 
 - **Companies** lists each company with its undistributed profits and how many stalls it owns.
 - **Buy Stocks** lists shares for sale. To buy, hold the asking price in your **inactive hand**, in the currency the listing asks for. Change comes back as gold and silver coins.
