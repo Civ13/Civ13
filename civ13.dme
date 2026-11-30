@@ -1868,6 +1868,7 @@
 #include "code\modules\persistence\region_asay.dm"
 #include "code\modules\persistence\region_ooc.dm"
 #include "code\modules\persistence\region_travel.dm"
+#include "code\modules\persistence\region_travel_condition.dm"
 #include "code\modules\persistence\region_travel_gear.dm"
 #include "code\modules\persistence\region_travel_generic.dm"
 #include "code\modules\persistence\region_travel_tongues.dm"
