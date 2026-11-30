@@ -99,6 +99,19 @@ const upgradeRecipe=catalog.recipes.find(r=>r.name===upgrade&&r.outputs.some(o=>
 assert.deepEqual(upgradeRecipe.research_nodes,['pottery_storage']);
 assert.equal(upgradeRecipe.research_status,'gated');
 assert.equal(upgradeRecipe.research_gate,'node_known');
+const ironSmelting=boot(catalog);
+for(const [query,resourceId,phrases] of [
+  ['iron sponge','/obj/item/stack/ore/iron_sponge',['2 fuel plus 1 per iron ore','charcoal gives 2.5','12 logs or 5 charcoal','0.5 per iron sand']],
+  ['iron pig','/obj/item/stack/ore/iron_pig',['2 fuel plus 1 per iron ore','charcoal gives 2 and coke gives 3','water wheel or windmill']],
+]){
+  ironSmelting.filter('search',query);
+  const row=ironSmelting.rows('resource').find(n=>text(n).includes('Resource · '+resourceId+' '));
+  assert(row,query+' finds the iron product');
+  row.onclick();
+  const obtain=text(ironSmelting.get('obtain'));
+  for(const phrase of phrases)assert(obtain.includes(phrase),query+' explains '+phrase);
+}
+
 const resourceOmission=template.replace('rr.slice(0,150)','rr.slice(0,0)');
 assert.notEqual(resourceOmission,template);
 assert.throws(()=>realContract(resourceOmission),/direct resource result/);
