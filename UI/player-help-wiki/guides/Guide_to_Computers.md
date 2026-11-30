@@ -2,6 +2,8 @@
 
 A **minicomputer** is a cabinet computer from the 1960s. On its own it is an empty case: the parts you fit inside decide what it can do. With a processor and a tape drive it runs **Unga OS**, a command-line system with a **Files** program for writing, reading, printing and copying text files.
 
+Linked by data cable, computers form **networks** with mail, chat, bulletin boards, web sites, markets and registries. Later ages add desktops and laptops, wireless, smartphone apps, modems over telephone lines, satellite links and mail to other lands.
+
 ## Getting one
 
 - Research **Electronic Computing** on your faction's [tech tree](Guide_to_Research.md). It needs Automation and Electricity, and Digital Computing now comes after it.
@@ -38,3 +40,69 @@ The window opens on the command line. Click a command or type one: `RUN FILES`, 
 ## Parts and theft
 
 Parts are ordinary items. With the case open, the **Hardware** tab can remove any part, and pulling the processor or drive out shuts the computer down. Files live on the drive or diskette itself, so whoever takes the drive takes the files. Computers, their parts, files, diskettes and loaded paper are kept across server saves.
+
+## Networks
+
+Computers that stand on the same run of **data cable** share a network. Lay and shape the cable as described in [Data cables](Guide_to_Communications.md#data-cables); land and sealed cable both work, and from Digital Computing a **fibre data cable** reel (100 segments, from glass) is handy for long runs on dry ground.
+
+| Part | Electronics | Research | What it does |
+| --- | --- | --- | --- |
+| Network interface card | 2 | Electronic Computing | Fits the network slot and joins the cable under the computer. |
+| Network switch | 4 | Electronic Computing | Powered box on the cable: 8 more computers may share the network. |
+| Video terminal | 4 | Electronic Computing | A screen and keyboard that borrows a host computer's processor and drive. |
+| Modem | 3 | Electronic Computing | Links two networks over a telephone line (see below). |
+
+- Two computers can share bare cable. A third or more needs a **powered network switch** on the cable; each switch adds 8 ports.
+- Each network card has a **hostname**, such as HOST123. Rename it in the **Network** program. The program also lists the machines on the network and lets this computer **host services** for everyone: a mail server, chat server, bulletin board or terminal host (and on 2013 computers a registry, web site or market). A server needs a storage drive, and its records live on that drive.
+- Hosting a chat server, bulletin board, web site or market needs a Discord-verified account.
+
+### Network programs
+
+- **Mail:** send mail to a machine's hostname. Write `HOST@SERVER` to use a particular mail server, or just `HOST` for the first one on the network. Whoever sits at a machine reads its mail.
+- **Chat:** a live room on a chat server. It keeps the last 50 lines and is not saved.
+- **Board:** threads and posts on a bulletin board. The board's own computer can remove posts.
+- **Factory:** reads the factory monitors standing on the network's cable.
+- **Terminals:** a computer that hosts terminals seats four video terminals per processor tier. A terminal runs the host's programs and saves to the host's drive.
+
+Each player can send one message every 2 seconds and post up to 30 times an hour.
+
+## 2013 computers
+
+**Digital Computing** brings the **desktop computer** and the **laptop** (6 electronics each), which run **Unga OS 94**, a desktop with windows and icons. Unga OS 94 needs at least a microprocessor.
+
+- The **laptop** needs no wrench: it works wherever it is opened. **Alt-click** folds it into a carried item with its parts and files; use the folded laptop to open it again on your tile. A **laptop battery** (2 electronics) runs it for 100 actions away from cable power, and cable power refills it.
+- A **network router** (5 electronics) joins two networks without merging them. Stand it on one network's cable facing the other's: a screwdriver turns it, a wrench fastens it, and it needs power. Use it to set a filter of up to 16 hostnames; with a filter, only those machines can talk across it. One search crosses at most 8 networks.
+
+2013 computers add these programs:
+
+- **Directory:** every machine and service you can reach, across routers too.
+- **Browser:** reads web sites. A site is the host's own drive files whose names start with `WWW-`, written in Files; `WWW-INDEX` is the front page.
+- **Market:** players' own listings (title, price and details), up to 40 per market. The seller or the market's computer can take a listing down.
+- **Registry:** books of permits, plates, deeds, warrants or anything the clerk names. Only the registry's own computer writes entries; everyone it reaches can read and search them.
+
+## Wireless and phones
+
+- A **wireless network card** (2 electronics, Digital Computing) joins a network without cable. It needs a **wireless access point** (4 electronics): stand one on the network's data cable and power it. It reaches 7 tiles on its own level and serves up to 8 wireless computers.
+- A **cell tower** with data cable under it carries data for smartphones across its range.
+- A **smartphone** has apps. **Alt-click** it, or use its **Phone Apps** action, while you hold it. It runs **Unga Mobile** with Files, Network, Directory, Mail, Chat, Board, Browser, Market, Registry and Smart Home. The status bar shows signal and battery. Each thing you do uses a little of the phone's battery; charge it from a battery as usual. Its files stay on the phone.
+- **Smart Home** (on phones and 2013 computers) lists the smart hubs standing on network cable you can reach and sends them commands. The hub's own rules still decide who may switch what.
+
+## Modems
+
+A **modem** links two networks over a telephone line. Stand it on a network's data cable within two tiles of a utility pole and power it; each modem has its own four-digit number. Use it and dial another modem's number: if that modem's pole is on the same run of line, the call opens and the two networks reach each other until someone hangs up (use the modem again). A modem already on a call is busy. A call drops if either modem loses power or is unfastened, and on a server restart.
+
+## Mail to other lands
+
+A **region uplink** (8 electronics, Digital Networks) sends mail to other lands. Stand it on a network's data cable beside a [long-range radio relay](Guide_to_Communications.md#long-range-radio-relay) that is on the air, and power it. Address mail as `HOST@SERVER/LAND`, using the other land's name. It goes out on the relay's key and is filed in that mail server if the other land has an uplink beside a relay with the same key. Replies come back the same way.
+
+- Sending needs a Discord-verified account.
+- A message holds up to 200 characters.
+- Mail that finds no uplink, server or room at the other end is lost.
+
+## Satellite data links
+
+**Data relay satellites** carry networks across the land. Launch each one to its own ground station (see [Satellites](Guide_to_Space_Stations.md#satellites)); it then covers 50 tiles around that station.
+
+- Two data relays pass data to each other when their coverage overlaps, so their ground stations must be no more than 100 tiles apart. Build a chain of them to span a long distance.
+- A **satellite data dish** (6 electronics, Digital Networks) stands on a network's data cable and needs power. Under any data relay's coverage, it joins its network to every other dish the chain reaches.
+- If a raider cuts a relay's link at its ground station, every path through that relay breaks until it is reacquired.
