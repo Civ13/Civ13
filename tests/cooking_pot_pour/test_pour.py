@@ -86,7 +86,7 @@ class PotKeepsDissolvedReagentsTest(PotSourceTest):
 
     def test_stew_kills_germs_and_keeps_salt(self):
         stew = self.pot[self.pot.index('// Boiling kills germs from the water'):]
-        self.assertLess(stew.index('reagents.kill_germs()'), stew.index('R.volume /= bowls'))
+        self.assertLess(stew.index('clean_boiled_reagents(reagents)'), stew.index('R.volume /= bowls'))
         self.assertNotIn('del_reagent("sodiumchloride")', self.pot)
 
     def test_empty_and_last_bowl_clear_the_pot(self):
