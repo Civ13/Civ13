@@ -1302,6 +1302,7 @@
 #include "code\modules\1713\computers\modular\network.dm"
 #include "code\modules\1713\computers\modular\os.dm"
 #include "code\modules\1713\computers\modular\router.dm"
+#include "code\modules\1713\computers\modular\satellite_data.dm"
 #include "code\modules\1713\computers\modular\site_programs.dm"
 #include "code\modules\1713\computers\modular\terminal.dm"
 #include "code\modules\1713\computers\modular\uplink.dm"

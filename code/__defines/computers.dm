@@ -82,3 +82,7 @@
 #define COMPUTER_UPLINK_CHANNEL "data"
 #define COMPUTER_UPLINK_BODY_MAX 200
 #define COMPUTER_UPLINK_QUEUE_LIMIT 50
+
+// Satellite data relays (phase 8): tiles a data relay satellite covers around
+// its ground station; two relays link when their coverage overlaps.
+#define COMPUTER_SAT_COVERAGE 50
