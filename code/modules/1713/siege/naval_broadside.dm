@@ -3,7 +3,8 @@
 // ------------------------------------------------------------
 // A ship's captain blows the boatswain's call and every loaded black-powder
 // gun on one side of the ship fires in a ripple, each where its crew aimed
-// it. The guns are the ordinary cannons; this only adds the order.
+// it. The guns are the ordinary cannons; this only adds the order. Crews
+// standing at their guns then reload them (naval_gun_drill.dm).
 // ============================================================
 
 #define BROADSIDE_RANGE 20        // Guns this far from the captain can answer the call.
@@ -77,6 +78,8 @@
 	C.max_distance = C.maxrange
 	C.get_target_coords()
 	C.discharge(null)
+	// The crew at the gun reload it (naval_gun_drill.dm).
+	gun_drill_after_fire(C)
 	return TRUE
 
 // On a sailing ship the gun captains lay their guns on the enemy hull: a gun
