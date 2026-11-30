@@ -104,7 +104,7 @@
 	if (!length(.))
 		return
 	var/datum/data_network/start = lan()
-	if (!start.routers.len)
+	if (!start.has_bridges())
 		return
 	var/me = hostname()
 	var/list/reach = computer_lan_reach(start, me)

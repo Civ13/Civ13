@@ -1297,6 +1297,7 @@
 #include "code\modules\1713\computers\modular\computer_ui.dm"
 #include "code\modules\1713\computers\modular\desktop.dm"
 #include "code\modules\1713\computers\modular\lan_programs.dm"
+#include "code\modules\1713\computers\modular\modem.dm"
 #include "code\modules\1713\computers\modular\modules.dm"
 #include "code\modules\1713\computers\modular\network.dm"
 #include "code\modules\1713\computers\modular\os.dm"
