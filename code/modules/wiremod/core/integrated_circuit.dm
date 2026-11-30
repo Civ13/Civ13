@@ -24,6 +24,7 @@
 		/obj/item/circuit_component/string_to_number,
 		/obj/item/circuit_component/delay,
 		/obj/item/circuit_component/direction,
+		/obj/item/circuit_component/network_port,
 	)
 
 // Every other component type, with the reason it is not in the menu. The tests

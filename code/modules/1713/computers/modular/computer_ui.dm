@@ -12,7 +12,9 @@
 	return computer_lan_action_fields(action)
 
 /obj/structure/modular_computer/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	open_tgui(user, ui_key, "computer.tmpl", name, 640, 480, ui_data(user), ui, force_open)
+	var/datum/computer_os/O = os()
+	var/desktop = O && O.shell == "desktop"
+	open_tgui(user, ui_key, "computer.tmpl", name, desktop ? 800 : 640, desktop ? 600 : 480, ui_data(user), ui, force_open)
 
 /obj/structure/modular_computer/proc/program_available(datum/computer_program/P, list/caps)
 	for (var/need in P.requires)
@@ -48,7 +50,7 @@
 		var/obj/item/computer_module/M = modules[i]
 		hardware += list(list("index" = i, "slot" = M.slot, "slot_label" = slot_label(M.slot), "name" = M.name, "detail" = M.detail_text(), "icon" = M.icon_state))
 	var/list/empty = list()
-	for (var/slot in list(COMPUTER_SLOT_CPU, COMPUTER_SLOT_DRIVE, COMPUTER_SLOT_MEDIA, COMPUTER_SLOT_NET, COMPUTER_SLOT_EXPANSION))
+	for (var/slot in list(COMPUTER_SLOT_CPU, COMPUTER_SLOT_DRIVE, COMPUTER_SLOT_MEDIA, COMPUTER_SLOT_NET, COMPUTER_SLOT_POWER, COMPUTER_SLOT_EXPANSION))
 		for (var/n = modules_in(slot) + 1 to slot_capacity(slot))
 			empty += list(list("slot" = slot, "slot_label" = slot_label(slot)))
 	var/list/programs = list()
@@ -103,7 +105,7 @@
 		else if (isnum(i) && i >= 1 && i <= modules.len)
 			remove_module(modules[i], H)
 		return TRUE
-	if (!operational())
+	if (!operational() || !spend_power())
 		if (enabled)
 			power_down()
 		return TRUE
