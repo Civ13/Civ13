@@ -1258,6 +1258,20 @@ These work at the tiller of a hull you built.
 - **Striking her colours.** Her crew choose **Strike her colours** to yield. She stops and will not sail, her guns will not fire, and her crew cannot cut or cast off grappling lines. Her crew and every ship in sight hear it. Once no lines hold her, her crew can **Hoist her colours again**.
 - **Taking a prize.** Aboard a registered ship that is not yours, choose **Take her as a prize** at her tiller (forcing it first, as usual). If she has struck, it takes a few moments. If she has not, none of her crew may be standing free aboard, awake and not in cuffs, and you must hold her tiller for two minutes. Her papers are then made out to your faction, or to you alone, with you as captain, and her old crew list is cleared. A ship can only be taken while one of her owners is in the world.
 
+### A name at sea
+
+- **Piracy.** Throwing grappling lines on a registered ship of another party, or taking her as a prize, is piracy unless you carry a **letter of marque** that covers her. Each act goes on your character's record, which follows you wherever you travel, and on the ship you sailed in. A ship known for piracy shows it on her papers and in other ships' **Hail a ship** lists.
+- **Letters of marque.** A faction member with the **papers** power issues one from **Faction Papers** ("Issue a letter of marque") to someone standing beside them, using a blank sheet of paper. It lasts 1 to 30 days and lets its holder take ships of any party except that faction's own. That is privateering, not piracy. Keep it in your hands, pockets or bag, because the letter is the proof.
+- **Bounty boards.** Craft a **bounty board** (4 wood, furniture, Wagons & Ships research). To post a bounty, hold the reward money in your hand and name a pirate or a ship. To claim it, bring the pirate in cuffs to stand beside the board, or bring the ship to within 12 tiles of it with her papers made out to your party. Whoever posted a bounty can withdraw it while it is unclaimed. A board holds up to 10 bounties and pays out only the money that was put up.
+
+### Crew life
+
+- **The duty tally.** Every job of the ship's work counts points for the sailor who does it, on the ship they do it aboard. That includes bailing, pumping, swabbing, splicing, caulking, the capstan and trimming, plus each half minute on lookout in the bow. Points count double in a storm or while lines hold her. Your tally for each ship follows you between regions until it is shared out.
+- **Ship's articles.** Her papers hold the articles. They set how many shares the captain, an officer (helmsman, engineer or gunner) and a hand each draw. By default these are 2, 1.5 and 1, and half the haul goes by the tally rather than by rank. The captain may hold back or add up to one share for any sailor, and this is written in the papers' log for the crew to read.
+- **Sharing out the haul.** Put the coin in an open chest or crate beside the tiller. At the tiller, the captain or an owner chooses **Share out the haul**, and it is divided among the crew aboard by the articles and the tally. Any coin left over goes to whoever shared it out. **The duty tally** at the tiller shows everyone's points. Each share-out is logged on her papers and spends the tallies for her.
+- **Shanties.** While someone plays an instrument aboard, the capstan, sail handling and pumps go faster for everyone aboard.
+- **Swinging across.** While lines hold two ships, stand beside your mast and click it to swing on a line to the other ship's deck, up to 4 tiles away. It is quicker than walking the boarding lines.
+
 ## Mines, torpedoes and degaussing
 
 Naval mines and torpedoes sink ships from below. Steel hulls are easiest to hit, because they carry a **magnetic signature** that magnetic weapons can feel.
