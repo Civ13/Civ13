@@ -667,7 +667,7 @@
 			secondary_refund(H)
 			return
 	else if (findtext(recipe.title, "propaganda poster") || findtext(recipe.title, "faction banner") || findtext(recipe.title, "official faction paper"))
-		if (H.civilization == "none")
+		if (H.civilization == "none" && !(findtext(recipe.title, "faction banner") && house_banner_may_craft(H)))
 			to_chat(H, "<span class = 'danger'>You can't make a [recipe.title] since you have no faction!</span>")
 			secondary_refund(H)
 			return
@@ -2173,6 +2173,8 @@
 			RB.symbol = map.custom_religions[H.religion][4]
 			RB.color1 = map.custom_religions[H.religion][5]
 			RB.color2 = map.custom_religions[H.religion][6]
+		else if (istype(O, /obj/structure/banner/faction) && (!H.civilization || H.civilization == "none"))
+			house_banner_dress(H, O) // house_arms.dm
 		else if (istype(O, /obj/structure/banner/faction))
 			var/obj/structure/banner/faction/FB = O
 			FB.faction = H.civilization
