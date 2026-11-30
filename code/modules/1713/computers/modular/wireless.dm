@@ -304,7 +304,7 @@
 	if (lan_fault() != "")
 		return
 	var/datum/data_network/start = lan()
-	var/list/networks = start.routers.len ? computer_lan_reach(start, hostname()) : list(start)
+	var/list/networks = start.has_bridges() ? computer_lan_reach(start, hostname()) : list(start)
 	for (var/datum/data_network/N in networks)
 		for (var/obj/structure/smart_hub/hub in N.hubs)
 			if (!QDELETED(hub) && hub.operational())

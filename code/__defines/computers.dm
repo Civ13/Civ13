@@ -73,3 +73,6 @@
 #define SMART_GUEST 0
 #define SMART_RESIDENT 1
 #define SMART_OWNER 2
+
+// Modems over telephone lines (phase 6): most utility poles one dial walks.
+#define COMPUTER_POLE_MAX 1024
