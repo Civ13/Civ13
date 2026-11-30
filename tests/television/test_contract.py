@@ -96,7 +96,7 @@ class TelevisionContracts(unittest.TestCase):
         recipes = (ROOT / 'config/crafting/material_recipes_global.txt').read_text()
         for suffix in ('', '/street', '/helmet'):
             path = '/obj/item/tv_camera' + suffix
-            self.assertIn('"' + path + '" = "assembly_line"', nodes)
+            self.assertIn('"' + path + '" = "automation"', nodes)
             self.assertIn(path + ',4,100,1,1,none,160,0,0,8,null', recipes)
         for p in (ROOT / 'config/crafting').glob('*.txt'):
             self.assertNotIn('/obj/structure/TV/television,', p.read_text())

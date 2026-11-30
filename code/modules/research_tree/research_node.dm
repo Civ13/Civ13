@@ -298,9 +298,9 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("amalgamation", "Amalgamation", "Industrial", 200, 2, RESEARCH_MODE_ANALYSIS, list("ore_dressing","apothecary"), 3))
 	// Open hearth steel (steel_works.dm): pig iron and scrap melted slowly into fine steel.
 	register_research_node(new /datum/research_node("open_hearth", "Open Hearth Steel", "Industrial", 235, 4, RESEARCH_MODE_ANALYSIS, list("steelmaking","factories"), 5))
-	register_research_node(new /datum/research_node("alloys", "Alloys", "Industrial", 270, 5, RESEARCH_MODE_ANALYSIS, list("steelmaking"), 6))
+	register_research_node(new /datum/research_node("alloys", "Alloys", "Industrial", 270, 4, RESEARCH_MODE_ANALYSIS, list("steelmaking"), 5))
 	// Hall-Heroult (1886) and Bayer (1888): aluminium from bauxite (aluminium.dm).
-	register_research_node(new /datum/research_node("aluminium_refining", "Aluminium Refining", "Industrial", 305, 5, RESEARCH_MODE_ANALYSIS, list("electricity","alloys"), 6))
+	register_research_node(new /datum/research_node("aluminium_refining", "Aluminium Refining", "Industrial", 305, 4, RESEARCH_MODE_ANALYSIS, list("electricity","alloys"), 5))
 	// Chobham-type armour (1970s): ceramic tiles bonded to aramid (composite_armour.dm).
 	register_research_node(new /datum/research_node("composite_armour", "Composite Armour", "Military", 420, 7, RESEARCH_MODE_ANALYSIS, list("modern_armor","mechanized_war"), 8))
 	// Chemical cells precede electrical power distribution: Galvanic Cells are
@@ -393,9 +393,9 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("fine_furniture", "Fine Furniture", "Industrial", 130, 1, RESEARCH_MODE_ANALYSIS, list("basic_furniture"), 2))
 	register_research_node(new /datum/research_node("manufactured_furniture", "Manufactured Furniture", "Industrial", 200, 3, RESEARCH_MODE_ANALYSIS, list("fine_furniture"), 4))
 	// --- Industrial: Power ---
-	// Era 3: its unlocks (large/powered saw mills) carried ~era-4 legacy
-	// thresholds, so era 2 would have leaked them via the baseline grant.
-	register_research_node(new /datum/research_node("watermills", "Watermills", "Industrial", 165, 2, RESEARCH_MODE_ANALYSIS, list("resource_processing"), 3))
+	// Medieval: water and wind mills, trip hammers and water-driven saws were
+	// common long before 1713 (moved from era 3, 2026-11-30).
+	register_research_node(new /datum/research_node("watermills", "Watermills", "Industrial", 165, 1, RESEARCH_MODE_ANALYSIS, list("resource_processing"), 2))
 	// Prototype: a machined component (gated on basic_tools, era0 baseline --
 	// placeholder until a dedicated "engine prototype" item exists).
 	register_research_node(new /datum/research_node("steam_power", "Steam Power", "Industrial", 300, 3, RESEARCH_MODE_PROTOTYPE, list("watermills","iron_smithing"), 4, /obj/item/weapon/material/handle))
@@ -422,20 +422,22 @@ var/global/list/node_grid_col_cache = null
 	// fuel tank (gated on combustion, its own direct prereq).
 	register_research_node(new /datum/research_node("powered_flight", "Powered Flight", "Industrial", 270, 5, RESEARCH_MODE_PROTOTYPE, list("combustion"), 6, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small))
 	// Submarines (1900s) unlock the submarine pen that launches a diving boat.
-	register_research_node(new /datum/research_node("submarines", "Submarines", "Industrial", 270, 5, RESEARCH_MODE_ANALYSIS, list("wagons_ships","combustion","electricity"), 6))
+	register_research_node(new /datum/research_node("submarines", "Submarines", "Industrial", 270, 4, RESEARCH_MODE_ANALYSIS, list("wagons_ships","combustion","electricity"), 5))
 	register_research_node(new /datum/research_node("aviation_rocketry", "Aviation & Rocketry", "Industrial", 305, 6, RESEARCH_MODE_ANALYSIS, list("powered_flight","alloys"), 7))
 	// Naval Aviation (1920s) unlocks the shipyard office that lays down an
 	// aircraft carrier. Era 6: the carrier war is 1943's, not 1969's.
 	register_research_node(new /datum/research_node("naval_aviation", "Naval Aviation", "Industrial", 305, 5, RESEARCH_MODE_ANALYSIS, list("powered_flight","wagons_ships"), 6))
 	// Scuba Diving (1940s aqualung) unlocks the dive mask, swim fins and scuba set.
-	register_research_node(new /datum/research_node("scuba_diving", "Scuba Diving", "Industrial", 305, 6, RESEARCH_MODE_ANALYSIS, list("submarines"), 7))
+	register_research_node(new /datum/research_node("scuba_diving", "Scuba Diving", "Industrial", 305, 5, RESEARCH_MODE_ANALYSIS, list("submarines"), 6))
 	// Naval Mines (1850s) unlock the contact mine; Magnetic Mines & Degaussing
 	// (1939) the magnetic mine and the counters to it (naval/naval_mines.dm),
 	// and the anti-submarine depth charge, rack and hydrophone (naval/anti_submarine.dm).
-	register_research_node(new /datum/research_node("naval_mines", "Naval Mines", "Military", 235, 4, RESEARCH_MODE_ANALYSIS, list("gunpowder","wagons_ships"), 5))
+	register_research_node(new /datum/research_node("naval_mines", "Naval Mines", "Military", 235, 3, RESEARCH_MODE_ANALYSIS, list("gunpowder","wagons_ships"), 4))
 	register_research_node(new /datum/research_node("magnetic_mines", "Magnetic Mines & Degaussing", "Military", 305, 5, RESEARCH_MODE_ANALYSIS, list("naval_mines","electricity"), 6))
 	// --- Industrial: Infrastructure ---
-	register_research_node(new /datum/research_node("paved_infrastructure", "Paved Infrastructure", "Industrial", 165, 2, RESEARCH_MODE_ANALYSIS, list("stone_masonry"), 3))
+	// Roman roads, cisterns and culverts are classical; the asphalt road is
+	// under Reinforced Concrete (moved from era 3, 2026-11-30).
+	register_research_node(new /datum/research_node("paved_infrastructure", "Paved Infrastructure", "Industrial", 165, 0, RESEARCH_MODE_ANALYSIS, list("stone_masonry"), 1))
 	register_research_node(new /datum/research_node("utilities", "Utilities", "Industrial", 235, 4, RESEARCH_MODE_ANALYSIS, list("electricity"), 5))
 	// --- Industrial: Agriculture ---
 	// Basic Agriculture is the Bronze Age gateway for farming: it unlocks the
@@ -491,8 +493,9 @@ var/global/list/node_grid_col_cache = null
 	// tree's trench_warfare, which factionless players can never research.
 	register_research_node(new /datum/research_node("field_defenses", "Field Defenses", "Military", 60, 0, RESEARCH_MODE_ANALYSIS, null, 0))
 	// Fortifications moved to the Main tree's Military layer in the rebalance:
-	// crenelated walls, castle gates and barbwire are siegecraft, not tailoring.
-	register_research_node(new /datum/research_node("fortifications", "Fortifications", "Military", 165, 2, RESEARCH_MODE_ANALYSIS, list("field_defenses","stone_masonry"), 3))
+	// crenelated walls and castle gates are siegecraft, not tailoring. Castles
+	// are medieval; barbed wire (1874) is under Field Artillery.
+	register_research_node(new /datum/research_node("fortifications", "Fortifications", "Military", 165, 1, RESEARCH_MODE_ANALYSIS, list("field_defenses","stone_masonry"), 2))
 	// --- Military: Firearms ---
 	// Prototype: a pouch of black powder (gated on iron_smithing, its own
 	// direct prereq).
@@ -508,7 +511,7 @@ var/global/list/node_grid_col_cache = null
 	register_research_node(new /datum/research_node("selfloading_firearms", "Self-Loading Firearms", "Military", 270, 5, RESEARCH_MODE_ANALYSIS, list("cartridge_ammo"), 6))
 	register_research_node(new /datum/research_node("automatic_weapons", "Automatic Weapons", "Military", 305, 6, RESEARCH_MODE_ANALYSIS, list("selfloading_firearms"), 7))
 	// --- Military: Artillery ---
-	register_research_node(new /datum/research_node("siege_engines", "Siege Engines", "Military", 130, 1, RESEARCH_MODE_ANALYSIS, list("primitive_construction"), 2))
+	register_research_node(new /datum/research_node("siege_engines", "Siege Engines", "Military", 130, 0, RESEARCH_MODE_ANALYSIS, list("primitive_construction"), 1))
 	register_research_node(new /datum/research_node("cannon", "Cannon", "Military", 165, 2, RESEARCH_MODE_ANALYSIS, list("gunpowder"), 3))
 	register_research_node(new /datum/research_node("field_artillery", "Field Artillery", "Military", 200, 3, RESEARCH_MODE_ANALYSIS, list("cannon","steelmaking"), 4))
 	// Prototype: a tank shell casing (gated on field_artillery, its own direct prereq).
@@ -528,11 +531,11 @@ var/global/list/node_grid_col_cache = null
 	// --- Health: Surgery ---
 	register_research_node(new /datum/research_node("field_surgery", "Field Surgery", "Health", 95, 0, RESEARCH_MODE_ANALYSIS, list("herbalism"), 1))
 	register_research_node(new /datum/research_node("surgical_theory", "Surgical Theory", "Health", 165, 2, RESEARCH_MODE_ANALYSIS, list("field_surgery","papermaking"), 3))
-	register_research_node(new /datum/research_node("anesthetic_surgery", "Anesthetic Surgery", "Health", 235, 4, RESEARCH_MODE_ANALYSIS, list("surgical_theory","apothecary"), 5))
+	register_research_node(new /datum/research_node("anesthetic_surgery", "Anesthetic Surgery", "Health", 235, 3, RESEARCH_MODE_ANALYSIS, list("surgical_theory","apothecary"), 4))
 	// --- Health: Sanitation ---
 	register_research_node(new /datum/research_node("hygiene", "Hygiene", "Health", 95, 0, RESEARCH_MODE_ANALYSIS, null, 1))
 	register_research_node(new /datum/research_node("sanitation", "Sanitation", "Health", 165, 2, RESEARCH_MODE_ANALYSIS, list("hygiene"), 3))
-	register_research_node(new /datum/research_node("germ_theory", "Germ Theory", "Health", 235, 4, RESEARCH_MODE_ANALYSIS, list("sanitation"), 5))
+	register_research_node(new /datum/research_node("germ_theory", "Germ Theory", "Health", 235, 3, RESEARCH_MODE_ANALYSIS, list("sanitation"), 4))
 	register_research_node(new /datum/research_node("public_health", "Public Health", "Health", 305, 6, RESEARCH_MODE_ANALYSIS, list("germ_theory"), 7))
 	register_research_node(new /datum/research_node("municipal_water", "Municipal Waterworks", "Industrial", 270, 5, RESEARCH_MODE_ANALYSIS, list("germ_theory", "steam_power"), 6))
 	// --- Tailoring tree: Textiles (clothing by era, reachable via Weaving) ---
@@ -996,17 +999,17 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/factory_fabricator/plastic_molder" = "industrial_plastics",
 		"/obj/item/weapon/flame/lighter/random" = "assembly_line",
 		"/obj/item/weapon/flame/lighter/zippo" = "assembly_line",
-		"/obj/item/weapon/radio/walkietalkie" = "assembly_line",
-		"/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/custom/fastfoodcup" = "assembly_line",
-		"/obj/item/weapon/reagent_containers/food/drinks/plastic/cola" = "assembly_line",
-		"/obj/item/weapon/reagent_containers/food/drinks/plastic/condiment" = "assembly_line",
-		"/obj/item/weapon/reagent_containers/food/drinks/plastic/gallonjug" = "assembly_line",
-		"/obj/item/weapon/reagent_containers/food/drinks/plastic/sodacan" = "assembly_line",
-		"/obj/item/weapon/reagent_containers/food/drinks/plastic/tallcan" = "assembly_line",
+		"/obj/item/weapon/radio/walkietalkie" = "mechanized_war",
+		"/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/custom/fastfoodcup" = "industrial_plastics",
+		"/obj/item/weapon/reagent_containers/food/drinks/plastic/cola" = "industrial_plastics",
+		"/obj/item/weapon/reagent_containers/food/drinks/plastic/condiment" = "industrial_plastics",
+		"/obj/item/weapon/reagent_containers/food/drinks/plastic/gallonjug" = "industrial_plastics",
+		"/obj/item/weapon/reagent_containers/food/drinks/plastic/sodacan" = "industrial_plastics",
+		"/obj/item/weapon/reagent_containers/food/drinks/plastic/tallcan" = "industrial_plastics",
 		"/obj/item/weapon/reagent_containers/food/drinks/shaker" = "assembly_line",
 		"/obj/item/weapon/storage/foodbox/chippack" = "assembly_line",
 		"/obj/item/weapon/storage/ww2/slunch" = "assembly_line",
-		"/obj/structure/TV/television" = "assembly_line",
+		"/obj/structure/TV/television" = "automation",
 		"/obj/structure/radio/receiver/loudspeaker" = "assembly_line",
 		"/obj/structure/radio/transmitter_receiver" = "assembly_line",
 		// --- automation (17) ---
@@ -1028,7 +1031,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/factory_monitor" = "automation",
 		"/obj/item/factory_belt_assembly/tunnel" = "automation",
 		"/obj/item/factory_belt_assembly/tunnel_exit" = "automation",
-		"/obj/structure/vending/sales/vending" = "automation",
+		"/obj/structure/vending/sales/vending" = "assembly_line",
 		// --- automobiles (14) ---
 		"/obj/structure/cargo_hold" = "automobiles",
 		"/obj/structure/car_workshop" = "automobiles",
@@ -1093,7 +1096,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/gas_holder" = "utilities",
 		"/obj/structure/vehicle_garage" = "automobiles",
 		"/obj/item/vehicleparts/frame/bike" = "automobiles",
-		"/obj/item/vehicleparts/frame/boat/rhib" = "automobiles",
+		"/obj/item/vehicleparts/frame/boat/rhib" = "synthetics",
 		"/obj/structure/bed/chair/carseat/left" = "automobiles",
 		"/obj/structure/bed/chair/carseat/right" = "automobiles",
 		"/obj/structure/bed/chair/drivers" = "automobiles",
@@ -1301,7 +1304,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/gun/projectile/automatic/stationary/mg3" = "automatic_weapons",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/fnmag" = "automatic_weapons",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/nsvt" = "automatic_weapons",
-		"/obj/item/weapon/gun/projectile/automatic/stationary/autocannon" = "automatic_weapons",
+		"/obj/item/weapon/gun/projectile/automatic/stationary/autocannon" = "mechanized_war",
 		"/obj/item/ammo_magazine/emptymagazine" = "cartridge_ammo",
 		"/obj/item/ammo_magazine/emptymagazine/rifle" = "cartridge_ammo",
 		"/obj/item/stack/ammopart/casing/grenade" = "cartridge_ammo",
@@ -1311,7 +1314,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/closet/crate/cart/wooden" = "carts",
 		"/obj/covers/wood/ramp" = "carts",
 		"/obj/structure/vehicle/carriage" = "carts",
-		"/obj/structure/vehicle/bicycle/running" = "carts",
+		"/obj/structure/vehicle/bicycle/running" = "wagons_ships",
 		"/obj/structure/vehicle/raft" = "carts",
 		"/obj/structure/safehouse_depot" = "carts",
 		// --- classical_dress (37) ---
@@ -1366,10 +1369,10 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/fuelpump/star" = "combustion",
 		"/obj/structure/oil_deposits" = "combustion",
 		"/obj/structure/oilwell" = "combustion",
-		"/obj/item/weapon/offshore_survey_kit" = "combustion",
-		"/obj/item/weapon/bridge_span/offshore" = "combustion",
-		"/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore" = "combustion",
-		"/obj/structure/oilwell/offshore" = "combustion",
+		"/obj/item/weapon/offshore_survey_kit" = "modern_construction",
+		"/obj/item/weapon/bridge_span/offshore" = "modern_construction",
+		"/obj/item/weapon/reagent_containers/glass/barrel/modern/offshore" = "modern_construction",
+		"/obj/structure/oilwell/offshore" = "modern_construction",
 		"/obj/structure/refinery" = "combustion",
 		"/obj/structure/coal_liquefaction" = "industrial_plastics",
 		"/obj/structure/refinery/biofuel" = "combustion",
@@ -1412,7 +1415,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/meat_grinder" = "cooperage",
 		"/obj/structure/reagent_dispensers/largebarrel" = "cooperage",
 		// --- crossbows (3) ---
-		"/obj/item/weapon/gun/projectile/bow/compoundbow" = "crossbows",
+		"/obj/item/weapon/gun/projectile/bow/compoundbow" = "synthetics",
 		"/obj/item/weapon/gun/projectile/bow/crossbow" = "crossbows",
 		"/obj/item/weapon/gun/projectile/bow/longbow" = "crossbows",
 		// --- digital_computing (8) ---
@@ -1471,7 +1474,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/habitat_kit/orbital_workshop" = "orbital_flight",
 		"/obj/item/habitat_kit/node" = "orbital_flight",
 		"/obj/item/sector_beacon" = "orbital_flight",
-		"/obj/structure/telecom/relay/station" = "factories",
+		"/obj/structure/telecom/relay/station" = "electricity",
 		"/obj/item/connector/riser/coupler" = "orbital_flight",
 		"/obj/structure/orbit_thruster" = "orbital_flight",
 		"/obj/structure/civ_generator/solar/wing/tracking" = "orbital_flight",
@@ -1563,13 +1566,13 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/stack/money/goldcoin" = "early_economy",
 		"/obj/item/stack/money/silvercoin" = "early_economy",
 		"/obj/item/weapon/storage/bag/cash" = "early_economy",
-		"/obj/structure/closet/crate/cash_register" = "early_economy",
+		"/obj/structure/closet/crate/cash_register" = "factories",
 		"/obj/structure/specialist_trader/apothecary" = "early_economy",
 		"/obj/structure/specialist_trader/armourer" = "early_economy",
 		"/obj/structure/specialist_trader/jeweller" = "early_economy",
 		"/obj/structure/specialist_trader/provisioner" = "early_economy",
 		"/obj/structure/specialist_trader/scrap_dealer" = "early_economy",
-		"/obj/structure/stockmarket" = "early_economy",
+		"/obj/structure/stockmarket" = "printing_currency",
 		"/obj/structure/supplier" = "early_economy",
 		"/obj/structure/vending/sales/market_stall" = "early_economy",
 		"/obj/structure/voting" = "early_economy",
@@ -1584,8 +1587,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/lift_drive/electric" = "electricity",
 		"/obj/structure/lift_call/button" = "electricity",
 		"/obj/item/stack/cable_coil/blue" = "electricity",
-		"/obj/item/stack/data_lan_cable" = "electricity",
-		"/obj/item/stack/data_lan_cable/sealed" = "electricity",
+		"/obj/item/stack/data_lan_cable" = "electronic_computing",
+		"/obj/item/stack/data_lan_cable/sealed" = "electronic_computing",
 		"/obj/item/stack/cable_coil/cyan" = "electricity",
 		"/obj/item/stack/cable_coil/green" = "electricity",
 		"/obj/item/stack/cable_coil/iron" = "electricity",
@@ -1601,7 +1604,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/stack/cable_coil/yellow" = "electricity",
 		"/obj/item/stack/material/electronics" = "electricity",
 		"/obj/structure/grinder/constructed" = "electricity",
-		"/obj/structure/telegraph" = "electricity",
+		"/obj/structure/telegraph" = "galvanic_cells",
 		"/obj/structure/weather_instrument/station" = "electricity",
 		"/obj/structure/teleprinter" = "electricity",
 		// Wind chargers (1920s-30s) need only dynamos and cable.
@@ -1656,20 +1659,20 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/closet" = "factories",
 		"/obj/structure/closet/crate" = "factories",
 		"/obj/structure/closet/crate/bin" = "factories",
-		"/obj/structure/radio" = "factories",
-        "/obj/structure/telecom" = "factories",
-        "/obj/structure/telecom/station" = "factories",
-        "/obj/structure/telecom/relay" = "factories",
-        "/obj/structure/telecom/antenna" = "factories",
-        "/obj/structure/telecom/tv" = "assembly_line",
-        "/obj/item/tv_camera" = "assembly_line",
-        "/obj/item/tv_camera/street" = "assembly_line",
-        "/obj/item/tv_camera/helmet" = "assembly_line",
-        "/obj/structure/telecom/station/tv" = "assembly_line",
+		"/obj/structure/radio" = "electricity",
+        "/obj/structure/telecom" = "electricity",
+        "/obj/structure/telecom/station" = "electricity",
+        "/obj/structure/telecom/relay" = "electricity",
+        "/obj/structure/telecom/antenna" = "electricity",
+        "/obj/structure/telecom/tv" = "automation",
+        "/obj/item/tv_camera" = "automation",
+        "/obj/item/tv_camera/street" = "automation",
+        "/obj/item/tv_camera/helmet" = "automation",
+        "/obj/structure/telecom/station/tv" = "automation",
         "/obj/structure/telecom/terminal" = "assembly_line",
-        "/obj/structure/telecom/terminal/data_lan" = "assembly_line",
+        "/obj/structure/telecom/terminal/data_lan" = "electronic_computing",
         "/obj/item/weapon/telephone/landline" = "utilities",
-		"/obj/structure/radio/transmitter" = "factories",
+		"/obj/structure/radio/transmitter" = "electricity",
 		// --- field_artillery (7) ---
 		"/obj/item/stack/ammopart/casing/artillery" = "field_artillery",
 		"/obj/item/stack/ammopart/casing/tank" = "field_artillery",
@@ -1701,7 +1704,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/prosthesis/hook" = "field_surgery",
 		"/obj/item/weapon/surgery/dental_forceps" = "field_surgery",
 		"/obj/item/weapon/surgery/dental_forceps/bronze" = "field_surgery",
-		"/obj/item/weapon/reagent_containers/syringe" = "field_surgery",
+		"/obj/item/weapon/reagent_containers/syringe" = "anesthetic_surgery",
 		"/obj/item/weapon/storage/firstaid/surgery_empty" = "field_surgery",
 		"/obj/item/weapon/storage/organ_box" = "field_surgery",
 		"/obj/item/weapon/surgery/bone_saw" = "field_surgery",
@@ -1847,9 +1850,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/storage/belt/lizard_belt" = "fine_garments",
 		"/obj/item/weapon/storage/briefcase" = "fine_garments",
 		// --- fortifications (29) ---
-		"/obj/item/stack/material/barbwire" = "fortifications",
+		"/obj/item/stack/material/barbwire" = "field_artillery",
 		"/obj/item/weapon/barrier/sandbag/empty" = "fortifications",
-		"/obj/structure/barbwire" = "fortifications",
+		"/obj/structure/barbwire" = "field_artillery",
 		"/obj/structure/barricade/jap_h" = "fortifications",
 		"/obj/structure/barricade/jap_h_l" = "fortifications",
 		"/obj/structure/barricade/jap_h_r" = "fortifications",
@@ -1920,7 +1923,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/stack/ammopart/bullet" = "gunpowder",
 		"/obj/item/stack/ammopart/musketball" = "gunpowder",
 		"/obj/item/stack/ammopart/musketball_pistol" = "gunpowder",
-		"/obj/item/weapon/grenade/dynamite" = "gunpowder",
+		"/obj/item/weapon/grenade/dynamite" = "deep_quarrying",
 		"/obj/item/weapon/gun/projectile/ancient/arquebus" = "gunpowder",
 		"/obj/item/weapon/gun/projectile/ancient/firelance" = "gunpowder",
 		"/obj/item/weapon/gun/projectile/ancient/handcannon" = "gunpowder",
@@ -2171,9 +2174,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/grenade/smokebomb/marker/yellow" = "selfloading_firearms",
 		"/obj/item/weapon/grenade/smokebomb/marker/purple" = "selfloading_firearms",
 		"/obj/item/weapon/motion_detector" = "digital_computing",
-		"/obj/item/weapon/mine_detector" = "electricity",
+		"/obj/item/weapon/mine_detector" = "mechanized_war",
 		"/obj/item/weapon/attachment/scope/adjustable/binoculars/binoculars/rangefinder" = "consumer_electronics",
-		"/obj/item/clothing/glasses/nvg" = "consumer_electronics",
+		"/obj/item/clothing/glasses/nvg" = "electronic_computing",
 		"/obj/item/weapon/breaching_charge" = "automatic_weapons",
 		"/obj/item/helmet_camera" = "digital_computing",
 		"/obj/item/overwatch_laptop" = "digital_computing",
@@ -2204,7 +2207,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/clothing/head/helmet/medieval/nomads/arab3" = "mail_plate",
 		"/obj/item/clothing/head/helmet/medieval/nomads/arab4" = "mail_plate",
 		// --- manufactured_furniture (7) ---
-		"/obj/item/weapon/radio" = "manufactured_furniture",
+		"/obj/item/weapon/radio" = "electricity",
 		"/obj/structure/bed/chair/office/dark" = "manufactured_furniture",
 		"/obj/structure/bed/chair/office/light" = "manufactured_furniture",
 		"/obj/structure/bed/chair/steel" = "manufactured_furniture",
@@ -2280,8 +2283,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/gem_tester" = "optics_instruments",
 		"/obj/item/gem_tester/scale" = "optics_instruments",
 		"/obj/item/clothing/accessory/storage/lanyard/fob_chain" = "optics_instruments",
-		"/obj/item/camera/early" = "optics_instruments",
-		"/obj/item/camera_film" = "optics_instruments",
+		"/obj/item/camera/early" = "factories",
+		"/obj/item/camera_film" = "factories",
 		"/obj/item/clothing/glasses/gglasses" = "optics_instruments",
 		"/obj/item/clothing/glasses/redlense" = "optics_instruments",
 		"/obj/item/clothing/glasses/sunglasses" = "optics_instruments",
@@ -2353,7 +2356,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/reagent_dispensers/cistern" = "paved_infrastructure",
 		"/obj/covers/road" = "paved_infrastructure",
 		"/obj/covers/roads/cobble" = "paved_infrastructure",
-		"/obj/covers/roads/modern" = "paved_infrastructure",
+		"/obj/covers/roads/modern" = "reinforced_concrete",
 		"/obj/covers/roads/modern/runway" = "powered_flight",
 		"/obj/covers/roads/roman" = "paved_infrastructure",
 		"/obj/structure/culvert" = "paved_infrastructure",
@@ -3136,7 +3139,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/lamp/grow_light/climate_controller" = "utilities",
 		"/obj/structure/lamp/lamppost_small" = "utilities",
 		"/obj/structure/searchlight" = "utilities",
-		"/obj/structure/phoneline" = "utilities",
+		"/obj/structure/phoneline" = "galvanic_cells",
 		"/obj/structure/telex" = "utilities",
 		// --- wagons_ships (29) ---
 		"/obj/structure/canal_lock" = "wagons_ships",
@@ -3175,7 +3178,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/vehicleparts/axis/ship" = "wagons_ships",
 		"/obj/structure/vehicleparts/axis/ship/heavy" = "wagons_ships",
 		"/obj/structure/vehicleparts/frame/ship" = "wagons_ships",
-		"/obj/structure/vehicleparts/frame/ship/steel" = "wagons_ships",
+		"/obj/structure/vehicleparts/frame/ship/steel" = "steelmaking",
 		"/obj/structure/vehicleparts/frame/ship/steel/ramp" = "mechanized_war",
 		"/obj/structure/vehicleparts/movement/sail" = "wagons_ships",
 		"/obj/structure/vehicleparts/movement/sail/crows_nest" = "wagons_ships",

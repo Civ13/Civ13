@@ -82,7 +82,7 @@ class RollingStock(unittest.TestCase):
         self.assertLess(usual * factor('aluminium'), usual)
         self.assertIn('frame_material = "wood"', running)
         self.assertEqual(NEEDS['/obj/structure/vehicle/bicycle/running']['inputs'], {'/obj/item/machine_part/wheel': 2})
-        self.assertIn('"/obj/structure/vehicle/bicycle/running" = "carts"', RESEARCH)
+        self.assertIn('"/obj/structure/vehicle/bicycle/running" = "wagons_ships"', RESEARCH)
         self.assertIn(',running bike,/obj/structure/vehicle/bicycle/running,6,200,', CATALOG)
 
 
