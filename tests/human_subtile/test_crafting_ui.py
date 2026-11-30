@@ -112,11 +112,12 @@ def restore_crafting_projection(path, source):
         # (tests/mining_yields), each continent's ore rates (tests/provinces) and
         # an ore vein counted as Natural Science field work (tests/late_research),
         # deeper underground levels reading the surface area (tests/building_levels --cave)
-        # zero-chance guards on fuel ore rolls, and the finite blast quarry ore split.
+        # zero-chance guards on fuel ore rolls, the finite blast quarry ore split and
+        # the firedamp and blackdamp roll (tests/mine_damp).
         mining_start = source.index('/turf/proc/mining_proc(')
         mining_end = source.index('/turf/floor/dirt/underground/attack_hand(', mining_start)
         mining = source[mining_start:mining_end]
-        if hashlib.sha256(mining.encode()).hexdigest() != 'f0bbe6a6b6b74c0b8fccc0db0c9b11d5fba1895350fad04020ef8599182cff0d':
+        if hashlib.sha256(mining.encode()).hexdigest() != '8ca973d1b11447ada72d4b9b5ecf0d5e5eb226b04f5f6735cd82cb9f00ed6dc3':
             raise AssertionError('unreviewed mining yield projection drift')
         previous = read('tests/human_subtile/fixtures/mining_before_multi_drop.dm.txt').rstrip('\n') + '\n' * 2
         source = source[:mining_start] + previous + source[mining_end:]
