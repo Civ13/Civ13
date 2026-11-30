@@ -1134,6 +1134,7 @@
 		if (H)
 			var/material/M = get_material_by_name("stone")
 			to_chat(H, SPAN_GREEN_BOLD("You found some usable <font color=[M.icon_colour]><b>stone</font> rocks</b>!"))
+			ruin_map_found_in_rock(src, H) // now and then an old map to a buried ruin (ruin_maps.dm)
 	change_the_turf()
 	return
 

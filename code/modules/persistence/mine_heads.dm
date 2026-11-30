@@ -81,7 +81,8 @@ var/global/mine_heads_read_at = 0
 	if(!isturf(T) || !map || !shard_group.enabled)
 		return null
 	if(istype(map, /obj/map_metadata/nomads/mine))
-		if(!mine_world() || !underground_depth_of(T.z))
+		// A buried ruin is no mine: no drift leaves it (ruin_world.dm).
+		if(istype(map, /obj/map_metadata/nomads/mine/ruin) || !mine_world() || !underground_depth_of(T.z))
 			return null
 		// Beside the bedrock rim of a mine floor.
 		if(T.x == 2 || T.y == 2 || T.x == world.maxx - 1 || T.y == world.maxy - 1)
@@ -99,6 +100,8 @@ var/global/mine_heads_read_at = 0
 		if("pit") return "pit mine"
 		if("deep") return "deep shaft"
 		if("drift") return "drift"
+	if(ruin_flavor_tier(flavor))
+		return "buried ruin"
 	return "mine"
 
 // Why a head cannot be dug at T, or null.
@@ -212,6 +215,9 @@ var/global/mine_heads_read_at = 0
 	var/list/entry = mine_entry()
 	if(!entry)
 		return "No word comes up the shaft. Try again in a minute."
+	var/spent = spent_reason()
+	if(spent)
+		return spent
 	var/list/store = entry["store"]
 	if(islist(store) && flavor == "drift")
 		return "The drift has fallen in. What it left lies in the entrance store at the mine head up on the surface; once that is emptied the drift can be opened again."
@@ -364,7 +370,7 @@ var/global/mine_heads_read_at = 0
 	var/list/options = list("Take something", "Take everything", "Leave it")
 	if(!mines_enabled() || mine_entry()?["store"] == null)
 		options.Insert(3, "Climb down")
-	var/choice = WWinput(user, "The entrance store holds [count] thing\s the mine left when it fell in. Take them out; the mine forms again once it is empty.", "Entrance store", "Take something", options)
+	var/choice = WWinput(user, store_prompt(count), "Entrance store", "Take something", options)
 	if(choice == "Climb down")
 		return FALSE
 	if(!Adjacent(user) || user.stat != CONSCIOUS || QDELETED(src))
@@ -450,13 +456,35 @@ var/global/mine_heads_read_at = 0
 			log_game("Mine heads: the coordinator answered the empty store of [id]: [outcome[2]]")
 	mine_heads_read()
 
+/obj/structure/region_gate/mine_head/proc/store_prompt(count)
+	return "The entrance store holds [count] thing\s the mine left when it fell in. Take them out; the mine forms again once it is empty."
+
+// Why this head can never be climbed down again (an explored ruin: ruin_maps.dm), or null.
+/obj/structure/region_gate/mine_head/proc/spent_reason()
+	return null
+
+// What the first descent asks the coordinator for (op dig), standing at T.
+/obj/structure/region_gate/mine_head/proc/dig_request(mob/living/human/user, turf/T)
+	var/depth = mine_head_depth(T)
+	. = list("op" = "dig", "actor" = user.ckey, "flavor" = flavor, "head" = list("x" = T.x, "y" = T.y, "depth" = depth),
+		"top_depth" = flavor == "deep" ? depth + 1 : max(depth, 1))
+	if(flavor == "drift")
+		var/list/info = mine_world()
+		.["parent"] = info ? info["mine"] : null
+	else
+		.["origin_map"] = map.ID
+
+// What the first descent is asked to confirm.
+/obj/structure/region_gate/mine_head/proc/open_prompt()
+	return "Open a new [mine_head_flavor_name(flavor)] here? It is its own small world: it forms now, falls in once nobody is left inside, and forms afresh with new rock the next time it is opened. Each account opens one new mine every three hours."
+
 // TRUE when climbing down must first ask for the mine: its first descent, or
 // a mine with no world (fallen in with an empty store, or one that could not form).
 /obj/structure/region_gate/mine_head/proc/needs_opening()
 	if(!mine_id)
 		return TRUE
 	var/list/entry = mine_entry()
-	if(!entry || islist(entry["store"]))
+	if(!entry || islist(entry["store"]) || spent_reason())
 		return FALSE
 	var/list/trip = entry["trip"]
 	return !islist(trip) || trip["state"] == "REFUSED"
@@ -467,16 +495,9 @@ var/global/mine_heads_read_at = 0
 	var/turf/T = get_turf(src)
 	var/list/body
 	if(!mine_id)
-		if(player_alert(user, "Open a new [mine_head_flavor_name(flavor)] here? It is its own small world: it forms now, falls in once nobody is left inside, and forms afresh with new rock the next time it is opened. Each account opens one new mine every three hours.", "Mine head", list("Open it", "Not now")) != "Open it")
+		if(player_alert(user, open_prompt(), name, list("Open it", "Not now")) != "Open it")
 			return "You leave the shaft for now."
-		var/depth = mine_head_depth(T)
-		body = list("op" = "dig", "actor" = user.ckey, "flavor" = flavor, "head" = list("x" = T.x, "y" = T.y, "depth" = depth),
-			"top_depth" = flavor == "deep" ? depth + 1 : max(depth, 1))
-		if(flavor == "drift")
-			var/list/info = mine_world()
-			body["parent"] = info ? info["mine"] : null
-		else
-			body["origin_map"] = map.ID
+		body = dig_request(user, T)
 	else
 		body = list("op" = "open", "actor" = user.ckey, "mine" = mine_id)
 	busy = TRUE

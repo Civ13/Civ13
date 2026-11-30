@@ -464,7 +464,9 @@ Each phase is its own PR, merged on local compile, tests and preflight.
 | 3. Entrances, trips and collapse | The coordinator's mine service (built: dig and open asks, slots shared with lands, trips and the `/mines` list). Mine heads, descent and the way up, death and the group switch (built). The entrance store at the head (built). Sleepers carried up, the timed collapse with warnings and the called collapse (built). Pit, deep-shaft and drift digs with their placement rules, spacing and cooldown, descend and climb through `region_gate/travel()` with carts, wake hold, death and disconnect rules, blocked-head return, the timed and called collapse with warnings, the entrance store at the head (take out only, open only while collapsed, reports when empty), bringing every character up (online, asleep, long sleepers). | Two-world native fixture: down and up with gear and a loaded cart, death in the mine, reconnect inside, a sleeper brought up offline, a timed collapse with three players inside (all arrive with their gear), destroyed head, refused spacing and cooldown, a reopened mine with new rock, items left on a floor taken from the entrance store, a head refusing a new mine until its store is empty. |
 | 4. Rollout | Enabled by a group config switch, default off, then on for the Persistence group. Wiki guide after merge. | Measured with players; Val turns it on. |
 
-Treasure maps' Buried Ruins then reuse Phase 1's pool with `content: ruin`.
+Treasure maps' Buried Ruins reuse Phase 1's pool (built 2026-11-30): a ruin is a
+mine record of flavor `ruin_survey`, `ruin_expedition` or `ruin_deep`, shown as
+content `ruin`, behind the group option `ruins` ([as built](treasure-maps/README.md#as-built)).
 
 ## Decisions for Val
 

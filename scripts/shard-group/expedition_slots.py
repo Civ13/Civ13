@@ -256,6 +256,8 @@ def release_mine(group, host, region_id, now=None):
         spill = mine_records.read_spill(spill_path, mine, generation)
         stored = len(spill['items'])
         mine_records.fill_store(slots_dir(group), mine_id, spill, now=now)
+        # A buried ruin whose world ran to the end is explored: it never forms again.
+        mine_records.spend_ruin(slots_dir(group), mine_id, now=now)
     elif removed:
         raise Refused('mine %s saved but has not handed over what was left lying in it (%s); its save is kept'
                       % (mine_id, MINE_SPILL_FILE))
@@ -288,7 +290,10 @@ def check_free(group, host, region_id):
 
 
 def default_mine_build(record, out):
-    """Builds the map of a new mine world into out and returns its path."""
+    """Builds the map of a new mine world (or buried ruin) into out and returns its path."""
+    if record['flavor'] in mine_records.RUINS:
+        from tools.procedural_maps.ruin import build_ruin
+        return build_ruin(record, out)
     from tools.procedural_maps.mine import build_mine
     return build_mine(record, out)
 
@@ -462,6 +467,8 @@ def status(group):
             entry.update(mine=record.get('mine'), flavor=world.get('flavor'), origin=world.get('origin'),
                          top_depth=world.get('top_depth'), floors=world.get('floors'), generation=world.get('generation'),
                          given_at=record.get('given_at'), phase=record.get('phase'))
+            if world.get('flavor') in mine_records.RUINS:
+                entry['content'] = 'ruin'  # a buried ruin rides the mine slots
         if record['state'] == 'LAND':
             entry.update(key=record.get('key'), given_at=record.get('given_at'), map=record.get('map'),
                          land=record.get('world'), phase=record.get('phase'))

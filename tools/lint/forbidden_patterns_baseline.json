@@ -118,7 +118,7 @@
       "code/game/objects/items/weapons/storage/storage.dm": 1,
       "code/game/objects/items/weapons/swords_axes_etc.dm": 2,
       "code/game/objects/items/weapons/tools.dm": 2,
-      "code/game/objects/items/weapons/trays.dm": 2,
+      "code/game/objects/items/weapons/trays.dm": 1,
       "code/game/objects/map_metadata/_map_metadata.dm": 10,
       "code/game/objects/map_metadata/abashiri.dm": 5,
       "code/game/objects/map_metadata/african_warlords.dm": 2,
