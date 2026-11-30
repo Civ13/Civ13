@@ -101,8 +101,7 @@
 		done += "storm"
 		voyage_hazard(mine)
 		return TRUE
-	// A sea lane (sea_lanes.dm) crosses no chart: nothing to sight on it.
-	if (!("sighting" in done) && mine["kind"] != "lane" && prob(VOYAGE_SIGHTING_CHANCE * (islist(W) ? W["sight"] : 1)))
+	if (!("sighting" in done) && prob(VOYAGE_SIGHTING_CHANCE * (islist(W) ? W["sight"] : 1)))
 		done += "sighting"
 		voyage_sighting(mine)
 		return TRUE

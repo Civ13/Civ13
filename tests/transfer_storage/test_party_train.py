@@ -97,9 +97,11 @@ class PartyTrainTests(unittest.TestCase):
         self.assertIn(OFFICE + '/ex_act(severity)\n\treturn', TRAIN)
 
     def test_trails_never_lead_to_the_rail_yard(self):
+        # No trail is set any more; a launch pad never flies to the rail yard.
         trails = read('code/modules/persistence/region_trails.dm')
-        self.assertIn('return region_trail_peer_choices()', proc(trails, '/obj/structure/region_gate/trail_marker/proc/peer_choices'))
-        self.assertIn('if(peer["kind"] == "RAILYARD") continue', proc(trails, '/proc/region_trail_peer_choices'))
+        self.assertIn('return list()', proc(trails, '/obj/structure/region_gate/trail_marker/proc/peer_choices'))
+        lander = read('code/modules/space/lander.dm')
+        self.assertIn('peer["kind"] == "RAILYARD"', proc(lander, '/obj/structure/region_gate/trail_marker/launch_pad/peer_choices'))
 
     def test_closed_until_every_material_is_delivered(self):
         closed = proc(TRAIN, OFFICE + '/closed_reason')

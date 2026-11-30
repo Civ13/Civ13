@@ -827,7 +827,6 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/reagent_containers/food/snacks/ramen" = "pottery_storage",
 		"/obj/item/weapon/reagent_containers/food/snacks/rawlobster/boiled" = "pottery_storage",
 		// primitive_construction
-		"/obj/structure/region_gate/trail_marker" = "primitive_construction",
 		// rail_steam
 		"/obj/item/weapon/fishing/trawl" = "rail_steam",
 		"/obj/structure/region_gate/railway_station" = "rail_steam",

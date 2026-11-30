@@ -166,36 +166,17 @@
 		return load
 	return null
 
+// The continents are reached by sailing off the map edge (ship_edge_crossing.dm);
+// a voyage is plotted at the chart station, to a land across the sea.
 /obj/structure/hull_tiller/proc/voyage_menu(mob/living/human/H)
-	// Known lands across the sea (sea_lanes.dm) need no chart.
-	// Over the map edges the continents are reached by sailing off them (ship_edge_crossing.dm).
-	var/list/known = sea_edge_travel_on() ? list() : sea_lane_destinations()
 	var/reason = voyage_refusal(H)
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return
-	if (!length(known))
-		sea_chart_orders(H)
-		return
-	var/choice = WWinput(H, "Choose a fixed sea lane. For expeditions, plot a course at the chart station.", craft.name, "Stay", known + list("Chart station", "Stay"))
-	if (QDELETED(src) || QDELETED(H) || get_dist(H, src) > 1 || !craft)
-		return
-	if (choice == "Chart station")
-		sea_chart_orders(H)
-		return
-	var/list/lane = known[choice]
-	if (!lane)
-		return
-	reason = landfall_rest_refusal() || voyage_refusal(H)
-	if (reason)
-		to_chat(H, SPAN_WARNING(reason))
-		return
-	if (provisions_menu(H, lane[2]))
-		set_out(H, "lane", lane[1], 0, voyage_owner(H), lane[2], copytext(choice, 1, findtext(choice, ",")))
+	sea_chart_orders(H)
 
 // Sets her on a voyage of minutes chart tiles' time. A course asks the world
-// directory for the land at once, so it can be opened while she sails. A
-// "lane" voyage (sea_lanes.dm) sails for the region id x, already open.
+// directory for the land at once, so it can be opened while she sails.
 /obj/structure/hull_tiller/proc/set_out(mob/living/human/H, kind, x, y, owner, tiles_time, label, route_seed = null, planned_tile_time = null, list/waters = null)
 	// Her crew's prompts slept: another of them may have sent her somewhere meanwhile.
 	var/reason = voyage ? "She is already on a voyage." : crossing_hold_refusal()
@@ -234,7 +215,7 @@
 		"crew" = voyage_crew_accounts(), "course_body" = kind == "course" ? voyage_course_body(x, y, owner, by, id, route_seed) : null, "unconfirmed" = unconfirmed)
 	if (unconfirmed)
 		log_game("Voyage: no answer to the [craft.name]'s course (voyage [id]); she sails on it and asks again under way.")
-	log_game("Voyage: [key_name(H)] set the [craft.name] on a [kind] voyage to [kind == "lane" ? "the region [x]" : "chart tile [x],[y]"] for [owner || H.ckey] (voyage [id], [crew] crew, [voyage["stores"]]/[voyage["rations"]] rations).")
+	log_game("Voyage: [key_name(H)] set the [craft.name] on a [kind] voyage to chart tile [x],[y] for [owner || H.ckey] (voyage [id], [crew] crew, [voyage["stores"]]/[voyage["rations"]] rations).")
 	var/minutes = round(tiles_time * tile / 600, 1)
 	craft.crew_message(SPAN_NOTICE("[H] at the tiller: the [craft.name] sets out for [label][islist(waters) ? " across [waters["name"]]" : ""]. About [max(1, minutes)] minute\s at sea. Stay aboard: whoever leaves her is left behind."))
 	voyage_sea_show() // Her crew see the sea go by (voyage_sea.dm).
@@ -294,7 +275,7 @@
 	if (left > 0)
 		var/list/W = voyage["waters"]
 		return "The [craft.name] is at sea[islist(W) ? " in [W["name"]]" : ""], bound for [voyage["label"]]: about [left] minute\s to go."
-	return (voyage["kind"] in list("course", "lane")) ? "The [craft.name] stands off [voyage["label"]]. The coast is not yet in sight." : "The [craft.name] is coming back from [voyage["label"]]."
+	return voyage["kind"] == "course" ? "The [craft.name] stands off [voyage["label"]]. The coast is not yet in sight." : "The [craft.name] is coming back from [voyage["label"]]."
 
 /obj/structure/hull_tiller/proc/voyage_status_menu(mob/living/human/H)
 	// Bound for a land that was asked to wake: she holds her course for it.
@@ -381,9 +362,6 @@
 	else if (mine["kind"] == "scout")
 		voyage_scouted(mine)
 		return
-	else if (mine["kind"] == "lane")
-		if (voyage_lane_landfall(mine))
-			return
 	else if (voyage_landfall(mine))
 		return
 	if (voyage == mine && !QDELETED(src))
@@ -450,32 +428,6 @@
 				return TRUE
 	if (overdue)
 		log_game("Voyage: the [craft.name] gave up waiting off chart tile [mine["x"]],[mine["y"]]: [problem] (voyage [mine["id"]]).")
-		end_voyage(SPAN_WARNING("The [craft.name] turns back: [problem]"))
-		return TRUE
-	if (mine["said"] != problem)
-		mine["said"] = problem
-		craft.crew_message(SPAN_NOTICE("[problem] The [craft.name] stands off and waits."))
-	return FALSE
-
-// A voyage along a sea lane (sea_lanes.dm) is over the sea: she crosses to the
-// known land at once, or waits off its coast while its world wakes. TRUE when
-// the voyage is over.
-/obj/structure/hull_tiller/proc/voyage_lane_landfall(list/mine)
-	var/id = mine["x"]
-	var/list/peer = shard_group.peers[id]
-	var/overdue = world.time > mine["ends"] + VOYAGE_WAIT_MAX
-	var/problem = null
-	if (!peer || shard_group.peer_closed(id) || !(peer["state"] == "UP" || shard_group.peer_wakeable(id)))
-		problem = "The coast is not yet in sight."
-	else
-		voyage_eat(mine) // what she ate at sea stays behind
-		problem = cross(id, null, mine["id"])
-		if (problem && voyage != mine)
-			return TRUE
-		if (!problem)
-			return TRUE
-	if (overdue)
-		log_game("Voyage: the [craft.name] gave up waiting off [id]: [problem] (voyage [mine["id"]]).")
 		end_voyage(SPAN_WARNING("The [craft.name] turns back: [problem]"))
 		return TRUE
 	if (mine["said"] != problem)
