@@ -6,7 +6,8 @@
 //   them clean, as washing with soap does (rinse_wounds()). Without that
 //   knowledge the click drinks or washes as before.
 // - Bone setting (Field Surgery): working a second splint on a splinted
-//   break sets the bone once, halving what is left of its mending.
+//   break sets the bone once, halving what is left of its mending. An open
+//   fracture needs Surgical Theory and a clean wound (open_fractures.dm).
 
 #define WOUND_RINSE_ALCOHOL 5
 #define WOUND_RINSE_TIME 30
@@ -108,12 +109,18 @@
 	if (H == user)
 		to_chat(user, SPAN_WARNING("You can't set a bone in your own [affecting.name]; someone else has to."))
 		return TRUE
+	var/refusal = affecting.open_fracture_refusal(user) // open_fractures.dm
+	if (refusal)
+		to_chat(user, SPAN_WARNING(refusal))
+		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts setting the bone in [H]'s [affecting.name]."), SPAN_NOTICE("You start setting the bone in [H]'s [affecting.name]."))
 	if (!kneel_wait(user, H, BONE_SET_TIME))
 		return TRUE
 	if (QDELETED(H) || QDELETED(affecting) || H.get_organ(affecting.limb_name) != affecting || !user.Adjacent(H))
 		return TRUE
 	if (!(affecting.status & ORGAN_BROKEN) || !(affecting.status & ORGAN_SPLINTED) || affecting.bone_set)
+		return TRUE
+	if (affecting.open_fracture_refusal(user))
 		return TRUE
 	affecting.bone_set = TRUE
 	affecting.fracture_heal_ticks += round((FRACTURE_HEAL_TICKS - affecting.fracture_heal_ticks) / 2)
