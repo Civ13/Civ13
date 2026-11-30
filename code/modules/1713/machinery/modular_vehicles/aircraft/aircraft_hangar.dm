@@ -21,9 +21,10 @@
 	switch (model)
 		if ("Cabin plane", "Cargo plane", "Twin-engine plane", "Airliner")
 			return "aviation_rocketry"
-		// A turboshaft helicopter (helicopter.dm) is a 1950s machine.
+		// A turboshaft helicopter (helicopter.dm) is a 1950s machine: the
+		// same all-metal subject as the later planes, not spaceflight.
 		if ("Helicopter")
-			return "rocketry"
+			return "aviation_rocketry"
 	return "powered_flight"
 
 /obj/structure/car_workshop/hangar/model_missing_research(mob/living/human/H, model)
@@ -66,7 +67,7 @@
 	return list("wood" = 40, "steel" = 10, "glass" = 6, "cloth" = 8, "cable" = 8, "wheels" = 4)
 
 /obj/structure/car_workshop/hangar/menu_text()
-	return "Stored: [stock["wood"] || 0] wood, [stock["aluminium"] || 0] aluminium, [stock["steel"]] steel, [stock["glass"]] glass, [stock["cloth"]] cloth, [stock["cable"]] cable, [stock["wheels"]] wheels. Costs are airframe/steel/glass/cloth/cable/wheels. Wooden airframes: the light plane (2 seats) costs 40 wood/10/6/8/8/4; the trainer (2 seats, 3x3) costs 28 wood/8/4/6/6/4 and lifts off soonest. Aluminium airframes: the cabin plane (4 seats) costs 48 aluminium/16/8/8/8/4 and needs a slightly longer roll; the cargo plane (pilot and three cargo bays) costs 44 aluminium/16/6/2/8/4; the twin-engine plane (4 seats, two engines) costs 64 aluminium/26/8/6/14/4 and needs the 5x5 square northeast of the press clear; the airliner (pilot and six cabin seats either side of an aisle, two engines) costs 90 aluminium/26/14/12/16/4 and needs a 6x6 square clear; the helicopter (pilot, co-pilot and five cabin seats, a turboshaft engine burning diesel) costs 80 aluminium/34/12/8/20/4, needs Rocketry research and a 7x7 square clear. Use a plane vehicle sheet on the press to build its design; the bay it needs depends on the sheet. Keep the northeast 4x4 bay empty; the plane needs a long clear roll to take off, shorter on a runway. Taxi a landed plane into the bay to hangar it."
+	return "Stored: [stock["wood"] || 0] wood, [stock["aluminium"] || 0] aluminium, [stock["steel"]] steel, [stock["glass"]] glass, [stock["cloth"]] cloth, [stock["cable"]] cable, [stock["wheels"]] wheels. Costs are airframe/steel/glass/cloth/cable/wheels. Wooden airframes: the light plane (2 seats) costs 40 wood/10/6/8/8/4; the trainer (2 seats, 3x3) costs 28 wood/8/4/6/6/4 and lifts off soonest. Aluminium airframes: the cabin plane (4 seats) costs 48 aluminium/16/8/8/8/4 and needs a slightly longer roll; the cargo plane (pilot and three cargo bays) costs 44 aluminium/16/6/2/8/4; the twin-engine plane (4 seats, two engines) costs 64 aluminium/26/8/6/14/4 and needs the 5x5 square northeast of the press clear; the airliner (pilot and six cabin seats either side of an aisle, two engines) costs 90 aluminium/26/14/12/16/4 and needs a 6x6 square clear; the helicopter (pilot, co-pilot and five cabin seats, a turboshaft engine burning diesel) costs 80 aluminium/34/12/8/20/4, needs Aviation & Rocketry research and a 7x7 square clear. Use a plane vehicle sheet on the press to build its design; the bay it needs depends on the sheet. Keep the northeast 4x4 bay empty; the plane needs a long clear roll to take off, shorter on a runway. Taxi a landed plane into the bay to hangar it."
 
 /obj/structure/car_workshop/hangar/assembled_message(model)
 	if (model == "Helicopter")

@@ -20,3 +20,16 @@
 /// The longest airframe a builder may lay or draw (aircraft_assembly.dm,
 /// craft/vehicle_draught.dm): the airliner's six sections, nose to tail.
 #define AIRCRAFT_MAX_LENGTH 6
+
+// Helicopters (aircraft/helicopter.dm, helicopter_controls.dm and the
+// pilot's instrument panel in _onclick/hud/hud_helicopter.dm).
+/// Deciseconds the rotor needs to spool up before the skids leave the ground.
+#define HELICOPTER_SPOOL_TIME (3 SECONDS)
+/// Rotor speed, in percent: flying, drooping under a heavy pull, idling on
+/// the ground, and the least that still lands her when the engine is out.
+#define HELICOPTER_ROTOR_FLIGHT 100
+#define HELICOPTER_ROTOR_DROOP 92
+#define HELICOPTER_ROTOR_IDLE 60
+#define HELICOPTER_ROTOR_MIN_LAND 70
+/// Collective notches either side of a hover.
+#define HELICOPTER_COLLECTIVE_MAX 2
