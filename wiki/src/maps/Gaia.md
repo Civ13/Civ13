@@ -6,7 +6,7 @@ Gaia is the mainland of the persistent worlds, one of the [regions of the world]
 
 ## Getting there
 
-Gaia lies in the Atlantic, across the sea to the east of the Americas and west of Europe and Africa, with Greenland to its north. It is an island, so no walk leads here. Build a ship, bring it near the edge of any other land's coast and set out on a voyage: Gaia is on the list, about 6 minutes' sailing from North America and 7 from South America (see [Sailing between the continents](../guides/Guide_to_Boats.md#sailing-between-the-continents)). You arrive anchored off Gaia's west coast, and sail back the same way. A plane can fly here too (see [Flying to another continent](../guides/Guide_to_Aircraft.md#flying-to-another-continent)). A trail marked out by players can also lead here once the staff approve it (see [Marking out a new trail](../guides/Guide_to_Travel.md#marking-out-a-new-trail)).
+Gaia lies in the Atlantic, across the sea to the east of the Americas and west of Europe and Africa, with Greenland to its north. It is an island, so no walk leads here. Build a ship and sail her over the horizon into the Atlantic, from the east edge of North or South America or the west edge of Europe or Africa, then sail against the breakers round Gaia to come ashore on that side (see [Sailing between the continents](../guides/Guide_to_Boats.md#sailing-between-the-continents)). Sail off any edge of Gaia to go back out into the Atlantic. A plane can fly here too (see [Flying to another continent](../guides/Guide_to_Aircraft.md#flying-to-another-continent)).
 
 ## At a glance
 

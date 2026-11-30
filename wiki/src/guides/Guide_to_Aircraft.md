@@ -111,7 +111,7 @@ The HUD shows the plane's height while you are in the pilot's seat, such as **LO
 - **Low flight (height 15 and below):** the plane flies among the hills. Anything ahead that reaches its height is flown into: a hillside, a tree or a wall (3 levels above the ground it stands on), or an upper storey. A **Terrain ahead** warning tells you the height of ground within 5 tiles in front of you that you would hit, so climb above it in time. A plane that flies into a building hits it with its loaded weight and speed: a light plane knocks a hole in a wooden house, a heavy one at speed goes through it, and stone mostly holds. The plane breaks up where it hit, and a fuelled plane sets wood and thatch alight. A plane that breaks up over a building comes down on its roof. Anyone can shoot at a plane in low flight.
 - **Cruise (above 15):** past the top of the hill scale the plane cruises over every hill, tree and rooftop, and only heavy weapons reach it. It cannot sink back into low flight over an upper storey or the highest peaks, and you have to come down to low flight before you can land. The pilot sees the ground below from the cockpit, and people on the ground see the plane's shadow pass over them.
 - **Stalling:** a plane that flies slower than **second gear** for 3 seconds, or whose engine stops, stalls and crash-lands on the nearest clear ground below. You get one warning to throttle up first.
-- **Map edge:** the plane stops at the edge of the world and warns you. Turn back at once, because a plane that stays there stalls, or [fly on to another continent](#flying-to-another-continent).
+- **Map edge:** where another land or an ocean lies beyond, the plane flies on over the edge (see [Flying to another continent](#flying-to-another-continent)). Where nothing lies that way, it stops at the edge and warns you. Turn back at once, because a plane that stays there stalls.
 - **Speed:** on the ground a plane taxis at a car's pace. In low flight it is a little faster than a car, and at cruise it flies **twice as fast as a car** at full throttle.
 - **Fuel:** flying burns fuel faster than driving, low flight burns the most, and a heavier load burns more. A full tank lasts about four minutes of low flight. Watch the tank, because an engine that runs dry in the air is a stall.
 
@@ -119,11 +119,11 @@ The HUD shows the plane's height while you are in the pilot's seat, such as **LO
 
 Every land can be reached by air: Gaia, North and South America, Europe, Africa, Asia, Oceania, Greenland and Antarctica (see [Regions of the World](../regions/Regions.md)).
 
-1. Fly within 8 tiles of the edge of the map.
-2. Use **Fly to another land** on the control column. It lists each continent you can reach, its direction and its distance in tiles.
-3. Pick one. The flight burns about 20 seconds of cruise fuel for each tile, so fill the tank before a long flight. With too little fuel you are told so and keep flying where you are.
+1. Head for the land you want and keep flying, in the air, off the edge of the map.
+2. The plane flies on by itself to whatever lies that way. A land that shares the edge is a short hop. Oceans are crossed straight over on the same heading, to the land on the far side, or to Gaia or Greenland if your line passes over the island.
+3. The whole flight's fuel is taken from the tank as you set off: about 20 seconds of cruise fuel for a hop, and more for each stretch of ocean, so fill the tank before a long flight. With too little fuel, or with nothing to land on that way (north over the Arctic, or round the Southern Ocean), the plane stops at the edge and stalls unless you turn back.
 
-Everyone aboard flies with you, with what they carry and what is stowed in the hold. Animals cannot make the flight, and a plane too big for a hangar, or with something loose aboard, is refused. You arrive in the air near the edge of the other continent, still flying the same way, with the controls in your hands. Your character lives in the land you fly to from then on; fly back to return.
+Everyone aboard flies with you, with what they carry and what is stowed in the hold. Animals cannot make the flight, and a plane too big for a hangar, or with something loose aboard, is refused. You arrive in the air near the edge of the other land, flying inward from it in the same gear, with the controls in your hands. Your character lives in the land you fly to from then on; fly back to return.
 
 ## Weight
 
