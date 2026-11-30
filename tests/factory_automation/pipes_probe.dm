@@ -5,7 +5,7 @@
 /world
 	hub = ""
 	hub_password = ""
-	maxx = 20
+	maxx = 40
 	maxy = 20
 	maxz = 1
 	turf = /turf
@@ -62,6 +62,9 @@ var/pipe_runtime_error = FALSE
 			for (var/y in 1 to 20)
 				pipe_floor(x, y)
 		pipe_check(!world.port, "fixture has no listening port")
+		pipe_rebuild_cost_checks()
+		pipe_stacked_valve_checks()
+		pipe_capped_rebuild_checks()
 		pipe_network_checks()
 		pipe_wrench_checks()
 		pipe_intake_checks()
@@ -76,6 +79,145 @@ var/pipe_runtime_error = FALSE
 		pipe_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = pipe_failures, "runtime_error" = pipe_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
 	del(world)
+
+/obj/structure/fluid_pipe/cost_probe
+	var/icon_updates = 0
+	var/observations = 0
+
+/obj/structure/fluid_pipe/cost_probe/update_icon()
+	icon_updates++
+	return ..()
+
+/obj/structure/fluid_pipe/cost_probe/fluid_adjacent_turfs()
+	observations++
+	return ..()
+
+/proc/pipe_rebuild_cost_checks()
+	var/list/pipes = list()
+	for (var/y in list(2, 11, 14, 17))
+		for (var/x in 1 to 16)
+			pipes += new /obj/structure/fluid_pipe/cost_probe(locate(x, y, 1))
+	var/obj/structure/fluid_pipe/valve/V = new(locate(17, 2, 1))
+	var/obj/structure/fluid_pipe/cost_probe/last = new(locate(18, 2, 1))
+	pipes += last
+	var/obj/structure/fluid_pipe/cost_probe/first = pipes[1]
+	var/obj/structure/fluid_pipe/cost_probe/distant = pipes[17]
+	var/obj/structure/fluid_tank/tank = new(locate(10, 12, 1))
+	var/obj/structure/fluid_tank/left_tank = new(locate(7, 3, 1))
+	var/obj/structure/fluid_tank/right_tank = new(locate(18, 3, 1))
+	factory_fluids_step()
+	var/datum/fluid_network/untouched = distant.network
+	var/datum/fluid_network/original = first.network
+	pipe_check(original == last.network && fluid_network_of(tank) == untouched, "cost control starts with two independent pipe runs")
+	for (var/obj/structure/fluid_pipe/cost_probe/P in pipes)
+		P.icon_updates = 0
+		P.observations = 0
+
+	for (var/i in 1 to 29)
+		factory_fluids_step()
+	var/before_audit = 0
+	for (var/obj/structure/fluid_pipe/cost_probe/P in pipes)
+		before_audit += P.observations
+	pipe_check(!before_audit, "idle steps before the watchdog do not revisit healthy pipes")
+	factory_fluids_step()
+	var/audit = 0
+	for (var/obj/structure/fluid_pipe/cost_probe/P in pipes)
+		audit += P.observations
+	pipe_check(audit > 0 && audit <= 32 && audit < pipes.len, "one watchdog step examines at most 32 of 65 measured pipes")
+	for (var/i in 1 to 4)
+		factory_fluids_step()
+	var/redraws = 0
+	var/watchdog_checks = 0
+	for (var/obj/structure/fluid_pipe/cost_probe/P in pipes)
+		redraws += P.icon_updates
+		watchdog_checks += P.observations
+		P.observations = 0
+	pipe_check(first.network == original && distant.network == untouched && !redraws && watchdog_checks == pipes.len, "unchanged watchdog preserves network datums, observes all pipes once, and redraws none")
+
+	V.attack_hand(null)
+	factory_fluids_step()
+	pipe_check(!V.open && first.network != last.network && !V.network && distant.network == untouched, "closing one valve updates its run without replacing the distant network")
+	var/local_checks = 0
+	var/local_redraws = 0
+	for (var/obj/structure/fluid_pipe/cost_probe/P in pipes)
+		local_checks += P.observations
+		local_redraws += P.icon_updates
+	pipe_check(local_checks == 17 && local_redraws == 17 && !distant.icon_updates, "a valve edit observes and redraws only 17 affected pipes, not all 65")
+	V.attack_hand(null)
+	factory_fluids_step()
+	pipe_check(V.open && first.network == last.network && distant.network == untouched, "opening the valve rejoins runs without replacing the distant run")
+	var/list/observation = first.fluid_observation
+	var/list/neighbours = observation[3]
+	var/datum/weakref/watched_tile = observation[1]
+	var/datum/weakref/watched_neighbour = neighbours[1]
+	pipe_check(istype(watched_tile) && watched_tile.resolve() == first.loc && istype(watched_neighbour) && watched_neighbour.resolve() == pipes[2], "audit snapshots hold only weak handles to turfs and neighboring pipes")
+	var/datum/fluid_network/scoped = first.network
+	fluid_rebuild_networks()
+	pipe_check(scoped.members.len == 2 && scoped.members[1] == first.network.members[1] && scoped.members[2] == first.network.members[2], "merging runs locally preserves the full rebuild's machine flow order")
+
+	// Deliberately bypass movement hooks, as raw location edits can do.
+	tank.loc = locate(10, 15, 1)
+	pipe_check(!fluid_networks_dirty, "raw member relocation was not already reported by a gameplay hook")
+	for (var/i in 1 to 35)
+		factory_fluids_step()
+	var/obj/structure/fluid_pipe/next_run = pipes[33]
+	pipe_check(fluid_network_of(tank) == next_run.network && !(tank in distant.network.members), "watchdog repairs unreported member movement between runs")
+	last.loc = locate(17, 9, 1)
+	for (var/i in 1 to 35)
+		factory_fluids_step()
+	pipe_check(last.network && last.network != first.network && last.network.pipes.len == 1, "watchdog repairs unreported pipe movement between tiles")
+	untouched = distant.network
+	V.attack_hand(null)
+	var/obj/structure/fluid_tank/new_tank = new(locate(8, 12, 1))
+	factory_fluids_step()
+	pipe_check(!V.open && distant.network != untouched && fluid_network_of(new_tank) == distant.network, "a second unscoped edit supersedes the valve-only rebuild")
+	pipe_check(V.persistence_runtime_var("fluid_observation"), "pipe topology observations are not serialized")
+	for (var/obj/O in pipes + list(V, tank, new_tank, left_tank, right_tank))
+		qdel(O)
+	fluid_mark_dirty()
+
+// Same-turf pipes are not neighbors, but fitted barrels use the first open
+// pipe on their fitting turf. Closing that pipe must wake the alternate run.
+/proc/pipe_stacked_valve_checks()
+	var/turf/where = locate(18, 19, 1)
+	var/obj/structure/fluid_pipe/valve/V = new(where)
+	var/obj/structure/fluid_pipe/P = new(where)
+	var/obj/item/weapon/reagent_containers/glass/barrel/modern/B = new(where)
+	B.pipe_connected = TRUE
+	B.pipe_fitting_direction = 0
+	factory_fluids_step()
+	pipe_check(V.network != P.network && fluid_network_of(B) == V.network && !(B in P.network.members), "the first open pipe takes a shared-tile fitting without connecting the two runs")
+	V.attack_hand(null)
+	factory_fluids_step()
+	pipe_check(!V.network && fluid_network_of(B) == P.network, "closing a valve lets the alternate same-tile pipe take the fitting")
+	V.attack_hand(null)
+	factory_fluids_step()
+	pipe_check(V.network != P.network && fluid_network_of(B) == V.network && !(B in P.network.members), "reopening the first pipe returns the same-tile fitting to it")
+	qdel(B)
+	qdel(V)
+	qdel(P)
+	fluid_mark_dirty()
+
+// Larger than the original traversal limit, so the normal capped rebuild
+// must remain authoritative rather than treating a cap boundary as a new run.
+/proc/pipe_capped_rebuild_checks()
+	var/list/pipes = list()
+	for (var/y in 1 to 16)
+		for (var/x in 1 to 38)
+			pipes += new /obj/structure/fluid_pipe(locate(x, y, 1))
+	var/obj/structure/fluid_pipe/valve/V = new(locate(39, 1, 1))
+	var/obj/structure/fluid_pipe/distant = new(locate(39, 20, 1))
+	factory_fluids_step()
+	var/datum/fluid_network/untouched = distant.network
+	V.attack_hand(null)
+	factory_fluids_step()
+	var/max_run = 0
+	for (var/datum/fluid_network/N in fluid_networks)
+		max_run = max(max_run, N.pipes.len)
+	pipe_check(max_run == 600 && distant.network != untouched && !V.network, "an oversized valve-connected run falls back without changing the original 600-pipe limit")
+	for (var/obj/O in pipes + list(V, distant))
+		qdel(O)
+	fluid_mark_dirty()
 
 // Station (source) -> pipes -> holding tank (buffer) and engine (sink).
 /proc/pipe_network_checks()
