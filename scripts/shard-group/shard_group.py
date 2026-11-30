@@ -1328,7 +1328,8 @@ class RegionHost(Host):
     def has_compile_priority(self, group=None):
         """The mainland and the gateway: the worlds every other region depends on."""
         group = group if group is not None else load_group(self.config['group_config'])
-        return self.compile_tier(group, self.config['region']) in (0, self.MAINLAND_COMPILE_TIER) and             (self.config['region'] == group['mainland'] or self.is_gateway())
+        return (self.compile_tier(group, self.config['region']) in (0, self.MAINLAND_COMPILE_TIER)
+                and (self.config['region'] == group['mainland'] or self.is_gateway()))
 
     def higher_compile_waiting(self, directory, tier):
         for marker in directory.glob('*.json'):
