@@ -19,6 +19,12 @@ States, all 32x32:
                               meet in a straight line. Same dirs as the edges.
   silt1 .. silt4              1 dir, 1 frame. A light mud film for ground the
                               flood has just left. Each tiles with itself.
+  ford                        1 dir, 12 frames. Laid on a DEEP river tile at
+                              low water to show the river can be waded here:
+                              pale shallows, two gravel bars and scattered
+                              pebbles showing through, and a riffle of broken
+                              white ripples. Mostly see-through, so the river
+                              tile still reads, and it tiles with itself.
 
 The ripple is the same net of drifting cells as the river: the frames, the
 frame count and the per-frame delay come from create_water_animation.py, so a
@@ -43,7 +49,8 @@ neighbour instead of a dry one.
 
 Run with Pillow to rewrite icons/effects/floodwater.dmi (safe to rerun).
 `--out <dmi>` writes the sheet somewhere else, `--gif <gif>` writes a tiled
-review animation over grass, dirt and sand next to a river, `--check` only
+review animation over grass, dirt and sand next to a river, `--ford-preview
+<png>` writes a review sheet of the ford on the deep river, `--check` only
 verifies that the committed sheet is what this script draws. Released under
 Civ13 AGPL-3.0.
 """
@@ -100,6 +107,19 @@ STEP_MAX_REACH = 11
 SILT = [(172, 152, 112, 44), (160, 140, 100, 72), (148, 128, 90, 100)]
 SILT_FLECK = (108, 90, 62, 120)
 SILT_SEEDS = (4101, 4102, 4103, 4104)
+
+# The ford. Shallows from faint to pale, the gravel of a bar from its wet
+# edge to its dry crown, pebbles (lit, plain, shaded) and the riffle from a
+# faint broken line to a white crest.
+FORD_SHALLOW = [(156, 198, 192, 58), (182, 208, 188, 94), (204, 214, 180, 128)]
+FORD_GRAVEL = [(150, 150, 128, 132), (170, 162, 134, 176), (190, 180, 150, 208)]
+FORD_PEBBLE = [(214, 208, 190, 232), (164, 158, 142, 226), (104, 102, 96, 214)]
+FORD_RIFFLE = [(214, 232, 236, 84), (234, 244, 246, 150), (255, 255, 255, 208)]
+FORD_COLOURS = set(FORD_SHALLOW + FORD_GRAVEL + FORD_PEBBLE + FORD_RIFFLE) | {(0, 0, 0, 0)}
+FORD_BARS = ((9.5, 8.5, 6.6, 2.5, 0.25), (22.0, 22.5, 7.4, 2.9, -0.18))   # x, y, half-length, half-width, lean
+FORD_PEBBLES = 15
+FORD_DASHES = 7
+FORD_SOLID = 0.12                        # at most this share of a frame may be nearly opaque
 
 
 # ------------------------------------------------------------------- bodies
@@ -258,6 +278,92 @@ def silt(seed):
     return im
 
 
+# --------------------------------------------------------------------- ford
+
+def wrap(d):
+    """A distance across the tile edge, so the ford tiles with itself."""
+    return (d + SIZE / 2) % SIZE - SIZE / 2
+
+
+def ford_bed():
+    """The still part: {(x, y): colour} for the shallows, bars and pebbles,
+    and the pixels the riffle may break on."""
+    rng = random.Random(8231)
+    waves = [(kx, ky, rng.uniform(0, math.tau), amp)
+             for kx, ky, amp in ((1, 0, 0.7), (0, 1, 1.0), (1, 1, 0.8), (1, -1, 0.6), (2, 1, 0.5), (1, 2, 0.5),
+                                 (3, -1, 0.3), (0, 3, 0.3))]
+    grain = [[rng.uniform(-0.25, 0.25) for _ in range(SIZE)] for _ in range(SIZE)]
+    bed, shallow = {}, {}
+    for y in range(SIZE):
+        for x in range(SIZE):
+            tone = sum(amp * math.sin(math.tau * (kx * x + ky * y) / SIZE + ph) for kx, ky, ph, amp in waves) / 2.0
+            lift = 0.0                                   # the bed rises toward a bar
+            for bx, by, long, wide, lean in FORD_BARS:
+                dx, dy = wrap(x - bx), wrap(y - by)
+                d = math.hypot(dx / long, (dy - lean * dx) / wide)
+                lift = max(lift, 1.9 - d)
+                if d + grain[y][x] * 0.5 <= 1.0:
+                    bed[(x, y)] = FORD_GRAVEL[2 if d < 0.45 else 1 if d < 0.78 else 0]
+            tone += max(0.0, lift) * 0.9 + grain[y][x]
+            shallow[(x, y)] = tone
+            if (x, y) not in bed and tone > -0.1:
+                bed[(x, y)] = FORD_SHALLOW[0 if tone < 0.45 else 1 if tone < 1.1 else 2]
+    # pebbles: two pixels, lit on the left, with a dark one under the bigger ones
+    for n in range(FORD_PEBBLES):
+        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
+        if shallow[(x, y)] < 0.1:
+            continue                                     # the deep threads between the bars stay clear
+        bed[(x, y)] = FORD_PEBBLE[0]
+        bed[((x + 1) % SIZE, y)] = FORD_PEBBLE[1]
+        if n % 2:
+            bed[(x, (y + 1) % SIZE)] = FORD_PEBBLE[1]
+            bed[((x + 1) % SIZE, (y + 1) % SIZE)] = FORD_PEBBLE[2]
+    return bed, shallow
+
+
+def ford():
+    """FRAMES images: the bed, the river's own ripple net breaking white over
+    the shallows, and short white dashes running east off the bars."""
+    bed, shallow = ford_bed()
+    index = pattern()
+    rng = random.Random(8243)
+    hard = set(FORD_GRAVEL[1:] + FORD_PEBBLE)
+    dashes = []
+    for bx, by, long, wide, lean in FORD_BARS:
+        for n in range(FORD_DASHES):
+            side = rng.choice((-1, 1))
+            dashes.append(((by + side * (wide + rng.uniform(0.6, 3.4))) % SIZE, rng.uniform(0, SIZE),
+                           rng.randint(2, 4), rng.uniform(0, math.tau)))
+    frames = []
+    for f in range(FRAMES):
+        turn = math.tau * f / FRAMES
+        px = dict(bed)
+        for y in range(SIZE):
+            for x in range(SIZE):
+                level = index[f][y][x]
+                if level < 5 or px.get((x, y)) in hard:
+                    continue
+                # the net breaks up: whole where it is shallow, gone where it is deep
+                keep = shallow[(x, y)] + 0.9 * math.sin(math.tau * (2 * x + y) / SIZE + 1.1)
+                if keep > 0.2:
+                    px[(x, y)] = FORD_RIFFLE[min(2, level - 5 + (keep > 1.4))]
+        for row, start, length, phase in dashes:
+            swell = math.sin(turn + phase)
+            if swell < -0.2:
+                continue
+            head = int(round(start + SIZE * f / FRAMES))
+            y = int(round(row)) % SIZE
+            for i in range(length):
+                x = (head - i) % SIZE
+                if px.get((x, y)) not in hard:
+                    px[(x, y)] = FORD_RIFFLE[2 if i == 0 and swell > 0.5 else 1]
+        im = Image.new('RGBA', (SIZE, SIZE))
+        for at, colour in px.items():
+            im.putpixel(at, colour)
+        frames.append(im)
+    return frames
+
+
 # -------------------------------------------------------------------- sheet
 
 def loop_keys(dirs):
@@ -273,6 +379,7 @@ def build():
     states += [('flood_step%d' % band, loop_keys(len(DIRS)), step_frames[band]) for band in BANDS[1:]]
     states += [('silt%d' % (i + 1), {'dirs': '1', 'frames': '1'}, [silt(seed)])
                for i, seed in enumerate(SILT_SEEDS)]
+    states += [('ford', loop_keys(1), ford())]
     return states
 
 
@@ -301,6 +408,23 @@ def check_drawing(states):
                 if any(t >= limit and px[x, y][3] for x, y, t in spots):
                     problems.append('%s %s runs too far inland' % (state, name))
                     break
+    wade = by.get('ford', ())
+    if len(wade) != FRAMES:
+        problems.append('ford has %d frames, the river has %d' % (len(wade), FRAMES))
+    for f, im in enumerate(wade):
+        data = pixels(im)
+        if not set(data) <= FORD_COLOURS:
+            problems.append('ford uses a colour outside its palette')
+            break
+        if sum(1 for p in data if p[3] >= 200) > FORD_SOLID * len(data):
+            problems.append('ford frame %d hides too much of the river' % f)
+            break
+        if sum(1 for p in data if p in FORD_RIFFLE) < 30:
+            problems.append('ford frame %d has no riffle' % f)
+            break
+        if f and data == pixels(wade[f - 1]):
+            problems.append('ford frame %d repeats the one before' % f)
+            break
     for name, _, images in states:
         if any(p[3] == 0 and p != (0, 0, 0, 0) for im in images for p in pixels(im)):
             problems.append('%s has coloured invisible pixels' % name)
@@ -379,6 +503,46 @@ def write_gif(path, states, scale=3):
     out[0].save(path, save_all=True, append_images=out[1:], duration=DELAY * 100, loop=0)
 
 
+def write_ford_preview(path, states, scale=4):
+    """The ford on the deep river: one tile close up through the loop, the
+    bare overlay, and a crossing two tiles wide between two banks."""
+    by = {name: images for name, _, images in states}
+    river = {name: images for name, _, images in read_dmi(RIVER)}['seadeep']
+    grass = ground_tiles()[0]
+    shown = (0, 3, 6, 9)
+    pad, cell = 6, SIZE * scale
+    wide, high = 7, 5                        # the crossing, in tiles
+    sheet = Image.new('RGB', (pad + (len(shown) + 1) * (cell + pad) + 2 * (wide * SIZE * 2 + pad),
+                              pad + max(2 * (cell + pad), high * SIZE * 2 + pad)), (30, 32, 36))
+
+    def big(im, by_scale=scale):
+        im = im.convert('RGB')
+        return im.resize((im.width * by_scale, im.height * by_scale), Image.NEAREST)
+
+    for n, f in enumerate(shown):
+        tile = river[f].copy()
+        tile.alpha_composite(by['ford'][f])
+        sheet.paste(big(tile), (pad + n * (cell + pad), pad))
+        bare = Image.new('RGBA', (SIZE, SIZE), (30, 32, 36, 255))
+        bare.alpha_composite(by['ford'][f])
+        sheet.paste(big(bare), (pad + n * (cell + pad), pad + cell + pad))
+    sheet.paste(big(river[0]), (pad + len(shown) * (cell + pad), pad))
+    left = pad + (len(shown) + 1) * (cell + pad)
+    for n, f in enumerate((0, 6)):
+        im = Image.new('RGBA', (wide * SIZE, high * SIZE))
+        for ty in range(high):
+            for tx in range(wide):
+                at = (tx * SIZE, ty * SIZE)
+                if ty in (0, high - 1):
+                    im.paste(grass, at)
+                    continue
+                im.paste(river[f], at)
+                if tx in (3, 4):
+                    im.alpha_composite(by['ford'][f], at)
+        sheet.paste(big(im, 2), (left + n * (wide * SIZE * 2 + pad), pad))
+    sheet.save(path)
+
+
 def option(name):
     args = sys.argv[1:]
     return args[args.index(name) + 1] if name in args[:-1] else None
@@ -399,6 +563,8 @@ def main():
     write_dmi(option('--out') or SHEET, states)
     if option('--gif'):
         write_gif(option('--gif'), states)
+    if option('--ford-preview'):
+        write_ford_preview(option('--ford-preview'), states)
     return 0
 
 

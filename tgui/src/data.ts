@@ -59,7 +59,7 @@ export type PeopleFamily = { name?: string; language?: string; land?: string; li
 export type SetupTrait = { name?: string; cost?: number; desc?: string; note?: string; block?: string; taken?: Flag; conflicts?: string[] };
 export type SetupColor = { name?: string; hex?: string };
 export type CharacterSetupData = {
-  // tab: the tab a newly opened window starts on (character, traits or settings).
+  // tab: the tab a newly opened window starts on (character, traits, chart, martial or settings).
   tab?: string; locked?: Flag; notice?: string | null;
   character?: {
     name?: string; name_max?: number; random_name?: Flag; random_body?: Flag; summary?: string; gender?: string;
@@ -76,6 +76,12 @@ export type CharacterSetupData = {
   chart?: {
     choice?: string; verified?: Flag; current?: string;
     signs?: { id?: string; name?: string; season?: string; calling?: string; strengths?: string; weaknesses?: string; image?: string }[];
+  };
+  // martial: the school a new character is born following. choice is "none" or a school id;
+  // current and current_text describe the living character's own school.
+  martial?: {
+    choice?: string; era?: string; current?: string; current_text?: string;
+    schools?: { id?: string; name?: string; era?: string; open?: Flag; style?: string; desc?: string }[];
   };
   settings?: {
     ui_style?: string; ui_styles?: string[]; cursor?: string; cursors?: string[]; client_fps?: number; fps_choices?: number[]; tutorial?: string;
@@ -121,4 +127,25 @@ export type ComputerData = {
   tab?: string;
   hardware?: ComputerModule[]; empty_slots?: { slot?: string; slot_label?: string }[];
   programs?: ComputerProgram[]; active?: string; files?: ComputerFiles | null;
+  // The wired network. lan is present while a network program is the active one; a non-empty fault means the machine
+  // is off the network and none of the program keys below is sent. Each program key is present only while it is active.
+  lan?: { hostname?: string; address?: number; fault?: string } | null;
+  net?: ComputerNet | null; mail?: ComputerMail | null; chat?: ComputerChat | null; board?: ComputerBoard | null; factory?: ComputerFactory | null;
 };
+export type ComputerNet = {
+  hosts?: { address?: number; hostname?: string; services?: string[]; self?: Flag }[]; machines?: number; capacity?: number;
+  // verified: hosting this service needs a Discord-verified account. reason: non-empty when this machine cannot host it.
+  services?: { id?: string; name?: string; on?: Flag; verified?: Flag; reason?: string }[]; max_name?: number;
+};
+export type ComputerMailRow = { server?: string; index?: number; from?: string; subject?: string; unread?: Flag };
+export type ComputerMail = {
+  servers?: string[]; inbox?: ComputerMailRow[]; open?: { server?: string; index?: number; from?: string; to?: string; subject?: string; body?: string } | null;
+  max_subject?: number; max_body?: number;
+};
+export type ComputerChat = { servers?: string[]; server?: string; lines?: string[]; max_line?: number };
+export type ComputerBoard = {
+  servers?: string[]; server?: string; threads?: { title?: string; posts?: number; last?: string }[]; thread?: string;
+  // moderator: this machine is the board, so it may remove posts.
+  posts?: { index?: number; author?: string; body?: string }[] | null; moderator?: Flag; max_threads?: number; max_body?: number;
+};
+export type ComputerFactory = { monitors?: { where?: string; rows?: { name?: string; state?: string; rate?: number; power?: number; detail?: string }[] }[] };

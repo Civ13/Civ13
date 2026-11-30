@@ -8,7 +8,7 @@ var/mc_failures = 0
 	maxx = 30
 	maxy = 12
 	maxz = 2
-	turf = /turf
+	turf = /turf/floor/plating
 	visibility = 0
 /world/OpenPort(port)
 	return port == "none" ? ..() : FALSE
@@ -29,11 +29,129 @@ var/mc_failures = 0
 /world/Error(exception/e)
 	mc_failures++
 	world.log << "runtime error: [e] [e.file]:[e.line]"
-/proc/mc_act(obj/structure/modular_computer/C, action, value = null, list/fields = null)
+/proc/mc_act(obj/structure/modular_computer/C, action, value = null, list/fields = null, key = "probe")
 	var/list/params = list("value" = value)
 	if (fields)
 		params += fields
-	return C.computer_action(action, params, null)
+	return C.computer_action(action, params, null, key)
+// A powered, switched-on computer on the LAN row with a processor, tape drive and network card.
+/proc/mc_lan_computer(x, type = /obj/structure/modular_computer, parts = TRUE)
+	var/turf/T = locate(x, 9, 1)
+	var/obj/structure/cable/cable = new(T)
+	var/obj/structure/engine/E = new(T)
+	E.on = TRUE
+	E.maxpower = 100
+	cable.connections |= E
+	E.connections |= cable
+	var/obj/structure/modular_computer/C = new type(T)
+	C.powersource = cable
+	cable.connections |= C
+	C.case_open = TRUE
+	if (parts)
+		C.install_module(new /obj/item/computer_module/processor(T), null)
+		C.install_module(new /obj/item/computer_module/storage(T), null)
+	C.install_module(new /obj/item/computer_module/network_card(T), null)
+	C.enabled = TRUE
+	return C
+/proc/mc_lan_tests()
+	for (var/x = 3 to 14)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 9, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/A = mc_lan_computer(4)
+	var/obj/structure/modular_computer/B = mc_lan_computer(6)
+	mc_check(A.lan_fault() == "" && A.lan_peers().len == 2 && A.lan_address() == 1 && B.lan_address() == 2, "two machines share bare cable, addressed by position")
+	mc_check(A.lan() == B.lan() && A.lan() == A.lan(), "one cached network for the whole cable")
+	mc_check(mc_act(A, "open_program", "net") == "Running NETWORK." && mc_act(A, "net_rename", null, list("name" = "post office!")) == "This machine is now POSTOFFICE.", "rename a machine")
+	mc_act(A, "net_rename", null, list("name" = "POST"))
+	mc_act(B, "open_program", "net")
+	mc_act(B, "net_rename", null, list("name" = "CLERK"))
+	mc_check(findtext(mc_act(B, "net_rename", null, list("name" = "x")), "two letters"), "a hostname needs two characters")
+	var/list/data = A.ui_data(null)
+	var/list/net = data["net"]
+	mc_check(net && net["machines"] == 2 && net["capacity"] == 2 && length(net["hosts"]) == 2 && data["lan"]["hostname"] == "POST", "the Network program lists the machines")
+	mc_check(mc_act(A, "net_service", COMPUTER_SERVICE_MAIL) == "Started the mail server." && A.hosts_service(COMPUTER_SERVICE_MAIL), "anyone can host mail")
+	mc_check(findtext(mc_act(A, "net_service", COMPUTER_SERVICE_CHAT, null, "unverified"), "verified") && !(COMPUTER_SERVICE_CHAT in A.hosted_services), "a chat server needs a verified account")
+	approved_list = list("probe")
+	approved_list_ready = TRUE
+	mc_check(mc_act(A, "net_service", COMPUTER_SERVICE_CHAT) == "Started the chat server." && mc_act(A, "net_service", COMPUTER_SERVICE_BOARD, null, "probe") == "Started the bulletin board.", "a verified account hosts chat and a board")
+	// Mail.
+	mc_act(B, "open_program", "mail")
+	mc_check(mc_act(B, "mail_send", null, list("to" = "post", "subject" = "Grain", "body" = "Ten sacks ready."), "k1") == "Mail sent to POST@POST.", "send mail to a hostname")
+	mc_check(findtext(mc_act(B, "mail_send", null, list("to" = "post", "subject" = "Again", "body" = "x"), "k1"), "Wait"), "one message every two seconds per key")
+	mc_check(findtext(mc_act(B, "mail_send", null, list("to" = "post@nowhere", "body" = "x"), "k2"), "No mail server"), "an unknown mail server is refused")
+	mc_act(A, "open_program", "mail")
+	data = A.ui_data(null)
+	var/list/inbox = data["mail"]["inbox"]
+	mc_check(inbox.len == 1 && inbox[1]["from"] == "CLERK" && inbox[1]["subject"] == "Grain" && inbox[1]["unread"] == 1, "the inbox shows the new mail")
+	mc_check(mc_act(A, "mail_open", inbox[1]["index"], list("server" = "POST")) == "" && A.ui_data(null)["mail"]["open"]["body"] == "Ten sacks ready.", "open the mail")
+	mc_check(A.ui_data(null)["mail"]["inbox"][1]["unread"] == 0, "opened mail is read")
+	mc_check(!B.ui_data(null)["mail"]["inbox"].len, "a machine sees only its own mailbox")
+	// A third machine needs a switch.
+	var/obj/structure/modular_computer/C = mc_lan_computer(8)
+	mc_check(findtext(C.lan_fault(), "switch") && !C.lan_peers().len && findtext(mc_act(A, "chat_send", null, list("text" = "hi")), "switch"), "three machines on bare cable need a switch")
+	var/obj/structure/data_switch/W = new(locate(10, 9, 1))
+	var/obj/structure/cable/wcable = new(W.loc)
+	var/obj/structure/engine/WE = new(W.loc)
+	WE.on = TRUE
+	WE.maxpower = 100
+	wcable.connections |= WE
+	WE.connections |= wcable
+	W.powersource = wcable
+	wcable.connections |= W
+	mc_check(C.lan_fault() == "" && C.lan_peers().len == 3 && C.lan().capacity() == 8, "a powered switch adds eight ports")
+	mc_act(C, "open_program", "net")
+	mc_act(C, "net_rename", null, list("name" = "MILL"))
+	// Chat.
+	mc_act(B, "open_program", "chat")
+	mc_act(C, "open_program", "chat")
+	mc_check(mc_act(B, "chat_send", null, list("text" = "hello <b>all</b>"), "k3") == "" && A.chat_lines && A.chat_lines.len == 1 && findtext(A.chat_lines[1], "CLERK: hello"), "chat reaches the server's room, sanitised")
+	var/list/chat = C.ui_data(null)["chat"]
+	mc_check(chat["server"] == "POST" && length(chat["lines"]) == 1, "another machine reads the room")
+	for (var/i = 1 to 55)
+		mc_act(C, "chat_send", null, list("text" = "line [i]"), "c[i]")
+	mc_check(A.chat_lines.len == COMPUTER_CHAT_SCROLLBACK, "chat keeps the last 50 lines")
+	// Board.
+	mc_act(B, "open_program", "board")
+	mc_check(mc_act(B, "board_post", null, list("title" = "Notices", "body" = "Market on Sunday."), "k4") == "Posted.", "post on the board")
+	mc_act(C, "open_program", "board")
+	mc_act(C, "board_thread", null, list("title" = "Notices"))
+	var/list/board = C.ui_data(null)["board"]
+	mc_check(length(board["threads"]) == 1 && board["thread"] == "Notices" && length(board["posts"]) == 1 && board["posts"][1]["author"] == "CLERK", "another machine reads the thread")
+	for (var/i = 2 to 25)
+		mc_act(C, "board_post", null, list("title" = "T[i]", "body" = "x"), "b[i]")
+	mc_check(length(C.ui_data(null)["board"]["threads"]) == COMPUTER_BOARD_THREADS, "a board holds 20 threads")
+	mc_check(findtext(mc_act(C, "board_delete", 1), "own console"), "only the board's console removes posts")
+	mc_act(A, "open_program", "board")
+	var/posts_before = A.drive().records_of("post").len
+	mc_check(mc_act(A, "board_delete", A.drive().records_of("post")[1]) == "Post removed." && A.drive().records_of("post").len == posts_before - 1, "the board's console removes a post")
+	for (var/i = 1 to 31)
+		computer_send_refusal("hourly", TRUE)
+		computer_lan_table("sends")["hourly"] = -100
+	mc_check(findtext(computer_send_refusal("hourly", TRUE), "this hour"), "30 board posts an hour per key")
+	// Terminals.
+	var/obj/structure/modular_computer/terminal/T = mc_lan_computer(12, /obj/structure/modular_computer/terminal, FALSE)
+	T.enabled = FALSE
+	mc_check(!T.module_in(COMPUTER_SLOT_CPU) && T.slot_capacity(COMPUTER_SLOT_CPU) == 0 && T.fault() == "No terminal host answers on the network.", "a terminal needs a host")
+	mc_act(A, "open_program", "net")
+	mc_check(mc_act(A, "net_service", COMPUTER_SERVICE_TERMINALS) == "Started the terminal host.", "host terminals")
+	mc_check(T.fault() == "" && T.cpu_tier() == 1 && T.drive() == A.drive() && T.os() == A.os(), "the terminal borrows the host's processor, drive and OS")
+	T.enabled = TRUE
+	mc_check(mc_act(T, "open_program", "files") == "Running FILES." && mc_act(T, "save_file", 0, list("name" = "ledger", "body" = "Paid.")) == "Saved LEDGER." && A.drive().file_index("LEDGER"), "a terminal writes to the host's drive")
+	T.active_program = "net"
+	mc_check(findtext(mc_act(T, "net_service", COMPUTER_SERVICE_MAIL), "cannot host"), "a terminal cannot host services")
+	// Factory monitors on the cable.
+	new /obj/structure/factory_monitor(locate(13, 9, 1))
+	mc_act(B, "open_program", "factory")
+	var/list/factory = B.ui_data(null)["factory"]
+	mc_check(factory && length(factory["monitors"]) == 1, "the Factory program finds the monitor on the cable")
+	// Cutting the cable splits the network.
+	var/revision = computer_lan_revision()
+	qdel(locate(/obj/structure/data_lan_cable) in locate(7, 9, 1))
+	mc_check(computer_lan_revision() > revision && A.lan() != C.lan() && A.lan_peers().len == 2 && C.lan_peers().len == 1 && T.fault() == "No terminal host answers on the network.", "cutting the cable splits the network and strands the terminal")
+	mc_check(findtext(mc_act(C, "chat_send", null, list("text" = "anyone?"), "k9"), "no chat server"), "the far side loses the chat server")
+	// Too much cable fails closed.
+	mc_check(!computer_lan_network(null), "no cable, no network")
+	return list(A, B)
 /world/New()
 	OpenPort("none")
 	generate_gameid()
@@ -132,6 +250,7 @@ var/mc_failures = 0
 		mc_check(!C.remove_module(tape, null) && (tape in C.contents), "a closed case keeps its parts")
 		var/hub_files = tape.file_count()
 		var/disk_files = disk.file_count()
+		mc_lan_tests()
 		// Native save round trip.
 		mc_check(map_storage.Save_World() && map_storage.validate_world_save(), "native save")
 		map_storage.ClearMap()
@@ -152,6 +271,11 @@ var/mc_failures = 0
 		var/obj/item/computer_module/processor/RCPU = R.module_in(COMPUTER_SLOT_CPU)
 		mc_check(R.remove_module(RCPU, null) && !R.enabled && RCPU.loc == R.loc, "pulling the processor shuts it down")
 		mc_check(R.fault() == "It has no processor.", "and it cannot start again")
+		var/obj/structure/modular_computer/RA = locate(/obj/structure/modular_computer) in locate(4, 9, 1)
+		var/obj/item/computer_module/network_card/RN = RA ? RA.network_card() : null
+		mc_check(RA && RN && RN.hostname == "POST" && (COMPUTER_SERVICE_MAIL in RA.hosted_services) && (COMPUTER_SERVICE_TERMINALS in RA.hosted_services), "hostname and hosted services survive")
+		mc_check(RA && RA.drive() && RA.drive().records_of("mail").len == 1 && RA.drive().records_of("post").len >= 1 && !RA.chat_lines, "mail and posts survive on the drive; chat does not")
+		mc_check(locate(/obj/structure/data_switch) in locate(10, 9, 1), "the switch survives")
 	catch (var/exception/e)
 		mc_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = mc_failures, "byond_build" = world.byond_build)), "result.json")

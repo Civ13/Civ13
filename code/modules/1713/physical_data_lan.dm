@@ -109,6 +109,11 @@
 /obj/structure/data_lan_cable/New()
 	..()
 	update_icon()
+	computer_lan_changed()
+
+/obj/structure/data_lan_cable/Destroy()
+	computer_lan_changed()
+	return ..()
 
 /obj/structure/data_lan_cable/proc/valid_segment()
 	return !QDELETED(src) && anchored && isturf(loc) && civ_data_lan_site(loc, sealed) && (port_mask in list(15, 3, 12, 5, 9, 6, 10))
@@ -154,6 +159,7 @@
 /obj/structure/data_lan_cable/after_load()
 	. = ..()
 	update_icon()
+	computer_lan_changed()
 
 /obj/structure/data_lan_cable/attackby(obj/item/W, mob/user, params)
 	var/mob/living/human/H = user
@@ -164,12 +170,14 @@
 			to_chat(H, "A feedthrough needs open deep saltwater above a matching seabed tile.")
 			return
 		vertical_feed = !vertical_feed
+		computer_lan_changed()
 		examine(H)
 		return
 	if (is_tool(W, TOOL_WRENCH))
 		var/list/shapes = list(15, 3, 12, 5, 9, 6, 10)
 		port_mask = shapes[(shapes.Find(port_mask) % shapes.len) + 1]
 		update_icon()
+		computer_lan_changed()
 		examine(H)
 		return
 	if (is_tool(W, TOOL_WIRECUTTER))
@@ -183,7 +191,7 @@
 	return ..()
 
 // On-demand, bounded BFS. Never publish partial reachability for a large network.
-/proc/civ_data_lan_component(obj/structure/data_lan_cable/start)
+/proc/civ_data_lan_component(obj/structure/data_lan_cable/start, limit = CIV_DATA_LAN_MAX_SEGMENTS)
 	if (!start || !start.valid_segment())
 		return null
 	var/list/pending = list(start)
@@ -202,13 +210,13 @@
 			var/obj/structure/data_lan_cable/N = locate(/obj/structure/data_lan_cable) in T
 			if (!N || seen[N] || !N.valid_segment() || !(N.port_mask & turn(side, 180)))
 				continue
-			if (pending.len >= CIV_DATA_LAN_MAX_SEGMENTS)
+			if (pending.len >= limit)
 				return null
 			seen[N] = TRUE
 			pending += N
 		var/obj/structure/data_lan_cable/vertical = C.data_riser_neighbor()
 		if (vertical && !seen[vertical])
-			if (pending.len >= CIV_DATA_LAN_MAX_SEGMENTS)
+			if (pending.len >= limit)
 				return null
 			seen[vertical] = TRUE
 			pending += vertical

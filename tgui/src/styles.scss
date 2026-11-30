@@ -467,6 +467,8 @@ button.rs-row-main { cursor: pointer; }
 .setup-chart-random, .setup-chart-verify { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
 .setup-chart-glyph { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
 .setup-chart-up, .setup-chart-down { margin: 2px 0; font-size: 12.5px; } .setup-chart-up { color: var(--civ-good); } .setup-chart-down { color: var(--civ-bad-text); }
+.setup-martial-closed { border-style: dashed; } .setup-martial-closed strong, .setup-martial-closed .setup-trait-desc { color: var(--civ-faint); }
+.setup-martial-era { margin: 2px 0; font-size: 12.5px; color: var(--civ-warn); }
 
 // Haircut: the figure on the left, style tiles on the right, one action bar.
 .cut { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 80px); min-height: 440px; }
@@ -656,6 +658,14 @@ button.rs-row-main { cursor: pointer; }
 .computer-text { display: block; width: 100%; min-height: 150px; resize: vertical; line-height: 1.4; }
 .computer-typed { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .computer-typed input { flex: 1 1 auto; border-width: 0 0 1px; }
+// Network programs: a shorter text box for mail and posts, a message as typed, and the chat lines in a box that scrolls.
+.computer-text--short { min-height: 96px; }
+.computer-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; }
+.computer-facts dt { color: var(--term-dim); } .computer-facts dd { margin: 0; }
+.computer-message { margin: 4px 0 8px; padding: 4px 8px; border-left: 2px solid var(--term-dim); white-space: pre-wrap; }
+.computer-chat { height: 190px; margin: 4px 0; padding: 4px 8px; overflow-y: auto; border: 1px solid var(--term-dim); white-space: pre-wrap; }
+.computer-posts { margin: 6px 0; padding: 0; list-style: none; }
+.computer-posts .computer-cmd { margin-left: 8px; }
 
 // People you remember: one card per person, portrait on the left.
 .remember-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }

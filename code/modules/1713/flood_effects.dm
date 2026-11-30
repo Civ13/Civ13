@@ -314,7 +314,7 @@ var/global/flood_draw_revision = 0
 /client/proc/flood_refresh_view()
 	var/turf/centre = get_turf(eye)
 	var/datum/river_flood/F = map && map.river_flood()
-	if (!centre || !F || (!F.flooding && centre.z != F.cellar_z()))
+	if (!centre || !F || (!F.flooding && !F.fords_open && centre.z != F.cellar_z()))
 		var/had_candidates = !!length(flood_image_origins)
 		flood_image_origins = null
 		flood_drawn_revision = -1
@@ -344,9 +344,20 @@ var/global/flood_draw_revision = 0
 			if (band)
 				bands[(y - y0) * w + (x - x0) + 1] = band
 				any = TRUE
-	if (!any)
-		return TRUE
 	var/list/candidates = list()
+	// Low-water fords: gravel showing through deep river water (flood_fords.dm).
+	if (F.fords_open && centre.z == F.z_level)
+		for (var/y in y0 + 1 to y1 - 1)
+			for (var/x in x0 + 1 to x1 - 1)
+				var/r = F.reach_at(x, y)
+				if (!r || !F.ford_width[r])
+					continue
+				var/turf/T = locate(x, y, centre.z)
+				if (river_ford_at(T))
+					candidates[flood_image(T, "ford")] = T
+	if (!any)
+		flood_image_origins = candidates.len ? candidates : null
+		return TRUE
 	for (var/y in y0 + 1 to y1 - 1)
 		var/row_offset = (y - y0) * w
 		for (var/x in x0 + 1 to x1 - 1)
@@ -371,7 +382,7 @@ var/global/flood_draw_revision = 0
 						candidates[flood_image(D, "flood_edge[band]", d)] = T
 				else
 					candidates[flood_image(D, "flood_step[band]", d)] = T
-	flood_image_origins = candidates
+	flood_image_origins = candidates.len ? candidates : null
 	return TRUE
 
 /mob/living/human/proc/flood_life_tick()

@@ -666,6 +666,13 @@
 			swim_rest()
 			life_water_refresh()
 			return
+		else if (river_ford_at(D))
+			// Wading a low-water ford (flood_fords.dm): feet on the gravel.
+			drowning = FALSE
+			water_overlay = TRUE
+			swim_rest()
+			life_water_refresh()
+			return
 		else
 			for(var/obj/structure/vehicle/boat/BT in range(1,src))
 				if(src in BT.ontop)

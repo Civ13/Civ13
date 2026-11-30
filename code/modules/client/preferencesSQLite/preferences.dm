@@ -62,6 +62,7 @@ var/list/preferences_datums = list()
 
 	var/list/traits = list()
 	var/birth_chart = "random" // a sign id, or "random" to be drawn at birth (birth_charts.dm)
+	var/martial_school = "none" // a school id, or "none" (martial_setup.dm)
 
 	//Mob preview
 	var/list/preview_icons = list()
@@ -173,6 +174,8 @@ var/list/preferences_datums = list()
 	character.traits_dirty = TRUE
 	// A chosen birth sign counts only for a verified account, checked now (birth_charts.dm).
 	character.birth_chart_wish = birth_chart_choice_allowed(client, birth_chart) ? birth_chart : null
+	// A martial school to follow from birth, if its era has come (martial_setup.dm).
+	character.martial_school_wish = martial_setup_choice_valid(martial_school) && martial_school != "none" ? martial_school : null
 	character.h_style = h_style
 	character.f_style = f_style
 	if (character.find_trait("Baldness"))

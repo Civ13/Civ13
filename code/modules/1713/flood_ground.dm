@@ -53,7 +53,8 @@
 	F.dirty_windows["[round((T.x - 1) / FLOOD_CELL)],[round((T.y - 1) / FLOOD_CELL)]"] = TRUE
 
 // The height floodwater must reach to stand on a tile: its ground, graded, plus
-// the crest of any finished half-wall or shut sluice gate on it (flood_defences.dm).
+// the crest of any finished half-wall, shut sluice gate (flood_defences.dm) or
+// flood wall (flood_works.dm) on it.
 /proc/flood_tile_ground(turf/T)
 	. = terrain_height_at(T)
 	var/crest = 0
@@ -63,6 +64,10 @@
 	for (var/obj/structure/sluice_gate/G in T)
 		if (G.crest() > crest)
 			crest = G.crest()
+	// Flood walls and demountable barriers (flood_works.dm).
+	for (var/obj/structure/flood_wall/W in T)
+		if (W.crest() > crest)
+			crest = W.crest()
 	. += crest
 
 // A tile's threshold after player changes (null for water or none).

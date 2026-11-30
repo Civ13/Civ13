@@ -60,6 +60,9 @@
 // corners. Once activated through an overlay master, further visits skip them.
 // This uses no retained registry and does not reactivate fresh active corners.
 /proc/activate_existing_lighting_corners()
+	// Startup walks every turf; BYOND already moved it to the background on
+	// every boot ("Infinite loop suspected"), so say so instead of tripping the check.
+	set background = TRUE
 	var/work = 0
 	for (var/turf/T in world)
 		if (T.lighting_overlay)

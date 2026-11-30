@@ -84,6 +84,8 @@ class Harness:
             return not turf.density  # Unchanged engine parent boundary.
         return self.call(FLOOR_PATH, DEEP + '/CanPass', 'mover',
                          dict(iscovered=turf.iscovered, parent=lambda: not turf.density,
+                              # Fords need a flood sidecar; none here (works_probe.dm covers them).
+                              src=turf, river_ford_at=lambda value: False,
                               ishuman=lambda value: istype(value, '/mob/living/human')), mover)
 
     def step(self, animal, turf, interval):

@@ -711,7 +711,8 @@ SUITES = {
     # Martial schools: era coverage, research nodes, rank defines, travel hooks.
     'martial_schools': {'files': ('tests/martial_schools/test_sources.py',),
         'paths': ('tests/martial_schools/', 'code/modules/1713/martial_arts/martial_schools.dm',
-                  'code/modules/1713/martial_arts/martial_training.dm', 'code/__defines/martial.dm'),
+                  'code/modules/1713/martial_arts/martial_training.dm', 'code/modules/1713/martial_arts/martial_setup.dm',
+                  'code/__defines/martial.dm'),
         'shared_paths': ('code/modules/research_tree/research_node.dm',
                          'code/modules/persistence/region_travel.dm')},
     # Whole-body motion: transform-only channel, posture handshake, hit recoil hooks, config.
@@ -1834,7 +1835,8 @@ SUITES = {
         'paths': ('tests/faction_offices/',), 'shared_paths': (
             'code/game/mob/groups/faction_offices.dm', 'code/game/mob/groups/factions.dm',
             'code/game/mob/groups/faction_roster.dm', 'code/modules/paperwork/faction_seals.dm',
-            'code/modules/1713/coin_mint.dm')},
+            'code/modules/1713/coin_mint.dm', 'code/game/mob/groups/faction_houses.dm',
+            'code/game/mob/living/carbon/human/name_change.dm')},
     # Land registry, boundary stones and deeds (the native probe is tests/land_registry/probe.dm).
     'land_registry': {'files': ('tests/land_registry/test_source.py',),
         'paths': ('tests/land_registry/',), 'shared_paths': (

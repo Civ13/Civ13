@@ -4,12 +4,12 @@
 
 /obj/structure/modular_computer/ui_actions(ui_key)
 	return list("power", "open_program", "home", "new_file", "open_file", "close_file", "save_file",
-		"delete_file", "print_file", "copy_to_disk", "copy_from_disk", "delete_disk_file", "eject_disk", "remove_module")
+		"delete_file", "print_file", "copy_to_disk", "copy_from_disk", "delete_disk_file", "eject_disk", "remove_module") + computer_lan_actions()
 
 /obj/structure/modular_computer/ui_action_fields(ui_key, action)
 	if (action == "save_file")
 		return list("name", "body")
-	return null
+	return computer_lan_action_fields(action)
 
 /obj/structure/modular_computer/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	open_tgui(user, ui_key, "computer.tmpl", name, 640, 480, ui_data(user), ui, force_open)
@@ -30,6 +30,8 @@
 					return "Needs a diskette drive."
 				if (COMPUTER_CAP_PRINT)
 					return "Needs a printer."
+				if (COMPUTER_CAP_NET)
+					return "Needs a network card."
 			return "Needs more hardware."
 	return ""
 
@@ -46,7 +48,7 @@
 		var/obj/item/computer_module/M = modules[i]
 		hardware += list(list("index" = i, "slot" = M.slot, "slot_label" = slot_label(M.slot), "name" = M.name, "detail" = M.detail_text(), "icon" = M.icon_state))
 	var/list/empty = list()
-	for (var/slot in list(COMPUTER_SLOT_CPU, COMPUTER_SLOT_DRIVE, COMPUTER_SLOT_MEDIA, COMPUTER_SLOT_EXPANSION))
+	for (var/slot in list(COMPUTER_SLOT_CPU, COMPUTER_SLOT_DRIVE, COMPUTER_SLOT_MEDIA, COMPUTER_SLOT_NET, COMPUTER_SLOT_EXPANSION))
 		for (var/n = modules_in(slot) + 1 to slot_capacity(slot))
 			empty += list(list("slot" = slot, "slot_label" = slot_label(slot)))
 	var/list/programs = list()
@@ -69,6 +71,7 @@
 		"programs" = programs,
 		"active" = active_program,
 		"files" = active_program == "files" ? files_data() : null)
+	lan_ui_data(.)
 
 /obj/structure/modular_computer/proc/files_data()
 	var/obj/item/computer_module/D = drive()
@@ -105,12 +108,13 @@
 			power_down()
 		return TRUE
 	. = TRUE
-	status_line = computer_action(action, params, H)
+	status_line = computer_action(action, params, H, H.ckey)
 	playsound(loc, pick('sound/machines/computer/key_1.ogg', 'sound/machines/computer/key_2.ogg', 'sound/machines/computer/key_3.ogg'), 10, TRUE)
 
 // Runs one window action on a working computer; returns the status line.
 // Separate from ui_act so the fixture can drive it without a client.
-/obj/structure/modular_computer/proc/computer_action(action, list/params, mob/living/human/H)
+// key is the acting player's account; sending anything needs one.
+/obj/structure/modular_computer/proc/computer_action(action, list/params, mob/living/human/H, key = null)
 	var/value = params ? params["value"] : null
 	var/index = text2num("[value]")
 	if (!isnum(index))
@@ -131,7 +135,10 @@
 				return program_reason(P, capabilities())
 			active_program = P.id
 			open_file = -1
+			view_item = ""
 			return "Running [uppertext(P.name)]."
+	if (active_program in computer_lan_programs())
+		return lan_action(action, params, H, key, index)
 	if (active_program != "files")
 		return "Run a program first."
 	var/obj/item/computer_module/D = drive()
