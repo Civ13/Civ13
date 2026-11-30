@@ -59,8 +59,10 @@
 /mob/living/human/proc/sea_step(seconds, rough)
 	if (stat || inducedSSD)
 		return
-	sea_legs_now()
+	var/was = sea_legs_now()
 	sea_legs = min(SEA_LEGS_MAX, sea_legs + SEA_LEGS_MAX * seconds / (SEA_LEGS_FULL_MINUTES * 60))
+	if (was < SEA_LEGS_SAFE && sea_legs >= SEA_LEGS_SAFE)
+		to_chat(src, SPAN_NOTICE("You have found your sea legs: the roll of the deck no longer turns your stomach."))
 	sea_legs_at = world.realtime
 	if (rough)
 		seasick_roll(seconds)
