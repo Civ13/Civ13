@@ -93,7 +93,20 @@ nobody playing them keep out of deep water as they always did.
 
     python3 tests/ecology_spawning/run_linux.py . tests/river_flow/sea_probe.dm
 
-Rip currents that pull a swimmer out from the beach are not built yet.
+## Rip currents
+
+`code/modules/1713/rip_currents.dm`. In the deep open sea within 6 tiles of a
+sandy beach, when the sea is choppy (wind 2) under an onshore wind or rough
+(wind 3+) under any wind, some 12-tile stretches of shore (40%, reshuffled every
+20 minutes) carry a 3-tile-wide rip running straight out to sea.
+`rip_current_at(T)` names its direction. A swimmer in one (`swim_rip_step`,
+called from `swim_step`) tires 1 more a second, 3 when facing back against it,
+both divided by skill, and has an even chance each second of being carried a
+tile seaward. Swimming along the shore leaves the channel and it lets go.
+Grassy, rocky or cliff shores feed none, and a body treading water for a lost
+connection is never caught. Examining the water shows a rip. The seaward
+direction per tile is cached in the lazy list `rip_shore_cache`. Checks are in
+`tests/river_flow/sea_probe.dm`.
 
 ## Free diving
 

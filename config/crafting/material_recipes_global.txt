@@ -1968,6 +1968,7 @@ RECIPE: /material/stone/,stone cart,/obj/structure/closet/crate/cart/stone,50,19
 //DARK AGE STONE CART//
 
 //RENAISSANCE AGE COPPER CART//
+RECIPE: /material/copper/,lightning rod,/obj/structure/lightning_rod,8,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/copper/,copper cart,/obj/structure/closet/crate/cart/copper,30,190,1,1,logistics,80,0,0,3,null
 RECIPE: /material/copper/,copper chain necklace,/obj/item/clothing/accessory/necklace/copper,1,60,0,1,none,0,0,0,8,null
 //RENAISSANCE AGE COPPER CART//

@@ -114,12 +114,16 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 	// Signal fires whose keepers invited newcomers (immigration_fires.dm).
 	var/list/fires = immigration_fire_choices()
 	immigration_fire_choice = null
-	if (!choices.len && !abroad.len && !wilds.len && !fires.len)
+	// Settlements of Village rank or higher (province_town_start.dm).
+	var/list/towns = town_start_choices()
+	town_start_choice = null
+	if (!choices.len && !abroad.len && !wilds.len && !fires.len && !towns.len)
 		return TRUE
 	var/list/options = list(FACTION_START_WILDS)
 	for (var/faction in choices)
 		options += "With [faction]"
 	options += fires
+	options += towns
 	options += abroad
 	options += wilds
 	var/answer = WWinput(src, "Where should your new character start?[death_legacy_preview(choices, FACTION_START_WILDS)]", "Starting place", FACTION_START_WILDS, options)
@@ -129,6 +133,9 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 		return TRUE
 	if (answer in fires)
 		immigration_fire_choice = fires[answer]
+		return TRUE
+	if (answer in towns)
+		town_start_choice = towns[answer]
 		return TRUE
 	if (answer in wilds)
 		// The coordinator moves this account's home to that open land.

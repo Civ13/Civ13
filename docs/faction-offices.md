@@ -33,12 +33,16 @@ Abolishing an office or taking a power away from it also takes it from that offi
 
 The leader can call an election for the leadership or for any office. Any member can call a
 leadership election if the seat is vacant, or if the leader has served longer than the faction's
-term. An election runs for 30 minutes. Members stand as candidates and vote, one vote per account,
-and every online member is told. The most votes wins, and a tie goes to whoever stood first.
+term. An election runs for 30 minutes. Members stand as candidates and vote, one vote per house
+(a player's characters, `faction_houses.dm`), and every online member is told. The most votes wins, and a tie goes to whoever stood first.
 
 - An elected leader takes the leadership through `change_faction_leader()`. The winner must still
   be a living member.
 - An elected officer is appointed for the faction's term.
+- Offices are held by a house: any of its characters in the faction acts for the office, and the
+  holder's name shown is the character appointed or elected. Records from older saves keyed by a
+  character slot move to their house on load (`office_normalize()`), keeping one candidacy and one
+  vote per house.
 
 Elections close on a timer, and also the next time anyone opens the offices (so a restart cannot
 leave one open). Only one election runs at a time.

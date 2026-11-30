@@ -56,5 +56,15 @@ class FactionOfficesSource(unittest.TestCase):
         self.assertIn('OFFICE_LEADER_AWAY_DAYS * OFFICE_DAY', away)
         self.assertIn('#define OFFICE_LEADER_AWAY_DAYS 3', self.text)
 
+    def test_one_candidacy_vote_and_office_per_house(self):
+        # faction_houses.dm: a player's characters stand once, vote once and
+        # share the offices their house holds.
+        self.assertIn('account = faction_house_of_key(account)\n\tvar/list/E = office_election(faction)', self.text)
+        self.assertIn('voter = faction_house_of_key(voter)', self.text)
+        self.assertIn('var/account = faction_house_key(src) // one candidacy and one vote per house', self.text)
+        self.assertIn('if (row && faction_house_same(row[1], house))', self.text)
+        self.assertIn('office_election_houses(E)', self.text)
+        self.assertIn('var/account = faction_house_key(L)', self.text)
+
 if __name__ == '__main__':
     unittest.main()

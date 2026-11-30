@@ -78,6 +78,10 @@
 	var/turf/fire_turf = immigration_start_turf(lobby)
 	if (fire_turf)
 		return fire_turf
+	// A settlement of Village rank or higher (province_town_start.dm).
+	var/turf/town_turf = town_start_turf(lobby)
+	if (town_turf)
+		return town_turf
 	// Existing home-bed respawns are distinct from first starts, just as saved
 	// body reclaim is. Match the established region_home_bed_spawn contract.
 	if (region_home_enabled() && lobby.client && !IsGuestKey(lobby.client.key))

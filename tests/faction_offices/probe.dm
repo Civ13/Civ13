@@ -137,6 +137,35 @@ var/office_p_runtime_error = FALSE
 	R["election"][2] = recruitment_now() - 6000
 	office_p_check(!map.office_election("Eagles") && !R["election"], "an overdue election closes when looked at")
 
+	// Houses (faction_houses.dm): a player's characters share one candidacy,
+	// one vote and the offices their house holds.
+	var/mob/living/human/office_probe/W = office_p_member("Bea Tanner", "@2botanner", 14)
+	var/mob/living/human/office_probe/Y = office_p_member("Cyra Miller", "@2cymiller", 15)
+	office_p_check(map.faction_power(Y, "Eagles", "justice") && ("Judge" in map.offices_held(Y)), "another character of the officer's house acts for the office")
+	office_p_check(map.office_appoint("Eagles", "Judge", "@2diweaver", "Di Weaver", 0) && R["holders"]["Judge"][1] == "diweaver", "an office is appointed to the house, not the character slot")
+	office_p_check(!map.faction_power(Y, "Eagles", "justice") && !map.faction_power(N, "Eagles", "justice"), "the old officer's house loses the office")
+	map.office_election_open("Eagles", "Judge")
+	office_p_check(map.office_stand("Eagles", "@2cymiller", "Cyra Miller") && !map.office_stand("Eagles", "cymiller", "Cy Miller"), "a house stands once, whichever character stands")
+	office_p_check(map.office_vote("Eagles", "@2botanner", "cymiller") && !map.office_vote("Eagles", "botanner", "cymiller"), "a house votes once, whichever character votes")
+	office_p_check(map.office_election_close("Eagles") == "cymiller" && R["holders"]["Judge"][1] == "cymiller" && R["holders"]["Judge"][2] == "Cyra Miller", "the elected house holds the office under the character who stood")
+	map.custom_civs["Eagles"][4] = W
+	map.faction_roster_add("Eagles", "botanner")
+	map.faction_rosters()["Eagles"]["botanner"][2] = recruitment_now() - 864000 * 4
+	office_p_check(map.office_leader_away("Eagles"), "a leader from a second character slot is away by the house's roster row")
+	map.faction_rosters()["Eagles"]["botanner"][2] = recruitment_now()
+	office_p_check(!map.office_leader_away("Eagles"), "and not away while the house plays")
+	map.custom_civs["Eagles"][4] = M
+	R["holders"]["Judge"] = list("@2adareeve", "Ada Reeve", 0)
+	R["leader"] = list("@2botanner", recruitment_now())
+	map.office_election_open("Eagles", "Judge")
+	R["election"][3] = list("@2cymiller" = "Cyra Miller", "cymiller" = "Cy Miller", "diweaver" = "Di Weaver")
+	R["election"][4] = list("@2botanner" = "@2cymiller", "botanner" = "diweaver", "adareeve" = "diweaver")
+	map.office_normalize()
+	var/list/E = R["election"]
+	office_p_check(R["holders"]["Judge"][1] == "adareeve" && R["leader"][1] == "botanner", "older office rows move to their house")
+	office_p_check(islist(E) && E[3].len == 2 && E[3]["cymiller"] == "Cyra Miller" && E[4].len == 2 && E[4]["botanner"] == "cymiller" && E[4]["adareeve"] == "diweaver", "older elections keep one candidacy and one vote per house")
+	R -= "election"
+
 	R["offices"]["Odd"] = list("justice", "flying")
 	R["holders"]["Gone"] = list("x", "y", 0)
 	map.office_normalize()
