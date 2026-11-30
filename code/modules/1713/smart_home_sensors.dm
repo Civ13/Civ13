@@ -1,0 +1,662 @@
+// Smart home phase 2: sensors, readings and routines, all without a language
+// model. A hub reads motion sensors, doorbell cameras, thermostats, fridges,
+// hydroponics trays and factory monitors paired to it, keeps the heating at a
+// setpoint, sounds an alarm when a stranger passes a sensor while it is armed,
+// and runs simple routines ("at dusk, porch light on", "when the hall sensor
+// sees someone at night, call me").
+//
+// Routines and settings are saved as plain text and numbers on the hub; what
+// a sensor last saw and the time of day the hub last noticed are runtime only,
+// so a reload never replays an old event. A routine runs with a resident's
+// rights but can never unlock a door, toggle a device or disarm the alarm.
+#define SMART_ROUTINE_LIMIT 8
+#define SMART_SENSOR_RANGE 3
+#define SMART_CAMERA_RANGE 2
+#define SMART_ALARM_GAP 300
+#define SMART_HEATING_HOLD 600
+#define SMART_HEATING_MIN 5
+#define SMART_HEATING_MAX 30
+#define SMART_LISTED_ITEMS 8
+#define SMART_HEATER_RANGE 2
+
+/proc/smart_switchable_kind(kind)
+	return kind in list("light", "plug", "fridge", "garden", "heater")
+
+// Monitors that need no cable of their own; they pair by being near the hub.
+/proc/smart_read_only_kind(kind)
+	return kind == "factory"
+
+/obj/structure/closet/fridge/smart_kind()
+	return powerneeded > 0 ? "fridge" : null
+
+/obj/structure/hydroponics_tray/smart_kind()
+	return powerneeded > 0 ? "garden" : null
+
+/obj/structure/factory_monitor/smart_kind()
+	return "factory"
+
+/obj/structure/life_support/heater/smart_kind()
+	return "heater"
+
+// Times of day as players say them.
+/proc/smart_period(word)
+	switch (word)
+		if ("dawn", "sunrise", "daybreak")
+			return "dawn"
+		if ("morning")
+			return "morning"
+		if ("noon", "midday")
+			return "noon"
+		if ("afternoon")
+			return "afternoon"
+		if ("dusk", "sunset", "evening")
+			return "dusk"
+		if ("night", "midnight", "nightfall")
+			return "night"
+	return null
+
+/proc/smart_period_now()
+	switch (time_of_day)
+		if ("Early Morning")
+			return "dawn"
+		if ("Morning")
+			return "morning"
+		if ("Midday")
+			return "noon"
+		if ("Afternoon")
+			return "afternoon"
+		if ("Evening")
+			return "dusk"
+	return "night"
+
+/proc/smart_night()
+	return smart_period_now() == "night"
+
+// ---------------------------------------------------------------- devices
+
+/obj/structure/smart_sensor
+	name = "motion sensor"
+	desc = "A small cabled sensor that tells its smart hub when someone moves within three tiles, in light or dark. Drag an adjacent laid cable onto it to power it, then pair it at a smart hub."
+	icon = 'icons/obj/device.dmi'
+	icon_state = "intercom-p"
+	anchored = TRUE
+	density = FALSE
+	not_movable = FALSE
+	not_disassemblable = TRUE
+	powerneeded = 0.2
+	var/sensor_range = SMART_SENSOR_RANGE
+	// Who stood in range at the hub's last look; null until its first look.
+	var/tmp/list/last_seen = null
+
+/obj/structure/smart_sensor/smart_kind()
+	return "sensor"
+
+/obj/structure/smart_sensor/MouseDrop_T(atom/movable/O, mob/living/human/H)
+	if (istype(O, /obj/structure/cable))
+		civ_attach_cable(O, H)
+		return
+	return ..()
+
+/obj/structure/smart_sensor/proc/watching()
+	return anchored && isturf(loc) && draw_cable_power()
+
+// Living people in range. hearers() ignores darkness, like an infrared sensor.
+/obj/structure/smart_sensor/proc/people()
+	. = list()
+	for (var/mob/living/human/H in hearers(sensor_range, src))
+		if (H.stat != DEAD)
+			. += H
+
+// The doorbell camera: a sensor with a short range and a bell push.
+/obj/structure/smart_sensor/doorbell
+	name = "doorbell camera"
+	desc = "A cabled doorbell with a small camera. Ringing it tells its smart hub, which says who is at the door and buzzes the residents' phones."
+	icon_state = "camera"
+	powerneeded = 0.3
+	sensor_range = SMART_CAMERA_RANGE
+	var/tmp/next_ring = 0
+
+/obj/structure/smart_sensor/doorbell/persistence_runtime_var(var_name)
+	return var_name == "next_ring" || ..()
+
+/obj/structure/smart_sensor/doorbell/smart_kind()
+	return "camera"
+
+/obj/structure/smart_sensor/doorbell/proc/visitors()
+	. = list()
+	for (var/mob/living/human/H in people())
+		. += H.get_visible_name()
+
+/obj/structure/smart_sensor/doorbell/attack_hand(mob/living/human/user)
+	if (!istype(user) || user.stat != CONSCIOUS || get_dist(user, src) > 1 || world.time < next_ring)
+		return
+	next_ring = world.time + 50
+	user.visible_message("[user] rings \the [src].", "You ring \the [src].")
+	playsound(get_turf(src), 'sound/effects/deskbell.ogg', 60, TRUE)
+	ring(user)
+
+/obj/structure/smart_sensor/doorbell/proc/ring(mob/living/human/user)
+	var/obj/structure/smart_hub/hub = smart_hub_by_id(smart_hub_id)
+	if (!hub || !watching() || !hub.operational() || !hub.reaches(src))
+		return FALSE
+	hub.doorbell(src, user)
+	return TRUE
+
+/obj/structure/smart_thermostat
+	name = "smart thermostat"
+	desc = "A cabled wall thermometer for a smart hub. The hub reads it to keep paired heaters at the temperature you ask for."
+	icon = 'icons/obj/device.dmi'
+	icon_state = "modern_intercom"
+	anchored = TRUE
+	density = FALSE
+	not_movable = FALSE
+	not_disassemblable = TRUE
+	powerneeded = 0.1
+
+/obj/structure/smart_thermostat/smart_kind()
+	return "thermostat"
+
+/obj/structure/smart_thermostat/MouseDrop_T(atom/movable/O, mob/living/human/H)
+	if (istype(O, /obj/structure/cable))
+		civ_attach_cable(O, H)
+		return
+	return ..()
+
+/obj/structure/smart_thermostat/proc/working()
+	return anchored && isturf(loc) && draw_cable_power()
+
+/obj/structure/smart_thermostat/proc/reading()
+	return round(get_temp(src))
+
+/obj/structure/smart_thermostat/examine(mob/user)
+	..()
+	if (working())
+		to_chat(user, "It reads [reading()] C.")
+
+// An electric heater: warms people within two tiles while it has power, like
+// a lit brazier. A hub switches it like a plug and runs it from a thermostat.
+/obj/structure/smart_heater
+	name = "smart heater"
+	desc = "A cabled electric panel heater that warms anyone within two tiles. Switch it on by hand, or pair it at a smart hub to run it from a thermostat. Drag an adjacent laid cable onto it to power it."
+	icon = 'icons/obj/junk.dmi'
+	icon_state = "radiator"
+	anchored = TRUE
+	density = FALSE
+	not_movable = FALSE
+	not_disassemblable = TRUE
+	powerneeded = 4
+	var/on = TRUE
+
+/obj/structure/smart_heater/smart_kind()
+	return "heater"
+
+/obj/structure/smart_heater/MouseDrop_T(atom/movable/O, mob/living/human/H)
+	if (istype(O, /obj/structure/cable))
+		civ_attach_cable(O, H)
+		return
+	return ..()
+
+/obj/structure/smart_heater/attack_hand(mob/living/human/user)
+	if (!istype(user) || user.stat != CONSCIOUS || get_dist(user, src) > 1)
+		return
+	on = !on
+	if (!on && powersource)
+		powersource.update_power(-powerneeded, 1, src)
+	to_chat(user, "You switch \the [src] [on ? "on" : "off"].")
+
+/obj/structure/smart_heater/examine(mob/user)
+	..()
+	to_chat(user, on ? (heating() ? "It is warm." : "It is switched on but has no power.") : "It is switched off.")
+
+/obj/structure/smart_heater/proc/heating()
+	return on && anchored && isturf(loc) && draw_cable_power()
+
+// Called by nearby_heat_source() (weather.dm).
+/proc/smart_heater_near(atom/A)
+	for (var/obj/structure/smart_heater/SH in range(SMART_HEATER_RANGE, A))
+		if (SH.heating())
+			return TRUE
+	return FALSE
+
+/obj/structure/simple_door/var/tmp/smart_was_open = null
+
+// ---------------------------------------------------------------- hub
+
+/obj/structure/smart_hub/proc/sensor_state(obj/structure/S)
+	switch (S.smart_kind())
+		if ("sensor", "camera")
+			if (S.smart_off)
+				return "off"
+			var/obj/structure/smart_sensor/M = S
+			return M.watching() ? "watching" : "no power"
+		if ("thermostat")
+			var/obj/structure/smart_thermostat/T = S
+			return T.working() ? "[T.reading()] C" : "no power"
+		if ("heater")
+			if (S.smart_off)
+				return "off"
+			if (istype(S, /obj/structure/smart_heater))
+				var/obj/structure/smart_heater/SH = S
+				if (!SH.on)
+					return "switched off by hand"
+			return S.draw_cable_power() ? "on" : "on, no power"
+		if ("fridge")
+			var/count = 0
+			for (var/obj/item/I in S.contents)
+				count++
+			return "[S.smart_off ? "off" : (S.draw_cable_power() ? "cold" : "no power")], [count] item[count == 1 ? "" : "s"]"
+		if ("garden")
+			var/obj/structure/hydroponics_tray/P = S
+			return "[S.smart_off ? "off" : "on"], [P.crop ? P.crop : "empty"], [round(P.water_units)] water"
+		if ("factory")
+			var/obj/structure/factory_monitor/F = S
+			var/list/rows = F.report_rows()
+			return "[rows.len] machine[rows.len == 1 ? "" : "s"]"
+	return null
+
+// Commands for phase 2, or null to let the phase 1 parser carry on.
+/obj/structure/smart_hub/proc/sensor_command(mob/M, level, list/kept, phrase, routine)
+	if (!kept.len)
+		return null
+	var/first = kept[1]
+	var/switching = ("on" in kept) || ("off" in kept)
+	if (first == "at" || first == "when" || first == "every")
+		if (routine)
+			return "Routines cannot make routines."
+		if (level < SMART_RESIDENT)
+			return "Only residents can set routines."
+		return add_routine(kept)
+	if (phrase in list("routines", "routine", "list routines", "what routines", "show routines", "which routines"))
+		if (level < SMART_RESIDENT)
+			return "Only residents can hear the routines."
+		return routine_list()
+	if ((first in list("forget", "clear", "delete", "remove", "cancel", "stop")) && kept.len >= 2 && (kept[2] == "routine" || kept[2] == "routines"))
+		if (routine)
+			return "Routines cannot change routines."
+		if (level < SMART_RESIDENT)
+			return "Only residents can change routines."
+		return forget_routine(kept)
+	if (("alarm" in kept) || first == "arm" || first == "disarm")
+		if (level < SMART_RESIDENT)
+			return "Only residents can use the alarm."
+		var/arm = !(first == "disarm" || ("disarm" in kept) || ("off" in kept))
+		if (routine && !arm)
+			return "Routines never disarm the alarm."
+		armed = arm
+		if (armed)
+			processing_objects |= src
+			return "Alarm armed. I will sound it and buzz residents' phones when a stranger passes a sensor or opens a smart door."
+		return "Alarm disarmed."
+	var/number = null
+	for (var/word in kept)
+		var/n = text2num(word)
+		if (isnum(n))
+			number = n
+			break
+	if (("heating" in kept) || ("thermostat" in kept) || ((first == "heat" || first == "warm") && !isnull(number)))
+		if (level < SMART_RESIDENT)
+			return "Only residents can set the heating."
+		return heating_command(kept, number)
+	if (first == "heat" || first == "warm")
+		if (level < SMART_RESIDENT)
+			return "Only residents can switch devices."
+		var/list/heaters = match_devices(jointext(kept.Copy(2), " "), "heater")
+		if (!heaters.len)
+			return "I can't find a heater there."
+		var/obj/structure/first_heater = heaters[1]
+		for (var/obj/structure/S in heaters)
+			S.smart_off = FALSE
+		return heaters.len == 1 ? "Warming up [first_heater.smart_label]." : "[heaters.len] heaters on."
+	if (("temperature" in kept) || ((first == "how" || first == "whats") && (("warm" in kept) || ("cold" in kept) || ("hot" in kept))))
+		if (level < SMART_RESIDENT)
+			return "Only residents can hear the readings."
+		return temperature_report()
+	if (!switching && (findtext(phrase, "fridge") || findtext(phrase, "refrigerator")))
+		if (level < SMART_RESIDENT)
+			return "Only residents can hear the readings."
+		return fridge_report()
+	if (!switching && (("plants" in kept) || ("plant" in kept) || ("garden" in kept) || ("crops" in kept) || ("trays" in kept)))
+		if (level < SMART_RESIDENT)
+			return "Only residents can hear the readings."
+		return garden_report()
+	if ((first == "who" || first == "whos") && (findtext(phrase, "door") || findtext(phrase, "outside") || findtext(phrase, "there")))
+		if (level < SMART_RESIDENT)
+			return "Only residents can see the cameras."
+		return camera_report()
+	if (!switching && (("factory" in kept) || ("production" in kept) || ("machines" in kept)))
+		if (level < SMART_RESIDENT)
+			return "Only residents can hear the readings."
+		return factory_report()
+	return null
+
+/obj/structure/smart_hub/proc/devices_of(kind)
+	. = list()
+	for (var/obj/structure/S in devices())
+		if (S.smart_kind() == kind)
+			. += S
+
+/obj/structure/smart_hub/proc/heating_command(list/kept, number)
+	if ("off" in kept)
+		return set_heating(null)
+	if (isnull(number))
+		return temperature_report()
+	return set_heating(number)
+
+/obj/structure/smart_hub/proc/set_heating(target)
+	if (!isnum(target))
+		heating_target = null
+		for (var/obj/structure/S in devices_of("heater"))
+			S.smart_off = TRUE
+		return "Heating off."
+	if (target < SMART_HEATING_MIN || target > SMART_HEATING_MAX)
+		return "Pick a temperature from [SMART_HEATING_MIN] to [SMART_HEATING_MAX] C."
+	if (!devices_of("thermostat").len || !devices_of("heater").len)
+		return "Pair a thermostat and a heater first."
+	heating_target = round(target)
+	next_heating_switch = 0
+	processing_objects |= src
+	return "Heating to [heating_target] C."
+
+/obj/structure/smart_hub/proc/temperature_report()
+	var/list/parts = list()
+	for (var/obj/structure/smart_thermostat/T in devices_of("thermostat"))
+		parts += T.working() ? "[T.smart_label] reads [T.reading()] C" : "[T.smart_label] has no power"
+	if (!parts.len)
+		return "No thermostat is paired."
+	return "[capitalize(jointext(parts, ", "))]. [isnull(heating_target) ? "The heating is off." : "Heating to [heating_target] C."]"
+
+/obj/structure/smart_hub/proc/fridge_report()
+	var/list/fridges = devices_of("fridge")
+	if (!fridges.len)
+		return "No fridge is paired."
+	var/list/parts = list()
+	for (var/obj/structure/S in fridges)
+		var/list/counts = list()
+		var/list/spoiling = list()
+		for (var/obj/item/I in S.contents)
+			counts[I.name] = (counts[I.name] || 0) + 1
+			if (istype(I, /obj/item/weapon/reagent_containers/food))
+				var/obj/item/weapon/reagent_containers/food/F = I
+				if (F.rotten || (F.decay > 0 && F.decaytimer >= F.decay * 0.75))
+					spoiling |= F.name
+		if (!counts.len)
+			parts += "[capitalize(S.smart_label)] is empty."
+			continue
+		var/list/items = list()
+		for (var/item_name in counts)
+			if (items.len >= SMART_LISTED_ITEMS)
+				items += "more"
+				break
+			items += counts[item_name] > 1 ? "[counts[item_name]] [item_name]" : "[item_name]"
+		var/line = "[capitalize(S.smart_label)]: [jointext(items, ", ")]."
+		if (spoiling.len)
+			line += " Going off: [jointext(spoiling, ", ")]."
+		if (S.smart_off || !S.draw_cable_power())
+			line += " It is not cold."
+		parts += line
+	return jointext(parts, " ")
+
+/obj/structure/smart_hub/proc/garden_report()
+	var/list/trays = devices_of("garden")
+	if (!trays.len)
+		return "No hydroponics tray is paired."
+	var/list/parts = list()
+	var/thirsty = 0
+	for (var/obj/structure/hydroponics_tray/P in trays)
+		if (!P.crop)
+			parts += "[P.smart_label] is empty"
+			continue
+		var/dry = P.water_units < 2
+		if (dry)
+			thirsty++
+		parts += "[P.smart_label] has [P.crop] at stage [P.stage] with [round(P.water_units)] water[dry ? ", needs water" : ""]"
+	return "[capitalize(jointext(parts, "; "))]. [thirsty ? "[thirsty] tray[thirsty == 1 ? " needs" : "s need"] water." : "Nothing needs water."]"
+
+/obj/structure/smart_hub/proc/camera_report()
+	var/list/cameras = devices_of("camera")
+	if (!cameras.len)
+		return "No doorbell camera is paired."
+	var/list/parts = list()
+	for (var/obj/structure/smart_sensor/doorbell/C in cameras)
+		if (C.smart_off || !C.watching())
+			parts += "[C.smart_label] camera is off"
+			continue
+		var/list/who = C.visitors()
+		parts += who.len ? "at [C.smart_label]: [jointext(who, ", ")]" : "nobody at [C.smart_label]"
+	return "[capitalize(jointext(parts, "; "))]."
+
+/obj/structure/smart_hub/proc/factory_report()
+	var/list/monitors = devices_of("factory")
+	if (!monitors.len)
+		return "No factory monitor is paired."
+	var/list/parts = list()
+	for (var/obj/structure/factory_monitor/F in monitors)
+		var/list/rows = F.report_rows()
+		if (!rows.len)
+			parts += "[F.smart_label] sees no machines"
+			continue
+		var/list/shown = list()
+		for (var/list/row in rows)
+			if (shown.len >= 4)
+				shown += "[rows.len - 4] more"
+				break
+			shown += "[row[1]] [row[5]]"
+		parts += "[F.smart_label]: [jointext(shown, ", ")]"
+	return "[capitalize(jointext(parts, "; "))]."
+
+// ---------------------------------------------------------------- routines
+
+/obj/structure/smart_hub/proc/routine_text(entry)
+	var/list/parts = splittext(entry, "|")
+	if (parts.len != 4)
+		return "broken routine"
+	var/action = parts[4] == "alert" ? "call residents' phones" : parts[4]
+	if (parts[1] == "time")
+		return "at [parts[2]], [action]"
+	var/event = parts[1] == "opens" ? "opens" : (parts[1] == "rings" ? "rings" : "sees someone")
+	return "when [parts[2]] [event][parts[3] == "night" ? " at night" : ""], [action]"
+
+/obj/structure/smart_hub/proc/routine_list()
+	if (!routines.len)
+		return "No routines. Say \"[hub_name], at dusk porch light on\" to make one."
+	var/list/parts = list()
+	for (var/i = 1, i <= routines.len, i++)
+		parts += "[i]: [routine_text(routines[i])]"
+	return "[jointext(parts, ". ")]."
+
+/obj/structure/smart_hub/proc/forget_routine(list/kept)
+	if (!routines.len)
+		return "No routines are set."
+	for (var/word in kept)
+		var/n = text2num(word)
+		if (isnum(n))
+			if (n < 1 || n > routines.len || n != round(n))
+				return "There is no routine [n]."
+			routines.Cut(n, n + 1)
+			return "Forgot routine [n]."
+	if (kept[2] == "routines" || ("all" in kept))
+		var/count = routines.len
+		routines = list()
+		return "Forgot [count] routine[count == 1 ? "" : "s"]."
+	return "Say which routine, for example \"forget routine 1\"."
+
+/obj/structure/smart_hub/proc/add_routine(list/kept)
+	if (routines.len >= SMART_ROUTINE_LIMIT)
+		return "I can only keep [SMART_ROUTINE_LIMIT] routines."
+	var/list/rest = kept.Copy(2)
+	var/event = null
+	var/target = null
+	var/when = ""
+	var/list/action = list()
+	if (kept[1] == "at" || kept[1] == "every")
+		var/period = rest.len ? smart_period(rest[1]) : null
+		if (!period)
+			return "Say a time of day: dawn, morning, noon, afternoon, dusk or night."
+		event = "time"
+		target = period
+		action = rest.Copy(2)
+	else
+		var/index = 0
+		for (var/i = 1, i <= rest.len, i++)
+			if (rest[i] in list("opens", "open", "opened", "sees", "detects", "senses", "spots", "notices", "motion", "moves", "rings", "rang", "rung", "buzzes"))
+				index = i
+				break
+		if (index < 2)
+			return "Say \"when\", a device name, then opens, sees someone or rings."
+		var/word = rest[index]
+		event = (word in list("opens", "open", "opened")) ? "opens" : ((word in list("rings", "rang", "rung", "buzzes")) ? "rings" : "sees")
+		var/label = jointext(rest.Copy(1, index), " ")
+		var/list/kinds = event == "opens" ? list("lock") : (event == "rings" ? list("camera") : list("sensor", "camera"))
+		for (var/obj/structure/S in match_devices(label, null))
+			if (S.smart_kind() in kinds)
+				target = S.smart_label
+				break
+		if (!target)
+			return "I can't find a [event == "opens" ? "smart door" : (event == "rings" ? "doorbell" : "sensor")] called [label]."
+		var/j = index + 1
+		while (j <= rest.len && (rest[j] in list("someone", "anyone", "somebody", "anybody", "movement", "motion", "visitor", "person")))
+			j++
+		if (j <= rest.len && rest[j] == "at")
+			j++
+		if (j <= rest.len && smart_period(rest[j]) == "night")
+			when = "night"
+			j++
+		action = rest.Copy(j)
+	if (!action.len)
+		return "What should I do then? For example: porch light on, or call me."
+	var/act = jointext(action, " ")
+	if (act in list("call", "alert", "phone", "ring", "text", "warn", "tell", "call phone", "alert phone", "buzz", "buzz phone", "message"))
+		act = "alert"
+	else if (("unlock" in action) || ("toggle" in action) || ("disarm" in action) || (act in list("alarm off")))
+		return "Routines cannot unlock doors, toggle devices or disarm the alarm."
+	else if (!(("on" in action) || ("off" in action) || action[1] == "lock" || action[1] == "arm" || ("heating" in action)))
+		return "A routine can switch things on or off, lock doors, arm the alarm, set the heating or call you."
+	var/entry = "[event]|[target]|[when]|[act]"
+	if (entry in routines)
+		return "That routine is already set."
+	routines += entry
+	processing_objects |= src
+	return "Routine [routines.len]: [routine_text(entry)]."
+
+/obj/structure/smart_hub/proc/routine_panel(mob/living/human/H)
+	if (!routines.len)
+		to_chat(H, routine_list())
+		return
+	var/list/options = list()
+	for (var/i = 1, i <= routines.len, i++)
+		options["[i]. [routine_text(routines[i])]"] = routines[i]
+	var/picked = player_input(H, "Routines. Pick one to forget it.", name, null, "anything", options, TRUE)
+	var/entry = options[picked]
+	if (entry && get_dist(H, src) <= 1 && access_level(H) >= SMART_RESIDENT && (entry in routines))
+		routines -= entry
+		to_chat(H, "Forgot: [routine_text(entry)].")
+
+/obj/structure/smart_hub/proc/fire_routines(event, target, message)
+	for (var/entry in routines.Copy())
+		var/list/parts = splittext(entry, "|")
+		if (parts.len != 4 || parts[1] != event || parts[2] != target)
+			continue
+		if (parts[3] == "night" && !smart_night())
+			continue
+		if (parts[4] == "alert")
+			alert_phones(message)
+		else
+			run_command(null, parts[4], TRUE)
+
+// One look at the time, the sensors, the smart doors and the heating.
+/obj/structure/smart_hub/proc/routine_step()
+	if (!operational())
+		return
+	var/period = smart_period_now()
+	if (isnull(last_period))
+		last_period = period
+	else if (period != last_period)
+		last_period = period
+		fire_routines("time", period, "It is [period].")
+	if (!routines.len && !armed && isnull(heating_target))
+		return
+	var/list/current = devices()
+	for (var/obj/structure/S in current)
+		var/kind = S.smart_kind()
+		if (kind == "sensor" || kind == "camera")
+			var/obj/structure/smart_sensor/M = S
+			var/list/seen = (!M.smart_off && M.watching()) ? M.people() : list()
+			var/list/fresh = isnull(M.last_seen) ? list() : seen - M.last_seen
+			M.last_seen = seen
+			if (fresh.len)
+				sensor_event(M, "sees", fresh)
+		else if (kind == "lock")
+			var/obj/structure/simple_door/D = S
+			var/open = D.state ? TRUE : FALSE
+			if (!isnull(D.smart_was_open) && open && !D.smart_was_open)
+				var/list/near = list()
+				for (var/mob/living/human/H in range(1, D))
+					if (H.stat != DEAD)
+						near += H
+				sensor_event(D, "opens", near)
+			D.smart_was_open = open
+	heating_step(current)
+
+/obj/structure/smart_hub/proc/sensor_event(obj/structure/S, event, list/people)
+	var/stranger = FALSE
+	for (var/mob/living/human/H in people)
+		if (access_level(H) < SMART_RESIDENT)
+			stranger = TRUE
+			break
+	var/what = event == "opens" ? "opened [S.smart_label]" : "passed [S.smart_label]"
+	if (armed && stranger && world.time >= next_alarm)
+		next_alarm = world.time + SMART_ALARM_GAP
+		playsound(get_turf(src), 'sound/effects/siren_once.ogg', 70)
+		speak("Alarm! Someone [what].")
+		alert_phones("Alarm: someone [what].")
+	fire_routines(event, S.smart_label, "Someone [what].")
+
+/obj/structure/smart_hub/proc/doorbell(obj/structure/smart_sensor/doorbell/C, mob/living/human/user)
+	var/list/who = C.visitors()
+	var/text = who.len ? jointext(who, ", ") : "Someone"
+	playsound(get_turf(src), 'sound/effects/elevatording.ogg', 50)
+	speak("[text] [who.len > 1 ? "are" : "is"] at [C.smart_label].")
+	alert_phones("Doorbell at [C.smart_label]: [text].")
+	fire_routines("rings", C.smart_label, "Doorbell at [C.smart_label]: [text].")
+
+/obj/structure/smart_hub/proc/heating_step(list/current)
+	if (isnull(heating_target) || world.time < next_heating_switch)
+		return
+	var/total = 0
+	var/count = 0
+	var/list/heaters = list()
+	for (var/obj/structure/S in current)
+		if (S.smart_kind() == "heater")
+			heaters += S
+		else if (istype(S, /obj/structure/smart_thermostat))
+			var/obj/structure/smart_thermostat/T = S
+			if (T.working())
+				total += T.reading()
+				count++
+	if (!count || !heaters.len)
+		return
+	var/temperature = total / count
+	var/want_on
+	if (temperature < heating_target)
+		want_on = TRUE
+	else if (temperature >= heating_target + 2)
+		want_on = FALSE
+	else
+		return
+	var/changed = FALSE
+	for (var/obj/structure/S in heaters)
+		if (S.smart_off == want_on)
+			S.smart_off = !want_on
+			changed = TRUE
+	if (changed)
+		next_heating_switch = world.time + SMART_HEATING_HOLD
+
+#undef SMART_ROUTINE_LIMIT
+#undef SMART_SENSOR_RANGE
+#undef SMART_CAMERA_RANGE
+#undef SMART_ALARM_GAP
+#undef SMART_HEATING_HOLD
+#undef SMART_HEATING_MIN
+#undef SMART_HEATING_MAX
+#undef SMART_LISTED_ITEMS
+#undef SMART_HEATER_RANGE

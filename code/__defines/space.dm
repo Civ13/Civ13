@@ -7,6 +7,9 @@
 
 /// Orbit stations (orbit_world.dm)
 #define ORBIT_STATION_PLANE_QUOTA 6
+/// The owner of planes lent to spacecraft decks where a place has no plane
+/// above or below for them (spacecraft.dm). Not a station.
+#define SPACECRAFT_BERTHS "berths"
 
 /// Orbital flight (orbital_flight.dm)
 /// The epoch (map.ordinal_age) orbit opens in: 1969, as the Moon.
