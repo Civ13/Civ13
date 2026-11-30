@@ -566,31 +566,33 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 		curblend = A:blend_mode
 
 	// 1. Process Underlays
-	var/list/underlays_list = list()
-	for (var/I in A:underlays)
-		if (!I) continue
-		var/currentLayer = I:layer
-		if (currentLayer < 0) // Special case for FLY_LAYER
-			if (currentLayer <= -1000) return flat
-			currentLayer = (A:layer || 4)+currentLayer/1000
-		
-		var/inserted = FALSE
-		for (var/j=1, j<=underlays_list.len, j++)
-			var/compare = underlays_list[j]
-			if (currentLayer < compare:layer)
-				underlays_list.Insert(j, I)
-				inserted = TRUE
-				break
-		if (!inserted)
-			underlays_list += I
+	var/list/source_underlays = A:underlays
+	if (length(source_underlays))
+		var/list/underlays_list = list()
+		for (var/I in source_underlays)
+			if (!I) continue
+			var/currentLayer = I:layer
+			if (currentLayer < 0) // Special case for FLY_LAYER
+				if (currentLayer <= -1000) return flat
+				currentLayer = (A:layer || 4)+currentLayer/1000
 
-	// Render Underlays
-	for (var/I in underlays_list)
-		if (I:alpha == FALSE) continue
-		var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, curblend, always_use_defdir, no_anim)
-		
-		// Blend the underlay into the flattened icon
-		flat.Blend(add, ICON_OVERLAY, I:pixel_x + 1, I:pixel_y + 1)
+			var/inserted = FALSE
+			for (var/j=1, j<=underlays_list.len, j++)
+				var/compare = underlays_list[j]
+				if (currentLayer < compare:layer)
+					underlays_list.Insert(j, I)
+					inserted = TRUE
+					break
+			if (!inserted)
+				underlays_list += I
+
+		// Render Underlays
+		for (var/I in underlays_list)
+			if (I:alpha == FALSE) continue
+			var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, curblend, always_use_defdir, no_anim)
+
+			// Blend the underlay into the flattened icon
+			flat.Blend(add, ICON_OVERLAY, I:pixel_x + 1, I:pixel_y + 1)
 
 	// 2. Render Base Icon
 	if (!noIcon)
@@ -598,37 +600,39 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 		flat.Blend(base, ICON_OVERLAY)
 
 	// 3. Process Overlays
-	var/list/overlays_list = list()
-	for (var/I in A:overlays)
-		if (!I) continue
-		var/currentLayer = I:layer
-		if (currentLayer < 0) // Special case for FLY_LAYER
-			if (currentLayer <= -1000) return flat
-			currentLayer = (A:layer || 4)+(1000+currentLayer)/1000
-		
-		var/inserted = FALSE
-		for (var/j=1, j<=overlays_list.len, j++)
-			var/compare = overlays_list[j]
-			if (currentLayer < compare:layer)
-				overlays_list.Insert(j, I)
-				inserted = TRUE
-				break
-		if (!inserted)
-			overlays_list += I
+	var/list/source_overlays = A:overlays
+	if (length(source_overlays))
+		var/list/overlays_list = list()
+		for (var/I in source_overlays)
+			if (!I) continue
+			var/currentLayer = I:layer
+			if (currentLayer < 0) // Special case for FLY_LAYER
+				if (currentLayer <= -1000) return flat
+				currentLayer = (A:layer || 4)+(1000+currentLayer)/1000
 
-	// Render Overlays
-	for (var/I in overlays_list)
-		if (I:alpha == FALSE) continue
-		var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, curblend, always_use_defdir, no_anim)
-		
-		var/iconmode
-		if (I:blend_mode != BLEND_DEFAULT)
-			iconmode = blendMode2iconMode(I:blend_mode)
-		else
-			iconmode = ICON_OVERLAY
-		
-		// Blend the overlay into the flattened icon
-		flat.Blend(add, iconmode, I:pixel_x + 1, I:pixel_y + 1)
+			var/inserted = FALSE
+			for (var/j=1, j<=overlays_list.len, j++)
+				var/compare = overlays_list[j]
+				if (currentLayer < compare:layer)
+					overlays_list.Insert(j, I)
+					inserted = TRUE
+					break
+			if (!inserted)
+				overlays_list += I
+
+		// Render Overlays
+		for (var/I in overlays_list)
+			if (I:alpha == FALSE) continue
+			var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, curblend, always_use_defdir, no_anim)
+
+			var/iconmode
+			if (I:blend_mode != BLEND_DEFAULT)
+				iconmode = blendMode2iconMode(I:blend_mode)
+			else
+				iconmode = ICON_OVERLAY
+
+			// Blend the overlay into the flattened icon
+			flat.Blend(add, iconmode, I:pixel_x + 1, I:pixel_y + 1)
 
 	if (A:color)
 		if (islist(A:color))
