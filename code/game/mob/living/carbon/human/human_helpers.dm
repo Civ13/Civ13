@@ -584,6 +584,13 @@
 		bends_tick() // decompression sickness (scuba.dm)
 	var/turf/T = get_turf(src)
 	if (!T) return // nowhere to drown or redraw: a body between places (persistence_load_holds_life)
+	// Sealed in a vehicle's dry cabin (naval/personal_submersible.dm).
+	if (sheltering_cabin())
+		drowning = FALSE
+		water_overlay = FALSE
+		swim_rest()
+		life_water_refresh()
+		return
 	// A flooded built deck is open sea, not a pressure hull. Crew carried
 	// down with it can swim clear on their remaining breath, including after
 	// loading a saved hull. Never refill an active breath budget here.

@@ -113,6 +113,12 @@ var/global/list/smart_hubs = list()
 	var/tmp/next_alarm = 0
 	var/tmp/next_heating_switch = 0
 	var/tmp/last_alert = null
+	// Phase 3 (smart_home_assistant.dm): the question waiting on the helper.
+	var/tmp/assistant_slot = null
+	var/tmp/assistant_id = null
+	var/tmp/assistant_deadline = 0
+	var/tmp/mob/assistant_asker = null
+	var/tmp/atom/assistant_voice = null
 
 /obj/structure/smart_hub/New()
 	..()
@@ -130,7 +136,7 @@ var/global/list/smart_hubs = list()
 
 // Timers, routines, the alarm and the heating all need the hub's process.
 /obj/structure/smart_hub/proc/needs_processing()
-	return timer_left.len || routines.len || armed || !isnull(heating_target)
+	return timer_left.len || routines.len || armed || !isnull(heating_target) || assistant_slot
 
 /obj/structure/smart_hub/Destroy()
 	smart_hubs -= src
@@ -138,7 +144,7 @@ var/global/list/smart_hubs = list()
 	return ..()
 
 /obj/structure/smart_hub/persistence_runtime_var(var_name)
-	return (var_name in list("last_reply", "next_alarm", "next_heating_switch")) || ..()
+	return (var_name in list("last_reply", "next_alarm", "next_heating_switch", "assistant_deadline")) || ..()
 
 /obj/structure/smart_hub/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	if (istype(O, /obj/structure/cable))
@@ -271,6 +277,7 @@ var/global/list/smart_hubs = list()
 	if (isnull(command) || !operational() || world.time < last_reply + SMART_HUB_REPLY_GAP)
 		return FALSE
 	last_reply = world.time
+	assistant_voice = voice_point
 	speak(run_command(M, command), voice_point)
 	return TRUE
 
@@ -326,7 +333,9 @@ var/global/list/smart_hubs = list()
 		target_words -= "on"
 		target_words -= "off"
 		return switch_command(!off_index, jointext(target_words, " "))
-	return "I don't know that one. Say \"[hub_name], help\" for the list."
+	if (routine)
+		return "I don't know that one."
+	return assistant_ask(M, command)
 
 /obj/structure/smart_hub/proc/match_devices(target, kind)
 	. = list()
@@ -462,6 +471,7 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_hub/process_interval(configured_seconds)
 	advance_timers(configured_seconds * 10)
 	routine_step()
+	assistant_poll()
 	if (!needs_processing())
 		return PROCESS_KILL
 

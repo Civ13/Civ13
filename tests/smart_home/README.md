@@ -20,3 +20,11 @@ and doorbell routines (including the refusal to unlock, toggle or disarm), and
 that routines, the alarm and the heating setpoint survive a save while what a
 sensor last saw and the last noticed time of day do not. They do
 not cover graphical acceptance or live speech through a real client.
+
+Phase 3 checks cover the offline reply (one line naming the fixed commands
+that match the question), the context a hub sends (devices and actions for
+residents only), and the one model action: a resident's light switch, timer
+and heating run, while doors, life support, unknown actions and a guest's
+question change nothing, and model text is escaped before it is spoken. The
+bridge side (prompt, ACTION line parsing and refusals) is covered by
+`tests/player_help/test_smart_hub_assistant.py`.
