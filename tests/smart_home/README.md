@@ -28,3 +28,12 @@ and heating run, while doors, life support, unknown actions and a guest's
 question change nothing, and model text is escaped before it is spoken. The
 bridge side (prompt, ACTION line parsing and refusals) is covered by
 `tests/player_help/test_smart_hub_assistant.py`.
+
+Phase 4 and 5 checks build two docked habitat modules on a second level and
+cover the station steward: finding the modules joined through hatches, the
+air, module, life support, battery and docking reports and their rights, a
+life support machine paired like a plug (which the model still cannot switch),
+warnings for low oxygen and a hull breach that are announced once and cleared,
+sealing a module or the whole station by voice and opening hatches only from
+the console, the refusals that keep docking, thrusters and hatch opening off
+voice, and the steward surviving a save with its warnings forgotten.

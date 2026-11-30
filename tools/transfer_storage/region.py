@@ -75,6 +75,8 @@ MAX_MINE_REQUESTS = 100
 MAX_MINES = 500  # mines one land's snapshot lists
 MINE_RESULT_SECONDS = 24 * 3600
 MINE_FLAVORS = ('pit', 'deep', 'drift')
+# Buried Ruins (docs/treasure-maps/README.md) ask for a slot the same way, with the epoch of their map.
+RUIN_FLAVORS = ('ruin_survey', 'ruin_expedition', 'ruin_deep')
 _MINE_ID = re.compile(r'^mine-[1-9][0-9]{0,6}$')
 _MAP_ID = re.compile(r'^[A-Z][A-Z0-9_]{0,63}$')
 FACTION_NAME_MAX = 64
@@ -117,11 +119,16 @@ def mine_request_valid(request):
     op = request.get('op')
     if op == 'dig':
         head = request.get('head')
-        if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent'} \
-                or request.get('flavor') not in MINE_FLAVORS or type(head) is not dict or sorted(head) != ['depth', 'x', 'y'] \
-                or not all(type(head[k]) is int and 0 <= head[k] <= 4096 for k in head):
+        if set(request) - {'op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent', 'epoch'} \
+                or request.get('flavor') not in MINE_FLAVORS + RUIN_FLAVORS or type(head) is not dict \
+                or sorted(head) != ['depth', 'x', 'y'] or not all(type(head[k]) is int and 0 <= head[k] <= 4096 for k in head):
             return False
         if type(request.get('top_depth')) is not int or not 1 <= request['top_depth'] <= 8:
+            return False
+        if request['flavor'] in RUIN_FLAVORS:
+            if type(request.get('epoch')) is not int or not 0 <= request['epoch'] <= 9:
+                return False
+        elif 'epoch' in request:
             return False
         if request['flavor'] == 'drift':
             return mine_id_valid(request.get('parent')) and request.get('origin_map') is None
@@ -1251,7 +1258,8 @@ class RegionStore(TrainLeaseQueue):
         coordinator's next pass."""
         if type(body) is not dict:
             raise TransferError('bad mine request')
-        request = {k: body[k] for k in ('op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent', 'mine', 'generation')
+        request = {k: body[k] for k in ('op', 'actor', 'flavor', 'head', 'top_depth', 'origin_map', 'parent', 'mine', 'generation',
+                                        'epoch')
                    if k in body and body[k] is not None}
         if request.get('op') == 'dig':
             request.setdefault('parent', None)

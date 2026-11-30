@@ -292,6 +292,93 @@ var/smart_failures = 0
 		hub.assistant_done()
 		hub.unpair(habitat_heater)
 		qdel(habitat_heater)
+		// Phases 4 and 5: the station steward on two docked habitat modules.
+		var/obj/structure/habitat_core/core_one = habitat_unfold(locate(20, 6, 2), "quarters", /obj/structure/habitat_core, SOUTH, FALSE)
+		var/obj/structure/habitat_core/core_two = habitat_unfold(locate(24, 6, 2), "greenhouse", /obj/structure/habitat_core, SOUTH, FALSE)
+		var/obj/structure/simple_door/habitat_hatch/shared_hatch = locate() in locate(22, 6, 2)
+		smart_check(core_one && core_two && shared_hatch && !core_one.breaches() && !core_two.breaches(), "two docked modules share a shut hatch")
+		var/list/station_run = list()
+		for (var/x = 21, x <= 25, x++)
+			var/obj/structure/cable/link = new(locate(x, 7, 2))
+			if (station_run.len)
+				var/obj/structure/cable/previous = station_run[station_run.len]
+				previous.connections |= link
+				link.connections |= previous
+			station_run += link
+		var/obj/structure/cable/station_start = station_run[1]
+		var/obj/structure/engine/station_engine = new(station_start.loc)
+		station_engine.on = TRUE
+		station_engine.maxpower = 100
+		station_start.connections |= station_engine
+		station_engine.connections |= station_start
+		var/obj/structure/smart_hub/steward/steward = new(locate(21, 7, 2))
+		var/obj/structure/smart_speaker/module_speaker = new(locate(25, 7, 2))
+		var/obj/structure/life_support/scrubber/scrubber = new(locate(21, 7, 2))
+		var/obj/structure/battery/lithium_ion/bank = new(locate(23, 7, 2))
+		for (var/obj/O in list(steward, module_speaker, scrubber, bank))
+			var/obj/structure/cable/under = locate(/obj/structure/cable) in O.loc
+			O.powersource = under
+			under.connections |= O
+		steward.owner_ckey = "owner"
+		steward.owner_name = "Ola"
+		steward.residents["resident"] = "Remy"
+		smart_check(get_recipe_node_req("/obj/structure/smart_hub/steward") == "smart_home" && steward.hub_name == "steward" && (steward in processing_objects) && steward.needs_processing(), "the steward is a Smart Home console that always watches")
+		var/list/station = steward.station_cores()
+		smart_check(station.len == 2 && station[1] == core_one && station[2] == core_two, "the steward finds its own module, then the one through the hatch")
+		smart_check(findtext(steward.run_command(guest, "air status"), "All 2 modules are breathable"), "anyone hears the air status")
+		smart_check(findtext(steward.run_command(resident, "modules"), "module 2 (greenhouse)"), "module list")
+		smart_check(steward.operational() && scrubber.draw_cable_power() && module_speaker.draw_cable_power(), "the station grid powers the steward, a speaker and a scrubber")
+		smart_check(steward.pair(scrubber, "scrubber") == "Paired scrubber." && steward.run_command(resident, "scrubber off") == "Scrubber off." && scrubber.smart_off && findtext(steward.run_command(resident, "life support"), "scrubber in module 1 switched off"), "life support pairs like a plug and reports")
+		steward.run_command(resident, "scrubber on")
+		steward.assistant_asker = resident
+		smart_check(findtext(steward.assistant_answer(list("status" = "ok", "answer" = "Okay.", "action" = list("name" = "switch_off", "target" = "scrubber"))), "switch scrubber for you") && !scrubber.smart_off, "the model can never switch life support")
+		steward.assistant_done()
+		smart_check(findtext(steward.run_command(resident, "dock"), "button press at the steward console") && findtext(steward.run_command(resident, "reboost"), "button press") && findtext(steward.run_command(resident, "open module 2"), "Hatches open by hand"), "docking, thrusters and opening hatches never by voice")
+		steward.station_check()
+		smart_check(steward.warned && !steward.warned.len, "a healthy station raises no warning")
+		var/datum/habitat_ledger/air_two = core_two.air()
+		air_two.oxygen = 5 * air_two.volume
+		steward.last_alert = null
+		steward.station_check()
+		smart_check(("2:oxygen" in steward.warned) && findtext(steward.last_alert, "Warning: module 2 (greenhouse) oxygen is low"), "low oxygen in module 2 is announced and buzzes phones")
+		steward.last_alert = null
+		steward.station_check()
+		smart_check(isnull(steward.last_alert), "a standing warning is not repeated")
+		smart_check(findtext(steward.run_command(guest, "oxygen"), "module 2 (greenhouse) oxygen is low"), "the air report names the problem")
+		core_two.fill_fresh()
+		steward.station_check()
+		smart_check(steward.last_alert == "All modules are safe again." && !steward.warned.len, "the all-clear once it is fixed")
+		var/turf/hull = locate(18, 6, 2)
+		hull.ChangeTurf(/turf/floor/habitat, FALSE, FALSE)
+		steward.station_check()
+		smart_check(findtext(steward.last_alert, "module 1 (quarters) has 1 breach"), "a hull breach is announced")
+		hull.ChangeTurf(/turf/wall/habitat_shell, FALSE, FALSE)
+		steward.station_check()
+		smart_check(findtext(steward.run_command(guest, "air"), "All 2 modules are breathable"), "a patched hull is breathable again")
+		smart_check(findtext(steward.run_command(guest, "how long on batteries"), "Only the crew") && findtext(steward.run_command(resident, "how long on batteries"), "1 battery bank hold"), "battery report for the crew")
+		bank.stored_energy = 600
+		bank.mode = "discharge"
+		var/list/power = steward.battery_state()
+		smart_check(power && power["discharging"] && power["stored"] == 600 && findtext(steward.run_command(resident, "battery"), "lasts about"), "battery time while discharging")
+		bank.mode = "off"
+		shared_hatch.density = FALSE
+		shared_hatch.state = TRUE
+		smart_check(findtext(steward.run_command(resident, "modules"), "1 hatch open") && findtext(steward.run_command(guest, "seal module 2"), "Only the crew"), "an open hatch shows and guests cannot seal")
+		smart_check(steward.run_command(resident, "seal module 2") == "Sealing module 2: 1 hatch closing." && shared_hatch.isSwitchingStates, "seal a module by voice")
+		sleep(15)
+		smart_check(!shared_hatch.is_open() && steward.run_command(resident, "seal all") == "The station is already sealed.", "the hatch shuts and the station is sealed")
+		smart_check(steward.open_module(2) == "Opening 1 hatch of module 2." && shared_hatch.isSwitchingStates, "the console opens a module's hatches")
+		sleep(15)
+		smart_check(shared_hatch.is_open(), "the hatch is open")
+		smart_check(findtext(steward.run_command(resident, "seal the station"), "1 hatch closing"), "seal the whole station")
+		sleep(15)
+		var/obj/structure/docking_port/port = new(locate(20, 9, 2))
+		var/obj/structure/orbit_thruster/thruster = new(locate(26, 10, 2))
+		smart_check((port in steward.station_ports()) && (thruster in steward.station_thrusters()) && findtext(steward.run_command(resident, "docking status"), "welcomes only its owners"), "the steward lists the station's docking ports")
+		smart_check(steward.port_refusal(port, resident) == "That port stands on no station." && findtext(steward.altitude_report(), "not in orbit"), "ports and altitude off orbit are refused")
+		qdel(port)
+		qdel(thruster)
+		var/steward_hub_id = steward.hub_id
 		hub.run_command(resident, "heating 18")
 		hub.run_command(resident, "arm alarm")
 		time_of_day = "Morning"
@@ -316,6 +403,8 @@ var/smart_failures = 0
 		smart_check(restored_door && restored_door.smart_lock_fitted && restored_door.locked && restored_door.smart_label == "front door", "smart lock survives")
 		smart_check(restored && restored.operational() && restored.devices().len == 10 && restored.reaches(restored_lamp), "restored hub reaches its devices")
 		smart_check(restored && restored.routines.len == 3 && restored.armed && restored.heating_target == 18 && isnull(restored.last_period), "routines, the alarm and the heating survive a save")
+		var/obj/structure/smart_hub/steward/restored_steward = locate(/obj/structure/smart_hub/steward) in locate(21, 7, 2)
+		smart_check(restored_steward && restored_steward.hub_id == steward_hub_id && (restored_steward in processing_objects) && isnull(restored_steward.warned) && restored_steward.station_cores().len == 2, "the steward and its station survive a save")
 		var/obj/structure/smart_sensor/restored_sensor = locate(/obj/structure/smart_sensor) in locate(7, 3, 1)
 		smart_check(restored_sensor && restored_sensor.smart_label == "hall sensor" && isnull(restored_sensor.last_seen), "a sensor keeps its pairing and forgets what it saw")
 	catch (var/exception/e)
