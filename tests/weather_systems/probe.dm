@@ -92,6 +92,18 @@ var/ws_runtime_error = FALSE
 	ws_check(S.power() == 1, "storm at full power")
 	ws_check(weather_at(field) == WEATHER_WET && weather_look_at(field) == "rain2" && weather_intensity_at(field) == 3, "ordinary storm core is heavy rain, not extreme weather")
 	ws_check(weather_at(indoors) == WEATHER_NONE || S.strength_at(85, 60) == 0, "roofed tile stays dry")
+	// Each tile can be the only sky opening in a roofed chunk.
+	var/list/roof_chunk = block(locate(61, 57, 1), locate(64, 60, 1))
+	for (var/turf/T in roof_chunk)
+		roofed.contents += T
+	ws_check(isnull(weather_chunk_state(15, 14, 1)), "a fully roofed chunk draws no storm")
+	for (var/turf/T in roof_chunk)
+		temperate.contents += T
+		var/list/roof_chunk_state = weather_chunk_state(15, 14, 1)
+		ws_check(weather_at(T) == WEATHER_WET && islist(roof_chunk_state) && roof_chunk_state[1] == "rain2", "an open tile at [T.x],[T.y] draws rain beside roofs")
+		roofed.contents += T
+	for (var/turf/T in roof_chunk)
+		temperate.contents += T
 	var/turf/far = locate(60 + round(S.radius_x) + 12, 60, 1)
 	ws_check(S.strength_at(far.x, far.y) == 0, "nothing beyond the oval")
 	// The band at the edge is lighter than the core.
