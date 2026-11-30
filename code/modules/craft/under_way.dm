@@ -232,7 +232,7 @@
 		if (sea_edge_travel_on())
 			crew_message(SPAN_NOTICE("To sail on over the edge, use the tiller or steering oar and choose <b>Sail over the horizon</b>."))
 		else
-			crew_message(SPAN_NOTICE("For an expedition, plot a course at the chart station and sail out on its bearing. For a fixed sea lane, choose <b>Set out on a voyage</b> at the helm."))
+			crew_message(SPAN_NOTICE("For an expedition, plot a course at the chart station and sail out on its bearing."))
 	speed = VESSEL_SPEED_STOP
 	stop_sailing()
 	show_drives()

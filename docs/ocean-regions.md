@@ -180,20 +180,25 @@ level; see "Over the map edges" in docs/aircraft-crossing.md
 
 ## Switch-on
 
-Everything above waits for the host's group option `edge_travel_oceans`. Once it
-is on (`region_posts_retire.dm`):
+Everything above waits for the host's group option `edge_travel_oceans`, which
+the earth group has on. The old ways between the continents are gone from the
+code, whatever the option says:
 
-- Building a trail marker is refused, and admins cannot place trails. Admin >
-  Send Player to Region still moves anyone stranded.
+- Players cannot build trail markers (the recipe is gone) and admins cannot
+  place or approve trails (`region_trails.dm` keeps only the type, which launch
+  pads share). Admin > Send Player to Region still moves anyone stranded.
 - Once a minute after the world has loaded, every trail marker and plain trail
-  becomes a signpost in the same spot. The signpost keeps the post's name, the
-  post's 10 wood is left beside it, and its old destination goes to the game
-  log. A player still waiting on a trail request is told. Launch pads, railway
-  stations and the hidden gates of crossings stay.
-- Set out on a voyage no longer lists the continents' sea lanes, and Leave
-  these waters is not offered; ships sail over the horizon instead. Chart
-  voyages to expedition lands stay. Fly to another land only says to fly off
-  the edge (`aircraft_edge.dm`).
+  left in a save becomes a signpost in the same spot (`region_posts_retire.dm`).
+  The signpost keeps the post's name, the post's 10 wood is left beside it, and
+  its old destination goes to the game log. A player still waiting on a trail
+  request is told. Launch pads, railway stations and the hidden gates of
+  crossings stay.
+- Set out on a voyage goes straight to the chart station: there are no fixed sea
+  lanes between the continents any more, and ships sail over the horizon
+  instead. Leave these waters (expedition lands) is not offered while the option
+  is on. Chart voyages to expedition lands stay.
+- Planes and airships have no destination menu: they fly off the edge
+  (`aircraft_edge.dm`), and "Fly to another land" is gone from the control column.
 
 The probe is `tests/edge_crossings/posts_probe.dm`.
 

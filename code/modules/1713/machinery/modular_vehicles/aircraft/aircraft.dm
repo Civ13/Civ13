@@ -537,7 +537,7 @@ var/global/list/airborne_aircraft = list()
 					edge_blocked = TRUE
 				return FALSE
 			if (!edge_blocked)
-				pilot_message(SPAN_WARNING(length(air_crossing_destinations()) ? "You are at the edge of the land. Use Fly to another land on the control column, or turn back before you stall." : "You are at the edge of the world. Turn back or you will stall."))
+				pilot_message(SPAN_WARNING("You are at the edge of the world. Turn back or you will stall."))
 			edge_blocked = TRUE
 			return FALSE
 		if (flight_state == AIRCRAFT_CRUISE)

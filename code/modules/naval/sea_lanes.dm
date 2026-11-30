@@ -1,19 +1,12 @@
 // ============================================================
-// The lands of the Earth and the ways between them (docs/ship-voyage.md)
+// The lands of the Earth on one layout (docs/ship-voyage.md)
 // ------------------------------------------------------------
 // Every continent of the region group has a place on one shared layout
 // (continent_layout, in chart tiles) and the coasts of its map that face open
-// sea. From the layout come the routes between continents:
-//
-// - By sea: a ship off the edge of one coastal continent can set out on a
-//   voyage to any other (ship_voyage.dm). A tile of the layout is a minute
-//   under sail, as on the world chart. She makes landfall off the coast that
-//   faces where she came from.
-// - By air: an aircraft flying off the edge of any continent can fly on to any
-//   other with a flight level (aircraft_routes.dm).
-//
-// A route is offered only while the other continent's world is in this
-// world's group and up or able to wake. Region ids are the host's (earth.json).
+// sea. Ships and planes reach another continent by going off a map edge
+// (ship_edge_crossing.dm, aircraft_edge.dm); the layout still says which
+// coast a ship from a land across the sea makes landfall off, and where an
+// airship comes in. Region ids are the host's (earth.json).
 // ============================================================
 
 // continent_layout (region id = list(x, y, coasts, flight)) is written from
@@ -30,30 +23,6 @@
 	var/list/place = continent_layout[id]
 	return islist(place) && place.len == 4 ? place : null
 
-/proc/continent_coastal(id)
-	var/list/place = continent_place(id)
-	return place && length(place[3]) > 0
-
-// Tiles of sailing between two continents, or null when either is not laid out.
-/proc/continent_distance(from, dest)
-	var/list/A = continent_place(from)
-	var/list/B = continent_place(dest)
-	if (!A || !B)
-		return null
-	return max(1, max(abs(A[1] - B[1]), abs(A[2] - B[2])))
-
-// The compass word for where continent dest lies from continent from.
-/proc/continent_bearing(from, dest)
-	var/list/A = continent_place(from)
-	var/list/B = continent_place(dest)
-	if (!A || !B)
-		return null
-	var/dx = B[1] - A[1]
-	var/dy = B[2] - A[2]
-	var/ns = dy * 2 > abs(dx) ? "north" : (-dy * 2 > abs(dx) ? "south" : "")
-	var/ew = dx * 2 > abs(dy) ? "east" : (-dx * 2 > abs(dy) ? "west" : "")
-	return "[ns][ew]" || "near"
-
 // Map sides facing continent toward, nearest first: the main axis, then the
 // other axis, then the two away from it.
 /proc/continent_sides_toward(here, toward)
@@ -66,21 +35,6 @@
 	var/ew = dx >= 0 ? EAST : WEST
 	var/ns = dy >= 0 ? NORTH : SOUTH
 	return abs(dx) >= abs(dy) ? list(ew, ns, turn(ns, 180), turn(ew, 180)) : list(ns, ew, turn(ew, 180), turn(ns, 180))
-
-// "Label" = list(region id, tiles) for every continent a ship can sail for
-// from here now.
-/proc/sea_lane_destinations()
-	. = list()
-	if (!shard_group || !shard_group.enabled || !continent_coastal(shard_group.region))
-		return
-	for (var/id in continent_layout)
-		if (id == shard_group.region || !continent_coastal(id))
-			continue
-		var/list/peer = shard_group.peers[id]
-		if (!islist(peer) || shard_group.peer_closed(id) || !(peer["state"] == "UP" || shard_group.peer_wakeable(id)))
-			continue
-		var/tiles = continent_distance(shard_group.region, id)
-		.["[peer["name"]], across the sea to the [continent_bearing(shard_group.region, id)]: [tiles] tile\s, about [tiles] minute\s"] = list(id, tiles)
 
 // The sides of this map a ship from continent from makes landfall off, best
 // first: its coasts facing from, its other coasts. Empty when from is unknown.
