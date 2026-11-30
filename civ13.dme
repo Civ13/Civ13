@@ -2019,6 +2019,7 @@
 #include "code\modules\naval\sea_hazards.dm"
 #include "code\modules\naval\sea_surface_life.dm"
 #include "code\modules\naval\floating_homes.dm"
+#include "code\modules\naval\plunder.dm"
 #include "code\modules\naval\magnetic_signature.dm"
 #include "code\modules\naval\minesweeping.dm"
 #include "code\modules\naval\naval_mines.dm"

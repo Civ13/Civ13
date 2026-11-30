@@ -1052,6 +1052,7 @@ var/naval_runtime_error = FALSE
 		var/turf/at = swimmer.loc
 		naval_check(sea_flotsam_haul(F, swimmer) && QDELETED(F), "a swimmer beside it hauls it in")
 		naval_check(locate(/obj/item/stack/material/wood) in at, "and it gives up planks")
+		qdel(swimmer)
 	// Dolphins and sharks on demand.
 	var/datum/on_demand_population/sea_surface/P = new
 	var/turf/visit = locate(43, 6, 2)
@@ -1077,8 +1078,6 @@ var/naval_runtime_error = FALSE
 	naval_check(!sea_swimmer(hand), "nobody on her deck counts as a swimmer")
 	qdel(shark)
 	qdel(bather)
-	if (swimmer)
-		qdel(swimmer)
 	qdel(hand)
 	C.set_speed(VESSEL_SPEED_STOP)
 	C.set_anchor(TRUE)
@@ -1128,6 +1127,47 @@ var/naval_runtime_error = FALSE
 	qdel(ashore)
 	qdel(H)
 	C.set_anchor(FALSE)
+
+// Floating cargo and ship's strongboxes (naval/plunder.dm).
+/proc/plunder_checks()
+	var/obj/structure/hull_tiller/tiller = bilge_hull(46, 32, 48, 41, "Merchantman")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/obj/structure/closet/crate/sea_strongbox/box = new(locate(47, 33, 2))
+	new /obj/item/stack/material/wood(box, 5)
+	for (var/i = 1 to 8)
+		new /obj/structure/closet/crate(locate(46 + (i % 3), 34 + round(i / 3), 2))
+	naval_check(!sea_cargo_loose(box) && sea_cargo_loose(locate(/obj/structure/closet/crate) in locate(47, 35, 2)), "a bolted strongbox is no loose cargo, a crate is")
+	var/surface_was = map.sea_layer_surface_z
+	map.sea_layer_surface_z = 0
+	naval_check(!length(L.release_cargo()), "where she cannot go down nothing breaks free")
+	map.sea_layer_surface_z = 2
+	var/list/freed = L.release_cargo()
+	map.sea_layer_surface_z = surface_was
+	naval_check(freed.len == 2, "a quarter of her eight crates breaks free ([freed.len])")
+	var/obj/structure/flotsam/cargo/F = freed.len ? freed[1] : null
+	naval_check(F && is_open_sea(F.loc) && !C.body.contains(F.loc) && (locate(/obj/structure/closet/crate) in F), "each floats on the open sea beside her with its crate")
+	naval_check(F && F.should_save && !F.sinkable, "floating cargo floats and is saved")
+	naval_check(box.loc == locate(47, 33, 2), "the strongbox stays aboard")
+	if (F)
+		var/mob/living/human/naval_probe/H = new(get_step(F, NORTH))
+		H.stat = CONSCIOUS
+		var/turf/at = H.loc
+		naval_check(sea_flotsam_haul(F, H) && (locate(/obj/structure/closet/crate) in at), "hauled in, it gives up its crate")
+		qdel(H)
+	if (freed.len > 1)
+		var/obj/structure/flotsam/cargo/G = freed[2]
+		var/obj/structure/closet/crate/lost = locate() in G
+		sea_cargo_sink(G)
+		naval_check(QDELETED(G) && QDELETED(lost), "left to sink with no seabed below, it is lost")
+	// The strongbox.
+	naval_check(lock_time_factor(box) == 4 && lock_time_factor(new /obj/structure/closet/crate(locate(10, 30, 2))) == 1, "locks on a strongbox take four times as long to beat")
+	naval_check(box.anchored && box.not_movable, "it stands bolted down")
+	var/mob/living/human/naval_probe/hand = new(locate(47, 34, 2))
+	hand.stat = CONSCIOUS
+	naval_check(!sea_strongbox_bolt(box, hand) && box.anchored, "shut, it cannot be unbolted")
+	qdel(hand)
+	qdel(box)
 
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar
@@ -1596,6 +1636,7 @@ var/naval_runtime_error = FALSE
 		life_ring_checks()
 		sea_hazard_checks()
 		floating_home_checks()
+		plunder_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()
