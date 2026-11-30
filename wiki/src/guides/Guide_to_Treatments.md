@@ -122,7 +122,7 @@ works.
 | Treatment | What it does | Available |
 | --- | --- | --- |
 | Bed rest | blood comes back faster when fed, watered and kept warm in bed | from the start |
-| Blood transfusion | replaces lost blood | Surgical Theory (1713) |
+| Blood transfusion | replaces lost blood | Surgical Theory (1713); new blood packs need Field Medicine (1943) |
 | Saline glucose drip | replaces lost volume | Surgical Theory (1713) |
 
 
