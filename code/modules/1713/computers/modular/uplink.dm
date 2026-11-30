@@ -13,7 +13,7 @@
 
 /obj/structure/data_uplink
 	name = "region uplink"
-	desc = "A powered data box with a lead to a long-range radio relay. Stand it on data cable beside an on-air relay and drag a power cable to it: mail addressed HOST@SERVER/LAND then travels to other lands whose relay shares the key."
+	desc = "A powered data box with a lead to a long-range radio relay or an interconnector station. Stand it on data cable beside an on-air relay or a working interconnector station and drag a power cable to it: mail addressed HOST@SERVER/LAND then travels to other lands whose relay or station shares the key."
 	icon = 'icons/obj/modern_computers.dmi'
 	icon_state = "uplink_off"
 	anchored = TRUE
@@ -52,8 +52,18 @@
 		if (R.on_air())
 			. += R
 
+// Interconnector stations beside it that can trade with another land
+// (space/subsea_interconnector.dm): mail rides their subsea cable instead.
+/obj/structure/data_uplink/proc/interconnectors()
+	. = list()
+	if (!isturf(loc))
+		return
+	for (var/obj/structure/civ_generator/interconnector/I in range(1, src))
+		if (!QDELETED(I) && I.interconnector_ready())
+			. += I
+
 /obj/structure/data_uplink/proc/working()
-	return powered() && length(relays())
+	return powered() && (length(relays()) || length(interconnectors()))
 
 /obj/structure/data_uplink/update_icon()
 	icon_state = working() ? "uplink" : "uplink_off"
@@ -151,6 +161,29 @@
 			civ_relay_outbound_queue += list(envelope)
 			if (civ_relay_outbound_queue.len > COMPUTER_UPLINK_QUEUE_LIMIT)
 				civ_relay_outbound_queue.Cut(1, 2)
+	// Over a subsea interconnector: no relay, the cable carries it.
+	var/list/links = list()
+	for (var/obj/structure/data_uplink/U in uplinks)
+		for (var/obj/structure/civ_generator/interconnector/I in U.interconnectors())
+			if (I.link_key in links)
+				continue
+			links += I.link_key
+			var/list/envelope = list(
+				"key" = I.link_key,
+				"frequency" = SUBSEA_INTERCONNECTOR_DATA_CHANNEL,
+				"name" = from,
+				"message" = "[subject ? subject : "(no subject)"]\t[body]",
+				"language" = "-",
+				"verb" = copytext("[recipient]@[server]/[land]", 1, 33),
+				"relay" = "interconnector",
+				"condition" = clamp(round(I.condition), 0, 100),
+				"ckey" = key)
+			if (!civ_relay_outbound_queue)
+				civ_relay_outbound_queue = list()
+			civ_relay_outbound_queue += list(envelope)
+			if (civ_relay_outbound_queue.len > COMPUTER_UPLINK_QUEUE_LIMIT)
+				civ_relay_outbound_queue.Cut(1, 2)
+	keys += links
 	if (!keys.len)
 		return "The relays are busy. Try again in a moment."
 	computer_log(key, "uplinked mail [recipient]@[server]/[land] from [from] on [english_list(keys)]: [subject]")
@@ -160,6 +193,16 @@
 // named mail server on a network an uplink beside one of these relays
 // reaches. Returns TRUE when it was filed.
 /proc/computer_uplink_receive(list/relays, list/envelope, region_name)
+	var/list/uplinks = list()
+	for (var/obj/structure/telecom/relay/R in relays)
+		for (var/obj/structure/data_uplink/U in range(1, R))
+			if (U.working())
+				uplinks |= U
+	return computer_uplink_deliver(uplinks, envelope, region_name)
+
+// Files an arrived mail envelope through these uplinks (also used by
+// interconnector stations, space/subsea_interconnector.dm).
+/proc/computer_uplink_deliver(list/uplinks, list/envelope, region_name)
 	var/to_text = uppertext("[envelope["verb"]]")
 	var/slash = findtext(to_text, "/")
 	var/at = findtext(to_text, "@")
@@ -177,11 +220,6 @@
 	var/from = "[from_host]/[uppertext(computer_clean_text("[region_name]", 32))]"
 	if (length(recipient) < 2 || length(server) < 2 || !length(body))
 		return FALSE
-	var/list/uplinks = list()
-	for (var/obj/structure/telecom/relay/R in relays)
-		for (var/obj/structure/data_uplink/U in range(1, R))
-			if (U.working())
-				uplinks |= U
 	return computer_uplink_file(uplinks, recipient, server, from, subject, body)
 
 // Files one arrived mail in the first matching server the uplinks reach.

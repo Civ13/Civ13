@@ -399,6 +399,12 @@ var/global/list/civ_relay_outbound_queue = list()
 	// Power offers between interconnector stations (subsea_interconnector.dm).
 	if (freq == SUBSEA_INTERCONNECTOR_CHANNEL)
 		return subsea_interconnector_receive(envelope, source)
+	// Mail over interconnector stations (subsea_interconnector.dm).
+	if (freq == SUBSEA_INTERCONNECTOR_DATA_CHANNEL)
+		var/list/data_link = shard_group.peers[source]
+		var/delivered = subsea_interconnector_data_receive(envelope, data_link["name"])
+		civ_relay_log_line("IN", "subsea data mail [envelope["ckey"]] ([source]) on [key] to [html_encode(copytext("[envelope["verb"]]", 1, 33))]: [delivered ? "filed" : "not delivered"]")
+		return delivered
 	var/list/here = list()
 	for (var/obj/structure/telecom/relay/R in civ_relay_on_air_list())
 		if (R.network_key == key)
