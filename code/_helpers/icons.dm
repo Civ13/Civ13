@@ -555,12 +555,6 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 	else
 		curdir = defdir
 
-	var/curblend
-	if (A:blend_mode == BLEND_DEFAULT)
-		curblend = defblend
-	else
-		curblend = A:blend_mode
-
 	// 1. Process Underlays
 	var/list/source_underlays = A:underlays
 	if (length(source_underlays))
@@ -585,7 +579,7 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 		// Render Underlays
 		for (var/I in underlays_list)
 			if (I:alpha == FALSE) continue
-			var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, curblend, always_use_defdir, no_anim)
+			var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, defblend, always_use_defdir, no_anim)
 
 			// Blend the underlay into the flattened icon
 			flat.Blend(add, ICON_OVERLAY, I:pixel_x + 1, I:pixel_y + 1)
@@ -619,7 +613,7 @@ proc/getFlatIcon(A, defdir=2, deficon=null, defstate="", defblend=BLEND_DEFAULT,
 		// Render Overlays
 		for (var/I in overlays_list)
 			if (I:alpha == FALSE) continue
-			var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, curblend, always_use_defdir, no_anim)
+			var/icon/add = getFlatIcon(new/image(I), curdir, curicon, curstate, defblend, always_use_defdir, no_anim)
 
 			var/iconmode
 			if (I:blend_mode != BLEND_DEFAULT)
