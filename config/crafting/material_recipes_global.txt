@@ -1722,6 +1722,7 @@ RECIPE: /material/stone/,stone anvil,/obj/structure/anvil/stone,25,150,1,1,produ
 
 RECIPE: /material/stone/,stone bust,/obj/item/weapon/material/bust,3,10,0,0,none,20,0,0,8,stone
 RECIPE: /material/stone/,stone bust of hippocrates,/obj/item/weapon/material/hippocratic,3,10,0,0,none,20,0,0,8,stone
+RECIPE: /material/stone/,stone figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,stone
 
 RECIPE: /material/stone/,sling projectile (x5),/obj/item/ammo_casing/stone,1,25,0,1,projectiles,0,0,0,8,null
 RECIPE: /material/stone/,stone arrowhead (x4),/obj/item/stack/arrowhead/stone,1,10,0,1,projectiles,0,14,0,8,null
@@ -1834,6 +1835,7 @@ RECIPE: /material/marble/,grindstone,/obj/structure/repair/grindstone,18,180,1,1
 
 RECIPE: /material/marble/,marble bust,/obj/item/weapon/material/bust,3,10,0,0,none,20,0,0,8,marble
 RECIPE: /material/marble/,marble bust of hippocrates,/obj/item/weapon/material/hippocratic,3,10,0,0,none,20,0,0,8,marble
+RECIPE: /material/marble/,marble figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,marble
 
 //*************| MARBLE WALL & DOORWAY CONSTRUCTIONS |***************
 
@@ -2078,6 +2080,7 @@ RECIPE: /material/gold/,gold medal,/obj/item/clothing/accessory/medal/gold,2,150
 //*****************| GOLD DECORATION |***************************
 
 RECIPE: /material/gold/,gold statue,/obj/structure/religious/statue,10,250,1,1,none,10,0,0,8,gold
+RECIPE: /material/gold/,gold figurine,/obj/item/statue_figurine,2,60,0,0,none,0,0,0,8,gold
 RECIPE: /material/gold/,gold sarcophagus,/obj/structure/closet/coffin/sarcophagus/gold,15,350,1,1,none,0,0,0,1,gold
 
 //*****************| GOLD WEAPONS & TOOLS |***************************
@@ -2105,6 +2108,7 @@ RECIPE: /material/silver/,silver medal,/obj/item/clothing/accessory/medal/silver
 //*****************| SILVER DECORATION |***************************
 
 RECIPE: /material/silver/,silver statue,/obj/structure/religious/statue,10,250,1,1,none,10,0,0,8,silver
+RECIPE: /material/silver/,silver figurine,/obj/item/statue_figurine,2,60,0,0,none,0,0,0,8,silver
 RECIPE: /material/silver/,silver cable coil (10m),/obj/item/stack/cable_coil/silver,1,35,0,1,electrical,105,0,0,8,null
 
 //*********************************************************
@@ -2458,6 +2462,7 @@ RECIPE: /material/bronze/,bronze medal,/obj/item/clothing/accessory/medal/bronze
 //*********************| BRONZE DECORATION & MONUMENTS |*************************
 
 RECIPE: /material/bronze/,bronze statue,/obj/structure/religious/statue,10,250,1,1,religious & decoration,10,0,0,8,bronze
+RECIPE: /material/bronze/,bronze figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,bronze
 RECIPE: /material/bronze/,bronze sarcophagus,/obj/structure/closet/coffin/sarcophagus,25,350,1,1,religious & decoration,0,0,0,1,bronze
 RECIPE: /material/bronze/,monumental bronze statue of karl marx,/obj/structure/religious/monument/karl_marx,30,300,1,1,religious & decoration,125,0,0,8,null
 RECIPE: /material/bronze/,bronze bust of karl marx,/obj/item/weapon/material/marx,3,80,0,0,religious & decoration,125,0,0,8,bronze
@@ -2839,6 +2844,7 @@ RECIPE: /material/wood/,decorative wood mask,/obj/structure/religious/tribalmask
 RECIPE: /material/wood/,impaled skull,/obj/structure/religious/impaledskull,2,50,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,tiki statue,/obj/structure/religious/tiki_statue,10,150,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,small tiki statue,/obj/structure/religious/tiki_statue/small,8,150,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/,wood figurine,/obj/item/statue_figurine,1,60,0,0,religious & decoration,0,0,0,8,wood
 RECIPE: /material/wood/,wood totem pole,/obj/structure/religious/totem_pole,10,250,1,1,religious & decoration,0,0,0,2,null
 RECIPE: /material/wood/soft/,cross,/obj/structure/religious/woodcross2,4,80,1,1,religious & decoration,47,0,0,8,null
 RECIPE: /material/wood/soft/,small cross,/obj/structure/religious/woodcross1,2,50,1,1,religious & decoration,47,0,0,8,null
@@ -3382,6 +3388,7 @@ RECIPE: /material/sandstone/,red sandstone block archway,/obj/covers/sandstone_w
 
 RECIPE: /material/sandstone/,egyptian archway,/obj/covers/sandstone_wall/egyptian/archway,6,125,1,1,construction,0,0,0,1,null
 RECIPE: /material/sandstone/,sandstone statue,/obj/structure/religious/statue,15,250,1,1,religious & decoration,10,0,0,8,sandstone
+RECIPE: /material/sandstone/,sandstone figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,sandstone
 
 RECIPE: /material/sandstone/,sandstone floor,/obj/covers/sandstone,1,25,1,1,floors,0,0,0,8,null
 RECIPE: /material/sandstone/,sandstone brick floor,/obj/covers/sandstone/brick,1,25,1,1,floors,0,0,0,8,null
