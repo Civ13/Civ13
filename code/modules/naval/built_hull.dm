@@ -191,6 +191,7 @@
 	// Who stands at which station (hull_watch.dm).
 	if (craft.ledger)
 		options.Insert(4, "Muster the watch")
+		options.Insert(5, "The ship's work")
 	if (open_sea_world())
 		options.Insert(2, "Open sea chart")
 	// Off the edge of the map she can cross to a land across the sea (ship_crossing.dm).
@@ -241,6 +242,10 @@
 	if (choice == "Muster the watch")
 		if (craft.ledger)
 			to_chat(H, SPAN_NOTICE(craft.ledger.muster_text()))
+		return
+	if (choice == "The ship's work")
+		if (craft.ledger)
+			to_chat(H, SPAN_NOTICE(craft.ledger.duties_text()))
 		return
 	// A registered hull answers to her crew (ship_papers.dm).
 	switch (craft.helm_access(H))

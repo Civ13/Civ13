@@ -518,7 +518,7 @@ Short dives and dives on the shelf never give you the bends.
 
 ### Sea life
 
-The seabed has its own animals. They live only in the water and keep to their own depths. None of them can get into a boat.
+The seabed has its own animals. They turn up around divers and submarine crews and drift off again once nobody is down there. They live only in the water and keep to their own depths. None of them can get into a boat.
 
 - **Silverfin shoals** (shelf and open water) and **reef darters** (shelf) swim in schools. They scatter from a diver who comes close, from a diver with a lit lamp farther off, from a boat's floodlights and from a sonar ping, then gather again. Butcher a dead shoal with a knife for raw fish.
 - **Kelp turtles** graze slowly along the shelf and hurry away when they are hurt or startled. They give meat.

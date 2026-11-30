@@ -138,5 +138,11 @@
   "/obj/item/signal_flags",
   "/obj/structure/semaphore_tower",
   "/obj/item/flash_signaller/heliograph",
-  "/obj/item/flash_signaller/signal_lamp"
+  "/obj/item/flash_signaller/signal_lamp",
+  "/obj/item/shamisen/era/lyre",
+  "/obj/item/shamisen/era/lute",
+  "/obj/item/shamisen/era/harp",
+  "/obj/item/shamisen/era/guitar",
+  "/obj/item/shamisen/era/banjo",
+  "/obj/item/trombone/cornet"
 ]

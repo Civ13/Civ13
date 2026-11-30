@@ -899,6 +899,11 @@ SUITES = {
             'code/game/objects/items/devices/shamisen.dm', 'code/game/objects/items/devices/trombone.dm',
             'code/game/objects/structures/piano.dm', 'sound/piano/', 'sound/violin/', 'sound/shamisen/',
             'sound/trombone/')},
+    'leisure_music': {'files': ('tests/leisure_music/test_source.py',),
+        'paths': ('tests/leisure_music/',), 'shared_paths': (
+            'code/game/objects/items/devices/era_instruments.dm', 'code/modules/1713/leisure_company.dm',
+            'code/game/objects/items/cards.dm', 'code/modules/1713/football.dm',
+            'icons/obj/era_instruments.dmi')},
     'visual_signals': {'files': ('tests/visual_signals/test_source.py',),
         'paths': ('tests/visual_signals/',), 'shared_paths': (
             'code/modules/1713/visual_signals.dm', 'icons/obj/visual_signals.dmi',

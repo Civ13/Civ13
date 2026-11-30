@@ -86,6 +86,8 @@
 		. *= SAIL_REEF_PUSH
 	if (M.torn)
 		. *= SAIL_TORN_PUSH
+	// Chafed or parted rigging (hull_duties.dm).
+	. *= M.chafe_push()
 	return round(.)
 
 // A wait that a step of the hull under the worker does not spoil: the hull
@@ -165,6 +167,8 @@
 /obj/structure/vehicleparts/movement/sail/attackby(obj/item/I, mob/living/human/H)
 	if (fit_crows_nest(I, H)) // wood builds a crow's nest (hull_masts.dm)
 		return TRUE
+	if (istype(I, /obj/item/stack/material/rope) && splice_rigging(I, H)) // hull_duties.dm
+		return TRUE
 	if (torn && handled_here() && istype(I, /obj/item/stack/material/cloth) && istype(H))
 		var/obj/item/stack/material/cloth/S = I
 		if (S.amount < SAIL_MEND_CLOTH)
@@ -179,6 +183,7 @@
 		if (done && !QDELETED(src) && !QDELETED(S) && torn && S.use(SAIL_MEND_CLOTH))
 			mend_sail()
 			to_chat(H, SPAN_NOTICE("The sail is whole again."))
+			hull_duty_done(H)
 		return TRUE
 	return ..()
 
@@ -202,6 +207,8 @@
 // One step of what the wind does to her sails. Returns the sails torn.
 /datum/hull_ledger/proc/step_rigging(seconds)
 	. = 0
+	// Sailing wears her running rigging (hull_duties.dm).
+	step_chafe(seconds)
 	if (!craft || !craft.body || hull_class() == HULL_CLASS_SMALL || !under_way())
 		gale_told = FALSE
 		return
@@ -237,6 +244,7 @@
 	var/reefed = 0
 	var/furled = 0
 	var/ripped = 0
+	var/chafed = 0
 	for (var/datum/craft_drive/fitted/sail/D in craft.drives)
 		var/obj/structure/vehicleparts/movement/sail/M = D.source
 		if (!istype(M) || QDELETED(M) || !M.sails || M.broken)
@@ -250,7 +258,9 @@
 				full++
 		if (M.torn)
 			ripped++
-	if (!reefed && !furled && !ripped)
+		if (M.chafe >= 0.6)
+			chafed++
+	if (!reefed && !furled && !ripped && !chafed)
 		return ""
 	var/list/parts = list()
 	if (full)
@@ -259,7 +269,7 @@
 		parts += "[reefed] reefed"
 	if (furled)
 		parts += "[furled] furled"
-	return " Her sails: [english_list(parts)][ripped ? ", <b>[ripped] torn</b>" : ""]."
+	return " Her sails: [english_list(parts)][ripped ? ", <b>[ripped] torn</b>" : ""][chafed ? ", [chafed] with chafed rigging" : ""]."
 
 #undef SAIL_REEF_PUSH
 #undef SAIL_TORN_PUSH

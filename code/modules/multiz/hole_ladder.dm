@@ -58,6 +58,16 @@
 	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/P = dug_pit_above_ladder_site(get_turf(src))
 	return P && P.has_ladder ? P : null
 
+/proc/finish_pit_ladder_climb(mob/living/user, turf/destination)
+	if (user.pulling)
+		user.stop_pulling()
+	if (user.pulledby)
+		user.pulledby.stop_pulling()
+	if (!trench_climb_place(user, destination))
+		return FALSE
+	playsound(destination, 'sound/effects/ladder.ogg', 50, TRUE, -1)
+	return TRUE
+
 /obj/structure/multiz/ladder/up/hole_ladder/attack_hand(mob/user)
 	if (!isliving(user) || !isturf(user.loc) || !Adjacent(user) || user.stat || user.restrained() || persistence_save_in_progress)
 		return
@@ -76,12 +86,7 @@
 	var/turf/T = get_turf(P)
 	if (!persistence_movement_allowed(user, T))
 		return
-	if (user.pulling)
-		user.stop_pulling()
-	if (user.pulledby)
-		user.pulledby.stop_pulling()
-	if (trench_climb_place(user, T))
-		playsound(T, 'sound/effects/ladder.ogg', 50, TRUE, -1)
+	if (finish_pit_ladder_climb(user, T))
 		to_chat(user, SPAN_NOTICE("You climb out of the hole."))
 
 /obj/structure/multiz/ladder/up/hole_ladder/examine(mob/user, distance = -1)
@@ -210,12 +215,7 @@
 	var/turf/T = landing()
 	if (!T || !persistence_movement_allowed(user, T))
 		return
-	if (user.pulling)
-		user.stop_pulling()
-	if (user.pulledby)
-		user.pulledby.stop_pulling()
-	if (trench_climb_place(user, T))
-		playsound(T, 'sound/effects/ladder.ogg', 50, TRUE, -1)
+	if (finish_pit_ladder_climb(user, T))
 		to_chat(user, SPAN_NOTICE("You climb down into the hole."))
 
 // A fitted ladder gives a foothold: walking onto the hole no longer drops you in.
