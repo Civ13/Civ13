@@ -1085,6 +1085,49 @@ var/naval_runtime_error = FALSE
 	map.windspeedvar = wind_was
 	map.winddirection = from_was
 
+// Moorings, houseboats and floating platforms (naval/floating_homes.dm).
+/proc/floating_home_checks()
+	var/obj/structure/hull_tiller/tiller = bilge_hull(41, 15, 43, 18, "Houseboat")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/mob/living/human/naval_probe/H = new(locate(42, 16, 2))
+	H.stat = CONSCIOUS
+	naval_check(findtext(mooring_refusal(H, locate(10, 10, 2)), "open deep water"), "a mooring is not laid on sand")
+	naval_check(findtext(mooring_refusal(H, locate(42, 17, 2)), "covered"), "nor under her hull")
+	var/obj/structure/buoy/mooring/B = new(locate(45, 16, 2))
+	B.owner_ckey = "probeowner"
+	B.owner_name = "Probe Owner"
+	B.update_icon()
+	naval_check(!L.mooring_buoy(), "with her anchor up she is not moored")
+	C.set_anchor(TRUE)
+	naval_check(L.mooring() == B && L.held(), "anchor down two tiles from the buoy, it holds her")
+	naval_check(L.mooring_buoy() == B, "and she is moored at it")
+	naval_check(L.driveless() && L.platform(), "with no drives fitted she is a floating platform")
+	naval_check(L.seep_rate() == 0, "and her seams let nothing in")
+	naval_check(findtext(L.status_text(), "moored at Probe Owner's mooring"), "her tiller says whose mooring she lies at")
+	var/obj/structure/bed/bed = new(locate(42, 17, 2))
+	bed.anchored = TRUE
+	bed.persistence_bed_owner_ckey = "probeowner"
+	naval_check(bed.afloat_start_ok(), "a bed aboard at its owner's mooring is a home")
+	bed.persistence_bed_owner_ckey = "someoneelse"
+	naval_check(!bed.afloat_start_ok(), "at someone else's mooring it is not")
+	bed.persistence_bed_owner_ckey = "probeowner"
+	C.set_anchor(FALSE)
+	naval_check(!bed.afloat_start_ok() && !L.platform(), "with her anchor up she is neither a home nor a platform")
+	var/obj/structure/bed/ashore = new(locate(10, 20, 2))
+	naval_check(ashore.afloat_start_ok(), "a bed ashore is unchanged")
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(42, 18, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	C.set_anchor(TRUE)
+	naval_check(L.mooring_buoy() == B && !L.platform() && L.seep_rate() > 0, "with a mast she is a moored vessel, not a platform")
+	naval_check(!mooring_take_up(B, H) && !QDELETED(B), "someone else cannot take up the mooring")
+	qdel(mast)
+	qdel(bed)
+	qdel(ashore)
+	qdel(H)
+	C.set_anchor(FALSE)
+
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar
 	var/from_was = map.winddirection
@@ -1551,6 +1594,7 @@ var/naval_runtime_error = FALSE
 		aboard_checks()
 		life_ring_checks()
 		sea_hazard_checks()
+		floating_home_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()

@@ -1,0 +1,172 @@
+// ============================================================
+// Floating homes: moorings, houseboats and platforms (docs/hull-ledger.md)
+// ------------------------------------------------------------
+// Life-at-sea phase 5.
+//
+// - Mooring tackle is laid on open deep water from a deck, a pier or the
+//   shore, like a longline: a yellow buoy marks it, and it belongs to whoever
+//   laid it. Only they can take it up again.
+// - A boat or ship with her anchor called down within MOORING_REACH of a
+//   mooring buoy is made fast to it, as to a mooring post (hull_anchors.dm):
+//   it holds her whatever her size. Nothing is stored; it is worked out
+//   when asked.
+// - A houseboat: a bed aboard a built hull is a start bed (a new character
+//   starts beside it) only while she lies at a mooring of the bed's owner.
+//   Under way, at anchor elsewhere or at someone else's mooring, the next
+//   character starts as if there were no bed. A sleeper's return to their own
+//   bed is unchanged.
+// - A floating platform: a boat or ship with no drives fitted at all (no
+//   sail, oar or engine) lying at a mooring. Her tiller calls her one, and her
+//   seams let nothing in: she is a home, not a vessel.
+// - Power and data reach a moored home the ordinary way: subsea cable laid on
+//   the open water beside her joins the cable on the seabed below
+//   (subsea_cable.dm), and wiring run onto her deck parts cleanly if she
+//   sails.
+// ============================================================
+
+#define MOORING_LAY_TIME 50
+#define MOORING_TAKE_UP_TIME 50
+#define MOORING_SCAN 24
+#define MOORING_REACH 2 // as for a mooring post (hull_anchors.dm)
+
+// ---- The tackle ----
+
+/obj/item/weapon/mooring
+	name = "mooring tackle"
+	desc = "A heavy stone sinker, a long rope and a yellow buoy. Use it on open deep water from a deck, a pier or the shore to lay a mooring of your own. A boat or ship lying against the buoy with her anchor down is moored there, and a bed aboard her is a home."
+	icon = 'icons/mob/fish.dmi'
+	icon_state = "buoy_y0"
+	w_class = ITEM_SIZE_LARGE
+	force = WEAPON_FORCE_WEAK
+	throwforce = WEAPON_FORCE_WEAK
+
+/obj/structure/buoy/mooring
+	name = "mooring buoy"
+	desc = "A yellow buoy over a sunken stone: a private mooring. Lie alongside it with your anchor down to moor."
+	icon_state = "buoy_y0"
+	base_icon_state = "buoy_y"
+	var/owner_ckey = null
+	var/owner_name = null
+	var/tmp/taking_up = FALSE
+
+/obj/structure/buoy/mooring/persistence_runtime_var(key)
+	return key == "taking_up" || ..()
+
+/obj/structure/buoy/mooring/examine(mob/user)
+	..()
+	to_chat(user, SPAN_NOTICE(owner_name ? "It is [owner_name]'s mooring." : "Nobody claims it."))
+	if (user && user.client && owner_ckey == user.client.owner_key())
+		to_chat(user, SPAN_NOTICE("It is yours: click it from beside it to take it up."))
+
+/obj/structure/buoy/mooring/attack_hand(mob/living/human/H)
+	if (!istype(H))
+		return ..()
+	mooring_take_up(src, H)
+
+// Null when H may lay a mooring on T, otherwise why not.
+/proc/mooring_refusal(mob/living/human/H, turf/T)
+	if (!istype(T, /turf/floor/beach/water/deep))
+		return "a mooring needs open deep water"
+	if (T.iscovered() || craft_at(T))
+		return "that water is covered"
+	if (locate(/obj/structure/buoy) in T)
+		return "a buoy is already there"
+	if (!isturf(H.loc) || get_dist(H, T) > 1)
+		return "stand beside the water"
+	var/turf/stand = H.loc
+	if (istype(stand, /turf/floor/beach/water/deep) && !stand.iscovered())
+		return "you need a deck, a pier or the shore under you"
+	if (H.incapacitated())
+		return "you are in no state to lay it"
+	if (!H.client || IsGuestKey(H.client.key))
+		return "you cannot own a mooring"
+	return null
+
+/proc/mooring_lay(obj/item/weapon/mooring/W, mob/living/human/H, turf/T)
+	var/why = mooring_refusal(H, T)
+	if (why)
+		to_chat(H, SPAN_WARNING("You cannot lay the mooring: [why]."))
+		return FALSE
+	H.visible_message(SPAN_NOTICE("[H] heaves a sinker over the side and pays out its line."), SPAN_NOTICE("You start laying the mooring."))
+	if (!hull_wait(H, MOORING_LAY_TIME, T) || QDELETED(W) || W.loc != H || mooring_refusal(H, T))
+		return FALSE
+	var/obj/structure/buoy/mooring/B = new(T)
+	B.owner_ckey = H.client.owner_key()
+	B.owner_name = H.real_name
+	B.update_icon()
+	H.drop_from_inventory(W)
+	qdel(W)
+	to_chat(H, SPAN_NOTICE("Your mooring is laid. Bring a boat or ship alongside the buoy and drop her anchor to moor her."))
+	return B
+
+/proc/mooring_take_up(obj/structure/buoy/mooring/B, mob/living/human/H)
+	if (B.taking_up || !isturf(H.loc) || get_dist(H, B) > 1 || H.incapacitated())
+		return FALSE
+	if (B.owner_ckey && (!H.client || H.client.owner_key() != B.owner_ckey))
+		to_chat(H, SPAN_WARNING("This mooring is [B.owner_name ? "[B.owner_name]'s" : "someone else's"]."))
+		return FALSE
+	B.taking_up = TRUE
+	H.visible_message(SPAN_NOTICE("[H] starts hauling up \the [B]."), SPAN_NOTICE("You start hauling up the mooring..."))
+	if (!hull_wait(H, MOORING_TAKE_UP_TIME, B) || QDELETED(B) || get_dist(H, B) > 1)
+		if (!QDELETED(B))
+			B.taking_up = FALSE
+		return FALSE
+	new /obj/item/weapon/mooring(get_turf(H))
+	qdel(B)
+	to_chat(H, SPAN_NOTICE("You haul up the sinker and coil the line."))
+	return TRUE
+
+// ---- Moored hulls ----
+
+// The mooring buoy she lies to with her anchor down, or null: one within
+// MOORING_REACH of her hull.
+/datum/hull_ledger/proc/mooring_buoy()
+	if (!craft || !craft.body || !craft.anchored || !craft.body.placed())
+		return null
+	var/turf/at = craft.body.origin()
+	if (!at)
+		return null
+	for (var/obj/structure/buoy/mooring/B in range(MOORING_SCAN, at))
+		if (QDELETED(B) || !isturf(B.loc))
+			continue
+		for (var/turf/T in orange(MOORING_REACH, B))
+			if (craft.body.contains(T))
+				return B
+	return null
+
+// TRUE when she has no drives of any kind fitted.
+/datum/hull_ledger/proc/driveless()
+	if (!craft)
+		return FALSE
+	for (var/datum/craft_drive/fitted/D in craft.drives)
+		return FALSE
+	return TRUE
+
+// A boat or ship with no drives lying at a mooring: a floating platform.
+/datum/hull_ledger/proc/platform()
+	return hull_class() != HULL_CLASS_SMALL && driveless() && mooring_buoy()
+
+/datum/hull_ledger/proc/mooring_text()
+	var/obj/structure/buoy/mooring/B = mooring_buoy()
+	if (!B)
+		return ""
+	return " She is moored at [B.owner_name ? "[B.owner_name]'s" : "a"] mooring[platform() ? ": a floating platform, her seams let nothing in" : ""]."
+
+// ---- Houseboats: start beds aboard ----
+
+// TRUE when this bed may be where a new character starts: always ashore;
+// aboard a built hull only while she lies at a mooring of the bed's owner.
+/obj/structure/bed/proc/afloat_start_ok()
+	var/datum/craft/C = craft_at(loc)
+	if (!C || !C.ledger)
+		return TRUE
+	var/obj/structure/buoy/mooring/B = C.ledger.mooring_buoy()
+	return B && B.owner_ckey && B.owner_ckey == persistence_bed_owner_ckey
+
+/obj/structure/bed/proc/valid_start_bed(mob/living/human/H)
+	return valid_character_bed(H) && afloat_start_ok()
+
+#undef MOORING_LAY_TIME
+#undef MOORING_TAKE_UP_TIME
+#undef MOORING_SCAN
+#undef MOORING_REACH
