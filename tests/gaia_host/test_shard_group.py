@@ -2541,10 +2541,24 @@ class StagedBuildTests(unittest.TestCase):
             {'id': 'shore', 'name': 'Shore', 'kind': 'SURFACE', 'port': 1723, 'map': 'maps/small/tiny.dmm'},
             {'id': 'sea', 'name': 'Sea', 'kind': 'OCEANIC', 'port': 1724, 'map': 'maps/small/tiny.dmm'},
             {'id': 'yard', 'name': 'Yard', 'kind': 'RAILYARD', 'port': 1725, 'map': 'maps/small/tiny.dmm'},
+            {'id': 'school', 'name': 'School', 'kind': 'TUTORIAL', 'port': 1726, 'map': 'maps/small/tiny.dmm'},
         ]
         group = self.priority_group()
-        self.assertEqual([0, 0, 1, 1, 2, 3], [shard_group.RegionHost.compile_tier(group, id)
-                         for id in ('gaia', 'lobby', 'deep', 'shore', 'sea', 'yard')])
+        tier = shard_group.RegionHost.compile_tier
+        # Val (2026-11-30): the order players reach them: gateway, tutorial, mainland, then by link
+        # distance from the mainland; regions not linked to it follow, land before sea before the rest.
+        self.assertEqual([0, 1, 2, 101, 101, 102, 103], [tier(group, id, links={})
+                         for id in ('lobby', 'school', 'gaia', 'deep', 'shore', 'sea', 'yard')])
+        links = {'gaia': {'sea'}, 'sea': {'gaia', 'shore'}, 'shore': {'sea'}}
+        self.assertEqual([0, 1, 2, 3, 4, 101, 103], [tier(group, id, links=links)
+                         for id in ('lobby', 'school', 'gaia', 'sea', 'shore', 'deep', 'yard')])
+        self.assertTrue(self.host(group, 'gaia').has_compile_priority(group))
+        self.assertTrue(self.host(group, 'lobby').has_compile_priority(group))
+        self.assertFalse(self.host(group, 'school').has_compile_priority(group))
+        # The real world links table: Atlantic Ocean compiles first after Gaia.
+        distances = shard_group.link_distances('gaia', shard_group.world_neighbours())
+        self.assertEqual(1, distances['atlantic'])
+        self.assertEqual(['atlantic'], [id for id, steps in distances.items() if steps == 1])
         land, ocean, yard = [self.host(group, id) for id in ('shore', 'sea', 'yard')]
         for host in (land, ocean, yard):
             host.state_dir.mkdir(parents=True)
@@ -2556,12 +2570,12 @@ class StagedBuildTests(unittest.TestCase):
         directory = land.repo.parent / '.staging' / 'compile-queue'
         directory.mkdir()
         self.machine.pids.add(4141)
-        for tier in (1, 2):
+        for level in (101, 102):
             shard_group.write_json_atomic(directory / 'active.json',
-                                          {'pid': 4141, 'started': int(time.time()), 'tier': tier})
-            self.assertFalse(land.higher_compile_waiting(directory, 1))
-            self.assertEqual(tier == 1, ocean.higher_compile_waiting(directory, 2))
-            self.assertTrue(yard.higher_compile_waiting(directory, 3))
+                                          {'pid': 4141, 'started': int(time.time()), 'tier': level})
+            self.assertFalse(land.higher_compile_waiting(directory, 101))
+            self.assertEqual(level == 101, ocean.higher_compile_waiting(directory, 102))
+            self.assertTrue(yard.higher_compile_waiting(directory, 103))
 
     def test_waiting_priority_stage_does_not_preempt_an_active_compile(self):
         group = self.priority_group()

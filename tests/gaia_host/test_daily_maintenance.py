@@ -53,6 +53,7 @@ class FakeHost:
         self.install_marker = Path('/nonexistent/install-after-stage')
         self.stage_requests = 0
         self.handovers = 0
+        self.restarts = 0
         self.state = {}
         self.counting = False
         self.cancel_countdown = False
@@ -66,8 +67,8 @@ class FakeHost:
     def staged_revision(self):
         return self.staged
 
-    def request_stage(self, urgent=False):
-        if self.gateway:
+    def request_stage(self, urgent=False, allow_gateway=False):
+        if self.gateway and not allow_gateway:
             raise shard_group.Refused(shard_group.GATEWAY_PINNED)
         self.stage_requests += 1
         if not self.stage_fails:
@@ -96,6 +97,12 @@ class FakeHost:
         return 'f' * 32
 
     def request(self, action):
+        if action == 'restart':  # a region named by its id, as the gateway is updated
+            assert self.gateway, 'only the gateway is restarted by maintenance'
+            self.restarts += 1
+            self.built = self.staged
+            self.state = {'operation': 'restart-' + self.name, 'phase': 'done'}
+            return {'accepted': True, 'operation': 'restart-' + self.name}
         assert action == 'handover'
         if self.refuse:
             raise shard_group.Refused(self.refuse)
@@ -198,7 +205,7 @@ class DailyMaintenanceTests(unittest.TestCase):
         daily_maintenance.write_json(daily_maintenance.folder(group) / 'pin.json', {'revision': NEW, 'started': 1})
         self.assertEqual('origin/master', shard_group.load_group(self.path)['revision'], 'a stale pin is ignored')
 
-    def test_every_region_moves_to_one_build_and_the_gateway_stays(self):
+    def test_every_region_moves_to_one_build_and_the_gateway_restarts_on_its_port(self):
         group = self.load()
         gaia = FakeHost('gaia', clients=3)
         europe = FakeHost('europe', busy_passes=2)  # busy for a while: never holds the others back
@@ -213,11 +220,13 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertEqual(('planned_notice', {'seconds': '600'}), gaia.platform.queries[0], 'occupied lands are warned')
         self.assertEqual([], europe.platform.queries, 'an empty land gets no countdown')
         self.assertEqual({'asia': True}, offline, 'asleep regions install without waking')
-        self.assertEqual((0, 0), (current.stage_requests, gateway.stage_requests))
-        self.assertEqual(0, gateway.handovers)
+        self.assertEqual(0, current.stage_requests)
+        # Val (2026-11-30): the gateway updates in maintenance hours, by a restart on its own
+        # port after every other region, never by a handover.
+        self.assertEqual((1, 0, 1, NEW), (gateway.stage_requests, gateway.handovers, gateway.restarts, gateway.built))
         state = json.loads((daily_maintenance.folder(group) / 'state.json').read_text())
         self.assertEqual('done', state['phase'])
-        self.assertIn('gateway stays on its port', state['regions']['gateway']['result'])
+        self.assertEqual('restarted on the build (on its port)', state['regions']['gateway']['result'])
         self.assertFalse((daily_maintenance.folder(group) / 'pin.json').exists(), 'the pin is removed afterwards')
         self.assertFalse((daily_maintenance.folder(group) / 'run.json').exists())
 
