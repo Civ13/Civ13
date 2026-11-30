@@ -1,0 +1,194 @@
+// Personal submersible and the moon pool docking bay
+// (code/modules/naval/personal_submersible.dm).
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 40
+	maxy = 30
+	maxz = 2
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/submersible_probe
+	sea_layer_surface_z = 2
+/obj/map_metadata/submersible_probe/New()
+	return
+var/submersible_failures = 0
+var/submersible_runtime_error = FALSE
+/proc/submersible_check(condition, label)
+	if (!condition)
+		submersible_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	submersible_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+// A bare crew member: the full human constructor needs a running game.
+/mob/living/human/submersible_probe_crew/New(newloc)
+	loc = newloc
+	human_mob_list |= src
+	species = new /datum/species/human
+/mob/living/human/submersible_probe_crew/adjustOxyLoss(amount)
+	oxyloss += amount
+/mob/living/human/submersible_probe_crew/restrained()
+	return FALSE
+
+/obj/structure/life_support/submersible_charger/submersible_probe/has_power()
+	return TRUE
+
+/obj/structure/submersible_probe_rock
+	density = TRUE
+
+/proc/submersible_board(obj/structure/submersible/S, mob/living/M)
+	M.forceMove(S)
+	if (!S.pilot)
+		S.pilot = M
+
+/proc/submersible_checks()
+	// Surface (z2): land at x 1-3, deep ocean beyond. Below (z1): rock under
+	// the land, sea beyond: shelf x 4-10, open water x 11-25, the deep x 26-40.
+	for (var/x = 1, x <= world.maxx, x++)
+		for (var/y = 1, y <= world.maxy, y++)
+			var/turf/B = locate(x, y, 1)
+			if (x <= 3)
+				locate(x, y, 2).ChangeTurf(/turf/floor/dirt)
+				B.ChangeTurf(/turf/wall/rockwall)
+			else
+				locate(x, y, 2).ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+				var/turf/floor/beach/water/deep/saltwater/underwater/sea_layer/S = B.ChangeTurf(/turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
+				S.depth_zone = x <= 10 ? SEA_ZONE_SHELF : (x <= 25 ? SEA_ZONE_OPEN : SEA_ZONE_DEEP)
+	seabed_zones_ready = TRUE
+
+	// ---- On the surface ----
+	var/obj/structure/submersible/S = new(locate(8, 15, 2))
+	submersible_check(S.pixel_x == -16 && "submersible" in icon_states(S.icon), "a submersible stands on the water with its 64px art centred")
+	submersible_check(!S.submerged() && S.can_enter(locate(9, 15, 2)) && !S.can_enter(locate(3, 15, 2)), "on the surface it runs over water but not onto land")
+	var/mob/living/human/submersible_probe_crew/P = new(locate(7, 15, 2))
+	var/mob/living/human/submersible_probe_crew/Q = new(locate(9, 16, 2))
+	submersible_check(!S.board_refusal(P), "on the surface its hatch lets people in")
+	submersible_board(S, P)
+	submersible_board(S, Q)
+	var/mob/living/human/submersible_probe_crew/R = new(locate(7, 14, 2))
+	submersible_check(S.board_refusal(R) == "Both seats are taken.", "it seats two")
+	qdel(R)
+	submersible_check(S.pilot == P && S.sealed_cabin() && P.sheltering_cabin() == S.cabin(), "the first aboard pilots it, and the crew sit in its cabin")
+	var/charge = S.battery
+	submersible_check(S.relaymove(P, EAST) && S.x == 9 && S.battery < charge, "the pilot's keys drive it, drawing on the battery")
+	S.next_move = 0
+	submersible_check(!S.relaymove(Q, EAST) && S.x == 9, "the passenger's keys do nothing")
+
+	// ---- Diving ----
+	S.forceMove(locate(15, 15, 2))
+	submersible_check(S.dive(P) && S.submerged() && S.z == 1, "it dives to the seabed below open sea")
+	submersible_check(S.board_refusal(Q) == "Its hatch cannot open under water." && !S.eject(Q) && Q.loc == S, "under water nobody gets in or out")
+	submersible_check(!sea_diver(P), "crew inside are not divers in the water")
+	P.handle_drowning()
+	submersible_check(!P.drowning, "the crew do not drown inside")
+	submersible_check(P.outside_exposure_step(get_turf(S)) == FALSE, "they breathe the cabin air")
+	var/flask = S.oxygen_flask
+	for (var/i = 1, i <= 20, i++)
+		S.cabin_step(10)
+	submersible_check(S.cabin().breathable() && S.oxygen_flask < flask, "the scrubbers and the oxygen flask keep the cabin air good")
+	S.next_move = 0
+	submersible_check(S.relaymove(P, NORTH) && S.y == 16, "it moves through open sea")
+	S.forceMove(locate(25, 16, 1))
+	S.next_move = 0
+	submersible_check(!S.relaymove(P, EAST) && S.x == 25, "it will not go deeper than open water")
+	S.forceMove(locate(11, 16, 1))
+	S.next_move = 0
+	submersible_check(!S.relaymove(P, NORTHWEST) || S.x == 10, "the shelf is fine")
+	S.forceMove(locate(15, 16, 1))
+
+	// ---- Lamps and predators ----
+	S.set_lamps(TRUE)
+	submersible_check(S.lamps_lit() && S.light_range > 0, "its lamps light the water")
+	var/mob/living/simple_animal/sea/shoal/F = new(locate(17, 16, 1))
+	submersible_check(F.sea_scare() == get_turf(S), "they scare a shoal")
+	qdel(F)
+	submersible_check(sea_hull_at(get_turf(S)) == S && sea_hull_lit(S), "a lit submersible is a boat to a large predator")
+	var/hp = S.health
+	sea_hull_ram(S, get_turf(S), null)
+	submersible_check(S.health == hp - 25, "a ram dents the hull ([S.health])")
+	for (var/i = 1, i <= 10, i++)
+		sea_hull_ram(S, get_turf(S), null)
+	submersible_check(S.health == 25 && S.depth_rating() == SEA_ZONE_SHELF, "rams alone never wreck it, but a battered hull is only fit for the shelf")
+	S.health = 150
+	S.battery = 1
+	S.process()
+	S.last_process = world.time - 20
+	S.process()
+	submersible_check(!S.lamps && S.battery == 0, "a flat battery puts the lamps out")
+	S.next_move = 0
+	submersible_check(!S.relaymove(P, NORTH), "and it cannot move")
+	S.battery = 600
+
+	// ---- Surfacing ----
+	var/obj/structure/submersible_probe_rock/rock = new(locate(15, 16, 2))
+	submersible_check(!S.surface(P) && S.submerged(), "it cannot surface under something")
+	rock.loc = null
+	qdel(rock)
+	submersible_check(S.surface(P) && !S.submerged() && S.z == 2, "it surfaces under open sky")
+	submersible_check(S.eject(Q) && Q.loc != S && isturf(Q.loc), "on the surface the hatch opens")
+	qdel(Q)
+	var/obj/structure/life_support/submersible_charger/submersible_probe/G = new(locate(15, 18, 2))
+	S.last_process = world.time - 20
+	S.process()
+	submersible_check(S.battery > 600, "a powered charger nearby recharges it ([S.battery])")
+	qdel(G)
+
+	// ---- Docking in a moon pool ----
+	S.forceMove(locate(20, 18, 2))
+	S.dive(P)
+	var/obj/structure/habitat_core/moon_pool/M = habitat_unfold(locate(20, 22, 1), "moon pool", /obj/structure/habitat_core/moon_pool)
+	submersible_check(istype(M) && M.submerged() && submersible_bay_site(M) == get_turf(M), "a submerged moon pool is a docking bay")
+	submersible_check(S.bay_near() == M && S.dock_into(M) && S.docked == M && get_turf(S) == get_turf(M) && S.icon_state == "submersible_docked", "it docks up into the moon pool")
+	submersible_check(submersible_in_bay(M) == S, "the bay holds it")
+	var/obj/structure/submersible/S2 = new(locate(20, 17, 1))
+	submersible_check(S2.dock_refusal(M) == "The bay already holds a submersible.", "a bay holds one submersible")
+	qdel(S2)
+	submersible_check(!S.board_refusal(new /mob/living/human/submersible_probe_crew(get_step(S, EAST))), "docked, its hatch opens")
+	var/turf/out = S.exit_turf()
+	submersible_check(out && istype(out, /turf/floor/habitat), "the crew climb out into the module ([out ? out.type : "none"])")
+	var/obj/structure/life_support/submersible_charger/submersible_probe/H = new(locate(21, 22, 1))
+	S.battery = 100
+	S.last_process = world.time - 20
+	S.process()
+	submersible_check(S.battery > 100, "a charger in the module recharges it")
+	qdel(H)
+	submersible_check(S.undock() && !S.docked && S.submerged() && get_dist(S, M) <= 3, "it launches back out into the sea")
+	S.set_lamps(FALSE)
+
+	// ---- Research and art ----
+	build_research_tree()
+	submersible_check(get_recipe_node_req("/obj/structure/submersible") == "naval_aviation" && get_recipe_node_req("/obj/structure/life_support/submersible_charger") == "naval_aviation", "the submersible and its charger are gated on Naval Aviation")
+	var/list/states = icon_states('icons/obj/vehicles/submersible.dmi')
+	var/art = TRUE
+	for (var/s in list("submersible", "submersible_moving", "submersible_lights", "submersible_docked"))
+		if (!(s in states))
+			art = FALSE
+	submersible_check(art, "every submersible state has its art")
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		map = new /obj/map_metadata/submersible_probe
+		map.ordinal_age = 9
+		submersible_check(!world.port, "fixture has no listening port")
+	catch(var/exception/e)
+		submersible_check(FALSE, "exception [e] [e.file]:[e.line]")
+	spawn(0)
+		try
+			submersible_checks()
+		catch(var/exception/run_error)
+			submersible_check(FALSE, "exception [run_error] [run_error.file]:[run_error.line]")
+		text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = submersible_failures, "runtime_error" = submersible_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+		del(world)
