@@ -312,7 +312,12 @@ reminds you while you are short of blood and still bleeding. Blood given
 by syringe must match the patient's blood type. The wrong type sickens
 them instead of helping, and they are told so. A filled blood pack is
 labelled with the blood type it holds, so stored packs can be kept in a
-blood bank and matched to the patient.
+blood bank and matched to the patient. Empty blood packs (2 plastic) need
+**Field Medicine**.
+
+A **roller bed** (5 steel, Field Medicine) folds up to carry and unfolds
+into a bed on wheels: buckle a casualty onto it and pull them to the
+surgeon.
 
 #### Stimulants, pain relievers and cleansing agents.
 

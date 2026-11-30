@@ -277,7 +277,7 @@ Electricity unlocks the powered soil sifter and river concentrator. Hydraulic Fr
 | Powered Flight | 6 | 270 | 5 | **Prototype** (small fuel tank) | Combustion Engine |
 | Submarines | 5 | 270 | 4 | Analysis | Wagons & Ships, Combustion Engine, Electricity |
 | Aviation & Rocketry | 7 | 305 | 6 | Analysis | Powered Flight, Alloys |
-| Naval Aviation | 7 | 305 | 6 | Analysis | Powered Flight, Wagons & Ships |
+| Naval Aviation | 6 | 305 | 5 | Analysis | Powered Flight, Wagons & Ships |
 
 #### Infrastructure
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |
@@ -397,6 +397,7 @@ Its own standalone tab, reachable once Basic Agriculture (in the Main tree) is r
 | Field Surgery | 1 | 95 | 0 | Analysis | Herbalism |
 | Surgical Theory | 3 | 165 | 2 | Analysis | Field Surgery, Papermaking |
 | Anesthetic Surgery | 4 | 235 | 3 | Analysis | Surgical Theory, Apothecary |
+| Field Medicine | 6 | 270 | 5 | Analysis | Anesthetic Surgery, Germ Theory |
 
 #### Sanitation
 | Node | Era | Ticks | Min Tier | Mode | Prerequisites |

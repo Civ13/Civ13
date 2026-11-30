@@ -224,7 +224,7 @@ Anyone aboard a plane in the air can right-click the floor they stand on and cho
 
 - It takes two seconds. A plane with a door opens it for you. A plane with no door, such as a small single-seater, jettisons its cockpit canopy.
 - You drop to the ground straight below, or to the nearest open tile if something solid stands there.
-- With a **parachute pack** on your back you float down and land on your feet.
+- With a **parachute pack** on your back you float down and land on your feet. Sew one from 12 cloth once your society knows **Powered Flight**.
 - Without one, a jump just off the ground is a hard landing. From any higher you break both legs, and from cruise height you are badly hurt as well.
 - A jettisoned canopy stays off. On the ground, use **2 sheets of glass** on the cockpit to fit a new one, which takes eight seconds. Examining the plane shows when the canopy is missing.
 
@@ -234,6 +234,11 @@ People on the ground can shoot at a plane as it passes over them:
 
 - In **low flight** any gun that fires across the ground under the plane has a **40%** chance of hitting it.
 - At **cruise** height only heavy weapons reach it, such as heavy machine guns, cannon and shells, with a **20%** chance.
+- A **40mm anti-aircraft gun** throws flak made for the job: each round crossing under the plane has a **70%** chance of hitting it in low flight and **50%** at cruise.
+
+### Anti-aircraft guns
+
+The 40mm anti-aircraft gun is forged at the anvil from 100 steel once your society knows **Self-Loading Firearms**. It loads **40mm flak clips** of four rounds: 6 steel each by hand, or made at a factory from copper, steel and saltpeter. Man it like any mounted gun and fire at the plane's shadow on the ground. Its flak also hurts anything it lands on, so keep it clear of your own people.
 
 Every hit tears the airframe and can break a wheel, and hits on the nose can stop the engine. When accumulated damage reaches the airframe's limit the plane fails and comes down as a crash landing. Examine the plane to read its damage, and **weld** any frame section on the ground to mend the airframe. A crash breaks the landing gear, and the plane will not roll until it is fixed. The landing gear counts as one part: once the airframe is whole, one more weld on any frame section, or welding any one wheel, fixes every wheel.
 
