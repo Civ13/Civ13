@@ -47,3 +47,19 @@ Covers `ships/sea_life.dm` in a 30x30 fixture whose level 1 is a sea basin with 
 - **Spawning on demand:** sea animals are never saved; with nobody down in the sea `sea_life_cycle()` (run by the ecology cycle) spawns nothing; around a diver it places a small share of each kind in a ring just out of sight, in open water of their zones, eels against rock, spawns nothing more once the share is full, keeps animals near the diver, removes the living ones once nobody is down in the sea, and stops at `sea_life_cap`.
 
 Not covered: a full human diver (bites through armour, suit tearing, hard suit against stings), Life() pacing on a live server, and a real client seeing the animals in the dark.
+
+## Sea predators
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/submarine/sea_predators_probe.dm
+```
+
+Covers `ships/sea_predators.dm` in a 40x30 fixture whose level 1 is a sea basin with zones set by hand (open water, the deep, the abyss) and submerged-boat stand-ins (a submarine axis with ship frames):
+
+- **Hunter sharks:** never saved; two divers side by side cover each other and the pack only circles them; a lone diver is closed on and bitten; a sonar ping draws a shark in; it keeps out of the abyss; a badly hurt shark bolts.
+- **Deep ray:** glows, large art centred on its tile; ignores a dark diver away from its home but goes after one with a lit lamp; ignores a dark, quiet boat; follows a lit boat and rams her (one leak a ram); leaves her after two rams and rests; her lights draw it back later; dark and quiet, it loses interest; it swims back into its territory.
+- **Abyssal hunter:** keeps to the abyss, hunts any diver it sees, rams a lit boat.
+- **Bone crab:** picks a dead sea animal clean, nips a diver who keeps still beside it, leaves a moving diver alone.
+- **Art and spawning:** every state exists (`icons/mob/sea_predators.dmi`, `sea_predators_large.dmi`, drawn by `tests/sprites/create_sea_predators.py`); the four predators are in the sea's on-demand table; rare kinds are only tried now and then.
+
+Not covered: a full human diver (bleeding, armour, suit tearing), a real built submarine or dived built hull being rammed under way, and Life() pacing on a live server.

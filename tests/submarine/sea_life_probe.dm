@@ -243,7 +243,7 @@ var/sea_life_runtime_error = FALSE
 	sea_life_cycle(list())
 	map.sea_life_cap = initial(map.sea_life_cap)
 	sea_life_table = sea_life_species()
-	sea_life_check(sea_life_table.len == 5, "the sea has five kinds of animal")
+	sea_life_check(sea_life_table.len == 9, "the sea has nine kinds of animal")
 	seabed_zone_counts = list(19745, 19987, 12352, 4004)
 	var/list/targets = list()
 	for (var/datum/on_demand_kind/sea/SP in sea_life_table)
