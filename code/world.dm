@@ -251,6 +251,11 @@ var/world_topic_spam_protect_time = world.timeofday
 
 	// Launcher voice polls about twice a second with its own limiter
 	// (code/modules/voice/voice_chat.dm); it never touches the ban list below.
+	// Launcher MIDI keyboard notes, with their own limiter
+	// (code/game/objects/items/devices/instrument_midi.dm).
+	if (findtext(T, "civ13_midi=") && length(T) <= 160)
+		return midi_keyboards().handle_topic(params2list(T))
+
 	if (findtext(T, "civ13_voice_state=") && length(T) <= 128)
 		return voice_chat.handle_topic(params2list(T), addr)
 
