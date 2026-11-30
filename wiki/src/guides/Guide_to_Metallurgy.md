@@ -98,7 +98,7 @@ Molds are made with **[Clay](../Full_Crafting_List.md#clay)** (to make clay, fil
 
 Furnaces are operated similarly to the **[campfire and ovens](Guide_to_Crafting.md#campfire-and-ovens)**, apart from that they do not have continuous fire - the fire will go out after an operation is finished. To insert items into a furnace be on help intent.
 
-Bloomeries and blast furnaces burn **charcoal**, **coke** or **wood**. Raw mineral coal is refused, because its sulphur ruins iron. A firing needs one charcoal to bring the furnace to heat, plus one more charcoal for every two ore inside. A log counts as half a charcoal and coke as one and a half. Examine a furnace to see how much fuel its next firing needs. Kilns still burn 2 fuel per firing, and coal works in them.
+Bloomeries and blast furnaces burn **charcoal**, **coke** or **wood**. Raw mineral coal is refused, because its sulphur ruins iron. A firing needs 2 fuel to heat up plus 1 per iron ore. A log gives 1 fuel and a lump of coke gives 3. A lump of charcoal gives **2.5 fuel in a bloomery** and **2 fuel in a blast furnace**. For example, 10 iron ore in a bloomery take 12 logs or 5 charcoal; the charcoal leaves 0.5 fuel for the next batch. Examine a furnace to see how much fuel its next firing needs. Kilns still burn 2 fuel per firing, and coal works in them.
 
 
 <table>
