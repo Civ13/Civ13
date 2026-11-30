@@ -367,9 +367,34 @@ class SofaMaterials(unittest.TestCase):
     def test_nonwood_comfy_frame_cannot_use_generic_wood_recovery(self):
         chairs = (ROOT / 'code/game/objects/structures/stool_bed_chair_nest/chairs.dm').read_text()
         self.assertIn('not_disassemblable = TRUE', block(chairs, '/obj/structure/bed/chair/comfy\n'))
-        self.assertIn('..(newloc,"steel","leather")', block(chairs, '/obj/structure/bed/chair/comfy/brown/New('))
         for subtype in re.findall(r'^(/obj/structure/bed/chair/comfy[^\s(]*)\n', chairs, re.M):
             self.assertTrue(disassembly_setting(subtype), subtype)
+
+    def test_comfy_chair_presets_keep_frame_and_padding(self):
+        chairs = (ROOT / 'code/game/objects/structures/stool_bed_chair_nest/chairs.dm').read_text()
+        comfy = '/obj/structure/bed/chair/comfy'
+        expected = {
+            'brown': 'leather', 'red': 'carpet', 'teal': 'teal', 'black': 'black',
+            'green': 'green', 'purp': 'purple', 'blue': 'blue', 'beige': 'beige', 'lime': 'lime',
+        }
+        presets = dict(re.findall(r'^' + comfy + r'/([\w/]+)\n\tpreset_padding = "(\w+)"$', chairs, re.M))
+        self.assertEqual(presets, expected)
+
+        signature = comfy + '/New('
+        source = block(chairs, signature)
+        # Adapt parent calls, including BYOND's implicit argument forwarding.
+        source = source.replace('..()', '..(newloc, new_material, new_padding_material)')
+        source = source.replace('..(', 'parent_new(')
+        calls = []
+        constructor, _ = compile_body(source, signature, 'self,newloc,new_material,new_padding_material',
+                                      {'parent_new': lambda *args: calls.append(args)}, ('preset_padding',))
+        site = object()
+        for subtype in ('', 'fancy_sofa', 'diner_booth', *expected):
+            with self.subTest(subtype=subtype):
+                calls.clear()
+                constructor(NS(preset_padding=presets.get(subtype)), site, 'wood', 'cotton')
+                materials = ('steel', expected[subtype]) if subtype in expected else ('wood', 'cotton')
+                self.assertEqual(calls, [(site, *materials)])
 
 
 class ChairPaddingAppearance(unittest.TestCase):
