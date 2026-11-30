@@ -128,9 +128,11 @@
 		if (understood && !italics && !animal && !accent && ishuman(src) && ishuman(speaker) && !(language && (language.flags & NONVERBAL)))
 			message = "<span class='chat-local-voice'>[message]</span>"
 		if (language)
-			on_hear_say("<span class='name'>[alt_name] <span class = 'small_message'>([language.name][accent])</span> </span> [track][language.format_message(message, verb)]",speaker, caption, progressive_caption)
+			on_hear_say("<span class='name'>[alt_name] <span class = 'small_message'>([language.name][accent])</span> </span> [track][language.format_message(message, verb)]",speaker, progressive_caption ? "" : caption)
 		else
-			on_hear_say("<span class='name'>[alt_name]</span> [track][verb], \"[message]\"",speaker, caption, progressive_caption)
+			on_hear_say("<span class='name'>[alt_name]</span> [track][verb], \"[message]\"",speaker, progressive_caption ? "" : caption)
+		if (progressive_caption)
+			show_audible_speech_caption(speaker, caption, TRUE)
 		if (speech_sound && (get_dist(speaker, src) <= 7 && z == speaker.z))
 			var/turf/source = speaker? get_turf(speaker) : get_turf(src)
 			playsound_local(source, speech_sound, sound_vol, TRUE)
@@ -143,11 +145,13 @@
 		H.people_heard(speaker)
 
 
-/mob/proc/on_hear_say(var/message, var/mob/speaker = null, var/message2 = "", var/progressive_caption = FALSE)
+/mob/proc/on_hear_say(var/message, var/mob/speaker = null, var/message2 = "")
 	to_chat(src, CHAT_TYPED(CHAT_IC, message))
-	if (speaker && message2 != "")
-		if (client && ((speaker in view(7,src)) || speaker == src))
-			show_chat_overlay(speaker, message2, progressive_speech = progressive_caption)
+	show_audible_speech_caption(speaker, message2)
+
+/mob/proc/show_audible_speech_caption(var/mob/speaker, var/caption, var/progressive = FALSE)
+	if (client && speaker && caption && (speaker == src || (speaker in view(7, src))))
+		show_chat_overlay(speaker, caption, progressive_speech = progressive)
 
 
 /// Device speech shares comprehension, not presentation or ordinary speech learning.

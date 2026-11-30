@@ -11,7 +11,7 @@
 /mob/living/human/gameplay_packet_client_actor/handle_environment()
 	packet_environment_calls++
 	return ..()
-/mob/living/human/gameplay_packet_client_actor/on_hear_say(message, mob/speaker=null, message2="", progressive_caption=FALSE)
+/mob/living/human/gameplay_packet_client_actor/on_hear_say(message, mob/speaker=null, message2="")
 	packet_heard += "[message]" // Listener-rendered only, after real hear_say.
 	if (packet_heard.len > 8)
 		packet_heard.Cut(1,2)
