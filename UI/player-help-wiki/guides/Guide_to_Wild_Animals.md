@@ -155,7 +155,7 @@ Hot, wet and the most dangerous wildlife anywhere. Watch the rivers as well as t
 | Seagull | Peaceful | 12 | |
 | Pelican | Defends itself | 12 | |
 
-Fish are caught rather than hunted: see [Fishing](Guide_to_Fishing.md). Under the sea, divers meet shoals, kelp turtles, reef eels and drift jellies: see [Life on the seabed](Guide_to_Boats.md).
+Fish are caught rather than hunted: see [Fishing](Guide_to_Fishing.md). Under the sea, divers meet shoals, kelp turtles, reef eels, drift jellies, hunter sharks, bone crabs, deep rays and abyssal hunters: see [Sea life](Guide_to_Boats.md#sea-life).
 
 ### Caves and dens
 

@@ -63,3 +63,20 @@ Covers `ships/sea_predators.dm` in a 40x30 fixture whose level 1 is a sea basin 
 - **Art and spawning:** every state exists (`icons/mob/sea_predators.dmi`, `sea_predators_large.dmi`, drawn by `tests/sprites/create_sea_predators.py`); the four predators are in the sea's on-demand table; rare kinds are only tried now and then.
 
 Not covered: a full human diver (bleeding, armour, suit tearing), a real built submarine or dived built hull being rammed under way, and Life() pacing on a live server.
+
+## Personal submersible
+
+```powershell
+./tests/resource_extraction/run.ps1 -ByondBin '<pinned BYOND bin directory>' -Probe tests/submarine/submersible_probe.dm
+```
+
+Covers `naval/personal_submersible.dm` with bare humans (the fixture cannot build a full human) over a sea basin with shelf, open water and the deep:
+
+- **Surface:** it floats (never sinks), runs over water but not land, seats two, the first aboard pilots it, the pilot's keys drive it and draw on the battery, a passenger's keys do nothing.
+- **Diving:** it dives below open sea; under water nobody gets in or out; the crew are not divers in the water, do not drown and breathe the cabin air, which the scrubbers and the oxygen flask keep good; it moves through open sea and will not go deeper than open water.
+- **Lamps and predators:** its lamps light the water and scare shoals; a lit submersible is a boat to a large predator; a ram dents it but rams alone never wreck it, and a battered hull is fit only for the shelf; a flat battery puts the lamps out and stops it.
+- **Surfacing and charging:** it cannot surface under something, surfaces under open sky, where the hatch opens; a powered charger nearby recharges it.
+- **Moon pool bay:** a submerged moon pool is a bay that holds one submersible; it docks up into the pool, the hatch opens there and the crew climb out into the module, a charger in the module recharges it, and it launches back out into the sea.
+- **Research and art:** the submersible and charger are gated on Naval Aviation; every state exists (`icons/obj/vehicles/submersible.dmi`, drawn by `tests/sprites/create_submersible.py`).
+
+Not covered: a real client steering it (movement relay, eye), boarding through the timed hatch, a save and load with crew aboard, and the dived built hull's deck bay (built separately).
