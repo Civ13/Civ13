@@ -496,6 +496,9 @@ var/global/list/node_grid_col_cache = null
 	// Law & Order era 1: organized justice (jails, cuffs, batons). The truly
 	// primitive pieces (noose, rope cuffs) live in stone_arms era0 instead.
 	register_research_node(new /datum/research_node("law_order", "Law & Order", "Military", 95, 0, RESEARCH_MODE_ANALYSIS, null, 1))
+	// Criminal Investigation era 5: fingerprint bureaux (Scotland Yard 1901),
+	// lifted latent prints, evidence bags and the forensic microscope.
+	register_research_node(new /datum/research_node("criminal_investigation", "Criminal Investigation", "Military", 235, 4, RESEARCH_MODE_ANALYSIS, list("law_order"), 5))
 	// Field Defenses era 0: wood palisades/barricades were free at a stone-age
 	// start before the rebalance and must stay so; sandbags and dressed-stone
 	// walls moved up to fortifications. Sandbags were briefly in the Tailoring
@@ -3371,6 +3374,16 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/legcuffs" = "law_order",
 		"/obj/item/weapon/whistle/tin" = "law_order",
 		"/obj/item/taperoll/police" = "law_order",
+		// --- criminal_investigation (9) ---
+		"/obj/item/weapon/forensics/sample_kit" = "criminal_investigation",
+		"/obj/item/weapon/forensics/sample/print" = "criminal_investigation",
+		"/obj/item/weapon/forensics/swab" = "criminal_investigation",
+		"/obj/item/weapon/forensics/slide" = "criminal_investigation",
+		"/obj/item/weapon/evidencebag" = "criminal_investigation",
+		"/obj/item/weapon/csi_marker" = "criminal_investigation",
+		"/obj/item/weapon/storage/briefcase/crimekit/empty" = "criminal_investigation",
+		"/obj/machinery/microscope/optical" = "criminal_investigation",
+		"/obj/structure/filingcabinet/fingerprints" = "criminal_investigation",
 		"/obj/item/bag_valve_mask" = "modern_medicine",
 		"/obj/structure/patient_monitor" = "modern_medicine",
 		"/obj/item/weapon/pill_pack" = "pharmacology",
