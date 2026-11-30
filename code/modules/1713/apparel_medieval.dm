@@ -808,6 +808,12 @@
 
 /*Sallets*/
 
+/obj/item/clothing/head/helmet/proc/refresh_worn_visor()
+	var/mob/living/human/wearer = loc
+	if (istype(wearer) && wearer.head == src)
+		wearer.update_hair(FALSE)
+		wearer.update_inv_head()
+
 /obj/item/clothing/head/helmet/sallet/italian
 	name = "italian sallet"
 	desc = "A very protective helmet used by archers and crossbowmen in the 15th century throughout europe."
@@ -830,7 +836,6 @@
 			item_state_slots["slot_head"] = "italian_sallet_o"
 			to_chat(usr, "<span class = 'danger'>You put up your helmet's visor.</span>")
 			toggled = FALSE
-			update_clothing_icon()
 			body_parts_covered = HEAD
 			flags_inv = BLOCKHEADHAIR
 		else if (!toggled)
@@ -839,9 +844,9 @@
 			item_state_slots["slot_head"] = "italian_sallet"
 			to_chat(usr, "<span class = 'danger'>You put down your helmet's visor.</span>")
 			toggled = TRUE
-			update_clothing_icon()
 			body_parts_covered = HEAD|FACE
 			flags_inv = BLOCKHAIR
+	refresh_worn_visor()
 
 /obj/item/clothing/head/helmet/sallet/german
 	name = "german sallet"
@@ -865,7 +870,6 @@
 			item_state_slots["slot_head"] = "german_sallet_o"
 			to_chat(usr, "<span class = 'danger'>You put up your helmet's visor.</span>")
 			toggled = FALSE
-			update_clothing_icon()
 			body_parts_covered = HEAD
 			flags_inv = BLOCKHEADHAIR
 		else if (!toggled)
@@ -874,9 +878,9 @@
 			item_state_slots["slot_head"] = "german_sallet"
 			to_chat(usr, "<span class = 'danger'>You put down your helmet's visor.</span>")
 			toggled = TRUE
-			update_clothing_icon()
 			body_parts_covered = HEAD|FACE
 			flags_inv = BLOCKHAIR
+	refresh_worn_visor()
 
 /obj/item/clothing/head/helmet/sallet/burg
 	name = "burgundian sallet"
@@ -900,7 +904,6 @@
 			item_state_slots["slot_head"] = "burg_sallet_o"
 			to_chat(usr, "<span class = 'danger'>You put up your helmet's visor.</span>")
 			toggled = FALSE
-			update_clothing_icon()
 			body_parts_covered = HEAD
 			flags_inv = BLOCKHEADHAIR
 		else if (!toggled)
@@ -909,9 +912,9 @@
 			item_state_slots["slot_head"] = "burg_sallet"
 			to_chat(usr, "<span class = 'danger'>You put down your helmet's visor.</span>")
 			toggled = TRUE
-			update_clothing_icon()
 			body_parts_covered = HEAD|FACE
 			flags_inv = BLOCKHAIR
+	refresh_worn_visor()
 
 /* Sallets End*/
 
@@ -937,7 +940,6 @@
 			item_state_slots["slot_head"] = "bascinet_o"
 			to_chat(usr, "<span class = 'danger'>You put up your helmet's visor.</span>")
 			toggled = FALSE
-			update_clothing_icon()
 			body_parts_covered = HEAD
 			flags_inv = BLOCKHEADHAIR
 		else if (!toggled)
@@ -946,9 +948,9 @@
 			item_state_slots["slot_head"] = "bascinet_hounskull"
 			to_chat(usr, "<span class = 'danger'>You put down your helmet's visor.</span>")
 			toggled = TRUE
-			update_clothing_icon()
 			body_parts_covered = HEAD|FACE
 			flags_inv = BLOCKHAIR
+	refresh_worn_visor()
 
 /obj/item/clothing/head/helmet/medieval
 	name = "knight helmet"
