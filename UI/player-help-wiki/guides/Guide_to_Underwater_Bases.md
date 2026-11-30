@@ -57,6 +57,7 @@ The command module comes with its machines already cabled to a fuelled fuel cell
 Divers in a sealed diving suit with air can reach the base on foot across the seabed. You can also stand beside the marker buoy and use it to climb down its line to the seabed next to the base.
 
 - **Moon pool:** from inside, use the moon pool to drop through it to the seabed. From outside, use the moon pool module's hull to swim up into it.
+- **Personal submersible:** a dry moon pool is also a docking bay for one [personal submersible](Guide_to_Boats.md#personal-submersible). Its crew dock up into the pool and climb out into the module, and a submersible charger in the module recharges it.
 - **Airlock:** shut both hatches and use the airlock's pump to **Pump down**, then open the outer hatch. The airlock floods and you can walk out. To come back in, shut the outer hatch and **Pressurise**: the air blows the water out.
 - **Submarine:** a dived submarine you built can dock with a watertight door against a module's hatch, so her crew walk straight in without diving suits. See [Diving a hull you built](Guide_to_Boats.md#diving-a-hull-you-built).
 
