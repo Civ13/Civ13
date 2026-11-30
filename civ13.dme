@@ -1738,6 +1738,7 @@
 #include "code\modules\medicine\patient_monitor.dm"
 #include "code\modules\medicine\sickroom_care.dm"
 #include "code\modules\medicine\stomach_samples.dm"
+#include "code\modules\medicine\supply_manifests.dm"
 #include "code\modules\medicine\treatment_matrix.dm"
 #include "code\modules\multiz\_stubs.dm"
 #include "code\modules\multiz\area_teleporter.dm"
