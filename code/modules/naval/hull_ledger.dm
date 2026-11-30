@@ -273,6 +273,9 @@ var/global/hull_ledger_timer_off = FALSE
 /datum/hull_ledger/proc/seep_rate()
 	if (hull_class() == HULL_CLASS_SMALL)
 		return 0
+	// A floating platform at her mooring lets nothing in (floating_homes.dm).
+	if (platform())
+		return 0
 	return seep_tiles * HULL_SEEP_PER_TILE_MINUTE * seam_factor()
 
 // How much faster or slower than fair seams hers let water in.
@@ -393,6 +396,8 @@ var/global/hull_ledger_timer_off = FALSE
 	step_deck(seconds)
 	// Sea legs and seasickness for everyone aboard (life_aboard.dm).
 	step_aboard(seconds)
+	// Wreckage she passes (sea_weather.dm).
+	step_flotsam(seconds)
 	// Open gun ports on a deck awash ship water (hull_ports.dm).
 	step_ports(seconds)
 	// What her load lets over the side (hull_load.dm).
@@ -442,6 +447,8 @@ var/global/hull_ledger_timer_off = FALSE
 	. += load_text()
 	. += fouling_text()
 	. += rigging_text()
+	. += sea_text()
+	. += mooring_text()
 	. += pumps_text()
 	. += dive_text()
 	if (depth_disabled && !dived)
