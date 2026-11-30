@@ -484,10 +484,12 @@ and either side can bar it.
   holds up to six **orbital shells** (15 steel each). A salvo fires three.
 - The crew picks an awake ground world (peers in state UP, not orbit, the
   Rail Yard, TDM or raid worlds), how to aim, and X and Y. The strike goes to
-  the local agent (`/strike/send`), and the coordinator hands it only to the
-  region it names.
-- The target world polls `/strike/inbox` from the radio process every 5 s
-  and aims it itself (`orbit_artillery_aim`):
+  the local agent's [durable action queue](../tools/transfer_storage/README.md),
+  and the coordinator hands it only to the region it names. Examining the
+  battery shows whether the last salvo is queued, scheduled, rejected,
+  expired, or unconfirmed.
+- The target world polls `/orbit-actions/inbox` every 5 s, claims an action
+  once, and aims it itself (`orbit_artillery_aim`):
   - **spotter**: a mark of the firing party within 3 tiles, painted with a
     **target designator** (10 electronics, a rangefinder subtype) in the last
     5 minutes, outdoors. 30 s warning, 1-tile scatter; battery cooldown 600 s.
