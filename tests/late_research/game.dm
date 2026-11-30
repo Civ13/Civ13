@@ -361,7 +361,7 @@ var/late_wait_result = TRUE
 			var/req = M ? get_recipe_node_req("[M[2]]") : null
 			var/datum/research_node/RQ = req ? get_research_node(req) : null
 			late_check(!req || (req in earlier) || (RQ && RQ.era_tier < N.era_tier), "[node_id]'s [key] comes from an earlier subject (needs [req ? req : "nothing"])")
-	late_check(!node_has_bill("printing_currency") && !node_has_bill("gunpowder") && !node_has_bill("iron_smithing"), "Medieval and Imperial capstones have no bill")
+	late_check(!node_has_bill("printing_currency") && !node_has_bill("gunpowder") && !node_has_bill("watermills"), "Medieval and Imperial capstones have no bill")
 	late_check(!capstone_bill_replaces_prototype("steam_power") && !capstone_bill_replaces_prototype("powered_flight") && !capstone_bill_replaces_prototype("mechanized_war"), "every billed capstone has a demonstration, so no bill stands in for a prototype")
 	for (var/cid in research_nodes)
 		var/datum/research_node/C = research_nodes[cid]

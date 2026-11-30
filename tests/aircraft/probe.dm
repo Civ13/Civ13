@@ -591,7 +591,7 @@ var/aircraft_runtime_error = FALSE
 		build_research_tree()
 	var/datum/research_node/flight = get_research_node("powered_flight")
 	var/datum/research_node/aviation = get_research_node("aviation_rocketry")
-	aircraft_check(flight && ("combustion" in flight.prereqs) && flight.era_tier == 6 && aviation && ("powered_flight" in aviation.prereqs), "Powered Flight follows the Combustion Engine and leads to Aviation & Rocketry (node [flight ? "found" : "missing"])")
+	aircraft_check(flight && ("combustion" in flight.prereqs) && flight.era_tier == 5 && aviation && ("powered_flight" in aviation.prereqs), "Powered Flight follows the Combustion Engine and leads to Aviation & Rocketry (node [flight ? "found" : "missing"])")
 	aircraft_check(get_recipe_node_req("/obj/structure/car_workshop/hangar") == "powered_flight", "Powered Flight gates the hangar (got [get_recipe_node_req("/obj/structure/car_workshop/hangar")])")
 	aircraft_check(get_recipe_node_req("/obj/item/weapon/gun/projectile/automatic/stationary/autocannon/bofors") == "selfloading_firearms" && get_recipe_node_req("/obj/item/ammo_magazine/a40mm_flak") == "selfloading_firearms" && get_recipe_node_req("/obj/item/weapon/storage/backpack/paratrooper") == "powered_flight", "the gun and its clips are 1943 research, the parachute pack Powered Flight")
 	for (var/bx = 15, bx <= 18, bx++)
@@ -771,7 +771,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_check(FALSE, "the jet fighter builds")
 
 	// The airliner: the twin's airframe with a three-row walk-through cabin.
-	aircraft_check(hangar.model_size("Airliner") == 6 && hangar.costs("Airliner")["aluminium"] == 90 && hangar.largest_model_size() == 4 && aircraft_model_node("Airliner") == "powered_flight", "the hangar offers the airliner in a 6x6 square with Powered Flight")
+	aircraft_check(hangar.model_size("Airliner") == 6 && hangar.costs("Airliner")["aluminium"] == 90 && hangar.largest_model_size() == 4 && aircraft_model_node("Airliner") == "aviation_rocketry", "the hangar offers the airliner in a 6x6 square with Aviation & Rocketry")
 	var/list/liner_layout = hangar.project_layout("Airliner")
 	aircraft_check(liner_layout && liner_layout.len == 30 && ("5,6" in liner_layout), "an airliner built piece by piece fills a 5 by 6 body")
 	aircraft_clear_ground(13, 29, 20, 36)

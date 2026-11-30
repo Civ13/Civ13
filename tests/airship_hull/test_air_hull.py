@@ -286,12 +286,12 @@ class Wiring(unittest.TestCase):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8-sig')
         self.assertLess(dme.index('naval\\built_hull.dm"'), dme.index('naval\\air_hull.dm"'))
 
-    def test_wooden_airship_and_hydrogen_route_do_not_need_the_1943_capstone(self):
+    def test_wooden_airship_and_hydrogen_route_do_not_need_the_flight_capstone(self):
         research = (ROOT / 'code/modules/research_tree/research_node.dm').read_text()
         self.assertIn('"lighter_than_air_flight", "Lighter-than-Air Flight", "Industrial", 235, 4, '
                       'RESEARCH_MODE_ANALYSIS, list("wagons_ships","utilities"), 5)', research)
-        self.assertIn('"powered_flight", "Powered Flight", "Industrial", 270, 5, '
-                      'RESEARCH_MODE_PROTOTYPE, list("combustion"), 6,', research)
+        self.assertIn('"powered_flight", "Powered Flight", "Industrial", 270, 4, '
+                      'RESEARCH_MODE_PROTOTYPE, list("combustion"), 5,', research)
         self.assertIn('"/obj/structure/gas_works/water_gas_retort" = "utilities"', research)
         self.assertIn('RECIPE: /material/leather/,gasbag,/obj/item/weapon/reagent_containers/gas_vessel,',
                       (ROOT / 'config/crafting/material_recipes_global.txt').read_text())

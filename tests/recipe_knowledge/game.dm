@@ -874,14 +874,14 @@ var/knowledge_practice_waits = 0
 	var/t = 100000
 	var/obj/item/weapon/book/record = new(locate(4,6,1))
 	knowledge_check(record in era_record_items, "new books join the era record list")
-	record.research_chapters = "iron_smithing"
+	record.research_chapters = "watermills"
 	var/list/kept = list(record)
 	knowledge_check(surviving_era_record_tier(kept) == 2 && !map.check_era_records(kept, t) && !map.check_era_records(kept, t + 10 HOURS) && map.ordinal_age == 2, "a book holding the era's capstone keeps the era")
 	var/obj/item/weapon/paper/research_page/torn = new(locate(4,6,1))
-	torn.node_id = "iron_smithing"
-	var/obj/item/weapon/book/node_book/manual = create_node_book(locate(4,6,1), "iron_smithing")
+	torn.node_id = "watermills"
+	var/obj/item/weapon/book/node_book/manual = create_node_book(locate(4,6,1), "watermills")
 	var/obj/item/weapon/book/node_compendium/compendium = new(locate(4,6,1))
-	compendium.node_ids = list("basic_tools", "iron_smithing")
+	compendium.node_ids = list("basic_tools", "watermills")
 	knowledge_check(surviving_era_record_tier(list(torn)) == 2 && surviving_era_record_tier(list(manual)) == 2 && surviving_era_record_tier(list(compendium)) == 2, "torn chapters, manuals and compendiums count as records")
 	var/obj/item/weapon/book/older = new(locate(4,6,1))
 	older.research_chapters = "bronze_working"
@@ -946,7 +946,7 @@ var/knowledge_practice_waits = 0
 	map.ordinal_age = 1
 	map.era_records_state = list("missing_since" = "[t]")
 	var/obj/item/weapon/book/rewrite = new(locate(4,6,1))
-	knowledge_check(rewrite.add_research_chapter("iron_smithing") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "writing a lost capstone down again brings its era back and stops the clock")
+	knowledge_check(rewrite.add_research_chapter("watermills") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "writing a lost capstone down again brings its era back and stops the clock")
 	map.ordinal_age = 2
 	qdel(rewrite)
 	knowledge_check(!(rewrite in era_record_items), "destroyed books leave the era record list")
