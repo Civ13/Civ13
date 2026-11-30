@@ -11,5 +11,12 @@ pairing (another network is refused), owner/resident/guest rights and faction
 sharing, the wake name, fixed commands for lights, plugs, smart locks, status,
 device lists, time and timers, the reply rate limit, a satellite speaker, the
 smart lock's resident hand unlock and power-loss behaviour, and a native save
-and reload of hub settings, pairings, lock state and a running timer. They do
+and reload of hub settings, pairings, lock state and a running timer.
+
+Phase 2 checks cover the motion sensor, doorbell camera, thermostat, smart
+heater, fridge, hydroponics and factory monitor readings and their rights,
+heating control with its one-minute hold, the alarm, time-of-day, sensor, door
+and doorbell routines (including the refusal to unlock, toggle or disarm), and
+that routines, the alarm and the heating setpoint survive a save while what a
+sensor last saw and the last noticed time of day do not. They do
 not cover graphical acceptance or live speech through a real client.
