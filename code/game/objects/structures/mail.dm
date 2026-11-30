@@ -127,26 +127,19 @@
 	return TRUE
 
 /obj/item/weapon/storage/envelope/proc/refresh_envelope_contents_icon(clear_when_empty = FALSE)
-	if(knifed)
+	if (knifed)
 		icon_state = "envelope_knifed"
-	else
-		if(locate(/obj/item/weapon/paper) in contents)
-			if(!locate(/obj/item/weapon/photo) in contents)
-				icon_state = "envelope_letter"
-			if(locate(/obj/item/weapon/photo) in contents)
-				icon_state = "envelope_letter_photo"
-		if(locate(/obj/item/weapon/photo) in contents)
-			if(!locate(/obj/item/weapon/paper) in contents)
-				icon_state = "envelope_photo"
-			if(locate(/obj/item/weapon/paper) in contents)
-				icon_state = "envelope_letter_photo"
-		if(clear_when_empty)
-			if(!locate(/obj/item/weapon/paper) in contents)
-				if(!locate(/obj/item/weapon/photo) in contents)
-					icon_state = "envelope_empty"
-			if(!locate(/obj/item/weapon/photo) in contents)
-				if(!locate(/obj/item/weapon/paper) in contents)
-					icon_state = "envelope_empty"
+		return
+	var/has_paper = (locate(/obj/item/weapon/paper) in contents)
+	var/has_photo = (locate(/obj/item/weapon/photo) in contents)
+	if (has_paper && has_photo)
+		icon_state = "envelope_letter_photo"
+	else if (has_paper)
+		icon_state = "envelope_letter"
+	else if (has_photo)
+		icon_state = "envelope_photo"
+	else if (clear_when_empty)
+		icon_state = "envelope_empty"
 
 /obj/item/weapon/storage/envelope/attack_self(mob/user as mob)
 	if(opened && !knifed)
