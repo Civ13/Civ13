@@ -160,7 +160,7 @@ printing press cannot copy cannot be faxed either.
 
 ## Radio stations
 
-From 1903 you can run your own **radio station**. Once the Factories research
+From 1903 you can run your own **radio station**. Once the Electricity research
 is complete, anyone with 105 crafting can build the three pieces:
 
 | Piece | Cost |
@@ -194,7 +194,7 @@ live show to tuned receivers in linked lands.
 
 From 1969 you can run a **television station**. It works like a radio
 station, and also lets viewers watch live video from your cameras. Once the
-Assembly Line research is complete, anyone with 160 crafting can build:
+Automation research is complete, anyone with 160 crafting can build:
 
 | Piece | Cost |
 | --- | --- |
