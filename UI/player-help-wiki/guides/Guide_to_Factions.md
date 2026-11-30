@@ -80,6 +80,7 @@ When this guide says **officer**, it means someone holding an office with the po
 - **Citizenship papers** last until revoked.
 - A **travel pass** lasts 1 to 30 days.
 - A **building permit** or **trading licence** lasts 1 to 30 days, or until revoked.
+- A **letter of marque** lasts 1 to 30 days and lets its holder take ships of any party but yours without it counting as piracy. Issue it with **Issue a letter of marque**. See [A name at sea](Guide_to_Boats.md#a-name-at-sea).
 
 Papers name their holder, so stolen or copied papers open nothing. They count only when held in your hands or worn, not packed in a bag. Faction doors can be set to open for members only, members and citizens, or members, citizens and pass holders. The papers power can also **Require permits on our land**, so outsiders need a building permit to build on the faction's plots or a trading licence to set up a stall there. Members and deed holders never need one. Details are in [Census and papers](../gamemodes/Civilizations_and_Nomads.md#census-and-papers).
 
