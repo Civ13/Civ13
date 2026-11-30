@@ -1508,6 +1508,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/computer_module/battery" = "digital_computing",
 		"/obj/structure/data_router" = "digital_computing",
 		"/obj/structure/data_access_point" = "digital_computing",
+		"/obj/structure/data_uplink" = "digital_networks",
 		"/obj/item/computer_module/network_card/wireless" = "digital_computing",
 		"/obj/item/stack/data_lan_cable/fibre" = "digital_computing",
 		"/obj/item/computer_module/processor/multicore" = "consumer_electronics",

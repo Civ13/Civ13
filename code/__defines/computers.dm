@@ -76,3 +76,9 @@
 
 // Modems over telephone lines (phase 6): most utility poles one dial walks.
 #define COMPUTER_POLE_MAX 1024
+
+// Region uplinks (phase 7): the relay channel mail rides, its body cap (an
+// envelope holds 256 characters) and the outbound queue it shares.
+#define COMPUTER_UPLINK_CHANNEL "data"
+#define COMPUTER_UPLINK_BODY_MAX 200
+#define COMPUTER_UPLINK_QUEUE_LIMIT 50
