@@ -78,6 +78,7 @@ A **lighthouse beacon** (4 iron, needs **Iron Smithing**) is a fire basket for t
 - Standing in the shallows, on land, or on a deck or raft gets your strength and breath back.
 - If you lose your connection while swimming, your character treads water for two minutes without tiring. If you are not back by then, the sea washes them up on the nearest shore, exhausted but alive. This happens at most once every ten minutes.
 - A **lifejacket** keeps you afloat for as long as you like.
+- A **life ring** (4 cloth) does the same while you hold it in either hand. Throw it to someone in the water: it floats where it lands, and they can swim to it and pick it up.
 - Anyone unconscious in deep water drowns straight away, so pull the wounded out.
 
 **The swimming skill.** Swimming is a skill like the others, shown in your Stats. It goes from 100 up to 250. A better swimmer tires more slowly (about 100 seconds afloat at 200), swims faster, gets their strength back sooner and holds their breath longer (up to a minute). You learn by swimming through new water while you play: floating on the spot or paddling up and down a pond teaches nothing. The first swim in a while in each kind of water (a river, the sea, a flood, a storm sea, the seabed) teaches a little extra, and swimming beside a better swimmer teaches twice as fast. It takes about an hour of real swimming to master, and becoming skilled, expert and a master at it each teach you Natural Science.
@@ -1004,6 +1005,15 @@ On the way the sea may take a hand, at most once of each kind a voyage:
 - **A hazard**, which depends on the waters she sails (below). A squall, a cyclone or ice gives you 30 seconds to choose at the tiller: detour, or press on and take the risk. Without orders she detours.
 - **A sighting**: the lookout spots water off her course, and it goes on your chart.
 - **Short rations**: past halfway on too little food, the crew are warned, so you can still turn back.
+
+### Living aboard
+
+- **Sea legs.** Every minute you spend aboard a ship that is under way earns you a point of sea legs, up to 100. They fade slowly ashore, about a point every 20 minutes. You are told when you find them.
+- **Seasickness.** Without good sea legs, a ship under way in a fresh wind may make you sick: you feel miserable and throw up, at most once every five minutes. The fewer sea legs you have, the more often it happens. Lying at anchor never does.
+- **Scurvy.** Where food variety matters, living without fruit and vegetables slowly brings on scurvy. A scurvy sufferer gets their breath back more slowly, and Check Diet tells you how bad it is. Eat fruit and vegetables and it goes away.
+- **Fresh water.** A **sea still** (10 copper) turns salt water into fresh. Set it next to a lit brazier, stove or oven and pour salt water into its pan. It slowly fills its tank with fresh water; use an empty bucket or bottle on it to draw some. When the pan boils dry, an empty container scrapes out the salt left behind.
+
+Sea legs and scurvy stay with you wherever you travel.
 
 ### The waters off each edge
 
