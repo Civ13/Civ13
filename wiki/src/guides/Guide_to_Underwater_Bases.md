@@ -10,7 +10,7 @@ Everything here is in the crafting menu's **spaceflight** section.
 
 | Node (Industrial) | Unlocks |
 | --- | --- |
-| **Sealed Habitats** (after Crewed Flight) | Habitat, greenhouse, workshop, storage, airlock and **moon pool** module kits, hull patch kit, **seabed works office**, **marker buoy** |
+| **Sealed Habitats** (after Crewed Flight) | Habitat, greenhouse, workshop, storage, airlock and **moon pool** module kits, hull patch kit, **seabed works office**, **marker buoy**, **subsea cable**, **hull cable gland**, **cable landing station** |
 | **Life Support** (after Sealed Habitats) | CO2 scrubber, heater, electrolyser, **bilge pump**, water recycler, oxygen reclaimer, sorbent cartridge |
 
 ## Planning a base
@@ -78,3 +78,24 @@ Bases are kept at one atmosphere inside, so you need no decompression when you c
 - The **CO2 scrubber** removes what the crew breathe out, and greenhouse plants help.
 - The sea is cold, and colder the deeper the base is. The **heater** keeps it warm.
 - All of these need cable power. The command module's fuel cell powers them to begin with.
+
+## Power from the shore
+
+The fuel cell runs out in time. To run a base on the land's generators, bring their power down a subsea cable.
+
+| Item | Cost | What it does |
+| --- | --- | --- |
+| **Subsea cable** (10m) | 3 steel | Armoured cable for the seabed. Lay it where you stand, like any cable. It joins ordinary cable end to end. |
+| **Hull cable gland** | 5 steel | Carries a cable through a module's hull without breaching it. |
+| **Cable landing station** | 30 steel | Brings a subsea cable ashore and reports on the run. |
+
+- Ordinary cable laid on the open seabed **shorts out** in the sea and carries nothing. Use subsea cable there.
+- Build a **cable landing station** on the shore. Use a coil of cable on it to run your land cable in, and a coil of subsea cable to run the subsea cable in. Every cable on its tile joins the others.
+- Lay the subsea cable out across the water to open sea. Where a subsea cable on the open sea lies straight above a subsea cable on the seabed, the two join. A diver then lays the rest of the run along the seabed to the base.
+- To get the cable inside, stand beside a hull panel, inside the module or outside it, and use a **hull cable gland** on the panel. Lay cable up to the gland from both sides. A wrench takes the gland out again.
+- Sealed data cable can be laid through a gland too, so the base can join the land's data network.
+
+### Cuts and splicing
+
+An anchor dropped on a subsea cable, a trawl dragged over it or an explosion close by cuts it, and nothing flows past the cut. Use the landing station to read its board: the supply and demand, the length of the run, and where each break is. A diver mends a cut by using a piece of subsea cable on it. Wirecutters take subsea cable up, slowly.
+
