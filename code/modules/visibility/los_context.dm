@@ -795,7 +795,8 @@ var/global/list/los_active_contexts
 			if (T.opacity)
 				cell_owner = T
 				owner_count++
-				cell_height = los_target_top(T)
+				if (terrain)
+					cell_height = los_target_top(T)
 			for (var/atom/A in T)
 				if (A.opacity && A != body)
 					if (ismovable(A))
@@ -820,7 +821,8 @@ var/global/list/los_active_contexts
 							continue
 					cell_owner = A
 					owner_count++
-					cell_height = max(cell_height, los_target_top(A))
+					if (terrain)
+						cell_height = max(cell_height, los_target_top(A))
 			// Empty ground allocates no los_cell; moving blockers stay separate.
 			if (owner_count)
 				var/datum/los_cell/B = new
