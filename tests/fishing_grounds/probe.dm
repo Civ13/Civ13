@@ -36,6 +36,7 @@ var/fg_runtime_error = FALSE
 		fishing_grounds_checks()
 		ice_breaking_checks()
 		ice_dynamics_checks()
+		longline_checks()
 	catch(var/exception/e)
 		fg_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = fg_failures, "runtime_error" = fg_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -644,3 +645,52 @@ var/fg_runtime_error = FALSE
 		looked += ice_front_step(100)
 	fg_check(looked >= water_turf_list.len && ice_front_sweeps > sweeps, "steps walk every water tile and start a new sweep ([looked] looked at, [water_turf_list.len] registered)")
 	map.persistence = FALSE
+
+// Longlines and salt fish (code/modules/naval/ship_fishing.dm).
+/proc/longline_checks()
+	var/turf/shore = locate(30, 60, 1)
+	var/turf/sea = fg_water(31, 60, /turf/floor/beach/water/deep/saltwater)
+	var/turf/shallows = fg_water(30, 59, /turf/floor/beach/water/shallowsaltwater)
+	var/turf/far = fg_water(33, 60, /turf/floor/beach/water/deep/saltwater)
+	var/mob/living/human/longline_probe/H = new(shore)
+	fg_check(isnull(longline_refusal(H, sea)), "from the shore a longline may be set on deep water beside it")
+	fg_check(findtext(longline_refusal(H, shallows), "deep water"), "not in the shallows")
+	fg_check(findtext(longline_refusal(H, far), "beside the water"), "nor out of reach")
+	var/obj/structure/buoy/longline/B = new(sea)
+	B.set_at = world.time
+	fg_check(findtext(longline_refusal(H, sea), "already set"), "one line to a tile")
+	fg_check(B.soak() == 0, "a line just set has not soaked")
+	B.set_at = world.time - 6000
+	fg_check(abs(B.soak() - 0.5) < 0.01, "after ten minutes it has soaked half the time it needs")
+	B.set_at = world.time - 30000
+	fg_check(B.soak() == 1, "and it soaks no more after twenty")
+	var/datum/fishing_ground/G = fishing_ground_at(sea)
+	var/bare = longline_hook_chance(sea, G, FALSE, 1)
+	var/baited = longline_hook_chance(sea, G, TRUE, 1)
+	var/half = longline_hook_chance(sea, G, TRUE, 0.5)
+	fg_check(bare > 0 && baited > bare * 3 && abs(half - baited / 2) < 0.01, "bait makes a hook four times as likely, and half a soak half ([bare], [baited], [half])")
+	B.baited = TRUE
+	var/stock_was = G.stock
+	var/landed = 0
+	for (var/i = 1 to 20)
+		landed += longline_catch(B, H)
+	fg_check(landed > 0 && G.stock < stock_was, "a soaked, baited line comes up with fish from the ground ([landed])")
+	G.stock = 0
+	fg_check(!longline_catch(B, H), "on a fished-out ground the hooks come up bare")
+	B.set_at = world.time
+	B.after_load()
+	fg_check(B.set_at == world.time, "a restored line soaks again from now")
+	qdel(B)
+	// Salt fish.
+	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/F = new(shore)
+	var/obj/item/weapon/reagent_containers/food/snacks/rawfish/cod/salted/S = new(shore)
+	fg_check(F.can_salt_meat() && !S.can_salt_meat(), "raw fish takes salt, salt cod already has it")
+	var/decay_was = F.decay
+	F.mark_salted_meat()
+	fg_check(F.salted_meat && F.decay == decay_was * 2, "salted, a fish keeps twice as long")
+	qdel(F)
+	qdel(S)
+	qdel(H)
+
+/mob/living/human/longline_probe/New()
+	return

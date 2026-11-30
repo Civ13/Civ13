@@ -14,7 +14,7 @@
 	name = "salted [name]"
 
 /obj/item/weapon/reagent_containers/food/snacks/proc/can_salt_meat()
-	return istype(src, /obj/item/weapon/reagent_containers/food/snacks/meat) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/bearmeat) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawcutlet) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/driedmeat)
+	return istype(src, /obj/item/weapon/reagent_containers/food/snacks/meat) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/bearmeat) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawcutlet) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/driedmeat) || (istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawfish) && !istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawfish/cod/salted)) // salt fish (naval/ship_fishing.dm)
 
 // A disabled decay limit has no meaningful age fraction to transfer.
 /obj/item/weapon/reagent_containers/food/snacks/proc/can_cut_preserved_meat()
