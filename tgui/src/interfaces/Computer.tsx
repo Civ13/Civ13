@@ -1,13 +1,13 @@
 import { type ComponentType, createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerMarket, ComputerNet, ComputerRegistry, ComputerWeb } from '../data';
+import type { ComputerBoard, ComputerChat, ComputerData, ComputerDirectory, ComputerFactory, ComputerFile, ComputerFiles, ComputerMail, ComputerMarket, ComputerNet, ComputerRegistry, ComputerSmartHome, ComputerWeb } from '../data';
 import type { Params, ScreenProps } from '../types';
 import { list, str } from './common';
 
 // The modular computer. One window for every machine: data.shell picks the
 // look and each shell reads the same snapshot and sends the same actions.
-// "cli" is the 1969 command line and "desktop" the 2013 desktop; add "mobile" to the shells table below when it is built.
-// The program screens are written once, in the command line's capitals: the desktop shows the same fixed words in
-// sentence case (U, Th and Cmd below) and restyles the same class names, so no program is written twice.
+// "cli" is the 1969 command line, "desktop" the 2013 desktop and "mobile" the 2026 phone; a new one joins the shells table below.
+// The program screens are written once, in the command line's capitals: the desktop and the phone show the same fixed
+// words in sentence case (U, Th and Cmd below) and restyle the same class names, so no program is written twice.
 type UI = ScreenProps<ComputerData>;
 // The server refuses an action payload over 8192 bytes; a save that would not
 // fit is stopped here with a plain message instead of vanishing.
@@ -16,7 +16,7 @@ const bytes = (value: string) => typeof TextEncoder === 'function' ? new TextEnc
 const on = (value: unknown) => value === true || value === 1;
 const kb = (value: unknown) => `${Number(value) || 0} KB`;
 
-// True inside the desktop shell.
+// True inside the desktop and phone shells.
 const Desk = createContext(false);
 // The command line's capitals as a desktop writes them: "COPY TO DISK" becomes "Copy to disk". Only for the window's own
 // fixed words; names and text from the server are never passed through it.
@@ -123,7 +123,7 @@ function Files({ ui, files, say }: { ui: UI; files: ComputerFiles; say: (line: s
 type Say = (line: string) => void;
 type Hold = (open: boolean) => void;
 type Program<T> = { ui: UI; say: Say; hold: Hold } & T;
-const LAN_TITLES: Record<string, string> = { net: 'NETWORK', mail: 'MAIL', chat: 'CHAT', board: 'BOARD', factory: 'FACTORY', dir: 'DIRECTORY', web: 'BROWSER', market: 'MARKET', registry: 'REGISTRY' };
+const LAN_TITLES: Record<string, string> = { net: 'NETWORK', mail: 'MAIL', chat: 'CHAT', board: 'BOARD', factory: 'FACTORY', dir: 'DIRECTORY', web: 'BROWSER', market: 'MARKET', registry: 'REGISTRY', smarthome: 'SMART HOME' };
 // While a form or the chat line is on the screen the typed command line steps aside, so there is one place to type.
 function useHold(hold: Hold) { useEffect(() => { hold(true); return () => hold(false); }, [hold]); }
 // A draft is thrown away only when the server's answer to the send says it went; a refusal leaves it to be corrected.
@@ -537,6 +537,46 @@ function Registry({ ui, say, hold, registry }: Program<{ registry: ComputerRegis
       : <RegistryBooks key={str(registry.server)} ui={ui} say={say} hold={hold} registry={registry} />}
   </section>;
 }
+// ---- Smart Home: the smart hubs in reach, the chosen hub's devices and a line to type commands on ----
+// The hub answers a command in the status line, as it would answer a spoken one.
+const HOME_QUICK = ['STATUS', 'LIGHTS ON', 'LIGHTS OFF', 'LOCK UP'];
+// What a press does to a device, from its state; the hub itself decides when the "toggle" command arrives.
+const deviceVerb = (kind: string, state: string) => kind === 'lock' ? (state === 'locked' ? 'UNLOCK' : 'LOCK') : /^on/.test(state) ? 'SWITCH OFF' : 'SWITCH ON';
+function SmartHome({ ui, say, hold, home }: Program<{ home: ComputerSmartHome }>) {
+  // The command box is a place to type, so the command line steps aside for the whole program.
+  useHold(hold);
+  const words = useWords();
+  const [text, setText] = useState('');
+  const hubs = list(home.hubs), hub = hubs.find(row => str(row.id) === str(home.hub)) ?? hubs[0], devices = list(home.devices);
+  const access = str(home.access) || 'guest', resident = access !== 'guest', max = Number(home.max_command) || 200, help = str(home.help);
+  const tell = (line: string) => send(ui, say, 'home_command', { value: 1, text: line });
+  const speak = () => { const line = text.trim(); if (line && tell(line)) setText(''); };
+  if (!hub) return <section aria-label="Smart Home">
+    <Head ui={ui} title="SMART HOME" />
+    <p><U>NO SMART HUB ON THE NETWORK.</U></p><p className="computer-dim">A working smart hub must stand on data cable that this machine reaches.</p>
+    <Prompt><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
+  </section>;
+  const name = str(hub.name) || 'UNNAMED', owner = str(hub.owner);
+  return <section aria-label="Smart Home">
+    <Head ui={ui} title="SMART HOME" />
+    {hubs.length > 1 && <p className="computer-prompt" role="group" aria-label="Smart hubs"><span><U>HUBS</U></span>
+      {hubs.map((row, i) => <Cmd key={i} ui={ui} action="home_hub" value={str(row.id)} current={row === hub} plain><Mark on={row === hub} />{str(row.name) || 'UNNAMED'}</Cmd>)}</p>}
+    <p><U>HUB:</U> {name} <span className="computer-dim">- {owner ? `owned by ${owner}` : 'no owner yet'}. You are {access === 'owner' ? 'its owner' : resident ? 'a resident' : 'a guest'}.</span></p>
+    {!resident ? <p className="computer-dim">Guests can ask for the status and the time. Only residents and the owner see and switch the devices.</p>
+    : devices.length ? <table className="computer-table" aria-label={`Devices on ${name}`}>
+      <thead><tr><Th>DEVICE</Th><Th>KIND</Th><Th>STATE</Th><Th>COMMANDS</Th></tr></thead>
+      <tbody>{devices.map((device, i) => { const label = str(device.label), verb = deviceVerb(str(device.kind), str(device.state)); return <tr key={`${label}:${i}`}>
+        <th scope="row">{label}</th><td><U>{str(device.kind).toUpperCase()}</U></td><td><U>{str(device.state).toUpperCase()}</U></td>
+        <td><Cmd ui={ui} disabled={!ui.interactive} label={`${verb} ${label}`} onClick={() => tell(`toggle ${label}`)}>{verb}</Cmd></td></tr>; })}</tbody>
+    </table> : <p><U>NO DEVICES PAIRED WITH THIS HUB.</U></p>}
+    <p className="computer-prompt" role="group" aria-label="Quick commands"><span><U>QUICK</U></span>
+      {HOME_QUICK.filter(line => resident || line === 'STATUS').map(line => <Cmd key={line} ui={ui} disabled={!ui.interactive} onClick={() => tell(line.toLowerCase())}>{line}</Cmd>)}</p>
+    <label className="computer-typed"><span aria-hidden="true">TELL&gt;</span><input type="text" aria-label={`Command for ${name}`} placeholder={words('TYPE A COMMAND AND PRESS ENTER')} maxLength={max}
+      value={text} disabled={!ui.interactive} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') speak(); }} /></label>
+    <Prompt><Cmd ui={ui} disabled={!ui.interactive || !text.trim()} onClick={speak}>SEND</Cmd><Cmd ui={ui} action="home">HOME</Cmd></Prompt>
+    {help && <p className="computer-dim">{help}</p>}
+  </section>;
+}
 // The active network program, the fault that keeps this machine off the network, or nothing when it is not one of them.
 function Lan({ ui, say, hold }: { ui: UI; say: Say; hold: Hold }) {
   const { data } = ui;
@@ -556,6 +596,7 @@ function Lan({ ui, say, hold }: { ui: UI; say: Say; hold: Hold }) {
   if (active === 'web' && data.web) return <Browser ui={ui} web={data.web} />;
   if (active === 'market' && data.market) return <Market ui={ui} say={say} hold={hold} market={data.market} />;
   if (active === 'registry' && data.registry) return <Registry ui={ui} say={say} hold={hold} registry={data.registry} />;
+  if (active === 'smarthome' && data.smarthome) return <SmartHome ui={ui} say={say} hold={hold} home={data.smarthome} />;
   return null;
 }
 function Hardware({ ui }: { ui: UI }) {
@@ -658,6 +699,7 @@ const GLYPHS: Record<string, string> = {
   market: 'M3 12V4h8l10 10-8 8zM7 8h1',
   registry: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 9h6M9 13h6',
   factory: 'M3 20V10l6 4v-4l6 4V5h6v15z',
+  smarthome: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',
   hardware: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   window: 'M3 5h18v14H3zM3 9h18',
 };
@@ -724,7 +766,82 @@ function DesktopShell(ui: UI) {
     </nav>
   </div></Desk.Provider>;
 }
-const shells: Record<string, ComponentType<UI>> = { cli: CliShell, desktop: DesktopShell };
+// ---- The 2026 phone shell: a status bar, a home screen of app icons, one app full screen at a time ----
+// It is the desktop's look made narrow: the same program screens, with their tables folded into cards by the stylesheet.
+// A phone with a network card sends lan on every screen, so the bar shows its signal; one without sends none.
+function Signal({ ui }: { ui: UI }) {
+  const lan = ui.data.lan;
+  if (!lan) return null;
+  const off = !!str(lan.fault);
+  return <span className="computer-signal"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true" focusable="false">
+    {[0, 1, 2, 3].map(bar => <rect key={bar} x={1 + bar * 4.5} y={10 - bar * 3} width="3" height={3 + bar * 3} fill={off ? 'none' : 'currentColor'} stroke="currentColor" strokeWidth="1" />)}
+    {off && <path d="M1 1l16 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}</svg>{off ? 'No signal' : 'Connected'}</span>;
+}
+// The phone's own charge, in words as well as on the meter.
+function Charge({ ui }: { ui: UI }) {
+  if (typeof ui.data.battery !== 'number') return null;
+  const level = Math.max(0, Math.min(100, Math.round(ui.data.battery)));
+  return <span className="computer-battery" aria-label={`Battery ${level}%${level <= 20 ? ' - low' : ''}`}><span className="computer-battery-meter" aria-hidden="true"><span style={{ width: `${level}%` }} /></span>{level}%{level <= 20 ? ' low' : ''}</span>;
+}
+function AppScreen({ title, icon, onBack, canBack = true, children }: { title: string; icon: string; onBack: () => void; canBack?: boolean; children: ReactNode }) {
+  return <div className="computer-app" role="region" aria-label={`${title} app`}>
+    <div className="computer-app-bar">
+      <button type="button" className="computer-back" aria-label={`Back from ${title}`} disabled={!canBack} onClick={onBack}>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>Back</button>
+      <Glyph id={icon} /><span className="computer-title">{title}</span></div>
+    <div className="computer-app-body">{children}</div>
+  </div>;
+}
+function MobileShell(ui: UI) {
+  const { data } = ui;
+  const [tab, setTab] = useState(str(data.tab) === 'hardware' ? 'hardware' : 'apps');
+  const [note, setNote] = useState('');
+  // There is no typed command line to step aside here.
+  const hold = useRef<Hold>(() => undefined).current;
+  // A folded table row has no column heads above it, so each cell carries its column's name for the stylesheet to print.
+  const view = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    for (const table of Array.from(view.current?.querySelectorAll('table.computer-table') ?? [])) {
+      const heads = Array.from(table.querySelectorAll('thead th')).map(head => head.textContent ?? '');
+      for (const row of Array.from(table.querySelectorAll('tbody tr'))) Array.from(row.children).forEach((cell, i) => {
+        if (cell.tagName === 'TD' && heads[i] && cell.getAttribute('data-label') !== heads[i]) cell.setAttribute('data-label', heads[i]);
+      });
+    }
+  });
+  const active = str(data.active);
+  const files = active === 'files' && data.files ? data.files : null;
+  if (!on(data.powered)) return <div className="computer computer-desktop computer-mobile computer-desktop--off"><p role="status">No power.</p><p className="computer-dim">The phone is switched off or its battery is flat.</p></div>;
+  const programs = list(data.programs);
+  const title = str(programs.find(row => str(row.id) === active)?.name) || (LAN_TITLES[active] ? sentence(LAN_TITLES[active]) : active);
+  const status = note || str(data.status);
+  const program = files ? <Files ui={ui} files={files} say={setNote} /> : Lan({ ui, say: setNote, hold });
+  const home = () => { setNote(''); setTab('apps'); if (active) ui.act('home', { value: 1 }); };
+  const atHome = !active && tab === 'apps';
+  return <Desk.Provider value={true}><div className="computer computer-desktop computer-mobile">
+    <div className="computer-phone-bar"><span className="computer-title">{str(data.os_name)}</span><span className="computer-phone-tray"><Signal ui={ui} /><Charge ui={ui} /></span></div>
+    <div className="computer-phone-screen" ref={view}>
+      {tab === 'hardware' && <AppScreen title="Parts" icon="hardware" onBack={() => setTab('apps')}><Hardware ui={ui} /></AppScreen>}
+      {/* The app stays in the window behind the Parts view, so a draft survives a look at the parts. */}
+      <div hidden={tab === 'hardware'}>{active
+        ? <AppScreen title={title} icon={active} onBack={home} canBack={ui.interactive}>{program ?? <p>{title} cannot be shown on this screen.</p>}</AppScreen>
+        : <section className="computer-apps" aria-label="Apps">
+          {programs.length ? <ul>{programs.map((app, i) => { const ready = on(app.available), id = str(app.id), name = str(app.name); return <li key={i}>
+            {/* An app that cannot run stays pressable, so the press can say why. */}
+            <button type="button" className="computer-app-icon" aria-disabled={ready ? undefined : 'true'} disabled={!ui.interactive}
+              onClick={() => ready ? ui.act('open_program', { value: id }) : setNote(`${name} is not available${app.reason ? `: ${str(app.reason)}` : '.'}`)}>
+              <Glyph id={id} /><span>{name}</span>{!ready && <span className="computer-app-off">Not available</span>}</button></li>; })}</ul> : <p>No apps installed.</p>}
+          <p className="computer-apps-os">{str(data.os_name)} {str(data.os_version)}</p>
+        </section>}</div>
+    </div>
+    <p className="computer-status" role="status">{status}</p>
+    <nav className="computer-phone-nav" aria-label="Phone buttons">
+      <button type="button" aria-current={atHome ? 'true' : undefined} disabled={!!active && !ui.interactive} onClick={home}><Mark on={atHome} />Home</button>
+      <button type="button" aria-current={tab === 'hardware' ? 'true' : undefined} onClick={() => setTab('hardware')}><Mark on={tab === 'hardware'} />Parts</button>
+      <button type="button" disabled={!ui.interactive} onClick={() => ui.act('power', { value: 1 })}>Power off</button>
+    </nav>
+  </div></Desk.Provider>;
+}
+const shells: Record<string, ComponentType<UI>> = { cli: CliShell, desktop: DesktopShell, mobile: MobileShell };
 export function Computer(ui: UI) {
   const Shell = shells[str(ui.data.shell)] ?? CliShell;
   return <Shell {...ui} />;

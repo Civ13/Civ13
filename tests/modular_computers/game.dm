@@ -167,6 +167,74 @@ var/mc_failures = 0
 	mc_check(isnull(p3.received_output.value), "ports talk only on their own network")
 	return R
 
+/proc/mc_wireless_tests()
+	for (var/x = 3 to 6)
+		var/obj/structure/data_lan_cable/S = new(locate(x, 3, 1))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/W = mc_lan_computer(3, /obj/structure/modular_computer, TRUE, 3)
+	W.network_card().hostname = "WIRED"
+	W.hosted_services = list(COMPUTER_SERVICE_MAIL)
+	var/obj/structure/modular_computer/laptop/L = new(locate(12, 3, 1))
+	L.case_open = TRUE
+	L.install_module(new /obj/item/computer_module/processor/microprocessor(L.loc), null)
+	L.install_module(new /obj/item/computer_module/storage/hard_drive(L.loc), null)
+	L.install_module(new /obj/item/computer_module/battery(L.loc), null)
+	var/obj/item/computer_module/network_card/wireless/card = new(L.loc)
+	card.hostname = "AIR"
+	L.install_module(card, null)
+	L.enabled = TRUE
+	mc_check(L.lan_fault() == "No wireless access point is in range." && !L.lan(), "a wireless card needs an access point")
+	var/obj/structure/data_access_point/AP = new(locate(6, 3, 1))
+	mc_check(!AP.working() && !L.lan(), "an unpowered access point carries nothing")
+	mc_power(AP)
+	mc_check(AP.working() && L.lan_fault() == "" && L.lan() == W.lan() && L.lan_peers().len == 2, "a powered access point joins the laptop to the cable's network")
+	mc_check(W.lan_peers().len == 2 && W.lan().hosts.len == 1 && L.lan_address() == 2, "wireless machines come after the cabled ones and need no switch port")
+	L.forceMove(locate(14, 3, 1))
+	mc_check(!L.lan() && findtext(L.lan_fault(), "access point") && W.lan_peers().len == 1, "out of range the laptop drops off")
+	L.forceMove(locate(12, 3, 1))
+	mc_act(L, "open_program", "mail")
+	mc_check(mc_act(L, "mail_send", null, list("to" = "wired", "subject" = "Air", "body" = "Over the air."), "w1") == "Mail sent to WIRED@WIRED.", "mail goes over the air")
+	// Cell tower and phone.
+	var/obj/structure/cell_tower/T = new(locate(5, 3, 1))
+	var/obj/item/weapon/telephone/mobile/smartphone/P = new(locate(25, 3, 1))
+	P.phonenumber = 1234
+	var/obj/structure/modular_computer/phone/PC = P.apps_computer()
+	var/obj/item/computer_module/network_card/PCard = PC.wireless_card()
+	mc_check(PC.loc == P && PC.os_id == "unga_mobile" && PC.os().shell == "mobile" && PC.cpu_tier() == 3 && PCard && PCard.cellular && PC.hostname() == "PHONE1234" && PC.fault() == "", "a smartphone carries a computer with a cellular modem")
+	mc_check(P.apps_computer() == PC, "the phone's computer is made once")
+	PC.enabled = TRUE
+	mc_check(PC.wireless_link() == T && PC.lan() == W.lan() && PC.lan_peers().len == 3, "a cell tower on data cable carries the phone's data")
+	mc_check(T.data_radio_range(card) == 0 && T.data_radio_range(PCard) == T.maxrange, "only cellular cards use cell towers")
+	mc_act(PC, "open_program", "dir")
+	mc_check(length(PC.ui_data(null)["dir"]["hosts"]) == 3, "the phone's Directory lists the network")
+	mc_act(PC, "home")
+	var/list/phone_data = PC.ui_data(null)
+	mc_check(phone_data["lan"] && phone_data["lan"]["fault"] == "" && phone_data["battery"] == 100, "the phone shows its signal and battery on the home screen")
+	var/charge = P.torch_charge
+	mc_check(PC.spend_power() && P.torch_charge == charge - COMPUTER_PHONE_ACTION_COST, "each app action spends phone battery")
+	P.torch_charge = 0
+	mc_check(!PC.has_power() && PC.fault() == "It has no power.", "a flat phone cannot run its apps")
+	P.torch_charge = P.torch_max_charge
+	PC.forceMove(P.loc)
+	mc_check(PC.fault() == "It is not in a phone.", "the apps run only inside the phone")
+	PC.forceMove(P)
+	PC.drive().write_file("contacts", "Ada 4321")
+	// Smart Home over the network.
+	if (!smart_hubs)
+		smart_hubs = list()
+	var/obj/structure/smart_hub/hub = new(locate(4, 3, 1))
+	hub.hub_id = "probe-hub"
+	hub.hub_name = "hearth"
+	mc_power(hub)
+	computer_lan_changed()
+	mc_act(L, "open_program", "smarthome")
+	var/list/home = L.ui_data(null)["smarthome"]
+	mc_check(home && length(home["hubs"]) == 1 && home["hub"] == "probe-hub" && home["access"] == "guest", "Smart Home lists the hub on the network")
+	mc_check(mc_act(L, "home_command", null, list("text" = "status"), "h1") == "Hearth: Hearth is online.", "a command reaches the hub over the network")
+	mc_check(findtext(mc_act(L, "home_command", null, list("text" = "lights off"), "h2"), "Only residents"), "the hub's own rights still apply")
+	mc_act(PC, "open_program", "smarthome")
+	mc_check(length(PC.ui_data(null)["smarthome"]["hubs"]) == 1, "the phone reaches the hub through the cell tower")
+
 /proc/mc_lan_tests()
 	for (var/x = 3 to 14)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 9, 1))
@@ -366,6 +434,7 @@ var/mc_failures = 0
 		var/disk_files = disk.file_count()
 		mc_lan_tests()
 		mc_site_tests()
+		mc_wireless_tests()
 		// Native save round trip.
 		mc_check(map_storage.Save_World() && map_storage.validate_world_save(), "native save")
 		map_storage.ClearMap()
@@ -401,6 +470,11 @@ var/mc_failures = 0
 		mc_check(RL && RBat && RBat.charge == COMPUTER_BATTERY_MAX && RL.drive().file_index("DIARY"), "a folded laptop keeps its parts, charge and files")
 		var/obj/structure/modular_computer/desktop/RD2 = locate(/obj/structure/modular_computer/desktop) in locate(4, 11, 1)
 		mc_check(RD2 && RD2.cpu_tier() == 2, "the desktop survives")
+		var/obj/item/weapon/telephone/mobile/smartphone/RPhone = locate(/obj/item/weapon/telephone/mobile/smartphone) in locate(25, 3, 1)
+		var/obj/structure/modular_computer/phone/RPC = RPhone ? locate(/obj/structure/modular_computer/phone) in RPhone : null
+		mc_check(RPC && RPC.hostname() == "PHONE1234" && RPC.drive() && RPC.drive().file_index("CONTACTS") && RPhone.apps_computer() == RPC, "a phone keeps its apps and their files")
+		var/obj/structure/data_access_point/RAP = locate(/obj/structure/data_access_point) in locate(6, 3, 1)
+		mc_check(RAP && (RAP in computer_lan_table("radios")) && (locate(/obj/structure/cell_tower) in locate(5, 3, 1)), "access points and cell towers survive and register again")
 	catch (var/exception/e)
 		mc_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = mc_failures, "byond_build" = world.byond_build)), "result.json")

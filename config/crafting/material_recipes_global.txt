@@ -518,6 +518,8 @@ RECIPE: /material/electronics/,desktop computer,/obj/structure/modular_computer/
 RECIPE: /material/electronics/,laptop,/obj/structure/modular_computer/laptop,6,150,1,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,laptop battery,/obj/item/computer_module/battery,2,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,network router,/obj/structure/data_router,5,120,1,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,wireless access point,/obj/structure/data_access_point,4,120,1,1,none,205,0,0,8,null
+RECIPE: /material/electronics/,wireless network card,/obj/item/computer_module/network_card/wireless,2,80,0,1,none,205,0,0,8,null
 RECIPE: /material/glass/,fibre data cable coil,/obj/item/stack/data_lan_cable/fibre,1,40,0,1,electrical,205,0,0,8,null
 RECIPE: /material/electronics/,microprocessor,/obj/item/computer_module/processor/microprocessor,4,80,0,1,none,205,0,0,8,null
 RECIPE: /material/electronics/,hard drive,/obj/item/computer_module/storage/hard_drive,3,80,0,1,none,205,0,0,8,null

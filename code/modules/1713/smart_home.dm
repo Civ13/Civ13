@@ -11,9 +11,6 @@
 #define SMART_HUB_TIMER_MAX 36000
 #define SMART_HUB_RESIDENT_LIMIT 16
 #define SMART_HUB_PHONE_RANGE 80
-#define SMART_GUEST 0
-#define SMART_RESIDENT 1
-#define SMART_OWNER 2
 
 var/global/list/smart_hubs = list()
 
