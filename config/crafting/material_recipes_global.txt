@@ -3010,6 +3010,7 @@ RECIPE: /material/wood/,easel,/obj/structure/easel,4,80,1,1,paintings,0,0,0,8,nu
 RECIPE: /material/wood/,miniature panel,/obj/item/canvas/miniature,1,30,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/,table picture panel,/obj/item/canvas/table,1,40,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/,wall canvas,/obj/item/canvas,2,60,0,1,paintings,0,0,0,8,null
+RECIPE: /material/wood/,flower bed,/obj/structure/flower_bed,3,60,1,1,plant pots & decoration,0,0,0,8,null
 RECIPE: /material/wood/,gallery canvas,/obj/item/canvas/gallery,4,120,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/,wide gallery canvas,/obj/item/canvas/gallery/wide,3,100,0,1,paintings,0,0,0,8,null
 RECIPE: /material/wood/soft/,stormy sea,/obj/structure/sign/painting1,3,40,1,1,paintings,65,0,0,8,null
