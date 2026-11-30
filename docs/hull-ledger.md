@@ -367,3 +367,23 @@ are left out.
   trims it too. `aback` is not saved; the ship's work lists sails aback.
 
 Probe: `capstan_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Living aboard: sea legs, seasickness and scurvy
+
+Code: `code/modules/naval/life_aboard.dm` (life-at-sea phase 3a).
+
+- **Sea legs** (`sea_legs`, 0 to 100) grow by a point a minute for everyone
+  aboard a built hull while she is under way (`step_aboard`, from
+  `step_ledger`), and fade a point every 20 minutes ashore, worked out from
+  `sea_legs_at` (world.realtime) the next time they are read.
+- **Seasickness:** under way in wind 3 or more, someone with fewer than 50 sea
+  legs rolls each step: (50 - legs) x 0.4% per half minute. Sick, they lose 3
+  mood and vomit, at most once in 5 minutes.
+- **Scurvy** (`scurvy`, life ticks) builds a point a tick where diet penalties
+  are on and the vitamins reserve is depleted (below 13.3), and falls 4 a tick
+  once vitamins are adequate (40). At 3600 stamina recovers at 0.75
+  (`diet_recovery_factor`), at 7200 at 0.5. Check Diet says so.
+- Both travel between regions in the `sea` entry of the travel `condition`.
+
+Probe: `aboard_checks()` in `tests/naval_carrier/bilge_probe.dm`; travel in
+`tests/travel_condition/probe.dm`.

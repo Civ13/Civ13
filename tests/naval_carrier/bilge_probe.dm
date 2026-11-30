@@ -967,6 +967,69 @@ var/naval_runtime_error = FALSE
 	qdel(mast)
 	qdel(tiller)
 
+// Sea legs, seasickness and scurvy (naval/life_aboard.dm).
+/proc/aboard_checks()
+	var/wind_was = map.windspeedvar
+	var/from_was = map.winddirection
+	map.windspeedvar = 1
+	map.winddirection = "West"
+	var/obj/structure/hull_tiller/tiller = bilge_hull(22, 44, 24, 50, "Lugger")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/mob/living/human/naval_probe/H = new(locate(23, 45, 2))
+	H.stat = CONSCIOUS
+	L.step_aboard(30)
+	naval_check(H.sea_legs == 0, "lying at anchor earns no sea legs")
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(23, 48, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(L.under_way(), "under way")
+	L.step_aboard(30)
+	naval_check(abs(H.sea_legs - 0.5) < 0.01 && H.sea_legs_name() == "no sea legs yet", "half a minute under way earns half a point ([H.sea_legs])")
+	for (var/i = 1 to 200)
+		L.step_aboard(30)
+	naval_check(H.sea_legs == 100 && H.sea_legs_name() == "an old salt's sea legs", "a hundred minutes under way earns them all")
+	H.sea_legs_at = world.realtime - 20 MINUTES
+	naval_check(abs(H.sea_legs_now() - 99) < 0.05, "twenty minutes ashore fade them by a point ([H.sea_legs])")
+	// Seasickness only without sea legs.
+	naval_check(!H.seasick_roll(30), "with sea legs nobody is sick")
+	H.sea_legs = 0
+	var/sick = FALSE
+	for (var/i = 1 to 100)
+		if (H.seasick_roll(30))
+			sick = TRUE
+			break
+	naval_check(sick && H.seasick_next > world.time, "without them a rough sea makes you sick")
+	naval_check(!H.seasick_roll(30), "but not twice in five minutes")
+	// Scurvy.
+	var/gate_was = map.diet_penalties
+	map.diet_penalties = TRUE
+	H.diet_ensure()
+	H.diet_reserves["vitamins"] = 0
+	for (var/i = 1 to 3599)
+		H.handle_scurvy()
+	naval_check(H.scurvy_recovery_factor() == 1 && isnull(H.scurvy_text()), "an hour short of vitamins shows nothing yet")
+	H.handle_scurvy()
+	naval_check(H.scurvy_recovery_factor() == 0.75 && findtext(H.scurvy_text(), "scurvy"), "then scurvy slows stamina recovery to three quarters")
+	H.scurvy = 7200
+	naval_check(H.scurvy_recovery_factor() == 0.5, "bad scurvy halves it")
+	H.diet_reserves["vitamins"] = 60
+	for (var/i = 1 to 1800)
+		H.handle_scurvy()
+	naval_check(H.scurvy == 0 && H.scurvy_recovery_factor() == 1, "vitamins cure it four times as fast as it came")
+	map.diet_penalties = FALSE
+	H.scurvy = 0
+	H.diet_reserves["vitamins"] = 0
+	H.handle_scurvy()
+	naval_check(H.scurvy == 0, "where the diet does not matter there is no scurvy")
+	map.diet_penalties = gate_was
+	map.windspeedvar = wind_was
+	map.winddirection = from_was
+	qdel(mast)
+	qdel(tiller)
+
 // Stations and the watch (hull_watch.dm).
 /proc/watch_checks()
 	var/obj/structure/hull_tiller/tiller = bilge_hull(52, 5, 54, 14, "Snow")
@@ -1368,6 +1431,7 @@ var/naval_runtime_error = FALSE
 		anchor_checks()
 		rigging_checks()
 		duties_checks()
+		aboard_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()
