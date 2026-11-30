@@ -69,3 +69,23 @@ key); a sheet press holds 1000 steel and the shipyard office the carrier's
 400.
 
     python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/sheet_works_probe.dm 300
+
+## Tank crew instruments (`tank_crew_probe.dm`)
+
+A native probe for `code/modules/1713/machinery/modular_vehicles/tank_crew_hud.dm`,
+`code/_onclick/hud/hud_tanks.dm` and the turret fixes in
+`code/modules/1713/siege/turret.dm`: a hand-assembled tank with a built turret,
+a cannon, a machine gun and all three turret seats. Which seat is which
+station (a pilot's seat is none); the driver's fuel, engine, hull and track
+readings and tiles; a battered and a breached wall and a broken track on the
+diagram and in the notes; the gun's bearing against the hull; the aim range
+held between 5 tiles and the selected weapon's reach; the breech tile and
+button (a stranger is refused, the round comes out at the gunner's feet); a
+trigger with no weapon let go; the loader's rounds in racks; the commander's
+crew lamps; panels swapped and taken down when seats change or a crewman is
+knocked out. HUDs are built without a client, and the fixture runs no timer
+subsystem, so the batched redraw is called directly.
+
+    python3 tests/ecology_spawning/run_linux.py . tests/vehicle_papers/tank_crew_probe.dm 300
+
+It expects `"failures": 0` (43 checks).

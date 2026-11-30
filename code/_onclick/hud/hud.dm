@@ -286,6 +286,8 @@ var/datum/global_hud/global_hud = new()
 		remove_vehicle_hud()
 	// Lets go of the engine whose instrument panel was up (hud_trains.dm).
 	set_train_stand(mymob, null)
+	if(tank_hud.len)
+		remove_tank_hud(mymob)
 	if(wizard_hud.len)
 		remove_wizard_hud(mymob)
 	return ..()

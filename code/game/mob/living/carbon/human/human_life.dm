@@ -978,6 +978,8 @@
 		hud_used.remove_vehicle_hud(src)
 	// The instrument panel of a locomotive's controls (hud_trains.dm).
 	hud_used.watch_train_stand(src)
+	// The tank crew panel of a vehicle's crew station (hud_tanks.dm).
+	hud_used.watch_tank_station(src)
 
 	if (hud_used)
 		var/holding_wand = (l_hand && istype(l_hand, /obj/item/weapon/material/magic/wand)) || (r_hand && istype(r_hand, /obj/item/weapon/material/magic/wand))
