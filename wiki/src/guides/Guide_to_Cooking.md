@@ -21,7 +21,7 @@ A varied diet, and food your character enjoys, raises how much stamina you can s
 
 - **Four nutrient groups:** carbohydrate, protein, fat and vitamins. Every bit of food you digest adds to its groups. Each group that is at least *adequate* adds 5% stamina capacity.
 - **Hidden tastes:** each character likes one flavour and dislikes another in each taste category (grain, vegetable, animal, fruit and sweet). Eating a liked flavour adds up to another 10%; a disliked one wears that down. The first time you eat a flavour you like or dislike, you find out, and it is listed under **IC > Notes**.
-- **Prepared dishes** such as vegetable potage and hearty stew earn extra enjoyment when they contain flavours you like, more for higher-quality meals. Meat and eggs in a stew count too.
+- **Prepared dishes** such as vegetable potage, hearty stew and [seasoned dishes](#seasonings-and-garnishes) earn extra enjoyment when they contain flavours you like, more for higher-quality meals. Meat and eggs in a stew count too.
 - **Check Diet** (IC tab) shows each group as depleted, low, adequate or plenty, whether it is rising or falling, and which foods would help the low ones. The Status tab shows your current **Diet energy** bonus.
 - **Examining food** shows its nutrient make-up and any tastes you have already learned about it.
 
@@ -147,6 +147,38 @@ You can roast plenty of things: vegetables, meat, fish etc.
   - Eat!
 
 A more detailed section on campfires and ovens could be found **[here](Guide_to_Crafting.md#campfire-iron-oven-and-wood-stove)**.
+
+### Grill, griddle, fryer and oven dishes
+
+A grill, griddle, fryer or oven (including wood stoves and stoves) cooks some raw foods into their own dish instead of plain roasted food. A campfire or fireplace only roasts them. Put the food in, add fuel and light it as usual. Ovens and grills are built from iron; griddles and fryers are found already placed on some maps.
+
+| Cooker | Put in | You get |
+|---|---|---|
+| Grill | Raw meat | Grilled steak |
+| Grill | Raw cutlet | Meat skewer |
+| Grill | Salmon fillet | Grilled salmon |
+| Griddle | Egg | Fried egg |
+| Griddle | Crumbed chicken breast (flatten it with a hammer, then crumb it with flour) | Chicken milanesa |
+| Fryer | Fish fillet | Fried fish |
+| Fryer | Carrot | Carrot fries |
+| Fryer | Crumbed chicken wing | Fried chicken wing |
+| Fryer | Crumbed chicken drumstick | Fried drumstick |
+| Oven or stove | Potato | Baked potato |
+
+- A dish is as filling as the roasted food would be, but it tastes better.
+- Rotten food only roasts, and putting a dish back in the fire burns it.
+- Special meats keep their own name and are only roasted.
+
+### Seasonings and garnishes
+
+Use a seasoning or garnish on cooked food: roasted food, the dishes above, or fries.
+
+- **Seasonings**: salt, pepper, vinegar, or olive, sunflower or corn oil (a container of it adds 1 unit), or dried mint (used up). Salty water does not count as salt.
+- **Garnishes**: fresh mint, parsley, a pickle (crock-pickled vegetables count), roasted sunflower seeds, or 2 units of jam from a jar.
+
+Each seasoning counts once, and a dish takes one garnish. Meat you salted before cooking is already salted. Salting raw meat to keep it works as before.
+
+A dish's quality is up to two seasonings plus one for a garnish, out of 3. Examine it to see. Each one makes the food taste better, and eating a good helping of a seasoned dish lifts your **[mood](../Starter_Guide.md#mood)** to the same level as a prepared stew of that quality. Liked flavours in it also count towards your [balanced diet](#balanced-diet), like prepared stews.
 
 ## Ingredients
 
