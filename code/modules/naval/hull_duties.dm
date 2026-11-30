@@ -216,6 +216,9 @@
 			torn++
 		if (M.chafe >= HULL_CHAFE_WORN)
 			chafed++
+	var/aback = sails_aback()
+	if (aback)
+		. += "Trim [aback] sail\s taken aback after coming about: click the mast."
 	if (torn)
 		. += "Mend [torn] torn sail\s: two pieces of cloth used on the mast."
 	if (chafed)

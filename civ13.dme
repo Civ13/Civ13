@@ -1985,6 +1985,7 @@
 #include "code\modules\naval\hull_roll.dm"
 #include "code\modules\naval\hull_pressure.dm"
 #include "code\modules\naval\flight_save_risk.dm"
+#include "code\modules\naval\hull_capstan.dm"
 #include "code\modules\naval\hull_caulking.dm"
 #include "code\modules\naval\hull_compartments.dm"
 #include "code\modules\naval\hull_ports.dm"
