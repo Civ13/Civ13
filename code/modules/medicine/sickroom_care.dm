@@ -3,10 +3,12 @@
 // a roof, with another bed within SICKROOM_REACH tiles, gets a slow course of
 // care, as long as their society knows Field Surgery. It counts as treatment,
 // so the body also fights at the treated pace (handle_immunity()). Medicine
-// is still faster: herbs run at 0.3, fluids for cholera at 0.15.
+// is still faster: herbs run at 0.3, fluids for cholera at 0.15. A clean
+// sickroom (Sanitation, below) runs at 0.15.
 
 #define SICKROOM_CARE 0.1
 #define SICKROOM_REACH 2
+#define CLEAN_SICKROOM_CARE 0.15
 
 /mob/living/human/proc/in_sickroom()
 	if (!resting_in_bed() || !isturf(loc))
@@ -25,13 +27,77 @@
 
 // Called each Life tick before immunity reads disease_treatment.
 /mob/living/human/proc/sickroom_care()
+	if (resting_in_bed())
+		soil_bedding()
 	if (!is_severe_disease() || !in_sickroom() || !medicine_can_supply(src, "field_surgery"))
 		return FALSE
-	receive_disease_treatment(SICKROOM_CARE)
+	var/care = SICKROOM_CARE
+	if (medicine_can_supply(src, "sanitation") && !sickroom_unclean_reason())
+		care = CLEAN_SICKROOM_CARE
+	receive_disease_treatment(care)
 	return TRUE
+
+// ---- Sanitation (phase 3d) --------------------------------------------------
+// With Sanitation known, a clean sickroom cares faster: a washed sheet on the
+// patient's bed and no blood, vomit, mucus, urine, dirt or dung within
+// SICKROOM_REACH tiles. A patient bleeding from an open wound soils the sheet.
+
+// The bedsheet on the patient's bed, if any.
+/mob/living/human/proc/sickroom_bedding()
+	if (!isturf(loc))
+		return null
+	return locate(/obj/item/weapon/bedsheet) in loc
+
+/obj/item/weapon/bedsheet/proc/is_soiled()
+	return istype(blood_DNA, /list) || shit_overlay || piss_overlay
+
+// The first filth within reach of T, or null.
+/proc/sickroom_filth_near(turf/T, reach = SICKROOM_REACH)
+	for (var/turf/near in range(reach, T))
+		for (var/obj/effect/decal/cleanable/C in near)
+			if (istype(C, /obj/effect/decal/cleanable/blood) || istype(C, /obj/effect/decal/cleanable/vomit) || istype(C, /obj/effect/decal/cleanable/mucus) || istype(C, /obj/effect/decal/cleanable/urine) || istype(C, /obj/effect/decal/cleanable/dirt))
+				return C
+		var/obj/item/dung = locate(/obj/item/weapon/reagent_containers/food/snacks/poo) in near
+		if (dung)
+			return dung
+	return null
+
+// Why this sickroom is not clean, or null when it is.
+/mob/living/human/proc/sickroom_unclean_reason()
+	var/obj/item/weapon/bedsheet/sheet = sickroom_bedding()
+	if (!sheet)
+		return "the bed has no sheet"
+	if (sheet.is_soiled())
+		return "the bedsheet needs washing"
+	var/atom/filth = sickroom_filth_near(loc)
+	if (filth)
+		return "there is [filth.name] on the floor"
+	return null
+
+// A patient bleeding from an open, unbandaged wound bloodies the sheet.
+/mob/living/human/proc/soil_bedding()
+	var/obj/item/weapon/bedsheet/sheet = sickroom_bedding()
+	if (!sheet || sheet.is_soiled())
+		return FALSE
+	for (var/obj/item/organ/external/E in organs)
+		for (var/datum/wound/W in E.wounds)
+			if (!W.internal && !W.bandaged && W.bleeding())
+				sheet.add_blood(src)
+				return TRUE
+	return FALSE
+
+// The doctor's handbook line for a patient in a sickroom that is not clean.
+/proc/handbook_sanitation_line(mob/user, mob/living/human/H)
+	if (!istype(H) || !H.is_severe_disease() || !H.in_sickroom() || !medicine_can_supply(user, "sanitation"))
+		return null
+	var/reason = H.sickroom_unclean_reason()
+	if (!reason)
+		return "The sickroom is clean, so care here works faster."
+	return "Clean the sickroom and care here works faster: [reason]."
 
 #undef SICKROOM_CARE
 #undef SICKROOM_REACH
+#undef CLEAN_SICKROOM_CARE
 
 // Surgical Theory: a surgeon who knows it ties off the vessels after a
 // surgical amputation, so the new stump does not bleed. Without it the stump

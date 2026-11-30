@@ -207,6 +207,21 @@ class Sickroom(unittest.TestCase):
             self.assertIn("sickroom", [p[0] for p in A["remedies"]], kind)
 
 
+class Phase3d(unittest.TestCase):
+    def test_clean_sickroom(self):
+        self.assertIn("#define CLEAN_SICKROOM_CARE 0.15", SICKROOM)
+        care = block(SICKROOM, "/mob/living/human/proc/sickroom_care()")
+        self.assertIn('medicine_can_supply(src, "sanitation") && !sickroom_unclean_reason()', care)
+        self.assertLess(care.index("soil_bedding()"), care.index("is_severe_disease()"))
+        soil = block(SICKROOM, "/mob/living/human/proc/soil_bedding()")
+        self.assertIn("!W.bandaged && W.bleeding()", soil)
+        self.assertIn("handbook_sanitation_line(user, H)", HANDBOOK)
+        self.assertEqual(MATRIX["remedies"]["clean_sickroom"]["node"], "sanitation")
+        for kind in ("plague", "typhus", "cholera", "malaria"):
+            A = next(a for a in MATRIX["ailments"] if a["id"] == kind)
+            self.assertIn("clean_sickroom", [p[0] for p in A["remedies"]], kind)
+
+
 class Phase3b(unittest.TestCase):
     def test_pain_first_aid_and_tied_stump(self):
         attack = block(HANDBOOK, "/obj/item/weapon/doctor_handbook/attack")

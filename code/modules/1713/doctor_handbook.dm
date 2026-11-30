@@ -66,6 +66,9 @@
 		var/triage = handbook_triage_line(user, H) // emergency_care.dm
 		if (triage)
 			user.show_message("<span class='notice'>* [triage]</span>")
+		var/sanitation = handbook_sanitation_line(user, H) // sickroom_care.dm
+		if (sanitation)
+			user.show_message("<span class='notice'>* [sanitation]</span>")
 		var/is_bad = FALSE	// I hate myself
 		if (severity_blood_loss)
 			is_bad = TRUE

@@ -29,3 +29,5 @@ See [docs/era-medicine.md](../../docs/era-medicine.md).
 - Phase 3c: a break under a deep cut or puncture is an open fracture; it
   mends at half pace until set, and only a Surgical Theory surgeon sets it,
   once the wound is clean.
+- Phase 3d: with Sanitation, a sickroom with a washed sheet on the bed and
+  no filth within two tiles cares faster; vomit or a bloodied sheet spoils it.
