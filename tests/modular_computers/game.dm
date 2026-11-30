@@ -235,6 +235,57 @@ var/mc_failures = 0
 	mc_act(PC, "open_program", "smarthome")
 	mc_check(length(PC.ui_data(null)["smarthome"]["hubs"]) == 1, "the phone reaches the hub through the cell tower")
 
+// Two cable networks on level 2 joined by modems over a line of utility poles.
+/proc/mc_z2_computer(x, y, hostname)
+	var/turf/T = locate(x, y, 2)
+	var/obj/structure/modular_computer/C = new(T)
+	mc_power(C)
+	C.case_open = TRUE
+	C.install_module(new /obj/item/computer_module/processor(T), null)
+	C.install_module(new /obj/item/computer_module/storage(T), null)
+	var/obj/item/computer_module/network_card/card = new(T)
+	card.hostname = hostname
+	C.install_module(card, null)
+	C.enabled = TRUE
+	return C
+
+/proc/mc_modem_tests()
+	for (var/x in list(2, 3, 21, 22))
+		var/obj/structure/data_lan_cable/S = new(locate(x, 3, 2))
+		S.port_mask = EAST|WEST
+	var/obj/structure/modular_computer/A = mc_z2_computer(2, 3, "HOME")
+	var/obj/structure/modular_computer/B = mc_z2_computer(22, 3, "BBS")
+	B.hosted_services = list(COMPUTER_SERVICE_MAIL)
+	var/obj/structure/data_modem/MA = new(locate(3, 3, 2))
+	var/obj/structure/data_modem/MB = new(locate(21, 3, 2))
+	MA.number = 1111
+	MB.number = 2222
+	mc_check(findtext(MA.dial(2222), "not working"), "an unpowered modem cannot dial")
+	mc_power(MA)
+	mc_power(MB)
+	mc_check(findtext(MA.dial(2222), "utility pole"), "a modem needs a utility pole nearby")
+	for (var/x = 3 to 18 step 3)
+		new /obj/structure/phoneline(locate(x, 5, 2))
+	mc_check(MA.dial(2222) == "No modem answers at 2222.", "a modem off the line does not answer")
+	new /obj/structure/phoneline(locate(21, 5, 2))
+	mc_check(A.reachable_peers().len == 1, "without a call the networks stay apart")
+	mc_check(MA.dial(2222) == "Connected to 2222." && MA.linked() && MB.linked(), "dialling along the line opens a call")
+	mc_check(A.reachable_peers().len == 2 && A.lan_find("BBS") == B && B.lan_find("HOME") == A, "a call joins the two networks")
+	var/obj/structure/data_modem/MC = new(locate(22, 4, 2))
+	MC.number = 3333
+	mc_power(MC)
+	new /obj/structure/data_lan_cable(locate(22, 4, 2))
+	mc_check(MC.dial(1111) == "1111 is busy.", "a modem on a call is busy")
+	mc_act(A, "open_program", "mail")
+	mc_check(mc_act(A, "mail_send", null, list("to" = "bbs", "subject" = "Dial", "body" = "Over the phone."), "d1") == "Mail sent to BBS@BBS.", "mail crosses the modem call")
+	MB.hang_up()
+	mc_check(!MA.linked() && !MA.peer && A.reachable_peers().len == 1, "hanging up drops the link at both ends")
+	MA.dial(2222)
+	MB.anchored = FALSE
+	MB.anchor_toggled()
+	mc_check(!MA.linked() && A.reachable_peers().len == 1, "unfastening a modem drops its call")
+	MB.anchored = TRUE
+
 /proc/mc_lan_tests()
 	for (var/x = 3 to 14)
 		var/obj/structure/data_lan_cable/S = new(locate(x, 9, 1))
@@ -435,6 +486,7 @@ var/mc_failures = 0
 		mc_lan_tests()
 		mc_site_tests()
 		mc_wireless_tests()
+		mc_modem_tests()
 		// Native save round trip.
 		mc_check(map_storage.Save_World() && map_storage.validate_world_save(), "native save")
 		map_storage.ClearMap()
@@ -473,6 +525,8 @@ var/mc_failures = 0
 		var/obj/item/weapon/telephone/mobile/smartphone/RPhone = locate(/obj/item/weapon/telephone/mobile/smartphone) in locate(25, 3, 1)
 		var/obj/structure/modular_computer/phone/RPC = RPhone ? locate(/obj/structure/modular_computer/phone) in RPhone : null
 		mc_check(RPC && RPC.hostname() == "PHONE1234" && RPC.drive() && RPC.drive().file_index("CONTACTS") && RPhone.apps_computer() == RPC, "a phone keeps its apps and their files")
+		var/obj/structure/data_modem/RM = locate(/obj/structure/data_modem) in locate(3, 3, 2)
+		mc_check(RM && RM.number == 1111 && !RM.peer && (RM in computer_modems()), "a modem keeps its number but not its call")
 		var/obj/structure/data_access_point/RAP = locate(/obj/structure/data_access_point) in locate(6, 3, 1)
 		mc_check(RAP && (RAP in computer_lan_table("radios")) && (locate(/obj/structure/cell_tower) in locate(5, 3, 1)), "access points and cell towers survive and register again")
 	catch (var/exception/e)

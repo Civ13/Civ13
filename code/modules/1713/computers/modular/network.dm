@@ -47,6 +47,8 @@ var/global/list/computer_lan_state = null
 	var/list/routers = null
 	// Smart hubs standing on this network's cable (wireless.dm).
 	var/list/hubs = null
+	// Modems standing on this network's cable (modem.dm).
+	var/list/modems = null
 
 // Machines the network can carry: two on bare cable, else the powered ports.
 /datum/data_network/proc/capacity()
@@ -55,6 +57,10 @@ var/global/list/computer_lan_state = null
 		if (!QDELETED(W) && W.working())
 			ports += W.ports
 	return max(COMPUTER_LAN_FREE_HOSTS, ports)
+
+// Whether anything here can carry traffic to another network.
+/datum/data_network/proc/has_bridges()
+	return routers.len || modems.len
 
 /datum/data_network/proc/overloaded()
 	return hosts.len > capacity()
@@ -84,6 +90,7 @@ var/global/list/computer_lan_state = null
 	N.switches = list()
 	N.routers = list()
 	N.hubs = list()
+	N.modems = list()
 	var/list/keys = list()
 	for (var/obj/structure/data_lan_cable/S in component)
 		S.lan_network = N
@@ -101,6 +108,9 @@ var/global/list/computer_lan_state = null
 		for (var/obj/structure/smart_hub/H in S.loc)
 			if (H.anchored)
 				N.hubs += H
+		for (var/obj/structure/data_modem/D in S.loc)
+			if (D.anchored)
+				N.modems += D
 		for (var/side in list(NORTH, SOUTH, EAST, WEST))
 			for (var/obj/structure/data_router/R in get_step(S, side))
 				if (R.anchored && get_step(R, R.dir) == S.loc)
