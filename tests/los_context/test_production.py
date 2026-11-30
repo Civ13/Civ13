@@ -1141,6 +1141,49 @@ class BlockingTreeSurface(unittest.TestCase):
                 actual, expected = capture_coordinates(mutant, False)
                 self.assertNotEqual(actual, expected)
 
+    def test_capture_reads_blocker_heights_only_with_terrain(self):
+        from types import SimpleNamespace
+
+        for with_terrain in (False, True):
+            with self.subTest(with_terrain=with_terrain):
+                model = self.model()
+                tall = model.target(13, 11)
+                short = model.target(13, 11, kind='/obj/structure/curtain')
+                mover = model.target(15, 11, kind='/obj/structure/curtain')
+                mover.step_x = 8
+                mover.bound_width = 8
+                height_reads = []
+                heights = {tall: 5, short: 2, mover: 4}
+
+                def target_top(atom):
+                    height_reads.append((atom.type, atom.x, atom.y))
+                    return heights.get(atom, 3)
+
+                model.env['los_target_top'] = target_top
+                model.env['los_blocker_top'] = lambda snapshot, turf, height: turf.x + height
+                if with_terrain:
+                    field = _offline.dm_list(SimpleNamespace(eye=7), 10, 10)
+                    model.env['los_terrain_for'] = lambda body, radius: field
+                snapshot = model.capture([tall, short, mover], [(11, 11), (13, 11)])
+
+                self.assertEqual(
+                    [(b.tile_x, b.cell_x, b.owners, b.surface_owner.type)
+                     for b in snapshot.blockers],
+                    [(1, 1, 1, '/turf/floor'), (3, 3, 3, short.type),
+                     (5, 5.25, 1, mover.type)],
+                )
+                self.assertIs(snapshot.blockers[2].surface_owner, short)
+                self.assertIs(snapshot.blockers[3].surface_owner, mover)
+                if with_terrain:
+                    self.assertEqual([b.top for b in snapshot.blockers], [14, 18, 19])
+                    self.assertEqual(height_reads, [
+                        ('/turf/floor', 11, 11), ('/turf/floor', 13, 11),
+                        (tall.type, 13, 11), (short.type, 13, 11), (mover.type, 15, 11),
+                    ])
+                else:
+                    self.assertEqual([getattr(b, 'top', None) for b in snapshot.blockers], [None] * 3)
+                    self.assertEqual(height_reads, [])
+
     def test_exposed_blocking_tree_renders_while_ground_entities_and_reads_stay_denied(self):
         m=self.model();tree=m.target(2,1)
         m.S.blockers=[m.cell(2,1,tree),m.cell(1,1)]
