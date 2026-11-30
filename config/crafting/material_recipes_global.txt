@@ -2637,6 +2637,10 @@ RECIPE: /material/steel/,electric lift motor,/obj/structure/lift_drive/electric,
 RECIPE: /material/copper/,lift call button,/obj/structure/lift_call/button,2,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,steam roller,/obj/structure/workshop_machine/steam_site/road_roller,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,slip scraper,/obj/structure/closet/crate/cart/slip_scraper,6,150,1,1,logistics,0,0,0,8,null
+RECIPE: /material/wood/,seed drill,/obj/structure/closet/crate/cart/seed_drill,20,150,1,1,logistics,0,0,0,8,null
+RECIPE: /material/iron/,reaping machine,/obj/structure/closet/crate/cart/reaper,10,150,1,1,logistics,0,0,0,8,null
+RECIPE: /material/steel/,gang plough,/obj/structure/closet/crate/rover_trailer/gang_plough,12,200,1,1,logistics,0,0,0,8,null
+RECIPE: /material/steel/,combine harvester,/obj/structure/closet/crate/rover_trailer/combine,30,250,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,steam shovel,/obj/structure/workshop_machine/steam_site/steam_shovel,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,wire drawing bench,/obj/structure/workshop_machine/wire_bench,8,150,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,rolling mill,/obj/structure/workshop_machine/rolling_mill,16,250,1,1,economy & production,0,0,0,8,null
@@ -3227,6 +3231,8 @@ RECIPE: /material/copper/,copper sickle,/obj/item/weapon/material/kitchen/utensi
 RECIPE: /material/bronze/,bronze sickle,/obj/item/weapon/material/kitchen/utensil/knife/sickle,2,80,0,1,tools,0,0,0,8,bronze
 RECIPE: /material/iron/,iron sickle,/obj/item/weapon/material/kitchen/utensil/knife/sickle,2,80,0,1,tools,0,0,0,8,iron
 RECIPE: /material/steel/,steel sickle,/obj/item/weapon/material/kitchen/utensil/knife/sickle,2,80,0,1,tools,0,0,0,8,steel
+RECIPE: /material/iron/,iron scythe,/obj/item/weapon/material/scythe/old,3,100,0,1,tools,0,0,0,8,iron
+RECIPE: /material/steel/,steel scythe,/obj/item/weapon/material/scythe/old,3,100,0,1,tools,0,0,0,8,steel
 RECIPE: /material/iron/,iron plough,/obj/item/weapon/plough/iron,4,120,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,shears,/obj/item/weapon/shears,2,40,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,fire hook,/obj/item/weapon/fire_hook,3,90,0,1,tools,0,0,0,8,null

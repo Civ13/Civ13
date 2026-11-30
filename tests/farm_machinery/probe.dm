@@ -1,0 +1,130 @@
+// Native probe for farm machinery (code/modules/1713/farm_machinery.dm).
+// Full production sources with ordinary startup disabled; run with
+// python3 tests/ecology_spawning/run_linux.py . tests/farm_machinery/probe.dm
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 15
+	maxy = 15
+	maxz = 1
+	turf = /turf/floor/grass
+	area = /area/caribbean/void/caves
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+
+var/farm_failures = 0
+var/farm_runtime_error = FALSE
+/proc/farm_check(condition, label)
+	if (!condition)
+		farm_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	farm_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		farm_probe_run()
+	catch(var/exception/e)
+		farm_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = farm_failures, "runtime_error" = farm_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/farm_field(x1, y1, x2, y2)
+	for (var/turf/T in block(locate(x1, y1, 1), locate(x2, y2, 1)))
+		T.till_into_field(/turf/floor/dirt/ploughed)
+
+/proc/farm_ripe_wheat(turf/T)
+	var/obj/structure/farming/plant/wheat/P = new(T)
+	P.stage = P.readyStageMin
+	return P
+
+/proc/farm_count_plants(x1, y1, x2, y2)
+	. = 0
+	for (var/turf/T in block(locate(x1, y1, 1), locate(x2, y2, 1)))
+		for (var/obj/structure/farming/plant/P in T)
+			.++
+
+/proc/farm_probe_run()
+	// Swaths
+	var/list/three = farm_swath(locate(5, 5, 1), EAST, 3)
+	var/turf/s1 = locate(5, 4, 1)
+	var/turf/s2 = locate(5, 6, 1)
+	farm_check(three.len == 3 && (s1 in three) && (s2 in three), "a three-tile swath runs across the way of travel")
+	var/list/five = farm_swath(locate(5, 5, 1), NORTH, 5)
+	var/turf/f1 = locate(3, 5, 1)
+	var/turf/f2 = locate(7, 5, 1)
+	farm_check(five.len == 5 && (f1 in five) && (f2 in five), "a five-tile swath reaches two tiles each side")
+
+	// Seed drill: sows only while hitched and closed, from its box, and feeds the soil.
+	farm_field(2, 2, 6, 4)
+	var/obj/structure/closet/crate/cart/seed_drill/D = new(locate(3, 3, 1))
+	var/obj/item/stack/farming/seeds/wheat/seed = new(D, 5)
+	D.opened = FALSE
+	farm_check(D.drill(EAST) == 0, "an unhitched drill sows nothing")
+	var/mob/living/simple_animal/horse/H = new(locate(4, 3, 1))
+	D.hitched_to = H
+	D.reagents.add_reagent("superphosphate", 10)
+	var/turf/floor/dirt/ploughed/F = locate(3, 2, 1)
+	F.soil_nutrition = 50
+	farm_check(D.drill(EAST) == 3, "a hitched drill sows the three tiles of its swath")
+	farm_check(farm_count_plants(3, 2, 3, 4) == 3 && seed.amount == 2, "each tile takes one seed from the box")
+	farm_check(F.soil_nutrition >= 80, "superphosphate from the hopper feeds the soil it sows")
+	farm_check(D.drill(EAST) == 0, "sown tiles are not sown again")
+	D.forceMove(locate(4, 3, 1))
+	farm_check(D.drill(EAST) == 2 && QDELETED(seed), "the drill stops when its box runs out of seed")
+	D.opened = TRUE
+
+	// Reaping machine: reaps ripe crops into its box, never unripe or trees.
+	farm_field(8, 2, 10, 4)
+	var/obj/structure/closet/crate/cart/reaper/R = new(locate(9, 3, 1))
+	R.opened = FALSE
+	farm_ripe_wheat(locate(9, 2, 1))
+	farm_ripe_wheat(locate(9, 3, 1))
+	var/obj/structure/farming/plant/wheat/green = new(locate(9, 4, 1))
+	green.stage = 1
+	R.hitched_to = H
+	farm_check(farm_machine_reap(R, EAST, 3, R.storagecap) == 2, "the reaper takes the two ripe crops of its swath")
+	farm_check(!QDELETED(green), "an unripe crop is left standing")
+	var/held = 0
+	for (var/obj/item/I in R)
+		held++
+	farm_check(held >= 4, "seed and crop go into the reaper's box")
+
+	// Scythe sweep reaps the ripe crops either side.
+	farm_field(2, 8, 4, 10)
+	var/obj/structure/farming/plant/wheat/W1 = farm_ripe_wheat(locate(3, 8, 1))
+	var/obj/structure/farming/plant/wheat/W2 = farm_ripe_wheat(locate(3, 9, 1))
+	var/obj/structure/farming/plant/wheat/W3 = farm_ripe_wheat(locate(3, 10, 1))
+	var/mob/living/simple_animal/horse/reaper_man = new(locate(2, 9, 1))
+	var/list/sweep = scythe_sweep_targets(W2, reaper_man)
+	farm_check(sweep.len == 2 && (W1 in sweep) && (W3 in sweep), "a scythe stroke also takes the ripe crops either side of the one struck")
+	var/obj/item/weapon/material/scythe/old/S = new(locate(1, 1, 1))
+	farm_check(istype(S), "the wooden-handled scythe can be made")
+
+	// Gang plough: ploughs a three-tile swath of grass or dirt.
+	var/obj/structure/closet/crate/rover_trailer/gang_plough/G = new(locate(12, 8, 1))
+	farm_check(G.plough_swath(NORTH) == 3, "the gang plough ploughs three tiles")
+	var/turf/side = locate(11, 8, 1)
+	farm_check(istype(side, /turf/floor/dirt/ploughed), "the ploughed tiles are fields")
+	farm_check(G.plough_swath(NORTH) == 0, "fields are not ploughed again")
+
+	// Combine: five tiles wide into its tank.
+	farm_field(8, 12, 12, 12)
+	for (var/x = 8 to 12)
+		farm_ripe_wheat(locate(x, 12, 1))
+	var/obj/structure/closet/crate/rover_trailer/combine/C = new(locate(10, 12, 1))
+	C.opened = FALSE
+	farm_check(farm_machine_reap(C, NORTH, 5, C.storagecap) == 5, "the combine reaps a five-tile swath")
+
+	// Superphosphate reaction
+	var/datum/chemical_reaction/superphosphate/SR = new
+	farm_check(SR.required_reagents["bone_ash"] == 2 && SR.required_reagents["sacid"] == 1 && SR.result == "superphosphate", "superphosphate comes from bone ash and sulphuric acid")
