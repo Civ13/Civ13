@@ -1,6 +1,6 @@
 # Aircraft
 
-Light planes are the first things in Civ13 that leave the ground. There are seven hangar models: the two-seat **light plane**, the four-seat **cabin plane**, the small two-seat **trainer**, the **cargo plane**, the bigger **twin-engine plane**, the **airliner** and the **helicopter**, and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a **runway** and flies on the air level above the map. Flying is only possible on maps that have an air level: at the moment that is [North and South America](../maps/The_Americas.md) and [Gaia](../maps/Gaia.md), the persistent lands. Elsewhere the plane rolls along but never lifts off, and the pilot is told that there is no airspace.
+Light planes are the first things in Civ13 that leave the ground. There are nine hangar models: the two-seat **light plane**, the four-seat **cabin plane**, the small two-seat **trainer**, the **cargo plane**, the bigger **twin-engine plane**, the **airliner**, the **jet fighter**, the **helicopter** and the two-seat **early helicopter**, and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a **runway** and flies on the air level above the map. Flying is only possible on maps that have an air level: at the moment that is [North and South America](../maps/The_Americas.md) and [Gaia](../maps/Gaia.md), the persistent lands. Elsewhere the plane rolls along but never lifts off, and the pilot is told that there is no airspace.
 
 ![Two light planes on a tarmac runway laid across grass, one parked and one with its propeller spinning](../images/civ13-light-plane-sprites.png)
 
@@ -18,7 +18,10 @@ Two light planes on a runway, nose to the east.
 | Cargo plane | 44 aluminium, 16 steel, 6 glass, 2 cloth, 8 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Twin-engine plane | 64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
 | Airliner | 90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
-| Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Rocketry | Built at the hangar |
+| Jet fighter | 70 aluminium, 40 steel, 6 glass, 2 cloth, 16 cable, 4 unattached wheels | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Helicopter | 80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids) | Built at the hangar, after Aviation & Rocketry | Built at the hangar |
+| Early helicopter | 30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels | Built at the hangar | Built at the hangar |
+| Radar station | 25 steel | Powered Flight | None |
 | ILS localizer | 10 electronics | Powered Flight | Industrial 126 |
 | ILS glide slope antenna | 8 electronics | Powered Flight | Industrial 126 |
 | Aircraft bomb casing | 8 steel | Powered Flight | Industrial 126 |
@@ -31,7 +34,7 @@ Two light planes on a runway, nose to the east.
 | Gasbag | 4 leather | Lighter-than-Air Flight | Industrial 126 |
 | Airship yard | 40 wood | Lighter-than-Air Flight | Industrial 126 |
 
-**Powered Flight** is a World War II (1943) node in the Vehicles line. It needs **Combustion Engine**, and Aviation & Rocketry is researched after it. The hangar is in the **production** crafting category and runway in **roads**. The hangar only assembles planes for a faction that has finished the Powered Flight node. With Powered Flight alone it builds the wood-and-cloth **trainer** and **light plane**. The all-metal **cabin**, **cargo** and **twin-engine** planes and the **airliner** also need **Aviation & Rocketry**, and so does a twin-engine plane built by hand.
+**Powered Flight** is a World War II (1943) node in the Vehicles line. It needs **Combustion Engine**, and Aviation & Rocketry is researched after it. The hangar is in the **production** crafting category and runway in **roads**. The hangar only assembles planes for a faction that has finished the Powered Flight node. With Powered Flight alone it builds the wood-and-cloth **trainer** and **light plane** and the **early helicopter**. The all-metal **cabin**, **cargo** and **twin-engine** planes, the **airliner**, the **jet fighter** and the **helicopter** also need **Aviation & Rocketry**, and so does a twin-engine plane built by hand.
 
 ## Building the hangar and the plane
 
@@ -56,9 +59,46 @@ The **twin-engine plane** is **5 tiles** across the wings and 4 long, with an en
 
 The **airliner** is the twin-engine plane with a long cabin: 5 tiles across and **6** long, with the pilot and **six passenger seats** either side of an aisle you can walk down, and a door on each cabin row. The hangar builds it in a **6x6** square northeast of the press. Like the twin it has an engine and a fuel tank on each wing. It needs **16 tiles** of runway, 5 wide, or **30** of open ground, and more when it is loaded. It is too big to hangar.
 
+The **jet fighter** uses the twin-engine plane's airframe, 5 tiles across and 4 long, with a **turbojet** under each wing instead of propellers and room for the **pilot only**. Both turbojets burn **diesel**, and they burn a lot of it. Each one has its own tank, so fill both. They start and stop together, like the twin's engines. It needs a long roll: **16 tiles** of runway, 5 wide, or **32** of open ground. In the air it is the fastest plane there is. It is too big to hangar.
+
 ## The helicopter
 
-After **Rocketry** the hangar also builds a **UH-1 helicopter**: 3 tiles wide and 7 long, with the pilot on the front right, a co-pilot beside them and five cabin seats. It is built in the **7x7** square northeast of the hangar, so clear that much room first. Its turboshaft engine burns **diesel**. It needs no runway: start the engine, and **Climb** spools the rotor up for a few seconds and lifts it straight up. Stopped in the air it hovers and turns on the spot. Descend close to the ground at low speed to set it down on any dry, fairly level ground. If the engine dies in the air it sinks fast and lands hard, so restart it quickly. It is too big to hangar.
+After **Aviation & Rocketry** the hangar also builds a **UH-1 helicopter**. It is 3 tiles wide and 7 long, with the pilot on the front right, a co-pilot beside them and five cabin seats. It is built in the **7x7** square northeast of the hangar, so clear that much room first. Its turboshaft engine burns **diesel**. It needs no runway, and it is too big to hangar.
+
+**Flying it:**
+- **Cyclic.** The pilot flies from the cyclic: use it to start the engine and fly forward faster, and right-click it to slow down. The left and right keys work the pedals and turn it, on the spot while it hovers.
+- **Collective.** Climb and Descend raise and lower the collective a notch at a time.
+- **Lifting off.** Raised on the ground, the collective spools the rotor up for a few seconds and then lifts the helicopter straight off.
+- **In the air.** Raised, it climbs, faster at the top notch. Level, it holds its height. Lowered, it sinks, faster at the bottom notch.
+- **Moving.** Stopped in the air it hangs in a hover. From a hover it backs up slowly in reverse.
+- **Landing.** Lower the collective close to the ground at low speed to set it down on any dry, fairly level ground.
+
+**The instrument panel.** While you sit in the pilot's seat, the vehicle buttons on the right of the screen become the helicopter's panel:
+- **Collective row:** buttons to lower and raise the collective, with the lever between them showing its notch: idle, spooling, hover, or how many notches up or down.
+- **Gauge row:** the rotor tachometer, the vertical speed indicator with your height, and the fuel gauge.
+- **Bottom row:** buttons to slip a tile left or right while you hover or fly slowly, and the caution lamps between them.
+- **Caution lamps:** engine out and low rotor speed (red), and low fuel and terrain ahead (amber).
+- **Text under the panel:** your heading and speed, your height above the ground, and the map edge ahead when there is one.
+
+**The early helicopter.** With Powered Flight alone the hangar builds a small two-seat **early helicopter**.
+- **Size:** it is 3 tiles wide and 5 long, built in the **5x5** square northeast of the hangar. The pilot and one passenger sit side by side.
+- **Fuel:** its piston engine burns **gasoline**.
+- **Flying:** it flies with the same controls and panel as the UH-1. Its engine is weak, so it climbs only slowly. At the top notch of the collective, the rotor droops and the low rotor lamp lights.
+
+**Engine failure.** If the engine quits in the air, the panel says **ENGINE OUT - COLL DOWN**.
+- Lower the collective at once. That keeps the rotor turning and lets the helicopter come down steadily (autorotation).
+- Keep some forward speed, and set it down on clear ground.
+- With the collective up, the rotor runs down and the helicopter drops. A landing with the rotor below about 70% is a crash.
+- If the engine catches again, the rotor bites and it flies on.
+
+## Radar
+
+A **radar station** is a lattice mast with a turning array and an operator's cabinet.
+- **Building and power:** craft it from 25 steel after Powered Flight, and wire it to a powered cable. Use it to switch it on. While it runs it draws 40 power.
+- **The scope:** use the station again to read the scope or switch it off. The scope lists every aircraft in the air within **60 tiles** of the mast, with its name, distance, bearing and heading and whether it flies high or low. Your own registered aircraft are marked as yours.
+- **Warnings:** each new contact makes the station ping and warns everyone in sight of it. The red lamp blinks for a while.
+- **Power cuts:** if the power fails, the station switches itself off.
+- **Moving it:** a wrench bolts it down or unbolts it while it is off.
 
 ## Designing your own plane
 
