@@ -3592,6 +3592,15 @@ RECIPE: /material/iron/,legcuffs,/obj/item/weapon/legcuffs,2,60,0,1,tools,0,61,0
 RECIPE: /material/tin/,tin whistle,/obj/item/weapon/whistle/tin,2,60,0,1,tools,0,0,0,8,null
 RECIPE: /material/tin/,tripwire alarm,/obj/item/weapon/tripwire_kit,2,60,0,1,tools,0,0,0,8,null
 RECIPE: /material/plastic/,police tape,/obj/item/taperoll/police,2,40,0,1,none,0,0,0,8,null
+RECIPE: /material/glass/,fingerprint powder,/obj/item/weapon/forensics/sample_kit,1,60,0,1,investigation,0,0,0,8,null
+RECIPE: /material/wood/soft/,fingerprint card,/obj/item/weapon/forensics/sample/print,1,20,0,1,investigation,0,0,0,8,null
+RECIPE: /material/cloth/,swab kit,/obj/item/weapon/forensics/swab,1,20,0,1,investigation,0,0,0,8,null
+RECIPE: /material/glass/,microscope slide,/obj/item/weapon/forensics/slide,1,30,0,1,investigation,0,0,0,8,null
+RECIPE: /material/cloth/,evidence bag,/obj/item/weapon/evidencebag,1,30,0,1,investigation,0,0,0,8,null
+RECIPE: /material/wood/soft/,crime scene marker,/obj/item/weapon/csi_marker,1,20,0,1,investigation,0,0,0,8,null
+RECIPE: /material/leather/,evidence case,/obj/item/weapon/storage/briefcase/crimekit/empty,4,90,0,1,investigation,0,0,0,8,null
+RECIPE: /material/brass/,forensic microscope,/obj/machinery/microscope/optical,6,150,1,1,investigation,0,0,0,8,null
+RECIPE: /material/wood/soft/,fingerprint register,/obj/structure/filingcabinet/fingerprints,6,150,1,1,investigation,0,0,0,8,null
 RECIPE: /material/plastic/,bag valve mask,/obj/item/bag_valve_mask,4,90,0,1,medical,0,0,60,8,null
 RECIPE: /material/plastic/,empty pill pack,/obj/item/weapon/pill_pack,1,30,0,1,medical,0,0,60,8,null
 RECIPE: /material/steel/,stethoscope,/obj/item/clothing/accessory/stethoscope,2,70,0,1,medical,0,0,40,8,null

@@ -11,6 +11,8 @@ proc/is_complete_print(var/print)
 
 /obj/item/weapon/storage/briefcase/crimekit/New()
 	..()
+	if (!prefilled)
+		return
 	new /obj/item/weapon/storage/box/swabs(src)
 	new /obj/item/weapon/storage/box/fingerprints(src)
 	new /obj/item/weapon/reagent_containers/spray/luminol(src)
@@ -35,6 +37,13 @@ proc/is_complete_print(var/print)
 		slot_r_hand_str = "case",
 		)
 	storage_slots = 14
+	var/prefilled = TRUE // map kits come stocked; a crafted case starts empty
+
+// A leather case for an investigator's own kit, made empty.
+/obj/item/weapon/storage/briefcase/crimekit/empty
+	name = "evidence case"
+	desc = "A stout leather case with fitted compartments for fingerprint powder, cards, swabs and evidence bags."
+	prefilled = FALSE
 
 // Evidence bag
 /obj/item/weapon/evidencebag
@@ -88,7 +97,7 @@ proc/is_complete_print(var/print)
 			return
 
 	user.visible_message("[user] puts [I] into [src]", "You put [I] inside [src].",\
-	"You hear a rustle as someone puts something into a plastic bag.")
+	"You hear a rustle as someone puts something into a bag.")
 
 	icon_state = "evidence"
 
@@ -112,7 +121,7 @@ proc/is_complete_print(var/print)
 	if(contents.len)
 		var/obj/item/I = contents[1]
 		user.visible_message("[user] takes [I] out of [src]", "You take [I] out of [src].",\
-		"You hear someone rustle around in a plastic bag, and remove something.")
+		"You hear someone rustle around in a bag, and remove something.")
 		overlays.Cut()	//remove the overlays
 
 		user.put_in_hands(I)
@@ -150,7 +159,7 @@ proc/is_complete_print(var/print)
 
 /obj/item/weapon/csi_marker
 	name = "crime scene marker"
-	desc = "Plastic cards used to mark points of interests on the scene. Just like in the movies!"
+	desc = "A small numbered card stood up to mark a point of interest at a scene. Use it in hand to change its number."
 	icon = 'icons/obj/forensics.dmi'
 	icon_state = "card1"
 	w_class = ITEM_SIZE_TINY
@@ -159,8 +168,16 @@ proc/is_complete_print(var/print)
 
 /obj/item/weapon/csi_marker/initialize(mapload)
 	. = ..()
-	desc += " This one is marked with [number]"
 	update_icon()
+
+/obj/item/weapon/csi_marker/examine(mob/user)
+	..(user)
+	to_chat(user, "This one is marked with [number].")
+
+/obj/item/weapon/csi_marker/attack_self(mob/user)
+	number = number >= 7 ? 1 : number + 1
+	update_icon()
+	to_chat(user, SPAN_NOTICE("You turn \the [src] to number [number]."))
 
 /obj/item/weapon/csi_marker/update_icon()
 	icon_state = "card[Clamp(number,1,7)]"
@@ -213,6 +230,10 @@ proc/is_complete_print(var/print)
 /obj/item/weapon/forensics/sample/print/merge_evidence(var/obj/item/weapon/forensics/sample/supplied, var/mob/user)
 	if(!supplied.evidence || !supplied.evidence.len)
 		return 0
+	var/obj/item/weapon/forensics/sample/print/other = supplied
+	if (subject != other.subject)
+		to_chat(user, SPAN_WARNING("Keep prints lifted at a scene apart from prints taken from a person."))
+		return 0
 	for(var/print in supplied.evidence)
 		if(evidence[print])
 			evidence[print] = stringmerge(evidence[print],supplied.evidence[print])
@@ -232,9 +253,10 @@ proc/is_complete_print(var/print)
 
 /obj/item/weapon/forensics/sample/print
 	name = "fingerprint card"
-	desc = "Records a set of fingerprints."
+	desc = "Records a set of fingerprints. Press a person's fingers onto it, or lift prints from a surface onto it with fingerprint powder."
 	icon_state = "fingerprint0"
 	item_state = "paper"
+	var/subject = null // who the prints were taken from; null for prints lifted at a scene
 
 /obj/item/weapon/forensics/sample/print/attack_self(var/mob/user)
 	if (evidence && evidence.len)
@@ -249,6 +271,7 @@ proc/is_complete_print(var/print)
 	to_chat(user, SPAN_NOTICE("You firmly press your fingertips onto the card."))
 	var/fullprint = H.get_full_print()
 	evidence[fullprint] = fullprint
+	subject = H.name
 	name = "[initial(name)] (\the [H])"
 	icon_state = "fingerprint1"
 
@@ -290,6 +313,7 @@ proc/is_complete_print(var/print)
 	HU.visible_message("[HU] takes a copy of \the [H]'s fingerprints.")
 	var/fullprint = H.get_full_print()
 	evidence[fullprint] = fullprint
+	subject = H.name
 	name = "[initial(name)] (\the [H])"
 	icon_state = "fingerprint1"
 	return 1
@@ -302,7 +326,7 @@ proc/is_complete_print(var/print)
 
 /obj/item/weapon/forensics/sample_kit
 	name = "fingerprint powder"
-	desc = "A jar containing aluminum powder and a specialized brush."
+	desc = "A jar of fine dusting powder and a soft brush. Dust a surface to lift the prints left on it onto a fingerprint card."
 	w_class = ITEM_SIZE_SMALL
 	icon_state = "dust"
 	var/evidence_type = "fingerprint"
@@ -642,11 +666,9 @@ proc/is_complete_print(var/print)
 		if(card.evidence && card.evidence.len)
 			report.info += "Surface analysis has determined unique fingerprint strings:<br><br>"
 			for(var/prints in card.evidence)
+				var/lifted = card.evidence[prints]
 				report.info += SPAN_NOTICE("Fingerprint string: ")
-				if(!is_complete_print(prints))
-					report.info += "INCOMPLETE PRINT"
-				else
-					report.info += "[prints]"
+				report.info += is_complete_print(lifted) ? "[lifted]" : "[lifted] (INCOMPLETE PRINT)"
 				report.info += "<br>"
 		else
 			report.info += "No information available."
@@ -683,6 +705,12 @@ proc/is_complete_print(var/print)
 	icon_state = "microscope_adv"
 	if(sample)
 		icon_state += "slide"
+
+// The crafted instrument: a brass optical microscope for reading lifted
+// fingerprint cards and gunshot residue slides.
+/obj/machinery/microscope/optical
+	name = "forensic microscope"
+	desc = "A brass optical microscope on a heavy stand, for reading fingerprint cards and residue slides.<br>Use a microscope slide or a fingerprint card on it to examine it. Alt-click to take the sample out."
 
 //DNA scanner
 
