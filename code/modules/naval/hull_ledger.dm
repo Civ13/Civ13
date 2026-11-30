@@ -426,6 +426,8 @@ var/global/hull_ledger_timer_off = FALSE
 	step_fouling(seconds)
 	// Her lookout calls what lies ahead (hull_watch.dm).
 	step_watch()
+	// And the colours of ships in sight (prizes.dm).
+	step_colours()
 
 /datum/hull_ledger/proc/status_text()
 	. = "She is a [class_name()]."

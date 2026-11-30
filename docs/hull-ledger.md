@@ -478,3 +478,29 @@ Code: `code/modules/naval/plunder.dm` (pirate-age sailing, phase 1).
   anchored, so it never breaks loose as flotsam.
 
 Probe: `plunder_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Prizes and colours
+
+Code: `code/modules/naval/prizes.dm` (pirate-age sailing, phase 2).
+
+- **Colours.** At the tiller her crew choose **Hoist colours**: their own
+  party's colours, a plain ensign, the black flag, or none. Any crew may fly
+  any of them. `craft.colours` is saved in the tiller's `hull_state`. Other
+  ships read them in the hail list (`hail_candidates`), the tiller status
+  shows them, and her lookout calls each ship in sight and her colours once,
+  and again when they change (`step_colours()`, after `step_watch()`).
+  Running dark hides them with her name.
+- **Striking the colours.** Her crew choose **Strike her colours**: she stops
+  and refuses every sailing order, her guns do not fire
+  (`craft_guns_refusal()` in the cannon's `discharge()`), and her crew cannot
+  cut or cast off grappling lines (`struck_grapple_refusal()`). Her crew and
+  every ship in sight hear it. **Hoist her colours again** works once no lines
+  hold her. `struck` is not saved.
+- **Prizes.** A stranger at the tiller of a registered ship chooses **Take
+  her as a prize** (after forcing the tiller as usual). She must have struck
+  (10 seconds), or none of her crew may stand free aboard (awake and not
+  restrained) for the 2 minutes they hold the tiller. Only while one of her
+  owners is in the world (`owners_online()`). The papers are rewritten to the
+  taker's party with the taker as captain; her old crew list is cleared.
+
+Probe: `prize_checks()` in `tests/naval_carrier/bilge_probe.dm`.
