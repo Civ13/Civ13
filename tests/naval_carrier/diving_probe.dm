@@ -169,6 +169,20 @@ var/diving_runtime_error = FALSE
 	L.step_dive(30)
 	diving_probe_check(!L.dived && L.depth_disabled && C.max_speed() == VESSEL_SPEED_STOP, "too much water and she loses her trim and lies foundered")
 
+	// Deep hull plating rates her for the deep: one sheet per 40 tiles.
+	diving_probe_check(findtext(L.add_plating(), "surface"), "plating is fitted on the surface")
+	L.dived = FALSE
+	L.depth_disabled = FALSE
+	diving_probe_check(L.plates_needed() == 1 && isnull(L.add_plating()) && L.dive_rating == SEA_ZONE_DEEP && L.dive_plates == 0, "one sheet rates a 25-tile hull for the deep")
+	diving_probe_check(findtext(L.add_plating(), "already"), "a deep hull takes no more plating")
+	diving_probe_check(L.to_list()["dive_rating"] == SEA_ZONE_DEEP, "her rating is saved")
+	L.tiles = 100
+	L.dive_rating = SEA_ZONE_OPEN
+	diving_probe_check(L.plates_needed() == 3 && isnull(L.add_plating()) && L.dive_rating == SEA_ZONE_OPEN && L.dive_plates == 1 && L.to_list()["dive_plates"] == 1, "a 100-tile hull needs three sheets and counts them")
+	L.dive_plates = 0
+	L.from_list(list("dive_plates" = 2))
+	diving_probe_check(L.dive_plates == 2, "fitted sheets load back")
+
 	build_research_tree()
 	diving_probe_check(get_recipe_node_req("/obj/structure/hull_ballast") == "sealed_habitats" && get_recipe_node_req("/obj/structure/hull_dive_station") == "sealed_habitats", "ballast tanks and the diving station are gated on Sealed Habitats")
 
