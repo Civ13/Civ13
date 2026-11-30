@@ -149,6 +149,9 @@
 		pressure_tank_refill_from_ledger(W, air(), user, src)
 		store_air()
 		return
+	// Deep hull plating raises a seabed module's rating (habitat_water.dm).
+	if (istype(W, /obj/item/sub_hull_plating) && plate_hull(W, user))
+		return
 	return ..()
 
 /obj/structure/landed_lander/attackby(obj/item/W as obj, mob/user as mob)
