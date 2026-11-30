@@ -14,7 +14,7 @@
 	return slot == COMPUTER_SLOT_NET ? 1 : 0
 
 /obj/structure/modular_computer/terminal/update_icon()
-	icon_state = enabled && powersource && draw_cable_power() ? "terminal_on" : "terminal"
+	icon_state = enabled && has_power() ? "terminal_on" : "terminal"
 
 // The working host this terminal runs on, or null. Hosts are never terminals,
 // so working this out never asks another terminal for its host.
@@ -47,7 +47,7 @@
 		return "All [host.cpu_tier() * COMPUTER_SEATS_PER_TIER] seats on [host.hostname()] are taken."
 	if (!anchored || !isturf(loc))
 		return "It must be fastened down."
-	if (!draw_cable_power())
+	if (!has_power())
 		return "It has no power."
 	return ""
 

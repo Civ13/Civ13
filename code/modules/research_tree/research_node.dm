@@ -1503,6 +1503,11 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/integrated_circuit" = "digital_computing",
 		"/obj/item/computer_module/processor/microprocessor" = "digital_computing",
 		"/obj/item/computer_module/storage/hard_drive" = "digital_computing",
+		"/obj/structure/modular_computer/desktop" = "digital_computing",
+		"/obj/structure/modular_computer/laptop" = "digital_computing",
+		"/obj/item/computer_module/battery" = "digital_computing",
+		"/obj/structure/data_router" = "digital_computing",
+		"/obj/item/stack/data_lan_cable/fibre" = "digital_computing",
 		"/obj/item/computer_module/processor/multicore" = "consumer_electronics",
 		"/obj/item/computer_module/storage/solid_state" = "consumer_electronics",
 		// --- electronic_computing (7) ---
