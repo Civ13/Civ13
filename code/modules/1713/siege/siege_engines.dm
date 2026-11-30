@@ -409,8 +409,17 @@
 
 /obj/structure/castle_gate/drawbridge/update_state()
 	..()
-	opacity = !open
 	layer = open ? 2.1 : 3.2
+	var/new_opacity = !open
+	if (opacity == new_opacity)
+		return
+	opacity = new_opacity
+	// Refresh the cache before lights recalculate visibility.
+	if (isturf(loc))
+		var/turf/T = loc
+		T.recalc_atom_opacity()
+		T.reconsider_lights()
+	los_invalidate(src, TRUE)
 
 // Lowered across water, men walk over it dry-shod.
 /obj/structure/castle_gate/drawbridge/proc/spans_water()
