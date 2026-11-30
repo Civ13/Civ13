@@ -45,6 +45,8 @@ Once your society knows Modern Medicine, a **patient monitor** (4 electronics) k
 
 To write down what the handbook finds, hold a blank sheet of paper in your other hand while you consult the handbook on a living patient. The sheet becomes their **medical record**: blood type, current illness, resistances, lost limbs and the prostheses fitted to them, signed with your name. The patient can carry it to a doctor in another land.
 
+To send medicine with someone, pack it in a bag, box or crate and write a **supply manifest**: with a blank sheet of paper in your other hand, use the doctor's handbook on the bag or box, or on an open crate. The sheet lists the dressings and splints inside by count and every bottle, pill or pack with its doses, including bags and boxes packed inside, signed with your name. Whoever receives the shipment can check it against the sheet. A closed crate has to be opened first.
+
 Once a test names the poison, some poisons have their own antidote:
 
 - **Arsenic** and mercury: dimercaprol (Modern Medicine age; glycerol, bromine and sodium sulfide) binds them in the blood.
