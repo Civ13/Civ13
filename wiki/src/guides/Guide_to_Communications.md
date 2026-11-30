@@ -292,3 +292,21 @@ Homing pigeons carry letters without wires or electricity. Build a **pigeon loft
 4. A pigeon only ever flies home. Carry it back to the sender for the next letter, or swap birds trained at each settlement so both sides can write back. If a loft is destroyed or rebuilt, its birds must be trained again.
 
 Pigeons cannot fly between lands or levels, and a roof over the loft, a blocked landing spot or open water stops the flight. The loft does not store letters or tell anyone a letter has come. Pigeons can be hurt like other animals, so keep yours somewhere safe.
+
+## Visual signals
+
+Before radio, messages can be sent by sight. Signals are read only by people who are awake, under the open sky and on the same level. A reader is told which way the signal came from and roughly how far away it was. Holding **binoculars** doubles the distance you can read flags, a heliograph or a signal lamp.
+
+| Signaller | Recipe | Research | Read up to | Notes |
+| --- | --- | --- | --- | --- |
+| Signal flags | 4 cloth | Wagons & Ships | 40 tiles | Hoist one of twelve standard signals, such as heave to, need assistance, keep clear, enemy in sight, man overboard, fire aboard or surrender, or spell out up to 60 letters, about half a second a letter. |
+| Semaphore tower | 20 wood | Optics & Instruments | 120 tiles | Daylight only, tower to tower. See below. |
+| Heliograph | 4 brass | Field Artillery | 200 tiles | Flashes morse with the sun, so only while the sun is up. |
+| Signal lamp | 4 steel | Electricity | 60 tiles | Flashes morse by day or night. |
+
+All four are in the **signalling** crafting category. Use flags, a heliograph or a lamp in hand and type your message. You must stand under the open sky yourself.
+
+### Semaphore towers
+
+A semaphore tower's operator spells a message, and every other tower within 120 tiles shows it to anyone within 7 tiles of that tower. Each tower keeps its last 10 messages, and its crew can pass the latest one on to the next tower down the line. A chain of towers carries a message across a whole land in daylight.
+

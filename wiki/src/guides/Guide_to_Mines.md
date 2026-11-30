@@ -54,4 +54,19 @@ Use the mine head to look inside. You can take one thing at a time, or take ever
 
 A mine cannot be opened again until its entrance store is empty. If a mine will not open, check the head for things still waiting in it.
 
+## Bad air
+
+From the Early Modern age (1713), breaking rock underground can release a pocket of bad air over the open floor around you. Pockets cannot be seen and clear by themselves after about 15 minutes.
+
+- **Firedamp** is more common when digging coal. Any open flame in it, on the floor or in someone's hand, sets the whole pocket off as an explosion.
+- **Blackdamp** has no oxygen. Anyone in it suffocates unless they wear a gas mask.
+
+All three are in the **mining** crafting category.
+
+| Gear | Recipe | Research | Use |
+| --- | --- | --- | --- |
+| Safety lamp | 3 brass | Blast Furnaces & Coke | A light whose flame never sets firedamp off. Within 2 tiles of bad air it warns whoever holds it: a tall blue cap on the flame for firedamp, a guttering flame for blackdamp. |
+| Canary cage | 3 wood | Deep Quarrying | The bird drops from its perch within 4 tiles of either kind of bad air, and recovers once the air clears. |
+| Mine fan | 12 wood | Steam Power | Bolt it down with a wrench. It clears bad air within 7 tiles and stops new pockets forming there. |
+
 Related: [Resource Extraction](Guide_to_Resource_Extraction.md), [Metallurgy](Guide_to_Metallurgy.md), [Travel](Guide_to_Travel.md).
