@@ -38,7 +38,13 @@
 // The submerged boat whose hull covers T, as the thing to hit: a submarine's
 // axis or a dived built hull's craft. null when nothing dived covers T.
 /proc/sea_hull_at(turf/T)
-	if (!T || !sea_layer_cell(T) || !T.iscovered())
+	if (!T || !sea_layer_cell(T))
+		return null
+	// A personal submersible out in the water (naval/personal_submersible.dm).
+	for (var/obj/structure/submersible/P in T)
+		if (P.submerged())
+			return P
+	if (!T.iscovered())
 		return null
 	for (var/obj/structure/vehicleparts/frame/F in T)
 		var/obj/structure/vehicleparts/axis/ship/submarine/S = F.axis
@@ -51,12 +57,19 @@
 
 // TRUE when a submerged boat shows a light: a submarine's floodlights.
 /proc/sea_hull_lit(datum/H)
+	var/obj/structure/submersible/P = H
+	if (istype(P))
+		return P.lamps_lit()
 	var/obj/structure/vehicleparts/axis/ship/submarine/S = H
 	return istype(S) && S.floodlights_lit()
 
 // A blow from a large animal: one leak in a submarine, a slug of water in a
 // built hull. TRUE when it landed.
 /proc/sea_hull_ram(datum/H, turf/at, mob/living/attacker)
+	var/obj/structure/submersible/P = H
+	if (istype(P))
+		P.take_ram()
+		return TRUE
 	var/obj/structure/vehicleparts/axis/ship/submarine/S = H
 	if (istype(S))
 		S.crew_message(SPAN_DANGER("Something huge slams into the hull! The whole boat shudders."))
@@ -242,8 +255,6 @@
 	var/list/best = null
 	var/best_d = INFINITY
 	for (var/turf/T in range(SEA_LIGHT_SENSE, src))
-		if (!T.iscovered())
-			continue
 		var/datum/H = sea_hull_at(T)
 		if (!H || !(sea_hull_lit(H) || noise && get_dist(noise, T) <= 3))
 			continue
@@ -258,7 +269,7 @@
 	var/turf/best = null
 	var/best_d = INFINITY
 	for (var/turf/T in range(SEA_LIGHT_SENSE, src))
-		if (T.iscovered() && sea_hull_at(T) == target_hull)
+		if (sea_hull_at(T) == target_hull)
 			var/d = get_dist(src, T)
 			if (d < best_d)
 				best_d = d

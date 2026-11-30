@@ -194,6 +194,9 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 // One life tick out on the seabed: depth news and the squeeze on a suit
 // that is not built for this deep.
 /mob/living/human/proc/seabed_exposure_step(turf/T)
+	if (sheltering_cabin())
+		seabed_last_zone = 0
+		return
 	var/submerged_hull = submerged_built_hull_deck(T)
 	if (stat == DEAD || (!submerged_hull && (!sea_layer_cell(T) || T.iscovered())) || (submerged_hull && sunken_hull_pressure_sheltered(T)))
 		seabed_last_zone = 0

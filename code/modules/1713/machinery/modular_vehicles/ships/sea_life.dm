@@ -71,8 +71,9 @@ var/global/list/sea_noises = list()
 /proc/sea_diver(mob/living/M)
 	if (!istype(M) || M.stat == DEAD || istype(M, /mob/living/simple_animal/sea))
 		return FALSE
-	var/turf/T = get_turf(M)
-	return sea_layer_cell(T) && !T.iscovered()
+	// Crew sealed inside a submersible are not out in the water.
+	var/turf/T = M.loc
+	return istype(T) && sea_layer_cell(T) && !T.iscovered()
 
 // TRUE when M carries or wears a lit lamp.
 /proc/sea_lamp_lit(mob/living/M)
@@ -298,6 +299,9 @@ var/global/list/sea_noises = list()
 	for (var/obj/structure/vehicleparts/shipwheel/W in range(lamp_range, src))
 		if (W.light_range > 0)
 			return get_turf(W)
+	for (var/obj/structure/submersible/P in range(lamp_range, src))
+		if (P.lamps_lit())
+			return get_turf(P)
 	return sea_noise_heard(get_turf(src))
 
 // Bites L: armour helps, and a diver's sealed suit is torn a little.
