@@ -325,33 +325,25 @@
 	set category = null
 	set src in oview(1)
 
-	if (usr.incapacitated())
-		return FALSE
-
-	if (anchored)
-		to_chat(usr, "It is fastened to the floor therefore you can't rotate it!")
-		return FALSE
-
-	set_dir(turn(dir, 90))
-	updateSilicate()
-	return
+	return rotate_window(usr, 90)
 
 /obj/structure/window/proc/rotate_left()
 	set name = "Rotate Left"
 	set category = null
 	set src in oview(1)
 
-	if (usr.incapacitated())
+	return rotate_window(usr, -90)
+
+/obj/structure/window/proc/rotate_window(mob/user, angle)
+	if (user.incapacitated())
 		return FALSE
 
 	if (anchored)
-		to_chat(usr, "It is fastened to the floor therefore you can't rotate it!")
+		to_chat(user, "It is fastened to the floor therefore you can't rotate it!")
 		return FALSE
 
-
-	set_dir(turn(dir, -90))
+	set_dir(turn(dir, angle))
 	updateSilicate()
-
 	return
 
 /obj/structure/window/New(Loc, start_dir=null, constructed=0)
