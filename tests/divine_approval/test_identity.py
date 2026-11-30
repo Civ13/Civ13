@@ -21,7 +21,7 @@ class Identity(unittest.TestCase):
 
     def test_saved_outside_world_saves(self):
         self.assertIn('"data/divine_identities.json"', IDENTITY)
-        load = body(IDENTITY, '/proc/divine_identities_load()')
+        load = body(IDENTITY, '/proc/divine_identities_load(fresh = FALSE)')
         self.assertIn('try', load)
         self.assertIn('divine_clean_name(', load)
         clean = body(IDENTITY, '/proc/divine_clean_name(')

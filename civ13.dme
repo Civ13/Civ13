@@ -1816,6 +1816,7 @@
 #include "code\modules\organs\internal\lungs.dm"
 #include "code\modules\organs\subtypes\standard.dm"
 #include "code\modules\organs\subtypes\unbreakable.dm"
+#include "code\modules\persistence\account_files.dm"
 #include "code\modules\persistence\admin.dm"
 #include "code\modules\persistence\character_rest.dm"
 #include "code\modules\persistence\character_summary.dm"
