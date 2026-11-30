@@ -33,6 +33,29 @@
 /obj/item/weapon/book/research/examine(mob/user)
 	return
 
+// completed holds the author first, then each reader, as text rather than mob
+// references: a saved book kept readers who were on another level or logged
+// off as nulls, so its author could study their own book after a load.
+/proc/research_book_reader_id(mob/M)
+	if (!M)
+		return ""
+	return "[M.ckey]|[M.real_name]"
+
+/obj/item/weapon/book/research/proc/has_read(mob/M)
+	return (research_book_reader_id(M) in completed) || (M in completed)
+
+/obj/item/weapon/book/research/after_load()
+	..()
+	if (!islist(completed))
+		completed = list()
+		return
+	for (var/i in 1 to completed.len)
+		var/entry = completed[i]
+		if (ismob(entry))
+			completed[i] = research_book_reader_id(entry)
+		else if (!istext(entry))
+			completed[i] = ""
+
 /obj/item/weapon/book/research/New()
 	..()
 	if (map.ordinal_age >= 3)
@@ -118,16 +141,16 @@
 			if (user.religious_clergy == "Monks")
 				map.custom_religions[user.religion][3] += 6
 			author = "[user]"
-			completed += user
+			completed += research_book_reader_id(user)
 			icon_state = "[styleb]1"
 			desc = "A scientific [replacetext(styleb,"research_rock","slate")], with knowledge in [choice]."
 			to_chat(user, "<span class='notice'>You finish the [name].</span>")
 			update_icon()
 	else
-		if (completed[1] == user)
+		if (completed[1] == user || completed[1] == research_book_reader_id(user))
 			to_chat(user, "<span class='warning'>This book was written by you! You will not learn anything from reading it.</span>")
 			return
-		if (user in completed)
+		if (has_read(user))
 			to_chat(user, "<span class='warning'>You have already read this book and it is unlikely that it will bring you new knowledge.</span>")
 			return
 		var/choice = player_input(usr, "This is a book by [author] on [k_class]. Do you want to study it?", null, null, "anything", list("Yes", "No"), FALSE)
@@ -157,7 +180,7 @@
 				user.adaptStat("rifle", (8*k_level)/modif)
 			if (k_class == "philosophy")
 				user.adaptStat("philosophy", (16*k_level)/modif)
-			completed += user
+			completed += research_book_reader_id(user)
 
 //////////////////////////////////////////////////////////////////
 //  Research kit  ////////////////////////////////////////////////

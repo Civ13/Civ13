@@ -329,10 +329,30 @@ var/global/list/car_workshop_prototypes = list()
 	powersource = best
 	best.connections |= src
 
+// The cable a press picked (or kept from an earlier pick) can be a dead stub
+// beside a live line, and powerflow is stale until a traversal runs, so a
+// failed draw tries every other laid cable on or next to the press before it
+// gives up. Players otherwise had to drag the live cable onto the press.
 /obj/structure/car_workshop/draw_cable_power()
-	if (powerneeded > 0)
-		find_cable()
-	return ..()
+	if (powerneeded <= 0)
+		return ..()
+	find_cable()
+	if (..())
+		return TRUE
+	if (!isturf(loc))
+		return FALSE
+	var/obj/structure/cable/tried = powersource
+	for (var/obj/structure/cable/C in range(1, src))
+		if (C == tried || QDELETED(C) || !isturf(C.loc))
+			continue
+		power_point_forget_owner()
+		if (powersource)
+			power_point_unlink_source()
+		powersource = C
+		C.connections |= src
+		if (..())
+			return TRUE
+	return FALSE
 
 /obj/structure/car_workshop/proc/finish_work()
 	if (powersource)
