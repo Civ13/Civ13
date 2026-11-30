@@ -1542,6 +1542,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/stack/cable_coil/subsea" = "sealed_habitats",
 		"/obj/item/hull_gland" = "sealed_habitats",
 		"/obj/structure/cable_landing" = "sealed_habitats",
+		"/obj/structure/subsea_cable_drum" = "sealed_habitats",
 		"/obj/structure/civ_generator/interconnector" = "sealed_habitats",
 		"/obj/structure/hull_ballast" = "sealed_habitats",
 		"/obj/structure/hull_dive_station" = "sealed_habitats",

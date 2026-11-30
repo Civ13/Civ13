@@ -481,6 +481,53 @@ var/obj/structure/habitat_core/B_water_probe
 	build_research_tree()
 	underwater_check(get_recipe_node_req("/obj/structure/civ_generator/interconnector") == "sealed_habitats", "the interconnector station is gated on Sealed Habitats")
 
+// The cable drum lays subsea cable on the seabed as a ship carries it.
+/obj/structure/subsea_cable_drum/underwater_test/pay_out_trouble()
+	return null
+
+/proc/underwater_cable_at(turf/T)
+	return locate(/obj/structure/cable/subsea) in T
+
+/proc/underwater_drum_checks()
+	var/obj/structure/subsea_cable_drum/plain = new(locate(2, 12, 2))
+	plain.stored = 5
+	underwater_check(plain.start_paying() == "It pays out only from a ship's deck.", "a drum pays out only from a ship's deck")
+	qdel(plain)
+	var/obj/structure/subsea_cable_drum/underwater_test/D = new(locate(3, 10, 2))
+	underwater_check(D.start_paying() == "There is no cable on the drum.", "an empty drum does not pay out")
+	D.stored = 6
+	underwater_check(!D.start_paying() && D.paying && D.run_start == locate(3, 10, 1), "a wound drum over open sea starts a run on the seabed below")
+	D.forceMove(locate(5, 10, 2))
+	D.craft_carried(list())
+	var/obj/structure/cable/subsea/A = underwater_cable_at(locate(3, 10, 1))
+	var/obj/structure/cable/subsea/B = underwater_cable_at(locate(4, 10, 1))
+	var/obj/structure/cable/subsea/C = underwater_cable_at(locate(5, 10, 1))
+	underwater_check(A && B && C && D.stored == 3 && (A in B.connections) && (C in B.connections) && D.tail == C, "carried two tiles east, it lays a joined run from where it started")
+	D.forceMove(locate(5, 11, 2))
+	D.pay_out_step()
+	var/obj/structure/cable/subsea/E = underwater_cable_at(locate(5, 11, 1))
+	underwater_check(E && C.tiledir == "corner" && (NORTH in C.cable_ends()) && (WEST in C.cable_ends()) && (E in C.connections) && (B in C.connections), "when she turns the run turns with her")
+	D.forceMove(locate(5, 10, 2))
+	D.pay_out_step()
+	underwater_check(!D.paying && D.stored == 2, "sailing back over her own cable ends the run")
+
+	var/obj/structure/cable/subsea/top = underwater_subsea(/obj/structure/cable/subsea, locate(8, 10, 2), EAST, WEST)
+	D.stored = 5
+	D.forceMove(locate(8, 10, 2))
+	underwater_check(!D.start_paying(), "the drum starts a second run")
+	D.forceMove(locate(9, 11, 2))
+	D.pay_out_step()
+	var/obj/structure/cable/subsea/F = underwater_cable_at(locate(8, 10, 1))
+	underwater_check(F && (top in F.riser_links) && underwater_cable_at(locate(9, 10, 1)) && underwater_cable_at(locate(9, 11, 1)) && D.stored == 2, "a run begun under a surface cable joins it, and a diagonal move is laid square")
+	D.forceMove(locate(9, 16, 2))
+	D.pay_out_step()
+	underwater_check(D.paying && D.run_start == locate(9, 16, 1) && !D.tail && !underwater_cable_at(locate(9, 13, 1)), "a swing too far at once parts the cable and starts a new run")
+	D.stored = 1
+	D.forceMove(locate(9, 15, 2))
+	D.pay_out_step()
+	underwater_check(!D.paying && D.stored == 0 && underwater_cable_at(locate(9, 16, 1)), "the drum stops when it runs out of cable")
+	underwater_check(get_recipe_node_req("/obj/structure/subsea_cable_drum") == "sealed_habitats", "the cable drum is gated on Sealed Habitats")
+
 /world/New()
 	OpenPort("none")
 	try
@@ -503,6 +550,7 @@ var/obj/structure/habitat_core/B_water_probe
 		underwater_works_checks()
 		underwater_cable_checks()
 		underwater_interconnector_checks()
+		underwater_drum_checks()
 	catch(var/exception/e)
 		underwater_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = underwater_failures, "runtime_error" = underwater_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
