@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '0dcd32b2e13c80552ae37093e9b147e9a9847d59'
+WIKI_REVIEWED_REVISION = 'c2d97c4d78dc024057cf441aa21ab698cdffd3ea'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('702eaec880a53d2ec8f92b925136bc9f2363a294b0095d66253c5010840a5bb4', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -127,7 +127,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Communications.md': ('b37507987ada7b566700c5b8911941d45e4e21aa133852a2f717f100c7be2415', 'communications radio transmit'),
     'guides/Guide_to_Construction.md': ('da08b4181f1518e1334b077317c31760b59bb0e441b97f4f23910c75a1b30c4f', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('1bc4c71ab7a1f28b2bc5f44c833905aa8615f0637a9d524357fd7fdbfbf99738', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
-    'guides/Guide_to_Cooking.md': ('a464f1b883fb12084292dc59be5417a5fdf7b2708ddb31dec5d0e874a8e4693c', 'cooking cook food meal ingredients'),
+    'guides/Guide_to_Cooking.md': ('242d1e38f3adfd484fedf259621c3dfdc61b47d978f7a27809509752582b212f', 'cooking cook food meal ingredients'),
     'guides/Guide_to_Exercise.md': ('9bc778ebfcf154ac5b1b9c962a16272cd507e57ad06a052c39759238f6ab9057', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('532c1523b02fca732a4b4d170fb6a4e1dc7e94bb72ccaecc9e47196535fea5e5', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Farming.md': ('05f10f8c9901857d904217529249f46878c5b0f88215d56f38a45157a2c4eb1e', 'farming farm plant crops soil water frost mulch cloche'),
@@ -172,7 +172,7 @@ WIKI_REVIEWED_GUIDES = {
     'gamemodes/Battle_Royale.md': ('18d1e4cf951f943bd7a0f5030c1825bd82a77427349b086842a309e492c4d841', 'battle royale battleroyale'),
     'gamemodes/Gladiators.md': ('36ac7d70edff2c99d78351585450428ad5cd02542b0cc3dfc5c178bca7d1ffb6', 'gladiator gladiators arena imperator custodes medicus'),
     'gamemodes/Prison_Roleplay.md': ('8da37041c99c23ab18012006e8afd8475acdd1485f8cb3eb48d23152f9cfb613', 'prison prisoner guard gulag nkvd'),
-    'guides/Guide_to_Boats.md': ('9e5fbb38bef7101d4f81dc03843d6a96c84898edde7d6b76c5633cb76551cc3c', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping'),
+    'guides/Guide_to_Boats.md': ('ef4fdb5b5db7c559109646810241fab7b5b40cd89c7677b378ea1112a9a85ecd', 'boat boats ship sailing sail raft canoe rowing oars anchor swim swimming drown drowning current currents lifejacket naval torpedo torpedoes degaussing minesweeping'),
     'guides/Guide_to_Aircraft.md': ('aa62f6f26bf4ec680e58cf85217a33a3ceef1e91f8246fbd87b5c85af4e3a528', 'aircraft airplane plane planes flying fly flight runway hangar pilot takeoff landing airship airships zeppelin gas cell'),
     'guides/Guide_to_Aircraft_Carriers.md': ('aa17974aa2ef0bec07a35f9986f64458ebb5c602b5bb2f443bc1f625b9ab3f14', 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers'),
     'guides/Guide_to_Races.md': ('46ef1bf361c519e71acbd679119429e838348827e25dbcac27282f67bee51097', 'race races species human humans'),
@@ -189,7 +189,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('a0729e7a804493ee42572e72b415571fff6d10d2356307f4c0c9c958003bbe71', 'guides overview list of guides index'),
+    'guides_overview.md': ('5601566a2e4ddbc077fd0d79404d4b0f37fc8bb479ce4fcb1f1e89ed5448e348', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
