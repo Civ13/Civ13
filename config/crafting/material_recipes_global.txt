@@ -262,6 +262,7 @@ RECIPE: /material/terracotta/,brick paving,/obj/covers/brick_paving,1,30,1,1,flo
 RECIPE: /material/concrete/,concrete floor,/obj/covers/concretefloor,1,15,1,1,none,103,0,0,8,null
 RECIPE: /material/concrete/,concrete ramp,/obj/covers/concretefloor/ramp,1,20,1,1,none,103,0,0,8,null
 RECIPE: /material/concrete/,septic tank,/obj/structure/sewer_piece/cesspit/septic,6,200,1,1,construction,0,0,0,8,null
+RECIPE: /material/concrete/,concrete flood wall,/obj/structure/flood_wall/concrete,4,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,concrete bridge span,/obj/item/weapon/bridge_span/concrete,6,100,0,1,none,103,0,0,8,null
 
 RECIPE: /material/clay/,clay brick bloomery,/obj/structure/furnace,10,150,1,1,none,26,0,0,8,null
@@ -1578,6 +1579,7 @@ RECIPE: /material/stone/,stone fat lamp,/obj/item/flashlight/lantern/fat_lamp,1,
 RECIPE: /material/stone/,stone drain,/obj/structure/sewer_piece/drain/stone,2,80,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,floor drain,/obj/structure/sewer_piece/drain/floor,1,60,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,stone plinth,/obj/structure/flood_platform/plinth,4,120,1,1,construction,0,0,0,8,null
+RECIPE: /material/stone/,stone culvert,/obj/structure/culvert,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,cistern,/obj/structure/reagent_dispensers/cistern,10,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,aqueduct channel,/obj/structure/aqueduct/channel,2,80,1,1,construction,0,0,0,8,null
 RECIPE: /material/stone/,aqueduct arches,/obj/structure/aqueduct/arch,5,160,1,1,construction,0,0,0,8,null
@@ -1725,6 +1727,7 @@ RECIPE: /material/stone/,stone anvil,/obj/structure/anvil/stone,25,150,1,1,produ
 
 RECIPE: /material/stone/,stone bust,/obj/item/weapon/material/bust,3,10,0,0,none,20,0,0,8,stone
 RECIPE: /material/stone/,stone bust of hippocrates,/obj/item/weapon/material/hippocratic,3,10,0,0,none,20,0,0,8,stone
+RECIPE: /material/stone/,stone figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,stone
 
 RECIPE: /material/stone/,sling projectile (x5),/obj/item/ammo_casing/stone,1,25,0,1,projectiles,0,0,0,8,null
 RECIPE: /material/stone/,stone arrowhead (x4),/obj/item/stack/arrowhead/stone,1,10,0,1,projectiles,0,14,0,8,null
@@ -1737,6 +1740,7 @@ RECIPE: /material/stone/,stone bricks,/obj/item/stack/material/stonebrick,1,25,0
 RECIPE: /material/stonebrick/,stone brick wall,/obj/covers/stone_wall/brick,6,140,1,1,none,35,0,0,8,null
 RECIPE: /material/stonebrick/,stone brick floor,/obj/covers/stonebrickfloor,1,25,1,1,none,35,0,0,8,null
 RECIPE: /material/stonebrick/,brick sewer,/obj/structure/sewer_piece/drain/brick,3,120,1,1,construction,0,0,0,8,null
+RECIPE: /material/stonebrick/,brick flood wall,/obj/structure/flood_wall,4,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stonebrick/,settling tank,/obj/structure/sewer_settling_tank,6,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/stonebrick/,stone brick archway,/obj/covers/stone_wall/brick/archway,6,140,1,1,none,35,0,0,8,null
 
@@ -1836,6 +1840,7 @@ RECIPE: /material/marble/,grindstone,/obj/structure/repair/grindstone,18,180,1,1
 
 RECIPE: /material/marble/,marble bust,/obj/item/weapon/material/bust,3,10,0,0,none,20,0,0,8,marble
 RECIPE: /material/marble/,marble bust of hippocrates,/obj/item/weapon/material/hippocratic,3,10,0,0,none,20,0,0,8,marble
+RECIPE: /material/marble/,marble figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,marble
 
 //*************| MARBLE WALL & DOORWAY CONSTRUCTIONS |***************
 
@@ -2080,6 +2085,7 @@ RECIPE: /material/gold/,gold medal,/obj/item/clothing/accessory/medal/gold,2,150
 //*****************| GOLD DECORATION |***************************
 
 RECIPE: /material/gold/,gold statue,/obj/structure/religious/statue,10,250,1,1,none,10,0,0,8,gold
+RECIPE: /material/gold/,gold figurine,/obj/item/statue_figurine,2,60,0,0,none,0,0,0,8,gold
 RECIPE: /material/gold/,gold sarcophagus,/obj/structure/closet/coffin/sarcophagus/gold,15,350,1,1,none,0,0,0,1,gold
 
 //*****************| GOLD WEAPONS & TOOLS |***************************
@@ -2107,6 +2113,7 @@ RECIPE: /material/silver/,silver medal,/obj/item/clothing/accessory/medal/silver
 //*****************| SILVER DECORATION |***************************
 
 RECIPE: /material/silver/,silver statue,/obj/structure/religious/statue,10,250,1,1,none,10,0,0,8,silver
+RECIPE: /material/silver/,silver figurine,/obj/item/statue_figurine,2,60,0,0,none,0,0,0,8,silver
 RECIPE: /material/silver/,silver cable coil (10m),/obj/item/stack/cable_coil/silver,1,35,0,1,electrical,105,0,0,8,null
 
 //*********************************************************
@@ -2233,6 +2240,7 @@ RECIPE: /material/steel/,ladder,/obj/item/weapon/siegeladder/metal,6,125,0,1,sie
 RECIPE: /material/steel/,blast door,/obj/structure/gate/blast,40,400,1,1,construction,110,125,0,8,null
 RECIPE: /material/steel/,blast door control,/obj/structure/gatecontrol/blastcontrol,15,250,1,1,construction,110,125,0,8,null
 RECIPE: /material/steel/,electric sewage pump,/obj/structure/sewer_pump/electric,8,200,1,1,construction,0,0,0,8,null
+RECIPE: /material/steel/,demountable flood barrier,/obj/structure/flood_wall/barrier,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,sump pump,/obj/structure/cellar_pump/sump,4,120,1,1,construction,0,0,0,8,null
 RECIPE: /material/steel/,large reinforced large steel double doors,/obj/structure/simple_door/key_door/anyone/doubledoor/steel,10,250,1,1,construction,62,0,0,8,null
 RECIPE: /material/steel/,steel fire door,/obj/structure/simple_door/key_door/anyone/fire_door/steel,15,250,1,1,construction,62,0,0,8,null
@@ -2459,6 +2467,7 @@ RECIPE: /material/bronze/,bronze medal,/obj/item/clothing/accessory/medal/bronze
 //*********************| BRONZE DECORATION & MONUMENTS |*************************
 
 RECIPE: /material/bronze/,bronze statue,/obj/structure/religious/statue,10,250,1,1,religious & decoration,10,0,0,8,bronze
+RECIPE: /material/bronze/,bronze figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,bronze
 RECIPE: /material/bronze/,bronze sarcophagus,/obj/structure/closet/coffin/sarcophagus,25,350,1,1,religious & decoration,0,0,0,1,bronze
 RECIPE: /material/bronze/,monumental bronze statue of karl marx,/obj/structure/religious/monument/karl_marx,30,300,1,1,religious & decoration,125,0,0,8,null
 RECIPE: /material/bronze/,bronze bust of karl marx,/obj/item/weapon/material/marx,3,80,0,0,religious & decoration,125,0,0,8,bronze
@@ -2618,7 +2627,6 @@ RECIPE: /material/wood/,roof support,/obj/structure/roof_support,2,30,1,1,constr
 RECIPE: /material/wood/,wooden bollard,/obj/structure/bollard,2,40,1,1,fortifications,0,0,0,8,null
 RECIPE: /material/wood/,wooden corbel,/obj/structure/building_brace/corbel/wood,1,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,mine support,/obj/structure/mine_support,2,30,1,1,construction,0,0,0,8,null
-RECIPE: /material/wood/,trail marker,/obj/structure/region_gate/trail_marker,10,100,1,1,construction,0,0,0,8,null
 RECIPE: /material/wood/,nordic roof support,/obj/structure/roof_support/nordic,2,30,1,1,construction,47,0,0,8,null
 
 RECIPE: /material/wood/soft/,wood roof builder,/obj/item/weapon/roofbuilder,1,20,0,1,construction,0,0,0,8,null
@@ -2841,6 +2849,7 @@ RECIPE: /material/wood/,decorative wood mask,/obj/structure/religious/tribalmask
 RECIPE: /material/wood/,impaled skull,/obj/structure/religious/impaledskull,2,50,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,tiki statue,/obj/structure/religious/tiki_statue,10,150,1,1,religious & decoration,0,0,0,8,null
 RECIPE: /material/wood/,small tiki statue,/obj/structure/religious/tiki_statue/small,8,150,1,1,religious & decoration,0,0,0,8,null
+RECIPE: /material/wood/,wood figurine,/obj/item/statue_figurine,1,60,0,0,religious & decoration,0,0,0,8,wood
 RECIPE: /material/wood/,wood totem pole,/obj/structure/religious/totem_pole,10,250,1,1,religious & decoration,0,0,0,2,null
 RECIPE: /material/wood/soft/,cross,/obj/structure/religious/woodcross2,4,80,1,1,religious & decoration,47,0,0,8,null
 RECIPE: /material/wood/soft/,small cross,/obj/structure/religious/woodcross1,2,50,1,1,religious & decoration,47,0,0,8,null
@@ -3259,6 +3268,7 @@ RECIPE: /material/iron/,hand bilge and cellar pump,/obj/structure/cellar_pump/le
 RECIPE: /material/iron/,anchor,/obj/structure/hull_anchor,8,120,1,1,vehicle parts,41,0,0,8,null
 RECIPE: /material/iron/,boom winch,/obj/structure/strait_winch,20,240,1,1,vehicle parts,41,0,0,8,null
 RECIPE: /material/iron/,steam bilge and mine pump,/obj/structure/cellar_pump/steam,12,250,1,1,construction,0,0,0,8,null
+RECIPE: /material/iron/,corrugated iron culvert,/obj/structure/culvert/iron,4,150,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,cast iron hand pump,/obj/structure/well_fitting/pump,6,180,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,faction door,/obj/structure/simple_door/key_door/faction_door,15,180,1,1,construction,28,0,0,8,null
 
@@ -3383,6 +3393,7 @@ RECIPE: /material/sandstone/,red sandstone block archway,/obj/covers/sandstone_w
 
 RECIPE: /material/sandstone/,egyptian archway,/obj/covers/sandstone_wall/egyptian/archway,6,125,1,1,construction,0,0,0,1,null
 RECIPE: /material/sandstone/,sandstone statue,/obj/structure/religious/statue,15,250,1,1,religious & decoration,10,0,0,8,sandstone
+RECIPE: /material/sandstone/,sandstone figurine,/obj/item/statue_figurine,2,60,0,0,religious & decoration,0,0,0,8,sandstone
 
 RECIPE: /material/sandstone/,sandstone floor,/obj/covers/sandstone,1,25,1,1,floors,0,0,0,8,null
 RECIPE: /material/sandstone/,sandstone brick floor,/obj/covers/sandstone/brick,1,25,1,1,floors,0,0,0,8,null

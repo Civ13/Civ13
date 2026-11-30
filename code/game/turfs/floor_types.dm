@@ -344,6 +344,9 @@
 /turf/floor/beach/water/proc/check_sinking(atom/movable/A)
 	if(iscovered())
 		return
+	// A low-water ford keeps what is dropped in it on the gravel (flood_fords.dm).
+	if (river_ford_at(src))
+		return
 	if (A)
 		// Only things sink: never a tile's lighting overlay (moved onto a new
 		// turf when a ship's deck turns back into sea), which left the water
@@ -402,6 +405,9 @@
 	else if (istype(mover, /obj/item/projectile))
 		return TRUE
 	else if (istype(mover, /mob) && !iscovered())
+		// People can wade a low-water ford (flood_fords.dm); animals keep their own rule.
+		if (!istype(mover, /mob/living/simple_animal) && river_ford_at(src))
+			return TRUE
 		if (istype(mover, /mob/living/simple_animal))
 			var/mob/living/simple_animal/SA = mover
 			if (SA.can_cross_deep_water())

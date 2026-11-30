@@ -199,35 +199,20 @@ must still check current custody before attaching or creating a body. TDM
 and agents outside the Persistence gateway do not expose this mailbox.
 See the [Hub lobby design and migration plan](../../docs/persistence-hub-lobby.md).
 
-## Player-built trails
+## Trails
 
-Admins can still place `/obj/structure/region_gate` with a destination. Players
-can build a **trail marker** from 10 wood (construction), only outdoors on the
-ground within 10 tiles of a map border (`REGION_TRAIL_EDGE_TILES`; launch pads
-are exempt). It starts closed:
-the first player to use it picks the land it should lead to, which notifies
-the admins (Approve, Reject and Jump links). Each player may ask once every
-ten minutes and have three requests waiting at most; only the asker may
-change a waiting request. Unapproved markers never receive arriving
-travellers, and players cannot dismantle gates. Admins also see waiting markers under OOC >
-Regions. Approving confirms or changes the destination, and the marker then
-works like an admin gate. The approval is saved with the marker
-(`code/modules/persistence/region_trails.dm`). There is no ferry yet; a
-player-made ferry can reuse the same approval later.
-
-Admins can also use a waiting marker: their own character can walk it to the
-land it asks for (the trail stays closed to everyone else), or they can
-approve or reject it from the same prompt. An admin ghost clicking any trail or
-gate can follow it, which sends their client to that land's server with
-nothing carried. **Admin > Place Trail** places an open trail where the admin
-stands, ghost or not and without the edge rule, then offers to go to the other
-land to place the trail leading back. Every trip records the land it left
-from (`from`), and an arriving traveller comes out at a trail leading back
-there when one exists, before the usual admin gate or approved trail.
+Lands are reached over the map edges (docs/ocean-regions.md), so players no
+longer build trail markers and admins no longer place or approve trails. Old
+markers and plain `/obj/structure/region_gate` posts left in a save become
+signposts with their wood (`region_posts_retire.dm`). Players cannot dismantle
+gates. An admin ghost clicking any gate can follow it, which sends their client
+to that land's server with nothing carried. Every trip records the land it left
+from (`from`), and an arriving traveller comes out at a gate leading back there
+when one exists, before the usual arrival point.
 
 A **launch pad** (`code/modules/space/lander.dm`) is a trail marker that can
-only lead to a region with a survey map in `config/space/survey/`, approved
-the same way. Crew launch together from a crewed lander beside it; each
+only lead to a region with a survey map in `config/space/survey/`; players
+set it themselves. Crew launch together from a crewed lander beside it; each
 travels as an ordinary character payload with three extra fields (`lander`,
 `landing` as a survey cell and the `surveyed`/`rough` flags), which the
 decoder checks. The destination builds the landed lander for the first

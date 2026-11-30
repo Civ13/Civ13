@@ -39,7 +39,7 @@ class VoyageStorm(unittest.TestCase):
         tick = dm("ship_voyage", "voyage_tick")
         self.assertIn('if (world.time < mine["ends"] || mine["storm_until"])', tick)
         self.assertIn('if (world.time >= mine["storm_until"])\n\t\t\t\tvoyage_storm_resolve(mine)', tick)
-        self.assertLess(tick.index("voyage_storm_resolve(mine)"), tick.index("voyage_lane_landfall"))
+        self.assertLess(tick.index("voyage_storm_resolve(mine)"), tick.index("voyage_landfall(mine)"))
 
     def test_resolution_is_consumed_before_any_effect(self):
         resolve = dm("voyage_provisions", "voyage_storm_resolve")

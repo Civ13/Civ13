@@ -3,14 +3,11 @@
 // ------------------------------------------------------------
 // Once the host turns on edge travel (shard_group edge_travel_oceans), every
 // part of Earth is reached by walking, riding, sailing or flying off a map
-// edge, so the posts that sent people elsewhere go:
-// - building a trail marker is refused (region_trail_build_refusal) and
-//   admins cannot place trails (place_region_trail);
-// - every trail marker and plain trail standing in the world becomes a
-//   signpost in the same spot, keeping its name, with its 10 wood beside it.
-//   Its old destination goes to the admin log, and a player still waiting on
-//   a trail request is told.
-// Launch pads, railway stations and the hidden gates of crossings are other
+// edge, so the posts that sent people elsewhere go. Nobody can build or place
+// a trail any more (region_trails.dm), and every trail marker and plain trail
+// left in a save becomes a signpost in the same spot, keeping its name, with
+// its 10 wood beside it. Its old destination goes to the admin log, and a
+// player still waiting on a trail request is told. Launch pads, railway stations and the hidden gates of crossings are other
 // kinds of gate and stay. The sweep runs once a minute after the world has
 // loaded, so posts restored from a save and any built meanwhile are caught.
 // ============================================================

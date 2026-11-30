@@ -1,15 +1,13 @@
 // ============================================================
-// Flying between continents (docs/aircraft-crossing.md)
+// Flying a plane to another land (docs/aircraft-crossing.md)
 // ------------------------------------------------------------
-// An aircraft in the air near the edge of a continent of the region group can
-// fly on to another continent of the shared layout (naval/sea_lanes.dm) that
-// has a flight level. The pilot uses Fly to another land on the control
-// column; the flight burns fuel for the distance, the plane is packed with the
-// bounded vehicle codec (extraction/vehicle_codec.dm, as hangars store it) and
+// A plane flown off a linked map edge (aircraft_edge.dm) crosses here: the
+// flight burns fuel for the distance, the plane is packed with the bounded
+// vehicle codec (extraction/vehicle_codec.dm, as hangars store it) and
 // travels in the pilot's payload, and the crew follow as ordinary region
 // travellers (region_travel.dm). The other world builds her in its open sky,
-// in from the edge she would have flown in over, still flying the same way,
-// and the pilot takes the controls again.
+// in from the edge she flew in over, still flying the same way, and the pilot
+// takes the controls again.
 //
 // A plane the codec cannot pack (too big, something aboard it cannot carry)
 // keeps flying where she is and the pilot is told why. A plane nobody could
@@ -62,20 +60,6 @@ var/global/list/air_crossing_planes = list()
 	var/list/place = continent_place(id)
 	return place && place.len >= 4 && place[4]
 
-// "Label" = list(region id, tiles) for every continent a plane can fly to now.
-/proc/air_crossing_destinations()
-	. = list()
-	if (!shard_group || !shard_group.enabled || !continent_place(shard_group.region))
-		return
-	for (var/id in continent_layout)
-		if (id == shard_group.region || !continent_flight(id))
-			continue
-		var/list/peer = shard_group.peers[id]
-		if (!islist(peer) || shard_group.peer_closed(id) || !(peer["state"] == "UP" || shard_group.peer_wakeable(id)))
-			continue
-		var/tiles = continent_distance(shard_group.region, id)
-		.["[peer["name"]], to the [continent_bearing(shard_group.region, id)]: [tiles] tile\s of flying"] = list(id, tiles)
-
 // TRUE when any frame of the plane is within AIR_CROSSING_EDGE of the map edge.
 /obj/structure/vehicleparts/axis/aircraft/proc/near_map_edge()
 	for (var/obj/structure/vehicleparts/frame/F in frames())
@@ -120,31 +104,6 @@ var/global/list/air_crossing_planes = list()
 	if (persistence_save_active())
 		return "Wait a moment: the world is being saved."
 	return null
-
-/obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_menu(mob/living/human/pilot)
-	// Where planes fly over the map edges, the heading picks the land (aircraft_edge.dm).
-	if (air_edge_travel_on())
-		to_chat(pilot, SPAN_NOTICE("Fly on over the edge of the land: where you come out depends on your heading. Oceans are crossed in one flight if the fuel holds."))
-		return
-	var/reason = air_crossing_refusal(pilot)
-	if (reason)
-		to_chat(pilot, SPAN_WARNING(reason))
-		return
-	var/list/places = air_crossing_destinations()
-	if (!places.len)
-		to_chat(pilot, SPAN_WARNING("No other land is in reach from here."))
-		return
-	air_crossing_asking = TRUE
-	var/choice = WWinput(pilot, "Fly on to another land with everyone and everything aboard? The flight burns about [AIR_CROSSING_SECONDS_PER_TILE] seconds of cruise fuel for each tile. Everyone aboard makes their home there.", name, "Stay", places + list("Stay"))
-	if (!choice || choice == "Stay" || !islist(places[choice]) || QDELETED(src))
-		air_crossing_asking = FALSE
-		return
-	var/list/route = places[choice]
-	var/result = air_cross(route[1], route[2], pilot)
-	if (!QDELETED(src))
-		air_crossing_asking = FALSE
-	if (result)
-		to_chat(pilot, SPAN_WARNING(result))
 
 // Takes the stopped plane apart into a record. Returns list("record", "transfer"),
 // or text when the codec refuses her. Deletes nothing.
