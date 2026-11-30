@@ -426,6 +426,10 @@ var/global/hull_ledger_timer_off = FALSE
 	step_fouling(seconds)
 	// Her lookout calls what lies ahead (hull_watch.dm).
 	step_watch()
+	// And the colours of ships in sight (prizes.dm).
+	step_colours()
+	// Standing lookout counts on the duty tally (crew_life.dm).
+	tally_lookout()
 
 /datum/hull_ledger/proc/status_text()
 	. = "She is a [class_name()]."
@@ -739,6 +743,8 @@ var/global/hull_ledger_timer_off = FALSE
 		apply_storm_roll(storm_lee)
 	craft.crew_message(SPAN_DANGER("The [craft.name] has lost buoyancy! Patch the leaks, pump her out, or abandon ship."))
 	log_game("Built hull [craft.name] lost buoyancy at [B.px],[B.py],[B.z].")
+	// Part of her loose cargo breaks free (plunder.dm).
+	release_cargo()
 	step_hull_depth()
 	return TRUE
 

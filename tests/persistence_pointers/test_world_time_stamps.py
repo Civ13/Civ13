@@ -26,6 +26,8 @@ REVIEWED = {
     'last_send': 'declared var/tmp on the circuit Network Port (network_port.dm); circuits are never saved',
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
     'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
+    'next_blow': 'declared var/tmp on whales (whaling.dm), which are never saved',
+    'fired_at': 'declared var/tmp on harpoons (whaling.dm), so never saved',
     'next_warning': 'declared var/tmp on safety lamps and canary cages (mine_damp.dm), so never saved',
     'next_steam_whistle': 'declared var/tmp on locomotives (train_stations.dm), so never saved',
     'next_sprint_collision': 'declared var/tmp on humans (sprint.dm), so never saved',
@@ -74,6 +76,8 @@ REVIEWED = {
     'paired_checked_at': 'declared var/tmp on ILS localizers (aircraft_ils.dm), so never saved',
     'cab_read_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
     'cab_poked_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
+    'dives_at': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
+    'next_ram': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].

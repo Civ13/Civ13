@@ -456,3 +456,161 @@ Code: `code/modules/naval/floating_homes.dm` (life-at-sea phase 5).
   wiring that runs onto a hull's deck parts if she sails.
 
 Probe: `floating_home_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Plunder and wrecks
+
+Code: `code/modules/naval/plunder.dm` (pirate-age sailing, phase 1).
+
+- **Floating cargo.** When `sink()` takes a hull's buoyancy on the sea-layer
+  surface level, `release_cargo()` frees part of her loose cargo (unanchored
+  crates, large crates, barrels and items on her deck and in her hold): a
+  quarter of it, at least one piece and at most six. Each piece floats in a
+  `/obj/structure/flotsam/cargo` on open sea within four tiles. It is saved,
+  and anyone beside it hauls it in for what it holds. Left unhauled and
+  unwatched for 30 minutes it sinks: its contents go to the seabed straight
+  below (`subsea_seabed_under`), or are lost where there is none.
+- **The wreck.** Everything else stays aboard and goes down with her
+  (`step_hull_depth()`), to be dived.
+- **Ship's strongbox** (8 iron, furniture): a chest that stands bolted down. A
+  wrench bolts it, and unbolts it only while it is open. It takes a fitted lock,
+  and picking, cutting or forcing that lock takes four times as long
+  (`lock_hardness`, read by `lock_time_factor()` in `fitted_locks.dm`). It is
+  anchored, so it never breaks loose as flotsam.
+
+Probe: `plunder_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Prizes and colours
+
+Code: `code/modules/naval/prizes.dm` (pirate-age sailing, phase 2).
+
+- **Colours.** At the tiller her crew choose **Hoist colours**: their own
+  party's colours, a plain ensign, the black flag, or none. Any crew may fly
+  any of them. `craft.colours` is saved in the tiller's `hull_state`. Other
+  ships read them in the hail list (`hail_candidates`), the tiller status
+  shows them, and her lookout calls each ship in sight and her colours once,
+  and again when they change (`step_colours()`, after `step_watch()`).
+  Running dark hides them with her name.
+- **Striking the colours.** Her crew choose **Strike her colours**: she stops
+  and refuses every sailing order, her guns do not fire
+  (`craft_guns_refusal()` in the cannon's `discharge()`), and her crew cannot
+  cut or cast off grappling lines (`struck_grapple_refusal()`). Her crew and
+  every ship in sight hear it. **Hoist her colours again** works once no lines
+  hold her. `struck` is not saved.
+- **Prizes.** A stranger at the tiller of a registered ship chooses **Take
+  her as a prize** (after forcing the tiller as usual). She must have struck
+  (10 seconds), or none of her crew may stand free aboard (awake and not
+  restrained) for the 2 minutes they hold the tiller. Only while one of her
+  owners is in the world (`owners_online()`). The papers are rewritten to the
+  taker's party with the taker as captain; her old crew list is cleared.
+
+Probe: `prize_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Treasure
+
+Code: `code/modules/naval/treasure.dm` (pirate-age sailing, phase 4).
+
+- A **treasure map** (`/obj/item/sea_treasure_map`) marks a spot on one islet
+  or sea mark of the ocean it came from (`ocean_sites.dm`): its site id and
+  the X's offset from the site's middle are saved on the map. Read, it gives
+  the site's distance and bearing from the landing rock in the middle of the
+  ocean and the X's offset from the site's middle; in other waters it shows
+  nothing.
+- **Where maps come from:** the first salvage crate of a raised wreck site
+  (25%), a corked bottle among hauled-in flotsam (4%), and a dug cache (15%).
+  An ocean gives out at most 4 a day (`map.sea_treasure_issued`, not saved).
+- **Digging:** use the map in hand within 2 tiles of the X on dry ground with
+  a shovel in the other hand; 10 seconds later a buried chest comes up. A map
+  is dug once. Nothing exists in the world until then.
+- **What is in it** (`sea_treasure_loot()`, by the epoch the map was found
+  in): copper and silver before 1013, silver and gold to 1873, gold after;
+  40% rough gems. Never money.
+- Ocean upkeep now fills an abandoned ship with water before she founders, so
+  she stays down instead of floating straight up again.
+
+Probe: the treasure checks in `tests/naval_carrier/ocean_sites_probe.dm`.
+## A name at sea: piracy, letters of marque and bounties
+
+Code: `code/modules/naval/sea_names.dm` (pirate-age sailing, phase 3).
+
+- **Piracy** (`sea_piracy_act()`): throwing grappling lines on a registered
+  ship of another party (`grapple_menu`), or taking one as a prize
+  (`take_prize`), without a letter of marque that covers her. It adds to
+  `piracy` on the character (travels in the region travel condition's `sea`
+  entry with `piracy_last`) and on the ship it was done from (saved in the
+  tiller's `hull_state`). Her papers and other ships' hail lists then say she
+  is known for piracy.
+- **Letters of marque**: the Faction Papers verb, for anyone with the papers
+  power, issues one on a blank sheet to someone beside them, for 1 to 30
+  days. It covers ships of every party but the issuing faction's own, and
+  only for its holder's account. It is a carried item, so it travels.
+- **Bounty board** (4 wood, furniture, Wagons & Ships): post a bounty with
+  money in the active hand, on a pirate or a registered ship by name (the
+  ship's owner party is noted). It pays the claimant exactly what was put up
+  when the pirate stands beside the board in cuffs, or the ship lies within
+  12 tiles of it with her papers made out to the claimant's party (not the
+  party she had when the bounty was posted). The poster may withdraw an
+  unclaimed bounty. Bounties are saved on the board as JSON (`bounty_state`).
+
+Probe: `sea_name_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Crew life: articles, the duty tally, shanties, swinging across
+
+Code: `code/modules/naval/crew_life.dm` (pirate-age sailing, phase 5).
+
+- **Duty tally** (`sea_tally_add()`): every `hull_duty_done()` job counts 1
+  point, each pump stroke 0.2, and each ledger step standing lookout 1
+  (`tally_lookout()`), for the ship the sailor stands on, double while she is
+  grappled, struck or warned of a storm (`tally_hot()`). Kept on the
+  character as `sea_tally` (ship name -> points, at most 10 ships); it
+  travels in the region travel condition's `sea` entry. "The duty tally" at
+  the tiller lists it for everyone aboard.
+- **Articles** (on the register, saved in `register_state()`): shares for a
+  captain (2), an officer (helmsman, engineer, gunner: 1.5) and a hand (1),
+  and the tally's weight (50%). Set under **Set the articles** in her papers.
+  **The captain's say** holds back or adds up to one share to a listed
+  sailor. Both are written in the papers' log (last 6 lines), which her crew
+  read in the papers.
+- **Sharing out**: her captain or an owner chooses **Share out the haul** at
+  the tiller. All money on the tiles of open crates and chests within a tile
+  of the tiller is split among her crew aboard: each draws
+  `(1 - w) * rank share + w * tally share`; what does not divide goes to
+  whoever shares it out. Their tallies for her are spent and the split is
+  logged.
+- **Shanties**: an instrument note played aboard (`instrument_play_note()`)
+  makes her hull_wait jobs (capstan, sail handling, trimming, mending) and
+  pump strokes take 80% as long for 10 seconds.
+- **Swinging across**: while lines hold her, the mast menu offers **Swing
+  across on a line** to the nearest boardable deck tile of the other ship
+  within 4 tiles of the mast (1 second).
+
+Probe: `crew_life_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Sea events: the admin kit
+
+Pirate-age sailing phase 6, `code/modules/naval/sea_events.dm`. The **Sea
+Events** verb (Fun, `R_FUN`) starts each one; nothing is saved, so a restart
+ends any event.
+
+- **Treasure race**: one treasure map to the same X (`sea_treasure_issue()`
+  with a fixed site, outside the daily count) goes to a sailor aboard every
+  crewed ship afloat: her captain, else one of her crew, else anyone aboard
+  with a player. The first dig spends every other map of the race
+  (`sea_treasure_race_won()`, tracked in the map metadata's tmp
+  `sea_treasure_race_maps`).
+- **Stock a strongroom**: fills the closet or crate where the admin stands,
+  or a new ship's strongbox, with 1 to 5 lots of `sea_treasure_loot()` for
+  the current epoch.
+- **Rogue whale**: a great bull whale (the whale art and on-demand rules of
+  `whaling.dm`) rises 8 to 14 tiles from the chosen ship and rams her every
+  12 seconds (`hazard_damage(40)` on one plank) until she is gone, it is
+  killed, or 20 minutes pass and it sounds. It never flees.
+- **Ghost ship**: a hull is set on another ship (`ghost_set()`). Every 5
+  seconds she weighs anchor, steers toward her quarry at her best speed,
+  then lies broadside at slow ahead within 8 tiles, and every loaded gun
+  aboard (not tank guns) whose facing covers a tile of her quarry within
+  24 tiles and its own range fires once. Guns do not reload themselves. She
+  stops when called off, when either ship is gone, or after 5 minutes
+  without her quarry on her level.
+- **Word to every ship**: a message to everyone aboard every ship afloat.
+
+Probe: `sea_event_checks()` in `tests/naval_carrier/bilge_probe.dm`.

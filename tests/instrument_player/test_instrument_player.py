@@ -86,3 +86,46 @@ class MidiSongTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MidiKeyboardTest(unittest.TestCase):
+    """The launcher's MIDI keyboard path (instrument_midi.dm, MidiKeyboard.cs)."""
+    dm = (ROOT / 'code/game/objects/items/devices/instrument_midi.dm').read_text(encoding='utf-8')
+    cs = (ROOT / 'tools/opendream-client/native/MidiKeyboard.cs').read_text(encoding='utf-8')
+
+    def test_join_key_and_cleanup_hooks(self):
+        client = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
+        self.assertIn('var/midi_topic_key = midi_key_from_topic(TopicData)', client)
+        self.assertLess(client.index('midi_key_from_topic(TopicData)'), client.index('TopicData = null'))
+        self.assertIn('midi_keyboards().attach(src, midi_topic_key)', client)
+        self.assertIn('midi_keyboards().detach(src)', client)
+
+    def test_world_topic_route_comes_before_the_cooldown(self):
+        world = (ROOT / 'code/world.dm').read_text(encoding='utf-8')
+        route = world.index('return midi_keyboards().handle_topic(params2list(T))')
+        self.assertLess(world.index('if (bannedsourceaddrs[addr])'), route)
+        self.assertLess(route, world.index('var/list/filtering_whitelist = config.topic_filtering_whitelist'))
+
+    def test_notes_go_through_the_live_entry_point(self):
+        handler = body(self.dm, '/datum/midi_keyboards/proc/handle_topic(list/input)')
+        self.assertIn('instrument_live_note(I, M, number)', handler)
+        self.assertNotIn('playnote', handler)
+
+    def test_launcher_and_world_agree_on_the_wire(self):
+        self.assertIn('sha1("civ13-midi:[key]")', self.dm)
+        self.assertIn('"civ13-midi:" + key', self.cs)
+        self.assertIn('"?civ13_midi=" + pollId + "&n="', self.cs)
+        self.assertIn('input["civ13_midi"]', self.dm)
+        self.assertIn('input["n"]', self.dm)
+        self.assertIn('public const int MaxNotes = 10;', self.cs)
+        self.assertIn('#define MIDI_NOTES_MAX 10', self.dm)
+
+    def test_key_never_logged_or_sent_after_join(self):
+        self.assertIn('/client/var/tmp/midi_key = null', self.dm)
+        self.assertNotIn('log_', self.dm)
+        self.assertIn('helper.StandardInput.WriteLine(key)', self.cs)
+
+    def test_globals_are_lazy_and_defines_undefined(self):
+        self.assertIn('var/global/datum/midi_keyboards/midi_keyboards = null', self.dm)
+        for name in re.findall(r'(?m)^#define (\w+)', self.dm):
+            self.assertIn(f'#undef {name}', self.dm)

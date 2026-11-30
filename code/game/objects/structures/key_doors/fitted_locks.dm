@@ -433,6 +433,12 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 // ---- items on a lockable ----------------------------------------------------------
 
 // Every host's attackby runs this first; TRUE means the item was handled.
+// How many times longer picking, cutting or forcing the lock on host takes:
+// a ship's strongbox is built to hold (naval/plunder.dm).
+/proc/lock_time_factor(atom/host)
+	var/obj/structure/closet/C = host
+	return istype(C) ? max(1, C.lock_hardness) : 1
+
 /proc/lock_attackby(atom/host, obj/item/W, mob/living/human/user)
 	if (!istype(user) || !W)
 		return FALSE
@@ -567,7 +573,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		to_chat(user, SPAN_WARNING("You don't have the skill to pick \a [L.name()]."))
 		return FALSE
 	user.visible_message(SPAN_DANGER("[user] starts picking the lock of \the [host]!"), SPAN_DANGER("You start picking the [L.name()]."))
-	if (!do_after(user, 35 * dex, host) || QDELETED(host) || host_lock(host) != L)
+	if (!do_after(user, 35 * dex * lock_time_factor(host), host) || QDELETED(host) || host_lock(host) != L)
 		return FALSE
 	if (prob(dex * chance_scale))
 		L.locked = FALSE
@@ -601,7 +607,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	if (L.refuse("cut", user))
 		return FALSE
 	user.visible_message(SPAN_DANGER("[user] starts cutting \the [L.name()] off \the [host]!"), SPAN_DANGER("You start cutting the [L.name()] off."))
-	if (!do_after(user, LOCK_FORCE_TIME, host) || QDELETED(host) || host_lock(host) != L)
+	if (!do_after(user, LOCK_FORCE_TIME * lock_time_factor(host), host) || QDELETED(host) || host_lock(host) != L)
 		return FALSE
 	host_set_lock(host, null)
 	user.visible_message(SPAN_DANGER("[user] cuts \the [L.name()] off \the [host]."))
@@ -613,7 +619,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return FALSE
 	user.visible_message(SPAN_DANGER("[user] starts prising \the [host] open!"), SPAN_DANGER("You start forcing the lid."))
 	playsound(get_turf(host), 'sound/effects/wooddoorhit.ogg', 60)
-	if (!do_after(user, LOCK_FORCE_TIME, host) || QDELETED(host) || host_lock(host) != L)
+	if (!do_after(user, LOCK_FORCE_TIME * lock_time_factor(host), host) || QDELETED(host) || host_lock(host) != L)
 		return FALSE
 	host_set_lock(host, null)
 	if (istype(host, /obj/structure/closet))

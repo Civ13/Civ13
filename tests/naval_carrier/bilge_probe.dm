@@ -1052,6 +1052,7 @@ var/naval_runtime_error = FALSE
 		var/turf/at = swimmer.loc
 		naval_check(sea_flotsam_haul(F, swimmer) && QDELETED(F), "a swimmer beside it hauls it in")
 		naval_check(locate(/obj/item/stack/material/wood) in at, "and it gives up planks")
+		qdel(swimmer)
 	// Dolphins and sharks on demand.
 	var/datum/on_demand_population/sea_surface/P = new
 	var/turf/visit = locate(43, 6, 2)
@@ -1077,8 +1078,6 @@ var/naval_runtime_error = FALSE
 	naval_check(!sea_swimmer(hand), "nobody on her deck counts as a swimmer")
 	qdel(shark)
 	qdel(bather)
-	if (swimmer)
-		qdel(swimmer)
 	qdel(hand)
 	C.set_speed(VESSEL_SPEED_STOP)
 	C.set_anchor(TRUE)
@@ -1128,6 +1127,293 @@ var/naval_runtime_error = FALSE
 	qdel(ashore)
 	qdel(H)
 	C.set_anchor(FALSE)
+
+// Floating cargo and ship's strongboxes (naval/plunder.dm).
+/proc/plunder_checks()
+	var/obj/structure/hull_tiller/tiller = bilge_hull(46, 32, 48, 41, "Merchantman")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/obj/structure/closet/crate/sea_strongbox/box = new(locate(47, 33, 2))
+	new /obj/item/stack/material/wood(box, 5)
+	for (var/i = 1 to 8)
+		new /obj/structure/closet/crate(locate(46 + (i % 3), 34 + round(i / 3), 2))
+	naval_check(!sea_cargo_loose(box) && sea_cargo_loose(locate(/obj/structure/closet/crate) in locate(47, 35, 2)), "a bolted strongbox is no loose cargo, a crate is")
+	var/surface_was = map.sea_layer_surface_z
+	map.sea_layer_surface_z = 0
+	naval_check(!length(L.release_cargo()), "where she cannot go down nothing breaks free")
+	map.sea_layer_surface_z = 2
+	var/list/freed = L.release_cargo()
+	map.sea_layer_surface_z = surface_was
+	naval_check(freed.len == 2, "a quarter of her eight crates breaks free ([freed.len])")
+	var/obj/structure/flotsam/cargo/F = freed.len ? freed[1] : null
+	naval_check(F && is_open_sea(F.loc) && !C.body.contains(F.loc) && (locate(/obj/structure/closet/crate) in F), "each floats on the open sea beside her with its crate")
+	naval_check(F && F.should_save && !F.sinkable, "floating cargo floats and is saved")
+	naval_check(box.loc == locate(47, 33, 2), "the strongbox stays aboard")
+	if (F)
+		var/mob/living/human/naval_probe/H = new(get_step(F, NORTH))
+		H.stat = CONSCIOUS
+		var/turf/at = H.loc
+		naval_check(sea_flotsam_haul(F, H) && (locate(/obj/structure/closet/crate) in at), "hauled in, it gives up its crate")
+		qdel(H)
+	if (freed.len > 1)
+		var/obj/structure/flotsam/cargo/G = freed[2]
+		var/obj/structure/closet/crate/lost = locate() in G
+		sea_cargo_sink(G)
+		naval_check(QDELETED(G) && QDELETED(lost), "left to sink with no seabed below, it is lost")
+	// The strongbox.
+	naval_check(lock_time_factor(box) == 4 && lock_time_factor(new /obj/structure/closet/crate(locate(10, 30, 2))) == 1, "locks on a strongbox take four times as long to beat")
+	naval_check(box.anchored && box.not_movable, "it stands bolted down")
+	var/mob/living/human/naval_probe/hand = new(locate(47, 34, 2))
+	hand.stat = CONSCIOUS
+	naval_check(!sea_strongbox_bolt(box, hand) && box.anchored, "shut, it cannot be unbolted")
+	qdel(hand)
+	qdel(box)
+
+// A register whose owners count as in the world (probe mobs have no client).
+/datum/craft_register/probe_online/owners_online()
+	return TRUE
+
+// Colours, striking and prizes (naval/prizes.dm).
+/proc/prize_checks()
+	var/obj/structure/hull_tiller/t1 = bilge_hull(56, 32, 58, 41, "Corsair")
+	var/obj/structure/hull_tiller/t2 = bilge_hull(61, 32, 63, 41, "Indiaman")
+	var/datum/craft/A = t1.craft
+	var/datum/craft/B = t2.craft
+	var/mob/living/human/naval_probe/rover = new(locate(57, 34, 2))
+	rover.stat = CONSCIOUS
+	rover.real_name = "Rover"
+	rover.civilization = "Rovers"
+	var/mob/living/human/naval_probe/master = new(locate(62, 34, 2))
+	master.stat = CONSCIOUS
+	master.real_name = "Master"
+	master.civilization = "Company"
+	B.register = new /datum/craft_register/probe_online
+	B.register.claim(master)
+	// Colours.
+	naval_check(A.colours_text() == "flying no colours", "a new ship flies no colours")
+	var/list/flags = A.colours_choices(rover)
+	naval_check(flags["The black flag"] == "the black flag" && flags["A plain ensign"] && ("Haul down her flag" in flags), "she may fly the black flag, a plain ensign or her owners' colours")
+	A.set_colours("the black flag")
+	naval_check(findtext(B.hail_candidates()[1], "flying the black flag"), "another ship reads her colours ([B.hail_candidates()[1]])")
+	A.set_dark(TRUE)
+	naval_check(!findtext(B.hail_candidates()[1], "black flag"), "running dark hides them")
+	A.set_dark(FALSE)
+	t1.before_save()
+	naval_check(findtext(t1.hull_state, "the black flag"), "her colours are saved with her")
+	// The lookout calls them.
+	var/mob/living/human/naval_probe/watch = new(locate(62, 41, 2))
+	watch.stat = CONSCIOUS
+	naval_check(B.ledger.step_colours() >= 1 && B.ledger.step_colours() == 0, "her lookout calls a ship's colours once")
+	// Prizes: her crew hold her.
+	naval_check(findtext(B.prize_refusal(rover), "crew still hold her"), "with her crew free aboard she cannot be taken ([B.prize_refusal(rover)])")
+	naval_check(!("Strike her colours" in B.prize_helm_options(rover)) && ("Take her as a prize" in B.prize_helm_options(rover)), "a stranger cannot strike her colours, only take her")
+	// Striking.
+	naval_check(A.order_grapple(B), "the rover grapples her")
+	B.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(B.strike_colours(TRUE, master) && B.struck && B.speed == VESSEL_SPEED_STOP, "she strikes her colours and lies stopped")
+	naval_check(B.colours_text() == "her colours struck", "her masthead shows it")
+	naval_check(B.struck_grapple_refusal() && !B.strike_colours(FALSE), "she cannot cut the lines or fight on while they hold her")
+	var/obj/structure/cannon/gun = new(locate(62, 36, 2))
+	naval_check(craft_guns_refusal(gun) && isnull(craft_guns_refusal(new /obj/structure/cannon(locate(57, 36, 2)))), "her guns are silent, the rover's are not")
+	naval_check(B.prize_helm_action(master, t2, "Full ahead"), "struck, she answers no sailing order")
+	naval_check(isnull(B.prize_refusal(rover)), "struck, she can be taken as a prize")
+	var/datum/craft_register/probe_online/R = B.register
+	naval_check(B.take_prize(rover) && R.party == party_train_party_of(rover) && R.role_of(rover) == CRAFT_ROLE_CAPTAIN && !B.struck, "her papers pass to the rovers with the taker as captain")
+	naval_check(!R.is_crew(master), "her old crew are struck off")
+	// Held with none of her crew free aboard.
+	R.party = party_train_party_of(master)
+	R.crew = list()
+	naval_check(findtext(B.prize_refusal(rover), "crew still hold her"), "taken back, her crew hold her again")
+	master.handcuffed = new /obj/item/weapon/handcuffs(master)
+	naval_check(isnull(B.prize_refusal(rover)), "with her crew in irons she can be taken")
+	var/datum/craft_register/offline = new
+	offline.party = R.party
+	B.register = offline
+	naval_check(findtext(B.prize_refusal(rover), "none of her owners"), "never while none of her owners are in the world")
+	B.register = R
+	A.grapple.release(A)
+	sea_name_checks(A, B, rover, master)
+	crew_life_checks(A, B, t2, rover, master)
+	sea_event_checks(A, B, rover)
+	qdel(gun)
+	qdel(watch)
+	qdel(rover)
+	qdel(master)
+
+// Piracy, letters of marque and bounties (naval/sea_names.dm).
+/proc/sea_name_checks(datum/craft/A, datum/craft/B, mob/living/human/naval_probe/rover, mob/living/human/naval_probe/master)
+	master.handcuffed = null
+	rover.persistence_owner_ckey = "rover"
+	rover.piracy = 0
+	A.piracy = 0
+	naval_check(!sea_piracy_act(master, B, B), "nothing done to your own ship is piracy")
+	naval_check(sea_piracy_act(rover, B, A, "grappled") && rover.piracy == 1 && rover.piracy_last == "Indiaman" && A.piracy == 1, "grappling her without a licence is piracy, on the rover and his ship")
+	naval_check(findtext(B.hail_candidates()[1], "known for piracy"), "other ships hear she is known for piracy ([B.hail_candidates()[1]])")
+	var/obj/item/sea_letter_of_marque/own = sea_marque_make("Company", "Chairman", rover, 7)
+	own.forceMove(rover)
+	naval_check(!sea_marque_of(rover, B.register.party), "a letter of her own owners does not cover her")
+	var/obj/item/sea_letter_of_marque/L = sea_marque_make("Rovers", "Queen", rover, 7)
+	L.forceMove(rover)
+	naval_check(sea_marque_of(rover, B.register.party) == L && !sea_piracy_act(rover, B, A, "grappled") && rover.piracy == 1, "with a letter of marque it is privateering")
+	L.good_until = world.realtime - 1
+	naval_check(!sea_marque_of(rover, B.register.party), "a letter that has run out covers nothing")
+	qdel(L)
+	qdel(own)
+	var/list/cond = rover.region_travel_condition()
+	var/mob/living/human/naval_probe/arrived = new(locate(10, 30, 2))
+	arrived.region_travel_restore_condition(cond)
+	naval_check(arrived.piracy == 1 && arrived.piracy_last == "Indiaman", "his name for piracy travels with him ([arrived.piracy])")
+	qdel(arrived)
+	// The bounty board.
+	var/obj/structure/sea_bounty_board/board = new(locate(57, 40, 2))
+	var/obj/item/stack/money/dollar/purse = new(locate(57, 39, 2), 50)
+	naval_check(isnull(board.post_bounty(master, purse, "pirate", "Rover")) && QDELETED(purse) && board.bounties().len == 1, "a bounty on the pirate is posted from the poster's own purse")
+	var/obj/item/stack/money/dollar/small = new(locate(57, 39, 2), 5)
+	naval_check(findtext(board.post_bounty(master, small, "ship", "No Such Ship"), "No registered ship") && !QDELETED(small), "a ship bounty must name a ship that sails, and keeps the money")
+	qdel(small)
+	master.forceMove(locate(57, 39, 2))
+	rover.forceMove(locate(56, 40, 2))
+	naval_check(!board.claim_bounties(master), "the pirate free beside the board is no proof")
+	rover.handcuffed = new /obj/item/weapon/handcuffs(rover)
+	var/obj/item/stack/money/dollar/paid = null
+	naval_check(board.claim_bounties(master) == 1 && !board.bounties().len, "in cuffs beside the board he is: the bounty is paid")
+	paid = locate() in get_turf(master)
+	naval_check(paid && paid.amount == 50, "the board pays what was put up ([paid ? paid.amount : 0])")
+	rover.handcuffed = null
+	naval_check(isnull(board.post_bounty(master, paid, "ship", "Indiaman")), "a bounty on a ship is posted")
+	var/owner_was = B.register.party
+	naval_check(!board.claim_bounties(rover), "her own owners still hold her: no claim")
+	B.register.party = party_train_party_of(rover)
+	naval_check(board.claim_bounties(rover) == 1, "brought near the board under the taker's papers, she is proof")
+	B.register.party = owner_was
+	var/obj/item/stack/money/dollar/back = new(locate(57, 39, 2), 7)
+	board.post_bounty(master, back, "pirate", "Someone")
+	naval_check(board.withdraw_bounty(master) && !board.bounties().len, "a poster may take down an unclaimed bounty")
+	qdel(board)
+
+// Articles, the duty tally, shanties and swinging across (naval/crew_life.dm).
+/proc/crew_life_checks(datum/craft/A, datum/craft/B, obj/structure/hull_tiller/t2, mob/living/human/naval_probe/rover, mob/living/human/naval_probe/master)
+	var/datum/craft_register/R = B.register
+	R.party = party_train_party_of(master)
+	R.set_role("Master", CRAFT_ROLE_CAPTAIN)
+	master.handcuffed = null
+	master.forceMove(locate(62, 34, 2))
+	var/mob/living/human/naval_probe/hand = new(locate(62, 38, 2))
+	hand.stat = CONSCIOUS
+	hand.real_name = "Hand"
+	hand.civilization = "Company"
+	R.set_role("Hand", CRAFT_ROLE_HAND)
+	hand.sea_tally = null
+	master.sea_tally = null
+	naval_check(sea_tally_add(hand, 1) == 1 && hand.tally_for("Indiaman") == 1, "a job aboard counts on the duty tally")
+	B.struck = TRUE
+	naval_check(sea_tally_add(hand, 1) == 2 && hand.tally_for("Indiaman") == 3, "and counts double when it matters most")
+	B.struck = FALSE
+	hull_duty_done(hand)
+	naval_check(hand.tally_for("Indiaman") == 4, "every job of the ship's work counts")
+	naval_check(findtext(B.tally_text(), "Hand 4"), "the tiller shows the tally ([B.tally_text()])")
+	var/list/cond = hand.region_travel_condition()
+	var/mob/living/human/naval_probe/arrived = new(locate(10, 30, 2))
+	arrived.region_travel_restore_condition(cond)
+	naval_check(arrived.tally_for("Indiaman") == 4, "the tally travels with the sailor")
+	qdel(arrived)
+	naval_check(R.rank_shares(master) == 2 && R.rank_shares(hand) == 1 && R.article("tally") == 50, "by the articles a captain draws two shares, a hand one, and half goes by the tally")
+	// Sharing out a haul.
+	var/obj/structure/closet/crate/chest = new(locate(62, 32, 2))
+	chest.opened = TRUE
+	new /obj/item/stack/money/dollar(locate(62, 32, 2), 100)
+	var/result = B.share_out(master, t2)
+	var/got_hand = 0
+	for (var/obj/item/stack/money/dollar/D in get_turf(hand))
+		got_hand += D.amount
+	for (var/obj/item/stack/money/dollar/D in hand.contents)
+		got_hand += D.amount
+	var/got_master = 0
+	for (var/obj/item/stack/money/dollar/D in get_turf(master))
+		got_master += D.amount
+	for (var/obj/item/stack/money/dollar/D in master.contents)
+		got_master += D.amount
+	naval_check(islist(result) && got_hand == 66 && got_master == 34, "the haul is split by rank and tally: the hard-working hand draws 66, the captain 34 ([got_hand], [got_master])")
+	naval_check(!(locate(/obj/item/stack/money) in locate(62, 32, 2)) && hand.tally_for("Indiaman") == 0, "the chest is emptied and her tallies are spent")
+	naval_check(LAZYLEN(R.share_log) && findtext(R.share_log[R.share_log.len], "shared out a haul"), "the share-out is written in her papers")
+	naval_check(istext(B.share_out(master, t2)), "with no coin beside the tiller there is nothing to share")
+	LAZYSET(R.say, "Hand", 1)
+	naval_check(R.rank_shares(hand) == 2, "the captain's say adds a share")
+	var/datum/craft_register/back = craft_register_restore(R.register_state())
+	naval_check(back && back.say["Hand"] == 1 && LAZYLEN(back.share_log) == LAZYLEN(R.share_log), "the say and the log are kept with her papers")
+	// Shanties.
+	naval_check(sea_shanty_factor(hand) == 1, "without music the work goes as usual")
+	sea_shanty_note(get_turf(hand))
+	naval_check(sea_shanty_factor(hand) < 1 && sea_shanty_factor(rover) == 1, "a tune played aboard speeds her crew, not the other ship's")
+	// Swinging across.
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(58, 36, 2))
+	rover.forceMove(locate(57, 36, 2))
+	naval_check(!mast.swing_target(rover), "with no lines out there is nowhere to swing")
+	A.grapple_ready_at = 0
+	naval_check(A.order_grapple(B), "grappled again")
+	var/turf/land = mast.swing_target(rover)
+	naval_check(land && B.body.contains(land) && get_dist(land, mast) <= 4, "a line from her mast reaches the other deck ([land ? "[land.x],[land.y]" : "none"])")
+	if (A.grapple)
+		A.grapple.release(A)
+	qdel(mast)
+	qdel(chest)
+	qdel(hand)
+
+// The admin's sea events (naval/sea_events.dm).
+/proc/sea_event_checks(datum/craft/A, datum/craft/B, mob/living/human/naval_probe/rover)
+	var/list/ships = sea_event_ships()
+	var/found = FALSE
+	for (var/label in ships)
+		if (ships[label] == B)
+			found = TRUE
+	naval_check(found, "the admin can pick her from the ships afloat")
+	// A treasure race is won once.
+	var/obj/item/sea_treasure_map/M1 = new(locate(10, 30, 2))
+	var/obj/item/sea_treasure_map/M2 = new(locate(10, 30, 2))
+	M1.race = "probe race"
+	M2.race = "probe race"
+	LAZYADD(map.sea_treasure_race_maps, M1)
+	LAZYADD(map.sea_treasure_race_maps, M2)
+	sea_treasure_race_won(M1, rover)
+	naval_check(M2.dug && !LAZYLEN(map.sea_treasure_race_maps), "the first dig spends every other map of the race")
+	qdel(M1)
+	qdel(M2)
+	// A strongroom.
+	var/obj/structure/closet/box = sea_stock_strongroom(locate(12, 30, 2), 2)
+	naval_check(istype(box, /obj/structure/closet/crate/sea_strongbox) && box.contents.len >= 2, "a strongroom is stocked in a new strongbox ([box.contents.len])")
+	qdel(box)
+	// A rogue whale rams her.
+	var/before = 0
+	for (var/turf/T in B.body.cells())
+		for (var/obj/covers/C in T)
+			before += C.health
+	var/mob/living/simple_animal/sea_mammal/whale/rogue/W = new(locate(64, 36, 2), B)
+	W.stat = CONSCIOUS
+	W.rogue_ram(locate(63, 36, 2))
+	var/after = 0
+	for (var/turf/T in B.body.cells())
+		for (var/obj/covers/C in T)
+			after += C.health
+	naval_check(after < before && W.next_ram > world.time, "the whale's ram batters her planking ([before] to [after])")
+	W.quarry = null
+	W.handle_ai()
+	naval_check(QDELETED(W), "with its quarry gone it sounds and is gone")
+	// A ghost ship.
+	naval_check(A.ghost_set(A), "a ghost ship cannot hunt herself")
+	var/obj/structure/cannon/G = new(locate(58, 36, 2))
+	G.face_dir(EAST)
+	G.minrange = 1
+	G.loaded += new /obj/item/cannon_ball/mortar_shell/smoke(G)
+	var/obj/structure/cannon/W2 = new(locate(56, 36, 2))
+	W2.face_dir(WEST)
+	W2.minrange = 1
+	W2.loaded += new /obj/item/cannon_ball/mortar_shell/smoke(W2)
+	naval_check(isnull(A.ghost_set(B)) && A.ghost_quarry == B && A.ghost_timer, "she is set on her quarry")
+	naval_check(!A.anchored && !G.loaded.len && W2.loaded.len == 1, "she weighs anchor and fires the loaded gun that bears, not the one on her far side")
+	A.ghost_set(null)
+	naval_check(!A.ghost_quarry && !A.ghost_timer && A.speed == VESSEL_SPEED_STOP, "called off, she stops")
+	A.set_anchor(TRUE)
+	// The guns stay: the fired shot is still in flight from G.
 
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar
@@ -1596,6 +1882,8 @@ var/naval_runtime_error = FALSE
 		life_ring_checks()
 		sea_hazard_checks()
 		floating_home_checks()
+		plunder_checks()
+		prize_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()

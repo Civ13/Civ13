@@ -147,5 +147,9 @@
   "/obj/item/trombone/cornet",
   "/obj/item/flashlight/lantern/safety",
   "/obj/item/canary_cage",
-  "/obj/structure/mine_fan"
+  "/obj/structure/mine_fan",
+  "/mob/living/simple_animal/sea_mammal/whale",
+  "/mob/living/simple_animal/sea_mammal/seal",
+  "/obj/item/weapon/harpoon_gun",
+  "/obj/structure/pot/field_kitchen"
 ]
