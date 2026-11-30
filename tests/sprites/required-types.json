@@ -134,5 +134,9 @@
   "/obj/item/stack/ore/feedstock/wolframite",
   "/obj/item/stack/ore/feedstock/spodumene",
   "/obj/item/stack/ore/feedstock/fluorite",
-  "/obj/structure/gas_works/air_separation"
+  "/obj/structure/gas_works/air_separation",
+  "/obj/item/signal_flags",
+  "/obj/structure/semaphore_tower",
+  "/obj/item/flash_signaller/heliograph",
+  "/obj/item/flash_signaller/signal_lamp"
 ]

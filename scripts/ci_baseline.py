@@ -899,6 +899,10 @@ SUITES = {
             'code/game/objects/items/devices/shamisen.dm', 'code/game/objects/items/devices/trombone.dm',
             'code/game/objects/structures/piano.dm', 'sound/piano/', 'sound/violin/', 'sound/shamisen/',
             'sound/trombone/')},
+    'visual_signals': {'files': ('tests/visual_signals/test_source.py',),
+        'paths': ('tests/visual_signals/',), 'shared_paths': (
+            'code/modules/1713/visual_signals.dm', 'icons/obj/visual_signals.dmi',
+            'icons/obj/structures/semaphore_tower.dmi')},
     'criminal_investigation': {'files': ('tests/criminal_investigation/test_source.py',),
         'paths': ('tests/criminal_investigation/',), 'shared_paths': (
             'code/modules/1713/forensics.dm', 'code/modules/1713/fingerprint_register.dm')},
