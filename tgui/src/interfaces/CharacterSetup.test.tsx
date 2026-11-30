@@ -113,6 +113,45 @@ describe('character setup', () => {
     expect(screen.getByText(/born under The Owl/)).toBeTruthy();
     expect(screen.queryByText('Leave it to the stars')).toBeNull();
   });
+  it('lets a new character choose a martial school or none', () => {
+    const ui = open({ ...sample, tab: 'martial' });
+    const schools = within(screen.getByRole('group', { name: 'Schools' }));
+    for (const name of ['Wrestling', 'Boxing', 'Wing Chun']) expect(schools.getByText(name)).toBeTruthy();
+    expect(schools.getAllByText('Chosen').length).toBe(2); // the pill and the button of the saved pick
+    fireEvent.click(schools.getAllByText('Choose')[0]);
+    expect(ui.act).toHaveBeenLastCalledWith('martial_school', { value: 'boxing' });
+    fireEvent.click(screen.getByText('No school'));
+    expect(ui.act).toHaveBeenLastCalledWith('martial_school', { value: 'none' });
+    expect(screen.queryByText('You can change your character and traits once this one has died.')).toBeNull();
+  });
+
+  it('shows when a closed school opens and still lets it be chosen', () => {
+    const ui = open({ ...sample, tab: 'martial' });
+    const card = screen.getByText('Wing Chun').closest('.setup-trait') as HTMLElement;
+    expect(card.className).toContain('setup-martial-closed');
+    expect(within(card).getByText('Opens in the Early Modern Age')).toBeTruthy();
+    expect(screen.getByText('Boxing').closest('.setup-trait')!.className).not.toContain('setup-martial-closed');
+    fireEvent.click(within(card).getByText('Choose'));
+    expect(ui.act).toHaveBeenLastCalledWith('martial_school', { value: 'wing_chun' });
+    cleanup();
+    open({ ...sample, tab: 'martial', martial: { ...sample.martial, choice: 'wing_chun' } });
+    expect(screen.getByText(/Wing Chun opens in the Early Modern Age\. Born in this land now/)).toBeTruthy();
+  });
+
+  it('shows a living character its own school without choices', () => {
+    const text = 'You are a Novice of Boxing (3 of 40 points toward the next rank).';
+    const ui = open({ ...sample, tab: 'martial', locked: 1, martial: { ...sample.martial, current: 'boxing', current_text: text } }, false);
+    expect(screen.getByText(new RegExp('You are a Novice of Boxing'))).toBeTruthy();
+    expect(within(screen.getByText('Boxing').closest('.setup-trait') as HTMLElement).getByText('Yours')).toBeTruthy();
+    expect(screen.queryByText('Choose')).toBeNull();
+    expect(screen.queryByText('Chosen')).toBeNull();
+    expect(screen.queryByText('No school')).toBeNull();
+    expect(screen.queryByText('You can change your character and traits once this one has died.')).toBeNull();
+    expect(ui.act).not.toHaveBeenCalled();
+    cleanup();
+    open({ ...sample, tab: 'martial', locked: 1 }, false);
+    expect(screen.getByText(/This character follows no school\./)).toBeTruthy();
+  });
   it('shows a sign glyph only from a plain resource name', () => {
     const signs = [{ id: 'ox', name: 'The Ox', image: 'birth_sign_ox.png' }, { id: 'owl', name: 'The Owl', image: 'http://example.com/x.png' }];
     const { container } = render(<CharacterSetup template="character_setup.tmpl" interactive act={vi.fn()} data={{ ...sample, tab: 'chart', chart: { ...sample.chart, signs } }} />);

@@ -1436,6 +1436,7 @@
 #include "code\modules\1713\martial_arts\hand_conditioning.dm"
 #include "code\modules\1713\martial_arts\martial_moves.dm"
 #include "code\modules\1713\martial_arts\martial_schools.dm"
+#include "code\modules\1713\martial_arts\martial_setup.dm"
 #include "code\modules\1713\martial_arts\martial_training.dm"
 #include "code\modules\1713\moldy_men\moldy_men_hooks.dm"
 #include "code\modules\1713\moldy_men\moldy_ritual.dm"
