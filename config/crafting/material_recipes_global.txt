@@ -801,6 +801,8 @@ RECIPE: /material/steel/,layup table,/obj/structure/layup_table,10,240,1,1,produ
 //**************************************************************
 
 RECIPE: /material/cloth/,small cloth sail,/obj/item/sail,15,125,0,1,none,0,0,22,8,null
+RECIPE: /material/cloth/,life ring,/obj/item/life_ring,4,80,0,1,none,0,0,0,8,null
+RECIPE: /material/copper/,sea still,/obj/structure/sea_still,10,150,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/cloth/,parachute pack,/obj/item/weapon/storage/backpack/paratrooper,12,180,0,1,none,0,0,0,8,null
 RECIPE: /material/cloth/,small rug warp,/obj/item/canvas/woven,2,40,0,1,none,0,0,0,8,null
 RECIPE: /material/cloth/,runner warp,/obj/item/canvas/woven/runner,3,50,0,1,none,0,0,0,8,null

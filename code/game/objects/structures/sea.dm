@@ -2,6 +2,11 @@
 	..()
 	if (!isobj(O))
 		return
+	// A life ring lies flat on the water (naval/life_ring.dm).
+	if (istype(O, /obj/item/life_ring))
+		var/obj/item/life_ring/R = O
+		R.update_icon()
+		return
 	if (istype(O, /obj/structure/buoy) || istype(O, /obj/structure/fishing_cage))
 		var/obj/structure/S = O
 		S.update_icon()

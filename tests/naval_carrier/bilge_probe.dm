@@ -968,6 +968,41 @@ var/naval_runtime_error = FALSE
 	qdel(tiller)
 
 // Sea legs, seasickness and scurvy (naval/life_aboard.dm).
+// Life ring and sea still (naval/life_ring.dm).
+/proc/life_ring_checks()
+	var/mob/living/human/naval_probe/H = new(locate(10, 12, 2))
+	H.stat = CONSCIOUS
+	naval_check(!H.holds_life_ring(), "empty hands hold no life ring")
+	var/obj/item/life_ring/ring = new(locate(10, 12, 2))
+	H.put_in_hands(ring)
+	naval_check(H.holds_life_ring(), "a life ring in hand is held")
+	H.drop_from_inventory(ring)
+	ring.forceMove(locate(40, 12, 2))
+	naval_check(ring.icon_state == "life_ring_water", "on open water it lies flat ([ring.icon_state])")
+	ring.forceMove(locate(10, 12, 2))
+	naval_check(ring.icon_state == "life_ring", "on the sand it stands ([ring.icon_state])")
+	qdel(ring)
+	qdel(H)
+	var/obj/structure/sea_still/still = new(locate(5, 5, 2))
+	still.reagents.add_reagent("water", 10)
+	still.reagents.add_reagent("sodiumchloride", 2)
+	still.process()
+	naval_check(still.fresh == 0 && !still.working, "a cold still makes no fresh water")
+	var/obj/structure/brazier/B = new(locate(6, 5, 2))
+	B.on = TRUE
+	still.process()
+	naval_check(still.fresh == 1 && still.working && still.icon_state == "distillery1", "over a lit brazier it boils a unit a step ([still.fresh])")
+	for (var/i = 1 to 20)
+		still.process()
+	naval_check(still.fresh == 10 && still.reagents.get_reagent_amount("water") <= 0 && !still.working, "the brine boils dry into ten units of fresh water ([still.fresh])")
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(5, 6, 2))
+	naval_check(sea_still_draw(still, pail, null) && pail.reagents.get_reagent_amount("water") == 10 && still.fresh == 0, "an empty pail draws the fresh water")
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail2 = new(locate(5, 6, 2))
+	naval_check(sea_still_draw(still, pail2, null) && near(pail2.reagents.get_reagent_amount("sodiumchloride"), 2), "a second pail scrapes out the salt")
+	naval_check(!sea_still_draw(still, new /obj/item/weapon/reagent_containers/glass/bucket(locate(5, 6, 2)), null), "then the still is empty")
+	qdel(B)
+	qdel(still)
+
 /proc/aboard_checks()
 	var/wind_was = map.windspeedvar
 	var/from_was = map.winddirection
@@ -1432,6 +1467,7 @@ var/naval_runtime_error = FALSE
 		rigging_checks()
 		duties_checks()
 		aboard_checks()
+		life_ring_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()

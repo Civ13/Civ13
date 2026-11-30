@@ -387,3 +387,18 @@ Code: `code/modules/naval/life_aboard.dm` (life-at-sea phase 3a).
 
 Probe: `aboard_checks()` in `tests/naval_carrier/bilge_probe.dm`; travel in
 `tests/travel_condition/probe.dm`.
+
+## Life rings and the sea still
+
+Code: `code/modules/naval/life_ring.dm` (life-at-sea phase 3b).
+
+- **Life ring** (4 cloth, Wagons & Ships): held in either hand, it floats its
+  holder in deep open water the way a lifejacket does (`holds_life_ring`, in
+  the floating check of `human_helpers.dm`). Thrown, it lies flat on the water
+  where it lands and can be picked up by a swimmer.
+- **Sea still** (10 copper, Wagons & Ships): salt water poured into its pan
+  (100 units) boils off at a unit a step into a 100-unit fresh tank while a lit
+  brazier, stove or oven stands within a tile. An empty open container used on
+  it draws the fresh water; once the pan boils dry it scrapes out the salt.
+
+Probe: `life_ring_checks()` in `tests/naval_carrier/bilge_probe.dm`.

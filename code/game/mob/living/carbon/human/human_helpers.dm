@@ -631,8 +631,9 @@
 			adjustOxyLoss(10)
 		life_water_refresh()
 		return
-	// Floating: a lifejacket, or a sealed diving suit with its weights dropped.
-	if ((istype(wear_suit, /obj/item/clothing/suit/lifejacket) || seabed_diving_rating()) && istype(T, /turf/floor/beach/water/deep) && !T.iscovered())
+	// Floating: a lifejacket, a life ring held (naval/life_ring.dm), or a
+	// sealed diving suit with its weights dropped.
+	if ((istype(wear_suit, /obj/item/clothing/suit/lifejacket) || holds_life_ring() || seabed_diving_rating()) && istype(T, /turf/floor/beach/water/deep) && !T.iscovered())
 		drowning = FALSE
 		water_overlay = TRUE
 		swim_rest()
