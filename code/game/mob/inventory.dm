@@ -214,26 +214,6 @@ var/list/slot_equipment_priority = list( \
 		if (W.scoped_invisible)
 			W.invisibility = 0
 
-		if (istype(W, /obj/item/clothing/glasses) && ishuman(src))
-			var/obj/item/clothing/glasses/G = W
-			var/mob/living/human/user = src
-			if(G.toggleable && G.active)
-				G.active = FALSE
-				G.icon_state = G.off_state
-				user.update_inv_eyes()
-				user.flash_protection = FLASH_PROTECTION_NONE
-				G.tint = TINT_NONE
-				switch (G.overtype)
-					if ("nvg")
-						user.nvg = FALSE
-						G.restricts_view = 0
-						G.blocks_scope = FALSE
-						user.handle_vision()
-					if ("thermal")
-						user.thermal = FALSE
-						G.restricts_view = 0
-						G.blocks_scope = FALSE
-						user.handle_vision()
 		remove_from_mob(W)
 		if (!(W && W.loc)) return TRUE // self destroying objects (tk, grabs)
 
@@ -341,12 +321,32 @@ var/list/slot_equipment_priority = list( \
 		wear_mask = null
 		update_inv_wear_mask(0)
 	else if (W == eyes)
-		eyes = null
-		update_inv_eyes(0)
+		unequip_eyes(0)
 	else if (W == shoulder)
 		shoulder = null
 		update_inv_shoulder(0)
 	return
+
+/// Clear the equipped optics on any eye-slot removal, including transfers without a drop.
+/mob/proc/unequip_eyes(redraw = TRUE)
+	var/obj/item/clothing/glasses/G = eyes
+	eyes = null
+	update_inv_eyes(redraw)
+	if (!ishuman(src) || !istype(G) || !G.toggleable || !G.active)
+		return
+
+	G.active = FALSE
+	G.icon_state = G.off_state
+	G.flash_protection = FLASH_PROTECTION_NONE
+	G.tint = TINT_NONE
+	G.restricts_view = 0
+	G.blocks_scope = FALSE
+	var/mob/living/human/H = src
+	if (G.overtype == "nvg")
+		H.nvg = FALSE
+	else if (G.overtype == "thermal")
+		H.thermal = FALSE
+	H.handle_vision()
 
 /mob/living/proc/item_is_in_hands(var/obj/item/I)
 	return (I == r_hand || I == l_hand)
