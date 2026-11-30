@@ -82,7 +82,8 @@
 					NB.title = NC.title
 					NB.name = NC.name
 					NB.desc = NC.desc
-					NB.completed = NC.completed = 0
+					NB.completed = list()
+					NC.completed = list()
 					NB.k_class = NC.k_class = "none"
 					NB.k_level = NC.k_level = 0
 					NB.styleb = NC.styleb = "scroll"

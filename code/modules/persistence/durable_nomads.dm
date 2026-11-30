@@ -46,7 +46,12 @@
 	if(!map.durable_nomads_extension()) return null
 	var/list/fields = durable_metadata_snapshot_fields(map, map.durable_nomads_schema())
 	var/list/encoded = list()
-	for(var/key in fields) encoded[key] = durable_export.encode(fields[key])
+	// Name the map field in a refusal, so a log says which list held the atom.
+	for(var/key in fields)
+		try
+			encoded[key] = durable_export.encode(fields[key])
+		catch(var/exception/E)
+			throw EXCEPTION("[E.name] (map field [key])")
 	return list("version" = 1, "fields" = encoded, "civilization_names" = list(civname_a, civname_b, civname_c, civname_d, civname_e, civname_f), "no_respawn_delays" = !!config.no_respawn_delays)
 
 /map_storage/proc/validate_durable_nomads(list/state, datum/durable_save_graph/G)
