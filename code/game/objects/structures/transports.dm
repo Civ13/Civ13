@@ -992,10 +992,10 @@
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
-			update_overlay()
 			update_icon()
 			ontop -= driver
 			driver = null
+			update_overlay()
 			return FALSE
 		axis.currentspeed = 0
 		stopmovementloop()
@@ -1015,7 +1015,6 @@
 			driver.pixel_x = 0
 			driver.pixel_y = 0
 			unbuckle_mob()
-			update_overlay()
 			update_icon()
 			ontop -= driver
 			if (driver.l_hand == dwheel)
@@ -1027,6 +1026,7 @@
 				dwheel.forceMove(src)
 				driver.r_hand = null
 			driver = null
+			update_overlay()
 	else
 		moving = FALSE
 		stopmovementloop()

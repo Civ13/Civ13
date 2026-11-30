@@ -179,6 +179,18 @@ class Sources(unittest.TestCase):
             '\t\tturn_swing_facing(was) // craft/turn_swing.dm\n')
         self.assertEqual(s.count(swing),1)
         s=s.replace(swing,'\tif (driver)\n\t\tdir = driver.dir\n\t\tbuckle_dir = dir\n')
+        # Restore the old motorcycle cover ordering for the frozen projection.
+        motorcycle = proc(s, '/obj/structure/vehicle/motorcycle/do_vehicle_check')
+        driver_cleared = '\t\t\tdriver = null\n'
+        rider_unbuckled = '\t\t\tunbuckle_mob()\n'
+        refresh_cover = '\t\t\tupdate_overlay()\n'
+        refresh_icon = '\t\t\tupdate_icon()\n'
+        self.assertEqual(motorcycle.count(driver_cleared + refresh_cover), 2)
+        self.assertEqual(motorcycle.count(rider_unbuckled + refresh_icon), 2)
+        projected_motorcycle = motorcycle.replace(driver_cleared + refresh_cover, driver_cleared)
+        projected_motorcycle = projected_motorcycle.replace(
+            rider_unbuckled + refresh_icon, rider_unbuckled + refresh_cover + refresh_icon)
+        s = s.replace(motorcycle, projected_motorcycle, 1)
         b=s.encode();self.assertEqual(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest(),'a2916e33f2d5228ae2774344fc3c7966bf903781')
     def test_ci_is_explicit_source_only_and_preserves_mixed_file_fallback(self):
         s=(ROOT/'scripts/ci_baseline.py').read_text()
