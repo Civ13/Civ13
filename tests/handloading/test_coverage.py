@@ -24,6 +24,7 @@ EXCLUDED = {
     'a20': 'autocannon shell, not a small-arms cartridge',
     'a25': 'autocannon shell, not a small-arms cartridge',
     'a30': 'autocannon shell, not a small-arms cartridge',
+    'a40': 'anti-aircraft flak shell, not a small-arms cartridge',
     'a35': 'autocannon shell, not a small-arms cartridge',
     'a77x58_wood': 'wooden training bullet for the training rifle',
     'a44p': 'legacy test caliber whose round is named "Bugged bullet"',

@@ -801,6 +801,7 @@ RECIPE: /material/steel/,layup table,/obj/structure/layup_table,10,240,1,1,produ
 //**************************************************************
 
 RECIPE: /material/cloth/,small cloth sail,/obj/item/sail,15,125,0,1,none,0,0,22,8,null
+RECIPE: /material/cloth/,parachute pack,/obj/item/weapon/storage/backpack/paratrooper,12,180,0,1,none,0,0,0,8,null
 RECIPE: /material/cloth/,small rug warp,/obj/item/canvas/woven,2,40,0,1,none,0,0,0,8,null
 RECIPE: /material/cloth/,runner warp,/obj/item/canvas/woven/runner,3,50,0,1,none,0,0,0,8,null
 RECIPE: /material/cloth/,large rug warp,/obj/item/canvas/woven/large,6,80,0,1,none,0,0,0,8,null
@@ -3635,6 +3636,7 @@ RECIPE: /material/rubber/,rubber boots,/obj/item/clothing/shoes/weather/rubber_b
 RECIPE: /material/plastic/,retention lanyard,/obj/item/clothing/accessory/storage/lanyard/retention,1,40,0,1,none,0,0,0,8,null
 RECIPE: /material/steel/,foldable mortar,/obj/item/weapon/foldable/generic,20,400,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,mortar shell,/obj/item/cannon_ball/mortar_shell,6,120,0,1,ammunition,0,0,0,8,null
+RECIPE: /material/steel/,40mm flak clip,/obj/item/ammo_magazine/a40mm_flak,6,150,0,1,ammunition,0,0,0,8,null
 RECIPE: /material/steel/,smoke mortar shell,/obj/item/cannon_ball/mortar_shell/smoke,5,120,0,1,ammunition,0,0,0,8,null
 RECIPE: /material/steel/,flamethrower hose,/obj/item/weapon/flamethrower,8,240,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,flamethrower fuel backpack,/obj/item/weapon/reagent_containers/glass/flamethrower,10,240,0,1,weapons,0,0,0,8,null
