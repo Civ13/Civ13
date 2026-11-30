@@ -15,7 +15,7 @@
 
 /datum/craft
 	var/tmp/datum/vehicle_offset/hull/offset_mover = null
-	var/tmp/offset_tile_wait = 0    // Deciseconds waited towards a whole-tile hop while unwatched.
+	var/tmp/offset_tile_progress = 0 // Fraction of a whole tile completed while unwatched.
 
 /datum/vehicle_offset/hull
 	var/datum/craft/craft = null
@@ -126,7 +126,7 @@
 
 // Squares her on her tiles (a turn, an all stop, a save) and lets go of everyone.
 /datum/craft/proc/offset_square()
-	offset_tile_wait = 0
+	offset_tile_progress = 0
 	if (offset_mover)
 		offset_mover.release()
 
@@ -157,6 +157,18 @@
 	sail_paid(1)
 	return TRUE
 
+// Keep the pulse timer on the ordinary cadence. Only the distance earned each
+// pulse changes, so moving storms do not need to recreate a running timer.
+/datum/craft/proc/offset_hull_fraction()
+	var/period = offset_period()
+	var/baseline = sail_interval()
+	var/interval = ocean_sail_interval(baseline)
+	// addtimer rounds the pulse up to the next engine tick. Count that
+	// time for the cruise target, without retuning the existing normal pace.
+	if (interval < baseline)
+		period = CEILING(period, world.tick_lag)
+	return min(1, period / interval)
+
 // One pulse of sailing. Unwatched, she waits out a whole hop and hops.
 /datum/craft/proc/offset_tick()
 	// Coming about: she holds where she is until the turn squares her.
@@ -169,16 +181,18 @@
 	if (!O.watched())
 		if (O.ox || O.oy || O.carried.len)
 			offset_square()
-		offset_tile_wait += offset_period()
-		if (offset_tile_wait >= sail_interval())
-			offset_tile_wait = 0
+		// Accumulate distance, not time: if conditions change partway through,
+		// the time already spent at the old pace does not buy a faster hop.
+		offset_tile_progress += offset_hull_fraction()
+		if (offset_tile_progress >= 0.99999)
+			offset_tile_progress = 0
 			// A mast lost on the way slows her: the pulse is set again.
 			var/before = speed
 			sail_hop()
 			if (speed != before && speed > 0 && !anchored && !turning_to)
 				start_sailing()
 		return
-	offset_tile_wait = 0
+	offset_tile_progress = 0
 	// A mast lost since the last pulse slows her at once.
 	var/was = speed
 	sail_trim()
@@ -190,7 +204,7 @@
 	O.settle()
 	O.sync()
 	var/heading = body.heading()
-	var/px = VEHICLE_OFFSET_TILE * offset_period() / sail_interval()
+	var/px = VEHICLE_OFFSET_TILE * offset_hull_fraction()
 	O.speed_x = heading == EAST ? px : (heading == WEST ? -px : 0)
 	O.speed_y = heading == NORTH ? px : (heading == SOUTH ? -px : 0)
 	O.pulse()

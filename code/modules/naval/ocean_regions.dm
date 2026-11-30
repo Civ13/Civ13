@@ -52,3 +52,80 @@
 /proc/ocean_id()
 	var/obj/map_metadata/nomads/ocean/O = map
 	return istype(O) ? O.ocean : null
+
+// Open-ocean cruising changes cadence, never the telegraph or distance moved
+// per collision check. Full ahead's usual five seconds becomes one second.
+#define OCEAN_CRUISE_MULTIPLIER 5
+#define OCEAN_CRUISE_BUFFER 8
+
+/datum/craft_body/built
+	var/tmp/ocean_clear_x = 0
+	var/tmp/ocean_clear_y = 0
+	var/tmp/ocean_clear_z = 0
+	var/tmp/list/ocean_clear_offsets = null
+	var/tmp/ocean_clear_until = 0
+	var/tmp/ocean_clear_cache = FALSE
+
+// Reuse the terrain result between pixel pulses. Position, level and shape
+// changes invalidate it; stationary geometry is rechecked after one second.
+/datum/craft_body/built/proc/ocean_cruise_clear()
+	if (ocean_clear_x == px && ocean_clear_y == py && ocean_clear_z == z && ocean_clear_offsets == offsets && world.time < ocean_clear_until)
+		return ocean_clear_cache
+	ocean_clear_x = px
+	ocean_clear_y = py
+	ocean_clear_z = z
+	ocean_clear_offsets = offsets
+	ocean_clear_until = world.time + 10
+	ocean_clear_cache = ocean_cruise_check_terrain()
+	return ocean_clear_cache
+
+/datum/craft_body/built/proc/ocean_cruise_check_terrain()
+	var/list/B = box(offsets)
+	var/x0 = px + B[1] - OCEAN_CRUISE_BUFFER
+	var/y0 = py + B[2] - OCEAN_CRUISE_BUFFER
+	var/x1 = px + B[3] + OCEAN_CRUISE_BUFFER
+	var/y1 = py + B[4] + OCEAN_CRUISE_BUFFER
+	// All map edges are slow, including exits and wraparound passages.
+	if (x0 <= 1 || y0 <= 1 || x1 >= world.maxx || y1 >= world.maxy)
+		return FALSE
+	// The same buffer around the whole hull protects approaches from all sides,
+	// including the interior Gaia and Greenland breaker boxes.
+	for (var/turf/T in block(locate(x0, y0, z), locate(x1, y1, z)))
+		if (!is_open_sea(T) || T.density)
+			return FALSE
+	return TRUE
+
+// Any part of the hull in a moving storm loses the bonus, even bow-on or
+// before the sea is heavy enough to damage the hull. The first broad check
+// avoids walking hull tiles for systems elsewhere on a large ocean.
+/datum/craft_body/built/proc/ocean_cruise_storm()
+	var/area/A = get_area(locate(px, py, z))
+	if (A?.weather == WEATHER_EXTREME)
+		return TRUE
+	if (!weather_storm_count)
+		return FALSE
+	var/list/B = box(offsets)
+	for (var/datum/weather_system/S in weather_systems)
+		if (S.kind != WEATHER_SYSTEM_STORM || S.power() <= 0)
+			continue
+		var/x = S.centre_x()
+		var/y = S.centre_y()
+		if (abs(x - clamp(x, px + B[1], px + B[3])) >= S.radius_x * 1.1 || abs(y - clamp(y, py + B[2], py + B[4])) >= S.radius_y * 1.1)
+			continue
+		for (var/list/O in offsets)
+			if (S.strength_at(px + O[1], py + O[2]) > 0)
+				return TRUE
+	return FALSE
+
+/datum/craft/proc/ocean_sail_interval(baseline)
+	if (!ocean_world())
+		return baseline
+	var/datum/craft_body/built/B = body
+	if (!istype(B) || istype(B, /datum/craft_body/built/air) || !B.placed() || !B.glides || ledger?.dived || ledger?.sinking || ledger?.grounded || ledger?.depth_disabled)
+		return baseline
+	if (!B.ocean_cruise_clear() || B.ocean_cruise_storm())
+		return baseline
+	return max(world.tick_lag, baseline / OCEAN_CRUISE_MULTIPLIER)
+
+#undef OCEAN_CRUISE_MULTIPLIER
+#undef OCEAN_CRUISE_BUFFER
