@@ -602,8 +602,9 @@ var/global/list/ecology_species_table = null
 		total += counts[S]
 		if (S.target > 0 || counts[S] > 0)
 			notes += "[S.name] [counts[S]]/[S.target][(S in no_site) ? " (no quiet habitat found)" : ""]"
-	// Sea life on the seabed has its own cap and table (sea_life.dm).
-	var/sea_spawned = sea_life_cycle()
+	// On-demand populations, such as sea life (on_demand_spawning.dm), keep
+	// their own caps and tables.
+	var/sea_spawned = on_demand_cycle_all()
 	spawned += sea_spawned
 	spawned_total += spawned
 	// Mice live in burrows, not as free-roaming herds (mouse_nests.dm).

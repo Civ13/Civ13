@@ -179,10 +179,16 @@ var/sea_life_runtime_error = FALSE
 		qdel(S)
 	sleep(1)
 	sea_life_check(!initial(F.should_save), "sea animals are never saved")
+	var/list/pops = on_demand_populations()
+	var/abstract = FALSE
+	for (var/datum/on_demand_population/P in pops)
+		if (P.type == /datum/on_demand_population)
+			abstract = TRUE
+	sea_life_check(istype(on_demand_population(/datum/on_demand_population/sea_life), /datum/on_demand_population/sea_life) && !abstract, "sea life is one of the on-demand populations and the abstract base is not")
 	sea_life_table = list(
-		new /datum/sea_species("probe shoal", /mob/living/simple_animal/sea/shoal, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 20, 6, 2, 3),
-		new /datum/sea_species("probe eel", /mob/living/simple_animal/sea/reef_eel, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 20, 3, 1, 1, TRUE),
-		new /datum/sea_species("probe turtle", /mob/living/simple_animal/sea/kelp_turtle, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 20, 3, 1, 2))
+		new /datum/on_demand_kind/sea("probe shoal", /mob/living/simple_animal/sea/shoal, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 20, 6, 2, 3),
+		new /datum/on_demand_kind/sea("probe eel", /mob/living/simple_animal/sea/reef_eel, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 20, 3, 1, 1, TRUE),
+		new /datum/on_demand_kind/sea("probe turtle", /mob/living/simple_animal/sea/kelp_turtle, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 20, 3, 1, 2))
 	var/sea_before = 0
 	for (var/mob/living/simple_animal/sea/S in world)
 		sea_before++
@@ -240,7 +246,7 @@ var/sea_life_runtime_error = FALSE
 	sea_life_check(sea_life_table.len == 5, "the sea has five kinds of animal")
 	seabed_zone_counts = list(19745, 19987, 12352, 4004)
 	var/list/targets = list()
-	for (var/datum/sea_species/SP in sea_life_table)
+	for (var/datum/on_demand_kind/sea/SP in sea_life_table)
 		targets += "[SP.name] [sea_species_target(SP)]"
 	world.log << "Gaia-sized targets: [jointext(targets, ", ")]"
 

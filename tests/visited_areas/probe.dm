@@ -39,13 +39,13 @@ var/global/map_storage/map_storage = new
 /mob/living/simple_animal/sea
 /mob/living/simple_animal/sea/shoal
 /mob/living/simple_animal/sea/mystery
-/datum/sea_species
+/datum/on_demand_kind/sea
 	var/path
-/datum/sea_species/New(_path)
+/datum/on_demand_kind/sea/New(_path)
 	path = _path
 var/global/list/sea_life_table = null
 /proc/sea_life_species()
-	return list(new /datum/sea_species(/mob/living/simple_animal/sea/shoal))
+	return list(new /datum/on_demand_kind/sea(/mob/living/simple_animal/sea/shoal))
 /datum/ecology_spawner/proc/species_for_type(path)
 	return path == /mob/living/simple_animal/deer
 var/global/datum/ecology_spawner/ecology_spawner = new
