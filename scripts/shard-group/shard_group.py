@@ -813,6 +813,14 @@ def transfer_code():
     return digest.hexdigest()[:16]
 
 
+def transfer_agent_code():
+    # The agent imports travel_build_refusal from this module. Refresh agents
+    # when it changes, without also restarting the independent coordinator.
+    digest = hashlib.sha256(transfer_code().encode('ascii'))
+    digest.update(Path(__file__).read_bytes())
+    return digest.hexdigest()[:16]
+
+
 def read_record(path):
     try:
         record = json.loads(Path(path).read_text(encoding='utf-8'))
@@ -906,7 +914,7 @@ class RegionPlatform(Platform):
         port = self.config.get('transfer_port')
         if not port:
             return False
-        code = transfer_code()
+        code = transfer_agent_code()
         if self.listening(port):
             record = self.agent_record_now()
             if not refresh or (record.get('code') == code and self.listener_pids(port) in ([], [record.get('pid')])
@@ -995,16 +1003,25 @@ def travel_build_refusal(config_path, source, destination, platform=None):
         before = [snapshot(host) for host in hosts]
         if not all(before):
             return pending
-        old, new = before
+        origin_build, target_build = before
         run = hosts[0].platform.run
         args = [group['git'], 'merge-base', '--is-ancestor']
+        # Persistence's mainland can send to an older peer, but a peer cannot
+        # send back until it has caught up. Other routes keep their existing rule.
         # Even equal stamps must name a real commit; --is-ancestor validates both.
-        allowed, _ = run(args + [old, new], cwd=group['repository'], timeout=2)
+        from_mainland = group.get('persistent') and source == group['mainland']
+        to_mainland = group.get('persistent') and destination == group['mainland']
+        order = [target_build, origin_build] if to_mainland else [origin_build, target_build]
+        allowed, _ = run(args + order, cwd=group['repository'], timeout=2)
         if allowed == 0 and before == [snapshot(host) for host in hosts]:
             return None
         if allowed == 1:
-            reverse, _ = run(args + [new, old], cwd=group['repository'], timeout=2)
+            reverse, _ = run(args + order[::-1], cwd=group['repository'], timeout=2)
             if reverse == 0 and before == [snapshot(host) for host in hosts]:
+                if to_mainland:
+                    return 'This region is on an older build than the mainland. Wait for this region to update before returning.'
+                if from_mainland:
+                    return None  # the older peer is on the same source history
                 return 'The destination is on an older build. Wait for it to update before travelling.'
     except (OSError, ValueError, KeyError, RuntimeError, Refused, subprocess.SubprocessError):
         pass

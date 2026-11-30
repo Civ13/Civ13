@@ -76,13 +76,13 @@ class TravelBuildPolicyTests(unittest.TestCase):
 
             group = {'git': 'git', 'repository': str(cwd), 'regions': [
                 {'id': 'land', 'kind': 'SURFACE'}, {'id': 'water', 'kind': 'OCEANIC'},
-                {'id': 'lobby', 'kind': 'GATEWAY'}]}
+                {'id': 'lobby', 'kind': 'GATEWAY'}, {'id': 'shore', 'kind': 'SURFACE'}]}
             class Platform:
                 def run(self, args, cwd, timeout):
                     result = subprocess.run(args, cwd=cwd, timeout=timeout, capture_output=True)
                     return result.returncode, result.stdout
 
-            states = {'land': old, 'water': new}
+            states = {'land': old, 'water': new, 'shore': old}
             locks = {rid: cwd / (rid + '.lock') for rid in states}
             def host(region, platform):
                 obj = mock.Mock(platform=Platform(), lock=locks[region['id']])
@@ -114,6 +114,36 @@ class TravelBuildPolicyTests(unittest.TestCase):
                     return result
                 with mock.patch.object(Platform, 'run', side_effect=changing):
                     self.assertIn('cannot be verified', check('group.json', 'land', 'water'))
+
+                # Mainland-only exception: Gaia can send into the lagging ocean
+                # but that ocean cannot return until updated. A non-mainland pair
+                # keeps its previous direction; the gateway remains exempt.
+                group.update(persistent=True, mainland='land')
+                states.update(land=new, water=old, shore=new)
+                self.assertIsNone(check('group.json', 'land', 'water'))
+                self.assertIn('before returning', check('group.json', 'water', 'land'))
+                self.assertIn('destination is on an older build', check('group.json', 'shore', 'water'))
+                self.assertIsNone(check('group.json', 'water', 'shore'))
+                self.assertIsNone(check('group.json', 'water', 'lobby'))
+                self.assertIsNone(check('group.json', 'lobby', 'land'))
+                states['water'] = new
+                self.assertIsNone(check('group.json', 'water', 'land'))
+                self.assertIsNone(check('group.json', 'land', 'water'))
+                states['land'] = old  # preserve mainland travel to a verified newer peer
+                self.assertIsNone(check('group.json', 'land', 'water'))
+                self.assertIsNone(check('group.json', 'water', 'land'))
+                states['land'] = new
+                for unproved in (other, 'f' * 40, None):
+                    states['water'] = unproved
+                    self.assertIn('cannot be verified', check('group.json', 'land', 'water'))
+                    self.assertIn('cannot be verified', check('group.json', 'water', 'land'))
+                states['water'] = old
+                locks['water'].touch()
+                self.assertIn('cannot be verified', check('group.json', 'land', 'water'))
+                locks['water'].unlink()
+                group['persistent'] = False
+                self.assertIn('destination is on an older build', check('group.json', 'land', 'water'))
+                self.assertIsNone(check('group.json', 'water', 'land'))
 
 class RegionViewTopicTests(unittest.TestCase):
     def test_fragmented_reply_and_request(self):
@@ -1672,8 +1702,13 @@ class ShardGroupTests(unittest.TestCase):
             lock.unlink()
             self.assertEqual({'agents': ['gaia', 'deep'], 'coordinator': True}, shard_group.supervise(group, start))
             self.assertEqual({}, shard_group.supervise(group, start))
+            # Updating only the imported shard policy reloads agents, not the relay.
+            with mock.patch.object(shard_group, 'transfer_agent_code', return_value='new-agent-code'):
+                self.assertEqual({'agents': ['gaia', 'deep']}, shard_group.supervise(group, start))
+                self.assertEqual({}, shard_group.supervise(group, start))
         # A real fingerprint covers the helpers' source.
         self.assertEqual(16, len(shard_group.transfer_code()))
+        self.assertEqual(16, len(shard_group.transfer_agent_code()))
 
     def test_the_host_service_serves_every_region_of_a_group(self):
         group = self.write_group()

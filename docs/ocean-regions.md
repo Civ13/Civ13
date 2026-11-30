@@ -74,6 +74,11 @@ other and could be left behind. A party is capped at `REGION_TRAVEL_PARTY_MAX`
 (1,000,000 bytes as sent, under the agent's 1 MiB request limit); whoever
 would go past it stays and is told so.
 
+Gaia can send travellers to a linked region on a verified older build. To
+return to Gaia, the source region must first catch up. This does not bypass
+closed routes or payload capability checks. If the build check refuses a
+sailing, the vessel stays on this side and the helm is released.
+
 All of this waits for the group option `edge_travel_oceans` (group JSON,
 written into each region's `shard_region.json` by `shard_group.py`); it is off
 by default.
