@@ -45,9 +45,10 @@
 /obj/item/flashlight/lantern/bronze/update_icon()
 	..()
 	if (on)
-		item_state = "etsy-on"
+		item_state = "etsy_on"
 	else
 		item_state = "etsy"
+	update_held_icon()
 
 /obj/item/flashlight/lantern/bronze/on
 	icon_state = "torch-on"

@@ -22,6 +22,13 @@ var/naval_research_done = FALSE
 	return naval_research_done
 /mob/living/human/naval_probe/New()
 	return
+// Probe bodies have no species or organs: count the damage dealt instead.
+/mob/living/human/naval_probe/var/probe_damage = 0
+/mob/living/human/naval_probe/Weaken(amount)
+	return TRUE
+/mob/living/human/naval_probe/apply_damage(damage = 0, damagetype = BRUTE, def_zone = null, blocked = 0, used_weapon = null, sharp = 0, edge = 0)
+	probe_damage += damage
+	return TRUE
 var/naval_failures = 0
 var/naval_runtime_error = FALSE
 /proc/naval_check(condition, label)
@@ -967,6 +974,223 @@ var/naval_runtime_error = FALSE
 	qdel(mast)
 	qdel(tiller)
 
+// Sea legs, seasickness and scurvy (naval/life_aboard.dm).
+// Life ring and sea still (naval/life_ring.dm).
+/proc/life_ring_checks()
+	var/mob/living/human/naval_probe/H = new(locate(10, 12, 2))
+	H.stat = CONSCIOUS
+	naval_check(!H.holds_life_ring(), "empty hands hold no life ring")
+	var/obj/item/life_ring/ring = new(locate(10, 12, 2))
+	H.put_in_hands(ring)
+	naval_check(H.holds_life_ring(), "a life ring in hand is held")
+	H.drop_from_inventory(ring)
+	ring.forceMove(locate(40, 12, 2))
+	naval_check(ring.icon_state == "life_ring_water", "on open water it lies flat ([ring.icon_state])")
+	naval_check(!ring.sinkable, "and the sea does not take it")
+	ring.forceMove(locate(10, 12, 2))
+	naval_check(ring.icon_state == "life_ring", "on the sand it stands ([ring.icon_state])")
+	qdel(ring)
+	qdel(H)
+	var/obj/structure/sea_still/still = new(locate(5, 5, 2))
+	still.reagents.add_reagent("water", 10)
+	still.reagents.add_reagent("sodiumchloride", 2)
+	still.process()
+	naval_check(still.fresh == 0 && !still.working, "a cold still makes no fresh water")
+	var/obj/structure/brazier/B = new(locate(6, 5, 2))
+	B.on = TRUE
+	still.process()
+	naval_check(still.fresh == 1 && still.working && still.icon_state == "distillery1", "over a lit brazier it boils a unit a step ([still.fresh])")
+	for (var/i = 1 to 20)
+		still.process()
+	naval_check(still.fresh == 10 && still.reagents.get_reagent_amount("water") <= 0 && !still.working, "the brine boils dry into ten units of fresh water ([still.fresh])")
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail = new(locate(5, 6, 2))
+	naval_check(sea_still_draw(still, pail, null) && pail.reagents.get_reagent_amount("water") == 10 && still.fresh == 0, "an empty pail draws the fresh water")
+	var/obj/item/weapon/reagent_containers/glass/bucket/pail2 = new(locate(5, 6, 2))
+	naval_check(sea_still_draw(still, pail2, null) && near(pail2.reagents.get_reagent_amount("sodiumchloride"), 2), "a second pail scrapes out the salt")
+	naval_check(!sea_still_draw(still, new /obj/item/weapon/reagent_containers/glass/bucket(locate(5, 6, 2)), null), "then the still is empty")
+	qdel(B)
+	qdel(still)
+
+// Lightning on masts, sea state, flotsam, dolphins and sharks (naval/sea_hazards.dm, sea_surface_life.dm).
+/proc/sea_hazard_checks()
+	var/wind_was = map.windspeedvar
+	var/from_was = map.winddirection
+	map.windspeedvar = 3
+	map.winddirection = "West"
+	var/obj/structure/hull_tiller/tiller = bilge_hull(42, 5, 44, 12, "Ketch")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(43, 9, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	naval_check(sea_mast_exposed(mast), "her mast stands under the open sky")
+	naval_check(sea_mast_catching(46, 9) == mast, "a bolt three tiles off is drawn to her mast")
+	naval_check(isnull(sea_mast_catching(55, 9)), "one twelve tiles off is not")
+	var/mob/living/human/naval_probe/hand = new(locate(43, 10, 2))
+	hand.stat = CONSCIOUS
+	sea_mast_strike(mast)
+	naval_check(mast.torn, "the strike burns through her set sail")
+	naval_check(hand.probe_damage > 0, "and burns the hand beside the mast")
+	mast.torn = FALSE
+	var/obj/structure/lightning_rod/rod = new(locate(43, 7, 2))
+	rod.anchored = TRUE
+	naval_check(lightning_rod_catching(46, 9) == rod, "a lightning rod on her deck takes the strike first")
+	qdel(rod)
+	// Sea state at the tiller.
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(L.under_way() && findtext(L.status_text(), "The sea is rough"), "under way in a strong wind her tiller says the sea is rough")
+	// Flotsam.
+	var/obj/structure/flotsam/F = L.step_flotsam(30, 100, FALSE)
+	naval_check(F && is_open_sea(F.loc) && get_dist(F, locate(43, 5, 2)) >= 9, "under way she passes flotsam out on the open sea ([F ? "[F.x],[F.y]" : "none"])")
+	naval_check(F && !F.sinkable && !F.should_save, "it floats and is never saved")
+	naval_check(isnull(L.step_flotsam(30, 0, FALSE)), "and not at every step")
+	var/mob/living/human/naval_probe/swimmer = null
+	if (F)
+		swimmer = new(get_step(F, NORTH))
+		swimmer.stat = CONSCIOUS
+		var/turf/at = swimmer.loc
+		naval_check(sea_flotsam_haul(F, swimmer) && QDELETED(F), "a swimmer beside it hauls it in")
+		naval_check(locate(/obj/item/stack/material/wood) in at, "and it gives up planks")
+	// Dolphins and sharks on demand.
+	var/datum/on_demand_population/sea_surface/P = new
+	var/turf/visit = locate(43, 6, 2)
+	naval_check(P.visitor_at(hand) == hand.loc, "a hand aboard her under way is a visitor")
+	var/placed = P.cycle(list(visit))
+	var/stray = 0
+	var/count = 0
+	for (var/mob/living/simple_animal/sea_surface/A in living_mob_list)
+		count++
+		if (!is_open_sea(A.loc) || craft_at(A.loc))
+			stray++
+	naval_check(placed > 0 && count == placed && !stray, "surface sea life appears around her on open sea ([placed] placed)")
+	P.cycle(list())
+	count = 0
+	for (var/mob/living/simple_animal/sea_surface/A in living_mob_list)
+		count++
+	naval_check(count == 0, "and is gone when nobody is near")
+	var/mob/living/simple_animal/sea_surface/shark/shark = new(locate(30, 14, 2))
+	var/mob/living/human/naval_probe/bather = new(locate(31, 14, 2))
+	bather.stat = CONSCIOUS
+	naval_check(sea_swimmer(bather) && shark.prey() == bather, "a shark finds a swimmer")
+	naval_check(shark.shark_bite(bather) && bather.probe_damage > 0, "and bites")
+	naval_check(!sea_swimmer(hand), "nobody on her deck counts as a swimmer")
+	qdel(shark)
+	qdel(bather)
+	if (swimmer)
+		qdel(swimmer)
+	qdel(hand)
+	C.set_speed(VESSEL_SPEED_STOP)
+	C.set_anchor(TRUE)
+	map.windspeedvar = wind_was
+	map.winddirection = from_was
+
+// Moorings, houseboats and floating platforms (naval/floating_homes.dm).
+/proc/floating_home_checks()
+	var/obj/structure/hull_tiller/tiller = bilge_hull(29, 5, 31, 14, "Houseboat")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/mob/living/human/naval_probe/H = new(locate(30, 6, 2))
+	H.stat = CONSCIOUS
+	naval_check(findtext(mooring_refusal(H, locate(10, 10, 2)), "open deep water"), "a mooring is not laid on sand")
+	naval_check(findtext(mooring_refusal(H, locate(30, 7, 2)), "covered"), "nor under her hull")
+	var/obj/structure/buoy/mooring/B = new(locate(33, 6, 2))
+	B.owner_ckey = "probeowner"
+	B.owner_name = "Probe Owner"
+	B.update_icon()
+	C.set_anchor(FALSE)
+	naval_check(!L.mooring_buoy(), "with her anchor up she is not moored")
+	C.set_anchor(TRUE)
+	naval_check(L.mooring() == B && L.held(), "anchor down two tiles from the buoy, it holds her")
+	naval_check(L.mooring_buoy() == B, "and she is moored at it")
+	naval_check(L.driveless() && L.platform(), "with no drives fitted she is a floating platform")
+	naval_check(L.seep_rate() == 0, "and her seams let nothing in")
+	naval_check(findtext(L.status_text(), "moored at Probe Owner's mooring"), "her tiller says whose mooring she lies at")
+	var/obj/structure/bed/bed = new(locate(30, 7, 2))
+	bed.anchored = TRUE
+	bed.persistence_bed_owner_ckey = "probeowner"
+	naval_check(bed.afloat_start_ok(), "a bed aboard at its owner's mooring is a home")
+	bed.persistence_bed_owner_ckey = "someoneelse"
+	naval_check(!bed.afloat_start_ok(), "at someone else's mooring it is not")
+	bed.persistence_bed_owner_ckey = "probeowner"
+	C.set_anchor(FALSE)
+	naval_check(!bed.afloat_start_ok() && !L.platform(), "with her anchor up she is neither a home nor a platform")
+	var/obj/structure/bed/ashore = new(locate(10, 20, 2))
+	naval_check(ashore.afloat_start_ok(), "a bed ashore is unchanged")
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(30, 8, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	C.set_anchor(TRUE)
+	naval_check(L.mooring_buoy() == B && !L.platform() && L.seep_rate() > 0, "with a mast she is a moored vessel, not a platform")
+	naval_check(!mooring_take_up(B, H) && !QDELETED(B), "someone else cannot take up the mooring")
+	qdel(mast)
+	qdel(bed)
+	qdel(ashore)
+	qdel(H)
+	C.set_anchor(FALSE)
+
+/proc/aboard_checks()
+	var/wind_was = map.windspeedvar
+	var/from_was = map.winddirection
+	map.windspeedvar = 1
+	map.winddirection = "West"
+	var/obj/structure/hull_tiller/tiller = bilge_hull(22, 44, 24, 50, "Lugger")
+	var/datum/craft/C = tiller.craft
+	var/datum/hull_ledger/L = C.ledger
+	var/mob/living/human/naval_probe/H = new(locate(23, 45, 2))
+	H.stat = CONSCIOUS
+	L.step_aboard(30)
+	naval_check(H.sea_legs == 0, "lying at anchor earns no sea legs")
+	var/obj/structure/vehicleparts/movement/sail/mast = new(locate(23, 48, 2))
+	mast.sails = TRUE
+	C.fit_drives()
+	C.set_anchor(FALSE)
+	C.set_speed(VESSEL_SPEED_SLOW)
+	naval_check(L.under_way(), "under way")
+	L.step_aboard(30)
+	naval_check(abs(H.sea_legs - 0.5) < 0.01 && H.sea_legs_name() == "no sea legs yet", "half a minute under way earns half a point ([H.sea_legs])")
+	for (var/i = 1 to 200)
+		L.step_aboard(30)
+	naval_check(H.sea_legs == 100 && H.sea_legs_name() == "an old salt's sea legs", "a hundred minutes under way earns them all")
+	H.sea_legs_at = world.realtime - 20 MINUTES
+	naval_check(abs(H.sea_legs_now() - 99) < 0.05, "twenty minutes ashore fade them by a point ([H.sea_legs])")
+	// Seasickness only without sea legs.
+	naval_check(!H.seasick_roll(30), "with sea legs nobody is sick")
+	H.sea_legs = 0
+	var/sick = FALSE
+	for (var/i = 1 to 100)
+		if (H.seasick_roll(30))
+			sick = TRUE
+			break
+	naval_check(sick && H.seasick_next > world.time, "without them a rough sea makes you sick")
+	naval_check(!H.seasick_roll(30), "but not twice in five minutes")
+	// Scurvy.
+	var/gate_was = map.diet_penalties
+	map.diet_penalties = TRUE
+	H.diet_ensure()
+	H.diet_reserves["vitamins"] = 0
+	for (var/i = 1 to 3599)
+		H.handle_scurvy()
+	naval_check(H.scurvy_recovery_factor() == 1 && isnull(H.scurvy_text()), "an hour short of vitamins shows nothing yet")
+	H.handle_scurvy()
+	naval_check(H.scurvy_recovery_factor() == 0.75 && findtext(H.scurvy_text(), "scurvy"), "then scurvy slows stamina recovery to three quarters")
+	H.scurvy = 7200
+	naval_check(H.scurvy_recovery_factor() == 0.5, "bad scurvy halves it")
+	H.diet_reserves["vitamins"] = 60
+	for (var/i = 1 to 1800)
+		H.handle_scurvy()
+	naval_check(H.scurvy == 0 && H.scurvy_recovery_factor() == 1, "vitamins cure it four times as fast as it came")
+	map.diet_penalties = FALSE
+	H.scurvy = 0
+	H.diet_reserves["vitamins"] = 0
+	H.handle_scurvy()
+	naval_check(H.scurvy == 0, "where the diet does not matter there is no scurvy")
+	map.diet_penalties = gate_was
+	map.windspeedvar = wind_was
+	map.winddirection = from_was
+	qdel(mast)
+	qdel(tiller)
+
 // Stations and the watch (hull_watch.dm).
 /proc/watch_checks()
 	var/obj/structure/hull_tiller/tiller = bilge_hull(52, 5, 54, 14, "Snow")
@@ -1368,6 +1592,10 @@ var/naval_runtime_error = FALSE
 		anchor_checks()
 		rigging_checks()
 		duties_checks()
+		aboard_checks()
+		life_ring_checks()
+		sea_hazard_checks()
+		floating_home_checks()
 		capstan_checks()
 		watch_checks()
 		fouling_checks()

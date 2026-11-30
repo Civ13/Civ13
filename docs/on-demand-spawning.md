@@ -73,3 +73,12 @@ new animals are refused there with 20% per remembered kill (at most 90%),
 and one kill is forgotten each half hour. Trap lines (`stone_age_traps.dm`)
 roll their catches when someone looks, so on wildlife ground they count one
 unseen animal unless the block holds three or more remembered kills.
+
+## Surface sea life
+
+`/datum/on_demand_population/sea_surface` (`code/modules/naval/sea_surface_life.dm`)
+keeps dolphins and sharks on the open sea around players aboard a ship under
+way (not dived) or swimming in open salt water: four around each, placed 10 to
+16 tiles out, gone once nobody is within 30, at most 24 on the map. They stay
+on open sea and never pass under a hull. Probe: `sea_hazard_checks()` in
+`tests/naval_carrier/bilge_probe.dm`.

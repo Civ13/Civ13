@@ -210,7 +210,7 @@ class GaiaSpawn(unittest.TestCase):
         f=Fixture(); target=f.patch(); f.draws=[10,10]
         lobby=NS(client=NS(ckey='owner',key='Owner',owner_key=lambda:'owner'),faction_start_destination=lambda:None)
         bed_turf=tile(z=1)
-        f.bed=NS(turf=bed_turf,valid_character_bed=lambda human:True)
+        f.bed=NS(turf=bed_turf,valid_character_bed=lambda human:True,valid_start_bed=lambda human:True)
         f.region=True
         self.assertIs(f.new_player_destination(lobby),bed_turf)
         self.assertEqual(f.draw_count,0)
@@ -230,7 +230,7 @@ class GaiaSpawn(unittest.TestCase):
         self.assertIs(f.new_player_destination(lobby),near)
         self.assertEqual(f.draw_count,0)
         bed_turf=tile(z=1)
-        f.bed=NS(turf=bed_turf,valid_character_bed=lambda human:True)
+        f.bed=NS(turf=bed_turf,valid_character_bed=lambda human:True,valid_start_bed=lambda human:True)
         f.region=True
         self.assertIs(f.new_player_destination(lobby),bed_turf)
         f.near_people=None; f.region=False

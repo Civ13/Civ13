@@ -367,3 +367,92 @@ are left out.
   trims it too. `aback` is not saved; the ship's work lists sails aback.
 
 Probe: `capstan_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Living aboard: sea legs, seasickness and scurvy
+
+Code: `code/modules/naval/life_aboard.dm` (life-at-sea phase 3a).
+
+- **Sea legs** (`sea_legs`, 0 to 100) grow by a point a minute for everyone
+  aboard a built hull while she is under way (`step_aboard`, from
+  `step_ledger`), and fade a point every 20 minutes ashore, worked out from
+  `sea_legs_at` (world.realtime) the next time they are read.
+- **Seasickness:** under way in wind 3 or more, someone with fewer than 50 sea
+  legs rolls each step: (50 - legs) x 0.4% per half minute. Sick, they lose 3
+  mood and vomit, at most once in 5 minutes.
+- **Scurvy** (`scurvy`, life ticks) builds a point a tick where diet penalties
+  are on and the vitamins reserve is depleted (below 13.3), and falls 4 a tick
+  once vitamins are adequate (40). At 3600 stamina recovers at 0.75
+  (`diet_recovery_factor`), at 7200 at 0.5. Check Diet says so.
+- Both travel between regions in the `sea` entry of the travel `condition`.
+
+Probe: `aboard_checks()` in `tests/naval_carrier/bilge_probe.dm`; travel in
+`tests/travel_condition/probe.dm`.
+
+## Life rings and the sea still
+
+Code: `code/modules/naval/life_ring.dm` (life-at-sea phase 3b).
+
+- **Life ring** (4 cloth, Wagons & Ships): held in either hand, it floats its
+  holder in deep open water the way a lifejacket does (`holds_life_ring`, in
+  the floating check of `human_helpers.dm`). Thrown, it lies flat on the water
+  where it lands and can be picked up by a swimmer.
+- **Sea still** (10 copper, Wagons & Ships): salt water poured into its pan
+  (100 units) boils off at a unit a step into a 100-unit fresh tank while a lit
+  brazier, stove or oven stands within a tile. An empty open container used on
+  it draws the fresh water; once the pan boils dry it scrapes out the salt.
+
+Probe: `life_ring_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Weather and life at sea: lightning, the sea state, flotsam, dolphins and sharks
+
+Code: `code/modules/naval/sea_hazards.dm` and `sea_surface_life.dm`
+(life-at-sea phase 4).
+
+- **Lightning seeks masts.** A storm's bolt that would land within 6 tiles of
+  a ship's mast standing under the open sky strikes the mast instead
+  (`sea_mast_catching`, from `weather_lightning_step`). A lightning rod in
+  reach still takes it first, so one on her deck guards her. The strike burns
+  through a sail that is set (torn, mended with cloth), burns whoever is aloft
+  (25) and brings them down, and burns and knocks down anyone beside the mast
+  (10).
+- **Sea state.** Under way on the open sea her tiller reads it out
+  (`weather_sea_state`: calm, choppy, rough or raging).
+- **Flotsam.** A ship under way with a player aboard has a 3% chance a step
+  of passing floating wreckage 10 to 14 tiles off, out of sight (at most 12
+  afloat on the map; `map.sea_flotsam_afloat`). It floats, is never saved, and
+  sinks after 15 minutes once nobody is watching. Anyone beside it hauls it in
+  (3 s) for 2 to 5 planks, and sometimes rope, cloth or a cask.
+- **Dolphins and sharks** are an on-demand population
+  (docs/on-demand-spawning.md). Dolphins close in on a ship under way and ride
+  alongside, lifting the mood of those aboard who see them (3, at most once in
+  30 minutes). Sharks circle; a swimmer within 6 tiles (12 when bleeding)
+  draws one in and it bites (15) every 5 seconds. Nobody on a deck is bitten.
+  Seabirds over fish are the existing fish signs.
+
+Probe: `sea_hazard_checks()` in `tests/naval_carrier/bilge_probe.dm`.
+
+## Floating homes: moorings, houseboats and platforms
+
+Code: `code/modules/naval/floating_homes.dm` (life-at-sea phase 5).
+
+- **Mooring tackle** (10 rope, Wagons & Ships) is used on open deep water from
+  a deck, a pier or the shore (the water's `attackby` in
+  `fishing_grounds.dm`), like a longline. It lays a yellow **mooring buoy**
+  owned by whoever laid it (`owner_ckey`, `owner_name`); only they can haul it
+  up again.
+- A mooring buoy within two tiles of a hull holds her when her anchor is
+  called down, as a mooring post or bollard does (`mooring()` in
+  `hull_anchors.dm`), whatever her size. `mooring_buoy()` names the buoy she
+  lies to; nothing about it is stored.
+- **Houseboats.** A bed aboard a built hull is a start bed (`valid_start_bed`,
+  used by `region_home_bed_spawn` and the Nomads start) only while she lies to
+  a mooring of the bed's owner. A sleeper's return to their bed
+  (`valid_character_bed`) is unchanged.
+- **Floating platforms.** A boat or ship (not a small craft) with no fitted
+  drives lying to a mooring buoy is a floating platform: the tiller says so and
+  her seams let nothing in (`seep_rate()` is 0).
+- **Power and data** use the existing rules, untested here: subsea cable on
+  open surface water joins the seabed cable below (`subsea_cable.dm`), and
+  wiring that runs onto a hull's deck parts if she sails.
+
+Probe: `floating_home_checks()` in `tests/naval_carrier/bilge_probe.dm`.
