@@ -43,7 +43,10 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 		skill = getStatCoeff(weapon.vars["stat"])
 	if (skill >= COMBAT_REACTION_SKILL)
 		return TRUE
-	return !weapon && martial_school && martial_rank(martial_school) >= MARTIAL_RANK_STUDENT
+	if (!martial_school || martial_rank(martial_school) < MARTIAL_RANK_STUDENT)
+		return FALSE
+	// A weapon school unlocks them with its own weapon (martial_weapons.dm).
+	return weapon ? martial_school_weapon_ok(weapon) : !martial_school_weapon(martial_school)
 
 /// The weapon in the active hand, if any. Wraps and gloves are worn, not held.
 /mob/living/human/proc/combat_reaction_weapon()
@@ -94,20 +97,33 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 		if ("hard_hand")
 			if (trigger == COMBAT_TRIGGER_INCOMING && !attacking_weapon)
 				return "block_counter"
+	// Every melee weapon school parries with its weapon; archery has no reflex.
+	var/family = martial_school_weapon(martial_school)
+	if (family && family != "bow" && trigger == COMBAT_TRIGGER_INCOMING)
+		return "weapon_parry"
 	return null
+
+/// Hands ready for the school's reflex: free for an unarmed school, holding
+/// the school's weapon for a weapon school.
+/mob/living/human/proc/martial_reflex_hands_ok()
+	if (martial_school_weapon(martial_school))
+		return !!martial_held_school_weapon()
+	return combat_hands_free()
 
 /mob/living/human/proc/martial_reflex_try(mob/living/attacker, trigger, zone, obj/item/attacking_weapon)
 	if (!martial_school || a_intent == I_HELP || world.time < next_martial_reflex)
 		return FALSE
 	if (world.time - next_click < MARTIAL_REFLEX_IDLE - 1)
 		return FALSE // only while not busy clicking
-	if (!combat_hands_free() || !combat_reaction_ready(attacker, MARTIAL_REFLEX_STAMINA))
+	if (!martial_reflex_hands_ok() || !combat_reaction_ready(attacker, MARTIAL_REFLEX_STAMINA))
 		return FALSE
 	var/reflex = martial_reflex_for(trigger, zone, attacking_weapon)
 	if (!reflex)
 		return FALSE
 	var/rank = clamp(martial_rank(martial_school), MARTIAL_RANK_NONE, MARTIAL_RANK_MASTER)
 	var/chance = martial_reflex_chance[rank + 1]
+	if (chance > 0)
+		chance += martial_reflex_bonus()
 	if (chance <= 0 || !prob(min(95, chance * physical_contest_ratio(src, attacker, 0, 1))))
 		return FALSE
 	next_martial_reflex = world.time + MARTIAL_REFLEX_COOLDOWN
@@ -127,6 +143,10 @@ var/global/list/martial_reflex_chance = list(0, 0, 25, 45, 65)
 			visible_message(SPAN_WARNING("[src] blocks [attacker]'s punch!"), SPAN_NOTICE("You block and counter."))
 			body_motion_parry(attacker)
 			combat_react_strike(attacker, null, null, null)
+		if ("weapon_parry")
+			var/obj/item/held = get_active_hand()
+			visible_message(SPAN_WARNING("[src] turns [attacker]'s attack aside with \the [held]!"), SPAN_NOTICE("You parry the attack with \the [held]."))
+			body_motion_parry(attacker)
 	playsound(loc, 'sound/weapons/thudswoosh.ogg', 40, TRUE, -1)
 	adaptStat("dexterity", 1)
 	in_combat_reaction = FALSE

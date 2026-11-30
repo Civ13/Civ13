@@ -98,35 +98,44 @@
 
 /obj/structure/martial_gear/examine(mob/user, distance = -1)
 	. = ..()
-	to_chat(user, SPAN_NOTICE("Strike it with a bare or wrapped hand on harm intent for a drill set. It teaches your martial school faster than forms alone, and never hurts your hand."))
+	to_chat(user, SPAN_NOTICE("Strike it with a bare or wrapped hand on harm intent for a drill set. It teaches your martial school faster than forms alone, and never hurts your hand. A weapon school drills by striking it with its weapon instead."))
 
 /obj/structure/martial_gear/attack_hand(mob/living/human/H)
 	if (!istype(H) || H.a_intent != I_HARM)
 		return ..()
 	H.drill_martial_gear(src)
 
+// A weapon school drills its weapon on the bag, dummy or mat (martial_weapons.dm).
+/obj/structure/martial_gear/attackby(obj/item/I, mob/living/human/H)
+	if (!istype(H) || H.a_intent != I_HARM || !H.martial_school_weapon_ok(I) || martial_school_weapon(H.martial_school) == "bow")
+		return ..()
+	H.drill_martial_gear(src, I)
+
 // Overridden by the probe, which has no do_after timing.
 /mob/living/human/proc/martial_drill_wait(atom/target)
 	return do_after(src, MARTIAL_DRILL_TIME, target)
 
-/mob/living/human/proc/drill_martial_gear(obj/structure/martial_gear/G)
-	var/refusal = conditioning_refusal()
+/mob/living/human/proc/drill_martial_gear(obj/structure/martial_gear/G, obj/item/weapon = null)
+	var/refusal = weapon ? martial_weapon_drill_refusal(weapon) : conditioning_refusal()
 	if (refusal)
 		to_chat(src, SPAN_WARNING(refusal))
 		return FALSE
 	visible_message(SPAN_NOTICE("[src] drills against [G.drill_noun]."), SPAN_NOTICE("You start drilling against [G.drill_noun]."))
 	do_attack_animation(G)
-	playsound(get_turf(G), "punch", 25, TRUE, -1)
+	playsound(get_turf(G), (weapon && weapon.hitsound) ? weapon.hitsound : "punch", 25, TRUE, -1)
 	if (!martial_drill_wait(G))
 		return FALSE
-	refusal = conditioning_refusal()
+	refusal = weapon ? martial_weapon_drill_refusal(weapon) : conditioning_refusal()
 	if (refusal)
 		to_chat(src, SPAN_WARNING(refusal))
 		return FALSE
 	var/rate = 1 - exercise_fatigue / 8
 	exercise_spend(2)
-	practice_unarmed(1)
-	if (martial_school)
+	if (!weapon)
+		practice_unarmed(1)
+	if (martial_school && !weapon && martial_school_weapon(martial_school))
+		to_chat(src, SPAN_NOTICE("You finish a drill set. Your school drills with its weapon: strike the gear with it to train your school."))
+	else if (martial_school)
 		martial_practice(G.martial_drill_bonus(src) * rate)
 		to_chat(src, SPAN_NOTICE("You finish a drill set. [martial_status_text()]"))
 	else
