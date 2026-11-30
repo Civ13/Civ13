@@ -107,6 +107,8 @@ Each school opens with its own research under Martial Disciplines. A school can 
 
 **Choosing a school.** Use **Choose martial school** in the IC tab and pick a school you know the research for; you start as a Novice. You can leave your school at any time and keep your progress in it, so you can return later. After any change you wait 7 real days before you can take up a school again.
 
+**Starting with a school.** In **Character Setup**, the **Martial school** tab lets you pick a school for your next new character. They are born following it as a Novice, with no research needed and no wait, so they can leave it at once if they change their mind. A school is only taken if its era has reached the land you are born in; otherwise you start with none. A school from Character Setup gives nothing a Novice doesn't have: the ranks still come from training.
+
 **Training.** You can train all the way to Master on your own, and company or gear only makes it faster:
 
 - **Practise martial forms** in the IC tab runs through your school's drills. Empty both hands and stay put for about eight seconds. A set tires you like any other exercise, and the more tired you are, the less it teaches.
