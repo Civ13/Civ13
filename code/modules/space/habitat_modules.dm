@@ -16,6 +16,8 @@
 // oxygen, the scrubber removes CO2 and the heater holds 20 C. Plants growing
 // in a module's hydroponics trays turn CO2 back into oxygen.
 //
+// On the seabed a module takes water instead of venting (habitat_water.dm).
+//
 // Cable runs in through an open hatch like any other floor. Nothing here
 // stores world.time.
 // ============================================================
@@ -68,13 +70,17 @@ var/global/list/habitat_cores = list()
 			return C
 	return null
 
+// A flooded module (habitat_water.dm) cannot be breathed and is as cold as
+// the sea around it.
 /turf/floor/habitat/outside_air_breathable()
 	var/obj/structure/habitat_core/C = habitat_core()
-	return C ? C.air().breathable() : FALSE
+	return C ? (C.air().breathable() && !C.flooded()) : FALSE
 
 /turf/floor/habitat/outside_ambient_c()
 	var/obj/structure/habitat_core/C = habitat_core()
-	return C ? C.air().temperature : barren_ambient_c()
+	if (!C)
+		return barren_ambient_c()
+	return C.flooded() ? C.outside_c() : C.air().temperature
 
 // ---------------------------------------------------------------- hatch
 
@@ -131,6 +137,8 @@ var/global/list/habitat_cores = list()
 		ledger = new /datum/habitat_ledger(volume())
 		if (!ledger.from_list(list("volume" = volume(), "oxygen" = air_oxygen, "co2" = air_co2, "inert" = air_inert, "temperature" = air_temperature)))
 			ledger.temperature = BARREN_AMBIENT_C
+		// Water on the floor leaves less room for the air.
+		ledger.resize(pocket_volume())
 	return ledger
 
 /obj/structure/habitat_core/proc/store_air()
@@ -232,16 +240,20 @@ var/global/list/habitat_cores = list()
 /obj/structure/habitat_core/process()
 	if (!clients.len)
 		return
-	barren_hazards_pulse()
+	if (!submerged())
+		barren_hazards_pulse()
 	step_air(HABITAT_TICK_SECONDS, breathers())
 
-// One bounded step: breathing, leaks and cooling, then plants and machines,
-// then mixing through open hatches.
+// One bounded step: breathing, leaks and cooling, then water, then plants and
+// machines, then mixing through open hatches. Under water a breach floods
+// the module instead of venting its air (habitat_water.dm).
 /obj/structure/habitat_core/proc/step_air(seconds, occupants)
 	var/datum/habitat_ledger/L = air()
-	if (!L.advance(seconds, occupants, breaches(), barren_ambient_c()))
+	var/holes = breaches()
+	if (!L.advance(seconds, occupants, submerged() ? 0 : holes, outside_c()))
 		return FALSE
 	var/dt = habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS)
+	flood_step(holes, dt)
 	for (var/turf/T in interior())
 		for (var/obj/structure/hydroponics_tray/P in T)
 			if (P.crop && P.stage > 0)
@@ -252,6 +264,7 @@ var/global/list/habitat_cores = list()
 				orbit_machine_heat(L, M, dt)
 	orbit_module_heat(L, dt)
 	for (var/obj/structure/habitat_core/N in open_neighbours())
+		spread_water(N, dt)
 		L.mix_with(N.air())
 		N.store_air()
 	store_air()
@@ -261,9 +274,14 @@ var/global/list/habitat_cores = list()
 	..()
 	var/datum/habitat_ledger/L = air()
 	to_chat(user, SPAN_NOTICE("[capitalize(kind)] module: [round(L.pressure_kpa())] kPa, [round(L.oxygen_kpa(), 0.1)] kPa oxygen, [round(L.co2_kpa(), 0.1)] kPa CO2, [round(L.temperature)] C."))
+	var/sea = water_report()
+	if (sea)
+		to_chat(user, flooded() ? SPAN_DANGER(sea) : SPAN_NOTICE(sea))
 	var/holes = breaches()
 	if (holes)
 		to_chat(user, SPAN_DANGER("[holes] breach[holes == 1 ? "" : "es"] in the hull!"))
+	else if (flooded())
+		to_chat(user, SPAN_DANGER("The module is flooded. Patch the hull and pump it out."))
 	else if (!L.breathable())
 		to_chat(user, SPAN_WARNING("The air in here is not safe to breathe."))
 
@@ -313,6 +331,10 @@ var/global/list/habitat_cores = list()
 	if (direction == "down")
 		habitat_move_gas(A, B, A.oxygen + A.co2 + A.inert)
 	else
+		// Under water the incoming air blows the flooded lock dry through its
+		// outer valve (the outer hatch is shut, so nothing comes back in).
+		set_water(0)
+		A.resize(volume())
 		var/want = B.pressure_kpa() * A.volume - A.pressure_kpa() * A.volume
 		if (want > 0)
 			// Take enough from the partner that what arrives evens the pressures.
@@ -473,6 +495,8 @@ var/global/list/habitat_cores = list()
 /proc/habitat_unfold(turf/centre, kind, core_type = /obj/structure/habitat_core, outer_dir = SOUTH, furnish = TRUE)
 	var/r = HABITAT_MODULE_RADIUS
 	var/z = centre.z
+	// On the seabed the module remembers its depth zone (habitat_water.dm).
+	var/zone = sea_zone_of(centre)
 	var/list/docked_dirs = list()
 	for (var/dir in cardinal)
 		var/turf/far = centre
@@ -492,6 +516,7 @@ var/global/list/habitat_cores = list()
 	var/obj/structure/habitat_core/C = new core_type(centre)
 	C.kind = kind
 	C.name = "[kind] core"
+	C.sea_zone = zone
 	C.fill_fresh()
 	if (kind == "airlock")
 		var/outer = length(docked_dirs) ? turn(docked_dirs[1], 180) : outer_dir
@@ -646,10 +671,14 @@ var/global/list/habitat_cores = list()
 
 /obj/structure/life_support/electrolyser/work(datum/habitat_ledger/L, seconds)
 	var/want = HABITAT_SEA_OXYGEN_KPA * L.volume - L.oxygen
-	if (want <= 0 || water <= 0 || !has_power())
+	// Under water it draws the sea around the module (habitat_water.dm).
+	var/sea = habitat_seawater_at(src)
+	if (want <= 0 || (!sea && water <= 0) || !has_power())
 		return FALSE
-	var/made = min(want, HABITAT_ELECTROLYSIS_PER_SECOND * seconds, water / HABITAT_WATER_PER_OXYGEN)
-	water = max(0, water - made * HABITAT_WATER_PER_OXYGEN)
+	var/made = min(want, HABITAT_ELECTROLYSIS_PER_SECOND * seconds)
+	if (!sea)
+		made = min(made, water / HABITAT_WATER_PER_OXYGEN)
+		water = max(0, water - made * HABITAT_WATER_PER_OXYGEN)
 	L.add_gas(made)
 	return TRUE
 
