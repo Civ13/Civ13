@@ -50,9 +50,20 @@ class Carriers(unittest.TestCase):
         self.assertIn("for (var/germ in germ_reagent_disease)", kill)
         for germ in ("cholera", "typhus", "plague", "worm_eggs", "malaria"):
             self.assertIn(f'"{germ}" = ', self.severe)
-        for path, count in (("oven.dm", 3), ("pot.dm", 3), ("cooked_meals.dm", 1)):
-            text = read("code/game/objects/structures/kitchen/" + path)
-            self.assertEqual(text.count("reagents.kill_germs()"), count, path)
+        kitchen = "code/game/objects/structures/kitchen/"
+        oven = read(kitchen + "oven.dm")
+        pot = read(kitchen + "pot.dm")
+        meals = read(kitchen + "cooked_meals.dm")
+        cleanup = proc(pot, "/obj/structure/pot/proc/clean_boiled_reagents(")
+        self.assertEqual(cleanup.strip().splitlines()[1:], [
+            '\tholder.del_reagent("food_poisoning")',
+            "\tholder.kill_germs()",
+        ])
+        self.assertEqual(oven.count("reagents.kill_germs()"), 3)
+        self.assertEqual(pot.count("clean_boiled_reagents(F.reagents)"), 2)
+        self.assertEqual(pot.count("clean_boiled_reagents(reagents)"), 1)
+        self.assertEqual(meals.count("clean_boiled_reagents(reagents)"), 1)
+        for text in (oven, pot, meals):
             self.assertNotIn('del_reagent("cholera")', text)
 
     def test_malaria_in_blood_only_and_worm_eggs_in_gut_only(self):

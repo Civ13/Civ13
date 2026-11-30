@@ -222,8 +222,7 @@
 						if (F.reagents)
 							F.reagents.multiply_reagent("nutriment", 4)
 							F.reagents.multiply_reagent("protein", 2)
-							F.reagents.del_reagent("food_poisoning")
-							F.reagents.kill_germs()
+							clean_boiled_reagents(F.reagents)
 						F.boiled = TRUE
 						F.raw = FALSE
 				else
@@ -249,14 +248,12 @@
 						if (istype(I, /obj/item/weapon/reagent_containers/food))
 							var/obj/item/weapon/reagent_containers/food/F = I
 							if (F.reagents)
-								F.reagents.del_reagent("food_poisoning")
-								F.reagents.kill_germs()
+								clean_boiled_reagents(F.reagents)
 								stew_nutriment += round(F.reagents.get_reagent_amount("nutriment")/bowls)
 								stew_protein += round(F.reagents.get_reagent_amount("protein")/bowls)
 								stew_nutriment_desc |= F.name
 					// Boiling kills germs from the water, but salt stays in the stew.
-					reagents.del_reagent("food_poisoning")
-					reagents.kill_germs()
+					clean_boiled_reagents(reagents)
 					for (var/datum/reagent/R in reagents.reagent_list)
 						R.volume /= bowls
 					reagents.update_total()
@@ -270,6 +267,11 @@
 			state = STATE_WATER
 
 	update_icon()
+
+// Boiling removes food poisoning and germs while preserving other reagents.
+/obj/structure/pot/proc/clean_boiled_reagents(datum/reagents/holder)
+	holder.del_reagent("food_poisoning")
+	holder.kill_germs()
 
 /obj/structure/pot/examine(mob/user)
 	..(user)
