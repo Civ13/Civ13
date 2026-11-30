@@ -907,6 +907,8 @@ Use the diving station and choose **Dive**. She goes down onto the dark water un
 - To come up, use the diving station and choose **Surface**. Blowing her tanks takes one breath of air from the bank for every tile of her hull, so with too little air she stays down until power refills it.
 - If she floods too far she loses her trim and lies on the bottom like any foundered hull. Patch her and pump her out to raise her.
 
+**Docking to a seabed base.** Build a watertight door into the edge of her hull. Dived, bring that door right up against a hatch in the hull of an [underwater base](Guide_to_Underwater_Bases.md) module, such as an airlock's outer hatch. The door and the hatch then make a sealed collar: open both and her crew walk between the base and the submarine without diving suits, and neither floods. Shut the door and the hatch before she leaves. If she moves off with them open, or the module floods, the sea comes in as usual.
+
 ### Ship's boats
 
 A ship with a deck, whether a [hull you built yourself](#building-your-own-hull), a [slipway ship](#slipway-ships) or an aircraft carrier, can carry a [modular boat](#modular-ships) on her deck and put it back in the water wherever she stops. Craft a **boat davit** (10 wood, vehicle parts, the same research as boats) and build it on her deck. The davit's **cradle** is the patch of deck ahead of it, 3 by 3 tiles to begin with. Click the davit to:
