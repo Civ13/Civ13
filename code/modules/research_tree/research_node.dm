@@ -1246,6 +1246,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/hive_tool" = "advanced_agriculture",
 		"/obj/item/bee_smoker" = "advanced_agriculture",
 		"/obj/structure/honey_extractor" = "advanced_agriculture",
+		// Farm machinery (farm_machinery.dm).
+		"/obj/item/weapon/material/scythe/old" = "iron_tools",
+		"/obj/structure/closet/crate/cart/seed_drill" = "advanced_agriculture",
+		"/obj/structure/closet/crate/cart/reaper" = "advanced_agriculture",
+		"/obj/structure/closet/crate/rover_trailer/gang_plough" = "automobiles",
+		"/obj/structure/closet/crate/rover_trailer/combine" = "power_tools",
 		"/obj/item/weapon/trap_kit/snare" = "basic_tools",
 		"/obj/item/weapon/trap_kit/deadfall" = "basic_tools",
 		"/obj/item/weapon/trap_kit/weir" = "basic_tools",
