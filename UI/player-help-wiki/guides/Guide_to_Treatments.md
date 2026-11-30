@@ -246,6 +246,7 @@ works.
 | Bed rest | doubles the body's fight | from the start |
 | Plenty to drink | eases the ache | from the start |
 | A sickroom | a very slow full course | Field Surgery (313 B.C.) |
+| A clean sickroom | half again as fast as a sickroom | Sanitation (1713) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
 
@@ -260,6 +261,7 @@ works.
 | Bed rest | doubles the body's fight | from the start |
 | Plenty to drink | eases the ache | from the start |
 | A sickroom | a very slow full course | Field Surgery (313 B.C.) |
+| A clean sickroom | half again as fast as a sickroom | Sanitation (1713) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
 
@@ -273,6 +275,7 @@ works.
 | --- | --- | --- |
 | Salted, sweetened water | replaces lost fluid and helps the body fight it | from the start |
 | A sickroom | a very slow full course | Field Surgery (313 B.C.) |
+| A clean sickroom | half again as fast as a sickroom | Sanitation (1713) |
 | Saline glucose drip | replaces lost fluid and helps the body fight it | Surgical Theory (1713) |
 | Chewed healing herbs | a slow full course | from the start |
 | Penicillin | a fast full course | Pharmacology (1903) |
@@ -288,6 +291,7 @@ works.
 | Bed rest | doubles the body's fight | from the start |
 | Plenty to drink | eases the ache | from the start |
 | A sickroom | a very slow full course | Field Surgery (313 B.C.) |
+| A clean sickroom | half again as fast as a sickroom | Sanitation (1713) |
 | Quinine | a full course | from the start |
 | Chewed healing herbs | a slow full course | from the start |
 
