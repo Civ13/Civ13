@@ -294,6 +294,21 @@ def world_neighbours(table=None):
     return out
 
 
+def link_distances(start, links):
+    """{region id: links walked from start} over a world_neighbours map (start itself is 0)."""
+    distances = {start: 0}
+    frontier = [start]
+    while frontier:
+        following = []
+        for here in frontier:
+            for there in sorted(links.get(here) or ()):
+                if there not in distances:
+                    distances[there] = distances[here] + 1
+                    following.append(there)
+        frontier = following
+    return distances
+
+
 def load_group(path, persist_ports=True):
     group = json.loads(Path(path).read_text(encoding='utf-8-sig'))
     if not isinstance(group, dict):
@@ -1281,20 +1296,40 @@ class RegionHost(Host):
         with self.group_slot('handover.lock', 'handover', self.record, wait_seconds):
             yield
 
+    # Val (2026-11-30): after an update, regions compile in the order players reach them: the
+    # gateway every player enters through, the tutorial, the mainland (Gaia), then the lands and
+    # oceans by their link distance from the mainland over the world links table (Atlantic Ocean
+    # first). A region the table does not join to the mainland follows every reachable one,
+    # land before sea before the specialty worlds.
+    MAINLAND_COMPILE_TIER = 2
+    UNREACHED_COMPILE_TIER = 100
+
     @staticmethod
-    def compile_tier(group, region_id):
+    def compile_tier(group, region_id, links=None):
         kind = next((r['kind'] for r in group['regions'] if r['id'] == region_id), None)
-        if region_id == group['mainland'] or kind == 'GATEWAY':
+        mainland = group['mainland']
+        if kind == 'GATEWAY':
             return 0
-        if kind in ('SURFACE', 'UNDERGROUND'):
+        if kind == 'TUTORIAL':
             return 1
+        tier = RegionHost.MAINLAND_COMPILE_TIER
+        if region_id in (mainland, group.get('start_region')):
+            return tier
+        distance = link_distances(mainland, world_neighbours() if links is None else links).get(region_id)
+        if distance:
+            return tier + distance
+        base = RegionHost.UNREACHED_COMPILE_TIER
+        if kind in ('SURFACE', 'UNDERGROUND'):
+            return base + 1
         if kind == 'OCEANIC':
-            return 2
-        return 3  # expedition, tutorial, orbital, rail yard, battle and other specialty worlds
+            return base + 2
+        return base + 3  # expedition, orbital, rail yard, battle and other specialty worlds
 
     def has_compile_priority(self, group=None):
+        """The mainland and the gateway: the worlds every other region depends on."""
         group = group if group is not None else load_group(self.config['group_config'])
-        return self.compile_tier(group, self.config['region']) == 0
+        return (self.compile_tier(group, self.config['region']) in (0, self.MAINLAND_COMPILE_TIER)
+                and (self.config['region'] == group['mainland'] or self.is_gateway()))
 
     def higher_compile_waiting(self, directory, tier):
         for marker in directory.glob('*.json'):
@@ -1325,9 +1360,11 @@ class RegionHost(Host):
             marker = directory / (secrets.token_hex(16) + '.json')
             write_json_atomic(marker, {'pid': os.getpid(), 'started': int(time.time()), 'tier': tier})
             if tier == 0:
-                yield_to = None  # neither first-priority world yields to the other
+                yield_to = None  # the gateway, which every player enters through, yields to nobody
             else:
-                ordinary_yield = yield_to
+                # The tutorial and the mainland yield only to a compile ahead of them in the access
+                # order, never to another region's requested build.
+                ordinary_yield = yield_to if tier > self.MAINLAND_COMPILE_TIER else None
                 def priority_first():
                     if self.higher_compile_waiting(directory, tier):
                         return 'waiting for a higher-priority region compile'

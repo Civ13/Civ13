@@ -1304,6 +1304,7 @@
 #include "code\modules\1713\computers\modular\router.dm"
 #include "code\modules\1713\computers\modular\site_programs.dm"
 #include "code\modules\1713\computers\modular\terminal.dm"
+#include "code\modules\1713\computers\modular\uplink.dm"
 #include "code\modules\1713\computers\modular\wireless.dm"
 #include "code\modules\1713\gunsmithing\gunsmith.dm"
 #include "code\modules\1713\gunsmithing\blackpowder_assembly.dm"
