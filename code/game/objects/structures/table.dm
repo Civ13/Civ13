@@ -44,17 +44,17 @@
 			if (T != src)
 				qdel(T)
 		update_icon()
-		for (var/direction in list(1,2,4,8,5,6,9,10))
-			if (locate(/obj/structure/table,get_step(src,direction)))
-				var/obj/structure/table/T = locate(/obj/structure/table,get_step(src,direction))
-				T.update_icon()
+		update_neighbor_table_icons()
 
 /obj/structure/table/Destroy()
-	for (var/direction in list(1,2,4,8,5,6,9,10))
-		if (locate(/obj/structure/table,get_step(src,direction)))
-			var/obj/structure/table/T = locate(/obj/structure/table,get_step(src,direction))
-			T.update_icon()
+	update_neighbor_table_icons()
 	..()
+
+/obj/structure/table/proc/update_neighbor_table_icons()
+	for (var/direction in list(1,2,4,8,5,6,9,10))
+		var/obj/structure/table/neighbor = locate(/obj/structure/table, get_step(src, direction))
+		if (neighbor)
+			neighbor.update_icon()
 
 /obj/structure/table/verb/Flip()
 	set category = null
