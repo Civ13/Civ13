@@ -43,6 +43,8 @@ var/global/list/computer_lan_state = null
 	// Machines with a network card, in address order.
 	var/list/hosts = null
 	var/list/switches = null
+	// Routers with either side on this network (router.dm).
+	var/list/routers = null
 
 // Machines the network can carry: two on bare cable, else the powered ports.
 /datum/data_network/proc/capacity()
@@ -73,6 +75,7 @@ var/global/list/computer_lan_state = null
 	N.segments = component
 	N.hosts = list()
 	N.switches = list()
+	N.routers = list()
 	var/list/keys = list()
 	for (var/obj/structure/data_lan_cable/S in component)
 		S.lan_network = N
@@ -83,6 +86,13 @@ var/global/list/computer_lan_state = null
 		for (var/obj/structure/data_switch/W in S.loc)
 			if (W.anchored)
 				N.switches += W
+		for (var/obj/structure/data_router/R in S.loc)
+			if (R.anchored)
+				N.routers |= R
+		for (var/side in list(NORTH, SOUTH, EAST, WEST))
+			for (var/obj/structure/data_router/R in get_step(S, side))
+				if (R.anchored && get_step(R, R.dir) == S.loc)
+					N.routers |= R
 	// Insertion sort by position: addresses stay put across rebuilds.
 	for (var/i = 2 to N.hosts.len)
 		var/j = i
@@ -91,6 +101,10 @@ var/global/list/computer_lan_state = null
 			N.hosts.Swap(j - 1, j)
 			j--
 	return N
+
+// The network under a tile's data cable, or null.
+/proc/computer_lan_network_at(turf/T)
+	return isturf(T) ? computer_lan_network(locate(/obj/structure/data_lan_cable) in T) : null
 
 /proc/computer_clean_hostname(name)
 	name = uppertext(sanitize(copytext("[name]", 1, COMPUTER_HOSTNAME_MAX * 2)))

@@ -21,6 +21,8 @@
 	var/chassis_age = 7
 	var/enabled = FALSE
 	var/case_open = FALSE
+	// A laptop sits wherever it is unfolded: no wrench, it folds instead.
+	var/portable = FALSE
 	var/tmp/active_program = ""
 	// File open in the editor: -1 none, 0 a new unsaved file, else its index.
 	var/tmp/open_file = -1
@@ -60,6 +62,8 @@
 			return "Expansion"
 		if (COMPUTER_SLOT_NET)
 			return "Network"
+		if (COMPUTER_SLOT_POWER)
+			return "Battery"
 	return "Slot"
 
 /obj/structure/modular_computer/proc/modules()
@@ -130,15 +134,23 @@
 		return cpu_tier() ? "Its processor is too slow for [O.name]." : "It has no processor."
 	if (!anchored || !isturf(loc))
 		return "It must be fastened down."
-	if (!draw_cable_power())
+	if (!has_power())
 		return "It has no power."
 	return ""
+
+// Power for running: cable power here; a laptop can also run off its battery.
+/obj/structure/modular_computer/proc/has_power()
+	return draw_cable_power()
+
+// Called once per window action on a running machine; FALSE stops it.
+/obj/structure/modular_computer/proc/spend_power()
+	return TRUE
 
 /obj/structure/modular_computer/proc/operational()
 	return enabled && fault() == ""
 
 /obj/structure/modular_computer/update_icon()
-	icon_state = "[base_icon]_[enabled && powersource && draw_cable_power() ? "on" : "off"]"
+	icon_state = "[base_icon]_[enabled && has_power() ? "on" : "off"]"
 
 /obj/structure/modular_computer/examine(mob/user)
 	..()
@@ -194,7 +206,7 @@
 		to_chat(H, "You [case_open ? "open" : "close"] the case of \the [src].")
 		refresh_windows()
 		return
-	if (is_tool(W, TOOL_WRENCH))
+	if (is_tool(W, TOOL_WRENCH) && !portable)
 		if (enabled)
 			to_chat(H, "<span class='notice'>Turn it off first.</span>")
 			return
