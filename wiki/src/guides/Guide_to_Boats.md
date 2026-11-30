@@ -1015,6 +1015,21 @@ On the way the sea may take a hand, at most once of each kind a voyage:
 
 Sea legs and scurvy stay with you wherever you travel.
 
+### Weather and wildlife at sea
+
+- **The sea state.** While she is under way on the open sea, her tiller tells you whether the sea is calm, choppy, rough or raging.
+- **Lightning.** In a heavy storm, lightning that falls near a ship strikes her mast. It burns through a sail that is set (mend it with cloth used on the mast), and it burns and knocks down anyone up the mast or standing beside it. A **lightning rod** on her open deck takes the strike instead.
+- **Flotsam.** Now and then a ship under way passes floating wreckage. Stand beside it, on deck or swimming, and click it to haul it in: it gives up planks, and sometimes rope, cloth or a cask. Leave it and it sinks.
+- **Dolphins** come to ships under way and ride alongside. Seeing them cheers up the crew.
+- **Sharks** circle in the open sea. A swimmer draws them in, a bleeding one from twice as far, and they bite. Nobody on a deck is in danger: stay aboard, or get out of the water quickly.
+
+### Floating homes
+
+- **Your own mooring.** Use **mooring tackle** (10 rope) on open deep water from a deck, a pier or the shore to lay a yellow mooring buoy. It is yours: only you can haul it up again.
+- **Mooring.** Call her anchor down with the buoy within two tiles of her hull and it holds her, whatever her size, like a mooring post.
+- **Houseboats.** A bed aboard a boat or ship lying at your own mooring works like a bed ashore: your next character starts beside it. Away from your mooring, under way or at someone else's buoy, it does not.
+- **Floating platforms.** A boat or ship with no sail, oars or engine, moored at a buoy, is a floating platform: her seams let no water in, so she makes a dry home on the sea.
+
 ### The waters off each edge
 
 Every voyage sails the waters that lie out over the edge she leaves by, so sailing north from a land is a different voyage from sailing south. When you plot a course, the chart station tells you what waters lie that way and what to expect.
