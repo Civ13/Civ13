@@ -166,7 +166,7 @@ Use **Set Default Language** in the IC tab to choose which language you speak, a
 
 ### How do I travel to another land?
 
-Walk across a border where the land carries on, sail, fly or take a trail. Your character lives in one land at a time, and travelling moves your home with you. See [Travel Between Lands](guides/Guide_to_Travel.md) and [Boats](guides/Guide_to_Boats.md).
+Walk across a border where the land carries on, or sail or fly off the edge of the map. Your character lives in one land at a time, and travelling moves your home with you. See [Travel Between Lands](guides/Guide_to_Travel.md) and [Boats](guides/Guide_to_Boats.md).
 
 ### Why did my new character start in a different land from the one I joined?
 
