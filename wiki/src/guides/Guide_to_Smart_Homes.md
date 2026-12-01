@@ -80,13 +80,13 @@ Anything the hub does not recognise goes to the same helper as **Ask for help**,
 
 ## Station steward
 
-On a space station, build a **station steward** inside a habitat module and cable it like a hub. It watches every module joined to its own through hatches.
+On a space station, build a **station steward** inside a habitat module and cable it like a hub. It watches every module joined to its own through hatches, including the decks above and below through node deck hatches. Devices, speakers and battery banks on another deck reach it when a cable riser joins their grid to its own.
 
 - It announces low oxygen, high CO2, low pressure, hull breaches, flooding and batteries running low, through the console and every smart speaker on its cable, and buzzes the crew's phones. It says so again when every module is safe.
 - Say `steward, air status`, `modules`, `life support`, `how long on batteries`, `docking status` or `altitude`.
 - `seal module 2` or `seal all` closes open hatches. The steward never opens a hatch by voice.
 - Life support machines pair like plugs, so `steward, scrubber off` works for the crew.
-- At the console, the crew can **open a module's hatches**, **bar or unbar a docking port from inside**, choose **who may dock**, and **fire a reboost thruster**. Each needs a confirm button; voice and routines cannot do these.
+- At the console, the crew can **open a module's hatches**, **bar or unbar a docking port from inside**, choose **who may dock**, **fire a reboost thruster** and **steer a module pod** within 12 tiles on its RCS thrusters. Each needs a button press at the console; voice and routines cannot do these.
 
 See [Space Stations](Guide_to_Space_Stations.md) for building the modules themselves.
 
