@@ -388,10 +388,14 @@
 	if (!G)
 		to_chat(src, SPAN_WARNING("Hearings are held at a gavel block. Stand beside one."))
 		return
-	var/id = justice_pick_case(faction, "Hear which case?", "criminal")
+	var/id = justice_pick_case(faction, "Hear which case?")
 	if (!id)
 		return
 	var/list/C = map.justice_case(faction, id)
+	var/book = C["book"]
+	var/civil = book == "civil"
+	var/found = civil ? "Liable" : "Guilty"
+	var/cleared = civil ? "Not liable" : "Not guilty"
 	var/why = justice_recusal(C, justice_judge_account())
 	if (why)
 		to_chat(src, SPAN_WARNING("You cannot hear this case: [why]."))
@@ -426,17 +430,17 @@
 			if (finding == "Quash it")
 				var/list/R = map.justice_record(faction)
 				R["warrants"] -= C["account"]
-	var/verdict = WWinput(src, "[C["name"]], under [C["law"]["text"]]. Your verdict?", "Hearing", "Cancel", list("Guilty", "Not guilty", "Cancel"))
-	if (!(verdict in list("Guilty", "Not guilty")))
+	var/verdict = WWinput(src, "[C["name"]], under [C["law"]["text"]][civil ? ", sued by [C["complainant_name"]]" : ""]. Your verdict?", "Hearing", "Cancel", list(found, cleared, "Cancel"))
+	if (!(verdict in list(found, cleared)))
 		return
 	var/present = A && !QDELETED(A) && get_dist(src, A) <= JUSTICE_CASE_RANGE
-	var/sentence = "Warning"
+	var/sentence = civil ? "Damages" : "Warning"
 	var/amount = 0
 	var/costs = 0
 	var/list/items = null
-	if (verdict == "Guilty")
-		var/list/sentences = justice_hearing_sentences(C["law"], present)
-		sentence = WWinput(src, "The sentence? This law allows up to [lowertext(C["law"]["max"])][present ? "" : "; the accused is absent"].", "Hearing", "Warning", sentences)
+	if (verdict == found)
+		var/list/sentences = civil ? justice_civil_remedies(C["law"], present) : justice_hearing_sentences(C["law"], present)
+		sentence = WWinput(src, "The [civil ? "remedy" : "sentence"]? This law allows up to [lowertext(C["law"]["max"])][present ? "" : "; the accused is absent"].", "Hearing", sentences[1], sentences)
 		if (!(sentence in sentences))
 			return
 		var/room = map.justice_silver_room(faction, C["account"])
@@ -450,33 +454,48 @@
 				amount = player_input(src, "Minutes of their play time (1 to 30):", sentence, 5, "num", null, TRUE)
 				if (!isnum(amount))
 					return
-			if ("Confiscation")
+			if ("Confiscation", "Return of goods")
 				items = justice_pick_confiscation(A)
 				if (!items)
+					return
+			if ("Damages")
+				amount = player_input(src, "Damages in silver (1 to [min(500, room)]):", "Damages", 10, "num", null, TRUE)
+				if (!isnum(amount) || room < 1)
+					return
+				amount = clamp(round(amount), 1, min(500, room))
+			if ("Keep-off order")
+				amount = player_input(src, "Days (1 to 14):", "Keep-off order", 7, "num", null, TRUE)
+				if (!isnum(amount))
 					return
 			if ("Exile")
 				amount = player_input(src, "Days of exile (1 to 7):", "Exile", 3, "num", null, TRUE)
 				if (!isnum(amount))
 					return
-		var/left = map.justice_silver_room(faction, C["account"]) - (sentence == "Fine" ? amount : 0)
+		var/left = map.justice_silver_room(faction, C["account"]) - ((sentence in list("Fine", "Damages")) ? amount : 0)
 		if (left > 0)
 			var/asked = player_input(src, "Court costs on the convicted, in silver (0 to [min(JUSTICE_COSTS_MAX, left)]):", "Costs", 0, "num", null, TRUE)
 			costs = isnum(asked) ? clamp(round(asked), 0, min(JUSTICE_COSTS_MAX, left)) : 0
 	// Everything is checked again after the prompts.
 	C = map.justice_case(faction, id)
-	if (!justice_case_valid(C) || C["state"] != "open" || !justice_court_near(src) || civilization != faction || !justice_can_judge(faction, src, "criminal") || justice_recusal(C, justice_judge_account()))
+	if (!justice_case_valid(C) || C["state"] != "open" || !justice_court_near(src) || civilization != faction || !justice_can_judge(faction, src, book) || justice_recusal(C, justice_judge_account()))
 		return
 	present = A && !QDELETED(A) && get_dist(src, A) <= JUSTICE_CASE_RANGE && faction_roster_account(A) == C["account"]
-	if (!present && (sentence in list("Confiscation", "Custody", "Pillory")))
+	if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Return of goods")))
 		to_chat(src, SPAN_WARNING("[C["name"]] is no longer before the court."))
 		return
 	var/line
-	if (verdict == "Guilty")
-		line = "Guilty: [C["name"]] is [justice_carry_out(faction, C, sentence, amount, items, A)]"
+	if (verdict == found)
+		if (civil)
+			line = "Liable: [C["name"]] is [justice_civil_carry_out(faction, id, C, sentence, amount, items, A)]" // faction_civil.dm
+		else
+			line = "Guilty: [C["name"]] is [justice_carry_out(faction, C, sentence, amount, items, A)]"
 		if (costs > 0)
 			map.justice_fine(faction, C["account"], C["name"], costs)
 			map.justice_silver_spend(faction, C["account"], costs)
 			line += ", and owes [costs] silver in court costs"
+	else if (civil)
+		map.justice_log(faction, "[real_name] found [C["name"]] not liable to [C["complainant_name"]] under [C["law"]["text"]].")
+		line = "Not liable: the suit of [C["complainant_name"]] fails"
 	else
 		var/list/R = map.justice_record(faction)
 		R["warrants"] -= C["account"]
@@ -484,7 +503,7 @@
 		line = "Not guilty: [C["name"]] goes free"
 	map.justice_case_close(faction, id, "[line] (plea: [plea][present ? "" : ", heard in absence"])", real_name)
 	playsound(get_turf(G), 'sound/effects/gavel.ogg', 90, 1)
-	visible_message(SPAN_NOTICE("<b>The court of [faction] finds [C["name"]] [lowertext(verdict)] of [C["law"]["text"]].</b>"))
+	visible_message(SPAN_NOTICE("<b>The court of [faction] finds [C["name"]] [lowertext(verdict)] [civil ? "under" : "of"] [C["law"]["text"]].</b>"))
 	var/obj/item/weapon/paper/P = justice_paper(get_turf(src), "judgment on [C["name"]]", justice_judgment_text(faction, C["name"], C["law"]["text"], line, real_name))
 	put_in_hands(P)
 	to_chat(src, SPAN_NOTICE("You write out the judgment. Seal it to make it official. A ruling can be appealed within a day."))
@@ -584,6 +603,12 @@
 	var/account = faction_roster_account(src)
 	if (!account)
 		to_chat(src, SPAN_NOTICE("No court has a case against you."))
+		return
+	var/side = WWinput(src, "Which matters?", "Court Summons", "Cases against me", list("Cases against me", "Judgments owed to me", "Cancel"))
+	if (side == "Judgments owed to me")
+		justice_creditor_menu() // faction_civil.dm
+		return
+	if (side != "Cases against me")
 		return
 	var/list/options = list()
 	var/list/S = map.justice_state()

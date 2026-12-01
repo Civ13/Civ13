@@ -334,6 +334,8 @@
 					break
 			L[5] = 0
 			map.sales_registry -= list(L)
+			if (req_currency == "standard")
+				justice_garnish_sold(L, ord_price, req_currency, SELLER) // faction_civil.dm: a garnished stake pays the creditor
 			for (var/list/LL in map.sales_registry)
 				if (LL[1] == ord && LL[4] == SELLER)
 					LL[5] = 0
