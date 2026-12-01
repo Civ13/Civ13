@@ -378,6 +378,7 @@
 				to_chat(H, SPAN_WARNING(justice_magic_feeling(effect)))
 		if (H.justice_ward_pool < 1 && islist(H.stats["stamina"]))
 			H.stats["stamina"][1] = min(H.stats["stamina"][1], H.diet_stamina_cap())
+	taboo_ward_tick() // taboo_powers.dm: Ruin and Lean belly, within the same caps
 
 /proc/justice_magic_feeling(effect)
 	switch (effect)

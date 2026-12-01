@@ -5008,6 +5008,7 @@
 "/mob/living/human:sync_inventory_screen_locs": ["", "Places each inventory slot icon on this human's screen to match the item it holds."],
 "/mob/living/human:sync_organ_dna": ["", "Copies this human's DNA to all their organs."],
 "/mob/living/human:sync_static_roofs": ["viewer, list/images, inside, turf/where", "Shows or hides the static roof images for viewer, depending on whether they are inside at where."],
+"/mob/living/human:taboo_draw": ["", "Reach for what you have become.", "Draw Within"],
 "/mob/living/human:take_a_new_name": ["", "Player verb that lets your character take a new name, which faction members file with their faction's papers.", "Take a new name"],
 "/mob/living/human:take_apprentice": ["", "Verb: take a nearby player as an apprentice in scholarship.", "Take an apprentice"],
 "/mob/living/human:take_blood": ["obj/item/weapon/reagent_containers/container, var/amount", "Draws amount blood from this mob into container. Returns the blood taken, or null when the container holds another donor's blood."],

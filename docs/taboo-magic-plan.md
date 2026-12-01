@@ -382,8 +382,13 @@ nothing from the law plan; PR 9 waits for the law PRs it names.
    page (`data/taboo_stances.json`); the `taboo_threshold_accepted()` hook for
    the clergy plan (`code/modules/divine/taboo_thresholds.dm`). Deed-title
    passives land with the powers they boost (PRs 6 and 7).
-6. **Powers: Severed Thread, Open Grave, Gnawing Hunger.** Verbs, body costs,
-   Ruin.
+6. **Powers: Severed Thread, Open Grave, Gnawing Hunger.** One IC verb,
+   *Draw Within*, for the active powers; passives ride existing hooks (human
+   examine, death, corpse decay, eating, the magical-sentence minute tick).
+   Body cost (stamina), Stain per Grasp/Dominion use, Ruin after Dominion uses
+   through the court's own multipliers and caps
+   (`code/modules/divine/taboo_powers.dm`). Borrowed eyes works through an
+   existing communion and ends with it.
 7. **Powers: Broken Vow, Stolen Fire.** Including Siphon and the Hoard.
 8. **Stain consequences, Absolution and renouncing.** The Stain bands' effects
    on healing, blessings, ties and residents; the Absolve invocation; Divine

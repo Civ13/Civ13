@@ -219,6 +219,8 @@ var/list/recently_died = list()
 	return list(alive, dead, injured)
 
 /mob/living/human/death()
+	if (stat != DEAD && taboo_refuse_end(length(args) ? args[1] : FALSE)) // taboo_powers.dm, before any death bookkeeping
+		return FALSE
 	if (original_job_title == "Nomad" && map)
 		map.clear_faction_leader(src, civilization)
 	BATTLEREPORT_VARIABLE_CHECK(src)
