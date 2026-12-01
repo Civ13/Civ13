@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'e98a1bff3515206e9a3a556b8cbb3e468803641c'
+WIKI_REVIEWED_REVISION = 'b95a89be9ea51a462cf41e0c629bd34bb547ca24'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -129,7 +129,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Construction.md': ('1acee8be17dde5728f458cd2cb186eb1639355dc5b84c3ac03bbd5b5c1794858', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('7eb556242d833ebbfeea4e39b8ddd1494dc3ff85401b36d3d46fa33b004ac3b7', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
     'guides/Guide_to_Decorative_Crafts.md': ('cc68ccf1b5e2483526b975a7c8dbba057a0ca4b64e8217eee858a1faa168294c', 'decorative craft crafts midi keyboard vmpk statue statues figurine pose inscription mosaic mosaics tesserae stained glass window cartoon jewellery jewelry ring brooch pendant circlet engrave engraving hedge topiary cutting flower bed sheet music songbook song perform'),
-    'guides/Guide_to_Cooking.md': ('9556302aeaff9c10c7ed25eed7e5bb94300f4051a7075db6c722cfc2670b33e8', 'cooking cook food meal ingredients field kitchen'),
+    'guides/Guide_to_Cooking.md': ('a22ee12d20f508474f8ddd8a0ac83a2370500414a29004d34b9f607d6412679d', 'cooking cook food meal ingredients field kitchen scurvy vitamins pine tea'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
     'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
@@ -138,7 +138,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
     'guides/Guide_to_Medical.md': ('c88172df693a3326b7e1c93ad087aef30eaa88210eeb6ef3c6df92f5c6140712', 'medical heal injury wound surgery'),
-    'guides/Guide_to_Treatments.md': ('0e2eeda30273d9193435308d5c7eac323fb967b134b65f10bfe45de6cff8e602', 'treatment treatments ailment illness cure remedy first aid'),
+    'guides/Guide_to_Treatments.md': ('deb133fad4a77bddcb2695093c748098b6192d5146da4ec83afde8cc0c5e63aa', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
