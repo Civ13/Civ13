@@ -137,6 +137,15 @@ var/global/list/painting_registry = list() // finished paintings in this world
 			top = v
 	return top
 
+// Decode packed pixels only if every index names a colour in the palette.
+/proc/painting_unpack_for_palette(packed, count, list/palette)
+	if (!length(palette))
+		return null
+	var/plain = painting_unpack(packed, count)
+	if (!plain || painting_max_index(plain) >= palette.len)
+		return null
+	return plain
+
 // Shrinks w x h plain pixels to aw x ah by averaging each source block in
 // linear light. Returns 3 hex digits per small pixel, top row first.
 /proc/painting_shrink(plain, list/palette, w, h, aw, ah)

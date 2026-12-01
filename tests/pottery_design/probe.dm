@@ -65,6 +65,10 @@ var/pd_runtime_error = FALSE
 	var/icon/B = pottery_band_icon("amphora", V.band_palette, V.band_data)
 	pd_check(B && B.GetPixel(11, 32 - 13) == "#2e2927" && B.GetPixel(11, 32 - 15) == null && B.GetPixel(11, 32 - 17) == "#e9dcc0", "the band draws painted rows and leaves bisque bare")
 	pd_check(!pottery_band_icon("amphora", "#c97b52", painting_pack("000000000000000000000000000000000000000000000000000000000000")), "an unpainted band draws nothing")
+	var/icon/coloured_band = pottery_band_icon("amphora", "#2e2927", "0~60.")
+	pd_check(coloured_band && coloured_band.GetPixel(11, 32 - 13) == "#2e2927", "palette index zero paints when its colour is not bisque")
+	pd_check(!pottery_band_icon("amphora", "#c97b52,#2e2927", "2~60."), "an out-of-range band palette index never renders")
+	pd_check(!pottery_band_icon("amphora", "#c97b52,#2e2927", "1~59."), "a band with the wrong pixel count never renders")
 
 	// Glazes: slips for anyone, others need research.
 	pd_check(pottery_glaze_allowed(painter, "white slip") && pottery_glaze_allowed(painter, "red ochre slip"), "slips need no research")
@@ -120,6 +124,9 @@ var/pd_runtime_error = FALSE
 	var/icon/I = floor_design_icon(F.tile_design_palette, F.tile_design_pixels)
 	pd_check(I && I.GetPixel(1, 32) == "#1e1b19" && I.GetPixel(2, 31) == "#1e1b19" && !I.GetPixel(3, 32), "one northwest pixel paints a two-by-two square and leaves blank clay visible")
 	pd_check(!floor_design_icon(pal, "2" + copytext(blank, 2)), "out-of-range palette indices never render")
+	pd_check(!floor_design_icon("#2e2927,#1e1b19", packed), "a floor pattern still requires the clay base at index zero")
+	pd_check(!floor_design_icon(pal, "0~256."), "an unpainted floor pattern draws nothing")
+	pd_check(!floor_design_icon(pal, "1~255."), "a floor pattern with the wrong pixel count never renders")
 	var/list/D = painting_parse_design_code(painting_design_code(16, 16, pal, packed))
 	pd_check(D && D["plain"] == "1" + copytext(blank, 2), "a tile pattern exports and parses as an ordinary design code")
 	var/list/saved = F.get_saved_vars()
