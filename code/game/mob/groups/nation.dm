@@ -251,6 +251,10 @@ var/global/list/nation_assembly_tiers = nation_assembly_tiers_table()
 				choices += "Offices of state"
 			choices += "Foreign affairs"
 			choices += "Revolt"
+			if (nation_flag_may_choose(faction, id, nid))
+				choices += "National flag"
+		if (nid)
+			choices += "Raise the national flag" // nation_flag.dm
 	choices += "Cancel"
 	var/pick = WWinput(src, text, "Nation", "Cancel", choices)
 	if (pick == "View nations")
@@ -270,6 +274,14 @@ var/global/list/nation_assembly_tiers = nation_assembly_tiers_table()
 	if (pick == "Offices of state")
 		if (!stat && civilization == faction && nation_home_faction(faction) && nation_of_id(id) == nid)
 			nation_offices_menu(faction, id, nid)
+		return
+	if (pick == "Raise the national flag")
+		if (!stat && civilization == faction && nation_of_id(id) == nid)
+			nation_raise_flag(faction, nid)
+		return
+	if (pick == "National flag")
+		if (!stat && civilization == faction && nation_of_id(id) == nid)
+			nation_flag_menu(faction, id, nid)
 		return
 	if (pick == "Revolt")
 		if (!stat && civilization == faction && nation_home_faction(faction) && nation_of_id(id) == nid)

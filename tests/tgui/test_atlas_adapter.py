@@ -424,7 +424,7 @@ class AtlasFactsContract(unittest.TestCase):
   chemistry=[recipe for recipe in catalog['recipes'] if recipe['kind']=='Chemistry']
   sites={recipe['name']:recipe.get('site') for recipe in chemistry}
   self.assertEqual({name for name,site in sites.items() if site=='bench_only'},{'Gelatin foam','Lyocell fibre','Rayon fibre','Bromine (salt brine, chlorine)','Iodine (salt brine, chlorine, sulphuric acid)'})
-  self.assertEqual({name for name,site in sites.items() if site=='bench_heated'},{'Polypropylene','Prontosil (sulfa)','Phosphorus (bone ash, sulphuric acid, carbon)','Procaine (local anaesthetic)'})
+  self.assertEqual({name for name,site in sites.items() if site=='bench_heated'},{'Polypropylene','Prontosil (sulfa)','Procaine (local anaesthetic)','Phosphorus (bone ash, sulphuric acid, carbon)'})
   self.assertGreater(sum(site=='bench' for site in sites.values()),25)
   self.assertGreater(sum(site is None for site in sites.values()),100)
   self.assertFalse([recipe['name'] for recipe in chemistry if recipe.get('station')])

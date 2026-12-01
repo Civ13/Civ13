@@ -218,6 +218,21 @@ change (`assembly` op), so a burned or unroofed assembly lowers the cap within
 a few minutes. A lower cap removes no one; it only stops new members. Code:
 `code/game/mob/groups/nation.dm`.
 
+### National flags
+
+The leaders of a nation's head faction (or, under a government with a
+ruler, the ruler) choose a flag in the **Nation** verb: one of the banner
+charges in one heraldic tincture on a field of another, the same choices as
+house arms. The coordinator keeps it with the nation (`flag` op; dropped when
+the nation dissolves). Any citizen standing beside a free-standing banner of
+their own faction can **Raise the national flag**: the banner becomes the
+flag of the nation and keeps it through saves; it never changes by itself
+when the nation changes its flag. The **Check Faction List** window names the
+nation each faction belongs to. Code: `code/game/mob/groups/nation_flag.dm`.
+
+A nation channel across lands is not built: cross-shard talk goes only
+through player-built relays.
+
 ## New accounts start near people
 
 On a land with random starts, an account in its first two days starts 40 to 80
