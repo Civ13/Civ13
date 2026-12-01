@@ -15,7 +15,8 @@
 #define FLUID_INTAKE_RATE 10 // units of water an intake draws per step
 #define FLUID_NETWORK_LIMIT 600 // pipes walked into one network
 #define FLUID_IDLE_RECHECK 5 // an idle network looks again every this many steps
-#define FLUID_REBUILD_STEPS 30 // networks are rebuilt at least this often
+#define FLUID_AUDIT_STEPS 30 // nominal steps between the starts of safety sweeps
+#define FLUID_AUDIT_BUDGET 32 // inspect at most this many registered pipes per step
 
 // Factory pipe tiers: code/__defines/factory.dm
 
@@ -25,11 +26,23 @@ var/global/list/fluid_networks = list()
 var/global/fluid_networks_dirty = TRUE
 var/global/fluid_barrel_fittings_pending = FALSE
 var/global/fluid_tick = 0
-var/global/fluid_steps_since_rebuild = 0
+var/global/fluid_steps_since_audit = 0
+var/global/fluid_audit_index = 0
+var/global/obj/structure/fluid_pipe/valve/fluid_dirty_valve
 var/global/fluid_step_serial = 0
 
 /proc/fluid_mark_dirty()
 	fluid_networks_dirty = TRUE
+	fluid_dirty_valve = null
+
+// A single valve only changes connectivity on the runs it touches. If another
+// edit is already pending, do not assume either edit can be handled alone.
+/proc/fluid_mark_valve_dirty(obj/structure/fluid_pipe/valve/V)
+	if (fluid_networks_dirty)
+		fluid_mark_dirty()
+	else
+		fluid_networks_dirty = TRUE
+		fluid_dirty_valve = V
 
 //////////////////////////////////////////////////////////////////////////////
 // Machine roles. A machine offers reagents from fluid_supply_holder() at
@@ -154,9 +167,9 @@ var/global/fluid_step_serial = 0
 						return last_moved
 	return last_moved
 
-/proc/fluid_pipe_neighbours(obj/structure/fluid_pipe/P)
+/proc/fluid_pipe_neighbours(obj/structure/fluid_pipe/P, ignore_origin_state = FALSE)
 	var/list/found = list()
-	if (!P.fluid_open())
+	if (!isturf(P.loc) || (!ignore_origin_state && !P.fluid_open()))
 		return found
 	for (var/d in cardinal)
 		var/turf/T = get_step(P, d)
@@ -179,18 +192,68 @@ var/global/fluid_step_serial = 0
 /proc/fluid_has_role(obj/O)
 	return O.fluid_supply_tier() || O.fluid_demand_tier() || istype(O, /obj/structure/fluid_pump) || istype(O, /obj/structure/fluid_vessel)
 
-/proc/fluid_rebuild_networks()
-	fluid_networks = list()
-	fluid_networks_dirty = FALSE
-	fluid_steps_since_rebuild = 0
+/proc/fluid_pipe_observe(obj/structure/fluid_pipe/P)
+	var/list/state = list(P.loc, P.fluid_open(), null, null)
+	if (!isturf(P.loc) || !state[2])
+		return state
+	state[3] = fluid_pipe_neighbours(P)
+	var/list/members = list()
+	for (var/turf/T in list(P.loc) + P.fluid_adjacent_turfs())
+		for (var/obj/O in T)
+			if (!istype(O, /obj/structure/fluid_pipe) && !QDELETED(O) && O.fluid_pipe_joinable(P) && fluid_has_role(O))
+				members |= O
+	state[4] = members
+	return state
+
+/proc/fluid_weak_observations(list/targets)
+	var/list/refs = list()
+	for (var/datum/D in targets)
+		refs += WEAKREF(D)
+	return refs
+
+/proc/fluid_observed_list_matches(list/before, list/after)
+	if (length(before) != length(after))
+		return FALSE
+	for (var/i in 1 to length(before))
+		var/datum/D = after[i]
+		if (before[i] != D.weak_reference || QDELETED(D))
+			return FALSE
+	return TRUE
+
+// The safety sweep catches raw loc, anchor and role changes, including moved
+// or deleted fittings missed by gameplay hooks. It neither recreates network
+// datums nor redraws pipes when the topology is unchanged.
+/proc/fluid_audit_changed()
+	if (!fluid_pipes.len)
+		return FALSE
+	fluid_steps_since_audit++
+	if (!fluid_audit_index)
+		if (fluid_steps_since_audit < FLUID_AUDIT_STEPS)
+			return FALSE
+		fluid_audit_index = 1
+		fluid_steps_since_audit = 0
+	var/edge = min(fluid_pipes.len, fluid_audit_index + FLUID_AUDIT_BUDGET - 1)
+	while (fluid_audit_index <= edge)
+		var/obj/structure/fluid_pipe/P = fluid_pipes[fluid_audit_index++]
+		if (QDELETED(P) || !P.fluid_observation)
+			return TRUE
+		var/list/before = P.fluid_observation
+		// Most motion checks can be settled without examining adjacent contents.
+		if (before[1] != WEAKREF(P.loc) || before[2] != P.fluid_open())
+			return TRUE
+		var/list/after = fluid_pipe_observe(P)
+		if (!fluid_observed_list_matches(before[3], after[3]) || !fluid_observed_list_matches(before[4], after[4]))
+			return TRUE
+	if (fluid_audit_index > fluid_pipes.len)
+		fluid_audit_index = 0
+	return FALSE
+
+/proc/fluid_build_runs(list/starts, list/observations)
+	var/list/networks = list()
 	var/list/seen = list()
-	for (var/obj/structure/fluid_pipe/P in fluid_pipes.Copy())
-		if (QDELETED(P))
-			fluid_pipes -= P
-			continue
-		P.network = null
-	for (var/obj/structure/fluid_pipe/start in fluid_pipes)
-		if (seen[start] || !isturf(start.loc) || !start.fluid_open())
+	for (var/obj/structure/fluid_pipe/start in starts)
+		var/list/start_state = observations[start]
+		if (seen[start] || !isturf(start_state[1]) || !start_state[2])
 			continue
 		var/datum/fluid_network/N = new
 		var/list/queue = list(start)
@@ -200,18 +263,95 @@ var/global/fluid_step_serial = 0
 			queue.len--
 			N.pipes += P
 			P.network = N
-			for (var/obj/structure/fluid_pipe/next in fluid_pipe_neighbours(P))
+			var/list/state = observations[P]
+			if (!state)
+				state = fluid_pipe_observe(P)
+			for (var/obj/structure/fluid_pipe/next in state[3])
 				if (!seen[next])
 					seen[next] = TRUE
 					queue += next
-		for (var/obj/structure/fluid_pipe/P in N.pipes)
-			for (var/turf/T in list(P.loc) + P.fluid_adjacent_turfs())
-				for (var/obj/O in T)
-					if (!istype(O, /obj/structure/fluid_pipe) && O.fluid_pipe_joinable(P) && fluid_has_role(O))
-						N.members |= O
-		fluid_networks += N
-	for (var/obj/structure/fluid_pipe/P in fluid_pipes)
+			for (var/obj/O in state[4])
+				N.members |= O
+		networks += N
+	return networks
+
+/proc/fluid_capture_runs(list/pipes)
+	var/list/observations = list()
+	for (var/obj/structure/fluid_pipe/P in pipes)
+		observations[P] = fluid_pipe_observe(P)
+	return observations
+
+/proc/fluid_apply_runs(list/pipes, list/observations)
+	for (var/obj/structure/fluid_pipe/P in pipes)
+		P.network = null
+	var/list/networks = fluid_build_runs(pipes, observations)
+	for (var/obj/structure/fluid_pipe/P in pipes)
+		var/list/state = observations[P]
+		// Audit data must not keep retired machinery or replaced turfs alive.
+		P.fluid_observation = list(WEAKREF(state[1]), state[2], fluid_weak_observations(state[3]), fluid_weak_observations(state[4]))
 		P.update_icon()
+	return networks
+
+/proc/fluid_rebuild_valve_runs(obj/structure/fluid_pipe/valve/V)
+	if (QDELETED(V) || !isturf(V.loc) || fluid_barrel_fittings_pending || fluid_barrel_fitting_restore_blocked())
+		return FALSE
+	var/list/old_runs = list()
+	if (V.network)
+		old_runs += V.network
+	var/list/touching = fluid_pipe_neighbours(V, TRUE)
+	// Co-located pipes do not connect, but a barrel fitting can select either.
+	for (var/obj/structure/fluid_pipe/P in V.loc)
+		if (P != V && !QDELETED(P) && P.fluid_open())
+			touching |= P
+	for (var/obj/structure/fluid_pipe/P in touching)
+		if (!P.network)
+			return FALSE // suspect a raw edit or a component over the walk limit
+		old_runs |= P.network
+	var/list/affected = list()
+	affected[V] = TRUE
+	for (var/datum/fluid_network/N in old_runs)
+		for (var/obj/structure/fluid_pipe/P in N.pipes)
+			affected[P] = TRUE
+			if (affected.len > FLUID_NETWORK_LIMIT)
+				return FALSE // keep the original capped traversal for large components
+	var/list/pipes = list()
+	// Use registry order just as a full rebuild does, for traversal and flow order.
+	for (var/obj/structure/fluid_pipe/P in fluid_pipes)
+		if (affected[P])
+			if (QDELETED(P))
+				return FALSE
+			pipes += P
+	if (pipes.len != affected.len)
+		return FALSE
+	var/list/observations = fluid_capture_runs(pipes)
+	for (var/obj/structure/fluid_pipe/P in pipes)
+		var/list/state = observations[P]
+		for (var/obj/structure/fluid_pipe/next in state[3])
+			if (!observations[next])
+				return FALSE // an unexpected connection needs full reconciliation
+	fluid_apply_runs(pipes, observations)
+	var/list/ordered = list()
+	var/list/seen_runs = list()
+	for (var/obj/structure/fluid_pipe/P in fluid_pipes)
+		var/datum/fluid_network/N = P.network
+		if (N && !seen_runs[N])
+			seen_runs[N] = TRUE
+			ordered += N
+	fluid_networks = ordered
+	return TRUE
+
+/proc/fluid_rebuild_networks()
+	var/obj/structure/fluid_pipe/valve/V = fluid_dirty_valve
+	fluid_dirty_valve = null
+	fluid_networks_dirty = FALSE
+	if (V && fluid_rebuild_valve_runs(V))
+		return
+	fluid_audit_index = 0
+	fluid_steps_since_audit = 0
+	for (var/obj/structure/fluid_pipe/P in fluid_pipes.Copy())
+		if (QDELETED(P))
+			fluid_pipes -= P
+	fluid_networks = fluid_apply_runs(fluid_pipes, fluid_capture_runs(fluid_pipes))
 
 /proc/fluid_network_of(obj/O)
 	for (var/datum/fluid_network/N in fluid_networks)
@@ -227,7 +367,7 @@ var/global/fluid_step_serial = 0
 	if (fluid_barrel_fittings_pending && !fluid_barrel_fitting_restore_blocked())
 		fluid_barrel_fittings_pending = FALSE
 		fluid_mark_dirty()
-	if (fluid_networks_dirty || ++fluid_steps_since_rebuild >= FLUID_REBUILD_STEPS)
+	if (fluid_networks_dirty || fluid_audit_changed())
 		fluid_rebuild_networks()
 	for (var/obj/structure/fluid_pump/P in fluid_pumps.Copy())
 		if (QDELETED(P))
@@ -274,6 +414,7 @@ var/global/fluid_step_serial = 0
 	not_movable = FALSE
 	not_disassemblable = FALSE
 	var/tmp/datum/fluid_network/network = null
+	var/tmp/list/fluid_observation
 
 /obj/structure/fluid_pipe/New()
 	..()
@@ -283,6 +424,7 @@ var/global/fluid_step_serial = 0
 /obj/structure/fluid_pipe/Destroy()
 	fluid_pipes -= src
 	network = null
+	fluid_observation = null
 	fluid_mark_dirty()
 	for (var/obj/structure/fluid_pipe/P in orange(1, src))
 		P.update_icon()
@@ -294,7 +436,7 @@ var/global/fluid_step_serial = 0
 
 // Networks are rebuilt after load; a saved reference would pin a stale datum.
 /obj/structure/fluid_pipe/persistence_runtime_var(key)
-	if (key == "network")
+	if (key == "network" || key == "fluid_observation")
 		return TRUE
 	return ..()
 
@@ -396,7 +538,7 @@ var/global/fluid_step_serial = 0
 /obj/structure/fluid_pipe/valve/attack_hand(mob/user)
 	open = !open
 	color = open ? "#80c080" : "#c08080"
-	fluid_mark_dirty()
+	fluid_mark_valve_dirty(src)
 	to_chat(user, SPAN_NOTICE("You [open ? "open" : "close"] \the [src]."))
 
 /obj/structure/fluid_pipe/valve/update_icon()
@@ -691,4 +833,5 @@ var/global/fluid_step_serial = 0
 #undef FLUID_TANK_VOLUME
 #undef FLUID_INTAKE_RATE
 #undef FLUID_NETWORK_LIMIT
-#undef FLUID_REBUILD_STEPS
+#undef FLUID_AUDIT_STEPS
+#undef FLUID_AUDIT_BUDGET

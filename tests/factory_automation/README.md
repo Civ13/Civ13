@@ -82,6 +82,12 @@ Removing the station's `NOREACT` flag makes the inert-tank check fail.
 
 `pipes_probe.dm` (chemistry phase 1) calls the network step directly and checks:
 
+- Rebuild work: 65 measured pipes in four independent runs survive a quiet
+  watchdog pass with zero redraws and the same network datums. One watchdog
+  step checks at most 32 pipes. A valve split checks/redraws only the 17
+  measured pipes on that run; reopening joins it without touching the distant
+  runs. Direct pipe and machine relocations still reconcile without a dirty
+  notification. These counts measure work, not gameplay tick time.
 - Networks: a line of pipes joins the station, tank, engine and pump next to it into one network, and pipes draw straight runs and junctions; nothing moves without a running pump; a cabled pump draws its power and moves twenty units a step, sinks before buffers; a full sink lets the holding tank fill; a filtered tank refuses other reagents and the network goes idle, then looks again within five steps; a sink draws from a holding tank; a closed valve splits the network and an open one rejoins it; a filling barrel station draws from the network; a switched-off pump releases its power.
 - Wrenching: pipes and fluid machines can be unwrenched; an unfastened tank and pipe have no role, ask for a rebuild and leave the network, and fastening them again rejoins it.
 - Water intake: beside open water it supplies the same mix a person filling a container there gets; away from water it supplies nothing.
