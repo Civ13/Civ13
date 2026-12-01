@@ -1364,15 +1364,22 @@ def assistant_action(answer, assistant):
 
 def atomic_json(path, value):
     temporary = path.with_suffix(path.suffix + '.tmp')
-    temporary.write_text(json.dumps(value, ensure_ascii=True), encoding='utf-8')
-    for attempt in range(21):
-        try:
-            os.replace(temporary, path)
-            return
-        except PermissionError as error:
-            if getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 20:
-                raise
-            time.sleep(.05)
+    text = json.dumps(value, ensure_ascii=True)
+    # A scanner or indexer can hold either file for a moment on Windows (access denied or a
+    # sharing violation); both steps wait up to a second for it rather than failing the spool.
+    for step in (lambda: temporary.write_text(text, encoding='utf-8'), lambda: os.replace(temporary, path)):
+        for attempt in range(21):
+            try:
+                step()
+                break
+            except PermissionError as error:
+                if getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 20:
+                    raise
+                time.sleep(.05)
+
+
+def log_time():
+    return time.strftime('%Y-%m-%d %H:%M:%S')
 
 
 def bounded_json(path, limit):
@@ -2136,6 +2143,7 @@ class GroupBridge:
         self.bridges = {}
         self.retry_at = {}
         self.failed = set()
+        self.reported = set()  # regions whose last logged line is a failure
         self.loading = None
         self.regions = {}
         self.refresh_at = 0
@@ -2150,10 +2158,15 @@ class GroupBridge:
         # One service for the whole group: every region in the manifest, until help-stop.
         return region in self.regions and not (self.manifest.parent / 'stopped').exists()
 
-    def report_failure(self, region, now, error):
+    def report_failure(self, region, now, error, stage):
         if region not in self.failed and now >= self.retry_at.get(region, 0):
-            # Never include private paths, endpoints, or request data in logs.
-            print(f'Player Help region {region}: {type(error).__name__}; retrying in 30 seconds.', flush=True)
+            # Never include private paths, endpoints, or request data in logs. The time, the
+            # stage and a Windows error code say whether a line is old and what held the file.
+            code = getattr(error, 'winerror', None)
+            detail = f' (WinError {code})' if type(code) is int else ''
+            print(f'{log_time()} Player Help region {region}: {type(error).__name__}{detail} while {stage}; '
+                  'retrying in 30 seconds.', flush=True)
+            self.reported.add(region)
         self.retry_at[region] = now + 30
 
     def load_region(self, root):
@@ -2189,14 +2202,14 @@ class GroupBridge:
                     if admit:
                         bridge.expire_queued_requests(now)
             except Exception as error:
-                self.report_failure(region, now, error)
+                self.report_failure(region, now, error, 'serving')
                 self.failed.add(region)
                 admit = False
             if not admit and all(future.done() for _, future in bridge.active.values()):
                 try:
                     bridge.close()
                 except OSError as error:
-                    self.report_failure(region, now, error)
+                    self.report_failure(region, now, error, 'closing')
                 del self.bridges[region]
                 self.failed.discard(region)
 
@@ -2222,11 +2235,15 @@ class GroupBridge:
                             bridge.close()
                             raise
                         self.bridges[region] = bridge
+                        if region in self.reported:
+                            # Without this the log's last line keeps reading as a live failure.
+                            self.reported.discard(region)
+                            print(f'{log_time()} Player Help region {region}: answering again.', flush=True)
                     except FileExistsError:
                         # An old standalone worker or another supervisor has this spool.
                         self.retry_at[region] = now + 5
                     except Exception as error:
-                        self.report_failure(region, now, error)
+                        self.report_failure(region, now, error, 'loading')
         if not stopping and self.loading is None:
             for region, root in desired.items():
                 if region in self.bridges or now < self.retry_at.get(region, 0):
@@ -2256,7 +2273,7 @@ class GroupBridge:
                 try:
                     count = bridge.tick(capacity=1)
                 except Exception as error:
-                    self.report_failure(region, now, error)
+                    self.report_failure(region, now, error, 'answering')
                     self.failed.add(region)
                     continue
                 if count:
