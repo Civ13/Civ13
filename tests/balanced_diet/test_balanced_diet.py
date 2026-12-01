@@ -86,7 +86,7 @@ class ExistingSystemsUnchanged(unittest.TestCase):
         source = FOODS.read_text(encoding='utf-8')
         body = source[source.index('/datum/reagent/nutriment/affect_ingest('):source.index('/datum/reagent/nutriment/glucose')]
         self.assertIn('M.nutrition += nutriment_factor * removed', body)
-        self.assertIn('M.bowels += (nutriment_factor * removed)/6', body)
+        self.assertIn('M.digest_food(nutriment_factor * removed)', body)  # calories and bowels (diet/calories.dm)
         self.assertLess(body.index('M.nutrition +='), body.index('M.diet_intake(src, removed)'))
 
     def test_drinks_only_record_real_nutrition(self):

@@ -86,7 +86,8 @@
 		diet_eat(balanced, "protein", 2)
 		diet_eat(balanced, "egg", 2)
 		diet_assert(diet_close(narrow.nutrition, 240) && diet_close(balanced.nutrition, 240), "hunger gain unchanged and equal: nutriment_factor times eaten units")
-		diet_assert(narrow.diet_reserves["carbohydrate"] == DIET_RESERVE_CAP && diet_close(diet_sum(balanced), 240), "nutrient reserves conserve the eaten nutrition")
+		// A group already at plenty stores no more; the rest is passed (diet/calories.dm).
+		diet_assert(narrow.diet_reserves["carbohydrate"] >= DIET_PLENTY && narrow.diet_reserves["carbohydrate"] < DIET_RESERVE_CAP && diet_close(diet_sum(balanced), 240), "nutrient reserves conserve the eaten nutrition up to plenty")
 		diet_assert(narrow.diet_adequate_groups() == 1 && balanced.diet_adequate_groups() == 4, "balanced spread covers every group")
 		diet_assert(balanced.diet_capacity_bonus() > narrow.diet_capacity_bonus(), "balanced diet raises capacity over equal narrow intake")
 
@@ -118,7 +119,7 @@
 		diet_assert(diet_close(diet_sum(whole), 120) && diet_close(diet_sum(split), diet_sum(whole), 0.01) && diet_close(diet_sum(diluted), diet_sum(whole)), "splitting, tiny bites and dilution cannot manufacture nutrients")
 		var/mob/living/human/capped = diet_subject(site)
 		diet_eat(capped, "nutriment", 100, list("bread" = 1))
-		diet_assert(capped.diet_reserves["carbohydrate"] == DIET_RESERVE_CAP && capped.diet_capacity_bonus() <= DIET_BONUS_CAP, "reserves and bonus are bounded")
+		diet_assert(capped.diet_reserves["carbohydrate"] <= DIET_RESERVE_CAP && capped.diet_capacity_bonus() <= DIET_BONUS_CAP, "reserves and bonus are bounded")
 
 		// Tastes: liked foods add enjoyment and capacity; mixed preferences offset; traces do not count.
 		var/mob/living/human/liker = diet_subject(site)
@@ -290,8 +291,8 @@
 		diet_assert(drift.diet_imbalance_ticks >= 1350 && drift.diet_recovery_factor() == 1, "penalties stay off on maps without the diet gate")
 		map.diet_penalties = TRUE
 		diet_assert(drift.diet_recovery_factor() == 0.75, "enabled fatigue is mild")
-		drift.nutrition = -10
-		diet_assert(drift.diet_recovery_factor() == 1, "fatigue never stacks with starvation")
+		drift.calories = 0 // starvation is an empty calorie store (diet/calories.dm), with its own slower recovery
+		diet_assert(drift.diet_recovery_factor() == drift.malnourish_recovery_factor() && drift.diet_recovery_factor() == 0.75, "fatigue never stacks with starvation")
 		drift.nutrition = 200
 		diet_eat(drift, "protein", 4)
 		diet_eat(drift, "nutriment", 3, list("carrot" = 1))
@@ -306,6 +307,7 @@
 
 		// Durable state is saved with the body and the character mind.
 		diet_assert(("diet_reserves" in liker.get_saved_vars()) && ("diet_enjoyment" in liker.get_saved_vars()), "body diet state is saved")
+		diet_assert(("calories" in drift.get_saved_vars()) && ("malnourishment" in drift.get_saved_vars()) && !("recent_meals" in drift.get_saved_vars()) && !("kidney_recent" in drift.get_saved_vars()), "calories and malnourishment are saved; meal history and kidney load are not")
 		diet_assert(!("diet_last_check" in drift.get_saved_vars()), "status snapshot is not saved")
 		var/list/mind_vars = liker.mind.get_saved_vars()
 		diet_assert(("diet_tastes" in mind_vars) && ("diet_taste_token" in mind_vars) && ("diet_tastes_known" in mind_vars) && ("learned_discoveries" in mind_vars), "character tastes and notes are saved")
@@ -354,8 +356,11 @@
 		reclaimed.mind.diet_ensure_tastes()
 		diet_assert(reclaimed.mind.diet_taste_token == saved_token && findtext(reclaimed.mind.discoveries_html(), "enjoy the taste of carrot"), "reclaimed character keeps notes without a taste reroll")
 		var/before_enjoyment = reclaimed.diet_enjoyment
+		var/before_bowels = reclaimed.bowels
+		var/before_vitamins = reclaimed.diet_reserves["vitamins"]
 		diet_eat(reclaimed, "nutriment", 2, list("carrot" = 1))
-		diet_assert(reclaimed.diet_enjoyment > before_enjoyment && reclaimed.diet_reserves["vitamins"] > 140, "reclaimed body keeps eating and enjoying liked food")
+		// Vitamins are already at plenty, so the carrot's vitamins pass instead (diet/calories.dm).
+		diet_assert(reclaimed.diet_enjoyment > before_enjoyment && reclaimed.diet_reserves["vitamins"] >= before_vitamins && reclaimed.bowels > before_bowels, "reclaimed body keeps eating and enjoying liked food")
 		text2file("PASS: balanced diet", "result.txt")
 	catch (var/exception/E)
 		world.log << "DIET exception: [E] at [E.file]:[E.line]"

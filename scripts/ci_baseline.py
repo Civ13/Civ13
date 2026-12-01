@@ -2663,6 +2663,7 @@ SUITES = {
             'code/modules/1713/rain_barrel.dm',
             'code/_onclick/hud/base_screen_objects.dm',
             'code/game/mob/living/carbon/human/human_life.dm',
+            'code/modules/diet/calories.dm',
             'code/game/mob/living/carbon/human/human_needs.dm',
             'code/game/mob/living/carbon/human/mood_living.dm',
             'code/game/mob/living/carbon/human/human_stats.dm',
@@ -2694,6 +2695,7 @@ SUITES = {
             'code/modules/1713/rain_barrel.dm',
             'code/_onclick/hud/base_screen_objects.dm',
             'code/game/mob/living/carbon/human/human_life.dm',
+            'code/modules/diet/calories.dm',
             'code/game/mob/living/carbon/human/human_needs.dm',
             'code/game/mob/living/carbon/human/mood_living.dm',
             'code/game/mob/living/carbon/human/human_stats.dm',
@@ -2711,6 +2713,7 @@ SUITES = {
         'shared_paths': ('scripts/player_help_bridge.py', 'code/game/mob/player_help.dm',
                          'code/_onclick/hud/base_screen_objects.dm',
                          'code/game/mob/living/carbon/human/human_life.dm',
+                         'code/modules/diet/calories.dm',
                          'code/game/mob/living/carbon/human/human_needs.dm',
                          'code/game/mob/living/carbon/human/mood_living.dm',
                          'code/game/mob/living/carbon/human/human_stats.dm')},
@@ -3258,7 +3261,7 @@ SUITES = {
         'paths': ('tests/fit_viewport/', 'code/modules/client/fullscreen.dm', 'code/modules/client/interface.dm'),
         'shared_paths': ('interface/skin.dmf', 'code/modules/client/client_procs.dm')},
     # Customizable HUD wiring; tests/hud_layout/run.py is the manual native fixture.
-    'hud_layout': {'files': ('tests/hud_layout/test_layout.py', 'tests/hud_layout/test_console_style.py', 'tests/hud_layout/test_tap_step.py', 'tests/hud_layout/test_slots.py'),
+    'hud_layout': {'files': ('tests/hud_layout/test_layout.py', 'tests/hud_layout/test_console_style.py', 'tests/hud_layout/test_tap_step.py', 'tests/hud_layout/test_slots.py', 'tests/hud_layout/test_toilet_tile.py'),
         'paths': ('tests/hud_layout/', 'code/_onclick/hud/hud_layout.dm', 'tools/hud-skin/',
             'icons/mob/screen/ConsoleStyle.dmi', 'icons/mob/screen/needs.dmi',
             'icons/mob/screen/healthdoll_console.dmi', 'icons/mob/screen/zone_sel_console.dmi'),
@@ -3690,6 +3693,16 @@ SUITES = {
                   'code/modules/space/space_body_links.dm'),
         'shared_paths': ('code/modules/persistence/region_edge.dm', 'code/modules/space/barren_world.dm',
                          'maps/space/moon.dmm', 'tools/procedural_maps/', 'civ13.dme')},
+    # Calories, the stomach, malnourishment, waste and toilet grace (native probe tests/calories/probe.dm).
+    'calories': {'files': ('tests/calories/test_source.py',),
+        'paths': ('tests/calories/', 'code/modules/diet/calories.dm', 'code/__defines/calories.dm'),
+        'shared_paths': ('code/game/mob/living/carbon/human/human_life.dm',
+                         'code/game/mob/living/carbon/human/shit_piss.dm', 'code/modules/diet/body_status_window.dm',
+                         'code/modules/reagents/Chemistry-Reagents/Chemistry-Reagents-Food-Drinks.dm',
+                         'code/game/mob/living/carbon/human/human_movement.dm', 'code/modules/1713/movement_check.dm',
+                         'code/game/mob/mob_movement.dm', 'code/modules/agent_control/agent_movement.dm',
+                         'code/game/mob/living/carbon/human/intestinal_worms.dm', 'code/modules/1713/active_training.dm',
+                         'code/game/objects/structures/fitness.dm', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

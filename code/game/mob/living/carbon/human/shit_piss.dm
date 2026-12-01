@@ -319,55 +319,64 @@
 		next_hold_it_in_hint = world.time + 10 MINUTES
 		to_chat(src, SPAN_NOTICE("Grab your groin with both hands free to hold it in."))
 
-	if(bowels >= 250)
-		switch(bowels)
-			if(250 to 400)
-				if(prob(5))
-					to_chat(src, "<b>You need to use the bathroom.</b>")
-					bowels += 10
-			if(400 to 450)
-				if(prob(7))
-					to_chat(src, SPAN_DANGER("You really need to use the restroom!"))
-					bowels += 15
-			if(450 to 500)
-				if(prob(2))
-					handle_shit()
-				else if(prob(10))
-					to_chat(src, SPAN_DANGER("You're about to shit yourself!"))
-					bowels += 25
-			if(500 to 550)
-				if(prob(15))
-					handle_shit()
-				else if(prob(30))
-					to_chat(src, SPAN_DANGER("OH MY GOD YOU HAVE TO SHIT!"))
-					bowels += 35
-			if(550 to INFINITY)
-				handle_shit()
+	// Warnings never raise the urge; only food and drink do. One message on
+	// reaching each stage, then reminders every 3, 2 or 1 minutes. An accident
+	// is a small chance at the urgent stage and certain only at 550.
+	excrement_stage_tick("bowels", bowels, 250, 400, 450)
+	excrement_stage_tick("bladder", bladder, 100, 250, 400)
 
-	if(bladder >= 100)//Your bladder is smaller than your colon
-		switch(bladder)
-			if(100 to 250)
-				if(prob(5))
-					to_chat(src, "<b>You need to use the bathroom.</b>")
-					bladder += 10
-			if(250 to 400)
-				if(prob(7))
-					to_chat(src, SPAN_DANGER("You really need to use the restroom!"))
-					bladder += 15
-			if(400 to 500)
-				if(prob(2))
-					handle_piss()
-				else if(prob(10))
-					to_chat(src, SPAN_DANGER("You're about to piss yourself!"))
-					bladder += 25
-			if(500 to 550)
-				if(prob(15))
-					handle_piss()
-				else if(prob(30))
-					to_chat(src, SPAN_DANGER("OH MY GOD YOU HAVE TO PEE!"))
-					bladder += 35
-			if(550 to INFINITY)
-				handle_piss()
+/mob/living/human
+	var/tmp/bowels_stage_told = 0
+	var/tmp/bladder_stage_told = 0
+	var/tmp/next_bowels_notice = 0
+	var/tmp/next_bladder_notice = 0
+
+/mob/living/human/persistence_runtime_var(key)
+	if (key == "bowels_stage_told" || key == "bladder_stage_told" || key == "next_bowels_notice" || key == "next_bladder_notice")
+		return TRUE
+	return ..()
+
+/// Returns 0 to 3: no urge, need to go, really need to go, urgent.
+/proc/excrement_stage(level, need, really, urgent)
+	if (level >= urgent)
+		return 3
+	if (level >= really)
+		return 2
+	if (level >= need)
+		return 1
+	return 0
+
+/// One life tick of the bowels or bladder: stage messages, reminders and accidents.
+/mob/living/human/proc/excrement_stage_tick(kind, level, need, really, urgent)
+	var/stage = excrement_stage(level, need, really, urgent)
+	var/told_var = "[kind]_stage_told"
+	var/next_var = "next_[kind]_notice"
+	if (!stage)
+		vars[told_var] = 0
+		return
+	if (level >= 550)
+		if (kind == "bowels")
+			handle_shit()
+		else
+			handle_piss()
+		return
+	if (stage == 3 && prob(level >= 500 ? 1 : 0.2))
+		if (kind == "bowels")
+			handle_shit()
+		else
+			handle_piss()
+		return
+	if (stage <= vars[told_var] && world.time < vars[next_var])
+		return
+	vars[told_var] = stage
+	vars[next_var] = world.time + (4 - stage) MINUTES
+	switch (stage)
+		if (1)
+			to_chat(src, "<b>You need to use the bathroom.</b>")
+		if (2)
+			to_chat(src, SPAN_WARNING("You really need to use the restroom!"))
+		if (3)
+			to_chat(src, SPAN_DANGER(kind == "bowels" ? "You're about to shit yourself!" : "You're about to piss yourself!"))
 
 // Holding it in: grab intent on your own groin with both hands empty, once the
 // bladder or bowels are about to give out. It holds off an accident for a short

@@ -28,7 +28,7 @@
 //   magic_repo_find(id), H.magic_registered_repositories()
 // ============================================================
 
-#define MAGIC_REPO_BODY_SHARE 6          // making one from the body costs 1/6 of a full stomach and of full water
+#define MAGIC_REPO_BODY_SHARE 6          // making one from the body costs the calories of 1/6 of a full stomach and 1/6 of full water
 #define MAGIC_REPO_SKILL_FLOOR 5         // the grant lifts a follower's magic to at least this
 #define MAGIC_REPO_DAY 864000            // deciseconds of real time in a day
 
@@ -371,10 +371,10 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 	if (source)
 		source.magic_repo_charge = max(0, source.magic_repo_charge - seed)
 		return TRUE
-	if (nutrition < max_nutrition * 0.25 || water < max_water * 0.25)
+	if (calories < CALORIE_LEAN || water < max_water * 0.25)
 		to_chat(src, SPAN_WARNING("You are too hungry and thirsty to finish it."))
 		return FALSE
-	nutrition = max(0, nutrition - max_nutrition / MAGIC_REPO_BODY_SHARE)
+	burn_food(max_nutrition / MAGIC_REPO_BODY_SHARE)
 	water = max(0, water - max_water / MAGIC_REPO_BODY_SHARE)
 	divine_drain(src, 0.3)
 	return TRUE

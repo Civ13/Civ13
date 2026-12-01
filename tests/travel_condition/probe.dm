@@ -78,6 +78,9 @@ var/travel_condition_runtime_error = FALSE
 	H.sea_legs = 64
 	H.sea_legs_at = world.realtime
 	H.scurvy = 4000
+	H.calories = 12345
+	H.malnourishment = 31
+	H.diet_reserves = list("carbohydrate" = 90, "protein" = 0, "fat" = 55, "vitamins" = 120)
 	var/payload = H.region_travel_payload(list())
 	var/list/decoded = region_travel_decode(payload)
 	travel_condition_check(islist(decoded) && islist(decoded["condition"]), "the condition rides the travel wire format")
@@ -90,9 +93,13 @@ var/travel_condition_runtime_error = FALSE
 	travel_condition_check(A && A.pending_deeds["hunt"] == "felled a great bear" && ("war" in A.carved_deeds), "deeds to carve and carved deeds arrive")
 	travel_condition_check(A && A.studied_paper_sections["0123456789abcdef0123456789abcdef"] == 3, "studied papers arrive")
 	travel_condition_check(A && round(A.sea_legs) == 64 && A.scurvy == 4000, "sea legs and scurvy arrive")
+	travel_condition_check(A && A.calories == 12345 && A.malnourishment == 31, "the calorie store and malnourishment arrive")
+	travel_condition_check(A && A.diet_reserves["carbohydrate"] == 90 && A.diet_reserves["protein"] == 0 && A.diet_reserves["fat"] == 55 && A.diet_reserves["vitamins"] == 120, "the four diet reserves arrive, an empty one too")
 	var/list/bad = json_decode(payload)
-	bad["condition"] = list("illness" = list("type" = "dragon pox"), "addictions" = list("opioid" = 900, "glitter" = 5), "hygiene" = "clean", "sea" = list("legs" = 500, "scurvy" = -3))
+	bad["condition"] = list("illness" = list("type" = "dragon pox"), "addictions" = list("opioid" = 900, "glitter" = 5), "hygiene" = "clean", "sea" = list("legs" = 500, "scurvy" = -3),
+		"food" = list("calories" = 999999, "malnourishment" = -5, "reserves" = list("protein" = 900, "mana" = 50)))
 	var/list/cleaned = region_travel_decode(json_encode(bad))
+	travel_condition_check(islist(cleaned) && cleaned["condition"]["food"]["calories"] == CALORIE_MAX && cleaned["condition"]["food"]["malnourishment"] == 0 && cleaned["condition"]["food"]["reserves"]["protein"] == 150 && !("mana" in cleaned["condition"]["food"]["reserves"]), "calories, malnourishment and reserves are clamped and unknown groups dropped")
 	travel_condition_check(islist(cleaned) && !cleaned["condition"]["illness"] && cleaned["condition"]["addictions"]["opioid"] == 100 && !("glitter" in cleaned["condition"]["addictions"]) && !("hygiene" in cleaned["condition"]) && cleaned["condition"]["sea"]["legs"] == 100 && cleaned["condition"]["sea"]["scurvy"] == 0, "unknown entries are dropped and amounts clamped, never the character")
 	bad["condition"] = "sick"
 	travel_condition_check(isnull(region_travel_decode(json_encode(bad))), "a condition that is not a list refuses the payload")

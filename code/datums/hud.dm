@@ -68,6 +68,8 @@
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "-1,8"),
 		// Tap to step on or off (subtile_movement.dm).
 		"tap step" = 			list("type" = /obj/screen/tap_step,	   "loc" = "0,8"),
+		// Shown only while the bladder or bowels ask for attention (diet/body_status_window.dm).
+		"toilet" = 				list("type" = /obj/screen/toilet,	   "loc" = "0,9"),
 		)
 
 	slot_data = list (
@@ -154,6 +156,8 @@
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "15,4:14"),
 		// Tap to step on or off (subtile_movement.dm).
 		"tap step" = 			list("type" = /obj/screen/tap_step,	   "loc" = "12,2"),
+		// Shown only while the bladder or bowels ask for attention (diet/body_status_window.dm).
+		"toilet" = 				list("type" = /obj/screen/toilet,	   "loc" = "15,10:14"),
 		)
 
 	slot_data = list (
@@ -247,6 +251,8 @@
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "EAST,SOUTH+5:26"),
 		// Tap to step on or off (subtile_movement.dm).
 		"tap step" = 			list("type" = /obj/screen/tap_step,	   "loc" = "EAST,SOUTH+4:26"),
+		// Shown only while the bladder or bowels ask for attention (diet/body_status_window.dm).
+		"toilet" = 				list("type" = /obj/screen/toilet,	   "loc" = "EAST,SOUTH+7:26"),
 		)
 
 	slot_data = list (
@@ -327,6 +333,8 @@
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "15,4:9"),
 		// Tap to step on or off (subtile_movement.dm).
 		"tap step" = 			list("type" = /obj/screen/tap_step,	   "loc" = "12,2"),
+		// Shown only while the bladder or bowels ask for attention (diet/body_status_window.dm).
+		"toilet" = 				list("type" = /obj/screen/toilet,	   "loc" = "15,10:9"),
 		)
 
 	slot_data = list (
@@ -405,6 +413,8 @@
 		"go down" = 			list("type" = /obj/screen/updown/down,	   "loc" = "15,4:1"),
 		// Tap to step on or off (subtile_movement.dm).
 		"tap step" = 			list("type" = /obj/screen/tap_step,	   "loc" = "12,2"),
+		// Shown only while the bladder or bowels ask for attention (diet/body_status_window.dm).
+		"toilet" = 				list("type" = /obj/screen/toilet,	   "loc" = "15,10:1"),
 		)
 
 	slot_data = list (

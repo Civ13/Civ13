@@ -391,7 +391,7 @@
 	var/area/area = get_area(M)
 	if (area)
 		out["area"] = area.name
-	for (var/stat_name in list("nutrition", "water", "bladder", "stamina", "mood", "bodytemperature"))
+	for (var/stat_name in list("nutrition", "calories", "malnourishment", "water", "bladder", "stamina", "mood", "bodytemperature"))
 		if (stat_name in M.vars)
 			out[stat_name] = agent_encode(M.vars[stat_name])
 	if (istype(M, /mob/living/human))

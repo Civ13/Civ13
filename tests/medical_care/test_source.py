@@ -387,7 +387,7 @@ class MedicalCare(unittest.TestCase):
 
     def test_fed_bodies_regenerate_blood_faster(self):
         regen = HEART[HEART.index("//Blood regeneration"):HEART.index("if(pulse != PULSE_NONE)")]
-        self.assertIn("owner.nutrition >= 150 && owner.water >= 150", regen)
+        self.assertIn("owner.calories >= CALORIE_LEAN && owner.malnourishment < MALNOURISH_MILD && owner.water >= 150", regen)
         self.assertEqual(regen.count("B.volume += 0.1"), 2)
 
     def test_bleeding_and_wrong_blood_are_explained(self):

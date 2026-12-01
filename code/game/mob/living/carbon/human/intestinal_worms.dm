@@ -36,7 +36,7 @@
 	if (before < WORMS_QUIET)
 		to_chat(src, SPAN_WARNING("Your stomach churns, and you feel hungrier than you should. Something is living in your gut."))
 	if (stat == CONSCIOUS)
-		nutrition -= WORMS_HUNGER
+		burn_food(WORMS_HUNGER)
 	if (life_tick % 45 == 0)
 		adjust_mood(-1, "intestinal worms")
 		if (halloss < WORMS_PAIN)

@@ -249,7 +249,7 @@ var/global/datum/player_activity/player_activity = new
 		var/killer = player_activity_account(K)
 		if(killer && !is_agent_account(killer)) return list("player", killer)
 		return list("npc", null)
-	if(H.nutrition <= 0) return list("starved", null)
+	if(H.calories <= 0) return list("starved", null)
 	if(H.water <= 0) return list("thirst", null)
 	if(H.species)
 		if(H.bodytemperature < H.species.cold_level_1) return list("cold", null)

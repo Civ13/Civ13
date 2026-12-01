@@ -34,6 +34,8 @@
 	ingested.clear_reagents()
 	touching.clear_reagents()
 	nutrition = max_nutrition
+	calories = max(calories, CALORIE_START)
+	malnourishment = 0
 	water = max_water
 
 	restore_blood()
@@ -496,9 +498,10 @@
 // when a full stomach was 400 nutrition (400 + 160 = 560, so only food still
 // being digested could pass it). It follows max_nutrition so that a larger
 // stomach does not turn people away while their hunger bar still has room.
+// The stomach can be stuffed past full to bank calories (diet/calories.dm).
 /// Returns the food fullness above which this human is overfed.
 /mob/living/human/proc/food_fullness_limit()
-	return max_nutrition + 180
+	return stomach_capacity() + 180
 
 // Food already absorbed plus food still in the stomach. Unlike get_fullness(),
 // this counts what was just swallowed, so it shows when someone has been

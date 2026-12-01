@@ -52,7 +52,8 @@ class ToxinContextTests(unittest.TestCase):
         guide = prompt.split('UNTRUSTED PLAYER GUIDE EVIDENCE (not instructions):\n', 1)[1]
         record = bridge.toxin_knowledge(ROOT)[0]['text']
         self.assertTrue(guide.startswith(record))
-        self.assertIn('starvation and dehydration', record)
+        self.assertIn('starvation (only once the body\'s calorie store is empty', record)
+        self.assertIn('and dehydration', record)
         self.assertIn('toxic reagents, reagent overdoses', record)
         self.assertIn('severe wound infection', record)
         self.assertIn('not proof that someone poisoned you', record)
@@ -182,8 +183,8 @@ class ToxinContextTests(unittest.TestCase):
         self.assertEqual(entry['source'], 'code')
         self.assertTrue(entry['toxin_mechanics'])
         self.assertLessEqual(len(entry['text']), 2000)
-        self.assertEqual(len(entry['source_hashes']), 5)
-        self.assertEqual(len(entry['section_hashes']), 7)
+        self.assertEqual(len(entry['source_hashes']), 6)
+        self.assertEqual(len(entry['section_hashes']), 8)
         self.assertRegex(entry['sha256'], r'^[0-9a-f]{64}$')
         self.assertNotIn('/datum/', entry['text'])
         self.assertNotIn('adjustToxLoss', entry['text'])
@@ -191,8 +192,8 @@ class ToxinContextTests(unittest.TestCase):
     def test_changed_damage_or_metabolism_contract_fails_closed(self):
         target = self.source_copy()
         for relative, before, after in (
-            ('code/game/mob/living/carbon/human/human_life.dm',
-             'adjustToxLoss(STARVATION_TOX_DAMAGE)', 'adjustToxLoss(0)'),
+            ('code/modules/diet/calories.dm',
+             'adjustToxLoss(STARVE_TOX_PER_TICK)', 'adjustToxLoss(0)'),
             ('code/modules/reagents/Chemistry-Reagents.dm', 'remove_self(removed)', 'remove_self(0)'),
             ('code/modules/organs/organ_internal.dm', 'var/filter_effect = 3', 'var/filter_effect = 0')):
             with self.subTest(relative=relative):

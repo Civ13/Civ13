@@ -1,7 +1,8 @@
 // Balanced diet (issue #3313). See docs/balanced-diet.md for the design and numbers.
 // Actual metabolized nutrition feeds four bounded, slowly decaying nutrient reserves.
 // Balanced reserves and enjoyed foods raise the stamina ceiling, the energy that
-// running and physical work already spend. Hunger, thirst and digestion are unchanged.
+// running and physical work already spend. Calories, the stomach and malnourishment
+// are in calories.dm.
 
 #define DIET_RESERVE_CAP 150
 #define DIET_RESERVE_START 80
@@ -316,6 +317,13 @@ var/global/list/diet_validated_category_cache
 		if (diet_reserve(group) >= DIET_ADEQUATE)
 			.++
 
+/// Returns how many diet groups are depleted.
+/mob/living/human/proc/diet_depleted_groups()
+	. = 0
+	for (var/group in diet_groups)
+		if (diet_reserve(group) < DIET_ADEQUATE / 3)
+			.++
+
 /// Returns the stamina capacity bonus from adequate diet groups and food enjoyment.
 /mob/living/human/proc/diet_capacity_bonus()
 	var/enjoyment = isnum(diet_enjoyment) ? clamp(diet_enjoyment, 0, DIET_ENJOY_CAP) : 0
@@ -324,14 +332,15 @@ var/global/list/diet_validated_category_cache
 /// Returns the stamina cap including the diet bonus.
 /mob/living/human/proc/diet_stamina_cap()
 	var/base = stats["stamina"][2]
-	return round((base + round(base * diet_capacity_bonus())) * justice_ward_pool) // faction_magic_law.dm
+	// Malnourishment lowers it (diet/calories.dm).
+	return round(round((base + round(base * diet_capacity_bonus())) * justice_ward_pool) * malnourish_stamina_factor()) // faction_magic_law.dm
 
 // Mild fatigue only after prolonged imbalance, only when enabled, never on top of starvation.
 /// Returns the factor applied to stamina recovery, lowered by scurvy or a long unbalanced diet.
 /mob/living/human/proc/diet_recovery_factor()
 	// Scurvy slows it too (naval/life_aboard.dm).
-	. = scurvy_recovery_factor()
-	if (diet_penalties_active() && diet_imbalance_ticks >= DIET_FATIGUE_TICKS && nutrition > 0)
+	. = scurvy_recovery_factor() * malnourish_recovery_factor() // and malnourishment (diet/calories.dm)
+	if (diet_penalties_active() && diet_imbalance_ticks >= DIET_FATIGUE_TICKS && calories > 0)
 		. *= DIET_FATIGUE_FACTOR
 
 /// Recovers some stamina, scaled by the recovery factor and limited by the diet stamina cap.
@@ -351,7 +360,7 @@ var/global/list/diet_validated_category_cache
 	var/list/profile = diet_profile_for(R)
 	for (var/group in profile)
 		if (group in diet_groups)
-			diet_reserves[group] = min(DIET_RESERVE_CAP, diet_reserves[group] + points * profile[group])
+			diet_store_group(group, points * profile[group])
 	if (!mind || mind.current != src)
 		return
 	mind.diet_ensure_tastes()
@@ -372,6 +381,22 @@ var/global/list/diet_validated_category_cache
 		mind.diet_expose(descriptor, removed * share)
 	if (liked || disliked)
 		diet_enjoyment = clamp(diet_enjoyment + points * (liked - disliked) * DIET_ENJOY_RATE, 0, DIET_ENJOY_CAP)
+
+// The body keeps to equilibrium: a group already at plenty is not stored but
+// passed, and protein the body does not need is filtered by the kidneys (diet/calories.dm).
+/// Stores gain in one diet group's reserve and passes what the body does not need.
+/mob/living/human/proc/diet_store_group(group, gain)
+	if (gain <= 0)
+		return
+	var/now = diet_reserves[group]
+	var/kept = now >= DIET_PLENTY ? 0 : min(gain, DIET_RESERVE_CAP - now)
+	diet_reserves[group] = now + kept
+	var/excess = gain - kept
+	if (excess <= 0)
+		return
+	bowels += pass_excess_food(excess)
+	if (group == "protein")
+		kidney_filter(excess * KIDNEY_PROTEIN_LOAD)
 
 // Net liked share of a flavour lineage for this character (trace flavours ignored).
 /// Returns the share of the given flavours that this human likes.
@@ -420,6 +445,7 @@ var/global/list/diet_validated_category_cache
 	if (stat == UNCONSCIOUS)
 		return
 	handle_scurvy() // naval/life_aboard.dm
+	handle_malnourishment() // diet/calories.dm
 	if (diet_adequate_groups() <= 2)
 		diet_imbalance_ticks = min(DIET_FATIGUE_TICKS * 2, diet_imbalance_ticks + 1)
 		if (diet_imbalance_ticks == DIET_WARN_TICKS)
@@ -448,6 +474,7 @@ var/global/list/diet_validated_category_cache
 /mob/living/human/proc/diet_status_text()
 	diet_ensure()
 	var/list/lines = list("<b>Diet</b>")
+	lines += calorie_status_lines() // diet/calories.dm
 	var/list/low = list()
 	for (var/group in diet_groups)
 		var/value = diet_reserves[group]
@@ -464,7 +491,7 @@ var/global/list/diet_validated_category_cache
 	lines += "Energy capacity: [diet_stamina_cap()] (base [base], diet +[round(bonus * 100)]%). Available: [round(stats["stamina"][1])]."
 	if (diet_enjoyment >= DIET_ENJOY_CAP / 3)
 		lines += "You have been enjoying your food, which adds to your energy."
-	if (diet_imbalance_ticks >= DIET_FATIGUE_TICKS && diet_penalties_active() && nutrition > 0)
+	if (diet_imbalance_ticks >= DIET_FATIGUE_TICKS && diet_penalties_active() && calories > 0)
 		lines += "<span class='warning'>Your narrow diet is slowing your stamina recovery.</span>"
 	else if (diet_imbalance_ticks >= DIET_WARN_TICKS)
 		lines += "<span class='warning'>Your diet has been narrow for a while[diet_penalties_active() ? "; if it continues your stamina will recover more slowly" : ""].</span>"

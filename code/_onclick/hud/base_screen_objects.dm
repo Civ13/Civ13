@@ -604,9 +604,9 @@
 /obj/screen/nutrition/update_icon()
 	var/mob/living/human/H = parentmob
 
-	// show our worst status, hunger or thirst
+	// show our worst status, the calorie store or thirst (an empty stomach is only hunger)
 
-	var/nstatus = need_severity(H.nutrition, H.max_nutrition)
+	var/nstatus = H.calorie_severity()
 	var/wstatus = need_severity(H.water, H.max_water)
 	icon_state = "nutrition[max(nstatus, wstatus)]"
 
@@ -622,9 +622,6 @@
 
 	var/mob/living/human/H = parentmob
 
-	var/hungry_coeff = min(H.nutrition/H.max_nutrition, 1.0)
-	var/hungry_percentage = "[round(hungry_coeff*100)]%"
-
 	var/thirsty_coeff = min(H.water/H.max_water, 1.0)
 	var/thirsty_percentage = "[round(thirsty_coeff*100)]%"
 
@@ -633,10 +630,10 @@
 	else
 		to_chat(H, "<span class = 'warning'>You're about [thirsty_percentage] hydrated.</span>")
 
-	if (hungry_coeff <= 0)
-		to_chat(H, "<span class = 'danger'>You're starving.</span>")
-	else
-		to_chat(H, "<span class = 'warning'>You're about [hungry_percentage] full.</span>")
+	for (var/line in H.calorie_status_lines()) // diet/calories.dm
+		to_chat(H, "<span class = '[H.calories <= 0 ? "danger" : "warning"]'>[line]</span>")
+	if (istype(H) && usr == H)
+		H.show_body_status() // diet/body_status_window.dm
 
 //--------------------------------------------------nutrition end---------------------------------------------------------
 
@@ -676,7 +673,7 @@
 	var/mob/living/human/H = parentmob
 	if (!istype(H))
 		return
-	var/food = hud_need_bar_px(H.nutrition, H.max_nutrition)
+	var/food = hud_need_bar_px(H.calories, CALORIE_SET_POINT) // the calorie store (diet/calories.dm)
 	var/water = hud_need_bar_px(H.water, H.max_water)
 	var/list/S = stamina_pair()
 	var/stamina = S ? hud_need_bar_px(S[1], S[2]) : 0
@@ -693,19 +690,18 @@
 	var/mob/living/human/H = parentmob
 	if (!istype(H))
 		return
-	var/fed = min(H.nutrition / H.max_nutrition, 1)
 	var/hydrated = min(H.water / H.max_water, 1)
 	if (hydrated <= 0)
 		to_chat(H, "<span class = 'danger'>You're dehydrating.</span>")
 	else
 		to_chat(H, "<span class = 'warning'>You're about [round(hydrated * 100)]% hydrated.</span>")
-	if (fed <= 0)
-		to_chat(H, "<span class = 'danger'>You're starving.</span>")
-	else
-		to_chat(H, "<span class = 'warning'>You're about [round(fed * 100)]% full.</span>")
+	for (var/line in H.calorie_status_lines()) // diet/calories.dm
+		to_chat(H, "<span class = '[H.calories <= 0 ? "danger" : "warning"]'>[line]</span>")
 	var/list/S = stamina_pair()
 	if (S && S[2] > 0)
 		to_chat(H, "<span class = 'warning'>You have about [round(clamp(S[1] / S[2], 0, 1) * 100)]% of your stamina.</span>")
+	if (usr == H)
+		H.show_body_status() // diet/body_status_window.dm
 
 #undef NEEDS_BAR_PX
 //--------------------------------------------------needs end---------------------------------------------------------

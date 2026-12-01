@@ -1,6 +1,7 @@
 """Source-projected hunger branch and workload/climate checks; this is not a native BYOND test."""
 import importlib.util
 import itertools
+import re
 from pathlib import Path
 from types import SimpleNamespace
 import textwrap
@@ -14,6 +15,7 @@ LIFE = ROOT / 'code/game/mob/living/carbon/human/human_life.dm'
 # Heat waves are local weather systems now: weather_heat_at(src) answers for the mob's tile.
 HEAT = [False]
 BASE = 0.27 * 0.32
+DIGEST = 600 / 7200  # STOMACH_DIGEST_RATE: the stomach empties at a steady pace
 FOOD = {0: 0.6, 1: 0.8, 2: 1, 3: 1.75}
 WATER = {0: 0.6, 1: 0.8, 2: 1, 3: 2}
 
@@ -41,9 +43,16 @@ def projected(workload, climate_food, climate_water):
     source = LIFE.read_text(encoding='utf-8')
     start = source.index('\t\tif (inducedSSD) //if sleeping in SSD mode')
     end = source.index('\n\t\thandle_playstyle_traits()', start)
-    wrapped = '/check()\n' + textwrap.indent(textwrap.dedent(source[start:end]), '\t') + '\n\treturn (nutrition, water)\n'
+    wrapped = '/check()\n' + textwrap.indent(textwrap.dedent(source[start:end]), '\t') + '\n\treturn (nutrition, water, burned())\n'
     food, water, _, _ = helpers()
+    spent = [0]
+    def burn_food(points):
+        spent[0] += points
+    def burned():
+        value, spent[0] = spent[0], 0
+        return value
     env = {'CONSCIOUS': 0, 'UNCONSCIOUS': 1, 'HUNGER_THIRST_MULTIPLIER': 0.32,
+           'STOMACH_DIGEST_RATE': DIGEST, 'STOMACH_ASLEEP_SHARE': 0.25, 'burn_food': burn_food, 'burned': burned,
            'survival_current_workload': lambda: workload, 'survival_work_food_m': food, 'survival_work_water_m': water,
            'survival_climate_food_m': lambda: climate_food, 'survival_climate_water_m': lambda: climate_water}
     return ADAPTER.project(wrapped, '/check', 'inducedSSD, stat, nutrition, water, food_m, water_m, activity_m', env)
@@ -56,14 +65,17 @@ class ConsciousHungerTests(unittest.TestCase):
             for ssd, stat, activity, food, water in itertools.product(
                     (False, True), (0, 1, 2), (0.1, 1), (0, 0.8, 1.4), (0, 0.2, 2.5)):
                 actual = run(ssd, stat, 500, 500, food, water, activity)
+                # (stomach, water, calories burned in food points)
                 if ssd or stat == 2:
-                    expected = (500, 500)
+                    expected = (500, 500, 0)
                 elif stat == 1:
-                    expected = (500 - 0.01 * 0.32 * food, 500 - 0.01 * 0.32 * water)
+                    expected = (500 - DIGEST * 0.25 * food, 500 - 0.01 * 0.32 * water, 0)
                 else:
-                    expected = (500 - BASE * food * activity * FOOD[workload] * climate[0],
-                                500 - BASE * water * activity * WATER[workload] * climate[1])
-                self.assertEqual(actual, expected, (workload, climate, ssd, stat, activity, food, water))
+                    expected = (500 - DIGEST * food,
+                                500 - BASE * water * activity * WATER[workload] * climate[1],
+                                BASE * food * activity * FOOD[workload] * climate[0])
+                for got, want in zip(actual, expected):
+                    self.assertAlmostEqual(got, want, msg=(workload, climate, ssd, stat, activity, food, water))
 
     def test_workload_ladder(self):
         food, water, _, _ = helpers()
@@ -79,12 +91,18 @@ class ConsciousHungerTests(unittest.TestCase):
         self.assertIn('var/max_nutrition = 600.0', defines)
         self.assertIn('var/max_water = 500.0', defines)
         food, water, _, _ = helpers()
-        minutes = lambda pool, m: pool / (BASE * m) / 60
-        self.assertGreater(minutes(600, food(0)), 180)    # resting: about 3 hours
-        self.assertGreater(minutes(600, food(2)), 110)    # ordinary work: about 2 hours
-        self.assertGreater(minutes(600, food(3)), 60)     # heavy labour: about 1 hour
-        self.assertLess(minutes(600, food(3)), 77)        # heavy labour is harder than the old flat 77 minutes
-        self.assertGreater(minutes(500, water(2)), 90)
+        calories = (ROOT / 'code/__defines/calories.dm').read_text(encoding='utf-8')
+        define = lambda name: float(re.search(r'#define ' + name + r'\s+(\d+)', calories).group(1))
+        store, kcal = define('CALORIE_MAX'), define('KCAL_PER_FOOD_POINT')
+        hours = lambda m: store / (BASE * kcal * m) / 3600
+        # A full calorie store with no food at all (code/modules/diet/calories.dm).
+        self.assertGreater(hours(food(0)), 25)            # awake and resting: about 27 hours
+        self.assertTrue(15 < hours(food(2)) < 17)         # ordinary work: about 16 hours
+        self.assertGreater(hours(food(3)), 8)             # heavy labour: about 9 hours
+        self.assertLess(hours(food(3)), hours(food(2)))
+        # A full stomach (2,400 kcal) still covers about 2 hours of ordinary work.
+        self.assertTrue(110 < 600 / (BASE * food(2)) / 60 < 130)
+        self.assertGreater(500 / (BASE * water(2)) / 60, 90)
 
     def test_climate_follows_body_temperature(self):
         normal = SimpleNamespace(ID=0)

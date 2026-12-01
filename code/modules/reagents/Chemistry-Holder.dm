@@ -241,14 +241,12 @@
 				handle_reactions()
 			if (my_atom)
 				my_atom.on_reagent_change()
-			// if we're losing blood (amount > 0), loose some nutrition too
+			// if we're losing blood (amount > 0), the body spends some calories too
 			if (id == "blood" && amount > 0)
 				if (my_atom && ishuman(my_atom))
 					var/mob/living/human/H = my_atom
-					if (H.nutrition > (H.max_nutrition * 0.33))
-						H.nutrition -= amount/8
-						H.nutrition = min(H.nutrition, H.max_nutrition)
-						H.nutrition = max(H.nutrition, -H.max_nutrition)
+					if (H.calories > CALORIE_LEAN)
+						H.burn_food(amount/8)
 			return TRUE
 	return FALSE
 

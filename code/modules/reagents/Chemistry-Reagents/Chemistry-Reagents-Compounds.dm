@@ -275,7 +275,7 @@
 
 /datum/reagent/sugar/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	M.nutrition += removed * 2
-	M.bowels += removed/12
+	M.digest_food(removed * 2)
 
 /datum/reagent/cocaine
 	name = "Cocaine"

@@ -101,7 +101,7 @@
 	if (blood_volume_raw < species.blood_volume)
 		var/datum/reagent/blood/B = owner.get_blood(owner.vessel)
 		B.volume += 0.1 // regenerate blood VERY slowly
-		if (owner.nutrition >= 150 && owner.water >= 150)
+		if (owner.calories >= CALORIE_LEAN && owner.malnourishment < MALNOURISH_MILD && owner.water >= 150)
 			B.volume += 0.1 // well fed and watered bodies rebuild blood twice as fast
 			// ...and a third faster again kept warm in bed (era medicine phase 3)
 			if (owner.resting_in_bed() && owner.bodytemperature >= species.body_temperature - 5)

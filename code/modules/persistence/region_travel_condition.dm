@@ -2,7 +2,8 @@
 // trip never cures an illness, resets a drug habit or forgets a deed: the
 // illness being fought and what the body has built up against illness and
 // poison, addiction and tolerance, mercury poisoning, cleanliness, sea legs and
-// scurvy, deeds still to carve and the papers already studied. Cleaned on
+// scurvy, the calorie store, malnourishment and diet reserves, deeds still to
+// carve and the papers already studied. Cleaned on
 // both sides: an entry the destination does not know is dropped, never the
 // character.
 
@@ -110,6 +111,14 @@
 				kept_sea["tally"] = tally
 		if (kept_sea["legs"] > 0 || kept_sea["scurvy"] > 0 || kept_sea["piracy"] || kept_sea["tally"])
 			.["sea"] = kept_sea
+	// Calories, malnourishment and the four diet reserves (diet/calories.dm).
+	var/list/food = C["food"]
+	if (islist(food) && isnum(food["calories"]))
+		var/list/kept_food = list("calories" = clamp(round(food["calories"]), 0, CALORIE_MAX),
+			"malnourishment" = isnum(food["malnourishment"]) ? clamp(food["malnourishment"], 0, MALNOURISH_MAX) : 0)
+		if (islist(food["reserves"]))
+			kept_food["reserves"] = region_travel_condition_amounts(food["reserves"], diet_groups, 0, 150, 4) // 150: DIET_RESERVE_CAP
+		.["food"] = kept_food
 	// A court's brand and death mark (faction_death.dm).
 	var/list/court = justice_travel_clean(C["court"])
 	if (court.len)
@@ -134,6 +143,7 @@
 		C["circumcised"] = 1
 	C["sea"] = list("legs" = sea_legs_now(), "scurvy" = scurvy, "piracy" = piracy, "piracy_last" = piracy_last, "tally" = sea_tally)
 	C["court"] = justice_travel_state()
+	C["food"] = list("calories" = calories, "malnourishment" = malnourishment, "reserves" = diet_reserves)
 	C = region_travel_condition_clean(C)
 	return C.len ? C : null
 
@@ -186,6 +196,15 @@
 			piracy_last = sea["piracy_last"]
 	if (C["court"])
 		justice_travel_restore(C["court"]) // faction_death.dm
+	var/list/food = C["food"]
+	if (food)
+		calories = food["calories"]
+		malnourishment = food["malnourishment"]
+		var/list/reserves = food["reserves"]
+		if (reserves)
+			diet_ensure()
+			for (var/group in diet_groups)
+				diet_reserves[group] = reserves[group] || 0
 
 #undef REGION_TRAVEL_STUDIED_MAX
 #undef REGION_TRAVEL_DEEDS_MAX

@@ -47,14 +47,19 @@
 		// GENERAL TOXIN DAMAGE
 		severity_poisoning = pick_severity(H.getToxLoss())
 
-		// HUNGER
-		switch (H.nutrition)
-			if (41 to 50) severity_malnourishment = TRUE
-			if (31 to 40) severity_malnourishment = 2
-			if (21 to 30) severity_malnourishment = 3
-			if (11 to 20) severity_malnourishment = 4
-			if (0 to 10)  severity_malnourishment = 5
-			else severity_malnourishment = FALSE
+		// MALNOURISHMENT and the calorie store (diet/calories.dm)
+		if (H.calories <= 0)
+			severity_malnourishment = 5
+		else if (H.malnourishment >= 80)
+			severity_malnourishment = 4
+		else if (H.malnourishment >= MALNOURISH_SEVERE)
+			severity_malnourishment = 3
+		else if (H.malnourishment >= 40)
+			severity_malnourishment = 2
+		else if (H.malnourishment >= MALNOURISH_MILD)
+			severity_malnourishment = TRUE
+		else
+			severity_malnourishment = FALSE
 
 		// Begin displaying
 		user.show_message("<b>----------</b>")
