@@ -599,6 +599,11 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/cell/standard" = "emergency_medicine",
 		"/obj/item/weapon/reagent_containers/syringe/autoinjector" = "emergency_medicine",
 		"/obj/item/bodybag" = "emergency_medicine",
+		"/obj/item/weapon/reagent_containers/glass/fertilizer_sack" = "soil_science",
+		"/obj/item/weapon/reagent_containers/glass/farm_chemical/herbicide" = "soil_science",
+		"/obj/item/weapon/reagent_containers/glass/farm_chemical/pesticide" = "crop_breeding",
+		"/obj/item/weapon/reagent_containers/glass/farm_chemical/sprayer" = "crop_breeding",
+		"/obj/item/crop_duster_hopper" = "crop_breeding",
 		// Trench mortars and flamethrowers are WW1 (1915): Trench Warfare, era 5.
 		"/obj/item/weapon/foldable/generic" = "trench_warfare",
 		"/obj/item/cannon_ball/mortar_shell" = "trench_warfare",

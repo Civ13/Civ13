@@ -1012,6 +1012,7 @@
 #include "code\modules\1713\factory_pipes.dm"
 #include "code\modules\1713\factory_plumbing.dm"
 #include "code\modules\1713\farm_machinery.dm"
+#include "code\modules\1713\green_revolution.dm"
 #include "code\modules\1713\fat_lights.dm"
 #include "code\modules\1713\feels_like.dm"
 #include "code\modules\1713\offshore_rig.dm"
