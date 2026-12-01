@@ -916,6 +916,7 @@
 #include "code\game\objects\structures\blacksmithing\armor_workbench.dm"
 #include "code\game\objects\structures\blacksmithing\dedicated_workbenches.dm"
 #include "code\game\objects\structures\blacksmithing\refining.dm"
+#include "code\game\objects\structures\blacksmithing\tool_heads.dm"
 #include "code\game\objects\structures\crates_lockers\closets.dm"
 #include "code\game\objects\structures\crates_lockers\crates.dm"
 #include "code\game\objects\structures\crates_lockers\largecrate.dm"

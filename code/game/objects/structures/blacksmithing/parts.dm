@@ -74,7 +74,7 @@
 		return
 
 /obj/item/weapon/material/part/proc/is_work_tool_head()
-	return result == /obj/item/weapon/material/pickaxe || result == /obj/item/weapon/material/shovel || result == /obj/item/weapon/material/hatchet
+	return !isnull(result) && (result in work_tool_head_parts())
 
 // Shared whitelist for newly forged and genuinely restored work-tool heads.
 /proc/note_craftsman_head_work(mob/user, obj/item/item, lesson, effort)
@@ -99,10 +99,14 @@
 		return
 	if (loc != H && !isturf(loc))
 		return
-	var/obj/item/weapon/material/M = new result(get_turf(H), material.name)
+	var/obj/item/M = new result(get_turf(H), material.name)
 	if (QDELETED(M))
 		return
-	M.record_tool_components(src, HANDLE)
+	if (!tool_took_head_material(M, material.name))
+		qdel(M)
+		to_chat(H, SPAN_WARNING("[material.display_name] is too poor a metal for a working [result_name]."))
+		return
+	fit_tool_components(M, src, HANDLE)
 	H.drop_from_inventory(HANDLE)
 	if (loc == H)
 		H.drop_from_inventory(src)

@@ -471,6 +471,25 @@
 		M.drop_from_inventory(src)
 	qdel(src)
 
+// Taken apart at the tool assembly workbench: the head keeps its own wear and
+// stock grade, as when the handle breaks (break_hatchet).
+/obj/item/weapon/material/hatchet/recover_tool_head(atom/T, part_type)
+	if (!component_wear || !material)
+		return ..()
+	init_hatchet_wear()
+	if (hatchet_head_hp <= 0)
+		return null
+	var/obj/item/weapon/material/part/P = new part_type(T, material.name)
+	if (QDELETED(P))
+		return null
+	P.maxhealth = hatchet_head_max
+	P.health = hatchet_head_hp
+	P.crafting_quality = max(0.5, min(2, tool_head_quality || crafting_quality))
+	P.hatchet_stock_grade = hatchet_stock_grade
+	P.forged_grade = hatchet_stock_grade
+	P.update_force()
+	return P
+
 /obj/item/weapon/material/hatchet/wear_fraction()
 	if (!component_wear || !material)
 		return ..()

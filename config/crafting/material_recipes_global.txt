@@ -1691,6 +1691,10 @@ RECIPE: /material/stone/,stone pickaxe,/obj/item/weapon/material/pickaxe/stone,2
 RECIPE: /material/stone/,stone rammer,/obj/item/weapon/stone_rammer,2,50,0,1,tools,0,0,0,8,null
 RECIPE: /material/stone/,stone hatchet,/obj/item/weapon/material/hatchet/tribal,2,35,0,1,tools,0,0,0,8,stone
 RECIPE: /material/stone/,stone adze,/obj/item/weapon/material/hatchet/tribal/adze,3,45,0,1,tools,0,0,0,1,stone
+RECIPE: /material/stone/,stone hatchet head,/obj/item/weapon/material/part/axehead/hatchet,2,30,0,1,tools,0,0,0,8,stone
+RECIPE: /material/stone/,stone pickaxe head,/obj/item/weapon/material/part/pickaxe,2,45,0,1,tools,0,0,0,8,stone
+RECIPE: /material/stone/,stone hoe blade,/obj/item/weapon/material/part/hoe,2,40,0,1,tools,0,0,0,8,stone
+RECIPE: /material/stone/,stone hammer head,/obj/item/weapon/material/part/hammer,2,40,0,1,tools,0,0,0,8,stone
 RECIPE: /material/stone/,stone-headed club,/obj/item/weapon/melee/classic_baton/club/stone,3,60,0,1,weapons,0,0,0,1,null
 
 //*************| STONE FLOORS |***************
