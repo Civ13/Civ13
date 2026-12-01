@@ -2697,6 +2697,8 @@ RECIPE: /material/iron/,rolling mill,/obj/structure/workshop_machine/rolling_mil
 RECIPE: /material/wood/,trip hammer,/obj/structure/workshop_machine/trip_hammer,10,200,1,1,economy & production,90,0,0,8,null
 RECIPE: /material/iron/,steam hammer,/obj/structure/workshop_machine/trip_hammer/steam,16,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,stationary steam engine,/obj/structure/workshop_machine/mover/steam_engine,16,250,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/iron/,sewing machine,/obj/structure/workshop_machine/sewing_machine,6,150,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/,threshing machine,/obj/structure/workshop_machine/hopper/threshing_machine,15,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,drill press,/obj/structure/workshop_machine/fitting/drill_press,10,200,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,hydraulic press,/obj/structure/workshop_machine/fitting/hydraulic_press,14,250,1,1,economy & production,0,0,0,8,null
 
