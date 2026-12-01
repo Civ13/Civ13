@@ -17246,7 +17246,7 @@
 ":signal_fire_open_sky": ["atom/A", "Returns TRUE when A has open sky above it so its fire can be seen from afar."],
 ":signal_fire_range": ["turf/fire_turf", "Returns the range at which a signal fire on fire_turf can be seen, larger when it is higher up."],
 ":signal_fire_storeys": ["turf/T", "Returns how many storeys above ground turf T is, up to the signal fire limit."],
-":silver_poison_test": ["obj/item/W, atom/target, mob/user", "Shows user when silver item W darkens on touching target. Never takes the click. Called from the food, drink and glass container attackby procs."],
+":silver_poison_test": ["obj/item/W, atom/target, mob/user", "Shows user when silver item W darkens on touching target. Never takes the click. Called from /obj/item/proc/resolve_attackby() before the target's attackby."],
 ":skill_guide_next_recipes": ["statname, have", "Returns the next skill level and recipe names that unlock for statname above level have, or null."],
 ":skill_guide_rows_table": ["", "Returns the table of body skill descriptions for the Skills Guide."],
 ":skill_mastery_disciplines_table": ["", "Returns the table mapping each skill stat name to the scholar discipline its mastery counts toward."],
