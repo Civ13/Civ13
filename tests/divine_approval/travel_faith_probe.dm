@@ -58,8 +58,7 @@ var/travel_faith_runtime_error = FALSE
 	H.age = 30
 	var/list/plain = json_decode(H.region_travel_payload(list()))
 	travel_faith_check(!("faith" in plain) && !("divine" in plain), "a character with no faith or god carries neither block")
-	map.custom_religions["Order of the Ash"] = list(H, "Knowledge", 12, "Tree", "#112233", "#AABBCC", "Monks")
-	map.custom_religion_nr += "Order of the Ash"
+	faith_register("Order of the Ash", "Knowledge", "Monks", "Tree", "#112233", "#AABBCC", H)
 	H.religion = "Order of the Ash"
 	H.religion_type = "Knowledge"
 	H.religion_style = "Monks"
@@ -119,8 +118,7 @@ var/travel_faith_runtime_error = FALSE
 	travel_faith_check(decoded && !("not a prayer" in decoded["divine"]["known"]), "an invocation this world does not know is dropped")
 	// Arrive in another land that has never heard of the faith; the shrine and
 	// the stone stay behind, the worn repository arrives with the character.
-	map.custom_religions = list()
-	map.custom_religion_nr = list()
+	faith_registry_cache = list() // a land with its own registry, which never heard of the faith
 	magic_repo_index -= "1-111111"
 	magic_repo_index -= "3-333333"
 	magic_tie_index -= stone.magic_tie_id
@@ -129,8 +127,8 @@ var/travel_faith_runtime_error = FALSE
 	shard_group.region = "atlantic"
 	var/mob/living/human/A = decoded ? region_travel_build(decoded, T) : null
 	travel_faith_check(A && A.religion == "Order of the Ash" && A.religion_type == "Knowledge" && A.religion_style == "Monks" && A.religious_clergy == "Monks" && A.religious_leader && A.religious_title == "Father", "the religion, clergy rank and title arrive")
-	var/list/row = map.custom_religions["Order of the Ash"]
-	travel_faith_check(islist(row) && row.len == 7 && row[1] == A && row[4] == "Tree" && row[5] == "#112233" && row[7] == "Monks" && ("Order of the Ash" in map.custom_religion_nr), "a land that never heard of the faith learns it from the traveller")
+	var/list/row = faith_get("Order of the Ash")
+	travel_faith_check(islist(row) && row["symbol"] == "Tree" && row["color1"] == "#112233" && row["style"] == "Monks" && row["focus"] == "Knowledge", "a land that never heard of the faith learns it from the traveller")
 	travel_faith_check(A && A.divine_patron == "The Ember" && ("mercy" in A.divine_known) && ("omen" in A.divine_known) && A.divine_slot_spent && A.divine_spent_realtime == 5000, "the patron, taught invocations and spent slot arrive")
 	travel_faith_check(A && A.taboo_acts && A.taboo_acts["open_grave"] == 2 && !("not an act" in A.taboo_acts) && length(A.taboo_seen) == 2 && length(A.taboo_titles) == 1 && ("first_grave" in A.taboo_titles) && A.taboo_stain == 15 && A.taboo_last_act_at == 6000, "taboo acts, titles and Stain arrive; unknown ones are dropped")
 	travel_faith_check(A && length(A.divine_ask) == 1 && ("omen" in A.divine_ask) && A.divine_joined_at == 3000 && A.divine_policy_version == 4, "uses needing approval and the applied policy arrive")

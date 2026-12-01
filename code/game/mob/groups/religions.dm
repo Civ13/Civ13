@@ -10,7 +10,7 @@
 	return map && (map.nomads == TRUE || map.tribes || map.nationsrp)
 
 /proc/religion_name_registered(religion_name)
-	return (religion_name in map.custom_religions) || (religion_name in map.custom_religion_nr)
+	return faith_get(religion_name) != null // faith_registry.dm
 
 /mob/living/human/proc/create_religion()
 	set name = "Create Religion"
@@ -82,15 +82,14 @@
 		to_chat(H, SPAN_WARNING("That religion already exists. Choose another name."))
 		return FALSE
 
+	if (!faith_register(newname, choosetype, chooseclergy, choosesymbol, choosecolor1, choosecolor2, H))
+		to_chat(H, SPAN_WARNING("That religion cannot be founded. Choose another name."))
+		return FALSE
 	H.religion = newname
 	H.religious_leader = TRUE
 	H.religious_clergy = chooseclergy
 	H.religion_type = choosetype
 	H.religion_style = chooseclergy
-	map.custom_religion_nr += newname
-	//////////////////////////////////////creator, type, points, symbol, color1, color2, clergy style
-	var/newnamev = list("[newname]" = list(H,choosetype,0, choosesymbol,choosecolor1,choosecolor2,chooseclergy))
-	map.custom_religions += newnamev
 	to_chat(H, "<big>You are now the leader of the <b>[newname]</b> religion.</big>")
 	switch(chooseclergy)
 		if ("Shamans")
@@ -129,14 +128,10 @@
 			to_chat(usr, SPAN_WARNING("You cannot leave a religion while part of its clergy!"))
 			return
 		else
-			var/list/rel_data = map.custom_religions[U.religion]
-			if ((length(rel_data) >= 7 && rel_data[7] == "Clerics") || (!length(rel_data) && U.religion_style == "Clerics"))
+			var/style = faith_style(U.religion)
+			if (style == "Clerics" || (!style && U.religion_style == "Clerics"))
 				to_chat(U, SPAN_WARNING("You cannot leave a Clerical religion."))
 				return
-			if (length(rel_data) && rel_data[1] != null)
-				var/mob/living/human/L = rel_data[1]
-				if (L.real_name == U.real_name)
-					rel_data[1] = null
 			U.religion = "none"
 			U.religion_type = "none"
 			U.religion_style = "none"
@@ -174,11 +169,11 @@
 	var/mob/living/human/U = src
 	if (!religion_membership_allowed() || religion_name == "none" || U.religion != religion_name || U.religious_leader || U.religious_clergy != FALSE)
 		return
-	var/list/rel_data = map.custom_religions[religion_name]
-	if (length(rel_data) < 7)
+	var/style = faith_style(religion_name)
+	if (!style)
 		to_chat(U, SPAN_WARNING("Your religion is not registered on this world."))
 		return
-	switch(rel_data[7])
+	switch(style)
 		if ("Shamans")
 			U.religious_clergy = "Shamans"
 			to_chat(U, "<big>You become a Shaman for the [U.religion]!</big>")
@@ -252,20 +247,10 @@
 /obj/item/weapon/book/holybook/examine(mob/user)
 	return
 
-// The custom religion's row (name, ..., symbol, colours, style) once it can be
-// read. A restored object asks before the world load has restored map
-// metadata, so wait for that load to finish instead of reading from a null
-// list (three runtime errors on every live restart, and the overlays were lost).
+// The faith's record (symbol, colours, style) once it can be read: see
+// faith_look() in faith_registry.dm, which waits for a world load to finish.
 /proc/religion_look_data(religion)
-	if (!religion || religion == "none")
-		return null
-	var/until = world.time + 18000
-	while (persistence_active_operation && world.time < until && (!map || !islist(map.custom_religions) || !islist(map.custom_religions[religion])))
-		sleep(50)
-	if (!map || !islist(map.custom_religions))
-		return null
-	var/list/row = map.custom_religions[religion]
-	return (islist(row) && row.len >= 7) ? row : null
+	return faith_look(religion)
 
 /obj/item/weapon/book/holybook/New()
 	..()
@@ -277,10 +262,10 @@
 			if (!look)
 				return
 			var/image/overc = image("icon" = icon, "icon_state" = "holybook_o1")
-			overc.color = look[6]
+			overc.color = look["color2"]
 			overlays += overc
-			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look[4]]")
-			overs.color = look[5]
+			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look["symbol"]]")
+			overs.color = look["color1"]
 			overlays += overs
 			update_icon()
 
@@ -289,7 +274,7 @@
 		to_chat(user, "You stare at the glorious holy book of your religion.")
 	else if (user.religion != religion && religion != "none" && !user.religious_leader && user.religious_clergy == FALSE)
 		if (user.religion != "none")
-			if (map.custom_religions[user.religion][7] == "Clerics")
+			if (faith_style(user.religion) == "Clerics")
 				to_chat(user, ("You can't abandon a Clerical religion!"))
 				return
 		to_chat(user, "You start reading the [title]...")
@@ -301,10 +286,9 @@
 				user.religion = religion
 				user.religious_leader = FALSE
 				user.religion_type = religion_type
-				user.religion_style = map.custom_religions[religion][7]
+				var/style = faith_style(religion)
+				user.religion_style = style ? style : "none"
 				to_chat(user, ("<big>You convert to the [religion] religion!</big>"))
-				if (map.custom_religions[religion][7] == "Clerics")
-					map.custom_religions[religion][3] += 15
 				return
 
 
@@ -349,13 +333,13 @@
 			name = "[religion]'s poster"
 			desc = "This is a [religion] religion propaganda poster."
 			var/image/overc = image("icon" = icon, "icon_state" = "poster_base_o1")
-			overc.color = look[6]
+			overc.color = look["color2"]
 			overlays += overc
 			var/image/overc1 = image("icon" = icon, "icon_state" = "poster_base_o2")
-			overc1.color = look[5]
+			overc1.color = look["color1"]
 			overlays += overc1
-			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look[4]]")
-			overs.color = look[5]
+			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look["symbol"]]")
+			overs.color = look["color1"]
 			overlays += overs
 		transform = matrixangle(rand(-9,9))
 		update_icon()
@@ -394,13 +378,13 @@ obj/structure/altar
 			name = "[religion]'s altar"
 			desc = "This is a altar dedicated to the [religion] religion."
 			var/image/overc = image("icon" = icon, "icon_state" = "thin_banner_1")
-			overc.color = look[6]
+			overc.color = look["color2"]
 			overlays += overc
 			var/image/overc1 = image("icon" = icon, "icon_state" = "thin_banner_2")
-			overc1.color = look[5]
+			overc1.color = look["color1"]
 			overlays += overc1
-			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look[4]]")
-			overs.color = look[5]
+			var/image/overs = image("icon" = icon, "icon_state" = "holybook_[look["symbol"]]")
+			overs.color = look["color1"]
 			overlays += overs
 		update_icon()
 		invisibility = 0
@@ -414,7 +398,6 @@ obj/structure/altar
 				to_chat(user, "You start destroying \the [W] in the name of your religion, [religion]...")
 				if (do_after(user, 100, src))
 					to_chat(user, "You destroy \the [W]!")
-					map.custom_religions[religion][3] += 3
 					qdel(W)
 					return
 		else if (istype(W, /obj/item/weapon/book/holybook))
@@ -423,7 +406,6 @@ obj/structure/altar
 				to_chat(user, "You start destroying \the [W] in the name of your religion, [religion]...")
 				if (do_after(user, 100, src))
 					to_chat(user, "You destroy \the [W]!")
-					map.custom_religions[religion][3] += 10
 					qdel(W)
 					return
 		return
@@ -461,7 +443,6 @@ obj/structure/altar/attack_hand(mob/living/human/H as mob)
 						for (var/mob/living/human/AA in range(3, loc))
 							if (AA.stat == 0 && (AA in currlist))
 								currlist2 += AA
-						map.custom_religions[religion][3] += currlist2.len*0.8
 						visible_message("[H] finishes the worshipping session of the [religion] religion.")
 						session = FALSE
 						return
@@ -575,13 +556,13 @@ obj/structure/altar/iron
 			var/list/look = religion_look_data(religion)
 			if (look)
 				var/image/overc = image("icon" = icon, "icon_state" = "wall_banner_1")
-				overc.color = look[6]
+				overc.color = look["color2"]
 				overlays += overc
 				var/image/overc1 = image("icon" = icon, "icon_state" = "wall_banner_2")
-				overc1.color = look[5]
+				overc1.color = look["color1"]
 				overlays += overc1
-				var/image/overs = image("icon" = icon, "icon_state" = "banner_[look[4]]")
-				overs.color = look[5]
+				var/image/overs = image("icon" = icon, "icon_state" = "banner_[look["symbol"]]")
+				overs.color = look["color1"]
 				overlays += overs
 		update_icon()
 		invisibility = 0
@@ -608,10 +589,21 @@ obj/structure/altar/iron
 /mob/proc/show_religion_list()
 	if (!client || !map || !map.civilizations)
 		return
+	// Only public names, traditions and living member counts enter this
+	// reader, largest faith first.
 	var/list/entries = list()
-	for (var/rel in map.custom_religions)
-		// Only the existing public name and points enter this reader.
-		entries += list(list("name" = html_encode("[rel]"), "points" = map.custom_religions[rel][3]))
+	var/list/R = faith_registry()
+	for (var/rel in R)
+		var/list/F = R[rel]
+		var/members = faith_members_here(rel)
+		var/list/row = list("name" = html_encode("[rel]"), "tradition" = F["style"], "members" = members)
+		var/at = entries.len + 1
+		for (var/i = 1, i <= entries.len, i++)
+			var/list/other = entries[i]
+			if (other["members"] < members)
+				at = i
+				break
+		entries.Insert(at, list(row))
 	var/list/data = list("religions" = entries)
 	var/mob/user = src
 	var/ui_key = "religion_list"

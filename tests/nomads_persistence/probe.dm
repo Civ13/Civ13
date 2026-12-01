@@ -128,7 +128,7 @@ var/datum/durable_nomads_event/nomads_test_event
 	nomads_assert(persistence_restart.supported(), "restart gate: [profile]")
 	var/datum/durable_timer_queue/Q = map.durable_timer_queue()
 	var/list/initial = Q.snapshot()
-	nomads_assert(("wind" in initial) && ("religion" in initial) && ("tips" in initial) && ("season_loop" in initial), "production constructor timers: [profile] [json_encode(initial)]")
+	nomads_assert(("wind" in initial) && !("religion" in initial) && ("tips" in initial) && ("season_loop" in initial), "production constructor timers: [profile] [json_encode(initial)]")
 	for(var/key in map.durable_nomads_callbacks())
 		Q.schedule(key, 60000)
 	var/list/extension = map.durable_nomads_schema()

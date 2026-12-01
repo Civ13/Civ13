@@ -2157,7 +2157,8 @@
 			var/obj/item/weapon/book/holybook/HB = O
 			HB.author = "[H]"
 			HB.religion = H.religion
-			HB.religion_type = map.custom_religions[H.religion][2]
+			var/list/HF = faith_get(H.religion)
+			HB.religion_type = HF ? HF["focus"] : H.religion_type
 			HB.title = customname
 		else if (istype(O, /obj/structure/religious/totem))
 			var/obj/structure/religious/totem/TT = O
@@ -2165,9 +2166,11 @@
 		else if (istype(O, /obj/item/weapon/poster/religious))
 			var/obj/item/weapon/poster/religious/P = O
 			P.religion = H.religion
-			P.symbol = map.custom_religions[H.religion][4]
-			P.color1 = map.custom_religions[H.religion][5]
-			P.color2 = map.custom_religions[H.religion][6]
+			var/list/PF = faith_get(H.religion)
+			if (PF)
+				P.symbol = PF["symbol"]
+				P.color1 = PF["color1"]
+				P.color2 = PF["color2"]
 		else if (istype(O, /obj/item/weapon/poster/faction))
 			var/obj/item/weapon/poster/faction/P = O
 			P.faction = H.civilization
@@ -2184,9 +2187,11 @@
 		else if (istype(O, /obj/structure/banner/religious))
 			var/obj/structure/banner/religious/RB = O
 			RB.religion = H.religion
-			RB.symbol = map.custom_religions[H.religion][4]
-			RB.color1 = map.custom_religions[H.religion][5]
-			RB.color2 = map.custom_religions[H.religion][6]
+			var/list/RBF = faith_get(H.religion)
+			if (RBF)
+				RB.symbol = RBF["symbol"]
+				RB.color1 = RBF["color1"]
+				RB.color2 = RBF["color2"]
 		else if (istype(O, /obj/structure/banner/faction) && (!H.civilization || H.civilization == "none"))
 			house_banner_dress(H, O) // house_arms.dm
 		else if (istype(O, /obj/structure/banner/faction))
@@ -2219,9 +2224,11 @@
 		else if (istype(O, /obj/structure/altar))
 			var/obj/structure/altar/P = O
 			P.religion = H.religion
-			P.symbol = map.custom_religions[H.religion][4]
-			P.color1 = map.custom_religions[H.religion][5]
-			P.color2 = map.custom_religions[H.religion][6]
+			var/list/PF = faith_get(H.religion)
+			if (PF)
+				P.symbol = PF["symbol"]
+				P.color1 = PF["color1"]
+				P.color2 = PF["color2"]
 		else if (istype(O,/obj/covers/roads))
 			var/obj/covers/roads/DR = O
 			if (H.dir == NORTH || H.dir == SOUTH)

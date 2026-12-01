@@ -24,7 +24,7 @@ export type VendingData = {
 };
 export type CrewLogData = { crew?: { name?: string; job?: string }[] };
 export type ShipStocksData = { stocks?: { label?: string; amount?: number; unit?: string }[] };
-export type ReligionListData = { religions?: { name?: string; points?: number }[] };
+export type ReligionListData = { religions?: { name?: string; tradition?: string; members?: number }[] };
 // The generic panel: sections of notes, labelled rows, item lists and buttons.
 // A button sends its action with id as the value.
 export type PanelButton = { label?: string; action?: string; id?: string | number; disabled?: Flag; selected?: Flag };

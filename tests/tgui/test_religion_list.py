@@ -18,15 +18,19 @@ class ReligionListContract(unittest.TestCase):
             self.assertIn(marker, VERB)
         self.assertLess(VERB.index('usr != src'), VERB.index('show_religion_list()'))
         self.assertIn('if (!client || !map || !map.civilizations)', OPEN)
-        self.assertLess(OPEN.index('!map.civilizations'), OPEN.index('for (var/rel in map.custom_religions)'))
+        self.assertLess(OPEN.index('!map.civilizations'), OPEN.index('for (var/rel in R)'))
 
-    def test_transmits_only_public_names_and_points_in_original_iteration_order(self):
-        self.assertIn('for (var/rel in map.custom_religions)', OPEN)
+    def test_transmits_only_public_names_traditions_and_member_counts_largest_first(self):
+        self.assertIn('var/list/R = faith_registry()', OPEN)
+        self.assertIn('for (var/rel in R)', OPEN)
         self.assertIn('"name" = html_encode("[rel]")', OPEN)
-        self.assertIn('"points" = map.custom_religions[rel][3]', OPEN)
-        self.assertNotRegex(OPEN, r'map\.custom_religions\[rel\]\[(?:1|2|4|5|6|7)\]')
-        self.assertNotIn('sort', OPEN)
-        self.assertNotIn('religion ==', OPEN)
+        self.assertIn('"tradition" = F["style"]', OPEN)
+        self.assertIn('"members" = members', OPEN)
+        self.assertIn('faith_members_here(rel)', OPEN)
+        self.assertIn('if (other["members"] < members)', OPEN)
+        for private in ('"head"', '"head_name"', '"id"', '"founded"', 'points'):
+            self.assertNotIn(private, OPEN)
+        self.assertNotIn('custom_religions', OPEN)
         self.assertNotRegex(OPEN, r'map\.\w+\s*(?:\+=|-=|=(?!=))')
 
     def test_state_projection_preserves_observer_and_dead_owner_access_and_rejects_stale_owners(self):
@@ -56,7 +60,7 @@ class ReligionListContract(unittest.TestCase):
             self.assertIn(marker, UPDATE)
         self.assertLess(UPDATE.index('close()'), UPDATE.index('push_data(null, TRUE)'))
         self.assertIn('new /datum/nanoui/tgui/snapshot(user, src, ui_key,', OPEN)
-        self.assertNotIn('map.custom_religions', UPDATE)
+        self.assertNotIn('faith_registry', UPDATE)
         self.assertNotIn('show_religion_list()', UPDATE)
         self.assertNotIn('set_auto_update', OPEN + UPDATE)
         self.assertNotIn('spawn(', OPEN + UPDATE)
