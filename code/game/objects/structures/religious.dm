@@ -538,6 +538,7 @@ obj/structure/religious/monument
 				if (!cover_grave())
 					to_chat(user, SPAN_WARNING("Free anyone buckled or pinned over the grave before covering it."))
 					return
+				taboo_buried_by = user.ckey // taboo_hooks.dm
 				to_chat(user, "You fill up \the [src].")
 				log_game("[key_name(user)] filled in [src] at ([x],[y],[z]).")
 		else
@@ -548,6 +549,7 @@ obj/structure/religious/monument
 		if (do_after(user, 100, src))
 			if (!open)
 				to_chat(user, "You uncover \the [src].")
+				taboo_on_grave_dug(user, src) // taboo_hooks.dm
 				uncover_grave()
 	if (istype(W, /obj/item/weapon/barrier) && open)
 		user.visible_message("[user] throws the dirt into \the [src].", "You throw the dirt into \the [src].")

@@ -68,6 +68,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 	if (!done || !arcane_can_renounce() || divine_request)
 		to_chat(src, SPAN_WARNING("You break off before it is done."))
 		return
+	taboo_record_act(src, "renounce", null, "renounce:[divine_book_key(divine_patron)]") // taboo_core.dm
 	arcane_become_apostate(kept)
 
 /mob/living/human/proc/arcane_become_apostate(list/kept)

@@ -53,16 +53,16 @@ class TabooCoreSource(unittest.TestCase):
         record = body(TEXT, '/proc/taboo_record_act(')
         for gate in ('taboo_enabled(path)', 'verified_discord_id(H.ckey)', 'H.client',
                      'taboo_day_count >= taboo_balance_num("daily_cap", 2)',
-                     'taboo_real_victim(H, V)', 'taboo_pair_last(H.ckey, V.ckey, path)',
-                     'taboo_ledger_note(H.ckey, V.ckey, path)', 'H.taboo_sacrifice_day == today'):
+                     'taboo_real_victim(H, V)', 'taboo_pair_last(H.ckey, victim_key, path)',
+                     'taboo_ledger_note(H.ckey, victim_key, path)', 'H.taboo_sacrifice_day == today'):
             self.assertIn(gate, record)
         # Non-followers are recorded silently.
         self.assertIn('if (H.taboo_follower())', record)
 
     def test_real_victims_only(self):
         real = body(TEXT, '/proc/taboo_real_victim(')
-        for check in ('victim.ckey == actor.ckey', '!victim.client', 'playtime_hours(victim.ckey)',
-                      'computer_id == victim.client.computer_id', 'address == victim.client.address'):
+        for check in ('key == actor.ckey', 'directory[key]', 'playtime_hours(key)',
+                      'computer_id == VC.computer_id', 'address == VC.address'):
             self.assertIn(check, real)
 
     def test_sacrifice_fills_at_most_half_and_never_distinct(self):
