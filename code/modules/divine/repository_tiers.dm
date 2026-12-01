@@ -116,6 +116,8 @@ var/global/list/magic_balance_cache = null
 /proc/magic_repo_form_ceiling(obj/O)
 	if (!istype(O))
 		return 0
+	if (faith_temple_form(O)) // faith_temples.dm: totems and statues beside a faith altar
+		return 5
 	var/tier = magic_balance_path_value("forms", O)
 	if (isnum(tier))
 		return clamp(tier, 1, 5)
