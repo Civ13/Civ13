@@ -105,6 +105,7 @@
 	)
 
 // 0.5 at the distiller's minimum medical skill, 1 for a skilled doctor.
+/// Returns the purity of a refined drug for refiner H, based on their medical skill.
 /proc/drug_refining_purity(mob/living/human/H)
 	if (!istype(H))
 		return 0.5
@@ -169,6 +170,7 @@
 		reagents.trans_to_holder(H.ingested, min(0.5, reagents.total_volume))
 
 // How much of a holder is a drug of any class.
+/// Returns text describing how strong the drugs in holder taste.
 /proc/drug_strength_text(datum/reagents/holder)
 	if (!holder || holder.total_volume <= 0)
 		return SPAN_NOTICE("There is nothing left to taste.")
@@ -188,6 +190,7 @@
 	return SPAN_NOTICE("It tastes of nothing but filler.")
 
 // Glass containers call this when a paper is used on them (glass.dm).
+/// Folds the contents of container G into blank paper P for user. Returns TRUE when handled.
 /proc/paper_twist_fold(obj/item/weapon/reagent_containers/glass/G, obj/item/weapon/paper/P, mob/living/user)
 	if (!istype(G) || !istype(P) || !istype(user) || !recipe_blank_paper(P))
 		return FALSE

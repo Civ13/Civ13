@@ -50,6 +50,7 @@
 
 // mob -> /datum/spacecraft_designer. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
+/// Returns the static list of open spacecraft designer sessions.
 /proc/spacecraft_designers()
 	var/static/list/open
 	if (!open)
@@ -59,6 +60,7 @@
 // Picture name -> its picture, sent to the window as "crad_<name>.png". The
 // shared ones are the station designer's; the bridge is cut from the game's
 // DMIs by scripts/build_spacecraft_designer_icons.py.
+/// Returns the static table of sprites used by the spacecraft designer pieces.
 /proc/spacecraft_designer_sprites()
 	var/static/list/table
 	if (!table)
@@ -123,6 +125,7 @@
 
 // A plan for the window: list(name, list(list(deck, col, row, key), ...)),
 // the lowest deck first, its slots north row first.
+/// Returns the sheet of piece slots across all decks of spacecraft plan D.
 /proc/spacecraft_designer_sheet(datum/spacecraft_plan/D)
 	var/list/slots = list()
 	for (var/deck = 1, deck <= SPACECRAFT_MAX_DECKS, deck++)
@@ -133,6 +136,7 @@
 					slots += list(list(deck, col, row, key))
 	return list(D.name, slots)
 
+/// Returns the data object sent to the spacecraft designer page for session A and plan D, including the piece table.
 /proc/spacecraft_designer_data(datum/spacecraft_designer/A, datum/spacecraft_plan/D)
 	var/list/pieces = list()
 	var/list/piece_table = spacecraft_plan_pieces()
@@ -158,6 +162,7 @@
 		"HELP" = design_part_help_for("spacecraft_plan"),
 	)
 
+/// Returns the designer page HTML with the data for session A and plan D filled in.
 /proc/spacecraft_designer_html(datum/spacecraft_designer/A, datum/spacecraft_plan/D)
 	var/list/halves = splittext(spacecraft_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(spacecraft_designer_data(A, D)) + halves[2]
@@ -166,6 +171,7 @@
 // east, south), ...), east and south being the step (-1, 0 or 1) from the
 // airlock the way its outer hatch faces: away from the one module beside
 // it, or south (the plan's outer_dir()).
+/// Returns the list of outer docking locks and their facing for spacecraft plan D.
 /proc/spacecraft_designer_locks(datum/spacecraft_plan/D)
 	. = list()
 	for (var/at in D.piece_cells("A"))
@@ -176,6 +182,7 @@
 // What the window is told of a plan: its figures, the kits her helm builds
 // her from, the deck of her bridge, her airlocks' outer hatches and her
 // findings.
+/// Returns the summary of plan D shown in the designer: module count, design report and costs.
 /proc/spacecraft_designer_answer(datum/spacecraft_plan/D)
 	var/datum/design_report/R = D.check_design()
 	. = list(
@@ -191,9 +198,11 @@
 	)
 	qdel(R)
 
+/// Sends a status message text to the spacecraft designer window of user.
 /proc/spacecraft_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[SPACECRAFT_DESIGNER_WINDOW].browser:craftStatus")
 
+/// Sends the stats of spacecraft plan D to the spacecraft designer window of user.
 /proc/spacecraft_designer_stats(mob/user, datum/spacecraft_plan/D)
 	user << output(list2params(list(json_encode(spacecraft_designer_answer(D)))), "[SPACECRAFT_DESIGNER_WINDOW].browser:craftPlan")
 
@@ -243,6 +252,7 @@
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML page source of the spacecraft designer.
 /proc/spacecraft_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Spacecraft plan</title><style>

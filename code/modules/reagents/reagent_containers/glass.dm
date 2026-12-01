@@ -103,6 +103,8 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 	return TRUE //open container attack will resolved anyway
 
 /obj/item/weapon/reagent_containers/glass/attack_obj(obj/attacked, mob/user, icon_x, icon_y)
+	if (poison_coat_from_container(src, attacked, user)) // poison_coatings.dm
+		return TRUE
 	for (var/type in not_resolved_in_attackby_objects) //Old code artefact. TO DO TODO: resolve these objects attackby procedures (they must return TRUE for interrupt attack chain)
 		if (istype(attacked, type))
 			return FALSE

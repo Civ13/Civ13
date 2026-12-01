@@ -16,6 +16,7 @@
 //   Military Science   war game board
 
 // The discipline item I trains, or null.
+/// Returns the scholar discipline that practising with item I trains, or null.
 /proc/scholar_practice_discipline(obj/item/I)
 	if (istype(I, /obj/item/weapon/abacus) || istype(I, /obj/item/weapon/writing_slate))
 		return "mathematics"
@@ -32,12 +33,14 @@
 	return null
 
 // How much a session with I teaches, relative to a plain practice tool.
+/// Returns the practice rate multiplier of tool I.
 /proc/scholar_practice_tool_rate(obj/item/I)
 	if (istype(I, /obj/item/weapon/abacus) || istype(I, /obj/item/weapon/drafting_set))
 		return SCHOLAR_PRACTICE_INSTRUMENT_RATE
 	return 1
 
 // What practising each discipline looks like, for messages.
+/// Returns the text describing what practising discipline looks like.
 /proc/scholar_practice_activity(discipline)
 	switch (discipline)
 		if ("mathematics")
@@ -55,6 +58,7 @@
 	return "practising"
 
 // Skill one session of discipline would give now (0 at or past the cap).
+/// Returns the scholarship gain for one practice session in discipline at the given rate, shrinking near the practice cap.
 /mob/living/human/proc/scholar_practice_gain(discipline, rate = 1)
 	var/level = scholar_level(discipline)
 	if (level >= SCHOLAR_PRACTICE_CAP)
@@ -68,6 +72,7 @@
 
 // Why the character can't practise discipline right now, or null. Starting
 // needs more breath than carrying on.
+/// Returns text explaining why this human cannot practise discipline now, or null when they can.
 /mob/living/human/proc/scholar_practice_problem(discipline, starting = FALSE)
 	if (!map || !map.book_research_enabled())
 		return "There's nothing to practise for here."
@@ -85,12 +90,14 @@
 	return null
 
 // Practice that teaches SCHOLAR_PRACTICE_GAIN, shortened at a writing desk.
+/// Returns the time one practice session takes, shortened at a writing desk.
 /mob/living/human/proc/scholar_practice_time()
 	return round(SCHOLAR_PRACTICE_TIME / scholar_desk_rate())
 
 // Pays `duration` deciseconds of practice (a whole SCHOLAR_PRACTICE_TIME by
 // default): its stamina and its share of a session's skill. Returns the skill
 // gained (0 if the practice no longer counts).
+/// Spends stamina and credits scholarship for practising discipline over duration. Returns the gain, or 0.
 /mob/living/human/proc/scholar_practice_commit(discipline, rate = 1, duration = null)
 	if (isnull(duration))
 		duration = scholar_practice_time()
@@ -106,6 +113,7 @@
 	scholarship[discipline] = min(SCHOLAR_MAX_LEVEL, round(level + gain, 0.0001))
 	return gain
 
+/// Waits duration deciseconds for a practice session with tool. Returns TRUE when not interrupted.
 /mob/living/human/proc/scholar_practice_wait(obj/item/tool, duration)
 	return do_after(src, duration, tool, TRUE, FALSE)
 
@@ -113,6 +121,7 @@
 // at a time, until the player uses it again, moves, swaps or puts it away,
 // uses Stop Exercise, runs out of stamina or light, or reaches the cap.
 // TRUE if the tool was handled.
+/// Starts or stops scholarly practice with tool. Returns TRUE when the tool is a practice tool.
 /mob/living/human/proc/practise_scholarship(obj/item/tool)
 	var/discipline = scholar_practice_discipline(tool)
 	if (!discipline)

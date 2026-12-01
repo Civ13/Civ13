@@ -62,6 +62,7 @@
 	return "Building the [name] from her sheet: [done] of [total_pieces()] pieces fitted. Stage [next[1]] of [stages.len], [stage["name"]]: the next [stage["verb"]] ([next[2]] of [stage["pieces"]]) needs [piece_cost_text(still_needed(done, paid))]."
 
 // The plan for building draught D. The plan keeps D.
+/// Builds a slipway design from the ship draught D, listing its hull tiles from stern to bow.
 /proc/slipway_draught_plan(datum/ship_draught/D)
 	var/datum/slipway_design/draught/P = new
 	P.name = D.name
@@ -164,12 +165,14 @@
 	return P
 
 // "Rowing benches", "Killicks": a stage's name from what it builds.
+/// Returns the capitalized plural of text, adding es after ch, sh or s and s otherwise.
 /proc/slipway_draught_plural(text)
 	var/end = copytext(text, -2)
 	return capitalize(text) + ((end == "ch" || end == "sh" || copytext(text, -1) == "s") ? "es" : "s")
 
 // An offset on the sheet (x across, y towards the bow) as it lies on the
 // ground with her bow to heading.
+/// Rotates the offset ox, oy to the given heading and returns it as a list.
 /proc/slipway_draught_turn(ox, oy, heading)
 	switch (heading)
 		if (EAST)
@@ -342,6 +345,7 @@
 // The tile of level (-1 her hold, 0 the berth, 1 her deck above, 2 her
 // second deck above) over or under berth tile T, or null where the map has no
 // such level.
+/// Returns the turf at the same x, y as T on the given level above or below it, or null when none exists.
 /proc/draught_level_turf(turf/T, level)
 	if (!T || !level)
 		return T
@@ -470,6 +474,7 @@
 // ---- The launch ----
 
 // Her length from stern to bow, in tiles.
+/// Returns the length of draught D from stern to bow in tiles, or 0 when it is empty.
 /proc/draught_length(datum/ship_draught/D)
 	var/list/B = D.extent()
 	return B ? B[4] - B[2] + 1 : 0
@@ -521,6 +526,7 @@
 	return -1
 
 // TRUE when something solid stands on T.
+/// Returns TRUE when turf T is dense or holds a dense simulated non-living object.
 /proc/slipway_dense_in(turf/T)
 	if (T.density)
 		return TRUE

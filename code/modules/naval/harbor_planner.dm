@@ -5,10 +5,12 @@
 #define HARBOR_CODE_MAX 48
 #define HARBOR_SLIDE 12
 
+/// Returns the list of harbor plan part kinds: timber, steel, slip, dock and boathouse.
 /proc/harbor_parts()
 	var/static/list/parts = list("timber", "steel", "slip", "dock", "boathouse")
 	return parts
 
+/// Returns the vessel type used to size a slipway for the given hull kind, schooner by default.
 /proc/harbor_profile(kind)
 	switch (kind)
 		if ("freighter")
@@ -25,6 +27,7 @@
 	var/tmp/list/survey_seen
 	var/tmp/heading = NORTH
 
+/// Selects a part kind for the plan and sets its default size.
 /datum/harbor_plan/proc/use_part(new_part)
 	part = new_part
 	switch (part)
@@ -40,6 +43,7 @@
 			length = 7
 			width = 7
 
+/// Selects the hull kind for a slip plan and sizes the plan to that hull.
 /datum/harbor_plan/proc/use_hull(new_hull)
 	hull = new_hull
 	if (part == "slip")
@@ -47,9 +51,11 @@
 		length = initial(profile.length)
 		width = initial(profile.beam)
 
+/// Returns the plan encoded as a shareable text code.
 /datum/harbor_plan/proc/to_code()
 	return "C13HARBOR/1/[part]/[length]/[width]/[hull]"
 
+/// Decodes a shared harbor plan code. Returns the plan, or null when the code is invalid.
 /proc/harbor_plan_from_code(code)
 	if (!istext(code) || length(code) > HARBOR_CODE_MAX)
 		return null
@@ -81,15 +87,18 @@
 	D.hull = fields[4]
 	return D
 
+/// Returns a one line summary of the plan with its part and size.
 /datum/harbor_plan/proc/summary_text()
 	var/list/help = design_part_help_for("harbor")
 	var/list/entry = help[part]
 	return "[entry["what"]] [length] by [width] tiles."
 
+/// Runs the harbor design checks and returns the design report.
 /datum/harbor_plan/proc/check_design()
 	return design_report("harbor", src)
 
 // Coordinates on a relative footprint, not player-provided world addresses.
+/// Returns the turf at offset u along and v across the plan from its site, turned to its heading, or null.
 /datum/harbor_plan/proc/tile(u, v = 0)
 	if (!site || !(heading in cardinal))
 		return null
@@ -108,9 +117,11 @@
 		if (WEST) return locate(site.x - u, site.y + v, site.z)
 	return null
 
+/// Returns TRUE when T was in view during the last survey.
 /datum/harbor_plan/proc/survey_can_read(turf/T)
 	return T && survey_seen && survey_seen[T]
 
+/// Returns a depth class word for T, such as edge, ice, deep, flooded or shore.
 /proc/harbor_depth(turf/T)
 	if (!T)
 		return "edge"
@@ -128,6 +139,7 @@
 		return "shallow"
 	return T.density ? "solid" : "land"
 
+/// Returns TRUE when T is blocked for harbor building, or when a pier cannot be laid there.
 /proc/harbor_obstructed(turf/T, pier = FALSE)
 	if (!T || T.density)
 		return TRUE
@@ -298,12 +310,14 @@
 	)
 
 // One editor per drawer, like the house and rail designers.
+/// Returns the shared list of open harbor designer sessions.
 /proc/harbor_designers()
 	var/static/list/open
 	if (!open)
 		open = list()
 	return open
 
+/// Returns TRUE when H may draw on harbor sheet S now.
 /proc/harbor_can_draw(mob/living/human/H, obj/item/ship_draught/S)
 	return ship_designer_can_draw(H, S) && H.client.mob == H && S.in_hand(H) && !persistence_admission_blocked()
 
@@ -382,16 +396,20 @@
 	A.show()
 	onclose(H, HARBOR_WINDOW, A)
 
+/// Returns TRUE when H is the current drawer of this planner and may edit the plan.
 /datum/harbor_designer/proc/can_edit(mob/living/human/H)
 	return istype(H) && H == drawer && H.client == viewer && harbor_designers()[H] == src && plan && harbor_can_draw(H, sheet) && sheet.draught_code == saved_code && !persistence_admission_changed(admission)
 
+/// Sets the plan's site and heading from where the drawer stands and faces.
 /datum/harbor_designer/proc/survey_here()
 	plan.site = isturf(drawer.loc) ? drawer.loc : null
 	plan.heading = drawer.dir in cardinal ? drawer.dir : NORTH
 
+/// Returns an HTML link labelled label that sends the given planner action.
 /datum/harbor_designer/proc/control(label, action, value = "")
 	return "<a href='?src=\ref[src];harbor=[action];value=[value]'>[label]</a>"
 
+/// Shows the harbor planner window with the plan, survey and design report.
 /datum/harbor_designer/proc/show()
 	var/datum/harbor_plan/P = plan
 	P.survey_seen = list()

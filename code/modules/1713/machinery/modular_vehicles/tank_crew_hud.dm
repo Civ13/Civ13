@@ -12,6 +12,7 @@
 
 // The station mob H works and the vehicle and turret it belongs to, as
 // list(station, axis, turret), or null when H sits at none.
+/// Returns the crew station name of H in a tank, or null if not seated.
 /proc/tank_crew_station(mob/living/human/H)
 	if (!H || !H.buckled)
 		return null
@@ -42,6 +43,7 @@
 	return list(station, vehicle_axis_at(get_turf(T)), T)
 
 // 0 intact, 1 damaged, 2 critical, 3 breached, from what is left of a wall.
+/// Returns the wall damage state (0 to 2) for a remaining health share.
 /proc/tank_hud_wall_state(share)
 	if (share >= 0.66)
 		return 0
@@ -134,6 +136,7 @@
 			.[TANK_STATION_COMMANDER] = tank_hud_seat_state(T.commander_seat.buckled_mob, .[TANK_STATION_COMMANDER])
 
 // A seat that exists is at least "empty"; one fit crewman makes it "fit".
+/// Returns the HUD seat state (empty, fit or down) for crew member M.
 /proc/tank_hud_seat_state(mob/living/M, previous)
 	var/state = "empty"
 	if (M && !QDELETED(M))
@@ -185,6 +188,7 @@
 	return R
 
 // The whole reading for one station.
+/// Returns the HUD reading of the tank for a crew station.
 /proc/tank_crew_reading(station, obj/structure/vehicleparts/axis/A, obj/structure/turret/T)
 	var/list/R = list("station" = station)
 	if (A && !QDELETED(A))

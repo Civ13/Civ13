@@ -11,6 +11,7 @@
 	if (istype(parent_mob))
 		parent = parent_mob
 
+/// Processes the reagents in this holder, metabolizing them into the parent mob.
 /datum/reagents/metabolism/proc/metabolize()
 
 	var/metabolism_type = FALSE //non-human mobs

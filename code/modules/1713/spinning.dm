@@ -89,6 +89,7 @@
 
 // The yarn a fibre spins into and the seconds a skein takes at speed 1, or
 // null when it is not a spinnable fibre.
+/// Returns the yarn yield information for fibre stack F, or null if it cannot be spun.
 /proc/spinning_yield(obj/item/stack/F)
 	if (!istype(F) || F.amount <= 0)
 		return null
@@ -108,6 +109,7 @@
 	return istype(W, /obj/item/stack/yarn) ? CLOTH_PER_SKEIN : 1
 
 // Power looms store feed counts by kind, so read the yarn type without making an item.
+/// Returns the loom recipe list for the given yarn type: yarn, resulting cloth and cloth per skein.
 /proc/spun_yarn_loom_recipe(yarn_type)
 	var/obj/item/stack/yarn/yarn = yarn_type
 	return list(yarn_type, initial(yarn.cloth_type), CLOTH_PER_SKEIN)

@@ -77,20 +77,24 @@
 	flee_from = null
 	surface_ai()
 
+/// Makes the animal flee from source for a while.
 /mob/living/simple_animal/sea_surface/proc/surface_alarm(atom/source)
 	if (!source)
 		return
 	flee_from = get_turf(source)
 	flee_until = world.time + SEA_SURFACE_FLEE
 
+/// Runs one tick of the animal's behaviour. Wanders by default.
 /mob/living/simple_animal/sea_surface/proc/surface_ai()
 	surface_wander()
 
 // ---- Movement: open sea only, never under a hull ----
 
+/// Returns TRUE when the animal may swim into turf T.
 /mob/living/simple_animal/sea_surface/proc/surface_can_enter(turf/T)
 	return T && !T.density && is_open_sea(T) && !T.iscovered() && !craft_at(T)
 
+/// Tries to swim one step in direction d. Returns TRUE when it moved.
 /mob/living/simple_animal/sea_surface/proc/surface_step(d)
 	if (!d)
 		return FALSE
@@ -103,6 +107,7 @@
 		return TRUE
 	return FALSE
 
+/// Tries to swim in direction d, or a nearby direction. Returns TRUE when it moved.
 /mob/living/simple_animal/sea_surface/proc/surface_step_near(d)
 	if (surface_step(d))
 		return TRUE
@@ -114,6 +119,7 @@
 			return TRUE
 	return FALSE
 
+/// Swims in a random direction. Returns TRUE when it moved.
 /mob/living/simple_animal/sea_surface/proc/surface_wander()
 	if (!swim_dir || prob(20))
 		swim_dir = pick(alldirs)
@@ -135,6 +141,7 @@
 	sea_meat_amount = 3
 
 // The nearest ship under way in reach, as one of her hull turfs, or null.
+/// Returns the ledger of a moving ship within range of the dolphin, or null.
 /mob/living/simple_animal/sea_surface/dolphin/proc/ship_near()
 	for (var/datum/hull_ledger/L in hull_ledgers)
 		var/datum/craft/C = L.craft
@@ -175,12 +182,14 @@
 	var/tmp/bite_next = 0
 
 // TRUE for a living person in the open sea, not on a deck or in a boat.
+/// Returns TRUE when M is a living human swimming in open sea.
 /proc/sea_swimmer(mob/living/M)
 	if (!ishuman(M) || M.stat == DEAD || M.buckled)
 		return FALSE
 	var/turf/T = M.loc
 	return istype(T) && is_open_sea(T) && !T.iscovered() && !craft_at(T)
 
+/// Returns the closest swimmer the shark can sense, or null.
 /mob/living/simple_animal/sea_surface/shark/proc/prey()
 	var/best = INFINITY
 	. = null
@@ -205,6 +214,7 @@
 	bite_next = world.time + SEA_SHARK_BITE_GAP
 	shark_bite(H)
 
+/// Makes the shark bite swimmer H if adjacent. Returns TRUE when it bit.
 /mob/living/simple_animal/sea_surface/shark/proc/shark_bite(mob/living/human/H)
 	if (!sea_swimmer(H) || !Adjacent(H))
 		return FALSE

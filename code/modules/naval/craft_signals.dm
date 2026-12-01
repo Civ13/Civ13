@@ -22,6 +22,7 @@
 
 // TRUE when this craft knows who the other is: she shows herself, or both
 // answer to the same owners.
+/// Returns TRUE when this craft can identify the other one: it is not running dark, or they share a party.
 /datum/craft/proc/knows(datum/craft/other)
 	if (!other)
 		return FALSE
@@ -31,10 +32,12 @@
 	return mine && mine == other.party()
 
 // What this craft calls the other.
+/// Returns the other craft's name if known, otherwise unknown contact.
 /datum/craft/proc/name_of(datum/craft/other)
 	return knows(other) ? other.name : "unknown contact"
 
 // Douses or shows her lights. Returns TRUE when it changed.
+/// Sets whether the craft runs dark. Returns FALSE if the state did not change.
 /datum/craft/proc/set_dark(state)
 	state = state ? TRUE : FALSE
 	if (running_dark == state)
@@ -47,6 +50,7 @@
 	return TRUE
 
 // A dark ship makes slow ahead at most.
+/// Called when running dark changes. Slows the craft down when it goes dark.
 /datum/craft_body/proc/dark_changed(state)
 	if (state && craft && craft.speed > VESSEL_SPEED_SLOW)
 		craft.set_speed(VESSEL_SPEED_SLOW)
@@ -63,6 +67,7 @@
 
 // The fastest step a vessel may ring now: her own limit, or slow ahead
 // while her craft runs dark.
+/// Returns the vessel's top speed, capped to slow while its craft runs dark.
 /datum/vessel/proc/speed_cap()
 	var/datum/craft/C = craft_of_vessel(src, FALSE)
 	if (C && C.running_dark)
@@ -70,6 +75,7 @@
 	return max_speed
 
 // The ships her lookout can see, nearest first: label = craft.
+/// Returns the labelled list of crafts in sight that can be hailed.
 /datum/craft/proc/hail_candidates()
 	. = list()
 	var/turf/here = centre()
@@ -99,6 +105,7 @@
 
 // Calls across the water. Returns TRUE when the other crew heard it, FALSE
 // with last_refusal set when they could not.
+/// Hails the other craft with text from mob from. Returns FALSE and records the refusal if it cannot.
 /datum/craft/proc/hail(datum/craft/other, text, mob/from)
 	var/turf/here = centre()
 	var/turf/there = other ? other.centre() : null
@@ -122,6 +129,7 @@
 	return TRUE
 
 // The helm's hail menu.
+/// Lets H choose a ship in sight and call a message across to her crew.
 /datum/craft/proc/hail_menu(mob/living/human/H, atom/at)
 	if (!istype(H) || QDELETED(at))
 		return
@@ -143,6 +151,7 @@
 	log_game("[key_name(H)] hailed the [other.name] from the [name]: [text]")
 
 // Run dark or show her lights, from the helm.
+/// Has H run the craft dark or show her lights, depending on state, and tells the crew.
 /datum/craft/proc/dark_menu(mob/living/human/H, atom/at, state)
 	if (!set_dark(state))
 		return

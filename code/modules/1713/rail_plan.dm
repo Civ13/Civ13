@@ -25,6 +25,7 @@
 #define RAIL_PEG_TIME_TILE 1
 #define RAIL_PEG_TIME_MAX 150
 
+/// Returns the text key for the grid position x, y.
 /proc/rail_plan_key(x, y)
 	return "[x],[y]"
 
@@ -33,13 +34,16 @@
 	var/list/track = list() // "x,y" -> TRUE
 	var/list/curves = list() // "x,y" of a corner -> radius
 
+/// Returns TRUE when x, y lies on the plan's drawing grid.
 /datum/rail_plan/proc/in_grid(x, y)
 	return x >= 1 && y >= 1 && x <= RAIL_PLAN_SIDE && y <= RAIL_PLAN_SIDE
 
+/// Returns TRUE when the plan has track at x, y.
 /datum/rail_plan/proc/has(x, y)
 	return track[rail_plan_key(x, y)] ? TRUE : FALSE
 
 // Lays or lifts track on a tile; lifting a corner forgets its curve.
+/// Adds or removes track at x, y. Returns FALSE if the position is off the grid.
 /datum/rail_plan/proc/set_track(x, y, on)
 	if (!in_grid(x, y))
 		return FALSE
@@ -52,6 +56,7 @@
 	return TRUE
 
 // Marks a corner to be eased to radius R (0 for a sharp corner).
+/// Sets the curve radius R at corner x, y, or clears it when R is empty. Returns FALSE if the curve is not allowed.
 /datum/rail_plan/proc/set_curve(x, y, R)
 	var/key = rail_plan_key(x, y)
 	if (!R)
@@ -62,17 +67,21 @@
 	curves[key] = R
 	return TRUE
 
+/// Returns the curve radius at x, y, or 0 for none.
 /datum/rail_plan/proc/curve_at(x, y)
 	return curves[rail_plan_key(x, y)] || 0
 
+/// Returns the number of track tiles in the plan.
 /datum/rail_plan/proc/tile_count()
 	return track.len
 
 // The tile one step from x,y the given way (north is up the sheet).
+/// Returns the grid position one step from x, y in direction d.
 /proc/rail_plan_step(x, y, d)
 	return list(x + train_arc_dx(d), y - train_arc_dy(d))
 
 // The ways from a tile to the track beside it.
+/// Returns the directions in which the track at x, y links to neighbouring track.
 /datum/rail_plan/proc/links(x, y)
 	. = list()
 	for (var/d in cardinal)
@@ -81,6 +90,7 @@
 			. += d
 
 // TRUE when the track on a tile turns a right angle.
+/// Returns TRUE when the track at x, y is a sharp corner.
 /datum/rail_plan/proc/is_corner(x, y)
 	if (!has(x, y))
 		return FALSE
@@ -88,6 +98,7 @@
 	return L.len == 2 && L[1] != OPPOSITE_DIR(L[2])
 
 // The box round everything drawn: list(west, north, east, south), or null.
+/// Returns the bounding box of the drawn track as min x, min y, max x, max y, or null if empty.
 /datum/rail_plan/proc/extent()
 	if (!track.len)
 		return null
@@ -105,6 +116,7 @@
 
 // The tiles a corner eased to radius R lies on, as "x,y" keys in order, or
 // null when it runs off the sheet. The corner's legs are its two links.
+/// Returns the list of tiles of a curve of radius R eased into the corner at x, y, or null.
 /datum/rail_plan/proc/curve_tiles(x, y, R)
 	var/list/L = links(x, y)
 	if (L.len != 2)
@@ -122,6 +134,7 @@
 		. += rail_plan_key(px, py)
 
 // The straight tiles a curve of radius R at a corner takes up: R each way.
+/// Returns the straight legs next to the corner at x, y that a curve of radius R replaces.
 /datum/rail_plan/proc/curve_legs(x, y, R)
 	. = list()
 	for (var/d in links(x, y))
@@ -129,6 +142,7 @@
 			. += rail_plan_key(x + k * train_arc_dx(d), y - k * train_arc_dy(d))
 
 // Why the corner at x,y cannot be eased as marked, or null.
+/// Returns the reason the curve at x, y cannot be laid, or null when it is fine.
 /datum/rail_plan/proc/curve_problem(x, y)
 	var/R = curve_at(x, y)
 	if (!R)
@@ -151,6 +165,7 @@
 	return null
 
 // The tiles of track the plan has once its curves are eased: "x,y" -> TRUE.
+/// Returns the track tiles left once valid curves have replaced their corners and legs.
 /datum/rail_plan/proc/finished_tiles()
 	. = track.Copy()
 	for (var/key in curves)
@@ -170,6 +185,7 @@
 
 // How far along the line from the sharp corner at x,y the next sharp corner
 // lies, up to reach tiles: the smaller of its two ways, or 0 when none.
+/// Returns the distance from x, y to the nearest corner within reach along its legs, used to check bends.
 /datum/rail_plan/proc/bend_gap(x, y, reach = TRAIN_LONG_CAR_LENGTH)
 	. = 0
 	for (var/d in links(x, y))
@@ -192,6 +208,7 @@
 
 // ---- Checks ----
 
+/// Runs the design checks on this rail plan and returns the report.
 /datum/rail_plan/proc/check_design()
 	return design_report("rail_plan", src)
 
@@ -203,6 +220,7 @@
 	if (istype(D))
 		plan_check(D, R)
 
+/// Hook for checking plan D and adding problems to report R. Does nothing by default.
 /datum/design_check/rail_plan/proc/plan_check(datum/rail_plan/D, datum/design_report/R)
 	return
 
@@ -277,6 +295,7 @@
 
 // ---- Text ----
 
+/// Returns a text summary of the plan with its size, curves and material needs.
 /datum/rail_plan/proc/summary_text()
 	if (!tile_count())
 		return "<b>[name]</b>: a rail plan with nothing drawn on it yet."
@@ -295,6 +314,7 @@
 
 // ---- Codes ----
 
+/// Returns a safe plan name from text, defaulting to railway.
 /proc/rail_plan_clean_name(text)
 	if (!istext(text))
 		return "railway"
@@ -302,6 +322,7 @@
 	text = trim(sanitize(copytext(text, 1, RAIL_PLAN_NAME_MAX + 1)))
 	return length(text) ? text : "railway"
 
+/// Returns the plan encoded as a design code text.
 /datum/rail_plan/proc/to_code()
 	var/list/runs = list()
 	for (var/y in 1 to RAIL_PLAN_SIDE)
@@ -323,6 +344,7 @@
 // The plan a code describes, or null when it is not a working rail plan code.
 // The designer window saves through this too, so a pasted plan is held to the
 // same rules as one drawn by hand.
+/// Builds a rail plan from a design code text, or returns null if the code is invalid.
 /proc/rail_plan_from_code(code)
 	var/list/F = design_code_fields(code, "RAIL", DESIGN_CODE_RAIL_MAX)
 	if (!F || F.len != 3)
@@ -395,6 +417,7 @@
 // z: one peg asking for track on every tile of the line as laid before its
 // corners are eased, and a note on each corner to be eased. Returns
 // list("pegs", "blocked", "full"), or null when it does not fit on the map.
+/// Places build pegs for plan D at the given origin on level z. Returns a list of peg counts, or null if it does not fit.
 /proc/rail_plan_peg_out(datum/rail_plan/D, origin_x, origin_y, z, set_id)
 	var/list/box = D.extent()
 	if (!box || z < 1 || z > world.maxz)

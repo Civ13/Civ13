@@ -11,12 +11,14 @@
 // Germ level of still fresh water in that heat.
 #define WATER_STAGNANT_GERMS 1.5
 
+/// Returns the germ level of this water, including what a river carries from upstream.
 /turf/floor/beach/water/proc/water_germ_level()
 	. = water_kind_germs()
 	// What a river carries down from upstream (river_foul.dm).
 	if (!salty)
 		. += river_foul_germs(src)
 
+/// Returns the germ level of this water type alone, adjusted for currents and stagnant heat.
 /turf/floor/beach/water/proc/water_kind_germs()
 	if (sickness <= 0)
 		return 0
@@ -30,6 +32,7 @@
 	return sickness
 
 // What a person sees when they look closely at the water.
+/// Returns a text description of the water's quality, or null for salt water and ice.
 /turf/floor/beach/water/proc/water_quality_reading()
 	if (salty || istype(src, /turf/floor/beach/water/ice))
 		return null

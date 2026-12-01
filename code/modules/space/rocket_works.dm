@@ -31,6 +31,7 @@
 #define ROCKET_ITEM_TONNES 0.25
 
 // The stack type each stock key takes.
+/// Returns the static table mapping rocket works stock names to item types.
 /proc/rocket_works_stock_types()
 	var/static/list/table
 	if (!table)
@@ -44,6 +45,7 @@
 	return table
 
 // What piece key at position i of plan D costs, with the frame named.
+/// Returns the material cost list for piece key in rocket plan D.
 /proc/rocket_piece_cost(datum/rocket_plan/D, key)
 	. = list()
 	var/list/C = rocket_plan_piece_costs(key)
@@ -51,6 +53,7 @@
 		var/to_material = material == "frame" ? (D.frame == "a" ? "aluminium" : "steel") : material
 		.[to_material] = (.[to_material] || 0) + C[material]
 
+/// Returns the cost list C as readable text, one amount and material per part.
 /proc/rocket_cost_text(list/C)
 	var/list/parts = list()
 	for (var/material in C)
@@ -400,6 +403,7 @@
 
 // The storey (1 up) the piece at stack position i is part of. A fitting
 // belongs to the storey of the section below it.
+/// Returns the cumulative height of the stack in rocket plan D up to piece index i.
 /proc/rocket_storey_of(datum/rocket_plan/D, i)
 	var/height = 0
 	for (var/j = 1, j <= i, j++)

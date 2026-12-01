@@ -35,6 +35,7 @@
 
 // TRUE when someone has a stake in this animal. Clears the temporary mark for
 // good, so the animal is saved and never removed again.
+/// Returns TRUE when this animal is no longer a transient spawn, for example when tamed, named or held.
 /mob/living/simple_animal/proc/on_demand_claimed()
 	if (!on_demand_transient)
 		return TRUE
@@ -51,11 +52,13 @@
 	return claimed
 
 // A temporary wild animal nobody has claimed: removed when unwatched, never saved.
+/// Returns TRUE when this animal is a transient spawn that nobody has claimed.
 /mob/living/simple_animal/proc/on_demand_temporary()
 	return on_demand_transient && !on_demand_claimed()
 
 // Called from on_runtime_spawn (domestication.dm): young born beside a
 // temporary wild animal of their kind are temporary too.
+/// Makes this animal transient when a transient animal of the same species stands on its tile.
 /mob/living/simple_animal/proc/on_demand_inherit_transient()
 	if (on_demand_transient || !isturf(loc))
 		return
@@ -100,6 +103,7 @@
 	return land_wildlife_on_demand()
 
 // TRUE when this map keeps its land wildlife on demand and the habitat index is built.
+/// Returns TRUE when land wildlife is spawned on demand on this map.
 /proc/land_wildlife_on_demand()
 	if (!map || !map.ecology_wildlife || !map.ecology_on_demand)
 		return FALSE
@@ -204,6 +208,7 @@
 // Once per world start: animals loaded from a save or placed by the map that
 // are plainly wild (an ecology species, no owner, a domestic kind still wild,
 // out in the open) become temporary like the ones this population spawns.
+/// Marks existing wild animals as on demand spawns. Returns how many were adopted.
 /datum/on_demand_population/land_wildlife/proc/adopt_standing_wildlife()
 	adopted = TRUE
 	. = 0
@@ -215,6 +220,7 @@
 	if (.)
 		log_game("Ecology: [.] standing wild animals now live on demand.")
 
+/// Returns TRUE when A is a wild land animal that can be adopted as an on demand spawn.
 /proc/land_wildlife_adoptable(mob/living/simple_animal/A)
 	if (!ecology_wild_animal(A) || A.buckled || A.tame_trust > 0 || A.name != initial(A.name))
 		return FALSE
@@ -233,10 +239,12 @@
 // "z:bx:by" -> list(kills, world.time of the last kill). Lazy; never saved.
 var/global/list/land_wildlife_hunted = null
 
+/// Returns the hunting block key of turf T.
 /proc/land_wildlife_hunt_key(turf/T)
 	return "[T.z]:[round((T.x - 1) / LAND_WILD_HUNT_BLOCK)]:[round((T.y - 1) / LAND_WILD_HUNT_BLOCK)]"
 
 // Kills still remembered in T's part of the map.
+/// Returns how many recent kills were made in the hunting block of T, decayed over time.
 /proc/land_wildlife_hunt_kills(turf/T)
 	if (!T || !land_wildlife_hunted)
 		return 0
@@ -250,10 +258,12 @@ var/global/list/land_wildlife_hunted = null
 		return 0
 	return kills
 
+/// Returns the chance that spawning near T is refused because of recent hunting.
 /proc/land_wildlife_hunt_refusal(turf/T)
 	return min(LAND_WILD_HUNT_MAX_REFUSAL, land_wildlife_hunt_kills(T) * LAND_WILD_HUNT_REFUSAL)
 
 // Called from wildlife_deaths.record: people killed a temporary wild animal.
+/// Records a kill of A by people in its hunting block. Returns TRUE when it was counted.
 /proc/land_wildlife_record_kill(mob/living/simple_animal/A, cause)
 	if (cause != "people" || !A.on_demand_transient)
 		return FALSE
@@ -270,6 +280,7 @@ var/global/list/land_wildlife_hunted = null
 // Trap lines roll their catches when someone looks, and the animals around
 // them only exist while someone is near. On wildlife ground away from
 // settlements a trap counts one unseen animal, unless the area is hunted out.
+/// Returns 1 when T may hold unseen game, or 0 when it has been hunted out or is not suitable.
 /proc/land_wildlife_unseen_game(turf/T)
 	if (!T || !land_wildlife_on_demand() || !ecology_outdoor_climate(T) || !ecology_ground(T))
 		return 0

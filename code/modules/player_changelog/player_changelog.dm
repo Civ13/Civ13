@@ -14,6 +14,7 @@
 var/global/list/player_changelog_entries = null
 var/global/player_changelog_checked = null
 
+/// Reads the changelog file and returns its entries as a list.
 /proc/player_changelog_read()
 	var/list/rows = list()
 	if(!fexists(PLAYER_CHANGELOG_FILE))
@@ -32,12 +33,14 @@ var/global/player_changelog_checked = null
 		rows = list()
 	return rows
 
+/// Returns the cached changelog entries, re-reading them after the refresh interval.
 /proc/player_changelog()
 	if(isnull(player_changelog_checked) || world.time - player_changelog_checked >= PLAYER_CHANGELOG_REFRESH)
 		player_changelog_checked = world.time
 		player_changelog_entries = player_changelog_read()
 	return player_changelog_entries
 
+/// Returns a short month and day label for a date text.
 /proc/player_changelog_month(date)
 	var/list/names = list("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 	var/month = text2num(copytext(date, 6, 8))
@@ -46,6 +49,7 @@ var/global/player_changelog_checked = null
 		return html_encode(date)
 	return "[day] [names[month]] [copytext(date, 1, 5)]"
 
+/// Returns the HTML page listing the changelog entries.
 /proc/player_changelog_html()
 	var/list/entries = player_changelog()
 	var/list/body = list()
@@ -72,9 +76,11 @@ li {margin: 4px 0; line-height: 140%;}
 a.clPr, a.clPr:link, a.clPr:visited {background: none; border: none; padding: 0; margin: 0; color: #a89470; font-size: 11px; display: inline;}
 </style></head><body><h2>What's New</h2><p class='clNote'>Player-facing changes in the version this server runs, newest first.</p>[jointext(body, "")]</body></html>"}
 
+/// Opens the changelog window for this client.
 /client/proc/show_player_changelog()
 	show_browse(src, player_changelog_html(), "window=player_changelog;size=560x620")
 
+/// Player verb that shows what changed in the version this server runs.
 /client/verb/player_changelog_verb()
 	set name = "Changelog"
 	set category = "OOC"

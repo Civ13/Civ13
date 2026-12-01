@@ -51,6 +51,7 @@
 			to_chat(user, "<span class='notice'>It is [finish_name()].</span>")
 
 // The colour of the paint in a container, or null if it holds too little.
+/// Returns the paint color of container C if it holds enough paint for a coat, otherwise null.
 /proc/finish_container_color(obj/item/weapon/reagent_containers/C, amount = FINISH_COAT)
 	if (!C || !C.reagents || !C.reagents.has_reagent("paint", amount))
 		return null
@@ -208,6 +209,7 @@
 			I.overlays += worn
 	return I
 
+/// Returns the table of layout offsets used when placing home finishes.
 /proc/home_finishes_layouts_table()
 	return list(
 			list(0, -4, -4, 90, 8, 7),

@@ -31,6 +31,7 @@
 
 // A faction "still exists" for reclaim purposes if at least one of its members
 // is currently alive. living_mob_list excludes the dead and new_players.
+/// Returns TRUE when at least one living human belongs to faction.
 /proc/faction_is_extant(faction)
 	if (!faction || faction == "none")
 		return FALSE
@@ -248,6 +249,7 @@
 	return FALSE
 
 // Human-readable name of an ordinal age (0-9), for era-change announcements.
+/// Returns the display name of the age at index age, such as Stone Age.
 /proc/ordinal_age_name(age)
 	var/static/list/age_names = list("Stone Age", "Classical Age", "Medieval Age", "Imperial Age", "Industrial Age", "WW1", "WW2", "Cold War", "Modern Age", "Digital Age")
 	var/i = age + 1
@@ -256,6 +258,7 @@
 	return "new age"
 
 // The map.age year string for an ordinal age (0-9), matching set_ordinal_age().
+/// Returns the year text for the age at index age, or null when out of range.
 /proc/ordinal_age_year(age)
 	var/static/list/age_years = list("5000 B.C.", "313 B.C.", "1013", "1713", "1873", "1903", "1943", "1969", "2013", "2026")
 	var/i = age + 1

@@ -22,6 +22,7 @@
 		if (CRAFT_ROLE_HAND) return "groom"
 	return role
 
+/// Returns the carriage datum of this craft's body, or null when the body is not a carriage.
 /datum/craft/vehicle/carriage/proc/carriage()
 	var/datum/craft_body/carriage/B = body
 	return istype(B) ? B.carriage : null

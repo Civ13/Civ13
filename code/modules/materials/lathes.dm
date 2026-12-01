@@ -7,6 +7,7 @@
 
 // What a lathe turns from stock: label -> list(part type, units of material, deciseconds).
 var/global/list/lathe_parts = lathe_parts_table()
+/// Returns the table of parts a lathe can make, with their types and costs.
 /proc/lathe_parts_table()
 	return list(
 	"gear set" = list(/obj/item/machine_part/gear, 4, 160),

@@ -21,7 +21,7 @@
 #define MOUSE_FLEA_SLEEP_CHANCE 10
 #define MOUSE_FLEA_DIG_CHANCE 25
 
-var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
+var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine", "rat_poison")
 
 /obj/map_metadata
 	var/mouse_fleas = TRUE // flea-ridden nests can spread plague in eras 2-3
@@ -41,10 +41,12 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 	..()
 	to_chat(user, SPAN_NOTICE("It has [doses] dose\s left."))
 
+/// Returns TRUE when I is grain that can be used as mouse bait.
 /proc/mouse_bait_grain(obj/item/I)
 	return istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/wheat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/oat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/barley) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/grown/rice)
 
 // Grain plus a poison makes bait.
+/// Returns TRUE when W is a poison source for mouse bait.
 /proc/mouse_bait_poison_source(obj/item/W)
 	if (istype(W, /obj/item/weapon/reagent_containers/food/snacks/grown/greenpotato) || istype(W, /obj/item/weapon/reagent_containers/food/snacks/meat/poisonfrog))
 		return TRUE
@@ -54,6 +56,7 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 				return TRUE
 	return FALSE
 
+/// Makes mouse poison bait from grain using poison source W, in user's hands.
 /proc/mouse_make_bait(obj/item/weapon/reagent_containers/food/snacks/grain, obj/item/W, mob/user)
 	var/obj/item/weapon/reagent_containers/food/snacks/mouse_poison_bait/B = new(get_turf(user))
 	if (istype(W, /obj/item/weapon/reagent_containers/glass))
@@ -96,6 +99,7 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 			qdel(B)
 
 // ---------------------------------------------------------------- fleas
+/// Returns TRUE when mouse fleas can occur on this map and in this era.
 /proc/mouse_fleas_possible()
 	return (!map || map.mouse_fleas) && era_between(2, 3)
 
@@ -114,6 +118,7 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 		if (population < MOUSE_FLEA_CLEAR)
 			fleas = FALSE
 
+/// Tries to infect H with fleas at the given chance. Returns TRUE when infected.
 /proc/mouse_flea_infect(mob/living/human/H, chance)
 	if (!istype(H) || H.stat == DEAD)
 		return FALSE
@@ -140,5 +145,6 @@ var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
 				.++
 
 // Digging out a flea-ridden nest bare-handed.
+/// Tries to infect H with fleas when digging near mice.
 /proc/mouse_flea_dig(mob/living/human/H)
 	return mouse_flea_infect(H, MOUSE_FLEA_DIG_CHANCE)

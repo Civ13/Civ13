@@ -6,9 +6,11 @@
 #define NODE_LESSON_MAX_LISTENERS 32
 var/global/list/active_node_lesson_stations = list()
 
+/// Returns the time used to measure node lessons.
 /proc/node_lesson_time()
 	return world.time
 
+/// Returns TRUE when the human is awake, conscious and not idle, so counts as attending a node lesson.
 /mob/living/human/proc/node_lesson_active()
 	return client && client.inactivity < NODE_LESSON_AFK_LIMIT && stat == CONSCIOUS && !sleeping && !incapacitated()
 
@@ -153,6 +155,7 @@ var/global/list/active_node_lesson_stations = list()
 			to_chat(listener, SPAN_NOTICE("You learned [learned_node.name] from the complete broadcast lesson."))
 	civ_relay_log_line("NODE LESSON", "[key_name(teacher)] at [broadcast_label()]: completed [completed_node] for [taught] listeners")
 
+/// Process tick that advances the lesson on every active telecom station.
 /proc/civ_tick_node_lessons()
 	for (var/obj/structure/telecom/station/S in active_node_lesson_stations.Copy())
 		if (!S || QDELETED(S))

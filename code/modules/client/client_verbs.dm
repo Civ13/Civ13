@@ -1,3 +1,4 @@
+/// Player verb: clears the client's cache and closes open interface windows.
 /client/verb/clear_cache()
 	set category = "OOC"
 	set name = "Clear Cache"
@@ -7,6 +8,7 @@
 	sending.Cut()
 	to_chat(src, "<span class = 'good'>Cache successfully cleared!</span>")
 
+/// Player verb: reloads the chat and stat panel, for use after a broken reconnect.
 /client/verb/reload_chat()
 	set category = "OOC"
 	set name = "Reload Chat"
@@ -17,12 +19,14 @@
 		chat.load()
 		to_chat(src, "<span class = 'good'>Chat reloaded!</span>")
 
+/// Player verb: clears the chat window.
 /client/verb/clear_chat_verb()
 	set category = "OOC"
 	set name = "Clear Chat"
 	src << output(null, "browser_chat:clearChat")
 	to_chat(src, "<span class = 'good'>Chat cleared!</span>")
 
+/// Player verb: opens the wiki in an embedded browser window.
 /client/verb/open_embed_wiki()
 	set category = "Help!"
 	set name = "Open Wiki"
@@ -31,18 +35,21 @@
 		<BODY><iframe src=\"https://civ13.github.io/civ13-wiki/\" style=\"position: absolute; height: 97%; width: 97%; border: none\"></iframe></BODY></HTML>"
 		src << browse(htmlfile,"window=wiki;size=820x650")
 
+/// Player verb: opens the web Crafting Atlas in the browser.
 /client/verb/open_web_crafting_atlas()
 	set category = "Help!"
 	set name = "Open Web Crafting Atlas"
 	src << link("https://civ13.github.io/Civ13/crafting/")
 
 
+/// Player verb: shows the message of the day again.
 /client/verb/MOTD()
 	set category = "OOC"
 	set name = "See MOTD"
 	if (mob) // sanity
 		mob.see_personalized_MOTD()
 
+/// Player verb: lists the players currently connected.
 /client/verb/who()
 	set name = "Who"
 	set category = "OOC"
@@ -100,6 +107,7 @@
 	msg += "<b>Total Players: [length(Lines)]</b>"
 	to_chat(src, msg)
 
+/// Player verb: lists the staff currently online.
 /client/verb/adminwho()
 	set category = "Help!"
 	set name = "Staff Who"
@@ -236,6 +244,7 @@
 
 // OOC
 
+/// Player verb: sends msg to everyone in out-of-character chat.
 /client/verb/ooc(msg as text)
 	set name = "OOC"
 	set category = "OOC"
@@ -354,6 +363,7 @@
 
 	region_ooc_outbound(src, region_msg, ooc_style)
 
+/// Player verb: sends msg as local OOC, seen only by those in view.
 /client/verb/looc(msg as text)
 	set name = "LOOC"
 	set desc = "Local OOC, seen only by those in view."
@@ -473,5 +483,6 @@
 			if (adm.mob)
 				adm.mob.show_chat_overlay(mob, "[key] (LOOC): [msg]", "#A8D8FF")
 
+/// Returns the mob whose location local OOC is measured from. Itself by default.
 /mob/proc/get_looc_source()
 	return src

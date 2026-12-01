@@ -52,10 +52,12 @@ var/global/province_siege_timer = null
 
 // --- Hours ----------------------------------------------------------------------
 
+/// Returns the current server hour of the day.
 /proc/province_hour_now()
 	return round(world.realtime / 36000) % 24
 
 // Called with each activity count: a slow average of players by hour.
+/// Records count players in the current hour for the busy hours tally.
 /proc/province_hours_record(count)
 	var/list/S = map.recruitment_state()
 	var/list/H = S["province_hours"]
@@ -68,6 +70,7 @@ var/global/province_siege_timer = null
 	H[i] = round(H[i] * 0.97 + count * 0.03, 0.01)
 
 // The SIEGE_BUSY_HOURS busiest starting hours (0-23), busiest first.
+/// Returns the list of the busiest hours of the day.
 /proc/province_busy_hours()
 	var/list/S = map.recruitment_state()
 	var/list/H = S["province_hours"]
@@ -89,6 +92,7 @@ var/global/province_siege_timer = null
 
 // --- State --------------------------------------------------------------------------
 
+/// Returns the stored siege record for province c, creating it if missing.
 /proc/province_siege_row(c)
 	var/list/S = map.recruitment_state()
 	if (!islist(S["province_sieges"]))
@@ -104,6 +108,7 @@ var/global/province_siege_timer = null
 		row["cooldown"] = list()
 	return row
 
+/// Returns the start hour of province c's defence window, applying any pending change.
 /proc/province_window_start(c)
 	var/list/row = province_siege_row(c)
 	if (isnum(row["next_window"]) && isnum(row["next_from"]) && world.realtime >= row["next_from"])
@@ -115,13 +120,16 @@ var/global/province_siege_timer = null
 	var/list/busy = province_busy_hours()
 	return busy[1]
 
+/// Returns the length in hours of province c's defence window.
 /proc/province_window_length(c)
 	var/holder = province_holder_of(c)
 	return SIEGE_WINDOW_HOURS + (holder && province_holdings_count(holder) >= 2 ? 1 : 0)
 
+/// Returns TRUE when the current hour is inside province c's defence window.
 /proc/province_in_window(c)
 	return (province_hour_now() - province_window_start(c) + 24) % 24 < province_window_length(c)
 
+/// Returns the text describing province c's defence window and any pending move.
 /proc/province_window_text(c)
 	var/start = province_window_start(c)
 	var/list/row = province_siege_row(c)
@@ -131,6 +139,7 @@ var/global/province_siege_timer = null
 	return text
 
 // The rank whose benefits apply now: one lower for SIEGE_SUSPEND_DAYS after a siege.
+/// Returns province c's rank after subtracting any suspension caused by a lost siege.
 /proc/province_rank_effective(c)
 	var/rank = province_rank_of(c)
 	var/list/S = map ? map.recruitment_state()["province_sieges"] : null
@@ -141,6 +150,7 @@ var/global/province_siege_timer = null
 
 // --- Choosing the window -----------------------------------------------------------
 
+/// Verb for a faction leader to choose the daily hours when their provinces can be besieged.
 /mob/living/human/proc/province_defence_window()
 	set category = "Faction"
 	set name = "Defence Window"
@@ -186,6 +196,7 @@ var/global/province_siege_timer = null
 // --- Declaring ------------------------------------------------------------------------
 
 // The faction's age here, from its earliest roster entry.
+/// Returns the age in days of faction, measured from its earliest roster member.
 /proc/province_faction_age_days(faction)
 	var/list/roster = map.faction_rosters()[faction]
 	if (!islist(roster))
@@ -198,6 +209,7 @@ var/global/province_siege_timer = null
 	return (world.realtime - first) / 864000
 
 // Why faction cannot declare a siege on province c now, or null.
+/// Returns the reason faction cannot start a siege of province c, or null when it can.
 /proc/province_siege_block(faction, c)
 	if (!map || !map.province_map() || !c)
 		return "The banner must stand in a province."
@@ -316,12 +328,14 @@ var/global/province_siege_timer = null
 
 // --- The siege ------------------------------------------------------------------------
 
+/// Starts the repeating siege timer if it is not already running.
 /proc/province_siege_start()
 	if (province_siege_timer)
 		return
 	province_siege_timer = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(province_siege_tick)), SIEGE_TICK, TIMER_LOOP | TIMER_STOPPABLE)
 
 // Restarts the loop when a declared siege outlived a restart.
+/// Restarts the siege timer when saved sieges are still in progress.
 /proc/province_siege_resume()
 	if (province_siege_timer)
 		return
@@ -334,6 +348,7 @@ var/global/province_siege_timer = null
 			province_siege_start()
 			return
 
+/// Returns the minutes of holding a banner needed to capture a province of the given rank.
 /proc/province_siege_capture_minutes(rank)
 	switch (rank)
 		if (2) return 15
@@ -341,6 +356,7 @@ var/global/province_siege_timer = null
 		if (4) return 30
 	return 10
 
+/// Ends the siege recorded in row for province c, telling the holder and attacker and removing the war banners.
 /proc/province_siege_end(c, list/row, message_holder, message_attacker)
 	var/list/siege = row["siege"]
 	row["siege"] = null
@@ -351,6 +367,7 @@ var/global/province_siege_timer = null
 			W.faction = null
 			W.name = initial(W.name)
 
+/// Handles a siege war banner W being lost or destroyed.
 /proc/province_siege_banner_lost(obj/structure/war_banner/W)
 	if (!W.faction || !map || !map.province_map())
 		return
@@ -366,6 +383,7 @@ var/global/province_siege_timer = null
 	W.faction = null
 	province_siege_end(c, row, "The war banner of [siege["faction"]] in the [name] has fallen; the siege is off.", "Your war banner in the [name] has fallen; the siege is off.")
 
+/// Periodic tick that advances every active siege.
 /proc/province_siege_tick()
 	if (!map || !map.province_map())
 		return
@@ -381,6 +399,7 @@ var/global/province_siege_timer = null
 		deltimer(province_siege_timer)
 		province_siege_timer = null
 
+/// Advances one siege of province c by a step and checks for a win or failure.
 /proc/province_siege_step(c, list/row)
 	var/list/siege = row["siege"]
 	var/holder = province_holder_of(c)
@@ -436,6 +455,7 @@ var/global/province_siege_timer = null
 		return
 	province_siege_won(c, row, holder)
 
+/// Handles a successful siege of province c, starting its suspension and immunity periods.
 /proc/province_siege_won(c, list/row, holder)
 	var/list/siege = row["siege"]
 	var/name = map.province_map().names[c]
@@ -455,6 +475,7 @@ var/global/province_siege_timer = null
 	log_game("Provinces: [siege["faction"]] won a siege on province [c].")
 	province_siege_report(siege["faction"], holder) // province_treaties.dm: counts toward imposing vassalage
 
+/// Returns the text describing the siege state of province c.
 /proc/province_siege_text(c)
 	var/list/row = province_siege_row(c)
 	var/list/parts = list(province_window_text(c))
@@ -474,6 +495,7 @@ var/global/province_siege_timer = null
 
 // A renamed faction keeps its provinces, upkeep, ruins and sieges
 // (faction_recruitment.dm recruitment_rename_faction).
+/// Moves province records from the old faction name to new_name when a faction is renamed.
 /proc/province_rename_faction(old_name, new_name)
 	if (!map)
 		return

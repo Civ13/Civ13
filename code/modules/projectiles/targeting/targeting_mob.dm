@@ -1,6 +1,7 @@
 /mob/living/var/obj/aiming_overlay/aiming
 /mob/living/var/list/aimed = list()
 
+/// Verb that begins or stops aiming with the held gun.
 /mob/verb/toggle_gun_mode()
 	set name = "Toggle Gun Mode"
 	set desc = "Begin or stop aiming."
@@ -15,6 +16,7 @@
 		to_chat(src, "<span class='warning'>This verb may only be used by living mobs, sorry.</span>")
 	return
 
+/// Stops this mob aiming, optionally only for the given thing, and suppresses the message when no_message is set.
 /mob/living/proc/stop_aiming(var/obj/item/thing, var/no_message = FALSE)
 	if (!aiming)
 		aiming = new(src)

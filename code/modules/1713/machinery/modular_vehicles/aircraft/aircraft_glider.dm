@@ -370,6 +370,7 @@
 
 // The training glider: a pilot and a passenger on the trainer's 3x3
 // airframe, a propellerless nose and skids where the wheels go.
+/// Returns the part layout of the glider.
 /proc/aircraft_glider_layout()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
@@ -385,6 +386,7 @@
 
 // The troop glider: 3 wide and 6 long, the pilot in the wing row and three
 // rows of three soldiers in the fuselage, the door on the right.
+/// Returns the part layout of the troop glider.
 /proc/aircraft_troop_glider_layout()
 	. = list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
@@ -402,9 +404,11 @@
 		.["2,[row]"] = list(/obj/structure/vehicleparts/frame/car/aircraft/fuselage/center, /obj/structure/bed/chair/carseat/aircraft_cabin)
 		.["3,[row]"] = list(/obj/structure/vehicleparts/frame/car/aircraft/fuselage/left, /obj/structure/bed/chair/carseat/aircraft_cabin)
 
+/// Builds a glider at origin and returns it.
 /proc/build_glider(turf/origin)
 	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/glider, aircraft_glider_layout(), 3, 3)
 
+/// Builds a troop glider at origin and returns it.
 /proc/build_troop_glider(turf/origin)
 	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/glider/troop, aircraft_troop_glider_layout(), 3, 6)
 

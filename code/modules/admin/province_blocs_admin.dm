@@ -2,6 +2,7 @@
 // Mark groups as one bloc, clear a mark, freeze or unfreeze a group's
 // province claims, or release a held province. Each needs a reason, which is
 // logged and shown to admins.
+/// Admin verb to mark factions as one bloc, freeze claims or release provinces.
 /client/proc/province_blocs_admin()
 	set name = "Province Blocs"
 	set category = "Admin"
@@ -90,6 +91,7 @@
 			if(province_release(held[pick], reason, key_name(src)))
 				province_blocs_log("released [pick]", reason)
 
+/// Logs action and reason for a province bloc admin change and tells admins.
 /client/proc/province_blocs_log(action, reason)
 	log_admin("[key_name(src)] [action]: [reason]")
 	message_admins("[key_name_admin(src)] [action]: [reason]")

@@ -19,9 +19,11 @@
 
 var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tributes", "thefts", "attacks", "kills")
 
+/// Returns the reputation change for each kind of action toward nomads.
 /proc/nomad_rep_weights()
 	return list("trade" = 1, "tribute" = 2, "theft" = -4, "attack" = -3, "kill" = -6)
 
+/// Returns the reputation row with a numeric time, or null when it is malformed.
 /proc/nomad_rep_clean_row(list/row)
 	if (!islist(row))
 		return null
@@ -29,6 +31,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 		row["at"] = text2num(row["at"])
 	return isnum(row["score"]) && isnum(row["at"]) ? row : null
 
+/// Loads reputation rows from the file at path, returning them as a list.
 /proc/nomad_rep_load_file(path)
 	var/list/data = null
 	if (fexists(path))
@@ -38,6 +41,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 			data = null
 	return islist(data) ? data : list()
 
+/// Loads the nomad reputation table if it is not loaded yet.
 /proc/nomad_rep_load()
 	if (islist(nomad_reputation))
 		return
@@ -53,6 +57,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 
 // A player's row, read from the shared file the first time it is needed (and
 // again after they arrive from another region), seeded from the region files.
+/// Returns the reputation row for ckey, loading it when needed, or null.
 /proc/nomad_rep_row(ckey)
 	nomad_rep_load()
 	if (!ckey)
@@ -71,17 +76,20 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 		nomad_reputation[ckey] = row // null: read, nothing kept
 	return nomad_reputation[ckey]
 
+/// Drops the cached reputation row for ckey.
 /proc/nomad_rep_arrived(ckey)
 	if (islist(nomad_reputation))
 		nomad_reputation -= ckey
 
 // json_encode keeps six digits of a number, which moves a world.realtime
 // stamp by up to several minutes; the stamp is written out in full instead.
+/// Returns a copy of the reputation row prepared for saving.
 /proc/nomad_rep_row_out(list/row)
 	row = row.Copy()
 	row["at"] = num2text(row["at"], 12)
 	return row
 
+/// Saves the reputation table, or only the row for ckey when files are shared.
 /proc/nomad_rep_save(ckey = null)
 	if (!islist(nomad_reputation))
 		return
@@ -109,6 +117,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 	text2file(json_encode(out), NOMAD_REP_FILE)
 
 // The score after fading toward zero since it last changed.
+/// Returns the current reputation score of ckey with nomads, or 0.
 /proc/nomad_rep_score(ckey)
 	var/list/row = nomad_rep_row(ckey)
 	if (!islist(row))
@@ -120,6 +129,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 		return max(0, score - faded)
 	return min(0, score + faded)
 
+/// Returns the standing name for a reputation score, such as friend or trusted.
 /proc/nomad_rep_standing(score)
 	if (score >= NOMAD_REP_FRIEND)
 		return "friend"
@@ -131,6 +141,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 		return "distrusted"
 	return "stranger"
 
+/// Records an action what by ckey, changing their reputation. Returns the new score, or 0 when invalid.
 /proc/nomad_rep_record(ckey, what)
 	var/list/weights = nomad_rep_weights()
 	if (!ckey || !(what in weights))
@@ -147,6 +158,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 	return score
 
 // A trader's price for this buyer.
+/// Returns price adjusted by the reputation of ckey, cheaper for friends.
 /proc/nomad_rep_price(price, ckey)
 	var/score = nomad_rep_score(ckey)
 	var/factor = 1
@@ -159,6 +171,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 	return max(1, round(price * factor))
 
 // Wanted players near a turf, nearest first.
+/// Returns the defenders within radius of T whose reputation makes them wanted.
 /proc/nomad_rep_wanted_near(turf/T, radius)
 	var/list/out = list()
 	for (var/mob/living/human/H in nomad_raid_defenders_near(T, radius))
@@ -166,6 +179,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 			out += H
 	return out
 
+/// Admin verb that shows nomad reputation scores.
 /client/proc/nomad_reputation_verb()
 	set category = "Fun"
 	set name = "Nomad Reputation"

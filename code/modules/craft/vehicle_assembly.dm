@@ -27,6 +27,7 @@
 
 // The frame on a tile that this axis could take or already has: ship
 // frames for a rudder axis, land frames for any other.
+/// Returns the frame on T that fits axis A, or null.
 /proc/vehicle_assembly_frame(turf/T, obj/structure/vehicleparts/axis/A)
 	if (!T || !A)
 		return null
@@ -136,10 +137,12 @@
 	find_parts()
 
 // TRUE for the four corner tiles of the surveyed rectangle.
+/// Returns TRUE when T is one of the four corner tiles of the surveyed area.
 /datum/vehicle_survey/proc/is_corner(turf/T)
 	return T && (T.x == min_x || T.x == max_x) && (T.y == min_y || T.y == max_y)
 
 // What stands on the frames and could be fitted.
+/// Finds the engine, helm, masts and other parts that sit on the surveyed frames.
 /datum/vehicle_survey/proc/find_parts()
 	for (var/obj/structure/vehicleparts/frame/F in frames)
 		var/turf/T = get_turf(F)
@@ -187,6 +190,7 @@
 		tank = engine.fueltank
 
 // What the vehicle still needs before it will drive, in words.
+/// Returns a list of the required parts the survey did not find.
 /datum/vehicle_survey/proc/missing()
 	. = list()
 	if (ship)
@@ -208,6 +212,7 @@
 	if (movers.len < 4)
 		. += "a wheel or track on each corner frame ([movers.len] of 4 fitted)"
 
+/// Returns the survey's findings as an HTML report for the player.
 /datum/vehicle_survey/proc/report()
 	if (refusal)
 		// The clipped sheet still says what to lay out (vehicle_draught.dm).
@@ -246,6 +251,7 @@
 	return jointext(lines, "<br>")
 
 // What each turret would still need once the things on its tile are fitted.
+/// Returns report lines naming what each built turret still lacks.
 /datum/vehicle_survey/proc/turret_lines()
 	. = list()
 	for (var/obj/structure/turret/built/B in turrets)
@@ -492,6 +498,7 @@
 	return jointext(lines, "<br>")
 
 var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
+/// Returns the table of paint color names and their hex values.
 /proc/vehicle_assembly_colors_table()
 	return list(
 	"light gray" = "#A9A9A9",

@@ -32,6 +32,7 @@
 	var/icon = 'icons/obj/collectibles.dmi'
 	var/icon_state = "collectible_card"
 
+/// Returns the rarity of this sticker as text, such as Common or Legendary.
 /datum/sticker/proc/rarity_name()
 	switch(src.rarity)
 		if(STICKER_COMMON)    return "Common"
@@ -40,6 +41,7 @@
 		if(STICKER_LEGENDARY) return "Legendary"
 	return "Unknown"
 
+/// Returns the hex colour used to display this sticker's rarity.
 /datum/sticker/proc/rarity_color()
 	switch(src.rarity)
 		if(STICKER_COMMON)    return "#583d07"
@@ -1066,6 +1068,7 @@
 
 GLOBAL_LIST_EMPTY(sticker_registry)
 
+/// Builds the sticker registry from all sticker subtypes, once.
 /proc/init_sticker_registry()
 	if(length(GLOB.sticker_registry))
 		return
@@ -1080,6 +1083,7 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 			continue
 		GLOB.sticker_registry[S.id] = S
 
+/// Returns the pack drawing weight for a rarity: commoner stickers have higher weight.
 /proc/sticker_weight(rarity)
 	switch(rarity)
 		if(STICKER_COMMON)    return 50

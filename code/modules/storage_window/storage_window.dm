@@ -45,9 +45,11 @@
 #define STORAGE_CLICK_WINDOW "window"
 #define STORAGE_CLICK_IGNORE "ignore"
 
+/// Returns TRUE when storage S was clicked again within the double click time.
 /mob/living/human/proc/storage_click_recent(obj/item/weapon/storage/S)
 	return S && storage_click_last == S && world.time - storage_click_time <= STORAGE_DOUBLE_CLICK_TIME
 
+/// Handles a click on storage S, deciding between opening the strip and the window on a double click.
 /mob/living/human/proc/storage_click(obj/item/weapon/storage/S)
 	if (storage_click_recent(S))
 		if (storage_click_doubled)
@@ -88,6 +90,7 @@
 	if (preference_mob)
 		to_chat(preference_mob, SPAN_NOTICE(enabled ? "Bags and containers now open the storage window." : "Bags and containers now open the classic storage strip. Click one again to close it, or double-click it to open the storage window."))
 
+/// Verb that switches between always opening the storage window and opening the strip first.
 /client/verb/toggle_storage_window()
 	set name = "Storage Window"
 	set category = "OOC"
@@ -97,14 +100,17 @@
 	set_preference("STORAGE_WINDOW", !is_preference_enabled("STORAGE_WINDOW"))
 
 // The window can run for this player at all (agents and failed browsers can't).
+/// Returns TRUE when this human has a client able to show the storage window.
 /mob/living/human/proc/storage_window_possible()
 	return client && !client.storage_window_classic && !client.modern_ui_failed
 
+/// Returns TRUE when the storage window is possible and enabled in preferences.
 /mob/living/human/proc/storage_window_wanted()
 	return storage_window_possible() && client.is_preference_enabled("STORAGE_WINDOW")
 
 // Called first by /obj/item/weapon/storage/open(). TRUE when the window (or a
 // strip click) took it, FALSE to show the classic strip.
+/// Opens the storage window of user on storage S. Returns FALSE when user is not human.
 /proc/storage_window_open(mob/user, obj/item/weapon/storage/S)
 	var/mob/living/human/H = user
 	if (!istype(H))
@@ -125,6 +131,7 @@
 
 // Right-click > Open Storage Window: the window for one container, whatever
 // the player's setting, without the double-click.
+/// Opens storage S for user from a verb, unless they are incapacitated.
 /proc/storage_window_verb_open(mob/user, obj/item/weapon/storage/S)
 	var/mob/living/human/H = user
 	if (!istype(H) || !S || H.incapacitated())
@@ -152,6 +159,7 @@
 
 // IC > Open Storage Window Here: the window with no bag in focus, for the
 // hands, pockets, worn gear, containers nearby and the loose things on the floor.
+/// Verb that opens the storage window on the storage here.
 /mob/living/human/verb/open_storage_window_here()
 	set name = "Open Storage Window Here"
 	set category = "IC"
@@ -163,6 +171,7 @@
 	storage_window_show(src, null)
 
 // S may be null: the window then opens with nothing in focus.
+/// Shows the storage window of human H focused on storage S.
 /proc/storage_window_show(mob/living/human/H, obj/item/weapon/storage/S)
 	var/datum/storage_window/W = H.storage_window
 	if (!W)
@@ -211,6 +220,7 @@
 	served_groups = null
 	return ..()
 
+/// Called when the window closes, stopping the search and clearing focus.
 /datum/storage_window/proc/closed()
 	// The queue keeps running after the window closes; the snapshot and the search do not.
 	stop_search()
@@ -218,15 +228,18 @@
 	served_items = list()
 	served_groups = list()
 
+/// Returns TRUE when user is still this window's viewer with a client.
 /datum/storage_window/proc/still_valid(mob/user)
 	return user && user == viewer && !QDELETED(viewer) && viewer.client
 
 // A body: someone who can't stop you going through their things.
+/// Returns TRUE when M is unconscious or restrained, so its body can be searched.
 /proc/storage_window_body(mob/living/human/M)
 	return istype(M) && (M.stat != CONSCIOUS || M.restrained())
 
 // Physical ownership matters as well as the equipment/hand slot: a bag
 // dropped during a transfer must not turn into an authorized world target.
+/// Returns the list of storage holders carried by human H.
 /proc/storage_window_carried_holders(mob/living/human/H)
 	. = list()
 	if (!H || QDELETED(H))
@@ -240,6 +253,7 @@
 			. += S
 
 // Every container the window lists, in order: list(kind, holder, name, quick, owner).
+/// Returns the list of holders shown in the window: hands, pockets, worn and floor groups.
 /datum/storage_window/proc/holders()
 	. = list()
 	var/mob/living/human/H = viewer
@@ -266,6 +280,7 @@
 					. += list(list(STORAGE_WINDOW_KIND_BODY, S, S.name, FALSE, M))
 
 // The internal storage a structure keeps its things in, when it has one.
+/// Returns the storage that structure O holds its items in, or null.
 /proc/storage_window_structure_holder(obj/structure/O)
 	// An open crate or closet holds its things itself (closet_storage.dm).
 	if (istype(O, /obj/structure/closet))
@@ -281,6 +296,7 @@
 		return null
 	return IS
 
+/// Returns TRUE when storage S is one of the holders listed in the window.
 /datum/storage_window/proc/lists_holder(obj/item/weapon/storage/S)
 	for (var/list/entry in holders())
 		if (entry[2] == S)
@@ -288,6 +304,7 @@
 	return FALSE
 
 // The structure (or null) whose rules guard a holder.
+/// Returns the structure that owns storage S, or null.
 /proc/storage_window_owner_structure(obj/item/weapon/storage/S)
 	if (istype(S, /obj/structure/closet))
 		return S
@@ -295,6 +312,7 @@
 		return S.loc
 	return null
 
+/// Returns TRUE when user may reach the contents of storage S.
 /proc/storage_window_access(mob/user, obj/item/weapon/storage/S)
 	if (istype(S, /obj/structure/closet))
 		return closet_window_access(user, S)
@@ -306,6 +324,7 @@
 	return TRUE
 
 // Things lying loose on the viewer's tile and the tiles around it.
+/// Returns the list of items on the floor beside the viewer.
 /datum/storage_window/proc/floor_items()
 	. = list()
 	var/turf/here = get_turf(viewer)
@@ -320,6 +339,7 @@
 				return
 
 // Is this item somewhere the viewer may take it from right now?
+/// Returns TRUE when the viewer can reach item I.
 /datum/storage_window/proc/reachable(obj/item/I)
 	if (!I || QDELETED(I) || I.anchored)
 		return FALSE
@@ -337,6 +357,7 @@
 
 /////////////////////////////////////////////////////////////// snapshot
 
+/// Returns the picture markup for item I, limited by the icon budget.
 /datum/storage_window/proc/picture(obj/item/I, list/budget)
 	var/client/C = viewer.client
 	if (!C || !I || !I.icon || !istext(I.icon_state))
@@ -360,6 +381,7 @@
 	C.storage_icon_cache[key] = filename
 	return filename
 
+/// Returns the size name for an item w_class, such as tiny.
 /proc/storage_window_size_name(w_class)
 	switch (w_class)
 		if (ITEM_SIZE_TINY)
@@ -372,6 +394,7 @@
 			return "large"
 	return "bulky"
 
+/// Returns the window data row for item I, with a stable id.
 /datum/storage_window/proc/item_row(obj/item/I, list/budget)
 	// Ids stay the same across snapshots so a selection survives a refresh.
 	var/id = "i[ref(I)]"
@@ -390,11 +413,13 @@
 		row["moving"] = 1
 	return row
 
+/// Registers a group of holders and returns its id.
 /datum/storage_window/proc/group_id(kind, atom/holder, quick)
 	var/id = "[kind]:[ref(holder)]"
 	served_groups[id] = list(kind, holder, quick)
 	return id
 
+/// Builds the data shown in the storage window.
 /datum/storage_window/proc/build_data()
 	served_items = list()
 	served_groups = list()
@@ -487,6 +512,7 @@
 		"move_limit" = STORAGE_WINDOW_QUEUE_LIMIT,
 		"more_images" = budget[2] ? 1 : 0)
 
+/// Returns the picture markup for atom A, limited by the icon budget.
 /datum/storage_window/proc/picture_of_atom(atom/A, list/budget)
 	var/client/C = viewer.client
 	if (!C || !A.icon || !istext(A.icon_state))
@@ -506,6 +532,7 @@
 	C.storage_icon_cache[key] = filename
 	return filename
 
+/// Returns the window row for a queued job, with its done state.
 /datum/storage_window/proc/job_row(list/job, done)
 	return list("name" = job["name"], "image" = job["image"], "to" = job["to"], "time" = job["time"], "done" = done)
 
@@ -555,6 +582,7 @@
 		ui.open()
 		ui.set_auto_update(TRUE)
 
+/// Refreshes the window for its viewer.
 /datum/storage_window/proc/refresh()
 	if (viewer && viewer.client)
 		GLOB.nanomanager.update_uis(src)
@@ -599,6 +627,7 @@
 	return FALSE
 
 // Whether an item sits in the group a snapshot named.
+/// Returns TRUE when item I belongs to group for human H.
 /proc/storage_window_in_group(obj/item/I, list/group, mob/living/human/H)
 	switch (group[1])
 		if (STORAGE_WINDOW_KIND_HANDS)
@@ -613,6 +642,7 @@
 
 // Deciseconds a move takes: 0.3 s plus 0.2 s per size class, half as long to or
 // from your hands, pockets and belt, half again as long out of a body's gear.
+/// Returns how long moving item I takes, shorter for quick slots.
 /proc/storage_window_move_time(obj/item/I, from_quick, to_quick, from_body)
 	. = 3 + 2 * clamp(I.w_class, 1, 5)
 	if (from_quick || to_quick)
@@ -621,6 +651,7 @@
 		. *= 1.5
 	. = max(2, round(., 1))
 
+/// Returns the quick slot and body flags describing where item I is held.
 /datum/storage_window/proc/source_flags(obj/item/I)
 	var/mob/living/human/H = viewer
 	var/quick = FALSE
@@ -635,6 +666,7 @@
 
 // Only named personal destinations qualify. Automatic/world destinations keep
 // their existing stationary rule, even when their eventual destination is ours.
+/// Returns TRUE when moving item I is a move of something the viewer carries.
 /datum/storage_window/proc/is_carried_move(obj/item/I, kind, atom/holder)
 	if (QDELETED(I) || QDELETED(viewer))
 		return FALSE
@@ -649,6 +681,7 @@
 		return holder == H
 	return kind == STORAGE_WINDOW_KIND_WORN && (holder in carried)
 
+/// Queues a move of item I to a holder. Returns FALSE when the queue is full or I is out of reach.
 /datum/storage_window/proc/enqueue(obj/item/I, kind, atom/holder, to_quick)
 	if (queue.len >= STORAGE_WINDOW_QUEUE_LIMIT || !reachable(I))
 		return FALSE
@@ -679,6 +712,7 @@
 		next_move()
 	return TRUE
 
+/// Starts the next queued move, or refreshes when the queue is empty.
 /datum/storage_window/proc/next_move()
 	current = null
 	if (!queue.len || !viewer || QDELETED(viewer))
@@ -698,6 +732,7 @@
 	timer_id = addtimer(CALLBACK(src, PROC_REF(finish_move)), current["time"], TIMER_STOPPABLE)
 	refresh()
 
+/// Cancels every queued move, optionally telling the viewer.
 /datum/storage_window/proc/cancel_all(tell = TRUE)
 	if (timer_id)
 		deltimer(timer_id)
@@ -709,6 +744,7 @@
 		to_chat(viewer, SPAN_NOTICE("You stop moving things."))
 	refresh()
 
+/// Finishes the current timed move and performs it.
 /datum/storage_window/proc/finish_move()
 	timer_id = null
 	var/mob/living/human/H = viewer
@@ -730,6 +766,7 @@
 
 // The move itself, re-checked now: reach, access, room. Nothing is dropped on
 // the floor unless the floor was asked for.
+/// Moves item I to the holder, into hand_slot when given. Returns FALSE when I is out of reach.
 /datum/storage_window/proc/perform_move(obj/item/I, kind, atom/holder, hand_slot = 0)
 	var/mob/living/human/H = viewer
 	if (!reachable(I))
@@ -798,6 +835,7 @@
 		return FALSE
 	return S.handle_item_insertion(I, TRUE)
 
+/// Returns the pocket slot item I could go into, or null.
 /datum/storage_window/proc/pocket_slot_for(obj/item/I)
 	var/mob/living/human/H = viewer
 	if (!H.l_store && I.mob_can_equip(H, slot_l_store, TRUE))
@@ -807,6 +845,7 @@
 	return 0
 
 // Take All puts things away: the first worn bag with room, then pockets, then hands.
+/// Returns the worn storage that item I fits into, if any.
 /datum/storage_window/proc/auto_target(obj/item/I)
 	var/mob/living/human/H = viewer
 	for (var/obj/item/weapon/storage/S in H.worn_storage_group("all"))
@@ -819,6 +858,7 @@
 	return null
 
 // Free an item from wherever it is, leaving it on the viewer's tile.
+/// Takes item I out of whatever holds it so it can be moved.
 /datum/storage_window/proc/detach(obj/item/I)
 	var/mob/living/human/H = viewer
 	var/atom/A = I.loc

@@ -71,6 +71,7 @@
 			"leader" = leader, "offices" = offices, "characters" = characters, "cooldowns" = left))
 	return sortTim(rows, /proc/house_staff_row_cmp)
 
+/// Comparison function that orders house staff rows by name and house. Used for sorting.
 /proc/house_staff_row_cmp(list/a, list/b)
 	return sorttext(b["name"] + "|" + b["house"], a["name"] + "|" + a["house"])
 
@@ -116,6 +117,7 @@
 			faction_roster_remove(other, house)
 	return old || ""
 
+/// Asks M for a reason (trimmed to the maximum length) for a house action. Returns null if empty.
 /proc/house_staff_reason(mob/M, title)
 	var/reason = input(M, "Why? This goes in the admin log and the faction's audit.", title) as text|null
 	reason = trim(copytext(replacetext(replacetext(reason || "", "\n", " "), "\t", " "), 1, HOUSE_STAFF_REASON_MAX + 1))
@@ -123,6 +125,7 @@
 
 // --- Verb ------------------------------------------------------------------------
 
+/// Admin verb showing every player house with its characters, faction and cooldowns, with controls to clear or move one.
 /datum/admins/proc/house_staff_panel()
 	set category = "Admin"
 	set name = "Houses"

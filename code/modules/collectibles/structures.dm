@@ -114,6 +114,7 @@
 			return TRUE
 GLOBAL_LIST_EMPTY(sticker_collections)
 
+/// Returns the list of sticker ids collected by ckey, loading it on first use.
 /proc/get_player_stickers(ckey)
 	if(!ckey)
 		return list()
@@ -124,6 +125,7 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 // In a shard group each album is its own file in the shared account folder
 // (account_files.dm), so it follows the player to every region; a lone server
 // keeps one line per player in SQL/collectibles.txt.
+/// Returns the sticker ids listed for ckey in lines, or null when there is no entry.
 /proc/sticker_ids_in(list/lines, ckey)
 	for(var/line in lines)
 		if(!line)
@@ -139,6 +141,7 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 			return ret
 	return null
 
+/// Loads and returns the saved sticker collection for ckey.
 /proc/load_sticker_collection(ckey)
 	if(!ckey)
 		return list()
@@ -156,6 +159,7 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 		return list()
 	return sticker_ids_in(file2list("SQL/collectibles.txt"), ckey) || list()
 
+/// Saves the sticker ids in ids as ckey's collection.
 /proc/save_sticker_collection(ckey, list/ids)
 	if(!ckey || !istype(ids))
 		return

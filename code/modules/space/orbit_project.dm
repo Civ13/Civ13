@@ -26,6 +26,7 @@
 
 // Material kind = list(stack type, amount needed, label), for the starter layout.
 var/global/list/orbit_station_requirements = orbit_station_requirements_table()
+/// Returns the table of materials a station project requires.
 /proc/orbit_station_requirements_table()
 	return list(
 	"steel" = list(/obj/item/stack/material/steel, 180, "steel"),
@@ -33,16 +34,19 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	"copper" = list(/obj/item/stack/material/copper, 40, "copper"),
 	"electronics" = list(/obj/item/stack/material/electronics, 60, "electronics"))
 
+/// Returns the plane owner key for the station of party.
 /proc/orbit_station_owner(party)
 	return "station:[party]"
 
 // The planes a party's station stands on, lowest first.
+/// Returns the planes owned by the station of party.
 /proc/orbit_station_planes(party)
 	if (!party_train_valid_party(party))
 		return list()
 	return orbit_owned_planes(orbit_station_owner(party))
 
 // The party whose station owns plane z, or null.
+/// Returns the party whose station owns plane z, or null.
 /proc/orbit_station_party(z)
 	var/owner = orbit_plane_owner(z)
 	if (!istext(owner) || findtext(owner, "station:") != 1)
@@ -50,6 +54,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	return copytext(owner, 9)
 
 // The habitat modules of the station on plane z (console API).
+/// Returns the habitat cores on plane z.
 /proc/orbit_station_modules(z)
 	var/list/found = list()
 	for (var/obj/structure/habitat_core/C in habitat_cores)
@@ -169,6 +174,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		return
 	to_chat(user, SPAN_NOTICE(closed_reason()))
 
+/// Returns party's launch complex office, ignoring exclude, or null.
 /proc/orbit_project_office_of(party, exclude = null)
 	for (var/obj/structure/region_gate/launch_complex/S in region_gates)
 		if (S != exclude && S.party == party && !QDELETED(S))
@@ -309,6 +315,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 // Where a station trip arrives on an orbit world: the party's return hatch,
 // founding the station on a free plane first. Null when it cannot be built
 // (the traveller then arrives at the arrival point). Never sleeps.
+/// Returns the turf where an arrival for the station in payload P appears, founding the station if needed.
 /proc/orbit_station_arrival_turf(list/P)
 	var/party = P["party"]
 	if (!orbit_world() || !party_train_valid_party(party))
@@ -337,6 +344,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 		hatch.home_region = from
 	return isturf(hatch.loc) ? hatch.loc : null
 
+/// Returns the station hatch of party, or null.
 /proc/orbit_station_hatch(party)
 	for (var/obj/structure/region_gate/station_hatch/H in region_gates)
 		if (H.party == party && !QDELETED(H) && isturf(H.loc))
@@ -344,6 +352,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	return null
 
 // A cable piece on T running dir (NORTH: vertical, EAST: horizontal).
+/// Lays a cable piece on T running in direction and links it to neighbouring cables.
 /proc/orbit_station_cable(turf/T, direction)
 	var/obj/structure/cable/C = new(T)
 	C.cable_color = "yellow"
@@ -357,6 +366,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 			C.connections |= N
 	return C
 
+/// Connects object O to power through cable C.
 /proc/orbit_station_attach(obj/O, obj/structure/cable/C)
 	O.powersource = C
 	C.connections |= O
@@ -393,6 +403,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 
 // A straight cable run between two turfs on one row or column, returning the
 // pieces laid. Crossings get a junction connector.
+/// Lays a straight run of cable between two points on z. Returns the list of cables laid.
 /proc/orbit_station_cable_run(x1, y1, x2, y2, z)
 	var/list/laid = list()
 	var/direction = (x1 == x2) ? NORTH : EAST
@@ -410,6 +421,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	return laid
 
 // Places a piece of hardware on x,y and wires it to the cable there, if any.
+/// Creates an object of type path at x, y, z and attaches it to any cable there. Returns it, or null.
 /proc/orbit_station_place(path, x, y, z)
 	var/turf/T = locate(x, y, z)
 	if (!T)
@@ -421,6 +433,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 	return O
 
 // A truss on every listed turf that holds no hardware yet.
+/// Places truss on each free turf in turfs.
 /proc/orbit_station_truss(list/turfs)
 	for (var/turf/T in turfs)
 		var/taken = FALSE
@@ -442,6 +455,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 // module kit in the crate.
 // From 2026 a second deck above the hub (orbit_found_upper_deck) and a
 // sector beacon in the crate.
+/// Builds the starter station of party on plane z.
 /proc/orbit_found_station(party, z)
 	var/modern = map && map.ordinal_age >= 8
 	var/cx = round(world.maxx / 2)
@@ -548,6 +562,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 // below through a cable riser on the core tile of both nodes. Both deck
 // hatches start open, so the decks share air and the crew can climb. Skipped
 // (returning null) when no plane is free or the deck does not fit.
+/// Founds an upper deck above hub if it has a deck hatch and no deck above.
 /proc/orbit_found_upper_deck(obj/structure/habitat_core/node/hub)
 	var/obj/structure/deck_hatch/below = hub.deck_hatch()
 	if (!below || orbit_plane_link(hub.z, "up"))
@@ -637,6 +652,7 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 
 // A person lost at an unlinked plane edge: on vacuum at the edge, out of reach
 // of anything, and not drifting (orbit_eva.dm).
+/// Returns the humans adrift at the edge of the orbit plane with nothing to hold.
 /proc/orbit_lost_drifters()
 	var/list/lost = list()
 	if (!orbit_world())

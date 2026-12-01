@@ -7,6 +7,7 @@
 /datum/surgery_step/internal/can_use(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
 	return operation_site_open(target, target_zone)
 
+/// Returns TRUE when the operation site on target_zone is open for internal organ surgery.
 /datum/surgery_step/internal/proc/operation_site_open(mob/living/human/target, target_zone)
 	if (!hasorgans(target))
 		return FALSE
@@ -16,6 +17,7 @@
 
 
 // Bind a choice to the exact organ seen by this action, not just its display name.
+/// Asks user to choose an organ of target in target_zone for this step, and remembers the choice.
 /datum/surgery_step/internal/proc/select_organ(mob/living/user, mob/living/human/target, target_zone, obj/item/tool, cut_away)
 	var/datum/surgery_status/stage = target.op_stage
 	var/list/options = list()
@@ -38,6 +40,7 @@
 	stage.selected_organs[target_zone] = selected
 	return TRUE
 
+/// Returns TRUE when organ I is still the valid, selected organ for this step in target_zone.
 /datum/surgery_step/internal/proc/organ_matches_selection(mob/living/human/target, target_zone, obj/item/organ/I, cut_away)
 	if (QDELETED(I) || I.parent_organ != target_zone || target.internal_organs_by_name[I.organ_tag] != I || !operation_site_open(target, target_zone))
 		return FALSE
@@ -45,6 +48,7 @@
 		return cut_away
 	return !cut_away
 
+/// Returns the organ currently selected in target_zone if it still matches this step, otherwise null.
 /datum/surgery_step/internal/proc/current_zone_selection(mob/living/human/target, target_zone, cut_away)
 	var/obj/item/organ/selected = target.op_stage.selected_organs[target_zone]
 	if (organ_matches_selection(target, target_zone, selected, cut_away))

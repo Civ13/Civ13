@@ -74,17 +74,20 @@
 // ---------------------------------------------------------------------------
 // Log, speech and the coordinator's view.
 
+/// Appends an event of kind kind_of with text to the visit's event log, trimming old entries.
 /datum/nomad_raid/proc/event(kind_of, text)
 	event_serial++
 	events += list(list("id" = event_serial, "kind" = kind_of, "text" = "[text]"))
 	if (events.len > NOMAD_RAID_LOG_MAX)
 		events.Cut(1, 2)
 
+/// Logs text to the admin log and admins, and records it as a state event.
 /datum/nomad_raid/proc/log_event(text)
 	log_admin("NOMAD [uppertext(kind)] ([clan]): [text]")
 	message_admins("Nomad [kind] ([clan]): [text]")
 	event("state", text)
 
+/// Changes the visit to new_state and logs the reason. Does nothing when unchanged or ended.
 /datum/nomad_raid/proc/set_state(new_state, reason)
 	if (state == new_state || state == "ended")
 		return
@@ -92,15 +95,19 @@
 	state_at = world.time
 	log_event("[new_state] - [reason]")
 
+/// Records a line spoken by speaker that the nomads heard.
 /datum/nomad_raid/proc/heard(mob/living/speaker, text)
 	event("heard", "[speaker.real_name] ([speaker.ckey]): [copytext(text, 1, 201)]")
 
+/// Returns TRUE when a coordinator voice was seen recently.
 /datum/nomad_raid/proc/voice_active()
 	return world.time - voice_seen < NOMAD_RAID_VOICE_SEEN
 
+/// Returns TRUE when the leader exists and is conscious.
 /datum/nomad_raid/proc/leader_ok()
 	return leader && !QDELETED(leader) && leader.stat == CONSCIOUS
 
+/// Makes the leader say text now, with an optional emote gesture. Returns FALSE when the leader cannot.
 /datum/nomad_raid/proc/say_now(text, emote = null)
 	if (!leader_ok())
 		return FALSE
@@ -114,6 +121,7 @@
 
 // A line the leader should say now. An attached coordinator gets a few
 // seconds to say it in its own words; otherwise it is said as written.
+/// Queues or speaks a leader line text, waiting if a coordinator voice is active.
 /datum/nomad_raid/proc/cue(text, emote = null)
 	event("cue", text)
 	if (voice_active())
@@ -125,6 +133,7 @@
 // Building the party.
 
 // Returns null on success, else why it could not start.
+/// Sets up the visit at turf target for the listed ckeys, with the given size, starter and kind.
 /datum/nomad_raid/proc/setup(turf/_target, list/ckeys, size, by, _kind = "raid")
 	kind = _kind == "trade" ? "trade" : "raid"
 	target = _target
@@ -162,6 +171,7 @@
 	tribute_demand = tribute_base
 	return null
 
+/// Spawns a nomad raider at T, optionally as the leader, armed for the current age.
 /datum/nomad_raid/proc/add_member(turf/T, is_leader)
 	var/mob/living/simple_animal/hostile/human/nomad_raider/M = new(T)
 	M.party = src
@@ -181,6 +191,7 @@
 		leader = M
 	return M
 
+/// Starts the visit: logs it, sets cooldowns and warns players of the approach.
 /datum/nomad_raid/proc/begin()
 	log_event("started by [started_by]: [members.len] [kind == "trade" ? "traders" : "raiders"] from the [edge] edge at [home.x],[home.y],[home.z] toward [target.x],[target.y],[target.z] ([target_ckeys.len ? jointext(target_ckeys, ", ") : "no named players"])")
 	for (var/ckey in target_ckeys)
@@ -195,6 +206,7 @@
 	spawn(0)
 		run_loop()
 
+/// Runs the visit's tick loop until it ends, skipping ticks during saves.
 /datum/nomad_raid/proc/run_loop()
 	while (state != "ended")
 		if (!persistence_active_operation && !persistence_save_in_progress)
@@ -205,6 +217,7 @@
 				remove_all("error")
 		sleep(NOMAD_RAID_STEP)
 
+/// Returns the list of living raiders in the visit.
 /datum/nomad_raid/proc/alive_members()
 	var/list/out = list()
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in members)
@@ -215,6 +228,7 @@
 // ---------------------------------------------------------------------------
 // Orders to the NPCs.
 
+/// Returns TRUE when L counts as a foe the nomads should fight.
 /datum/nomad_raid/proc/foe_ok(mob/living/L)
 	if (!istype(L) || L.stat != CONSCIOUS || (L in members) || istype(L, /mob/living/simple_animal/hostile/human/nomad_raider))
 		return FALSE
@@ -226,6 +240,7 @@
 		return SA.target_mob in members
 	return FALSE
 
+/// Sets whether the party is hostile and updates every member's behaviour.
 /datum/nomad_raid/proc/set_hostile(on)
 	hostile = on ? TRUE : FALSE
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in alive_members())
@@ -234,6 +249,7 @@
 			M.target_mob = null
 			M.stance = HOSTILE_STANCE_IDLE
 
+/// Orders raider M to move toward dest.
 /datum/nomad_raid/proc/order_move(mob/living/simple_animal/hostile/human/nomad_raider/M, atom/dest)
 	var/turf/T = get_turf(dest)
 	if (!M || !T || M.stat != CONSCIOUS || T.z != M.z)
@@ -244,6 +260,7 @@
 
 // The players a visit was aimed at may have moved on; the march follows the
 // nearest of them who is still active on this level. Never sleeps.
+/// Moves the visit's target to follow the players it is after, when they have moved away.
 /datum/nomad_raid/proc/retarget()
 	if (!target_ckeys.len || sail_path || !leader_ok() || world.time < next_retarget)
 		return
@@ -258,6 +275,7 @@
 	retarget_to(best)
 
 // Moves the target to where the players are now, when they have left it.
+/// Retargets the visit to now_at and plans a new route. Returns TRUE when it changed.
 /datum/nomad_raid/proc/retarget_to(turf/now_at)
 	if (!now_at || !target || now_at.z != target.z || get_dist(now_at, target) <= NOMAD_RAID_PARLEY_RANGE)
 		return FALSE
@@ -267,12 +285,14 @@
 	return TRUE
 
 // Plans the walk from start to dest, or clears it (then members path straight there).
+/// Plans a walking route from start to dest and clears the waypoints.
 /datum/nomad_raid/proc/plan_walk(turf/start, turf/dest)
 	walk_route = (start && dest && !sail_path) ? agent_route_search(start, dest, NOMAD_RAID_ROUTE_REACH, FALSE) : null
 	waypoints = list()
 
 // Walks M toward dest along walk_route, one short leg at a time. Off the
 // route (after a fight, or with no route) it paths to dest directly.
+/// Moves raider M toward dest along the planned route using waypoints.
 /datum/nomad_raid/proc/route_move(mob/living/simple_animal/hostile/human/nomad_raider/M, turf/dest)
 	var/turf/W = waypoints[M]
 	if (!W || get_dist(M, W) <= 2 || get_dist(M, W) > NOMAD_RAID_ROUTE_LEG * 2)
@@ -281,6 +301,7 @@
 	order_move(M, W)
 
 // The route turf one leg ahead of the route turf nearest M, or dest itself.
+/// Returns the next waypoint along the route for M toward dest.
 /datum/nomad_raid/proc/route_waypoint(mob/M, turf/dest)
 	if (!islist(walk_route) || walk_route.len < 2 || !M)
 		return dest
@@ -299,6 +320,7 @@
 		return dest
 	return walk_route[i]
 
+/// Stops raider M from moving or following a target.
 /datum/nomad_raid/proc/order_halt(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	if (!M)
 		return
@@ -306,6 +328,7 @@
 	M.target_obj = null
 	M.moving = FALSE
 
+/// Orders every raider farther than reach from the leader to move to the leader.
 /datum/nomad_raid/proc/follow_leader(list/alive, reach = 2)
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in alive)
 		if (M == leader)
@@ -318,6 +341,7 @@
 // ---------------------------------------------------------------------------
 // The controller pass.
 
+/// Runs one visit tick: checks members, then runs the handler for the current state.
 /datum/nomad_raid/proc/tick()
 	var/hurt = FALSE
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in members.Copy())
@@ -372,6 +396,7 @@
 			tick_leave(alive)
 
 // Striking a party that had not drawn weapons costs reputation, once a visit.
+/// Counts an attack on raider M by a player against that player's reputation, once.
 /datum/nomad_raid/proc/note_attacker(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	var/mob/living/human/H = M.lastattacker
 	if (hostile || !istype(H) || !H.ckey || (H.ckey in struck))
@@ -383,6 +408,7 @@
 // Players who can plainly see the party coming: within NOMAD_RAID_SIGHTED_RANGE
 // of the leader with a clear view of them. Standing at the target, anyone in
 // parley range counts, so a settlement behind walls is still met.
+/// Returns the defenders who can see the leader, from candidates or those nearby.
 /datum/nomad_raid/proc/sighted_by(list/candidates = null)
 	var/list/out = list()
 	if (!leader_ok())
@@ -397,6 +423,7 @@
 
 // Raiders meeting a wanted player attack once that player can see them.
 // Returns TRUE if they did.
+/// Checks whether any seen defender is wanted and turns hostile if so. Returns TRUE when it did.
 /datum/nomad_raid/proc/wanted_check(list/seen = null)
 	if (kind != "raid" || !leader_ok())
 		return FALSE
@@ -414,6 +441,7 @@
 	start_assault("[H.ckey] is wanted by the clans")
 	return TRUE
 
+/// Starts an assault for reason, making the party hostile.
 /datum/nomad_raid/proc/start_assault(reason)
 	tribute_ignore = list()
 	payment_ignore = list()
@@ -421,6 +449,7 @@
 	set_hostile(TRUE)
 	last_seen_foe = world.time
 
+/// Handles one tick of the march state, assaulting when attacked or parleying on arrival.
 /datum/nomad_raid/proc/tick_march(list/alive, hurt, decide)
 	if (hurt)
 		cue(kind == "trade" ? "Bandits! Guards, to me!" : "They strike first! Kill them!")
@@ -451,6 +480,7 @@
 // ---------------------------------------------------------------------------
 // Raid: parley, assault, loot.
 
+/// Starts a parley with the defenders, halting the party and noting loose items nearby.
 /datum/nomad_raid/proc/begin_parley()
 	set_state("parley", "defenders in sight")
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in alive_members())
@@ -477,6 +507,7 @@
 		leader.set_dir(get_dir(leader, who))
 	cue("[who ? "[who.real_name]! " : ""]We are the [clan]. Lay tribute at my feet - tools, metal, food - and we walk away. Refuse, and we take everything.", "points at [who ? who.real_name : "the defenders"], then at the ground at their own feet, and raises their weapon.")
 
+/// Returns the total value of the tribute items lying near the leader.
 /datum/nomad_raid/proc/tribute_value()
 	var/total = 0
 	tribute_items = list()
@@ -489,6 +520,7 @@
 			tribute_items += I
 	return total
 
+/// Accepts the tribute, improving reputation of the defenders and ending the demand.
 /datum/nomad_raid/proc/accept_tribute(reason)
 	outcome = "tribute paid"
 	tribute_ignore = list()
@@ -497,6 +529,7 @@
 	cue("Wise. The [clan] remembers its friends.")
 	set_state("loot", reason)
 
+/// Handles one tick of the parley state, taking tribute or assaulting.
 /datum/nomad_raid/proc/tick_parley(list/alive, hurt, decide)
 	if (hurt)
 		cue("So be it! Take them!")
@@ -518,6 +551,7 @@
 		cue("Then we take it! Kill them!")
 		start_assault("tribute refused")
 
+/// Returns TRUE when any foe is near the raiders or the target.
 /datum/nomad_raid/proc/foes_near()
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in alive_members())
 		if (M.target_mob && foe_ok(M.target_mob))
@@ -528,6 +562,7 @@
 	return FALSE
 
 // Followers without a fight of their own move by the current tactic.
+/// Handles one tick of the assault state, ending the fight when it runs long or no foes remain.
 /datum/nomad_raid/proc/tick_assault(list/alive, decide)
 	if (world.time - state_at > NOMAD_RAID_ASSAULT_LIMIT)
 		end_fight("the fight ran long")
@@ -563,6 +598,7 @@
 	else if (world.time - last_seen_foe > NOMAD_RAID_QUIET_LIMIT)
 		end_fight("no one left standing to fight")
 
+/// Ends the fight for reason, moving on to leaving or looting.
 /datum/nomad_raid/proc/end_fight(reason)
 	if (kind == "trade")
 		cue("Enough. We go, and we will not come back.")
@@ -573,6 +609,7 @@
 	set_state("loot", reason)
 
 // The tribute if it was paid, else the best loose item or an unlocked crate near the target.
+/// Picks an item for raider M to take as loot, or null.
 /datum/nomad_raid/proc/pick_loot(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	var/list/claimed = list()
 	for (var/mob/other in loot_target)
@@ -600,6 +637,7 @@
 			return C
 	return null
 
+/// Handles one tick of the loot state, with raiders taking items.
 /datum/nomad_raid/proc/tick_loot(list/alive, decide)
 	if (world.time - state_at > NOMAD_RAID_LOOT_LIMIT)
 		set_hostile(FALSE)
@@ -642,6 +680,7 @@
 		set_hostile(FALSE)
 		set_state("leave", "looting done")
 
+/// Handles one tick of the leave state, sending raiders to the edge to depart.
 /datum/nomad_raid/proc/tick_leave(list/alive)
 	if (world.time - state_at > NOMAD_RAID_LEAVE_LIMIT)
 		remove_all("the walk home ran long")
@@ -663,6 +702,7 @@
 		finish(outcome ? outcome : "the party left")
 
 // Leaves the map with what it carries.
+/// Removes raider M, who has escaped, counting the items it carried.
 /datum/nomad_raid/proc/escape(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	escaped++
 	for (var/obj/item/I in M.carried)
@@ -677,6 +717,7 @@
 	qdel(M)
 
 // A fallen member drops everything it carried.
+/// Records that raider M fell, dropping what it carried and any cuffs.
 /datum/nomad_raid/proc/member_fell(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	fallen++
 	M.drop_carried()
@@ -691,6 +732,7 @@
 	event("fell", "[M.name] fell")
 
 // Ends with everyone gone: survivors drop what they carry, so nothing is lost.
+/// Removes all raiders, dropping what they carry, and ends the visit for reason.
 /datum/nomad_raid/proc/remove_all(reason)
 	pack_up()
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in members.Copy())
@@ -701,6 +743,7 @@
 	members.Cut()
 	finish(reason)
 
+/// Orders the party to give up and go home for reason.
 /datum/nomad_raid/proc/send_home(reason)
 	if (state == "ended")
 		return
@@ -709,6 +752,7 @@
 	set_hostile(FALSE)
 	set_state("leave", reason)
 
+/// Ends the visit, clears boats and logs the outcome for reason.
 /datum/nomad_raid/proc/finish(reason)
 	if (state == "ended")
 		return
@@ -718,12 +762,14 @@
 	if (nomad_raid == src)
 		nomad_raid = null
 
+/// Returns a one-line status of the visit for admins.
 /datum/nomad_raid/proc/status_text()
 	var/list/alive = alive_members()
 	var/extra = kind == "trade" ? ", [goods.len] goods on the stall, [sold] sold" : ", tribute demand [tribute_demand], [stolen] items taken"
 	return "[clan] [kind]: [state] for [round((world.time - state_at) / 10)] s, [alive.len] of [initial_size] standing[extra], target [target.x],[target.y],[target.z][voice_active() ? ", coordinator attached" : ""]."
 
 // Starts a visit on a turf. Returns null on success, else why not.
+/// Starts a nomad visit at target for the listed ckeys, returning an error text or null on success.
 /proc/start_nomad_raid(turf/target, list/ckeys, size, by, kind = "raid", wants = null)
 	if (nomad_raid)
 		return "a visit is already running"

@@ -185,6 +185,7 @@
 // Whether H may use something gated on node_id. With book research on it is
 // the character's own knowledge; otherwise the faction or era research as
 // before (faction is used when there is no character).
+/// Returns TRUE when H knows research node node_id, personally under book research or through the faction otherwise.
 /proc/research_node_known(mob/H, node_id, faction = null)
 	if (!map)
 		return FALSE
@@ -193,6 +194,7 @@
 		return HU && HU.knows_recipe_node(node_id)
 	return map.is_node_done(HU ? HU.civilization : faction, node_id)
 
+/// Returns TRUE when this mob knows all the groundwork nodes of node_id.
 /mob/living/human/proc/knows_research_prereqs(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N)
@@ -204,10 +206,12 @@
 
 // Someone at the bench who can push this node forward right now.
 // A connected player, or an agent-controlled character (hired help later).
+/// Returns the client or agent controlling this mob, or null if no one is present.
 /mob/living/human/proc/research_presence()
 	return client || agent_character_for(src)
 
 // as_lead: the one setting the pace, who may stand off and use a resting tool.
+/// Returns TRUE when this mob may research node_id at bench B, optionally as the lead.
 /mob/living/human/proc/can_research_node_at(obj/structure/research_bench/B, node_id, as_lead = FALSE)
 	if (stat != CONSCIOUS || incapacitated() || !research_presence())
 		return FALSE
@@ -511,6 +515,7 @@
 // returns list(new, locked, known). New chapters can be studied now, locked
 // ones need groundwork (or research) first, known ones the reader has already
 // learned. Each group is name => node id in alphabetical order.
+/// Returns chapters of node_ids sorted into new, locked and known groups for reader H.
 /proc/sort_chapters_for_reader(mob/living/human/H, list/node_ids)
 	var/list/fresh = list()
 	var/list/locked = list()
@@ -529,6 +534,7 @@
 
 // Menu entries for sort_chapters_for_reader: what the reader can study first,
 // then what needs more groundwork, then what they already know.
+/// Returns the grouped menu choices for chapters of node_ids that H can read.
 /proc/chapter_reading_choices(mob/living/human/H, list/node_ids, locked_label = "Needs groundwork")
 	var/list/groups = sort_chapters_for_reader(H, node_ids)
 	var/list/labels = list("Study", locked_label, "Known")
@@ -545,6 +551,7 @@
 	return choices
 
 // One line per non-empty group, for examining a book.
+/// Returns a text summary of the chapters in node_ids grouped by new, locked and known for H.
 /proc/chapter_reading_summary(mob/living/human/H, list/node_ids, locked_label = "needing groundwork")
 	var/list/groups = sort_chapters_for_reader(H, node_ids)
 	var/list/heads = list("Chapters new to you", "Chapters [locked_label]", "Chapters you already know")
@@ -582,11 +589,13 @@
 
 // Shared by the chapter wait and its UI preview, including the tutor's rate
 // (not a flat tutoring bonus).
+/// Returns the time H needs to study chapter N, adjusted for language and any tutor.
 /proc/research_chapter_study_time(mob/living/human/H, datum/research_node/N, datum/language/written_in, mob/living/human/tutor)
 	var/time = round(H.scholar_study_time(N.era_tier, N.id) * language_study_factor(H, written_in))
 	return tutor ? round(time / tutor.tutor_rate()) : time
 
 // Study a chapter from a book or a loose torn-out chapter page.
+/// Has H study the chapter node_id from source. Returns FALSE when it cannot be studied.
 /proc/study_research_source(mob/living/human/H, obj/item/source, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !source || !source.holds_research_chapter(node_id))

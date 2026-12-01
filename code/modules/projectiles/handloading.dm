@@ -34,6 +34,7 @@
 
 // Every hand-loadable cartridge, oldest first. Heavy machine-gun, cannon,
 // training and broken legacy rounds are left out on purpose.
+/// Returns the cached table of cartridge types that can be handloaded.
 /proc/handload_cartridges()
 	var/static/list/rows = null
 	if (rows)
@@ -100,6 +101,7 @@
 	return rows
 
 // caliber => casing class, for giving spent brass back.
+/// Returns the cached list of brass casing classes used for handloading.
 /proc/handload_brass_classes()
 	var/static/list/classes = null
 	if (!classes)
@@ -108,6 +110,7 @@
 			classes[R.caliber] = R.casing_class
 	return classes
 
+/// Returns the casing item path for a handload casing class, pistol or rifle.
 /proc/handload_casing_path(casing_class)
 	return casing_class == HANDLOAD_PISTOL ? /obj/item/stack/ammopart/casing/pistol : /obj/item/stack/ammopart/casing/rifle
 

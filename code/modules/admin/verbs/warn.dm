@@ -1,5 +1,6 @@
 // A formal warning is kept as a "warning" record in the shared player records
 // (player_notes.dm), so staff on every region see it in the player's notes.
+/// Admin verb that records a warning against warned_ckey with a reason. Admins cannot be warned.
 /client/proc/warn(warned_ckey)
 	if (!check_rights(R_ADMIN))	return
 

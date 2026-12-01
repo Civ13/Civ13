@@ -22,6 +22,7 @@
 /datum/topic_state/admin_spawn_state/can_use_topic(var/src_object, var/mob/user)
 	return check_rights(R_SPAWN, FALSE, user) ? STATUS_INTERACTIVE : STATUS_CLOSE
 
+/// Returns whether path is an obj, mob, turf, area or other kind of type.
 /proc/spawn_catalog_kind(path)
 	if (ispath(path, /obj))
 		return "obj"
@@ -33,6 +34,7 @@
 		return "area"
 	return "other"
 
+/// Builds the searchable catalog of spawnable types once.
 /proc/build_spawn_catalog()
 	if (spawn_catalog_paths)
 		return
@@ -68,6 +70,7 @@
 // an exact leaf or name, then a leaf or name that starts with the first word,
 // then the rest. With paths_only, only the type path is searched (the typed
 // argument form of the verb). total, when given, receives the full match count.
+/// Searches the spawn catalog for query, optionally by kind, and returns up to limit matches.
 /proc/search_spawn_catalog(query, kind = "all", limit = SPAWN_MENU_RESULTS, paths_only = FALSE, list/total)
 	build_spawn_catalog()
 	query = lowertext(trim("[query]"))
@@ -117,6 +120,7 @@
 
 // Spawns amount of path where user stands; a turf replaces the floor once.
 // Returns the turf used, or null when nothing was spawned.
+/// Spawns amount of path at user's location (or replaces the turf). Returns the result, or null if not allowed.
 /proc/admin_spawn_type(mob/user, path, amount = 1)
 	if (!user || !ispath(path, /atom) || !check_rights(R_SPAWN, TRUE, user))
 		return null
@@ -136,6 +140,7 @@
 /datum/admins
 	var/datum/admin_spawn_menu/spawn_menu
 
+/// Returns this admin's spawn menu, creating it if needed.
 /datum/admins/proc/get_spawn_menu()
 	if (!spawn_menu)
 		spawn_menu = new /datum/admin_spawn_menu
@@ -148,6 +153,7 @@
 	var/list/recent = list()
 	var/last_spawned = ""
 
+/// Opens the spawn menu for user, optionally with a starting search query.
 /datum/admin_spawn_menu/proc/open(mob/user, new_query)
 	if (!isnull(new_query))
 		query = copytext(trim("[new_query]"), 1, 101)
@@ -161,6 +167,7 @@
 		return list("amount")
 	return null
 
+/// Returns the menu entry (path, name and kind) for catalog index i.
 /datum/admin_spawn_menu/proc/entry(i)
 	return list("path" = "[spawn_catalog_paths[i]]", "name" = spawn_catalog_names[i], "kind" = spawn_catalog_kinds[i])
 

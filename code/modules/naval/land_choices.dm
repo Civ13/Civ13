@@ -26,6 +26,7 @@
 #define LAND_SETTLE_RANGE 40
 
 // "x,y" of the chart tile this world's land was made from, or null.
+/// Returns the chart key of the current expedition land, or null.
 /proc/expedition_land_key()
 	if (!shard_group || shard_group.kind != "EXPEDITION")
 		return null
@@ -33,12 +34,14 @@
 	return (islist(info) && istext(info["key"])) ? info["key"] : null
 
 // The chart's record of this land (state, region, template), or null.
+/// Returns the chart tile record of the current expedition land, or null.
 /proc/expedition_land_tile()
 	var/key = expedition_land_key()
 	var/list/tiles = world_chart["tiles"]
 	return (key && islist(tiles) && islist(tiles[key])) ? tiles[key] : null
 
 // TRUE on a land across the sea nobody has settled or claimed yet.
+/// Returns TRUE when the expedition land is not yet settled or claimed.
 /proc/expedition_land_unsettled()
 	if (!shard_group || shard_group.kind != "EXPEDITION")
 		return FALSE
@@ -47,6 +50,7 @@
 
 // Asks the world directory to settle, claim or abandon this land for the
 // account by. owner: the claiming faction. TRUE when the request was taken.
+/// Sends a land request op by user to the transfer bridge. Returns TRUE on success.
 /proc/expedition_land_ask(op, by, owner = null)
 	var/key = expedition_land_key()
 	if (!key || !transfer_bridge || !transfer_bridge.enabled())
@@ -64,6 +68,7 @@
 	return TRUE
 
 // Why this land cannot be settled now, or null.
+/// Returns a message saying why the land cannot be settled, or null when it can.
 /proc/expedition_settle_refusal()
 	if (!expedition_land_key())
 		return "Only a land across the sea can be settled."
@@ -111,16 +116,19 @@
 // their faction another. One claimant a land.
 
 // The chart's name for H's own claim.
+/// Returns the personal claimant id for H, or null for guests.
 /proc/expedition_personal_claimant(mob/living/human/H)
 	if (!istype(H) || !H.ckey || IsGuestKey(H.key))
 		return null
 	return "crew:[H.ckey]"
 
 // The same for a bare account (guests have none worth keeping).
+/// Returns the personal claimant id for an account, or null.
 /proc/expedition_account_claimant(account)
 	return (istext(account) && length(account)) ? "crew:[account]" : null
 
 // "Claim this land", "Give up your claim" or null: what the claimant me (crew:ckey) may do here at a tiller.
+/// Returns the menu option text for claiming or giving up a personal claim on this land, or null.
 /proc/expedition_personal_claim_option(me)
 	var/key = expedition_land_key()
 	if (!key || !me)
@@ -134,6 +142,7 @@
 	return "Claim this land"
 
 // Why the claimant me (crew:ckey) cannot claim this land for themself now, or null.
+/// Returns a message saying why a personal claim cannot be made, or null when it can.
 /proc/expedition_personal_claim_refusal(me)
 	var/key = expedition_land_key()
 	if (!key || !me)

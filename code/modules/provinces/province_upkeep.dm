@@ -22,6 +22,7 @@
 #define RUIN_RESIDENTS 3
 #define RUIN_DAYS 14
 
+/// Returns the base upkeep cost of a province of the given rank.
 /proc/province_upkeep_base(rank)
 	switch (rank)
 		if (2) return 50
@@ -37,6 +38,7 @@
 	return S["province_upkeep"]
 
 // What province c costs its holder this week, in silver.
+/// Returns the upkeep cost of province c for group, based on its rank among the group's provinces.
 /proc/province_upkeep_cost(c, group)
 	var/rank = province_rank_of(c)
 	var/base = province_upkeep_base(rank)
@@ -58,6 +60,7 @@
 
 // Takes worth in coin from the box, largest coins first and one more small coin
 // for any remainder; nothing when the box holds too little. TRUE when paid.
+/// Takes coins worth the given amount from strongbox B. Returns TRUE when paid.
 /proc/province_upkeep_take(obj/structure/closet/crate/faction_strongbox/B, worth)
 	if (!B || worth <= 0)
 		return worth <= 0
@@ -90,6 +93,7 @@
 
 // TRUE when province c's upkeep is paid up; charges it when due. Called by
 // province_rank_check for the province's seat.
+/// Charges the upkeep of province c to the seat's strongbox and returns whether it is paid.
 /proc/province_upkeep_paid(c, group, obj/structure/faction_hall/seat)
 	var/list/U = map.province_upkeep_state()
 	var/cost = province_upkeep_cost(c, group)
@@ -115,6 +119,7 @@
 	row[3] = FALSE
 	return TRUE
 
+/// Returns the text describing the upkeep state of province c.
 /proc/province_upkeep_text(c)
 	var/list/U = map.province_upkeep_state()
 	var/list/row = U[c]
@@ -130,6 +135,7 @@
 // --- Ruins ------------------------------------------------------------------------
 
 // Drops plots of factions that have left a province. Called after each stake count.
+/// Updates which provinces have fallen into ruin from the given stakes.
 /proc/province_ruins_update(list/stakes)
 	if (!province_rules_active())
 		return
@@ -184,6 +190,7 @@
 		log_game("Provinces: [faction]'s [ids.len] plots in province [c] lapsed as ruins.")
 
 // Shown in Province Holdings for a faction with plots short of residents.
+/// Returns the text describing the ruined provinces of faction, or null.
 /proc/province_ruin_text(faction)
 	if (!map || !faction || !province_rules_active())
 		return null

@@ -11,12 +11,14 @@
 
 var/global/rail_network_serial = 0
 
+/// Returns the rail at turf T, or null.
 /proc/rail_at(turf/T)
 	return T && (locate(/obj/structure/rails) in T)
 
 // Whether T is straight plain track running along heading: every rail there
 // is plain (no switch, curve, rotator or turntable) and lies that way. Car
 // kits, warehouse bays and arriving trains all ask this.
+/// Returns TRUE when T has only straight rails lying along the heading.
 /proc/rail_straight_along(turf/T, heading)
 	if (!T || !(heading in cardinal))
 		return FALSE
@@ -31,15 +33,18 @@ var/global/rail_network_serial = 0
 
 // The way the track on T runs (a cardinal), or null: fixtures dug under the
 // line, such as ash and drop pits, lie along it.
+/// Returns the direction of the straight rail at T, or null.
 /proc/rail_dir_at(turf/T)
 	var/obj/structure/rails/R = rail_at(T)
 	return (R && (R.dir in cardinal)) ? R.dir : null
 
+/// Returns TRUE when T lies on the edge of the map.
 /proc/rail_turf_on_map_edge(turf/T)
 	return T && (T.x == 1 || T.y == 1 || T.x == world.maxx || T.y == world.maxy)
 
 // Whether any rail network starting on one of the turfs in starts reaches a
 // tile on the edge of the map. Turfs without rails are ignored. Never sleeps.
+/// Returns TRUE when the rails connected to any of the starts turfs reach the map edge.
 /proc/rail_network_reaches_edge(list/starts)
 	var/list/pending = list()
 	var/list/seen = list()

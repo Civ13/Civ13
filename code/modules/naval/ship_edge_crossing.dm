@@ -28,10 +28,12 @@
 #define SEA_EDGE_DEPTH 40
 
 // TRUE when ships in this world sail over linked map edges.
+/// Returns TRUE when edge travel between oceans is enabled for this shard.
 /proc/sea_edge_travel_on()
 	return shard_group && shard_group.enabled && shard_group.edge_travel_oceans && istext(shard_group.region)
 
 // The ocean a land is set inside, or null.
+/// Returns the ocean that has an inset box for the given land, or null.
 /proc/sea_edge_inset_ocean(land)
 	for (var/ocean in world_insets)
 		var/list/boxes = world_insets[ocean]
@@ -41,12 +43,14 @@
 
 // The fraction along a side of the map that x or y is: 0 at the west or
 // south end, 1 at the east or north end.
+/// Returns the fraction from 0 to 1 along the map edge of side for x, y.
 /proc/sea_edge_along(side, x, y)
 	if (side == "north" || side == "south")
 		return world.maxx > 1 ? clamp((x - 1) / (world.maxx - 1), 0, 1) : 0
 	return world.maxy > 1 ? clamp((y - 1) / (world.maxy - 1), 0, 1) : 0
 
 // list(min x, min y, max x, max y) of her deck, or null.
+/// Returns the bounding box of the hull as x1, y1, x2, y2, or null.
 /datum/craft_body/built/proc/sea_edge_bounds()
 	var/list/B = null
 	for (var/turf/T in cells())
@@ -61,6 +65,7 @@
 
 // Where sailing on from here leads, or null: list(region, arrival side,
 // fraction along the arrival stretch).
+/// Returns the link the hull is against at the map edge, or null.
 /datum/craft_body/built/proc/sea_edge_link()
 	if (!sea_edge_travel_on())
 		return null
@@ -70,6 +75,7 @@
 	return sea_edge_link_at(shard_group.region, B)
 
 // The pure part of sea_edge_link(), for a hull with bounds B in region here.
+/// Returns the link for a hull box B at the edge of region here, or null.
 /proc/sea_edge_link_at(here, list/B)
 	var/cx = (B[1] + B[3]) / 2
 	var/cy = (B[2] + B[4]) / 2
@@ -118,6 +124,7 @@
 	return null
 
 // The name of a region for the crew.
+/// Returns the display name of place id.
 /proc/sea_edge_place(id)
 	var/list/peer = shard_group && shard_group.peers ? shard_group.peers[id] : null
 	if (peer)
@@ -196,6 +203,7 @@
 // ---------------------------------------------------------------- arriving
 
 // TRUE when a payload's sea edge is absent or well formed.
+/// Returns TRUE when the edge crossing in payload P is well formed.
 /proc/sea_edge_payload_ok(list/P)
 	var/list/E = P["sea_edge"]
 	if (isnull(E))
@@ -204,6 +212,7 @@
 
 // Where a ship with these offsets comes out from region from, arriving on
 // side at fraction along it (sea_edge_link()). A pivot turf, or null.
+/// Finds a spot along the arrival edge for a hull with the given offsets. Returns it or null.
 /proc/sea_edge_anchorage(list/offsets, list/E, from, list/hold = null, list/upper = null)
 	var/side = E[1]
 	var/f = E[2]

@@ -20,6 +20,7 @@ var/global/datum/barracks_race/barracks_race = null
 var/global/datum/barracks_vehicle_sweep/barracks_vehicle_sweep = null
 var/global/list/barracks_bay_turfs = list()
 
+/// Returns the player-facing name of a race track id.
 /proc/barracks_track_name(track)
 	switch (track)
 		if ("circuit")
@@ -32,6 +33,7 @@ var/global/list/barracks_bay_turfs = list()
 			return "sky lap"
 	return track
 
+/// Returns the saved best-times list for a track, loading the records file on first use.
 /proc/barracks_records(track)
 	if (!islist(barracks_race_records))
 		barracks_race_records = list()
@@ -49,6 +51,7 @@ var/global/list/barracks_bay_turfs = list()
 		barracks_race_records[track] = list()
 	return barracks_race_records[track]
 
+/// Writes the race records to disk through a temporary file. Returns TRUE on success.
 /proc/barracks_records_save()
 	var/text = json_encode(barracks_race_records)
 	var/temporary = "[BARRACKS_RECORDS_FILE].new"
@@ -62,6 +65,7 @@ var/global/list/barracks_bay_turfs = list()
 	return TRUE
 
 // Adds a time to a track's top ten; returns the place it took, or 0.
+/// Adds a finish time for who and vehicle to the track's top ten. Returns the place gained, or 0 if it did not rank.
 /proc/barracks_record_time(track, seconds, who, vehicle)
 	var/list/R = barracks_records(track)
 	var/place = R.len + 1
@@ -78,6 +82,7 @@ var/global/list/barracks_bay_turfs = list()
 	barracks_records_save()
 	return place
 
+/// Returns the top count times for a track as HTML text lines.
 /proc/barracks_records_text(track, count = 10)
 	var/list/R = barracks_records(track)
 	if (!R.len)
@@ -88,11 +93,13 @@ var/global/list/barracks_bay_turfs = list()
 		lines += "[i]. [E["key"]] - [E["seconds"]] s ([E["vehicle"]])"
 	return jointext(lines, "<br>")
 
+/// Returns the key of the vehicle's driver, or a placeholder when nobody is driving.
 /proc/barracks_axis_pilot(obj/structure/vehicleparts/axis/A)
 	if (A && A.driver && A.driver.key)
 		return A.driver.key
 	return "nobody at the wheel"
 
+/// Sends text to every player within range_tiles of centre.
 /proc/barracks_tell_near(atom/centre, text, range_tiles = 12)
 	for (var/mob/M in range(range_tiles, centre))
 		if (M.client)
@@ -189,11 +196,13 @@ var/global/list/barracks_bay_turfs = list()
 	var/list/finishers = list()
 	var/obj/structure/barracks/race_control/control
 
+/// Sends text to every player standing on the race track area.
 /datum/barracks_race/proc/announce(text)
 	for (var/client/C in clients)
 		if (C.mob && istype(get_area(C.mob), /area/caribbean/barracks/annex/track))
 			to_chat(C.mob, text)
 
+/// Runs the five second countdown and starts the race.
 /datum/barracks_race/proc/begin()
 	set waitfor = FALSE
 	announce(SPAN_NOTICE("<b>A [laps]-lap race starts in five seconds.</b> Line up behind the white line."))
@@ -211,6 +220,7 @@ var/global/list/barracks_bay_turfs = list()
 		finish("time is up")
 
 // Every start/finish crossing after GO: the first starts the car's count.
+/// Counts a lap when vehicle V crosses the line and records its finish after the last lap.
 /datum/barracks_race/proc/crossed(obj/structure/vehicleparts/axis/V)
 	if (!go_time)
 		return
@@ -230,6 +240,7 @@ var/global/list/barracks_bay_turfs = list()
 	else
 		announce(SPAN_NOTICE("[barracks_axis_pilot(V)] completes lap [done] of [laps]."))
 
+/// Ends the race, stores and announces the results with the given reason.
 /datum/barracks_race/proc/finish(reason)
 	if (barracks_race != src)
 		return
@@ -383,6 +394,7 @@ var/global/list/barracks_gate_progress = list()
 /datum/barracks_vehicle_sweep
 	var/list/seen = list()
 
+/// Loop that periodically sweeps abandoned vehicles from the track and airfield while on the barracks map.
 /datum/barracks_vehicle_sweep/proc/start()
 	set waitfor = FALSE
 	while (TRUE)
@@ -391,6 +403,7 @@ var/global/list/barracks_gate_progress = list()
 			return
 		sweep(list(/area/caribbean/barracks/annex/track, /area/caribbean/barracks/annex/airfield), BARRACKS_SWEEP_IDLE)
 
+/// Returns TRUE when a living mob is aboard or standing in the vehicle.
 /datum/barracks_vehicle_sweep/proc/occupied(obj/structure/vehicleparts/axis/V)
 	for (var/mob/living/L in V.transporting)
 		if (L.stat != DEAD)
@@ -401,6 +414,7 @@ var/global/list/barracks_gate_progress = list()
 				return TRUE
 	return FALSE
 
+/// Returns the vehicle's frame coordinates as a semicolon separated text, for logging.
 /datum/barracks_vehicle_sweep/proc/where(obj/structure/vehicleparts/axis/V)
 	var/list/spots = list()
 	for (var/obj/structure/vehicleparts/frame/F in V.components)
@@ -409,6 +423,7 @@ var/global/list/barracks_gate_progress = list()
 			spots += "[T.x],[T.y],[T.z]"
 	return jointext(spots, ";")
 
+/// Removes vehicles in area_types that have sat unoccupied and idle for the idle time.
 /datum/barracks_vehicle_sweep/proc/sweep(list/area_types, idle)
 	var/list/vehicles = list()
 	for (var/area_type in area_types)
@@ -435,12 +450,14 @@ var/global/list/barracks_gate_progress = list()
 		cleared++
 	return cleared
 
+/// Returns TRUE when any frame of the vehicle is inside a vehicle bay.
 /datum/barracks_vehicle_sweep/proc/in_bay(obj/structure/vehicleparts/axis/V)
 	for (var/obj/structure/vehicleparts/frame/F in V.components)
 		if (get_turf(F) in barracks_bay_turfs)
 			return TRUE
 	return FALSE
 
+/// Deletes the vehicle and the parts and objects attached to it.
 /datum/barracks_vehicle_sweep/proc/remove_vehicle(obj/structure/vehicleparts/axis/V)
 	var/list/turfs = list()
 	for (var/obj/structure/vehicleparts/frame/F in V.components)

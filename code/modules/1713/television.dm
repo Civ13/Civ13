@@ -323,6 +323,7 @@ var/global/list/civ_tv_receivers = list()
 	stop_watching(user)
 	return -1
 
+/// Updates every television station and receiver view, stopping streams whose video is unavailable.
 /proc/civ_tick_tv_views()
 	for (var/obj/structure/telecom/station/tv/S in civ_telecom_devices)
 		if (S.video_camera && !S.video_available()) S.stop_video()
@@ -330,6 +331,7 @@ var/global/list/civ_tv_receivers = list()
 		for (var/mob/living/human/H in R.tv_watchers.Copy())
 			if (!R.feed_ok(H)) R.stop_watching(H)
 
+/// Per-tick television update: drains portable camera batteries and refreshes the views.
 /proc/civ_tick_television()
 	for (var/obj/item/tv_camera/C in civ_tv_cameras)
 		if (C.portable && C.enabled && C.camera_eye()) C.battery_charge = max(0, C.battery_charge - 1)

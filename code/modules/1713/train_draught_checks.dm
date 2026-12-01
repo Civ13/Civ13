@@ -17,9 +17,11 @@
 	if (istype(D))
 		sheet_check(D, R)
 
+/// Hook for train sheet design checks on draught D, adding problems to report R. Does nothing by default.
 /datum/design_check/train_sheet/proc/sheet_check(datum/train_draught/D, datum/design_report/R)
 	return
 
+/// Converts a list of cell indices into a list of text strings.
 /proc/train_check_cells(list/indices)
 	. = list()
 	for (var/i in indices)
@@ -120,6 +122,7 @@
 		if (fittings["O"] || fittings["K"])
 			R.note("A galley stove and sink need fuel and water once the car is built.", where, "fit_O")
 
+/// Returns TRUE when custom car C has a way in at an end, through a door key.
 /proc/train_custom_has_way_in(list/C)
 	var/list/door_keys = list(".", "d", "f", "o", "t", "k", "b")
 	if (copytext(C["front"], 2, 3) in door_keys)

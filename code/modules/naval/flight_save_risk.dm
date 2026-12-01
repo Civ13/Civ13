@@ -3,9 +3,11 @@
 
 #define FLIGHT_HELM_ACTIVITY (45 SECONDS)
 
+/// Returns TRUE when H is a connected, able operator controlling their own body.
 /proc/flight_save_fit_operator(mob/living/human/H)
 	return istype(H) && !QDELETED(H) && H.client && H.client.mob == H && !H.incapacitated(INCAPACITATION_DISABLED|INCAPACITATION_RESTRAINED)
 
+/// Returns TRUE when any aircraft or airship is flying in a way that a scheduled save would put at risk.
 /proc/any_flight_at_disconnect_risk()
 	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
 		if (!QDELETED(A) && A.scheduled_save_flight_risk())
@@ -34,10 +36,12 @@
 	var/tmp/mob/living/human/last_helm_operator
 	var/tmp/last_helm_operator_until = 0
 
+/// Records H as the recent operator of this airship's helm.
 /datum/craft/air/proc/note_flight_helm(mob/living/human/H)
 	last_helm_operator = H
 	last_helm_operator_until = world.time + FLIGHT_HELM_ACTIVITY
 
+/// Returns TRUE when this airship is mid-descent under a recent, able helm operator, so a scheduled save should wait.
 /datum/craft/air/proc/scheduled_save_flight_risk()
 	var/mob/living/human/H = last_helm_operator
 	if (!changing_level || world.time >= last_helm_operator_until || !flight_save_fit_operator(H))

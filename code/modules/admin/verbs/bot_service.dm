@@ -1,4 +1,5 @@
 // Fixed local helper only; disabled until the host installs its service.
+/// Admin verb to check, start or restart the bot service on a Linux host, when allowed by config and host settings.
 /client/proc/control_civilizationbot()
     set category = "Server"
     set name = "CivilizationBot Service"

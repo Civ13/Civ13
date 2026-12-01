@@ -129,24 +129,18 @@
 	else if (user.r_hand == src && (istype(user.l_hand, /obj/item/ammo_casing/arrow) || istype(user.l_hand, /obj/item/ammo_casing/bolt)) && uses >= 1)
 		CURRENT = user.l_hand
 	if (CURRENT)
+		// Frog skin poison is an ordinary arrow or bolt coating (poison_coatings.dm).
+		if (!poison_prep_allowed(user))
+			return
 		if (istype(CURRENT, /obj/item/ammo_casing/arrow))
 			to_chat(user, "You dip the arrow into the poisonous frog's skin.")
-			CURRENT.name = "poisoned arrow"
-			CURRENT.icon_state = "arrowp"
-			CURRENT.projectile_type = /obj/item/projectile/arrow/arrow/vial
-			CURRENT.damtype = TOX
-			CURRENT.BB = new/obj/item/projectile/arrow/arrow/vial/poisonous(CURRENT)
-			CURRENT.contents = list(CURRENT.BB)
+			CURRENT.apply_coating("batrachotoxin", 3, 1, 2 HOURS)
 			uses = (uses - 1)
 		else if (istype(CURRENT, /obj/item/ammo_casing/bolt))
 			to_chat(user, "You dip the bolt into the poisonous frog's skin.")
-			CURRENT.name = "poisoned bolt"
-			CURRENT.icon_state = "boltp"
-			CURRENT.projectile_type = /obj/item/projectile/arrow/bolt/vial
-			CURRENT.damtype = TOX
-			CURRENT.BB = new/obj/item/projectile/arrow/bolt/vial/poisonous(CURRENT)
-			CURRENT.contents = list(CURRENT.BB)
+			CURRENT.apply_coating("batrachotoxin", 3, 1, 2 HOURS)
 			uses = (uses - 1)
+		poison_prep_log(user, "a coating of 3 units of batrachotoxin on [CURRENT] from frog meat", CURRENT)
 		return
 	else
 		return

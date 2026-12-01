@@ -19,6 +19,7 @@
 // Aviation & Rocketry (1943) builds the all-metal cabin, cargo, twin-engine
 // and airliner types of the 1920s and 1930s, the jet and the early piston
 // helicopter. Rotorcraft (1969) builds the turboshaft helicopter.
+/// Returns the research node needed to build the named aircraft model.
 /proc/aircraft_model_node(model)
 	switch (model)
 		if ("Cabin plane", "Cargo plane", "Twin-engine plane", "Airliner", "Jet fighter", "Early helicopter", "Glider", "Troop glider")

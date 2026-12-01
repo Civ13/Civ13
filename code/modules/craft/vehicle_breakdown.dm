@@ -34,6 +34,7 @@
 	return T && T.z == z && T.x > x && T.x <= x + side && T.y > y && T.y <= y + side
 
 // The frame tiles of axis A.
+/// Returns the turfs holding the frames of vehicle axis A.
 /proc/vehicle_breakdown_tiles(obj/structure/vehicleparts/axis/A)
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
@@ -78,6 +79,7 @@
 			if (whole)
 				. += W
 
+/// Returns the name to show for V when breaking it down.
 /proc/vehicle_breakdown_name(atom/V)
 	if (istype(V, /obj/structure/airship_helm))
 		var/obj/structure/airship_helm/W = V
@@ -109,6 +111,7 @@
 	qdel(D)
 
 // How sound a vehicle's parts are on average, from 0 to 1.
+/// Returns the average condition, from 0 to 1, of the given parts.
 /proc/vehicle_breakdown_condition(list/parts)
 	var/total = 0
 	var/n = 0
@@ -120,6 +123,7 @@
 	return n ? total / n : 1
 
 // What comes back for a vehicle that cost cost, its parts in condition.
+/// Returns the materials reclaimed from cost, scaled by condition.
 /proc/vehicle_breakdown_reclaim(list/cost, condition = 1)
 	. = list()
 	for (var/key in cost)
@@ -128,6 +132,7 @@
 			.[key] = n
 
 // The tiles V stands on.
+/// Returns the cells that make up vehicle V.
 /proc/vehicle_breakdown_cells(atom/V)
 	if (istype(V, /obj/structure/airship_helm))
 		var/obj/structure/airship_helm/W = V
@@ -135,10 +140,12 @@
 	return vehicle_breakdown_tiles(V)
 
 // TRUE for an airship part (air_draught.dm's tables and their kin).
+/// Returns TRUE when M is a part of an airship.
 /proc/vehicle_breakdown_air_part(atom/movable/M)
 	return istype(M, /obj/covers/airship_deck) || istype(M, /obj/structure/airship_gas_cell) || istype(M, /obj/structure/airship_helm) || istype(M, /obj/structure/engine/internal) || istype(M, /obj/structure/airship_bomb_hatch) || istype(M, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
 
 // TRUE for what a press fits to a land vehicle or plane, anchored on its frames.
+/// Returns TRUE when M is an anchored part that belongs to a vehicle axis.
 /proc/vehicle_breakdown_axis_part(atom/movable/M)
 	if (!isobj(M) || !M:anchored)
 		return FALSE

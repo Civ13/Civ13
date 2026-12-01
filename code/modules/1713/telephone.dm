@@ -365,6 +365,7 @@ var/list/global/phone_numbers = list()
 	var/lastproc = 0
 	anchored = TRUE
 
+/// Rings the target phone from origin, using the originating phone's contacts for the caller's name.
 /proc/ring_phone(var/target, var/origin, var/obj/item/weapon/telephone/originphone, var/mob/living/human/user = null)
 	var/targetc = ""
 	if (originphone.contacts.len)

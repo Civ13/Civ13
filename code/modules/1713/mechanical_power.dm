@@ -70,6 +70,7 @@
 
 // Adds W to the drive search when it is a fastened mover or a transmission
 // part that carries drive right now.
+/// Adds the workshop machine W to the drive network lists of movers and parts, queuing movers for scanning.
 /proc/mechanical_drive_join(obj/structure/workshop_machine/W, list/movers, list/parts, list/queue)
 	if (QDELETED(W) || !W.anchored || !isturf(W.loc))
 		return
@@ -88,6 +89,7 @@
 // movers, their total strength, the total draw on them, TRUE when a joined
 // line shaft is too long to turn). Movers within reach of A count, and so do
 // movers joined to A through transmission parts.
+/// Scans the drive network around A and returns its load figures as a list.
 /proc/mechanical_drive_load(atom/A, update_source_icons = TRUE)
 	. = list(1, 0, 0, FALSE)
 	var/turf/T = get_turf(A)
@@ -147,6 +149,7 @@
 // The share of hand time a step takes on a drive with this load: the best
 // mover's share while strength covers the draw, closing on hand time as the
 // draw outgrows it.
+/// Returns the speed factor from a load list, between the worst case and 1 depending on the share of power available.
 /proc/mechanical_load_factor(list/load)
 	var/best = load[1]
 	if (best >= 1)
@@ -156,6 +159,7 @@
 
 // The best drive reaching A: the share of hand time a step takes, or 1 when
 // nothing drives it.
+/// Returns the speed factor of the drive network that A is connected to.
 /proc/mechanical_drive_factor(atom/A, update_source_icons = TRUE)
 	return mechanical_load_factor(mechanical_drive_load(A, update_source_icons))
 

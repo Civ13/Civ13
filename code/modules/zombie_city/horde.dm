@@ -29,6 +29,7 @@ var/global/list/zombie_horde_density_counts = list(
 	"dense" = 10,
 	"infested" = 18)
 
+/// Adds a zombie block between turfs lo and hi with the given density to the horde. Returns the block or null.
 /proc/zombie_horde_add_block(block_id, turf/lo, turf/hi, density)
 	if (!istype(lo) || !istype(hi) || lo.z != hi.z || isnull(block_id))
 		return null
@@ -38,6 +39,7 @@ var/global/list/zombie_horde_density_counts = list(
 		zombie_horde = new
 	return zombie_horde.add_block("[block_id]", lo, hi, density)
 
+/// Makes noise at turf T that nearby horde zombies within range may hear.
 /proc/zombie_horde_noise(turf/T, range)
 	if (!zombie_horde || !T)
 		return
@@ -57,11 +59,13 @@ var/global/list/zombie_horde_density_counts = list(
 // Within range across the map, on the same level or one floor up or down: a
 // player upstairs keeps the zombies below them, so climbing a floor does not
 // fold the chase away.
+/// Returns TRUE when A and B are on neighbouring levels and within range tiles.
 /proc/zombie_horde_near(atom/A, atom/B, range)
 	if (!A || !B || abs(A.z - B.z) > 1)
 		return FALSE
 	return max(abs(A.x - B.x), abs(A.y - B.y)) <= range
 
+/// Returns the distance in tiles from turf T to this block, or infinity on another level.
 /datum/zombie_horde_block/proc/distance_to(turf/T)
 	if (T.z != z)
 		return INFINITY
@@ -78,6 +82,7 @@ var/global/list/zombie_horde_density_counts = list(
 	var/folded_total = 0
 	var/killed_total = 0
 
+/// Adds or updates the block with id between turfs lo and hi with the given density.
 /datum/zombie_horde/proc/add_block(id, turf/lo, turf/hi, density)
 	var/datum/zombie_horde_block/B = blocks[id]
 	if (!B)
@@ -96,12 +101,14 @@ var/global/list/zombie_horde_density_counts = list(
 		addtimer(CALLBACK(src, PROC_REF(loop_step)), ZOMBIE_HORDE_TICK, TIMER_LOOP)
 	return B
 
+/// Returns the total number of unspawned zombies across all blocks.
 /datum/zombie_horde/proc/total_virtual()
 	. = 0
 	for (var/id in blocks)
 		var/datum/zombie_horde_block/B = blocks[id]
 		. += B.count
 
+/// Runs one horde tick unless a save is in progress, logging any error.
 /datum/zombie_horde/proc/loop_step()
 	if (persistence_active_operation || persistence_save_in_progress)
 		return
@@ -112,6 +119,7 @@ var/global/list/zombie_horde_density_counts = list(
 
 // Living humans that hold zombies in the world: players, and bodies marked
 // as anchors (headless probes).
+/// Returns the living humans the horde reacts to, meaning players and marked humans.
 /datum/zombie_horde/proc/anchors()
 	var/list/out = list()
 	for (var/mob/living/human/H in human_mob_list)
@@ -121,6 +129,7 @@ var/global/list/zombie_horde_density_counts = list(
 			out += H
 	return out
 
+/// Runs one horde step: folds far zombies away and spawns zombies near people.
 /datum/zombie_horde/proc/tick()
 	var/list/people = anchors()
 	src.people = people
@@ -162,6 +171,7 @@ var/global/list/zombie_horde_density_counts = list(
 		if (materialize(B, T))
 			made++
 
+/// Returns a block near center chosen by weight, or null when none is in range.
 /datum/zombie_horde/proc/pick_block_near(turf/center)
 	var/list/weights = list()
 	for (var/id in blocks)
@@ -175,6 +185,7 @@ var/global/list/zombie_horde_density_counts = list(
 		return null
 	return pickweight(weights)
 
+/// Returns a turf in block B at a suitable distance from human H, or null when none was found.
 /datum/zombie_horde/proc/spawn_turf(datum/zombie_horde_block/B, mob/living/human/H, list/people)
 	for (var/i in 1 to 8)
 		var/turf/T = locate(rand(B.x1, B.x2), rand(B.y1, B.y2), B.z)
@@ -199,6 +210,7 @@ var/global/list/zombie_horde_density_counts = list(
 			return T
 	return null
 
+/// Turns one virtual zombie of block B into a real zombie at turf T. Returns it, or null when none are left.
 /datum/zombie_horde/proc/materialize(datum/zombie_horde_block/B, turf/T)
 	if (B.count <= 0)
 		return null
@@ -210,6 +222,7 @@ var/global/list/zombie_horde_density_counts = list(
 	spawned_total++
 	return Z
 
+/// Removes zombie Z from the world and returns it to its block as a virtual zombie.
 /datum/zombie_horde/proc/fold(mob/living/simple_animal/hostile/human/zombie/horde/Z)
 	var/datum/zombie_horde_block/B = Z.horde_block
 	if (B)
@@ -220,6 +233,7 @@ var/global/list/zombie_horde_density_counts = list(
 	Z.horde_block = null
 	qdel(Z)
 
+/// Records the death of zombie Z.
 /datum/zombie_horde/proc/on_death(mob/living/simple_animal/hostile/human/zombie/horde/Z)
 	var/datum/zombie_horde_block/B = Z.horde_block
 	if (B)
@@ -227,11 +241,13 @@ var/global/list/zombie_horde_density_counts = list(
 	live -= Z
 	killed_total++
 
+/// Alerts idle horde zombies within range of turf T to a noise there.
 /datum/zombie_horde/proc/noise(turf/T, range)
 	for (var/mob/living/simple_animal/hostile/human/zombie/horde/Z in live)
 		if (Z.z == T.z && Z.stat == CONSCIOUS && !Z.target_mob && get_dist(Z, T) <= range)
 			Z.hear_noise(T)
 
+/// Returns a list of horde counts: blocks, virtual, live, spawned, folded and killed.
 /datum/zombie_horde/proc/status()
 	return list("blocks" = blocks.len, "virtual" = total_virtual(), "live" = live.len, "spawned" = spawned_total, "folded" = folded_total, "killed" = killed_total)
 
@@ -256,11 +272,13 @@ var/global/list/zombie_horde_density_counts = list(
 /mob/living/simple_animal/hostile/human/zombie/horde/do_human_behaviour()
 	return
 
+/// Makes this zombie remember a noise at turf T for a while.
 /mob/living/simple_animal/hostile/human/zombie/horde/proc/hear_noise(turf/T)
 	horde_noise_turf = T
 	horde_noise_until = world.time + ZOMBIE_HORDE_NOISE_MEMORY
 	horde_next_think = 0
 
+/// Returns the nearest living human this zombie can hear, or null.
 /mob/living/simple_animal/hostile/human/zombie/horde/proc/find_prey()
 	var/mob/living/human/best
 	var/best_d = 8
@@ -310,6 +328,7 @@ var/global/list/zombie_horde_density_counts = list(
 	if (prob(15))
 		step(src, pick(cardinal))
 
+/// Returns the human this zombie can track by scent, or null.
 /mob/living/simple_animal/hostile/human/zombie/horde/proc/find_scent()
 	if (!zombie_horde)
 		return null
@@ -336,6 +355,7 @@ var/global/list/zombie_horde_density_counts = list(
 	// The city is never saved; clear corpses so a long cycle does not pile them up.
 	addtimer(CALLBACK(src, PROC_REF(clear_corpse)), 3000)
 
+/// Deletes this zombie once it is dead.
 /mob/living/simple_animal/hostile/human/zombie/horde/proc/clear_corpse()
 	if (!QDELETED(src) && stat == DEAD)
 		qdel(src)

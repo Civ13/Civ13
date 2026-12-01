@@ -54,6 +54,7 @@
 			loaded.Insert(1, C) //add to the head of the list
 	update_icon()
 
+/// Returns TRUE when item A is still held by user or a handful in their hands, so it can be loaded.
 /proc/bow_load_source_ok(obj/item/A, atom/source, mob/user)
 	if (!A || QDELETED(A) || !user || QDELETED(user) || A.loc != source)
 		return FALSE

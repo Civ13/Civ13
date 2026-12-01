@@ -70,6 +70,7 @@
 // Last wading state pushed onto the floor turfs; null until the first step.
 /obj/structure/habitat_core/var/tmp/wading_applied = null
 
+/// Returns the outside water pressure in kPa for sea depth zone.
 /proc/habitat_sea_pressure_kpa(zone)
 	switch (zone)
 		if (SEA_ZONE_SHELF)
@@ -348,6 +349,7 @@
 		to_chat(user, SPAN_NOTICE("Water in this module: [round(C.water_fraction() * 100)]% of the floor."))
 
 // Under water an electrolyser draws the sea it stands in.
+/// Returns TRUE when atom A stands in a habitat module that is flooded with seawater.
 /proc/habitat_seawater_at(atom/A)
 	var/turf/floor/habitat/T = get_turf(A)
 	if (!istype(T))

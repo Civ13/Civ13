@@ -25,6 +25,7 @@ var/global/list/weighed_metal_worth = list(
 	"gold" = 4)
 
 // list(metal, shekels, silver worth) for something a balance can weigh, or null.
+/// Returns the metal, count and silver worth of the coin or metal stack I, or null if it cannot be weighed.
 /proc/weighed_money_of(obj/item/I)
 	var/obj/item/stack/money/C = I
 	if (istype(C))
@@ -40,10 +41,12 @@ var/global/list/weighed_metal_worth = list(
 		return list(metal, shekels, shekels * weighed_metal_worth[metal])
 	return null
 
+/// Returns worth as text in silver, rounded to a tenth.
 /proc/weighed_silver_text(worth)
 	worth = round(worth, 0.1)
 	return "[worth] silver"
 
+/// Returns a text line describing what weighing the item I shows, or null if it cannot be weighed.
 /proc/weighed_money_line(obj/item/I)
 	var/list/W = weighed_money_of(I)
 	if (!W)
@@ -55,6 +58,7 @@ var/global/list/weighed_metal_worth = list(
 	return "[I.name]: [W[2]] shekel[W[2] == 1 ? "" : "s"] of [metal], worth [weighed_silver_text(W[3])]"
 
 // Totals a list of items: list(silver worth, lines, unweighed count).
+/// Weighs a list of items. Returns the total worth, the description lines and the count that could not be weighed.
 /proc/weighed_money_total(list/items)
 	var/worth = 0
 	var/list/lines = list()

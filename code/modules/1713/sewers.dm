@@ -47,6 +47,7 @@ var/global/sewer_last_backflow = FALSE
 // Every pumping station, ticked once a minute with the hollows.
 var/global/list/sewer_pumps = list()
 
+/// Returns TRUE when sewers apply on the current map.
 /proc/sewers_apply()
 	return map && map.persistence
 
@@ -87,6 +88,7 @@ var/global/list/sewer_pumps = list()
 /obj/structure/sewer_piece/proc/foul_range()
 	return 0
 
+/// Returns a sewer piece on T other than except, or null.
 /proc/sewer_piece_at(turf/T, obj/structure/sewer_piece/except)
 	if (!T)
 		return null
@@ -95,6 +97,7 @@ var/global/list/sewer_pumps = list()
 			return P
 	return null
 
+/// Refreshes the icons of the sewer pieces on and around T.
 /proc/sewer_update_around(turf/T, obj/structure/sewer_piece/except)
 	if (!T)
 		return
@@ -169,6 +172,7 @@ var/global/list/sewer_pumps = list()
 /obj/structure/sewer_piece/drain/proc/outfall_dir()
 	return sewer_bank_outfall_dir(get_turf(src))
 
+/// Returns the direction of open water next to T, or 0 if there is none.
 /proc/sewer_bank_outfall_dir(turf/T)
 	if (!T)
 		return 0
@@ -333,6 +337,7 @@ var/global/list/sewer_pumps = list()
 // ---- network -----------------------------------------------------------
 
 // The pieces on T and next to it, where waste or water put in at T enters.
+/// Returns the sewer pieces on T and on the tiles beside it.
 /proc/sewer_entry_pieces(turf/T)
 	. = list()
 	if (!T)
@@ -348,6 +353,7 @@ var/global/list/sewer_pumps = list()
 // Walks the network from the pieces in queue: through drains that are not
 // clogged, never on through a cesspit. Calls visit(P) on each piece in order;
 // visit returns TRUE to stop. Returns the walked list.
+/// Walks the connected sewer pieces from queue, calling visit on each until it returns TRUE or a limit is reached.
 /proc/sewer_walk(list/queue, datum/callback/visit)
 	var/list/seen = list()
 	for (var/P in queue)
@@ -385,6 +391,7 @@ var/global/list/sewer_pumps = list()
 	var/obj/structure/sewer_piece/drain/outfall = null
 	var/backflow = FALSE
 
+/// Callback that looks at one sewer piece for a free cesspit or an outfall while carrying waste.
 /datum/sewer_carry/proc/visit(obj/structure/sewer_piece/P)
 	if (istype(P, /obj/structure/sewer_piece/cesspit))
 		var/obj/structure/sewer_piece/cesspit/C = P
@@ -407,6 +414,7 @@ var/global/list/sewer_pumps = list()
 // or null. Every open ditch the waste passes, and the outfall, are marked as
 // carrying it, and now and then a drain silts up. sewer_last_backflow tells
 // whether a river pushing back up an outfall stopped it.
+/// Carries waste from T through the sewer. Returns the piece that receives it, or null.
 /proc/sewer_carry_waste(turf/T)
 	sewer_last_backflow = FALSE
 	var/datum/sewer_carry/C = new
@@ -438,6 +446,7 @@ var/global/list/sewer_pumps = list()
 /datum/sewer_find_outfall
 	var/obj/structure/sewer_piece/drain/outfall = null
 
+/// Callback that stops at the first unclogged drain with an outfall.
 /datum/sewer_find_outfall/proc/visit(obj/structure/sewer_piece/P)
 	var/obj/structure/sewer_piece/drain/D = P
 	if (istype(D) && !D.clogged && D.outfall_dir())
@@ -461,6 +470,7 @@ var/global/list/sewer_pumps = list()
 // Once a minute, after the hollows fill: drains standing in hollow water take
 // it to their outfall, or a river in flood pushes up an ungated outfall into
 // the hollow. Only drains on hollow tiles do anything.
+/// Drains flood hollows each minute through sewers, culverts, ponds and pumps.
 /datum/river_flood/proc/drain_hollows()
 	drain_hollow_water()
 	// Culverts carry hollow water away under the ground (flood_works.dm).
@@ -480,6 +490,7 @@ var/global/list/sewer_pumps = list()
 		if (W.z == z_level)
 			W.windmill_minute()
 
+/// Lets sewer drains take flood water from the hollows they stand in.
 /datum/river_flood/proc/drain_hollow_water()
 	if (!sewer_drains.len || !hollow_count)
 		return
@@ -818,6 +829,7 @@ var/global/list/sewer_pump_fuel_rates = list(
 		return "It has no power. Lay a powered cable under it or run it from an outlet, with [powerneeded] power to spare."
 
 // TRUE when sewage close to A fouls its water.
+/// Returns TRUE when a recently fouling sewer piece is close enough to foul A.
 /proc/sewer_fouls_near(atom/A)
 	for (var/obj/structure/sewer_piece/P in range(max(SEWER_OUTFALL_FOUL_RANGE, SEWER_DITCH_FOUL_RANGE, CESSPIT_FOUL_RANGE), A))
 		var/r = P.foul_range()

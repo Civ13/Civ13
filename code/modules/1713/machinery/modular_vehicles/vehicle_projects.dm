@@ -99,6 +99,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 // The material a project's frame and body are paid in: "wood" or
 // "aluminium" when the cost names one (a quarter each for the four pieces,
 // so those costs are multiples of 4), else "steel".
+/// Returns the hull material used in a cost list: aluminium, wood or steel.
 /proc/vehicle_project_hull(list/cost)
 	for (var/hull in list("aluminium", "wood"))
 		if (cost[hull])
@@ -452,6 +453,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 // The look of a frame part: list(icon, state), as the chassis (bare) or the
 // finished body seen from outside.
+/// Returns the icon and state used to draw a frame project of this path.
 /proc/vehicle_project_frame_look(path, finished)
 	if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft))
 		var/obj/structure/vehicleparts/frame/car/aircraft/A = path
@@ -464,6 +466,7 @@ var/global/list/vehicle_project_body_cache = list()
 
 // The bodywork a finished frame draws over itself facing south (its walls,
 // doors, windows and trim, tinted like the car), as frame update_icon() does.
+/// Returns the cached list of body images for a vehicle project of path in the given tint.
 /proc/vehicle_project_body(path, tint)
 	var/key = "[path]|[tint]"
 	if (vehicle_project_body_cache[key])
@@ -495,6 +498,7 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 
 // A part fitted in a cell, as the finished vehicle shows it. side is -1 on
 // the right-hand (west) column, 1 on the left and 0 in the middle.
+/// Returns the image of a vehicle project part for the given side.
 /proc/vehicle_project_image(path, part, side)
 	if (part == "wheels")
 		var/key = "[path]"
@@ -638,6 +642,7 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 		F.overlays += fitted
 
 // Which stage shows a part that is not a frame, or null for none.
+/// Returns the part group, such as wheels or engine, that a vehicle project path belongs to.
 /proc/vehicle_project_part_of(path)
 	if (ispath(path, /obj/structure/vehicleparts/movement))
 		return "wheels"

@@ -10,16 +10,19 @@
 #define JEWELLERY_ENGRAVING_MAX 60
 
 // The metals jewellery is made from: material name -> shown name.
+/// Returns the list of metals jewellery can be made from.
 /proc/jewellery_metals()
 	var/static/list/metals
 	if (!metals)
 		metals = list("copper" = "copper", "bronze" = "bronze", "brass" = "brass", "silver" = "silver", "gold" = "gold")
 	return metals
 
+/// Returns the colour of the named metal, or null if unknown.
 /proc/jewellery_metal_colour(metal)
 	var/material/M = get_material_by_name(metal)
 	return M ? M.icon_colour : null
 
+/// Cleans engraving text, returning null if it is empty or not text.
 /proc/jewellery_clean_engraving(text)
 	if (!istext(text))
 		return null
@@ -29,6 +32,7 @@
 	return sanitize(copytext(text, 1, JEWELLERY_ENGRAVING_MAX + 1), JEWELLERY_ENGRAVING_MAX)
 
 // The gem setting over a piece: the stone's colour, not the metal's.
+/// Returns a tinted gem overlay image for the given icon state, or null without a colour.
 /proc/jewellery_gem_image(icon_file, state, gem_colour)
 	if (!gem_colour)
 		return null
@@ -38,6 +42,7 @@
 	return G
 
 // Asks for and keeps an engraving. Returns the engraving or null.
+/// Asks user for engraving text and applies it to the jewellery piece.
 /proc/jewellery_engrave(obj/item/clothing/piece, mob/user)
 	var/text = jewellery_clean_engraving(player_input(user, "What should be engraved on \the [piece]? Leave it blank to smooth it off (at most [JEWELLERY_ENGRAVING_MAX] letters).", "Engraving", piece:engraving, "text", null, TRUE))
 	if (QDELETED(piece) || !piece.Adjacent(user))

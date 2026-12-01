@@ -73,12 +73,15 @@
 		to_chat(user, SPAN_NOTICE("On it: [english_list(names)]."))
 
 // What counts as what.
+/// Returns TRUE when item I is clothing or worn gear.
 /proc/rack_is_clothing(obj/item/I)
 	return istype(I, /obj/item/clothing) || (I.slot_flags & (SLOT_OCLOTHING | SLOT_ICLOTHING | SLOT_HEAD | SLOT_BACK | SLOT_BELT | SLOT_SHOULDER))
 
+/// Returns TRUE when item I is a tool.
 /proc/rack_is_tool(obj/item/I)
 	return I.tool_flags || istype(I, /obj/item/weapon/plough) // tool_flags covers axes, picks, shovels and hammers
 
+/// Returns TRUE when item I is a weapon.
 /proc/rack_is_weapon(obj/item/I)
 	return istype(I, /obj/item/weapon/gun) || istype(I, /obj/item/weapon/material/sword) || istype(I, /obj/item/weapon/material/spear) || istype(I, /obj/item/weapon/shield) || istype(I, /obj/item/weapon/melee) || (istype(I, /obj/item/weapon/material) && I.force >= 10 && !rack_is_tool(I))
 

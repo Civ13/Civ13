@@ -433,5 +433,52 @@ var/justice_p_runtime_error = FALSE
 	map.justice_pardon("Eagles", "diwolfe", "Ada Reeve")
 	justice_p_check(!R["ward_sentences"]["diwolfe"], "a pardon lifts it")
 
+	// Court offices (faction_court_offices.dm).
+	var/mob/living/human/justice_probe/K = justice_p_member("Kit Clerk", "kitclerk", 14)
+	var/mob/living/human/justice_probe/B = justice_p_member("Ben Bailiff", "benbailiff", 15)
+	O["offices"]["Clerk"] = list("records")
+	O["offices"]["Bailiff"] = list("warrants")
+	map.office_appoint("Eagles", "Clerk", "kitclerk", "Kit Clerk", 0)
+	map.office_appoint("Eagles", "Bailiff", "benbailiff", "Ben Bailiff", 0)
+	map.office_normalize()
+	justice_p_check(("records" in O["offices"]["Clerk"]) && ("warrants" in faction_power_label_list()), "court office powers are kept as office powers")
+	justice_p_check(justice_can_record("Eagles", K) && !justice_can_judge("Eagles", K, "criminal") && justice_office_allows("Eagles", K, "Enter on a case") && !justice_office_allows("Eagles", K, "Sign a warrant"), "a clerk enters evidence but does not judge")
+	justice_p_check(justice_can_serve("Eagles", B) && justice_can_serve("Eagles", J) && !justice_can_serve("Eagles", K), "judges and bailiffs serve death warrants")
+	justice_p_check(justice_holds_office(K) && justice_holds_office(B), "court officers share judicial immunity")
+	var/list/brawl = justice_law_make("No brawling in court", "criminal", "violence", "Fine", "Ada Reeve", 0)
+	var/jury_case = map.justice_case_open("Eagles", "criminal", "evaloft", "Eva Loft", brawl, list("Bo Tanner", "botanner"))
+	var/list/JC = map.justice_case("Eagles", jury_case)
+	JC["master"] = list("kitclerk", "Kit Clerk", "Bo Tanner")
+	justice_p_check(justice_office_recusal(JC, "kitclerk") == "you are its special master" && justice_recusal(JC, "kitclerk") == "you are its special master", "a special master cannot hear the case")
+	JC["advocate_account"] = "benbailiff"
+	justice_p_check(justice_recusal(JC, "benbailiff") == "you speak for the accused", "nor can its public advocate")
+	JC["advocate_account"] = null
+	R["jury_trials"] = TRUE
+	justice_p_check(justice_jury_required("Eagles"), "a Town court may require juries")
+	justice_p_check(isnull(J.justice_office_verdicts("Eagles", jury_case, JC, "Guilty", "Not guilty")), "no verdict before a jury is called")
+	justice_p_check(map.justice_jury_call("Eagles", jury_case, "botanner") && !map.justice_jury_call("Eagles", jury_case, "botanner"), "one jury per case")
+	justice_p_check(!map.justice_jury_vote("Eagles", jury_case, "evaloft", "Not guilty") && !map.justice_jury_vote("Eagles", jury_case, "botanner", "Guilty") && !map.justice_jury_vote("Eagles", jury_case, "kitclerk", "Guilty"), "the accused, the judge who called it and the master do not sit")
+	justice_p_check(map.justice_jury_vote("Eagles", jury_case, "adareeve", "Guilty") && !map.justice_jury_vote("Eagles", jury_case, "adareeve", "Not guilty"), "one vote per house")
+	map.justice_jury_vote("Eagles", jury_case, "benbailiff", "Guilty")
+	justice_p_check(justice_jury_verdict(JC) == "open" && isnull(J.justice_office_verdicts("Eagles", jury_case, JC, "Guilty", "Not guilty")), "the hearing waits while the jury sits")
+	JC["jury"]["closes"] = recruitment_now() - 1
+	justice_p_check(justice_jury_verdict(JC) == "few", "too few jurors leave it to the judge")
+	var/list/judge_alone = J.justice_office_verdicts("Eagles", jury_case, JC, "Guilty", "Not guilty")
+	justice_p_check(judge_alone && judge_alone.len == 2 && findtext(JC["jury_result"], "too few"), "and the record says so")
+	JC["jury"]["votes"]["diwolfe"] = "Not guilty"
+	justice_p_check(justice_jury_verdict(JC) == "Guilty", "the majority decides")
+	JC["jury"]["votes"]["zedquill"] = "Not guilty"
+	justice_p_check(justice_jury_verdict(JC) == "Not guilty", "a tie acquits")
+	JC["master_finding"] = list("by" = "Kit Clerk", "verdict" = "Guilty", "text" = "Seen.", "evidence" = list(), "at" = recruitment_now(), "decision" = "accepted by Bo Tanner")
+	var/list/bound = J.justice_office_verdicts("Eagles", jury_case, JC, "Guilty", "Not guilty")
+	justice_p_check(bound && bound.len == 1 && bound[1] == "Not guilty", "the jury stands over a master's finding")
+	R["jury_trials"] = null
+	bound = J.justice_office_verdicts("Eagles", jury_case, JC, "Guilty", "Not guilty")
+	justice_p_check(bound && bound.len == 1 && bound[1] == "Guilty", "an accepted finding decides the verdict")
+	JC["master"] = list(1, 2, 3)
+	map.justice_normalize()
+	justice_p_check(isnull(JC["master"]), "a broken master row is dropped")
+	justice_p_check(findtext(jointext(justice_case_text("Eagles", jury_case, JC), " "), "Master's finding"), "the case shows the master's finding")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

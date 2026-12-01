@@ -47,9 +47,11 @@ var/global/pollution_cleaned_total = 0
 		pollution_set(pollution)
 
 // Ground that can hold pollution: floors, not open water.
+/// Returns TRUE when this turf can hold pollution.
 /turf/proc/pollution_can_hold()
 	return istype(src, /turf/floor) && !istype(src, /turf/floor/beach/water)
 
+/// Sets this turf's pollution to amount, within limits, and updates the registry and stain.
 /turf/proc/pollution_set(amount)
 	if (!isnum(amount) || !pollution_can_hold())
 		amount = 0
@@ -64,6 +66,7 @@ var/global/pollution_cleaned_total = 0
 	pollution_update_stain()
 
 // Swap-remove, as the soil recovery registry does.
+/// Removes this turf from the polluted turf registry.
 /turf/proc/pollution_unregister()
 	if (!pollution_index)
 		return
@@ -74,6 +77,7 @@ var/global/pollution_cleaned_total = 0
 	else
 		polluted_turfs -= src
 
+/// Removes the polluted turf at index from the registry.
 /proc/pollution_registry_remove_at(index)
 	var/last = polluted_turfs.len
 	if (index < 1 || index > last)
@@ -87,6 +91,7 @@ var/global/pollution_cleaned_total = 0
 
 // ChangeTurf builds a new turf in the same place; it keeps the pollution and
 // the registry slot of the turf it replaced (turf references are positional).
+/// Takes over a registry slot at index and sets this turf's pollution to amount.
 /turf/proc/pollution_take_over(amount, index)
 	pollution_index = index
 	pollution_decay_tick = world.time
@@ -95,6 +100,7 @@ var/global/pollution_cleaned_total = 0
 	pollution_stain = 0
 	pollution_set(amount)
 
+/// Returns the stain level, from 0 to 3, for a pollution amount.
 /proc/pollution_stain_level(amount)
 	if (amount >= POLLUTION_BLOCK)
 		return 3
@@ -114,6 +120,7 @@ var/global/pollution_cleaned_total = 0
 	vis_flags = VIS_INHERIT_PLANE
 	should_save = FALSE
 
+/// Returns the shared stain overlay object for the given level and variant.
 /proc/pollution_stain_object(level, variant)
 	var/key = "pollution[level]_[variant]"
 	var/obj/effect/pollution_stain/S = pollution_stain_objects[key]
@@ -123,6 +130,7 @@ var/global/pollution_cleaned_total = 0
 		pollution_stain_objects[key] = S
 	return S
 
+/// Updates the stain overlay of this turf to match its pollution.
 /turf/proc/pollution_update_stain()
 	var/level = pollution_stain_level(pollution)
 	if (level == pollution_stain)
@@ -136,6 +144,7 @@ var/global/pollution_cleaned_total = 0
 
 // Adds (or with a negative amount removes) pollution on one turf and
 // returns the change.
+/// Adds amount of pollution to T. Returns how much was actually added.
 /proc/pollution_add(turf/T, amount)
 	if (!istype(T) || !amount || !T.pollution_can_hold())
 		return 0
@@ -145,6 +154,7 @@ var/global/pollution_cleaned_total = 0
 
 // Spreads an amount around a turf: full at the centre, fading to nothing
 // just past the radius. Returns the total change.
+/// Spreads amount of pollution over the turfs within radius of center. Returns the total added.
 /proc/pollution_spread(turf/center, amount, radius)
 	if (!istype(center) || !amount)
 		return 0
@@ -163,6 +173,7 @@ var/global/pollution_cleaned_total = 0
 		. += pollution_add(T, amount * (1 - distance / radius_divisor))
 
 // Sources call this: cheap, it only queues the amount on the source's turf.
+/// Queues amount of pollution to be emitted by source over the given radius.
 /proc/pollution_emit(atom/source, amount, radius = 2)
 	if (!source || !isnum(amount) || amount <= 0)
 		return
@@ -173,6 +184,7 @@ var/global/pollution_cleaned_total = 0
 	if (radius > pollution_pending_radius[T])
 		pollution_pending_radius[T] = radius
 
+/// Applies queued pollution emissions, up to budget turfs at a time.
 /proc/pollution_flush_pending(budget = POLLUTION_EMIT_BATCH)
 	var/done = 0
 	while (pollution_pending.len && done < budget)
@@ -186,6 +198,7 @@ var/global/pollution_cleaned_total = 0
 	return done
 
 // Rain washes the ground and trees take pollution up, so both speed recovery.
+/// Returns how fast this turf cleans itself, raised by rain and plants.
 /turf/proc/pollution_cleanup_factor()
 	. = 1
 	var/area/A = loc
@@ -196,6 +209,7 @@ var/global/pollution_cleaned_total = 0
 	else if (istype(src, /turf/floor/grass))
 		. += 0.5
 
+/// Lets this turf's pollution decay for the time elapsed since the last decay.
 /turf/proc/pollution_decay()
 	var/elapsed = clamp(world.time - pollution_decay_tick, 0, 10 MINUTES)
 	pollution_decay_tick = world.time
@@ -203,6 +217,7 @@ var/global/pollution_cleaned_total = 0
 		return
 	pollution_set(pollution - POLLUTION_DECAY_PER_MINUTE * pollution_cleanup_factor() * elapsed / (1 MINUTE))
 
+/// Lets a batch of polluted turfs decay, up to budget turfs per call.
 /proc/pollution_decay_batch(budget = POLLUTION_DECAY_BATCH)
 	var/checks = min(budget, polluted_turfs.len)
 	while (checks-- > 0 && polluted_turfs.len)
@@ -219,6 +234,7 @@ var/global/pollution_cleaned_total = 0
 
 // Growth: soiled ground halves the chance of a growth step, heavily soiled
 // ground stops it.
+/// Returns TRUE when plants may grow on T, which is random when pollution slows growth and FALSE when it blocks it.
 /proc/pollution_allows_growth(turf/T)
 	if (!istype(T))
 		return TRUE
@@ -289,6 +305,7 @@ var/global/pollution_cleaned_total = 0
 		return TRUE
 	return ..()
 
+/// Scatters crushed charcoal from C over polluted ground to clean it, taking a short time. Returns TRUE when it was used.
 /turf/floor/proc/pollution_scatter_charcoal(obj/item/stack/ore/charcoal/C, mob/living/human/user)
 	if (get_dist(src, user) > 1)
 		return FALSE
@@ -303,6 +320,7 @@ var/global/pollution_cleaned_total = 0
 	to_chat(user, SPAN_NOTICE("The charcoal soaks up the soot and oil. [pollution_ground_description()]"))
 	return TRUE
 
+/// Returns a sentence describing how polluted the ground here is for plants.
 /turf/proc/pollution_ground_description()
 	if (pollution >= POLLUTION_BLOCK)
 		return "The ground is fouled with soot and oil; nothing will grow here until it is cleaned."
@@ -324,6 +342,7 @@ var/global/pollution_cleaned_total = 0
 				to_chat(user, "The ground's pollution is at <b>[round(pollution)]/[POLLUTION_MAX]</b>.")
 	flood_mark_examine(src, user)
 
+/// Admin verb that reports how many tiles are polluted and the worst level.
 /client/proc/pollution_status()
 	set category = "Debug"
 	set name = "Pollution Status"
@@ -338,6 +357,7 @@ var/global/pollution_cleaned_total = 0
 		peak = max(peak, T.pollution)
 	to_chat(src, SPAN_NOTICE("Ground pollution: [polluted_turfs.len] polluted tiles, [heavy] too polluted to grow, peak [round(peak)]. Queued sources: [pollution_pending.len]. Emitted [round(pollution_emitted_total)], cleaned with charcoal [round(pollution_cleaned_total)]."))
 
+/// Admin verb that sets the pollution around your tile. Zero clears it.
 /client/proc/set_local_pollution()
 	set category = "Debug"
 	set name = "Set Pollution Here"

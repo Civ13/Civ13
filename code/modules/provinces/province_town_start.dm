@@ -19,6 +19,7 @@
 /mob/new_player/var/town_start_choice = null
 
 // The seat of a town that takes starts now, or null.
+/// Returns the faction hall that lets players start in town c, or null if the town does not qualify.
 /proc/town_start_seat(c)
 	var/obj/map_metadata/nomads/N = map
 	if (!c || !istype(N) || !N.province_map())
@@ -32,18 +33,21 @@
 	return seat
 
 // One town's name, e.g. "Town of Rome in the Lowlands".
+/// Returns the display title of the town in province c, with its rank and holder.
 /proc/town_title(c)
 	var/datum/province_map/P = map.province_map()
 	var/where = P && P.names[c] ? " in the [P.names[c]]" : ""
 	return "[province_rank_name(province_rank_effective(c))] of [province_group_name(province_holder_of(c))][where]"
 
 // The lobby label for one town, e.g. "Near the Town of Rome in the Lowlands".
+/// Returns the lobby label for starting near the town in province c.
 /proc/town_start_label(c)
 	return "Near the [town_title(c)]"
 
 // Every settlement of Village rank or higher on this land, best rank first,
 // for the world heartbeat the Discord bot lists (world.dm). Public facts only:
 // the rank, the holder and the province, all shown in the lobby too.
+/// Returns up to limit town titles for the lobby, highest rank first.
 /proc/town_listing(limit = 8)
 	var/list/out = list()
 	var/datum/province_map/P = map ? map.province_map() : null
@@ -60,6 +64,7 @@
 	return out
 
 // The heartbeat field: url-encoded titles joined by "&" (no ";" can leak in).
+/// Returns the encoded town list as a query string field.
 /proc/town_listing_field()
 	var/list/encoded = list()
 	for (var/title in town_listing())
@@ -67,6 +72,7 @@
 	return "towns=[jointext(encoded, "&")]"
 
 // label -> province char, best rank first.
+/// Returns the list of towns a new player can choose to start near.
 /proc/town_start_choices()
 	var/list/choices = list()
 	if (!map || !istype(map, /obj/map_metadata/nomads) || !map.province_map())
@@ -81,6 +87,7 @@
 	return choices
 
 // A safe start a short walk outside the settlement around seat.
+/// Returns a random open turf near the faction hall seat to start on, or null.
 /proc/town_start_ground(obj/structure/faction_hall/seat)
 	var/obj/map_metadata/nomads/N = map
 	if (!istype(N) || !seat)
@@ -99,6 +106,7 @@
 
 // Where this lobby's new character starts if it chose a town. The town is
 // checked again here: if it lost its rank or hall the player starts as usual.
+/// Returns the starting turf for the town chosen by a lobby player, or null.
 /proc/town_start_turf(mob/new_player/lobby)
 	if (!istype(lobby))
 		return null

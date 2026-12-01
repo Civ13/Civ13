@@ -62,6 +62,7 @@
 // ---- Which sides are open ----
 
 // TRUE when T is filled whole by a wall, window or door, closing every side.
+/// Returns TRUE when turf T has a wall, window frame or door.
 /proc/hull_tile_walled(turf/T)
 	for (var/obj/covers/C in T)
 		if (C.wall && C.loc == T)
@@ -74,6 +75,7 @@
 
 // TRUE when a railing (a gunwale, a bulwark or any built railing) runs
 // along side direction of T.
+/// Returns TRUE when turf T has a railing facing the given direction.
 /proc/hull_side_railed(turf/T, direction)
 	for (var/obj/structure/railing/R in T)
 		if (!QDELETED(R) && R.loc == T && R.dir == direction)
@@ -81,6 +83,7 @@
 	return FALSE
 
 // The open sides of a hull of these deck tiles: list(list(turf, direction)).
+/// Returns the list of open sides (turf and direction) around the deck that lack a wall or railing.
 /proc/hull_open_sides(list/deck)
 	. = list()
 	var/list/on_deck = list()
@@ -99,6 +102,7 @@
 
 // Why a hull of these tiles needs her sides closed first, or null. Small
 // craft need none.
+/// Returns a refusal message when a large deck has open sides, marking them, or null when it is closed.
 /proc/hull_sides_refusal(list/deck)
 	if (!deck || deck.len <= HULL_SMALL_MAX_TILES)
 		return null
@@ -109,6 +113,7 @@
 	return "Her sides are open in [open.len] place\s, marked on her deck: a boat or ship needs a gunwale (or a wall, window, door or railing) along every side of her deck. Hold planks or steel and choose \"Rail her sides\" at the tiller, or build gunwales along her edges yourself."
 
 // Marks the open sides for a few seconds, like the course markers.
+/// Briefly marks each open side in open with a path effect.
 /proc/hull_mark_open_sides(list/open)
 	for (var/list/side in open)
 		var/turf/T = side[1]
@@ -123,14 +128,17 @@
 
 // What closes a side of a tile with this floor: a bulwark on steel, a gunwale
 // on anything else.
+/// Returns the gunwale type to build at turf T, bulwark on steel plating and plain otherwise.
 /proc/hull_gunwale_for(turf/T)
 	return (locate(/obj/covers/steelplating) in T) ? /obj/structure/railing/built/gunwale/bulwark : /obj/structure/railing/built/gunwale
 
+/// Returns the material name for a gunwale type, steel for bulwarks and wood otherwise.
 /proc/hull_gunwale_material(path)
 	return ispath(path, /obj/structure/railing/built/gunwale/bulwark) ? "steel" : "wood"
 
 // Closes every open side for nothing (slipway ships coming off the ways).
 // Returns how many were fitted.
+/// Builds a free gunwale on every open side of the deck. Returns how many were placed.
 /proc/hull_rail_sides_free(list/deck)
 	. = 0
 	for (var/list/side in hull_open_sides(deck))

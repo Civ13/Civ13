@@ -372,6 +372,7 @@
 #undef FUEL_CONSUMPTION_MODIFIER
 
 // TRUE when engine type path may be built on this map's era.
+/// Returns TRUE when the current map age allows building the engine type path.
 /proc/engine_age_allowed(path)
 	if (!ispath(path, /obj/structure/engine/internal))
 		return TRUE
@@ -379,6 +380,7 @@
 	return !map || map.ordinal_age >= initial(E.min_age)
 
 // "the 1943 era" for an engine type's earliest era.
+/// Returns text naming the era in which the engine type path becomes available.
 /proc/engine_age_text(path)
 	if (!ispath(path, /obj/structure/engine/internal))
 		return "a later era"

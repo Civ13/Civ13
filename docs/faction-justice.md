@@ -234,12 +234,38 @@ someone else.
 
 The gavel block and gavel hammer are now craftable (1 wood each, paper & printing, Papermaking).
 
+## Court offices (`code/game/mob/groups/faction_court_offices.dm`)
+
+Optional offices beside the judges; a court with none keeps working through its judges.
+
+- **Office powers** (Faction Offices > Change an office's powers): "serve the court's warrants and
+  take people into custody" (a bailiff or marshal), "keep the court's records and enter evidence on
+  cases" (a clerk) and "speak for the accused as public advocate".
+- **Bailiffs:** only a court's judges and bailiffs may serve its death warrant.
+- **Clerks** enter evidence in their hands and the court's witness records on cases, and read
+  cases. They file no plain notes, sign no warrants and hear nothing.
+- **Public advocates** speak for an accused with no advocate (Faction Justice > Speak for an
+  accused) and may send their written defence if they have sent none.
+- **Special master:** a judge appoints a member of the faction they can see to one open case
+  (complex or technical matters). The master files one finding: a recommended verdict, reasons
+  and any evidence in hand. The hearing judge accepts or rejects it on the record; accepted, the
+  verdict follows it.
+- **Jury:** the lawmaker of a Town or City court may require juries in criminal cases ("Jury
+  trials"). A judge calls the jury; for 10 real minutes members who are playing sit and vote
+  (Faction Justice > Sit on a jury), one vote per house, never a party, the master or the judge
+  who called it. With at least 3 votes the majority decides and a tie acquits; with fewer the
+  judge decides alone and the record says so. The jury's verdict stands over a master's finding.
+- A master or public advocate cannot hear the case. Court officers and masters share judicial
+  immunity for acts in office.
+
 ## Saved state
 
 `map.faction_recruitment["justice"]`: court (faction, or `nation:<id>`) -> laws (rows), allowance,
 proposals, allowance_request, warrants, outlaws, fines, record, exiles, marks (account -> name,
 charge, until), bounties (account -> name, silver, posted by), fine_due (account -> realtime), incidents (id -> account, name,
 law, place, at, witnesses, testimony), perjury (account -> times), signals (minute, count), death (account -> name,
-charge, state, until, judge), death_day (day, count), death_allowed. `recruitment_state()`:
+charge, state, until, judge), death_day (day, count), death_allowed, jury_trials; cases also carry
+master, master_finding, advocate_account, jury (closes, called_by, votes) and jury_result.
+`recruitment_state()`:
 `justice_death_days`, `justice_ledger_accounts`.
 Renamed through `faction_roster_rename()` and cleaned by `faction_roster_normalize()`.

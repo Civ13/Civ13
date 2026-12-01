@@ -53,6 +53,7 @@
 
 // Called by the projectile code for every ground turf a projectile crosses
 // while something is airborne. TRUE when the projectile hit an aircraft.
+/// Lets projectile P hit airborne aircraft passing over turf T. Returns TRUE if it hit one.
 /proc/aircraft_overhead_fire(obj/item/projectile/P, turf/T)
 	if (!airborne_aircraft.len || !P || !T)
 		return FALSE

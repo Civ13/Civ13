@@ -29,6 +29,7 @@
 
 // A dug opening is an object over an otherwise solid-looking upper turf.
 // Resolve the reciprocal column, not a client-selected upper atom.
+/// Returns the pit site above lower where a ladder could connect, or null.
 /proc/dug_pit_above_ladder_site(turf/lower)
 	if (!lower)
 		return null
@@ -61,6 +62,7 @@
 	var/obj/structure/multiz/ladder/ww2/tunneltop/pit/P = dug_pit_above_ladder_site(get_turf(src))
 	return P && P.has_ladder ? P : null
 
+/// Finishes a climb of user to destination, dropping any grabs first.
 /proc/finish_pit_ladder_climb(mob/living/user, turf/destination)
 	if (user.pulling)
 		user.stop_pulling()

@@ -1,9 +1,11 @@
 // Admin verbs (Fun). Added to the fun verb list at startup.
 
+/// Startup hook that adds the nomad visit admin verbs to the fun verb list.
 /hook/startup/proc/nomad_raid_admin_verbs()
 	admin_verbs_fun |= list(/client/proc/start_nomad_raid_verb, /client/proc/end_nomad_raid_verb, /client/proc/nomad_raid_status_verb, /client/proc/nomad_reputation_verb)
 	return TRUE
 
+/// Admin verb that starts a nomad visit, unless one is already running.
 /client/proc/start_nomad_raid_verb()
 	set category = "Fun"
 	set name = "Start Nomad Visit"
@@ -54,6 +56,7 @@
 	else
 		to_chat(src, SPAN_NOTICE("Nomad visit started. [nomad_raid.status_text()]"))
 
+/// Admin verb that ends the running nomad visit.
 /client/proc/end_nomad_raid_verb()
 	set category = "Fun"
 	set name = "End Nomad Visit"
@@ -70,6 +73,7 @@
 	else
 		nomad_raid.remove_all("removed by [key_name(src)]")
 
+/// Admin verb that shows the status of the running nomad visit.
 /client/proc/nomad_raid_status_verb()
 	set category = "Fun"
 	set name = "Nomad Visit Status"

@@ -23,14 +23,17 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 	s = (round(abs(seed)) % 65536) + 1
 
 // A whole number from 1 to n.
+/// Returns a pseudorandom number from 1 to n, advancing the dice state.
 /datum/sea_dice/proc/cast(n)
 	s = (s * 75 + 74) % 65537
 	return (s % max(1, n)) + 1
 
 // TRUE that many times in a hundred.
+/// Returns TRUE with the given percent chance.
 /datum/sea_dice/proc/chance(percent)
 	return cast(1000) <= percent * 10
 
+/// Returns the open sea site with the given id, or null.
 /proc/open_sea_site(id)
 	for (var/datum/chart_site/sea/S in open_sea_sites)
 		if (S.id == id)
@@ -38,6 +41,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 	return null
 
 // The loaded site lying in cell n, or null.
+/// Returns the loaded site in cell n, or null.
 /proc/open_sea_site_in(n)
 	for (var/datum/chart_site/sea/S in open_sea_sites)
 		if (S.loaded && S.cell == n)
@@ -64,15 +68,18 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 		linger_timer = 0
 	return ..()
 
+/// Returns the z level the site is built on.
 /datum/chart_site/sea/proc/site_level()
 	return level || open_sea_level()
 
 // Builds the site in the water of a cell: list(x1, y1, x2, y2).
+/// Builds the site's terrain within box. Overridden by subtypes.
 /datum/chart_site/sea/proc/build(list/box)
 	return
 
 // Loads the site into a free cell. Returns null when it is there, else why
 // it is not.
+/// Loads the site into a free sea cell. Returns null on success or a refusal text.
 /datum/chart_site/sea/proc/load()
 	if (loaded)
 		return null
@@ -92,6 +99,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 	return null
 
 // A mooring post in her waters makes a harbour of a site.
+/// Returns TRUE when a ship-accepting quay stands in the site's cell.
 /datum/chart_site/sea/proc/has_harbour()
 	if (!loaded)
 		return FALSE
@@ -102,6 +110,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 
 // TRUE while a harbour holds the site loaded. Only the first SEA_KEPT_CAP
 // harbour sites are held, in the order of open_sea_sites.
+/// Returns TRUE when the site is kept by its harbour, within the allowed number of held sites.
 /datum/chart_site/sea/proc/held()
 	if (!has_harbour())
 		return FALSE
@@ -120,6 +129,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 	return pool && !pool.clear_refusal(cell)
 
 // Takes the site away: the sea closes over its cell. FALSE when it cannot be.
+/// Unloads the site and frees its cell. Returns TRUE on success.
 /datum/chart_site/sea/proc/unload()
 	if (!can_unload())
 		return FALSE
@@ -132,20 +142,24 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 
 // Someone has left: when nobody is here any more, the site goes
 // SEA_SITE_LINGER later unless somebody has come back by then.
+/// Starts the lingering timer before unloading the site. Returns TRUE when started.
 /datum/chart_site/sea/proc/watch()
 	if (!loaded || linger_timer || !can_unload())
 		return FALSE
 	linger_timer = addtimer(CALLBACK(src, PROC_REF(linger_done)), SEA_SITE_LINGER, TIMER_STOPPABLE)
 	return TRUE
 
+/// Unloads the site when the linger timer ends.
 /datum/chart_site/sea/proc/linger_done()
 	linger_timer = 0
 	return unload()
 
 // The site as plain values for the registry, and back.
+/// Returns the site's saved state as a list.
 /datum/chart_site/sea/proc/site_state()
 	return list("type" = "[type]", "id" = id, "name" = name, "x" = x, "y" = y, "seed" = seed, "cell" = loaded ? cell : 0, "charted" = charted ? 1 : 0)
 
+/// Recreates a site from a saved state list and returns it, or null.
 /proc/open_sea_site_restore(list/state)
 	if (!islist(state))
 		return null
@@ -175,6 +189,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 	var/radius_high = 22
 
 // TRUE when a spot lies in one of the round patches: each list(dx, dy, radius).
+/// Returns TRUE when the offset dx, dy lies within any of the circles in blobs.
 /proc/sea_in_blob(dx, dy, list/blobs)
 	for (var/list/B in blobs)
 		if ((dx - B[1]) * (dx - B[1]) + (dy - B[2]) * (dy - B[2]) <= B[3] * B[3])
@@ -182,6 +197,7 @@ var/global/list/open_sea_sites = list()   // every /datum/chart_site/sea of this
 	return FALSE
 
 // TRUE when this spot of the island must stay clear of trees and rocks.
+/// Returns TRUE when the offset dx, dy must be kept clear on an island. FALSE by default.
 /datum/chart_site/sea/island/proc/keep_clear(dx, dy)
 	return FALSE
 

@@ -97,6 +97,7 @@ var/global/list/orbit_point_defences = list()
 	return powersource && draw_cable_power()
 
 // Ready turrets within range of T.
+/// Returns the ready point defences near turf T.
 /proc/orbit_point_defences_near(turf/T)
 	var/list/found = list()
 	if (!T)
@@ -107,6 +108,7 @@ var/global/list/orbit_point_defences = list()
 	return found
 
 // Extra time a forced docking at port P takes under its turrets' fire.
+/// Returns the extra boarding delay at docking port P from nearby point defences.
 /proc/orbit_point_defence_delay(obj/structure/docking_port/P)
 	if (!P)
 		return 0
@@ -116,6 +118,7 @@ var/global/list/orbit_point_defences = list()
 
 // Called before a strike holes module C (surface_hazards.dm). TRUE when a
 // turret shot it down or armour soaked it.
+/// Returns TRUE when a point defence or armour plate stops a strike on habitat core C.
 /proc/habitat_strike_blocked(obj/structure/habitat_core/C)
 	if (!C)
 		return FALSE

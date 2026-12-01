@@ -79,11 +79,13 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 
 // --- The register ---------------------------------------------------------
 
+/// Returns the date text for a time when, or an unknown date message.
 /proc/faction_seal_date(when)
 	if (!isnum(when) || when <= 0)
 		return "an unknown date"
 	return time2text(when, "DD Month YYYY")
 
+/// Returns the seal office text cleaned of unsafe characters and length.
 /proc/faction_seal_office_clean(value)
 	if (!istext(value))
 		return ""
@@ -274,10 +276,12 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 	// in the order they were pressed. Saved as plain text.
 	var/list/seal_records = null
 
+/// Returns the record text of the faction seal S for storing on paper.
 /proc/faction_seal_record_text(obj/item/weapon/stamp/faction_seal/S)
 	return "[replacetext(S.seal_faction, "|", "/")]|[replacetext(S.seal_office, "|", "/")]|[S.seal_serial]|[num2text(recruitment_now(), 12)]|[map ? map.faction_seal_tick() : 0]"
 
 // Called after a stamp left its impression on P.
+/// Notes on paper P that the cut seal S was stamped on it.
 /proc/faction_seal_note_impression(obj/item/weapon/paper/P, obj/item/weapon/stamp/S)
 	if (!P || !istype(S, /obj/item/weapon/stamp/faction_seal))
 		return
@@ -292,6 +296,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 
 // One line per seal record: genuine, void (pressed after its revocation) or
 // unknown to the faction.
+/// Returns the verdict of a recorded seal entry, or null when it is malformed.
 /proc/faction_seal_verdict(entry)
 	if (!istext(entry))
 		return null
@@ -313,11 +318,13 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 		return "[head]: <b>void</b>, the seal was revoked on [faction_seal_date(row[4])]."
 	return "[head]: <b>impression matches the current register</b>; does not authenticate the current contents."
 
+/// Returns TRUE when reader can inspect paper P, held or lying nearby.
 /proc/faction_seal_can_inspect(obj/item/weapon/paper/P, mob/reader)
 	// Inspect a held sheet or one exposed on the ground, not the contents of
 	// a nearby inventory or a closed container.
 	return P && !P.gc_destroyed && reader && !reader.stat && reader.client && reader.client.mob == reader && (P.loc == reader || (isturf(P.loc) && P.Adjacent(reader)))
 
+/// Returns the signature lines of paper P that the reader can see.
 /proc/faction_seal_signature_lines(obj/item/weapon/paper/P, mob/reader)
 	var/list/lines = list()
 	if (!faction_seal_can_inspect(P, reader))
@@ -331,6 +338,7 @@ var/global/list/faction_seal_items = list() // every faction seal matrix
 			lines += "Signature text (identity not verified): [html_encode(section["text"])]"
 	return lines
 
+/// Returns the text of the seal check report for paper P as seen by reader.
 /proc/faction_seal_check_text(obj/item/weapon/paper/P, mob/reader = null)
 	var/list/lines = list("<b>[html_encode(P.name)]</b>")
 	lines += faction_seal_signature_lines(P, reader)

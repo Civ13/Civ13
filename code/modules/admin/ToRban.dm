@@ -4,9 +4,11 @@
 #define TOR_UPDATE_INTERVAL 216000	//~6 hours
 #define TOR_EXIT_LIST_URL "https://check.torproject.org/exit-addresses"
 
+/// Returns the path of the stored ToR exit node list.
 /proc/get_tor_file_dir()
 	return "data/ToR_ban.bdb"
 
+/// Refreshes the ToR exit node list if it has not been updated for a while.
 /proc/ToRban_autoupdate()
 	var/savefile/F = new(get_tor_file_dir())
 	if (F)
@@ -16,6 +18,7 @@
 			ToRban_update()
 	return
 
+/// Downloads an updated ToR exit node list and stores it.
 /proc/ToRban_update()
 	set waitfor = FALSE
 	log_misc("Downloading updated ToR data...")

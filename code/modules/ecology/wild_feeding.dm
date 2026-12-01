@@ -22,16 +22,19 @@
 /turf/floor/var/tmp/grazed_until = 0
 
 // Grass an animal can graze: ordinary, jungle and winter grass that is not grazed down.
+/// Returns TRUE when this grass turf has regrown enough to be grazed again.
 /turf/floor/proc/pasture_ready()
 	if (!istype(src, /turf/floor/grass) && !istype(src, /turf/floor/winter/grass))
 		return FALSE
 	return world.time >= grazed_until
 
+/// Marks this turf as grazed so it cannot be grazed again until it regrows.
 /turf/floor/proc/graze_down()
 	grazed_until = world.time + WILD_GRAZE_REGROW
 
 // Wild plants an animal browses: shrubs, tall grass, jungle growth and cacti.
 // Berry bushes stay for people; dead and burned plants feed nothing.
+/// Returns TRUE when the wild plant W is a kind that herbivores will browse.
 /proc/wild_browse_plant(obj/structure/wild/W)
 	if (!istype(W) || istype(W, /obj/structure/wild/berrybush) || istype(W, /obj/structure/wild/burnedbush) || istype(W, /obj/structure/wild/burnedtree))
 		return FALSE
@@ -39,10 +42,12 @@
 		return !istype(W, /obj/structure/wild/jungle/acacia/dead) && !istype(W, /obj/structure/wild/jungle/cherry/dead) && !istype(W, /obj/structure/wild/jungle/medpine/dead)
 	return istype(W, /obj/structure/wild/smallbush) || istype(W, /obj/structure/wild/bush) || istype(W, /obj/structure/wild/tallgrass) || istype(W, /obj/structure/wild/junglebush) || istype(W, /obj/structure/wild/palm) || istype(W, /obj/structure/wild/tree/cactus) || istype(W, /obj/structure/wild/flowers)
 
+/// Returns TRUE when this animal eats plants or seeds from the wild.
 /mob/living/simple_animal/proc/wild_forager()
 	return herbivore || granivore
 
 // Eats from pasture (seed eaters) or a wild plant within one tile. TRUE when it ate.
+/// Eats from an adjacent grass turf or wild plant if one is available. Returns TRUE when it fed.
 /mob/living/simple_animal/proc/forage_wild()
 	if (!wild_forager() || !isturf(loc))
 		return FALSE
@@ -63,6 +68,7 @@
 	return FALSE
 
 // Walks toward pasture (seed eaters) or a wild plant. TRUE when it set off.
+/// Steps toward the nearest wild food within range. Returns TRUE when it moved toward some.
 /mob/living/simple_animal/proc/seek_wild_forage(range = 6)
 	if (!wild_forager() || !isturf(loc))
 		return FALSE
@@ -82,10 +88,12 @@
 /mob/living/simple_animal/var/tmp/harm_cause = null
 /mob/living/simple_animal/var/tmp/harm_time = 0
 
+/// Remembers cause as what last hurt this animal, and when.
 /mob/living/simple_animal/proc/note_harm(cause)
 	harm_cause = cause
 	harm_time = world.time
 
+/// Returns the recorded cause of this animal's death: its last harm, people, or other.
 /mob/living/simple_animal/proc/death_cause()
 	var/recent = harm_cause && world.time - harm_time <= WILD_HARM_MEMORY
 	// The blow that killed it, this very tick.
@@ -106,6 +114,7 @@ var/global/datum/wildlife_deaths/wildlife_deaths = new
 	var/tmp/period_start = 0
 	var/tmp/last_report = "no report yet"
 
+/// Counts the death of animal A under its cause for the periodic wildlife report.
 /datum/wildlife_deaths/proc/record(mob/living/simple_animal/A)
 	if (!istype(A) || A.client || istype(A, /mob/living/simple_animal/hostile/human))
 		return
@@ -117,6 +126,7 @@ var/global/datum/wildlife_deaths/wildlife_deaths = new
 		var/kind = S ? S.name : "[initial(A.name)]"
 		starved[kind] = (starved[kind] || 0) + 1
 
+/// Returns a text summary of animal deaths by cause since the last report.
 /datum/wildlife_deaths/proc/summary()
 	var/total = 0
 	var/list/parts = list()
@@ -133,6 +143,7 @@ var/global/datum/wildlife_deaths/wildlife_deaths = new
 	return text
 
 // Called every ecology cycle; writes and resets the tally once an hour.
+/// Logs and resets the death counts once the report period has passed. Returns TRUE when it reported.
 /datum/wildlife_deaths/proc/tick()
 	if (!period_start)
 		period_start = world.time

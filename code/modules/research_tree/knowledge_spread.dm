@@ -12,14 +12,17 @@
 // lives beside the thing it changes.
 // ============================================================
 
+/// Returns how many eras it takes for knowledge to begin spreading, from the config.
 /proc/knowledge_spreading_lag()
 	return config && isnum(config.knowledge_spreading_eras) ? config.knowledge_spreading_eras : 2
 
+/// Returns how many eras it takes for knowledge to become common, from the config.
 /proc/knowledge_common_lag()
 	return config && isnum(config.knowledge_common_eras) ? config.knowledge_common_eras : 4
 
 // The band of a subject of era_tier in a world at world_era, for the given
 // lags. Common wins when the lags overlap.
+/// Returns the knowledge band of a node of era_tier in world_era given the spreading and common lags.
 /proc/knowledge_band_for(era_tier, world_era, spreading_lag, common_lag)
 	if (!isnum(era_tier) || !isnum(world_era))
 		return KNOWLEDGE_GUARDED
@@ -32,6 +35,7 @@
 
 // The band of node_id on this world now. Subjects found only in books, and
 // every subject off a book-research world, stay guarded.
+/// Returns the current knowledge band of node_id: guarded, spreading or common.
 /proc/knowledge_band(node_id)
 	if (!map || !map.book_research_enabled())
 		return KNOWLEDGE_GUARDED
@@ -40,6 +44,7 @@
 		return KNOWLEDGE_GUARDED
 	return knowledge_band_for(N.era_tier, map.ordinal_age, knowledge_spreading_lag(), knowledge_common_lag())
 
+/// Returns the display name of a knowledge band.
 /proc/knowledge_band_name(band)
 	switch (band)
 		if (KNOWLEDGE_COMMON)
@@ -50,6 +55,7 @@
 
 // A subject's era as the research windows show it: "Stone Age", or
 // "Stone Age - common knowledge" once the subject is no longer guarded.
+/// Returns the era label of node N, with its knowledge band when not guarded.
 /proc/research_era_label(datum/research_node/N)
 	if (!N)
 		return ""
@@ -58,6 +64,7 @@
 	return band == KNOWLEDGE_GUARDED ? era : "[era] - [knowledge_band_name(band)]"
 
 // Every subject in band now.
+/// Returns the ids of the research nodes in the given knowledge band.
 /proc/knowledge_band_node_ids(band)
 	var/list/ids = list()
 	for (var/node_id in research_nodes)
@@ -74,12 +81,14 @@
 // scholarship and no skill: only the subjects themselves.
 
 // The latest era that is common knowledge now, or -1 when none is.
+/// Returns the newest era whose knowledge is common, or -1 when book research is off.
 /proc/knowledge_common_era()
 	if (!map || !map.book_research_enabled())
 		return -1
 	return min(9, map.ordinal_age - knowledge_common_lag())
 
 // Adds the common subjects src lacks. Returns how many were added.
+/// Teaches this mob all common knowledge it lacks, announcing it unless announce is FALSE. Returns how many were granted.
 /mob/living/human/proc/grant_common_knowledge(announce = TRUE)
 	if (stat == DEAD || !map || !map.book_research_enabled() || recipe_knowledge_exempt())
 		return 0
@@ -114,6 +123,7 @@
 	offer_people_welcome()
 
 // The era moved up: every living character gains what became common.
+/// Grants common knowledge to every human when an era advances. Returns how many were reached.
 /proc/knowledge_era_advanced()
 	if (!map || !map.book_research_enabled() || knowledge_common_era() < 0)
 		return 0
@@ -130,11 +140,13 @@
 // the time (scholar_study_time), and watching and guided work can teach all
 // of it at any era (trade_learning_cap). It still needs a book or a teacher.
 
+/// Returns the study time multiplier for node_id, higher while its knowledge is spreading.
 /proc/knowledge_study_mult(node_id)
 	return knowledge_band(node_id) == KNOWLEDGE_SPREADING ? KNOWLEDGE_SPREADING_STUDY : 1
 
 // Researching a spreading subject again is cheaper: the world already knows
 // it can be done. Bench work on it counts KNOWLEDGE_REDISCOVERY_RATE times;
 // samples, field work and prototypes keep their usual shares.
+/// Returns the rediscovery rate multiplier for node_id while its knowledge is spreading.
 /proc/knowledge_rediscovery_rate(node_id)
 	return knowledge_band(node_id) == KNOWLEDGE_SPREADING ? KNOWLEDGE_REDISCOVERY_RATE : 1

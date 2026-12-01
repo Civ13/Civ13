@@ -6,24 +6,31 @@
 /var/global/global_radiation = 0.0
 /var/global/global_pollution = 0.0
 
+/// Adds amount to the global radiation level.
 /proc/change_global_radiation(amount)
 	global_radiation += amount
 
+/// Sets the global radiation level to amount.
 /proc/set_global_radiation(amount)
 	global_radiation = amount
 
+/// Returns the global radiation level.
 /proc/get_global_radiation()
 	return global_radiation
 
+/// Adds amount to the global pollution level.
 /proc/change_global_pollution(amount)
 	global_pollution += amount
 
+/// Sets the global pollution level to amount.
 /proc/set_global_pollution(amount)
 	global_pollution = amount
 
+/// Returns the global pollution level.
 /proc/get_global_pollution()
 	return global_pollution
 
+/// Switches the world to the given weather if the map allows it, unless it is already active and bypass_same_weather_check is unset.
 /proc/change_weather(_weather = WEATHER_NONE, var/bypass_same_weather_check = FALSE)
 #ifdef CIV13_ZONE_PERSISTENCE
 	if(persistence_area_registry_blocked()) return FALSE
@@ -80,6 +87,7 @@
 // What a climate makes of a weather class in the current season: the look
 // (a precipitation icon state or ""), the local class and its intensity.
 // Zone weather and moving weather systems both read this one table.
+/// Returns the area icon state, weather and intensity for the climate at the given weather.
 /proc/climate_weather_state(climate, weather, weather_intensity)
 	var/look = ""
 	var/local = WEATHER_NONE
@@ -329,6 +337,7 @@
 			strength = weather_intensity
 	return list(look, local, strength)
 
+/// Updates an outdoor area A to show the current weather for its climate.
 /proc/apply_area_weather(var/area/caribbean/A)
 #ifdef CIV13_ZONE_PERSISTENCE
 	if(persistence_area_registry_blocked()) return
@@ -361,6 +370,7 @@
 			return TRUE
 	return FALSE
 
+/// Randomly raises or lowers the current weather intensity and reapplies the weather.
 /proc/modify_weather_somehow()
 	if (map && !map.weather_policy_valid())
 		return
@@ -373,6 +383,7 @@
 		--weather_intensity
 	change_weather(weather, TRUE)
 
+/// Picks a new weather for the current season and applies it.
 /proc/change_weather_somehow()
 
 	var/list/possibilities = list(WEATHER_NONE)
@@ -404,6 +415,7 @@
 	if (possibilities && possibilities.len)
 		weather_roll(pick(possibilities))
 
+/// Returns the local temperature at A, based on its area, climate and time.
 /proc/get_temp(var/atom/A) //gets the local (area-based) temperature
 	var/loc_temp = 20
 	if (!A)
@@ -466,6 +478,7 @@
 	return loc_temp
 
 // A lit brazier or heat source within 2 tiles, or a lit fireplace or running engine next to A.
+/// Returns TRUE when a lit heat source such as a brazier or fireplace is near A.
 /proc/nearby_heat_source(var/atom/A)
 	for (var/obj/structure/brazier/BR in range(2, A))
 		if (BR.on)
@@ -491,6 +504,7 @@
 /mob/living/human/var/tmp/life_heat_scan_warm = null
 /mob/living/human/var/tmp/life_heat_scan_drying = null
 
+/// Refreshes the cached heat scan if the human moved or it expired. Returns FALSE when not on a turf.
 /mob/living/human/proc/life_heat_scan_current()
 	var/turf/T = loc
 	if (!isturf(T))
@@ -502,6 +516,7 @@
 		life_heat_scan_drying = null
 	return TRUE
 
+/// Returns TRUE when a heat source is near this human, using the cached heat scan.
 /mob/living/human/proc/life_nearby_heat()
 	if (!life_heat_scan_current())
 		return nearby_heat_source(src)
@@ -509,6 +524,7 @@
 		life_heat_scan_warm = nearby_heat_source(src)
 	return life_heat_scan_warm
 
+/// Returns TRUE when this human is near a fire that dries things, using the cached heat scan.
 /mob/living/human/proc/life_near_drying_fire()
 	if (!life_heat_scan_current())
 		return near_drying_fire(get_turf(src))

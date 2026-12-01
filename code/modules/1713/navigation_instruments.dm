@@ -35,6 +35,7 @@
 	icon_state = "chronometer"
 
 // The share of a voyage's time a ship carrying these instruments needs.
+/// Returns the voyage time factor given which of astrolabe, sextant and chronometer are available.
 /proc/navigation_voyage_factor(has_astrolabe, has_sextant, has_chronometer)
 	if (has_sextant && has_chronometer)
 		return 0.8
@@ -73,6 +74,7 @@
 // ---- sights ---------------------------------------------------------------
 
 // Why user cannot take a sight here and now, or null.
+/// Returns the reason user cannot take a sun sight right now, or null when they can.
 /proc/navigation_sight_problem(mob/user)
 	var/turf/T = get_turf(user)
 	var/area/A = T ? get_area(T) : null
@@ -84,6 +86,7 @@
 		return "You need the sun to take a sight. Wait for day."
 	return null
 
+/// Returns text such as 12 degrees north, using positive or negative wording by the sign of value.
 /proc/navigation_degrees(value, positive, negative)
 	return "[round(abs(value))] degrees [value < 0 ? negative : positive]"
 

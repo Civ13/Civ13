@@ -4,6 +4,7 @@
 // every shadow_interval are checked against ordinary DM; any mismatch, native call
 // error or failed cleanup latches ordinary DM for the rest of the process.
 var/global/datum/kestrel_gaia_pilot/kestrel_gaia
+/// Startup hook that creates and initialises the Kestrel pathfinding pilot.
 /hook/startup/proc/start_kestrel_gaia_pilot()
 	if(!kestrel_gaia)
 		kestrel_gaia = new /datum/kestrel_gaia_pilot
@@ -30,11 +31,13 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	var/report_interval = 3000 // deciseconds (5 minutes)
 	var/diagnostic = "not requested"
 	var/dll = "kestrel_gaia_pathscore_516_1689.dll"
+/// Adds amount to the two-part total, carrying overflow into the higher part.
 /datum/kestrel_gaia_pilot/proc/fold(list/total, amount)
 	total[2] += amount
 	while(total[2] >= 1000000)
 		total[2] -= 1000000
 		total[1]++
+/// Returns the two-part total as a single number text.
 /datum/kestrel_gaia_pilot/proc/total_text(list/total)
 	if(!total[1])
 		return "[total[2]]"
@@ -42,6 +45,7 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	while(length(units) < 6)
 		units = "0[units]"
 	return "[total[1]][units]"
+/// Folds the running counters into the totals and resets them.
 /datum/kestrel_gaia_pilot/proc/fold_counters()
 	fold(attempts_total, attempts)
 	fold(native_total, native_results)
@@ -51,6 +55,7 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	native_results = 0
 	fallbacks = 0
 	shadow_checks = 0
+/// Returns a text summary of the native library's statistics, or a marker if unavailable.
 /datum/kestrel_gaia_pilot/proc/native_stats_text()
 	if(!configured)
 		return "dll=unloaded"
@@ -60,10 +65,12 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 			return "dll_enabled=[s["enabled"]] dll_executions=[s["executions"]] guard=[s["guardExits"]] cold=[s["coldExits"]] compiled=[s["compiled"]] cache=[s["cacheBytes"]]"
 	catch
 	return "dll_stats=unavailable"
+/// Records reason as the latest diagnostic and writes a summary line to the world log.
 /datum/kestrel_gaia_pilot/proc/note(reason)
 	diagnostic = reason
 	fold_counters()
 	world.log << "KESTREL_GAIA [reason]; attempts=[total_text(attempts_total)] native=[total_text(native_total)] fallback=[total_text(fallback_total)] shadow=[total_text(shadow_total)] mismatch=[mismatches] [native_stats_text()]"
+/// Writes a periodic summary to the log for as long as the pilot is enabled.
 /datum/kestrel_gaia_pilot/proc/report_loop()
 	set waitfor = FALSE
 	while(enabled)
@@ -71,6 +78,7 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 		if(!enabled)
 			return
 		note("periodic")
+/// Sets up the pilot once, enabling the native path scoring only if its config and library load.
 /datum/kestrel_gaia_pilot/proc/initialize_pilot()
 	if(initialized)
 		return
@@ -119,6 +127,7 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 	catch
 		enabled = FALSE
 		note("ordinary DM: load/admission error")
+/// Turns the native path scoring off for reason and falls back to plain DM scoring.
 /datum/kestrel_gaia_pilot/proc/disable(reason)
 	enabled = FALSE
 	if(configured)
@@ -132,9 +141,11 @@ var/global/datum/kestrel_gaia_pilot/kestrel_gaia
 			note("disabled ([reason]); cleanup error; no re-enable in this process")
 			return
 	note(reason)
+/// Computes the path score in plain DM: g plus step_scale times terrain_cost.
 /datum/kestrel_gaia_pilot/proc/path_score_dm(g, step_scale, terrain_cost)
 	var/dist = step_scale * terrain_cost
 	return g + dist
+/// Returns the path score, using the native library when enabled and inputs are valid, else the DM fallback.
 /datum/kestrel_gaia_pilot/proc/path_score(g, step_scale, terrain_cost)
 	if(!enabled)
 		return path_score_dm(g, step_scale, terrain_cost)

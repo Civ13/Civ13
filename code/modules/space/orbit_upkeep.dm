@@ -40,6 +40,7 @@
 
 /obj/structure/orbit_registry/var/list/altitudes = list()
 
+/// Returns the orbit altitude in km of party's station, setting a valid value if needed.
 /proc/orbit_station_altitude(party)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !istext(party))
@@ -52,6 +53,7 @@
 		R.altitudes[party] = km
 	return km
 
+/// Sets party's station altitude to km within limits. Returns TRUE when set.
 /proc/orbit_set_station_altitude(party, km)
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
 	if (!R || !istext(party) || !isnum(km))
@@ -62,6 +64,7 @@
 	return TRUE
 
 // "high", "low", "drag" or "skim".
+/// Returns the altitude band name (skim, drag, low or high) for km.
 /proc/orbit_altitude_band(km)
 	if (km < ORBIT_ALTITUDE_SKIM)
 		return "skim"
@@ -72,6 +75,7 @@
 	return "high"
 
 // Parties with a station in this orbit.
+/// Returns the parties that own a station.
 /proc/orbit_station_parties()
 	var/list/parties = list()
 	var/obj/structure/orbit_registry/R = orbit_get_registry()
@@ -83,6 +87,7 @@
 			parties += party
 	return parties
 
+/// Sends message to everyone on party's station planes.
 /proc/orbit_station_announce(party, message)
 	var/list/planes = orbit_station_planes(party)
 	for (var/client/C in clients)
@@ -93,6 +98,7 @@
 // ---------------------------------------------------------------- upkeep
 
 // One hazard step for every station. roll FALSE skips the random strikes.
+/// Advances station wear, asteroids and orbital decay by seconds, warning parties when their altitude band changes.
 /proc/orbit_upkeep_step(seconds, roll = TRUE)
 	if (!orbit_world() || !isnum(seconds) || seconds <= 0)
 		return FALSE
@@ -108,6 +114,7 @@
 		orbit_drag_station(party, band, seconds, roll)
 	return TRUE
 
+/// Returns the warning message for entering altitude band.
 /proc/orbit_band_warning(band)
 	switch (band)
 		if ("low")
@@ -119,6 +126,7 @@
 	return SPAN_NOTICE("The station climbs back into a stable orbit.")
 
 // Heats the modules of a dragging station and, on a roll, breaches one.
+/// Applies the heat and debris effects of atmospheric drag to party's station for the band over seconds.
 /proc/orbit_drag_station(party, band, seconds, roll)
 	var/heat = band == "skim" ? ORBIT_SKIM_HEAT_PER_SECOND : (band == "drag" ? ORBIT_DRAG_HEAT_PER_SECOND : 0)
 	if (!heat)

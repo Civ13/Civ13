@@ -22,6 +22,7 @@
 #define AGENT_RAFT_LOGS 10
 
 // The vehicle a character drives or rides, if any.
+/// Returns the vehicle M is driving or riding, or null.
 /proc/agent_vehicle_of(mob/living/M)
 	if (!M)
 		return null
@@ -36,10 +37,12 @@
 			return V
 	return null
 
+/// Returns TRUE when V is a raft or boat.
 /proc/agent_is_boat(obj/structure/vehicle/V)
 	return istype(V, /obj/structure/vehicle/raft) || istype(V, /obj/structure/vehicle/boat)
 
 // Why a boat cannot be steered one tile on now, or null when it can.
+/// Returns a text explaining why V cannot move (no engine, no fuel, engine off), or null if it can.
 /proc/agent_vehicle_stalled(obj/structure/vehicle/V)
 	if (istype(V, /obj/structure/vehicle/raft))
 		return null // paddled
@@ -56,6 +59,7 @@
 	return null
 
 // What an agent needs to know about a vehicle: kind, seats, cargo, fuel.
+/// Returns a list describing vehicle V (name, position, health, seats, driver) for agents.
 /proc/agent_vehicle_row(obj/structure/vehicle/V, mob/living/M = null)
 	var/turf/T = get_turf(V)
 	var/list/row = list("ref" = agent_ref(V), "name" = V.name, "type" = "[V.type]", "boat" = agent_is_boat(V) ? TRUE : FALSE)
@@ -98,6 +102,7 @@
 	return row
 
 // Terrain class of a tile for route planning.
+/// Returns the route kind of turf T: blocked, dry, shallow water or deep water.
 /proc/agent_route_kind(turf/T)
 	if (!T || T.density || istype(T, /turf/floor/lava))
 		return AGENT_ROUTE_BLOCKED
@@ -117,12 +122,14 @@
 	return kind
 
 // Open deep water a human cannot walk into (it is fine on a raft or boat).
+/// Returns TRUE when T is deep water that is not covered.
 /proc/agent_deep_water(turf/T)
 	return agent_route_kind(T) == AGENT_ROUTE_DEEP
 
 // Cheapest route from start to within reach of goal (same z level): dry and
 // shallow tiles always, deep water too when water is TRUE. Returns the turfs
 // in order, or null.
+/// Searches for a route from start to goal, optionally allowing water, within a node limit. Returns the path or null.
 /proc/agent_route_search(turf/start, turf/goal, reach = 0, water = FALSE, max_nodes = AGENT_ROUTE_NODES)
 	if (!start || !goal || start.z != goal.z)
 		return null
@@ -184,6 +191,7 @@
 		at = parent[at]
 	return path
 
+/// Returns a one-letter name for direction d, or a question mark.
 /proc/agent_dir_letter(d)
 	switch (d)
 		if (NORTH)
@@ -199,6 +207,7 @@
 // A path split into walking and boat legs. A boat leg is every move into a run
 // of water tiles that holds deep water, so a raft launched from the last dry
 // tile takes over before the water gets deep and lands on the first dry tile.
+/// Splits path into legs, marking which parts need a boat.
 /proc/agent_route_legs(list/path)
 	var/list/kinds = list()
 	for (var/turf/T in path)
@@ -235,6 +244,7 @@
 
 // Boats near a launch point that the character could take, nearest first,
 // each with a dry tile to board from.
+/// Returns rows describing usable boats within radius of launch for M.
 /proc/agent_boats_near(turf/launch, mob/living/M, radius = AGENT_BOAT_SEARCH)
 	var/list/rows = list()
 	if (!launch)
@@ -269,6 +279,7 @@
 		rows.Cut(6)
 	return rows
 
+/// Agent action that plans a route for a character, by land and boat.
 /datum/agent_control/proc/act_character_route(datum/agent_identity/A, list/req)
 	var/datum/agent_character/C = character_arg(A, req)
 	var/mob/living/M = C.body
@@ -348,6 +359,7 @@
 // Boarding, getting off and dragging are timed (do_after), so they run only
 // from character_queue, where a step may wait; a direct call is refused.
 
+/// Fails with an error unless the action came from the character queue, because it takes time.
 /proc/agent_queue_only(action, from_queue)
 	if (!from_queue)
 		agent_fail("use_queue", "[action] takes time: send it with character_queue")
@@ -355,6 +367,7 @@
 // One tile of steering while driving. Rafts are paddled; sail boats sail; a
 // motor boat needs its engine running. A boat whose engine is in gear moves
 // by itself, so steering only turns it.
+/// Steers vehicle V one step in direction d for the character C, failing if it cannot move.
 /datum/agent_control/proc/agent_drive_step(datum/agent_identity/A, datum/agent_character/C, obj/structure/vehicle/V, d)
 	var/mob/living/M = C.body
 	if (!(d in cardinal))
@@ -379,6 +392,7 @@
 	game_log("AGENT", "[A.name] steered [V] [dir2text(d)] as [M] ([agent_ref(M)]) [moved ? "moved" : "blocked"] from [old.x],[old.y],[old.z]")
 	return list("moved" = moved ? TRUE : FALSE, "self" = character_state(C))
 
+/// Makes the character board a nearby raft or boat.
 /datum/agent_control/proc/agent_board(datum/agent_character/C, list/req, from_queue)
 	agent_queue_only("board", from_queue)
 	var/mob/living/human/H = C.body
@@ -405,6 +419,7 @@
 		agent_fail("not_boarded", "could not get on \the [V] (moved or interrupted)")
 	return "[V] ([agent_ref(V)])"
 
+/// Makes the character get off the vehicle they are aboard.
 /datum/agent_control/proc/agent_disembark(datum/agent_character/C, from_queue)
 	agent_queue_only("disembark", from_queue)
 	var/mob/living/M = C.body
@@ -421,6 +436,7 @@
 
 // Drag one thing onto another, as a player does with the mouse: yourself onto
 // a boat, a crate onto a boat's deck, an engine onto a boat frame.
+/// Makes the character drag themselves or an object onto a target.
 /datum/agent_control/proc/agent_drag(datum/agent_character/C, list/req, from_queue)
 	agent_queue_only("drag", from_queue)
 	var/mob/living/M = C.body

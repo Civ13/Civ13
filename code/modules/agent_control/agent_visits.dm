@@ -1,12 +1,14 @@
 // Nomad visits for coordinators (docs/agent-control.md#nomad-visits).
 // The party controller checks every order; see nomad_coordinator.dm.
 
+/// Agent action: reports the state of the running nomad visit, or inactive.
 /datum/agent_control/proc/act_visit_status(datum/agent_identity/A, list/req)
 	if (!nomad_raid)
 		return list("active" = FALSE)
 	var/since = text2num("[req["since"]]")
 	return nomad_raid.coordinator_status(isnum(since) ? since : 0)
 
+/// Agent action: gives an order to the running nomad visit.
 /datum/agent_control/proc/act_visit_order(datum/agent_identity/A, list/req)
 	if (!nomad_raid)
 		agent_fail("not_found", "no nomad visit is running")
@@ -16,6 +18,7 @@
 	audit(A, "visit_order", "[req["order"]]: [result["detail"]]", FALSE)
 	return result
 
+/// Agent action: starts a nomad raid or trade visit of a requested size.
 /datum/agent_control/proc/act_visit_start(datum/agent_identity/A, list/req)
 	var/kind = req["kind"] == "trade" ? "trade" : "raid"
 	var/size = clamp(round(text2num("[req["size"]]") || (kind == "trade" ? 2 : 4)), NOMAD_RAID_MIN_MEMBERS, NOMAD_RAID_MAX_MEMBERS)

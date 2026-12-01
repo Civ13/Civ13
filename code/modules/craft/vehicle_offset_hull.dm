@@ -67,6 +67,7 @@
 // centre is over her deck is filed on it and carried from where they stand;
 // someone whose centre is over the water beside her (just stepped off, or not
 // yet aboard) is left alone.
+/// Syncs the carried set with what is now aboard the hull.
 /datum/vehicle_offset/hull/proc/sync()
 	var/datum/craft_body/B = craft ? craft.body : null
 	if (!B)
@@ -100,6 +101,7 @@
 			vehicle_offset_refile(A)
 
 // Back to whole tiles: square on her tiles, nobody carried.
+/// Snaps the hull and drops everything it carried.
 /datum/vehicle_offset/hull/proc/release()
 	snap()
 	for (var/atom/movable/A in carried)
@@ -112,25 +114,30 @@
 		offset_mover = null
 
 // TRUE when she sails by pixels: a hull the players built, gliding, not in a save.
+/// Returns TRUE when this craft moves smoothly by pixel offset instead of whole tile hops.
 /datum/craft/proc/offset_sails()
 	return istype(body, /datum/craft_body/built) && body.glides && !persistence_save_in_progress
 
+/// Returns the craft's offset mover, creating it on first use.
 /datum/craft/proc/hull_offset()
 	if (!offset_mover)
 		offset_mover = new(src)
 	return offset_mover
 
 // Deciseconds between pulses: a pixel at a time at her pace.
+/// Returns the time between offset pulses.
 /datum/craft/proc/offset_period()
 	return max(world.tick_lag, sail_interval() / VEHICLE_OFFSET_TILE)
 
 // Squares her on her tiles (a turn, an all stop, a save) and lets go of everyone.
+/// Squares the craft back onto the tile grid and releases its offset mover.
 /datum/craft/proc/offset_square()
 	offset_tile_progress = 0
 	if (offset_mover)
 		offset_mover.release()
 
 // Where her box corner goes for one tile in dir, as list(x, y), or null.
+/// Returns the next hop in dir as a list, or null when the craft cannot make it.
 /datum/craft/proc/offset_hop(dir)
 	if (!body || !body.placed() || dir != body.heading())
 		return null
@@ -144,6 +151,7 @@
 	return list(N.x, N.y)
 
 // Her whole-tile move under the offset. TRUE when she moved.
+/// Commits a hop in dir by moving the body. Returns TRUE when it moved.
 /datum/craft/proc/offset_commit(dir)
 	var/list/hop = offset_hop(dir)
 	clear_path()
@@ -159,6 +167,7 @@
 
 // Keep the pulse timer on the ordinary cadence. Only the distance earned each
 // pulse changes, so moving storms do not need to recreate a running timer.
+/// Returns the fraction of a tile the hull advances each pulse.
 /datum/craft/proc/offset_hull_fraction()
 	var/period = offset_period()
 	var/baseline = sail_interval()
@@ -170,6 +179,7 @@
 	return min(1, period / interval)
 
 // One pulse of sailing. Unwatched, she waits out a whole hop and hops.
+/// Timer callback that moves the hull by one offset pulse, or squares it when it should not move.
 /datum/craft/proc/offset_tick()
 	// Coming about: she holds where she is until the turn squares her.
 	if (turning_to)

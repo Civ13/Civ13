@@ -15,6 +15,7 @@
 
 //This proc allows download of runtime logs saved within the data/logs/ folder by dreamdeamon.
 //It works similarly to show-server-log.
+/// Admin command that sends the server's session log file to the admin.
 /client/proc/getruntimelog()
 	set name = ".getruntimelog"
 	set desc = "Retrieve any session logfiles saved by dreamdeamon."
@@ -32,6 +33,7 @@
 
 //This proc allows download of past server logs saved within the data/logs/ folder.
 //It works similarly to show-server-log.
+/// Command that lets an admin pick and download a log file from the logs folder.
 /client/proc/getserverlog()
 	set name = ".getserverlog"
 	set desc = "Fetch logfiles from data/logs"
@@ -53,6 +55,7 @@
 //Other log stuff put here for the sake of organisation
 
 //Shows today's server log
+/// Admin verb that offers the error log or the server logs.
 /datum/admins/proc/view_txt_log()
 	set category = "Admin"
 	set name = "Show Server Logs"

@@ -33,6 +33,7 @@ var/global/list/sub_draught_frames = list(
 // What can stand in a section. Costs are the hand recipes (tests/ship_draught
 // checks them). "need" is how many a working boat must have (0 for any).
 var/global/list/sub_draught_fittings = sub_draught_fittings_table()
+/// Returns the table of fittings a submarine draught can hold, with names, types and costs.
 /proc/sub_draught_fittings_table()
 	return list(
 	"W" = list("name" = "ship's wheel", "path" = /obj/structure/vehicleparts/shipwheel, "cost" = list("wood" = 10), "need" = 1),
@@ -64,12 +65,14 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	..()
 	set_length(new_length)
 
+/// Returns the cell data at col, row of the draught.
 /datum/sub_draught/proc/cell(col, row)
 	return cells["[col],[row]"]
 
 // Lengthens or shortens her, keeping what is drawn in the rows she keeps.
 // The stern row is always the engine room, so a row that becomes the stern
 // loses its fittings and its sides become tanks.
+/// Changes the draught length to new_length, keeping existing cells. Returns FALSE when out of range.
 /datum/sub_draught/proc/set_length(new_length)
 	if (!isnum(new_length) || new_length != round(new_length) || new_length < SUB_DRAUGHT_MIN_LENGTH || new_length > SUB_DRAUGHT_MAX_LENGTH)
 		return FALSE
@@ -91,9 +94,11 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 					C[3] = null
 	return TRUE
 
+/// Returns TRUE when the cell at col, row is part of the stern tank.
 /datum/sub_draught/proc/stern_tank(col, row)
 	return row == length && col != 2
 
+/// Sets the frame of the cell at col, row. Returns FALSE when that frame is not allowed there.
 /datum/sub_draught/proc/set_frame(col, row, frame)
 	var/list/C = cell(col, row)
 	var/list/F = sub_draught_frames[frame]
@@ -104,6 +109,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	C[1] = frame
 	return TRUE
 
+/// Sets the fitting of the cell at col, row. Returns FALSE when the fitting is unknown or not allowed there.
 /datum/sub_draught/proc/set_fitting(col, row, fitting)
 	var/list/C = cell(col, row)
 	if (!C || (fitting && !sub_draught_fittings[fitting]) || (fitting && row == length))
@@ -113,6 +119,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 
 // A bulkhead or door across the bow side of a section. The first row's bow
 // side is the glass, and the stern tanks are sealed already.
+/// Sets the wall of the cell at col, row. Returns FALSE when it is not allowed there.
 /datum/sub_draught/proc/set_wall(col, row, wall)
 	var/list/C = cell(col, row)
 	if (!C || (wall && !sub_draught_walls[wall]) || row == 1 || stern_tank(col, row))
@@ -120,6 +127,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	C[3] = wall
 	return TRUE
 
+/// Returns how many cells hold the given fitting.
 /datum/sub_draught/proc/fitting_count(fitting)
 	. = 0
 	for (var/key in cells)
@@ -127,6 +135,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 		if (C[2] == fitting)
 			.++
 
+/// Returns how many hatch cells the draught has.
 /datum/sub_draught/proc/hatches()
 	. = 0
 	for (var/key in cells)
@@ -135,6 +144,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 			.++
 
 // The walls of a section as set_hull_walls() reads them ("Fg Rh").
+/// Returns the wall code text for the cell at col, row.
 /datum/sub_draught/proc/wall_code(col, row)
 	var/list/C = cell(col, row)
 	if (!C)
@@ -162,6 +172,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 
 // Her plan in the submarine_layouts format: "col,row" = list(frame path,
 // wall code, fittings...). The diesel and its tank stand in the stern.
+/// Returns the draught as a list of frame types with wall codes, row by row.
 /datum/sub_draught/proc/layout()
 	. = list()
 	for (var/row = 1, row <= length, row++)
@@ -179,18 +190,22 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 
 // Why she could not be assembled as drawn; an empty list when she could.
 // The checks themselves are design checks of kind "sub" (draught_checks.dm).
+/// Returns the list of design problems that stop this draught being built.
 /datum/sub_draught/proc/problems()
 	return design_errors("sub", src)
 
 // Everything the checks find: errors, warnings and advice. The caller owns
 // the report.
+/// Returns the full design report for this draught.
 /datum/sub_draught/proc/check_design()
 	return design_report("sub", src)
 
+/// Returns TRUE when the draught has no design problems.
 /datum/sub_draught/proc/buildable()
 	var/list/P = problems()
 	return !P.len
 
+/// Returns the list of materials and amounts needed to build the draught.
 /datum/sub_draught/proc/costs()
 	. = list("steel" = length * SUB_DRAUGHT_BEAM * SUB_DRAUGHT_SECTION_STEEL)
 	ship_draught_add_cost(., sub_draught_fixed_cost)
@@ -200,6 +215,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 			var/list/P = sub_draught_fittings[C[2]]
 			ship_draught_add_cost(., P["cost"])
 
+/// Returns the build costs as readable text.
 /datum/sub_draught/proc/costs_text()
 	var/list/C = costs()
 	var/list/parts = list()
@@ -207,6 +223,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 		parts += "[C[material]] [material]"
 	return english_list(parts)
 
+/// Returns a readable summary of the draught and what building it needs.
 /datum/sub_draught/proc/summary_text()
 	var/list/lines = list()
 	lines += "<b>[name]</b>: a submarine [SUB_DRAUGHT_BEAM] sections across and [length] long, bow to the top of the sheet."
@@ -231,6 +248,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 
 // ---- Design codes ----
 
+/// Returns the draught encoded as a shareable design code string.
 /datum/sub_draught/proc/to_code()
 	var/list/tiles = list()
 	for (var/row = 1, row <= length, row++)
@@ -240,6 +258,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	return "C13SUB/1/[ship_draught_code_name(name)]/[length]/[jointext(tiles, ";")]"
 
 // A sheet from a code, or null when the code is not a working submarine code.
+/// Builds a draught from a design code, or returns null when the code is invalid.
 /proc/sub_draught_from_code(code)
 	var/list/F = design_code_fields(code, "SUB", DESIGN_CODE_SUB_MAX)
 	if (!F || F.len != 3)
@@ -276,6 +295,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 			return null
 	return D
 
+/// Returns a sanitized, length-limited draught name from text, or submarine when invalid.
 /proc/sub_draught_clean_name(text)
 	if (!istext(text))
 		return "submarine"
@@ -286,6 +306,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 // ---- From a layout ----
 
 // The fitting key for a path in a layout or on a deck, or null.
+/// Returns the fitting key matching the object type path, if any.
 /proc/sub_draught_fitting_for(path)
 	if (ispath(path, /obj/structure/closet))
 		return "L"
@@ -304,6 +325,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	return null
 
 // The bow-side wall key of a wall code, or null.
+/// Returns the wall key found in a wall code, or null.
 /proc/sub_draught_wall_for(code)
 	for (var/part in splittext(code, " "))
 		if (copytext(part, 1, 2) == "F" && sub_draught_walls[copytext(part, 2, 3)])
@@ -311,6 +333,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	return null
 
 // A sheet of a layout in the submarine_layouts format.
+/// Builds a draught named new_name from a layout list, or returns null when it does not fit.
 /proc/sub_draught_from_layout(list/layout, new_name)
 	var/rows = 0
 	for (var/coords in layout)
@@ -335,6 +358,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 	return D
 
 // The ready-made sheets: the pen's Scout and Explorer.
+/// Returns the list of example submarine draughts.
 /proc/sub_draught_examples()
 	. = list()
 	var/datum/sub_draught/scout = sub_draught_from_layout(submarine_layouts["scout"], "Scout")
@@ -348,6 +372,7 @@ var/global/list/sub_draught_fixed_cost = list("steel" = 56)
 
 // Her sheet, read from the "class_col_row" art tile of each hull section, or
 // the reason she cannot be drawn.
+/// Returns a text survey of submarine B, or a message when it is not an assembled submarine.
 /proc/sub_draught_survey(obj/structure/vehicleparts/axis/ship/submarine/B)
 	if (!B || !B.components.len)
 		return "Only an assembled submarine can have her lines drawn."

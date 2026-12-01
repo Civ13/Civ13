@@ -33,6 +33,7 @@
 var/global/list/mine_damps = null // every pocket tile, for lamps, cages and fans
 var/global/list/mine_fans = null
 
+/// Returns TRUE when an anchored mine fan on the same level is close enough to clear the air at T.
 /proc/mine_damp_fan_near(turf/T)
 	for (var/obj/structure/mine_fan/F in mine_fans)
 		if (F.z == T.z && F.anchored && get_dist(F, T) <= DAMP_FAN_REACH)
@@ -40,6 +41,7 @@ var/global/list/mine_fans = null
 	return FALSE
 
 // After a rock tile below the surface is broken: maybe a pocket of damp.
+/// May release firedamp or blackdamp around this turf while digging underground. Returns TRUE if a cloud formed.
 /turf/proc/mining_damp(mob/living/human/H, underground, found_coal = FALSE)
 	if (!underground || !map || map.ordinal_age < DAMP_MIN_AGE)
 		return FALSE
@@ -124,6 +126,7 @@ var/global/list/mine_fans = null
 	explosion(T, -1, 1, 3, 4)
 
 // The nearest pocket of each kind to A within reach, as list(kind = distance).
+/// Returns an associative list of damp kind to distance for clouds within reach of A.
 /proc/mine_damp_near(atom/A, reach)
 	. = list()
 	var/turf/T = get_turf(A)
@@ -137,6 +140,7 @@ var/global/list/mine_fans = null
 			.[D.kind] = dist
 
 // Whoever carries A, or A's turf to show a message on.
+/// Returns the mob carrying A, or null if A is not held by a mob.
 /proc/mine_damp_holder(atom/A)
 	return ismob(A.loc) ? A.loc : null
 

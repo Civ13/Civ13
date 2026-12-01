@@ -218,6 +218,7 @@ var/global/list/ils_stations
 	icon_state = "glideslope_off"
 	base_state = "glideslope"
 
+/// Returns the compass name of direction d.
 /proc/ils_dir_name(d)
 	switch (d)
 		if (NORTH)

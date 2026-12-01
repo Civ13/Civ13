@@ -85,6 +85,7 @@
 	return order[((going - facing + 4) % 4) + 1]
 
 // TRUE for a wall of glass that can be smashed out.
+/// Returns TRUE when the vehicle wall entry is glass that can shatter.
 /proc/vehicle_wall_glass(list/wall)
 	if (!wall || wall[1] == "" || wall[5] <= 0 || wall[7])
 		return FALSE

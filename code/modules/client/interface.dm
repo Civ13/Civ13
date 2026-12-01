@@ -1,3 +1,4 @@
+/// Player verb: changes the screen size.
 /client/verb/icons_dmf()
 	set name = "Change Size"
 	set category = "OOC"
@@ -9,6 +10,7 @@
 	set_map_icon_size(sizes[choice] || 0)
 	return
 
+/// Player verb: changes the image scaling algorithm.
 /client/verb/icons_scale()
 	set name = "Change Scale"
 	set category = "OOC"

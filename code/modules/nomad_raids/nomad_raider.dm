@@ -42,6 +42,7 @@
 	messages["enemy_sighted"] = list("!!There!", "!!One of them!")
 
 // Weapons by era: melee before firearms, then a sidearm like the bandits'.
+/// Equips the raider with weapons suited to age.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/arm_for_age(age)
 	if (age >= 6)
 		ranged = TRUE
@@ -109,6 +110,7 @@
 
 // Refill only the raider's own revolver, retaining any unfired rounds. Spent
 // casings cycle in revolvers, so loaded.len alone cannot tell whether it is empty.
+/// Loads the raider's sidearm. Returns FALSE when it has none.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/load_sidearm()
 	var/obj/item/weapon/gun/projectile/revolver/coltpolicepositive/standardized/G = gun
 	if (!istype(G) || QDELETED(G) || G.loc != src)
@@ -172,12 +174,14 @@
 		party.heard(speaker, original_message ? original_message : message)
 
 // Room left for loot, by total item size.
+/// Returns how much carrying capacity the raider has left.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/carry_space()
 	var/used = 0
 	for (var/obj/item/I in carried)
 		used += I.w_class
 	return NOMAD_RAID_CARRY - used
 
+/// Picks up item I from the floor if it fits. Returns TRUE when taken.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/take_item(obj/item/I)
 	if (!istype(I) || !isturf(I.loc) || I.anchored || I.w_class > carry_space())
 		return FALSE
@@ -188,6 +192,7 @@
 	return TRUE
 
 // Everything carried goes to the ground where the member stands.
+/// Drops everything the raider carries onto its turf.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/drop_carried()
 	var/turf/T = get_turf(src)
 	var/dropped = 0

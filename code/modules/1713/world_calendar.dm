@@ -39,13 +39,16 @@ var/global/world_calendar_tod_hold = 0 // world.time an admin-set time of day st
 var/global/world_calendar_season_hold = 0 // world.time an admin-set season stands until
 var/global/world_calendar_season_requested = 0
 
+/// Returns x wrapped into the range around zero of size m.
 /proc/world_calendar_fmod(x, m)
 	return x - round(x / m) * m
 
 // TRUE when this world follows the shared calendar.
+/// Returns TRUE when the map has a world longitude and follows the world calendar.
 /proc/world_calendar_synced()
 	return map && isnum(map.world_longitude)
 
+/// Returns TRUE when the world calendar drives the day and night cycle on this map.
 /proc/world_calendar_daynight()
 	if (!world_calendar_synced() || !config || !config.daynight_on || map.no_time_of_day_cycle)
 		return FALSE
@@ -57,12 +60,14 @@ var/global/world_calendar_season_requested = 0
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when the world calendar drives the seasons on this map.
 /proc/world_calendar_seasons_on()
 	return world_calendar_synced() && config && config.seasons_on && isnull(map.season_cycle) && !map.season_retired
 
 // list(days since 2000, deciseconds into the UTC day). world.realtime is a
 // float too coarse for minutes, so the time of day comes from world.timeofday
 // moved to UTC, and realtime only picks the day.
+/// Returns the current calendar day and time of day in the world's timezone.
 /proc/world_calendar_now()
 	if (islist(world_calendar_test_now))
 		return world_calendar_test_now
@@ -77,33 +82,39 @@ var/global/world_calendar_season_requested = 0
 	return list(day, tod)
 
 // Real minutes since the calendar's start, modulo span (whole minutes).
+/// Returns the minutes into the repeating cycle of length span.
 /proc/world_calendar_minutes_mod(span)
 	var/list/now = world_calendar_now()
 	var/day_part = world_calendar_fmod(world_calendar_fmod(now[1], span) * world_calendar_fmod(1440, span), span)
 	return world_calendar_fmod(day_part + now[2] / 600, span)
 
 // Whole hours this longitude is ahead of UTC.
+/// Returns the time zone number for longitude.
 /proc/world_calendar_zone(longitude)
 	return round(longitude / 15 + 0.5)
 
 // Game minute of the local day, 0 to 1440.
+/// Returns the local minute of the game day at longitude.
 /proc/world_calendar_local_minute(longitude)
 	var/game = world_calendar_minutes_mod(WORLD_CALENDAR_DAY_MINUTES) * (1440 / WORLD_CALENDAR_DAY_MINUTES)
 	return world_calendar_fmod(game + world_calendar_zone(longitude) * 60, 1440)
 
 // list(phase, game minutes into it) for a game minute of the day. Night runs
 // 23:00 to 03:00, as clock_time() reads it.
+/// Returns the day phase name at a minute of the day and the minutes elapsed in it.
 /proc/world_calendar_phase_at(minute)
 	var/since = world_calendar_fmod(minute - 180, 1440)
 	var/index = clamp(round(since / WORLD_CALENDAR_PHASE_MINUTES) + 1, 1, world_calendar_phases.len)
 	return list(world_calendar_phases[index], since - (index - 1) * WORLD_CALENDAR_PHASE_MINUTES)
 
+/// Returns the current day phase name at longitude, defaulting to the map's.
 /proc/world_calendar_phase(longitude = null)
 	if (isnull(longitude))
 		longitude = map ? map.world_longitude : 0
 	var/list/p = world_calendar_phase_at(world_calendar_local_minute(longitude))
 	return p[1]
 
+/// Returns the season length in minutes from config, defaulting to 60.
 /proc/world_calendar_season_minutes()
 	var/minutes = config ? config.season_duration_minutes : 60
 	if (!isnum(minutes) || minutes < 1 || minutes > 1440)
@@ -112,6 +123,7 @@ var/global/world_calendar_season_requested = 0
 
 // list(season, real minutes into it, real minutes left) for a hemisphere
 // (1 north, -1 south).
+/// Returns the current season name, minutes elapsed and minutes left, for the hemisphere.
 /proc/world_calendar_season(hemisphere = null)
 	if (isnull(hemisphere))
 		hemisphere = (map && isnum(map.sun_latitude) && map.sun_latitude < 0) ? -1 : 1
@@ -124,11 +136,13 @@ var/global/world_calendar_season_requested = 0
 	return list(world_calendar_seasons[index + 1], elapsed, length - elapsed)
 
 // Deciseconds until the calendar's next time of day phase here.
+/// Returns the time left in the current day phase, in ticks.
 /proc/world_calendar_phase_left()
 	var/list/p = world_calendar_phase_at(world_calendar_local_minute(map.world_longitude))
 	return round((WORLD_CALENDAR_PHASE_MINUTES - p[2]) * 600 / (1440 / WORLD_CALENDAR_DAY_MINUTES)) + 10
 
 // TRUE when the world should step its season toward the calendar now.
+/// Returns TRUE when the calendar says the season should change now.
 /proc/world_calendar_season_due()
 	if (!world_calendar_seasons_on() || world.time < world_calendar_season_hold || persistence_save_in_progress)
 		return FALSE
@@ -142,6 +156,7 @@ var/global/world_calendar_season_requested = 0
 
 // The time of day process calls this every 10 s. TRUE when the calendar
 // drives this world's day.
+/// Runs the calendar tick: starts due season changes and updates the day phase. Returns FALSE when not synced.
 /proc/world_calendar_tick()
 	if (!world_calendar_synced())
 		return FALSE
@@ -157,6 +172,7 @@ var/global/world_calendar_season_requested = 0
 	return TRUE
 
 // Puts game_hour (minutes into the phase) and the phase timer on the calendar.
+/// Sets the game clock from the current calendar day phase.
 /proc/world_calendar_set_clock()
 	var/list/p = world_calendar_phase_at(world_calendar_local_minute(map.world_longitude))
 	game_hour = round(p[2])
@@ -165,6 +181,7 @@ var/global/world_calendar_season_requested = 0
 
 // A restored world takes the calendar's time of day before its daylight is
 // applied, rather than the saved one.
+/// Restores the time of day and clock from the world calendar.
 /proc/world_calendar_restore()
 	if (!world_calendar_daynight())
 		return
@@ -174,6 +191,7 @@ var/global/world_calendar_season_requested = 0
 
 // For the host tool and launcher (shard_group.dm describe): this region's
 // local clock, phase, season and time zone, or null off the calendar.
+/// Returns a list of the calendar's clock, phase, season and zone, or null when not synced.
 /proc/world_calendar_status()
 	if (!world_calendar_synced())
 		return null
@@ -181,6 +199,7 @@ var/global/world_calendar_season_requested = 0
 	return list("clock" = clock_time(), "phase" = time_of_day, "season" = season, "zone" = world_calendar_zone(map.world_longitude), "season_left" = round(c[3]))
 
 // "Local time is 3 hours behind Gaia" style line for status and admin tools.
+/// Returns a one-line text summary of zone, time of day and season, or null when not synced.
 /proc/world_calendar_summary()
 	if (!world_calendar_synced())
 		return null

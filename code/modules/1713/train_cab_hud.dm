@@ -55,6 +55,7 @@
 	return get_dist(H, src) <= 1
 
 // The engine in whose cab H stands, or null.
+/// Returns the engine whose cab human H is standing in, or null.
 /proc/train_cab_engine(mob/living/human/H)
 	if (!H || !isturf(H.loc))
 		return null
@@ -161,6 +162,7 @@
 // heading: list("switch" = tiles to the first facing switch, "set" =
 // "straight", "left" or "right") and, when the rails stop short of the map's
 // edge, "end" = tiles left to run. A switch under the car itself counts.
+/// Returns the list of track and signals found ahead of turf from along heading, up to range.
 /proc/train_line_ahead(turf/from, heading, range)
 	var/list/found = list()
 	var/turf/T = from

@@ -95,6 +95,7 @@
 
 //Rockets!
 // The rounds a booster and warhead can be made into, by name, for what user knows.
+/// Returns the list of rocket round types user is allowed to craft.
 /proc/rocket_round_choices(mob/user)
 	. = list()
 	var/mob/living/human/H = ishuman(user) ? user : null
@@ -385,6 +386,7 @@
 		to_chat(user, "<span class = 'notice'>The casing is not complete yet.</span>")
 		return
 // Spends n items from a stack used on an ammo part; FALSE if it is short now.
+/// Uses n units from stack S. Returns TRUE when S is a stack and the units were used.
 /proc/ammo_part_stack_use(obj/item/stack/S, n)
 	return istype(S) && S.use(n)
 

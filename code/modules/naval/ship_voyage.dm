@@ -41,6 +41,7 @@
 // ---------------------------------------------------------------- the chart a crew sees
 
 // The chart owner a crew sails for: the captain's faction, else the captain alone.
+/// Returns the voyage owner key for H: faction:name when they belong to a civilization, else crew:ckey, or null.
 /proc/voyage_owner(mob/living/human/H)
 	if (!istype(H))
 		return null
@@ -52,6 +53,7 @@
 	return length(who) ? "crew:[who]" : null
 
 // TRUE when owner's chart shows tile (x, y): a bit of the snapshot's seen mask.
+/// Returns TRUE when the chart tile at x, y is marked as seen in owner's seen mask.
 /proc/voyage_seen(owner, x, y)
 	var/list/masks = world_chart["seen"]
 	var/width = world_chart["width"]
@@ -68,6 +70,7 @@
 // The chart tile this world sits on: a land across the sea's own tile, else
 // its own pin (the mainland is pinned when the chart is made). Other worlds
 // (the Moon, Mars, the rail yard) are not on the chart.
+/// Returns the x, y chart origin list for voyages, from the expedition land key or this region's pin, or null.
 /proc/voyage_origin()
 	var/key = expedition_land_key()
 	if (key)
@@ -83,11 +86,13 @@
 		return null
 	return at
 
+/// Returns the chart distance from the from coordinates to x, y, at least 1.
 /proc/voyage_distance(list/from, x, y)
 	return max(1, max(abs(from[1] - x), abs(from[2] - y)))
 
 // Lands owner's chart shows that a ship can make for:
 // "label" = list(x, y, tiles).
+/// Returns the list of charted coastal destinations available to owner from origin, optionally for the given captain.
 /proc/voyage_destinations(owner, list/origin, mob/living/human/captain = null)
 	. = list()
 	var/list/tiles = world_chart["tiles"]
@@ -117,10 +122,12 @@
 		var/tiles_away = voyage_distance(origin, x, y)
 		.["[capitalize(world_chart_tile_label(template))] at [x],[y]: [tiles_away] tile\s, about [tiles_away] minute\s[island ? " ([island_access_member(captain, island) ? "your faction's island" : "[party_train_party_name(island)]'s island"])" : ""][found["region"] ? " (a land already opened)" : (found["parked"] ? " (laid up: its harbour is made ready as she sails)" : "")]"] = list(x, y, tiles_away)
 
+/// Returns the length of a scouting leg, twice the scout range.
 /proc/voyage_scout_length()
 	return VOYAGE_SCOUT_RANGE * 2
 
 // The chart tile a scouting voyage turns round at, toward dir.
+/// Returns the chart target reached by scouting from origin in direction dir, or null when the chart size is unknown.
 /proc/voyage_scout_target(list/origin, dir)
 	var/width = world_chart["width"]
 	var/height = world_chart["height"]
@@ -246,6 +253,7 @@
 			return "She cannot sail there: [reason]. Put them ashore first."
 	return null
 
+/// Builds the course request body for a voyage to x, y for owner, with optional route seed.
 /proc/voyage_course_body(x, y, owner, by, id, route_seed = null)
 	. = list("op" = "course", "x" = x, "y" = y, "owner" = owner, "admin" = by, "voyage" = id)
 	if (route_seed)

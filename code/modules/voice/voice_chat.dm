@@ -33,6 +33,7 @@
 /client/var/tmp/voice_key = null // the launcher's voice secret, never logged
 
 // The voice key from a join link's topic, or null. Anything malformed is ignored.
+/// Returns the voice session key from a topic request if it is well formed, otherwise null.
 /proc/voice_key_from_topic(topic)
 	if(!istext(topic) || !length(topic) || length(topic) > 2048) return null
 	var/list/params = params2list(topic)
@@ -45,10 +46,12 @@
 // What the launcher sends when it polls: sha1 of a label and its key, so the
 // key itself never crosses the network after the join (the bot seals the
 // launcher's Discord token with a key derived from it).
+/// Returns the hashed poll id derived from a voice key.
 /proc/voice_poll_id(key)
 	return sha1("civ13-voice-state:[key]")
 
 // 0-100: how loud a speaker this many tiles away sounds.
+/// Returns the voice volume from 0 to 100 for a listener at the given distance in tiles.
 /proc/voice_volume_at(distance)
 	if(!isnum(distance) || distance < 0 || distance > VOICE_RANGE) return 0
 	if(distance <= 2) return 100
@@ -57,15 +60,18 @@
 	return 30
 
 // A body that can talk: a living human whose player is conscious.
+/// Returns TRUE when mob M can speak over voice chat, meaning a conscious human.
 /proc/voice_can_speak(mob/M)
 	return ishuman(M) && M.stat == CONSCIOUS
 
 // A body that can hear: any living human, even knocked out (the SDK has no
 // muffle, and waking up should not need a round trip).
+/// Returns TRUE when mob M can hear voice chat, meaning a living human.
 /proc/voice_can_hear(mob/M)
 	return ishuman(M) && M.stat != DEAD
 
 // The faction a voice player's team call belongs to, or null.
+/// Returns the faction text of human M used as their voice team, or null.
 /proc/voice_team(mob/M)
 	if(!ishuman(M)) return null
 	var/mob/living/human/H = M
@@ -89,6 +95,7 @@ var/global/datum/voice_chat/voice_chat = new
 	var/empty_ack_at = null // first confirmed empty delivery in this idle period
 	var/sent_empty = FALSE // the in-flight roster was empty and no client has attached since
 
+/// Links voice key to client C unless another client already holds that key.
 /datum/voice_chat/proc/attach(client/C, key)
 	if(!C || !key) return
 	if(clients_by_key[key] && clients_by_key[key] != C)
@@ -102,6 +109,7 @@ var/global/datum/voice_chat/voice_chat = new
 	if(!roster_timer)
 		roster_timer = addtimer(CALLBACK(src, PROC_REF(roster_tick)), VOICE_ROSTER_INTERVAL, TIMER_LOOP | TIMER_STOPPABLE)
 
+/// Unlinks client C from voice chat and clears its stored voice state.
 /datum/voice_chat/proc/detach(client/C)
 	if(!C || !C.voice_key) return
 	if(clients_by_key[C.voice_key] == C)
@@ -114,22 +122,26 @@ var/global/datum/voice_chat/voice_chat = new
 
 // A client that may use voice: it joined with a voice key and has a stable
 // BYOND key (guest keys change every connect).
+/// Returns TRUE when client C has a linked voice key and is not a guest.
 /datum/voice_chat/proc/eligible(client/C)
 	return C && C.voice_key && clients_by_key[C.voice_key] == C && !IsGuestKey(C.key)
 
 // The Discord user ID a voice client is heard as, or null until the bot
 // has answered with one.
+/// Returns the Discord id of client C for voice chat, or null when not eligible or unknown.
 /datum/voice_chat/proc/voice_id(client/C)
 	if(!eligible(C)) return null
 	var/id = ids[C.ckey]
 	return is_discord_id(id) ? id : null
 
 // The Discord user ID a body is heard as: its player's, when that player uses voice.
+/// Returns the voice id of the client controlling mob M, or null.
 /datum/voice_chat/proc/speaker_id(mob/M)
 	return M && M.client ? voice_id(M.client) : null
 
 // Reads the bot's roster answer: {"ids": {ckey: Discord user ID}}. Anything
 // malformed leaves the known IDs alone.
+/// Reads the id list from a roster reply body. Returns TRUE when the body was valid.
 /datum/voice_chat/proc/take_ids(body)
 	if(!istext(body) || length(body) > 262144) return FALSE
 	var/list/answer
@@ -150,6 +162,7 @@ var/global/datum/voice_chat/voice_chat = new
 
 // Bumps a client's generation whenever its body changes or dies, so the
 // launcher drops volumes that belonged to the old body at once.
+/// Returns the generation number for client C, which grows when their mob or alive state changes.
 /datum/voice_chat/proc/generation(client/C)
 	var/list/entry = generations[C.voice_key]
 	var/mob/M = C.mob
@@ -165,6 +178,7 @@ var/global/datum/voice_chat/voice_chat = new
 
 // Discord ID -> volume for every voice player this client's body can see.
 // Dead, observing and lobby players hear nobody in the region call.
+/// Returns the speakers listener can hear, with the volume for each.
 /datum/voice_chat/proc/audible(mob/listener)
 	. = list()
 	if(!voice_can_hear(listener) || !isturf(listener.loc)) return
@@ -176,9 +190,11 @@ var/global/datum/voice_chat/voice_chat = new
 		if(volume > .[id]) .[id] = volume
 
 // The bot's public token address, or null when it is not a plain http(s) URL.
+/// Returns the configured voice token address if it is valid, otherwise null.
 /proc/voice_token_url()
 	return voice_token_url_valid(config ? config.voice_token_url : null)
 
+/// Returns url if it is a short valid web address, otherwise null.
 /proc/voice_token_url_valid(url)
 	if(!istext(url) || length(url) > 512) return null
 	var/static/regex/web = regex(@"^https?:/{2}[^\s/?#@]+(/[^\s?#]*)?$", "i")
@@ -186,6 +202,7 @@ var/global/datum/voice_chat/voice_chat = new
 
 // The answer for one voice key, as JSON text. Unknown keys get an answer
 // that says the launcher is not attached.
+/// Returns the JSON voice state text for the client holding key.
 /datum/voice_chat/proc/state(key)
 	var/client/C = clients_by_key[key]
 	var/id = voice_id(C)
@@ -214,6 +231,7 @@ var/global/datum/voice_chat/voice_chat = new
 // the key closely. Faster polls for one voice key get nothing back, and never
 // a ban. Players behind one address each have their own key, so a shared
 // connection is not throttled.
+/// Answers a voice state poll request from input and returns the reply text.
 /datum/voice_chat/proc/handle_topic(list/input, addr)
 	var/poll_id = input["civ13_voice_state"]
 	var/static/regex/hex40 = regex(@"^[0-9a-f]{40}$")
@@ -229,21 +247,25 @@ var/global/datum/voice_chat/voice_chat = new
 	return state(key)
 
 // The held voice keys. Commands come from held_keybinding_catalog().
+/// Hidden verb: starts the voice talk key being held.
 /client/verb/voice_talk_down()
 	set name = "voice-talk-down"
 	set hidden = TRUE
 	hold_action("voice_talk", TRUE)
 
+/// Hidden verb: releases the voice talk key.
 /client/verb/voice_talk_up()
 	set name = "voice-talk-up"
 	set hidden = TRUE
 	hold_action("voice_talk", FALSE)
 
+/// Hidden verb: starts the team voice key being held.
 /client/verb/voice_team_down()
 	set name = "voice-team-down"
 	set hidden = TRUE
 	hold_action("voice_team", TRUE)
 
+/// Hidden verb: releases the team voice key.
 /client/verb/voice_team_up()
 	set name = "voice-team-up"
 	set hidden = TRUE
@@ -251,6 +273,7 @@ var/global/datum/voice_chat/voice_chat = new
 
 // One entry per eligible voice player in this world: ckey, the launcher's
 // voice key (so the bot can hand that launcher its token) and team ("" for none).
+/// Returns the list of eligible voice clients with their ckey, key and team.
 /datum/voice_chat/proc/roster()
 	var/list/members = list()
 	for(var/key in clients_by_key)
@@ -262,6 +285,7 @@ var/global/datum/voice_chat/voice_chat = new
 
 // Where to POST the roster: WEBHOOK_ADDRESS + "/voice_roster", only when that
 // address is loopback or https (it carries the webhook key). Null otherwise.
+/// Returns the roster endpoint derived from the given verify address, or null.
 /proc/voice_roster_endpoint(address)
 	var/verify = discord_verify_endpoint(address)
 	if(!verify) return null
@@ -269,12 +293,14 @@ var/global/datum/voice_chat/voice_chat = new
 
 // Send changes immediately at the next roster tick and refresh stable rosters
 // before the bot's lease expires. A failed request clears last_roster for retry.
+/// Returns TRUE when the roster body changed or the keepalive time has passed.
 /datum/voice_chat/proc/roster_due(body, now)
 	return body != last_roster || now < last_roster_at || now >= last_roster_at + VOICE_ROSTER_KEEPALIVE
 
 // The old receiver measures its removal grace from receipt, not send time.
 // Start at the first successful acknowledgment and finish only after a later
 // request was sent outside the grace window and also acknowledged.
+/// Tracks acknowledgement of an empty roster. Returns TRUE once the empty roster has lingered long enough.
 /datum/voice_chat/proc/empty_delivery_done(sent_at, received_at)
 	if(isnull(empty_ack_at) || sent_at < empty_ack_at || received_at < sent_at)
 		empty_ack_at = received_at
@@ -282,6 +308,7 @@ var/global/datum/voice_chat/voice_chat = new
 	return sent_at >= empty_ack_at + VOICE_EMPTY_LINGER
 
 // Only a valid successful reply can advance the idle shutdown handshake.
+/// Handles the roster reply. Returns TRUE when an empty roster was delivered and voice can stop.
 /datum/voice_chat/proc/accept_roster_reply(datum/http_response/response, now)
 	if(!response || response.error || response.status_code != 200 || !take_ids(response.body))
 		last_roster = null // retry on the next tick
@@ -289,6 +316,7 @@ var/global/datum/voice_chat/voice_chat = new
 	return sent_empty && !length(clients_by_key) && empty_delivery_done(last_roster_at, now)
 
 // One request at a time. If a request is still pending, no second request is made.
+/// Periodic update that drops stale voice clients and sends the roster when it is due.
 /datum/voice_chat/proc/roster_tick()
 	for(var/key in clients_by_key.Copy())
 		var/client/C = clients_by_key[key]

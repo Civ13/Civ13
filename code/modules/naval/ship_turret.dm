@@ -138,6 +138,7 @@
 	return TRUE
 
 // The craft with T on any of her decks, or null.
+/// Returns the craft carrying turf T, either one standing there or one whose body carries it, or null.
 /proc/craft_holding(turf/T)
 	if (!T)
 		return null

@@ -15,14 +15,17 @@
 #define MARTIAL_DRILL_TIME 60
 
 // Overridden by the probe, which has no clients.
+/// Returns TRUE when other is a different player who is currently connected.
 /mob/living/human/proc/martial_company_present(mob/living/human/other)
 	return other.client && other.ckey != ckey
 
 // Overridden by the probe, which has no verified list.
+/// Returns TRUE when the ckey of other belongs to a verified account.
 /mob/living/human/proc/martial_master_verified(mob/living/human/other)
 	return account_verified(other.ckey)
 
 // Whether other counts as company for this character's training now.
+/// Returns TRUE when other is a conscious, nearby fellow student of the same martial school.
 /mob/living/human/proc/martial_partner_ok(mob/living/human/other)
 	if (!istype(other) || other == src || other.stat != CONSCIOUS || !martial_school || other.martial_school != martial_school)
 		return FALSE
@@ -30,10 +33,12 @@
 		return FALSE
 	return martial_company_present(other)
 
+/// Returns TRUE when other is a nearby, verified master of the same school who can teach.
 /mob/living/human/proc/martial_teacher_ok(mob/living/human/other)
 	return martial_partner_ok(other) && other.martial_rank(martial_school) == MARTIAL_RANK_MASTER && martial_master_verified(other)
 
 // How much faster practice goes in this company.
+/// Returns the practice speed multiplier from nearby masters, partners or a sparring opponent, 1 when training alone.
 /mob/living/human/proc/martial_training_mult(mob/living/human/sparring = null)
 	if (!martial_school || !isturf(loc))
 		return 1
@@ -113,9 +118,11 @@
 	H.drill_martial_gear(src, I)
 
 // Overridden by the probe, which has no do_after timing.
+/// Waits for the drill delay against target. Returns TRUE if the drill was not interrupted.
 /mob/living/human/proc/martial_drill_wait(atom/target)
 	return do_after(src, MARTIAL_DRILL_TIME, target)
 
+/// Drills against a training structure G, optionally with a weapon. Returns TRUE on a completed drill.
 /mob/living/human/proc/drill_martial_gear(obj/structure/martial_gear/G, obj/item/weapon = null)
 	var/refusal = weapon ? martial_weapon_drill_refusal(weapon) : conditioning_refusal()
 	if (refusal)

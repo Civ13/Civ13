@@ -1,4 +1,5 @@
 // get all alive mobs of x faction
+/// Returns the number of living players on side x.
 /proc/alive_n_of_side(x)
 	. = 0
 	switch (x)

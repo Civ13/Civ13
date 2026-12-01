@@ -8,6 +8,7 @@
 
 // kind: "text", "message", "num", "color" or "anything" (pick one of choices).
 // can_cancel: the prompt offers Cancel (as text|null, as null|anything in ...).
+/// Asks target for input of the given kind, answering from the agent character's pending choice when target has no client.
 /proc/player_input(target, message, title, default, kind = "text", list/choices = null, can_cancel = FALSE)
 	if (agent_characters.len && ismob(target))
 		var/mob/M = target
@@ -40,6 +41,7 @@
 			return input(target, message, title, default) in choices
 
 // alert() with two or three buttons; returns the pressed button's text.
+/// Shows a two or three button alert to target, answering for a clientless agent-controlled mob.
 /proc/player_alert(target, message, title, list/buttons)
 	if (agent_characters.len && ismob(target))
 		var/mob/M = target
@@ -56,6 +58,7 @@
 // The step's choose answer when it fits the prompt; otherwise the prompt is
 // recorded and the default is taken (null for an unanswered choice whose
 // default is not one of the options), as a player pressing Enter or Cancel.
+/// Answers a prompt for an agent character from its pending choice, or records the prompt for the agent to answer.
 /datum/agent_character/proc/answer_prompt(message, title, default, kind, list/choices, can_cancel)
 	if (pending_choice && world.time > pending_choice_until)
 		pending_choice = null // a stale answer never reaches a later, unrelated prompt

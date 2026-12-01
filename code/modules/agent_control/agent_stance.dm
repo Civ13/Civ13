@@ -6,6 +6,7 @@
 // stance action sets them the way the matching button does, and
 // character_state reports them.
 
+/// Returns a list describing M's movement mode, intents, face lock, tactic and aim state.
 /proc/agent_stance_row(mob/living/M)
 	var/list/out = list("move" = M.m_intent, "defense" = M.defense_intent, "secondary" = M.middle_click_intent, "face_lock" = M.facing_dir ? TRUE : FALSE)
 	out["tactic"] = M.tactic
@@ -16,6 +17,7 @@
 
 // Movement mode as /obj/screen/mov_intent cycles it: proning lies the
 // character down, any other mode stands it up; legcuffs forbid running.
+/// Switches human H to the movement mode (run, walk, stealth or proning), failing if legcuffed runs are asked.
 /proc/agent_set_move_mode(mob/living/human/H, mode)
 	if (H.legcuffed && mode == "run")
 		agent_fail("cannot_act", "legcuffed characters cannot run")
@@ -33,6 +35,7 @@
 		var/obj/screen/intent/I = H.HUDneed["m_intent"]
 		I.update_icon()
 
+/// Agent request handler: changes the character's movement mode, intents and combat stance.
 /datum/agent_control/proc/agent_stance(datum/agent_character/C, list/req)
 	var/mob/living/M = C.body
 	if (M.stat == DEAD)
@@ -87,6 +90,7 @@
 	return jointext(done, ", ")
 
 // Equip the held item into a named slot, as dragging it onto that inventory slot does.
+/// Equips item I onto human H in the named slot, failing the agent request when it does not fit.
 /proc/agent_equip_slot(mob/living/human/H, obj/item/I, slot_name)
 	var/slot = region_travel_slots[lowertext("[slot_name]")]
 	if (isnull(slot) || slot == slot_l_hand || slot == slot_r_hand)
@@ -94,6 +98,7 @@
 	if (!H.equip_to_slot_if_possible(I, slot, FALSE, TRUE))
 		agent_fail("no_slot", "[I] does not fit the [slot_name] slot right now")
 
+/// Returns the names of equipment slots an agent may equip to, excluding the hands.
 /proc/agent_equip_slot_names()
 	. = list()
 	for (var/name in region_travel_slots)
@@ -102,6 +107,7 @@
 
 // What a storage container next to the character holds, as a player sees
 // after opening it. Items inside can then be clicked to take them.
+/// Returns up to limit rows (ref and name) for the items inside storage S.
 /proc/agent_container_contents(obj/item/weapon/storage/S, limit = 12)
 	. = list()
 	for (var/obj/item/I in S.contents)
@@ -111,6 +117,7 @@
 
 // A click may reach an item inside storage the character holds, wears or
 // stands next to, as a player clicks it in the opened storage window.
+/// Returns TRUE when M can reach the storage container holding target, carried or adjacent.
 /proc/agent_click_reaches_container(mob/living/M, atom/target)
 	var/obj/item/weapon/storage/S = istype(target, /obj/item) ? target.loc : null
 	if (!istype(S))

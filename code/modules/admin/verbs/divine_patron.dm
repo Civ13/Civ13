@@ -10,7 +10,7 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "List followers", "List apostates", "Set customs", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	actions += "Set my divine name"
@@ -57,9 +57,8 @@
 				to_chat(usr, SPAN_WARNING("[H.real_name] renounced another god too recently. Only that god can take them in yet."))
 				return
 			if (H.divine_patron && divine_book_key(H.divine_patron) != claim)
-				if (alert(usr, "[H.real_name] already follows [H.divine_patron]. Make them follow [claim_label] instead? They forget everything taught before.", "Divine Patron", "Yes", "No") != "Yes")
+				if (alert(usr, "[H.real_name] already follows [H.divine_patron]. Make them follow [claim_label] instead? They keep what they were taught.", "Divine Patron", "Yes", "No") != "Yes")
 					return
-				H.divine_known = list()
 			var/words = sanitize(input(usr, "What does [H.real_name] hear or see when you call them? Leave empty for nothing.", "Divine Patron") as message|null)
 			if (QDELETED(H) || divine_claim_of(src) != claim)
 				return
@@ -68,6 +67,7 @@
 			if (!islist(H.divine_known))
 				H.divine_known = list()
 			H.arcane_apostate_return(claim) // arcane_apostate.dm
+			H.divine_joined(claim) // divine_permissions.dm
 			H.divine_refresh_verbs()
 			if (words)
 				to_chat(H, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>[words]</i></span>"))
@@ -93,13 +93,22 @@
 				return
 			if (!islist(H.divine_known))
 				H.divine_known = list()
+			var/mode = "free"
+			if (teaching && spell != "omen")
+				var/default_mode = H.divine_default_mode(spell, claim) // divine_permissions.dm
+				var/mode_pick = input(usr, "May [H.real_name] use [picked] freely, or must they ask you each time?", "Divine Patron", default_mode == "ask" ? "Needs my approval" : "Free to use") as null|anything in list("Free to use", "Needs my approval")
+				if (!mode_pick || QDELETED(H) || divine_book_key(H.divine_patron) != claim || divine_claim_of(src) != claim)
+					return
+				mode = mode_pick == "Needs my approval" ? "ask" : "free"
 			if (teaching)
 				H.divine_known |= spell
+				H.divine_set_mode(spell, mode)
 				to_chat(H, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("You understand a new prayer: [picked]. Use Beseech, with your stick in hand and something in your pouch.[spell == "repository" ? " Hold something small of your own in your other hand when you ask." : ""][spell == "imbue" ? " Hold the thing in your other hand and keep what it needs in your pouch." : ""][spell == "bless" ? " Stand at an altar with the thing in your other hand and your sacrifice laid on the altar." : ""]")))
 				if (spell == "repository")
 					H.magic_grant_received() // repository.dm
 			else
 				H.divine_known -= spell
+				H.divine_set_mode(spell, "free")
 				if (H.divine_covenant)
 					H.divine_break_covenant()
 				if (spell == "repository")
@@ -107,25 +116,31 @@
 					H.divine_refresh_verbs()
 				to_chat(H, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("The prayer of [picked] slips from your mind.")))
 			to_chat(usr, SPAN_NOTICE("[teaching ? "Taught" : "Took back"] [picked] [teaching ? "to" : "from"] [H.real_name]."))
-			log_admin("[key_name(usr)] as [claim] [teaching ? "taught" : "took back"] [spell] [teaching ? "to" : "from"] [key_name(H)].")
+			log_admin("[key_name(usr)] as [claim] [teaching ? "taught" : "took back"] [spell] [teaching ? "to" : "from"] [key_name(H)][teaching ? " ([mode])" : ""].")
 		if ("Release a follower")
 			var/mob/living/human/H = divine_pick_human("Release which follower of [claim_label]?", claim)
 			if (!H || divine_claim_of(src) != claim)
 				return
 			if (H.divine_covenant)
 				H.divine_break_covenant()
+			// They keep what they were taught; it lies dormant until a god takes them in.
 			H.divine_patron = null
-			H.divine_known = null
 			H.divine_refresh_verbs()
-			to_chat(usr, SPAN_NOTICE("[H.real_name] no longer follows [claim_label]."))
+			to_chat(usr, SPAN_NOTICE("[H.real_name] no longer follows [claim_label]. They keep what they were taught, unused until a god takes them in."))
 			log_admin("[key_name(usr)] released [key_name(H)] from following [claim].")
+		if ("Permissions")
+			divine_follower_permissions(claim) // divine_permissions.dm
+		if ("Permission policy")
+			divine_edit_policy(claim) // divine_permissions.dm
+		if ("Recent uses")
+			divine_recent_uses_page(claim) // divine_permissions.dm
 		if ("List followers")
 			var/list/lines = list()
 			for (var/mob/living/human/H in human_mob_list)
 				if (!QDELETED(H) && divine_book_key(H.divine_patron) == claim)
 					var/list/known = list()
 					for (var/spell in H.divine_known)
-						known += divine_invocation_names[spell]
+						known += "[divine_invocation_names[spell]][H.divine_ability_mode(spell) == "ask" ? " (asks)" : ""]"
 					lines += "[H.real_name] ([H.ckey ? H.ckey : "no player"])[H.stat == DEAD ? ", dead" : ""][H.magic_allowed() ? "" : ", SUSPENDED (not on the magic whitelist)"]: [known.len ? english_list(known) : "nothing taught"][H.divine_slot_spent ? ", spent until rested" : ""][karma_mob_ckey(H) ? karma_staff_badge(karma_mob_ckey(H)) : ""]"
 			to_chat(usr, "<b>Followers of [claim_label] in this world:</b><br>[lines.len ? jointext(lines, "<br>") : "none"]")
 		if ("Set customs")
@@ -354,6 +369,7 @@
 		if (!islist(divine_known))
 			divine_known = list()
 		arcane_apostate_return(claim) // arcane_apostate.dm
+		divine_joined(claim) // divine_permissions.dm
 		divine_refresh_verbs()
 		to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("You now follow [label].")))
 	var/list/told = list() + divine_staff_for(deity)

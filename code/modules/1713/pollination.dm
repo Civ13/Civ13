@@ -48,6 +48,7 @@
 	insect_pollinated = TRUE
 
 // Strength (0 to 100) of the strongest bee colony that forages over T.
+/// Returns the strength of the strongest occupied bee colony within pollination range of T.
 /proc/bee_colony_strength_near(turf/T)
 	. = 0
 	if (!T)
@@ -68,6 +69,7 @@
 		if (. >= 100)
 			return 100
 
+/// Returns the percent chance of pollination for a colony of the given strength, capped at 80.
 /proc/pollination_chance(strength)
 	if (strength <= 0)
 		return 0

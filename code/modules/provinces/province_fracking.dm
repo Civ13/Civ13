@@ -23,11 +23,13 @@
 
 var/global/list/fracking_foul_sites = list() // "x,y" -> last batch realtime, oldest batch first
 
+/// Returns the list of lands where fracking is allowed.
 /proc/fracking_lands()
 	var/static/list/lands = list(MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH)
 	return lands
 
 // Why the initiating faction cannot frack at T, or null.
+/// Returns the reason a faction cannot frack at turf T, or null when fracking is allowed.
 /proc/fracking_refusal(faction, turf/T)
 	if (!continent_home()) // continent_resources.dm
 		return null
@@ -44,6 +46,7 @@ var/global/list/fracking_foul_sites = list() // "x,y" -> last batch realtime, ol
 	return null
 
 // One batch's cost to the land around the rig.
+/// Returns the cost of one fracking batch for rig at its location.
 /proc/fracking_batch_cost(atom/rig)
 	var/turf/T = get_turf(rig)
 	if (!T)
@@ -53,6 +56,7 @@ var/global/list/fracking_foul_sites = list() // "x,y" -> last batch realtime, ol
 
 // Only successful batches refresh their own column. Prune the expired
 // prefix when writing, so unrelated activity cannot evict a live site.
+/// Records a fouled fracking site at x and y and drops old records.
 /proc/fracking_record_foul_site(x, y, now = world.realtime)
 	var/first_live = 1
 	while (first_live <= fracking_foul_sites.len)
@@ -68,6 +72,7 @@ var/global/list/fracking_foul_sites = list() // "x,y" -> last batch realtime, ol
 
 // Search only the six-tile horizontal neighborhood, independent of map z
 // and the number of batches elsewhere. Check expiry even without new batches.
+/// Returns TRUE when a recent fouled fracking site is near atom A.
 /proc/fracking_fouls_near(atom/A, now = world.realtime)
 	if (!fracking_foul_sites.len || !A)
 		return FALSE
@@ -81,6 +86,7 @@ var/global/list/fracking_foul_sites = list() // "x,y" -> last batch realtime, ol
 				return TRUE
 	return FALSE
 
+/// Returns the text describing fracking rules for this continent.
 /proc/fracking_text()
 	if (!continent_home())
 		return ""

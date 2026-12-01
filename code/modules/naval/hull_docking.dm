@@ -18,6 +18,7 @@
 
 // The dry seabed module whose hatch on N meets the watertight door on T, or
 // null. Either may be open or shut.
+/// Returns the habitat core docked to the hull through the hatch between T and N, or null.
 /proc/hull_dock_module(turf/T, turf/N)
 	if (!T || !N || T.z != N.z || get_dist(T, N) != 1 || !istype(N, /turf/floor/habitat))
 		return null
@@ -37,11 +38,13 @@
 
 // TRUE when the edge of her deck tile T onto N, outside her hull, is a
 // docking collar (hull_pressure.dm).
+/// Returns TRUE when the edge between T and N is a docked habitat hatch on a dived hull.
 /datum/hull_ledger/proc/pressure_docked_edge(turf/T, turf/N)
 	return dived && hull_dock_module(T, N) ? TRUE : FALSE
 
 // TRUE when the hatch on ring tile T of module C opens onto a docked
 // submarine (habitat_modules.dm): her shut door, or her sealed compartment.
+/// Returns TRUE when the habitat hatch at T is docked to a dived hull belonging to core C.
 /proc/habitat_hatch_docked_hull(turf/T, obj/structure/habitat_core/C)
 	if (!T || !C)
 		return FALSE
@@ -61,6 +64,7 @@
 
 // TRUE when a step from a base's hatch onto her deck tile dest goes through a
 // docking collar into her sealed compartment (sea_layer.dm).
+/// Returns TRUE when a step from a habitat turf into a dived hull's docked room is allowed.
 /proc/hull_docked_step(turf/from, turf/dest)
 	if (!from || !dest || !istype(from, /turf/floor/habitat))
 		return FALSE

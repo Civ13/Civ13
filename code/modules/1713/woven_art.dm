@@ -140,6 +140,7 @@
 	if (painting_is_wall(target))
 		painting_hang(user, src, target)
 
+/// Lays the woven canvas C as a rug on T for user. Returns TRUE when placed.
 /proc/woven_lay_rug(mob/user, obj/item/canvas/woven/C, turf/T)
 	if (!T || T.density || painting_is_wall_turf(T) || get_dist(user, T) > 1)
 		return FALSE
@@ -219,6 +220,7 @@
 	return ..()
 
 // Whether a laid rug covers T (a wide rug reaches east, a large one north too).
+/// Returns TRUE when a woven rug covers the tile T.
 /proc/woven_rug_covers(turf/T)
 	if (!T)
 		return FALSE

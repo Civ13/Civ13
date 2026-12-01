@@ -34,6 +34,7 @@
 #define SUBSEA_SURVEY_LIMIT 2048
 
 // TRUE where bare cable shorts out: open seabed, not under a vessel's frame.
+/// Returns TRUE when T is uncovered sea layer water where a cable would short.
 /proc/cable_shorted_at(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater/underwater/sea_layer) && !T.iscovered()
 
@@ -199,6 +200,7 @@
 /obj/structure/cable/subsea/var/tmp/last_cause = null
 
 // Cuts every whole subsea cable on seabed tile B. Returns how many.
+/// Snags and breaks the subsea cable on seabed turf B because of cause. Returns the number of cables affected.
 /proc/subsea_cable_snag(turf/B, cause)
 	. = 0
 	if (!B)
@@ -209,6 +211,7 @@
 			.++
 
 // The seabed tile under open sea at surface tile T, or null.
+/// Returns the seabed turf under surface turf T, or null when T is not open sea surface.
 /proc/subsea_seabed_under(turf/T)
 	var/z = sea_layer_z()
 	if (!T || !z || !map || T.z != map.sea_layer_surface_z || !sea_layer_open_surface(T))
@@ -218,6 +221,7 @@
 
 // Called when a hull's anchor is called down (craft/under_way.dm): each of
 // her anchors that falls on subsea cable cuts it.
+/// Drops the anchor of craft C onto the seabed, snagging any cable below. Returns the number of cables snagged.
 /proc/subsea_cable_anchor_drop(datum/craft/C)
 	. = 0
 	if (!C || !sea_layer_z())
@@ -229,6 +233,7 @@
 		. += subsea_cable_snag(subsea_seabed_under(T), "anchor")
 
 // Called when a trawl is dragged over surface tile T (fishing_grounds.dm).
+/// Snags the cable under the surface turf T from trawling. Returns the number of cables affected.
 /proc/subsea_cable_trawled(turf/T)
 	return subsea_cable_snag(subsea_seabed_under(T), "trawl")
 
@@ -255,6 +260,7 @@
 	flammable = FALSE
 	layer = 3.92
 
+/// Returns the hull gland on turf T, or null.
 /proc/hull_gland_at(turf/T)
 	return T ? (locate(/obj/structure/hull_gland) in T) : null
 
@@ -282,6 +288,7 @@
 	return hull_gland_fit(W, d)
 
 // Fits a gland and its piece of cable, running across the panel along d.
+/// Fits a hull gland and its cable stub into habitat shell wall W facing direction d.
 /proc/hull_gland_fit(turf/wall/habitat_shell/W, d)
 	var/obj/structure/hull_gland/G = new(W)
 	var/obj/structure/cable/subsea/gland/C = new(W)
@@ -362,6 +369,7 @@
 
 // Joins every cable on landing tile T to every other, both ways, and
 // returns how many there are (also used by subsea_interconnector.dm).
+/// Joins the cable pieces at landing turf T together. Returns the number joined, or 0 when T is not a turf.
 /proc/cable_landing_join(turf/T)
 	if (!isturf(T))
 		return 0
@@ -397,6 +405,7 @@
 
 // The same for the cable on any landing tile T. "edge" is TRUE when whole
 // subsea cable on the run lies within edge_reach tiles of the world's edge.
+/// Surveys the cable network reachable from landing turf T, up to edge_reach, and reports what it connects to.
 /proc/cable_landing_survey(turf/T, edge_reach = 0)
 	var/list/pending = list()
 	var/list/seen = list()

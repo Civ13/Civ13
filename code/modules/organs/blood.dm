@@ -11,6 +11,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 /mob/living/human/var/var/pale = FALSE		  // Should affect how mob sprite is drawn, but currently doesn't.
 
 //Initializes blood vessels
+/// Creates the mob's blood reagent holder sized to its species blood volume, if it has none.
 /mob/living/human/proc/make_blood()
 
 	if (vessel)
@@ -27,6 +28,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 		fixblood()
 
 //Resets blood data
+/// Refreshes the blood data in the vessel with this mob's donor, species and blood type details.
 /mob/living/human/proc/fixblood()
 	for (var/datum/reagent/blood/B in vessel.reagent_list)
 		if (B.id == "blood")
@@ -95,6 +97,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 #define BLEEDING_HINT_GAP (2 MINUTES)
 /mob/living/human/var/tmp/bleeding_hint_at = 0
 
+/// Warns a bleeding player that blood will not rebuild until wounds are bandaged. Returns TRUE when it showed the hint.
 /mob/living/human/proc/bleeding_hint()
 	if (!client || stat || world.time < bleeding_hint_at || !species || !species.blood_volume)
 		return FALSE
@@ -105,6 +108,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 	return TRUE
 
 //Makes a blood drop, leaking amt units of blood from the mob
+/// Makes the mob lose amt blood as drips on the floor, unless it has no blood.
 /mob/living/human/proc/drip(var/amt as num)
 	if (offline_sleep_protected())
 		return
@@ -125,6 +129,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 
 
 #define BLOOD_SPRAY_DISTANCE 2
+/// Sprays amt blood from the mob over nearby turfs starting at sprayloc.
 /mob/living/human/proc/blood_squirt(var/amt, var/turf/sprayloc)
 	if(amt <= 0 || !istype(sprayloc))
 		return
@@ -179,6 +184,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 ****************************************************/
 
 //Gets blood from mob to the container, preserving all data in it.
+/// Draws amount blood from this mob into container. Returns the blood taken, or null when the container holds another donor's blood.
 /mob/living/human/proc/take_blood(obj/item/weapon/reagent_containers/container, var/amount)
 
 	var/datum/reagent/B = get_blood(container.reagents)
@@ -227,6 +233,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 		vessel.remove_reagent("blood",amount) // Removes blood if human
 
 //Transfers blood from container ot vessels
+/// Adds the injected blood to this mob, passing on its trace chemicals.
 /mob/living/human/proc/inject_blood(var/datum/reagent/blood/injected, var/amount)
 	if (!injected || !istype(injected))
 		return
@@ -259,6 +266,7 @@ var/const/BLOOD_VOLUME_SURVIVE = 20
 	..()
 
 //Gets human's own blood.
+/// Returns this mob's own blood reagent found in container, or null.
 /mob/living/human/proc/get_blood(datum/reagents/container)
 	var/datum/reagent/blood/res = locate() in container.reagent_list //Grab some blood
 	if (res) // Make sure there's some blood at all
@@ -355,11 +363,13 @@ proc/blood_splatter(var/target,var/datum/reagent/blood/source,var/large)
 
 
 //Percentage of maximum blood volume.
+/// Returns the blood volume as a percentage of the species normal.
 /mob/living/human/proc/get_blood_volume()
 	// Reagent amounts are looked up by id; a type path always read 0.
 	return round((vessel.get_reagent_amount("blood")/species.blood_volume)*100)
 
 //Percentage of maximum blood volume, affected by the condition of circulation organs
+/// Returns the blood circulation level, taking the heart and recent pumping into account.
 /mob/living/human/proc/get_blood_circulation()
 	var/obj/item/organ/heart/heart = internal_organs_by_name["heart"]
 	var/blood_volume = get_blood_volume()
@@ -397,6 +407,7 @@ proc/blood_splatter(var/target,var/datum/reagent/blood/source,var/large)
 
 
 
+/// Returns the effective blood volume percentage, reduced by a stopped or damaged heart.
 /mob/living/human/proc/get_effective_blood_volume()
 	var/obj/item/organ/heart/heart = internal_organs_by_name["heart"]
 	var/blood_volume = round((vessel.get_reagent_amount("blood")/species.blood_volume)*100)

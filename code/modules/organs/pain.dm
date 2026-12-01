@@ -1,11 +1,14 @@
+/// Flashes the strongest pain effect on the mob's screen.
 /mob/living/proc/flash_pain()
 	if (HUDtech.Find("pain"))
 		flick("dark128",HUDtech["pain"])
 	return
+/// Flashes a weaker pain effect on the mob's screen.
 /mob/living/proc/flash_weak_pain()//Why the fuck wasn't that there before?
 	if (HUDtech.Find("pain"))
 		flick("dark64",HUDtech["pain"])
 	return
+/// Flashes the weakest pain effect on the mob's screen.
 /mob/living/proc/flash_weakest_pain()
 	if (HUDtech.Find("pain"))
 		flick("dark32",HUDtech["pain"])
@@ -16,6 +19,7 @@
 
 // Pain only eases while a living body sleeps: no new pain, no rising shock and
 // no slow wounds from heat, cold or a sweaty coat until it wakes up.
+/// Returns TRUE when a living human is asleep or in induced SSD, which holds off pain.
 /mob/living/human/proc/sleep_pain_hold()
 	return stat != DEAD && (sleeping > 0 || inducedSSD)
 
@@ -25,6 +29,7 @@
 // message is the custom message to be displayed
 // power decides how much painkillers will stop the message
 // force means it ignores anti-spam timer
+/// Shows the pain message to the mob and applies pain effects scaled by power. Returns 0 when painkillers or state block it.
 /mob/living/human/proc/custom_pain(var/message, var/power = 0, var/force = FALSE, var/obj/item/organ/external/affecting, var/nohalloss = FALSE, var/flash_pain = 0)
 	if(!message || stat || chem_effects[CE_PAINKILLER] > power)
 		return 0
@@ -59,6 +64,7 @@
 			to_chat(src, "<b>[message]</b>")
 	next_pain_time = world.time + (100-power)
 
+/// Periodic pain check that gives pain messages for damaged organs.
 /mob/living/human/proc/handle_pain()
 	if(stat)
 		return
@@ -122,6 +128,7 @@
 			if(61 to INFINITY)
 				custom_pain("Your body aches all over, it's driving you mad.", getToxLoss())
 
+/// Checks the mob's state for pain effects, skipping the dead, painless and those on painkillers.
 /mob/living/human/proc/painchecks()
 	if (stat >= 2)
 		return

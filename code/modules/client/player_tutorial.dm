@@ -29,22 +29,27 @@
 /client/var/tmp/datum/player_tutorial/tutorial
 
 // Every step in order. Ids are plain words: they are saved in the prefs list.
+/// Returns the ids of every new-player tutorial step, in order.
 /proc/tutorial_step_ids()
 	return list("move", "hud", "pick_up", "swap", "stow", "intent", "atlas", "eat", "branch", "twine", "whittle", "fire", "water", "chat", "research", "help")
 
 // Steps that are read rather than done finish after TUTORIAL_READ_TIME.
+/// Returns TRUE when step id is a reading step that finishes after a short delay.
 /proc/tutorial_reading_step(id)
 	return id in list("hud", "chat", "help")
 
 // Steps that finish only through tutorial_event() (or "Got it").
+/// Returns TRUE when step id is finished by a game event rather than by watching the player.
 /proc/tutorial_event_step(id)
 	return id in list("atlas", "research", "branch", "whittle")
 
 // Survival steps (chat feedback, 2026-11-17): the first things a new settler
 // has to work out. Only where people live off the land.
+/// Returns TRUE when step id is one of the survival steps.
 /proc/tutorial_survival_step(id)
 	return id in list("branch", "twine", "whittle", "fire", "water")
 
+/// Returns TRUE when step id applies to the current map and rules.
 /proc/tutorial_step_applies(id)
 	if (id == "research")
 		return map && map.book_research_enabled()
@@ -52,6 +57,7 @@
 		return map && (map.civilizations || map.nomads)
 	return TRUE
 
+/// Returns the tutorial step ids that apply on this map, in order.
 /proc/tutorial_active_steps()
 	var/list/L = list()
 	for (var/id in tutorial_step_ids())
@@ -60,6 +66,7 @@
 	return L
 
 // One line for the top of the screen.
+/// Returns the short one line instruction for tutorial step id.
 /proc/tutorial_step_short(id)
 	switch (id)
 		if ("move")
@@ -97,6 +104,7 @@
 	return ""
 
 // The full chat text. client decides HUD-specific wording.
+/// Returns the full HTML instruction for tutorial step id, tailored to client C's interface.
 /proc/tutorial_step_text(id, client/C)
 	switch (id)
 		if ("move")
@@ -167,11 +175,13 @@
 	body = null
 	return ..()
 
+/// Cancels the pending tutorial timer, if any.
 /datum/player_tutorial/proc/stop_timer()
 	if (timer)
 		deltimer(timer)
 		timer = null
 
+/// Returns the list of tutorial steps the player has finished, creating it if missing.
 /datum/player_tutorial/proc/done_list()
 	if (!owner || !owner.prefs)
 		return list()
@@ -180,6 +190,7 @@
 	return owner.prefs.tutorial_done
 
 // The first applicable step not yet done, or null when all are done.
+/// Returns the id of the next unfinished tutorial step, or null when all are done.
 /datum/player_tutorial/proc/next_step()
 	var/list/done = done_list()
 	for (var/id in tutorial_active_steps())
@@ -187,20 +198,24 @@
 			return id
 	return null
 
+/// Returns the position of step id among the active steps.
 /datum/player_tutorial/proc/step_number(id)
 	return tutorial_active_steps().Find(id)
 
+/// Attaches the tutorial to human H and shows the hint for the current step.
 /datum/player_tutorial/proc/bind(mob/living/human/H)
 	body = H
 	if (step_id)
 		begin_step(step_id, FALSE)
 	show_hint()
 
+/// Binds the tutorial to H and starts the first step after a short delay.
 /datum/player_tutorial/proc/start(mob/living/human/H)
 	bind(H)
 	stop_timer()
 	timer = addtimer(CALLBACK(src, PROC_REF(first_step)), TUTORIAL_START_DELAY, TIMER_STOPPABLE)
 
+/// Begins the first unfinished step, or finishes the tutorial when none remain.
 /datum/player_tutorial/proc/first_step()
 	timer = null
 	if (ended || !owner)
@@ -213,9 +228,11 @@
 	begin_step(id, TRUE)
 	timer = addtimer(CALLBACK(src, PROC_REF(tick)), TUTORIAL_TICK, TIMER_LOOP | TIMER_STOPPABLE)
 
+/// Returns an HTML link that runs the given tutorial action with the given label.
 /datum/player_tutorial/proc/action_link(action, label)
 	return "<a href='byond://?src=\ref[src];tutorial=[action]'>[label]</a>"
 
+/// Returns how many items the tutorial body carries stowed, not held and not organs.
 /datum/player_tutorial/proc/stowed_count()
 	if (!body)
 		return 0
@@ -228,6 +245,7 @@
 			. += I.contents.len
 
 // Takes the baselines the step's check compares against.
+/// Makes id the current step, optionally announcing it and resetting its timers.
 /datum/player_tutorial/proc/begin_step(id, announce = TRUE)
 	step_id = id
 	if (announce)
@@ -246,6 +264,7 @@
 		show_step()
 	show_hint()
 
+/// Shows the current step's instructions to the player in chat.
 /datum/player_tutorial/proc/show_step()
 	if (!owner || !step_id)
 		return
@@ -255,6 +274,7 @@
 	to_chat(owner, "<span class='notice'><b>Tutorial [n] of [total]:</b> [tutorial_step_text(step_id, owner)] [action]</span>")
 
 // Whether the current step is satisfied by what the body did since it began.
+/// Returns TRUE when the player has completed tutorial step id.
 /datum/player_tutorial/proc/step_done(id)
 	if (event_seen)
 		return TRUE
@@ -297,6 +317,7 @@
 			return FALSE
 	return FALSE
 
+/// Periodic check of the tutorial: completes steps, sends reminders or ends the tutorial.
 /datum/player_tutorial/proc/tick()
 	if (ended)
 		return
@@ -323,6 +344,7 @@
 		reminders++
 		show_step()
 
+/// Marks the current step done and moves on to the next one.
 /datum/player_tutorial/proc/complete_step()
 	if (!owner || !step_id)
 		return
@@ -337,6 +359,7 @@
 		return
 	begin_step(id, TRUE)
 
+/// Marks the whole tutorial finished, saves the preference and ends it.
 /datum/player_tutorial/proc/finish()
 	if (owner && owner.prefs)
 		player_activity.tutorial_step(owner, "finished")
@@ -346,6 +369,7 @@
 		to_chat(owner, "<span class='good'><b>Tutorial complete.</b> You can go through it again from the Game Menu (Esc), Tutorial.</span>")
 	end()
 
+/// Ends the tutorial and deletes it.
 /datum/player_tutorial/proc/end()
 	if (ended)
 		return
@@ -353,10 +377,12 @@
 	qdel(src)
 
 // Called by the actions a step watches for (the atlas, books, the help verb).
+/// Records that the event for step id happened, if it is the current step.
 /datum/player_tutorial/proc/note_event(id)
 	if (id == step_id)
 		event_seen = TRUE
 
+/// Shows the on-screen hint for the current step.
 /datum/player_tutorial/proc/show_hint()
 	if (!owner || !step_id || !body)
 		remove_hint()
@@ -367,6 +393,7 @@
 	hint.set_text("Tutorial [step_number(step_id)]/[tutorial_active_steps().len]: [tutorial_step_short(step_id)]")
 	owner.screen |= hint
 
+/// Removes the on-screen tutorial hint.
 /datum/player_tutorial/proc/remove_hint()
 	if (!hint)
 		return
@@ -420,6 +447,7 @@
 	if (client)
 		client.first_choices_login(src) // asks the first-join choices when due, then tutorial_login
 
+/// Starts, resumes or offers the tutorial when human H logs in, depending on the saved tutorial state.
 /client/proc/tutorial_login(mob/living/human/H)
 	if (!prefs || !istype(H) || istype(H, /mob/living/human/practice))
 		return
@@ -436,14 +464,17 @@
 				tutorial = new(src)
 				tutorial.start(H)
 
+/// Tells this client's tutorial that event id happened.
 /client/proc/tutorial_event(id)
 	if (tutorial && !tutorial.ended)
 		tutorial.note_event(id)
 
+/// Tells the tutorial of M's client that event id happened.
 /proc/tutorial_event_for(mob/M, id)
 	if (M && M.client)
 		M.client.tutorial_event(id)
 
+/// Returns a short text describing this client's tutorial progress.
 /client/proc/tutorial_status_text()
 	if (!prefs)
 		return "unknown"
@@ -460,6 +491,7 @@
 	return "not started"
 
 // Clears the saved progress and starts again from the first step.
+/// Ends the current tutorial and clears the player's tutorial progress.
 /client/proc/reset_tutorial()
 	if (!prefs)
 		return
@@ -476,6 +508,7 @@
 	else
 		to_chat(src, SPAN_NOTICE("Tutorial progress reset. It starts when you next join as a character."))
 
+/// Shows the tutorial menu to start, stop, resume or reset the tutorial.
 /client/proc/tutorial_menu()
 	if (!prefs)
 		return
@@ -514,6 +547,7 @@
 		if ("Reset tutorial progress")
 			reset_tutorial()
 
+/// Player verb: show, start, stop or reset the new-player tutorial.
 /client/verb/tutorial_verb()
 	set name = "Tutorial"
 	set category = "OOC"

@@ -33,6 +33,7 @@ var/global/list/weather_chunk_images = list() // image key = image
 
 // A roofed area keeps the weather off its tiles. Safe to call again after a
 // load has restored the area's saved icon state or location.
+/// Gives this area the weather roof mask look when indoors, and restores it otherwise.
 /area/proc/weather_roof_mask()
 	if (location == AREA_INSIDE)
 		icon = 'icons/effects/weather_roof.dmi'
@@ -49,9 +50,11 @@ var/global/list/weather_chunk_images = list() // image key = image
 // WEATHER_EDGE_LEVELS. The corners of the pieces are asked, and a corner is
 // shared by the four pieces round it, so the fade runs unbroken from one
 // piece to the next.
+/// Returns the shadow level of the storm at x, y, from 0 up to the edge level count.
 /proc/weather_shadow_level(x, y)
 	return round(WEATHER_EDGE_LEVELS * min(1, weather_storm_strength(x, y) / WEATHER_BAND_STEADY), 1)
 
+/// Returns the rain level of the storm at x, y, or 0 below the light rain band.
 /proc/weather_rain_level(x, y)
 	var/strength = weather_storm_strength(x, y)
 	if (strength < WEATHER_BAND_LIGHT)
@@ -61,6 +64,7 @@ var/global/list/weather_chunk_images = list() // image key = image
 // The fade of one piece, from the levels at its four corners (south-west,
 // south-east, north-west, north-east): a state of weather_edge.dmi such as
 // "m0123", "" where it is drawn whole, or null where nothing is drawn.
+/// Returns the edge mask state name for the four corner levels. Null when all are clear and empty text when all are full.
 /proc/weather_edge_mask(sw, se, nw, ne)
 	if (!sw && !se && !nw && !ne)
 		return null
@@ -73,6 +77,7 @@ var/global/list/weather_chunk_images = list() // image key = image
 // null for clear sky. The fades are weather_edge_mask() answers. The shadow
 // reaches further out than the rain does, so the cloud is seen arriving
 // before it breaks.
+/// Returns the shadow and rain look of the weather chunk at cx, cy on level z, or null when clear.
 /proc/weather_chunk_state(cx, cy, z)
 	var/x = cx * WEATHER_CHUNK + 1
 	var/y = cy * WEATHER_CHUNK + 1
@@ -110,6 +115,7 @@ var/global/list/weather_chunk_images = list() // image key = image
 		alpha = round(70 + 185 * max(0, strength - WEATHER_BAND_LIGHT) / (WEATHER_BAND_STEADY - WEATHER_BAND_LIGHT))
 	return list(weather_precip_draw_look(state), alpha, shadow, shadow_mask, rain_mask)
 
+/// Returns the table of tile offsets sampled within a weather chunk.
 /proc/weather_chunks_sample_offsets_table()
 	return list(
 		list(2, 2), list(0, 0), list(3, 3), list(0, 3), list(3, 0),
@@ -120,6 +126,7 @@ var/global/list/weather_chunk_images = list() // image key = image
 	)
 
 // The cloud shadow slides the way the wind carries the storms.
+/// Returns the shadow icon state matching the wind direction.
 /proc/weather_shadow_look()
 	var/list/wind = weather_wind_vector()
 	if (wind[1] > 0)
@@ -130,12 +137,14 @@ var/global/list/weather_chunk_images = list() // image key = image
 
 // The cloud is one field two chunks on a side, so the pattern repeats every
 // eight tiles: each chunk shows the quarter of it that its place calls for.
+/// Returns the icon state for one piece of the shadow at chunk cx, cy.
 /proc/weather_shadow_piece(look, cx, cy)
 	return "[look]_[cx % 2][cy % 2]"
 
 // One icon for each fade, made the first time it is asked for.
 var/global/list/weather_edge_icons = list()
 
+/// Returns the cached edge fade icon for mask, creating it if needed.
 /proc/weather_edge_icon(mask)
 	var/icon/fade = weather_edge_icons[mask]
 	if (!fade)
@@ -148,6 +157,7 @@ var/global/list/weather_edge_icons = list()
 // is drawn at the layer's full opacity under it. The key names the mask, so
 // a piece whose fade changes is a new image that fades in while the old one
 // fades out.
+/// Returns the cached weather chunk image for key, creating or updating it with the given look, alpha, layer and mask.
 /proc/weather_chunk_image(key, cx, cy, z, sheet, look, alpha, layer, mask)
 	var/image/I = weather_chunk_images[key]
 	if (!I)
@@ -167,6 +177,7 @@ var/global/list/weather_edge_icons = list()
 
 var/global/weather_chunks_fading = FALSE // some client still holds a faded image
 
+/// Updates the weather chunk images each client should see this step.
 /proc/weather_chunks_step()
 	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading)
 		return

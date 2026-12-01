@@ -15,6 +15,7 @@
 /datum/tdm_barracks/var/empty_since = 0
 /datum/tdm_barracks/var/resetting = FALSE
 
+/// Loop that resets the barracks layout once the world has been empty of players for a while.
 /datum/tdm_barracks/proc/watch_for_empty()
 	set waitfor = FALSE
 	if (reset_watching)
@@ -37,6 +38,7 @@
 			reset_layout()
 
 // A tile object the reset removes. Mapped ones come back from the map file.
+/// Returns TRUE when a barracks reset should remove object O.
 /proc/barracks_reset_removes(obj/O)
 	if (istype(O, /obj/effect))
 		return istype(O, /obj/effect/decal/cleanable)
@@ -46,6 +48,7 @@
 
 // A mapped atom the reset places again. Everything it does not remove stays,
 // so placing it would make a second copy.
+/// Returns TRUE when a barracks reset should place back atoms of the given path.
 /proc/barracks_reset_places(path)
 	if (!ispath(path, /obj))
 		return ispath(path, /turf) // a changed turf goes back; areas never change
@@ -55,6 +58,7 @@
 
 // Splits one tile's model at its top-level commas, leaving braces and quoted
 // text whole.
+/// Splits a map tile model text into its separate atom entries, ignoring commas inside braces and quotes.
 /proc/barracks_reset_split(model)
 	. = list()
 	var/depth = 0
@@ -75,6 +79,7 @@
 	. += copytext(model, start)
 
 // key -> what the reset places from that model ("" for nothing).
+/// Parses map file text into a list of tile keys and the atom models a reset restores.
 /proc/barracks_reset_models(dmm_text)
 	. = list()
 	var/regex/line = regex(@{"^"(\w+)" = \((.*)\)$"}, "gm")
@@ -86,6 +91,7 @@
 				kept += atom_model
 		.[line.group[1]] = jointext(kept, ",")
 
+/// Restores the barracks to its saved map layout when empty. Returns TRUE if the reset ran.
 /datum/tdm_barracks/proc/reset_layout()
 	if (resetting || clients.len || !map || map.ID != MAP_TDM_BARRACKS)
 		return FALSE
@@ -150,6 +156,7 @@
 	return TRUE
 
 // Clears one tile of everything the map will put back, plus bodies and mess.
+/// Clears what a reset removes from tile T, repeating passes for dropped contents. Returns the number removed.
 /datum/tdm_barracks/proc/reset_tile(turf/T)
 	. = 0
 	for (var/pass = 1 to 3) // a deleted closet or body may drop what it held

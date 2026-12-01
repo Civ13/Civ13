@@ -7,6 +7,7 @@
 
 var/global/list/painting_editors = list() // mob -> canvas being painted
 
+/// Returns TRUE when the user can still reach and use the canvas C for painting.
 /proc/painting_can_reach(mob/user, obj/item/canvas/C)
 	if (!user || !C || QDELETED(C) || user.incapacitated())
 		return FALSE
@@ -29,6 +30,7 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 		return get_turf(user) == get_turf(C.loc)
 	return FALSE
 
+/// Opens the painting editor for the user on canvas C, or shows it in full when finished.
 /proc/painting_open_editor(mob/user, obj/item/canvas/C)
 	if (!user || !user.client || !istype(C))
 		return
@@ -54,6 +56,7 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 	show_browse(user, painting_editor_html(user, C, allowed), "window=[PAINT_WINDOW];size=[min(980, max(C.canvas_w, C.canvas_h) * painting_editor_scale(C) + 300)]x[min(900, max(C.canvas_w, C.canvas_h) * painting_editor_scale(C) + 140)]")
 	onclose(user, PAINT_WINDOW, C)
 
+/// Closes the user's painting editor and releases its canvas.
 /proc/painting_close_editor(mob/user)
 	var/obj/item/canvas/C = painting_editors[user]
 	painting_editors -= user
@@ -65,9 +68,11 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 	if (C && !C.finished)
 		C.editor_closed()
 
+/// Returns the editor zoom scale for canvas C.
 /proc/painting_editor_scale(obj/item/canvas/C)
 	return clamp(round(512 / max(C.canvas_w, C.canvas_h)), 3, 32)
 
+/// Returns the HTML of the painting editor for canvas C, with the colours allowed.
 /proc/painting_editor_html(mob/user, obj/item/canvas/C, list/allowed)
 	var/k = painting_editor_scale(C)
 	var/list/pal = painting_palette_list(C.palette)
@@ -100,6 +105,7 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 	html += "</script></body></html>"
 	return jointext(html, "")
 
+/// Returns the base colours of canvas C plus those of the pigments the user carries.
 /proc/painting_base_colours(mob/user, obj/item/canvas/C)
 	var/list/out = list(C.base_colour) | C.extra_colours(user)
 	for (var/obj/item/pigment/P in (C.uses_pigments ? painting_carried_pigments(user) : list()))
@@ -108,6 +114,7 @@ var/global/list/painting_editors = list() // mob -> canvas being painted
 	return out
 
 // Raw string: no DM interpolation inside.
+/// Returns the script text used by the painting editor window.
 /proc/painting_editor_script()
 	return @{"
 var cv=document.getElementById('c'),g=cv.getContext('2d'),grid=[],cur=BASECOLS.length>1?BASECOLS[1]:BASE,t='pen',bs=1,showGrid=K>=6,undos=[],down=false,parts=null,mode='',busy=false;
@@ -158,9 +165,11 @@ for(var i=0;i<ALLOWED.length;i++)if(BASECOLS.indexOf(ALLOWED[i])<0)swatch(ALLOWE
 tool('pen');size(1);mark();draw();
 "}
 
+/// Tells the user's editor window that save number n was received.
 /proc/painting_editor_ack(mob/user, n)
 	user << output(list2params(list("[n]")), "[PAINT_WINDOW].browser:paintAck")
 
+/// Shows a status line in the user's painting editor window.
 /proc/painting_editor_status(mob/user, text)
 	user << output(list2params(list(text)), "[PAINT_WINDOW].browser:paintStatus")
 

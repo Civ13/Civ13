@@ -10,6 +10,7 @@
 #define SICKROOM_REACH 2
 #define CLEAN_SICKROOM_CARE 0.15
 
+/// Returns TRUE when this mob rests in a bed inside a room.
 /mob/living/human/proc/in_sickroom()
 	if (!resting_in_bed() || !isturf(loc))
 		return FALSE
@@ -26,6 +27,7 @@
 	return FALSE
 
 // Called each Life tick before immunity reads disease_treatment.
+/// Applies sickroom care effects for a severely ill mob resting in a sickroom. Returns TRUE when care applied.
 /mob/living/human/proc/sickroom_care()
 	if (resting_in_bed())
 		soil_bedding()
@@ -43,6 +45,7 @@
 // SICKROOM_REACH tiles. A patient bleeding from an open wound soils the sheet.
 
 // The bedsheet on the patient's bed, if any.
+/// Returns the bedsheet on this mob's tile, or null.
 /mob/living/human/proc/sickroom_bedding()
 	if (!isturf(loc))
 		return null
@@ -53,6 +56,7 @@
 	return istype(blood_DNA, /list) || shit_overlay || piss_overlay
 
 // The first filth within reach of T, or null.
+/// Returns filth within reach of turf T, or null if it is clean.
 /proc/sickroom_filth_near(turf/T, reach = SICKROOM_REACH)
 	for (var/turf/near in range(reach, T))
 		for (var/obj/effect/decal/cleanable/C in near)
@@ -64,6 +68,7 @@
 	return null
 
 // Why this sickroom is not clean, or null when it is.
+/// Returns the reason this mob's sickroom is unclean, or null if it is clean.
 /mob/living/human/proc/sickroom_unclean_reason()
 	var/obj/item/weapon/bedsheet/sheet = sickroom_bedding()
 	if (!sheet)
@@ -76,6 +81,7 @@
 	return null
 
 // A patient bleeding from an open, unbandaged wound bloodies the sheet.
+/// Soils the bedsheet under this mob if they are bleeding. Returns TRUE when soiled.
 /mob/living/human/proc/soil_bedding()
 	var/obj/item/weapon/bedsheet/sheet = sickroom_bedding()
 	if (!sheet || sheet.is_soiled())
@@ -88,6 +94,7 @@
 	return FALSE
 
 // The doctor's handbook line for a patient in a sickroom that is not clean.
+/// Returns the handbook line on sickroom cleanliness for H, or null.
 /proc/handbook_sanitation_line(mob/user, mob/living/human/H)
 	if (!istype(H) || !H.is_severe_disease() || !H.in_sickroom() || !medicine_can_supply(user, "sanitation"))
 		return null
@@ -103,6 +110,7 @@
 // Surgical Theory: a surgeon who knows it ties off the vessels after a
 // surgical amputation, so the new stump does not bleed. Without it the stump
 // bleeds until it is bandaged, as before.
+/// Ties off the stump wound at parent after an amputation by user. Returns TRUE on success.
 /proc/tie_off_amputation(mob/user, mob/living/human/target, obj/item/organ/external/parent)
 	if (!parent || QDELETED(parent) || !medicine_can_supply(user, "surgical_theory"))
 		return FALSE

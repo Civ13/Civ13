@@ -7,6 +7,7 @@
 // Loaded on first use (never an initialised global: civ13-global-init-limit).
 var/global/list/treatment_matrix_data
 
+/// Returns the treatment matrix data, loading it on first use.
 /proc/treatment_matrix()
 	if (isnull(treatment_matrix_data))
 		var/list/L = null
@@ -17,6 +18,7 @@ var/global/list/treatment_matrix_data
 	return treatment_matrix_data
 
 // An ailment by its id or by the disease_type it describes.
+/// Returns the ailment entry for key from the treatment matrix, or null.
 /proc/treatment_matrix_ailment(key)
 	if (!key)
 		return null
@@ -26,6 +28,7 @@ var/global/list/treatment_matrix_data
 			return A
 	return null
 
+/// Returns the remedy entry for id from the treatment matrix, or null.
 /proc/treatment_matrix_remedy(id)
 	var/list/M = treatment_matrix()
 	var/list/R = M["remedies"]
@@ -34,6 +37,7 @@ var/global/list/treatment_matrix_data
 // Whether the reader's society can make or do this. No node means anyone can,
 // from the first epoch. Fixed-era maps without civilizations follow the map's
 // epoch; elsewhere it is the reader's own (or their faction's) research.
+/// Returns TRUE when user can supply the treatment tied to node_id on this map.
 /proc/medicine_can_supply(mob/user, node_id)
 	if (!node_id)
 		return TRUE
@@ -46,6 +50,7 @@ var/global/list/treatment_matrix_data
 
 // The handbook's care advice for one ailment, filtered to what the reader can
 // supply. Found-only remedies (absinthe, event supplies) are listed apart.
+/// Returns the care lines for the ailment key that user can supply.
 /proc/treatment_care_lines(mob/user, key)
 	. = list()
 	var/list/A = treatment_matrix_ailment(key)
@@ -81,6 +86,7 @@ var/global/list/treatment_matrix_data
 		. += "[A["limits"]]"
 
 // Poisons the handbook and the lab look for.
+/// Returns TRUE when reagent A counts as a poison.
 /proc/medicine_is_poison(datum/reagent/A)
 	return istype(A, /datum/reagent/toxin) || (A.id in list("lexorin", "stoxin", "chloralhydrate", "pacid", "arsenic"))
 
@@ -88,6 +94,7 @@ var/global/list/treatment_matrix_data
 // a record of the donor's bloodstream when drawn (trace_chem, organs/blood.dm)
 // and any germs drawn with it. The laboratory centrifuge prints this when it
 // spins blood (separate_batch()). Returns the report text, or null.
+/// Returns the lab report text for the blood sample in sample, or null.
 /proc/blood_lab_report(datum/reagents/sample)
 	if (!sample)
 		return null

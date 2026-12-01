@@ -37,6 +37,7 @@
 // Land id = list(width, height, latitude). The oceans' sizes come from
 // world_oceans; their latitudes are here.
 var/global/list/weather_region_frames = weather_region_frames_table()
+/// Returns the table of world region frames with their width, height and latitude.
 /proc/weather_region_frames_table()
 	return list(
 	"northamerica" = list(1132, 920, 35),
@@ -59,15 +60,18 @@ var/global/list/weather_shared_cache = list()
 var/global/list/weather_shared_centre_datums = list() // key = /datum/weather_centre
 var/global/weather_shared_last_slot = null
 
+/// Returns the map's world region when the calendar is synced and weather is shared, else null.
 /proc/weather_shared_region()
 	if (!world_calendar_synced() || !istext(map.world_region) || !weather_region_frames[map.world_region])
 		return null
 	return map.world_region
 
+/// Returns TRUE when this map shares weather with its world region.
 /proc/weather_shared_on()
 	return !!weather_shared_region()
 
 // The ocean an island sits inside, or null.
+/// Returns the ocean region that contains region as an inset, or null.
 /proc/weather_shared_parent(region)
 	for (var/ocean in world_insets)
 		var/list/boxes = world_insets[ocean]
@@ -76,6 +80,7 @@ var/global/weather_shared_last_slot = null
 	return null
 
 // TRUE when this world's storms come from the shared seed.
+/// Returns TRUE when this region generates its own storms rather than borrowing from an ocean.
 /proc/weather_shared_storms_on()
 	var/region = weather_shared_region()
 	return region && !weather_shared_parent(region)
@@ -90,20 +95,24 @@ var/global/weather_shared_last_slot = null
 	key = seed_key
 
 // 0 to just under 1, the same on every world for the same key.
+/// Returns the next repeatable pseudo-random number from 0 to 1 for this seed.
 /datum/weather_seed/proc/next()
 	n++
 	return text2num(copytext(md5("[key]|[n]"), 1, 7), 16) / 16777216
 
+/// Returns a repeatable pseudo-random number between low and high.
 /datum/weather_seed/proc/between(low, high)
 	return low + next() * (high - low)
 
 // list(slot, ds into it) of the calendar now.
+/// Returns the current weather slot number and the time elapsed within it.
 /proc/weather_shared_now()
 	var/list/now = world_calendar_now()
 	var/in_day = round(now[2] / WEATHER_SHARED_SLOT)
 	return list(now[1] * (864000 / WEATHER_SHARED_SLOT) + in_day, now[2] - in_day * WEATHER_SHARED_SLOT)
 
 // The season over a region at the start of a slot.
+/// Returns the season name for region at weather slot, flipped in the southern hemisphere.
 /proc/weather_shared_season(region, slot)
 	var/list/frame = weather_region_frames[region]
 	var/length = world_calendar_season_minutes()
@@ -115,6 +124,7 @@ var/global/weather_shared_last_slot = null
 
 // Unit vector a system drifts along: east in the middle latitudes, west in
 // the tropics and near the poles, give or take 40 degrees.
+/// Returns a unit direction vector for storms at latitude, with a seeded random spread.
 /proc/weather_shared_course(latitude, datum/weather_seed/R)
 	var/bearing = (abs(latitude) >= 30 && abs(latitude) < 60) ? 90 : 270
 	bearing += R.between(-40, 40)
@@ -124,6 +134,7 @@ var/global/weather_shared_last_slot = null
 // list("c", key, kind, depth, radius, lifetime, born, x, y, vx, vy) and
 // list("s", key, severe, rx, ry, peak, wobble, lifetime, born, x, y, vx, vy),
 // born in ds into the slot, x and y where it was then.
+/// Returns the cached list of weather centres and storms for region at slot, generating it if needed.
 /proc/weather_shared_slot(region, slot)
 	var/cache_key = "[region]|[slot]"
 	var/list/cached = weather_shared_cache[cache_key]
@@ -165,6 +176,7 @@ var/global/weather_shared_last_slot = null
 	weather_shared_cache[cache_key] = .
 
 // Where the deepest of a region's own lows rains at a moment (slot, ds into it).
+/// Returns the low pressure front that reaches position at in region at slot, or null if none does.
 /proc/weather_shared_front(region, slot, at, datum/weather_seed/R)
 	var/list/best = null
 	var/best_age = 0
@@ -197,6 +209,7 @@ var/global/weather_shared_last_slot = null
 
 // A slot's low or high alone (0 or 1 of them), cached on its own: storms ask
 // for the lows about when they form.
+/// Returns the cached list of weather centres generated for region at slot.
 /proc/weather_shared_centres_only(region, slot)
 	var/cache_key = "C|[region]|[slot]"
 	var/list/cached = weather_shared_cache[cache_key]
@@ -225,6 +238,7 @@ var/global/weather_shared_last_slot = null
 
 // ---- carrying systems over an edge ------------------------------------------
 
+/// Returns the opposite map side name of side, or null.
 /proc/weather_shared_opposite(side)
 	switch (side)
 		if ("north") return "south"
@@ -234,6 +248,7 @@ var/global/weather_shared_last_slot = null
 	return null
 
 // The stretch of region's side that leads to other: list(from, to), or null.
+/// Returns the stretch of the shared edge between region side and other, or null.
 /proc/weather_shared_segment(region, side, other)
 	for (var/list/table in list(world_links, world_sea_links))
 		var/list/sides = table[region]
@@ -246,6 +261,7 @@ var/global/weather_shared_last_slot = null
 
 // Every way from a neighbour into here: list(neighbour, its side, list(a0, a1),
 // our side, list(b0, b1)).
+/// Returns the list of links joining region to neighbouring regions.
 /proc/weather_shared_links(region)
 	. = list()
 	var/list/seen = list()
@@ -269,6 +285,7 @@ var/global/weather_shared_last_slot = null
 
 // A transform from a neighbour's tiles to ours over one link:
 // list(scale, their side, their edge length, a0, our side, our width, our height, b0, our edge length, a1, b1).
+/// Returns the scale and offset data for carrying weather across link into region, or null.
 /proc/weather_shared_transform(list/link, region)
 	var/list/theirs = weather_region_frames[link[1]]
 	var/list/ours = weather_region_frames[region]
@@ -282,6 +299,7 @@ var/global/weather_shared_last_slot = null
 	return list(scale, link[2], their_len, a[1], link[4], ours[1], ours[2], b[1], our_len, a[2], theirs[1], theirs[2])
 
 // list(along, depth) of a neighbour point against its linked edge.
+/// Returns the coordinates of x, y measured along the edge of the transform T.
 /proc/weather_shared_edge_place(list/T, x, y)
 	switch (T[2])
 		if ("east") return list(y, T[11] - x)
@@ -290,6 +308,7 @@ var/global/weather_shared_last_slot = null
 	return list(x, y)
 
 // A neighbour point in our tiles.
+/// Returns where the point x, y of a neighbouring region lands in this region.
 /proc/weather_shared_carry_point(list/T, x, y)
 	var/list/place = weather_shared_edge_place(T, x, y)
 	var/along = T[8] * T[9] + (place[1] - T[4] * T[3]) * T[1]
@@ -301,10 +320,12 @@ var/global/weather_shared_last_slot = null
 	return list(along, T[7] + out)
 
 // A neighbour vector in our tiles: the compass is kept, the size scaled.
+/// Returns the velocity vx, vy scaled by transform T.
 /proc/weather_shared_carry_vector(list/T, vx, vy)
 	return list(vx * T[1], vy * T[1])
 
 // TRUE when a neighbour point lies off the linked stretch's edge, within reach.
+/// Returns TRUE when x, y lies within reach of the shared edge in transform T.
 /proc/weather_shared_near_edge(list/T, x, y, reach)
 	var/list/place = weather_shared_edge_place(T, x, y)
 	var/start = T[4] * T[3] - reach
@@ -312,6 +333,7 @@ var/global/weather_shared_last_slot = null
 	return place[1] >= start && place[1] <= stop && place[2] < reach
 
 // An island's tiles from its ocean's: list(scale x, scale y, box x0, box y0).
+/// Returns the scale and offset of region as an inset inside ocean.
 /proc/weather_shared_inset(region, ocean)
 	var/list/boxes = world_insets[ocean]
 	var/list/box = boxes[region]
@@ -322,6 +344,7 @@ var/global/weather_shared_last_slot = null
 
 // Every shared system over or near this map now, in this map's tiles:
 // list(kind "c"/"s", key, record, age, x at birth, y at birth, vx, vy, scale).
+/// Returns the weather centres and storms affecting region, including those carried in from neighbours.
 /proc/weather_shared_systems(region = null)
 	if (isnull(region))
 		region = weather_shared_region()
@@ -390,6 +413,7 @@ var/global/weather_shared_last_slot = null
 
 // Keeps this world's lows, highs and storms on the shared set (weather_fronts.dm
 // calls this each weather tick on a synced map).
+/// Syncs this world's weather centres and storms to the shared regional weather.
 /proc/weather_shared_sync()
 	var/list/systems = weather_shared_systems()
 	var/list/now = weather_shared_now()
@@ -407,6 +431,7 @@ var/global/weather_shared_last_slot = null
 	if (weather_shared_storms_on() && map.weather_policy_valid() && (WEATHER_WET in map.valid_weather_types))
 		weather_shared_sync_storms(storms)
 
+/// Syncs the local weather centres to the strongest shared centres.
 /proc/weather_shared_sync_centres(list/centres)
 	// The strongest few, by depth and age.
 	var/list/ranked = list()
@@ -451,6 +476,7 @@ var/global/weather_shared_last_slot = null
 	for (var/key in keep)
 		weather_centres += keep[key]
 
+/// Syncs the local storms to the shared storms, adding and removing as needed.
 /proc/weather_shared_sync_storms(list/storms)
 	var/list/present = list()
 	for (var/datum/weather_system/S in weather_systems)
@@ -490,6 +516,7 @@ var/global/weather_shared_last_slot = null
 		if (!wanted[key])
 			weather_system_end(present[key])
 
+/// Drops old cached shared weather entries once the cache grows large.
 /proc/weather_shared_prune(slot)
 	if (weather_shared_cache.len < 200)
 		return

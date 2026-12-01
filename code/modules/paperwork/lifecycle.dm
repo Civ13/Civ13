@@ -7,6 +7,7 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 	should_save = FALSE
 
 // Snapshot recipients: retirement unregisters itself during this notification.
+/// Notifies the authoring sessions watching source of reason, except exempt. Returns TRUE when any listener existed.
 /decl/observ/paper_authoring/proc/notify(datum/source, reason, datum/paper_document_authoring/exempt = null)
 	var/list/listeners = event_sources[source]
 	if (!listeners)
@@ -19,15 +20,18 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 				error(e.desc)
 	return TRUE
 
+/// Notifies watching authoring sessions that source changed for reason. Returns FALSE without an event source.
 /proc/paper_authoring_notify(datum/source, reason, datum/paper_document_authoring/exempt = null)
 	if (!source || !GLOB.paper_authoring_event)
 		return FALSE
 	return GLOB.paper_authoring_event.notify(source, reason, exempt)
 
 // Physical checks only: movement must not serialize the document on every step.
+/// Returns TRUE when the controller still holds the pen and paper in a valid way.
 /datum/paper_document_authoring/proc/lifecycle_physical_current()
 	return controller && !controller.gc_destroyed && controller.loc && has_access(controller, TRUE) && writing_pen && !writing_pen.gc_destroyed && controller.get_active_hand() == writing_pen && writing_pen.loc == controller
 
+/// Starts watching source for changes. Returns FALSE when too many sources are watched.
 /datum/paper_document_authoring/proc/watch_lifecycle_source(datum/source)
 	if (!source)
 		return FALSE
@@ -50,6 +54,7 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 
 // Prepare a bounded subscription graph before registering any observer.
 // Include movable ancestors so raw relocation of a carrier is visible.
+/// Plans which paper, pen, controller and holder objects the session needs to watch.
 /datum/paper_document_authoring/proc/plan_lifecycle()
 	var/list/planned = list()
 	var/list/links = list()
@@ -73,6 +78,7 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 			node = node.loc
 	return list("sources" = planned, "links" = links)
 
+/// Starts watching the objects that can invalidate the session. Returns FALSE when it cannot.
 /datum/paper_document_authoring/proc/start_lifecycle()
 	if (lifecycle_bound || !lifecycle_physical_current() || !GLOB.paper_authoring_event || !GLOB.destroyed_event || !GLOB.moved_event || !GLOB.name_set_event || !GLOB.stat_set_event)
 		return FALSE
@@ -93,9 +99,11 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 
 // Remove only this session's direct subscription here. Parent forwarding
 // links are released from captured edges after all direct listeners are gone.
+/// Stops watching source for movement.
 /datum/paper_document_authoring/proc/unwatch_movement(atom/movable/source)
 	GLOB.moved_event.unregister(source, src, /datum/paper_document_authoring/proc/lifecycle_moved)
 
+/// Stops all lifecycle watching and closes the authoring window.
 /datum/paper_document_authoring/proc/stop_lifecycle()
 	var/datum/nanoui/old_ui = authoring_ui
 	authoring_ui = null
@@ -130,6 +138,7 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 				node = parent
 	return old_ui
 
+/// Binds a tgui window to the session for the lease holder. Returns TRUE when bound.
 /datum/paper_document_authoring/proc/bind_ui(mob/actor, lease, datum/nanoui/ui)
 	if (!lease || lease != session_lease || !can_mutate(actor, writing_pen) || !istype(ui, /datum/nanoui/tgui) || ui.gc_destroyed || !isnull(ui.ref) || ui.user != controller || ui.src_object != paper || authoring_ui || GLOB.paper_authoring_event.has_listeners(ui))
 		return FALSE
@@ -144,6 +153,7 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 		return FALSE
 	return TRUE
 
+/// Handles a lifecycle signal from source and ends the session when it is no longer valid.
 /datum/paper_document_authoring/proc/lifecycle_signal(datum/source, reason)
 	if (session_closed || !(source in lifecycle_sources))
 		return
@@ -155,6 +165,7 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 		authoring_ui = null
 	retire()
 
+/// Handles a watched object moving from old_loc to new_loc, ending the session if it left the writer's reach.
 /datum/paper_document_authoring/proc/lifecycle_moved(atom/movable/source, atom/old_loc, atom/new_loc)
 	if (session_closed || !(source in lifecycle_sources))
 		return
@@ -178,14 +189,17 @@ GLOBAL_DATUM_INIT(paper_authoring_event, /decl/observ/paper_authoring, new)
 	if (!lifecycle_physical_current())
 		retire()
 
+/// Ends the session when a watched object is destroyed.
 /datum/paper_document_authoring/proc/lifecycle_destroyed(datum/source)
 	if (!session_closed && (source in lifecycle_sources))
 		retire()
 
+/// Ends the session when the writer's state means they can no longer write.
 /datum/paper_document_authoring/proc/lifecycle_status(mob/living/source, old_stat, new_stat)
 	if (!session_closed && !lifecycle_physical_current())
 		retire()
 
+/// Ends the session when the paper is renamed.
 /datum/paper_document_authoring/proc/lifecycle_named(atom/source, old_name, new_name)
 	if (!session_closed && source == paper)
 		retire()

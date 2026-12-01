@@ -234,12 +234,14 @@
 	to_chat(holder, SPAN_NOTICE("You hold the door shut, but your arm is tiring."))
 	return FALSE
 
+/// Returns how hard human H can pull a car door, stronger with both hands free.
 /proc/car_door_pull_strength(mob/living/human/H)
 	. = max(0.1, H.getStatCoeff("strength"))
 	if (H.has_empty_hand(TRUE))
 		. *= CAR_DOOR_BOTH_HANDS
 
 // Chance (percent) a yank tears the door free.
+/// Returns the percent chance a door pull of strength pull beats a resistance of resist.
 /proc/car_door_yank_chance(pull, resist)
 	if (resist <= 0)
 		return 100
@@ -374,6 +376,7 @@
 	return ..()
 
 // Grab hold of the door of the vehicle you're in without having to click it.
+/// Verb that grabs hold of the car door beside you and holds it shut, or lets go.
 /mob/living/human/verb/hold_car_door()
 	set name = "Hold Car Door"
 	set desc = "Grab hold of the door beside you and hold it shut, or let go of it."

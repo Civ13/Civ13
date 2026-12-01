@@ -48,6 +48,7 @@
 
 // mob -> /datum/air_designer. A proc with a static list, not a global: the
 // world's global init proc has no room for more.
+/// Returns the shared list of currently open airship designer sessions.
 /proc/air_designers()
 	var/static/list/open
 	if (!open)
@@ -59,6 +60,7 @@
 // "part_<key>", as the vehicle designer names its own, because Windows serves
 // the browser's cache without case. Cut from the game's DMIs by
 // scripts/build_air_designer_icons.py.
+/// Returns the table mapping airship designer sprite names to their image files.
 /proc/air_designer_sprites()
 	var/static/list/table
 	if (!table)
@@ -123,6 +125,7 @@
 
 // A sheet for the window: list(name, engine, cc, crew, width, length, tiles).
 // Only the tiles with deck are listed.
+/// Returns the saved sheet of draught D as a list of its name, engine, size, crew and placed tiles.
 /proc/air_designer_sheet(datum/air_draught/D)
 	var/list/tiles = list()
 	for (var/row = 1, row <= D.length, row++)
@@ -133,6 +136,7 @@
 			tiles += list(list(col, row, C[1], C[2] ? C[2] : "", C[3] ? C[3] : ""))
 	return list(D.name, D.engine, D.cc, D.crew, D.width, D.length, tiles)
 
+/// Builds the data the airship designer page needs for designer A and draught D: deck, gas cell and part tables and current design.
 /proc/air_designer_data(datum/air_designer/A, datum/air_draught/D)
 	var/list/decks = list()
 	var/list/deck_table = air_draught_decks()
@@ -176,13 +180,16 @@
 		"HELP" = design_part_help_for("air_sheet"),
 	)
 
+/// Returns the airship designer page HTML with the data for A and D filled in.
 /proc/air_designer_html(datum/air_designer/A, datum/air_draught/D)
 	var/list/halves = splittext(air_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(air_designer_data(A, D)) + halves[2]
 
+/// Shows a status text in the airship designer window of user.
 /proc/air_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[AIR_DESIGNER_WINDOW].browser:airStatus")
 
+/// Sends the summary and design check results for draught D to the airship designer window of user.
 /proc/air_designer_stats(mob/user, datum/air_draught/D)
 	user << output(list2params(list(D.summary_text())), "[AIR_DESIGNER_WINDOW].browser:airStats")
 	var/datum/design_report/R = D.check_design()
@@ -229,6 +236,7 @@
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML template of the airship designer page.
 /proc/air_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Airship sheet</title><style>

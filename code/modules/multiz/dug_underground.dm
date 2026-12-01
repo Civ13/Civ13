@@ -35,6 +35,7 @@
 /turf/wall/rockwall/bedrock/take_damage(dam)
 	return
 
+/// Returns TRUE when this map supports digging down to an underground level.
 /proc/dug_underground_supported()
 	return map && map.dig_down_underground && building_base_maxz() == DUG_SURFACE_Z
 
@@ -43,6 +44,7 @@
 // it is admitted beside a surface up to the largest measured one, the
 // Americas (1132 x 920 and 848 x 1224); see DUG_UNFORMED_MEASURED_CELLS.
 #define DUG_UNFORMED_MEASURED_CELLS 1050000
+/// Returns TRUE when the world is small enough for an unformed underground level.
 /proc/dug_underground_fits()
 	return world.maxx * world.maxy <= DUG_UNFORMED_MEASURED_CELLS
 
@@ -88,6 +90,7 @@
 
 // How many open-air building levels stand above the compiled map: every added
 // level but the dug cave and an open practice level.
+/// Returns how many building levels have been built above the base levels.
 /proc/building_levels_built()
 	var/built = world.maxz - building_base_maxz() - underground_added_count()
 	if (practice_room_z && practice_room_z > building_base_maxz())
@@ -103,6 +106,7 @@
 // (underground_live_levels, turf_changing.dm) while those markers stand.
 var/global/underground_live_maxz = 0
 
+/// Returns the list of underground level z numbers, from shallowest to deepest.
 /proc/underground_levels()
 	if (!map)
 		return list()
@@ -126,11 +130,13 @@ var/global/underground_live_maxz = 0
 	return found
 
 // Forgets the kept answer: a load or an allocation changed the levels.
+/// Forgets the cached underground levels and returns the refreshed list.
 /proc/underground_levels_refresh()
 	underground_live_maxz = 0
 	return underground_levels()
 
 // How many levels this map may have under its surface, or 0 for none.
+/// Returns the number of underground levels this map allows.
 /proc/underground_depth_limit()
 	if (!map)
 		return 0
@@ -139,16 +145,19 @@ var/global/underground_live_maxz = 0
 	return dug_underground_supported() ? max(0, map.underground_depth) : 0
 
 // The underground levels added above the compiled map, and how many may be.
+/// Returns how many underground levels have been added beyond the compiled one.
 /proc/underground_added_count()
 	var/list/caves = underground_levels()
 	return caves.len - (map && map.underground_compiled_z ? 1 : 0)
 
+/// Returns how many more underground levels can be added.
 /proc/underground_added_limit()
 	var/limit = underground_depth_limit()
 	return limit ? limit - (map.underground_compiled_z ? 1 : 0) : 0
 
 // How deep z lies: 1 for the cave under the surface, 2 under that..., 0 when
 // z is not underground.
+/// Returns the underground depth of level z, or 0 if it is not underground.
 /proc/underground_depth_of(z)
 	if (!z)
 		return 0
@@ -157,15 +166,18 @@ var/global/underground_live_maxz = 0
 
 // TRUE for an underground level added above the compiled map: never a
 // building level, whatever its z.
+/// Returns the depth of level z if it is an added underground level.
 /proc/underground_added(z)
 	return z > building_base_maxz() && underground_depth_of(z)
 
 // The underground level at depth, or 0.
+/// Returns the z level at underground depth, or 0 if there is none.
 /proc/underground_z_at(depth)
 	var/list/caves = underground_levels()
 	return depth >= 1 && depth <= caves.len ? caves[depth] : 0
 
 // The ground level straight over the underground (z 1, or Gaia's z 2).
+/// Returns the z level of the surface above the underground levels.
 /proc/underground_surface_z()
 	var/list/caves = underground_levels()
 	if (!caves.len)
@@ -175,6 +187,7 @@ var/global/underground_live_maxz = 0
 
 // The physical z of the dug cave (the first added underground level of a
 // single-level map), or 0.
+/// Returns the z level of the first dug underground level, or 0 if none.
 /proc/dug_underground_z()
 	if (!dug_underground_supported())
 		return 0
@@ -190,6 +203,7 @@ var/global/list/multiz_column_caves
 var/global/multiz_column_maxz = 0
 var/global/multiz_column_practice = 0
 
+/// Returns the ordered list of connected z levels in the vertical column.
 /proc/multiz_column()
 	var/list/caves = underground_levels()
 	if (multiz_column_cache && caves == multiz_column_caves && multiz_column_maxz == world.maxz && multiz_column_practice == practice_room_z)
@@ -207,6 +221,7 @@ var/global/multiz_column_practice = 0
 	return column
 
 // Where a ladder, tunnel or falling item goes from z. 0 means solid ground.
+/// Returns the z level below z, or 0 if there is none.
 /proc/multiz_level_below(z)
 	if (practice_room_z && z == practice_room_z)
 		return 0
@@ -217,6 +232,7 @@ var/global/multiz_column_practice = 0
 	var/i = column.Find(z)
 	return i > 1 ? column[i - 1] : 0
 
+/// Returns the z level above z, or 0 if there is none.
 /proc/multiz_level_above(z)
 	if (practice_room_z && z == practice_room_z)
 		return 0
@@ -230,6 +246,7 @@ var/global/multiz_column_practice = 0
 // underground level can be world.maxz while lying under the surface, and an
 // added building level is open air over the surface (Gaia keeps one from
 // round start).
+/// Returns the top z level of the vertical column.
 /proc/multiz_top_z()
 	var/list/column = multiz_column()
 	var/top = column.len ? column[column.len] : world.maxz
@@ -240,6 +257,7 @@ var/global/multiz_column_practice = 0
 // The shared cave area. create = FALSE only looks for it: an area made here
 // joins the area registry at once, so a caller with nothing to put in it must
 // not make one.
+/// Returns the underground cave area, creating it if create is TRUE.
 /proc/dug_underground_area(create = TRUE)
 	for (var/area/caribbean/void/caves/A in world)
 		if (A.type == /area/caribbean/void/caves)
@@ -251,6 +269,7 @@ var/global/multiz_column_practice = 0
 // rock under it cares (docs/underground-level.md, "Water above"): "sea" under
 // deep saltwater, "wet" under a lake or a river, "mud" under shallows, swamp
 // and coast water, "lava" under lava, null under everything else.
+/// Returns what lies above underground turf: a terrain word for the surface turf, or null for plain ground.
 /proc/underground_above(turf/surface)
 	if (!surface)
 		return null
@@ -266,6 +285,7 @@ var/global/multiz_column_practice = 0
 	return "mud"
 
 // TRUE where surface tile T belongs to a river reach (river_flood.dm).
+/// Returns TRUE when a river flows over the underground cell at turf T.
 /proc/underground_river_at(turf/T)
 	if (!map)
 		return FALSE
@@ -277,6 +297,7 @@ var/global/multiz_column_practice = 0
 // The water or lava above underground cell T, as underground_above() reads it.
 // Only the cave straight under the surface feels water or lava overhead;
 // the levels under it lie beneath that cave's rock (see dug_underground_rock).
+/// Returns what lies above underground turf T, taking the level above it into account.
 /proc/underground_above_cell(turf/T)
 	if (!T)
 		return null
@@ -291,12 +312,14 @@ var/global/multiz_column_practice = 0
 // What the rock under surface tile T holds at depth: the cave under the
 // surface feels every kind of water above; deeper levels lie under that rock,
 // so only the sea floor and lava reach them.
+/// Returns what lies above the surface turf at the given depth, ignoring water that does not reach deep.
 /proc/underground_above_at(turf/surface, depth = 1)
 	var/above = underground_above(surface)
 	if (depth > 1 && (above == "wet" || above == "mud"))
 		return null
 	return above
 
+/// Returns the rock turf type used underground below surface at the given depth.
 /proc/dug_underground_rock(turf/surface, depth = 1)
 	switch (underground_above_at(surface, depth))
 		if ("sea")
@@ -320,13 +343,16 @@ var/global/multiz_column_practice = 0
 /obj/map_metadata/proc/underground_seed()
 	return ID
 
+/// Returns the seed text used to generate this map's underground.
 /proc/dug_underground_seed()
 	return map ? map.underground_seed() : "map"
 
+/// Returns a repeatable random value from 0 to 1 for the lattice point gx, gy and salt.
 /proc/dug_underground_lattice(salt, gx, gy)
 	var/hash = md5("[dug_underground_seed()]:[salt]:[gx]:[gy]")
 	return text2num(copytext(hash, 1, 7), 16) / 16777216
 
+/// Returns smooth repeatable noise for the cell at x, y using salt.
 /proc/dug_underground_noise(salt, x, y)
 	var/fx = (x - 1) / DUG_CAVE_NOISE_CELL
 	var/fy = (y - 1) / DUG_CAVE_NOISE_CELL
@@ -343,11 +369,13 @@ var/global/multiz_column_practice = 0
 	return top + (bottom - top) * ty
 
 // Per-cell jitter in [0, 1), so pocket edges are ragged but repeatable.
+/// Returns a repeatable random jitter value for the cell at x, y and depth.
 /proc/dug_underground_jitter(x, y, depth = 1)
 	var/hash = md5(depth > 1 ? "[dug_underground_seed()]:cell[depth]:[x]:[y]" : "[dug_underground_seed()]:cell:[x]:[y]")
 	return text2num(copytext(hash, 1, 5), 16) / 65536
 
 // Each depth has its own pockets and veins; the cave keeps its original seed.
+/// Returns the turf type the underground cell at x, y should have for the given surface and depth.
 /proc/dug_underground_cell(x, y, surface_z = DUG_SURFACE_Z, depth = 1)
 	if (x == 1 || y == 1 || x == world.maxx || y == world.maxy)
 		return /turf/wall/rockwall/bedrock
@@ -390,10 +418,12 @@ var/global/dug_underground_forming = FALSE
 	return
 
 // The cave straight under the surface: a compiled one, or the dug cave.
+/// Returns the z level of the first underground level.
 /proc/underground_level_z()
 	return underground_z_at(1)
 
 // Unformed rock: the native fill on any underground level.
+/// Returns TRUE when T is an underground cell that has not been formed yet.
 /proc/dug_underground_unformed(turf/T)
 	return T && istype(T, /turf/sky/building) && underground_depth_of(T.z)
 
@@ -413,6 +443,7 @@ var/global/dug_underground_forming = FALSE
 
 // Forms one unformed cell from the generator and lights it. With solid set,
 // a pocket cell forms as rock instead (the edge of a capped pocket).
+/// Forms the underground cell at T into its real turf, solid or open. Returns the resulting turf.
 /proc/dug_underground_form(turf/T, solid = FALSE)
 	if (!dug_underground_unformed(T))
 		return T
@@ -433,6 +464,7 @@ var/global/dug_underground_forming = FALSE
 
 // An open cell must never touch unformed rock: forms its eight neighbours,
 // and any cave pocket it breaks into, up to DUG_POCKET_LIMIT cells.
+/// Forms the underground cells around start. Returns how many were formed.
 /proc/dug_underground_form_around(turf/start)
 	// A load restores formed cells itself; forming around them would only be
 	// overwritten by the cells still to come.
@@ -482,6 +514,7 @@ var/global/dug_underground_forming = FALSE
 // Finds the open cells under lakes and rivers on underground level z, which
 // pour into the tunnels (flood_cellars.dm). Run once the level is in place
 // after a load; breaches are not saved.
+/// Scans underground level z for cells open to water above and lets it pour in. Returns how many it found.
 /proc/underground_breach_scan(z)
 	if (!z || underground_depth_of(z) != 1)
 		return 0
@@ -526,6 +559,7 @@ var/global/dug_underground_forming = FALSE
 	underground_hot_burn(AM)
 	return ..()
 
+/// Burns mob L for standing on hot rock.
 /proc/underground_hot_burn(mob/living/L)
 	if (!istype(L) || L.stat == DEAD)
 		return
@@ -534,6 +568,7 @@ var/global/dug_underground_forming = FALSE
 
 // Native lighting covers the startup levels only. Unformed cells need none;
 // formed cells of a restored cave get corners and overlays here.
+/// Sets the light level of the unformed cells on level z.
 /proc/dug_underground_light_level(z)
 	if (!created_lighting_corners_and_overlays || (map && (z in map.zlevels_without_lighting)))
 		return
@@ -550,6 +585,7 @@ var/global/dug_underground_forming = FALSE
 		TICK_CHECK
 
 // Why the underground level at depth cannot be dug into yet, or null.
+/// Returns the reason nobody can dig down to depth, or null if they can.
 /proc/underground_dig_error(depth = 1)
 	if (depth < 1 || depth > underground_depth_limit())
 		return "There is only bedrock below."
@@ -562,6 +598,7 @@ var/global/dug_underground_forming = FALSE
 		return "The ground is settling. Try again shortly."
 	return world_z_budget.error(world.maxz + 1, "underground")
 
+/// Returns the reason nobody can dig to the first underground level, or null if they can.
 /proc/dug_underground_error()
 	if (!dug_underground_supported())
 		return "There is only bedrock below."
@@ -569,6 +606,7 @@ var/global/dug_underground_forming = FALSE
 
 // Allocates the underground level at depth as unformed rock, under the
 // deepest one. Returns TRUE once it exists.
+/// Creates the underground level at depth if it does not exist. Returns TRUE when it exists.
 /proc/underground_create(depth = 1)
 	if (underground_z_at(depth))
 		return TRUE
@@ -607,6 +645,7 @@ var/global/dug_underground_forming = FALSE
 	log_game("Underground level [depth] created at z [target_z] ([world.maxx]x[world.maxy]), unformed.")
 	return underground_z_at(depth) == target_z
 
+/// Creates the first underground level. Returns TRUE when it exists.
 /proc/dug_underground_create()
 	if (!dug_underground_supported())
 		return FALSE
@@ -615,6 +654,7 @@ var/global/dug_underground_forming = FALSE
 // Restored worlds: the load regenerates unformed cells in the world's default
 // area, so the cave area is put back on them, and formed cells get the
 // lighting that startup did not build (it ran before the level existed).
+/// Restores the dug underground levels after a load and rescans them for breaches.
 /map_storage/proc/restore_dug_underground()
 	underground_levels_refresh()
 	// Open cells under lakes and rivers pour again (they are not saved).
@@ -645,6 +685,7 @@ var/global/dug_underground_forming = FALSE
 // for this, so the cave is always the first added level.
 var/global/dug_underground_boot_done = FALSE
 
+/// Tries to set up the underground level at boot. Returns TRUE when done.
 /proc/dug_underground_boot_try()
 	if (!map)
 		return FALSE
@@ -659,10 +700,12 @@ var/global/dug_underground_boot_done = FALSE
 	dug_underground_boot_done = TRUE
 	return TRUE
 
+/// Startup hook that begins setting up the dug underground level.
 /hook/startup/proc/dug_underground_level()
 	dug_underground_boot_loop()
 	return TRUE
 
+/// Retries underground setup every few seconds until it succeeds.
 /proc/dug_underground_boot_loop()
 	set waitfor = FALSE
 	while (!dug_underground_boot_try())
@@ -670,12 +713,14 @@ var/global/dug_underground_boot_done = FALSE
 
 // Shoring a tunnel is craftsmanship (crafting, squared); the digging itself
 // is labour (work_speed.dm) with the shovel in hand.
+/// Returns how long user takes to dig, given base time and their crafting skill and tool.
 /proc/dug_underground_dig_time(mob/living/human/user, base)
 	if (!istype(user))
 		return base
 	var/craft = user.getStatCoeff("crafting")
 	return work_delay(user, base / max(0.25, craft * craft), WORK_DIG, user.get_active_hand())
 
+/// Trains user's crafting and strength after finishing a dig.
 /proc/dug_underground_finish(mob/living/human/user)
 	user.adaptStat("crafting", 1)
 	user.adaptStat("strength", 1)
@@ -684,6 +729,7 @@ var/global/dug_underground_boot_done = FALSE
 // into the cave, and from any underground level up, or down into the next
 // level while the map's depth allows. Returns TRUE when it handled the
 // request, FALSE to fall back to the older fixed-level tunnel code.
+/// Lets user start digging a tunnel from where they stand. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel(mob/living/human/user)
 	if (!istype(user) || !underground_depth_limit())
 		return FALSE
@@ -707,9 +753,11 @@ var/global/dug_underground_boot_done = FALSE
 	return dug_underground_tunnel_up(user, here)
 
 // Each level down is harder going: half as long again per level.
+/// Returns the time a shaft down to depth takes to dig.
 /proc/underground_shaft_time(depth)
 	return 200 + 100 * (max(depth, 1) - 1)
 
+/// Digs a shaft down from here to depth for user. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel_down(mob/living/human/user, turf/floor/here, depth = 1)
 	if (locate(/obj/structure/multiz) in here)
 		to_chat(user, SPAN_WARNING("There already is something here."))
@@ -746,6 +794,7 @@ var/global/dug_underground_boot_done = FALSE
 
 // Checks (and with open = TRUE, clears) the cell under a tile, on the
 // underground level at depth.
+/// Opens or closes the hole in the level below here at depth. Returns TRUE on success.
 /proc/dug_underground_open_below(mob/living/human/user, turf/here, open, depth = 1)
 	var/dug = underground_z_at(depth)
 	if (!dug)
@@ -768,6 +817,7 @@ var/global/dug_underground_boot_done = FALSE
 	dug_underground_form_around(below)
 	return below
 
+/// Digs a shaft up from here to the level above for user. Returns TRUE if it handled the action.
 /proc/dug_underground_tunnel_up(mob/living/human/user, turf/floor/here)
 	if (locate(/obj/structure/multiz) in here)
 		to_chat(user, SPAN_WARNING("There already is something here."))
@@ -805,6 +855,7 @@ var/global/dug_underground_boot_done = FALSE
 
 // An underground cell a shaft from below cannot open: solid stone, hot rock,
 // or something already standing there.
+/// Returns TRUE when turf T blocks a shaft from being dug through it.
 /proc/underground_shaft_blocked(turf/T)
 	if (!T || T.quarry_hardness() || dug_underground_unformed(T) || istype(T, /turf/wall) || istype(T, /turf/floor/dirt/underground/hot))
 		return TRUE
@@ -813,6 +864,7 @@ var/global/dug_underground_boot_done = FALSE
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when the surface turf above cannot be dug through.
 /proc/dug_underground_surface_blocked(turf/above)
 	var/turf/floor/F = above
 	if (!istype(F) || !F.is_diggable || istype(F, /turf/floor/beach/water) || istype(F, /turf/floor/lava))
@@ -827,6 +879,7 @@ var/global/dug_underground_boot_done = FALSE
 
 // Admin > Debug: what every level holds, so staff can see how far play has
 // reached into the cave and the open-air levels (docs/underground-level.md).
+/// Returns the name used for level z in the level report.
 /proc/level_report_name(z)
 	if (z == practice_room_z)
 		return "practice rooms"
@@ -838,6 +891,7 @@ var/global/dug_underground_boot_done = FALSE
 		return "ground"
 	return "open air"
 
+/// Returns the counts of formed and open cells on level z for the level report.
 /proc/level_report_counts(z)
 	var/formed = 0
 	var/open = 0
@@ -849,6 +903,7 @@ var/global/dug_underground_boot_done = FALSE
 		CHECK_TICK
 	return list(formed, open)
 
+/// Shows the number of formed cells on every level.
 /client/proc/underground_level_report()
 	set category = "Debug"
 	set name = "Level Report"

@@ -31,6 +31,7 @@ var/global/list/hoist_exempt_types = list(
 	/obj/structure/workshop_machine/shear_legs,
 )
 
+/// Returns TRUE when atom A is heavy enough to need a hoist to move between levels.
 /proc/needs_hoist(atom/movable/A)
 	if (!isobj(A))
 		return FALSE
@@ -50,6 +51,7 @@ var/global/list/wheeled_load_types = list(
 	/obj/structure/vehicle/carriage,
 )
 
+/// Returns TRUE when atom A is a wheeled load.
 /proc/is_wheeled_load(atom/movable/A)
 	for (var/wheeled in wheeled_load_types)
 		if (istype(A, wheeled))
@@ -64,6 +66,7 @@ var/global/list/wheeled_load_types = list(
 // A ramp (ramps.dm) carries what stairs do, and with carries at RAMP_WHEELS
 // wheeled loads too; at RAMP_HEAVY a hoist-only load goes up with a helper
 // beside the hauler.
+/// Returns text explaining why load A cannot be moved between levels, or null if it can.
 /proc/level_change_load_problem(atom/movable/A, ladder = FALSE, carries = 0, mob/living/hauler = null)
 	if (!A)
 		return null
@@ -88,6 +91,7 @@ var/global/list/wheeled_load_types = list(
 
 // Another person who can help haul a heavy load up a gentle ramp: awake,
 // free and standing beside the hauler or the load.
+/// Returns a helper who can assist hauler with moving a load up a ramp, or null.
 /proc/ramp_haul_helper(mob/living/hauler, atom/movable/load)
 	if (!hauler || !load || !isturf(hauler.loc))
 		return null
@@ -100,6 +104,7 @@ var/global/list/wheeled_load_types = list(
 // TRUE, with the reason told to the climber, when what they pull cannot go
 // on a ladder. Every ladder climb in multiz/structures.dm asks this before
 // and after the wait.
+/// Returns TRUE and warns when M is pulling a load a ladder will not take.
 /proc/ladder_refuses_load(mob/M)
 	if (!M || !M.pulling)
 		return FALSE
@@ -111,6 +116,7 @@ var/global/list/wheeled_load_types = list(
 
 // Stairs or a ramp, before the climber moves: let go of what cannot come
 // along, with the reason, and keep hold of what can.
+/// Checks whether the load M is pulling can use the stairs to destination, and drops it if not.
 /proc/stairs_check_load(mob/living/M, turf/destination, obj/covers/route = null)
 	if (!M || !M.pulling)
 		return
@@ -126,6 +132,7 @@ var/global/list/wheeled_load_types = list(
 // Stairs, after the climber has moved: what they still pull lands on their
 // tile, so the pull holds and the next step drags it on. Someone sitting in a
 // pulled chair comes with it.
+/// Brings the load M is pulling, and any rider, along after M takes the stairs.
 /proc/stairs_bring_load(mob/living/M)
 	if (!M || !M.pulling || !isturf(M.loc) || QDELETED(M.pulling))
 		return

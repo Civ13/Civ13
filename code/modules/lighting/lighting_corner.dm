@@ -27,11 +27,13 @@
 
 // Direction from this corner to the master turf T (one of the four turfs
 // around the corner). This is what the masters list used to store per turf.
+/// Returns the direction from this corner to turf T.
 /datum/lighting_corner/proc/master_direction(var/turf/T)
 	return ((T.x > x) ? EAST : WEST) | ((T.y > y) ? NORTH : SOUTH)
 
 // The master turf in the given LIGHTING_CORNER_DIAGONAL direction (NE, SE,
 // SW, NW), or null past the map border.
+/// Returns the turf touching this corner at position i (1 to 4), or null.
 /datum/lighting_corner/proc/master_turf(var/i)
 	switch(i)
 		if (1)
@@ -47,6 +49,7 @@
 // The master a light source attributes this corner to. Startup creates each
 // corner from the lowest turf index that touches it, which is the south-west
 // master; use that turf whenever it exists so the choice is deterministic.
+/// Returns the first existing turf touching this corner, or null if none.
 /datum/lighting_corner/proc/first_master()
 	var/turf/T = master_turf(3)
 	if (T)
@@ -59,6 +62,7 @@
 		return T
 	return master_turf(1)
 
+/// Returns how many of the four turfs touching this corner exist.
 /datum/lighting_corner/proc/master_count()
 	. = 0
 	for (var/i = 1, i <= 4, i++)
@@ -110,6 +114,7 @@
 			if (!startup_activity || created_lighting_corners_and_overlays)
 				update_active()
 
+/// Marks this corner active and starts updating it, waiting out lighting startup when needed.
 /datum/lighting_corner/proc/update_active(var/startup_owner = FALSE)
 	// Direct clear/area-change requests also respect the startup barrier.
 	var/startup_request = FALSE
@@ -128,6 +133,7 @@
 			break
 
 // God that was a mess, now to do the rest of the corner code! Hooray!
+/// Adds the red, green and blue deltas to this corner's light and queues it for update.
 /datum/lighting_corner/proc/update_lumcount(var/delta_r, var/delta_g, var/delta_b)
 //(time_of_day2luminosity[time_of_day] * window_coeff
 	lum_r += delta_r

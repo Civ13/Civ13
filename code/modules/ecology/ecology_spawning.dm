@@ -82,6 +82,7 @@ var/global/ecology_admin_disabled = FALSE
 
 // Living wild animals of this species. Counts the whole world each call; the
 // spawner itself uses one shared census per cycle instead.
+/// Returns how many wild animals of this species currently exist.
 /datum/ecology_species/proc/population()
 	var/total = 0
 	for (var/mob/living/simple_animal/A in living_mob_list)
@@ -89,6 +90,7 @@ var/global/ecology_admin_disabled = FALSE
 			total++
 	return total
 
+/// Returns TRUE when A is a living, untamed animal that counts toward wildlife populations.
 /proc/ecology_wild_animal(mob/living/simple_animal/A)
 	if (!istype(A) || QDELETED(A) || A.stat == DEAD || A.client || A.key)
 		return FALSE
@@ -99,11 +101,13 @@ var/global/ecology_admin_disabled = FALSE
 		return FALSE
 	return TRUE
 
+/// Creates an ecology species entry from its name, types, biomes, ground, density and herd size.
 /proc/eco_species(name, list/types, list/biomes, grounds, density, max_target, herd_min = 1, herd_max = 1, list/covers = null, list/excludes = null)
 	return new /datum/ecology_species(name, types, 0, biomes, grounds, density, max_target, herd_min, herd_max, covers, excludes)
 
 // Density is animals per 1000 tiles of matching ground; max_target caps a big
 // map. Targets stay below each registry's breeding cap so breeding still works.
+/// Returns the default list of wild species the spawner manages.
 /proc/ecology_default_species()
 	var/G = ECO_GRASS
 	var/D = ECO_DIRT
@@ -161,6 +165,7 @@ var/global/ecology_admin_disabled = FALSE
 		roster += ecology_northern_species()
 	return roster
 
+/// Returns the list of northern species for cold maps.
 /proc/ecology_northern_species()
 	var/G = ECO_GRASS
 	var/P = ECO_WINTER_PASTURE
@@ -173,6 +178,7 @@ var/global/ecology_admin_disabled = FALSE
 // Most specific species whose covered base is an ancestor of the type, or null.
 var/global/list/ecology_species_table = null
 
+/// Returns the species table currently in use.
 /proc/ecology_species_list()
 	if (ecology_spawner && ecology_spawner.species)
 		return ecology_spawner.species
@@ -180,6 +186,7 @@ var/global/list/ecology_species_table = null
 		ecology_species_table = ecology_default_species()
 	return ecology_species_table
 
+/// Returns the species in table that best matches path, or null.
 /proc/ecology_match_species(path, list/table)
 	var/datum/ecology_species/best = null
 	var/best_len = 0
@@ -197,6 +204,7 @@ var/global/list/ecology_species_table = null
 				best_len = length("[base]")
 	return best
 
+/// Returns the ecology species that the animal type path belongs to, or null.
 /proc/ecology_species_for_type(path)
 	if (!ispath(path))
 		return null
@@ -206,6 +214,7 @@ var/global/list/ecology_species_table = null
 
 // Map spawners stay quiet where ecology spawning runs and this map has
 // habitat for their species. Others (caves, special creatures) keep working.
+/// Returns TRUE when the ecology spawner supplies animals of path instead of the map spawner.
 /proc/ecology_replaces_spawner(path)
 	if (!map || !map.ecology_wildlife || !ecology_spawner || !ecology_spawner.enabled || ecology_spawner.indexed_at < 0)
 		return FALSE
@@ -235,6 +244,7 @@ var/global/list/ecology_species_table = null
 	expedition_land_tune_species(species) // a land across the sea: its own game is plentiful (land_resources.dm)
 
 // Cached per spawner: the species table can be replaced (tests, admin edits).
+/// Returns the species matching path, using a cache.
 /datum/ecology_spawner/proc/species_for_type(path)
 	if (!type_cache || type_cache["table"] != species)
 		type_cache = list("table" = species)
@@ -250,9 +260,11 @@ var/global/list/ecology_species_table = null
 		return TRUE
 	return ..()
 
+/// Returns the world time in seconds.
 /datum/ecology_spawner/proc/now_seconds()
 	return round(world.time / 10)
 
+/// Turns the spawner on and starts its cycle. Returns FALSE when it is already on.
 /datum/ecology_spawner/proc/start()
 	if (enabled)
 		return FALSE
@@ -268,6 +280,7 @@ var/global/list/ecology_species_table = null
 			sleep(ECOLOGY_CYCLE)
 	return TRUE
 
+/// Turns the spawner off. Returns FALSE when it is already off.
 /datum/ecology_spawner/proc/stop()
 	if (!enabled)
 		return FALSE
@@ -278,12 +291,14 @@ var/global/list/ecology_species_table = null
 	heatmap = null
 	return TRUE
 
+/// Returns the heatmap cell row for turf T as z, x cell, y cell, or null.
 /proc/ecology_cell_row(turf/T)
 	if (!T)
 		return null
 	return list(T.z, round((T.x - 1) / ECOLOGY_CELL_SIZE) + 1, round((T.y - 1) / ECOLOGY_CELL_SIZE) + 1)
 
 // Active, non-AFK players in the world. Ghosts and lobby players do not count as activity.
+/// Returns the heatmap cell rows currently occupied by active players.
 /datum/ecology_spawner/proc/activity_rows()
 	var/list/rows = list()
 	var/list/seen = list()
@@ -301,6 +316,7 @@ var/global/list/ecology_species_table = null
 		rows += list(row)
 	return rows
 
+/// Samples where players are into the activity heatmap. Returns FALSE when coverage cannot be known.
 /datum/ecology_spawner/proc/sample_activity()
 	var/list/rows = activity_rows()
 	// More distinct occupied cells than one complete sample allows: hold
@@ -312,6 +328,7 @@ var/global/list/ecology_species_table = null
 	return heatmap.sample(now_seconds(), rows, TRUE, heatmap.epoch)
 
 // No client's eye or body may be close enough to see the spawn happen.
+/// Returns TRUE when a player can see or stands within margin tiles of T.
 /proc/ecology_visible_to_players(turf/T, margin = ECOLOGY_VIEW_MARGIN)
 	for (var/client/C in clients)
 		var/turf/eye = get_turf(C.eye)
@@ -324,6 +341,7 @@ var/global/list/ecology_species_table = null
 
 // Natural ground class of a turf, or 0. Farmland, caves, deep water, ice,
 // salt water and off-world regolith are never wildlife ground.
+/// Returns the ground type flag of T, or 0 when it is dense or unsuitable.
 /proc/ecology_ground(turf/T)
 	if (!T || T.density)
 		return 0
@@ -349,6 +367,7 @@ var/global/list/ecology_species_table = null
 
 // Winter grass remains snow for existing species and foraging tables.
 // The habitat index adds a bit for animals which need the edible cover.
+/// Returns the ground flags of T, adding the winter pasture flag on snowy grass.
 /proc/ecology_habitat_ground(turf/T)
 	var/ground = ecology_ground(T)
 	if (ground == ECO_SNOW && istype(T, /turf/floor/winter/grass))
@@ -356,6 +375,7 @@ var/global/list/ecology_species_table = null
 	return ground
 
 // Climate of an open outdoor area with air and gravity, or null.
+/// Returns the climate of the outdoor area at T, or null when it is not open outdoors.
 /proc/ecology_outdoor_climate(turf/T)
 	var/area/A = get_area(T)
 	if (!A || A.location != AREA_OUTSIDE || A.is_void_area || A.no_air || !A.has_gravity)
@@ -367,20 +387,24 @@ var/global/list/ecology_species_table = null
 // unformed rock) or of a door, so cave mouths and doorways stay open.
 #define TREE_CLEARANCE 2
 
+/// Returns TRUE when path is a tree type that needs clear space around it.
 /proc/tree_clearance_type(path)
 	return ispath(path, /obj/structure/wild/tree) || ispath(path, /obj/structure/wild/palm) || ispath(path, /obj/structure/wild/jungle) || ispath(path, /obj/structure/wild/largejungle) || ispath(path, /obj/structure/wild/bamboo)
 
+/// Returns TRUE when T is rock or an underground wall that counts against tree clearance.
 /proc/tree_clearance_rock(turf/T)
 	if (istype(T, /turf/wall/rockwall) || istype(T, /turf/sky/building/unformed))
 		return TRUE
 	return istype(T, /turf/floor/dirt/underground) && T.density
 
+/// Returns TRUE when O is a door or gate that counts against tree clearance.
 /proc/tree_clearance_door(obj/O)
 	if (istype(O, /obj/structure/simple_door) || istype(O, /obj/structure/gate) || istype(O, /obj/structure/grille/chainlinkfence/door))
 		return TRUE
 	return istype(O, /obj/covers) && findtext("[O.type]", "door")
 
 // TRUE when T is within TREE_CLEARANCE tiles of underground rock or a door.
+/// Returns TRUE when T is too close to rock or doors for a tree.
 /proc/tree_site_crowded(turf/T)
 	if (!T)
 		return TRUE
@@ -393,6 +417,7 @@ var/global/list/ecology_species_table = null
 	return FALSE
 
 // A regrowing stump can ignore itself; all other occupants use the same rules.
+/// Returns TRUE when something dense or built on T blocks a spawn, ignoring the given atom.
 /proc/ecology_site_blocked(turf/T, atom/movable/ignored = null)
 	for (var/atom/movable/AM in T)
 		if (AM == ignored)
@@ -401,6 +426,7 @@ var/global/list/ecology_species_table = null
 			return TRUE
 	return FALSE
 
+/// Returns the reason T is not a habitat (ground, habitat, roofed, and so on), or null when it fits.
 /proc/ecology_habitat_error(turf/T, list/biomes, grounds = ECO_GRASS | ECO_DIRT)
 	if (!T || !(ecology_habitat_ground(T) & grounds))
 		return "ground"
@@ -418,6 +444,7 @@ var/global/list/ecology_species_table = null
 // Samples a few turfs in every 8x8 cell of every level. Areas rarely change,
 // so the index is rebuilt only every half hour; each spawn still checks the
 // actual turf. Bounded: (maxx/8)*(maxy/8)*maxz*6 samples, yielding as it goes.
+/// Samples the world to build the index of habitat cells for each biome and ground type.
 /datum/ecology_spawner/proc/build_index()
 	habitat_cells = list()
 	habitat_hits = list()
@@ -452,6 +479,7 @@ var/global/list/ecology_species_table = null
 	indexed_at = world.time
 	size_targets()
 
+/// Sizes each species' population target from its habitat and density, within the map's cap.
 /datum/ecology_spawner/proc/size_targets()
 	var/cap = map ? map.ecology_wildlife_cap : 450
 	var/scale_density = map ? map.ecology_density_scale : 2
@@ -476,6 +504,7 @@ var/global/list/ecology_species_table = null
 
 // Fills S.habitat_keys and S.habitat_tiles from the habitat index. Returns
 // the habitat tiles, or 0 when there is too little ground to count.
+/// Finds the habitat cells and tiles that species S can use.
 /datum/ecology_spawner/proc/index_habitat(datum/ecology_species/S)
 	var/tile_per_hit = (ECOLOGY_CELL_SIZE * ECOLOGY_CELL_SIZE) / ECOLOGY_INDEX_SAMPLES
 	S.habitat_keys = list()
@@ -488,6 +517,7 @@ var/global/list/ecology_species_table = null
 	return S.habitat_tiles < ECOLOGY_MIN_HABITAT ? 0 : S.habitat_tiles
 
 // Living wild animals per species, one pass over the living mobs.
+/// Counts the living wild animals of each species and returns the counts.
 /datum/ecology_spawner/proc/census()
 	var/list/counts = list()
 	for (var/datum/ecology_species/S in species)
@@ -501,6 +531,7 @@ var/global/list/ecology_species_table = null
 	last_census = counts
 	return counts
 
+/// Returns a random habitat turf for species S, or null.
 /datum/ecology_spawner/proc/random_habitat_turf(datum/ecology_species/S)
 	if (habitat_cells && S.habitat_keys.len)
 		var/key = pick(S.habitat_keys)
@@ -513,6 +544,7 @@ var/global/list/ecology_species_table = null
 	return locate(rand(1, world.maxx), rand(1, world.maxy), rand(1, multiz_top_z()))
 
 // Returns the turf used, or null. Picks random habitat candidates; never scans the world.
+/// Finds a quiet habitat turf for species S away from players, or null.
 /datum/ecology_spawner/proc/find_site(datum/ecology_species/S)
 	var/now = now_seconds()
 	for (var/i = 1, i <= ECOLOGY_ATTEMPTS, i++)
@@ -532,6 +564,7 @@ var/global/list/ecology_species_table = null
 	return null
 
 // Places up to count animals of S around site, alternating sexes. Returns how many.
+/// Spawns a herd of count animals of species S around site. Returns how many were placed.
 /datum/ecology_spawner/proc/spawn_herd(datum/ecology_species/S, turf/site, count)
 	var/placed = 0
 	var/offset = rand(0, S.spawn_types.len - 1)
@@ -555,6 +588,7 @@ var/global/list/ecology_species_table = null
 		placed++
 	return placed
 
+/// Runs one spawning cycle: samples activity, counts animals and spawns where species are below target.
 /datum/ecology_spawner/proc/cycle()
 	if (!enabled || !heatmap)
 		return 0
@@ -637,9 +671,11 @@ var/global/ecology_rest_phase = 0
 var/global/ecology_world_unwatched = FALSE
 
 // Once per full pass over the living mobs (a fire can resume a snapshot).
+/// Advances the resting phase counter used to spread out animal rest checks.
 /proc/ecology_advance_rest_phase()
 	ecology_rest_phase = (ecology_rest_phase + 1) % ECOLOGY_REST_EVERY
 
+/// Rebuilds the grid of cells that have players nearby.
 /proc/ecology_refresh_observers()
 	var/list/turfs = list()
 	for (var/client/C in clients)
@@ -675,12 +711,15 @@ var/global/ecology_world_unwatched = FALSE
 	ecology_observer_cells = cells
 	ecology_world_unwatched = !length(clients) && !length(agent_characters)
 
+/// Returns how many observer grid columns the world has.
 /proc/ecology_cell_columns()
 	return round((world.maxx - 1) / ECOLOGY_AWAKE_RANGE) + 1
 
+/// Returns how many observer grid rows the world has.
 /proc/ecology_cell_rows()
 	return round((world.maxy - 1) / ECOLOGY_AWAKE_RANGE) + 1
 
+/// Returns the observer grid index of x, y.
 /proc/ecology_cell_index(x, y, rows)
 	return round((x - 1) / ECOLOGY_AWAKE_RANGE) * rows + round((y - 1) / ECOLOGY_AWAKE_RANGE) + 1
 
@@ -690,12 +729,14 @@ var/global/ecology_world_unwatched = FALSE
 // so carcasses still rot away.
 // Val (2026-11-14): they also hold still while their level is being saved,
 // like players, so a save never captures an animal mid-step.
+/// Returns TRUE when animal A should be frozen because nobody is watching or its level is being saved.
 /proc/ecology_animal_frozen(mob/living/simple_animal/A)
 	if (!istype(A) || A.client || A.stat == DEAD)
 		return FALSE
 	return ecology_world_unwatched || persistence_animal_save_frozen(A)
 
 // TRUE while A's level is being captured (persistence_freeze_level).
+/// Returns TRUE when A stands on a level that is frozen for a world save.
 /proc/persistence_animal_save_frozen(mob/living/simple_animal/A)
 	if (!persistence_frozen_levels.len)
 		return FALSE
@@ -705,6 +746,7 @@ var/global/ecology_world_unwatched = FALSE
 // Called by persistence_freeze_level when a level's capture begins: every
 // animal on it stops at once, instead of waiting for the mob process (which
 // the save's own yields can delay) to hold it on its next pass.
+/// Holds still every animal that is frozen on level z.
 /proc/persistence_hold_level_animals(z)
 	for (var/mob/living/simple_animal/A in mob_list)
 		if (A.z == z && ecology_animal_frozen(A))
@@ -719,6 +761,7 @@ var/global/ecology_world_unwatched = FALSE
 // own tile through the normal transaction; ai_step() then refuses the next
 // one. Nothing is stored to resume: once someone connects, Life() runs again
 // and the AI picks fresh movement as usual.
+/// Stops this animal's walking and pursuit so it stands still.
 /mob/living/simple_animal/proc/ecology_hold_still()
 	if (npc_subtile_follow || npc_subtile_flee || npc_subtile_pet_walk || npc_subtile_wild_walk || npc_subtile_pursuit || npc_subtile_pending_intent)
 		npc_subtile_pending_intent = null
@@ -728,6 +771,7 @@ var/global/ecology_world_unwatched = FALSE
 		walk(src, 0)
 
 // TRUE when an observer stands within ECOLOGY_AWAKE_RANGE of T, one level up or down included.
+/// Returns TRUE when a player is near enough to turf T to wake animals there.
 /proc/ecology_observer_near(turf/T)
 	if (ecology_observer_cells.len)
 		var/columns = ecology_observer_columns
@@ -752,6 +796,7 @@ var/global/ecology_world_unwatched = FALSE
 							return TRUE
 	return FALSE
 
+/// Returns TRUE when animal A is calm and unobserved enough to be put to rest.
 /proc/ecology_animal_resting(mob/living/simple_animal/A)
 	if (!istype(A) || A.client || A.stat == DEAD || istype(A, /mob/living/simple_animal/hostile/human))
 		return FALSE
@@ -771,6 +816,7 @@ var/global/ecology_world_unwatched = FALSE
 // Starts ecology spawning once a round is playing on a map that wants it,
 // including after a world load. Called by the ticker process every 2 seconds;
 // cheap when already running. An admin toggle-off holds it until restart.
+/// Starts the ecology spawner automatically once the round is playing, unless an admin disabled it.
 /proc/ecology_autostart_check()
 	if (ecology_admin_disabled || !map || !map.ecology_wildlife)
 		return
@@ -783,6 +829,7 @@ var/global/ecology_world_unwatched = FALSE
 	ecology_spawner.start()
 	log_game("Ecology spawning started on [map.title].")
 
+/// Admin verb that turns wild plant and animal spawning on or off.
 /client/proc/toggle_ecology_spawning()
 	set category = "Debug"
 	set name = "Toggle Ecology Spawning"
@@ -802,6 +849,7 @@ var/global/ecology_world_unwatched = FALSE
 	message_admins("[key_name(src)] [state] ecology spawning.", key_name(src))
 	log_admin("[key_name(src)] [state] ecology spawning.")
 
+/// Admin verb that reports what ecology spawning and regrowth have done.
 /client/proc/ecology_spawning_status()
 	set category = "Debug"
 	set name = "Ecology Spawning Status"

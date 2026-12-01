@@ -5,6 +5,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 // Every region of a shard group keeps one preferences file per account beside
 // the region folders, so settings, tutorial progress and HUD choices travel with
 // the player from region to region. A lone server keeps SQL/charprefs.txt.
+/// Returns the shared preferences location for account, or null when sharing is unavailable.
 /proc/shared_prefs_path(account)
 	if (!istext(account) || !length(account) || account != ckey(account))
 		return null
@@ -14,11 +15,13 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 
 // The gateway only passes players on; its fresh, unseen preferences never
 // replace what the player chose in their lands.
+/// Returns TRUE when this server may write shared preferences.
 /proc/shared_prefs_writable()
 	return shard_group && shard_group.enabled && shard_group.kind != "GATEWAY"
 
 // The rows of one account's file in the shape the loaders walk: the row, then
 // an empty end (they stop one short of the last entry, as for charprefs.txt).
+/// Returns the preference rows parsed from shared preferences text.
 /proc/shared_prefs_rows(text)
 	if (!istext(text) || !length(text))
 		return list()
@@ -30,6 +33,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 		return list()
 	return list(text, "")
 
+/// Returns the preference rows stored in the file at path.
 /proc/charprefs_file_rows(path)
 	if (!fexists(path))
 		return list()
@@ -38,6 +42,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 		return list()
 	return splittext(replacetext(text, ascii2text(13), ""), "|||\n")
 
+/// Returns the row in rows that belongs to account, or null.
 /proc/charprefs_row_for(list/rows, account)
 	for (var/i = 1, i < rows.len, i++)
 		var/list/fields = splittext(rows[i], ";")
@@ -47,6 +52,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 
 // Replaces the account's file without ever leaving it missing, so another
 // region reading it mid-write never falls back to an older regional copy.
+/// Writes row as the shared preferences of account. Returns TRUE on success.
 /proc/write_shared_prefs(account, row)
 	var/path = shared_prefs_path(account)
 	if (!path || !shared_prefs_writable() || !istext(row))
@@ -55,6 +61,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 
 // Before an account has its shared file, its settings are in each region's own
 // SQL/charprefs.txt, searched in account_region_copies order.
+/// Returns this player's preferences row from another region's copy, or null.
 /datum/preferences/proc/regional_charprefs_row()
 	for (var/path in account_region_copies("SQL/charprefs.txt"))
 		var/row = charprefs_row_for(charprefs_file_rows(path), client_ckey)
@@ -64,6 +71,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 
 // The stored rows this account loads from: its shared file in a shard group
 // (seeded from a regional row until it is first written), else charprefs.txt.
+/// Returns the stored preference rows, from shared storage when available.
 /datum/preferences/proc/stored_charprefs()
 	var/path = shared_prefs_path(client_ckey)
 	if (!path)
@@ -73,11 +81,13 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 	var/row = regional_charprefs_row()
 	return row ? list(row, "") : list()
 
+/// Returns TRUE when saved preferences exist for this player in l_charprefs.
 /datum/preferences/proc/preferences_exist(var/list/l_charprefs = list())
 	if (isemptylist(l_charprefs))
 		return FALSE
 	return !!charprefs_row_for(l_charprefs, client_ckey)
 
+/// Loads this player's saved preferences. Returns FALSE when they cannot be loaded.
 /datum/preferences/proc/load_preferences(var/list/charprefs = list())
 
 	if (!client_ckey)
@@ -142,6 +152,7 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 
 	return TRUE
 
+/// Saves this player's preferences. Returns FALSE when they cannot be saved.
 /datum/preferences/proc/save_preferences(var/list/charprefs = list())
 
 	if (!client || !client_ckey || !client.key)

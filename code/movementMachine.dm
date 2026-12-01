@@ -21,10 +21,12 @@ var/movementMachine/movementMachine = null
 		return FALSE
 	return TRUE
 
+/// Starts the movement machine loop.
 /movementMachine/proc/start()
 	spawn (0)
 		process()
 
+/// Main loop that moves clients holding movement keys and tracks tick usage.
 /movementMachine/proc/process()
 
 	while (TRUE)
@@ -76,12 +78,14 @@ var/movementMachine/movementMachine = null
 #undef SECONDS
 
 
+/// Returns TRUE when mob M holds a direction and may take its next step now.
 /movementMachine/proc/held_movement_ready(var/mob/M)
 	// A click-to-move route steers the held axes (click_route.dm).
 	if (M && M.click_route)
 		M.click_route.steer()
 	return M && M.client && (M.movement_eastwest || M.movement_northsouth) && M.client.canmove && !M.client.moving && world.time >= M.client.move_delay && (!M.movement_fine || world.time >= M.client.fine_offset_glide_at)
 
+/// Works out the direction of mob M's held keys, including diagonals, and starts the step.
 /movementMachine/proc/begin_held_movement(var/mob/M)
 	var/diag = FALSE
 	var/movedir = M.movement_northsouth ? M.movement_northsouth : M.movement_eastwest
@@ -104,6 +108,7 @@ var/movementMachine/movementMachine = null
 		if (H.football && H.football.owner == H)
 			H.football.update_movement()
 
+/// Moves the client of mob M one step in movedir and then continues held movement.
 /movementMachine/proc/do_movement(var/mob/M, movedir, diag)
 	set waitfor = FALSE
 	if (M && M.client)
@@ -124,6 +129,7 @@ var/movementMachine/movementMachine = null
 		C.movement_busy = FALSE
 		movementMachine_clients |= C
 
+/// Waits for the step delay to pass and then continues held movement for mob M.
 /movementMachine/proc/do_movement_continued(var/mob/M, started = null, client/C = null)
 	set waitfor = FALSE
 	var/movtoset = 0
@@ -149,6 +155,7 @@ var/movementMachine/movementMachine = null
 		M.client.movement_busy = FALSE
 		movementMachine_clients += M.client
 
+/// Returns the average tick usage over the last twenty loops.
 /movementMachine/proc/average_tick_usage()
 	if (!last_twenty_tick_usage_times.len)
 		return 0

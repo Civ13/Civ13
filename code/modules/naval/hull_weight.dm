@@ -19,6 +19,7 @@
 	var/tmp/structure_weight = 0
 
 // The vehicle hull material a floor is made of, for vehicle_hull_stats().
+/// Returns the material class of floor C for weight purposes: aluminium, steel or wood.
 /proc/hull_floor_material(obj/covers/C)
 	switch (lowertext("[C.material]"))
 		if ("aluminium", "aluminum")
@@ -28,15 +29,18 @@
 	return "wood"
 
 // What a tile of this floor weighs in tiles of plank hull.
+/// Returns the relative weight of floor C compared to wood planking.
 /proc/hull_floor_weight(obj/covers/C)
 	return hull_material_weight(hull_floor_material(C))
 
+/// Returns the weight of a hull material relative to wood planking.
 /proc/hull_material_weight(hull)
 	var/list/plank = vehicle_hull_stats("wood")
 	var/list/stats = vehicle_hull_stats(hull)
 	return round((stats ? stats[1] : 1) / plank[1], 0.01)
 
 // TRUE when this body's floors weigh on her drives here.
+/// Returns TRUE when this body counts floor weight. FALSE by default.
 /datum/craft_body/proc/weighs_floors()
 	return FALSE
 
@@ -48,6 +52,7 @@
 
 // Counts her floors from the walk of fit_drives(): what they weigh past one
 // plank tile for each tile of her main deck. Each tile counts one floor.
+/// Totals the structural weight of the floors in aboard beyond the body's tile count and stores it.
 /datum/craft/proc/count_structure(list/aboard)
 	structure_weight = 0
 	if (!body || !body.weighs_floors())

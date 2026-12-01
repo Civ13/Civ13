@@ -168,6 +168,7 @@
 // A 3-wide, 4-long light plane, built facing south from the bottom-left of a
 // 4x4 square. Row 1 is the nose.
 var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table()
+/// Returns the part layout table of the light plane.
 /proc/aircraft_light_plane_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
@@ -187,6 +188,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 // Builds an aircraft in one call. origin is the bottom-left turf of the
 // size x size turning square; the body sits against its east edge, so the
 // front-left corner (south-east) anchors the turning matrix like a car's.
+/// Builds an aircraft of axis_type from the part layout at origin. Returns the aircraft, or null.
 /proc/build_aircraft(turf/origin, axis_type, list/layout, width, size)
 	if (!origin || !axis_type || !layout)
 		return null
@@ -251,6 +253,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 /obj/structure/vehicleparts/axis/aircraft/proc/mount_wheel(obj/structure/vehicleparts/movement/W, obj/structure/vehicleparts/frame/F)
 	W.MouseDrop(F)
 
+/// Builds a light plane at origin and returns it.
 /proc/build_light_plane(turf/origin)
 	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/light_plane, aircraft_light_plane_layout, 3, 4)
 
@@ -271,6 +274,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 	anchored = TRUE
 
 var/global/list/aircraft_cabin_plane_layout = aircraft_cabin_plane_layout_table()
+/// Returns the part layout table of the cabin plane.
 /proc/aircraft_cabin_plane_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
@@ -287,6 +291,7 @@ var/global/list/aircraft_cabin_plane_layout = aircraft_cabin_plane_layout_table(
 	"3,4" = list(/obj/structure/vehicleparts/frame/car/aircraft/tail/left, /obj/structure/vehicleparts/movement/reversed),
 	)
 
+/// Builds a cabin plane at origin and returns it.
 /proc/build_cabin_plane(turf/origin)
 	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/cabin_plane, aircraft_cabin_plane_layout, 3, 4)
 
@@ -302,6 +307,7 @@ var/global/list/aircraft_cabin_plane_layout = aircraft_cabin_plane_layout_table(
 	rough_takeoff_roll = 12
 
 var/global/list/aircraft_trainer_layout = aircraft_trainer_layout_table()
+/// Returns the part layout table of the trainer.
 /proc/aircraft_trainer_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
@@ -331,6 +337,7 @@ var/global/list/aircraft_trainer_layout = aircraft_trainer_layout_table()
 	desc = "A floored bay in the plane's fuselage. Whatever is put on it flies with the plane."
 
 var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table()
+/// Returns the part layout table of the cargo plane.
 /proc/aircraft_cargo_plane_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
@@ -350,6 +357,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 // Hangar models: name -> axis type. The trainer turns in a 3x3 square, the
 // twin-engine plane (5 wide, aircraft_twin.dm) in 5x5 and the rest, 3 wide,
 // in 4x4 (aircraft_model_size()).
+/// Returns the list of aircraft model names and their types.
 /proc/aircraft_models()
 	var/static/list/models = list(
 		"Light plane" = /obj/structure/vehicleparts/axis/aircraft/light_plane,
@@ -366,6 +374,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 		)
 	return models
 
+/// Returns the part layout for the named aircraft model.
 /proc/aircraft_model_layout(model)
 	switch (model)
 		if ("Light plane")
@@ -392,6 +401,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 			return aircraft_troop_glider_layout()
 	return null
 
+/// Returns the size of the named aircraft model, or 0 for an unknown model.
 /proc/aircraft_model_size(model)
 	if (!(model in aircraft_models()))
 		return 0
@@ -407,9 +417,11 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 	return 4
 
 // How many sections wide a hangar model is: its wingspan.
+/// Returns the width of the named aircraft model.
 /proc/aircraft_model_width(model)
 	return (model == "Twin-engine plane" || model == "Airliner" || model == "Jet fighter") ? 5 : 3
 
+/// Builds the named aircraft model at origin. Returns the aircraft, or null.
 /proc/build_aircraft_model(model, turf/origin)
 	var/axis_type = aircraft_models()[model]
 	var/list/layout = aircraft_model_layout(model)
@@ -451,6 +463,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 	build_airstrip(get_turf(src))
 	qdel(src)
 
+/// Builds an airstrip at origin. Returns null without an origin.
 /proc/build_airstrip(turf/origin)
 	if (!origin)
 		return null

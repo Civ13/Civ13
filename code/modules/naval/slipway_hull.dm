@@ -24,6 +24,7 @@
 
 // TRUE for a vessel this file can turn into a built hull: a deck at the sea's
 // surface and at most a hold on the level below, afloat on open water.
+/// Returns TRUE when this placed vessel can be converted into a built hull.
 /datum/vessel/proc/hull_convertible()
 	if (!placed)
 		return FALSE
@@ -45,6 +46,7 @@
 	return TRUE
 
 // Slipway ships are launched and kept as built hulls.
+/// Returns whether this vessel sails as a built hull. FALSE by default.
 /datum/vessel/proc/sails_as_built_hull()
 	return FALSE
 
@@ -55,6 +57,7 @@
 	return TRUE
 
 // What her deck is laid with as a built hull.
+/// Returns the floor type used for this vessel's built hull deck.
 /datum/vessel/proc/built_floor_type()
 	return /obj/covers/repairedfloor/ship
 
@@ -63,6 +66,7 @@
 
 // Turns a placed vessel into a commissioned built hull. Returns her tiller,
 // or null (and leaves her as she was) when she cannot be.
+/// Converts vessel V into a built hull of floors, walls and fittings, or returns null when it cannot be converted.
 /proc/vessel_to_built_hull(datum/vessel/V)
 	if (!V || QDELETED(V) || !V.hull_convertible())
 		return null
@@ -146,6 +150,7 @@
 
 // After a load, a slipway ship restored as a turf-built vessel is turned into
 // a built hull once the load has finished.
+/// Called when the vessel is restored. Schedules conversion to a built hull if it sails as one.
 /datum/vessel/proc/restored()
 	if (sails_as_built_hull())
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(vessel_to_built_hull), src), 50)

@@ -47,6 +47,7 @@
 
 // TRUE when this set of joined parts holds more line shaft than it can turn:
 // a run with any wooden length turns at most 8 lengths, an all-iron run 16.
+/// Returns TRUE when a transmission run is too long or its search was cut short.
 /proc/transmission_run_too_long(list/parts, search_cut_short)
 	if (search_cut_short)
 		return TRUE

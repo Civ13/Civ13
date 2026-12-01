@@ -1,3 +1,4 @@
+/// Debug verb that shows a table of what happened to queued deletions by type.
 /client/proc/gc_outcomes()
 	set category = "Debug"
 	set name = "GC Outcomes"
@@ -21,6 +22,7 @@
 	html += "</table></body></html>"
 	src << browse(html, "window=gc_outcomes;size=1100x650")
 
+/// Debug verb that checks whether an owner object still holds a reference to a pending garbage collection target.
 /client/proc/gc_inspect_owner_field()
 	set category = "Debug"
 	set name = "GC Inspect Owner Field"

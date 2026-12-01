@@ -50,6 +50,7 @@
 		. += "a gunner's seat"
 
 // The turret pictures a builder may pick in this age: name -> icon.
+/// Returns the turret styles available this era, as a list of style names and icon states.
 /proc/built_turret_styles()
 	. = list("plain" = "tank_turret", "round" = "round_tank_turret")
 	var/age = map ? map.ordinal_age : 0
@@ -122,6 +123,7 @@
 
 // A loose emplaced gun nobody is manning; not the guided-missile launchers or
 // blasters, which the turret's controls cannot aim.
+/// Returns TRUE when G is a stationary gun that a built turret can take.
 /proc/turret_can_take_gun(obj/item/weapon/gun/projectile/automatic/stationary/G)
 	return istype(G) && !G.used_by_mob && !istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/atgm) && !istype(G, /obj/item/weapon/gun/projectile/automatic/stationary/laser)
 

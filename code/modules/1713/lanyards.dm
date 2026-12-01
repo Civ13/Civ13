@@ -219,6 +219,7 @@
 		lanyard_tied = TRUE
 
 // A worn lanyard with room for this item, if any.
+/// Returns a worn lanyard with room that accepts item I, or null.
 /mob/living/human/proc/lanyard_for(obj/item/I)
 	for (var/obj/item/clothing/C in list(w_uniform, wear_suit, belt))
 		for (var/obj/item/clothing/accessory/storage/lanyard/L in C.accessories)
@@ -243,6 +244,7 @@
 
 // ---- Verbs ----
 
+/// Verb that slips the hand into or out of the wrist loop of the item in hand.
 /mob/living/human/verb/toggle_wrist_loop()
 	set name = "Wrist Loop"
 	set desc = "Slip your hand into, or out of, the wrist loop of the item in your hand."
@@ -260,6 +262,7 @@
 	I.wrist_looped = !I.wrist_looped
 	to_chat(src, SPAN_NOTICE("You slip your hand [I.wrist_looped ? "through" : "out of"] the [I.wrist_loop] on \the [I]."))
 
+/// Verb that unties the item in hand from the lanyard.
 /mob/living/human/verb/untie_lanyard()
 	set name = "Untie Lanyard"
 	set desc = "Untie the item in your hand from your lanyard."

@@ -26,6 +26,7 @@ var/global/list/turn_swing_last = null
 
 // Tenths of a second a turn of a body this many tiles across is shown swinging round. The
 // far corners of a big body travel further, so it swings a little longer.
+/// Returns how long a turn swing takes for a hull of the given span.
 /proc/turn_swing_time(span)
 	return clamp(4 + round(span / 2), 5, 10)
 
@@ -35,6 +36,7 @@ var/global/list/turn_swing_last = null
 // turn tried; else a quarter turn either way and a half turn are. A thing that
 // did not move with the body (one that was not carried round) does not count
 // against it. Returns null if fewer than half of them moved together.
+/// Finds the turn angle at which the movers in was_at fit best, or null when none fits.
 /proc/turn_swing_fit(list/was_at, angle = null)
 	if (!was_at || !was_at.len)
 		return null
@@ -78,6 +80,7 @@ var/global/list/turn_swing_last = null
 
 // TRUE when M stood on from before a turn of angle about (px, py) and now
 // stands where that turn takes it.
+/// Returns TRUE when M, turning around px, py by angle from turf from, is carried along.
 /proc/turn_swing_carried(atom/movable/M, turf/from, px, py, angle)
 	if (!M || !istype(from) || !isturf(M.loc) || M.z != from.z)
 		return FALSE
@@ -94,6 +97,7 @@ var/global/list/turn_swing_last = null
 // A player who is that mob sees the view swing round with it. span is the
 // body's size in tiles: a big body's arc is cut finer, so its far corners
 // keep to the circle.
+/// Animates M swinging around px, py by angle over time.
 /proc/turn_swing(atom/movable/M, px, py, angle, time, turned = FALSE, span = 0)
 	if (!M || !angle || time <= 0)
 		return
@@ -152,6 +156,7 @@ var/global/list/turn_swing_last = null
 
 // How many straight pieces a turn of angle is drawn in: one every 30 degrees,
 // or every 15 for a body 6 tiles or more across.
+/// Returns how many animation steps a turn of the given angle and span uses.
 /proc/turn_swing_steps(angle, span)
 	return max(1, round(abs(angle) / (span >= 6 ? TURN_SWING_FINE_STEP : TURN_SWING_STEP)))
 
@@ -159,6 +164,7 @@ var/global/list/turn_swing_last = null
 // and out on its last, and the pieces between run at the speed the eased ends
 // reach (a sine ease ends at pi/2 times its average speed), so the body
 // gathers way, swings round evenly and settles.
+/// Returns the duration and easing for step k of a multi-step turn swing.
 /proc/turn_swing_piece(k, steps, time)
 	if (steps <= 1)
 		return list(time, SINE_EASING)
@@ -172,6 +178,7 @@ var/global/list/turn_swing_last = null
 
 // Where a thing (rx, ry) tiles from the pivot is drawn, in tiles from where it
 // stands, when the turn still has phi degrees (anticlockwise) to go back.
+/// Returns how far a point at rx, ry moves when rotated by phi degrees.
 /proc/turn_swing_offset(rx, ry, phi)
 	var/c = cos(phi)
 	var/s = sin(phi)
@@ -183,6 +190,7 @@ var/global/list/turn_swing_last = null
 // record whose things move at once (held at a whole tile before the move).
 // Returns the things it could not show as part of the swing, for the caller
 // to slide as before; everything when the moves were not one rigid turn.
+/// Swings all movers in was_at around the turn and returns those that could not be turned.
 /proc/turn_swing_all(list/was_at, list/dirs, angle = null, span = 0)
 	. = list()
 	var/list/fit = turn_swing_fit(was_at, angle)
@@ -212,6 +220,7 @@ var/global/list/turn_swing_last = null
 
 // The tiles across a body that turned: the larger side of the box around
 // where its things now stand.
+/// Returns the span of the movers in was_at, measured from their extent.
 /proc/turn_swing_span(list/was_at)
 	var/x0 = null
 	var/x1 = null
@@ -233,6 +242,7 @@ var/global/list/turn_swing_last = null
 // floors and roofs. Everything else (wheels and seats drawn from the side,
 // furniture, people) is carried round the arc upright and takes its new
 // facing at once.
+/// Returns TRUE when this mover turns with the craft. FALSE by default.
 /atom/movable/proc/turn_swing_turns()
 	return FALSE
 

@@ -39,6 +39,7 @@
 
 // ---- Bodies ----
 
+/// Returns the base magnetic signature of this body. 0 by default.
 /datum/craft_body/proc/magnetic_base()
 	return 0
 
@@ -71,14 +72,17 @@
 // ---- The craft ----
 
 // What fraction of her signature is left after her counters (1 = all of it).
+/// Returns the multiplier on the craft's magnetic signature. 1 by default.
 /datum/craft/proc/magnetic_factor()
 	return 1
 
+/// Returns the craft's magnetic signature, or 0 when unplaced.
 /datum/craft/proc/magnetic_signature()
 	if (!body || !body.placed())
 		return 0
 	return max(0, body.magnetic_base() * magnetic_factor())
 
+/// Returns a word for a signature strength: none, faint, strong or a higher level.
 /proc/magnetic_reading(signature)
 	if (signature <= 0)
 		return "none"
@@ -89,5 +93,6 @@
 	return "very strong"
 
 // The line the helm reads.
+/// Returns text giving the craft's magnetic signature reading.
 /datum/craft/proc/magnetic_text()
 	return "Magnetic signature: [magnetic_reading(magnetic_signature())]."

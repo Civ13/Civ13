@@ -38,6 +38,7 @@
 
 // What one ingredient grinds into: list(reagent id = amount), or null.
 // The rows live in processing_recipes.dm (station "mortar").
+/// Returns a list of the mortar result and amount for ground item I, or null if it cannot be ground.
 /proc/mortar_grind_result(obj/item/I)
 	var/datum/processing_recipe/R = processing_recipe_for_input("mortar", I)
 	if (!R)

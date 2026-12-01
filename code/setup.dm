@@ -1,3 +1,4 @@
+/// Runs world startup: creates the job controller and the other controllers and systems needed before the round, using the optional startup context.
 /proc/setup_everything(datum/persistence_area_startup/startup)
 	var/game_ready_hook = text2path("/proc/game_ready_startup_event")
 	var/datum/startup_context = game_ready_hook ? call(game_ready_hook)("setup_context", startup) : null

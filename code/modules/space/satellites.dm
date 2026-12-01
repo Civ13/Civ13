@@ -43,6 +43,7 @@ var/global/list/satellite_stations = list()
 // kind = list(name, minimum age). A proc, not a global: the world's global
 // initialiser is at its size limit. "data" relays carry computer networks
 // between ground dishes (computers/modular/satellite_data.dm).
+/// Returns the table of satellite kinds with their display names and numeric values.
 /proc/satellite_kinds()
 	return list(
 		"weather" = list("weather satellite", 7),
@@ -54,6 +55,7 @@ var/global/list/satellite_stations = list()
 
 // TRUE when a ground station in this world holds a satellite of kind that
 // serves party (its own, or a station nobody owns).
+/// Returns TRUE when a working satellite station offers service of the given kind to party.
 /proc/satellite_service(kind, party = null)
 	for (var/obj/structure/satellite_station/S in satellite_stations)
 		if (!QDELETED(S) && isturf(S.loc) && (kind in S.satellites) && S.serves(party))
@@ -61,6 +63,7 @@ var/global/list/satellite_stations = list()
 	return FALSE
 
 // The nearest ground station within range of A, or null.
+/// Returns the satellite station within range of atom A, or null.
 /proc/satellite_station_near(atom/A, range = SATELLITE_STATION_RANGE)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -233,6 +236,7 @@ var/global/list/satellite_stations = list()
 
 // Maps the whole of M for console C and marks up to SATELLITE_SURVEY_SITES
 // flat landing sites. Returns how many sites are new.
+/// Loads the survey map M into survey console C using satellite data. Returns 0 when either is missing.
 /proc/satellite_survey(obj/structure/survey_console/C, datum/survey_map/M)
 	if (!C || !M)
 		return 0
@@ -293,6 +297,7 @@ var/global/list/satellite_stations = list()
 	if (length(lost))
 		to_chat(user, SPAN_WARNING("Out of contact: [english_list(satellite_kind_names(lost))]."))
 
+/// Returns the display names of the satellite kinds in list kinds.
 /proc/satellite_kind_names(list/kinds)
 	var/list/names = list()
 	for (var/kind in kinds)
@@ -430,6 +435,7 @@ var/global/list/satellite_stations = list()
 	return "The dish locks on to the [info ? info[1] : "satellite"] again."
 
 // Warns party's members online.
+/// Sends text as a raid alert to the humans of party.
 /proc/satellite_raid_alert(party, text)
 	if (!party)
 		return
@@ -439,6 +445,7 @@ var/global/list/satellite_stations = list()
 
 // What the weather satellite sees: today's weather, the next season and
 // when it starts, and storms on the way.
+/// Returns the weather satellite report: current weather, season and tracked systems, as lines of text.
 /proc/satellite_weather_report()
 	var/list/lines = list("<b>Weather:</b> [weather_report_name(weather)][weather != WEATHER_NONE ? " (strength [round(weather_intensity)] of 3)" : ""]. Season: [season ? lowertext(season) : "none"].")
 	for (var/line in weather_system_report())
@@ -459,6 +466,7 @@ var/global/list/satellite_stations = list()
 			lines += "<b>Warning:</b> a [storm_name] is under way; it should pass in about [max(1, round(timers["[storm]_end"] / 600))] minute\s."
 	return lines
 
+/// Returns the readable name for weather type w, such as clear skies.
 /proc/weather_report_name(w)
 	switch (w)
 		if (WEATHER_NONE)
@@ -476,6 +484,7 @@ var/global/list/satellite_stations = list()
 // What a spy satellite sees on level z for party: rival ground stations,
 // launch pads, vehicles and groups of people outdoors, nearest grid square
 // for people. Indoors and underground stay hidden.
+/// Returns the imagery report of what spy satellites show party on level z.
 /proc/satellite_spy_report(party, z)
 	var/list/lines = list()
 	var/list/found = list()
@@ -508,6 +517,7 @@ var/global/list/satellite_stations = list()
 	return lines
 
 // TRUE when A stands outdoors, where a camera in orbit can see it.
+/// Returns TRUE when a spy satellite can see atom A.
 /proc/satellite_spy_sees(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -515,6 +525,7 @@ var/global/list/satellite_stations = list()
 	var/area/R = get_area(T)
 	return R && R.location == AREA_OUTSIDE
 
+/// Returns one imagery report line for label, listing the sightings in found with a cap and a count of the rest.
 /proc/satellite_spy_line(label, list/found)
 	if (!length(found))
 		return "<b>Imagery, [lowertext(label)]:</b> none seen."
@@ -527,6 +538,7 @@ var/global/list/satellite_stations = list()
 
 // A relay near a ground station with a comms satellite needs no antenna and
 // wears half as fast (radio_relay.dm asks this).
+/// Returns TRUE when atom A is within range of a station with a comms satellite.
 /proc/satellite_comms_link(atom/A)
 	var/obj/structure/satellite_station/G = satellite_station_near(A, SATELLITE_COMMS_RANGE)
 	return G && ("comms" in G.satellites)
@@ -580,6 +592,7 @@ var/global/list/satellite_stations = list()
 				waypoints -= label
 
 // A line steering from T to a saved "x,y,z".
+/// Returns text giving the bearing and distance from turf T to the waypoint spot named label.
 /proc/gps_bearing(turf/T, spot, label)
 	var/list/parts = splittext("[spot]", ",")
 	if (!T || parts.len != 3)

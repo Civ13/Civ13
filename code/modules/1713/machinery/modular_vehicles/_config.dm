@@ -12,6 +12,7 @@ var/global/datum/vehicle_constants/VEHICLE_CONSTANTS = new()
 	/// Wall Configuration Type Definitions
 	var/static/list/VEHICLE_WALLS = _config_vehicle_walls_table()
 
+/// Returns the table describing the wall types of modular vehicles.
 /proc/_config_vehicle_walls_table()
 	return list(
 		"" = list(
@@ -116,6 +117,7 @@ var/global/datum/vehicle_constants/VEHICLE_CONSTANTS = new()
 /// Rotation matrices for vehicle turning calculations
 /// These define how vehicle parts rotate when turning
 var/global/list/rotation_matrixes1 = rotation_matrixes1_table()
+/// Returns the rotation lookup table for vehicles one tile wide.
 /proc/rotation_matrixes1_table()
 	return list(
 	"right" = list(
@@ -124,6 +126,7 @@ var/global/list/rotation_matrixes1 = rotation_matrixes1_table()
 		"1,1" = list("1,1"),),)
 
 var/global/list/rotation_matrixes2 = rotation_matrixes2_table()
+/// Returns the rotation lookup table for vehicles two tiles wide.
 /proc/rotation_matrixes2_table()
 	return list(
 	"right" = list(
@@ -138,6 +141,7 @@ var/global/list/rotation_matrixes2 = rotation_matrixes2_table()
 		"2,2" = list("1,2"),),)
 
 var/global/list/rotation_matrixes3 = rotation_matrixes3_table()
+/// Returns the rotation lookup table for vehicles three tiles wide.
 /proc/rotation_matrixes3_table()
 	return list(
 	"right" = list(
@@ -162,6 +166,7 @@ var/global/list/rotation_matrixes3 = rotation_matrixes3_table()
 		"3,3" = list("1,3"),),)
 
 var/global/list/rotation_matrixes4 = rotation_matrixes4_table()
+/// Returns the rotation lookup table for vehicles four tiles wide.
 /proc/rotation_matrixes4_table()
 	return list(
 	"right" = list(
@@ -200,6 +205,7 @@ var/global/list/rotation_matrixes4 = rotation_matrixes4_table()
 		"4,4" = list("1,4"),),)
 
 var/global/list/rotation_matrixes5 = rotation_matrixes5_table()
+/// Returns the rotation lookup table for vehicles five tiles wide.
 /proc/rotation_matrixes5_table()
 	return list(
 	"right" = list(

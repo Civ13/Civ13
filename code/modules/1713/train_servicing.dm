@@ -157,6 +157,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 			L.refresh_consist()
 
 // The oil in an open vessel that will do, or null.
+/// Returns the oil in item W when it is an open container holding oil, or null.
 /proc/train_oil_in(obj/item/W)
 	var/obj/item/weapon/reagent_containers/C = W
 	if (!istype(C) || !C.reagents || !C.is_open_container())
@@ -320,6 +321,7 @@ var/global/list/train_axle_oils = list("fat_oil", "olive_oil", "cornoil", "lard"
 				return W
 	return null
 
+/// Returns TRUE when stack M holds enough material for a train overhaul.
 /proc/train_overhaul_parts(obj/item/stack/M)
 	if (istype(M, /obj/item/stack/inconel))
 		return M.amount >= TRAIN_INCONEL_PARTS

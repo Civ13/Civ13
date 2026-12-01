@@ -1,3 +1,4 @@
+/// Hidden admin verb that sends a message to the dead chat, unless muted.
 /client/proc/dsay(msg as text)
 	set category = "Special"
 	set name = "Dsay" //Gave this shit a shorter name so you only have to time out "dsay" rather than "dead say" to use it --NeoFite

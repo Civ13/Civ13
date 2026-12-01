@@ -64,6 +64,7 @@
 	. = ..()
 
 // returns 1 if there's a next stage, 0 otherwise
+/// Sets the starting stage of the wound from initial_damage.
 /datum/wound/proc/init_stage(var/initial_damage)
 	if (!stages || !src)
 		return 0
@@ -76,15 +77,18 @@
 	src.desc = desc_list[current_stage]
 
 // the amount of damage per wound
+/// Returns the damage per merged wound.
 /datum/wound/proc/wound_damage()
 	return src.damage / src.amount
 
+/// Returns whether the wound can heal on its own, which needs no embedded objects and small or treated damage.
 /datum/wound/proc/can_autoheal()
 	if(LAZYLEN(embedded_objects))
 		return 0
 	return (wound_damage() <= autoheal_cutoff) ? 1 : is_treated()
 
 // checks whether the wound has been appropriately treated
+/// Returns whether the wound has been treated appropriately for its damage type.
 /datum/wound/proc/is_treated()
 	if(!LAZYLEN(embedded_objects))
 		switch(damage_type)
@@ -94,6 +98,7 @@
 				return salved
 
 	// Checks whether other other can be merged into src.
+/// Returns whether other is similar enough to merge into this wound.
 /datum/wound/proc/can_merge(var/datum/wound/other)
 	if (other.type != src.type) return 0
 	if (other.current_stage != src.current_stage) return 0
@@ -107,6 +112,7 @@
 	if (other.parent_organ != parent_organ) return 0
 	return 1
 
+/// Merges other into this wound, adding its damage, amount and bleeding.
 /datum/wound/proc/merge_wound(var/datum/wound/other)
 	if(LAZYLEN(other.embedded_objects))
 		LAZYDISTINCTADD(src.embedded_objects, other.embedded_objects)
@@ -117,6 +123,7 @@
 	src.created = max(src.created, other.created)	//take the newer created time
 	qdel(other)
 
+/// Returns TRUE when the wound is serious enough to become infected.
 /datum/wound/proc/can_be_infected()
 	if (damage < 8) 					//small cuts, tiny bruises, and moderate burns shouldn't be infectable.
 		return FALSE
@@ -130,6 +137,7 @@
 
 // checks if wound is considered open for external infections
 // untreated cuts (and bleeding bruises) and burns are possibly infectable, chance higher if wound is bigger
+/// Returns the infection chance check for the wound, or 0 when it cannot be infected.
 /datum/wound/proc/infection_check()
 	if (damage < 17)					//small cuts, tiny bruises, and moderate burns shouldn't be infectable.
 		return 0
@@ -153,19 +161,23 @@
 
 	return 0
 
+/// Marks the wound as bandaged, recording when.
 /datum/wound/proc/bandage()
 	if (!bandaged)
 		bandaged_at = world.time
 	bandaged = TRUE
 
+/// Marks the wound as salved.
 /datum/wound/proc/salve()
 		salved = TRUE
 
+/// Marks the wound as disinfected.
 /datum/wound/proc/disinfect()
 		disinfected = TRUE
 
 // heal the given amount of damage, and if the given amount of damage was more
 // than what needed to be healed, return how much heal was left
+/// Heals amount damage from the wound. Returns the amount left over.
 /datum/wound/proc/heal_damage(amount)
 	if(LAZYLEN(embedded_objects))
 		return amount // heal nothing
@@ -188,6 +200,7 @@
 	return amount
 
 // opens the wound again
+/// Adds damage to the wound, making it bleed more and worsening its stage.
 /datum/wound/proc/open_wound(damage)
 	src.damage += damage
 	bleed_timer += damage
@@ -200,6 +213,7 @@
 
 // returns whether this wound can absorb the given amount of damage.
 // this will prevent large amounts of damage being trapped in less severe wound types
+/// Returns whether damage of the given type can worsen this wound instead of making a new one.
 /datum/wound/proc/can_worsen(damage_type, damage)
 	if (src.damage_type != damage_type)
 		return 0	//incompatible damage types
@@ -215,6 +229,7 @@
 		return 0
 	return 1
 
+/// Returns TRUE when the wound is currently bleeding.
 /datum/wound/proc/bleeding()
 	for(var/obj/item/thing in embedded_objects)
 		if(thing.w_class > 1)
@@ -223,6 +238,7 @@
 		return FALSE
 	return ((bleed_timer > 0 || wound_damage() > bleed_threshold) && current_stage <= max_bleeding_stage)
 
+/// Returns whether this is a surgical wound. FALSE by default.
 /datum/wound/proc/is_surgical()
 	return 0
 
@@ -232,6 +248,7 @@
 //the damage amount for the stage with the same name as the wound.
 //e.g. /datum/wound/cut/deep should only be applied for 15 damage and up,
 //because in it's stages list, "deep cut" = 15.
+/// Returns the wound type path for the given damage type and amount.
 /proc/get_wound_type(var/type = CUT, var/damage)
 	switch(type)
 		if (CUT)
@@ -425,6 +442,7 @@ datum/wound/cut/massive
 
 	..(damage_amt)
 
+/// Checks a restored lost-limb wound has its stage data and rebuilds cached state.
 /datum/wound/lost_limb/proc/validate_restored_state()
 	// Missing dynamic stage tables cannot be reconstructed from subtype defaults.
 	// Reject incomplete historical data rather than silently healing the injury.

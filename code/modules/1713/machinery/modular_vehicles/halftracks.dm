@@ -22,6 +22,7 @@
 
 // TRUE where wheels sink in: snow, mud, flooding, sand. A road, floor or
 // bridge laid over the ground (a cover) is always firm.
+/// Returns TRUE when this turf is soft ground that vehicles sink into.
 /turf/proc/vehicle_soft_ground()
 	return FALSE
 

@@ -418,6 +418,7 @@
 
 // The value a part role reads for one property name. "rustproof" is the
 // part of corrosion a lifetime can be scaled by.
+/// Returns the value of the named material property for part role calculations.
 /material/proc/role_property(property)
 	switch (property)
 		if ("density") return density
@@ -431,6 +432,7 @@
 	return 0
 
 // A few plain words on what the material is like, for examine text.
+/// Returns a short text describing the material's hardness and other properties.
 /material/proc/property_summary()
 	var/list/words = list()
 	if (firmness >= 80)

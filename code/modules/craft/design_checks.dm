@@ -46,6 +46,7 @@
 	findings.Cut()
 	return ..()
 
+/// Adds a finding of the given level and text to the report, with optional cells, part and deck.
 /datum/design_report/proc/add(level, text, list/cells = null, part = null, deck = 0)
 	var/datum/design_finding/F = new
 	F.level = level
@@ -56,15 +57,19 @@
 	findings += F
 	return F
 
+/// Adds an error finding to the report.
 /datum/design_report/proc/error(text, list/cells = null, part = null, deck = 0)
 	return add(DESIGN_ERROR, text, cells, part, deck)
 
+/// Adds a warning finding to the report.
 /datum/design_report/proc/warning(text, list/cells = null, part = null, deck = 0)
 	return add(DESIGN_WARNING, text, cells, part, deck)
 
+/// Adds a note finding to the report.
 /datum/design_report/proc/note(text, list/cells = null, part = null, deck = 0)
 	return add(DESIGN_NOTE, text, cells, part, deck)
 
+/// Returns how many findings have the given level.
 /datum/design_report/proc/count(level)
 	. = 0
 	for (var/datum/design_finding/F in findings)
@@ -72,15 +77,18 @@
 			.++
 
 // The words of every finding at one level, in the order they were found.
+/// Returns the texts of all findings with the given level.
 /datum/design_report/proc/texts(level)
 	. = list()
 	for (var/datum/design_finding/F in findings)
 		if (F.level == level)
 			. += F.text
 
+/// Returns TRUE when the report holds any error, which blocks the design.
 /datum/design_report/proc/blocked()
 	return count(DESIGN_ERROR) > 0
 
+/// Returns the display name of a finding level.
 /proc/design_level_name(level)
 	switch (level)
 		if (DESIGN_ERROR)
@@ -91,6 +99,7 @@
 
 // The findings for a window, worst first:
 // list(list("level", "text", "cells", "deck", "part"), ...).
+/// Returns the report's findings as a list ordered by severity, for the design UI.
 /datum/design_report/proc/data()
 	. = list()
 	for (var/level in list(DESIGN_ERROR, DESIGN_WARNING, DESIGN_NOTE))
@@ -106,6 +115,7 @@
 			))
 
 // The findings in chat: errors, then warnings, then notes, one per line.
+/// Returns the report as chat lines, errors first and then warnings.
 /datum/design_report/proc/chat_lines()
 	. = list()
 	for (var/text in texts(DESIGN_ERROR))
@@ -125,11 +135,13 @@
 	var/abstract_type = /datum/design_check
 
 // Adds what it finds about design D to report R.
+/// Runs this check on design D and adds any findings to report R. Overridden by subtypes.
 /datum/design_check/proc/check(datum/D, datum/design_report/R)
 	return
 
 var/global/list/design_checks_by_kind = null // kind -> list of checks, in order
 
+/// Returns the list of design checks that apply to this kind of design, building the cache on first use.
 /proc/design_checks_for(kind)
 	if (!design_checks_by_kind)
 		design_checks_by_kind = list()
@@ -153,6 +165,7 @@ var/global/list/design_checks_by_kind = null // kind -> list of checks, in order
 	return found ? found : list()
 
 // Every check of kind run over design D. The caller owns the report.
+/// Runs every check for this kind on design D and returns the resulting report.
 /proc/design_report(kind, datum/D)
 	var/datum/design_report/R = new(kind)
 	for (var/datum/design_check/C in design_checks_for(kind))
@@ -160,6 +173,7 @@ var/global/list/design_checks_by_kind = null // kind -> list of checks, in order
 	return R
 
 // The errors alone, as text: what a design's problems() returns.
+/// Returns the error texts from checking design D, then discards the report.
 /proc/design_errors(kind, datum/D)
 	var/datum/design_report/R = design_report(kind, D)
 	. = R.texts(DESIGN_ERROR)
@@ -176,11 +190,13 @@ var/global/list/design_checks_by_kind = null // kind -> list of checks, in order
 /datum/design_part_book
 	var/kind = null
 
+/// Returns the part help entries of this book. Overridden by subtypes.
 /datum/design_part_book/proc/entries()
 	return list()
 
 var/global/list/design_part_help = null // kind -> key -> list(what, use, how)
 
+/// Returns the part help table for this kind of design, building the cache on first use.
 /proc/design_part_help_for(kind)
 	if (!design_part_help)
 		design_part_help = list()
@@ -199,6 +215,7 @@ var/global/list/design_part_help = null // kind -> key -> list(what, use, how)
 	return found ? found : list()
 
 // One part's description in a line of chat, or null.
+/// Returns the help text for a part of this kind, or null when there is none.
 /proc/design_part_help_text(kind, key)
 	var/list/L = design_part_help_for(kind)
 	var/list/H = L[key]

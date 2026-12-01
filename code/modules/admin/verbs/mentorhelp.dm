@@ -1,5 +1,6 @@
 /client/var/showed_mentorhelp_popup = FALSE
 
+/// Player verb to send a mentorhelp message to the mentors, unless muted or speech is disabled.
 /client/verb/mentorhelp()
 	set category = "Help!"
 	set name = "Mentorhelp"

@@ -58,6 +58,7 @@
 // A clock reading behind the stamp (a legacy save without its round clock, or a
 // clock moved back) restamps without granting anything. Ground, focus or season
 // changes never touch the stock; only time does, at one unit per period, capped.
+/// Returns the clock used to time foraging patch renewal.
 /proc/foraging_clock()
 	return roundduration2text_in_ticks
 
@@ -87,11 +88,13 @@
 	remaining = min(FORAGING_CELL_STOCK, remaining + grown)
 	renew_from = remaining >= FORAGING_CELL_STOCK ? null : renew_from + grown * FORAGING_RENEW_TIME
 
+/// Returns the anchor turf of the foraging cell that contains T.
 /proc/foraging_anchor(turf/T)
 	if (!T)
 		return null
 	return locate(1 + FORAGING_CELL_SIZE * round((T.x - 1) / FORAGING_CELL_SIZE), 1 + FORAGING_CELL_SIZE * round((T.y - 1) / FORAGING_CELL_SIZE), T.z)
 
+/// Returns TRUE when T is open outdoor ground where foraging is possible.
 /proc/foraging_site(turf/T)
 	if (!T || !ecology_outdoor_climate(T) || T.contents.len > FORAGING_CONTENT_LIMIT)
 		return FALSE
@@ -106,6 +109,7 @@
 	return TRUE
 
 // Null means no previous search. FALSE means corrupt/overcrowded: fail closed.
+/// Returns the foraging record stored at anchor, null when there is none, or FALSE when it is invalid.
 /proc/foraging_record(turf/anchor)
 	if (!anchor || anchor.contents.len > FORAGING_CONTENT_LIMIT)
 		return FALSE
@@ -116,6 +120,7 @@
 		found = C
 	return found
 
+/// Returns how many forage units are left on the patch at T.
 /proc/foraging_available(turf/T)
 	var/record = foraging_record(foraging_anchor(T))
 	if (isnull(record))
@@ -129,6 +134,7 @@
 		C.settle(now)
 	return C.units_at(now)
 
+/// Returns TRUE when the world is not saving or loading and expected_identity still matches.
 /proc/foraging_persistence_ready(expected_identity)
 	return !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && expected_identity == persistence_admission_identity
 
@@ -144,14 +150,17 @@
 #define FORAGE_SEEDS "seeds"
 #define FORAGE_FOOD "food"
 
+/// Returns the list of things a player can choose to forage for.
 /proc/foraging_focuses()
 	return list(FORAGE_ANY, FORAGE_STONE, FORAGE_WOOD, FORAGE_SEEDS, FORAGE_FOOD)
 
 // Weight of each category when searching for anything.
+/// Returns the weights of each forage category.
 /proc/foraging_category_weights()
 	return list(FORAGE_STONE = 3, FORAGE_WOOD = 3, FORAGE_SEEDS = 2, FORAGE_FOOD = 2)
 
 // Wild seed finds: seed path -> climates. Biomes match each crop's own plant.
+/// Returns the table of forageable seeds and the climates they grow in.
 /proc/foraging_seed_table()
 	return list(
 		/obj/item/stack/farming/seeds/wheat = list("temperate", "tundra", "taiga", "sea", "desert", "semiarid"),
@@ -182,10 +191,12 @@
 	)
 
 // Mushrooms grow where the mushroom crop does, outside the cold and dry seasons.
+/// Returns the climates where mushrooms can be foraged.
 /proc/foraging_mushroom_climates()
 	return list("temperate", "sea", "tundra", "taiga", "jungle", "savanna")
 
 // path -> weight for one category on T in the current season; empty if none.
+/// Returns the list of things that can be found at T for a forage category.
 /proc/foraging_finds(turf/T, category)
 	. = list()
 	var/climate = ecology_outdoor_climate(T)
@@ -211,6 +222,7 @@
 				.[/obj/item/weapon/reagent_containers/food/snacks/grown/mushroom] = 1
 
 // Categories this tile can give, each with its weight for an open search.
+/// Returns the forage categories that have finds at T, with their weights.
 /proc/foraging_categories(turf/T)
 	. = list()
 	var/list/weights = foraging_category_weights()
@@ -219,6 +231,7 @@
 		if (finds.len)
 			.[category] = weights[category]
 
+/// Returns TRUE when T offers anything for the given forage focus.
 /proc/foraging_offers(turf/T, focus)
 	var/list/categories = foraging_categories(T)
 	if (focus == FORAGE_ANY)
@@ -226,6 +239,7 @@
 	return (focus in categories)
 
 // The item type one search turns up. Null when the tile offers nothing.
+/// Rolls a find at T for the focus and returns it, or null when there is nothing.
 /proc/foraging_roll(turf/T, focus)
 	var/category = focus
 	if (focus == FORAGE_ANY)
@@ -241,6 +255,7 @@
 //////// Search time (phase 4)
 // Farming skill and daylight change the time only, never the amount: every
 // find still costs one shared unit. Bounded between 20 and 45 seconds.
+/// Returns how long this human takes to search turf T, shorter with farming skill and longer in the dark.
 /mob/living/human/proc/foraging_search_time(turf/T)
 	var/skill = clamp(getStatCoeff("farming"), 1, 1.5)
 	var/time = FORAGING_SEARCH_TIME / skill
@@ -248,6 +263,7 @@
 		time *= 1.5
 	return round(clamp(time, 200, 450))
 
+/// Returns a phrase for how much is left on a patch with the given units.
 /proc/foraging_abundance_text(units)
 	switch (units)
 		if (4 to INFINITY)
@@ -260,6 +276,7 @@
 			return "almost bare"
 	return "picked clean"
 
+/// Returns the word for the ground type at T, such as grass or dirt.
 /proc/foraging_ground_text(turf/T)
 	switch (ecology_ground(T))
 		if (ECO_GRASS)
@@ -276,12 +293,14 @@
 // One small window: where you are, how much the patch has left, and a button
 // per focus. Nothing is created per tick and nothing shows other players.
 
+/// Opens the foraging panel for the player.
 /mob/living/human/verb/forage_nearby()
 	set name = "Forage nearby"
 	set category = "Crafting"
 	foraging_show_panel()
 
 // Classic fallback and macro target: "forage-for seeds" searches without the window.
+/// Forages for the chosen focus (any, stone, wood, seeds or food).
 /mob/living/human/verb/forage_for(focus as text)
 	set name = "Forage For"
 	set hidden = TRUE
@@ -292,9 +311,11 @@
 	forage(focus)
 
 // A full document: the 516 browser shows a bare fragment as plain text.
+/// Returns the full HTML page of the foraging panel for T.
 /mob/living/human/proc/foraging_panel_html(turf/T)
 	return "<!DOCTYPE html><html><head><meta http-equiv='X-UA-Compatible' content='IE=edge'>[common_browser_style]<title>Foraging</title></head><body>[foraging_panel_body(T)]</body></html>"
 
+/// Returns the HTML body of the foraging panel for T.
 /mob/living/human/proc/foraging_panel_body(turf/T)
 	var/list/rows = list("<h3>Foraging</h3>")
 	if (!isturf(T) || !foraging_site(T))
@@ -311,6 +332,7 @@
 			rows += "<span style='color:#888'>[labels[focus]]</span> "
 	return jointext(rows, "")
 
+/// Shows the foraging panel. Returns FALSE when foraging is not available.
 /mob/living/human/proc/foraging_show_panel()
 	if (!map || !map.foraging_active())
 		to_chat(src, SPAN_WARNING("Foraging is not available on this map."))
@@ -333,14 +355,17 @@
 	return ..()
 
 // Seams for the native probe; production keeps the real client and do_after.
+/// Returns TRUE when this human has a connected client.
 /mob/living/human/proc/foraging_connected()
 	return client != null
 
+/// Waits delay while the human keeps still, returning whether the search was not interrupted.
 /mob/living/human/proc/foraging_wait(delay, turf/T)
 	// Existing do_after owns repeated-action, movement, hand and incapacity guards.
 	return do_after(src, delay, T)
 
 // One search of the tile underfoot. Returns TRUE only when a unit was found.
+/// Searches the ground for the given focus and gives a find. Returns FALSE when it fails or is cancelled.
 /mob/living/human/proc/forage(focus = FORAGE_ANY)
 	if (!map || !map.foraging_active())
 		to_chat(src, SPAN_WARNING("Foraging is not available on this map."))
@@ -380,6 +405,7 @@
 // No input, sleeps or result previews between validation and debit. Every result
 // costs one shared unit. Concurrent completions recheck the current stock here.
 // Returns the found type (stacks may merge into one already there), or null.
+/// Takes a find from the patch at T for the focus and returns it, or null when nothing can be taken.
 /proc/foraging_commit(turf/T, expected_identity, focus = FORAGE_ANY)
 	if (!map || !map.foraging_active() || !foraging_site(T) || !foraging_persistence_ready(expected_identity))
 		return null

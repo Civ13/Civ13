@@ -11,6 +11,7 @@
 	var/list/statpanel_tabs = list()
 	var/statpanel_next_update = 0
 
+/// Runs the native verb named verb_name on behalf of the stat panel, resolved against the verbs the client can use now.
 /client/proc/run_verb(verb_name as text)
 	// The panel is a second view of the native verb lists, not a proc API.
 	// Resolve against the current lists, since the client's mob and rights can
@@ -42,6 +43,7 @@
 
 	return FALSE
 
+/// Sends the stat panel fonts and files to this client and prepares the panel.
 /client/proc/init_statpanel()
 	src << browse_rsc('interface/fonts/Alegreya-Regular.ttf', "Alegreya-Regular.ttf")
 	src << browse_rsc('interface/fonts/Alegreya-Bold.ttf', "Alegreya-Bold.ttf")
@@ -58,6 +60,7 @@
 #define BROWSER_PANEL_RETRIES 3
 #define BROWSER_PANEL_RETRY_DELAY 100
 
+/// Retries a few times until the browser panels are ready, then marks the stat panel usable.
 /client/proc/watch_browser_panels()
 	set waitfor = FALSE
 	for (var/attempt in 1 to BROWSER_PANEL_RETRIES)
@@ -72,20 +75,24 @@
 #undef BROWSER_PANEL_RETRIES
 #undef BROWSER_PANEL_RETRY_DELAY
 
+/// Adds a name and value row to the stat panel data.
 /client/proc/add_stat(name, value = "")
 	statpanel_data += list(list("name" = name, "value" = value))
 
 // Extra Status lines from mob Stat() overrides go through this and add_stat.
 // The panel is a web page, and Stat() is also called from Topic, where the
 // built-in stat() and statpanel() runtime with "unexpected stat".
+/// Returns TRUE when the Status tab is selected and status tabs are enabled.
 /client/proc/shows_status_tab()
 	return status_tabs && statpanel_tab == "Status"
 
+/// Adds tab to the stat panel tabs. Returns TRUE when it is the selected tab.
 /client/proc/add_stat_tab(tab)
 	if (!(tab in statpanel_tabs))
 		statpanel_tabs += tab
 	return (statpanel_tab == tab)
 
+/// Rebuilds the stat panel contents and sends them to the client.
 /client/proc/update_statpanel()
 	if (!statpanel_ready)
 		return

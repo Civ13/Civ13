@@ -22,11 +22,13 @@
 #define BEACON_TELL_GAP 3000
 
 // Count only the time since the last tick, up to the configured interval and two seconds.
+/// Returns the seconds elapsed since last_tick, capped at 2 and at the configured seconds.
 /proc/timekeeping_elapsed_seconds(configured_seconds, last_tick)
 	return min(2, max(0, configured_seconds), max(0, (world.time - last_tick) / 10))
 
 // "about 3 o'clock in the afternoon", from the current game time rounded to
 // step minutes (60 or 30).
+/// Returns a rough clock reading of the current time, rounded to step minutes.
 /proc/rough_clock(step = 60)
 	var/list/parts = clock_display_parts(clock_time())
 	var/hr = parts[1]
@@ -275,6 +277,7 @@
 	return ..()
 
 // The hour on a twelve-hour dial.
+/// Returns the current clock hour on a 12 hour clock.
 /proc/clock_hour()
 	var/hr = text2num(copytext(clock_time(), 1, 3)) % 12
 	return hr ? hr : 12
@@ -401,6 +404,7 @@
 	return heard
 
 // The z levels stacked with T's, so sound and light carry up and down a tower.
+/// Returns the list of z levels in the column of levels above and including turf T.
 /proc/timekeeping_z_column(turf/T)
 	. = list(T.z)
 	var/turf/U = T
@@ -527,9 +531,11 @@
 		return PROCESS_KILL
 	shine()
 
+/// Returns TRUE when the time of day is dark enough for beacons to show.
 /proc/beacon_dark_out()
 	return time_of_day in list("Evening", "Night", "Dark Night", "Early Morning")
 
+/// Returns TRUE when human H stands on water.
 /proc/beacon_on_water(mob/living/human/H)
 	return istype(get_turf(H), /turf/floor/beach/water)
 

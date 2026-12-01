@@ -16,6 +16,7 @@
 	if (istype(D))
 		plan_check(D, R)
 
+/// Hook for a seabase plan design check on plan D, adding findings to report R. Does nothing by default.
 /datum/design_check/seabase_plan/proc/plan_check(datum/seabase_plan/D, datum/design_report/R)
 	return
 

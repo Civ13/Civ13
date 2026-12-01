@@ -184,6 +184,7 @@
 	return ..()
 
 // Stored food reads its keeping speed from the container that owns its holder.
+/// Runs a food decay step for a storage container's holder. Returns the container's result.
 /proc/storage_food_decay_step(obj/item/weapon/storage/internal/holder)
 	var/obj/structure/storage_container/C = holder.master_item
 	if (istype(C))
@@ -240,6 +241,7 @@
 			break
 	return new result(spot)
 
+/// Returns TRUE when turf T is a valid spot to place a storage jar.
 /proc/storage_jar_spot_ok(turf/T)
 	if (!T || T.density)
 		return FALSE
@@ -355,10 +357,12 @@
 		return ZEER_STEP_HUMID
 	return ZEER_STEP_WET
 
+/// Returns TRUE when A is in an arid climate (desert, semiarid or savanna).
 /proc/zeer_arid_climate(atom/A)
 	var/area/AR = get_area(A)
 	return AR && (AR.climate in list("desert", "semiarid", "savanna"))
 
+/// Returns TRUE when A is in a humid climate (jungle or sea).
 /proc/zeer_humid_climate(atom/A)
 	var/area/AR = get_area(A)
 	return AR && (AR.climate in list("jungle", "sea"))
@@ -432,11 +436,13 @@
 	flammable = TRUE
 	value = 1
 
+/// Returns TRUE when turf T is open ground (grass, dirt, sand or winter) where a storage pit can be dug.
 /proc/storage_pit_ground_ok(turf/T)
 	if (!istype(T, /turf/floor) || T.density)
 		return FALSE
 	return istype(T, /turf/floor/grass) || istype(T, /turf/floor/dirt) || istype(T, /turf/floor/beach/sand) || istype(T, /turf/floor/winter)
 
+/// Returns the time it takes to dig a storage pit with item I.
 /proc/storage_pit_dig_time(obj/item/I)
 	if (istype(I, /obj/item/weapon/plough/digging_stick))
 		return STORAGE_PIT_DIG_TIME_STICK

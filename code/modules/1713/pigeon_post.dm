@@ -14,6 +14,7 @@
 	var/pigeon_loft_id
 
 // Only open dry ground. A wall or roof built over a loft closes the route.
+/// Returns TRUE when T is clear, open outdoor ground where a pigeon can be released.
 /proc/pigeon_post_open_ground(turf/T)
 	if (!istype(T, /turf/floor) || T.density || building_open_turf(T) || is_open_water(T) || los_turf_roofed(T) || (locate(/obj/roof) in T))
 		return FALSE
@@ -54,9 +55,11 @@
 	var/pigeon_home_y
 	var/pigeon_home_z
 
+/// Returns TRUE when H is validly leading this pigeon and it can carry post.
 /mob/living/simple_animal/pigeon/proc/pigeon_post_handler(mob/living/human/H)
 	return !QDELETED(src) && !QDELETED(H) && !H.incapacitated() && !stat && health > 0 && !client && !key && !buckled && !rider && H.pulling == src && pulledby == H && isturf(H.loc) && isturf(loc) && H.Adjacent(src)
 
+/// Trains this pigeon to home to the pigeon loft L, remembering its location.
 /mob/living/simple_animal/pigeon/proc/pigeon_post_train(obj/structure/pigeon_loft/L)
 	if (!L.pigeon_loft_id)
 		L.pigeon_loft_id = new_extraction_item_id()
@@ -65,6 +68,7 @@
 	pigeon_home_y = L.y
 	pigeon_home_z = L.z
 
+/// Returns the open home loft this pigeon can fly to from here, or null.
 /mob/living/simple_animal/pigeon/proc/pigeon_post_destination()
 	if (!pigeon_home_id || !isturf(loc) || z != pigeon_home_z)
 		return null
@@ -77,6 +81,7 @@
 			return L
 	return null
 
+/// Returns TRUE when I is a paper letter, or a sealed envelope holding only a letter.
 /proc/pigeon_post_letter(obj/item/I)
 	if (QDELETED(I))
 		return FALSE
@@ -117,6 +122,7 @@
 
 // Resolve the flight as one synchronous move. If delivery refuses the
 // item, return the bird and leave the letter in the sender's hand.
+/// Sends the letter I held by H with this pigeon to its home loft L. Returns TRUE on delivery.
 /mob/living/simple_animal/pigeon/proc/pigeon_post_deliver(mob/living/human/H, obj/item/I, obj/structure/pigeon_loft/L)
 	if (!pigeon_post_handler(H) || !L || pigeon_post_destination() != L || !pigeon_post_open_ground(loc) || !pigeon_post_letter(I) || !H.item_is_in_hands(I) || I.loc != H || I.nodrop || I.nodrop_special_check())
 		return FALSE

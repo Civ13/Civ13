@@ -22,6 +22,7 @@
 #define ORBIT_BOOSTER_REFIT_PER_SHEET 4
 
 // TRUE when n is a valid seat count for a flight's capsule.
+/// Returns TRUE when n is a valid whole number of crew seats.
 /proc/space_flight_seats_ok(n)
 	return isnum(n) && n >= 1 && n <= ORBIT_CREW_SHIP_SEATS && n == round(n)
 
@@ -69,6 +70,7 @@
 	return ..()
 
 // The booster lands back at T after a flight. Returns the landed booster.
+/// Lands a reusable booster at T in the given condition and returns it, or null.
 /proc/orbit_booster_return(turf/T, condition)
 	if (!T)
 		return null

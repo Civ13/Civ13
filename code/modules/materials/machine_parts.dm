@@ -189,6 +189,7 @@
 	return rated
 
 // Why this part type cannot be made of this material by this route, or null.
+/// Returns the reason a part of part_type cannot be made from material_name, or null if it can.
 /proc/machine_part_refusal(part_type, material_name, cast = FALSE)
 	if (!ispath(part_type, /obj/item/machine_part))
 		return null

@@ -4,9 +4,11 @@
 // bounds, choose a tactic or focus target in a fight that has already
 // started, order looting or a retreat, and reprice goods within bounds.
 
+/// Returns the lowest tribute the raiders will accept.
 /datum/nomad_raid/proc/accept_floor()
 	return max(4, round(tribute_base / 2))
 
+/// Returns the list of orders the coordinator may give in the current state.
 /datum/nomad_raid/proc/allowed_orders()
 	var/list/out = list("say")
 	switch (state)
@@ -26,6 +28,7 @@
 			out += list("tactic", "focus", "retreat")
 	return out
 
+/// Returns the coordinator status report: the party, people nearby and the current state.
 /datum/nomad_raid/proc/coordinator_status(since = 0)
 	voice_seen = world.time
 	var/turf/center = leader_ok() ? get_turf(leader) : target
@@ -79,6 +82,7 @@
 	return out
 
 // Returns list("ok", "detail"). by names the coordinator, for the log.
+/// Carries out the coordinator order in req issued by by, returning a result list with ok and detail.
 /datum/nomad_raid/proc/order(list/req, by)
 	var/what = lowertext("[req["order"]]")
 	if (!(what in allowed_orders()))

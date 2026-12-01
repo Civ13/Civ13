@@ -10,6 +10,7 @@
 
 #define PLAYER_NOTES_MIGRATED "data/player_notes.migrated"
 
+/// Adds a note to the records of key written by user and tells admins. Returns the record or null.
 /proc/notes_add(var/key, var/note, var/mob/user)
 	key = ckey(key)
 	if (!key || !note)
@@ -24,6 +25,7 @@
 
 // Removes one note or warning by its record id. Only its author, a note left
 // by the server, or the host may remove it.
+/// Revokes the note or warning with the given id for key if user may remove it. Returns TRUE on success.
 /proc/notes_del(var/key, var/id, var/mob/user = usr)
 	key = ckey(key)
 	for (var/list/record in shared_records.records_for(key))
@@ -38,6 +40,7 @@
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when user may remove the note record: its author, any host, or when the note has no human author.
 /proc/notes_can_remove(list/record, mob/user)
 	if (!user)
 		return FALSE
@@ -45,6 +48,7 @@
 	return author == user.ckey || !length(author) || author == "adminbot" || ishost(user)
 
 // Records a formal warning (Warn). The player sees the reason if online.
+/// Adds a warning with the given reason to the records of key. Returns the record or null.
 /proc/notes_warn(key, reason, mob/user)
 	key = ckey(key)
 	if (!key || !reason)
@@ -53,6 +57,7 @@
 		(user && user.client && user.client.holder) ? user.client.holder.rank : "")
 
 // The notes and warnings about key, oldest first, without removed ones.
+/// Returns the list of active notes and warnings recorded for key.
 /proc/notes_for(key)
 	. = list()
 	for (var/list/record in shared_records.records_for(key))
@@ -60,6 +65,7 @@
 			. += list(record)
 
 // Copies this region's old savefile notes into the shared records, once.
+/// Imports notes from the old save file into the shared records once. Returns how many were imported.
 /proc/legacy_notes_migrate()
 	if (fexists(PLAYER_NOTES_MIGRATED) || !fexists("data/player_notes.sav"))
 		return 0

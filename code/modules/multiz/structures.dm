@@ -2,6 +2,7 @@
 //Contents: Ladders, Stairs.//
 //////////////////////////////
 
+/// Round start hook that pairs up ladders between levels.
 /hook/roundstart/proc/assign_ladder_ids()
 
 	var/list/top_ladders = list()
@@ -179,6 +180,7 @@
 		user.update_laddervision(view_target)
 		visible_message("<span class = 'notice'>[user] looks [user.laddervision_direction()] \the [src].</span>")
 
+/// Makes this mob see through ladder, remembering the level it started on.
 /mob/living/human/proc/update_laddervision(var/obj/structure/multiz/ladder/ladder)
 	if (ladder && istype(ladder))
 		laddervision = ladder
@@ -196,6 +198,7 @@
 
 // Ladder preview belongs to this viewer on the floor where it began. Never
 // reclaim a camera that a vehicle, an admin action or a new client took over.
+/// Ends ladder vision when this mob moves levels or the ladder is gone.
 /mob/living/human/proc/reconcile_laddervision()
 	if (!laddervision)
 		return
@@ -210,6 +213,7 @@
 	else
 		return "down"
 
+/// Returns the direction (up or down) of the ladder this mob is looking through.
 /mob/living/human/proc/laddervision_direction()
 	if (!laddervision)
 		return ""

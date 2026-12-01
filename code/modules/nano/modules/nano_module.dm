@@ -18,11 +18,14 @@
 /datum/nano_module/nano_host()
 	return host ? host : src
 
+/// Returns TRUE when the user can still interact with this module under state.
 /datum/nano_module/proc/can_still_topic(var/datum/topic_state/state = default_state)
 	return CanUseTopic(usr, state) == STATUS_INTERACTIVE
 
+/// Returns the initial data for an interface. Empty by default.
 /datum/proc/initial_data()
 	return list()
 
+/// Returns TRUE when the interface layout must be updated. FALSE by default.
 /datum/proc/update_layout()
 	return FALSE

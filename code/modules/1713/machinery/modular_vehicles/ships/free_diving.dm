@@ -21,6 +21,7 @@
 #define FREE_DIVE_OPEN_TRAIN 1.5 // open-water dives teach more
 
 // The deepest zone this diver may reach on a breath.
+/// Returns the deepest sea zone this human can free dive to.
 /mob/living/human/proc/free_dive_zone_limit()
 	if (scuba_ready())
 		return SEA_ZONE_OPEN // breathing from a scuba set (scuba.dm)
@@ -29,6 +30,7 @@
 	return swimming_skill() >= FREE_DIVE_OPEN_SKILL ? SEA_ZONE_OPEN : SEA_ZONE_SHELF
 
 // A free diver only goes as deep as their skill; suits are limited by wear.
+/// Returns TRUE when this mob may be on seabed turf T.
 /mob/proc/seabed_zone_allowed(turf/T)
 	return TRUE
 
@@ -44,6 +46,7 @@
 	return ..()
 
 // The seabed cell straight under a surface swimmer at T, or null.
+/// Returns the seabed turf below open sea turf T, or null if none.
 /proc/free_dive_target(turf/T)
 	if (!T || !sea_layer_open_surface(T) || T.iscovered())
 		return null
@@ -56,6 +59,7 @@
 	return B
 
 // Dives from the surface. Returns TRUE once on the seabed.
+/// Has this human dive from the open sea to the seabed. Returns FALSE if they cannot.
 /mob/living/human/proc/free_dive()
 	var/turf/T = get_turf(src)
 	if (stat || restrained() || buckled)
@@ -99,6 +103,7 @@
 	return TRUE
 
 // Swims back up to the open sea above. forced: the breath has run out.
+/// Has this human swim up to the surface. Forced ascents skip the hull check.
 /mob/living/human/proc/free_dive_surface(forced = FALSE)
 	var/turf/T = get_turf(src)
 	if (free_diving && submerged_built_hull_deck(T) && !sea_layer_cell(T))
@@ -136,6 +141,7 @@
 	return TRUE
 
 // One life tick of a free dive (from handle_drowning).
+/// Per tick update for a free diving human at turf T.
 /mob/living/human/proc/free_dive_tick(turf/T)
 	drowning = FALSE
 	if (water_overlay)
@@ -176,12 +182,14 @@
 		to_chat(src, SPAN_DANGER("Your chest is burning. Surface now!"))
 	swim_train(T, sea_zone_of(T) >= SEA_ZONE_OPEN ? FREE_DIVE_OPEN_TRAIN : 1)
 
+/// Verb that dives from the open sea to the seabed on one breath.
 /mob/living/human/verb/dive_verb()
 	set name = "Dive"
 	set desc = "Dive from the open sea to the seabed below on one breath."
 	set category = "IC"
 	free_dive()
 
+/// Verb that swims back up from the seabed to the open sea.
 /mob/living/human/verb/surface_verb()
 	set name = "Surface"
 	set desc = "Swim back up from the seabed to the open sea."
@@ -190,6 +198,7 @@
 
 // Surface on a held breath or scuba, or drop a suit's weights. Shared by the
 // Surface verb and the HUD up button (multiz/floor_buttons.dm).
+/// Swims this human up from the seabed, unless a hull deck blocks the way.
 /mob/living/human/proc/surface_from_seabed()
 	if (!free_diving)
 		var/turf/T = get_turf(src)
@@ -205,6 +214,7 @@
 // What the HUD up and down buttons do in the sea: "Surface" on the seabed,
 // "Dive" swimming over the seabed, else null. Looks at the water only, so a
 // tired swimmer still sees Dive lit and pressing it says why not.
+/// Returns the up or down action text offered to this human for the given direction.
 /mob/living/human/proc/sea_updown_offer(direction)
 	var/turf/T = get_turf(src)
 	if (direction == UP)

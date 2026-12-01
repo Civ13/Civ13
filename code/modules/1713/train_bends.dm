@@ -16,11 +16,13 @@
 #define TRAIN_BEND_CRAWL 1 // tiles a second; faster than this into bends too tight derails
 
 // TRUE when T holds a bend that routes trains (a curved rail).
+/// Returns TRUE when the track on turf T is a bend.
 /proc/rail_bend_at(turf/T)
 	return istype(rail_routing_at(T), /obj/structure/rails/turn)
 
 // The heading a train leaves T by, having entered it heading the given way,
 // or 0 where the track does not carry on.
+/// Returns the heading a train leaves the rail on turf T with, or 0 if it does not accept the heading.
 /proc/rail_leave_heading(turf/T, heading)
 	var/obj/structure/rails/R = rail_routing_at(T)
 	if (!R || !R.accepts(heading))
@@ -35,6 +37,7 @@
 
 // Entering the bend on T heading the given way: how many tiles on the next
 // bend lies, or 0 when there is none within limit tiles.
+/// Returns the number of tiles to the next bend from T along heading, up to limit.
 /proc/rail_bend_gap(turf/T, heading, limit)
 	var/turf/at = T
 	var/way = rail_leave_heading(at, heading)
@@ -51,6 +54,7 @@
 
 // The longest car in a train, in tiles: the sections of a platform car or a
 // heavy engine share a car_id; anything else is one tile.
+/// Returns the length of the longest car in the list cars.
 /proc/train_longest_car(list/cars)
 	. = 1
 	var/run = 0
@@ -65,6 +69,7 @@
 
 // Why a train with these cars may not step onto target heading that way, or
 // null: the bend there is followed too closely by another for its longest car.
+/// Returns a message when the train cars would not fit round a bend at target, or null otherwise.
 /proc/train_bend_problem(list/cars, turf/target, heading)
 	if (!target || !rail_bend_at(target))
 		return null
@@ -98,6 +103,7 @@
 
 // The pieces of track along the line through T, up to reach tiles each way,
 // in order (beds and finished rails, track_laying.dm).
+/// Returns the list of track pieces on the line through turf T, within reach.
 /proc/track_line_through(turf/T, reach)
 	var/atom/start = track_piece_at(T)
 	if (!start)
@@ -137,6 +143,7 @@
 	return line
 
 // TRUE when a piece of track is (or will be, once spiked) a bend.
+/// Returns TRUE when the track piece is a curved bend.
 /proc/track_piece_bent(atom/piece)
 	if (istype(piece, /obj/structure/rail_bed))
 		var/obj/structure/rail_bed/B = piece
@@ -146,6 +153,7 @@
 // How close, in tiles, the bend on T or a bend next to it (laying T bends a
 // loose end beside it) comes to the next bend along the line; 0 when no two
 // such bends lie within reach. Bends elsewhere on old track are left alone.
+/// Returns the gap in tiles between the bend at T and the nearest other bend along the line, within reach.
 /proc/track_bend_spacing(turf/T, reach = TRAIN_LONG_CAR_LENGTH)
 	var/list/line = track_line_through(T, reach)
 	var/here = line.Find(track_piece_at(T))
@@ -160,6 +168,7 @@
 		last = i
 
 // Why the rails on T may not be spiked down, or null.
+/// Returns a message when the bend at T is too close to another bend to be built, or null otherwise.
 /proc/track_bend_problem(turf/T)
 	var/gap = track_bend_spacing(T, TRAIN_BEND_MIN_GAP)
 	if (gap && gap < TRAIN_BEND_MIN_GAP)
@@ -167,6 +176,7 @@
 	return null
 
 // A warning for the layer, or null: long bogie stock needs longer straights.
+/// Returns a warning when the bend at T is too close to another for long cars, or null otherwise.
 /proc/track_bend_warning(turf/T)
 	var/gap = track_bend_spacing(T, TRAIN_LONG_CAR_LENGTH)
 	if (gap && gap < TRAIN_LONG_CAR_LENGTH)

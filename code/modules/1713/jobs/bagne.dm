@@ -209,6 +209,7 @@
 		randrole = title
 		set_prisoner(H)
 
+/// Sets the language and setup of prisoner H according to their prisoner job.
 /datum/job/civilian/prisoner/proc/set_prisoner(mob/living/human/H)
 	if (istype(H.original_job, /datum/job/civilian/prisoner/bagne_kitchen) || istype(H.original_job, /datum/job/civilian/prisoner/bagne_logger) || istype(H.original_job, /datum/job/civilian/prisoner/bagne_nurse))
 		H.remove_language("Russian")
@@ -245,6 +246,7 @@
 			H.f_style = pick("Shaved","Chinstrap","Medium Beard","Long Beard","Full Beard","Very Long Beard")
 		H.update_body()
 
+/// Gives prisoner H an escape objective of the given difficulty. Returns FALSE if H is missing.
 /datum/job/civilian/prisoner/proc/give_objective(mob/living/human/H, difficulty = "Easy")
 	if (!H)	return FALSE
 	var/obj/map_metadata/bagne13/G = null

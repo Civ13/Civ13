@@ -20,9 +20,11 @@
 #define TOOL_WEAR_SOFT 3
 
 // The material tool I would cut on this, or null when the rule does not apply.
+/// Returns the name of the material this atom is when worked with tool I. Null by default.
 /atom/proc/work_material_name(obj/item/I)
 	return null
 
+/// Returns TRUE when tool I is softer than work_material.
 /proc/tool_is_soft(obj/item/I, work_material)
 	var/material/tool = get_material_by_name(tool_material_name(I))
 	var/material/work = get_material_by_name(work_material)
@@ -31,6 +33,7 @@
 // Wear a plain tool by one job. A tool in its usual material only wears on
 // work harder than itself; another material also wears by how much shorter it
 // lasts in that role. Returns TRUE when the tool broke.
+/// Wears tool I for one job, more if soft. Returns TRUE when the tool breaks or wears out.
 /proc/tool_job_wear(obj/item/I, soft = FALSE)
 	if (!isitem(I) || !I.tool_noun)
 		return FALSE
@@ -71,6 +74,7 @@
 
 // Asked before attackby(). TRUE means the user gave up and nothing more
 // happens; FALSE lets the work go ahead as usual.
+/// Returns TRUE when tool I is hard enough to work atom A for user.
 /proc/tool_meets_work(obj/item/I, atom/A, mob/living/user)
 	if (!isitem(I) || !I.tool_flags || !A || !isliving(user) || user.a_intent == I_HARM)
 		return FALSE

@@ -132,6 +132,7 @@
 	schedule_bark_regrowth()
 	return TRUE
 
+/// Returns TRUE when item W can strip willow bark (a knife or throwing knife).
 /proc/willow_bark_tool(obj/item/W)
 	return is_tool(W, TOOL_KNIFE) || istype(W, /obj/item/weapon/material/thrown/throwing_knife) || istype(W, /obj/item/weapon/material/thrown/throwing_knife1)
 
@@ -235,6 +236,7 @@ var/global/willow_seed_state = 0 // 0 waiting, 1 running, 2 done
 var/global/willow_seed_wait = 0
 var/global/willow_seed_report = ""
 
+/// Starts the one-time seeding of willow stands once the round and ecology allow it.
 /proc/willow_seed_check()
 	if (willow_seed_state || !map || !map.ecology_wildlife)
 		return
@@ -247,10 +249,12 @@ var/global/willow_seed_report = ""
 	willow_seed_state = 1
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(willow_seed_run)), 1)
 
+/// Runs the willow seeding pass and marks it done.
 /proc/willow_seed_run()
 	willow_seed_stands()
 	willow_seed_state = 2
 
+/// Returns TRUE when turf T is a temperate or taiga site within two tiles of water.
 /proc/willow_riverside(turf/T)
 	if (!T)
 		return FALSE
@@ -262,6 +266,7 @@ var/global/willow_seed_report = ""
 			return TRUE
 	return FALSE
 
+/// Plants willow stands on suitable riverside trees until the target number exists.
 /proc/willow_seed_stands(force_visible = FALSE)
 	var/list/candidates = list()
 	var/willows = 0

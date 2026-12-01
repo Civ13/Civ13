@@ -14,6 +14,7 @@
 	value = 40
 
 // Poisons in a reagent holder, as "name: units" lines.
+/// Returns report lines for poisons found in holder, naming where they were found.
 /proc/analyzer_poison_lines(datum/reagents/holder, where)
 	. = list()
 	if (!holder)
@@ -22,6 +23,7 @@
 		if (R.volume > 0 && medicine_is_poison(R))
 			. += "[R.name]: [round(R.volume, 0.1)] units in the [where]"
 
+/// Returns the medical analyzer report for H.
 /proc/medical_analyzer_report(mob/living/human/H)
 	var/list/lines = list("<b>Medical analyzer</b>: [H]")
 	if (H.stat == DEAD)

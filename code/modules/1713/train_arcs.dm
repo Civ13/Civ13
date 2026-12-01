@@ -22,31 +22,38 @@
 #define TRAIN_ARC_EASE_TIME 100 // deciseconds of work for each four tiles of radius
 
 // The radii a corner can be eased to; each has its own track art.
+/// Returns the list of available arc radii for curved track.
 /proc/train_arc_radii()
 	return list(4, 8)
 
 // The fastest a train takes a wide curve of radius R without leaving the
 // rails, in tiles a second (a sharp corner takes 3, train_derail.dm).
+/// Returns the speed limit for a curve of radius R.
 /proc/train_arc_speed(R)
 	return 2 + R / 2
 
+/// Returns the east-west step, 1, 0 or -1, of direction d.
 /proc/train_arc_dx(d)
 	return ((d & EAST) ? 1 : 0) - ((d & WEST) ? 1 : 0)
 
+/// Returns the north-south step, 1, 0 or -1, of direction d.
 /proc/train_arc_dy(d)
 	return ((d & NORTH) ? 1 : 0) - ((d & SOUTH) ? 1 : 0)
 
 // The direction of a step of (lx, ly) in the curve's own frame.
+/// Converts local offsets lx and ly in a curve's frame, given heading h1 and branch b, into a world direction.
 /proc/train_arc_dir(lx, ly, h1, b)
 	var/wx = lx * train_arc_dx(b) + ly * train_arc_dx(h1)
 	var/wy = lx * train_arc_dy(b) + ly * train_arc_dy(h1)
 	return (wx > 0 ? EAST : 0) | (wx < 0 ? WEST : 0) | (wy > 0 ? NORTH : 0) | (wy < 0 ? SOUTH : 0)
 
 // How many tiles run straight at each end of a curve of radius R.
+/// Returns the length of the straight run of a curve of radius R.
 /proc/train_arc_run(R)
 	return R >= 8 ? 3 : 2
 
 // The tiles of a curve of radius R in order from S: list(i, j) each.
+/// Returns the list of tile offsets making up the path of a curve of radius R.
 /proc/train_arc_path(R)
 	. = list()
 	var/run = train_arc_run(R)
@@ -64,6 +71,7 @@
 		. += list(list(i, j))
 
 // The tile (i, j) of a curve starting on S.
+/// Returns the turf at offset i, j from start turf S for a curve with heading h1 and branch b.
 /proc/train_arc_turf(turf/S, h1, b, i, j)
 	if (!S)
 		return null
@@ -144,6 +152,7 @@
 	return list(lx * bx + ly * hx, lx * by + ly * hy, tx * bx + ty * hx, tx * by + ty * hy)
 
 // The curve on T, or null.
+/// Returns the arc rail on turf T, or null if there is none.
 /proc/train_arc_at(turf/T)
 	if (!T)
 		return null
@@ -151,12 +160,14 @@
 
 // A sharp corner has no wear allowance on a curve; a wide curve has its own
 // limit (train_derail.dm). 0 off a curve.
+/// Returns the speed limit of the arc rail on turf T, or 0 if there is none.
 /proc/rail_arc_speed_at(turf/T)
 	var/obj/structure/rails/arc/A = train_arc_at(T)
 	return A ? train_arc_speed(A.arc_radius) : 0
 
 // The way a car's deck lies across T for a car heading that way: across a
 // curve's staircase a deck lies diagonally (train_platform_tiles).
+/// Returns the heading a train takes when laid onto the arc rail on turf T, or heading unchanged if none.
 /proc/rail_arc_lay(turf/T, heading)
 	var/obj/structure/rails/arc/A = train_arc_at(T)
 	if (!A || !A.arc_lay)
@@ -169,6 +180,7 @@
 // The cardinal a car heading that way on T counts as facing: on a curve, the
 // one nearest the way the track runs, so what rides on it turns once over the
 // whole curve and not at every step of the staircase.
+/// Returns the direction the arc rail on turf T makes a train face, or heading if none.
 /proc/rail_arc_facing(turf/T, heading)
 	var/obj/structure/rails/arc/A = train_arc_at(T)
 	if (!A)
@@ -185,6 +197,7 @@
 
 // How far a car turned stepping from (oldloc, old_dir) to (newloc, new_dir):
 // 90, -90 or 0. Furniture aboard turns with it.
+/// Returns the turn between a train's old and new facing as it moves between turfs.
 /proc/train_turning(turf/oldloc, old_dir, turf/newloc, new_dir)
 	var/was = rail_arc_facing(oldloc, old_dir)
 	var/now = rail_arc_facing(newloc, new_dir)
@@ -199,9 +212,11 @@
 /obj/structure/var/tmp/train_arc_posed = FALSE
 
 // Bearing of a vector, clockwise from north, in degrees.
+/// Returns the compass bearing of a velocity vector vx, vy.
 /proc/train_arc_bearing(vx, vy)
 	return 90 - arctan(vx, vy)
 
+/// Places structure O at pixel offset px, py with transform M.
 /proc/train_arc_place(obj/structure/O, matrix/M, px, py)
 	if (!O)
 		return
@@ -214,6 +229,7 @@
 		O.pixel_x = px
 		O.pixel_y = py
 
+/// Clears the curve pose of structure O, restoring its normal position.
 /proc/train_arc_unpose(obj/structure/O)
 	if (!O || !O.train_arc_posed)
 		return
@@ -223,6 +239,7 @@
 // Draws a car (or a section) heading that way, and the deck parts or body
 // beside it, on the curve under it: turned to the way the track runs and
 // moved onto its circle. Off a curve they are drawn square again.
+/// Poses a centre structure and its parts along a curve for the given heading.
 /proc/train_arc_pose(obj/structure/centre, list/parts, heading)
 	if (!centre)
 		return
@@ -311,6 +328,7 @@
 // Relays a corner and its straights as a curve of radius R; returns the
 // curve's first tile. The corner itself is lifted, so this is not one of its
 // own procs: a proc of a deleted object stops.
+/// Eases a corner rail into a smooth curve of radius R.
 /proc/train_arc_ease(obj/structure/rails/turn/corner, R)
 	var/h1 = corner.dir
 	var/b = corner.turn_dir
@@ -402,6 +420,7 @@
 
 // Puts the curve back to the sharp corner and straights it was eased from.
 // Returns the corner.
+/// Turns an arc rail curve back into a sharp corner rail.
 /proc/train_arc_sharpen(obj/structure/rails/arc/curve)
 	var/list/corner = curve.arc_corner()
 	var/h1 = curve.arc_h1
@@ -477,6 +496,7 @@
 		return null
 	return train_arc_pry(src)
 
+/// Turns an arc curve back into a sharp corner and pries it apart.
 /proc/train_arc_pry(obj/structure/rails/arc/curve)
 	var/obj/structure/rails/C = train_arc_sharpen(curve)
 	return C ? C.pry_apart() : null
