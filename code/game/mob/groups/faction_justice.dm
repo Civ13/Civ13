@@ -42,7 +42,7 @@
 	if (!islist(R))
 		R = list()
 		S[faction] = R
-	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged"))
+	for (var/key in list("laws", "warrants", "outlaws", "fines", "exiles", "record", "allowance", "proposals", "cases", "heard", "charged", "judgments", "held", "keepoff", "garnish"))
 		if (!islist(R[key]))
 			R[key] = list()
 	return R
@@ -57,6 +57,7 @@
 		var/list/R = justice_record(faction)
 		justice_laws_normalize(R) // faction_law_books.dm
 		justice_cases_normalize(R) // faction_court_cases.dm
+		justice_civil_normalize(R) // faction_civil.dm
 		var/list/record = R["record"]
 		for (var/line in record.Copy())
 			if (!istext(line))
@@ -277,7 +278,7 @@
 	var/nation_law = nation && (justice_can_enact(nation, src, "criminal") || justice_can_propose(nation, src))
 	var/list/choices = list("Read the laws", "Read warrants, outlaws and fines", "Read the court record", "Take into custody")
 	if (leader)
-		choices += list("Write a law", "Repeal a law", "Ask staff for more laws")
+		choices += list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees")
 	if (nation_law)
 		choices += "Nation laws"
 	if (judge)
@@ -286,7 +287,7 @@
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
 		return
-	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws")) && !justice_can_enact(faction, src, "criminal"))
+	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees")) && !justice_can_enact(faction, src, "criminal"))
 		return
 	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon")) && !justice_can_judge(faction, src, "criminal"))
 		return
@@ -319,6 +320,8 @@
 			justice_repeal_law(faction)
 		if ("Ask staff for more laws")
 			justice_ask_allowance(faction)
+		if ("Set court fees")
+			justice_set_fee(faction) // faction_civil.dm
 		if ("Nation laws")
 			justice_nation_laws(nation)
 		// faction_court_cases.dm
@@ -528,11 +531,23 @@
 	for (var/account in R["fines"])
 		var/list/row = R["fines"][account]
 		options["[row[1]] ([row[2]] silver owed)"] = account
+	for (var/id in R["judgments"]) // faction_civil.dm
+		var/list/row = R["judgments"][id]
+		options["[row[2]] owes [row[4]] ([row[5]] silver, judgment)"] = id
 	if (!options.len)
-		to_chat(user, SPAN_NOTICE("Nobody owes [faction] a fine."))
+		to_chat(user, SPAN_NOTICE("Nobody owes [faction] a fine or a judgment."))
 		return
 	var/pick = WWinput(user, "Pay whose fine?", "Fine", "Cancel", options + "Cancel")
 	if (!pick || pick == "Cancel" || !(pick in options) || user.get_active_hand() != M || !user.Adjacent(src))
+		return
+	if (islist(R["judgments"][options[pick]]))
+		var/list/J = R["judgments"][options[pick]]
+		var/jworth = round(M.amount * M.value, 0.1)
+		user.drop_from_inventory(M)
+		qdel(M) // the court holds the sum for the creditor
+		var/jleft = map.justice_judgment_pay(faction, options[pick], jworth)
+		map.justice_log(faction, "[user.real_name] paid [weighed_silver_text(jworth)] toward [J[2]]'s judgment to [J[4]].")
+		to_chat(user, SPAN_NOTICE("You pay [weighed_silver_text(jworth)] toward [J[2]]'s judgment. [jleft > 0 ? "[jleft] silver is still owed." : "It is paid."]"))
 		return
 	var/list/row = R["fines"][options[pick]]
 	if (!islist(row))

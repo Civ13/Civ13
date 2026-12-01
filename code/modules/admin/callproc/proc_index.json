@@ -504,6 +504,7 @@
 "/mob/living/human:ascend_slowly_verb": ["", "Swim up from the seabed with a safety stop, so you do not get the bends.", "Ascend Slowly"],
 "/mob/living/human:bathe": ["", "Undress and wash yourself in the fresh water you stand in.", "Bathe"],
 "/mob/living/human:brace_polearm": ["", "Set the butt of your spear, pike or halberd against the ground to meet a charge.", "Brace"],
+"/mob/living/human:bring_suit": ["", "Sue someone before a court, beside its gavel block.", "Bring a Suit"],
 "/mob/living/human:check_movement": ["", "See what is slowing you down and how to move faster.", "Check Movement"],
 "/mob/living/human:check_pulse": ["", "Approximately count somebody's pulse. Requires you to stand still at least 6 seconds.", "Check pulse"],
 "/mob/living/human:choose_combat_stance": ["", "Choose how your attacks pick where to strike.", "Combat Stance"],
