@@ -6,6 +6,7 @@ Every way to fill a stomach: cooking and storage, then the ways to get food, fro
 - **[Cooking](../guides/Guide_to_Cooking.md)**: Diet, kitchen tools, stoves, recipes, syrups and canning.
 - **[Food Decay Times](../Food_Decay_Times.md)**: Butchering animals and how long each food keeps before it rots.
 - **[Farming](../guides/Guide_to_Farming.md)**: Tools, fields, hydroponics, herbs, coffee and the crop catalogue.
+- **[Breeding & Genetics](../guides/Guide_to_Breeding_and_Genetics.md)**: Crop strains, crosses, blight, livestock lines, hybrid seed and the gene lab.
 - **[Fishing](../guides/Guide_to_Fishing.md)**: Rods, nets, fish pens and what lives in the water.
 - **[Trapping](../guides/Guide_to_Trapping.md)**: Snares and traps that catch food while you work.
 - **[Ranching](../guides/Guide_to_Ranching.md)**: Livestock, breeding, wildlife and harvesting dead animals.

@@ -193,6 +193,10 @@ Every breeding species has a population cap, so herds and wild packs stop growin
 
 While nobody is connected to a world, its animals wait: they don't move, get hungry or attack until a player joins, so livestock left alone overnight is still fed and in place.
 
+### Livestock lines
+
+Cattle, pigs, goats, sheep and chickens pass on their productivity and constitution to their young. Herd books and artificial insemination are covered in [Breeding & Genetics](Guide_to_Breeding_and_Genetics.md).
+
 ## Wildlife
 
 For every wild animal by climate, how dangerous it is and what it gives, see [Wild Animals](Guide_to_Wild_Animals.md); for how they behave, see [Hunting](Guide_to_Hunting.md).
