@@ -1328,6 +1328,13 @@ var/global/list/node_grid_col_cache = null
 		// The 40mm anti-aircraft gun and its flak (aa_gun.dm).
 		"/obj/item/weapon/gun/projectile/automatic/stationary/autocannon/bofors" = "selfloading_firearms",
 		"/obj/item/ammo_magazine/a40mm_flak" = "selfloading_firearms",
+		// Cold War air defence and air-launched weapons (air_defence.dm).
+		"/obj/item/weapon/sam_launcher" = "missiles",
+		"/obj/structure/sam_site" = "missiles",
+		"/obj/item/aircraft_rocket_pod/empty" = "missiles",
+		"/obj/item/flare_dispenser" = "missiles",
+		"/obj/item/guided_missile" = "missiles",
+		"/obj/item/ejection_seat" = "aviation_rocketry",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/pkm" = "automatic_weapons",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/mg3" = "automatic_weapons",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/fnmag" = "automatic_weapons",

@@ -29,7 +29,7 @@
 	order = 10
 
 /datum/design_check/house_plan/blank/plan_check(datum/house_plan/D, datum/design_report/R, top)
-	if (!top)
+	if (!top && !D.has_cellar())
 		R.error("Nothing is drawn yet. Pick a wall and draw the outline of the ground floor, then a door, the roof and the storeys above.")
 
 /// Upstairs, everything stands on a roof of the storey below.
@@ -83,6 +83,34 @@
 					R.error("[lead] [house_plan_verb(n, "has", "have")] walls or pillars with nothing strong enough beneath them on the floor below. Build supports above supports of the same strength, on the same tile or right next to it, all the way down.", cells, null, s)
 				if ("span")
 					R.error("[lead] [house_plan_verb(n, "hangs", "hang")] from one distant pillar. From the second storey up a roof tile needs a wall or pillar right next to it, or supports within reach on two different sides.", cells, "P", s)
+
+/// The cellar: whether it can be dug to and stays up.
+/datum/design_check/house_plan/cellar
+	order = 35
+
+/datum/design_check/house_plan/cellar/plan_check(datum/house_plan/D, datum/design_report/R, top)
+	if (!D.has_cellar())
+		return
+	var/list/dig = D.dig_order()
+	var/list/caved = dig["caved"]
+	var/list/unreached = dig["unreached"]
+	var/list/blocked = list()
+	var/shafts = 0
+	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+			if (!D.shaft(x, y))
+				continue
+			shafts++
+			if (D.piece_key(1, x, y))
+				blocked += "[x],[y]"
+	if (caved.len)
+		R.error("[caved.len] tile\s of the cellar cave in as drawn. A dug tile stays up only with a mine support or a stone or concrete pillar within 2 tiles, set as soon as its own tile is dug. Put one beside the ladder and one every few tiles after it.", caved, "Y", 0)
+	if (!shafts)
+		R.warning("Nothing leads down to the cellar. Put a ladder in it: its shaft is dug down with a shovel from the ground floor straight above.", null, "H", 0)
+	else if (unreached.len)
+		R.warning("[unreached.len] tile\s of the cellar cannot be dug to from its ladder: no dug tile leads to [house_plan_verb(unreached.len, "it", "them")]. Every tile is dug from one beside it, north, south, east or west.", unreached, "H", 0)
+	if (blocked.len)
+		R.warning("[blocked.len] shaft\s down to the cellar [house_plan_verb(blocked.len, "comes", "come")] up under a wall, door or other piece on the ground floor. The shaft is dug from the tile straight above the ladder, so keep that tile clear.", blocked, null, 1)
 
 /// Stairs and ladders, and whether each storey can be walked to.
 /datum/design_check/house_plan/access
@@ -238,6 +266,8 @@
 		"F" = list("what" = "A flying buttress: a pier two tiles out with an arch to the wall.", "use" = "The stone or concrete wall it serves carries one storey more and holds the roof 2 tiles away instead of 1, for a wider hall.", "how" = "10 stone. Draw it two tiles out from the wall, with the tile between left free; set it facing the wall."),
 		"K" = list("what" = "A stone corbel: a carved bracket under the edge of a wall.", "use" = "The wall beside it holds the roof 2 tiles away instead of 1: a balcony, a jettied upper floor, a wider room. It does not carry more storeys, and you can walk under it.", "how" = "1 stone. Draw it right beside the wall, on the side the floor should reach; set it facing the wall."),
 		"W" = list("what" = "A wooden corbel: a timber bracket with a diagonal brace.", "use" = "Like a stone corbel, the wall beside it holds the roof 2 tiles away. It serves timber walls too.", "how" = "1 wood. Draw it right beside the wall; set it facing the wall. It burns."),
+		"Y" = list("what" = "A mine support: timber props under the rock.", "use" = "Holds the rock over a cellar or mine for 2 tiles around it, so a wide cellar does not cave in. It holds up no roof above ground.", "how" = "2 wood. Set it as soon as its tile is dug out, before digging further. A stone or concrete pillar holds the rock the same way."),
+		"floor_d" = list("what" = "A dug-out cellar floor: a tile of the rock under the house, dug out.", "use" = "Marks the tiles of the cellar. The rock overhead is its ceiling, so a cellar needs no roof.", "how" = "Dig down with a shovel from the ground floor (Tunnel) and fit a ladder in the shaft, then dig the rock out a tile at a time with a shovel or pickaxe. A floor can be laid over it."),
 		"floor_w" = list("what" = "A wood floor.", "use" = "A clean floor to live on. It is not a foundation: walls on it carry two storeys.", "how" = "1 wood a tile. Upstairs it is laid over the plain upper floor."),
 		"floor_s" = list("what" = "A stone floor: cobblestone, brick, slate, marble or sandstone.", "use" = "On the ground it is a foundation: walls and pillars built on it carry as many storeys as their material allows.", "how" = "1 stone a tile, laid before the wall that stands on it."),
 		"floor_c" = list("what" = "A concrete floor.", "use" = "A foundation, like a stone floor, for a concrete building.", "how" = "1 concrete block a tile, laid before the wall that stands on it."),

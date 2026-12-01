@@ -23,11 +23,38 @@ regret.
 - Roofing: thatch, wood, clay tile, concrete, glass. A roof is the floor of the
   storey above, as in the game.
 - Up to 12 notes of 80 plain characters, each pinned to a tile.
+- A cellar (storey 0) under the ground floor: see below.
 
 A piece stands for its class: "timber wall" is any wall that carries two
 storeys, "stone wall" any that carries four. The bill of materials uses one
 usual recipe for each (a log wall, a stone wall, a wooden door and so on) and
 says so.
+
+## The cellar
+
+Storey 0 is a cellar dug out of the cave level under the house
+(`underground-level.md`). Every drawn cellar tile is dug out: floor key `d`
+("dug-out floor", no cost, cellar only) unless a floor is laid over it. The
+rock overhead is the ceiling, so `set_cell()` refuses roofing and stairs
+there. A ladder in the cellar is a shaft dug down (shovel, Tunnel) from the
+ground-floor tile straight above it. `Y` is a wooden mine support (2 wood),
+which holds no roof above ground.
+
+A dug tile stays up when a mine support (wooden, or a stone or concrete
+pillar, all `/obj/structure/mine_support`) stands within 2 tiles of it
+(`mine_supported()`); the check runs 5 seconds after the dig, so a support set
+on the tile at once counts. The rule's rock count looks in each neighbour's
+contents and never finds a turf, so in practice rock beside a tile holds
+nothing; the plan models the game as it is. `dig_order()` digs from the
+shafts one orthogonal neighbour at a time, a support tile first, then any tile
+a set support covers: what it cannot reach is a warning, what it reaches but
+cannot dig safely is an error ("caves in as drawn"). Also warned: no ladder
+down, and a shaft under a ground-floor piece.
+
+Pegging out a fresh plan pegs its cellar too on the level below
+(`house_peg_cellar_level()`): `dig` pegs on rock, `shaft` on the ground-floor
+tile above each cellar ladder. Unformed rock is skipped; peg the cellar again
+from inside it as you dig.
 
 ## Braces
 
@@ -138,4 +165,3 @@ Val (2026-11-23): a plan can be marked out on the ground as build markers.
 - The window has not been opened in a BYOND client.
 - Pegging a plan out has not been tried in a BYOND client.
 - A standing building cannot yet be drawn onto a sheet.
-- Cellars and underground levels are not planned.
