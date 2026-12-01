@@ -14,14 +14,17 @@
 
 var/global/building_standing_watch = FALSE
 
+/// Returns TRUE when this map wants a standing building level.
 /proc/building_standing_wanted()
 	return map && map.building_level_standing && map.building_levels
 
 // TRUE once the level exists; FALSE while waiting or after a refusal. A dug
 // cave or an open practice level above the surface is not the standing level.
+/// Returns TRUE when a building level has already been built.
 /proc/building_standing_present()
 	return building_levels_built() > 0
 
+/// Returns TRUE when the round is ready for the standing building level to be built.
 /proc/building_standing_ready()
 	if (!ticker || persistence_save_in_progress || building_allocating_z)
 		return FALSE
@@ -32,6 +35,7 @@ var/global/building_standing_watch = FALSE
 		return FALSE
 	return (map_storage && map_storage.round_restored) || ticker.current_state == GAME_STATE_PLAYING
 
+/// Tries to build the standing building level. Returns TRUE when it exists or is not wanted.
 /proc/building_standing_try()
 	if (!map)
 		return FALSE // Map metadata is not chosen yet.
@@ -49,6 +53,7 @@ var/global/building_standing_watch = FALSE
 	world.log << "Standing building level refused: [world_z_budget.last_error]"
 	return TRUE // A refusal is final for this round; roofs keep the old path.
 
+/// Keeps trying to build the standing building level in the background until it exists.
 /proc/building_standing_watch_loop()
 	set waitfor = FALSE
 	if (building_standing_watch)
@@ -58,6 +63,7 @@ var/global/building_standing_watch = FALSE
 		sleep(BUILDING_STANDING_POLL)
 	building_standing_watch = FALSE
 
+/// Startup hook that begins watching for the standing building level.
 /hook/startup/proc/building_standing_level()
 	building_standing_watch_loop()
 	return TRUE

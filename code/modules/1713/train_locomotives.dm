@@ -35,6 +35,7 @@
 // The layouts of the locomotive bodies, added to train_car_layout(). "solid"
 // is 2 for a section nobody can enter, 1 when only the rail tile is blocked
 // (a hood with a walkway either side) and 0 for the cab.
+/// Adds the locomotive car layouts to the layouts list.
 /proc/train_locomotive_layouts(list/layouts)
 	var/list/armor_cab = list(list(-1, "out", "armor_door"), list(1, "out", "armor_door"))
 	layouts["loco_steam"] = list(
@@ -176,6 +177,7 @@
 
 // The car id of the roofed vehicle O is part of, for hiding its roof from
 // the people inside (process_train_roofs).
+/// Returns the car id of the train deck segment that object O is on.
 /proc/train_roof_car_id(obj/O)
 	var/obj/structure/trains/platform/S = train_deck_segment(O)
 	if (S)

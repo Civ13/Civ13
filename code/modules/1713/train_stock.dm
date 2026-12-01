@@ -12,6 +12,7 @@
 #define COLD_LOCKER_REACH 8 // tiles from a cold locker to the bunker of its car
 
 // The ice car this stands on, if any.
+/// Returns the ice car at A's turf, or null.
 /proc/train_ice_car(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -23,6 +24,7 @@
 
 // A car drawn on a train sheet with insulated sides (train_draught.dm) keeps
 // its ice like an ice car.
+/// Returns TRUE when the custom car kind is insulated.
 /proc/train_car_insulated(kind)
 	if (copytext(kind, 1, 3) != "c:")
 		return FALSE

@@ -13,6 +13,7 @@
 
 // The ship a turf belongs to: the sailing craft on it (code/modules/craft/),
 // else the area path up to ".../ship", or null.
+/// Returns the ship craft located at turf T, or null if there is none.
 /proc/broadside_ship_of(turf/T)
 	if (!istype(T))
 		return null
@@ -30,6 +31,7 @@
 
 // The ship a gun stands on. Guns set into the hull stand in the hull's area,
 // so the deck behind the gun decides.
+/// Returns the ship that cannon C belongs to, checking its turf and the turf behind it.
 /proc/broadside_gun_ship(obj/structure/cannon/C)
 	. = broadside_ship_of(get_turf(C))
 	if (!.)
@@ -37,6 +39,7 @@
 
 // Black-powder guns and the turrets of a player-built ship
 // (naval/ship_turret.dm): not tanks, rockets or the fixed naval guns.
+/// Returns TRUE when cannon C is intact and loaded and can join a broadside.
 /proc/broadside_gun_ok(obj/structure/cannon/C)
 	if (!istype(C) || C.broken || !C.loaded.len)
 		return FALSE
@@ -46,6 +49,7 @@
 
 // Loaded guns on the ship that holds turf T, grouped by the way they face:
 // list("[dir]" = list(guns)).
+/// Returns the list of guns on the ship at turf T that are ready to fire.
 /proc/broadside_guns(turf/T)
 	. = list()
 	var/ship = broadside_ship_of(T)
@@ -60,6 +64,7 @@
 		.[key] += C
 
 // Fires the guns in order, one every BROADSIDE_RIPPLE ticks. Returns how many.
+/// Fires every gun in the list guns in a staggered ripple.
 /proc/broadside_fire(list/guns)
 	var/n = 0
 	for (var/obj/structure/cannon/C in guns)
@@ -67,6 +72,7 @@
 		n++
 	return n
 
+/// Fires one broadside gun C if it is still valid. Returns FALSE if it could not fire.
 /proc/broadside_fire_gun(obj/structure/cannon/C)
 	if (QDELETED(C) || !broadside_gun_ok(C))
 		return FALSE
@@ -85,6 +91,7 @@
 // On a sailing ship the gun captains lay their guns on the enemy hull: a gun
 // that points square along its facing and has another ship in its line
 // within range is set to the range of her deck. Otherwise its own aim stands.
+/// Lays cannon C square to its ship's side if it is facing a cardinal direction. Returns TRUE when it was adjusted.
 /proc/broadside_lay_gun(obj/structure/cannon/C)
 	var/datum/craft/own = craft_at(get_turf(C))
 	if (!own || !(C.dir in cardinal) || C.azimuth != dir2angle(C.dir))
@@ -144,6 +151,7 @@
 #undef BROADSIDE_COOLDOWN
 
 // Ship captains on the Naval Battle and Broadside maps get the call.
+/// Gives human H a broadside whistle on the naval maps. Returns FALSE on other maps.
 /proc/broadside_give_call(mob/living/human/H)
 	if (!istype(H) || !map || (map.ID != MAP_NAVAL && map.ID != MAP_BROADSIDE))
 		return FALSE

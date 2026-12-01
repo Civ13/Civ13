@@ -14,10 +14,12 @@
 // Chance, each delivery, that a toxic tank adds one unit of lead.
 #define VESSEL_TOXIN_CHANCE 2
 
+/// Returns TRUE when acid corrodes a vessel of material_name.
 /proc/vessel_acid_eats(material_name)
 	var/material/M = get_material_by_name(material_name)
 	return M ? M.corrosion > VESSEL_ACID_CORROSION : FALSE
 
+/// Returns TRUE when the reagent id is an acid.
 /proc/reagent_is_acid(id)
 	return istype(chemical_reagents_list[id], /datum/reagent/acid)
 

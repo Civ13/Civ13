@@ -30,6 +30,7 @@
 // The stock kinds a sheet may carry: car kind -> its kit and the kit's cost
 // (config/crafting/material_recipes_global.txt; tests/train_draught checks).
 // Names, lengths and descriptions are the layouts' own.
+/// Returns the cached table of stock train cars available to design.
 /proc/train_draught_stock()
 	var/static/list/table
 	if (!table)
@@ -68,11 +69,13 @@
 
 // A drawn car's frame, wheels and deck: what a platform car kit (four tiles)
 // or a bogie flatcar kit (eight) costs.
+/// Returns the material cost of a custom car frame of the given length.
 /proc/train_custom_frame_cost(car_length)
 	return car_length == TRAIN_LONG_CAR_LENGTH ? list("iron" = 22) : list("iron" = 12)
 
 // What a drawn car's deck is laid with: the rail tile's and the side tiles'
 // deck states (train_platforms.dmi) and the cost per section over the frame.
+/// Returns the cached table of custom car floors.
 /proc/train_draught_floors()
 	var/static/list/table
 	if (!table)
@@ -88,6 +91,7 @@
 	return table
 
 // Roofs over a drawn car (the roof_<state>_* states).
+/// Returns the cached table of custom car roofs.
 /proc/train_draught_roofs()
 	var/static/list/table
 	if (!table)
@@ -102,6 +106,7 @@
 	return table
 
 // What can stand along a tile's outer edge (edge_<style> states).
+/// Returns the cached table of custom car edges.
 /proc/train_draught_edges()
 	var/static/list/table
 	if (!table)
@@ -125,6 +130,7 @@
 	return table
 
 // What can stand on one of a section's three tiles.
+/// Returns the cached table of custom car fittings.
 /proc/train_draught_fittings()
 	var/static/list/table
 	if (!table)
@@ -150,6 +156,7 @@
 
 // The parts of a drawn car's kind string, or null when it is not a working
 // one: list("length", "floor", "roof", "front", "back", "sections", "name").
+/// Parses a custom car kind text into its parts. Returns null if it is not valid.
 /proc/train_custom_car(kind)
 	if (!istext(kind) || copytext(kind, 1, 3) != "c:" || length(kind) > 200)
 		return null
@@ -178,6 +185,7 @@
 	var/car_name = train_car_clean_name(replacetext(F[7], "_", " "))
 	return list("length" = car_length, "floor" = F[2], "roof" = F[3] == "." ? null : F[3], "front" = F[4], "back" = F[5], "sections" = sections, "name" = car_name)
 
+/// Returns TRUE when text is a valid edge string of the given count.
 /proc/train_custom_edges_ok(text, count)
 	if (length(text) != count)
 		return FALSE
@@ -188,9 +196,11 @@
 	return TRUE
 
 // A drawn car's kind string from its parts (as train_custom_car() returns).
+/// Builds the kind text for a custom car from its parts list C.
 /proc/train_custom_kind(list/C)
 	return "c:[C["length"]]:[C["floor"]]:[C["roof"] ? C["roof"] : "."]:[C["front"]]:[C["back"]]:[jointext(C["sections"], ",")]:[replacetext(train_car_clean_name(C["name"]), " ", "_")]"
 
+/// Cleans a car name, removing reserved characters. Returns rail car for non-text.
 /proc/train_car_clean_name(text)
 	if (!istext(text))
 		return "rail car"
@@ -201,10 +211,12 @@
 
 // A drawn car from rows: name, length, floor, roof, front, back and one
 // five-key section per row from the front. For the ready-made sheets.
+/// Builds the kind text for a custom car from the given name, floor, roof, ends and sections.
 /proc/train_custom_from(car_name, floor, roof, front, back, list/sections)
 	return train_custom_kind(list("length" = sections.len, "floor" = floor, "roof" = roof, "front" = front, "back" = back, "sections" = sections, "name" = car_name))
 
 // The layout train_car_layout() gives a drawn car, read once per kind.
+/// Returns the cached layout of a custom car kind.
 /proc/train_custom_layout(kind)
 	var/static/list/cache
 	if (!cache)
@@ -218,6 +230,7 @@
 	cache[kind] = L
 	return L
 
+/// Builds the layout of a custom car from its parts list C.
 /proc/train_custom_build_layout(list/C)
 	var/list/floor = train_draught_floors()[C["floor"]]
 	var/list/edge_table = train_draught_edges()
@@ -259,6 +272,7 @@
 	L["desc"] = "A [sections.len == TRAIN_LONG_CAR_LENGTH ? "long car on two bogies" : "four-wheel car"] built to a train sheet, with [floor["name"]][C["roof"] ? " under a [train_draught_roofs()[C["roof"]]["name"]]" : " open to the sky"]."
 	return L
 
+/// Returns the edge list for the end of a custom car, for the given ends and way.
 /proc/train_custom_end_edges(ends, way)
 	. = list()
 	var/list/edge_table = train_draught_edges()
@@ -268,6 +282,7 @@
 			. += list(list(i - 2, way, edge_table[key]["style"]))
 
 // What a drawn car costs: its frame, floor, roof, edges and fittings.
+/// Returns the material cost of a custom car from its parts list C.
 /proc/train_custom_costs(list/C)
 	. = list()
 	var/list/sections = C["sections"]
@@ -292,6 +307,7 @@
 			ship_draught_add_cost(., i <= 2 ? edge_table[key]["cost"] : fit_table[key]["cost"])
 
 // Keys used anywhere on a drawn car: "edges" and "fittings" key -> count.
+/// Returns counts of the edges and fittings used in a custom car C.
 /proc/train_custom_counts(list/C)
 	var/list/edges = list()
 	var/list/fittings = list()
@@ -320,6 +336,7 @@
 	var/left_off = 0 // one-tile stock a survey could not draw
 
 // TRUE for a kind a sheet may carry.
+/// Returns TRUE when kind is a valid stock or custom car kind.
 /proc/train_draught_car_ok(kind)
 	if (!istext(kind))
 		return FALSE
@@ -327,17 +344,21 @@
 		return TRUE
 	return !!train_custom_car(kind)
 
+/// Returns the name of a car kind, or rail car if unknown.
 /proc/train_draught_car_name(kind)
 	var/list/L = train_car_layout(kind)
 	return L ? L["name"] : "rail car"
 
+/// Returns TRUE when the car kind is an engine.
 /proc/train_draught_is_engine(kind)
 	var/list/L = train_car_layout(kind)
 	return L && L["engine"]
 
+/// Returns TRUE when the car kind is a steam locomotive.
 /proc/train_draught_is_steam(kind)
 	return kind == "loco_steam" || kind == "loco_mainline" || kind == "loco_armored"
 
+/// Adds a car of the given kind to the draught at position at, or the end. Returns FALSE when it cannot be added.
 /datum/train_draught/proc/add_car(kind, at = 0)
 	if (!train_draught_car_ok(kind) || cars.len >= TRAIN_DRAUGHT_MAX_CARS)
 		return FALSE
@@ -347,17 +368,20 @@
 		cars += kind
 	return TRUE
 
+/// Returns the total length of the draught in tiles.
 /datum/train_draught/proc/total_tiles()
 	. = 0
 	for (var/kind in cars)
 		. += train_car_length(kind)
 
+/// Returns the positions of the engines in the draught.
 /datum/train_draught/proc/engines()
 	. = list()
 	for (var/i in 1 to cars.len)
 		if (train_draught_is_engine(cars[i]))
 			. += i
 
+/// Returns the material cost of one car of the given kind.
 /datum/train_draught/proc/car_costs(kind)
 	var/list/S = train_draught_stock()[kind]
 	if (S)
@@ -366,22 +390,26 @@
 	var/list/D = train_custom_car(kind)
 	return D ? train_custom_costs(D) : list()
 
+/// Returns the total material cost of the draught.
 /datum/train_draught/proc/costs()
 	. = list()
 	for (var/kind in cars)
 		ship_draught_add_cost(., car_costs(kind))
 
+/// Returns a text list of the material costs in C.
 /proc/train_draught_costs_text(list/C)
 	var/list/parts = list()
 	for (var/material in C)
 		parts += "[C[material]] [material]"
 	return parts.len ? english_list(parts) : "nothing"
 
+/// Returns the draught's total costs as text.
 /datum/train_draught/proc/costs_text()
 	return train_draught_costs_text(costs())
 
 // The research nodes a car needs: its kit's, or for a drawn car the railway
 // and whatever its fittings and armor need.
+/// Returns the research nodes needed to build a car of the given kind.
 /proc/train_draught_car_nodes(kind)
 	. = list("rail_steam")
 	var/list/S = train_draught_stock()[kind]
@@ -405,17 +433,21 @@
 		if (node)
 			. |= node
 
+/// Returns the research nodes needed to build the whole draught.
 /datum/train_draught/proc/nodes()
 	. = list()
 	for (var/kind in cars)
 		. |= train_draught_car_nodes(kind)
 
+/// Returns the list of design problems found in the draught.
 /datum/train_draught/proc/problems()
 	return design_errors("train_sheet", src)
 
+/// Runs the design checks on the draught and returns the report.
 /datum/train_draught/proc/check_design()
 	return design_report("train_sheet", src)
 
+/// Returns a short text summary of the draught.
 /datum/train_draught/proc/summary_text()
 	var/list/lines = list()
 	var/list/names = list()
@@ -431,9 +463,11 @@
 
 // ---- Design codes ----
 
+/// Returns the shareable design code of the draught.
 /datum/train_draught/proc/to_code()
 	return "C13TRAIN/1/[ship_draught_code_name(train_draught_clean_name(name))]/[jointext(cars, ";")]"
 
+/// Builds a draught from a design code. Returns null if the code is invalid.
 /proc/train_draught_from_code(code)
 	var/list/F = design_code_fields(code, "TRAIN", DESIGN_CODE_TRAIN_MAX)
 	if (!F || F.len != 2)
@@ -450,6 +484,7 @@
 			return null
 	return D
 
+/// Cleans a train name, removing reserved characters. Returns train for non-text.
 /proc/train_draught_clean_name(text)
 	if (!istext(text))
 		return "train"
@@ -460,6 +495,7 @@
 
 // ---- Ready-made sheets ----
 
+/// Builds an example draught with the given name and list of car kinds.
 /proc/train_draught_example(new_name, list/kinds)
 	var/datum/train_draught/D = new
 	D.name = new_name
@@ -468,6 +504,7 @@
 	return D
 
 // Each one can be built as drawn (the probe checks).
+/// Returns the list of example train draughts.
 /proc/train_draught_examples()
 	. = list()
 	// A branch passenger train with a drawn saloon behind its coach.
@@ -536,6 +573,7 @@
 
 // The sheet of the train headed by head, front first, or the reason it
 // cannot be drawn. One-tile wagons and engines are left off.
+/// Returns a text survey of the train starting at head, or a message if there is none.
 /proc/train_draught_survey(obj/structure/trains/head)
 	if (!head)
 		return "There is no train to draw."

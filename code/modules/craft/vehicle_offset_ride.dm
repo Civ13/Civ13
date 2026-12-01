@@ -132,6 +132,7 @@
 // TRUE while a vehicle carries this person: seated or driving, aboard a
 // one-object vehicle, or standing on a moving frame vehicle.
 // Carried steps make no footstep sounds; the engine has its own.
+/// Returns TRUE when this human is being carried by a vehicle, such as buckled in or standing on one.
 /mob/living/human/proc/carried_by_vehicle()
 	if (buckled || wheelchair_carrying || driver || driver_vehicle)
 		return TRUE

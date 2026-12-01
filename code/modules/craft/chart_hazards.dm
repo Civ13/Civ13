@@ -53,6 +53,7 @@ var/global/chart_hazards_off = FALSE
 // ---- The chart's side ----
 
 // Puts a hazard on the chart. FALSE when a sector there keeps hazards out.
+/// Places hazard H on the chart at x, y. Returns FALSE when out of bounds or the spot is not allowed.
 /datum/chart/proc/add_hazard(datum/chart_hazard/H, x, y)
 	if (!H || !in_bounds(x, y) || !hazard_allowed(x, y, H.radius))
 		return FALSE
@@ -64,6 +65,7 @@ var/global/chart_hazards_off = FALSE
 	hazards |= H
 	return TRUE
 
+/// Adds sector S to the chart. Returns FALSE when S is missing.
 /datum/chart/proc/add_sector(datum/chart_sector/S)
 	if (!S)
 		return FALSE
@@ -72,6 +74,7 @@ var/global/chart_hazards_off = FALSE
 	return TRUE
 
 // The first sector that holds this point, or null: the open chart.
+/// Returns the sector covering x, y, or null.
 /datum/chart/proc/sector_at(x, y)
 	for (var/datum/chart_sector/S in sectors)
 		if (S.covers(x, y))
@@ -79,6 +82,7 @@ var/global/chart_hazards_off = FALSE
 	return null
 
 // TRUE when a hazard of that radius may lie there.
+/// Returns TRUE when a hazard of the given radius may sit at x, y, outside sectors that forbid hazards.
 /datum/chart/proc/hazard_allowed(x, y, radius = 0)
 	for (var/datum/chart_sector/S in sectors)
 		if (!S.hazards && S.touches(x, y, radius))
@@ -86,20 +90,24 @@ var/global/chart_hazards_off = FALSE
 	return TRUE
 
 // Why a craft at this point may not be boarded, or null.
+/// Returns the reason boarding is refused at x, y, or null when allowed.
 /datum/chart/proc/boarding_refusal(x, y)
 	var/datum/chart_sector/S = sector_at(x, y)
 	return (S && !S.boarding) ? "[S.name] [S.kind == CHART_SECTOR_HARBOUR ? "are harbour waters" : "is closed water"]: no boarding there" : null
 
 // The hazards that pass over this chart: type = weight. None by default.
+/// Returns the weighted table of passing hazards for this chart. Empty by default.
 /datum/chart/proc/passing_table()
 	return list()
 
 // The hazards that always lie on this chart: a list of
 // list(type, x, y, radius). None by default.
+/// Returns the specs of hazards that stay on this chart. Empty by default.
 /datum/chart/proc/standing_hazards()
 	return list()
 
 // Lays the standing hazards, once.
+/// Lays the chart's standing hazards once. Returns how many were placed.
 /datum/chart/proc/lay_standing()
 	if (standing_laid || !hazards_on || chart_hazards_off)
 		return 0
@@ -114,6 +122,7 @@ var/global/chart_hazards_off = FALSE
 		else
 			qdel(H)
 
+/// Returns how many passing hazards are on the chart.
 /datum/chart/proc/passing_count()
 	. = 0
 	for (var/datum/chart_hazard/H in hazards)
@@ -122,6 +131,7 @@ var/global/chart_hazards_off = FALSE
 
 // A spot for a new passing hazard: where hazards are allowed and no craft
 // lies under it. list(x, y) or null.
+/// Finds a clear spot for a passing hazard of the given radius, or null after a number of tries.
 /datum/chart/proc/passing_spot(radius)
 	for (var/tries = 1, tries <= 20, tries++)
 		var/x = rand(1 + radius, max(1 + radius, width - radius))
@@ -139,6 +149,7 @@ var/global/chart_hazards_off = FALSE
 
 // Brings one passing hazard onto the chart: of that type, or one picked from
 // the table by weight. Returns it, or null.
+/// Spawns a passing hazard, of the given path or picked from the passing table. Returns it, or null.
 /datum/chart/proc/spawn_passing(path = null)
 	if (!path)
 		var/list/table = passing_table()
@@ -156,6 +167,7 @@ var/global/chart_hazards_off = FALSE
 
 // The hazard part of a chart's step: drift, the crafts inside, countdowns
 // and the roll for a new passing hazard.
+/// Advances hazards by the given seconds: cools token rests, drifts and expires hazards, and applies effects.
 /datum/chart/proc/hazard_step(seconds)
 	lay_standing()
 	for (var/datum/chart_token/T in tokens)
@@ -194,6 +206,7 @@ var/global/chart_hazards_off = FALSE
 
 // What a helm reads of the hazards within sight of a token: one line each.
 // unit is what the chart calls a square ("squares", "miles").
+/// Returns text lines describing the hazards token T can sense.
 /datum/chart/proc/hazard_lines(datum/chart_token/T, unit = "squares")
 	. = list()
 	if (!T)
@@ -212,20 +225,24 @@ var/global/chart_hazards_off = FALSE
 
 // ---- The hazard's side ----
 
+/// Returns this hazard's name with an article, such as a storm.
 /datum/chart_hazard/proc/a_name()
 	return "\a [name]"
 
 // Sets the size, life and drift of a passing hazard before it is placed.
+/// Gives this hazard a random radius and lifetime.
 /datum/chart_hazard/proc/shape()
 	radius = rand(1, 3)
 	lifetime = rand(300, 900)
 
 // Called once a passing hazard is on the chart. FALSE takes it off again.
+/// Hook called when the hazard arrives on the chart. Returns TRUE by default.
 /datum/chart_hazard/proc/arrive()
 	return TRUE
 
 // Moves it by its drift. It turns back from the edge of the chart and from
 // a sector that keeps hazards out.
+/// Drifts the hazard by its velocity for the given seconds, bouncing off the edges. Returns TRUE when it moved.
 /datum/chart_hazard/proc/drift(seconds)
 	if (!chart || (!vx && !vy))
 		return FALSE
@@ -239,24 +256,29 @@ var/global/chart_hazards_off = FALSE
 	y = ny
 	return TRUE
 
+/// Returns text describing which way the hazard drifts.
 /datum/chart_hazard/proc/motion_text()
 	if (!vx && !vy)
 		return ""
 	return ", drifting [chart_bearing_name(chart_bearing(0, 0, vx, vy))]"
 
+/// Returns text describing roughly how long the hazard will last.
 /datum/chart_hazard/proc/time_text()
 	if (lifetime <= 0)
 		return ""
 	return lifetime >= 90 ? ", passing in about [round(lifetime / 60, 1)] minutes" : ", passing in under a minute"
 
 // What a helm should do about it, for a token that sees it.
+/// Returns advice text for token T about this hazard. Empty by default.
 /datum/chart_hazard/proc/advice(datum/chart_token/T)
 	return ""
 
 // What her crew is told when she enters it, or null.
+/// Returns the warning shown to the crew of T on entering this hazard, or null.
 /datum/chart_hazard/proc/enter_text(datum/chart_token/T)
 	return null
 
+/// Called when token T enters the hazard: warns the craft's crew.
 /datum/chart_hazard/proc/entered(datum/chart_token/T)
 	var/text = enter_text(T)
 	if (text && T.craft)
@@ -264,6 +286,7 @@ var/global/chart_hazards_off = FALSE
 
 // Called every step for each craft's token inside it. The base keeps the
 // old hook alive.
+/// Applies this hazard to token T for the given seconds, affecting its craft.
 /datum/chart_hazard/proc/affect_token(datum/chart_token/T, seconds)
 	if (T.craft)
 		affect_craft(T.craft)
@@ -282,6 +305,7 @@ var/global/chart_hazards_off = FALSE
 	radius = rand(2, 4)
 	lifetime = 0
 
+/// Returns the speed token T can safely travel through this field.
 /datum/chart_hazard/field/proc/safe_speed(datum/chart_token/T)
 	return T.max_speed * safe_share
 
@@ -297,6 +321,7 @@ var/global/chart_hazards_off = FALSE
 	strike(T)
 
 // She hits something: it takes half her way off and batters her hull.
+/// Strikes token T: halves its velocity and damages its craft.
 /datum/chart_hazard/field/proc/strike(datum/chart_token/T)
 	T.vx *= 0.5
 	T.vy *= 0.5
@@ -398,6 +423,7 @@ var/global/chart_hazards_off = FALSE
 	qdel(other)
 	return FALSE
 
+/// Links this wormhole with other as a pair.
 /datum/chart_hazard/wormhole/proc/join(datum/chart_hazard/wormhole/other)
 	twin = other
 	other.twin = src
@@ -420,11 +446,13 @@ var/global/chart_hazards_off = FALSE
 
 // TRUE while her craft is out on the chart, where a hazard can reach her.
 // A token whose craft lies at a place (a harbour, a station, a site) is not.
+/// Returns TRUE when this token can be affected by hazards.
 /datum/chart_token/proc/exposed()
 	return TRUE
 
 // A spot on a spiral out from the middle of a chart, for the nth standing
 // hazard: the same every time, so a restart moves nothing. list(x, y).
+/// Returns the chart position of the nth standing hazard spot, turned by turn degrees.
 /datum/chart/proc/standing_spot(n, turn = 0)
 	var/mx = round(width / 2)
 	var/my = round(height / 2)
@@ -433,6 +461,7 @@ var/global/chart_hazards_off = FALSE
 	return list(round(mx + sin(angle) * reach), round(my + cos(angle) * reach))
 
 // Called on a token a wormhole has just moved.
+/// Hook called when hazard by throws this token. Does nothing by default.
 /datum/chart_token/proc/thrown(datum/chart_hazard/by)
 	return
 
@@ -465,13 +494,16 @@ var/global/chart_hazards_off = FALSE
 		chart = null
 	return ..()
 
+/// Returns TRUE when x, y lies inside this sector.
 /datum/chart_sector/proc/covers(x, y)
 	return x >= x1 && x <= x2 && y >= y1 && y <= y2
 
 // TRUE when a square of that radius about a point overlaps the sector.
+/// Returns TRUE when a circle of the given radius at x, y touches this sector.
 /datum/chart_sector/proc/touches(x, y, radius = 0)
 	return x + radius >= x1 && x - radius <= x2 && y + radius >= y1 && y - radius <= y2
 
+/// Returns text describing this sector and its rules.
 /datum/chart_sector/proc/describe()
 	var/list/rules = list()
 	if (!hazards)
@@ -494,12 +526,14 @@ var/global/chart_hazards_off = FALSE
 // ---- The craft's side ----
 
 // Every chart token she has (a subtype with another token adds it).
+/// Returns the chart tokens of this craft, as a list.
 /datum/craft/proc/chart_tokens()
 	. = list()
 	if (token && token.chart)
 		. += token
 
 // Why she may not be boarded where she lies on her charts, or null.
+/// Returns the reason boarding this craft is refused by its sector, or null.
 /datum/craft/proc/sector_boarding_refusal()
 	for (var/datum/chart_token/T in chart_tokens())
 		var/why = T.chart.boarding_refusal(T.x, T.y)
@@ -508,12 +542,14 @@ var/global/chart_hazards_off = FALSE
 	return null
 
 // A field has struck her.
+/// Tells the crew the craft was struck and damages its body.
 /datum/craft/proc/hazard_struck(datum/chart_hazard/H, damage, words)
 	crew_message(SPAN_DANGER("[words] and takes the way off her!"))
 	if (body && damage > 0)
 		body.hazard_damage(damage)
 
 // Batters the body. The base has nothing to batter. Returns what was hit.
+/// Applies hazard damage of the given amount to this body. Does nothing by default.
 /datum/craft_body/proc/hazard_damage(amount)
 	return null
 

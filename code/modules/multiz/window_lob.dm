@@ -1,12 +1,15 @@
 // An upstairs lob uses one visible edge or window, never a generic cross-level
 // throw. The same flight mechanism handles all eligible held items.
 #define WINDOW_LOB_MAX_RANGE 7
+/// Returns how far an item of the given size can be lobbed by someone of the given strength.
 /proc/window_lob_range(strength, size)
 	return clamp(round(5 + 3 * (strength - 1)) - max(0, size - ITEM_SIZE_SMALL), 2, WINDOW_LOB_MAX_RANGE)
 
+/// Returns the chance in percent of a lob landing accurately, from skill and distance.
 /proc/window_lob_accuracy(skill, distance)
 	return clamp(93 + round((skill - 100) / 2) - 4 * (distance - 1), 50, 100)
 
+/// Returns TRUE when turf T has nothing in the way of a lob.
 /proc/window_lob_clear(turf/T, aperture = FALSE)
 	if (!T || T.density)
 		return FALSE
@@ -29,6 +32,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when turf T has an opening such as a window that H can see.
 /proc/window_lob_has_opening(turf/T, mob/living/human/H)
 	if (!T)
 		return FALSE
@@ -43,15 +47,18 @@
 				return TRUE
 	return FALSE
 
+/// Returns TRUE when the column from ground up to upper_z is open to the sky.
 /proc/window_lob_open_column(turf/ground, upper_z)
 	if (!ground || !upper_z || los_turf_roofed(ground) || (locate(/obj/roof) in ground))
 		return FALSE
 	var/turf/sky = locate(ground.x, ground.y, upper_z)
 	return window_lob_sky_clear(sky)
 
+/// Returns TRUE when sky turf T is open and clear.
 /proc/window_lob_sky_clear(turf/T)
 	return building_open_turf(T) && !(locate(/obj/covers) in T) && !(locate(/obj/roof) in T) && !trapdoor_shut_at(T) && window_lob_clear(T)
 
+/// Returns TRUE when turf T can be treated as a floor for lobbing.
 /proc/window_lob_floor(turf/T)
 	if (!T)
 		return FALSE
@@ -62,9 +69,11 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when map rules stop H from using turf T.
 /proc/window_lob_grace_blocked(mob/living/human/H, turf/T)
 	return map && map.check_caribbean_block(H, T)
 
+/// Returns TRUE when H can lob into step from outside, up to level upper_z.
 /proc/window_lob_exterior_step(mob/living/human/H, turf/step, upper_z)
 	if (!window_lob_floor(step) || !window_lob_clear(step) || !window_lob_open_column(step, upper_z))
 		return FALSE
@@ -72,6 +81,7 @@
 
 // The last hop uses the exact frame and its immediate interior. It cannot
 // tunnel through a wall, closed fitting, or an intervening solid object.
+/// Returns the landing turf inside a window opening for a lob from outside, or null.
 /proc/window_lob_inside(mob/living/human/H, turf/outside, turf/opening, direction)
 	if (QDELETED(H) || !outside || !opening || building_upper_z(outside.z) != opening.z)
 		return null
@@ -92,15 +102,18 @@
 
 // An exposed ledge is entered directly from adjacent open air. A window
 // opening stays a separate route; a shut fitting can never act as a ledge.
+/// Returns TRUE when floor T is exposed to the outside and can be lobbed onto.
 /proc/window_lob_exposed_floor(turf/T, mob/living/human/H)
 	if (!window_lob_floor(T) || los_turf_roofed(T) || (locate(/obj/roof) in T) || window_lob_has_opening(T, H))
 		return FALSE
 	var/above_z = building_upper_z(T.z)
 	return !above_z || window_lob_open_column(T, above_z)
 
+/// Returns TRUE when exposed floor T is also clear and allowed for H.
 /proc/window_lob_exposed_clear(mob/living/human/H, turf/T)
 	return window_lob_exposed_floor(T, H) && window_lob_clear(T) && !window_lob_grace_blocked(H, T)
 
+/// Returns the landing turf for a lob by H from outside to target, or null.
 /proc/window_lob_landing(mob/living/human/H, turf/outside, turf/target, direction, via_window)
 	if (via_window)
 		return window_lob_inside(H, outside, target, direction)
@@ -121,9 +134,11 @@
 		previous = T
 	return target
 
+/// Returns TRUE when the upper corner turf T is clear for a lob by H.
 /proc/window_lob_upper_corner_clear(mob/living/human/H, turf/T)
 	return !window_lob_grace_blocked(H, T) && (window_lob_exposed_clear(H, T) || window_lob_sky_clear(T))
 
+/// Returns TRUE when this mob can lob item I from ground.
 /mob/living/human/proc/window_lob_can_hold(obj/item/I, turf/ground)
 	if (QDELETED(I) || I.nothrow || I.anchored || I.wrist_looped || I.lanyard_tied || istype(I, /obj/item/weapon/grab))
 		return FALSE
@@ -135,6 +150,7 @@
 
 // Keep both aim and resolution bounded. A failed attempt lands on the last
 // clear exterior tile rather than crossing the first obstruction.
+/// Returns TRUE when H can hop a lob from origin to destination outside.
 /proc/window_lob_exterior_hop_clear(mob/living/human/H, turf/origin, turf/destination, upper_z)
 	var/step_dir = get_dir(origin, destination)
 	if (!step_dir || get_step(origin, step_dir) != destination || !window_lob_exterior_step(H, destination, upper_z))
@@ -144,6 +160,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns the list of turfs a lob from ground to target passes through, within reach.
 /proc/window_lob_approach(mob/living/human/H, turf/ground, turf/target, reach)
 	var/list/path = list()
 	if (!ground || !target || max(abs(target.x - ground.x), abs(target.y - ground.y)) > reach)
@@ -156,6 +173,7 @@
 		previous = step
 	return path
 
+/// Throws item I from ground toward target along path. Returns TRUE when released.
 /mob/living/human/proc/window_lob_release(obj/item/I, turf/ground, turf/target, direction, list/path, can_land, via_window)
 	if (!window_lob_can_hold(I, ground) || !window_lob_floor(ground) || !persistence_movement_allowed(I, ground))
 		return FALSE
@@ -170,6 +188,7 @@
 
 // Directly clicking the tile just inside an aimed window is equivalent to
 // clicking its frame. Never treat a deeper room tile as a window target.
+/// Returns the window that H clicked at target from eye, or null.
 /proc/window_lob_clicked_window(mob/living/human/H, turf/eye, turf/target)
 	if (!eye || !target || eye.z != target.z)
 		return null
@@ -184,6 +203,7 @@
 
 // An unmodified click in Throw mode while using the actual Look Up eye aims
 // at the turf, never the item, mob, or inventory that happened to be clicked.
+/// Handles a click A while looking up in throw mode, lobbing the held item. Returns TRUE if it handled the click.
 /mob/living/human/proc/window_lob_click(atom/A, right_click)
 	var/turf/target = isturf(A) ? A : A.loc
 	if (!in_throw_mode || !looking_up_at || !isturf(target) || target.z != looking_up_at.z)
@@ -226,6 +246,7 @@
 	window_lob_release(I, ground, target, direction, path, landing && prob(window_lob_accuracy(getStat("throwing"), distance)), via_window)
 	return TRUE
 
+/// Aims the item in your active hand at an exposed upper floor or a window from outdoors.
 /mob/living/human/verb/lob_upstairs()
 	set name = "Lob Upstairs"
 	set category = "IC"

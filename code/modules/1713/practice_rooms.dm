@@ -44,6 +44,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	icon_state = "green1"
 	dynamic_lighting = FALSE
 
+/// Returns TRUE when a practice level may be added at target_z within the world's level budget.
 /datum/world_z_budget/proc/practice_admitted(target_z)
 	return target_z == world.maxz + 1 && world.maxx * world.maxy <= PRACTICE_MAX_PLANE_CELLS && !instance_reserve && !safehouse_reserve && !orbit_world()
 
@@ -55,21 +56,26 @@ var/global/datum/practice_rooms/practice_rooms = new
 // The level the rooms stand on. A tutorial region builds them on its map's own
 // ground, so the map's underground and building levels work in them like
 // anywhere else; other regions use the level added above the world.
+/// Returns the z level that holds practice rooms.
 /datum/practice_rooms/proc/room_z()
 	return tutorial_region_here() ? 1 : practice_room_z
 
+/// Returns the horizontal spacing between practice rooms.
 /datum/practice_rooms/proc/pitch_x()
 	return tutorial_region_here() ? PRACTICE_TUTORIAL_WIDTH + 2 : PRACTICE_ROOM_PITCH_X
 
+/// Returns the vertical spacing between practice rooms.
 /datum/practice_rooms/proc/pitch_y()
 	return tutorial_region_here() ? PRACTICE_TUTORIAL_HEIGHT + 2 : PRACTICE_ROOM_PITCH_Y
 
+/// Returns how many practice rooms fit on the level.
 /datum/practice_rooms/proc/capacity()
 	var/cols = round((world.maxx - 1) / pitch_x())
 	var/rows = round((world.maxy - 1) / pitch_y())
 	return max(0, min(tutorial_region_here() ? PRACTICE_MAX_ROOMS_TUTORIAL : PRACTICE_MAX_ROOMS, cols * rows))
 
 // Why a lobby player cannot enter now, or null.
+/// Returns the reason a player cannot enter a practice room now, or null when entry is allowed.
 /datum/practice_rooms/proc/entry_error()
 	if (!map || !ticker || capacity() < 1)
 		return "Practice rooms are not available on this map."
@@ -83,12 +89,14 @@ var/global/datum/practice_rooms/practice_rooms = new
 		return "Practice rooms are unavailable right now. Try again in a few minutes."
 	return null
 
+/// Returns the number of the first free practice room slot, or 0 if all are in use.
 /datum/practice_rooms/proc/free_slot()
 	for (var/slot = 1 to capacity())
 		if (!sessions["[slot]"])
 			return slot
 	return 0
 
+/// Returns the x and y of the corner of the practice room in the given slot.
 /datum/practice_rooms/proc/slot_origin(slot)
 	var/cols = round((world.maxx - 1) / pitch_x())
 	var/col = (slot - 1) % cols
@@ -96,16 +104,19 @@ var/global/datum/practice_rooms/practice_rooms = new
 	return list(2 + col * pitch_x(), 2 + row * pitch_y())
 
 // The slot's rectangle: x1, y1, x2, y2.
+/// Returns the corner coordinates of the practice room area in slot.
 /datum/practice_rooms/proc/slot_rect(slot)
 	var/list/O = slot_origin(slot)
 	return list(O[1], O[2], O[1] + pitch_x() - 3, O[2] + pitch_y() - 3)
 
+/// Returns the turfs that make up the practice room in slot.
 /datum/practice_rooms/proc/slot_turfs(slot)
 	var/list/R = slot_rect(slot)
 	return block(locate(R[1], R[2], room_z()), locate(R[3], R[4], room_z()))
 
 // Adds the level through the shared budget. No sleeps between admission and
 // publication, like the other level owners.
+/// Makes sure the practice level exists, adding one if needed. Returns TRUE on success.
 /datum/practice_rooms/proc/ensure_level()
 	if (practice_room_z || tutorial_region_here())
 		return TRUE
@@ -134,6 +145,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	return TRUE
 
 // Removes the level once no room is in use. Returns TRUE when it is gone.
+/// Removes the practice level when no sessions are active. Returns TRUE when nothing is left to remove.
 /datum/practice_rooms/proc/drop_level()
 	if (!practice_room_z || tutorial_region_here())
 		return TRUE
@@ -159,6 +171,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 
 // Anyone still on the level (an admin ghost watching a room) is moved to the
 // first level, so removing the level never deletes a connected player's mob.
+/// Moves any players on the practice level to a safe spot on the first level.
 /datum/practice_rooms/proc/evacuate_level()
 	var/turf/safe = locate(round(world.maxx / 2), round(world.maxy / 2), 1)
 	for (var/client/C in clients)
@@ -166,17 +179,20 @@ var/global/datum/practice_rooms/practice_rooms = new
 		if (M && M.z == practice_room_z && safe)
 			M.forceMove(safe)
 
+/// Starts a timer that drops the practice level after it has been idle.
 /datum/practice_rooms/proc/schedule_idle_drop()
 	if (idle_timer)
 		deltimer(idle_timer)
 	idle_timer = addtimer(CALLBACK(src, PROC_REF(idle_drop)), PRACTICE_IDLE_DROP, TIMER_STOPPABLE)
 
+/// Drops the practice level after the idle timer, if no one is using it.
 /datum/practice_rooms/proc/idle_drop()
 	idle_timer = null
 	if (!sessions.len && !persistence_save_in_progress)
 		drop_level()
 
 // Deletes everything movable in a room except player-controlled mobs.
+/// Clears everything out of the practice room in slot, leaving player-controlled mobs.
 /datum/practice_rooms/proc/wipe_room(slot)
 	if (tutorial_region_here())
 		clear_column(slot_rect(slot))
@@ -192,6 +208,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 // Builds one room: wall ring, wooden floor, two partitions with a door each
 // (controls | fighting and bandaging | camp), and the props each step needs.
 // Returns the session's prop list.
+/// Builds the practice room terrain and objects in slot.
 /datum/practice_rooms/proc/build_room(slot)
 	var/list/O = slot_origin(slot)
 	var/x1 = O[1]
@@ -264,6 +281,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 // below (wall_underground) and by the trainee's own reach above (may_stand).
 // The exit marker stands in the camp's south-east corner, off every walking
 // line, so nobody leaves by accident.
+/// Returns the turf type for a position within a tutorial room.
 /datum/practice_rooms/proc/tutorial_ground(dx, dy)
 	if (dx <= 0 || dy <= 0 || dx >= PRACTICE_TUTORIAL_WIDTH - 1 || dy >= PRACTICE_TUTORIAL_HEIGHT - 1)
 		return /turf/wall/indestructable
@@ -285,6 +303,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	return /turf/wall/indestructable
 
 // Lays the ground of a rectangle of a plot afresh.
+/// Lays the tutorial ground turfs over rect for the room in slot.
 /datum/practice_rooms/proc/lay_tutorial_ground(slot, list/rect)
 	var/list/O = slot_origin(slot)
 	var/old_bulk = wall_bulk_placement
@@ -298,6 +317,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 // goes except connected players and what is listed in keep; the levels above
 // return to open air and the levels below to undug rock. The ground level's
 // turfs are left for the caller to lay again.
+/// Deletes everything in the column of turfs in rect on all levels, except players and any items listed in keep.
 /datum/practice_rooms/proc/clear_column(list/rect, list/keep = null)
 	for (var/z = world.maxz, z >= 1, z--)
 		var/list/cells = block(locate(rect[1], rect[2], z), locate(rect[3], rect[4], z))
@@ -323,6 +343,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 
 // Bedrock around a plot on underground level z, so one trainee's tunnels and
 // cave pockets never reach another's. Kept once laid.
+/// Walls off the edge of the room in slot on underground level z with bedrock.
 /datum/practice_rooms/proc/wall_underground(slot, z)
 	var/list/R = slot_rect(slot)
 	var/was_forming = dug_underground_forming
@@ -334,6 +355,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 
 // Called when the map gains an underground level (dug_underground.dm): the
 // plots in use are walled off before anything forms there.
+/// Walls off the practice rooms on a newly added underground level z.
 /datum/practice_rooms/proc/underground_added(z)
 	if (!tutorial_region_here())
 		return
@@ -341,6 +363,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 		var/datum/practice_session/S = sessions[key]
 		wall_underground(S.slot, z)
 
+/// Builds the tutorial room for slot with its start point, marker and props.
 /datum/practice_rooms/proc/build_tutorial_room(slot)
 	var/list/O = slot_origin(slot)
 	var/x = O[1]
@@ -400,6 +423,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	return props
 
 // Lobby entry. Returns TRUE when the player is now in a room.
+/// Moves the lobby player into a practice room if one is free. Returns TRUE on success.
 /datum/practice_rooms/proc/enter(mob/new_player/lobby)
 	if (!istype(lobby) || !lobby.client || lobby.spawning)
 		return FALSE
@@ -424,6 +448,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	log_game("[key_name(S.body)] entered practice room [slot].")
 	return TRUE
 
+/// Ends session S, clears its room and drops the level when the last player leaves.
 /datum/practice_rooms/proc/finish(datum/practice_session/S)
 	for (var/key in sessions)
 		if (sessions[key] == S)
@@ -437,6 +462,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 			schedule_idle_drop()
 
 // Before every save: send everyone back to the lobby and remove the level.
+/// Ends every practice session with reason and drops the practice level. Returns TRUE when removed.
 /datum/practice_rooms/proc/close_all(reason)
 	for (var/key in sessions.Copy())
 		var/datum/practice_session/S = sessions[key]
@@ -447,11 +473,13 @@ var/global/datum/practice_rooms/practice_rooms = new
 	return drop_level()
 
 // Lets the persistence admission ask for the level to go before a save.
+/// Closes all practice rooms before a world save. Returns TRUE when they are closed.
 /proc/practice_rooms_close_for_save()
 	if (!practice_room_z && !practice_rooms.sessions.len)
 		return TRUE
 	return practice_rooms.close_all("The world is saving, so the practice room closed. You are back in the lobby.")
 
+/// Sends client C back to the lobby with a fresh lobby mob.
 /proc/practice_send_to_lobby(client/C)
 	set waitfor = FALSE
 	if (!C)
@@ -507,6 +535,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	slot = room_slot
 	props = room_props
 
+/// Starts the session for the lobby player by creating their trainee body. Returns FALSE on failure.
 /datum/practice_session/proc/start(mob/new_player/lobby)
 	var/client/C = lobby.client
 	if (!C)
@@ -528,6 +557,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	return TRUE
 
 // A chat link that returns the player to the lobby.
+/// Returns a clickable link text that lets the player leave the practice room.
 /datum/practice_session/proc/leave_link()
 	return "<a href='byond://?src=\ref[src];practice_leave=1'>click here to leave</a>"
 
@@ -536,17 +566,21 @@ var/global/datum/practice_rooms/practice_rooms = new
 		leave()
 
 // Any of the player's ways out: chat link, Esc menu, verb or exit marker.
+/// Ends the session because the player chose to leave.
 /datum/practice_session/proc/leave()
 	end("You left the practice room.")
 
+/// Returns the id of the current practice step, or null when finished.
 /datum/practice_session/proc/step_id()
 	return step >= 1 && step <= steps.len ? steps[step] : null
 
+/// Tells the trainee what the current practice step is.
 /datum/practice_session/proc/show_step()
 	var/id = step_id()
 	if (body && id)
 		to_chat(body, "<span class='notice'><b>Practice step [step] of [steps.len]:</b> [steps[id]][id == "exit" && props["workshop_desk"] ? " Before you go, you can read the lesson board by the path, try the workshop through the east door, or dig and build in the yard through the north door." : ""] <span style='font-size:85%'>([leave_link()] to the lobby)</span></span>")
 
+/// Moves to the next practice step and sets up anything it needs.
 /datum/practice_session/proc/advance()
 	step++
 	var/id = step_id()
@@ -576,9 +610,11 @@ var/global/datum/practice_rooms/practice_rooms = new
 	body << sound('sound/effects/pop.ogg', volume = 40)
 	show_step()
 
+/// Returns TRUE when item I still exists and is held in either hand.
 /datum/practice_session/proc/holding(obj/item/I)
 	return I && !QDELETED(I) && (body.l_hand == I || body.r_hand == I)
 
+/// Returns TRUE when the trainee has completed the practice step id.
 /datum/practice_session/proc/step_done(id)
 	switch (id)
 		if ("walk")
@@ -639,6 +675,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 			return exit && body.loc == exit.loc
 	return FALSE
 
+/// Checks the practice session each tick, ending it if the trainee body is lost and keeping them inside their plot.
 /datum/practice_session/proc/tick()
 	if (ending)
 		return
@@ -663,6 +700,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	to_chat(body, "<span class='good'>Done!</span>")
 	advance()
 
+/// Ends the practice session with an optional reason message and sends the player back to the lobby.
 /datum/practice_session/proc/end(reason)
 	if (ending)
 		return
@@ -710,6 +748,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	if (practice && !practice.ending)
 		addtimer(CALLBACK(practice, TYPE_PROC_REF(/datum/practice_session, tick)), 1)
 
+/// Verb that lets a trainee leave the practice room.
 /mob/living/human/practice/verb/leave_practice_room()
 	set name = "Leave Practice Room"
 	set category = "IC"
@@ -717,6 +756,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	if (practice)
 		practice.leave()
 
+/// Verb that shows the trainee the instructions for the current practice step.
 /mob/living/human/practice/verb/practice_instructions()
 	set name = "Practice Instructions"
 	set category = "IC"

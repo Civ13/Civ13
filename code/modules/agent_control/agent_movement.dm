@@ -9,6 +9,7 @@
 // tests/agent_control (MovementParityTests) pins the client lines it mirrors.
 
 // Why the character cannot step toward d right now, as /client/Move refuses it, or null.
+/// Returns a text explaining why M cannot step in direction d to turf n, or null if it can.
 /proc/agent_walk_refusal(mob/living/M, d, turf/n)
 	if (persistence_frozen_levels.len && persistence_frozen_levels["[M.z]"])
 		return "this level is being saved; wait a moment"
@@ -34,6 +35,7 @@
 	return null
 
 // Ground slowdown as /client/Move adds it to the movement mode's delay.
+/// Returns the extra delay from standing water, snow, mud or flooded trench on floor F for human H.
 /proc/agent_ground_delay(mob/living/human/H, turf/floor/F)
 	if (!istype(F) || !ishuman(H) || !isnull(H.riding_mob))
 		return 0
@@ -48,6 +50,7 @@
 
 // One step for an agent character: the player's rules, timing and costs.
 // Returns the move's result row; crawling sleeps, so it runs only from the queue.
+/// Moves the character one step in direction d for agent A and returns a result list.
 /datum/agent_control/proc/agent_walk_step(datum/agent_identity/A, datum/agent_character/C, d, from_queue, hold = 5)
 	var/mob/living/M = C.body
 	var/turf/old = get_turf(M)
@@ -157,6 +160,7 @@
 		.["controls"] = keys
 
 // Food, water, stamina and warmth a step costs, by movement mode.
+/// Applies the hunger, thirst, stamina and warmth costs of a step to H according to their movement mode.
 /proc/agent_walk_costs(mob/living/human/H)
 	switch (H.m_intent)
 		if ("run")
@@ -183,6 +187,7 @@
 // Ctrl+click (click_route.dm), walked one whole-tile step per call with the
 // player's movement rules (agent_walk_step). The queue calls it again until
 // the route arrives or stops; the receipt says which.
+/// Walks the character along a route to a target or coordinates, one stage per call. Only usable from the action queue.
 /datum/agent_control/proc/agent_walk_to_step(datum/agent_identity/A, datum/agent_character/C, list/req, from_queue)
 	agent_queue_only("walk_to", from_queue)
 	var/mob/living/M = C.body

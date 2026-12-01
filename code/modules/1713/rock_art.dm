@@ -8,6 +8,7 @@
 
 var/global/list/rock_art_icon_cache = list()
 
+/// Returns TRUE when A is a rock wall that art can be made on.
 /proc/rock_art_surface(atom/A)
 	return istype(A, /turf/wall/rockwall)
 
@@ -145,6 +146,7 @@ var/global/list/rock_art_icon_cache = list()
 		qdel(C)
 	return ..()
 
+/// Returns the rock art on turf T facing the given dir, or null.
 /proc/rock_art_on(turf/T, dir)
 	for (var/obj/structure/rock_art/R in T)
 		if (R.dir == dir)

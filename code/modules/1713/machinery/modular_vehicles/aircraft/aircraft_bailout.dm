@@ -127,6 +127,7 @@
 	return T
 
 // How a jumper comes down from altitude height.
+/// Handles H landing after bailing out from the given height, with a seat parachute when seat is set.
 /proc/aircraft_bailout_landing(mob/living/human/H, height, seat = FALSE)
 	if (seat)
 		to_chat(H, SPAN_NOTICE("The seat falls away and its parachute opens above you. You drift down and land on your feet."))

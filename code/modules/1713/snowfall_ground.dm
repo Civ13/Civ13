@@ -16,9 +16,11 @@ var/global/next_snowfall_ground_generation = 0
 	var/tmp/snowfall_ground_generation = 0
 	var/tmp/image/weather_snow_overlay = null
 
+/// Returns TRUE when the turf has snow lying on it.
 /turf/proc/has_snow_cover()
 	return weather_snow > 0 || icon == 'icons/turf/snow.dmi'
 
+/// Returns how many snow units this turf holds or would yield.
 /turf/proc/snow_units(generated_source = null)
 	if (isnull(generated_source))
 		generated_source = weather_snow > 0
@@ -26,6 +28,7 @@ var/global/next_snowfall_ground_generation = 0
 		return weather_snow
 	return icon == 'icons/turf/snow.dmi' ? available_snow : 0
 
+/// Takes the snow off this turf if its state still matches the expected values. Returns FALSE when it cannot be taken.
 /turf/proc/take_snow(expected_generation = null, generated_source = null)
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required || locate(x, y, z) != src)
 		return FALSE
@@ -47,9 +50,11 @@ var/global/next_snowfall_ground_generation = 0
 	available_snow--
 	return TRUE
 
+/// Returns TRUE when this turf is dirt or grass and so can hold fallen snow.
 /turf/proc/snowfall_ground_eligible()
 	return type == /turf/floor/dirt || type == /turf/floor/grass
 
+/// Returns TRUE when this turf is outdoors, uncovered and open to snowfall.
 /turf/proc/snowfall_ground_exposed()
 	var/area/A = get_area(src)
 	if (!istype(A, /area/caribbean) || A.location != AREA_OUTSIDE || (locate(/obj/roof) in src) || (locate(/obj/covers) in src))
@@ -64,6 +69,7 @@ var/global/next_snowfall_ground_generation = 0
 		above = GetAbove(above)
 	return TRUE
 
+/// Updates the snow overlay on this turf to match its current snow cover.
 /turf/proc/snowfall_ground_icon()
 	if (weather_snow_overlay)
 		overlays -= weather_snow_overlay
@@ -75,6 +81,7 @@ var/global/next_snowfall_ground_generation = 0
 	else
 		weather_snow_overlay = null
 
+/// Checks whether snow should settle on or melt from this turf, accumulating more when accumulate is TRUE.
 /turf/proc/snowfall_ground_check(accumulate = TRUE)
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required || !snowfall_ground_eligible() || locate(x, y, z) != src)
 		return
@@ -91,12 +98,14 @@ var/global/next_snowfall_ground_generation = 0
 		snowfall_ground_generation = ++next_snowfall_ground_generation
 	snowfall_ground_icon()
 
+/// Adds this turf to the list of turfs tracked for snowfall, if it is eligible.
 /turf/proc/snowfall_ground_register()
 	if (!snowfall_ground_index && snowfall_ground_eligible())
 		snowfall_ground += src
 		snowfall_ground_index = snowfall_ground.len
 		snowfall_ground_generation = ++next_snowfall_ground_generation
 
+/// Removes this turf from the list of turfs tracked for snowfall.
 /turf/proc/snowfall_ground_unregister()
 	if (!snowfall_ground_index)
 		return

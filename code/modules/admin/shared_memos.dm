@@ -6,10 +6,12 @@
 // Memos made before the shared records (data/memo.sav, data/memo2.sav) are
 // copied in once per region by memo_migrate_legacy(). The old files are kept.
 
+/// Returns the display name for a memo of the given kind.
 /proc/memo_label(kind)
 	return kind == "admin_memo" ? "Admin Memo" : "Server Memo"
 
 // The active memos of kind ("admin_memo" or "server_memo"), newest per author.
+/// Returns the newest active memo record of each author for memo kind.
 /proc/memos_active(kind)
 	memo_migrate_legacy()
 	. = list()
@@ -23,6 +25,7 @@
 		if (newest)
 			. += list(newest)
 
+/// Returns the HTML to show for a memo record.
 /proc/memo_html(list/record)
 	var/list/body = record["body"]
 	if (!islist(body))
@@ -32,6 +35,7 @@
 	var/name = istext(body["name"]) ? body["name"] : record["ckey"]
 	return "[memo_label(record["kind"])] from <b>[html_encode(name)]</b> on [shared_records.time_text(record["at"], "(DDD) DD MMM hh:mm")]<br><i>[body["text"]]</i>"
 
+/// Shows every active memo of kind to client C.
 /proc/memo_show(kind, client/C)
 	if (!C)
 		return
@@ -39,6 +43,7 @@
 		to_chat(C, "<center><span class='motd'>[memo_html(record)]</span></center>")
 
 // Revokes every active memo of kind by author. Returns how many.
+/// Revokes the memos of kind written by author. Returns how many were removed.
 /proc/memo_remove(kind, author, client/remover)
 	author = ckey(author)
 	. = 0
@@ -47,6 +52,7 @@
 			if (shared_records.revoke(record, remover ? remover.ckey : "", (remover && remover.holder) ? remover.holder.rank : ""))
 				.++
 
+/// Lets the admin client C write their memo of kind, or clear it by leaving it blank.
 /proc/memo_write(kind, client/C)
 	if (!C || !C.holder)
 		return
@@ -67,6 +73,7 @@
 	message_admins("[C.key] has set [kind == "admin_memo" ? "an admin" : "a server"] memo on every region:<br>[text]", C.key)
 
 // Removes your own memo, or anyone's with +SERVER.
+/// Lets the admin client C delete their memo of kind, or any author's memo with server rights.
 /proc/memo_delete(kind, client/C)
 	if (!C || !C.holder)
 		return
@@ -89,6 +96,7 @@
 var/memos_migrated = FALSE
 
 // Copies this region's old memo files into the shared records, once.
+/// Imports memos from the old save files into the shared records once. Returns how many were imported.
 /proc/memo_migrate_legacy()
 	if (memos_migrated)
 		return 0

@@ -30,6 +30,7 @@
 /turf/floor/beach/water/ice/deep
 /turf/floor/beach/water/ice/salty/deep
 
+/// Returns the ice turf type for the given saltiness and depth.
 /proc/ice_type_for(salty, shallow)
 	if (salty)
 		return shallow ? /turf/floor/beach/water/ice/salty : /turf/floor/beach/water/ice/salty/deep
@@ -37,6 +38,7 @@
 
 // TRUE where the weather moves the ice: persistent maps, except the Ice Age
 // map, whose sea freezes and thaws with its own seasons (durable_nomads.dm).
+/// Returns TRUE when dynamic freezing and melting of ice is active on this map.
 /proc/ice_dynamics_on()
 	return map && map.persistence && !istype(map, /obj/map_metadata/nomads/ice_age)
 
@@ -50,6 +52,7 @@ var/global/ice_front_timer = 0
 var/global/ice_front_sweeps = 0
 
 // The air over T, once per area per sweep.
+/// Returns the temperature of the area of turf T, cached during an ice sweep.
 /proc/ice_area_temp(turf/T)
 	var/area/A = T ? T.loc : null
 	if (!A)
@@ -65,6 +68,7 @@ var/global/ice_front_sweeps = 0
 	return temp
 
 // A boat on or heading onto T keeps it open for a while.
+/// Keeps the ice at turf T open for a limited time.
 /proc/ice_keep_open(turf/T)
 	if (!T || !ice_dynamics_on())
 		return
@@ -72,22 +76,26 @@ var/global/ice_front_sweeps = 0
 		ice_kept_open = list()
 	ice_kept_open[T] = trap_now_minutes() + ICE_CHANNEL_MINUTES
 
+/// Returns TRUE when turf T is still held open against freezing.
 /proc/ice_is_kept_open(turf/T, now = trap_now_minutes())
 	return ice_kept_open && ice_kept_open[T] > now
 
 // ---- The front ----
 
+/// Starts the repeating ice freeze and melt timer. Returns TRUE if started.
 /proc/ice_front_start()
 	if (ice_front_timer || !ice_dynamics_on())
 		return FALSE
 	ice_front_timer = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(ice_front_step)), ICE_FRONT_STEP, TIMER_LOOP | TIMER_STOPPABLE)
 	return TRUE
 
+/// Round start hook that starts the ice freeze and melt timer.
 /hook/roundstart/proc/ice_front_begin()
 	ice_front_start()
 	return TRUE
 
 // One step of the sweep. Returns how many tiles it looked at.
+/// Runs one batch of ice freeze and melt checks on water turfs. Returns the number processed.
 /proc/ice_front_step(budget = ICE_FRONT_BATCH)
 	. = 0
 	if (!ice_dynamics_on() || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
@@ -104,6 +112,7 @@ var/global/ice_front_sweeps = 0
 			break
 
 // The end of a sweep: forget the weather and the changes, drop stale channels.
+/// Resets the ice sweep cursor and cached data after a full pass over the water turfs.
 /proc/ice_front_wrap(now = trap_now_minutes())
 	ice_front_cursor = 1
 	ice_front_sweeps++
@@ -118,6 +127,7 @@ var/global/ice_front_sweeps = 0
 
 // The coldest air in which still water of T's kind stays open, or null for
 // water that never freezes here (swamps, floods, coasts drawn as surf).
+/// Returns the temperature below which water turf T freezes.
 /proc/ice_freeze_threshold(turf/T)
 	switch (T.type)
 		if (/turf/floor/beach/water)
@@ -133,15 +143,18 @@ var/global/ice_front_sweeps = 0
 // A current keeps water open in colder air.
 #define ICE_CURRENT_EXTRA -4
 
+/// Returns TRUE when turf T already changed during this ice sweep.
 /proc/ice_front_changed_here(turf/T)
 	return ice_front_changed && ice_front_changed[T]
 
+/// Records that turf T changed during this ice sweep.
 /proc/ice_front_note(turf/T)
 	if (!ice_front_changed)
 		ice_front_changed = list()
 	ice_front_changed[T] = TRUE
 
 // What a tile of the front does this sweep.
+/// Checks water or ice turf T against the temperature and freezes or melts it as needed.
 /proc/ice_front_look(turf/floor/beach/water/T, now = trap_now_minutes())
 	if (ice_front_changed_here(T))
 		return
@@ -169,6 +182,7 @@ var/global/ice_front_sweeps = 0
 	ice_front_freeze(T)
 
 // Nothing floats or stands in the water, and nothing is built over it.
+/// Returns TRUE when water turf T has nothing on it that would prevent freezing.
 /proc/ice_water_still(turf/T)
 	if (T.iscovered())
 		return FALSE
@@ -178,6 +192,7 @@ var/global/ice_front_sweeps = 0
 	return TRUE
 
 // Shore and old ice beside open water: what it freezes from.
+/// Freezes neighbouring water turfs of T. Returns the number frozen.
 /proc/ice_front_freeze_edges(turf/T)
 	. = 0
 	for (var/dir in cardinal)
@@ -188,6 +203,7 @@ var/global/ice_front_sweeps = 0
 			.++
 
 // Open water and shore beside ice: what it melts from.
+/// Melts neighbouring ice turfs of T. Returns the number melted.
 /proc/ice_front_melt_edges(turf/T)
 	. = 0
 	for (var/dir in cardinal)
@@ -197,6 +213,7 @@ var/global/ice_front_sweeps = 0
 		if (!istype(N, /turf/floor/beach/water/ice))
 			.++
 
+/// Freezes water turf T into ice. Returns the new ice turf, or null.
 /proc/ice_front_freeze(turf/floor/beach/water/T)
 	var/salty = T.salty || istype(T, /turf/floor/beach/water/shallowsaltwater) || istype(T, /turf/floor/beach/water/deep/saltwater)
 	var/shallow = !istype(T, /turf/floor/beach/water/deep)
@@ -211,6 +228,7 @@ var/global/ice_front_sweeps = 0
 	I.name = "thin ice"
 	return I
 
+/// Melts ice turf T back into open water and removes any holes in it.
 /proc/ice_front_melt(turf/floor/beach/water/ice/T)
 	var/water_type = ice_open_water_type(T)
 	for (var/obj/structure/ice_hole/hole in T)
@@ -222,12 +240,14 @@ var/global/ice_front_sweeps = 0
 
 // ---- Salt ----
 
+/// Returns TRUE when item I is a condiment holding enough salt to salt ice.
 /proc/ice_salt_ok(obj/item/I)
 	if (!istype(I, /obj/item/weapon/reagent_containers/food/condiment) || !I.reagents)
 		return FALSE
 	return I.reagents.get_reagent_amount("sodiumchloride") >= ICE_SALT_UNITS
 
 // H scatters a handful of salt from C over the ice or water at T.
+/// Has human H salt water or ice turf T using salt in container C. Returns null on failure.
 /proc/ice_salt(turf/floor/beach/water/T, obj/item/weapon/reagent_containers/C, mob/living/human/H)
 	if (!ishuman(H) || !istype(T) || !ice_salt_ok(C))
 		return null
@@ -259,6 +279,7 @@ var/global/ice_front_sweeps = 0
 // ---- Cracking under a load ----
 
 // TRUE when A is heavy enough to go through thin ice.
+/// Returns TRUE when atom A is heavy enough to crack thin ice.
 /proc/ice_load_cracks(atom/movable/A)
 	if (istype(A, /obj/structure/vehicle))
 		return TRUE
@@ -277,6 +298,7 @@ var/global/ice_front_sweeps = 0
 
 // Thin ice without asking the weather per step: salted or newly frozen, or
 // rotting by the sweep's reading of the air.
+/// Returns TRUE when the ice at turf T is thin, broken or warm enough to be unsafe.
 /proc/ice_thin_underfoot(turf/T)
 	var/obj/structure/broken_ice/B = locate() in T
 	if (B && (B.thin || B.salted()))

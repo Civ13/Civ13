@@ -25,6 +25,7 @@
 
 var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge, anemometer and station
 
+/// Returns the list of all weather instrument structures, creating it if needed.
 /proc/weather_instruments()
 	LAZYINITLIST(weather_instrument_list)
 	return weather_instrument_list
@@ -37,6 +38,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 
 // Each weather tick (settle in weather_air.dm): every three minutes, how far
 // the pressure has moved since the last mark.
+/// Updates the air pressure trend of every grid cell at regular steps.
 /datum/weather_air_grid/proc/settle_instruments()
 	var/count = cols * rows
 	if (pressure_then.len != count || pressure_tend.len != count)
@@ -52,6 +54,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 		pressure_then[i] = pressure[i]
 
 // hPa the pressure over A moved in the last few minutes: below 0 falling.
+/// Returns the pressure change trend at A, or 0 if unknown.
 /proc/weather_pressure_tendency_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -61,6 +64,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 		return 0
 	return G.value_at(G.pressure_tend, T.x, T.y)
 
+/// Returns a plain word describing a pressure trend tend, such as steady or falling fast.
 /proc/weather_pressure_tendency_word(tend)
 	var/size = abs(tend)
 	if (size < 0.5)
@@ -74,6 +78,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 
 // ---- words for the readings ----------------------------------
 
+/// Returns the wind description for Beaufort force.
 /proc/weather_beaufort_name(force)
 	switch (force)
 		if (-INFINITY to 0)
@@ -103,6 +108,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	return "a hurricane-force wind"
 
 // Minutes rounded to the nearest five, as a barometer can tell them.
+/// Returns time as a rough minutes phrase for instrument readings.
 /proc/weather_minutes_rough(time)
 	var/minutes = round(time / 600)
 	if (minutes < 5)
@@ -110,6 +116,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	return "in about [round(minutes, 5)] minutes"
 
 // What a coming storm drops at A, as a station reads it from the air.
+/// Returns the kind of precipitation at A (rain, snow, sleet or rain and hail) from temperature and severity.
 /proc/weather_precip_word(atom/A, severe)
 	var/turf/T = get_turf(A)
 	var/temp = T ? weather_precip_temp(T) : null
@@ -124,6 +131,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	return "rain"
 
 // TRUE when A stands out of doors under the open sky.
+/// Returns TRUE when A is outdoors with no roof, so an instrument there reads the open air.
 /proc/weather_instrument_open(atom/A)
 	var/turf/T = get_turf(A)
 	var/area/place = T ? T.loc : null
@@ -133,6 +141,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 
 // What the barometer at A says: the pressure, its tendency and a forecast a
 // quarter of an hour ahead, to about five minutes.
+/// Returns the barometer text with pressure in hPa, its trend and the outlook at A.
 /proc/barometer_hpa_reading(atom/A)
 	var/hpa = weather_pressure_at(A)
 	if (isnull(hpa))
@@ -158,6 +167,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 // ---- the thermometer, with what the air feels like --------------
 
 // The thermometer's reading, and outdoors how the wind, damp or sun make it feel.
+/// Returns the thermometer reading at A, noting what makes it feel warmer or colder when outdoors.
 /proc/thermometer_feels_reading(atom/A)
 	. = thermometer_reading(A)
 	if (!weather_instrument_open(A))
@@ -188,6 +198,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	flammable = TRUE
 
 // What a hygrometer at A says: humidity, dew point, and dew, frost or fog ahead.
+/// Returns the hygrometer text reading of humidity and dew point at A.
 /proc/hygrometer_reading(atom/A)
 	var/turf/T = get_turf(A)
 	var/rh = weather_humidity_at(T)
@@ -289,6 +300,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 		to_chat(user, SPAN_NOTICE("You tip the water out of \the [src]."))
 	return TRUE
 
+/// Lets every weather instrument structure update on its tick.
 /proc/weather_instruments_step()
 	for (var/obj/structure/weather_instrument/I in weather_instruments())
 		I.weather_tick()
@@ -334,6 +346,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 		icon_state = look
 
 // What an anemometer at A says: the speed, its Beaufort force, and the chill.
+/// Returns the anemometer text reading of wind speed and force at A.
 /proc/anemometer_reading(atom/A)
 	if (!weather_instrument_open(A))
 		return "The cups hang still. An anemometer is no use under a roof."
@@ -387,6 +400,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 		log_lines.Cut(1, log_lines.len - INSTRUMENT_STATION_LOG + 1)
 
 // The lows and highs about: a station hears of them a long way off.
+/// Returns text describing the pressure system most affecting A, or empty text if none.
 /proc/weather_station_outlook(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T || !weather_centres.len)
@@ -413,6 +427,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	return "High pressure lies to the [from]."
 
 // Everything a station reads now, and the forecast half an hour ahead.
+/// Returns the list of reading lines a weather station shows for A.
 /proc/weather_station_reading(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -439,6 +454,7 @@ var/global/list/weather_instrument_list // lazy (GLOBALS RULE): every rain gauge
 	if (outlook)
 		. += outlook
 
+/// Returns a short barometer line with pressure in hPa and its trend at A.
 /proc/barometer_hpa_reading_short(atom/A)
 	var/hpa = weather_pressure_at(A)
 	if (isnull(hpa))

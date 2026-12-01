@@ -137,6 +137,7 @@
 // ---- Sonar ----
 
 // Tiles of open sea from T in direction d before rock, up to range.
+/// Returns how many clear tiles a sonar ping travels from T in direction d, up to range.
 /proc/sonar_clear_run(turf/T, d, range)
 	. = 0
 	var/turf/at = T

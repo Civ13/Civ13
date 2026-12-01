@@ -6,6 +6,7 @@
 #define LOFT_DRY_STEP 225 // a dehydrator's pass is 150 on the ground
 
 // A roofed room on a storey above the ground.
+/// Returns TRUE when A is in a loft, above ground level.
 /proc/turf_in_loft(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T || !turf_is_above_ground(T))

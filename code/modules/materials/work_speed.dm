@@ -26,6 +26,7 @@ var/global/list/work_reference_tool_speed = list(
 
 // The stats each kind of work draws on, by weight (weights add up to 1).
 var/global/list/work_stat_weights = work_stat_weights_table()
+/// Returns the table of stat weights for each kind of work.
 /proc/work_stat_weights_table()
 	return list(
 	WORK_DIG = list("strength" = 0.7, "stamina" = 0.3),
@@ -43,6 +44,7 @@ var/global/list/work_trade_kind = list(
 
 // How much faster this tool works than the reference tool: 1 for the
 // reference tool or no tool.
+/// Returns how much faster tool makes the given kind of work than the reference tool.
 /proc/work_tool_factor(obj/item/tool, kind)
 	var/reference = work_reference_tool_speed[kind]
 	if (!reference || !isitem(tool))
@@ -63,6 +65,7 @@ var/global/list/work_trade_kind = list(
 
 // How much faster this worker's stats make the work: 1 for an average
 // worker, never below 0.5.
+/// Returns the speed factor user's stats give for the given kind of work.
 /proc/work_stat_factor(mob/user, kind)
 	var/mob/living/human/H = user
 	var/list/weights = work_stat_weights[kind]
@@ -76,6 +79,7 @@ var/global/list/work_trade_kind = list(
 
 // The trade multiplier on this kind of work: below 1 for its own trade,
 // above 1 for another trade, 1 with no trade.
+/// Returns the speed factor user's trade skill gives for the given kind of work.
 /proc/work_trade_factor(mob/user, kind)
 	var/mob/living/human/H = user
 	var/trade_kind = work_trade_kind[kind]
@@ -92,6 +96,7 @@ var/global/list/work_trade_kind = list(
 
 // The same, for a job written as time_per_speed / (strength x usespeed): its
 // base is the wait at the reference tool's speed.
+/// Returns the work delay for user from a time per unit of tool speed, for the given kind and tool.
 /proc/work_delay_per_speed(mob/user, time_per_speed, kind, obj/item/tool)
 	var/reference = work_reference_tool_speed[kind]
 	return work_delay(user, reference ? time_per_speed / reference : time_per_speed, kind, tool)

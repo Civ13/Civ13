@@ -105,10 +105,12 @@
 // Built facing south from the bottom-left of a 5x5 square. Row 1 is the
 // nose; the pilot sits front right with the passenger beside them, the
 // engine and tank under the mast; wheels under the cabin and the engine bay.
+/// Returns the cached part layout of the R4 helicopter.
 /proc/aircraft_r4_layout()
 	var/static/list/layout = helicopter_r4_layout_table()
 	return layout
 
+/// Returns the part layout table of the R4 helicopter.
 /proc/helicopter_r4_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/r4/nose/right),

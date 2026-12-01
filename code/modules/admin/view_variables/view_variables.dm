@@ -9,6 +9,7 @@
 /var/list/view_variables_no_assoc = list("verbs", "contents","screen","images")
 
 // Acceptable 'in world', as VV would be incredibly hampered otherwise
+/// Debug verb that opens a window to view and edit an object's variables.
 /client/proc/debug_variables(datum/D in world)
 	set category = "Debug"
 	set name = "View Variables"
@@ -107,6 +108,7 @@
 	usr << browse(html, "window=variables\ref[D];size=475x650")
 
 
+/// Returns the HTML list of the visible variables of D, sorted by name.
 /proc/make_view_variables_var_list(datum/D)
 	. = ""
 	var/list/variables = list()
@@ -118,6 +120,7 @@
 	for (var/x in variables)
 		. += make_view_variables_var_entry(D, x, D.vars[x])
 
+/// Returns the HTML text showing value of the variable varname in the variable viewer.
 /proc/make_view_variables_value(value, varname = "*")
 	var/vtext = ""
 	var/extra = list()
@@ -155,6 +158,7 @@
 
 	return "<span class=value>[vtext]</span>[jointext(extra, null)]"
 
+/// Returns the HTML row for one variable of D with edit links, at the given nesting level.
 /proc/make_view_variables_var_entry(datum/D, varname, value, level=0)
 	var/ecm = null
 

@@ -14,6 +14,7 @@
 /obj/structure/religious/totem_pole/var/list/deeds // "text|name|date"
 
 // Remembers a deed for the character to carve. A kind is remembered once.
+/// Records a deed of the given kind and text for human H. Returns FALSE when it cannot be recorded.
 /proc/record_deed(mob/living/human/H, kind, text)
 	if (!istype(H) || !kind || !text || H.stat == DEAD || !H.civilization || H.civilization == "none")
 		return FALSE
@@ -89,6 +90,7 @@
 	return carved
 
 // Bringing down a big or dangerous beast.
+/// Returns TRUE when animal A counts as big game for deeds.
 /proc/deed_big_game(mob/living/simple_animal/A)
 	if (!istype(A) || A.maxHealth < 100 || istype(A, /mob/living/simple_animal/wizard) || istype(A, /mob/living/simple_animal/hostile/wizard))
 		return FALSE

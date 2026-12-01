@@ -22,6 +22,7 @@
 // that origin is wired to (within two tiles of one of its poles). The walk is
 // iterative and bounded, and takes no per-pole cooldown, so it never blocks or
 // is blocked by telegraph traffic.
+/// Returns the stations of station_type reachable along utility lines from origin.
 /proc/utility_line_stations(atom/origin, station_type)
 	var/list/found = list()
 	if (!origin || !isturf(origin.loc) || !ispath(station_type))
@@ -59,6 +60,7 @@
 
 // Telex machines print in a five-bit teleprinter code: capitals, digits, the
 // space and a few punctuation marks. Anything else is dropped.
+/// Converts message into telex code text. Returns an empty string for non-text.
 /proc/telex_code_text(message)
 	if (!istext(message))
 		return ""
@@ -286,6 +288,7 @@
 // the speaker name, the addressed station as the verb. Both relays must share
 // a key, be powered, have an antenna and be in repair, as for radio traffic.
 
+/// Returns the telex relays connected by utility line to origin.
 /proc/telex_relays_near(atom/origin)
 	var/list/relays = list()
 	for (var/obj/structure/telecom/relay/R in utility_line_stations(origin, /obj/structure/telecom/relay))
@@ -333,6 +336,7 @@
 // An arrival on the telex channel, already checked by civ_relay_receive():
 // printed at every matching station on the pole lines of the relays here that
 // share its key, each machine once.
+/// Delivers a telex envelope received over radio to the given relays for the named region.
 /proc/telex_receive_radio(list/relays, list/envelope, region_name)
 	var/from_name = copytext(telex_code_text("[envelope["name"]]"), 1, TELEX_NAME_LIMIT + 1)
 	var/to_name = copytext(telex_code_text("[envelope["verb"]]"), 1, TELEX_NAME_LIMIT + 1)

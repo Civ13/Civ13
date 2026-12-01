@@ -38,6 +38,7 @@
 /datum/craft_body/turfs/placed()
 	return z > 0 && offsets.len > 0
 
+/// Sets the hull's cell offsets and rebuilds the offset index and deck levels.
 /datum/craft_body/turfs/proc/set_offsets(list/new_offsets)
 	offsets = new_offsets
 	offset_index = list()
@@ -46,10 +47,12 @@
 	deck_levels = (z && stack_levels(z)) || list()
 
 // The deck an offset is on: 0 for the main deck.
+/// Returns the deck number of an offset entry, or 0 when it has none.
 /proc/craft_offset_deck(list/O)
 	return O.len >= 3 ? O[3] : 0
 
 // Every deck she has.
+/// Returns the distinct deck numbers used by the hull's offsets.
 /datum/craft_body/turfs/proc/decks()
 	. = list()
 	for (var/list/O in offsets)
@@ -57,11 +60,13 @@
 		if (!(d in .))
 			. += d
 
+/// Returns how many decks the hull has, at least 1.
 /datum/craft_body/turfs/proc/deck_count()
 	return max(1, length(decks()))
 
 // The level deck lies on when her main deck is on level, or 0 when there is
 // no level there.
+/// Returns the z level that lies deck decks above or below level, or null when there is none.
 /datum/craft_body/turfs/proc/stack_level(level, deck)
 	while (deck > 0 && level)
 		level = multiz_level_above(level)
@@ -73,6 +78,7 @@
 
 // "deck" = level for every deck with her main deck on level, or null with
 // last_refusal set when a deck has no level to lie on.
+/// Returns the z levels of every deck of the hull when sitting at level, keyed by deck number.
 /datum/craft_body/turfs/proc/stack_levels(level)
 	. = list("0" = level)
 	for (var/d in decks())
@@ -83,6 +89,7 @@
 		.["[d]"] = at
 
 // The turf of an offset where she lies now, or null.
+/// Returns the turf under offset entry O at the hull's current position, or null.
 /datum/craft_body/turfs/proc/offset_turf(list/O)
 	var/level = deck_levels["[craft_offset_deck(O)]"]
 	return level ? locate(px + O[1], py + O[2], level) : null
@@ -108,6 +115,7 @@
 	return FALSE
 
 // The box around the hull: list(min dx, min dy, max dx, max dy).
+/// Returns the bounding box of the hull's offsets as min x, min y, max x, max y.
 /datum/craft_body/turfs/proc/box()
 	. = list(0, 0, 0, 0)
 	var/first = TRUE
@@ -136,6 +144,7 @@
 	return B[3] - B[1] + 1
 
 // Why the hull cannot move at all now, or null. Subtypes add their reasons.
+/// Returns the reason the hull cannot move now, or null when it is ready.
 /datum/craft_body/turfs/proc/ready_refusal()
 	if (!placed())
 		return "she has no hull"
@@ -144,10 +153,12 @@
 	return null
 
 // Why a tile the hull does not already cover cannot take it, or null.
+/// Returns the reason turf D blocks the hull, or null when the tile is clear.
 /datum/craft_body/turfs/proc/tile_refusal(turf/D)
 	return blocker(D)
 
 // What stands in a tile that is not open space, as a reason, or null.
+/// Returns the reason something at D blocks the hull, or null when nothing does.
 /datum/craft_body/turfs/proc/blocker(turf/D)
 	if (open_turf && D.type != open_turf)
 		return "[D.name] in the way at [D.x],[D.y]"
@@ -164,6 +175,7 @@
 // decks on the levels linked to it. Returns list(new px, new py, destination
 // turfs in offset order, deck levels), or null with last_refusal set. Writes
 // nothing.
+/// Plans moving the hull to x, y, level and returns the plan, or null with last_refusal set.
 /datum/craft_body/turfs/proc/plan(x, y, level)
 	var/why = ready_refusal()
 	if (why)
@@ -200,6 +212,7 @@
 	return FALSE
 
 // Moves the hull so its box corner lies at (x, y) on a level.
+/// Moves the hull to x, y, level. Returns TRUE on success and sets last_refusal otherwise.
 /datum/craft_body/turfs/proc/shift(x, y, level)
 	if (moving)
 		last_refusal = "already moving"

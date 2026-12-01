@@ -2,6 +2,7 @@
 // this world, its laws and allowances, and the requests for more laws. Staff
 // set a court's allowance for either book; every change is logged and shown to
 // staff. Later plan steps add rulings, appeals and freezes here.
+/// Shows an admin the faction courts, their law allowances and pending requests.
 /client/proc/courts_admin()
 	set name = "Courts"
 	set category = "Admin"

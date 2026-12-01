@@ -44,6 +44,7 @@ var/global/FREQM = rand(101,120)
 	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist)
 
 // Local transmitters match their own channels against the receiver's frequency.
+/// Returns TRUE when the original radio, or its multifrequency list, can hear the source frequency.
 /proc/radio_transmitter_frequency_matches(var/obj/original, source_freq, source_multifreq, list/source_multifreqlist)
 	if (!original)
 		return
@@ -128,6 +129,7 @@ var/global/FREQM = rand(101,120)
 // transmitter, receiver_on, transmitter_on, multifreq, multifreqlist,
 // multifreqlist_selectable, user) and procs (do_html, check_freq), so R's vars
 // are read by name.
+/// Starts or checks a user m using radio R, making sure only one player uses it at a time.
 /proc/radio_interact(obj/R, mob/m)
 	if (R:user)
 		if (get_dist(R, R:user) > 1)
@@ -145,6 +147,7 @@ var/global/FREQM = rand(101,120)
 		R:do_html(m)
 
 // The radio's window: its frequency and the switches this set has.
+/// Opens the radio panel window for user on radio R, showing frequency and power controls.
 /proc/radio_panel(obj/R, mob/user, style, unpowered, datum/nanoui/ui, force_open = TRUE)
 	var/list/rows = list()
 	if (unpowered)
@@ -158,9 +161,11 @@ var/global/FREQM = rand(101,120)
 	R.open_panel(user, R.name, 400, 300, list(panel_section(style, rows = rows)), ui = ui, force_open = force_open)
 
 // Prompts can suspend while either participant moves or becomes unusable.
+/// Returns TRUE when user is close enough, upright and has hands free to tune radio R.
 /proc/radio_tuning_available(obj/R, mob/user)
 	return !QDELETED(R) && !QDELETED(user) && !user.lying && (locate(user) in range(1,R)) && user.can_use_hands()
 
+/// Handles the radio panel buttons pressed by user on radio R.
 /proc/radio_topic(obj/R, mob/user, list/href_list)
 	if (QDELETED(R) || QDELETED(user) || user.lying)
 		return
@@ -209,12 +214,14 @@ var/global/FREQM = rand(101,120)
 
 	R:do_html(user)
 
+/// Asks user whether to name radio R and applies the chosen name.
 /proc/radio_name_prompt(obj/R, mob/user)
 	var/yn = player_input(user, "Name this radio?", null, null, "anything", list("Yes", "No"), FALSE)
 	if (yn == "Yes")
 		var/_name = player_input(user, "What name?", null, null, "text", null, FALSE)
 		R.name = sanitize(_name, 20)
 
+/// Sends the spoken msg from speaker through radio R to hearers tuned to its frequency.
 /proc/radio_broadcast(obj/R, msg, mob/living/human/speaker, verbage = "says")
 	// ignore emotes.
 	if (dd_hasprefix(msg, "*"))
@@ -266,6 +273,7 @@ var/global/FREQM = rand(101,120)
 	rusty_bolt_from_radio(R, msg, speaker)
 
 //broadcasts an announcement on the Police/Emergency frequency
+/// Broadcasts msg on frequency tfreq to every listener with a radio tuned to it.
 /proc/global_broadcast(var/tfreq, var/msg)
 
 	var/list/tried_mobs = list()
@@ -307,6 +315,7 @@ var/global/FREQM = rand(101,120)
 			continue
 		O.hear_radio_broadcast(msg, null)
 
+/// Shows a heard radio message to this mob, handling sleep, deafness and language.
 /mob/proc/hear_radio_broadcast(var/message, var/obj/origin = null, var/obj/destination = null)
 
 	if (!client || !message)
@@ -691,11 +700,13 @@ var/global/FREQM = rand(101,120)
 
 
 
+/// Returns the text a speaker sends when reporting location, or message unchanged outside campaign maps.
 /proc/reploc(message,mob/living/human/speaker)
 	if (map.campaign)
 		return "Reporting in, current location is [speaker.get_coded_loc(speaker)] ([speaker.x],[speaker.y])."
 	else
 		return message
+/// Converts sheriff office ten-codes in message into plain phrases for Sheriff Office speakers, otherwise returns message.
 /proc/ten_code(message,mob/living/human/speaker)
 	if (!speaker)
 		return message

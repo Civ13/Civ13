@@ -1,3 +1,4 @@
+/// Debug verb that opens the command line for debugging a command and logs it.
 /client/proc/Debug2()
 	set category = "Debug"
 	set name = "Debug-Game"
@@ -13,6 +14,7 @@
 
 
 //TODO: merge the vievars version into this or something maybe mayhaps
+/// Debug verb that deletes every object or mob of a chosen type in the world.
 /client/proc/cmd_debug_del_all()
 	set category = "Debug"
 	set name = "Del-All"
@@ -28,6 +30,7 @@
 		log_admin("[key_name(src)] has deleted all instances of [hsbitem].")
 		message_admins("[key_name_admin(src)] has deleted all instances of [hsbitem].", key_name_admin(src))
 
+/// Admin verb to take over mob M, turning its current player into a ghost after confirmation.
 /client/proc/cmd_assume_direct_control(var/mob/M in mob_list)
 	set category = "Admin"
 	set name = "Assume direct control"
@@ -47,6 +50,7 @@
 	if (isghost(adminmob))
 		qdel(adminmob)
 
+/// Debug verb that opens the runtime error viewer.
 /datum/admins/proc/view_runtimes()
 	set category = "Debug"
 	set name = "View Runtimes"

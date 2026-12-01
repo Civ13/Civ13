@@ -7,6 +7,7 @@
 	var/tmp/list/light_sources	   // Any light sources that are "inside" of us, for example, if src here was a mob that's carrying a flashlight, that flashlight's light source would be part of this list.
 
 // The proc you should always use to set the light of this atom.
+/// Sets this atom's light range, power and colour (null leaves a value unchanged) and updates it.
 /atom/proc/set_light(l_range, l_power, l_color)
 	if (l_power != null) light_power = l_power
 	if (l_range != null) light_range = l_range
@@ -16,6 +17,7 @@
 
 // Will update the light (duh).
 // Creates or destroys it if needed, makes it update values, makes sure it's got the correct source turf...
+/// Creates, updates or removes this atom's light source to match its light settings.
 /atom/proc/update_light()
 	if (!light_power || !light_range) // We won't emit light anyways, destroy the light source.
 		if (light)
@@ -68,6 +70,7 @@
 
 // Should always be used to change the opacity of an atom.
 // It notifies (potentially) affected light sources so they can update (if needed).
+/// Sets this atom's opacity and tells its turf's lighting about the change.
 /atom/proc/set_opacity(new_opacity)
 	var/old_opacity = opacity
 	opacity = new_opacity

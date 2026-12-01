@@ -31,6 +31,7 @@ var/global/list/listening_bugs
 // ---- Jamming ----
 
 // TRUE when a running jammer covers where A is.
+/// Returns TRUE when A is within range of a running radio jammer on the same level.
 /proc/radio_jammed(atom/A)
 	if (!LAZYLEN(running_radio_jammers) || !A)
 		return FALSE
@@ -147,12 +148,14 @@ var/global/list/listening_bugs
 	..()
 	to_chat(user, "Its key is set to [key].")
 
+/// Returns the voice scrambler fitted inside radio R, or null.
 /proc/radio_scrambler(obj/R)
 	if (!R)
 		return null
 	return locate(/obj/item/voice_scrambler) in R
 
 // Fitting and removing a scrambler on either kind of radio. TRUE when handled.
+/// Handles user using item W on radio R to fit or remove a voice scrambler. Returns TRUE if handled.
 /proc/radio_scrambler_attackby(obj/R, obj/item/W, mob/user)
 	if (!R || !W || !user)
 		return FALSE
@@ -173,6 +176,7 @@ var/global/list/listening_bugs
 		return TRUE
 	return FALSE
 
+/// Returns a text of garbled noises standing in for msg.
 /proc/scramble_warble(msg)
 	var/n = clamp(round(length(msg) / 4), 2, 8)
 	var/list/bits = list()
@@ -182,6 +186,7 @@ var/global/list/listening_bugs
 
 // What a radio hears of msg from sender: clear when sender has no scrambler,
 // or the listening set has one on the same key; warble otherwise.
+/// Returns msg as heard by listener from sender, garbled unless both scramblers use the same key.
 /proc/radio_scrambled_text(obj/sender, obj/listener, msg)
 	var/obj/item/voice_scrambler/S = radio_scrambler(sender)
 	if (!S)
@@ -194,6 +199,7 @@ var/global/list/listening_bugs
 // ---- The cipher machine ----
 
 // Shifts letters of text by the key word: forward to encipher, back to decipher.
+/// Shifts text with a keyword cipher, deciphering it when decipher is set.
 /proc/cipher_shift(text, keyword, decipher = FALSE)
 	keyword = lowertext(keyword)
 	var/list/shifts = list()
@@ -317,6 +323,7 @@ var/global/list/listening_bugs
 	to_chat(user, "It is tuned to channel [channel].")
 
 // The receivers that hear channel: carried by a conscious person.
+/// Returns the conscious mobs carrying a bug receiver tuned to channel.
 /proc/bug_receivers_on(channel)
 	. = list()
 	for (var/mob/living/human/H in human_mob_list)
@@ -328,6 +335,7 @@ var/global/list/listening_bugs
 				break
 
 // Called by spoken speech with the atoms that could hear it (say.dm).
+/// Passes speech by speaker to receivers of listening bugs in earshot. Returns the number sent.
 /proc/listening_bugs_hear(mob/living/speaker, text, verb, datum/language/speaking, list/heard)
 	if (!LAZYLEN(listening_bugs) || !speaker || !text || !heard)
 		return 0

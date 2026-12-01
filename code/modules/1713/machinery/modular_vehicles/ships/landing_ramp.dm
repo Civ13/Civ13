@@ -27,6 +27,7 @@
 
 // Ground a landing craft's bow may run onto: dry, open, walkable floor
 // (sand, dirt, grass), never water or ice.
+/// Returns TRUE when turf T is open dry floor a landing craft can beach on.
 /proc/beachable_ground(turf/T)
 	return istype(T, /turf/floor) && !T.density && !istype(T, /turf/floor/beach/water)
 

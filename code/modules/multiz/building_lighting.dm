@@ -9,6 +9,7 @@
 // saved field differs; lighting state is not saved.
 #define BUILDING_WAKE_RANGE 7
 
+/// Returns TRUE when level z is an added building level whose cells are still unformed.
 /proc/building_level_lazy(z)
 	return z > building_base_maxz() && !dug_underground_forming && !underground_added(z)
 
@@ -16,6 +17,7 @@
 // constructor during allocation, so it holds its compiled defaults, is not in
 // the turf registry and has no lighting. The world restore leaves such cells
 // unlit and a sparse save takes them as the baseline without comparing fields.
+/// Returns TRUE when building sky turf T is dormant: not registered and without a lighting overlay.
 /proc/building_cell_asleep(turf/T)
 	return istype(T, /turf/sky/building) && !turf_registry_has(T) && !T.lighting_overlay
 
@@ -24,9 +26,11 @@
 // practice level builds its rooms without ChangeTurf and is always walked.
 var/global/list/building_levels_with_ground = list()
 
+/// Returns TRUE when level z is a lazy building level that contains only sky.
 /proc/building_level_only_sky(z)
 	return building_level_lazy(z) && z != practice_room_z && !building_levels_with_ground["[z]"]
 
+/// Wakes the dormant building sky cells within range of center.
 /proc/building_wake_cells(turf/center)
 	if (!center || !created_lighting_corners_and_overlays || building_allocating_z || !building_level_lazy(center.z))
 		return
@@ -43,6 +47,7 @@ var/global/list/building_levels_with_ground = list()
 
 // A registered cell that still has no lighting (linked unwoken from the level
 // above, or left unlit by a restore) gets its lighting here too; it drew black.
+/// Wakes this building sky cell, registering it and setting up its lighting.
 /turf/sky/building/proc/building_wake()
 	if (turf_registry_add(src))
 		turfs += src

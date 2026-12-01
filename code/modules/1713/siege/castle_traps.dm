@@ -34,6 +34,7 @@
 	value = 6
 
 // Why a trapdoor can't be fitted over T, or null.
+/// Returns a message explaining why a trapdoor cannot be fitted on turf T, or null when it can.
 /proc/trapdoor_site_refusal(turf/T)
 	if (!T)
 		return "There is nothing there to fit it over."
@@ -155,6 +156,7 @@
 
 // A shut trapdoor is floor: nothing on it falls through open air (building_levels.dm,
 // open_space.dm). The trapdoor itself never falls.
+/// Returns TRUE when a trapdoor on turf T holds up atom A, so it does not fall.
 /proc/castle_trapdoor_holds(turf/T, atom/movable/A)
 	if (istype(A, /obj/structure/castle_trapdoor))
 		return TRUE
@@ -301,6 +303,7 @@
 		caltrop_step(AM)
 
 // Boots that turn a point: anything with a sole worth the name.
+/// Returns TRUE when human H wears shoes that protect against caltrops.
 /proc/caltrop_proof_shoes(mob/living/human/H)
 	var/obj/item/clothing/shoes/S = H.shoes
 	if (!istype(S))
@@ -362,6 +365,7 @@
 	flammable = TRUE
 	value = 3
 
+/// Returns TRUE when item I can be used to push siege ladders away.
 /proc/ladder_pusher(obj/item/I)
 	return istype(I, /obj/item/weapon/ladder_fork) || is_charge_polearm(I)
 

@@ -11,23 +11,28 @@
 // Changed-field world saves retain this on the body, not the client's prefs.
 /mob/living/human/var/list/immunization_record = null
 
+/// Returns the current clinic clock time in whole minutes from real time.
 /proc/immunization_now()
 	// Do not use game time, uptime, timezone presentation, or client input.
 	return round((world.realtime - CLINIC_CLOCK_EPOCH) / (1 MINUTES))
 
+/// Returns TRUE when entry is a well formed immunization record entry for kind.
 /proc/immunization_entry_valid(kind, list/entry)
 	return kind == "cholera" && islist(entry) && entry.len == 2 && isnum(entry[1]) && isnum(entry[2]) && entry[1] > 0 && entry[1] == round(entry[1]) && entry[2] == round(entry[2]) && entry[2] <= CLINIC_MAX_EXACT_MINUTE && entry[2] > entry[1] && entry[2] - entry[1] == CLINIC_CHOLERA_PROTECTION_MINUTES
 
 // Wire data for a character never contains arbitrary disease keys or nested objects.
+/// Returns TRUE when record is a well formed immunization record.
 /proc/immunization_record_valid(list/record)
 	return islist(record) && record.len == 1 && ("cholera" in record) && immunization_entry_valid("cholera", record["cholera"])
 
+/// Returns a copy of a valid immunization record, or null if invalid.
 /proc/immunization_record_copy(list/record)
 	if (!immunization_record_valid(record))
 		return null
 	var/list/entry = record["cholera"]
 	return list("cholera" = entry.Copy())
 
+/// Returns TRUE when this human's immunization protects against kind at time now.
 /mob/living/human/proc/immunization_protects(kind, now = null)
 	if (kind != "cholera" || !islist(immunization_record))
 		return FALSE
@@ -40,6 +45,7 @@
 
 // Accepting a dose never edits active illness, treatment, or ordinary immunity.
 // An unexpired scheduled dose also prevents repeatedly spending stock.
+/// Records a clinic immunization of kind given at time now. Returns FALSE if it was refused.
 /mob/living/human/proc/receive_clinic_immunization(kind, now)
 	if (kind != "cholera" || !isnum(now) || now <= 0 || now != round(now) || now > CLINIC_MAX_EXACT_MINUTE - CLINIC_CHOLERA_ONSET_MINUTES - CLINIC_CHOLERA_PROTECTION_MINUTES || (disease && disease_type == kind))
 		return FALSE
@@ -50,6 +56,7 @@
 	immunization_record = list("cholera" = list(starts, starts + CLINIC_CHOLERA_PROTECTION_MINUTES))
 	return TRUE
 
+/// Verb that shows the player their recorded immunizations.
 /mob/living/human/verb/check_immunizations()
 	set name = "Check Immunizations"
 	set category = "IC"

@@ -14,6 +14,7 @@
 /turf/var/tmp/open_cave_roof_busy = FALSE
 
 // The outdoor area an orthogonal neighbour offers, or null.
+/// Returns a neighbouring outdoor area that could light this cave floor if opened, or null.
 /turf/proc/open_cave_roof_sky_area()
 	for (var/d in cardinal)
 		var/turf/N = get_step(src, d)
@@ -27,6 +28,7 @@
 // Why this tile's rock cover cannot be opened, or null when it can.
 // Only a mined, open tile still inside a cave area on ground that has open
 // air (or nothing) above it qualifies.
+/// Returns the reason the rock overhead cannot be broken away at this turf, or null when it can.
 /turf/proc/open_cave_roof_refusal(mob/user)
 	if (!istype(src, /turf/floor) || density || istype(src, /turf/floor/dirt/underground) || istype(src, /turf/floor/mining))
 		return "Mine the rock out first."
@@ -52,6 +54,7 @@
 	return null
 
 // Pickaxe on a mined cave tile. Returns TRUE when it handled the click.
+/// Has user break away the rock overhead with pickaxe P. Returns TRUE when the attempt was handled.
 /turf/proc/open_cave_roof_attempt(mob/living/human/user, obj/item/weapon/material/pickaxe/P)
 	if (!istype(user) || !istype(P) || !istype(get_area(src), /area/caribbean/void/caves))
 		return FALSE
@@ -83,6 +86,7 @@
 
 // Moves the tile into an outdoor area. ChangeArea handles lighting and
 // occupant notifications; the weather mask is drawn per area.
+/// Changes this turf to the outdoor area sky, opening the cave roof. Returns TRUE on success.
 /turf/proc/open_cave_roof(area/sky)
 	if (!istype(sky))
 		return FALSE

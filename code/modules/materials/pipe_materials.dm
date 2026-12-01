@@ -22,6 +22,7 @@ var/global/list/pipe_pressure_cache = list()
 
 // Steel is 1. Tougher material holds more pressure: bamboo 0.55, bored log
 // 0.65, lead 0.45, copper 0.75, iron 0.9.
+/// Returns the pressure a pipe of material_name can hold, as a fraction.
 /proc/pipe_pressure(material_name)
 	var/cached = pipe_pressure_cache[material_name]
 	if (isnull(cached))
@@ -30,6 +31,7 @@ var/global/list/pipe_pressure_cache = list()
 		pipe_pressure_cache[material_name] = cached
 	return cached
 
+/// Returns TRUE when pipes of material_name are toxic.
 /proc/pipe_material_toxic(material_name)
 	var/material/M = get_material_by_name(material_name)
 	return M ? M.toxic : FALSE
@@ -91,6 +93,7 @@ var/global/list/pipe_pressure_cache = list()
 	var/weakest = null   // material name of the weakest pipe
 	var/toxic_pipes = 0
 
+/// Surveys the pipes of this network for its pressure limit, weakest pipe and toxic pipes.
 /datum/fluid_network/proc/survey_pipes()
 	pressure = 1
 	weakest = null
@@ -119,6 +122,7 @@ var/global/list/pipe_pressure_cache = list()
 
 // One unit of lead into a tank that will take it. Machines that only accept
 // their own feed refuse it, so fuel and reagent lines stay clean.
+/// Taints the water of consumers on this network when it flows through toxic pipes.
 /datum/fluid_network/proc/taint_from_pipes()
 	var/list/takers = list()
 	for (var/obj/O in members)

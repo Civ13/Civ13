@@ -1,5 +1,6 @@
 /client/var/showed_adminhelp_popup = FALSE
 
+/// Player verb to send an adminhelp message to the admins, unless muted or speech is disabled.
 /client/verb/adminhelp()
 	set category = "Help!"
 	set name = "Adminhelp"

@@ -52,6 +52,7 @@
 	to_chat(user, SPAN_NOTICE("You switch \the [src] [on ? "on" : "off"]."))
 	return TRUE
 
+/// Returns the text reading the patient monitor shows for H.
 /proc/patient_monitor_reading(mob/living/human/H)
 	if (!H)
 		return "No patient is connected. Lay one in the bed beside it."

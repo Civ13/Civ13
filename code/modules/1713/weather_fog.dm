@@ -27,10 +27,12 @@
 	var/list/fog = list() // per cell, 0 to 1
 
 // TRUE in the dark hours, when the ground cools under a clear sky.
+/// Returns TRUE during the night and early morning hours.
 /proc/weather_fog_night()
 	return time_of_day == "Night" || time_of_day == "Dark Night" || time_of_day == "Early Morning"
 
 // The fog a cell calls for now, 0 to 1.
+/// Returns the fog amount grid cell i is heading toward, from air spread, wind, cloud and time of day.
 /datum/weather_air_grid/proc/fog_target(i)
 	var/spread = temp[i] - dew[i]
 	var/wind = sqrt(wind_x[i] * wind_x[i] + wind_y[i] * wind_y[i])
@@ -56,6 +58,7 @@
 	. *= 1 - clamp(cloud[i] - 0.4, 0, 0.4) / 0.4
 
 // Each weather tick, after the wind (weather_air.dm settle()).
+/// Moves every cell's fog toward its target, or straight to it when snap is set.
 /datum/weather_air_grid/proc/settle_fog(snap = FALSE)
 	var/count = cols * rows
 	if (fog.len != count)
@@ -76,6 +79,7 @@
 // ---- per-tile readers ----------------------------------------
 
 // Fog density 0 to 1 over A, outdoors; 0 under a roof or with no air grid.
+/// Returns the fog amount from 0 to 1 at A, or 0 indoors.
 /proc/weather_fog_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T || !weather_air || weather_air.fog.len != weather_air.cols * weather_air.rows)
@@ -86,6 +90,7 @@
 	return clamp(weather_air.value_at(weather_air.fog, T.x, T.y), 0, 1)
 
 // "fog", "mist" or "" over A.
+/// Returns fog, mist or empty text for the fog thickness at A.
 /proc/weather_fog_level(atom/A)
 	var/f = weather_fog_at(A)
 	if (f >= WEATHER_FOG_THICK)
@@ -96,6 +101,7 @@
 
 // TRUE when the open ground at A is cooling under a clear, calm night sky:
 // the time dew or frost forms.
+/// Returns TRUE when T is outdoors on a clear, calm cold night or morning, so the ground can chill.
 /proc/weather_ground_chill(turf/T)
 	if (!T || !weather_air)
 		return FALSE
@@ -114,6 +120,7 @@
 
 // TRUE when dew lies on the open ground at A: a clear, calm night with the
 // air within three degrees of its dew point, above freezing.
+/// Returns TRUE when dew forms at A, on chilled ground close to the dew point.
 /proc/weather_dew_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!weather_ground_chill(T))
@@ -126,6 +133,7 @@
 
 // TRUE when frost whitens the open ground at A: a clear, calm night with the
 // air at 2 C or below (the ground is colder than the air above it).
+/// Returns TRUE when frost forms at A, on chilled ground at or below freezing.
 /proc/weather_frost_at(atom/A)
 	var/turf/T = get_turf(A)
 	if (!weather_ground_chill(T))
@@ -164,6 +172,7 @@
 
 // The haze tinted for the light: grey by day, dim at dusk, dark at night. It
 // is drawn above the lighting, so it carries the darkness itself.
+/// Returns the colour tint for fog at the current time of day.
 /proc/weather_fog_tint()
 	switch (time_of_day)
 		if ("Dark Night")
@@ -177,10 +186,12 @@
 	return "#ffffff"
 
 // Alphas for list(mist, fog) at a fog density.
+/// Returns the alpha values for the fog and mist view overlays at fog amount f.
 /proc/weather_fog_view_alphas(f)
 	return list(round(255 * clamp((f - 0.25) / 0.2, 0, 1)), round(255 * clamp((f - 0.55) / 0.25, 0, 1)))
 
 // Each drawing step (2 s), haze the view of everyone living out in fog or mist.
+/// Updates every client's fog and mist screen overlays for the fog at their mob.
 /proc/weather_fog_view_step()
 	var/tint = weather_fog_tint()
 	for (var/client/C in clients)
@@ -197,6 +208,7 @@
 		weather_fog_view_set(C, C.weather_mist_view, alphas[1], tint)
 		weather_fog_view_set(C, C.weather_fog_view, alphas[2], tint)
 
+/// Fades the fog screen overlay V in or out on client C to alpha and tint.
 /proc/weather_fog_view_set(client/C, obj/screen/weather_fog/V, alpha, tint)
 	if (alpha <= 0)
 		if (V.alpha)

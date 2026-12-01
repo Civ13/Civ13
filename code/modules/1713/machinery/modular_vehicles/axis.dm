@@ -1,12 +1,15 @@
 var/global/list/tank_names_german = list("Lute", "Greta", "Erika", "Sieg", "Teufel", "Charlotte", "Hundertmark", "Tigerkind", "Eisenschwein","Sturmgeist","Schattenblitz","Ritter","Blitzwachter")
 var/global/list/tank_names_soviet = tank_names_soviet_table()
+/// Returns the list of Soviet tank names.
 /proc/tank_names_soviet_table()
 	return list("Slavianka", "Katya", "Rodina", "Vernyi", "Krasavets", "Grom","Gvozdika","Tyulpan","Krokodil","Grach","Bereza","Zhuravl","Topol","Bogatyr","Yenot","Orel","Natasha","Molodets","Rusalka","Volga","Molot","Serp","Zubr","Kazak")
 var/global/list/tank_names_japanese = list("Banzai", "Satsu-Jin", "Koroshite", "Sakura", "Chibi Chi-to", "I-Go","Bushido","Hinomaru","Shuriken")
 var/global/list/tank_names_usa = tank_names_usa_table()
+/// Returns the list of American tank names.
 /proc/tank_names_usa_table()
 	return list("Charlie", "Alpha", "Foxtrot", "Tango", "Echo", "Zipper-maker", "Uncle Sam", "Steel Coffin", "Crusader","Iron Maiden","Thunderbolt","Hellcat","Black Baron","Raging Bull","Bulldog","Whiskey","Fury","Warthog","Sentinel","Cobra","Raptor","Steel Phantom")
 var/global/list/tank_names_nato = tank_names_nato_table()
+/// Returns the list of NATO phonetic tank names.
 /proc/tank_names_nato_table()
 	return list("Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet", "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey", "X-ray", "Yankee", "Zulu", "Avalanche", "Bandit", "Cyclone", "Defender", "Eagle", "Falcon", "Guardian", "Havoc", "Ironclad", "Jaguar", "Kodiak", "Lightning", "Maverick", "Nomad", "Panther", "Phantom", "Quicksilver", "Renegade", "Specter", "Sentinel", "Thunderbolt", "Viper", "Warlock", "Xenoh", "Yeti", "Zephyr")
 
@@ -14,6 +17,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 // Gives a vehicle a crew nickname from a per-round list. A restored vehicle
 // keeps its saved name, and an exhausted list leaves the name plain instead of
 // failing the constructor (which would abort a world load).
+/// Returns a crew name for a vehicle, picking from names and removing it when consume is set.
 /proc/vehicle_crew_name(base_name, list/names, consume = TRUE)
 	if (persistence_saved_atom_construction || !length(names))
 		return base_name

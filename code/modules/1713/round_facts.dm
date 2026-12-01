@@ -27,11 +27,13 @@ var/global/datum/round_facts/round_facts = new
 	var/first_blood_time = 0
 	var/announced = FALSE
 
+/// Returns the name used for H in round facts.
 /proc/round_fact_name(mob/living/human/H)
 	if (!H)
 		return null
 	return H.real_name ? H.real_name : H.name
 
+/// Records a shot fired by shooter for the end of round facts.
 /datum/round_facts/proc/record_shot(mob/living/human/shooter)
 	if (!istype(shooter))
 		return
@@ -39,6 +41,7 @@ var/global/datum/round_facts/round_facts = new
 	shots[name] = (shots[name] || 0) + 1
 
 // Remembers who last hurt a human and with what, for kill credit.
+/// Records that attacker hit victim with weapon, for kill and friendly fire facts.
 /datum/round_facts/proc/record_hit(mob/living/human/victim, mob/living/human/attacker, weapon)
 	if (!istype(victim) || !istype(attacker) || victim == attacker)
 		return
@@ -48,6 +51,7 @@ var/global/datum/round_facts/round_facts = new
 	record_friendly_fire(victim, attacker, weapon)
 	record_personal_hit(victim, attacker, weapon)
 
+/// Records a death and credits the killer if the fatal hit was recent.
 /datum/round_facts/proc/record_death(mob/living/human/victim)
 	if (!istype(victim) || istype(victim, /mob/living/human/corpse))
 		return
@@ -70,6 +74,7 @@ var/global/datum/round_facts/round_facts = new
 		first_blood_weapon = weapon
 		first_blood_time = world.time - round_start_time
 
+/// Returns the key with the highest count in L as a list of key and count, or null if empty.
 /proc/round_fact_top(list/L)
 	var/best = null
 	var/best_n = 0
@@ -79,10 +84,12 @@ var/global/datum/round_facts/round_facts = new
 			best_n = L[key]
 	return best ? list(best, best_n) : null
 
+/// Returns n and word as text, with an s added when n is not 1.
 /proc/round_fact_plural(n, word)
 	return "[n] [word][n == 1 ? "" : "s"]"
 
 // The lines to announce, in order. Empty when nothing worth saying happened.
+/// Returns the list of text lines for the round facts, such as first blood and most kills.
 /datum/round_facts/proc/fact_lines()
 	var/list/lines = list()
 	if (first_blood_victim)
@@ -105,6 +112,7 @@ var/global/datum/round_facts/round_facts = new
 		lines += friendly
 	return lines
 
+/// Announces the round facts to everyone once. Returns TRUE if anything was announced.
 /datum/round_facts/proc/announce()
 	if (announced)
 		return FALSE
@@ -117,11 +125,13 @@ var/global/datum/round_facts/round_facts = new
 		to_chat(world, "<span class='notice'>[line]</span>")
 	return TRUE
 
+/// Death hook that records the death of H in the round facts.
 /hook/death/proc/round_facts_death(mob/living/human/H, gibbed)
 	if (round_facts)
 		round_facts.record_death(H)
 	return TRUE
 
+/// Round end hook that announces the round facts.
 /hook/roundend/proc/round_facts_announce()
 	if (round_facts)
 		round_facts.announce()

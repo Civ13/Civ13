@@ -1,3 +1,4 @@
+/// Mapping verb that counts objects of a chosen type on a chosen z-level.
 /client/proc/count_objects_on_z_level()
 	set category = "Mapping"
 	set name = "Count Objects On Level"
@@ -41,6 +42,7 @@
 	to_chat(world, "There are [count] objects of type [type_path] on z-level [num_level]")
 
 
+/// Mapping verb that counts objects of a chosen type in the whole world.
 /client/proc/count_objects_all()
 	set category = "Mapping"
 	set name = "Count Objects All"

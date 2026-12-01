@@ -13,6 +13,7 @@
 #define MOSAIC_PER_TILE 8 // tesserae to a tile edge
 
 // research node -> list(colour name -> hex)
+/// Returns the table of mosaic tile colours available for each crafting skill.
 /proc/mosaic_colour_table()
 	var/static/list/colours
 	if (!colours)
@@ -114,6 +115,7 @@
 	mosaic_lay(user, src, get_turf(target))
 
 // The tiles a mosaic laid at T covers: T and those east and north of it.
+/// Returns the list of turfs a mosaic of the given tiles size covers, starting at T. Empty if it would leave the map.
 /proc/mosaic_footprint(turf/T, tiles)
 	var/list/out = list()
 	if (!T)
@@ -127,6 +129,7 @@
 	return out
 
 // Why a mosaic cannot be laid on this tile, or null.
+/// Returns the reason a mosaic cannot be laid on T, or null when the tile is fine.
 /proc/mosaic_tile_refusal(turf/T)
 	if (!istype(T, /turf/floor) || T.density || istype(T, /turf/floor/beach/water) || painting_is_wall_turf(T))
 		return "a mosaic is set into a floor"
@@ -134,6 +137,7 @@
 		return "a mosaic already lies there"
 	return null
 
+/// Lays the mosaic canvas C held by user onto the floor at T. Returns TRUE when it was placed.
 /proc/mosaic_lay(mob/user, obj/item/canvas/mosaic/C, turf/T)
 	if (!T || get_dist(user, T) > 1)
 		return FALSE
@@ -161,6 +165,7 @@
 	return TRUE
 
 // The design at MOSAIC_CELL pixels a tessera, with grout and an outer edge.
+/// Builds and caches the icon for a mosaic from its colour data small and size in tiles. Returns null if the data is malformed.
 /proc/mosaic_build_icon(small, tiles)
 	var/key = "mosaic|[tiles]|[small]"
 	var/icon/cached = painting_icon_cache[key]
@@ -258,6 +263,7 @@
 	return ..()
 
 // Whether a laid mosaic covers T (from its own tile, up to four tiles away).
+/// Returns TRUE when a laid mosaic already covers turf T.
 /proc/mosaic_covers(turf/T)
 	if (!T)
 		return FALSE

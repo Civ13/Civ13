@@ -56,6 +56,7 @@ var/global/list/vehicle_designers = list() // mob -> /datum/vehicle_designer
 // scripts/build_vehicle_designer_icons.py. A key with no picture shows as
 // its letter.
 var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
+/// Returns the table of designer sprite names and their icon files.
 /proc/vehicle_designer_sprites_table()
 	return list(
 	"frame_s" = 'icons/vehicle_designer/frame_s.png',
@@ -122,6 +123,7 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	qdel(D)
 
 // A sheet for the window: list(name, axis, engine, cc, width, length, cells).
+/// Returns draught D as a sheet list of name, axis, engine, size and cells.
 /proc/vehicle_designer_sheet(datum/vehicle_draught/D)
 	var/list/cells = list()
 	for (var/row = 1, row <= D.length, row++)
@@ -130,6 +132,7 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 			cells += list(list(col, row, C[1] ? C[1] : "", C[2] ? C[2] : "", C[3] ? C[3] : ""))
 	return list(D.name, D.axis, D.engine, D.cc, D.width, D.length, cells)
 
+/// Returns the data sent to the vehicle designer page for draught D.
 /proc/vehicle_designer_data(datum/vehicle_designer/V, datum/vehicle_draught/D)
 	var/list/axes = list()
 	for (var/key in vehicle_draught_axes)
@@ -173,13 +176,16 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 		"HELP" = design_part_help_for("vehicle_sheet"),
 	)
 
+/// Returns the designer page HTML with the data for draught D filled in.
 /proc/vehicle_designer_html(datum/vehicle_designer/V, datum/vehicle_draught/D)
 	var/list/halves = splittext(vehicle_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(vehicle_designer_data(V, D)) + halves[2]
 
+/// Shows a status text in the user's vehicle designer window.
 /proc/vehicle_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[VEHICLE_DESIGNER_WINDOW].browser:carStatus")
 
+/// Updates the designer window with the stats and design checks of draught D.
 /proc/vehicle_designer_stats(mob/user, datum/vehicle_draught/D)
 	user << output(list2params(list(D.summary_text())), "[VEHICLE_DESIGNER_WINDOW].browser:carStats")
 	var/datum/design_report/R = D.check_design()
@@ -226,6 +232,7 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 
 // Raw string: no DM interpolation inside, and never a double quote followed
 // by a closing brace. Plain ES5 for the embedded browser. One @@DATA@@.
+/// Returns the HTML page of the vehicle designer.
 /proc/vehicle_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><title>Vehicle sheet</title><style>

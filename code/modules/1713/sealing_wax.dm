@@ -7,9 +7,11 @@
 #define SEALING_WAX_USES 10
 #define SEALING_WAX_PITCH 5
 
+/// Returns the list of sealing wax colour names.
 /proc/sealing_wax_colours()
 	return list("red", "black", "blue", "green", "pink", "white")
 
+/// Returns the colour code for a sealing wax colour name.
 /proc/sealing_wax_rgb(colour)
 	switch (colour)
 		if ("black")
@@ -65,6 +67,7 @@
 	qdel(src)
 
 // The stick of sealing wax in the hand that is not holding the seal.
+/// Returns the sealing wax held by user that still has uses, other than seal, or null.
 /proc/held_sealing_wax(mob/user, obj/item/seal)
 	if (!user)
 		return null

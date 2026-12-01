@@ -47,6 +47,7 @@ var/global/list/vehicle_crafts = list()
 		if (CRAFT_ROLE_HAND) return "crewman"
 	return role
 
+/// Returns the vehicle axis of this craft's body, or null.
 /datum/craft/vehicle/proc/vehicle_axis()
 	var/datum/craft_body/axis/B = body
 	return istype(B) ? B.axis : null
@@ -103,6 +104,7 @@ var/global/list/vehicle_crafts = list()
 	var/register_state = ""
 
 // The craft around a vehicle, made the first time it is asked for.
+/// Returns the craft of axis A, creating one unless make is FALSE.
 /proc/craft_of_axis(obj/structure/vehicleparts/axis/A, make = TRUE)
 	if (!istype(A) || QDELETED(A))
 		return null
@@ -201,6 +203,7 @@ var/global/list/vehicle_crafts = list()
 // ---- The guns ----
 
 // The vehicle whose frame stands on this tile, or null.
+/// Returns the vehicle axis whose frame stands on turf T, or null.
 /proc/vehicle_axis_at(turf/T)
 	if (!T)
 		return null
@@ -212,6 +215,7 @@ var/global/list/vehicle_crafts = list()
 // Why this mob may not work a fitting of the vehicle standing here (its
 // guns), or null: the rule a ship's levers follow. Crew always may; a
 // stranger may only while one of the owners is in the world.
+/// Returns the reason a fitting at the given place is refused for user, or null when it is allowed.
 /proc/vehicle_fitting_refusal(atom/at, mob/user)
 	var/obj/structure/vehicleparts/axis/A = vehicle_axis_at(get_turf(at))
 	var/datum/craft/vehicle/C = A ? A.craft : null
@@ -287,12 +291,14 @@ var/global/list/vehicle_crafts = list()
 			return TRUE
 	return FALSE
 
+/// Renames the vehicle and its register.
 /datum/craft/vehicle/proc/rename(new_name)
 	name = new_name
 	if (register)
 		register.name = new_name
 
 // Every registered vehicle of a party that still stands on the map.
+/// Returns the registered vehicles of a party that are placed in the world.
 /proc/party_vehicles(party)
 	. = list()
 	if (!party)
@@ -302,6 +308,7 @@ var/global/list/vehicle_crafts = list()
 			. += C
 
 // One line on where this vehicle is, as seen from a turf.
+/// Returns a text saying where the vehicle is relative to from and whether it is moving.
 /datum/craft/vehicle/proc/where_text(turf/from)
 	var/obj/structure/vehicleparts/axis/A = vehicle_axis()
 	var/turf/T = A ? get_turf(A) : null
@@ -318,6 +325,7 @@ var/global/list/vehicle_crafts = list()
 	return "[name]: [far] tiles to the [dir2text(get_dir(from, T))] ([state])"
 
 // The vehicle list a member reads in any vehicle's papers.
+/// Returns a text listing the registered vehicles of H's party and where they are.
 /datum/craft/vehicle/proc/fleet_text(mob/living/human/H, turf/from)
 	var/party = party_train_party_of(H)
 	var/list/mine = party_vehicles(party)

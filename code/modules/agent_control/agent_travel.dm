@@ -13,6 +13,7 @@ var/global/list/agent_departures = list()
 
 // The account an agent's own character travels under, or null. Opted-in
 // player characters travel only with their player, so they have none.
+/// Returns the persistence account name for an agent-controlled human H, or null if H is not agent owned.
 /proc/agent_travel_account(mob/living/human/H)
 	if (!istype(H) || H.client)
 		return null
@@ -21,6 +22,7 @@ var/global/list/agent_departures = list()
 		return null
 	return agent_account_for(C.owner_agent)
 
+/// Returns the account name used for the agent called agent_name, or null if the name is empty.
 /proc/agent_account_for(agent_name)
 	var/name = copytext(ckey("[agent_name]"), 1, 27)
 	return length(name) ? "agent@[name]" : null
@@ -28,6 +30,7 @@ var/global/list/agent_departures = list()
 // A body the world restored for an agent with an autospawn line, before the
 // autospawn loop has adopted it (agent_autospawn.dm). It is not a logged-off
 // player: it stays awake and keeps what it holds until its agent takes it over.
+/// Returns TRUE when human H is an unattended body owned by an agent account that is configured to autospawn.
 /proc/agent_body_awaiting_adoption(mob/living/human/H)
 	if (!agent_control || !istype(H) || !H.persistence_owner_ckey || copytext(H.persistence_owner_ckey, 1, 7) != "agent@")
 		return FALSE
@@ -39,6 +42,7 @@ var/global/list/agent_departures = list()
 	return FALSE
 
 // Called by the gate before it deletes the departing body.
+/// Records that H's agent left for destination, keeping a capped list of departures.
 /proc/agent_note_departure(mob/living/human/H, destination, destination_name)
 	var/datum/agent_character/C = agent_character_for(H)
 	if (!C || !C.owner_agent)
@@ -53,6 +57,7 @@ var/global/list/agent_departures = list()
 		agent_departures.Cut(1, 2)
 	game_log("AGENT", "[C.owner_agent]'s character [H.real_name] left for [destination]")
 
+/// Returns copies of the departure records for the agent called agent_name.
 /proc/agent_departure_rows(agent_name)
 	. = list()
 	for (var/list/row in agent_departures)
@@ -61,6 +66,7 @@ var/global/list/agent_departures = list()
 
 // Bodies of this agent's account that no agent drives yet (an arrival, or a
 // body a reload restored) become its characters again.
+/// Hands unattended bodies on agent A's account back to A as controlled characters, up to the allowed count.
 /datum/agent_control/proc/adopt_travellers(datum/agent_identity/A)
 	var/account = agent_account_for(A.name)
 	if (!account)

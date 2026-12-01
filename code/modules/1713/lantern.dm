@@ -209,6 +209,7 @@
 	return
 
 // Global so the refresh still runs after the burnt-out light is deleted.
+/// Refreshes the icon of a light holder's storage on the next tick.
 /proc/refresh_light_holder_later(obj/item/weapon/storage/internal/holder)
 	spawn(1)
 		if (holder && !holder.gcDestroyed)

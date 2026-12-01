@@ -53,6 +53,7 @@
 // ---- Targets ----
 
 // The tile on level z straight below A, or null when she flies over other ground.
+/// Returns the ground turf below aircraft A on level z, or null.
 /proc/aircraft_ground_point(obj/structure/vehicleparts/axis/aircraft/A, z)
 	if (!A || !z)
 		return null
@@ -70,6 +71,7 @@
 
 // Aircraft in the air whose ground point lies within range of from, by
 // distance. Skips the one named in except.
+/// Returns the airborne aircraft within range of turf from, optionally excluding one aircraft.
 /proc/aircraft_in_missile_range(turf/from, range, obj/structure/vehicleparts/axis/aircraft/except = null)
 	. = list()
 	if (!from)
@@ -85,12 +87,14 @@
 			.[A] = d
 	sortTim(., /proc/cmp_numeric_asc, TRUE)
 
+/// Returns a text label for aircraft A giving its distance, heading and altitude from turf from.
 /proc/aircraft_target_label(obj/structure/vehicleparts/axis/aircraft/A, turf/from, distance)
 	var/turf/G = aircraft_ground_point(A, from.z)
 	var/heading = G ? dir2text(get_dir(from, G)) : "overhead"
 	return "[A.name], [distance] tiles [heading || "overhead"], [A.flight_state == AIRCRAFT_CRUISE ? "high" : "low"]"
 
 // Lets user pick one of the aircraft in range. Null when none, or cancelled.
+/// Lets user choose an aircraft in range of turf from to target. Returns the chosen aircraft, or null.
 /proc/pick_missile_target(mob/user, turf/from, range, obj/structure/vehicleparts/axis/aircraft/except = null)
 	var/list/found = aircraft_in_missile_range(from, range, except)
 	if (!found.len)
@@ -108,6 +112,7 @@
 
 // Launches a missile at A with chance% to hit. The crew are warned first; the
 // result lands after SAM_FLIGHT_TIME.
+/// Launches a missile at aircraft A with the given hit chance. Returns TRUE if launched.
 /proc/launch_air_missile(obj/structure/vehicleparts/axis/aircraft/A, chance, turf/from, shooter = null)
 	if (!A || QDELETED(A))
 		return FALSE
@@ -123,6 +128,7 @@
 
 // The missile reaches A: flares spoil it, otherwise chance% that it hits.
 // Returns "flares", "miss" or "hit".
+/// Resolves a missile reaching aircraft A, with flares reducing the hit chance. Returns the outcome text.
 /proc/air_missile_arrives(obj/structure/vehicleparts/axis/aircraft/A, chance)
 	if (!A || QDELETED(A) || !A.airborne())
 		return "miss"

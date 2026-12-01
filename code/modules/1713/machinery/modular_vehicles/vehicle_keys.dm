@@ -17,6 +17,7 @@
 		..()
 		to_chat(user, "Vehicle [vehicle_id], lock [key_generation].")
 
+/// Returns TRUE when id and generation form a valid key binding.
 /proc/vehicle_key_binding_valid(id, generation)
 	return istext(id) && length(id) == 32 && ckey(id) == id && isnum(generation) && round(generation) == generation && generation >= 1 && generation <= 1000000
 

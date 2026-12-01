@@ -28,6 +28,7 @@
 
 // How fast this tool works against the same tool in its usual material:
 // 1 for every tool that exists today, between 0.4 and 1.5 for the rest.
+/// Returns the work speed multiplier of tool I compared with its usual material.
 /proc/tool_speed(obj/item/I)
 	if (!isitem(I) || !I.tool_role || !I.tool_material || I.tool_material == initial(I.tool_material))
 		return 1
@@ -38,6 +39,7 @@
 	return max(0.4, min(1.5, now / usual))
 
 // A work delay adjusted for the tool doing it.
+/// Returns how long tool I takes to do work that takes delay at normal speed.
 /proc/tool_work_time(obj/item/I, delay)
 	return delay / tool_speed(I)
 
@@ -90,6 +92,7 @@
 // wood and bone tools never do, which is why powder mills used them.
 #define TOOL_SPARK_CHANCE 4
 
+/// Returns TRUE when tool I throws sparks when struck.
 /proc/tool_throws_sparks(obj/item/I)
 	if (!isitem(I) || !I.tool_flags)
 		return FALSE
@@ -112,6 +115,7 @@
 	explode()
 
 // Asked before every attackby(). TRUE means the blow was dealt with here.
+/// Hook for when this atom is struck by tool I used by user. Returns FALSE by default.
 /atom/proc/struck_by_tool(obj/item/I, mob/living/user)
 	return FALSE
 

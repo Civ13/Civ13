@@ -211,6 +211,7 @@ GLOBAL_DATUM_INIT(nanomanager, /datum/nanomanager, new) // NanoManager, the mana
   */
 
 //
+/// Closes all of user's windows when they log out.
 /datum/nanomanager/proc/user_logout(var/mob/user)
 	paper_authoring_notify(user, "logout")
 	//testing("nanomanager/user_logout user [user.name]")
@@ -247,6 +248,7 @@ GLOBAL_DATUM_INIT(nanomanager, /datum/nanomanager, new) // NanoManager, the mana
 	return TRUE // success
 
 // Native key assignment links the client after user_transferred has returned.
+/// Finishes moving windows over to newMob after a mob transfer.
 /datum/nanomanager/proc/user_transfer_completed(var/mob/newMob)
 	if (!newMob || !newMob.client || !islist(newMob.open_uis))
 		return

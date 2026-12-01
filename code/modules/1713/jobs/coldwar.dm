@@ -9,6 +9,7 @@
 	handle_appearence(H)
 	// Including appearance change in this proc, not the best solution, but still cleaner than before
 
+/// Sets the appearance of H (hair colour and style) for this Vietnamese job.
 /datum/job/vietnamese/proc/handle_appearence(var/mob/living/human/H)
 	var/new_hair = "Black"
 	var/hex_hair = hair_colors[new_hair]
@@ -572,6 +573,7 @@
 	H.name = H.species.get_random_english_name(H.gender)
 	H.real_name = H.name
 
+/// Randomises the appearance of H (facial hair and similar) for this American job.
 /datum/job/american/proc/handle_appearence(var/mob/living/human/H)
 	// Facial hair
 	if (prob(45))

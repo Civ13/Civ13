@@ -20,6 +20,7 @@ var/global/list/barrel_life_cache = list()
 
 // Shots a barrel of this material lasts: wood 5, copper 22, brass 64,
 // bronze 101, iron 204.
+/// Returns how many uses a barrel of material_name lasts, from its toughness and firmness.
 /proc/barrel_life(material_name)
 	var/cached = barrel_life_cache[material_name]
 	if (isnull(cached))
@@ -30,6 +31,7 @@ var/global/list/barrel_life_cache = list()
 
 // A metal at least as hard as it is tough cracks without bulging first: iron.
 // Bronze, brass, copper and wood give warning.
+/// Returns TRUE when a barrel of material_name is prone to failing early.
 /proc/barrel_fails_early(material_name)
 	var/material/M = get_material_by_name(material_name)
 	return M ? M.toughness <= M.firmness : FALSE

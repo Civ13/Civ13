@@ -97,6 +97,7 @@ var/global/list/airborne_aircraft = list()
 		. += M
 
 // Open air drops what enters it unless an airborne aircraft carries it.
+/// Returns TRUE when aircraft claim turf T for atom A.
 /proc/aircraft_holds(turf/T, atom/movable/A)
 	if (!T)
 		return FALSE
@@ -117,19 +118,23 @@ var/global/list/airborne_aircraft = list()
 
 // Turf hooks for decks that act as runways without a runway cover, such as
 // a carrier's flight deck (code/modules/naval/carrier.dm).
+/// Returns TRUE when this turf is a runway. Overridden by runway turfs.
 /turf/proc/aircraft_runway()
 	return FALSE
 
 // A deck a rolling plane must not leave: the step off it is refused.
+/// Returns TRUE when this turf is an aircraft deck. Overridden by deck turfs.
 /turf/proc/aircraft_deck()
 	return FALSE
 
 // Arresting wires: a plane that lands here stops on the spot.
+/// Returns TRUE when this turf stops landing aircraft. Overridden by arrester turfs.
 /turf/proc/arrests_aircraft()
 	return FALSE
 
 // Ground an aircraft can set down on without a runway: dry, level and solid.
 // Obstacles on it are checked separately (obstacle_at).
+/// Returns TRUE when this turf is rough ground for aircraft landing.
 /turf/proc/aircraft_rough_ground()
 	return !density
 
@@ -141,6 +146,7 @@ var/global/list/airborne_aircraft = list()
 
 // Ground smooth enough to roll out on like a runway when it is also flat:
 // not loose rock, gravel or a mine floor.
+/// Returns TRUE when this turf is a smooth surface for aircraft landing.
 /turf/proc/aircraft_smooth_surface()
 	return TRUE
 
@@ -159,6 +165,7 @@ var/global/list/airborne_aircraft = list()
 /turf/floor/lava/aircraft_rough_ground()
 	return FALSE
 
+/// Returns TRUE when turf T is part of a runway.
 /proc/aircraft_runway_at(turf/T)
 	return T && (T.aircraft_runway() || (locate(/obj/covers/roads/modern/runway) in T))
 

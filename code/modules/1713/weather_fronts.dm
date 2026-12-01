@@ -32,13 +32,16 @@ var/global/weather_centre_serial = 0
 	var/born = 0
 	var/lifetime = 27000
 
+/// Returns the current x position of this weather centre as it drifts.
 /datum/weather_centre/proc/centre_x()
 	return origin_x + vel_x * (world.time - origin_time)
 
+/// Returns the current y position of this weather centre as it drifts.
 /datum/weather_centre/proc/centre_y()
 	return origin_y + vel_y * (world.time - origin_time)
 
 // 0 to 1: deepens over its first five minutes, fills over its last five.
+/// Returns this centre's strength from 0 to 1, fading in at birth and out near the end of its life.
 /datum/weather_centre/proc/power()
 	var/age = world.time - born
 	if (age < 0)
@@ -46,6 +49,7 @@ var/global/weather_centre_serial = 0
 	return clamp(min(age / 3000, (lifetime - age) / 3000), 0, 1)
 
 // Its share at a point, 0 to 1, falling off with distance from its heart.
+/// Returns how strongly this centre reaches the point x, y.
 /datum/weather_centre/proc/reach_at(x, y)
 	var/dx = (x - centre_x()) / radius
 	var/dy = (y - centre_y()) / radius
@@ -55,12 +59,14 @@ var/global/weather_centre_serial = 0
 	return power() * (2.718281828 ** (-d2))
 
 // hPa it adds at a point: negative for a low.
+/// Returns this centre's pressure effect at x, y, negative for lows.
 /datum/weather_centre/proc/pressure_at(x, y)
 	var/share = reach_at(x, y) * depth
 	return kind == WEATHER_CENTRE_LOW ? -share : share
 
 // C it adds at a point. Round a low the air ahead (downwind) is warm and the
 // air behind its cold front (upwind) is cold.
+/// Returns this centre's temperature effect at x, y, warm ahead of a low and cold behind it.
 /datum/weather_centre/proc/temperature_at(x, y)
 	if (kind != WEATHER_CENTRE_LOW)
 		return 0
@@ -77,6 +83,7 @@ var/global/weather_centre_serial = 0
 	return -4 * share * min(1, -along * 2)
 
 // Where its front rain falls: a little ahead of the heart, across the course.
+/// Returns a random map point near the leading edge of this centre where a storm can form.
 /datum/weather_centre/proc/front_point()
 	var/speed = sqrt(vel_x * vel_x + vel_y * vel_y)
 	var/ux = speed ? vel_x / speed : 1
@@ -85,6 +92,7 @@ var/global/weather_centre_serial = 0
 	var/across = radius * (rand(-50, 50) / 100)
 	return list(clamp(round(centre_x() + ux * ahead - uy * across), 1, world.maxx), clamp(round(centre_y() + uy * ahead + ux * across), 1, world.maxy))
 
+/// Returns TRUE when this centre has expired or drifted well off the map.
 /datum/weather_centre/proc/spent()
 	if (world.time - born >= lifetime)
 		return TRUE
@@ -94,6 +102,7 @@ var/global/weather_centre_serial = 0
 	return x < -r || y < -r || x > world.maxx + r || y > world.maxy + r
 
 // A new centre that forms upwind and crosses the map, or at a set spot.
+/// Creates a new weather centre of kind at the given position. Returns null when the maximum is reached.
 /proc/weather_centre_spawn(kind, at_x, at_y)
 	if (weather_centres.len >= WEATHER_CENTRE_MAX)
 		return null
@@ -120,13 +129,16 @@ var/global/weather_centre_serial = 0
 	weather_centres += C
 	return C
 
+/// Removes the weather centre C.
 /proc/weather_centre_end(datum/weather_centre/C)
 	weather_centres -= C
 
+/// Removes all weather centres.
 /proc/weather_centres_clear()
 	weather_centres.Cut()
 
 // The deepest low over the map, or null.
+/// Returns the strongest low pressure centre, or null if there is none.
 /proc/weather_deepest_low()
 	var/datum/weather_centre/best = null
 	for (var/datum/weather_centre/C in weather_centres)
@@ -135,6 +147,7 @@ var/global/weather_centre_serial = 0
 	return best
 
 // Lows come more often in the wet half of the year, highs in the dry half.
+/// Returns the percent chance a new weather centre is a low for the current season.
 /proc/weather_centre_low_chance()
 	if (season == SEASON_SUMMER || season == SEASON_DRY)
 		return 35
@@ -144,6 +157,7 @@ var/global/weather_centre_serial = 0
 
 // A rolled storm forms on a low's front. With no low about, one forms and
 // brings it. Falls back to a storm over a random spot.
+/// Spawns a storm on the deepest low, creating a low if needed. Returns the storm.
 /proc/weather_front_storm(severe)
 	var/datum/weather_centre/low = weather_deepest_low()
 	if (!low)
@@ -157,6 +171,7 @@ var/global/weather_centre_serial = 0
 	return weather_system_spawn(WEATHER_SYSTEM_STORM, severe, at[1], at[2])
 
 // Map policy still decides whether random storms may form at all.
+/// Returns TRUE when the map allows the weather type result.
 /proc/weather_fronts_allowed(result)
 	if (!map)
 		return TRUE
@@ -165,6 +180,7 @@ var/global/weather_centre_serial = 0
 	return (result in map.valid_weather_types)
 
 // One weather tick, before the air grid settles (weather_air.dm).
+/// Ages the weather centres, removes spent ones and may spawn new centres and storms.
 /proc/weather_centres_step()
 	for (var/datum/weather_centre/C in weather_centres.Copy())
 		if (C.spent())
@@ -183,6 +199,7 @@ var/global/weather_centre_serial = 0
 	weather_convection_step()
 
 // A deep summer high stalls into a heat wave now and then.
+/// Occasionally raises a heat wave under a strong high pressure centre in summer or the dry season.
 /proc/weather_heat_from_highs()
 	if (season != SEASON_SUMMER && season != SEASON_DRY)
 		return
@@ -195,6 +212,7 @@ var/global/weather_centre_serial = 0
 
 // On a hot, humid afternoon the warmest such cell can throw up a thunderstorm
 // where it stands: small, short and heavy, with lightning at its core.
+/// Occasionally starts a convective storm over the hottest dry spot in the afternoon.
 /proc/weather_convection_step()
 	if (time_of_day != "Midday" && time_of_day != "Afternoon")
 		return
@@ -223,6 +241,7 @@ var/global/weather_centre_serial = 0
 	weather_convective_storm(x, y, G.temp[best] >= 30 && G.dew[best] >= 20)
 
 // A storm that forms in place rather than arriving from upwind.
+/// Spawns a small short-lived convective storm at x, y. Returns it, or null.
 /proc/weather_convective_storm(x, y, severe = FALSE)
 	var/datum/weather_system/S = weather_system_spawn(WEATHER_SYSTEM_STORM, severe, x, y, 0)
 	if (!S)
@@ -239,17 +258,20 @@ var/global/weather_centre_serial = 0
 	return S
 
 // Pressure and temperature the centres add over a point (weather_air.dm).
+/// Returns the summed pressure effect of all weather centres at x, y.
 /proc/weather_centres_pressure_at(x, y)
 	. = 0
 	for (var/datum/weather_centre/C in weather_centres)
 		. += C.pressure_at(x, y)
 
+/// Returns the summed temperature effect of all weather centres at x, y.
 /proc/weather_centres_temperature_at(x, y)
 	. = 0
 	for (var/datum/weather_centre/C in weather_centres)
 		. += C.temperature_at(x, y)
 
 // For the Admin Map (admin_map.dm): list(id, kind, x, y, radius, depth hPa now).
+/// Returns the weather centres as lists of id, kind, position, radius and strength for the weather map.
 /proc/weather_centres_map_data()
 	. = list()
 	for (var/datum/weather_centre/C in weather_centres)

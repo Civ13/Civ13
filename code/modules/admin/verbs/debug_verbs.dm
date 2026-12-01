@@ -29,6 +29,7 @@ var/list/debug_verbs = list (
 
 //This proc is intended to detect lag problems relating to communication procs
 var/global/say_disabled = FALSE
+/// Disabled mapping verb for turning off all communication verbs. Only reports it is disabled.
 /client/proc/disable_communication()
 	set category = "Mapping"
 	set name = "Disable all communication verbs"
@@ -44,6 +45,7 @@ var/global/say_disabled = FALSE
 //This proc is intended to detect lag problems relating to movement
 var/global/movement_disabled = FALSE
 var/global/movement_disabled_exception //This is the client that calls the proc, so he can continue to run around to gauge any change to lag.
+/// Disabled mapping verb for turning off all movement. Only reports it is disabled.
 /client/proc/disable_movement()
 	set category = "Mapping"
 	set name = "Disable all movement"
@@ -57,12 +59,14 @@ var/global/movement_disabled_exception //This is the client that calls the proc,
 	else
 		message_admins("[ckey] used 'Disable all movement', restoring all movement.", ckey)*/
 
+/// Debug verb that shows the current world realtime value.
 /client/proc/see_world_realtime()
 	set category = "Debug"
 	set name = "See World Realtime"
 	set desc = "Show world.realtime."
 	to_chat(usr, num2text(world.realtime, 20))
 
+/// Debug verb that shows the process scheduler's processes and their timings.
 /client/proc/see_processes()
 	set category = "Debug"
 	set name = "See Processes"

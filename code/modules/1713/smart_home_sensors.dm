@@ -19,10 +19,12 @@
 #define SMART_LISTED_ITEMS 8
 #define SMART_HEATER_RANGE 2
 
+/// Returns TRUE when the smart device kind can be switched on and off.
 /proc/smart_switchable_kind(kind)
 	return kind in list("light", "plug", "fridge", "garden", "heater")
 
 // Monitors that need no cable of their own; they pair by being near the hub.
+/// Returns TRUE when the smart device kind is read-only and cannot be controlled.
 /proc/smart_read_only_kind(kind)
 	return kind == "factory"
 
@@ -39,6 +41,7 @@
 	return "heater"
 
 // Times of day as players say them.
+/// Converts a period word such as dawn or sunrise into its standard period name.
 /proc/smart_period(word)
 	switch (word)
 		if ("dawn", "sunrise", "daybreak")
@@ -55,6 +58,7 @@
 			return "night"
 	return null
 
+/// Returns the current period of the day as a smart home period name.
 /proc/smart_period_now()
 	switch (time_of_day)
 		if ("Early Morning")
@@ -69,6 +73,7 @@
 			return "dusk"
 	return "night"
 
+/// Returns TRUE when it is currently night.
 /proc/smart_night()
 	return smart_period_now() == "night"
 
@@ -254,6 +259,7 @@
 	smart_lit(.)
 
 // Called by nearby_heat_source() (weather.dm).
+/// Returns TRUE when a heating smart heater is within range of A.
 /proc/smart_heater_near(atom/A)
 	for (var/obj/structure/smart_heater/SH in range(SMART_HEATER_RANGE, A))
 		if (SH.heating())

@@ -1,3 +1,4 @@
+/// Opens the external CentCom ban database page for ckey and tells admins who looked.
 /client/proc/CentCom(ckey)
 	if (!check_rights(R_ADMIN | R_MOD))	return
 

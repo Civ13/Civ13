@@ -41,6 +41,7 @@
 			respond_to_attack(user)
 	return ..()
 
+/// Makes the trader speak a line when user attacks it.
 /mob/living/simple_animal/pepelsibirsk_trader/proc/respond_to_attack(mob/living/user)
 	if (stat || !user || !ishuman(user) || user.stat)
 		return
@@ -72,6 +73,7 @@
 		src.say(pick(speak))
 	show_shop(H)
 
+/// Opens the trader's shop window for H, showing prices payable in rubles.
 /mob/living/simple_animal/pepelsibirsk_trader/proc/show_shop(mob/living/human/H)
 	if (!H || !H.client)
 		return

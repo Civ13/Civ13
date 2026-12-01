@@ -138,12 +138,14 @@
 
 /mob/var/obj/structure/turret/using_turret = null
 
+/// Makes this mob start using turret o, first stopping any turret it was using.
 /mob/proc/start_using_turret(o)
 	stop_using_turret()
 	if (o && istype(o, /obj/structure/turret))
 		using_turret = o
 		using_turret.do_html(src)
 
+/// Stops this mob using its current turret and clears its aiming line.
 /mob/proc/stop_using_turret()
 	if (using_turret)
 		using_turret.clear_aiming_line(src)

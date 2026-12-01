@@ -11,6 +11,7 @@
 /// RAD_LEVEL_DEADLY 500 //Always kills
 
 //severity: mSv per second. duration: duration in seconds
+/// Releases a radiation pulse at epicenter with the given range, severity and duration.
 /proc/radiation_pulse(turf/epicenter, range, severity, duration, log = TRUE, local_only = FALSE, datum/durable_nomads_event/event = null)
 	duration = round(duration)
 	var/last = world.time + duration
@@ -49,6 +50,7 @@
 
 	return TRUE
 
+/// Called when radiation of the given severity hits this atom. Returns 0 by default.
 /atom/proc/rad_act(var/severity)
 	return 0
 
@@ -130,6 +132,7 @@
 			var/blocked = getarmor_rad("chest")
 			var/new_amount = max(0, amount*(1 - blocked/100))
 			I.rad_act(new_amount)
+/// Returns the radiation protection that armour gives the given organ.
 /mob/living/human/proc/getarmor_rad(organ)
 	return getarmor_organ(get_organ(organ), "rad")
 
@@ -275,6 +278,7 @@
 		processing(generation)
 
 
+/// Detonates a nuclear blast at epicenter, scheduling its phases and raising global radiation. Returns TRUE.
 /proc/nuke_map(turf/epicenter, severity, duration, log, datum/durable_nomads_event/event = null)
 	duration = round(duration)
 	var/last = world.time + duration
@@ -288,6 +292,7 @@
 	change_global_radiation(310)
 	return TRUE
 
+/// Schedules one phase of a nuclear blast to run after a delay, logging failures.
 /proc/nuke_map_schedule(phase, turf/epicenter, severity, duration, last, datum/durable_nomads_event/event)
 	if(event) event.retain()
 	spawn(phase)
@@ -299,6 +304,7 @@
 			log_debug("Nomads nuke phase [phase] failed: [E]")
 		if(event) event.release()
 
+/// Runs one phase of a nuclear blast, such as burning the ground and applying radiation.
 /proc/nuke_map_phase(phase, turf/epicenter, severity, duration, last, datum/durable_nomads_event/event)
 	var/event_z = epicenter.z
 	if(phase == 9)

@@ -59,24 +59,28 @@ var/global/datum/shared_records/shared_records = new
 	var/bans_file_text = null // what write_bans_file() last wrote
 
 // The folder the coordinator writes, beside the region folders.
+/// Returns the storage folder used for shared records, shared across regions when linked.
 /datum/shared_records/proc/root()
 	if (shard_group && shard_group.enabled)
 		return "../shared-records/"
 	return "data/shared-records/"
 
 // This world's region name in records; "local" outside a shard group.
+/// Returns the name of this region, or local when not part of a region group.
 /datum/shared_records/proc/region()
 	if (shard_group && shard_group.enabled && shard_id_valid(shard_group.region))
 		return shard_group.region
 	return "local"
 
 // Whether records leave this world: a shard group with a transfer agent.
+/// Returns TRUE when this server is in an enabled region group with a working transfer bridge.
 /datum/shared_records/proc/linked()
 	return shard_group && shard_group.enabled && transfer_bridge && transfer_bridge.enabled()
 
 // Unix times are digit strings here: a DM number is a 32-bit float, which
 // near 1.8e9 only holds every 128th second, and json_encode would write it
 // with six significant digits. The snapshot files use digit strings too.
+/// Returns the current unix time as text, using the best clock available.
 /datum/shared_records/proc/now_unix()
 	var/stamp = null
 	try
@@ -92,12 +96,14 @@ var/global/datum/shared_records/shared_records = new
 	// Without rust_g: about two minutes coarse, which only delays dropping sent records.
 	return num2text(round(world.realtime / 10) + SHARED_RECORDS_UNIX_2000, 12)
 
+/// Returns TRUE when value is a text of 1 to 12 digits usable as a unix time.
 /datum/shared_records/proc/unix_valid(value)
 	var/regex/shape = regex("^\[0-9]{1,12}$")
 	return istext(value) && shape.Find(value)
 
 // A time as a digit string: text stays, a number (an old or hand-written
 // file) is converted, anything else is "0".
+/// Returns value as a unix time text, converting numbers and falling back to 0.
 /datum/shared_records/proc/unix_value(value)
 	if (unix_valid(value))
 		return value
@@ -106,6 +112,7 @@ var/global/datum/shared_records/shared_records = new
 	return "0"
 
 // TRUE when time a is later than time b.
+/// Returns TRUE when unix time a is later than unix time b.
 /datum/shared_records/proc/unix_after(a, b)
 	a = unix_value(a)
 	b = unix_value(b)
@@ -118,6 +125,7 @@ var/global/datum/shared_records/shared_records = new
 	return sorttext(a, b) < 0
 
 // Time a plus seconds (whole, 0 or more), exactly.
+/// Returns unix time a plus the given number of seconds, as text.
 /datum/shared_records/proc/unix_add(a, seconds)
 	a = unix_value(a)
 	seconds = max(0, round(seconds))
@@ -135,19 +143,23 @@ var/global/datum/shared_records/shared_records = new
 		return num2text(low, 6)
 	return "[num2text(high, 12)][low_text]"
 
+/// Returns a new unique record id for ckey and kind.
 /datum/shared_records/proc/new_id(ckey, kind)
 	return md5("[region()]-[ckey]-[kind]-[world.realtime]-[world.timeofday]-[rand(1, 1000000000)]-[++serial]")
 
+/// Returns TRUE when kind is a valid record kind name.
 /datum/shared_records/proc/kind_valid(kind)
 	var/regex/shape = regex("^\[a-z]\[a-z0-9_]{0,31}$")
 	return istext(kind) && shape.Find(kind)
 
+/// Returns TRUE when id looks like a valid record id.
 /datum/shared_records/proc/id_valid(id)
 	var/regex/shape = regex("^\[0-9a-f]{32}$")
 	return istext(id) && shape.Find(id)
 
 // -- journal ------------------------------------------------------------------
 
+/// Returns the list of records waiting to be sent, loading it from disk the first time.
 /datum/shared_records/proc/load_journal()
 	if (islist(journal))
 		return journal
@@ -165,6 +177,7 @@ var/global/datum/shared_records/shared_records = new
 	return journal
 
 // Written whole: a temporary file first, then copied over the journal.
+/// Saves the pending record list to disk, logging an admin message if it fails.
 /datum/shared_records/proc/save_journal()
 	var/temp = "[SHARED_RECORDS_JOURNAL].tmp"
 	if (fexists(temp))
@@ -180,6 +193,7 @@ var/global/datum/shared_records/shared_records = new
 // Makes one record about ckey. author is the staff member's ckey ("" for the
 // server), rank their rank. id is only for records copied from old files, so a
 // copy made on several regions is stored once. Returns the record, or null.
+/// Adds a record of kind with body for ckey, written by author. Returns the record, or null if invalid.
 /datum/shared_records/proc/add(ckey, kind, list/body, author = "", rank = "", id = null)
 	ckey = ckey(ckey)
 	if (!length(ckey) || length(ckey) > 32 || !kind_valid(kind))
@@ -214,6 +228,7 @@ var/global/datum/shared_records/shared_records = new
 	return record
 
 // Revokes a record (from records_for() or add()). Returns the revoke record.
+/// Adds a revoke record that cancels target. Returns the new record, or null if target cannot be revoked.
 /datum/shared_records/proc/revoke(list/target, author = "", rank = "", reason = "")
 	if (!islist(target) || !id_valid(target["id"]) || target["kind"] == "revoke")
 		return null
@@ -224,6 +239,7 @@ var/global/datum/shared_records/shared_records = new
 
 // -- reading ------------------------------------------------------------------
 
+/// Returns the text of the file at path, or null if it is missing or unreadable.
 /datum/shared_records/proc/read_json(path)
 	if (!fexists(path))
 		return null
@@ -235,6 +251,7 @@ var/global/datum/shared_records/shared_records = new
 // Re-reads the snapshot files when they changed, and drops journal records the
 // snapshot now holds: those sent before the coordinator last emptied this
 // region's queue.
+/// Reloads the shared record index from disk when due, or at once when force is set.
 /datum/shared_records/proc/refresh(force = FALSE)
 	if (!force && world.time < next_read)
 		return
@@ -289,6 +306,7 @@ var/global/datum/shared_records/shared_records = new
 
 // Called once a second by the cross-region radio process: sends journal
 // records the agent does not have yet, and re-reads the snapshot files.
+/// Periodic update: refreshes the records and sends pending ones when linked.
 /datum/shared_records/proc/tick()
 	refresh()
 	if (busy || !linked())
@@ -297,6 +315,7 @@ var/global/datum/shared_records/shared_records = new
 	. = send()
 	busy = FALSE
 
+/// Sends unsent pending records to the other regions, up to a limit per call.
 /datum/shared_records/proc/send()
 	var/sent = 0
 	var/changed = FALSE
@@ -325,6 +344,7 @@ var/global/datum/shared_records/shared_records = new
 	return sent
 
 // Journal records about ckey (not yet in the snapshot), oldest first.
+/// Returns the pending (not yet synced) records for ckey.
 /datum/shared_records/proc/pending_for(ckey)
 	. = list()
 	for (var/list/record in load_journal())
@@ -332,6 +352,7 @@ var/global/datum/shared_records/shared_records = new
 			. += list(record)
 
 // The ids revoked by journal records.
+/// Returns the pending revoke records keyed by the id of the record they cancel.
 /datum/shared_records/proc/pending_revokes()
 	. = list()
 	for (var/list/record in load_journal())
@@ -339,6 +360,7 @@ var/global/datum/shared_records/shared_records = new
 		if (record["kind"] == "revoke" && islist(body))
 			.[body["target"]] = record
 
+/// Returns a summary list for ckey: note, warning and ban counts, watch state and hours played.
 /datum/shared_records/proc/summary(ckey)
 	ckey = ckey(ckey)
 	refresh()
@@ -377,6 +399,7 @@ var/global/datum/shared_records/shared_records = new
 					result["watch"] = FALSE
 	return result
 
+/// Returns every record stored for ckey, read from disk.
 /datum/shared_records/proc/records_for(ckey)
 	ckey = ckey(ckey)
 	. = list()
@@ -407,6 +430,7 @@ var/global/datum/shared_records/shared_records = new
 			record["revoked"] = list("id" = revoke["id"], "by" = revoke["author"], "at" = revoke["at"],
 				"region" = revoke["region"], "reason" = revoke_body["reason"])
 
+/// Returns the active bans for ckey of the given scope.
 /datum/shared_records/proc/active_bans(ckey, scope = "game")
 	ckey = ckey(ckey)
 	if (!length(ckey))
@@ -416,6 +440,7 @@ var/global/datum/shared_records/shared_records = new
 // Every active ban of one scope ("any": every scope), from every region, or
 // only those about ckey when it is given. Each is the ban's body plus id,
 // ckey, author, region and at.
+/// Returns active bans, optionally limited to a ckey and scope, skipping revoked and expired ones.
 /datum/shared_records/proc/active_bans_matching(ckey = null, scope = "any")
 	refresh()
 	. = list()
@@ -453,6 +478,7 @@ var/global/datum/shared_records/shared_records = new
 // one the bot follows. Bans are never read back from it. Nothing is written
 // until this region's old file has been copied into the shared records once
 // (quickBan_migrate_legacy, SQL/bans.migrated), so no old ban is lost.
+/// Rewrites the legacy ban file from the active bans. Returns FALSE when the migration marker is missing.
 /datum/shared_records/proc/write_bans_file()
 	if (!fexists("SQL/bans.migrated"))
 		return FALSE
@@ -481,6 +507,7 @@ var/global/datum/shared_records/shared_records = new
 
 // One field of a line: the separators ";" and "|||" and line breaks cannot
 // appear inside it.
+/// Returns value made safe for a field of the legacy ban file.
 /datum/shared_records/proc/bans_file_field(value)
 	if (isnull(value))
 		return "nil"
@@ -491,6 +518,7 @@ var/global/datum/shared_records/shared_records = new
 
 // A ban's end (unix seconds as a digit string) as the old file kept it:
 // deciseconds since 2000. "0" for a ban that never ends.
+/// Returns the legacy ban file expiry text for the unix time until.
 /datum/shared_records/proc/bans_file_expiry(until)
 	until = unix_value(until)
 	if (!unix_after(until, "[SHARED_RECORDS_UNIX_2000]"))
@@ -509,6 +537,7 @@ var/global/datum/shared_records/shared_records = new
 	return "[num2text(high, 12)][low_text]0"
 
 // Every ckey with at least one active record of the given kinds, sorted.
+/// Returns a list of the ckeys that have records of any of the given kinds.
 /datum/shared_records/proc/ckeys_with(list/kinds)
 	refresh()
 	var/list/found = list()
@@ -531,6 +560,7 @@ var/global/datum/shared_records/shared_records = new
 	return sortList(.)
 
 // A record's time as text, in the host's time zone.
+/// Returns the unix time at as text in the given time format, or unknown.
 /datum/shared_records/proc/time_text(at, format = "YYYY-MM-DD hh:mm")
 	var/seconds = text2num(unix_value(at)) - SHARED_RECORDS_UNIX_2000
 	if (seconds <= 0)
@@ -539,6 +569,7 @@ var/global/datum/shared_records/shared_records = new
 
 // TRUE when the snapshot or this world's journal already has this ckey with
 // this IP and computer id.
+/// Returns TRUE when this ckey, ip and computer id combination is already recorded.
 /datum/shared_records/proc/connection_known(ckey, ip, cid)
 	refresh()
 	for (var/list/seen in connections)
@@ -551,6 +582,7 @@ var/global/datum/shared_records/shared_records = new
 	return FALSE
 
 // Records one ckey, IP and computer id seen together (once per combination).
+/// Records a new connection (ip and computer id) for ckey if not known yet. Returns the record or null.
 /datum/shared_records/proc/note_connection(ckey, ip, cid)
 	ckey = ckey(ckey)
 	ip = istext(ip) ? ip : ""
@@ -561,6 +593,7 @@ var/global/datum/shared_records/shared_records = new
 
 // Alt lookup: the first known value of want ("ckey", "ip" or "cid") seen with
 // field = value, on any region. Null when none.
+/// Finds a recorded connection whose field matches value. Returns the match, or null.
 /datum/shared_records/proc/find_connection(field, value, want)
 	if (!istext(value) || !length(value) || value == "nil")
 		return null
@@ -575,9 +608,11 @@ var/global/datum/shared_records/shared_records = new
 			return seen[want]
 	return null
 
+/// Returns TRUE when ckey is on the watchlist.
 /datum/shared_records/proc/watched(ckey)
 	return summary(ckey)["watch"]
 
+/// Returns the hours played recorded for ckey.
 /datum/shared_records/proc/playtime_hours(ckey)
 	ckey = ckey(ckey)
 	refresh()
@@ -585,6 +620,7 @@ var/global/datum/shared_records/shared_records = new
 	var/list/known = players[ckey]
 	return islist(known) && isnum(known["hours"]) ? known["hours"] : 0
 
+/// Returns the ckey linked to the account name, or null if unknown.
 /datum/shared_records/proc/account_ckey(account)
 	if (!istext(account))
 		return null

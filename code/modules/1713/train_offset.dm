@@ -43,6 +43,7 @@ var/global/list/train_step_moves = null
 	return offset_mover
 
 // Records the one-tile move of AM with the train (from train_glide_after()).
+/// Records that AM moved a step from a turf, for drawing train runs by pixels.
 /proc/train_step_moved(atom/movable/AM, turf/from)
 	if (!train_step_moves || !AM || !isturf(AM.loc) || !istype(from) || AM.z != from.z)
 		return
@@ -54,6 +55,7 @@ var/global/list/train_step_moves = null
 	train_step_moves[AM] = d
 
 // The way everything moved, when everything moved the same one tile; else 0.
+/// Returns the direction most recorded moves share, or 0 if there is none.
 /proc/train_step_common_dir(list/moves)
 	. = 0
 	if (!moves || !moves.len)
@@ -65,11 +67,13 @@ var/global/list/train_step_moves = null
 		. = d
 
 // Starts recording a step's moves. Returns the record to pass to train_step_record_end().
+/// Starts recording train step moves and returns the previous record.
 /proc/train_step_record_begin()
 	var/list/was = train_step_moves
 	train_step_moves = list()
 	return was
 
+/// Ends the step recording and returns the moves made, restoring the previous record.
 /proc/train_step_record_end(list/was)
 	. = train_step_moves
 	train_step_moves = was
@@ -229,6 +233,7 @@ var/global/list/train_step_moves = null
 	var/stepped = FALSE    // The tile step of this pixel step is made.
 
 // The offset along the heading, in pixels.
+/// Returns the offset along the train's heading.
 /datum/vehicle_offset/train/proc/along()
 	switch (heading)
 		if (NORTH)
@@ -242,6 +247,7 @@ var/global/list/train_step_moves = null
 	return 0
 
 // Carries what the train moved on its last step, square on its tiles.
+/// Takes up a new heading d for the train offset, snapping carried objects as needed.
 /datum/vehicle_offset/train/proc/take_up(d)
 	heading = d
 	stepped = FALSE
@@ -257,10 +263,12 @@ var/global/list/train_step_moves = null
 			carry(A, !ismob(A))
 
 /datum/vehicle_offset/train/var/list/last_moves = null
+/// Returns the moves recorded in the last step, or an empty list.
 /datum/vehicle_offset/train/proc/train_last_moves()
 	return last_moves || list()
 
 // Back to whole tiles: square, nobody carried.
+/// Snaps the train offset back and drops everything it carries.
 /datum/vehicle_offset/train/proc/release()
 	snap()
 	for (var/atom/movable/A in carried)

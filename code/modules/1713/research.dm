@@ -37,6 +37,7 @@
 // completed holds the author first, then each reader, as text rather than mob
 // references: a saved book kept readers who were on another level or logged
 // off as nulls, so its author could study their own book after a load.
+/// Returns an id text identifying the mob M as a book reader.
 /proc/research_book_reader_id(mob/M)
 	if (!M)
 		return ""

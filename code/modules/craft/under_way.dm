@@ -32,6 +32,7 @@
 
 // The turfs a move would occupy, or null with last_refusal set. Writes
 // nothing. A body that cannot plan cannot sail from here.
+/// Returns the cells a body would move to heading x, y, heading. Refuses by default.
 /datum/craft_body/proc/move_cells(x, y, heading)
 	last_refusal = "it cannot move"
 	return null
@@ -48,28 +49,34 @@
 
 // The fastest telegraph step she can make. Drives decide
 // (naval/hull_drives.dm); a hull with none is poled along at slow ahead.
+/// Returns the fastest speed setting this craft can use.
 /datum/craft/proc/max_speed()
 	return VESSEL_SPEED_SLOW
 
+/// Removes the craft's path markers.
 /datum/craft/proc/clear_path()
 	for (var/obj/effect/vessel_path/M in path_markers)
 		qdel(M)
 	path_markers = list()
 
 // TRUE when she covers her water a tile at a time.
+/// Returns TRUE when the craft's body moves by gliding.
 /datum/craft/proc/glides()
 	return body && body.glides
 
 // Tiles one move covers, and the ticks between moves. A gliding hull makes
 // the same way as a hopping one: slow ahead is two tiles every half minute.
+/// Returns how many tiles the craft sails per hop.
 /datum/craft/proc/sail_tiles()
 	return glides() ? 1 : speed * VESSEL_TILES_PER_STEP
 
+/// Returns the time between the craft's hops at its current speed.
 /datum/craft/proc/sail_interval()
 	if (!glides() || speed <= 0)
 		return VESSEL_HOP_INTERVAL
 	return max(1, round(VESSEL_HOP_INTERVAL / (speed * VESSEL_TILES_PER_STEP * max(pace, 1))))
 
+/// Starts the craft sailing, or updates its pace when it is already underway.
 /datum/craft/proc/start_sailing()
 	if (hop_timer)
 		if (sailing_at == speed || !glides())
@@ -86,6 +93,7 @@
 	hop_timer = addtimer(CALLBACK(src, PROC_REF(sail_tick)), sail_interval(), TIMER_LOOP | TIMER_STOPPABLE)
 	schedule_path_warning()
 
+/// Stops the craft sailing and lets its body come to rest.
 /datum/craft/proc/stop_sailing()
 	if (hop_timer)
 		deltimer(hop_timer)
@@ -100,6 +108,7 @@
 	if (!turning_to)
 		clear_path()
 
+/// Sets the craft's speed within its allowed range and starts or stops sailing to match.
 /datum/craft/proc/set_speed(new_speed)
 	fit_drives()
 	speed = clamp(new_speed, VESSEL_SPEED_STOP, max_speed())
@@ -109,6 +118,7 @@
 		stop_sailing()
 	show_drives()
 
+/// Drops or raises the craft's anchor. Starts sailing again when raised with speed set.
 /datum/craft/proc/set_anchor(down)
 	anchored = down
 	// An anchor that falls on subsea cable cuts it (space/subsea_cable.dm).
@@ -121,6 +131,7 @@
 	show_drives()
 
 // Where the next hop would put the box corner, as list(x, y), or null.
+/// Returns the next hop the craft would make as a list, or null when it cannot move now.
 /datum/craft/proc/next_hop()
 	if (!body || !body.placed() || anchored || speed <= 0 || turning_to)
 		return null
@@ -136,6 +147,7 @@
 	return null
 
 // Marks the tiles a move would newly cover. Returns how many.
+/// Marks the craft's path ahead toward x, y, heading and returns how many markers were placed.
 /datum/craft/proc/mark_path(x, y, heading)
 	clear_path()
 	if (!body)
@@ -155,11 +167,13 @@
 				to_chat(M, SPAN_DANGER("The [name] is about to move over you. Get clear!"))
 	return path_markers.len
 
+/// Schedules the warning that shows the craft's path shortly before its next hop.
 /datum/craft/proc/schedule_path_warning()
 	if (warn_timer)
 		deltimer(warn_timer)
 	warn_timer = addtimer(CALLBACK(src, PROC_REF(warn_tick)), max(1, sail_interval() - VESSEL_PATH_WARNING), TIMER_STOPPABLE)
 
+/// Timer callback that warns the crew about obstacles on the craft's next hop.
 /datum/craft/proc/warn_tick()
 	warn_timer = 0
 	if (persistence_save_in_progress || turning_to)
@@ -172,12 +186,14 @@
 	return mark_path(hop[1], hop[2], body.heading())
 
 // The hop timer: one hop, then the warning for the next.
+/// Timer callback for one sailing step: makes a hop and schedules the path warning.
 /datum/craft/proc/sail_tick()
 	. = sail_hop()
 	if (hop_timer)
 		schedule_path_warning()
 
 // One hop along the heading. TRUE when she moved.
+/// Makes one hop of the craft along its heading. Returns FALSE when it cannot move.
 /datum/craft/proc/sail_hop()
 	if (!body || !body.placed() || anchored || speed <= 0 || turning_to)
 		return FALSE
@@ -204,6 +220,7 @@
 	return FALSE
 
 // A mast lost since the last move slows her at once.
+/// Fits the drives and slows the craft if they can no longer power its speed.
 /datum/craft/proc/sail_trim()
 	fit_drives()
 	if (speed > max_speed())
@@ -212,6 +229,7 @@
 	show_drives()
 
 // Her drives pay once for the water a hop would have covered.
+/// Counts tiles sailed and burns fuel for the drives once enough have passed.
 /datum/craft/proc/sail_paid(tiles)
 	tiles_since_burn += tiles
 	if (tiles_since_burn >= speed * VESSEL_TILES_PER_STEP)
@@ -219,6 +237,7 @@
 		burn_drives()
 
 // She cannot go on: all stop, and why.
+/// Handles a refused hop: stops the craft, or departs along the sea chart at the world edge.
 /datum/craft/proc/sail_refused()
 	var/obj/structure/hull_tiller/chart_helm = last_refusal == "the edge of the world" ? sea_chart_boundary() : null
 	if (chart_helm)
@@ -239,6 +258,7 @@
 
 // A turn ordered at the helm: the swing is marked and she comes about
 // VESSEL_PATH_WARNING later. FALSE with last_refusal set when she cannot.
+/// Orders the craft to turn to heading. Returns FALSE with last_refusal set when it cannot.
 /datum/craft/proc/order_turn(heading)
 	if (!body || !body.placed())
 		last_refusal = "she is not afloat"
@@ -260,15 +280,18 @@
 // How long she takes to come about once the order is given: the warning for
 // a hull up to ten tiles long, half a second more for every tile past that,
 // at most half a minute.
+/// Returns how long a turn takes, growing with the length of the craft.
 /datum/craft/proc/turn_time()
 	var/length = body ? body.length_tiles() : 0
 	return clamp(VESSEL_PATH_WARNING + max(0, length - 10) * 5, VESSEL_PATH_WARNING, 300)
 
 // Where a turn puts the box corner: list(x, y). Bodies turn about their own
 // pivot, so the body is asked.
+/// Returns the corner the body turns about for heading, or null.
 /datum/craft/proc/turn_corner(heading)
 	return body ? body.turn_corner(heading) : null
 
+/// Returns the corner this body turns about for heading. Null by default.
 /datum/craft_body/proc/turn_corner(heading)
 	return null
 
@@ -276,6 +299,7 @@
 	var/list/B = box(turned_offsets(heading))
 	return list(px + B[1], py + B[2])
 
+/// Completes the ordered turn. Returns FALSE when no turn is pending.
 /datum/craft/proc/finish_turn()
 	var/heading = turning_to
 	if (!heading)

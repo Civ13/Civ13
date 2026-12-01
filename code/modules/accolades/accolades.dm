@@ -44,6 +44,7 @@
 #define ACCOLADE_OTHERS_MIN_HOURS 5 // hours of their own play before another account counts
 
 // id -> list(name, points, group, condition). Order is the window's order.
+/// Returns the static catalog of accolades with their names, point values, groups and descriptions.
 /proc/accolade_catalog()
 	var/static/list/catalog = list(
 		"first_steps" = list("First Steps", 5, "Start", "Finish the tutorial."),
@@ -74,10 +75,12 @@
 		"magistrate" = list("Magistrate", 20, "Community", "Judge 5 different players at your faction's court."))
 	return catalog
 
+/// Returns the display name of accolade id, or null.
 /proc/accolade_name(id)
 	var/list/entry = accolade_catalog()[id]
 	return islist(entry) ? entry[1] : null
 
+/// Returns the point value of accolade id, or 0.
 /proc/accolade_value(id)
 	var/list/entry = accolade_catalog()[id]
 	return islist(entry) ? entry[2] : 0
@@ -86,6 +89,7 @@
 
 // The ckey an account earns under: a BYOND ckey, or the ckey verified for a
 // Discord account key. Guests and host agents never earn.
+/// Returns the base account key that accolades are recorded under for account, or null for guests and agents.
 /proc/accolade_account_ckey(account)
 	if(owner_key_slot(account) > 1) // another character slot of the same person
 		account = owner_key_account(account)
@@ -97,11 +101,13 @@
 		return null
 	return account
 
+/// Returns the ckey of client C, or null for guests.
 /proc/accolade_client_ckey(client/C)
 	if(!C || !C.ckey || IsGuestKey(C.key))
 		return null
 	return C.ckey
 
+/// Returns the accolade account key for mob M, using its client or persistent owner, or null.
 /proc/accolade_mob_ckey(mob/M)
 	if(!M)
 		return null
@@ -114,18 +120,21 @@
 
 // Persistent lands only. A world outside a shard group earns when it keeps
 // its characters (the same test as bed return).
+/// Returns TRUE when accolades can be earned in this world rather than in barracks, battle, event, tutorial or raid worlds.
 /proc/accolades_earned_here()
 	if(shard_group && shard_group.enabled && (shard_group.kind in list("BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "RAID")))
 		return FALSE
 	return persistence_bed_return_enabled()
 
 // The land name accolades record: the region id, or "local" outside a group.
+/// Returns the name of the land this world represents for accolades, or local.
 /proc/accolade_land_here()
 	if(shard_group && shard_group.enabled && istext(shard_group.region))
 		return shard_group.region
 	return "local"
 
 // Every land World Traveller asks for: the group's surface regions.
+/// Returns the list of surface lands in this world's shard group.
 /proc/accolade_world_lands()
 	. = list()
 	if(!shard_group || !shard_group.enabled)
@@ -141,11 +150,13 @@
 
 var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 
+/// Clears the cached accolade state for ckey.
 /proc/accolade_forget(ckey)
 	accolade_cache -= ckey
 
 // What one account has: met accolades waiting to be claimed, claims (and
 // staff grants), claims staff took away, lands lived in, and the balance.
+/// Returns the accolade state for ckey (met, claimed, removed, lands and points), using a short cache.
 /proc/accolade_state(ckey)
 	ckey = ckey(ckey)
 	var/list/cached = accolade_cache[ckey]
@@ -184,11 +195,13 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	accolade_cache[ckey] = list(world.time, state)
 	return state
 
+/// Returns the accolade points of ckey.
 /proc/accolade_points(ckey)
 	var/list/state = accolade_state(ckey)
 	return state["points"]
 
 // "claimed", "removed", "ready" or "open".
+/// Returns the status of accolade id in state: claimed, removed, ready or open.
 /proc/accolade_status(list/state, id)
 	var/list/claimed = state["claimed"]
 	var/list/removed = state["removed"]
@@ -201,12 +214,14 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 		return "ready"
 	return "open"
 
+/// Returns the record id used to store an accolade record of kind for ckey and key.
 /proc/accolade_record_id(kind, ckey, key)
 	return md5("[kind]|[ckey]|[key]")
 
 // -- writing -------------------------------------------------------------------
 
 // Marks an accolade met for an account. TRUE when it is newly met here.
+/// Marks accolade id as met for ckey if it is open and earnable here. Returns TRUE when newly recorded.
 /proc/accolade_meet(ckey, id)
 	ckey = ckey(ckey)
 	if(!length(ckey) || !accolade_catalog()[id])
@@ -226,10 +241,12 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	log_game("Accolades: [ckey] met [id].")
 	return TRUE
 
+/// Marks accolade id as met for the account of mob M.
 /proc/accolade_meet_mob(mob/M, id)
 	return accolade_meet(accolade_mob_ckey(M), id)
 
 // Claims a met accolade. Returns the claim record, or a refusal text.
+/// Claims accolade id for ckey. Returns a message describing the result.
 /proc/accolade_claim(ckey, id)
 	ckey = ckey(ckey)
 	if(!length(ckey) || !accolade_catalog()[id])
@@ -251,6 +268,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	return record
 
 // Records a land the account lives in, and checks the travel accolades.
+/// Records that ckey has lived in land, defaulting to this world's land.
 /proc/accolade_note_land(ckey, land = null)
 	ckey = ckey(ckey)
 	if(!length(ckey) || !accolades_earned_here())
@@ -278,6 +296,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 // "faction" and "faction_minutes" in it.
 /mob/living/human/var/list/accolade_progress = null
 
+/// Returns a cleaned copy of accolade progress with valid minutes, seasons and other fields.
 /proc/accolade_progress_clean(list/progress)
 	. = list()
 	if(!islist(progress))
@@ -308,6 +327,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 		.["faction_minutes"] = isnum(progress["faction_minutes"]) ? clamp(round(progress["faction_minutes"], 1), 0, 1000000) : 0
 
 // Every season of a year: the four temperate ones, or wet and dry.
+/// Returns TRUE when seasons covers a full year of seasons.
 /proc/accolade_full_year(list/seasons)
 	if(!islist(seasons))
 		return FALSE
@@ -316,6 +336,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	return !length(list(SEASON_WET, SEASON_DRY) - seasons)
 
 // One minute of play for a character: alive, awake and played.
+/// Adds one minute of played time to this human's accolade progress and awards time-based accolades.
 /mob/living/human/proc/accolade_minute()
 	if(!client || stat != CONSCIOUS || inducedSSD || sleeping)
 		return
@@ -357,6 +378,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	accolade_check_knowledge(account)
 	accolade_note_land(account)
 
+/// Awards knowledge accolades when this human knows enough research subjects for account.
 /mob/living/human/proc/accolade_check_knowledge(account = null)
 	if(!account)
 		account = accolade_mob_ckey(src)
@@ -370,6 +392,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 
 // A faction's research moved the world into a new era: every played member
 // of that faction here shares Pioneer.
+/// Awards accolades to online members of faction when its research moves to a new era.
 /proc/accolade_era_research(faction)
 	if(!istext(faction) || faction == "none")
 		return
@@ -383,11 +406,13 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 
 // Another account counts toward a group accolade only with hours of its own
 // play, and never as a guest or host agent.
+/// Returns TRUE when account is another person with enough playtime to count for ckey's accolades.
 /proc/accolade_other_counts(account, ckey)
 	var/other = accolade_account_ckey(account)
 	return other && other != ckey && shared_records.playtime_hours(other) >= ACCOLADE_OTHERS_MIN_HOURS
 
 // A crafted recipe result: Maker and Artisan count different things made.
+/// Records that this human crafted result_type for the crafting accolade.
 /mob/living/human/proc/accolade_crafted(result_type)
 	if(!result_type || !accolades_earned_here())
 		return
@@ -406,6 +431,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 		accolade_meet(account, "artisan")
 
 // Hunter: wild animals only, never someone's tamed beast or kept livestock.
+/// Records a wild animal kill by A's last attacker for hunting accolades.
 /proc/accolade_animal_killed(mob/living/simple_animal/A)
 	if(!A || !ishuman(A.lastattacker))
 		return
@@ -426,6 +452,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 		accolade_meet(account, "hunter")
 
 // Founder: the character remembers the faction it founded.
+/// Records that this human founded faction.
 /mob/living/human/proc/accolade_founded(faction)
 	if(!istext(faction))
 		return
@@ -433,6 +460,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	progress["founded"] = faction
 	accolade_progress = progress
 
+/// Awards the founder accolade to ckey once enough other players have joined faction.
 /proc/accolade_check_founder(ckey, faction)
 	if(!map || accolade_status(accolade_state(ckey), "founder") != "open")
 		return
@@ -444,6 +472,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 		accolade_meet(ckey, "founder")
 
 // Defender: the holders beside a seat when a siege on it fails.
+/// Awards the defender accolade to nearby players of the holder when a siege at seat is held.
 /proc/accolade_siege_held(atom/seat, holder)
 	if(!seat || !holder)
 		return
@@ -464,6 +493,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	chapter_authors[node_id] = account
 
 // A reader learned a chapter: its writer is credited once per reader.
+/// Records that reader learned node_id from a book written by another player, for the teaching accolade of the author.
 /proc/accolade_learned_from(mob/living/human/reader, obj/item/weapon/book/source, node_id)
 	if(!istype(source) || !islist(source.chapter_authors) || !accolades_earned_here())
 		return
@@ -483,6 +513,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 
 // Magistrate: a trial at a gavel block (faction_justice.dm) of another player
 // with hours of their own play. Each accused counts once, kin never.
+/// Records that this human judged accused, for the judge accolade.
 /mob/living/human/proc/accolade_judged(mob/living/human/accused)
 	if(!accolades_earned_here())
 		return
@@ -500,6 +531,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 	if(trials >= ACCOLADE_MAGISTRATE_TRIALS)
 		accolade_meet(judge, "magistrate")
 
+/// Gives every connected human a minute of accolade progress and runs related periodic ticks.
 /proc/accolades_tick()
 	for(var/mob/living/human/H in human_mob_list)
 		if(H.client && !QDELETED(H))
@@ -511,10 +543,12 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 
 /client/var/datum/accolade_window/accolade_window = null
 
+/// Refreshes this client's accolade window if open.
 /client/proc/refresh_accolade_window()
 	if(accolade_window)
 		GLOB.nanomanager.update_uis(accolade_window)
 
+/// Opens the Accolades window showing the player's lifetime accolades and points.
 /client/verb/accolades_window()
 	set name = "Accolades"
 	set category = "OOC"
@@ -556,6 +590,7 @@ var/global/list/accolade_cache = list() // ckey -> list(world.time, state)
 
 // The panel: the balance, then what can be claimed now, then every accolade
 // in catalog order with its state as a toned label.
+/// Builds the sections of the accolade window from the owner's current state.
 /datum/accolade_window/proc/window_sections()
 	var/ckey = accolade_client_ckey(owner)
 	var/list/state = accolade_state(ckey)

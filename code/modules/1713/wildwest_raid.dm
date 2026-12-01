@@ -15,6 +15,7 @@
 var/global/list/raid_horse_types = list(/mob/living/simple_animal/horse, /mob/living/simple_animal/horse/black, /mob/living/simple_animal/horse/beige, /mob/living/simple_animal/horse/white)
 
 // Called a moment after an outlaw spawns, once they stand at the camp.
+/// Mounts outlaw H on a nearby free horse or a new one on the Little Creek map. Returns TRUE when mounted.
 /proc/wildwest_mount_outlaw(mob/living/human/H)
 	if (!istype(H) || QDELETED(H) || H.stat == DEAD || H.riding || !isturf(H.loc))
 		return FALSE
@@ -62,6 +63,7 @@ var/global/list/raid_horse_types = list(/mob/living/simple_animal/horse, /mob/li
 
 // Leaves a puff of dust where a ridden horse just was. Not on water or
 // indoors, and no more than one puff every HOOF_DUST_INTERVAL ticks.
+/// Kicks up a dust puff behind the mount on outdoor ground. Returns TRUE when one was made.
 /proc/hoof_dust(mob/living/simple_animal/horse/mount, turf/from)
 	if (!istype(mount) || !istype(from) || world.time < mount.next_hoof_dust)
 		return FALSE

@@ -1,4 +1,5 @@
 
+/// Opens the proc browser on a nearby object so an admin can call its procs. Needs debug rights.
 /client/proc/callproc_target(atom/A in range(7))
 	set category = "Debug"
 	set name = "Advanced ProcCall Target"

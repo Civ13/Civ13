@@ -1,3 +1,4 @@
+/// Admin verb that opens the admin permissions editor. Needs permissions rights.
 /client/proc/edit_admin_permissions()
 	set category = "Admin"
 	set name = "Permissions Panel"
@@ -5,6 +6,7 @@
 	if (!check_rights(R_PERMISSIONS))	return
 	usr.client.holder.edit_admin_permissions()
 
+/// Builds and shows the admin permissions editing window. Needs permissions rights.
 /datum/admins/proc/edit_admin_permissions()
 	if (!check_rights(R_PERMISSIONS))	return
 
@@ -45,6 +47,7 @@
 	usr << browse(output,"window=editrights;size=600x500")
 
 // see admin/topic.dm
+/// Records a change of adm_ckey to new_rank in the admin log after checking permissions.
 /datum/admins/proc/log_admin_rank_modification(var/adm_ckey, var/new_rank)
 
 	if (!usr.client)
@@ -116,6 +119,7 @@
 			to_chat(usr, "<span class = 'good'>Admin rank successfully changed.</span>")
 			return
 // see admin/topic.dm
+/// Records a change of adm_ckey's permission to new_permission in the admin log after checking permissions.
 /datum/admins/proc/log_admin_permission_modification(var/adm_ckey, var/new_permission, var/nominal)
 
 	if (!usr.client)

@@ -12,10 +12,12 @@
 var/global/list/craft_rigid_cargo = null
 
 // TRUE while this thing is being carried by a craft and must keep its links.
+/// Returns TRUE when this mover is currently being carried by a rigid craft move.
 /atom/movable/proc/craft_carrying()
 	return craft_rigid_cargo && craft_rigid_cargo[src]
 
 // Starts a carry of these things. Returns what to hand craft_rigid_settle().
+/// Starts a rigid craft move over things and returns the carry record to pass to craft_rigid_settle.
 /proc/craft_rigid_begin(list/things)
 	var/list/carry = list("was" = craft_rigid_cargo, "set" = list())
 	var/list/aboard = carry["set"]
@@ -28,6 +30,7 @@ var/global/list/craft_rigid_cargo = null
 	return carry
 
 // Ends the carry and lets everything carried cut what it left behind.
+/// Finishes a rigid craft move, restoring the previous carried set from carry.
 /proc/craft_rigid_settle(list/carry)
 	if (!islist(carry))
 		return
@@ -39,6 +42,7 @@ var/global/list/craft_rigid_cargo = null
 
 // Called on everything a craft carried once it has arrived. aboard holds
 // every thing that came along: atom = TRUE.
+/// Hook called on each mover carried along in a craft move. Does nothing by default.
 /atom/movable/proc/craft_carried(list/aboard)
 	return
 

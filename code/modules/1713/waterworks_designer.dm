@@ -2,6 +2,7 @@
 // the other planners. One short design code fits in a single browse request.
 #define WATERWORKS_DESIGNER_WINDOW "waterworks_designer"
 
+/// Returns the shared list of players currently using the waterworks designer.
 /proc/waterworks_editors()
 	var/static/list/editors = list()
 	return editors
@@ -58,6 +59,7 @@
 	onclose(H, WATERWORKS_DESIGNER_WINDOW, A)
 	qdel(D)
 
+/// Sends H's designer window a message and, when plan D is given, its checks, materials and site.
 /datum/waterworks_designer/proc/answer(mob/living/human/H, message, datum/waterworks_plan/D)
 	var/list/data = list("message" = message)
 	if (D)
@@ -110,6 +112,7 @@
 		sheet.draught_export(H, D.name)
 	qdel(D)
 
+/// Returns the HTML page for the waterworks designer window.
 /proc/waterworks_designer_page()
 	return @{"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'>

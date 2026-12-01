@@ -76,13 +76,16 @@ var/global/sea_layer_converted = 0
 var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 
 // Open ocean at the surface: deep saltwater that is not itself under water.
+/// Returns TRUE when turf T is open sea surface.
 /proc/sea_layer_open_surface(turf/T)
 	return is_open_sea(T)
 
+/// Returns TRUE when turf T is an underwater sea layer cell.
 /proc/sea_layer_cell(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/saltwater/underwater/sea_layer)
 
 // The level the sea layer lies on for this map, or 0 when it has none.
+/// Returns the level of the sea layer below the surface, or 0 if the map has none.
 /proc/sea_layer_z()
 	if (!map || !map.sea_layer_surface_z)
 		return 0
@@ -90,9 +93,11 @@ var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 
 // TRUE when the rock at B (under surface cell S) may become sea.
 // Unformed rock (dug_underground.dm) counts as rock: the layer forms it.
+/// Returns TRUE when turf T is rock wall or dug out underground.
 /proc/sea_layer_rock(turf/T)
 	return T && (T.type == /turf/wall/rockwall || dug_underground_unformed(T))
 
+/// Returns TRUE when rock turf B below open surface S can become a sea layer cell.
 /proc/sea_layer_candidate(turf/B, turf/S)
 	if (!sea_layer_rock(B) || !sea_layer_open_surface(S))
 		return FALSE
@@ -112,6 +117,7 @@ var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 // save runs so a save never captures a half-built layer twice over, and
 // yields in bounded batches (environment_sweep_pause) so the pass never takes
 // more than a slice of a tick.
+/// Builds the sea layer under the surface level. Returns the number of cells built.
 /proc/sea_layer_build(surface_z, below_z)
 	. = 0
 	if (!surface_z || !below_z)
@@ -131,6 +137,7 @@ var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 
 // TRUE once the world has been ready long enough, and is keeping up, for the
 // pass to start without stacking on the end of a save load.
+/// Returns TRUE once the world has been ready long enough to build the sea layer.
 /proc/sea_layer_settled()
 	if (!sea_layer_ready_at)
 		sea_layer_ready_at = world.time
@@ -141,6 +148,7 @@ var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 		return FALSE
 	return TRUE
 
+/// Tries to build the sea layer for the current map. Returns TRUE when done or not needed.
 /proc/sea_layer_try()
 	if (!map)
 		return FALSE // Map metadata is not chosen yet.
@@ -161,6 +169,7 @@ var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 	seabed_zone_pass(below)
 	return TRUE
 
+/// Loops in the background until the sea layer has been built.
 /proc/sea_layer_watch_loop()
 	set waitfor = FALSE
 	if (sea_layer_watch)
@@ -170,6 +179,7 @@ var/global/sea_layer_ready_at = 0 // world.time the world was first seen ready
 		sleep(SEA_LAYER_POLL)
 	sea_layer_watch = FALSE
 
+/// Startup hook that starts watching for when to build the sea layer.
 /hook/startup/proc/sea_layer()
 	sea_layer_watch_loop()
 	return TRUE

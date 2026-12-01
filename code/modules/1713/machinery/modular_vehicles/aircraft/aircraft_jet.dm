@@ -88,10 +88,12 @@
 		. = max(JET_MIN_STEP, round(. * JET_FLIGHT_PACE, JET_MIN_STEP))
 
 // Built facing south like every hangar plane, so "1,1" is the plane's right.
+/// Returns the cached part layout of the jet fighter.
 /proc/aircraft_jet_fighter_layout()
 	var/static/list/layout = aircraft_jet_layout_table()
 	return layout
 
+/// Returns the part layout table of the jet fighter.
 /proc/aircraft_jet_layout_table()
 	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/twin_open, /obj/structure/vehicleparts/movement),

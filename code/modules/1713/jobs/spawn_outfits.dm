@@ -16,6 +16,7 @@
 // give_clothes(), so shoes here are skipped in cold places.
 
 // People (origin id) -> dress style.
+/// Returns the table mapping each origin to its dress style.
 /proc/origin_dress_styles()
 	var/static/list/styles = list(
 		"northmen" = "northern", "fjordfolk" = "northern",
@@ -38,6 +39,7 @@
 	return styles
 
 // Dress style -> era -> outfit.
+/// Returns the table of starting outfits by dress style.
 /proc/spawn_outfit_table()
 	var/static/list/table = null
 	if (!table)
@@ -143,6 +145,7 @@
 	return table
 
 // The outfit for a people in the current era: their own style, else the common one.
+/// Returns the starting outfit list for the origin with id origin_id.
 /proc/spawn_outfit_for(origin_id)
 	var/list/table = spawn_outfit_table()
 	var/list/styles = origin_dress_styles()
@@ -155,6 +158,7 @@
 	return outfit
 
 // The places where give_clothes() hands out a coat and fur boots.
+/// Returns TRUE when area A counts as cold for choosing spawn clothing.
 /proc/spawn_area_is_cold(area/A)
 	if (map && map.ID == MAP_NOMADS_ICE_AGE)
 		return TRUE
@@ -164,6 +168,7 @@
 
 // Dress a new nomad on a land with peoples, by the people of the place they
 // stand on (the player may still pick another people afterwards).
+/// Dresses this human in starting clothes based on their origin and area A.
 /mob/living/human/proc/give_land_clothes(area/A)
 	var/datum/origin/O = get_origin()
 	if (!O && map)

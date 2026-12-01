@@ -11,6 +11,7 @@
 #define AGENT_SCREEN_DATA 4000
 
 // A UI may stay open for this mob: a connected player, or an agent character's body.
+/// Returns TRUE when M can see NanoUI screens: a connected player or an agent-controlled mob.
 /proc/nano_viewer_present(mob/M)
 	if (!M)
 		return FALSE
@@ -18,6 +19,7 @@
 		return TRUE
 	return (agent_characters.len && agent_character_for(M)) ? TRUE : FALSE
 
+/// Returns the agent character of M when it is a clientless agent-controlled mob, otherwise a false value.
 /proc/agent_screen_viewer(mob/M)
 	return M && !M.client && agent_characters.len && agent_character_for(M)
 
@@ -29,6 +31,7 @@
 
 // open() without a browser: the status check and the manager's bookkeeping,
 // so updates, distance closing and Topic routing work as for a player.
+/// Opens this NanoUI for an agent-controlled user without sending a browser window.
 /datum/nanoui/proc/agent_open()
 	if (!src_object)
 		qdel(src)
@@ -39,6 +42,7 @@
 	GLOB.nanomanager.ui_opened(src)
 
 // The data the screen shows now.
+/// Returns the data this screen shows to an agent.
 /datum/nanoui/proc/agent_screen_data()
 	return initial_data
 
@@ -46,6 +50,7 @@
 	return latest_data
 
 // The buttons the screen accepts: tgui lists them; a classic NanoUI accepts any key.
+/// Returns the list of actions an agent may take on this screen, or null for no restriction.
 /datum/nanoui/proc/agent_screen_actions()
 	return null
 
@@ -53,6 +58,7 @@
 	return allowed_actions()
 
 // The Topic a player's button reaches, after the same status and owner checks.
+/// Handles an action sent by an agent for this screen. Returns TRUE when the user may interact.
 /datum/nanoui/proc/agent_topic(list/params)
 	update_status(0)
 	if (status != STATUS_INTERACTIVE || user != usr)
@@ -79,10 +85,12 @@
 	return ..()
 
 // Screen presses arrive as text; a typed handler gets numbers as numbers.
+/// Converts value to a number when it is a plain number string, otherwise returns it unchanged.
 /proc/agent_screen_value(value)
 	var/n = text2num("[value]")
 	return (isnum(n) && "[n]" == "[value]") ? n : value
 
+/// Returns a text name for a NanoUI status value: interactive, view_only, disabled or closed.
 /proc/agent_screen_status(status)
 	switch (status)
 		if (STATUS_INTERACTIVE)
@@ -94,12 +102,14 @@
 	return "closed"
 
 // Open screens of an agent body, newest last.
+/// Returns the list of NanoUI screens open for mob M.
 /proc/agent_open_screens(mob/M)
 	. = list()
 	for (var/datum/nanoui/ui in M.open_uis)
 		if (ui.state && ui.src_object && ui.user == M)
 			. += ui
 
+/// Returns summary rows (number, title, template, status, actions) for each screen open for mob M.
 /proc/agent_screen_rows(mob/M)
 	. = list()
 	var/n = 0
@@ -121,6 +131,7 @@
 			row["data"] = text
 		. += list(row)
 
+/// Finds one of M's open screens by number, title or template name. Returns null when none matches.
 /proc/agent_find_screen(mob/M, which)
 	var/list/screens = agent_open_screens(M)
 	var/n = text2num("[which]")
@@ -132,6 +143,7 @@
 	return null
 
 // Press one action of an open screen, as the matching button does; or close it.
+/// Agent request handler: closes or acts on an open screen of the character C.
 /datum/agent_control/proc/agent_screen(datum/agent_character/C, list/req, from_queue)
 	var/mob/living/M = C.body
 	var/datum/nanoui/ui = agent_find_screen(M, req["screen"])

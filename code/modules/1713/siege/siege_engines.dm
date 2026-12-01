@@ -20,6 +20,7 @@
 // ---- shared ----------------------------------------------------------------
 
 // The wall, gate or door standing on T that siege engines work against.
+/// Returns the siege wall found on turf T, or null if there is none.
 /proc/siege_wall_at(turf/T)
 	if (!T)
 		return null
@@ -39,6 +40,7 @@
 // Damage a wall, gate or door. Returns TRUE if it is gone. Siege numbers are
 // tuned against each part's health, so they pass through unscaled by material
 // (structure_impact.dm).
+/// Applies siege damage to atom A. Returns TRUE when A is gone or cannot be hit.
 /proc/siege_hit(atom/A, damage)
 	if (!A || QDELETED(A))
 		return TRUE
@@ -49,6 +51,7 @@
 		return !istype(A, /turf/wall)
 	return QDELETED(A)
 
+/// Returns TRUE when the current map lets a faction cross blocks, so siege fighting is possible.
 /proc/siege_can_fight()
 	return !map || map.faction1_can_cross_blocks() || map.faction2_can_cross_blocks()
 
@@ -591,6 +594,7 @@
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(siege_undermine), T), UNDERMINE_DELAY)
 
 // The wall standing over T, if T is an open, unpropped tunnel tile.
+/// Returns the wall that undermining turf T would bring down, or null if there is none.
 /proc/siege_undermine_target(turf/T)
 	if (!T || T.density)
 		return null
@@ -606,6 +610,7 @@
 	return W
 
 // Bring down the wall over T if nothing holds it up. Returns TRUE if it fell.
+/// Undermines the wall target at turf T. Returns FALSE when there is nothing to undermine.
 /proc/siege_undermine(turf/T)
 	var/atom/W = siege_undermine_target(T)
 	if (!W)

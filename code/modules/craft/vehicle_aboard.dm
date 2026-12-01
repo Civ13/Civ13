@@ -29,6 +29,7 @@
 
 // The first vehicle with a frame on these turfs and another frame off them,
 // or null. turfs is every tile of the craft.
+/// Returns the first vehicle axis that has frames both on and off the given turfs, or null.
 /proc/craft_overhang(list/turfs)
 	var/list/seen = list()
 	for (var/turf/T in turfs)
@@ -44,6 +45,7 @@
 	return null
 
 // Why a craft on these turfs may not move for what stands half aboard, or null.
+/// Returns a refusal text when a vehicle would be torn in two by the given turfs, or null.
 /proc/craft_overhang_refusal(list/turfs)
 	var/obj/structure/vehicleparts/axis/A = craft_overhang(turfs)
 	return A ? "[A.name] stands half aboard and would be torn in two" : null

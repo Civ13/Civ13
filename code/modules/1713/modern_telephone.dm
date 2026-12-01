@@ -11,6 +11,7 @@ var/global/civ_landline_cursor = 1
 	// No second route traversal or arbitrary cable-count cutoff is needed.
 	return powersource.component_id && powersource.component_id == target.powersource.component_id
 
+/// Returns TRUE when landlines A and B are distinct, active and connected to the same network.
 /proc/civ_phone_route(obj/item/weapon/telephone/landline/A, obj/item/weapon/telephone/landline/B)
 	return A && B && A != B && !A.retired && !B.retired && (A in civ_landlines) && (B in civ_landlines) && A.civ_network_connected(B)
 
@@ -181,6 +182,7 @@ var/global/civ_landline_cursor = 1
 		if (H.stat == CONSCIOUS)
 			H.hear_phone(msg, verbage, speaker.default_language, speaker, src, P)
 
+/// Checks a few landlines per call and hangs up calls that timed out or lost their connection.
 /proc/civ_check_landlines()
 	var/checks = min(16, civ_landlines.len)
 	while (checks-- > 0 && civ_landlines.len)

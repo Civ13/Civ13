@@ -13,20 +13,24 @@
 // Not saved: the school picked in Character Setup, used once at birth.
 /mob/living/human/var/tmp/martial_school_wish = null
 
+/// Returns the era number a martial school becomes known in, or null for an unknown school_id.
 /proc/martial_school_era(school_id)
 	var/list/S = martial_schools[school_id]
 	return islist(S) ? S[2] : null
 
 // The era a new character is born into here.
+/// Returns the current map's ordinal age, or 0 when there is no map.
 /proc/martial_setup_era()
 	return map ? map.ordinal_age : 0
 
+/// Returns TRUE when the school is already known in the current era, so a new character may start in it.
 /proc/martial_school_open_at_birth(school_id)
 	var/era = martial_school_era(school_id)
 	return isnum(era) && era <= martial_setup_era()
 
 // Called once for a new body (new_player.dm). A character restored from a
 // save, or one that already has a school, keeps what it has.
+/// Applies the martial school chosen in setup to a new character. Returns FALSE when nothing was applied.
 /mob/living/human/proc/apply_martial_school_wish()
 	var/wish = martial_school_wish
 	martial_school_wish = null
@@ -44,14 +48,17 @@
 	return TRUE
 
 // "none" or a school id.
+/// Returns TRUE when value is "none" or the id of a known martial school.
 /proc/martial_setup_choice_valid(value)
 	return value == "none" || (istext(value) && (value in martial_schools))
 
+/// Stores the chosen martial school in the preferences if the value is valid.
 /datum/preferences/proc/setup_martial_school(value)
 	if (!martial_setup_choice_valid(value))
 		return
 	martial_school = value
 
+/// Builds the list of data shown in the martial school setup window for user.
 /datum/preferences/proc/martial_setup_data(mob/user)
 	var/list/data = list()
 	data["choice"] = martial_setup_choice_valid(martial_school) ? martial_school : "none"

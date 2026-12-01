@@ -16,13 +16,16 @@
 #define HYDRO_HEAD_MAX 2
 
 // Types built from the bank into flowing water, like a waterwheel.
+/// Returns TRUE when path is a structure built on a river, such as a waterwheel or turbine.
 /proc/river_built_path(path)
 	return ispath(path, /obj/structure/civ_generator/waterwheel) || ispath(path, /obj/structure/civ_generator/hydro_turbine) || ispath(path, /obj/structure/hydro_dam)
 
+/// Returns TRUE when atom A is a dam or turbine that blocks the river.
 /proc/hydro_dam_block(atom/A)
 	return istype(A, /obj/structure/hydro_dam) || istype(A, /obj/structure/civ_generator/hydro_turbine)
 
 // A dam block on this tile: it covers the water with its walkway.
+/// Returns the hydro dam on turf T, or null.
 /proc/hydro_dam_at(turf/T)
 	if (!T)
 		return null
@@ -33,6 +36,7 @@
 	return null
 
 // The direction the dam line runs on this tile: across the current.
+/// Returns the axis direction a dam across the river at turf T runs along, or 0 without a current.
 /proc/hydro_dam_axis(turf/T)
 	var/flow = river_current_direction(T)
 	if (!flow)
@@ -40,6 +44,7 @@
 	return (flow & (NORTH|SOUTH)) ? EAST : NORTH
 
 // Every dam block joined to the one at T along the dam line, T's own excluded.
+/// Returns the list of turfs a dam at T would span across the river.
 /proc/hydro_dam_line(turf/T)
 	. = list()
 	var/axis = hydro_dam_axis(T)
@@ -55,6 +60,7 @@
 			. += block
 
 // Dam pieces face the way the water flows through them.
+/// Returns the icon direction for atom A from the river current at its turf.
 /proc/hydro_flow_dir_icon(atom/movable/A)
 	var/direction = isturf(A.loc) ? river_current_direction(A.loc) : 0
 	if (direction & (NORTH|SOUTH))

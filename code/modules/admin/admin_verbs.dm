@@ -3,6 +3,7 @@ var/list/admin_verbs_default = admin_verbs_default_table()
 
 // Built in a proc: the engine puts every initialised global into one proc
 // with a size limit, and this list is large.
+/// Returns the list of admin verbs everyone with admin access gets.
 /proc/admin_verbs_default_table()
 	return list(
 	/datum/admins/proc/show_player_panel,	//shows an interface for individual players, with various links (links require additional flags,
@@ -23,6 +24,7 @@ var/list/admin_verbs_default = admin_verbs_default_table()
 	/client/proc/getruntimelog					 // allows us to access runtime logs to somebody,
 	)
 var/list/admin_verbs_admin = admin_verbs_admin_table()
+/// Returns the list of admin verbs for the admin rank.
 /proc/admin_verbs_admin_table()
 	return list(
 	/client/proc/player_memo_write,
@@ -129,6 +131,7 @@ var/list/admin_verbs_admin = admin_verbs_admin_table()
 )
 
 var/list/admin_verbs_trialadmin = admin_verbs_trialadmin_table()
+/// Returns the list of admin verbs for the trial admin rank.
 /proc/admin_verbs_trialadmin_table()
 	return list(
 	/client/proc/toggle_disruptive_votes,
@@ -188,6 +191,7 @@ var/list/admin_verbs_spawn = list(
 	)
 
 var/list/admin_verbs_server = admin_verbs_server_table()
+/// Returns the list of admin verbs for server management.
 /proc/admin_verbs_server_table()
 	return list(
 	/client/proc/control_civilizationbot,
@@ -215,6 +219,7 @@ var/list/admin_verbs_server = admin_verbs_server_table()
 	/datum/admins/proc/resume_pending_recovery
 	)
 var/list/admin_verbs_debug = admin_verbs_debug_table()
+/// Returns the list of admin verbs for debugging.
 /proc/admin_verbs_debug_table()
 	return list(
 	/client/proc/toggle_ecology_spawning,
@@ -286,6 +291,7 @@ var/list/admin_verbs_rejuv = list(
 
 //verbs which can be hidden - needs work
 var/list/admin_verbs_hideable = admin_verbs_hideable_table()
+/// Returns the list of admin verbs that can be hidden with the hide most verbs command.
 /proc/admin_verbs_hideable_table()
 	return list(
 	/client/proc/deadmin_self,
@@ -345,6 +351,7 @@ var/list/admin_verbs_hideable = admin_verbs_hideable_table()
 //	/client/proc/roll_dices,
 	)
 var/list/admin_verbs_mod = admin_verbs_mod_table()
+/// Returns the list of admin verbs for the moderator rank.
 /proc/admin_verbs_mod_table()
 	return list(
 	/client/proc/goto_adminzone,
@@ -417,6 +424,7 @@ var/list/admin_verbs_magic = list(
 	/datum/admins/proc/trigger_moldy_reveal,
 )
 
+/// Gives this client the admin verbs matching their rights.
 /client/proc/add_admin_verbs()
 	if (holder)
 //		to_chat(world, "[src] getting [holder]([holder.rights]) admin verbs.")
@@ -476,6 +484,7 @@ var/list/admin_verbs_magic = list(
 				/datum/admins/proc/toggle_subcom_singleplayer,
 				/datum/admins/proc/subcom13_panel
 			)
+/// Removes all admin verbs from this client.
 /client/proc/remove_admin_verbs()
 	verbs.Remove(
 		admin_verbs_default,
@@ -497,6 +506,7 @@ var/list/admin_verbs_magic = list(
 		admin_verbs_magic
 		)
 
+/// Admin verb that hides most admin verbs but keeps a few.
 /client/proc/hide_most_verbs()//Allows you to keep some functionality while hiding some verbs
 	set name = "Adminverbs - Hide Most"
 	set category = "Admin"
@@ -508,6 +518,7 @@ var/list/admin_verbs_magic = list(
 
 	return
 
+/// Admin verb that hides almost all admin verbs.
 /client/proc/hide_verbs()
 	set name = "Adminverbs - Hide All"
 	set category = "Admin"
@@ -519,6 +530,7 @@ var/list/admin_verbs_magic = list(
 
 	return
 
+/// Admin verb that shows all admin verbs again.
 /client/proc/show_verbs()
 	set name = "Adminverbs - Show"
 	set category = "Admin"
@@ -529,6 +541,7 @@ var/list/admin_verbs_magic = list(
 	to_chat(src, "<span class='interface'>All of your adminverbs are now visible.</span>")
 
 
+/// Admin verb that turns the admin into a ghost or returns them to their body.
 /client/proc/admin_ghost()
 	set category = "Admin"
 	set name = "Aghost"
@@ -562,6 +575,7 @@ var/list/admin_verbs_magic = list(
 			if (!body.key)
 				body.key = "@[key]"	//Haaaaaaaack. But the people have spoken. If it breaks; blame adminbus
 
+/// Admin verb that toggles ghost-like invisibility on the admin's mob.
 /client/proc/invisimin()
 	set name = "Invisimin"
 	set category = "Admin"
@@ -580,6 +594,7 @@ var/list/admin_verbs_magic = list(
 			mob.alpha = max(mob.alpha - 100, 0)
 
 /client/var/visible_in_who = TRUE
+/// Admin verb that toggles whether the admin is visible in the staff who list.
 /client/proc/who_invisimin()
 	set name = "Toggle Staffwho Visibility"
 	set category = "Admin"
@@ -591,6 +606,7 @@ var/list/admin_verbs_magic = list(
 		else
 			to_chat(mob, "<span class = 'notice'>You are <b>no longer visible</b> in Staffwho.</span>")
 
+/// Admin verb that opens the searchable player panel.
 /client/proc/player_panel()
 	set name = "Player Panel"
 	set category = "Admin"
@@ -598,6 +614,7 @@ var/list/admin_verbs_magic = list(
 	if (holder)
 		holder.player_panel_new()
 
+/// Admin verb that opens the game panel.
 /client/proc/game_panel()
 	set name = "Game Panel"
 	set category = "Admin"
@@ -605,6 +622,7 @@ var/list/admin_verbs_magic = list(
 		holder.game_panel()
 	return
 
+/// Admin verb that sets the color of the admin's OOC text.
 /client/proc/colorooc()
 	set category = "Fun"
 	set name = "OOC Text Color"
@@ -619,6 +637,7 @@ var/list/admin_verbs_magic = list(
 
 	return
 
+/// Admin verb that toggles stealth mode with a fake display name.
 /client/proc/stealth()
 	set category = "Admin"
 	set name = "Stealth Mode"
@@ -635,6 +654,7 @@ var/list/admin_verbs_magic = list(
 		message_admins("[key_name_admin(usr)] has turned stealth mode [holder.fakekey ? "ON" : "OFF"]", key_name_admin(usr))
 
 
+/// Admin verb that causes an explosion of chosen strength at the admin's location.
 /client/proc/drop_bomb() // Some admin dickery that can probably be done better -- TLE
 	set category = "Special"
 	set name = "Drop Bomb"
@@ -673,6 +693,7 @@ var/list/admin_verbs_magic = list(
 			explosion(epicenter, devastation_range, heavy_impact_range, light_impact_range, flash_range)
 	message_admins("[key] creating an admin explosion at [epicenter.loc].", key)
 
+/// Admin verb that causes an airstrike of chosen strength at the admin's location.
 /client/proc/drop_airstrike()
 	set category = "Special"
 	set name = "Drop Airstrike"
@@ -706,6 +727,7 @@ var/list/admin_verbs_magic = list(
 
 	epicenter.try_airstrike(key_name_admin(usr), null, aircraft, direction, payload, null, TRUE)
 
+/// Admin verb that shows a message to everyone who can hear the object O.
 /client/proc/make_sound(var/obj/O in range(7)) // -- TLE
 	set category = "Special"
 	set name = "Make Sound"
@@ -720,6 +742,7 @@ var/list/admin_verbs_magic = list(
 		message_admins("<span class = 'notice'>[key_name_admin(usr)] made [O] at [O.x], [O.y], [O.z]. make a sound.</span>", key_name_admin(usr))
 
 
+/// Admin verb that makes the controlled object say msg to everyone who can hear it.
 /client/proc/object_talk(var/msg as text) // -- TLE
 	set category = "Special"
 	set name = "oSay"
@@ -730,6 +753,7 @@ var/list/admin_verbs_magic = list(
 		for (var/mob/V in hearers(mob.control_object))
 			V.show_message("<b>[mob.control_object.name]</b> says: \"" + msg + "\"", 2)
 
+/// Admin verb that restores the admin rights this client gave up.
 /client/proc/readmin_self()
 	set name = "Readmin self"
 	set category = "Admin"
@@ -740,6 +764,7 @@ var/list/admin_verbs_magic = list(
 		message_admins("[src] re-admined themselves.", src)
 		verbs -= /client/proc/readmin_self
 
+/// Admin verb that gives up admin rights for the round after confirmation.
 /client/proc/deadmin_self()
 	set name = "Deadmin self"
 	set category = "Admin"
@@ -751,6 +776,7 @@ var/list/admin_verbs_magic = list(
 			deadmin()
 			verbs |= /client/proc/readmin_self
 
+/// Admin verb that toggles href logging.
 /client/proc/toggle_log_hrefs()
 	set name = "Toggle href logging"
 	set category = "Server"
@@ -763,6 +789,7 @@ var/list/admin_verbs_magic = list(
 			config.log_hrefs = TRUE
 			to_chat(src, "<b>Started logging hrefs</b>")
 
+/// Admin verb that opens the appearance editor for a chosen human.
 /client/proc/change_human_appearance_admin()
 	set name = "Change Mob Appearance - Admin"
 	set desc = "Allows you to change the mob appearance"
@@ -777,6 +804,7 @@ var/list/admin_verbs_magic = list(
 	H.change_appearance(APPEARANCE_ALL, usr, usr, check_species_whitelist = FALSE, _state = admin_state)
 
 
+/// Admin verb that lets a chosen human with a client change their own appearance.
 /client/proc/change_human_appearance_self()
 	set name = "Change Mob Appearance - Self"
 	set desc = "Allows the mob to change its appearance"
@@ -802,6 +830,7 @@ var/list/admin_verbs_magic = list(
 
 //---- bs12 verbs ----
 
+/// Admin verb that opens the moderator panel.
 /client/proc/mod_panel()
 	set name = "Moderator Panel"
 	set category = "Admin"
@@ -810,6 +839,7 @@ var/list/admin_verbs_magic = list(
 
 	return
 
+/// Admin verb that edits the appearance of a chosen human.
 /client/proc/editappear()
 	set name = "Edit Appearance"
 	set category = "Fun"
@@ -870,12 +900,14 @@ var/list/admin_verbs_magic = list(
 	M.update_body()
 	M.check_dna(M)
 
+/// Admin verb that shows the player notes list.
 /client/proc/playernotes()
 	set name = "Show Player Info"
 	set category = "Admin"
 	if (holder)
 		holder.PlayerNotes()
 
+/// Admin verb that frees a slot of a fully staffed job.
 /client/proc/free_slot()
 	set name = "Free Job Slot"
 	set category = "Admin"
@@ -895,6 +927,7 @@ var/list/admin_verbs_magic = list(
 
 var/global/list/global_colour_matrix = null
 
+/// Admin verb that applies a colour filter to every player's screen.
 /client/proc/change_colour_filter()
 	set name = "Color Filter"
 	set category = "Debug"
@@ -945,6 +978,7 @@ var/global/list/global_colour_matrix = null
 						global_colour_matrix_temp += CLAMP01(input("Blue to Blue") as num)
 			global_colour_matrix = global_colour_matrix_temp
 
+/// Admin verb that restricts the server to approved players after confirmation.
 /client/proc/enable_approved_only()
 	set name = "Enable Approved Only"
 	set category = "Server"
@@ -962,6 +996,7 @@ var/global/list/global_colour_matrix = null
 	else
 		config.useapprovedlist = TRUE
 
+/// Admin verb that opens the server to everyone after confirmation.
 /client/proc/disable_approved_only()
 	set name = "Disable Approved Only"
 	set category = "Server"
@@ -979,6 +1014,7 @@ var/global/list/global_colour_matrix = null
 	else
 		config.useapprovedlist = FALSE
 
+/// Admin verb that restricts whitelisted jobs to whitelisted players after confirmation.
 /client/proc/enable_whitelist()
 	set name = "Enable Job Whitelists"
 	set category = "Server"
@@ -997,6 +1033,7 @@ var/global/list/global_colour_matrix = null
 		world << SPAN_NOTICE("<font size=3>Job whitelists have been <b>enabled</b>.</font>")
 		config.use_job_whitelist = TRUE
 
+/// Admin verb that opens whitelisted jobs to everyone after confirmation.
 /client/proc/disable_whitelist()
 	set name = "Disable Job Whitelists"
 	set category = "Server"
@@ -1016,6 +1053,7 @@ var/global/list/global_colour_matrix = null
 		config.use_job_whitelist = FALSE
 
 
+/// Admin verb that toggles unrestricted campaign joining after confirmation.
 /client/proc/disable_campaign_whitelist()
 	set name = "Disable Campaign Whitelist"
 	set category = "Server"
@@ -1033,6 +1071,7 @@ var/global/list/global_colour_matrix = null
 		to_chat(world, "<font size=3>Campaign faction whitelist has been <b>[new_state ? "disabled" : "enabled"]</b>. Anyone can now [new_state ? "pick their campaign faction." : "only join as whitelisted factions."]</font>")
 
 
+/// Admin verb that enables the field of view mechanic.
 /client/proc/enable_fov()
 	set name = "Enable FOV"
 	set category = "Special"
@@ -1047,6 +1086,7 @@ var/global/list/global_colour_matrix = null
 	config.disable_fov = FALSE
 	to_chat(world, "<font size = 3>Fields of view are now <b>enabled</b>.</font>")
 	return
+/// Admin verb that disables the field of view mechanic.
 /client/proc/disable_fov()
 	set name = "Disable FOV"
 	set category = "Special"
@@ -1062,6 +1102,7 @@ var/global/list/global_colour_matrix = null
 	return
 
 
+/// Admin verb that deletes dead humans that have no client.
 /client/proc/remove_dead_bodies()
 	set name = "Remove Dead Bodies"
 	set category = "Special"
@@ -1078,6 +1119,7 @@ var/global/list/global_colour_matrix = null
 	message_admins("[key_name_admin(usr)] removed all the dead bodies ([count] total).", key_name_admin(usr))
 	return
 
+/// Admin verb that emits radiation at the admin's location for a set duration.
 /client/proc/radiation_emission()
 	set category = "Special"
 	set name = "Radiation Emission"
@@ -1101,6 +1143,7 @@ var/global/list/global_colour_matrix = null
 	message_admins("[key] created a radiation emission with size ([range]) and severity [severity] mSv in area [epicenter.loc.name], for [duration].", key)
 	log_game("[key] created a radiation emission with size ([range]) and severity [severity] mSv in area [epicenter.loc.name], for [duration].")
 
+/// Admin verb that explodes the whole map into a wasteland after confirmation.
 /client/proc/nuke()
 	set category = "Fun"
 	set name = "Nuke the Map"
@@ -1141,6 +1184,7 @@ var/global/list/global_colour_matrix = null
 
 ///////////////////////GC STUFF////////////////////////////////
 
+/// Admin verb that shows a table of the time spent deleting objects by type.
 /client/proc/gc_deletion_costs()
 	set category = "Debug"
 	set name = "GC Deletion Costs"
@@ -1160,12 +1204,14 @@ var/global/list/global_colour_matrix = null
 
 var/global/gc_helper_on = FALSE
 
+/// Schedules the garbage helper to run again periodically while it is on.
 /proc/start_gc_helper()
 	spawn(18000)
 		if (gc_helper_on)
 			gc_helper()
 		start_gc_helper()
 
+/// Returns a list of deletable atoms that sit at a null location.
 /proc/check_null_atoms_proc()
 	if (fexists("nullobj.txt"))
 		fdel("nullobj.txt")
@@ -1181,6 +1227,7 @@ var/global/gc_helper_on = FALSE
 		text2file("[M.type]","nullobj.txt")
 	return tmplist
 
+/// Deletes atoms at a null location, from origin if given or by searching the world.
 /proc/gc_helper(var/list/origin = list())
 	world.log << "Garbage Helper running..."
 	var/numb = 0
@@ -1201,6 +1248,7 @@ var/global/gc_helper_on = FALSE
 	world.log << "Garbage Helper done. Deleted [numb] atoms."
 	return
 
+/// Admin verb that turns the background garbage helper on or off.
 /client/proc/toggle_gc_helper()
 	set category = "Debug"
 	set name = "Toggle GC Helper"
@@ -1214,6 +1262,7 @@ var/global/gc_helper_on = FALSE
 		gc_helper()
 		start_gc_helper()
 
+/// Admin verb that runs the garbage helper once now.
 /client/proc/run_gc_helper()
 	set category = "Debug"
 	set name = "Run GC Helper"
@@ -1222,6 +1271,7 @@ var/global/gc_helper_on = FALSE
 
 	gc_helper()
 
+/// Admin verb that finds deletable atoms at a null location and offers to remove them.
 /client/proc/check_null_atoms()
 	set category = "Debug"
 	set name = "Check null Atoms"

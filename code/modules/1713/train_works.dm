@@ -246,6 +246,7 @@
 	return head
 
 // The last section of the car or engine whose front is front.
+/// Returns the last car of the unit that starts at front.
 /proc/train_unit_last(obj/structure/trains/front)
 	var/obj/structure/trains/last = front
 	var/list/seen = list(front)

@@ -51,12 +51,14 @@
 	owner = null
 	return ..()
 
+/// Returns the message and choices shown in the prompt window.
 /datum/nano_module/prompt/proc/prompt_data()
 	var/list/shown = list()
 	for (var/choice in choices)
 		shown += html_encode("[choice]")
 	return list("message" = html_encode(message), "choices" = shown)
 
+/// Opens the prompt window for its owner. Returns TRUE when it opened.
 /datum/nano_module/prompt/proc/open()
 	if (finished || !owner || !owner.client)
 		return FALSE
@@ -69,6 +71,7 @@
 	return TRUE
 
 // Sleeps the caller until an answer, a close, a fallback or the time limit.
+/// Waits until the prompt is answered or the time limit runs out.
 /datum/nano_module/prompt/proc/wait(limit = PROMPT_WAIT_LIMIT)
 	var/deadline = world.time + limit
 	// A window that never starts ends the prompt, so the caller shows BYOND's own dialog.
@@ -84,6 +87,7 @@
 	return answer
 
 // Records the outcome once and closes the window. Later calls change nothing.
+/// Finishes the prompt with value as its answer.
 /datum/nano_module/prompt/proc/finish(value)
 	if (finished)
 		return
@@ -96,6 +100,7 @@
 		if (old_ui.state)
 			old_ui.close()
 
+/// Chooses the option at index and finishes the prompt. Returns TRUE if valid.
 /datum/nano_module/prompt/proc/choose(index)
 	if (finished || !isnum(index) || index != round(index) || index < 1 || index > length(choices))
 		return FALSE
@@ -151,6 +156,7 @@
 
 // Routes a plain WWinput notice to the modern prompt when this client's browser
 // has already run the modern frontend. FALSE means the caller shows alert().
+/// Shows C a notice window with message. Returns TRUE when it was shown.
 /proc/wwinput_prompt_notice(client/C, message, title)
 	if (!C || !C.mob || !C.modern_ui_acknowledged || C.modern_ui_failed)
 		return FALSE

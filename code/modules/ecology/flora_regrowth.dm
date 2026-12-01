@@ -47,6 +47,7 @@ var/global/list/regrowing_stump_list = list()
 	return ..(key)
 
 // Wild crops: picked by the plant's own biomes and seasons.
+/// Returns the weighted list of wild plant types that can grow.
 /proc/wild_plant_pool()
 	return list(
 		/obj/structure/farming/plant/herbs = 4,
@@ -175,6 +176,7 @@ var/global/list/regrowing_stump_list = list()
 	..()
 
 // The tree a felled tree grows back as, or null when it should not regrow.
+/// Returns the type a wild structure W regrows as, or null when it does not regrow.
 /proc/flora_regrow_type(obj/structure/wild/W)
 	if (istype(W, /obj/structure/wild/tree/live_tree))
 		return W.type
@@ -218,6 +220,7 @@ var/global/list/regrowing_stump_list = list()
 		return TRUE
 	return ..()
 
+/// Turns flora regrowth on and starts its cycle. Returns FALSE when it is already on.
 /datum/flora_regrowth/proc/start()
 	if (enabled)
 		return FALSE
@@ -232,6 +235,7 @@ var/global/list/regrowing_stump_list = list()
 			sleep(FLORA_CYCLE)
 	return TRUE
 
+/// Turns flora regrowth off. Returns FALSE when it is already off.
 /datum/flora_regrowth/proc/stop()
 	if (!enabled)
 		return FALSE
@@ -240,10 +244,12 @@ var/global/list/regrowing_stump_list = list()
 	return TRUE
 
 // Natural outdoor ground a wild plant may stand on.
+/// Returns the ground flags of T that allow wild plants, or 0.
 /proc/flora_ground(turf/T)
 	return ecology_ground(T) & (ECO_GRASS | ECO_DIRT | ECO_SAND)
 
 // The natural ground sample never visits added building levels.
+/// Returns the z levels sampled for plant habitat.
 /datum/flora_regrowth/proc/sample_levels()
 	var/top = multiz_top_z()
 	var/list/levels = list()
@@ -253,6 +259,7 @@ var/global/list/regrowing_stump_list = list()
 	return levels
 
 // Player construction, fields or crops close by: leave the land to its owner.
+/// Returns TRUE when something built or ploughed lies within range of T.
 /proc/flora_near_settlement(turf/T, range = FLORA_SETTLEMENT_RANGE)
 	for (var/obj/O in range(range, T))
 		if (istype(O, /obj/covers) || istype(O, /obj/roof))
@@ -264,6 +271,7 @@ var/global/list/regrowing_stump_list = list()
 	return FALSE
 
 // Estimates natural outdoor ground from random samples; never scans the world.
+/// Samples the world and sets the target number of wild plants.
 /datum/flora_regrowth/proc/size_plant_target()
 	var/hits = 0
 	// Ground levels only: added building levels are open air, and sampling
@@ -279,6 +287,7 @@ var/global/list/regrowing_stump_list = list()
 	plant_target = clamp(round(habitat_tiles * density / 1000), 0, cap)
 	habitat_at = world.time
 
+/// Returns the reason T is not a wild plant site, or null when it fits.
 /datum/flora_regrowth/proc/plant_site_error(turf/T)
 	if (!flora_ground(T))
 		return "ground"
@@ -296,6 +305,7 @@ var/global/list/regrowing_stump_list = list()
 	return null
 
 // Biomes and seasons of a plant type, read once from a real instance.
+/// Returns TRUE or FALSE for whether plant path fits climate, or null when unknown.
 /datum/flora_regrowth/proc/plant_fits(path, climate, obj/structure/farming/plant/P = null)
 	var/list/fit = plant_fit[path]
 	if (!fit && P)
@@ -308,6 +318,7 @@ var/global/list/regrowing_stump_list = list()
 	return (climate in biomes) && (season in seasons)
 
 // Grows one wild plant suited to T, or returns null.
+/// Grows a wild plant on T, favouring types that are scarce. Returns the plant or null.
 /datum/flora_regrowth/proc/grow_plant(turf/T, list/counts)
 	var/climate = ecology_outdoor_climate(T)
 	if (!climate)
@@ -337,6 +348,7 @@ var/global/list/regrowing_stump_list = list()
 	return null
 
 // Out of season, unseen wild plants wither a few at a time.
+/// Withers some wild plants that are out of season or unsuited. Returns how many withered.
 /datum/flora_regrowth/proc/wither_plants()
 	var/withered = 0
 	var/remaining = min(wild_plant_list.len, FLORA_WITHER_BUDGET * 4)
@@ -358,6 +370,7 @@ var/global/list/regrowing_stump_list = list()
 	plants_withered += withered
 	return withered
 
+/// Lets regrowing tree stumps grow back into trees by chance. Returns how many regrew.
 /datum/flora_regrowth/proc/regrow_stumps()
 	var/minutes = map ? map.stump_regrowth_minutes : 240
 	if (minutes <= 0 || season == SEASON_WINTER)
@@ -377,6 +390,7 @@ var/global/list/regrowing_stump_list = list()
 
 // Grows the stump back into its tree when the tile is still open, outdoor
 // and unwatched. Returns the new tree or null.
+/// Regrows stump S into a tree if its site is clear and unseen. Returns the tree or null.
 /datum/flora_regrowth/proc/regrow_stump(obj/structure/wild/tree_stump/regrowing/S)
 	var/turf/T = S.loc
 	if (!ecology_outdoor_climate(T) || (locate(/obj/roof) in T))
@@ -396,6 +410,7 @@ var/global/list/regrowing_stump_list = list()
 		L.change_season()
 	return W
 
+/// Runs one regrowth cycle for wild plants and stumps.
 /datum/flora_regrowth/proc/cycle()
 	if (!enabled)
 		return 0
@@ -432,6 +447,7 @@ var/global/list/regrowing_stump_list = list()
 	return grown + regrown
 
 // Started by the ticker once a round is playing, including after a world load.
+/// Starts flora regrowth automatically once the round is playing, when the map allows it.
 /proc/flora_autostart_check()
 	if (!map || !map.flora_regrowth)
 		return

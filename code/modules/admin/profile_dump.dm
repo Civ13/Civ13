@@ -5,6 +5,7 @@
 var/global/profile_dump_interval = 6000 // deciseconds (10 minutes)
 var/global/profile_dump_running = FALSE
 
+/// Writes a snapshot of the proc profiler to a timestamped file in the profile folder. Returns its path, or null.
 /proc/profile_dump_write()
 	var/snapshot = world.Profile(PROFILE_REFRESH, null, "json")
 	if (!snapshot)
@@ -13,6 +14,7 @@ var/global/profile_dump_running = FALSE
 	text2file(snapshot, path)
 	return path
 
+/// Startup hook that starts periodic profiler snapshots when the profile dump option file exists.
 /hook/startup/proc/start_profile_dump()
 	if (!fexists("config/profile-dump.txt"))
 		return TRUE
@@ -25,6 +27,7 @@ var/global/profile_dump_running = FALSE
 			sleep(profile_dump_interval)
 	return TRUE
 
+/// Debug verb to start, stop or snapshot the proc profiler.
 /client/proc/profile_dump()
 	set category = "Debug"
 	set name = "Profiler"

@@ -12,6 +12,7 @@
 
 // Each entry: action id = list(label, hint). Built per viewer so it only offers
 // what that player can actually do right now.
+/// Returns the menu entries as a list of id to label and description.
 /datum/escape_menu/proc/entries()
 	var/list/L = list()
 	L["resume"] = list("Resume", "Close this menu.")
@@ -37,9 +38,11 @@
 	L["disconnect"] = list("Disconnect", "Close the game.")
 	return L
 
+/// Returns TRUE when the persistent world's bed return option is enabled.
 /proc/escape_menu_persistent()
 	return persistence_bed_return_enabled()
 
+/// Returns the HTML of the game menu.
 /datum/escape_menu/proc/html()
 	var/list/rows = list()
 	var/list/L = entries()
@@ -51,9 +54,11 @@
 		note = "<p style='color:#cfc;font-size:11px'>This world is persistent. When you disconnect your character stays where you left it, asleep and vulnerable. Sleep in a bed first so you wake up there.</p>"
 	return "<html><head><title>Menu</title></head><body style='font-family:Verdana;font-size:12px;background:#1b1b1b;color:#ddd;margin:8px'>[note][jointext(rows, "")]</body></html>"
 
+/// Shows the game menu to its owner.
 /datum/escape_menu/proc/show()
 	show_browse(owner, html(), "window=escape_menu;size=300x655;can_resize=0")
 
+/// Closes the game menu for its owner.
 /datum/escape_menu/proc/hide()
 	show_browse(owner, null, "window=escape_menu")
 
@@ -106,6 +111,7 @@
 		if ("disconnect")
 			winset(owner, null, "command=.quit")
 
+/// Player verb: opens the game menu with resume, settings, help and disconnect.
 /client/verb/open_escape_menu()
 	set name = "Game Menu"
 	set desc = "Resume, settings, help and disconnect. Also opens with Esc."

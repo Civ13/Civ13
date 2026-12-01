@@ -20,6 +20,7 @@
 	var/done = FALSE
 
 // Draws in the background; result() waits for it.
+/// Starts rendering the reporter's view into a picture without blocking.
 /datum/bug_report_capture/proc/start(mob/M, client/C)
 	set waitfor = FALSE
 	try
@@ -28,6 +29,7 @@
 		log_admin("Bug reports: the screenshot for [C ? C.ckey : M] could not be drawn ([e]).")
 	done = TRUE
 
+/// Waits a limited time for the capture to finish and returns the picture, or null.
 /datum/bug_report_capture/proc/result()
 	for (var/i in 1 to BUG_REPORT_SHOT_WAIT)
 		if (done)
@@ -37,6 +39,7 @@
 
 // The map as the client shows it: the view size and centre of the client's eye, only the turfs
 // the eye can see (the rest stays black) and the atoms the mob can see on them.
+/// Renders what M and client C can see into an icon, or returns null when it cannot.
 /proc/bug_report_render_view(mob/M, client/C)
 	var/atom/eye = C && C.eye ? C.eye : M
 	var/turf/centre = get_turf(eye)
@@ -86,6 +89,7 @@
 		CHECK_TICK
 	return canvas
 
+/// Draws atom A onto the canvas at the given position, reusing cached flattened icons in flats.
 /proc/bug_report_draw(icon/canvas, atom/A, left, bottom, list/flats)
 	var/lying = isliving(A) && A:lying
 	var/key = "[ref(A.appearance)][lying ? "L" : ""]"
@@ -106,6 +110,7 @@
 	canvas.Blend(flat, blendMode2iconMode(A.blend_mode), x + 1, y + 1)
 
 // The saved file's name (as kept on the report), or null.
+/// Saves picture as the screenshot file for report id and returns its name, or null on failure.
 /proc/bug_report_save_screenshot(id, icon/picture)
 	if (!istype(picture, /icon) || !isnum(id))
 		return null
@@ -117,19 +122,23 @@
 		return null
 	return name
 
+/// Returns the stored path of the screenshot called name, or null when the name is not valid.
 /proc/bug_report_screenshot_path(name)
 	return bug_report_screenshot_name_valid(name) ? BUG_REPORT_SHOT_DIR + name : null
 
+/// Returns TRUE when the screenshot called name exists on disk.
 /proc/bug_report_screenshot_exists(name)
 	var/path = bug_report_screenshot_path(name)
 	return path && fexists(path)
 
+/// Deletes the stored screenshot called name, if it exists.
 /proc/bug_report_forget_screenshot(name)
 	var/path = bug_report_screenshot_path(name)
 	if (path && fexists(path))
 		fdel(path)
 
 // The uploaded picture's address for the issue, or null with why in error_out[1].
+/// Uploads report R's screenshot to the configured repository, putting any error text in error_out.
 /datum/bug_report_queue/proc/upload_screenshot(datum/bug_report/R, list/error_out)
 	var/repo = config ? config.bug_report_screenshot_repo : null
 	if (!bug_report_repo_valid(repo))

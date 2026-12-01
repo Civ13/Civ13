@@ -41,6 +41,7 @@ var/global/list/heat_source_fuel_rates = list(
 	"coal" = 240, "charcoal" = 80, "wood" = 60, "plank" = 60, "branch" = 60,
 	"bamboo" = 60, "dung" = 60, "leaf" = 30)
 
+/// Returns the kind of solid fuel item I is, or null if it is not a fuel.
 /proc/solid_fuel_kind(obj/item/I)
 	if (!istype(I))
 		return null
@@ -50,6 +51,7 @@ var/global/list/heat_source_fuel_rates = list(
 	return null
 
 // Fuel this item gives a device with these rates, or 0 if the device can't burn it.
+/// Returns the fuel value of item I using the given rates list, or 0 if it is not fuel there.
 /proc/solid_fuel_value(obj/item/I, list/rates)
 	var/kind = solid_fuel_kind(I)
 	if (!kind || !(kind in rates))
@@ -60,6 +62,7 @@ var/global/list/heat_source_fuel_rates = list(
 	return I.amount * rate
 
 // Fuel one unit of this item gives a device with these rates, ignoring any flat bonus.
+/// Returns the fuel value of a single unit of item I using the given rates list, or 0 if it is not fuel there.
 /proc/solid_fuel_unit_value(obj/item/I, list/rates)
 	var/kind = solid_fuel_kind(I)
 	if (!kind || !(kind in rates))

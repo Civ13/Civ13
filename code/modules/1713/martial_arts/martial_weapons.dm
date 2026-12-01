@@ -14,6 +14,7 @@
 // cap still applies to fights with people).
 
 // The weapon family a school drills, or null for an unarmed school.
+/// Returns the weapon family name used by the given martial school_id, or null.
 /proc/martial_school_weapon(school_id)
 	switch (school_id)
 		if ("spear")
@@ -32,6 +33,7 @@
 			return "knife"
 	return null
 
+/// Returns the player-facing name of a weapon family, such as bows or longswords.
 /proc/martial_weapon_family_name(family)
 	switch (family)
 		if ("spear")
@@ -51,6 +53,7 @@
 	return null
 
 // The weapon family of I, or null. A training sword drills any sword family.
+/// Returns the list of weapon families the item I counts as, or null if it fits none.
 /proc/martial_weapon_families(obj/item/I)
 	if (!I)
 		return null
@@ -81,10 +84,12 @@
 		return list("knife")
 	return null
 
+/// Returns the weapon family of this mob's martial school.
 /mob/living/human/proc/martial_weapon_school()
 	return martial_school_weapon(martial_school)
 
 // TRUE when I is a weapon of the followed weapon school.
+/// Returns TRUE when item I belongs to the weapon family of this mob's martial school.
 /mob/living/human/proc/martial_school_weapon_ok(obj/item/I)
 	var/family = martial_weapon_school()
 	if (!family || !I)
@@ -93,11 +98,13 @@
 	return islist(families) && (family in families)
 
 // The school weapon in the active hand, or null.
+/// Returns the held item if it is a weapon of this mob's school, otherwise null.
 /mob/living/human/proc/martial_held_school_weapon()
 	var/obj/item/I = get_active_hand()
 	return martial_school_weapon_ok(I) ? I : null
 
 // Damage (or, for bows, accuracy) multiplier for user's school with I.
+/// Returns the damage multiplier for user wielding I, higher with martial rank when I fits their school.
 /proc/martial_weapon_mult(mob/living/user, obj/item/I)
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.martial_school_weapon_ok(I))
@@ -105,6 +112,7 @@
 	return 1 + 0.05 * H.martial_move_tier()
 
 // A landed hit with I: practice for its school and the damage multiplier.
+/// Credits practice for a school weapon hit by user on target. Returns the damage multiplier.
 /proc/martial_weapon_hit(mob/living/user, obj/item/I, mob/living/target)
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.martial_school_weapon_ok(I) || !isliving(target) || target == H || target.stat == DEAD)
@@ -114,12 +122,14 @@
 	return martial_weapon_mult(user, I)
 
 // Shield and short sword parries more often behind a shield.
+/// Returns the reflex bonus from the martial school, such as holding a shield with the shield and sword school.
 /mob/living/human/proc/martial_reflex_bonus()
 	if (martial_school == "shield_sword" && istype(get_inactive_hand(), /obj/item/weapon/shield))
 		return 10
 	return 0
 
 // What a weapon school's forms need in the hands, or null when ready.
+/// Returns the reason weapon form drills are refused, or null when the mob may drill.
 /mob/living/human/proc/martial_weapon_forms_refusal()
 	var/family = martial_weapon_school()
 	if (!martial_held_school_weapon())
@@ -130,11 +140,13 @@
 	return null
 
 // Why a drill with weapon on training gear can't start, or null.
+/// Returns the reason drilling with weapon is refused, or null when allowed.
 /mob/living/human/proc/martial_weapon_drill_refusal(obj/item/weapon)
 	if (get_active_hand() != weapon || !martial_school_weapon_ok(weapon))
 		return "Drill with your school's weapon in your active hand."
 	return exercise_refusal()
 
 // A landed bayonet thrust (gun.dm): practice and damage for Bayonet Drill.
+/// Returns the bayonet damage for a gun G attack, scaled by martial weapon skill.
 /proc/martial_bayonet_damage(mob/living/user, obj/item/weapon/gun/G, mob/living/target, damage)
 	return damage * martial_weapon_hit(user, G, target)

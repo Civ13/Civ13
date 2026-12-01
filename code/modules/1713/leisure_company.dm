@@ -13,6 +13,7 @@
 #define LEISURE_DRINK_COMPANY 2 // tiles to a drinking companion
 
 // A card dealt from one player to another is a game for both.
+/// Has dealer and target play a card game, improving both moods. Returns TRUE if it counted.
 /proc/leisure_card_game(mob/living/human/dealer, mob/living/human/target)
 	if (!istype(dealer) || !istype(target) || dealer == target)
 		return FALSE
@@ -20,6 +21,7 @@
 	target.mood_leisure("a game of cards", LEISURE_CARDS, LEISURE_CARDS_GAP)
 
 // A pass between two players is a game for both.
+/// Has kicker and receiver play football, improving both moods. Returns TRUE if it counted.
 /proc/leisure_football(mob/living/human/kicker, mob/living/human/receiver)
 	if (!istype(kicker) || !istype(receiver) || kicker == receiver)
 		return FALSE
@@ -28,6 +30,7 @@
 
 // Drinking alcohol at a table with someone else awake beside you. Called on
 // every metabolism step, so the gap is checked before any scan.
+/// Improves this human's mood for drinking in company, subject to a cooldown. Returns TRUE if it counted.
 /mob/living/human/proc/leisure_drink_in_company()
 	if (stat != CONSCIOUS || !client)
 		return FALSE

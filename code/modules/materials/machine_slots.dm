@@ -32,6 +32,7 @@
 
 // machine type -> list(slot = list(part type, standard material)). The nearest listed ancestor applies.
 var/global/list/machine_slot_tables = machine_slot_tables_table()
+/// Returns the table of part slots for each machine type.
 /proc/machine_slot_tables_table()
 	return list(
 	/obj/structure/mill = list(
@@ -75,6 +76,7 @@ var/global/list/machine_precision_types = list(
 // The industrial bridge's machines (docs/workshop-spares.md): engines and oil
 // pumps. Built in a proc, not the global table, to keep the world's global
 // initialiser small. Checked after machine_slot_tables, nearest ancestor first.
+/// Returns the table of part slots for machines added later.
 /proc/machine_slot_tables_late()
 	var/static/list/late
 	if (!late)
@@ -93,6 +95,7 @@ var/global/list/machine_slot_cache = list()  // type -> slot table, or 0
 var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(material, precise))
 
 // The slot table for this machine, or null when it has no part slots.
+/// Returns the part slots of machine M, or null if it has none.
 /proc/machine_slots(obj/structure/M)
 	if (!istype(M))
 		return null
@@ -112,6 +115,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		machine_slot_cache[M.type] = cached
 	return cached || null
 
+/// Returns TRUE when machine M needs precision-made parts.
 /proc/machine_needs_precision(obj/structure/M)
 	if (istype(M, /obj/structure/engine/internal))
 		return TRUE
@@ -120,6 +124,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 			return TRUE
 	return FALSE
 
+/// Returns the fitted part lists for part_key, building the cache if needed.
 /proc/machine_key_fills(part_key)
 	if (!part_key)
 		return null
@@ -136,6 +141,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	return fills
 
 // list(material name, precise, fitted): fitted is FALSE for the part the machine was built with.
+/// Returns the part fitted in slot of machine M, or null if empty.
 /proc/machine_slot_fill(obj/structure/M, slot)
 	var/list/slots = machine_slots(M)
 	if (!slots || !slots[slot])
@@ -146,6 +152,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		return list(fill[1], fill[2], TRUE)
 	return list(slots[slot][2], FALSE, FALSE)
 
+/// Returns the wear of the part in slot of machine M.
 /proc/machine_slot_wear(obj/structure/M, slot)
 	var/list/slots = machine_slots(M)
 	var/index = slots ? slots.Find(slot) : 0
@@ -153,6 +160,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		return 0
 	return round(M.part_wear / (64 ** (index - 1))) % 64
 
+/// Sets the wear of the part in slot of machine M to wear.
 /proc/machine_set_slot_wear(obj/structure/M, slot, wear)
 	var/list/slots = machine_slots(M)
 	var/index = slots ? slots.Find(slot) : 0
@@ -163,6 +171,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	M.part_wear += (wear - machine_slot_wear(M, slot)) * place
 
 // How well one slot does its job against the part the machine is built with: 0 when worn out.
+/// Returns the performance multiplier of the part in slot of machine M.
 /proc/machine_slot_performance(obj/structure/M, slot)
 	var/list/slots = machine_slots(M)
 	var/list/fill = machine_slot_fill(M, slot)
@@ -183,6 +192,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	return performance
 
 // The whole machine goes as fast as its weakest part. 1 for a machine with no slots.
+/// Returns the overall performance multiplier of machine M, limited by its weakest part.
 /proc/machine_performance(obj/structure/M)
 	var/list/slots = machine_slots(M)
 	if (!slots)
@@ -191,10 +201,12 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	for (var/slot in slots)
 		. = min(., machine_slot_performance(M, slot))
 
+/// Returns the time machine M takes for a job that would take time at full performance.
 /proc/machine_work_time(obj/structure/M, time)
 	return time / max(PART_PERFORMANCE_MIN, machine_performance(M))
 
 // The first worn-out slot, or null.
+/// Returns the first slot of machine M whose part is worn out, or null.
 /proc/machine_broken_slot(obj/structure/M)
 	for (var/slot in machine_slots(M))
 		if (machine_slot_wear(M, slot) >= MACHINE_PART_WORN_OUT)
@@ -202,6 +214,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	return null
 
 // TRUE when the machine cannot do this job: a part is worn out, or a failing part jammed.
+/// Returns TRUE and tells user why when machine M cannot work because a part is worn out.
 /proc/machine_work_refusal(obj/structure/M, mob/user)
 	var/list/slots = machine_slots(M)
 	if (!slots)
@@ -219,6 +232,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	return FALSE
 
 // Charge wear for work done. A part lasts as long as its material does against the standard one.
+/// Adds wear to the fitted parts of machine M for the given number of jobs.
 /proc/machine_wear(obj/structure/M, jobs = 1)
 	var/list/slots = machine_slots(M)
 	for (var/slot in slots)
@@ -235,6 +249,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		if (add > 0)
 			machine_set_slot_wear(M, slot, machine_slot_wear(M, slot) + add)
 
+/// Returns a word describing how worn a part is.
 /proc/machine_wear_word(wear)
 	if (wear >= MACHINE_PART_WORN_OUT)
 		return "worn out"
@@ -244,6 +259,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 		return "worn"
 	return "sound"
 
+/// Shows user the state of machine M's fitted parts.
 /proc/machine_examine_parts(obj/structure/M, mob/user)
 	var/list/slots = machine_slots(M)
 	if (!slots)
@@ -257,6 +273,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 	to_chat(user, "Its parts: [english_list(lines)]. It works at [round(machine_performance(M) * 100)]% of its usual rate. Use a matching part on it to fit a replacement.")
 
 // Fit a part item into the slot it belongs to. TRUE when the item was handled.
+/// Fits part P from H's hand into a matching slot of machine M. Returns TRUE on success.
 /proc/machine_install_part(obj/structure/M, obj/item/machine_part/P, mob/living/human/H)
 	var/list/slots = machine_slots(M)
 	if (!slots || !istype(P) || !istype(H))
@@ -302,6 +319,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 
 // Taking a machine apart hands back the parts someone fitted, with their wear.
 // The parts it was built with are scrap, and so is a worn-out one.
+/// Drops the parts fitted in machine M onto its turf.
 /proc/machine_drop_fitted_parts(obj/structure/M)
 	var/list/slots = machine_slots(M)
 	if (!slots || !M.part_key)
@@ -432,12 +450,14 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 // Running wears an engine's bearing and valve springs: on average one job each
 // MACHINE_ENGINE_JOB_SECONDS running, so a standard set lasts about 22 hours.
 #define MACHINE_ENGINE_JOB_SECONDS 200
+/// Randomly wears the parts of running engine E.
 /proc/machine_engine_running_wear(obj/structure/engine/internal/E)
 	if (istype(E) && prob(MACHINE_RUNNING_WEAR_CHANCE))
 		machine_wear(E, 100 / (MACHINE_RUNNING_WEAR_CHANCE * MACHINE_ENGINE_JOB_SECONDS))
 #undef MACHINE_ENGINE_JOB_SECONDS
 
 // TRUE when the engine must stop: a worn-out part. Says so to whoever is near.
+/// Returns TRUE when a part of engine E is worn out and stops it.
 /proc/machine_engine_worn_out(obj/structure/engine/internal/E)
 	var/slot = machine_broken_slot(E)
 	if (!slot)
@@ -453,6 +473,7 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 
 // One pumping stroke of an oil well: TRUE when the batch may be pumped. A
 // worn-out part stops the well; a failing one may jam and lose this batch.
+/// Returns TRUE and wears oil well W when it may pump another batch, FALSE if a part is worn out.
 /proc/machine_pump_batch_allowed(obj/structure/oilwell/W)
 	if (machine_work_refusal(W, null))
 		return FALSE

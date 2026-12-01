@@ -43,6 +43,7 @@
 	return car_segments()
 
 // Speed lost each step with `held` of a train's `weight` braked.
+/// Returns the braking deceleration for the given held brake force and train weight.
 /proc/train_brake_decel(held, weight)
 	if (held <= 0)
 		return 0

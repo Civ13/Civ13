@@ -100,6 +100,7 @@
 
 // Grease or oil that can be rubbed into a garment, by reagent id:
 // list(resist percent, rain ticks it lasts).
+/// Returns the table of reagents that can waterproof clothing, with their strength and duration.
 /proc/waterproofing_reagents()
 	var/static/list/sources = list(
 		"lard" = list(60, 1800),
@@ -422,6 +423,7 @@
  * Weather reads, per tile: zone weather and moving storms alike (weather_systems.dm).
  */
 // Rain intensity falling on this mob's tile: 0 when dry or sheltered, else 1-3.
+/// Returns how hard rain is falling on this mob, from 0 when sheltered up to 3.
 /mob/living/human/proc/rain_on_mob()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -441,6 +443,7 @@
 	return 0
 
 // Wind strength on a tile, 0-3. Gales come with extreme weather.
+/// Returns the wind strength from 0 to 3 that affects umbrellas at T.
 /proc/rain_gear_wind_at(turf/T)
 	var/class = weather_at(T)
 	if (class == WEATHER_NONE)
@@ -452,6 +455,7 @@
 		return 2
 	return 0
 
+/// Returns the umbrella this mob holds that gives shelter, or null.
 /mob/living/human/proc/held_umbrella()
 	for (var/obj/item/weapon/umbrella/U in list(l_hand, r_hand))
 		if (U.shelters())
@@ -459,6 +463,7 @@
 	return null
 
 // Capes fastened over the uniform or suit.
+/// Returns the list of capes this mob wears.
 /mob/living/human/proc/worn_capes()
 	. = list()
 	for (var/obj/item/clothing/C in list(w_uniform, wear_suit))
@@ -467,6 +472,7 @@
 				. += A
 
 // Fraction (0-0.95) of rain kept off by worn gear and a held umbrella.
+/// Returns the share of rain this mob is protected from by clothing and an umbrella, up to a cap.
 /mob/living/human/proc/get_rain_protection()
 	var/dry = 1
 	for (var/obj/item/clothing/C in list(wear_suit, head) + worn_capes())
@@ -477,6 +483,7 @@
 	return min(RAIN_PROTECTION_CAP, 1 - dry)
 
 // One Life tick of rain: soak through the gaps in the gear and wear finishes.
+/// Soaks this mob's clothes a little according to the rain intensity and their rain protection.
 /mob/living/human/proc/rain_soak_step(intensity)
 	var/protection = get_rain_protection()
 	cold_wetness = min(1, cold_wetness + RAIN_WETTING_BASE * (0.5 + 0.25 * intensity) * (1 - protection))
@@ -487,6 +494,7 @@
 		U.wind_step(src, rain_gear_wind_at(get_turf(src)))
 
 // A lit fire close enough to dry clothes by.
+/// Returns TRUE when a lit brazier, heat source or fireplace is near enough to T to dry clothes.
 /proc/near_drying_fire(turf/T)
 	if (!T)
 		return FALSE
@@ -502,6 +510,7 @@
 	return FALSE
 
 // Wetness lost this tick when out of the rain.
+/// Returns how fast this mob's wet clothes dry at the given temperature.
 /mob/living/human/proc/drying_rate(loc_temp_c)
 	if (life_near_drying_fire())
 		return FIRE_DRYING_RATE
@@ -509,6 +518,7 @@
 	return (map && map.civilizations && hair_unbound_long()) ? rate * 0.9 : rate
 
 // Open umbrellas shade the wearer from hot sun outdoors.
+/// Returns the temperature felt by this mob in the shade of a held umbrella outdoors.
 /mob/living/human/proc/umbrella_shade_temperature(loc_temp_c)
 	if (loc_temp_c <= UMBRELLA_SHADE_FLOOR_C || !held_umbrella())
 		return loc_temp_c
@@ -518,17 +528,20 @@
 	return max(UMBRELLA_SHADE_FLOOR_C, loc_temp_c - UMBRELLA_SHADE_C)
 
 // Wet clothes drag on settlement maps, where wetness and cold matter.
+/// Returns the movement slowdown caused by wet clothes.
 /mob/living/human/proc/wet_clothes_slowdown()
 	if (cold_wetness <= 0 || !map || !map.civilizations)
 		return 0
 	return WET_SLOWDOWN_MAX * cold_wetness
 
+/// Returns TRUE when this mob stands in water that soaks their clothes.
 /mob/living/human/proc/in_soaking_water()
 	var/turf/T = get_turf(src)
 	if (seabed_diving_rating())
 		return FALSE
 	return (is_liquid_water(T) && !T.iscovered()) || flood_soaks(T)
 
+/// Verb that wrings the water out of the player's clothes, reducing wetness.
 /mob/living/human/verb/wring_out_clothes()
 	set name = "Wring Out Clothes"
 	set category = "IC"

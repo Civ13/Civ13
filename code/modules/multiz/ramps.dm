@@ -52,6 +52,7 @@
 
 // A section in T that continues a run of like: the same kind of ramp, facing
 // the same way. Stone and concrete gentle ramps join each other.
+/// Returns the section of the same ramp as like on turf T, or null.
 /proc/ramp_section_in(turf/T, obj/covers/like)
 	if (!T || !like)
 		return null
@@ -62,6 +63,7 @@
 
 // Sections in the run ending at R, counted down the slope from R, at most a
 // full run.
+/// Returns how many connected sections the ramp R has in a row.
 /proc/ramp_run_length(obj/covers/R)
 	. = 0
 	var/turf/T = get_turf(R)
@@ -71,6 +73,7 @@
 
 // Why R does not lead up a storey, or null when it is the high end of a full
 // run with headroom all the way up. Only that one section climbs.
+/// Returns the reason ramp R is not a working ramp, or null if it works.
 /proc/ramp_problem(obj/covers/R)
 	if (!R || !R.ramp_sections)
 		return "That isn't a ramp."
@@ -97,6 +100,7 @@
 
 // Open air over a section: no floor, trapdoor or solid thing, though people
 // may be walking through it (onto the ramp from above, or falling).
+/// Returns TRUE when turf over has enough clear space above the top of a ramp.
 /proc/ramp_headroom(turf/over)
 	if (!over || over.density || !building_open_turf(over) || trapdoor_shut_at(over))
 		return FALSE
@@ -106,6 +110,7 @@
 	return TRUE
 
 // The top section of a ramp in T that leads up a storey, or null.
+/// Returns the working ramp top on turf T, or null.
 /proc/ramp_top_in(turf/T)
 	if (!T)
 		return null
@@ -116,10 +121,12 @@
 
 // A wheelchair goes where a wheels ramp goes; stairs and an earth ramp throw
 // it out.
+/// Returns TRUE when ramp S can carry H's wheelchair.
 /proc/ramp_takes_chair(mob/living/human/H, obj/covers/S)
 	return H && S && istype(H.buckled, /obj/structure/bed/chair/wheelchair) && S.ramp_carries >= RAMP_WHEELS
 
 // Examining a section says whether the ramp reaches the storey above.
+/// Shows user whether ramp R works and why not if it does not.
 /proc/ramp_examine(obj/covers/R, mob/user)
 	if (!R || !user || !R.ramp_sections)
 		return

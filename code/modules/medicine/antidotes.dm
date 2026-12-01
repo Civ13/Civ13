@@ -12,6 +12,7 @@
 
 // Removes up to budget units of the listed reagents from the blood and stomach.
 // Returns the units removed.
+/// Binds up to budget units of the reagents in ids inside M's blood and stomach. Returns the amount bound.
 /proc/antidote_bind(mob/living/human/M, list/ids, budget)
 	. = 0
 	if (!istype(M) || budget <= 0 || !islist(ids))
@@ -28,6 +29,7 @@
 			. += bound
 
 // Called from dimercaprol's affect_blood().
+/// Binds arsenic in M in proportion to the amount removed.
 /proc/dimercaprol_bind_arsenic(mob/living/human/M, removed)
 	return antidote_bind(M, list("arsenic"), ANTIDOTE_ARSENIC_PER_UNIT * removed)
 

@@ -2,6 +2,7 @@ var/list/_client_preferences
 var/list/_client_preferences_by_key
 var/list/_client_preferences_by_type
 
+/// Returns the list of all client preference datums, building it on first use.
 /proc/get_client_preferences()
 	if (!_client_preferences)
 		_client_preferences = list()
@@ -11,6 +12,7 @@ var/list/_client_preferences_by_type
 				_client_preferences += new client_type()
 	return _client_preferences
 
+/// Returns the client preference datum with the given key.
 /proc/get_client_preference_by_key(var/preference)
 	if (!_client_preferences_by_key)
 		_client_preferences_by_key = list()
@@ -19,6 +21,7 @@ var/list/_client_preferences_by_type
 			_client_preferences_by_key[client_pref.key] = client_pref
 	return _client_preferences_by_key[preference]
 
+/// Returns the client preference datum of the given type.
 /proc/get_client_preference_by_type(var/preference)
 	if (!_client_preferences_by_type)
 		_client_preferences_by_type = list()
@@ -34,9 +37,11 @@ var/list/_client_preferences_by_type
 	var/enabled_description = "Yes"
 	var/disabled_description = "No"
 
+/// Returns TRUE when preference_mob may toggle this preference. Always allowed by default.
 /datum/client_preference/proc/may_toggle(var/mob/preference_mob)
 	return TRUE
 
+/// Hook called after this preference is toggled for preference_mob. Does nothing by default.
 /datum/client_preference/proc/toggled(var/mob/preference_mob, var/enabled)
 	return
 

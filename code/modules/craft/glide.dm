@@ -24,16 +24,19 @@
 	var/tmp/list/glide_was = null // Things whose glide_size she holds: atom = list(before, applied).
 
 // TRUE when the engine itself will glide this thing over a one-tile move.
+/// Returns TRUE when M is a plain tile-sized mover that can use the native client glide.
 /proc/craft_glides_natively(atom/movable/M)
 	return !M.step_x && !M.step_y && !M.bound_x && !M.bound_y && M.bound_width == world.icon_size && M.bound_height == world.icon_size
 
 // The glide_size that carries a thing one tile in this many ticks.
+/// Returns the glide size that covers one tile in the given time.
 /proc/craft_glide_size(time)
 	return world.icon_size * world.tick_lag / max(time, world.tick_lag)
 
 // Shows the move M has just made, by (dx, dy) tiles, as a glide lasting time.
 // was is the mover's own record of the glides it holds (atom = list(before,
 // applied)), kept so that each thing gets its own glide back afterwards.
+/// Shows M moving by dx, dy over time, using native gliding when it can or a sliding animation otherwise.
 /proc/glide_show(list/was, atom/movable/M, dx, dy, time)
 	if (craft_glides_natively(M))
 		glide_hold(was, M, craft_glide_size(time))
@@ -41,6 +44,7 @@
 	glide_slide(M, dx, dy, time)
 
 // Holds M's glide at size in was, keeping what to give back.
+/// Holds M at a native glide size for a craft, recording its old value in was.
 /proc/glide_hold(list/was, atom/movable/M, size)
 	// Another craft or vehicle held it last: that one gives its glide back first.
 	if (M.craft_glide_was && M.craft_glide_was != was)
@@ -58,6 +62,7 @@
 
 // Draws A (a thing or a tile) where it was, (dx, dy) tiles back, and slides it
 // to where it now is over time, with the view of a player who is that mob.
+/// Animates A sliding in from dx, dy tiles away over time with the given easing.
 /proc/glide_slide(atom/A, dx, dy, time, easing = LINEAR_EASING)
 	var/shift_x = dx * world.icon_size
 	var/shift_y = dy * world.icon_size
@@ -77,16 +82,19 @@
 			animate(C, pixel_x = rest_x, pixel_y = rest_y, time = time, easing = easing)
 
 // How long a slide of this many tiles into a berth is shown for, in ticks.
+/// Returns how long a dock move of the given number of tiles takes.
 /proc/glide_dock_time(tiles)
 	return clamp(tiles * 3, 10, 40)
 
 // How long a turn is shown swinging round, in ticks.
+/// Returns how long a turn takes.
 /proc/glide_turn_time()
 	return 5
 
 // Shows the place M has just taken in a turn, (dx, dy) tiles from where it
 // was. One tile is an ordinary glide; the engine does not glide a longer
 // move, so that is slid, easing in and out like a hull swinging round.
+/// Shows M moving by dx, dy, gliding for single steps and snapping for longer ones.
 /proc/glide_swing(list/was, atom/movable/M, dx, dy, time)
 	if (!dx && !dy)
 		return
@@ -97,6 +105,7 @@
 
 // Gives back the glide of whatever in was is no longer in aboard. With null,
 // of everything.
+/// Gives back the glide of everything in was that is no longer in aboard.
 /proc/glide_give_back(list/was, list/aboard)
 	if (!was || !was.len)
 		return
@@ -110,6 +119,7 @@
 		craft_glide_release(M, was)
 
 // Gives M back the glide was holds for it, if it holds one.
+/// Releases M's held glide when it was held by the list was.
 /proc/craft_glide_release(atom/movable/M, list/was)
 	if (!M)
 		return
@@ -133,6 +143,7 @@
 /atom/movable
 	var/tmp/list/craft_glide_was = null // The record of the craft holding this thing's glide.
 
+/// Gives back this mover's craft glide if another holder has not taken it.
 /atom/movable/proc/craft_glide_drop()
 	if (craft_glide_was && craft_glide_was != craft_glide_holder)
 		craft_glide_release(src, craft_glide_was)
@@ -144,6 +155,7 @@ var/global/list/craft_glide_holder = null
 // Moves M, carried by her step, to D and shows the move as her glide. The
 // engine draws a move at the glide_size the thing has when it moves, so a
 // thing that glides natively takes her pace before it moves, not after.
+/// Moves M to turf D as part of a craft step, with a glide over time when it can.
 /datum/craft_body/proc/craft_step_move(atom/movable/M, turf/D, dx, dy, time)
 	if (!glide_was)
 		glide_was = list()
@@ -176,16 +188,19 @@ var/global/list/craft_glide_holder = null
 // A floor or ladder she carries onto a tile of an added building level wakes
 // it (building_lighting.dm): her upper deck sails onto open air that nobody
 // has lit, and an unlit tile draws black for whoever climbs up to it.
+/// Tells turf D that a deck piece M has arrived on it.
 /proc/craft_deck_arrived(atom/movable/M, turf/D)
 	if (M.loc == D && (istype(M, /obj/covers) || istype(M, /obj/structure/multiz)))
 		D.craft_deck_arrived()
 
+/// Hook called when a craft deck piece arrives on this turf. Does nothing by default.
 /turf/proc/craft_deck_arrived()
 	return
 
 // TRUE when a craft may carry this thing by setting its place alone. Only
 // structure that never blocks sight or passage and has no Entered, Exited or
 // Crossed meaning of its own: a plain floor or a roof.
+/// Returns TRUE when this mover may be carried by a craft without move events. FALSE by default.
 /atom/movable/proc/craft_quiet_carry()
 	return FALSE
 
@@ -198,6 +213,7 @@ var/global/list/craft_glide_holder = null
 // Carries M to the turf D the cheap way, or returns FALSE for the full
 // forceMove(). The save gate, sight caches and level views are kept; only the
 // turf and neighbour callbacks are skipped. Never across levels or areas.
+/// Moves M to D quietly without move events when that is safe. Returns TRUE when it did.
 /proc/craft_quiet_move(atom/movable/M, turf/D)
 	var/turf/S = M.loc
 	if (!istype(S) || !istype(D) || S.z != D.z || S.loc != D.loc || !M.craft_quiet_carry())
@@ -218,6 +234,7 @@ var/global/list/craft_glide_holder = null
 		open_air_view_moved(M, S)
 	return TRUE
 
+/// Shows M gliding by dx, dy over time as part of this craft body's move.
 /datum/craft_body/proc/craft_glide(atom/movable/M, dx, dy, time)
 	if (!glide_was)
 		glide_was = list()
@@ -225,16 +242,19 @@ var/global/list/craft_glide_holder = null
 
 // After a step: gives back the glide of whatever she no longer carries. With
 // null, of everything.
+/// Gives back the glide of anything no longer in aboard.
 /datum/craft_body/proc/glide_keep(list/aboard)
 	glide_give_back(glide_was, aboard)
 
 // She has stopped: once her last step has been drawn, everything aboard
 // glides at its own pace again.
+/// Schedules the held glides to be given back shortly after the craft comes to rest.
 /datum/craft_body/proc/glide_rest(after)
 	if (!glide_was || !glide_was.len)
 		return
 	addtimer(CALLBACK(src, PROC_REF(glide_rest_now)), after + 1)
 
+/// Gives back all held glides unless the craft is still sailing.
 /datum/craft_body/proc/glide_rest_now()
 	if (craft && craft.hop_timer)
 		return

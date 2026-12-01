@@ -20,6 +20,7 @@
 var/global/list/train_platform_plan = list()
 var/global/train_platform_plan_time = -1
 
+/// Resets the cached platform plan and viewer survey for trains.
 /proc/train_platform_reset_plan()
 	train_platform_plan = list()
 	train_platform_plan_time = world.time
@@ -38,6 +39,7 @@ var/global/train_step_plain = FALSE
 // loads sit beside their section, and riders move with the train.
 #define TRAIN_VIEWER_MARGIN 9
 
+/// Surveys which players watch level z, so unwatched train steps can be simpler.
 /proc/train_step_survey(z)
 	train_step_viewers = list()
 	train_step_viewers_z = z
@@ -61,6 +63,7 @@ var/global/train_step_plain = FALSE
 #undef TRAIN_VIEWER_MARGIN
 
 // TRUE when what stands around T moves out of every viewer's reach this step.
+/// Returns TRUE when no player is watching turf T.
 /proc/train_tile_unwatched(turf/T)
 	if (!T)
 		return FALSE
@@ -77,6 +80,7 @@ var/global/train_step_plain = FALSE
 // unwatched, so the move is the bare change of place persistence_set_loc()
 // makes, without its line-of-sight calls, which reach nobody.
 // While a train drives, the move is drawn at its pace (train_glide.dm).
+/// Moves this object to dest as part of a train shift. Plain structures and items move directly, others glide.
 /atom/movable/proc/train_shift(turf/dest, plain)
 	if (!plain || !(istype(src, /obj/structure) || istype(src, /obj/item)))
 		return train_glide_set_loc(dest)
@@ -106,6 +110,7 @@ var/global/train_step_plain = FALSE
 	train_glide_after(src, origin)
 	return TRUE
 
+/// Builds the platform plan of a train, starting from its first platform.
 /proc/train_platform_plan_from(obj/structure/trains/platform/first)
 	var/list/claimed = list()
 	var/obj/structure/trains/car = first
@@ -132,6 +137,7 @@ var/global/train_step_plain = FALSE
 // down when a furnished kit is assembled, and edges: list(side, edge, style)
 // where side is TRAIN_LEFT, 0 or TRAIN_RIGHT and edge is "out", "in" (side
 // tiles only), "front" or "back".
+/// Returns the layout of the car kind, which for a custom car is stored in the kind itself.
 /proc/train_car_layout(kind)
 	// A car drawn on a train sheet carries its whole layout in its kind
 	// (train_draught.dm).
@@ -409,6 +415,7 @@ var/global/train_step_plain = FALSE
 	return layouts[kind]
 
 // How many tiles long a car of this kind is.
+/// Returns the length in tiles of the car kind.
 /proc/train_car_length(kind)
 	var/list/L = train_car_layout(kind)
 	if (!L)
@@ -417,6 +424,7 @@ var/global/train_step_plain = FALSE
 	return segs.len
 
 // The three tiles of a segment at T facing heading: left, centre, right.
+/// Returns the tiles a train platform at T covers for the given heading.
 /proc/train_platform_tiles(turf/T, heading)
 	if (!T)
 		return list(null, null, null)
@@ -424,6 +432,7 @@ var/global/train_step_plain = FALSE
 	heading = rail_arc_lay(T, heading)
 	return list(get_step(T, turn(heading, 90)), T, get_step(T, turn(heading, -90)))
 
+/// Returns TRUE when a train other than self is on turf T.
 /proc/train_centre_of_other(turf/T, obj/structure/trains/self)
 	for (var/obj/structure/trains/TR in T)
 		if (TR != self)
@@ -432,6 +441,7 @@ var/global/train_step_plain = FALSE
 
 // What a moving deck carries along: people and objects standing on it, but not
 // track, cables, flora, floor covers or the train's own parts.
+/// Returns TRUE when the train platform carries AM along with it.
 /proc/train_platform_carries(atom/movable/AM)
 	if (!AM || QDELETED(AM))
 		return FALSE
@@ -452,6 +462,7 @@ var/global/train_step_plain = FALSE
 // What is built into the line or stands beside it stays where it is when a
 // deck passes over or along it: pits and boards between the rails, posts,
 // gates, levers and the yard's coal, sand and water.
+/// Returns TRUE when AM is a fixture of the track, such as a pit, crossing, lineside post, buffer stop or lever.
 /proc/train_track_fixture(atom/movable/AM)
 	if (istype(AM, /obj/structure/rail_ash_pit) || istype(AM, /obj/structure/rail_drop_pit) || istype(AM, /obj/structure/train_crossing_boards))
 		return TRUE
@@ -1015,6 +1026,7 @@ var/global/train_step_plain = FALSE
 // wall, tree or another train. Called by process_rail_movement (trains.dm)
 // for the leading wagon before it moves.
 
+/// Returns the list of cars coupled to head, as a train consist.
 /proc/train_consist_list(obj/structure/trains/head)
 	var/list/cars = list()
 	var/obj/structure/trains/car = head
@@ -1023,6 +1035,7 @@ var/global/train_step_plain = FALSE
 		car = car.connected
 	return cars
 
+/// Returns the tiles covered by the cars of a consist.
 /proc/train_consist_tiles(list/cars)
 	var/list/tiles = list()
 	for (var/obj/structure/trains/car in cars)
@@ -1036,6 +1049,7 @@ var/global/train_step_plain = FALSE
 // Null when the step is clear, else the blocking atom.
 // cars: the train in the order it travels, when it is not head's own chain
 // (a reversing train lists its cars from the rear).
+/// Returns what blocks a train consist from moving into target along heading, or null if clear.
 /proc/train_consist_obstacle(obj/structure/trains/head, turf/target, heading, list/cars = null)
 	train_platform_reset_plan()
 	if (!cars)
@@ -1236,6 +1250,7 @@ var/global/train_step_plain = FALSE
 
 // TRUE when something solid other than a living thing fills T. A car's
 // wall or door only closes one edge of its tile, so it does not count.
+/// Returns TRUE when turf T is blocked by a wall or dense object.
 /proc/train_tile_walled(turf/T)
 	if (!T || T.density)
 		return TRUE
@@ -1248,6 +1263,7 @@ var/global/train_step_plain = FALSE
 // the kit, a bystander on the deck) would be shut inside its boiler, bunker
 // or walls. Anyone on a tile the new car made solid steps out to the nearest
 // clear tile beside it. turfs: the car's rail tiles, front first.
+/// Returns the footprint of the given turfs for a train heading.
 /proc/train_clear_footprint(list/turfs, heading)
 	var/list/footprint = list()
 	for (var/turf/T in turfs)

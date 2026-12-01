@@ -49,6 +49,7 @@ var/global/soldiers[27]
 	var/title = "Something that shouldn't exist"
 	var/list/objectives = list()
 	var/team = null
+/// Returns the base type path of this faction as text.
 /datum/faction/proc/base_type()
 	return "/datum/faction"
 

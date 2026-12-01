@@ -205,6 +205,7 @@ var/global/list/wild_herb_list = list()
 
 // Shared by every steepable herb: turns water in an open container held by
 // or next to the user into the same amount of tea.
+/// Steeps a herb in an open container of water held or adjacent to user, turning amount of water into reagent. Returns TRUE on success.
 /proc/herb_steep_into(source_name, obj/vessel, mob/user, reagent, amount, message)
 	if (!reagent || !user || QDELETED(vessel) || amount <= 0)
 		return FALSE
@@ -321,6 +322,7 @@ var/global/wild_herb_seed_wait = 0
 var/global/wild_herb_seed_report = ""
 var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a save or load
 
+/// Starts the one-time seeding of wild herb patches once the round and ecology allow it.
 /proc/wild_herb_seed_check()
 	if (wild_herb_seed_state || !map || !map.ecology_wildlife)
 		return
@@ -333,6 +335,7 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 	wild_herb_seed_state = 1
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(wild_herb_seed_run)), 1)
 
+/// Runs the wild herb seeding pass and records whether it completed or must retry.
 /proc/wild_herb_seed_run()
 	wild_herb_seed_patches()
 	// A save or load cut the pass short: wait again and retry once it is over,
@@ -340,6 +343,7 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 	wild_herb_seed_state = wild_herb_seed_interrupted ? 0 : 2
 
 // Herb types that grow in a climate.
+/// Returns the wild herb types that grow in the given climate.
 /proc/wild_herb_types_for(climate)
 	. = list()
 	if (!climate)
@@ -348,6 +352,7 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 		if (climate in wild_herb_climates(path))
 			. += path
 
+/// Returns the climates in which the wild herb type path grows.
 /proc/wild_herb_climates(path)
 	switch (path)
 		if (/obj/structure/wild/flowers/wild_herb/yarrow)
@@ -362,6 +367,7 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 			return list("temperate", "semiarid", "taiga")
 	return list()
 
+/// Returns TRUE when turf T is open grass in a climate where some wild herb can grow.
 /proc/wild_herb_site_ok(turf/T)
 	if (!T || ecology_ground(T) != ECO_GRASS)
 		return FALSE
@@ -370,6 +376,7 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 	return !ecology_site_blocked(T)
 
 // Samples the registered grass turfs instead of walking the world.
+/// Plants wild herb patches on suitable grass until the target count is reached.
 /proc/wild_herb_seed_patches(force_visible = FALSE)
 	var/herbs = 0
 	for (var/obj/structure/wild/flowers/wild_herb/H in wild_herb_list)
