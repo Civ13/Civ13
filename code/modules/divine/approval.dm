@@ -59,6 +59,7 @@
 	var/client/approver
 	var/approver_ckey
 	var/approved_deity
+	var/free = FALSE // approved by a standing grant (divine_permissions.dm), not a god's click
 
 /datum/divine_use_request/New(datum/divine_covenant_runtime/grant, spell, atom/destination, scope, lifetime = 300)
 	..()
@@ -105,6 +106,18 @@
 	log_admin("Divine use approved by [approver_ckey] as [approved_deity]: [spell_id], [scope_key]")
 	return TRUE
 
+// A standing grant: the god taught this invocation as free to use
+// (divine_permissions.dm), so no god's click is needed for this one use.
+/datum/divine_use_request/proc/approve_free()
+	if (!current() || state != "requested")
+		return FALSE
+	free = TRUE
+	approver_ckey = "standing grant"
+	approved_deity = covenant.deity_id
+	state = "approved"
+	log_admin("Divine use approved by standing grant as [approved_deity]: [spell_id], [scope_key]")
+	return TRUE
+
 /datum/divine_use_request/proc/deny(client/operator)
 	if (!current() || !covenant.operator_allowed(operator))
 		return FALSE
@@ -127,7 +140,7 @@
 		return FALSE
 	if (subject != covenant.caster || spell != spell_id || destination != target || scope != scope_key)
 		return FALSE
-	if (covenant.operator_key(approver) != approver_ckey || covenant.deity_id != approved_deity)
+	if ((!free && covenant.operator_key(approver) != approver_ckey) || covenant.deity_id != approved_deity)
 		state = "cancelled"
 		return FALSE
 	state = "consumed"

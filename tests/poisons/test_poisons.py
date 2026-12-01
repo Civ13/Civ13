@@ -81,5 +81,39 @@ class PoisonSourceTests(unittest.TestCase):
         self.assertNotIn('spawn(', self.source)
 
 
+
+class CoatingSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.source = (ROOT / 'code/modules/reagents/poison_coatings.dm').read_text(encoding='utf-8')
+
+    def test_hooks_are_called(self):
+        hooks = {
+            'code/modules/reagents/reagent_containers/glass.dm': 'poison_coat_from_container(src, attacked, user)',
+            'code/game/mob/living/carbon/human/human_defense.dm': 'poison_coating_strike(I, user, blocked)',
+            'code/game/mob/living/living_defense.dm': 'poison_coating_strike(P, P.firer, 0)',
+            'code/game/objects/items.dm': 'coating_examine(user)',
+        }
+        for path, call in hooks.items():
+            self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
+
+    def test_bullets_are_never_coated(self):
+        # Val, 2026-12-01: blades, spears, arrows, bolts and darts only.
+        self.assertIn('/obj/item/ammo_casing/coating_capacity()\n\treturn null', self.source)
+        coated = set(re.findall(r'^(/obj/item/ammo_casing/\w+)/coating_capacity\(\)', self.source, re.M))
+        self.assertEqual(coated, {'/obj/item/ammo_casing/arrow', '/obj/item/ammo_casing/bolt', '/obj/item/ammo_casing/chemdart'})
+
+    def test_coating_is_verified_only_and_logged(self):
+        start = self.source.index('/proc/poison_coat_from_container(')
+        body = self.source[start:self.source.find('\n/', start + 1)]
+        self.assertIn('poison_prep_allowed(user)', body)
+        self.assertIn('poison_prep_log(', body)
+        self.assertIn('log_attack(', self.source)
+
+    def test_coating_dries_on_real_time(self):
+        # world.time restarts at boot; a saved coating must not last forever.
+        self.assertIn('world.realtime < coating_dries_at', self.source)
+        self.assertNotIn('world.time', self.source)
+
+
 if __name__ == '__main__':
     unittest.main()

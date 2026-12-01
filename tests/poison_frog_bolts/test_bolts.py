@@ -38,8 +38,12 @@ class PoisonFrogBoltTests(unittest.TestCase):
 
     def test_bolt_branch_poisons_and_spends_a_use(self):
         branch = self.body[self.body.index('istype(CURRENT, /obj/item/ammo_casing/bolt)'):]
-        self.assertIn('/obj/item/projectile/arrow/bolt/vial/poisonous', branch)
+        # Frog poison is an ordinary coating now (poison_coatings.dm), not a 15 unit vial.
+        self.assertIn('CURRENT.apply_coating("batrachotoxin", 3, 1, 2 HOURS)', branch)
         self.assertIn('uses = (uses - 1)', branch)
+
+    def test_dipping_is_verified_only(self):
+        self.assertIn('if (!poison_prep_allowed(user))', self.body)
 
     def test_poisoned_bolt_types_exist(self):
         projectiles = (ROOT / 'code/modules/projectiles/__projectiles.dm').read_text(encoding='utf-8')

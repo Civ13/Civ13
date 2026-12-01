@@ -119,6 +119,9 @@
 	if (!P.nodamage)
 		apply_damage(damage, P.damage_type, def_zone, FALSE, P, sharp=proj_sharp, edge=proj_edge)
 
+	// A poisoned arrow, bolt or dart that pierced delivers its coating (poison_coatings.dm).
+	if (!impact.stopped && (proj_sharp || proj_edge))
+		poison_coating_strike(P, P.firer, 0)
 	// Stun, weaken and agony riders need the round to get through.
 	P.on_hit(src, impact.stopped ? 2 : 0, def_zone)
 

@@ -682,6 +682,8 @@ bullet_act
 						done = TRUE
 				if (!done)
 					Huser.awards["kills"]+=list(list(Hsrc.name,min(effective_force,100),0))
+	if (effective_force && (I.sharp || I.edge))
+		poison_coating_strike(I, user, blocked) // poison_coatings.dm
 	I.on_weapon_contact(src, user, hit_zone)
 	return blocked
 
