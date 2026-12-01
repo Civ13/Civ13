@@ -659,6 +659,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/ammo_casing/arrow/stone" = "archery",
 		"/obj/item/ammo_casing/arrow/vial" = "archery",
 		"/obj/structure/component_workbench/fletching" = "archery",
+		"/obj/structure/component_workbench/bowyer" = "archery",
+		"/obj/item/weapon/gun/projectile/bow/composite" = "archery",
 		// basic_tools
 		// Stone Age hide working (scrape, wash, dry, tan) is basic toolmaking.
 		"/obj/item/stack/material/dryhide" = "basic_tools",

@@ -1743,6 +1743,7 @@
 	desc = "An ACU pattern field cap, standard issue for the Ukrainian Ground Forces"
 	icon_state = "ukraine_cap"
 	item_state = "ukraine_cap"
+	base_state = "ukraine_cap"
 
 
 /obj/item/clothing/under/russian
@@ -1898,12 +1899,14 @@
 	desc = "An USEC pattern field cap, standard issue for USEC PMCs"
 	icon_state = "usec_cap"
 	item_state = "usec_cap"
+	base_state = "usec_cap"
 
 /obj/item/clothing/head/cap/bear
 	name = "BEAR field cap"
 	desc = "A BEAR pattern field cap, standard issue for BEAR PMCs"
 	icon_state = "bear_cap"
 	item_state = "bear_cap"
+	base_state = "bear_cap"
 
 //african militias
 /obj/item/clothing/under/warband1

@@ -180,6 +180,9 @@
 
 /obj/item/weapon/gun/projectile/bow/examine(mob/user)
 	..()
+	var/made = bowyer_summary() // bowyer.dm
+	if (made)
+		to_chat(user, SPAN_NOTICE(made))
 	if (can_lob)
 		to_chat(user, SPAN_NOTICE("It is set to [lob_mode ? "lob arrows high over cover" : "shoot straight"]. Alt-click it to switch."))
 

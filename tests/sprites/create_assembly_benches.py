@@ -1,20 +1,25 @@
 """Hand-placed sprites for the assembly benches in icons/obj/assembly_benches.dmi.
 The tool, armor and weapon assembly workbenches, the fletcher's bench and the
 toolsmith's bench all borrowed the plain `workbench` of icons/obj/structures.dmi
-(three of them only tinted); here each gets a side-on bench that shows its trade:
+(three of them only tinted); here each gets a side-on bench that shows its trade,
+and the bowyer's bench joins them in the same style:
 
   tool_bench        a leg vise, a hatchet being hafted and a mallet
   armor_bench       a leather cuirass on a stand, a bolt of cloth and shears
   weapon_bench      a rack of spears and a grindstone
   fletcher_bench    a pot of fletched arrows, an arrow in the jig and goose feathers
   toolsmith_bench   an iron-topped bench with ingots, a hammer and a pickaxe
+  bowyer_bench      a stave drawn on a tillering tree, a coil of bowstring and a
+                    strung bow leaning on the bench
 
 Every pixel is placed by this script from a fixed palette (Pillow only); no
 external or generated artwork. The timber, leather, iron and steel colours are
 those of icons/obj/workshop_machines.dmi and icons/obj/wire_bench.dmi.
 
 Run with Pillow to reproduce the sheet. `--check` verifies the committed sheet
-matches and `--preview <png>` writes a before and after review sheet.
+matches and `--preview <png>` writes a before and after review sheet (the
+bowyer's bench is new, so its "before" is the plain workbench).
+`--compare <png> <state>...` writes the named states side by side at 4x.
 Released under Civ13 AGPL-3.0.
 """
 import sys
@@ -246,6 +251,56 @@ def toolsmith_bench():
     return f
 
 
+# bowstring: flax and gut, light, mid, shade
+STRING = [(226, 208, 160), (190, 168, 118), (140, 120, 80)]
+
+
+def bowyer_bench():
+    f = Frame()
+    bench(f, shelf=True)
+    # tillering tree at the left: a notched post on a foot block
+    f.rect(4, 17, 9, 18, TIMBER[3])
+    f.hline(4, 9, 17, TIMBER[2])
+    f.rect(6, 4, 7, 16, TIMBER[2])
+    f.vline(6, 4, 16, TIMBER[1])
+    for y in (8, 11, 14):                                   # notches
+        f.put(7, y, TIMBER[4])
+    # the stave in its cradle, grip on the post, both limbs drawn down evenly
+    for x, y in ((1, 6), (2, 5), (3, 4), (4, 3), (5, 3), (6, 2), (7, 2),
+                 (8, 3), (9, 3), (10, 4), (11, 5), (12, 6)):
+        f.put(x, y, ASH[0])
+        f.put(x, y + 1, ASH[2])
+    f.pts(HIDE[2], (6, 2), (7, 2), (6, 3), (7, 3))          # grip
+    # the tillering string, hooked into the middle notch
+    f.pts(STRING[0], (2, 8), (3, 9), (4, 10), (5, 11),
+          (11, 8), (10, 9), (9, 10), (8, 11))
+    f.put(8, 11, STRING[1])
+    # a coil of bowstring and a few shavings on the bench
+    f.pts(STRING[0], (14, 15), (15, 15), (16, 15), (13, 16), (13, 17))
+    f.pts(STRING[1], (17, 16), (17, 17), (14, 18), (15, 18), (16, 18), (14, 16))
+    f.pts(STRING[2], (16, 17), (13, 18))
+    f.pts(STRING[1], (18, 18), (19, 18))                    # loose end
+    f.pts(ASH[0], (11, 18), (21, 18))
+    f.put(20, 17, ASH[1])
+    # a finished bow leaning on the right end, strung
+    limb = ((23, 18), (24, 17), (25, 16), (26, 15), (27, 14), (28, 13), (28, 12),
+            (29, 11), (29, 10), (29, 9), (29, 8), (29, 7), (28, 6), (28, 5),
+            (27, 4), (26, 3), (25, 2), (24, 1))
+    for x, y in limb:
+        f.put(x, y, TIMBER[1])
+        f.put(x - 1, y, TIMBER[3])
+    f.pts(TIMBER[0], (29, 8), (29, 9), (29, 10))
+    f.pts(HIDE[3], (28, 9), (29, 9), (28, 10), (29, 10))    # wrapped grip
+    for y in range(2, 17):                                  # the string
+        f.put(23, y, STRING[0])
+    # stave blanks on the shelf
+    f.hline(9, 22, 26, ASH[1])
+    f.hline(11, 22, 25, ASH[2])
+    f.hline(9, 10, 25, ASH[0])
+    f.outline()
+    return f
+
+
 def states():
     """[(state, frame)] in sheet order."""
     return [
@@ -254,6 +309,7 @@ def states():
         ('weapon_bench', weapon_bench()),
         ('fletcher_bench', fletcher_bench()),
         ('toolsmith_bench', toolsmith_bench()),
+        ('bowyer_bench', bowyer_bench()),
     ]
 
 
@@ -314,8 +370,8 @@ def preview(path, scale=6):
     """Each bench before and after on grass, a wooden floor and stone, then at
     the 1x and 2x sizes the Crafting window and the world show them."""
     names = ['tool assembly workbench', 'armor assembly workbench', 'weapon assembly workbench',
-             "fletcher's bench", "toolsmith's bench"]
-    tints = [None, None, (200, 162, 122), (167, 184, 138), (154, 163, 173)]
+             "fletcher's bench", "toolsmith's bench", "bowyer's bench"]
+    tints = [None, None, (200, 162, 122), (167, 184, 138), (154, 163, 173), None]
     grounds = ((98, 122, 78, 255), (132, 100, 66, 255), (120, 118, 112, 255))
     pad, label = 8, 16
     big = 32 * scale
@@ -347,12 +403,32 @@ def preview(path, scale=6):
     out.save(path)
 
 
+def compare(path, names, scale=4):
+    """The named states in a row on grass, a wooden floor and stone."""
+    art = {name: fr.image() for name, fr in states()}
+    grounds = ((98, 122, 78, 255), (132, 100, 66, 255), (120, 118, 112, 255))
+    pad, label, big = 8, 14, 32 * scale
+    cell = big + pad
+    out = Image.new('RGBA', (pad + len(names) * cell, pad + label + len(grounds) * cell), (24, 24, 24, 255))
+    draw = ImageDraw.Draw(out)
+    for i, name in enumerate(names):
+        draw.text((pad + i * cell, pad), name, fill=(230, 230, 230, 255))
+        for g, bg in enumerate(grounds):
+            tile = Image.new('RGBA', (big, big), bg)
+            tile.alpha_composite(art[name].resize((big, big), Image.NEAREST))
+            out.paste(tile, (pad + i * cell, pad + label + g * cell))
+    out.save(path)
+
+
 if __name__ == '__main__':
     if '--check' in sys.argv:
         if not check():
             sys.exit('stale sheet: ' + str(SHEET))
         print('assembly bench sheet matches')
-    else:
+    elif '--compare' not in sys.argv:
         write_dmi()
-    if '--preview' in sys.argv:
+    if '--compare' in sys.argv:
+        at = sys.argv.index('--compare')
+        compare(sys.argv[at + 1], sys.argv[at + 2:])
+    elif '--preview' in sys.argv:
         preview(sys.argv[sys.argv.index('--preview') + 1])

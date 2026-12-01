@@ -829,11 +829,9 @@
 		qdel(src)
 		return
 	if (!override_sprite)
-		stock_img = image("icon" = src.icon, "icon_state" = src.stock_type)
+		set_part_images()
 		overlays += stock_img
-		barrel_img = image("icon" = src.icon, "icon_state" = src.barrel_type)
 		overlays += barrel_img
-		receiver_img = image("icon" = src.icon, "icon_state" = src.receiver_type)
 		overlays += receiver_img
 		if (feeding_type == "Open (Belt-Fed)" || feeding_type == "External Magazine" || feeding_type == "Large External Magazine")
 			feeding_img = image("icon" = src.icon, "icon_state" = "[src.feeding_type]_unloaded")
@@ -927,9 +925,6 @@
 			max_shells = 10
 			weight = 3.85
 			load_delay = 8
-			firemodes = list(
-				list(name = "semiauto", burst=1, move_delay=2, fire_delay=6)
-				)
 		if ("Open-Bolt (small)")
 			item_state = "pps"
 			stat = "machinegun"
@@ -939,9 +934,6 @@
 			sel_mode = 1
 			full_auto = TRUE
 			attachment_slots = ATTACH_BARREL|ATTACH_IRONSIGHTS
-			firemodes = list(
-				list(name = "automatic", burst=1, burst_delay=1, recoil=1, move_delay=5)
-			)
 			load_method = MAGAZINE
 			load_delay = 8
 			equiptimer -= 1
@@ -955,9 +947,6 @@
 			w_class = ITEM_SIZE_HUGE
 			heavy = TRUE
 			attachment_slots = ATTACH_BARREL|ATTACH_IRONSIGHTS
-			firemodes = list(
-				list(name = "automatic", burst=1, burst_delay=1.3, recoil = 1.6, move_delay=8),
-			)
 			weight = 10
 			slot_flags = 0
 			force = 20
@@ -982,10 +971,6 @@
 			fire_sound = 'sound/weapons/guns/fire/rifle.ogg'
 			weight = 3.47
 			slot_flags = SLOT_SHOULDER
-			firemodes = list(
-				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil=0.7, move_delay=2),
-				list(name = "automatic", burst=1, burst_delay=1.2, recoil=1.3, move_delay=4),
-				)
 			sel_mode = 1
 			attachment_slots = ATTACH_IRONSIGHTS|ATTACH_BARREL
 			load_delay = 8
@@ -1002,11 +987,6 @@
 			fire_sound = 'sound/weapons/guns/fire/rifle.ogg'
 			weight = 3.47
 			slot_flags = SLOT_SHOULDER
-			firemodes = list(
-				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil=0.7, move_delay=2),
-				list(name = "3-round-burst", burst=3, burst_delay=1.3, recoil=0.9, move_delay=3),
-				list(name = "automatic", burst=1, burst_delay=1.2, recoil=1.3, move_delay=4),
-				)
 			sel_mode = 1
 			attachment_slots =ATTACH_IRONSIGHTS|ATTACH_BARREL
 			load_delay = 8
@@ -1118,16 +1098,64 @@
 			tempdesc = "9x22mm nambu rounds"
 
 	desc = "A gun chambered in [tempdesc] with a [lowertext(feeding_type)]. It has a [lowertext(stock_type)] and a [lowertext(barrel_type)]."
+	set_firemodes()
+	// The receiver set the gun's own weight after New() took it as the
+	// configuration baseline; take it again so fitting or removing an
+	// attachment, a world load or region travel keeps it.
+	configuration_base_weight = weight
+	recompute_configuration()
+	update_icon()
+
+// The drawn parts of a gun without its own sprite. Images are not saved and
+// cannot travel, so a rebuilt gun draws them again.
+/obj/item/weapon/gun/projectile/custom/proc/set_part_images()
+	stock_img = image("icon" = src.icon, "icon_state" = src.stock_type)
+	barrel_img = image("icon" = src.icon, "icon_state" = src.barrel_type)
+	receiver_img = image("icon" = src.icon, "icon_state" = src.receiver_type)
+
+// The fire modes a receiver gives, as /datum/firemode properties; an empty
+// list means the one default mode.
+/obj/item/weapon/gun/projectile/custom/proc/custom_firemode_specs()
+	switch (receiver_type)
+		if ("Semi-Auto (large)")
+			return list(
+				list(name = "semiauto", burst=1, move_delay=2, fire_delay=6)
+				)
+		if ("Open-Bolt (small)")
+			return list(
+				list(name = "automatic", burst=1, burst_delay=1, recoil=1, move_delay=5)
+			)
+		if ("Open-Bolt (large)")
+			return list(
+				list(name = "automatic", burst=1, burst_delay=1.3, recoil = 1.6, move_delay=8),
+			)
+		if ("Dual Selective Fire")
+			return list(
+				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil=0.7, move_delay=2),
+				list(name = "automatic", burst=1, burst_delay=1.2, recoil=1.3, move_delay=4),
+				)
+		if ("Triple Selective Fire")
+			return list(
+				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil=0.7, move_delay=2),
+				list(name = "3-round-burst", burst=3, burst_delay=1.3, recoil=0.9, move_delay=3),
+				list(name = "automatic", burst=1, burst_delay=1.2, recoil=1.3, move_delay=4),
+				)
+	return list()
+
+// Fire modes are datums, which region travel cannot carry either: a gun
+// rebuilt after a trip came back with none and could not fire. They are made
+// again from the receiver, keeping the selected mode when it still exists.
+/obj/item/weapon/gun/projectile/custom/proc/set_firemodes()
+	firemodes = list()
+	for (var/list/spec in custom_firemode_specs())
+		firemodes += new firemode_type(spec)
 	if (!firemodes.len)
 		firemodes += new firemode_type
-	else
-		for (var/i in 1 to firemodes.len)
-			firemodes[i] = new firemode_type(firemodes[i])
-
 	for (var/datum/firemode/FM in firemodes)
 		if (FM.fire_delay == -1)
 			FM.fire_delay = fire_delay
-	update_icon()
+	if (!isnum(sel_mode) || sel_mode < 1 || sel_mode > firemodes.len)
+		sel_mode = 1
 
 // Which magazines the gun takes follows from its receiver and feeding system
 // alone. good_mags is a list of types, which region travel cannot carry, so a
@@ -1180,11 +1208,17 @@
 			magazine_type = /obj/item/ammo_magazine/emptybelt
 			good_mags = list(/obj/item/ammo_magazine/emptybelt)
 
-// A gun rebuilt by a world load or region travel gets its magazines back.
+// A gun rebuilt by a world load or region travel gets its magazines and fire
+// modes back.
 /obj/item/weapon/gun/projectile/custom/after_load()
 	..()
 	if (receiver_type != "none" && feeding_type != "none")
 		set_magazine_compatibility()
+	if (receiver_type != "none")
+		set_firemodes()
+		if (!override_sprite)
+			set_part_images()
+		update_icon()
 
 /obj/item/weapon/gun/projectile/custom/update_icon()
 	if (!override_sprite)
