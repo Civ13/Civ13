@@ -48,6 +48,8 @@ Where one land carries on into the next, you can simply walk across. There is no
 
 You come out three tiles inside the facing edge of the other land, about as far along it as you were, always on dry ground. Everything else works as for [walking between North and South America](../maps/The_Americas.md#walking-between-north-and-south-america): you take what you wear and carry, a mount, one led animal, a hand cart, a bicycle or a carriage, your wounds come with you, and the other land must be running or asleep.
 
+A car, truck or tank can drive across the same borders too. Drive forward off the edge with your crew aboard and the vehicle comes through whole, three tiles inside the facing edge, facing on, with you back at the wheel and your crew and cargo aboard. Reversing over the edge does not cross. If something aboard cannot travel, or a crew member cannot, the vehicle stays put and you are told why; try again after fixing it. Bicycles and carriages cross as above, and boats, ships and planes travel their own ways.
+
 A whole train can drive across the same borders on a railway that reaches the edge on both sides (see [Driving into a neighbouring land](Guide_to_Trains.md#driving-into-a-neighbouring-land)).
 
 Seas are not walked: Gaia, Greenland and Antarctica, and the crossing between Asia and North America, are reached by ship or plane.
