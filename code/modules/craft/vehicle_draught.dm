@@ -27,27 +27,35 @@
 
 // What the vehicle is built on. "frames" are the frame keys it takes; a
 // plane's sizes are its airframe's (aircraft_assembly.dm).
-var/global/list/vehicle_draught_axes = list(
+var/global/list/vehicle_draught_axes = vehicle_draught_axes_table()
+/proc/vehicle_draught_axes_table()
+	return list(
 	"car" = list("name" = "light axis", "path" = /obj/structure/vehicleparts/axis/car, "cost" = list("steel" = 10), "frames" = list("s", "w")),
 	"heavy" = list("name" = "heavy axis", "path" = /obj/structure/vehicleparts/axis/heavy, "cost" = list("steel" = 30), "frames" = list("s", "w")),
 	"plane" = list("name" = "airframe controls", "path" = /obj/structure/vehicleparts/axis/aircraft/airframe, "cost" = list("steel" = 12), "frames" = list("a")),
 )
 
-var/global/list/vehicle_draught_frames = list(
+var/global/list/vehicle_draught_frames = vehicle_draught_frames_table()
+/proc/vehicle_draught_frames_table()
+	return list(
 	"s" = list("name" = "steel vehicle frame", "path" = /obj/structure/vehicleparts/frame, "cost" = list("steel" = 2)),
 	"w" = list("name" = "wood vehicle frame", "path" = /obj/structure/vehicleparts/frame/wood, "cost" = list("wood" = 2)),
 	"a" = list("name" = "airframe section", "path" = /obj/structure/vehicleparts/frame/car/aircraft/section, "cost" = list("steel" = 4)),
 )
 
 // What runs under a frame. Only the four corners' are fitted.
-var/global/list/vehicle_draught_movers = list(
+var/global/list/vehicle_draught_movers = vehicle_draught_movers_table()
+/proc/vehicle_draught_movers_table()
+	return list(
 	"W" = list("name" = "rubber wheel", "path" = /obj/structure/vehicleparts/movement, "cost" = list("steel" = 1)),
 	"K" = list("name" = "tank track", "path" = /obj/structure/vehicleparts/movement/tracks, "cost" = list("steel" = 4)),
 )
 
 // What can stand on a frame. "E" is the sheet's own engine. "crew" is how
 // many people the part seats; "with" are paths that stand with it.
-var/global/list/vehicle_draught_parts = list(
+var/global/list/vehicle_draught_parts = vehicle_draught_parts_table()
+/proc/vehicle_draught_parts_table()
+	return list(
 	"E" = list("name" = "engine", "path" = /obj/structure/engine/internal),
 	"Y" = list("name" = "small fuel tank (120u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/small, "cost" = list("steel" = 10), "tank" = TRUE),
 	"M" = list("name" = "medium fuel tank (180u)", "path" = /obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank, "cost" = list("steel" = 15), "tank" = TRUE),
@@ -63,7 +71,9 @@ var/global/list/vehicle_draught_parts = list(
 
 // The engines the engine maker makes (engines.dm): steel per 1000 cc, the
 // sizes it allows and what each burns.
-var/global/list/vehicle_draught_engines = list(
+var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
+/proc/vehicle_draught_engines_table()
+	return list(
 	"gasoline" = list("name" = "4-stroke gasoline engine", "path" = /obj/structure/engine/internal/gasoline, "steel" = 50, "min" = 80, "max" = 30000, "fuels" = list("gasoline")),
 	"twostroke" = list("name" = "2-stroke gasoline engine", "path" = /obj/structure/engine/internal/gasoline/twostroke, "steel" = 40, "min" = 49, "max" = 1000, "fuels" = list("gasoline")),
 	"efficient" = list("name" = "high efficiency gasoline engine", "path" = /obj/structure/engine/internal/gasoline/efficient, "steel" = 100, "min" = 100, "max" = 30000, "fuels" = list("gasoline")),

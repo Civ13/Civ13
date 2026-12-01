@@ -2701,7 +2701,7 @@ class StanceTests(unittest.TestCase):
 
     def test_stance_slots_match_the_game(self):
         source = (ROOT / "code/modules/persistence/region_travel.dm").read_text(encoding="utf-8")
-        listed = re.search(r"region_travel_slots = list\(([^)]*)\)", source).group(1)
+        listed = re.search(r"region_travel_slots_table\(\)\n\treturn list\(([^)]*)\)", source).group(1)
         slots = [name for name in re.findall(r'"(\w+)" =', listed) if name not in ("l_hand", "r_hand")]
         self.assertEqual(sorted(slots), sorted(autopilot.EQUIP_SLOTS))
 

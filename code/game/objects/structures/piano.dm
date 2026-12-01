@@ -33,7 +33,9 @@
 	return FALSE
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
-/obj/structure/piano/var/static/list/samples = list(
+/obj/structure/piano/var/static/list/samples = piano_samples_table()
+/proc/piano_samples_table()
+	return list(
 	"Cn1" = 'sound/piano/Cn1.ogg',
 	"C#1" = 'sound/piano/C#1.ogg',
 	"Db1" = 'sound/piano/Db1.ogg',

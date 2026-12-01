@@ -8,7 +8,9 @@
 
 #define TRADE_POST_MAX_AMOUNT 2000
 
-var/global/list/transfer_trade_goods = list(
+var/global/list/transfer_trade_goods = transfer_trade_goods_table()
+/proc/transfer_trade_goods_table()
+	return list(
 	"wood" = /obj/item/stack/material/wood,
 	"stone" = /obj/item/stack/material/stone,
 	"quarried stone" = /obj/item/stack/material/stone/quarried,

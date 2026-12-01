@@ -75,6 +75,9 @@ def main():
     parser.add_argument("--only", help="check only labels containing this text (no known-loss comparison)")
     parser.add_argument("--write", action="store_true", help="rewrite known_losses.txt from this run")
     args = parser.parse_args()
+    if args.only and args.write:
+        parser.error("--write needs a full run; it cannot be combined with --only")
+    args.byond_bin = args.byond_bin.resolve()
     output = args.output.resolve()
     if output.exists() and any(output.iterdir()):
         raise SystemExit(f"Evidence directory is not empty: {output}")
@@ -116,14 +119,20 @@ def main():
         result = json.loads((output / "result.json").read_text())
         found = sorted({loss_key(row) for row in result.get("losses", [])})
         (output / "losses.txt").write_text("\n".join(result.get("losses", [])) + "\n", encoding="utf-8")
-        if args.write and result.get("passed"):
-            KNOWN.write_text("# Written by run.py --write: add the reason for each group by hand.\n"
-                             + "".join(row + "\n" for row in found), encoding="utf-8")
         if args.only:
             print("\n".join(result.get("losses", [])))
             (output / "records.txt").write_text("\n".join(result.get("records", [])) + "\n", encoding="utf-8")
+            if not result.get("passed"):
+                raise SystemExit(f"Probe failed in {result.get('failed_phase')}: {result.get('failure')}")
             return
         known, sometimes = known_losses()
+        if args.write and result.get("passed"):
+            # Random pairs stay as they were written; only the fixed list is rebuilt.
+            fixed_rows = [row for row in found if not any(fnmatch.fnmatchcase(row, pattern) for pattern in sometimes)]
+            KNOWN.write_text("# Written by run.py --write: add the reason for each group by hand.\n"
+                             + "".join(row + " ?\n" for row in sorted(sometimes))
+                             + "".join(row + "\n" for row in fixed_rows), encoding="utf-8")
+            known, sometimes = known_losses()
         new_losses = [row for row in found if row not in known
                       and not any(fnmatch.fnmatchcase(row, pattern) for pattern in sometimes)]
         fixed = sorted(known - set(found))

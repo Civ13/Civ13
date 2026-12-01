@@ -124,7 +124,9 @@ var/global/list/tailoring_catalogue = null
 // Piece state -> list(research node, extra fabric, body parts it covers).
 // Pieces not listed need only the body's own knowledge, no extra fabric, and
 // cover nothing the body does not.
-var/global/list/tailoring_piece_info = list(
+var/global/list/tailoring_piece_info = tailoring_piece_info_table()
+/proc/tailoring_piece_info_table()
+	return list(
 	"tl_sleeve_long" = list("weaving", 1, ARMS),
 	"tl_neck_v" = list("tailoring", 0, 0),
 	"tl_neck_high" = list("fine_garments", 0, 0),
@@ -173,7 +175,9 @@ var/global/list/tailoring_piece_info = list(
 // arrows, and a tone multiplied into every dye (wool takes colour darker, and
 // leather shows its own tan through every dye). Leather is for gloves,
 // footwear and belts only, whose warmth and protection come from the item.
-var/global/list/tailoring_fabrics = list(
+var/global/list/tailoring_fabrics = tailoring_fabrics_table()
+/proc/tailoring_fabrics_table()
+	return list(
 	"cloth" = list("stack" = /obj/item/stack/material/cloth, "name" = "linen", "under_cold" = 240, "suit_cold" = 225, "padding" = 0, "tone" = "#ffffff"),
 	"woolcloth" = list("stack" = /obj/item/stack/material/woolcloth, "name" = "wool", "under_cold" = 225, "suit_cold" = COAT_MIN_COLD_PROTECTION_TEMPERATURE, "padding" = 5, "tone" = "#e6dccb"),
 	"leather" = list("stack" = /obj/item/stack/material/leather, "name" = "leather", "under_cold" = 240, "suit_cold" = 225, "padding" = 0, "tone" = "#cfa97c"))
@@ -230,7 +234,9 @@ var/global/list/tailoring_fabrics = list(
 // Dyes by knowledge. Natural dyes come with weaving, mordanted dyes with
 // classical dress and costly dyes with fine garments; textile mills mix any
 // colour. Colour name -> hex, all lower case.
-var/global/list/tailoring_dye_tiers = list(
+var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
+/proc/tailoring_dye_tiers_table()
+	return list(
 	"weaving" = list("undyed" = "#ffffff", "oatmeal" = "#d8ccb0", "walnut brown" = "#6e4c30", "ochre yellow" = "#c8962e", "red ochre" = "#9a4a2e", "charcoal grey" = "#4c4a48", "pale woad blue" = "#7890a8", "moss green" = "#74805a"),
 	"classical_dress" = list("madder red" = "#a8342c", "weld yellow" = "#d6c050", "woad blue" = "#3e5a86", "forest green" = "#3e6a3a", "lichen purple" = "#7a3e6e", "oak-gall black" = "#2a2826", "rose madder" = "#c8707a", "saffron orange" = "#d88a2a"),
 	"fine_garments" = list("kermes crimson" = "#b01c30", "indigo navy" = "#232f58", "royal purple" = "#5e1a48", "cochineal scarlet" = "#d0302a", "verdigris teal" = "#3a8a80", "gold yellow" = "#e0b030", "sky blue" = "#6aa0d8", "rose pink" = "#e0a0b0"))

@@ -26,7 +26,11 @@ var/global/list/province_rich_busy = list()
 
 // Resource -> the ore a rich seam gives and its per-load amount range.
 /proc/province_rich_ores()
-	var/static/list/ores = list(
+	var/static/list/ores = province_rich_ores_table()
+	return ores
+
+/proc/province_rich_ores_table()
+	return list(
 		"copper" = list(/obj/item/stack/ore/copper, 6, 10),
 		"tin" = list(/obj/item/stack/ore/tin, 6, 10),
 		"iron" = list(/obj/item/stack/ore/iron, 6, 10),
@@ -40,7 +44,6 @@ var/global/list/province_rich_busy = list()
 		"bauxite" = list(/obj/item/stack/ore/bauxite, 3, 5),
 		"uranium" = list(/obj/item/stack/ore/uranium, 1, 2),
 	)
-	return ores
 
 // The age each resource opens at, as the rock walls give it (floor_attackby.dm).
 /proc/province_rich_age(resource)

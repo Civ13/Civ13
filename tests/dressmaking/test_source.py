@@ -104,7 +104,7 @@ class TailoringTests(unittest.TestCase):
             with self.subTest(state=state):
                 self.assertGreaterEqual(worn.get(state, 0), 4)
                 self.assertIn(state, item)
-        info = re.search(r'var/global/list/tailoring_piece_info = list\((.*?)\)\n\n', SOURCE, re.S)[1]
+        info = re.search(r'var/global/list/tailoring_piece_info = tailoring_piece_info_table\(\)\n/proc/tailoring_piece_info_table\(\)\n\treturn list\((.*?)\)\n\n', SOURCE, re.S)[1]
         for state, node, cost in re.findall(r'"(tl_\w+)" = list\("(\w+)", (\d+), [^)]*\)', info):
             with self.subTest(piece=state):
                 self.assertIn(state, states)
@@ -142,7 +142,7 @@ class TailoringTests(unittest.TestCase):
                 self.assertLessEqual(1 + len(re.findall(r'"\w+" = (?:list\(|\w+\.Copy\(\))', line.split('"options" = ', 1)[1].split('"node"')[0])), 6)
                 if body_id != 'made_sash':
                     self.assertIn('"fabrics" = ', line)
-        info = re.search(r'var/global/list/tailoring_piece_info = list\((.*?)\)\n\n', SOURCE, re.S)[1]
+        info = re.search(r'var/global/list/tailoring_piece_info = tailoring_piece_info_table\(\)\n/proc/tailoring_piece_info_table\(\)\n\treturn list\((.*?)\)\n\n', SOURCE, re.S)[1]
         for state, covers in re.findall(r'"(tl_(?:glove|gloves|boot|boots|shoes|waist)\w*)" = list\("\w+", \d+, ([^)]*)\)', info):
             self.assertEqual(covers, '0', state)
         for path in ('/obj/item/clothing/gloves/thick/leather/tailored', '/obj/item/clothing/shoes/tailored',
@@ -152,7 +152,7 @@ class TailoringTests(unittest.TestCase):
                 self.assertIn('tailoring_named_items -= src', adapter.extract(SOURCE, path + '/Destroy'))
         refresh = adapter.extract(SOURCE, '/obj/item/clothing/proc/tailoring_refresh')
         self.assertIn('if (design_fabric && (body["slot"] in list("under", "suit", "head")))', refresh)
-        fabrics = re.search(r'var/global/list/tailoring_fabrics = list\((.*?)\)\n\n', SOURCE, re.S)[1]
+        fabrics = re.search(r'var/global/list/tailoring_fabrics = tailoring_fabrics_table\(\)\n/proc/tailoring_fabrics_table\(\)\n\treturn list\((.*?)\)\n\n', SOURCE, re.S)[1]
         self.assertIn('"leather" = list("stack" = /obj/item/stack/material/leather', fabrics)
         fits = adapter.extract(SOURCE, '/proc/tailoring_body_fits')
         self.assertIn('body["fabrics"] ? body["fabrics"] : TAILORING_WOVEN', fits)
@@ -169,7 +169,7 @@ class TailoringTests(unittest.TestCase):
 
     def test_bags_and_bandoliers_are_restyled_without_changing_function(self):
         styling = (ROOT / 'code/modules/1713/bag_styling.dm').read_text()
-        kinds = re.search(r'var/global/list/bag_style_kinds = list\((.*?)\)\)\n', styling, re.S)[1]
+        kinds = re.search(r'var/global/list/bag_style_kinds = bag_style_kinds_table\(\)\n/proc/bag_style_kinds_table\(\)\n\treturn list\((.*?)\)\)\n', styling, re.S)[1]
         rows = dict((path, (bag, re.findall(r'"(\w+)"', zones))) for path, bag, zones in
                     re.findall(r'"(/obj/item/[\w/]+)" = list\("(\w+)", list\(([^)]*)\)', kinds))
         self.assertEqual(sorted(bag for bag, _ in rows.values()),
@@ -231,10 +231,10 @@ class TailoringTests(unittest.TestCase):
         self.assertIn('if (tailoring_body(garment.design_body))', attack)
 
     def test_fabric_and_dyes(self):
-        fabrics = re.search(r'var/global/list/tailoring_fabrics = list\((.*?)\)\n\n', SOURCE, re.S)[1]
+        fabrics = re.search(r'var/global/list/tailoring_fabrics = tailoring_fabrics_table\(\)\n/proc/tailoring_fabrics_table\(\)\n\treturn list\((.*?)\)\n\n', SOURCE, re.S)[1]
         self.assertIn('"cloth" = list("stack" = /obj/item/stack/material/cloth', fabrics)
         self.assertIn('"woolcloth" = list("stack" = /obj/item/stack/material/woolcloth', fabrics)
-        dyes = re.search(r'var/global/list/tailoring_dye_tiers = list\((.*?)\)\n\n', SOURCE, re.S)[1]
+        dyes = re.search(r'var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table\(\)\n/proc/tailoring_dye_tiers_table\(\)\n\treturn list\((.*?)\)\n\n', SOURCE, re.S)[1]
         colors = re.findall(r'"(#[0-9a-f]{6})"', dyes)
         self.assertEqual(len(colors), len(set(colors)))
         self.assertIn('"undyed" = "#ffffff"', dyes)

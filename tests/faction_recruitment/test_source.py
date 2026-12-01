@@ -490,7 +490,7 @@ class StationLimitSource(unittest.TestCase):
         self.assertIn('min(50, max(1, round(value)))', verb)
         # Listed with the R_SERVER verbs, matching the proc's own rights check.
         verbs = read('code/modules/admin/admin_verbs.dm')
-        server = verbs.split('var/list/admin_verbs_server = list(', 1)[1].split('\n)', 1)[0]
+        server = verbs.split('var/list/admin_verbs_server = admin_verbs_server_table()\n/proc/admin_verbs_server_table()\n\treturn list(', 1)[1].split('\n)', 1)[0]
         self.assertIn('/client/proc/set_recruitment_station_limit,', server)
         self.assertEqual(verbs.count('/client/proc/set_recruitment_station_limit,'), 1)
 

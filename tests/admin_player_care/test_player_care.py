@@ -62,7 +62,7 @@ def assert_hygiene_overlay_allocation(test, body):
 class PlayerCareSourceContracts(unittest.TestCase):
     def test_only_admin_group_registers_human_context_actions(self):
         source = (ROOT / 'code/modules/admin/admin_verbs.dm').read_text()
-        group = source.split('var/list/admin_verbs_admin = list(', 1)[1].split('\n)', 1)[0]
+        group = source.split('var/list/admin_verbs_admin = admin_verbs_admin_table()\n/proc/admin_verbs_admin_table()\n\treturn list(', 1)[1].split('\n)', 1)[0]
         for name in COMMANDS:
             with self.subTest(command=name):
                 self.assertEqual(source.count('/client/proc/' + name), 1)

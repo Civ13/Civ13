@@ -36,7 +36,7 @@ def recipe_costs():
 
 
 def table(name, source=None):
-    block = (source or SOURCE).split('/proc/%s()\n\tvar/static/list/table\n\tif (!table)\n\t\ttable = list(' % name if '/proc/%s()\n' % name in (source or SOURCE) else 'var/global/list/%s = list(' % name, 1)[1].split('\n)\n', 1)[0]
+    block = (source or SOURCE).split('/proc/%s()\n\tvar/static/list/table\n\tif (!table)\n\t\ttable = list(' % name if '/proc/%s()\n' % name in (source or SOURCE) else ('/proc/%s_table()\n\treturn list(' % name if '/proc/%s_table()\n' % name in (source or SOURCE) else 'var/global/list/%s = list(' % name), 1)[1].split('\n)\n', 1)[0]
     rows = {}
     for key, path, cost in re.findall(r'"(\w+)" = list\("name" = "[^"]+", "path" = (/[\w/]+), "cost" = list\(([^)]*)\)', block):
         rows[key] = (path, dict((m, int(n)) for m, n in re.findall(r'"(\w+)" = (\d+)', cost)))

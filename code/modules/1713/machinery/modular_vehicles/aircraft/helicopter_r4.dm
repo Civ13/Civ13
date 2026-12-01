@@ -106,7 +106,11 @@
 // nose; the pilot sits front right with the passenger beside them, the
 // engine and tank under the mast; wheels under the cabin and the engine bay.
 /proc/aircraft_r4_layout()
-	var/static/list/layout = list(
+	var/static/list/layout = helicopter_r4_layout_table()
+	return layout
+
+/proc/helicopter_r4_layout_table()
+	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/r4/nose/right),
 	"2,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/r4/nose/center),
 	"3,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/r4/nose/left),
@@ -123,6 +127,5 @@
 	"2,5" = list(/obj/structure/vehicleparts/frame/car/aircraft/r4/tail/fin/center),
 	"3,5" = list(/obj/structure/vehicleparts/frame/car/aircraft/r4/tail/fin/left),
 	)
-	return layout
 
 #undef R4_ROTOR_OFFSET
