@@ -3796,6 +3796,19 @@ RECIPE: /material/wood/soft/,pigeon loft,/obj/structure/pigeon_loft,6,75,1,1,pap
 RECIPE: /material/steel/,grow light,/obj/structure/lamp/grow_light,4,40,0,1,electrical,115,0,0,8,null
 RECIPE: /material/steel/,greenhouse climate controller,/obj/structure/lamp/grow_light/climate_controller,8,60,0,1,electrical,115,0,0,8,null
 
+// Postwar home appliances and music (postwar_home.dm)
+RECIPE: /material/steel/,air conditioner,/obj/structure/postwar_appliance/air_conditioner,10,150,1,1,electrical,130,0,0,8,null
+RECIPE: /material/steel/,dishwasher,/obj/structure/postwar_appliance/dishwasher,8,150,1,1,electrical,130,0,0,8,null
+RECIPE: /material/electronics/,microwave oven,/obj/structure/oven/microwave,6,120,1,1,electrical,160,0,0,8,null
+RECIPE: /material/steel/,vacuum cleaner,/obj/item/vacuum_cleaner,4,100,0,1,electrical,125,0,0,8,null
+RECIPE: /material/electronics/,record player,/obj/structure/postwar_appliance/music_player/record_player,4,100,1,1,entertainment & other,125,0,0,8,null
+RECIPE: /material/plastic/,vinyl record,/obj/item/vinyl_record,1,40,0,1,entertainment & other,125,0,0,8,null
+RECIPE: /material/electronics/,jukebox,/obj/structure/postwar_appliance/music_player/jukebox,10,180,1,1,entertainment & other,130,0,0,8,null
+RECIPE: /material/wood/soft/,electric guitar,/obj/item/shamisen/era/guitar/electric,8,135,0,1,entertainment & other,135,0,0,8,null
+RECIPE: /material/electronics/,guitar amplifier,/obj/structure/postwar_appliance/guitar_amp,4,100,1,1,entertainment & other,135,0,0,8,null
+RECIPE: /material/electronics/,film projector,/obj/structure/postwar_appliance/film_projector,6,150,1,1,entertainment & other,125,0,0,8,null
+RECIPE: /material/cloth/,cinema screen,/obj/structure/cinema_screen,6,100,1,1,entertainment & other,125,0,0,8,null
+
 //**| GENERATED TOOL MATERIAL VARIANTS: edit config/recipe_variants.json, then run scripts/recipe_variants.py --write |**
 RECIPE: /material/copper/,copper hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,copper
 RECIPE: /material/bronze/,bronze hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,bronze

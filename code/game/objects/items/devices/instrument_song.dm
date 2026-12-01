@@ -77,6 +77,7 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	var/list/listeners = instrument_listeners(I, source)
 	if (!listeners)
 		return FALSE // this beat already holds INSTRUMENT_CHORD_MAX notes
+	listeners = instrument_amplified_listeners(I, source, listeners) // electric guitars (postwar_home.dm)
 	var/frequency = shift ? 2 ** (shift / 12) : 0
 	for (var/mob/M in listeners)
 		M.playsound_local(source, soundfile, 100, shift != 0, frequency, 5)
