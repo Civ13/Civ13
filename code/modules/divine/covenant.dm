@@ -147,6 +147,7 @@ var/global/list/divine_invocation_names = list(
 /mob/living/human/proc/divine_rested()
 	divine_slot_spent = FALSE
 	arcane_rested()
+	taboo_rested() // taboo_thresholds.dm
 
 /mob/living/human/proc/divine_focus()
 	var/obj/item/I = get_active_hand()

@@ -141,6 +141,7 @@ var/global/list/divine_recent_uses = null
 	for (var/spell in divine_known)
 		if (divine_default_mode(spell, god) == "ask")
 			divine_set_mode(spell, "ask")
+	taboo_on_joined() // taboo_thresholds.dm
 
 // ---- Free uses -------------------------------------------------------------------
 

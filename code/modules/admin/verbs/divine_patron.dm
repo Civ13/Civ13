@@ -10,7 +10,7 @@
 	var/claim = divine_claim_of(src)
 	var/list/actions = list()
 	if (claim)
-		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Stop speaking as a god")
+		actions += list("Initiate a follower", "Teach an invocation", "Take back an invocation", "Release a follower", "Permissions", "Permission policy", "Recent uses", "List followers", "List apostates", "Set customs", "Taboo stances", "Set rites", "List enchantments", "Strip enchantment", "Pending prayers", "Stop speaking as a god")
 	else
 		actions += "Speak as a god"
 	actions += "Set my divine name"
@@ -28,6 +28,9 @@
 			divine_edit_identity()
 		if ("List the stained")
 			taboo_list_stained() // taboo_admin.dm
+		if ("Taboo stances")
+			if (claim)
+				taboo_edit_stances(claim) // taboo_admin.dm
 		if ("Tend repositories")
 			divine_tend_repositories() // repository_nations.dm
 		if ("Heteromorph forms")
