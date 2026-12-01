@@ -263,7 +263,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return TRUE
 	if (is_window_door())
 		return FALSE
-	if (door_barred() || door_braced_against(M) || cell_sentence_left > 0)
+	if (door_barred() || door_braced_against(M))
 		return FALSE
 	if (door_lock && door_lock.blocks())
 		if (door_lock.kind == LOCK_CATCH)

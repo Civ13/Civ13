@@ -56,9 +56,7 @@ saved) and that fire teams are saved with the character.
 
 The ninth batch checks ghillie camouflage (fading after lying still on the
 right ground, revealing when bumped or standing, the winter suit, what is
-saved), night-vision dazzle, the respawn countdown text, cell timers (who may
-set one, holding the door, counting down, saving and reloading, the cap,
-release) and breaching charges (filling, planting, blowing the door, who is
+saved), night-vision dazzle, the respawn countdown text and breaching charges (filling, planting, blowing the door, who is
 knocked down, valid targets).
 
 The tenth batch checks ghost death notices (text, follow link, who gets one),

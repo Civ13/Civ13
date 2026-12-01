@@ -959,33 +959,6 @@ var/floor_probe_waits = 0
 	probe_check(respawn_wait_text(0) == "now" && respawn_wait_text(135) == "2:15" && respawn_wait_text(5) == "0:05", "the respawn countdown reads minutes and seconds")
 	probe_check(respawn_wait_seconds(null) == 0, "no client means no wait")
 
-	// Cell timer
-	map.civilizations = FALSE
-	var/datum/job/OJ = new
-	OJ.is_officer = TRUE
-	var/mob/living/human/warden = probe_human(10, 26, "Warden")
-	warden.original_job = OJ
-	var/mob/living/human/inmate = probe_human(10, 28, "Inmate")
-	inmate.original_job = new /datum/job
-	probe_check(can_set_cell_timer(warden) && !can_set_cell_timer(inmate), "only officers set cell timers in battle")
-	var/obj/structure/simple_door/key_door/anyone/wood/cell = new(locate(10, 27, 1))
-	probe_check(cell.start_sentence(5, "Warden") && cell.cell_sentence_left == 3000 && (cell in processing_objects), "a sentence holds the door for its minutes")
-	probe_check(!cell.canOpen(inmate) && !cell.canOpen(warden), "nobody opens a door serving a sentence")
-	cell.process_interval(2)
-	probe_check(cell.cell_sentence_left == 2980, "the timer counts down")
-	probe_check(!cell.persistence_runtime_var("cell_sentence_left"), "the time left is saved")
-	processing_objects -= cell
-	cell.after_load()
-	probe_check(cell in processing_objects, "a loaded cell keeps counting")
-	cell.cell_sentence_left = 10
-	probe_check(cell.process_interval(2) == PROCESS_KILL && !cell.cell_sentence_left && cell.isSwitchingStates, "the door opens itself when the time is served")
-	var/obj/structure/simple_door/key_door/anyone/wood/cell2 = new(locate(12, 27, 1))
-	cell2.start_sentence(99, "Warden")
-	probe_check(cell2.cell_sentence_left == 18000, "sentences are capped at 30 minutes")
-	cell2.end_sentence(TRUE)
-	probe_check(!cell2.cell_sentence_left && cell2.canOpen(inmate), "a leader can release early")
-	map.civilizations = TRUE
-
 	// Breaching charge
 	var/obj/item/weapon/breaching_charge/BC = new(locate(15, 25, 1))
 	var/obj/item/weapon/reagent_containers/glass/beaker/NG = new(locate(15, 25, 1))

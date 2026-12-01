@@ -1953,7 +1953,8 @@ SUITES = {
         'paths': ('tests/faction_justice/',), 'shared_paths': (
             'code/game/mob/groups/faction_justice.dm', 'code/modules/1713/cmss13_ops.dm',
             'code/game/mob/groups/faction_treasury.dm', 'code/game/mob/groups/factions.dm',
-            'code/game/mob/groups/faction_law_books.dm', 'code/modules/admin/courts_admin.dm')},
+            'code/game/mob/groups/faction_law_books.dm', 'code/modules/admin/courts_admin.dm',
+            'code/game/mob/groups/faction_custody.dm', 'code/modules/accolades/accolades.dm')},
     # Faction offices, powers and elections (the native probe is tests/faction_offices/probe.dm).
     'faction_offices': {'files': ('tests/faction_offices/test_source.py',),
         'paths': ('tests/faction_offices/',), 'shared_paths': (

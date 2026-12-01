@@ -2,12 +2,12 @@
 // writes its laws in a criminal and a civil book (faction_law_books.dm). Anyone with the justice power (faction_offices.dm: the
 // leader, an appointed Judge, or whoever carries the seal of such an office)
 // holds trials at a gavel block, issues warrants and pardons. A trial ends in
-// a written judgment: a fine (paid into the strongbox), custody (served behind
-// a door with a cell timer, which the justice power may now set), exile
+// a written judgment: a fine (paid into the strongbox), custody (lawful
+// holding counted in the prisoner's play time, faction_custody.dm), exile
 // from the faction's lands, outlawry, or a warning, never heavier than the law
 // charged allows. Warrants and outlaws show
 // when anyone examines the person, and a warrant prints as a wanted poster.
-// The game enforces none of it beyond the cell timer: players do.
+// Players guard their own jails; the court says how long holding is lawful.
 //
 // State in map.faction_recruitment["justice"] (durable, renamed with the
 // faction):
@@ -211,10 +211,9 @@
 	if (user && user != src)
 		for (var/line in justice_examine_lines(src))
 			to_chat(user, SPAN_WARNING(line))
-
-// The justice power also sets cell timers (cmss13_ops.dm).
-/proc/justice_can_jail(mob/living/human/H)
-	return map && istype(H) && H.civilization && H.civilization != "none" && map.faction_power(H, H.civilization, "justice")
+		var/custody = justice_custody_examine_line(src) // faction_custody.dm
+		if (custody)
+			to_chat(user, SPAN_NOTICE(custody))
 
 // --- Papers -------------------------------------------------------------------------
 
@@ -262,7 +261,7 @@
 	var/leader = justice_can_enact(faction, src, "criminal")
 	var/judge = justice_can_judge(faction, src, "criminal")
 	var/nation_law = nation && (justice_can_enact(nation, src, "criminal") || justice_can_propose(nation, src))
-	var/list/choices = list("Read the laws", "Read warrants, outlaws and fines", "Read the court record")
+	var/list/choices = list("Read the laws", "Read warrants, outlaws and fines", "Read the court record", "Take into custody")
 	if (leader)
 		choices += list("Write a law", "Repeal a law", "Ask staff for more laws")
 	if (nation_law)
@@ -298,6 +297,8 @@
 		if ("Read the court record")
 			var/list/record = R["record"]
 			to_chat(src, SPAN_NOTICE(record.len ? "<b>Court record of [faction]</b><br>[jointext(record, "<br>")]" : "The court of [faction] has no record yet."))
+		if ("Take into custody")
+			justice_take_into_custody(faction) // faction_custody.dm
 		if ("Write a law")
 			justice_write_law(faction)
 		if ("Repeal a law")
@@ -531,7 +532,13 @@
 	if (!account)
 		return
 	var/line
-	if (verdict == "Guilty")
+	if (verdict == "Guilty" && sentence == "Custody")
+		var/given = justice_custody_start(A, faction, "sentence", amount, real_name)
+		var/list/R = map.justice_record(faction)
+		R["warrants"] -= account
+		map.justice_log(faction, "[real_name] found [A.real_name] guilty of [charge]: [given] minutes of custody.")
+		line = given ? "Guilty: [A.real_name] is sentenced to [given] minutes of custody, counted in their play time" : "Guilty: [A.real_name] is sentenced to custody, but the law allows no more custody today"
+	else if (verdict == "Guilty")
 		line = "Guilty: [A.real_name] is [map.justice_sentence(faction, account, A.real_name, charge, sentence, amount, real_name)]"
 	else
 		var/list/R = map.justice_record(faction)
@@ -542,7 +549,7 @@
 	visible_message(SPAN_NOTICE("<b>The court of [faction] finds [A.real_name] [lowertext(verdict)] of [charge].</b>"))
 	var/obj/item/weapon/paper/P = justice_paper(get_turf(src), "judgment on [A.real_name]", justice_judgment_text(faction, A.real_name, charge, line, real_name))
 	put_in_hands(P)
-	to_chat(src, SPAN_NOTICE("You write out the judgment. Seal it to make it official.[sentence == "Custody" ? " Shut [A.real_name] behind a door and set its Cell Timer." : ""]"))
+	to_chat(src, SPAN_NOTICE("You write out the judgment. Seal it to make it official.[sentence == "Custody" ? " Keep [A.real_name] in your jail until the term is served: only their play time counts." : ""]"))
 	log_game("[key_name(src)] tried [key_name(A)] for [faction] on '[charge]': [line].")
 	accolade_judged(A) // accolades.dm: Magistrate
 

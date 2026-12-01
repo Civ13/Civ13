@@ -77,8 +77,22 @@ Sentences:
 - Outlawry.
 - Warning.
 
-The justice power can now set a door's Cell Timer, so jail is served by shutting the convict
-behind a door.
+## Custody (`code/game/mob/groups/faction_custody.dm`)
+
+The cell timer is gone, in civilization worlds and battle rounds alike. Factions build and guard
+their own jails with ordinary doors, locks and restraints; the court says how long holding is lawful.
+
+- **Holding:** any member may take a restrained person beside them into holding ("Take into
+  custody") when the court has a live warrant for them and binds where they stand: up to 30
+  minutes of their play time, to await a hearing.
+- **Custody sentence:** up to 30 minutes of the prisoner's play time per ruling.
+- **Daily cap:** at most 60 minutes per account per real day across every court.
+- Only time the prisoner is playing counts (counted once a minute with the accolades tick), so
+  logging off does not run it down and never adds to it. Custody ends with the body.
+- Examining a prisoner shows the lawful term, and afterwards that it is over. A prisoner still
+  restrained 10 minutes of play after the term, or who uses **Demand Release** (IC tab) that long
+  after it, is reported to staff as possible unlawful detention.
+- The character slot switch refuses a body that is lawfully held.
 
 Examining anyone shows whether some faction has a warrant out for them or has declared them an
 outlaw. Anyone can pay a fine at the faction's strongbox ("Pay a fine from my hand"), including for
