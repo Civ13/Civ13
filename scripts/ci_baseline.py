@@ -1869,6 +1869,12 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # The Gatling gun (the native probe is tests/gatling/probe.dm).
+    'gatling': {'files': ('tests/gatling/test_source.py',),
+        'paths': ('tests/gatling/',), 'shared_paths': (
+            'code/modules/1713/weapons/guns/mg/stationary/gatling.dm',
+            'code/modules/1713/weapons/guns/mg/_stationary.dm',
+            'icons/obj/guns/gatling.dmi', 'tests/sprites/create_gatling.py')},
     # Horse artillery limbers (the native probe is tests/limber/probe.dm).
     'limber': {'files': ('tests/limber/test_source.py',),
         'paths': ('tests/limber/',), 'shared_paths': (
