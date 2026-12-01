@@ -105,6 +105,20 @@
 		return "Printing [original] needs [needed] sheet\s of printing paper, one per chapter; [src] has [printing_sheets]. Load blank paper or parchment first."
 	return null
 
+// Keep the press busy during the wait and require the same documents when it resumes.
+/obj/structure/printingpress/proc/run_print_cycle(mob/living/human/H, obj/item/original, obj/item/stock, duration)
+	copying = TRUE
+	icon_state = "printingpress1"
+	visible_message("Printing \the [original]...")
+	var/done = do_after(H, machine_work_time(src, duration), src)
+	if (!src || gcDestroyed)
+		return FALSE
+	copying = FALSE
+	icon_state = "printingpress0"
+	if (!done || !Adjacent(H) || base.len != 1 || copy.len != 1 || base[1] != original || copy[1] != stock)
+		return FALSE
+	return TRUE
+
 /obj/structure/printingpress/proc/print_whole_book(mob/living/human/H)
 	if (copying || !istype(H) || !Adjacent(H) || H.incapacitated() || !islist(base) || !islist(copy) || base.len != 1 || copy.len != 1)
 		return FALSE
@@ -116,15 +130,7 @@
 	if (problem)
 		to_chat(H, SPAN_WARNING(problem))
 		return FALSE
-	copying = TRUE
-	icon_state = "printingpress1"
-	visible_message("Printing \the [original]...")
-	var/done = do_after(H, machine_work_time(src, PRESS_PRINT_TIME), src)
-	if (!src || gcDestroyed)
-		return FALSE
-	copying = FALSE
-	icon_state = "printingpress0"
-	if (!done || !Adjacent(H) || base.len != 1 || copy.len != 1 || base[1] != original || copy[1] != stock)
+	if (!run_print_cycle(H, original, stock, PRESS_PRINT_TIME))
 		return FALSE
 	return finish_whole_book_print(H)
 

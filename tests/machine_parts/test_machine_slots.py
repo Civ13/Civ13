@@ -183,7 +183,7 @@ class MachineSlots(unittest.TestCase):
         self.assertLess(hand.index('if (copying)\n\t\treturn ..(H)'), hand.index('machine_work_refusal(src, H)'))
         self.assertIn('if (loaded && !QDELETED(src) && !length(copy) && world.time - started >= 50)\n\t\tmachine_wear(src)', hand)
         self.assertEqual(PRODUCTION.count('do_after(H, machine_work_time(src, spawntimer), src)'), 1)
-        self.assertEqual(PRINTING.count('do_after(H, machine_work_time(src, PRESS_PRINT_TIME), src)'), 1)
+        self.assertEqual(PRINTING.count('do_after(H, machine_work_time(src, duration), src)'), 1)
 
     def test_generators_follow_their_parts(self):
         for machine in ('/obj/structure/civ_generator/wind', '/obj/structure/civ_generator/waterwheel'):

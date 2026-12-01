@@ -399,6 +399,14 @@ var/list/charge_sounds_generic_female = list(
 
 	return players_who_heard
 
+// A local performance is strongest at its source, a quarter as loud at
+// the last audible tile, and silent past its configured reach. Clients use
+// this percentage for audio played in their chat browser.
+/proc/local_performance_volume(distance, reach)
+	if (distance < 0 || reach <= 0 || distance > reach)
+		return 0
+	return round(100 - (75 * distance / reach))
+
 var/const/FALLOFF_SOUNDS = 0.5
 
 /mob/proc/playsound_local(var/turf/turf_source, soundin, vol as num, vary, frequency, falloff, is_global)

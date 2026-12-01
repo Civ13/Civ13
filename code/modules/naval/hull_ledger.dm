@@ -120,6 +120,9 @@ var/global/hull_ledger_timer_off = FALSE
 		hull_ledger_timer = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(hull_ledgers_tick)), HULL_LEDGER_STEP, TIMER_LOOP | TIMER_STOPPABLE)
 
 /datum/hull_ledger/Destroy()
+	if (anchor_shanty)
+		qdel(anchor_shanty)
+	shanty_hands = null
 	hull_ledgers -= src
 	if (sink_timer)
 		deltimer(sink_timer)

@@ -7,9 +7,14 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tests/primitive_woodworking'))
+from source_adapter import compile_body
+
 CARTOGRAPHY = "code/game/objects/items/cartography.dm"
 NOTES = "code/game/objects/items/cartography_notes.dm"
 
@@ -89,12 +94,63 @@ class MapCopyContract(unittest.TestCase):
         hand = proc(source, "/obj/structure/printingpress/attack_hand")
         self.assertLess(hand.index("print_map(H)"), hand.index("var/spawntimer"))
         run = proc(self.notes, "/obj/structure/printingpress/proc/print_map")
-        self.assertIn("copying = FALSE", run)
-        self.assertIn("base[1] != original || copy[1] != stock", run)
+        self.assertIn("if (!run_print_cycle(H, original, stock, MAP_PRESS_COPY_TIME))\n"
+                      "\t\treturn FALSE\n\treturn finish_map_print(H)", run)
+        self.assertLess(run.index("cartography_print_problem(original, stock)"),
+                        run.index("run_print_cycle("))
         finish = proc(self.notes, "/obj/structure/printingpress/proc/finish_map_print")
         self.assertIn("cartography_print_problem(original, stock)", finish)
         self.assertIn("original.copy_map_into(stock)", finish)
         self.assertNotIn("qdel(", finish)
+
+    def test_shared_press_cycle_rechecks_the_slots_after_waiting(self):
+        printing = read("code/modules/research_tree/book_printing.dm")
+        run = proc(printing, "/obj/structure/printingpress/proc/print_whole_book")
+        self.assertIn("if (!run_print_cycle(H, original, stock, PRESS_PRINT_TIME))\n"
+                      "\t\treturn FALSE\n\treturn finish_whole_book_print(H)", run)
+        self.assertLess(run.index("whole_book_print_problem(original, stock)"),
+                        run.index("run_print_cycle("))
+
+        class Slot(dict):
+            @property
+            def len(self):
+                return len(self)
+
+        for outcome in ("ready", "interrupted", "distant", "empty",
+                        "replaced original", "replaced stock", "destroyed"):
+            with self.subTest(outcome=outcome):
+                original, stock, user = object(), object(), object()
+                press = SimpleNamespace(copying=False, icon_state="printingpress0",
+                                        gcDestroyed=False, base=Slot({1: original}),
+                                        copy=Slot({1: stock}))
+                messages = []
+
+                def wait(actor, duration, target):
+                    self.assertEqual((actor, duration, target), (user, 72, press))
+                    self.assertTrue(press.copying)
+                    self.assertEqual(press.icon_state, "printingpress1")
+                    self.assertEqual(len(messages), 1)
+                    if outcome == "empty":
+                        press.copy.clear()
+                    if outcome == "replaced original":
+                        press.base[1] = object()
+                    if outcome == "replaced stock":
+                        press.copy[1] = object()
+                    press.gcDestroyed = outcome == "destroyed"
+                    return outcome != "interrupted"
+
+                cycle, _ = compile_body(
+                    printing, "/obj/structure/printingpress/proc/run_print_cycle(",
+                    "self, H, original, stock, duration",
+                    dict(visible_message=messages.append, do_after=wait,
+                         machine_work_time=lambda machine, duration: duration - 3,
+                         Adjacent=lambda actor: actor is user and outcome != "distant"),
+                    fields=("copying", "icon_state", "gcDestroyed", "base", "copy"),
+                )
+                self.assertIs(cycle(press, user, original, stock, 75), outcome == "ready")
+                self.assertIs(press.copying, outcome == "destroyed")
+                self.assertEqual(press.icon_state,
+                                 "printingpress1" if outcome == "destroyed" else "printingpress0")
 
     def test_drawing_input_is_bounded(self):
         ink = proc(self.notes, "/proc/cartography_ink_clean")
