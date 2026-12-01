@@ -28,10 +28,12 @@
 //   PART      the characters of one upload part
 //   MAX       the longest code a plan may have
 //   NOTES     the most notes a plan holds; NOTELEN the characters of one
-//   PIECES    list(key, name, kind, storeys it carries, tiles it reaches)
-//   FLOORS    list(key, name, foundation)
+//   PIECES    list(key, name, kind, storeys it carries, tiles it reaches,
+//             masonry, and for a brace: tiles out from its wall, storeys it
+//             adds, tiles its wall then reaches)
+//   FLOORS    list(key, name, foundation, cellar only)
 //   ROOFS     list(key, name)
-//   START     the plan: list(name, list(list(storey, x, y, floor, piece, roof), ...),
+//   START     the plan (storey 0 is the cellar): list(name, list(list(storey, x, y, floor, piece, roof), ...),
 //             list(list(storey, x, y, note), ...))
 //   EXAMPLES  ready-made plans in the same form
 //   HELP      the part book: key -> list(what, use, how)
@@ -98,7 +100,7 @@
 /// A plan for the window: list(name, tiles, notes).
 /proc/house_designer_sheet(datum/house_plan/D)
 	var/list/tiles = list()
-	for (var/s = 1, s <= HOUSE_PLAN_STOREYS, s++)
+	for (var/s = 0, s <= HOUSE_PLAN_STOREYS, s++)
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 				if (!D.cell(s, x, y))
@@ -116,11 +118,12 @@
 	var/list/pieces = list()
 	var/list/table = house_plan_pieces()
 	for (var/key in table)
-		pieces += list(list(key, table[key]["name"], table[key]["kind"], table[key]["tier"], table[key]["reach"]))
+		var/list/row = table[key]
+		pieces += list(list(key, row["name"], row["kind"], row["tier"], row["reach"], row["masonry"] ? 1 : 0, row["distance"] || 0, row["plus"] || 0, row["brace_reach"] || 0))
 	var/list/floors = list()
 	table = house_plan_floors()
 	for (var/key in table)
-		floors += list(list(key, table[key]["name"], table[key]["foundation"] ? 1 : 0))
+		floors += list(list(key, table[key]["name"], table[key]["foundation"] ? 1 : 0, table[key]["cellar"] ? 1 : 0))
 	var/list/roofs = list()
 	table = house_plan_roofs()
 	for (var/key in table)
@@ -283,6 +286,7 @@ body{background:#211c16;color:#e9dfc8;font-family:Verdana,sans-serif;font-size:1
 button{background:#4a3a2a;color:#e9dfc8;border:1px solid #806040;margin:0;padding:3px 7px;cursor:pointer;font-family:Verdana,sans-serif;font-size:11px}
 button:hover{border-color:#ffd985}
 button.on{background:#b48c4d;color:#211c16;border-color:#ffd985}
+button:disabled{opacity:0.4;cursor:default}
 button.go{flex:none;white-space:nowrap;background:#6b4d1f;border-color:#b48c4d;font-weight:bold;font-size:12px;padding:5px 14px}
 input,select{background:#1d1916;color:#e9dfc8;border:1px solid #806040;font-family:Verdana,sans-serif;font-size:11px;height:22px;box-sizing:border-box;padding:1px 3px}
 button.cd{flex:none;white-space:nowrap;margin-right:4px}
@@ -294,7 +298,7 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 /* The storeys */
 #tabs{display:flex;align-items:center;margin-bottom:5px}
 #tabs .hint{margin-right:6px}
-#tabs button{position:relative;min-width:58px;height:24px;margin-right:3px;font-size:11px;padding:3px 12px 3px 6px}
+#tabs button{position:relative;min-width:54px;height:24px;margin-right:3px;font-size:11px;padding:3px 12px 3px 6px}
 #tabs button i{position:absolute;right:3px;top:8px;width:6px;height:6px;border-radius:3px;background:#806040}
 #tabs button.has i{background:#ffd985}
 #tabs button.bad i{background:#ff6f3c}
@@ -327,6 +331,7 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 .pal button .nm{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pal button .nm u{display:block;text-decoration:none;font-size:10px;color:#bfae96}
 .pal button.on .nm u{color:#3a2a14}
+.pal button.off{opacity:0.35;cursor:default}
 .acts button{margin:0 3px 3px 0}
 
 /* Part, Notes and Checks */
@@ -384,7 +389,7 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 <div class='ph'>Floors <span class='hint'>- stone is a foundation</span></div><div class='pal' id='pf'></div>
 <div class='ph'>Roofing <span class='hint'>- also the floor above</span></div><div class='pal' id='pr'></div>
 <div class='ph'>Tools</div><div class='pal' id='pt'></div>
-<div class='acts' style='margin-top:2px'><button onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button onclick='copyBelow()' title='Stands the walls, windows and pillars of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button></div>
+<div class='acts' style='margin-top:2px'><button id='brf' onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button id='bcp' onclick='copyBelow()' title='Stands the walls, windows, pillars and braces of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button></div>
 <div class='row' style='margin-top:3px'><button onclick='undo()' style='margin-right:3px'>Undo</button><button onclick='redo()' style='margin-right:8px'>Redo</button><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:4px'><option value=''>-</option></select><button onclick='loadExample()'>Load</button></div>
 <div class='row'><button class='go' onclick='send(1)'>Save to the sheet</button><span id='st'></span></div>
 <div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
@@ -404,8 +409,8 @@ var cells={},notes=[],S=1,cur={l:'p',k:'T'},hist=[],fut=[],Z=25,g=null;
 var parts=null,busy=0,dirty=false,timer=null,rev=0,savedRev=0,sendRev=0;
 var CHK=[],lit=-1,pin=-1,peek=null,hov=null,drag=null,stroked=false,noteAt=null;
 var LEVEL={error:['Fix','#c0391b'],warning:['Warning','#a8780a'],note:['Note','#4a5f7a']};
-var INK='#2a1c0e',PAPER='#d9c9a3',WALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',N:'#8a5a2b',M:'#77726a',D:'#8a5a2b'};
-var FLOORC={w:'#c9a56b',s:'#aaa69b',c:'#c6c4bb'},ROOFC={t:'#a8860f',w:'#6e4520',c:'#b5522d',k:'#55524c',g:'#2f7fa3'};
+var INK='#2a1c0e',PAPER='#d9c9a3',WALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',N:'#8a5a2b',M:'#77726a',D:'#8a5a2b',B:'#77726a',F:'#77726a',K:'#77726a',W:'#8a5a2b'};
+var FLOORC={w:'#c9a56b',s:'#aaa69b',c:'#c6c4bb',d:'#bfa57e'},ROCK='#5f5145',MINE={Y:1,P:1,Q:1},ROOFC={t:'#a8860f',w:'#6e4520',c:'#b5522d',k:'#55524c',g:'#2f7fa3'};
 var KINDS={wall:'holds the roof 1 tile',door:'holds its own tile',window:'holds the roof 1 tile',pillar:'',stairs:'open tile above',ladder:'open tile above'};
 function $(i){return document.getElementById(i);}
 function esc(s){return (s+'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
@@ -415,15 +420,19 @@ function several(n,one){return n+' '+one+(n==1?'':'s');}
 function plural(n,s){return n==1||/s$/.test(s)?s:s+'s';}
 function cap(s){s=s+'';return s.charAt(0).toUpperCase()+s.substring(1);}
 function inGrid(x,y){return x>=1&&y>=1&&x<=SIDE&&y<=SIDE;}
-function storeyName(s){return s==1?'Ground floor':['','','Second','Third','Fourth','Fifth','Sixth'][s]+' storey';}
-function storeyTab(s){return s==1?'Ground':['','','2nd','3rd','4th','5th','6th'][s];}
+function storeyName(s){return s==0?'Cellar':s==1?'Ground floor':['','','Second','Third','Fourth','Fifth','Sixth'][s]+' storey';}
+function storeyTab(s){return s==0?'Cellar':s==1?'Ground':['','','2nd','3rd','4th','5th','6th'][s];}
 function at(s,x,y){return inGrid(x,y)?cells[key(s,x,y)]||null:null;}
 function pieceAt(s,x,y){var c=at(s,x,y);return c&&c[1]?c[1]:'';}
 function roofAt(s,x,y){var c=at(s,x,y);return c&&c[2]?c[2]:'';}
 function isFloor(s,x,y){return s<=1||!!roofAt(s-1,x,y);}
 function kindOf(k){var r=row(PIECES,k);return r?r[2]:'';}
-function solid(k){var d=kindOf(k);return d=='wall'||d=='window'||d=='pillar';}
+function solid(k){var d=kindOf(k);return d=='wall'||d=='window'||d=='pillar'||(d=='brace'&&row(PIECES,k)[7]>0);}
 function wallish(k){var d=kindOf(k);return d=='wall'||d=='window'||d=='door';}
+function shaft(x,y){return kindOf(pieceAt(0,x,y))=='ladder';}
+// Whether key v of layer i (0 floor, 1 piece, 2 roof) belongs on storey s: the cellar takes no roofing and no stairs, and only the cellar a dug-out floor.
+function allowed(s,i,v){var r;if(!v)return true;if(s==0)return i==0||(i==1&&kindOf(v)!='stairs');if(i==0){r=row(FLOORS,v);return !(r&&r[3]);}return true;}
+function fits(t){return t.l=='x'||t.l=='n'||allowed(S,t.l=='f'?0:(t.l=='p'?1:2),t.k);}
 function wayUp(s,x,y){var d=kindOf(pieceAt(s,x,y));return (d=='stairs'||d=='ladder')&&!roofAt(s,x,y);}
 
 // ---- Plan symbols ----
@@ -431,12 +440,17 @@ function wayUp(s,x,y){var d=kindOf(pieceAt(s,x,y));return (d=='stairs'||d=='ladd
 function drawFloor(c,f,px,py,k){var i,n;c.fillStyle=FLOORC[f]||PAPER;c.fillRect(px,py,k,k);c.strokeStyle='rgba(42,28,14,0.28)';c.lineWidth=1;c.beginPath();
 if(f=='w'){n=Math.max(2,Math.round(k/8));for(i=1;i<n;i++){c.moveTo(px,py+Math.round(i*k/n)+0.5);c.lineTo(px+k,py+Math.round(i*k/n)+0.5);}}
 else if(f=='s'){c.moveTo(px,py+Math.round(k/2)+0.5);c.lineTo(px+k,py+Math.round(k/2)+0.5);c.moveTo(px+Math.round(k/3)+0.5,py);c.lineTo(px+Math.round(k/3)+0.5,py+k/2);c.moveTo(px+Math.round(2*k/3)+0.5,py+k/2);c.lineTo(px+Math.round(2*k/3)+0.5,py+k);}
+else if(f=='d'){c.fillStyle='rgba(42,28,14,0.3)';c.fillRect(px+Math.round(k*0.24),py+Math.round(k*0.3),2,2);c.fillRect(px+Math.round(k*0.64),py+Math.round(k*0.62),2,2);c.fillRect(px+Math.round(k*0.4),py+Math.round(k*0.8),1,1);}
 c.stroke();}
 function drawRoof(c,r,px,py,k,strong){var i,st=Math.max(4,Math.round(k/4));c.save();c.beginPath();c.rect(px,py,k,k);c.clip();c.globalAlpha=strong?0.34:0.16;c.fillStyle=ROOFC[r]||INK;c.fillRect(px,py,k,k);
 c.globalAlpha=strong?0.95:0.6;c.strokeStyle=ROOFC[r]||INK;c.lineWidth=strong?1.6:1;c.beginPath();for(i=-k;i<k;i+=st){c.moveTo(px+i,py+k);c.lineTo(px+i+k,py);}c.stroke();c.restore();}
 // Whether a door or window at x,y runs west to east: a wall stands beside it there.
 function runsAcross(s,x,y){return wallish(pieceAt(s,x-1,y))||wallish(pieceAt(s,x+1,y))||!(wallish(pieceAt(s,x,y-1))||wallish(pieceAt(s,x,y+1)));}
-function drawPiece(c,p,px,py,k,across,faint){var d=kindOf(p),col=WALL[p]||INK,m,i,t;c.save();if(faint)c.globalAlpha=0.3;c.lineWidth=1;c.strokeStyle=INK;
+// The way from a brace at x,y to the wall it serves, [dx,dy], or null: the first of north, south, east and west with a wall it can brace.
+function braceSide(s,x,y){var r=row(PIECES,pieceAt(s,x,y)),D=[[0,-1],[0,1],[1,0],[-1,0]],i,w;if(!r||r[2]!='brace')return null;
+for(i=0;i<4;i++){w=row(PIECES,pieceAt(s,x+D[i][0]*r[6],y+D[i][1]*r[6]));if(w&&w[2]=='wall'&&(!r[5]||w[5]))return D[i];}return null;}
+// face is the way a brace looks to its wall, [dx,dy]; a brace with none serves no wall and is drawn dashed in red.
+function drawPiece(c,p,px,py,k,across,faint,face){var d=kindOf(p),col=WALL[p]||INK,m,i,t;c.save();if(faint)c.globalAlpha=0.3;c.lineWidth=1;c.strokeStyle=INK;
 if(d=='wall'){c.fillStyle=col;c.fillRect(px,py,k,k);c.strokeRect(px+0.5,py+0.5,k-1,k-1);
 if(p=='T'){c.strokeStyle='rgba(42,28,14,0.45)';c.beginPath();c.moveTo(px+1,py+Math.round(k/2)+0.5);c.lineTo(px+k-1,py+Math.round(k/2)+0.5);c.stroke();}
 if(p=='S'){c.strokeStyle='rgba(42,28,14,0.45)';c.beginPath();c.moveTo(px+1,py+Math.round(k/2)+0.5);c.lineTo(px+k-1,py+Math.round(k/2)+0.5);c.moveTo(px+Math.round(k/2)+0.5,py+1);c.lineTo(px+Math.round(k/2)+0.5,py+k/2);c.stroke();}}
@@ -447,33 +461,50 @@ else if(d=='door'){t=Math.max(3,Math.round(k/6));c.fillStyle=col;c.strokeStyle=c
 if(across){c.fillRect(px,py+k/2-t/2,t,t);c.fillRect(px+k-t,py+k/2-t/2,t,t);c.moveTo(px+t,py+k/2);c.lineTo(px+t,py+2);c.stroke();c.lineWidth=1;c.beginPath();c.arc(px+t,py+k/2,k/2-2,-Math.PI/2,0);c.stroke();}
 else{c.fillRect(px+k/2-t/2,py,t,t);c.fillRect(px+k/2-t/2,py+k-t,t,t);c.moveTo(px+k/2,py+t);c.lineTo(px+k-2,py+t);c.stroke();c.lineWidth=1;c.beginPath();c.arc(px+k/2,py+t,k/2-2,0,Math.PI/2);c.stroke();}}
 else if(d=='pillar'){if(p=='R'){m=Math.round(k*0.26);c.fillStyle='#8a5a2b';c.fillRect(px+m,py+m,k-2*m,k-2*m);c.strokeRect(px+m+0.5,py+m+0.5,k-2*m-1,k-2*m-1);c.beginPath();c.moveTo(px+m,py+m);c.lineTo(px+k-m,py+k-m);c.moveTo(px+k-m,py+m);c.lineTo(px+m,py+k-m);c.stroke();}
+// A mine support is a timber prop seen from the side: a cap beam on a post with two struts.
+else if(p=='Y'){m=Math.round(k*0.14);t=Math.max(3,Math.round(k*0.2));c.fillStyle='#6e4520';c.beginPath();c.rect(px+m+0.5,py+m+0.5,k-2*m-1,t);c.rect(px+Math.round(k/2-t/2)+0.5,py+m+t+0.5,t,k-2*m-t-1);c.fill();c.stroke();c.beginPath();c.moveTo(px+m+2,py+m+t+1);c.lineTo(px+Math.round(k/2-t/2),py+k*0.6);c.moveTo(px+k-m-2,py+m+t+1);c.lineTo(px+Math.round(k/2-t/2)+t+1,py+k*0.6);c.stroke();}
 else{c.fillStyle=p=='Q'?'#b5b2a8':'#77726a';c.beginPath();c.arc(px+k/2,py+k/2,k*0.32,0,Math.PI*2);c.fill();c.stroke();if(p=='Q'){c.beginPath();c.arc(px+k/2,py+k/2,k*0.14,0,Math.PI*2);c.stroke();}}}
 else if(d=='stairs'){c.fillStyle='#e7dcc0';c.fillRect(px+2,py+2,k-4,k-4);c.strokeRect(px+2.5,py+2.5,k-5,k-5);c.beginPath();for(i=1;i<5;i++){m=Math.round(2+i*(k-4)/5)+0.5;c.moveTo(px+2,py+m);c.lineTo(px+k-2,py+m);}c.stroke();
 c.fillStyle=INK;c.beginPath();c.moveTo(px+k/2,py+3);c.lineTo(px+k/2-k*0.16,py+3+k*0.22);c.lineTo(px+k/2+k*0.16,py+3+k*0.22);c.closePath();c.fill();}
 else if(d=='ladder'){m=Math.round(k*0.3);c.lineWidth=Math.max(1.5,k/13);c.strokeStyle='#6e4520';c.beginPath();c.moveTo(px+m,py+2);c.lineTo(px+m,py+k-2);c.moveTo(px+k-m,py+2);c.lineTo(px+k-m,py+k-2);
 for(i=1;i<5;i++){t=Math.round(i*k/5)+0.5;c.moveTo(px+m,py+t);c.lineTo(px+k-m,py+t);}c.stroke();}
+else if(d=='brace'){m=k/2;t=row(PIECES,p);c.translate(px+m,py+m);if(face)c.rotate(Math.atan2(face[0],-face[1]));else{c.globalAlpha*=0.55;c.strokeStyle='#c0391b';c.setLineDash([3,2]);}c.fillStyle=col;c.beginPath();
+// Drawn with the wall side up: a wedge, a pier and its arch, or a bracket.
+if(t[6]>1){i=k*0.2;c.moveTo(-i,m-2-2*i);c.lineTo(-k*0.07,-m);c.lineTo(k*0.07,-m);c.lineTo(i,m-2-2*i);c.closePath();c.rect(-i,m-2-2*i,2*i,2*i);}
+else if(t[7]>0){c.moveTo(-k*0.38,-m);c.lineTo(k*0.38,-m);c.lineTo(k*0.15,m-2);c.lineTo(-k*0.15,m-2);c.closePath();}
+else{c.moveTo(-k*0.3,-m);c.lineTo(k*0.3,-m);c.lineTo(k*0.1,-m+k*0.36);c.lineTo(-k*0.1,-m+k*0.36);c.closePath();}
+c.fill();c.stroke();c.setLineDash([]);}
 c.restore();}
 // The opening over stairs or a ladder of the storey below.
 function drawOpening(c,px,py,k){c.save();c.strokeStyle=INK;c.setLineDash([3,2]);c.lineWidth=1;c.strokeRect(px+2.5,py+2.5,k-5,k-5);c.setLineDash([]);
 c.fillStyle=INK;c.beginPath();c.moveTo(px+k/2,py+k-4);c.lineTo(px+k/2-k*0.16,py+k-4-k*0.22);c.lineTo(px+k/2+k*0.16,py+k-4-k*0.22);c.closePath();c.fill();c.beginPath();c.moveTo(px+k/2,py+5);c.lineTo(px+k/2,py+k-8);c.stroke();c.restore();}
+// The rock a cellar is dug out of, over w by h pixels: dark earth, hatched.
+function drawRock(c,w,h){var i;c.fillStyle=ROCK;c.fillRect(0,0,w,h);c.strokeStyle='rgba(20,12,6,0.38)';c.lineWidth=1;c.beginPath();for(i=-h;i<w;i+=8){c.moveTo(i+0.5,h);c.lineTo(i+h+0.5,0);}c.stroke();}
+// What a mine support or a stone or concrete pillar at x,y holds in the cellar: the rock 2 tiles around it.
+function drawHold(c,x,y,k){var x0=Math.max(1,x-2),y0=Math.max(1,y-2),x1=Math.min(SIDE,x+2),y1=Math.min(SIDE,y+2);c.save();c.fillStyle='rgba(255,217,133,0.09)';c.fillRect((x0-1)*k,(y0-1)*k,(x1-x0+1)*k,(y1-y0+1)*k);
+c.strokeStyle='rgba(255,217,133,0.7)';c.lineWidth=1;c.setLineDash([4,3]);c.strokeRect((x0-1)*k+1.5,(y0-1)*k+1.5,(x1-x0+1)*k-3,(y1-y0+1)*k-3);c.setLineDash([]);c.restore();}
 function drawAir(c,px,py,k){c.fillStyle='#b9a880';c.fillRect(px,py,k,k);c.fillStyle='rgba(42,28,14,0.22)';c.fillRect(px+Math.round(k/2)-1,py+Math.round(k/2)-1,2,2);}
 function drawEraser(c,px,py,k){c.strokeStyle='#c0391b';c.lineWidth=Math.max(2,k/8);c.beginPath();c.moveTo(px+k*0.25,py+k*0.25);c.lineTo(px+k*0.75,py+k*0.75);c.moveTo(px+k*0.75,py+k*0.25);c.lineTo(px+k*0.25,py+k*0.75);c.stroke();}
 function drawPin(c,px,py,k,on){c.save();c.fillStyle=on?'#fff6dc':'#ffd23f';c.strokeStyle=INK;c.lineWidth=1;c.beginPath();c.moveTo(px+k-1,py+1);c.lineTo(px+k-1,py+k*0.48);c.lineTo(px+k*0.52,py+1);c.closePath();c.fill();c.stroke();c.restore();}
 // A tool's picture on a small canvas.
 function icon(cv,t){var c=cv.getContext('2d'),k=cv.width;c.fillStyle=PAPER;c.fillRect(0,0,k,k);
-if(t.l=='p')drawPiece(c,t.k,0,0,k,true,false);else if(t.l=='f')drawFloor(c,t.k,0,0,k);else if(t.l=='r')drawRoof(c,t.k,0,0,k,true);else if(t.l=='x')drawEraser(c,0,0,k);else if(t.l=='n'){c.fillStyle='#efe4c4';c.fillRect(3,3,k-6,k-6);drawPin(c,2,2,k-4,false);}}
+if(t.l=='p')drawPiece(c,t.k,0,0,k,true,false,[0,-1]);else if(t.l=='f')drawFloor(c,t.k,0,0,k);else if(t.l=='r')drawRoof(c,t.k,0,0,k,true);else if(t.l=='x')drawEraser(c,0,0,k);else if(t.l=='n'){c.fillStyle='#efe4c4';c.fillRect(3,3,k-6,k-6);drawPin(c,2,2,k-4,false);}}
 
 // ---- The sheet ----
 function draw(){var x,y,c,px,py,p,b,i,f,n,showR=$('vr').checked,showB=$('vb').checked,strong=cur.l=='r';
-g.fillStyle=PAPER;g.fillRect(0,0,SIDE*Z,SIDE*Z);
+if(S==0)drawRock(g,SIDE*Z,SIDE*Z);else{g.fillStyle=PAPER;g.fillRect(0,0,SIDE*Z,SIDE*Z);}
 for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){px=(x-1)*Z;py=(y-1)*Z;c=at(S,x,y);
 if(S>1){if(isFloor(S,x,y)){g.fillStyle='#e7dcc0';g.fillRect(px,py,Z,Z);}else drawAir(g,px,py,Z);}
-if(c&&c[0])drawFloor(g,c[0],px,py,Z);
-if(S>1&&showB&&!(c&&c[1])){b=pieceAt(S-1,x,y);if(b&&!wayUp(S-1,x,y))drawPiece(g,b,px,py,Z,runsAcross(S-1,x,y),true);}
+// A cellar tile is dug out of the rock; a laid floor covers the dug earth.
+if(c&&(c[0]||S==0))drawFloor(g,c[0]||'d',px,py,Z);
+if(S>1&&showB&&!(c&&c[1])){b=pieceAt(S-1,x,y);if(b&&!wayUp(S-1,x,y))drawPiece(g,b,px,py,Z,runsAcross(S-1,x,y),true,braceSide(S-1,x,y));}
 if(S>1&&wayUp(S-1,x,y)&&!(c&&c[1]))drawOpening(g,px,py,Z);
-if(c&&c[1])drawPiece(g,c[1],px,py,Z,runsAcross(S,x,y),false);
+// The shaft of a cellar ladder comes up through the ground floor tile above it.
+if(S==1&&shaft(x,y)&&!(c&&c[1]))drawOpening(g,px,py,Z);
+if(c&&c[1])drawPiece(g,c[1],px,py,Z,runsAcross(S,x,y),false,braceSide(S,x,y));
 if(c&&c[2]&&showR)drawRoof(g,c[2],px,py,Z,strong);}
 g.strokeStyle='rgba(42,28,14,0.16)';g.lineWidth=1;g.beginPath();for(i=0;i<=SIDE;i++){g.moveTo(i*Z+0.5,0);g.lineTo(i*Z+0.5,SIDE*Z);g.moveTo(0,i*Z+0.5);g.lineTo(SIDE*Z,i*Z+0.5);}g.stroke();
+if(S==0)for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++)if(MINE[pieceAt(0,x,y)])drawHold(g,x,y,Z);
 for(i=0;i<notes.length;i++){n=notes[i];if(n[0]==S)drawPin(g,(n[1]-1)*Z,(n[2]-1)*Z,Z,noteAt&&noteAt[0]==S&&noteAt[1]==n[1]&&noteAt[2]==n[2]);}
 f=finding();if(f&&f.deck==S){g.strokeStyle=LEVEL[f.level][1];g.lineWidth=3;for(i=0;i<f.cells.length;i++){p=(f.cells[i]+'').split(',');g.strokeRect((+p[0]-1)*Z+2.5,(+p[1]-1)*Z+2.5,Z-5,Z-5);}
 g.strokeStyle='#fff6dc';g.lineWidth=1;for(i=0;i<f.cells.length;i++){p=(f.cells[i]+'').split(',');g.strokeRect((+p[0]-1)*Z+0.5,(+p[1]-1)*Z+0.5,Z-1,Z-1);}}
@@ -483,12 +514,14 @@ tabs();where();}
 function count(s){var n=0,k;for(k in cells)if(s===undefined||k.indexOf(s+',')==0)n++;return n;}
 function where(){var t='',c,n,r,i;if(hov){c=at(S,hov[0],hov[1]);t=storeyName(S)+', tile '+hov[0]+','+hov[1]+': ';n=[];
 if(c&&c[0]){r=row(FLOORS,c[0]);n.push(r?r[1]:c[0]);}if(c&&c[1]){r=row(PIECES,c[1]);n.push(r?r[1]:c[1]);}if(c&&c[2]){r=row(ROOFS,c[2]);n.push(r?r[1]:c[2]);}
-if(!n.length)n.push(S>1?(isFloor(S,hov[0],hov[1])?'bare upper floor':(wayUp(S-1,hov[0],hov[1])?'the opening over the way up':'open air')):'bare ground');
+if(!n.length)n.push(S==0?'solid rock':S==1&&shaft(hov[0],hov[1])?'the shaft down to the cellar':S>1?(isFloor(S,hov[0],hov[1])?'bare upper floor':(wayUp(S-1,hov[0],hov[1])?'the opening over the way up':'open air')):'bare ground');
 t+=n.join(', ');for(i=0;i<notes.length;i++)if(notes[i][0]==S&&notes[i][1]==hov[0]&&notes[i][2]==hov[1])t+=' - note: '+notes[i][3];}
 $('at').innerHTML=esc(t);$('dims').innerHTML=esc(storeyName(S))+' &middot; '+several(count(S),'tile')+' drawn';}
-function tabs(){var h='<span class="hint">Storey</span>',s,cls,i,lv;for(s=1;s<=STOREYS;s++){cls=s==S?'on':'';if(count(s))cls+=' has';lv='';for(i=0;i<CHK.length;i++)if(CHK[i].deck==s&&CHK[i].level!='note'){if(CHK[i].level=='error')lv='bad';else if(!lv)lv='warn';}
+function tabs(){var h='<span class="hint">Storey</span>',s,cls,i,lv;for(s=0;s<=STOREYS;s++){cls=s==S?'on':'';if(count(s))cls+=' has';lv='';for(i=0;i<CHK.length;i++)if(CHK[i].deck==s&&CHK[i].level!='note'){if(CHK[i].level=='error')lv='bad';else if(!lv)lv='warn';}
 h+='<button class="'+cls+' '+lv+'" onclick="storey('+s+')" title="'+esc(storeyName(s))+'">'+storeyTab(s)+'<i></i></button>';}$('tabs').innerHTML=h;}
-function storey(s){S=s;hov=null;noteShut();draw();listNotes();}
+function storey(s){S=s;hov=null;status('');fitTool();noteShut();draw();listNotes();}
+// A tool that does not belong on this storey is put down for one that does.
+function fitTool(){if(!fits(cur))cur=S==0&&row(FLOORS,'d')?{l:'f',k:'d'}:{l:'p',k:'T'};marks();part();}
 
 // ---- Drawing on it ----
 function snap(){return JSON.stringify([cells,notes]);}
@@ -498,7 +531,8 @@ function undo(){if(!hist.length){status('Nothing to undo.');return;}fut.push(sna
 function redo(){if(!fut.length){status('Nothing to redo.');return;}hist.push(snap());restore(fut.pop());status('');after();}
 function after(){rev++;if($('st').innerHTML=='Saved on the sheet.')status('');draw();listNotes();changed();}
 // Sets one of a tile's three keys (i: 0 floor, 1 piece, 2 roof); '' clears it.
-function put(s,x,y,i,v){var k=key(s,x,y),c=cells[k];if(!inGrid(x,y))return false;if(!c){if(!v)return false;c=cells[k]=['','',''];}if(c[i]==v)return false;c[i]=v;if(!c[0]&&!c[1]&&!c[2])delete cells[k];return true;}
+// In the cellar a tile with a piece stays dug: taking a laid floor off leaves the dug-out floor, and taking that off a bare tile fills it in.
+function put(s,x,y,i,v){var k=key(s,x,y),c=cells[k];if(!inGrid(x,y)||!allowed(s,i,v))return false;if(s==0&&i==0&&!v&&c&&(c[0]!='d'||c[1]))v='d';if(!c){if(!v)return false;c=cells[k]=['','',''];}if(c[i]==v)return false;c[i]=v;if(s==0&&!c[0]&&c[1])c[0]='d';if(!c[0]&&!c[1]&&!c[2])delete cells[k];return true;}
 function wipe(s,x,y){var k=key(s,x,y);if(!cells[k])return false;delete cells[k];return true;}
 function layer(){return cur.l=='f'?0:(cur.l=='p'?1:2);}
 // Draws with the picked tool on one tile of this storey.
@@ -520,14 +554,14 @@ cv.onmouseleave=function(){if(hov){hov=null;draw();peekAt();}};
 cv.oncontextmenu=function(){return false;};
 document.onmouseup=function(){finish();};}
 function finish(){var d=drag;if(!d)return;drag=null;if(d.box&&box(d))stroked=true;if(stroked){push(d.before);after();}else draw();}
-function roofStorey(){var seen={},q=[],i,x,y,p,n,did=false,r=cur.l=='r'?cur.k:(lastRoof()||'w'),before=snap(),D=[[0,-1],[0,1],[-1,0],[1,0]];
+function roofStorey(){var seen={},q=[],i,x,y,p,n,did=false,r=cur.l=='r'?cur.k:(lastRoof()||'w'),before=snap(),D=[[0,-1],[0,1],[-1,0],[1,0]];if(S==0){status('A cellar needs no roof: the rock overhead is its ceiling.');return;}
 // Everything the weather cannot walk to from beyond the sheet, doors shut.
 for(i=1;i<=SIDE;i++){q.push([i,0],[i,SIDE+1],[0,i],[SIDE+1,i]);}
 while(q.length){p=q.shift();for(i=0;i<4;i++){x=p[0]+D[i][0];y=p[1]+D[i][1];if(!inGrid(x,y)||seen[x+','+y])continue;n=pieceAt(S,x,y);if(solid(n)||kindOf(n)=='door')continue;seen[x+','+y]=1;q.push([x,y]);}}
 for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){if(seen[x+','+y])continue;n=kindOf(pieceAt(S,x,y));if(n=='stairs'||n=='ladder')continue;if(!roofAt(S,x,y)&&put(S,x,y,2,r))did=true;}
 if(!did){status('Nothing to roof: draw walls all the way round a room first.');return;}push(before);status('');after();}
 function lastRoof(){var k;for(k in cells)if(cells[k][2])return cells[k][2];return '';}
-function copyBelow(){var x,y,p,d,did=false,before=snap();if(S<2){status('The ground floor has no storey below it.');return;}
+function copyBelow(){var x,y,p,d,did=false,before=snap();if(S<2){status(S==0?'Nothing lies under the cellar to copy.':'The ground floor has no storey below it.');return;}
 for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){p=pieceAt(S-1,x,y);d=kindOf(p);if(!p||d=='stairs'||d=='ladder'||!isFloor(S,x,y)||pieceAt(S,x,y))continue;
 // A door upstairs opens on a drop: it becomes a window of the wall it stands in.
 if(d=='door')p=masonry(S-1,x,y)?'M':'N';if(put(S,x,y,1,p))did=true;}
@@ -536,21 +570,23 @@ function masonry(s,x,y){var D=[[0,-1],[0,1],[-1,0],[1,0]],i,r;for(i=0;i<4;i++){r
 function clearStorey(){var k,before=snap(),did=false,i;for(k in cells)if(k.indexOf(S+',')==0){delete cells[k];did=true;}for(i=notes.length-1;i>=0;i--)if(notes[i][0]==S){notes.splice(i,1);did=true;}if(!did)return;push(before);status('');after();}
 function load(sheet){var i,t;$('nm').value=sheet[0];cells={};notes=[];for(i=0;i<sheet[1].length;i++){t=sheet[1][i];if(inGrid(+t[1],+t[2]))cells[key(+t[0],+t[1],+t[2])]=[t[3]||'',t[4]||'',t[5]||''];}
 for(i=0;i<(sheet[2]||[]).length;i++){t=sheet[2][i];notes.push([+t[0],+t[1],+t[2],t[3]+'']);}}
-function loadExample(){var i=$('ex').value;if(i==='')return;push();load(EXAMPLES[+i]);$('ex').value='';S=1;status('');after();}
+function loadExample(){var i=$('ex').value;if(i==='')return;push();load(EXAMPLES[+i]);$('ex').value='';S=1;fitTool();status('');after();}
 
 // ---- The palette ----
-function tool(l,k){cur={l:l,k:k};marks();part();draw();if(l!='n')noteShut();}
+function tool(l,k){if(!fits({l:l,k:k})){status(S>0?'A dug-out floor is drawn only in the cellar.':l=='r'?'A cellar takes no roofing: the rock overhead is its ceiling.':'A cellar takes no stairs: put a ladder in it.');return;}cur={l:l,k:k};marks();part();draw();if(l!='n')noteShut();}
 function tid(t){return 't_'+t.l+'_'+t.k;}
 function pbtn(t,name,sub){return '<button id="'+tid(t)+'" onclick="tool(\''+t.l+'\',\''+t.k+'\')"><canvas width="24" height="24"></canvas><span class="nm">'+esc(cap(name))+(sub?'<u>'+esc(sub)+'</u>':'')+'</span></button>';}
-function carries(r){return r[3]?'carries '+r[3]+(r[2]=='pillar'?', reaches '+r[4]:''):(KINDS[r[2]]||'');}
+function carries(r){if(r[0]=='Y')return 'holds the rock 2 tiles';if(r[2]=='brace')return (r[7]?'wall carries +'+r[7]:'')+(r[8]?(r[7]?', ':'wall ')+'reaches '+r[8]:'');return r[3]?'carries '+r[3]+(r[2]=='pillar'?', reaches '+r[4]:''):(KINDS[r[2]]||'');}
 function palette(){var h=['','','','',''],i,r,b,t,all=[];
-for(i=0;i<PIECES.length;i++){r=PIECES[i];t={l:'p',k:r[0]};all.push(t);h[r[2]=='wall'||r[2]=='pillar'?0:1]+=pbtn(t,r[1],carries(r));}
-for(i=0;i<FLOORS.length;i++){r=FLOORS[i];t={l:'f',k:r[0]};all.push(t);h[2]+=pbtn(t,r[1],r[2]?'a foundation':'');}
+for(i=0;i<PIECES.length;i++){r=PIECES[i];t={l:'p',k:r[0]};all.push(t);h[r[2]=='wall'||r[2]=='pillar'||r[2]=='brace'?0:1]+=pbtn(t,r[1],carries(r));}
+for(i=0;i<FLOORS.length;i++){r=FLOORS[i];t={l:'f',k:r[0]};all.push(t);h[2]+=pbtn(t,r[1],r[2]?'a foundation':(r[3]?'digs the cellar':''));}
 for(i=0;i<ROOFS.length;i++){r=ROOFS[i];t={l:'r',k:r[0]};all.push(t);h[3]+=pbtn(t,r[1].replace(/ roof$/,''),'');}
 t={l:'x',k:'x'};all.push(t);h[4]+=pbtn(t,'eraser','clears a tile');t={l:'n',k:'note'};all.push(t);h[4]+=pbtn(t,'note','pin words to a tile');
 $('pw').innerHTML=h[0];$('po').innerHTML=h[1];$('pf').innerHTML=h[2];$('pr').innerHTML=h[3];$('pt').innerHTML=h[4];
 for(i=0;i<all.length;i++){b=$(tid(all[i]));if(b)icon(b.getElementsByTagName('canvas')[0],all[i]);}marks();}
-function marks(){var b=document.getElementsByTagName('button'),i;for(i=0;i<b.length;i++)if(b[i].id.indexOf('t_')==0)b[i].className=b[i].id==tid(cur)?'on':'';}
+// A tool that does not belong on this storey is greyed; the dug-out floor is offered only in the cellar.
+function marks(){var b=document.getElementsByTagName('button'),i,q,ok;for(i=0;i<b.length;i++)if(b[i].id.indexOf('t_')==0){q=b[i].id.split('_');ok=fits({l:q[1],k:q.slice(2).join('_')});b[i].className=(b[i].id==tid(cur)?'on':'')+(ok?'':' off');b[i].style.display=!ok&&q[1]=='f'?'none':'';}
+$('brf').disabled=$('bcp').disabled=S==0;}
 function helpKey(t){return t.l=='f'?'floor_'+t.k:(t.l=='r'?'roof_'+t.k:t.k);}
 function toolOfHelp(k){if(k.indexOf('floor_')==0)return {l:'f',k:k.substring(6)};if(k.indexOf('roof_')==0)return {l:'r',k:k.substring(5)};if(k=='x')return {l:'x',k:'x'};if(k=='note')return {l:'n',k:'note'};return {l:'p',k:k};}
 function toolName(t){var r;if(t.l=='x')return 'eraser';if(t.l=='n')return 'note';r=row(t.l=='p'?PIECES:(t.l=='f'?FLOORS:ROOFS),t.k);return r?r[1]:t.k;}
@@ -564,13 +600,13 @@ function noteSave(){var t=cleanNote($('ntx').value),i,before=snap();if(!noteAt)r
 if(i<0&&notes.length>=NOTES){status('A plan holds '+NOTES+' notes. Take one off first.');return;}
 if(i>=0){if(notes[i][3]==t){noteShut();return;}notes[i][3]=t;}else notes.push([noteAt[0],noteAt[1],noteAt[2],t]);push(before);noteAt=null;$('ned').style.display='none';status('');after();}
 function noteDrop(){var i,before=snap();if(!noteAt)return;i=noteIndex(noteAt[0],noteAt[1],noteAt[2]);if(i<0){noteShut();return;}notes.splice(i,1);push(before);noteAt=null;$('ned').style.display='none';status('');after();}
-function noteGo(i){var n=notes[i];if(!n)return;S=n[0];noteOpen(n[1],n[2]);}
+function noteGo(i){var n=notes[i];if(!n)return;S=n[0];fitTool();noteOpen(n[1],n[2]);}
 function listNotes(){var h='',i,n;for(i=0;i<notes.length;i++){n=notes[i];h+='<div class="nt'+(noteAt&&noteAt[0]==n[0]&&noteAt[1]==n[1]&&noteAt[2]==n[2]?' on':'')+'" onclick="noteGo('+i+')" title="Click to show and edit it"><b>'+storeyTab(n[0])+' '+n[1]+','+n[2]+'</b><span>'+esc(n[3])+'</span></div>';}
 if(!notes.length&&!noteAt)h='<span class="hint">No notes yet. Pick the note tool and click a tile to pin one.</span>';$('notes').innerHTML=h;$('ntn').innerHTML=notes.length+' of '+NOTES;fit();}
 
 // ---- Talking to the server ----
 function code(){var nm=$('nm').value.replace(/[\/;,]/g,' ').replace(/^\s+|\s+$/g,'').replace(/ /g,'_'),runs=[],nt=[],s,x,y,c,d,t,n,i;if(!nm)nm='house';
-for(s=1;s<=STOREYS;s++)for(y=1;y<=SIDE;y++){x=1;while(x<=SIDE){c=cells[key(s,x,y)];if(!c){x++;continue;}t=(c[0]||'-')+(c[1]||'-')+(c[2]||'-');n=1;
+for(s=0;s<=STOREYS;s++)for(y=1;y<=SIDE;y++){x=1;while(x<=SIDE){c=cells[key(s,x,y)];if(!c){x++;continue;}t=(c[0]||'-')+(c[1]||'-')+(c[2]||'-');n=1;
 while(x+n<=SIDE){d=cells[key(s,x+n,y)];if(!d||(d[0]||'-')+(d[1]||'-')+(d[2]||'-')!=t)break;n++;}runs.push(s+','+x+','+y+','+n+','+t);x+=n;}}
 for(i=0;i<notes.length;i++)nt.push(notes[i][0]+','+notes[i][1]+','+notes[i][2]+','+notes[i][3].replace(/ /g,'_'));
 return 'C13HOUSE/1/'+nm+'/'+runs.join(';')+'/'+nt.join(';');}
@@ -603,7 +639,7 @@ for(i=0;i<(A.parts||[]).length;i++)p.push('<b>'+(+A.parts[i][1])+'</b> '+esc(plu
 for(i=0;i<(A.materials||[]).length;i++)m.push('<b>'+(+A.materials[i][1])+'</b> '+esc(A.materials[i][0]));
 o+='<div><span class="hint">Parts</span> &nbsp;'+(p.length?p.join(', '):'none yet')+'</div>';
 if(m.length)o+='<div style="margin-top:3px"><span class="hint">About</span> &nbsp;'+m.join(', ')+' <span class="hint">by the usual recipes</span></div>';
-$('stats').innerHTML=o;$('figk').innerHTML=A.storeys?several(+A.storeys,'storey')+' &middot; '+(+A.wide)+' by '+(+A.deep)+' tiles':'nothing drawn';checks(A.checks||[]);done();}
+$('stats').innerHTML=o;$('figk').innerHTML=A.storeys||count(0)?(A.storeys?several(+A.storeys,'storey')+(count(0)?' and a cellar':''):'a cellar')+' &middot; '+(+A.wide)+' by '+(+A.deep)+' tiles':'nothing drawn';checks(A.checks||[]);done();}
 
 // ---- The Part and Checks panels ----
 function finding(){var i=lit>=0?lit:pin;return i>=0&&CHK[i]?CHK[i]:null;}
@@ -622,10 +658,12 @@ function mark(){var i,b,f,w;for(i=0;i<CHK.length;i++){b=$('ck_'+i);if(!b)continu
 b.className='ck '+f.level+(f.cells.length||f.part?' has':'')+(i==pin?' pin':'')+(i==lit?' lit':'');w=$('wh_'+i);if(w)w.innerHTML=whereText(i);}}
 function show(i){lit=i;mark();part();draw();}
 // Keeping a finding ringed steps to its storey.
-function keep(i){pin=pin==i?-1:i;if(pin>=0&&CHK[i].cells.length&&CHK[i].deck>=1&&CHK[i].deck<=STOREYS&&CHK[i].deck!=S){S=CHK[i].deck;noteShut();listNotes();}mark();part();draw();}
+function keep(i){pin=pin==i?-1:i;if(pin>=0&&CHK[i].cells.length&&CHK[i].deck>=0&&CHK[i].deck<=STOREYS&&CHK[i].deck!=S){S=CHK[i].deck;fitTool();noteShut();listNotes();}mark();part();draw();}
 function hookCheck(i){var b=$('ck_'+i);b.onmouseenter=b.onfocus=function(){show(i);};b.onmouseleave=b.onblur=function(){if(lit==i)show(-1);};b.onclick=function(){keep(i);};}
 function checks(A){var i,f,was=CHK[pin]?CHK[pin].text:null,n=[0,0,0],h='',p=[];
-CHK=[];lit=-1;pin=-1;for(i=0;i<A.length;i++){f={level:LEVEL[A[i].level]?A[i].level:'note',text:A[i].text||'',cells:A[i].cells||[],part:A[i].part||'',deck:+A[i].deck||1};CHK.push(f);if(was!==null&&f.text==was)pin=i;n[f.level=='error'?0:(f.level=='warning'?1:2)]++;}
+CHK=[];lit=-1;pin=-1;for(i=0;i<A.length;i++){f={level:LEVEL[A[i].level]?A[i].level:'note',text:A[i].text||'',cells:A[i].cells||[],part:A[i].part||'',deck:+A[i].deck||0};
+// Deck 0 is the cellar; a finding of the whole plan (no tiles, no part) comes with deck 0 too and stays with the ground floor.
+if(!f.deck&&!f.cells.length&&!f.part)f.deck=1;CHK.push(f);if(was!==null&&f.text==was)pin=i;n[f.level=='error'?0:(f.level=='warning'?1:2)]++;}
 if(n[0])h+='<div class="vd bad"><b>It cannot be built as drawn.</b> '+several(n[0],'thing')+' the game will refuse.</div>';
 else h+='<div class="vd"><b>It can be built as drawn.</b>'+(n[1]?'<div class="also">'+several(n[1],'warning')+' below will not stop the building, but read '+(n[1]==1?'it':'them')+' first.</div>':'')+'</div>';
 for(i=0;i<CHK.length;i++){f=CHK[i];h+='<div tabindex="0" id="ck_'+i+'" class="ck"'+(f.cells.length?' title="Click to keep it ringed on the plan; click again to let go"':'')+'><span class="tag">'+LEVEL[f.level][0]+'</span><span class="tx">'+esc(f.text)+(f.cells.length?'<span class="wh" id="wh_'+i+'"></span>':'')+'</span></div>';}

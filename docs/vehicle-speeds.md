@@ -31,6 +31,7 @@ given, so `apply_speed_class()` hands it the interval less that overhead.
 | T-34, SU-85/100, T-55, T-62, T-64, T-72, T-90, Challenger 2, Ha-Go, L3/33 | 5 | ladder `tracked_quick` |
 | Sherman, Panzer IV, Tiger, M13/40, Chi-Ha, M48, M60 | 6 | ladder `tracked_medium` |
 | KV-1, IS-1/2/3, I-Go | 7 | ladder `tracked_slow` |
+| Steam traction engine, 3rd gear | 10 | ladder `traction` |
 
 Locomotives meet their targets with notches and load instead of gears; see
 [trains.md](trains.md): a train over its engines' rated pull is slower in
@@ -46,6 +47,11 @@ moves the rest onto the ladder: jets 0.4.
 - Give a new axis type a `speed_class` instead of its own `speedlist`.
 - The load factor (`vehicle_load.dm`) scales the whole interval, so a hull 30%
   lighter takes 30% less time per tile, down to a floor of 1.2.
+- The ground under the running gear scales it too (`halftracks.dm`): wheels
+  on snow, mud, flooded ground or sand take 1.6 times as long; a half-track
+  (wheels at the front, tracks at the back) takes 1.25 times as long on firm
+  ground and 1.3 on soft; full tracks ignore the ground. Roads and floors are
+  always firm.
 - The server tick is 0.4, so keep intervals on multiples of 0.4 where the
   loop is a plain `spawn`; the bicycle schedules against a deadline and may
   use any figure.

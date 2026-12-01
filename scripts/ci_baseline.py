@@ -342,8 +342,9 @@ SUITES = {
         'paths': ('tests/splash_watering/',),
         'shared_paths': ('code/modules/reagents/Chemistry-Holder.dm', 'tests/primitive_woodworking/source_adapter.py')},
     # Leader orders: a weaker order never extends a stronger one (#5488).
-    'leader_orders': {'files': ('tests/leader_orders/test_order_expiry.py',), 'paths': (
-        'tests/leader_orders/', 'code/modules/1713/leader_orders.dm')},
+    'leader_orders': {'files': ('tests/leader_orders/test_order_expiry.py', 'tests/leader_orders/test_field_music.py'), 'paths': (
+        'tests/leader_orders/', 'code/modules/1713/leader_orders.dm', 'code/modules/1713/military_music.dm',
+        'icons/obj/military_music.dmi', 'tests/sprites/create_military_music.py')},
     # Grenade launchers only finish loading within reach (#5526).
     'grenade_launcher_reach': {'files': ('tests/grenade_launcher_reach/test_reach.py',), 'paths': (
         'tests/grenade_launcher_reach/', 'code/modules/1713/weapons/guns/grenade_launcher.dm')},
@@ -372,6 +373,23 @@ SUITES = {
     'underground_excavation': {'files': ('tests/underground_excavation/test_underground_excavation.py',), 'paths': ('tests/underground_excavation/', 'code/modules/1713/underground_excavation.dm'), 'shared_paths': ('code/modules/multiz/structures.dm', 'code/modules/multiz/hole_ladder.dm', 'code/modules/1713/flood_cellars.dm')},
     'work_speed': {'files': ('tests/work_speed/test_work_speed.py', 'tests/work_speed/test_carry_load.py',), 'paths': ('tests/work_speed/', 'code/modules/materials/work_speed.dm', 'code/__defines/tools.dm', 'code/modules/1713/earthworking_tools.dm'), 'shared_paths': ('code/game/mob/mob_movement.dm', 'code/modules/1713/movement_check.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/1713/trench.dm', 'code/modules/1713/tools.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/underground_excavation.dm', 'code/modules/1713/dug_wells.dm', 'code/modules/1713/road_tamping.dm', 'code/modules/1713/stone_age_storage.dm', 'code/modules/1713/placer.dm', 'code/modules/1713/open_cave_roof.dm', 'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm', 'code/game/objects/structures/wild.dm', 'code/game/objects/covers_types/cover_roads.dm', 'code/modules/multiz/dug_underground.dm')},
     'earthworking': {'files': ('tests/earthworking/test_sources.py',), 'paths': ('tests/earthworking/', 'code/modules/1713/earthworking_heavy.dm', 'tests/sprites/create_earthworking_tools.py', 'icons/obj/earthworking_tools.dmi', 'icons/mob/items/lefthand_earthworking.dmi', 'icons/mob/items/righthand_earthworking.dmi'), 'shared_paths': ('code/modules/1713/blast_quarry.dm', 'code/modules/1713/earthworks.dm', 'code/modules/1713/road_tamping.dm', 'config/crafting/material_recipes_global.txt')},
+    'military_bridges': {'files': ('tests/military_bridges/test_sources.py',), 'paths': ('tests/military_bridges/', 'code/modules/1713/military_bridges.dm', 'tests/sprites/create_military_bridges.py', 'icons/obj/military_bridges.dmi'), 'shared_paths': ('code/modules/1713/bridges.dm', 'config/crafting/material_recipes_global.txt')},
+    'air_defence': {'files': ('tests/air_defence/test_sources.py',), 'paths': ('tests/air_defence/', 'code/modules/1713/machinery/modular_vehicles/aircraft/air_defence.dm', 'tests/aircraft/air_defence.dm', 'tests/sprites/create_air_defence.py', 'icons/obj/air_defence.dmi'), 'shared_paths': ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_arming.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_damage.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_bailout.dm', 'config/crafting/material_recipes_global.txt', 'config/crafting/factory_recipes.txt')},
+    'secure_comms': {'files': ('tests/secure_comms/test_sources.py',), 'paths': ('tests/secure_comms/', 'code/modules/1713/secure_comms.dm', 'tests/sprites/create_secure_comms.py', 'icons/obj/secure_comms.dmi'), 'shared_paths': ('code/modules/1713/radio.dm', 'code/game/mob/hear_say.dm', 'code/game/mob/living/say.dm', 'code/modules/1713/gem_science.dm', 'config/crafting/material_recipes_global.txt')},
+    'hydro_power': {'files': ('tests/hydro_power/test_sources.py',), 'paths': ('tests/hydro_power/', 'code/modules/1713/machinery/hydro_power.dm', 'tests/river_flow/hydro_probe.dm', 'tests/sprites/create_hydro_power.py', 'icons/obj/hydro_power.dmi'), 'shared_paths': ('code/modules/1713/machinery/renewable_generation.dm', 'code/game/objects/items/stacks/stack.dm', 'code/game/objects/items/stacks/craft_guards.dm', 'code/game/turfs/floor_types.dm', 'config/crafting/material_recipes_global.txt')},
+    'civil_defence': {'files': ('tests/civil_defence/test_sources.py',), 'paths': ('tests/civil_defence/', 'code/modules/1713/civil_defence.dm', 'tests/sprites/create_civil_defence.py', 'icons/obj/civil_defence.dmi'), 'shared_paths': ('code/game/mob/living/carbon/human/human_helpers.dm', 'code/modules/1713/radiation.dm', 'code/modules/reagents/Chemistry-Holder.dm', 'code/modules/reagents/reagent_containers/food.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
+    'green_revolution': {'files': ('tests/green_revolution/test_sources.py',), 'paths': ('tests/green_revolution/', 'code/modules/1713/green_revolution.dm', 'tests/sprites/create_farm_machines.py', 'icons/obj/farm_machines.dmi'), 'shared_paths': ('code/modules/ecology/mouse_nests.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_arming.dm', 'code/game/objects/farming.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
+    'late_medicine': {'files': ('tests/late_medicine/test_sources.py',), 'paths': ('tests/late_medicine/', 'code/modules/medicine/late_machines.dm', 'tests/sprites/create_late_medicine.py', 'icons/obj/late_medicine.dmi'), 'shared_paths': ('code/modules/medicine/treatment_matrix.json', 'code/modules/research_tree/research_node.dm', 'tests/sprites/required-types.json', 'config/crafting/material_recipes_global.txt')},
+    'postwar_home': {'files': ('tests/postwar_home/test_sources.py',), 'paths': ('tests/postwar_home/', 'code/modules/1713/postwar_home.dm', 'tests/sprites/create_postwar_home.py', 'icons/obj/postwar_home.dmi'), 'shared_paths': ('code/modules/1713/feels_like.dm', 'code/game/objects/items/devices/instrument_song.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
+    'containers_freight': {'files': ('tests/containers_freight/test_sources.py',), 'paths': ('tests/containers_freight/', 'code/modules/1713/containers_freight.dm', 'tests/sprites/create_containers_freight.py', 'icons/obj/containers_freight.dmi'), 'shared_paths': ('config/crafting/material_recipes_global.txt',)},
+    'early_vehicles': {'files': ('tests/early_vehicles/test_sources.py',), 'paths': ('tests/early_vehicles/', 'code/modules/1713/machinery/modular_vehicles/halftracks.dm', 'code/modules/1713/machinery/modular_vehicles/traction_engine.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_glider.dm'), 'shared_paths': ('civ13.dme', 'code/modules/1713/machinery/vehicles.dm', 'code/modules/1713/machinery/modular_vehicles/wheels.dm', 'code/modules/1713/machinery/modular_vehicles/car_workshop.dm', 'code/modules/1713/machinery/modular_vehicles/vehicle_speeds.dm', 'code/modules/craft/vehicle_assembly.dm', 'code/modules/craft/vehicle_works.dm', 'code/game/objects/structures/cart_hitch.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_parts.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_hangar.dm')},
+    'farm_workshop_machines': {'files': ('tests/farm_workshop_machines/test_sources.py',), 'paths': ('tests/farm_workshop_machines/', 'code/modules/1713/farm_workshop_machines.dm', 'tests/sprites/create_farm_machines.py', 'icons/obj/farm_machines.dmi'), 'shared_paths': ('civ13.dme', 'code/modules/1713/dressmaking.dm', 'code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
+    'balloons': {'files': ('tests/balloons/test_sources.py',), 'paths': ('tests/balloons/', 'code/modules/1713/balloons.dm', 'tests/sprites/create_balloons.py', 'icons/obj/balloons.dmi'), 'shared_paths': ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_altitude.dm', 'config/crafting/material_recipes_global.txt')},
+    'gas_lighting': {'files': ('tests/gas_lighting/test_sources.py',), 'paths': ('tests/gas_lighting/', 'code/modules/1713/gas_lighting.dm', 'tests/sprites/create_gas_lamp.py', 'icons/obj/gas_lamp.dmi'), 'shared_paths': ('code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
+    'navigation_instruments': {'files': ('tests/navigation_instruments/test_sources.py',), 'paths': ('tests/navigation_instruments/', 'code/modules/1713/navigation_instruments.dm', 'tests/sprites/create_navigation_instruments.py', 'icons/obj/navigation_instruments.dmi'), 'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'config/crafting/material_recipes_global.txt')},
+    'greek_fire': {'files': ('tests/greek_fire/test_sources.py',), 'paths': ('tests/greek_fire/', 'code/modules/1713/greek_fire.dm', 'tests/sprites/create_greek_fire.py', 'icons/obj/greek_fire.dmi', 'icons/mob/items/lefthand_greek_fire.dmi', 'icons/mob/items/righthand_greek_fire.dmi'), 'shared_paths': ('config/crafting/material_recipes_global.txt',)},
+    'chariots': {'files': ('tests/chariots/test_sources.py',), 'paths': ('tests/chariots/', 'code/modules/1713/chariots.dm', 'tests/sprites/create_chariot.py', 'icons/obj/vehicles/chariot.dmi'), 'shared_paths': ('code/game/objects/structures/carriage.dm', 'config/crafting/material_recipes_global.txt')},
+    'farm_machinery': {'files': ('tests/farm_machinery/test_sources.py',), 'paths': ('tests/farm_machinery/', 'code/modules/1713/farm_machinery.dm', 'tests/sprites/create_farm_implements.py', 'icons/obj/farm_implements.dmi'), 'shared_paths': ('code/game/objects/farming.dm', 'code/game/objects/structures/cart_hitch.dm', 'code/modules/space/surface_rovers.dm', 'config/crafting/material_recipes_global.txt')},
     'open_cave_roof': {'files': ('tests/open_cave_roof/test_open_cave_roof.py',), 'paths': ('tests/open_cave_roof/', 'code/modules/1713/open_cave_roof.dm', 'docs/open-cave-roof.md'), 'shared_paths': ('code/game/turfs/floor_attackby.dm',)},
     'pit_climbing': {'files': ('tests/pit_climbing/test_pit_climbing.py',), 'paths': ('tests/pit_climbing/', 'code/modules/multiz/pit_climbing.dm', 'code/modules/multiz/hole_ladder.dm'), 'shared_paths': ('code/modules/multiz/dug_underground.dm', 'code/modules/1713/tools.dm', 'code/game/turfs/floor_attackby.dm')},
     'physical_interaction': {'files': ('tests/physical_interaction/test_touch.py',),
@@ -539,6 +557,10 @@ SUITES = {
         'tests/save_movement/source_adapter.py',)},
     'lighting_overlay_idle': {'files': ('tests/lighting_idle/test_idle.py',),
         'paths': ('tests/lighting_idle/', 'code/processes/lighting/overlays.dm')},
+    'door_lighting': {'files': ('tests/door_lighting/test_door_lighting.py',), 'paths': (
+        'tests/door_lighting/', 'code/game/objects/structures/door.dm',
+        'code/game/objects/structures/key_doors/key_door.dm', 'code/modules/lighting/lighting_turf.dm'),
+        'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'curtain_lighting': {'files': ('tests/curtain_lighting/test_curtain_lighting.py',), 'paths': (
         'tests/curtain_lighting/', 'code/game/objects/structures/curtains.dm'), 'shared_paths': (
         'tests/save_movement/source_adapter.py',)},
@@ -664,6 +686,13 @@ SUITES = {
             'code/game/mob/living/living.dm',
             'code/game/turfs/floor_attackby.dm',
             'code/modules/1713/trench.dm')},
+    'roof_view_step': {'files': ('tests/roof_view_step/test_sources.py',),
+        'paths': ('tests/roof_view_step/',), 'shared_paths': (
+            'code/game/mob/living/carbon/human/human.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm',
+            'code/game/mob/living/carbon/human/human_life.dm',
+            'code/game/mob/living/carbon/human/subtile_movement.dm',
+            'code/game/objects/roof_stuff.dm')},
     'tree_trunk_collision': {'files': ('tests/tree_trunk_collision/test_sources.py',),
         'paths': ('tests/tree_trunk_collision/',), 'shared_paths': (
             'code/game/objects/structures/wild.dm',
@@ -803,6 +832,12 @@ SUITES = {
         'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/region_travel.dm',
             'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
+    # Buried Ruins: treasure maps, the stair, the ruin world and its generator (offline checks).
+    'ruin_maps': {'files': ('tests/ruin_maps/test_ruin_maps.py',),
+        'paths': ('tests/ruin_maps/', 'code/modules/persistence/ruin_maps.dm', 'code/modules/persistence/ruin_world.dm',
+                  'tools/procedural_maps/ruin.py', 'docs/treasure-maps/'),
+        'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/mine_heads.dm',
+            'code/modules/persistence/shard_group.dm', 'code/modules/naval/treasure.dm', 'code/game/turfs/floor_attackby.dm')},
     'island_access': {'files': ('tests/island_access/test_source.py',),
         'paths': ('tests/island_access/', 'code/modules/naval/island_access.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/naval/island_claim.dm', 'code/modules/naval/ship_crossing.dm',
@@ -877,14 +912,41 @@ SUITES = {
     'football_tackle': {'files': ('tests/football_tackle/test_target.py', 'tests/football_tackle/test_catch.py'),
         'paths': ('tests/football_tackle/',), 'shared_paths': (
             'code/modules/1713/football.dm', 'tests/save_movement/source_adapter.py')},
-    # Every piano, violin, shamisen and trumpet note resolves to a real .ogg
-    # sample, retuned from the nearest one when the note has none of its own.
+    # Every piano, violin, shamisen, trumpet and era instrument note resolves
+    # to a real .ogg sample, retuned from the nearest one when it has none.
     'instrument_samples': {'files': ('tests/instrument_samples/test_instrument_samples.py',),
         'paths': ('tests/instrument_samples/',), 'shared_paths': (
             'code/game/objects/items/devices/instrument_song.dm', 'code/game/objects/items/devices/violin.dm',
             'code/game/objects/items/devices/shamisen.dm', 'code/game/objects/items/devices/trombone.dm',
             'code/game/objects/structures/piano.dm', 'sound/piano/', 'sound/violin/', 'sound/shamisen/',
-            'sound/trombone/')},
+            'sound/trombone/', 'code/game/objects/items/devices/era_instruments.dm', 'sound/harp/',
+            'sound/lute/', 'sound/guitar/', 'sound/banjo/', 'sound/cornet/', 'sound/instruments-credits.txt',
+            'tools/instrument_samples/')},
+    'instrument_player': {'files': ('tests/instrument_player/test_instrument_player.py',),
+        'paths': ('tests/instrument_player/',), 'shared_paths': (
+            'code/game/objects/items/devices/instrument_song.dm',)},
+    'whaling': {'files': ('tests/whaling/test_source.py',),
+        'paths': ('tests/whaling/',), 'shared_paths': (
+            'code/modules/naval/whaling.dm', 'icons/mob/whale.dmi', 'icons/obj/whaling.dmi')},
+    'field_kitchen': {'files': ('tests/field_kitchen/test_source.py',),
+        'paths': ('tests/field_kitchen/',), 'shared_paths': (
+            'code/modules/1713/field_kitchen.dm', 'code/game/objects/structures/kitchen/pot.dm',
+            'code/game/objects/structures/kitchen/cooked_meals.dm', 'icons/obj/structures/field_kitchen.dmi')},
+    'mine_damp': {'files': ('tests/mine_damp/test_source.py',),
+        'paths': ('tests/mine_damp/',), 'shared_paths': (
+            'code/modules/1713/mine_damp.dm', 'icons/obj/mine_safety.dmi')},
+    'leisure_music': {'files': ('tests/leisure_music/test_source.py',),
+        'paths': ('tests/leisure_music/',), 'shared_paths': (
+            'code/game/objects/items/devices/era_instruments.dm', 'code/modules/1713/leisure_company.dm',
+            'code/game/objects/items/cards.dm', 'code/modules/1713/football.dm',
+            'icons/obj/era_instruments.dmi')},
+    'visual_signals': {'files': ('tests/visual_signals/test_source.py',),
+        'paths': ('tests/visual_signals/',), 'shared_paths': (
+            'code/modules/1713/visual_signals.dm', 'icons/obj/visual_signals.dmi',
+            'icons/obj/structures/semaphore_tower.dmi')},
+    'criminal_investigation': {'files': ('tests/criminal_investigation/test_source.py',),
+        'paths': ('tests/criminal_investigation/',), 'shared_paths': (
+            'code/modules/1713/forensics.dm', 'code/modules/1713/fingerprint_register.dm')},
     'microscope_integrity': {'files': ('tests/microscope_integrity/test_integrity.py',),
         'paths': ('tests/microscope_integrity/',), 'shared_paths': (
             'code/modules/1713/forensics.dm', 'code/_helpers/mobs.dm')},
@@ -1190,6 +1252,7 @@ SUITES = {
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                            'tests/gaia_host/test_relay.py', 'tests/gaia_host/test_mobile_host.py',
                            'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
+                           'tests/gaia_host/test_ruin_slots.py',
                            'tests/gaia_host/test_underground_migration.py'),
         'paths': ('tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
@@ -1754,7 +1817,9 @@ SUITES = {
             'code/modules/space/station_plan.dm', 'code/modules/space/station_plan_checks.dm',
             'code/modules/space/station_designer.dm', 'scripts/build_station_designer_icons.py',
             'icons/station_designer/', 'code/modules/space/seabase_designer.dm', 'code/modules/space/seabase_plan.dm',
-            'scripts/build_seabase_designer_icons.py', 'icons/seabase_designer/', 'code/modules/naval/design_sketches.dm')},
+            'scripts/build_seabase_designer_icons.py', 'icons/seabase_designer/', 'code/modules/naval/design_sketches.dm',
+            'code/modules/space/spacecraft_designer.dm', 'code/modules/space/spacecraft_plan.dm', 'code/modules/space/spacecraft_plan_checks.dm',
+            'scripts/build_spacecraft_designer_icons.py', 'icons/spacecraft_designer/')},
     # Stdlib-only: train sheets' stock cars cost their kits, every part is
     # described and the rail works is wired. The native probe is probe.dm.
     'train_draught': {'files': ('tests/train_draught/test_train_sheet.py', 'tests/train_draught/test_designer_pictures.py'),
@@ -1810,6 +1875,44 @@ SUITES = {
         'paths': ('tests/money_changer/',), 'shared_paths': (
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
+            'config/crafting/material_recipes_global.txt')},
+    # Steam fire engine and fire hydrants (the native probe is tests/fire_engine/probe.dm).
+    'fire_engine': {'files': ('tests/fire_engine/test_source.py',),
+        'paths': ('tests/fire_engine/',), 'shared_paths': (
+            'code/modules/1713/fire_engine.dm', 'code/modules/1713/firefighting_pump.dm',
+            'icons/obj/fire_engine.dmi', 'tests/sprites/create_fire_engine.py')},
+    # War rockets (the native probe is tests/war_rockets/probe.dm).
+    'war_rockets': {'files': ('tests/war_rockets/test_source.py',),
+        'paths': ('tests/war_rockets/',), 'shared_paths': (
+            'code/modules/1713/siege/war_rockets.dm', 'code/modules/1713/siege/piece.dm',
+            'icons/obj/war_rockets.dmi', 'tests/sprites/create_war_rockets.py')},
+    # The Gatling gun (the native probe is tests/gatling/probe.dm).
+    'gatling': {'files': ('tests/gatling/test_source.py',),
+        'paths': ('tests/gatling/',), 'shared_paths': (
+            'code/modules/1713/weapons/guns/mg/stationary/gatling.dm',
+            'code/modules/1713/weapons/guns/mg/_stationary.dm',
+            'icons/obj/guns/gatling.dmi', 'tests/sprites/create_gatling.py')},
+    # Horse artillery limbers (the native probe is tests/limber/probe.dm).
+    'limber': {'files': ('tests/limber/test_source.py',),
+        'paths': ('tests/limber/',), 'shared_paths': (
+            'code/modules/1713/limber.dm', 'code/game/objects/structures/cart_hitch.dm',
+            'icons/obj/limber.dmi', 'tests/sprites/create_limber.py')},
+    # Diving bells, air pumps and hoses (the native probe is tests/diving_bell/probe.dm).
+    'diving_bell': {'files': ('tests/diving_bell/test_source.py',),
+        'paths': ('tests/diving_bell/',), 'shared_paths': (
+            'code/modules/1713/diving_bell.dm',
+            'code/modules/1713/machinery/modular_vehicles/ships/free_diving.dm',
+            'icons/obj/diving_bell.dmi', 'tests/sprites/create_diving_bell.py')},
+    # Spinning wheel, jenny and cotton gin (the native probe is tests/spinning/probe.dm).
+    'spinning': {'files': ('tests/spinning/test_source.py',),
+        'paths': ('tests/spinning/',), 'shared_paths': (
+            'code/modules/1713/spinning.dm', 'code/modules/1713/production.dm',
+            'code/modules/1713/hopper_machines.dm', 'icons/obj/spinning.dmi',
+            'tests/sprites/create_spinning.py')},
+    # Banks: deposits, loans and marine insurance (the native probe is tests/banking/probe.dm).
+    'banking': {'files': ('tests/banking/test_source.py',),
+        'paths': ('tests/banking/',), 'shared_paths': (
+            'code/modules/1713/banking.dm', 'code/modules/naval/hull_ledger.dm',
             'config/crafting/material_recipes_global.txt')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),
@@ -2551,6 +2654,10 @@ SUITES = {
                          'code/game/mob/living/carbon/human/human_stats.dm')},
     # Only stdlib source contracts; the shared DM inputs stay unmapped so their
     # existing all-suite fallback and other owners' coverage remain intact.
+    'smart_hub_assistant': {'files': ('tests/player_help/test_smart_hub_assistant.py',),
+        'paths': ('tests/player_help/test_smart_hub_assistant.py',),
+        'shared_paths': ('scripts/player_help_bridge.py', 'code/game/mob/player_help.dm',
+                         'code/modules/1713/smart_home_assistant.dm')},
     'help_tab_links': {'files': ('tests/player_help/test_help_links.py',),
         'paths': (), 'shared_paths': ('code/modules/client/client_verbs.dm',
                                      'code/game/mob/crafting_atlas.dm')},
@@ -3192,6 +3299,11 @@ SUITES = {
         'paths': ('tests/house_staff/', 'code/modules/admin/house_staff.dm', 'code/modules/admin/house_staff_view.dm'),
         'shared_paths': ('code/game/mob/groups/faction_houses.dm', 'code/game/mob/groups/faction_roster.dm',
             'code/modules/admin/admin_verbs.dm', 'civ13.dme')},
+    # Unaligned player houses take arms and raise them on banners (native probe tests/house_arms/probe.dm).
+    'house_arms': {'files': ('tests/house_arms/test_source.py',),
+        'paths': ('tests/house_arms/', 'code/game/mob/groups/house_arms.dm'),
+        'shared_paths': ('code/game/mob/groups/player_houses.dm', 'code/game/mob/groups/factions.dm',
+            'code/game/objects/items/stacks/stack.dm', 'civ13.dme')},
     # Faction recruitment authority and the shared enrollment transition (#4237).
     'faction_membership': {'files': ('tests/faction_membership/test_source.py',),
         'paths': ('tests/faction_membership/', 'code/game/mob/groups/faction_membership.dm',
@@ -3288,6 +3400,7 @@ SUITES = {
             'code/modules/naval/ship_designer.dm', 'code/modules/naval/sub_designer.dm',
             'code/modules/naval/air_designer.dm', 'code/modules/craft/vehicle_designer.dm',
             'code/modules/1713/train_designer.dm', 'code/modules/space/station_designer.dm', 'code/modules/space/seabase_designer.dm', 'code/modules/space/seabase_plan.dm',
+            'code/modules/space/spacecraft_designer.dm', 'code/modules/space/spacecraft_plan.dm',
             'code/game/objects/house_designer.dm')},
     'modern_bridges': {'files': ('tests/modern_bridges/test_sources.py',),
         'paths': ('tests/modern_bridges/', 'code/modules/1713/bridges.dm', 'code/modules/1713/offshore_rig.dm')},
@@ -3472,8 +3585,13 @@ SUITES = {
         'code/modules/persistence/train_transfer_codec.dm', 'code/modules/1713/trains.dm', 'civ13.dme')},
     'thermal_goggles_rendering': {'files': ('tests/thermal_goggles/test_rendering.py',),
         'paths': ('tests/thermal_goggles/',), 'shared_paths': (
+        'code/_onclick/inventory_drag.dm', 'code/_onclick/hud/base_screen_objects.dm',
+        'code/game/mob/inventory.dm', 'code/game/mob/mob_defines.dm',
+        'code/game/mob/living/carbon/human/inventory.dm',
         'code/game/mob/living/carbon/human/update_icons.dm',
-        'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/game/objects/buckling.dm', 'code/game/objects/items/clothing/glasses/glasses.dm',
+        'code/modules/1713/machinery/modular_vehicles/wheels.dm',
+        'code/modules/magic/magic_items.dm',
         'code/modules/1713/nvg.dm', 'icons/mob/eyes.dmi',
         'icons/obj/clothing/glasses.dmi', 'tests/save_movement/source_adapter.py')},
     # Black sheet under the map so undrawn pixels past the edge never smear.
@@ -3492,9 +3610,18 @@ SUITES = {
         'code/modules/reagents/biochemistry.dm', 'code/modules/1713/factory_vessel.dm',
         'code/modules/research_tree/science_investigations.dm',
         'config/crafting/material_recipes_global.txt', 'civ13.dme')},
+    'ground_crossing': {'files': ('tests/ground_crossing/test_sources.py',),
+        'paths': ('tests/ground_crossing/', 'code/modules/1713/machinery/modular_vehicles/ground_crossing.dm'),
+        'shared_paths': ('code/modules/1713/machinery/modular_vehicles/axis.dm',
+                         'code/modules/persistence/region_travel.dm', 'civ13.dme')},
     'medieval_visor': {'files': ('tests/medieval_visor/test_toggle.py',),
         'paths': ('tests/medieval_visor/',),
         'shared_paths': ('code/modules/1713/apparel_medieval.dm',)},
+    'space_bodies': {'files': ('tests/space_bodies/test_colonies.py',),
+        'paths': ('tests/space_bodies/', 'tools/space_bodies/', 'config/space/bodies/',
+                  'code/modules/space/space_body_links.dm'),
+        'shared_paths': ('code/modules/persistence/region_edge.dm', 'code/modules/space/barren_world.dm',
+                         'maps/space/moon.dmm', 'tools/procedural_maps/', 'civ13.dme')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

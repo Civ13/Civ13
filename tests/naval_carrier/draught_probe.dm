@@ -333,6 +333,20 @@ var/naval_runtime_error = FALSE
 			turn_ok += heading
 	naval_check(turn_ok.len == 4, "laying a sheet on the berth is the inverse of drawing her lines, every heading")
 	naval_check(piece_material(new /obj/item/stack/material/iron) == "iron" && piece_material(new /obj/item/stack/material/woodplank) == "planks", "iron and planks pay for slipway pieces")
+	// The submarine fittings: the diving station is paid for in electronics.
+	var/datum/ship_draught/diver = draught_box(3, 5, "Pike")
+	diver.set_piece(1, 3, "BT")
+	diver.set_piece(1, 2, "DV", EAST)
+	diver.set_piece(0, 3, "SB")
+	diver.set_piece(2, 3, "CR", WEST)
+	var/datum/ship_draught/diver_back = ship_draught_from_code(diver.to_code())
+	var/list/diver_cost = diver.costs()
+	var/datum/slipway_design/draught/diver_plan = slipway_draught_plan(diver)
+	var/list/diver_spent = diver_plan.spent(diver_plan.total_pieces(), list())
+	naval_check(diver_back && diver_back.to_code() == diver.to_code() && diver_back.piece_count("DV") == 1 && diver_back.cell(1, 2)[3] == EAST, "a draught with submarine fittings reads back from its code")
+	naval_check(diver_cost["electronics"] == 30 && diver_spent["electronics"] == 30 && diver_spent["steel"] == diver_cost["steel"], "a diving station costs 30 electronics on the sheet and on the slipway ([diver.costs_text()])")
+	naval_check(piece_material(new /obj/item/stack/material/electronics) == "electronics" && piece_material_stack("electronics") == /obj/item/stack/material/electronics, "electronics pay for slipway pieces and are given back as electronics")
+	qdel(diver_back)
 	var/datum/ship_draught/skiff = new
 	skiff.name = "Tern"
 	for (var/x = 0, x < 3, x++)
@@ -627,6 +641,22 @@ var/naval_runtime_error = FALSE
 		naval_check(ship_draught_piece_on(mast_turf, petrel_tiller) ~= list("N", aloft_mast.dir), "drawing her lines draws a mast with a crow's nest as one")
 		topman.climb_down_tree()
 		naval_check(!topman.climbed_tree && !aloft_mast.mast_aloft() && !petrel_craft.aloft_reach(), "climbed down, nobody is aloft")
+		// With a level above her deck the nest is a real platform there.
+		var/obj/covers/repairedfloor/crows_nest/nest = aloft_mast.ensure_nest_platform()
+		var/turf/nest_turf = nest ? get_turf(nest) : null
+		naval_check(nest && nest_turf.z == building_upper_z(mast_turf.z) && nest_turf.x == mast_turf.x && nest_turf.y == mast_turf.y && aloft_mast.building_support_tier() == 2 && nest.building_roof() && nest.building_roof().loc == mast_turf, "a crow's nest with a level above is a platform there, its roof held up by the nest")
+		naval_check(aloft_mast.ensure_nest_platform() == nest && nest.nest_mast() == aloft_mast, "the platform is built once and knows its mast")
+		var/datum/craft_body/built/nest_body = petrel_craft.body
+		naval_check(istype(nest_body) && nest_body.upper_deck_cell(mast_turf, building_upper_z(mast_turf.z)) == nest_turf, "the platform is part of her upper deck, so it sails with her")
+		naval_check(topman.go_up_to_nest(aloft_mast, nest) && topman.loc == nest_turf && aloft_mast.mast_aloft() == topman && petrel_craft.aloft_reach() == 8, "up the mast, the sailor stands in the crow's nest and her lookout sees 8 tiles further")
+		naval_check(!nest.Uncross(topman, get_step(nest_turf, NORTH)) && topman.loc == nest_turf, "a step off the nest is not a fall: it climbs down the mast")
+		sleep(1)
+		topman.tree_climb_busy = FALSE
+		naval_check(topman.land_from_nest(nest, aloft_mast) && topman.z == mast_turf.z && get_dist(topman, mast_turf) <= 1 && !aloft_mast.mast_aloft(), "climbed down from the nest, the sailor is on deck beside the mast")
+		var/obj/roof/nest_roof = nest.building_roof()
+		qdel(nest)
+		if (!QDELETED(nest_roof))
+			qdel(nest_roof)
 		qdel(aloft_mast)
 		qdel(topman)
 

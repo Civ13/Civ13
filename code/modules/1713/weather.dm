@@ -479,7 +479,8 @@
 	for (var/obj/structure/engine/EN in range(1, A))
 		if (EN.on)
 			return TRUE
-	return FALSE
+	// A powered smart heater (smart_home_sensors.dm).
+	return smart_heater_near(A)
 
 // The seven range scans behind get_temp() and near_drying_fire() were a tenth of
 // every human Life tick. A human standing on one tile repeats them every 3 seconds

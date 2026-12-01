@@ -172,13 +172,24 @@ class Holding(unittest.TestCase):
 
     def test_numbers_match_the_plan(self):
         import re
-        expected = {'PROVINCE_GAIN_HOURS': 72, 'PROVINCE_CAP_PER_LAND': 3,
+        expected = {'PROVINCE_GAIN_HOURS': 72, 'PROVINCE_CAP_PER_LAND': 3, 'PROVINCE_CAP_WORLDWIDE': 6,
                     'PROVINCE_STATION_RESIDENTS': 3, 'PROVINCE_PREVIEW_DAYS': 21}
         for name, value in expected.items():
             match = re.search(r'#define %s (\d+)' % name, self.text())
             self.assertIsNotNone(match, name)
             self.assertEqual(int(match.group(1)), value, name)
             self.assertIn(f'#undef {name}', self.text())
+
+    def test_worldwide_cap_counts_other_lands_from_the_registry(self):
+        text = self.text()
+        refusal = text[text.index('/proc/province_cap_refusal('):text.index('/proc/province_holdings_worldwide(')]
+        self.assertIn('province_holdings_worldwide(group)', refusal)
+        worldwide = text[text.index('/proc/province_holdings_worldwide('):text.index('/proc/province_holdings_report(')]
+        self.assertIn('land != shard_group.region', worldwide)
+        report = text[text.index('/proc/province_holdings_report('):]
+        self.assertIn('nation_pending_for(carrier, "holdings")', report)
+        self.assertIn('province_holdings_report()', (ROOT / 'code/game/mob/groups/nation.dm').read_text())
+        self.assertIn("'holdings'", (ROOT / 'tools/transfer_storage/nations.py').read_text())
 
     def test_rival_needs_the_margin_over_the_holder(self):
         self.assertIn('G[1] < 0.35 * S["total"] || G[1] < margin * holder_stake', self.text())

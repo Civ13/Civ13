@@ -10,7 +10,7 @@ Everything here is in the crafting menu's **spaceflight** section.
 
 | Node (Industrial) | Unlocks |
 | --- | --- |
-| **Sealed Habitats** (after Crewed Flight) | Habitat, greenhouse, workshop, storage, airlock and **moon pool** module kits, hull patch kit, **seabed works office**, **marker buoy**, **subsea cable**, **hull cable gland**, **cable landing station** |
+| **Sealed Habitats** (after Crewed Flight) | Habitat, greenhouse, workshop, storage, airlock and **moon pool** module kits, hull patch kit, **seabed works office**, **marker buoy**, **subsea cable**, **hull cable gland**, **cable landing station**, **cable drum** |
 | **Life Support** (after Sealed Habitats) | CO2 scrubber, heater, electrolyser, **bilge pump**, water recycler, oxygen reclaimer, sorbent cartridge |
 
 ## Planning a base
@@ -57,6 +57,7 @@ The command module comes with its machines already cabled to a fuelled fuel cell
 Divers in a sealed diving suit with air can reach the base on foot across the seabed. You can also stand beside the marker buoy and use it to climb down its line to the seabed next to the base.
 
 - **Moon pool:** from inside, use the moon pool to drop through it to the seabed. From outside, use the moon pool module's hull to swim up into it.
+- **Personal submersible:** a dry moon pool is also a docking bay for one [personal submersible](Guide_to_Boats.md#personal-submersible). Its crew dock up into the pool and climb out into the module, and a submersible charger in the module recharges it.
 - **Airlock:** shut both hatches and use the airlock's pump to **Pump down**, then open the outer hatch. The airlock floods and you can walk out. To come back in, shut the outer hatch and **Pressurise**: the air blows the water out.
 - **Submarine:** a dived submarine you built can dock with a watertight door against a module's hatch, so her crew walk straight in without diving suits. See [Diving a hull you built](Guide_to_Boats.md#diving-a-hull-you-built).
 
@@ -89,12 +90,37 @@ The fuel cell runs out in time. To run a base on the land's generators, bring th
 | **Subsea cable** (10m) | 3 steel | Armoured cable for the seabed. Lay it where you stand, like any cable. It joins ordinary cable end to end. |
 | **Hull cable gland** | 5 steel | Carries a cable through a module's hull without breaching it. |
 | **Cable landing station** | 30 steel | Brings a subsea cable ashore and reports on the run. |
+| **Cable drum** | 25 steel | Built on a ship's deck. Lays subsea cable on the seabed as she sails. |
 
 - Ordinary cable laid on the open seabed **shorts out** in the sea and carries nothing. Use subsea cable there.
 - Build a **cable landing station** on the shore. Use a coil of cable on it to run your land cable in, and a coil of subsea cable to run the subsea cable in. Every cable on its tile joins the others.
 - Lay the subsea cable out across the water to open sea. Where a subsea cable on the open sea lies straight above a subsea cable on the seabed, the two join. A diver then lays the rest of the run along the seabed to the base.
 - To get the cable inside, stand beside a hull panel, inside the module or outside it, and use a **hull cable gland** on the panel. Lay cable up to the gland from both sides. A wrench takes the gland out again.
 - Sealed data cable can be laid through a gland too, so the base can join the land's data network.
+
+### Laying cable from a ship
+
+A long run is quicker to lay from a ship than by a diver. Build a **cable drum** on her deck and wind subsea cable onto it by using coils on it. It holds 200 pieces.
+
+1. Bring her over the open sea where the run should start. If it starts straight under the end of a subsea cable on the surface, or beside the loose end of one on the seabed, the run joins it.
+2. Use the drum and choose **Pay out**.
+3. Sail at **slow** or **half ahead**. The drum lays the cable on the seabed straight below it as she moves, turning where she turns.
+
+Paying out stops when the drum is empty, when she goes faster than half ahead, when she leaves the open sea or when she sails back over her own cable. A sharp swing can part the cable; the drum then starts a new run from where it is, and a diver joins the two ends. Use the drum to stop paying out or to take cable off it.
+
+### Power from another land
+
+An **interconnector station** (40 electronics, spaceflight section, after **Sealed Habitats**) trades power with another land along a subsea cable run out to the edge of the world.
+
+1. Build the station on the shore and fasten it. Run your land cable into it with a coil of cable, and your subsea cable with a coil of subsea cable.
+2. Lay the subsea cable out across the water until it reaches the edge of the world.
+3. Use the station to set a **link key**, then switch it on. The other land builds a station of its own, runs its cable to the edge and uses the same key.
+
+Once a minute each station tells the other what its grid can spare and what it lacks. Power then flows from the land with power to spare to the land that is short of it, up to 300 each way. The receiving station feeds it into its grid like a generator, and the sending station draws it from its grid like any load. Use the station to read its board: the link, both lands' offers and the power flowing each way.
+
+If the cable is cut, the station is switched off or nothing is heard from the other land for a few minutes, the flow stops. The station wears while it trades. Repair it with electronics or copper.
+
+A working station also carries mail. A region uplink standing next to the station sends and receives mail with the other land over the cable, with no radio relay needed.
 
 ### Cuts and splicing
 

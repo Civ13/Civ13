@@ -86,7 +86,9 @@
 
 // The register as text for a saved field, and back.
 /datum/craft_register/proc/register_state()
-	return json_encode(list("name" = name, "party" = party, "crew" = crew, "join" = join_mode, "requests" = requests, "barred" = barred, "memo" = memo))
+	var/list/state = list("name" = name, "party" = party, "crew" = crew, "join" = join_mode, "requests" = requests, "barred" = barred, "memo" = memo)
+	articles_state(state) // naval/crew_life.dm
+	return json_encode(state)
 
 /proc/craft_register_restore(text)
 	if (!istext(text) || !length(text))
@@ -118,4 +120,5 @@
 				else
 					R.barred |= who
 	R.memo = istext(state["memo"]) ? state["memo"] : ""
+	R.articles_restore(state) // naval/crew_life.dm
 	return R

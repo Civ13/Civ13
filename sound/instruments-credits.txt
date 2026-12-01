@@ -1,0 +1,45 @@
+Instrument note samples
+=======================
+
+sound/harp, sound/lute, sound/guitar, sound/banjo and sound/cornet
+(tools/instrument_samples/render_soundfont_samples.py), and sound/violin and
+sound/trombone (tools/instrument_samples/render_midi_samples.py), are rendered
+with FluidSynth from the Fluid (R3) General MIDI SoundFont, FluidR3_GM.sf2.
+
+  Harp and lyre: Harp (bank 0, program 46)
+  Lute:          Mandolin (bank 16, program 25)
+  Guitar:        Nylon String Guitar (bank 0, program 24)
+  Banjo:         Banjo (bank 0, program 105)
+  Cornet:        Trumpet (bank 0, program 56), played softly and low-passed
+  Violin:        from the old violin MIDI note files
+  Trumpet:       from the old trumpet MIDI note files
+
+Fluid (R3) SoundFont
+Copyright (c) 2000-2002, 2008 Frank Wen
+Copyright (c) 2008 Toby Smithe
+Built in part from public-domain samples, with contributions from Suren M.
+Seron, Scott Hanan, Steve Aupperle, Chris Gillman, Alex Taubr, Chris Prola,
+Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic and Ethan Winer.
+Released under the MIT licence:
+
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.

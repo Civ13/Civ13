@@ -448,6 +448,31 @@
       ]
     },
     {
+      "path": "code/modules/1713/huey_assault.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/structure/huey/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "5627cb449320642dfc4ff30567e6c0a9d53b1db2dced253a4fc4417da8ed7883"
+        }
+      ]
+    },
+    {
+      "path": "code/modules/1713/machinery/hydro_power.dm",
+      "declarations": [
+        {
+          "owner": "",
+          "declaration": "/obj/structure/hydro_dam/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "6bdb668c1522a30973a5ef206152ca045ede6e10fc1dfeaed2c6609e7e21669c"
+        },
+        {
+          "owner": "",
+          "declaration": "/obj/structure/civ_generator/hydro_turbine/CanPass(atom/movable/mover, turf/target, height = 0, air_group = 0)",
+          "sha256_body": "b2a385c887dda684234dfe98ed00c63bcf1034854dc176f7cef5ba600ac542e2"
+        }
+      ]
+    },
+    {
       "path": "code/modules/1713/machinery/modular_vehicles/frame.dm",
       "declarations": [
         {

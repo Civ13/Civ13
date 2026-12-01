@@ -1331,6 +1331,8 @@
 		messages += "[src]'s nutrition level is at <b>[plant_nutrition]/[max_plant_nutrition]</b>."
 	if (farming_skill >= 1.3 && plant_nutrition > 80)
 		messages += "The plant is well nourished and may give extra crops."
+	if (pest_proof)
+		messages += "It has been sprayed against pests."
 	return messages
 
 /obj/structure/farming/plant/examine(mob/user)

@@ -8,6 +8,7 @@ const symbolSource = (value: unknown) => typeof value === 'string' && /^flist_[^
 function Details(faction: Data) {
   return <><strong>{str(faction.name)}</strong>
     {faction.motto && <> - <em>{str(faction.motto)}</em></>}
+    {faction.nation && <p className="kit-hint">Part of {str(faction.nation)}</p>}
     {faction.flavour && <p>{str(faction.flavour)}</p>}
     {faction.renamed && <p><em>{str(faction.renamed)}</em></p>}
     {!!faction.calling && <p><strong>Calling newcomers by smoke signal.</strong></p>}</>;

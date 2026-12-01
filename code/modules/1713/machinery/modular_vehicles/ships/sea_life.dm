@@ -11,21 +11,17 @@
 //   crevice and lunges at divers who swim close, the drift jelly drifts and
 //   stings whatever it touches.
 //
-// They spawn through the ecology spawner (ecology_spawning.dm) with their
-// own cap (map.sea_life_cap), out of every player's sight, once the depth
-// zones are known. Like land wildlife they rest far from players and hold
-// still while nobody is connected.
+// They exist only while someone is down in the sea to meet them: a player in
+// the water or in a submerged boat. They are an on-demand population
+// (ecology/on_demand_spawning.dm): the ecology cycle places a few out of
+// sight around each such visitor and removes living ones no visitor is near,
+// so an empty sea costs nothing. They are never saved.
 
 // Seconds a frightened animal keeps fleeing.
 #define SEA_FLEE_TIME (4 SECONDS)
 // How long a noise is heard, and how many are remembered.
 #define SEA_NOISE_LIFE (6 SECONDS)
 #define SEA_NOISES_MAX 32
-// Spawning: animals placed per ecology cycle, and site attempts per species.
-#define SEA_SPAWN_BUDGET 12
-#define SEA_SPAWN_ATTEMPTS 24
-#define SEA_SPAWN_VIEW_MARGIN 12
-#define SEA_HERD_RANGE 2
 
 /obj/map_metadata/var/sea_life_cap = 120
 
@@ -75,8 +71,9 @@ var/global/list/sea_noises = list()
 /proc/sea_diver(mob/living/M)
 	if (!istype(M) || M.stat == DEAD || istype(M, /mob/living/simple_animal/sea))
 		return FALSE
-	var/turf/T = get_turf(M)
-	return sea_layer_cell(T) && !T.iscovered()
+	// Crew sealed inside a submersible are not out in the water.
+	var/turf/T = M.loc
+	return istype(T) && sea_layer_cell(T) && !T.iscovered()
 
 // TRUE when M carries or wears a lit lamp.
 /proc/sea_lamp_lit(mob/living/M)
@@ -104,6 +101,8 @@ var/global/list/sea_noises = list()
 	response_disarm = "pushes aside"
 	response_harm = "hits"
 	stop_automated_movement_when_pulled = FALSE
+	// Spawned on demand around visitors and removed after: never saved.
+	should_save = FALSE
 	// Depth zones it lives in (SEA_ZONE_*).
 	var/zone_min = SEA_ZONE_SHELF
 	var/zone_max = SEA_ZONE_ABYSS
@@ -300,6 +299,9 @@ var/global/list/sea_noises = list()
 	for (var/obj/structure/vehicleparts/shipwheel/W in range(lamp_range, src))
 		if (W.light_range > 0)
 			return get_turf(W)
+	for (var/obj/structure/submersible/P in range(lamp_range, src))
+		if (P.lamps_lit())
+			return get_turf(P)
 	return sea_noise_heard(get_turf(src))
 
 // Bites L: armour helps, and a diver's sealed suit is torn a little.
@@ -569,18 +571,17 @@ var/global/list/sea_noises = list()
 
 // ---- Spawning ----
 
-/datum/sea_species
-	var/name
-	var/path
+// A kind of sea animal: an on-demand kind kept to its depth zones.
+/datum/on_demand_kind/sea
 	var/zone_min
 	var/zone_max
-	var/density // animals per 1000 cells of its zones
-	var/max_target
-	var/herd_min = 1
-	var/herd_max = 1
+	var/density // animals per 1000 cells of its zones, up to max_target
 	var/needs_crevice = FALSE
+	// Percent chance it is tried around a visitor in a cycle: rare kinds turn
+	// up only now and then (sea_predators.dm).
+	var/rarity = 100
 
-/datum/sea_species/New(_name, _path, _zmin, _zmax, _density, _max, _hmin = 1, _hmax = 1, _crevice = FALSE)
+/datum/on_demand_kind/sea/New(_name, _path, _zmin, _zmax, _density, _max, _hmin = 1, _hmax = 1, _crevice = FALSE, _rarity = 100)
 	..()
 	name = _name
 	path = _path
@@ -591,27 +592,33 @@ var/global/list/sea_noises = list()
 	herd_min = _hmin
 	herd_max = _hmax
 	needs_crevice = _crevice
+	rarity = _rarity
 
 /proc/sea_life_species()
 	return list(
-		new /datum/sea_species("silverfin shoal", /mob/living/simple_animal/sea/shoal, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 0.8, 30, 2, 3),
-		new /datum/sea_species("reef darters", /mob/living/simple_animal/sea/shoal/darters, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 0.8, 15, 2, 3),
-		new /datum/sea_species("kelp turtle", /mob/living/simple_animal/sea/kelp_turtle, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 0.5, 10, 1, 2),
-		new /datum/sea_species("reef eel", /mob/living/simple_animal/sea/reef_eel, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 0.3, 12, 1, 1, TRUE),
-		new /datum/sea_species("drift jelly", /mob/living/simple_animal/sea/drift_jelly, SEA_ZONE_OPEN, SEA_ZONE_DEEP, 0.8, 25, 1, 3),
+		new /datum/on_demand_kind/sea("silverfin shoal", /mob/living/simple_animal/sea/shoal, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 0.8, 30, 2, 3),
+		new /datum/on_demand_kind/sea("reef darters", /mob/living/simple_animal/sea/shoal/darters, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 0.8, 15, 2, 3),
+		new /datum/on_demand_kind/sea("kelp turtle", /mob/living/simple_animal/sea/kelp_turtle, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 0.5, 10, 1, 2),
+		new /datum/on_demand_kind/sea("reef eel", /mob/living/simple_animal/sea/reef_eel, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 0.3, 12, 1, 1, TRUE),
+		new /datum/on_demand_kind/sea("drift jelly", /mob/living/simple_animal/sea/drift_jelly, SEA_ZONE_OPEN, SEA_ZONE_DEEP, 0.8, 25, 1, 3),
+		// Predators (sea_predators.dm).
+		new /datum/on_demand_kind/sea("grey hunter shark", /mob/living/simple_animal/sea/predator/hunter_shark, SEA_ZONE_OPEN, SEA_ZONE_DEEP, 0.3, 12, 2, 3, FALSE, 40),
+		new /datum/on_demand_kind/sea("bone crab", /mob/living/simple_animal/sea/predator/bone_crab, SEA_ZONE_DEEP, SEA_ZONE_ABYSS, 0.5, 12, 1, 2),
+		new /datum/on_demand_kind/sea("deep ray", /mob/living/simple_animal/sea/predator/great/deep_ray, SEA_ZONE_DEEP, SEA_ZONE_ABYSS, 0.15, 3, 1, 1, FALSE, 15),
+		new /datum/on_demand_kind/sea("abyssal hunter", /mob/living/simple_animal/sea/predator/great/abyssal_hunter, SEA_ZONE_ABYSS, SEA_ZONE_ABYSS, 0.4, 2, 1, 1, FALSE, 10),
 	)
 
 var/global/list/sea_life_table = null
 var/global/sea_life_last_report = "not started"
 
 // Target count of a species from the size of its zones on this map.
-/proc/sea_species_target(datum/sea_species/S)
+/proc/sea_species_target(datum/on_demand_kind/sea/S)
 	var/cells = 0
 	for (var/z = S.zone_min, z <= S.zone_max, z++)
 		cells += seabed_zone_counts[z]
 	return min(S.max_target, round(cells * S.density / 1000))
 
-/proc/sea_spawn_site_ok(turf/T, datum/sea_species/S)
+/proc/sea_spawn_site_ok(turf/T, datum/on_demand_kind/sea/S)
 	if (!sea_layer_cell(T) || T.iscovered() || T.density)
 		return FALSE
 	var/zone = sea_zone_of(T)
@@ -623,65 +630,59 @@ var/global/sea_life_last_report = "not started"
 		return FALSE
 	return TRUE
 
-/proc/sea_find_site(datum/sea_species/S, z)
-	for (var/i = 1, i <= SEA_SPAWN_ATTEMPTS, i++)
-		var/turf/T = locate(rand(1, world.maxx), rand(1, world.maxy), z)
-		if (!sea_spawn_site_ok(T, S))
-			continue
-		if (ecology_visible_to_players(T, SEA_SPAWN_VIEW_MARGIN))
-			continue
-		return T
-	return null
+// ---- The on-demand population ----
 
-// Tops up sea life below target, out of sight. Run by the ecology spawner
-// each cycle; returns the animals placed.
-/proc/sea_life_cycle()
-	var/z = sea_layer_z()
-	if (!z || !seabed_zones_ready || !map)
-		sea_life_last_report = "no seabed on this map yet"
-		return 0
+/datum/on_demand_population/sea_life
+	name = "sea animals"
+	mob_root = /mob/living/simple_animal/sea
+
+/datum/on_demand_population/sea_life/ready()
+	return map && sea_layer_z() && seabed_zones_ready
+
+/datum/on_demand_population/sea_life/level()
+	return sea_layer_z()
+
+// A player in the water on the sea layer, or in a submerged boat (its hull
+// covers sea cells).
+/datum/on_demand_population/sea_life/visitor_at(mob/living/M)
+	var/turf/T = get_turf(M)
+	return sea_layer_cell(T) ? T : null
+
+/datum/on_demand_population/sea_life/kinds()
 	if (!sea_life_table)
 		sea_life_table = sea_life_species()
-	var/list/counts = list()
-	var/total = 0
-	for (var/mob/living/simple_animal/sea/A in living_mob_list)
-		if (A.stat == DEAD || A.client)
-			continue
-		counts["[A.type]"] += 1
-		total++
-	var/cap = map.sea_life_cap
-	var/budget = SEA_SPAWN_BUDGET
-	var/placed = 0
-	var/list/notes = list()
-	for (var/datum/sea_species/S in shuffle(sea_life_table.Copy()))
-		var/have = counts["[S.path]"]
-		var/target = sea_species_target(S)
-		var/deficit = min(target - have, cap - total, budget)
-		if (deficit > 0)
-			var/turf/site = sea_find_site(S, z)
-			if (site)
-				var/herd = min(deficit, rand(S.herd_min, S.herd_max))
-				var/n = 0
-				for (var/i = 1, i <= herd, i++)
-					var/turf/T = site
-					if (i > 1)
-						T = locate(site.x + rand(-SEA_HERD_RANGE, SEA_HERD_RANGE), site.y + rand(-SEA_HERD_RANGE, SEA_HERD_RANGE), z)
-						if (!sea_spawn_site_ok(T, S))
-							continue
-					new S.path(T)
-					n++
-				have += n
-				total += n
-				placed += n
-				budget -= n
-		notes += "[S.name] [have]/[target]"
-	sea_life_last_report = "[total]/[cap] sea animals, +[placed]: [jointext(notes, ", ")]"
-	return placed
+	return sea_life_table
+
+/datum/on_demand_population/sea_life/cap()
+	return map ? map.sea_life_cap : 0
+
+// Rare kinds are tried only now and then around each visitor.
+/datum/on_demand_population/sea_life/kinds_near(turf/V)
+	. = list()
+	for (var/datum/on_demand_kind/sea/K in kinds())
+		if (K.rarity >= 100 || prob(K.rarity))
+			. += K
+
+/datum/on_demand_population/sea_life/kind_ceiling(datum/on_demand_kind/K)
+	return sea_species_target(K)
+
+/datum/on_demand_population/sea_life/site_ok(turf/T, datum/on_demand_kind/K)
+	return sea_spawn_site_ok(T, K)
+
+/datum/on_demand_population/sea_life/cycle(list/visitors = null)
+	if (!ready())
+		last_report = "no seabed on this map yet"
+		sea_life_last_report = last_report
+		return 0
+	. = ..(visitors)
+	sea_life_last_report = last_report
+
+// One sea life cycle; visitors defaults to the players down in the sea (tests
+// pass a list of turfs). Returns the animals placed.
+/proc/sea_life_cycle(list/visitors = null)
+	var/datum/on_demand_population/P = on_demand_population(/datum/on_demand_population/sea_life)
+	return P ? P.cycle(visitors) : 0
 
 #undef SEA_FLEE_TIME
 #undef SEA_NOISE_LIFE
 #undef SEA_NOISES_MAX
-#undef SEA_SPAWN_BUDGET
-#undef SEA_SPAWN_ATTEMPTS
-#undef SEA_SPAWN_VIEW_MARGIN
-#undef SEA_HERD_RANGE

@@ -144,11 +144,18 @@ var/global/list/train_edge_trips = null
 // fraction window). Cached until the track or a switch changes.
 var/global/list/train_edge_railheads_cache = null
 var/global/train_edge_railheads_serial = -1
+// The border rail of each railhead, in the same order (train_journeys.dm).
+var/global/list/train_edge_railhead_rims_cache = null
+
+/proc/train_edge_railhead_rims()
+	train_edge_railheads()
+	return train_edge_railhead_rims_cache || list()
 
 /proc/train_edge_railheads()
 	if (train_edge_railheads_serial == rail_network_serial && islist(train_edge_railheads_cache))
 		return train_edge_railheads_cache
 	var/list/result = list()
+	var/list/rims = list()
 	var/list/links = region_edge_links()
 	if (links)
 		for (var/side in list("north", "south", "east", "west"))
@@ -169,7 +176,9 @@ var/global/train_edge_railheads_serial = -1
 				var/list/dry = region_edge_dry(side, id)
 				var/window = round(min(1, TRAIN_EDGE_SNAP / max(1, length(dry))), 0.001)
 				result += list(list(side, id, region_edge_fraction(side, id, T), run, window))
+				rims += T
 	train_edge_railheads_cache = result
+	train_edge_railhead_rims_cache = rims
 	train_edge_railheads_serial = rail_network_serial
 	return result
 
@@ -366,6 +375,9 @@ var/global/train_edge_railheads_serial = -1
 	for (var/obj/structure/trains/car in capture["cars"])
 		from += list(list(car.x, car.y, car.z))
 	var/list/record = list("manifest" = M, "from" = from, "heading" = head.dir, "edge" = list(route[1], route[3], id))
+	// The journey the train is on rides with the driver (train_journeys.dm).
+	var/obj/structure/trains/locomotive/journey_engine = rail_journey_engine(cars)
+	var/list/journey = journey_engine ? journey_engine.rail_journey.Copy() : null
 	if (!train_edge_record_ok(record))
 		log_game("Train edge: a train at [head.x],[head.y],[head.z] made a record that fails its own check; it stays.")
 		return "The train cannot be made ready to cross here. Ask an admin."
@@ -392,6 +404,8 @@ var/global/train_edge_railheads_serial = -1
 		var/list/extra = list("rail_trip" = trip, "rail_seat" = list(seat[2], seat[3]))
 		if (!party.len)
 			extra["train"] = record
+			if (journey)
+				extra["rail_journey"] = journey
 		gate.pending[R] = extra
 		party += R
 		R.forceMove(gate)
@@ -415,6 +429,8 @@ var/global/train_edge_railheads_serial = -1
 	for (var/list/P in from)
 		centres += locate(P[1], P[2], P[3])
 	var/obj/structure/trains/again = train_transfer_build(M, centres, record["heading"], TRUE)
+	if (again && journey)
+		rail_journey_arrived(again, journey, null)
 	if (!again)
 		train_edge_wreck(M, start)
 		message_admins("Train edge: a train at [start.x],[start.y],[start.z] could not be rebuilt after a refused crossing; its loads were put down there.")
@@ -504,7 +520,10 @@ var/global/train_edge_railheads_serial = -1
 // TRUE when a travel payload's train fields are absent or well formed.
 /proc/train_edge_payload_ok(list/P)
 	if (isnull(P["rail_trip"]))
-		return isnull(P["rail_seat"]) && isnull(P["train"])
+		return isnull(P["rail_seat"]) && isnull(P["train"]) && isnull(P["rail_journey"])
+	// A journey rides only with the train record (train_journeys.dm).
+	if (!isnull(P["rail_journey"]) && (isnull(P["train"]) || !rail_journey_ok(P["rail_journey"])))
+		return FALSE
 	if (!train_edge_trip_ok(P["rail_trip"]))
 		return FALSE
 	var/list/S = P["rail_seat"]
@@ -690,6 +709,8 @@ var/global/train_edge_railheads_serial = -1
 		H.dir = head.dir
 		if (islist(P["train"]))
 			to_chat(H, SPAN_NOTICE(incoming ? "The train rolls in over the border and stands on the line, ready to drive on." : "The crossing was turned back. The train stands where it set out."))
+			if (islist(P["rail_journey"]))
+				rail_journey_arrived(head, P["rail_journey"], H)
 	else if (islist(P["train"]))
 		to_chat(H, SPAN_WARNING("There was no line to bring the train in on. What it carried is here."))
 

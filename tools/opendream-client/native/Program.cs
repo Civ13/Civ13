@@ -81,6 +81,7 @@ public static class Program {
                 throw new PlatformNotSupportedException("Civ13 requires Windows x64.");
             if (args.Length > 0 && args[0] == "--apply-update") return ApplyUpdate(args);
             if (args.Length > 0 && args[0] == WmiHealth.Option) return WmiHealth.Command(args, Console.Out);
+            if (args.Length > 0 && args[0] == MidiKeyboard.Option) return MidiKeyboard.Run(args, Console.In);
             if (args.Length > 0 && args[0] == BotCommand.Option) {
                 if (args.Length > 1 && args[1] == BotCommand.LogLevelAction) {
                     var (level, levelRoot) = BotCommand.ParseLogLevel(args);
@@ -180,7 +181,7 @@ public static class Program {
             }
         } catch (Exception e) {
             Console.Error.WriteLine("Civ13: " + e.Message);
-            if (!(args.Length > 0 && args[0] is "--apply-update" or BotCommand.Option or WmiHealth.Option) && !Console.IsInputRedirected) { Console.WriteLine("Press Enter to close."); Console.ReadLine(); }
+            if (!(args.Length > 0 && args[0] is "--apply-update" or BotCommand.Option or WmiHealth.Option or MidiKeyboard.Option) && !Console.IsInputRedirected) { Console.WriteLine("Press Enter to close."); Console.ReadLine(); }
             return 1;
         }
     }
@@ -217,10 +218,11 @@ public static class Program {
             (ticket == null ? "." : ", signed in with Discord."));
         var voiceExe = OperatingSystem.IsWindows() ? VoiceChat.Installed() : null;
         var voiceKey = voiceExe == null ? null : VoiceChat.NewKey();
+        var midiKey = MidiKeyboard.InputCount() > 0 ? MidiKeyboard.NewKey() : null;
         Process game;
         try {
             game = Process.Start(ServerCatalog.NativeStart(verified, byond, RequiredByond(),
-                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey))
+                path => OperatingSystem.IsWindows() && desktop.Matches(path, RequiredByond()), ticket: ticket, voiceKey: voiceKey, midiKey: midiKey))
                 ?? throw new IOException("BYOND client did not start.");
         } catch (System.ComponentModel.Win32Exception e) {
             throw new IOException("BYOND client could not start.", e);
@@ -228,6 +230,9 @@ public static class Program {
         // The voice app watches the game and closes with it; the launcher keeps no handle.
         if (voiceExe != null && voiceKey != null)
             VoiceChat.Start(verified, voiceExe, game, voiceKey, output)?.Dispose();
+        // The MIDI helper also watches the game and closes with it.
+        if (midiKey != null)
+            MidiKeyboard.Start(verified, game, midiKey, output)?.Dispose();
         return game;
     }
 

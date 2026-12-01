@@ -545,6 +545,13 @@ Craft an **atlatl dart shaft** from **1 wood** in the **Weapons** menu. Then use
 </tr>
 </table>
 
+### Greek fire
+
+**Greek fire** is a sticky incendiary that burns longer than ordinary fire, burns on water, and cannot be put out with water. Mix it from **2 resin, 1 sulphur and 1 charcoal** (3 units), or add crude petroleum for 4 units. Both weapons that use it need **Fortifications** research.
+
+- **Fire pot** (2 clay): fill it with 15 units of Greek fire, light its wick with a flame and throw it. It bursts into a 3x3 sheet of fire where it lands. Don't hold a lit pot too long: after about 8 seconds it bursts in your hand.
+- **Greek fire siphon** (12 bronze): a pump that holds 100 units. Use it to throw a jet of fire 5 tiles the way it faces, 10 units a shot, every 3 seconds. Alt-click to turn it. Walls and windows stop the jet. Build it on a wall or on a ship's deck.
+
 ## 1713 A.D. Weapons
 
 <table>
@@ -1080,6 +1087,7 @@ The heavy machine guns that stand on their own wheels or tripods are forged at a
 
 | Research | Machine guns | Steel |
 | --- | --- | --- |
+| **Rifling** | Gatling gun (choose **guns** at the anvil) | 45 |
 | **Cartridge Firearms** | Maxim 1895, MG 08, Vickers | 50 each |
 | **Cartridge Firearms** | Hotchkiss M1914, Type 3 | 45 each |
 | **Self-Loading Firearms** | Mounted MG 34, Mounted M1919 Browning, Mounted Breda 30 | 40 each |
@@ -1090,6 +1098,8 @@ The heavy machine guns that stand on their own wheels or tripods are forged at a
 | **Automatic Weapons** | 30mm autocannon | 90 |
 
 **Ammunition.** Every emplaced gun also takes a plain **ammo belt** filled by hand, as long as the rounds are the gun's own. The rifle-caliber guns want the **machine-gun load** of their cartridge from [handloading](Guide_to_Crafting.md#iron-projectiles) where there is one: 7.62x54mmR for the Maxim and PKM, 7.92x57mm for the MG 08 and MG 34, .303 British for the Vickers, 8x50mmR Lebel for the Hotchkiss, 6.5x50mm Arisaka for the Type 3, and 7.62x51mm NATO for the MG 3 and FN MAG. The M1919 Browning takes ordinary .30-06 Springfield, the Breda 30 ordinary 6.5x52mm Carcano and the Type 92 ordinary 7.7x58mm Arisaka. The 12.7mm guns are too big to load by hand: set a fabricator to a **12.7x108mm ammo can** (DShK and NSVT; 3 copper, 1 steel and 2 saltpeter) or a **.50 BMG ammo can** (M2 Browning; 6 copper, 2 steel and 4 saltpeter). Both need **Self-Loading Firearms**. The 30mm autocannon takes **30mm AP-T** or **HE-T belts** from a fabricator (8 copper, 6 steel and 8 or 10 saltpeter; Automatic Weapons).
+
+**Gatling gun.** The hand-cranked six-barrel gun comes before the Maxim. It fires .45-70 Government from a **Gatling magazine** (2 iron, Rifling) that holds 40 rounds: it is made empty, so fill it by hand with .45-70 cartridges. It throws a lot of lead but is slower and less accurate than the Maxim.
 
 **On vehicles.** Push an emplaced gun onto a frame of a vehicle and it rides along wherever the vehicle goes; man it from behind as on the ground. A **wrench** bolts a gun nobody is manning down or frees it to be moved; the autocannon comes off the anvil bolted down. A gun counts its whole mount toward the vehicle's weight: a general-purpose machine gun weighs less than a crewman, a 12.7mm gun about one and a half crewmen, and an autocannon three. To mount one in a [tank turret](Guide_to_Crafting.md#modular-tanks), stand it on the turret's tile before you assemble the tank, or choose **Fit new parts** afterwards. A turret takes one machine gun beside its cannon, and a turret with only a machine gun can fire too.
 
@@ -1254,6 +1264,18 @@ Digital Age factions with **Drones** research can build flying drones from elect
 3. A payload drone carries one grenade. Hit the landed drone with a grenade to attach it (it takes a few seconds), fly it over the target and press **C** (secondary activation) with the controller in hand to release it. The grenade arms as it drops.
 
 A broken drone stops responding until it is repaired with a welding tool or tape.
+
+## Moving guns with horses
+
+A **gun limber** (20 wood, Cannon) is a two-wheeled cart a field gun hooks onto. Hitch it behind a horse, an ox or a carriage the same way as any cart (Hitch Cart, or drag it onto the animal).
+
+- **Limber up:** drag a field gun onto the limber, or use **Limber Up Gun** next to both. The gun rides on the limber and the team draws it wherever it goes.
+- **Unlimber:** click the limber with an empty hand, or use **Unlimber Gun**. The gun is set down behind the limber with its muzzle pointing away from the team, ready to aim. There must be room behind the limber.
+- Field cannons of any metal, the iron-hooped wooden cannon, the artillery cannon and field guns fit on a limber. Ship and tank guns, mortars and rocket frames do not.
+
+## War rockets
+
+A **war rocket frame** (10 iron, Cannon) launches iron-cased **war rockets** (4 iron each, Cannon). Load one rocket at a time and aim it like any artillery piece. Rockets reach 10 to 45 tiles but fly wildly, landing anywhere within about a fifth of the range of where you aimed, and burst smaller than a cannon shell. Keep them away from explosions: a stored rocket can go off.
 
 ## How to use artillery
 

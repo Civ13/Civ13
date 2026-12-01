@@ -136,6 +136,8 @@
 /mob/living/human/Life()
 
 	handle_look_stuff()
+	if (client)
+		update_directional_cover()
 	if (map && !map.civilizations && !map.nomads && !map.is_RP)
 		process_awards()
 	if (transforming)

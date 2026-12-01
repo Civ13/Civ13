@@ -1232,7 +1232,7 @@
 
 /obj/screen/nvgoverlay/update_icon()
 	underlays.Cut()
-	if (parentmob.nvg)
+	if (parentmob.nvg || parentmob.commander_optics_mode == "nvg")
 		underlays += global_hud.nvg
 
 /obj/screen/thermaloverlay/process()
@@ -1240,7 +1240,7 @@
 
 /obj/screen/thermaloverlay/update_icon()
 	underlays.Cut()
-	if (parentmob.thermal)
+	if (parentmob.thermal || parentmob.commander_optics_mode == "thermal" || parentmob.ditch_weed_thermal)
 		underlays += global_hud.thermal
 
 /obj/screen/gasmask/process()

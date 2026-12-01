@@ -169,6 +169,8 @@
 	for (var/mob/living/simple_animal/A in range(TRAP_LURE_RANGE, src))
 		if (A.stat != DEAD)
 			animals++
+	// On-demand maps: wild animals only exist while someone is near.
+	animals += land_wildlife_unseen_game(get_turf(src))
 	var/chance = min(TRAP_MAX_CHANCE, TRAP_BASE_CHANCE + animals * TRAP_ANIMAL_BONUS)
 	if (trap_cold_season(src))
 		chance = round(chance / 2)

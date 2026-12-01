@@ -201,7 +201,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 				found[++found.len] = list(A, RODENT_OPEN, T)
 			else if (istype(A, /obj/structure/farming/plant))
 				var/obj/structure/farming/plant/P = A
-				if (!P.vstatic && P.readyHarvest())
+				if (!P.vstatic && !P.pest_proof && P.readyHarvest()) // pesticide keeps mice off (green_revolution.dm)
 					found[++found.len] = list(P, RODENT_OPEN, T)
 			else if (istype(A, /obj/structure/storage_container) || istype(A, /obj/structure/closet))
 				if (istype(A, /obj/structure/closet))
@@ -359,7 +359,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 
 // The ripe crop is eaten; the plant lives and grows another harvest.
 /obj/structure/farming/plant/proc/rodent_strip_harvest()
-	if (vstatic || !readyHarvest())
+	if (vstatic || pest_proof || !readyHarvest())
 		return FALSE
 	stage = max(1, readyStageMin - 1)
 	var/sprite_name = sprite_plant ? sprite_plant : plant

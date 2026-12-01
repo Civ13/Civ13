@@ -149,6 +149,20 @@ Each span covers one tile of water. Steel and concrete spans cross the deep sea 
 2. Use the span in your hand to build on the tile in front of you, or use it on the water tile next to you.
 3. Keep going tile by tile. You can walk, drive and craft on the deck. Steel and concrete decks don't sink or burn; a timber deck doesn't sink either, but it is much weaker.
 
+#### Military bridges
+
+**Mechanized Warfare** research brings bridges an army can throw across a river under fire. Vehicles and track use them like any other deck.
+
+| Bridge | Cost | How it goes down |
+| --- | --- | --- |
+| **Pontoon section** | 8 steel | Floats one tile of pontoon bridge onto any water in 3 seconds, like a span. |
+| **Bailey bridge set** | 36 steel | Pushes a whole bridge out from the bank across up to **6 tiles** of water in 15 seconds. |
+| **Bailey bridge section** | 6 steel | Lays one tile of Bailey bridge, like a span. |
+
+To launch a Bailey bridge set, stand on the bank facing the water and use the set on the water in front of you. The far bank must be in reach, at most six tiles of water away, and the water in between must be clear of other decks, boats and anything else in the way. Stay where you are until the bridge lands.
+
+A hammer takes a military bridge up one tile at a time: a pontoon tile gives back a pontoon section and a Bailey tile gives back a Bailey bridge section.
+
 #### Timber piers and the pile driver
 
 A timber pier span needs its log piles driven into the bed, so it only goes down on **shallow water** within **two tiles of a pile driver**. Deep water takes a steel or concrete span.
@@ -334,7 +348,7 @@ An **automatic coupler** is a steel knuckle that takes the place of the hook and
 
 Examine the locomotive to see its notch, reverser, speed, a steam locomotive's pressure and water, and whether the train is too heavy for it.
 
-A moving train slides smoothly along the line with everyone and everything aboard. On straight track you can walk up and down a car while it moves and stay with it.
+A moving train slides smoothly along the line with everyone and everything aboard. Round bends and through switches each car follows its own rail, so the whole train bends with the track. On straight track you can walk up and down a car while it moves and stay with it.
 
 ### The instrument panel
 
@@ -491,6 +505,8 @@ A cab coming up to a section board is told whether the token is on the engine: i
 | --- | --- | --- |
 | Station name board | 4 wood | Stand it beside the track at a station, on the first tile a passing train's side leaves clear, and use a **pen** on it to write the station's name. Everybody aboard a train that comes within ten tiles of it, from either direction, is told where the train is coming into. |
 | Hand lamp | 2 iron | Use it in your hand to turn the shade: white, red, green, then out. It lights the ground around you in that colour. |
+
+**Planning a journey.** Use a named station board with an empty hand to pick another named station the track reaches. Stations on this line are listed, and so are stations in other lands where the line runs on over a border and meets track on the far side. If an engine is stopped within three tiles of the board, it is set for that station. The driver is told which border to drive out over in each land, and again after each crossing. The journey ends when the train comes up to that station's board. Nothing moves by itself: you still drive every tile. Use the board again to clear the journey.
 
 Both are from the **Rail & Steam** node. A platform needs nothing special: car decks are level with the ground, so lay any floor you like beside the track.
 

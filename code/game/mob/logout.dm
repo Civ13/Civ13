@@ -2,6 +2,7 @@
 	if (CIV13_GEOMETRIC_LOS_CORE && client && client.los_context)
 		client.los_context.retire()
 	client?.clear_hover_name()
+	client?.clear_directional_cover()
 	GLOB.nanomanager.user_logout(src) // this is used to clean up (remove) this user's Nano UIs
 	player_list -= src
 	log_access("Logout: [key_name(src)]")

@@ -115,20 +115,34 @@
 	to_chat(user, SPAN_NOTICE("You write \"[S.music_title]\" down on the paper."))
 	return TRUE
 
-// Sets the music on a held sheet up on the instrument.
-/proc/sheet_music_read(obj/I, mob/user)
+// Sets the music on a held sheet up on the instrument. A sheet written on
+// another instrument keeps only what this one can hold: at most max_lines lines
+// of at most MAX_CHARS_PER_LINE characters, the same limits as an imported song.
+/proc/sheet_music_read(obj/I, mob/user, max_lines)
 	var/obj/item/sheet_music/S = sheet_music_held_sheet(user)
 	if (!S)
 		to_chat(user, SPAN_WARNING("Hold sheet music to play from it."))
 		return FALSE
 	if (I:playing)
 		return FALSE
+	var/list/lines = list()
+	for (var/line in S.music_lines)
+		if (length(line) <= MAX_CHARS_PER_LINE)
+			lines += line
+	if (isnum(max_lines) && lines.len > max_lines)
+		lines.Cut(max_lines + 1)
+	if (!lines.len)
+		to_chat(user, SPAN_WARNING("This instrument cannot play anything on that sheet."))
+		return FALSE
 	var/datum/song/song = new /datum/song
 	song.name = S.music_title
 	song.tempo = S.music_tempo
-	song.lines = S.music_lines.Copy()
+	song.lines = lines
 	I:song = song
-	to_chat(user, SPAN_NOTICE("You set up the music for \"[S.music_title]\"."))
+	if (lines.len < S.music_lines.len)
+		to_chat(user, SPAN_NOTICE("You set up the music for \"[S.music_title]\", but only [lines.len] of its [S.music_lines.len] line\s fit this instrument."))
+	else
+		to_chat(user, SPAN_NOTICE("You set up the music for \"[S.music_title]\"."))
 	return TRUE
 
 // The chords in a song: a tune worth listening to has PERFORMANCE_MIN_CHORDS.

@@ -44,6 +44,7 @@ var/dental_runtime_error = FALSE
 		dental_stack_checks()
 		dental_eating_checks()
 		dental_prosthetic_checks()
+		dental_modern_checks()
 	catch(var/exception/e)
 		dental_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = dental_failures, "runtime_error" = dental_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -194,6 +195,60 @@ var/obj/item/organ/external/head/dental_probe_head = null
 	dental_check(flew && !H.denture_type, "a blow can knock dentures out")
 	var/obj/item/weapon/clay/porcelain_dentures/U = new(T)
 	dental_check(U.result == /obj/item/dentures/porcelain, "unfired porcelain fires into dentures")
+	for (var/obj/O in range(4, T))
+		qdel(O)
+	qdel(M)
+
+/proc/dental_modern_checks()
+	var/turf/T = locate(25, 25, 1)
+	var/mob/living/human/dental_probe/M = dental_new_mouth(T, 32)
+	var/obj/item/organ/external/head/H = dental_probe_head
+	dental_check(H.dental_rot_chance(8) == 8, "no fluoride, full rot chance")
+	H.fluoride_minutes = 2
+	dental_check(H.dental_rot_chance(8) == 4, "fluoride halves the rot chance")
+	M.handle_modern_teeth(H)
+	M.handle_modern_teeth(H)
+	dental_check(H.fluoride_minutes == 0 && H.dental_rot_chance(8) == 8, "fluoride wears off by the minute")
+	var/datum/reagents/R = new(30)
+	R.add_reagent("nutriment", 10)
+	H.add_food_plaque(R, 10)
+	var/plain = H.dental_plaque
+	H.dental_plaque = 0
+	H.braces_on = TRUE
+	H.braces_minutes = 2
+	H.add_food_plaque(R, 10)
+	dental_check(abs(H.dental_plaque - plain * 1.5) < 0.01, "braces trap half again as much plaque")
+	M.handle_modern_teeth(H)
+	dental_check(H.braces_minutes == 1 && !H.straight_teeth, "braces count down")
+	M.handle_modern_teeth(H)
+	dental_check(H.braces_minutes == 0 && H.straight_teeth, "a full course straightens the teeth")
+	H.filled_teeth = 2
+	H.crowned_teeth = 5
+	H.clamp_dental_state()
+	dental_check(H.crowned_teeth == 2, "crowns stay inside the filled teeth")
+	H.braces_on = FALSE
+	H.braces_minutes = 9
+	H.clamp_dental_state()
+	dental_check(H.braces_minutes == 0, "no braces, no course left")
+	dental_check(!M.dental_numb(), "no anaesthetic, not numb")
+	M.create_reagents(60)
+	M.reagents.add_reagent("procaine", 5)
+	dental_check(M.dental_numb(), "procaine numbs the mouth")
+	M.reagents.clear_reagents()
+	M.reagents.add_reagent("cocaine", 5)
+	dental_check(M.dental_numb(), "cocaine numbs the mouth")
+	var/obj/item/weapon/tooth_cleaner/toothbrush/B = new(T)
+	var/obj/item/weapon/toothpaste/P = new(T)
+	P.uses = 1
+	B.attackby(P, M)
+	dental_check(B.pasted && QDELETED(P), "toothpaste goes on the brush and an empty tube is thrown away")
+	B.after_cleaning(M, H)
+	dental_check(!B.pasted && H.fluoride_minutes == 720, "brushing with paste guards the teeth")
+	H.reset_dental_state()
+	dental_check(!H.crowned_teeth && !H.fluoride_minutes && !H.braces_on && !H.straight_teeth, "reset clears modern dental state")
+	var/obj/item/weapon/clay/porcelain_crown/U = new(T)
+	dental_check(U.result == /obj/item/dental_crown/porcelain, "unfired porcelain fires into a crown")
+	dental_check(controlled_reaction("procaine"), "procaine is a laboratory recipe")
 	for (var/obj/O in range(4, T))
 		qdel(O)
 	qdel(M)

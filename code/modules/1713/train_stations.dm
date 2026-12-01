@@ -66,11 +66,20 @@ var/global/list/train_lamps = list()
 		return null
 	for (var/mob/M in L.train_riders())
 		to_chat(M, "The train is coming into <b>[station]</b>.")
+	// The end of a journey between lands (train_journeys.dm).
+	rail_journey_sighted(L, src)
 	return null
+
+// Journeys from here, to stations on this line or lands away (train_journeys.dm).
+/obj/structure/train_lineside/station/attack_hand(mob/living/human/user)
+	if (istype(user) && !user.get_active_hand())
+		journey_menu(user)
+		return
+	return ..()
 
 /obj/structure/train_lineside/station/examine(mob/user)
 	..()
-	to_chat(user, station ? "It reads: [station]. Everybody aboard a train that comes up to it is told so." : "It is blank. Use a pen on it to name the station.")
+	to_chat(user, station ? "It reads: [station]. Everybody aboard a train that comes up to it is told so. With an empty hand, plan a journey from here." : "It is blank. Use a pen on it to name the station.")
 
 // The people riding the train this engine drives.
 /obj/structure/trains/locomotive/proc/train_riders()

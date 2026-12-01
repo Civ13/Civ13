@@ -24,8 +24,14 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 	// ("oversize"), but a press can still be set up where only 4x4 fits.
 	"Double-decker bus" = list("path" = /obj/effects/premadevehicles/bus/doubledecker, "size" = 5, "node" = null, "gun" = 0, "oversize" = TRUE,
 		"cost" = list("steel" = 110, "glass" = 14, "cloth" = 10, "cable" = 12, "wheels" = 4)),
+	// A steam road locomotive with no fuel tank (traction_engine.dm).
+	"Traction engine" = list("path" = /obj/effects/premadevehicles/traction_engine, "size" = 3, "node" = null, "gun" = 0,
+		"cost" = list("steel" = 90, "cloth" = 2, "cable" = 4, "wheels" = 4)),
 	"Armoured car" = list("path" = /obj/effects/premadevehicles/apc/ba64, "size" = 3, "node" = "mechanized_war", "gun" = 0,
 		"cost" = list("steel" = 120, "cloth" = 4, "cable" = 10, "wheels" = 4)),
+	// Wheels steer at the front and tracks drive at the back (halftracks.dm).
+	"Half-track" = list("path" = /obj/effects/premadevehicles/apc/halftrack, "size" = 4, "node" = "mechanized_war", "gun" = 0,
+		"cost" = list("steel" = 130, "cloth" = 6, "cable" = 10, "wheels" = 2, "tracks" = 2)),
 	"Tankette" = list("path" = /obj/effects/premadevehicles/tank/l3, "size" = 3, "node" = "mechanized_war", "gun" = 0,
 		"cost" = list("steel" = 140, "cloth" = 4, "cable" = 10, "tracks" = 4)),
 	// The M113 layout is an aluminium hull (1960): only aluminium.

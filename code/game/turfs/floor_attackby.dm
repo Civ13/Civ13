@@ -58,7 +58,7 @@
 	to_chat(user, SPAN_NOTICE("You gather two portions of grass cuttings."))
 
 // Read-only: whether an opened tile here stays up (a mine support within 2, a wall
-// or open sky next to it, or rock on three sides). collapse_check and agent
+// or open sky next to it; undug rock round it holds nothing). collapse_check and agent
 // characters' observations share it. Defined on every floor because a mined
 // tile has already become an ordinary floor when collapse_check asks.
 /turf/floor/proc/mine_supported()
@@ -70,16 +70,9 @@
 		var/area/AA = get_area(TT)
 		if (AA.location == AREA_OUTSIDE)
 			return TRUE
-	var/supportcount = 0
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x-1,y,z)))
-		supportcount++
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x+1,y,z)))
-		supportcount++
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x,y+1,z)))
-		supportcount++
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x,y-1,z)))
-		supportcount++
-	return supportcount >= 3
+	// Undug rock round a tile does not hold it up: underground, only a mine
+	// support, a wall or the open air beside it does.
+	return FALSE
 
 /turf/floor/dirt/underground/collapse_check()
 	spawn(50)
@@ -934,6 +927,7 @@
 	for (var/chance in list(copper_chance, tin_chance, iron_chance, zinc_chance, coal_chance, saltpeter_chance, sulphur_chance, lead_chance, uranium_chance, silver_chance, gold_chance, diamond_chance, bauxite_chance))
 		no_ore_chance *= 1 - chance / 100
 	var/found_ore = FALSE
+	var/found_coal = FALSE
 	var/list/rubble = bulk_quarry ? list() : null
 	if (H)
 		H.adaptStat("strength", 1) // One completed action, even with several ores.
@@ -992,6 +986,8 @@
 		if (H)
 			to_chat(H, SPAN_GREEN_BOLD("You found some <font color=#A9A9A9><b>coal</font></b>!")) // no material
 		found_ore = TRUE
+		found_coal = TRUE
+	mining_damp(H, area_above || istype(map, /obj/map_metadata/nomads/mine), found_coal) // Firedamp and blackdamp below ground; see mine_damp.dm.
 	if (prob(saltpeter_chance) && saltpeter_chance)
 		var/rolled_saltpeter = 8
 		if (istype(get_area(src), /area/caribbean/void/caves/special))
@@ -1131,6 +1127,7 @@
 		if (H)
 			var/material/M = get_material_by_name("stone")
 			to_chat(H, SPAN_GREEN_BOLD("You found some usable <font color=[M.icon_colour]><b>stone</font> rocks</b>!"))
+			ruin_map_found_in_rock(src, H) // now and then an old map to a buried ruin (ruin_maps.dm)
 	change_the_turf()
 	return
 

@@ -105,6 +105,13 @@
 	"GS" = list("name" = "steel gun port", "path" = /obj/structure/railing/built/gunwale/bulwark/gun_port, "cost" = list("steel" = 4), "load" = 0, "turns" = TRUE, "decks" = TRUE),
 	"CH" = list("name" = "cargo hatch", "path" = /obj/structure/cargo_hatch, "cost" = list("wood" = 6), "load" = 0.1),
 	"LD" = list("name" = "lifeboat davits", "path" = /obj/structure/lifeboat_davit, "cost" = list("steel" = 6), "load" = 0.1, "turns" = TRUE),
+	// What makes a steel hull a submarine (hull_diving.dm, hull_sub_bay.dm),
+	// and a drum that lays subsea cable from her deck (subsea_cable_drum.dm).
+	// All four work from her main deck.
+	"BT" = list("name" = "ballast tank", "path" = /obj/structure/hull_ballast, "cost" = list("steel" = 20), "load" = 0.5),
+	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE),
+	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1),
+	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE),
 )
 	return table
 
@@ -1016,6 +1023,11 @@ var/global/list/ship_draught_decks = list(
 		station_sheet_menu(H, station)
 		qdel(station)
 		return
+	var/datum/spacecraft_plan/spacecraft = spacecraft_plan()
+	if (spacecraft)
+		spacecraft_sheet_menu(H, spacecraft)
+		qdel(spacecraft)
+		return
 	var/datum/seabase_plan/seabase = seabase_plan()
 	if (seabase)
 		seabase_sheet_menu(H, seabase)
@@ -1057,6 +1069,7 @@ var/global/list/ship_draught_decks = list(
 		options.Insert(2, DRAUGHT_EXPORT_LABEL)
 	else
 		options.Insert(2, "Draw a house on the sheet")
+		options.Insert(3, "Trace the building around me")
 		options.Insert(3, "Draw a contraption on the sheet")
 		options.Insert(3, "Draw a submarine on the sheet")
 		options.Insert(4, "Draw a vehicle on the sheet")
@@ -1071,6 +1084,7 @@ var/global/list/ship_draught_decks = list(
 			options.Insert(12, "Draw a space station on the sheet")
 			options.Insert(13, "Draw a rocket on the sheet")
 			options.Insert(14, "Draw an underwater base on the sheet")
+			options.Insert(15, "Draw a spacecraft on the sheet")
 	var/client/harbor_connection = H.client
 	var/datum/harbor_admission = persistence_admission_identity
 	var/choice = WWinput(H, D ? D.summary_text() : "The sheet is blank. Hold a pen or pencil to draw a ship on it.", name, "Cancel", options)
@@ -1080,6 +1094,8 @@ var/global/list/ship_draught_decks = list(
 		open_waterworks_designer(H)
 	else if (choice == "Draw a house on the sheet" && !draught_code)
 		open_house_designer(H)
+	else if (choice == "Trace the building around me" && !draught_code)
+		house_trace_menu(H)
 	else if (choice == "Draw a contraption on the sheet" && !draught_code)
 		open_contraption_designer(H)
 	else if (choice == "Draw a submarine on the sheet" && !draught_code)
@@ -1104,6 +1120,8 @@ var/global/list/ship_draught_decks = list(
 		open_rocket_designer(H)
 	else if (choice == "Draw an underwater base on the sheet" && !draught_code && draught_age_available(H, ORBIT_MIN_AGE))
 		open_seabase_designer(H)
+	else if (choice == "Draw a spacecraft on the sheet" && !draught_code && draught_age_available(H, ORBIT_MIN_AGE))
+		open_spacecraft_designer(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL && D)
 		draught_export(H, D.name)
 	else if (choice == DRAUGHT_IMPORT_LABEL)

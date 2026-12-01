@@ -117,6 +117,10 @@ var/global/list/hull_anchors = list()
 		var/obj/structure/bollard/post = locate() in T
 		if (post)
 			return post
+		// A private mooring buoy holds her too (floating_homes.dm).
+		var/obj/structure/buoy/mooring/buoy = locate() in T
+		if (buoy)
+			return buoy
 	return null
 
 // TRUE when she will stay where she is.

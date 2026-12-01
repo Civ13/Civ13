@@ -37,6 +37,8 @@ A new faction holds **10 members**. Build a [faction hall](#the-faction-hall) to
 
 A full faction cannot take new members, but anyone already counted among its members can always rejoin. A house holds one place however many characters it has, and the place belongs to the house, so it survives a character's death. No one can join while one of their house's characters is held captive. It is freed when you leave, or after two weeks without playing a member.
 
+**A house of its own.** A house that belongs to no faction can register its name in **Player Houses** and, once your account is verified, take **arms**: one charge (star, sun, moon, cross, big cross or saltire) in one tincture on a field of another. Arms can be changed once a day. An unaligned house with arms can make the cloth **faction banner** (square or gonfalon) to fly them. When the house joins a faction it flies that faction's banner instead, and its arms come back if it leaves.
+
 **Leaving.** **Abandon Faction** on the **Faction tab** makes your whole house nomads again. No character of your house can rejoin the same faction for **24 hours**, and others can see that you are a former member. If the leader leaves, the seat stands empty. Leaving also ends your residency for [province stake](#provinces-holding-land-on-a-continent), so a member who leaves and rejoins starts the 3-day count again.
 
 Nobody can be thrown out of a faction by a button. A faction that wants someone gone has to persuade them, or use its own [laws and courts](../gamemodes/Civilizations_and_Nomads.md#laws-and-courts).
@@ -80,6 +82,7 @@ When this guide says **officer**, it means someone holding an office with the po
 - **Citizenship papers** last until revoked.
 - A **travel pass** lasts 1 to 30 days.
 - A **building permit** or **trading licence** lasts 1 to 30 days, or until revoked.
+- A **letter of marque** lasts 1 to 30 days and lets its holder take ships of any party but yours without it counting as piracy. Issue it with **Issue a letter of marque**. See [A name at sea](Guide_to_Boats.md#a-name-at-sea).
 
 Papers name their holder, so stolen or copied papers open nothing. They count only when held in your hands or worn, not packed in a bag. Faction doors can be set to open for members only, members and citizens, or members, citizens and pass holders. The papers power can also **Require permits on our land**, so outsiders need a building permit to build on the faction's plots or a trading licence to set up a stall there. Members and deed holders never need one. Details are in [Census and papers](../gamemodes/Civilizations_and_Nomads.md#census-and-papers).
 
@@ -155,7 +158,7 @@ Factions in one nation add their stake together and count as one side.
 1. **Take:** lead the province for **72 hours** in a row.
 2. **Hold:** you keep it until a rival out-stakes you by the same margin for 72 hours. A ranked settlement raises that margin (see below).
 3. **Slip:** if you drop below 6 points from 4 people, leaders are warned and the province is lost after **48 hours** unless you recover. Rebuild destroyed beds and halls quickly.
-4. **Cap:** a side holds at most **3 provinces** of a land. Factions led by the same player count together for this cap.
+4. **Cap:** a side holds at most **3 provinces** of a land. Factions led by the same player count together for this cap. A nation also holds at most **6 provinces** across all lands together.
 5. **Timing:** a take or loss that falls due waits for the province's daily [defence window](#war-and-sieges), so you never lose land in the middle of the night.
 
 Leaders are told whenever their hold slips, recovers, is challenged, taken or lost.
@@ -221,8 +224,9 @@ In the wider world, factions can join into a **nation** with **Nation** on the *
 - **Secede:** leave at any time (some governments ask for notice). You cannot reapply for 3 days.
 - **Size:** a nation holds 3 factions, raised to 4, 6 or 8 by a **nation assembly** (30 planks) and some governments.
 - **Money:** members can vote to adopt one member's coin as the common money.
+- **Flag:** the leaders of the head faction (or the ruler, under a government with one) choose a national flag under **Nation > National flag**: a charge in one colour on a field of another. Any citizen standing beside a free-standing banner of their faction can choose **Nation > Raise the national flag** to turn it into the nation's flag. **Check Faction List** shows which nation each faction belongs to.
 
-**Why it matters for land:** a nation's factions pool their stake and share the 3-province cap, and treaties decide who may fight over provinces.
+**Why it matters for land:** a nation's factions pool their stake and share the 3-province cap on each land and the 6-province cap across all lands, and treaties decide who may fight over provinces.
 
 **Governments.** Every nation starts as a **confederation** and can switch under **Nation > Government** to a theocracy, monarchy, dictatorship, republic, democracy, merchant league, council of elders, feudal crown, constitutional monarchy or one-party state, each with its own head, elections, size bonus and rules for leaving. Citizens can overthrow any government through a **revolt** petition. See [Nation government](../gamemodes/Civilizations_and_Nomads.md#nation-government).
 

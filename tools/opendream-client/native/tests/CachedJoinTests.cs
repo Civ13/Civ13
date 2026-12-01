@@ -72,6 +72,32 @@ internal static class CachedJoinTests {
                 var voice = ServerCatalog.VoiceStart(verified, Path.Combine(scene.Directory, "voice", VoiceChat.Executable), 4242);
                 Require(string.Join(" ", voice.ArgumentList) == "--host 72.218.249.221 --port 1714 --watch-pid 4242" && voice.RedirectStandardInput && !voice.ArgumentList.Contains(voiceKey),
                     "Voice app gets the verified address and port, and its key only on stdin");
+                var midiKey = MidiKeyboard.NewKey();
+                Require(MidiKeyboard.ValidKey(midiKey) && midiKey.Length == 43 && midiKey != MidiKeyboard.NewKey(), "MIDI keys are random and URL-safe");
+                Require(ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, voiceKey: voiceKey, midiKey: midiKey)
+                    .ArgumentList.Single() == "byond://72.218.249.221:1714?civ13_voice=" + voiceKey + "&civ13_midi=" + midiKey, "MIDI key missing from the join link");
+                try {
+                    ServerCatalog.NativeStart(verified, scene.Directory, Civ13.Launcher.Program.RequiredByond(), _ => true, scene.Now, midiKey: "short&admin=1");
+                    throw new Exception("Malformed MIDI key reached the join link");
+                } catch (IOException) { assertions++; }
+                var midi = MidiKeyboard.HelperStart(verified, Path.Combine(scene.Directory, "Civ13.exe"), 4242);
+                Require(string.Join(" ", midi.ArgumentList) == "--midi --host 72.218.249.221 --port 1714 --watch-pid 4242" && midi.RedirectStandardInput && !midi.ArgumentList.Contains(midiKey),
+                    "MIDI helper gets the verified address and port, and its key only on stdin");
+                const string fixedKey = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde";
+                var pollId = MidiKeyboard.PollId(fixedKey);
+                Require(pollId == Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.ASCII.GetBytes("civ13-midi:" + fixedKey))).ToLowerInvariant() && pollId.Length == 40,
+                    "MIDI poll id is sha1 of the label and key");
+                var topic = MidiKeyboard.Topic(pollId, [60, 64, 67]);
+                Require(topic == "?civ13_midi=" + pollId + "&n=60,64,67" && !topic.Contains(fixedKey) && topic.Length <= 160, "MIDI topic carries the hash and the notes only");
+                var packet = MidiKeyboard.Packet(topic);
+                Require(packet[0] == 0 && packet[1] == 0x83 && ((packet[2] << 8) | packet[3]) == packet.Length - 4 && packet[^1] == 0
+                    && System.Text.Encoding.ASCII.GetString(packet, 9, packet.Length - 10) == topic, "MIDI topic frame");
+                Require(MidiKeyboard.NoteOn(0x00643C90) == 60 && MidiKeyboard.NoteOn(0x00003C90) == -1 && MidiKeyboard.NoteOn(0x00403C80) == -1 && MidiKeyboard.NoteOn(0x00647F91) == 127,
+                    "MIDI note-on decoding: velocity 0 and note-off are not notes; any channel plays");
+                foreach (var bad in new[] { new int[0], new[] { 128 }, new[] { -1 }, Enumerable.Range(40, 11).ToArray() }) {
+                    try { MidiKeyboard.Topic(pollId, bad); throw new Exception("Bad MIDI notes reached a topic"); } catch (IOException) { assertions++; }
+                }
+                try { MidiKeyboard.Topic(pollId.ToUpperInvariant(), [60]); throw new Exception("Bad MIDI poll id reached a topic"); } catch (IOException) { assertions++; }
                 launches++; return Task.CompletedTask;
             });
             return launches;

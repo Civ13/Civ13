@@ -123,6 +123,7 @@
 	// before the topic is dropped (code/modules/accounts/discord_accounts.dm).
 	account_ticket = account_ticket_from_topic(TopicData)
 	var/voice_topic_key = voice_key_from_topic(TopicData) // code/modules/voice/voice_chat.dm
+	var/midi_topic_key = midi_key_from_topic(TopicData) // code/game/objects/items/devices/instrument_midi.dm
 	TopicData = null							//Prevent calls to client.Topic from connect
 
 	if (!(connection in list("seeker", "web")))					//Invalid connection type.
@@ -191,6 +192,9 @@
 
 	if (voice_topic_key)
 		voice_chat.attach(src, voice_topic_key)
+
+	if (midi_topic_key)
+		midi_keyboards().attach(src, midi_topic_key)
 
 	if (byond_version < REAL_MIN_CLIENT_VERSION)		//Out of date client.
 		to_chat(src, "<span class = 'danger'><font size = 4>Please upgrade to BYOND [REAL_MIN_CLIENT_VERSION] to play.</font></span>")
@@ -372,6 +376,8 @@
 	if (player_help_service)
 		player_help_service.reset_conversation(src)
 	voice_chat.detach(src)
+	if (midi_key)
+		midi_keyboards().detach(src)
 	if (autofire)
 		qdel(autofire)
 		autofire = null

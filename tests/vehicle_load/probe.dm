@@ -35,7 +35,8 @@ var/load_runtime_error = FALSE
 	for (var/x = 1, x <= world.maxx, x++)
 		for (var/y = 1, y <= world.maxy, y++)
 			var/turf/T = locate(x, y, 1)
-			T.ChangeTurf(/turf/floor/beach/sand)
+			// Firm ground: sand would slow wheels (halftracks.dm).
+			T.ChangeTurf(/turf/floor/dirt)
 
 // A hand-built w by h vehicle with an engine, a tank, a driver's seat, extra
 // seats and four wheels, assembled facing north on axis type A_type.

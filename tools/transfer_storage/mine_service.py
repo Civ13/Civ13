@@ -34,6 +34,11 @@ DIG_COOLDOWN_SECONDS = 3 * 3600
 # Mine heads of one land (or drifts of one mine) stand at least this far apart on one level.
 HEAD_SPACING = {'pit': 15, 'deep': 30, 'drift': 30}
 TRIP_STATES = ('ASSIGNED', 'READY', 'CLOSING', 'REFUSED')
+# Buried Ruins (docs/treasure-maps/README.md) ride the same slots as mines. A
+# ruin's stair stands where its treasure map's X was, so neither the wait
+# between new mines nor head spacing applies: the map was the scarce thing.
+# At most this many ruins of one land are open at once.
+RUINS_OPEN_PER_LAND = 1
 REFUSED_KEEP_SECONDS = 6 * 3600
 # An entrance store goes to its land's agent in parts that fit one request (agent.MAX_BODY).
 STORE_PART_ITEMS = 1000
@@ -69,6 +74,9 @@ class MineService:
             mine TEXT PRIMARY KEY, slot TEXT, state TEXT NOT NULL, reason TEXT, at INTEGER NOT NULL)''')
         # Who dug which mine, and when: the wait between new mines.
         db.execute('CREATE TABLE IF NOT EXISTS mine_dug(mine TEXT PRIMARY KEY, actor TEXT NOT NULL, at INTEGER NOT NULL)')
+        # A buried ruin is no new mine: it never counts toward the wait between new mines.
+        if 'ruin' not in [row[1] for row in db.execute('PRAGMA table_info(mine_dug)')]:
+            db.execute('ALTER TABLE mine_dug ADD COLUMN ruin INTEGER NOT NULL DEFAULT 0')
         db.execute("INSERT OR IGNORE INTO chart_meta VALUES ('mines_rev', '0')")
 
     @property
@@ -142,6 +150,7 @@ class MineService:
 
     def _dig(self, records, region, request, lands, now):
         actor, flavor, head, parent = request['actor'], request.get('flavor'), request.get('head'), request.get('parent')
+        ruin = flavor in records.RUINS
         if parent is not None:
             slot, held = self.held(parent)
             if slot != region or held is None:
@@ -151,13 +160,15 @@ class MineService:
             return None, 'a mine is dug on a land.'
         else:
             origin = region
-        last = self.db.execute('SELECT MAX(at) FROM mine_dug WHERE actor = ?', (actor,)).fetchone()[0]
+        last = None if ruin else self.db.execute(
+            'SELECT MAX(at) FROM mine_dug WHERE actor = ? AND ruin = 0', (actor,)).fetchone()[0]
         if last is not None and 0 <= now - last < DIG_COOLDOWN_SECONDS:
             return None, ('you dug a new mine not long ago. Another can be dug in about %d minutes; '
                           'mines already dug can be opened now' % max(1, (last + DIG_COOLDOWN_SECONDS - now + 59) // 60))
-        if isinstance(head, dict):
+        if isinstance(head, dict) and not ruin:
             for other in records.every(self.folder).values():
-                if 'error' in other or other['parent'] != parent or (parent is None and other['origin'] != origin):
+                if 'error' in other or other['parent'] != parent or (parent is None and other['origin'] != origin) \
+                        or other['flavor'] in records.RUINS:
                     continue
                 spacing = max(HEAD_SPACING.get(flavor, 30), HEAD_SPACING[other['flavor']])
                 if other['head']['depth'] == head.get('depth') and max(
@@ -166,8 +177,8 @@ class MineService:
         group = {'regions': [{'id': r, 'kind': 'LAND'} for r in sorted(lands)]
                  + [{'id': s, 'kind': 'EXPEDITION'} for s in self.chart.slots]}
         record = records.issue(group, self.folder, origin, flavor, head, request.get('top_depth'), parent=parent, now=now,
-                               origin_map=request.get('origin_map'))
-        self.db.execute('INSERT OR REPLACE INTO mine_dug VALUES (?, ?, ?)', (record['id'], actor, now))
+                               origin_map=request.get('origin_map'), epoch=request.get('epoch'))
+        self.db.execute('INSERT OR REPLACE INTO mine_dug VALUES (?, ?, ?, ?)', (record['id'], actor, now, int(ruin)))
         self._bump()
         return record['id'], self._open(records, record, now)
 
@@ -180,9 +191,22 @@ class MineService:
             if not trip or trip['region'] != slot or trip['state'] == 'REFUSED':
                 self._set_trip(mine_id, slot, 'ASSIGNED', None, now)
             return None
+        if record['flavor'] in records.RUINS and record['spent']:
+            return 'the ruin has been explored, and the way down has fallen in for good.'
         if record['store'] is not None:
             return ('its entrance store still holds %d things from its last collapse. Take them all out, and the '
                     'mine can be opened again.' % record['store']['items'])
+        if record['flavor'] in records.RUINS:
+            open_here = 0
+            for other_id, other in records.every(self.folder).items():
+                if other_id == mine_id or 'error' in other or other['flavor'] not in records.RUINS \
+                        or other['origin'] != record['origin']:
+                    continue
+                trip = self.trip(other_id)
+                if self.held(other_id)[0] or (trip and trip['state'] != 'REFUSED'):
+                    open_here += 1
+            if open_here >= RUINS_OPEN_PER_LAND:
+                return 'another ruin of this land is being explored. Try again once its party is out.'
         slot, wait = self.chart.take_slot(now)
         if not slot:
             return WAIT.get(wait, WAIT['none'])
@@ -275,6 +299,16 @@ class MineService:
         parts.append(part)
         return held['generation'], parts
 
+    @staticmethod
+    def _snapshot(mine, trip):
+        entry = {'flavor': mine['flavor'], 'origin': mine['origin'], 'parent': mine['parent'], 'head': mine['head'],
+                 'top_depth': mine['top_depth'], 'floors': mine['floors'], 'generation': mine['generation'],
+                 'store': mine['store'] and {'generation': mine['store']['generation'], 'items': mine['store']['items']},
+                 'trip': trip}
+        if 'spent' in mine:
+            entry['spent'] = mine['spent']  # a buried ruin, once explored, never opens again
+        return entry
+
     def snapshots(self, regions):
         """For each of regions, the mines its world shows: those whose heads
         stand in it (its own, or drifts dug from the mine it holds), the mine it
@@ -303,10 +337,7 @@ class MineService:
                         stored.add(step)
                         step = mines[step]['parent']
             answer[region] = {
-                mine_id: {'flavor': mine['flavor'], 'origin': mine['origin'], 'parent': mine['parent'], 'head': mine['head'],
-                          'top_depth': mine['top_depth'], 'floors': mine['floors'], 'generation': mine['generation'],
-                          'store': mine['store'] and {'generation': mine['store']['generation'], 'items': mine['store']['items']},
-                          'trip': trips.get(mine_id)}
+                mine_id: self._snapshot(mine, trips.get(mine_id))
                 for mine_id, mine in mines.items()
                 if mine_id in (held, above) or mine_id in stored or (mine['parent'] is None and mine['origin'] == region)
                 or (held and mine['parent'] == held)}

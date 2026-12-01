@@ -126,7 +126,7 @@
 			var/obj/item/weapon/reagent_containers/food/condiment/C = I
 			C.standard_pour_into(H, src)
 		else
-			if (contents.len >= 15)
+			if (contents.len >= ingredient_cap)
 				to_chat(H, "<span class = 'warning'>There's too much in the pot already.</span>")
 				return
 			if (istype(I, /obj/item/weapon/reagent_containers/food/snacks/stew))

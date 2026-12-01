@@ -146,10 +146,25 @@ class HoleLadder(unittest.TestCase):
         self.assertEqual(fit.count('qdel(ladder)'), 1)
         self.assertIn('locate(/obj/structure/multiz) in T', fit)
     def test_climbs_use_aligned_placement_and_movement_admission(self):
-        for name in ('/obj/structure/multiz/ladder/ww2/tunneltop/pit/attack_hand(mob/user)', '/obj/structure/multiz/ladder/up/hole_ladder/attack_hand(mob/user)'):
+        for name, notice in (
+            ('/obj/structure/multiz/ladder/ww2/tunneltop/pit/attack_hand(mob/user)', 'You climb down into the hole.'),
+            ('/obj/structure/multiz/ladder/up/hole_ladder/attack_hand(mob/user)', 'You climb out of the hole.'),
+        ):
             source = ladder_proc(name)
-            self.assertLess(source.index('do_after'), source.index('persistence_movement_allowed(user, T)'))
-            self.assertIn('trench_climb_place(user, T)', source)
+            admission = source.index('persistence_movement_allowed(user, T)')
+            completion = source.index('if (finish_pit_ladder_climb(user, T))')
+            self.assertLess(source.index('do_after'), admission)
+            self.assertLess(admission, completion)
+            self.assertIn(f'\n\t\tto_chat(user, SPAN_NOTICE("{notice}"))', source[completion:])
+        finish = ladder_proc('/proc/finish_pit_ladder_climb(mob/living/user, turf/destination)')
+        release = finish.index('if (user.pulling)\n\t\tuser.stop_pulling()')
+        release_incoming = finish.index('if (user.pulledby)\n\t\tuser.pulledby.stop_pulling()')
+        placement = finish.index('if (!trench_climb_place(user, destination))\n\t\treturn FALSE')
+        sound = finish.index("playsound(destination, 'sound/effects/ladder.ogg', 50, TRUE, -1)")
+        self.assertLess(release, release_incoming)
+        self.assertLess(release_incoming, placement)
+        self.assertLess(placement, sound)
+        self.assertLess(sound, finish.index('return TRUE'))
         self.assertNotIn('.forceMove(', LADDER)
     def test_lower_ladder_is_removed_with_the_hole(self):
         self.assertIn('qdel(L)', ladder_proc('/obj/structure/multiz/ladder/ww2/tunneltop/pit/Destroy()'))
@@ -171,7 +186,7 @@ class HoleLadder(unittest.TestCase):
     def test_lower_remove_checks_same_endpoint_after_wait(self):
         hand = ladder_proc('/obj/structure/multiz/ladder/up/hole_ladder/attack_hand(mob/user)')
         self.assertLess(hand.index('trapdoor_from_below'), hand.index('P.remove_ladder(user, src)'))
-        self.assertLess(hand.index('P.remove_ladder(user, src)'), hand.index('trench_climb_place(user, T)'))
+        self.assertLess(hand.index('P.remove_ladder(user, src)'), hand.index('finish_pit_ladder_climb(user, T)'))
         remove = ladder_proc('/obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/remove_ladder(mob/user, obj/structure/multiz/ladder/up/hole_ladder/from_below = null)')
         before, after = remove.split('do_after', 1)
         for side in (before, after):

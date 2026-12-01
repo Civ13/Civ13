@@ -32,6 +32,7 @@ FISH = 'code/modules/reagents/reagent_containers/food/snacks/meat.dm'
 HANDLOAD = 'code/modules/projectiles/handloading.dm'
 TILES = 'code/modules/1713/terracotta_floors.dm'
 DENTISTRY = 'code/modules/1713/dentistry.dm'
+DENTISTRY_MODERN = 'code/modules/1713/dentistry_modern.dm'
 ORGANS = 'code/modules/organs/organ_external.dm'
 CASINGS = 'code/modules/projectiles/_ammo_casing.dm'
 NODES = 'code/modules/research_tree/research_node.dm'
@@ -165,6 +166,16 @@ def add_interactions(files, add, records, covered):
               TILES, line_of(tiles, '/obj/item/weapon/clay/floortiles/fired_result'),
               ('Put the unfired tiles in an oven or kiln, add fuel and light it.',
                'Each unfired tile comes out as one terracotta tile.'),
+              'A fuelled oven or kiln is required.', ('/obj/structure/oven',), '/obj/structure/oven')
+
+    # Modern dentistry: an unfired porcelain crown fires into a crown.
+    modern_dental = files.get(DENTISTRY_MODERN)
+    if modern_dental is not None:
+        require(modern_dental, DENTISTRY_MODERN, '/obj/item/weapon/clay/porcelain_crown', 'result = /obj/item/dental_crown/porcelain')
+        route('Fire a porcelain crown', 'Kiln firing', [('/obj/item/weapon/clay/porcelain_crown', 1)],
+              [('/obj/item/dental_crown/porcelain', 1)],
+              DENTISTRY_MODERN, line_of(modern_dental, '/obj/item/weapon/clay/porcelain_crown'),
+              ('Put the unfired porcelain crown in an oven or kiln, add fuel and light it.',),
               'A fuelled oven or kiln is required.', ('/obj/structure/oven',), '/obj/structure/oven')
 
     # Dentistry: unfired porcelain dentures fire into a set; teeth come from a

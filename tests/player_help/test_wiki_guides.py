@@ -140,21 +140,21 @@ class WikiGuideTests(unittest.TestCase):
                 self.assertIn(expected, self.prompt(corpus, status, question))
 
     def test_current_revision_changed_topics_reach_injected_transport(self):
-        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '8a5c00b9f32810f9d1f26005e494b42c3129a85a')
+        self.assertEqual(bridge.WIKI_REVIEWED_REVISION, '1497323f99eca0189bc6f53ccddbbeedee88673f')
         cases = {
             'Chemistry': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667',
                           'chemistry reaction bench',
                           'The installed mixture stays inert, avoiding competing automatic reactions.',
                           'How do I use a laboratory reaction bench?'),
-            'Medical': ('a0be5897c96dc08ee3f27f472db4ef441be0c337c22747b859bf88e9a4d8269c',
+            'Medical': ('c88172df693a3326b7e1c93ad087aef30eaa88210eeb6ef3c6df92f5c6140712',
                         'medical severe illness treatment penicillin',
                         'Continuous appropriate treatment pauses deterioration and cures the illness after three minutes.',
                         'How do I treat severe illness?'),
-            'Construction': ('361cbfa634b81800c65456c3a4cecbeb6ec8b841a5841e5725497a47c4c0a614',
+            'Construction': ('1acee8be17dde5728f458cd2cb186eb1639355dc5b84c3ac03bbd5b5c1794858',
                              'construction trench digging save',
                              'Partial trench digging and filling progress survives world saves, alongside trench layout and contents.',
                              'Does trench digging progress survive world saves?'),
-            'Trains': ('f6d71a791bea14eb730cf673b057b81f4302c35a4832f024236566ea2d305002',
+            'Trains': ('79ca4389269cd908e6cd8c8bb89bc7b746a0b3fac1b3c579a0597a75b8aaccbb',
                        'train trains railway track locomotive station switcher rails wagon',
                        'A split switcher moves the vehicle one tile sideways without changing its heading.',
                        'How does a train switcher work?'),

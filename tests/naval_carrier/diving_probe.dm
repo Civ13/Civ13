@@ -141,6 +141,32 @@ var/diving_runtime_error = FALSE
 	hatch.density = TRUE
 	qdel(crew)
 
+// A submersible bay on her deck (code/modules/naval/hull_sub_bay.dm): a
+// personal submersible docks while she is dived and goes where she goes.
+/proc/diving_probe_sub_bay(datum/hull_ledger/L)
+	var/datum/craft_body/built/B = L.craft.body
+	var/obj/structure/hull_sub_bay/bay = new(locate(6, 6, 2))
+	diving_probe_check(bay.ledger() == L && bay.dived() && submersible_bay_site(bay) == get_turf(bay), "a bay on her deck takes a submersible while she is dived")
+	var/obj/structure/submersible/S = new(locate(3, 5, 2))
+	diving_probe_check(S.submerged() && S.bay_near() == bay, "a submersible close by on the seabed finds her bay")
+	diving_probe_check(S.dock_into(bay) && S.docked == bay && get_turf(S) == get_turf(bay) && submersible_in_bay(bay) == S && !S.submerged(), "it docks into her bay and its hatch can open")
+	var/turf/hatch_out = S.exit_turf()
+	diving_probe_check(hatch_out && craft_at(hatch_out) == L.craft, "its crew climb out onto her deck")
+	var/obj/structure/submersible/S2 = new(locate(3, 4, 2))
+	diving_probe_check(S2.dock_refusal(bay) == "The bay already holds a submersible." && S2.bay_near() != bay, "her bay holds one submersible")
+	qdel(S2)
+	// Her box corner is (4, 3) since she moved along the seabed.
+	diving_probe_check(B.move_to(3, 3, B.dir) && bay.x == 5 && get_turf(S) == get_turf(bay) && S.docked == bay, "she carries the docked submersible when she moves ([B.last_refusal])")
+	var/turf/out = bay.submersible_launch_site()
+	diving_probe_check(out && sea_layer_cell(out) && !craft_at(out) && get_dist(out, bay) <= 3, "her bay launches onto clear seabed beside her")
+	diving_probe_check(S.undock() && !S.docked && S.submerged() && !submersible_in_bay(bay), "the submersible launches back out into the sea")
+	diving_probe_check(B.move_to(4, 3, B.dir), "she moves back ([B.last_refusal])")
+	qdel(S)
+	qdel(bay)
+	var/obj/structure/hull_sub_bay/loose = new(locate(1, 1, 2))
+	diving_probe_check(!loose.ledger() && !submersible_bay_site(loose) && !loose.submersible_launch_site(), "a bay off any hull serves nothing")
+	qdel(loose)
+
 /proc/diving_probe()
 	diving_probe_world()
 	// The seabed under her is open water out to x 8, the deep beyond.
@@ -183,6 +209,7 @@ var/diving_runtime_error = FALSE
 	C.turning_to = null
 	diving_probe_check(findtext(H.crossing_refusal(null), "Surface her"), "she must surface before leaving the map")
 	diving_probe_docking(L)
+	diving_probe_sub_bay(L)
 	L.step_ledger(30)
 	diving_probe_check(B.z == 2 && L.dived && L.depth_disabled, "a ledger step leaves her holding her trim, not sinking")
 
@@ -235,7 +262,7 @@ var/diving_runtime_error = FALSE
 	diving_probe_check(L.dive_plates == 2, "fitted sheets load back")
 
 	build_research_tree()
-	diving_probe_check(get_recipe_node_req("/obj/structure/hull_ballast") == "sealed_habitats" && get_recipe_node_req("/obj/structure/hull_dive_station") == "sealed_habitats", "ballast tanks and the diving station are gated on Sealed Habitats")
+	diving_probe_check(get_recipe_node_req("/obj/structure/hull_ballast") == "sealed_habitats" && get_recipe_node_req("/obj/structure/hull_dive_station") == "sealed_habitats" && get_recipe_node_req("/obj/structure/hull_sub_bay") == "sealed_habitats", "ballast tanks, the diving station and the submersible bay are gated on Sealed Habitats")
 
 /world/New()
 	OpenPort("none")

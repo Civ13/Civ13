@@ -92,11 +92,20 @@ Some wild animals can be tamed instead of killed:
 
 Wolves, bears, big cats and other predators can't be tamed.
 
+## Whales and seals
+
+Whales and seals appear near players by the sea. Whales keep to open, deep salt water and show themselves when they blow a spout. Seals keep to the shore and the shallows. Both shy away from boats and flee when hurt.
+
+- A dead whale or seal floats, so you can butcher it from a boat. The cuts land on the nearest deck, shore or shallows instead of sinking.
+- A whale gives **blubber**, meat and bone. Blubber is animal fat with much more lard in it: boil it down in a pot for fat oil to burn in lamps. Seals give meat, offal, fat, bone and hide like other mammals.
+- An **iron harpoon** (4 iron, **Wagons & Ships**) can be thrown by hand.
+- A **harpoon gun** (10 steel, **Field Artillery**) throws one much harder. Use a harpoon on the gun to load it, then click a target out of reach to fire. A harpoon from the gun does far more damage to a whale or seal. Use the gun in hand to take the harpoon back out.
+
 ## Tips
 
 - Carcasses in or beside rivers can drift away. Drag a kill ashore before you butcher it.
 - A predator that has just eaten is the safest one to walk past. One that is wandering and watching you may be hungry.
-- Game near a busy camp gets hunted out. New animals arrive away from people, so go further out to hunt.
+- Game turns up around you as you travel, but never near a busy camp. An area where several animals were killed stays scarce for a few hours, so move on to fresh ground to keep hunting.
 - In winter, snares catch half as often. Fur from bears, wolves and foxes makes the warmest clothes (see [Fur Clothing](../Starter_Guide.md#fur-clothing)).
 
 ## See also

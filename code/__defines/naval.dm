@@ -169,3 +169,8 @@
 #define HULL_AIR_BANK_MAX 900
 // Breaths each sealed cell of a hull pressure pocket holds (naval/hull_pressure.dm).
 #define HULL_PRESSURE_CELL_BREATHS 30
+// The reserved cross-region channel interconnector stations exchange power
+// offers on (space/subsea_interconnector.dm, radio_relay.dm).
+#define SUBSEA_INTERCONNECTOR_CHANNEL "interconnector"
+// Mail between lands over interconnector stations (space/subsea_interconnector.dm).
+#define SUBSEA_INTERCONNECTOR_DATA_CHANNEL "subsea-data"

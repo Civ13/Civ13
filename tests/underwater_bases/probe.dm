@@ -422,6 +422,112 @@ var/obj/structure/habitat_core/B_water_probe
 	build_research_tree()
 	underwater_check(get_recipe_node_req("/obj/item/stack/cable_coil/subsea") == "sealed_habitats" && get_recipe_node_req("/obj/item/hull_gland") == "sealed_habitats" && get_recipe_node_req("/obj/structure/cable_landing") == "sealed_habitats", "subsea cable, the gland and the landing station are gated on Sealed Habitats")
 
+// Step 7: an interconnector station trading power with another land
+// (code/modules/space/subsea_interconnector.dm), on a shore at y 36.
+/proc/underwater_interconnector_checks()
+	var/turf/shore = locate(26, 36, 2)
+	shore = shore.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	var/obj/structure/cable/land = underwater_subsea(/obj/structure/cable, shore, NORTH, SOUTH)
+	var/obj/structure/civ_generator/underwater_test_source/G = new(shore)
+	G.powersource = land
+	land.connections |= G
+	var/obj/structure/life_support/heater/underwater_cable_load/load = new(shore)
+	load.powersource = land
+	land.connections |= load
+	var/obj/structure/cable/subsea/S0 = underwater_subsea(/obj/structure/cable/subsea, shore, EAST, WEST)
+	var/obj/structure/civ_generator/interconnector/I = new(shore)
+	I.powersource = land
+	land.connections |= I
+	underwater_check((I in subsea_interconnectors) && I.connected() && (S0 in land.connections), "an interconnector station joins the registry and the cables on its tile")
+	underwater_check(!I.interconnector_ready() && !I.exchange(), "a station switched off with no key does not trade")
+	I.enabled = TRUE
+	I.link_key = "northsea"
+	underwater_check(!I.exchange() && !I.reaches_edge, "a station whose subsea cable stops short of the edge of the world does not trade")
+	for (var/x in 27 to 30)
+		underwater_subsea(/obj/structure/cable/subsea, locate(x, 36, 2), EAST, WEST)
+	underwater_check(load.draw_cable_power(), "the land's own supply powers its load")
+	civ_relay_outbound_queue.Cut()
+	underwater_check(I.exchange() && I.reaches_edge && I.offer == 300 && I.want == 0, "with the cable at the edge it offers what its grid can spare, up to the cable's rating ([I.offer] / [I.want])")
+	var/list/sent = civ_relay_outbound_queue.len ? civ_relay_outbound_queue[civ_relay_outbound_queue.len] : null
+	underwater_check(islist(sent) && sent["frequency"] == SUBSEA_INTERCONNECTOR_CHANNEL && sent["key"] == "northsea" && sent["message"] == "300\t0", "it sends its offer on its key over the interconnector channel")
+	underwater_check(!I.interconnector_peer() && I.import == 0 && I.export == 0, "with no word from another land nothing flows")
+	underwater_check(!subsea_interconnector_receive(list("key" = "other", "message" = "0\t120"), "far") && subsea_interconnector_receive(list("key" = "northsea", "message" = "0\t120"), "far"), "only a station on the same key hears an offer")
+	underwater_check(!subsea_interconnector_receive(list("key" = "northsea", "message" = "lots"), "far"), "a malformed offer is refused")
+	I.next_exchange = 0
+	I.output_epoch = -1
+	I.settle_generation()
+	underwater_check(I.interconnector_peer() == "far" && I.export == 120 && I.import == 0 && I.exporting && land.currentflow >= 220, "the other land's want is drawn from this grid like a load ([I.export], [land.currentflow])")
+	// The land loses its own supply and buys power instead.
+	land.connections -= G
+	G.powersource = null
+	qdel(G)
+	land.rebuild_supply()
+	subsea_interconnector_receive(list("key" = "northsea", "message" = "200\t0"), "far")
+	underwater_check(!load.draw_cable_power(), "without its supply the load goes dark")
+	I.next_exchange = 0
+	I.output_epoch = -1
+	I.settle_generation()
+	underwater_check(I.want == 100 && I.import == 100 && I.export == 0, "the station asks for what its grid lacks and takes the other land's offer ([I.want] / [I.import])")
+	underwater_check(load.draw_cable_power(), "power from the other land runs the load")
+	I.peer_at = -1
+	I.next_exchange = 0
+	I.output_epoch = -1
+	I.settle_generation()
+	underwater_check(!I.interconnector_peer() && I.import == 0, "when the other land falls silent the flow stops")
+	I.condition = 0
+	underwater_check(!I.interconnector_ready(), "a worn-out station does not trade")
+	I.condition = 100
+	underwater_check(findtext(I.board_text(), "reaches the edge of the world") && subsea_interconnector_listening(), "its board reports the run, and a keyed station listens for offers")
+	build_research_tree()
+	underwater_check(get_recipe_node_req("/obj/structure/civ_generator/interconnector") == "sealed_habitats", "the interconnector station is gated on Sealed Habitats")
+
+// The cable drum lays subsea cable on the seabed as a ship carries it.
+/obj/structure/subsea_cable_drum/underwater_test/pay_out_trouble()
+	return null
+
+/proc/underwater_cable_at(turf/T)
+	return locate(/obj/structure/cable/subsea) in T
+
+/proc/underwater_drum_checks()
+	var/obj/structure/subsea_cable_drum/plain = new(locate(2, 12, 2))
+	plain.stored = 5
+	underwater_check(plain.start_paying() == "It pays out only from a ship's deck.", "a drum pays out only from a ship's deck")
+	qdel(plain)
+	var/obj/structure/subsea_cable_drum/underwater_test/D = new(locate(3, 10, 2))
+	underwater_check(D.start_paying() == "There is no cable on the drum.", "an empty drum does not pay out")
+	D.stored = 6
+	underwater_check(!D.start_paying() && D.paying && D.run_start == locate(3, 10, 1), "a wound drum over open sea starts a run on the seabed below")
+	D.forceMove(locate(5, 10, 2))
+	D.craft_carried(list())
+	var/obj/structure/cable/subsea/A = underwater_cable_at(locate(3, 10, 1))
+	var/obj/structure/cable/subsea/B = underwater_cable_at(locate(4, 10, 1))
+	var/obj/structure/cable/subsea/C = underwater_cable_at(locate(5, 10, 1))
+	underwater_check(A && B && C && D.stored == 3 && (A in B.connections) && (C in B.connections) && D.tail == C, "carried two tiles east, it lays a joined run from where it started")
+	D.forceMove(locate(5, 11, 2))
+	D.pay_out_step()
+	var/obj/structure/cable/subsea/E = underwater_cable_at(locate(5, 11, 1))
+	underwater_check(E && C.tiledir == "corner" && (NORTH in C.cable_ends()) && (WEST in C.cable_ends()) && (E in C.connections) && (B in C.connections), "when she turns the run turns with her")
+	D.forceMove(locate(5, 10, 2))
+	D.pay_out_step()
+	underwater_check(!D.paying && D.stored == 2, "sailing back over her own cable ends the run")
+
+	var/obj/structure/cable/subsea/top = underwater_subsea(/obj/structure/cable/subsea, locate(8, 10, 2), EAST, WEST)
+	D.stored = 5
+	D.forceMove(locate(8, 10, 2))
+	underwater_check(!D.start_paying(), "the drum starts a second run")
+	D.forceMove(locate(9, 11, 2))
+	D.pay_out_step()
+	var/obj/structure/cable/subsea/F = underwater_cable_at(locate(8, 10, 1))
+	underwater_check(F && (top in F.riser_links) && underwater_cable_at(locate(9, 10, 1)) && underwater_cable_at(locate(9, 11, 1)) && D.stored == 2, "a run begun under a surface cable joins it, and a diagonal move is laid square")
+	D.forceMove(locate(9, 16, 2))
+	D.pay_out_step()
+	underwater_check(D.paying && D.run_start == locate(9, 16, 1) && !D.tail && !underwater_cable_at(locate(9, 13, 1)), "a swing too far at once parts the cable and starts a new run")
+	D.stored = 1
+	D.forceMove(locate(9, 15, 2))
+	D.pay_out_step()
+	underwater_check(!D.paying && D.stored == 0 && underwater_cable_at(locate(9, 16, 1)), "the drum stops when it runs out of cable")
+	underwater_check(get_recipe_node_req("/obj/structure/subsea_cable_drum") == "sealed_habitats", "the cable drum is gated on Sealed Habitats")
+
 /world/New()
 	OpenPort("none")
 	try
@@ -443,6 +549,8 @@ var/obj/structure/habitat_core/B_water_probe
 		underwater_plan_checks()
 		underwater_works_checks()
 		underwater_cable_checks()
+		underwater_interconnector_checks()
+		underwater_drum_checks()
 	catch(var/exception/e)
 		underwater_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = underwater_failures, "runtime_error" = underwater_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

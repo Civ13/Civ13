@@ -61,6 +61,14 @@ bare dry ground nearby (logged), and only when even that fails are the loads
 put down where walkers come out and the admins told (as a ship with no
 anchorage).
 
+## Journeys
+
+`train_journeys.dm` plans journeys over these crossings: at a named station
+board, with an empty hand, pick a station on this line or lands away. The
+engine by the board is told the way, border by border; the journey rides with
+the driver (`rail_journey`) and ends at the destination's board. See
+[docs/interregion-trains-plan.md](interregion-trains-plan.md).
+
 ## Payload fields
 
 | Field | Who | Meaning |
@@ -68,6 +76,7 @@ anchorage).
 | `rail_trip` | every rider | the trip (manifest journey, 32 hex) |
 | `rail_seat` | every rider | `list(segment, slot)` on the train |
 | `train` | the driver | `list(manifest, from, heading, edge)` |
+| `rail_journey` | the driver, optional | `list(to, station, legs)` (train_journeys.dm) |
 
 A departure replayed after a reload (`train_edge_replayed()`) removes the
 train the older save still holds at the record's `from` tiles.

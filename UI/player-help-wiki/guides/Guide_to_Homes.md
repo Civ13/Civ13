@@ -105,3 +105,20 @@ A glazed or painted pot set down on a floor or table counts as a work of art.
 Rugs count as a covered floor where they lie and as art. Tapestries count as art like any picture on the wall.
 
 Statues, figurines, mosaics, stained glass, jewellery, topiary, flower beds and sheet music are in **[Decorative Crafts](Guide_to_Decorative_Crafts.md)**.
+
+## Electric appliances
+
+From the Cold War, homes can run electric appliances. Each one works from the cable grid: drag a laid cable next to it onto it, or set it within reach of a wall outlet. It only draws power while it is working.
+
+| Appliance | Built from | Research | What it does |
+| --- | --- | --- | --- |
+| **Air conditioner** | 10 steel | **Automation** | While it is on, people within 3 tiles in the same room feel up to 12 C cooler, but never below 20 C. |
+| **Dishwasher** | 8 steel | **Automation** | Load plates, bowls, trays, glasses, mugs, cutlery, small pots and beakers. A 15-second cycle washes off leftovers and blood. |
+| **Microwave oven** | 6 electronics | **Electronic Computing** | Cooks food in 5 seconds, the same dishes an oven makes. |
+| **Vacuum cleaner** | 4 steel | **Automation** | Needs a live cable within one tile or a powered outlet in reach. Picks up dirt, ash, debris, flour and cobwebs. Blood, vomit, smudges and graffiti still need a mop. |
+
+### Music and films
+
+- **Record player** (4 electronics) and **jukebox** (10 electronics), with **Automation**: craft **vinyl records** from plastic. Each record holds one tune, chosen when it is made. Everyone within 7 tiles hears it. A jukebox holds six records and plays them in turn.
+- **Electric guitar** (8 soft wood) and **guitar amplifier** (4 electronics), with **Electronic Computing**: unplugged, the guitar is heard only within 4 tiles. Played within 2 tiles of a powered amplifier, it carries up to 25 tiles.
+- **Film projector** (6 electronics) and **cinema screen** (6 cloth), with **Automation**: the projector shows a newsreel, a western or a cartoon, scene by scene, on a screen up to 6 tiles in front of it. Walls and anything else that blocks sight block the picture.

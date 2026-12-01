@@ -1,6 +1,10 @@
 # Treasure maps and leased dungeons
 
-**Draft contract, not playable.** This proposal covers the on-foot route only.
+**Built (2026-11-30), off until the host turns on the group option `ruins`.**
+See [As built](#as-built) for what the game does and where it differs from the
+draft contract below, which is kept as the design record.
+
+The draft covered the on-foot route only.
 The dungeon is a separately leased Expedition region, never a new Gaia
 z-level. See the [four seeded layouts with furnished rooms](FURNISHED.md)
 and the [latest matching floor families](COHESIVE_FLOORS.md). The earlier
@@ -107,3 +111,44 @@ explicitly out of scope; missing compatible codec means fail closed.
 
 Implementation and test artifacts must never include a live save, player
 identity, logs, credentials, lease key, or production map origin.
+
+## As built
+
+Buried Ruins ride the [deep mines](../multi-depth-mining.md) slots instead of a
+lease system of their own: a ruin is a mine record of flavor `ruin_survey`,
+`ruin_expedition` or `ruin_deep` (`scripts/shard-group/mine_records.py`), held
+by an expedition slot while it is open, with the mine's trip down and up, its
+sleepers carried up, its spill and the store at its head.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Treasure map | `code/modules/persistence/ruin_maps.dm` | A land's kind of the sea's [treasure map](../../code/modules/naval/treasure.dm). Found now and then (0.5%) in plain stone hand-mined on a land, at most 3 a day per land. Fixed when found: its land, its X on open ground (outdoors, nothing standing on it, 15 tiles from the edges), its tier (60% Survey, 30% Expedition, 10% Deep Reliquary) and the land's epoch. Read from afar it gives a rough bearing from the land's middle; within 20 tiles, the paces to the X. It keeps all of it through a save. |
+| The dig | `ruin_map_dig` | Standing on the X with the map and a shovel in the other hand: a 30-second dig, checked again after the wait. It leaves a ruined stair at the X and uses the map up. |
+| The stair | `/obj/structure/region_gate/mine_head/ruin_stair` | A mine head. The first one down is asked to confirm (tier, minutes, explored once) and asks the coordinator for the ruin (op `dig`, with the map's epoch). Later descents go down while the coordinator says the ruin is `READY`. |
+| The coordinator | `tools/transfer_storage/mine_service.py` | Issues the ruin record without the wait between new mines or head spacing (the map was the scarce thing). One ruin of a land is open at a time. An explored (spent) ruin is refused for good. |
+| The ruin's map | `tools/procedural_maps/ruin.py` | 40, 52 or 66 tiles across. Rooms in a grid joined by three-tile passages along a spanning tree with 0-1, 1-2 or 2-3 loops, and 1-2 narrow side doors. Survey 5-7 rooms, Expedition 8-11, Deep 12-16. Each room is shaped and dressed for a purpose from stock types (generator 2): the stair's landing, pillared hall, rotunda, storeroom, crypt with burial niches, shrine with an idol in its apse, library, collapsed hall, overgrown room, antechamber; lit sconces on the walls, patterned floors, cobwebs and fallen stone. Vault in the room furthest along the wide passages, its chest in a recess at the far end. A supply cache midway, a hidden cache in an off-route room, and in a Deep Reliquary a guarded premium cache. Skeletons guard the last 1, 2 or 3 rooms on the way to the vault (and the premium cache); a few snakes in quiet rooms. Built from the ruin's seed alone, checked before use: every room and cache reachable with every side door shut, and the way back the way in. The seed never changes, so a ruin that had to form twice is the same ruin. |
+| The ruin world | `code/modules/persistence/ruin_world.dm` | A mine world (`/obj/map_metadata/nomads/mine/ruin`) with no rock to dig. Caches are sealed until first opened, then filled once from the [epoch tables](LOOT_BY_EPOCH.md) and [tier caps](EXPEDITION_TIERS.md): the draw comes from the ruin's seed and the cache's slot, never `rand`. Survey always draws the vault's ordinary prize, Expedition 60/40, Deep the featured one plus one unit of the epoch's first supply, and one more supply unit. A cache never opened gives nothing. |
+| The deadline | `mine_world.dm` | 12, 20 or 30 minutes from the first character arriving, not from the world starting. Warned at 5 and 1 minutes; then the ruin falls in like a mine's timed collapse and everyone still inside is hurried up the stair with what they carry. The last one up may let it fall in at once. |
+| After | `expedition_slots.py release_mine` | What was left lying in the ruin (opened caches' contents, the gear of the dead) goes to the store at the stair, take-out only. A ruin whose world ran to the end is spent: it never forms again. Once its store is empty, the stair crumbles. |
+| Host | `shard_group.py` | Group option `ruins` (needs `mines`), carried to every world like `mines`. The launcher's slot row says "mine-9, buried ruin (deep reliquary), under gaia". |
+
+Where it differs from the draft contract, for simplicity and to reuse what the
+mines already do:
+
+- No separate lease, roster lock, snapshot custody or death interception. Going
+  down is an ordinary region trip, anyone may follow while the ruin is open,
+  and dying there is the raid rule: the home goes back to the land and the
+  gear goes to the store at the stair when the ruin falls in. Nothing is
+  lost, but nothing is restored either.
+- Opened, not extracted: a cache's contents are the party's once it is
+  opened. Whatever is carried up stays; whatever is left comes up to the store.
+- Maps are an ordinary item (not a cartography chart), and a map carried to
+  another land shows none of its marks there.
+- Encounters are skeleton guardians and snakes placed by the generator, not
+  reviewed encounter templates.
+
+Evidence: `tests/ruin_maps/` (generator for every tier over many seeds, the
+game's loot tables against `loot-tables.json`, caps and deadlines against
+`tier-profiles.json`), `tests/gaia_host/test_ruin_slots.py`,
+`tests/transfer_storage/test_ruin_service.py`, and the two-world native run
+`tests/ruin_trip/native_ruin.py` (see its README).

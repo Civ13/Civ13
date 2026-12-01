@@ -46,13 +46,19 @@ Hold a blank design sheet with a pen, pencil or pigment in your other hand, use 
 <img src="../images/house_plan_designer.png" alt="The house plan window showing the second storey of a timber house: the sheet on the left, the parts to draw with in the middle, and the part description, notes and checks on the right">
 
 - **The sheet** is 20 by 20 tiles with north at the top and shows one storey at a time. The **Storey** buttons go from the ground floor up to the sixth storey. A dot on a button shows that storey has something drawn on it, and the dot turns red when a check found a fault there.
-- **Each tile holds three things:** one piece (a wall, door, window, pillar, roof support, stairs or ladder), one floor and one roofing. Pick a part and click or drag to draw it. Right-click clears what the picked tool draws, and the eraser clears the whole tile.
+- **Each tile holds three things:** one piece (a wall, door, window, pillar, roof support, stairs, ladder or brace), one floor and one roofing. Pick a part and click or drag to draw it. Right-click clears what the picked tool draws, and the eraser clears the whole tile.
 - **A roof is the floor of the storey above**, just as when you build. Roof every tile of a storey, the wall tiles included, before you draw the next storey on top of it.
 - **Drag a box** draws the outline of a room when a wall is picked, and fills the box with a floor, a roofing or the eraser.
-- **Roof this storey** roofs everything inside the walls with the picked roofing and leaves the tile over stairs and ladders open. **Copy the walls below** stands the walls, windows and pillars of the storey below on the one you are looking at. A door is copied as a window.
+- **Roof this storey** roofs everything inside the walls with the picked roofing and leaves the tile over stairs and ladders open. **Copy the walls below** stands the walls, windows, pillars and braces of the storey below on the one you are looking at. A door is copied as a window.
 - Upstairs, the walls of the storey below show through faintly so you can stand the next walls on them, and the opening over stairs or a ladder is marked.
 - **Start from** loads a ready-made cabin, two-storey house or stone tower house to change as you like.
 - **Save to the sheet** keeps the drawing. Use the sheet again to see its summary or change it. **Export its design code** (or **Export code** in the window) gives a code you can keep outside the game or give to someone else, and **Import a design code** (or **Import code**) draws a shared house onto any design sheet. See [Sharing plans as design codes](Guide_to_Boats.md#sharing-plans-as-design-codes).
+
+**Braces.** A buttress, flying buttress, stone corbel or wooden corbel can be drawn beside a wall, and the checks count it just as the game does (see [Pillars, buttresses and corbels](#pillars-buttresses-and-corbels)). A buttress or corbel goes right beside its wall and a flying buttress two tiles out. On the sheet each brace points at the wall it serves; one that serves no wall is drawn dashed in red and gets a warning. Buttresses only serve stone and concrete walls. When a brace has more than one wall it could serve, the plan picks the one to the north first, then south, east and west, and its peg tells you which way to face it when you build it.
+
+**Cellars.** The **Cellar** button below the ground floor draws a cellar dug into the rock under the house. Every tile you draw there is dug out; the rock overhead is its ceiling, so a cellar takes no roofing and no stairs. A **ladder** in the cellar is its way down: dig a tunnel down with a shovel from the ground-floor tile straight above it and fit the ladder in the shaft, then dig the rest out a tile at a time with a shovel or pickaxe. Every dug tile needs a **mine support** (2 wood) or a stone or concrete pillar within 2 tiles, set as soon as its own tile is dug, or the rock comes down. The checks find an order to dig the cellar in from its ladder and mark any tile that would cave in or that no dug tile leads to. Pegging a plan out pegs its cellar too, in the rock below.
+
+**Tracing a building.** With a blank design sheet and a pen, choose **Trace the building around me** while you stand on the ground floor of a building. After a few seconds the sheet holds the 20 by 20 tiles around you, north at the top, drawn as the nearest plan parts. You only draw what you can walk to and what stands beside it, so a closed door or a window stops you: trace a house from inside to get its rooms. To add a storey or the cellar, stand in it and choose **Trace the storey I stand on**. **Forget the site** lets you trace somewhere else.
 
 A wall on the plan stands for every wall of its strength. A timber wall is any wall that carries two storeys, such as a log, plank, bamboo, straw or earth wall. A stone wall is any that carries four, such as stone, brick, clay, sandstone or marble. The **Figures** panel counts the parts and gives rough materials from one usual recipe for each, so treat it as a guide.
 
@@ -2188,5 +2194,13 @@ Remember to restart the engine to power newly connected lights to the existing p
 </tr>
 </tbody>
 </table>
+
+### Gas lamps
+
+Before electric street lights, towns burned gas. A **gas lamp** (6 iron, **Factories** research, in the construction menu) burns town gas from the nearest **gas holder** within 12 tiles. Make the gas in a [water-gas retort](Guide_to_Aircraft.md) and store it in the gas holder.
+
+- Light a gas lamp with any flame; use it with an empty hand to put it out.
+- A lit lamp burns 1 unit of gas every 2 minutes and goes out when the holder runs dry.
+- Examine a lamp to see whether a gas holder with gas is in reach.
 
 A **searchlight** (6 steel, in the **Electrical** menu after **Utilities** research) lights the ground up to six tiles ahead, stopping at walls. It needs no cable. Click it to switch it on or off, and right-click it and choose **Turn Searchlight** to turn it a quarter turn. It is useful for watching a gate or a field at night.

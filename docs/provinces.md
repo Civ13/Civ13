@@ -99,8 +99,11 @@ Code: `code/modules/provinces/province_holding.dm`, run after each stake count.
 - A holder below 6 points from 4 people is warned and loses the province
   after 48 hours unless it recovers. Destroyed beds and halls are rebuilt in
   that time or the province goes.
-- A side holds at most 3 provinces of a land. (The plan's 6 worldwide needs
-  the coordinator and is not built.)
+- A side holds at most 3 provinces of a land, and a nation at most 6 across
+  every land of the group. Each world tells the coordinator how many
+  provinces each nation holds in its land when that changes (`holdings` op,
+  `tools/transfer_storage/nations.py`) and counts the other lands from the
+  registry, so the worldwide count is at most a few minutes old.
 - Leaders are told when a hold slips, recovers, is challenged, taken or lost.
 
 **Stations.** On a land with provinces, a recruitment station works only in
