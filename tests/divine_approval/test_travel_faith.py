@@ -44,6 +44,19 @@ class TravelFaithSources(unittest.TestCase):
             self.assertIn(var, restore, var)
         self.assertIn('divine_refresh_verbs()', restore)
 
+    def test_taboo_record_travels(self):
+        self.assertIn('"taboo" = taboo_travel()', FAITH)
+        self.assertIn('taboo_travel_clean(D["taboo"])', FAITH)
+        self.assertIn('taboo_travel_restore(D["taboo"])', FAITH)
+        core = (ROOT / 'code/modules/divine/taboo_core.dm').read_text(encoding='utf-8')
+        send = between(core, '/mob/living/human/proc/taboo_travel()', '/proc/taboo_travel_clean')
+        restore = core[core.index('/mob/living/human/proc/taboo_travel_restore'):]
+        for var in ('taboo_acts', 'taboo_seen', 'taboo_nodes', 'taboo_refused', 'taboo_titles', 'taboo_stain', 'taboo_ruin',
+                    'taboo_hoard', 'taboo_last_threshold_at', 'taboo_day', 'taboo_day_count', 'taboo_sacrifice_day',
+                    'taboo_last_act_at', 'taboo_stain_checked_at'):
+            self.assertIn(var, send, var)
+            self.assertIn(var, restore, var)
+
     def test_land_bound_ids_wait_in_their_land(self):
         self.assertIn('"kept" = magic_kept_repos, "registered" = magic_registered_repos, "altars" = arcane_altar_spots', FAITH)
         self.assertIn('region_travel_divine_take_back()', FAITH)
