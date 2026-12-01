@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '7267d58caadc4693709b08f131214f90b8c123d1'
+WIKI_REVIEWED_REVISION = 'f98d6125950d178e147afa821636b0c01cfb4ebc'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -222,7 +222,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Rockets.md': ('5ae16c545f69de2b2d909cc311f3f1c40ada316420185d5d7fd5e2866ce4ac53', 'rocket rockets rocketry launch planner stage stages booster boosters capsule heat shield parachutes rocket works launch stand cargo bay probe lunar probe delta-v reuse wear inspect overhaul'),
     'guides/Guide_to_Tool_Materials.md': ('f8376edaf9a5ef514db91d89b74e7a7bf1edfb3172803f2e9e4a207c091f1747', 'tool tools material materials copper bronze iron steel pickaxe shovel hatchet sickle hoe wear durability machine parts lathe pipes cannon barrels sparks'),
     'guides/Guide_to_Trapping.md': ('fc6cef498c71f3f42acbab1129fb66817fbb6e7c6c022f14244ed993d343839a', 'trapping trap traps snare snares deadfall fish weir pit trap rabbit fox catch'),
-    'guides/Guide_to_Travel.md': ('3874047ba907c1e09961d01989ef8dc18737913f903bc58719006b716a542a1b', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
+    'guides/Guide_to_Travel.md': ('f54bd7ed6f5d568ad3cc81888c1a973e2de226e08ced633f8b488dd60fcd1194', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
     'guides/Guide_to_Crafting.md': ('91cf069c4e4f6a7161fd5ce31757271ae9e148613a893318908fa79142bc67ea', 'crafting craft recipes workbench materials items make build vehicle designer'),
