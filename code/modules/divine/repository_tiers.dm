@@ -6,8 +6,13 @@
 // provincial, national. Each step is a rite the god must Grant (Beseech,
 // with the repository in hand or beside the keeper): the repository must have
 // stayed three quarters full for some days, the keeper needs the skill, and
-// enough magic users tied to it must stand with them. After the Grant its
-// keepers channel into it (Channel) for hours, paid from stored charge.
+// enough magic users tied to it must stand with them. After the Grant the work
+// is a set of tasks that grows with the tier, all done at altars of its god
+// near the repository: attuned materials offered there, the god's own rites
+// led there, and helpers tied to it who each offer once. When every task is
+// done a keeper closes the rite at the altar (Tend an Altar > Work on a
+// repository), a minute or two, paid from stored charge. Nothing runs in the
+// background and nobody sits still for hours.
 //
 // The object's form caps the tier: a trinket stays personal, home art can be
 // a shrine, large furniture a settlement (a great desk or throne provincial)
@@ -28,15 +33,17 @@
 // ============================================================
 
 #define MAGIC_TIER_DAY 864000          // deciseconds of real time in a day
-#define MAGIC_TIER_SITTING 600         // deciseconds per channelling step
 #define MAGIC_TIER_SEAT_RECHECK 600    // deciseconds between seat checks on one repository
 
 /obj
 	var/magic_repo_full_since = 0     // saved: realtime it last rose to the upgrade threshold, 0 below it
 	var/magic_repo_low_since = 0      // saved: realtime it last fell below the neglect line, 0 above it
 	var/magic_repo_empty_since = 0    // saved: realtime it last ran empty, 0 while it holds charge
-	var/magic_repo_rite = null        // saved: "strengthen" or "attune" while a granted rite is channelled
+	var/magic_repo_rite = null        // saved: "strengthen" or "attune" while a granted rite is under way
 	var/magic_repo_rite_skill = 0     // saved: the skill the rite settles at
+	var/magic_repo_rite_leader = null // saved: ckey of the keeper the god granted the rite to
+	var/list/magic_repo_tasks = null  // saved: task -> how many are still wanted ("ward", "storm", "rite", "helper")
+	var/list/magic_repo_helpers = null // saved: ckeys who have helped with this rite
 	var/magic_repo_faction = null     // saved: the faction whose seat it belongs to (tier 3 and up)
 	var/magic_repo_group = null       // saved: that faction's province group (tier 4 and up)
 	var/magic_repo_captured = FALSE   // saved: its seat fell; still until consecrated anew
@@ -230,8 +237,7 @@ var/global/list/magic_balance_cache = null
 			lost = !c || province_holder_of(c) != magic_repo_group
 	if (lost)
 		magic_repo_captured = TRUE
-		magic_repo_rite = null
-		magic_repo_progress = 0
+		magic_repo_rite_clear()
 		log_game("Repository [magic_repo_id] (tier [magic_repo_tier]) lost its seat and went still.")
 
 // ---------- rites ----------
@@ -426,18 +432,14 @@ var/global/list/magic_balance_cache = null
 		return FALSE
 	switch (spell)
 		if ("repository_strengthen")
-			O.magic_repo_rite = "strengthen"
-			O.magic_repo_rite_skill = magic_skill()
-			O.magic_repo_progress = 0
+			O.magic_repo_rite_start("strengthen", src)
 			if (O.magic_repo_tier + 1 >= 3)
 				O.magic_repo_faction = civilization
 				O.magic_repo_group = province_group_of(civilization)
-			to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("Your god is willing. Now you and its keepers must pour yourselves into \the [O].")))
+			to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("Your god is willing. Now there is work to do at its altars beside \the [O]: [O.magic_repo_tasks_text()]")))
 		if ("repository_attune")
-			O.magic_repo_rite = "attune"
-			O.magic_repo_rite_skill = magic_skill()
-			O.magic_repo_progress = 0
-			to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("Your god is willing. Pour yourself into \the [O] to make it answer to you as you are now.")))
+			O.magic_repo_rite_start("attune", src)
+			to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("Your god is willing. To make \the [O] answer to you as you are now, there is work to do at its altars beside it: [O.magic_repo_tasks_text()]")))
 		if ("repository_move")
 			var/obj/D = magic_rite_dest
 			if (!D || QDELETED(D) || D.magic_repo_id)
@@ -481,49 +483,178 @@ var/global/list/magic_balance_cache = null
 	magic_rite_dest = null
 	return TRUE
 
-// A repository this keeper is channelling a granted rite into.
-/mob/living/human/proc/magic_repo_rite_at_hand()
-	for (var/id in magic_registered_repos)
-		var/obj/O = magic_repo_find(id)
-		if (O && O.magic_repo_rite && O.magic_repo_is_keeper(src) && magic_repo_reachable(O))
-			return O
-	return null
+// ---------- the work of a granted rite ----------
 
-/proc/magic_repo_rite_time(obj/O)
-	var/tier = O.magic_repo_rite == "strengthen" ? O.magic_repo_tier + 1 : O.magic_repo_tier
-	return max(MAGIC_TIER_SITTING, magic_tier_value(tier, "channel_minutes", 30) * MAGIC_TIER_SITTING)
+/proc/magic_repo_rite_tier(obj/O)
+	return O.magic_repo_rite == "strengthen" ? O.magic_repo_tier + 1 : O.magic_repo_tier
 
 /proc/magic_repo_rite_seed(obj/O)
-	var/tier = O.magic_repo_rite == "strengthen" ? O.magic_repo_tier + 1 : O.magic_repo_tier
-	return magic_tier_value(tier, "seed", 10)
+	return magic_tier_value(magic_repo_rite_tier(O), "seed", 10)
 
-// Channel (repository.dm) for a granted rite: any keeper may take a turn, the
-// progress stays on the repository, and every sitting draws its share of the
-// seed from the repository itself or another one the keeper holds.
-/mob/living/human/proc/magic_channel_rite(obj/O)
-	magic_channelling = TRUE
-	to_chat(src, SPAN_NOTICE("You close your eyes and pour yourself into \the [O]."))
-	var/total = magic_repo_rite_time(O)
-	var/per_sitting = magic_repo_rite_seed(O) * MAGIC_TIER_SITTING / total
-	while (O && !QDELETED(O) && O.magic_repo_rite && O.magic_repo_is_keeper(src))
-		if (!magic_has_grant() || !magic_repo_reachable(O) || O.magic_repo_dormant())
-			break
-		if (!do_after(src, MAGIC_TIER_SITTING, O, needhand = TRUE))
-			break
-		if (QDELETED(O) || !O.magic_repo_rite || !magic_repo_reachable(O))
-			break
-		var/obj/source = O.magic_repo_charge >= per_sitting ? O : magic_repo_seed_source(O, per_sitting)
-		if (!source)
-			to_chat(src, SPAN_WARNING("There is not enough stored to draw on."))
-			break
-		source.magic_repo_charge = max(0, source.magic_repo_charge - per_sitting)
-		divine_drain(src, 0.02)
-		O.magic_repo_progress += MAGIC_TIER_SITTING
-		adaptStat("magic", 1, "repository_rite")
-		if (O.magic_repo_progress >= total)
-			magic_repo_rite_finish(O)
-			break
-	magic_channelling = FALSE
+// The tasks a rite at this tier asks for: materials cycle through the
+// balance file's aspects, then the god's rites and the helpers.
+/proc/magic_repo_task_set(tier)
+	. = list()
+	var/list/aspects = magic_balance("task_aspects")
+	if (!islist(aspects) || !aspects.len)
+		aspects = list("ward", "storm")
+	var/materials = max(0, round(magic_tier_value(tier, "materials", 1)))
+	for (var/i in 1 to materials)
+		var/aspect = aspects[(i - 1) % aspects.len + 1]
+		.[aspect] = (.[aspect] || 0) + 1
+	var/rites = max(0, round(magic_tier_value(tier, "rites", 0)))
+	if (rites)
+		.["rite"] = rites
+	var/helpers = max(0, round(magic_tier_value(tier, "helpers", 0)))
+	if (helpers)
+		.["helper"] = helpers
+
+/obj/proc/magic_repo_rite_start(kind, mob/living/human/leader)
+	magic_repo_rite = kind
+	magic_repo_rite_skill = leader.magic_skill()
+	magic_repo_rite_leader = leader.magic_key()
+	magic_repo_tasks = magic_repo_task_set(magic_repo_rite_tier(src))
+	magic_repo_helpers = list()
+
+/obj/proc/magic_repo_rite_clear()
+	magic_repo_rite = null
+	magic_repo_rite_skill = 0
+	magic_repo_rite_leader = null
+	magic_repo_tasks = null
+	magic_repo_helpers = null
+
+// A rite granted before tasks existed gets its tasks the first time it is looked at.
+/obj/proc/magic_repo_tasks_ready()
+	if (!magic_repo_rite)
+		return FALSE
+	if (!islist(magic_repo_tasks))
+		magic_repo_tasks = magic_repo_task_set(magic_repo_rite_tier(src))
+		magic_repo_helpers = list()
+	return TRUE
+
+// How many of this task are still wanted. A god who has written no rites
+// asks for none.
+/obj/proc/magic_repo_task_left(task)
+	if (!magic_repo_tasks_ready())
+		return 0
+	if (task == "rite" && !length(arcane_rites_of(magic_repo_deity)))
+		return 0
+	return max(0, magic_repo_tasks[task] || 0)
+
+/obj/proc/magic_repo_tasks_done()
+	if (!magic_repo_tasks_ready())
+		return FALSE
+	for (var/task in magic_repo_tasks)
+		if (magic_repo_task_left(task))
+			return FALSE
+	return TRUE
+
+// What a keeper is told the rite still asks for.
+/obj/proc/magic_repo_tasks_text()
+	if (!magic_repo_tasks_ready())
+		return ""
+	var/list/parts = list()
+	for (var/task in magic_repo_tasks)
+		var/n = magic_repo_task_left(task)
+		if (!n)
+			continue
+		switch (task)
+			if ("rite")
+				parts += n == 1 ? "a rite your god asked for, led at an altar beside it" : "[n] rites your god asked for, led at an altar beside it"
+			if ("helper")
+				parts += n == 1 ? "one more of those tied to it to make an offering beside it" : "[n] more of those tied to it to each make an offering beside it"
+			else
+				parts += "[n] offering[n == 1 ? "" : "s"] of something gathered that holds [task == "ward" ? "the old, steady feeling" : "the [task]"]"
+	if (!parts.len)
+		return "all that is asked is done. A keeper may close the rite at an altar beside it."
+	return "still wanted: [english_list(parts)]."
+
+// The altar is close enough to the repository for its work to count.
+/obj/proc/magic_repo_altar_near(obj/altar)
+	var/turf/A = get_turf(altar)
+	var/turf/T = get_turf(src)
+	return A && T && A.z == T.z && get_dist(A, T) <= magic_balance_num("rite_range", 3)
+
+// arcane_offer_at(): an offering of I by H at the altar, made for this
+// repository. Returns the task it counted for, or null.
+/obj/proc/magic_repo_task_offering(mob/living/human/H, obj/altar, obj/item/I)
+	if (!magic_repo_tasks_ready() || !istype(H) || !istype(I) || !magic_repo_altar_near(altar))
+		return null
+	var/key = H.magic_key()
+	if (magic_repo_task_left("helper") && key != magic_repo_rite_leader && !(key in magic_repo_helpers))
+		magic_repo_tasks["helper"]--
+		magic_repo_helpers |= key
+		return "helper"
+	var/aspect = I.arcane_virtue()
+	if (aspect && magic_repo_task_left(aspect))
+		magic_repo_tasks[aspect]--
+		return aspect
+	return null
+
+/obj/proc/magic_repo_task_wants_rite(obj/altar)
+	return magic_repo_task_left("rite") && magic_repo_altar_near(altar)
+
+// arcane_rite_at(): a rite accepted at the altar for this repository.
+/obj/proc/magic_repo_task_rite(obj/altar)
+	if (!magic_repo_task_wants_rite(altar))
+		return FALSE
+	magic_repo_tasks["rite"]--
+	return TRUE
+
+// Tend an Altar > Work on a repository: finish making one, see what a
+// granted rite still asks for, or close it once everything is done.
+/mob/living/human/proc/magic_repo_altar_work(obj/altar)
+	if (magic_repo_working)
+		return FALSE
+	if (map && map.persistence && (!persistence_player_restore_ready || persistence_save_in_progress || persistence_active_operation))
+		to_chat(src, SPAN_WARNING("Wait for the world save or load to finish."))
+		return FALSE
+	var/list/choices = list()
+	var/obj/item/making = magic_repo_unfinished_held()
+	if (making)
+		choices["Finish [making.name]"] = making
+	for (var/obj/O in magic_repos_kept())
+		if (O.magic_repo_rite && O.magic_repo_finished() && O.magic_repo_is_keeper(src) && O.magic_repo_altar_near(altar))
+			choices["[O.magic_repo_tasks_done() ? "Close the rite on" : "Look over the work on"] [O.name] ([O.magic_repo_id])"] = O
+	if (!choices.len)
+		to_chat(src, SPAN_WARNING("Hold the thing you are making, or bring a repository with a granted rite under way beside this altar."))
+		return FALSE
+	var/obj/O = choices.len == 1 ? choices[choices[1]] : choices[player_input(src, "Which?", "Altar", null, "anything", choices, TRUE)]
+	if (!O || QDELETED(O) || QDELETED(altar) || !altar.Adjacent(src))
+		return FALSE
+	if (O == making)
+		return magic_repo_make_at(altar, making) // repository.dm
+	if (!O.magic_repo_tasks_done())
+		to_chat(src, SPAN_NOTICE("For \the [O], [O.magic_repo_tasks_text()]"))
+		return FALSE
+	return magic_repo_close_rite(altar, O)
+
+// The closing rite: a minute or two at the altar, then the seed is paid from
+// the repository itself or another one the keeper holds.
+/mob/living/human/proc/magic_repo_close_rite(obj/altar, obj/O)
+	var/god = altar.arcane_altar_live()
+	var/seed = magic_repo_rite_seed(O)
+	if (O.magic_repo_charge < seed && !magic_repo_seed_source(O, seed))
+		to_chat(src, SPAN_WARNING("There is not enough stored to close it."))
+		return FALSE
+	magic_repo_working = TRUE
+	visible_message("<span class='notice'>[src] begins a rite at [altar].</span>", "<span class='notice'>You begin the closing rite.</span>")
+	var/ok = do_after(src, magic_tier_value(magic_repo_rite_tier(O), "closing_seconds", 90) * 10, altar)
+	magic_repo_working = FALSE
+	if (!ok || QDELETED(O) || QDELETED(altar) || !altar.Adjacent(src) || altar.arcane_altar_live() != god)
+		return FALSE
+	if (!O.magic_repo_rite || !O.magic_repo_is_keeper(src) || O.magic_repo_dormant() || !O.magic_repo_altar_near(altar) || !O.magic_repo_tasks_done())
+		return FALSE
+	var/obj/source = O.magic_repo_charge >= seed ? O : magic_repo_seed_source(O, seed)
+	if (!source)
+		to_chat(src, SPAN_WARNING("There is not enough stored to close it."))
+		return FALSE
+	source.magic_repo_charge = max(0, source.magic_repo_charge - seed)
+	divine_drain(src, 0.2)
+	altar.arcane_altar_worship(src)
+	adaptStat("magic", 3, "repository_rite")
+	magic_repo_rite_finish(O)
+	return TRUE
 
 /mob/living/human/proc/magic_repo_rite_finish(obj/O)
 	O.magic_repo_skill = max(O.magic_repo_skill, O.magic_repo_rite_skill)
@@ -535,9 +666,7 @@ var/global/list/magic_balance_cache = null
 		to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("\The [O] settles, answering to all you have learned.")))
 	log_game("[key_name(src)] finished a [O.magic_repo_rite] rite on repository [O.magic_repo_id]: tier [O.magic_repo_tier], capacity [O.magic_repo_capacity].")
 	adaptStat("magic", 5, "repository_rite_done")
-	O.magic_repo_rite = null
-	O.magic_repo_rite_skill = 0
-	O.magic_repo_progress = 0
+	O.magic_repo_rite_clear()
 	O.magic_repo_full_since = 0
 
 // ---------- keepers ----------
@@ -608,9 +737,8 @@ var/global/list/magic_balance_cache = null
 	if (magic_repo_form_ceiling(src) <= magic_repo_tier && magic_repo_tier < magic_tier_count())
 		text += " It cannot grow any further in this shape."
 	if (magic_repo_rite)
-		text += " About [round(100 * magic_repo_progress / magic_repo_rite_time(src))]% of the rite is poured in."
+		text += " A rite is under way: [magic_repo_tasks_text()]"
 	to_chat(user, SPAN_NOTICE(text))
 
 #undef MAGIC_TIER_DAY
-#undef MAGIC_TIER_SITTING
 #undef MAGIC_TIER_SEAT_RECHECK

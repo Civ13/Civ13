@@ -164,28 +164,31 @@ var/global/list/arcane_rites = null
 		return FALSE
 	target.magic_repo_roll_day()
 	var/slot = "rite_[R["kind"]]"
-	if (target.magic_repo_today[slot])
+	if (target.magic_repo_today[slot] && !target.magic_repo_task_wants_rite(O))
 		to_chat(src, SPAN_NOTICE("You go through the rite. <i>It has had that today.</i>"))
 		return FALSE
 	visible_message("<span class='notice'>[src] performs a rite at [O].</span>", "<span class='notice'>You perform the rite at [O].</span>")
 	if (!do_after(src, 100, O))
 		return FALSE
 	met = arcane_rite_check(O, R)
-	if (!met || QDELETED(target) || target.magic_repo_today[slot] || O.arcane_altar_live() != god)
+	var/fed_today = !QDELETED(target) && target.magic_repo_today[slot]
+	if (!met || QDELETED(target) || (fed_today && !target.magic_repo_task_wants_rite(O)) || O.arcane_altar_live() != god)
 		to_chat(src, SPAN_NOTICE("<i>Nothing answers.</i>"))
 		return FALSE
 	var/amount = round(met["value"] * O.arcane_altar_percent() / 100)
-	var/added = ward_refill(target, amount, "rite", src)
-	if (!added)
+	var/added = fed_today ? 0 : ward_refill(target, amount, "rite", src)
+	var/task = target.magic_repo_task_rite(O) // repository_tiers.dm: work on a granted rite
+	if (!added && !task)
 		to_chat(src, SPAN_NOTICE("<i>Nothing more is taken today.</i>"))
 		return FALSE
-	target.magic_repo_today[slot] = 1
+	if (added)
+		target.magic_repo_today[slot] = 1
 	var/list/names = list()
 	for (var/atom/A in met["used"])
 		names += "[A] ([A.type])"
 	arcane_rite_consume(R, met["used"])
 	O.arcane_altar_worship(src)
-	log_game("[key_name(src)] led the rite [arcane_rite_label(R)] at an altar of [god] with [english_list(names)]: [added] charge to [target.magic_repo_id].")
+	log_game("[key_name(src)] led the rite [arcane_rite_label(R)] at an altar of [god] with [english_list(names)]: [added] charge to [target.magic_repo_id][task ? ", counted as work on its rite" : ""].")
 	to_chat(src, SPAN_NOTICE("<i>The rite is accepted.</i>"))
 	return TRUE
 

@@ -28,7 +28,13 @@ class RepositoryTiers(unittest.TestCase):
         self.assertEqual([t['skill'] for t in tiers], [5, 20, 40, 60, 80])
         self.assertEqual([t['vigil'] for t in tiers], [1, 2, 3, 5, 8])
         self.assertEqual([t['full_days'] for t in tiers], [0, 7, 7, 14, 14])
-        self.assertEqual([t['channel_minutes'] for t in tiers], [30, 120, 360, 720, 1440])
+        self.assertNotIn('channel_minutes', json.dumps(BALANCE))
+        self.assertEqual([t['materials'] for t in tiers], [1, 2, 3, 4, 6])
+        self.assertEqual([t['rites'] for t in tiers], [0, 1, 1, 2, 3])
+        # Helpers are the rest of the vigil: everyone standing with the leader does a task.
+        self.assertEqual([t['helpers'] for t in tiers], [t['vigil'] - 1 for t in tiers])
+        self.assertTrue(all(60 <= t['closing_seconds'] <= 120 for t in tiers))
+        self.assertEqual(BALANCE['task_aspects'], ['ward', 'storm'])
         self.assertEqual([t['verified'] for t in tiers], [False, False, True, True, True])
         self.assertEqual(BALANCE['neglect'], {'low_fraction': 0.1, 'low_days': 7, 'empty_days': 30})
         self.assertEqual(BALANCE['full_fraction'], 0.75)
@@ -66,12 +72,33 @@ class RepositoryTiers(unittest.TestCase):
         self.assertIn('account_verified(H.magic_key())', vigil)
         self.assertIn('O.magic_repo_registrants', vigil)
 
-    def test_upgrades_are_channelled_from_stored_charge_only(self):
-        rite = body(TIERS, '/mob/living/human/proc/magic_channel_rite(')
-        self.assertIn('magic_repo_seed_source(O, per_sitting)', rite)
-        self.assertNotIn('nutrition', rite)
-        self.assertIn('O.magic_repo_progress += MAGIC_TIER_SITTING', rite)
-        self.assertIn('magic_channel_rite(R)', body(REPO, '/mob/living/human/proc/magic_channel()'))
+    def test_upgrades_are_tasks_then_a_short_closing_rite(self):
+        self.assertNotIn('magic_channel', TIERS)
+        self.assertNotIn('magic_repo_progress', TIERS)
+        granted = body(TIERS, '/mob/living/human/proc/magic_repo_rite_granted(')
+        self.assertIn('O.magic_repo_rite_start("strengthen", src)', granted)
+        self.assertIn('O.magic_repo_rite_start("attune", src)', granted)
+        tasks = body(TIERS, '/proc/magic_repo_task_set(')
+        for field in ('"materials"', '"rites"', '"helpers"', '"task_aspects"'):
+            self.assertIn(field, tasks)
+        # Work only counts at an altar beside the repository; helpers are
+        # different tied followers, never the rite's leader, once each.
+        offering = body(TIERS, '/obj/proc/magic_repo_task_offering(')
+        self.assertIn('magic_repo_altar_near(altar)', offering)
+        self.assertIn('key != magic_repo_rite_leader && !(key in magic_repo_helpers)', offering)
+        self.assertIn('magic_repo_altar_near(altar)', body(TIERS, '/obj/proc/magic_repo_task_wants_rite('))
+        rites = (ROOT / 'code/modules/divine/arcane_rites.dm').read_text()
+        self.assertIn('target.magic_repo_task_rite(O)', rites)
+        # A god with no written rites asks for none.
+        self.assertIn('!length(arcane_rites_of(magic_repo_deity))', body(TIERS, '/obj/proc/magic_repo_task_left('))
+        close = body(TIERS, '/mob/living/human/proc/magic_repo_close_rite(')
+        self.assertIn('O.magic_repo_tasks_done()', close)
+        self.assertIn('"closing_seconds", 90) * 10', close)
+        self.assertIn('magic_repo_seed_source(O, seed)', close)
+        self.assertNotIn('nutrition', close)
+        self.assertLess(close.index('do_after('), close.index('source.magic_repo_charge = '))
+        self.assertIn('magic_repo_close_rite(altar, O)', body(TIERS, '/mob/living/human/proc/magic_repo_altar_work('))
+        self.assertIn('magic_repo_rite_clear()', body(TIERS, '/obj/proc/magic_repo_check_seat()'))
         finish = body(TIERS, '/mob/living/human/proc/magic_repo_rite_finish(')
         # Skill never goes down.
         self.assertIn('max(O.magic_repo_skill, O.magic_repo_rite_skill)', finish)

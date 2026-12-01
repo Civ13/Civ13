@@ -233,11 +233,11 @@ var/global/list/divine_invocation_names = list(
 		if ("vigil")
 			return "vigil-v1: heal 15 brute and 15 burn, ease pain 30 on the patient; costs the slot, one pouch item, 25% energy from everyone keeping it"
 		if ("repository")
-			return "repository-v1: begin a personal repository in the small thing they hold; then 30 minutes of channelling paid with hunger, thirst and energy or stored charge; costs the slot, one pouch item"
+			return "repository-v1: begin a personal repository in the small thing they hold; then they finish it at one of your altars with one attuned material they gathered and a closing rite of a minute or two, paid with hunger, thirst and energy or stored charge; costs the slot, one pouch item"
 		if ("repository_strengthen")
-			return "repository-strengthen-v1: raise a repository they keep one tier, once it has stayed three quarters full for days with enough tied magic users present; then hours of channelling paid from stored charge; costs the slot, one pouch item"
+			return "repository-strengthen-v1: raise a repository they keep one tier, once it has stayed three quarters full for days with enough tied magic users present; then a set of tasks at altars beside it that grows with the tier (attuned materials offered, your written rites led there, tied helpers who each make an offering) and a short closing rite paid from stored charge; costs the slot, one pouch item"
 		if ("repository_attune")
-			return "repository-attune-v1: raise a repository's skill to the keeper's own; hours of channelling paid from stored charge; costs the slot, one pouch item"
+			return "repository-attune-v1: raise a repository's skill to the keeper's own; a set of tasks at altars beside it like a strengthening at its tier, and a short closing rite paid from stored charge; costs the slot, one pouch item"
 		if ("repository_move")
 			return "repository-move-v1: move a repository they keep, charge and all, into a greater object beside them; the old one becomes ordinary; costs the slot, one pouch item"
 		if ("repository_consecrate")

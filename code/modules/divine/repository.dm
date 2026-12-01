@@ -6,9 +6,12 @@
 // A god teaches a whitelisted follower the "repository" grant (Divine Patron >
 // Teach an invocation). With it, the follower beseeches to turn one small thing
 // of their own into a personal repository: the god approves the start like any
-// invocation, then the maker channels into it (Channel) for
-// MAGIC_REPO_MAKE_TIME in sittings, paying with hunger, thirst and energy, or
-// with charge already stored in another repository they keep.
+// invocation, then the maker finishes it at one of their god's altars (Tend an
+// Altar > Work on a repository): a material they gathered with its virtue in
+// it, a short piece of work laying it out, and a closing rite of a minute or
+// two (repository_tiers.dm), paid with hunger, thirst and energy, or with
+// charge already stored in another repository they keep. Nothing runs in the
+// background and nobody sits still for long.
 //
 // A repository is an ordinary object with a few saved fields; nothing changes
 // its name, sprite or examine text for anyone but its keepers. It holds
@@ -25,10 +28,7 @@
 //   magic_repo_find(id), H.magic_registered_repositories()
 // ============================================================
 
-#define MAGIC_REPO_MAKE_TIME 18000       // deciseconds of channelling for a personal repository (30 minutes)
-#define MAGIC_REPO_SITTING 600           // deciseconds per channelling step (one minute)
-#define MAGIC_REPO_STORED_SEED 10        // charge a personal repository costs when paid from storage
-#define MAGIC_REPO_BODY_SHARE 90         // each minute costs 1/90 of a full stomach and of full water
+#define MAGIC_REPO_BODY_SHARE 6          // making one from the body costs 1/6 of a full stomach and of full water
 #define MAGIC_REPO_SKILL_FLOOR 5         // the grant lifts a follower's magic to at least this
 #define MAGIC_REPO_DAY 864000            // deciseconds of real time in a day
 
@@ -55,7 +55,6 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 	var/magic_repo_capacity = 0          // saved
 	var/magic_repo_maker = null          // saved: maker's ckey
 	var/magic_repo_skill = 0             // saved: maker's magic skill when it was made
-	var/magic_repo_progress = 0          // saved: deciseconds channelled so far while unfinished
 	var/magic_repo_withdrawn = FALSE     // saved: the god took the grant back from its maker
 	var/list/magic_repo_keepers = null   // saved: ckeys that may draw on it and see its charge
 	var/list/magic_repo_registrants = null // saved: ckeys tied to it (may feed it)
@@ -67,7 +66,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 	var/list/magic_kept_repos = null       // saved: ids of repositories this character keeps or is making
 	var/list/magic_registered_repos = null // saved: ids this character is tied to
 	var/tmp/magic_tie_ready = FALSE        // the next touch ties this character to the repository touched
-	var/tmp/magic_channelling = FALSE
+	var/tmp/magic_repo_working = FALSE     // busy with altar work on a repository
 
 /obj/after_load()
 	. = ..()
@@ -257,13 +256,12 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 	I.magic_repo_id = magic_repo_new_id()
 	I.magic_repo_deity = divine_book_key(divine_patron)
 	I.magic_repo_tier = 0
-	I.magic_repo_progress = 0
 	I.magic_repo_maker = magic_key()
 	magic_repo_index[I.magic_repo_id] = I
 	if (!islist(magic_kept_repos))
 		magic_kept_repos = list()
 	magic_kept_repos |= I.magic_repo_id
-	to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("\The [I] feels warm in your hand. Now you must pour yourself into it, a little at a time.")))
+	to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("\The [I] feels warm in your hand. Finish it at an altar of your god, with something you gathered that still holds its virtue.")))
 	log_game("[key_name(src)] began a repository ([I.type], [I.magic_repo_id]) for [I.magic_repo_deity].")
 	return TRUE
 
@@ -285,52 +283,73 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 			return O
 	return null
 
-/mob/living/human/proc/magic_channel()
-	set name = "Channel"
-	set category = "IC"
-	set desc = "Pour yourself into the thing you are making."
-	if (usr != src || !client || client.mob != src || magic_channelling)
-		return
-	if (!magic_has_grant())
-		to_chat(src, SPAN_WARNING("Nothing happens."))
-		return
-	if (map && map.persistence && (!persistence_player_restore_ready || persistence_save_in_progress || persistence_active_operation))
-		to_chat(src, SPAN_WARNING("Wait for the world save or load to finish."))
-		return
-	var/obj/item/I = magic_repo_unfinished_held()
-	if (!I)
-		var/obj/R = magic_repo_rite_at_hand() // repository_tiers.dm
-		if (R)
-			magic_channel_rite(R)
-			return
-		to_chat(src, SPAN_WARNING("Hold the thing you are making, or stand beside the one you are pouring a rite into."))
-		return
-	magic_channelling = TRUE
-	to_chat(src, SPAN_NOTICE("You close your eyes and pour yourself into \the [I]."))
-	var/per_minute_seed = MAGIC_REPO_STORED_SEED * MAGIC_REPO_SITTING / MAGIC_REPO_MAKE_TIME
-	while (I && !QDELETED(I) && I.magic_repo_id && !I.magic_repo_tier)
-		if (!(I in list(get_active_hand(), get_inactive_hand())) || !magic_has_grant())
-			break
-		if (!do_after(src, MAGIC_REPO_SITTING, I, needhand = TRUE))
-			break
-		if (QDELETED(I) || !(I in list(get_active_hand(), get_inactive_hand())))
-			break
-		var/obj/source = magic_repo_seed_source(I, per_minute_seed)
-		if (source)
-			source.magic_repo_charge = max(0, source.magic_repo_charge - per_minute_seed)
-		else
-			if (nutrition < max_nutrition * 0.15 || water < max_water * 0.15)
-				to_chat(src, SPAN_WARNING("You are too hungry and thirsty to go on."))
-				break
-			nutrition = max(0, nutrition - max_nutrition / MAGIC_REPO_BODY_SHARE)
-			water = max(0, water - max_water / MAGIC_REPO_BODY_SHARE)
-			divine_drain(src, 0.03)
-		I.magic_repo_progress += MAGIC_REPO_SITTING
-		adaptStat("magic", 1, "repository_channel")
-		if (I.magic_repo_progress >= MAGIC_REPO_MAKE_TIME)
-			magic_repo_finish(I)
-			break
-	magic_channelling = FALSE
+// An attuned material for the making: in the other hand, or laid on the altar.
+/mob/living/human/proc/magic_repo_making_material(obj/item/I, obj/altar)
+	var/list/near = list(get_active_hand(), get_inactive_hand())
+	var/turf/T = get_turf(altar)
+	if (T)
+		near += T.contents
+	for (var/obj/item/M in near)
+		if (M != I && !QDELETED(M) && M.arcane_virtue())
+			return M
+	return null
+
+// Tend an Altar > Work on a repository: finishes the thing this character
+// began. A short piece of work laying it out with the material, then the
+// closing rite; nothing is used up until the rite is done, so an interrupted
+// making simply starts over.
+/mob/living/human/proc/magic_repo_make_at(obj/altar, obj/item/I)
+	var/god = divine_book_key(divine_patron)
+	if (!I || QDELETED(I) || I.magic_repo_tier || I.magic_repo_maker != magic_key())
+		return FALSE
+	var/obj/item/M = magic_repo_making_material(I, altar)
+	if (!M)
+		to_chat(src, SPAN_WARNING("It needs something you gathered that still holds its virtue, in your other hand or on the altar."))
+		return FALSE
+	magic_repo_working = TRUE
+	visible_message("<span class='notice'>[src] sets out [M] and [I] on [altar].</span>", "<span class='notice'>You set out [M] and [I] on [altar] and arrange them with care.</span>")
+	var/done = FALSE
+	if (do_after(src, magic_balance_num("making_work_seconds", 30) * 10, altar))
+		if (magic_repo_make_ready(altar, I, M, god))
+			to_chat(src, SPAN_NOTICE("You begin the rite."))
+			if (do_after(src, magic_tier_value(1, "closing_seconds", 90) * 10, altar))
+				done = magic_repo_make_ready(altar, I, M, god) && magic_repo_make_pay(I)
+	magic_repo_working = FALSE
+	if (!done)
+		to_chat(src, SPAN_NOTICE("You stop. You will have to begin the work again."))
+		return FALSE
+	var/obj/item/stack/S = M
+	if (istype(S) && S.amount > 1)
+		S.use(1)
+	else
+		qdel(M)
+	altar.arcane_altar_worship(src)
+	adaptStat("magic", 2, "repository_work")
+	magic_repo_finish(I)
+	return TRUE
+
+/mob/living/human/proc/magic_repo_make_ready(obj/altar, obj/item/I, obj/item/M, god)
+	if (QDELETED(altar) || QDELETED(I) || QDELETED(M) || !altar.Adjacent(src) || altar.arcane_altar_live() != god)
+		return FALSE
+	if (!magic_has_grant() || I.magic_repo_tier || !(I in list(get_active_hand(), get_inactive_hand())))
+		return FALSE
+	return magic_repo_making_material(I, altar) == M
+
+// Pays for the making: the tier's seed from a repository this character
+// keeps, or their own body.
+/mob/living/human/proc/magic_repo_make_pay(obj/item/I)
+	var/seed = magic_tier_value(1, "seed", 10)
+	var/obj/source = magic_repo_seed_source(I, seed)
+	if (source)
+		source.magic_repo_charge = max(0, source.magic_repo_charge - seed)
+		return TRUE
+	if (nutrition < max_nutrition * 0.25 || water < max_water * 0.25)
+		to_chat(src, SPAN_WARNING("You are too hungry and thirsty to finish it."))
+		return FALSE
+	nutrition = max(0, nutrition - max_nutrition / MAGIC_REPO_BODY_SHARE)
+	water = max(0, water - max_water / MAGIC_REPO_BODY_SHARE)
+	divine_drain(src, 0.3)
+	return TRUE
 
 /mob/living/human/proc/magic_repo_finish(obj/item/I)
 	I.magic_repo_tier = 1
@@ -468,7 +487,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 		return
 	if (!magic_repo_tier)
 		if (magic_repo_maker == user.magic_key())
-			to_chat(user, SPAN_NOTICE("You have poured about [round(100 * magic_repo_progress / MAGIC_REPO_MAKE_TIME)]% of what it needs into it."))
+			to_chat(user, SPAN_NOTICE("It waits to be finished at an altar of your god, with something you gathered that still holds its virtue."))
 		return
 	if (!magic_repo_is_keeper(user))
 		return
@@ -504,14 +523,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 		magic_tie_ready = FALSE
 		magic_tie_mode = null
 		magic_tie_repo = null
-	if (magic_has_grant())
-		verbs |= /mob/living/human/proc/magic_channel
-	else
-		verbs -= /mob/living/human/proc/magic_channel
 
-#undef MAGIC_REPO_MAKE_TIME
-#undef MAGIC_REPO_SITTING
-#undef MAGIC_REPO_STORED_SEED
 #undef MAGIC_REPO_BODY_SHARE
 #undef MAGIC_REPO_SKILL_FLOOR
 #undef MAGIC_REPO_DAY

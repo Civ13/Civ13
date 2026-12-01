@@ -187,6 +187,8 @@ var/global/list/arcane_altar_thresholds = list(list(0, 0), list(5, 0), list(15, 
 		options += "Make an offering"
 		options += "Keep a devotion" // arcane_devotion.dm
 		options += "Perform a rite" // arcane_rites.dm
+		if (magic_has_grant())
+			options += "Work on a repository" // repository_tiers.dm
 		if (O.arcane_altar_by == ckey)
 			options += "Let this altar go"
 	else
@@ -200,6 +202,8 @@ var/global/list/arcane_altar_thresholds = list(list(0, 0), list(5, 0), list(15, 
 		arcane_devote_at(O) // arcane_devotion.dm
 	else if (pick == "Perform a rite")
 		arcane_rite_at(O) // arcane_rites.dm
+	else if (pick == "Work on a repository")
+		magic_repo_altar_work(O) // repository_tiers.dm
 	else if (pick == "Let this altar go")
 		if (O.arcane_altar_by == ckey)
 			arcane_altar_spots -= O.arcane_altar_spot
@@ -266,15 +270,16 @@ var/global/list/arcane_altar_thresholds = list(list(0, 0), list(5, 0), list(15, 
 		return FALSE
 	var/amount = ARCANE_OFFERING_PER_STRENGTH * I.arcane_strength * (I.arcane_virtue() == "ward" ? 2 : 1)
 	amount = round(amount * O.arcane_altar_percent() / 100)
+	var/task = target.magic_repo_task_offering(src, O, I) // repository_tiers.dm: work on a granted rite
 	var/added = ward_refill(target, amount, "offering", src)
-	if (!added)
+	if (!added && !task)
 		to_chat(src, SPAN_NOTICE("Nothing takes it today."))
 		return FALSE
 	if (!islist(O.arcane_altar_feeds))
 		O.arcane_altar_feeds = list()
 	O.arcane_altar_feeds[ckey] = target.magic_repo_id
 	O.arcane_altar_worship(src)
-	log_game("[key_name(src)] offered [I] ([I.arcane_virtue()] [I.arcane_strength]) at an altar of [god]: [added] charge to [target.magic_repo_id].")
+	log_game("[key_name(src)] offered [I] ([I.arcane_virtue()] [I.arcane_strength]) at an altar of [god]: [added] charge to [target.magic_repo_id][task ? ", counted as [task] work on its rite" : ""].")
 	var/obj/item/stack/S = I
 	if (istype(S) && S.amount > 1)
 		S.use(1)

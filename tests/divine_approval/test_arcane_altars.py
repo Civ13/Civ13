@@ -50,8 +50,11 @@ class ArcaneAltarsSource(unittest.TestCase):
         self.assertIn('ward_refill(target, amount, "offering", src)', offer)
         self.assertIn('R.magic_repo_deity == god', offer)
         self.assertIn('arcane_altar_percent()', offer)
-        # Nothing is used up when the repository takes nothing.
-        self.assertLess(offer.index('if (!added)'), offer.index('qdel(I)'))
+        # Nothing is used up when the repository takes nothing and no rite work counts it.
+        self.assertLess(offer.index('if (!added && !task)'), offer.index('qdel(I)'))
+        self.assertLess(offer.index('magic_repo_task_offering(src, O, I)'), offer.index('if (!added && !task)'))
+        self.assertIn('options += "Work on a repository"', body(TEXT, '/mob/living/human/proc/arcane_tend_altar('))
+        self.assertIn('magic_repo_altar_work(O)', body(TEXT, '/mob/living/human/proc/arcane_tend_altar('))
 
     def test_only_its_gods_magic_users_see_it(self):
         self.assertIn('arcane_altar_examine(user)', read('code/game/objects/objs.dm'))
