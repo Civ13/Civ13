@@ -102,13 +102,24 @@ class Mutations(unittest.TestCase):
   self.assertTrue(self.commit(one));self.assertFalse(self.commit(two))
   self.assertEqual(self.paper.document_record['sections'][0]['text'],'first writer')
  def test_commit_does_not_alias_candidate_or_physical_legacy_lists(self):
-  self.initialize();edit=self.prepare();edit['record']['revision']+=1;self.assertTrue(self.commit(edit))
+  self.initialize();edit=self.prepare();edit['record']['revision']+=1
+  legacy=edit['record']['legacy']
+  legacy.update(name='Changed title',info='Changed body',stamps=None,fields=2,free_space=-7,
+                stamped=[vm.TypePath('/obj/item/weapon/stamp')],ico=['test-stamp'],
+                offset_x=[-2],offset_y=[3])
+  expected=copy.deepcopy(legacy)
+  self.assertTrue(self.commit(edit))
+  self.assertEqual(self.env['paper_document_legacy_snapshot'](self.paper),expected)
+  self.assertEqual(self.paper.document_record['legacy'],expected)
   before=copy.deepcopy(self.paper.document_record)
   edit['record']['sections'][0]['text']='caller changed after commit'
-  edit['record']['legacy']['ico'].append('caller cache')
-  self.assertEqual(self.paper.document_record,before)
   for field in ('stamped','ico','offset_x','offset_y'):
-   self.assertIsNot(getattr(self.paper,field),self.paper.document_record['legacy'][field])
+   physical=getattr(self.paper,field)
+   self.assertIsNot(physical,legacy[field])
+   self.assertIsNot(physical,self.paper.document_record['legacy'][field])
+   legacy[field].append('caller changed list')
+  self.assertEqual(self.env['paper_document_legacy_snapshot'](self.paper),expected)
+  self.assertEqual(self.paper.document_record,before)
   self.paper.ico.append('physical mutation')
   self.assertEqual(self.paper.document_record,before)
   self.assertEqual(self.service.project(self.actor),dict(error='Legacy document changed'))

@@ -85,16 +85,8 @@
 	if (!paper_document_copy_current(snapshot))
 		qdel(result)
 		return null
-	result.name = physical["name"]
+	paper_document_restore_legacy(result, physical)
 	result.desc = metadata["desc"]
-	result.info = physical["info"]
-	result.stamps = physical["stamps"]
-	result.fields = physical["fields"]
-	result.free_space = physical["free_space"]
-	result.stamped = physical["stamped"]
-	result.ico = physical["ico"]
-	result.offset_x = physical["offset_x"]
-	result.offset_y = physical["offset_y"]
 	result.rigged = metadata["rigged"]
 	result.spam_flag = metadata["spam_flag"]
 	if (!isnull(record))
