@@ -2007,6 +2007,12 @@ SUITES = {
             'code/modules/ecology/mouse_nests.dm', 'code/modules/1713/farm_machinery.dm',
             'code/modules/ecology/foraging.dm', 'code/modules/ecology/flora_regrowth.dm',
             'code/game/objects/structures/wild.dm', 'code/modules/1713/green_revolution.dm')},
+    # Livestock lines: source contracts (native probe tests/livestock_genetics/probe.dm).
+    'livestock_genetics': {'files': ('tests/livestock_genetics/test_source.py',),
+        'paths': ('tests/livestock_genetics/',), 'shared_paths': (
+            'code/modules/1713/livestock_genetics.dm', 'code/game/mob/living/simple_animal/friendly/farm_animals.dm',
+            'code/game/mob/living/simple_animal/friendly/birds.dm', 'code/modules/1713/animal_harvest.dm',
+            'code/modules/1713/domestication.dm')},
     # Horse breaking, breeding and shoeing: source contracts (native probe tests/horse_breeding/probe.dm).
     'horse_breeding': {'files': ('tests/horse_breeding/test_source.py',),
         'paths': ('tests/horse_breeding/',), 'shared_paths': (

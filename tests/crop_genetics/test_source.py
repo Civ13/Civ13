@@ -30,12 +30,12 @@ class CropGeneticsSource(unittest.TestCase):
         self.assertEqual(defined, undefined)
 
     def test_every_holder_declares_the_fields(self):
-        fields = ('strain_name', 'strain_named', 'gene_yield', 'gene_vigour', 'gene_hardiness', 'gene_resistance')
+        fields = ('strain_name', 'strain_named', 'gene_yield', 'gene_vigour', 'gene_hardiness', 'gene_resistance', 'strain_purity', 'strain_hybrid')
         for holder in ('/obj/item/stack/farming/seeds', '/obj/structure/farming/plant', '/obj/structure/hydroponics_tray'):
             block = SRC.split('\n' + holder + '\n', 1)[1].split('\n\n', 1)[0]
             for field in fields:
                 self.assertIn('\tvar/' + field + ' = ', block, (holder, field))
-        self.assertIn('return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance")', SRC)
+        self.assertIn('return list("strain_name", "strain_named", "gene_yield", "gene_vigour", "gene_hardiness", "gene_resistance", "strain_purity", "strain_hybrid")', SRC)
 
     def test_hooks_are_called_by_the_base_procs(self):
         farming = read('code/game/objects/farming.dm')
@@ -56,7 +56,7 @@ class CropGeneticsSource(unittest.TestCase):
 
     def test_stacks_keep_strains_apart(self):
         self.assertIn('/obj/item/stack/farming/seeds/stack_compatible(obj/item/stack/S)', SRC)
-        self.assertIn('crop_genes_same(src, S) && ..()', SRC)
+        self.assertIn('crop_genes_same(src, S) && (radiation >= CROP_MUTATION_RADIATION) == (S.radiation >= CROP_MUTATION_RADIATION) && ..()', SRC)
         split = SRC.split('/obj/item/stack/farming/seeds/split(var/_amount)', 1)[1].split('\n\n', 1)[0]
         self.assertIn('crop_genes_copy(src, S)', split)
 
@@ -93,6 +93,16 @@ class CropGeneticsSource(unittest.TestCase):
         self.assertIn('#define CROP_SELECTION_CAP 2', SRC)
         self.assertIn('#define CROP_SELECTION_CAP_ADVANCED 3', SRC)
         self.assertIn('crafting_node_allowed(user, "advanced_agriculture")', SRC)
+
+    def test_hybrid_and_mutation_nodes(self):
+        nodes = read('code/modules/research_tree/research_node.dm')
+        self.assertIn('research_node("hybrid_seed", "Hybrid Seed", "Agriculture", 305, 5, RESEARCH_MODE_ANALYSIS, list("mendelian_genetics"), 6', nodes)
+        self.assertIn('research_node("mutation_breeding", "Mutation Breeding", "Agriculture", 420, 6, RESEARCH_MODE_ANALYSIS, list("hybrid_seed", "nuclear_power"), 7', nodes)
+        self.assertIn('crafting_node_allowed(user, "hybrid_seed")', SRC)
+        self.assertIn('crafting_node_allowed(user, "mutation_breeding")', SRC)
+        scholarship = read('code/modules/research_tree/scholarship.dm')
+        for node in ('hybrid_seed', 'mutation_breeding'):
+            self.assertIn('"%s" = "natural_science"' % node, scholarship)
 
     def test_probe_registered(self):
         self.assertIn("'crop_genetics'", read('scripts/ci_baseline.py'))

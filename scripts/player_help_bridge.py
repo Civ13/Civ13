@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '4cd5d238aa55d91fabf3e66113c9af6fe72abf31'
+WIKI_REVIEWED_REVISION = '9110393e5ce395a6467933d13bec6571079eda22'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -158,7 +158,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Trenches.md': ('ac2a6dab9b5aac3051a30f35809e9ddf770387219996f75df90aa90d438847a6', 'trench trenches fortification sandbag dig shovel'),
     'guides/Guide_to_Gunsmithing.md': ('ab4f1b431a1c13ac6b537c84b99cbe04624b65b157828a51ec2e7f3f4b00b23a', 'gunsmithing gunsmith make gun making guns build gun assemble gun receiver gun parts blueprint rechamber flintlock musket arquebus matchlock'),
     'guides/Guide_to_Weapons.md': ('7ad7ee8e200386cae84d3a9a3febd07e40cf77224c3c12dbe4385610a7cec88b', 'weapons gun reload ammunition'),
-    'New_Player_Guide.md': ('b7fdfee9aabe7ff538786ee752513846a2ae3361d6dcf804b59739c2372044c0', 'new player beginner start first round basics'),
+    'New_Player_Guide.md': ('eeae46754324ccc8eb9cc8d872bb69482da0ff705b5f990086158c6820cf41ab', 'new player beginner start first round basics'),
     'Hotkeys.md': ('d7184103137b1ff83ffe7cd7ebc94878df8ed5a5c0a4b6a66447c9e25d4292fb', 'hotkeys hotkey keys keyboard controls key press'),
     'FAQ.md': ('6716a987dfb0788afb3c145a1eee028e6eaae9922848f4cccd8f822dd7c459c0', 'faq frequently asked questions common question quick answers'),
     'role_guides.md': ('4117070c23ff3cfd2581b612cd08ae70ee170637381972cffebdf9c0161d78d5', 'role roles job jobs responsibilities'),
@@ -1364,15 +1364,22 @@ def assistant_action(answer, assistant):
 
 def atomic_json(path, value):
     temporary = path.with_suffix(path.suffix + '.tmp')
-    temporary.write_text(json.dumps(value, ensure_ascii=True), encoding='utf-8')
-    for attempt in range(21):
-        try:
-            os.replace(temporary, path)
-            return
-        except PermissionError as error:
-            if getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 20:
-                raise
-            time.sleep(.05)
+    text = json.dumps(value, ensure_ascii=True)
+    # A scanner or indexer can hold either file for a moment on Windows (access denied or a
+    # sharing violation); both steps wait up to a second for it rather than failing the spool.
+    for step in (lambda: temporary.write_text(text, encoding='utf-8'), lambda: os.replace(temporary, path)):
+        for attempt in range(21):
+            try:
+                step()
+                break
+            except PermissionError as error:
+                if getattr(error, 'winerror', None) not in (5, 32, 33) or attempt == 20:
+                    raise
+                time.sleep(.05)
+
+
+def log_time():
+    return time.strftime('%Y-%m-%d %H:%M:%S')
 
 
 def bounded_json(path, limit):
@@ -2136,6 +2143,7 @@ class GroupBridge:
         self.bridges = {}
         self.retry_at = {}
         self.failed = set()
+        self.reported = set()  # regions whose last logged line is a failure
         self.loading = None
         self.regions = {}
         self.refresh_at = 0
@@ -2150,10 +2158,15 @@ class GroupBridge:
         # One service for the whole group: every region in the manifest, until help-stop.
         return region in self.regions and not (self.manifest.parent / 'stopped').exists()
 
-    def report_failure(self, region, now, error):
+    def report_failure(self, region, now, error, stage):
         if region not in self.failed and now >= self.retry_at.get(region, 0):
-            # Never include private paths, endpoints, or request data in logs.
-            print(f'Player Help region {region}: {type(error).__name__}; retrying in 30 seconds.', flush=True)
+            # Never include private paths, endpoints, or request data in logs. The time, the
+            # stage and a Windows error code say whether a line is old and what held the file.
+            code = getattr(error, 'winerror', None)
+            detail = f' (WinError {code})' if type(code) is int else ''
+            print(f'{log_time()} Player Help region {region}: {type(error).__name__}{detail} while {stage}; '
+                  'retrying in 30 seconds.', flush=True)
+            self.reported.add(region)
         self.retry_at[region] = now + 30
 
     def load_region(self, root):
@@ -2189,14 +2202,14 @@ class GroupBridge:
                     if admit:
                         bridge.expire_queued_requests(now)
             except Exception as error:
-                self.report_failure(region, now, error)
+                self.report_failure(region, now, error, 'serving')
                 self.failed.add(region)
                 admit = False
             if not admit and all(future.done() for _, future in bridge.active.values()):
                 try:
                     bridge.close()
                 except OSError as error:
-                    self.report_failure(region, now, error)
+                    self.report_failure(region, now, error, 'closing')
                 del self.bridges[region]
                 self.failed.discard(region)
 
@@ -2222,11 +2235,15 @@ class GroupBridge:
                             bridge.close()
                             raise
                         self.bridges[region] = bridge
+                        if region in self.reported:
+                            # Without this the log's last line keeps reading as a live failure.
+                            self.reported.discard(region)
+                            print(f'{log_time()} Player Help region {region}: answering again.', flush=True)
                     except FileExistsError:
                         # An old standalone worker or another supervisor has this spool.
                         self.retry_at[region] = now + 5
                     except Exception as error:
-                        self.report_failure(region, now, error)
+                        self.report_failure(region, now, error, 'loading')
         if not stopping and self.loading is None:
             for region, root in desired.items():
                 if region in self.bridges or now < self.retry_at.get(region, 0):
@@ -2256,7 +2273,7 @@ class GroupBridge:
                 try:
                     count = bridge.tick(capacity=1)
                 except Exception as error:
-                    self.report_failure(region, now, error)
+                    self.report_failure(region, now, error, 'answering')
                     self.failed.add(region)
                     continue
                 if count:

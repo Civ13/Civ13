@@ -64,6 +64,27 @@ class Balance(unittest.TestCase):
 
 
 class Accounting(unittest.TestCase):
+    def test_stamp_mills_share_one_unit_hopper_consumption(self):
+        self.assertIn('/proc/consume_hopper_unit(', CRUSH)
+        debit = CRUSH.split('/proc/consume_hopper_unit(', 1)[1].split('\n\n', 1)[0]
+        self.assertEqual(
+            debit.split('\n', 1)[1],
+            '\tS.amount--\n\tif (S.amount <= 0)\n\t\tqdel(S)',
+        )
+
+        normal = CRUSH.split('/proc/stamp_one_stone(', 1)[1].split('\n\n', 1)[0]
+        self.assertIn(
+            'if (result && !T.deposit_small_resource(result, 1, output_stack_limit))\n'
+            '\t\treturn FALSE\n\tconsume_hopper_unit(S)\n\treturn TRUE',
+            normal,
+        )
+        wet = SOURCE.split('/proc/take_feed(', 1)[1].split('\n\n', 1)[0]
+        self.assertIn(
+            'var/obj/item/stack/S = loaded_stone()\n'
+            '\tif (!S)\n\t\treturn null\n\t. = S.type\n\tconsume_hopper_unit(S)',
+            wet,
+        )
+
     def test_amalgam_loads_apply_mercury_and_recovery_after_feed_debit(self):
         drum = SOURCE.split('/drum/stamp_one_stone(', 1)[1].split('\n/', 1)[0]
         plates = SOURCE.split('/stamp_mill/stamp_one_stone(', 1)[1].split('\n/', 1)[0]
@@ -72,9 +93,7 @@ class Accounting(unittest.TestCase):
             drum,
         )
         self.assertIn(
-            '\tS.amount--\n'
-            '\tif (S.amount <= 0)\n'
-            '\t\tqdel(S)\n'
+            '\tconsume_hopper_unit(S)\n'
             '\tfinish_amalgam_load(T, metal, PLATES_LOSS, PLATES_RECOVERY, roll)\n'
             '\treturn TRUE',
             plates,

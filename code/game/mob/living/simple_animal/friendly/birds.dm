@@ -69,7 +69,7 @@
 	if (!stat)
 		amount_grown += 1
 		if (amount_grown >= 250)
-			new /mob/living/simple_animal/chicken(loc)
+			livestock_copy_line(src, new /mob/living/simple_animal/chicken(loc))
 			qdel(src)
 
 /mob/living/simple_animal/chick/death()
@@ -141,7 +141,7 @@
 		return
 	if (!stat)
 		egg_timer += 1
-		if (egg_timer >= 120)
+		if (egg_timer >= livestock_lay_interval(120)) // a hen's line (livestock_genetics.dm)
 			// Hungry birds lay half as often and starving birds stop (husbandry_feeding.dm).
 			if (!animal_product_roll(src))
 				egg_timer = 0
@@ -158,6 +158,7 @@
 				eggsleft--
 				egg_timer = 0
 				var/obj/item/weapon/reagent_containers/food/snacks/egg/E = new(get_turf(src))
+				livestock_lay_egg(E)
 				E.pixel_x = rand(-6,6)
 				E.pixel_y = rand(-6,6)
 
@@ -191,7 +192,7 @@
 		amount_grown += 1
 		if (amount_grown >= 400)
 			visible_message("[src] hatches with a quiet cracking sound.")
-			new /mob/living/simple_animal/chick(get_turf(src))
+			livestock_hatch(new /mob/living/simple_animal/chick(get_turf(src)))
 			processing_objects -= src
 			qdel(src)
 			return

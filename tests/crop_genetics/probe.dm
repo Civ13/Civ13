@@ -45,6 +45,8 @@ var/cg_runtime_error = FALSE
 		cg_cross_checks()
 		cg_hardy_checks()
 		cg_blight_checks()
+		cg_hybrid_checks()
+		cg_mutation_checks()
 	catch(var/exception/e)
 		cg_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = cg_failures, "runtime_error" = cg_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -318,3 +320,77 @@ var/cg_runtime_error = FALSE
 	for (var/x = 2 to 6)
 		cg_clear(locate(x, 3, 1))
 	cg_clear(locate(9, 3, 1))
+
+/proc/cg_hybrid_checks()
+	var/turf/T = locate(10, 5, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	P.strain_name = "Tough"
+	P.gene_resistance = 3
+	P.gene_yield = 1
+	P.strain_purity = 3
+	P.pollen = list("potato", "Tall", 3, 0, 0, 0, 3, TRUE)
+	cg_check(P.crop_genetics_harvest(null, 0) == "hybrid", "two pure lines cross into a hybrid")
+	cg_check(P.strain_hybrid && P.gene_yield == 4 && P.gene_resistance == 4 && P.gene_vigour == 1, "an F1 takes the better parent plus one ([P.gene_yield], [P.gene_resistance], [P.gene_vigour])")
+	cg_check(P.strain_name == "Tough x Tall F1" && P.strain_purity == 0, "the hybrid is named F1 ([P.strain_name])")
+	var/obj/item/stack/farming/seeds/potato/S = crop_spawn_seeds(/obj/item/stack/farming/seeds/potato, T, 2, P)
+	cg_check(istype(S) && S.strain_hybrid && S.gene_yield == 4, "F1 seed keeps the hybrid's traits")
+	cg_check(P.crop_genetics_harvest(null, 0) == "segregated", "an F1 crop's own harvest segregates")
+	cg_check(!P.strain_hybrid && P.gene_yield >= 2 && P.gene_yield <= 3 && P.strain_name == "Tough x Tall F2", "saved F1 seed is poorer ([P.gene_yield], [P.strain_name])")
+	var/obj/structure/farming/plant/potato/cg_probe/Q = new(T)
+	Q.strain_name = "Tough"
+	Q.gene_resistance = 3
+	Q.strain_purity = 1
+	Q.pollen = list("potato", "Tall", 3, 0, 0, 0, 3, TRUE)
+	Q.crop_genetics_harvest(null, 0)
+	cg_check(!Q.strain_hybrid && Q.gene_yield <= 4, "an impure mother gives an ordinary cross")
+	var/obj/structure/farming/plant/potato/cg_probe/R = new(T)
+	R.strain_name = "Tough"
+	R.strain_purity = 3
+	R.pollen = list("potato", "Tall", 3, 0, 0, 0, 3, FALSE)
+	R.crop_genetics_harvest(null, 0)
+	cg_check(!R.strain_hybrid, "a brusher without Hybrid Seed makes an ordinary cross")
+	var/obj/structure/farming/plant/potato/cg_probe/K = new(T)
+	K.strain_name = "Kept"
+	for (var/i = 1 to 5)
+		crop_keep_pure(K)
+	cg_check(K.strain_purity == 3, "a strain kept pure reaches a pure line and stops ([K.strain_purity])")
+	var/obj/structure/farming/plant/potato/cg_probe/L = new(T)
+	crop_keep_pure(L)
+	cg_check(L.strain_purity == 0, "a landrace has no line to keep pure")
+	cg_clear(T)
+
+/proc/cg_mutation_checks()
+	var/turf/T = locate(11, 5, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(T)
+	var/obj/item/stack/farming/seeds/potato/S = new(T, 1, FALSE)
+	S.radiation = 6
+	S.sow_genes(P)
+	cg_check(P.radiation == 6, "irradiated seed carries its radiation into the crop")
+	var/obj/item/stack/farming/seeds/potato/F = new(T, 2, FALSE)
+	var/obj/item/stack/farming/seeds/potato/G = new(T, 2, FALSE)
+	F.rad_act(100)
+	cg_check(F.radiation == 7, "seed soaks up radiation but never enough to burn its crop ([F.radiation])")
+	cg_check(!F.stack_compatible(G), "irradiated seed does not merge with plain seed")
+	var/obj/item/stack/farming/seeds/potato/H = F.split(1)
+	cg_check(H && H.radiation == 7, "split irradiated seed stays irradiated")
+	cg_check(P.crop_genetics_harvest(null, 0) != "mutant", "nobody without Mutation Breeding mutates a crop")
+	var/sterile = 0
+	var/changed = 0
+	for (var/i = 1 to 300)
+		var/obj/structure/farming/plant/potato/cg_probe/M = new(T)
+		M.gene_yield = 2
+		M.gene_vigour = 2
+		M.gene_hardiness = 2
+		M.gene_resistance = 2
+		var/result = M.crop_mutate(null)
+		if (result == "sterile")
+			sterile++
+			cg_check(!crop_spawn_seeds(/obj/item/stack/farming/seeds/potato, T, 2, M), "a sterile harvest sets no seed")
+		else
+			if (crop_gene_total(M) != 8)
+				changed++
+			cg_check(M.gene_yield >= 0 && M.gene_yield <= 4 && findtext(M.strain_name, "mutant"), "a mutant stays within 2 of its parent")
+		qdel(M)
+	cg_check(sterile > 20 && sterile < 80, "about one irradiated harvest in seven is sterile ([sterile]/300)")
+	cg_check(changed > 150, "most mutants differ from their parent ([changed])")
+	cg_clear(T)

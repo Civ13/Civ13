@@ -461,6 +461,14 @@ var/global/list/node_grid_col_cache = null
 	// Mendelian Genetics (docs/genetics-plan.md phase 3): crosses by hand, the
 	// breeder's notebook and Bordeaux mixture against blight (crop_genetics.dm).
 	register_research_node(new /datum/research_node("mendelian_genetics", "Mendelian Genetics", "Agriculture", 270, 3, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 4, null, "Agriculture"))
+	// Hybrid Seed and Mutation Breeding (docs/genetics-plan.md phase 5): F1
+	// hybrids from two pure lines, and radiation-shaken seed (crop_genetics.dm).
+	register_research_node(new /datum/research_node("hybrid_seed", "Hybrid Seed", "Agriculture", 305, 5, RESEARCH_MODE_ANALYSIS, list("mendelian_genetics"), 6, null, "Agriculture"))
+	register_research_node(new /datum/research_node("mutation_breeding", "Mutation Breeding", "Agriculture", 420, 6, RESEARCH_MODE_ANALYSIS, list("hybrid_seed", "nuclear_power"), 7, null, "Agriculture"))
+	// Livestock lines (docs/genetics-plan.md phase 4, livestock_genetics.dm):
+	// Bakewell's herd books (1760s) and artificial insemination (1940s).
+	register_research_node(new /datum/research_node("stock_breeding", "Stock Breeding", "Agriculture", 200, 2, RESEARCH_MODE_ANALYSIS, list("basic_agriculture"), 3, null, "Agriculture"))
+	register_research_node(new /datum/research_node("artificial_insemination", "Artificial Insemination", "Agriculture", 305, 5, RESEARCH_MODE_ANALYSIS, list("stock_breeding", "germ_theory"), 6, null, "Agriculture"))
 	// Hydroponics (docs/hydroponics-design.md H5): era 6, the end of the water line, after Irrigation and Electricity.
 	register_research_node(new /datum/research_node("hydroponics", "Hydroponics", "Agriculture", 305, 5, RESEARCH_MODE_ANALYSIS, list("irrigation","electricity"), 6, null, "Agriculture"))
 	// --- Military: Melee ---
@@ -610,6 +618,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/pollinating_brush" = "mendelian_genetics",
 		"/obj/item/breeders_notebook" = "mendelian_genetics",
 		"/obj/item/weapon/reagent_containers/glass/farm_chemical/bordeaux" = "mendelian_genetics",
+		"/obj/item/herd_book" = "stock_breeding",
+		"/obj/item/semen_straw" = "artificial_insemination",
+		"/obj/item/weapon/storage/cold_flask" = "artificial_insemination",
 		// Trench mortars and flamethrowers are WW1 (1915): Trench Warfare, era 5.
 		"/obj/item/weapon/foldable/generic" = "trench_warfare",
 		"/obj/item/cannon_ball/mortar_shell" = "trench_warfare",
