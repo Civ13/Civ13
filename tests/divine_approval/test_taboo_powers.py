@@ -41,7 +41,8 @@ class TabooPowersSource(unittest.TestCase):
         self.assertIn('tier >= 3 ? 2 : (tier == 2 ? 1 : 0)', used)
         self.assertIn('taboo_stance_stain(path', used)
         self.assertIn('taboo_add_ruin(path)', used)
-        self.assertIn('divine_drain(src, magic_era_cost(0.15))', TEXT)
+        self.assertIn('taboo_pay()', TEXT)
+        self.assertIn('divine_drain(src, magic_era_cost(0.15))', read('code/modules/divine/taboo_powers_vow_fire.dm'))
 
     def test_ruin_stays_within_court_caps(self):
         for define, value in (('TABOO_RUIN_HUNGER', '1.5'), ('TABOO_RUIN_POOL', '0.75'), ('TABOO_RUIN_DULL', '20'), ('TABOO_RUIN_MAX', '3')):

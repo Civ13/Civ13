@@ -223,7 +223,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 // One plain line for the former god's magic users (human examine.dm).
 /mob/living/human/proc/arcane_apostate_examine(mob/user)
 	var/mob/living/human/H = user
-	if (!arcane_apostate_of || !istype(H) || H == src || !H.arcane_magic_user() || divine_book_key(H.divine_patron) != arcane_apostate_of)
+	if (!arcane_apostate_of || !istype(H) || H == src || taboo_two_faces() || !H.arcane_magic_user() || divine_book_key(H.divine_patron) != arcane_apostate_of)
 		return ""
 	return "<br><i>Something about them feels wrong to you.</i>"
 

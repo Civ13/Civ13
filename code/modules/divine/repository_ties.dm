@@ -202,7 +202,7 @@ var/global/list/magic_tie_index = list()
 	repo.magic_tie_note_land(key, magic_region_here())
 	to_chat(src, SPAN_NOTICE("A thread slips from you to [isturf(A) ? "this place" : "\the [A]"]."))
 	var/mob/living/human/H = A
-	if (istype(H) && H.magic_is_magic_user())
+	if (istype(H) && H.magic_is_magic_user() && !H.taboo_two_faces()) // taboo_powers_vow_fire.dm: Two faces
 		to_chat(src, SPAN_NOTICE("The thread hums back at you: this one prays as you do."))
 	log_game("[key_name(src)] tied [isturf(A) ? "[A.x],[A.y],[A.z]" : key_name(A)] to repository [repo.magic_repo_id].")
 	return TRUE
