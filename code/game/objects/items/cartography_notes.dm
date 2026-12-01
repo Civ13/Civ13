@@ -147,15 +147,7 @@
 	if (problem)
 		to_chat(H, SPAN_WARNING(problem))
 		return FALSE
-	copying = TRUE
-	icon_state = "printingpress1"
-	visible_message("Printing \the [original]...")
-	var/done = do_after(H, machine_work_time(src, MAP_PRESS_COPY_TIME), src)
-	if (!src || gcDestroyed)
-		return FALSE
-	copying = FALSE
-	icon_state = "printingpress0"
-	if (!done || !Adjacent(H) || base.len != 1 || copy.len != 1 || base[1] != original || copy[1] != stock)
+	if (!run_print_cycle(H, original, stock, MAP_PRESS_COPY_TIME))
 		return FALSE
 	return finish_map_print(H)
 
