@@ -2446,6 +2446,7 @@
 #include "code\modules\1713\bee_gear.dm"
 #include "code\modules\1713\pollination.dm"
 #include "code\modules\1713\sealing_wax.dm"
+#include "code\modules\1713\secure_comms.dm"
 #include "code\modules\1713\mead.dm"
 #include "code\modules\1713\flint_mining.dm"
 #include "code\modules\1713\gemstones.dm"

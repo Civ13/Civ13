@@ -1013,6 +1013,12 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/flame/lighter/random" = "assembly_line",
 		"/obj/item/weapon/flame/lighter/zippo" = "assembly_line",
 		"/obj/item/weapon/radio/walkietalkie" = "mechanized_war",
+		// Secure communications and listening (secure_comms.dm).
+		"/obj/structure/cipher_machine" = "electricity",
+		"/obj/structure/radio_jammer" = "mechanized_war",
+		"/obj/item/voice_scrambler" = "electronic_computing",
+		"/obj/item/listening_bug" = "electronic_computing",
+		"/obj/item/bug_receiver" = "electronic_computing",
 		"/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/custom/fastfoodcup" = "industrial_plastics",
 		"/obj/item/weapon/reagent_containers/food/drinks/plastic/cola" = "industrial_plastics",
 		"/obj/item/weapon/reagent_containers/food/drinks/plastic/condiment" = "industrial_plastics",

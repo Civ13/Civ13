@@ -373,6 +373,8 @@
 	var/crystal_freq = 0 // second frequency held by a quartz crystal unit
 
 /obj/item/weapon/radio/attackby(obj/item/W, mob/user)
+	if (radio_scrambler_attackby(src, W, user))
+		return
 	if (istype(W, /obj/item/quartz_crystal_unit) && ishuman(user) && transmitter)
 		var/mob/living/human/H = user
 		if (crystal_freq)
