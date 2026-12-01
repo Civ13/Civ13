@@ -180,16 +180,21 @@ herd built over generations is genuinely the keeper's work.
 ### Phase 5 - Hybrid seed and the atomic garden (eras 6-7)
 
 - New node **Hybrid Seed** (era 6, 1930s maize): crossing two strains each kept
-  pure for three harvests (the notebook tracks this) makes **F1 hybrid seed**:
-  every trait +1 over the better parent, up to 5. Seed saved from an F1 crop
-  segregates: each trait drops to a random parent's value minus 1. Farmers who
+  pure for three harvests (`strain_purity`) makes **F1 hybrid seed**, when the
+  farmer brushing the pollen knows the node: every trait +1 over the better
+  parent, up to 5. Seed saved from an F1 crop segregates: each trait falls by 1
+  or 2 and the strain is renamed F2. Farmers who
   want the hybrid every year must get fresh seed from whoever keeps the parent
   lines. This is the player seed company, with no NPC involved.
-- New node **Mutation Breeding** (era 7, 1950s): sow seeds on irradiated
-  ground (plants already take a turf's radiation in `New()`) or expose a seed
-  stack in a lead-lined **irradiation box** loaded with a radioactive source
-  from the existing nuclear chain, for a set time. Each seed stack rolls once: most traits shift randomly by -2 to +2,
-  a few stacks come out sterile. Cheap, risky and unpredictable on purpose.
+- New node **Mutation Breeding** (era 7, 1950s, after Hybrid Seed and Nuclear
+  Power): sow seeds on irradiated ground (plants already take a turf's
+  radiation in `New()`) or leave a seed pile beside a radioactive source, such
+  as uranium ore out of its lead crate, until it has soaked up a dose (built
+  without a separate irradiation box: seed takes radiation like other atoms,
+  capped below the dose that burns a crop). When a farmer who knows the node
+  harvests the crop, every trait shifts randomly by -2 to +2 and 15% of
+  harvests set no seed. Irradiated seed never merges with plain seed.
+  Cheap, risky and unpredictable on purpose.
 - The existing **Crop Breeding** node keeps its flat 25% bonus unchanged.
 
 ### Phase 6 - Genetic engineering and gene editing (eras 8-9)
