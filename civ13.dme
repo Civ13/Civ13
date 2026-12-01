@@ -2185,6 +2185,7 @@
 #include "code\modules\reagents\feedstock_routes.dm"
 #include "code\modules\reagents\poison_coatings.dm"
 #include "code\modules\reagents\poison_food.dm"
+#include "code\modules\reagents\poison_treatment.dm"
 #include "code\modules\reagents\poisons.dm"
 #include "code\modules\reagents\reagent_pollution.dm"
 #include "code\modules\reagents\Chemistry-Recipes.dm"

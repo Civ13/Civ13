@@ -216,6 +216,9 @@
 
 /datum/reagent/toxin/strychnine/affect_blood(mob/living/human/M, alien, removed)
 	..()
+	if (poison_sedated(M)) // poison_treatment.dm: a sedative holds the spasms back
+		M.adjustToxLoss(-strength * removed / 2)
+		return
 	if (volume >= 2 && prob(6))
 		to_chat(M, SPAN_DANGER("Your whole body jerks into a rigid spasm!"))
 		M.visible_message(SPAN_WARNING("[M] convulses, back arched and jaw clenched."), null)

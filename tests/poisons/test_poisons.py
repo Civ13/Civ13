@@ -174,5 +174,53 @@ class PoisonFoodTests(unittest.TestCase):
             self.assertIn(f'#undef {name}', self.source)
 
 
+
+class PoisonTreatmentTests(unittest.TestCase):
+    """Poison treatment and detection (code/modules/reagents/poison_treatment.dm)."""
+
+    def setUp(self):
+        self.source = (ROOT / 'code/modules/reagents/poison_treatment.dm').read_text(encoding='utf-8')
+
+    def test_file_is_included(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\reagents\\poison_treatment.dm"', dme)
+
+    def test_hooks_are_called(self):
+        hooks = {
+            'code/modules/1713/doctor_handbook.dm': 'poison_sign_lines(user, H)',
+            'code/modules/reagents/poisons.dm': 'if (poison_sedated(M))',
+            'code/modules/ecology/wild_herbs.dm': 'milk_thistle_bind_amatoxin(M, removed)',
+            'code/modules/1713/forensics.dm': 'swab_poison_residue(src, A)',
+        }
+        for path, call in hooks.items():
+            self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
+        self.assertIn('report.info += swab_poison_report(swab)', (ROOT / 'code/modules/1713/forensics.dm').read_text(encoding='utf-8'))
+
+    def test_every_poison_has_signs(self):
+        for poison in ('hemlock', 'aconite', 'nightshade', 'foxglove', 'curare', 'snake_venom', 'lead_acetate',
+                       'strychnine', 'rat_poison', 'cyanide', 'batrachotoxin', 'arsenic', 'amatoxin', 'mercury'):
+            self.assertIn(f'if ("{poison}")', self.source)
+
+    def test_handbook_names_the_poison_only_with_pharmacology(self):
+        self.assertIn('medicine_can_supply(user, "pharmacology")', self.source)
+
+    def test_antidotes_are_research_gated(self):
+        self.assertRegex(self.source, r'/datum/chemical_reaction/antivenom\n(?:\t.*\n)*\trequired_node = "pharmacology"')
+        self.assertRegex(self.source, r'/datum/chemical_reaction/vitamin_k\n(?:\t.*\n)*\trequired_node = "modern_medicine"')
+
+    def test_matrix_lists_the_new_care(self):
+        import json
+        matrix = json.loads((ROOT / 'code/modules/medicine/treatment_matrix.json').read_text(encoding='utf-8'))
+        for remedy in ('antivenom', 'vitamin_k', 'sedative', 'poison_swab'):
+            self.assertIn(remedy, matrix['remedies'])
+        ailments = {a['id'] for a in matrix['ailments']}
+        for ailment in ('snake_bite', 'convulsions', 'poison_paralysis', 'poison_bleeding'):
+            self.assertIn(ailment, ailments)
+
+    def test_defines_are_file_local(self):
+        for name in re.findall(r'^#define (\w+)', self.source, re.M):
+            self.assertIn(f'#undef {name}', self.source)
+
+
 if __name__ == '__main__':
     unittest.main()

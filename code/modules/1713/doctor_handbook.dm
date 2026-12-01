@@ -104,6 +104,8 @@
 		var/list/poisons = diagnose_poisons(H)
 		for (var/line in poisons)
 			user.show_message("<span class='warning'><b>* [line]</b></span>")
+		for (var/line in poison_sign_lines(user, H)) // poison_treatment.dm
+			user.show_message("<span class='warning'>* [line]</span>")
 		if (poisons.len)
 			for (var/line in treatment_care_lines(user, "poisoning"))
 				user.show_message("<span class='notice'>* [line]</span>")

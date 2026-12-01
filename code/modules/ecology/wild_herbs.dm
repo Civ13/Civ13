@@ -297,6 +297,7 @@ var/global/list/wild_herb_list = list()
 /datum/reagent/drink/milk_thistle_tea/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
 	..()
 	M.adjustToxLoss(-6 * removed)
+	milk_thistle_bind_amatoxin(M, removed) // poison_treatment.dm
 
 // Game balance: one cup (10 units, about three minutes) purges worms.
 /datum/reagent/drink/wormwood_tea

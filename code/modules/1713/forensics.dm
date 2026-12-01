@@ -451,6 +451,8 @@ proc/is_complete_print(var/print)
 		choices |= "Blood"
 	if(istype(A, /obj/item/clothing))
 		choices |= "Gunshot Residue"
+	if(length(poison_residue_on(A))) // poison_treatment.dm
+		choices |= "Poison Residue"
 
 	var/choice
 	if(!choices.len)
@@ -478,6 +480,12 @@ proc/is_complete_print(var/print)
 				return
 			gsr = B.gunshot_residue
 			sample_type = "residue"
+
+		if ("Poison Residue")
+			if (!swab_poison_residue(src, A)) // poison_treatment.dm
+				to_chat(user, SPAN_WARNING("There is no poison on \the [A]."))
+				return
+			sample_type = "poison residue"
 
 	if (sample_type)
 		user.visible_message("\The [user] swabs \the [A] for a sample.", "You swab \the [A] for a sample.")
@@ -662,6 +670,7 @@ proc/is_complete_print(var/print)
 				report.info += "Residue from a [swab.gsr] detected."
 			else
 				report.info += "No gunpowder residue found."
+			report.info += swab_poison_report(swab) // poison_treatment.dm
 		else
 			report.name = "Empty slide report #[report_num]"
 			report.info = "Analysis suggests that there's nothing in this slide."
