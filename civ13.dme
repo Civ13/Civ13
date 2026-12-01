@@ -1110,6 +1110,7 @@
 #include "code\modules\1713\automated_sifting.dm"
 #include "code\modules\1713\rubber_tapping.dm"
 #include "code\modules\1713\radar_station.dm"
+#include "code\modules\1713\civil_defence.dm"
 #include "code\modules\1713\coal_liquefaction.dm"
 #include "code\modules\1713\lacquer.dm"
 #include "code\modules\1713\fiberglass.dm"

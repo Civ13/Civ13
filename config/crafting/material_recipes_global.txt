@@ -3730,6 +3730,11 @@ RECIPE: /material/steel/,magnetic naval mine,/obj/item/naval_mine/magnetic,12,24
 RECIPE: /material/steel/,degaussing coil,/obj/structure/degaussing_coil,15,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,wiping station,/obj/structure/wiping_station,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,radar station,/obj/structure/radar_station,25,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,air-raid siren,/obj/structure/air_raid_siren,8,200,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,blast door,/obj/structure/simple_door/key_door/anyone/blast_door,30,400,1,1,construction,0,0,0,8,null
+RECIPE: /material/steel/,shelter hatch,/obj/structure/multiz/ladder/shelter_hatch,10,250,1,1,construction,0,0,0,8,null
+RECIPE: /material/steel/,air filter,/obj/structure/air_filter,12,250,1,1,production,0,0,0,8,null
+RECIPE: /material/tin/,civil-defence ration box,/obj/item/civil_defence_rations,2,60,0,1,storage,0,0,0,8,null
 RECIPE: /material/steel/,shoulder missile launcher,/obj/item/weapon/sam_launcher,10,300,0,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,missile launcher,/obj/structure/sam_site,30,450,1,1,weapons,0,0,0,8,null
 RECIPE: /material/steel/,aircraft rocket pod,/obj/item/aircraft_rocket_pod/empty,8,250,0,1,weapons,0,0,0,8,null

@@ -1,0 +1,748 @@
+// Civil defence (Val, 2026-12-01): shelters against air raids, from 1943.
+//
+// - Air-raid siren: wired to a powered cable. Sound it by hand, or arm it to
+//   a running radar station within SIREN_RADAR_REACH tiles: it then wails
+//   while the radar has any aircraft in the air within its range (the
+//   radar's own radar_contacts()) and winds down when they have gone. While
+//   it wails, everyone within SIREN_RANGE tiles, on its level and the levels
+//   above and below, hears it and is told to take cover (at most once every
+//   SIREN_WARNING_GAP).
+// - Blast door: a steel door on heavy dogs. Shut, it stops a blast like a
+//   thick wall (explosion_resistance) and takes a heavy blast as a small
+//   share of its strength, where an ordinary door is blown in. It is
+//   airtight: an air filter's room may be closed by it.
+// - Shelter hatch: a steel hatch in the ground over a ladder to the level
+//   below. The ladder under it is set up the first time someone uses it, on
+//   clear ground below (a dug cellar or shelter). From below it can be
+//   bolted, and then nobody opens it from above.
+// - Air filter: in a sealed room it keeps the air clean while it runs, on
+//   power from the grid or on hand-cranked running time. Nobody in its room
+//   takes fallout (global radiation) or radiation from a radiation pulse,
+//   and chemical gas clouds do not reach them. A sealed room is the tiles
+//   reachable from the filter, without passing a wall, a window, a shut
+//   blast door or a shut fire door, numbering at most FILTER_ROOM_TILES and
+//   none of them open to the sky. Ordinary doors are not airtight.
+// - Civil-defence ration box: a tin carton. Pack it with up to
+//   RATION_BOX_CAPACITY food and drink items and seal it: nothing sealed in it
+//   spoils. Opening it tears it and hands back what was packed.
+//
+// Saved: the siren's manual/armed switches, the filter's on switch and its
+// cranked time, the hatch's open and bolted state and the box's seal. The
+// siren and filter rejoin the object process after a load. Nothing sleeps
+// except the do_after of climbing and cranking.
+
+#define SIREN_POWER 20
+#define SIREN_RANGE 50
+#define SIREN_RADAR_REACH 7
+#define SIREN_WAIL_GAP (10 SECONDS)
+#define SIREN_WARNING_GAP (60 SECONDS)
+#define BLAST_DOOR_HARDNESS 12
+#define BLAST_DOOR_HEAVY_HIT 2
+#define BLAST_DOOR_MEDIUM_HIT 0.5
+#define BLAST_DOOR_RESISTANCE 20
+#define BLAST_DOOR_HEALTH 1200
+#define FILTER_POWER 15
+#define FILTER_ROOM_TILES 100
+#define FILTER_TICK_SECONDS 2
+#define FILTER_CRANK_SECONDS 120
+#define FILTER_CRANK_MAX 600
+#define FILTER_CRANK_TIME (5 SECONDS)
+#define RATION_BOX_CAPACITY 6
+
+// Air filters that are switched on. Lazily made.
+var/global/list/civil_defence_filters
+
+// ---- Air-raid siren ----
+
+/obj/structure/air_raid_siren
+	name = "air-raid siren"
+	desc = "A motor-driven siren on a post. Wire it to a powered cable. Sound it by hand, or arm it to a running radar station nearby and it will wail whenever aircraft are in the air within the radar's range."
+	icon = 'icons/obj/civil_defence.dmi'
+	icon_state = "air_raid_siren"
+	anchored = TRUE
+	density = TRUE
+	flags = CONDUCT
+	powerneeded = 0
+	var/manual = FALSE // sounded by hand
+	var/armed = FALSE // follows a radar station
+	var/tmp/sounding = FALSE
+	var/tmp/next_wail = 0
+	var/tmp/next_warning = 0
+
+/obj/structure/air_raid_siren/Destroy()
+	manual = FALSE
+	armed = FALSE
+	siren_set(FALSE)
+	processing_objects -= src
+	siren_release_power()
+	return ..()
+
+/obj/structure/air_raid_siren/after_load()
+	..()
+	if (manual || armed)
+		processing_objects |= src
+
+/obj/structure/air_raid_siren/update_icon()
+	icon_state = sounding ? "air_raid_siren_on" : "air_raid_siren"
+
+// TRUE when the grid gave it power.
+/obj/structure/air_raid_siren/proc/siren_powered()
+	powerneeded = SIREN_POWER
+	if (draw_cable_power())
+		return TRUE
+	siren_release_power()
+	return FALSE
+
+/obj/structure/air_raid_siren/proc/siren_release_power()
+	if (powerneeded)
+		powerneeded = 0
+		if (powersource)
+			draw_cable_power()
+
+// A running radar station near enough to arm it to, or null.
+/obj/structure/air_raid_siren/proc/siren_radar()
+	for (var/obj/structure/radar_station/R in range(SIREN_RADAR_REACH, src))
+		if (R.on)
+			return R
+	return null
+
+// The aircraft its radar sees, by distance; empty without a radar.
+/obj/structure/air_raid_siren/proc/siren_threats()
+	var/obj/structure/radar_station/R = siren_radar()
+	return R ? R.radar_contacts() : list()
+
+/obj/structure/air_raid_siren/proc/siren_should_sound()
+	if (!manual && !armed)
+		return FALSE
+	if (!siren_powered())
+		return FALSE
+	if (manual)
+		return TRUE
+	var/list/threats = siren_threats()
+	return threats.len > 0
+
+/obj/structure/air_raid_siren/process()
+	if (QDELETED(src) || (!manual && !armed))
+		siren_set(FALSE)
+		siren_release_power()
+		return PROCESS_KILL
+	siren_set(siren_should_sound())
+
+/obj/structure/air_raid_siren/proc/siren_set(on)
+	if (on)
+		if (!sounding)
+			sounding = TRUE
+			next_wail = 0
+			next_warning = 0
+			update_icon()
+		siren_wail()
+		return
+	if (sounding)
+		sounding = FALSE
+		update_icon()
+		visible_message(SPAN_NOTICE("\The [src] winds down."))
+
+// Everyone who hears it: within SIREN_RANGE, on its level or the next ones up and down.
+/obj/structure/air_raid_siren/proc/siren_listeners()
+	. = list()
+	var/turf/here = get_turf(src)
+	if (!here)
+		return
+	var/below = multiz_level_below(here.z)
+	var/above = multiz_level_above(here.z)
+	for (var/mob/living/human/H in human_mob_list)
+		var/turf/T = get_turf(H)
+		if (!T || (T.z != here.z && T.z != below && T.z != above))
+			continue
+		if (max(abs(T.x - here.x), abs(T.y - here.y)) > SIREN_RANGE)
+			continue
+		. += H
+
+// One rise and fall of the wail, and the warning when it is due. Returns how
+// many people were warned.
+/obj/structure/air_raid_siren/proc/siren_wail()
+	. = 0
+	var/turf/here = get_turf(src)
+	if (!here)
+		return
+	var/wail = world.time >= next_wail
+	var/warn = world.time >= next_warning
+	if (!wail && !warn)
+		return
+	if (wail)
+		next_wail = world.time + SIREN_WAIL_GAP
+	if (warn)
+		next_warning = world.time + SIREN_WARNING_GAP
+	for (var/mob/living/human/H in siren_listeners())
+		var/turf/T = get_turf(H)
+		var/turf/source = (T.z == here.z) ? here : locate(here.x, here.y, T.z)
+		if (wail && H.client)
+			H.playsound_local(source, 'sound/effects/siren.ogg', 80, FALSE)
+		if (warn)
+			var/bearing = (T.x == here.x && T.y == here.y) ? "right here" : "to the [dir2text(get_dir(T, source))]"
+			to_chat(H, SPAN_DANGER("An air-raid siren is wailing [bearing]! Take cover."))
+			.++
+
+/obj/structure/air_raid_siren/proc/siren_start()
+	processing_objects |= src
+	process()
+
+/obj/structure/air_raid_siren/attack_hand(mob/living/human/H)
+	if (!istype(H))
+		return ..()
+	var/list/choices = list(manual ? "Stop the alarm" : "Sound the alarm", armed ? "Disarm from the radar" : "Arm to the radar")
+	var/choice = player_input(H, "[sounding ? "It is wailing." : "It is quiet."] [armed ? "It is armed to the radar." : ""]", "[src]", null, "anything", choices, TRUE)
+	if (!choice || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
+		return
+	switch (choice)
+		if ("Sound the alarm")
+			manual = TRUE
+			siren_start()
+			if (sounding)
+				H.visible_message(SPAN_WARNING("[H] throws the switch on \the [src]."))
+			else
+				to_chat(H, SPAN_WARNING("\The [src] needs a powered cable with [SIREN_POWER] power to spare."))
+		if ("Stop the alarm")
+			manual = FALSE
+			H.visible_message(SPAN_NOTICE("[H] cuts \the [src]."))
+			process()
+		if ("Arm to the radar")
+			armed = TRUE
+			to_chat(H, SPAN_NOTICE("You arm \the [src]. It will wail while the radar sees aircraft in the air."))
+			if (!siren_radar())
+				to_chat(H, SPAN_WARNING("No radar station is running within [SIREN_RADAR_REACH] tiles of it."))
+			siren_start()
+		if ("Disarm from the radar")
+			armed = FALSE
+			to_chat(H, SPAN_NOTICE("You disarm \the [src]."))
+			process()
+
+/obj/structure/air_raid_siren/attackby(obj/item/W, mob/user)
+	if (is_tool(W, TOOL_WRENCH))
+		if (manual || armed)
+			to_chat(user, SPAN_WARNING("Switch it off first."))
+			return
+		toggle_anchor(user)
+		return
+	return ..()
+
+/obj/structure/air_raid_siren/examine(mob/user)
+	..()
+	to_chat(user, SPAN_NOTICE("It is [sounding ? "wailing" : "quiet"][armed ? ", armed to the radar" : ""][anchored ? "" : " and not bolted down"]."))
+	if (armed && !siren_radar())
+		to_chat(user, SPAN_WARNING("No radar station is running within [SIREN_RADAR_REACH] tiles of it."))
+
+// ---- Blast door ----
+
+/obj/structure/simple_door/key_door/anyone/blast_door
+	name = "blast"
+	desc = "A thick steel door on heavy dogs and rubber seals, turned shut by a wheel on its inner face. Shut, it is airtight and stands up to a blast that would blow in a wall."
+	icon = 'icons/obj/civil_defence.dmi'
+	icon_state = "blast_door"
+	material = "steel"
+	unique_door_name = "blast"
+	override_material = TRUE
+	explosion_resistance = BLAST_DOOR_RESISTANCE
+
+/obj/structure/simple_door/key_door/anyone/blast_door/New(_loc, _material = null)
+	..(_loc, initial(material))
+	basic_icon = initial(icon_state)
+	hardness = BLAST_DOOR_HARDNESS
+	health = BLAST_DOOR_HEALTH
+	initial_health = health
+	update_icon()
+
+// The wheel looks to the door's inside, once it has one.
+/obj/structure/simple_door/key_door/anyone/blast_door/update_icon()
+	icon_state = state ? "blast_door_open" : "blast_door"
+	var/inner = door_inner_side()
+	if (inner in cardinal)
+		dir = inner
+
+// The art has no swing frames: show the door as it stands until it has moved.
+/obj/structure/simple_door/key_door/anyone/blast_door/Open()
+	. = ..()
+	flick(icon_state, src)
+
+/obj/structure/simple_door/key_door/anyone/blast_door/Close(automatic_closer = null)
+	. = ..(automatic_closer)
+	flick(icon_state, src)
+
+/obj/structure/simple_door/key_door/anyone/blast_door/door_opened()
+	explosion_resistance = 0
+	..()
+
+/obj/structure/simple_door/key_door/anyone/blast_door/door_closed()
+	explosion_resistance = BLAST_DOOR_RESISTANCE
+	..()
+
+// A devastating blast takes a sixth of its strength; a heavy one a little;
+// a light one nothing. An ordinary door is blown in by the first.
+/obj/structure/simple_door/key_door/anyone/blast_door/ex_act(severity)
+	switch (severity)
+		if (1)
+			hardness -= BLAST_DOOR_HEAVY_HIT
+		if (2)
+			hardness -= BLAST_DOOR_MEDIUM_HIT
+		else
+			return
+	CheckHardness()
+
+// ---- Shelter hatch ----
+
+/obj/structure/multiz/ladder/shelter_hatch
+	name = "shelter hatch"
+	desc = "A steel hatch set flush in the ground over a ladder down to a shelter. From below it can be bolted shut."
+	icon = 'icons/obj/civil_defence.dmi'
+	icon_state = "shelter_hatch"
+	var/open = FALSE
+	var/bolted = FALSE
+
+/obj/structure/multiz/ladder/shelter_hatch/New()
+	..()
+	ladder_list -= src // Never part of the mapped ladder numbering.
+
+/obj/structure/multiz/ladder/shelter_hatch/update_icon()
+	icon_state = open ? "shelter_hatch_open" : "shelter_hatch"
+
+/obj/structure/multiz/ladder/shelter_hatch/find_target()
+	var/turf/T = paired_turf()
+	target = T ? locate(/obj/structure/multiz/ladder/up/shelter_hatch) in T : null
+	return target
+
+// The ladder under it, set up on clear ground below when there is none yet.
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_shaft()
+	if (find_target())
+		return target
+	var/turf/T = paired_turf()
+	if (!T || (locate(/obj/structure/multiz) in T) || !ledge_landing_clear(T, TRUE))
+		return null
+	var/obj/structure/multiz/ladder/up/shelter_hatch/L = new(T)
+	L.target = src
+	target = L
+	return L
+
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_set_open(new_open, mob/user)
+	if (open == new_open)
+		return FALSE
+	if (new_open && bolted)
+		return FALSE
+	open = new_open
+	if (!open)
+		bolted = FALSE
+	update_icon()
+	playsound(get_turf(src), new_open ? 'sound/machines/door_open.ogg' : 'sound/machines/door_close.ogg', 50, TRUE)
+	if (user)
+		user.visible_message(SPAN_NOTICE("[user] [new_open ? "heaves \the [src] open" : "pulls \the [src] shut"]."))
+	return TRUE
+
+// Why M cannot climb down through it, or null.
+/obj/structure/multiz/ladder/shelter_hatch/proc/shelter_refusal(mob/M)
+	if (!open)
+		return bolted ? "\The [src] is bolted shut." : "\The [src] is shut."
+	if (!shelter_shaft())
+		return "There is no clear ground below \the [src] for its ladder."
+	return null
+
+// Moves M (and what M pulls) through the hatch from piece P. TRUE when moved.
+/proc/shelter_hatch_pass(mob/M, obj/structure/multiz/P)
+	if (!M || !P)
+		return FALSE
+	var/destination_z = P.istop ? multiz_level_below(P.z) : multiz_level_above(P.z)
+	var/turf/destination = destination_z ? locate(P.x, P.y, destination_z) : null
+	if (!destination || !persistence_movement_allowed(M, destination) || (M.pulling && !persistence_movement_allowed(M.pulling, destination)))
+		return FALSE
+	if (M.pulling)
+		M.pulling.persistence_set_loc(destination)
+	M.persistence_set_loc(destination)
+	for (var/obj/item/I in M)
+		I.update_light()
+	playsound(P.loc, 'sound/effects/ladder.ogg', 50, TRUE, -1)
+	return TRUE
+
+/obj/structure/multiz/ladder/shelter_hatch/attack_hand(mob/M)
+	if (!ishuman(M) || M.restrained())
+		return
+	if (!open)
+		if (bolted)
+			to_chat(M, SPAN_WARNING("\The [src] won't budge: it is bolted from below."))
+			return
+		shelter_set_open(TRUE, M)
+		shelter_shaft()
+		return
+	if (M.a_intent == I_GRAB || M.a_intent == I_HARM)
+		shelter_set_open(FALSE, M)
+		return
+	var/why = shelter_refusal(M)
+	if (why)
+		to_chat(M, SPAN_WARNING(why))
+		return
+	if (ladder_refuses_load(M))
+		return
+	M.visible_message(SPAN_NOTICE("[M] starts to climb down \the [src]."))
+	if (!do_after(M, 10, src) || QDELETED(src) || !open || ladder_refuses_load(M))
+		return
+	shelter_hatch_pass(M, src)
+
+/obj/structure/multiz/ladder/shelter_hatch/examine(mob/user)
+	..()
+	to_chat(user, SPAN_NOTICE("It is [open ? "open. Use grab intent to pull it shut" : (bolted ? "shut and bolted from below" : "shut")]."))
+
+/obj/structure/multiz/ladder/shelter_hatch/ex_act(severity)
+	if (severity == 1 && prob(25))
+		qdel(src)
+
+// The ladder under the hatch.
+/obj/structure/multiz/ladder/up/shelter_hatch
+	name = "shelter ladder"
+	desc = "A steel ladder up to a shelter hatch. Use grab intent on it to bolt or unbolt the hatch."
+
+/obj/structure/multiz/ladder/up/shelter_hatch/New()
+	..()
+	ladder_list -= src
+
+/obj/structure/multiz/ladder/up/shelter_hatch/find_target()
+	var/turf/T = paired_turf()
+	target = T ? locate(/obj/structure/multiz/ladder/shelter_hatch) in T : null
+	return target
+
+/obj/structure/multiz/ladder/up/shelter_hatch/Destroy()
+	var/obj/structure/multiz/ladder/shelter_hatch/top = target
+	target = null
+	if (istype(top) && !QDELETED(top))
+		top.target = null
+	return ..()
+
+// From below: grab intent shuts the hatch and throws the bolt, or draws it;
+// a hand opens the hatch (drawing the bolt) or climbs up.
+/obj/structure/multiz/ladder/up/shelter_hatch/attack_hand(mob/M)
+	if (!ishuman(M) || M.restrained())
+		return
+	var/obj/structure/multiz/ladder/shelter_hatch/top = target ? target : find_target()
+	if (!istype(top))
+		to_chat(M, SPAN_WARNING("\The [src] leads nowhere."))
+		return
+	if (M.a_intent == I_GRAB)
+		shelter_toggle_bolt(top, M)
+		return
+	if (!top.open)
+		top.bolted = FALSE
+		top.shelter_set_open(TRUE, M)
+		return
+	if (ladder_refuses_load(M))
+		return
+	M.visible_message(SPAN_NOTICE("[M] starts to climb up \the [src]."))
+	if (!do_after(M, 10, src) || QDELETED(top) || !top.open || ladder_refuses_load(M))
+		return
+	shelter_hatch_pass(M, src)
+
+/obj/structure/multiz/ladder/up/shelter_hatch/proc/shelter_toggle_bolt(obj/structure/multiz/ladder/shelter_hatch/top, mob/M)
+	if (top.open)
+		top.shelter_set_open(FALSE, M)
+	top.bolted = !top.bolted
+	playsound(get_turf(src), 'sound/effects/door_lock_unlock.ogg', 50, TRUE)
+	if (M)
+		to_chat(M, SPAN_NOTICE(top.bolted ? "You throw the bolt on \the [top]." : "You draw the bolt on \the [top]."))
+	return top.bolted
+
+// ---- Air filter ----
+
+/obj/structure/air_filter
+	name = "air filter"
+	desc = "A blower drawing air through a charcoal and asbestos filter box. In a sealed room it keeps out fallout and gas while it runs, on power from a cable or on a hand crank."
+	icon = 'icons/obj/civil_defence.dmi'
+	icon_state = "air_filter"
+	anchored = TRUE
+	density = TRUE
+	flags = CONDUCT
+	powerneeded = 0
+	var/on = FALSE
+	var/crank_seconds = 0 // running time wound up by hand
+	var/tmp/list/clean_turfs // the sealed room it keeps clean, as turf = TRUE
+
+/obj/structure/air_filter/Destroy()
+	filter_switch_off(null, null)
+	return ..()
+
+/obj/structure/air_filter/after_load()
+	..()
+	if (on)
+		on = FALSE
+		filter_switch_on(null)
+
+/obj/structure/air_filter/update_icon()
+	icon_state = on ? "air_filter_on" : "air_filter"
+
+/obj/structure/air_filter/proc/filter_powered()
+	powerneeded = FILTER_POWER
+	if (draw_cable_power())
+		return TRUE
+	powerneeded = 0
+	if (powersource)
+		draw_cable_power()
+	return FALSE
+
+// TRUE when it can run this tick, from the grid or the crank.
+/obj/structure/air_filter/proc/filter_running_power(seconds)
+	if (filter_powered())
+		return TRUE
+	if (crank_seconds > 0)
+		crank_seconds = max(0, crank_seconds - seconds)
+		return TRUE
+	return FALSE
+
+/obj/structure/air_filter/proc/filter_switch_on(mob/user)
+	if (on)
+		return TRUE
+	if (!filter_powered() && crank_seconds <= 0)
+		if (user)
+			to_chat(user, SPAN_WARNING("\The [src] needs a powered cable with [FILTER_POWER] power to spare, or a turn of the crank."))
+		return FALSE
+	on = TRUE
+	LAZYDISTINCTADD(civil_defence_filters, src)
+	processing_objects |= src
+	clean_turfs = filter_room()
+	update_icon()
+	if (user)
+		user.visible_message(SPAN_NOTICE("[user] switches \the [src] on. It starts to hum."))
+		if (!clean_turfs)
+			to_chat(user, SPAN_WARNING("The room is not sealed: the filter can't keep its air clean."))
+	return TRUE
+
+/obj/structure/air_filter/proc/filter_switch_off(mob/user, reason)
+	processing_objects -= src
+	LAZYREMOVE(civil_defence_filters, src)
+	clean_turfs = null
+	if (!on)
+		return
+	on = FALSE
+	if (powerneeded)
+		powerneeded = 0
+		if (powersource)
+			draw_cable_power()
+	update_icon()
+	if (user)
+		user.visible_message(SPAN_NOTICE("[user] switches \the [src] off."))
+	else if (reason)
+		visible_message(SPAN_WARNING(reason))
+
+/obj/structure/air_filter/process()
+	if (QDELETED(src) || !on)
+		return PROCESS_KILL
+	if (!filter_running_power(FILTER_TICK_SECONDS))
+		filter_switch_off(null, "\The [src] runs down and stops.")
+		return PROCESS_KILL
+	clean_turfs = filter_room()
+
+// The sealed room around it, as turf = TRUE, or null when it is open to the
+// sky or larger than FILTER_ROOM_TILES.
+/obj/structure/air_filter/proc/filter_room()
+	var/turf/start = get_turf(src)
+	if (!start)
+		return null
+	var/list/room = list()
+	room[start] = TRUE
+	var/list/queue = list(start)
+	var/i = 1
+	while (i <= queue.len)
+		var/turf/T = queue[i]
+		i++
+		var/area/A = T.loc
+		if (!A || A.location == AREA_OUTSIDE || building_open_turf(T))
+			return null
+		for (var/d in cardinal)
+			var/turf/N = get_step(T, d)
+			if (!N || room[N] || civil_defence_turf_seals(N))
+				continue
+			if (room.len >= FILTER_ROOM_TILES)
+				return null
+			room[N] = TRUE
+			queue += N
+	return room
+
+/obj/structure/air_filter/attack_hand(mob/living/human/H)
+	if (!istype(H))
+		return ..()
+	var/choice = player_input(H, "[on ? "It hums." : "It is still."] [crank_seconds > 0 ? "The crank has [round(crank_seconds / 60, 0.1)] minutes wound up." : ""]", "[src]", null, "anything", list(on ? "Switch off" : "Switch on", "Turn the crank"), TRUE)
+	if (!choice || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
+		return
+	switch (choice)
+		if ("Switch on")
+			filter_switch_on(H)
+		if ("Switch off")
+			filter_switch_off(H, null)
+		if ("Turn the crank")
+			if (crank_seconds >= FILTER_CRANK_MAX)
+				to_chat(H, SPAN_NOTICE("The crank is fully wound."))
+				return
+			H.visible_message(SPAN_NOTICE("[H] starts turning the crank of \the [src]."))
+			if (!do_after(H, FILTER_CRANK_TIME, src) || QDELETED(src))
+				return
+			crank_seconds = min(FILTER_CRANK_MAX, crank_seconds + FILTER_CRANK_SECONDS)
+			to_chat(H, SPAN_NOTICE("You wind up [FILTER_CRANK_SECONDS / 60] minutes of running time."))
+
+/obj/structure/air_filter/attackby(obj/item/W, mob/user)
+	if (is_tool(W, TOOL_WRENCH))
+		if (on)
+			to_chat(user, SPAN_WARNING("Switch it off first."))
+			return
+		toggle_anchor(user)
+		return
+	return ..()
+
+/obj/structure/air_filter/examine(mob/user)
+	..()
+	if (!on)
+		to_chat(user, SPAN_NOTICE("It is off[crank_seconds > 0 ? ", with [round(crank_seconds / 60, 0.1)] minutes wound up on the crank" : ""]."))
+	else if (clean_turfs)
+		to_chat(user, SPAN_NOTICE("It is keeping the air of a sealed room of [clean_turfs.len] tiles clean."))
+	else
+		to_chat(user, SPAN_WARNING("It runs, but its room is not sealed: close it with walls, windows and blast or fire doors, under a roof."))
+
+// TRUE when T closes a room's air: a wall, a window, or a shut blast door or
+// fire door. Ordinary doors are not airtight.
+/proc/civil_defence_turf_seals(turf/T)
+	if (!T || T.density)
+		return TRUE
+	for (var/obj/O in T)
+		if (istype(O, /obj/covers))
+			var/obj/covers/C = O
+			if (C.wall && !C.incomplete)
+				return TRUE
+		else if (istype(O, /obj/structure/simple_door))
+			var/obj/structure/simple_door/D = O
+			if (!D.state && (istype(D, /obj/structure/simple_door/key_door/anyone/blast_door) || D.is_fire_door()))
+				return TRUE
+		else if (istype(O, /obj/structure/window) && !istype(O, /obj/structure/window/barrier) && O.density)
+			return TRUE
+	return FALSE
+
+// TRUE when A stands in a room an air filter keeps clean. Hooked from fallout
+// (handle_mutations_and_radiation) and radiation_pulse.
+/proc/civil_defence_air_clean(atom/A)
+	if (!civil_defence_filters || !civil_defence_filters.len)
+		return FALSE
+	var/turf/T = get_turf(A)
+	if (!T)
+		return FALSE
+	for (var/obj/structure/air_filter/F in civil_defence_filters)
+		if (F.on && F.clean_turfs && F.clean_turfs[T])
+			return TRUE
+	return FALSE
+
+// TRUE when holder R belongs to a chemical gas cloud and target breathes
+// filtered air. Hooked from /datum/reagents/splash_mob().
+/proc/civil_defence_gas_blocked(datum/reagents/R, mob/target)
+	if (!R || !istype(R.my_atom, /obj/effect/effect/smoke/chem))
+		return FALSE
+	return civil_defence_air_clean(target)
+
+// ---- Civil-defence ration box ----
+
+/obj/item/civil_defence_rations
+	name = "civil-defence ration box"
+	desc = "A tin carton for a shelter's stores. Pack food and water into it, then seal it: nothing sealed in it spoils. Opening it tears the seal for good."
+	icon = 'icons/obj/civil_defence.dmi'
+	icon_state = "ration_box"
+	w_class = ITEM_SIZE_NORMAL
+	flammable = FALSE
+	var/sealed = FALSE
+
+/obj/item/civil_defence_rations/proc/ration_packable(obj/item/W)
+	return istype(W, /obj/item/weapon/reagent_containers/food) || istype(W, /obj/item/weapon/can)
+
+/obj/item/civil_defence_rations/attackby(obj/item/W, mob/user)
+	if (!ration_packable(W))
+		return ..()
+	if (sealed)
+		to_chat(user, SPAN_WARNING("\The [src] is sealed."))
+		return TRUE
+	if (contents.len >= RATION_BOX_CAPACITY)
+		to_chat(user, SPAN_WARNING("\The [src] is full."))
+		return TRUE
+	if (user)
+		user.drop_from_inventory(W, src)
+	else
+		W.forceMove(src)
+	if (W.loc != src)
+		return TRUE
+	to_chat(user, SPAN_NOTICE("You pack \the [W] into \the [src]."))
+	return TRUE
+
+/obj/item/civil_defence_rations/attack_self(mob/user)
+	if (!sealed)
+		ration_seal(user)
+		return
+	ration_open(user)
+
+/obj/item/civil_defence_rations/proc/ration_seal(mob/user)
+	if (sealed)
+		return FALSE
+	if (!contents.len)
+		if (user)
+			to_chat(user, SPAN_WARNING("Pack some food or water into \the [src] first."))
+		return FALSE
+	sealed = TRUE
+	if (user)
+		to_chat(user, SPAN_NOTICE("You seal \the [src]. What is sealed in it will not spoil."))
+	return TRUE
+
+// Tears it open: what was packed goes to user's hands or the floor, and the
+// carton is gone. Returns the items.
+/obj/item/civil_defence_rations/proc/ration_open(mob/user)
+	. = list()
+	var/turf/T = get_turf(user ? user : src)
+	if (!T)
+		return
+	if (user)
+		user.drop_from_inventory(src)
+	for (var/obj/item/I in contents)
+		I.forceMove(T)
+		. += I
+	if (user)
+		to_chat(user, SPAN_NOTICE("You tear \the [src] open."))
+		for (var/obj/item/I in .)
+			if (!user.put_in_hands(I))
+				break
+	qdel(src)
+
+/obj/item/civil_defence_rations/examine(mob/user)
+	..()
+	if (sealed)
+		to_chat(user, SPAN_NOTICE("It is sealed. Use it in hand to tear it open."))
+	else
+		to_chat(user, SPAN_NOTICE("It holds [contents.len] of [RATION_BOX_CAPACITY] items. Use it in hand to seal it."))
+
+// Packed and sealed: two meal packs and two cans of water.
+/obj/item/civil_defence_rations/stocked
+	sealed = TRUE
+
+/obj/item/civil_defence_rations/stocked/New()
+	..()
+	new /obj/item/weapon/reagent_containers/food/snacks/MRE/generic(src)
+	new /obj/item/weapon/reagent_containers/food/snacks/MRE/generic(src)
+	new /obj/item/weapon/reagent_containers/food/drinks/can/water(src)
+	new /obj/item/weapon/reagent_containers/food/drinks/can/water(src)
+
+// TRUE when food in A keeps: A is a sealed ration box. Hooked from food_decay().
+/proc/civil_defence_rations_keep(atom/A)
+	var/obj/item/civil_defence_rations/R = A
+	return istype(R) && R.sealed
+
+#undef SIREN_POWER
+#undef SIREN_RANGE
+#undef SIREN_RADAR_REACH
+#undef SIREN_WAIL_GAP
+#undef SIREN_WARNING_GAP
+#undef BLAST_DOOR_HARDNESS
+#undef BLAST_DOOR_HEAVY_HIT
+#undef BLAST_DOOR_MEDIUM_HIT
+#undef BLAST_DOOR_RESISTANCE
+#undef BLAST_DOOR_HEALTH
+#undef FILTER_POWER
+#undef FILTER_ROOM_TILES
+#undef FILTER_TICK_SECONDS
+#undef FILTER_CRANK_SECONDS
+#undef FILTER_CRANK_MAX
+#undef FILTER_CRANK_TIME
+#undef RATION_BOX_CAPACITY

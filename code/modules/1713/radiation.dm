@@ -22,6 +22,8 @@
 	for(var/atom/T in range(range, epicenter))
 		if (local_only && T.z != epicenter.z)
 			continue
+		if (ismob(T) && civil_defence_air_clean(T)) // a running air filter's sealed room (civil_defence.dm)
+			continue
 		var/cseverity=severity/100
 		var/distance = get_dist(epicenter, T)
 		if(distance < 0)

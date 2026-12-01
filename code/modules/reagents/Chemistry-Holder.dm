@@ -452,6 +452,8 @@
 // Reagents are not guaranteed to transfer to the target.
 // Do not call this directly, call trans_to() instead.
 /datum/reagents/proc/splash_mob(var/mob/target, var/amount = TRUE, var/copy = FALSE)
+	if (civil_defence_gas_blocked(src, target)) // a gas cloud in a filtered room (civil_defence.dm)
+		return 0
 	var/perm = TRUE
 	if (isliving(target)) //will we ever even need to transfer reagents to non-living mobs?
 		var/mob/living/L = target
