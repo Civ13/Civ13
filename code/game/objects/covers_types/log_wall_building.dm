@@ -61,7 +61,14 @@
 		if (2)
 			stage_state = "courses"
 	icon_state = "[stage_state][state_suffix]"
-	opacity = stage >= LOG_WALL_LOGS - 1
+	var/next_opacity = stage >= LOG_WALL_LOGS - 1
+	if (opacity != next_opacity)
+		opacity = next_opacity
+		var/turf/T = loc
+		if (istype(T))
+			T.recalc_atom_opacity()
+			T.reconsider_lights()
+		los_invalidate(src, TRUE)
 	switch (stage)
 		if (1)
 			name = initial(name)
