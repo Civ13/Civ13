@@ -28,7 +28,9 @@
 //   PART      the characters of one upload part
 //   MAX       the longest code a plan may have
 //   NOTES     the most notes a plan holds; NOTELEN the characters of one
-//   PIECES    list(key, name, kind, storeys it carries, tiles it reaches)
+//   PIECES    list(key, name, kind, storeys it carries, tiles it reaches,
+//             masonry, and for a brace: tiles out from its wall, storeys it
+//             adds, tiles its wall then reaches)
 //   FLOORS    list(key, name, foundation)
 //   ROOFS     list(key, name)
 //   START     the plan: list(name, list(list(storey, x, y, floor, piece, roof), ...),
@@ -116,7 +118,8 @@
 	var/list/pieces = list()
 	var/list/table = house_plan_pieces()
 	for (var/key in table)
-		pieces += list(list(key, table[key]["name"], table[key]["kind"], table[key]["tier"], table[key]["reach"]))
+		var/list/row = table[key]
+		pieces += list(list(key, row["name"], row["kind"], row["tier"], row["reach"], row["masonry"] ? 1 : 0, row["distance"] || 0, row["plus"] || 0, row["brace_reach"] || 0))
 	var/list/floors = list()
 	table = house_plan_floors()
 	for (var/key in table)
@@ -384,7 +387,7 @@ button.cd{flex:none;white-space:nowrap;margin-right:4px}
 <div class='ph'>Floors <span class='hint'>- stone is a foundation</span></div><div class='pal' id='pf'></div>
 <div class='ph'>Roofing <span class='hint'>- also the floor above</span></div><div class='pal' id='pr'></div>
 <div class='ph'>Tools</div><div class='pal' id='pt'></div>
-<div class='acts' style='margin-top:2px'><button onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button onclick='copyBelow()' title='Stands the walls, windows and pillars of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button></div>
+<div class='acts' style='margin-top:2px'><button onclick='roofStorey()' title='Roofs every tile inside the walls of this storey, wall tiles included, with the picked roofing'>Roof this storey</button><button onclick='copyBelow()' title='Stands the walls, windows, pillars and braces of the storey below on this one'>Copy the walls below</button><button onclick='clearStorey()'>Clear storey</button></div>
 <div class='row' style='margin-top:3px'><button onclick='undo()' style='margin-right:3px'>Undo</button><button onclick='redo()' style='margin-right:8px'>Redo</button><span class='hint' style='white-space:nowrap'>Start from&nbsp;</span><select id='ex' style='flex:1 1 auto;min-width:0;margin-right:4px'><option value=''>-</option></select><button onclick='loadExample()'>Load</button></div>
 <div class='row'><button class='go' onclick='send(1)'>Save to the sheet</button><span id='st'></span></div>
 <div class='row' style='margin-bottom:0'><button class='cd' onclick='exportCode()' title='Save the drawing on the sheet and show its design code to copy'>Export code</button><button class='cd' onclick='importCode()' title='Paste a design code; it replaces what is drawn on this sheet'>Import code</button></div>
@@ -404,7 +407,7 @@ var cells={},notes=[],S=1,cur={l:'p',k:'T'},hist=[],fut=[],Z=25,g=null;
 var parts=null,busy=0,dirty=false,timer=null,rev=0,savedRev=0,sendRev=0;
 var CHK=[],lit=-1,pin=-1,peek=null,hov=null,drag=null,stroked=false,noteAt=null;
 var LEVEL={error:['Fix','#c0391b'],warning:['Warning','#a8780a'],note:['Note','#4a5f7a']};
-var INK='#2a1c0e',PAPER='#d9c9a3',WALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',N:'#8a5a2b',M:'#77726a',D:'#8a5a2b'};
+var INK='#2a1c0e',PAPER='#d9c9a3',WALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',N:'#8a5a2b',M:'#77726a',D:'#8a5a2b',B:'#77726a',F:'#77726a',K:'#77726a',W:'#8a5a2b'};
 var FLOORC={w:'#c9a56b',s:'#aaa69b',c:'#c6c4bb'},ROOFC={t:'#a8860f',w:'#6e4520',c:'#b5522d',k:'#55524c',g:'#2f7fa3'};
 var KINDS={wall:'holds the roof 1 tile',door:'holds its own tile',window:'holds the roof 1 tile',pillar:'',stairs:'open tile above',ladder:'open tile above'};
 function $(i){return document.getElementById(i);}
@@ -422,7 +425,7 @@ function pieceAt(s,x,y){var c=at(s,x,y);return c&&c[1]?c[1]:'';}
 function roofAt(s,x,y){var c=at(s,x,y);return c&&c[2]?c[2]:'';}
 function isFloor(s,x,y){return s<=1||!!roofAt(s-1,x,y);}
 function kindOf(k){var r=row(PIECES,k);return r?r[2]:'';}
-function solid(k){var d=kindOf(k);return d=='wall'||d=='window'||d=='pillar';}
+function solid(k){var d=kindOf(k);return d=='wall'||d=='window'||d=='pillar'||(d=='brace'&&row(PIECES,k)[7]>0);}
 function wallish(k){var d=kindOf(k);return d=='wall'||d=='window'||d=='door';}
 function wayUp(s,x,y){var d=kindOf(pieceAt(s,x,y));return (d=='stairs'||d=='ladder')&&!roofAt(s,x,y);}
 
@@ -436,7 +439,11 @@ function drawRoof(c,r,px,py,k,strong){var i,st=Math.max(4,Math.round(k/4));c.sav
 c.globalAlpha=strong?0.95:0.6;c.strokeStyle=ROOFC[r]||INK;c.lineWidth=strong?1.6:1;c.beginPath();for(i=-k;i<k;i+=st){c.moveTo(px+i,py+k);c.lineTo(px+i+k,py);}c.stroke();c.restore();}
 // Whether a door or window at x,y runs west to east: a wall stands beside it there.
 function runsAcross(s,x,y){return wallish(pieceAt(s,x-1,y))||wallish(pieceAt(s,x+1,y))||!(wallish(pieceAt(s,x,y-1))||wallish(pieceAt(s,x,y+1)));}
-function drawPiece(c,p,px,py,k,across,faint){var d=kindOf(p),col=WALL[p]||INK,m,i,t;c.save();if(faint)c.globalAlpha=0.3;c.lineWidth=1;c.strokeStyle=INK;
+// The way from a brace at x,y to the wall it serves, [dx,dy], or null: the first of north, south, east and west with a wall it can brace.
+function braceSide(s,x,y){var r=row(PIECES,pieceAt(s,x,y)),D=[[0,-1],[0,1],[1,0],[-1,0]],i,w;if(!r||r[2]!='brace')return null;
+for(i=0;i<4;i++){w=row(PIECES,pieceAt(s,x+D[i][0]*r[6],y+D[i][1]*r[6]));if(w&&w[2]=='wall'&&(!r[5]||w[5]))return D[i];}return null;}
+// face is the way a brace looks to its wall, [dx,dy]; a brace with none serves no wall and is drawn dashed in red.
+function drawPiece(c,p,px,py,k,across,faint,face){var d=kindOf(p),col=WALL[p]||INK,m,i,t;c.save();if(faint)c.globalAlpha=0.3;c.lineWidth=1;c.strokeStyle=INK;
 if(d=='wall'){c.fillStyle=col;c.fillRect(px,py,k,k);c.strokeRect(px+0.5,py+0.5,k-1,k-1);
 if(p=='T'){c.strokeStyle='rgba(42,28,14,0.45)';c.beginPath();c.moveTo(px+1,py+Math.round(k/2)+0.5);c.lineTo(px+k-1,py+Math.round(k/2)+0.5);c.stroke();}
 if(p=='S'){c.strokeStyle='rgba(42,28,14,0.45)';c.beginPath();c.moveTo(px+1,py+Math.round(k/2)+0.5);c.lineTo(px+k-1,py+Math.round(k/2)+0.5);c.moveTo(px+Math.round(k/2)+0.5,py+1);c.lineTo(px+Math.round(k/2)+0.5,py+k/2);c.stroke();}}
@@ -452,6 +459,12 @@ else if(d=='stairs'){c.fillStyle='#e7dcc0';c.fillRect(px+2,py+2,k-4,k-4);c.strok
 c.fillStyle=INK;c.beginPath();c.moveTo(px+k/2,py+3);c.lineTo(px+k/2-k*0.16,py+3+k*0.22);c.lineTo(px+k/2+k*0.16,py+3+k*0.22);c.closePath();c.fill();}
 else if(d=='ladder'){m=Math.round(k*0.3);c.lineWidth=Math.max(1.5,k/13);c.strokeStyle='#6e4520';c.beginPath();c.moveTo(px+m,py+2);c.lineTo(px+m,py+k-2);c.moveTo(px+k-m,py+2);c.lineTo(px+k-m,py+k-2);
 for(i=1;i<5;i++){t=Math.round(i*k/5)+0.5;c.moveTo(px+m,py+t);c.lineTo(px+k-m,py+t);}c.stroke();}
+else if(d=='brace'){m=k/2;t=row(PIECES,p);c.translate(px+m,py+m);if(face)c.rotate(Math.atan2(face[0],-face[1]));else{c.globalAlpha*=0.55;c.strokeStyle='#c0391b';c.setLineDash([3,2]);}c.fillStyle=col;c.beginPath();
+// Drawn with the wall side up: a wedge, a pier and its arch, or a bracket.
+if(t[6]>1){i=k*0.2;c.moveTo(-i,m-2-2*i);c.lineTo(-k*0.07,-m);c.lineTo(k*0.07,-m);c.lineTo(i,m-2-2*i);c.closePath();c.rect(-i,m-2-2*i,2*i,2*i);}
+else if(t[7]>0){c.moveTo(-k*0.38,-m);c.lineTo(k*0.38,-m);c.lineTo(k*0.15,m-2);c.lineTo(-k*0.15,m-2);c.closePath();}
+else{c.moveTo(-k*0.3,-m);c.lineTo(k*0.3,-m);c.lineTo(k*0.1,-m+k*0.36);c.lineTo(-k*0.1,-m+k*0.36);c.closePath();}
+c.fill();c.stroke();c.setLineDash([]);}
 c.restore();}
 // The opening over stairs or a ladder of the storey below.
 function drawOpening(c,px,py,k){c.save();c.strokeStyle=INK;c.setLineDash([3,2]);c.lineWidth=1;c.strokeRect(px+2.5,py+2.5,k-5,k-5);c.setLineDash([]);
@@ -461,7 +474,7 @@ function drawEraser(c,px,py,k){c.strokeStyle='#c0391b';c.lineWidth=Math.max(2,k/
 function drawPin(c,px,py,k,on){c.save();c.fillStyle=on?'#fff6dc':'#ffd23f';c.strokeStyle=INK;c.lineWidth=1;c.beginPath();c.moveTo(px+k-1,py+1);c.lineTo(px+k-1,py+k*0.48);c.lineTo(px+k*0.52,py+1);c.closePath();c.fill();c.stroke();c.restore();}
 // A tool's picture on a small canvas.
 function icon(cv,t){var c=cv.getContext('2d'),k=cv.width;c.fillStyle=PAPER;c.fillRect(0,0,k,k);
-if(t.l=='p')drawPiece(c,t.k,0,0,k,true,false);else if(t.l=='f')drawFloor(c,t.k,0,0,k);else if(t.l=='r')drawRoof(c,t.k,0,0,k,true);else if(t.l=='x')drawEraser(c,0,0,k);else if(t.l=='n'){c.fillStyle='#efe4c4';c.fillRect(3,3,k-6,k-6);drawPin(c,2,2,k-4,false);}}
+if(t.l=='p')drawPiece(c,t.k,0,0,k,true,false,[0,-1]);else if(t.l=='f')drawFloor(c,t.k,0,0,k);else if(t.l=='r')drawRoof(c,t.k,0,0,k,true);else if(t.l=='x')drawEraser(c,0,0,k);else if(t.l=='n'){c.fillStyle='#efe4c4';c.fillRect(3,3,k-6,k-6);drawPin(c,2,2,k-4,false);}}
 
 // ---- The sheet ----
 function draw(){var x,y,c,px,py,p,b,i,f,n,showR=$('vr').checked,showB=$('vb').checked,strong=cur.l=='r';
@@ -469,9 +482,9 @@ g.fillStyle=PAPER;g.fillRect(0,0,SIDE*Z,SIDE*Z);
 for(y=1;y<=SIDE;y++)for(x=1;x<=SIDE;x++){px=(x-1)*Z;py=(y-1)*Z;c=at(S,x,y);
 if(S>1){if(isFloor(S,x,y)){g.fillStyle='#e7dcc0';g.fillRect(px,py,Z,Z);}else drawAir(g,px,py,Z);}
 if(c&&c[0])drawFloor(g,c[0],px,py,Z);
-if(S>1&&showB&&!(c&&c[1])){b=pieceAt(S-1,x,y);if(b&&!wayUp(S-1,x,y))drawPiece(g,b,px,py,Z,runsAcross(S-1,x,y),true);}
+if(S>1&&showB&&!(c&&c[1])){b=pieceAt(S-1,x,y);if(b&&!wayUp(S-1,x,y))drawPiece(g,b,px,py,Z,runsAcross(S-1,x,y),true,braceSide(S-1,x,y));}
 if(S>1&&wayUp(S-1,x,y)&&!(c&&c[1]))drawOpening(g,px,py,Z);
-if(c&&c[1])drawPiece(g,c[1],px,py,Z,runsAcross(S,x,y),false);
+if(c&&c[1])drawPiece(g,c[1],px,py,Z,runsAcross(S,x,y),false,braceSide(S,x,y));
 if(c&&c[2]&&showR)drawRoof(g,c[2],px,py,Z,strong);}
 g.strokeStyle='rgba(42,28,14,0.16)';g.lineWidth=1;g.beginPath();for(i=0;i<=SIDE;i++){g.moveTo(i*Z+0.5,0);g.lineTo(i*Z+0.5,SIDE*Z);g.moveTo(0,i*Z+0.5);g.lineTo(SIDE*Z,i*Z+0.5);}g.stroke();
 for(i=0;i<notes.length;i++){n=notes[i];if(n[0]==S)drawPin(g,(n[1]-1)*Z,(n[2]-1)*Z,Z,noteAt&&noteAt[0]==S&&noteAt[1]==n[1]&&noteAt[2]==n[2]);}
@@ -542,9 +555,9 @@ function loadExample(){var i=$('ex').value;if(i==='')return;push();load(EXAMPLES
 function tool(l,k){cur={l:l,k:k};marks();part();draw();if(l!='n')noteShut();}
 function tid(t){return 't_'+t.l+'_'+t.k;}
 function pbtn(t,name,sub){return '<button id="'+tid(t)+'" onclick="tool(\''+t.l+'\',\''+t.k+'\')"><canvas width="24" height="24"></canvas><span class="nm">'+esc(cap(name))+(sub?'<u>'+esc(sub)+'</u>':'')+'</span></button>';}
-function carries(r){return r[3]?'carries '+r[3]+(r[2]=='pillar'?', reaches '+r[4]:''):(KINDS[r[2]]||'');}
+function carries(r){if(r[2]=='brace')return (r[7]?'wall carries +'+r[7]:'')+(r[8]?(r[7]?', ':'wall ')+'reaches '+r[8]:'');return r[3]?'carries '+r[3]+(r[2]=='pillar'?', reaches '+r[4]:''):(KINDS[r[2]]||'');}
 function palette(){var h=['','','','',''],i,r,b,t,all=[];
-for(i=0;i<PIECES.length;i++){r=PIECES[i];t={l:'p',k:r[0]};all.push(t);h[r[2]=='wall'||r[2]=='pillar'?0:1]+=pbtn(t,r[1],carries(r));}
+for(i=0;i<PIECES.length;i++){r=PIECES[i];t={l:'p',k:r[0]};all.push(t);h[r[2]=='wall'||r[2]=='pillar'||r[2]=='brace'?0:1]+=pbtn(t,r[1],carries(r));}
 for(i=0;i<FLOORS.length;i++){r=FLOORS[i];t={l:'f',k:r[0]};all.push(t);h[2]+=pbtn(t,r[1],r[2]?'a foundation':'');}
 for(i=0;i<ROOFS.length;i++){r=ROOFS[i];t={l:'r',k:r[0]};all.push(t);h[3]+=pbtn(t,r[1].replace(/ roof$/,''),'');}
 t={l:'x',k:'x'};all.push(t);h[4]+=pbtn(t,'eraser','clears a tile');t={l:'n',k:'note'};all.push(t);h[4]+=pbtn(t,'note','pin words to a tile');

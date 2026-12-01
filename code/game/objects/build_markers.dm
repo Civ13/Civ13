@@ -43,6 +43,11 @@
 		"roof" = list("name" = "roof", "state" = "roof"),
 		"rail" = list("name" = "track", "state" = "rail"),
 		)
+		var/list/house_pieces = house_plan_pieces()
+		for (var/key in house_pieces)
+			var/list/P = house_pieces[key]
+			if (P["kind"] == "brace")
+				table["brace_[key]"] = list("name" = P["name"], "state" = "peg", "type" = P["type"])
 		var/list/water_parts = waterworks_parts()
 		for (var/key in water_parts)
 			var/list/P = water_parts[key]

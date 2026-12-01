@@ -33,7 +33,11 @@
 	var/key = piece_key(s, x, y)
 	if (key)
 		var/list/row = house_plan_pieces()[key]
-		. += "[row["kind"]]=[row["name"]]"
+		if (row["kind"] == "brace")
+			var/side = house_plan_side_name(brace_side(s, x, y))
+			. += "brace_[key]=[row["name"]][side ? ", facing the wall to the [side]" : ""]"
+		else
+			. += "[row["kind"]]=[row["name"]]"
 	key = floor_key(s, x, y)
 	if (key)
 		. += "floor=[house_plan_floors()[key]["name"]]"

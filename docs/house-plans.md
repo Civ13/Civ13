@@ -16,7 +16,8 @@ regret.
 - 20 by 20 tiles a storey, north to the top; 6 storeys (what concrete carries).
 - A tile of a storey holds one floor, one piece and one roofing.
 - Pieces: timber wall, stone wall, concrete wall, door, timber window, stone
-  window, roof support, stone pillar, concrete pillar, stairs, ladder.
+  window, roof support, stone pillar, concrete pillar, stairs, ladder, and the
+  braces: buttress, flying buttress, stone corbel, wooden corbel.
 - Floors: wood, stone, concrete. On the ground a stone or concrete floor is a
   foundation.
 - Roofing: thatch, wood, clay tile, concrete, glass. A roof is the floor of the
@@ -27,6 +28,29 @@ A piece stands for its class: "timber wall" is any wall that carries two
 storeys, "stone wall" any that carries four. The bill of materials uses one
 usual recipe for each (a log wall, a stone wall, a wooden door and so on) and
 says so.
+
+## Braces
+
+Braces (`building_buttresses.dm`) hold nothing themselves; each serves one
+wall. The plan reads them as `building_brace_best_dir()` does with no wanted
+way: a brace serves the first wall it can, looking north, south, east and west
+in that order, `distance` tiles out (1, or 2 for a flying buttress). A builder
+who sets a brace facing another wall it can serve gets that wall in the game,
+so the peg names the way to face (`brace_<key>` build-marker kinds, matched by
+exact type).
+
+| Brace | Distance | Wall carries | Wall reaches | Serves |
+| --- | --- | --- | --- | --- |
+| buttress | 1 | +1 storey | - | stone and concrete walls |
+| flying buttress | 2 | +1 storey | 2 tiles | stone and concrete walls |
+| stone corbel | 1 | - | 2 tiles | any wall |
+| wooden corbel | 1 | - | 2 tiles | any wall |
+
+`support_tier()` and `support_reach()` give a wall's figures with its braces;
+every roof rule uses them. A brace that serves no wall is a warning. The probe
+builds each brace against each wall and compares the figures with
+`building_support_tier()` and `building_support_reach()`, and builds a stone
+hall whose middle only a flying buttress reaches.
 
 ## Design code
 
@@ -115,5 +139,3 @@ Val (2026-11-23): a plan can be marked out on the ground as build markers.
 - Pegging a plan out has not been tried in a BYOND client.
 - A standing building cannot yet be drawn onto a sheet.
 - Cellars and underground levels are not planned.
-- Buttresses and corbels, which let a wall reach a tile further, are not on
-  the palette.
