@@ -166,9 +166,10 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 	ids = list()
 	for(var/id in temp)
 		ids += id
+	var/row = length(ids) ? "[ckey];[jointext(ids, ";")]" : "[ckey]"
 	var/shared = account_shared_path("stickers", ckey, "txt")
 	if(shared)
-		account_file_write(shared, length(ids) ? "[ckey];[jointext(ids, ";")]" : "[ckey]")
+		account_file_write(shared, row)
 		GLOB.sticker_collections[ckey] = ids
 		return
 	var/list/new_lines = list()
@@ -179,12 +180,12 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 			var/list/parts = splittext(line, ";")
 			if(length(parts) >= 1 && parts[1] == ckey)
 				if(!found)
-					new_lines += length(ids) ? "[ckey];[jointext(ids, ";")]" : "[ckey]"
+					new_lines += row
 					found = TRUE
 			else
 				new_lines += line
 	if(!found)
-		new_lines += length(ids) ? "[ckey];[jointext(ids, ";")]" : "[ckey]"
+		new_lines += row
 	if(fexists("SQL/collectibles.txt"))
 		if(fexists("SQL/collectibles_backup.txt"))
 			fdel("SQL/collectibles_backup.txt")

@@ -94,12 +94,35 @@ var/global/shared_prefs_probe_runtime_error = FALSE
 	shared_prefs_probe_check("sketches/dropped_on_arrival", B.dropped && !B.save() && design_sketchbook_for("alice") != B)
 
 	GLOB.sticker_collections = list() // the global datum is not built in this fixture
-	text2file("erin;s1;s2", "../gaia/SQL/collectibles.txt")
+	shard_group.enabled = FALSE
+	var/legacy_stickers = "SQL/collectibles.txt"
+	save_sticker_collection("erin", list("s2", "", "s1", "s2"))
+	var/list/sticker_rows = file2list(legacy_stickers)
 	var/list/album = load_sticker_collection("erin")
+	shared_prefs_probe_check("stickers/legacy_appends_ordered_unique_ids", sticker_rows[1] == "erin;s2;s1" && album.len == 2 && album[1] == "s2" && album[2] == "s1")
+
+	fdel(legacy_stickers)
+	text2file("alice;gift\nerin;old\nerin;duplicate\nbob;kept", legacy_stickers)
+	save_sticker_collection("erin", list("s3"))
+	sticker_rows = file2list(legacy_stickers)
+	shared_prefs_probe_check("stickers/legacy_replaces_duplicates_in_place", sticker_rows.len >= 3 && sticker_rows[1] == "alice;gift" && sticker_rows[2] == "erin;s3" && sticker_rows[3] == "bob;kept")
+
+	save_sticker_collection("erin", list())
+	sticker_rows = file2list(legacy_stickers)
+	shared_prefs_probe_check("stickers/legacy_clear_keeps_empty_row", sticker_rows.len >= 3 && sticker_rows[1] == "alice;gift" && sticker_rows[2] == "erin" && sticker_rows[3] == "bob;kept" && !length(load_sticker_collection("erin")))
+
+	shard_group.enabled = TRUE
+	text2file("erin;s1;s2", "../gaia/SQL/collectibles.txt")
+	album = load_sticker_collection("erin")
 	shared_prefs_probe_check("stickers/seeded", album.len == 2 && album[2] == "s2")
 	save_sticker_collection("erin", list("s1", "s2", "s3"))
 	album = load_sticker_collection("erin")
-	shared_prefs_probe_check("stickers/shared_file", album.len == 3 && fexists("../shared-accounts/stickers/e/erin.txt") && !findtext(file2text("../gaia/SQL/collectibles.txt"), "s3"))
+	var/shared_stickers = "../shared-accounts/stickers/e/erin.txt"
+	sticker_rows = fexists(shared_stickers) ? file2list(shared_stickers) : list()
+	shared_prefs_probe_check("stickers/shared_file", album.len == 3 && sticker_rows.len && sticker_rows[1] == "erin;s1;s2;s3" && !findtext(file2text("../gaia/SQL/collectibles.txt"), "s3"))
+	save_sticker_collection("erin", list())
+	sticker_rows = file2list(shared_stickers)
+	shared_prefs_probe_check("stickers/shared_clear_prevents_legacy_fallback", sticker_rows[1] == "erin" && !length(load_sticker_collection("erin")))
 
 	text2file(json_encode(list("frank" = list("score" = 10, "at" = num2text(world.realtime, 12)))), "../gaia/data/nomad_reputation.json")
 	shared_prefs_probe_check("nomad/seeded", nomad_rep_score("frank") == 10)

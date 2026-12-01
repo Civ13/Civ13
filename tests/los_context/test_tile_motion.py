@@ -607,7 +607,7 @@ class DistanceCamera(unittest.TestCase):
             head,code=text.split('\n',1)
             for field in ['blocking_tiles','blockers','radius_x','radius_y','clear_footprints','blocks_target']:
                 code=re.sub(r'(?<![\w./])'+field+r'\b','self.'+field,code)
-            code=re.sub(r'for \(var/(d[xy]) = -1, \1 <= 1, \1\+\+\)',r'for (var/\1 in inclusive_range(-1, 1))',code)
+            code=P.project_neighbour_ranges(code)
             code=code.replace('self.blocking_tiles = list()','self.blocking_tiles = none_map()')
             code=code.replace('"[B.tile_x],[B.tile_y]"','(B.tile_x, B.tile_y)').replace('"[nx],[ny]"','(nx, ny)')
             code=code.replace('"0|[nx],[ny]|[nx],[ny]"','(0, nx, ny, nx, ny)')
