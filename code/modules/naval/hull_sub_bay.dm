@@ -1,0 +1,78 @@
+// ============================================================
+// Submersible bay: a large submarine carries a personal submersible
+// (underwater bases plan, step 6)
+// ------------------------------------------------------------
+// A bay is a cradle fitted to a commissioned hull's deck. While she is dived
+// a personal submersible close by on the seabed docks into it the way it
+// docks under a moon pool (naval/personal_submersible.dm): it sits on the
+// cradle inside her, its hatch opens onto her deck, and it goes where she
+// goes. A submersible charger within reach charges it. Launching drops it
+// onto the clear seabed beside her, or onto open water beside her when she
+// is on the surface.
+// ============================================================
+
+// How far from the bay the submersible may be put out.
+#define HULL_SUB_BAY_LAUNCH_RANGE 3
+
+/obj/structure/hull_sub_bay
+	name = "submersible bay"
+	desc = "A cradle, lock-out trunk and handling gear for a personal submersible, built on a submarine's deck. While she is dived, a submersible close by can dock into it and be carried."
+	icon = 'icons/obj/machines/submarine.dmi'
+	icon_state = "steel_grid"
+	layer = 2.1
+	anchored = TRUE
+	density = FALSE
+	not_movable = TRUE
+	flammable = FALSE
+
+/obj/structure/hull_sub_bay/proc/ledger()
+	var/datum/hull_ledger/L = hull_ledger_at(get_turf(src))
+	return (L && L.craft) ? L : null
+
+/obj/structure/hull_sub_bay/proc/dived()
+	var/datum/hull_ledger/L = ledger()
+	return L && L.dived
+
+// The cradle, while it is on a commissioned hull.
+/obj/structure/hull_sub_bay/submersible_dock_site()
+	return ledger() ? get_turf(src) : null
+
+// TRUE when a submersible may be put out onto T.
+/obj/structure/hull_sub_bay/proc/launch_clear(turf/T, dived)
+	if (!T || T.density || T.iscovered() || craft_at(T))
+		return FALSE
+	if (dived ? !sea_layer_cell(T) : (!istype(T, /turf/floor/beach/water) || sea_layer_cell(T)))
+		return FALSE
+	for (var/atom/movable/A in T)
+		if (A.density)
+			return FALSE
+	return TRUE
+
+// The nearest clear sea beside her, or null.
+/obj/structure/hull_sub_bay/proc/launch_site_near()
+	var/turf/here = get_turf(src)
+	if (!here || !ledger())
+		return null
+	var/dived = dived()
+	for (var/r in 1 to HULL_SUB_BAY_LAUNCH_RANGE)
+		for (var/turf/T in orange(r, here))
+			if (get_dist(here, T) == r && launch_clear(T, dived))
+				return T
+	return null
+
+/obj/structure/hull_sub_bay/submersible_launch_site()
+	return launch_site_near()
+
+/obj/structure/hull_sub_bay/examine(mob/user)
+	. = ..()
+	var/datum/hull_ledger/L = ledger()
+	if (!L)
+		to_chat(user, SPAN_NOTICE("It serves no hull here. Build it on the deck of a commissioned hull."))
+		return
+	var/obj/structure/submersible/S = submersible_in_bay(src)
+	if (S)
+		to_chat(user, SPAN_NOTICE("\The [S] sits in the cradle."))
+	else
+		to_chat(user, SPAN_NOTICE(L.dived ? "The cradle is empty. A submersible close by can dock." : "The cradle is empty. A submersible can dock while she is dived."))
+
+#undef HULL_SUB_BAY_LAUNCH_RANGE

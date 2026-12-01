@@ -245,6 +245,22 @@ frees both slots, a station cannot grow a deck onto a plane lent to a ship,
 a restart finds her decks again, five decks or six modules on one deck are
 refused and four decks fly.
 
+## Spacecraft plans
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/spacecraft_plan_probe.dm 300
+```
+
+`spacecraft_plan_probe.dm` checks spacecraft plans
+(`code/modules/space/spacecraft_plan.dm`, `spacecraft_plan_checks.dm`): the
+ready-made plans have no errors and read back from their codes, a node over a
+node joins two decks, bunks, steel and kits are counted, malformed codes are
+refused, each check fires (no bridge, two bridges, a loose deck, a node with
+no node over it, six modules on a deck, no airlock as a warning), the
+freighter is refused with no kits and built to plan from a crate of kits with
+its lower deck on a lent berth plane, a built ship says so, the helm draws
+her plan back, and a one-deck cutter is built around a lone bridge.
+
 ## Encounter sites
 
 ```

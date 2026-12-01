@@ -1363,6 +1363,9 @@
 								hit = TRUE
 								break
 
+				// A shot into open water only throws up spray (naval_gun_drill.dm).
+				if (hit && !nuclear && cannon_shot_splash(target))
+					return
 				if (hit)
 					playsound(target, "artillery_in", 280, FALSE, 8)
 					spawn (10)

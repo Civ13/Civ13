@@ -72,6 +72,16 @@ Each age has its own instruments. Hold one and use it in hand to open its song w
 
 At most ten notes of a chord sound at once from one instrument; any more are dropped. Everyone within about 15 tiles hears it.
 
+### Playing from a MIDI keyboard
+
+You can play live from a MIDI keyboard plugged into your computer, or from an on-screen piano such as VMPK:
+
+1. Plug in the keyboard before you start the Civ13 launcher. For VMPK, install a virtual MIDI cable such as loopMIDI, add a port, and set VMPK's MIDI output to that port.
+2. Join the game from the launcher. When it finds a keyboard it says "MIDI keyboard on".
+3. Hold an instrument, or stand next to a piano, and play. Each key you press sounds on that instrument.
+
+You can play up to 20 notes a second, and up to ten notes at once. If you travel to another land, join again from the launcher to reconnect the keyboard.
+
 ## Sheet music
 
 - **Writing it down.** Compose a song in an instrument's song window, hold a blank sheet of plain paper and choose **Write It Down on Held Paper**. Give it a title and the paper becomes sheet music with your name on it.

@@ -92,3 +92,28 @@ var/nb_failures = 0
 			still++
 	nb_check(still == 0, "every gun on the ordered side fired")
 	nb_check(south.loaded.len == 1 && enemy.loaded.len == 1, "the other side and the enemy stay loaded")
+
+	// Gun drill: a crewman at a gun reloads it from shot beside it.
+	var/obj/structure/cannon/drilled = north[1]
+	nb_check(!gun_drill_after_fire(drilled), "a gun with nobody at it is not reloaded")
+	var/mob/living/human/broadside_probe/hand = new(locate(drilled.x, drilled.y - 1, 1))
+	hand.stat = CONSCIOUS
+	var/mob/living/human/broadside_probe/stranger = new(locate(drilled.x + 1, drilled.y + 1, 1))
+	stranger.stat = CONSCIOUS
+	var/list/crew = gun_drill_crew(drilled)
+	nb_check(crew.len == 1 && (hand in crew), "the crew is the hands on deck beside the gun, not those off the ship")
+	nb_check(gun_drill_time(1) == 100 && gun_drill_time(2) == 70 && gun_drill_time(5) == 40, "more hands reload sooner")
+	nb_check(gun_drill_after_fire(drilled), "the drill starts for a manned gun")
+	sleep(110)
+	nb_check(!drilled.loaded.len, "with no shot in reach the gun stays empty")
+	var/obj/item/cannon_ball/ball = new(locate(drilled.x - 1, drilled.y - 1, 1))
+	gun_drill_after_fire(drilled)
+	sleep(110)
+	nb_check(drilled.loaded.len == 1 && ball.loc == drilled, "the crew loads the shot lying beside the gun")
+
+	// Shots into open water splash.
+	var/turf/sea = locate(20, 20, 1)
+	sea.ChangeTurf(/turf/floor/beach/water/deep)
+	sea = locate(20, 20, 1)
+	nb_check(shot_lands_in_water(sea) && !shot_lands_in_water(locate(20, 8, 1)), "open water takes a splash, a deck does not")
+	nb_check(cannon_shot_splash(sea) && (locate(/obj/effect/shot_splash) in sea), "a shot into the sea throws up spray")
