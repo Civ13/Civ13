@@ -230,12 +230,20 @@ unchanged.
 ## Phased PRs
 
 1. **Rite core.** Lead an offering, consent alerts, vigil, eligibility gates,
-   `offered_to_god`, death legacy skip with `"offered"`, revival refusal,
-   weakness skip, staff log and kill switch, balance JSON. Needs the clergy
-   plan's sanctified clergy and holy sites for the leader and place; until
-   those land it can run at any faith altar with any other faith member.
-2. **Offering rank.** Shared player record, learning bonus hooks in
-   scholarship, research reading and skill gains, the accolade if public.
+   `offered_to_god`, death legacy skip with `"offered"`, weakness skip, staff
+   log and kill switch, balance JSON. Revival refusal lands here too: if the
+   clergy plan's burial PR has not yet added `body_unrevivable()`, this PR
+   adds it (checking `offered_to_god`) in every revival path, and the clergy
+   PR adds its desecration flag to the same proc. Each offering is written to
+   the shared player records (`offering` kind) at the rite's end, so ranks are
+   never lost. The rite ships with `enabled` off in the balance JSON and is
+   switched on only once PR 2 is merged, so no one makes an irreversible
+   offering before its reward exists. Needs the clergy plan's sanctified
+   clergy and holy sites for the leader and place; until those land it can
+   run at any faith altar with any other faith member.
+2. **Offering rank.** Rank read from the `offering` records written by PR 1,
+   learning bonus hooks in scholarship, research reading and skill gains, the
+   accolade (the rite is public). Turns the rite on.
 3. **God favour (hidden).** Accept toggle in Set requirements, temple charge,
    martyr might. After the clergy plan's temple and might PRs.
 4. **Heir blessing.** Naming during the vigil, Inheritor's insight, travel
