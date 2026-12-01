@@ -348,7 +348,7 @@ An **automatic coupler** is a steel knuckle that takes the place of the hook and
 
 Examine the locomotive to see its notch, reverser, speed, a steam locomotive's pressure and water, and whether the train is too heavy for it.
 
-A moving train slides smoothly along the line with everyone and everything aboard. On straight track you can walk up and down a car while it moves and stay with it.
+A moving train slides smoothly along the line with everyone and everything aboard. Round bends and through switches each car follows its own rail, so the whole train bends with the track. On straight track you can walk up and down a car while it moves and stay with it.
 
 ### The instrument panel
 
@@ -505,6 +505,8 @@ A cab coming up to a section board is told whether the token is on the engine: i
 | --- | --- | --- |
 | Station name board | 4 wood | Stand it beside the track at a station, on the first tile a passing train's side leaves clear, and use a **pen** on it to write the station's name. Everybody aboard a train that comes within ten tiles of it, from either direction, is told where the train is coming into. |
 | Hand lamp | 2 iron | Use it in your hand to turn the shade: white, red, green, then out. It lights the ground around you in that colour. |
+
+**Planning a journey.** Use a named station board with an empty hand to pick another named station the track reaches. Stations on this line are listed, and so are stations in other lands where the line runs on over a border and meets track on the far side. If an engine is stopped within three tiles of the board, it is set for that station. The driver is told which border to drive out over in each land, and again after each crossing. The journey ends when the train comes up to that station's board. Nothing moves by itself: you still drive every tile. Use the board again to clear the journey.
 
 Both are from the **Rail & Steam** node. A platform needs nothing special: car decks are level with the ground, so lay any floor you like beside the track.
 

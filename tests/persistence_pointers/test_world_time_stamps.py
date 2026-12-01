@@ -23,6 +23,7 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
     'civilization': 'regex hit on a comparison, not an assignment',
+    'next_burst': 'declared var/tmp on the Huey (huey_assault.dm), which has should_save FALSE',
     'last_send': 'declared var/tmp on the circuit Network Port (network_port.dm); circuits are never saved',
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
     'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
@@ -42,6 +43,9 @@ REVIEWED = {
     'original_job_title': 'regex hit on a comparison, not an assignment',
     'move_delay': 'assigned on client, not on the saved gun',
     'last_action': 'grabs are never saved (should_save = FALSE)',
+    'next_exchange': 'declared var/tmp on interconnector stations (subsea_interconnector.dm), so never saved',
+    'peer_at': 'declared var/tmp on interconnector stations (subsea_interconnector.dm), so never saved',
+    'wear_due': 'declared var/tmp on interconnector stations (subsea_interconnector.dm), so never saved',
     'last_preview': 'declared var/tmp on the ship\'s draught (ship_designer.dm): a summary rate limit, never saved',
     'stopped_until': 'football map mode is not persistent',
     'round_deadline': 'extraction raid instances are not persistent',

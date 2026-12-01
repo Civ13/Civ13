@@ -32,7 +32,7 @@ class TrainEdgeContracts(unittest.TestCase):
         self.assertLess(drive.index('driving = FALSE'), drive.index('train_edge_reached(at_edge, 1)'))
 
     def test_payload_fields_are_admitted_and_validated(self):
-        self.assertIn('"rail_trip", "rail_seat", "train"))', TRAVEL)
+        self.assertIn('"rail_trip", "rail_seat", "train", "rail_journey"))', TRAVEL)
         self.assertIn('if(!train_edge_payload_ok(P)) return null', TRAVEL)
         self.assertIn('!islist(P["train"])) return null', TRAVEL)
         self.assertIn('findtext(payload, "\\"train\\":")', TRAVEL)
@@ -44,6 +44,19 @@ class TrainEdgeContracts(unittest.TestCase):
         self.assertIn('train_edge_arrived(H, P, incoming)', arrive)
         replay = body(TRAVEL, '/proc/region_travel_replay_departure(', '/proc/region_travel_build(')
         self.assertIn('train_edge_replayed(H, P)', replay)
+
+    def test_journeys_ride_with_the_train(self):
+        journeys = (ROOT / 'code/modules/persistence/train_journeys.dm').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\persistence\\train_journeys.dm"', DME)
+        self.assertIn('.["rail_journeys"] = rail_journey_advert()', SHARD)
+        self.assertIn('rail_journey_clean_advert(reply["rail_journeys"], peer["railheads"])', SHARD)
+        self.assertIn('extra["rail_journey"] = journey', EDGE)
+        self.assertIn('rail_journey_arrived(head, P["rail_journey"], H)', EDGE)
+        self.assertIn('rail_journey_arrived(again, journey, null)', EDGE)
+        self.assertIn('(isnull(P["train"]) || !rail_journey_ok(P["rail_journey"]))', EDGE)
+        # Planning never moves anything: no transfer or deletion in the planner.
+        for operation in ('depart_party(', 'forceMove(', 'qdel('):
+            self.assertNotIn(operation, journeys)
 
     def test_railheads_are_advertised_and_cleaned(self):
         self.assertIn('.["railheads"] = train_edge_railheads()', SHARD)

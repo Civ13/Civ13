@@ -314,7 +314,7 @@ var/global/flood_draw_revision = 0
 /client/proc/flood_refresh_view()
 	var/turf/centre = get_turf(eye)
 	var/datum/river_flood/F = map && map.river_flood()
-	if (!centre || !F || (!F.flooding && !F.fords_open && centre.z != F.cellar_z()))
+	if (!centre || !F || (!F.flooding && !F.fords_open && !F.silt_showing && centre.z != F.cellar_z()))
 		var/had_candidates = !!length(flood_image_origins)
 		flood_image_origins = null
 		flood_drawn_revision = -1
@@ -355,6 +355,8 @@ var/global/flood_draw_revision = 0
 				var/turf/T = locate(x, y, centre.z)
 				if (river_ford_at(T))
 					candidates[flood_image(T, "ford")] = T
+	// Dried silt where a flood has gone down (flood_extras.dm).
+	F.silt_candidates(candidates, x0 + 1, y0 + 1, x1 - 1, y1 - 1, centre.z)
 	if (!any)
 		flood_image_origins = candidates.len ? candidates : null
 		return TRUE

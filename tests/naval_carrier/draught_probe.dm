@@ -333,6 +333,20 @@ var/naval_runtime_error = FALSE
 			turn_ok += heading
 	naval_check(turn_ok.len == 4, "laying a sheet on the berth is the inverse of drawing her lines, every heading")
 	naval_check(piece_material(new /obj/item/stack/material/iron) == "iron" && piece_material(new /obj/item/stack/material/woodplank) == "planks", "iron and planks pay for slipway pieces")
+	// The submarine fittings: the diving station is paid for in electronics.
+	var/datum/ship_draught/diver = draught_box(3, 5, "Pike")
+	diver.set_piece(1, 3, "BT")
+	diver.set_piece(1, 2, "DV", EAST)
+	diver.set_piece(0, 3, "SB")
+	diver.set_piece(2, 3, "CR", WEST)
+	var/datum/ship_draught/diver_back = ship_draught_from_code(diver.to_code())
+	var/list/diver_cost = diver.costs()
+	var/datum/slipway_design/draught/diver_plan = slipway_draught_plan(diver)
+	var/list/diver_spent = diver_plan.spent(diver_plan.total_pieces(), list())
+	naval_check(diver_back && diver_back.to_code() == diver.to_code() && diver_back.piece_count("DV") == 1 && diver_back.cell(1, 2)[3] == EAST, "a draught with submarine fittings reads back from its code")
+	naval_check(diver_cost["electronics"] == 30 && diver_spent["electronics"] == 30 && diver_spent["steel"] == diver_cost["steel"], "a diving station costs 30 electronics on the sheet and on the slipway ([diver.costs_text()])")
+	naval_check(piece_material(new /obj/item/stack/material/electronics) == "electronics" && piece_material_stack("electronics") == /obj/item/stack/material/electronics, "electronics pay for slipway pieces and are given back as electronics")
+	qdel(diver_back)
 	var/datum/ship_draught/skiff = new
 	skiff.name = "Tern"
 	for (var/x = 0, x < 3, x++)

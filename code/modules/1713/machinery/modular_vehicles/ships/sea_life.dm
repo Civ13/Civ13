@@ -71,8 +71,9 @@ var/global/list/sea_noises = list()
 /proc/sea_diver(mob/living/M)
 	if (!istype(M) || M.stat == DEAD || istype(M, /mob/living/simple_animal/sea))
 		return FALSE
-	var/turf/T = get_turf(M)
-	return sea_layer_cell(T) && !T.iscovered()
+	// Crew sealed inside a submersible are not out in the water.
+	var/turf/T = M.loc
+	return istype(T) && sea_layer_cell(T) && !T.iscovered()
 
 // TRUE when M carries or wears a lit lamp.
 /proc/sea_lamp_lit(mob/living/M)
@@ -298,6 +299,9 @@ var/global/list/sea_noises = list()
 	for (var/obj/structure/vehicleparts/shipwheel/W in range(lamp_range, src))
 		if (W.light_range > 0)
 			return get_turf(W)
+	for (var/obj/structure/submersible/P in range(lamp_range, src))
+		if (P.lamps_lit())
+			return get_turf(P)
 	return sea_noise_heard(get_turf(src))
 
 // Bites L: armour helps, and a diver's sealed suit is torn a little.
@@ -573,8 +577,11 @@ var/global/list/sea_noises = list()
 	var/zone_max
 	var/density // animals per 1000 cells of its zones, up to max_target
 	var/needs_crevice = FALSE
+	// Percent chance it is tried around a visitor in a cycle: rare kinds turn
+	// up only now and then (sea_predators.dm).
+	var/rarity = 100
 
-/datum/on_demand_kind/sea/New(_name, _path, _zmin, _zmax, _density, _max, _hmin = 1, _hmax = 1, _crevice = FALSE)
+/datum/on_demand_kind/sea/New(_name, _path, _zmin, _zmax, _density, _max, _hmin = 1, _hmax = 1, _crevice = FALSE, _rarity = 100)
 	..()
 	name = _name
 	path = _path
@@ -585,6 +592,7 @@ var/global/list/sea_noises = list()
 	herd_min = _hmin
 	herd_max = _hmax
 	needs_crevice = _crevice
+	rarity = _rarity
 
 /proc/sea_life_species()
 	return list(
@@ -593,6 +601,11 @@ var/global/list/sea_noises = list()
 		new /datum/on_demand_kind/sea("kelp turtle", /mob/living/simple_animal/sea/kelp_turtle, SEA_ZONE_SHELF, SEA_ZONE_SHELF, 0.5, 10, 1, 2),
 		new /datum/on_demand_kind/sea("reef eel", /mob/living/simple_animal/sea/reef_eel, SEA_ZONE_SHELF, SEA_ZONE_OPEN, 0.3, 12, 1, 1, TRUE),
 		new /datum/on_demand_kind/sea("drift jelly", /mob/living/simple_animal/sea/drift_jelly, SEA_ZONE_OPEN, SEA_ZONE_DEEP, 0.8, 25, 1, 3),
+		// Predators (sea_predators.dm).
+		new /datum/on_demand_kind/sea("grey hunter shark", /mob/living/simple_animal/sea/predator/hunter_shark, SEA_ZONE_OPEN, SEA_ZONE_DEEP, 0.3, 12, 2, 3, FALSE, 40),
+		new /datum/on_demand_kind/sea("bone crab", /mob/living/simple_animal/sea/predator/bone_crab, SEA_ZONE_DEEP, SEA_ZONE_ABYSS, 0.5, 12, 1, 2),
+		new /datum/on_demand_kind/sea("deep ray", /mob/living/simple_animal/sea/predator/great/deep_ray, SEA_ZONE_DEEP, SEA_ZONE_ABYSS, 0.15, 3, 1, 1, FALSE, 15),
+		new /datum/on_demand_kind/sea("abyssal hunter", /mob/living/simple_animal/sea/predator/great/abyssal_hunter, SEA_ZONE_ABYSS, SEA_ZONE_ABYSS, 0.4, 2, 1, 1, FALSE, 10),
 	)
 
 var/global/list/sea_life_table = null
@@ -642,6 +655,13 @@ var/global/sea_life_last_report = "not started"
 
 /datum/on_demand_population/sea_life/cap()
 	return map ? map.sea_life_cap : 0
+
+// Rare kinds are tried only now and then around each visitor.
+/datum/on_demand_population/sea_life/kinds_near(turf/V)
+	. = list()
+	for (var/datum/on_demand_kind/sea/K in kinds())
+		if (K.rarity >= 100 || prob(K.rarity))
+			. += K
 
 /datum/on_demand_population/sea_life/kind_ceiling(datum/on_demand_kind/K)
 	return sea_species_target(K)

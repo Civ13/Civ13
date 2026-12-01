@@ -546,6 +546,10 @@ SUITES = {
         'tests/save_movement/source_adapter.py',)},
     'lighting_overlay_idle': {'files': ('tests/lighting_idle/test_idle.py',),
         'paths': ('tests/lighting_idle/', 'code/processes/lighting/overlays.dm')},
+    'door_lighting': {'files': ('tests/door_lighting/test_door_lighting.py',), 'paths': (
+        'tests/door_lighting/', 'code/game/objects/structures/door.dm',
+        'code/game/objects/structures/key_doors/key_door.dm', 'code/modules/lighting/lighting_turf.dm'),
+        'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'curtain_lighting': {'files': ('tests/curtain_lighting/test_curtain_lighting.py',), 'paths': (
         'tests/curtain_lighting/', 'code/game/objects/structures/curtains.dm'), 'shared_paths': (
         'tests/save_movement/source_adapter.py',)},
@@ -817,6 +821,12 @@ SUITES = {
         'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/region_travel.dm',
             'code/modules/persistence/region_home.dm', 'code/modules/persistence/shard_group.dm',
             'code/modules/multiz/dug_underground.dm', 'tools/procedural_maps/mine.py', 'scripts/shard-group/shard_group.py')},
+    # Buried Ruins: treasure maps, the stair, the ruin world and its generator (offline checks).
+    'ruin_maps': {'files': ('tests/ruin_maps/test_ruin_maps.py',),
+        'paths': ('tests/ruin_maps/', 'code/modules/persistence/ruin_maps.dm', 'code/modules/persistence/ruin_world.dm',
+                  'tools/procedural_maps/ruin.py', 'docs/treasure-maps/'),
+        'shared_paths': ('civ13.dme', 'code/modules/persistence/mine_world.dm', 'code/modules/persistence/mine_heads.dm',
+            'code/modules/persistence/shard_group.dm', 'code/modules/naval/treasure.dm', 'code/game/turfs/floor_attackby.dm')},
     'island_access': {'files': ('tests/island_access/test_source.py',),
         'paths': ('tests/island_access/', 'code/modules/naval/island_access.dm'),
         'shared_paths': ('civ13.dme', 'code/modules/naval/island_claim.dm', 'code/modules/naval/ship_crossing.dm',
@@ -1231,6 +1241,7 @@ SUITES = {
                            'tests/gaia_host/test_doorman.py', 'tests/gaia_host/test_wait_group.py',
                            'tests/gaia_host/test_relay.py', 'tests/gaia_host/test_mobile_host.py',
                            'tests/gaia_host/test_expedition_slots.py', 'tests/gaia_host/test_mine_slots.py',
+                           'tests/gaia_host/test_ruin_slots.py',
                            'tests/gaia_host/test_underground_migration.py'),
         'paths': ('tests/gaia_host/', 'scripts/gaia-host/', 'scripts/shard-group/', 'scripts/windows/host/'),
         'shared_paths': ('scripts/nomads-lifecycle/supervisor.py',)},
@@ -1795,7 +1806,9 @@ SUITES = {
             'code/modules/space/station_plan.dm', 'code/modules/space/station_plan_checks.dm',
             'code/modules/space/station_designer.dm', 'scripts/build_station_designer_icons.py',
             'icons/station_designer/', 'code/modules/space/seabase_designer.dm', 'code/modules/space/seabase_plan.dm',
-            'scripts/build_seabase_designer_icons.py', 'icons/seabase_designer/', 'code/modules/naval/design_sketches.dm')},
+            'scripts/build_seabase_designer_icons.py', 'icons/seabase_designer/', 'code/modules/naval/design_sketches.dm',
+            'code/modules/space/spacecraft_designer.dm', 'code/modules/space/spacecraft_plan.dm', 'code/modules/space/spacecraft_plan_checks.dm',
+            'scripts/build_spacecraft_designer_icons.py', 'icons/spacecraft_designer/')},
     # Stdlib-only: train sheets' stock cars cost their kits, every part is
     # described and the rail works is wired. The native probe is probe.dm.
     'train_draught': {'files': ('tests/train_draught/test_train_sheet.py', 'tests/train_draught/test_designer_pictures.py'),
@@ -2592,6 +2605,10 @@ SUITES = {
                          'code/game/mob/living/carbon/human/human_stats.dm')},
     # Only stdlib source contracts; the shared DM inputs stay unmapped so their
     # existing all-suite fallback and other owners' coverage remain intact.
+    'smart_hub_assistant': {'files': ('tests/player_help/test_smart_hub_assistant.py',),
+        'paths': ('tests/player_help/test_smart_hub_assistant.py',),
+        'shared_paths': ('scripts/player_help_bridge.py', 'code/game/mob/player_help.dm',
+                         'code/modules/1713/smart_home_assistant.dm')},
     'help_tab_links': {'files': ('tests/player_help/test_help_links.py',),
         'paths': (), 'shared_paths': ('code/modules/client/client_verbs.dm',
                                      'code/game/mob/crafting_atlas.dm')},
@@ -3334,6 +3351,7 @@ SUITES = {
             'code/modules/naval/ship_designer.dm', 'code/modules/naval/sub_designer.dm',
             'code/modules/naval/air_designer.dm', 'code/modules/craft/vehicle_designer.dm',
             'code/modules/1713/train_designer.dm', 'code/modules/space/station_designer.dm', 'code/modules/space/seabase_designer.dm', 'code/modules/space/seabase_plan.dm',
+            'code/modules/space/spacecraft_designer.dm', 'code/modules/space/spacecraft_plan.dm',
             'code/game/objects/house_designer.dm')},
     'modern_bridges': {'files': ('tests/modern_bridges/test_sources.py',),
         'paths': ('tests/modern_bridges/', 'code/modules/1713/bridges.dm', 'code/modules/1713/offshore_rig.dm')},

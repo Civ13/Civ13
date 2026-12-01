@@ -63,7 +63,8 @@
 	var/datum/ocean_site/S = site()
 	return S ? locate(S.x + mark_dx, S.y + mark_dy, ocean_site_level()) : null
 
-/obj/item/sea_treasure_map/proc/read_text()
+// What the map says to user, wherever they stand.
+/obj/item/sea_treasure_map/proc/read_text(mob/user)
 	if (dug)
 		return "The X on this map has been dug out."
 	var/datum/ocean_site/S = site()
@@ -78,15 +79,19 @@
 /obj/item/sea_treasure_map/examine(mob/user, distance = -1)
 	. = ..()
 	if (get_dist(user, src) <= 1)
-		to_chat(user, SPAN_NOTICE(read_text()))
+		to_chat(user, SPAN_NOTICE(read_text(user)))
 
 /obj/item/sea_treasure_map/attack_self(mob/living/human/H)
 	if (!istype(H))
 		return
-	to_chat(H, SPAN_NOTICE(read_text()))
+	to_chat(H, SPAN_NOTICE(read_text(H)))
 	var/obj/item/shovel = H.get_inactive_hand()
 	if (!dug && shovel && is_tool(shovel, TOOL_SHOVEL))
-		sea_treasure_dig(src, H)
+		dig(H)
+
+// Digs at the X (a land's ruin map digs a stair instead: ruin_maps.dm).
+/obj/item/sea_treasure_map/proc/dig(mob/living/human/H)
+	return sea_treasure_dig(src, H)
 
 // Why the cache cannot be dug where H stands, or null.
 /proc/sea_treasure_dig_refusal(obj/item/sea_treasure_map/M, mob/living/human/H)
