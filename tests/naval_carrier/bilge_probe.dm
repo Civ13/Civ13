@@ -941,8 +941,37 @@ var/naval_runtime_error = FALSE
 	var/list/hands = L.capstan_hands(H)
 	naval_check(hands.len == 1 && (hand in hands) && !(ashore in hands), "a hand beside her capstan is counted, one ashore is not")
 	naval_check(!length(L.capstan_hands(hand)), "the one giving the order is not counted twice")
+	var/datum/anchor_shanty/verse = new(L, tiller, H, 40)
+	L.anchor_shanty = verse
+	verse.next_beat()
+	naval_check(verse.beat == 1 && verse.timer, "anchored crew work starts a bounded shanty")
+	naval_check(local_performance_volume(0, 5) == 100 && local_performance_volume(2, 5) == 70 && local_performance_volume(5, 5) == 25 && local_performance_volume(6, 5) == 0, "shanty volume falls with tile distance and stops past five tiles")
+	naval_check(verse.listener_volume(H, H) == 100 && verse.listener_volume(H, hand) == 25 && !verse.listener_volume(H, ashore), "distance is taken from the call, and an off-ship listener is excluded")
+	hand.ear_deaf = 10
+	naval_check(!verse.listener_volume(H, hand), "a deaf listener receives no audible shanty")
+	hand.ear_deaf = 0
+	L.toggle_shanty_hand(ashore, cap)
+	L.toggle_shanty_hand(hand, cap)
+	naval_check((hand in L.shanty_hands) && !(ashore in L.shanty_hands), "only a hand beside the ship's capstan can join the chorus")
+	L.toggle_shanty_hand(H, cap)
+	naval_check(!(H in L.shanty_hands), "the leader is not also counted in the chorus")
+	L.toggle_shanty_hand(hand, cap)
+	naval_check(!length(L.shanty_hands), "a chorus member can leave without changing the hauling crew")
+	L.toggle_shanty_hand(hand, cap)
+	verse.beat = 2
+	verse.beat_sources()
+	naval_check((hand in L.shanty_hands) && L.shanty_hands[hand] == cap, "a hand who joined earlier stays in the chorus at their capstan")
+	verse.beat = 6
+	var/first_session = verse.session
+	deltimer(verse.timer)
+	verse.next_beat()
+	naval_check(verse.beat == 1 && verse.session != first_session, "a long weigh sings the verse again as a new cue session")
+	L.shanty_hands = null
+	qdel(verse)
+	naval_check(!L.anchor_shanty && C.anchored, "ending a shanty releases the session but leaves anchor work alone")
 	var/started = world.time
-	naval_check(tiller.weigh_anchor(H) && !C.anchored, "her anchor is weighed")
+	naval_check(tiller.weigh_anchor(H, TRUE) && !C.anchored, "her anchor is weighed")
+	naval_check(!L.anchor_shanty, "weighing the anchor clears the active shanty")
 	naval_check(world.time - started >= 40 && world.time - started < 80, "with a hand at the capstan it takes half as long ([world.time - started])")
 	C.set_anchor(TRUE)
 	H.loc = locate(10, 11, 2)

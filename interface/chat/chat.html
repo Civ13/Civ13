@@ -832,6 +832,8 @@
         <div class="translate-config">
             <label><input id="chat-tts-on" type="checkbox"> Read incoming IC speech aloud on this device</label>
             <p class="hint" id="chat-tts-status" role="status"></p>
+            <label><input id="chat-shanty-on" type="checkbox"> Sing sea shanties aloud on this device</label>
+            <p class="hint" id="chat-shanty-status" role="status"></p>
             <button id="chat-tts-preview" type="button">Preview local voice</button>
             <p class="hint">
                 <label>Experimental local voice worker pairing code
@@ -2178,6 +2180,24 @@
             && typeof window.TextDecoder === 'function' && typeof window.AbortController === 'function';
         let localVoiceKey = '';
         let localVoiceAudio = null;
+        // Sea shanties: a separate opt-in that reuses the same local voices.
+        const SHANTY_KEY = 'civ13-chat-shanty-v1';
+        // A line that has started may finish this far past its beat.
+        const SHANTY_TAIL_MS = 500;
+        let shantiesEnabled = false;
+        let activeShanty = null;
+        let lastShantySession = '';
+        let lastShantyBeat = 0;
+
+        // Original fixed verse. Never synthesize arbitrary text from a ship cue.
+        const ANCHOR_SHANTY = [
+            'Hands to the capstan!',
+            'Heave, hearties, heave!',
+            'Bring her cable home!',
+            'Heave, hearties, heave!',
+            'Lift her from the deep!',
+            'Up she comes - heave!',
+        ];
 
         function localVoiceReady() {
             return !!(localVoiceKey && localVoiceAudio && localVoiceAudio.state === 'running');
@@ -2191,10 +2211,16 @@
             } catch (e) { /* The browser's local voice can still work. */ }
         }
 
-        function speakWithWorker(text, voice, onDone) {
+        function speakWithWorker(text, voice, onDone, shanty) {
             const context = localVoiceAudio;
             const controller = new AbortController();
             const nodes = new Set();
+            let output = context.destination;
+            if (shanty) {
+                output = context.createGain();
+                output.gain.value = shanty.volume;
+                output.connect(context.destination);
+            }
             let end = 0;
             let received = 0;
             let sampleCount = 0;
@@ -2207,26 +2233,37 @@
             let firstChunk = null;
             const job = { cancel: stop };
             activeLocalSpeech = job;
+            activeShanty = shanty ? shanty.session : null;
 
             function stop(abort = true) {
                 clearTimeout(deadline);
                 clearTimeout(firstChunk);
                 if (abort) controller.abort();
-                nodes.forEach(function (node) {
-                    node.onended = null;
-                    try { node.stop(); } catch (e) { /* already ended */ }
-                    node.disconnect();
-                });
+                const live = Array.from(nodes);
                 nodes.clear();
+                function release() {
+                    live.forEach(function (node) {
+                        node.onended = null;
+                        try { node.stop(); } catch (e) { /* already ended */ }
+                        node.disconnect();
+                    });
+                    if (output !== context.destination) output.disconnect();
+                }
+                if (!shanty || !live.length) return release();
+                // Fade a cut-off shanty line instead of clicking mid-sample.
+                try { output.gain.setTargetAtTime(0, context.currentTime, 0.015); } catch (e) { return release(); }
+                setTimeout(release, 60);
             }
 
             function complete(ok) {
                 if (activeLocalSpeech !== job) return;
                 activeLocalSpeech = null;
+                activeShanty = null;
                 stop(!ok);
-                // Never repeat a line that has already begun playing.
-                if (!ok && !sampleCount && voice && (onDone || (localSpeechEnabled && tabShows(activeTab, 'ic')))) {
-                    return speakLocally(text, voice, onDone);
+                // Never repeat a line that has already begun playing. A shanty
+                // line is dropped instead, so one verse keeps one voice.
+                if (!ok && !sampleCount && voice && !shanty && (onDone || (localSpeechEnabled && tabShows(activeTab, 'ic')))) {
+                    return speakLocally(text, voice, onDone, shanty);
                 }
                 if (onDone) onDone(ok, engine, firstAudioMs);
                 nextLocalSpeech();
@@ -2249,7 +2286,7 @@
                 }
                 const node = context.createBufferSource();
                 node.buffer = audio;
-                node.connect(context.destination);
+                node.connect(output);
                 nodes.add(node);
                 node.onended = function () {
                     nodes.delete(node);
@@ -2303,21 +2340,25 @@
                     } else {
                         // A complete stream can contain more audio than the synthesis timeout.
                         const remainingMs = Math.max(0, Math.ceil((end - context.currentTime) * 1000));
-                        deadline = setTimeout(function () { complete(false); }, remainingMs + LOCAL_VOICE_PLAYBACK_GRACE_MS);
+                        const graceMs = shanty ? Math.max(0, shanty.until + SHANTY_TAIL_MS - Date.now()) : remainingMs + LOCAL_VOICE_PLAYBACK_GRACE_MS;
+                        deadline = setTimeout(function () { complete(false); }, graceMs);
                     }
                 } finally {
                     reader.releaseLock();
                 }
             }
 
-            firstChunk = setTimeout(function () { complete(false); }, LOCAL_VOICE_FIRST_CHUNK_MS);
-            deadline = setTimeout(function () { complete(false); }, TTS_DEADLINE_MS);
+            // A shanty line that cannot start within its beat is dropped, not delayed.
+            const startMs = shanty ? Math.max(0, shanty.until - Date.now()) : LOCAL_VOICE_FIRST_CHUNK_MS;
+            const limitMs = shanty ? startMs + SHANTY_TAIL_MS : TTS_DEADLINE_MS;
+            firstChunk = setTimeout(function () { complete(false); }, Math.min(LOCAL_VOICE_FIRST_CHUNK_MS, startMs));
+            deadline = setTimeout(function () { complete(false); }, limitMs);
             read().catch(function () { complete(false); });
         }
 
-        function playLocalSpeech(text, voice, onDone) {
-            if (localVoiceReady()) return speakWithWorker(text, voice, onDone);
-            if (voice) return speakLocally(text, voice, onDone);
+        function playLocalSpeech(text, voice, onDone, shanty) {
+            if (localVoiceReady()) return speakWithWorker(text, voice, onDone, shanty);
+            if (voice) return speakLocally(text, voice, onDone, shanty);
             if (onDone) onDone(false);
         }
 
@@ -2341,9 +2382,20 @@
             return !navigator.userActivation || navigator.userActivation.hasBeenActive;
         }
 
+        function updateShantyStatus(voice) {
+            const status = document.getElementById('chat-shanty-status');
+            if (!status) return;
+            if (!shantiesEnabled) status.textContent = 'Off. Shanty captions still appear in IC chat.';
+            else if (!localSpeech && !localVoiceKey) status.textContent = 'This chat browser does not support local speech. Captions still appear.';
+            else if (!voice && !localVoiceKey) status.textContent = 'No on-device speech voice is available. Captions still appear.';
+            else if (!voiceActivated()) status.textContent = 'Click in the chat to allow local speech.';
+            else status.textContent = 'Shanty lines are sung with the local voice above.';
+        }
+
         function updateLocalSpeechStatus() {
             const status = document.getElementById('chat-tts-status');
             const voice = localSpeechVoice();
+            updateShantyStatus(voice);
             document.getElementById('chat-tts-preview').disabled = !voice && !localVoiceKey;
             if (localVoiceKey) {
                 status.textContent = localSpeechEnabled ? 'Reading new, readable IC speech using local voices.'
@@ -2359,33 +2411,54 @@
 
         function cancelLocalSpeech() {
             localSpeechQueue.length = 0;
+            stopActiveSpeech();
+        }
+
+        // Stops the line playing now (worker or system voice) but keeps the queue.
+        function stopActiveSpeech() {
             if (!activeLocalSpeech) return;
             const active = activeLocalSpeech;
             activeLocalSpeech = null;
+            activeShanty = null;
             clearTimeout(localSpeechTimer);
             if (active.cancel) return active.cancel();
             try { localSpeech.cancel(); } catch (e) { /* keep chat usable */ }
         }
 
-        function speakLocally(text, voice, onDone) {
+        function speakLocally(text, voice, onDone, shanty) {
             try {
                 const utterance = new window.SpeechSynthesisUtterance(text);
                 utterance.voice = voice;
                 utterance.lang = voice.lang;
+                if (shanty) {
+                    // The lead is one natural voice; the chorus sits slightly higher.
+                    utterance.pitch = shanty.chorus ? 1.05 : 1;
+                    utterance.rate = 1.1;
+                    utterance.volume = shanty.volume;
+                }
                 activeLocalSpeech = utterance;
+                activeShanty = shanty ? shanty.session : null;
                 function finish(ok) {
                     if (activeLocalSpeech !== utterance) return;
                     clearTimeout(localSpeechTimer);
                     activeLocalSpeech = null;
+                    activeShanty = null;
                     if (onDone) onDone(ok);
                     nextLocalSpeech();
                 }
                 utterance.onend = function () { finish(true); };
                 utterance.onerror = function () { finish(false); };
                 localSpeechTimer = setTimeout(function () {
-                    cancelLocalSpeech();
-                    if (onDone) onDone(false);
-                }, TTS_DEADLINE_MS);
+                    if (activeLocalSpeech !== utterance) return;
+                    if (shanty) {
+                        // A beat ends with its slot; ordinary speech can resume.
+                        stopActiveSpeech();
+                        nextLocalSpeech();
+                    } else {
+                        cancelLocalSpeech();
+                        if (onDone) onDone(false);
+                    }
+                }, shanty ? Math.max(0, shanty.until + SHANTY_TAIL_MS - Date.now()) : TTS_DEADLINE_MS);
                 localSpeech.speak(utterance);
             } catch (e) {
                 cancelLocalSpeech();
@@ -2417,8 +2490,47 @@
             nextLocalSpeech();
         }
 
+        function receiveShanty(session, beat, duration, volume) {
+            if (!/^[0-9a-f]{32}$/.test(session) || !/^[0-6]$/.test(beat)
+                || !/^(?:0|[1-9]|1[0-9]|20)$/.test(duration)
+                || !/^(?:0|[1-9][0-9]?|100)$/.test(volume)) return;
+            beat = Number(beat);
+            duration = Number(duration);
+            volume = Number(volume);
+            if (beat === 0) {
+                if (duration !== 0 || volume !== 0) return;
+                if (activeShanty === session) {
+                    stopActiveSpeech();
+                    nextLocalSpeech();
+                }
+                return;
+            }
+            if (!duration || !volume || !ANCHOR_SHANTY[beat - 1]
+                || (lastShantySession === session && beat <= lastShantyBeat)) return;
+            lastShantySession = session;
+            lastShantyBeat = beat;
+            const chorus = beat % 2 === 0;
+            const line = ANCHOR_SHANTY[beat - 1];
+            // The markup and all its text come from this fixed local catalog.
+            displayMessage('<span class="chattype-ic"><i>' + (chorus ? 'The crew answer' : 'The shantyman calls')
+                + ': &quot;' + line + '&quot;</i></span>', false);
+            if (!shantiesEnabled || !voiceActivated() || !tabShows(activeTab, 'ic')) return;
+            // Do not queue late beats or interrupt ordinary speech. Installed
+            // voices, the paired worker and delivery latency affect the cadence.
+            const replaced = !!activeShanty;
+            if (replaced) stopActiveSpeech();
+            if (activeLocalSpeech) return;
+            const voice = localSpeechVoice();
+            if (!voice && !localVoiceReady()) {
+                if (replaced) nextLocalSpeech();
+                return;
+            }
+            playLocalSpeech(line, voice, null, { session, chorus, until: Date.now() + duration * 100, volume: volume / 100 });
+        }
+
         function setupLocalSpeech() {
             const option = document.getElementById('chat-tts-on');
+            const shantyOption = document.getElementById('chat-shanty-on');
             try {
                 const store = chatStorage();
                 localSpeechEnabled = !!store && store.getItem(TTS_KEY) === '1';
@@ -2430,6 +2542,25 @@
             const workerStatus = document.getElementById('chat-tts-worker-status');
             option.disabled = !localSpeech;
             code.disabled = pair.disabled = !localVoiceSupported;
+            try {
+                const store = chatStorage();
+                shantiesEnabled = !!store && store.getItem(SHANTY_KEY) === '1';
+            } catch (e) { /* off */ }
+            shantyOption.checked = shantiesEnabled;
+            shantyOption.disabled = !localSpeech;
+            shantyOption.addEventListener('change', function () {
+                shantiesEnabled = shantyOption.checked;
+                if (shantiesEnabled) resumeLocalVoice();
+                else if (activeShanty) {
+                    stopActiveSpeech();
+                    nextLocalSpeech();
+                }
+                try {
+                    const store = chatStorage();
+                    if (store) store.setItem(SHANTY_KEY, shantiesEnabled ? '1' : '0');
+                } catch (e) { /* this session only */ }
+                updateLocalSpeechStatus();
+            });
             workerStatus.textContent = localVoiceSupported ? 'Optional, on this device only. Paste the code from the running helper.'
                 : 'This chat browser cannot use the experimental worker.';
             pair.addEventListener('click', function () {
@@ -2441,7 +2572,7 @@
                 }
                 cancelLocalSpeech();
                 localVoiceKey = key;
-                forget.disabled = option.disabled = false;
+                forget.disabled = option.disabled = shantyOption.disabled = false;
                 resumeLocalVoice();
                 workerStatus.textContent = 'Code set for this window. Preview to test the connection.';
                 updateLocalSpeechStatus();
@@ -2450,14 +2581,17 @@
                 cancelLocalSpeech();
                 localVoiceKey = '';
                 forget.disabled = true;
-                option.disabled = !localSpeech;
+                option.disabled = shantyOption.disabled = !localSpeech;
                 workerStatus.textContent = 'Pairing code forgotten.';
                 updateLocalSpeechStatus();
             });
             option.addEventListener('change', function () {
                 localSpeechEnabled = option.checked;
-                if (!localSpeechEnabled) cancelLocalSpeech();
-                else resumeLocalVoice();
+                if (!localSpeechEnabled) {
+                    // Muting ordinary speech leaves a live shanty to its own toggle.
+                    localSpeechQueue.length = 0;
+                    if (!activeShanty) stopActiveSpeech();
+                } else resumeLocalVoice();
                 try {
                     const store = chatStorage();
                     if (store) store.setItem(TTS_KEY, localSpeechEnabled ? '1' : '0');
@@ -2608,6 +2742,7 @@
 
         // Expose to global scope for BYOND
         window.receiveMessage = receiveMessage;
+        window.receiveShanty = receiveShanty;
         window.receiveExamine = receiveExamine;
         window.clearChat = clearChat;
         window.setChatIdentity = setChatIdentity;
