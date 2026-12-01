@@ -14,7 +14,7 @@
 //   C13HOUSE/1/<name>/<tiles>/<notes>     house plans (game/objects/house_plan.dm)
 //   C13WATER/1/<name>/<mode>/<route>    waterworks plans (1713/waterworks_plan.dm)
 //   C13RAIL/1/<name>/<runs>/<curves>      rail plans (1713/rail_plan.dm)
-//   C13SUB, C13CAR, C13AIR, C13TRAIN, C13STATION, C13SEABASE  the other plans a ship's
+//   C13SUB, C13CAR, C13AIR, C13TRAIN, C13STATION, C13CRAFT, C13SEABASE  the other plans a ship's
 //                                         draught carries (naval/draught_kinds.dm,
 //                                         which also exports and imports them all)
 //   C13GUN/1/<name>/<parts>/<caliber>/<look>  gun blueprints (1713/gunsmithing/gun_design_code.dm)
@@ -81,6 +81,8 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 			return "a space station plan"
 		if ("SEABASE")
 			return "an underwater base plan"
+		if ("CRAFT")
+			return "a spacecraft plan"
 		if ("ROCKET")
 			return "a rocket sheet"
 		if ("HOUSE")

@@ -10,6 +10,16 @@
 /// The owner of planes lent to spacecraft decks where a place has no plane
 /// above or below for them (spacecraft.dm). Not a station.
 #define SPACECRAFT_BERTHS "berths"
+/// A spacecraft's size (spacecraft.dm): the most modules on one deck, on all
+/// her decks together, and the most decks.
+#define SPACECRAFT_MAX_MODULES 5
+#define SPACECRAFT_MAX_TOTAL_MODULES 12
+#define SPACECRAFT_MAX_DECKS 4
+/// Spacecraft plans (spacecraft_plan.dm): each deck a square grid of slots
+/// this many each way, one module pitch apart.
+#define SPACECRAFT_PLAN_SIDE 5
+#define SPACECRAFT_PLAN_MAX_CELLS 20
+#define DESIGN_CODE_CRAFT_MAX 260
 
 /// Orbital flight (orbital_flight.dm)
 /// The epoch (map.ordinal_age) orbit opens in: 1969, as the Moon.
