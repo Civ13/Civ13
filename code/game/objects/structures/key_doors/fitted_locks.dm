@@ -609,6 +609,8 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	user.visible_message(SPAN_DANGER("[user] starts picking the lock of \the [host]!"), SPAN_DANGER("You start picking the [L.name()]."))
 	if (!do_after(user, 35 * dex * lock_time_factor(host), host) || QDELETED(host) || host_lock(host) != L)
 		return FALSE
+	if (justice_magic_check(user, "lockpick")) // faction_magic_law.dm
+		return FALSE
 	if (prob(dex * chance_scale))
 		L.locked = FALSE
 		to_chat(user, SPAN_NOTICE("You pick the lock."))

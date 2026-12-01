@@ -549,6 +549,10 @@
 		map.justice_log(faction, "[real_name] found [C["name"]] not guilty of [C["law"]["text"]].")
 		line = "Not guilty: [C["name"]] goes free"
 	map.justice_case_close(faction, id, "[line] (plea: [plea][present ? "" : ", heard in absence"])", real_name)
+	if (verdict == found && !civil)
+		var/ward_days = justice_magic_sentence_offer(faction, C) // faction_magic_law.dm
+		if (ward_days)
+			C["ward_days"] = ward_days
 	map.justice_ruling_note(faction, id, verdict, verdict == found ? sentence : null, amount, costs, (verdict == found && sentence == "Damages") ? "j[judgment_next]" : null) // faction_appeals.dm
 	playsound(get_turf(G), 'sound/effects/gavel.ogg', 90, 1)
 	visible_message(SPAN_NOTICE("<b>The court of [faction] finds [C["name"]] [lowertext(verdict)] [civil ? "under" : "of"] [C["law"]["text"]].</b>"))
