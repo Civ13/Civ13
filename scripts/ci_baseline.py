@@ -1867,6 +1867,11 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # Banks: deposits, loans and marine insurance (the native probe is tests/banking/probe.dm).
+    'banking': {'files': ('tests/banking/test_source.py',),
+        'paths': ('tests/banking/',), 'shared_paths': (
+            'code/modules/1713/banking.dm', 'code/modules/naval/hull_ledger.dm',
+            'config/crafting/material_recipes_global.txt')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),
         'paths': ('tests/faction_permits/',), 'shared_paths': (

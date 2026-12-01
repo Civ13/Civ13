@@ -1637,6 +1637,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/specialist_trader/provisioner" = "early_economy",
 		"/obj/structure/specialist_trader/scrap_dealer" = "early_economy",
 		"/obj/structure/stockmarket" = "printing_currency",
+		"/obj/structure/closet/crate/bank_counter" = "printing_currency",
 		"/obj/structure/supplier" = "early_economy",
 		"/obj/structure/vending/sales/market_stall" = "early_economy",
 		"/obj/structure/voting" = "early_economy",
