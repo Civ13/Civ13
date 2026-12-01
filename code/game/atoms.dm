@@ -39,8 +39,10 @@
 		reagents = null
 	. = ..()
 
+/// Whether this atom joins up with W, as walls and fences do. FALSE by default.
 /atom/proc/can_join_with(var/atom/W)
 	return FALSE
+/// Recomputes joins with neighbouring atoms, updating self and others as asked. Does nothing by default.
 /atom/proc/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
 	return FALSE
 
@@ -66,6 +68,7 @@
 	if (!isnull(junction))
 		A.icon_state = "[base_state][junction]"
 
+/// Whether mover may enter this atom's turf towards target. By default anything passes a non-dense atom.
 /atom/proc/CanPass(atom/movable/mover, turf/target, height=1.5, air_group = FALSE)
 	//Purpose: Determines if the object (or airflow) can pass this atom.
 	//Called by: Movement, airflow.
@@ -75,24 +78,30 @@
 	return (!density || !height || air_group)
 
 
+/// Shows hidden blood traces on this atom (luminol). Does nothing by default.
 /atom/proc/reveal_blood()
 	return
 
+/// Adds gas giver to this atom's air. Unused stub; returns null.
 /atom/proc/assume_air(datum/gas_mixture/giver)
 	return null
 
+/// Removes amount of gas from this atom's air. Unused stub; returns null.
 /atom/proc/remove_air(amount)
 	return null
 
+/// The gas mixture this atom sits in, from its location.
 /atom/proc/return_air()
 	if (loc)
 		return loc.return_air()
 	else
 		return null
 
+/// Called when the atom's reagents change. Does nothing by default.
 /atom/proc/on_reagent_change()
 	return
 
+/// Called when AM bumps into this atom. Does nothing by default.
 /atom/proc/Bumped(AM as mob|obj)
 	return
 
@@ -111,6 +120,7 @@
 		return flags & INSERT_CONTAINER
 */
 
+/// Whether mover may leave this atom's turf towards target. TRUE by default.
 /atom/proc/CheckExit(atom/movable/mover, turf/target, exit_direction = null)
 	return TRUE
 
@@ -126,17 +136,21 @@
 		return .
 	return F.check_exit(src)
 
+/// Reaction to an electromagnetic pulse of severity. Does nothing by default.
 /atom/proc/emp_act(var/severity)
 	return
 
+/// Called before projectile P hits this atom. Does nothing by default.
 /atom/proc/pre_bullet_act(var/obj/item/projectile/P)
 
+/// Projectile P hits this atom at def_zone. Shells also blast structures.
 /atom/proc/bullet_act(var/obj/item/projectile/P, def_zone)
 	P.on_hit(src, FALSE, def_zone)
 	if (istype(P, /obj/item/projectile/shell) && istype (src, /obj/structure))
 		ex_act(3.0)
 	. = FALSE
 
+/// Whether this atom is inside container, given as a type or an instance.
 /atom/proc/in_contents_of(container)//can take class or object instance as argument
 	if (ispath(container))
 		if (istype(loc, container))
@@ -155,6 +169,7 @@
  * RETURNS: list of found atoms
  */
 
+/// Contents of this atom of type path, optionally only those also of a type in filter_path.
 /atom/proc/search_contents_for (path,list/filter_path=null)
 	var/list/found = list()
 	for (var/atom/A in src)
@@ -175,6 +190,7 @@
 
 
 //All atoms
+/// Shows user this atom's description at distance; infix and suffix are added to the name line.
 /atom/proc/examine(mob/user, var/distance = -1, var/infix = "", var/suffix = "")
 	//This reformat names to get a/an properly working on item descriptions when they are bloody
 	var/f_name = "\a [src][infix]."
@@ -212,10 +228,12 @@
 	GLOB.dir_set_event.raise_event(src, old_dir, new_dir)
 	return TRUE
 
+/// Explosion damage. Does nothing by default.
 /atom/proc/ex_act()
 	return
 
 
+/// Fire reaches this atom: flammable objects may burn to ash.
 /atom/proc/fire_act()
 	if (isobject(src))
 		var/obj/NS = src
@@ -234,9 +252,11 @@
 	else
 		return
 
+/// Melts the atom. Does nothing by default.
 /atom/proc/melt()
 	return
 
+/// Thrown AM hits this atom; dense atoms stop it.
 /atom/proc/hitby(atom/movable/AM as mob|obj)
 	if (density)
 		AM.throwing = FALSE
@@ -249,6 +269,7 @@
 		return
 	return
 
+/// Records M's touch in the admin-only hidden fingerprint log.
 /atom/proc/add_hiddenprint(mob/living/M as mob)
 	if (isnull(M)) return
 	if (isnull(M.key)) return
@@ -272,6 +293,7 @@
 			fingerprintslast = M.key
 	return
 
+/// Leaves M's fingerprints on this atom (unless gloved, without ignoregloves) and logs the touch.
 /atom/proc/add_fingerprint(mob/living/M as mob, ignoregloves = FALSE)
 	if (isnull(M)) return
 	if (isnull(M.key)) return
@@ -367,6 +389,7 @@
 	return
 
 
+/// Copies this atom's fingerprints, hidden prints and fibres to A.
 /atom/proc/transfer_fingerprints_to(var/atom/A)
 
 	if (!istype(A.fingerprints,/list))
@@ -410,6 +433,7 @@
 	. = TRUE
 	return TRUE
 
+/// Puts vomit from M on this turf; toxvomit gives the toxic look.
 /atom/proc/add_vomit_floor(mob/living/human/M as mob, var/toxvomit = FALSE)
 	if ( istype(src, /turf) )
 		var/obj/effect/decal/cleanable/vomit/this = new /obj/effect/decal/cleanable/vomit(src)
@@ -418,11 +442,13 @@
 		if (toxvomit)
 			this.icon_state = "vomittox_[pick(1,4)]"
 
+/// Puts bloody vomit from M on this turf.
 /atom/proc/add_vomit_floor_bloody(mob/living/human/M as mob, var/toxvomit = FALSE)
 	if ( istype(src, /turf) )
 		new /obj/effect/decal/cleanable/vomit/bloody(src)
 
 
+/// Cleans blood and germs off this atom. Returns TRUE if it had blood.
 /atom/proc/clean_blood()
 	if (!simulated)
 		return
@@ -432,9 +458,11 @@
 		blood_DNA = null
 		return TRUE
 
+/// Whether this atom has pass flag passflag.
 /atom/proc/checkpass(passflag)
 	return pass_flags&passflag
 
+/// Whether the atom is in space. Always FALSE here.
 /atom/proc/isinspace()
 	return FALSE
 
@@ -442,6 +470,7 @@
 // Use for objects performing visible actions
 // message is output to anyone who can see, e.g. "The [src] does something!"
 // blind_message (optional) is what blind people will hear e.g. "You hear something!"
+/// Shows message to everyone who can see this atom and blind_message to those who only hear it.
 /atom/proc/visible_message(var/message, var/blind_message)
 
 	var/list/see = get_mobs_or_objects_in_view(7,src, TRUE, FALSE) | viewers(get_turf(src), null)
@@ -493,6 +522,7 @@
 	return ..(AM, old_loc, FALSE)
 
 //Kicking
+/// user kicks this atom, if adjacent and able.
 /atom/proc/kick_act(mob/living/human/user)
 	if (!user.canClick())
 		return
@@ -517,6 +547,7 @@
 		return 1 //We do have legs now though, so we can kick.
 
 //Biting
+/// user bites this atom (a human), if adjacent and able.
 /atom/proc/bite_act(mob/living/human/user)
 	if (!user.canClick())
 		return
@@ -567,6 +598,7 @@
 // Standing people bite an arm or hand. An aimed arm or hand is bitten as aimed;
 // any other aim (the default chest, head, legs) bites an arm or hand instead
 // of refusing, on the same side for a leg or foot. Werewolves bite anywhere.
+/// The body part user's bite lands on, from their aimed zone.
 /atom/proc/bite_target_zone(mob/living/human/user)
 	var/zone = user.targeted_organ
 	if (zone == "random")
@@ -592,6 +624,7 @@
 	return candidates.len ? pick(candidates) : null
 
 //Jumping
+/// user jumps towards target.
 /atom/proc/jump_act(atom/target, mob/living/human/user)
 	if (!user.canClick())
 		return

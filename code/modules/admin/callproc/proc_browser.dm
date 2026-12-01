@@ -9,7 +9,7 @@
 /// The decoded description index, keyed "<type>:<proc name>" ("" type for global procs); null until first use.
 /var/list/proc_browser_index = null
 
-/// Returns the proc description index, loading it on first use. Each value is list(args, description[, display name]).
+/// Returns the proc description index, loading it on first use. Each value is `list(args, description)`, with the display name third for verbs that set one.
 /proc/proc_browser_index()
 	if (!proc_browser_index)
 		var/list/decoded = null

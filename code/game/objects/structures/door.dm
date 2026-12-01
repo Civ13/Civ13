@@ -54,6 +54,7 @@
 	if (health <= 0)
 		qdel(src)
 
+/// Lowers the door's hardness by the material's burn damage at this temperature, and breaks it if none is left.
 /obj/structure/simple_door/proc/TemperatureAct(temperature)
 	hardness -= material.combustion_effect(get_turf(src),temperature, 0.3)
 	CheckHardness()
@@ -79,6 +80,7 @@
 			R.collapse_check()
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(0)
+/// Sets the door's material by name (default wall material), updating its hardness, icon and name. Deletes the door if the material is unknown.
 /obj/structure/simple_door/proc/update_material(var/material_name)
 	if (!material_name)
 		material_name = DEFAULT_WALL_MATERIAL
@@ -130,6 +132,7 @@
 // Hand interactions follow intent: help opens the door (a locked door rattles
 // instead), disarm and grab knock, harm kicks. An open door has nothing to knock
 // on or kick, and closing needs no key, so every intent just tries to close it.
+/// A hand click on the door by intent: help opens or rattles a locked door, disarm or grab knocks, harm kicks. An open door just closes.
 /obj/structure/simple_door/proc/door_intent_interact(mob/user)
 	if (!user || !istype(user) || isSwitchingStates)
 		return FALSE
@@ -144,6 +147,7 @@
 	return door_kick(user)
 
 // Whether a bare hand can't open this door for this user.
+/// Whether the door is locked against user's hand. A smart lock that admits user unlocks it first.
 /obj/structure/simple_door/proc/door_hand_locked(mob/user)
 	if (locked && smart_lock_admits(user))
 		locked = FALSE
@@ -152,6 +156,7 @@
 
 // Shared cooldown so rattling, knocking and kicking can't be spammed.
 // A stamp further ahead than one cooldown came from before a reboot.
+/// Rate limit for knocks, kicks and rattles: TRUE at most once a second.
 /obj/structure/simple_door/proc/door_noise_ready()
 	if (next_attack_hand > world.time + 10)
 		next_attack_hand = -1
@@ -160,6 +165,7 @@
 	next_attack_hand = world.time + 10
 	return TRUE
 
+/// user tries a locked door: message and locked sound. Rate limited.
 /obj/structure/simple_door/proc/door_rattle(mob/user)
 	if (!door_noise_ready())
 		return FALSE
@@ -167,6 +173,7 @@
 	playsound(get_turf(src), 'sound/machines/door_locked.ogg', 75, TRUE)
 	return TRUE
 
+/// user knocks; mobs nearby who cannot see user are told they hear a knock. Rate limited.
 /obj/structure/simple_door/proc/door_knock(mob/user)
 	if (!door_noise_ready())
 		return FALSE
@@ -177,6 +184,7 @@
 	playsound(get_turf(src), "doorknock", 75, TRUE)
 	return TRUE
 
+/// user kicks the door, with a hit sound by material. Cosmetic only; rate limited.
 /obj/structure/simple_door/proc/door_kick(mob/user)
 	if (!door_noise_ready())
 		return FALSE
@@ -195,6 +203,7 @@
 		return TRUE
 	return !density
 
+/// Opens or closes the door for user if they may (canOpen, not handcuffed, not just bumped). Returns FALSE when refused.
 /obj/structure/simple_door/proc/TryToSwitchState(atom/user)
 	if (isSwitchingStates) return FALSE
 	if (ismob(user) && canOpen(user))
@@ -215,6 +224,7 @@
 	return TRUE
 
 
+/// Closes an open door or opens a closed one, without access checks.
 /obj/structure/simple_door/proc/SwitchState()
 	if (state)
 		Close()
@@ -222,6 +232,7 @@
 		Open()
 
 
+/// Whether user may open or close the door now: checks arcane wards, smart locks, bars, bracing and key locks.
 /obj/structure/simple_door/proc/canOpen(var/mob/user as mob)
 	if (!user || !istype(user))
 		return FALSE
@@ -237,6 +248,7 @@
 	return TRUE
 
 
+/// After the door's opacity changed from old_opacity, refreshes the turf's opacity and lighting.
 /obj/structure/simple_door/proc/refresh_door_lighting(old_opacity)
 	if (opacity == old_opacity)
 		return
@@ -245,6 +257,7 @@
 		T.recalc_atom_opacity()
 		T.reconsider_lights()
 
+/// Opens the door with sound and animation; it becomes passable and see-through after a second. No access checks.
 /obj/structure/simple_door/proc/Open()
 	isSwitchingStates = TRUE
 	if(haslock)
@@ -270,12 +283,14 @@
 		door_opened()
 		power_point_barrier_changed(get_turf(src))
 
+/// Plays the door's closing sound.
 /obj/structure/simple_door/proc/door_close_sound()
 	if (istype(src, /obj/structure/simple_door/key_door/anyone/shoji))
 		playsound(loc, 'sound/machines/shoji_door_close.ogg', 100, TRUE)
 	else
 		playsound(loc, 'sound/machines/door_close.ogg', 100, TRUE)
 
+/// Closes the door with sound and animation. With automatic_closer it is a self-closer and retries later if the doorway is blocked.
 /obj/structure/simple_door/proc/Close(automatic_closer = null)
 	isSwitchingStates = TRUE
 	close_token++
@@ -378,6 +393,7 @@
 	..()
 	return TRUE // for key_doors
 //MOAR KEYPAD
+/// Redraws the lock overlay (shown only while closed) and the door's fittings.
 /obj/structure/simple_door/proc/update_lock_overlay()
 	if(haslock)
 		if (state) //if open
@@ -387,10 +403,12 @@
 			src.overlays += icon(lockicon,lockstate)
 	update_fitting_overlays()
 
+/// Breaks the door apart if its hardness is used up.
 /obj/structure/simple_door/proc/CheckHardness()
 	if (hardness <= 0)
 		Dismantle(1)
 
+/// Destroys the door, dropping its material's dismantled product on the turf.
 /obj/structure/simple_door/proc/Dismantle(devastated = FALSE)
 	if (istype(material))
 		material.place_dismantled_product(get_turf(src))

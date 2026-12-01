@@ -99,6 +99,7 @@
 /client/proc/test_snap_UI()
 	set category = "Debug"
 	set name = "Spawn Snap UI Object"
+	set desc = "Spawn a test screen object that snaps to the HUD grid."
 
 	var/obj/screen/movable/snap/S = new()
 	S.name = "Snap UI Object"

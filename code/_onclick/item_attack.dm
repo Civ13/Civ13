@@ -19,9 +19,11 @@ item/apply_hit_effect() can be overridden to do whatever you want. However "stan
 avoid code duplication. This includes items that may sometimes act as a standard weapon in addition to having other effects (e.g. stunbatons on harm intent).
 */
 
+/// Hands attacking with this to attack_obj.
 /atom/proc/resolve_attack_obj(atom/A, mob/user, icon_x, icon_y)
 	return src.attack_obj(A, user, icon_x, icon_y)
 
+/// Hands attacking with this to attack_turf.
 /atom/proc/resolve_attack_turf(atom/A, mob/user, icon_x, icon_y)
 	return src.attack_turf(A, user, icon_x, icon_y)
 
@@ -50,12 +52,15 @@ avoid code duplication. This includes items that may sometimes act as a standard
 /obj/item/proc/attack_self(mob/user, icon_x, icon_y) // called when the item is in the active hand, and clicked; alternately, there is an 'activate held object' verb or you can hit Z.
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 
+/// user uses item W on this atom. Returns TRUE when it handled the action.
 /atom/proc/attackby(obj/item/W, mob/user, icon_x, icon_y) 
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 
+/// user attacks turf attacked with this. Returns TRUE when handled.
 /atom/proc/attack_turf(turf/attacked, mob/user, icon_x, icon_y) 
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 
+/// user attacks object attacked with this. Returns TRUE when handled.
 /atom/proc/attack_obj(obj/attacked, mob/user, icon_x, icon_y) 
 	return FALSE //procedure prototype; if not defined in the child object, it returns FALSE, as it does not resolve the action to complete
 

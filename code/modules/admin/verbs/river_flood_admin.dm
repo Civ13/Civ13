@@ -5,6 +5,7 @@
 /client/proc/river_flood_map()
 	set category = "Debug"
 	set name = "Flood Map"
+	set desc = "Show the map's river catchments and flood stages."
 	if (!check_rights(R_DEBUG))
 		return
 	var/datum/river_flood/F = map ? map.river_flood() : null
@@ -28,6 +29,7 @@
 /client/proc/river_flood_set_stage()
 	set category = "Debug"
 	set name = "Set River Stage"
+	set desc = "Set a river's flood stage in levels above normal."
 	if (!check_rights(R_DEBUG))
 		return
 	var/datum/river_flood/F = map ? map.river_flood() : null
@@ -57,6 +59,7 @@
 /client/proc/river_flood_spring()
 	set category = "Debug"
 	set name = "Start Spring Flood"
+	set desc = "Give every catchment a winter's snow that melts from now, starting a spring flood."
 	if (!check_rights(R_DEBUG))
 		return
 	var/datum/river_flood/F = map ? map.river_flood() : null
@@ -73,6 +76,7 @@
 /client/proc/toggle_flood_thresholds()
 	set category = "Debug"
 	set name = "Show Flood Thresholds"
+	set desc = "Show or hide the flood threshold of each river tile."
 	if (!check_rights(R_DEBUG))
 		return
 	if (river_flood_images)
@@ -121,6 +125,7 @@
 /client/proc/fishing_grounds_map()
 	set category = "Debug"
 	set name = "Fishing Grounds"
+	set desc = "Show fishing grounds and how full each one is."
 	if (!check_rights(R_DEBUG))
 		return
 	fishing_grounds_sync()

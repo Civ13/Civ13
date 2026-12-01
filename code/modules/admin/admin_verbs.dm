@@ -1135,6 +1135,7 @@ var/global/list/global_colour_matrix = null
 /client/proc/gc_deletion_costs()
 	set category = "Debug"
 	set name = "GC Deletion Costs"
+	set desc = "Table of time spent deleting objects, by type."
 	if (!check_rights(R_DEBUG) || !processes.garbage)
 		return
 	var/list/snapshot = processes.garbage.profile_snapshot()
@@ -1194,6 +1195,7 @@ var/global/gc_helper_on = FALSE
 /client/proc/toggle_gc_helper()
 	set category = "Debug"
 	set name = "Toggle GC Helper"
+	set desc = "Turn the background GC helper on or off."
 	if (!check_rights(R_DEBUG))	return
 
 	message_admins("[key_name(src)] toggled the GC helper [gc_helper_on ? "OFF" : "ON"].", key_name(src))
@@ -1206,6 +1208,7 @@ var/global/gc_helper_on = FALSE
 /client/proc/run_gc_helper()
 	set category = "Debug"
 	set name = "Run GC Helper"
+	set desc = "Run the GC helper once now."
 	if (!check_rights(R_DEBUG))	return
 
 	gc_helper()
@@ -1213,6 +1216,7 @@ var/global/gc_helper_on = FALSE
 /client/proc/check_null_atoms()
 	set category = "Debug"
 	set name = "Check null Atoms"
+	set desc = "Find deletable atoms sitting at a null location and offer to remove them."
 	if (!check_rights(R_DEBUG))	return
 
 	var/list/result = check_null_atoms_proc()

@@ -60,9 +60,11 @@ var/global/movement_disabled_exception //This is the client that calls the proc,
 /client/proc/see_world_realtime()
 	set category = "Debug"
 	set name = "See World Realtime"
+	set desc = "Show world.realtime."
 	to_chat(usr, num2text(world.realtime, 20))
 
 /client/proc/see_processes()
 	set category = "Debug"
 	set name = "See Processes"
+	set desc = "Show the process scheduler's processes and timings."
 	src << browse(processScheduler.htmlProcesses(), "window=processes;size=500x500")
