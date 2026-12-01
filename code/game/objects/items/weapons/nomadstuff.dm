@@ -66,6 +66,7 @@
 	set name = "Fold Bedroll"
 	fold_up(usr)
 
+/// Folds the bedroll back into an item for user.
 /obj/structure/bed/bedroll/proc/fold_up(mob/user)
 	if (used == FALSE)
 		to_chat(user, "You fold the bedroll.")
@@ -74,6 +75,7 @@
 		qdel(src)
 		return rolled
 
+/// Checks on the sleeper H in the bedroll and keeps the sleep cycle running.
 /obj/structure/bed/bedroll/proc/check_use(var/mob/living/human/H)
 	if ((H in src.loc) && buckled_mob == H && used == TRUE && running == FALSE)
 		running = TRUE
@@ -150,6 +152,7 @@
 /proc/canopy_actor_ready(mob/user, turf/site, datum/save_epoch)
 	return !QDELETED(user) && site && isturf(user.loc) && !user.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity
 
+/// Returns TRUE when user may still unfold the tent at site from its source location.
 /obj/item/weapon/tent/proc/unfold_allowed(mob/user, turf/site, atom/source_loc, datum/save_epoch)
 	if (QDELETED(src) || !canopy_actor_ready(user, site, save_epoch) || user.loc != site || loc != source_loc || (loc != user && loc != site))
 		return FALSE
@@ -186,6 +189,7 @@
 	set name = "Fold Canopy"
 	fold_up(usr)
 
+/// Returns TRUE when user may fold the tent at site, refusing if another roof is present.
 /obj/structure/tent/proc/fold_allowed(mob/user, turf/site, datum/save_epoch)
 	if (QDELETED(src) || !oldarea || loc != site || !canopy_actor_ready(user, site, save_epoch) || user.z != site.z || get_dist(user, site) > 1)
 		return FALSE
@@ -195,6 +199,7 @@
 			return FALSE
 	return TRUE
 
+/// Folds the tent up into an item for user, restoring the area below.
 /obj/structure/tent/proc/fold_up(mob/user)
 	var/turf/site = get_turf(src)
 	var/datum/save_epoch = persistence_admission_identity

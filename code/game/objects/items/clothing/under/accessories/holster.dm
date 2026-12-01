@@ -9,6 +9,7 @@
 	var/capacity = 1
 	ripable = FALSE
 	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;holstered;holstered2"
+/// Places item I into the holster for user, refusing if it is full.
 /obj/item/clothing/accessory/holster/proc/holster(var/obj/item/I, var/mob/living/user)
 	if (holstered && istype(user) && capacity == 1)
 		to_chat(user, "<span class='warning'>There is already \a [holstered] holstered here!</span>")
@@ -56,6 +57,7 @@
 		else //this really shouldn't happen
 			return
 
+/// Clears the holster's record of its holstered item and restores its name.
 /obj/item/clothing/accessory/holster/proc/clear_holster()
 	if (capacity == 1)
 		holstered = null
@@ -63,6 +65,7 @@
 
 // Puts a drawn gun into one of the user's hands. On failure (lying down,
 // for one) the gun stays in the holster rather than dropping (#6961).
+/// Puts item G into a hand of user. Returns TRUE on success.
 /obj/item/clothing/accessory/holster/proc/holster_draw_into_hand(mob/user, obj/item/G)
 	if (user.put_in_active_hand(G) || user.put_in_inactive_hand(G))
 		user.update_inv_l_hand()
@@ -71,6 +74,7 @@
 	to_chat(user, SPAN_WARNING("You can't get \the [G] into your hand right now."))
 	return FALSE
 
+/// Draws holstered item I into user's hand. Returns FALSE if their hands are full.
 /obj/item/clothing/accessory/holster/proc/draw_holstered_item(mob/user, obj/item/I)
 	if (istype(user.get_active_hand(),/obj) && istype(user.get_inactive_hand(),/obj))
 		to_chat(user, "<span class='warning'>You need an empty hand to draw \the [I]!</span>")
@@ -90,6 +94,7 @@
 	I.add_fingerprint(user)
 	return TRUE
 
+/// Draws a holstered item for user.
 /obj/item/clothing/accessory/holster/proc/unholster(mob/user as mob)
 	if (holstered && capacity == 1)
 		if (!draw_holstered_item(user, holstered))

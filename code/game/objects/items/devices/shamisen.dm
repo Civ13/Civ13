@@ -43,6 +43,7 @@
 	"D#8" = 'sound/shamisen/shamisen D#8.ogg',
 	"A#8" = 'sound/shamisen/shamisen A#8.ogg')
 
+/// Plays the given note using the instrument's samples.
 /obj/item/shamisen/proc/playnote(note)
 	instrument_play_note(src, note, samples)
 

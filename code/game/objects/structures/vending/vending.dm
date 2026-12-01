@@ -150,6 +150,7 @@
 		..()
 
 // An exact catalog entry wins over an earlier ancestor entry for a variant.
+/// Returns the product record that item W can be restocked into, or null.
 /obj/structure/vending/proc/restock_record(obj/item/W)
 	var/datum/data/vending_product/fallback
 	for (var/datum/data/vending_product/R in product_records)
@@ -159,11 +160,13 @@
 			fallback = R
 	return fallback
 
+/// Returns the stable numeric row key for product record R, assigning one if needed.
 /obj/structure/vending/proc/vending_row_key(datum/data/vending_product/R)
 	if (!R.base_vending_row_key)
 		R.base_vending_row_key = ++next_vending_row_key
 	return R.base_vending_row_key
 
+/// Returns the stocked product record with the given row key, or null.
 /obj/structure/vending/proc/find_vending_row(key)
 	if (!isnum(key) || key < 1 || key != round(key))
 		return null
@@ -247,6 +250,7 @@
 		playsound(user.loc, 'sound/machines/button.ogg', 100, TRUE)
 		GLOB.nanomanager.update_uis(src)
 
+/// Dispenses product R to user after the vend delay.
 /obj/structure/vending/proc/vend(datum/data/vending_product/R, mob/user)
 	vend_ready = FALSE //One thing at a time!!
 	status_message = "Vending..."

@@ -125,6 +125,7 @@
 			release_stored()
 	else
 		..()
+/// Stops the viewer using the TV and returns their view to their own mob.
 /obj/structure/TV/proc/release_stored()
 	if (stored_unit)
 		if (stored_unit.client)
@@ -205,6 +206,7 @@
 		on = FALSE
 	update_desc()
 
+/// Updates the description to say whether the fan is on or off.
 /obj/structure/coolingfan/proc/update_desc()
 	desc = "A rotating cooling fan. It's switched [on ? "on" : "off"]."
 

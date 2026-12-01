@@ -39,6 +39,7 @@
 	else
 		desc = "A bloodsucking leech."
 
+/// Empties the leech after a delay, restoring its hungry description.
 /obj/item/weapon/leech/proc/emptyit()
 	if (fill)
 		spawn(1200)

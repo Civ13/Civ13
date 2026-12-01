@@ -33,16 +33,19 @@
 /obj/structure/carburizing_pot/persistence_runtime_var(key)
 	return key == "burn_epoch" || ..()
 
+/// Returns the tools packed into the pot.
 /obj/structure/carburizing_pot/proc/packed_tools()
 	. = list()
 	for (var/obj/item/weapon/material/W in contents)
 		. += W
 
 // Charcoal the firing needs: one per bar and per tool, plus the heat.
+/// Returns how much charcoal the current load needs.
 /obj/structure/carburizing_pot/proc/charcoal_needed()
 	return bars + length(packed_tools()) + CARBURIZE_HEAT_FUEL
 
 // Percent of bars that come out unevenly carburized and stay iron.
+/// Returns the percent chance of uneven results, which depends on the packer's skill.
 /obj/structure/carburizing_pot/proc/uneven_chance()
 	return clamp(round(20 - (packer_skill - 1) * 30), 5, 30)
 
@@ -106,6 +109,7 @@
 		return
 	seal(H)
 
+/// Seals the pot for H to start firing. Refuses if it is empty or already firing.
 /obj/structure/carburizing_pot/proc/seal(mob/living/human/H)
 	if (burning)
 		to_chat(H, SPAN_NOTICE("\The [src] is already firing."))
@@ -127,9 +131,11 @@
 	visible_message(SPAN_NOTICE("\The [src] is sealed and set in the fire."))
 	start_burn_loop()
 
+/// Schedules the first burn tick.
 /obj/structure/carburizing_pot/proc/start_burn_loop()
 	addtimer(CALLBACK(src, PROC_REF(burn_tick), ++burn_epoch), CARBURIZE_TICK)
 
+/// Advances the firing by one tick and finishes it when the time is up.
 /obj/structure/carburizing_pot/proc/burn_tick(epoch)
 	if (QDELETED(src) || !burning || epoch != burn_epoch)
 		return
@@ -139,6 +145,7 @@
 		return
 	addtimer(CALLBACK(src, PROC_REF(burn_tick), epoch), CARBURIZE_TICK)
 
+/// Ends the firing and drops the finished contents.
 /obj/structure/carburizing_pot/proc/finish_burn()
 	burning = FALSE
 	burn_left = 0
@@ -176,6 +183,7 @@
 	return TRUE
 
 // A hammer opens a cold pot and takes everything back out.
+/// Opens the pot for H and removes what is in it. Refuses while firing.
 /obj/structure/carburizing_pot/proc/unpack(mob/living/human/H)
 	if (burning)
 		to_chat(H, SPAN_WARNING("\The [src] is sealed and firing. Opening it now would burn the charcoal away."))
@@ -209,6 +217,7 @@
 // Folding blister steel: shear steel. Two uneven bars welded and drawn out
 // together even out into one bar of steel.
 
+/// Offers H to fold blister steel P at the anvil. Returns TRUE when the choice was handled.
 /obj/structure/anvil/proc/fold_blister_steel(obj/item/stack/material/steel/blister/P, mob/living/human/H)
 	var/choice = WWinput(H, "Fold the blister steel into even steel ([BLISTER_PER_FOLD] make 1), or forge it as it is?", "Anvil", "Cancel", list("Fold into steel", "Forge as it is", "Cancel"))
 	if (choice == "Forge as it is")

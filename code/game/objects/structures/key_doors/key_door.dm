@@ -29,6 +29,7 @@ var/list/nonbreaking_types = list(
 	locked = 1
 
 // Members, and whoever carries papers the door was set to take.
+/// Returns TRUE when H is allowed through the faction door, by faction or papers.
 /obj/structure/simple_door/key_door/faction_door/proc/faction_door_admits(mob/living/human/H)
 	if (!istype(H))
 		return FALSE
@@ -53,6 +54,7 @@ var/list/nonbreaking_types = list(
 		return
 	return ..()
 
+/// Lets H pick the faction door's lock with lockpick W.
 /obj/structure/simple_door/key_door/faction_door/proc/faction_door_pick(obj/item/weapon/lockpick/W, mob/living/human/H)
 	if (!istype(H) || state || isSwitchingStates)
 		return
@@ -146,6 +148,7 @@ var/list/nonbreaking_types = list(
 	else
 		locked = FALSE
 
+/// Locks or unlocks the door for user and shows the matching message.
 /obj/structure/simple_door/key_door/custom/proc/toggle_key_lock(mob/user)
 	locked = !locked
 	if (locked == 1)
@@ -295,6 +298,7 @@ var/list/nonbreaking_types = list(
 	return keyslot.locked
 
 // Kicks wear down ordinary key doors; custom, jail and faction doors only take the noise.
+/// Returns TRUE when kicking the door damages it, which is not the case for custom doors.
 /obj/structure/simple_door/key_door/proc/door_takes_kick_damage()
 	return !istype(src, /obj/structure/simple_door/key_door/custom)
 
@@ -316,6 +320,7 @@ var/list/nonbreaking_types = list(
 			return FALSE
 
 
+/// Changes the door's health by amt, with bars absorbing damage.
 /obj/structure/simple_door/key_door/proc/update_damage(amt)
 	if (amt < 0)
 		amt = -door_bar_absorb(-amt)
@@ -366,6 +371,7 @@ var/list/nonbreaking_types = list(
 			visible_message(SPAN_DANGER("[src] collapses into a pile of scrap metal!"))
 		qdel(src)
 
+/// Shows messages as the door's health drops below damage thresholds.
 /obj/structure/simple_door/key_door/proc/damage_display()
 
 	if (health < 20 && !showed_damage_messages[1])

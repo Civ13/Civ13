@@ -20,6 +20,7 @@
 		..()
 		light()
 
+/// Returns the wax stage of the candle, from 1 (fresh) to 3 (nearly used up).
 /obj/item/weapon/flame/candle/proc/candle_wax_stage()
 	if (wax > 800)
 		return 1
@@ -50,6 +51,7 @@
 		return TRUE
 	return ..()
 
+/// Lights the candle from source, for user if given. Returns FALSE if it is already lit.
 /obj/item/weapon/flame/candle/proc/light_from(atom/source, mob/user)
 	if (lit)
 		return FALSE
@@ -60,6 +62,7 @@
 	update_icon()
 	return TRUE
 
+/// Lights the candle and shows flavor_text to onlookers.
 /obj/item/weapon/flame/candle/proc/light(var/flavor_text = "<span class='notice'>\The [usr] lights the [name].</span>", mob/user = usr)
 	if (!lit)
 		lit = TRUE
@@ -94,6 +97,7 @@
 		qdel(src)
 	update_icon()
 
+/// Creates the trash left when the candle burns down.
 /obj/item/weapon/flame/candle/proc/create_candle_remains()
 	new/obj/item/trash/candle(loc)
 

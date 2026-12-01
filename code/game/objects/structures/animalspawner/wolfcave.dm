@@ -41,6 +41,7 @@
 	if (istype(get_area(src), /area/caribbean/void/caves/special))
 		src.t_climate = "grey"
 
+/// Runs one tick of the wolf cave, guarded against overlapping ticks.
 /obj/structure/animalspawner/wolfcave/proc/Tick()
 	if(ticking || gcDestroyed || gc_destroyed)
 		return
@@ -51,6 +52,7 @@
 		Ticker()
 		sleep(50)
 
+/// Updates the cave description and occasionally sends out a wandering wolf.
 /obj/structure/animalspawner/wolfcave/proc/Ticker()
 	update_population_description("That's a wolfcave. You probably want to stay away from it.")
 	if(!src.wanderer_cooldown) // checks if there was a wanderer going out
@@ -69,11 +71,13 @@
 		}
 	update_cave_population()
 
+/// Spawns a wolf cub at loc when is_cub is set.
 /obj/structure/animalspawner/wolfcave/proc/process_cub(var/is_cub = FALSE, var/mob/living/simple_animal/hostile/wolf/C, var/loc)
 	if(is_cub)
 		new/mob/living/simple_animal/hostile/wolf{cub = TRUE}(loc)
 	return
 
+/// Releases a wolf from the cave, removing it from the population.
 /obj/structure/animalspawner/wolfcave/proc/wolf_out()
 	var/B = /mob/living/simple_animal/hostile/wolf
 	var/type_roll = null
@@ -108,6 +112,7 @@
 	else
 		return
 
+/// Makes the cave's wolves attack nearby targets when the population is large enough.
 /obj/structure/animalspawner/wolfcave/proc/aggro()
 	if(src.total_population > 0)
 		if(src.total_population > 5)

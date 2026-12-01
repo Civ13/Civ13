@@ -351,6 +351,7 @@ var/global/list/tree_canopy_tops = list()
 	climb_tree(W)
 	return TRUE
 
+/// Makes user climb this tree if they are human and the tree is climbable.
 /obj/structure/wild/proc/climb_tree_by(mob/user)
 	if (!ishuman(user) || !tree_climbable(src))
 		return

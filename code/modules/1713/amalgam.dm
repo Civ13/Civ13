@@ -238,9 +238,11 @@
 		create_reagents(20)
 	arrastra_update_overlay()
 
+/// Returns the amount of mercury held by the arrastra.
 /obj/structure/stone_crusher/proc/arrastra_mercury()
 	return reagents ? reagents.get_reagent_amount("mercury") : 0
 
+/// Updates the arrastra overlay depending on whether it holds mercury.
 /obj/structure/stone_crusher/proc/arrastra_update_overlay()
 	overlays.Cut()
 	if (arrastra_mercury() >= 1)
@@ -282,9 +284,11 @@
 		return
 	return ..()
 
+/// Returns the time one arrastra working takes, scaled by its drive.
 /obj/structure/stone_crusher/proc/arrastra_time()
 	return max(5, round(ARRASTRA_TIME * mechanical_drive_factor(src)))
 
+/// Works crushed ore C in the arrastra for H. Returns the result of the attempt.
 /obj/structure/stone_crusher/proc/work_arrastra(obj/item/stack/ore/crushed_ore/C, mob/living/human/H)
 	if (!anchored)
 		to_chat(H, SPAN_WARNING("Anchor \the [src] before working it."))
@@ -371,6 +375,7 @@
 		return
 	return ..()
 
+/// Presses amalgam A in the press for H.
 /obj/structure/workshop_machine/amalgam_press/proc/press_amalgam(obj/item/stack/ore/amalgam/A, mob/living/human/H)
 	if (!A.pressed_type)
 		to_chat(H, SPAN_NOTICE("That amalgam is already pressed. Fire it in a mercury retort."))
@@ -403,6 +408,7 @@
 /obj/structure/workshop_machine/mercury_retort/var/list/amalgam_load = null
 /obj/structure/workshop_machine/mercury_retort/var/amalgam_mercury = 0
 
+/// Returns the total number of amalgam lumps loaded in the retort.
 /obj/structure/workshop_machine/mercury_retort/proc/amalgam_lumps()
 	. = 0
 	for (var/path in amalgam_load)
@@ -434,6 +440,7 @@
 		return
 	return ..()
 
+/// Loads amalgam A into the retort for H, as far as there is room.
 /obj/structure/workshop_machine/mercury_retort/proc/load_amalgam(obj/item/stack/ore/amalgam/A, mob/living/human/H)
 	var/room = min(RETORT_CAPACITY - retort_charge(), round((reagents.get_free_space() - amalgam_mercury - cinnabar * MERCURY_RETORT_UNITS) / A.mercury_units))
 	if (room <= 0)
@@ -481,6 +488,7 @@
 /obj/structure/patio_heap/update_icon()
 	icon_state = turns >= 5 ? "patio_heap_3" : (turns >= 2 ? "patio_heap_2" : "patio_heap_1")
 
+/// Returns TRUE when the heap has everything loaded that it needs.
 /obj/structure/patio_heap/proc/charged()
 	return loads >= PATIO_LOADS && copper >= 1 && reagents.get_reagent_amount("mercury") >= PATIO_MERCURY && reagents.get_reagent_amount("sodiumchloride") >= PATIO_SALT
 
@@ -547,12 +555,14 @@
 	return ..()
 
 // A horse, ox or mule beside the heap treads it in half the time.
+/// Returns the time one turn of the heap takes, halved when a draught animal is nearby.
 /obj/structure/patio_heap/proc/turn_time()
 	for (var/mob/living/simple_animal/A in range(1, src))
 		if (A.stat != DEAD && (findtext("[A.type]", "horse") || findtext("[A.type]", "cow") || findtext("[A.type]", "ox") || findtext("[A.type]", "mule")))
 			return PATIO_TURN_TIME / 2
 	return PATIO_TURN_TIME
 
+/// Lets H turn the heap if it is charged and nobody else is turning it.
 /obj/structure/patio_heap/proc/turn_heap(mob/living/human/H)
 	if (turning)
 		to_chat(H, SPAN_WARNING("Someone is turning the heap."))
@@ -578,6 +588,7 @@
 		return
 	finish(H)
 
+/// Finishes the heap, producing its output at its turf for H.
 /obj/structure/patio_heap/proc/finish(mob/living/human/H)
 	var/turf/T = get_turf(src)
 	var/made = round(loads * LODE_METAL * PATIO_RECOVERY)

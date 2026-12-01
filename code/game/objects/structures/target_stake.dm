@@ -173,6 +173,7 @@
 	return
 
 //Checks the dummy health, if it drops to 0 or below, turns it into a wreckage.
+/// Breaks the practice dummy into wreckage when its health is gone.
 /obj/structure/practice_dummy/proc/check_health()
 	if (health <= 0)
 		visible_message("<span class='notice'>The training [target_type] is broken apart!</span>")

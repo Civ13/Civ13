@@ -112,6 +112,7 @@
 	var/atk_mode = SLASH
 	var/suicide = FALSE // for the hari kiri action
 
+/// Makes user stab themselves with the knife.
 /obj/item/weapon/material/kitchen/utensil/knife/proc/handle_suicide(mob/living/user)
 	if (!ishuman(user))
 		return
@@ -174,6 +175,7 @@
 		return TRUE
 	return ..()
 
+/// Starts cutting M's hair for user, using the haircut window for connected players.
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/proc/groom(mob/living/human/M, mob/living/human/user)
 	// A connected player picks the cut in the Haircut window (haircut_window.dm),
 	// for their own hair or someone else's. Clientless actors keep the prompts.
@@ -191,6 +193,7 @@
 	C.grooming_preview = P
 	P.ui_interact(user)
 
+/// Cuts M's hair for user using text prompts instead of the haircut window.
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/proc/groom_classic(mob/living/human/M, mob/living/human/user)
 	if (M == user)
 		user.visible_message("[user] starts cutting their own hair...", "You start cutting your hair...")
@@ -221,6 +224,7 @@
 	M.update_body()
 	user.visible_message("[user] finishes cutting [M == user ? "their own" : "[M]'s"] hair.", "You finish cutting [M == user ? "your" : "[M]'s"] hair.")
 
+/// Returns TRUE when user can still groom M with this razor.
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/proc/grooming_valid(mob/living/human/M, mob/living/human/user)
 	if (QDELETED(src) || QDELETED(M) || QDELETED(user) || user.get_active_hand() != src || user.incapacitated() || user.a_intent == I_HARM)
 		return FALSE
@@ -230,14 +234,17 @@
 	return H && !H.is_stump()
 
 // The styles a razor can leave M with now: nothing longer than the hair is.
+/// Returns the hairstyles M can be given with the razor.
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/proc/grooming_hair_choices(mob/living/human/M)
 	return M.generate_valid_hairstyles(TRUE, TRUE)
 
+/// Returns the facial hairstyles M can be given, only for male characters.
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/proc/grooming_beard_choices(mob/living/human/M)
 	return M.gender == MALE ? M.generate_valid_facial_hairstyles(TRUE) : list()
 
 // The timed cut to a pair of styles chosen in the Haircut window. Either may
 // be the style M already has. Everything is checked again after the wait.
+/// Changes M's hair and facial hair to new_hstyle and new_fstyle for user. Returns FALSE if nothing changed.
 /obj/item/weapon/material/kitchen/utensil/knife/razorblade/proc/groom_cut(mob/living/human/M, mob/living/human/user, new_hstyle, new_fstyle)
 	var/old_hstyle = M.h_style
 	var/old_fstyle = M.f_style

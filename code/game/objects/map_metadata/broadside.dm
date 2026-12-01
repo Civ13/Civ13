@@ -64,6 +64,7 @@ var/global/list/broadside_tillers = list()
 	return
 
 // Commissions the ship where the map laid her. Returns TRUE when she sails.
+/// Commissions the ship and sets its pace for the battle. Returns FALSE on failure.
 /obj/structure/hull_tiller/broadside/proc/launch()
 	if (craft)
 		return TRUE
@@ -80,6 +81,7 @@ var/global/list/broadside_tillers = list()
 	return TRUE
 
 // Ship floors still in her hull.
+/// Returns the number of planks the ship's hull still has.
 /obj/structure/hull_tiller/broadside/proc/planks()
 	. = 0
 	var/datum/craft_body/built/B = body()
@@ -89,6 +91,7 @@ var/global/list/broadside_tillers = list()
 		if (hull_floor_in(T))
 			.++
 
+/// Returns TRUE when the ship has lost enough planks to count as sunk.
 /obj/structure/hull_tiller/broadside/proc/is_sunk()
 	if (sunk)
 		return TRUE
@@ -98,6 +101,7 @@ var/global/list/broadside_tillers = list()
 	return sunk
 
 // TRUE while boarders stand at her tiller and none of her crew are near.
+/// Returns TRUE when enemy boarders are holding the area around the tiller.
 /obj/structure/hull_tiller/broadside/proc/boarders_hold()
 	var/boarders = FALSE
 	for (var/mob/living/human/M in range(1, src))
@@ -206,6 +210,7 @@ var/global/list/broadside_tillers = list()
 /obj/map_metadata/broadside/reverse_cross_message(faction)
 	return ""
 
+/// Ends the round with winner and loser sides and announces message.
 /obj/map_metadata/broadside/proc/end_broadside(winner, loser, message)
 	current_winner = roundend_condition_def2army(winner)
 	current_loser = roundend_condition_def2army(loser)
@@ -243,6 +248,7 @@ var/global/list/broadside_tillers = list()
 		return FALSE
 	return TRUE
 
+/// Ends the round in a draw.
 /obj/map_metadata/broadside/proc/end_broadside_draw()
 	ticker.finished = TRUE
 	next_win = -1

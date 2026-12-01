@@ -22,6 +22,7 @@
 // own rules, beyond the type and size limits (see belt_pouches.dm). Declared on
 // /obj because structures (torch mounts, shell racks, cargo holds, katana
 // stands, shopping carts, dehydrators) own internal storages too.
+/// Returns TRUE when internal storage accepts W. Always TRUE by default.
 /obj/proc/internal_storage_accepts(obj/item/W, stop_messages = FALSE)
 	return TRUE
 
@@ -42,6 +43,7 @@
 //items that use internal storage have the option of calling this to emulate default storage MouseDrop behaviour.
 //returns TRUE if the master item's parent's MouseDrop() should be called, FALSE otherwise. It's strange, but no other way of
 //doing it without the ability to call another proc's parent, really.
+/// Opens the storage when user drags it onto themselves.
 /obj/item/weapon/storage/internal/proc/handle_mousedrop(mob/user as mob, obj/over_object as obj)
 	if (ishuman(user) || issmall(user)) //so monkeys can take off their backpacks -- Urist
 
@@ -86,6 +88,7 @@
 //items that use internal storage have the option of calling this to emulate default storage attack_hand behaviour.
 //returns TRUE if the master item's parent's attack_hand() should be called, FALSE otherwise.
 //It's strange, but no other way of doing it without the ability to call another proc's parent, really.
+/// Handles user clicking the storage with an empty hand, opening it or taking it into hand.
 /obj/item/weapon/storage/internal/proc/handle_attack_hand(mob/user as mob)
 
 	if (ishuman(user))

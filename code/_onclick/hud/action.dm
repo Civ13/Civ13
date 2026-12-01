@@ -115,6 +115,7 @@
 	owner.Trigger()
 	return TRUE
 
+/// Redraws the button icon, background and overlay from its owning action.
 /obj/screen/movable/action_button/proc/UpdateIcon()
 	if (!owner)
 		return
@@ -168,6 +169,7 @@
 	usr.update_action_buttons()
 
 
+/// Sets the default background icon state for the hide toggle button and redraws it.
 /obj/screen/movable/action_button/hide_toggle/proc/InitialiseIcon(var/mob/living/user)
 	icon_state = "bg_default"
 	UpdateIcon()

@@ -97,6 +97,7 @@
 				return
 			return
 
+/// Plays tray hit sounds and shows hit messages for target struck by user.
 /obj/item/weapon/tray/proc/play_hit_feedback(mob/living/human/target, mob/living/human/user, face_hit = FALSE)
 	if (prob(50))
 		playsound(target, 'sound/items/trayhit1.ogg', 50, TRUE)
@@ -126,6 +127,7 @@
 =																			=
 ===============~~~~~================================~~~~~====================
 */
+/// Returns the carrying weight of item I based on its size.
 /obj/item/weapon/tray/proc/carry_weight(obj/item/I)
 	if (I.w_class == 1.0)
 		return 1
@@ -133,6 +135,7 @@
 		return 3
 	return 5
 
+/// Returns the total weight of items the tray is carrying.
 /obj/item/weapon/tray/proc/calc_carry()
 	// calculate the weight of the items on the tray
 	var/val = FALSE // value to return
@@ -175,6 +178,7 @@
 		if (!foundtable && isturf(loc))
 			scatter_spilled_item(I)
 
+/// Scatters spilled item I across nearby turfs.
 /obj/item/weapon/tray/proc/scatter_spilled_item(obj/item/I)
 	spawn()
 		for (var/i = TRUE, i <= rand(1,2), i++)

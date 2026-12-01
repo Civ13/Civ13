@@ -36,6 +36,7 @@
 		update_lighting("Night",null,FALSE)
 		furnace_loop()
 
+/// Checks the furnace fuel and announces and sets the win condition when it runs out, repeating.
 /obj/map_metadata/antarctica/proc/furnace_loop()
 	if (furnace)
 		if (furnace.fuel <= 0 || !furnace.on)

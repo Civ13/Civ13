@@ -13,13 +13,16 @@
 	// down. A stun that leaves them standing uses half of it. Zero never slips.
 	var/jostle_drop_chance = 0
 
+/// Returns TRUE when mob M holds this item in a hand.
 /obj/item/proc/held_by(mob/M)
 	return M && (M.l_hand == src || M.r_hand == src)
 
+/// Returns TRUE when user holds the item and it supports a tighter grip.
 /obj/item/proc/can_tighten_grip(mob/user)
 	return grip_tightenable && held_by(user)
 
 // Tightens (tight = TRUE) or loosens the grip. Returns TRUE if it changed.
+/// Sets the item's grip to tight or loose for user. Returns FALSE if nothing changed.
 /obj/item/proc/set_grip(mob/user, tight, silent = FALSE)
 	tight = tight ? TRUE : FALSE
 	if (grip_tightened == tight)
@@ -36,6 +39,7 @@
 	grip_changed(user)
 	return TRUE
 
+/// Toggles the grip between tight and loose for user. Returns FALSE if it cannot be tightened.
 /obj/item/proc/toggle_grip(mob/user)
 	if (!grip_tightened && !can_tighten_grip(user))
 		if (user)
@@ -44,11 +48,13 @@
 	return set_grip(user, !grip_tightened)
 
 // Hook for items that show or react to their grip.
+/// Hook called after the grip changes. Does nothing by default.
 /obj/item/proc/grip_changed(mob/user)
 	return
 
 // Call before letting someone reach into, add to or take from the item.
 // TRUE (and a message) means the grip is in the way.
+/// Returns TRUE and warns user when a tight grip blocks access to the item.
 /obj/item/proc/grip_blocks_access(mob/user)
 	if (!grip_tightened)
 		return FALSE
@@ -58,9 +64,11 @@
 
 // The item is forced out of H's hand (a fall or a blow). Items that scatter,
 // like a handful of rounds, override this.
+/// Drops the item from H's hands when it is knocked free.
 /obj/item/proc/knocked_from_hand(mob/living/human/H)
 	return H.drop_from_inventory(src)
 
+/// Returns TRUE when the item can be knocked from H's hand.
 /obj/item/proc/can_be_knocked_from_hand(mob/living/human/H)
 	return !nodrop && !abstract && held_by(H)
 

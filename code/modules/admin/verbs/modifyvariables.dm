@@ -18,6 +18,7 @@ var/list/VVckey_edit = list("key", "ckey")
 /client/proc/cmd_modify_ticker_variables()
 	set category = "Debug"
 	set name = "Edit Ticker Variables"
+	set desc = "Edit the game ticker's variables."
 
 	if (ticker == null)
 		to_chat(src, "Game hasn't started yet.")

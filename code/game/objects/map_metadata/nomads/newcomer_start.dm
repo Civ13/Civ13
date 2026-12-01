@@ -12,6 +12,7 @@
 #define NEWCOMER_ATTEMPTS 60
 
 // Awake, connected people standing outdoors on the starting level.
+/// Returns the list of conscious outdoor humans on the new player start level who could host a newcomer start.
 /obj/map_metadata/nomads/proc/newcomer_hosts()
 	var/list/hosts = list()
 	for (var/client/C in clients)
@@ -28,6 +29,7 @@
 	return hosts
 
 // The person with the most other hosts around them, or null.
+/// Returns the human in hosts with the most other hosts within the newcomer group radius, or null.
 /obj/map_metadata/nomads/proc/newcomer_gathering(list/hosts)
 	var/mob/living/human/best = null
 	var/best_count = 0
@@ -42,6 +44,7 @@
 	return best
 
 // A safe start NEWCOMER_MIN_DISTANCE to NEWCOMER_MAX_DISTANCE tiles from centre.
+/// Returns a random valid ground turf with an exit near centre for a newcomer to start on, or null if none is found.
 /obj/map_metadata/nomads/proc/newcomer_ground_near(turf/centre)
 	if (!centre)
 		return null
@@ -57,6 +60,7 @@
 			return T
 	return null
 
+/// Returns the turf a new client C should start on near an existing group of players, or null when not applicable.
 /obj/map_metadata/nomads/proc/pick_newcomer_ground(client/C)
 	if (!new_player_start_z || !new_player_marks.is_new(C))
 		return null

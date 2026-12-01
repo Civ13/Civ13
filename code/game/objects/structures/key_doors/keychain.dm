@@ -19,12 +19,14 @@
 	if (locate(src) in get_step(user, user.dir) || user.contents.Find(src))
 		to_chat(user, "<span class = 'notice'>[desc]. Right now it's holding [print_keys()].</span>")
 
+/// Returns the list of keys stored in the keychain.
 /obj/item/weapon/storage/belt/keychain/proc/key_items()
 	. = list()
 	for (var/obj/item/weapon/key/key in contents)
 		if (!QDELETED(key))
 			. += key
 
+/// Returns text listing the names of the keys on the keychain.
 /obj/item/weapon/storage/belt/keychain/proc/print_keys()
 	var/list/names = list()
 	for (var/obj/item/weapon/key/key in key_items())

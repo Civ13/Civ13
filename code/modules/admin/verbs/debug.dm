@@ -1,6 +1,7 @@
 /client/proc/Debug2()
 	set category = "Debug"
 	set name = "Debug-Game"
+	set desc = "Open the command line for debugging a command."
 	if (!check_rights(R_DEBUG))	return
 
 	spawn(2)
@@ -15,6 +16,7 @@
 /client/proc/cmd_debug_del_all()
 	set category = "Debug"
 	set name = "Del-All"
+	set desc = "Delete every object or mob of a chosen type in the world."
 
 	// to prevent REALLY stupid deletions
 	var/blocked = list(/obj, /mob, /mob/living, /mob/living/human, /mob/living/human, /mob/observer)

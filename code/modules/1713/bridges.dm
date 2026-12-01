@@ -51,6 +51,7 @@
 		return TRUE
 	return ..()
 
+/// Takes the bridge apart for user if nothing blocks it. Returns TRUE on success.
 /obj/covers/bridge/proc/take_apart(mob/user)
 	var/turf/T = get_turf(src)
 	var/problem = bridge_clear_problem(T)
@@ -138,6 +139,7 @@
 	build_span(T, user)
 	return TRUE
 
+/// Builds the bridge span on turf T for user. Returns TRUE on success.
 /obj/item/weapon/bridge_span/proc/build_span(turf/T, mob/user)
 	var/problem = span_problem(T, user)
 	if (problem)
@@ -168,6 +170,7 @@
 	qdel(src)
 	return TRUE
 
+/// Returns the reason a span cannot be built on turf T by user, or null.
 /obj/item/weapon/bridge_span/proc/span_problem(turf/T, mob/user)
 	return bridge_span_problem(T, user)
 

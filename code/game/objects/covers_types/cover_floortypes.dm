@@ -80,6 +80,7 @@
 	icon_state = "grapple_bridge_overlay"
 	layer = 3.15
 
+/// Sets up the rope floor from the object norigin, copying its direction and opening any barrier on the tile.
 /obj/covers/repairedfloor/rope/proc/develop(var/obj/norigin)
 	if (!origin)
 		origin = norigin

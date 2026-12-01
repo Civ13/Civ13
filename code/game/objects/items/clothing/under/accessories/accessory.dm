@@ -22,6 +22,7 @@
 		on_removed()
 	return ..()
 
+/// Returns the overlay image shown when the accessory is attached to a suit, creating it if needed.
 /obj/item/clothing/accessory/proc/get_inv_overlay()
 	if (!inv_overlay)
 		if (!mob_overlay)
@@ -32,6 +33,7 @@
 			inv_overlay.overlays += bag_style_layers(src, TRUE)
 	return inv_overlay
 
+/// Returns the overlay image shown on a mob wearing the accessory, creating it if needed.
 /obj/item/clothing/accessory/proc/get_mob_overlay()
 	if (!mob_overlay)
 		var/tmp_icon_state = "[overlay_state? "[overlay_state]" : "[icon_state]"]"
@@ -47,6 +49,7 @@
 	return mob_overlay
 
 //when user attached an accessory to S
+/// Attaches the accessory to clothing S, moving it inside and adding its overlay.
 /obj/item/clothing/accessory/proc/on_attached(var/obj/item/clothing/S, var/mob/user)
 	if (!istype(S))
 		return
@@ -57,6 +60,7 @@
 	to_chat(user, "<span class='notice'>You attach \the [src] to \the [has_suit].</span>")
 	add_fingerprint(user)
 
+/// Detaches the accessory from its suit and removes its overlay.
 /obj/item/clothing/accessory/proc/on_removed(var/mob/user)
 	if (!has_suit)
 		return

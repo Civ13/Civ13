@@ -78,6 +78,7 @@
 
 // Repair maintains an item and never breaks it: refuse one that needs no work
 // or is worn down too far to take another repair.
+/// Returns whether item M is ready to be repaired by user.
 /obj/structure/repair/proc/repair_ready(obj/item/M, mob/user)
 	return item_ready_for_repair(M, user, damageamount, actiontext)
 
@@ -143,6 +144,7 @@
 	throwforce = WEAPON_FORCE_NORMAL
 	w_class = ITEM_SIZE_SMALL
 
+/// Lets user scratch off the gun's serial number with a knife after confirming.
 /obj/item/weapon/gun/projectile/proc/file_serial(obj/item/M, mob/user)
 	if (is_tool(M, TOOL_KNIFE) && (!(istype(src, /obj/item/weapon/gun/projectile/bow))))
 		switch(player_alert(user, "Are you sure you want to scratch the serial number? This cannot be reversed and will make the gun illegal!", "Serial number filing", list("Yes", "No")))

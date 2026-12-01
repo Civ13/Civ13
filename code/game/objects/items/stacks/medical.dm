@@ -37,6 +37,7 @@
 	return TRUE
 
 // TRUE when this stack still has something to do for the wound.
+/// Returns TRUE when wound W still needs this treatment.
 /obj/item/stack/medical/proc/wound_needs(datum/wound/W)
 	if (W.internal)
 		return FALSE
@@ -48,6 +49,7 @@
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when any wound on limb E still needs this treatment.
 /obj/item/stack/medical/proc/limb_needs(obj/item/organ/external/E)
 	for (var/datum/wound/W in E.wounds)
 		if (wound_needs(W))
@@ -55,9 +57,11 @@
 	return FALSE
 
 // Subtype hook run before wound treatment; return TRUE when it used the click.
+/// Hook run before treating a patient. Return TRUE to stop treatment. FALSE by default.
 /obj/item/stack/medical/proc/pre_treat(mob/living/human/H, obj/item/organ/external/affecting, mob/user)
 	return FALSE
 
+/// Lets a very skilled healer close up the limb once no wounds on it need treatment.
 /obj/item/stack/medical/proc/try_expert_close(obj/item/organ/external/affecting, mob/user)
 	var/mob/living/human/healer = user
 	if (!expert_closes || !istype(healer) || affecting.open || limb_needs(affecting))
@@ -66,6 +70,7 @@
 		affecting.clear_treated_external_wounds()
 
 // Shared wound treatment for every bandage, kit, herb and powder.
+/// Treats the targeted limb of H with this stack, performed by user.
 /obj/item/stack/medical/proc/treat(mob/living/human/H, mob/user)
 	var/obj/item/organ/external/affecting = H.get_organ(user.targeted_organ)
 	if (!affecting || !tourniquet_patient_in_reach(H, user))
@@ -151,6 +156,7 @@
 
 // Any bandage roll doubles as a tourniquet: tighten it above a severed limb
 // artery, or loosen an existing one once the artery has stopped bleeding.
+/// Tries to apply a tourniquet made from this pack to the limb of H.
 /obj/item/stack/medical/bruise_pack/proc/try_tourniquet(mob/living/human/H, obj/item/organ/external/affecting, mob/user)
 	return stack_tourniquet(H, affecting, user, src, 30)
 
@@ -223,6 +229,7 @@
 		return TRUE
 	return ..()
 
+/// Quickly ties an emergency tourniquet on M's target_zone for user using this stack. Returns FALSE if not on a friendly human.
 /obj/item/stack/proc/emergency_tourniquet(mob/living/M, mob/living/user, target_zone, tie_time, lasts, strip_name = null)
 	if (!ishuman(M) || !ishuman(user) || user.a_intent != I_HELP)
 		return FALSE
@@ -361,6 +368,7 @@ var/global/list/splintable_organs = list("chest", "head", "groin", "l_arm", "r_a
 		return
 
 // do_mob() with the healer kneeling beside the patient for the wait.
+/// Makes the healer kneel and waits for time while treating M. Returns whether the wait completed.
 /obj/item/stack/medical/proc/kneel_wait(mob/user, mob/living/M, time)
 	var/kneel = 0
 	var/mob/living/human/healer = user
@@ -372,6 +380,7 @@ var/global/list/splintable_organs = list("chest", "head", "groin", "l_arm", "r_a
 
 // After the wait: the patient is still in reach, the limb is still attached
 // and still needs a splint, and nobody else splinted it meanwhile.
+/// Returns TRUE when the limb still exists and can still be splinted by user.
 /obj/item/stack/medical/splint/proc/splint_still_needed(mob/living/human/H, obj/item/organ/external/affecting, mob/user)
 	if (QDELETED(H) || QDELETED(affecting) || H.get_organ(affecting.limb_name) != affecting)
 		return FALSE

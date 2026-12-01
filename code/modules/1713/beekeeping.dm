@@ -60,6 +60,7 @@ var/global/list/frame_hives = list()
 	frame_hives -= src
 	..()
 
+/// Returns TRUE while the hive is still calmed by smoke.
 /obj/structure/beehive/proc/smoked()
 	return world.time < smoked_until
 
@@ -101,6 +102,7 @@ var/global/list/frame_hives = list()
 	if (smoked())
 		to_chat(user, SPAN_NOTICE("Smoke drifts through the hive; the bees are calm."))
 
+/// Returns TRUE when item I can be used to lift the hive lid.
 /obj/structure/beehive/proc/is_lid_tool(obj/item/I)
 	return istype(I, /obj/item/hive_tool) || is_tool(I, TOOL_CROWBAR)
 
@@ -172,6 +174,7 @@ var/global/list/frame_hives = list()
 		return
 	return ..()
 
+/// Takes the hive apart for user. Refused while bees are inside.
 /obj/structure/beehive/proc/dismantle(mob/user)
 	if (bee_count)
 		to_chat(user, SPAN_NOTICE("You can't take \the [src] apart with bees inside."))
@@ -229,17 +232,20 @@ var/global/list/frame_hives = list()
 	if (!QDELETED(src) && honeycombs < 100)
 		to_chat(user, SPAN_NOTICE("You have lifted out all the full frames."))
 
+/// Settles a colony of colony_strength bees in the hive.
 /obj/structure/beehive/proc/settle(colony_strength)
 	bee_count = clamp(colony_strength, 10, 100)
 	forage_at = -1
 	update_icon()
 
+/// Kills off the colony, leaving the hive empty.
 /obj/structure/beehive/proc/die_out()
 	bee_count = 0
 	update_icon()
 	visible_message(SPAN_WARNING("The last bees in \the [src] have died."))
 
 // One colony step from kept_hive_cycle(). Bees store honey only on frames.
+/// Runs one colony update, growing or shrinking it depending on active foraging and swarm_season.
 /obj/structure/beehive/proc/colony_tick(active, swarm_season)
 	if (!bee_count)
 		return
@@ -310,6 +316,7 @@ var/global/list/frame_hives = list()
 		return TRUE
 	return ..()
 
+/// Lights the smoker for user, which smokes for a while.
 /obj/item/bee_smoker/proc/light(mob/user)
 	lit = TRUE
 	burn_generation++
@@ -318,6 +325,7 @@ var/global/list/frame_hives = list()
 		to_chat(user, SPAN_NOTICE("You light \the [src] and work the bellows until it smokes."))
 	addtimer(CALLBACK(src, PROC_REF(burn_down), burn_generation), BEE_SMOKER_LOAD_TIME)
 
+/// Burns down one load of fuel in the smoker, going out when none remain.
 /obj/item/bee_smoker/proc/burn_down(generation)
 	if (QDELETED(src) || !lit || generation != burn_generation)
 		return
@@ -488,11 +496,13 @@ var/global/list/frame_hives = list()
 	..()
 	to_chat(user, full ? "Bees hum inside. Tip them into an empty frame hive with its lid off." : "It is empty.")
 
+/// Empties the nucleus box.
 /obj/item/nucleus_box/proc/empty()
 	full = FALSE
 	colony_strength = 0
 	icon_state = "nucleus_box"
 
+/// Fills the nucleus box with a small colony of the given strength.
 /obj/item/nucleus_box/proc/fill(strength)
 	full = TRUE
 	colony_strength = clamp(strength, 10, 60)

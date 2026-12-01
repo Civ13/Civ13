@@ -19,6 +19,7 @@
 		to_chat(H, SPAN_DANGER("You press the [connected_drone.special] button."))
 		connected_drone.do_special(H)
 
+/// Toggles H's control of the connected drone on or off.
 /obj/item/drone_controller/proc/toggle(var/mob/living/human/H)
 	if(connected_drone)
 		to_chat(H, SPAN_NOTICE("You [H.using_drone ? "deactivate" : "activate"] \the [src]."))
@@ -31,6 +32,7 @@
 		to_chat(H, SPAN_WARNING("There is no drone connected to \the [src]."))
 		return
 
+/// Drops the link to the connected drone and tells the controller.
 /obj/item/drone_controller/proc/cut_connection()
 	if(controller)
 		to_chat(controller, SPAN_NOTICE("The connection to \the [connected_drone] has been lost."))
@@ -43,9 +45,11 @@
 		controller.unset_using_drone(src)
 	..()
 
+/// Stops the drone from moving.
 /obj/item/drone_controller/proc/stop_move_drone()
 	is_moving = FALSE
 
+/// Starts moving the connected drone in direction, if it can move.
 /obj/item/drone_controller/proc/start_move_drone(var/direction)
 	moving_dir = direction
 	if(!connected_drone)	return
@@ -58,6 +62,7 @@
 		is_moving = TRUE
 		move_drone()
 
+/// Moves the connected drone one step in its current direction when movement is active.
 /obj/item/drone_controller/proc/move_drone()
 	if(!is_moving)	return
 	if(!connected_drone)	return
@@ -73,6 +78,7 @@
 		executing_move = FALSE
 		move_drone()
 
+/// Toggles the connected drone between flying and landed.
 /obj/item/drone_controller/proc/toggle_state()
 	if(connected_drone && connected_drone.can_fly && !connected_drone.broken)
 		to_chat(controller, SPAN_NOTICE("You [connected_drone.flying ? "decent \the [src] to the ground." : "fly \the [src] into the air."]"))
@@ -135,6 +141,7 @@
 	else
 		..()
 
+/// Toggles this drone between flying and landed, if it can fly.
 /obj/structure/drone/proc/toggle_state()
 	if(!can_fly)
 		return
@@ -231,6 +238,7 @@
 		connected_controller.cut_connection()
 	..()
 
+/// Hook for drone-specific special actions. Does nothing by default.
 /obj/structure/drone/proc/do_special()
 	return
 
@@ -238,6 +246,7 @@
 	..()
 	playsound(loc, movement_sound, 100, TRUE)
 
+/// Plays the drone's running sound repeatedly while it flies.
 /obj/structure/drone/proc/running_sound()
 	if (flying)
 		playsound(loc, pick(running_snd), 50, FALSE, 2)

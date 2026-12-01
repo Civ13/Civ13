@@ -59,10 +59,12 @@
 	var/obj/structure/vehicleparts/axis/aircraft/helicopter/H = A
 	show(H.helicopter_panel_reading())
 
+/// Hook to display the readout list R. Does nothing by default.
 /obj/screen/vehicle/flight/helo/proc/show(list/R)
 	return
 
 // Lays states over the tile, rebuilding only when they change.
+/// Sets the overlays to the given icon states, skipping the change when they are already shown.
 /obj/screen/vehicle/flight/helo/proc/lay(list/states)
 	var/wanted = jointext(states, " ")
 	if (wanted == shown_overlays)
@@ -74,11 +76,13 @@
 
 // A short figure along the bottom of a gauge (the dials leave their lowest
 // eleven pixels clear for it).
+/// Sets the small outlined readout text in the given colour when it changed.
 /obj/screen/vehicle/flight/helo/proc/figure(text, colour = "#ffffff")
 	text = "<span style='font-size:6pt;color:[colour];text-align:center;-dm-text-outline:1px #000000'>[text]</span>"
 	if (maptext != text)
 		maptext = text
 
+/// Returns the helicopter the viewer can pilot with their key, or null.
 /obj/screen/vehicle/flight/helo/proc/pilot_helicopter()
 	var/obj/structure/vehicleparts/axis/aircraft/helicopter/H = flown_aircraft()
 	if (!istype(H) || !parentmob || !H.key_access(parentmob))

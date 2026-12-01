@@ -229,6 +229,8 @@
 	if (best >= VESSEL_SPEED_HALF)
 		options += "Half ahead"
 	options += list("Slow ahead", "All stop", "Head north", "Head east", "Head south", "Head west", craft.anchored ? "Weigh anchor" : "Drop anchor", craft.running_dark ? "Show her lights" : "Run dark", craft.grapple ? (craft.grapple.thrower == craft ? "Cast off the grapple" : "Cut the grapple") : "Grapple a ship", "Refit the hull", "Strike the hull", "Cancel")
+	if (craft.anchored && craft.ledger?.weigh_time() > 0)
+		options.Insert(options.Find("Weigh anchor") + 1, "Weigh anchor with a shanty")
 	// Colours, striking them and prizes (prizes.dm).
 	options.Insert(options.Find("Refit the hull"), craft.prize_helm_options(H))
 	// The duty tally and sharing out a haul (crew_life.dm).
@@ -321,10 +323,11 @@
 		if ("Half ahead") craft.set_speed(VESSEL_SPEED_HALF)
 		if ("Slow ahead") craft.set_speed(VESSEL_SPEED_SLOW)
 		if ("All stop") craft.set_speed(VESSEL_SPEED_STOP)
-		if ("Weigh anchor")
+		if ("Weigh anchor", "Weigh anchor with a shanty")
 			// Her crew heave her anchors up (hull_capstan.dm).
-			if (!weigh_anchor(H) || !craft)
+			if (!weigh_anchor(H, choice == "Weigh anchor with a shanty") || !craft)
 				return
+			choice = "Weigh anchor"
 		if ("Drop anchor") craft.set_anchor(TRUE)
 		if ("Head north", "Head east", "Head south", "Head west")
 			var/heading = text2dir(copytext(choice, 6))

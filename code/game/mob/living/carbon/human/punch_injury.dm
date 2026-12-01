@@ -5,6 +5,7 @@
 /obj/item/clothing/gloves
 	var/punch_protection = null
 
+/// Returns how much punch damage these gloves absorb, from 0 to 100.
 /obj/item/clothing/gloves/proc/get_punch_protection()
 	if (!isnull(punch_protection))
 		return Clamp(punch_protection, 0, 100)
@@ -64,6 +65,7 @@
 		return TRUE
 	return ..()
 
+/// Wraps H's hands with this material after a short delay. Returns TRUE when the wraps were put on.
 /obj/item/stack/material/proc/wrap_hands(mob/living/human/H)
 	if (H.gloves)
 		to_chat(H, SPAN_WARNING("Take off \the [H.gloves] first."))
@@ -83,6 +85,7 @@
 	return TRUE
 
 // Overridden by the probe, which has no do_after timing.
+/// Waits while H winds the wraps. Returns TRUE if they were not interrupted.
 /obj/item/stack/material/proc/hand_wrap_wait(mob/living/human/H)
 	return do_after(H, 20, H)
 
@@ -116,9 +119,11 @@
 	queue_settle()
 
 // Overridden by the probe, which runs no timers.
+/// Schedules settle_wrap to run on the next tick.
 /obj/item/clothing/gloves/hand_wraps/proc/queue_settle()
 	addtimer(CALLBACK(src, PROC_REF(settle_wrap)), 1)
 
+/// Unwinds the wraps unless they are still worn.
 /obj/item/clothing/gloves/hand_wraps/proc/settle_wrap()
 	if (QDELETED(src))
 		return FALSE
@@ -127,6 +132,7 @@
 		return FALSE
 	return unwind()
 
+/// Unwinds the hand wraps back into their material and gives it to the wearer or drops it.
 /obj/item/clothing/gloves/hand_wraps/proc/unwind()
 	var/atom/where = loc
 	var/mob/M = ismob(where) ? where : null

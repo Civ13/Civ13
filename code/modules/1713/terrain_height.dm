@@ -892,6 +892,7 @@ var/global/list/terrain_terrace_images = list()
 /client/proc/toggle_terrain_heights()
 	set category = "Debug"
 	set name = "Show Terrain Heights"
+	set desc = "Show or hide terrain height numbers on the map."
 	if (!check_rights(R_DEBUG))
 		return
 	if (terrain_height_images)

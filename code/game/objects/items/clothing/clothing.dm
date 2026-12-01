@@ -35,6 +35,7 @@
 	else
 		return
 //Updates the icons of the mob wearing the clothing item, if any.
+/// Hook to refresh the clothing's worn icon. Does nothing by default.
 /obj/item/clothing/proc/update_clothing_icon()
 	return
 
@@ -228,6 +229,7 @@ BLIND	 // can't see anything
 		M.update_inv_gloves()
 
 // Called just before an attack_hand(), in mob/UnarmedAttack()
+/// Hook called when gloves touch A. Return TRUE to cancel the normal attack_hand.
 /obj/item/clothing/gloves/proc/Touch(var/atom/A, var/proximity)
 	return FALSE // return TRUE to cancel attack_hand()
 
@@ -281,6 +283,7 @@ BLIND	 // can't see anything
 	else
 		return ..(user)
 
+/// Turns the hat's light on or off to match its on state.
 /obj/item/clothing/head/proc/update_flashlight(var/mob/user = null)
 	if (on && !light_applied)
 		set_light(brightness_on)
@@ -295,6 +298,7 @@ BLIND	 // can't see anything
 	if (!istype(user) || !mob_wear_hat(user))
 		return ..()
 
+/// Hook for when a mob wears this hat. Returns FALSE by default.
 /obj/item/clothing/head/proc/mob_wear_hat(var/mob/user)
 	return FALSE
 
@@ -347,6 +351,7 @@ BLIND	 // can't see anything
 		var/mob/M = loc
 		M.update_inv_wear_mask()
 
+/// Hook that lets the mask filter air. Does nothing by default.
 /obj/item/clothing/mask/proc/filter_air(datum/gas_mixture/air)
 	return
 
@@ -373,6 +378,7 @@ BLIND	 // can't see anything
 	force = 2
 	var/overshoes = FALSE
 
+/// Hook called as the wearer moves onto the walking turf. Does nothing by default.
 /obj/item/clothing/shoes/proc/handle_movement(var/turf/walking, var/running)
 	return
 
@@ -436,6 +442,7 @@ BLIND	 // can't see anything
 	restricted_accessory_slots = list("utility", "armband", "armor", "leg_armor", "arm_armor")
 
 
+/// Returns the cold protection of the clothing, adjusted for the body parts it covers.
 /obj/item/clothing/proc/get_cold_coverage()
 	. = cold_protection
 	if(istype(src, /obj/item/clothing/under))

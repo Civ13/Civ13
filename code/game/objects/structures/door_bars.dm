@@ -30,30 +30,37 @@
 
 // ---- state ----------------------------------------------------------------------
 
+/// The bar kind resting on side, or null.
 /obj/structure/simple_door/proc/door_bar_on(side)
 	return door_bar_kind && door_bar_kind["[side]"]
 
+/// Whether bar brackets are fitted on side.
 /obj/structure/simple_door/proc/door_has_brackets(side)
 	return door_brackets && (side in door_brackets)
 
 // Barred or bolted: shut against everyone until it is lifted or broken.
+/// Whether a bar or a shot bolt keeps the door shut.
 /obj/structure/simple_door/proc/door_barred()
 	if (door_bar_kind && door_bar_kind.len)
 		return TRUE
 	return door_bolt_side && door_bolt_shot
 
+/// Display name of bar kind.
 /obj/structure/simple_door/proc/door_bar_name(kind)
 	return kind == "iron" ? "iron bar" : "wooden bar"
 
+/// Item type of bar kind.
 /obj/structure/simple_door/proc/door_bar_item_type(kind)
 	return kind == "iron" ? /obj/item/door_bar/iron : /obj/item/door_bar
 
 // Someone other than the user bracing the door shut.
+/// Whether someone other than user braces the door shut.
 /obj/structure/simple_door/proc/door_braced_against(mob/user)
 	var/obj/item/door_hold/brace/B = door_held()
 	return istype(B) && B.holder != user
 
 // "your side" or "the far side", for examine and messages.
+/// Words for where side is relative to user, for examine text.
 /obj/structure/simple_door/proc/door_side_words(side, mob/user)
 	var/mine = user ? door_side_of(user) : 0
 	if (mine && mine == side)
@@ -66,6 +73,7 @@
 
 // Blows against a barred door land on the bars and bolt first. Returns the
 // damage left over for the door itself.
+/// Bars and bolt soak up amount of damage to a shut door, breaking when spent. Returns the damage left over.
 /obj/structure/simple_door/proc/door_bar_absorb(amount)
 	if (amount <= 0 || state || !door_barred())
 		return amount
@@ -102,6 +110,7 @@
 // ---- hands on a shut door ---------------------------------------------------
 
 // Returns TRUE when bars, a bolt or a brace handled the hand.
+/// A hand click on a shut door's bars, bolt or brace from user's side. Returns TRUE when handled.
 /obj/structure/simple_door/proc/door_bar_hand(mob/user)
 	if (state || isSwitchingStates || !ishuman(user))
 		return FALSE
@@ -140,6 +149,7 @@
 		return TRUE
 	return FALSE
 
+/// user lifts the bar off side over time.
 /obj/structure/simple_door/proc/lift_door_bar(mob/living/human/user, side)
 	if (user.get_active_hand())
 		to_chat(user, SPAN_WARNING("You need a free hand to lift the bar."))
@@ -166,6 +176,7 @@
 
 // ---- bracing with your body ---------------------------------------------------
 
+/// user braces the door shut with their body, or changes grip if already bracing.
 /obj/structure/simple_door/proc/take_door_brace(mob/living/human/user)
 	var/obj/item/door_hold/hold = door_held()
 	if (hold)
@@ -187,6 +198,7 @@
 	return TRUE
 
 // Someone pulls on a door that someone else is bracing shut.
+/// user forces a door someone is bracing; the brace gives way after a struggle.
 /obj/structure/simple_door/proc/yank_braced_door(mob/living/human/user)
 	var/obj/item/door_hold/brace/B = door_held()
 	if (!istype(B))
@@ -237,13 +249,16 @@
 	if (. && tight)
 		hold_started = world.time
 
+/// Returns the current strain on the brace, recovering over time.
 /obj/item/door_hold/brace/proc/current_strain()
 	return max(0, strain - DOOR_BRACE_STRAIN_RECOVERY * (world.time - strain_time) / 10)
 
+/// Adds strain to the brace for one yank on the door.
 /obj/item/door_hold/brace/proc/add_strain()
 	strain = min(DOOR_BRACE_STRAIN_MAX, current_strain() + DOOR_BRACE_STRAIN_PER_YANK)
 	strain_time = world.time
 
+/// Returns the strength the holder applies to the brace, from their strength stat.
 /obj/item/door_hold/brace/proc/resist_strength()
 	if (!valid_hold())
 		return 0
@@ -257,6 +272,7 @@
 // ---- items on the door ----------------------------------------------------------
 
 // Bar items, brackets, bolts and a hammer for taking them off. TRUE when handled.
+/// Item interactions for bars, brackets and bolts. Returns TRUE when handled.
 /obj/structure/simple_door/proc/door_bar_attackby(obj/item/W, mob/living/human/user)
 	if (istype(W, /obj/item/door_bar))
 		drop_door_bar(W, user)
@@ -270,6 +286,7 @@
 			return remove_door_bar_part(W, user, side)
 	return FALSE
 
+/// user drops bar B into the brackets on their side of the shut door.
 /obj/structure/simple_door/proc/drop_door_bar(obj/item/door_bar/B, mob/living/human/user)
 	var/side = door_side_of(user)
 	if (state)
@@ -301,6 +318,7 @@
 	update_fitting_overlays()
 	return TRUE
 
+/// user fits bar brackets or a bolt W to their side, with a hammer in the other hand.
 /obj/structure/simple_door/proc/fit_door_bar_part(obj/item/W, mob/living/human/user)
 	var/side = door_side_of(user)
 	var/is_bolt = istype(W, /obj/item/door_bolt)
@@ -339,6 +357,7 @@
 	update_fitting_overlays()
 	return TRUE
 
+/// user prises the bolt or brackets off side with W.
 /obj/structure/simple_door/proc/remove_door_bar_part(obj/item/W, mob/living/human/user, side)
 	var/bolt = door_bolt_side == side && !door_bolt_shot
 	user.visible_message(SPAN_NOTICE("[user] starts prising [bolt ? "the bolt" : "the bar brackets"] off \the [src]."), SPAN_NOTICE("You start taking [bolt ? "the bolt" : "the brackets"] off."))
@@ -368,6 +387,7 @@
 
 // ---- display, take-down and wreckage -------------------------------------------
 
+/// Overlay states for bars, brackets and bolt on the shut door.
 /obj/structure/simple_door/proc/door_bar_overlay_states()
 	. = list()
 	if (state)
@@ -380,6 +400,7 @@
 	if (door_bolt_side)
 		. += door_bolt_shot ? "bolt_shut" : "bolt_open"
 
+/// Examine lines for the door's bars, bolt and brace.
 /obj/structure/simple_door/proc/door_bar_examine(mob/user)
 	if (door_brackets)
 		for (var/side in door_brackets)
@@ -394,6 +415,7 @@
 		to_chat(user, SPAN_NOTICE("[B.holder] is bracing it shut[B.grip_tightened ? " with all their weight" : ""]."))
 
 // Fittings returned when the door is taken down; it is never barred by then.
+/// Drops the brackets and bolt on T and clears them, when the door is taken down.
 /obj/structure/simple_door/proc/door_bar_parts_returned(turf/T)
 	if (!T)
 		return
@@ -407,6 +429,7 @@
 		door_bolt_side = 0
 
 // A smashed door drops its bars; its brackets and bolt go with it.
+/// When the door is destroyed, drops its bars on its turf and clears bars, brackets and bolt.
 /obj/structure/simple_door/proc/door_bars_destroyed()
 	var/turf/T = get_turf(src)
 	if (T && door_bar_kind)

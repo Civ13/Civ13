@@ -350,6 +350,7 @@ var/global/list/hud_scale_choices = list("50%" = 0.5, "75%" = 0.75, "100%" = 1, 
 var/global/list/hud_icon_px_cache = list()
 
 // The tile's icon size in pixels, which the scale matrix needs.
+/// Returns the pixel width and height of this screen object's icon, cached per icon file.
 /obj/screen/proc/hud_icon_px()
 	if (!icon)
 		return list(32, 32)
@@ -370,10 +371,12 @@ var/global/list/hud_icon_px_cache = list()
 		A.appearance_flags &= ~PIXEL_SCALE
 
 // The space the tile takes on screen at 100%, including offset overlays.
+/// Returns the pixel size this screen object occupies in the HUD layout.
 /obj/screen/proc/hud_footprint()
 	return hud_icon_px()
 
 // Called after the tile's scale changes; k is its total scale.
+/// Hook called when the HUD is rescaled by factor k. Does nothing by default.
 /obj/screen/proc/hud_rescaled(k)
 	return
 

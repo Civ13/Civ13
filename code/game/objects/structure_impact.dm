@@ -203,6 +203,7 @@
 /obj/structure/proc/impact_structure_damage(amount)
 	return take_structure_damage(amount)
 
+/// Damages the structure by amount, updating key door damage display if it is one.
 /obj/structure/proc/impact_smash(amount)
 	health -= amount
 	if (istype(src, /obj/structure/simple_door/key_door))

@@ -72,6 +72,7 @@
 /obj/map_metadata/nomads/persistence_beta/check_caribbean_block(var/mob/living/human/H, var/turf/T)
 	return check_faction_grace_wall(H, T, faction2, faction1)
 
+/// Announces to the world that faction has captured an enemy capital.
 /obj/map_metadata/nomads/persistence_beta/proc/captured_enemy_capital(var/faction)
 	switch (faction)
 		if ("Redmenia")
@@ -86,6 +87,7 @@
 			to_chat(world, "<font size = 5><b>BLUGOSLAVIA HAS CAPTURED THE REDMENIAN CAPITAL.</b></font>")
 	return
 
+/// Announces to the world that faction has lost control of an enemy capital.
 /obj/map_metadata/nomads/persistence_beta/proc/lost_control_enemy_capital(var/faction)
 	switch (faction)
 		if ("Redmenia")

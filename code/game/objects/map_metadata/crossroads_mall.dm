@@ -162,9 +162,11 @@ var/list/crossroads_loot_pads = list()
 	spawned = null
 	return ..()
 
+/// Returns the loot table of the pad as a type path.
 /obj/effect/crossroads_loot_pad/proc/table_path()
 	return istext(table) ? text2path(table) : table
 
+/// Clears the pad's spawned items and rolls a fresh set. Returns FALSE if the pad is invalid.
 /obj/effect/crossroads_loot_pad/proc/reroll()
 	var/path = table_path()
 	if (!ispath(path) || !isturf(loc)) return FALSE
@@ -181,6 +183,7 @@ var/list/crossroads_loot_pads = list()
 	rolls++
 	return TRUE
 
+/// Returns the names of the items the pad spawned, or nothing.
 /obj/effect/crossroads_loot_pad/proc/contents_summary()
 	var/list/names = list()
 	for (var/atom/movable/A in spawned)

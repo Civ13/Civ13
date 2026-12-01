@@ -156,6 +156,7 @@
 	"Bn7" = 'sound/violin/Bn7.ogg',
 	"B#7" = 'sound/violin/B#7.ogg')
 
+/// Plays the given note using the instrument's samples.
 /obj/item/violin/proc/playnote(note)
 	instrument_play_note(src, note, samples)
 

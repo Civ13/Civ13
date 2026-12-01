@@ -40,6 +40,7 @@ FLOOR SAFES
 			I.loc = src
 
 
+/// Checks whether both tumblers are at their open positions, giving audible hints to user if canhear is set.
 /obj/structure/safe/proc/check_unlocked(mob/user as mob, canhear)
 	if (user && canhear)
 		if (tumbler_1_pos == tumbler_1_open)
@@ -52,6 +53,7 @@ FLOOR SAFES
 	return FALSE
 
 
+/// Returns position moved by step along the 72-position dial, wrapping when stepping down.
 /obj/structure/safe/proc/step_dial_position(position, step)
 	position += step
 	if (step < 0 && position < 0)
@@ -61,6 +63,7 @@ FLOOR SAFES
 	return position
 
 
+/// Turns the dial by step for user, moving the tumblers it catches and giving sound feedback if canhear.
 /obj/structure/safe/proc/turn_dial(mob/user, canhear, step)
 	dial = step_dial_position(dial, step)
 	// The dial picks up the first tumbler one position away, including across the wrap.

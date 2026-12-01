@@ -41,7 +41,7 @@ class StructuringSourceTest(unittest.TestCase):
     def test_court_marks_reach_kin(self):
         justice = read("code/game/mob/groups/faction_justice.dm")
         self.assertIn("for (var/account in justice_kin_accounts(own))", justice)
-        self.assertIn("accolade_judged(A)", justice)
+        self.assertIn("accolade_judged(A)", read("code/game/mob/groups/faction_court_cases.dm"))
 
     def test_staff_actions_need_a_reason_and_are_logged(self):
         admin = read("code/modules/admin/province_blocs_admin.dm")

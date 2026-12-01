@@ -38,6 +38,7 @@
 	if (max_capacity > 0)
 		to_chat(user, "Has a maximum capacity of <b>[max_capacity]</b> units.")
 // Raw charge and molten metal share the same space.
+/// Returns how much more metal the mold can still hold.
 /obj/item/weapon/clay/mold/proc/free_capacity()
 	var/used_capacity = capacity
 	for (var/metal in contents_materials)
@@ -46,6 +47,7 @@
 
 // TRUE when ML can pour into src right now: both fired, same or no target metal,
 // free space, metal in the source, and both still within the user's reach.
+/// Returns TRUE when mold ML can pour its metal into this mold for user.
 /obj/item/weapon/clay/mold/proc/can_receive_pour(obj/item/weapon/clay/mold/ML, mob/user)
 	if (QDELETED(src) || QDELETED(ML) || QDELETED(user) || ML == src)
 		return FALSE
@@ -124,6 +126,7 @@
 
 // Smelting vessels take metal ore or bars (#5143: bronze bars were refused).
 // Returns the contents_materials key the kiln melts it into, or null.
+/// Returns the metal name for stack O, or null if it is not a metal this vessel accepts.
 /obj/item/weapon/clay/mold/proc/vessel_metal_key(obj/item/stack/O)
 	if (istype(O, /obj/item/stack/ore))
 		for (var/metal in list("gold", "silver", "copper", "tin", "lead", "zinc"))
@@ -137,6 +140,7 @@
 	return null
 
 // One metal at a time, except copper with tin (bronze) or zinc (brass), which the kiln alloys.
+/// Returns TRUE when the vessel may take the given metal alongside what it already holds.
 /obj/item/weapon/clay/mold/proc/vessel_accepts_metal(metal)
 	if (!contents_materials.len || (metal in contents_materials))
 		return TRUE

@@ -1,6 +1,7 @@
 /client/proc/change_time_of_day()
 	set category = "Debug"
 	set name = "Change Time of Day"
+	set desc = "Pick a new time of day and relight the map."
 	if (!processes.time_of_day || !processes.time_of_day.fires_at_gamestates.Find(ticker.current_state))
 		to_chat(src, "<span class = 'warning'>You can't change the time of day right now.</span>")
 		return
@@ -13,6 +14,7 @@
 /client/proc/toggle_time_of_day()
 	set category = "Debug"
 	set name = "Toggle Time of Day"
+	set desc = "Turn the day and night cycle on or off."
 	if (config.daynight_on)
 		config.daynight_on = FALSE
 		to_chat(src, "<span class = 'good'>Time of Day is now <b>disabled.</span>")
@@ -25,6 +27,7 @@
 /client/proc/change_wind_dir()
 	set category = "Debug"
 	set name = "Change Wind Direction (USE VAR EDIT!)"
+	set desc = "Pick a random wind direction. Prefer editing map variables."
 
 	if (!check_rights(R_ADMIN))
 		to_chat(src, "<span class = 'danger'>You don't have the permissions.</span>")
@@ -54,6 +57,7 @@
 /client/proc/change_wind_spd()
 	set category = "Debug"
 	set name = "Change Wind Speed (USE VAR EDIT!)"
+	set desc = "Nudge the wind speed up or down. Prefer editing map variables."
 
 	if (!check_rights(R_ADMIN))
 		to_chat(src, "<span class = 'danger'>You don't have the permissions.</span>")

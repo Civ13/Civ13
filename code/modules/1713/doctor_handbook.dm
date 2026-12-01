@@ -82,6 +82,11 @@
 			is_bad = TRUE
 			first_aid |= "hunger_thirst"
 			user.show_message("<span class='warning'><b>* [capitalize(severity_adj[severity_malnourishment])] malnourishment.</b></span>")
+		var/list/scurvy_lines = handbook_scurvy_lines(user, H) // pine_tea.dm
+		if (scurvy_lines.len)
+			is_bad = TRUE
+			for (var/line in scurvy_lines)
+				user.show_message(line)
 		if (!is_bad)
 			user.show_message("<span class='notice'>* No general health issues.</span>")
 

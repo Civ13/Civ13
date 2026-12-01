@@ -132,9 +132,11 @@
 	else
 		return ..()
 
+/// Whether siege ladders can be set against this structure: barricades, gates and sheet fences.
 /obj/structure/proc/supports_siege_ladders()
 	return istype(src, /obj/structure/barricade) || istype(src, /obj/structure/gate) || istype(src, /obj/structure/grille/metalsheetfence)
 
+/// This structure's unique key for siege ladders resting on it, made on first use.
 /obj/structure/proc/ensure_siege_ladder_support_key()
 	if (!siege_ladder_support_key)
 		siege_ladder_support_key = md5("\ref[src]-[world.realtime]-[rand(1, 1000000000)]")
@@ -151,6 +153,7 @@
 			return TRUE
 	return FALSE
 
+/// Whether user can climb over this structure now.
 /obj/structure/proc/can_climb(var/mob/living/user, post_climb_check=0)
 	var/movingto = get_step(get_turf(src), dir)
 	if (map && movingto && map.check_caribbean_block(user, movingto))
@@ -178,6 +181,7 @@
 	
 	return TRUE
 
+/// Whether climbing over would land user on a crowded turf.
 /obj/structure/proc/turf_is_crowded(var/mob/living/user, second_turf=0)
 	var/turf/T = get_step(get_turf(src), src.dir) // Target-Turf (movingto)
 	var/turf/TT = get_turf(src) // Start-Turf
@@ -206,6 +210,7 @@
 			return objects_blocked_2
 	return objects_blocked
 
+/// Whether the turf beyond this structure can be climbed onto.
 /obj/structure/proc/neighbor_turf_passable()
 	var/turf/T = get_step(get_turf(src), src.dir)
 	if (!T || !istype(T))
@@ -224,6 +229,7 @@
 				return FALSE
 	return TRUE
 
+/// user climbs onto or over this structure over time.
 /obj/structure/proc/do_climb(var/mob/living/user)
 	if (!can_climb(user))
 		return
@@ -338,6 +344,7 @@
 	climb_dir = null  // Reset climb_dir to null
 	opposite_dir = null  // Reset opposite_dir to null
 
+/// Shakes climbers off the structure; they fall over.
 /obj/structure/proc/structure_shaken()
 	for (var/mob/living/M in climbers)
 		M.Weaken(1)
@@ -384,6 +391,7 @@
 			H.updatehealth()
 	return
 
+/// Whether user can physically reach and use this structure.
 /obj/structure/proc/can_touch(var/mob/user)
 	return can_physically_interact(user)
 
@@ -395,6 +403,7 @@
 	spawn(1) qdel(src)
 	return TRUE
 
+/// user connects cable coil W to this structure's power point.
 /obj/structure/proc/connect_cable(var/mob/user, var/obj/item/stack/cable_coil/W)
 	if (powersource && !power_point)
 		to_chat(user, "There's already a cable connected here! Split it further from \the [src]")

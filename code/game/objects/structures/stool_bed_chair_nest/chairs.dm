@@ -47,6 +47,7 @@
 			stool_cache[cache_key] = I
 		overlays |= stool_cache[cache_key]
 
+/// Sets the chair's layer so it draws above a seated mob when facing north.
 /obj/structure/bed/chair/proc/update_layer()
 	if (dir == NORTH)
 		layer = FLY_LAYER
@@ -73,6 +74,7 @@
 
 	rotate_chair(usr, 90)
 
+/// Rotates the chair by angle on behalf of user if they are able to.
 /obj/structure/bed/chair/proc/rotate_chair(mob/user, angle)
 	if (!config.ghost_interaction)
 		if (istype(user, /mob/living/simple_animal/mouse))

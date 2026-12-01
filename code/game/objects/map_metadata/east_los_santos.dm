@@ -39,6 +39,7 @@
 		points_check()
 		rewards()
 
+/// Counts the control points held by each side and announces the score.
 /obj/map_metadata/east_los_santos/proc/points_check()
 	if (processes.ticker.playtime_elapsed > 1200)
 		var/c1 = 0
@@ -234,6 +235,7 @@
 /obj/map_metadata/east_los_santos/check_caribbean_block(var/mob/living/human/H, var/turf/T)
 	return check_faction_grace_wall(H, T, faction1, faction2)
 
+/// Gives rewards to the players of each side when their point thresholds are reached.
 /obj/map_metadata/east_los_santos/proc/rewards()
 	for (var/mob/living/human/H in player_list)
 		if (!H || H.stat == DEAD)

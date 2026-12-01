@@ -43,6 +43,7 @@
 	return (arms[2] in colours) && (arms[3] in colours) && arms[2] != arms[3]
 
 // The arms of house id in this land, or null.
+/// Returns the arms of the player house id, or null when it has none or they are invalid.
 /obj/map_metadata/proc/player_house_arms(id)
 	var/list/house = id ? player_houses_state[id] : null
 	if (!islist(house))

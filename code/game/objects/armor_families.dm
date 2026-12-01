@@ -384,6 +384,7 @@ var/global/list/armor_family_multipliers = list(
 	if (strengths)
 		to_chat(user, SPAN_NOTICE(strengths))
 
+/// Returns a description of what this armor protects well against, or null when it has no armor family.
 /obj/item/clothing/proc/armor_family_strengths()
 	if (!armor_family || armor_tier <= 0)
 		return null

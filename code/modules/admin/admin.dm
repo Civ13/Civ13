@@ -857,6 +857,7 @@ proc/admin_notice(var/message, var/rights)
 
 /client/proc/reload_admins()
 	set name = "Reload Lists"
+	set desc = "Reload the admin, whitelist and approved player lists from file."
 	set category = "Debug"
 
 	if (!check_rights(R_SERVER))	return
@@ -894,6 +895,7 @@ proc/admin_notice(var/message, var/rights)
 
 /client/proc/reload_bans()
 	set name = "Update Bans"
+	set desc = "Reload bans and shared player records."
 	set category = "Debug"
 
 	if (!check_rights(R_SERVER))	return
@@ -904,6 +906,7 @@ proc/admin_notice(var/message, var/rights)
 
 /client/proc/start_forcelife()
 	set name = "Start Forcelife"
+	set desc = "Restart the Life() loop of every living mob that is not running it."
 	set category = "Debug"
 
 	if (!check_rights(R_SERVER))	return
@@ -915,6 +918,7 @@ proc/admin_notice(var/message, var/rights)
 
 /client/proc/reload_craft_list()
 	set name = "Reload Crafting"
+	set desc = "Reload crafting recipes from config/crafting."
 	set category = "Debug"
 
 	if (!check_rights(R_SERVER))	return
@@ -924,6 +928,7 @@ proc/admin_notice(var/message, var/rights)
 
 /client/proc/load_voyage_event()
 	set name = "Load Event"
+	set desc = "Voyage map only: load a voyage event."
 	set category = "Debug"
 
 	if (!check_rights(R_SERVER))	return
@@ -979,6 +984,7 @@ proc/admin_notice(var/message, var/rights)
 
 /client/proc/load_battle_ship()
 	set name = "Load Battle Ship"
+	set desc = "Battle Ships map only: load a ship."
 	set category = "Debug"
 
 	if (!check_rights(R_SERVER))	return
@@ -1027,6 +1033,7 @@ proc/admin_notice(var/message, var/rights)
 
 /client/proc/debug_variables_map()
 	set name = "Debug Map Variables"
+	set desc = "Open View Variables on the current map's metadata."
 	set category = "Debug"
 
 	if (!check_rights(R_SERVER))	return

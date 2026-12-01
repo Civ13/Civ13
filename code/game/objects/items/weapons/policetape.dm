@@ -232,6 +232,7 @@ var/list/image/hazard_overlays
 			F.overlays |= hazard_overlay
 		return
 
+/// Crumples the tape and renames it.
 /obj/item/tape/proc/crumple()
 	if(!crumpled)
 		crumpled = 1
@@ -263,6 +264,7 @@ var/list/image/hazard_overlays
 	else
 		breaktape(null, user)
 
+/// Lifts the tape out of the way for time, then lowers it again.
 /obj/item/tape/proc/lift(time)
 	lifted = 1
 	layer = 8
@@ -271,6 +273,7 @@ var/list/image/hazard_overlays
 		layer = initial(layer)
 
 // Returns a list of all tape objects connected to src, including itself.
+/// Returns the list of directions the tape line runs in.
 /obj/item/tape/proc/gettapeline()
 	var/list/dirs = list()
 	if(tape_dir & NORTH)
@@ -299,6 +302,7 @@ var/list/image/hazard_overlays
 
 
 
+/// Breaks the tape with W for user, if the item can cut it.
 /obj/item/tape/proc/breaktape(obj/item/weapon/W as obj, mob/user as mob)
 	if(user.a_intent == I_HELP && ((!can_puncture(W))))
 		to_chat(user, "You can't break \the [src] with that!")

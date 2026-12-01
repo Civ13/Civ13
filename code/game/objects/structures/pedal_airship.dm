@@ -64,6 +64,7 @@ var/global/list/aloft_pedal_airships = list()
 	return TRUE
 
 // Why it cannot settle on ground tile G, or null when it can: dry, solid, clear.
+/// Returns text describing what blocks landing on turf G, or null if it is clear.
 /obj/structure/vehicle/bicycle/airship/proc/landing_block(turf/G)
 	if (!G)
 		return "nothing"
@@ -77,10 +78,12 @@ var/global/list/aloft_pedal_airships = list()
 			return "[L]"
 	return null
 
+/// Returns the turf on the level below the airship, or null.
 /obj/structure/vehicle/bicycle/airship/proc/ground_turf()
 	var/below = multiz_level_below(z)
 	return below ? locate(x, y, below) : null
 
+/// Sets whether the airship is aloft and tracks it in the aloft list.
 /obj/structure/vehicle/bicycle/airship/proc/set_aloft(state)
 	aloft = state
 	if (state)
@@ -90,6 +93,7 @@ var/global/list/aloft_pedal_airships = list()
 
 // Moves the airship and whoever sits in it to T. Rising and sinking are whole
 // tiles: one pedalled along by pixels squares on its tile first.
+/// Moves the airship and its riders to turf T.
 /obj/structure/vehicle/bicycle/airship/proc/float_to(turf/T)
 	vehicle_offset_release()
 	var/list/riders = ontop.Copy()
@@ -110,6 +114,7 @@ var/global/list/aloft_pedal_airships = list()
 	else
 		ascend(H)
 
+/// Lifts the airship one level up with rider H. Returns FALSE when it cannot.
 /obj/structure/vehicle/bicycle/airship/proc/ascend(mob/living/human/H)
 	if (changing_height || aloft || !rider_ready())
 		return FALSE
@@ -146,6 +151,7 @@ var/global/list/aloft_pedal_airships = list()
 	to_chat(H, SPAN_NOTICE("You are aloft. Use the tiller to pedal; stop and use its secondary action to sink back down."))
 	return TRUE
 
+/// Lowers the airship one level with rider H. Returns FALSE when it cannot.
 /obj/structure/vehicle/bicycle/airship/proc/descend(mob/living/human/H)
 	if (changing_height || !aloft || !rider_ready() || snagged)
 		return FALSE
@@ -168,6 +174,7 @@ var/global/list/aloft_pedal_airships = list()
 // A forced descent: no rider at the tiller, a save restored in mid air, or the
 // airship coming apart. Straight down where that is clear, else the nearest
 // clear ground, else straight down anyway. Nobody is hurt.
+/// Sets the airship down on the ground. Returns FALSE when it is not aloft or is snagged.
 /obj/structure/vehicle/bicycle/airship/proc/set_down()
 	if (!aloft || snagged)
 		return FALSE
@@ -279,6 +286,7 @@ var/global/list/aloft_pedal_airships = list()
 // record. The rider sees the ground through the open-air view every upper level
 // has (open_air_view.dm); a second view of ground turfs drew over it washed out
 // and kept resending those turfs.
+/// Updates the shadow and other visuals shown while the airship is aloft.
 /obj/structure/vehicle/bicycle/airship/proc/update_flight_visuals()
 	var/turf/here = get_turf(src)
 	var/turf/below = aloft ? ground_turf() : null
@@ -304,6 +312,7 @@ var/global/list/aloft_pedal_airships = list()
 		shadow_turf = below
 		below.vis_contents += shadow
 
+/// Removes the airship's flight shadow visuals.
 /obj/structure/vehicle/bicycle/airship/proc/clear_flight_visuals()
 	if (shadow_turf)
 		shadow_turf.vis_contents -= shadow

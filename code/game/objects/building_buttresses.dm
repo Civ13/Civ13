@@ -88,6 +88,7 @@
 /obj/structure/building_brace/set_dir(new_dir)
 	return ..(brace_best_dir(new_dir))
 
+/// Returns the direction to brace, preferring wanted when a wall is there, otherwise any adjacent wall direction.
 /obj/structure/building_brace/proc/brace_best_dir(wanted)
 	if (wanted && building_brace_wall(wanted))
 		return wanted
@@ -105,6 +106,7 @@
 		return null
 	return building_brace_target(T, src)
 
+/// Returns TRUE when the brace is intact and holding.
 /obj/structure/building_brace/proc/brace_works()
 	return health > 0 && !QDELETED(src)
 

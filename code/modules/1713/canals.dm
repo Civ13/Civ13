@@ -81,6 +81,7 @@
 	spawn_level()
 
 // Facing the upper pound, the chamber starts low.
+/// Sets the lock's chamber level and direction from its sides.
 /obj/structure/canal_lock/proc/spawn_level()
 	var/list/levels = side_levels()
 	if (levels)
@@ -89,6 +90,7 @@
 	update_icon()
 
 // list(low level, high level, dir of the high side), from the water beside it.
+/// Returns the water levels on the sides of the lock, or null.
 /obj/structure/canal_lock/proc/side_levels()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -146,6 +148,7 @@
 	set_high(!high, levels)
 	user.visible_message(SPAN_NOTICE("\The [src] [high ? "fills" : "empties"] and its [high ? "upper" : "lower"] gates swing open."))
 
+/// Sets whether the lock is at its high level, using the given levels.
 /obj/structure/canal_lock/proc/set_high(state, list/levels)
 	if (!levels)
 		levels = side_levels()

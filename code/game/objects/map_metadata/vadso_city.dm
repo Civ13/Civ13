@@ -93,6 +93,7 @@
 	else
 		return ""
 
+/// Counts the control points held by each side and updates the score once the round is under way.
 /obj/map_metadata/vadso_city/proc/points_check()
 	if (processes.ticker.playtime_elapsed > 3000)
 		var/c1 = 0

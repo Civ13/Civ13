@@ -200,6 +200,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 // ---- Shape and layout ----
 
 // Tiles of lane the team needs ahead of the carriage, including a prospective animal.
+/// Returns how many draft animal ranks deep the team is, counting incoming if given.
 /obj/structure/vehicle/carriage/proc/lane_depth(mob/living/simple_animal/incoming = null)
 	var/count = team.len + (incoming ? 1 : 0)
 	if (!count)
@@ -207,6 +208,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	var/ranks = round((count + 1) / 2)
 	return ceil((2 + ranks * team_rank_length(incoming)) / world.icon_size)
 
+/// Returns the length of the team's rank in pixels, accounting for incoming.
 /obj/structure/vehicle/carriage/proc/team_rank_length(mob/living/simple_animal/incoming = null)
 	if (istype(incoming, /mob/living/simple_animal/horse))
 		return 52
@@ -214,6 +216,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		return 52
 	return 30
 
+/// Returns the turfs the carriage covers from corner facing way, to the given depth.
 /obj/structure/vehicle/carriage/proc/cells_at(turf/corner, way, depth = -1)
 	if (!corner)
 		return null
@@ -222,6 +225,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return carriage_cells(corner.x, corner.y, corner.z, way, depth)
 
 // Sets bounds and sprite offset for the facing.
+/// Applies the carriage's facing to its direction and bounding box.
 /obj/structure/vehicle/carriage/proc/apply_shape()
 	dir = facing
 	var/list/size = carriage_footprint_size(facing)
@@ -237,6 +241,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		pixel_y = -16
 
 // Where a seat, the driver or a team animal is drawn: list(along, across).
+/// Returns the pixel position of the given seat on the carriage.
 /obj/structure/vehicle/carriage/proc/seat_point(seat)
 	switch (seat)
 		if (0) return list(78, 22) // the driver's bench, left
@@ -247,6 +252,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		if (5) return list(26, 46)
 	return list(48, 32)
 
+/// Returns the pixel position of the team animal at index.
 /obj/structure/vehicle/carriage/proc/team_point(index)
 	var/rank = round((index - 1) / 2)
 	var/side = (index - 1) % 2
@@ -254,6 +260,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return list(96 + 2 + rank * rank_length + rank_length / 2, side ? 46 : 18)
 
 // The pixel offset that centres this thing's sprite on a point of the carriage.
+/// Places movable A at the local pixel position local on the carriage.
 /obj/structure/vehicle/carriage/proc/place_at(atom/movable/A, list/local)
 	var/list/p = carriage_local_point(facing, local[1], local[2])
 	var/cx = 16
@@ -267,6 +274,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	A.pixel_y = round(p[2] - cy)
 	A.dir = facing
 
+/// Positions the driver, passengers and team on the carriage.
 /obj/structure/vehicle/carriage/proc/lay_out()
 	if (driver)
 		place_at(driver, seat_point(0))
@@ -280,6 +288,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // The lower left corner of a w x h picture laid over the carriage from `along`
 // (measured from the rear), as an overlay offset from the carriage's own icon.
+/// Returns the pixel offset of a fitting of size w by h at along and across for the current facing.
 /obj/structure/vehicle/carriage/proc/fitting_offset(along, across, w, h)
 	var/list/p
 	switch (facing)
@@ -291,6 +300,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // Harness ahead of the carriage for each rank of the team, and a lap rug (a
 // seat back from behind) over each seated person so they read as sitting.
+/// Rebuilds the carriage's overlays, such as the harness for the team.
 /obj/structure/vehicle/carriage/proc/update_fittings()
 	overlays.Cut()
 	var/rank_length = team_rank_length()
@@ -329,6 +339,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		try_turn(want)
 	lay_out()
 
+/// Tries to turn the carriage to face want. Returns TRUE when it turned.
 /obj/structure/vehicle/carriage/proc/try_turn(want)
 	if (!(want in cardinal) || want == facing || !isturf(loc))
 		return FALSE
@@ -358,6 +369,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		craft.on_turn(craft_turn_angle(old, want))
 	return TRUE
 
+/// Shows the driver the refusal text, rate limited.
 /obj/structure/vehicle/carriage/proc/refuse(text)
 	if (driver && world.time >= last_refusal_message + 10)
 		last_refusal_message = world.time
@@ -365,6 +377,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // ---- Who and what is aboard ----
 
+/// Returns the list of everything aboard the carriage: driver, passengers and team.
 /obj/structure/vehicle/carriage/proc/everything_aboard()
 	. = list()
 	if (driver)
@@ -374,21 +387,25 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	for (var/atom/movable/A in team)
 		. += A
 
+/// Returns the index of the first empty seat, or null.
 /obj/structure/vehicle/carriage/proc/free_seat()
 	for (var/i = 1 to CARRIAGE_SEATS)
 		if (!seats[i])
 			return i
 	return 0
 
+/// Returns TRUE when A is the driver, a passenger or part of the team.
 /obj/structure/vehicle/carriage/proc/is_aboard(atom/movable/A)
 	return A && (A == driver || (A in seats) || (A in team))
 
+/// Returns the total pulling strength of the team.
 /obj/structure/vehicle/carriage/proc/team_pull()
 	. = 0
 	for (var/mob/living/simple_animal/A in team)
 		. += draft_animal_pull(A)
 
 // Everything the team draws, in kilograms as item weights are.
+/// Returns the total weight the carriage is carrying, including its own.
 /obj/structure/vehicle/carriage/proc/load_weight()
 	. = CARRIAGE_EMPTY_WEIGHT
 	for (var/atom/movable/A in seats + driver)
@@ -415,6 +432,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	if (container.reagents)
 		. += container.reagents.total_volume / 10
 
+/// Returns the ratio of the load to the team's pulling strength, or INFINITY with no pull.
 /obj/structure/vehicle/carriage/proc/load_ratio()
 	var/pull = team_pull()
 	if (pull <= 0)
@@ -422,6 +440,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return load_weight() / (pull * CARRIAGE_PULL_CAPACITY)
 
 // Takes on board: a seat for a person or cargo, the driver's bench, or harness.
+/// Seats movable A in the given seat.
 /obj/structure/vehicle/carriage/proc/take_seat(atom/movable/A, seat)
 	A.forceMove(loc)
 	seats[seat] = A
@@ -439,6 +458,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		ontop_o |= O
 	place_at(A, seat_point(seat))
 
+/// Gives H the reins and makes them the driver. Returns FALSE if H has no free hand.
 /obj/structure/vehicle/carriage/proc/take_reins(mob/living/human/H)
 	if (!H.put_in_active_hand(dwheel))
 		to_chat(H, SPAN_WARNING("You need a free hand for the reins."))
@@ -456,6 +476,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	place_at(H, seat_point(0))
 	return TRUE
 
+/// Hitches animal A to the carriage's team.
 /obj/structure/vehicle/carriage/proc/hitch(mob/living/simple_animal/A)
 	A.forceMove(loc)
 	A.settle_on_tile()
@@ -466,6 +487,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	lay_out()
 
 // Lets anything aboard go: back on its own feet beside the carriage.
+/// Removes A from the carriage, optionally moving it to to_turf.
 /obj/structure/vehicle/carriage/proc/let_off(atom/movable/A, turf/to_turf = null)
 	if (!A)
 		return
@@ -512,6 +534,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		update_fittings()
 
 // A clear turf next to the carriage, or its own corner when there is none.
+/// Returns a free turf beside the carriage where A can be placed, or null.
 /obj/structure/vehicle/carriage/proc/beside_turf(atom/movable/A)
 	if (!isturf(loc))
 		return null
@@ -540,6 +563,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // Drops anything that is no longer really aboard (moved away, deleted, dead
 // animals are kept until the next step stops the carriage).
+/// Removes anything no longer properly aboard from the carriage.
 /obj/structure/vehicle/carriage/proc/check_aboard()
 	for (var/atom/movable/A in everything_aboard())
 		var/mob/living/M = A
@@ -591,6 +615,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // A seated passenger takes the reins from a driver who cannot drive (asleep,
 // knocked out, gone from the game or tied up), who is moved to that seat.
+/// Lets passenger user take the reins from the current driver if the driver is not ready. Returns TRUE on success.
 /obj/structure/vehicle/carriage/proc/take_reins_from_driver(mob/living/human/user)
 	var/index = seats.Find(user)
 	if (!index || !istype(user) || !driver || driver == user || driver_ready())
@@ -697,6 +722,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 			user.visible_message(SPAN_NOTICE("[user] puts [M] on \the [src]."), SPAN_NOTICE("You put [M] on \the [src]."))
 
 // Conditions can change while the loading action waits. A refused load must not move anything.
+/// Loads M onto the carriage for user, telling them if it is full.
 /obj/structure/vehicle/carriage/proc/complete_load(atom/movable/M, mob/living/human/user)
 	var/seat = free_seat()
 	if (!seat)
@@ -711,12 +737,15 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	take_seat(M, seat)
 	return TRUE
 
+/// Returns TRUE when user is adjacent and able to handle the carriage.
 /obj/structure/vehicle/carriage/proc/can_handle(mob/living/human/user)
 	return user && !user.incapacitated() && Adjacent(user)
 
+/// Returns TRUE when structure O can be loaded onto the carriage.
 /obj/structure/vehicle/carriage/proc/can_load(obj/structure/O)
 	return istype(O) && O != src && !O.anchored && !istype(O, /obj/structure/vehicle) && !istype(O, /obj/structure/vehicleparts) && !O.buckled_mob && O.bound_width <= world.icon_size && O.bound_height <= world.icon_size
 
+/// Returns the reason animal A cannot be hitched to the carriage, or null if it can.
 /obj/structure/vehicle/carriage/proc/hitch_refusal(mob/living/simple_animal/A)
 	if (!is_draft_animal(A) || A.stat == DEAD)
 		return "That animal cannot pull \the [src]."
@@ -733,6 +762,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return null
 
 // TRUE when the team including the incoming animal fits the lane ahead.
+/// Returns TRUE when the carriage has room in its lane for the incoming animal.
 /obj/structure/vehicle/carriage/proc/can_fit_lane(mob/living/simple_animal/incoming)
 	if (!isturf(loc))
 		return FALSE
@@ -777,9 +807,11 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		return attack_hand(user)
 	return ..()
 
+/// Returns the hint text explaining how to drive the carriage.
 /obj/structure/vehicle/carriage/proc/driving_hint()
 	return "Use the reins to urge the team on; their secondary action reins in. Direction keys steer."
 
+/// Returns text describing the carriage's team, load and speed.
 /obj/structure/vehicle/carriage/proc/status_text()
 	var/pull = team_pull()
 	var/list/lines = list()
@@ -815,6 +847,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // ---- Driving ----
 
+/// Returns TRUE when the driver is awake, connected and in position to drive.
 /obj/structure/vehicle/carriage/proc/driver_ready()
 	if (!driver || driver.stat != CONSCIOUS || driver.ssd_check() || !isturf(loc))
 		return FALSE
@@ -825,6 +858,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return dwheel && dwheel.loc == driver && (driver.l_hand == dwheel || driver.r_hand == dwheel)
 
 // The reins: urge the team one gear faster, starting it if it stands.
+/// Urges the team on to a faster gear when H is the ready driver.
 /obj/structure/vehicle/carriage/proc/urge(mob/living/human/H)
 	if (H != driver || !driver_ready())
 		return
@@ -849,6 +883,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		startmovementloop()
 
 // The reins' secondary action: one gear slower, stopping from a walk.
+/// Slows the team down a gear when H is the driver.
 /obj/structure/vehicle/carriage/proc/rein_in(mob/living/human/H)
 	if (H != driver)
 		return
@@ -901,6 +936,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 // Why this turf stops the carriage (a phrase), or null. With hurt set, people
 // and small animals in the way are run into; without count_mobs only the
 // ground and structures count.
+/// Returns the reason turf T blocks the carriage, or null if it is clear.
 /obj/structure/vehicle/carriage/proc/cell_refusal(turf/T, hurt = FALSE, count_mobs = TRUE)
 	if (!T)
 		return "the edge of the world"
@@ -940,6 +976,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		return "you cannot cross there yet"
 	return null
 
+/// Hurts mob L the carriage runs into, depending on its gear.
 /obj/structure/vehicle/carriage/proc/run_into(mob/living/L)
 	var/hit = rand(4, 9) * max(1, gear)
 	if (ishuman(L))
@@ -953,6 +990,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	visible_message(SPAN_WARNING("\The [src] runs into [L]!"))
 
 // The pace for the next step from start to target, before the schedule.
+/// Returns the delay for a step from start to target given gear, load and terrain.
 /obj/structure/vehicle/carriage/proc/step_interval(turf/start, turf/target)
 	var/interval = carriage_step_delay(gear, load_ratio())
 	if (!target.terrain_smoothed())
@@ -1025,6 +1063,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return loc == target
 
 // Pulling makes the team hungry, more so uphill; harness halves it.
+/// Increases the team animals' hunger after travelling over a slope of levels.
 /obj/structure/vehicle/carriage/proc/feed_team(levels)
 	var/hill = levels > 0 ? 1 + levels * 0.5 : 1
 	for (var/mob/living/simple_animal/A in team)

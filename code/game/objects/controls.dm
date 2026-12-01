@@ -198,6 +198,7 @@
 	addtimer(CALLBACK(src, PROC_REF(finish_iron_grid_motion), raise), 3 SECONDS)
 	return TRUE
 
+/// Finishes raising or lowering the iron grid and sets the gate's final state.
 /obj/structure/gate/proc/finish_iron_grid_motion(raise)
 	iron_grid_moving = FALSE
 	if (open != raise)
@@ -257,6 +258,7 @@
 							"You hear something being hit!")
 		..()
 
+/// Recalculates opacity and lights on the gate's tile after it moves.
 /obj/structure/gate/blast/proc/refresh_gate_lighting()
 	var/turf/T = loc
 	if (isturf(T))
@@ -543,6 +545,7 @@
 		qdel(S)
 	..()
 
+/// Opens or closes the elevator door with sound and animation.
 /obj/structure/gate/elevator_door/proc/toggle()
 	playsound(src.loc, 'sound/effects/elevatordoor.ogg', 100)
 	if (open)
@@ -570,6 +573,7 @@
 	autoclose()
 	return
 
+/// Closes the elevator door after 10 seconds if it is still open.
 /obj/structure/gate/elevator_door/proc/autoclose()
 	spawn(10 SECONDS)
 		if (src.open)
@@ -604,6 +608,7 @@
 	crushable = FALSE
 	var/next_activation = -1
 
+/// Resets the button's cooldown and closes any open elevator doors nearby. Returns FALSE.
 /obj/structure/elevator_button/proc/cancel_save_transfer()
 	next_activation = world.time
 	for (var/obj/structure/gate/elevator_door/D in range(4, src.loc))

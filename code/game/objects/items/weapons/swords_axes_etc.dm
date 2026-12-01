@@ -291,6 +291,7 @@
 	else
 		start_garroting(user,target)
 		return
+/// Starts garroting target for user, requiring a free hand to grab them.
 /obj/item/garrote/proc/start_garroting(mob/living/human/user,mob/living/human/target)
 	if (!user.has_empty_hand())
 		to_chat(user, "<span class='notice'>You need a free hand to use the garrote!</span>")
@@ -311,6 +312,7 @@
 			"<span class='danger'>You grab \the [target] with \the [src]!</span>",\
 			"You hear some struggling and muffled cries of surprise")
 		return
+/// Stops garroting target and lets user release the garrote.
 /obj/item/garrote/proc/stop_garroting(mob/living/human/user,mob/living/human/target)
 	garroting = FALSE
 	to_chat(user, "<span class='notice'>You release the garrote on your victim.</span>") //Not the grab, though. Only the garrote.
@@ -322,6 +324,7 @@
 		stop_garroting(user)
 		return
 
+/// Applies one step of garroting to target. Stops if the garrote or grab is lost.
 /obj/item/garrote/proc/garroting_process(mob/living/human/user,mob/living/human/target,obj/item/weapon/grab/GB)
 	if (!ishuman(user) || !ishuman(target) || !GB)
 		return FALSE

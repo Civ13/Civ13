@@ -167,6 +167,7 @@
 
 // A door that would not open for this sprinter. An open or openable door
 // is left to open the ordinary way.
+/// Returns TRUE when this closed door holds against a sprinting user, such as a locked door.
 /obj/structure/simple_door/proc/sprint_door_holds(mob/user)
 	if (!density || state || isSwitchingStates)
 		return FALSE
@@ -181,6 +182,7 @@
 
 // Doors that a ram can damage: the ones a kick wears down, not jail, faction
 // or event doors.
+/// Returns TRUE when ramming this door can damage it.
 /obj/structure/simple_door/proc/sprint_ram_damages()
 	if (istype(src, /obj/structure/simple_door/party_train) || istype(src, /obj/structure/simple_door/train_raid_crew))
 		return FALSE

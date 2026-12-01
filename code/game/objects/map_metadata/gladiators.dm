@@ -38,6 +38,7 @@
 /obj/map_metadata/gladiators/cross_message(faction)
 	return ""
 
+/// Loads the gladiator stats from their save file.
 /obj/map_metadata/gladiators/proc/load_gladiators()
 	var/F = file("SQL/gladiator_stats.txt")
 	if (fexists(F))
@@ -54,6 +55,7 @@
 	else
 		return FALSE
 
+/// Saves the gladiator stats to their save file, keeping a backup.
 /obj/map_metadata/gladiators/proc/save_gladiators()
 	var/F = file("SQL/gladiator_stats.txt")
 	if (!gladiator_stats.len)

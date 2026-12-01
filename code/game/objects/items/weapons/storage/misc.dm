@@ -47,6 +47,7 @@
 		new /obj/item/weapon/reagent_containers/food/drinks/can/water( src )
 		new /obj/item/weapon/reagent_containers/food/drinks/can/water( src )
 
+/// Inserts W into the storage, updating the user's view. Returns FALSE if not allowed.
 /obj/item/weapon/storage/ww2/german/proc/handle_item_insertion1(obj/item/W as obj, prevent_warning = FALSE)
 	if (!istype(W)) return FALSE
 	if (!persistence_movement_allowed(W, src)) return FALSE
@@ -78,6 +79,7 @@
 	return TRUE
 
 //Call this proc to handle the removal of an item from the storage item. The item will be moved to the atom sent as new_target
+/// Removes W from the storage and moves it to new_location. Returns FALSE if not allowed.
 /obj/item/weapon/storage/ww2/german/proc/remove_from_storage1(obj/item/W as obj, atom/new_location)
 	if (!istype(W)) return FALSE
 	if (!persistence_movement_allowed(W, new_location ? new_location : get_turf(src))) return FALSE

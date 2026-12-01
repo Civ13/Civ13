@@ -48,6 +48,7 @@
 	add_fingerprint(usr)
 	return
 
+/// Adds sheet to the bundle at index, moving it out of user's hands.
 /obj/item/weapon/paper_bundle/proc/insert_sheet_at(mob/user, var/index, obj/item/weapon/sheet)
 	if (istype(sheet, /obj/item/weapon/paper))
 		to_chat(user, "<span class='notice'>You add [(sheet.name == "paper") ? "the paper" : sheet.name] to [(name == "paper bundle") ? "the paper bundle" : name].</span>")
@@ -60,6 +61,7 @@
 	if (index <= page)
 		page++
 
+/// Tries to set the bundle alight with flame source P held by user, or fails with a message.
 /obj/item/weapon/paper_bundle/proc/burnpaper(obj/item/weapon/flame/P, mob/user)
 	var/class = "warning"
 
@@ -93,6 +95,7 @@
 		to_chat(user, "<span class='notice'>It is too far away.</span>")
 	return
 
+/// Shows user the current page of the bundle in a browser window.
 /obj/item/weapon/paper_bundle/proc/show_content(mob/user as mob)
 	var/dat
 	var/obj/item/weapon/W
@@ -140,15 +143,18 @@
 	update_icon()
 	return
 
+/// Returns TRUE when user is able to change the bundle they are holding.
 /obj/item/weapon/paper_bundle/proc/can_change_held_bundle(mob/living/human/user)
 	return istype(user) && !QDELETED(user) && !QDELETED(src) && (user.client?.mob == user || agent_character_for(user)) && !user.stat && !user.restrained() && !user.incapacitated() && user.can_use_hands() && loc == user && user.item_is_in_hands(src) && !persistence_admission_blocked()
 
+/// Returns the page of the bundle currently being shown, or null if the page is invalid.
 /obj/item/weapon/paper_bundle/proc/held_bundle_page()
 	if (!isnum(page) || page < 1 || page > pages.len || page != round(page))
 		return null
 	var/obj/item/weapon/W = pages[page]
 	return !QDELETED(W) && W.loc == src ? W : null
 
+/// Inserts the paper in user's active hand into the bundle after the given page, if the shown page still matches expected.
 /obj/item/weapon/paper_bundle/proc/browser_insert_page(mob/living/human/user, obj/item/weapon/expected, after)
 	if (!can_change_held_bundle(user) || !expected || held_bundle_page() != expected)
 		return
@@ -162,6 +168,7 @@
 	paper_authoring_notify(sheet, "physical")
 	to_chat(user, SPAN_NOTICE("You add [sheet] to [src]."))
 
+/// Hands sheet back to user (or drops it at site) and removes it from the bundle. Returns TRUE on success.
 /obj/item/weapon/paper_bundle/proc/release_browser_page(mob/living/human/user, obj/item/weapon/sheet, turf/site)
 	user.put_in_hands(sheet) // A full hand falls back to the floor.
 	if (sheet.loc != user && sheet.loc != site)
@@ -169,6 +176,7 @@
 	pages -= sheet
 	return TRUE
 
+/// Removes the currently shown page from the bundle for user, if it still matches expected.
 /obj/item/weapon/paper_bundle/proc/browser_remove_page(mob/living/human/user, obj/item/weapon/expected)
 	if (!can_change_held_bundle(user) || !expected || held_bundle_page() != expected)
 		return

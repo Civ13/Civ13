@@ -35,6 +35,7 @@
 				return "right wrist"
 	return parse_zone(zone)
 
+/// Returns TRUE when the hand-holding partner object still exists and is held by the grabbed mob.
 /obj/item/weapon/grab/proc/hand_hold_intact()
 	return hand_partner && !QDELETED(hand_partner) && !hand_partner.released && hand_partner.held_by(affecting)
 
@@ -123,6 +124,7 @@
 	var/tmp/mob/living/human/holder = null
 	var/tmp/released = FALSE
 
+/// Returns TRUE when the hold has not been released and its grab is at least aggressive.
 /obj/item/hand_hold/proc/firm()
 	return !released && grab && !QDELETED(grab) && grab.state >= GRAB_AGGRESSIVE
 

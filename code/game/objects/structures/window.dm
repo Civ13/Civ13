@@ -44,6 +44,7 @@
 		else
 			to_chat(user, "<span class='notice'>There is a thick layer of silicate covering it.</span>")
 
+/// Reduces the window's health by damage, adjusted for silicate coating, shattering it at zero.
 /obj/structure/window/proc/take_damage(var/damage = 0,  var/sound_effect = TRUE)
 	var/initialhealth = health
 
@@ -65,6 +66,7 @@
 			visible_message("Cracks begin to appear in [src]!" )
 	return
 
+/// Repairs the window or adds silicate reinforcement using amount.
 /obj/structure/window/proc/apply_silicate(var/amount)
 	if (health < maxhealth) // Mend the damage
 		health = min(health + amount * 3, maxhealth)
@@ -74,6 +76,7 @@
 		silicate = min(silicate + amount, 100)
 		updateSilicate()
 
+/// Updates the overlay showing the window's silicate coating.
 /obj/structure/window/proc/updateSilicate()
 	if (overlays)
 		overlays.Cut()
@@ -83,6 +86,7 @@
 	img.alpha = silicate * 255 / 100
 	overlays += img
 
+/// Shatters the window, dropping shards, with a message if display_message is set.
 /obj/structure/window/proc/shatter(var/display_message = TRUE)
 	playsound(get_turf(src), "shatter", 70, TRUE)
 	if (display_message)
@@ -164,6 +168,7 @@
 //TODO: Make full windows a separate type of window.
 //Once a full window, it will always be a full window, so there's no point
 //having the same type for both.
+/// Returns TRUE when the window covers the whole tile.
 /obj/structure/window/proc/is_full_window()
 	return (dir == SOUTHWEST || dir == SOUTHEAST || dir == NORTHWEST || dir == NORTHEAST)
 
@@ -314,12 +319,14 @@
 		..()
 	return
 
+/// Applies damage to the window, halved if reinforced.
 /obj/structure/window/proc/hit(var/damage, var/sound_effect = TRUE)
 	if (reinf) damage *= 0.5
 	take_damage(damage)
 	return
 
 
+/// Verb that rotates the window 90 degrees clockwise.
 /obj/structure/window/proc/rotate_right()
 	set name = "Rotate Right"
 	set category = null
@@ -327,6 +334,7 @@
 
 	return rotate_window(usr, 90)
 
+/// Verb that rotates the window 90 degrees counterclockwise.
 /obj/structure/window/proc/rotate_left()
 	set name = "Rotate Left"
 	set category = null
@@ -334,6 +342,7 @@
 
 	return rotate_window(usr, -90)
 
+/// Rotates the window by angle for user if it is not anchored. Returns FALSE when it cannot.
 /obj/structure/window/proc/rotate_window(mob/user, angle)
 	if (user.incapacitated())
 		return FALSE
@@ -379,11 +388,13 @@
 
 
 //checks if this window is a full-tile one
+/// Returns TRUE when the window covers a full tile, judged by its direction.
 /obj/structure/window/proc/is_fulltile()
 	if (dir & (dir - 1))
 		return TRUE
 	return FALSE
 
+/// Sets whether the window is anchored and refreshes its verbs and neighbours.
 /obj/structure/window/proc/set_anchored(var/new_anchored)
 	if (anchored == new_anchored)
 		return
@@ -392,12 +403,14 @@
 	update_nearby_icons()
 
 //This proc is used to update the icons of nearby windows.
+/// Updates the icons of this window and nearby windows.
 /obj/structure/window/proc/update_nearby_icons()
 	update_icon()
 	for (var/obj/structure/window/W in orange(src, TRUE))
 		W.update_icon()
 
 //Updates the availabiliy of the rotation verbs
+/// Adds or removes the rotate verbs depending on whether the window is anchored.
 /obj/structure/window/proc/update_verbs()
 	if (anchored)
 		verbs -= /obj/structure/window/proc/rotate_left

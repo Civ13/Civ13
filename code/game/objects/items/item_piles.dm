@@ -80,6 +80,7 @@ var/global/item_pile_flush_pending = FALSE
 		else
 			I.pile_hide()
 
+/// Hides the item from mouse clicks while it sits inside a pile.
 /obj/item/proc/pile_hide()
 	if (pile_hidden)
 		return
@@ -87,6 +88,7 @@ var/global/item_pile_flush_pending = FALSE
 	pile_hidden = TRUE
 	mouse_opacity = 0
 
+/// Restores the item's mouse clicks after it was hidden in a pile.
 /obj/item/proc/pile_reveal()
 	if (!pile_hidden)
 		return
@@ -227,6 +229,7 @@ var/global/item_pile_flush_pending = FALSE
 
 /obj/item/var/loose_pile_max = 0
 
+/// Clamps the pile's amount and updates its name to show the count.
 /obj/item/proc/loose_pile_update()
 	if (!loose_pile_max)
 		return
@@ -237,10 +240,12 @@ var/global/item_pile_flush_pending = FALSE
 		if (isturf(loc))
 			item_pile_mark(loc)
 
+/// Returns TRUE when other is the same type and this pile has room for it.
 /obj/item/proc/loose_pile_can_join(obj/item/other)
 	return loose_pile_max && istype(other) && other != src && other.type == type && !QDELETED(src) && !QDELETED(other) && amount < loose_pile_max
 
 // Moves as much of other into this pile as fits; returns the number moved.
+/// Moves as many items as fit from other into this pile. Returns the amount moved.
 /obj/item/proc/loose_pile_add(obj/item/other)
 	if (!loose_pile_can_join(other))
 		return 0
@@ -259,6 +264,7 @@ var/global/item_pile_flush_pending = FALSE
 
 // Uses count pieces (default one) and returns how many were used; the last
 // piece deletes the item. A plain item without a pile is simply used up.
+/// Uses count items from the pile, deleting it when emptied. Returns the amount used.
 /obj/item/proc/loose_pile_use(count = 1)
 	if (QDELETED(src) || count <= 0)
 		return 0
@@ -274,6 +280,7 @@ var/global/item_pile_flush_pending = FALSE
 	return count
 
 // Dropped on a pile of the same kind, it joins that pile.
+/// Merges this item into another pile on its turf, if one has room.
 /obj/item/proc/loose_pile_join_here()
 	if (!loose_pile_max || !isturf(loc) || QDELETED(src) || throwing)
 		return
@@ -281,12 +288,14 @@ var/global/item_pile_flush_pending = FALSE
 		if (I.loose_pile_add(src) && QDELETED(src))
 			return
 
+/// Called when a pile item is dropped. Schedules it to join a pile where it lands.
 /obj/item/proc/loose_pile_dropped()
 	if (loose_pile_max)
 		addtimer(CALLBACK(src, PROC_REF(loose_pile_join_here)), 1) // after it lands
 
 // A held pile used on more of the same gathers it, and the rest of that tile's
 // pile with it. Returns TRUE when it handled the click.
+/// Gathers the held item's pile into this one for user. Returns FALSE if they cannot combine.
 /obj/item/proc/loose_pile_gather(obj/item/held, mob/user)
 	if (!loose_pile_max || !istype(held) || held.type != type)
 		return FALSE
@@ -302,6 +311,7 @@ var/global/item_pile_flush_pending = FALSE
 	return TRUE
 
 // A pile in the other hand: take one piece off it. Returns TRUE when handled.
+/// Takes one item out of this pile for user. Returns FALSE if it cannot.
 /obj/item/proc/loose_pile_take_one(mob/user)
 	if (!loose_pile_max || amount <= 1 || !user || user.get_inactive_hand() != src)
 		return FALSE
@@ -312,6 +322,7 @@ var/global/item_pile_flush_pending = FALSE
 	to_chat(user, SPAN_NOTICE("You take one [initial(name)] from the pile."))
 	return TRUE
 
+/// Tells user how many are in the pile and how to gather or take from it.
 /obj/item/proc/loose_pile_examine(mob/user)
 	if (loose_pile_max && amount > 1)
 		to_chat(user, "There are [amount] in the pile. Use one pile on another to gather them, or click a pile in your other hand to take one.")

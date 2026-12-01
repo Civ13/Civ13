@@ -19,6 +19,7 @@ var/global/list/zone_area_names = list(
 	var/zone_first_close = 1200
 	var/zone_recheck_delay = 200
 
+/// Closes areas of the map one by one on a schedule to shrink the playable zone.
 /obj/map_metadata/proc/closing_areas()
 	if (processes.ticker.playtime_elapsed < zone_first_close)
 		spawn(zone_recheck_delay)
@@ -142,6 +143,7 @@ var/global/list/zone_area_names = list(
 	else
 		return "too many areas closed"
 
+/// Warns the world that the area artc will close after time, with a matching sound.
 /obj/map_metadata/proc/warn_closing_areas(var/artc = null, var/time=30)
 	if (artc == "none") return
 
@@ -174,6 +176,7 @@ var/global/list/zone_area_names = list(
 			spawn(time)
 				playsound(H, "sound/voice/battleroyale/close[time].ogg", 100, FALSE, -1)
 
+/// Closes the area artc, or a random remaining one, up to the maximum number of closed areas.
 /obj/map_metadata/proc/close_area(var/artc = null)
 	if (closed_areas.len >= 5)
 		return

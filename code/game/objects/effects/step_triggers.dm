@@ -6,6 +6,7 @@
 	invisibility = 101 // nope can't see this shit
 	anchored = TRUE
 
+/// Hook called when A steps on the trigger. Does nothing by default and returns FALSE.
 /obj/effect/step_trigger/proc/Trigger(var/atom/movable/A)
 	return FALSE
 

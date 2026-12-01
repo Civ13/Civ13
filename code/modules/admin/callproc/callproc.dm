@@ -2,13 +2,16 @@
 /client/proc/callproc_target(atom/A in range(7))
 	set category = "Debug"
 	set name = "Advanced ProcCall Target"
+	set desc = "Browse and call the procs of an object near you."
 
 	if (!check_rights(R_DEBUG)) return
 	if (config.debugparanoid && !check_rights(R_ADMIN)) return
 
-	callproc_targetpicked(1, A)
+	proc_browser_open(A)
 
-/client/proc/callproc_targetpicked(hastarget, datum/target)
+/// Asks for arguments and calls a proc on `target` (or a global proc without one).
+/// `procname` skips the name prompt; `arg_text` is the proc's argument list, shown in the argument prompts.
+/client/proc/callproc_targetpicked(hastarget, datum/target, procname = null, arg_text = "")
 
 	// this needs checking again here because VV's 'Call Proc' option directly calls this proc with the target datum
 	if (!check_rights(R_DEBUG)) return
@@ -16,8 +19,10 @@
 
 	var/returnval = null
 
-	var/procname = input("Proc name", "Proc") as null|text
+	if (!procname)
+		procname = input("Proc name", "Proc") as null|text
 	if (!procname) return
+	var/list/arg_names = arg_text ? splittext(arg_text, ",") : list()
 
 	if (hastarget)
 		if (!target)
@@ -35,7 +40,9 @@
 		if (hastarget && !target)
 			to_chat(usr, "Your callproc target no longer exists.")
 			return
-		switch(input("Type of [arguments.len+1]\th variable", "argument [arguments.len+1]") as null|anything in list(
+		var/arg_label = arguments.len < arg_names.len ? trim(arg_names[arguments.len + 1]) : ""
+		var/prompt = arg_label ? "Type of argument [arguments.len+1] of [procname]([arg_text]): [arg_label]" : "Type of [arguments.len+1]\th variable"
+		switch(input(prompt, "argument [arguments.len+1]") as null|anything in list(
 				"finished", "null", "text", "num", "type", "obj reference", "mob reference",
 				"area/turf reference", "icon", "file", "client", "mob's area", "marked datum"))
 			if (null)

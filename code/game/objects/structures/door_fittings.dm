@@ -34,11 +34,13 @@
 
 // Whether the door closes off its room: shut doors do, open or wedged ones
 // leak (insulation and smoke use this).
+/// Whether the door currently closes off its room: shut and solid.
 /obj/structure/simple_door/proc/door_seals_room()
 	return !state && density
 
 // The axis people pass along: walls north and south mean an east-west passage.
 // Returns NORTH or EAST (the positive direction of the axis).
+/// The direction people walk through the doorway: EAST or NORTH, judged from the room walls either side.
 /obj/structure/simple_door/proc/door_passage_axis()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -51,6 +53,7 @@
 
 // Which side of the door an atom is on: the axis direction or its reverse, or
 // 0 when standing in the doorway (both sides at once).
+/// Which side of the door A is on, as a direction along the passage axis; 0 when A is on the door's own tile.
 /obj/structure/simple_door/proc/door_side_of(atom/A)
 	var/turf/T = get_turf(A)
 	var/turf/D = get_turf(src)
@@ -63,6 +66,7 @@
 	return delta > 0 ? axis : turn(axis, 180)
 
 // The other side of the door from side (a trapdoor's sides are up and down).
+/// The side opposite side, or 0 for none.
 /obj/structure/simple_door/proc/door_opposite_side(side)
 	return side ? turn(side, 180) : 0
 
@@ -73,6 +77,7 @@
 // The face a door's hinges and fixings are on. Use the chosen side first,
 // then the side opposite its lock. Trapdoors default to either side; other
 // doors can infer an inside from the surrounding tiles. 0 means either side.
+/// The door's inside direction: set by hand, from its lock, or guessed from the rooms around it. 0 when it has no inside.
 /obj/structure/simple_door/proc/door_inner_side()
 	if (inner_dir == -1)
 		return 0
@@ -99,6 +104,7 @@
 // Asked when a door is built: which side is the inside. The hinges and fixings
 // go on that side, so the door can only be taken off its hinges from there.
 // inner_dir: 0 not chosen (mapped doors work it out), -1 neither side.
+/// Asks user which side of the door is the inside and saves the answer.
 /obj/structure/simple_door/proc/door_choose_inside(mob/user)
 	if (!user || QDELETED(src))
 		return
@@ -125,6 +131,7 @@
 
 // Plain words for examine and the builder: which side is inside, and which
 // side the reader stands on.
+/// Examine text naming the door's inside and which side user is on.
 /obj/structure/simple_door/proc/door_facing_text(mob/user)
 	var/inner = door_inner_side()
 	if (!inner)
@@ -139,6 +146,7 @@
 	return "Its inside faces [dir2text(inner)]; the hinges are on that side.[where]"
 
 // A short arrow on the inside tile, seen only by the builder.
+/// Briefly shows user an arrow on the tile on the door's inside.
 /obj/structure/simple_door/proc/door_show_inside(mob/user)
 	var/inner = door_inner_side()
 	if (!inner || !user || !user.client)
@@ -158,6 +166,7 @@
 
 // ---- locked state, without the side effects of door_hand_locked() ----------
 
+/// Whether the door's lock, or its plain locked flag, keeps it shut.
 /obj/structure/simple_door/proc/door_lock_engaged()
 	if (door_lock && door_lock.blocks())
 		return TRUE
@@ -175,11 +184,13 @@
 	return keyslot && keyslot.locked
 
 // Fittings change and the door comes down only while it is open or unlocked.
+/// Whether fittings can be worked on: the door is open, or neither locked nor barred.
 /obj/structure/simple_door/proc/door_workable()
 	return state || (!door_lock_engaged() && !door_barred())
 
 // ---- closing on its own -----------------------------------------------------
 
+/// Deciseconds the fitted closer waits before shutting the door.
 /obj/structure/simple_door/proc/door_close_delay()
 	switch (door_closer)
 		if (DOOR_CLOSER_COUNTERWEIGHT)
@@ -192,6 +203,7 @@
 			return 10
 	return 0
 
+/// Arms the closer to shut the open door after delay (default door_close_delay). FALSE when there is no closer, or it is wedged or held open.
 /obj/structure/simple_door/proc/door_schedule_close(delay = null)
 	if (!door_closer || door_wedge || fire_link_holding || !state || QDELETED(src))
 		return FALSE
@@ -203,6 +215,7 @@
 	return TRUE
 
 // Someone or something solid in the doorway keeps the door from shutting.
+/// Whether a living mob or a solid object stands in the doorway.
 /obj/structure/simple_door/proc/door_doorway_blocked()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -216,11 +229,13 @@
 			return TRUE
 	return FALSE
 
+/// The hand hold or brace on the door, dropping one that is no longer valid.
 /obj/structure/simple_door/proc/door_held()
 	if (door_hold && !door_hold.valid_hold())
 		door_hold.release()
 	return door_hold
 
+/// The closer's timer firing: shuts the door unless token is stale, it is held or wedged, or the doorway is blocked (then retries).
 /obj/structure/simple_door/proc/door_auto_close(token)
 	if (token != close_token || QDELETED(src) || !state || door_wedge || !door_closer)
 		return FALSE
@@ -232,9 +247,11 @@
 	Close(door_closer)
 	return TRUE
 
+/// Tries the closer again after the blocked-doorway delay.
 /obj/structure/simple_door/proc/door_retry_close()
 	door_schedule_close(DOOR_BLOCKED_RETRY)
 
+/// Tells onlookers how the closer of kind closer_kind shut the door.
 /obj/structure/simple_door/proc/door_announce_auto_closed(closer_kind)
 	if (closer_kind == DOOR_CLOSER_SPRING || closer_kind == DOOR_CLOSER_SPRING_HINGE)
 		visible_message(SPAN_NOTICE("\The [src] swings shut with a slam."))
@@ -242,11 +259,13 @@
 		visible_message(SPAN_NOTICE("\The [src] is pulled shut by its weight."))
 
 // Called once a door has finished opening.
+/// Hook run after the door opens: lock state, overlays and the closer timer.
 /obj/structure/simple_door/proc/door_opened()
 	door_lock_opened()
 	update_fitting_overlays()
 	door_schedule_close()
 
+/// Hook run after the door closes: cancels the closer, drops any hold, relocks and redraws.
 /obj/structure/simple_door/proc/door_closed()
 	close_token++
 	if (door_hold)
@@ -256,6 +275,7 @@
 
 // ---- overlays and examine ---------------------------------------------------
 
+/// Redraws the overlays for closers, wedges, bars, features and fire door parts.
 /obj/structure/simple_door/proc/update_fitting_overlays()
 	if (fitting_images)
 		overlays -= fitting_images
@@ -283,6 +303,7 @@
 		fitting_images += I
 	overlays += fitting_images
 
+/// The player-facing name of closer kind.
 /obj/structure/simple_door/proc/door_fitting_name(kind)
 	switch (kind)
 		if (DOOR_CLOSER_COUNTERWEIGHT)
@@ -320,6 +341,7 @@
 // ---- hands on an open door ----------------------------------------------------
 
 // Returns TRUE when a fitting handled the hand (pulling a wedge, holding the door).
+/// An empty-hand click on the open door's fittings: pulls a wedge or unhooks a fire link. Returns TRUE when handled.
 /obj/structure/simple_door/proc/door_fitting_hand(mob/user)
 	if (!state || !ishuman(user))
 		return FALSE
@@ -335,6 +357,7 @@
 		return TRUE
 	return FALSE
 
+/// Takes the wedge out from under the door, into user's hand or kicked out with kick.
 /obj/structure/simple_door/proc/pull_door_wedge(mob/living/human/user, kick = FALSE)
 	if (!door_wedge)
 		return FALSE
@@ -349,6 +372,7 @@
 	door_schedule_close()
 	return TRUE
 
+/// user grabs the door to hold it shut, or lets go if they already hold it.
 /obj/structure/simple_door/proc/take_door_hold(mob/living/human/user)
 	var/obj/item/door_hold/hold = door_held()
 	if (hold)
@@ -385,6 +409,7 @@
 	var/tmp/mob/living/human/holder = null
 	var/tmp/released = FALSE
 
+/// Attaches the hold to door D in user's active hand. Returns TRUE on success.
 /obj/item/door_hold/proc/attach(mob/living/human/user, obj/structure/simple_door/D)
 	if (!user || !D || !user.put_in_active_hand(src))
 		return FALSE
@@ -395,6 +420,7 @@
 	GLOB.moved_event.register(holder, src, /obj/item/door_hold/proc/holder_moved)
 	return TRUE
 
+/// Returns TRUE when the holder is still conscious, free and holding the door.
 /obj/item/door_hold/proc/valid_hold()
 	if (released || !holder || !door || QDELETED(holder) || QDELETED(door))
 		return FALSE
@@ -402,9 +428,11 @@
 		return FALSE
 	return door.state && get_dist(holder, door) <= 1 && holder.z == door.z
 
+/// Schedules a check of the hold after the holder moves.
 /obj/item/door_hold/proc/holder_moved(atom/movable/mover, atom/old_loc, atom/new_loc)
 	addtimer(CALLBACK(src, PROC_REF(check_hold)), 1)
 
+/// Releases the hold if it is no longer valid.
 /obj/item/door_hold/proc/check_hold()
 	if (!released && !valid_hold())
 		release()
@@ -423,6 +451,7 @@
 /obj/item/door_hold/attack_self(mob/user)
 	release()
 
+/// Releases the hold on the door, optionally without a message.
 /obj/item/door_hold/proc/release(silent = FALSE)
 	if (released)
 		return
@@ -521,6 +550,7 @@
 // ---- fitting, removing, adjusting and taking down -------------------------------
 
 // Every door attackby runs this first. TRUE means the item was used up here.
+/// Item interactions for door fittings: windows, locks, closers, wedges, holds, bars, features, fire parts and tools. Returns TRUE when handled.
 /obj/structure/simple_door/proc/door_fitting_attackby(obj/item/W, mob/living/human/user)
 	if (!istype(user))
 		return FALSE
@@ -546,6 +576,7 @@
 		return door_tool_work(W, user)
 	return FALSE
 
+/// user fits closer F to the door over time, with its fitting tool in the other hand.
 /obj/structure/simple_door/proc/fit_door_fitting(obj/item/door_fitting/F, mob/living/human/user)
 	if (door_closer)
 		to_chat(user, SPAN_WARNING("\The [src] already has [door_fitting_name(door_closer)]. Take them off first."))
@@ -570,6 +601,7 @@
 	door_schedule_close()
 	return TRUE
 
+/// user wedges the open door open with W.
 /obj/structure/simple_door/proc/wedge_door(obj/item/door_wedge/W, mob/living/human/user)
 	if (isSwitchingStates)
 		to_chat(user, SPAN_WARNING("\The [src] is moving. Wait until it is fully open."))
@@ -594,6 +626,7 @@
 	return TRUE
 
 // Some mapped door types keep their material as a name.
+/// The door's material datum, resolving a material name; null when it has none.
 /obj/structure/simple_door/proc/door_material_datum()
 	if (istype(material, /material))
 		return material
@@ -601,12 +634,14 @@
 		return get_material_by_name(material)
 	return null
 
+/// The tool needed to take the door down: hammer for wood and soft materials, otherwise wrench.
 /obj/structure/simple_door/proc/door_take_down_tool()
 	var/material/M = door_material_datum()
 	if (!M || istype(M, /material/wood) || (M.name in list("bamboo", "bone", "paper", "stone", "sandstone", "marble", "cloth", "leather")))
 		return TOOL_HAMMER
 	return TOOL_WRENCH
 
+/// Tool use on the door: adjusts or removes a hydraulic closer, removes fittings or takes the door down. Returns TRUE when handled.
 /obj/structure/simple_door/proc/door_tool_work(obj/item/W, mob/living/human/user)
 	if (door_closer == DOOR_CLOSER_HYDRAULIC && is_tool(W, TOOL_SCREWDRIVER))
 		var/choice = player_input(user, "Adjust the closer or take it off?", "Hydraulic closer", null, "anything", list("Adjust delay", "Take it off"), TRUE)
@@ -632,6 +667,7 @@
 		return TRUE
 	return FALSE
 
+/// user takes the fitted closer off the door with W over time.
 /obj/structure/simple_door/proc/remove_door_fitting(obj/item/W, mob/living/human/user)
 	if (door_closer_fixed())
 		to_chat(user, SPAN_WARNING("The closer is part of the fire door's rated frame and stays on."))
@@ -661,13 +697,16 @@
 	return TRUE
 
 // Sheets a whole door is worth: double doors take twice the material.
+/// Sheets of material a door of this type is made from: 10 for double doors, else 5.
 /obj/structure/simple_door/proc/door_material_sheets()
 	return findtext("[type]", "doubledoor") ? 10 : 5
 
+/// Sheets refunded when the door is taken down: three quarters, scaled by its remaining health.
 /obj/structure/simple_door/proc/door_take_down_refund()
 	var/health_share = initial_health > 0 ? clamp(health / initial_health, 0, 1) : 1
 	return max(1, round(door_material_sheets() * 0.75 * health_share))
 
+/// user takes the door down with W from its inside, refunding material and returning its fittings.
 /obj/structure/simple_door/proc/take_down_door(obj/item/W, mob/living/human/user)
 	if (!door_workable())
 		to_chat(user, SPAN_WARNING("\The [src] is locked. Unlock it before taking it down."))
@@ -707,6 +746,7 @@
 	return TRUE
 
 // A smashed or burnt door drops its wedge; its closer is wrecked with it.
+/// When the door is destroyed, drops its bars, holds, wedge and other fittings on its turf.
 /obj/structure/simple_door/proc/door_fittings_destroyed()
 	close_token++
 	door_bars_destroyed()

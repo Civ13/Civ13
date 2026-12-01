@@ -31,6 +31,16 @@ If two or more groups stay low for about 15 minutes you get a warning, and the b
 
 On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, and severe scurvy slows it further. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries or mushrooms to replenish your reserves. Recovery takes time, and traveling to another region does not clear it.
 
+#### Pine bark tea
+
+When there is no fresh fruit or vegetables, as on a long voyage or in winter, pine bark tea keeps scurvy away:
+
+1. On grab intent, click a living pine with an empty hand to strip two handfuls of **pine bark and needles**. A pine can be stripped again after about ten minutes, and pines stay green all year.
+2. Put a handful in an open pot or wooden mug and add water: 4 units of water for each unit of needles. One handful makes 10 units of tea.
+3. Boil it: set the pot on a lit campfire, stove or oven until it finishes boiling, or use a wooden mug's hot-stone action beside a campfire.
+
+The tea restores some vitamins, but only up to an adequate level, so it cures scurvy slowly and never replaces a varied diet. Fresh fruit and vegetables remain the better cure.
+
 ## Kitchen implements
 
 See the **[Full Crafting List](../Full_Crafting_List.md)** for more details about crafting the implements from the list.

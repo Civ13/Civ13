@@ -110,6 +110,7 @@
 	return QDEL_HINT_QUEUE
 
 #ifdef DATUMVAR_DEBUGGING_MODE
+/// Snapshots all vars into cached_vars, for check_changed_vars.
 /datum/proc/save_vars()
 	cached_vars = list()
 	for(var/i in vars)
@@ -117,6 +118,7 @@
 			continue
 		cached_vars[i] = vars[i]
 
+/// Vars changed since save_vars, as name to list(old, new).
 /datum/proc/check_changed_vars()
 	. = list()
 	for(var/i in vars)
@@ -125,6 +127,7 @@
 		if(cached_vars[i] != vars[i])
 			.[i] = list(cached_vars[i], vars[i])
 
+/// Text listing the vars changed since save_vars.
 /datum/proc/txt_changed_vars()
 	var/list/l = check_changed_vars()
 	var/t = "[src]([REF(src)]) changed vars:"
@@ -132,6 +135,7 @@
 		t += "\"[i]\" \[[l[i][1]]\] --> \[[l[i][2]]\] "
 	t += "."
 
+/// Sends the changed-vars text to target (default world).
 /datum/proc/to_chat_check_changed_vars(target = world)
 	to_chat(target, txt_changed_vars())
 #endif
@@ -174,27 +178,33 @@
 
 	SEND_SIGNAL(src, COMSIG_TOPIC, usr, href_list)
 
+/// Whether user may interact with this. Always TRUE for now.
 /datum/proc/can_interact(mob/user)
 // Пока нет ИИшки не раскоменчивать
 //	if(!user.can_interact_with(src))
 //		return FALSE
 	return TRUE
 
+/// Called when user starts interacting with this. Does nothing by default.
 /datum/proc/on_set_interaction(mob/user)
 	return
 
 
+/// Called when user stops interacting with this. Does nothing by default.
 /datum/proc/on_unset_interaction(mob/user)
 	return
 
 //return flags that should be added to the viewer's sight var.
 //Otherwise return a negative number to indicate that the view should be cancelled.
+/// Whether user's view may stay on this atom; -1 by default.
 /atom/proc/check_eye(user as mob)
 	return -1
 
+/// Opens this object's window for user. Does nothing by default.
 /obj/proc/interact(mob/user)
 	return
 /*
+/// user interacts with this; opens its UI when it has one. Returns TRUE when handled.
 /datum/proc/interact(mob/user) //Return value = handled (same as attack_hand)
 	user.set_interaction(src)
 	if(interaction_flags & INTERACT_UI_INTERACT)

@@ -40,6 +40,7 @@
 
 // The recipe names this anvil offers this character for the sheet metal in
 // hand, in table order: the same rows the kind and item menus would list.
+/// Returns the stack forging offers available for item P and smith H.
 /obj/structure/anvil/proc/stack_offers(obj/item/P, mob/living/human/H)
 	var/list/found = list()
 	var/list/metal = stack_metal(P)
@@ -241,6 +242,7 @@
 	return FALSE
 
 // Show the actual duration the accepted job is just about to request.
+/// Shows forging progress for delay in H's anvil crafting window.
 /obj/structure/anvil/proc/show_stack_forge_progress(mob/living/human/H, delay)
 	var/datum/crafting_window/anvil/W = H ? H.crafting_window : null
 	if (istype(W) && W.anvil == src && W.working && !W.pending && W.still_valid(H))
@@ -250,6 +252,7 @@
 // TRUE when the Crafting window took this use of a sheet metal on the anvil:
 // either it opened, or it had asked for a row and the row was worked here.
 // FALSE sends attackby() on to the pop-up menus.
+/// Returns TRUE when the anvil crafting window is shown to H for metal stack P.
 /obj/structure/anvil/proc/anvil_window_shown(obj/item/P, mob/living/human/H)
 	if (!istype(H) || !stack_metal(P))
 		return FALSE

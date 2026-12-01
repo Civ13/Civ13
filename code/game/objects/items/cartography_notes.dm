@@ -66,19 +66,23 @@
 			out += list(list("x" = N["x"], "y" = N["y"], "t" = N["t"]))
 	return out.len ? out : null
 
+/// Returns TRUE when the chart has at least one explored cell.
 /obj/item/weapon/cartography_map/proc/has_known_cells()
 	var/static/regex/known = regex("\[^0\]")
 	return chart_valid() && known.Find(chart)
 
 // Anything worth copying: sketched land, ink or notes.
+/// Returns TRUE when the map has any chart data, ink, notes or sea routes.
 /obj/item/weapon/cartography_map/proc/map_has_content()
 	return has_known_cells() || chart_ink || length(chart_notes) || length(sea_routes)
 
 // A blank map takes a copy; it is used up by turning into the copy.
+/// Returns TRUE when the map is an unused blank that is fine to overwrite with a copy.
 /obj/item/weapon/cartography_map/proc/map_copy_blank()
 	return !map_has_content() && (name == initial(name) || name == "map of [chart_label]") && !length(contents)
 
 // Makes M a faithful copy of this map.
+/// Copies this map's chart, ink and notes into map M. Returns FALSE if M is invalid.
 /obj/item/weapon/cartography_map/proc/copy_map_into(obj/item/weapon/cartography_map/M)
 	if (!istype(M) || M == src)
 		return FALSE
@@ -101,6 +105,7 @@
 /////////////////////////////// Copying by hand ///////////////////////////////
 
 // Using a blank map on a drawn one copies it by hand, as a monk copies a book.
+/// Copies this map by hand onto a blank map held by user. Returns TRUE on success.
 /obj/item/weapon/cartography_map/proc/hand_copy_into(obj/item/weapon/cartography_map/blank, mob/user)
 	if (!istype(blank) || blank == src || !user || blank.loc != user)
 		return FALSE
@@ -136,6 +141,7 @@
 		return "There is nothing on [original] to print."
 	return null
 
+/// Starts printing a copy of the loaded map onto the loaded blank stock for H. Returns TRUE if printing began.
 /obj/structure/printingpress/proc/print_map(mob/living/human/H)
 	if (copying || !istype(H) || !Adjacent(H) || H.incapacitated() || !islist(base) || !islist(copy) || base.len != 1 || copy.len != 1)
 		return FALSE
@@ -147,18 +153,11 @@
 	if (problem)
 		to_chat(H, SPAN_WARNING(problem))
 		return FALSE
-	copying = TRUE
-	icon_state = "printingpress1"
-	visible_message("Printing \the [original]...")
-	var/done = do_after(H, machine_work_time(src, MAP_PRESS_COPY_TIME), src)
-	if (!src || gcDestroyed)
-		return FALSE
-	copying = FALSE
-	icon_state = "printingpress0"
-	if (!done || !Adjacent(H) || base.len != 1 || copy.len != 1 || base[1] != original || copy[1] != stock)
+	if (!run_print_cycle(H, original, stock, MAP_PRESS_COPY_TIME))
 		return FALSE
 	return finish_map_print(H)
 
+/// Finishes a map print, producing the copy for user. Returns FALSE if the press contents changed.
 /obj/structure/printingpress/proc/finish_map_print(mob/user)
 	if (!islist(base) || !islist(copy) || base.len != 1 || copy.len != 1)
 		return FALSE
@@ -183,6 +182,7 @@
 /////////////////////////////// Drawing and notes ///////////////////////////////
 
 // Why user can't draw on this map now, or null.
+/// Returns the reason user cannot draw on the map, or nothing when they can.
 /obj/item/weapon/cartography_map/proc/mark_problem(mob/user)
 	if (!user || !user.client || user.incapacitated() || loc != user)
 		return "Hold the map to draw on it."
@@ -198,6 +198,7 @@
 	set src in usr
 	open_editor(usr)
 
+/// Opens the map editor for user if they can draw on the map. Returns FALSE with a message if not.
 /obj/item/weapon/cartography_map/proc/open_editor(mob/user)
 	var/problem = mark_problem(user)
 	if (problem)
@@ -209,6 +210,7 @@
 	show_browse(user, map_html(get_turf(user), TRUE), "window=cartography_map;size=[min(900, chart_cols * map_scale() + 60)]x[min(900, chart_rows * map_scale() + 250 + 20 * length(chart_notes))]")
 	return TRUE
 
+/// Sets the map's ink layer from the packed text. Returns FALSE if it is invalid.
 /obj/item/weapon/cartography_map/proc/set_ink(packed)
 	if (!chart_valid())
 		return FALSE
@@ -218,6 +220,7 @@
 	chart_ink = clean
 	return TRUE
 
+/// Adds a text note at x, y on the map. Returns FALSE if the map is full or the note is invalid.
 /obj/item/weapon/cartography_map/proc/add_note(x, y, text)
 	if (!chart_valid() || length(chart_notes) >= MAP_NOTES_MAX)
 		return FALSE
@@ -229,6 +232,7 @@
 	chart_notes += list(N)
 	return TRUE
 
+/// Removes the note at index from the map. Returns FALSE if the index is invalid.
 /obj/item/weapon/cartography_map/proc/erase_note(index)
 	if (!isnum(index) || index != round(index) || index < 1 || index > length(chart_notes))
 		return FALSE
@@ -262,6 +266,7 @@
 	if (!QDELETED(src))
 		open_editor(user)
 
+/// Builds the HTML toolbar for the map editor.
 /obj/item/weapon/cartography_map/proc/map_toolbar_html()
 	var/list/html = list("<style>button{font-family:Georgia,serif;margin:0 3px 6px 0;border:1px solid #6b4f2e;background:#e8dcc0;color:#2a2320;cursor:pointer}button.on{outline:2px solid #f5d76e}</style><div>")
 	var/list/colors = cartography_ink_colors()
@@ -272,6 +277,7 @@
 	html += "<div style='font-size:12px;margin-bottom:6px'>Drag on the map to draw. With Write a note, click where the note goes. Save the drawing before you close the map.</div>"
 	return jointext(html, "")
 
+/// Builds the HTML list of notes on the map, with edit controls when editing.
 /obj/item/weapon/cartography_map/proc/map_notes_html(editing)
 	if (!length(chart_notes))
 		return ""
@@ -285,6 +291,7 @@
 
 // Draws the ink and notes over the chart, and the drawing tools when editing.
 // Expects C, s, w, h, k, px and py from map_html.
+/// Builds the JavaScript that draws the map's ink and note marks.
 /obj/item/weapon/cartography_map/proc/map_marks_js(editing)
 	var/list/ink_colors = list()
 	var/list/colors = cartography_ink_colors()

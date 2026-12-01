@@ -79,6 +79,7 @@
 	else
 		return ""
 
+/// Counts the control points held by each side and updates and announces the score.
 /obj/map_metadata/stalingrad/proc/points_check()
 	var/cust_color = "white"
 	if (processes.ticker.playtime_elapsed > 3600)

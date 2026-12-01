@@ -21,6 +21,29 @@ off by default and has been replaced by this per-device opt-in. Existing setting
 there if you previously enabled TTS. Existing ordinary game audio is
 unaffected.
 
+## Sea shanties
+
+On a commissioned ship, choose **Weigh anchor with a shanty** at the tiller.
+Crew beside a capstan click it to join or leave the chorus, before or during
+the call; walking away from the capstan drops out. The verse repeats while the
+anchor comes up. It is cosmetic: unlike an instrument played aboard, a sung
+shanty does not speed the work. The call and response stays within five tiles
+and within earshot aboard that ship, with captions in IC chat. Audio is
+loudest at the shantyman or the nearest capstan that is answering, and fades
+toward the edge of earshot. Walking out of range stops an active cue.
+To hear it aloud, turn on **Sing sea shanties aloud on this device** under
+**Tabs...**. This is separate from ordinary speech and starts off. On a client
+without local speech, the captions still work.
+
+The server sends only a live verse cue, not lyrics or audio. The browser uses
+its fixed verse and the same local voices as ordinary speech: the paired
+experimental voice worker when one is ready (see
+[scripts/local-voice](../scripts/local-voice/README.md)), otherwise an installed
+local system voice. A line that cannot start within its beat is dropped rather
+than played late or switched to another voice, a started line may run half a
+second past its beat, ordinary speech is never interrupted, and old verses in
+chat history are not replayed. Installed voices may sound different.
+
 ## Verification
 
 `tests/chat/chat-local-speech.browser.test.js` exercises the real chat page,

@@ -105,6 +105,7 @@
 	else
 		return
 
+/// Announces the current West Side and East Side Gang scores to the world every few minutes, then reschedules itself.
 /obj/structure/carriage/proc/timer()
 	spawn(4000)
 		to_chat(world, "<big>Current status: West Side Gang: <b>[faction1val]/700</b>. East Side Gang: <b>[faction2val]/700</b>.")

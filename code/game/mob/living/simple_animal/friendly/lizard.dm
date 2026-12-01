@@ -126,6 +126,7 @@
 		growing = TRUE
 		grow()
 
+/// Grows the frog egg and hatches a frog once it has grown enough.
 /obj/item/weapon/reagent_containers/food/snacks/frogegg/proc/grow()
 	if (isturf(loc) || istype(loc, /turf/floor/beach/water))
 		amount_grown += 1

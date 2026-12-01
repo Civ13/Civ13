@@ -223,6 +223,7 @@
 	..()
 	garbage_collection()
 
+/// Deletes everything inside the dumpster.
 /obj/structure/closet/crate/dumpster/proc/garbage_collection()
 	for(var/obj/item/I in src)
 		contents -= I

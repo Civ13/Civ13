@@ -26,6 +26,7 @@
 		connected = null
 	return ..()
 
+/// Updates the morgue icon from whether the tray is out.
 /obj/structure/morgue/proc/update()
 	if (connected)
 		icon_state = "morgue0"
@@ -60,6 +61,7 @@
 				return
 	return
 
+/// Finishes extending the tray to destination, removing it if it did not arrive.
 /obj/structure/morgue/proc/finish_tray_extension(turf/destination)
 	if (!destination.contents.Find(connected))
 		qdel(connected)
@@ -192,6 +194,7 @@
 		connected = null
 	return ..()
 
+/// Updates the cremator icon from whether it is burning or open.
 /obj/structure/cremator/proc/update()
 	if (cremating)
 		icon_state = "crema_active"
@@ -247,6 +250,7 @@
 	add_fingerprint(user)
 	update()
 
+/// Finishes extending the tray to destination, removing it if it did not arrive.
 /obj/structure/cremator/proc/finish_tray_extension(turf/destination)
 	if (!destination.contents.Find(connected))
 		qdel(connected)
@@ -282,6 +286,7 @@
 	finish_tray_extension(get_step(src, SOUTH))
 	return
 
+/// Cremates the contents on behalf of user, unless it is already cremating.
 /obj/structure/cremator/proc/cremate(atom/A, mob/user as mob)
 	if (cremating)
 		return //Doesn't let you cremate something twice.
