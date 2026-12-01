@@ -12,6 +12,8 @@ DOOR_TYPE = '/obj/structure/simple_door'
 DOOR_SOURCE = 'code/game/objects/structures/door.dm'
 KEY_DOOR_SOURCE = 'code/game/objects/structures/key_doors/key_door.dm'
 CONTROLS_SOURCE = 'code/game/objects/controls.dm'
+SHIPWALLS_SOURCE = 'code/game/turfs/ships/shipwalls.dm'
+CANNON_PORT_TYPE = '/obj/structure/barricade/ship/aport0'
 GATE_CONTROLLERS = (
     '/obj/structure/gatecontrol/blastcontrol',
     '/obj/structure/gatecontrol/blastcontrol/garage',
@@ -43,6 +45,11 @@ class DoorLightingTests(unittest.TestCase):
         door = source_adapter.read(DOOR_SOURCE)
         key_door = source_adapter.read(KEY_DOOR_SOURCE)
         controls = source_adapter.read(CONTROLS_SOURCE)
+        shipwalls = source_adapter.read(SHIPWALLS_SOURCE)
+        cannon_port = shipwalls.split(CANNON_PORT_TYPE + '\n', 1)[1].split(CANNON_PORT_TYPE + '/proc/toggle_port(', 1)[0]
+        cannon_port = cannon_port.replace('\t\t..()\n', '\t\tparent_attack(H)\n', 1)
+        cannon_port = cannon_port.replace('\t\tset src in range(1)\n', '')
+        cannon_port = cannon_port.replace('istype(usr, /mob/living/human)', 'is_human(usr)')
         turf = source_adapter.read('code/modules/lighting/lighting_turf.dm')
         opened = source_adapter.extract(door, DOOR_TYPE + '/proc/Open')
         closed = source_adapter.extract(door, DOOR_TYPE + '/proc/Close')
@@ -57,6 +64,7 @@ class DoorLightingTests(unittest.TestCase):
             source_adapter.FIELDS += (
                 'opacity', 'density', 'state', 'override_opacity', 'refresh_door_lighting',
                 'has_opaque_atom', 'affecting_lights',
+                'open', 'ispartial', 'protection_chance', 'update_icon', 'toggle_port',
             )
             for name, source, declaration, args in (
                 ('recalc', turf, '/turf/proc/recalc_atom_opacity', 'src'),
@@ -75,6 +83,23 @@ class DoorLightingTests(unittest.TestCase):
                     cls.gate_transitions[controller, density] = source_adapter.project(
                         completed_gate_transition(body, density), '/fixture/transition', 'G', env.copy()
                     )
+            port_env = {
+                **env,
+                'parent_attack': lambda _user: None,
+                'is_human': lambda user: user.human,
+                'do_after': lambda user, duration, port: user.waits.append((duration, port)) or user.complete,
+                'to_chat': lambda user, message: user.messages.append(message),
+            }
+            cls.port_controls = {
+                declaration: source_adapter.project(cannon_port, declaration, args, port_env.copy(), method=True)
+                for declaration, args in (('attack_hand', 'src, H'), ('verb/open_close', 'src, usr'))
+            }
+            cls.toggle_port = staticmethod(source_adapter.project(
+                shipwalls, CANNON_PORT_TYPE + '/proc/toggle_port', 'src, user', port_env.copy(), method=True
+            ))
+            cls.update_port_icon = staticmethod(
+                source_adapter.project(cannon_port, 'update_icon', 'src', port_env.copy(), method=True)
+            )
         finally:
             source_adapter.FIELDS = fields
 
@@ -143,6 +168,36 @@ class DoorLightingTests(unittest.TestCase):
                 self.assertFalse(gate.opacity)
                 self.assertTrue(turf.has_opaque_atom)
                 self.assertEqual(updates, [True])
+
+    def test_cannon_port_controls_update_stationary_light_and_cover_after_the_wait(self):
+        for control, activate in self.port_controls.items():
+            with self.subTest(control=control):
+                port, turf, updates = self.fixture()
+                port.open, port.protection_chance, port.ispartial = False, 100, False
+                port.toggle_port = self.toggle_port.__get__(port)
+                port.update_icon = self.update_port_icon.__get__(port)
+                port.update_icon()
+                user = SimpleNamespace(human=True, complete=False, messages=[], waits=[])
+
+                activate(port, user)
+                self.assertEqual((port.open, port.opacity, turf.has_opaque_atom), (False, True, True))
+                self.assertEqual(updates, [])
+                self.assertEqual(user.messages, [])
+
+                user.complete = True
+                activate(port, user)
+                self.assertEqual((port.open, port.opacity, turf.has_opaque_atom), (True, False, False))
+                self.assertEqual((port.density, port.protection_chance, port.ispartial, port.icon_state),
+                                 (True, 60, True, 'boat1_port1'))
+                self.assertEqual(updates, [False])
+
+                activate(port, user)
+                self.assertEqual((port.open, port.opacity, turf.has_opaque_atom), (False, True, True))
+                self.assertEqual((port.density, port.protection_chance, port.ispartial, port.icon_state),
+                                 (True, 100, False, 'boat1_port0'))
+                self.assertEqual(updates, [False, True])
+                self.assertEqual(user.messages, ['You open the port.', 'You close the port.'])
+                self.assertEqual(user.waits, [(35, port)] * 3)
 
 
 class Turf:

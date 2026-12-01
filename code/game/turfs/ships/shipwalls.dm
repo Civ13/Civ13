@@ -546,52 +546,46 @@
 
 	attack_hand(mob/living/human/H)
 		..()
-		if (open)
-			if (do_after(H, 35, src))
-				to_chat(H, "You close the port.")
-				open = FALSE
-				opacity = TRUE
-				protection_chance = 100
-				ispartial = FALSE
-				update_icon()
+		toggle_port(H)
 
-		else
-			if (do_after(H, 35, src))
-				to_chat(H, "You open the port.")
-				open = TRUE
-				opacity = FALSE
-				protection_chance = 60
-				ispartial = TRUE
-				update_icon()
 	update_icon()
 		if (open)
 			icon_state = "boat1_port1"
 		else
 			icon_state = "boat1_port0"
+
 	verb/open_close()
 		set name = "Open/Close"
 		set category = null
 		set src in range(1)
 
-		if (!istype(usr, /mob/living/human))
-			return
-		if (open)
-			if (do_after(usr, 35, src))
-				to_chat(usr, "You close the port.")
-				open = FALSE
-				opacity = TRUE
-				protection_chance = 100
-				ispartial = FALSE
-				update_icon()
+		if (istype(usr, /mob/living/human))
+			toggle_port(usr)
 
-		else
-			if (do_after(usr, 35, src))
-				to_chat(usr, "You open the port.")
-				open = TRUE
-				opacity = FALSE
-				protection_chance = 60
-				ispartial = TRUE
-				update_icon()
+/obj/structure/barricade/ship/aport0/proc/toggle_port(mob/living/human/user)
+	var/should_open = !open
+	if (!do_after(user, 35, src))
+		return
+
+	open = should_open
+	var/old_opacity = opacity
+	opacity = !open
+	ispartial = open
+	if (open)
+		to_chat(user, "You open the port.")
+		protection_chance = 60
+	else
+		to_chat(user, "You close the port.")
+		protection_chance = 100
+	update_icon()
+
+	if (opacity != old_opacity)
+		var/turf/T = loc
+		if (isturf(T))
+			T.recalc_atom_opacity()
+			T.reconsider_lights()
+		los_invalidate(src, TRUE)
+
 /obj/structure/barricade/ship/aport0/north
 	dir = NORTH
 	icon_state = "boat1_port0_up"
