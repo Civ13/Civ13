@@ -301,7 +301,6 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 	reagents.trans_to_obj(slice, portion_volume)
 
 /obj/item/weapon/reagent_containers/food/snacks/attackby(obj/item/weapon/W as obj, mob/user as mob)
-	silver_poison_test(W, src, user) // poison_food.dm
 	if (istype(W,/obj/item/weapon/storage) && user.a_intent != I_HARM)
 		..() // -> item/attackby()
 		return

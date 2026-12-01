@@ -43,7 +43,7 @@ var/list/game_lines = list()
 
 // Mirrors code/modules/medicine/treatment_matrix.dm.
 /proc/medicine_is_poison(datum/reagent/A)
-	return istype(A, /datum/reagent/toxin) || (A.id in list("lexorin", "stoxin", "chloralhydrate", "pacid", "arsenic"))
+	return istype(A, /datum/reagent/toxin) || (A.id in list("lexorin", "stoxin", "chloralhydrate", "pacid", "arsenic", "mercury"))
 
 /datum/reagents
 	var/list/reagent_list = list()

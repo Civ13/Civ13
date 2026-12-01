@@ -56,9 +56,14 @@
 /// Checks a pour from C into target. Returns FALSE when user may not pour a poison into food or drink.
 /// Called from /obj/item/weapon/reagent_containers/proc/standard_pour_into().
 /proc/poison_pour_check(obj/item/weapon/reagent_containers/C, atom/target, mob/user)
-	if (!C || !target || !poison_target_is_food(target))
+	if (!C || !target)
 		return TRUE
-	var/list/ids = murder_poisons_in(C.reagents)
+	// Either order makes poisoned food or drink: poison into a drink, or a drink into poison.
+	var/list/ids = list()
+	if (poison_target_is_food(target))
+		ids = murder_poisons_in(C.reagents)
+	if (!ids.len && poison_target_is_food(C))
+		ids = murder_poisons_in(target.reagents)
 	if (!ids.len)
 		return TRUE
 	if (!poison_prep_allowed(user))
@@ -128,10 +133,12 @@
 	return TRUE
 
 /// Shows user when silver item W darkens on touching target. Never takes the click.
-/// Called from the food, drink and glass container attackby procs.
+/// Called from /obj/item/proc/resolve_attackby() before the target's attackby.
 /proc/silver_poison_test(obj/item/W, atom/target, mob/user)
 	if (!istype(W, /obj/item/weapon/material) || !target || !target.reagents || !user)
 		return FALSE
+	if (!istype(target, /obj/item/weapon/reagent_containers/food/snacks) && !target.is_open_container())
+		return FALSE // sealed: the silver cannot reach the contents
 	var/obj/item/weapon/material/M = W
 	if (M.get_material_name() != "silver")
 		return FALSE

@@ -256,6 +256,7 @@ var/poison_runtime_error = FALSE
 	poison_check(poison_pour_check(W, S, H), "pouring water into food needs nothing")
 	poison_check(poison_pour_check(B, E, H), "pouring poison into an empty beaker needs nothing")
 	poison_check(!poison_pour_check(B, W, H), "an unverified account cannot pour poison into a drink")
+	poison_check(!poison_pour_check(W, B, H), "an unverified account cannot pour a drink into poison")
 	poison_check(poison_coat_from_container(B, S, H) && !S.reagents.has_reagent("cyanide"), "an unverified account cannot lace food")
 	poison_check(!poison_coat_from_container(W, S, H), "water on food does not claim the click")
 	approved_list_ready = TRUE
@@ -282,6 +283,8 @@ var/poison_runtime_error = FALSE
 	poison_check(silver_poison_test(SK, L, H), "silver darkens in sugar of lead")
 	poison_check(!silver_poison_test(SK, W, H), "silver stays bright in water")
 	poison_check(!silver_poison_test(K, L, H), "a steel knife shows nothing")
+	L.flags &= ~OPENCONTAINER
+	poison_check(!silver_poison_test(SK, L, H), "silver cannot test a sealed container")
 	qdel(B)
 	qdel(W)
 	qdel(E)

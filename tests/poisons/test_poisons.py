@@ -133,15 +133,15 @@ class PoisonFoodTests(unittest.TestCase):
     def test_hooks_are_called(self):
         hooks = {
             'code/game/mob/living/carbon/taste.dm': 'poison_taste_notice(temp)',
-            'code/modules/reagents/reagent_containers.dm': 'if (!poison_pour_check(src, target, user))',
             'code/modules/1713/siege/castle_pour.dm': 'poison_smell_examine(user)',
-            'code/modules/reagents/reagent_containers/food/snacks.dm': 'silver_poison_test(W, src, user)',
-            'code/modules/reagents/reagent_containers/food/drinks.dm': 'silver_poison_test(W, src, user)',
-            'code/modules/reagents/reagent_containers/glass.dm': 'silver_poison_test(W, src, user)',
+            'code/_onclick/item_attack.dm': 'silver_poison_test(src, A, user)',
             'code/modules/reagents/poison_coatings.dm': 'return poison_lace_food(C, target, user)',
         }
         for path, call in hooks.items():
             self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
+        # Both the pour and the barrel refill paths check poison.
+        containers = (ROOT / 'code/modules/reagents/reagent_containers.dm').read_text(encoding='utf-8')
+        self.assertEqual(containers.count('if (!poison_pour_check(src, target, user))'), 2)
 
     def test_poisoning_food_is_verified_and_recorded(self):
         for signature in ('/proc/poison_pour_check(', '/proc/poison_lace_food('):
