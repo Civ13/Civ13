@@ -269,7 +269,13 @@
 					if ("knives")
 						return forge_mold_recipe(ML, user, H, "knives")
 					if ("axes")
-						return forge_mold_recipe(ML, user, H, "axes")
+						// The axehead mold also takes the other work-tool heads (tool_heads.dm).
+						var/head_choice = WWinput(H, "What do you want to craft?", "Anvil", "cancel", list("cancel", "axes", "tool heads"))
+						if (head_choice == "tool heads")
+							return forge_mold_recipe(ML, user, H, "tool heads")
+						if (head_choice == "axes")
+							return forge_mold_recipe(ML, user, H, "axes")
+						return
 					if ("swords")
 						var/list/optlist = list("cancel")
 						if (H.orc)
@@ -440,9 +446,10 @@
 			"3+" = list("cancel","helmets","armor")), optlist)
 	else
 		return null
-	// Machine parts are forged in every era; orcs keep their own lists.
+	// Machine parts and work-tool heads are forged in every era; orcs keep their own lists.
 	if (!H.orc && (istype(P, /obj/item/stack/material/iron) || istype(P, /obj/item/stack/material/steel) || istype(P, /obj/item/stack/material/bronze)))
 		optlist += "parts"
+		optlist += "tool heads"
 	// Only iron and steel have flintlock parts; the options proc says so for the rest.
 	if (blackpowder_part_options(P, H).len > 1)
 		optlist += "flintlock parts"

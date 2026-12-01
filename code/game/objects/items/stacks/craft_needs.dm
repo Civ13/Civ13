@@ -199,7 +199,7 @@ var/global/list/craft_need_input_names = list(
 // these three lists.
 var/global/list/crafting_handle_title_words = list("hatchet", "shovel", "pickaxe", "spear", "battle axe", "stone sledgehammer", "lead sledgehammer", "bronze sledgehammer", "iron sledgehammer", "steel sledgehammer", "uranium sledgehammer")
 var/global/list/crafting_handle_titles = list("stone rammer", "stone adze", "stone-headed club", "copper hammer", "bronze hammer", "steel hammer", "clawhammer", "copper hoe", "bronze hoe", "iron hoe", "steel hoe", "pitchfork", "fire hook")
-var/global/list/crafting_handle_title_exclusions = list("wood spear", "mold", "steam shovel")
+var/global/list/crafting_handle_title_exclusions = list("wood spear", "mold", "steam shovel", " head")
 
 /proc/recipe_needs_crafting_handle(title)
 	if (!title)
