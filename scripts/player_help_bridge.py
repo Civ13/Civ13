@@ -132,6 +132,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Cooking.md': ('9556302aeaff9c10c7ed25eed7e5bb94300f4051a7075db6c722cfc2670b33e8', 'cooking cook food meal ingredients field kitchen'),
     'guides/Guide_to_Exercise.md': ('20b6faea72a31ca885745b3245f751b6dc47424117879aa0d27ad569b5a8feb1', 'exercise training strength weights running fatigue'),
     'guides/Guide_to_Factory_Automation.md': ('a6cba0bae5b8693d0ffce2fddbcd7c1c8bc5a6a1ebbd702d64c75ce75c3fac6a', 'factory automation belt belts conveyor arm arms fabricator fabricators pipe pipes pump tank bottler monitor crusher stamp mill saw sawmill logs plastics molding molder pellets'),
+    'guides/Guide_to_Breeding_and_Genetics.md': ('ec7bc6981c2b7a39393fb50d5b276b2dae486f7a7f01820c028f85be3fec9208', 'breeding genetics strain strains seed hybrid gmo gene lab blight herd book insemination mutation'),
     'guides/Guide_to_Farming.md': ('3b8134079dd81dfe6d8cd4bf87987796a7a967cc2f2e193989273e7f19cadde8', 'farming farm plant crops soil water frost mulch cloche'),
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
