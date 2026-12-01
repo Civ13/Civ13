@@ -210,7 +210,7 @@
 		var/list/R = map.justice_record(court)
 		for (var/list/law in R["laws"])
 			var/list/W = law["ward"]
-			if (!justice_magic_row_valid(W) || W["action"] != action || !justice_law_in_force(law) || !justice_magic_binds_on(court, W["binds"], offender))
+			if (!justice_magic_row_valid(W) || W["action"] != action || !justice_law_in_force(law) || !justice_magic_binds_on(court, W["binds"], offender) || offender.taboo_allegiance_fools(court, W["binds"]))
 				continue
 			if (!repo)
 				repo = justice_court_ward(court, T)
@@ -436,6 +436,9 @@
 			else if ((court in after) && !(court in before))
 				at = dest
 			if (!at || !justice_magic_binds_on(court, B["binds"], H))
+				continue
+			if (kind != "goods" && H.taboo_allegiance_fools(court, B["binds"])) // taboo_powers_vow_fire.dm: False allegiance
+				H.taboo_allegiance_crossed(court, at)
 				continue
 			var/obj/item/goods = null
 			if (kind == "goods")

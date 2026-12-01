@@ -13,9 +13,10 @@
 //   re-dedicating an altar (arcane_altars.dm) desecrate_altar
 //   an Unbinding (arcane_unbind.dm)  unbinding
 //   renouncing (arcane_apostate.dm)  renounce
-// Later PRs and the clergy plan call it for bargain_dead, burn_word,
-// sworn_deed, rob_repository (only when the drawer's god forbids the draw) and
-// desecrate_dead. Everything here is a no-op off persistent worlds or with the
+//   burning a torn capstone chapter (paper.dm, bundle.dm) burn_word
+// Siphon (taboo_powers_vow_fire.dm) records rob_repository. Later PRs and the
+// clergy plan call it for bargain_dead, sworn_deed, rob_repository (only when
+// the drawer's god forbids the draw) and desecrate_dead. Everything here is a no-op off persistent worlds or with the
 // kill switch off (taboo_enabled()).
 // ============================================================
 
@@ -127,5 +128,23 @@
 	var/static/list/severe = list("plague", "typhus", "malaria", "cholera")
 	if (!treated && (kind in severe) && taboo_enabled("hunger"))
 		taboo_record_act(src, "survive_poison", null, "illness:[kind]")
+
+// Called when a sheet or bundle burns to ash in someone's hand (paper.dm,
+// bundle.dm burnpaper()): a torn chapter of this land's current era capstone is
+// the written word burned.
+/proc/taboo_on_word_burned(mob/user, obj/item/I)
+	var/mob/living/human/H = user
+	if (!istype(H) || !istype(I) || !map || map.ordinal_age <= 0 || !taboo_enabled("fire"))
+		return FALSE
+	var/datum/research_node/cap = era_capstone_node(map.ordinal_age) // era_loss.dm
+	if (!cap)
+		return FALSE
+	var/list/pages = list(I)
+	for (var/obj/item/weapon/paper/research_page/P in I)
+		pages += P
+	for (var/obj/item/weapon/paper/research_page/P in pages)
+		if (P.node_id == cap.id)
+			return taboo_record_act(H, "burn_word", null, "word:[cap.id]")
+	return FALSE
 
 #undef TABOO_KILL_WINDOW
