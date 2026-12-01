@@ -423,7 +423,7 @@ class AtlasFactsContract(unittest.TestCase):
   # Where reactions run. The catalog station field keeps its research meaning.
   chemistry=[recipe for recipe in catalog['recipes'] if recipe['kind']=='Chemistry']
   sites={recipe['name']:recipe.get('site') for recipe in chemistry}
-  self.assertEqual({name for name,site in sites.items() if site=='bench_only'},{'Gelatin foam','Lyocell fibre','Rayon fibre','Bromine (salt brine, chlorine)','Iodine (salt brine, chlorine, sulphuric acid)'})
+  self.assertEqual({name for name,site in sites.items() if site=='bench_only'},{'Gelatin foam','Lyocell fibre','Rayon fibre','Bromine (salt brine, chlorine)','Iodine (salt brine, chlorine, sulphuric acid)','Antivenom (snake venom, blood)','Vitamin K (benzene, carbon, ethanol)'})
   self.assertEqual({name for name,site in sites.items() if site=='bench_heated'},{'Polypropylene','Prontosil (sulfa)','Procaine (local anaesthetic)','Phosphorus (bone ash, sulphuric acid, carbon)','Sugar of lead (lead, vinegar)','Rat poison (benzene, sugar, lye)'})
   self.assertGreater(sum(site=='bench' for site in sites.values()),25)
   self.assertGreater(sum(site is None for site in sites.values()),100)
