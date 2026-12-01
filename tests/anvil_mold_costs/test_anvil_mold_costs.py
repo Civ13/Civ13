@@ -24,7 +24,7 @@ FROZEN_SWORD_METALS = ('bronze', 'copper', 'iron', 'steel')
 
 def table():
     text = RECIPES.read_text(encoding='utf-8')
-    body = text[text.index('var/global/list/anvil_mold_costs = list('):]
+    body = text[text.index('var/global/list/anvil_mold_costs = anvil_mold_costs_table()\n/proc/anvil_mold_costs_table()\n\treturn list('):]
     body = body[:body.index('\n)')]
     return {m: (int(c), float(s)) for m, c, s in re.findall(r'"(\w+)" = list\((\d+), ([\d.]+)\)', body)}
 

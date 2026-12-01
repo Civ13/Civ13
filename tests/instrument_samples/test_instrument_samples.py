@@ -40,11 +40,11 @@ def semitone(note):
 
 
 def samples(source, typ):
-    match = re.search(re.escape(typ) + r'/var/static/list/samples = list\(\n(.*?)\)\n', source, re.S)
+    match = re.search(re.escape(typ) + r'/var/static/list/samples = (\w+)\(\)\n/proc/\1\(\)\n\treturn list\(\n(.*?)\)\n', source, re.S)
     if not match:
         raise AssertionError(f'{typ} has no samples table')
     table = {}
-    for line in match.group(1).splitlines():
+    for line in match.group(2).splitlines():
         entry = re.fullmatch(r'\t"([A-G][bn#][0-9])" = \'([^\']+)\',?', line)
         if not entry:
             raise AssertionError(f'{typ}: unexpected samples line {line!r}')

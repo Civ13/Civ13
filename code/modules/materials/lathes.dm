@@ -6,7 +6,9 @@
 // the first one can always be made.
 
 // What a lathe turns from stock: label -> list(part type, units of material, deciseconds).
-var/global/list/lathe_parts = list(
+var/global/list/lathe_parts = lathe_parts_table()
+/proc/lathe_parts_table()
+	return list(
 	"gear set" = list(/obj/item/machine_part/gear, 4, 160),
 	"shaft" = list(/obj/item/machine_part/shaft, 2, 80),
 	"bearing" = list(/obj/item/machine_part/bearing, 2, 100),

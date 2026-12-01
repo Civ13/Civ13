@@ -260,7 +260,12 @@ var/global/list/agent_characters = list()
 // The action catalog. Keep in sync with tools/agent-control/catalog.py; the
 // offline test compares the two.
 /proc/agent_control_actions()
-	var/static/list/actions = list(
+	var/static/list/actions = agent_control_actions_table()
+	return actions
+
+
+/proc/agent_control_actions_table()
+	return list(
 		"discover" = list("scope" = "observe"),
 		"status" = list("scope" = "observe"),
 		"players" = list("scope" = "observe"),
@@ -295,8 +300,6 @@ var/global/list/agent_characters = list()
 		"visit_order" = list("scope" = "visits"),
 		"visit_start" = list("scope" = "visits"),
 	)
-	return actions
-
 
 // Direct calls, not call(): BYOND does not propagate agent_fail() exceptions
 // out of procs started with call().

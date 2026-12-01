@@ -369,7 +369,9 @@
 	return
 
 ///Defines which slots correspond to which slot flags
-var/list/global/slot_flags_enumeration = list(
+var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
+/proc/slot_flags_enumeration_table()
+	return list(
 	"[slot_wear_mask]" = SLOT_MASK,
 	"[slot_back]" = SLOT_BACK,
 	"[slot_wear_suit]" = SLOT_OCLOTHING,

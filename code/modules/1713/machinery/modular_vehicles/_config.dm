@@ -10,7 +10,10 @@ var/global/datum/vehicle_constants/VEHICLE_CONSTANTS = new()
 	var/static/MAX_COMPONENTS = 25           // Maximum frame pieces per vehicle
 
 	/// Wall Configuration Type Definitions
-	var/static/list/VEHICLE_WALLS = list(
+	var/static/list/VEHICLE_WALLS = _config_vehicle_walls_table()
+
+/proc/_config_vehicle_walls_table()
+	return list(
 		"" = list(
 			type = "",
 			opacity = FALSE,
@@ -112,7 +115,9 @@ var/global/datum/vehicle_constants/VEHICLE_CONSTANTS = new()
 
 /// Rotation matrices for vehicle turning calculations
 /// These define how vehicle parts rotate when turning
-var/global/list/rotation_matrixes1 = list(
+var/global/list/rotation_matrixes1 = rotation_matrixes1_table()
+/proc/rotation_matrixes1_table()
+	return list(
 	"right" = list(
 		"1,1" = list("1,1"),),
 	"left" = list(

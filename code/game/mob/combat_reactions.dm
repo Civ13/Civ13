@@ -21,7 +21,9 @@
 	var/tmp/forced_attack_zone = null
 
 /// Which reactions each stance allows.
-var/global/list/combat_stance_reactions = list(
+var/global/list/combat_stance_reactions = combat_stance_reactions_table()
+/proc/combat_stance_reactions_table()
+	return list(
 	COMBAT_STANCE_MEASURED = list(COMBAT_TRIGGER_INCOMING),
 	COMBAT_STANCE_AGGRESSIVE = list(COMBAT_TRIGGER_AFTER_HIT),
 	COMBAT_STANCE_DISARMING = list(COMBAT_TRIGGER_GRAB_REACH),

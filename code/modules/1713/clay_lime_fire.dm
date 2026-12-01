@@ -6,7 +6,9 @@
 // Potter's wheel wares: unfired type = list(clay, hand time in deciseconds).
 // Costs and times are the hand recipes in material_recipes_global.txt; the
 // wheel works in a third of the time. tests/clay_lime_fire keeps them equal.
-var/global/list/potters_wheel_wares = list(
+var/global/list/potters_wheel_wares = potters_wheel_wares_table()
+/proc/potters_wheel_wares_table()
+	return list(
 	/obj/item/weapon/clay/verysmallclaypot = list(1, 20),
 	/obj/item/weapon/clay/crucible = list(1, 30),
 	/obj/item/weapon/clay/smallclaypot = list(1, 30),

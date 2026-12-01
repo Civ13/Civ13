@@ -14,7 +14,9 @@
 	value = 0
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
-/obj/item/shamisen/var/static/list/samples = list(
+/obj/item/shamisen/var/static/list/samples = shamisen_samples_table()
+/proc/shamisen_samples_table()
+	return list(
 	"Cb2" = 'sound/shamisen/shamisen Cb2.ogg',
 	"C#2" = 'sound/shamisen/shamisen C#2.ogg',
 	"Db2" = 'sound/shamisen/shamisen Db2.ogg',

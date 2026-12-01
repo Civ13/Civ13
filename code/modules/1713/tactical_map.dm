@@ -33,13 +33,16 @@ var/global/datum/tactical_map_controller/tactical_maps = new
 
 // Marker kinds an officer can draw: key = list(label, letter, colour).
 /proc/tactical_map_marker_kinds()
-	var/static/list/kinds = list(
+	var/static/list/kinds = tactical_map_kinds_table()
+	return kinds
+
+/proc/tactical_map_kinds_table()
+	return list(
 		"attack" = list("Attack", "A", "#e0302a"),
 		"defend" = list("Defend", "D", "#3d7fe0"),
 		"rally" = list("Rally point", "R", "#3fbf4f"),
 		"danger" = list("Danger", "!", "#f08a1c"),
 		"objective" = list("Objective", "O", "#f0d81c"))
-	return kinds
 
 // The side a human fights for on this map: their civilization on maps with
 // civilizations, else their faction. Null when they have none.

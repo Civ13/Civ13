@@ -29,7 +29,9 @@ var/global/list/region_gates = list()
 // Saved: a body that arrived and has not been claimed yet.
 /mob/living/human/var/region_arrival_pending = FALSE
 
-var/global/list/region_travel_slots = list(
+var/global/list/region_travel_slots = region_travel_slots_table()
+/proc/region_travel_slots_table()
+	return list(
 	"back" = slot_back, "mask" = slot_wear_mask, "belt" = slot_belt, "id" = slot_wear_id,
 	"l_ear" = slot_l_ear, "r_ear" = slot_r_ear, "eyes" = slot_eyes, "gloves" = slot_gloves,
 	"head" = slot_head, "shoes" = slot_shoes, "suit" = slot_wear_suit, "uniform" = slot_w_uniform,

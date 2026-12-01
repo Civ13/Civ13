@@ -88,7 +88,11 @@
 
 // Built facing south like every hangar plane, so "1,1" is the plane's right.
 /proc/aircraft_jet_fighter_layout()
-	var/static/list/layout = list(
+	var/static/list/layout = aircraft_jet_layout_table()
+	return layout
+
+/proc/aircraft_jet_layout_table()
+	return list(
 	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/twin_open, /obj/structure/vehicleparts/movement),
 	"2,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/twin_engine/jet/right, /obj/structure/engine/internal/diesel/premade/v6/turbojet, /obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank/fueleddiesel),
 	"3,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/center/twin),
@@ -110,7 +114,6 @@
 	"4,4" = list(/obj/structure/vehicleparts/frame/car/aircraft/twin_tail/left),
 	"5,4" = list(/obj/structure/vehicleparts/frame/car/aircraft/twin_tailplane/left, /obj/structure/vehicleparts/movement/reversed),
 	)
-	return layout
 
 #undef JET_FLIGHT_PACE
 #undef JET_MIN_STEP

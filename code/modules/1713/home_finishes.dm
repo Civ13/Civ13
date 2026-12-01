@@ -190,11 +190,7 @@
 		//    stay inside the 32x32 tile.
 		var/static/list/worn_color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0.42, 0.11,0.095,0.08,0)
 		// per layout: big patch (turn, x, y) then small patch (turn, x, y)
-		var/static/list/layouts = list(
-			list(0, -4, -4, 90, 8, 7),
-			list(90, 4, -3, 180, -8, -8),
-			list(180, 3, 4, 270, -7, 8),
-			list(270, -3, 3, 0, 8, -7))
+		var/static/list/layouts = home_finishes_layouts_table()
 		var/list/P = layouts[((x + y * 2) % 4) + 1]
 		for (var/i in 0 to 1)
 			var/image/worn = image(icon = 'icons/turf/flooring/decals.dmi', icon_state = "asteroid_dug_overlay", layer = FLOAT_LAYER)
@@ -206,6 +202,13 @@
 			worn.transform = T
 			I.overlays += worn
 	return I
+
+/proc/home_finishes_layouts_table()
+	return list(
+			list(0, -4, -4, 90, 8, 7),
+			list(90, 4, -3, 180, -8, -8),
+			list(180, 3, 4, 270, -7, 8),
+			list(270, -3, 3, 0, 8, -7))
 
 #undef FINISH_LIME
 #undef FINISH_COAT

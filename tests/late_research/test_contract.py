@@ -500,7 +500,8 @@ class RelatedDisciplines(unittest.TestCase):
         self.src = read("code/modules/research_tree/scholarship.dm")
         self.nodes = read("code/modules/research_tree/research_node.dm")
     def related(self):
-        block = self.src[self.src.index("var/global/list/scholar_node_related = list("):]
+        block = self.src[self.src.index("/proc/scholar_node_related_table()\n\treturn list("):]
+        block = block[block.index("return list("):]
         block = block[:block.index(")\n")]
         return re.findall(r'"(\w+)" = "(\w+)"', block)
     def test_rows_name_real_subjects_of_another_discipline(self):

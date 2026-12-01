@@ -5,7 +5,11 @@
 #define CONTRAPTION_WINCH_REACH 2
 
 /proc/contraption_plan_parts()
-	var/static/list/parts = list(
+	var/static/list/parts = contraption_plan_parts_table()
+	return parts
+
+/proc/contraption_plan_parts_table()
+	return list(
 		"L" = list("name" = "Lever", "role" = "trigger", "how" = "Throw it over or back to set its connected mechanisms."),
 		"C" = list("name" = "Pull cord", "role" = "trigger", "how" = "A pull toggles a gate and rings a bell."),
 		"P" = list("name" = "Pressure plate", "role" = "trigger", "how" = "A stranger or sufficiently large animal can trigger it. The setter's people are ignored."),
@@ -14,7 +18,6 @@
 		"G" = list("name" = "Portcullis", "role" = "gate", "how" = "The nearby winch moves the gate. A cord does not attach directly to the gate."),
 		"S" = list("name" = "Sluice gate", "role" = "actuator", "how" = "A lever raises or lowers the boards; a single pull toggles them. This does not run a pump."),
 	)
-	return parts
 
 // Read decimal grid coordinates without rounding, exponent syntax or a fallback.
 /proc/contraption_plan_coordinate(value)

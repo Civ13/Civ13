@@ -10,7 +10,9 @@
 #define CEMENT_MIXER_YIELD 4
 
 // One batch: what the drum takes, and the mixer var that counts it.
-var/global/list/cement_mixer_charge = list(
+var/global/list/cement_mixer_charge = cement_mixer_charge_table()
+/proc/cement_mixer_charge_table()
+	return list(
 	/obj/item/stack/ore/quicklime = list(1, "lime", "quicklime"),
 	/obj/item/stack/ore/glass = list(2, "sand", "sand"),
 	/obj/item/stack/material/stone = list(2, "stone", "stone"),

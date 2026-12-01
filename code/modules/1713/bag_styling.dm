@@ -14,7 +14,9 @@
 
 // Exact type -> list(mask id, zone labels in drawing order). Subtypes are
 // other bags with their own art, so they are not styled by their parent's row.
-var/global/list/bag_style_kinds = list(
+var/global/list/bag_style_kinds = bag_style_kinds_table()
+/proc/bag_style_kinds_table()
+	return list(
 	"/obj/item/weapon/storage/backpack" = list("backpack", list("Fabric", "Straps", "Trim")),
 	"/obj/item/weapon/storage/backpack/satchel" = list("satchel", list("Fabric", "Straps", "Trim")),
 	"/obj/item/weapon/storage/backpack/duffel" = list("duffel", list("Fabric", "Straps", "Trim")),

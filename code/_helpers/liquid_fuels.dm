@@ -7,7 +7,9 @@
 // code/__defines/liquid_fuels.dm so type var defaults can use it.
 // ("ethanol" here counts every alcohol, as reagents.get_reagent_amount() does.)
 
-var/global/list/liquid_fuel_table = list(
+var/global/list/liquid_fuel_table = liquid_fuel_table_table()
+/proc/liquid_fuel_table_table()
+	return list(
 	"petroleum" = list("slick" = 1, "explode" = 40),
 	"gasoline" = list("slick" = 1, "explode" = 10),
 	"diesel" = list("slick" = 1/2, "explode" = 30),

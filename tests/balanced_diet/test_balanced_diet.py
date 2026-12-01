@@ -18,7 +18,7 @@ def read(path):
 
 
 def dm_list_block(source, name):
-    start = source.index('var/global/list/' + name + ' = list(')
+    start = source.index('return list(', source.index('/proc/' + name + '_table()'))
     depth = 0
     for index in range(source.index('(', start), len(source)):
         if source[index] == '(':

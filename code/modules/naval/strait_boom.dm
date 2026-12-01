@@ -391,7 +391,9 @@
 // ---- Named straits ----
 
 // Region id -> list(name, x, y). The centre of each narrows, on water.
-var/global/list/named_straits = list(
+var/global/list/named_straits = named_straits_table()
+/proc/named_straits_table()
+	return list(
 	"mediterranean" = list(
 		list("Strait of Gibraltar", 92, 131),
 		list("Dardanelles", 752, 243),

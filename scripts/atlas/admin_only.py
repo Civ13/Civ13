@@ -17,7 +17,7 @@ from .facts import declared, prose
 
 SOURCE = 'code/game/mob/crafting_atlas_admin.dm'
 MAGIC_SOURCES = ('code/modules/magic/',)
-_LIST = re.compile(r'^var/global/list/crafting_atlas_admin_only = list\((.*?)\)\s*$', re.M | re.S)
+_LIST = re.compile(r'^var/global/list/crafting_atlas_admin_only = crafting_atlas_admin_only_table\(\)\n/proc/crafting_atlas_admin_only_table\(\)\n\treturn list\((.*?)\)\s*$', re.M | re.S)
 _ENTRY = re.compile(r'^\s*(/[\w/]+)\s*=\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$')
 
 

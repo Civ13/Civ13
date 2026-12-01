@@ -33,7 +33,7 @@ class BugReportWiring(unittest.TestCase):
         self.assertIn('command = "Report-Bug"', menu)
         self.assertIn('set name = "Report Bug"', read(QUEUE))
         verbs = read('code/modules/admin/admin_verbs.dm')
-        admin = verbs[verbs.index('var/list/admin_verbs_admin = list('):]
+        admin = verbs[verbs.index('var/list/admin_verbs_admin = admin_verbs_admin_table()\n/proc/admin_verbs_admin_table()\n\treturn list('):]
         self.assertIn('/client/proc/bug_reports_panel', admin[:admin.index('\n)')])
         self.assertNotIn("top right of your screen", read('code/modules/admin/verbs/adminhelp.dm'))
 

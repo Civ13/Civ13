@@ -403,7 +403,9 @@ var/global/list/anvil_recipes = anvil_recipes_table() // built in a proc: all gl
 
 // Poured mold metal pays from one cost column of an anvil_recipes row, scaled.
 // Columns: 5 steel, 6 iron, 7 bronze. A metal missing here has no mold recipes.
-var/global/list/anvil_mold_costs = list(
+var/global/list/anvil_mold_costs = anvil_mold_costs_table()
+/proc/anvil_mold_costs_table()
+	return list(
 	"bronze" = list(7, 1),
 	"brass" = list(7, 1),
 	"copper" = list(7, 1.2),

@@ -84,7 +84,7 @@ class AdminOnlyAtlasTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             admin_only_types({})
         with self.assertRaises(SystemExit):
-            admin_only_types({SOURCE: 'var/global/list/crafting_atlas_admin_only = list(\n\t/obj/item/x)\n'})
+            admin_only_types({SOURCE: 'var/global/list/crafting_atlas_admin_only = crafting_atlas_admin_only_table()\n/proc/crafting_atlas_admin_only_table()\n\treturn list(\n\t/obj/item/x)\n'})
 
     def test_builder_checks_both_public_outputs_before_writing(self):
         text = read('scripts/build-crafting-atlas.py')

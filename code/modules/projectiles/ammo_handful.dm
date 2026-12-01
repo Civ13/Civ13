@@ -101,7 +101,7 @@
 		total += C.weight
 	weight = total
 	overlays.Cut()
-	var/static/list/offsets = list(list(-3, 2), list(3, -2), list(-1, -4), list(2, 4))
+	var/static/list/offsets = ammo_handful_offsets_table()
 	for (var/i in 1 to min(held.len - 1, offsets.len))
 		var/list/xy = offsets[i]
 		var/image/I = image(top.icon, top.icon_state)
@@ -112,6 +112,9 @@
 		var/mob/M = loc
 		M.update_inv_l_hand(0)
 		M.update_inv_r_hand(0)
+
+/proc/ammo_handful_offsets_table()
+	return list(list(-3, 2), list(3, -2), list(-1, -4), list(2, 4))
 
 // When one round is left in a hand or on the floor, it goes back to being a
 // plain round where the handful was.

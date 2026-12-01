@@ -33,7 +33,7 @@ class AdminSpectateTests(unittest.TestCase):
         self.assertIn('#include "code\\modules\\admin\\verbs\\admin_spectate.dm"', read('civ13.dme'))
         verbs = read('code/modules/admin/admin_verbs.dm')
         for name in ('admin_verbs_admin', 'admin_verbs_mod', 'admin_verbs_trialadmin'):
-            start = verbs.index(f'var/list/{name} = list(')
+            start = verbs.index(f'/proc/{name}_table()\n\treturn list(')
             body = verbs[start:verbs.index('\n)', start)]
             for verb in ('toggle_admin_ghost_hidden', 'admin_view_player', 'admin_stop_player_view'):
                 self.assertIn(f'/client/proc/{verb},', body, (name, verb))
@@ -63,7 +63,7 @@ class AdminSpectateTests(unittest.TestCase):
         self.assertLess(toggle.index('G.seedarkness = !G.seedarkness'), toggle.index('G.updateghostsight()'))
         verbs = read('code/modules/admin/admin_verbs.dm')
         for group, expected in (('admin', True), ('trialadmin', False), ('mod', False), ('mentor', False)):
-            body = verbs.split(f'var/list/admin_verbs_{group} = list(', 1)[1].split('\n)', 1)[0]
+            body = re.split(f'(?:var/list/admin_verbs_{group} = |/proc/admin_verbs_{group}_table\\(\\)\n\treturn )list\\(', verbs, maxsplit=1)[1].split('\n)', 1)[0]
             self.assertEqual('toggle_admin_ghost_sight' in body, expected, group)
 
     def test_aghost_modes_restore_wall_occlusion_and_existing_lighting_channel(self):

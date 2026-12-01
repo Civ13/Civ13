@@ -15,7 +15,9 @@
 #define LATE_BENCH_RATE 1.5
 
 // activity id => what one unit of it is, for messages and the windows.
-var/global/list/field_activities = list(
+var/global/list/field_activities = field_activities_table()
+/proc/field_activities_table()
+	return list(
 	"shots" = "shots fired from a firearm",
 	"flight" = "seconds flown as a pilot",
 	"surgery" = "surgery steps completed",

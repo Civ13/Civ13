@@ -23,7 +23,9 @@ var/global/list/pottery_shapes = pottery_shapes_table()
 )
 
 // glaze -> colour and the research it needs (null: anyone who can make pots)
-var/global/list/pottery_glazes = list(
+var/global/list/pottery_glazes = pottery_glazes_table()
+/proc/pottery_glazes_table()
+	return list(
 	"white slip" = list("color" = "#e9dcc0", "node" = null),
 	"red ochre slip" = list("color" = "#b5442f", "node" = null),
 	"black gloss" = list("color" = "#2e2927", "node" = "pottery_storage"),

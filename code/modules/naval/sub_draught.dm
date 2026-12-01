@@ -32,7 +32,9 @@ var/global/list/sub_draught_frames = list(
 
 // What can stand in a section. Costs are the hand recipes (tests/ship_draught
 // checks them). "need" is how many a working boat must have (0 for any).
-var/global/list/sub_draught_fittings = list(
+var/global/list/sub_draught_fittings = sub_draught_fittings_table()
+/proc/sub_draught_fittings_table()
+	return list(
 	"W" = list("name" = "ship's wheel", "path" = /obj/structure/vehicleparts/shipwheel, "cost" = list("wood" = 10), "need" = 1),
 	"S" = list("name" = "ballast and periscope station", "path" = /obj/structure/vehicleparts/sub_station/loose, "cost" = list("steel" = 10), "need" = 1),
 	"E" = list("name" = "battery bank", "path" = /obj/structure/vehicleparts/sub_fitting/battery/loose, "cost" = list("steel" = 8)),

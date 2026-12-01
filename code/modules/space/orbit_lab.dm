@@ -20,7 +20,9 @@
 #define ORBIT_LAB_FEED_MAX 200
 
 // programme = list(name, list(feed = amount per batch), output path, output amount)
-var/global/list/orbit_lab_programmes = list(
+var/global/list/orbit_lab_programmes = orbit_lab_programmes_table()
+/proc/orbit_lab_programmes_table()
+	return list(
 	"semiconductors" = list("semiconductor crystals", list("glass" = 6, "copper" = 1), /obj/item/stack/material/electronics, 3),
 	"proteins" = list("protein crystals", list("bruise_pack" = 5), /obj/item/stack/medical/advanced/bruise_pack, 5),
 	"gems" = list("gem crystals", list("coal" = 20), /obj/item/stack/ore/diamond, 1))

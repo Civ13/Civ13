@@ -4,7 +4,11 @@
 #define WATERWORKS_LIMIT 24
 
 /proc/waterworks_parts()
-	var/static/list/parts = list(
+	var/static/list/parts = waterworks_plan_parts_table()
+	return parts
+
+/proc/waterworks_plan_parts_table()
+	return list(
 		"I" = list("mode" = "A", "role" = "start", "type" = /obj/structure/aqueduct_intake, "name" = "aqueduct intake", "stock" = "stone", "units" = 4, "research" = "Irrigation", "use" = "A source on a bank beside fresh water."),
 		"C" = list("mode" = "A", "role" = "run", "type" = /obj/structure/aqueduct/channel, "name" = "aqueduct channel", "stock" = "stone", "units" = 2, "research" = "Irrigation", "use" = "Open water drops to the height of this tile."),
 		"A" = list("mode" = "A", "role" = "run", "type" = /obj/structure/aqueduct/arch, "name" = "aqueduct arches", "stock" = "stone", "units" = 5, "research" = "Irrigation", "use" = "Keeps the water at its incoming height across low, supported ground."),
@@ -17,7 +21,6 @@
 		"B" = list("mode" = "S", "role" = "run", "type" = /obj/structure/sewer_piece/drain/brick, "name" = "brick sewer", "stock" = "stone bricks", "units" = 3, "research" = "Imperial Architecture", "use" = "A high-capacity covered link with a manhole drawn on its tile; not a separate hatch."),
 		"O" = list("mode" = "S", "role" = "end", "type" = /obj/structure/sewer_piece/drain/stone, "name" = "stone drain outfall", "stock" = "stone", "units" = 2, "research" = "Sanitation", "use" = "Build a stone drain on the bank; the drain itself spills into the adjacent water."),
 	)
-	return parts
 
 /proc/waterworks_name(value)
 	var/result = ""

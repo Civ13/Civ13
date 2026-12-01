@@ -16,7 +16,11 @@
 
 // Factors for depths 2 to 8; depth 1 and the surface are always 1.
 /proc/underground_ore_depth_table()
-	var/static/list/table = list(
+	var/static/list/table = underground_ores_table_table()
+	return table
+
+/proc/underground_ores_table_table()
+	return list(
 		"copper" = list(1.5, 1.25, 1, 1, 1, 1, 1),
 		"tin" = list(1.5, 1.25, 1, 1, 1, 1, 1),
 		"iron" = list(1.5, 1.25, 1, 1, 1, 1, 1),
@@ -38,7 +42,6 @@
 		"obsidian" = list(1, 1.5, 2, 2.25, 2.5, 2.75, 3),
 		"cinnabar" = list(1, 1.5, 2, 2.25, 2.5, 2.75, 3),
 	)
-	return table
 
 // How deep below the surface a level at underground depth lies. On a land the
 // two are the same; a mine's first floor lies at its top depth (mine_world.dm).

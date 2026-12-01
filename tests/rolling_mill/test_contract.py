@@ -30,7 +30,7 @@ def proc_body(header):
 
 
 def products():
-    table = re.search(r'rolling_mill_products = list\((.*?)\n\)', SOURCE, re.S).group(1)
+    table = re.search(r'rolling_mill_products_table\(\)\n\treturn list\((.*?)\n\)', SOURCE, re.S).group(1)
     return {m.group(1): (m.group(2), int(m.group(3)), m.group(4), int(m.group(5)), int(m.group(6)))
             for m in re.finditer(r'"([^"]+)" = list\(([/\w]+), (\d+), ([/\w]+), (\d+), (\d+)\)', table)}
 

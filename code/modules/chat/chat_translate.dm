@@ -21,7 +21,9 @@
 var/global/datum/chat_translator/chat_translator = new
 
 // The languages the chat window offers (TRANSLATE_LANGS in chat.html).
-var/global/list/chat_translate_languages = list(
+var/global/list/chat_translate_languages = chat_translate_languages_table()
+/proc/chat_translate_languages_table()
+	return list(
 	"en" = "English", "es" = "Spanish", "pt" = "Portuguese", "fr" = "French", "de" = "German",
 	"it" = "Italian", "nl" = "Dutch", "pl" = "Polish", "ru" = "Russian", "uk" = "Ukrainian",
 	"tr" = "Turkish", "sv" = "Swedish", "fi" = "Finnish", "cs" = "Czech", "ro" = "Romanian",

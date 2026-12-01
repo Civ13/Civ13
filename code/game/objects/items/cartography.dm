@@ -347,11 +347,14 @@
 	return jointext(html, "")
 
 /proc/cartography_colors()
-	var/static/list/colors = list(
+	var/static/list/colors = cartography_colors_table()
+	return colors
+
+/proc/cartography_colors_table()
+	return list(
 		"0" = "#d9c9a3", "g" = "#7fa65a", "f" = "#3f6b35", "d" = "#a88b60", "s" = "#e3cf8f",
 		"n" = "#f2f4f6", "w" = "#4f86b8", "W" = "#2d5482", "i" = "#bfe0ef", "m" = "#7a756d",
 		"l" = "#c4421a", "r" = "#5c4a3a", "b" = "#8e3b2f")
-	return colors
 
 #undef CARTOGRAPHY_CELL
 #undef CARTOGRAPHY_MAX_CELLS

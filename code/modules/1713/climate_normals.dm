@@ -8,7 +8,9 @@
 // warmest in the Afternoon. Cloud takes most of the swing away.
 
 // climate = list(cold-season mean, warm-season mean, daily swing)
-var/global/list/climate_normals = list(
+var/global/list/climate_normals = climate_normals_table()
+/proc/climate_normals_table()
+	return list(
 	"temperate" = list(-2, 20, 10),
 	"sea" = list(5, 17, 5),
 	"taiga" = list(-18, 15, 12),

@@ -22,7 +22,9 @@
 #define ORBIT_REFINERY_ORE_MAX 100
 
 // kind = list(ore type, output type, ore per output)
-var/global/list/orbit_refinery_ores = list(
+var/global/list/orbit_refinery_ores = orbit_refinery_ores_table()
+/proc/orbit_refinery_ores_table()
+	return list(
 	"iron" = list(/obj/item/stack/ore/iron, /obj/item/stack/material/steel, 2),
 	"copper" = list(/obj/item/stack/ore/copper, /obj/item/stack/material/copper, 1),
 	"silver" = list(/obj/item/stack/ore/silver, /obj/item/stack/material/silver, 1),

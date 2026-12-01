@@ -7,7 +7,9 @@
 // are the hand recipes in material_recipes_global.txt; the bench blows
 // GLASS_BENCH_YIELD pieces from that glass. tests/glass_stone_machines keeps
 // them equal.
-var/global/list/glass_bench_wares = list(
+var/global/list/glass_bench_wares = glass_bench_wares_table()
+/proc/glass_bench_wares_table()
+	return list(
 	/obj/item/weapon/reagent_containers/food/drinks/drinkingglass = list(2, 25),
 	/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/beermug = list(2, 25),
 	/obj/item/weapon/reagent_containers/food/drinks/britmug = list(2, 25),
@@ -32,7 +34,9 @@ var/global/list/glass_bench_wares = list(
 
 // Mason's saw cuts: block type = list(blocks in, brick type, bricks out).
 // By hand one stone or marble block is one brick and three sandstone are one.
-var/global/list/masons_saw_cuts = list(
+var/global/list/masons_saw_cuts = masons_saw_cuts_table()
+/proc/masons_saw_cuts_table()
+	return list(
 	/obj/item/stack/material/stone = list(1, /obj/item/stack/material/stonebrick, 2),
 	/obj/item/stack/material/marble = list(1, /obj/item/stack/material/marblebrick, 2),
 	/obj/item/stack/material/sandstone = list(3, /obj/item/stack/material/stonebrick, 2),

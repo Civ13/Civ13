@@ -26,7 +26,11 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 // Explicit allowlist: item type -> ISO 4217 code and face value of one item.
 // Stack count multiplies the face value; sprites never do.
 /proc/extraction_currency_notes()
-	var/static/list/notes = list(
+	var/static/list/notes = currency_traders_notes_table()
+	return notes
+
+/proc/currency_traders_notes_table()
+	return list(
 		/obj/item/stack/money/european/britpound = list("currency" = "GBP", "face" = 1),
 		/obj/item/stack/money/european/britpound5 = list("currency" = "GBP", "face" = 5),
 		/obj/item/stack/money/european/britpound10 = list("currency" = "GBP", "face" = 10),
@@ -41,7 +45,6 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 		/obj/item/stack/money/european/euro100 = list("currency" = "EUR", "face" = 100),
 		/obj/item/stack/money/european/euro200 = list("currency" = "EUR", "face" = 200),
 		/obj/item/stack/money/european/euro500 = list("currency" = "EUR", "face" = 500))
-	return notes
 
 /proc/extraction_currency_symbol(currency)
 	switch (currency)
@@ -252,7 +255,11 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 // Trader table. Prices are base values in game credits (= euros of base value);
 // the traders charge the converted amount rounded up, and pay rounded down.
 /proc/extraction_specialist_traders()
-	var/static/list/traders = list(
+	var/static/list/traders = currency_traders_traders_table()
+	return traders
+
+/proc/currency_traders_traders_table()
+	return list(
 		"armourer" = list("name" = "Armourer", "policy" = "armorer", "takes" = list("EUR"), "pays" = list("EUR"), "spread_bps" = 5000,
 			"about" = "Guns, magazines and armour. Euros only.",
 			"stock" = list(
@@ -280,7 +287,6 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 		"fence" = list("name" = "Fence", "policy" = "fence", "takes" = list("EUR", "GBP"), "pays" = list("EUR", "GBP"), "spread_bps" = 10000, "exchange" = TRUE,
 			"about" = "Buys anything cheaply, in euros or pounds, and changes money for a 5% fee.",
 			"stock" = list()))
-	return traders
 
 // Full-condition base value of one stock entry as the trader policy sees it.
 /proc/extraction_trader_product(list/entry)

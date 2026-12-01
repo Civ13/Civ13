@@ -24,7 +24,9 @@
 var/global/list/orbit_asteroids = list()
 
 // kind = list(ore path, lumps in a fresh asteroid (min, max))
-var/global/list/orbit_asteroid_ores = list(
+var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
+/proc/orbit_asteroid_ores_table()
+	return list(
 	"iron" = list(/obj/item/stack/ore/iron, 10, 16),
 	"copper" = list(/obj/item/stack/ore/copper, 4, 8),
 	"ice" = list(/obj/item/stack/ore/ice, 6, 10),

@@ -223,7 +223,7 @@ class ServerTranslation(unittest.TestCase):
     def test_languages_match_the_window(self):
         import re
         window = re.findall(r"\['([a-z]{2})', '([A-Za-z]+)'\]", section(CHAT, 'const TRANSLATE_LANGS', '];'))
-        server = re.findall(r'"([a-z]{2})" = "([A-Za-z]+)"', section(SERVER, 'chat_translate_languages = list(', ')'))
+        server = re.findall(r'"([a-z]{2})" = "([A-Za-z]+)"', section(SERVER, '/proc/chat_translate_languages_table()\n\treturn list(', ')\n'))
         self.assertEqual(window, server)
 
     def test_translations_not_saved(self):

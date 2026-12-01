@@ -11,7 +11,9 @@
 
 // The ships this office lays down. Each heading is its own entry so the
 // wheel can be picked from the same menu as the ship.
-var/global/list/shipyard_models = list(
+var/global/list/shipyard_models = shipyard_models_table()
+/proc/shipyard_models_table()
+	return list(
 	"Aircraft carrier, bow east" = list("type" = /datum/vessel/carrier, "heading" = EAST),
 	"Aircraft carrier, bow north" = list("type" = /datum/vessel/carrier, "heading" = NORTH),
 	"Aircraft carrier, bow west" = list("type" = /datum/vessel/carrier, "heading" = WEST),
