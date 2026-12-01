@@ -263,6 +263,8 @@ RECIPE: /material/concrete/,concrete floor,/obj/covers/concretefloor,1,15,1,1,no
 RECIPE: /material/concrete/,concrete ramp,/obj/covers/concretefloor/ramp,1,20,1,1,none,103,0,0,8,null
 RECIPE: /material/concrete/,septic tank,/obj/structure/sewer_piece/cesspit/septic,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,concrete flood wall,/obj/structure/flood_wall/concrete,4,150,1,1,construction,0,0,0,8,null
+RECIPE: /material/concrete/,concrete dam block,/obj/structure/hydro_dam,6,150,1,1,construction,0,0,0,8,null
+RECIPE: /material/concrete/,spillway gate,/obj/structure/hydro_dam/spillway,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,concrete bridge span,/obj/item/weapon/bridge_span/concrete,6,100,0,1,none,103,0,0,8,null
 
 RECIPE: /material/clay/,clay brick bloomery,/obj/structure/furnace,10,150,1,1,none,26,0,0,8,null
@@ -3597,6 +3599,7 @@ RECIPE: /material/copper/,copper pipe,/obj/structure/fluid_pipe/plain,1,40,1,1,p
 RECIPE: /material/copper/,copper tank,/obj/structure/fluid_tank/plain,10,150,1,1,plumbing,0,0,0,8,copper
 RECIPE: /material/wood/,utility pole,/obj/structure/power_point/pole,6,100,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,waterwheel generator,/obj/structure/civ_generator/waterwheel,15,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,hydroelectric turbine,/obj/structure/civ_generator/hydro_turbine,20,300,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,wind turbine,/obj/structure/civ_generator/wind/turbine,30,300,1,1,none,105,0,0,8,null
 RECIPE: /material/electronics/,controlled reactor generator,/obj/structure/civ_generator/nuclear,40,300,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,reactor fuel processor,/obj/structure/reactor_fuel_processor,20,200,1,1,none,105,0,0,8,null
