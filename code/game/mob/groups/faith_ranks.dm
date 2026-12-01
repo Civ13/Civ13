@@ -261,6 +261,7 @@
 	religious_title = faith_title(religion, rank, gender)
 	if (ckey)
 		faith_change(religion, /proc/faith_roster_set, ckey, real_name, rank)
+	faith_god_rank_changed(religion, rank) // faith_gods.dm (hidden)
 	return TRUE
 
 /proc/faith_roster_set(list/F, account, name, rank)
@@ -291,6 +292,7 @@
 	if (!istext(name) || name == "none")
 		return FALSE
 	var/was_head = religious_leader
+	faith_god_left(name, why) // faith_gods.dm (hidden)
 	faith_clear()
 	if (ckey)
 		faith_change(name, /proc/faith_left, ckey, real_name, was_head, why)
@@ -375,6 +377,7 @@
 	if (faith_barred(religion, src))
 		var/list/step = faith_step_on(F, ckey)
 		to_chat(src, SPAN_WARNING("You are no longer part of the [religion] faith: [faith_step_name(step["step"])]."))
+		faith_god_left(religion, "was cast out") // faith_gods.dm (hidden)
 		faith_clear()
 		return FALSE
 	if (!ckey)

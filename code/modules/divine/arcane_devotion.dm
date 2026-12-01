@@ -112,6 +112,9 @@ var/global/list/arcane_customs = null
 	if (arcane_devoting)
 		to_chat(src, SPAN_WARNING("You are already keeping a devotion."))
 		return FALSE
+	if (faith_god_dormant()) // faith_gods.dm
+		to_chat(src, SPAN_WARNING("Your god is silent since you left the faith."))
+		return FALSE
 	var/list/repos = list()
 	for (var/obj/R in magic_registered_repositories())
 		if (R.magic_repo_deity == god)
