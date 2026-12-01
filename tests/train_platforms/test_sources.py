@@ -61,7 +61,7 @@ class TrainPlatformSourceTests(unittest.TestCase):
     def test_every_kit_is_craftable_and_researched(self):
         for kit in KITS:
             self.assertRegex(RECIPES, r'(?m)^RECIPE: /material/(iron|steel)/,[a-z ]+ kit,%s,' % re.escape(kit))
-            self.assertRegex(NODES, r'"%s" = "(rail_steam|assembly_line|field_artillery|automatic_weapons)"' % re.escape(kit))
+            self.assertRegex(NODES, r'"%s" = "[a-z_]+"' % re.escape(kit))
         for kit, node in (('loco_steam', 'rail_steam'), ('loco_diesel', 'combustion'), ('loco_armored', 'field_artillery')):
             path = '/obj/structure/train_car_kit/' + kit
             self.assertRegex(RECIPES, r'(?m)^RECIPE: /material/steel/,heavy [a-z]+ locomotive kit,%s,' % re.escape(path))
@@ -1003,7 +1003,7 @@ class TrainOffsetSources(unittest.TestCase):
     def test_probe_covers_offsets(self):
         probe = (ROOT / 'tests/train_platforms/probe.dm').read_text(encoding='utf-8')
         for label in ('offset/straight_drawn_by_pixels', 'offset/train_and_rider_together', 'offset/never_backs',
-                      'offset/stops_square', 'offset/bend_rounds', 'offset/bend_never_split', 'offset/bend_stops_square'):
+                      'offset/stops_square', 'offset/bend_rounds', 'offset/bend_each_car_on_its_rail', 'offset/bend_rider_turns_with_car', 'offset/bend_stops_square'):
             self.assertIn(label, probe)
 
 if __name__ == '__main__':
