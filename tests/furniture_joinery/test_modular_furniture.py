@@ -2,10 +2,15 @@
 from pathlib import Path
 import re
 import struct
+import sys
+from types import SimpleNamespace
 import unittest
 import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tests/primitive_woodworking'))
+from source_adapter import block, compile_body
+
 DM = (ROOT / 'code/modules/1713/modular_furniture.dm').read_text()
 RECIPES = (ROOT / 'config/crafting/material_recipes_global.txt').read_text()
 RESEARCH = (ROOT / 'code/modules/research_tree/research_node.dm').read_text()
@@ -43,11 +48,46 @@ class ModularFurnitureTests(unittest.TestCase):
     def test_portable_stool_has_one_paid_slot_and_reuses_existing_art(self):
         self.assertIn('if ("Stool") return /obj/item/weapon/stool/wood/modular', DM)
         self.assertIn('if ("Stool") return list("Seat")', PARTS)
-        self.assertIn('shape == "Stool" && design_part_b && furniture_refund_upholstery', DM)
         self.assertIn('furniture_design_layers("Stool", furniture_finish, furniture_upholstery_a, null)', PARTS)
         commit = PARTS.split('/obj/item/weapon/stool/wood/modular/proc/commit_modular_seat(', 1)[1]
         self.assertLess(commit.index('furniture_upholstery_a != previous'), commit.index('furniture_upholstery_pay(W'))
         self.assertLess(commit.index('furniture_upholstery_pay(W'), commit.index('furniture_refund_upholstery(previous, site)'))
+
+    def test_project_menu_routes_both_removals_through_the_refund_policy(self):
+        menu = block(DM, '/obj/item/furniture_project/proc/design_menu(')
+        frame = menu.split('\t\t\tif ("Frame")\n', 1)[1].split('\t\t\tif ("Wood finish")', 1)[0]
+        self.assertIn('\t\t\t\tif (ready(H, origin, save_epoch) && furniture_project_body(shape))\n'
+                      '\t\t\t\t\tif (shape == "Stool" && design_part_b)\n'
+                      '\t\t\t\t\t\tremove_project_upholstery(2, origin)\n'
+                      '\t\t\t\t\tdesign_shape = shape\n', frame)
+        removal = menu.split('\t\t\tif ("Remove upholstery")\n', 1)[1].split('\t\t\tif ("Cut parts")', 1)[0]
+        self.assertIn('\t\t\t\tvar/index = slots.Find(part)\n'
+                      '\t\t\t\tif (index && !cut && ready(H, origin, save_epoch))\n'
+                      '\t\t\t\t\tremove_project_upholstery(index, origin)\n', removal)
+
+    def test_project_removal_clears_only_the_slot_that_was_refunded(self):
+        original = ('cloth', 'leather')
+        for index in (1, 2):
+            for refund_allowed in (True, False):
+                with self.subTest(index=index, refund_allowed=refund_allowed):
+                    project = SimpleNamespace(design_part_a=original[0], design_part_b=original[1])
+                    site = object() if refund_allowed else None
+                    attempts = []
+
+                    def refund(record, location):
+                        attempts.append((record, location, project.design_part_a, project.design_part_b))
+                        return location is not None
+
+                    remove, _ = compile_body(DM, '/obj/item/furniture_project/proc/remove_project_upholstery(',
+                                             'self, index, site', {'furniture_refund_upholstery': refund},
+                                             fields=('design_part_a', 'design_part_b'))
+                    remove(project, index, site)
+
+                    self.assertEqual(attempts, [(original[index - 1], site, *original)])
+                    expected = list(original)
+                    if refund_allowed:
+                        expected[index - 1] = None
+                    self.assertEqual((project.design_part_a, project.design_part_b), tuple(expected))
 
     def test_finish_is_paid_once_and_validated_after_wait(self):
         assembly = DM.split('/obj/item/furniture_project/proc/assemble(', 1)[1]
