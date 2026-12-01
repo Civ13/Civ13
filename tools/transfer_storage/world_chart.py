@@ -267,6 +267,21 @@ def roll_template(chart_seed, x, y, reroll, biome, coast):
     }
 
 
+def chart_template(db, x, y):
+    """Read one chart tile and its parking state without initializing the chart."""
+    row = db.execute(
+        'SELECT template, reroll, state, region, by, at, EXISTS('
+        'SELECT 1 FROM chart_parked p WHERE p.x = t.x AND p.y = t.y) '
+        'FROM chart_tile t WHERE t.x = ? AND t.y = ?', (x, y)).fetchone()
+    if not row:
+        return None
+    tile = {'template': json.loads(row[0]), 'reroll': row[1], 'state': row[2], 'region': row[3],
+            'by': row[4], 'at': row[5]}
+    if not row[3] and row[6]:
+        tile['parked'] = True
+    return tile
+
+
 class WorldChart:
     """The chart in a coordinator database (an open sqlite3 connection in
     autocommit mode). mainland names the region pinned at the chart's middle
@@ -379,15 +394,7 @@ class WorldChart:
                 if tile_valid(x + dx, y + dy) and self.terrain(x + dx, y + dy) == 'OCEAN']
 
     def template(self, x, y):
-        row = self.db.execute('SELECT template, reroll, state, region, by, at FROM chart_tile WHERE x = ? AND y = ?',
-                              (x, y)).fetchone()
-        if not row:
-            return None
-        tile = {'template': json.loads(row[0]), 'reroll': row[1], 'state': row[2], 'region': row[3],
-                'by': row[4], 'at': row[5]}
-        if not row[3] and self.parked(x, y):
-            tile['parked'] = True
-        return tile
+        return chart_template(self.db, x, y)
 
     def parked(self, x, y):
         """(at, visited, kept) of a parked land, or None."""

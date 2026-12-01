@@ -1,4 +1,5 @@
 """Cross-region radio: the ephemeral ring, the agent routes and the coordinator fan-out."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import sys
@@ -387,8 +388,9 @@ class AgentRadioTests(unittest.TestCase):
         self.post('alpha', '/radio/heartbeat', {'relays': [{'key': 'village', 'condition': 77}]})
         sent = self.post('alpha', '/radio/send', {'envelope': envelope()})
         self.assertTrue(sent['ok'], sent)
-        self.assertEqual(2, self.coordinator.relay_radio_once())
-        self.assertEqual(0, self.coordinator.relay_radio_once())
+        with ThreadPoolExecutor(max_workers=2) as peers:
+            self.assertEqual(2, self.coordinator.relay_radio_once(peers))
+            self.assertEqual(0, self.coordinator.relay_radio_once(peers))
         self.assertEqual([], self.post('alpha', '/radio/inbox')['result']['envelopes'])
         for region in ('beta', 'gamma'):
             got = self.post(region, '/radio/inbox')['result']['envelopes']

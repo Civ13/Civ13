@@ -117,6 +117,21 @@ ports. It speaks BYOND Topic framing and answers only:
   caller (the launcher's Join) never starts a stopped world. `host_status`
   marks a stopped instance a traveller may start with `startable: true`.
 
+### Local launcher status
+
+For groups with an absolute `root`, the host service writes
+`<root>/launcher-host-status.json` about every five seconds. This is a private
+operator snapshot, not a new public Topic or HTTP endpoint. It combines
+one OS listening table and the local operation states with the latest replies
+from the existing world watchdog and region status poll. A world observation is
+omitted after 45 seconds without a fresh valid reply. The board labels its
+revision as last observed, not as a fresh live confirmation. A sleeping or
+offline world is not queried by the publisher. The launcher uses the snapshot for its
+automatic refresh only when it is at most 20 seconds old and its config hash
+matches the current group file. **Check status** still runs the live diagnostic
+command, which also remains the fallback for missing, stale or incompatible
+snapshots. No lifecycle command or confirmation uses the snapshot as authority.
+
 ### Watchdog
 
 `watch` and `serve` also keep each world running. A world should be running once

@@ -526,9 +526,12 @@ class ShardGroupTests(unittest.TestCase):
             if host.config['region'] == 'deep':
                 raise PermissionError(13, 'Access is denied')
             return real(host)
+        deep = shard_group.RegionHost(shard_group.region_config(group, group['regions'][1]), self.machine)
+        deep.lock.touch()
         with mock.patch.object(shard_group.RegionHost, 'status', status):
             report = shard_group.group_status(group, platform=self.machine)
         self.assertEqual(report['regions']['deep']['state'], 'unknown')
+        self.assertTrue(report['regions']['deep']['busy'])
         self.assertIn('could not be read', report['regions']['deep']['error'])
         self.assertEqual(report['regions']['gaia']['state'], 'stopped')
 
@@ -1554,6 +1557,58 @@ class ShardGroupTests(unittest.TestCase):
         (state / 'cold.json').unlink()
         status = shard_group.group_status(group, 'deep', platform=self.machine)
         self.assertEqual('stopped', status['regions']['deep']['state'])
+
+    def test_launcher_snapshot_reuses_observations_without_asking_any_world(self):
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        self.machine.up.add(1720)
+        with mock.patch.object(shard_group.gaia_host, 'SnapshotPlatform', return_value=self.machine):
+            watch = shard_group.gaia_host.GroupWatch(self.path, shard_group)
+            observed = {1720: ({'ready': True, 'clients': 3},
+                               {'group': 'europe', 'region': 'gaia', 'players': 3, 'event_away': 2}),
+                        # A stale report from a world that is now offline isn't displayed.
+                        1721: ({'ready': True, 'clients': 7},
+                               {'group': 'europe', 'region': 'deep', 'players': 7})}
+            snapshot = Path(group['root']) / 'launcher-host-status.json'
+            with mock.patch.object(shard_group.RegionHost, 'world', side_effect=AssertionError('unexpected BYOND query')), \
+                 mock.patch('socket.create_connection', side_effect=AssertionError('unexpected region probe')):
+                self.assertTrue(watch.publish_launcher_status(lambda hosts: observed, wall=lambda: 100))
+                payload = json.loads(snapshot.read_text())
+                self.assertEqual(1, payload['schema'])
+                self.assertEqual(100, payload['sampled_at'])
+                self.assertTrue(payload['status']['ok'])
+                self.assertEqual(watch.signature(), payload['config_sha256'])
+                regions = payload['status']['regions']
+                self.assertEqual((3, 2), (regions['gaia']['world']['clients'], regions['gaia']['region_view']['event_away']))
+                self.assertEqual('stopped', regions['deep']['state'])
+                self.assertNotIn('region_view', regions['deep'])
+                self.assertNotIn('world', regions['deep'])
+                # No response from an awake port isn't a healthy or mismatched reply;
+                # its port/state remain visible and explicit diagnostics can probe it.
+                observed.clear()
+                # Publishing must not recover locks or run git's staging checks.
+                gaia, deep = watch.hosts
+                gaia.lock.touch()
+                gaia.stage_file.write_text(json.dumps({'phase': 'ready', 'revision': REVISION}))
+                self.machine.pids.add(77)
+                self.machine.up.add(1721)
+                deep.freeze_file.write_text(json.dumps({'pid': 77, 'frozen_at': 0}))
+                with mock.patch.object(shard_group.RegionHost, 'staged_revision', return_value=REVISION):
+                    self.assertTrue(watch.publish_launcher_status(lambda hosts: observed, wall=lambda: 101))
+                regions = json.loads(snapshot.read_text())['status']['regions']
+                reduced = regions['gaia']
+                self.assertEqual('awake', reduced['state'])
+                self.assertTrue(reduced['busy'])
+                self.assertTrue(gaia.lock.exists())
+                self.assertEqual('ready', reduced['stage']['phase'])
+                self.assertIsNone(reduced['stage']['pending'], 'a stage without fresh verification is not claimed ready')
+                self.assertEqual('asleep', regions['deep']['state'])
+                self.assertNotIn('world', regions['deep'])
+                self.assertNotIn('world', reduced)
+                self.assertNotIn('region_view', reduced)
+                self.path.write_text(self.path.read_text() + '\n')
+                self.assertFalse(watch.publish_launcher_status(lambda hosts: self.fail('stale settings sampled')))
+                self.assertEqual(101, json.loads(snapshot.read_text())['sampled_at'])
 
     def test_region_summary_lists_every_region_without_waking_a_sleeper(self):
         group = self.write_group()

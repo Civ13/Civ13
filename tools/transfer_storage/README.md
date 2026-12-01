@@ -238,7 +238,11 @@ python3 tools/transfer_storage/coordinator.py --db coordinator.sqlite --group pi
 
 The coordinator relays every five seconds (`--interval`). A pass that can't
 reach an agent is reported on stderr, and that agent's outbox waits for the
-next pass.
+next pass. The ledger, home and shared-record work still has one writer.
+The radio and optional Gateway workers read committed authority from
+separate read-only WAL connections. A busy or mismatched authority or a
+missing peer can still make a Gateway lookup unavailable; the worker does
+not route on partial evidence.
 
 ## Cross-region radio
 
@@ -250,9 +254,13 @@ heartbeats of this region and its peers. The world posts `/radio/send` (or
 `/radio/heartbeat` and polls `/messages/inbox` and `/radio/status`; the
 coordinator drains `/radio/outbox` and fans each envelope out to every other
 region's `/radio/deliver` once a second (`--radio-interval`, never longer than
-`--interval`). Nothing touches the SQLite ledger: a restart loses what was in
-flight, duplicates, stale envelopes, wrong-group envelopes and envelopes from
-unknown or self regions are dropped and counted in `/radio/status`.
+`--interval`) when agents answer promptly. Fetches and deliveries each run
+in bounded parallel batches (at most 12 requests in flight per phase);
+a slow wave can delay the next radio sweep but does not block Gateway or
+ledger work. The outboxes are still best-effort and do not write the SQLite
+ledger: a restart loses what was in flight. Duplicates, stale envelopes,
+wrong-group envelopes and envelopes from unknown or self regions are dropped
+and counted in `/radio/status`.
 
 The game requests only due inboxes in a single `/messages/inbox` POST
 (`channels`: radio, ooc, asay, or announce). Each stays distinct and keeps
