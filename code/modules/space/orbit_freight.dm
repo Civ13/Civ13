@@ -214,6 +214,8 @@ var/global/list/orbit_freighters = list()
 	if (!length(payloads))
 		return FALSE
 	for (var/payload in payloads)
+		if (safehouse_forward_decode(payload)) // safehouse_forwarding.dm
+			continue
 		if (!istext(payload) || length(payload) > ORBIT_FREIGHT_PAYLOAD_MAX)
 			return FALSE
 		var/list/P
@@ -268,6 +270,8 @@ var/global/list/orbit_freighters = list()
 // refuses; an unreadable payload is reported and dropped.
 /proc/orbit_freight_arrive(list/payloads, incoming)
 	for (var/payload in payloads)
+		if (safehouse_forward_arrive(payload, incoming)) // safehouse_forwarding.dm
+			continue
 		var/list/P = orbit_freight_decode(payload)
 		if (!P)
 			message_admins("Cargo freighter: an unreadable [incoming ? "arriving" : "returned"] freight payload was dropped.")
@@ -286,6 +290,8 @@ var/global/list/orbit_freighters = list()
 // with the hold that flew, so it goes again.
 /proc/orbit_freight_replay_departure(list/payloads)
 	for (var/payload in payloads)
+		if (safehouse_forward_replay_departure(payload)) // safehouse_forwarding.dm
+			continue
 		var/list/P = orbit_freight_decode(payload)
 		if (!P)
 			message_admins("Cargo freighter: an unreadable departure could not be replayed.")

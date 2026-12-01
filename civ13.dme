@@ -1930,6 +1930,7 @@
 #include "code\modules\persistence\travel_hold.dm"
 #include "code\modules\persistence\land_stage.dm"
 #include "code\modules\persistence\party_freight.dm"
+#include "code\modules\persistence\safehouse_forwarding.dm"
 #include "code\modules\persistence\party_train.dm"
 #include "code\modules\persistence\train_routes.dm"
 #include "code\modules\persistence\train_transfer_codec.dm"

@@ -5,7 +5,7 @@ houses and party trains from Gaia. Like hangars, shipping takes goods out of the
 game until they are recalled.
 
 A party is the same as for party trains: the player's faction, or the player
-alone. Code: `code/modules/persistence/party_freight.dm`. Test:
+alone. Code: `code/modules/persistence/party_freight.dm` and `safehouse_forwarding.dm`. Test:
 `tests/party_freight/probe.dm`.
 
 ## Shipments
@@ -70,8 +70,27 @@ not board.
 A faction rename carries both the train's freight and the faction's safe house
 shipments.
 
+## Forwarding to another land
+
+"Forward a shipment to another land" on a depot (`safehouse_forwarding.dm`)
+sends one of the party's safe house shipments to its safe house in another
+land of the group, where the party has a footing:
+
+- a player shipping alone: any other land of the group;
+- a faction: its home land and every land where it has a colony that is not
+  paused (from the land stages copy). Colony members forward as their parent
+  faction, so a colony can send home too.
+
+The shipment travels as one journaled payload of kind `freight` with route
+`safehouse` (the cargo freighter's fast path, `orbit_freight.dm`), at most
+200,000 characters of shipment. Arriving, it is stored under the party as that
+land knows it (the colony's local name, or the same player) in any depot
+there, even past the stash limit; with no depot in that land it is unpacked
+at the usual arrival point. A refused delivery comes back to this land's safe
+house under the party it left with. A world that reloads an older save
+replays a departure by removing the shipment by its id again.
+
 ## Not built
 
-- Freight stays in the land it was shipped from. A party's train berth in the
-  rail yard and extraction safe-house accounts do not see it; that would need a
-  new transfer agent payload kind.
+- A party's train berth in the rail yard and extraction safe-house accounts
+  do not see safe house freight.
