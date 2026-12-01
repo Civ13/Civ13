@@ -35,7 +35,7 @@ A filled thermometer used on someone on help intent takes their temperature: 37.
 
 The handbook also feels a living patient's pulse and says what it points to: slow from deep sleep, cold or a sedative; fast from pain, fever or fright; racing from heavy blood loss or poison; thready when near death from blood loss or shock. No pulse means give CPR at once.
 
-A handbook shows poisoning only by its signs: something harmful still in the stomach, or poison in the blood. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.
+A handbook shows poisoning by its signs: something harmful still in the stomach, or poison in the blood, and each poison's own signs, such as rigid spasms or bruises that came up from nothing. A reader whose society knows Pharmacology also reads which poison the signs point to. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.
 
 A swallowed poison or intestinal worms show up in a stomach test instead. Scoop the patient's vomit into an empty, open beaker or vial and spin it in the centrifuge: it prints a stomach test report naming the swallowed poisons not yet absorbed, and confirming worms.
 
@@ -51,7 +51,13 @@ Once a test names the poison, some poisons have their own antidote:
 
 - **Arsenic** and mercury: dimercaprol (Modern Medicine age; glycerol, bromine and sodium sulfide) binds them in the blood.
 - **Cyanide**: sodium thiosulfate (Modern Medicine age; mix sodium sulfide, sulfur and water) binds it in the blood and stomach and eases the choking.
+- **Snake venom**: antivenom (Pharmacology; 1 snake venom and 2 blood on a laboratory bench) binds it in the blood.
+- **Rat poison**: vitamin K (Modern Medicine; equal parts benzene, carbon and ethanol on a laboratory bench) undoes it and lets the blood clot.
+- **Strychnine**: a sedative in the blood (chloral hydrate, sleep toxin or morphine) stops the spasms and halves the harm while it lasts.
+- **Death cap poison**: milk thistle tea binds it.
 - **Opioid overdose**: naloxone (from 2013; mix morphine, acetone and sulphuric acid) pushes opioids out of the body and brings back the breathing. Anyone dependent on opioids goes straight into withdrawal.
+
+The [Guide to Poisons](Guide_to_Poisons.md) lists every poison, where it comes from and its signs.
 
 ## First-Aid
 

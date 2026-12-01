@@ -116,16 +116,17 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = '577caf84a5407e43c82fc4c46f343795539c6c5b'
+WIKI_REVIEWED_REVISION = '90c51832cc4c855bc9e99788dc32a25e85a8709a'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
     'guides/Guide_to_Peoples_and_Languages.md': ('d800e789318b792ff78913f86bc111cc16a02c4039b82d5511b7e3323fee277f', 'peoples people origin ethnicity language languages learn teach lesson mother tongue translate accent'),
     'guides/Guide_to_Chemistry.md': ('f8a00925c951a832e8105858eff20ae5157eeaa987268ea7d25913732caab667', 'chemistry chemicals reactions reagents'),
     'guides/Guide_to_Drugs.md': ('e9808a197e9c418291d5bce335ab6c065cdfd5e8889984f78aeff8f648589b71', 'drugs opium tobacco cocaine addiction overdose'),
+    'guides/Guide_to_Poisons.md': ('ba93fe663f3cdf5334a428d214cb93af05b1629448caa51a22a059cf9dec2eec', 'poison poisons poisoned venom antivenom hemlock wolfsbane aconite nightshade foxglove death cap curare strychnine arsenic cyanide rat coating coated blade arrow dart antidote swab residue'),
     'guides/Guide_to_Combat.md': ('543a1460875f5c8e14a000f2f7ba6ce1733aebcb9e529a4dcff4ee8517ab41bd', 'combat fight fighting intent aim shoot melee grenade cover stance arrest'),
-    'guides/Guide_to_Laws_and_Courts.md': ('59b8383303f2dd9e5d045dc5ffda0f3b5594d5692559c8dff921d817a41ef999', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
-    'guides/Guide_to_Criminal_Investigation.md': ('6c9052a02bcd49192271d1bbd1a5905e68e79e214ceaab9cf35453211d27ecbb', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
+    'guides/Guide_to_Laws_and_Courts.md': ('21af1b0b33241a30812f44dceaa828168947f039d8676b417dc0d896a6662063', 'law laws court courts judge trial case warrant sentence fine custody jail exile outlaw outlawry bounty brand death jury appeal suit sue advocate bailiff clerk testimony witness'),
+    'guides/Guide_to_Criminal_Investigation.md': ('d1389bcb9fddd077be2172c1b3de5872a085c9e0bab107ec6cc88def0ea63b10', 'investigation forensics fingerprint fingerprints evidence crime scene detective police microscope register'),
     'guides/Guide_to_Communications.md': ('a17f99abef3ac3b0af63a5d508c2604906d3a2726b90c5bafd9c27a0bd22998b', 'communications radio transmit signal signals flags semaphore heliograph lamp morse'),
     'guides/Guide_to_Construction.md': ('1acee8be17dde5728f458cd2cb186eb1639355dc5b84c3ac03bbd5b5c1794858', 'construction build building walls roof floor'),
     'guides/Guide_to_Homes.md': ('7eb556242d833ebbfeea4e39b8ddd1494dc3ff85401b36d3d46fa33b004ac3b7', 'home house room comfort decorate limewash paint whitewash stain dye furniture well rested judge nudge pottery glaze vase amphora rug carpet tapestry weave loom'),
@@ -138,8 +139,8 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Fishing.md': ('75d79fbe7a0de7b53386aa45352b01def397a55ae62e21efd250ffd00f2930ab', 'fishing fish rod bait'),
     'guides/Guide_to_Hygiene.md': ('00b7615e41d6d4d4cd77646c66fcc298bae161cab0cb15d964299b2d7eaa66f8', 'hygiene clean washing soap detergent laundry'),
     'guides/Guide_to_Leadership.md': ('45c6b116aff01a4dc02bfb84f7826c80570032b68275194b66818c54d8d4f9d5', 'leadership squad leader officer commander artillery coordinates'),
-    'guides/Guide_to_Medical.md': ('c88172df693a3326b7e1c93ad087aef30eaa88210eeb6ef3c6df92f5c6140712', 'medical heal injury wound surgery'),
-    'guides/Guide_to_Treatments.md': ('deb133fad4a77bddcb2695093c748098b6192d5146da4ec83afde8cc0c5e63aa', 'treatment treatments ailment illness cure remedy first aid'),
+    'guides/Guide_to_Medical.md': ('3fc89f330a5839b7b0ac182142c2e94b4b79581a230e883c43ff5ee98e107bdb', 'medical heal injury wound surgery'),
+    'guides/Guide_to_Treatments.md': ('35748974676a06a15df90e90f5f1f4bf97ba364addf6176d83d5afd9bd34ff71', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
     'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
@@ -193,7 +194,7 @@ WIKI_REVIEWED_GUIDES = {
     'maps/Nomads_Maps.md': ('679cef92412118192e9790a2020227e15e5c2dea317bcd13b5a6cfd06ed367e0', 'nomads maps map terrain biome biomes'),
     'gamemodes/Voyage.md': ('9922f438d0253c6b4d812bc852422a54c37f428b4c3221b2a732397ef245ddfe', 'voyage expedition ship mode'),
     'gamemodes/Events.md': ('de6e6133e735e5da8a03a290f45e599b82cee216d9b150d25c583e3c34606336', 'events event special rounds'),
-    'guides_overview.md': ('81c9586641308079b7552809b70aae107329119b617dce19c78801c65ff28946', 'guides overview list of guides index'),
+    'guides_overview.md': ('0e486c9ac730b143248477083960b43164fd4b5c3498a0e33c35226298a5d0a6', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
     'guides/Guide_to_Armor.md': ('b16b42b7372d94dad04d37814492a4a6f24465831544c99a5b01078bee0d06c2', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
