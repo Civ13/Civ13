@@ -374,6 +374,18 @@ if toolsmith_line>=0 and toolsmith_rows and metals:
             add(f'Toolsmith {metal_name} {name.lower()}','Toolsmith',[(sheet,int(metal)),('/obj/item/stack/material/wood',1)],[(result,1)],dedicated_path,dedicated[:toolsmith_line].count('\n')+1,f"Toolsmith's bench beside an anchored anvil that accepts {metal_name}; smelted sheets only; Crafting coefficient 1.20x and the anvil's job rules; maximum era ordinal {max_age}; {100+15*int(metal)} ticks per tool, up to 5 per action; output beside the bench.", 'toolsmith_recipes')
 elif dedicated:
     issues.append(dict(file=dedicated_path,line=1,reason='Toolsmith recipe table changed; inspect atlas extraction',raw='toolsmith_recipes'))
+bowyer_path='code/game/objects/structures/blacksmithing/bowyer.dm'
+bowyer=uncomment(files.get(bowyer_path,''))
+bowyer_rows=re.findall(r'^\t\t"([^"]+)" = list\("result" = (/obj/item/weapon/gun/projectile/bow[\w/]*), "stave" = (\d+), "bone" = (\d+), "sinew" = (\d+)\)',bowyer,re.M)
+if bowyer_rows:
+    bowyer_line=bowyer[:bowyer.find('proc/bowyer_recipes()')].count('\n')+1
+    for name,result,stave,bone,sinew in bowyer_rows:
+        inputs=[('/obj/item/stack/material/wood',int(stave)),('/obj/item/stack/sinew',1+int(sinew))]
+        if int(bone):
+            inputs.append(('/obj/item/stack/material/bone',int(bone)))
+        add('Bowyer '+name.lower(),'Bowyer',inputs,[(result,1)],bowyer_path,bowyer_line,f"Bowyer's bench; {stave} stave units of logs, hardwood, bamboo or sawn planks and one bowstring of sinew, catgut, flax or hemp yarn"+(f", plus {bone} bone and {sinew} sinew for the backing" if int(bone) else '')+f"; {100+15*int(stave)} ticks; output beside the bench. The stave, string and backing set the draw: a harder draw adds arrow damage and draws slower. Hand recipes remain available.", 'bowyer_recipes commit_bow')
+elif bowyer:
+    issues.append(dict(file=bowyer_path,line=1,reason="Bowyer's bench recipe table changed; inspect atlas extraction",raw='bowyer_recipes'))
 foundry_line=dedicated.find('/obj/structure/component_workbench/toolsmith/foundry')
 foundry_age=re.search(r'#define FOUNDRY_MIN_AGE (\d+)',dedicated)
 if foundry_line>=0 and foundry_age and toolsmith_rows and metals and 'crafting_node_allowed(H, "machined_tools")' in dedicated:
