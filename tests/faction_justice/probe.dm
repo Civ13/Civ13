@@ -375,5 +375,40 @@ var/justice_p_runtime_error = FALSE
 	justice_p_check(justice_exiled_at("diwolfe", locate(3, 3, 1)) == "Wolves" && justice_door_refuses(W, "Eagles"), "and a partner's exile")
 	justice_p_check(("exiled by Wolves" in justice_ledger_entries("diwolfe")) && ("owes a judgment of Eagles" in justice_ledger_entries("cymiller")), "the ledger says what follows an account to other lands")
 
+	// Appeals and staff oversight (faction_appeals.dm).
+	var/list/theft2 = justice_law_make("No stealing", "criminal", "theft", "Exile", "Ada Reeve", 0)
+	theft2["effective"] = 0
+	var/appeal_case = map.justice_case_open("Eagles", "criminal", "diwolfe", "Di Wolfe", theft2, list("Bo Tanner", "botanner"))
+	map.justice_sentence("Eagles", "diwolfe", "Di Wolfe", "No stealing", "Exile", 3, "Bo Tanner")
+	map.justice_fine("Eagles", "diwolfe", "Di Wolfe", 20)
+	map.justice_case_close("Eagles", appeal_case, "Guilty: exiled", "Bo Tanner")
+	map.justice_ruling_note("Eagles", appeal_case, "Guilty", "Exile", 3, 20, null)
+	justice_p_check(justice_appealable(map.justice_case("Eagles", appeal_case)), "a fresh guilty ruling can be appealed")
+	TR["status"] = "renounced" // only this court's exile counts below
+	justice_p_check(justice_exiled_at("diwolfe", locate(3, 3, 1)) == "Eagles", "the exile binds before an appeal")
+	justice_p_check(map.justice_appeal_file("Eagles", appeal_case, "Di Wolfe", "I was elsewhere") && !justice_appealable(map.justice_case("Eagles", appeal_case)), "it can be appealed once")
+	justice_p_check(justice_paused("Eagles", "diwolfe") && !justice_exiled_at("diwolfe", locate(3, 3, 1)), "a pending appeal pauses the exile")
+	var/list/AC = map.justice_case("Eagles", appeal_case)
+	AC["appeal"]["filed"] = recruitment_now() - 4 * 864000
+	map.justice_normalize()
+	justice_p_check(findtext(AC["appeal"]["state"], "upheld") && justice_exiled_at("diwolfe", locate(3, 3, 1)) == "Eagles", "an appeal not heard in time stands upheld")
+	AC["appeal"] = null
+	map.justice_appeal_file("Eagles", appeal_case, "Di Wolfe", "Again")
+	R["fines"]["diwolfe"][2] = 5 // 15 of the 20 already paid
+	var/undone = map.justice_appeal_decide("Eagles", appeal_case, "Overturn", "Nation judge")
+	justice_p_check(findtext(undone, "overturned") && !R["exiles"]["diwolfe"] && !R["fines"]["diwolfe"] && R["held"]["diwolfe"] == 15, "overturning ends the exile, strikes the costs and holds what was paid")
+	justice_p_check(!map.justice_ruling_undo("Eagles", appeal_case, "staff"), "a ruling is undone only once")
+	var/fine_case = map.justice_case_open("Eagles", "criminal", "diwolfe", "Di Wolfe", theft2, list("Bo Tanner", "botanner"))
+	map.justice_sentence("Eagles", "diwolfe", "Di Wolfe", "No stealing", "Fine", 100, "Bo Tanner")
+	map.justice_case_close("Eagles", fine_case, "Guilty: fined", "Bo Tanner")
+	map.justice_ruling_note("Eagles", fine_case, "Guilty", "Fine", 100, 0, null)
+	justice_p_check(findtext(map.justice_ruling_reduce("Eagles", fine_case, 40, "staff"), "reduced") && R["fines"]["diwolfe"][2] == 40, "staff can reduce a fine")
+	R["frozen_until"] = recruitment_now() + 864000
+	justice_p_check(map.justice_frozen("Eagles") && !justice_can_judge("Eagles", J, "criminal") && !justice_can_enact("Eagles", L, "criminal"), "a frozen court cannot judge or make laws")
+	R["frozen_until"] = null
+	justice_p_check(justice_can_judge("Eagles", J, "criminal"), "until it is unfrozen")
+	justice_lift_immunity("botanner", "staff", "bribes")
+	justice_p_check(justice_immunity_lifted("@2botanner")[2] == "bribes", "lifting immunity covers every character of the player")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

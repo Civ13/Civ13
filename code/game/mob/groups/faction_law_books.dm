@@ -159,7 +159,7 @@
 // (a later plan) replace the faction rule; nations use their government.
 /// Returns TRUE when H may enact laws of book for court.
 /proc/justice_can_enact(court, mob/living/human/H, book)
-	if (!map || !istype(H) || H.stat != CONSCIOUS || !istext(court))
+	if (!map || !istype(H) || H.stat != CONSCIOUS || !istext(court) || map.justice_frozen(court)) // frozen by staff: faction_appeals.dm
 		return FALSE
 	var/nid = justice_court_nation(court)
 	if (nid)
@@ -181,7 +181,7 @@
 // Who may hear cases and sign warrants for this court. kind is the book.
 /// Returns TRUE when H may judge cases of the given kind for court.
 /proc/justice_can_judge(court, mob/living/human/H, kind = "criminal")
-	if (!map || !istype(H) || H.stat != CONSCIOUS || !istext(court))
+	if (!map || !istype(H) || H.stat != CONSCIOUS || !istext(court) || map.justice_frozen(court)) // frozen by staff: faction_appeals.dm
 		return FALSE
 	var/nid = justice_court_nation(court)
 	if (nid)

@@ -66,7 +66,7 @@
 	for (var/court in justice_courts_at(T))
 		for (var/exiler in list(court) + justice_extradition_partners(court)) // treaty partners honour exiles (faction_death.dm)
 			var/list/R = map.justice_record(exiler)
-			if (justice_row_live(R["exiles"][account], 3))
+			if (justice_row_live(R["exiles"][account], 3) && !justice_paused(exiler, account)) // appeals: faction_appeals.dm
 				return exiler
 	return null
 
@@ -77,6 +77,8 @@
 	if (!account)
 		return null
 	for (var/court in justice_courts_at(T))
+		if (justice_paused(court, account))
+			continue
 		var/list/R = map.justice_record(court)
 		if (islist(R["outlaws"][account]))
 			return court
@@ -93,7 +95,7 @@
 		return FALSE
 	for (var/exiler in list(faction) + justice_extradition_partners(faction))
 		var/list/R = map.justice_record(exiler)
-		if (justice_row_live(R["exiles"][account], 3))
+		if (justice_row_live(R["exiles"][account], 3) && !justice_paused(exiler, account))
 			return TRUE
 	return FALSE
 
@@ -207,7 +209,7 @@
 		for (var/court in justice_courts_at(get_turf(G)))
 			var/list/R = map.justice_record(court)
 			var/list/row = R["bounties"][account]
-			if (!islist(row) || !islist(R["outlaws"][account]))
+			if (!islist(row) || !islist(R["outlaws"][account]) || justice_paused(court, account))
 				continue
 			R["bounties"] -= account
 			var/paid = company_pay_coins(get_turf(src), row[2])
@@ -295,7 +297,7 @@
 		var/list/S = map.justice_state()
 		for (var/court in S)
 			var/list/R = map.justice_record(court)
-			if (!justice_row_live(R["marks"][account], 3))
+			if (!justice_row_live(R["marks"][account], 3) || justice_paused(court, account))
 				continue
 			if (viewer.civilization == court || papers_admit(viewer, court, PAPERS_ADMIT_CITIZENS))
 				. += "[H.real_name] bears the court mark of [justice_court_name(court)] for [R["marks"][account][2]]."
