@@ -78,11 +78,28 @@ A **lighthouse beacon** (4 iron, needs **Iron Smithing**) is a fire basket for t
 - Standing in the shallows, on land, or on a deck or raft gets your strength and breath back.
 - If you lose your connection while swimming, your character treads water for two minutes without tiring. If you are not back by then, the sea washes them up on the nearest shore, exhausted but alive. This happens at most once every ten minutes.
 - A **lifejacket** keeps you afloat for as long as you like.
+- A **life ring** (4 cloth) does the same while you hold it in either hand. Throw it to someone in the water: it floats where it lands, and they can swim to it and pick it up.
 - Anyone unconscious in deep water drowns straight away, so pull the wounded out.
 
 **The swimming skill.** Swimming is a skill like the others, shown in your Stats. It goes from 100 up to 250. A better swimmer tires more slowly (about 100 seconds afloat at 200), swims faster, gets their strength back sooner and holds their breath longer (up to a minute). You learn by swimming through new water while you play: floating on the spot or paddling up and down a pond teaches nothing. The first swim in a while in each kind of water (a river, the sea, a flood, a storm sea, the seabed) teaches a little extra, and swimming beside a better swimmer teaches twice as fast. It takes about an hour of real swimming to master, and becoming skilled, expert and a master at it each teach you Natural Science.
 
 Deep water is slow to cross, so that is not far. Swim to a nearby boat or across a channel, not across the sea. On battle maps deep water can't be entered at all.
+
+## Diving bells and air pumps
+
+Before diving bottles, divers had two ways to stay down longer than one breath.
+
+**Diving bell** (20 bronze, Wagons & Ships). Click it while it floats on the open sea, over a seabed with nothing on it, to lower it; anyone swimming on its tile rides it down. The seabed must not be too deep for its line. On the bottom it holds about ten minutes of air: stand in it to breathe instead of holding your breath, and anyone within 3 tiles of a bell with air can work as deep as the bell lies, whatever their swimming skill. Haul it back up from beside it to refill it at the surface.
+
+**Air pump and hose** (Naval Mines). The diving dress and helmet need Naval Mines. Wear an **air hose** (6 leather) on your back instead of an air bottle and use it on a **diving air pump** (10 wood) to couple it. The hose holds only two minutes of air, so someone on deck or the shore must keep cranking the pump (click it to work it). Each stroke feeds every hose coupled to it within 10 tiles across, on its level or the one below, and tops up a diving bell in that reach. Go further and the hose pulls taut. Hoses come uncoupled after a restart.
+
+## Shipping containers, forklifts and cranes
+
+Cold War ports move freight in steel containers.
+
+- **Shipping container** (25 steel, **Automation**): a huge crate that holds about fifteen times as much as an ordinary one. It is far too heavy to drag by hand.
+- **Forklift** (30 steel, **Power Tools**, crafting 105): a small diesel truck driven like a motorcycle. Drive up to a crate or container and choose **Work forks** to lift it. Choose it again to set the load down on the tile in front, which must be free; you cannot set a load down in open water or on top of another crate.
+- **Container crane** (40 steel, **Automation**, crafting 105): use a cable coil on it to connect it to a powered grid. Drag a shut crate or container within **4 tiles** onto the crane to hoist it, then click the crane and choose a free tile within reach to set it down. That includes the deck of a moored ship or a flatcar. Each lift draws power from the grid.
 
 ## Dugout canoe
 
@@ -518,12 +535,31 @@ Short dives and dives on the shelf never give you the bends.
 
 ### Sea life
 
-The seabed has its own animals. They live only in the water and keep to their own depths. None of them can get into a boat.
+The seabed has its own animals. They turn up around divers and submarine crews and drift off again once nobody is down there. They live only in the water and keep to their own depths. None of them can get into a boat.
 
 - **Silverfin shoals** (shelf and open water) and **reef darters** (shelf) swim in schools. They scatter from a diver who comes close, from a diver with a lit lamp farther off, from a boat's floodlights and from a sonar ping, then gather again. Butcher a dead shoal with a knife for raw fish.
 - **Kelp turtles** graze slowly along the shelf and hurry away when they are hurt or startled. They give meat.
 - **Reef eels** hide in crevices where the water meets rock. Swim within two tiles of one and it lunges out and bites, then goes back to its hole. A bite hurts and scores your suit, so keep an eye on its integrity.
 - **Drift jellies** glow softly as they drift through open and deep water. Swimming into one gets you stung. The threads can't get through a hard dive suit.
+
+Deeper down there are predators. Like the rest of the sea life, they only appear around people who are down in the sea.
+
+- **Grey hunter sharks** hunt open and deep water in packs of two or three. They circle divers, and close in on a diver who is on their own or bleeding. A bleeding diver draws them from twice as far, and a sonar ping brings them over to look. Dive in pairs and stay close together: they circle two divers but don't attack. A badly hurt shark flees.
+- **Bone crabs** pick over dead animals in the deep and the abyss. They nip divers who stand still next to them, so keep moving.
+- **Deep rays** are rare. Each one keeps to its own stretch of the deep and goes after light. A diver carrying a lit lamp, or one who swims close to where the ray lives, gets lashed by its tail. It also rams submarines and submersibles that show their lights or ping their sonar. Each ram springs a leak or dents the hull. A ray rams the same boat at most twice and then leaves it alone for a while. Switch off the lights and stop pinging, and it loses interest straight away.
+- **Abyssal hunters** live only in the abyss and are rarer still. They attack any diver they see and ram lit or noisy boats the way deep rays do.
+
+### Personal submersible
+
+The **personal submersible** is a small sealed submersible for two. Craft it from 40 steel in the vehicle parts section once your faction has **Naval Aviation**. You also need a **submersible charger** (10 steel) to charge it. Cable the charger to a power grid like any other machine.
+
+- **Getting in:** click it, or drag yourself onto it, while you stand next to it. The first person aboard is the pilot and steers with the movement keys. Its verbs are in the **Submersible** tab. The hatch only opens on the surface or in a docking bay. Nobody can get in or out on the seabed.
+- **On the surface** it runs over water like a small boat. **Dive** takes it straight down to the seabed where the sea is deep and open enough for a free dive. **Surface** brings it back up, as long as nothing is floating above it.
+- **Depth:** the hull is built for open water. It won't go into the deep. If the hull falls below half strength, it is only safe on the shelf. Repair it with a welder on the surface.
+- **Battery:** moving, the lamps and the air scrubbers all run on the battery. Check it with **Gauges**. If the battery goes flat, the lamps go out and the submersible stops where it is. A powered submersible charger within two tiles recharges it, either at a pier on the surface or in a docking bay.
+- **Air:** the cabin holds its own air. While there is charge, an oxygen flask and the scrubbers keep that air fresh. The cabin airs out every time the submersible is on the surface or docked.
+- **Lamps and sonar:** **Toggle Lamps** lights the water around you, and **Sonar Ping** reports the depth and the rock around you. Both scare off shoals, but both also draw deep rays and abyssal hunters. A ram dents the hull but can't wreck the submersible on its own.
+- **Docking:** a [moon pool module](Guide_to_Underwater_Bases.md) on the seabed works as a docking bay for one submersible, and so does a [submersible bay](#diving-a-hull-you-built) in a dived submarine. Bring the submersible within a few tiles of the module and choose **Dock or Launch**. It rises into the pool, and the crew can climb out into the module. A charger inside the module recharges it. Choose **Dock or Launch** again to drop back out into the sea.
 
 ## Slipway ships
 
@@ -712,7 +748,7 @@ Click the tiller to sail:
 - **Canals:** she floats in a **flooded trench** as well as on open water, so you can dig a canal or a sheltered harbour for her. Every tile of her keeps the canal's levels: no part of her crosses a step where the canal goes up or down. A [pound lock](Guide_to_Trenches.md#pound-locks) lets a tile in only while its chamber stands at that tile's water level, and a lock is one tile long, so a hull longer than one tile cannot be lifted over a step. Keep her canals level.
 - **Pushing her off:** a ship stuck against the shore with no room to turn can be pushed by hand. Stand beside her on land or in the shallows, not on her deck or in deep water, and click one of her floors with an empty hand. After a three-second heave she moves one tile away from you, keeping her heading. One person can push a hull of about **20 tiles**; a bigger ship needs more people heaving the same way within a few seconds of each other, and stronger people count for more. She can't be pushed while she is under way, and land or anything solid still stops her.
 - **Gunwales** are part of her hull: they add no weight, sail and turn with her, cross the sea with her, and shots fly over them. Climb over one like a railing to go over the side. Climbing over into open water asks first. A boat or ship commissioned before gunwales were needed keeps sailing with open sides, and her tiller counts them; rail them before you refit her.
-- **Going aloft:** grab a ship mast with a free hand (or right-click it and choose **Climb the Mast**) to climb to the masthead. From up there you see over walls and hills, **Look into Distance** reaches 8 tiles, and her lookout sees **4 tiles further** through haze, rain and dark. Use **8 wood** on a mast to build a **crow's nest** on it, or craft a **ship mast with a crow's nest** (23 wood, vehicle parts, Wagons & Ships): from the nest the lookout sees **8 tiles further** and you look 11 tiles out. Move, grab the mast again or use **Climb Down** to come down. Being stunned up there, or the mast breaking, is a fall.
+- **Going aloft:** grab a ship mast with a free hand (or right-click it and choose **Climb the Mast**) to climb to the masthead. From up there you see over walls and hills, **Look into Distance** reaches 8 tiles, and her lookout sees **4 tiles further** through haze, rain and dark. Use **8 wood** on a mast to build a **crow's nest** on it, or craft a **ship mast with a crow's nest** (23 wood, vehicle parts, Wagons & Ships): from the nest the lookout sees **8 tiles further** and you look 11 tiles out. On a ship with a deck or level above her hull, the crow's nest is a small railed platform on that level: climbing the mast takes you up onto it, you keep watch from there, and pressing a movement key climbs you back down. Otherwise, move, grab the mast again or use **Climb Down** to come down. Being stunned up there, or the mast breaking, is a fall.
 - **Gangways:** craft a **wooden gangway** (4 wood, railings) or a **steel gangway** (4 steel, railings, with Steelmaking) and build it in her side instead of a gunwale. It closes her side and opens like a gate. With her stopped, **Alt-click** it (or right-click it and choose **Run out or take in the gangplank**) to run a gangplank across up to **3 tiles** of open water to a pier, the shore or another ship. A gangway built on her **upper deck** runs its plank across open air instead, to a raised quay or pier floor on that level, so she can be boarded from a level up. While the gangplank is out she is held: she will not get under way, turn, make for a berth or set out on a voyage until it is taken in the same way. A broken plank brings the rest in.
 - **Gun ports:** craft a **wooden gun port** (4 wood, railings, with Cannon) or a **steel gun port** (4 steel, railings, with Steelmaking). Build it in her side instead of a gunwale, usually on a deck with another deck above. A gun port is a gate the full height of the deck:
     - Shut, it is a wall. Shots do not pass it and nobody climbs over it.
@@ -828,6 +864,8 @@ A boat or ship of 13 tiles or more needs something to hold her when you choose *
 - The tiller and the anchor itself tell you whether she is held. An anchor weighs on her like any other load.
 - A hull that was already afloat before anchors had to be built keeps the anchor she always had.
 
+**Weighing anchor** takes work. Whoever chooses **Weigh anchor** at the tiller heaves her anchors up, and has to stay beside the tiller while it happens: a killick takes eight seconds, an iron anchor twenty, and two anchors take as long as both. A **capstan** (10 soft wood, vehicle parts, **Wagons & Ships**) built on her deck shares the work: everyone standing beside a capstan when the order is given adds a pair of hands, so one hand at the capstan halves the time and three cut it to a quarter. Lines to a mooring post alone are cast off at once, and small craft weigh anchor at once.
+
 ### Handling sail
 
 Every mast on a hull you built carries its sail one of three ways. A new sail is **set full**, and a hull you leave alone sails as she always did. Click a rigged mast to change it; it takes four seconds and you can do it under way.
@@ -842,6 +880,14 @@ Every mast on a hull you built carries its sail one of three ways. A new sail is
 - **A torn sail** pushes less than a third of what it did. Use **two pieces of cloth** on its mast to mend it, which takes six seconds.
 - A furled sail does not count as a rigged mast for [ballast](#load-and-ballast), so furling also stops a crank ship heeling.
 - The tiller lists how her sails are carried and how many are torn. Sails on small craft of 12 tiles or fewer never tear.
+- **Chafed rigging:** the ropes that work a sail wear while it is set under way, twice as fast in a strong wind. After a few hours of sailing the rigging is **chafed** and the sail pushes a little less; worn through, it has **parted** and the sail pushes half. Use a **length of rope** on the mast to splice it, which takes six seconds. A furled sail does not wear its rigging.
+- **Coming about:** when she turns, every set sail is **taken aback** and pushes half until someone trims it. Click the mast and choose **Trim the sail**, which takes two seconds. Setting, reefing or furling a sail trims it too. Everyone aboard is told how many sails are aback.
+
+### The ship's work
+
+Choose **The ship's work** at the tiller to see every job she needs, most pressing first: holes to patch, water to bail, torn sails, chafed rigging, sails taken aback, seams to caulk, a dry deck to swab and a weedy bottom to scrape. When nothing is listed she is a tight ship. Finishing one of these jobs lifts your mood a little, at most once every half hour.
+
+**Swabbing the deck:** a wooden deck dries out in sun and wind while anyone is aboard, and a dry deck shrinks and works her seams loose faster, up to twice as fast when it is parched. Rain and a deck awash wet it again. Use a **mop** or a **bucket** with water in it on one of her planks to swab it; each go takes five seconds, uses five units of water and wets twelve tiles of her deck. The crew is told when the deck is drying out. Small craft of 12 tiles or fewer need no swabbing.
 
 ### The watch
 
@@ -896,6 +942,12 @@ Any hull you built can be holed, whatever her size and whether she is wood or st
 - **Trapped air:** a sealed steel compartment, with intact watertight walls, closed watertight doors and a solid deck overhead, keeps a limited supply of air shared by everyone inside. It does not refill. Opening it to the sea or letting it flood loses the air. Ordinary roofs, hatches and ladder openings do not seal.
 - **Heavy seas:** a storm can roll an unstable ship. Anyone standing loose on her open main deck can slide across it and be thrown over the lee rail into the water. Something solid in the way stops the slide, and people below deck, in a closed cabin or buckled into a seat stay aboard.
 
+### Cargo, wrecks and strongboxes
+
+- **Floating cargo.** When a ship founders on open sea with a seabed below, part of her loose cargo breaks free: about a quarter of the crates, barrels and loose goods on her deck and in her hold, up to six pieces, each afloat in floating wreckage near where she went down. Her crew is told when it happens. Stand beside a piece, on a deck or swimming, and click it to haul it in and get what it holds. It does not drift. Left unhauled for half an hour while nobody is watching, it sinks, and what it held goes down to the seabed below.
+- **The wreck.** Everything else stays aboard her and goes down with her. Dive the wreck to recover it, or raise her as described above.
+- **Ship's strongbox** (8 iron, furniture, Wagons & Ships research): an iron-bound chest that stands bolted down where you build it, so it never breaks loose when she founders. Fit a lock to it as to any chest. Picking, cutting or forcing that lock takes four times as long as on an ordinary chest. To move it, open it and unbolt it with a wrench; a shut strongbox cannot be unbolted. A wrench bolts it down again.
+
 ### Diving a hull you built
 
 On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fitted out as a submarine and dive under the open sea. The fittings are in the crafting menu's **spaceflight** section after **Sealed Habitats** research:
@@ -904,6 +956,9 @@ On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fi
 | --- | --- | --- |
 | **Ballast tank** | 20 steel | Floods to take her down and is blown dry to bring her up. Each tank trims 40 tiles of her hull. |
 | **Diving station** | 30 electronics | Dives and surfaces her and shows her trim, her hull rating and her air bank. Cable it to power to refill the air bank under water. |
+| **Submersible bay** | 30 steel | A cradle on her deck that carries a [personal submersible](#personal-submersible). |
+
+You can also draw the ballast tanks, the diving station and the submersible bay on her [design sheet](#design-sheets), in the designer's **Diving** group, and the slipway builds them with her. A ship's [cable drum](Guide_to_Underwater_Bases.md#laying-cable-from-a-ship) is under **Gear**.
 
 To dive she needs:
 
@@ -920,6 +975,8 @@ Use the diving station and choose **Dive**. She goes down onto the dark water un
 - If she floods too far she loses her trim and lies on the bottom like any foundered hull. Patch her and pump her out to raise her.
 
 **Docking to a seabed base.** Build a watertight door into the edge of her hull. Dived, bring that door right up against a hatch in the hull of an [underwater base](Guide_to_Underwater_Bases.md) module, such as an airlock's outer hatch. The door and the hatch then make a sealed collar: open both and her crew walk between the base and the submarine without diving suits, and neither floods. Shut the door and the hatch before she leaves. If she moves off with them open, or the module floods, the sea comes in as usual.
+
+**Carrying a personal submersible.** Build a **submersible bay** on her deck. While she is dived, bring a personal submersible within a few tiles of the bay and choose **Dock or Launch**. It settles into the cradle inside her, its hatch opens and the crew climb out onto her deck. It stays in the bay while she moves. A submersible charger within two tiles of the bay recharges it. Choose **Dock or Launch** again to drop it out onto the seabed beside her. The bay holds one submersible.
 
 ### Ship's boats
 
@@ -954,6 +1011,18 @@ The navigator who plotted the course must be aboard at the helm when she reaches
 
 To sail to one of the known continents instead, see [Sailing between the continents](#sailing-between-the-continents).
 
+### Navigation instruments
+
+Instruments carried aboard shorten a voyage. They count anywhere on the ship: carried by the crew, on deck or packed in the hold.
+
+| Instrument | Cost | Research | Voyage time |
+| --- | --- | --- | --- |
+| **Mariner's astrolabe** | 4 bronze | **Workshops** | 5% shorter |
+| **Sextant** | 4 brass | **Optics & Instruments** | 10% shorter |
+| **Marine chronometer** | 6 brass | **Optics & Instruments** | 20% shorter, with a sextant aboard too |
+
+Only the best set aboard counts. Use a sextant in the open by day to take a noon sight and learn your latitude. Hold a chronometer in your other hand when you take the sight and you get the longitude as well.
+
 ### Sea routes
 
 A sea route is the way to one particular land. You know a route to a land your chart shows, to a land someone has settled, and to an island your faction claims or is allowed onto.
@@ -982,6 +1051,38 @@ On the way the sea may take a hand, at most once of each kind a voyage:
 - **A hazard**, which depends on the waters she sails (below). A squall, a cyclone or ice gives you 30 seconds to choose at the tiller: detour, or press on and take the risk. Without orders she detours.
 - **A sighting**: the lookout spots water off her course, and it goes on your chart.
 - **Short rations**: past halfway on too little food, the crew are warned, so you can still turn back.
+
+### Living aboard
+
+- **Sea legs.** Every minute you spend aboard a ship that is under way earns you a point of sea legs, up to 100. They fade slowly ashore, about a point every 20 minutes. You are told when you find them.
+- **Seasickness.** Without good sea legs, a ship under way in a fresh wind may make you sick: you feel miserable and throw up, at most once every five minutes. The fewer sea legs you have, the more often it happens. Lying at anchor never does.
+- **Scurvy** comes from a prolonged lack of vitamins, not from sailing. It can develop ashore too. See [Scurvy in the cooking guide](Guide_to_Cooking.md#scurvy) for prevention and recovery.
+- **Fresh water.** A **sea still** (10 copper) turns salt water into fresh. Set it next to a lit brazier, stove or oven and pour salt water into its pan. It slowly fills its tank with fresh water; use an empty bucket or bottle on it to draw some. When the pan boils dry, an empty container scrapes out the salt left behind.
+
+Sea legs and scurvy stay with you wherever you travel.
+
+### Weather and wildlife at sea
+
+- **The sea state.** While she is under way on the open sea, her tiller tells you whether the sea is calm, choppy, rough or raging.
+- **Lightning.** In a heavy storm, lightning that falls near a ship strikes her mast. It burns through a sail that is set (mend it with cloth used on the mast), and it burns and knocks down anyone up the mast or standing beside it. A **lightning rod** on her open deck takes the strike instead.
+- **Flotsam.** Now and then a ship under way passes floating wreckage. Stand beside it, on deck or swimming, and click it to haul it in: it gives up planks, and sometimes rope, cloth or a cask. Leave it and it sinks.
+- **Dolphins** come to ships under way and ride alongside. Seeing them cheers up the crew.
+- **Sharks** circle in the open sea. A swimmer draws them in, a bleeding one from twice as far, and they bite. Nobody on a deck is in danger: stay aboard, or get out of the water quickly.
+
+### Floating homes
+
+- **Your own mooring.** Use **mooring tackle** (10 rope) on open deep water from a deck, a pier or the shore to lay a yellow mooring buoy. It is yours: only you can haul it up again.
+- **Mooring.** Call her anchor down with the buoy within two tiles of her hull and it holds her, whatever her size, like a mooring post.
+- **Houseboats.** A bed aboard a boat or ship lying at your own mooring works like a bed ashore: your next character starts beside it. Away from your mooring, under way or at someone else's buoy, it does not.
+- **Floating platforms.** A boat or ship with no sail, oars or engine, moored at a buoy, is a floating platform: her seams let no water in, so she makes a dry home on the sea.
+
+### Treasure maps
+
+Out on the open oceans between the lands, now and then a treasure map turns up: in a crate of salvage on a wreck, in a corked bottle among floating wreckage you haul in, or in a chest you have already dug up. Each ocean gives up only a few maps a day.
+
+- **Reading it.** Use the map in hand. It marks an X on an islet or a named sea rock of the ocean it was found in, says roughly how far and in which direction that place lies from the landing rock in the middle of the ocean, and how many paces the X lies from the middle of the islet or rock. In other waters the map shows nothing you can find.
+- **Digging.** Stand on dry ground at the X, or within a couple of paces of it, with a **shovel** in your other hand, and use the map. After a little digging a buried chest comes up. Each map can be dug once.
+- **What is in it.** Precious metal of the age the map was found in: copper and silver in the earliest ages, silver and gold later, gold in the modern ages. Sometimes rough gemstones, and sometimes another map.
 
 ### The waters off each edge
 
@@ -1188,6 +1289,28 @@ Bring your ship alongside another so that **3 tiles of open water or less** lie 
 - **Grapnels:** craft a **grapnel** (3 iron, vehicle parts, Iron Smithing). Standing on your ship's deck, click another ship within **5 tiles** with it in hand to throw it. It catches about three times in five; a miss is hauled back to try again. A grapnel that catches throws your lines on her as the helm does, even while the helm's lines are still being coiled, or adds to the lines already holding the two ships. Either crew can throw more grapnels onto the lines to make them slower to cut. The hooks come back to the deck of the ship that threw the lines when they part.
 
 A ship takes one set of lines at a time. Grappling is an order like setting a speed, so on a registered ship it answers only to her crew, but anyone can cut a line they can reach. The lines do not last through a server restart.
+
+### Colours, striking and prizes
+
+These work at the tiller of a hull you built.
+
+- **Colours.** Choose **Hoist colours** to fly your own faction's colours, a plain ensign or the black flag at her masthead, or haul her flag down. Any crew may fly any of them, so a ship's colours may not tell the truth. Other ships see them in their **Hail a ship** list, and a lookout in the bow calls out each ship in sight and her colours, and calls again when they change. A ship running dark shows neither her name nor her colours. Her colours stay with her through a restart.
+- **Striking her colours.** Her crew choose **Strike her colours** to yield. She stops and will not sail, her guns will not fire, and her crew cannot cut or cast off grappling lines. Her crew and every ship in sight hear it. Once no lines hold her, her crew can **Hoist her colours again**.
+- **Taking a prize.** Aboard a registered ship that is not yours, choose **Take her as a prize** at her tiller (forcing it first, as usual). If she has struck, it takes a few moments. If she has not, none of her crew may be standing free aboard, awake and not in cuffs, and you must hold her tiller for two minutes. Her papers are then made out to your faction, or to you alone, with you as captain, and her old crew list is cleared. A ship can only be taken while one of her owners is in the world.
+
+### A name at sea
+
+- **Piracy.** Throwing grappling lines on a registered ship of another party, or taking her as a prize, is piracy unless you carry a **letter of marque** that covers her. Each act goes on your character's record, which follows you wherever you travel, and on the ship you sailed in. A ship known for piracy shows it on her papers and in other ships' **Hail a ship** lists.
+- **Letters of marque.** A faction member with the **papers** power issues one from **Faction Papers** ("Issue a letter of marque") to someone standing beside them, using a blank sheet of paper. It lasts 1 to 30 days and lets its holder take ships of any party except that faction's own. That is privateering, not piracy. Keep it in your hands, pockets or bag, because the letter is the proof.
+- **Bounty boards.** Craft a **bounty board** (4 wood, furniture, Wagons & Ships research). To post a bounty, hold the reward money in your hand and name a pirate or a ship. To claim it, bring the pirate in cuffs to stand beside the board, or bring the ship to within 12 tiles of it with her papers made out to your party. Whoever posted a bounty can withdraw it while it is unclaimed. A board holds up to 10 bounties and pays out only the money that was put up.
+
+### Crew life
+
+- **The duty tally.** Every job of the ship's work counts points for the sailor who does it, on the ship they do it aboard. That includes bailing, pumping, swabbing, splicing, caulking, the capstan and trimming, plus each half minute on lookout in the bow. Points count double in a storm or while lines hold her. Your tally for each ship follows you between regions until it is shared out.
+- **Ship's articles.** Her papers hold the articles. They set how many shares the captain, an officer (helmsman, engineer or gunner) and a hand each draw. By default these are 2, 1.5 and 1, and half the haul goes by the tally rather than by rank. The captain may hold back or add up to one share for any sailor, and this is written in the papers' log for the crew to read.
+- **Sharing out the haul.** Put the coin in an open chest or crate beside the tiller. At the tiller, the captain or an owner chooses **Share out the haul**, and it is divided among the crew aboard by the articles and the tally. Any coin left over goes to whoever shared it out. **The duty tally** at the tiller shows everyone's points. Each share-out is logged on her papers and spends the tallies for her.
+- **Shanties.** While someone plays an instrument aboard, the capstan, sail handling and pumps go faster for everyone aboard.
+- **Swinging across.** While lines hold two ships, stand beside your mast and click it to swing on a line to the other ship's deck, up to 4 tiles away. It is quicker than walking the boarding lines.
 
 ## Mines, torpedoes and degaussing
 

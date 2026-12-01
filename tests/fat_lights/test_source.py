@@ -16,7 +16,8 @@ def read(path):
 
 def dmi_states(path):
     from PIL import Image
-    meta = Image.open(ROOT / path).info['Description']
+    with Image.open(ROOT / path) as image:
+        meta = image.info['Description']
     return {line.split('"')[1] for line in meta.splitlines() if line.startswith('state = ')}
 
 
@@ -30,6 +31,26 @@ class FatLightsSource(unittest.TestCase):
     def test_states(self):
         self.assertEqual({'grease_horn', 'grease_horn_open', 'fat_lamp', 'fat_lamp-on'},
                          dmi_states('icons/obj/fat_lights.dmi'))
+
+    def test_bronze_lantern_world_and_hand_states_exist(self):
+        source = read('code/modules/1713/lantern.dm')
+        bronze = source.split('/obj/item/flashlight/lantern/bronze\n', 1)[1].split('\n\n', 1)[0]
+        update = source.split('/obj/item/flashlight/lantern/bronze/update_icon()\n', 1)[1].split('\n\n', 1)[0]
+        world_lit = re.search(r'^\ton_state = "([^"]+)"$', bronze, re.M)[1]
+        world_unlit = re.search(r'^\toff_state = "([^"]+)"$', bronze, re.M)[1]
+        held_lit = re.search(r'\tif \(on\)\n\t\titem_state = "([^"]+)"', update)[1]
+        held_unlit = re.search(r'\telse\n\t\titem_state = "([^"]+)"', update)[1]
+
+        self.assertNotEqual(world_lit, world_unlit)
+        self.assertTrue({world_lit, world_unlit} <= dmi_states('icons/obj/lighting.dmi'))
+        self.assertNotEqual(held_lit, held_unlit)
+        for hand in ('left', 'right'):
+            path = f'icons/mob/items/{hand}hand.dmi'
+            with self.subTest(hand=hand):
+                states = dmi_states(path)
+                self.assertTrue({held_lit, held_unlit} <= states,
+                                f'Missing bronze lamp states {sorted({held_lit, held_unlit} - states)} in {path}')
+        self.assertTrue(update.endswith('\n\tupdate_held_icon()'))
 
     def test_rendered_oil_is_worth_the_fat_it_came_from(self):
         # A piece of fat is 10 lard and renders to 5 fat oil, so oil burns twice as long a unit.

@@ -322,6 +322,11 @@
 	// A raw loc change: views of the level below follow it (open_air_view.dm).
 	if (open_air_view_any)
 		open_air_view_moved(src, old_loc)
+	// The centre tile decides indoors: a step can touch a roofed area before
+	// the centre crosses, so the roof view follows the re-filing too.
+	if (old_loc.loc != T.loc)
+		process_static_roofs()
+	update_directional_cover()
 	return TRUE
 
 // The body's position as BYOND's own lower-left filing: list(tile x, tile y,

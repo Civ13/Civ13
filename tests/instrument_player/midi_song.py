@@ -1,0 +1,153 @@
+"""A real Standard MIDI File for the instrument player probe, and the note
+events it holds.
+
+    python3 tests/instrument_player/midi_song.py --write
+
+writes ode_to_joy.mid (Beethoven's Ode to Joy, a type 1 file: a tempo track, a
+melody track and a left-hand chord track at 100 BPM) and song_events.dm, the
+note-on events read back from that file by an ordinary MIDI reader (variable
+length deltas, running status, meta and sysex events, tempo changes). The
+probe plays those events through instrument_live_note. Without --write it
+only checks both files are current.
+"""
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MIDI = HERE / 'ode_to_joy.mid'
+EVENTS = HERE / 'song_events.dm'
+TPQ = 480
+TEMPO = 600000  # microseconds per quarter note: 100 BPM, a quarter is 6 deciseconds
+
+# Melody in quarter notes (MIDI numbers), and a chord on each bar's first beat.
+MELODY = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62, None,
+          64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 62, 60, 60, None]
+CHORDS = [(48, 52, 55), (43, 47, 50), (48, 52, 55), (43, 47, 50),
+          (48, 52, 55), (43, 47, 50), (48, 52, 55), (43, 48, 52)]
+
+
+def varlen(value):
+    out = [value & 0x7F]
+    value >>= 7
+    while value:
+        out.insert(0, (value & 0x7F) | 0x80)
+        value >>= 7
+    return bytes(out)
+
+
+def track(events):
+    """events: (absolute tick, bytes) pairs. Running status is used for
+    repeated status bytes, as most sequencers write."""
+    data = b''
+    last_tick = 0
+    status = None
+    for tick, message in sorted(events, key=lambda e: (e[0], e[1][0] & 0xF0 != 0x80)):
+        data += varlen(tick - last_tick)
+        last_tick = tick
+        if message[0] < 0xF0 and message[0] == status:
+            data += message[1:]
+        else:
+            data += message
+            status = message[0] if message[0] < 0xF0 else None
+    data += b'\x00\xff\x2f\x00'
+    return b'MTrk' + struct.pack('>I', len(data)) + data
+
+
+def build():
+    tempo = [(0, b'\xff\x51\x03' + TEMPO.to_bytes(3, 'big')), (0, b'\xff\x58\x04\x04\x02\x18\x08'),
+             (0, b'\xf0\x05\x7e\x7f\x09\x01\xf7')]  # time signature and a GM reset sysex
+    melody = [(0, b'\xff\x03\x06Melody')]
+    for beat, note in enumerate(MELODY):
+        if note is not None:
+            melody.append((beat * TPQ, bytes((0x90, note, 90))))
+            melody.append((beat * TPQ + TPQ - 40, bytes((0x90, note, 0))))  # note-off as velocity 0
+    chords = [(0, b'\xff\x03\x05Chord')]
+    for bar, chord in enumerate(CHORDS):
+        for note in chord:
+            chords.append((bar * 4 * TPQ, bytes((0x91, note, 70))))
+            chords.append((bar * 4 * TPQ + 2 * TPQ, bytes((0x81, note, 0))))
+    return b'MThd' + struct.pack('>IHHH', 6, 1, 3, TPQ) + track(tempo) + track(melody) + track(chords)
+
+
+def read_events(blob):
+    """Note-on events as (deciseconds, note) pairs, sorted."""
+    assert blob[:4] == b'MThd'
+    fmt, ntracks, division = struct.unpack('>HHH', blob[8:14])
+    assert division & 0x8000 == 0, 'SMPTE time is not used'
+    pos = 8 + struct.unpack('>I', blob[4:8])[0]
+    raw = []  # (tick, kind, value)
+    for _ in range(ntracks):
+        assert blob[pos:pos + 4] == b'MTrk'
+        end = pos + 8 + struct.unpack('>I', blob[pos + 4:pos + 8])[0]
+        pos += 8
+        tick = 0
+        status = None
+        while pos < end:
+            delta = 0
+            while True:
+                byte = blob[pos]
+                pos += 1
+                delta = (delta << 7) | (byte & 0x7F)
+                if not byte & 0x80:
+                    break
+            tick += delta
+            first = blob[pos]
+            if first == 0xFF:
+                kind, length = blob[pos + 1], blob[pos + 2]
+                if kind == 0x51:
+                    raw.append((tick, 'tempo', int.from_bytes(blob[pos + 3:pos + 6], 'big')))
+                pos += 3 + length
+                continue
+            if first in (0xF0, 0xF7):
+                length = blob[pos + 1]
+                pos += 2 + length
+                continue
+            if first & 0x80:
+                status = first
+                pos += 1
+            kind = status & 0xF0
+            size = 1 if kind in (0xC0, 0xD0) else 2
+            data = blob[pos:pos + size]
+            pos += size
+            if kind == 0x90 and data[1] > 0:
+                raw.append((tick, 'note', data[0]))
+    tempo = 500000
+    last_tick = 0
+    micros = 0
+    events = []
+    for tick, kind, value in sorted(raw, key=lambda e: (e[0], e[1] != 'tempo')):
+        micros += (tick - last_tick) * tempo / division
+        last_tick = tick
+        if kind == 'tempo':
+            tempo = value
+        else:
+            events.append((round(micros / 100000), value))
+    return sorted(events)
+
+
+def events_dm(events):
+    pairs = ', '.join(f'list({t}, {n})' for t, n in events)
+    return ('// Generated by tests/instrument_player/midi_song.py from ode_to_joy.mid: each\n'
+            '// note-on as list(deciseconds from the start, MIDI note number). Probe use only.\n'
+            '/proc/instrument_probe_midi_events()\n'
+            f'\treturn list({pairs})\n')
+
+
+def main():
+    blob = build()
+    text = events_dm(read_events(blob))
+    if '--write' in sys.argv:
+        MIDI.write_bytes(blob)
+        EVENTS.write_text(text, newline='\n')
+        return 0
+    stale = [p.name for p, want in ((MIDI, blob), (EVENTS, text.encode()))
+             if not p.exists() or p.read_bytes() != want]
+    if stale:
+        print('stale: ' + ', '.join(stale) + ' (run with --write)')
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

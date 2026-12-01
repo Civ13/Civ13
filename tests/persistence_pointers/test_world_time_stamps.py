@@ -23,11 +23,19 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
     'civilization': 'regex hit on a comparison, not an assignment',
+    'next_burst': 'declared var/tmp on the Huey (huey_assault.dm), which has should_save FALSE',
     'last_send': 'declared var/tmp on the circuit Network Port (network_port.dm); circuits are never saved',
     'island_unwelcome_since': 'declared var/tmp on humans (island_access.dm), so never saved',
     'next_cutting': 'declared var/tmp on bushes (garden_design.dm), so never saved',
+    'next_blow': 'declared var/tmp on whales (whaling.dm), which are never saved',
+    'fired_at': 'declared var/tmp on harpoons (whaling.dm), so never saved',
+    'next_warning': 'declared var/tmp on safety lamps and canary cages (mine_damp.dm), so never saved',
+    'next_wail': 'declared var/tmp on air-raid sirens (civil_defence.dm), so never saved',
     'next_steam_whistle': 'declared var/tmp on locomotives (train_stations.dm), so never saved',
     'next_sprint_collision': 'declared var/tmp on humans (sprint.dm), so never saved',
+    'seasick_next': 'declared var/tmp on humans (life_aboard.dm), so never saved',
+    'ground_edge_refused_at': 'declared var/tmp on vehicle axes (ground_crossing.dm), so never saved',
+    'bite_next': 'declared var/tmp on sharks (sea_surface_life.dm); surface sea life is never saved',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'knocked_out_at': 'declared var/tmp on teeth stacks (dentistry.dm), so never saved',
     'body_motion_started': 'declared var/tmp on humans (body_motion.dm), so never saved',
@@ -37,6 +45,9 @@ REVIEWED = {
     'original_job_title': 'regex hit on a comparison, not an assignment',
     'move_delay': 'assigned on client, not on the saved gun',
     'last_action': 'grabs are never saved (should_save = FALSE)',
+    'next_exchange': 'declared var/tmp on interconnector stations (subsea_interconnector.dm), so never saved',
+    'peer_at': 'declared var/tmp on interconnector stations (subsea_interconnector.dm), so never saved',
+    'wear_due': 'declared var/tmp on interconnector stations (subsea_interconnector.dm), so never saved',
     'last_preview': 'declared var/tmp on the ship\'s draught (ship_designer.dm): a summary rate limit, never saved',
     'stopped_until': 'football map mode is not persistent',
     'round_deadline': 'extraction raid instances are not persistent',
@@ -71,6 +82,8 @@ REVIEWED = {
     'paired_checked_at': 'declared var/tmp on ILS localizers (aircraft_ils.dm), so never saved',
     'cab_read_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
     'cab_poked_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
+    'dives_at': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
+    'next_ram': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].

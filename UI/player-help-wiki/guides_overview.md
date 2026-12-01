@@ -92,6 +92,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Factory Automation](guides/Guide_to_Factory_Automation.md)
 - [Computers](guides/Guide_to_Computers.md)
 - [Integrated Circuits](guides/Guide_to_Integrated_Circuits.md)
+- [Smart Homes](guides/Guide_to_Smart_Homes.md)
 
 ## [Travel & Regions](topics/Travel_and_Regions.md)
 
@@ -134,6 +135,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 
 - [Factions, Provinces & Nations](guides/Guide_to_Factions.md)
 - [Communications](guides/Guide_to_Communications.md)
+- [Criminal Investigation](guides/Guide_to_Criminal_Investigation.md)
 - [Peoples and Languages](guides/Guide_to_Peoples_and_Languages.md)
 - [Races](guides/Guide_to_Races.md)
 - [Tribal Life](guides/Guide_to_Tribal_Life.md)

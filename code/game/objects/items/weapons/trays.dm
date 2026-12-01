@@ -23,11 +23,7 @@
 		I.loc = M.loc
 		carrying.Remove(I)
 		if (isturf(I.loc))
-			spawn()
-				for (var/i = TRUE, i <= rand(1,2), i++)
-					if (I)
-						step(I, pick(NORTH,SOUTH,EAST,WEST))
-						sleep(rand(2,4))
+			scatter_spilled_item(I)
 
 
 	var/mob/living/human/H = M	  ///////////////////////////////////// /Let's have this ready for later.
@@ -177,9 +173,11 @@
 		I.loc = loc
 		carrying.Remove(I)
 		if (!foundtable && isturf(loc))
-			// if no table, presume that the person just shittily dropped the tray on the ground and made a mess everywhere!
-			spawn()
-				for (var/i = TRUE, i <= rand(1,2), i++)
-					if (I)
-						step(I, pick(NORTH,SOUTH,EAST,WEST))
-						sleep(rand(2,4))
+			scatter_spilled_item(I)
+
+/obj/item/weapon/tray/proc/scatter_spilled_item(obj/item/I)
+	spawn()
+		for (var/i = TRUE, i <= rand(1,2), i++)
+			if (I)
+				step(I, pick(NORTH,SOUTH,EAST,WEST))
+				sleep(rand(2,4))

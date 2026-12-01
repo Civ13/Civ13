@@ -583,6 +583,7 @@
 
 						loaded -= fired_shell
 						qdel(fired_shell)
+						rocket_launched()
 
 						spawn (0)
 							var/v = max_distance
@@ -626,7 +627,7 @@
 									playsound(target, "artillery_in", 240, FALSE, 8)
 								spawn (10)
 									if (explosion)
-										explosion(target, 1, 2, 3, 4)
+										rocket_burst(target)
 										if (locate(/obj/structure/vehicleparts/frame) in target)
 											for (var/obj/structure/vehicleparts/frame/F in range(1,target))
 												if (F.axis)
@@ -724,6 +725,13 @@
 		return (-1 * target_x)
 	else
 		return (-1 * target_y)
+// Rocket artillery hooks: after a rocket leaves, and where it bursts.
+/obj/structure/cannon/proc/rocket_launched()
+	return
+
+/obj/structure/cannon/proc/rocket_burst(turf/target)
+	explosion(target, 1, 2, 3, 4)
+
 /obj/structure/cannon/update_icon()
 	..()
 	if (user)
@@ -1262,6 +1270,12 @@
 // Fires the loaded shot: smoke, sound, flight and impact. user is whoever pulled
 // the lanyard, or null when the gun is fired by an order (see naval_broadside.dm).
 /obj/structure/cannon/proc/discharge(mob/user)
+	// A ship that has struck her colours keeps her guns silent (naval/prizes.dm).
+	var/silent = craft_guns_refusal(src)
+	if (silent)
+		if (user)
+			to_chat(user, SPAN_WARNING(silent))
+		return
 	if (loaded.len)
 		// firing code
 
@@ -1357,6 +1371,9 @@
 								hit = TRUE
 								break
 
+				// A shot into open water only throws up spray (naval_gun_drill.dm).
+				if (hit && !nuclear && cannon_shot_splash(target))
+					return
 				if (hit)
 					playsound(target, "artillery_in", 280, FALSE, 8)
 					spawn (10)

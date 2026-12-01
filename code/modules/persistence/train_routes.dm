@@ -1,4 +1,7 @@
-// Physical train routes. Peer advertisements aid discovery only; destination
+// Rail Yard station routes: the earlier hub draft (docs/interregion-trains-plan.md).
+// Nothing in play plans these any more; trains run between lands over linked
+// borders (train_edge_crossing.dm) and journeys are planned at station boards
+// (train_journeys.dm). Peer advertisements aid discovery only; destination
 // admission always revalidates its actual station and track.
 #define TRAIN_ROUTE_STATIONS_MAX 128
 #define TRAIN_ROUTE_SEGMENTS_MAX 64
@@ -192,45 +195,6 @@ var/global/train_route_network_cache_serial = -1
 		return "The train must face outward on its station's map-edge track."
 	if(!train_route_valid_id(route["station"])) return "The destination station is invalid."
 	return null
-
-/obj/structure/region_gate/proc/train_route_menu(mob/living/human/H)
-	var/party = train_endpoint_party()
-	if(!H || !H.client || QDELETED(src) || !Adjacent(H) || !train_endpoint_ready() || !party_train_may_board(H, party)) return
-	var/list/engines = list()
-	for(var/obj/structure/trains/locomotive/L in range(train_endpoint_range(), src))
-		if(!L.automovement && !L.train_transfer_busy)
-			engines["[L.name] ([L.x],[L.y])"] = L
-	if(!engines.len)
-		to_chat(H, SPAN_WARNING("Park a locomotive within two tiles of this office first."))
-		return
-	var/list/destinations = list()
-	for(var/region in shard_group.peers)
-		if(!train_route_link_allowed(region)) continue
-		var/list/peer = shard_group.peers[region]
-		for(var/list/entry in peer["train_stations"])
-			if(entry["party"] == party)
-				destinations["[peer["name"]]: [entry["name"]] ([entry["id"]])"] = list("destination" = region, "station" = entry["id"], "destination_revision" = entry["revision"])
-	if(!destinations.len)
-		to_chat(H, SPAN_WARNING("Your party has no railway station at the other end. Build its office and rails to the edge there first, then wait a few minutes."))
-		return
-	var/engine_choice = WWinput(H, "Choose the stopped locomotive.", "Railway destination", null, engines + list("Cancel"))
-	var/obj/structure/trains/locomotive/L = engines[engine_choice]
-	if(!L) return
-	var/choice = WWinput(H, "Choose an established station.", "Railway destination", null, destinations + list("Cancel"))
-	var/list/route = destinations[choice]
-	// Both prompts sleep; ownership, proximity and track are revalidated.
-	if(!route || QDELETED(src) || QDELETED(L) || !H.client || !Adjacent(H) || !train_endpoint_ready() || train_endpoint_party() != party || !party_train_may_board(H, party)) return
-	if(get_dist(src, L) > train_endpoint_range() || L.z != z || L.automovement || L.train_transfer_busy || !train_route_link_allowed(route["destination"])) return
-	L.train_route = list("source_station" = physical_station_id(), "destination" = route["destination"], "station" = route["station"], "party" = party, "source_revision" = train_route_revision(src), "destination_revision" = route["destination_revision"])
-	to_chat(H, SPAN_NOTICE("Route planned. Trains cannot yet run to other lands, so the train stays here."))
-
-// Available at an assigned berth without replacing its existing travel/home UI.
-/obj/structure/region_gate/verb/plan_physical_train_route()
-	set name = "Plan train route"
-	set category = null
-	set src in oview(1)
-	if(istype(usr, /mob/living/human))
-		train_route_menu(usr)
 
 #undef TRAIN_ROUTE_STATIONS_MAX
 #undef TRAIN_ROUTE_SEGMENTS_MAX

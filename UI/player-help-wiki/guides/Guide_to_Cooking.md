@@ -27,6 +27,10 @@ A varied diet, and food your character enjoys, raises how much stamina you can s
 
 If two or more groups stay low for about 15 minutes you get a warning, and the bonus fades as your reserves fall. On Nomads maps, if the narrow diet goes on for about 45 minutes more, your stamina also recovers 25% more slowly (never while you are starving). Eating varied food again brings both back gradually. Every group can be grown or hunted in any season: meat and eggs give fat and protein, and grain can be grown in caves or out of season in a powered greenhouse (see [Powered greenhouses](Guide_to_Farming.md#powered-greenhouses)).
 
+### Scurvy
+
+On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, and severe scurvy slows it further. Use **IC > Check Diet** to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries or mushrooms to replenish your reserves. Recovery takes time, and traveling to another region does not clear it.
+
 ## Kitchen implements
 
 See the **[Full Crafting List](../Full_Crafting_List.md)** for more details about crafting the implements from the list.
@@ -179,6 +183,12 @@ Use a seasoning or garnish on cooked food: roasted food, the dishes above, or fr
 Each seasoning counts once, and a dish takes one garnish. Meat you salted before cooking is already salted. Salting raw meat to keep it works as before.
 
 A dish's quality is up to two seasonings plus one for a garnish, out of 3. Examine it to see. Each one makes the food taste better, and eating a good helping of a seasoned dish lifts your **[mood](../Starter_Guide.md#mood)** to the same level as a prepared stew of that quality. Liked flavours in it also count towards your [balanced diet](#balanced-diet), like prepared stews.
+
+### Field kitchen
+
+A **field kitchen** (20 iron, **Trench Warfare**, kitchen category) is a large iron kettle on a two-wheeled cart, with its own firebox. It cooks like a cooking pot: add water and ingredients and choose **Prepare meal**. It holds up to 45 ingredients and serves three portions for every five ingredients, up to 27 portions. The portions share the food that went in, so a bigger batch does not make more food.
+
+Put wood or coal in the firebox and light it with any flame. The fuel burns away minute by minute; choose **Put Out Firebox** to rake it out. A fire beside the kitchen works too. The kitchen can be pulled along like a cart, and a wrench sets its brake.
 
 ## Ingredients
 

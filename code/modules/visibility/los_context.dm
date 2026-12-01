@@ -783,8 +783,8 @@ var/global/list/los_active_contexts
 		high_x = min(high_x, max(body.x, focus.x) + 3)
 		low_y = max(low_y, min(body.y, focus.y) - 3)
 		high_y = min(high_y, max(body.y, focus.y) + 3)
-	for (var/cx = low_x, cx <= high_x, cx++)
-		for (var/cy = low_y, cy <= high_y, cy++)
+	for (var/cx in low_x to high_x)
+		for (var/cy in low_y to high_y)
 			var/turf/T = locate(cx, cy, S.eye_z)
 			if (!T)
 				continue

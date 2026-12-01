@@ -224,6 +224,43 @@ her holding off, a welcoming docking port lets her in clear of the station's
 hull and frees her slot, the ship and token are made again from the helm, the
 arrival beacon takes anyone, and six modules are refused as a station.
 
+## Multi-deck spacecraft
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/multideck_ship_probe.dm 300
+```
+
+`multideck_ship_probe.dm` runs on a 64 x 64 x 12 vacuum world and checks
+multi-deck spacecraft (multi-deck vehicles plan, Phase 6): a node in her hull
+is not a fault, a node kit on her open deck hatch builds a deck on a berth
+plane lent above the station without spending the station's planes, the deck
+and a module docked to it join her (2 decks, 4 modules, 90 tiles), she is
+found from either deck, berth planes are not charted, her decks share air
+through the shaft, thrusters move both decks with crew and cargo and stop at
+a rock beside the upper deck, the lanes stack two planes for her and her
+upper deck holds the same slot above, the station and berth plane are left
+empty and the berth plane is given back, a one-deck ship still shares the
+lanes, arriving at a station with no deck above lends her a berth plane and
+frees both slots, a station cannot grow a deck onto a plane lent to a ship,
+a restart finds her decks again, five decks or six modules on one deck are
+refused and four decks fly.
+
+## Spacecraft plans
+
+```
+python3 tests/ecology_spawning/run_linux.py . tests/orbit_world/spacecraft_plan_probe.dm 300
+```
+
+`spacecraft_plan_probe.dm` checks spacecraft plans
+(`code/modules/space/spacecraft_plan.dm`, `spacecraft_plan_checks.dm`): the
+ready-made plans have no errors and read back from their codes, a node over a
+node joins two decks, bunks, steel and kits are counted, malformed codes are
+refused, each check fires (no bridge, two bridges, a loose deck, a node with
+no node over it, six modules on a deck, no airlock as a warning), the
+freighter is refused with no kits and built to plan from a crate of kits with
+its lower deck on a lent berth plane, a built ship says so, the helm draws
+her plan back, and a one-deck cutter is built around a lone bridge.
+
 ## Encounter sites
 
 ```

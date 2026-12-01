@@ -396,6 +396,15 @@ var/global/list/civ_relay_outbound_queue = list()
 			return FALSE
 	else if (!istext(freq) || !length(freq) || length(freq) > 32)
 		return FALSE
+	// Power offers between interconnector stations (subsea_interconnector.dm).
+	if (freq == SUBSEA_INTERCONNECTOR_CHANNEL)
+		return subsea_interconnector_receive(envelope, source)
+	// Mail over interconnector stations (subsea_interconnector.dm).
+	if (freq == SUBSEA_INTERCONNECTOR_DATA_CHANNEL)
+		var/list/data_link = shard_group.peers[source]
+		var/delivered = subsea_interconnector_data_receive(envelope, data_link["name"])
+		civ_relay_log_line("IN", "subsea data mail [envelope["ckey"]] ([source]) on [key] to [html_encode(copytext("[envelope["verb"]]", 1, 33))]: [delivered ? "filed" : "not delivered"]")
+		return delivered
 	var/list/here = list()
 	for (var/obj/structure/telecom/relay/R in civ_relay_on_air_list())
 		if (R.network_key == key)
@@ -479,7 +488,9 @@ var/global/list/civ_relay_outbound_queue = list()
 		if (islist(answer) && answer["ok"] && islist(answer["result"]) && islist(answer["result"]["peers"]))
 			civ_relay_peer_links = answer["result"]["peers"]
 	if (!on_air.len)
-		return
+		// Interconnector stations listen with no relay on the air (subsea_interconnector.dm).
+		if (!subsea_interconnector_listening())
+			return
 	var/list/answer = transfer_bridge.request("/radio/inbox", list())
 	if (!islist(answer) || !answer["ok"] || !islist(answer["result"]))
 		return

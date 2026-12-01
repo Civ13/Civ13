@@ -434,6 +434,15 @@ or herbs in one go, but internal bleeding still needs surgery. Any
 medical item used on a limb that is cut open on an operating surface
 takes part in the surgery instead of treating the skin.
 
+### Hospital machines
+
+**Modern Medicine** research adds four electronic hospital machines. Each is built from electronics and needs a cable coil used on it to connect it to a powered grid. The three bedside machines disconnect when the patient leaves the bed or moves away from it, and switch off if their power fails.
+
+- **X-ray machine** (8 electronics): the patient lies on a bed, an operating table or a table beside it. Each exposure prints an X-ray film showing broken bones (open or splinted), shrapnel and other objects inside the body, missing limbs and damaged organs, with where each one is. Only someone with a medical skill of 120 or more can read the film. Each exposure gives the patient a small dose of radiation.
+- **Ventilator** (6 electronics): buckle the patient into a bed beside it, then use the machine or drag it onto them. While it runs it breathes for them, even if they are unconscious or their lungs are damaged.
+- **Dialysis machine** (6 electronics): connected the same way, it steadily removes toxins and chemicals from the blood, including the build-up from damaged kidneys.
+- **Chemo pump** (4 electronics): load a beaker or a blood or IV bag and set the drip rate. It drips the contents into the patient's blood. Charcoal, potassium iodide or pentetic acid given through it also draws out extra [radiation](Guide_to_Radiation.md).
+
 ## Continued Care
 
 Without proper care, individuals may end up ill or even worse.
@@ -764,6 +773,25 @@ Aim at the **mouth** on **help intent** and use the tool on the patient
     of lead, tin or gold, or a lump of silver amalgam (Anesthetic
     Surgery). A filled tooth no longer decays. An abscessed tooth must be
     drawn, or the infection cleared, before it can be filled.
+  - **Numbing the mouth:** inject a unit or more of **procaine** (a heated
+    laboratory recipe: benzene, nitric acid and diethylamine, one part each)
+    before dental work, and nothing done to the teeth hurts while it lasts.
+    Cocaine numbs the mouth too. Numbing also stops toothache and abscess pain.
+  - **Root canal** (Modern Medicine): **root canal files** (1 steel) on an
+    abscessed tooth clear the infection and leave the tooth cleaned out, so
+    you can fill or crown it instead of drawing it. Without numbing it is
+    agony.
+  - **Crowns:** a **gold crown** (Anesthetic Surgery, 1 gold) or a
+    **porcelain crown** (Modern Medicine, 1 clay fired in an oven or kiln)
+    goes over a cleaned-out tooth instead of a filling. A crowned tooth no
+    longer decays.
+  - **Braces** (Modern Medicine, 1 steel): fitted on someone with at least
+    16 teeth, they stay on for about four hours of play. Food sticks to them,
+    so clean your teeth more often. Wirecutters or a hemostat on the mouth
+    take them off; after the full time the teeth are left straight.
+  - **Fluoride toothpaste** (Modern Medicine, 1 plastic, 10 uses): squeeze it
+    onto a toothbrush, then brush. For about twelve hours of play your teeth
+    rot half as often.
 
 ### Replacing lost teeth
 

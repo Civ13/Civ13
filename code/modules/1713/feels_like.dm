@@ -171,13 +171,13 @@
 		return loc_temp
 	var/list/parts = feels_like_parts(T, loc_temp)
 	if (!parts[1] && !parts[2] && !parts[3])
-		return loc_temp
+		return air_conditioner_feels_like(T, loc_temp) // postwar_home.dm
 	var/chill = parts[1] * (1 - feels_like_wind_resist() / 100)
 	var/list/shade = feels_like_shade()
 	var/sun = parts[3] * (1 - min(100, shade[1] + shade[2]) / 100)
 	var/humid = parts[2] * (1 - shade[2] / 200)
 	feels_like_warn(parts, chill, humid + sun)
-	return loc_temp - chill + humid + sun
+	return air_conditioner_feels_like(T, loc_temp - chill + humid + sun)
 
 // Now and then, tell H what the air is doing to them and what would help.
 /mob/living/human/proc/feels_like_warn(list/parts, chill, heat)

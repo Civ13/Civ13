@@ -64,6 +64,9 @@
 			if (!C.open)
 				food_decay()
 				return
+		if (civil_defence_rations_keep(loc)) // a sealed ration box (civil_defence.dm)
+			food_decay()
+			return
 		//temp until I put a continuing proc somewhere else like by the potatoes but i can't figure it right now because i have other stuff to do k thx bye.
 		if(istype(src, /obj/item/weapon/reagent_containers/food/snacks/grown/potato))
 			if (isturf(loc))

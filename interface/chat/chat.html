@@ -833,6 +833,14 @@
             <label><input id="chat-tts-on" type="checkbox"> Read incoming IC speech aloud on this device</label>
             <p class="hint" id="chat-tts-status" role="status"></p>
             <button id="chat-tts-preview" type="button">Preview local voice</button>
+            <p class="hint">
+                <label>Experimental local voice worker pairing code
+                    <input id="chat-tts-worker-code" type="password" size="18" maxlength="43" autocomplete="off" spellcheck="false">
+                </label>
+                <button id="chat-tts-worker-pair" type="button">Pair</button>
+                <button id="chat-tts-worker-disconnect" type="button" disabled>Forget</button>
+            </p>
+            <p class="hint" id="chat-tts-worker-status" role="status"></p>
         </div>
         <button id="chat-settings-close" type="button">Done</button>
     </div>
@@ -2145,8 +2153,8 @@
         }
         setupPlainText();
 
-        // Speech is opt-in, per device, and uses only voices explicitly
-        // advertised by the browser as local. No default or network fallback.
+        // Speech stays on this device. The experimental worker is separately
+        // paired per window; browser fallback requires an explicitly local voice.
         const TTS_KEY = 'civ13-chat-local-speech-v1';
         const TTS_QUEUE_LIMIT = 3;
         const TTS_TEXT_LIMIT = 300;
@@ -2160,6 +2168,159 @@
         let activeLocalSpeech = null;
         let localSpeechTimer = null;
         let localSpeechEnabled = false;
+        const LOCAL_VOICE_URL = 'http://127.0.0.1:62138/speech';
+        const LOCAL_VOICE_FIRST_CHUNK_MS = 3000;
+        const LOCAL_VOICE_PLAYBACK_GRACE_MS = 2000;
+        const LOCAL_VOICE_STREAM_LIMIT = 1400000;
+        const LocalAudioContext = window.AudioContext || window.webkitAudioContext;
+        const localVoiceSupported = typeof LocalAudioContext === 'function'
+            && typeof window.fetch === 'function' && typeof window.ReadableStream === 'function'
+            && typeof window.TextDecoder === 'function' && typeof window.AbortController === 'function';
+        let localVoiceKey = '';
+        let localVoiceAudio = null;
+
+        function localVoiceReady() {
+            return !!(localVoiceKey && localVoiceAudio && localVoiceAudio.state === 'running');
+        }
+
+        function resumeLocalVoice() {
+            if (!localVoiceKey || !localVoiceSupported) return;
+            try {
+                if (!localVoiceAudio) localVoiceAudio = new LocalAudioContext();
+                if (localVoiceAudio.state !== 'running') localVoiceAudio.resume().catch(function () {});
+            } catch (e) { /* The browser's local voice can still work. */ }
+        }
+
+        function speakWithWorker(text, voice, onDone) {
+            const context = localVoiceAudio;
+            const controller = new AbortController();
+            const nodes = new Set();
+            let end = 0;
+            let received = 0;
+            let sampleCount = 0;
+            let engine = '';
+            const askedAt = performance.now();
+            let firstAudioMs = 0;
+            let finished = false;
+            let drained = false;
+            let deadline = null;
+            let firstChunk = null;
+            const job = { cancel: stop };
+            activeLocalSpeech = job;
+
+            function stop(abort = true) {
+                clearTimeout(deadline);
+                clearTimeout(firstChunk);
+                if (abort) controller.abort();
+                nodes.forEach(function (node) {
+                    node.onended = null;
+                    try { node.stop(); } catch (e) { /* already ended */ }
+                    node.disconnect();
+                });
+                nodes.clear();
+            }
+
+            function complete(ok) {
+                if (activeLocalSpeech !== job) return;
+                activeLocalSpeech = null;
+                stop(!ok);
+                // Never repeat a line that has already begun playing.
+                if (!ok && !sampleCount && voice && (onDone || (localSpeechEnabled && tabShows(activeTab, 'ic')))) {
+                    return speakLocally(text, voice, onDone);
+                }
+                if (onDone) onDone(ok, engine, firstAudioMs);
+                nextLocalSpeech();
+            }
+
+            function schedule(record) {
+                if (activeLocalSpeech !== job || finished || !record
+                    || (record.engine !== 'Kokoro' && record.engine !== 'KittenTTS')
+                    || (engine && engine !== record.engine)
+                    || !Number.isInteger(record.rate) || record.rate < 8000 || record.rate > 48000
+                    || typeof record.pcm !== 'string' || !record.pcm.length) throw new Error('Invalid local speech chunk');
+                const bytes = atob(record.pcm);
+                const size = bytes.length / 2;
+                if (!size || !Number.isInteger(size) || sampleCount + size > 480000) throw new Error('Invalid local speech length');
+                const audio = context.createBuffer(1, size, record.rate);
+                const buffer = audio.getChannelData(0);
+                for (let i = 0; i < size; i++) {
+                    const n = bytes.charCodeAt(i * 2) | bytes.charCodeAt(i * 2 + 1) << 8;
+                    buffer[i] = (n < 32768 ? n : n - 65536) / 32768;
+                }
+                const node = context.createBufferSource();
+                node.buffer = audio;
+                node.connect(context.destination);
+                nodes.add(node);
+                node.onended = function () {
+                    nodes.delete(node);
+                    node.disconnect();
+                    if (drained && !nodes.size) complete(true);
+                };
+                const start = Math.max(end, context.currentTime + (end ? 0.02 : 0.03));
+                node.start(start);
+                if (!sampleCount) firstAudioMs = Math.round(performance.now() - askedAt);
+                end = start + audio.duration;
+                sampleCount += size;
+                engine = record.engine;
+                clearTimeout(firstChunk);
+            }
+
+            async function read() {
+                const response = await fetch(LOCAL_VOICE_URL, {
+                    method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
+                    redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal,
+                    headers: { 'Content-Type': 'application/json', 'X-Civ13-Voice-Token': localVoiceKey },
+                    body: JSON.stringify({ text: text })
+                });
+                if (!response.ok || !response.body || response.headers.get('Content-Type') !== 'application/x-ndjson') {
+                    throw new Error('Local speech worker unavailable');
+                }
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let partial = '';
+                try {
+                    while (activeLocalSpeech === job) {
+                        const part = await reader.read();
+                        if (activeLocalSpeech !== job) return;
+                        if (part.done) break;
+                        received += part.value.byteLength;
+                        if (received > LOCAL_VOICE_STREAM_LIMIT) throw new Error('Local speech exceeded its stream limit');
+                        partial += decoder.decode(part.value, { stream: true });
+                        let newline;
+                        while ((newline = partial.indexOf('\n')) !== -1) {
+                            const record = JSON.parse(partial.slice(0, newline));
+                            partial = partial.slice(newline + 1);
+                            if (record && record.done === true && sampleCount && !finished) finished = true;
+                            else if (record && record.done === false) throw new Error('Local speech failed');
+                            else schedule(record);
+                        }
+                    }
+                    if (!finished || partial) throw new Error('Incomplete local speech');
+                    drained = true;
+                    clearTimeout(deadline);
+                    if (!nodes.size) {
+                        complete(true);
+                    } else {
+                        // A complete stream can contain more audio than the synthesis timeout.
+                        const remainingMs = Math.max(0, Math.ceil((end - context.currentTime) * 1000));
+                        deadline = setTimeout(function () { complete(false); }, remainingMs + LOCAL_VOICE_PLAYBACK_GRACE_MS);
+                    }
+                } finally {
+                    reader.releaseLock();
+                }
+            }
+
+            firstChunk = setTimeout(function () { complete(false); }, LOCAL_VOICE_FIRST_CHUNK_MS);
+            deadline = setTimeout(function () { complete(false); }, TTS_DEADLINE_MS);
+            read().catch(function () { complete(false); });
+        }
+
+        function playLocalSpeech(text, voice, onDone) {
+            if (localVoiceReady()) return speakWithWorker(text, voice, onDone);
+            if (voice) return speakLocally(text, voice, onDone);
+            if (onDone) onDone(false);
+        }
+
 
         function localSpeechVoice() {
             if (!localSpeech) return null;
@@ -2183,7 +2344,12 @@
         function updateLocalSpeechStatus() {
             const status = document.getElementById('chat-tts-status');
             const voice = localSpeechVoice();
-            document.getElementById('chat-tts-preview').disabled = !voice;
+            document.getElementById('chat-tts-preview').disabled = !voice && !localVoiceKey;
+            if (localVoiceKey) {
+                status.textContent = localSpeechEnabled ? 'Reading new, readable IC speech using local voices.'
+                    : 'Off. The experimental worker is paired for this window.';
+                return;
+            }
             if (!localSpeech) status.textContent = 'This chat browser does not support local speech.';
             else if (!voice) status.textContent = 'No on-device speech voice is available.';
             else if (localSpeechEnabled && !voiceActivated()) status.textContent = 'Click in the chat to allow local speech.';
@@ -2194,8 +2360,10 @@
         function cancelLocalSpeech() {
             localSpeechQueue.length = 0;
             if (!activeLocalSpeech) return;
+            const active = activeLocalSpeech;
             activeLocalSpeech = null;
             clearTimeout(localSpeechTimer);
+            if (active.cancel) return active.cancel();
             try { localSpeech.cancel(); } catch (e) { /* keep chat usable */ }
         }
 
@@ -2231,15 +2399,15 @@
                 const item = localSpeechQueue.shift();
                 if (Date.now() - item.queuedAt > TTS_EXPIRY_MS) continue;
                 const voice = localSpeechVoice();
-                if (!voice) break;
-                speakLocally(item.text, voice);
+                if (!voice && !localVoiceReady()) break;
+                playLocalSpeech(item.text, voice);
                 return;
             }
             localSpeechQueue.length = 0;
         }
 
         function queueLocalSpeech(div, type) {
-            if (!localSpeechEnabled || !localSpeech || type !== 'ic' || !voiceActivated()
+            if (!localSpeechEnabled || (!localSpeech && !localVoiceReady()) || type !== 'ic' || !voiceActivated()
                 || div.classList.contains('filtered') || div.querySelector('.chat-notr')) return;
             const source = div.querySelector("span.chattype-ic span.chat-local-voice > span.chat-tr");
             if (!source) return;
@@ -2251,24 +2419,78 @@
 
         function setupLocalSpeech() {
             const option = document.getElementById('chat-tts-on');
-            try { localSpeechEnabled = window.localStorage.getItem(TTS_KEY) === '1'; } catch (e) { /* off */ }
+            try {
+                const store = chatStorage();
+                localSpeechEnabled = !!store && store.getItem(TTS_KEY) === '1';
+            } catch (e) { /* off */ }
             option.checked = localSpeechEnabled;
+            const code = document.getElementById('chat-tts-worker-code');
+            const pair = document.getElementById('chat-tts-worker-pair');
+            const forget = document.getElementById('chat-tts-worker-disconnect');
+            const workerStatus = document.getElementById('chat-tts-worker-status');
             option.disabled = !localSpeech;
+            code.disabled = pair.disabled = !localVoiceSupported;
+            workerStatus.textContent = localVoiceSupported ? 'Optional, on this device only. Paste the code from the running helper.'
+                : 'This chat browser cannot use the experimental worker.';
+            pair.addEventListener('click', function () {
+                const key = code.value.trim();
+                code.value = '';
+                if (!/^[A-Za-z0-9_-]{43}$/.test(key)) {
+                    workerStatus.textContent = 'Paste the pairing code from the local helper.';
+                    return;
+                }
+                cancelLocalSpeech();
+                localVoiceKey = key;
+                forget.disabled = option.disabled = false;
+                resumeLocalVoice();
+                workerStatus.textContent = 'Code set for this window. Preview to test the connection.';
+                updateLocalSpeechStatus();
+            });
+            forget.addEventListener('click', function () {
+                cancelLocalSpeech();
+                localVoiceKey = '';
+                forget.disabled = true;
+                option.disabled = !localSpeech;
+                workerStatus.textContent = 'Pairing code forgotten.';
+                updateLocalSpeechStatus();
+            });
             option.addEventListener('change', function () {
                 localSpeechEnabled = option.checked;
                 if (!localSpeechEnabled) cancelLocalSpeech();
-                try { window.localStorage.setItem(TTS_KEY, localSpeechEnabled ? '1' : '0'); } catch (e) { /* this session only */ }
+                else resumeLocalVoice();
+                try {
+                    const store = chatStorage();
+                    if (store) store.setItem(TTS_KEY, localSpeechEnabled ? '1' : '0');
+                } catch (e) { /* this session only */ }
                 updateLocalSpeechStatus();
             });
             document.getElementById('chat-tts-preview').addEventListener('click', function () {
                 const voice = localSpeechVoice();
-                if (!voice) return updateLocalSpeechStatus();
+                if (!voice && !localVoiceKey) return updateLocalSpeechStatus();
                 cancelLocalSpeech();
+                resumeLocalVoice();
                 const status = document.getElementById('chat-tts-status');
                 status.textContent = 'Playing a preview using a local voice…';
-                speakLocally('This is your local chat speech preview.', voice, function (ok) {
-                    status.textContent = ok ? 'Local preview completed.' : 'The local voice could not play the preview.';
-                });
+                const preview = function () {
+                    playLocalSpeech('This is your local chat speech preview.', voice, function (ok, engine, firstAudioMs) {
+                        status.textContent = ok ? (engine ? 'Local preview completed with ' + engine + '. First audio queued in ' + firstAudioMs + ' ms.'
+                            : 'Local preview completed with a system voice.')
+                            : 'The local voice could not play the preview.';
+                    });
+                };
+                if (localVoiceKey && !localVoiceReady() && localVoiceAudio) {
+                    const key = localVoiceKey;
+                    let ready = false;
+                    function start() {
+                        if (ready) return;
+                        ready = true;
+                        if (localVoiceKey === key && !activeLocalSpeech) preview();
+                    }
+                    setTimeout(start, 250);
+                    localVoiceAudio.resume().then(start, start);
+                } else {
+                    preview();
+                }
             });
             if (localSpeech && typeof localSpeech.addEventListener === 'function') {
                 localSpeech.addEventListener('voiceschanged', updateLocalSpeechStatus);

@@ -144,18 +144,20 @@
 
 // Null when user may build result_type facing this way, otherwise why not.
 /proc/waterwheel_build_refusal(mob/user, result_type)
-	if (!ispath(result_type, /obj/structure/civ_generator/waterwheel))
+	if (!river_built_path(result_type))
 		return null
-	if (!user || !isturf(user.loc) || istype(user.loc, /turf/floor/beach/water))
-		return "Stand on the bank to build a waterwheel."
+	var/what = ispath(result_type, /obj/structure/civ_generator/waterwheel) ? "a waterwheel" : "a dam block"
+	// A dam is built out block by block from its own walkway (hydro_power.dm).
+	if (!user || !isturf(user.loc) || (istype(user.loc, /turf/floor/beach/water) && !(what == "a dam block" && hydro_dam_at(user.loc))))
+		return "Stand on the bank to build [what]."
 	var/turf/T = waterwheel_build_target(user)
 	if (!istype(T, /turf/floor/beach/water) || !river_current_direction(T))
-		return "Face flowing river water to build a waterwheel."
+		return "Face flowing river water to build [what]."
 	if (T.density || T.iscovered())
-		return "There is no room for a waterwheel there."
+		return "There is no room for [what] there."
 	for (var/atom/movable/A in T)
 		if (A.density)
-			return "There is no room for a waterwheel there."
+			return "There is no room for [what] there."
 	return null
 
 // Stack recipe guard: the builder may turn or move during the wait, so it is checked again.

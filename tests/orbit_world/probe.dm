@@ -796,6 +796,11 @@ var/global/orbit_failures = 0
 	orbit_check("second pod released", P2 ? 1 : 0, 1)
 	orbit_check("console steers member pods", length(console.steerable_pods(H)), 1)
 	orbit_check("console steers none for outsiders", length(console.steerable_pods(O)), 0)
+	var/obj/structure/smart_hub/steward/pod_steward = new(locate(8, 12, z))
+	orbit_check("the station steward steers member pods", length(pod_steward.station_pods(H)), 1)
+	orbit_check("the station steward steers none for outsiders", length(pod_steward.station_pods(O)), 0)
+	orbit_check("the station steward never steers by voice", findtext(pod_steward.station_command(H, SMART_RESIDENT, list("steer", "pod"), "steer pod", FALSE), "button press") ? 1 : 0, 1)
+	qdel(pod_steward)
 	qdel(H)
 	qdel(O)
 
@@ -1168,6 +1173,22 @@ var/global/orbit_failures = 0
 	orbit_check("upper cables join the lower spine", up_cable && down_cable && up_cable.riser_links && (down_cable in up_cable.riser_links) ? 1 : 0, 1)
 	var/obj/structure/life_support/scrubber/S = locate() in locate(15, 15, 5)
 	orbit_check("upper scrubber cabled", S && S.powersource ? 1 : 0, 1)
+	// The station steward on the lower hub watches both decks (station_steward.dm).
+	var/obj/structure/smart_hub/steward/steward = new(locate(16, 16, 4))
+	steward.powersource = down_cable
+	down_cable.connections |= steward
+	steward.owner_ckey = "owner"
+	steward.operational()
+	S.draw_cable_power()
+	var/upper_modules = 0
+	for (var/obj/structure/habitat_core/C in steward.station_cores())
+		if (C.z == 5)
+			upper_modules++
+	orbit_check("the steward finds the modules on the deck above", upper_modules, 3)
+	orbit_check("the steward watches both decks", jointext(steward.station_decks(), ","), "4,5")
+	orbit_check("the steward reaches the upper scrubber through the riser", steward.reaches(S) && (S in steward.pairable()) ? 1 : 0, 1)
+	orbit_check("the module list names the deck above", findtext(steward.module_report(), "deck above") ? 1 : 0, 1)
+	qdel(steward)
 	var/obj/structure/closet/crate/crate = orbit_find_on(/obj/structure/closet/crate, 4)
 	orbit_check("sector beacon in the crate", crate && (locate(/obj/item/sector_beacon) in crate) ? 1 : 0, 1)
 	map.ordinal_age = 7
@@ -1205,7 +1226,7 @@ var/global/orbit_failures = 0
 	shard_group.region = "orbit"
 	var/obj/structure/telecom/relay/station/T = new(locate(5, 5, 1))
 	orbit_check("transceiver has its own dish", T.has_antenna() ? 1 : 0, 1)
-	orbit_check("transceiver and relay use the electricity gate", "[get_recipe_node_req("/obj/structure/telecom/relay/station")]|[get_recipe_node_req("/obj/structure/telecom/relay")]", "electricity|electricity")
+	orbit_check("transceiver gated like a relay", get_recipe_node_req("/obj/structure/telecom/relay/station"), get_recipe_node_req("/obj/structure/telecom/relay"))
 	qdel(T)
 	map.ordinal_age = 7
 

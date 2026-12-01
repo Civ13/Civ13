@@ -335,6 +335,27 @@ Salt water never fords. Nothing ticks.
   down mark the flood window. Walls and barriers join up with their neighbours
   (junction bitmask N=1, S=2, E=4, W=8). Saved: the barrier's `fitted`.
 
+## Silt, retention ponds and flood bells
+
+Code: `code/modules/1713/flood_extras.dm`, probe `tests/river_flow/extras_probe.dm`.
+
+- **Silt.** While a reach's flood mark stands above its stage (it has gone
+  down), the dry ground under the mark is drawn with `silt1`-`silt4` from
+  `floodwater.dmi`, by the depth of the mark. It fades with the marks
+  (`RIVER_FLOOD_MARK_FADE`). `silt_update()` runs in `stages_changed()`; the
+  drawing adds `silt_candidates()` to the flood images.
+- **Retention ponds.** A stone-lined basin (`/obj/structure/retention_pond`,
+  stone recipe, irrigation node) in a hollow takes up to 1.5 tile-levels a
+  minute of the hollow's water into itself, holds up to 6, and soaks 0.15 a
+  minute away. Its `held` water saves; it runs after the culverts in
+  `drain_hollows()`.
+- **Flood bells.** A handbell hung on a river gauge rings to everyone within
+  15 tiles when the river rises within a level of the top of its banks, and
+  again when it tops them; it resets when the water falls. An empty hand takes
+  it down. Bells are checked after each river tick.
+
+Dry washes (flash floods down dry desert channels) are not built.
+
 ## Saving
 
 The water held, the snowpack and the high-water mark of every reach are the

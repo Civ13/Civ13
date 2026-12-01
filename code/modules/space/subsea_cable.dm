@@ -42,7 +42,11 @@
 /obj/structure/cable/proc/cable_laid(mob/user)
 	for (var/obj/structure/cable_landing/L in loc)
 		L.join_cables()
-		break
+		return
+	// An interconnector station is a landing station too (subsea_interconnector.dm).
+	for (var/obj/structure/civ_generator/interconnector/I in loc)
+		cable_landing_join(loc)
+		return
 
 // ---------------------------------------------------------------- the cable
 
@@ -347,10 +351,15 @@
 
 // Joins every cable on the tile to every other, both ways.
 /obj/structure/cable_landing/proc/join_cables()
-	if (!isturf(loc))
+	return cable_landing_join(loc)
+
+// Joins every cable on landing tile T to every other, both ways, and
+// returns how many there are (also used by subsea_interconnector.dm).
+/proc/cable_landing_join(turf/T)
+	if (!isturf(T))
 		return 0
 	var/list/here = list()
-	for (var/obj/structure/cable/C in loc)
+	for (var/obj/structure/cable/C in T)
 		if (!QDELETED(C))
 			here += C
 	for (var/obj/structure/cable/A in here)
@@ -374,11 +383,17 @@
 
 // The run through the station: every cable reached through connections and
 // feed links, whole or cut. list("tiles", "subsea", "breaks" (cables),
-// "shorted", "truncated").
+// "shorted", "truncated", "edge").
 /obj/structure/cable_landing/proc/survey()
+	return cable_landing_survey(loc)
+
+// The same for the cable on any landing tile T. "edge" is TRUE when whole
+// subsea cable on the run lies within edge_reach tiles of the world's edge.
+/proc/cable_landing_survey(turf/T, edge_reach = 0)
 	var/list/pending = list()
 	var/list/seen = list()
-	for (var/obj/structure/cable/C in loc)
+	var/edge = FALSE
+	for (var/obj/structure/cable/C in T)
 		pending += C
 		seen[C] = TRUE
 	var/subsea = 0
@@ -393,6 +408,8 @@
 			var/obj/structure/cable/subsea/S = C
 			if (S.severed)
 				breaks += S
+			else if (edge_reach > 0 && !edge && (S.x <= edge_reach || S.y <= edge_reach || S.x > world.maxx - edge_reach || S.y > world.maxy - edge_reach))
+				edge = TRUE
 		else if (cable_shorted_at(C.loc))
 			shorted++
 		for (var/obj/structure/cable/N in C.connections | (C.riser_links || list()))
@@ -403,7 +420,7 @@
 				break
 			seen[N] = TRUE
 			pending += N
-	return list("tiles" = pending.len, "subsea" = subsea, "breaks" = breaks, "shorted" = shorted, "truncated" = truncated)
+	return list("tiles" = pending.len, "subsea" = subsea, "breaks" = breaks, "shorted" = shorted, "truncated" = truncated, "edge" = edge)
 
 /obj/structure/cable_landing/proc/board_text()
 	var/obj/structure/cable/C = locate() in loc

@@ -276,6 +276,34 @@ packed inside. Players carry the shipment and its manifest between regions
 like any goods; whoever receives it can check the stock against the sheet.
 Nothing is stored anywhere else and no NPC buys or sells medicine.
 
+Phase 6f (late hospital machines, `code/modules/medicine/late_machines.dm`,
+Modern Medicine; art by Fable from `tests/sprites/create_late_medicine.py`):
+four machines made from electronics that run from a powered cable (cable
+them with a cable coil). Proposed numbers, open to Val's tuning:
+
+- X-ray machine (8 electronics, 40 power during an exposure): with a patient
+  lying in a bed, on an operating table or on a table beside it, an exposure
+  prints an X-ray film listing broken bones (open or splinted), shrapnel and
+  other foreign objects, lost limbs and damaged organs with where they are.
+  Only a reader with medical skill 120 or more can read it. Each exposure is
+  a dose of 2 radiation.
+- Ventilator (6 electronics, 20 power): connected to a patient buckled in a
+  bed beside it (use it, or drag it onto the patient), it clears held breath
+  and 10 oxygen loss every two seconds, even when the patient is unconscious
+  or their lungs are damaged.
+- Dialysis machine (6 electronics, 25 power): clears 2 toxin damage and 0.5
+  units of every chemical in the blood every two seconds, including what
+  damaged kidneys let build up.
+- Chemo pump (4 electronics, 5 power): there is no cancer in the game, so it
+  treats radiation sickness. Loaded with a bag or beaker, it drips the
+  contents into the patient at a set rate (0.5 to 4 units every two seconds).
+  Each unit of charcoal, potassium iodide or pentetic acid it gives draws out
+  5 extra radiation on top of what the medicine does.
+
+A bedside machine disconnects when the patient leaves the bed or its side,
+and switches off when its power fails. Nothing is saved running: a loaded
+machine comes back switched off. Verified by `tests/late_medicine/`.
+
 ## Open questions for Val
 
 - Phase 3 isolation and Phase 4 operating rooms change disease spread and

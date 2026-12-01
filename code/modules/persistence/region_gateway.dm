@@ -449,9 +449,12 @@
 					var/why = shard_group.wake_peer(home, lobby)
 					if(why && lobby?.client == C && C.mob == lobby)
 						to_chat(C, SPAN_WARNING(why))
-			else if(shard_group.send_player(C, home, !roster, roster ? slot : 0))
-				sent = TRUE
-				break
+			else
+				region_gateway_wake_panel(lobby, name, "sending", "Taking you to [name]...")
+				if(shard_group.send_player(C, home, !roster, roster ? slot : 0))
+					sent = TRUE
+					region_gateway_wake_close(lobby)
+					break
 		else if(where["wait"] != told)
 			told = where["wait"]
 			to_chat(C, SPAN_NOTICE(told))
@@ -463,6 +466,7 @@
 				offered = TRUE
 				to_chat(C, SPAN_NOTICE(trim(practice)))
 		if(world.time >= deadline)
+			region_gateway_wake_panel(lobby, null, "failed", "Your land could not be reached yet. Try again, or reconnect in a few minutes.")
 			to_chat(C, SPAN_WARNING("Your land could not be reached yet. <a href='byond://?gateway_retry=1'>Try again</a>, or reconnect in a few minutes.[region_gateway_practice_link()]"))
 			break
 		sleep(roster ? GATEWAY_ROSTER_RETRY_DELAY : GATEWAY_RETRY_DELAY)

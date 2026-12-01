@@ -57,10 +57,43 @@ Each piece shows its metal's colour, and silver and gold pieces are worth three 
 
 A clipped hedge and a bed in bloom count as art.
 
+## Instruments
+
+Each age has its own instruments. Hold one and use it in hand to open its song window. All are in the **entertainment & other** crafting category.
+
+| Instrument | Recipe | Research |
+| --- | --- | --- |
+| Lyre | 6 soft wood | Bronze Working |
+| Lute | 8 soft wood | Workshops |
+| Harp | 10 soft wood | Workshops |
+| Guitar | 8 soft wood | Manufactured Furniture |
+| Banjo | 8 soft wood | Manufactured Furniture |
+| Cornet | 5 brass | Machined Tools |
+
+At most ten notes of a chord sound at once from one instrument; any more are dropped. Everyone within about 15 tiles hears it.
+
+### Playing from a MIDI keyboard
+
+You can play live from a MIDI keyboard plugged into your computer, or from an on-screen piano such as VMPK:
+
+1. Plug in the keyboard before you start the Civ13 launcher. For VMPK, install a virtual MIDI cable such as loopMIDI, add a port, and set VMPK's MIDI output to that port.
+2. Join the game from the launcher. When it finds a keyboard it says "MIDI keyboard on".
+3. Hold an instrument, or stand next to a piano, and play. Each key you press sounds on that instrument.
+
+You can play up to 20 notes a second, and up to ten notes at once. If you travel to another land, join again from the launcher to reconnect the keyboard.
+
 ## Sheet music
 
 - **Writing it down.** Compose a song in an instrument's song window, hold a blank sheet of plain paper and choose **Write It Down on Held Paper**. Give it a title and the paper becomes sheet music with your name on it.
-- **Playing from it.** Anyone holding sheet music can choose **Play From Held Sheet Music** on any instrument to set the song up.
+- **Playing from it.** Anyone holding sheet music can choose **Play From Held Sheet Music** on any instrument to set the song up. A piano holds up to 1,000 lines of music and a hand-held instrument 200, so a longer sheet plays only the lines that fit.
 - **Copying.** Use a blank sheet of paper on sheet music to copy it out by hand. Use sheet music in hand to read the notes.
 - **Songbooks.** A **songbook** (2 soft wood, Papermaking) holds twelve sheets.
 - **Performing.** Playing a proper tune of at least 16 chords through to its end lifts the mood of everyone who hears it nearby, at most once every 20 minutes for each listener. It does not lift the player's own mood.
+
+## Games and company
+
+Dice come with **Basic Furniture** (2 bone) and a deck of playing cards with **Papermaking** (2 soft wood). Time spent with other people lifts your mood:
+
+- **Cards.** Dealing a card to another player lifts both of you, at most once every 10 minutes.
+- **Football.** Passing a football to another player lifts both of you, at most once every 10 minutes.
+- **Drinking together.** A drink of alcohol at a table, with someone awake within 2 tiles, lifts your mood at most once every 15 minutes.

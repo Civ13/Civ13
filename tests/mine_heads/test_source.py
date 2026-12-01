@@ -66,11 +66,13 @@ class MineHeads(unittest.TestCase):
 
     def test_the_first_descent_digs_the_mine_and_later_ones_open_it(self):
         ask = proc(self.heads, '/obj/structure/region_gate/mine_head/proc/open_mine(')
-        self.assertIn('"op" = "dig"', ask)
+        self.assertIn('body = dig_request(user, T)', ask)
         self.assertIn('"op" = "open"', ask)
-        self.assertIn('body["origin_map"] = map.ID', ask)
-        self.assertIn('body["parent"] = info ? info["mine"] : null', ask)
-        self.assertIn('"top_depth" = flavor == "deep" ? depth + 1 : max(depth, 1)', ask)
+        dig = proc(self.heads, '/obj/structure/region_gate/mine_head/proc/dig_request(')
+        self.assertIn('"op" = "dig"', dig)
+        self.assertIn('.["origin_map"] = map.ID', dig)
+        self.assertIn('.["parent"] = info ? info["mine"] : null', dig)
+        self.assertIn('"top_depth" = flavor == "deep" ? depth + 1 : max(depth, 1)', dig)
         hand = proc(self.heads, '/obj/structure/region_gate/mine_head/attack_hand(')
         self.assertLess(hand.index('needs_opening()'), hand.index('travel(user)'))
         reason = proc(self.heads, '/obj/structure/region_gate/mine_head/closed_reason()')
@@ -214,7 +216,7 @@ class MineHeads(unittest.TestCase):
         self.assertIn('list(15, 5, 1)', timing)
         self.assertIn('mine_world_closing = TRUE', timing)
         # The opening time survives a reload, per generation.
-        opened = proc(self.world, '/proc/mine_world_opened()')
+        opened = proc(self.world, '/proc/mine_world_opened(only_kept = FALSE)')
         self.assertIn('opened["generation"] == info["generation"]', opened)
         self.assertIn('MINE_OPENED_FILE', opened)
 

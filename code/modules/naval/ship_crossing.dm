@@ -403,7 +403,7 @@
 				blocking |= SL
 				continue
 			// How her sail is carried and whether it is torn go with her (hull_rigging.dm).
-			entries += list(list("s", "[SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0))
+			entries += list(list("s", "[SL.type]", SL.dir, SL.sails ? 1 : 0, SL.broken ? 1 : 0, SL.canvas, SL.torn ? 1 : 0, round(SL.chafe, 0.01)))
 			continue
 		if (sea_crossing_bench_ok(M.type))
 			entries += list(list("o", "[M.type]", M.dir))
@@ -876,6 +876,8 @@ var/global/list/sea_crossing_marked = list()
 			if (E.len >= 7)
 				S.canvas = E[6]
 				S.torn = E[7] ? TRUE : FALSE
+			if (E.len >= 8 && isnum(E[8]))
+				S.chafe = clamp(E[8], 0, 1)
 			S.update_icon()
 			return S
 		if ("o")

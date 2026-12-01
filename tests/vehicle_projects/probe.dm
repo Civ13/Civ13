@@ -216,7 +216,7 @@ var/project_runtime_error = FALSE
 		spots[model] = list(5 + 7 * (spot_index % 5), 12 + 8 * round(spot_index / 5))
 		spot_index++
 	var/steel_light_factor = 0
-	project_check(spots.len == 11, "eleven works models ([spots.len])")
+	project_check(spots.len == 13, "thirteen works models ([spots.len])")
 	for (var/model in spots)
 		var/list/spot = spots[model]
 		var/obj/structure/car_workshop/project_probe/V = new(locate(spot[1], spot[2], 1))
@@ -228,11 +228,17 @@ var/project_runtime_error = FALSE
 		var/datum/piece_plan/VP = V.get_project_plan()
 		if (VP.total_cost()["tracks"])
 			var/obj/structure/vehicleparts/movement/wrong = new(get_turf(H))
-			V.project_done = 2
+			// The first track piece: a half-track fits its wheels before its tracks.
+			var/tracks_at = 0
+			for (var/list/stage in VP.stages)
+				if (stage["cost"]["tracks"])
+					break
+				tracks_at += stage["pieces"]
+			V.project_done = tracks_at
 			V.update_project_frames()
 			var/obj/structure/vehicle_project_part/jig = V.project_frames[1]
 			jig.MouseDrop_T(wrong, H)
-			project_check(!QDELETED(wrong) && V.project_done == 2, "[model]: a rubber wheel is not a track")
+			project_check(!QDELETED(wrong) && V.project_done == tracks_at, "[model]: a rubber wheel is not a track")
 			qdel(wrong)
 			V.project_done = 0
 			V.update_project_frames()
@@ -252,7 +258,8 @@ var/project_runtime_error = FALSE
 		if (model == "Tracked carrier")
 			project_check(made.get_load_factor(TRUE) < 1, "the aluminium tracked carrier is light for its engine ([made.load_factor])")
 		project_check(made.components.len == size * size && made.wheels.len == 4, "[model]: fills its [size]x[size] square on four wheels or tracks ([made.components.len], [made.wheels.len])")
-		project_check(made.engine && made.engine.fueltank && !made.engine.fueltank.reagents.total_volume && made.wheel, "[model]: engine, empty tank and steering linked")
+		// A traction engine's steam engine has no tank (traction_engine.dm).
+		project_check(made.engine && (made.runs_on_steam() ? !made.engine.fueltank : (made.engine.fueltank && !made.engine.fueltank.reagents.total_volume)) && made.wheel, "[model]: engine, empty tank (if it has one) and steering linked")
 		var/extras = 0
 		var/shells = 0
 		var/turrets = 0
@@ -327,7 +334,7 @@ var/project_runtime_error = FALSE
 		var/refitted = TRUE
 		for (var/obj/structure/turret/built/again in made.built_turrets())
 			refitted = refitted && !length(again.lacking())
-		project_check(isnull(rebuilt) && made.components.len == size * size && made.wheels.len == 4 && made.engine && made.engine.fueltank && made.wheel && refitted && length(made.built_turrets()) == (gunned ? 1 : 0), "[model]: the same parts assemble again ([rebuilt], [made.components.len] parts, [made.wheels.len] wheels)")
+		project_check(isnull(rebuilt) && made.components.len == size * size && made.wheels.len == 4 && made.engine && (made.engine.fueltank || made.runs_on_steam()) && made.wheel && refitted && length(made.built_turrets()) == (gunned ? 1 : 0), "[model]: the same parts assemble again ([rebuilt], [made.components.len] parts, [made.wheels.len] wheels)")
 		project_check(!V.project && V.stock["steel"] == 0 && !V.stock["tracks"], "[model]: the project is spent")
 	H.loc = locate(6, 5, 1)
 

@@ -578,7 +578,7 @@ var/tsfsr_forceEnabled = FALSE
 	set category = "Special"
 	set name = "Show Battle Report"
 
-	if (map && map.persistence)
+	if (persistence_round_active())
 		to_chat(src, "<span class = 'warning'>Public battle reports are disabled on Persistence. Use See Battle Report for a private view.</span>")
 		return
 
@@ -603,7 +603,7 @@ var/tsfsr_forceEnabled = FALSE
 
 /proc/show_global_battle_report(var/shower, var/private = FALSE)
 	// Scheduled, manual, and end-of-round callers all use this entry point.
-	if (!private && map && map.persistence)
+	if (!private && persistence_round_active())
 		return
 
 	// A yielding/failed load is not a complete world census.

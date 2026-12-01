@@ -21,7 +21,8 @@ Code: `code/modules/naval/ship_draught.dm`. Limits: `code/__defines/naval.dm`.
 - piece: `ship_draught_pieces` (tiller, steering oar, mast, rowing bench,
   killick, iron anchor, hand bilge pump, plank wall, door, window, crate, bed,
   steam bilge pump, sump pump, steam engine, wooden cannon, cannon, torpedo
-  tube, steel window, steel door, ladder) or null. Every piece is something a built
+  tube, steel window, steel door, ladder, and the submarine fittings: ballast
+  tank `BT`, diving station `DV`, submersible bay `SB`, cable drum `CR`) or null. Every piece is something a built
   hull takes aboard and works afloat; a row's `fires` flag marks a gun and
   `drive = "engine"` an engine;
 - upper deck: TRUE when the tile carries deck on the level above (the same
@@ -193,8 +194,8 @@ above is a roof on her deck above with its floor one level higher again
 refuses a berth with no rock or deep water under her hold or no open air over
 either deck above. At the launch the whole hull slides with all her decks, which
 `move_to()` carries like any built hull's (the rock under the berth closes
-behind her hold). Iron and planks pay for pieces as well
-as the usual materials (`piece_material()`).
+behind her hold). Iron, planks and electronics (the diving station) pay for
+pieces as well as the usual materials (`piece_material()`).
 
 When a piece is paid for, the real floor or fitting appears on its tile with
 its facing turned to the berth (`draught_place()`). Tiles still to build show

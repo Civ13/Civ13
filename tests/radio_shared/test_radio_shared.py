@@ -31,6 +31,10 @@ def normalise(text):
         line = re.sub(r'//.*', '', line).rstrip()
         if not line.strip() or line.strip() == 'var/mob/user = usr':
             continue
+        # Jammed sets send nothing abroad and scrambled ones send warble (secure_comms.dm).
+        if line.strip() == 'if (!radio_jammed(R))':
+            continue
+        line = line.replace('radio_scrambled_text(R, null, msg)', 'msg').replace('\t\tciv_relay_outbound', '\tciv_relay_outbound')
         # The rusty bolt hook (rusty_bolt.dm) was added after the freeze.
         if line.strip() == 'rusty_bolt_from_radio(R, msg, speaker)':
             continue

@@ -53,6 +53,14 @@ Code: `code/modules/1713/siege/castle_defences.dm`. Art:
 `icons/obj/castle_defences.dmi` from `tests/sprites/create_castle_defences.py`.
 Probe: `python3 tests/castle_defences/run.py --byond-bin <BYOND bin>`.
 
+**Directional cover indicator:** When standing on a tile bordered by a
+parapet, a dashed bracket shows partial cover on that edge. The bracket
+becomes solid when you go prone, and clears when you leave the tile. Each
+edge is independent. A solid bracket is not an assurance about a particular
+shot. Other cover types keep their existing rules without a marker.
+Change **Show directional cover** in **Settings**. It is on by default in
+TDM and off by default in Persistence, with separate choices for each.
+
 - **Arrow slits and gun loops.** On help intent, use a chisel on a built stone,
   clay or timber wall (a hatchet also works on timber) while standing right
   against it, square on. Your side becomes the inside and the far side the

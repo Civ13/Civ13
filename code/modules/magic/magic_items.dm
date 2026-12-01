@@ -454,12 +454,12 @@
 	..()
 	if (ishuman(M))
 		var/mob/living/human/H = M
-		H.thermal = TRUE
+		H.ditch_weed_thermal = TRUE
 		H.handle_vision()
 		to_chat(H, SPAN_NOTICE("Your eyes burn and warp - the world shimmers in green and heat!"))
 		spawn(2400)
 			if (H && ishuman(H))
-				H.thermal = FALSE
+				H.ditch_weed_thermal = FALSE
 				H.handle_vision()
 				to_chat(H, SPAN_NOTICE("The thermal shimmer fades from your vision."))
 

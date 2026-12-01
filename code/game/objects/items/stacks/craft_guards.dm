@@ -123,7 +123,7 @@ var/global/list/craft_guards = null
 
 // Fixtures with their own final target must not use the builder's deck.
 /proc/ship_same_tile_fixture(path)
-	if (ispath(path, /obj/structure/civ_generator/waterwheel) || ispath(path, /obj/structure/noticeboard) || ispath(path, /obj/structure/mirror) || ispath(path, /obj/structure/cannon/modern/tank))
+	if (river_built_path(path) || ispath(path, /obj/structure/noticeboard) || ispath(path, /obj/structure/mirror) || ispath(path, /obj/structure/cannon/modern/tank))
 		return FALSE
 	if (ispath(path, /obj/structure/closet/crate/wall_mailbox) && !ispath(path, /obj/structure/closet/crate/wall_mailbox/wood_mailbox))
 		return FALSE

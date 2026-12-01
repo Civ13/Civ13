@@ -131,6 +131,7 @@
 	if (!QDELETED(L))
 		L.caulkers -= H
 		if (.)
+			hull_duty_done(H)
 			var/more = L.seams > L.caulk_floor() + 0.001
 			to_chat(H, SPAN_NOTICE("You drive home [.] twist\s of oakum. Her seams are [L.seam_name()][more ? ", with more to do" : (L.seams > 0.001 ? ": as tight as they can be made out here" : "")]."))
 

@@ -33,7 +33,7 @@ class SheetMusic(unittest.TestCase):
     def test_song_panel(self):
         self.assertIn("readsheet=1'>Play From Held Sheet Music</A>", PANEL)
         self.assertIn("writesheet=1'>Write It Down on Held Paper</A>", PANEL)
-        self.assertIn('else if (href_list["readsheet"])\n\t\tsheet_music_read(I, user)', PANEL)
+        self.assertIn('else if (href_list["readsheet"])\n\t\tsheet_music_read(I, user, max_lines)', PANEL)
         self.assertIn('else if (href_list["writesheet"])\n\t\tsheet_music_write(I, user)', PANEL)
 
     def test_performance_is_heard_before_the_repeat(self):

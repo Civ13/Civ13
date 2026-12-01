@@ -285,7 +285,7 @@
 // The sealed rover cabin a person is in, or null.
 /mob/living/human/proc/rover_cabin()
 	if (!isturf(loc))
-		return null
+		return sheltering_cabin() // inside a sealed vehicle (naval/personal_submersible.dm)
 	for (var/obj/structure/vehicleparts/frame/F in loc)
 		var/obj/structure/vehicleparts/axis/car/rover_sealed/R = F.axis
 		if (istype(R) && !QDELETED(R))

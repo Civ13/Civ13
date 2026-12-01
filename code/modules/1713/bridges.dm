@@ -117,6 +117,8 @@
 	throwforce = 5
 	value = 0
 	var/deck_type = /obj/covers/bridge
+	// Deciseconds to lay it, before strength and crafting skill.
+	var/build_time = BRIDGE_SPAN_BUILD_TIME
 
 /obj/item/weapon/bridge_span/concrete
 	name = "concrete bridge span"
@@ -141,7 +143,7 @@
 	if (problem)
 		to_chat(user, SPAN_WARNING(problem))
 		return FALSE
-	var/build_time = BRIDGE_SPAN_BUILD_TIME
+	var/build_time = src.build_time
 	if (ishuman(user))
 		var/mob/living/human/H = user
 		build_time /= H.getStatCoeff("strength")
@@ -155,6 +157,7 @@
 		to_chat(user, SPAN_WARNING(problem))
 		return FALSE
 	var/obj/covers/bridge/B = new deck_type(T)
+	B.set_dir(get_dir(start, T))
 	B.add_fingerprint(user)
 	playsound(T, 'sound/items/Ratchet.ogg', 60, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] finishes a span of bridge."), SPAN_NOTICE("You finish the span. Roads and railway track can be laid on it."))

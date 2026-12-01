@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>MIDI probe</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;background:#1d1f21;color:#e6e6e6;margin:12px;font-size:14px}
+h1{font-size:18px;margin:0 0 8px}
+.pass{color:#7bd88f;font-weight:bold}.fail{color:#ff6b6b;font-weight:bold}
+#log{background:#111;padding:8px;height:200px;overflow-y:auto;font-family:Consolas,monospace;font-size:12px}
+</style></head><body>
+<h1>Web MIDI probe</h1>
+<div id="env"></div>
+<div id="status">Checking...</div>
+<div id="inputs"></div>
+<p>Last note: <span id="last">none yet</span> &middot; Notes seen: <span id="count">0</span></p>
+<div id="log"></div>
+<script>
+var names=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+var count=0;
+function log(t){var d=document.getElementById("log");d.innerHTML=t+"<br>"+d.innerHTML;}
+function report(t){try{window.location="byond://?midiinfo="+encodeURIComponent(t);}catch(e){}}
+function status(t,ok){document.getElementById("status").innerHTML='<span class="'+(ok?"pass":"fail")+'">'+t+'</span>';report(t);}
+var env="Page address: "+location.protocol+"//"+location.host+" | secure context: "+(window.isSecureContext?"yes":"no")+" | Web MIDI API present: "+(navigator.requestMIDIAccess?"yes":"no")+" | "+navigator.userAgent;
+document.getElementById("env").textContent=env;
+setTimeout(function(){report(env);},300);
+function onMessage(e){
+  var d=e.data, cmd=d[0]&0xf0;
+  if(cmd===0x90&&d[2]>0){
+    count++;
+    var n=d[1], name=names[n%12]+(Math.floor(n/12)-1);
+    document.getElementById("last").textContent=name+" ("+n+") velocity "+d[2];
+    document.getElementById("count").textContent=count;
+    log("note on "+name+" ("+n+") vel "+d[2]+" from "+e.target.name);
+    window.location="byond://?midinote="+n+"&vel="+d[2];
+  }
+}
+function listInputs(access){
+  var list=[];access.inputs.forEach(function(i){list.push(i.name);i.onmidimessage=onMessage;});
+  document.getElementById("inputs").textContent="MIDI inputs found: "+(list.length?list.join(", "):"none");
+  return list;
+}
+setTimeout(function(){
+if(!navigator.requestMIDIAccess){status("FAIL A: this browser has no Web MIDI API.",false);return;}
+navigator.requestMIDIAccess({sysex:false}).then(function(access){
+  var list=listInputs(access);
+  access.onstatechange=function(){listInputs(access);};
+  if(list.length) status("STEP 1 PASS: MIDI access granted, "+list.length+" input(s): "+list.join(", ")+". Now press keys in VMPK.",true);
+  else status("FAIL C: MIDI access granted but no inputs. Is loopMIDI running with a port, and VMPK's output set to it?",false);
+},function(err){status("FAIL B: MIDI access refused: "+err.name+" "+err.message,false);});
+},500);
+</script></body></html>
