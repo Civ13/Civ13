@@ -36,21 +36,22 @@
 		craft_mod *= 0.9
 		med_mod *= 0.9
 
+	var/dull = statname == "magic" || statname == "stamina" ? 0 : justice_ward_dull // faction_magic_law.dm
 	// Apply modifiers
 	if (stats[lowertext(statname)] && stats[lowertext(statname)][1])
 		switch (statname)
 			if ("strength")
-				return (stats[lowertext(statname)][1]/100)*mood_modifier*str_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*str_mod
 			if ("dexterity")
-				return (stats[lowertext(statname)][1]/100)*mood_modifier*dex_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*dex_mod
 			if ("crafting")
-				return (stats[lowertext(statname)][1]/100)*mood_modifier*craft_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*craft_mod
 			if ("medical")
-				return (stats[lowertext(statname)][1]/100)*mood_modifier*med_mod
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier*med_mod
 			if ("magic")
 				return (stats[lowertext(statname)][1]/100)
 			else
-				return (stats[lowertext(statname)][1]/100)*mood_modifier
+				return (max(1, stats[lowertext(statname)][1] - dull)/100)*mood_modifier
 	else
 		return FALSE
 
