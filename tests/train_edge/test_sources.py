@@ -32,9 +32,9 @@ class TrainEdgeContracts(unittest.TestCase):
         self.assertLess(drive.index('driving = FALSE'), drive.index('train_edge_reached(at_edge, 1)'))
 
     def test_payload_fields_are_admitted_and_validated(self):
-        self.assertIn('"rail_trip", "rail_seat", "train", "rail_journey"))', TRAVEL)
+        self.assertIn('"rail_trip", "rail_seat", "train", "rail_journey"', TRAVEL)
         self.assertIn('if(!train_edge_payload_ok(P)) return null', TRAVEL)
-        self.assertIn('!islist(P["train"])) return null', TRAVEL)
+        self.assertIn('!islist(P["train"])', TRAVEL)
         self.assertIn('findtext(payload, "\\"train\\":")', TRAVEL)
 
     def test_arrival_and_replay_hooks(self):

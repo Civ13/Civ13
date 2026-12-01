@@ -33,6 +33,7 @@ REVIEWED = {
     'next_steam_whistle': 'declared var/tmp on locomotives (train_stations.dm), so never saved',
     'next_sprint_collision': 'declared var/tmp on humans (sprint.dm), so never saved',
     'seasick_next': 'declared var/tmp on humans (life_aboard.dm), so never saved',
+    'ground_edge_refused_at': 'declared var/tmp on vehicle axes (ground_crossing.dm), so never saved',
     'bite_next': 'declared var/tmp on sharks (sea_surface_life.dm); surface sea life is never saved',
     'body_motion_until': 'declared var/tmp on humans (body_motion.dm), so never saved',
     'knocked_out_at': 'declared var/tmp on teeth stacks (dentistry.dm), so never saved',
