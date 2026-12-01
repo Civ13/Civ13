@@ -268,6 +268,8 @@ var/global/list/divine_invocation_names = list(
 			choices[divine_invocation_names[spell]] = spell
 	if (arcane_can_renounce()) // arcane_apostate.dm
 		choices["Renounce"] = "renounce"
+	if (taboo_has_record()) // taboo_core.dm
+		choices["Look inward"] = "look_inward"
 	if (!choices.len)
 		to_chat(src, SPAN_WARNING("You don't know any prayers yet."))
 		return
@@ -277,6 +279,9 @@ var/global/list/divine_invocation_names = list(
 		return
 	if (spell == "renounce")
 		arcane_renounce()
+		return
+	if (spell == "look_inward")
+		taboo_look_inward()
 		return
 	var/mob/living/human/target = src
 	var/scope = divine_scope(spell)

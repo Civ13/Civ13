@@ -164,8 +164,41 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 			else
 				message_admins("SIZE NOT DEFINED! NO REAGENTS!!!")
 
+/// Replaces a finished or expired bowl of food with its empty serving bowl.
+/obj/item/weapon/reagent_containers/food/snacks/proc/return_food_bowl()
+	var/bowl_type = trash
+	if (!ispath(bowl_type, /obj/item/kitchen/wood_bowl) && !ispath(bowl_type, /obj/item/kitchen/snack_bowl))
+		return FALSE
+	if (QDELETED(src))
+		return TRUE
+	var/atom/place = loc
+	var/mob/holder
+	if (ismob(place))
+		var/mob/M = place
+		if (M.l_hand == src || M.r_hand == src)
+			holder = M
+		place = get_turf(M)
+	var/offset_x = pixel_x
+	var/offset_y = pixel_y
+	qdel(src)
+	if (!place || QDELETED(place))
+		return TRUE
+	var/obj/item/B = new bowl_type(place)
+	if (isturf(place) && !holder)
+		B.pixel_x = offset_x
+		B.pixel_y = offset_y
+	if (holder && !QDELETED(holder))
+		holder.put_in_hands(B)
+	return TRUE
+
+/obj/item/weapon/reagent_containers/food/snacks/expire_food()
+	if (!return_food_bowl())
+		..()
+
 /// Finishes the snack for handler, leaving any trash item behind and deleting the food.
 /obj/item/weapon/reagent_containers/food/snacks/proc/over(mob/handler) // end of snack
+	if (return_food_bowl())
+		return
 	if (handler)
 		if (loc == handler)
 			handler.drop_from_inventory(src) // refresh held item icons
@@ -180,6 +213,9 @@ var/const/debug_snacks = FALSE //if you want to see new food creating logs set i
 /// Applies the effects of M eating a bite of the food, such as mood changes.
 /obj/item/weapon/reagent_containers/food/snacks/proc/On_Consume(var/mob/M)
 	if (!usr)
+		// Autonomous eaters still finish a bowl, even without a player action.
+		if (reagents && !reagents.total_volume)
+			return_food_bowl()
 		return
 	var/mob/living/human/H = M
 	if (ishuman(H))

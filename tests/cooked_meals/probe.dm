@@ -221,6 +221,7 @@
 		U.credit_prepared_meal(1,0.1)
 		meal_assert(U.mood == 50 && U.meal_food_credit < 1, "tier switching cannot upgrade old crumbs")
 		meal_assert(U.meal_food_credit >= 0 && U.meal_food_credit <= 4 && ("meal_food_credit" in U.get_saved_vars()), "bounded durable meal progress")
+		meal_bowl_checks(U)
 		text2file("PASS: cooking and native disk round trips", "result.txt")
 	catch (var/exception/E)
 		world.log << "MEAL exception: [E] at [E.file]:[E.line]"
