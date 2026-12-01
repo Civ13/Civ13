@@ -63,6 +63,7 @@
 		justice_death_normalize(R) // faction_death.dm
 		justice_appeals_normalize(R) // faction_appeals.dm
 		justice_magic_normalize(R) // faction_magic_law.dm
+		justice_offices_normalize(R) // faction_court_offices.dm
 		var/list/record = R["record"]
 		for (var/line in record.Copy())
 			if (!istext(line))
@@ -307,13 +308,14 @@
 		choices += "Hear appeals"
 	if (leader && magic_allowed())
 		choices += "Warded laws"
+	choices += justice_office_choices(faction, judge, leader) // faction_court_offices.dm
 	choices += "Cancel"
 	var/choice = WWinput(src, "Justice of [faction]", "Faction justice", "Read the laws", choices)
 	if (!choice || choice == "Cancel" || !(choice in choices) || civilization != faction || stat != CONSCIOUS)
 		return
 	if ((choice in list("Write a law", "Repeal a law", "Ask staff for more laws", "Set court fees", "Crime signals", "Death sentences")) && !justice_can_enact(faction, src, "criminal"))
 		return
-	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")) && !justice_can_judge(faction, src, "criminal"))
+	if ((choice in list("Open a case", "Enter on a case", "Read a case", "Sign a warrant", "Hear a case", "Pardon", "Post a bounty", "Find testimony false")) && !justice_can_judge(faction, src, "criminal") && !justice_office_allows(faction, src, choice)) // clerks and advocates: faction_court_offices.dm
 		return
 	var/list/R = map.justice_record(faction)
 	switch (choice)
@@ -371,6 +373,8 @@
 			justice_hear_appeals(faction) // faction_appeals.dm
 		if ("Warded laws")
 			justice_magic_menu(faction) // faction_magic_law.dm
+		if ("Speak for an accused", "Appoint a special master", "File a master's finding", "Call a jury", "Sit on a jury", "Jury trials")
+			justice_office_choice(faction, choice) // faction_court_offices.dm
 		if ("Pardon")
 			var/list/options = list()
 			for (var/key in list("warrants", "outlaws", "fines"))

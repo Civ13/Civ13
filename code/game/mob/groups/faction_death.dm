@@ -166,6 +166,9 @@
 	if (!islist(row) || row[3] != "pending" || row[4] <= recruitment_now() || justice_paused(P.court, P.account))
 		to_chat(user, SPAN_WARNING("This death warrant is spent, voided or waiting on an appeal."))
 		return FALSE
+	if (!justice_can_serve(P.court, user)) // judges and bailiffs: faction_court_offices.dm
+		to_chat(user, SPAN_WARNING("Only the judges and bailiffs of [justice_court_name(P.court)] may serve its death warrant."))
+		return FALSE
 	if (!justice_binds(P.court, get_turf(H)))
 		to_chat(user, SPAN_WARNING("A death warrant can only be served in the land of the court of [justice_court_name(P.court)]."))
 		return FALSE
