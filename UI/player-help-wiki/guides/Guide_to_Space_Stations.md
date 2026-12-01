@@ -160,6 +160,8 @@ A station can drop shells on a ground world below it. Build an **orbital battery
 
 A target designator works like a rangefinder: look through it and click a spot outdoors. It tells you the coordinates to pass up to your crew, for example over a long-range radio. If the aim doesn't check out on the ground, the shells burn up in the air. A salvo can't reach anything indoors or underground.
 
+Firing sets three shells aside for the salvo. If the order can't be sent at once, the battery keeps trying to deliver it. Examine the battery to see what happened to the last salvo: still queued, scheduled by the target world, rejected because the aim didn't check out there, or expired before the target picked it up. Shells from an expired salvo are not returned.
+
 Everyone within 15 tiles of the target sees a streak of fire falling toward it and hears a shriek 10 seconds before the impact, so there is time to run. Taking out the spotter, or cutting or taking over the striking party's spy satellite, stops further strikes.
 
 ## Zero-g manufacturing
