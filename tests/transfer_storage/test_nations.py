@@ -86,6 +86,20 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(self.n.snapshot(T)[nid]['head'], B)
         self.assertIn('Only a member', self.ask('alpha', 'head', A, candidate=D))
 
+    def test_flag_set_by_head_faction(self):
+        nid = self.found()
+        self.assertIsNone(self.n.snapshot(T)[nid]['flag'])
+        self.assertIn("head faction", self.ask('alpha', 'flag', B, shape='cross', field='#1F4E9A', charge='#D4AF37'))
+        self.assertIn('new flag', self.ask('alpha', 'flag', A, shape='cross', field='#1F4E9A', charge='#D4AF37'))
+        self.assertEqual(self.n.snapshot(T)[nid]['flag'], ['cross', '#1F4E9A', '#D4AF37'])
+        self.assertIn('not understood', self.ask('alpha', 'flag', A, shape='cross', field='#123456', charge='#D4AF37'))
+        self.assertIn('not understood', self.ask('alpha', 'flag', A, shape='cross', field='#1F4E9A', charge='#1F4E9A'))
+        self.assertIn('not understood', self.ask('alpha', 'flag', A, shape='<b>', field='#1F4E9A', charge='#D4AF37'))
+        self.assertIn('not part of a nation', self.ask('alpha', 'flag', C, shape='cross', field='#1F4E9A', charge='#D4AF37'))
+        # A dissolved nation forgets its flag.
+        self.ask('alpha', 'secede', B)
+        self.assertIsNone(self.db.execute('SELECT 1 FROM nation_flag WHERE nation = ?', (nid,)).fetchone())
+
     def test_common_currency_by_majority(self):
         nid = self.found()
         self.assertIsNone(self.n.snapshot(T)[nid]['currency'])
