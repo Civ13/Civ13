@@ -128,9 +128,50 @@ var/freight_runtime_error = FALSE
 	party_freight_rename("civ:local:Rivals", "civ:local:Others")
 	freight_check(safehouse_shipments("civ:local:Others").len == 1, "a renamed faction keeps its safe house")
 
+// Forwarding to another land (safehouse_forwarding.dm), without a real agent.
+/proc/freight_forward_checks()
+	var/was_enabled = shard_group.enabled
+	var/was_region = shard_group.region
+	var/list/was_peers = shard_group.peers
+	shard_group.enabled = TRUE
+	shard_group.region = "alpha"
+	shard_group.peers = list("beta" = list("name" = "Beta Land"), "gamma" = list("name" = "Gamma Land"), "orbit" = list("name" = "Orbit"))
+	land_stages = list("alpha" = list("colonies" = list()), "beta" = list("colonies" = list(list("parent" = "civ:alpha:Ash", "name" = "New Ash", "members" = 3, "paused" = FALSE))), "gamma" = list("colonies" = list()))
+	var/list/solo = safehouse_forward_destinations("ckey:probeplayer")
+	freight_check(solo.len == 2 && solo["beta"] == "ckey:probeplayer" && solo["gamma"] == "ckey:probeplayer", "a player alone can forward to every other land (got [json_encode(solo)])")
+	var/list/ash = safehouse_forward_destinations("civ:alpha:Ash")
+	freight_check(ash.len == 1 && ash["beta"] == "civ:beta:New Ash", "a faction forwards only to its colonies' lands, under the colony's name (got [json_encode(ash)])")
+	var/list/home = safehouse_forward_destinations("civ:gamma:Gorse")
+	freight_check(home.len == 1 && home["gamma"] == "civ:gamma:Gorse", "a colony's members forward to the faction's home land (got [json_encode(home)])")
+
+	var/obj/structure/safehouse_depot/depot = new(locate(12, 12, 1))
+	var/obj/item/stack/material/wood/W = new(null, 5)
+	var/text = party_freight_pack(W, "civ:alpha:Ash", null)
+	var/list/shipment = party_freight_shipment(text)
+	var/payload = safehouse_forward_payload(text, "civ:beta:New Ash", shipment)
+	var/list/P = safehouse_forward_decode(payload)
+	freight_check(P && P["party"] == "civ:beta:New Ash" && orbit_freight_payloads(list(payload)), "a forward payload decodes and counts as freight")
+	var/odd = json_encode(list("v" = 1, "kind" = "freight", "route" = "safehouse", "id" = "someone-else", "party" = "civ:beta:New Ash", "from" = "alpha", "shipment" = text))
+	freight_check(!safehouse_forward_decode(odd), "a payload whose id does not match its shipment is refused")
+	freight_check(!orbit_freight_decode(payload) && !safehouse_forward_decode(orbit_freight_payload("x", "ckey:probeplayer", locate(1, 1, 1), list(list("/obj/item/stack/material/wood", 1)), null)), "freighter and safe house payloads never decode as each other")
+	orbit_freight_arrive(list(payload), TRUE)
+	var/list/arrived = safehouse_shipments("civ:beta:New Ash")
+	freight_check(arrived.len == 1 && party_freight_shipment(arrived[1])["id"] == shipment["id"], "an arriving shipment is stored under the party as this land knows it")
+	safehouse_forward_replay_departure(payload)
+	freight_check(!safehouse_shipments("civ:beta:New Ash").len, "a replayed departure takes the shipment out again by its id")
+	orbit_freight_arrive(list(payload), FALSE)
+	freight_check(safehouse_shipments("civ:alpha:Ash").len == 1, "a refused shipment comes back under the party it left with")
+	safehouse_forward_replay_departure(payload)
+	qdel(depot)
+	shard_group.enabled = was_enabled
+	shard_group.region = was_region
+	shard_group.peers = was_peers
+	land_stages = list()
+
 /proc/freight_run()
 	try
 		freight_checks()
+		freight_forward_checks()
 	catch(var/exception/e)
 		freight_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = freight_failures, "runtime_error" = freight_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
