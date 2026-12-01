@@ -451,10 +451,10 @@
 		return FALSE
 	if (!pollen)
 		pollen = crop_pollen_of(P)
-		to_chat(user, SPAN_NOTICE("You gather pollen from 	he [P]."))
+		to_chat(user, SPAN_NOTICE("You gather pollen from \the [P]."))
 		return TRUE
 	if (pollen[1] != P.plant)
-		to_chat(user, SPAN_WARNING("[capitalize(pollen[1])] pollen will not take on 	he [P]. Flick the brush clean first."))
+		to_chat(user, SPAN_WARNING("[capitalize(pollen[1])] pollen will not take on \the [P]. Flick the brush clean first."))
 		return FALSE
 	if (crop_pollen_same(pollen, P))
 		to_chat(user, SPAN_WARNING("That is the same strain. Brush a crop of another strain to make a cross."))
@@ -463,7 +463,7 @@
 		return FALSE
 	P.pollen = pollen
 	pollen = null
-	to_chat(user, SPAN_NOTICE("You dust the flowers of 	he [P]. Its seed will be a cross."))
+	to_chat(user, SPAN_NOTICE("You dust the flowers of \the [P]. Its seed will be a cross."))
 	if (ishuman(user))
 		var/mob/living/human/H = user
 		H.adaptStat("farming", 1)
@@ -482,7 +482,7 @@
 	var/list/lines = crop_strain_lines(D, 3)
 	if (!lines.len)
 		lines += "There is nothing to note."
-	to_chat(user, SPAN_NOTICE("You note down 	he [D]:"))
+	to_chat(user, SPAN_NOTICE("You note down \the [D]:"))
 	for (var/line in lines)
 		to_chat(user, SPAN_NOTICE(line))
 	return TRUE
