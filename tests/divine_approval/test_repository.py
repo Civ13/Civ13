@@ -43,16 +43,24 @@ class Repository(unittest.TestCase):
         self.assertIn('magic_skill_floor(MAGIC_REPO_SKILL_FLOOR)', body(REPO, '/mob/living/human/proc/magic_grant_received()'))
         self.assertIn('#define MAGIC_REPO_SKILL_FLOOR 5', REPO)
 
-    def test_making_takes_time_and_costs(self):
-        self.assertIn('#define MAGIC_REPO_MAKE_TIME 18000', REPO)
-        channel = body(REPO, '/mob/living/human/proc/magic_channel()')
-        self.assertIn('do_after(src, MAGIC_REPO_SITTING', channel)
-        self.assertIn('nutrition = max(0, nutrition - max_nutrition / MAGIC_REPO_BODY_SHARE)', channel)
-        self.assertIn('water = max(0, water - max_water / MAGIC_REPO_BODY_SHARE)', channel)
-        self.assertIn('magic_repo_seed_source(I, per_minute_seed)', channel)
-        self.assertIn('adaptStat("magic"', channel)
-        # Progress is saved on the object, so channelling can be split into sittings.
-        self.assertIn('I.magic_repo_progress += MAGIC_REPO_SITTING', channel)
+    def test_making_is_active_work_at_an_altar(self):
+        # Val 2026-12-01: no motionless channelling. A gathered material, a short
+        # piece of altar work and a closing rite of a minute or two.
+        self.assertNotIn('magic_channel', REPO)
+        self.assertNotIn('magic_repo_progress', REPO)
+        make = body(REPO, '/mob/living/human/proc/magic_repo_make_at(')
+        self.assertIn('magic_repo_making_material(I, altar)', make)
+        self.assertIn('magic_balance_num("making_work_seconds", 30) * 10', make)
+        self.assertIn('magic_tier_value(1, "closing_seconds", 90) * 10', make)
+        # Nothing is used up until the rite is done.
+        self.assertLess(make.index('magic_repo_make_pay(I)'), make.index('qdel(M)'))
+        self.assertLess(make.index('qdel(M)'), make.index('magic_repo_finish(I)'))
+        self.assertIn('arcane_virtue()', body(REPO, '/mob/living/human/proc/magic_repo_making_material('))
+        self.assertIn('altar.arcane_altar_live() != god', body(REPO, '/mob/living/human/proc/magic_repo_make_ready('))
+        pay = body(REPO, '/mob/living/human/proc/magic_repo_make_pay(')
+        self.assertIn('nutrition = max(0, nutrition - max_nutrition / MAGIC_REPO_BODY_SHARE)', pay)
+        self.assertIn('water = max(0, water - max_water / MAGIC_REPO_BODY_SHARE)', pay)
+        self.assertIn('magic_repo_seed_source(I, seed)', pay)
 
     def test_capacity_from_size_and_skill(self):
         finish = body(REPO, '/mob/living/human/proc/magic_repo_finish(')
@@ -100,7 +108,7 @@ class Repository(unittest.TestCase):
 
     def test_saved_fields_are_plain(self):
         # Repository state lives in plain saved fields; runtime-only state is tmp.
-        for name in ('magic_tie_ready', 'magic_channelling'):
+        for name in ('magic_tie_ready', 'magic_repo_working'):
             self.assertRegex(REPO, r'var/tmp/%s\b' % name)
         fields = REPO.split('\n/obj\n', 1)[1].split('/obj/after_load()', 1)[0]
         self.assertNotRegex(fields, r'var/(?!tmp/)(datum|obj|mob)/')
