@@ -106,6 +106,7 @@ var/global/list/factory_powered_drives = list()
 		factory_powered_drives -= src
 	update_icon()
 
+/// Advances every active factory drive by one step.
 /proc/factory_drives_step()
 	for (var/obj/structure/factory_drive/D in factory_active_drives.Copy())
 		if (QDELETED(D))

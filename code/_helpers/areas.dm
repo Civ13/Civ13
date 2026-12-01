@@ -75,12 +75,14 @@
 		return null
 	return turfs
 
+/// Returns a random turf of areatype that passes every predicate, or null if none.
 /proc/pick_area_turf(var/areatype, var/list/predicates)
 	var/list/turfs = get_area_turfs(areatype, predicates)
 	if (turfs && turfs.len)
 		return pick(turfs)
 
 #ifdef CIV13_ZONE_PERSISTENCE
+/// Returns TRUE when turf T passes every predicate in the list, checking the area snapshot epoch as it goes.
 /proc/persistence_area_predicates_true(turf/T, list/predicates, datum/persistence_area_registry_epoch/epoch)
 	require_persistence_area_snapshot(epoch)
 	if(!predicates) return TRUE

@@ -53,6 +53,7 @@
 	// page ref -> world.time its squint stops covering it
 	var/tmp/list/farsight_focus = null
 
+/// Resizes the nearsighted fog overlay to fit the client's current view.
 /client/proc/fit_sight_fog()
 	var/list/V = getviewsize(view)
 	var/w = V[1] * world.icon_size
@@ -61,6 +62,7 @@
 	sight_fog.transform = matrix(w / 480 * SIGHT_FOG_OVERSCAN, 0, 0, 0, h / 480 * SIGHT_FOG_OVERSCAN, 0)
 	sight_fog_view = view
 
+/// Removes the nearsighted fog overlay from the client's screen.
 /client/proc/clear_sight_fog()
 	if (sight_fog)
 		// Back to full strength, so the next showing is not stuck mid-squint.
@@ -69,10 +71,12 @@
 	sight_fog_turf = null
 	sight_fog_squinting = FALSE
 
+/// Returns TRUE when this mob wears glasses that correct vision.
 /mob/living/human/proc/has_corrective_eyewear()
 	var/obj/item/clothing/glasses/G = eyes
 	return istype(G) && G.corrects_vision
 
+/// Returns TRUE when this mob is nearsighted and has no corrective glasses.
 /mob/living/human/proc/needs_sight_fog()
 	if (stat == DEAD)
 		return FALSE
@@ -81,6 +85,7 @@
 	return !has_corrective_eyewear()
 
 // Called from handle_vision() every life tick; cheap when nothing changed.
+/// Shows, updates or removes the nearsighted fog on this mob's client.
 /mob/living/human/proc/update_sight_fog()
 	if (!client)
 		return
@@ -100,6 +105,7 @@
 		client.sight_fog_squinting = squint
 		animate(client.sight_fog, alpha = squint ? SIGHT_FOG_SQUINT_ALPHA : SIGHT_FOG_ALPHA, time = squint ? 10 : 3)
 
+/// Returns the multiplier on reading time for farsighted mobs without corrective eyewear.
 /mob/living/human/proc/farsight_reading_mult()
 	if (!find_trait("Farsighted") || has_corrective_eyewear())
 		return 1
@@ -107,6 +113,7 @@
 
 // Farsighted readers squint at a page before it opens. Never refuses for
 // good: a short wait, then the page opens as normal.
+/// Makes a farsighted user without corrective glasses squint at target for a short time before they can read it. Returns TRUE when they may read.
 /proc/farsight_can_read(mob/user, atom/target)
 	if (!ishuman(user))
 		return TRUE

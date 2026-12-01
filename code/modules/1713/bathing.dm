@@ -31,6 +31,7 @@
 
 // ---- bathing in open water --------------------------------------------------
 
+/// Verb that undresses and washes the player in the fresh water they stand in.
 /mob/living/human/verb/bathe()
 	set name = "Bathe"
 	set category = "IC"

@@ -20,13 +20,16 @@
 // world.time of its last send and "posts" to its board posts this hour.
 var/global/list/computer_lan_state = null
 
+/// Marks the LAN state as changed by bumping its revision.
 /proc/computer_lan_changed()
 	LAZYINITLIST(computer_lan_state)
 	computer_lan_state["revision"] = computer_lan_revision() + 1
 
+/// Returns the current LAN revision number.
 /proc/computer_lan_revision()
 	return computer_lan_state && computer_lan_state["revision"] ? computer_lan_state["revision"] : 0
 
+/// Returns the named table of the LAN state, creating it when missing.
 /proc/computer_lan_table(name)
 	LAZYINITLIST(computer_lan_state)
 	var/list/L = computer_lan_state[name]
@@ -55,6 +58,7 @@ var/global/list/computer_lan_state = null
 	var/list/dishes = null
 
 // Machines the network can carry: two on bare cable, else the powered ports.
+/// Returns the number of hosts this network's working switches can serve.
 /datum/data_network/proc/capacity()
 	var/ports = 0
 	for (var/obj/structure/data_switch/W in switches)
@@ -63,19 +67,23 @@ var/global/list/computer_lan_state = null
 	return max(COMPUTER_LAN_FREE_HOSTS, ports)
 
 // Whether anything here can carry traffic to another network.
+/// Returns TRUE when this network has a router, modem or dish bridging it elsewhere.
 /datum/data_network/proc/has_bridges()
 	return routers.len || modems.len || dishes.len
 
+/// Returns TRUE when this network has more hosts than its capacity.
 /datum/data_network/proc/overloaded()
 	return hosts.len > capacity()
 
 // Cabled machines, then the wireless ones its access points and cell towers
 // serve right now (wireless.dm). Worked out on each use: phones move.
+/// Returns this network's hosts plus its wireless members.
 /datum/data_network/proc/members()
 	return hosts + computer_wireless_members(src)
 
 // The cached network under a cable segment, rebuilt when anything changed.
 // Null when the cable is unusable or the network is past the rebuild cap.
+/// Returns the data network that LAN cable C belongs to, rebuilding it when needed, or null.
 /proc/computer_lan_network(obj/structure/data_lan_cable/C)
 	if (!C || !C.valid_segment())
 		return null
@@ -137,9 +145,11 @@ var/global/list/computer_lan_state = null
 	return N
 
 // The network under a tile's data cable, or null.
+/// Returns the data network of the LAN cable on turf T, or null.
 /proc/computer_lan_network_at(turf/T)
 	return isturf(T) ? computer_lan_network(locate(/obj/structure/data_lan_cable) in T) : null
 
+/// Returns name cleaned up for use as a computer host name.
 /proc/computer_clean_hostname(name)
 	name = uppertext(sanitize(copytext("[name]", 1, COMPUTER_HOSTNAME_MAX * 2)))
 	var/clean = ""
@@ -150,6 +160,7 @@ var/global/list/computer_lan_state = null
 	return copytext(clean, 1, COMPUTER_HOSTNAME_MAX + 1)
 
 // Text a player typed for a record: sanitised, filtered, no tabs, capped.
+/// Returns text cleaned and shortened to max_length for use on the computer network.
 /proc/computer_clean_text(text, max_length)
 	text = replacetext(replacetext("[text]", "\t", " "), ascii2text(13), "")
 	return trim(sanitize(apply_dictionary_replacements(text), max_length))
@@ -253,6 +264,7 @@ var/global/list/computer_lan_state = null
 // --- Rate limits and logs -------------------------------------------------------
 
 // "" when key may send now; records the send. Board posts also count per hour.
+/// Returns text explaining why key cannot send now, or null when it can.
 /proc/computer_send_refusal(key, post = FALSE)
 	if (!key)
 		return "Nobody is signed in to send that."
@@ -274,5 +286,6 @@ var/global/list/computer_lan_state = null
 	sends[key] = world.time
 	return ""
 
+/// Writes a computer network entry for key to the game log.
 /proc/computer_log(key, text)
 	log_game("COMPUTER: [key] [text]")

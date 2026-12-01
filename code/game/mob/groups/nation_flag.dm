@@ -8,6 +8,7 @@
 // Nothing here sleeps except the player's own dialogs.
 
 // The nation's flag as list(shape, field colour, charge colour), or null.
+/// Returns the flag of nation nid, or null.
 /proc/nation_flag_of(nid)
 	var/list/N = nid ? nation_registry[nid] : null
 	if (!islist(N) || !islist(N["flag"]))
@@ -18,11 +19,13 @@
 	var/list/arms = list(F[1], F[2], F[3])
 	return house_arms_valid(arms) ? arms : null
 
+/// Returns the text describing the flag of nation nid, or null.
 /proc/nation_flag_blazon(nid)
 	var/list/F = nation_flag_of(nid)
 	return F ? house_arms_blazon(list(F[1], F[2], F[3])) : null
 
 // The head faction's leader, or a nation's ruler, chooses the flag.
+/// Returns TRUE when this human may choose the flag of nation nid for faction.
 /mob/living/human/proc/nation_flag_may_choose(faction, id, nid)
 	if (!nid || !nation_home_faction(faction))
 		return FALSE
@@ -30,6 +33,7 @@
 		return TRUE
 	return map.is_faction_leader(src, faction) && nation_registry[nid]["head"] == id
 
+/// Lets this human choose a new flag for nation nid.
 /mob/living/human/proc/nation_flag_menu(faction, id, nid)
 	var/current = nation_flag_blazon(nid)
 	if (WWinput(src, current ? "The flag of [nation_registry[nid]["name"]] is [current]. Choose a new one?" : "[nation_registry[nid]["name"]] has no flag yet. Choose one?", "National Flag", "No", list("Yes", "No")) != "Yes")
@@ -52,6 +56,7 @@
 	nation_ask(list("op" = "flag", "faction" = id, "shape" = shape, "field" = tinctures[field], "charge" = tinctures[charge]), faction)
 
 // A citizen turns a banner of their own faction beside them into the flag.
+/// Lets this human raise the flag of nation nid.
 /mob/living/human/proc/nation_raise_flag(faction, nid)
 	var/list/F = nation_flag_of(nid)
 	if (!F)

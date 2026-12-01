@@ -47,6 +47,7 @@ var/global/list/computer_program_defs = null
 	desc = "Write, read, print and copy text files."
 	requires = list(COMPUTER_CAP_STORAGE)
 
+/// Returns the computer operating system definition with the given id.
 /proc/computer_os_def(id)
 	if (!computer_os_defs)
 		computer_os_defs = list()
@@ -55,6 +56,7 @@ var/global/list/computer_program_defs = null
 			computer_os_defs[O.id] = O
 	return computer_os_defs[id]
 
+/// Returns the computer program definition with the given id.
 /proc/computer_program_def(id)
 	if (!computer_program_defs)
 		computer_program_defs = list()

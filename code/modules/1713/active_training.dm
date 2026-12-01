@@ -5,20 +5,25 @@
 // and practice tools run continuously once started (TRAINING_STAMINA_DRAIN).
 #define EXERCISE_SET_WINDOW 300
 
+/// Returns the current world time used for exercise timing.
 /proc/exercise_time()
 	return world.time
 
 // Modern gear: the iron barbell and the treadmill.
+/// Returns TRUE when result_type is modern exercise equipment such as a barbell or treadmill.
 /proc/exercise_modern_gear(result_type)
 	return ispath(result_type, /obj/item/weapon/lifting_weight/barbell) || ispath(result_type, /obj/structure/treadwheel/treadmill)
 
+/// Returns TRUE when result_type is any kind of exercise equipment.
 /proc/exercise_gear(result_type)
 	return ispath(result_type, /obj/item/weapon/lifting_weight) || ispath(result_type, /obj/structure/treadwheel) || ispath(result_type, /obj/item/weapon/skipping_rope)
 
+/// Returns TRUE when the current map era allows building the exercise item result_type.
 /proc/exercise_recipe_era(result_type)
 	return !exercise_modern_gear(result_type) || (map && map.ordinal_age >= 8)
 
 // Crafting skill a piece of training gear asks of its builder.
+/// Returns the crafting skill needed to build the exercise item result_type.
 /proc/exercise_build_skill(result_type)
 	if (exercise_modern_gear(result_type))
 		return 105
@@ -26,6 +31,7 @@
 		return 0
 	return 30
 
+/// Returns TRUE when H may build result_type, checking consciousness, era and crafting skill for exercise gear.
 /proc/exercise_can_build(mob/living/human/H, result_type)
 	if (!exercise_gear(result_type))
 		return TRUE
@@ -44,6 +50,7 @@
 /mob/living/human/persistence_runtime_var(key)
 	return (key in list("exercise_rest_epoch", "exercise_equipment", "exercise_carry", "survival_rest_since", "survival_actions", "survival_workload", "survival_ordinary_actions", "survival_heavy_actions", "exercise_token")) || ..()
 
+/// Recovers exercise fatigue for time spent resting since the last exercise.
 /mob/living/human/proc/recover_exercise()
 	var/now = exercise_time()
 	if (exercise_rest_epoch < 0 || now < exercise_rest_epoch)
@@ -54,6 +61,7 @@
 		exercise_rest_epoch += rest * 600
 	exercise_fatigue = clamp(exercise_fatigue, 0, 6)
 
+/// Cancels the current exercise set and ends it on the equipment being used.
 /mob/living/human/proc/cancel_exercise()
 	var/datum/E = exercise_equipment
 	exercise_equipment = null
@@ -69,11 +77,13 @@
 		T.end_set()
 
 // Hold a set or a run open for `window`, then let it lapse by itself.
+/// Marks equipment E as in use and cancels the set if it is not continued within window.
 /mob/living/human/proc/hold_exercise(datum/E, window = EXERCISE_SET_WINDOW)
 	exercise_equipment = E
 	exercise_token++
 	addtimer(CALLBACK(src, PROC_REF(lapse_exercise), exercise_token), window)
 
+/// Cancels the set and tells the player they rested too long when token is still current.
 /mob/living/human/proc/lapse_exercise(token)
 	if (token != exercise_token || !exercise_equipment)
 		return
@@ -82,9 +92,11 @@
 
 // Any training session in progress: a weight, rope or wheel set, floor
 // exercises or a practice tool.
+/// Returns a true value while the mob is exercising, doing floor exercise or practising a skill.
 /mob/living/human/proc/training_in_progress()
 	return exercise_equipment || floor_exercise_busy || scholar_practising
 
+/// Verb that stops the player's current training session.
 /mob/living/human/verb/stop_exercise()
 	set name = "Stop Exercise"
 	set category = "IC"
@@ -96,27 +108,32 @@
 	to_chat(src, "You stop training.")
 
 // Continuous training: the stamina `duration` deciseconds of it costs.
+/// Returns the stamina a training session of the given duration costs this mob.
 /mob/living/human/proc/training_stamina_cost(duration)
 	return stats["stamina"][2] * TRAINING_STAMINA_DRAIN * duration / 10
 
 // Whether there is breath left for `duration` more deciseconds, or, when
 // starting, enough to begin a session at all.
+/// Returns TRUE when the mob has enough stamina for a session of duration, with a higher minimum when starting.
 /mob/living/human/proc/training_has_stamina(duration, starting = FALSE)
 	var/needed = training_stamina_cost(duration)
 	if (starting)
 		needed = max(needed, stats["stamina"][2] * TRAINING_STAMINA_START)
 	return stats["stamina"][1] >= needed
 
+/// Deducts the stamina cost of a training session of duration.
 /mob/living/human/proc/training_spend_stamina(duration)
 	stats["stamina"][1] = max(0, stats["stamina"][1] - training_stamina_cost(duration))
 
 // Whether a finished set can pay: hunger, thirst and the skill cap end a
 // session, but fatigue only pauses the gains while the session goes on, so a
 // long session earns what resting between sets by hand would.
+/// Returns TRUE when the mob is too fatigued to keep exercising.
 /mob/living/human/proc/exercise_fatigued()
 	recover_exercise()
 	return exercise_fatigue >= 6
 
+/// Returns a message when hunger or thirst stops the mob from training, or null when it can continue.
 /mob/living/human/proc/exercise_need_refusal()
 	if (nutrition < 50)
 		return "You are too hungry to keep training."
@@ -125,6 +142,7 @@
 	return null
 
 // Whether the body can gain from training now, with the reason when it cannot.
+/// Returns a message explaining why the mob cannot start exercising, or null when it can.
 /mob/living/human/proc/exercise_refusal()
 	recover_exercise()
 	if (exercise_fatigue >= 6)
@@ -136,6 +154,7 @@
 	return null
 
 // One finished set or run: the hunger, thirst and fatigue it costs.
+/// Adds fatigue and drains nutrition and water for one exercise action.
 /mob/living/human/proc/exercise_spend(fatigue = 2)
 	exercise_fatigue = min(6, exercise_fatigue + fatigue)
 	nutrition = max(0, nutrition - 2 * fatigue)
@@ -143,6 +162,7 @@
 
 // Pay one skill. `rate` is the fractional gain before fatigue; gains halve at
 // 1.0 and stop at `cap`. Returns FALSE when the skill is already at the cap.
+/// Raises the named skill through exercise at the given rate up to cap. Returns FALSE when it cannot improve.
 /mob/living/human/proc/exercise_reward(skill, rate, cap, scale = 1)
 	var/list/values = stats[skill]
 	if (!islist(values) || values[1] < 10 || values[1] >= cap || values[2] >= cap)
@@ -154,6 +174,7 @@
 // Pay `steps` 0.1% steps of skill (fractions carry over to the next payment),
 // clamped to cap. adaptStat rounds to 0.1%; the + 0.001 keeps a binary float
 // clear of landing just under the step after its division.
+/// Converts fractional skill steps into whole stat gains, carrying the remainder. Returns the whole steps paid.
 /mob/living/human/proc/exercise_pay_steps(skill, steps, cap)
 	if (!islist(exercise_carry))
 		exercise_carry = list()

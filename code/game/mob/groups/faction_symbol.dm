@@ -36,15 +36,18 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // (faction_creation.dm), where no faction exists yet to key a store by.
 // ------------------------------------------------------------
 
+/// Returns the list index of the symbol grid cell at x and y.
 /proc/faction_symbol_grid_index(x, y)
 	return (y - 1) * FACTION_SYMBOL_SIZE + x
 
+/// Returns a new faction symbol grid filled with white.
 /proc/faction_symbol_new_grid()
 	var/list/grid = new/list(FACTION_SYMBOL_SIZE * FACTION_SYMBOL_SIZE)
 	for (var/i = 1, i <= grid.len, i++)
 		grid[i] = "#FFFFFF"
 	return grid
 
+/// Returns TRUE when every cell of grid is white.
 /proc/faction_symbol_grid_is_blank(list/grid)
 	for (var/i = 1, i <= grid.len, i++)
 		if (grid[i] != "#FFFFFF")
@@ -57,6 +60,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // TOP (matching the UI's top-down rendering), so the y axis is flipped here.
 // GetPixel() returns null for fully transparent pixels -- those become plain
 // background, so the grid never holds anything but a real color string.
+/// Stamps the banner shape named shape onto grid.
 /proc/faction_symbol_stamp_grid(list/grid, shape)
 	if (!(shape in faction_symbol_shapes))
 		return
@@ -71,6 +75,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // same-colored pixel with new_color. Iterative (own stack), not recursive --
 // a 32x32 grid can be up to 1024 cells deep in a pathological case, more
 // than comfortably safe for DM's call stack.
+/// Flood fills the region of grid at x and y with new_color, recording an undo step on undo_stack.
 /proc/faction_symbol_bucket_fill_grid(list/grid, x, y, new_color, list/undo_stack)
 	if (!isnum(x) || !isnum(y) || x != round(x) || y != round(y) || x < 1 || x > FACTION_SYMBOL_SIZE || y < 1 || y > FACTION_SYMBOL_SIZE)
 		return
@@ -106,6 +111,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // parameter separator by BYOND's href parsing) onto a grid in the given
 // color. The cell string is player-controlled input, so every coordinate is
 // re-validated here regardless of what the client claims to have painted.
+/// Paints the cells listed in cells_string onto grid with color.
 /proc/faction_symbol_apply_stroke(list/grid, cells_string, color)
 	if (!cells_string)
 		return
@@ -135,12 +141,14 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // FACTION_SYMBOL_UNDO_MAX deep it's small change memory-wise.
 // ------------------------------------------------------------
 
+/// Saves a copy of grid on the undo stack, dropping the oldest when it is full.
 /proc/faction_symbol_push_undo(list/stack, list/grid)
 	stack += list(grid.Copy())
 	if (stack.len > FACTION_SYMBOL_UNDO_MAX)
 		stack.Cut(1, stack.len - FACTION_SYMBOL_UNDO_MAX + 1)
 
 // Returns the popped snapshot, or null if there's nothing to undo.
+/// Removes and returns the latest grid from the undo stack, or null when empty.
 /proc/faction_symbol_pop_undo(list/stack)
 	if (!stack || !stack.len)
 		return null
@@ -253,6 +261,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // the same hue) unless the drawing itself only really uses one hue family.
 // ------------------------------------------------------------
 
+/// Returns the red, green and blue values of a hex colour as a list.
 /proc/hex2rgb_list(hex)
 	if (copytext(hex, 1, 2) == "#")
 		hex = copytext(hex, 2)
@@ -260,6 +269,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 
 // Hue in degrees (0-360). Avoids DM's % operator on negative operands
 // (sign behaviour there isn't worth relying on) by adjusting with plain ifs.
+/// Returns the hue of a hex colour.
 /proc/hex2hue(hex)
 	var/list/c = hex2rgb_list(hex)
 	var/r = c[1] / 255
@@ -284,6 +294,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 	return hue
 
 // Shifts a color toward white (factor > 0) or black (factor < 0).
+/// Returns hex colour with its lightness scaled by factor.
 /proc/shift_color_lightness(hex, factor)
 	var/list/c = hex2rgb_list(hex)
 	var/r = c[1]
@@ -392,6 +403,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 	host = null
 	editor_map = null
 
+/// Returns TRUE when the editor still matches its owner's current faction.
 /datum/nano_module/faction_symbol_editor/proc/matches_current_faction()
 	if (QDELETED(owner) || !map || editor_map != map || !faction || faction == "none")
 		return FALSE
@@ -400,6 +412,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 		faction = owner.civilization
 	return owner.civilization == faction
 
+/// Returns TRUE when the owner may still edit the symbol, being the leader and able to act.
 /datum/nano_module/faction_symbol_editor/proc/can_edit()
 	return !QDELETED(src) && matches_current_faction() && !owner.stat && owner.active_faction_symbol_editor == src && map.is_faction_leader(owner, faction)
 
@@ -492,6 +505,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // afterwards -- a leader-only "modify what exists" action, granted/revoked
 // alongside the other leader verbs at every point where custom-faction
 // leadership changes hands.
+/// Verb to open the editor for your faction's symbol.
 /mob/living/human/proc/design_faction_symbol()
 	set name = "Modify Faction Symbol"
 	set category = "Faction"
@@ -506,6 +520,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 	var/datum/nano_module/faction_symbol_editor/editor = faction_symbol_editor_for_current_faction()
 	editor.ui_interact(src)
 
+/// Returns this human's symbol editor for their current faction, opening a new one if needed.
 /mob/living/human/proc/faction_symbol_editor_for_current_faction()
 	if (!QDELETED(active_faction_symbol_editor) && active_faction_symbol_editor.owner == src && active_faction_symbol_editor.matches_current_faction())
 		return active_faction_symbol_editor
@@ -513,6 +528,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 	active_faction_symbol_editor = new(src, src)
 	return active_faction_symbol_editor
 
+/// Closes this human's faction symbol editor.
 /mob/living/human/proc/close_faction_symbol_editor()
 	var/datum/nano_module/faction_symbol_editor/editor = active_faction_symbol_editor
 	active_faction_symbol_editor = null
@@ -522,10 +538,12 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 // Paired grant/revoke helpers, mirroring make_commander()/remove_commander()
 // in officer.dm. The verb also re-checks is_faction_leader() itself, so a
 // stale grant is harmless -- these just keep the Faction panel honest.
+/// Gives this human the faction symbol and rename verbs.
 /mob/living/human/proc/grant_faction_symbol_editor()
 	verbs += /mob/living/human/proc/design_faction_symbol
 	grant_faction_rename()
 
+/// Takes the faction symbol and rename verbs away and closes the editor.
 /mob/living/human/proc/remove_faction_symbol_editor()
 	verbs -= /mob/living/human/proc/design_faction_symbol
 	close_faction_symbol_editor()

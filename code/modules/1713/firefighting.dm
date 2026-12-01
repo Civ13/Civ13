@@ -202,6 +202,7 @@
 
 // Smothering with whatever hide or cloth is in hand: poor odds, no knowledge
 // needed, and the top piece may scorch away.
+/// Smothers fire F with stack S used by user. Returns TRUE when the attempt was made.
 /proc/smother_fire_with_stack(obj/item/stack/S, obj/effect/fire/F, mob/user)
 	if (QDELETED(S) || QDELETED(F) || !user)
 		return FALSE

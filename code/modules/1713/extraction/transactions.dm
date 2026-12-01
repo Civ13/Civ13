@@ -33,6 +33,7 @@
 	var/tmp/closed = FALSE
 	var/tmp/locked = FALSE
 
+/// Opens a transaction session for owner. Returns the session, or null with last_error set.
 /datum/extraction_service/proc/open(owner)
 	last_error = null
 	if (owner in list("extractionvendor", "extractionmarket"))
@@ -71,9 +72,11 @@
 	sessions[owner] = S
 	return S
 
+/// Returns TRUE while the session is open, unlocked and the current one for its owner.
 /datum/extraction_session/proc/active()
 	return !closed && !locked && service && service.settlement_ready() && service.sessions[owner] == src
 
+/// Validates and saves the candidate profile. Returns TRUE on success, locking the session on a failed write.
 /datum/extraction_session/proc/commit(list/candidate)
 	if (!active()) return FALSE
 	if (!isnull(candidate["garage"]) && !islist(service.store.recovery_ids(candidate))) return FALSE
@@ -86,14 +89,17 @@
 	profile = candidate
 	return TRUE
 
+/// Returns a deep copy of the session's profile.
 /datum/extraction_session/proc/copy_profile()
 	return json_decode(json_encode(profile))
 
+/// Returns the stash capacity of the session's profile.
 /datum/extraction_session/proc/capacity()
 	return extraction_profile_capacity(profile)
 
 // Entries are opaque equipment graphs here; the production codec validates the
 // actual type/field/content schema before any game object is materialized.
+/// Returns TRUE when entries is a valid set of saved items within max_roots.
 /datum/extraction_session/proc/valid_entries(list/entries, max_roots)
 	if (!islist(entries) || entries.len > max_roots) return FALSE
 	var/list/ids = list()
@@ -130,6 +136,7 @@
 
 // Persist the debit before returning equipment to the caller. Caller must
 // retire its home representations before materializing any raid representation.
+/// Returns TRUE when type_name is a kind of item that can be insured.
 /proc/extraction_insurable_type_name(type_name)
 	if (!istext(type_name)) return FALSE
 	for (var/prefix in list("/obj/item/weapon/gun", "/obj/item/weapon/attachment", "/obj/item/weapon/gun_mount", "/obj/item/ammo_magazine", "/obj/item/clothing", "/obj/item/weapon/storage", "/obj/item/weapon/material", "/obj/item/blackpowder_part"))
@@ -138,6 +145,7 @@
 
 // Shared pure price calculation lets the durable group journal recompute each
 // member's premium without live sessions, client prompts or item constructors.
+/// Plans an insurance quote for the selected items. Returns the candidate profile, or null when it is not possible.
 /datum/extraction_session/proc/plan_insurance_quote(list/selected_ids, round_id, require_active = TRUE)
 	if ((require_active && !active()) || profile["state"] != "home" || !islist(selected_ids) || selected_ids.len > 16 || !istext(round_id) || !length(round_id) || length(round_id) > 64 || !valid_entries(profile["stash"], capacity())) return null
 	var/list/wanted = list()
@@ -162,6 +170,7 @@
 	payment.Cut(cost + 1)
 	return list("revision" = profile["revision"], "round" = round_id, "selected" = selected_ids.Copy(), "insured" = insured, "payment" = payment, "cost" = cost)
 
+/// Plans starting a raid with the selected items, faction, insurance and payment. Returns the plan with the candidate profile, or null when it is not allowed.
 /datum/extraction_session/proc/plan_raid(list/selected_ids, raid_faction = "PMC", list/insured_ids, insurance_round, list/payment_ids, expected_revision, require_active = TRUE)
 	if ((require_active && !active()) || profile["state"] != "home" || !islist(selected_ids) || selected_ids.len > 16 || !(raid_faction in list("PMC", "Scav"))) return null
 	if (!isnull(expected_revision) && expected_revision != profile["revision"]) return null
@@ -216,6 +225,7 @@
 	candidate["raid_faction"] = raid_faction
 	return list("candidate" = candidate, "sequence" = candidate["raid_sequence"], "issued" = issued)
 
+/// Starts a raid with the selected items and saves the profile. Returns the raid sequence and issued items, or null on failure.
 /datum/extraction_session/proc/begin_raid(list/selected_ids, raid_faction = "PMC", list/insured_ids, insurance_round, list/payment_ids, expected_revision)
 	var/list/plan = plan_raid(selected_ids, raid_faction, insured_ids, insurance_round, payment_ids, expected_revision)
 	if (!plan || !commit(plan["candidate"])) return null
@@ -223,6 +233,7 @@
 
 // Compose a selected owned garage debit with an already planned group loadout.
 // This pure projection is also recomputed while repairing the shared journal.
+/// Adds the stored garage vehicle, matched by id and digest, to a raid plan. Returns the updated plan, or null.
 /datum/extraction_session/proc/plan_group_vehicle(list/plan, vehicle_id, vehicle_digest)
 	if (!islist(plan) || !islist(profile["garage"]) || profile["garage"].len != 1 || !service.store.valid_garage(profile["garage"])) return null
 	var/list/vehicle = profile["garage"][1]
@@ -232,6 +243,7 @@
 	candidate["vehicle_issued"] = list("id" = vehicle_id, "sequence" = plan["sequence"], "digest" = vehicle_digest)
 	return plan
 
+/// Plans returning loot and a vehicle from a raid, paying fee. Returns the candidate profile, or null when invalid.
 /datum/extraction_session/proc/plan_vehicle_return(list/loot, list/vehicle, fee = 0)
 	if (profile["state"] != "raid" || !valid_entries(loot, 16)) return null
 	if (!isnum(fee) || fee < 0 || fee > 1000000 || round(fee) != fee || profile["credits"] < fee) return null
@@ -250,6 +262,7 @@
 	candidate["state"] = "home"
 	return candidate
 
+/// Completes a raid by banking loot and paying fee. Returns TRUE on success.
 /datum/extraction_session/proc/extract(sequence, list/loot, fee = 0)
 	if (!active() || profile["state"] != "raid" || sequence != profile["raid_sequence"] || !valid_entries(loot, 16)) return FALSE
 	if (!isnum(fee) || fee < 0 || fee > 1000000 || round(fee) != fee || profile["credits"] < fee) return FALSE
@@ -262,6 +275,7 @@
 	candidate["state"] = "home"
 	return commit(candidate)
 
+/// Ends a raid without banking anything and returns the profile to home. Returns TRUE on success.
 /datum/extraction_session/proc/forfeit(sequence)
 	if (!active() || profile["state"] != "raid" || sequence != profile["raid_sequence"]) return FALSE
 	var/list/candidate = copy_profile()
@@ -270,6 +284,7 @@
 
 // Credit shipped roots while keeping the raid active. Stable node identities in
 // the stash reject replay and overlapping nested shipments without receipt growth.
+/// Adds shipment to the stash during a raid. Returns TRUE on success.
 /datum/extraction_session/proc/deposit(sequence, list/shipment)
 	if (!active() || profile["state"] != "raid" || sequence != profile["raid_sequence"] || !valid_entries(shipment, 16) || !shipment.len) return FALSE
 	var/list/candidate = copy_profile()
@@ -281,6 +296,7 @@
 
 // Only home sessions may replace their materialized home stash. Integration
 // holds a session lock around serialization and freezes interactions until commit.
+/// Saves the items and garage the player holds at home. Returns TRUE on success.
 /datum/extraction_session/proc/checkpoint_home(list/entries, list/garage)
 	if (!active() || profile["state"] != "home" || !valid_entries(entries, capacity())) return FALSE
 	var/list/candidate = copy_profile()
@@ -289,10 +305,12 @@
 	return commit(candidate)
 
 // Upgrades consume whole stored salvage entries in the same durable snapshot.
+/// Upgrades the home level using the given salvage. Returns TRUE on success.
 /datum/extraction_session/proc/upgrade(list/salvage_ids)
 	var/list/candidate = plan_upgrade(salvage_ids)
 	return islist(candidate) && commit(candidate)
 
+/// Plans a home level upgrade paid with salvage_ids. Returns the candidate profile, or null when not possible.
 /datum/extraction_session/proc/plan_upgrade(list/salvage_ids, require_active = TRUE)
 	if ((require_active && !active()) || !islist(profile) || profile["state"] != "home" || profile["level"] >= 4 || !islist(salvage_ids) || salvage_ids.len != profile["level"] * 5) return null
 	var/list/wanted = list()
@@ -313,6 +331,7 @@
 	candidate["level"]++
 	return candidate
 
+/// Closes the session and detaches it from its service.
 /datum/extraction_session/proc/close()
 	if (service && service.sessions[owner] == src) service.sessions -= owner
 	closed = TRUE
@@ -322,6 +341,7 @@
 // Issued claims are evidence, not stash ownership or payout instructions.
 // Recovery tokens are credited atomically with extraction/shipment and survive
 // subsequent stash consumption. No caller may clear them before reconciliation.
+/// Returns TRUE when the insurance claim and recovery lists of profile P are well formed.
 /datum/extraction_service/proc/insurance_profile_valid(list/P)
 	if (!islist(P)) return FALSE
 	var/list/claims = P["insurance_claims"]
@@ -356,6 +376,7 @@
 
 // Claiming a return moves graphs between two persisted account partitions.
 // The caller materializes only after commit, while its normal home freeze holds.
+/// Claims the selected insurance mail items into the stash. Returns the claim result, or null on failure.
 /datum/extraction_session/proc/claim_insurance_mail(list/selected_ids)
 	if (!active() || profile["state"] != "home" || !islist(selected_ids) || !selected_ids.len || selected_ids.len > 16) return null
 	if (profile["stash"].len + selected_ids.len > capacity()) return null
@@ -374,6 +395,7 @@
 
 // Historical unstamped records conservatively wait another full completion.
 // The timestamp is persisted once, so inspection/reconnect cannot reset it.
+/// Stamps old style insurance mailbox entries with the completed generation. Returns TRUE on success.
 /datum/extraction_session/proc/stamp_legacy_mail(generation)
 	if (!extraction_insurance_generation(generation) || generation >= 16777215) return FALSE
 	var/list/candidate = copy_profile()
@@ -389,6 +411,7 @@
 	candidate["insurance_mailbox"] = list()
 	return mail.transact(src, operations, candidate)
 
+/// Returns a page of the owner's insurance mail starting at cursor, or null when unavailable.
 /datum/extraction_session/proc/inspect_insurance_mail(cursor)
 	if (!active() || profile["state"] != "home") return null
 	var/datum/extraction_insurance_returns/gate = service.insurance_gate
@@ -396,6 +419,7 @@
 	var/datum/extraction_mail_store/mail = service.mail_service()
 	return mail.inspect(owner, profile["revision"], gate.profile["completed_generation"], cursor)
 
+/// Records recovered insured items on the candidate profile. Returns the result of the update.
 /datum/extraction_session/proc/record_insurance_recovery(list/candidate, list/entries)
 	var/list/recovered = candidate["insurance_recovered"]
 	if (!recovered) recovered = list()

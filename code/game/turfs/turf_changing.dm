@@ -2,6 +2,7 @@
 /// first: a cell there that opens forms the unformed rock around it.
 var/global/list/underground_live_levels = list()
 
+/// Hook called when the ground below this turf is opened. Does nothing by default.
 /turf/proc/underground_opened()
 	return
 
@@ -86,6 +87,7 @@ var/global/list/underground_live_levels = list()
 		power_point_barrier_changed(W)
 	return W
 
+/// Copies direction, icon and decals from other onto this turf. Returns FALSE when other is not the same type.
 /turf/proc/transport_properties_from(turf/other)
 	if(!istype(other, src.type))
 		return FALSE

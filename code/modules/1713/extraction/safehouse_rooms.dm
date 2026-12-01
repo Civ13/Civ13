@@ -2,10 +2,12 @@
 // parts, materials and money from the private room, are kept in the account
 // profile, and take on timed work that runs in real time, even while offline.
 
+/// Returns the cached table of safehouse rooms.
 /proc/extraction_safehouse_rooms()
 	var/static/list/rooms = safehouse_rooms_rooms_table()
 	return rooms
 
+/// Builds the table of safehouse rooms with their descriptions and upgrade costs.
 /proc/safehouse_rooms_rooms_table()
 	return list(
 		"racks" = list("name" = "Storage racks", "about" = "8 more stash spaces per level, up to 64.", "costs" = list(
@@ -24,10 +26,12 @@
 			list("/obj/item/extraction_salvage" = 5, "GBP" = 150),
 			list("EUR" = 400, "GBP" = 300))))
 
+/// Returns the cached table of workbench recipes.
 /proc/extraction_safehouse_recipes()
 	var/static/list/recipes = safehouse_rooms_recipes_table()
 	return recipes
 
+/// Builds the table of workbench recipes with their room, level, time and inputs.
 /proc/safehouse_rooms_recipes_table()
 	return list(
 		"handle" = list("label" = "Wooden handle", "room" = "workbench", "level" = 1, "minutes" = 5, "inputs" = list("/obj/item/stack/material/wood" = 2), "type" = /obj/item/weapon/material/handle),
@@ -38,6 +42,7 @@
 		"splints" = list("label" = "2 splints", "room" = "medstation", "level" = 1, "minutes" = 10, "inputs" = list("/obj/item/stack/material/wood" = 4), "type" = /obj/item/stack/medical/splint, "amount" = 2),
 		"bandage_bale" = list("label" = "15 cloth bandages", "room" = "medstation", "level" = 2, "minutes" = 20, "inputs" = list("/obj/item/stack/material/cloth" = 8), "type" = /obj/item/stack/medical/bruise_pack/bint, "amount" = 15))
 
+/// Returns player facing text listing the money and items in needs.
 /proc/extraction_needs_text(list/needs)
 	var/list/parts = list()
 	for (var/key in needs)

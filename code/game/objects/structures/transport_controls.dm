@@ -3,6 +3,7 @@
 // Vehicle and crew controls held by a mob that passes out or dies go back to
 // the vehicle or seat they belong to, so the hands empty like any other item.
 // The mob keeps its place; clicking the vehicle or seat again picks them up.
+/// Returns vehicle control item W to the vehicle its driver was using. Returns TRUE if it was handled.
 /mob/living/human/proc/return_vehicle_control(var/obj/item/W)
 	if (!W || W.loc != src)
 		return FALSE

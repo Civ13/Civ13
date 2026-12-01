@@ -96,6 +96,7 @@ proc/cone(atom/center = usr, dir = NORTH, list/list = oview(center))
 	for (var/atom/O in list) if (!O.InCone(center, dir)) list -= O
 	return list
 
+/// Updates this mob's vision cone display. Does nothing by default.
 /mob/proc/update_vision_cone()
 	return
 

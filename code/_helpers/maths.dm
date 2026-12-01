@@ -1,10 +1,13 @@
 // random decimals
+/// Returns a random number between low and high with two decimal places.
 /proc/random_decimal(var/low, var/high)
 	return (rand(smart_round(low*100), smart_round(high*100)))/100
 
+/// Returns the linear blend of a and b at fraction t.
 /proc/mix_value(var/a, var/b, var/t)
 	return a + (b - a) * t
 
+/// Rounds num to the nearest whole number, rounding halves down.
 /proc/smart_round(var/num)
 	var/_ceil = ceil(num)
 	var/_floor = round(num)
@@ -18,6 +21,7 @@
 	// we're equally far from the ceiling and the floor, return the floor
 	return _floor
 
+/// Returns the angle in degrees of the point x, y, with sign following y.
 /proc/Atan2(x, y)
 	if (!x && !y) return FALSE
 	var/a = arccos(x / sqrt(x*x + y*y))
@@ -38,5 +42,6 @@
 #define SCRIPT_MAX_REPLACEMENTS_ALLOWED 200
 // --- List operations (lists known as vectors in n_script) ---
 
+/// Returns TRUE when x is a datum, client or list.
 /proc/isobject(x)
 	return (istype(x, /datum) || istype(x, /client) || islist(x))

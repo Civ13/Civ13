@@ -83,9 +83,11 @@
 					ghostize()
 			if (src)
 				qdel(src)
+/// Mangles the mob, by default crushing it.
 /mob/proc/maim()
 	crush()
 
+/// Kills the mob, releasing visuals and setting it dead. Returns FALSE if it was already dead.
 /mob/proc/death(gibbed, deathmessage="seizes up and falls limp...")
 
 	if (stat == DEAD)

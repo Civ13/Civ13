@@ -23,6 +23,7 @@
 
 // Why this person can't push themselves up right now, or null when they can.
 // ignore_cooldown is used while an attempt is already under way.
+/// Returns text explaining why this mob cannot get up now, or null if they can.
 /mob/living/human/proc/get_up_blocker(ignore_cooldown = FALSE, ignore_stamina = FALSE)
 	if (stat)
 		return "You can't get up while you're out cold."
@@ -47,6 +48,7 @@
 		return "You need to catch your breath before trying again."
 	return null
 
+/// Returns TRUE when any limb in limbs is present and usable.
 /mob/living/human/proc/get_up_has_limb(list/limbs)
 	for (var/limb in limbs)
 		var/obj/item/organ/external/E = organs_by_name[limb]
@@ -56,6 +58,7 @@
 
 // Longer knockdowns take longer to shake off, but it is always quicker than
 // waiting it out: about 0.6 s per remaining knockdown tick, 2 to 8 seconds.
+/// Returns the time in ticks this mob takes to get up, longer when handcuffed or weak.
 /mob/living/human/proc/get_up_delay()
 	var/delay = Clamp(weakened * 6, 20, 80)
 	if (handcuffed)
@@ -68,6 +71,7 @@
 	return try_get_up()
 
 // Resist while knocked down: a short, interruptible push back to your feet.
+/// Starts getting up from being knocked down. Returns FALSE and warns the mob if something stops them.
 /mob/living/human/proc/try_get_up()
 	var/blocker = get_up_blocker()
 	if (blocker)
@@ -104,6 +108,7 @@
 	finish_get_up()
 	return TRUE
 
+/// Finishes getting up: clears knockdown and resting and shows the messages.
 /mob/living/human/proc/finish_get_up()
 	SetWeakened(0)
 	resting = 0
@@ -112,6 +117,7 @@
 	visible_message(SPAN_NOTICE("[src] gets back up."), SPAN_NOTICE("You get back on your feet."))
 
 // Shown once every few minutes when a knockdown starts.
+/// Occasionally hints how to get up sooner after a knockdown, if was_weakened is false and the knockdown is long.
 /mob/living/human/proc/get_up_hint(was_weakened)
 	if (was_weakened || weakened < 3 || stat || !client || world.time < next_get_up_hint)
 		return
@@ -124,6 +130,7 @@
 
 // The limbs a free hand can reach to press on. A hand can't press on its own
 // arm, so the other hand has to cover those.
+/// Returns the limbs that cannot be pressed on while pressing_hand is in use.
 /mob/living/human/proc/self_pressure_blocked_limbs(pressing_hand)
 	if (pressing_hand == "l_hand")
 		return list("l_hand", "l_arm")
@@ -131,6 +138,7 @@
 
 // Choose where to press: the aimed limb when it bleeds, otherwise the worst
 // bleeding limb the free hand can reach. Returns the zone or null.
+/// Returns the zone to press on: the aimed target_zone if it bleeds, otherwise the worst bleeding limb.
 /mob/living/human/proc/self_pressure_zone(target_zone, pressing_hand)
 	var/list/blocked = self_pressure_blocked_limbs(pressing_hand)
 	var/obj/item/organ/external/aimed = get_organ(target_zone)
@@ -150,6 +158,7 @@
 // Grab intent on yourself. Aimed at the groin while it isn't bleeding and you
 // are about to wet or soil yourself, you hold it in (shit_piss.dm); otherwise a
 // free hand presses on a wound or holds a broken bone.
+/// Handles a self grab on target_zone, holding it in or pressing on a wound. Returns TRUE when it did something.
 /mob/living/human/proc/self_grab(target_zone)
 	if (target_zone == "groin" && (holding_it_in || excrement_urgent()))
 		var/obj/item/organ/external/groin = get_organ("groin")
@@ -158,6 +167,7 @@
 	return try_self_pressure(target_zone)
 
 // Grab intent on yourself with an empty hand: press on a bleeding wound.
+/// Tries to press a free hand on a bleeding wound at target_zone. Returns TRUE when pressure was applied.
 /mob/living/human/proc/try_self_pressure(target_zone)
 	if (stat || paralysis)
 		return FALSE
@@ -200,18 +210,21 @@
 		return FALSE
 	return apply_pressure(src, zone)
 
+/// Returns the limb that pressing_hand is pressing on, or null.
 /mob/living/human/proc/self_pressure_hand_limb(pressing_hand)
 	var/obj/item/organ/external/E = pressing_hand == "l_hand" ? self_pressure_l : self_pressure_r
 	if (E && (E.owner != src || E.applied_pressure != src))
 		E = null
 	return E
 
+/// Records the limb E that pressing_hand is pressing on.
 /mob/living/human/proc/set_self_pressure_hand(pressing_hand, obj/item/organ/external/E)
 	if (pressing_hand == "l_hand")
 		self_pressure_l = E
 	else
 		self_pressure_r = E
 
+/// Lets go of the wound pressed by pressing_hand and tells the mob.
 /mob/living/human/proc/release_self_pressure(pressing_hand)
 	var/obj/item/organ/external/E = self_pressure_hand_limb(pressing_hand)
 	set_self_pressure_hand(pressing_hand, null)
@@ -221,6 +234,7 @@
 
 // TRUE while the user still has a free hand on the wound: their own empty hand
 // for themselves, or a grab on the patient for someone else.
+/// Returns TRUE while user can keep pressing on organ with pressing_hand.
 /mob/living/human/proc/still_pressing(mob/living/user, pressing_hand, obj/item/organ/external/organ)
 	if (QDELETED(user) || user.stat || user.paralysis)
 		return FALSE
@@ -239,6 +253,7 @@
 	return FALSE
 
 // TRUE while this hand is empty, working and its owner is awake enough to use it.
+/// Returns TRUE when which_hand is empty and its hand limb works.
 /mob/living/human/proc/self_hand_free(which_hand)
 	if (stat || paralysis)
 		return FALSE
@@ -249,6 +264,7 @@
 
 // Holding a broken bone still with a free hand: a temporary splint. It lasts
 // while the hand stays empty and the bone is still broken and unsplinted.
+/// Returns TRUE when E is a broken, unsplinted limb that which_hand can brace.
 /mob/living/human/proc/self_brace_reachable(obj/item/organ/external/E, which_hand)
 	if (!E || E.owner != src || !(E.status & ORGAN_BROKEN) || (E.status & ORGAN_SPLINTED))
 		return FALSE
@@ -257,6 +273,7 @@
 	return !E.hand_braced()
 
 // The aimed broken limb, otherwise the worst loose break this hand can reach.
+/// Returns the limb to brace with which_hand, preferring the one aimed at in target_zone.
 /mob/living/human/proc/self_brace_target(target_zone, which_hand)
 	var/obj/item/organ/external/aimed = get_organ(target_zone)
 	if (self_brace_reachable(aimed, which_hand))
@@ -272,18 +289,21 @@
 			best = E
 	return best
 
+/// Returns the limb that which_hand is bracing, or null.
 /mob/living/human/proc/self_brace_hand_limb(which_hand)
 	var/obj/item/organ/external/E = which_hand == "l_hand" ? self_brace_l : self_brace_r
 	if (E && E.owner != src)
 		E = null
 	return E
 
+/// Records the limb E that which_hand is bracing.
 /mob/living/human/proc/set_self_brace_hand(which_hand, obj/item/organ/external/E)
 	if (which_hand == "l_hand")
 		self_brace_l = E
 	else
 		self_brace_r = E
 
+/// Starts holding limb E still with which_hand. Returns TRUE when it began.
 /mob/living/human/proc/self_brace(obj/item/organ/external/E, which_hand)
 	if (self_brace_hand_limb(which_hand) == E)
 		to_chat(src, SPAN_NOTICE("You're already holding your [E.name] still with this hand."))
@@ -296,6 +316,7 @@
 	addtimer(CALLBACK(src, PROC_REF(check_self_brace), which_hand, E), 10)
 	return TRUE
 
+/// Lets go of the limb braced by which_hand, telling the mob unless quiet.
 /mob/living/human/proc/release_self_brace(which_hand, quiet = FALSE)
 	var/obj/item/organ/external/E = self_brace_hand_limb(which_hand)
 	set_self_brace_hand(which_hand, null)
@@ -304,6 +325,7 @@
 
 // Ends the hold once the hand fills, the bone is splinted or mended, or the
 // holder passes out.
+/// Checks that bracing E with which_hand is still possible and lets go if it is not.
 /mob/living/human/proc/check_self_brace(which_hand, obj/item/organ/external/E)
 	if (QDELETED(src) || self_brace_hand_limb(which_hand) != E)
 		return

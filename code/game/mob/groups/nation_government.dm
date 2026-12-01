@@ -20,6 +20,7 @@
 // hours and what the type means for players. Mirrors GOVERNMENTS in
 // nations.py, which decides; this is only for the prompts.
 var/global/list/nation_government_info = nation_government_info_table()
+/// Returns the table describing each nation government type, its ruler title and its rules.
 /proc/nation_government_info_table()
 	return list(
 	"confederation" = list("Confederation", null, 0, 0, 0, "The member factions rule together: one vote each, a symbolic head, and any member may leave at once."),
@@ -36,20 +37,24 @@ var/global/list/nation_government_info = nation_government_info_table()
 
 // TRUE when the government's head names an heir and an empty seat can be claimed
 // (HEREDITARY in nation_succession.py).
+/// Returns TRUE when government G passes rule on by inheritance.
 /proc/nation_hereditary(list/G)
 	return islist(G) && (G["type"] in list("monarchy", "feudal"))
 
+/// Returns the government record of nation nid, defaulting to a confederation.
 /proc/nation_government_of(nid)
 	var/list/N = nation_registry[nid]
 	if (!islist(N) || !islist(N["government"]) || !(N["government"]["type"] in GOVERNMENT_TYPES))
 		return list("type" = "confederation", "name" = "Confederation", "personal" = FALSE)
 	return N["government"]
 
+/// Returns the government name of nation nid.
 /proc/nation_government_name(nid)
 	var/list/G = nation_government_of(nid)
 	return istext(G["name"]) ? G["name"] : "Confederation"
 
 // The account of the person who heads the nation, when there is one.
+/// Returns the account of the head of nation nid, or null.
 /proc/nation_head_account(nid)
 	var/list/G = nation_government_of(nid)
 	return istext(G["head_account"]) ? G["head_account"] : null
@@ -59,11 +64,13 @@ var/global/list/nation_government_info = nation_government_info_table()
 // nation's seat or office whichever of their characters plays. Records
 // written before houses may hold a character-slot key, so compare them with
 // faction_house_same().
+/// Returns the account this human votes and acts under in nations.
 /mob/living/human/proc/nation_account()
 	return faction_house_key(src) || ckey
 
 // TRUE when this character is the nation's ruler acting from a member
 // faction's own land (the only place a world may speak for it).
+/// Returns TRUE when this human personally rules nation nid.
 /mob/living/human/proc/nation_rules(nid)
 	var/list/G = nation_government_of(nid)
 	if (!G["personal"] || !nid || stat || !civilization || civilization == "none" || !nation_home_faction(civilization))
@@ -71,6 +78,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 	return faction_house_same(G["head_account"], nation_account()) && nation_of_id(nation_faction_id(civilization)) == nid
 
 // "The Monarchy of Union, ruled by Queen Val" style line for the views.
+/// Returns the text line describing the government of nation nid.
 /proc/nation_government_line(nid)
 	var/list/G = nation_government_of(nid)
 	var/line = "Government: [html_encode(nation_government_name(nid))]"
@@ -95,6 +103,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 
 // Tells this land's citizens when their nation's government is changing or
 // has changed, comparing the registry before and after a read.
+/// Announces changes of government between old_registry and the current nation registry.
 /proc/nation_government_announce(list/old_registry)
 	for (var/nid in nation_registry)
 		var/list/N = nation_registry[nid]
@@ -120,6 +129,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 
 // Tells the coordinator the ordinal age of this land for every member faction
 // founded here whose recorded age differs. Sleeps.
+/// Reports the eras of local nation members to the nation service.
 /proc/nation_eras_report()
 	if (!map)
 		return
@@ -137,6 +147,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 
 // --- The Government prompt -------------------------------------------------------
 
+/// Opens the government menu of nation nid for this human.
 /mob/living/human/proc/nation_government_menu(faction, id, nid)
 	var/list/N = nation_registry[nid]
 	var/list/G = nation_government_of(nid)
@@ -184,6 +195,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 // A citizen nearby or anywhere in this land to head the nation: online, a
 // member of a member faction, with a verified account; for a theocracy, the
 // leader of a faith. Sleeps (prompt).
+/// Lets this human pick a head for nation nid from the players in factions.
 /mob/living/human/proc/nation_government_pick_head(nid, kind, title)
 	var/list/candidates = list()
 	for (var/mob/living/human/H in player_list)
@@ -204,6 +216,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 	return H
 
 // How a change of government passes under the nation's government, for prompts.
+/// Returns the text describing who may change the rules of nation nid.
 /proc/nation_change_rule(nid)
 	var/list/G = nation_government_of(nid)
 	if (G["personal"])
@@ -226,6 +239,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 // a verified account whose house has been on its roster for
 // CITIZEN_MEMBER_DAYS and has played a member in the last CITIZEN_SEEN_DAYS.
 // A house is one citizen however many characters it has.
+/// Returns TRUE when account counts as a citizen of faction.
 /proc/nation_citizen_eligible(faction, account)
 	account = faction_house_of_key(account)
 	if (!map || !istext(account) || !account_verified(account))
@@ -235,6 +249,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 		return FALSE
 	return row[1] <= world.realtime - CITIZEN_MEMBER_DAYS * 864000 && row[2] >= world.realtime - CITIZEN_SEEN_DAYS * 864000
 
+/// Returns the number of eligible citizens in faction.
 /proc/nation_citizen_count(faction)
 	var/count = 0
 	for (var/account in map.faction_roster(faction))
@@ -242,12 +257,14 @@ var/global/list/nation_government_info = nation_government_info_table()
 			count++
 	return min(count, 1000)
 
+/// Returns the coin worth held in faction's strongbox, clamped to a limit.
 /proc/nation_faction_wealth(faction)
 	var/obj/structure/closet/crate/faction_strongbox/B = map.faction_strongbox(faction)
 	return B ? clamp(round(B.coin_worth()), 0, 10000000) : 0
 
 // Tells the coordinator each member faction of this land's eligible citizens
 // and strongbox worth, when they differ from the registry. Sleeps.
+/// Reports the citizen counts and wealth of local factions to the nation service.
 /proc/nation_census_report()
 	if (!map)
 		return
@@ -267,12 +284,14 @@ var/global/list/nation_government_info = nation_government_info_table()
 			if (!islist(row) || row.len != 2 || row[1] != citizens || row[2] != wealth)
 				nation_send(list("op" = "census", "actor" = "world", "faction" = id, "citizens" = citizens, "wealth" = wealth))
 
+/// Returns TRUE when this human counts as a citizen of their faction.
 /mob/living/human/proc/nation_eligible()
 	return nation_citizen_eligible(civilization, nation_account())
 
 // Whether this character may propose a change of government or a common
 // money: the ruler, a member faction's leader, or in a democracy any eligible
 // citizen.
+/// Returns TRUE when this human may put motions to nation nid.
 /mob/living/human/proc/nation_may_propose(nid)
 	var/list/G = nation_government_of(nid)
 	if (G["personal"])
@@ -283,6 +302,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 
 // --- Motions and elections -------------------------------------------------------
 
+/// Returns the readable label of motion M.
 /proc/nation_motion_label(list/M)
 	var/subject = M["subject"]
 	switch (M["kind"])
@@ -306,6 +326,7 @@ var/global/list/nation_government_info = nation_government_info_table()
 			return "Elect the head of the nation"
 	return "A motion"
 
+/// Opens the motions and elections menu of nation nid for this human.
 /mob/living/human/proc/nation_motions_menu(faction, id, nid)
 	var/list/N = nation_registry[nid]
 	var/list/G = nation_government_of(nid)
@@ -391,6 +412,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 // TRUE when this character is the nation's head (any government with a
 // person at its head) acting from a member faction's own land.
+/// Returns TRUE when this human is the head of nation nid.
 /mob/living/human/proc/nation_heads(nid)
 	if (!nid || stat || !civilization || civilization == "none" || !nation_home_faction(civilization))
 		return FALSE
@@ -400,6 +422,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 // Tells the coordinator the head is playing here (so the seat does not pass
 // on as if they were away), and in a theocracy who leads the state religion
 // here. Sleeps.
+/// Reports successors of nation heads to their players.
 /proc/nation_succession_report()
 	for (var/nid in nation_registry)
 		var/list/G = nation_government_of(nid)
@@ -420,6 +443,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 					"pname" = copytext(H.real_name, 1, 65), "religion" = G["religion"]))
 
 // The monarch names an heir; the consul names a deputy. Sleeps (prompts).
+/// Lets this human name an heir or deputy for nation nid.
 /mob/living/human/proc/nation_name_successor(faction, id, nid)
 	var/list/G = nation_government_of(nid)
 	var/what = nation_hereditary(G) ? "heir" : "deputy"
@@ -447,18 +471,21 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 // The nation whose citizen this character is, when this assembly belongs to it
 // and the character plays a member faction in its own land.
+/// Returns the nation id of assembly A if this human belongs to that nation, else null.
 /mob/living/human/proc/assembly_nation(obj/structure/faction_hall/nation_assembly/A)
 	var/nid = nation_of_id(nation_faction_id(A.faction))
 	if (!nid || nation_of_id(nation_faction_id(civilization)) != nid || !nation_home_faction(civilization))
 		return null
 	return nid
 
+/// Tells every citizen of nation nid the text, except one mob.
 /proc/nation_tell_citizens(nid, text, mob/except)
 	for (var/mob/living/human/H in player_list)
 		if (H != except && H.client && H.civilization && H.civilization != "none" && nation_of_id(nation_faction_id(H.civilization)) == nid)
 			to_chat(H, "<big><b>Nation:</b> [html_encode(text)]</big>")
 
 // Offers to claim an empty throne at this assembly. TRUE when it handled the click.
+/// Offers this human the chance to claim the throne at assembly A. Returns TRUE when offered.
 /mob/living/human/proc/throne_claim_offer(obj/structure/faction_hall/nation_assembly/A)
 	var/nid = assembly_nation(A)
 	if (!nid)
@@ -482,6 +509,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 // Offers a signer of a ready revolt petition to lead the revolt here. TRUE
 // when it handled the click.
+/// Offers this human the chance to hold assembly A for a revolt. Returns TRUE when offered.
 /mob/living/human/proc/revolt_hold_offer(obj/structure/faction_hall/nation_assembly/A)
 	var/nid = assembly_nation(A)
 	var/list/R = nid ? nation_revolt_of(nid) : null
@@ -505,6 +533,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	nation_hold_start(nid, "revolt", A)
 	return TRUE
 
+/// Returns TRUE when an assembly hold is already under way for nation nid.
 /mob/living/human/proc/nation_hold_busy(nid)
 	var/list/C = nation_assembly_holds[nid]
 	if (!islist(C))
@@ -512,11 +541,13 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	to_chat(src, SPAN_WARNING("[C[1]] is already holding an assembly of the nation."))
 	return TRUE
 
+/// Starts an assembly hold of the given kind at A for nation nid, held by this human.
 /mob/living/human/proc/nation_hold_start(nid, kind, obj/structure/faction_hall/nation_assembly/A)
 	nation_assembly_holds[nid] = list(src, A, 0, kind)
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(nation_hold_tick), nid), ASSEMBLY_HOLD_STEP)
 
 // Whether the hold may go on, by kind.
+/// Returns TRUE when an assembly hold of kind is valid for nation nid.
 /proc/nation_hold_valid(nid, kind, mob/living/human/holder)
 	var/list/G = nation_government_of(nid)
 	if (kind == "claim")
@@ -525,9 +556,11 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	return R && isnum(R["ripe"]) && nation_unix_now() <= R["ends"] && nation_revolt_signed(nid, holder.nation_account())
 
 // Whether this citizen at the assembly pauses the hold.
+/// Returns TRUE when H opposes an assembly hold of the given kind.
 /proc/nation_hold_opposes(nid, kind, mob/living/human/H)
 	return kind == "claim" || !nation_revolt_signed(nid, H.nation_account()) || nation_office_of(nid, H.nation_account()) == "marshal"
 
+/// Timer step of an assembly hold for nation nid.
 /proc/nation_hold_tick(nid)
 	var/list/C = nation_assembly_holds[nid]
 	if (!islist(C))
@@ -563,15 +596,18 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 // --- Revolt petitions (nation_revolt.py) ---------------------------------------
 
+/// Returns the current time as a unix timestamp.
 /proc/nation_unix_now()
 	return world.realtime / 10 + 946684800
 
 // The nation's open revolt petition, or null.
+/// Returns the revolt record of nation nid, or null.
 /proc/nation_revolt_of(nid)
 	var/list/N = nation_registry[nid]
 	var/list/R = islist(N) ? N["revolt"] : null
 	return islist(R) && istext(R["type"]) && islist(R["signers"]) ? R : null
 
+/// Returns TRUE when account has signed the revolt of nation nid.
 /proc/nation_revolt_signed(nid, account)
 	var/list/R = nation_revolt_of(nid)
 	if (!R || !istext(account))
@@ -590,6 +626,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	var/c = nation_assembly_province(A)
 	return !c || province_in_window(c)
 
+/// Returns the text line describing the revolt of nation nid, or null.
 /proc/nation_revolt_line(nid)
 	var/list/R = nation_revolt_of(nid)
 	if (!R)
@@ -607,6 +644,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	return line + "."
 
 // The Revolt prompt: open a petition or sign one. Sleeps (prompts).
+/// Opens the revolt menu of nation nid for this human.
 /mob/living/human/proc/nation_revolt_menu(faction, id, nid)
 	var/list/R = nation_revolt_of(nid)
 	var/list/lines = list("<b>Revolt in [html_encode(nation_registry[nid]["name"])]</b>", nation_government_line(nid))
@@ -662,11 +700,13 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 // "half", "a third" style share of eligible citizens, from the coordinator's count.
 // The share of eligible citizens a petition needs, as the coordinator sets it
 // from the government and its legitimacy.
+/// Returns the share of citizens needed to sign a revolt in nation nid, as text.
 /proc/nation_revolt_share(nid)
 	var/list/G = nation_government_of(nid)
 	return isnum(G["revolt"]) ? "[round(G["revolt"] * 100)]%" : "half"
 
 // Tells this land's citizens when a revolt petition opens, fills or closes.
+/// Announces changes in the revolt of nation nid compared to the old record was.
 /proc/nation_revolt_announce(nid, list/was)
 	var/list/R = nation_revolt_of(nid)
 	var/list/old = islist(was) && islist(was["revolt"]) && istext(was["revolt"]["type"]) ? was["revolt"] : null
@@ -686,6 +726,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 #undef ASSEMBLY_HOLD_RANGE
 #undef ASSEMBLY_HOLD_STEP
 
+/// Lets this human withdraw notice and stay in nation nid.
 /mob/living/human/proc/nation_stay(faction, id, nid)
 	if (WWinput(src, "Withdraw [faction]'s notice and stay in [nation_registry[nid]["name"]]?", "Stay", "Cancel", list("Stay", "Cancel")) != "Stay")
 		return
@@ -697,6 +738,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 #define NATION_OFFICES list("treasurer", "chancellor", "marshal")
 
+/// Returns the title of a nation office.
 /proc/nation_office_title(office)
 	switch (office)
 		if ("treasurer")
@@ -707,6 +749,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 			return "Marshal"
 	return "officer"
 
+/// Returns the text describing what a nation office may do.
 /proc/nation_office_power(office)
 	switch (office)
 		if ("treasurer")
@@ -717,11 +760,13 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 			return "guards the nation's assemblies: standing at one pauses any claim or revolt held there"
 	return ""
 
+/// Returns the offices of nation nid.
 /proc/nation_offices_of(nid)
 	var/list/N = nation_registry[nid]
 	return islist(N) && islist(N["offices"]) ? N["offices"] : list()
 
 // The office this account holds in the nation, or null.
+/// Returns the office held by account in nation nid, or null.
 /proc/nation_office_of(nid, account)
 	if (!istext(account))
 		return null
@@ -732,6 +777,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 			return office
 	return null
 
+/// Returns the text line listing the offices of nation nid and their holders.
 /proc/nation_offices_line(nid)
 	var/list/O = nation_offices_of(nid)
 	var/list/parts = list()
@@ -741,6 +787,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 			parts += "[nation_office_title(office)] [html_encode(H["name"])]"
 	return parts.len ? "Offices: [jointext(parts, ", ")]." : null
 
+/// Announces changes of offices in nation nid compared to the old record was.
 /proc/nation_offices_announce(nid, list/was)
 	var/list/old = islist(was) && islist(was["offices"]) ? was["offices"] : list()
 	var/list/O = nation_offices_of(nid)
@@ -752,6 +799,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 // The Offices of state prompt: see the officers; the head appoints and
 // dismisses, a holder resigns. Sleeps (prompts).
+/// Opens the offices menu of nation nid for this human.
 /mob/living/human/proc/nation_offices_menu(faction, id, nid)
 	var/list/G = nation_government_of(nid)
 	var/list/O = nation_offices_of(nid)
@@ -795,6 +843,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 // --- Treaties (nation_treaties.py) ------------------------------------------------
 
+/// Returns the readable name of a treaty kind.
 /proc/nation_treaty_name(kind)
 	switch (kind)
 		if ("alliance")
@@ -816,6 +865,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	return "a treaty"
 
 // A treaty in force, as seen by the nation holding row R.
+/// Returns the phrase describing treaty record R from this nation's view.
 /proc/nation_treaty_phrase(list/R)
 	var/other = html_encode(nation_name_of(R["other"]))
 	switch (R["kind"])
@@ -828,6 +878,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	return "[nation_treaty_name(R["kind"])] with [other]"
 
 // What a treaty subject list(act, other, kind) does, for motions and prompts.
+/// Returns the menu label of treaty action T.
 /proc/nation_treaty_act_label(list/T)
 	var/other = nation_name_of(T[2])
 	if (T[1] == "renounce")
@@ -846,6 +897,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 	return "Agree to [nation_treaty_name(T[3])] with [other]"
 
 // Who decides a nation's treaties under its government, for prompts.
+/// Returns the text describing who decides treaties for nation nid.
 /proc/nation_treaty_rule(nid)
 	var/list/G = nation_government_of(nid)
 	if (G["personal"])
@@ -859,14 +911,17 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 			return "The league council decides by a majority of its weighted votes."
 	return "More than half of the member factions' leaders must agree."
 
+/// Returns the name of nation nid, or a placeholder if it is gone.
 /proc/nation_name_of(nid)
 	var/list/N = nation_registry[nid]
 	return islist(N) && istext(N["name"]) ? N["name"] : "a nation now gone"
 
+/// Returns the treaty record of nation nid, with its treaties in force and offers.
 /proc/nation_treaties_of(nid)
 	var/list/N = nation_registry[nid]
 	return islist(N) && islist(N["treaties"]) ? N["treaties"] : list("in_force" = list(), "offers" = list("made" = list(), "received" = list()))
 
+/// Returns the text line listing the treaties in force of nation nid.
 /proc/nation_treaties_line(nid)
 	var/list/T = nation_treaties_of(nid)
 	var/list/parts = list()
@@ -874,9 +929,11 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 		parts += nation_treaty_phrase(R)
 	return parts.len ? "Treaties: [jointext(parts, "; ")]." : null
 
+/// Returns the lookup key of treaty record R.
 /proc/nation_treaty_key(list/R)
 	return "[R["other"]]|[R["kind"]]"
 
+/// Announces new or ended treaties of nation nid compared to the old record was.
 /proc/nation_treaties_announce(nid, list/was)
 	var/list/old = list()
 	if (islist(was) && islist(was["treaties"]) && islist(was["treaties"]["in_force"]))
@@ -902,6 +959,7 @@ var/global/list/nation_assembly_holds = list() // nid -> list(holder, assembly, 
 
 // The Foreign affairs prompt: see treaties and offers; whoever may propose
 // under the nation's government agrees to or renounces one. Sleeps (prompts).
+/// Opens the foreign affairs menu of nation nid for this human.
 /mob/living/human/proc/nation_foreign_menu(faction, id, nid)
 	var/list/T = nation_treaties_of(nid)
 	var/list/lines = list("<b>Foreign affairs of [html_encode(nation_name_of(nid))]</b>")

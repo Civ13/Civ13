@@ -70,6 +70,7 @@ var/global/list/crafting_atlas_admin_only = crafting_atlas_admin_only_table()
 	/datum/reagent/polysoup_paste = "Wizard Boy map only; not available on Nomads.",
 	/datum/reagent/pepup_juice = "Wizard Boy map only; not available on Nomads.")
 
+/// Returns TRUE when viewer is a client with admin rights.
 /proc/crafting_atlas_admin_reader(mob/viewer)
 	return viewer && viewer.client && check_rights(R_ADMIN, FALSE, viewer)
 
@@ -114,6 +115,7 @@ var/global/list/crafting_atlas_admin_only = crafting_atlas_admin_only_table()
 		return initial(reaction.name)
 	return null
 
+/// Returns the description text for typepath (atom, reagent or reaction), or null.
 /proc/crafting_atlas_admin_desc(typepath)
 	if (ispath(typepath, /atom))
 		var/atom/thing = typepath
@@ -126,6 +128,7 @@ var/global/list/crafting_atlas_admin_only = crafting_atlas_admin_only_table()
 		return "Chemistry reaction. Result: [initial(reaction.result)]."
 	return null
 
+/// Builds the admin-only atlas view data for typepath shown to viewer.
 /datum/crafting_atlas_presenter/tgui/proc/admin_view(mob/viewer, typepath)
 	var/id = "[typepath]"
 	var/client/reader = viewer.client

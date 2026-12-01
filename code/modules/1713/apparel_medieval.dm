@@ -750,6 +750,7 @@
 	return ..()
 
 // Returns TRUE when W was a diamond and the click was handled.
+/// Tries to inlay the diamond W into a crown using inlaid_type. Returns TRUE when W was handled.
 /proc/inlay_crown_diamond(obj/item/clothing/crown, inlaid_type, obj/item/W, mob/user)
 	if (!crown || !inlaid_type || !user)
 		return FALSE

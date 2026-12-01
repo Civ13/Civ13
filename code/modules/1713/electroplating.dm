@@ -10,6 +10,7 @@
 // metal id = list(sheet type, adjective, tint, value bonus, wear multiplier).
 // A value bonus stays below the value of the sheet the coat uses up.
 var/global/list/plating_metals = plating_metals_table()
+/// Returns the table of plating metals with their sheet type, plated name, colour and cost values.
 /proc/plating_metals_table()
 	return list(
 	"gold" = list(/obj/item/stack/material/gold, "gold-plated", "#e8c547", 30, 1),
@@ -23,6 +24,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 
 /obj/item/var/plating = null // metal id of the item's coat, if any
 
+/// Returns the plating metal name that sheet I is made of, or null.
 /proc/plating_metal_of_sheet(obj/item/I)
 	if (!istype(I, /obj/item/stack/material))
 		return null
@@ -32,6 +34,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	return null
 
 // Why I cannot take a coat, or null when it can.
+/// Returns the reason item I cannot be plated, or null when it can.
 /proc/plating_refusal(obj/item/I)
 	if (!istype(I) || istype(I, /obj/item/stack) || I.abstract)
 		return "That cannot be plated."

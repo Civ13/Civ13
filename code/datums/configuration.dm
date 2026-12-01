@@ -189,6 +189,7 @@
 	
 	var/topic_filtering_whitelist = list("127.0.0.1")
 
+/// Loads settings from the file named filename into this configuration, using the config or game options format given by type.
 /datum/configuration/proc/load(filename, type = "config") //the type can also be game_options, in which case it uses a different switch. not making it separate to not copypaste code - Urist
 
 	var/list/Lines = file2list(filename)
@@ -650,5 +651,6 @@
 	return "[CIV13_WIKI_ROOT]?search=[url_encode(replacetext(title, "_", " "))]"
 #undef CIV13_WIKI_ROOT
 
+/// Hook called after the configuration has loaded. Does nothing by default.
 /datum/configuration/proc/post_load()
 	return

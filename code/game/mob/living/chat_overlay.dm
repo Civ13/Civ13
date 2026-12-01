@@ -160,6 +160,7 @@
 /obj/chat_text/proc/set_caption_text(text)
 	message.maptext = "<center><span style=\"-dm-text-outline: 1 black; vertical-align: [caption_alignment];\">[text]</span></center>"
 
+/// Shows text from speaker as a chat bubble overlay to this mob, if its preferences allow.
 /mob/proc/show_chat_overlay(var/mob/speaker, var/text, var/color = null, var/progressive_speech = FALSE)
 	if (!client || !speaker || !text)
 		return

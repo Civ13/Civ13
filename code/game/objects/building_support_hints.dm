@@ -9,6 +9,7 @@
 			return 4
 	return 2
 
+/// Returns TRUE when A is a window frame or window that counts as window support.
 /proc/building_is_window_support(atom/A)
 	return istype(A, /obj/structure/window_frame) || istype(A, /obj/structure/window/classic)
 

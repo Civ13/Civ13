@@ -39,6 +39,7 @@
 		return "gold"
 	return null
 
+/// Returns value as a coin fineness between 0 and 1, defaulting to 1 when invalid.
 /proc/mint_fineness_clean(value)
 	if (!isnum(value) || value <= 0 || value > 1)
 		return 1
@@ -161,6 +162,7 @@ var/global/list/coin_dies = list()
 
 // --- Striking ---------------------------------------------------------------
 
+/// Returns the coin item type minted from the given metal.
 /proc/mint_coin_type(metal)
 	switch (metal)
 		if ("copper")
@@ -172,18 +174,21 @@ var/global/list/coin_dies = list()
 	return null
 
 // Coins struck from sheets at fineness, and the copper sheets they need.
+/// Returns a list of the coins and copper used when minting sheets of metal at the given fineness.
 /proc/mint_yield(sheets, fineness)
 	fineness = mint_fineness_clean(fineness)
 	var/coins = round(sheets * MINT_COINS_PER_SHEET / fineness)
 	var/copper = coins > 0 ? -round(-(coins * (1 - fineness)) / MINT_COINS_PER_SHEET) : 0
 	return list(coins, copper)
 
+/// Returns an anvil within one tile of user, or null.
 /proc/mint_anvil_near(mob/user)
 	for (var/obj/structure/anvil/A in range(1, user))
 		return A
 	return null
 
 // Copper sheets the minter can use: in their hands or at their feet.
+/// Returns the copper stacks near user, in hand or on the floor, other than exclude.
 /proc/mint_copper_supply(mob/user, obj/item/stack/exclude)
 	var/list/found = list()
 	var/turf/feet = get_turf(user)
@@ -195,6 +200,7 @@ var/global/list/coin_dies = list()
 			found |= C
 	return found
 
+/// Returns the total amount of copper in the supply list.
 /proc/mint_copper_count(list/supply)
 	var/total = 0
 	for (var/obj/item/stack/material/copper/C in supply)

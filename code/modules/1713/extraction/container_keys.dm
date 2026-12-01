@@ -1,8 +1,10 @@
 // Fixed, bounded catalog. Targets come from concrete type defaults, never
 // account scalars or a generic numeric door code. Return fresh lists to callers.
+/// Returns the list of key types that open locked extraction containers.
 /proc/extraction_container_key_catalog()
 	return list(/obj/item/weapon/key/extraction_container/industrial_tool_cage, /obj/item/weapon/key/extraction_container/industrial_dispatch, /obj/item/weapon/key/extraction_container/city_pharmacy, /obj/item/weapon/key/extraction_container/city_evidence, /obj/item/weapon/key/extraction_container/mall_security, /obj/item/weapon/key/extraction_container/mall_hardware)
 
+/// Returns the key type that opens container_id on map_id, or null.
 /proc/extraction_container_key_type(map_id, container_id)
 	for (var/path in extraction_container_key_catalog())
 		var/obj/item/weapon/key/extraction_container/prototype = path

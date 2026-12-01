@@ -22,6 +22,7 @@
 /mob/living/human/var/tmp/people_played_year = FALSE
 
 // "Nation|a+b" for two peoples, in a fixed order.
+/// Returns the key for a nation's blend of peoples a and b, or null if they are invalid or equal.
 /proc/people_blend_key(nation, a, b)
 	if (!istext(a) || !istext(b) || a == b)
 		return null
@@ -29,6 +30,7 @@
 	return people_community_key(nation, "[pair[1]]+[pair[2]]")
 
 // list(a, b) for the people part of a blend key, or null.
+/// Returns the two people ids of a blend key part, or null when malformed.
 /proc/people_blend_pair(id_part)
 	if (!istext(id_part))
 		return null
@@ -38,6 +40,7 @@
 	return list(copytext(id_part, 1, at), copytext(id_part, at + 1))
 
 // Living members of a nation by people: list(id = count), and the total.
+/// Returns the share of each people among the living members of nation.
 /proc/people_nation_mix(nation)
 	var/list/mix = list()
 	var/total = 0
@@ -49,6 +52,7 @@
 	return list(mix, total)
 
 // One played year for every nation that had a member playing.
+/// Yearly check that finds which nations have blended peoples ready to be named.
 /proc/people_blend_year(list/active, year)
 	var/list/nations = list()
 	for (var/key in active)
@@ -92,6 +96,7 @@
 				blend -= key
 
 // TRUE when the nation already has a blended people of these two.
+/// Returns TRUE when nation has already founded a people from blending a and b.
 /proc/people_blend_done(nation, a, b)
 	var/list/records = people_records()
 	for (var/id in records)
@@ -101,6 +106,7 @@
 	return FALSE
 
 // Names a waiting blend: a people of both, with the larger group's tongue.
+/// Founds the blended people waiting under key with the chosen name and meaning. Returns null if it cannot be founded.
 /proc/blend_people(key, name, meaning = null)
 	var/list/pending = language_lineage_part("people_pending")
 	var/list/parts = people_community_parts(key)
@@ -127,6 +133,7 @@
 
 // The blended people of the nation with the most members around T, if any:
 // newcomers there are born into it.
+/// Returns a blend of peoples that is ready to be named for the community around T, or null.
 /proc/community_blend_people(turf/T, mob/living/human/except = null)
 	if (!T)
 		return null
@@ -158,6 +165,7 @@
 // ------------------------------------------------------------
 
 // One played year for every character who played it.
+/// Yearly update that counts the years each living human has spent among their people.
 /proc/people_belong_year()
 	for (var/mob/living/human/H in human_mob_list)
 		if (!H.people_played_year)
@@ -181,16 +189,19 @@
 				if (H.client)
 					to_chat(H, SPAN_NOTICE("You have lived among the [O.name] so long that you are one of their own in all but birth. Their leader may welcome you."))
 
+/// Returns TRUE when this human has been raised among the people id for long enough.
 /mob/living/human/proc/raised_among(id)
 	return islist(people_raised) && isnum(people_raised[id]) && people_raised[id] >= PEOPLE_RAISED_YEARS
 
 // The leader's verb, given at login (knowledge_spread.dm).
+/// Gives or removes the Welcome Among Us verb depending on whether this human leads a faction.
 /mob/living/human/proc/offer_people_welcome()
 	if (map && civilization != "none" && istext(origin_id) && map.is_faction_leader(src, civilization))
 		verbs |= /mob/living/human/proc/welcome_among_us
 	else
 		verbs -= /mob/living/human/proc/welcome_among_us
 
+/// Verb for a faction leader to welcome someone raised among their people as one of their own.
 /mob/living/human/proc/welcome_among_us()
 	set category = "IC"
 	set name = "Welcome Among Us"

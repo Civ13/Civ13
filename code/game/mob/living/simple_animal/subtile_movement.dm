@@ -34,37 +34,45 @@
 	var/tmp/npc_subtile_watch_checked = -INFINITY
 	var/tmp/npc_subtile_watch_cached = FALSE
 
+/// Returns a list snapshot of this animal's tile and sub-tile pixel position.
 /mob/living/simple_animal/proc/npc_subtile_snapshot()
 	return list("x" = x, "y" = y, "z" = z, "sx" = step_x, "sy" = step_y)
 
 // Fast check that this body still stands at its own trusted snapshot S
 // (built by npc_subtile_snapshot), without allocating a new one.
+/// Returns TRUE when this animal is exactly at the position recorded in snapshot S.
 /mob/living/simple_animal/proc/npc_subtile_at(list/S)
 	return islist(S) && S["x"] == x && S["y"] == y && S["z"] == z && S["sx"] == step_x && S["sy"] == step_y
 
+/// Returns TRUE when this animal has the standard one-tile 32 pixel bounds that sub-tile movement requires.
 /mob/living/simple_animal/proc/npc_subtile_shape()
 	return isturf(loc) && world.icon_size == 32 && bound_x == 0 && bound_y == 0 && bound_width == 32 && bound_height == 32 && isnum(step_x) && isnum(step_y) && step_x == round(step_x) && step_y == round(step_y) && step_x >= 0 && step_x < 32 && step_y >= 0 && step_y < 32
 
 // Contact decisions keep their existing Life cadence. Do not use turf entry
 // during an owned pulse as proof that either animal has finished arriving.
+/// Returns TRUE when no sub-tile step is in progress and any owned offset has been cleared.
 /mob/living/simple_animal/proc/npc_subtile_settled()
 	return !src.npc_subtile_transaction && !src.npc_subtile_pulse && world.time >= src.npc_subtile_until && (!src.npc_subtile_offset_owned || !(src.step_x || src.step_y))
 
+/// Returns TRUE when this animal, and other if given, have both finished sub-tile movement.
 /mob/living/simple_animal/proc/npc_subtile_contact_settled(mob/living/simple_animal/other = null)
 	return src.npc_subtile_settled() && (!other || other.npc_subtile_settled())
 
 // Other species retain their existing staged cadence.
+/// Returns the interval to use for wandering movement in the given mode. Returns interval unchanged by default.
 /mob/living/simple_animal/proc/npc_subtile_wild_period(mode, interval)
 	return interval
 
 // Native walk lag is in deciseconds, rounded down to whole server ticks (at
 // least one); tests/wildlife_arrival measured this cadence on 516.1688. Using
 // the same quantised interval keeps sub-tile arrival on the legacy schedule.
+/// Rounds lag down to a whole number of world ticks (at least one) and returns it as a time interval.
 /mob/living/simple_animal/proc/npc_subtile_native_interval(lag)
 	return max(1, floor(lag / world.tick_lag + 0.001)) * world.tick_lag
 
 // Native walk(0) cancels a continuous walker, but not the step-based pursuit.
 // Keep the same distinction for staged owners and their pending commands.
+/// Stops follow, flee, pet and wandering walks and cancels any native walk on this animal.
 /mob/living/simple_animal/proc/npc_subtile_stop_continuous_walk()
 	src.npc_subtile_stop_follow()
 	src.npc_subtile_stop_flee()
@@ -72,12 +80,15 @@
 	src.npc_subtile_stop_wild_walk()
 	walk(src, 0)
 
+/// Returns TRUE when this animal is an unplayed, conscious, mobile NPC allowed to use sub-tile movement.
 /mob/living/simple_animal/proc/npc_subtile_authority_ready()
 	return !client && !stat && canmove && !anchored && !lying && !prone && !resting && !paralysis && !stunned && !weakened && !sleeping && !(status_flags & FAKEDEATH) && !buckled && !restrained() && !pulling && !pulledby && !ride && !rider && !control_object && !incorporeal_move && (!grab_list || !grab_list.len) && (!grabbed_by || !grabbed_by.len) && (!pinned || !pinned.len)
 
+/// Returns TRUE when this animal is both eligible and correctly shaped for sub-tile movement.
 /mob/living/simple_animal/proc/npc_subtile_ready()
 	return npc_subtile_authority_ready() && npc_subtile_shape()
 
+/// Turns sub-tile movement on or off for this animal. Returns FALSE when it cannot change right now.
 /mob/living/simple_animal/proc/set_npc_subtile(enabled)
 	if (npc_subtile_transaction || npc_subtile_pulse || !npc_subtile_shape() || ((!enabled || !npc_subtile_offset_owned) && (step_x || step_y)))
 		return FALSE
@@ -92,6 +103,7 @@
 	return TRUE
 
 // Whether a player is within view range on this level, cached for 2 seconds.
+/// Returns TRUE when a player is within 12 tiles on the same level. The answer is cached for 20 ticks.
 /mob/living/simple_animal/proc/npc_subtile_watched()
 	if (world.time < npc_subtile_watch_checked + 20)
 		return npc_subtile_watch_cached
@@ -108,6 +120,7 @@
 
 // Turns free movement on for a watched animal, and back off once nobody is
 // near and it stands aligned on a tile with nothing in flight.
+/// Automatically enables sub-tile movement while a player watches this animal and releases it when nobody does.
 /mob/living/simple_animal/proc/npc_subtile_auto_admit()
 	if (!npc_subtile_auto || client || (npc_subtile_enabled && !npc_subtile_auto_owned))
 		return
@@ -119,15 +132,18 @@
 		npc_subtile_species_enabled = FALSE
 		npc_subtile_auto_owned = FALSE
 
+/// Marks sub-tile movement as enabled and owned by the automatic admission system.
 /mob/living/simple_animal/proc/npc_subtile_take_auto_admission()
 	npc_subtile_enabled = TRUE
 	npc_subtile_species_enabled = TRUE
 	npc_subtile_auto_owned = TRUE
 
 // Explicit opt-ins (vendors) keep 2px pulses; watched wildlife uses 8px.
+/// Returns the pixels per movement pulse, larger for automatically admitted animals.
 /mob/living/simple_animal/proc/npc_subtile_pulse_px()
 	return npc_subtile_auto_owned ? 8 : 2
 
+/// Restores the glide size this animal had before sub-tile movement changed it.
 /mob/living/simple_animal/proc/npc_subtile_release_glide()
 	if (npc_subtile_glide_owned)
 		if (glide_size == npc_subtile_applied_glide)
@@ -135,6 +151,7 @@
 		npc_subtile_glide_owned = FALSE
 
 // A continuous AI owner excludes other producers between its pulse steps too.
+/// Returns TRUE when owner is allowed to issue movement for this animal, given the intents currently active.
 /mob/living/simple_animal/proc/npc_subtile_intent_valid(datum/owner)
 	if ((npc_subtile_pursuit && npc_subtile_pursuit != owner) || (npc_subtile_follow && npc_subtile_follow != owner) || (npc_subtile_flee && npc_subtile_flee != owner) || (npc_subtile_pet_walk && npc_subtile_pet_walk != owner) || (npc_subtile_recovery && npc_subtile_recovery != owner) || (npc_subtile_wild_walk && npc_subtile_wild_walk != owner))
 		return FALSE
@@ -143,6 +160,7 @@
 // The AI chooses a destination ONCE and retains its existing sleep/throttle.
 // Return first physical progress synchronously, then finish within that interval.
 // No AI, path search, RNG, client FPS changes or queued intents inside the worker.
+/// Moves this animal one step to destination, using sub-tile pulses over interval when enabled. Returns TRUE on success.
 /mob/living/simple_animal/proc/ai_step(turf/destination, interval, pulse_only = FALSE, list/receipt = null, datum/intent_owner = null)
 	// Nobody connected: no new step from any worker (#4197).
 	if (npc_subtile_transaction || world.time < npc_subtile_until || !npc_subtile_intent_valid(intent_owner) || ecology_animal_frozen(src))
@@ -210,6 +228,7 @@
 
 // For future AI paths that must distinguish initial progress from arrival.
 // No legacy Move fallback is allowed: it would not have a pulse receipt.
+/// Takes a sub-tile step to destination and waits for it to finish. Returns TRUE when it arrived.
 /mob/living/simple_animal/proc/ai_step_wait(turf/destination, interval, datum/intent_owner = null)
 	var/list/receipt = list()
 	if (!ai_step(destination, interval, TRUE, receipt, intent_owner))
@@ -221,6 +240,7 @@
 
 // Reacquire the grid only through paid native pulses. No teleport, snap or
 // unowned legacy Move is allowed, even if both alignment directions are blocked.
+/// Nudges this animal back onto the tile grid along its offset axis. Returns TRUE when it moved.
 /mob/living/simple_animal/proc/npc_subtile_settle_axis(datum/owner, interval_base)
 	if (!npc_subtile_intent_valid(owner) || !npc_subtile_ready() || !npc_subtile_offset_owned || !(step_x || step_y))
 		return FALSE
@@ -251,6 +271,7 @@
 		sleep(max(world.tick_lag, interval_base))
 	return arrived
 
+/// Starts a recovery that realigns a misaligned animal to the tile grid. Returns TRUE when started.
 /mob/living/simple_animal/proc/npc_subtile_request_recovery()
 	if (!npc_subtile_recovery_enabled || !npc_subtile_enabled || !npc_subtile_ready() || !npc_subtile_offset_owned || !(step_x || step_y) || npc_subtile_transaction || world.time < npc_subtile_until || !npc_subtile_intent_valid(null))
 		return FALSE
@@ -279,6 +300,7 @@
 
 // At most one command may wait for recovery. A newer valid command replaces
 // it; explicit stop, ownership generation changes and changed AI state revoke it.
+/// Stores a movement intent of the given kind to run later once the animal can move. Returns TRUE when stored.
 /mob/living/simple_animal/proc/npc_subtile_defer_intent(kind, atom/target, mode = null, distance_limit = null, interval = null, side_direction = 0, blocked_wild_owner = FALSE, list/flee_ticket = null)
 	if (!(npc_subtile_can_defer() || (blocked_wild_owner && kind == "wild" && npc_subtile_wild_walk && npc_subtile_recovery_enabled && npc_subtile_offset_owned && (step_x || step_y))) || !npc_subtile_enabled || (!target && !(kind == "wild" && (mode == "random" || mode == "direction"))))
 		return FALSE
@@ -311,11 +333,13 @@
 		return FALSE
 	return TRUE
 
+/// Returns TRUE when new movement intents should be deferred instead of run immediately.
 /mob/living/simple_animal/proc/npc_subtile_can_defer()
 	return npc_subtile_recovery || (npc_subtile_recovery_enabled && npc_subtile_offset_owned && (step_x || step_y) && !npc_subtile_ready() && !client && !stat)
 
 // A matching explicit stop clears its pending kind first. Other still-valid
 // commands may transfer when the previous movement generation is released.
+/// Advances the movement generation if it still equals generation, optionally keeping the pending intent. Returns TRUE on success.
 /mob/living/simple_animal/proc/npc_subtile_release_generation(generation, transfer_pending)
 	if (move_gen != generation)
 		return FALSE
@@ -326,19 +350,23 @@
 		npc_subtile_pending_intent.generation = move_gen
 	return TRUE
 
+/// Discards the pending movement intent when it is of the given kind.
 /mob/living/simple_animal/proc/npc_subtile_cancel_pending(kind)
 	if (npc_subtile_pending_intent && npc_subtile_pending_intent.kind == kind)
 		npc_subtile_pending_intent = null
 
+/// Discards the pending movement intent if it is no longer valid.
 /mob/living/simple_animal/proc/npc_subtile_prune_pending()
 	if (npc_subtile_pending_intent && !npc_subtile_pending_intent.valid())
 		npc_subtile_pending_intent = null
 
 // Pulse-time invalidation deliberately avoids view and target searches.
+/// Discards the pending movement intent if it fails the cheap base validity checks.
 /mob/living/simple_animal/proc/npc_subtile_prune_pending_fast()
 	if (npc_subtile_pending_intent && !npc_subtile_pending_intent.base_valid())
 		npc_subtile_pending_intent = null
 
+/// Runs the stored pending movement intent if the animal is now ready. Returns TRUE when it started.
 /mob/living/simple_animal/proc/npc_subtile_dispatch_pending()
 	npc_subtile_prune_pending()
 	var/datum/npc_subtile_pending_intent/P = npc_subtile_pending_intent
@@ -379,11 +407,13 @@
 	var/atom/expected_following
 	var/expires_at = 0
 
+/// Returns TRUE when the actor still holds this pending intent and it has not expired.
 /datum/npc_subtile_pending_intent/proc/base_valid()
 	if (!actor || isDeleted(actor) || actor.npc_subtile_pending_intent != src || !actor.npc_subtile_recovery_enabled || !actor.npc_subtile_enabled || actor.client || actor.stat || actor.move_gen != generation || actor.stance != expected_stance || actor.behaviour != expected_behaviour || actor.target_mob != expected_combat_target || actor.following_mob != expected_following || (!target && !(kind == "wild" && (mode == "random" || mode == "direction"))) || (target && isDeleted(target)))
 		return FALSE
 	return !expires_at || world.time < expires_at
 
+/// Returns TRUE when this pending intent is still valid for its actor and target.
 /datum/npc_subtile_pending_intent/proc/valid()
 	if (!base_valid())
 		return FALSE
@@ -416,6 +446,7 @@
 
 // Retire only an obsolete species owner once no paid physical step is active.
 // Other owners and pending intents retain exclusive control.
+/// Returns TRUE when a species walk can fall back to the native walk procs because no sub-tile work is pending.
 /mob/living/simple_animal/proc/npc_subtile_species_legacy_ready()
 	if (npc_subtile_transaction || npc_subtile_pulse || world.time < npc_subtile_until || (npc_subtile_offset_owned && (step_x || step_y)))
 		return FALSE
@@ -428,6 +459,7 @@
 
 // Retire only the corresponding obsolete continuous owner after a safe opt-out.
 // A paid pulse, partial offset, other owner, or different pending command blocks native movement.
+/// Returns TRUE when a follow, flee or pet walk of the given kind can fall back to native walking.
 /mob/living/simple_animal/proc/npc_subtile_continuous_legacy_ready(kind)
 	if (npc_subtile_transaction || npc_subtile_pulse || world.time < npc_subtile_until || (npc_subtile_offset_owned && (step_x || step_y)))
 		return FALSE
@@ -453,6 +485,7 @@
 	return !npc_subtile_pending_intent && npc_subtile_intent_valid(null)
 
 // Species producers retain their native commands until explicitly opted in.
+/// Starts a species walk of the given mode, using sub-tile movement when enabled and native walking otherwise.
 /mob/living/simple_animal/proc/npc_subtile_species_walk(mode, atom/target = null, lag = 0, direction = 0, distance_limit = 0)
 	if (ecology_animal_frozen(src))
 		walk(src, 0)
@@ -477,6 +510,7 @@
 	// Pass the supplied lag in deciseconds at the adapter boundary.
 	return npc_subtile_start_wild_walk(mode, target, npc_subtile_native_interval(lag), direction, distance_limit)
 
+/// Starts a sub-tile wandering walk in the given mode. Returns TRUE when it is running.
 /mob/living/simple_animal/proc/npc_subtile_start_wild_walk(mode, atom/target, interval, direction, distance_limit)
 	if (!(mode in list("random", "towards", "away", "path", "direction")) || !isnum(interval) || interval < world.tick_lag || interval > 100 || (mode == "direction" && !(direction in alldirs)) || ((mode == "away" || mode == "path") && (!isnum(distance_limit) || distance_limit < 0)))
 		return FALSE
@@ -533,6 +567,7 @@
 			W.perform()
 	return TRUE
 
+/// Stops the current sub-tile wandering walk, optionally cancelling a pending one.
 /mob/living/simple_animal/proc/npc_subtile_stop_wild_walk(cancel_pending = TRUE)
 	if (cancel_pending)
 		npc_subtile_cancel_pending("wild")
@@ -574,6 +609,7 @@
 	var/terminal_ready = FALSE
 	var/terminal_failed = FALSE
 
+/// Links transaction T as the step this wandering walk is waiting on. Returns TRUE when bound.
 /datum/npc_subtile_wild_walk/proc/bind_transaction(datum/npc_subtile_transaction/T)
 	if (!worker_active || waiting_transaction || !valid() || !T || T.intent_owner != src || T.generation != generation)
 		return FALSE
@@ -583,6 +619,7 @@
 	T.wild_revision = revision
 	return TRUE
 
+/// Forgets the transaction this wandering walk was waiting on.
 /datum/npc_subtile_wild_walk/proc/detach_transaction()
 	var/datum/npc_subtile_transaction/T = waiting_transaction
 	waiting_transaction = null
@@ -593,6 +630,7 @@
 		T.wild_continuation = null
 		T.wild_revision = null
 
+/// Called when transaction T ends. Resumes the walk if it was waiting on that transaction.
 /datum/npc_subtile_wild_walk/proc/transaction_finished(datum/npc_subtile_transaction/T, admitted_revision, had_error)
 	if (!T || !T.finished || waiting_transaction != T || waiting_revision != admitted_revision || terminal_ready)
 		return
@@ -601,6 +639,7 @@
 	if (!worker_active)
 		resume_transaction()
 
+/// Resumes the wandering walk after its awaited transaction finished.
 /datum/npc_subtile_wild_walk/proc/resume_transaction()
 	if (worker_active || !terminal_ready || !waiting_transaction || !waiting_transaction.finished)
 		return
@@ -623,6 +662,7 @@
 			worker_scheduled = FALSE
 			perform()
 
+/// Returns TRUE when this walk is still meaningful, ignoring whether the actor is ready to move right now.
 /datum/npc_subtile_wild_walk/proc/semantic_valid()
 	if (cancelled || !actor || isDeleted(actor) || actor.npc_subtile_wild_walk != src || !actor.npc_subtile_species_enabled || !actor.npc_subtile_enabled || !actor.npc_subtile_intent_valid(src) || actor.move_gen != generation || actor.stance != expected_stance || actor.behaviour != expected_behaviour || actor.target_mob != expected_combat_target || actor.target_obj != expected_path_target || actor.following_mob != expected_following)
 		return FALSE
@@ -631,9 +671,11 @@
 		return target && !isDeleted(target) && destination && actor.z == destination.z
 	return mode == "random" || mode == "direction"
 
+/// Returns TRUE when this walk is meaningful and its actor is ready to move.
 /datum/npc_subtile_wild_walk/proc/valid()
 	return semantic_valid() && actor.npc_subtile_ready()
 
+/// Runs the wandering walk loop for its actor, cleaning up if the loop errors.
 /datum/npc_subtile_wild_walk/proc/perform()
 	if (worker_active || waiting_transaction)
 		return
@@ -652,6 +694,7 @@
 	else
 		finish()
 
+/// Ends this walk, deferring it if the actor is only temporarily unable to move, and releases references.
 /datum/npc_subtile_wild_walk/proc/finish()
 	if (actor && !isDeleted(actor) && actor.npc_subtile_wild_walk == src)
 		if (semantic_valid() && !actor.npc_subtile_ready() && actor.npc_subtile_can_defer() && !actor.npc_subtile_pending_intent)
@@ -664,6 +707,7 @@
 	expected_path_target = null
 	expected_following = null
 
+/// Main loop of the wandering walk. Takes timed steps while valid. Returns TRUE when suspended waiting on a step.
 /datum/npc_subtile_wild_walk/proc/perform_loop()
 	while (valid())
 		// Half a tick early counts as due: started + period is a float tick sum.
@@ -728,9 +772,11 @@
 	var/atom/expected_path_target
 	var/atom/expected_following
 
+/// Returns TRUE when this recovery is still the actor's active recovery and the actor can use sub-tile movement.
 /datum/npc_subtile_recovery/proc/valid()
 	return actor && !isDeleted(actor) && actor.npc_subtile_recovery == src && actor.npc_subtile_recovery_enabled && actor.npc_subtile_enabled && actor.npc_subtile_ready() && actor.npc_subtile_intent_valid(src) && actor.move_gen == generation && actor.stance == expected_stance && actor.target_mob == expected_combat_target && actor.target_obj == expected_path_target && actor.following_mob == expected_following
 
+/// Runs the recovery loop that realigns the actor to the tile grid.
 /datum/npc_subtile_recovery/proc/perform()
 	try
 		while (valid() && actor.npc_subtile_offset_owned && (actor.step_x || actor.step_y))
@@ -746,6 +792,7 @@
 		throw npc_recovery_error
 	finish()
 
+/// Ends this recovery and cleans up the actor's pending state for its generation.
 /datum/npc_subtile_recovery/proc/finish()
 	if (actor && !isDeleted(actor) && actor.npc_subtile_recovery == src)
 		// Keep a still-valid command across temporary physical ineligibility.
@@ -768,6 +815,7 @@
 
 // A staged leash-follow owner. The durable following_mob link is never owned
 // by this worker. A combat pursuit has precedence over its movement intent.
+/// Starts a sub-tile follow of target. Returns TRUE when the follow is running or was deferred.
 /mob/living/simple_animal/proc/npc_subtile_start_follow(atom/target)
 	if (npc_subtile_can_defer())
 		return npc_subtile_defer_intent("follow", target)
@@ -801,6 +849,7 @@
 		F.perform()
 	return TRUE
 
+/// Stops the current sub-tile follow, optionally cancelling a pending one.
 /mob/living/simple_animal/proc/npc_subtile_stop_follow(cancel_pending = TRUE)
 	if (cancel_pending)
 		npc_subtile_cancel_pending("follow")
@@ -822,12 +871,14 @@
 	var/atom/expected_path_target
 	var/cancelled = FALSE
 
+/// Returns TRUE when this follow is still valid and the target is within 6 tiles on the same level.
 /datum/npc_subtile_follow/proc/valid()
 	if (cancelled || !actor || isDeleted(actor) || actor.npc_subtile_follow != src || !actor.npc_subtile_follow_enabled || !actor.npc_subtile_enabled || !actor.npc_subtile_ready() || actor.npc_subtile_pursuit || actor.npc_subtile_flee || actor.npc_subtile_pet_walk || actor.move_gen != generation || !target || isDeleted(target) || actor.following_mob != target || actor.stance != expected_stance || actor.target_mob != expected_combat_target || actor.target_obj != expected_path_target)
 		return FALSE
 	var/turf/destination = get_turf(target)
 	return destination && actor.z == destination.z && get_dist(actor, target) <= 6
 
+/// Runs the follow loop for its actor, cleaning up if the loop errors.
 /datum/npc_subtile_follow/proc/perform()
 	try
 		perform_loop()
@@ -836,12 +887,14 @@
 		throw npc_follow_error
 	finish()
 
+/// Ends this follow and releases its references.
 /datum/npc_subtile_follow/proc/finish()
 	if (actor && !isDeleted(actor) && actor.npc_subtile_follow == src)
 		actor.npc_subtile_stop_follow(FALSE)
 	actor = null
 	target = null
 
+/// Main loop of the follow. Steps toward the target at timed intervals while valid.
 /datum/npc_subtile_follow/proc/perform_loop()
 	while (valid())
 		var/interval = actor.npc_subtile_native_interval(6)
@@ -862,6 +915,7 @@
 
 // The scared behavior's timed native walk owns neither the leash nor pursuit.
 // The producer still owns its existing 50 ds stop callback.
+/// Starts a sub-tile flee from target up to max_distance, stepping every interval. Returns TRUE when running or deferred.
 /mob/living/simple_animal/proc/npc_subtile_start_flee(atom/target, max_distance, interval, list/receipt = null, list/flee_ticket = null)
 	if (!isnull(flee_ticket) && (!isnum(flee_ticket["expires_at"]) || world.time >= flee_ticket["expires_at"]))
 		return FALSE
@@ -922,6 +976,7 @@
 		F.perform()
 	return TRUE
 
+/// Stops the current sub-tile flee, optionally cancelling a pending one.
 /mob/living/simple_animal/proc/npc_subtile_stop_flee(cancel_pending = TRUE)
 	if (cancel_pending)
 		if (npc_subtile_pending_intent && npc_subtile_pending_intent.kind == "flee" && npc_subtile_flee_ticket == npc_subtile_pending_intent.flee_ticket)
@@ -939,6 +994,7 @@
 
 // Timeout belongs to one accepted command, including a deferred command after
 // recovery. It must not stop a later command or a different movement owner.
+/// Stops the flee that was started with ticket. Returns TRUE when the ticket matched.
 /mob/living/simple_animal/proc/npc_subtile_stop_flee_ticket(list/ticket)
 	if (isnull(ticket) || npc_subtile_flee_ticket != ticket)
 		return FALSE
@@ -964,12 +1020,14 @@
 	var/atom/expected_following
 	var/cancelled = FALSE
 
+/// Returns TRUE when this flee is still valid and the target is within its maximum distance.
 /datum/npc_subtile_flee/proc/valid()
 	if (cancelled || !actor || isDeleted(actor) || actor.npc_subtile_flee != src || !actor.npc_subtile_flee_enabled || !actor.npc_subtile_enabled || !actor.npc_subtile_ready() || actor.npc_subtile_pursuit || actor.npc_subtile_follow || actor.npc_subtile_pet_walk || actor.move_gen != generation || !target || isDeleted(target) || actor.stance != expected_stance || actor.target_mob != expected_combat_target || actor.target_obj != expected_path_target || actor.following_mob != expected_following)
 		return FALSE
 	var/turf/destination = get_turf(target)
 	return destination && actor.z == destination.z && get_dist(actor, target) <= max_distance
 
+/// Runs the flee loop for its actor, cleaning up if the loop errors.
 /datum/npc_subtile_flee/proc/perform()
 	try
 		perform_loop()
@@ -978,12 +1036,14 @@
 		throw npc_flee_error
 	finish()
 
+/// Ends this flee and releases its references.
 /datum/npc_subtile_flee/proc/finish()
 	if (actor && !isDeleted(actor) && actor.npc_subtile_flee == src)
 		actor.npc_subtile_stop_flee(FALSE)
 	actor = null
 	target = null
 
+/// Main loop of the flee. Steps away from the target at timed intervals while valid.
 /datum/npc_subtile_flee/proc/perform_loop()
 	while (valid())
 		var/started = world.time
@@ -997,6 +1057,7 @@
 			sleep(0)
 
 // Pet-specific continuous walk. The scan and target selection stay in pet AI.
+/// Starts a sub-tile pet walk toward or away from target in the given mode. Returns TRUE when running or deferred.
 /mob/living/simple_animal/pet/proc/npc_subtile_start_pet_walk(atom/target, mode, distance_limit, interval)
 	if (npc_subtile_can_defer())
 		return npc_subtile_defer_intent("pet", target, mode, distance_limit, interval)
@@ -1038,6 +1099,7 @@
 		P.perform()
 	return TRUE
 
+/// Stops the current sub-tile pet walk, optionally cancelling a pending one.
 /mob/living/simple_animal/proc/npc_subtile_stop_pet_walk(cancel_pending = TRUE)
 	if (cancel_pending)
 		npc_subtile_cancel_pending("pet")
@@ -1063,6 +1125,7 @@
 	var/atom/expected_following
 	var/cancelled = FALSE
 
+/// Returns TRUE when this pet walk is still valid for its actor and target.
 /datum/npc_subtile_pet_walk/proc/valid()
 	if (cancelled || !actor || isDeleted(actor) || actor.npc_subtile_pet_walk != src || !actor.npc_subtile_pet_enabled || !actor.npc_subtile_enabled || !actor.npc_subtile_ready() || actor.npc_subtile_pursuit || actor.npc_subtile_follow || actor.npc_subtile_flee || actor.move_gen != generation || !target || isDeleted(target) || actor.stance != expected_stance || actor.target_mob != expected_combat_target || actor.target_obj != expected_path_target || actor.following_mob != expected_following)
 		return FALSE
@@ -1071,6 +1134,7 @@
 	var/turf/destination = get_turf(target)
 	return destination && actor.z == destination.z && (mode != "away" || get_dist(actor, target) <= distance_limit)
 
+/// Runs the pet walk loop for its actor, cleaning up if the loop errors.
 /datum/npc_subtile_pet_walk/proc/perform()
 	try
 		perform_loop()
@@ -1079,12 +1143,14 @@
 		throw npc_pet_walk_error
 	finish()
 
+/// Ends this pet walk and releases its references.
 /datum/npc_subtile_pet_walk/proc/finish()
 	if (actor && !isDeleted(actor) && actor.npc_subtile_pet_walk == src)
 		actor.npc_subtile_stop_pet_walk(FALSE)
 	actor = null
 	target = null
 
+/// Main loop of the pet walk. Steps toward or away from the target at timed intervals while valid.
 /datum/npc_subtile_pet_walk/proc/perform_loop()
 	while (valid())
 		if (mode == "towards" && get_dist(actor, target) <= distance_limit && actor.npc_subtile_offset_owned && (actor.step_x || actor.step_y))
@@ -1150,9 +1216,11 @@
 	var/faulted = FALSE
 	var/exception/fault
 
+/// Returns TRUE when this large-animal frame is active and its actor can still use sub-tile movement.
 /datum/npc_subtile_large_frame/proc/valid()
 	return active && actor && !isDeleted(actor) && !actor.gc_destroyed && actor.npc_subtile_authority_ready() && !persistence_save_in_progress && actor.npc_subtile_large_exit_enabled && actor.npc_subtile_enabled == enabled && actor.npc_subtile_large_frame == src && actor.npc_subtile_pulse == pulse && actor.npc_subtile_transaction == transaction && transaction && !isDeleted(transaction) && !transaction.gc_destroyed && !transaction.cancelled && !transaction.finished && transaction.actor == actor && transaction.generation == generation && transaction.end_time == deadline && isnum(deadline) && world.time <= deadline + world.tick_lag && transaction.intent_owner == intent_owner && (!intent_owner || (!isDeleted(intent_owner) && !intent_owner.gc_destroyed)) && actor.npc_subtile_intent_valid(intent_owner) && human_subtile_same(start, transaction.expected) && pulse && !isDeleted(pulse) && !pulse.gc_destroyed && !pulse.armed && !pulse.restoring && pulse.actor == actor && pulse.destination == destination && pulse.direction == direction && pulse.sx == sx && pulse.sy == sy && human_subtile_same(start, pulse.before) && actor.move_gen == generation && actor.target_obj == path_target && actor.target_mob == combat_target && actor.following_mob == following && actor.stance == stance && actor.bound_x == bx && actor.bound_y == by && actor.bound_width == width && actor.bound_height == height && actor.dir == facing && human_subtile_same(start, actor.npc_subtile_snapshot())
 
+/// Returns TRUE when obstacle does not block the large animal from leaving its tile. Fails closed on error.
 /datum/npc_subtile_large_frame/proc/check_exit(obj/obstacle)
 	if (faulted || !valid() || checking)
 		return FALSE
@@ -1174,6 +1242,7 @@
 		return FALSE
 	return TRUE
 
+/// Starts a large-animal exit frame for pulse P and returns it, or null when the pulse is not eligible.
 /mob/living/simple_animal/proc/npc_subtile_begin_large_frame(datum/npc_subtile_pulse/P)
 	if (!npc_subtile_large_exit_enabled || npc_subtile_large_frame || !P || P.armed || P.restoring || P.actor != src || P != npc_subtile_pulse || !npc_subtile_transaction || client || !isturf(loc) || world.icon_size != 32 || !(P.direction in list(NORTH, SOUTH, EAST, WEST)) || dir != P.direction || bound_y != 0 || !(bound_x in list(0, 64)) || bound_width != 96 || bound_height != 96 || !(istype(src, /mob/living/simple_animal/hostile/mammoth) || istype(src, /mob/living/simple_animal/hostile/dinosaur/trex)) || !human_subtile_same(P.before, npc_subtile_snapshot()))
 		return null
@@ -1197,6 +1266,7 @@
 		return null
 	return F
 
+/// Deactivates this frame and detaches it from its actor.
 /datum/npc_subtile_large_frame/proc/retire()
 	active = FALSE
 	if (actor && !isDeleted(actor) && actor.npc_subtile_large_frame == src)
@@ -1213,6 +1283,7 @@
 	fault = null
 	checking = FALSE
 
+/// Retires this frame and deletes it.
 /datum/npc_subtile_large_frame/proc/close()
 	retire()
 	if (!isDeleted(src))
@@ -1244,14 +1315,17 @@
 	var/datum/npc_subtile_wild_walk/wild_continuation
 	var/wild_revision
 
+/// Waits until this transaction finishes. Returns TRUE when the animal arrived.
 /datum/npc_subtile_transaction/proc/wait_for_completion()
 	while (!finished)
 		sleep(world.tick_lag)
 	return arrived
 
+/// Returns TRUE when this transaction is still the actor's current valid one.
 /datum/npc_subtile_transaction/proc/valid()
 	return !cancelled && actor && !isDeleted(actor) && actor.npc_subtile_transaction == src && actor.npc_subtile_enabled && actor.npc_subtile_ready() && actor.npc_subtile_intent_valid(intent_owner) && !persistence_save_in_progress && world.time <= end_time + world.tick_lag && actor.move_gen == generation && actor.target_obj == target && actor.target_mob == combat_target && actor.following_mob == following && actor.stance == stance && actor.npc_subtile_at(expected)
 
+/// Takes the next movement pulse of this transaction. Returns TRUE when a pulse was made.
 /datum/npc_subtile_transaction/proc/advance()
 	if (actor && !isDeleted(actor) && actor.npc_subtile_pending_intent)
 		actor.npc_subtile_prune_pending_fast()
@@ -1324,6 +1398,7 @@
 		return FALSE
 	return TRUE
 
+/// Runs the remaining pulses of this transaction after the first, if continue_pulses is set.
 /datum/npc_subtile_transaction/proc/perform_rest(continue_pulses)
 	try
 		var/pulses = 32 / pulse_px
@@ -1344,6 +1419,7 @@
 		throw npc_worker_error
 	finish()
 
+/// Finishes this transaction, records whether the actor arrived, and cleans up. Optionally reports worker_error.
 /datum/npc_subtile_transaction/proc/finish(var/exception/worker_error = null)
 	if (finished)
 		return
@@ -1378,6 +1454,7 @@
 	if (finish_error)
 		throw finish_error
 
+/// Consumes the armed pulse for a move to destination in direction. Returns the pulse, or null when it does not match.
 /mob/living/simple_animal/proc/npc_subtile_take_pulse(turf/destination, direction)
 	var/datum/npc_subtile_pulse/P = npc_subtile_pulse
 	if (!P || !P.armed || P.actor != src || P.destination != destination || P.direction != direction || !npc_subtile_at(P.before))
@@ -1409,6 +1486,7 @@
 		return TRUE
 	return (key in list("npc_subtile_enabled", "npc_subtile_transaction", "npc_subtile_pulse", "npc_subtile_offset_owned", "npc_subtile_import_owned", "npc_subtile_until", "npc_subtile_glide_owned", "npc_subtile_previous_glide", "npc_subtile_applied_glide", "npc_subtile_pursuit_enabled", "npc_subtile_pursuit", "npc_subtile_follow_enabled", "npc_subtile_follow", "npc_subtile_flee_enabled", "npc_subtile_flee", "npc_subtile_flee_ticket", "npc_subtile_species_enabled", "npc_subtile_pet_enabled", "npc_subtile_pet_walk", "npc_subtile_recovery_enabled", "npc_subtile_recovery", "npc_subtile_pending_intent", "npc_subtile_wild_walk", "npc_subtile_auto_owned", "npc_subtile_watch_checked", "npc_subtile_watch_cached")) || ..()
 
+/// Reads the saved sub-tile position state from savefile F when importing this animal.
 /mob/living/simple_animal/proc/npc_subtile_prepare_import(savefile/F)
 	npc_subtile_import_owned = ("npc_subtile_position" in F.dir)
 	if (!npc_subtile_import_owned)
@@ -1431,6 +1509,7 @@
 	else
 		npc_subtile_position = null
 
+/// Resets this animal to tile-aligned position and clears its saved sub-tile state.
 /mob/living/simple_animal/proc/npc_subtile_restore_aligned()
 	step_x = 0
 	step_y = 0
@@ -1441,6 +1520,7 @@
 
 var/global/npc_subtile_malformed_restores = 0
 
+/// Counts and logs a malformed saved sub-tile position S. Only the first few are logged in detail.
 /mob/living/simple_animal/proc/npc_subtile_log_malformed(list/S)
 	npc_subtile_malformed_restores++
 	// The first few name the animal and what was saved; later ones only count.

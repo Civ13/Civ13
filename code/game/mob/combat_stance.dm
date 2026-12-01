@@ -48,23 +48,29 @@ var/global/list/combat_zone_payoff = list("head" = 1.3, "mouth" = 0.9, "chest" =
 
 var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","chest","groin","l_arm","r_arm","l_hand","r_hand","eyes","mouth","head")
 
+/// Returns TRUE when zone is a head zone (head, mouth or eyes).
 /proc/combat_zone_is_high(zone)
 	return zone == "head" || zone == "mouth" || zone == "eyes"
 
+/// Returns TRUE when zone is a low body zone (legs, feet or groin).
 /proc/combat_zone_is_low(zone)
 	return zone == "l_leg" || zone == "r_leg" || zone == "l_foot" || zone == "r_foot" || zone == "groin"
 
+/// Returns TRUE when zone is an arm or leg.
 /proc/combat_zone_is_limb(zone)
 	return zone == "l_arm" || zone == "r_arm" || zone == "l_leg" || zone == "r_leg"
 
+/// Returns the arm zone that goes with a hand zone.
 /proc/combat_hand_arm(hand_zone)
 	return hand_zone == "l_hand" ? "l_arm" : "r_arm"
 
+/// Returns TRUE when stance is manual or one of the known combat stances.
 /proc/valid_combat_stance(stance)
 	return stance == COMBAT_STANCE_MANUAL || (stance in combat_stance_order)
 
 // The zone an attack of `kind` on `target` goes for. Random and Manual work as
 // before; any other stance scores the zones and picks one.
+/// Returns the body zone an attack on target will hit, using the aimed zone or the combat stance choice.
 /mob/proc/resolve_attack_zone(mob/living/target, obj/item/weapon, kind = COMBAT_ATTACK_WEAPON)
 	if (forced_attack_zone)
 		return forced_attack_zone // a reaction's aimed strike (combat_reactions.dm)
@@ -77,6 +83,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	var/zone = choose_combat_zone(target, weapon, kind)
 	return zone ? zone : targeted_organ
 
+/// Returns TRUE when a non-manual combat stance is active.
 /mob/proc/combat_stance_active()
 	return combat_stance && combat_stance != COMBAT_STANCE_MANUAL
 
@@ -94,9 +101,11 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	return hand ? "l_arm" : "r_arm"
 
 // TRUE when `opponent` attacked this mob within the read window.
+/// Returns TRUE when opponent struck this mob within the recent combat read window.
 /mob/proc/recently_struck_by(mob/opponent)
 	return opponent && last_struck_by == "\ref[opponent]" && world.time - last_struck_time <= COMBAT_READ_WINDOW
 
+/// Chooses the zone to hit on target using the stance's scores and read skill, or null if none.
 /mob/proc/choose_combat_zone(mob/living/human/target, obj/item/weapon, kind)
 	var/list/scores = combat_zone_scores(target, weapon, kind)
 	if (!scores || !scores.len)
@@ -212,6 +221,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 			return hand_zone
 	return null
 
+/// Returns how strongly the current combat stance favours hitting zone on target.
 /mob/proc/combat_stance_weight(zone, mob/living/human/target)
 	switch (combat_stance)
 		if (COMBAT_STANCE_AGGRESSIVE)
@@ -304,6 +314,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	doll.update_icon()
 	addtimer(CALLBACK(src, PROC_REF(clear_combat_zone_flash), zone), COMBAT_DOLL_FLASH_TIME)
 
+/// Clears the highlighted damage zone on the HUD doll if it still shows zone.
 /mob/proc/clear_combat_zone_flash(zone)
 	if (QDELETED(src) || combat_doll_flash != zone)
 		return
@@ -318,6 +329,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	flash.color = "#ffb000"
 	return flash
 
+/// Sets the combat stance, optionally telling the player. Returns FALSE when stance is not valid.
 /mob/proc/set_combat_stance(stance, silent = FALSE)
 	if (!valid_combat_stance(stance))
 		return FALSE
@@ -337,6 +349,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 	if (combat_stance_active())
 		set_combat_stance(COMBAT_STANCE_MANUAL)
 
+/// Refreshes the combat stance and random damage zone HUD buttons.
 /mob/proc/update_combat_stance_button()
 	if (!HUDneed)
 		return
@@ -353,6 +366,7 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 		var/obj/screen/doll = HUDneed["damage zone"]
 		doll.update_icon()
 
+/// Lets the player pick how their attacks choose where to strike.
 /mob/living/human/verb/choose_combat_stance()
 	set name = "Combat Stance"
 	set desc = "Choose how your attacks pick where to strike."

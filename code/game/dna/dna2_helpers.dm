@@ -3,6 +3,7 @@
 /////////////////////////////
 
 // Pads FALSEs to t until length == u
+/// Returns t padded with zeros or trimmed to length u.
 /proc/add_zero2(t, u)
 	var/temp1
 	while (length(t) < u)
@@ -14,6 +15,7 @@
 
 // DNA Gene activation boundaries, see dna2.dm.
 // Returns a list object with 4 numbers.
+/// Returns the activity bounds for DNA block, or the defaults.
 /proc/GetDNABounds(var/block)
 	var/list/BOUNDS=dna_activity_bounds[block]
 	if (!istype(BOUNDS))
@@ -21,6 +23,7 @@
 	return BOUNDS
 
 // Scramble UI or SE.
+/// Randomly scrambles identity blocks of mob M, each with probability prob, and updates their appearance.
 /proc/scramble(var/UI, var/mob/M, var/prob)
 	if (!M)	return
 	M.dna.check_integrity()
@@ -42,6 +45,7 @@
 // Use mob.UpdateAppearance() instead.
 
 // Simpler. Don't specify UI in order for the mob to use its own.
+/// Updates this mob's appearance, such as hair and skin, from its DNA identity blocks.
 /mob/proc/UpdateAppearance(var/list/UI=null)
 	if (istype(src, /mob/living/human))
 		if (UI!=null)

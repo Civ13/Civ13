@@ -1,4 +1,5 @@
 // SETUP
+/// Returns a list of all world topic handlers keyed by their keyword.
 /proc/TopicHandlers()
 	. = list()
 	var/list/all_handlers = subtypesof(/datum/world_topic)
@@ -23,6 +24,7 @@
 	var/log = FALSE
 
 
+/// Runs the handler on input and returns the result as JSON or parameter text.
 /datum/world_topic/proc/TryRun(list/input)
 	input -= "key"
 	. = Run(input)
@@ -32,6 +34,7 @@
 		. = list2params(.)
 
 
+/// Handles the topic request. Must be overridden by subtypes.
 /datum/world_topic/proc/Run(list/input)
 	CRASH("Run() not implemented for [type]!")
 

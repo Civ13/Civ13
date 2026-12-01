@@ -1,3 +1,4 @@
+/// Shows this mob's client the message of the day with the server map and version details filled in.
 /mob/proc/see_personalized_MOTD()
 	if (!client)
 		return

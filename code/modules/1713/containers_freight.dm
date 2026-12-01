@@ -20,10 +20,12 @@
 	storagecap = 300
 
 // A crate the forks or the crane can take: anything crate-shaped not already being moved.
+/// Returns TRUE when A is a crate that freight lifting gear can pick up.
 /proc/freight_liftable(atom/movable/A)
 	return istype(A, /obj/structure/closet/crate) && isturf(A.loc) && !QDELETED(A)
 
 // A tile a lifted crate may be set down on.
+/// Returns text explaining why freight cannot be set down on turf T, or null when it can.
 /proc/freight_set_down_refusal(turf/T)
 	if (!T || T.density)
 		return "There is no room there."

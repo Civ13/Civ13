@@ -52,6 +52,7 @@
 /datum/floor_drain_route
 	var/found = FALSE
 
+/// Checks a sewer piece along the route, noting when a cesspit with room is found. Returns TRUE to stop.
 /datum/floor_drain_route/proc/visit(obj/structure/sewer_piece/P)
 	if (istype(P, /obj/structure/sewer_piece/cesspit))
 		var/obj/structure/sewer_piece/cesspit/C = P
@@ -66,6 +67,7 @@
 	return FALSE
 
 // Whether water put down drain D gets away.
+/// Returns TRUE when floor drain D is unclogged and leads to a cesspit with room.
 /proc/floor_drain_route(obj/structure/sewer_piece/drain/floor/D)
 	if (!D || QDELETED(D) || D.clogged)
 		return FALSE
@@ -76,6 +78,7 @@
 	return R.found
 
 // A working floor drain on T or right beside it, or null.
+/// Returns a working floor drain on or next to turf T, or null.
 /proc/floor_drain_near(turf/T)
 	if (!T)
 		return null
@@ -85,6 +88,7 @@
 				return D
 	return null
 
+/// Returns the four turfs next to T in the cardinal directions.
 /proc/floor_drain_cardinals(turf/T)
 	. = list()
 	for (var/d in cardinal)
@@ -95,12 +99,14 @@
 // ---- what it takes ------------------------------------------------------------
 
 // Whether a stain is a liquid that runs down a drain.
+/// Returns TRUE when cleanable C is a liquid stain that a drain can wash away.
 /proc/floor_drain_liquid(obj/effect/decal/cleanable/C)
 	if (istype(C, /obj/effect/decal/cleanable/blood))
 		return !istype(C, /obj/effect/decal/cleanable/blood/gibs) && !istype(C, /obj/effect/decal/cleanable/blood/writing)
 	return istype(C, /obj/effect/decal/cleanable/vomit) || istype(C, /obj/effect/decal/cleanable/urine) || istype(C, /obj/effect/decal/cleanable/mucus)
 
 // Washes the liquid stains on T down drain D. Returns how many went.
+/// Washes liquid stains on turf T down drain D. Returns how many were cleared.
 /proc/floor_drain_wash_tile(turf/T, obj/structure/sewer_piece/drain/floor/D)
 	. = 0
 	if (!T || !D)
@@ -114,6 +120,7 @@
 		sewer_carry_waste(get_turf(D))
 
 // A stain that lands on a floor drain goes down it.
+/// Washes stain C away down a floor drain on its turf, if there is one.
 /proc/floor_drain_take_stain(obj/effect/decal/cleanable/C)
 	if (QDELETED(C) || !isturf(C.loc))
 		return
@@ -129,6 +136,7 @@
 
 // A puddle on or beside a working floor drain runs away, and washes the stains
 // on its tile down with it. Returns TRUE when it went.
+/// Drains the puddle F through a nearby floor drain. Returns TRUE when it ran away.
 /proc/floor_drain_take_puddle(obj/effect/flooding/F)
 	var/turf/T = get_turf(F)
 	var/obj/structure/sewer_piece/drain/floor/D = floor_drain_near(T)
@@ -159,6 +167,7 @@
 /obj/structure/shower/persistence_runtime_var(key)
 	return key == "next_bath_spill" || key == "drips_until" || ..()
 
+/// Returns TRUE when bath water rules apply, which depends on sewers.
 /proc/bath_water_applies()
 	return sewers_apply()
 
@@ -174,6 +183,7 @@
 				return TRUE
 	return FALSE
 
+/// Creates a puddle of bath water at turf T with the given level, or returns null.
 /proc/bath_water_puddle(turf/T, level)
 	if (!istype(T, /turf/floor) || T.density)
 		return null
@@ -245,6 +255,7 @@
 		return
 	bath_water_puddle(T, 1)
 
+/// Returns the bath mat on turf T, or null.
 /proc/bath_mat_on(turf/T)
 	return locate(/obj/item/bath_mat) in T
 

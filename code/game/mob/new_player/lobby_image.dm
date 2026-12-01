@@ -37,6 +37,7 @@
 
 // Shows this player the lobby picture that fits their view: the wide one on the
 // 21x15 view when the map has it, otherwise the 480x480 one.
+/// Shows the lobby image on this player's screen, using the wide version when the view is wide enough.
 /mob/new_player/proc/show_lobby_image()
 	if (!client)
 		return

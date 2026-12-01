@@ -88,6 +88,7 @@
 		C.bitecount = potted_bitecount
 	return P
 
+/// Sets the pot S to look like the chosen potted tree of planttype.
 /proc/set_potted_tree_appearance(obj/structure/plant_pot/S, choice, planttype)
 	if (choice == "Cherry Blossom Tree")
 		S.icon_state = "[planttype]c"
@@ -105,6 +106,7 @@
 		S.icon_state = "[planttype]f"
 		S.desc = "A pot with a small cypress tree."
 
+/// Sets the pot S to look like the chosen potted shrub of planttype.
 /proc/set_potted_shrub_appearance(obj/structure/plant_pot/S, choice, planttype)
 	if (choice == "Small Succulent")
 		S.icon_state = "[planttype]d"
@@ -126,6 +128,7 @@
 		S.icon_state = "[planttype]l"
 		S.desc = "A pot with a large leafy bush."
 
+/// Sets the pot S to look like the chosen potted flower of planttype.
 /proc/set_potted_flower_appearance(obj/structure/plant_pot/S, choice, planttype, exotic_bouquet_suffix)
 	if (choice == "Small Flower Bouquet")
 		S.icon_state = "[planttype]b"

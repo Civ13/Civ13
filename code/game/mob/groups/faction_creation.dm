@@ -175,6 +175,7 @@
 // The moment of founding: everything the old create_faction_pr() dialog
 // chain did, performed atomically from the draft. Returns TRUE on success
 // (and closes the window); FALSE leaves the draft open to fix and retry.
+/// Founds the faction using the drafted name, after checking it once more.
 /datum/nano_module/faction_creation/proc/found_faction()
 	// Re-sanitize before the name becomes a permanent assoc key and raw HTML
 	// everywhere -- set_name already sanitized, but this is the last gate.

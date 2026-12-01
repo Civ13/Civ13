@@ -23,6 +23,7 @@
 /client/var/tmp/midi_key = null // the launcher's MIDI secret, never logged
 
 // The MIDI key from a join link's topic, or null. Anything malformed is ignored.
+/// Extracts and validates the MIDI keyboard key from a topic string. Returns null if it is missing or malformed.
 /proc/midi_key_from_topic(topic)
 	if (!istext(topic) || !length(topic) || length(topic) > 2048)
 		return null
@@ -36,12 +37,14 @@
 	return key
 
 // What the launcher sends with each note: never the key itself.
+/// Returns the hashed poll id derived from a MIDI keyboard key.
 /proc/midi_poll_id(key)
 	return sha1("civ13-midi:[key]")
 
 // Made on first use (the global initialiser is at its size limit).
 var/global/datum/midi_keyboards/midi_keyboards = null
 
+/// Returns the global MIDI keyboard registry, creating it on first use.
 /proc/midi_keyboards()
 	if (!midi_keyboards)
 		midi_keyboards = new
@@ -52,6 +55,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 	var/list/windows = list() // poll id -> list(window start, topics)
 	var/list/hinted = list() // poll id -> world.time of the last reminder
 
+/// Registers client C as the owner of the MIDI keyboard key. A duplicate key keeps its first owner.
 /datum/midi_keyboards/proc/attach(client/C, key)
 	if (!C || !key)
 		return
@@ -63,6 +67,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 	C.midi_key = key
 	clients_by_id[id] = C
 
+/// Unregisters the MIDI keyboard of client C and clears its rate-limit state.
 /datum/midi_keyboards/proc/detach(client/C)
 	if (!C || !C.midi_key)
 		return
@@ -74,6 +79,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 	C.midi_key = null
 
 // Drops entries whose client is gone.
+/// Drops registry entries whose client or key is gone or no longer matches.
 /datum/midi_keyboards/proc/prune()
 	for (var/id in clients_by_id.Copy())
 		var/client/C = clients_by_id[id]
@@ -83,6 +89,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 			hinted -= id
 
 // TRUE when this key may send another topic this second.
+/// Returns TRUE when the keyboard id is still under its per-second topic limit, and counts the call.
 /datum/midi_keyboards/proc/allow(id)
 	var/list/window = windows[id]
 	if (!window || world.time >= window[1] + 10 || world.time < window[1])
@@ -95,6 +102,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 
 // The instrument M would play: one in either hand, else an anchored
 // instrument within one tile.
+/// Returns the instrument M is holding or standing next to that can play notes, or null.
 /proc/midi_instrument_for(mob/M)
 	if (!isliving(M))
 		return null
@@ -107,6 +115,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 	return null
 
 // MIDI note numbers from "60,64,67": at most MIDI_NOTES_MAX whole numbers.
+/// Parses a comma separated string of MIDI note numbers into a list, ignoring invalid entries.
 /proc/midi_notes_from_text(text)
 	. = list()
 	if (!istext(text) || !length(text) || length(text) > 64)
@@ -119,6 +128,7 @@ var/global/datum/midi_keyboards/midi_keyboards = null
 		if (length(.) >= MIDI_NOTES_MAX)
 			return
 
+/// Handles an incoming MIDI keyboard topic call and returns the reply text for the client.
 /datum/midi_keyboards/proc/handle_topic(list/input)
 	var/id = input["civ13_midi"]
 	var/static/regex/hex40 = regex(@"^[0-9a-f]{40}$")

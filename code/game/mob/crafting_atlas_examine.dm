@@ -12,6 +12,7 @@
 	var/material/actual = get_material()
 	return actual ? "[actual.type]" : null
 
+/// Sends viewer a chat link to open target in the Crafting Atlas, if it has an atlas entry.
 /datum/crafting_atlas_reference/proc/examine_link(mob/viewer, atom/target)
 	if (!viewer || !viewer.client || !target || QDELETED(target))
 		return

@@ -45,6 +45,7 @@
 	// Deadline of the smooth step a held key is continuing from, for one Move.
 	var/tmp/human_subtile_chain_time
 
+/// Releases the movement glide and visuals this client holds on its mob.
 /client/proc/human_subtile_release_visuals()
 	if (!human_subtile_visual_owned)
 		return
@@ -57,12 +58,14 @@
 	if (glide_size == human_subtile_applied_glide)
 		glide_size = human_subtile_previous_glide
 
+/// Gives back the glide size this mob had before sub-tile movement changed it.
 /mob/living/human/proc/human_subtile_release_glide()
 	if (human_subtile_glide_owned)
 		if (glide_size == human_subtile_applied_glide)
 			glide_size = human_subtile_previous_glide
 		human_subtile_glide_owned = FALSE
 
+/// Sets the mob's glide size to match a sub-tile move of the given duration and direction.
 /mob/living/human/proc/human_subtile_update_visuals(duration, direction, client/owner, distance = 32)
 	release_carriage_glide()
 	if (owner && human_subtile_visual_owner && human_subtile_visual_owner != owner)
@@ -107,6 +110,7 @@
 // out. Only the drawn position trails; collision, pulses and pace are unchanged.
 
 // Distance the client should glide for a 32px step ending at deadline.
+/// Returns the distance for the client to draw this glide, with a small buffer when the glide is fresh.
 /mob/living/human/proc/human_subtile_glide_distance(deadline, duration, distance = 32)
 	var/fresh = !isnum(human_subtile_glide_deadline) || world.time > human_subtile_glide_deadline + world.tick_lag
 	human_subtile_glide_deadline = deadline
@@ -125,6 +129,7 @@
 // (pixel_w/pixel_z) and its own camera (client pixel_w/pixel_z) back where they
 // were drawn and animates them forward, which the client interpolates at its own
 // frame rate. Collision, pulses and pace are unchanged; only drawing trails.
+/// Smooths the client's view of a small sub-tile move of dx and dy, spaced by spacing.
 /mob/living/human/proc/human_subtile_smooth_pulse(dx, dy, spacing)
 	if (!dx && !dy)
 		return
@@ -234,6 +239,7 @@
 		position = null
 		return
 
+/// Asks to record this mob's exact position for a save. Returns the request, or null if it cannot.
 /mob/living/human/proc/request_human_subtile_save_position(datum/persistence_world_operation/operation)
 	if(!operation || !operation.current(operation.storage, "save") || human_subtile_save_request) return null
 	var/datum/human_subtile_save_request/request = new
@@ -247,9 +253,11 @@
 		request.acknowledge(src, null)
 	return request
 
+/// Returns a list of this mob's tile and pixel offset position.
 /mob/living/human/proc/human_subtile_snapshot()
 	return list("x" = x, "y" = y, "z" = z, "sx" = step_x, "sy" = step_y)
 
+/// Returns TRUE when the two position lists a and b are valid and identical.
 /proc/human_subtile_same(list/a, list/b)
 	if (!islist(a) || !islist(b) || a.len != 5 || b.len != 5)
 		return FALSE
@@ -264,6 +272,7 @@
 // movement offset, and the tile walk/sweep keep exactly one saved parent.
 // Motion never releases load, dimension or startup holds. A busy restart may
 // move only under its own currently admitted save operation.
+/// Returns TRUE when a save operation is active and mobs may still be moved by sub-tile motion.
 /proc/human_subtile_save_motion_allowed()
 	var/datum/persistence_world_operation/operation = persistence_active_operation
 	var/map_storage/storage = operation ? operation.storage : null
@@ -280,6 +289,7 @@
 // files it by its corner again, so this runs after every one.
 // A person on a moving deck is filed under the deck tile beneath them, and
 // the deck's own offset (vehicle_offset.dm) can add up to -16 more.
+/// Returns TRUE when this mob is on a turf with the normal body shape needed for sub-tile movement.
 /mob/living/human/proc/human_subtile_shape()
 	var/low = vehicle_offset_riders[src] ? -32 : -16
 	return isturf(loc) && world.icon_size == 32 && bound_x == 0 && bound_y == 0 && bound_width == 32 && bound_height == 32 && isnum(step_x) && isnum(step_y) && step_x >= low && step_x < 32 && step_y >= low && step_y < 32 && step_x == round(step_x) && step_y == round(step_y)
@@ -288,6 +298,7 @@
 // Gaia after walking into a tree). human_subtile_shape() then refuses every
 // input, so the player can never move again, even by reconnecting or jumping
 // by x/y. Round the offset back onto the pixel grid before input is judged.
+/// Rounds this mob's pixel offsets to whole pixels. Returns TRUE when it changed them.
 /mob/living/human/proc/human_subtile_snap_fraction()
 	if (!isturf(loc) || !isnum(step_x) || !isnum(step_y))
 		return FALSE
@@ -302,6 +313,7 @@
 	return TRUE
 
 // File the body under the tile beneath its centre. Returns TRUE if it moved.
+/// Snaps this mob to the nearest tile when it has a plain body shape. Returns TRUE on success.
 /mob/living/human/proc/human_subtile_anchor()
 	if (!isturf(loc) || bound_x || bound_y || bound_width != 32 || bound_height != 32 || !isnum(step_x) || !isnum(step_y))
 		return FALSE
@@ -332,6 +344,7 @@
 // The body's position as BYOND's own lower-left filing: list(tile x, tile y,
 // offset x, offset y) with offsets 0-31. Pixel arithmetic that walks to the
 // next alignment or lists covered tiles uses this form.
+/// Returns the tile and pixel offset of this mob's lower left corner as a list.
 /mob/living/human/proc/human_subtile_ll()
 	var/tx = x
 	var/ty = y
@@ -351,9 +364,11 @@
 		sy -= 32
 	return list(tx, ty, sx, sy)
 
+/// Returns TRUE when sub-tile movement is on and this mob can move that way in direction.
 /mob/living/human/proc/human_subtile_eligible(direction)
 	return human_subtile_enabled && human_subtile_ready(direction)
 
+/// Returns TRUE when this mob is in a state where it may take a sub-tile step in direction.
 /mob/living/human/proc/human_subtile_ready(direction)
 	var/static/list/valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
 	if (persistence_save_in_progress && pulling && subtile_pull_ownership.owners[pulling])
@@ -364,6 +379,7 @@
 // inside turf Enter/Exit. A sleeping Enter/Exit fails the native pixel Move at
 // once, so a smooth step would stall at the edge. From a tile-aligned position,
 // such a crossing takes the ordinary tile path, which owns that climb.
+/// Returns TRUE when a step in direction would cross a trench edge from a tile-aligned position.
 /mob/living/human/proc/human_subtile_trench_crossing(direction)
 	if (step_x || step_y || !isturf(loc))
 		return FALSE
@@ -381,6 +397,7 @@
 
 // A free slide at an offset that would reach a trench edge takes the tile path
 // instead: that step aligns the body, and the next aligned step owns the climb.
+/// Returns TRUE when a trench edge is just ahead in direction.
 /mob/living/human/proc/human_subtile_trench_near(direction)
 	if (!isturf(loc))
 		return FALSE
@@ -404,10 +421,12 @@
 // Free-movement trench climbs. A body walks freely up to the edge and climbs
 // from wherever it stands, keeping its sideways offset when the tiles beyond
 // allow it. Pulling a living body or being grabbed keeps the tile path.
+/// Returns TRUE when this mob can start a sub-tile climb.
 /mob/living/human/proc/human_subtile_climb_ready()
 	return human_subtile_enabled && !human_subtile_climbing && !human_subtile_transaction && human_subtile_shape() && !stat && canmove && !transforming && !lying && !prone && !crouching && !restrained() && (!pinned || !pinned.len) && human_subtile_unlinked() && !driver && !buckled && !subtile_pull_ownership.owners[src] && (!pulling || (isturf(pulling.loc) && !isliving(pulling))) && (!grabbed_by || !grabbed_by.len) && mob_size > MOB_SMALL && ((!step_x && !step_y) || human_subtile_offset_owned)
 
 // The turfs a 32x32 body covers at tile (tx, ty) with offset (sx, sy).
+/// Returns the list of turfs covered by a body at tile tx, ty with pixel offsets sx and sy.
 /mob/living/human/proc/human_subtile_cover(tx, ty, sx, sy)
 	. = list()
 	for (var/cx in tx to (sx ? tx + 1 : tx))
@@ -419,6 +438,7 @@
 // Whether moving the body by (dx, dy) pixels would reach a tile at another
 // climb level, or leave a trench turf for one, where turf Enter/Exit waits.
 // The climb starts at the first overlap, both into and out of a trench.
+/// Returns TRUE when a small move of dx and dy would take this mob over a trench edge.
 /mob/living/human/proc/human_subtile_pulse_climbs(dx, dy)
 	if (!isturf(loc))
 		return FALSE
@@ -456,6 +476,7 @@
 	return FALSE
 
 // The cardinal part of a step that would climb, vertical first, or 0.
+/// Tries to climb over a trench edge in direction. Returns TRUE when one part of the move climbs.
 /mob/living/human/proc/human_subtile_climb_direction(direction)
 	for (var/part in list(direction & (NORTH | SOUTH), direction & (EAST | WEST)))
 		if (!part)
@@ -467,6 +488,7 @@
 	return 0
 
 // Whether the body could stand at (tx, ty) with offset (sx, sy) after a climb.
+/// Returns TRUE when the tiles at tx, ty with offsets sx and sy are clear for a climb.
 /mob/living/human/proc/human_subtile_climb_open(tx, ty, sx, sy)
 	var/list/cover = human_subtile_cover(tx, ty, sx, sy)
 	if (cover.len != (sx ? 2 : 1) * (sy ? 2 : 1))
@@ -488,6 +510,7 @@
 
 // Where a climb lands: the next row (or column) along the climb, keeping the
 // sideways offset when the tiles there allow it, else the nearer open tile.
+/// Returns the position a climb in direction would land on, or null if there is none.
 /mob/living/human/proc/human_subtile_climb_target(direction)
 	var/vertical = direction & (NORTH | SOUTH)
 	var/list/ll = human_subtile_ll()
@@ -522,6 +545,7 @@
 			return list(cx, cy, vertical ? 0 : sx, vertical ? sy : 0)
 	return null
 
+/// Climbs over a trench edge in direction. Returns TRUE when it did.
 /mob/living/human/proc/human_subtile_trench_climb(direction)
 	var/list/target = human_subtile_climb_target(direction)
 	if (!target)
@@ -566,9 +590,11 @@
 
 // Free and fine input never take ownership of a link. Pulling slides too:
 // living/Move drags the pulled object onto each tile the body clears.
+/// Returns TRUE when this mob may take a fine sub-tile step in direction.
 /mob/living/human/proc/human_subtile_fine_ready(direction)
 	return human_subtile_eligible(direction) && !driver && (!pulling || isturf(pulling.loc)) && ((!step_x && !step_y) || human_subtile_offset_owned)
 
+/// Turns on sub-tile movement by default once the mob is ready to move in direction. Returns TRUE if it did.
 /mob/living/human/proc/human_subtile_initialize_default(direction)
 	// Wait for an eligible input, after construction/placement/load. Do not adopt
 	// arbitrary legacy offsets, replay workers, or bypass the setter's safety.
@@ -578,12 +604,14 @@
 
 // Pulling and open menus keep smooth movement: living/Move drags the pulled
 // object behind each tile crossing, and menus only record their source window.
+/// Returns TRUE when nothing is carrying, riding, pulling or otherwise attached to this mob.
 /mob/living/human/proc/human_subtile_unlinked()
 	return !buckled && !riding && !riding_mob && !using_drone && !control_object && !incorporeal_move && !pulledby && (!grab_list || !grab_list.len) && (!grabbed_by || !grabbed_by.len) && !istype(using_object, /obj/item/weapon/gun/projectile/automatic/stationary) && !using_cannon && !football
 
 // A rider moves freely too: its mount follows every pulse
 // (human_subtile_mount_follow). Saves and crawls still treat riding as linked,
 // so this asks human_subtile_unlinked() with only the ride itself set aside.
+/// Returns TRUE when this mob is unattached, treating being a rider as detached for the check.
 /mob/living/human/proc/human_subtile_ride_unlinked()
 	if (!riding || !riding_mob)
 		return human_subtile_unlinked()
@@ -596,9 +624,11 @@
 
 // Identifies a still-valid passive recipe view. It no longer gates movement:
 // admission follows human_subtile_unlinked() above for every using_object.
+/// Returns TRUE when user may keep using this object's UI while moving smoothly. Returns FALSE by default.
 /atom/movable/proc/allows_smooth_movement_ui(mob/living/human/user)
 	return FALSE
 
+/// Closes a stack recipe view that could go stale before the mob moves smoothly.
 /mob/living/human/proc/human_subtile_prepare_ui_movement()
 	if (!(human_subtile_enabled || human_subtile_default_pending || human_subtile_offset_owned))
 		return
@@ -611,6 +641,7 @@
 	if (client)
 		client << browse(null, "window=stack")
 
+/// Returns TRUE when sub-tile movement can handle an input in direction, or when the tile move is safe.
 /mob/living/human/proc/human_subtile_input_supported(direction)
 	human_subtile_initialize_default(direction)
 	// Never let the tile-aligned legacy fallback move a member of an owned pair
@@ -627,13 +658,16 @@
 
 // Crawling has its own legacy wait and admission. Let that paid path recover
 // an owned offset without making unconscious/restrained/linked bodies eligible.
+/// Returns TRUE when this mob can continue a posture move in direction while offset from a tile.
 /mob/living/human/proc/human_subtile_posture_ready(direction)
 	var/static/list/valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
 	return !subtile_pull_ownership.owners[src] && human_subtile_offset_owned && (step_x || step_y) && human_subtile_shape() && (direction in valid_directions) && (prone || lying) && !stat && !transforming && !paralysis && !stunned && !sleeping && !(status_flags & FAKEDEATH) && !restrained() && weakened <= 10 && has_limbs && (!pinned || !pinned.len) && human_subtile_unlinked()
 
+/// Returns TRUE when owner may drive this mob's posture move.
 /mob/living/human/proc/human_subtile_posture_authority(client/owner)
 	return client == owner && (!owner || (owner.mob == src && owner.canmove))
 
+/// Moves this mob to turf n as part of a posture move such as crawling. Returns TRUE if it moved.
 /mob/living/human/proc/human_subtile_posture_move(turf/n)
 	var/direct = get_dir(loc, n)
 	if (!human_subtile_posture_ready(direct) || n != get_step(src, direct) || !human_subtile_posture_authority(client))
@@ -647,13 +681,16 @@
 // attempt owns the entire interval, including an early collision/cancellation.
 // This profile is client locomotion; NPC/linked bodies keep their legacy path.
 // Smooth walking may pull, but a pulling crawl stays on the legacy path.
+/// Returns TRUE when owner may drive this mob's crawl.
 /mob/living/human/proc/human_subtile_crawl_authority(client/owner)
 	return owner && client == owner && owner.mob == src && owner.canmove
 
+/// Returns TRUE when this mob is in a state to crawl in direction.
 /mob/living/human/proc/human_subtile_crawl_ready(direction)
 	var/static/list/valid_directions = list(NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
 	return human_subtile_shape() && (direction in valid_directions) && (prone || lying) && !stat && !transforming && !crouching && !paralysis && !stunned && !sleeping && !(status_flags & FAKEDEATH) && !restrained() && weakened <= 10 && has_limbs && (!pinned || !pinned.len) && human_subtile_unlinked() && !pulling && ((!step_x && !step_y) || human_subtile_offset_owned) && !human_subtile_trench_crossing(direction)
 
+/// Crawls this mob toward turf n over duration while in posture. Returns TRUE if it moved.
 /mob/living/human/proc/human_subtile_crawl_move(turf/n, duration, posture)
 	// From the anchor tile: a body between tiles overlaps n, so get_dir(src, n) is 0.
 	var/direct = get_dir(loc, n)
@@ -671,6 +708,7 @@
 	human_subtile_travel(n, direct, deadline, FALSE, posture, (held_movement_direction() == direct) ? FINE_STEP_HELD : FALSE)
 	return TRUE
 
+/// Turns sub-tile movement on or off for this mob. Returns FALSE when it cannot change right now.
 /mob/living/human/proc/set_human_subtile(enabled)
 	if (human_subtile_transaction || human_subtile_pulse || subtile_pull_ownership.owners[src] || !human_subtile_shape())
 		return FALSE
@@ -687,6 +725,7 @@
 
 // This narrow hook is adapted explicitly by the headless fixture. Production
 // always requires the same real client/body and ordinary movement permission.
+/// Returns TRUE when owner is the client currently driving this mob.
 /mob/living/human/proc/human_subtile_authority(client/owner)
 	return owner && client == owner && owner.mob == src && owner.canmove && owner.moving
 
@@ -698,10 +737,12 @@
 // Whole ticks are rounded up, but world.time is a float: a duration meant as
 // a whole number of ticks (the hill pace) can come back a hair over it, which
 // cost a whole extra tick now and then. A twentieth of a tick counts as noise.
+/// Returns the time to hold a step of the given duration, rounded up to whole ticks.
 /mob/living/human/proc/human_subtile_held_pace(duration)
 	var/ticks = ceil(duration / world.tick_lag - 0.05)
 	return (max(1, ticks) + 1) * world.tick_lag
 
+/// Returns the deadline for a step, adjusted for this mob's movement speed and traits.
 /mob/living/human/proc/human_subtile_deadline(raw_deadline, now, ordinal = FALSE)
 	var/multiplier = movement_speed_multiplier
 	if (find_trait("Slowness"))
@@ -723,6 +764,7 @@
 // Whether a body could stand on T ahead, judged without calling Enter (trench
 // and other turfs sleep or have side effects there). Native collision still
 // decides every pulse; this only picks which way to slide.
+/// Returns TRUE when turf T has nothing solid in it that would block a sliding step.
 /mob/living/human/proc/human_subtile_slide_open(turf/T)
 	if (!T || T.density)
 		return FALSE
@@ -735,6 +777,7 @@
 // a wall on either axis. A straight move that clips a corner shifts sideways
 // toward the open tile ahead (a doorway), or to the nearer alignment when
 // it is within 12px of one.
+/// Returns a list of the small slide offsets to try when moving in direction is blocked.
 /mob/living/human/proc/human_subtile_slide_attempts(direction)
 	. = list()
 	if (direction & (direction - 1))
@@ -802,6 +845,7 @@
 // began), and how long the tile before took, so a steady walk can be told from small moves.
 /mob/living/human/var/tmp/human_pull_tile_at = -1
 /mob/living/human/var/tmp/human_pull_tile_pace = 0
+/// Makes whatever this mob is pulling follow it smoothly. Returns TRUE if it moved it.
 /mob/living/human/proc/human_subtile_pull_follow()
 	var/atom/movable/M = pulling
 	if (!M || !isturf(M.loc) || M.anchored || M.z != z || !isturf(loc))
@@ -859,6 +903,7 @@
 		return FALSE
 	return human_subtile_pull_rope(M)
 
+/// Moves pulled object M along a rope-like line behind this mob.
 /mob/living/human/proc/human_subtile_pull_rope(atom/movable/M)
 	var/cx = x * 32 + step_x + bound_x + bound_width / 2
 	var/cy = y * 32 + step_y + bound_y + bound_height / 2
@@ -931,6 +976,7 @@
 // Drags a pulled thing that has fallen PULL_TRAIL_HOLD px behind the body
 // toward the tile the body last stood on, lined up on it, just far enough to
 // hold the gap there. Blocked on one axis, it slides along the other.
+/// Makes pulled object M chase the trail turf behind this mob. Returns TRUE if it moved.
 /mob/living/human/proc/human_subtile_pull_trail_chase(atom/movable/M, turf/trail)
 	if (M.bound_x || M.bound_y || M.bound_width != 32 || M.bound_height != 32)
 		return FALSE
@@ -963,6 +1009,7 @@
 	return FALSE
 
 // Moves a pulled thing into a whole tile, as a tile pull does.
+/// Pulls M into target as a tile move behind this mob. Returns TRUE if it moved.
 /mob/living/human/proc/human_subtile_pull_into(atom/movable/M, turf/target)
 	if (target.density)
 		return FALSE
@@ -991,6 +1038,7 @@
 	return TRUE
 
 // One collision-checked pixel slide of a pulled thing.
+/// Shifts pulled object M by dx and dy pixels. Returns TRUE when it moved.
 /mob/living/human/proc/human_subtile_pull_shift(atom/movable/M, dx, dy)
 	var/tx = M.x
 	var/ty = M.y
@@ -1041,6 +1089,7 @@
 // Walking through someone (help intent), drift 2px per pulse away from them,
 // or to your right when dead centre, until at least 2px apart. Walls still
 // win: in a one-tile corridor the sideways try fails and you pass overlapping.
+/// Returns a small nudge that lets this mob slip past a person next to it in direction, or null.
 /mob/living/human/proc/human_subtile_pass_nudge(direction)
 	if (!direction || (direction & (direction - 1)))
 		return null
@@ -1061,6 +1110,7 @@
 // Free movement swaps places only when walking straight into someone head-on,
 // as in a corridor. Grazing them, moving diagonally or sliding round them
 // just blocks, so bodies never jump past each other.
+/// Returns TRUE when this mob may swap places with other during a sub-tile move.
 /mob/living/human/proc/human_subtile_swap_allowed(mob/living/other)
 	var/datum/human_subtile_pulse/P = human_subtile_pulse
 	if (!P || !human_subtile_transaction || !human_subtile_transaction.fine_step)
@@ -1075,6 +1125,7 @@
 	return abs(dx) <= 12 && ((direction & NORTH) ? dy > 0 : dy < 0)
 
 // Share of a whole tile left before each moving axis reaches its alignment.
+/// Returns the fraction of a tile left to travel before this mob is aligned in direction.
 /mob/living/human/proc/human_subtile_remaining_fraction(direction)
 	var/list/ll = human_subtile_ll()
 	var/lx = ll[3]
@@ -1105,6 +1156,7 @@
 		return FALSE
 	return human_subtile_travel(n, direct, deadline, fine_step = fine_step)
 
+/// Starts a sub-tile move to turf n in direct, finishing by deadline. Returns FALSE if one is already running.
 /mob/living/human/proc/human_subtile_travel(turf/n, direct, deadline, legacy_posture = FALSE, paid_posture = null, fine_step = FALSE)
 	if (human_subtile_transaction || human_subtile_pulse)
 		return FALSE
@@ -1137,6 +1189,7 @@
 	T.finish()
 	return moved
 
+/// Ends the transaction and clears the mob's move state.
 /datum/human_subtile_transaction/proc/release()
 	var/mob/living/human/released_actor = actor
 	if (actor && actor.human_subtile_transaction == src)
@@ -1150,12 +1203,14 @@
 		released_actor.human_subtile_save_request.acknowledge(released_actor, null)
 	return
 
+/// Releases the glide and visuals this transaction set on the mob.
 /datum/human_subtile_transaction/proc/release_visuals()
 	if (actor && actor.human_subtile_transaction == src)
 		if (owner && owner.human_subtile_visual_actor == actor)
 			owner.human_subtile_release_visuals()
 		actor.human_subtile_release_glide()
 
+/// Returns TRUE when the transaction is still valid for a move in direction.
 /datum/human_subtile_transaction/proc/valid(direction)
 	if (cancelled || !actor || isDeleted(actor) || actor.human_subtile_transaction != src || (persistence_save_in_progress && !human_subtile_save_motion_allowed()) || world.time > end_time + world.tick_lag)
 		return FALSE
@@ -1173,6 +1228,7 @@
 		return FALSE
 	return human_subtile_same(expected, actor.human_subtile_snapshot())
 
+/// Performs the sub-tile move in direction in small collision-checked steps.
 /datum/human_subtile_transaction/proc/perform(direction)
 	total_distance = 0
 	var/duration = end_time - start_time
@@ -1349,6 +1405,7 @@
 	wait_paid_interval()
 	return total_distance > 0
 
+/// Waits out the rest of a paid move interval after travel stops.
 /datum/human_subtile_transaction/proc/wait_paid_interval()
 	if (paid_posture)
 		// Restore visuals as soon as travel stops, but retain admission ownership
@@ -1359,6 +1416,7 @@
 		while (world.time < end_time)
 			sleep(world.tick_lag)
 
+/// Marks the move as completed and runs the movement completion hooks.
 /datum/human_subtile_transaction/proc/complete()
 	if (!completed && actor && !isDeleted(actor) && (total_distance > 0 || (paid_posture && attempted)))
 		completed = TRUE
@@ -1366,6 +1424,7 @@
 		actor.living_movement_completed()
 		actor.human_movement_completed()
 
+/// Completes and releases the transaction, releasing it even if completion fails.
 /datum/human_subtile_transaction/proc/finish()
 	try
 		complete()
@@ -1374,6 +1433,7 @@
 		throw subtile_completion_error
 	release()
 
+/// Returns the pending pulse for a step to destination in direction, or null if it is invalid.
 /mob/living/human/proc/human_subtile_take_pulse(turf/destination, direction)
 	var/datum/human_subtile_pulse/P = human_subtile_pulse
 	if (!P)
@@ -1398,6 +1458,7 @@
 	return (key in list("human_subtile_save_aligned", "human_subtile_enabled", "human_subtile_default_pending", "human_subtile_transaction", "human_subtile_pulse", "human_subtile_save_request", "human_subtile_save_hook_frame", "human_subtile_import_owned", "human_direct_preflight_position", "human_subtile_offset_owned", "human_subtile_glide_owned", "human_subtile_previous_glide", "human_subtile_applied_glide", "human_subtile_visual_owner", "human_subtile_chain_start", "human_subtile_fine_released_at", "human_subtile_pull_trail", "human_subtile_pull_trail_for")) || ..()
 
 // Entry ownership is decided BEFORE assignments, independent of field order.
+/// Prepares this mob to read its sub-tile position from savefile F during a load.
 /mob/living/human/proc/human_subtile_prepare_import(savefile/F)
 	human_subtile_restore_schema = 0
 	human_direct_preflight_position = null
@@ -1467,6 +1528,7 @@
 	human_subtile_save_aligned = FALSE
 	human_subtile_position = null
 
+/// Returns TRUE when the tiles at position S are free of solid things.
 /mob/living/human/proc/human_subtile_destination_clear(list/S)
 	for (var/tx = S["x"], tx <= S["x"] + (S["sx"] > 0), tx++)
 		for (var/ty = S["y"], ty <= S["y"] + (S["sy"] > 0), ty++)
@@ -1483,6 +1545,7 @@
 // Run after the level's restored atoms have all received after_load().  The
 // engine's bounds query includes overhangs from objects on neighbouring turfs.
 // This is a local obstruction check, not a simultaneous-world snapshot.
+/// Returns TRUE when this mob's saved position is clear of obstacles after loading.
 /mob/living/human/proc/human_saved_tile_final_clear()
 	if(!isturf(loc) || !human_subtile_unlinked() || pulling) return TRUE
 	if(!human_subtile_shape()) return FALSE
@@ -1581,9 +1644,11 @@
 	var/tap_step = TRUE
 	var/tap_step_told = FALSE
 
+/// Returns TRUE when the player has tap to step turned on.
 /mob/living/human/proc/human_subtile_tap_step()
 	return client && client.prefs && client.prefs.tap_step
 
+/// Toggles whether a quick tap of a movement key moves you one whole tile.
 /client/verb/toggle_tap_step()
 	set name = "Toggle Tap To Step"
 	set category = "OOC"
@@ -1592,6 +1657,7 @@
 	set_tap_step(!prefs.tap_step)
 
 // The one place the setting changes: the verb, the HUD button and Settings.
+/// Sets the tap to step preference to on, saves it and tells the player.
 /client/proc/set_tap_step(on)
 	prefs.tap_step = on ? TRUE : FALSE
 	prefs.tap_step_told = TRUE
@@ -1604,6 +1670,7 @@
 			B.update_icon()
 
 // Told once per account, the first time they play a body with it on.
+/// Tells the player once that tap to step is on and how it works.
 /mob/living/human/proc/tap_step_first_notice()
 	if (!client || !client.prefs || client.prefs.tap_step_told || !client.prefs.tap_step)
 		return

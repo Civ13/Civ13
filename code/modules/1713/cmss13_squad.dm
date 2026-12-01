@@ -10,21 +10,25 @@
 // SQUAD COLOURS
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns the list of squad colour names.
 /proc/squad_colour_names()
 	return list("red", "yellow", "purple", "blue", "orange", "green", "white")
 
+/// Returns the hex colour for squad number squad, or null when invalid.
 /proc/squad_colour_hex(squad)
 	var/list/hex = list("#e03c3c", "#e8c43a", "#a64ad9", "#3a7ee8", "#e8893a", "#3ac84a", "#e8e8e8")
 	if (!isnum(squad) || squad < 1 || squad > hex.len)
 		return null
 	return hex[squad]
 
+/// Returns the colour name for squad number squad, or null when invalid.
 /proc/squad_colour_name(squad)
 	var/list/names = squad_colour_names()
 	if (!isnum(squad) || squad < 1 || squad > names.len)
 		return null
 	return names[squad]
 
+/// Returns TRUE when this mob belongs to a squad.
 /mob/living/human/proc/in_squad()
 	return squad > 0 && original_job && original_job.uses_squads
 
@@ -38,6 +42,7 @@
 // and soldiers whose leader is gone, to their commander.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns the leader of squad in faction, or null.
 /proc/faction_squad_leader(faction, squad)
 	if (!map || !isnum(squad) || squad < 1)
 		return null
@@ -53,12 +58,14 @@
 		return null
 	return L
 
+/// Returns the living commander of faction other than except, or null.
 /proc/faction_commander(faction, mob/living/human/except)
 	for (var/mob/living/human/H in human_clients_mob_list)
 		if (H != except && H.stat != DEAD && H.faction_text == faction && H.original_job && H.original_job.is_commander)
 			return H
 	return null
 
+/// Returns what the tracker arrow should point to, starting with a rally point, then the fire team leader and the chain of command.
 /mob/living/human/proc/tracker_target()
 	// A standing rally point comes first, then the fire team leader (squads,
 	// player factions and companies), then the chain of command.
@@ -79,6 +86,7 @@
 	return null
 
 // Clockwise degrees from north, the way turn() rotates an arrow drawn north.
+/// Returns the bearing from atom from to target for the tracker arrow.
 /proc/tracker_bearing(atom/from, atom/target)
 	var/dx = target.x - from.x
 	var/dy = target.y - from.y
@@ -96,6 +104,7 @@
 //////////////////////////////////////////////////////////////////////////////
 
 // null for the healthy, else the icon state a medic sees over this person.
+/// Returns the health badge state that shows on this mob's health indicator.
 /mob/living/human/proc/medic_health_state()
 	if (stat == DEAD)
 		return "health_dead"
@@ -107,6 +116,7 @@
 		return "health_hurt"
 	return null
 
+/// Returns TRUE when medic can see patient P's health badge.
 /proc/medic_sees_patient(mob/living/human/medic, mob/living/human/P)
 	if (P == medic)
 		return FALSE
@@ -252,6 +262,7 @@
 /mob/persistence_runtime_var(key)
 	return key == "field_hud" || ..()
 
+/// Returns this mob's field HUD, creating it when missing.
 /mob/proc/ensure_field_hud()
 	if (!field_hud || QDELETED(field_hud))
 		field_hud = new /obj/field_hud(null, src)
@@ -263,6 +274,7 @@
 		ensure_field_hud()
 		recruitment_login_notices()
 
+/// Ghost verb that toggles showing squad colours, fire teams and health badges on everyone.
 /mob/observer/ghost/verb/toggle_observer_hud()
 	set name = "Toggle Observer HUD"
 	set category = "Ghost"
@@ -405,12 +417,14 @@
 /mob/living/human/persistence_runtime_var(key)
 	return (key in list("gesture_kind", "gesture_target", "gesture_time")) || ..()
 
+/// Returns the two message lines for a gesture of kind between A and B.
 /proc/gesture_lines(kind, mob/living/human/A, mob/living/human/B)
 	if (kind == "fist bump")
 		return list("[A] offers [B] a fist to bump.", "[A] and [B] bump fists.")
 	return list("[A] raises a hand for a high five from [B].", "[A] and [B] high five!")
 
 // Returns "offered", "done" or null when nothing happened.
+/// Offers or completes a gesture of kind with another mob who is adjacent, such as a high five or fist bump.
 /mob/living/human/proc/gesture_with(mob/living/human/other, kind)
 	if (!istype(other) || other == src || stat != CONSCIOUS || other.stat == DEAD || !Adjacent(other))
 		return null
@@ -432,6 +446,7 @@
 	to_chat(other, "<span class='notice'>Right-click [src] and choose <b>[capitalize(kind)]</b> within five seconds to answer.</span>")
 	return "offered"
 
+/// Verb that offers a high five to a nearby mob.
 /mob/living/human/verb/high_five()
 	set name = "High Five"
 	set category = null
@@ -440,6 +455,7 @@
 	if (istype(H))
 		H.gesture_with(src, "high five")
 
+/// Verb that offers a fist bump to a nearby mob.
 /mob/living/human/verb/fist_bump()
 	set name = "Fist Bump"
 	set category = null

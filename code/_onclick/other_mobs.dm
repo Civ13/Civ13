@@ -44,6 +44,7 @@
 
 	A.attack_hand(src, icon_x, icon_y)
 
+/// Called when user interacts with this atom by hand. Does nothing by default.
 /atom/proc/attack_hand(mob/user as mob, icon_x, icon_y)
 	return
 

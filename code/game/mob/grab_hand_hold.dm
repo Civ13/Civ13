@@ -9,6 +9,7 @@
 
 // The zone a grab at `zone` takes hold of, or null if that part is missing.
 // A random target falls back to the chest rather than missing.
+/// Returns the body zone a grab on this human lands on, falling back from missing or stump limbs.
 /mob/living/human/proc/grab_target_zone(zone, random = FALSE)
 	if (!zone)
 		zone = "chest"
@@ -21,6 +22,7 @@
 
 // How a grab on `zone` reads in messages ("grabbed X by the ..."); null keeps
 // the plain passive grab message. A full hand is taken by the wrist.
+/// Returns a text describing the grabbed zone of target, or null for the chest and groin.
 /proc/grab_zone_description(zone, mob/living/human/target)
 	switch (zone)
 		if ("chest", "groin", null)
@@ -97,6 +99,7 @@
 
 // A firm hand grip lets the held person step around the grabber but never to
 // a tile that isn't next to them. Returns the grabber when a step to `dest` is blocked.
+/// Returns what blocks being led to dest while hand-held by an aggressive grab, or null if nothing does.
 /mob/proc/hand_hold_leash_blocks(atom/dest)
 	if (!grabbed_by || !grabbed_by.len || !dest)
 		return null

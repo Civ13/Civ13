@@ -4,9 +4,11 @@ var/global/list/furniture_joinery_specs
 
 // The dowel recipe has a plain player-facing label; its output still
 // identifies the guarded joinery route even if its configuration is missing.
+/// Returns TRUE when R is a furniture joinery recipe.
 /proc/is_furniture_joinery_recipe(datum/stack_recipe/R)
 	return R && (R.result_type == /obj/item/stack/wooden_dowels || findtext(R.title, "joinery: ") == 1)
 
+/// Returns the configured joinery specification for recipe R, or null.
 /proc/furniture_joinery_spec(datum/stack_recipe/R)
 	if (!is_furniture_joinery_recipe(R))
 		return null
@@ -26,15 +28,18 @@ var/global/list/furniture_joinery_specs
 	value = 0
 
 // Real hands/equipment only. Never search closed or nested storage.
+/// Returns TRUE when I is equipped by H and still in working order.
 /proc/furniture_joinery_equipped(mob/living/human/H, obj/item/I)
 	return !QDELETED(H) && !QDELETED(I) && I.loc == H && H.get_inventory_slot(I) && (isnull(I.health) || I.health > 0)
 
+/// Returns TRUE when I is equipped by H or lies on H's tile and is usable for joinery.
 /proc/furniture_joinery_available(mob/living/human/H, obj/item/I)
 	return furniture_joinery_equipped(H, I) || (!QDELETED(H) && !QDELETED(I) && isturf(I.loc) && I.loc == get_turf(H))
 
 // Sawn planks (/material/wood/soft) keep hardness 90 for walls and doors, more
 // than any everyday blade, so no flint, bronze or iron knife could whittle
 // dowels. A blade is judged against the wood the plank was sawn from instead.
+/// Returns the material used to pick carving tools for stock, treating softwood as plain wood.
 /proc/furniture_joinery_carving_material(material/stock)
 	if (istype(stock, /material/wood/soft))
 		var/material/wood = get_material_by_name("wood")
@@ -42,6 +47,7 @@ var/global/list/furniture_joinery_specs
 			return wood
 	return stock
 
+/// Returns TRUE when I is a working tool that fits the joinery role for stock.
 /proc/furniture_joinery_tool(obj/item/I, role, material/stock)
 	if (QDELETED(I) || I.woodwork_owner || (!isnull(I.health) && I.health <= 0))
 		return FALSE
@@ -93,6 +99,7 @@ var/global/list/furniture_joinery_specs
 					tools[role] = I
 					break
 
+/// Returns TRUE when the joinery action is still valid: the actor, stock, tools and site are unchanged.
 /datum/furniture_joinery_action/proc/valid()
 	if (!spec || QDELETED(actor) || QDELETED(stock) || actor.incapacitated())
 		return FALSE
@@ -122,6 +129,7 @@ var/global/list/furniture_joinery_specs
 			return FALSE
 	return TRUE
 
+/// Uses up the component needed for this joinery action.
 /datum/furniture_joinery_action/proc/consume_component()
 	// Caller revalidates immediately before the primary debit; no yields here.
 	if (component)

@@ -17,6 +17,7 @@
 	kind = "data"
 
 // Ground stations in this level that talk to a data relay.
+/// Returns the working data satellite stations on z level z.
 /proc/computer_data_relays(z)
 	. = list()
 	for (var/obj/structure/satellite_station/S in satellite_stations)
@@ -24,6 +25,7 @@
 			. += S
 
 // The relays (by their stations) a dish at A can reach through the chain.
+/// Returns the chain of satellite relays that connects A to others.
 /proc/computer_relay_chain(atom/A)
 	. = list()
 	var/turf/T = get_turf(A)

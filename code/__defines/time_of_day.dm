@@ -21,6 +21,7 @@ var/list/time_of_day2ticks = list(
 	"Evening" = 20*60,
 	"Night" = 20*60,)
 
+/// Picks a random time of day from the current map's list, favouring the usual daytime weighting.
 /proc/pick_TOD()
 
 	if (map && times_of_day.len != map.times_of_day.len)
@@ -47,6 +48,7 @@ var/list/time_of_day2ticks = list(
 			return pick(c_times_of_day)
 	#endif
 
+/// Advances the world to the next time of day, or follows the world calendar. force steps it even when the cycle is off.
 /proc/progress_time_of_day(var/caller_ref = null, var/force = FALSE)
 	// The world calendar picks the phase; an admin step holds until its next one.
 	if (world_calendar_daynight())
@@ -70,6 +72,7 @@ var/list/time_of_day2ticks = list(
 				update_lighting(times_of_day[v], admincaller = caller_ref)
 
 var/TOD_loop_started = FALSE
+/// Starts the background loop that periodically advances the time of day. Does nothing if already started.
 /proc/TOD_loop()
 	if(TOD_loop_started) return
 	TOD_loop_started = TRUE
@@ -79,6 +82,7 @@ var/TOD_loop_started = FALSE
 			progress_time_of_day()
 		sleep (100)
 
+/// Returns the in-game clock time as text such as 07:30 AM, based on the current time of day and game_hour.
 /proc/clock_time()
 	if (game_hour > 780)
 		game_hour -= 720
@@ -123,6 +127,7 @@ var/TOD_loop_started = FALSE
 	return "[str_hr]:[str_min] [ampm]"
 
 // Read the displayed hour, minute and AM/PM from a clock_time() result.
+/// Splits clock_text into a list of hour, minute and AM/PM marker.
 /proc/clock_display_parts(clock_text)
 	var/hr = text2num(copytext(clock_text, 1, 3))
 	var/min = text2num(copytext(clock_text, 4, 6))

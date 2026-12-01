@@ -58,6 +58,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 // \ref behaviour got changed in 512 so this is necessary to replicate old behaviour.
 // If it ever becomes necessary to get a more performant REF(), this lies here in wait
 // #define REF(thing) (thing && istype(thing, /datum) && (thing:datum_flags & DF_USE_TAG) && thing:tag ? "[thing:tag]" : "\ref[thing]")
+/// Returns a reference text for input, using its tag when the datum is flagged to use one.
 /proc/REF(input)
 	if(istype(input, /datum))
 		var/datum/thing = input
@@ -70,6 +71,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 	return "\ref[input]"
 
 
+/// Returns TRUE when movement from turf A to adjacent turf B is blocked by a wall, window or door.
 /proc/LinkBlocked(turf/A, turf/B)
 	if (A == null || B == null) return TRUE
 	var/adir = get_dir(A,B)
@@ -87,6 +89,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 	return FALSE
 
 
+/// Returns TRUE when a window or door on loc blocks movement in direction dir.
 /proc/DirBlocked(turf/loc,var/dir)
 	for (var/obj/structure/window/D in loc)
 		if (!D.density)			continue
@@ -188,6 +191,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 	return turfs
 
 #define LOCATE_COORDS(X, Y, Z) locate(between(1, X, world.maxx), between(1, Y, world.maxy), Z)
+/// Returns the turfs forming a thin circle of the given radius around center.
 /proc/getcircle(turf/center, var/radius) //Uses a fast Bresenham rasterization algorithm to return the turfs in a thin circle.
 	if (!radius) return list(center)
 
@@ -253,6 +257,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 //Generalised helper proc for letting mobs rename themselves. Used to be clname() and ainame()
 //Last modified by Carn
+/// Asks this mob whether they want to change their name for role and applies the chosen name.
 /mob/proc/rename_self(var/role, var/allow_numbers=0)
 	spawn(0)
 		var/oldname = real_name
@@ -321,6 +326,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 
 	return toReturn
 
+/// Returns TRUE when turf T cannot be walked onto, being dense, deep water, broken floor or holding a dense object.
 /proc/is_blocked_turf(var/turf/T)
 	var/cant_pass = FALSE
 	if (!T || T.density) cant_pass = TRUE
@@ -347,6 +353,7 @@ GLOBAL_DATUM_INIT(has_discord_embeddable_links, /regex, regex("(https?://\[^\\s|
 				break
 	return cant_pass
 
+/// Returns the step from ref toward trg, trying neighbouring directions when the direct step is blocked.
 /proc/get_step_towards2(var/atom/ref , var/atom/trg)
 	var/base_dir = get_dir(ref, get_step_towards(ref,trg))
 	var/turf/temp = get_step_towards(ref,trg)
@@ -426,6 +433,7 @@ proc/get_mob_with_client_list()
 	return mobs
 
 
+/// Returns the readable name of a body zone, such as left arm.
 /proc/parse_zone(zone)
 	if (zone == "r_hand") return "right hand"
 	else if (zone == "l_hand") return "left hand"
@@ -450,11 +458,13 @@ proc/get_mob_with_client_list()
 
 //Quick type checks for some tools
 
+/// Returns TRUE when O is a wirecutter tool.
 /proc/iswirecutter(O)
 	if (is_tool(O, TOOL_WIRECUTTER))
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when O is a screwdriver or hammer tool.
 /proc/isscrewdriver(O)
 	if (is_tool(O, TOOL_HAMMER)|| is_tool(O, TOOL_SCREWDRIVER)) // TO DO: separate hammers and screwdrivers in the whole codebase
 		return TRUE
@@ -522,6 +532,7 @@ proc/is_hot(obj/item/W as obj)
 		return prob(90)
 	return prob(85)
 
+/// Returns the direction opposite to dir.
 /proc/reverse_direction(var/dir)
 	switch(dir)
 		if (NORTH)
@@ -541,9 +552,11 @@ proc/is_hot(obj/item/W as obj)
 		if (NORTHWEST)
 			return SOUTHEAST
 
+/// Returns text with the proper and improper formatting markers removed.
 /proc/format_text(text)
 	return replacetext(replacetext(text,"\proper ",""),"\improper ","")
 
+/// Returns a random hex colour. With simple set, picks from a rainbow list, otherwise random channels between lower and upper.
 /proc/get_random_colour(var/simple, var/lower, var/upper)
 	var/colour
 	if (simple)
@@ -579,6 +592,7 @@ var/mob/dview/dview_mob = new
 
 	see_in_dark = 1e6
 
+/// Copies the colour and light settings of origin onto this atom.
 /atom/proc/get_light_and_color(var/atom/origin)
 	if (origin)
 		color = origin.color
@@ -597,6 +611,7 @@ var/mob/dview/dview_mob = new
 /proc/crash_with(msg)
 	CRASH(msg)
 
+/// Calls proctype on source with arguments without waiting for it to finish.
 /proc/CallAsync(datum/source, proctype, list/arguments)
 	set waitfor = FALSE
 	return call(source, proctype)(arglist(arguments))

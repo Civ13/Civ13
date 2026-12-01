@@ -70,6 +70,7 @@
 #define CAFR "CAFR"
 
 
+/// Returns the display name of the faction constant for the given age, which can vary by era and map.
 /proc/faction_const2name(constant,age = 0)
 	switch(constant)
 		if (PIRATES)

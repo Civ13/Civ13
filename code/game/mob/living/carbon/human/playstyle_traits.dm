@@ -51,6 +51,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // ------------------------------------------------------------
 
 // Multiplier on stat training from adaptStat().
+/// Returns the multiplier on skill gain for statname from this mob's traits.
 /mob/living/human/proc/trait_skill_gain_mult(statname)
 	. = 1
 	if (find_trait("Quick Learner"))
@@ -74,6 +75,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		. *= birth_chart_gain_mult(statname)
 
 // Multiplier on scholarship gained in a discipline.
+/// Returns the multiplier on scholarship progress in discipline from this mob's traits.
 /mob/living/human/proc/trait_scholarship_gain_mult(discipline)
 	. = 1
 	if (find_trait("Hardened Fighter"))
@@ -86,6 +88,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // ------------------------------------------------------------
 
 // Study and research pace: faster alone, slower with company nearby.
+/// Returns the rate multiplier for a Recluse Scholar, which depends on whether anyone else is nearby.
 /mob/living/human/proc/recluse_rate()
 	if (!find_trait("Recluse Scholar"))
 		return 1
@@ -98,6 +101,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // Menacing
 // ------------------------------------------------------------
 
+/// Returns text explaining why this mob cannot intimidate right now, or null if they can.
 /mob/living/human/proc/intimidate_problem()
 	if (!find_trait("Menacing"))
 		return "You don't have the presence to pull that off."
@@ -107,12 +111,14 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		return "You need a moment before you can glare like that again."
 	return null
 
+/// Returns the list of conscious humans in reach that this mob could intimidate.
 /mob/living/human/proc/intimidate_targets()
 	. = list()
 	for (var/mob/living/human/H in view(INTIMIDATE_REACH, src))
 		if (H != src && H.stat == CONSCIOUS)
 			. += H
 
+/// Verb that intimidates a nearby person, lowering their mood and startling nearby animals.
 /mob/living/human/verb/intimidate()
 	set name = "Intimidate"
 	set category = "IC"
@@ -130,6 +136,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		return
 	do_intimidate(T)
 
+/// Intimidates T: shows a message, may lower their mood, and startles nearby animals.
 /mob/living/human/proc/do_intimidate(mob/living/human/T)
 	last_intimidate = world.time
 	visible_message(SPAN_WARNING("[src] fixes [T] with a menacing stare."), SPAN_WARNING("You fix [T] with a menacing stare."))
@@ -144,6 +151,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 
 // Wild grazing animals bolt from a menacing glare; led, ridden or fighting
 // animals hold their ground.
+/// Makes a skittish herbivore flee from M. Returns TRUE if it started to run.
 /mob/living/simple_animal/proc/startle_from(mob/living/human/M)
 	if (!herbivore || stat != CONSCIOUS || following_mob || istype(src, /mob/living/simple_animal/horse) || behaviour == "hostile")
 		return FALSE
@@ -160,6 +168,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		return TRUE
 	return FALSE
 
+/// Stops the movement started by being startled.
 /mob/living/simple_animal/proc/stop_startled_walk()
 	walk(src, 0)
 
@@ -167,6 +176,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // Hardened Fighter, Quartermaster, Green Thumb, Tinkerer
 // ------------------------------------------------------------
 
+/// Returns the multiplier on pain taken from this mob's traits.
 /mob/living/human/proc/trait_pain_mult()
 	. = 1
 	if (find_trait("Hardened Fighter") || find_trait("Thick Skinned"))
@@ -175,6 +185,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		. *= 1.2
 
 // Scales how much pulling something slows the puller.
+/// Returns the multiplier on the effort of pulling things from this mob's traits.
 /mob/proc/pull_drag_mult()
 	. = 1
 	if (find_trait("Quartermaster"))
@@ -185,6 +196,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		. *= 1.25
 
 // Time to study a research chapter.
+/// Returns the multiplier on study time from this mob's traits.
 /mob/living/human/proc/trait_study_time_mult()
 	. = 1
 	if (find_trait("Bookworm"))
@@ -193,6 +205,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		. *= 1.25
 
 // Mood lost to a gruesome sight.
+/// Returns the multiplier on mood loss from gore, doubled for squeamish mobs.
 /mob/living/human/proc/trait_gore_mood_mult()
 	return find_trait("Squeamish") ? 2 : 1
 
@@ -202,6 +215,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		amount *= trait_gore_mood_mult()
 	return ..(amount, cause)
 
+/// Returns the bonus to harvest yield for statname from this mob's traits.
 /mob/living/human/proc/trait_harvest_bonus(statname)
 	return (statname == "farming" && find_trait("Green Thumb")) ? GREEN_THUMB_HARVEST_BONUS : 0
 
@@ -221,6 +235,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // Wanderer
 // ------------------------------------------------------------
 
+/// Returns the multiplier on food use from this mob's traits.
 /mob/living/human/proc/trait_food_mult()
 	. = 1
 	if (find_trait("Wanderer"))
@@ -230,6 +245,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 	if (find_trait("Glutton"))
 		. *= 1.2
 
+/// Returns the multiplier on stamina recovery from this mob's traits.
 /mob/living/human/proc/trait_stamina_recovery_mult()
 	. = 1
 	if (find_trait("Wanderer") && last_movement >= 0 && world.time - last_movement <= WANDERER_MOVING_WINDOW)
@@ -242,6 +258,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // Runs right after the ordinary recovery (diet_recover_stamina, 2% a tick) and
 // adds or takes back the difference, so the total runs at the multiplied rate.
 // A slower recovery never drains a full or empty bar.
+/// Applies the extra stamina recovery from traits to the current stamina.
 /mob/living/human/proc/wanderer_recover_stamina()
 	var/extra = trait_stamina_recovery_mult() - 1
 	if (!extra || !islist(stats["stamina"]))
@@ -253,6 +270,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 	stats["stamina"][1] = clamp(current + stats["stamina"][2] * 0.02 * diet_recovery_factor() * extra, 0, cap)
 
 // Restless feet: staying around one spot for a long while wears on the mood.
+/// Tracks whether a Wanderer has stayed in one place long enough to settle.
 /mob/living/human/proc/handle_wanderer()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -263,6 +281,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		return
 
 // Whether a Wanderer has stayed around one spot too long.
+/// Returns TRUE when a Wanderer has stayed in the same area long enough to count as settled.
 /mob/living/human/proc/wanderer_settled()
 	return wander_anchor && world.time - wander_anchor_time >= WANDERER_SETTLE_TIME
 
@@ -277,6 +296,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 		rally_shout()
 
 // A shout lifts the spirits of friendly people who hear it.
+/// Lifts the mood of friendly listeners in earshot when a mob with a rallying voice shouts.
 /mob/living/human/proc/rally_shout()
 	if (!find_trait("Rallying Voice") || stat != CONSCIOUS || silent || find_trait("Mute"))
 		return
@@ -294,12 +314,14 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 // Mood from company (Life, hunger-enabled modes)
 // ------------------------------------------------------------
 
+/// Per-tick hook that runs the upkeep for playstyle traits.
 /mob/living/human/proc/handle_playstyle_traits()
 	if (find_trait("Wanderer"))
 		handle_wanderer()
 	handle_allergy_traits()
 
 // Other living humans within 3 tiles, counted up to a limit.
+/// Counts living humans within 3 tiles other than this mob, stopping at limit.
 /mob/living/human/proc/mood_company(limit = 1)
 	. = 0
 	for (var/mob/living/human/H in range(3, src))
@@ -309,6 +331,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 				return
 
 // Whether this map runs the survival needs the social traits belong to.
+/// Returns TRUE when the current map uses hunger and thirst, so mood needs apply.
 /mob/living/human/proc/mood_needs_mode()
 	return has_hunger_and_thirst && map && (map.civilizations || map.nomads || map.has_hunger)
 

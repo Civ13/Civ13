@@ -27,6 +27,7 @@ var/global/wall_clock_watch_started = FALSE
 	var/days = round((new_realtime - old_realtime - delta_timeofday) / 864000 + 0.5)
 	return delta_timeofday + days * 864000
 
+/// Starts a loop that samples the real clock once per second. Does nothing if already running.
 /proc/start_wall_clock_watch()
 	set waitfor = FALSE
 	if (wall_clock_watch_started)

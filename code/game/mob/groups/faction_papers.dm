@@ -46,6 +46,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 		R["open"] = list()
 	return R
 
+/// Returns TRUE when row is a well formed papers record.
 /proc/papers_row_valid(list/row)
 	return islist(row) && row.len == 6 && (row[1] in faction_paper_kinds) && istext(row[2]) && istext(row[3]) && length(row[3]) && isnum(row[4]) && isnum(row[5]) && istext(row[6])
 
@@ -206,6 +207,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 
 // Whether H carries papers that a door of faction set to admits takes. Papers
 // count only in the hands or worn directly, and only for their own holder.
+/// Returns TRUE when H meets the entry rule admits for faction.
 /proc/papers_admit(mob/living/human/H, faction, admits)
 	if (!map || !istype(H) || admits <= PAPERS_ADMIT_MEMBERS)
 		return FALSE
@@ -220,6 +222,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 			return TRUE
 	return FALSE
 
+/// Returns the readable label of an admission rule.
 /proc/papers_admit_label(admits)
 	switch (admits)
 		if (PAPERS_ADMIT_CITIZENS)
@@ -311,6 +314,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 
 // --- Faction Papers verb -----------------------------------------------------------------
 
+/// Verb that opens the papers menu of the faction this human belongs to.
 /mob/living/human/proc/faction_papers()
 	set name = "Faction Papers"
 	set category = "Faction"
@@ -389,6 +393,7 @@ var/global/list/faction_paper_kinds = list("citizenship" = "citizenship papers",
 					set_count++
 			to_chat(src, SPAN_NOTICE("[set_count] door\s now open for [papers_admit_label(modes[pick])]."))
 
+/// Lets this human issue a paper of the given kind from faction to a nearby person.
 /mob/living/human/proc/papers_issue_to(faction, kind)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(1, src))

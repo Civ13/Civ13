@@ -25,6 +25,7 @@
 
 // Anything on screen can be pointed at. The widescreen game view is wider than
 // world.view, so the range comes from the pointer's own view.
+/// Returns TRUE when atom A is within this mob's view and can be pointed at.
 /mob/living/proc/can_point_at(atom/A)
 	if (!A || !isturf(loc))
 		return FALSE

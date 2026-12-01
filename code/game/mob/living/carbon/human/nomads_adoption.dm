@@ -20,10 +20,12 @@
 		return TRUE
 	return ..()
 
+/// Returns TRUE when adoption is available on the current map.
 /proc/adoption_enabled()
 	return map && map.nomads
 
 // Last space-separated word of a name, or null for a one-word name.
+/// Returns the surname from full_name, or null when there is none.
 /proc/adoption_surname(var/full_name)
 	if (!istext(full_name))
 		return null
@@ -33,6 +35,7 @@
 	return parts[parts.len]
 
 // The name with its last word replaced by (or, for a one-word name, followed by) surname.
+/// Returns full_name with its last name replaced by surname.
 /proc/adoption_apply_surname(var/full_name, var/surname)
 	var/list/parts = splittext(trim(full_name), " ")
 	if (parts.len < 2)
@@ -48,6 +51,7 @@
 	. = ..()
 	adoption_refresh_verbs()
 
+/// Adds or removes this human's player house, company and adoption verbs depending on the map and features.
 /mob/living/human/proc/adoption_refresh_verbs()
 	if (player_house_feature())
 		verbs |= list(/mob/living/human/proc/player_houses_menu, /mob/living/human/proc/charter_existing_company)
@@ -64,6 +68,7 @@
 		verbs -= /mob/living/human/proc/unadopt
 
 // Renames through the shared helper so name, real_name, mind and DNA agree.
+/// Renames this human to new_name as part of adoption. Returns TRUE when changed.
 /mob/living/human/proc/adoption_rename(var/new_name)
 	if (!new_name || new_name == real_name)
 		return FALSE
@@ -74,9 +79,11 @@
 	record_name_change(old_name, new_name, "adoption")
 	return TRUE
 
+/// Returns TRUE when this human is awake, has a client and is free to answer an adoption offer.
 /mob/living/human/proc/adoption_can_respond()
 	return !stat && client && !restrained()
 
+/// Verb that offers to adopt a person next to you into your family. They take your last name if they accept.
 /mob/living/human/proc/offer_adoption()
 	set category = null
 	set name = "Offer Adoption"
@@ -144,6 +151,7 @@
 	visible_message(SPAN_NOTICE("[user.real_name] adopts [original], who is now known as [real_name]."))
 	log_game("[key_name(user)] adopted [key_name(src)]: [original] -> [real_name]")
 
+/// Verb that lets you leave your adoptive family and take back your earlier name.
 /mob/living/human/proc/unadopt()
 	set category = "IC"
 	set name = "Un-adopt Yourself"

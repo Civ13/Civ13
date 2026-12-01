@@ -24,6 +24,7 @@
 /mob/living/human/var/burial_lid_forced = FALSE
 
 // The closed grave that holds H, directly or in a coffin, or null.
+/// Returns the grave that H is lying in, or null when they are not buried.
 /proc/burial_grave(mob/living/human/H)
 	if (!H)
 		return null
@@ -35,10 +36,12 @@
 		return G
 	return null
 
+/// Returns the coffin this mob is inside, or null.
 /mob/living/human/proc/burial_coffin()
 	var/obj/structure/closet/coffin/C = loc
 	return istype(C) ? C : null
 
+/// Starts the buried-alive state for this mob in grave G, setting their air supply.
 /mob/living/human/proc/burial_start(obj/structure/religious/grave/G)
 	if (stat == DEAD)
 		return
@@ -51,11 +54,13 @@
 	burial_view(G)
 	to_chat(src, SPAN_DANGER("Earth thuds down over you. You are buried alive! Use Resist to claw your way out."))
 
+/// Points the client's view at grave G while the mob is buried.
 /mob/living/human/proc/burial_view(obj/structure/religious/grave/G)
 	if (client && G && client.eye != G)
 		client.perspective = EYE_PERSPECTIVE
 		client.eye = G
 
+/// Ends the buried-alive state and restores the mob's normal view.
 /mob/living/human/proc/burial_release()
 	if (!buriedalive)
 		return
@@ -68,6 +73,7 @@
 		client.eye = client.mob
 		client.perspective = MOB_PERSPECTIVE
 
+/// Per-tick update for a buried mob, using up air and releasing them when no longer in a grave.
 /mob/living/human/proc/burial_life_tick()
 	var/obj/structure/religious/grave/G = burial_grave(src)
 	if (!G)
@@ -91,6 +97,7 @@
 
 // Resist while buried: force the coffin lid, then claw up through the earth.
 // Returns TRUE when it handled the press.
+/// Lets a buried mob struggle to break out of the grave. Returns FALSE when they cannot.
 /mob/living/human/proc/burial_resist()
 	var/obj/structure/religious/grave/G = burial_grave(src)
 	if (!G)

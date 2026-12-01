@@ -11,6 +11,7 @@
 #define PRINT_SEARCH_MIN 8 // clear characters a lifted print needs before it can be searched
 
 // How many characters of a lifted print are clear (not smudged to "*").
+/// Returns how many characters of a lifted print are clear.
 /proc/print_clear_chars(lifted)
 	. = 0
 	for (var/i in 1 to length(lifted))
@@ -18,6 +19,7 @@
 			.++
 
 // TRUE when every clear character of a lifted print agrees with a full print.
+/// Returns TRUE when a partial lifted print matches the full print.
 /proc/print_fits(lifted, full)
 	if (!istext(lifted) || !istext(full) || length(lifted) != length(full))
 		return FALSE

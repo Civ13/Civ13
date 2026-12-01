@@ -3,6 +3,7 @@ var/list/nonbreaking_types = list(
 	/obj/item/clothing,
 	/obj/item/weapon/handcuffs)
 
+/// Returns TRUE when atom a is allowed to break doors.
 /proc/check_can_break_doors(var/atom/a)
 	for (var/type in nonbreaking_types)
 		if (istype(a, type))

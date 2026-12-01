@@ -12,6 +12,7 @@
 	..()
 	choose_song()
 
+/// Picks the next lobby song, shuffling the map's song list and avoiding repeating the last title.
 /datum/lobby_music_player/proc/choose_song()
 
 	if (map)
@@ -42,9 +43,11 @@
 	while (random_order_songs.len > 1 && song_title == last_song_title)
 		song_title = pick(random_order_songs)
 
+/// Tells client which song is now playing in the lobby.
 /datum/lobby_music_player/proc/announce(var/client/client)
 	to_chat(client, "<span class = 'notice'><font size = 2>Now playing <b>[splittext(song_title, ":")[1]]</b></font></span>")
 
+/// Returns the current song as a sound, or null when the file is missing.
 /datum/lobby_music_player/proc/get_song()
 	var/F = file(songs[song_title])
 	if (F)

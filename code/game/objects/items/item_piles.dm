@@ -14,6 +14,7 @@ var/global/item_pile_flush_pending = FALSE
 
 #define ITEM_PILE_BATCH 500
 
+/// Marks turf T as needing its item pile display rebuilt and schedules a flush.
 /proc/item_pile_mark(turf/T)
 	if (!isturf(T))
 		return
@@ -24,6 +25,7 @@ var/global/item_pile_flush_pending = FALSE
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(item_pile_flush)), 1)
 
 // Refreshes marked tiles a batch at a time (map loading marks thousands).
+/// Rebuilds the item piles of marked turfs, up to limit per pass, rescheduling if any remain.
 /proc/item_pile_flush(limit = ITEM_PILE_BATCH)
 	item_pile_flush_pending = FALSE
 	var/done = 0
@@ -36,6 +38,7 @@ var/global/item_pile_flush_pending = FALSE
 		item_pile_flush_pending = TRUE
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(item_pile_flush)), 1)
 
+/// Returns a key string used to group visually identical items into one pile.
 /proc/item_pile_key(obj/item/I)
 	return "[I.type]|[I.name]|[I.invisibility]|[I.step_x]|[I.step_y]|[I.pixel_x]|[I.pixel_y]"
 
@@ -43,6 +46,7 @@ var/global/item_pile_flush_pending = FALSE
 // direction, transforms, overlays, layer, plane and original mouse mask.
 // Split obvious spatial differences by key first. If any remaining aspect
 // differs, conservatively leave every item in that bucket clickable.
+/// Rebuilds how the items on turf T are grouped and displayed as piles.
 /proc/item_pile_refresh(turf/T)
 	if (!isturf(T))
 		return
@@ -113,6 +117,7 @@ var/global/item_pile_flush_pending = FALSE
 		I.pile_reveal() // clickable at once in a hand, bag or another tile
 		item_pile_mark(src)
 
+/// Marks the turfs an item moved between so their piles get refreshed.
 /proc/item_pile_moved(atom/movable/AM, atom/origin, atom/destination)
 	if (!istype(AM, /obj/item) || !(isturf(origin) || isturf(destination)))
 		return
@@ -147,14 +152,17 @@ var/global/item_pile_flush_pending = FALSE
 
 /client/var/tmp/item_pile_prompt_open = FALSE
 
+/// Returns TRUE when this human is able to pick from the item pile on turf site.
 /mob/living/human/proc/item_pile_can_choose(turf/site)
 	return client && !client.item_pile_prompt_open && client.mob == src && client.eye == src && isturf(loc) && site && z == site.z && site.Adjacent(src) && !stat && !paralysis && !stunned && !weakened && !restrained() && !in_throw_mode && !using_object && canClick()
 
+/// Returns TRUE when H can select item I on turf site, including line-of-sight checks.
 /proc/item_pile_selectable(mob/living/human/H, turf/site, obj/item/I, datum/los_context/context = null, datum/los_snapshot/snapshot = null)
 	if (!(I && !QDELETED(I) && I.loc == site && I.name && I.alpha && I.invisibility <= H.see_invisible && (I.mouse_opacity || (I.pile_hidden && I.pile_opacity)) && !is_type_in_list(I, H.shouldnt_see) && I.Adjacent(H)))
 		return FALSE
 	return context ? context.decision_snapshot(I, snapshot, "click") != LOS_DENY : los_read_allowed(H, I, "click")
 
+/// Returns the list of items H can choose from on turf site, keyed by display label.
 /proc/item_pile_options(mob/living/human/H, turf/site)
 	var/list/options = list()
 	var/datum/los_context/context = null
@@ -183,6 +191,7 @@ var/global/item_pile_flush_pending = FALSE
 		options["[options.len + 1]. [display_name]"] = I
 	return options
 
+/// Returns TRUE when the options list is worth showing a choice prompt for.
 /proc/item_pile_has_choice(list/options)
 	if (options.len > 1)
 		return TRUE
@@ -193,6 +202,7 @@ var/global/item_pile_flush_pending = FALSE
 	var/obj/item/only_item = options[options[1]]
 	return only_item?.pile_hidden
 
+/// Prompts the player to pick an item from options on turf site, then returns the choice or null if cancelled or circumstances changed.
 /mob/living/human/proc/item_pile_choose(turf/site, list/options)
 	var/client/chooser = client
 	if (chooser.item_pile_prompt_open)
@@ -329,6 +339,7 @@ var/global/item_pile_flush_pending = FALSE
 
 // Puts count new items of path at where, filling piles already there first.
 // Returns the last pile touched.
+/// Spawns count items of path at where, merging into loose piles where the type allows it. Returns the last item.
 /proc/loose_pile_spawn(path, atom/where, count = 1)
 	if (!ispath(path, /obj/item) || count <= 0)
 		return null

@@ -9,6 +9,7 @@
  *			angle2text
  */
 
+/// Returns the given path as text.
 /proc/path2text(var/path)
 	return "[path]"
 
@@ -92,6 +93,7 @@
 
 //TODO replace thise usage with the byond proc
 //Converts a string into a list by splitting the string at each delimiter found. (discarding the separator)
+/// Splits text at each delimiter and returns the pieces as a list.
 /proc/text2list(text, delimiter = "\n")
 	var/delim_len = length_char(delimiter)
 	if(delim_len < 1)
@@ -200,6 +202,7 @@
 		if(SOUTHWEST)
 			return 225
 
+/// Returns the three directions closest to direction.
 /proc/nearbydirections(direction)
 	switch (direction)
 		if (NORTH)
@@ -265,6 +268,7 @@
 		. += "[seperator]+MENTOR"
 	return .
 
+/// Returns the list L joined into one text with semicolons.
 /proc/list2text(L)
 	return jointext(L, ";")
 

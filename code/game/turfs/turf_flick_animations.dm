@@ -1,3 +1,4 @@
+/// Plays a temporary animation effect at location, optionally following target, using the given icon and state.
 /proc/anim(turf/location as turf,target as mob|obj,a_icon,a_icon_state as text,flick_anim as text,sleeptime = FALSE,direction as num)
 //This proc throws up either an icon or an animation for a specified amount of time.
 //The variables should be apparent enough.

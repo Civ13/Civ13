@@ -29,25 +29,30 @@
 /obj/item/animal_tack/harness/fits_animal(mob/living/simple_animal/animal)
 	return istype(animal, /mob/living/simple_animal/horse) || istype(animal, /mob/living/simple_animal/cattle)
 
+/// Returns the worn tack of tack_type on this animal, ignoring ignore, or null.
 /mob/living/simple_animal/proc/get_animal_tack(tack_type, obj/item/animal_tack/ignore = null)
 	for (var/obj/item/animal_tack/T in src.contents)
 		if (T != ignore && !QDELETED(T) && T.loc == src && istype(T, tack_type) && T.fits_animal(src))
 			return T
 	return null
 
+/// Returns the delay for mounting this animal, shorter when it wears a saddle.
 /mob/living/simple_animal/proc/animal_mount_delay()
 	if (src.stat != DEAD && src.get_animal_tack(/obj/item/animal_tack/saddle))
 		return 20
 	return 40
 
+/// Returns the hunger cost multiplier for drawing loads, lower when it wears a harness.
 /mob/living/simple_animal/proc/animal_draft_hunger_cost()
 	if (src.get_animal_tack(/obj/item/animal_tack/harness))
 		return 0.5
 	return 1
 
+/// Returns TRUE when user can fit or remove tack on this animal right now.
 /mob/living/simple_animal/proc/can_handle_animal_tack(mob/living/human/user)
 	return !QDELETED(src) && !QDELETED(user) && ishuman(user) && !user.incapacitated() && user.Adjacent(src) && !src.ride && !src.rider && !src.buckled && !src.hitched_cart && !src.hitched_train && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
+/// Fits tack T held by user onto this animal. Returns TRUE on success.
 /mob/living/simple_animal/proc/fit_animal_tack(obj/item/animal_tack/T, mob/living/human/user)
 	if (!src.can_handle_animal_tack(user) || src.stat == DEAD || QDELETED(T) || !T.fits_animal(src) || T.loc != user || user.get_active_hand() != T)
 		to_chat(user, "You must hold suitable tack beside an unoccupied, unhitched living animal.")
@@ -75,6 +80,7 @@
 	src.visible_message("[user] fits [T] to [src].")
 	return TRUE
 
+/// Takes tack T off this animal and puts it on the ground. Returns TRUE on success.
 /mob/living/simple_animal/proc/remove_animal_tack(obj/item/animal_tack/T, mob/living/human/user)
 	if (!src.can_handle_animal_tack(user) || QDELETED(T) || T.loc != src)
 		return FALSE
@@ -87,6 +93,7 @@
 	src.visible_message("[user] removes [T] from [src].")
 	return TRUE
 
+/// Verb that removes the tack from an adjacent animal.
 /mob/living/simple_animal/verb/unfit_animal_tack()
 	set name = "Remove animal tack"
 	set category = "IC"

@@ -770,6 +770,7 @@
 
 //Returns the storage depth of an atom. This is the number of storage items the atom is contained in before reaching toplevel (the area).
 //Returns -1 if the atom was not found on container.
+/// Returns how many containers deep this atom is inside container, or -1 if it is not inside it.
 /atom/proc/storage_depth(atom/container)
 	var/depth = FALSE
 	var/atom/cur_atom = src
@@ -788,6 +789,7 @@
 
 //Like storage depth, but returns the depth to the nearest turf
 //Returns -1 if no top level turf (a loc was null somewhere, or a non-turf atom's loc was an area somehow).
+/// Returns how many containers deep this atom is below a turf, or -1 if it is not on one.
 /atom/proc/storage_depth_turf()
 	var/depth = FALSE
 	var/atom/cur_atom = src

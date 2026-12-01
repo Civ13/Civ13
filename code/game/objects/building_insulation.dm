@@ -55,6 +55,7 @@ var/global/list/building_room_of = list()
 /datum/building_room/proc/moderation()
 	return max(BUILDING_ROOF_SHELTER, round(BUILDING_INSULATION_DEGREES * effective_insulation()))
 
+/// Returns the room's insulation, halved when the room is draughty.
 /datum/building_room/proc/effective_insulation()
 	return draughty ? insulation / 2 : insulation
 
@@ -76,6 +77,7 @@ var/global/list/building_room_of = list()
 		building_room_of[inside] = R
 	return R
 
+/// Surveys the enclosed room around start and returns it, or null when start is not inside a room.
 /proc/building_room_survey(turf/start)
 	if (home_turf_bounds_room(start))
 		return null
@@ -131,6 +133,7 @@ var/global/list/building_room_of = list()
 		value += 0.1
 	return value
 
+/// Returns the base insulation of the edge at turf N, based on walls, curtains and doors.
 /proc/building_insulation_edge_base(turf/N)
 	if (N.density)
 		if (istype(N, /turf/wall/rockwall))
@@ -178,6 +181,7 @@ var/global/list/building_room_of = list()
 
 /obj/covers/var/insulation_lining = null
 
+/// Returns the lining kind (straw, wool or cloth) of item W, or null when it is not lining material.
 /proc/building_lining_kind(obj/item/W)
 	if (istype(W, /obj/item/stack/material/straw))
 		return "straw"
@@ -187,6 +191,7 @@ var/global/list/building_room_of = list()
 		return "cloth"
 	return null
 
+/// Returns the insulation bonus of lining kind.
 /proc/building_lining_bonus(kind)
 	switch (kind)
 		if ("straw", "cloth")
@@ -211,6 +216,7 @@ var/global/list/building_room_of = list()
 	insulation_lining = kind
 	user.visible_message(SPAN_NOTICE("[user] lines \the [src] with [kind]."), SPAN_NOTICE("You line \the [src] with [kind]."))
 
+/// Returns the insulation value of material name.
 /proc/building_insulation_material(name)
 	switch (lowertext("[name]"))
 		if ("dirt", "earth", "clay", "adobe", "mud", "cob", "sandbag", "snow", "ice", "turf")
@@ -253,6 +259,7 @@ var/global/list/building_room_of = list()
 		return CH.chimney_heat()
 	return 0
 
+/// Returns how warm the room R is, from 0 to 1, from the heat sources inside it.
 /proc/building_room_heat(datum/building_room/R)
 	var/power = 0
 	for (var/turf/T in R.turfs)

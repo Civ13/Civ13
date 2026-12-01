@@ -200,20 +200,25 @@
 // config/names so that the offline fixtures, which stage an exact pinned set
 // of name files, are not affected by a new people.
 var/global/list/first_names_male_quechua = first_names_male_quechua_table()
+/// Returns the male Quechua first names.
 /proc/first_names_male_quechua_table()
 	return list("Amaru", "Apu", "Atoc", "Auqui", "Cusi", "Guaman", "Inti", "Illapa", "Kunturi", "Manco", "Mayta", "Ninan", "Rumi", "Sinchi", "Titu", "Tupaq", "Wayra", "Yupanqui", "Ollanta", "Kusi", "Urqu", "Katari", "Sayri", "Waman", "Huascar", "Atauchi", "Paullu", "Roca", "Capac", "Yawar")
 var/global/list/first_names_female_quechua = first_names_female_quechua_table()
+/// Returns the female Quechua first names.
 /proc/first_names_female_quechua_table()
 	return list("Chaska", "Illari", "Killa", "Nayra", "Ocllo", "Qori", "Quilla", "Sami", "Sisa", "Sumaq", "Tika", "Urpi", "Wayta", "Yachay", "Nusta", "Chimpu", "Kukuli", "Suyana", "Tamya", "Wara", "Yana", "Achiq", "Cori", "Anka", "Asiri", "Kusi", "Pacha", "Qoyllur", "Micay", "Cava")
 var/global/list/first_names_male_tupi = first_names_male_tupi_table()
+/// Returns the male Tupi first names.
 /proc/first_names_male_tupi_table()
 	return list("Abaete", "Acir", "Aimbere", "Apoena", "Araribo", "Caua", "Guaraci", "Ibere", "Itagiba", "Jaguare", "Moacir", "Peri", "Piata", "Poti", "Raoni", "Ruda", "Tabajara", "Taua", "Tibirica", "Ubirajara", "Ubirata", "Upiara", "Cunhambebe", "Arati", "Coaraci", "Itauna", "Anhangu", "Pindobu", "Japi", "Cairu")
 var/global/list/first_names_female_tupi = first_names_female_tupi_table()
+/// Returns the female Tupi first names.
 /proc/first_names_female_tupi_table()
 	return list("Iracema", "Jaci", "Jacira", "Janaina", "Jandira", "Jurema", "Moema", "Potira", "Yara", "Iara", "Araci", "Ceci", "Maiara", "Mayara", "Taina", "Jussara", "Iraci", "Indaia", "Bartira", "Anahi", "Kauane", "Tuane", "Yacy", "Guaraciaba", "Ibotira", "Jupira", "Aracema", "Jacui", "Irupe", "Paraguacu")
 
 var/global/list/origins_by_id = null
 
+/// Returns the origin datum with the given id, building the origin table on first use.
 /proc/origin_by_id(id)
 	if (!origins_by_id)
 		origins_by_id = list()
@@ -229,6 +234,7 @@ var/global/list/origins_by_id = null
 
 // Land (map ID) -> list(climate = origin id). "default" covers a climate the
 // land has no people for, so nobody is left without an origin.
+/// Returns the table of which origin each climate gives in each land, built on first use.
 /proc/land_origin_tables()
 	var/static/list/tables = null
 	if (!tables)
@@ -309,6 +315,7 @@ var/global/list/origins_by_id = null
 // s_tone)). Every climate keeps wide, overlapping ranges, and the same table
 // serves every people, so looks say where someone was born at most, never who
 // their people are. Character setup still wins when the player keeps it.
+/// Returns the eye colours, hair colours and skin tone range that fit a birthplace climate.
 /proc/birthplace_looks(climate)
 	var/static/list/looks = null
 	if (!looks)
@@ -329,10 +336,12 @@ var/global/list/origins_by_id = null
 	var/list/row = looks[climate]
 	return row ? row : looks["default"]
 
+/// Returns TRUE when the land with the given map_id has origins defined.
 /proc/land_has_origins(map_id)
 	var/list/tables = land_origin_tables()
 	return (map_id in tables)
 
+/// Returns the origin for a land and climate, or null when none is defined.
 /proc/land_origin_for(map_id, climate)
 	var/list/tables = land_origin_tables()
 	var/list/table = tables[map_id]
@@ -352,10 +361,12 @@ var/global/list/origins_by_id = null
 // returns close to where it died (death_legacy.dm).
 /mob/living/human/var/tmp/legacy_people = null
 
+/// Returns this human's origin datum.
 /mob/living/human/proc/get_origin()
 	return origin_by_id(origin_id)
 
 // One line for notes and, later, for examine and the languages window.
+/// Returns a short text describing this human's origin, land and mother tongue, or null.
 /mob/living/human/proc/origin_summary()
 	var/datum/origin/O = get_origin()
 	if (!O)
@@ -365,6 +376,7 @@ var/global/list/origins_by_id = null
 	return "[O.name], mother tongue [O.language]"
 
 // "Nomads (Gaia)" -> "Gaia": the land's own name for notes and records.
+/// Returns the display name of the land for map M, without any bracketed part of its title.
 /proc/land_display_name(obj/map_metadata/M)
 	if (!M || !M.title)
 		return null
@@ -375,6 +387,7 @@ var/global/list/origins_by_id = null
 	return M.title
 
 // The peoples of a land, by name, in table order and without repeats.
+/// Returns the peoples that can be born in the land with the given map_id.
 /proc/land_peoples(map_id)
 	var/list/tables = land_origin_tables()
 	var/list/table = tables[map_id]
@@ -391,6 +404,7 @@ var/global/list/origins_by_id = null
 // people of the birthplace, or another people of this land. Someone at the
 // keyboard picks their people. On Persistence, only a Discord-linked
 // account can keep the name and looks from character setup in this prompt.
+/// Lets this human choose their people, from nearby communities or the land's peoples, for the climate. Returns FALSE if they already have one.
 /mob/living/human/proc/choose_origin(climate)
 	if (!map || origin_id)
 		return FALSE
@@ -462,10 +476,12 @@ var/global/list/origins_by_id = null
 		update_hair()
 
 // An approved BYOND account or a redeemed launcher ticket supplies the Discord ID.
+/// Returns TRUE when C may keep their chosen spawn appearance, which needs a linked Discord account in persistent rounds.
 /proc/can_keep_spawn_appearance(client/C)
 	return C && (!persistence_round_active() || !!account_discord_id(C))
 
 // Body styles are not in the climate table, which only picks colours and tone.
+/// Gives this human a random hair and facial hair style suited to their body.
 /mob/living/human/proc/randomize_birthplace_styles()
 	var/body_type = species ? species.get_bodytype() : "Human"
 	h_style = find_trait("Baldness") ? "Bald" : random_hair_style(gender, body_type)
@@ -480,6 +496,7 @@ var/global/list/origins_by_id = null
 
 // Apply a regional base before the fresh body receives its key. Maps without
 // a peoples prompt still get the same appearance rule.
+/// Randomises this human's styles and colouring to fit the climate for a persistent spawn.
 /mob/living/human/proc/randomize_persistence_spawn_appearance(climate)
 	randomize_birthplace_styles()
 	var/list/looks = birthplace_looks(climate)
@@ -488,6 +505,7 @@ var/global/list/origins_by_id = null
 // Give a freshly made character their people: mother tongue and, unless the
 // player keeps their own setup, a name of that people and looks of their
 // birthplace.
+/// Applies origin O to this human: language, name and appearance. Returns FALSE when O is invalid.
 /mob/living/human/proc/apply_origin(datum/origin/O, land = null, keep_setup = FALSE, climate = null, keep_name = FALSE)
 	if (!istype(O))
 		return FALSE

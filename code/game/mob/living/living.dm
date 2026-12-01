@@ -25,6 +25,7 @@ default behaviour is:
  - passive mob checks to see if its mob_bump_flag is in the non-passive's mob_bump_flags
  - if si, the proc returns
 */
+/// Returns TRUE when this mob and swapped may move or swap past each other, based on their bump and swap flags.
 /mob/living/proc/can_move_mob(var/mob/living/swapped, swapping = FALSE, passive = FALSE)
 	if (!swapped)
 		return TRUE
@@ -202,6 +203,7 @@ default behaviour is:
 		tmob.step_y = same_shape ? my_sy : 0
 		swap_exact_offset_owner(tmob)
 
+/// Fixes the sub-tile offset of M before a position swap and notes whether it owns an offset.
 /proc/swap_exact_offset_owner(var/mob/living/M)
 	if (ishuman(M))
 		var/mob/living/human/H = M
@@ -230,6 +232,7 @@ default behaviour is:
 	M.step_y = py - ty * 32
 	return TRUE
 
+/// Returns TRUE when something at the swapper's tile would block swapee from standing there.
 /proc/swap_density_check(var/mob/swapper, var/mob/swapee)
 	var/turf/T = get_turf(swapper)
 	if (T.density)
@@ -290,6 +293,7 @@ default behaviour is:
 			return TRUE
 	return ..()
 
+/// Returns TRUE when this mob can trade places with tmob, if both consent and neither tile is blocked.
 /mob/living/proc/can_swap_with(var/mob/living/tmob)
 	if (!can_swap_consent(tmob))
 		return FALSE
@@ -319,6 +323,7 @@ default behaviour is:
 		return FALSE
 	return can_move_mob(tmob, TRUE, FALSE)
 
+/// Verb that lets the player give up and die when badly hurt.
 /mob/living/verb/succumb()
 	set name = "Succumb"
 	set desc = "Succumb to death."
@@ -360,6 +365,7 @@ default behaviour is:
 		H.updatehealth()
 		return TRUE
 
+/// Returns actual body temperature moved toward desired by incrementboost per 10 degrees of difference.
 /mob/living/proc/adjustBodyTemp(actual, desired, incrementboost)
 	var/temperature = actual
 	var/difference = abs(actual-desired)	//get difference
@@ -385,9 +391,11 @@ default behaviour is:
 // Stop! ... Hammertime! ~Carn
 // I touched them without asking... I'm soooo edgy ~Erro (added nodamage checks)
 
+/// Returns the brute damage this mob has taken.
 /mob/living/proc/getBruteLoss()
 	return bruteloss
 
+/// Adds amount to brute damage, clamped to the allowed range. Returns FALSE if the change is ignored.
 /mob/living/proc/adjustBruteLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (amount > 0 && offline_sleep_protected())	return FALSE
@@ -396,9 +404,11 @@ default behaviour is:
 		check_arena_promotion()
 	return TRUE
 
+/// Returns the burn damage this mob has taken.
 /mob/living/proc/getBurnLoss()
 	return burnloss
 
+/// Adds amount to burn damage, clamped to the allowed range. Returns FALSE if the change is ignored.
 /mob/living/proc/adjustBurnLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (amount > 0 && offline_sleep_protected())	return FALSE
@@ -407,21 +417,26 @@ default behaviour is:
 		check_arena_promotion()
 	return TRUE
 
+/// Returns the oxygen damage this mob has taken.
 /mob/living/proc/getOxyLoss()
 	return oxyloss
 
+/// Adds amount to oxygen damage, clamped to the allowed range.
 /mob/living/proc/adjustOxyLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (amount > 0 && offline_sleep_protected())	return FALSE
 	oxyloss = min(max(oxyloss + amount, FALSE),(maxHealth*2))
 
+/// Sets oxygen damage to amount.
 /mob/living/proc/setOxyLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	oxyloss = amount
 
+/// Returns the toxin damage this mob has taken.
 /mob/living/proc/getToxLoss()
 	return toxloss
 
+/// Adds amount to toxin damage, clamped to the allowed range. Returns FALSE if the change is ignored.
 /mob/living/proc/adjustToxLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (amount > 0 && offline_sleep_protected())	return FALSE
@@ -429,25 +444,31 @@ default behaviour is:
 	if (amount > 0)
 		check_arena_promotion()
 	return TRUE
+/// Sets toxin damage to amount.
 /mob/living/proc/setToxLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	toxloss = amount
 
+/// Returns the clone damage this mob has taken.
 /mob/living/proc/getCloneLoss()
 	return cloneloss
 
+/// Adds amount to clone damage, clamped to the allowed range.
 /mob/living/proc/adjustCloneLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (amount > 0 && offline_sleep_protected())	return FALSE
 	cloneloss = min(max(cloneloss + amount, FALSE),(maxHealth*2))
 
+/// Sets clone damage to amount.
 /mob/living/proc/setCloneLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	cloneloss = amount
 
+/// Returns the brain damage this mob has taken.
 /mob/living/proc/getBrainLoss()
 	return brainloss
 
+/// Adds amount to brain damage, clamped to the allowed range. Returns FALSE if the change is ignored.
 /mob/living/proc/adjustBrainLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	if (amount > 0 && offline_sleep_protected())	return FALSE
@@ -456,28 +477,35 @@ default behaviour is:
 		check_arena_promotion()
 	return TRUE
 
+/// Sets brain damage to amount.
 /mob/living/proc/setBrainLoss(var/amount)
 	if (status_flags & GODMODE)	return FALSE	//godmode
 	brainloss = amount
 
+/// Returns the halloss (pain) damage of this mob, always 0 here.
 /mob/living/proc/getHalLoss()
 	return 0
 
+/// Adds amount of pain damage, applied as half as much brute damage.
 /mob/living/proc/adjustHalLoss(var/amount)
 	adjustBruteLoss(amount * 0.5)
 
+/// Sets pain damage to amount, applied as half as much brute damage.
 /mob/living/proc/setHalLoss(var/amount)
 	adjustBruteLoss((amount * 0.5)-getBruteLoss())
 
+/// Returns the sum of all kinds of damage this mob has taken.
 /mob/living/proc/getTotalLoss()
 	return getBruteLoss() + getOxyLoss() + getToxLoss() + getBurnLoss() + getCloneLoss() + getBrainLoss() + getHalLoss()
 
+/// Returns this mob's maximum health.
 /mob/living/proc/getMaxHealth()
 	return maxHealth
 ///since gettotalloss() counts halloss it broke the check_instadeath() proc
 /mob/living/proc/getTotalDmg()
 	return getBruteLoss() + getToxLoss() + getBurnLoss() + getBrainLoss()
 
+/// Sets this mob's maximum health to newMaxHealth.
 /mob/living/proc/setMaxHealth(var/newMaxHealth)
 	maxHealth = newMaxHealth
 
@@ -501,6 +529,7 @@ default behaviour is:
 
 // ++++ROCKDTBEN++++ MOB PROCS //END
 
+/// Hook returning everything this mob carries. Overridden by living mobs.
 /mob/proc/get_contents()
 
 
@@ -520,6 +549,7 @@ default behaviour is:
 
 		return L
 
+/// Returns TRUE when this mob carries an object of exactly type A.
 /mob/living/proc/check_contents_for (A)
 	var/list/L = get_contents()
 
@@ -529,9 +559,11 @@ default behaviour is:
 	return FALSE
 
 
+/// Returns TRUE when this mob can be injected by user. Always true by default.
 /mob/living/proc/can_inject(var/mob/user, var/error_msg, var/target_zone)
 	return TRUE
 
+/// Returns the limb zone this mob aims at, picking randomly when targeting is random.
 /mob/living/proc/get_organ_target()
 	var/mob/shooter = src
 	var/t = shooter:targeted_organ
@@ -571,11 +603,13 @@ default behaviour is:
 	adjustBurnLoss(burn)
 	updatehealth()
 
+/// Hook for restoring all of this mob's organs. Does nothing by default.
 /mob/living/proc/restore_all_organs()
 	return
 
 
 
+/// Fully revives this mob: heals it, unbuckles it and removes restraints it did not start with.
 /mob/living/proc/revive()
 	rejuvenate()
 	if (buckled)
@@ -593,6 +627,7 @@ default behaviour is:
 	ExtinguishMob()
 	fire_stacks = 0
 
+/// Fully heals this mob, clearing damage, reagents and bad effects.
 /mob/living/proc/rejuvenate()
 	if (reagents)
 		reagents.clear_reagents()
@@ -646,6 +681,7 @@ default behaviour is:
 
 	return
 
+/// Hook for updating the mob's damage icon. Does nothing by default.
 /mob/living/proc/UpdateDamageIcon()
 	return
 
@@ -767,6 +803,7 @@ default behaviour is:
 	living_movement_completed()
 	return moved
 
+/// Runs the upkeep that follows a completed move, such as closing storage that is out of reach.
 /mob/living/proc/living_movement_completed()
 	if (s_active && !( s_active in contents ) && get_turf(s_active) != get_turf(src))	//check !( s_active in contents ) first so we hopefully don't have to call get_turf() so much.
 		s_active.close(src)
@@ -776,6 +813,7 @@ default behaviour is:
 	// follow them by themselves. Moving the bubble objects along dropped every
 	// finished bubble onto the speaker's tile, where they piled up for good.
 
+/// Verb that makes the mob try to break free of a grab, restraint or buckle.
 /mob/living/verb/resist()
 	set name = "Resist"
 	set category = "IC"
@@ -792,6 +830,7 @@ default behaviour is:
 /mob/living/proc/resist_knockdown()
 	return FALSE
 
+/// Handles the effects of the mob resisting, such as unbuckling. Returns TRUE if it did something.
 /mob/living/proc/process_resist()
 	if(using_object && istype(using_object, /obj/item/weapon/gun/projectile/automatic/stationary))
 		var/obj/item/weapon/gun/projectile/automatic/stationary/HMG = using_object
@@ -809,10 +848,12 @@ default behaviour is:
 		return TRUE
 
 
+/// Makes this mob free itself from what it is buckled to.
 /mob/living/proc/escape_buckle()
 	if (buckled)
 		buckled.user_unbuckle_mob(src)
 
+/// Handles this mob struggling out of any grab or strangling hold on it.
 /mob/living/proc/resist_grab()
 	var/resisting = FALSE
 	if (choked_by)
@@ -850,6 +891,7 @@ default behaviour is:
 		visible_message("<span class='danger'>[src] resists!</span>", "<span class ='warning'>You resist!</span>")
 
 
+/// Verb that toggles whether the mob is resting.
 /mob/living/verb/lay_down()
 	set name = "Rest"
 	set category = "IC"
@@ -857,9 +899,11 @@ default behaviour is:
 	resting = !resting
 	to_chat(src, SPAN_NOTICE("You are [resting ? "now resting" : "no longer resting"]."))
 
+/// Returns TRUE when this mob has a brain.
 /mob/living/proc/has_brain()
 	return TRUE
 
+/// Returns TRUE when this mob has eyes.
 /mob/living/proc/has_eyes()
 	return TRUE
 
@@ -880,6 +924,7 @@ default behaviour is:
 	if (deaf >= 0)
 		ear_deaf = deaf
 
+/// Returns TRUE when possessor, a ghost with a client, can take over this mob.
 /mob/proc/can_be_possessed_by(var/mob/observer/ghost/possessor)
 	return istype(possessor) && possessor.client
 
@@ -893,6 +938,7 @@ default behaviour is:
 		return FALSE
 	return TRUE
 
+/// Lets a ghost possess this mob if it has no player. Returns TRUE on success.
 /mob/living/proc/do_possession(var/mob/observer/ghost/possessor)
 
 	if (!(istype(possessor) && possessor.ckey))
@@ -1026,6 +1072,7 @@ default behaviour is:
 		var/mob/pulled = AM
 		pulled.inertia_dir = FALSE
 
+/// Shakes this object briefly to show it was hit.
 /atom/movable/proc/receive_damage(atom/A)
 	var/pixel_x_diff = rand(-3,3)
 	var/pixel_y_diff = rand(-3,3)
@@ -1035,6 +1082,7 @@ default behaviour is:
 /mob/living/receive_damage(atom/A)
 	..()
 
+/// Keeps the mob's Life running on a timer when it would otherwise be stalled, until it dies.
 /mob/living/proc/forcelife()
 	if (src && stat != DEAD)
 		life_forced = TRUE
@@ -1046,5 +1094,6 @@ default behaviour is:
 		life_forced = FALSE
 	else
 		return
+/// Hook for slipping on slipped_on for stun_duration. Returns FALSE by default, so the mob does not slip.
 /mob/living/proc/slip(var/slipped_on,stun_duration=8)
 	return FALSE

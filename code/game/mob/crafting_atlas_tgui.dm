@@ -132,6 +132,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		"Weapon assembly" = "/obj/structure/component_workbench/weapon",
 		"Factory fabricator" = "/obj/structure/factory_fabricator")
 
+/// Returns the station id where recipe is made, or an empty string if none is known.
 /datum/crafting_atlas_presenter/tgui/proc/station_of(datum/crafting_atlas_reference/reference, list/recipe)
 	var/station = recipe["station"]
 	if (!station)
@@ -169,6 +170,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 			return "[resource["name"]]"
 	return "[fallback ? fallback : id]"
 
+/// Returns the display data (id, name, quantity, image) for resource, caching the image per client.
 /datum/crafting_atlas_presenter/tgui/proc/resource_view(datum/crafting_atlas_reference/reference, mob/viewer, list/resource)
 	var/id = resource["id"]
 	var/client/reader = viewer.client
@@ -212,6 +214,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		rows += list(list("id" = node_id, "name" = html_encode(N ? N.name : replacetext("[node_id]", "_", " ")), "state" = state))
 	return rows
 
+/// Returns the research state of recipe: needed, done or empty.
 /datum/crafting_atlas_presenter/tgui/proc/research_state(mob/viewer, list/recipe, list/known)
 	var/state = ""
 	for (var/list/row in research_data(viewer, recipe, known))
@@ -221,6 +224,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 			state = "done"
 	return state
 
+/// Returns TRUE when recipe is retired for the current map's era.
 /datum/crafting_atlas_presenter/tgui/proc/retired(list/recipe)
 	return map && isnum(recipe["maximum_era"]) && !recipe_age_allowed(recipe["maximum_era"])
 
@@ -239,6 +243,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		return local + other
 	return local
 
+/// Returns TRUE when the first match belongs to the given catalog or is not a material entry.
 /datum/crafting_atlas_presenter/tgui/proc/has_local(list/matches, catalog)
 	if (!matches.len)
 		return FALSE
@@ -246,6 +251,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	var/kind = "[first["kind"]]"
 	return findtext(kind, "Material / ") != 1 || kind == "Material / [catalog]"
 
+/// Splits query into at most six normalised search words.
 /datum/crafting_atlas_presenter/tgui/proc/search_words(datum/crafting_atlas_reference/reference, query)
 	var/list/words = list()
 	for (var/word in splittext(reference.search_text(query), " "))
@@ -267,12 +273,14 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		matches = both
 	return matches
 
+/// Returns TRUE when text contains every word in words.
 /datum/crafting_atlas_presenter/tgui/proc/all_words(text, list/words)
 	for (var/word in words)
 		if (!findtext(text, word))
 			return FALSE
 	return TRUE
 
+/// Returns resource ids matching words, exact matches first.
 /datum/crafting_atlas_presenter/tgui/proc/search_resources(datum/crafting_atlas_reference/reference, list/words)
 	var/list/exact = list()
 	var/list/other = list()
@@ -294,6 +302,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 			other += id
 	return exact + other
 
+/// Returns a comma separated text of quantities and names for resources.
 /datum/crafting_atlas_presenter/tgui/proc/amounts(datum/crafting_atlas_reference/reference, list/resources)
 	var/list/parts = list()
 	for (var/list/resource in resources)
@@ -303,6 +312,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		parts += isnum(text2num(quantity)) ? "[quantity] x [name]" : name
 	return jointext(parts, ", ")
 
+/// Returns the list row data shown for recipe in search results.
 /datum/crafting_atlas_presenter/tgui/proc/row_data(datum/crafting_atlas_reference/reference, mob/viewer, list/recipe, list/choice, catalog, list/matches, list/known)
 	var/list/row = list("id" = choice["id"], "name" = html_encode("[recipe["name"]]"), "era_label" = html_encode("[recipe["era_label"]]"), "kind" = html_encode("[choice["kind"]]"), "variant_count" = 1, "manual_hint" = html_encode(manual_hint(viewer, choice)), "research" = research_state(viewer, recipe, known), "retired" = retired(recipe), "elsewhere" = !has_local(matches, catalog), "image" = "", "makes" = "", "needs" = html_encode(amounts(reference, recipe["inputs"])))
 	var/list/outputs = recipe["outputs"]
@@ -312,6 +322,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		row["makes"] = html_encode(amounts(reference, outputs))
 	return row
 
+/// Returns the full detail data for recipe, including inputs, outputs and variants.
 /datum/crafting_atlas_presenter/tgui/proc/recipe_data(datum/crafting_atlas_reference/reference, mob/viewer, list/group, list/matches, list/recipe, catalog, list/known)
 	var/list/inputs = list()
 	var/list/outputs = list()
@@ -344,6 +355,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 	var/have = istype(H) ? H.getStatCoeff(need[1]) : null
 	return list("name" = capitalize(need[1]), "need" = round(need[2] * 100), "have" = isnull(have) ? null : round(have * 100), "met" = !isnull(have) && have >= need[2])
 
+/// Returns up to twelve gathering guidance entries for resource_id.
 /datum/crafting_atlas_presenter/tgui/proc/guidance_data(datum/crafting_atlas_reference/reference, mob/viewer, resource_id)
 	var/list/all_routes = reference.catalog["acquisition"]
 	var/list/routes = islist(all_routes) ? all_routes[resource_id] : null
@@ -402,6 +414,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		options += list(list("id" = chosen["id"], "label" = html_encode(label), "needs" = html_encode(amounts(reference, group["inputs"])), "makes" = html_encode(amounts(reference, group["outputs"])), "kind" = html_encode("[chosen["kind"]]"), "era_label" = html_encode("[group["era_label"]]"), "line" = chosen["line"], "research" = research_state(viewer, group, known), "elsewhere" = !has_local(matches, catalog)))
 	return options
 
+/// Returns TRUE when recipe passes the era filter.
 /datum/crafting_atlas_presenter/tgui/proc/era_allows(list/recipe, era)
 	var/list/eras = recipe["unlock_eras"]
 	if (era == "unknown")
@@ -521,6 +534,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 			row["id"] = choice["id"]
 	return FALSE
 
+/// Records row as the start row of the merged entry at key and returns it.
 /datum/crafting_atlas_presenter/tgui/proc/start_row(list/merged, key, list/row)
 	var/list/entry = merged[key]
 	entry["row"] = row
@@ -541,6 +555,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		row["name"] = html_encode(jointext(common, " "))
 	row["ways"] = html_encode(jointext(ways, ", "))
 
+/// Builds the full data model the atlas interface shows for viewer, query and filters.
 /datum/crafting_atlas_presenter/tgui/proc/model(datum/crafting_atlas_reference/reference, mob/viewer, query = "", page = 1, resource_id = "", legacy = FALSE, era = "", processor = "", recipe_id = "", scope = "")
 	query = copytext("[query]", 1, 65)
 	page = max(1, min(10000, round(page)))
@@ -702,6 +717,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		return crafting_node_chapter_hint(H, N)
 	return "Needs the [N.name] manual"
 
+/// Returns a hint on which prerequisites or chapter book are needed to learn research node N.
 /proc/crafting_node_chapter_hint(mob/living/human/H, datum/research_node/N)
 	var/list/missing = list()
 	for (var/req in N.prereqs)
@@ -715,6 +731,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		return "Read the [N.name] chapter in [B.name] (use it in hand) to learn it"
 	return "Read the [N.name] chapter to learn it"
 
+/// Returns the hint telling viewer how to unlock the recipe for result_path, or empty if usable.
 /proc/crafting_recipe_manual_hint(mob/viewer, result_path)
 	if (is_research_essential_recipe(result_path))
 		return ""
@@ -729,6 +746,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 		return demonstration_kit_hint(viewer, result_path) || hint
 	return hint
 
+/// Refreshes the open Crafting Atlas window after this human's recipe knowledge changes.
 /mob/living/human/proc/refresh_recipe_knowledge_menus()
 	if (!client)
 		return
@@ -759,6 +777,7 @@ var/global/datum/crafting_atlas_presenter/tgui/crafting_atlas_tgui_presenter = n
 				hints += hint
 	return jointext(hints, "; ")
 
+/// Returns the manual hint for result_path as a suffix starting with a dash, or empty.
 /proc/crafting_recipe_manual_suffix(mob/viewer, result_path)
 	var/hint = crafting_recipe_manual_hint(viewer, result_path)
 	return hint ? " - [hint]" : ""

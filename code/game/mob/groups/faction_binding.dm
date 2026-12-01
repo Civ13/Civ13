@@ -54,10 +54,12 @@
 
 // --- Who is barred where -----------------------------------------------------------------
 
+/// Returns TRUE when the timestamp at index in row has not yet passed.
 /proc/justice_row_live(list/row, index)
 	return islist(row) && isnum(row[index]) && row[index] > recruitment_now()
 
 // The court that exiled account and binds at T, or null.
+/// Returns the court that has account exiled from the land at T, or null.
 /proc/justice_exiled_at(account, turf/T)
 	if (!map || !account || !T)
 		return null
@@ -69,6 +71,7 @@
 	return null
 
 // The court whose outlaw account is at T (an exile overstaying counts), or null.
+/// Returns the court that has declared H an outlaw at T, or null.
 /proc/justice_outlaw_at(mob/living/human/H, turf/T)
 	var/account = faction_roster_account(H)
 	if (!account)
@@ -83,6 +86,7 @@
 
 // Faction doors (key_door.dm): an exile is refused at the doors of the court
 // that exiled them, papers or not.
+/// Returns TRUE when the court of faction refuses H entry through its doors.
 /proc/justice_door_refuses(mob/living/human/H, faction)
 	var/account = faction_roster_account(H)
 	if (!account || !map)
@@ -94,6 +98,7 @@
 	return FALSE
 
 // Building, stalls (faction_permits.dm), beds (bed_return.dm) and province stake.
+/// Returns a refusal message when H is exiled from the land at T, or null.
 /proc/justice_exile_refusal(mob/living/human/H, turf/T)
 	var/account = faction_roster_account(H)
 	var/court = justice_exiled_at(account, T)
@@ -102,6 +107,7 @@
 // --- The minute tick: exiles inside, overdue fines ---------------------------------------------
 
 // Called once a minute from justice_custody_tick().
+/// Periodic update of court sentences such as exile and outlawry.
 /proc/justice_binding_tick()
 	if (!map)
 		return
@@ -156,6 +162,7 @@
 
 // --- Outlaws and bounties -------------------------------------------------------------------
 
+/// Lets this human post a bounty on one of faction's outlaws.
 /mob/living/human/proc/justice_post_bounty(faction)
 	var/list/R = map.justice_record(faction)
 	var/list/options = list()
@@ -187,6 +194,7 @@
 
 // Court Summons > Claim a bounty: beside a gavel block with the restrained
 // outlaw beside you.
+/// Lets this human claim a bounty by bringing an outlaw to the court's gavel block.
 /mob/living/human/proc/justice_claim_bounty()
 	var/obj/item/weapon/gavelblock/G = justice_court_near(src)
 	if (!G)
@@ -260,6 +268,7 @@
 		to_chat(user, SPAN_WARNING("Its head glows hot."))
 
 // Brands A for court. Returns TRUE when done.
+/// Brands A with court's mark using the hot branding iron in hand. Returns TRUE when it worked.
 /mob/living/human/proc/justice_apply_brand(court, mob/living/human/A)
 	var/obj/item/weapon/branding_iron/I = get_active_hand()
 	if (!istype(I) || !I.is_branding_hot() || !istype(A))
@@ -276,6 +285,7 @@
 	R["marks"][account] = list(name, charge, recruitment_now() + JUSTICE_MARK_DAYS * 864000)
 
 // Lines only a court's members and citizens see (faction_justice.dm examine).
+/// Returns the list of justice marks (such as brands) on H that viewer can see.
 /proc/justice_mark_lines(mob/living/human/H, mob/living/human/viewer)
 	. = list()
 	if (!map || !istype(H) || !istype(viewer))

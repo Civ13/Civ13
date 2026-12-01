@@ -29,11 +29,13 @@
 	// No swim stroke before this world.time (one per 12 ds at most).
 	var/tmp/body_motion_stroke_next = 0
 
+/// Returns the configured body motion level.
 /proc/body_motion_level()
 	return config ? config.body_motion : BODY_MOTION_FULL
 
 // Whether a player can see this body: its own player, or one within range on
 // this level, cached for 2 seconds. Unwatched bodies snap instead of animating.
+/// Returns TRUE when a player is close enough to see this human move, so animation is worth playing. Cached briefly.
 /mob/living/human/proc/body_motion_watched()
 	if (client)
 		return TRUE
@@ -50,10 +52,12 @@
 				break
 	return body_motion_watch_cached
 
+/// Returns TRUE when this human is lying or prone and drawn rotated rather than with a prone icon.
 /mob/living/human/proc/body_motion_turned()
 	return (lying || prone) && !species.prone_icon
 
 // Whether a motion of this priority and minimum level may start now.
+/// Returns TRUE when a body motion of this priority may start now, given the level, visibility and timing limits.
 /mob/living/human/proc/body_motion_can_play(priority, min_level = BODY_MOTION_REDUCED)
 	if (body_motion_level() < min_level || QDELETED(src) || !isturf(loc))
 		return FALSE
@@ -67,6 +71,7 @@
 		return FALSE
 	return TRUE
 
+/// Marks a body motion as running with the given priority and duration, remembering the rest transform.
 /mob/living/human/proc/body_motion_claim(priority, duration, matrix/rest)
 	body_motion_priority = priority
 	body_motion_started = world.time
@@ -74,6 +79,7 @@
 	body_motion_until = world.time + duration
 	body_motion_rest = rest
 
+/// Returns TRUE when two transform matrices are identical.
 /proc/body_motion_matrix_same(matrix/A, matrix/B)
 	if (!A || !B)
 		return FALSE
@@ -81,6 +87,7 @@
 
 // A motion key: the rest transform, then a rotation pivoting at the feet, then
 // a shift in screen pixels. Feet sit 16px below the centre at every size.
+/// Returns a transform based on rest, offset by dx and dy, turned by degrees and squashed vertically.
 /proc/body_motion_matrix(matrix/rest, dx = 0, dy = 0, degrees = 0, squash_y = 1)
 	var/matrix/M = matrix(rest)
 	if (degrees || squash_y != 1)
@@ -94,6 +101,7 @@
 		M.Translate(dx, dy)
 	return M
 
+/// Returns TRUE when this human is lying down on purpose: resting, asleep or buckled.
 /mob/living/human/proc/body_motion_lying_by_choice()
 	return resting || sleeping > 0 || buckled
 
@@ -101,6 +109,7 @@
 // a 45 degree lean pivoting at the feet, so the body topples over and rises
 // from its feet instead of spinning about its middle. Fall: 4 ds, ease-in,
 // 1px settle. Stand-up: 6 ds, ease-out.
+/// Plays the animation for changing posture, such as lying down or getting up, ending at rest.
 /mob/living/human/proc/body_motion_posture_change(matrix/rest, turned)
 	if (turned && body_motion_lying_by_choice())
 		// Lying down on purpose (resting, sleeping, a bed) lowers the body
@@ -125,6 +134,7 @@
 
 // Hit recoil: 3px away from the attacker with an 8 degree roll away, back over
 // 3 ds. A body lying down only shifts.
+/// Plays a recoil animation when attacker hits this human. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_recoil(atom/attacker, delay = 0)
 	if (!attacker || attacker == src || stat == DEAD)
 		return FALSE
@@ -155,6 +165,7 @@
 // Plays a list of keys, each list(dx, dy, degrees, squash_y, time, easing),
 // from the current posture and back to it. The last key should be the rest
 // (0, 0, 0, 1). Shifts are screen pixels, turns pivot at the feet.
+/// Plays a sequence of body motion keyframes if allowed. Returns TRUE when it started.
 /mob/living/human/proc/body_motion_play(priority, min_level, list/keys, turned_ok = FALSE)
 	if (!keys || !keys.len || (body_motion_turned() && !turned_ok) || stat == DEAD)
 		return FALSE
@@ -177,6 +188,7 @@
 
 // Forward along a direction: list(x, y, roll). East and west lean by turning;
 // north and south cannot show a lean, so they shift instead and never roll.
+/// Returns the x, y and lean steps for a facing direction as a list.
 /proc/body_motion_forward(direction)
 	var/x = (direction & EAST) ? 1 : ((direction & WEST) ? -1 : 0)
 	var/y = (direction & NORTH) ? 1 : ((direction & SOUTH) ? -1 : 0)
@@ -186,6 +198,7 @@
 
 // A tool strike on the existing 5 ds work tick (mining and chopping): wind up
 // 1px back, strike 2px in with up to a 6 degree lean, slow recovery. 5 ds.
+/// Plays a working lunge toward target. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_work(atom/target)
 	var/direction = target ? get_dir(src, target) : 0
 	if (!direction)
@@ -197,6 +210,7 @@
 		list(0, 0, 0, 1, 2, SINE_EASING | EASE_OUT)))
 
 // Sitting down on a seat: a 2px drop with a brief squash at the feet. 3 ds.
+/// Plays a short settling dip after a task. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_settle()
 	return body_motion_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_FULL, list(
 		list(0, -2, 0, 0.9, 1, QUAD_EASING | EASE_IN),
@@ -204,6 +218,7 @@
 
 // Emotes that read as a whole-body gesture. Others stay text only. Rolls are
 // kept for leaning actions (bow); head and arm gestures only shift or squash.
+/// Plays the body motion for an emote such as nodding or shaking the head.
 /mob/living/human/proc/body_motion_emote(act)
 	var/list/f = body_motion_forward(dir)
 	var/list/keys
@@ -240,6 +255,7 @@
 		return FALSE
 	return body_motion_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_FULL, keys)
 
+/// Returns TRUE when item I is a blunt weapon: no edge, not sharp and force of at least 5.
 /proc/body_motion_blunt(obj/item/I)
 	return istype(I) && !I.edge && !I.sharp && I.force >= 5
 
@@ -251,6 +267,7 @@
 	..()
 	body_motion_swing(A, get_active_hand())
 
+/// Plays a swing animation toward target suited to the weapon I. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_swing(atom/target, obj/item/I)
 	if (!target || target == src || !istype(I))
 		return FALSE
@@ -272,6 +289,7 @@
 
 // Parry and block: 2px back from the attacker and return. 3 ds. Kept at the
 // REDUCED level because it shows the attack was stopped.
+/// Plays a parry animation against attacker. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_parry(atom/attacker)
 	if (!attacker || attacker == src)
 		return FALSE
@@ -283,6 +301,7 @@
 		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)))
 
 // Slip: a 4px sidestep across the line of the attack and back. 3 ds.
+/// Plays a sideways dodge animation away from attacker. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_slip(atom/attacker)
 	if (!attacker || attacker == src)
 		return FALSE
@@ -293,6 +312,7 @@
 		list(0, 0, 0, 1, 2, SINE_EASING | EASE_IN)))
 
 // Sprawl: drop low and back from a grab, squashed at the feet. 4 ds.
+/// Plays a stumbling animation after attacker knocks this human down. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_sprawl(atom/attacker)
 	if (!attacker || attacker == src)
 		return FALSE
@@ -302,6 +322,7 @@
 		list(0, 0, 0, 1, 3, SINE_EASING | EASE_OUT)))
 
 // Taking a stance: a one-shot 1px "set" dip. 3 ds.
+/// Plays a small animation when this human sets their stance. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_stance_set()
 	return body_motion_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_FULL, list(
 		list(0, -1, 0, 1, 1, QUAD_EASING | EASE_OUT),
@@ -310,6 +331,7 @@
 // Swimming stroke on a deep-water step: a 1px dip, no squash (the water mask
 // already hides the lower half). At most one per 12 ds, so fast swimmers
 // stroke every second step and it never reads as a bob on every step. 5 ds.
+/// Plays a swim stroke animation, rate limited. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_swim_stroke()
 	if (world.time < body_motion_stroke_next)
 		return FALSE
@@ -322,6 +344,7 @@
 
 // Spent and slipping under: sink 3px, hold, then come back. The hold keeps it
 // from reading as a hit recoil. Kept at REDUCED: it shows the swimmer is spent. 10 ds.
+/// Plays a sinking animation. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_sink()
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(0, -3, 0, 1, 3, QUAD_EASING | EASE_IN),
@@ -330,6 +353,7 @@
 
 // Drowning: a 2px side struggle once a life tick. Low priority, so it never
 // cuts the sink above. Kept at REDUCED: it shows the swimmer is drowning. 6 ds.
+/// Plays a side to side struggling animation. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_struggle()
 	return body_motion_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_REDUCED, list(
 		list(-2, 0, 0, 1, 2, LINEAR_EASING),
@@ -340,6 +364,7 @@
 // with a still beat between pulls. Nothing while another wait is running.
 // Returns the motion's serial, for
 // body_motion_stop() once the wait ends or is interrupted; 0 when none played.
+/// Plays repeated climbing pulls up or down for duration. Returns the time used, or 0 when refused.
 /mob/living/human/proc/body_motion_climb(up, duration)
 	// A second request while a wait already runs is refused by do_after; it
 	// must not replace the running climb's pulls first.
@@ -355,6 +380,7 @@
 
 // Ends motion number `serial` if it is still the running one, back to the
 // posture transform over `time` ds.
+/// Ends the body motion with this serial early, easing back to rest over time. Returns TRUE when it did.
 /mob/living/human/proc/body_motion_stop(serial, time = 1)
 	if (!serial || serial != body_motion_serial || world.time >= body_motion_until)
 		return FALSE
@@ -367,6 +393,7 @@
 // walking, running and sprinting glide flat with no bounce on any ground
 // (Val, 2026-11-22: the per-step hop was removed). Only two steps still move
 // the body: the heavy-haul heave and the sneaking crouch. Upright bodies only.
+/// Plays a walking stride animation unless lying, buckled, riding, swimming or being pulled. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_stride()
 	if (world.time < body_motion_until || lying || prone || buckled || riding || pulledby)
 		return FALSE
@@ -394,6 +421,7 @@
 
 // The direction away from a heavy load being pulled, or 0. Heavy means the
 // load adds a tile delay of 1 ds or more: a body, a mounted gun, a loaded cart.
+/// Returns the lean direction added by what this human is hauling, or 0 when nothing is pulled.
 /mob/living/human/proc/body_motion_haul_dir()
 	if (!pulling || !isturf(pulling.loc))
 		return 0
@@ -412,6 +440,7 @@
 // Firing a gun: kicked back 2px (3px for a large gun) with a 5 degree roll
 // back, home over 2 ds. North and south shift only. Kept at REDUCED: it shows
 // who fired. 3 ds.
+/// Plays a firing recoil animation toward target, stronger for large guns G. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_fire(atom/target, obj/item/weapon/gun/G)
 	var/direction = (target && get_turf(target) != get_turf(src)) ? get_dir(src, target) : dir
 	var/list/f = body_motion_forward(direction)
@@ -423,6 +452,7 @@
 // Throwing: 1px back, then a 3px drive with a 6 degree roll into the throw
 // (a squash at the feet north and south), home over 2 ds. Kept at REDUCED: it
 // shows who threw. 4 ds.
+/// Plays a throwing animation toward target. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_throw(atom/target, min_level = BODY_MOTION_REDUCED)
 	var/direction = (target && get_turf(target) != get_turf(src)) ? get_dir(src, target) : dir
 	var/list/f = body_motion_forward(direction)
@@ -433,6 +463,7 @@
 
 // Shoved: 4px and a 10 degree roll away from the shover (a squash north and
 // south), back over 3 ds. Kept at REDUCED: it shows the shove. 5 ds.
+/// Plays a knockback animation away from source. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_knockback(atom/source)
 	if (!source || source == src)
 		return FALSE
@@ -445,6 +476,7 @@
 
 // Picking something up off the ground: a stoop, squashed at the feet, 1px
 // toward it, and back. 4 ds.
+/// Plays a stooping animation toward target. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_stoop(atom/target)
 	var/turf/T = get_turf(target)
 	var/direction = (T && T != get_turf(src)) ? get_dir(src, T) : dir
@@ -457,6 +489,7 @@
 // hold for the treatment, then rise over 3 ds. Kept at REDUCED: it shows who
 // is treating. Returns the motion's serial for body_motion_stop(serial, 3),
 // or 0 when none played.
+/// Plays a kneeling animation beside patient for duration. Returns the time used, or 0 when refused.
 /mob/living/human/proc/body_motion_kneel(atom/patient, duration, min_level = BODY_MOTION_REDUCED)
 	if (!may_do_after || !may_do_mob)
 		return 0
@@ -471,6 +504,7 @@
 
 // Jumping: a crouch, a 4px rise, the drop and a small landing squash. Kept
 // at REDUCED: it shows who leapt. 7 ds.
+/// Plays a jump animation. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_jump()
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(0, -1, 0, 0.86, 1, QUAD_EASING | EASE_OUT),
@@ -481,6 +515,7 @@
 
 // A mild electric shock: a 1px jitter, lifted 1px. Kept at REDUCED: it marks
 // a live hazard. 4 ds.
+/// Plays a quick shudder animation. Returns TRUE when it played.
 /mob/living/human/proc/body_motion_jolt()
 	return body_motion_play(BODY_MOTION_PRIORITY_COMBAT, BODY_MOTION_REDUCED, list(
 		list(-1, 1, 0, 1, 0.5, LINEAR_EASING),
@@ -493,6 +528,7 @@
 // for the length of the crawl, 1px forward along the body with the chest
 // lifted 1px, then a slow settle. Lying bodies only; FULL only. Returns TRUE
 // when it played.
+/// Plays a crawling animation for duration while lying or prone. Returns FALSE when upright.
 /mob/living/human/proc/body_motion_crawl(duration)
 	if (!lying && !prone)
 		return FALSE

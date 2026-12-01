@@ -37,6 +37,7 @@ var/global/list/carriage_gear_names = list("walk", "trot", "canter")
 var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // What one draft animal adds to the team's pull, or 0 when it cannot pull.
+/// Returns how much pulling power animal A provides, or 0 if it cannot pull.
 /proc/draft_animal_pull(mob/living/simple_animal/A)
 	if (!istype(A) || QDELETED(A) || A.stat == DEAD)
 		return 0
@@ -51,6 +52,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 		pull /= 2
 	return pull
 
+/// Returns TRUE when A is a draft animal such as a horse or an adult cow.
 /proc/is_draft_animal(mob/living/simple_animal/A)
 	if (istype(A, /mob/living/simple_animal/horse))
 		return TRUE
@@ -61,6 +63,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // The fastest gear a team of this pull can keep: oxen walk, a horse trots and
 // a pair of horses can canter.
+/// Returns the highest gear a carriage can use for the given pull.
 /proc/carriage_top_gear(pull)
 	if (pull >= 4)
 		return 3
@@ -69,16 +72,19 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 	return pull > 0 ? 1 : 0
 
 // Deciseconds for one tile at this gear and load, before ground and slope.
+/// Returns the carriage step delay for a gear and load_ratio.
 /proc/carriage_step_delay(gear, load_ratio)
 	gear = clamp(gear, 1, carriage_gear_delays.len)
 	return carriage_gear_delays[gear] * max(1, load_ratio)
 
 // Tiles of the footprint across (x) and along (y) for a facing.
+/// Returns the width and height in tiles of a carriage facing the given direction.
 /proc/carriage_footprint_size(facing)
 	return (facing == EAST || facing == WEST) ? list(3, 2) : list(2, 3)
 
 // The turfs a carriage with its corner at (x, y) covers when facing that way,
 // with the lane its team stands in: lane_depth tiles ahead, two tiles wide.
+/// Returns the turfs a carriage at x, y, z covers when facing the given direction.
 /proc/carriage_cells(x, y, z, facing, lane_depth = 0)
 	. = list()
 	var/list/size = carriage_footprint_size(facing)
@@ -102,6 +108,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // A point on the carriage given along (from the rear, toward the front) and
 // across (from the left of someone facing forward), in pixels from its corner.
+/// Returns the pixel position in a carriage's footprint for a point along and across it.
 /proc/carriage_local_point(facing, along, across)
 	switch (facing)
 		if (SOUTH) return list(64 - across, 96 - along)
@@ -417,6 +424,7 @@ var/global/list/carriage_gear_delays = list(7, 4, 2.2)
 
 // What a crate or barrel holds. Most items carry no weight of their own, so
 // those count by their size, and a stack by how many it holds.
+/// Returns the total weight of the cargo in container.
 /proc/carriage_cargo_weight(atom/container)
 	. = 0
 	for (var/obj/item/I in container.contents)

@@ -18,6 +18,7 @@
 /var/global/log_end= world.system_type == UNIX ? ascii2text(13) : ""
 
 
+/// Logs an error message to the world log and sends it to the runtime webhook.
 /proc/error(msg)
 	webhook_send_runtime("## ERROR: [msg][log_end]")
 	world.log << "## ERROR: [msg][log_end]"
@@ -34,6 +35,7 @@
 	webhook_send_runtime("## TESTING: [msg][log_end]")
 	world.log << "## TESTING: [msg][log_end]"
 
+/// Writes a timestamped line with the given category and text to the game log.
 /proc/game_log(category, text)
 	diary << "\[[time_stamp()]] [game_id] [category]: [text][log_end]"
 
@@ -43,6 +45,7 @@
 	if (map)
 		oocdiary << "__**\[[time_stamp()]] ([map.ID]) OOC:**__ **[name]** [text]"
 
+/// Logs an admin help message to the admin log and relays it to the Discord admin channel.
 /proc/discord_ahelp_log(name,text,from_staff = FALSE)
 	var/admindiary = file("admin.log")
 	if (map)
@@ -50,6 +53,7 @@
 		webhook_send_asay(name, "__**\[[time_stamp()]] ([map.ID]) AHELP:**__ **[name]** [text]", "ahelp", from_staff)
 	else webhook_send_asay(name, "__**\[[time_stamp()]] (NULL) AHELP:**__ **[name]** [text]", "ahelp", from_staff)
 
+/// Logs a mentor help message to the admin log and relays it to the Discord admin channel.
 /proc/discord_mentorhelp_log(name,text,from_staff = FALSE)
 	var/admindiary = file("admin.log")
 	if (map)
@@ -57,6 +61,7 @@
 		webhook_send_asay(name, "__**\[[time_stamp()]] ([map.ID]) MHELP:**__ **[name]** [text]", "mhelp", from_staff)
 	else webhook_send_asay(name, "__**\[[time_stamp()]] (NULL) MHELP:**__ **[name]** [text]", "mhelp", from_staff)
 
+/// Logs an admin private message to aname and relays it to Discord.
 /proc/discord_adminpm_log(name,text,aname,from_staff = FALSE)
 	var/admindiary = file("admin.log")
 	if (map)
@@ -64,11 +69,13 @@
 		webhook_send_asay(name, "__**\[[time_stamp()]] ([map.ID]) ADMINPM TO **[aname]**:**__ **[name]** [text]", "adminpm", from_staff)
 	else webhook_send_asay(name, "__**\[[time_stamp()]] (NULL) ADMINPM TO **[aname]**:**__ **[name]** [text]", "adminpm", from_staff)
 
+/// Logs a ban issued from Discord by banner against banned, with duration and reason.
 /proc/discord_admin_ban(banner,banned,duration,reason)
 	var/admindiary = file("admin.log")
 	if (map)
 		admindiary << "__**\[[time_stamp()]] ([map.ID])** [banner] **HAS BANNED** [banned] for [duration], with the reason \"[reason]\""
 
+/// Lifts the ban on the ckey banned on behalf of banner, as requested from Discord, and logs it.
 /proc/discord_admin_unban(banner,banned)
 	banned = ckey(banned)
 	if (!banned)
@@ -76,6 +83,7 @@
 	quickBan_lift_ckey(banned, banner)
 	log_admin("[banner] unbanned '[banned]' using the Discord.")
 	message_admins("[banner] unbanned '[banned]' using the Discord.")
+/// Writes a timestamped line with the given category and text to the attack log.
 /proc/attack_log(category, text)
 	attack_log << "\[[time_stamp()]] [game_id] [category]: [text][log_end]"
 
@@ -87,6 +95,7 @@
 var/admin_history_archive_retry_at = 0
 var/admin_history_archive_warning_at = 0
 
+/// Writes older admin history entries to the game log as one archived record. Returns whether it was written.
 /proc/archive_admin_history(list/entries)
 	if (!diary)
 		return FALSE
@@ -95,6 +104,7 @@ var/admin_history_archive_warning_at = 0
 	var/payload = json_encode(list("category" = "ARCHIVED_ADMIN_HISTORY", "time" = time_stamp(), "game_id" = game_id, "entries" = entries))
 	return text2file("\n[payload]", diary)
 
+/// Records text in the admin log and, when enabled, the game log, archiving old rows once the history grows large.
 /proc/log_admin(text)
 	admin_log.Add(text)
 	if (config.log_admin)
@@ -119,14 +129,17 @@ var/admin_history_archive_warning_at = 0
 		return
 	admin_log.Cut(1, archive_count + 1)
 
+/// Logs text from Discord to the game log when admin logging is enabled.
 /proc/log_discord(text)
 	if (config.log_admin)
 		game_log("DISCORD", text)
 
+/// Logs a Discord admin chat message to the game log when admin logging is enabled.
 /proc/log_discord_asay(text)
 	if (config.log_admin)
 		game_log("DISCORD-ASAY", text)
 
+/// Logs a debug message to the game log and shows it to admins who enabled debug logs.
 /proc/log_debug(text)
 	if (config.log_debug)
 		game_log("DEBUG", text)
@@ -135,50 +148,62 @@ var/admin_history_archive_warning_at = 0
 		if (C.is_preference_enabled(/datum/client_preference/admin/show_debug_logs))
 			to_chat(C, "<span class=\"log_message\">DEBUG: [text]</span>")
 
+/// Logs a general game event when game logging is enabled.
 /proc/log_game(text)
 	if (config.log_game)
 		game_log("GAME", text)
 
+/// Logs a vote event when vote logging is enabled.
 /proc/log_vote(text)
 	if (config.log_vote)
 		game_log("VOTE", text)
 
+/// Logs a player access event when access logging is enabled.
 /proc/log_access(text)
 	if (config.log_access)
 		game_log("ACCESS", text)
 
+/// Logs spoken text when say logging is enabled.
 /proc/log_say(text)
 	if (config.log_say)
 		game_log("SAY", text)
 
+/// Logs out-of-character chat when OOC logging is enabled.
 /proc/log_ooc(text)
 	if (config.log_ooc)
 		game_log("OOC", text)
 
+/// Logs whispered text when whisper logging is enabled.
 /proc/log_whisper(text)
 	if (config.log_whisper)
 		game_log("WHISPER", text)
 
+/// Logs an emote when emote logging is enabled.
 /proc/log_emote(text)
 	if (config.log_emote)
 		game_log("EMOTE", text)
 
+/// Logs an attack to the attack log when attack logging is enabled.
 /proc/log_attack(text)
 	if (config.log_attack)
 		attack_log("ATTACK", text)
 
+/// Logs an admin warning when admin warning logging is enabled.
 /proc/log_adminwarn(text)
 	if (config.log_adminwarn)
 		game_log("ADMINWARN", text)
 
+/// Writes text to the world log and, when enabled, to the game log as DreamDaemon output.
 /proc/log_to_dd(text)
 	world.log << text //this comes before the config check because it can't possibly runtime
 	if (config && config.log_world_output)
 		game_log("DD_OUTPUT", text)
 
+/// Logs a miscellaneous event to the game log.
 /proc/log_misc(text)
 	game_log("MISC", text)
 
+/// Writes text from a unit test to the world log and the debug log.
 /proc/log_unit_test(text)
 	world.log << "## UNIT_TEST ##: [text]"
 	log_debug(text)
@@ -243,6 +268,7 @@ var/admin_history_archive_warning_at = 0
 
 	return .
 
+/// Returns a key and name description of whom, for messages shown to admins.
 /proc/key_name_admin(var/whom, var/include_name = TRUE)
 	return key_name(whom, TRUE, include_name)
 
@@ -261,6 +287,7 @@ var/admin_history_archive_warning_at = 0
 /turf/log_info_line()
 	return "[src] ([loc]) ([x],[y],[z]) ([loc.type])"
 
+/// Returns the log description line of datum d, or null if it is not a datum.
 /proc/log_info_line(var/datum/d)
 	if(!istype(d))
 		return

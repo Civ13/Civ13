@@ -16,10 +16,12 @@
 #define FIRE_BLANKET_BURN_CHANCE 25
 #define FIRE_BLANKET_COOLDOWN 8
 
+/// Returns the percent chance that water units douse a fire.
 /proc/fire_douse_chance(water)
 	return max(0, min(100, round(water * 100 / FIRE_DOUSE_SURE_WATER)))
 
 // Emptying a container's water onto a fire. Returns TRUE when it was handled.
+/// Tries to douse fire F with the water in container CT used by user. Returns TRUE when the attempt was handled.
 /proc/douse_fire_with_container(obj/effect/fire/F, obj/item/weapon/reagent_containers/CT, mob/user)
 	if (QDELETED(F) || !istype(CT) || !CT.reagents || !CT.is_open_container())
 		return FALSE

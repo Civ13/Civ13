@@ -20,11 +20,13 @@
 	var/after_wait = FALSE
 	var/hides_recipe = FALSE
 
+/// Returns a refusal message when H may not craft R in this phase, or null to allow it. Overridden by subtypes.
 /datum/craft_guard/proc/refusal(mob/living/human/H, datum/stack_recipe/R, phase)
 	return null
 
 var/global/list/craft_guards = null
 
+/// Returns the cached list of craft guards, sorted by order.
 /proc/craft_guard_list()
 	if (!craft_guards)
 		var/list/guards = list()
@@ -41,6 +43,7 @@ var/global/list/craft_guards = null
 	return craft_guards
 
 // The first refusal for this recipe and phase, or null when every guard allows it.
+/// Returns the first guard refusal message that applies to H crafting R in this phase, or null if none.
 /proc/craft_guard_refusal(mob/living/human/H, datum/stack_recipe/R, phase)
 	if (!R)
 		return null
@@ -61,6 +64,7 @@ var/global/list/craft_guards = null
 	hides_recipe = TRUE
 	var/message = ""
 
+/// Returns TRUE when H may craft result_type under this skill gate. Allows everything by default.
 /datum/craft_guard/skill_gate/proc/allowed(mob/living/human/H, result_type)
 	return TRUE
 
@@ -92,6 +96,7 @@ var/global/list/craft_guards = null
 
 // Find the filed deck tile beneath H's drawn centre. A known rider uses
 // the same inverse offset as walking; a scenery cover never grants footing.
+/// Returns the ship deck plank and its owner under H, or null if H is not on a buildable deck.
 /proc/vessel_building_deck_at(mob/living/human/H)
 	if (!isturf(H?.loc))
 		return null
@@ -100,6 +105,7 @@ var/global/list/craft_guards = null
 	return vessel_building_deck_on(T, H)
 
 // A non-rider query finds a fixture's filed supporting tile.
+/// Returns the ship deck plank and its owner at turf T, or null if there is no buildable deck.
 /proc/vessel_building_deck_on(turf/T, mob/living/human/H = null)
 	if (!T)
 		return null
@@ -122,6 +128,7 @@ var/global/list/craft_guards = null
 	return null
 
 // Fixtures with their own final target must not use the builder's deck.
+/// Returns TRUE when path is a fixture type that may be built on the same tile as a ship deck.
 /proc/ship_same_tile_fixture(path)
 	if (river_built_path(path) || ispath(path, /obj/structure/noticeboard) || ispath(path, /obj/structure/mirror) || ispath(path, /obj/structure/cannon/modern/tank))
 		return FALSE
@@ -161,6 +168,7 @@ var/global/list/craft_guards = null
 	relative_y = (H.y - support.y) * world.icon_size + H.step_y - (M ? M.oy : 0)
 	heading = deck_heading()
 
+/// Returns the movement offset datum of the ship the deck belongs to, or null.
 /datum/ship_construction/proc/mover()
 	var/datum/hull_ledger/L = deck_owner
 	if (istype(L) && !QDELETED(L))
@@ -170,6 +178,7 @@ var/global/list/craft_guards = null
 		return A.offset_mover
 	return null
 
+/// Returns the current heading of the ship the deck belongs to, or null.
 /datum/ship_construction/proc/deck_heading()
 	var/datum/hull_ledger/L = deck_owner
 	if (istype(L) && !QDELETED(L))
@@ -179,6 +188,7 @@ var/global/list/craft_guards = null
 		return A.dir
 	return null
 
+/// Returns TRUE when H has stayed in the same spot on the deck since construction began.
 /datum/ship_construction/proc/stationary(mob/living/human/H)
 	// Compare positions in the original plank's coordinate space. A whole
 	// tile crossing changes both world coordinates and wraps the offset.
@@ -189,6 +199,7 @@ var/global/list/craft_guards = null
 		return FALSE
 	return (H.y - support.y) * world.icon_size + H.step_y - (M ? M.oy : 0) == relative_y
 
+/// Returns the deck plank H is building on if they have not moved and the deck is unchanged, otherwise null.
 /datum/ship_construction/proc/target(mob/living/human/H)
 	if (!stationary(H))
 		return null
@@ -199,6 +210,7 @@ var/global/list/craft_guards = null
 
 // Match a structure's original live supporting plank/frame on the same ship.
 // This supports both the actor's tile and an adjacent fixture clicked normally.
+/// Binds fixture to this ship construction if it sits on the same deck. Returns TRUE on success.
 /datum/ship_construction/proc/bind_fixture(obj/structure/fixture)
 	if (QDELETED(support) || QDELETED(fixture) || !isturf(fixture.loc) || fixture.craft_left_behind() || istype(fixture, /obj/structure/wild))
 		return FALSE
@@ -214,6 +226,7 @@ var/global/list/craft_guards = null
 	workpiece_y = fixture.step_y - (M ? M.oy : 0)
 	return fixture_stationary(fixture)
 
+/// Returns TRUE when the workpiece fixture is still in place on its deck, optionally confirming the deck too.
 /datum/ship_construction/proc/fixture_stationary(atom/fixture, confirm_deck = FALSE)
 	if (fixture != workpiece || QDELETED(workpiece) || QDELETED(workpiece_support) || !isturf(workpiece_support.loc) || workpiece.loc != workpiece_support.loc)
 		return FALSE
@@ -234,6 +247,7 @@ var/global/list/craft_guards = null
 
 // Only callers that commit to the live fixture can opt in. Any other
 // target or actor keeps the original world-space wait and cancellation.
+/// Runs a timed action for user on a ship fixture. Returns FALSE if it was refused or interrupted.
 /proc/do_ship_fixture_after(mob/user, delay, obj/structure/fixture)
 	// A bed under a protected offline sleeper is neither unfastened nor dismantled.
 	if (istype(fixture, /obj/structure/bed))
@@ -248,6 +262,7 @@ var/global/list/craft_guards = null
 			return do_after(user, delay, fixture, ship_craft = action) && action.target(H) && action.fixture_stationary(fixture, TRUE)
 	return do_after(user, delay, fixture)
 
+/// Aligns a newly built fixture to the moving ship's offset so it stays in place.
 /datum/ship_construction/proc/align(atom/movable/fixture)
 	if (QDELETED(fixture) || fixture.loc != support.loc || fixture.craft_left_behind())
 		return
@@ -315,6 +330,7 @@ var/global/list/religious_work_rules = religious_work_rules_table()
 // One requirement line for a crafting screen: list("kind", "label", "met").
 // The default reports only an unmet guard, read from refusal() at the start
 // phase without building anything; a guard may override to also list a met one.
+/// Returns a requirement line describing this guard's refusal for H and R, or null if there is none.
 /datum/craft_guard/proc/describe(mob/living/human/H, datum/stack_recipe/R)
 	var/message = refusal(H, R, CRAFT_GUARD_START)
 	if (isnull(message))
@@ -323,6 +339,7 @@ var/global/list/religious_work_rules = religious_work_rules_table()
 	return list("kind" = "[type]", "label" = label ? label : "Not available to you here.", "met" = FALSE)
 
 // Every requirement the guards report for this recipe. Nothing is spent or built.
+/// Returns the list of requirement lines from all guards for H crafting R.
 /proc/craft_recipe_requirements(mob/living/human/H, datum/stack_recipe/R, obj/item/stack/paying = null)
 	var/list/found = list()
 	if (!R)
@@ -333,6 +350,7 @@ var/global/list/religious_work_rules = religious_work_rules_table()
 	return found
 
 // Every line a guard reports. A guard with several requirements overrides this.
+/// Returns the requirement lines this guard shows for H and R, or null.
 /datum/craft_guard/proc/describe_lines(mob/living/human/H, datum/stack_recipe/R, obj/item/stack/paying)
 	var/list/line = describe(H, R)
 	return line ? list(line) : null

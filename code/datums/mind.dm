@@ -65,6 +65,7 @@
 	key = _key
 	..()
 
+/// Moves this mind into new_character, detaching it from its old body.
 /datum/mind/proc/transfer_to(mob/living/new_character)
 	if (!istype(new_character))
 		world.log << "## DEBUG: transfer_to(): Some idiot has tried to transfer_to() a non mob/living mob. Please inform the coders."
@@ -82,17 +83,20 @@
 		new_character.key = key		//now transfer the key to link the client to our new body
 		GLOB.nanomanager.user_transfer_completed(new_character)
 
+/// Adds note to the notes under section.
 /datum/mind/proc/add_note(section, note)
 	if (!notes.Find(section))
 		notes[section] = list()
 	notes[section] += note
 
 
+/// Removes note from the notes under section.
 /datum/mind/proc/remove_note(section, note)
 	if (!notes.Find(section))
 		notes[section] = list()
 	notes[section] -= note
 
+/// Deletes all notes held by this mind.
 /datum/mind/proc/wipe_notes()
 	for (var/title in notes)
 		qdel_list(notes[title])
@@ -161,9 +165,11 @@
 		output += "<i>Some notes are too long or damaged to show.</i>"
 	return output
 
+/// Appends new_text to this mind's memory.
 /datum/mind/proc/store_memory(new_text)
 	memory += "[new_text]<BR>"
 
+/// Shows recipient the character's memory and notes window.
 /datum/mind/proc/show_memory(mob/recipient)
 	if (!recipient || recipient.mind != src)
 		return
@@ -215,6 +221,7 @@
 		return
 	show_browse(recipient, legacy_snapshot,"window=memory;size=625x650")
 
+/// Admin window for viewing and editing this mind's assigned role and details.
 /datum/mind/proc/edit_memory()
 	if (!ticker)
 		WWalert(current, "Not before round-start!", "Alert")
@@ -252,9 +259,11 @@
 
 	edit_memory()
 
+/// Returns the uplink held by this mind. None by default.
 /datum/mind/proc/find_syndicate_uplink()
 	return null
 
+/// Takes the uplink held by this mind. Returns FALSE by default.
 /datum/mind/proc/take_uplink()
 	return FALSE
 
@@ -264,6 +273,7 @@
 /datum/mind/proc/is_brigged(duration)
 	return FALSE
 
+/// Resets this mind's roles and job assignments.
 /datum/mind/proc/reset()
 	assigned_role =   null
 	special_role =	null
@@ -284,6 +294,7 @@
 		return FALSE
 
 //Initialisation procs
+/// Gives this mob a mind owned by its key, creating one if needed.
 /mob/living/proc/mind_initialize()
 	if (mind)
 		mind.key = key

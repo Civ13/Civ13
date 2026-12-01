@@ -1,5 +1,6 @@
 // SHA-256 words use two 16-bit limbs: DM numbers cannot represent every uint32.
 // No external processes, libraries, keys, or network effects are involved here.
+/// Converts ASCII text to a list of byte values, or null if invalid or too long.
 /proc/extraction_crypto_bytes(text)
 	if (!istext(text) || length(text) > 65536) return null
 	var/list/result = list()
@@ -9,13 +10,16 @@
 		result += value
 	return result
 
+/// Adds two 32 bit values held as high and low 16 bit halves.
 /proc/extraction_crypto_add(list/a, list/b)
 	var/low = a[2] + b[2]
 	return list((a[1] + b[1] + (low >= 65536)) & 65535, low & 65535)
 
+/// Returns the bitwise xor of two 32 bit values held as 16 bit halves.
 /proc/extraction_crypto_xor(list/a, list/b)
 	return list(a[1] ^ b[1], a[2] ^ b[2])
 
+/// Rotates a 32 bit value held as 16 bit halves right by the given number of bits.
 /proc/extraction_crypto_rotate(list/a, bits)
 	if (bits == 16) return list(a[2], a[1])
 	if (bits > 16)
@@ -25,16 +29,20 @@
 	var/mask = (1 << bits) - 1
 	return list((a[1] >> bits) | ((a[2] & mask) << (16 - bits)), (a[2] >> bits) | ((a[1] & mask) << (16 - bits)))
 
+/// Shifts a 32 bit value held as 16 bit halves right by the given number of bits.
 /proc/extraction_crypto_shift(list/a, bits)
 	if (bits >= 16) return list(0, a[1] >> (bits - 16))
 	return list(a[1] >> bits, (a[2] >> bits) | ((a[1] & ((1 << bits) - 1)) << (16 - bits)))
 
+/// Computes a SHA-256 sigma function of a 32 bit value from three rotation or shift amounts.
 /proc/extraction_crypto_sigma(list/a, first, second, third, shift = FALSE)
 	return extraction_crypto_xor(extraction_crypto_xor(extraction_crypto_rotate(a, first), extraction_crypto_rotate(a, second)), shift ? extraction_crypto_shift(a, third) : extraction_crypto_rotate(a, third))
 
+/// Converts an eight digit hex word into a 32 bit value held as 16 bit halves.
 /proc/extraction_crypto_hexword(value)
 	return list(text2num(copytext(value, 1, 5), 16), text2num(copytext(value, 5, 9), 16))
 
+/// Returns the SHA-256 digest of a list of bytes as a list of bytes, or null if invalid.
 /proc/extraction_sha256_bytes(list/input)
 	if (!islist(input) || length(input) > 65536) return null
 	var/list/message = input.Copy()
@@ -85,6 +93,7 @@
 		output += word[2] & 255
 	return output
 
+/// Converts a list of bytes to lowercase hex text.
 /proc/extraction_crypto_hex(list/bytes)
 	if (!islist(bytes)) return null
 	var/output = ""
@@ -94,9 +103,11 @@
 		output += copytext(digits, (value & 15) + 1, (value & 15) + 2)
 	return output
 
+/// Returns the SHA-256 digest of text as hex.
 /proc/extraction_sha256(text)
 	return extraction_crypto_hex(extraction_sha256_bytes(extraction_crypto_bytes(text)))
 
+/// Returns the HMAC-SHA-256 of text under key as hex, or null for invalid input.
 /proc/extraction_hmac_sha256(key, text)
 	var/list/key_bytes = extraction_crypto_bytes(key)
 	var/list/message = extraction_crypto_bytes(text)

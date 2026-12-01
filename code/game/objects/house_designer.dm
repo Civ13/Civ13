@@ -50,6 +50,7 @@
 
 // mob -> /datum/house_designer. A proc with a static list, not a global:
 // the world's global init proc has no room for more.
+/// Returns the list of open house designer sessions.
 /proc/house_designers()
 	var/static/list/open
 	if (!open)
@@ -115,6 +116,7 @@
 		pinned += list(N.Copy())
 	return list(D.name, tiles, pinned)
 
+/// Returns the data list sent to the house designer window for designer A and plan D.
 /proc/house_designer_data(datum/house_designer/A, datum/house_plan/D)
 	var/list/pieces = list()
 	var/list/table = house_plan_pieces()
@@ -149,6 +151,7 @@
 		"HELP" = design_part_help_for("house_plan"),
 	)
 
+/// Returns the house designer page with the data for A and D filled in.
 /proc/house_designer_html(datum/house_designer/A, datum/house_plan/D)
 	var/list/halves = splittext(house_designer_page(), "@@DATA@@")
 	return halves[1] + json_encode(house_designer_data(A, D)) + halves[2]
@@ -176,12 +179,15 @@
 	)
 	qdel(R)
 
+/// Tells the designer window of user that update n was received.
 /proc/house_designer_ack(mob/user, n)
 	user << output(list2params(list("[n]")), "[HOUSE_DESIGNER_WINDOW].browser:houseAck")
 
+/// Shows status text in the designer window of user.
 /proc/house_designer_status(mob/user, text)
 	user << output(list2params(list(text)), "[HOUSE_DESIGNER_WINDOW].browser:houseStatus")
 
+/// Sends the statistics of plan D to the designer window of user.
 /proc/house_designer_stats(mob/user, datum/house_plan/D)
 	user << output(list2params(list(json_encode(house_designer_answer(D)))), "[HOUSE_DESIGNER_WINDOW].browser:housePlan")
 
@@ -247,6 +253,7 @@
 // Reads a drawing sent from the window. A preview answers with the figures;
 // a save keeps it on the sheet. Returns a status line, or null when the
 // figures alone answer.
+/// Takes the plan drawing in code from H and either previews it or, when save is set, saves it as new_name. Returns the answer for the window.
 /datum/house_designer/proc/accept_drawing(mob/living/human/H, code, new_name, save)
 	// Too soon after the last answer: the window only needs to know it may
 	// send again.

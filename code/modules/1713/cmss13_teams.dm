@@ -17,9 +17,11 @@
 /mob/living/human/var/fire_team_group = null  // squad key, faction name or company name
 /mob/living/human/var/fire_team_lead = FALSE
 
+/// Returns the group key for H's faction and squad.
 /proc/squad_group_key(mob/living/human/H)
 	return "[H.faction_text]#[H.squad]"
 
+/// Returns who holds the majority of company, or null when it is not set up.
 /proc/company_majority_holder(company)
 	if (!map || !company || !map.custom_company)
 		return null
@@ -34,6 +36,7 @@
 			best_share = entry[2]
 	return best
 
+/// Returns TRUE when H belongs to the fire team group of the given kind and group.
 /proc/fire_team_group_member(mob/living/human/H, kind, group)
 	if (!istype(H) || !kind || !group || istype(H, /mob/living/human/corpse))
 		return FALSE
@@ -46,6 +49,7 @@
 			return map && map.civilizations && find_company_member(H, group)
 	return FALSE
 
+/// Returns the display title for a fire team group.
 /proc/fire_team_group_title(kind, group)
 	if (kind == "squad")
 		var/list/parts = splittext(group, "#")
@@ -54,6 +58,7 @@
 
 // Who runs a group's fire teams: the squad leader (or an officer or the
 // commander of that side), the faction leader, or the company's majority holder.
+/// Returns TRUE when H may organise fire teams in the given group.
 /proc/fire_team_organizer(mob/living/human/H, kind, group)
 	if (!istype(H) || H.stat == DEAD)
 		return FALSE
@@ -72,6 +77,7 @@
 	return FALSE
 
 // list(list(kind, group)) for every group this person can organize.
+/// Returns the groups this mob can organise fire teams for.
 /mob/living/human/proc/organized_groups()
 	var/list/out = list()
 	if (team_round_active() && original_job)
@@ -93,6 +99,7 @@
 					out += list(list("company", company))
 	return out
 
+/// Returns the mobs belonging to the given fire team group.
 /proc/fire_team_group_members(kind, group)
 	var/list/out = list()
 	for (var/mob/living/human/M in human_mob_list)
@@ -101,6 +108,7 @@
 	return out
 
 // Fire team state is dropped once its owner leaves the group.
+/// Returns TRUE when this mob is in a fire team.
 /mob/living/human/proc/has_fire_team()
 	if (!fire_team)
 		return FALSE
@@ -109,15 +117,18 @@
 		return FALSE
 	return TRUE
 
+/// Removes this mob from its fire team and clears the fire team fields.
 /mob/living/human/proc/clear_fire_team()
 	fire_team = 0
 	fire_team_kind = null
 	fire_team_group = null
 	fire_team_lead = FALSE
 
+/// Returns TRUE when other is a different mob in the same fire team as this one.
 /mob/living/human/proc/same_fire_team(mob/living/human/other)
 	return istype(other) && other != src && has_fire_team() && other.has_fire_team() && other.fire_team == fire_team && other.fire_team_kind == fire_team_kind && other.fire_team_group == fire_team_group
 
+/// Returns the leader of this mob's fire team, or null when they are not in one.
 /mob/living/human/proc/fire_team_leader()
 	if (!has_fire_team())
 		return null
@@ -129,6 +140,7 @@
 	return null
 
 // team: 0 removes. Returns TRUE when it changed something.
+/// Puts M in fire team team of the given group on behalf of organizer, optionally as leader. Returns FALSE when not allowed.
 /proc/assign_fire_team(mob/living/human/organizer, mob/living/human/M, kind, group, team, make_lead = FALSE)
 	if (!fire_team_organizer(organizer, kind, group) || !fire_team_group_member(M, kind, group))
 		return FALSE
@@ -159,6 +171,7 @@
 // team sees their team.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns the roster text and colour describing M's condition, such as dead or critical.
 /proc/roster_condition(mob/living/human/M)
 	switch (M.medic_health_state())
 		if ("health_dead")
@@ -169,6 +182,7 @@
 			return "<font color='#fc4'>wounded</font>"
 	return "<font color='#6d6'>fine</font>"
 
+/// Returns text giving where M is relative to viewer for the roster.
 /proc/roster_where(mob/living/human/viewer, mob/living/human/M)
 	if (M == viewer)
 		return "you"
@@ -185,6 +199,7 @@
 /datum/roster_view/New(mob/living/human/H)
 	viewer = H
 
+/// Returns the roster table row for member M, with assignment links when can_assign is set.
 /datum/roster_view/proc/member_row(mob/living/human/M, kind, group, can_assign)
 	var/team = M.has_fire_team() && M.fire_team_kind == kind && M.fire_team_group == group ? M.fire_team : 0
 	var/lead = team && M.fire_team_lead
@@ -199,6 +214,7 @@
 		row += "<td>[links]</td>"
 	return row + "</tr>"
 
+/// Returns the roster window HTML for the viewer's groups.
 /datum/roster_view/proc/html()
 	var/list/sections = list()
 	for (var/list/G in viewer.organized_groups())
@@ -218,6 +234,7 @@
 		return null
 	return "<html><head><title>Roster</title></head><body style='font-family:Verdana;font-size:12px;background:#1b1b1b;color:#ddd'>[jointext(sections, "")]<p style='font-size:10px;color:#aaa'>&#9733; marks a fire team leader. The tracker arrow points fire team members to their leader.</p></body></html>"
 
+/// Opens the roster window for the viewer. Returns FALSE when they have no roster to see.
 /datum/roster_view/proc/show()
 	var/page = html()
 	if (!page)
@@ -243,6 +260,7 @@
 /mob/living/human/persistence_runtime_var(key)
 	return key == "roster_view" || ..()
 
+/// Verb that opens the roster of the player's squad, faction, company or fire team.
 /mob/living/human/verb/open_roster()
 	set name = "Roster"
 	set category = "IC"
@@ -259,6 +277,7 @@
 
 #define FRIENDLY_FIRE_NOTICE_GAP 30
 
+/// Returns TRUE when A and B are different mobs on the same side.
 /proc/same_side(mob/living/human/A, mob/living/human/B)
 	if (!istype(A) || !istype(B) || A == B)
 		return FALSE
@@ -274,6 +293,7 @@
 /datum/round_facts/var/list/friendly_hits = list() // attacker name -> hits on own side
 
 // Called from record_hit() in round_facts.dm.
+/// Records a friendly fire hit by attacker on victim with weapon in the round facts.
 /datum/round_facts/proc/record_friendly_fire(mob/living/human/victim, mob/living/human/attacker, weapon)
 	if (!same_side(victim, attacker) || victim.stat == DEAD)
 		return
@@ -286,6 +306,7 @@
 	to_chat(victim, "<span class='danger'>Friendly fire! [attacker] hit you[weapon ? " with \the [weapon]" : ""].</span>")
 
 // Called from fact_lines() in round_facts.dm; null when there is nothing to say.
+/// Returns a round summary line about friendly fire, or null when there was little.
 /datum/round_facts/proc/friendly_fire_line()
 	var/total = 0
 	for (var/name in friendly_hits)

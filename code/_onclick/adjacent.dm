@@ -10,6 +10,7 @@
 	Note that in all cases the neighbor is handled simply; this is usually the user's mob, in which case it is up to you
 	to check that the mob is not inside of something
 */
+/// Returns whether neighbor is adjacent to this atom. Always FALSE by default.
 /atom/proc/Adjacent(var/atom/neighbor) // basic inheritance, unused
 	return FALSE
 
@@ -17,6 +18,7 @@
 /area/Adjacent(var/atom/neighbor)
 	CRASH("Call to /area/Adjacent(), unimplemented proc")
 
+/// Returns whether neighbor is adjacent for ranged use. Always TRUE by default.
 /atom/proc/rangedAdjacent(var/atom/neighbor)
 	return TRUE
 
@@ -92,6 +94,7 @@ Quick adjacency (to turf):
 * If you are in the same turf, always true
 * If you are not adjacent, then false
 */
+/// Returns TRUE when neighbor is on this turf or within one tile on the same level.
 /turf/proc/AdjacentQuick(var/atom/neighbor, var/atom/target = null)
 	var/turf/T0 = get_turf(neighbor)
 	if (T0 == src)
@@ -144,6 +147,7 @@ Quick adjacency (to turf):
 	This is defined as any dense ON_BORDER object, or any dense object without throwpass.
 	The border_only flag allows you to not objects (for source and destination squares)
 */
+/// Returns whether a dense object on this turf blocks a click or throw coming from target_dir.
 /turf/proc/ClickCross(var/target_dir, var/border_only, var/target_atom = null)
 	for (var/obj/O in src)
 		if ( !O.density || O == target_atom || O.throwpass) continue // throwpass is used for anything you can click through

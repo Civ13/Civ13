@@ -375,6 +375,7 @@
 
 ///Defines which slots correspond to which slot flags
 var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
+/// Returns the table that maps each inventory slot to its slot flag.
 /proc/slot_flags_enumeration_table()
 	return list(
 	"[slot_wear_mask]" = SLOT_MASK,
@@ -684,6 +685,7 @@ var/global/list/item_blood_overlay_cache = list()
 	for (var/mob/M in view(user))
 		M.show_message("[user] holds up [src]. <a HREF=?src=\ref[M];lookitem=\ref[src]>Take a closer look.</a>",1)
 
+/// Verb that shows the held item to people nearby.
 /mob/living/human/verb/showoff()
 	set name = "Show Held Item"
 	set category = "IC"

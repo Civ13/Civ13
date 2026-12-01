@@ -48,6 +48,7 @@
 var/global/list/recruitment_skill_labels = list("crafting" = "Crafting", "farming" = "Farming", "medical" = "Medical", "combat" = "Combat (best weapon skill)")
 var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "bows", "machinegun")
 
+/// Returns value sanitized and trimmed to max_length, or an empty string.
 /proc/recruitment_text(value, max_length)
 	if (!istext(value))
 		return ""
@@ -55,9 +56,11 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	var/clean = sanitize(value, max_length + 1, FALSE)
 	return istext(clean) ? clean : ""
 
+/// Returns the current time used by recruitment records.
 /proc/recruitment_now()
 	return world.realtime
 
+/// Returns how long a recruitment application lasts, in deciseconds.
 /proc/recruitment_expiry_time()
 	var/days = config && isnum(config.recruitment_expiry_days) ? config.recruitment_expiry_days : 7
 	return days * 24 * 60 * 60 * 10
@@ -79,6 +82,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 			S[key] = list()
 	return S
 
+/// Returns TRUE when P is a well formed recruitment policy.
 /proc/recruitment_valid_policy(list/P)
 	if (!islist(P) || !(P["mode"] in list(RECRUIT_MODE_CLOSED, RECRUIT_MODE_MANUAL, RECRUIT_MODE_AUTO)))
 		return FALSE
@@ -92,6 +96,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when A is a well formed recruitment application.
 /proc/recruitment_valid_application(list/A)
 	if (!islist(A))
 		return FALSE
@@ -232,6 +237,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	recruitment_audit(faction, "[H.real_name] changed the rules: [recruitment_policy_summary(next)].", H.persistence_owner_ckey || "")
 	return null
 
+/// Returns a short text summarising recruitment policy P.
 /proc/recruitment_policy_summary(list/P)
 	if (!P)
 		return "station recruitment is not set up"
@@ -251,6 +257,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 		parts += P["nonmatch"] == RECRUIT_NONMATCH_REVIEW ? "others are reviewed" : "others cannot apply"
 	return jointext(parts, "; ")
 
+/// Returns the list of rule texts that policy P requires of applicants.
 /proc/recruitment_rule_texts(list/P)
 	var/list/texts = list()
 	if (!P || P["open"])
@@ -264,6 +271,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // --- Rules ---------------------------------------------------------------
 
+/// Returns this human's level in the given skill, or their best combat skill for combat.
 /mob/living/human/proc/recruitment_skill_level(skill)
 	if (skill == "combat")
 		var/best = 0
@@ -272,6 +280,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 		return best
 	return practice_level(skill)
 
+/// Returns TRUE when this human speaks language_name.
 /mob/living/human/proc/recruitment_speaks(language_name)
 	for (var/datum/language/L in languages)
 		if (L.name == language_name)
@@ -279,6 +288,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	return FALSE
 
 // Returns list("match" = TRUE/FALSE, "results" = list of "met"/"not met" lines).
+/// Checks H against policy P. Returns an assoc with match and per rule results.
 /proc/recruitment_evaluate(mob/living/human/H, list/P)
 	var/list/results = list()
 	var/match = TRUE
@@ -304,6 +314,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 
 // --- Identity ------------------------------------------------------------
 
+/// Returns this human's recruitment account name, or null when they have none.
 /mob/living/human/proc/recruitment_account()
 	if (!client || client.mob != src || IsGuestKey(client.key) || !client.ckey)
 		return null
@@ -311,12 +322,14 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 		return null
 	return client.ckey
 
+/// Returns this character's recruitment life id, creating one if needed.
 /mob/living/human/proc/recruitment_identity()
 	if (!recruitment_life_id)
 		var/list/S = map.recruitment_state()
 		recruitment_life_id = "[world.realtime]-[S["seq"]]-[rand(100000, 999999)]"
 	return recruitment_life_id
 
+/// Returns TRUE when application A belongs to H's character and account.
 /proc/recruitment_identity_matches(mob/living/human/H, list/A)
 	if (!H || !A || !H.recruitment_life_id || H.recruitment_life_id != A["life"])
 		return FALSE
@@ -350,6 +363,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	var/list/A = apps[id]
 	return recruitment_valid_application(A) ? A : null
 
+/// Returns TRUE when status is pending or approved.
 /proc/recruitment_active_status(status)
 	return status == RECRUIT_PENDING || status == RECRUIT_APPROVED
 
@@ -610,6 +624,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 			A["seen"] = 1
 			return
 
+/// Returns the message telling the applicant the decision made on application A.
 /proc/recruitment_decision_text(list/A)
 	var/faction = html_encode(A["faction"])
 	var/reason = A["reason"] != "" ? " Reason: [html_encode(A["reason"])]" : ""
@@ -627,6 +642,7 @@ var/global/list/recruitment_combat_skills = list("rifle", "pistol", "swords", "b
 	return null
 
 // On login: unread decisions for the applicant, pending counts for reviewers.
+/// Tells this human about recruitment decisions made while they were away.
 /mob/living/human/proc/recruitment_login_notices()
 	if (!map || !client || !islist(map.faction_recruitment) || !length(map.faction_recruitment))
 		return

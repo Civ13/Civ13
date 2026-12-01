@@ -195,6 +195,7 @@
 // opaque context, never a display label or a source of inferred poison knowledge.
 // Durable metadata already preserves berryeffects; equal restored configurations
 // retain their context. Entries always describe a smelled sample, not all berries.
+/// Returns the map's berry discovery data as plain rows for hashing, or null if the map has none.
 /proc/berry_discovery_context()
 	if (!map || !islist(map.berryeffects))
 		return null

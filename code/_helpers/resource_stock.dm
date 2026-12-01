@@ -27,6 +27,7 @@
 	left = max
 	since = world.time
 
+/// Applies any regrowth and returns how much of this resource is currently available.
 /datum/resource_stock/proc/available()
 	if (left < max)
 		if (regrow_all)

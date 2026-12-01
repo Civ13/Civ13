@@ -194,6 +194,7 @@
 // list(durability multiplier, work speed multiplier). Tougher wood lasts
 // longer; lighter wood swings faster. A sawn plank handle gives +35% to both;
 // a reinforced (iron) handle lasts longest (+50%) at the usual speed.
+/// Returns the durability and speed multipliers granted by a tool handle of the given material.
 /proc/tool_handle_effects(handle_material_name)
 	switch (handle_material_name)
 		if ("woodplank")
@@ -212,6 +213,7 @@
 
 // "lasts 35% longer and works 35% faster than with a wood handle", for examine
 // text and the Crafting window.
+/// Returns player-facing text describing the durability and speed effects of a handle material.
 /proc/tool_handle_effect_text(handle_material_name)
 	var/list/effects = tool_handle_effects(handle_material_name)
 	var/list/parts = list()
@@ -226,6 +228,7 @@
 // Fit a handle to a finished tool, whether a head was put on it by hand or the
 // tool was crafted from a stack recipe that used the handle up. The handle
 // scales durability, and the work speed of pickaxes, shovels and hoes.
+/// Fits a handle of handle_material_name to tool I, adjusting its durability and speed by handle quality and condition.
 /proc/apply_tool_handle(obj/item/I, handle_material_name, handle_quality = 1, handle_condition = 1)
 	if (!istype(I) || !handle_material_name)
 		return

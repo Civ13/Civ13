@@ -68,9 +68,11 @@ var/global/list/faction_hud_users = list()
 var/global/list/names_used[1000] // map
 
 var/global/list/alphabet_lowercase = alphabet_lowercase_table()
+/// Returns the list of lowercase letters a to z.
 /proc/alphabet_lowercase_table()
 	return list("a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z")
 var/global/list/alphabet_uppercase = alphabet_uppercase_table()
+/// Returns the list of uppercase letters A to Z.
 /proc/alphabet_uppercase_table()
 	return list("A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z")
 
@@ -172,6 +174,7 @@ var/list/cardinal = list(NORTH, SOUTH, EAST, WEST)
 var/list/ordinal = list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
 
 var/list/reverse_dir = reverse_dir_table()
+/// Returns the table mapping each direction value to its opposite.
 /proc/reverse_dir_table()
 	return list( // reverse_dir[dir] = reverse of dir
 	 2,  1,  3,  8, 10,  9, 11,  4,  6,  5,  7, 12, 14, 13, 15, 32, 34, 33, 35, 40, 42,
@@ -183,6 +186,7 @@ var/list/reverse_dir = reverse_dir_table()
 /////Initial Building/////
 //////////////////////////
 
+/// Fills the global lists of datum instances, such as body builds, from their types at world start.
 /proc/makeDatumRefLists()
 	var/list/paths
 
@@ -273,6 +277,7 @@ var/list/reverse_dir = reverse_dir_table()
 	return TRUE
 
 /* // Uncomment to debug chemical reaction list.
+/// Debug verb that prints the chemical reactions list to everyone.
 /client/verb/debug_chemical_list()
 
 	for (var/reaction in chemical_reactions_list)

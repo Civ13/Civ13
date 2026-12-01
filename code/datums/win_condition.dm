@@ -1,6 +1,7 @@
 /datum/win_condition
 	var/hash = 0
 
+/// Checks whether attackers or defenders control the given areas by the threshold. Optionally records a hash of the setup.
 /datum/win_condition/proc/check(var/list/areas, var/list/attackers, var/list/defenders, threshold = 1.0, sethash = FALSE)
 
 	if (sethash)
@@ -33,6 +34,7 @@
 
 	return FALSE
 
+/// Returns TRUE when area A matches one of areas and can be captured.
 /datum/win_condition/proc/area_check(var/area/A, areas)
 	for (var/area_path in areas)
 		if (istype(A, area_path))
@@ -40,6 +42,7 @@
 				return TRUE
 	return FALSE
 
+/// Builds and stores a text hash of the areas, attackers, defenders and threshold, and returns it.
 /datum/win_condition/proc/set_hash(var/list/areas, var/list/attackers, var/list/defenders, threshold = 1.0)
 	hash = ""
 	for (var/area_path in areas) // this is not necessarily a path but path2text() works anyway

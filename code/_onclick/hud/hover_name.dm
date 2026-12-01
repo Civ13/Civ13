@@ -43,26 +43,32 @@
 #define HOVER_NAME_MEASURE_CACHE 256
 
 // The styled label text, centred in its maptext box. px is the font size.
+/// Returns text wrapped in the styled span used for hover name labels at font size px.
 /proc/hover_name_span(text, px = 11)
 	return "<span style='text-align:center;vertical-align:middle;font-family:Verdana,sans-serif;font-size:[px]px;-dm-text-outline:1px #1c110a;color:#f3e9d6'>[text]</span>"
 
+/// Returns a cache key for measuring text at size px.
 /proc/hover_name_measure_key(text, px)
 	return "[px]|[text]"
 
 // Rough Verdana width of an encoded label, erring wide: about 7px per
 // character at 11px.
+/// Returns an estimated pixel width of text at size px.
 /proc/hover_name_estimate_width(text, px)
 	return round(7 * px / 11 * length(text))
 
 // Padding between the text and the panel edge for a font size.
+/// Returns the horizontal padding in pixels for text at size px.
 /proc/hover_name_pad_x(px)
 	return max(3, round(px / 2))
 
+/// Returns the vertical padding in pixels for text at size px.
 /proc/hover_name_pad_y(px)
 	return max(1, round(px / 5))
 
 // One solid panel rectangle w x h pixels with its lower left corner at x,y
 // relative to the label, from a white 32x32 state scaled about its centre.
+/// Returns a coloured rectangle image of size w by h at offset x, y on layer rect_layer.
 /proc/hover_name_rect(w, h, x, y, colour, rect_layer)
 	var/image/rect = image('icons/effects/effects.dmi', icon_state = "white", layer = rect_layer)
 	rect.color = colour
@@ -380,10 +386,12 @@
 	hover_checked_at = world.time
 	follow_pointer()
 
+/// Returns this client's hover name widget, if its mob has one.
 /client/proc/hover_name_widget()
 	if (mob)
 		return mob.HUDneed["hover name"]
 
+/// Shows the name of target in the hover label unless hover text is turned off.
 /client/proc/update_hover_name(atom/target)
 	var/obj/screen/hover_name/label = hover_name_widget()
 	// OOC > Toggle Hover Text turns the panel off (the verb clears it); while
@@ -392,6 +400,7 @@
 		return
 	label?.set_target(target)
 
+/// Clears the hover name label.
 /client/proc/clear_hover_name()
 	var/obj/screen/hover_name/label = hover_name_widget()
 	label?.clear_target()

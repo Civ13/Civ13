@@ -19,6 +19,7 @@
 			seats += seat
 		return seats
 
+/// Plans taking the stored garage vehicle into a raid. Returns the plan, or null when not allowed.
 /datum/extraction_session/proc/plan_vehicle_raid(list/selected_ids, expected_revision, vehicle_id, vehicle_digest)
 	if (!active() || profile["revision"] != expected_revision || !islist(profile["garage"]) || profile["garage"].len != 1) return null
 	var/list/vehicle = profile["garage"][1]
@@ -33,6 +34,7 @@
 	plan["vehicle"] = json_decode(json_encode(vehicle))
 	return plan
 
+/// Credits a vehicle extracted from a raid back to the garage with loot and fee. Returns TRUE on success.
 /datum/extraction_session/proc/credit_vehicle_extraction(sequence, list/loot, list/vehicle, obj/structure/vehicleparts/axis/source_vehicle, fee = 0)
 	var/datum/extraction_vehicle_codec/C = new
 	if (!C.validate(vehicle)) return FALSE

@@ -1,11 +1,13 @@
 // Recipe equivalence only: never change wool's item type, material or stacktype.
 // Raw wool, cotton, rags, leather and relabelled material stacks are not cloth.
+/// Returns TRUE when I is a finished cloth or woolcloth sheet of the matching material.
 /proc/is_cloth_sheet(obj/item/I)
 	if (!istype(I, /obj/item/stack/material) || QDELETED(I)) return FALSE
 	var/obj/item/stack/material/S = I
 	var/material/M = S.get_material()
 	return M && ((istype(S, /obj/item/stack/material/cloth) && M.type == /material/cloth) || (istype(S, /obj/item/stack/material/woolcloth) && M.type == /material/woolcloth))
 
+/// Returns TRUE when stack S satisfies the recipe's required material type.
 /proc/stack_matches_recipe_material(obj/item/stack/S, required_type)
 	if (required_type == /obj/item/stack/material/cloth) return is_cloth_sheet(S)
 	return istype(S, required_type)
@@ -42,6 +44,7 @@
 		return
 	select_secondary(/obj/item/stack/material/cloth, secondary_cost)
 
+/// Collects stacks from the actor's hands to pay the secondary cost of required_amount of required_type.
 /datum/cloth_recipe_payment/proc/select_secondary(required_type, required_amount)
 	secondary_type = required_type
 	secondary_cost = required_amount
@@ -56,6 +59,7 @@
 		left -= take
 	return left == 0
 
+/// Returns TRUE when the payment is still valid: actor, stacks and site are unchanged and all costs can be paid.
 /datum/cloth_recipe_payment/proc/valid()
 	if (QDELETED(actor) || QDELETED(stock) || actor.incapacitated() || primary_cost <= 0) return FALSE
 	if (persistence_admission_changed(save_epoch)) return FALSE
@@ -70,6 +74,7 @@
 		paid += secondary[C]
 	return paid == secondary_cost
 
+/// Uses up the secondary stacks selected for this payment.
 /datum/cloth_recipe_payment/proc/consume_secondary()
 	// Caller validates every share immediately before the primary use(). There
 	// is no wait between that debit, these exact (undiscounted) debits and output.

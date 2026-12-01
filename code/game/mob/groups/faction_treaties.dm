@@ -43,6 +43,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	var/list/R = treaty_state()
 	return R["treaties"]
 
+/// Returns TRUE when T is a well formed treaty record.
 /proc/treaty_valid(list/T)
 	if (!islist(T) || !istext(T["title"]) || !istext(T["terms"]) || !istext(T["drafted by"]) || !islist(T["parties"]) || !(T["status"] in treaty_statuses) || !isnum(T["made"]) || !islist(T["history"]))
 		return FALSE
@@ -87,6 +88,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	while (history.len > 20)
 		history.Cut(1, 2)
 
+/// Returns value sanitized and trimmed to max_length, or an empty string.
 /proc/treaty_text_clean(value, max_length)
 	if (!istext(value))
 		return ""
@@ -167,12 +169,14 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	for (var/party in T["parties"])
 		office_announce(party, text)
 
+/// Returns the parties of treaty T as readable text.
 /proc/treaty_parties_text(list/T)
 	var/list/names = list()
 	for (var/party in T["parties"])
 		names += party
 	return english_list(names)
 
+/// Returns the lines of text describing treaty id with its signatures.
 /proc/treaty_text(id, list/T)
 	var/list/lines = list("<b>Treaty [id]: [html_encode(T["title"])]</b> ([T["status"]])", "Between [html_encode(treaty_parties_text(T))].", html_encode(T["terms"]))
 	if (T["extradition"])
@@ -186,6 +190,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 
 // --- Faction Treaties verb ------------------------------------------------------------
 
+/// Verb that opens the treaty menu of the faction this human belongs to.
 /mob/living/human/proc/faction_treaties()
 	set name = "Faction Treaties"
 	set category = "Faction"
@@ -272,6 +277,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 
 // "Treaty 3: Title (status)" -> id for faction's treaties; status null for any;
 // unsigned_only for drafts faction has not signed yet.
+/// Returns the treaty menu options for faction with the given status.
 /mob/living/human/proc/treaty_options(faction, status, unsigned_only)
 	var/list/options = list()
 	var/list/treaties = map.treaty_list()
@@ -284,6 +290,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 		options["Treaty [id]: [T["title"]] ([T["status"]])"] = id
 	return options
 
+/// Shows this human the treaties they pick to read.
 /mob/living/human/proc/treaty_read()
 	var/list/treaties = map.treaty_list()
 	var/list/parts = list()
@@ -293,6 +300,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 			parts += treaty_text(id, T)
 	to_chat(src, SPAN_NOTICE(parts.len ? jointext(parts, "<hr>") : "No treaty has been made in this land."))
 
+/// Lets this human draft a new treaty between faction and other factions.
 /mob/living/human/proc/treaty_draft_menu(faction)
 	var/list/others = list()
 	for (var/other in map.custom_civs)

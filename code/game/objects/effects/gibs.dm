@@ -1,3 +1,4 @@
+/// Spawns gibs of gibber_type at location with the given flesh and blood colours.
 /proc/gibs(atom/location, gibber_type = /obj/effect/gibspawner/generic, var/fleshcolor, var/bloodcolor)
 	new gibber_type(location,fleshcolor,bloodcolor)
 

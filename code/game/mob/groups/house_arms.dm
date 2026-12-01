@@ -13,6 +13,7 @@
 #define HOUSE_ARMS_CHANGE_GAP (24 * 60 * 60 * 10)
 
 // Heraldic tinctures offered for house arms, name = colour.
+/// Returns the heraldic tinctures with their colours.
 /proc/house_arms_tinctures()
 	return list(
 		"Or (gold)" = "#D4AF37",
@@ -25,6 +26,7 @@
 		"Tenne (orange)" = "#C0661C",
 	)
 
+/// Returns the tincture name of colour, or null.
 /proc/house_arms_tincture_name(colour)
 	var/list/tinctures = house_arms_tinctures()
 	for (var/name in tinctures)
@@ -33,6 +35,7 @@
 	return "plain"
 
 // TRUE when arms is a well-formed list(shape, field colour, charge colour).
+/// Returns TRUE when arms is a valid shape and two tinctures.
 /proc/house_arms_valid(list/arms)
 	if (!islist(arms) || arms.len != 3 || !(arms[1] in faction_symbol_shapes))
 		return FALSE
@@ -52,17 +55,20 @@
 	return house_arms_valid(arms) ? arms : null
 
 // The house a character raises arms for: registered, and not in a faction.
+/// Returns the player house of H when they belong to no faction, else null.
 /proc/house_arms_unaligned_house(mob/living/human/H)
 	if (!istype(H) || !map || (H.civilization && H.civilization != "none"))
 		return null
 	return map.player_house_of(H)
 
+/// Returns the text describing arms, or null when they are not valid.
 /proc/house_arms_blazon(list/arms)
 	if (!house_arms_valid(arms))
 		return null
 	return "a [lowertext(house_arms_tincture_name(arms[3]))] [arms[1]] on [lowertext(house_arms_tincture_name(arms[2]))]"
 
 // Called from the Player Houses verb once the house is known.
+/// Opens the menu for choosing the arms of house id.
 /mob/living/human/proc/house_arms_menu(id)
 	var/obj/map_metadata/land = map
 	if (!land || !id || !islist(land.player_houses_state[id]))
@@ -113,10 +119,12 @@
 
 // Crafting hooks (stack.dm): an unaligned house with arms may make a faction
 // banner, and the banner shows the house.
+/// Returns TRUE when H's house has arms and may craft a house banner.
 /proc/house_banner_may_craft(mob/living/human/H)
 	var/id = house_arms_unaligned_house(H)
 	return id && map.player_house_arms(id) ? TRUE : FALSE
 
+/// Dresses banner FB with the arms of H's house. Returns TRUE when it was applied.
 /proc/house_banner_dress(mob/living/human/H, obj/structure/banner/faction/FB)
 	var/id = house_arms_unaligned_house(H)
 	var/list/arms = id ? map.player_house_arms(id) : null

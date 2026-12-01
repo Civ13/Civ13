@@ -1,3 +1,4 @@
+/// Verb bound to the spacebar: toggles a controlled drone, or makes a human look into the distance.
 /mob/verb/on_press_spacebar()
 
 	set category = null
@@ -11,6 +12,7 @@
 		return
 	return FALSE
 
+/// Hidden verb that attacks in the direction given by a keybind.
 /client/verb/attack_direction()
 	set name = "attack-direction"
 	set hidden = TRUE

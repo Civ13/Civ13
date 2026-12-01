@@ -49,12 +49,14 @@
 	return braces_on ? 1.5 : 1
 
 // Procaine (Novocaine) or, before it, cocaine in the blood numbs the mouth.
+/// Returns TRUE when the human has enough numbing reagent in their system to feel no dental pain.
 /mob/living/human/proc/dental_numb()
 	if (!reagents)
 		return FALSE
 	return reagents.get_reagent_amount("procaine") >= DENTAL_NUMB_UNITS || reagents.get_reagent_amount("cocaine") >= DENTAL_NUMB_UNITS
 
 // Once a minute from handle_teeth: fluoride wears off, braces do their work.
+/// Periodic update of fluoride and braces timers on head H, straightening teeth once the braces have done their work.
 /mob/living/human/proc/handle_modern_teeth(obj/item/organ/external/head/H)
 	if (H.fluoride_minutes > 0)
 		H.fluoride_minutes--
@@ -67,6 +69,7 @@
 	else if (prob(2))
 		to_chat(src, SPAN_NOTICE("Your braces ache dully as they pull your teeth into line."))
 
+/// Returns examine text for braces, a straight smile and crowned teeth on head O for gender T.
 /mob/living/human/proc/modern_dental_examine_text(datum/gender/T, obj/item/organ/external/head/O)
 	. = ""
 	if (O.braces_on)

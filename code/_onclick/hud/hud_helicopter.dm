@@ -21,12 +21,14 @@
 #define HELO_HUD_FUEL_NEEDLES 10 // fuel_0 to fuel_10
 
 // The panel's tile types, in the order the vehicle HUD adds them.
+/// Returns the list of helicopter instrument and control HUD types.
 /proc/helicopter_hud_tiles()
 	return list(
 		/obj/screen/vehicle/flight/helo/coll_down, /obj/screen/vehicle/flight/helo/coll, /obj/screen/vehicle/flight/helo/coll_up,
 		/obj/screen/vehicle/flight/helo/tach, /obj/screen/vehicle/flight/helo/vsi, /obj/screen/vehicle/flight/helo/fuel,
 		/obj/screen/vehicle/flight/helo/slide_left, /obj/screen/vehicle/flight/helo/caution, /obj/screen/vehicle/flight/helo/slide_right)
 
+/// Returns the compass letter text for direction d, such as N or SE.
 /proc/helicopter_heading_name(d)
 	switch (d)
 		if (NORTH)
@@ -226,6 +228,7 @@
 		maptext = text
 
 // The map edge ahead, as the planes' ILS dial shows it.
+/// Returns the coloured status line shown on the helicopter HUD for an airfield approach state.
 /proc/helicopter_edge_line(list/approach)
 	var/word = "READY"
 	var/colour = "#80ff80"

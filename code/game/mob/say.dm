@@ -1,11 +1,14 @@
+/// Makes this mob speak. Does nothing by default.
 /mob/proc/say()
 	return
 
+/// Verb for whispering. Does nothing by default.
 /mob/verb/whisper()
 	set name = "Whisper"
 	set category = "IC"
 	return
 
+/// Verb that makes this mob say message aloud, unless speech is disabled.
 /mob/verb/say_verb(message as text)
 	set name = "Say"
 	set category = "IC"
@@ -21,6 +24,7 @@
 	usr.say(message)
 	if (usr.key) webhook_send_ic(usr.key, "__**\[[time_stamp()]] ([map.ID]) IC:**__ **[usr.name]/[usr.key]:** [message]")
 
+/// Verb that makes a human howl message.
 /mob/living/human/verb/howl_verb(message as text)
 	set name = "Howl"
 	set category = "IC"
@@ -41,6 +45,7 @@
 
 	usr.say(message, TRUE)
 
+/// Verb that shows message as an emote from this mob.
 /mob/verb/me_verb(message as text)
 	set name = "Me"
 	set category = "IC"
@@ -63,6 +68,7 @@
 	else
 		usr.emote(message)
 
+/// Sends message to the dead chat channel, subject to global and admin mute settings.
 /mob/proc/say_dead(var/message)
 	if (say_disabled)	//This is here to try to identify lag problems
 		to_chat(usr, SPAN_DANGER("Speech is currently admin-disabled."))
@@ -79,6 +85,7 @@
 
 	say_dead_direct("[pick("complains","moans","whines","laments","blubbers")], <span class='message'>\"[message]\"</span>", src)
 
+/// Returns TRUE when this mob understands other speaking the given language.
 /mob/proc/say_understands(var/mob/other,var/datum/language/speaking = null)
 
 	if (stat == 2)		//Dead
@@ -117,6 +124,7 @@
    for it but just ignore it.
 */
 
+/// Returns the speech verb for message, such as asks or exclaims, chosen by its final punctuation.
 /mob/proc/say_quote(var/message, var/datum/language/speaking = null)
 		var/verb = "says"
 		var/ending = copytext(message, length_char(message))
@@ -128,10 +136,12 @@
 		return verb
 
 
+/// Performs emote act for this mob. The act me runs a custom emote with message.
 /mob/proc/emote(var/act, var/type, var/message, var/typed = FALSE)
 	if (act == "me")
 		return custom_emote(type, message, null, typed)
 
+/// Returns the location on the map from which this mob hears things.
 /mob/proc/get_ear()
 	// returns an atom representing a location on the map from which this
 	// mob can hear things
@@ -140,6 +150,7 @@
 
 	return get_turf(src)
 
+/// Returns the text 1 for text ending in a question mark, 2 for an exclamation mark and 0 otherwise.
 /mob/proc/say_test(var/text)
 	if (!text || !length_char(text))
 		return "0"

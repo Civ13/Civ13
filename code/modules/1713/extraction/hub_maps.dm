@@ -15,12 +15,14 @@
 		world << "Next round selected: [map_id_to_title[selection] ? map_id_to_title[selection] : selection]. Private stash settlement finishes before the map changes."
 		return TRUE
 
+/// Runs the map change to winner, as a battle region rotation or through the map swap script.
 /process/mapswap/proc/execute_map_swap(winner)
 	// A TDM battle region builds the winner beside itself (tdm_barracks/battle.dm).
 	if(tdm_battle_active())
 		return tdm_battle.rotate(winner)
 	return processes.python.execute("mapswap.py", list(winner))
 
+/// Returns the id of the hub map selected for the next round, or null when none is chosen.
 /process/mapswap/proc/selected_extraction_map()
 	var/obj/map_metadata/extraction_survival/M = map
 	if (!istype(M) || !M.game_over || !M.next_map_id) return null

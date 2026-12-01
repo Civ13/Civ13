@@ -1,3 +1,4 @@
+/// Returns a list of the view width and height for a view setting that is a number or a WxH text.
 /proc/getviewsize(view)
 	if(isnum(view))
 		var/totalviewrange = (view < 0 ? -1 : 1) + 2 * view

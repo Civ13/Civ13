@@ -1,11 +1,14 @@
+/// Hook called when this floor is drilled. Does nothing by default.
 /turf/floor/proc/gets_drilled()
 	return
 
+/// Breaks this floor tile, first stripping it to plating if needed.
 /turf/floor/proc/break_tile_to_plating()
 	if (!is_plating())
 		make_plating()
 	break_tile()
 
+/// Breaks this floor tile if its flooring can break. Rust makes it fully damaged.
 /turf/floor/proc/break_tile(rust)
 	if (!flooring || !(flooring.flags & TURF_CAN_BREAK) || !isnull(broken))
 		return
@@ -17,6 +20,7 @@
 		broken = FALSE
 	update_icon()
 
+/// Burns this floor tile if its flooring can burn.
 /turf/floor/proc/burn_tile()
 	if (!flooring || !(flooring.flags & TURF_CAN_BURN) || !isnull(burnt))
 		return

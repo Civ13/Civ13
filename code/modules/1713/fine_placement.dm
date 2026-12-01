@@ -6,6 +6,7 @@
 #define NUDGE_LIMIT 8
 #define NUDGE_STEP 2
 
+/// Returns TRUE when object O can be nudged by a few pixels.
 /proc/nudge_allowed(obj/O)
 	if (!O || !isturf(O.loc))
 		return FALSE
@@ -14,13 +15,16 @@
 	return istype(O, /obj/structure/bed) || istype(O, /obj/structure/plant_pot) || istype(O, /obj/structure/sign) || istype(O, /obj/structure/painting_frame) || istype(O, /obj/structure/religious) || istype(O, /obj/structure/closet) || istype(O, /obj/structure/bookcase) || istype(O, /obj/structure/lamp) || istype(O, /obj/structure/curtain) || istype(O, /obj/structure/banner) || istype(O, /obj/structure/poster) || istype(O, /obj/structure/brazier) || istype(O, /obj/structure/torch_stand) || istype(O, /obj/structure/mirror) || istype(O, /obj/structure/noticeboard)
 
 // The nearest 32 pixel step: where the object snaps on its tile or wall.
+/// Returns the tile aligned pixel offset closest to offset.
 /proc/nudge_base(offset)
 	return round((offset + 16) / 32) * 32
 
+/// Returns offset moved by delta, kept within the nudge limit of its tile.
 /proc/nudge_offset(offset, delta)
 	var/base = nudge_base(offset)
 	return clamp(offset + delta, base - NUDGE_LIMIT, base + NUDGE_LIMIT)
 
+/// Verb: nudges a nearby piece of furniture, picture or floor item a few pixels.
 /mob/living/human/verb/nudge_object(obj/O as obj in view(1))
 	set name = "Nudge Object"
 	set category = "IC"

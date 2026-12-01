@@ -23,6 +23,7 @@
 // Putting the panel up and taking it down
 
 // Looked at each life tick: is H at an engine's controls?
+/// Checks whether H is standing in a locomotive cab and shows or removes the train HUD to match.
 /datum/hud/proc/watch_train_stand(mob/living/human/H)
 	var/obj/structure/trains/locomotive/E = train_engine
 	if (E && (QDELETED(E) || !E.cab_stand_ok(H)))
@@ -37,6 +38,7 @@
 			H.client.screen |= train_hud
 		refresh_train_hud()
 
+/// Sets the locomotive H is watching from the cab to E and updates who is watching.
 /datum/hud/proc/set_train_stand(mob/living/human/H, obj/structure/trains/locomotive/E)
 	if (E == train_engine)
 		return
@@ -55,6 +57,7 @@
 	add_train_hud(H)
 	refresh_train_hud()
 
+/// Adds the train driving HUD tiles to H's screen.
 /datum/hud/proc/add_train_hud(mob/living/human/H)
 	if (train_hud.len)
 		return
@@ -71,6 +74,7 @@
 		H.client.screen |= train_hud
 		H.apply_hud_layout()
 
+/// Removes the train driving HUD tiles from H's screen.
 /datum/hud/proc/remove_train_hud(mob/living/human/H)
 	if (!train_hud.len)
 		return
@@ -82,6 +86,7 @@
 	train_hud.Cut()
 
 // Draws one reading on every tile.
+/// Updates the train HUD tiles with the current locomotive gauges.
 /datum/hud/proc/refresh_train_hud()
 	var/obj/structure/trains/locomotive/L = train_engine
 	if (!L || QDELETED(L) || !train_hud.len)
@@ -139,9 +144,11 @@
 	if (maptext != text)
 		maptext = text
 
+/// Returns the icon state name of a gauge needle for a fraction share from 0 to 1.
 /proc/train_hud_needle(share)
 	return "needle_[round(clamp(share, 0, 1) * TRAIN_HUD_NEEDLES, 1)]"
 
+/// Returns the number of steps lit in a level gauge for a fraction share, at least 1 if not empty.
 /proc/train_hud_level(share)
 	// Anything left in a tube shows as at least one step.
 	return share > 0 ? max(1, round(clamp(share, 0, 1) * TRAIN_HUD_LEVELS, 1)) : 0
@@ -293,6 +300,7 @@
 
 // Works a control of the engine user stands at. A control whose wording
 // depends on the engine's state is asked for by a short name.
+/// Performs the train control named control for user from the HUD. Returns TRUE if it was done.
 /proc/train_hud_work(mob/living/human/user, control)
 	if (!istype(user) || !user.hud_used || !control || user.incapacitated())
 		return FALSE
@@ -326,15 +334,18 @@
 	maptext_x = -32
 	maptext_y = -64
 
+/// Returns text wrapped in a coloured span for the train HUD.
 /proc/train_hud_line(text, colour = "#ffffff")
 	return "<span style='color:[colour]'>[text]</span>"
 
 // A name cut so that it and rest fit one line.
+/// Returns name in capitals, shortened to fit the line next to rest.
 /proc/train_hud_name(name, rest)
 	var/room = max(4, TRAIN_HUD_LINE_CHARS - length(rest))
 	return html_encode(uppertext(copytext("[name]", 1, room + 1)))
 
 // One line for the linked border ahead, e.g. "EUROPE 12 READY".
+/// Returns the coloured status line for a border approach state on the train HUD.
 /proc/train_hud_border_line(list/approach)
 	var/word = "READY"
 	var/colour = "#80ff80"
@@ -350,6 +361,7 @@
 	return train_hud_line("[train_hud_name(approach["place"], rest)][rest]", colour)
 
 // Every line for reading R, top to bottom.
+/// Returns the lines of text shown on the train HUD for readings R, such as warnings, brakes and signals.
 /proc/train_hud_lines(list/R)
 	var/list/lines = list()
 	for (var/list/W in R["warn"])

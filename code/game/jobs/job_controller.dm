@@ -5,6 +5,7 @@ var/global/datum/controller/occupations/job_master
 #define LEADERS_PER_SQUAD 1
 #define SL_LIMIT 4
 
+/// Sets up automatic balancing of job positions between factions for the round.
 /proc/setup_autobalance(var/announce = TRUE)
 
 	spawn (0)
@@ -58,6 +59,7 @@ var/global/datum/controller/occupations/job_master
 	var/list/faction_organized_occupations = list()
 		//Players who need jobs
 
+/// Chooses the available tribe factions for the map. autobalance_nr is the number of players.
 /datum/controller/occupations/proc/set_factions(var/autobalance_nr = 0)
 	map.availablefactions = list("Human tribesman", "Crustacean tribesman", "Orc tribesman", "Lizard tribesman")
 /*
@@ -83,6 +85,7 @@ var/global/datum/controller/occupations/job_master
 	map.availablefactions_run = FALSE
 	return
 
+/// Chooses which civilizations are enabled for the map depending on the number of players, autobalance_nr.
 /datum/controller/occupations/proc/set_factions2(var/autobalance_nr = 0)
 	var/list/randomfaction = list("Civilization A Citizen","Civilization B Citizen","Civilization C Citizen","Civilization D Citizen","Civilization E Citizen","Civilization F Citizen")
 	if (map.availablefactions_run == TRUE)
@@ -109,6 +112,7 @@ var/global/datum/controller/occupations/job_master
 	map.availablefactions_run = FALSE
 	return
 
+/// Sets the available tribe factions for the map to a fixed list.
 /datum/controller/occupations/proc/set_factions3(var/autobalance_nr = 0)
 	map.availablefactions = list("Human tribesman", "Gorilla tribesman", "Crustacean tribesman")
 	map.availablefactions_run = FALSE
@@ -116,6 +120,7 @@ var/global/datum/controller/occupations/job_master
 
 // Capacity initialization is also needed when a saved active round skips setup.
 // Keep it separate from faction, squad and map changes in autobalance.
+/// Sets the number of positions of each job from its minimum and maximum.
 /datum/controller/occupations/proc/initialize_position_limits()
 	for (var/datum/job/J in occupations)
 		if (J.title != "N/A" && J.title != "generic job")
@@ -126,6 +131,7 @@ var/global/datum/controller/occupations/job_master
 		else
 			J.total_positions = 0
 
+/// Adjusts squads and faction organization for the roundstart number of players.
 /datum/controller/occupations/proc/toggle_roundstart_autobalance(var/_clients = 0)
 
 	if (map)
@@ -182,6 +188,7 @@ var/global/datum/controller/occupations/job_master
 	if (map.civilizations)
 		civilians_forceEnabled = TRUE
 
+/// Holds new player np for the spawn delay of job j before they spawn.
 /datum/controller/occupations/proc/spawn_with_delay(var/mob/new_player/np, var/datum/job/j)
 	// for delayed spawning, wait the spawn_delay of the job
 	// and lock up one job position while np is spawning
@@ -204,6 +211,7 @@ var/global/datum/controller/occupations/job_master
 			return
 
 
+/// Moves H to their starting location for the round.
 /datum/controller/occupations/proc/relocate(var/mob/living/human/H)
 
 	if (!H)
@@ -337,6 +345,7 @@ var/global/datum/controller/occupations/job_master
 			if (H_area)
 				H_area.play_ambience(H)
 
+/// Lets H pick a spawn point among their faction's forward bases and moves them there.
 /datum/controller/occupations/proc/SpawnAtFob(var/mob/living/human/H)
 	var/list/spawnable_points = list()
 	spawnable_points += "Base"
@@ -386,6 +395,7 @@ var/global/datum/controller/occupations/job_master
 			SpawnAtFob(H)
 			return
 
+/// Creates the job datums for the given faction. Returns FALSE if none exist.
 /datum/controller/occupations/proc/SetupOccupations(var/faction = "Human")
 	occupations = list()
 	var/list/all_jobs = typesof(/datum/job)
@@ -399,6 +409,7 @@ var/global/datum/controller/occupations/job_master
 		occupations += job
 	return TRUE
 
+/// Returns the job with the title rank, or null.
 /datum/controller/occupations/proc/GetJob(var/rank)
 	if (!rank)	return null
 	for (var/datum/job/J in occupations)
@@ -406,9 +417,11 @@ var/global/datum/controller/occupations/job_master
 		if (J.title == rank)	return J
 	return null
 
+/// Returns the job the player originally chose.
 /datum/controller/occupations/proc/GetPlayerAltTitle(var/mob/new_player/player, rank)
 	return player.original_job.title
 
+/// Assigns the job rank to player if a position is free. Returns whether it worked.
 /datum/controller/occupations/proc/AssignRole(var/mob/new_player/player, var/rank, var/latejoin = FALSE)
 	if (player && rank)
 		var/datum/job/job = GetJob(rank)
@@ -424,6 +437,7 @@ var/global/datum/controller/occupations/job_master
 			return TRUE
 	return FALSE
 
+/// Frees one filled position of job rank. Returns TRUE if one was freed.
 /datum/controller/occupations/proc/FreeRole(var/rank)	//making additional slot on the fly
 	var/datum/job/job = GetJob(rank)
 	if (job && job.current_positions >= job.total_positions && job.total_positions != -1)
@@ -431,6 +445,7 @@ var/global/datum/controller/occupations/job_master
 		return TRUE
 	return FALSE
 
+/// Clears all players' assigned roles and sets up the jobs again.
 /datum/controller/occupations/proc/ResetOccupations()
 
 	for (var/mob/new_player/player in player_list)
@@ -440,6 +455,7 @@ var/global/datum/controller/occupations/job_master
 	SetupOccupations()
 	return
 
+/// Equips H for job rank with their outfit and items. joined_late is TRUE for late joiners.
 /datum/controller/occupations/proc/EquipRank(var/mob/living/human/H, var/rank, var/joined_late = FALSE)
 	if (!H)	return null
 
@@ -668,6 +684,7 @@ var/global/datum/controller/occupations/job_master
 			return H
 
 // this is a solution to 5 british and 1 pirates on lowpop.
+/// Returns whether a side is locked out of joining because of the balance of living players.
 /datum/controller/occupations/proc/side_is_hardlocked(side)
 
 	// count number of each side

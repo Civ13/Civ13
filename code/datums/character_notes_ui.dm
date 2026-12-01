@@ -108,6 +108,7 @@
 		return null
 	return runs
 
+/// Builds the data for the character notes window from this mind's notes and the character heading. Returns null if it exceeds the size budget.
 /datum/mind/proc/character_notes_ui_data(discovery_snapshot, character_heading)
 	var/datum/character_notes_budget/budget = new()
 	var/list/character_runs = character_notes_parse(character_heading, budget)

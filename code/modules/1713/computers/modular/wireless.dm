@@ -20,15 +20,18 @@
 // --- Registries (folded into computer_lan_state: no new globals) -----------
 
 // Access points and cell towers.
+/// Registers radio S so wireless networks can find it.
 /proc/computer_radio_register(obj/structure/S)
 	var/list/radios = computer_lan_table("radios")
 	radios |= S
 
+/// Removes radio S from the wireless registry.
 /proc/computer_radio_unregister(obj/structure/S)
 	var/list/radios = computer_lan_table("radios")
 	radios -= S
 
 // Machines with a wireless card.
+/// Registers computer M as a wireless client if it has a wireless card.
 /proc/computer_wireless_register(obj/structure/modular_computer/M)
 	if (M && M.wireless_card())
 		var/list/clients = computer_lan_table("wireless")
@@ -36,6 +39,7 @@
 
 // The wireless machines a network's radios serve right now, in the order they
 // joined, each radio serving at most as many as it can.
+/// Returns the wireless clients that are members of network N.
 /proc/computer_wireless_members(datum/data_network/N)
 	. = list()
 	var/list/clients = computer_lan_table("wireless")
@@ -328,6 +332,7 @@
 			return hub
 	return hubs.len ? hubs[1] : null
 
+/// Returns the display name for a smart home access level.
 /proc/computer_smart_access_name(level)
 	switch (level)
 		if (SMART_OWNER)

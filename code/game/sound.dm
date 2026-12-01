@@ -358,6 +358,7 @@ var/list/charge_sounds_generic_female = list(
 	'sound/effects/emotes/female_generic_warcry6.ogg',)
 // pain, etc sounds from Interbay
 
+/// Plays soundin from source to nearby listeners at volume vol, with optional frequency variation, extra range and falloff.
 /proc/playsound(var/atom/source, soundin, vol as num, vary, extrarange as num, falloff, var/is_global, var/list/excluded = list())
 
 	var/requested = soundin // the sound's name, before it becomes a file
@@ -402,6 +403,7 @@ var/list/charge_sounds_generic_female = list(
 // A local performance is strongest at its source, a quarter as loud at
 // the last audible tile, and silent past its configured reach. Clients use
 // this percentage for audio played in their chat browser.
+/// Returns the volume percent for a performance heard at distance within reach, or 0 if out of range.
 /proc/local_performance_volume(distance, reach)
 	if (distance < 0 || reach <= 0 || distance > reach)
 		return 0
@@ -409,6 +411,7 @@ var/list/charge_sounds_generic_female = list(
 
 var/const/FALLOFF_SOUNDS = 0.5
 
+/// Plays soundin only to this mob as if from turf_source. Does nothing without a client or if deafened.
 /mob/proc/playsound_local(var/turf/turf_source, soundin, vol as num, vary, frequency, falloff, is_global)
 	if (!client || ear_deaf > 0)
 		return
@@ -493,9 +496,11 @@ var/const/FALLOFF_SOUNDS = 0.5
 
 	src << S
 
+/// Returns a random sound frequency in the range suited to the game's sound files.
 /proc/get_rand_frequency()
 	return rand(32000, 55000) //Frequency stuff only works with 45kbps oggs.
 
+/// Resolves a sound name or list of names to the actual sound file.
 /proc/get_sfx(soundin)
 	if (islist(soundin))
 		soundin = pick(soundin)

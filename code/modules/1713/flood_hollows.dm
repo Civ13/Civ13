@@ -30,6 +30,7 @@
 	var/list/hollow_volume = list()
 	var/list/hollow_level = list()
 
+/// Returns the hollow number at x, y, or 0 if there is none.
 /datum/river_flood/proc/hollow_at(x, y)
 	if (!hollow_rows)
 		return 0
@@ -39,6 +40,7 @@
 	var/p = x * 2 - 1
 	return river_flood_id_values[text2ascii(row, p)] * 64 + river_flood_id_values[text2ascii(row, p + 1)]
 
+/// Returns the depth of water in the hollow at turf T.
 /datum/river_flood/proc/hollow_depth_at(turf/T)
 	var/h = hollow_at(T.x, T.y)
 	if (!h)
@@ -49,6 +51,7 @@
 	return max(0, level - terrain_height_at(T))
 
 // Water a hollow holds when full to its spill.
+/// Returns how much water hollow h can hold before it spills.
 /datum/river_flood/proc/hollow_capacity(h)
 	. = 0
 	var/list/hist = hollow_hist[h]
@@ -58,6 +61,7 @@
 		. += hist[k] * (spill - (bottom + (k - 1) / 2))
 
 // The level water stands at in hollow h holding volume.
+/// Returns the water level in hollow h for a given volume.
 /datum/river_flood/proc/hollow_level_for(h, volume)
 	var/list/hist = hollow_hist[h]
 	var/level = hollow_bottom[h]
@@ -71,12 +75,14 @@
 		level += 0.5
 	return hollow_spill[h]
 
+/// Returns TRUE when any hollow holds water.
 /datum/river_flood/proc/hollows_hold_water()
 	for (var/i in 1 to hollow_count)
 		if (hollow_volume[i] > 0.01)
 			return TRUE
 	return FALSE
 
+/// Restores hollow water volumes from saved state. Returns FALSE when the state does not match.
 /datum/river_flood/proc/restore_hollows(list/state)
 	for (var/i in 1 to hollow_count)
 		hollow_volume[i] = 0
@@ -92,6 +98,7 @@
 	return TRUE
 
 // One minute of rain and soaking for every hollow.
+/// Advances the water in all hollows by one step, with rain, drying and spilling.
 /datum/river_flood/proc/step_hollows()
 	if (!hollow_count)
 		// Pumping stations still burn fuel (sewers.dm).

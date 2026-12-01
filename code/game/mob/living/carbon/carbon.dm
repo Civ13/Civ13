@@ -69,6 +69,7 @@
 
 // A swallowed body may have left through protected sleep or another transfer.
 // A stale list entry grants no ownership to teleport it back during release.
+/// Moves everything in this human's stomach onto their tile. Returns FALSE if an item cannot be placed.
 /mob/living/human/proc/release_stomach_contents()
 	for (var/atom/movable/A in stomach_contents.Copy())
 		if (A.loc != src)
@@ -172,6 +173,7 @@
 
 
 
+/// Handles a help-intent shake or pat from M: examines self, pats out flames, or wakes and comforts this human.
 /mob/living/human/proc/help_shake_act(mob/living/human/M)
 	if (health >= config.health_threshold_crit)
 		if (src == M && istype(src, /mob/living/human))
@@ -240,15 +242,18 @@
 
 			playsound(loc, 'sound/weapons/thudswoosh.ogg', 50, TRUE, -1)
 
+/// Returns how well this human is protected against bright light. Always FALSE here.
 /mob/living/human/proc/eyecheck()
 	return FALSE
 
 // ++++ROCKDTBEN++++ MOB PROCS -- Ask me before touching.
 // Stop! ... Hammertime! ~Carn
 
+/// Returns this human's DNA datum.
 /mob/living/human/proc/getDNA()
 	return dna
 
+/// Hook to replace this human's DNA with newDNA. Does nothing by default.
 /mob/living/human/proc/setDNA(var/datum/dna/newDNA)
 	return
 //	dna = newDNA
@@ -271,6 +276,7 @@
 	update_icons()	//apply the now updated overlays to the mob
 
 //Throwing stuff
+/// Hook for throwing an item at target. Does nothing by default.
 /mob/proc/throw_item(atom/target)
 	return
 
@@ -446,6 +452,7 @@
 	Weaken(Floor(stun_duration/2))
 	return TRUE
 
+/// Adds magnitude to the named chemical effect currently active on this human.
 /mob/living/human/proc/add_chemical_effect(var/effect, var/magnitude = 1)
 	if (effect in chem_effects)
 		chem_effects[effect] += magnitude
@@ -481,6 +488,7 @@
 	onclose(user, "inventory")
 	return
 
+/// Returns how full this human is, from nutrition plus the nutriment in their reagents.
 /mob/living/human/proc/get_fullness()
 	return (nutrition + (reagents.get_reagent_amount("nutriment") * 25)) + 160
 
@@ -488,12 +496,14 @@
 // when a full stomach was 400 nutrition (400 + 160 = 560, so only food still
 // being digested could pass it). It follows max_nutrition so that a larger
 // stomach does not turn people away while their hunger bar still has room.
+/// Returns the food fullness above which this human is overfed.
 /mob/living/human/proc/food_fullness_limit()
 	return max_nutrition + 180
 
 // Food already absorbed plus food still in the stomach. Unlike get_fullness(),
 // this counts what was just swallowed, so it shows when someone has been
 // force-fed past what they can hold.
+/// Returns the food fullness of this human's stomach, counting nutrition and ingested nutriments.
 /mob/living/human/proc/stomach_food_fullness()
 	. = nutrition
 	if (!ingested)
@@ -503,6 +513,7 @@
 
 // Water already absorbed plus the liquid still in the stomach (about 15
 // hydration per unit, as plain water gives).
+/// Returns the drink fullness of this human's stomach, counting water and ingested liquids.
 /mob/living/human/proc/stomach_water_fullness()
 	. = water
 	if (!ingested)
@@ -512,12 +523,15 @@
 		liquid -= N.volume
 	. += max(0, liquid) * 15
 
+/// Returns the drink fullness above which this human is overfed.
 /mob/living/human/proc/drink_fullness_limit()
 	return max_water + 150
 
 // TRUE once force-feeding has pushed food or drink past what the stomach holds.
+/// Returns TRUE when this human's stomach holds more food or drink than the limits allow.
 /mob/living/human/proc/is_overfed()
 	return stomach_food_fullness() > food_fullness_limit() || stomach_water_fullness() > drink_fullness_limit()
 
+/// Returns TRUE when this human's species can feel pain.
 /mob/living/human/proc/can_feel_pain(var/check_organ)
 	return !(species && species.flags & NO_PAIN)

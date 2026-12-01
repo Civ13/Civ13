@@ -43,6 +43,7 @@ var/list/image/hazard_overlays
 	..()
 	initialize_hazard_overlays()
 
+/// Creates the cached warning stripe overlays for tape, one per direction, on first use.
 /proc/initialize_hazard_overlays()
 	if(!hazard_overlays)
 		hazard_overlays = list()

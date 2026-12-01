@@ -52,11 +52,13 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 		pregame_timeleft = null
 		current_state = GAME_STATE_PREGAME
 
+/// Returns TRUE when the automatic pregame start is cancelled and no admin has started the round.
 /datum/controller/gameticker/proc/pregame_autostart_blocked()
 	if (pregame_autostart_cancelled || (map && map.persistence))
 		cancel_pregame_autostart()
 	return pregame_autostart_cancelled && !admin_started
 
+/// Runs the pregame lobby phase, counting down to the start of the round.
 /datum/controller/gameticker/proc/pregame()
 
 	spawn (0)
@@ -131,6 +133,7 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 		while (!setup())
 
 
+/// Starts the round: prepares the map, creates characters and equips them. Returns TRUE on success.
 /datum/controller/gameticker/proc/setup()
 	if(persistence_restart.startup_hold)
 		sleep(1)
@@ -194,11 +197,13 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 
 	return TRUE
 
+/// Closes the Captain job by removing all its positions.
 /datum/controller/gameticker/proc/close_jobs()
 	for (var/datum/job/job in job_master.occupations)
 		if (job.title == "Captain")
 			job.total_positions = FALSE
 
+/// Creates characters for all ready players who were assigned a role.
 /datum/controller/gameticker/proc/create_characters()
 	for (var/mob/new_player/player in player_list)
 		if (player && player.ready && player.mind)
@@ -211,11 +216,13 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 					player.ready = FALSE
 
 
+/// Collects the minds of all living players into the ticker's list.
 /datum/controller/gameticker/proc/collect_minds()
 	for (var/mob/living/player in player_list)
 		if (player.mind)
 			ticker.minds += player.mind
 
+/// Equips all living humans with the gear of their assigned job.
 /datum/controller/gameticker/proc/equip_characters()
 	for (var/mob/living/human/player in player_list)
 		if (player && player.mind && player.mind.assigned_role)
@@ -228,6 +235,7 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 			if (player && player.ckey)
 				WB.give_sticker_pack(player)
 
+/// Processes the game each tick, checking whether the round has finished. Returns TRUE while the round continues.
 /datum/controller/gameticker/proc/process()
 	if(persistence_restart.startup_hold) return FALSE
 	if(persistence_save_in_progress) return FALSE
@@ -284,6 +292,7 @@ var/global/datum/lobby_music_player/lobby_music_player = null
 
 	return TRUE
 
+/// Plays the station explosion cinematic on every player's screen. station_missed and override select the variant.
 /datum/controller/gameticker/proc/station_explosion_cinematic(var/station_missed=0, var/override = null)
 	if(cinematic)
 		return	//already a cinematic in progress!

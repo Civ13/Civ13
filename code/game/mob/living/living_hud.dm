@@ -1,6 +1,8 @@
+/// Hook for creating the HUD. Does nothing by default.
 /mob/proc/create_HUD()
 	return
 
+/// Removes and deletes this mob's own HUD elements.
 /mob/living/proc/destroy_HUD()
 	var/mob/living/H = src
 	// Other owners keep their renderer, vehicle, spell and transient screens.
@@ -17,6 +19,7 @@
 	H.HUDinventory.Cut()
 	H.HUDfrippery.Cut()
 
+/// Removes HUDelement from the client's screen and deletes it.
 /mob/living/proc/remove_HUD_element(obj/screen/HUDelement)
 	if (!HUDelement)
 		return
@@ -25,6 +28,7 @@
 	HUDprocess -= HUDelement
 	qdel(HUDelement)
 
+/// Shows this mob's HUD elements on its client's screen.
 /mob/living/proc/show_HUD()
 	if (client)
 		// Reattach owned members without withdrawing another owner's screens.
@@ -48,6 +52,7 @@
 			client.screen |= hud_used.wizard_hud
 //For HUD checking needs
 
+/// Sets the colour and alpha of this mob's HUD elements to _color and _alpha.
 /mob/living/proc/recolor_HUD(var/_color, var/_alpha)
 	for (var/i=1,i<=HUDneed.len,i++)
 		var/p = HUDneed[i]
@@ -59,33 +64,45 @@
 		HUDinv.alpha = _alpha
 	return
 
+/// Hook for the main HUD check. Does nothing by default.
 /mob/living/proc/check_HUD()//Main HUD check process
 	return
 
+/// Hook for checking the HUD datum. Does nothing by default.
 /mob/living/proc/check_HUDdatum()//correct a datum?
 	return
+/// Hook for checking the inventory HUD. Does nothing by default.
 /mob/living/proc/check_HUDinventory()//correct a HUDinventory?
 	return
+/// Hook for checking the HUD needs. Does nothing by default.
 /mob/living/proc/check_HUDneed()
 	return
+/// Hook for checking the HUD decoration. Does nothing by default.
 /mob/living/proc/check_HUDfrippery()
 	return
+/// Hook for checking the HUD process list. Does nothing by default.
 /mob/living/proc/check_HUDprocess()
 	return
+/// Hook for checking the HUD technical elements. Does nothing by default.
 /mob/living/proc/check_HUDtech()
 	return
+/// Hook for checking the HUD style. Does nothing by default.
 /mob/living/proc/check_HUD_style()
 	return
 
 
+/// Hook for creating the inventory HUD. Does nothing by default.
 /mob/living/proc/create_HUDinventory()//correct a HUDinventory?
 	return
+/// Hook for creating the HUD need elements. Does nothing by default.
 /mob/living/proc/create_HUDneed()
 	return
+/// Hook for creating the HUD decoration. Does nothing by default.
 /mob/living/proc/create_HUDfrippery()
 	return
 ///mob/living/proc/create_HUDprocess()
 //	return
+/// Hook for creating the HUD technical elements. Does nothing by default.
 /mob/living/proc/create_HUDtech()
 	return
 

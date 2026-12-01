@@ -12,6 +12,7 @@
 // "locate() in list" tends not to work, so here's a version that works for both objects and lists - Kachnov
 // interesting to note, istype() works even when the first argument isn't an object. We use this to bypass some type checking, making these fairly-common procs faster
 
+/// Returns the first dense object of the given type found in L, or FALSE.
 /proc/locate_dense_type(var/L, var/type)
 	if (isatom(L))
 		var/atom/A = L
@@ -48,6 +49,7 @@ proc/isemptylist(list/list)
 			return TRUE
 	return FALSE
 
+/// Returns how many types in L the atom A is an instance of.
 /proc/instances_of_type_in_list(var/atom/A, var/list/L)
 	var/instances = FALSE
 	for (var/type in L)
@@ -60,6 +62,7 @@ proc/isemptylist(list/list)
  * If skiprep = TRUE, repeated elements are treated as one.
  * If either of arguments is not a list, returns null
  */
+/// Returns the entries of first that are not in second. skiprep also drops repeated entries.
 /proc/difflist(var/list/first, var/list/second, var/skiprep=0)
 	if (!islist(first) || !islist(second))
 		return
@@ -240,6 +243,7 @@ proc/isemptylist(list/list)
 
 /*
 //Mergesort: Specifically for record datums in a list.
+/// Returns a copy of the list of records sorted by field, ascending when order is TRUE.
 /proc/sortRecord(var/list/datum/data/record/L, var/field = "name", var/order = TRUE)
 	if (isnull(L))
 		return list()
@@ -249,6 +253,7 @@ proc/isemptylist(list/list)
 	return mergeRecordLists(sortRecord(L.Copy(0, middle), field, order), sortRecord(L.Copy(middle), field, order), field, order)
 
 //Mergsort: does the actual sorting and returns the results back to sortRecord
+/// Merges two sorted record lists L and R into one sorted list by field.
 /proc/mergeRecordLists(var/list/datum/data/record/L, var/list/datum/data/record/R, var/field = "name", var/order = TRUE)
 	var/Li=1
 	var/Ri=1
@@ -282,6 +287,7 @@ proc/isemptylist(list/list)
 	var/middle = L.len / 2 + 1 // Copy is first,second-1
 	return mergeLists(sortList(L.Copy(0,middle)), sortList(L.Copy(middle))) //second parameter null = to end of list
 
+/// Merges two text-sorted lists L and R into one sorted list.
 /proc/mergeLists(var/list/L, var/list/R)
 	var/Li=1
 	var/Ri=1
@@ -298,12 +304,14 @@ proc/isemptylist(list/list)
 
 
 // List of lists, sorts by element[key] - for things like crew monitoring computer sorting records by name.
+/// Returns a copy of the list sorted by the text value under key.
 /proc/sortByKey(var/list/L, var/key)
 	if (L.len < 2)
 		return L
 	var/middle = L.len / 2 + 1
 	return mergeKeyedLists(sortByKey(L.Copy(0, middle), key), sortByKey(L.Copy(middle), key), key)
 
+/// Merges two lists L and R already sorted by key into one sorted list.
 /proc/mergeKeyedLists(var/list/L, var/list/R, var/key)
 	var/Li=1
 	var/Ri=1
@@ -322,6 +330,7 @@ proc/isemptylist(list/list)
 	return (result + R.Copy(Ri, FALSE))
 
 
+/// Returns TRUE when L is an associative list.
 /proc/list_is_assoc(var/list/L)
 	. = FALSE
 	if (L.len > 0)
@@ -336,6 +345,7 @@ proc/isemptylist(list/list)
 	var/middle = L.len / 2 + 1 // Copy is first,second-1
 	return mergeAssoc(sortAssoc(L.Copy(0,middle)), sortAssoc(L.Copy(middle))) //second parameter null = to end of list
 
+/// Merges two sorted associative lists L and R into one sorted list.
 /proc/mergeAssoc(var/list/L, var/list/R)
 	var/Li=1
 	var/Ri=1
@@ -373,6 +383,7 @@ proc/isemptylist(list/list)
 
 	return r
 
+/// Returns how many entries of L are of the given type.
 /proc/count_by_type(var/list/L, type)
 	var/i = FALSE
 	for (var/T in L)
@@ -398,12 +409,14 @@ proc/isemptylist(list/list)
 	//world.log << "	output: [out.len]"
 	return out
 
+/// Returns L sorted by each entry's dd_SortValue, caching values in cache.
 /proc/dd_sortedObjectList(var/list/L, var/cache=list())
 	if (L.len < 2)
 		return L
 	var/middle = L.len / 2 + 1 // Copy is first,second-1
 	return dd_mergeObjectList(dd_sortedObjectList(L.Copy(0,middle), cache), dd_sortedObjectList(L.Copy(middle), cache), cache) //second parameter null = to end of list
 
+/// Merges two lists L and R sorted by dd_SortValue, using cache for computed values.
 /proc/dd_mergeObjectList(var/list/L, var/list/R, var/list/cache)
 	var/Li=1
 	var/Ri=1
@@ -569,6 +582,7 @@ proc/dd_sortedtextlist(list/incoming, case_sensitive = FALSE)
 	return sorted_text
 
 
+/// Returns the text used to sort this datum. Defaults to its name text.
 /datum/proc/dd_SortValue()
 	return "[src]"
 
@@ -577,6 +591,7 @@ proc/dd_sortedtextlist(list/incoming, case_sensitive = FALSE)
 	return "[sanitize_old(name)]"
 */
 
+/// Returns the types under prototype, not including prototype itself.
 /proc/subtypesof(prototype)
 	return (typesof(prototype) - prototype)
 
@@ -594,6 +609,7 @@ proc/dd_sortedtextlist(list/incoming, case_sensitive = FALSE)
 //In other words, it's as if the range [fromIndex,toIndex) have been rotated using a <<< operation common to other languages.
 //fromIndex and toIndex must be in the range [1,L.len+1]
 //This will preserve associations ~Carnie
+/// Moves the element at fromIndex to toIndex in list L.
 /proc/moveElement(list/L, fromIndex, toIndex)
 	if(fromIndex == toIndex || fromIndex+1 == toIndex)	//no need to move
 		return
@@ -608,6 +624,7 @@ proc/dd_sortedtextlist(list/incoming, case_sensitive = FALSE)
 //Move elements [fromIndex,fromIndex+len) to [toIndex-len, toIndex)
 //Same as moveElement but for ranges of elements
 //This will preserve associations ~Carnie
+/// Moves len elements of L starting at fromIndex to toIndex.
 /proc/moveRange(list/L, fromIndex, toIndex, len=1)
 	var/distance = abs(toIndex - fromIndex)
 	if(len >= distance)	//there are more elements to be moved than the distance to be moved. Therefore the same result can be achieved (with fewer operations) by moving elements between where we are and where we are going. The result being, our range we are moving is shifted left or right by dist elements

@@ -7,6 +7,7 @@
 
 // climate = list(season = list(wet-weather icon, storm icon))
 var/global/list/farmers_almanac_climates = farmers_almanac_climates_table()
+/// Builds the table of climates and the weather expected in each season.
 /proc/farmers_almanac_climates_table()
 	return list(
 	"tundra" = list(
@@ -69,6 +70,7 @@ var/global/list/farmers_almanac_climates = farmers_almanac_climates_table()
 // Seed prototypes as list(name, biomes, seasons, plant path); built once.
 var/global/list/farmers_almanac_seed_cache = null
 
+/// Returns the cached list of seed entries shown in the almanac, building it on first use.
 /proc/farmers_almanac_seeds()
 	if (farmers_almanac_seed_cache)
 		return farmers_almanac_seed_cache
@@ -85,11 +87,13 @@ var/global/list/farmers_almanac_seed_cache = null
 
 // Mirrors the map list in /obj/structure/farming/plant/growth(): elsewhere
 // crops ignore climate and season entirely.
+/// Returns TRUE when the current map is one where climate matters for the almanac.
 /proc/farmers_almanac_climate_matters()
 	return map && (map.ID in list(MAP_NOMADS_CONTINENTAL, MAP_NOMADS_PANGEA, MAP_NOMADS_NEW_WORLD, MAP_NOMADS_MEDITERRANEAN, MAP_NOMADS_EUROPE, MAP_NOMADS_GAIA, MAP_NOMADS_AMERICAS_NORTH, MAP_NOMADS_AMERICAS_SOUTH, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_EUROPE, MAP_NOMADS_EARTH_MEDITERRANEAN, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA, MAP_NOMADS_EARTH_OCEANIA, MAP_NOMADS_EARTH_GREENLAND, MAP_NOMADS_EARTH_ANTARCTICA))
 
 // Same eligibility as crop growth: the climate must suit the crop, and the
 // season must too unless the climate is tropical. Saplings always need both.
+/// Returns TRUE when the almanac entry grows in the climate and season, or indoors for mushrooms.
 /proc/farmers_almanac_grows(list/entry, climate, season_name, inside)
 	var/plant_path = entry[4]
 	if (inside && (ispath(plant_path, /obj/structure/farming/plant/mushroom) || ispath(plant_path, /obj/structure/farming/plant/mushroompsy)))
@@ -102,6 +106,7 @@ var/global/list/farmers_almanac_seed_cache = null
 		return TRUE
 	return (season_name in seasons)
 
+/// Returns a short description of the weather for a weather icon state.
 /proc/farmers_almanac_weather_phrase(icon)
 	switch (icon)
 		if ("snow1") return "light snow"
@@ -114,11 +119,13 @@ var/global/list/farmers_almanac_seed_cache = null
 		if ("sandstorm") return "sandstorms"
 	return "clear skies"
 
+/// Returns the season name formatted for display.
 /proc/farmers_almanac_season_name(season_name)
 	if (season_name in list("WINTER", "SPRING", "SUMMER", "FALL"))
 		return capitalize(lowertext(season_name))
 	return season_name
 
+/// Returns the climate name formatted for display.
 /proc/farmers_almanac_climate_name(climate)
 	switch (climate)
 		if ("sea") return "Coastal"

@@ -6,6 +6,7 @@
 	var/tmp/traits_dirty = TRUE
 //name = cost, exclusions, description
 
+/// Returns TRUE when this mob has the trait tt.
 /mob/proc/find_trait(var/tt = null)
 	if (!tt)
 		return FALSE
@@ -20,6 +21,7 @@ var/global/list/trait_list = trait_list_table()
 
 // Built in a proc: the engine puts every initialised global into one proc
 // with a size limit, and this list is large.
+/// Returns the table of all traits with their costs and descriptions.
 /proc/trait_list_table()
 	return list(
 //	"Lactose Intolerance" = list(-1,list(),"You have the inability to digest dairy products and will get sick when you ingest them. (Get food poisoning from anytype of milk product)"),
@@ -110,6 +112,7 @@ var/global/list/trait_list = trait_list_table()
 
 // Validate player choices, not runtime traits added by climate/background logic.
 // Never mutate legacy choices: the player must explicitly correct them in setup.
+/// Returns text describing what is wrong with trait_choices, or null when they are valid. check_budget also checks the point total.
 /proc/get_trait_selection_error(trait_choices, check_budget = TRUE)
 	if (!islist(trait_choices))
 		return "Invalid trait data. Use Remove in character setup to clear it."
@@ -130,12 +133,14 @@ var/global/list/trait_list = trait_list_table()
 	return null
 
 // Injectable for deterministic fixtures; production uses BYOND's RNG.
+/// Returns a random integer from 1 to upper. Can be replaced in tests.
 /datum/trait_random_source/proc/next_integer(upper)
 	return rand(1, upper)
 
 // Bounded, biased sampling of valid prefixes, not uniform sampling of all sets.
 // The current catalog has 65 entries. Refuse oversized future catalogs rather
 // than silently truncating eligibility or letting a click do unbounded work.
+/// Picks a random set of traits whose costs add up to zero, or returns null if that is not possible.
 /proc/random_zero_point_traits(datum/trait_random_source/random_source = null)
 	if (!islist(trait_list) || trait_list.len > 80)
 		return null

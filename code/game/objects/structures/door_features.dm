@@ -55,6 +55,7 @@
 	icon_state = "item_pet_door"
 	feature = DOOR_FEATURE_PET
 
+/// Returns the item type that installs the given door feature.
 /proc/door_feature_item_type(feature)
 	switch (feature)
 		if (DOOR_FEATURE_PEEPHOLE)
@@ -67,6 +68,7 @@
 			return /obj/item/door_feature/pet_door
 	return null
 
+/// Returns the player-facing name of the given door feature.
 /proc/door_feature_name(feature)
 	switch (feature)
 		if (DOOR_FEATURE_PEEPHOLE)
@@ -190,6 +192,7 @@
 
 // ---- mail slot ------------------------------------------------------------------------
 
+/// Returns TRUE when item I is small enough to post through a mail slot.
 /proc/door_mail_postable(obj/item/I)
 	if (!I)
 		return FALSE
@@ -214,6 +217,7 @@
 	return TRUE
 
 // A wall mailbox, crate or basket standing under the slot catches the post.
+/// Returns the crate or container on turf T that can receive item I from a mail slot, or null.
 /proc/door_mail_receiver(turf/T, obj/item/I)
 	for (var/obj/structure/closet/crate/C in T)
 		if (C.opened || !closet_has_room(C, I, quiet = TRUE))
@@ -252,6 +256,7 @@
 
 // ---- pet door -------------------------------------------------------------------------
 
+/// Returns TRUE when A is a small animal that fits through a pet door.
 /proc/door_pet_sized(atom/movable/A)
 	if (!isliving(A) || ishuman(A))
 		return FALSE
@@ -303,6 +308,7 @@
 /mob/living/human/persistence_runtime_var(key)
 	return key == "peeping_through" || ..()
 
+/// Starts looking through door D's peephole. Returns FALSE if they cannot see through it.
 /mob/living/human/proc/start_peeping(obj/structure/simple_door/D)
 	if (!client || !D || !D.door_can_look_through(src))
 		to_chat(src, SPAN_WARNING("You can't see through \the [D]."))
@@ -317,6 +323,7 @@
 	to_chat(src, SPAN_NOTICE("You look through \the [D]. Move to look away."))
 	return TRUE
 
+/// Stops looking through a peephole and returns the view to this human.
 /mob/living/human/proc/stop_peeping()
 	if (!peeping_through)
 		return
@@ -325,6 +332,7 @@
 		client.perspective = MOB_PERSPECTIVE
 		client.eye = src
 
+/// Updates the view of this human while peeping through a door, ending it if it is no longer possible.
 /mob/living/human/proc/peep_vision()
 	if (!peeping_through)
 		return

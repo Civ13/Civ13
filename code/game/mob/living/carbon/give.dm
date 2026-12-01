@@ -1,3 +1,4 @@
+/// Player verb that offers the item in your active hand to a nearby person.
 /mob/living/human/verb/give(var/mob/living/target in view(1)-usr)
 	set category = "IC"
 	set name = "Give"
@@ -27,6 +28,7 @@
 
 	give_held_item(I, target)
 
+/// Hands the held item I to target if both stay in reach. Returns TRUE when it was accepted.
 /mob/living/human/proc/give_held_item(obj/item/I, mob/living/target)
 	if (QDELETED(src) || QDELETED(target) || QDELETED(I) || incapacitated() || target.incapacitated())
 		return FALSE
@@ -54,6 +56,7 @@
 	return TRUE
 
 // Never stage stacks on a turf: Crossed() can merge a nearby stack into the gift.
+/// Hands the held stack I to target's hands. Returns TRUE on success.
 /mob/living/human/proc/give_held_stack(obj/item/stack/I, mob/living/target)
 	if (!ishuman(target) || target.lying || I.extraction_surface_source)
 		return FALSE
@@ -68,6 +71,7 @@
 			put_in_active_hand(I) || put_in_inactive_hand(I)
 	return FALSE
 
+/// Player verb that invites a nearby person into your faction.
 /mob/living/human/verb/recruit()
 	set category = null
 	set name = "Recruit"
@@ -130,6 +134,7 @@
 	to_chat(user, "[src] accepts your offer. They are now part of [faction].")
 	to_chat(src, "You accept [user]'s offer. You are now part of [faction].")
 
+/// Player verb that changes the faction permissions of a nearby person.
 /mob/living/human/verb/faction_perms()
 	set category = null
 	set name = "Faction Perms"

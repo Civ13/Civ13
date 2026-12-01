@@ -116,6 +116,7 @@ var/global/aqueduct_last_flow = -600
 /obj/structure/aqueduct/proc/carry_level(level)
 	return aqueduct_route_level(get_turf(src), level, raised, underground)
 
+/// Returns the water level an aqueduct would have at turf T, or null when the terrain is too high.
 /proc/aqueduct_route_level(turf/T, level, raised, underground)
 	var/h = terrain_height_at(T)
 	if (underground)
@@ -199,6 +200,7 @@ var/global/aqueduct_last_flow = -600
 	junction_prefix = "pipe_lead"
 	lead_chance = 25
 
+/// Returns the aqueduct piece on turf T other than except, or null.
 /proc/aqueduct_piece_at(turf/T, obj/structure/aqueduct/except)
 	if (!T)
 		return null
@@ -207,6 +209,7 @@ var/global/aqueduct_last_flow = -600
 			return P
 	return null
 
+/// Refreshes the icons of the aqueduct pieces on T and its four neighbours.
 /proc/aqueduct_update_around(turf/T, obj/structure/aqueduct/except)
 	if (!T)
 		return
@@ -220,6 +223,7 @@ var/global/aqueduct_last_flow = -600
 
 // ---- intakes --------------------------------------------------------------
 
+/// Returns TRUE when T is fresh (non-salt) water an aqueduct can draw from.
 /proc/aqueduct_fresh_water(turf/T)
 	if (!istype(T, /turf/floor/beach/water))
 		return FALSE
@@ -276,6 +280,7 @@ var/global/aqueduct_last_flow = -600
 /obj/structure/aqueduct_intake/proc/water_turf()
 	return aqueduct_bank_water(get_turf(src))
 
+/// Returns a fresh water turf next to T, or null when there is none.
 /proc/aqueduct_bank_water(turf/T)
 	if (!T)
 		return null
@@ -330,6 +335,7 @@ var/global/aqueduct_last_flow = -600
 		return
 	aqueduct_flow_all()
 
+/// Recomputes water flow from every aqueduct intake and updates all reached pieces.
 /proc/aqueduct_flow_all()
 	aqueduct_last_flow = world.time
 	var/list/reached = list()
@@ -398,6 +404,7 @@ var/global/aqueduct_last_flow = -600
 
 // Walk the network from intake I. Returns piece = list(level, foul) for every
 // piece the water reaches.
+/// Walks the aqueduct network from intake I and returns the pieces its water reaches.
 /proc/aqueduct_walk(obj/structure/aqueduct_intake/I)
 	. = list()
 	var/turf/start = get_turf(I)
@@ -440,6 +447,7 @@ var/global/aqueduct_last_flow = -600
 			queue[D] = list(max(level, terrain_height_at(below)), is_foul)
 
 // Feed what stands next to a wet piece. Returns TRUE if A took water.
+/// Feeds water from aqueduct piece P into A, such as a trench, fountain or bath.
 /proc/aqueduct_feed(atom/A, obj/structure/aqueduct/P)
 	// A dry canal cut beside the channel floods, if it lies no higher than the water.
 	if (istype(A, /turf/floor/trench))

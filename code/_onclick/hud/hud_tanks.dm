@@ -21,6 +21,7 @@
 	var/obj/structure/turret/tank_turret = null
 
 // The tiles of each station and where they sit.
+/// Returns the HUD tile types and screen locations for a tank crew station.
 /proc/tank_hud_layout(station)
 	switch (station)
 		if (TANK_STATION_DRIVER)
@@ -48,6 +49,7 @@
 // Putting the panel up and taking it down
 
 // Looked at each life tick: which station, if any, is H at?
+/// Checks H's tank crew station and shows, changes or removes the tank HUD to match.
 /datum/hud/proc/watch_tank_station(mob/living/human/H)
 	var/list/S = H.stat == CONSCIOUS ? tank_crew_station(H) : null
 	if (!S)
@@ -63,6 +65,7 @@
 		H.client.screen |= tank_hud
 	refresh_tank_hud()
 
+/// Adds the tank HUD tiles for the current station to H's screen.
 /datum/hud/proc/add_tank_hud(mob/living/human/H)
 	if (tank_hud.len)
 		return
@@ -75,6 +78,7 @@
 	if (H && H.client)
 		H.client.screen |= tank_hud
 
+/// Removes the tank HUD tiles from H's screen.
 /datum/hud/proc/remove_tank_hud(mob/living/human/H)
 	tank_station = null
 	tank_axis = null
@@ -89,6 +93,7 @@
 	tank_hud.Cut()
 
 // Draws one reading on every tile.
+/// Updates the tank HUD tiles with the latest crew readings.
 /datum/hud/proc/refresh_tank_hud()
 	if (!tank_hud.len || !tank_station)
 		return

@@ -73,6 +73,7 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 	return null
 
 // Moves an association to a new key, keeping its position in the list.
+/// Renames the key old_key to new_key in assoc list L, keeping its place.
 /proc/faction_rename_assoc_key(list/L, old_key, new_key)
 	if (!islist(L))
 		return
@@ -90,6 +91,7 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 	L[new_key] = value
 
 // Rewrites faction-name variables on one atom. Returns TRUE if any changed.
+/// Replaces old_name with new_name in the text variables of A. Returns TRUE when something changed.
 /proc/faction_rename_atom_vars(atom/A, old_name, new_name)
 	var/list/V = A.vars
 	var/changed = FALSE
@@ -162,6 +164,7 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 	nation_rename_faction(old_name, new_name)
 	return TRUE
 
+/// Verb to choose a new name for your faction.
 /mob/living/human/proc/rename_own_faction()
 	set name = "Rename Faction"
 	set category = "Faction"
@@ -213,9 +216,11 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 		if (H.civilization == newname && H.client)
 			to_chat(H, "<big>Your faction, <b>[old_name]</b>, has been renamed to <b>[newname]</b> by [src.real_name].</big>")
 
+/// Gives this human the Rename Faction verb.
 /mob/living/human/proc/grant_faction_rename()
 	verbs += /mob/living/human/proc/rename_own_faction
 
+/// Takes the Rename Faction verb away from this human.
 /mob/living/human/proc/remove_faction_rename()
 	verbs -= /mob/living/human/proc/rename_own_faction
 

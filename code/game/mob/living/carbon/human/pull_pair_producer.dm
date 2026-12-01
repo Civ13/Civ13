@@ -12,6 +12,7 @@
 /obj/structure/closet/crate/subtile_pull_pulses_allowed()
 	return type == /obj/structure/closet/crate
 
+/// Turns sub-tile pulling on or off for this mob. Returns FALSE when it cannot change right now.
 /mob/living/human/proc/set_human_subtile_pull(enabled)
 	if (subtile_pull_ownership.owners[src] || human_subtile_transaction || human_subtile_pulse || !human_subtile_shape() || step_x || step_y)
 		return FALSE
@@ -20,6 +21,7 @@
 	human_subtile_pull_enabled = !!enabled
 	return TRUE
 
+/// Returns TRUE when this mob can start or continue a sub-tile pull in direct.
 /mob/living/human/proc/human_subtile_pull_ready(direct)
 	if (!human_subtile_pull_enabled || !human_subtile_enabled || !client || client.mob != src || !client.canmove || !(direct in list(NORTH, SOUTH, EAST, WEST)) || human_subtile_trench_crossing(direct))
 		return FALSE
@@ -40,6 +42,7 @@
 	check.follower = pulling
 	return check.leader_allowed() && check.leaf_allowed()
 
+/// Handles a pulling step toward destination in direct, starting or recovering a pull pair. Returns TRUE if it took over the move.
 /mob/living/human/proc/human_subtile_pull_travel(turf/destination, direct, end_time)
 	if (!human_subtile_pull_ready(direct) || destination != get_step(src, direct) || !human_subtile_authority(client))
 		return FALSE
@@ -83,6 +86,7 @@
 	var/native_inflight = FALSE
 	var/completion_running = FALSE
 
+/// Returns how far A has moved along the pair's direction from origin, or -1 if it is invalid.
 /datum/subtile_pull_pair/proc/progress_of(atom/movable/A, list/origin)
 	var/list/current = subtile_pull_snapshot(A)
 	if (!human_subtile_same(current, current) || current["z"] != origin["z"])
@@ -94,6 +98,7 @@
 		return -1
 	return (progress >= 0 && progress <= 32) ? progress : -1
 
+/// Returns TRUE when actor can start recovering a pair whose members drifted apart.
 /datum/subtile_pull_pair/proc/recovery_ready(mob/living/human/actor)
 	if (orphaned || !registry || !claimed || released || actor != leader || registry.owners[leader] != src || registry.owners[follower] != src || !leader_allowed() || !leaf_allowed() || !subtile_pull_shape(leader) || !subtile_pull_shape(follower) || !human_subtile_same(leader_expected, subtile_pull_snapshot(leader)) || !human_subtile_same(follower_expected, subtile_pull_snapshot(follower)))
 		return FALSE
@@ -103,6 +108,7 @@
 	var/trailing = progress_of(follower, follower_origin)
 	return leading >= 0 && trailing >= 0 && leading >= trailing && leading - trailing <= 2
 
+/// Starts a recovery move for client C until end_time. Returns TRUE when it began.
 /datum/subtile_pull_pair/proc/begin_recovery(client/C, end_time)
 	if (!recovery_ready(leader) || !C || leader.client != C || C.mob != leader || !C.canmove || !C.moving || !isnum(end_time) || !(end_time >= world.time + world.tick_lag && end_time <= world.time + 100))
 		return FALSE
@@ -115,9 +121,11 @@
 	recovery_ordinal = 0
 	return TRUE
 
+/// Returns TRUE when the recovery in progress is still valid and in time.
 /datum/subtile_pull_pair/proc/recovery_valid()
 	return recovering && recovery_ready(leader) && controller_allowed() && !persistence_save_in_progress && world.time <= deadline + world.tick_lag
 
+/// Issues a recovery step of amount to member due at the given time, or null if not allowed.
 /datum/subtile_pull_pair/proc/issue_recovery(atom/movable/member, amount, due)
 	if (!recovery_valid() || issued || recovery_ordinal >= 34 || !(member == leader || member == follower) || !isnum(amount) || amount <= 0 || amount > 2 || amount > progress_of(member, member == leader ? leader_origin : follower_origin) || due < start_time || due > deadline)
 		return null
@@ -133,6 +141,7 @@
 	issued = P
 	return P
 
+/// Attempts one step of member at time due. Returns TRUE when the step was made.
 /datum/subtile_pull_pair/proc/attempt(atom/movable/member, due, amount = 2)
 	var/datum/subtile_pull_capability/P = recovering ? issue_recovery(member, amount, due) : issue(member)
 	if (!P)
@@ -175,11 +184,13 @@
 		return TRUE
 	return observe(P)
 
+/// Returns TRUE when a recovery step by member with capability P still leaves the other member where expected.
 /datum/subtile_pull_pair/proc/recovery_valid_after(atom/movable/member, datum/subtile_pull_capability/P)
 	if (!recovering || !claimed || released || issued != P || P.pair != src || registry.owners[leader] != src || registry.owners[follower] != src || !controller_allowed() || !leader_allowed() || !leaf_allowed() || persistence_save_in_progress || P.armed || !human_subtile_same(P.after, subtile_pull_snapshot(member)))
 		return FALSE
 	return member == leader ? human_subtile_same(follower_expected, subtile_pull_snapshot(follower)) : human_subtile_same(leader_expected, subtile_pull_snapshot(leader))
 
+/// Runs the paced steps of the pull move for this pair, then finishes it.
 /datum/subtile_pull_pair/proc/perform_intent()
 	for (var/i = 1, i <= 16, i++)
 		var/due = start_time + (i - 1) * (deadline - start_time) / 16
@@ -209,6 +220,7 @@
 
 // Sleep whole ticks until a pulse is due. A fractional sleep can wake a tick
 // early, and consume() refuses a pulse before its due time, stopping the pull.
+/// Waits until the world time reaches due.
 /proc/subtile_pull_wait_until(due)
 	while (world.time < due)
 		sleep(world.tick_lag * max(1, -round(0.001 - (due - world.time) / world.tick_lag)))
@@ -216,6 +228,7 @@
 // Catch the2px gap first; then reverse follower-before-leader. The returned
 // sequence contains at most3 physical moves, each at most2px, and never overlaps
 // the two32px footprints. The producer supplies collision/authority per action.
+/// Returns a list of catch-up steps that bring the leading and trailing members back together.
 /proc/subtile_pull_recovery_plan(leading, trailing)
 	var/list/plan = list()
 	if (leading > trailing)
@@ -228,6 +241,7 @@
 		plan += list(list("leader", min(2, leading)))
 	return plan
 
+/// Ends the pull move, runs the cleanup hooks and settles the pair.
 /datum/subtile_pull_pair/proc/finish_intent()
 	if (intent_running || native_inflight || completion_running || intent_completed)
 		return
@@ -253,6 +267,7 @@
 	if (hook_error)
 		throw hook_error
 
+/// Releases the pair when aligned, otherwise starts reverse recovery if the puller can pay for it.
 /datum/subtile_pull_pair/proc/settle_intent()
 	if (release())
 		return
@@ -265,6 +280,7 @@
 		return
 	resolve_after(recovery_grace)
 
+/// Puts the follower's glide size back to what it was before the pull.
 /datum/subtile_pull_pair/proc/restore_follower_glide()
 	if (follower_glide_owned)
 		if (follower && !isDeleted(follower) && follower.glide_size == follower_glide_applied)

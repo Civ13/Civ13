@@ -13,6 +13,7 @@
 	..(gibbed,deathmessage)
 	icon_state = dead_state
 
+/// Adds value to H's taming progress with this animal, if it can be tamed.
 /mob/living/simple_animal/complex_animal/proc/taming(var/mob/living/human/H, var/value = 0)
 	if (!can_be_tamed)
 		return
@@ -30,6 +31,7 @@
 				return
 	else
 		return
+/// Checks whether H has earned enough trust to tame this animal.
 /mob/living/simple_animal/complex_animal/proc/check_tame_stat(var/mob/living/human/H)
 	if (!can_be_tamed)
 		return

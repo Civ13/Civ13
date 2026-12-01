@@ -26,6 +26,7 @@
 // ---- shared helpers ------------------------------------------------------
 
 // The tiles across a swath of the given width, centred on T, across d.
+/// Returns the turfs in a swath of the given width in front of T, facing direction d.
 /proc/farm_swath(turf/T, d, width = 3)
 	. = list()
 	if (!T)
@@ -43,12 +44,14 @@
 			. += S
 
 // A field crop a machine can reap: ripe, alive and not a tree.
+/// Returns TRUE when P is a ripe crop, not a tree, that can be reaped.
 /proc/farm_reapable(obj/structure/farming/plant/P)
 	if (!istype(P) || QDELETED(P) || istype(P, /obj/structure/farming/plant/tree))
 		return FALSE
 	return P.readyHarvest()
 
 // Reaps P where it stands and returns the seed and crop it left on its tile.
+/// Harvests the ripe crop P and returns the list of items it produced.
 /proc/farm_reap(obj/structure/farming/plant/P)
 	var/turf/T = get_turf(P)
 	if (!T || !farm_reapable(P))
@@ -67,6 +70,7 @@
 
 // TRUE when a draft team or a tow could plough T into a field, as the ox
 // plough does (farm_animals.dm).
+/// Returns TRUE when turf T can be ploughed.
 /proc/farm_ploughable(turf/T)
 	if (!T || T.density || T.weather_snow > 0 || (locate(/obj/covers) in T))
 		return FALSE
@@ -81,6 +85,7 @@
 // ---- scythe ---------------------------------------------------------------
 
 // The ripe crops beside A that a scythe stroke from user also reaps.
+/// Returns the ripe crops a scythe swing by user at A would also cut.
 /proc/scythe_sweep_targets(atom/A, mob/user)
 	. = list()
 	if (!farm_reapable(A) || !user)
@@ -220,6 +225,7 @@
 
 // Reaps the ripe crops of a swath across d behind machine M into M, as long as
 // it has room; the rest is left on the ground. Returns the crops reaped.
+/// Reaps ripe crops in a swath in front of machine M, up to cap. Returns how many were reaped.
 /proc/farm_machine_reap(obj/structure/closet/M, d, width, cap)
 	var/reaped = 0
 	for (var/turf/T in farm_swath(get_turf(M), d, width))

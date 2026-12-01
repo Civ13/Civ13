@@ -21,16 +21,19 @@
 /obj/item/weapon/cartography_map/var/chart_ink = "" // packed, one character per chart cell, "" when none
 /obj/item/weapon/cartography_map/var/list/chart_notes = null // list(list("x" = col, "y" = row from the south, "t" = text))
 
+/// Returns the map of ink slot ids to hex colour codes used for cartography marks.
 /proc/cartography_ink_colors()
 	var/static/list/colors = list("1" = "#2a2320", "2" = "#b3261e", "3" = "#2b4f9e", "4" = "#7b3fa0")
 	return colors
 
+/// Returns the map of ink slot ids to player-facing ink colour names.
 /proc/cartography_ink_names()
 	var/static/list/names = list("1" = "black", "2" = "red", "3" = "blue", "4" = "purple")
 	return names
 
 // Checked ink for a chart of count cells: packed, "" when nothing is drawn,
 // or null when it is not valid ink.
+/// Validates a packed ink string for a map of count cells. Returns the cleaned string, or null if it is malformed.
 /proc/cartography_ink_clean(packed, count)
 	if (!istext(packed) || count < 1 || length(packed) > MAP_INK_PACKED_MAX)
 		return null
@@ -48,6 +51,7 @@
 	return painting_pack(plain)
 
 // A checked note, or null.
+/// Returns TRUE when N is a well-formed note with whole-number coordinates inside the cols by rows grid and acceptable text length.
 /proc/cartography_note_valid(list/N, cols, rows)
 	if (!islist(N) || !isnum(N["x"]) || !isnum(N["y"]) || !istext(N["t"]))
 		return FALSE
@@ -55,6 +59,7 @@
 		return FALSE
 	return length(N["t"]) > 0 && length(N["t"]) <= MAP_NOTE_LEN * 4 // sanitized text may hold entities
 
+/// Returns a sanitized copy of the source note list, dropping invalid notes and capping the total. Returns null if nothing remains.
 /proc/cartography_notes_copy(list/source, cols, rows)
 	if (!length(source))
 		return null
@@ -98,6 +103,7 @@
 	M.name = name
 	return TRUE
 
+/// Returns TRUE when the tile user stands on is bright enough to copy map marks.
 /proc/cartography_copy_light(mob/user)
 	var/turf/T = get_turf(user)
 	return T && T.get_lumcount() >= MAP_MARK_LIGHT
@@ -132,6 +138,7 @@
 /////////////////////////////// Printing ///////////////////////////////
 
 // Returns a reason the press can't copy original onto stock, or null.
+/// Returns the reason original cannot be printed onto stock, or null when printing is allowed.
 /proc/cartography_print_problem(obj/item/weapon/cartography_map/original, obj/item/weapon/cartography_map/stock)
 	if (!istype(original) || !istype(stock) || original == stock)
 		return "Both documents must be maps."
@@ -303,6 +310,7 @@
 	var/js = "var IC={[jointext(ink_colors, ",")]},P='[chart_ink]',N=\[[jointext(notes, ",")]\],E=[editing ? 1 : 0],REF='\ref[src]';"
 	return js + painting_draw_script() + cartography_marks_script()
 
+/// Returns the client-side script text used by the cartography marks window.
 /proc/cartography_marks_script()
 	return @{"
 var cv=document.getElementById('m'),g=cv.getContext('2d'),A=(P?unpackArt(P,w*h):new Array(w*h+1).join('0')).split(''),ink='1',mode='ink',down=false,dirty=false;

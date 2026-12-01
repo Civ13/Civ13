@@ -12,6 +12,7 @@
 #define WORMS_PAIN 20 // cramps alone never push pain past this
 #define WORMS_HUNGER 0.04 // extra nutrition lost per tick, about half again an active appetite
 
+/// Runs this human's intestinal worm infection each tick, taking treatment into account.
 /mob/living/human/proc/handle_worms()
 	if (inducedSSD || (status_flags & GODMODE))
 		disease_treatment = 0

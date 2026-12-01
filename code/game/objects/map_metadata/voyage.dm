@@ -1179,6 +1179,7 @@
 
 // TRUE when the puddle on T needs an edge on its dir side: the map edge, a
 // different kind of ground, or the same ground with no puddle of its own.
+/// Returns TRUE when no flooding effect borders turf T in direction dir.
 /proc/flooding_edge_toward(turf/T, dir)
 	var/turf/neighbor = get_step(T, dir)
 	if (!neighbor || neighbor.type != T.type)
@@ -1189,6 +1190,7 @@
 	return TRUE
 
 // Redraws the puddles beside T, so their edges follow one appearing or drying.
+/// Refreshes the flooding effects on turfs next to T, other than except.
 /proc/flooding_refresh_neighbors(turf/T, obj/effect/flooding/except)
 	for (var/dir in cardinal)
 		var/turf/neighbor = get_step(T, dir)

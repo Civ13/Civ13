@@ -9,6 +9,7 @@
 
 /client/var/tmp/no_death_notices = FALSE
 
+/// Returns the death notice text that ghosts see when H dies.
 /proc/death_notice_text(mob/living/human/H, mob/observer/ghost/G)
 	if (G && G.is_spirit()) // spirit_observe.dm: spirits learn who, not where
 		return "<span class='deadsay'><b>[H.get_visible_name()]</b> has died.</span>"
@@ -18,9 +19,11 @@
 	return "<span class='deadsay'><b>[round_fact_name(H)]</b> has died[where].[link]</span>"
 
 // Only player characters: a body with a mind or a key.
+/// Returns TRUE when a death notice should be sent for H.
 /proc/death_notice_wanted(mob/living/human/H)
 	return istype(H) && !istype(H, /mob/living/human/corpse) && (H.mind || H.ckey)
 
+/// Sends a death notice for H to every ghost that wants one. Returns the number sent.
 /proc/send_death_notices(mob/living/human/H)
 	var/n = 0
 	if (!death_notice_wanted(H))
@@ -34,10 +37,12 @@
 		n++
 	return n
 
+/// Death hook that sends ghosts a notice that H died. Always returns TRUE.
 /hook/death/proc/ghost_death_notices(mob/living/human/H, gibbed)
 	send_death_notices(H)
 	return TRUE
 
+/// Ghost verb that toggles hearing who dies and where.
 /mob/observer/ghost/verb/toggle_death_notices()
 	set name = "Toggle Death Notices"
 	set category = "Ghost"
@@ -55,10 +60,12 @@
 
 /datum/fallen_roll/var/list/last_words = list() // name -> text, team rounds
 
+/// Returns text cleaned and trimmed as last words, or null when empty.
 /proc/clean_last_words(text)
 	text = trim(sanitize(text, LAST_WORDS_MAX))
 	return length(text) ? text : null
 
+/// Makes this mob speak their last words to people within three tiles and records them for the fallen roll.
 /mob/living/human/proc/say_last_words(text)
 	text = clean_last_words(text)
 	if (!text)
@@ -92,6 +99,7 @@
 	death()
 	to_chat(src, "<span class = 'notice'>You have given up life and succumbed to death.</span>")
 
+/// Returns the last words lines shown for the fallen roll, capped to a few entries.
 /datum/fallen_roll/proc/last_words_lines()
 	var/list/out = list()
 	var/shown = 0
@@ -101,6 +109,7 @@
 		out += "<b>[name]</b>: \"[last_words[name]]\""
 	return out
 
+/// Round end hook that announces the fallen roll's last words.
 /hook/roundend/proc/announce_last_words()
 	if (!fallen_roll)
 		return TRUE
@@ -118,6 +127,7 @@
 // whether a defibrillator could still help.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns readable text for how long ago something happened, given deciseconds.
 /proc/time_since_death_text(deciseconds)
 	var/minutes = round(deciseconds / 600)
 	if (minutes < 1)
@@ -129,9 +139,11 @@
 
 // FALSE when nothing can bring them back; wounds or blood loss that only
 // need treating first still count as revivable (resuscitation.dm).
+/// Returns TRUE when this mob is dead and nothing prevents reviving them.
 /mob/living/human/proc/revivable_now()
 	return stat == DEAD && !resuscitation_blocker(FALSE)
 
+/// Returns lines describing how long ago this mob died and whether they can be revived, for user.
 /mob/living/human/proc/death_time_lines(mob/user)
 	var/list/out = list()
 	if (stat != DEAD || !timeofdeath || timeofdeath > world.time)

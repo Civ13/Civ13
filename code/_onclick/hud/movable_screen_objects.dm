@@ -101,6 +101,7 @@
 		. = screen_half(2)+1
 
 //Debug procs
+/// Debug verb that spawns a test screen object that snaps to the HUD grid.
 /client/proc/test_snap_UI()
 	set category = "Debug"
 	set name = "Spawn Snap UI Object"

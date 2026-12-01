@@ -8,11 +8,13 @@
 // only: it drops when either modem loses power, is unfastened or taken away,
 // and every call drops on a save or restart. Nothing ticks.
 
+/// Returns the table of data modems on the LAN.
 /proc/computer_modems()
 	return computer_lan_table("modems")
 
 // Every pole on the run of line that start is on: poles three tiles apart in a
 // row or column are wired together, and so are poles beside each other.
+/// Returns the connected phone line poles reachable from start.
 /proc/computer_pole_component(obj/structure/phoneline/start)
 	. = list(start)
 	var/cursor = 1
@@ -75,6 +77,7 @@
 	return var_name == "peer" || ..()
 
 // A number no other modem has, or 0 when the four-digit range is used up.
+/// Returns a modem number that no data modem uses yet.
 /proc/computer_free_modem_number()
 	var/list/taken = list()
 	for (var/obj/structure/data_modem/D in computer_modems())

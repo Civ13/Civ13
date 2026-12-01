@@ -133,6 +133,7 @@
 			return C
 	return null
 
+/// Returns TRUE when material is a masonry material such as stone or brick.
 /proc/building_masonry(material)
 	return lowertext("[material]") in list("stone", "brick", "concrete", "marble", "sandstone", "granite", "basalt")
 
@@ -152,12 +153,14 @@
 				if (B.brace_distance == i && B.dir == turn(side, 180) && B.brace_works() && building_brace_target(home, B))
 					. += B
 
+/// Returns the support tier bonus given by braces attached to W, or 0.
 /proc/building_brace_tier_bonus(atom/W)
 	for (var/obj/structure/building_brace/B in building_braces(W))
 		if (B.brace_tier)
 			return B.brace_tier
 	return 0
 
+/// Returns the greatest reach among braces attached to W.
 /proc/building_brace_reach(atom/W)
 	var/best = 0
 	for (var/obj/structure/building_brace/B in building_braces(W))

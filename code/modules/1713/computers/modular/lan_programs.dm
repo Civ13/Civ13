@@ -8,13 +8,16 @@
 // last 50 lines, never saved. Hosting a chat or board server, which publishes
 // to everyone on the network, needs a Discord-verified account.
 
+/// Returns the names of the programs available on the LAN.
 /proc/computer_lan_programs()
 	return list("net", "mail", "chat", "board", "factory", "dir", "web", "market", "registry", "smarthome")
 
+/// Returns the list of actions accepted by the LAN programs.
 /proc/computer_lan_actions()
 	return list("net_rename", "net_service", "mail_send", "mail_open", "mail_delete", "mail_close", "chat_join", "chat_send",
 		"board_join", "board_thread", "board_post", "board_back", "board_delete", "factory_refresh") + computer_site_actions()
 
+/// Returns the form fields required for a LAN program action.
 /proc/computer_lan_action_fields(action)
 	switch (action)
 		if ("net_rename")
@@ -32,10 +35,12 @@
 	return computer_site_action_fields(action)
 
 // Services in the order the Network program offers them.
+/// Returns every LAN service type.
 /proc/computer_all_services()
 	return list(COMPUTER_SERVICE_MAIL, COMPUTER_SERVICE_CHAT, COMPUTER_SERVICE_BOARD, COMPUTER_SERVICE_TERMINALS,
 		COMPUTER_SERVICE_REGISTRY, COMPUTER_SERVICE_WEB, COMPUTER_SERVICE_MARKET)
 
+/// Returns the display name for a LAN service.
 /proc/computer_service_name(service)
 	switch (service)
 		if (COMPUTER_SERVICE_MAIL)
@@ -55,6 +60,7 @@
 	return service
 
 // Publishing to the whole network needs a verified account.
+/// Returns TRUE when using the service needs a verified user.
 /proc/computer_service_needs_verified(service)
 	return service in list(COMPUTER_SERVICE_CHAT, COMPUTER_SERVICE_BOARD, COMPUTER_SERVICE_WEB, COMPUTER_SERVICE_MARKET)
 
@@ -182,6 +188,7 @@
 		if (M.active_program == program && (!server || M.viewed_server(program) == server))
 			M.refresh_windows()
 
+/// Returns TRUE when H is muted from in-character chat.
 /proc/computer_muted(mob/living/human/H)
 	return H && H.client && H.client.prefs && (H.client.prefs.muted & MUTE_IC)
 

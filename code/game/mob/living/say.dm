@@ -3,18 +3,23 @@
 var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 	":B", ":L", ":R", ":T", ":F")
 
+/// Returns TRUE when this mob can use the binary channel. FALSE by default.
 /mob/living/proc/binarycheck()
 	return FALSE
 
+/// Returns the language this mob speaks by default.
 /mob/living/proc/get_default_language()
 	return default_language
 
+/// Returns TRUE when this mob is muzzled. FALSE by default.
 /mob/living/proc/is_muzzled()
 	return FALSE
 
+/// Hook that lets dental work change message. Returns it unchanged by default.
 /mob/living/proc/dental_speech(message)
 	return message
 
+/// Applies speech problems to message and returns the result with the speech verb, keeping radio prefixes.
 /mob/living/proc/handle_speech_problems(var/message, var/verb)
 
 	var/prefix = ""
@@ -44,12 +49,14 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 	returns[3] = speech_problem_flag
 	return returns
 
+/// Returns a list of the sound and volume used for speech. Empty by default.
 /mob/living/proc/handle_speech_sound()
 	var/list/returns[2]
 	returns[1] = null
 	returns[2] = null
 	return returns
 
+/// Returns the speech verb for a message ending in ending, such as exclaims for an exclamation mark.
 /mob/living/proc/get_speech_ending(verb, var/ending)
 	if (ending=="!")
 		return pick("exclaims","shouts","yells")
@@ -208,6 +215,7 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 				playsound(src, "sound/voice/speech/inspector.ogg", 75)
 	return TRUE
 
+/// Sends message as sign language to everyone who can see this mob.
 /mob/living/proc/say_signlang(var/message, var/verb="gestures", var/datum/language/language)
 	for (var/mob/O in viewers(src, null))
 		O.hear_signlang(message, verb, language, src)
@@ -216,5 +224,6 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 /obj/effect/speech_bubble
 	var/mob/parent
 
+/// Returns the name this mob's voice is heard as.
 /mob/living/proc/GetVoice()
 	return name

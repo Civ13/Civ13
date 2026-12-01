@@ -48,6 +48,7 @@
 	flammable = FALSE
 
 // Nickel and cobalt found in one mined wall, independent of the other ore rolls.
+/// Rolls for nickel and cobalt ore finds when mining this turf, adding them to rubble. Returns the total amount found.
 /turf/proc/mining_alloy_ores(mob/living/human/H, list/rubble = null)
 	. = 0
 	if (!map || map.ordinal_age < NICKEL_ORE_AGE)

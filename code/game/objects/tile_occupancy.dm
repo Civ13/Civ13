@@ -10,6 +10,7 @@
 /obj/covers/proc/is_floor_cover()
 	return !wall && layer < 2.1
 
+/// Returns TRUE when path is a floor cover type, not a wall.
 /proc/cover_type_is_floor(path)
 	if (!ispath(path, /obj/covers))
 		return FALSE
@@ -27,6 +28,7 @@
 /obj/covers/proc/is_subfloor()
 	return type == /obj/covers/repairedfloor
 
+/// Returns the floor cover on turf T, or null.
 /proc/tile_floor_cover(turf/T)
 	if (!T)
 		return null
@@ -40,6 +42,7 @@
 /proc/tile_has_floor(turf/T)
 	return isfloor(T) || tile_floor_cover(T)
 
+/// Returns TRUE when this atom occupies a wall slot. FALSE by default.
 /atom/proc/takes_wall_slot()
 	return FALSE
 
@@ -55,6 +58,7 @@
 /obj/structure/wallframe/takes_wall_slot()
 	return TRUE
 
+/// Returns the wall or wall-slot object on turf T, or null.
 /proc/tile_wall_piece(turf/T)
 	if (!T)
 		return null

@@ -1,4 +1,5 @@
 // Exact Client::envelope serialization; service authentication is checked first.
+/// Returns TRUE when value is a valid identifier text within the length limit.
 /proc/extraction_ipc_identifier(value, digits_only = FALSE, limit = 96)
 	if (!istext(value) || !length(value) || length(value) > limit) return FALSE
 	var/alphabet = digits_only ? "0123456789" : "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
@@ -6,11 +7,13 @@
 		if (!findtextEx(alphabet, copytext(value, i, i + 1))) return FALSE
 	return TRUE
 
+/// Returns TRUE when action is one of the supported outside request actions.
 /proc/extraction_ipc_action(action)
 	return action in list("link.challenge", "link.complete", "stash.inspect", "stash.detail", "room.inspect", "room.quote", "room.manage", "insurance.inspect", "trade.quote", "trade.confirm", "trade.status", "market.browse", "market.list", "market.buy", "market.cancel")
 
 // length() and copytext() use byte positions. Round-trip each codepoint to
 // reject malformed/noncanonical UTF-8 without changing the ASCII crypto wire.
+/// Returns TRUE when reason is valid printable text of limited length.
 /proc/extraction_ipc_reason(reason)
 	if (!istext(reason) || !length(reason) || length(reason) > 128) return FALSE
 	var/position = 1
@@ -22,6 +25,7 @@
 		position += length(character)
 	return TRUE
 
+/// Returns TRUE when a reply result is well formed and matches the request it answers.
 /proc/extraction_ipc_receipt(list/result, request_id, discord_id, request_digest, depth = 0)
 	if (!islist(result) || result.len != 8 || depth > 64) return FALSE
 	for (var/field in list("protocol", "request_id", "discord_id", "action", "request_digest", "status", "reason", "data"))
@@ -37,6 +41,7 @@
 		return extraction_ipc_receipt(original, original["request_id"], discord_id, original["request_digest"], depth + 1)
 	return TRUE
 
+/// Parses the request bytes into a validated request list, or null when invalid.
 /proc/extraction_ipc_request(list/bytes)
 	if (!islist(bytes) || !length(bytes) || length(bytes) > 8192) return null
 	var/text = ""
@@ -113,6 +118,7 @@
 	return request
 
 // Shared by authenticated transport and ordinary server-local market callers.
+/// Returns TRUE when a market request payload has a valid sale kind and item list.
 /proc/extraction_market_payload_valid(list/payload)
 	if (!islist(payload) || payload.len != 2 || !("sale_kind" in payload)) return FALSE
 	if (payload["sale_kind"] in list("server_buyback", "player_listing"))

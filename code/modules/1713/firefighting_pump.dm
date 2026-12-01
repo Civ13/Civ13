@@ -208,6 +208,7 @@
 	addtimer(CALLBACK(src, PROC_REF(check_tether)), 1)
 
 // A wall stops water: a dense turf, or a solid wall built on the tile.
+/// Returns TRUE when turf T blocks a water jet.
 /proc/fire_jet_blocked(turf/T)
 	if (!T || T.density)
 		return TRUE
@@ -218,6 +219,7 @@
 
 // Where a jet aimed at the target comes down: the target's tile, or the last
 // open tile before a wall or the end of the jet's reach.
+/// Returns the turf where a water jet from one atom toward target lands, limited by reach.
 /proc/fire_jet_landing(atom/from, atom/target, reach = FIRE_PUMP_RANGE)
 	var/turf/start = get_turf(from)
 	var/turf/aim = get_turf(target)
@@ -235,6 +237,7 @@
 	return landing
 
 // What a jet does where it lands. Returns the number of fires put out.
+/// Puts out the fires on turf T with a water jet. Returns how many were put out.
 /proc/fire_jet_hit(turf/T)
 	if (!T)
 		return 0

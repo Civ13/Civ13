@@ -280,6 +280,7 @@
 
 // Extra time to climb down over the edge on side direction of T: a shut
 // railing along it is in the way (edge_climbing.dm).
+/// Returns the extra climb delay for crossing a railing at T when moving in direction.
 /proc/railing_climb_delay(turf/T, direction)
 	if (!T)
 		return 0
@@ -292,6 +293,7 @@
 
 // Why a railing of new_type can't be built along side `facing` of T, or null.
 // facing is a direction, or the builder, whose facing is the side.
+/// Returns the reason a railing of new_type cannot be built at T facing the given way, or null.
 /proc/railing_build_refusal(turf/T, new_type, facing)
 	if (!T || !ispath(new_type, /obj/structure/railing))
 		return null
@@ -335,6 +337,7 @@
 
 // Shots fly over a railing. Coming in across a masonry balustrade, some stop
 // in it when the person behind it is lying down (castle_defences.dm asks).
+/// Returns whether the masonry railing R covers against projectile P, passing it or giving cover.
 /proc/railing_cover_verdict(obj/structure/railing/built/R, obj/item/projectile/P)
 	if (!R.masonry_cover)
 		return DIRECTIONAL_COVER_PASS

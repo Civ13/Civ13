@@ -47,10 +47,12 @@
 // Every way a lock can be beaten without its key, code or maker.
 var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", "cut", "force", "untie", "search")
 
+/// Returns TRUE when this lock refuses the given method of opening.
 /datum/lock/proc/refuses_method(method)
 	return refuses && (("all" in refuses) || (method in refuses))
 
 // Tells the user the lock won't give to this method; TRUE when it refused.
+/// Tells user this lock refuses the method, if it does. Returns TRUE when refused.
 /datum/lock/proc/refuse(method, mob/user)
 	if (!refuses_method(method))
 		return FALSE
@@ -58,6 +60,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		to_chat(user, SPAN_WARNING("This [name()] is too well made: [lock_defeat_refusal(method)]."))
 	return TRUE
 
+/// Returns the explanation shown when a lock refuses the given opening method.
 /proc/lock_defeat_refusal(method)
 	switch (method)
 		if ("pick", "skeleton")
@@ -76,6 +79,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			return "there is no catch you can find"
 	return "it won't give"
 
+/// Returns the player-facing name of this lock's kind.
 /datum/lock/proc/name()
 	switch (kind)
 		if (LOCK_PIN)
@@ -100,17 +104,21 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			return "hidden catch"
 	return "lock"
 
+/// Returns TRUE when this lock is opened by a key.
 /datum/lock/proc/keyed()
 	return !!family
 
+/// Returns TRUE when this lock uses a combination.
 /datum/lock/proc/is_combination()
 	return kind == LOCK_COMBINATION || kind == LOCK_COMBO_PADLOCK
 
 // A hand on the inner side of a door works the lock without a key. Padlocks,
 // knots and seals hang outside: the inside has nothing to turn.
+/// Returns TRUE when this kind of lock has a thumb turn.
 /datum/lock/proc/has_thumb_turn()
 	return kind in list(LOCK_PIN, LOCK_WARDED, LOCK_TUMBLER, LOCK_LATCH, LOCK_COMBINATION)
 
+/// Returns the overlay icon state for this lock, for a container if container is TRUE.
 /datum/lock/proc/overlay_state(container = FALSE)
 	if (container)
 		switch (kind)
@@ -138,6 +146,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 // Whether the lock stops this user getting in. Seals never stop anyone; a
 // hidden catch stops whoever hasn't found it.
+/// Returns TRUE when this lock currently blocks opening.
 /datum/lock/proc/blocks()
 	if (kind == LOCK_SEAL)
 		return FALSE
@@ -145,9 +154,11 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return TRUE
 	return locked
 
+/// Returns TRUE when user knows how to work this latch, being its owner or having learned it.
 /datum/lock/proc/catch_known(mob/user)
 	return user && (user.answers_to_name(owner_name) || (known_by && user.any_name_in(known_by)))
 
+/// Records that user has learned how to work this latch.
 /datum/lock/proc/learn_catch(mob/user)
 	if (!user)
 		return
@@ -156,6 +167,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	known_by |= user.real_name
 
 // The cut on a key or a keychain that fits this lock, or null.
+/// Returns the key held in W, or on a keychain in W, that matches this lock, or null.
 /datum/lock/proc/matching_key(obj/item/W)
 	if (!keyed())
 		return null
@@ -170,10 +182,12 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			return K
 	return null
 
+/// Returns TRUE when W is a skeleton key that fits this lock.
 /datum/lock/proc/skeleton_key(obj/item/W)
 	var/obj/item/weapon/key/K = W
 	return istype(K) && K.skeleton && K.key_family == family && family == "warded"
 
+/// Asks user to set the lock's combination of 3 or 4 symbols. Returns TRUE if it was set.
 /datum/lock/proc/set_combination(mob/user)
 	var/value = player_input(user, "Set the combination (3 or 4 symbols):", name(), combo, "text", null, TRUE)
 	if (isnull(value))
@@ -186,6 +200,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	to_chat(user, SPAN_NOTICE("You set the combination to <b>[combo]</b>."))
 	return TRUE
 
+/// Returns the lock's code, generating one on first use.
 /datum/lock/proc/new_code()
 	if (!code)
 		code = rand(100000, 999999)
@@ -202,6 +217,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 /obj/structure/storage_container
 	var/datum/lock/fitted_lock = null
 
+/// Returns the lock fitted to host, or null.
 /proc/host_lock(atom/host)
 	if (istype(host, /obj/structure/simple_door))
 		var/obj/structure/simple_door/D = host
@@ -214,6 +230,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return S.fitted_lock
 	return null
 
+/// Fits lock L to host and updates its overlays.
 /proc/host_set_lock(atom/host, datum/lock/L)
 	if (istype(host, /obj/structure/simple_door))
 		var/obj/structure/simple_door/D = host
@@ -228,9 +245,11 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		S.fitted_lock = L
 		host_lock_overlay(S)
 
+/// Returns TRUE when host is a door.
 /proc/host_is_door(atom/host)
 	return istype(host, /obj/structure/simple_door)
 
+/// Returns TRUE when host, a door or closet, is shut.
 /proc/host_is_shut(atom/host)
 	if (istype(host, /obj/structure/simple_door))
 		var/obj/structure/simple_door/D = host
@@ -242,6 +261,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 // Which side of a door's lock the user is on: "key", "thumb" or "both" (in
 // the doorway). Containers are always worked from outside.
+/// Returns which side of host's lock user can reach: key, both or a side name.
 /proc/host_lock_side(atom/host, datum/lock/L, mob/user)
 	if (!host_is_door(host) || !L || !L.side)
 		return "key"
@@ -289,6 +309,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return !faction_door_admits(M)
 
 // A host that already has a lock of another system takes no fitted lock.
+/// Returns TRUE when host already has another kind of lock.
 /proc/host_has_other_lock(atom/host)
 	if (istype(host, /obj/structure/simple_door))
 		var/obj/structure/simple_door/D = host
@@ -304,6 +325,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return C.custom_code != 0 || istype(C, /obj/structure/closet/coffin) || istype(C, /obj/structure/closet/old_coffin) || istype(C, /obj/structure/closet/hideout)
 	return FALSE
 
+/// Updates the lock overlay shown on O.
 /proc/host_lock_overlay(obj/O)
 	var/datum/lock/L = host_lock(O)
 	if (O.vars["lock_image"])
@@ -330,6 +352,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 // The single check every host asks before letting someone open it by hand.
 // Works the thumb-turn, asks for a combination, unties a knot or searches for
 // a catch as needed. Returns TRUE when the user may open it now.
+/// Handles user using their bare hands on host's lock. Returns TRUE if they can open it.
 /proc/lock_hand_access(atom/host, mob/living/human/user, silent = FALSE)
 	var/datum/lock/L = host_lock(host)
 	if (!L)
@@ -396,6 +419,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return FALSE
 
 // Locking without a key: thumb-turns from inside, combination dials and knots.
+/// Handles user locking host by hand. Returns TRUE if it was locked.
 /proc/lock_hand_lock(atom/host, mob/living/human/user)
 	var/datum/lock/L = host_lock(host)
 	if (!L || !user)
@@ -437,10 +461,12 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 // Every host's attackby runs this first; TRUE means the item was handled.
 // How many times longer picking, cutting or forcing the lock on host takes:
 // a ship's strongbox is built to hold (naval/plunder.dm).
+/// Returns the time multiplier for working on host's lock.
 /proc/lock_time_factor(atom/host)
 	var/obj/structure/closet/C = host
 	return istype(C) ? max(1, C.lock_hardness) : 1
 
+/// Handles user using item W on host's lock, such as fitting a lock or using a key. Returns TRUE if handled.
 /proc/lock_attackby(atom/host, obj/item/W, mob/living/human/user)
 	if (!istype(user) || !W)
 		return FALSE
@@ -488,6 +514,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return TRUE
 	return FALSE
 
+/// Returns the tool quality needed to fit a lock of this kind, or 0 if none.
 /proc/lock_fit_tool(kind)
 	switch (kind)
 		if (LOCK_PIN, LOCK_CATCH)
@@ -496,6 +523,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 			return TOOL_SCREWDRIVER
 	return 0
 
+/// Returns the player-facing name of a lock fitting tool quality.
 /proc/lock_tool_name(quality)
 	switch (quality)
 		if (TOOL_HAMMER)
@@ -505,10 +533,12 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return "tool"
 
 // A jail door keyed when it was built still has room for a padlock on a hasp.
+/// Returns TRUE when host is a jail door that takes a hasp padlock of this kind.
 /proc/host_takes_hasp_lock(atom/host, kind)
 	return istype(host, /obj/structure/simple_door/key_door/custom/jail) && (kind == LOCK_PADLOCK || kind == LOCK_COMBO_PADLOCK)
 
 // Fitting and completion must enforce the same compatibility and shut-host rules.
+/// Returns TRUE when a lock of this kind may be fitted to host, telling user why if not.
 /proc/lock_fit_allowed(atom/host, kind, mob/living/human/user)
 	var/datum/lock/L = host_lock(host)
 	if (L && !(L.kind == LOCK_SEAL && kind == LOCK_SEAL))
@@ -522,6 +552,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		return FALSE
 	return TRUE
 
+/// Fits lock item F onto host for user, taking time and the right tool. Returns TRUE on success.
 /proc/fit_lock(atom/host, obj/item/fitted_lock/F, mob/living/human/user)
 	if (!lock_fit_allowed(host, F.lock_kind, user))
 		return FALSE
@@ -555,6 +586,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	user.visible_message(SPAN_NOTICE("[user] fits \a [L.name()] to \the [host]."), SPAN_NOTICE("You fit the [L.name()][host_is_door(host) && L.has_thumb_turn() ? ". Its keyhole faces your side; the other side has a thumb-turn" : ""]."))
 	return TRUE
 
+/// Has user try to pick lock L on host with lockpick P. Returns TRUE if it was opened.
 /proc/pick_lock(atom/host, datum/lock/L, obj/item/weapon/lockpick/P, mob/living/human/user)
 	if (!L.keyed() || !L.locked)
 		to_chat(user, SPAN_WARNING("There is nothing here to pick."))
@@ -590,6 +622,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return FALSE
 
 // Cracking a combination by listening to the dial.
+/// Has user try to crack the combination lock on host by listening to the dial. Returns TRUE on success.
 /proc/crack_combination(atom/host, mob/living/human/user)
 	var/datum/lock/L = host_lock(host)
 	if (!L || !L.is_combination() || !L.locked)
@@ -606,6 +639,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	to_chat(user, SPAN_WARNING("You lose count of the clicks."))
 	return FALSE
 
+/// Has user cut lock L off host with tool W. Returns TRUE if the lock was removed.
 /proc/cut_lock(atom/host, datum/lock/L, obj/item/W, mob/living/human/user)
 	if (L.refuse("cut", user))
 		return FALSE
@@ -617,6 +651,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return TRUE
 
 // Prising a locked container open breaks the lock and dents the container.
+/// Has user force host open past lock L using tool W. Returns TRUE on success.
 /proc/force_lock(atom/host, datum/lock/L, obj/item/W, mob/living/human/user)
 	if (L.refuse("force", user))
 		return FALSE
@@ -633,6 +668,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 // Slipping a thin blade between door and frame to push a spring latch back.
 // It only works on a latch: a deadbolt can't be pushed.
+/// Has user try to slip W into the gap to push back the latch of lock L on host. Returns TRUE on success.
 /proc/shim_latch(atom/host, datum/lock/L, obj/item/W, mob/living/human/user)
 	if (host_lock_side(host, L, user) != "key")
 		return lock_hand_access(host, user)
@@ -649,6 +685,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return FALSE
 
 // The same fitted lock may have become locked while the removal waited.
+/// Returns TRUE when user may remove lock L from host, telling them to unlock it first if not.
 /proc/lock_removal_allowed(atom/host, datum/lock/L, mob/living/human/user)
 	var/where = host_lock_side(host, L, user)
 	if (L.blocks() && where == "key" && !(L.kind == LOCK_CATCH && L.catch_known(user)))
@@ -657,6 +694,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return TRUE
 
 // Taking a lock off: from inside, or while it is open, with its tool.
+/// Has user remove the lock from host and drop it as an item. Returns TRUE on success.
 /proc/remove_lock(atom/host, mob/living/human/user)
 	var/datum/lock/L = host_lock(host)
 	if (!L)
@@ -681,6 +719,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	return TRUE
 
 // A broken seal leaves nothing worth keeping; everything else comes off whole.
+/// Turns lock L into a lock item on turf T and returns it, or null.
 /proc/lock_to_item(datum/lock/L, turf/T)
 	if (!L || !L.item_type || (L.kind == LOCK_SEAL && !L.locked) || !T)
 		return null
@@ -692,6 +731,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		F.refuses = L.refuses.Copy()
 	return F
 
+/// Shows user what they can tell about the lock on host when examining it.
 /proc/lock_examine(atom/host, mob/user)
 	var/datum/lock/L = host_lock(host)
 	if (!L || !user || get_dist(user, host) > 2)
@@ -760,6 +800,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	if (ishuman(usr) && !usr.incapacitated() && usr.Adjacent(src))
 		remove_lock(src, usr)
 
+/// Handles user using the lock verb on host, such as locking or unlocking it. Returns TRUE if handled.
 /proc/lock_verb_use(atom/host, mob/user)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.incapacitated() || !H.Adjacent(host))
@@ -1111,6 +1152,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	var/mapped_lock_locked = TRUE
 	var/list/mapped_lock_refuses = null
 
+/// Fits the lock a mapper preset on O and returns the new lock item, or null if none applies.
 /proc/host_apply_mapped_lock(obj/O)
 	var/path = O.vars["mapped_lock"]
 	if (!path || host_lock(O) || !ispath(path, /obj/item/fitted_lock))

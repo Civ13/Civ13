@@ -5,10 +5,12 @@
 // (permits, plates, warrants, deeds: any book the clerk names) are written
 // only at the registry's own console and read by everyone it reaches.
 
+/// Returns the list of website and marketplace program actions.
 /proc/computer_site_actions()
 	return list("web_open", "web_page", "web_back", "market_join", "market_post", "market_delete",
 		"registry_join", "registry_book", "registry_search", "registry_save", "registry_delete", "home_hub", "home_command")
 
+/// Returns the form fields required for a site program action.
 /proc/computer_site_action_fields(action)
 	switch (action)
 		if ("web_page")
@@ -51,6 +53,7 @@
 	return list("hosts" = hosts)
 
 // A web server's page names (without the WWW- prefix), in drive order.
+/// Returns the web pages stored as files on computer module D.
 /proc/computer_site_pages(obj/item/computer_module/D)
 	. = list()
 	var/prefix_length = length(COMPUTER_WEB_PREFIX)

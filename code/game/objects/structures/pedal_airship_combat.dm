@@ -42,12 +42,14 @@
 	return pedal_airship_can_lift(bicycle_load_ratio(bicycle_carried_weight(H), H.getStatCoeff("strength")) / max(0.01, bag_lift()))
 
 // Projectiles that set the gas alight.
+/// Returns TRUE when projectile P is of a kind that ignites gas.
 /proc/projectile_ignites_gas(obj/item/projectile/P)
 	return istype(P, /obj/item/projectile/arrow/arrow/fire) || istype(P, /obj/item/projectile/arrow/bolt/fire) || istype(P, /obj/item/projectile/bullet/shotgun/incendiary)
 
 // Called by the projectile code for every ground turf a projectile crosses
 // while something flies overhead. Returns what it struck (the turf under an
 // aircraft or airship, or an airship's rider), else null.
+/// Returns the turf where projectile P hits an aircraft overhead at T, or null.
 /proc/airborne_overhead_hit(obj/item/projectile/P, turf/T)
 	if (airborne_aircraft.len && aircraft_overhead_fire(P, T))
 		return T
@@ -59,6 +61,7 @@
 		return air_hull_overhead_fire(P, T)
 	return null
 
+/// Returns the turf where projectile P hits a pedal airship overhead at T, or null.
 /proc/pedal_airship_overhead_fire(obj/item/projectile/P, turf/T)
 	if (!P || !T || P.is_shrapnel)
 		return null
@@ -157,6 +160,7 @@
 // glass bottles burst where they land, so a lit firebomb sets the ground alight.
 
 // The airship user rides aloft, or null.
+/// Returns the aloft pedal airship user is riding, or null.
 /proc/aloft_airship_ridden_by(mob/user)
 	if (!user)
 		return null
@@ -167,6 +171,7 @@
 
 // The ground turf under user when user rides an airship aloft or stands on
 // a crewed airship's deck (air_hull.dm), else null.
+/// Returns the ground turf beneath the airship or air deck user is on, or null.
 /proc/airborne_ground_under(mob/user)
 	var/obj/structure/vehicle/bicycle/airship/S = aloft_airship_ridden_by(user)
 	if (S)
@@ -176,6 +181,7 @@
 
 // Open air clicked from a gondola or deck means what is seen through it: the
 // first solid turf under it. Anything else is aimed at as it is.
+/// Returns the turf user is aiming at when firing from the air at T, projected down to the ground.
 /proc/airborne_aim_turf(mob/user, turf/T)
 	var/turf/here = get_turf(user)
 	if (!T || !here || T.z != here.z || !air_hull_open_air(T) || !airborne_ground_under(user))
@@ -185,6 +191,7 @@
 
 // Where a shot or throw by user at target starts: the ground under the
 // gondola or deck when target is on that ground.
+/// Returns the turf a projectile launched by user at target starts from, or null.
 /proc/airborne_launch_turf(mob/user, atom/target)
 	var/turf/T = get_turf(target)
 	if (!T)
@@ -195,6 +202,7 @@
 	return G
 
 // TRUE when firer shoots from a gondola or deck over start.
+/// Returns TRUE when a shot by firer starting at start came from a rider's own airship.
 /proc/pedal_airship_rider_shot(mob/firer, turf/start)
 	var/turf/G = airborne_ground_under(firer)
 	return G && G == start
@@ -223,6 +231,7 @@
 	tree.try_destroy()
 
 // A tree came down: an airship snagged in it falls with it.
+/// Frees pedal airships snagged on a tree at turf T that is gone.
 /proc/pedal_airship_tree_gone(turf/T)
 	for (var/obj/structure/vehicle/bicycle/airship/S in aloft_pedal_airships)
 		if (S.snagged && S.ground_turf() == T)

@@ -13,9 +13,11 @@
 /mob/living/human/var/tmp/sprinting = FALSE
 /mob/living/human/var/tmp/next_sprint_collision = 0
 
+/// Returns TRUE when this mob is actively sprinting and able to.
 /mob/living/human/proc/is_sprinting()
 	return sprinting && m_intent == "run" && !prone && !lying && !buckled && !riding
 
+/// Returns the fraction of stamina this mob has left, from 0 to 1.
 /mob/living/human/proc/sprint_stamina_share()
 	var/list/S = stats ? stats["stamina"] : null
 	if (!islist(S) || S.len < 2 || S[2] <= 0)
@@ -24,6 +26,7 @@
 
 // Whether this body could break into a sprint now. Tells the player why not
 // when feedback is set.
+/// Returns TRUE when this mob can start sprinting, and warns them with feedback if not.
 /mob/living/human/proc/can_start_sprint(feedback = TRUE)
 	if (stat != CONSCIOUS || lying || buckled || riding)
 		return FALSE
@@ -37,12 +40,14 @@
 		return FALSE
 	return TRUE
 
+/// Refreshes the movement intent button on this mob's HUD.
 /mob/living/human/proc/update_move_intent_hud()
 	if (HUDneed && HUDneed.Find("m_intent"))
 		var/obj/screen/mov_intent/I = HUDneed["m_intent"]
 		I.update_icon()
 
 // Break into a sprint, standing up from a crawl first. Returns TRUE on success.
+/// Starts sprinting. Returns TRUE when it began.
 /mob/living/human/proc/start_sprint(feedback = TRUE)
 	if (!can_start_sprint(feedback))
 		return FALSE
@@ -57,6 +62,7 @@
 	return TRUE
 
 // Ease back to an ordinary run.
+/// Stops sprinting and shows message if given. Returns TRUE when it was sprinting.
 /mob/living/human/proc/stop_sprint(message)
 	if (!sprinting)
 		return FALSE
@@ -67,13 +73,16 @@
 	return TRUE
 
 // After each sprint step: drop to a run once stamina runs low.
+/// Stops sprinting when stamina falls too low.
 /mob/living/human/proc/sprint_stamina_check()
 	if (sprinting && sprint_stamina_share() < SPRINT_STOP_FRACTION)
 		stop_sprint(SPAN_WARNING("You're out of breath and slow to a run."))
 
+/// Returns sprint when sprinting, otherwise the current movement intent.
 /mob/living/human/proc/sprint_mode_name()
 	return is_sprinting() ? "sprint" : m_intent
 
+/// Verb bound to the sprint key that toggles sprinting for the player's human mob.
 /client/verb/m_intent_sprint()
 	set name = "m-intent-sprint"
 	set hidden = TRUE
@@ -91,6 +100,7 @@
 
 // Called from human/Bump before anything else handles the obstacle. Returns
 // TRUE when the sprint collision took the bump.
+/// Handles running into A while sprinting. Returns TRUE when the collision was handled.
 /mob/living/human/proc/sprint_collide(atom/A)
 	if (!A || !is_sprinting() || world.time < next_sprint_collision)
 		return FALSE
@@ -115,17 +125,20 @@
 	return FALSE
 
 // Spend the collision: stamina, the cooldown and the sprint itself.
+/// Charges the stamina cost of a sprint collision and ends the sprint.
 /mob/living/human/proc/sprint_collision_cost()
 	next_sprint_collision = world.time + SPRINT_COLLIDE_COOLDOWN
 	stats["stamina"][1] = max(0, stats["stamina"][1] - SPRINT_COLLIDE_STAMINA)
 	sprinting = FALSE
 	update_move_intent_hud()
 
+/// Knocks this mob down for stagger after a sprint collision and shakes the camera.
 /mob/living/human/proc/sprint_fall(stagger = 2)
 	Weaken(stagger)
 	if (client)
 		shake_camera(src, 2, 2)
 
+/// Handles sprinting into another person, which may knock them or this mob down. Returns TRUE when handled.
 /mob/living/human/proc/sprint_collide_person(mob/living/human/target)
 	if (target == src || target.lying || target.buckled || target.riding || target == pulling || target.stat == DEAD)
 		return FALSE
@@ -154,10 +167,12 @@
 	return TRUE
 
 // Force behind a sprinting shoulder: mostly strength, some dexterity.
+/// Returns the force of a sprint ram, scaled by the sprinter's strength.
 /mob/living/human/proc/sprint_ram_force()
 	return SPRINT_RAM_FORCE * clamp(physical_power(3, 1), 0.5, 2)
 
 // Bounce off something solid. Nimble people keep their feet more often.
+/// Rolls whether a hard sprint slam knocks this mob over. Returns TRUE when it did.
 /mob/living/human/proc/sprint_slam_recoil()
 	var/nimble = clamp(physical_power(0, 1), 0.5, 2)
 	if (prob(clamp(SPRINT_SLAM_FALL_CHANCE / nimble, 1, 95)))
@@ -192,6 +207,7 @@
 			return FALSE
 	return !isnull(health)
 
+/// Rams door D while sprinting. Returns TRUE when the door held and the collision was handled.
 /mob/living/human/proc/sprint_ram_door(obj/structure/simple_door/D)
 	if (!D.sprint_door_holds(src))
 		return FALSE
@@ -211,6 +227,7 @@
 	return TRUE
 
 // Gates, barricades and other breakable building parts in the way.
+/// Rams structure S with the shoulder while sprinting, hurting the sprinter's arm.
 /mob/living/human/proc/sprint_ram_structure(obj/structure/S)
 	sprint_collision_cost()
 	playsound(get_turf(S), 'sound/effects/bang.ogg', 50, TRUE)
@@ -221,6 +238,7 @@
 	return TRUE
 
 // A loose crate or locker takes the hit and slides a tile.
+/// Slams into object O while sprinting, shoving it along if it can move.
 /mob/living/human/proc/sprint_shove_object(obj/O)
 	sprint_collision_cost()
 	playsound(get_turf(O), 'sound/effects/thud.ogg', 50, TRUE)
@@ -232,6 +250,7 @@
 	return TRUE
 
 // A wall, tree or anything else solid: a hard stop.
+/// Slams into A while sprinting, hurting the sprinter and maybe knocking them down.
 /mob/living/human/proc/sprint_slam(atom/A)
 	sprint_collision_cost()
 	playsound(get_turf(src), 'sound/effects/thud.ogg', 50, TRUE)

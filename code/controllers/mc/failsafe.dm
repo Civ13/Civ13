@@ -41,6 +41,7 @@ GLOBAL_REAL(Failsafe, /datum/controller/failsafe)
 	..()
 	return QDEL_HINT_HARDDEL_NOW
 
+/// Main loop that watches the master controller and restarts it if it stops processing.
 /datum/controller/failsafe/proc/Loop()
 	while(running)
 		lasttick = world.time
@@ -92,6 +93,7 @@ GLOBAL_REAL(Failsafe, /datum/controller/failsafe)
 			defcon = 5
 			sleep(initial(processing_interval))
 
+/// Returns the current failsafe alert level.
 /datum/controller/failsafe/proc/defcon_pretty()
 	return defcon
 

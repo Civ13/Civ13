@@ -1,3 +1,4 @@
+/// Sets up this human as a new nomad at birth_area: appearance, traits, language and starting needs.
 /mob/living/human/proc/nomads_spawn(area/birth_area = null)
 	// Saved identity, languages and appearance have already been restored.
 	if(persistence_restored)
@@ -998,6 +999,7 @@
 	force_update_limbs()
 	update_body()
 
+/// Randomly picks hair, eye colour and skin tone from the given lists and ranges and applies them to this human.
 /mob/living/human/proc/update_character_appearance(var/list/possible_e_list, var/list/possible_h_list, var/list/possible_s_range)
 	// Pick random options from the lists
 	var/new_hair = pick(possible_h_list)

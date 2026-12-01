@@ -2,6 +2,7 @@
 // from CM-SS13 (cmss13-devs/cmss13, AGPL-3.0): dogtag.dm, the memorial and
 // medal.dm awards. Reimplemented for Civ13; team rounds only.
 
+/// Returns TRUE when the current round is a team round rather than a civilization round.
 /proc/team_round_active()
 	return map && !map.civilizations
 
@@ -14,6 +15,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 	var/list/citations = list()  // text lines, in award order
 	var/announced = FALSE
 
+/// Records H on the fallen roll for their faction. Returns FALSE when it should not be recorded.
 /datum/fallen_roll/proc/record_death(mob/living/human/H)
 	if (!team_round_active() || !istype(H) || istype(H, /mob/living/human/corpse) || !H.faction_text)
 		return FALSE
@@ -27,6 +29,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 	L += name
 	return TRUE
 
+/// Records a dog tag taken from a fallen person of faction, as a recovery by a comrade or an enemy trophy.
 /datum/fallen_roll/proc/record_tag(faction, name, by_comrade)
 	var/list/target = by_comrade ? recovered : trophies
 	var/list/L = target[faction]
@@ -35,6 +38,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 		target[faction] = L
 	L |= name
 
+/// Returns the text lines of the fallen roll, per faction.
 /datum/fallen_roll/proc/lines()
 	var/list/out = list()
 	for (var/faction in fallen)
@@ -51,6 +55,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 		out += line
 	return out
 
+/// Announces the fallen roll once. Returns FALSE when it was already announced.
 /datum/fallen_roll/proc/announce()
 	if (announced)
 		return FALSE
@@ -66,11 +71,13 @@ var/global/datum/fallen_roll/fallen_roll = new
 			to_chat(world, "<span class='notice'>[line]</span>")
 	return roll.len || citations.len
 
+/// Death hook that records H on the fallen roll. Always returns TRUE.
 /hook/death/proc/fallen_roll_death(mob/living/human/H, gibbed)
 	if (fallen_roll)
 		fallen_roll.record_death(H)
 	return TRUE
 
+/// Round end hook that announces the fallen roll. Always returns TRUE.
 /hook/roundend/proc/fallen_roll_announce()
 	if (fallen_roll)
 		fallen_roll.announce()
@@ -106,9 +113,11 @@ var/global/datum/fallen_roll/fallen_roll = new
 	name = "[tag_name]'s dog tags"
 	desc = "The identity tags of [tag_name][tag_faction ? ", [tag_faction]" : ""]. Taken from the body to confirm the death."
 
+/// Returns TRUE when taker may take this dead mob's dog tags.
 /mob/living/human/proc/can_take_dog_tags(mob/living/human/taker)
 	return team_round_active() && istype(taker) && taker != src && stat == DEAD && !dog_tags_taken && faction_text && !istype(src, /mob/living/human/corpse)
 
+/// Takes this mob's dog tags for taker and records them. Returns null when not allowed.
 /mob/living/human/proc/take_dog_tags_by(mob/living/human/taker)
 	if (!can_take_dog_tags(taker))
 		return null
@@ -121,6 +130,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 		fallen_roll.record_tag(faction_text, name, comrade)
 	return T
 
+/// Verb that takes the dog tags from a nearby dead soldier.
 /mob/living/human/verb/take_dog_tags()
 	set name = "Take Dog Tags"
 	set category = null
@@ -147,13 +157,16 @@ var/global/datum/fallen_roll/fallen_roll = new
 /mob/living/human/persistence_runtime_var(key)
 	return key == "medals_awarded" || ..()
 
+/// Returns TRUE when H is a commander or officer who may award medals in a team round.
 /proc/medal_can_award(mob/living/human/H)
 	return team_round_active() && istype(H) && H.original_job && (H.original_job.is_commander || H.original_job.is_officer)
 
+/// Gives this mob the Award Medal verb when they are allowed to award medals.
 /mob/living/human/proc/make_medal_awarder()
 	if (medal_can_award(src))
 		verbs |= /mob/living/human/proc/Award_Medal
 
+/// Returns the medal type for the grade, such as Gold or Silver.
 /proc/medal_type_for(grade)
 	switch (grade)
 		if ("Gold")
@@ -163,6 +176,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 	return /obj/item/clothing/accessory/medal/bronze
 
 // Returns the medal, or a text reason it could not be awarded.
+/// Awards a medal of grade with citation to R. Returns text explaining why it failed, or nothing on success.
 /mob/living/human/proc/award_medal_to(mob/living/human/R, grade, citation)
 	if (!medal_can_award(src))
 		return "Only commanders and officers can award medals, in team rounds."
@@ -186,6 +200,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 		fallen_roll.citations += "[grade] medal to <b>[round_fact_name(R)]</b> ([faction_text]) from [round_fact_name(src)]: \"[citation]\""
 	return M
 
+/// Verb that lets an officer pin a medal with a citation on a nearby soldier of their side.
 /mob/living/human/proc/Award_Medal()
 	set category = "Officer"
 	set name = "Award Medal"

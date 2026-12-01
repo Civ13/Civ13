@@ -47,6 +47,7 @@ var/global/list/faction_permit_kinds = list("build", "trade")
 	return TRUE
 
 // Whether H carries a permit of kind from faction that is in force and theirs.
+/// Returns TRUE when H holds a valid permit of the given kind from faction.
 /proc/permit_held(mob/living/human/H, faction, kind)
 	if (!map || !istype(H))
 		return FALSE
@@ -62,6 +63,7 @@ var/global/list/faction_permit_kinds = list("build", "trade")
 	return FALSE
 
 // Whether H carries the valid deed of the plot faction/id.
+/// Returns TRUE when H carries a valid land deed of faction for plot id.
 /proc/permit_deed_held(mob/living/human/H, faction, id)
 	for (var/obj/item/land_deed/D in H.contents)
 		if (D.faction == faction && D.plot_id == id && D.verdict() == "valid")
@@ -70,6 +72,7 @@ var/global/list/faction_permit_kinds = list("build", "trade")
 
 // Null when H may do what needs kind at T, else the name of the faction whose
 // permit is missing.
+/// Returns the name of the permit H lacks to do kind at T, or null when none is needed.
 /proc/permit_missing(mob/living/human/H, turf/T, kind)
 	if (!map || !istype(H) || !T)
 		return null
@@ -101,6 +104,7 @@ var/global/list/faction_permit_kinds = list("build", "trade")
 		return null
 	return phase == CRAFT_GUARD_START ? SPAN_WARNING("This is registered land of [faction]. You need its [faction_paper_kinds[kind]] to [kind == "trade" ? "set up a stall" : "build"] here.") : ""
 
+/// Lets this human choose which permits faction requires on its registered land.
 /mob/living/human/proc/permits_require_menu(faction)
 	var/list/options = list()
 	for (var/kind in faction_permit_kinds)

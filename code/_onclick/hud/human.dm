@@ -1,5 +1,6 @@
 
 
+/// Verb that turns the hotkey interface buttons on or off.
 /mob/living/human/verb/toggle_hotkey_verbs()
 	set category = "OOC"
 	set name = "Toggle hotkey buttons"

@@ -8,6 +8,7 @@
 #define FACTORY_STATION_VOLUME 1000 // units a barrel station's tank holds
 
 // A barrel automation may hand to a reagent machine: real, loose and open.
+/// Returns TRUE when I is an open barrel with reagents that factory machines can handle.
 /proc/factory_reagent_barrel(obj/item/I)
 	if (!istype(I, /obj/item/weapon/reagent_containers/glass/barrel) || !factory_movable_item(I))
 		return FALSE
@@ -15,6 +16,7 @@
 
 // A drained barrel waits on its machine's tile until an arm takes it. Only one
 // waits at a time, so dense barrels never pile up.
+/// Returns an open reagent barrel waiting on the same tile as A, other than except, or null.
 /proc/factory_waiting_barrel(atom/A, obj/item/except = null)
 	var/turf/T = get_turf(A)
 	if (!T)

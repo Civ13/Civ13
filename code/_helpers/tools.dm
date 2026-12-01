@@ -1,5 +1,6 @@
 // TRUE when A is an item that declares every quality in `quality` (TOOL_*
 // flags in code/__defines/tools.dm). Null and non-items are never tools.
+/// Returns TRUE when A is an item that has all of the tool quality flags in quality.
 /proc/is_tool(atom/A, quality)
 	if (!isitem(A))
 		return FALSE

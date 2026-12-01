@@ -27,6 +27,7 @@
 	var/list/former_names = null // names this character went by before, oldest first
 	var/list/name_history = null // dated lines, for admins
 
+/// Returns TRUE when characters may change their names on the current map.
 /proc/name_change_enabled()
 	return map && (map.persistence || map.nomads)
 
@@ -34,6 +35,7 @@
 
 // Whether this mob goes, or went, by name. Used where things were left keyed
 // by a character's name (locks, traps, craft crews), so a new name keeps them.
+/// Returns TRUE when name is this mob's real name.
 /mob/proc/answers_to_name(name)
 	return istext(name) && length(name) && real_name == name
 
@@ -44,6 +46,7 @@
 
 // The value an assoc list keyed by character name holds for this mob, trying
 // the current name first and then former names, newest first.
+/// Returns the value stored in list L under this mob's real name, or null.
 /mob/proc/value_by_name(list/L)
 	if (!islist(L))
 		return null
@@ -59,6 +62,7 @@
 			return L[old]
 	return null
 
+/// Returns TRUE when any entry of list L is a name this mob answers to.
 /mob/proc/any_name_in(list/L)
 	if (!islist(L))
 		return FALSE
@@ -69,6 +73,7 @@
 
 // --- Rules ---------------------------------------------------------------------
 
+/// Returns text saying how long this human must wait before changing their name again, or null when they need not.
 /mob/living/human/proc/name_change_wait_text()
 	var/left = name_change_lock - world.realtime
 	if (left <= 0)
@@ -79,12 +84,14 @@
 	return hours >= 1 ? "[hours] hour\s" : "less than an hour"
 
 // The cleaned name, or null.
+/// Returns raw trimmed and sanitised as a valid name for this human's species, or null.
 /mob/living/human/proc/name_change_clean(raw)
 	if (!istext(raw))
 		return null
 	return sanitize_name(copytext(trim(raw), 1, MAX_NAME_LEN + 1), species ? species.name : "Human")
 
 // Why new_name can't be taken now, or null when it can.
+/// Returns the reason this human cannot take new_name now, or null when they can.
 /mob/living/human/proc/name_change_refusal(new_name)
 	if (!name_change_enabled())
 		return "Names can only be changed in persistent worlds."
@@ -108,6 +115,7 @@
 
 // Takes new_name now, with no checks: callers check name_change_refusal()
 // after their prompts. how is a short note for the record.
+/// Renames this human to new_name and records the change. Returns TRUE on success.
 /mob/living/human/proc/take_new_name(new_name, how)
 	var/old_name = real_name
 	if (!new_name || new_name == old_name || !fully_replace_character_name(old_name, new_name))
@@ -124,6 +132,7 @@
 
 // Keeps the trail of a change already made (here, or by adoption) and moves
 // the faction records that show a name for this account onto the new one.
+/// Adds old_name to this human's list of former names, with how the change was made.
 /mob/living/human/proc/record_name_change(old_name, new_name, how)
 	if (!istext(old_name) || !length(old_name) || old_name == new_name)
 		return
@@ -211,6 +220,7 @@
 
 // --- Admin view ------------------------------------------------------------------------
 
+/// Returns the admin HTML showing this mob's name history. Empty by default.
 /mob/proc/name_history_admin_html()
 	return ""
 
@@ -234,6 +244,7 @@
 
 // --- Take a new name (no faction) ----------------------------------------------------------
 
+/// Player verb that lets your character take a new name, which faction members file with their faction's papers.
 /mob/living/human/verb/take_a_new_name()
 	set name = "Take a new name"
 	set category = "IC"
@@ -267,6 +278,7 @@
 
 // --- Recorded by a faction clerk (Faction Papers) --------------------------------------------
 
+/// Lets this human choose a nearby faction member to record a name change in the faction papers.
 /mob/living/human/proc/papers_record_name_change(faction)
 	var/list/people = list()
 	for (var/mob/living/human/M in range(1, src))
@@ -320,6 +332,7 @@
 	visible_message(SPAN_NOTICE("[src] records in the register of [faction] that [old_name] is now [new_name]."))
 	to_chat(M, SPAN_NOTICE("You are [new_name] now. Your papers of any faction name you so."))
 
+/// Returns the text of a change of name entry for the faction register.
 /proc/name_change_record_text(faction, old_name, new_name, clerk)
 	return "<center><b>CHANGE OF NAME</b><hr>Register of [html_encode(faction)]</center><br>The member formerly known as [html_encode(old_name)] is from this day known as [html_encode(new_name)].<br><br>Recorded by [html_encode(clerk)], [faction_seal_date(recruitment_now())]."
 
@@ -346,6 +359,7 @@
 	return out
 
 // Travel (region_travel.dm): former names and the wait go with the body.
+/// Returns TRUE when L is a valid name history list.
 /proc/name_history_valid(list/L)
 	if (!islist(L) || L.len > NAME_HISTORY_MAX)
 		return FALSE

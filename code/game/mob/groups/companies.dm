@@ -4,6 +4,7 @@
 
 #define COMPANY_NAME_MAX_CHARS 40
 
+/// Verb to start a new company, as a founder paying its setup cost.
 /mob/living/human/proc/create_company()
 	set name = "Create Company"
 	set category = "Faction"
@@ -21,6 +22,7 @@
 		to_chat(U, "<span class='danger'>You cannot create a company in this map.</span>")
 		return
 
+/// Creates a company called newname for this human. Called by the Create Company verb.
 /mob/living/human/proc/create_company_pr(var/newname = "none")
 	if (!ishuman(src))
 		return
@@ -76,6 +78,7 @@
 	map.custom_company_colors += list("[newname]" = list(choosecolor1,choosecolor2))
 	to_chat(H, "<big>You now own <b>100%</b> of the new company [newname].</big>")
 
+/// Verb to transfer some of your company stock to another person.
 /mob/living/human/proc/transfer_company_stock()
 	set name = "Transfer Company Stock"
 	set category = "Faction"
@@ -129,6 +132,7 @@
 		return
 
 //searches company members for a player
+/// Returns TRUE when H is a member of company.
 /proc/find_company_member(var/mob/living/human/H, var/company)
 	if (!map || !H || !company)
 		return FALSE
@@ -149,6 +153,7 @@
 
 // TRUE when one row held by holder covers amount%, the same test
 // company_move_stake() applies.
+/// Returns TRUE when holder owns at least amount stake in company.
 /proc/company_has_stake(var/company, var/holder, var/amount)
 	if (!map || !company || amount <= 0)
 		return FALSE
@@ -164,6 +169,7 @@
 // from ONE row the source holds, so a stale listing, a second open dialog or a
 // dead seller can never create stock from nothing, and buying one estate
 // listing never drains another dead holder's estate row.
+/// Moves amount of company stake from source to target. Returns TRUE when it worked.
 /proc/company_move_stake(var/company, var/source, var/amount, var/target)
 	if (!map || !company || !target || amount <= 0)
 		return FALSE
@@ -192,6 +198,7 @@
 // profits the holder had not withdrawn return to the company's undistributed
 // pool. With no living shareholders it goes to the holder's faction leader.
 // Returns FALSE only when nobody can take it (the caller then lists it).
+/// Returns holder's stake in company to the civilization. Returns TRUE when it worked.
 /proc/company_return_stake(var/company, var/holder, var/civilization)
 	if (!map || !company || !holder)
 		return FALSE
@@ -249,6 +256,7 @@
 	return TRUE
 
 //for automated transfers e.g. stock market
+/// Transfers stock in companyname from this human to target. Returns TRUE when it worked.
 /mob/living/human/proc/transfer_stock_proc(var/companyname, var/stock, var/mob/living/human/target)
 	if (!companyname || !stock || !target)
 		return FALSE
@@ -260,6 +268,7 @@
 
 //to be used when the seller does not exist (normally if he died and there's no body)
 //the stock is still for sale but "nobody" will receive the cost.
+/// Gives stock in companyname to target without a giving mob. Returns TRUE when it worked.
 /proc/transfer_stock_nomob(var/companyname, var/stock, var/mob/living/human/target)
 	if (!companyname || !stock || !target)
 		return FALSE
@@ -270,6 +279,7 @@
 
 // Pays amount (in silver-coin value) as gold coins plus silver change and
 // returns how much was paid; any fraction below one silver is not paid.
+/// Pays amount in coins to destination and returns the amount actually paid.
 /proc/company_pay_coins(var/atom/destination, var/amount)
 	amount = round(amount)
 	if (!destination || amount <= 0)

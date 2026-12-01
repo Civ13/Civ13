@@ -11,6 +11,7 @@
 
 // Sign id -> name, season, calling and stat offsets. Season order.
 var/list/birth_chart_signs = birth_chart_signs_table()
+/// Returns the table of birth signs with their names, seasons, callings and stat offsets.
 /proc/birth_chart_signs_table()
 	return list(
 	"ox" = list("name" = "the Ox", "season" = "early spring", "calling" = "ploughman, hauler and builder",
@@ -46,21 +47,25 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 // Not saved: the sign a verified player chose in Character Setup, used once at spawn.
 /mob/living/human/var/tmp/birth_chart_wish = null
 
+/// Returns TRUE when sign_id names a known birth sign.
 /proc/birth_chart_valid(sign_id)
 	return istext(sign_id) && islist(birth_chart_signs[sign_id])
 
+/// Returns a randomly chosen birth sign id.
 /proc/birth_chart_roll()
 	var/list/ids = list()
 	for (var/sign_id in birth_chart_signs)
 		ids += sign_id
 	return pick(ids)
 
+/// Returns the display name of a birth sign, or null when sign_id is invalid.
 /proc/birth_chart_name(sign_id)
 	if (!birth_chart_valid(sign_id))
 		return null
 	return birth_chart_signs[sign_id]["name"]
 
 // "Strength +10, Farming +5" or "Dexterity -10, ..." for one side of a sign.
+/// Returns text listing the strengths (positive) or weaknesses of a birth sign.
 /proc/birth_chart_side_text(sign_id, positive)
 	if (!birth_chart_valid(sign_id))
 		return ""
@@ -72,6 +77,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 			parts += "[capitalize(statname)] [offset > 0 ? "+" : ""][offset]"
 	return jointext(parts, ", ")
 
+/// Returns a one-sentence summary of a birth sign: season, calling, strengths and weaknesses.
 /proc/birth_chart_summary(sign_id)
 	if (!birth_chart_valid(sign_id))
 		return null
@@ -81,6 +87,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 // Gives a new character their sign and sets their starting stats from it.
 // sign_id null takes the sign chosen in Character Setup; none (or unknown)
 // rolls one. Sex and age still apply through setStat.
+/// Gives this human a birth sign, using the requested one if valid or a random one, and applies its stat offsets.
 /mob/living/human/proc/apply_birth_chart(sign_id = null)
 	if (!sign_id)
 		sign_id = birth_chart_wish
@@ -100,6 +107,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 
 // A character from before birth charts gets a sign to know themselves by,
 // with no change to the stats they already have.
+/// Gives this living human a birth sign if they have none yet.
 /mob/living/human/proc/ensure_birth_chart()
 	if (birth_chart_valid(birth_chart) || stat == DEAD)
 		return
@@ -108,6 +116,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 
 // Notes live on the mind, so a body that arrives in a new region writes this
 // again when its player takes it. Never written twice.
+/// Adds a note with this human's birth sign summary to their mind if not already there.
 /mob/living/human/proc/note_birth_chart()
 	var/summary = birth_chart_summary(birth_chart)
 	if (!summary || !mind)
@@ -120,6 +129,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 // The calling: the sign's +10 stat trains a little faster and its -10 stat a
 // little slower. trait_skill_gain_mult() uses it only when no trait already
 // changes that stat's training, so a sign never stacks with a trait.
+/// Returns the skill gain multiplier this human's birth sign gives for statname.
 /mob/living/human/proc/birth_chart_gain_mult(statname)
 	if (!birth_chart_valid(birth_chart))
 		return 1
@@ -132,10 +142,12 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 
 // Choosing a sign is for Discord-verified accounts (the soft whitelist).
 // Fails closed: an unverified key, or a verified list not yet loaded, rolls.
+/// Returns TRUE when C may choose sign_id, which needs a verified Discord account.
 /proc/birth_chart_choice_allowed(client/C, sign_id)
 	return C && birth_chart_valid(sign_id) && !!verified_discord_id(C.ckey)
 
 // Character Setup: "random" or a sign id. Only a verified account may save a sign.
+/// Sets the birth sign preference to value, which is a sign id or random, when the user is allowed to choose.
 /datum/preferences/proc/setup_birth_chart(value, mob/user)
 	if (value == "random")
 		birth_chart = "random"
@@ -151,6 +163,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 // tests/character_traits/birth_sign_sprites.py), sent once per client.
 /datum/preferences/var/tmp/birth_sign_icons_sent = FALSE
 
+/// Sends the birth sign icons to user's client once.
 /datum/preferences/proc/send_birth_sign_icons(mob/user)
 	if (birth_sign_icons_sent || !user || !user.client)
 		return
@@ -158,6 +171,7 @@ var/list/birth_chart_stats = list("strength", "dexterity", "stamina", "crafting"
 		user << browse_rsc(icon('icons/misc/birth_signs.dmi', sign_id), "birth_sign_[sign_id].png")
 	birth_sign_icons_sent = TRUE
 
+/// Returns the data for the birth sign setup window, including the current choice and whether the user is verified.
 /datum/preferences/proc/birth_chart_setup_data(mob/user)
 	var/list/data = list()
 	send_birth_sign_icons(user)

@@ -254,6 +254,7 @@
 // One geology pass and one finite stone cluster per solid tile opened.
 // With no new walls, a reinforced charge can instead fracture the floor
 // directly underneath it at the bottom of the mine.
+/// Breaks underground rock around turf T with a blasting charge of the given grade. Returns how many tiles broke.
 /proc/blasting_charge_break_rock(turf/T, charge_grade = 1)
 	var/broken = 0
 	for (var/turf/floor/dirt/underground/U in range(1, T))

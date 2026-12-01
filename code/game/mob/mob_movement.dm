@@ -3,6 +3,7 @@
 /mob/var/run_delay_maximum = 1.9
 
 /mob/var/ghost_velocity = 0
+/// Returns the movement delay for this mob based on its ghost velocity setting.
 /mob/proc/movement_delay()
 	switch (ghost_velocity)
 		if (0)
@@ -13,6 +14,7 @@
 			return 0.3
 	return 0.3 // failsafe for instant movement bullshit
 
+/// Returns the delay between running steps, shorter as the mob builds up velocity.
 /mob/proc/get_run_delay()
 	switch (velocity)
 		if (0 to 3)
@@ -25,23 +27,28 @@
 			. = run_delay_maximum/1.09 // 9% faster
 	return .
 
+/// Returns the delay between walking steps.
 /mob/proc/get_walk_delay()
 	return get_run_delay() * 1.5
 
+/// Returns the delay between sneaking steps.
 /mob/proc/get_stealth_delay()
 	return get_run_delay() * 3
 
+/// Returns the delay between steps while crawling prone.
 /mob/proc/get_prone_delay()
 	return get_run_delay() * 7
 
 // On-foot encumbrance. This is a reference for slowdown bands, not a
 // limit on what can be picked up. Keep the old weak/average thresholds;
 // training above average now raises the thresholds twice as quickly.
+/// Returns the carried weight reference used for slowdown, scaled from a strength value.
 /proc/movement_carry_reference(strength)
 	if (strength > 1)
 		return 59 * strength
 	return (((strength - 1) / 2) + 1) * 59
 
+/// Returns the movement slowdown for carrying weight against reference. A heavy load always slows.
 /proc/movement_carry_slowdown(weight, reference, heavy)
 	if (weight == 0 && !heavy)
 		return 0
@@ -61,6 +68,7 @@
 		return 0.99
 	return 0
 
+/// Returns the total movement slowdown from the weight of what this human carries. Fills report with details when given.
 /mob/living/human/proc/carried_movement_slowdown(list/report = null)
 	var/weight = 0
 	var/reference = movement_carry_reference(getStatCoeff("strength"))
@@ -101,6 +109,7 @@
 	else
 		return (!mover.density || !density || lying || prone)
 
+/// Delays this mob's client from moving again until timeout ticks from now.
 /mob/proc/setMoveCooldown(var/timeout)
 	if (client)
 		client.move_delay = max(world.time + timeout, client.move_delay)
@@ -117,6 +126,7 @@
 /client/East()
 	..()
 
+/// Returns input turned to match the client's view orientation, in the given direction of rotation.
 /client/proc/client_dir(input, direction=-1)
 	return turn(input, direction*dir2angle(dir))
 
@@ -129,6 +139,7 @@
 /client/Southwest()
 	diagonal_action(SOUTHWEST)
 
+/// Handles a diagonal key press by swapping hands, using the held item, toggling throw mode or dropping the item.
 /client/proc/diagonal_action(direction)
 	switch(client_dir(direction, TRUE))
 		if (NORTHEAST)
@@ -164,6 +175,7 @@
 		return
 	usr.stop_pulling()
 
+/// Hidden verb that swaps the active hand of a human.
 /client/verb/swap_hand()
 	set hidden = TRUE
 	if (istype(mob, /mob/living/human))
@@ -172,6 +184,7 @@
 
 
 
+/// Hidden verb that uses the held item in hand.
 /client/verb/attack_self()
 	set hidden = TRUE
 	if (mob && isliving(mob) && !travel_hold_input(mob))
@@ -180,6 +193,7 @@
 	return
 
 
+/// Hidden verb that toggles throw mode for a conscious human.
 /client/verb/toggle_throw_mode()
 	set hidden = TRUE
 	if (!istype(mob, /mob/living/human) || travel_hold_input(mob))
@@ -190,6 +204,7 @@
 		return
 
 
+/// Hidden verb that drops the item in the active hand.
 /client/verb/drop_item()
 	set hidden = TRUE
 	if (mob.stat == CONSCIOUS && isturf(mob.loc) && !travel_hold_input(mob))
@@ -363,6 +378,7 @@
 	los_refresh_moved_viewer(src, FALSE, los_move_contexts)
 	return
 
+/// Moves the object this mob is remote controlling one step in direct.
 /client/proc/Move_object(direct)
 	if (mob && mob.control_object)
 		if (mob.control_object.density)
@@ -1131,6 +1147,7 @@
 	return
 
 #define NO_ACCURACY_MOVEMENT_CHECKS
+/// Returns TRUE when this mob moved within threshold ticks, or within its normal step delay when threshold is not given.
 /mob/proc/lastMovedRecently(threshold, accuracy_check = FALSE)
 	if (accuracy_check)
 		#ifdef NO_ACCURACY_MOVEMENT_CHECKS
@@ -1147,6 +1164,7 @@
 	return FALSE
 #undef NO_ACCURACY_MOVEMENT_CHECKS
 
+/// Moves this mob to turf n in direction direct as a deliberate step.
 /mob/proc/SelfMove(turf/n, direct)
 	return Move(n, direct)
 
@@ -1217,9 +1235,11 @@
 	mob.Post_Incorpmove()
 	return TRUE
 
+/// Hook run after incorporeal movement. Does nothing by default.
 /mob/proc/Post_Incorpmove()
 	return
 
+/// Returns TRUE when there is something solid nearby to push off, or grippy shoes on a floor without gravity.
 /mob/proc/Check_Dense_Object() //checks for anything to push off in the vicinity. also handles magboots on gravity-less floors tiles
 
 	var/shoegrip = Check_Shoegrip()
@@ -1238,9 +1258,11 @@
 
 	return FALSE
 
+/// Returns TRUE when this mob has shoes that grip the floor. Always FALSE by default.
 /mob/proc/Check_Shoegrip()
 	return FALSE
 
+/// Returns the chance to slip, or FALSE when the mob is unconscious or has gripping shoes.
 /mob/proc/slip_chance(var/prob_slip = 5)
 	if (stat)
 		return FALSE
@@ -1256,6 +1278,7 @@
 /// A held Alt+direction starts sliding at this time; a quick tap only nudges.
 /client/var/tmp/fine_offset_glide_at = 0
 
+/// Returns the combined direction of the movement keys currently held, steering any active click route.
 /mob/proc/held_movement_direction()
 	if (click_route)
 		click_route.steer()
@@ -1293,6 +1316,7 @@
 	movement_fine = FALSE
 	..()
 
+/// Internal verb run when the move-up key is pressed. Starts moving north.
 /client/verb/startmovingup()
 	set name = ".startmovingup"
 	set instant = TRUE
@@ -1329,6 +1353,7 @@
 				H.update_posture_transform()
 
 
+/// Internal verb run when the move-down key is pressed. Starts moving south.
 /client/verb/startmovingdown()
 	set name = ".startmovingdown"
 	set instant = TRUE
@@ -1363,6 +1388,7 @@
 			else if (mob.prone)
 				mob.dir = prone_facing_dir(mob.dir)
 				H.update_posture_transform()
+/// Internal verb run when the move-right key is pressed. Starts moving east.
 /client/verb/startmovingright()
 	set name = ".startmovingright"
 	set instant = TRUE
@@ -1399,6 +1425,7 @@
 			else if (mob.prone)
 				mob.dir = prone_facing_dir(mob.dir)
 				H.update_posture_transform()
+/// Internal verb run when the move-left key is pressed. Starts moving west.
 /client/verb/startmovingleft()
 	set name = ".startmovingleft"
 	set instant = TRUE
@@ -1434,6 +1461,7 @@
 			else if (mob.prone)
 				mob.dir = prone_facing_dir(mob.dir)
 				H.update_posture_transform()
+/// Internal verb run when the move-up key is released. Stops moving north.
 /client/verb/stopmovingup()
 	set name = ".stopmovingup"
 	set instant = TRUE
@@ -1443,6 +1471,7 @@
 			if(mob.using_drone)
 				RC.stop_move_drone()
 
+/// Internal verb run when the move-down key is released. Stops moving south.
 /client/verb/stopmovingdown()
 	set name = ".stopmovingdown"
 	set instant = TRUE
@@ -1452,6 +1481,7 @@
 			if(mob.using_drone)
 				RC.stop_move_drone()
 
+/// Internal verb run when the move-right key is released. Stops moving east.
 /client/verb/stopmovingright()
 	set name = ".stopmovingright"
 	set instant = TRUE
@@ -1463,6 +1493,7 @@
 			if(mob.using_drone)
 				RC.stop_move_drone()
 
+/// Internal verb run when the move-left key is released. Stops moving west.
 /client/verb/stopmovingleft()
 	set name = ".stopmovingleft"
 	set instant = TRUE
@@ -1480,6 +1511,7 @@
 /// if NO: Run the normal walk_away() proc
 /atom/var/walk_id = 0
 
+/// Walks this atom away from Trg up to Max tiles, emulating the built-in walk_away on OpenDream.
 /atom/proc/walk_away_od(atom/Trg, Max=5, Lag=0, Speed=0)
 	set waitfor = FALSE
 	#ifndef OPENDREAM
@@ -1537,6 +1569,7 @@
 	var/held = mob.held_movement_direction()
 	return Move(get_step(mob, held), held, !!(held & (held - 1)), FINE_STEP_NUDGE)
 
+/// Internal verb that stops fine movement in each direction set in direction.
 /client/verb/fine_offset_stop(direction as num)
 	set name = ".fine-offset-stop"
 	set hidden = TRUE

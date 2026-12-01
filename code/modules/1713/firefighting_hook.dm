@@ -37,6 +37,7 @@
 	return key == "hooking" || ..()
 
 // What the hook can pull down, and the base time it takes. 0 means it cannot.
+/// Returns the base time to pull down A with a fire hook, or 0 when it is not flammable.
 /proc/fire_hook_base_time(atom/A)
 	if (istype(A, /obj/roof))
 		var/obj/roof/R = A
@@ -51,6 +52,7 @@
 		return W.flammable ? FIRE_HOOK_TIME_BRUSH : 0
 	return 0
 
+/// Returns TRUE when a fire burns close to A.
 /proc/fire_hook_fire_near(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -59,6 +61,7 @@
 		return TRUE
 	return FALSE
 
+/// Returns the time to pull down A with a fire hook, longer when there is no fire nearby.
 /proc/fire_hook_time(atom/A)
 	var/base = fire_hook_base_time(A)
 	if (!base)

@@ -57,12 +57,14 @@ var/global/list/trade_work_names = list(
 /mob/living/human
 	var/trade_lock = 0 // world.realtime before which a new trade can't be picked in play
 
+/// Returns the kind of trade this mob has specialised in, or null.
 /mob/living/human/proc/trade()
 	for (var/name in trade_traits)
 		if (find_trait(name))
 			return trade_traits[name]
 	return null
 
+/// Returns the name of the trade trait this mob has, or null.
 /mob/living/human/proc/trade_trait()
 	for (var/name in trade_traits)
 		if (find_trait(name))
@@ -70,6 +72,7 @@ var/global/list/trade_work_names = list(
 	return null
 
 // Wait multiplier for work of kind trade; 1 for untagged work or no trade.
+/// Returns the multiplier on work time for a task of this kind, shorter for the mob's own trade.
 /mob/living/human/proc/trade_time_mult(kind)
 	var/own = trade()
 	if (!own || !(kind in trade_focus_time))
@@ -77,6 +80,7 @@ var/global/list/trade_work_names = list(
 	return kind == own ? trade_focus_time[own] : TRADE_OTHER_TIME
 
 // A do_after delay for work of kind trade done by user.
+/// Returns delay for a task of this kind adjusted for the user's trade, at least 1.
 /proc/trade_time(mob/user, delay, kind)
 	var/mob/living/human/H = user
 	if (!istype(H))
@@ -92,6 +96,7 @@ var/global/list/trade_work_names = list(
 		return "tailor"
 	return null
 
+/// Returns text describing how the trade called name changes work time.
 /proc/trade_summary(name)
 	var/kind = trade_traits[name]
 	if (!kind)
@@ -102,6 +107,7 @@ var/global/list/trade_work_names = list(
 // Picking a trade in play
 // ------------------------------------------------------------
 
+/// Returns text for how long until this mob may change trade, or null if it can now.
 /mob/living/human/proc/trade_wait_text()
 	var/left = trade_lock - world.realtime
 	if (left <= 0)
@@ -111,6 +117,7 @@ var/global/list/trade_work_names = list(
 		return "[round(hours / 24)] day\s and [hours % 24] hour\s"
 	return hours >= 1 ? "[hours] hour\s" : "less than an hour"
 
+/// Replaces this mob's trade with name, or clears it, and starts the lock on changing again.
 /mob/living/human/proc/set_trade(name)
 	traits -= trade_traits
 	if (name)
@@ -118,6 +125,7 @@ var/global/list/trade_work_names = list(
 	traits_dirty = TRUE
 	trade_lock = world.realtime + TRADE_LOCK
 
+/// Lets the player optionally specialise in one trade, at a cost to the others.
 /mob/living/human/verb/choose_trade()
 	set name = "Choose trade"
 	set category = "IC"

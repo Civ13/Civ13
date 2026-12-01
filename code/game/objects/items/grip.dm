@@ -72,6 +72,7 @@
 /obj/item/proc/can_be_knocked_from_hand(mob/living/human/H)
 	return !nodrop && !abstract && held_by(H)
 
+/// Verb that tightens or loosens the grip on the item in the active hand so falls and blows cannot shake it loose.
 /mob/living/human/verb/toggle_held_grip()
 	set name = "Tighten or Loosen Grip"
 	set desc = "Clench the item in your active hand so falls and blows can't shake it loose, or relax your grip to use it."
@@ -86,6 +87,7 @@
 
 // A fall (knocked_down) or a stun that leaves them standing. Loose items that
 // can slip may fall out; a tightened grip always holds.
+/// Gives each held item a chance to slip from the hands, higher when knocked_down.
 /mob/living/human/proc/jostle_held_items(knocked_down)
 	for (var/obj/item/I in list(l_hand, r_hand))
 		if (!I.jostle_drop_chance || I.grip_tightened || !I.can_be_knocked_from_hand(src))
@@ -97,6 +99,7 @@
 
 // A hit landed on a hand ("l_hand"/"r_hand") with the given force or damage.
 // It may knock the held item away, or break a tightened grip on it instead.
+/// Handles a blow of force to the hand at zone, possibly knocking the held item loose. Returns TRUE if the item was dropped.
 /mob/living/human/proc/hand_struck(zone, force)
 	var/obj/item/I
 	if (zone == "l_hand")
@@ -115,5 +118,6 @@
 	I.knocked_from_hand(src)
 	return TRUE
 
+/// Returns the percent chance that a blow of force knocks an item from the hand.
 /proc/hand_strike_drop_chance(force)
 	return clamp(force * 1.5, 5, 40)

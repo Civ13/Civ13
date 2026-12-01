@@ -173,10 +173,12 @@
 // Life, eating and speech
 ////////////////////////////////////////////////////////////////////////
 
+/// Returns the human's head organ if it is intact, or null.
 /mob/living/human/proc/dental_head()
 	var/obj/item/organ/external/head/H = get_organ("head")
 	return istype(H) && !H.is_stump() ? H : null
 
+/// Periodic update of dental health: plaque washes away, teeth may decay and abscesses may form.
 /mob/living/human/proc/handle_teeth()
 	if (life_tick % DENTAL_TICK || inducedSSD || (status_flags & GODMODE))
 		return
@@ -216,12 +218,14 @@
 
 // Pain from the teeth or dental work, unless a local anaesthetic numbs it
 // (dental_numb(), dentistry_modern.dm).
+/// Sends a pain message about the teeth unless the mouth is numbed.
 /mob/living/human/proc/dental_pain(message, power, force = FALSE)
 	if (dental_numb())
 		return
 	custom_pain(message, power, force)
 
 // Called by take_food_bite before the bite is swallowed; returns its size.
+/// Applies the dental effects of biting food S: plaque, tooth pain and reduced bite size with few teeth. Returns the bite amount.
 /mob/living/human/proc/dental_bite(obj/item/weapon/reagent_containers/food/snacks/S, amount)
 	var/obj/item/organ/external/head/H = dental_head()
 	if (!H || !S || !S.reagents)
@@ -249,6 +253,7 @@
 	message = replacetextEx(message, "S", "Th")
 	return message
 
+/// Returns the examine text describing missing teeth, dentures and bridges for gender T.
 /mob/living/human/proc/dental_examine_text(datum/gender/T)
 	var/obj/item/organ/external/head/O = dental_head()
 	if (!O)
@@ -267,6 +272,7 @@
 	. += modern_dental_examine_text(T, O)
 
 // Self-click on the mouth with an empty hand on help intent.
+/// Takes the dentures out into the active hand. Returns TRUE on success.
 /mob/living/human/proc/take_out_dentures()
 	var/obj/item/organ/external/head/H = dental_head()
 	if (!H || !ispath(H.denture_type, /obj/item/dentures))
@@ -546,6 +552,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns TRUE when user knows the crafting node needed for this dental step, otherwise warns them.
 /datum/surgery_step/dental/proc/known_or_warn(mob/living/user, node_id)
 	if (!ishuman(user))
 		return FALSE

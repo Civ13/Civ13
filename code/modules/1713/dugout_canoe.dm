@@ -35,6 +35,7 @@
 	else
 		to_chat(user, "It needs charring with a flame next. [round(stage / 2)] of 3 rounds done.")
 
+/// Returns the time needed to hollow a canoe with tool W, or 0 if W cannot do it.
 /proc/dugout_hollowing_tool(obj/item/W)
 	if (istype(W, /obj/item/weapon/material/hatchet/tribal/adze))
 		return DUGOUT_HOLLOW_TIME

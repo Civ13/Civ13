@@ -6,9 +6,11 @@
 // Keep old character save tokens for evidence only. Never authorize with them.
 /mob/living/human/var/player_house_life_id = null
 
+/// Returns TRUE when player houses are available on the current map.
 /proc/player_house_feature()
 	return map && map.persistence && (map.nomads || map.civilizations) && map.uses_durable_metadata()
 
+/// Returns the account of H when they may act for a house, else null.
 /proc/player_house_account(mob/living/human/H)
 	if(!istype(H) || QDELETED(H) || H.stat != CONSCIOUS || H.restrained() || !H.client || H.client.mob != H || IsGuestKey(H.client.key))
 		return null
@@ -57,6 +59,7 @@
 	player_houses_state[house_id] = list("name" = house_name, "owner_ckey" = account)
 	return TRUE
 
+/// Verb to open the Player Houses menu.
 /mob/living/human/proc/player_houses_menu()
 	set name = "Player Houses"
 	set category = "Faction"
@@ -113,6 +116,7 @@
 	charters[company] = TRUE
 	return TRUE
 
+/// Returns TRUE when H may operate company through their house.
 /proc/company_may_operate(mob/living/human/H, company)
 	if (!map)
 		return FALSE
@@ -121,6 +125,7 @@
 		return find_company_member(H, company)
 	return id != "conflicted" && map.player_house_of(H) == id
 
+/// Verb to bring an existing company under your house's charter.
 /mob/living/human/proc/charter_existing_company()
 	set category = "Faction"
 	set name = "Charter Existing Company"

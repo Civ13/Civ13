@@ -14,6 +14,7 @@
 #define CANAL_LOCK_TIME 100
 
 // The water level of an open water tile, for canal steps.
+/// Returns the water level of the canal lock chamber on turf T, or 0 when there is none.
 /proc/canal_level(turf/T)
 	if (!T)
 		return 0
@@ -26,6 +27,7 @@
 
 // Locks have a navigable level but are not sources for new excavations.
 // In particular, opening paddles must not fill a dry cut beside the lock.
+/// Returns the water level that flood water at T can supply to a canal, or null when it cannot.
 /proc/canal_flood_source_level(turf/T)
 	if (!is_open_water(T) || istype(T, /turf/floor/beach/water/deep/saltwater/underwater))
 		return null
@@ -33,12 +35,14 @@
 		return null
 	return canal_level(T)
 
+/// Returns TRUE when turf T is a flooded trench or canal lock.
 /proc/canal_tile(turf/T)
 	return istype(T, /turf/floor/trench/flooded) || (locate(/obj/structure/canal_lock) in T)
 
 // TRUE when a boat tries to cross closed lock gates or unequal water levels
 // in a canal. Natural rivers and seas run down their own slopes and are not
 // affected.
+/// Returns TRUE when canal water or a lock blocks a step from turf from to turf to_turf.
 /proc/canal_step_blocked(turf/from, turf/to_turf)
 	if (!from || !to_turf || from == to_turf)
 		return FALSE
@@ -53,6 +57,7 @@
 	return canal_level(from) != canal_level(to_turf)
 
 // Gravity for trench flooding: water standing at W can flood dry ground at T.
+/// Returns TRUE when water can flood from turf water into trench turf T.
 /proc/canal_can_flood(turf/water, turf/T)
 	var/level = canal_flood_source_level(water)
 	if (isnull(level) || !T)

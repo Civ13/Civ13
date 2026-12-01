@@ -26,6 +26,7 @@
 // banks of a river never move, so it is worked out once per tile.
 /turf/floor/beach/water/deep/var/tmp/ford_bank = -1
 
+/// Returns how far this deep water tile is from the nearest bank, cached after the first search.
 /turf/floor/beach/water/deep/proc/ford_bank_distance()
 	if (ford_bank >= 0)
 		return ford_bank
@@ -40,6 +41,7 @@
 	ford_bank = .
 
 // After every change to the stages (river_flood.dm, stages_changed()).
+/// Updates how wide the fords are at each river reach from the flow, and whether any are open.
 /datum/river_flood/proc/fords_update()
 	if (!islist(ford_width) || ford_width.len != count)
 		ford_width = new /list(count)
@@ -52,6 +54,7 @@
 			fords_open = TRUE
 
 // TRUE when the river has fallen low enough here to wade instead of swim.
+/// Returns TRUE when deep water turf T is currently shallow enough to ford.
 /proc/river_ford_at(turf/T)
 	var/turf/floor/beach/water/deep/D = T
 	if (!istype(D) || D.salty || !map)
@@ -65,6 +68,7 @@
 	var/w = F.ford_width[r]
 	return w && D.ford_bank_distance() <= w
 
+/// Returns the movement delay when wading a ford.
 /proc/river_ford_step_delay()
 	return FORD_STEP
 

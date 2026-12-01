@@ -52,6 +52,7 @@
 	var/starving = FALSE
 // things we do every life tick: by default, wander every few seconds,
 // rest every ~20 minutes. Deplete nutrition over ~30 minutes
+/// Runs once per life tick for this animal. Returns FALSE when it is dead.
 /mob/living/simple_animal/complex_animal/proc/onEveryLifeTick()
 
 	if (stat == DEAD)
@@ -158,19 +159,23 @@
 
 	// todo: starvation
 
+/// Hook for subtypes to add extra conditions on wandering. Returns TRUE by default.
 /mob/living/simple_animal/complex_animal/proc/can_wander_specialcheck()
 	return TRUE
 
+/// Hook for subtypes to add extra conditions on resting. Returns TRUE by default.
 /mob/living/simple_animal/complex_animal/proc/can_rest_specialcheck()
 	return TRUE
 
 // things we do when someone touches us
+/// Called when H touches this animal with the given intent. Returns FALSE when the animal is dead, unconscious or player-controlled.
 /mob/living/simple_animal/complex_animal/proc/onTouchedBy(var/mob/living/human/H, var/intent = I_HELP)
 	if (stat == DEAD || stat == UNCONSCIOUS || client)
 		return FALSE
 	return TRUE
 
 // things we do when someone attacks us
+/// Called when H attacks this animal with W. Returns FALSE when the animal is dead, unconscious or player-controlled.
 /mob/living/simple_animal/complex_animal/proc/onAttackedBy(var/mob/living/human/H, var/obj/item/weapon/W)
 	if (stat == DEAD || stat == UNCONSCIOUS || client)
 		return FALSE
@@ -178,18 +183,21 @@
 
 /* things we do whenever a nearby human moves:
 called after H added to knows_about_mobs() */
+/// Called when human H moves near this animal. Returns FALSE when the animal is dead, unconscious or player-controlled.
 /mob/living/simple_animal/complex_animal/proc/onHumanMovement(var/mob/living/human/H)
 	if (stat == DEAD || stat == UNCONSCIOUS || client)
 		return FALSE
 	return TRUE
 
 // things we do whenever a mob with our base_type moves
+/// Called when another animal of the same base type moves. Returns FALSE when the animal is dead, unconscious or player-controlled.
 /mob/living/simple_animal/complex_animal/proc/onEveryBaseTypeMovement(var/mob/living/simple_animal/complex_animal/C)
 	if (stat == DEAD || stat == UNCONSCIOUS || client)
 		return FALSE
 	return TRUE
 
 // things we do whenever a mob with type 'X' moves
+/// Called when any mob X moves near this animal. Returns FALSE when the animal is dead, unconscious or player-controlled.
 /mob/living/simple_animal/complex_animal/proc/onEveryXMovement(var/mob/X)
 	if (stat == DEAD || stat == UNCONSCIOUS || client)
 		return FALSE

@@ -8,6 +8,7 @@
 	var/list/cures
 	var/cure_message
 
+/// Returns TRUE when H has enough of a trigger reagent and no curing reagent, so the effect shows.
 /datum/medical_effect/proc/manifest(mob/living/human/H)
 	for (var/R in cures)
 		if (H.reagents.has_reagent(R))
@@ -17,9 +18,11 @@
 			return TRUE
 	return FALSE
 
+/// Hook run each medical tick while the effect is active on H. Does nothing by default.
 /datum/medical_effect/proc/on_life(mob/living/human/H, strength)
 	return
 
+/// Returns TRUE when H holds a reagent that cures this effect, telling them it has cleared.
 /datum/medical_effect/proc/cure(mob/living/human/H)
 	for (var/R in cures)
 		if (H.reagents.has_reagent(R))
@@ -32,6 +35,7 @@
 // MOB HELPERS
 // ===========
 /mob/living/human/var/list/datum/medical_effect/side_effects = list()
+/// Adds the named medical side effect to this mob at the given strength.
 /mob/proc/add_side_effect(name, strength = FALSE)
 /mob/living/human/add_side_effect(name, strength = FALSE)
 	for (var/datum/medical_effect/M in side_effects)
@@ -51,6 +55,7 @@
 			side_effects += M
 			return
 
+/// Periodically checks and applies this human's medical side effects.
 /mob/living/human/proc/handle_medical_side_effects()
 	//Going to handle those things only every few ticks.
 	if (life_tick % 15 != FALSE)

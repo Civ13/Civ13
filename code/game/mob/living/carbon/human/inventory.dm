@@ -3,6 +3,7 @@ Add fingerprints to items when we put them in our hands.
 This saves us from having to call add_fingerprint() any time something is put in a human's hands programmatically.
 */
 
+/// Hidden verb bound to a key that quick-equips the item in your active hand.
 /mob/living/human/verb/quick_equip()
 	set name = "quick-equip"
 	set hidden = TRUE
@@ -25,6 +26,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	else
 		to_chat(src, SPAN_RED("You are unable to equip that."))
 
+/// Hidden verb bound to a key that stops any turret controls you hold from firing.
 /client/verb/disactivation()
 	set name = "disactivation"
 	set hidden = TRUE
@@ -39,6 +41,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	return
 
 //secondary Activate-Held-Object, when an object has more than a action possible (i.e. vehicle controls)
+/// Hidden verb bound to a key that triggers the secondary action of the held item, or passes or pressures in football.
 /client/verb/secondary_activation()
 	set name = "secondary_activation"
 	set hidden = TRUE
@@ -68,6 +71,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	return
 
 //secondary Activate-Held-Object, when an object has more than a action possible (i.e. vehicle controls)
+/// Hidden verb bound to a key that buckles you into or out of a bed on your tile.
 /client/verb/try_to_buckle()
 	set name = "try_to_buckle"
 	set hidden = TRUE
@@ -87,6 +91,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 			return
 
 //NUMPAD 8
+/// Hidden verb bound to a key that targets the head.
 /client/verb/zone_sel_head()
 	set name = "zone_sel_head"
 	set hidden = TRUE
@@ -113,6 +118,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	dmg_zone.update_icon()
 	ran_dmg_zone.update_icon()
 //NUMPAD 4
+/// Hidden verb bound to a key that targets the left arm.
 /client/verb/zone_sel_left_upper()
 	set name = "zone_sel_left_upper"
 	set hidden = TRUE
@@ -138,6 +144,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	dmg_zone.update_icon()
 	ran_dmg_zone.update_icon()
 //NUMPAD 5
+/// Hidden verb bound to a key that targets the chest.
 /client/verb/zone_sel_chest()
 	set name = "zone_sel_chest"
 	set hidden = TRUE
@@ -157,6 +164,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	dmg_zone.update_icon()
 	ran_dmg_zone.update_icon()
 //NUMPAD 6
+/// Hidden verb bound to a key that targets the right arm.
 /client/verb/zone_sel_right_upper()
 	set name = "zone_sel_right_upper"
 	set hidden = TRUE
@@ -183,6 +191,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	dmg_zone.update_icon()
 	ran_dmg_zone.update_icon()
 //NUMPAD 1
+/// Hidden verb bound to a key that targets the left leg.
 /client/verb/zone_sel_left_lower()
 	set name = "zone_sel_left_lower"
 	set hidden = TRUE
@@ -209,6 +218,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	dmg_zone.update_icon()
 	ran_dmg_zone.update_icon()
 //NUMPAD 2
+/// Hidden verb bound to a key that targets the groin.
 /client/verb/zone_sel_groin()
 	set name = "zone_sel_groin"
 	set hidden = TRUE
@@ -228,6 +238,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	dmg_zone.update_icon()
 	ran_dmg_zone.update_icon()
 //NUMPAD 3
+/// Hidden verb bound to a key that targets the right leg.
 /client/verb/zone_sel_right_lower()
 	set name = "zone_sel_right_lower"
 	set hidden = TRUE
@@ -254,6 +265,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 	dmg_zone.update_icon()
 	ran_dmg_zone.update_icon()
 
+/// Equips W into the first slot of slots that works. Returns the slot used, or deletes W when del_on_fail is set and none fits.
 /mob/living/human/proc/equip_in_one_of_slots(obj/item/W, list/slots, del_on_fail = TRUE)
 	for (var/slot in slots)
 		if (equip_to_slot_if_possible(W, slots[slot], del_on_fail = FALSE))
@@ -263,18 +275,21 @@ This saves us from having to call add_fingerprint() any time something is put in
 	return null
 
 
+/// Returns TRUE when this human has the named external organ and it is not a stump.
 /mob/living/human/proc/has_organ(name)
 	var/obj/item/organ/external/O = organs_by_name[name]
 
 	return (O && !O.is_stump())
 
 // Held items that depend on which hands are attached (two-handed wielding) re-read them after a limb changes.
+/// Updates the held item icons of both hands.
 /mob/living/human/proc/refresh_held_items()
 	if (l_hand)
 		l_hand.update_held_icon()
 	if (r_hand)
 		r_hand.update_held_icon()
 
+/// Returns TRUE when this human has the organ needed to wear something in slot.
 /mob/living/human/proc/has_organ_for_slot(slot)
 	switch(slot)
 		if (slot_back)
@@ -621,6 +636,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 
 	return items
 
+/// Hidden verb bound to a key that cycles your intent.
 /client/verb/m_intent_change()
 	set name = "m-intent-change"
 	set hidden = TRUE
@@ -662,6 +678,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 				I.update_icon()
 				return
 
+/// Hidden verb bound to a key that cycles your secondary intent.
 /client/verb/secondary_intent_change()
 	set name = "secondary-intent-change"
 	set hidden = TRUE
@@ -688,6 +705,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 				I.update_icon()
 		return
 
+/// Hidden verb bound to a key that cycles your defense intent.
 /client/verb/defense_intent_change()
 	set name = "defense-intent-change"
 	set hidden = TRUE
@@ -705,6 +723,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 			var/obj/screen/intent/I = mob.HUDneed["mode"]
 			I.update_icon()
 
+/// Hidden verb bound to a key that switches between running and walking.
 /client/verb/m_intent_run()
 	set name = "m-intent-run"
 	set hidden = TRUE
@@ -739,6 +758,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 		I.update_icon()
 		return
 
+/// Hidden verb bound to a key that switches between going prone and standing.
 /client/verb/m_intent_prone()
 	set name = "m-intent-prone"
 	set hidden = TRUE
@@ -777,6 +797,7 @@ This saves us from having to call add_fingerprint() any time something is put in
 		I.update_icon()
 		return
 
+/// Hidden verb bound to a key that cycles your combat tactic.
 /client/verb/tactic_intent()
 	set name = "tactic-intent"
 	set hidden = TRUE
