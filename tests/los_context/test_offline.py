@@ -27,6 +27,12 @@ TURN_OFF = '\tif (dir != get_dir(src,A))\n\t\tface_atom(A)'
 TURN_GUARD = '\tif (!CIV13_GEOMETRIC_LOS_CORE && dir != get_dir(src,A))\n\t\tface_atom(A)'
 
 
+def project_neighbour_ranges(code):
+    replacement = r'for (var/\1 in inclusive_range(\2, \3))'
+    code = re.sub(r'for \(var/(d[xy]) = (-?\d+), \1 <= (-?\d+), \1\+\+\)', replacement, code)
+    return re.sub(r'for \(var/(d[xy]) in (-?\d+) to (-?\d+)\)', replacement, code)
+
+
 def project_capture_ranges(code):
     replacement = r'for (var/\1 in inclusive_range(\2, \3))'
     code = re.sub(r'for \(var/(c[xy]) = (.*), \1 <= (.*), \1\+\+\)', replacement, code)

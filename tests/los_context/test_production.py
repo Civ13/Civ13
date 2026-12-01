@@ -1037,8 +1037,7 @@ class BlockingTreeSurface(unittest.TestCase):
             body=body.replace('var/datum/los_surface_cell/C = new','var/datum/los_surface_cell/C = new_surface()')
             body=body.replace('for (var/cell_left = left, cell_left < right, cell_left++)','for (var/cell_left in unit_starts(left, right))')
             body=body.replace('for (var/cell_bottom = bottom, cell_bottom < top, cell_bottom++)','for (var/cell_bottom in unit_starts(bottom, top))')
-            body=body.replace('for (var/dx = -1, dx <= 1, dx++)','for (var/dx in inclusive_range(-1, 1))')
-            body=body.replace('for (var/dy = -1, dy <= 1, dy++)','for (var/dy in inclusive_range(-1, 1))')
+            body=_offline.project_neighbour_ranges(body)
             body=body.replace('self.blocking_tiles = list()','self.blocking_tiles = owner_map()')
             body=body.replace('"[B.tile_x],[B.tile_y]"','bin_key(B.tile_x, B.tile_y)').replace('"[nx],[ny]"','bin_key(nx, ny)')
             body=body.replace('"0|[nx],[ny]|[nx],[ny]"','(0, nx, ny, nx, ny)')
@@ -1182,6 +1181,20 @@ class BlockingTreeSurface(unittest.TestCase):
                 else:
                     self.assertEqual([getattr(b, 'top', None) for b in snapshot.blockers], [None] * 3)
                     self.assertEqual(height_reads, [])
+
+    def test_wall_border_scan_checks_last_diagonal_and_reuses_cached_verdicts(self):
+        snapshot = self.model().S
+        visited = []
+        def blocks_target(nx, ny, tile_x, tile_y, opaque):
+            visited.append((nx, ny))
+            return (nx, ny) != (1, 1)
+        snapshot.blocks_target = blocks_target
+        expected = [(-1, -1), (-1, 0), (-1, 1), (0, -1),
+                    (0, 1), (1, -1), (1, 0), (1, 1)]
+        self.assertTrue(snapshot.opaque_borders_visible(0, 0))
+        self.assertEqual(visited, expected)
+        self.assertTrue(snapshot.opaque_borders_visible(0, 0))
+        self.assertEqual(visited, expected)
 
     def test_exposed_blocking_tree_renders_while_ground_entities_and_reads_stay_denied(self):
         m=self.model();tree=m.target(2,1)
