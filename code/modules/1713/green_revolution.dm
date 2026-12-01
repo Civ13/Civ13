@@ -125,6 +125,7 @@
 	if (R.has_reagent("herbicide", HERBICIDE_DOSE) && herbicide_turf(T))
 		R.remove_reagent("herbicide", HERBICIDE_DOSE)
 		. += HERBICIDE_DOSE
+	. += crop_bordeaux_treat_turf(T, R) // blight cure (crop_genetics.dm)
 
 // Feeds the soil of the 3x3 plot around centre. Returns the tiles fed.
 /proc/fertilize_plot(turf/centre, value)
@@ -150,7 +151,7 @@
 	var/spray_time = 10
 
 /obj/item/weapon/reagent_containers/glass/farm_chemical/proc/holds_treatment()
-	return reagents && (reagents.has_reagent("pesticide", PESTICIDE_DOSE) || reagents.has_reagent("herbicide", HERBICIDE_DOSE))
+	return reagents && (reagents.has_reagent("pesticide", PESTICIDE_DOSE) || reagents.has_reagent("herbicide", HERBICIDE_DOSE) || crop_holds_fungicide(reagents))
 
 // Treats the tiles within spray_reach of centre. Returns the units used.
 /obj/item/weapon/reagent_containers/glass/farm_chemical/proc/treat_area(turf/centre)

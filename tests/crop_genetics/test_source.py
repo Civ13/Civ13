@@ -71,6 +71,24 @@ class CropGeneticsSource(unittest.TestCase):
             self.assertIn('MAP_NOMADS_AMERICAS_' + land + ' = list(', table)
         self.assertNotIn('MAP_NOMADS_GAIA', table)
 
+    def test_mendel_hooks(self):
+        farming = read('code/game/objects/farming.dm')
+        self.assertIn('if (crop_genetics_tool(W, user))', farming)
+        water = farming.split('/obj/structure/farming/plant/proc/water_proc()', 1)[1]
+        self.assertLess(water.index('flood_plant_step()'), water.index('crop_blight_step()'))
+        self.assertLess(water.index('crop_blight_step()'), water.index('weather_look_at(src)'))
+        green = read('code/modules/1713/green_revolution.dm')
+        self.assertIn('. += crop_bordeaux_treat_turf(T, R)', green)
+        self.assertIn('crop_holds_fungicide(reagents)', green)
+        nodes = read('code/modules/research_tree/research_node.dm')
+        self.assertIn('new /datum/research_node("mendelian_genetics", "Mendelian Genetics", "Agriculture"', nodes)
+        for path in ('/obj/item/pollinating_brush', '/obj/item/breeders_notebook',
+                     '/obj/item/weapon/reagent_containers/glass/farm_chemical/bordeaux'):
+            self.assertIn('"' + path + '" = "mendelian_genetics"', nodes)
+            self.assertIn(',' + path + ',', read('config/crafting/material_recipes_global.txt'))
+        self.assertIn('required_node = "mendelian_genetics"', SRC)
+        self.assertIn('#define CROP_CROSS_CAP 4', SRC)
+
     def test_selection_caps(self):
         self.assertIn('#define CROP_SELECTION_CAP 2', SRC)
         self.assertIn('#define CROP_SELECTION_CAP_ADVANCED 3', SRC)

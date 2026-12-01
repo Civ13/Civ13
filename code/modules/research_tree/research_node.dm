@@ -458,6 +458,9 @@ var/global/list/node_grid_col_cache = null
 	// /obj/item/weapon/material/shovel/attack_self() in code/modules/1713/tools.dm.
 	register_research_node(new /datum/research_node("irrigation", "Irrigation", "Agriculture", 165, 1, RESEARCH_MODE_ANALYSIS, list("basic_agriculture"), 2, null, "Agriculture"))
 	register_research_node(new /datum/research_node("advanced_agriculture", "Advanced Agriculture", "Agriculture", 235, 3, RESEARCH_MODE_ANALYSIS, list("basic_agriculture"), 4, null, "Agriculture"))
+	// Mendelian Genetics (docs/genetics-plan.md phase 3): crosses by hand, the
+	// breeder's notebook and Bordeaux mixture against blight (crop_genetics.dm).
+	register_research_node(new /datum/research_node("mendelian_genetics", "Mendelian Genetics", "Agriculture", 270, 3, RESEARCH_MODE_ANALYSIS, list("advanced_agriculture"), 4, null, "Agriculture"))
 	// Hydroponics (docs/hydroponics-design.md H5): era 6, the end of the water line, after Irrigation and Electricity.
 	register_research_node(new /datum/research_node("hydroponics", "Hydroponics", "Agriculture", 305, 5, RESEARCH_MODE_ANALYSIS, list("irrigation","electricity"), 6, null, "Agriculture"))
 	// --- Military: Melee ---
@@ -604,6 +607,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/weapon/reagent_containers/glass/farm_chemical/pesticide" = "crop_breeding",
 		"/obj/item/weapon/reagent_containers/glass/farm_chemical/sprayer" = "crop_breeding",
 		"/obj/item/crop_duster_hopper" = "crop_breeding",
+		"/obj/item/pollinating_brush" = "mendelian_genetics",
+		"/obj/item/breeders_notebook" = "mendelian_genetics",
+		"/obj/item/weapon/reagent_containers/glass/farm_chemical/bordeaux" = "mendelian_genetics",
 		// Trench mortars and flamethrowers are WW1 (1915): Trench Warfare, era 5.
 		"/obj/item/weapon/foldable/generic" = "trench_warfare",
 		"/obj/item/cannon_ball/mortar_shell" = "trench_warfare",

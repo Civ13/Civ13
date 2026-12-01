@@ -42,6 +42,9 @@ var/cg_runtime_error = FALSE
 		cg_tray_checks()
 		cg_save_checks()
 		cg_landrace_checks()
+		cg_cross_checks()
+		cg_hardy_checks()
+		cg_blight_checks()
 	catch(var/exception/e)
 		cg_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = cg_failures, "runtime_error" = cg_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
@@ -217,3 +220,101 @@ var/cg_runtime_error = FALSE
 	cg_check(!crop_land_landrace(G) && !G.strain_name, "Gaia's wild seed stays common")
 	map.ID = old_id
 	cg_clear(T)
+
+/proc/cg_cross_checks()
+	var/turf/T = locate(7, 5, 1)
+	var/obj/structure/farming/plant/potato/cg_probe/A = new(T)
+	A.strain_name = "Tall"
+	A.gene_yield = 3
+	A.gene_vigour = 0
+	A.stage = 4
+	var/obj/structure/farming/plant/potato/cg_probe/B = new(locate(8, 5, 1))
+	B.strain_name = "Tough"
+	B.gene_resistance = 3
+	B.stage = 4
+	var/obj/item/pollinating_brush/brush = new(T)
+	cg_check(brush.brush(A, null) && brush.pollen && brush.pollen[2] == "Tall", "the brush gathers a flowering crop's pollen")
+	A.stage = 8
+	cg_check(!A.crop_flowering(), "a ripe crop is not in flower")
+	B.pollen = brush.pollen.Copy()
+	cg_check(B.crop_genetics_harvest(null, 0) == "cross" && !B.pollen, "a dusted crop's harvest is a cross")
+	cg_check((B.gene_yield == 0 || B.gene_yield == 3) && (B.gene_resistance == 0 || B.gene_resistance == 3), "each trait comes from one parent ([B.gene_yield], [B.gene_resistance])")
+	cg_check(B.strain_name == "Tough x Tall" && !B.strain_named, "the cross is named for both parents and can be renamed")
+	var/both = 0
+	for (var/i = 1 to 300)
+		var/obj/structure/farming/plant/potato/cg_probe/C = new(T)
+		C.gene_yield = 3
+		C.gene_resistance = 3
+		C.pollen = list("potato", "Tall", 3, 0, 0, 3)
+		C.crop_cross(null)
+		if (C.gene_yield == 4)
+			both++
+		cg_check(C.gene_yield <= 4, "a cross never goes past 4") 
+		qdel(C)
+	cg_check(both > 20 && both < 110, "a trait both parents share sometimes rises by one ([both]/300)")
+	var/obj/structure/farming/plant/wheat/W = new /obj/structure/farming/plant/wheat(T)
+	W.pollen = list("potato", "Tall", 3, 0, 0, 0)
+	W.crop_cross(null)
+	cg_check(W.gene_yield == 0 && !W.pollen, "pollen of another crop does nothing")
+	cg_clear(T)
+	cg_clear(locate(8, 5, 1))
+
+/proc/cg_hardy_checks()
+	var/obj/structure/farming/plant/potato/cg_probe/P = new(locate(9, 5, 1))
+	var/obj/item/stack/farming/seeds/potato/S = new(P.loc, 1, FALSE)
+	S.gene_hardiness = 4
+	var/list/before = P.seasons.Copy()
+	S.sow_genes(P)
+	cg_check(P.seasons.len == before.len + 1 || before.len >= 4, "hardiness 4 adds one season ([jointext(before, ",")] -> [jointext(P.seasons, ",")])")
+	cg_check(P.winter_hardy, "hardiness 4 makes the crop frost-hardy")
+	var/obj/structure/farming/plant/potato/cg_probe/Q = new(locate(9, 6, 1))
+	var/list/q_before = Q.seasons.Copy()
+	var/obj/item/stack/farming/seeds/potato/S2 = new(Q.loc, 1, FALSE)
+	S2.gene_hardiness = 3
+	S2.sow_genes(Q)
+	cg_check(Q.seasons.len == q_before.len, "hardiness 3 keeps the crop's seasons")
+	cg_clear(locate(9, 5, 1))
+	cg_clear(locate(9, 6, 1))
+
+/proc/cg_blight_checks()
+	var/list/row = list()
+	for (var/x = 2 to 6)
+		var/obj/structure/farming/plant/potato/cg_probe/P = new(locate(x, 3, 1))
+		P.stage = 4
+		row += P
+	var/obj/structure/farming/plant/potato/cg_probe/other = row[4]
+	other.strain_name = "Other"
+	other.gene_vigour = 1
+	var/obj/structure/farming/plant/potato/cg_probe/first = row[1]
+	cg_check(first.crop_blight_infect() && first.blighted && first.color, "a crop can catch blight")
+	cg_check(first.crop_blight_step() && first.blight_steps == 1 && first.stage == 3, "blight holds the crop back")
+	var/obj/structure/farming/plant/potato/cg_probe/second = row[2]
+	cg_check(second.blighted, "blight passes to the same strain beside it")
+	second.crop_blight_step()
+	var/obj/structure/farming/plant/potato/cg_probe/third = row[3]
+	third.crop_blight_step()
+	cg_check(third.blighted, "blight runs down a row of one strain")
+	third.crop_blight_step()
+	cg_check(!other.blighted, "another strain stops the blight")
+	first.crop_blight_step()
+	first.crop_blight_step()
+	cg_check(first.stage > first.readyStageMax, "a blighted crop dies after [3] steps")
+	var/datum/reagents/R = new(20)
+	R.add_reagent("bordeaux_mixture", 10)
+	var/used = crop_bordeaux_treat_turf(get_turf(second), R)
+	cg_check(used == 2 && !second.blighted && second.blight_proof, "Bordeaux mixture cures the blight")
+	cg_check(!second.crop_blight_infect(), "a sprayed crop cannot catch blight")
+	cg_check(crop_bordeaux_treat_turf(get_turf(second), R) == 0, "a sprayed crop takes no second dose")
+	var/obj/structure/farming/plant/potato/cg_probe/tough = new(locate(9, 3, 1))
+	tough.stage = 4
+	tough.gene_resistance = 2
+	var/caught = 0
+	for (var/i = 1 to 20000)
+		tough.crop_blight_step()
+		if (tough.blighted)
+			caught++
+			break
+	cg_check(!caught, "resistance 2 never catches blight by itself")
+	for (var/x = 2 to 6)
+		cg_clear(locate(x, 3, 1))
+	cg_clear(locate(9, 3, 1))
