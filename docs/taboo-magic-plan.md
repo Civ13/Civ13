@@ -389,13 +389,26 @@ nothing from the law plan; PR 9 waits for the law PRs it names.
    through the court's own multipliers and caps
    (`code/modules/divine/taboo_powers.dm`). Borrowed eyes works through an
    existing communion and ends with it.
-7. **Powers: Broken Vow, Stolen Fire.** Including Siphon and the Hoard.
+7. **Powers: Broken Vow, Stolen Fire.** Including Siphon and the Hoard
+   (`code/modules/divine/taboo_powers_vow_fire.dm`, more choices on *Draw
+   Within*). Two faces hides the apostate examine line and the tie hum; Cut a
+   thread severs without telling the keeper; False allegiance fools warded
+   laws and entry/exit border wards that spare members or papers holders in
+   the place it was taken, never goods bans, and each fooled crossing drains
+   the ward double and warns its keepers. Siphon records *Robbing a
+   repository*; Burn the hoard pays for powers in place of the body, or burns
+   the Hoard against another god's ward over a lit fire (an Unbinding with no
+   materials) and records *Working an Unbinding*. Burning a torn chapter of
+   the land's current capstone records *Burning the written word*. Deed
+   titles add 10% each to their path's powers (`hoard_max` in the balance
+   JSON).
 8. **Stain consequences, Absolution and renouncing.** The Stain bands' effects
    on healing, blessings, ties and residents; the Absolve invocation; Divine
    Patron > Renounce a follower (knowledge kept, god-dependent abilities
    dormant until any god accepts them); the Unspoken capstone.
-9. **Law tie-ins.** Seal sentence, Refuse the end vs death mark, False
-   allegiance vs border laws, Breaking a sworn deed. After the law plan's
+9. **Law tie-ins.** Seal sentence and Breaking a sworn deed (Refuse the end
+   already yields to a death mark, and False allegiance already skips goods
+   bans). After the law plan's
    sentence, death-mark and border PRs merge.
 
 Later phase, unscheduled: magic users detecting another character's taboo

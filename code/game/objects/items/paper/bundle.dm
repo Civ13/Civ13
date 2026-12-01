@@ -80,6 +80,7 @@
 				if (user.get_inactive_hand() == src)
 					user.drop_from_inventory(src)
 
+				taboo_on_word_burned(user, src) // taboo_hooks.dm
 				new /obj/effect/decal/cleanable/ash(loc)
 				qdel(src)
 

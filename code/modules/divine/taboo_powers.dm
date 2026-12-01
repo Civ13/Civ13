@@ -148,7 +148,7 @@
 		return
 	var/list/mine = stats["stamina"]
 	var/list/theirs = V.stats["stamina"]
-	var/take = min(theirs[1], round(magic_era_power(mine[2] * 0.3)))
+	var/take = min(theirs[1], round(magic_era_power(mine[2] * 0.3 * taboo_deed_mult("severed"))))
 	theirs[1] -= take
 	mine[1] = min(mine[2], mine[1] + take)
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>Warmth runs from [V] into you.</i></span>"))
@@ -194,7 +194,7 @@
 	if (!istype(C) || C.stat != DEAD || !Adjacent(C))
 		to_chat(src, SPAN_WARNING("You need a body beside you."))
 		return
-	C.taboo_vessel_until = world.realtime + round(magic_era_power(TABOO_DAY_TIME))
+	C.taboo_vessel_until = world.realtime + round(magic_era_power(TABOO_DAY_TIME * taboo_deed_mult("grave")))
 	C.reset_corpse_decay_age() // human_corpse_decay.dm
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>You lay a hand on [C]. It will keep.</i></span>"))
 	taboo_used("grave", 2, "Keep the vessel on [C]")
@@ -240,15 +240,19 @@
 	if (!istype(F, /obj/item/weapon/reagent_containers/food/snacks/meat) && !F.raw)
 		return
 	taboo_feast_at = world.realtime + TABOO_FEAST_GAP
-	divine_drain(src, -magic_era_power(0.25))
-	heal_overall_damage(round(magic_era_power(10)), round(magic_era_power(5)))
+	var/mult = taboo_deed_mult("hunger")
+	divine_drain(src, -magic_era_power(0.25 * mult))
+	heal_overall_damage(round(magic_era_power(10 * mult)), round(magic_era_power(5 * mult)))
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, "<span class='notice'><i>Strength runs back into you with every bite.</i></span>"))
 	taboo_used("hunger", 3, "Feast of the fallen")
 
 // ---- The verb ---------------------------------------------------------------------
 
 /mob/living/human/proc/taboo_refresh_verbs()
-	var/active = taboo_has("severed", 2) || taboo_has("grave", 1) || taboo_has("grave", 2) || taboo_has("grave", 3)
+	var/active = taboo_has("severed", 2)
+	for (var/path in list("grave", "vow", "fire"))
+		for (var/tier in 1 to 3)
+			active = active || taboo_has(path, tier)
 	if (active)
 		verbs |= /mob/living/human/proc/taboo_draw
 	else
@@ -270,6 +274,18 @@
 		choices["Keep the vessel"] = "vessel"
 	if (taboo_has("grave", 3))
 		choices["Borrowed eyes"] = "eyes"
+	if (taboo_has("vow", 1))
+		choices["Two faces"] = "faces"
+	if (taboo_has("vow", 2))
+		choices["Cut a thread"] = "cut"
+	if (taboo_has("vow", 3))
+		choices["False allegiance"] = "allegiance"
+	if (taboo_has("fire", 1))
+		choices["Feel the weave"] = "weave"
+	if (taboo_has("fire", 2))
+		choices["Siphon"] = "siphon"
+	if (taboo_has("fire", 3))
+		choices["Burn the hoard"] = "burn"
 	if (!choices.len)
 		taboo_refresh_verbs()
 		return
@@ -277,12 +293,37 @@
 	var/power = choices[pick]
 	if (!power)
 		return
-	if (islist(stats["stamina"]) && stats["stamina"][1] < stats["stamina"][2] * 0.2)
+	if (power == "burn") // paid from the hoard itself
+		taboo_burn_hoard() // taboo_powers_vow_fire.dm
+		return
+	if (!taboo_can_pay())
 		to_chat(src, SPAN_WARNING("You are too spent."))
 		return
 	switch (power)
 		if ("eyes")
 			taboo_borrowed_eyes()
+			return
+		if ("faces")
+			taboo_pay()
+			taboo_take_two_faces()
+			return
+		if ("cut")
+			if (taboo_cut_thread())
+				taboo_pay()
+				taboo_used("vow", 2, "Cut a thread")
+			return
+		if ("allegiance")
+			if (taboo_false_allegiance())
+				taboo_pay()
+				taboo_used("vow", 3, "False allegiance")
+			return
+		if ("weave")
+			taboo_pay()
+			taboo_feel_weave()
+			return
+		if ("siphon")
+			if (taboo_siphon())
+				taboo_pay()
 			return
 	var/list/near = list()
 	for (var/mob/living/human/M in range(1, src))
@@ -295,7 +336,7 @@
 	var/mob/living/human/T = near[who]
 	if (!T || !Adjacent(T))
 		return
-	divine_drain(src, magic_era_cost(0.15)) // the body pays
+	taboo_pay() // taboo_powers_vow_fire.dm: the body, or the hoard
 	switch (power)
 		if ("drink")
 			taboo_drink_fading(T)
