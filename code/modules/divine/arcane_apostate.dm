@@ -5,13 +5,13 @@
 // A verified magic user may renounce their god once in a life: Renounce from
 // Beseech, two confirmations, then 10 real minutes kneeling still. The god is
 // not asked, but every god speaking for that faith is told. The apostate loses
-// their patron, every repository tie, their altars and all they were taught,
-// except up to 2 invocations they choose to keep. A kept invocation works
-// without a god's click at half effect, costs the slot and one attuned
-// material, and fades after 5 uses or 14 real days. The former god senses
-// them (Divine Patron > List apostates) and that god's magic users feel that
-// something is wrong when they examine one. The former god can take them back
-// at any time; another god only 14 days after they renounced.
+// their patron, every repository tie and their altars. They keep what they
+// were taught, unused until a god takes them in, and may hold on to up to 2
+// invocations that still work meanwhile. A kept invocation works without a
+// god's click at half effect, costs the slot and one attuned material, and
+// fades after 5 uses or 14 real days. The former god senses them (Divine
+// Patron > List apostates) and that god's magic users feel that something is
+// wrong when they examine one. Any god may take them in at any time.
 // ============================================================
 
 #define ARCANE_APOSTATE_KNEEL 6000       // deciseconds kneeling to renounce
@@ -86,8 +86,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 	for (var/obj/O in arcane_my_altars()) // arcane_altars.dm
 		O.arcane_altar_end()
 	arcane_altar_spots = null
-	divine_patron = null
-	divine_known = null
+	divine_patron = null // what they were taught stays, unused until a god takes them in
 	arcane_renounced = TRUE
 	arcane_apostate_of = former
 	arcane_apostate_at = world.realtime
@@ -229,9 +228,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 
 // Whether a god may initiate this character (Divine Patron > Initiate).
 /mob/living/human/proc/arcane_apostate_may_join(claim)
-	if (!arcane_apostate_of || arcane_apostate_of == claim)
-		return TRUE
-	return world.realtime >= arcane_apostate_at + ARCANE_APOSTATE_DAYS || world.realtime < arcane_apostate_at
+	return TRUE // no waiting: any god may take an apostate in at once (Val, 2026-12-01)
 
 // On being initiated again: the former god gets back what has not faded.
 /mob/living/human/proc/arcane_apostate_return(claim)

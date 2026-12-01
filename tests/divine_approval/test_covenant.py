@@ -30,9 +30,12 @@ class Covenant(unittest.TestCase):
         self.assertIn('verbs -= /mob/living/human/proc/divine_beseech', refresh)
         self.assertIn('divine_refresh_verbs()', body(TEXT, '/mob/living/human/Login()'))
 
-    def test_every_use_waits_for_the_god(self):
+    def test_asked_uses_wait_for_the_god(self):
         beseech = body(TEXT, '/mob/living/human/proc/divine_beseech()')
         self.assertIn('divine_alert_operators(R)', beseech)
+        # Free uses (divine_permissions.dm) go through the standing grant instead.
+        self.assertIn('divine_ability_mode(spell) == "free"', beseech)
+        self.assertLess(beseech.index('divine_use_freely(R)'), beseech.index('divine_alert_operators(R)'))
         for forbidden in ('approve(', 'consume(', 'divine_dispatch('):
             self.assertNotIn(forbidden, beseech)
         grant = body(TEXT, '/proc/divine_grant(')
