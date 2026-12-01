@@ -43,6 +43,21 @@ describe('Faction List snapshot', () => {
     expect(rows[2].textContent).not.toContain('Calling newcomers');
     expect(screen.getByText(/A smoke signal from a lit fire lets you invite newcomers/)).toBeTruthy();
   });
+  it('names the nation under the faction name only for a faction that is in one', () => {
+    const view = render(<FactionList {...ui([
+      { name: 'Rivermen', motto: 'Upstream', members: 3, nation: 'Lantern &amp; League &lt;b&gt;' },
+      { name: 'Hillfolk', members: 2, nation: '' }, { name: 'Marshmen', members: 1 },
+    ])} />);
+    const rows = within(screen.getByRole('table', { name: 'Faction list' })).getAllByRole('row');
+    const line = within(rows[1]).getByText('Part of Lantern & League <b>');
+    expect(line.tagName).toBe('P');
+    expect(line.className).toBe('kit-hint');
+    expect(rows[1].textContent).toBe('Rivermen - UpstreamPart of Lantern & League <b>3 members.');
+    expect(view.container.querySelector('b')).toBeNull();
+    expect(rows[2].textContent).not.toContain('Part of');
+    expect(rows[3].textContent).not.toContain('Part of');
+    expect(view.container.querySelectorAll('.kit-hint')).toHaveLength(2);
+  });
   it('replaces a previous snapshot without retaining old symbols or details', () => {
     const view = render(<FactionList {...ui([{ name: 'Old', motto: 'Old motto', members: 1, symbol: 'flist_old.png' }])} />);
     view.rerender(<FactionList {...ui([{ name: 'Current', members: 2 }])} />);
