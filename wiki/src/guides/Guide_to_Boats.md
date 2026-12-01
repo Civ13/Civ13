@@ -1040,7 +1040,7 @@ On the way the sea may take a hand, at most once of each kind a voyage:
 
 - **Sea legs.** Every minute you spend aboard a ship that is under way earns you a point of sea legs, up to 100. They fade slowly ashore, about a point every 20 minutes. You are told when you find them.
 - **Seasickness.** Without good sea legs, a ship under way in a fresh wind may make you sick: you feel miserable and throw up, at most once every five minutes. The fewer sea legs you have, the more often it happens. Lying at anchor never does.
-- **Scurvy.** Where food variety matters, living without fruit and vegetables slowly brings on scurvy. A scurvy sufferer gets their breath back more slowly, and Check Diet tells you how bad it is. Eat fruit and vegetables and it goes away.
+- **Scurvy** comes from a prolonged lack of vitamins, not from sailing. It can develop ashore too. See [Scurvy in the cooking guide](Guide_to_Cooking.md#scurvy) for prevention and recovery.
 - **Fresh water.** A **sea still** (10 copper) turns salt water into fresh. Set it next to a lit brazier, stove or oven and pour salt water into its pan. It slowly fills its tank with fresh water; use an empty bucket or bottle on it to draw some. When the pan boils dry, an empty container scrapes out the salt left behind.
 
 Sea legs and scurvy stay with you wherever you travel.
