@@ -173,6 +173,7 @@
 #include "code\modules\visibility\los_presenter.dm"
 #include "code\modules\visibility\los_lifecycle.dm"
 #include "code\modules\visibility\los_diagnostics.dm"
+#include "code\_onclick\hud\directional_cover.dm"
 #include "code\_onclick\hud\hud.dm"
 #include "code\_onclick\hud\hud_layout.dm"
 #include "code\_onclick\hud\attachment_strip.dm"
