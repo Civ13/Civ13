@@ -245,6 +245,114 @@ class SeabaseDesigner(unittest.TestCase):
         self.assertLess(topic.index('seabase_plan_from_code(code)'), topic.index('sheet.take_seabase(D)'))
 
 
+class SpacecraftDesigner(unittest.TestCase):
+    """The spacecraft designer window (code/modules/space/spacecraft_designer.dm)."""
+    SOURCE = (SPACE / 'spacecraft_designer.dm').read_text(encoding='utf-8')
+    PLAN = (SPACE / 'spacecraft_plan.dm').read_text(encoding='utf-8')
+    PLAN_HELP = (SPACE / 'spacecraft_plan_checks.dm').read_text(encoding='utf-8')
+
+    def pictures(self):
+        block = self.SOURCE.split('/proc/spacecraft_designer_sprites()', 1)[1].split('\treturn table', 1)[0]
+        return re.findall(r'"(\w+)" = \'(icons/(\w+)_designer/(\w+)\.png)\'', block)
+
+    def keys(self):
+        block = self.PLAN.split('/proc/spacecraft_plan_pieces()', 1)[1].split('\treturn table', 1)[0]
+        return re.findall(r'^\t\t"(\w)" = list\(', block, re.M)
+
+    def test_every_module_has_a_picture(self):
+        # Shared modules use the station designer's pictures; the bridge's own
+        # is cut by scripts/build_spacecraft_designer_icons.py.
+        pairs = self.pictures()
+        names = [name for name, _path, _folder, _stem in pairs]
+        self.assertEqual(len({name.lower() for name in names}), len(names))
+        own = []
+        for name, path, folder, stem in pairs:
+            with self.subTest(picture=name):
+                self.assertEqual(name, stem)
+                self.assertIn(folder, ('station', 'spacecraft'))
+                data = (ROOT / path).read_bytes()
+                self.assertEqual(data[:8], b'\x89PNG\r\n\x1a\n')
+                self.assertEqual(data[16:24], b'\x00\x00\x00\x20\x00\x00\x00\x20')
+                if folder == 'spacecraft':
+                    own.append(name)
+        keys = self.keys()
+        self.assertEqual(keys, ['H', 'Q', 'G', 'W', 'S', 'N', 'A'])
+        for key in keys:
+            self.assertIn('mod_' + key, names)
+        for name in ('hull', 'floor', 'hatch'):
+            self.assertIn(name, names)
+        self.assertEqual(own, ['mod_H'])
+        on_disk = sorted(path.stem for path in (ROOT / 'icons/spacecraft_designer').glob('*.png'))
+        self.assertEqual(on_disk, sorted(own))
+        script = (ROOT / 'scripts/build_spacecraft_designer_icons.py').read_text(encoding='utf-8')
+        self.assertEqual(sorted(re.findall(r"^    '(\w+)': \{'layers'", script, re.M)), sorted(own))
+
+    def test_every_module_is_described_and_named_in_the_palette(self):
+        rows = book('spacecraft_plan', self.PLAN_HELP)
+        page = self.SOURCE.split('/proc/spacecraft_designer_page()', 1)[1]
+        has = page.split('var HAS={', 1)[1].split('};', 1)[0]
+        for key in self.keys():
+            with self.subTest(key=key):
+                self.assertIn(key, rows)
+                self.assertRegex(has, r"\b%s:'[^']+'" % key)
+        self.assertIn('x', rows)
+        self.assertIn('"HELP" = design_part_help_for("spacecraft_plan")', self.SOURCE)
+
+    def test_the_window_replaces_the_stopgap_and_is_built(self):
+        self.assertIn('#include "code\\modules\\space\\spacecraft_designer.dm"', DME)
+        self.assertEqual(self.PLAN.count('proc/open_spacecraft_designer'), 0)
+        self.assertEqual(self.SOURCE.count('/obj/item/ship_draught/proc/open_spacecraft_designer(mob/living/human/H)'), 1)
+        opener = self.SOURCE.split('/obj/item/ship_draught/proc/open_spacecraft_designer(', 1)[1].split('\n/proc/', 1)[0]
+        for needed in ('ship_designer_can_draw(H, src)', 'draught_code && !spacecraft_plan_kind()', 'The sheet already holds another drawing.', 'spacecraft_plan_examples()'):
+            self.assertIn(needed, opener)
+        self.assertNotIn('summary_text()', self.SOURCE)
+        self.assertIn('#define SPACECRAFT_DESIGNER_WINDOW "spacecraft_designer"', self.SOURCE)
+        kinds = (NAVAL / 'draught_kinds.dm').read_text(encoding='utf-8')
+        self.assertIn('"open" = "open_spacecraft_designer", "window" = "spacecraft_designer"', kinds)
+        # No global initialiser: the world's global init proc is full.
+        self.assertNotRegex(self.SOURCE, r'var/global/')
+        self.assertIn('/proc/spacecraft_designers()\n\tvar/static/list/open\n', self.SOURCE)
+        for define in re.findall(r'^#define (\w+)', self.SOURCE, re.M):
+            self.assertIn('#undef %s\n' % define, self.SOURCE)
+
+    def test_the_page_is_one_raw_string_with_one_block_of_data(self):
+        page = self.SOURCE.split('/proc/spacecraft_designer_page()\n\treturn @{"', 1)[1]
+        self.assertEqual(page.count('"}'), 1)
+        page = page.split('"}', 1)[0]
+        self.assertEqual(page.count('@@DATA@@'), 1)
+        self.assertNotIn('—', self.SOURCE)
+        for name in ('craftPlan', 'craftStatus'):
+            self.assertIn('function %s(' % name, page)
+            self.assertIn('.browser:%s"' % name, self.SOURCE)
+        # The window's own file names, so no other designer's cached picture is shown.
+        self.assertIn('"crad_[key].png"', self.SOURCE)
+        self.assertIn("'crad_'+n+'.png'", page)
+
+    def test_the_window_shows_decks_shafts_and_outer_hatches(self):
+        data = self.SOURCE.split('/proc/spacecraft_designer_data(', 1)[1].split('\n/proc/', 1)[0]
+        for needed in ('"SIDE" = SPACECRAFT_PLAN_SIDE', '"DECKS" = SPACECRAFT_MAX_DECKS', '"MAX" = SPACECRAFT_MAX_TOTAL_MODULES', '"DECKMAX" = SPACECRAFT_MAX_MODULES'):
+            self.assertIn(needed, data)
+        # The server reckons each airlock's outer hatch; the window only draws it.
+        locks = self.SOURCE.split('/proc/spacecraft_designer_locks(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertIn('D.outer_dir(at)', locks)
+        self.assertIn('spacecraft_plan_where(at)', locks)
+        answer = self.SOURCE.split('/proc/spacecraft_designer_answer(', 1)[1].split('\n/proc/', 1)[0]
+        for needed in ('"locks" = spacecraft_designer_locks(D)', '"decks" = length(D.used_decks())', '"bunks" = D.bunks()', '"steel" = D.steel()', '"kits" = D.kits_text()', '"bridge" = D.bridge_deck()', '"checks" = R.data()', 'D.check_design()'):
+            self.assertIn(needed, answer)
+        page = self.SOURCE.split('/proc/spacecraft_designer_page()', 1)[1]
+        for needed in ("'C13CRAFT/1/'+nm+'/'", "t.push(d+','+c+','+r+','+k)", 'A.locks', 'function deck(d)', 'function decks()', 'function shaft(d,c,r)',
+                       'no shaft', 'node below', 'node above', '<i>bridge</i>', 'Her helm builds her to plan from', 'steel for kits',
+                       "' on deck '+d", 'if(+p[0]!=DECK)continue;'):
+            self.assertIn(needed, page)
+
+    def test_what_the_window_sends_is_checked(self):
+        topic = self.SOURCE.split('/datum/spacecraft_designer/Topic(', 1)[1].split('\n/proc/', 1)[0]
+        for needed in ('H != drawer', 'spacecraft_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_CRAFT_MAX', 'spacecraft_plan_from_code(code)', 'spacecraft_plan_clean_name(href_list["name"])', 'sheet.take_spacecraft(D)', 'sheet.draught_code && !sheet.spacecraft_plan_kind()',
+                       'world.time < last_preview + SPACECRAFT_DESIGNER_PREVIEW_GAP', 'sheet.draught_import_in_window(H, SPACECRAFT_DESIGNER_WINDOW)', 'sheet.draught_export(H, D.name)'):
+            self.assertIn(needed, topic)
+        self.assertLess(topic.index('spacecraft_plan_from_code(code)'), topic.index('sheet.take_spacecraft(D)'))
+
+
 class Checks(unittest.TestCase):
     def test_check_parents_name_a_kind_and_skip_themselves(self):
         for path, kind in (('code/modules/naval/draught_checks.dm', 'ship'), ('code/modules/naval/draught_checks.dm', 'sub'), ('code/modules/craft/vehicle_checks.dm', 'vehicle'), ('code/modules/craft/vehicle_draught_checks.dm', 'vehicle_sheet')):
