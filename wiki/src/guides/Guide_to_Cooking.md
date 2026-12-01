@@ -17,12 +17,13 @@ Furthermore, more complex recipes are also even more nutritious and improve **[m
 
 ## Balanced diet
 
-A varied diet, and food your character enjoys, raises how much stamina you can store and spend, by up to 25%. Hunger and thirst work the same as before, and an ordinary diet never lowers your normal stamina.
+A varied diet, and food your character enjoys, raises how much stamina you can store and spend, by up to 25%. An ordinary diet never lowers your normal stamina. Calories, hunger and malnourishment are explained in [Calories, hunger and Body Status](../Starter_Guide.md#calories-hunger-and-body-status).
 
 - **Four nutrient groups:** carbohydrate, protein, fat and vitamins. Every bit of food you digest adds to its groups. Each group that is at least *adequate* adds 5% stamina capacity.
 - **Hidden tastes:** each character likes one flavour and dislikes another in each taste category (grain, vegetable, animal, fruit and sweet). Eating a liked flavour adds up to another 10%; a disliked one wears that down. The first time you eat a flavour you like or dislike, you find out, and it is listed under **IC > Notes**.
 - **Prepared dishes** such as vegetable potage, hearty stew and [seasoned dishes](#seasonings-and-garnishes) earn extra enjoyment when they contain flavours you like, more for higher-quality meals. Meat and eggs in a stew count too.
-- **Check Diet** (IC tab) shows each group as depleted, low, adequate or plenty, whether it is rising or falling, and which foods would help the low ones. The Status tab shows your current **Diet energy** bonus.
+- Once a group is at *plenty*, your body stores no more of it and passes the rest, so you need the toilet sooner. Too much protein or salt also makes you thirstier.
+- **Check Diet** and **Body Status** (IC tab) show each group as depleted, low, adequate or plenty, whether it is rising or falling, and which foods would help the low ones. The Status tab shows your current **Diet energy** bonus.
 - **Examining food** shows its nutrient make-up and any tastes you have already learned about it.
 
 If two or more groups stay low for about 15 minutes you get a warning, and the bonus fades as your reserves fall. On Nomads maps, if the narrow diet goes on for about 45 minutes more, your stamina also recovers 25% more slowly (never while you are starving). Eating varied food again brings both back gradually. Every group can be grown or hunted in any season: meat and eggs give fat and protein, and grain can be grown in caves or out of season in a powered greenhouse (see [Powered greenhouses](Guide_to_Farming.md#powered-greenhouses)).

@@ -20,7 +20,7 @@ More on each: [Thirst](#thirst), [Hunger](#hunger), [Temperature](#temperature),
 ## Spawning in
 
 - When you spawn, you will be told the languages you know. On most lands you choose your people, which gives you your mother tongue; see [Peoples and Languages](guides/Guide_to_Peoples_and_Languages.md).
-- Your **hunger** and **thirst** bars start full, and drain as you work.
+- You start with a good store of **calories** and a full **water** bar. Work burns calories and makes you thirsty.
 - You start out with nothing but clothes on your person. They suit your birthplace and the current era: hides or leaf skirts in the Stone Age, then the tunics, robes and wraps of the people of that land. Your first priority will be gathering flint to make a flint axe.
   - Find a large rock and click it with an empty hand on **Grab intent** — you should be able to gather some flint.
   - Sharpen it by **knapping**: hold a stone or a second flint and use it on the flint, then choose **Sharp flake**. Once you know Stone Arms you can also click the rock with the flint until it chips to a sharp edge. See [Flint](guides/Guide_to_Flint.md).
@@ -72,33 +72,44 @@ What to do with metal ores — **[Guide to Metallurgy](guides/Guide_to_Metallurg
 
 ## Staying alive
 
-To survive, you need to keep yourself nourished and warm.
+To survive, you need to keep yourself fed, watered and warm.
 
-Watch the **food** (orange) and **water** (blue) bars at the bottom centre of your screen, next to your health figure. Click them to see exactly how you're doing. The green bar below them is your stamina. More about the screen layout is in **[Customizing Your HUD](guides/Guide_to_HUD.md)**.
+Watch the **food** (orange) and **water** (blue) bars at the bottom centre of your screen, next to your health figure. The food bar shows your **calories**, the energy your body has stored. Click either bar, or use **Body Status** in the IC tab, to see exactly how you're doing. The green bar below them is your stamina. More about the screen layout is in **[Customizing Your HUD](guides/Guide_to_HUD.md)**.
 
 <img src="images/hud_stomach.png"><br>
 If you switched to the older 1713Style layout, click the stomach icon on the right side instead.
 
-**Letting either hunger or thirst reach 0% will cause your body to start shutting down, leading to inevitable death!**
+### Calories, hunger and Body Status
 
-Hunger and thirst affect your **movement speed**, **healing rates**, and **[mood](#mood)**.
+Your body keeps track of three things:
 
-Being slow makes you easy prey for predators, criminals, and cannibals. Malnourishment also makes it easier to catch **[diseases](guides/Guide_to_Medical.md#diseases)**.
+- **Calories** are what keep you alive. Your body stores up to 20,000 kcal, and a new character starts with 10,000. Work burns them; **sleeping does not**. Only when your calories run out completely do you start **starving**, which slowly poisons you until you eat anything at all.
+- **Your stomach** is only hunger. It fills as you eat and empties in about two hours awake. An empty stomach makes you hungry, but never hurts you. You can **overeat** to about one and a half times full to store extra calories; you walk a little slower while stuffed. Once your store is well stocked, your body keeps less of what you eat and passes the rest.
+- **Malnourishment** builds if your calories run low or your diet is narrow for a long time. Malnourished characters recover stamina more slowly, and badly malnourished ones have less stamina and walk slower. Eating well and varied food cures it gradually.
+
+**Body Status** (IC tab, or click the food bar) shows your calories and how many hours of work they cover, how full your stomach is, your four food groups, malnourishment, and how badly you need the toilet, plus the last few things you ate.
+
+**Letting your calories or your water reach zero will cause your body to start shutting down, leading to death!** Thirst is a constant need: keep drinking.
+
+Being slow makes you easy prey for predators, criminals, and cannibals.
 
 ### Working hungry
 
-How fast you get hungry and thirsty depends on how hard you work and how warm you are, so ration for the job ahead:
+How fast you burn calories and get thirsty depends on how hard you work and how warm you are:
 
-| What you are doing | A full stomach lasts about | Full water lasts about |
+| What you are doing | A full calorie store lasts about | Full water lasts about |
 | --- | --- | --- |
-| Standing about, awake | 3 hours | 2.5 hours |
-| Light work: reading, writing, sewing, weaving, study | 2.5 hours | 2 hours |
-| Ordinary work, walking, fighting | 2 hours | 1.5 hours |
-| Heavy labour: mining, digging, felling trees, sawing, smithing | 1 hour | 50 minutes |
+| Standing about, awake | 27 hours | 2.5 hours |
+| Light work: reading, writing, sewing, weaving, study | 20 hours | 2 hours |
+| Ordinary work, walking, fighting | 16 hours | 1.5 hours |
+| Heavy labour: mining, digging, felling trees, sawing, smithing | 9 hours | 50 minutes |
 
-- **Cold** makes you burn food to stay warm: about a third faster once you feel chilled and over half again as fast when you are cold. Warm clothes and a fire keep this down.
+A full stomach is about 2,400 kcal, about two hours of ordinary work, so regular meals keep your store steady.
+
+- **Cold** makes you burn calories to stay warm: about a third faster once you feel chilled and over half again as fast when you are cold. Warm clothes and a fire keep this down.
 - **Heat** makes you sweat: dry heat, deserts and heat waves roughly double your thirst, and being overheated (too many clothes, too close to a fire) adds half again.
 - Running costs a little extra on top. If you step away from the keyboard for a minute, you use only a tenth as much.
+- Eating a lot of protein or salt when your body already has plenty makes your kidneys work: you get thirstier and need to pee more often.
 
 ### Hunger
 
@@ -330,7 +341,7 @@ To avoid that, go to sleep properly:
 - Stand over a bed or leather bedroll; buckling is not required. On maps that save the world, you have one assigned bed: sleeping in a free bed makes it yours and releases your old one, and you cannot sleep in a bed someone else has claimed. Examine a bed to see whether it is yours. **Store held items before sleeping.** An ordinary droppable item in the active hand is dropped at your starting location before the body moves, so leaving it there can expose it to other players.
 - Type `sleep` in chat (without "say") or click "Sleep" on the IC tab.
 - Remain connected and stay on the bed until you fall asleep. On maps that save the world this takes two minutes where the bed would keep you safe while away (see below) and 10 seconds anywhere else, including Gaia. On other maps it takes two minutes. Wait until protected sleep has actually started before logging off.
-- Routine hunger and thirst do not decrease during protected sleep, and your diet stays as it was. Being knocked out or otherwise unconscious slows hunger and thirst to a crawl but does not stop them. A body logged off without Sleep also falls fast asleep and gets hungry just as slowly, but it gets no other protection.
+- Hunger, calories and thirst do not decrease during protected sleep, and your diet stays as it was. Being knocked out or otherwise asleep burns no calories and slows thirst to a crawl. A body logged off without Sleep also falls fast asleep the same way, but it gets no other protection.
 - **Safe while you are away:** outside Gaia, if you belong to a faction and your bed is in a [province](gamemodes/Civilizations_and_Nomads.md#provinces) your faction (or its nation) holds, or on [your faction's island](guides/Guide_to_Boats.md#your-factions-island), once protected sleep has started and you log off, your sleeping body cannot be hurt, robbed, stripped, grabbed, dragged, unbuckled or operated on, and nobody can take apart or unfasten the bed under you. Other people can walk straight over you, so a sleeper never blocks a doorway. The protection ends the moment you log back in, even before you wake up, and it never covers a character who logged off without Sleep. If a sleeper is misusing it, adminhelp: staff can lift that sleeper's protection until they next sleep properly. Anywhere else, including Gaia, unheld provinces, a province another faction holds, or if you have no faction, a sleeping body stays exposed, so choose a well-guarded bed.
 - To wake up, type `wake-up` (without "say") or click "Wake Up" on the IC tab. Waking takes 30 seconds and returns you to the spot where you went to sleep. If the return cannot complete safely, protection remains active; wait for any save or load to finish, then try again.
 
