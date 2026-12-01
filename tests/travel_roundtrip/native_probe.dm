@@ -195,6 +195,90 @@ var/global/datum/travel_roundtrip_probe/travel_roundtrip_probe = new
 			round_trip(G, "gunsmithed [receiver] / [feeding]", there)
 			qdel(G)
 
+// Hidden magic state on carried items (code/modules/divine/): a worn
+// repository with keepers, ties and the day's counters, enchantments, a
+// blessing, an attuned material and a paired stone. Each must arrive with every
+// saved field and rejoin this world's indexes, as a world load does.
+/datum/travel_roundtrip_probe/proc/every_magic_item(turf/here, turf/there)
+	var/obj/item/weapon/branch/repo = new(here)
+	repo.name = "probe keepsake stick"
+	repo.magic_repo_id = magic_repo_new_id()
+	repo.magic_repo_deity = "the ember"
+	repo.magic_repo_tier = 1
+	repo.magic_repo_charge = 42
+	repo.magic_repo_capacity = 100
+	repo.magic_repo_maker = "probekeeper"
+	repo.magic_repo_skill = 31
+	repo.magic_repo_keepers = list("probekeeper", "secondkeeper")
+	repo.magic_repo_registrants = list("probekeeper", "resident")
+	repo.magic_repo_barred = list("turnedaway")
+	repo.magic_repo_day = 20000
+	repo.magic_repo_today = list("worship" = 5, "offering:resident" = 2)
+	repo.magic_repo_targets = list("t:5,5,1" = "probekeeper|1000|a place")
+	repo.magic_repo_target_lands = list("t:5,5,1" = "gaia")
+	repo.magic_tie_id = "probe-tie-1"
+	repo.magic_repo_full_since = 12345
+	magic_repo_index[repo.magic_repo_id] = repo
+	var/obj/item/A = magic_round_trip(repo, "magic repository", there)
+	if (A && magic_repo_find(repo.magic_repo_id) != A)
+		losses += "magic repository: not found by its id after arrival"
+	qdel(A)
+	qdel(repo)
+	for (var/kind in list("keepsake", "cleansing", "veil", "paired"))
+		var/obj/item/I = kind == "veil" ? new /obj/item/weapon/storage/backpack(here) : new /obj/item/weapon/branch(here)
+		I.arcane_enchant = kind
+		I.arcane_charges = 3
+		I.arcane_enchanter = "probekeeper"
+		I.arcane_enchanted_at = 54321
+		if (kind == "paired")
+			I.arcane_pair = "probe-pair-1"
+		arcane_enchanted |= I
+		var/obj/item/E = magic_round_trip(I, "magic [kind]", there)
+		if (E && !(E in arcane_enchanted))
+			losses += "magic [kind]: not listed as enchanted after arrival"
+		qdel(E)
+		qdel(I)
+	var/obj/item/weapon/material/sword/S = new(here)
+	S.arcane_bless_stat = "force"
+	S.arcane_bless_tier = 2
+	S.arcane_bless_base = S.force
+	S.force += 4
+	S.arcane_blesser = "probekeeper"
+	qdel(magic_round_trip(S, "magic blessing", there))
+	qdel(S)
+	var/obj/item/weapon/branch/W = new(here)
+	W.arcane_aspect = "mercy"
+	W.arcane_strength = 2
+	W.arcane_gathered_at = 33333
+	W.arcane_gatherer = "probekeeper"
+	qdel(magic_round_trip(W, "magic material", there))
+	qdel(W)
+
+// round_trip() for one magic item, returning what arrived (or null).
+/datum/travel_roundtrip_probe/proc/magic_round_trip(atom/movable/I, label, turf/there)
+	tried++
+	var/list/before = list()
+	for (var/key in region_travel_generic_fields_of(I))
+		if (compared(I, key) && !outside_link(I, I.vars[key]))
+			before[key] = sig(I.vars[key])
+	var/kind = region_travel_generic_kind(I)
+	var/list/saved = list()
+	for (var/key in before)
+		saved[key] = sig(I.vars[key])
+	if (!kind)
+		losses += "[label]: cannot travel"
+		return null
+	var/atom/movable/A = region_travel_make_generic(kind, there)
+	if (!A)
+		losses += "[label]: did not rebuild"
+		return null
+	travelled++
+	if (A.type != I.type)
+		losses += "[label]: arrived as [A.type]"
+	else
+		losses += compare(before, saved, A, label)
+	return A
+
 /datum/travel_roundtrip_probe/proc/drive()
 	var/failure = null
 	var/failed_phase = null
@@ -208,6 +292,9 @@ var/global/datum/travel_roundtrip_probe/travel_roundtrip_probe = new
 		only = world.params["only"]
 		var/turf/here = locate(10, 10, 1)
 		var/turf/there = locate(12, 10, 1)
+		if (!only || findtext("magic", only))
+			phase = "magic"
+			every_magic_item(here, there)
 		phase = "gunsmithed"
 		every_gunsmithed_gun(here, there)
 		phase = "items"

@@ -16,9 +16,12 @@ python3 tests/travel_roundtrip/run.py --byond-bin ~/byond-516.1689/byond/bin --o
 `run.py` boots the game headless with a small map and `native_probe.dm`
 appended. The probe makes every `/obj/item` type the record accepts, and every
 gunsmithed gun (each receiver with each feeding system, set to its second fire
-mode), sends each through `region_travel_generic_kind()` and
+mode), and items carrying hidden magic state (a worn repository with keepers,
+ties and day counters, each item enchantment, a blessing, an attuned
+material), sends each through `region_travel_generic_kind()` and
 `region_travel_make_generic()`, and compares every saved field before and after.
-Fields that only point at things outside the item are left out, and a field
+A magic item must also rejoin the repository or enchantment index it belongs
+to. Fields that only point at things outside the item are left out, and a field
 may come back as `before_save()` wrote it. A run takes about ten minutes.
 
 Each difference is written to `losses.txt` in the output directory as

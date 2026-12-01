@@ -67,6 +67,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 /mob/living/human
 	var/list/magic_kept_repos = null       // saved: ids of repositories this character keeps or is making
 	var/list/magic_registered_repos = null // saved: ids this character is tied to
+	var/list/magic_repo_lands = null       // saved: kept id -> region id it was last seen in, or "carried" (shard groups only)
 	var/tmp/magic_tie_ready = FALSE        // the next touch ties this character to the repository touched
 	var/tmp/magic_repo_working = FALSE     // busy with altar work on a repository
 
@@ -195,16 +196,41 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 /mob/living/human/proc/magic_repo_allowance()
 	return min(5, 1 + round(magic_skill() / 25))
 
+// The region this world stands for in a shard group, or null for a lone world.
+/proc/magic_region_here()
+	return shard_group && shard_group.enabled && istext(shard_group.region) && length(shard_group.region) ? shard_group.region : null
+
 /mob/living/human/proc/magic_repos_kept()
 	. = list()
 	var/restored = !map || !map.persistence || persistence_player_restore_ready
+	var/here = magic_region_here()
 	for (var/id in magic_kept_repos)
 		var/obj/O = magic_repo_find(id)
 		if (O)
 			. += O
-		else if (restored)
+			if (here)
+				if (!islist(magic_repo_lands))
+					magic_repo_lands = list()
+				magic_repo_lands[id] = here
+		else if (restored && !magic_repo_kept_away(id))
 			// Gone from this world after a full load: it no longer counts.
 			magic_kept_repos -= id
+			if (islist(magic_repo_lands))
+				magic_repo_lands -= id
+
+// TRUE when kept repository id was last seen in another land, or is on its way
+// with this character (region_travel_faith.dm), rather than lost from this one.
+/mob/living/human/proc/magic_repo_kept_away(id)
+	var/here = magic_region_here()
+	var/land = islist(magic_repo_lands) ? magic_repo_lands[id] : null
+	return here && istext(land) && land != here
+
+// Kept repositories standing in other lands; they still count against the allowance.
+/mob/living/human/proc/magic_kept_elsewhere()
+	. = 0
+	for (var/id in magic_kept_repos)
+		if (!magic_repo_find(id) && magic_repo_kept_away(id))
+			.++
 
 /mob/living/human/proc/magic_registered_repositories()
 	. = list()
@@ -246,7 +272,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 		return "You don't know that prayer."
 	if (!magic_repo_held_form())
 		return "Hold something small of your own in your other hand."
-	if (magic_repos_kept().len + magic_elsewhere_count("kept") >= magic_repo_allowance()) // region_travel_faith.dm
+	if (magic_repos_kept().len + magic_kept_elsewhere() >= magic_repo_allowance()) // region_travel_faith.dm
 		return "You can't keep another one yet."
 	return null
 
