@@ -25,6 +25,8 @@ var/global/list/vehicle_speed_ladder = vehicle_speed_ladder_table()
 	"tracked_quick" = list(11, 8, 6, 5),             // about 50-60 km/h: T-34, T-72
 	"tracked_fast" = list(10, 7, 5, 4),              // about 65-72 km/h: M41, M113, Abrams
 	"tracked_sprint" = list(13, 9, 7, 6, 5, 4, 3),   // BT-7 on its Christie suspension
+	// A steam road locomotive, about 8-12 km/h (traction_engine.dm).
+	"traction" = list(20, 14, 10),
 )
 
 /obj/structure/vehicleparts/axis

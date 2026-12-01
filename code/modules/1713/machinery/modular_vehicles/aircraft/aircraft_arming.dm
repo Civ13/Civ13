@@ -153,7 +153,7 @@
 				. += B
 
 // A hardpoint carries one store under it: a bomb, a rocket pod or a missile
-// (air_defence.dm). Wings are hardpoints, and so are a helicopter's cabin sides.
+// (air_defence.dm), or a crop duster hopper (green_revolution.dm). Wings are hardpoints, and so are a helicopter's cabin sides.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/is_hardpoint()
 	return FALSE
 
@@ -161,7 +161,7 @@
 	return TRUE
 
 /proc/is_aircraft_store(obj/item/I)
-	return istype(I, /obj/item/weapon/aircraft_bomb) || istype(I, /obj/item/aircraft_rocket_pod) || istype(I, /obj/item/guided_missile)
+	return istype(I, /obj/item/weapon/aircraft_bomb) || istype(I, /obj/item/aircraft_rocket_pod) || istype(I, /obj/item/guided_missile) || istype(I, /obj/item/crop_duster_hopper)
 
 /obj/structure/vehicleparts/frame/car/aircraft/proc/hung_stores()
 	. = list()
@@ -199,7 +199,7 @@
 
 /obj/structure/vehicleparts/frame/car/aircraft/proc/hardpoint_examine(mob/user)
 	var/list/hung = hung_stores()
-	to_chat(user, hung.len ? "\A [hung[1]] hangs under \the [src]." : "A bomb, rocket pod or missile could be hung under \the [src].")
+	to_chat(user, hung.len ? "\A [hung[1]] hangs under \the [src]." : "A bomb, rocket pod, missile or crop duster hopper could be hung under \the [src].")
 
 // The nose section: a light machine gun bolts in, its magazines go in through
 // the section, and a wrench takes it out again.

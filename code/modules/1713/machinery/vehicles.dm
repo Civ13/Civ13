@@ -590,7 +590,8 @@ var/global/list/vehicle_axes = list()
 		var/delay = gear_delay(currentspeed)
 		if (!delay)
 			return 0
-		return loaded_step_delay(delay, factor)
+		// Soft ground slows wheels and half-tracks (halftracks.dm).
+		return loaded_step_delay(delay, factor * terrain_speed_factor())
 
 /obj/structure/vehicleparts/axis/proc/check_enginepower(var/esize = 0)
 	return

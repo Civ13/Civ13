@@ -190,6 +190,7 @@ Manure: 10 points of nutrition,
 Dung: 20 nutrition points,
 Crushed shell: 15 nutrition points for each handful (made from [crab chitin](Guide_to_Ranching.md#chitin-from-crabs-and-beetles)),
 Fertilizer: 60 nutrition points.
+Synthetic fertilizer: 100 nutrition points, from a **fertilizer sack** (see [below](#pesticide-and-herbicide)).
 
 The **compost bin** (10 wood, "economy and production" section) also turns food scraps, plant matter (seeds, some plants) and something unpleasant else into fertilizer. Just place it in the bin and wait for a while. Fertilizer could also be used to refuel ovens etc.
 
@@ -294,9 +295,28 @@ Larger fields can be worked faster with machines. Each one works the ground on e
 
 Hitch a seed drill or reaping machine to a horse, cow or bull the same way as a [hand cart](Guide_to_Animals.md#hitching-a-cart), and tow a gang plough or combine behind a car or tractor like a cargo trailer. Open the box or tank to take out what the machine has gathered.
 
+The **threshing machine** (15 wood, **Advanced Agriculture**) separates grain. It runs from a turning prime mover such as a stoked stationary steam engine, placed beside it or joined to it by a line shaft. Load up to 40 sheaves of wheat, oats, barley or rice. Each sheaf gives **2 seed grain** and **1 straw**, piled on the machine's tile. Factory belts and arms can feed and empty it like any other hopper machine. With nothing driving it, it does nothing.
+
 ### Superphosphate
 
 **Superphosphate** is the first factory fertiliser. Mix **2 bone ash** with **1 sulphuric acid** to make 3 units. Pour it into a seed drill's hopper (60 units): the drill spends 1 unit on each tile it sows and adds 40 soil nutrition there.
+
+### Pesticide and herbicide
+
+Chemistry adds three field chemicals. Mix them as [reagents](Guide_to_Chemistry.md):
+
+| Chemical | Recipe | Use |
+| --- | --- | --- |
+| **Pesticide** | 1 benzene, 2 chlorine, 1 ethanol | Mice will not eat a sprayed crop. It protects the crop until harvest, so spray each new sowing. |
+| **Herbicide** | 1 benzene, 1 chlorine, 1 acetic acid | Kills tall grass, flowers, bushes and wild plants on a tile. It spares crops you sowed. |
+| **Synthetic fertilizer** | 1 ammonia, 1 nitric acid | Adds 100 soil nutrition to each tile of a 3x3 plot, up to the soil's maximum. |
+
+Each needs a container to apply it. Each dose uses 2 units per tile, and only tiles that were actually treated use any.
+
+- **Fertilizer sack** (2 cloth, **Soil Science**): spreads synthetic fertilizer over a 3x3 plot, 10 units at a time.
+- **Herbicide jug** (2 steel, **Soil Science**) and **pesticide jug** (2 steel, **Crop Breeding**): treat one tile.
+- **Knapsack pesticide sprayer** (6 steel, **Crop Breeding**): holds 60 units of pesticide or herbicide and sprays the clicked tile and the eight around it.
+- **Crop duster hopper** (10 steel, **Crop Breeding**): hang it on a plane's wing and fill it with pesticide, synthetic fertilizer or superphosphate. In low flight, **Spray crops** on the control column treats a three-tile strip behind the plane every second, for up to 15 passes. It stops when the plane climbs out of low flight or the hopper runs dry. See [Aircraft](Guide_to_Aircraft.md#rockets-missiles-and-flares).
 
 ## Hydroponics
 

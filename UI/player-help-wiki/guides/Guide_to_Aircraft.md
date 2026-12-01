@@ -218,6 +218,17 @@ A light plane can carry a gun and two bombs:
 
 Filled bombs go off when a heavy blast reaches them, on the plane or in a store, so keep them apart from anything else that explodes. An empty casing is harmless.
 
+### Rockets, missiles and flares
+
+Once your society knows **Missiles**, a plane's wings carry more than bombs. Each wing (and each cabin side of a Huey) is a hardpoint that takes **one store**: a bomb, a rocket pod, a missile or a crop duster hopper.
+
+- **Aircraft rocket pod** (8 steel): hang it on a hardpoint and fill it with [nitroglycerin](Guide_to_Chemistry.md), 2 units per rocket, for 8 rockets. In low flight, **Fire rockets** on the column fires them in pairs at the ground ahead of the nose.
+- **Air-to-air missile:** an **anti-aircraft missile** from a factory (steel, electronics and saltpeter) hangs on a hardpoint too. Choose **Fire missile** on the column and pick another aircraft within 20 tiles; it hits **70%** of the time.
+- **Flare dispenser** (4 steel): fit it to any section of the plane and reload it with road flares. Every missile fired at you warns the crew two seconds before it arrives; choose **Release flares** and for six seconds a missile has only a quarter of its usual chance to hit.
+- **Crop duster hopper** (10 steel, **Crop Breeding**): fill it with pesticide or fertilizer and choose **Spray crops** in low flight. See [Farming](Guide_to_Farming.md#pesticide-and-herbicide).
+
+A wrench takes any store down again.
+
 ## Bailing out
 
 Anyone aboard a plane in the air can right-click the floor they stand on and choose **Bail out**.
@@ -227,6 +238,8 @@ Anyone aboard a plane in the air can right-click the floor they stand on and cho
 - With a **parachute pack** on your back you float down and land on your feet. Sew one from 12 cloth once your society knows **Powered Flight**.
 - Without one, a jump just off the ground is a hard landing. From any higher you break both legs, and from cruise height you are badly hurt as well.
 - A jettisoned canopy stays off. On the ground, use **2 sheets of glass** on the cockpit to fit a new one, which takes eight seconds. Examining the plane shows when the canopy is missing.
+
+An **ejection seat** (12 steel, **Aviation & Rocketry**) is fitted to the cockpit. Bailing out from it is instant and you come down under the seat's own parachute, with or without a pack of your own. The seat is spent after one use.
 
 ## Damage and repair
 
@@ -242,6 +255,15 @@ The 40mm anti-aircraft gun is forged at the anvil from 100 steel once your socie
 
 Every hit tears the airframe and can break a wheel, and hits on the nose can stop the engine. When accumulated damage reaches the airframe's limit the plane fails and comes down as a crash landing. Examine the plane to read its damage, and **weld** any frame section on the ground to mend the airframe. A crash breaks the landing gear, and the plane will not roll until it is fixed. The landing gear counts as one part: once the airframe is whole, one more weld on any frame section, or welding any one wheel, fixes every wheel.
 
+### Anti-aircraft missiles
+
+Jets and helicopters are hard to reach with guns. Once your society knows **Missiles**, it can build missile weapons that fire the factory-made **anti-aircraft missile**:
+
+- **Shoulder missile launcher** (10 steel): load a missile, aim at an aircraft whose shadow is within **14 tiles** and hold for two seconds to lock on. It hits **65%** of the time in low flight and **45%** at cruise height.
+- **Missile launcher** (30 steel): an emplacement with two rails. It is aimed from a running [radar station](#radar) within **10 tiles**, reaches **40 tiles**, and hits **80%** of the time.
+
+A missile hit badly damages the airframe and can stop the engine. Pilots can spoil a shot with [flares](#rockets-missiles-and-flares).
+
 ## Hangaring a plane
 
 The aircraft hangar also stores up to **2 planes** off the map. A plane in the hangar is not on the airfield, so it cannot be shot, stolen or caught by a save while it is in the air.
@@ -256,6 +278,14 @@ You need to hold the plane's key to hangar it and to roll it out. Examine the ha
 ## Towing a plane
 
 A plane on the ground can be towed like a car. Park it in line behind a truck or another vehicle, both facing the same way and standing still, within 2 tiles, and use a **rope** on the plane. It then rolls and turns wherever the tug goes, which is handy for pulling a plane out of a hangar bay or along a taxiway without starting its engine. The tug pulls the plane's weight too: a light plane is too heavy for a small car, so use a truck. A plane cannot take off while it is on a tow line, and a plane in the air cannot take one. Right-click either vehicle and choose **Cast Off Tow Line** to let go.
+
+## Gliders
+
+Once your society knows **Aviation & Rocketry**, the aircraft hangar builds two engineless gliders: a **3x3 glider** and a **3x6 troop glider** that carries a pilot and nine others.
+
+- **Launching:** tie a rope from a plane to the glider on the runway and the plane lifts it with it on take-off. A ground vehicle can tow it the same way while the pilot chooses **Climb**. A glider can also **Climb** off a hilltop that has a drop ahead of it.
+- **Flying:** choose **Release Tow Line** to let go. From then on the glider loses one level of height every few tiles, so plan where you will come down. **Dive** trades height for speed.
+- **Landing:** choose **Descend** to land it like any other aircraft.
 
 ## Balloons
 

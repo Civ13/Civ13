@@ -1,0 +1,399 @@
+// Gliders: aircraft without an engine.
+//
+// A glider is a hangar-built airframe (aircraft_hangar.dm) with no engine or
+// fuel tank. On the ground it cannot move by itself. It gets aloft one of
+// three ways:
+// - On a tow line (a rope, craft/vehicle_tow.dm) behind a powered plane: when
+//   the tug lifts off, the glider lifts with it and follows it through the
+//   air at its height until the glider's pilot uses Release Tow Line, or the
+//   tug lands.
+// - On a tow line behind a ground vehicle, as a winch or car launch: the
+//   pilot presses Climb to line up, and once the tug has pulled it
+//   takeoff_distance() tiles at speed (gear GLIDER_LAUNCH_GEAR or more), the
+//   glider lifts GLIDER_LAUNCH_HEIGHT levels and the line drops away.
+// - Pushed off a height: Climb on a hilltop GLIDER_HILL_HEIGHT levels or more
+//   up, facing ground that falls away, launches it.
+// Free of the tow it glides: it holds its speed, steers like any plane, and
+// sinks one level for every glide_ratio tiles it flies. Climb is refused;
+// the control column trades a level of height for more speed. Descend,
+// landing and crashes are the aircraft's own (aircraft.dm). Reaching the
+// ground it touches down if the ground allows a landing, and crashes if not.
+//
+// Hooks called from aircraft.dm: glider_tow_takeoff_allowed() and
+// lift_towed_glider() in try_takeoff(), towed_flight_tick() and
+// losing_lift() in flight_watch_tick().
+
+#define GLIDER_LAUNCH_GEAR 3       // A ground tug's gear that launches a glider.
+#define GLIDER_LAUNCH_HEIGHT 6     // Levels above the ground a ground launch reaches.
+#define GLIDER_HILL_HEIGHT 4       // Terrain height a hill launch needs.
+#define GLIDER_HILL_LOOKAHEAD 3    // Tiles ahead that must lie lower for a hill launch.
+
+// ---- Hooks on every aircraft ----
+
+// A tug may take off with a glider on its line (and nothing towing it).
+/obj/structure/vehicleparts/axis/aircraft/proc/glider_tow_takeoff_allowed()
+	if (tow_in || !tow_out)
+		return FALSE
+	var/obj/structure/vehicleparts/axis/aircraft/glider/G = tow_out.towed
+	return istype(G) && !QDELETED(G)
+
+// Lifts the glider on this tug's line up to the tug's level as it takes off.
+/obj/structure/vehicleparts/axis/aircraft/proc/lift_towed_glider()
+	var/obj/structure/vehicleparts/axis/aircraft/glider/G = tow_out ? tow_out.towed : null
+	if (!istype(G) || G.airborne())
+		return FALSE
+	var/up = flight_z()
+	var/hit = G.clear_at_level(up)
+	if (hit || !G.aircraft_shift(up))
+		tow_out.part("The tow line to \the [G] snaps as \the [src] lifts off!")
+		return FALSE
+	G.set_flight_state(AIRCRAFT_LOW)
+	G.altitude = altitude
+	G.target_altitude = altitude
+	G.currentspeed = G.glide_gear
+	G.vehicle_m_delay = G.get_speed()
+	G.visible_message(SPAN_NOTICE("\The [G] lifts into the air behind \the [src]."))
+	G.pilot_message(SPAN_NOTICE("You are aloft on the tow. Use Release Tow Line on the control column to glide free."))
+	return TRUE
+
+// Once a second in flight; a towed glider follows its tug's height.
+/obj/structure/vehicleparts/axis/aircraft/proc/towed_flight_tick()
+	return
+
+// TRUE when nothing holds the aircraft up this second: the stall watch.
+/obj/structure/vehicleparts/axis/aircraft/proc/losing_lift()
+	return !moving || edge_blocked || currentspeed < stall_gear || !check_engine()
+
+// ---- The glider ----
+
+/obj/structure/vehicleparts/axis/aircraft/glider
+	name = "glider"
+	desc = "The controls of an engineless glider. It needs a tow or a launch from a height."
+	icon = 'icons/obj/vehicles/vehicleparts.dmi'
+	icon_state = "axis_powered"
+	// Its own gears, not the ladder's car row: it never taxis.
+	speed_class = null
+	speeds = 3
+	speedlist = alist(1=6, 2=4, 3=2.4)
+	stall_gear = 1
+	landing_gear = 2
+	// A ground launch: tiles pulled at speed before it lifts.
+	takeoff_roll = 6
+	rough_takeoff_roll = 8
+	// The pace it glides at off the tow.
+	var/glide_gear = 2
+	// Tiles flown for each level of height lost.
+	var/glide_ratio = 4
+	var/tmp/glide_tiles = 0
+
+/obj/structure/vehicleparts/axis/aircraft/glider/persistence_runtime_var(key)
+	return key == "glide_tiles" || ..(key)
+
+// A troop glider: a pilot and nine soldiers in a long wooden fuselage. It
+// is heavier for its wings and comes down sooner.
+/obj/structure/vehicleparts/axis/aircraft/glider/troop
+	name = "troop glider"
+	desc = "The controls of a military troop glider: a pilot and nine soldiers, no engine. It needs a tow to get aloft."
+	glide_ratio = 3
+	rough_takeoff_roll = 10
+
+// In the air it flies on its speed alone; on the ground it cannot move itself.
+/obj/structure/vehicleparts/axis/aircraft/glider/check_engine()
+	return airborne()
+
+// The tug the glider hangs behind in the air, or null.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/air_tug()
+	if (!tow_in || !tow_in.tug || QDELETED(tow_in.tug))
+		return null
+	var/obj/structure/vehicleparts/axis/aircraft/T = tow_in.tug
+	return (istype(T) && T.airborne()) ? T : null
+
+/obj/structure/vehicleparts/axis/aircraft/glider/losing_lift()
+	if (air_tug())
+		return FALSE
+	return ..()
+
+/obj/structure/vehicleparts/axis/aircraft/glider/towed_flight_tick()
+	if (!tow_in)
+		return
+	var/obj/structure/vehicleparts/axis/aircraft/T = air_tug()
+	if (!T)
+		release_tow(null, "The tow line falls slack as the tug comes down.")
+		return
+	if (flight_state != T.flight_state)
+		set_flight_state(T.flight_state)
+	altitude = T.altitude
+	target_altitude = altitude
+	stall_seconds = 0
+	update_flight_visuals()
+
+// Lets go of the tow. Aloft, the glider flies on at its gliding pace.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/release_tow(mob/user, reason = null)
+	if (!tow_in)
+		if (user)
+			to_chat(user, SPAN_WARNING("\The [src] is not on a tow line."))
+		return FALSE
+	var/datum/vehicle_tow/line = tow_in
+	line.part(reason)
+	if (!airborne())
+		return TRUE
+	glide_free()
+	if (user)
+		user.visible_message(SPAN_NOTICE("[user] releases \the [src]'s tow line."), SPAN_NOTICE("You release the tow line. The glider sinks a level every [glide_ratio] tiles: pick your landing ground."))
+	return TRUE
+
+// Starts gliding on its own at its gliding pace from where it is now.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/glide_free()
+	currentspeed = max(currentspeed, glide_gear)
+	vehicle_m_delay = get_speed()
+	target_altitude = altitude
+	glide_tiles = 0
+	stall_seconds = 0
+	moving = TRUE
+	lastmovementloop = 0
+	startmovementloop()
+
+// Off the tow it only sinks: a level for every glide_ratio tiles, and never
+// climbs. At the ground it touches down, or crashes where it cannot land.
+/obj/structure/vehicleparts/axis/aircraft/glider/update_altitude()
+	if (!airborne() || air_tug())
+		return
+	glide_tiles++
+	if (glide_tiles >= glide_ratio)
+		glide_tiles = 0
+		target_altitude = min(target_altitude, altitude) - 1
+	target_altitude = min(target_altitude, altitude)
+	var/ground = ground_level()
+	if (target_altitude <= ground)
+		target_altitude = ground + 1
+		if (altitude <= ground + 1)
+			touch_down()
+			return
+	..()
+
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/touch_down()
+	if (!airborne())
+		return FALSE
+	if (descend(driver))
+		return TRUE
+	if (airborne())
+		crash_land("a crash landing")
+	return FALSE
+
+/obj/structure/vehicleparts/axis/aircraft/glider/climb(mob/user)
+	if (!airborne())
+		return ground_launch(user)
+	if (air_tug())
+		to_chat(user, SPAN_NOTICE("On the tow line the tug sets your height."))
+		return FALSE
+	to_chat(user, SPAN_WARNING("A glider cannot climb on its own: it only sinks. Use the control column to trade height for speed."))
+	return FALSE
+
+// Climb on the ground: line up behind a ground tug, or push off a hilltop.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/ground_launch(mob/user)
+	if (landing_gear_broken())
+		to_chat(user, SPAN_WARNING("The landing gear is broken. Weld any part of the airframe to fix it."))
+		return FALSE
+	if (tow_in)
+		if (istype(tow_in.tug, /obj/structure/vehicleparts/axis/aircraft))
+			to_chat(user, SPAN_NOTICE("You are on the tow behind \the [tow_in.tug]: you lift off when it does."))
+			return TRUE
+		takeoff_armed = TRUE
+		runway_roll = 0
+		to_chat(user, SPAN_NOTICE("You line up for a tow launch. Once \the [tow_in.tug] pulls you [takeoff_distance(FALSE)] tiles at speed (gear [GLIDER_LAUNCH_GEAR] or more), you lift off and the line drops away."))
+		return TRUE
+	return hill_launch(user)
+
+// The highest terrain under the glider standing on the ground.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/standing_height()
+	. = 0
+	for (var/obj/structure/vehicleparts/frame/F in frames())
+		. = max(., terrain_height_at(get_turf(F)))
+
+// TRUE when the ground GLIDER_HILL_LOOKAHEAD tiles ahead of every frame lies
+// below height.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/drop_ahead(height)
+	for (var/obj/structure/vehicleparts/frame/F in frames())
+		var/turf/T = get_turf(F)
+		for (var/i = 1, i <= GLIDER_HILL_LOOKAHEAD && T, i++)
+			T = get_step(T, dir)
+		if (!T || terrain_height_at(T) >= height)
+			return FALSE
+	return TRUE
+
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/hill_launch(mob/user)
+	var/height = standing_height()
+	if (height < GLIDER_HILL_HEIGHT || !drop_ahead(height))
+		to_chat(user, SPAN_WARNING("A glider has no engine. Hitch it on a rope behind a plane or a vehicle, or push it off a hilltop (height [GLIDER_HILL_HEIGHT] or more) facing down the slope."))
+		return FALSE
+	return lift_off(height + 1, "\The [src] is pushed off the hilltop and glides out over the slope.")
+
+// Up to the level above and gliding free at altitude.
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/lift_off(new_altitude, message)
+	if (airborne())
+		return FALSE
+	var/up = multiz_level_above(flight_z())
+	if (!up)
+		pilot_message(SPAN_WARNING("There is no open sky above this place to fly into."))
+		return FALSE
+	var/hit = clear_at_level(up)
+	if (hit)
+		pilot_message(SPAN_WARNING("Something above blocks the climb: [hit]."))
+		return FALSE
+	if (!aircraft_shift(up))
+		return FALSE
+	set_flight_state(AIRCRAFT_LOW)
+	altitude = new_altitude
+	runway_roll = 0
+	visible_message(SPAN_NOTICE(message))
+	glide_free()
+	return TRUE
+
+// Pulled along the ground by a vehicle with Climb pressed: count the launch roll.
+/obj/structure/vehicleparts/axis/aircraft/glider/do_move()
+	. = ..()
+	if (!. || airborne() || !tow_in || !takeoff_armed)
+		return
+	var/obj/structure/vehicleparts/axis/T = tow_in.tug
+	if (!T || istype(T, /obj/structure/vehicleparts/axis/aircraft))
+		return
+	if (T.currentspeed < GLIDER_LAUNCH_GEAR || T.reverse)
+		runway_roll = 0
+		return
+	runway_roll++
+	// The tow line is mid-step here: launch once the step is done.
+	if (runway_roll >= takeoff_distance(FALSE))
+		addtimer(CALLBACK(src, PROC_REF(tow_launch)), 1)
+
+/obj/structure/vehicleparts/axis/aircraft/glider/proc/tow_launch()
+	if (QDELETED(src) || airborne() || !tow_in || !takeoff_armed)
+		return FALSE
+	if (too_heavy_to_fly(TRUE))
+		pilot_message(SPAN_WARNING("The glider is too heavy to lift off. Unload some cargo or passengers."))
+		runway_roll = 0
+		return FALSE
+	var/height = standing_height() + GLIDER_LAUNCH_HEIGHT
+	var/datum/vehicle_tow/line = tow_in
+	line.part("The tow line drops away as \the [src] lifts off.")
+	return lift_off(height, "\The [src] lifts off the tow and climbs away.")
+
+// ---- The airframe ----
+
+// The light plane's nose without a propeller.
+/obj/structure/vehicleparts/frame/car/aircraft/nose/center/glider
+	prop_state = null
+	prop_spin_state = null
+	engine_section = FALSE
+
+/obj/structure/bed/chair/drivers/aircraft/glider
+	name = "glider pilot's seat"
+
+/obj/structure/bed/chair/drivers/aircraft/glider/New()
+	..()
+	if (wheel)
+		qdel(wheel)
+	wheel = new /obj/item/vehicleparts/wheel/modular/aircraft/glider(src)
+	wheel.drivingchair = src
+
+/obj/item/vehicleparts/wheel/modular/aircraft/glider
+	name = "glider control column"
+	desc = "Steer with the arrow keys. Use it in the air to dive a little for speed, right-click it to slow down. Climb on the ground lines up for a tow launch behind a vehicle, or pushes off a hilltop; Release Tow Line lets go of the tug in the air. Off the tow the glider sinks steadily: Descend near the ground at low speed to land."
+
+/obj/item/vehicleparts/wheel/modular/aircraft/glider/proc/flown_glider(mob/user)
+	var/obj/structure/vehicleparts/axis/aircraft/glider/G = flown_aircraft(user)
+	return istype(G) ? G : null
+
+// Diving trades a level of height for a faster glide.
+/obj/item/vehicleparts/wheel/modular/aircraft/glider/attack_self(mob/living/human/H)
+	var/obj/structure/vehicleparts/axis/aircraft/glider/G = flown_glider(H)
+	if (!G)
+		return
+	if (!G.airborne())
+		to_chat(H, SPAN_WARNING("A glider has no engine. [G.tow_in ? "Press Climb to line up for the tow launch." : "Hitch it behind a plane or a vehicle with a rope, or push it off a hilltop with Climb."]"))
+		return
+	if (G.air_tug())
+		to_chat(H, SPAN_NOTICE("On the tow line the tug sets your speed."))
+		return
+	if (G.currentspeed >= G.speeds)
+		to_chat(H, SPAN_WARNING("You are gliding as fast as she goes."))
+		return
+	if (G.altitude - G.ground_level() <= 1)
+		to_chat(H, SPAN_WARNING("You are too low to dive for speed."))
+		return
+	G.currentspeed++
+	G.vehicle_m_delay = G.get_speed()
+	G.altitude--
+	G.target_altitude = min(G.target_altitude, G.altitude)
+	to_chat(H, SPAN_NOTICE("You put the nose down and pick up speed, losing a little height."))
+
+// Slowing below the stall would bring her down.
+/obj/item/vehicleparts/wheel/modular/aircraft/glider/secondary_attack_self(mob/living/human/user)
+	var/obj/structure/vehicleparts/axis/aircraft/glider/G = flown_glider(user)
+	if (!G)
+		return
+	if (G.airborne() && (G.air_tug() || G.currentspeed <= G.stall_gear))
+		to_chat(user, SPAN_WARNING(G.air_tug() ? "On the tow line the tug sets your speed." : "Any slower and she stalls."))
+		return
+	return ..()
+
+// On the tow line the glider follows the tug's turns.
+/obj/item/vehicleparts/wheel/modular/aircraft/glider/turndir(var/mob/living/mob = null, var/newdir = "left")
+	var/obj/structure/vehicleparts/axis/aircraft/glider/G = control && control.axis
+	if (istype(G) && G.tow_in)
+		return FALSE
+	return ..()
+
+/obj/item/vehicleparts/wheel/modular/aircraft/glider/verb/release_tow_verb()
+	set name = "Release Tow Line"
+	set category = null
+	set src in usr
+	var/obj/structure/vehicleparts/axis/aircraft/glider/G = flown_glider(usr)
+	if (G)
+		G.release_tow(usr)
+
+// ---- Layouts ----
+
+// The training glider: a pilot and a passenger on the trainer's 3x3
+// airframe, a propellerless nose and skids where the wheels go.
+/proc/aircraft_glider_layout()
+	return list(
+	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
+	"2,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/center/glider),
+	"3,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/left, /obj/structure/vehicleparts/movement),
+	"1,2" = list(/obj/structure/vehicleparts/frame/car/aircraft/wing/right),
+	"2,2" = list(/obj/structure/vehicleparts/frame/car/aircraft/cockpit, /obj/structure/bed/chair/drivers/aircraft/glider),
+	"3,2" = list(/obj/structure/vehicleparts/frame/car/aircraft/wing/left),
+	"1,3" = list(/obj/structure/vehicleparts/frame/car/aircraft/tail/right, /obj/structure/vehicleparts/movement/reversed),
+	"2,3" = list(/obj/structure/vehicleparts/frame/car/aircraft/tail/center, /obj/structure/bed/chair/carseat/aircraft_cabin),
+	"3,3" = list(/obj/structure/vehicleparts/frame/car/aircraft/tail/left, /obj/structure/vehicleparts/movement/reversed),
+	)
+
+// The troop glider: 3 wide and 6 long, the pilot in the wing row and three
+// rows of three soldiers in the fuselage, the door on the right.
+/proc/aircraft_troop_glider_layout()
+	. = list(
+	"1,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/right, /obj/structure/vehicleparts/movement),
+	"2,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/center/glider),
+	"3,1" = list(/obj/structure/vehicleparts/frame/car/aircraft/nose/left, /obj/structure/vehicleparts/movement),
+	"1,2" = list(/obj/structure/vehicleparts/frame/car/aircraft/wing/right),
+	"2,2" = list(/obj/structure/vehicleparts/frame/car/aircraft/cockpit, /obj/structure/bed/chair/drivers/aircraft/glider),
+	"3,2" = list(/obj/structure/vehicleparts/frame/car/aircraft/wing/left),
+	"1,6" = list(/obj/structure/vehicleparts/frame/car/aircraft/tail/right, /obj/structure/vehicleparts/movement/reversed),
+	"2,6" = list(/obj/structure/vehicleparts/frame/car/aircraft/tail/center),
+	"3,6" = list(/obj/structure/vehicleparts/frame/car/aircraft/tail/left, /obj/structure/vehicleparts/movement/reversed),
+	)
+	for (var/row = 3, row <= 5, row++)
+		.["1,[row]"] = list(/obj/structure/vehicleparts/frame/car/aircraft/fuselage/right, /obj/structure/bed/chair/carseat/aircraft_cabin)
+		.["2,[row]"] = list(/obj/structure/vehicleparts/frame/car/aircraft/fuselage/center, /obj/structure/bed/chair/carseat/aircraft_cabin)
+		.["3,[row]"] = list(/obj/structure/vehicleparts/frame/car/aircraft/fuselage/left, /obj/structure/bed/chair/carseat/aircraft_cabin)
+
+/proc/build_glider(turf/origin)
+	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/glider, aircraft_glider_layout(), 3, 3)
+
+/proc/build_troop_glider(turf/origin)
+	return build_aircraft(origin, /obj/structure/vehicleparts/axis/aircraft/glider/troop, aircraft_troop_glider_layout(), 3, 6)
+
+#undef GLIDER_HILL_LOOKAHEAD
+#undef GLIDER_HILL_HEIGHT
+#undef GLIDER_LAUNCH_HEIGHT
+#undef GLIDER_LAUNCH_GEAR

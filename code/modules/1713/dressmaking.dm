@@ -876,7 +876,8 @@ var/global/list/tailoring_dye_tiers = list(
 	return istype(user) && !QDELETED(src) && !QDELETED(user) && !gcDestroyed && loc == user && (user.l_hand == src || user.r_hand == src) && isturf(user.loc) && user.loc == site && !user.incapacitated() && user.can_use_hands() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity && crafting_node_allowed(user, "weaving")
 
 /obj/item/tailoring_project/proc/wait_for_tailoring(mob/living/human/user, delay)
-	return do_after(user, trade_time(user, delay, "tailor"), src)
+	// At a sewing machine the work takes a third of the time (farm_workshop_machines.dm).
+	return tailoring_machine_wait(user, trade_time(user, delay, "tailor"), src)
 
 /obj/item/tailoring_project/proc/body_cost()
 	return tailoring_design_cost(design_body, design_pieces)

@@ -85,6 +85,22 @@ A **lighthouse beacon** (4 iron, needs **Iron Smithing**) is a fire basket for t
 
 Deep water is slow to cross, so that is not far. Swim to a nearby boat or across a channel, not across the sea. On battle maps deep water can't be entered at all.
 
+## Diving bells and air pumps
+
+Before diving bottles, divers had two ways to stay down longer than one breath.
+
+**Diving bell** (20 bronze, Wagons & Ships). Click it while it floats on the open sea, over a seabed with nothing on it, to lower it; anyone swimming on its tile rides it down. The seabed must not be too deep for its line. On the bottom it holds about ten minutes of air: stand in it to breathe instead of holding your breath, and anyone within 3 tiles of a bell with air can work as deep as the bell lies, whatever their swimming skill. Haul it back up from beside it to refill it at the surface.
+
+**Air pump and hose** (Naval Mines). The diving dress and helmet need Naval Mines. Wear an **air hose** (6 leather) on your back instead of an air bottle and use it on a **diving air pump** (10 wood) to couple it. The hose holds only two minutes of air, so someone on deck or the shore must keep cranking the pump (click it to work it). Each stroke feeds every hose coupled to it within 10 tiles across, on its level or the one below, and tops up a diving bell in that reach. Go further and the hose pulls taut. Hoses come uncoupled after a restart.
+
+## Shipping containers, forklifts and cranes
+
+Cold War ports move freight in steel containers.
+
+- **Shipping container** (25 steel, **Automation**): a huge crate that holds about fifteen times as much as an ordinary one. It is far too heavy to drag by hand.
+- **Forklift** (30 steel, **Power Tools**, crafting 105): a small diesel truck driven like a motorcycle. Drive up to a crate or container and choose **Work forks** to lift it. Choose it again to set the load down on the tile in front, which must be free; you cannot set a load down in open water or on top of another crate.
+- **Container crane** (40 steel, **Automation**, crafting 105): use a cable coil on it to connect it to a powered grid. Drag a shut crate or container within **4 tiles** onto the crane to hoist it, then click the crane and choose a free tile within reach to set it down. That includes the deck of a moored ship or a flatcar. Each lift draws power from the grid.
+
 ## Dugout canoe
 
 <img src="../images/Dugout_canoe.png"> A **dugout canoe** is a single log hollowed out with fire and an adze. It is the first boat you can make, long before rafts.
