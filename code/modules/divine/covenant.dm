@@ -4,8 +4,9 @@
 // ------------------------------------------------------------
 // Staff playing a god speak as that god (Divine Patron admin verb), initiate a
 // character as a follower and teach them invocations. A follower beseeches
-// their god for one use at a time; every use waits for that god's own approval
-// (approval.dm). Knowing an invocation never grants permission by itself.
+// their god for one use at a time. An invocation the god taught as free is
+// used at once; one that needs approval waits for that god's own click
+// (approval.dm, divine_permissions.dm).
 //
 // Saved on the character: the patron, the learned invocations and whether the
 // day's one invocation has been spent. Never saved: claims, covenants and
@@ -317,10 +318,11 @@ var/global/list/divine_invocation_names = list(
 	if (problem)
 		to_chat(src, SPAN_WARNING(problem))
 		return
+	var/free = divine_ability_mode(spell) == "free" // divine_permissions.dm
 	var/list/operators = list()
 	for (var/client/C in divine_online_operators(divine_patron))
 		operators += C.ckey
-	if (!operators.len)
+	if (!operators.len && !free)
 		to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("You pray, but nothing answers.")))
 		return
 	var/datum/divine_covenant_runtime/covenant = new(src, divine_book_key(divine_patron), operators, divine_spells_allowed())
@@ -345,7 +347,10 @@ var/global/list/divine_invocation_names = list(
 				M.divine_vigil_member = V
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("You hold still and pray to [divine_label_for(divine_patron)].")))
 	visible_message("<span class='notice'>[src] bows their head.</span>", null, 3)
-	log_game("[key_name(src)] beseeched [divine_patron]: [spell] on [ismob(target) ? key_name(target) : "[target] ([target.type])"].")
+	log_game("[key_name(src)] beseeched [divine_patron]: [spell] on [ismob(target) ? key_name(target) : "[target] ([target.type])"][free ? " (free use)" : ""].")
+	if (free)
+		divine_use_freely(R)
+		return
 	divine_alert_operators(R)
 	var/datum/divine_use_request/watched = R
 	spawn(DIVINE_REQUEST_LIFETIME + 5)
@@ -459,21 +464,26 @@ var/global/list/divine_invocation_names = list(
 		return
 	divine_note_self_approval(R, C) // repository_nations.dm
 	if (istype(R, /datum/divine_use_request/ritual))
-		var/datum/divine_use_request/ritual/V = R
-		if (!V.start_channel())
+		if (!divine_begin_vigil(R))
 			to_chat(C, SPAN_WARNING("The vigil broke before it could begin."))
-			to_chat(V.covenant.caster, SPAN_WARNING("The vigil falters."))
-			divine_finish_request(V)
 			return
-		for (var/mob/M in V.participants)
-			to_chat(M, SPAN_NOTICE("A calm settles over the vigil. Hold still a little longer."))
 		to_chat(C, SPAN_NOTICE("You granted the vigil; it completes in [DIVINE_VIGIL_DURATION / 10] seconds if they hold it."))
-		spawn(DIVINE_VIGIL_DURATION + 1)
-			if (V && (V in divine_pending_requests))
-				divine_dispatch(V, null)
 		return
 	to_chat(C, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("You granted [R.covenant.caster.real_name]'s prayer.")))
 	divine_dispatch(R, omen_text)
+
+// An approved vigil channels for a while, then takes effect if it held.
+/proc/divine_begin_vigil(datum/divine_use_request/ritual/V)
+	if (!V.start_channel())
+		to_chat(V.covenant.caster, SPAN_WARNING("The vigil falters."))
+		divine_finish_request(V)
+		return FALSE
+	for (var/mob/M in V.participants)
+		to_chat(M, SPAN_NOTICE("A calm settles over the vigil. Hold still a little longer."))
+	spawn(DIVINE_VIGIL_DURATION + 1)
+		if (V && (V in divine_pending_requests))
+			divine_dispatch(V, null)
+	return TRUE
 
 // Recheck, consume, charge and apply in one synchronous call with no yield.
 // Failure after consumption keeps the approval spent; nothing is refunded.
@@ -565,5 +575,18 @@ var/global/list/divine_invocation_names = list(
 	qdel(R)
 	if (covenant)
 		qdel(covenant)
+
+// Grants a free request at once, with no god's click, and carries it out.
+/proc/divine_use_freely(datum/divine_use_request/R)
+	var/mob/living/human/caster = R.covenant.caster
+	if (!R.approve_free())
+		to_chat(caster, SPAN_WARNING("Your prayer falters. Stay still, keep your stick in hand and try again."))
+		divine_finish_request(R)
+		return
+	divine_note_free_use(R)
+	if (istype(R, /datum/divine_use_request/ritual))
+		divine_begin_vigil(R)
+		return
+	divine_dispatch(R, null)
 
 #undef DIVINE_AFFLICTION_RANGE
