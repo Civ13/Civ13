@@ -91,9 +91,10 @@
 		to_chat(H, SPAN_WARNING("Hold a sheet of cloth, wool cloth or leather in your other hand to patch \the [C]."))
 		return FALSE
 	to_chat(H, SPAN_NOTICE("You start stitching a patch into \the [C]."))
+	var/datum/admission = persistence_admission_identity
 	if (!treadle(H, trade_time(H, SEWING_MEND_TIME, "tailor"), C))
 		return FALSE
-	if (QDELETED(C) || QDELETED(S) || H.get_active_hand() != C || H.get_inactive_hand() != S || C.health >= initial(C.health))
+	if (persistence_admission_changed(admission) || QDELETED(C) || QDELETED(S) || H.get_active_hand() != C || H.get_inactive_hand() != S || C.health >= initial(C.health))
 		return FALSE
 	if (!S.use(1))
 		return FALSE
@@ -142,7 +143,10 @@
 	playsound(T, 'sound/effects/woodfile.ogg', 30, TRUE)
 
 // Tops up a plain pile of the same kind on T, so the output stays one pile each.
+// With an outgoing belt the new stack stays separate so send_products ships it.
 /obj/structure/workshop_machine/hopper/threshing_machine/proc/thresher_pile(obj/item/stack/P, turf/T)
+	if (outgoing_belt())
+		return
 	for (var/obj/item/stack/existing in T)
 		if (existing != P && existing.type == P.type && existing.amount < existing.max_amount && existing.color == P.color && existing.radiation == P.radiation)
 			P.merge(existing)
