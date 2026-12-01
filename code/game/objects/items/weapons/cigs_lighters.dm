@@ -89,6 +89,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 			burn_out()
 	return ..()
 
+/// Burns the match out, leaving a burnt match.
 /obj/item/weapon/flame/match/proc/burn_out()
 	lit = FALSE
 	burnt = TRUE
@@ -121,6 +122,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	flags |= NOREACT // so it doesn't react until you light it
 	create_reagents(chem_volume) // making the cigarette a chemical holder with a maximum volume of 15
 
+/// Refreshes the mask and hand icons of M after the smokable changes.
 /obj/item/clothing/mask/smokable/proc/update_smokable_inventory(mob/M)
 	M.update_inv_wear_mask(0)
 	M.update_inv_l_hand(0)
@@ -139,6 +141,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		else // else just remove some of the reagents
 			reagents.remove_any(REM)
 
+/// Lights the smokable and shows flavor_text.
 /obj/item/clothing/mask/smokable/proc/light(var/flavor_text = "[usr] lights the [name].")
 	if (!lit)
 		lit = TRUE
@@ -168,6 +171,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		set_light(2, 0.25, "#E38F46")
 		processing_objects += src
 
+/// Burns the smokable out, leaving a butt if it has one. Pass nomessage to stay quiet.
 /obj/item/clothing/mask/smokable/proc/die(var/nomessage = FALSE)
 	var/turf/T = get_turf(src)
 	set_light(0)

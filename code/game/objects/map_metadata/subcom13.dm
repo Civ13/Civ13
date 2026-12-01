@@ -66,6 +66,7 @@
 				new /obj/item/weapon/shoring_kit(F)
 				new /obj/item/weapon/shoring_kit(F)
 
+/// Assigns a compartment id to the deck tile T when its subtype has not already set one.
 /obj/map_metadata/subcom13/proc/set_compartment_id(var/turf/floor/sub_deck/T)
 	if(T.compartment_id) return // Already set by subtype - skip runtime override
 	// Legacy fallback for untyped deck tiles only. The shipped map types every
@@ -153,6 +154,7 @@
 	return ""
 
 // Proc to check if a mob can use sub machinery (ghost check for single-player)
+/// Returns TRUE when user is allowed to use the submarine machines.
 /obj/map_metadata/subcom13/proc/can_use_sub_machine(var/mob/user)
 	if(!user) return FALSE
 	// Living mobs always allowed

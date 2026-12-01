@@ -61,6 +61,7 @@
 
 	add_fingerprint(user)
 	return
+/// Adds paper i to the bin and announces its arrival.
 /obj/item/weapon/paper_bin/proc/add(obj/item/weapon/paper/i)
 	if (!istype(i))
 		return

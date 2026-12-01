@@ -62,6 +62,7 @@
 
 // The faction house is pledged to in this land: the roster it is on, or the
 // one it played most recently if an older save left it on several.
+/// Returns the faction that a house is pledged to, or null.
 /obj/map_metadata/proc/faction_house_pledge(house)
 	if (!house)
 		return null
@@ -81,12 +82,14 @@
 // --- Rejoin cooldown --------------------------------------------------------
 
 // house -> list(faction -> realtime the house may rejoin); created on first use.
+/// Returns the saved list of house leave cooldowns, creating it when missing.
 /obj/map_metadata/proc/faction_house_cooldowns()
 	var/list/S = recruitment_state()
 	if (!islist(S["house_left"]))
 		S["house_left"] = list()
 	return S["house_left"]
 
+/// Returns TRUE when the house recently left faction and cannot rejoin yet.
 /obj/map_metadata/proc/faction_house_rejoin_blocked(house, faction)
 	if (!house || !faction)
 		return FALSE
@@ -94,6 +97,7 @@
 	var/list/row = cooldowns[house]
 	return islist(row) && isnum(row[faction]) && row[faction] > world.realtime
 
+/// Records that the house left faction, starting its rejoin cooldown.
 /obj/map_metadata/proc/faction_house_record_leave(house, faction)
 	if (!house || !faction || faction == "none")
 		return
@@ -104,6 +108,7 @@
 		cooldowns[house] = row
 	row[faction] = world.realtime + FACTION_HOUSE_REJOIN_COOLDOWN
 
+/// Renames a faction in the house cooldown records.
 /obj/map_metadata/proc/faction_house_rename(old_name, new_name)
 	var/list/cooldowns = faction_house_cooldowns()
 	for (var/house in cooldowns)
@@ -115,6 +120,7 @@
 // character-slot key join their house's row (earliest join, latest visit),
 // and a house on several rosters keeps only the one it played most recently,
 // so every character of the house follows that faction when next played.
+/// Normalizes faction rosters so entries are stored by house.
 /obj/map_metadata/proc/faction_house_normalize()
 	var/list/rosters = faction_rosters()
 	for (var/faction in rosters)
@@ -176,6 +182,7 @@
 // the character who acted and is moved even without a house (a guest).
 // cooldown records the rejoin cooldown on the factions the house leaves.
 // The house's roster place follows. Returns the characters that changed.
+/// Moves a house and its characters into faction, optionally starting a cooldown. Returns the list of those affected.
 /obj/map_metadata/proc/faction_house_move(house, faction, mob/living/human/mover, cooldown = TRUE)
 	. = list()
 	if (!faction)
@@ -213,6 +220,7 @@
 // A character played whose house is pledged to another faction (an older
 // save, or a new character): it takes the house's faction, with the house's
 // permissions, and no rejoin cooldown, since the house did not move.
+/// Makes H follow their house into faction. Returns TRUE when they changed faction.
 /obj/map_metadata/proc/faction_house_follow(mob/living/human/H, faction)
 	if (!istype(H) || !faction || H.civilization == faction)
 		return FALSE
@@ -232,6 +240,7 @@
 
 // Why house may not join faction now, or null. Checked for every character
 // of the house, so a captive cannot be freed by another character joining.
+/// Returns a message explaining why the house cannot join faction, or null when it may.
 /obj/map_metadata/proc/faction_house_join_block(house, faction, allow_switch, mob/living/human/mover)
 	if (!house)
 		return null

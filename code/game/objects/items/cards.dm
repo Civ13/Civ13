@@ -122,6 +122,7 @@
 
 	deal_at(usr, M)
 
+/// Deals the top card of the deck face down toward target on behalf of user.
 /obj/item/weapon/deck/proc/deal_at(mob/user, mob/target)
 	var/obj/item/weapon/hand/H = new(get_step(user, user.dir))
 
@@ -159,6 +160,7 @@
 	cards = newcards
 	user.visible_message("\The [user] shuffles [src].")
 
+/// Hook called on each card as the deck is shuffled. Does nothing by default.
 /obj/item/weapon/deck/proc/prepare_shuffled_card(datum/playingcard/card)
 	return
 

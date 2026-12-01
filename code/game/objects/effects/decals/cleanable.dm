@@ -21,6 +21,7 @@
 	cleanables -= src
 	..()
 
+/// Schedules this decal's decay when it has a decay timer.
 /obj/effect/decal/cleanable/proc/do_decay()
 	if (decay_timer > 0)
 		schedule_decay(decay_timer)
@@ -41,6 +42,7 @@
 	cleanables -= src
 	return ..()
 
+/// Schedules decay, and a quick one when on open water.
 /obj/effect/decal/cleanable/proc/schedule_environment_decay()
 	do_decay()
 	if (istype(loc, /turf/floor/beach/water))
@@ -48,6 +50,7 @@
 			return
 		schedule_decay(10)
 
+/// Schedules this decal to decay after delay, keeping the earliest deadline.
 /obj/effect/decal/cleanable/proc/schedule_decay(delay)
 	if (gcDestroyed || delay < 0)
 		return
@@ -58,6 +61,7 @@
 		timed_cleanables += src
 		decay_index = timed_cleanables.len
 
+/// Removes this decal from the list of decaying decals.
 /obj/effect/decal/cleanable/proc/unregister_decay()
 	if (!decay_index)
 		return

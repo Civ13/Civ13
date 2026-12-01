@@ -96,6 +96,7 @@ var/spam_check1 = FALSE
 var/spam_check2 = FALSE
 var/spam_check3 = FALSE
 
+/// Counts which side holds the outpost and updates the score once the grace wall timer has elapsed.
 /obj/map_metadata/ong_thahn/proc/outpost_check()
 	if (processes.ticker.playtime_elapsed > grace_wall_timer)
 		var/c1 = 0
@@ -133,6 +134,7 @@ var/spam_check3 = FALSE
 	spawn(600) // 1 minute
 		outpost_check()
 
+/// Announces the current outpost ownership to the world once the grace wall timer has elapsed.
 /obj/map_metadata/ong_thahn/proc/outpost_status()
 	if (processes.ticker.playtime_elapsed > grace_wall_timer)
 		var/cust_color1 = "olive"
@@ -146,6 +148,7 @@ var/spam_check3 = FALSE
 	spawn(900)
 		outpost_status()
 
+/// Spawns the Vietnamese faction's supply crates.
 /obj/map_metadata/ong_thahn/proc/viet_supplies()
 	new /obj/structure/closet/crate/ww2/vietnam/sks(get_turf(locate(31,96,1)))
 	new /obj/structure/closet/crate/ww2/vietnam/akm(get_turf(locate(32,96,1)))

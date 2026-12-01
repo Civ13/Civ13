@@ -134,6 +134,7 @@
 
 // ---- gates -------------------------------------------------------------------
 
+/// Opens or closes the gate section according to state. Returns FALSE when the railing has no gate.
 /obj/structure/railing/built/proc/set_gate_open(state)
 	if (!gate)
 		return FALSE
@@ -195,6 +196,7 @@
 // ---- edges -------------------------------------------------------------------
 
 // Whether the far side of this railing, from its own tile, is a drop.
+/// Returns TRUE when the tile beyond the railing is open air.
 /obj/structure/railing/built/proc/drop_beyond()
 	var/turf/beyond = get_step(get_turf(src), dir)
 	return beyond && edge_open_air(beyond)
@@ -239,6 +241,7 @@
 	qdel(src)
 
 // A wrench or a hammer; TRUE when it took the click.
+/// Handles tools W used by user on the built railing. Returns TRUE when the tool was handled.
 /obj/structure/railing/built/proc/railing_tool_act(obj/item/W, mob/user)
 	if (is_tool(W, TOOL_WRENCH))
 		to_chat(user, SPAN_NOTICE("\The [src] is built into the floor. Take it apart with a hammer instead."))
@@ -255,6 +258,7 @@
 	return FALSE
 
 // What taking it apart gives back: never more than it cost (dismantle_refund.dm).
+/// Returns the refund stack for dismantling the railing, or null when persistence blocks refunds.
 /obj/structure/railing/built/proc/railing_dismantle_refund()
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		return null
@@ -306,6 +310,7 @@
 	return null
 
 // Lay a brick railing (or gate) from fired bricks along the side user faces.
+/// Builds a brick railing of railing_type along the edge user is facing. Returns TRUE on success.
 /obj/item/weapon/clay/advclaybricks/fired/proc/build_brick_railing(mob/user, railing_type = /obj/structure/railing/built/brick)
 	var/turf/T = get_turf(user)
 	var/direction = user.dir
@@ -345,6 +350,7 @@
 // ---- floors ------------------------------------------------------------------
 
 // Fittings that go down with the floor they stand on (building_floor_lost).
+/// Returns TRUE when this structure falls along with the floor beneath it. FALSE by default.
 /obj/structure/proc/falls_with_floor()
 	return FALSE
 

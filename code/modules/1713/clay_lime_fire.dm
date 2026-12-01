@@ -60,6 +60,7 @@ var/global/list/brick_bench_batches = list(
 	return key == "busy" || ..()
 
 // TRUE when the held item was a fastening or dismantling tool and was handled.
+/// Handles tool I used by H on the machine, such as wrench or hammer. Returns TRUE when handled.
 /obj/structure/workshop_machine/proc/handle_machine_tool(obj/item/I, mob/living/human/H)
 	if (busy)
 		return FALSE
@@ -76,6 +77,7 @@ var/global/list/brick_bench_batches = list(
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when H may start material work, otherwise tells them why not.
 /obj/structure/workshop_machine/proc/can_start_material_work(mob/living/human/H)
 	if (busy)
 		to_chat(H, SPAN_WARNING("Someone is already at \the [src]."))
@@ -85,10 +87,12 @@ var/global/list/brick_bench_batches = list(
 		return FALSE
 	return TRUE
 
+/// Hook called when the machine is dismantled. Does nothing by default.
 /obj/structure/workshop_machine/proc/dismantled()
 	return
 
 // The worker still stands at the fastened machine holding this stack.
+/// Returns TRUE when H can still work stack S at the machine.
 /obj/structure/workshop_machine/proc/worker_ready(mob/living/human/H, obj/item/stack/S)
 	return !QDELETED(src) && anchored && istype(H) && !QDELETED(S) && S.loc == H && get_dist(src, H) <= 1 && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
@@ -139,6 +143,7 @@ var/global/list/brick_bench_batches = list(
 		return
 	throw_wares(H, I, choices[picked], picked)
 
+/// Throws ware from clay S on the wheel for H. Returns the result of the attempt, 0 on failure.
 /obj/structure/workshop_machine/potters_wheel/proc/throw_wares(mob/living/human/H, obj/item/stack/material/clay/S, ware, label)
 	if (busy || !worker_ready(H, S))
 		return 0
@@ -233,6 +238,7 @@ var/global/list/brick_bench_batches = list(
 		return
 	mould_bricks(H, I, choices[picked], picked)
 
+/// Returns a message saying what is missing for brick batch brick, or null.
 /obj/structure/workshop_machine/brick_bench/proc/batch_refusal(obj/item/stack/material/clay/S, brick)
 	var/list/cost = brick_bench_batches[brick]
 	if (S.amount < cost[1])
@@ -241,6 +247,7 @@ var/global/list/brick_bench_batches = list(
 		return "The mould needs [cost[2]] quicklime in the tub for cement bricks."
 	return null
 
+/// Moulds bricks of type brick from clay S for H. Returns 0 on failure.
 /obj/structure/workshop_machine/brick_bench/proc/mould_bricks(mob/living/human/H, obj/item/stack/material/clay/S, brick, label)
 	if (busy || !worker_ready(H, S))
 		return 0
@@ -286,6 +293,7 @@ var/global/list/brick_bench_batches = list(
 /obj/structure/furnace
 	var/tmp/bellows_until = 0 // world.time the air blast lasts to
 
+/// Returns TRUE when bellows are blowing on the furnace.
 /obj/structure/furnace/proc/bellows_blowing()
 	if (world.time < bellows_until)
 		return TRUE
@@ -295,6 +303,7 @@ var/global/list/brick_bench_batches = list(
 	return FALSE
 
 // TRUE while a prime mover works the bellows (mechanical_power.dm).
+/// Returns TRUE when the bellows are anchored and driven mechanically.
 /obj/structure/workshop_machine/bellows/proc/driven()
 	return anchored && isturf(loc) && mechanical_drive_factor(src) < 1
 
@@ -313,6 +322,7 @@ var/global/list/brick_bench_batches = list(
 	smelt_time = normal_time
 	fuel += BELLOWS_FUEL_BACK
 
+/// Returns the furnaces next to the bellows.
 /obj/structure/workshop_machine/bellows/proc/furnaces_in_reach()
 	var/list/found = list()
 	for (var/obj/structure/furnace/F in range(1, src))
@@ -377,6 +387,7 @@ var/global/list/brick_bench_batches = list(
 /obj/structure/furnace/lime_kiln/factory_port_ready()
 	return FALSE
 
+/// Returns the total amount of material loaded in the kiln.
 /obj/structure/furnace/lime_kiln/proc/charge()
 	return stone_charge + marble_charge + shell_charge
 

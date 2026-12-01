@@ -18,6 +18,7 @@
 				season = SEASON_WET
 
 
+/// Schedules the next volcano eruption check after a random delay.
 /obj/map_metadata/nomads/island/proc/eruption_check()
 	var/delay = rand(72000,126000)
 	if(durable_schedule("nomads_eruption_check", delay)) return
@@ -26,6 +27,7 @@
 			do_eruption()
 		eruption_check()
 		
+/// Warns the world and triggers a volcano eruption when eruptions are enabled and enough players are online.
 /obj/map_metadata/nomads/island/proc/do_eruption()
 	if (eruptions_enabled)
 		if (clients.len>5)

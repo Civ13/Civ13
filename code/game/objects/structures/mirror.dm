@@ -30,6 +30,7 @@
 			ui_users[user] = AC
 		AC.ui_interact(user)
 
+/// Shatters the mirror unless it is already broken.
 /obj/structure/mirror/proc/shatter()
 	if (shattered)	return
 	shattered = TRUE
@@ -125,6 +126,7 @@
 			qdel(src)
 	else ..()
 
+/// Returns TRUE when user can fasten the mirror using item H.
 /obj/item/mirror/proc/can_fasten(mob/user, obj/item/H)
 	if (QDELETED(src) || QDELETED(user) || QDELETED(H) || user.stat || user.incapacitated())
 		return FALSE

@@ -47,6 +47,7 @@
 	landmarks_list += src
 	return TRUE
 
+/// Marks the landmark to be deleted.
 /obj/effect/landmark/proc/delete()
 	delete_me = TRUE
 
@@ -87,6 +88,7 @@
 	name = "all faction target"
 	faction = "all"
 
+/// Checks which factions are present near this target and updates its capture state.
 /obj/effect/landmark/npctarget/proc/capture()
 	if(!capturing)
 		return
@@ -110,6 +112,7 @@
 	else if(factions_here.len == 0)
 		controller = "none"
 
+/// Runs capture every 30 seconds for as long as the landmark exists.
 /obj/effect/landmark/npctarget/proc/capture_loop()
 	set waitfor = FALSE
 	while(src)

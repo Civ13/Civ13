@@ -55,9 +55,11 @@
 	reset_wheel()
 	..()
 
+/// Marks the wheel as no longer spinning.
 /obj/structure/roulette/proc/reset_wheel()
 	spinning = 0
 
+/// Pays out the current bets that match the winning result and closes betting.
 /obj/structure/roulette/proc/process_wins()
 	can_bet = FALSE
 	var/list/unclaimed = list()
@@ -77,6 +79,7 @@
 	if (!current_bets.len)
 		can_bet = TRUE
 
+/// Picks the winning number and works out its colour, parity and range.
 /obj/structure/roulette/proc/do_outcome()
 	spinning = 0
 	win_color = "green"

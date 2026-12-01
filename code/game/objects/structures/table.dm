@@ -50,6 +50,7 @@
 	update_neighbor_table_icons()
 	..()
 
+/// Updates the icons of all neighbouring tables.
 /obj/structure/table/proc/update_neighbor_table_icons()
 	for (var/direction in list(1,2,4,8,5,6,9,10))
 		var/obj/structure/table/neighbor = locate(/obj/structure/table, get_step(src, direction))
@@ -363,6 +364,7 @@
 	return FALSE
 
 //checks if projectile 'P' from turf 'from' can hit whatever is behind the table. Returns TRUE if it can, FALSE if bullet stops.
+/// Returns whether the table covers a shot projectile P coming from turf from.
 /obj/structure/table/proc/check_cover(obj/item/projectile/P, turf/from)
 	var/turf/cover
 	if (flipped)
@@ -419,6 +421,7 @@
 		step(O, get_dir(O, src))
 	return
 
+/// Breaks the table into its parts and shards, returning everything if full_return is set.
 /obj/structure/table/proc/break_to_parts(full_return = FALSE)
 	var/list/shards = list()
 	var/obj/item/weapon/material/shard/S = null
@@ -438,6 +441,7 @@
 	qdel(src)
 	return shards
 
+/// Pushes the grabbed mob in I onto the table for user. Returns FALSE when it cannot be done.
 /obj/structure/table/proc/tablepush(obj/item/I, mob/user)
 	if (get_dist(src, user) < 2)
 		var/obj/item/weapon/grab/G = I
@@ -491,6 +495,7 @@
 #define TBL_DISASSEMBLE 2
 #define TBL_DECONSTRUCT 3
 
+/// Destroys or dismantles the table depending on destroy_type, on behalf of user.
 /obj/structure/table/proc/table_destroy(destroy_type, mob/user)
 	if (!deconstructable)
 		return
@@ -517,6 +522,7 @@
 			qdel(src)
 			return
 
+/// Drops the table's frame or its component stacks, depending on return_frame.
 /obj/structure/table/proc/recover_table_parts(return_frame = FALSE)
 	if (return_frame)
 		new frame(loc)
@@ -544,6 +550,7 @@
 		new /obj/item/weapon/material/shard(loc)
 		qdel(src)
 
+/// Shatters the glass table, dropping its frame and a shard and knocking down anyone on it.
 /obj/structure/table/glass/proc/shatter()
 	visible_message("<span class='warning'>[src] shatters!</span>")
 	playsound(loc, "shatter", 50, TRUE)

@@ -182,18 +182,21 @@
 	pixel_y = 0
 	return ..()
 
+/// Burns the flare out, turning it off and using up its fuel.
 /obj/item/flashlight/flare/proc/burn_out()
 	turn_off()
 	fuel = 0
 	burnt_out = TRUE
 	update_icon()
 
+/// Turns the flare off and stops it processing.
 /obj/item/flashlight/flare/proc/turn_off()
 	on = FALSE
 	force = initial(force)
 	damtype = initial(damtype)
 	processing_objects -= src
 
+/// Lights the flare, making it burn and start processing.
 /obj/item/flashlight/flare/proc/turn_on()
 	on = TRUE
 	force = 7
@@ -202,6 +205,7 @@
 	update_icon()
 	return TRUE
 
+/// Lets user snuff out the lit flare after a short delay, burning their hand.
 /obj/item/flashlight/flare/proc/snuff_out(mob/living/user)
 	if(!do_after(user, 2 SECONDS, src))
 		return
@@ -292,6 +296,7 @@
 		sleep((call_in_time + call_in_time_offset))
 		activate_signal()
 
+/// Returns the aircraft name for the faction of H calling the strike.
 /obj/item/flashlight/flare/signal/proc/get_faction_aircraft(var/mob/living/human/H)
 	var/aircraft_name
 	switch (H.faction_text) // Check what faction has called in the airstrike and select an aircraft.
@@ -311,6 +316,7 @@
 				aircraft_name = "Su-25"
 	return aircraft_name
 
+/// Returns 1 or 2 for which map faction H belongs to.
 /obj/item/flashlight/flare/signal/proc/get_faction_num(var/mob/living/human/H)
 	var/faction_num
 	if (map.faction1 == H.faction_text)
@@ -319,6 +325,7 @@
 		faction_num = 2
 	return faction_num
 
+/// Returns the numeric class of the selected payload.
 /obj/item/flashlight/flare/signal/proc/get_payload_class()
 	var/payload_class
 	switch (payload)
@@ -330,6 +337,7 @@
 			payload_class = 3
 	return payload_class
 
+/// Activates the signal flare, anchoring it and choosing its payload and attack direction.
 /obj/item/flashlight/flare/signal/proc/activate_signal()
 	anchored = TRUE
 	var/turf/T = get_turf(src)

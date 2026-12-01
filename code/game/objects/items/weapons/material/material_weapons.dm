@@ -58,6 +58,7 @@
 /obj/item/weapon/material/get_material()
 	return material
 
+/// Recalculates the weapon's force from its material, quality and force divisor.
 /obj/item/weapon/material/proc/update_force()
 	if (edge || sharp)
 		force = material.get_edge_damage()
@@ -68,6 +69,7 @@
 	//spawn(1)
 	//	to_chat(world, "[src] has force [force] and throwforce [throwforce] when made from default material [material.name]")
 
+/// Sets the weapon's material by name and updates its name and stats. Deletes the weapon if the material is invalid.
 /obj/item/weapon/material/proc/set_material(var/new_material)
 	material = get_material_by_name(new_material)
 	if (!material)
@@ -102,6 +104,7 @@
 		return TRUE
 	return FALSE
 
+/// Breaks the weapon apart, dropping it from its holder and showing its destruction message.
 /obj/item/weapon/material/proc/shatter(var/consumed)
 	var/turf/T = get_turf(src)
 	if (T)
@@ -175,6 +178,7 @@
 			if (85 to 200)
 				to_chat(user, "<font color='#245319'>Seems to be in very good condition.</font>")
 
+/// Records the head and handle materials, quality and condition of a tool assembled from parts.
 /obj/item/weapon/material/proc/record_tool_components(obj/item/weapon/material/part/head_part, obj/item/weapon/material/handle/HANDLE)
 	tool_head_material = head_part.material.name
 	tool_head_quality = max(0.5, min(2, head_part.crafting_quality))
@@ -182,6 +186,7 @@
 	apply_tool_handle(src, HANDLE.material.name, HANDLE.crafting_quality, HANDLE.health / HANDLE.maxhealth)
 	fit_recovered_head(head_part)
 
+/// Hook for fitting a recovered head part. Does nothing by default.
 /obj/item/weapon/material/proc/fit_recovered_head(obj/item/weapon/material/part/head_part)
 	return
 
@@ -249,6 +254,7 @@
 
 // The head sets the family speed (tool_speeds.dm); the handle scales it. Only
 // tools with a work speed take part.
+/// Hook that applies a handle speed multiplier for the head. Does nothing by default.
 /obj/item/proc/apply_handle_speed(multiplier, head_name)
 	return
 

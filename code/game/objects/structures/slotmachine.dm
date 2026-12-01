@@ -59,6 +59,7 @@
 		overlays += img
 		offset += 6
 
+/// Returns TRUE when all slots show the same symbol.
 /obj/machinery/slotmachine/proc/check_streak()
 	var/win_slot = null
 	for(var/slot in slots)
@@ -68,15 +69,18 @@
 			return FALSE
 	return TRUE
 
+/// Sets every slot to the spinning image.
 /obj/machinery/slotmachine/proc/set_spin_overlay()
 	for(var/slot in slots)
 		slots[slot] = "spin"
 	update_icon()
 
+/// Sets the machine's icon to the lever-pulled state.
 /obj/machinery/slotmachine/proc/set_pull_overlay()
 	icon_state = "[icon_type]_pull"
 	update_icon()
 
+/// Reveals the slot symbols one at a time with a delay.
 /obj/machinery/slotmachine/proc/set_slots_overlay()
 	var/last_slot = null
 	for(var/slot in slots)
@@ -95,6 +99,7 @@
 
 		playsound(src.loc, 'sound/machines/ping.ogg', 50, 1)
 
+/// Pays user if the slots form a winning streak. Returns TRUE when something was won.
 /obj/machinery/slotmachine/proc/check_win(mob/living/user)
 	if(check_streak())
 		playsound(src.loc, 'sound/machines/ping.ogg', 50, 1)
@@ -117,6 +122,7 @@
 	else
 		return FALSE
 
+/// Runs a spin for user: shows the result, pays winnings or adds the bet to the jackpot.
 /obj/machinery/slotmachine/proc/pull_lever(mob/living/user)
 	sleep(5)
 	if(!check_win(user))// if we have not won anything - jackpot or regular bet
@@ -168,6 +174,7 @@
 		return // To be extended for destruction and deconstruction
 	src.add_fingerprint(user)
 
+/// Adds a wager worth currency from payment by user to the current bet, up to the 1000 limit.
 /obj/machinery/slotmachine/proc/insert_wager(obj/item/stack/money/payment, mob/living/user, worth, currency)
 	if ((worth > 0) && (bet + worth <= 1000))
 		to_chat(user, SPAN_NOTICE("You insert [worth] [currency] into the [src]."))

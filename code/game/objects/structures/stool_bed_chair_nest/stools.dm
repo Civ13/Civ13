@@ -96,10 +96,12 @@ var/global/list/stool_cache = list() //haha stool
 		desc = "A stool. Apply butt with care. It's made of [material.use_name]."
 	if (material == get_material_by_name("wood"))
 		icon_state = "stool_wood"
+/// Adds padding of the material named padding_type to the stool.
 /obj/item/weapon/stool/proc/add_padding(var/padding_type)
 	padding_material = get_material_by_name(padding_type)
 	update_icon()
 
+/// Removes the stool's padding and drops it. Returns TRUE on success.
 /obj/item/weapon/stool/proc/remove_padding()
 	if (!padding_material || !furniture_padding_sheet(padding_material, get_turf(src)))
 		return FALSE
@@ -137,6 +139,7 @@ var/global/list/stool_cache = list() //haha stool
 				qdel(src)
 				return
 
+/// Takes the stool apart, dropping its material and padding.
 /obj/item/weapon/stool/proc/dismantle()
 	if (material)
 		material.place_sheet(get_turf(src))

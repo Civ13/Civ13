@@ -242,6 +242,7 @@ steam.start() -- spawns the effect
 	if (istype(M))
 		affect(M)
 
+/// Returns FALSE when M is a human, otherwise TRUE.
 /obj/effect/effect/smoke/proc/affect(var/mob/living/human/M)
 	if (istype(M))
 		return FALSE

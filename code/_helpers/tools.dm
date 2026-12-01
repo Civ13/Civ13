@@ -22,6 +22,7 @@
 // Timed: everyone nearby sees the work start and finish. Nothing changes if the
 // wait is interrupted or someone else toggled it meanwhile. `label` replaces
 // "\the [src]" in the messages.
+/// Anchors or unanchors this object after a timed action by user, scaled by tool quality. Returns FALSE when interrupted or refused.
 /obj/proc/timed_toggle_anchor(mob/user, delay = 50, label = null)
 	if (magic_repo_id && magic_repo_unfasten_refused(user)) // repository_wards.dm
 		return FALSE
@@ -39,6 +40,7 @@
 	anchor_toggled()
 	return TRUE
 
+/// Notifies a structure that its anchored state changed.
 /obj/proc/anchor_toggled()
 	if (istype(src, /obj/structure))
 		var/obj/structure/S = src

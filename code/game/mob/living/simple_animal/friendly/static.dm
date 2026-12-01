@@ -9,6 +9,7 @@
 	..()
 	check_food()
 
+/// Periodically spawns ants on nearby food.
 /obj/structure/anthill/proc/check_food()
 	var/done = FALSE
 	for (var/obj/item/weapon/reagent_containers/food/FD in range(6, src))
@@ -52,6 +53,7 @@
 		if (src)
 			qdel(src)
 
+/// Lets the ants eat food on their tile after a delay.
 /obj/structure/ants/proc/check_food()
 	spawn(400)
 		var/done = FALSE

@@ -156,6 +156,7 @@
 
 	return FALSE
 
+/// Sets the caption maptext shown with this chat text.
 /obj/chat_text/proc/set_caption_text(text)
 	message.maptext = "<center><span style=\"-dm-text-outline: 1 black; vertical-align: [caption_alignment];\">[text]</span></center>"
 

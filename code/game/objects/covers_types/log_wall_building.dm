@@ -53,6 +53,7 @@
 	update_stage()
 
 // One sprite for each log laid: the sill, two courses, the upper courses.
+/// Sets the icon from the current build stage.
 /obj/covers/wood_wall/log_build/proc/update_stage()
 	var/stage_state = "upper"
 	switch (stage)
@@ -88,6 +89,7 @@
 		return prob(40 - stage * 10 + P.penetrating * 2)
 	return !density
 
+/// Returns TRUE when H is still holding W beside this wall and it is not burning.
 /obj/covers/wood_wall/log_build/proc/log_worker_valid(mob/living/human/H, obj/item/W)
 	return !QDELETED(src) && !QDELETED(H) && !QDELETED(W) && W.loc == H && H.Adjacent(src) && !onfire
 
@@ -101,6 +103,7 @@
 		return
 	..()
 
+/// Adds the log L to this wall after a delay by H. Returns TRUE when added.
 /obj/covers/wood_wall/log_build/proc/add_log(obj/item/stack/material/wood/L, mob/living/human/H)
 	if (log_wall_busy || stage >= LOG_WALL_LOGS)
 		return FALSE
@@ -127,6 +130,7 @@
 	to_chat(H, SPAN_NOTICE("You lay another course ([stage] of [LOG_WALL_LOGS] logs)."))
 	return TRUE
 
+/// Takes this wall apart with tool W after a delay by H. Returns TRUE when done.
 /obj/covers/wood_wall/log_build/proc/take_down(obj/item/W, mob/living/human/H)
 	if (log_wall_busy)
 		return FALSE
@@ -155,6 +159,7 @@
 
 // Until it is chinked the wall shows daylight between its logs; a chinked or
 // mapped wall keeps its own sprite from walls.dmi.
+/// Sets the wall's icon from whether it is chinked.
 /obj/covers/wood_wall/log/proc/log_wall_appearance()
 	if (chinked)
 		icon = initial(icon)
@@ -174,6 +179,7 @@
 	if (!chinked)
 		to_chat(user, SPAN_NOTICE("The wind blows through the gaps between the logs. Chink them with [LOG_WALL_CHINK_CLAY] clay, or [LOG_WALL_CHINK_FIBRE] hay or straw."))
 
+/// Returns how much of item W is needed to chink the wall, or 0 when it cannot.
 /obj/covers/wood_wall/log/proc/chinking_cost(obj/item/W)
 	if (istype(W, /obj/item/stack/material/clay))
 		return LOG_WALL_CHINK_CLAY
@@ -195,9 +201,11 @@
 			return
 	..()
 
+/// Returns TRUE when H is still holding W beside this wall and it is not burning.
 /obj/covers/wood_wall/log/proc/log_worker_valid(mob/living/human/H, obj/item/W)
 	return !QDELETED(src) && !QDELETED(H) && !QDELETED(W) && W.loc == H && H.Adjacent(src) && !onfire
 
+/// Notches and fits the logs of this wall with tool W after a delay by H. Returns TRUE when done.
 /obj/covers/wood_wall/log/proc/notch(obj/item/W, mob/living/human/H)
 	if (log_wall_busy)
 		return FALSE
@@ -213,6 +221,7 @@
 	to_chat(H, SPAN_NOTICE("The logs lock together at the corners."))
 	return TRUE
 
+/// Chinks this wall with the stack S after a delay by H. Returns TRUE when done.
 /obj/covers/wood_wall/log/proc/chink(obj/item/stack/S, mob/living/human/H)
 	if (log_wall_busy)
 		return FALSE
@@ -231,6 +240,7 @@
 	to_chat(H, SPAN_NOTICE("You chink the gaps. The wall will keep the warmth in now."))
 	return TRUE
 
+/// Carves this log wall into a chosen style with tool W by H, among the styles they may craft.
 /obj/covers/wood_wall/log/proc/carve(obj/item/W, mob/living/human/H)
 	if (log_wall_busy)
 		return FALSE

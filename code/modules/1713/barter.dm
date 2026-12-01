@@ -68,13 +68,16 @@
 	for (var/obj/item/I in contents)
 		I.forceMove(get_turf(src))
 
+/// Clears all agreements after the offers changed.
 /obj/structure/barter_mat/proc/invalidate_agreements()
 	agreement_revision++
 	agreed.Cut()
 
+/// Returns TRUE when M is conscious and next to the mat.
 /obj/structure/barter_mat/proc/present(mob/M)
 	return M && !QDELETED(M) && M.stat == CONSCIOUS && get_dist(M, src) <= 1
 
+/// Returns the trader at the mat other than M, or null.
 /obj/structure/barter_mat/proc/other_trader(mob/M)
 	for (var/mob/T in traders)
 		if (T != M)
@@ -82,11 +85,13 @@
 	return null
 
 // Gives back the offer of anyone who has walked away.
+/// Removes traders who are no longer at the mat.
 /obj/structure/barter_mat/proc/tidy()
 	for (var/mob/T in traders.Copy())
 		if (!present(T))
 			leave(T)
 
+/// Removes T from the trade and returns their offered items to the floor.
 /obj/structure/barter_mat/proc/leave(mob/T)
 	var/list/offer = offers[T]
 	for (var/obj/item/I in offer)
@@ -97,6 +102,7 @@
 	invalidate_agreements()
 	update_icon()
 
+/// Adds M as a trader. Returns TRUE when they are in, FALSE if the mat is full.
 /obj/structure/barter_mat/proc/join(mob/M)
 	tidy()
 	if (M in traders)
@@ -108,6 +114,7 @@
 	invalidate_agreements()
 	return TRUE
 
+/// Puts item I on the mat as M's offer. Returns FALSE if M cannot join.
 /obj/structure/barter_mat/proc/offer(mob/M, obj/item/I)
 	if (!join(M))
 		return FALSE
@@ -118,6 +125,7 @@
 	update_icon()
 	return TRUE
 
+/// Returns M's offered items to the floor. Returns FALSE if there were none.
 /obj/structure/barter_mat/proc/take_back(mob/M)
 	var/list/offer = offers[M]
 	if (!length(offer))
@@ -130,6 +138,7 @@
 	update_icon()
 	return TRUE
 
+/// Records that M agrees to the offers they reviewed, swapping when both agree.
 /obj/structure/barter_mat/proc/agree(mob/M, reviewed_revision)
 	tidy()
 	if (reviewed_revision != agreement_revision || !(M in traders) || traders.len < 2)
@@ -139,6 +148,7 @@
 		return FALSE
 	return swap()
 
+/// Swaps the two traders' offered items. Returns FALSE if a trader left.
 /obj/structure/barter_mat/proc/swap()
 	var/mob/A = traders[1]
 	var/mob/B = traders[2]
@@ -160,6 +170,7 @@
 	update_icon()
 	return TRUE
 
+/// Returns a readable list of the items in offer.
 /obj/structure/barter_mat/proc/offer_text(list/offer)
 	var/list/names = list()
 	for (var/obj/item/I in offer)

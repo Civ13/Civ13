@@ -44,6 +44,7 @@
 	density = TRUE
 	invisibility = 101
 
+/// Decays this wall now and schedules the next decay.
 /obj/covers/proc/run_decay()
 	if (!src || !wall)
 		return
@@ -318,6 +319,7 @@
 	else
 		return
 
+/// Breaks the cover when its health is gone, leaving any refund.
 /obj/covers/proc/try_destroy()
 	if (health <= 0)
 		visible_message("<span class='danger'>\The [src] is broken into pieces!</span>")
@@ -358,11 +360,13 @@
 				try_destroy()
 		return
 
+/// Lights a fire on this cover when it is burning wood.
 /obj/covers/proc/start_fire()
 	if (onfire && wood)
 		var/obj/effect/fire/NF = new/obj/effect/fire(src.loc)
 		start_fire_dmg(NF)
 
+/// Damages this cover while fire SF keeps burning on it.
 /obj/covers/proc/start_fire_dmg(var/obj/effect/fire/SF)
 	spawn(80)
 		if (!SF)

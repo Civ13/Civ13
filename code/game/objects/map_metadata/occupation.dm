@@ -104,6 +104,7 @@
 	spawn(2600)
 		check_points_msg()
 		config.no_respawn_delays = FALSE
+/// Recalculates the occupation scores from the control points held by each side.
 /obj/map_metadata/occupation/proc/check_points()
 /*	for(var/i in points)
 		if (i[1] != "SS")
@@ -137,6 +138,7 @@
 					i[2]+=curval
 	return
 
+/// Updates the occupation scores and announces the current score to the world.
 /obj/map_metadata/occupation/proc/check_points_msg()
 	check_points()
 	spawn(1)

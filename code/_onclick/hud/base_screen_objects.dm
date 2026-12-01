@@ -537,6 +537,7 @@
 	var/cross_y = max(1, min(view_size[2], usr.client.mouse_screen_y))
 	screen_loc = "[cross_x]:[usr.client.mouse_screen_pixel_x - 16],[cross_y]:[usr.client.mouse_screen_pixel_y - 16]"
 
+/// Redraws the aiming crosshair and schedules the next refresh.
 /obj/screen/aiming_cross/proc/update()
 	update_icon()
 	spawn(0.2)
@@ -609,6 +610,7 @@
 	var/wstatus = need_severity(H.water, H.max_water)
 	icon_state = "nutrition[max(nstatus, wstatus)]"
 
+/// Returns a severity from 1 to 4 for amount relative to maximum, 4 being empty.
 /obj/screen/nutrition/proc/need_severity(amount, maximum)
 	if (amount <= 0)
 		return 4
@@ -660,6 +662,7 @@
 /obj/screen/needs/process()
 	update_icon()
 
+/// Returns the stamina stat pair of the viewing human, or null when unavailable.
 /obj/screen/needs/proc/stamina_pair()
 	var/mob/living/human/H = parentmob
 	if (!istype(H) || !islist(H.stats))
@@ -1316,6 +1319,7 @@
 	UpdateVisionState()
 	return
 
+/// Updates the damage and critical overlay for the viewer's current health and consciousness.
 /obj/screen/damageoverlay/proc/UpdateHealthState()
 	var/mob/living/human/H = parentmob
 
@@ -1386,6 +1390,7 @@
 					I = H.overlays_cache[23]
 			overlays += I
 
+/// Updates the blindness overlay from the viewer's blind state.
 /obj/screen/damageoverlay/proc/UpdateVisionState()
 	if (parentmob.eye_blind)
 		underlays |= list(blind_icon)
@@ -1520,6 +1525,7 @@
 	name = "toggle inventory"
 	screen_loc = "1,0"
 
+/// Hides the inventory slot screen objects covered by the inventory toggle.
 /obj/screen/toggle_inventory/proc/hideobjects()
 	for (var/obj/screen/HUDelement in parentmob.HUDinventory)
 		if (HUDelement.hideflag & TOGGLE_INVENTORY_FLAG)
@@ -1529,6 +1535,7 @@
 		if (HUDelement.hideflag & TOGGLE_INVENTORY_FLAG)
 			HUDelement.invisibility = 101
 
+/// Shows all inventory slot screen objects again.
 /obj/screen/toggle_inventory/proc/showobjects()
 	for (var/obj/screen/HUDelement in parentmob.HUDinventory)
 		HUDelement.invisibility = FALSE
@@ -1583,6 +1590,7 @@
 		underlays += global_hud.fov
 
 
+/// Moves or clears the worn item display for one slot to match whether its slot element is hidden.
 /obj/screen/toggle_inventory/proc/hidden_inventory_update(obj/screen/inventory/inv_elem)
 	var/mob/living/human/H = parentmob
 	switch (inv_elem.slot_id)

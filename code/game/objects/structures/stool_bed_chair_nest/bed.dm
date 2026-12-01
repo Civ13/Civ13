@@ -58,6 +58,7 @@
 	fire()
 
 // call this instead of process() if you want to do direct calls, I think its better - Kachnov
+/// Advances one frame of the hammock's swinging while someone lies in it.
 /obj/structure/bed/hammock/proc/fire()
 	if (buckled_mob)
 		icon_state = "hammockf_static"
@@ -218,6 +219,7 @@
 		return new /obj/item/stack/material/leather(site)
 	return padding.place_sheet(site)
 
+/// Removes the bed's padding and drops it. Returns TRUE on success.
 /obj/structure/bed/proc/remove_padding()
 	if (!padding_material || !furniture_padding_sheet(padding_material, get_turf(src)))
 		return FALSE
@@ -226,10 +228,12 @@
 	update_icon()
 	return TRUE
 
+/// Adds padding of the material named padding_type to the bed.
 /obj/structure/bed/proc/add_padding(var/padding_type)
 	padding_material = get_material_by_name(padding_type)
 	update_icon()
 
+/// Takes the bed apart, dropping its material and padding.
 /obj/structure/bed/proc/dismantle()
 	strip_modular_upholstery()
 	if (map && map.ID == MAP_WIZARD_BOY && material && (material.name == "woodplank" || material.name == "hardwood" || material.name == "wood"))
@@ -315,6 +319,7 @@
 		collapse(usr)
 		return
 
+/// Folds the roller bed back into an item for user.
 /obj/structure/bed/roller/proc/collapse(mob/user)
 	visible_message("[user] collapses \the [name].")
 	new/obj/item/roller(get_turf(src))

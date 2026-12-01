@@ -2,6 +2,7 @@
 	var/moldy = 0
 	var/cracked = 0
 
+/// Wears the wall down by a small amount of health over time.
 /obj/covers/proc/decay()
 	if (!src)
 		return
@@ -21,6 +22,7 @@
 			cracked = min(moldy+1,3)
 		update_icon()
 
+/// Starts repairing the wall using item I for user if the material matches.
 /obj/covers/proc/repair(var/obj/item/I, var/mob/user)
 	if (!istype(I, buildstack))
 		to_chat(user, "This is the wrong material for this wall!")
@@ -32,6 +34,7 @@
 	var/amt = max(1, ceil((maxhealth - max(health, 0)) / maxhealth * buildstackamount))
 	do_repair(user, I, amt)
 
+/// Repairs the wall by amt using item I for user after a delay.
 /obj/covers/proc/do_repair(var/mob/user,var/obj/item/I, var/amt=0)
 	if (amt == 0)
 		return
@@ -76,6 +79,7 @@
 		to_chat(user, weathering)
 	flood_mark_examine(src, user)
 
+/// Returns a coloured description of the wall's condition based on its health.
 /obj/covers/proc/get_wall_condition()
 	var/healthp = (health/maxhealth)*100
 	switch (healthp)

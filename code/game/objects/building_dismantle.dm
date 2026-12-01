@@ -57,6 +57,7 @@
 
 // ---- walls --------------------------------------------------------------------
 
+/// Returns TRUE when tool W used by user can dismantle this wall.
 /obj/covers/proc/wall_dismantle_tool(obj/item/W, mob/user)
 	if (!wall || incomplete || !user || user.a_intent == I_HARM || !is_tool(W, TOOL_HAMMER))
 		return FALSE
@@ -66,6 +67,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns the time to take this wall down, by its material and the user's skill.
 /obj/covers/proc/wall_dismantle_time(mob/user)
 	. = WALL_DISMANTLE_WOOD
 	switch (lowertext(material))
@@ -77,6 +79,7 @@
 		var/mob/living/human/H = user
 		. /= H.getStatCoeff("strength")
 
+/// Returns TRUE when nothing relies on this wall, otherwise tells user what it holds up.
 /obj/covers/proc/wall_dismantle_check(mob/user)
 	var/held = building_load_held(src)
 	if (!held)
@@ -84,6 +87,7 @@
 	to_chat(user, SPAN_WARNING(building_load_refusal(src, held, "a pillar or another wall")))
 	return FALSE
 
+/// Takes this wall down with tool W after a delay by user. Returns TRUE when it was dismantled.
 /obj/covers/proc/wall_dismantle(obj/item/W, mob/user)
 	if (!wall_dismantle_check(user))
 		return FALSE

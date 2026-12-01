@@ -45,9 +45,11 @@
 	..()
 	update_icon()
 
+/// Returns TRUE when item I can be pinned to the noticeboard.
 /obj/structure/noticeboard/proc/noticeboard_accepts(obj/item/I)
 	return !QDELETED(I) && (istype(I, /obj/item/weapon/paper) || istype(I, /obj/item/weapon/photo) || istype(I, /obj/item/weapon/cartography_map) || istype(I, /obj/item/weapon/map) || istype(I, /obj/item/weapon/map_tdm))
 
+/// Returns the number of posts currently on the noticeboard.
 /obj/structure/noticeboard/proc/noticeboard_post_count()
 	var/count = 0
 	for (var/obj/item/I in contents)
@@ -55,19 +57,24 @@
 			count++
 	return count
 
+/// Returns TRUE when user is adjacent and able to read the noticeboard.
 /obj/structure/noticeboard/proc/noticeboard_can_read(mob/user)
 	return !QDELETED(src) && isliving(user) && !QDELETED(user) && user.Adjacent(src)
 
+/// Returns TRUE when user can read and also handle posts on the noticeboard.
 /obj/structure/noticeboard/proc/noticeboard_can_handle(mob/user)
 	return noticeboard_can_read(user) && !user.stat && !user.restrained()
 
+/// Returns TRUE when a closed glass cover blocks changes to the posts.
 /obj/structure/noticeboard/proc/noticeboard_blocks_changes()
 	return board_glass && board_glass_closed
 
+/// Updates the noticeboard icon and refreshes its open interfaces.
 /obj/structure/noticeboard/proc/noticeboard_refresh()
 	update_icon()
 	GLOB.nanomanager.update_uis(src)
 
+/// Opens or closes the glass cover for user.
 /obj/structure/noticeboard/proc/noticeboard_toggle_glass(mob/user)
 	board_glass_closed = !board_glass_closed
 	add_fingerprint(user)
@@ -83,6 +90,7 @@
 		overlays += pane
 
 // Like wall-mounted paintings, the object stays on the accessible floor tile.
+/// Mounts the noticeboard on the wall in front of user if the spot is valid.
 /obj/structure/noticeboard/proc/noticeboard_mount(mob/user)
 	var/turf/T = loc
 	var/facing = user.dir
@@ -108,6 +116,7 @@
 	noticeboard_refresh()
 	to_chat(user, SPAN_NOTICE("You hang \the [src] on the wall."))
 
+/// Shatters the board's glass cover for user.
 /obj/structure/noticeboard/proc/noticeboard_shatter(mob/user)
 	if (!board_glass)
 		return
@@ -260,6 +269,7 @@
 		if (noticeboard_accepts(I) && I.loc == src)
 			noticeboard_read_post(user, I)
 
+/// Shows user the contents of post I without changing it.
 /obj/structure/noticeboard/proc/noticeboard_read_post(mob/user, obj/item/I)
 	// Only read-only per-type viewers; a chart's attack_self would redraw it.
 	if (istype(I, /obj/item/weapon/paper))

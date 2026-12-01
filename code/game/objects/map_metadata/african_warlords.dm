@@ -51,6 +51,7 @@
 		return !faction2_can_cross_blocks() && !faction1_can_cross_blocks()
 	return FALSE
 
+/// Announces the current points of both sides every 30 seconds.
 /obj/map_metadata/african_warlords/proc/points_check()
 	to_chat(world, "<big><b>Current Points:</b></big>")
 	to_chat(world, "<big>Yellowagwana: [scores["Yellowagwana"]]</big>")

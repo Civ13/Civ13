@@ -23,12 +23,14 @@ var/global/list/faction_bill_items = list()
 
 // --- Register ------------------------------------------------------------------
 
+/// Returns the saved bills list, creating it when missing.
 /obj/map_metadata/proc/bill_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["bills"]))
 		S["bills"] = list()
 	return S["bills"]
 
+/// Returns the bill record of a faction, creating and repairing it when needed.
 /obj/map_metadata/proc/bill_record(faction)
 	var/list/S = bill_state()
 	var/list/R = S[faction]
@@ -41,6 +43,7 @@ var/global/list/faction_bill_items = list()
 		R["open"] = list()
 	return R
 
+/// Removes malformed bill records from the saved state.
 /obj/map_metadata/proc/bill_normalize()
 	var/list/S = bill_state()
 	for (var/faction in S.Copy())
@@ -54,6 +57,7 @@ var/global/list/faction_bill_items = list()
 			if (!istext(serial) || !islist(row) || row.len != 3 || !isnum(row[1]) || row[1] <= 0 || !istext(row[2]) || !isnum(row[3]))
 				open -= serial
 
+/// Renames a faction's bill records and printed bills from old_name to new_name.
 /obj/map_metadata/proc/bill_rename(old_name, new_name)
 	faction_rename_assoc_key(bill_state(), old_name, new_name)
 	for (var/obj/item/faction_bill/B in faction_bill_items)
@@ -62,6 +66,7 @@ var/global/list/faction_bill_items = list()
 			B.update_bill_name()
 
 // Registers a bill and returns its serial, or null when the register is full.
+/// Opens a new bill of the given silver amount against a faction's treasury. Returns its serial, or null when too many are open.
 /obj/map_metadata/proc/bill_draw(faction, silver, drawer)
 	var/list/R = bill_record(faction)
 	var/list/open = R["open"]
@@ -72,12 +77,14 @@ var/global/list/faction_bill_items = list()
 	open[serial] = list(clamp(round(silver), 1, BILL_MAX), drawer, recruitment_now())
 	return serial
 
+/// Returns the open bill row for the serial, or null.
 /obj/map_metadata/proc/bill_row(faction, serial)
 	var/list/R = bill_record(faction)
 	var/list/row = R["open"][serial]
 	return islist(row) && row.len == 3 ? row : null
 
 // Silver owed on all the faction's open bills.
+/// Returns the total silver of a faction's open bills.
 /obj/map_metadata/proc/bills_outstanding(faction)
 	var/total = 0
 	var/list/R = bill_record(faction)
@@ -88,6 +95,7 @@ var/global/list/faction_bill_items = list()
 	return total
 
 // Records a payment on a bill. Returns what is still owed (0 closes it).
+/// Reduces an open bill by the amount paid and closes it when settled. Returns the silver still owed.
 /obj/map_metadata/proc/bill_settle(faction, serial, paid)
 	var/list/row = bill_row(faction, serial)
 	if (!row)
@@ -124,6 +132,7 @@ var/global/list/faction_bill_items = list()
 	..()
 	update_bill_name()
 
+/// Updates the bill's name and description from its faction, face value and kind.
 /obj/item/faction_bill/proc/update_bill_name()
 	if (!length(faction))
 		name = initial(name)
@@ -132,6 +141,7 @@ var/global/list/faction_bill_items = list()
 	name = note ? "[faction] note for [face] silver" : "bill of exchange on [faction] for [face] silver"
 	desc = "The treasury of [faction] promises to pay the bearer [face] silver at its strongbox. No. [serial]."
 
+/// Returns the silver still owed on this bill, or 0 when it is not in the register.
 /obj/item/faction_bill/proc/owed()
 	var/list/row = map ? map.bill_row(faction, serial) : null
 	return row ? row[1] : 0
@@ -150,6 +160,7 @@ var/global/list/faction_bill_items = list()
 	examine(user)
 	to_chat(user, SPAN_NOTICE("Bring it to the strongbox of [faction] and use it on the box to be paid."))
 
+/// Creates a bill or note item for the serial at where and returns it.
 /obj/map_metadata/proc/bill_make(faction, serial, silver, atom/where, note = FALSE)
 	var/obj/item/faction_bill/B = new(where)
 	B.faction = faction
@@ -182,6 +193,7 @@ var/global/list/faction_bill_items = list()
 
 // --- At the strongbox --------------------------------------------------------------
 
+/// Lets user draw bills or treasury notes against the strongbox's faction.
 /obj/structure/closet/crate/faction_strongbox/proc/draw_bills(mob/living/human/user)
 	var/choice = WWinput(user, "The box holds coin worth [weighed_silver_text(coin_worth())]; [map.bills_outstanding(faction)] silver is already promised on open bills.", "Draw on the treasury", "Cancel", list("Write a bill of exchange", "Print treasury notes", "Cancel"))
 	if (!choice || choice == "Cancel")
@@ -226,6 +238,7 @@ var/global/list/faction_bill_items = list()
 	to_chat(user, SPAN_NOTICE("You [notes ? "print" : "write and seal"] [what] on the treasury of [faction]."))
 	log_game("[key_name(user)] drew [what] on the treasury of [faction].")
 
+/// Pays out the bill B to user from the strongbox. Returns TRUE when the bill was handled.
 /obj/structure/closet/crate/faction_strongbox/proc/redeem_bill(obj/item/faction_bill/B, mob/living/human/user)
 	if (!istype(B) || !istype(user) || B.faction != faction)
 		return FALSE

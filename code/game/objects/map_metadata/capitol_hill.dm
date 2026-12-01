@@ -185,6 +185,7 @@ var/no_loop_capitol = FALSE
 		if (1)
 			return "The Militias control the Capitol! They will win in {time} minutes."
 
+/// Counts the control points held by each side and announces the score.
 /obj/map_metadata/capitol_hill/proc/points_check()
 	if (processes.ticker.playtime_elapsed > 4800)
 		var/c1 = 0

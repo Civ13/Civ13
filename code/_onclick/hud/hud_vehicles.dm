@@ -5,6 +5,7 @@
 
 // Read-only shared admission for the axis indicators and direction toggle.
 // Wheel controls have separate human/wheel requirements.
+/// Returns the vehicle axis of the driver's chair the viewer is buckled to, or null.
 /obj/screen/vehicle/proc/resolve_driver_axis()
 	if (!parentmob || !parentmob.buckled)
 		return

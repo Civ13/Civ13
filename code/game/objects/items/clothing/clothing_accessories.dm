@@ -1,3 +1,4 @@
+/// Returns TRUE when accessory A fits an available slot on this clothing.
 /obj/item/clothing/proc/can_attach_accessory(obj/item/clothing/accessory/A)
 	if (valid_accessory_slots && istype(A) && (A.slot in valid_accessory_slots))
 		.=1
@@ -134,6 +135,7 @@
 		for (var/obj/item/clothing/accessory/A in accessories)
 			to_chat(user, "\A [A] is attached to it.")
 
+/// Removes accessory A from this clothing and gives it to user.
 /obj/item/clothing/proc/remove_accessory(mob/user, obj/item/clothing/accessory/A)
 	if (!(A in accessories))
 		return
@@ -145,6 +147,7 @@
 		var/mob/living/human/H = loc
 		H.refresh_attachment_strip(src)
 
+/// Verb that lets the user pick an attached accessory to remove.
 /obj/item/clothing/proc/removetie_verb()
 	set name = "Remove Accessory"
 	set category = null
@@ -181,6 +184,7 @@
 			verbs |= suit_verbs
 
 // Verbs an attached accessory adds to the garment it is attached to.
+/// Returns the verbs this accessory gives its suit. None by default.
 /obj/item/clothing/accessory/proc/attached_suit_verbs()
 	return null
 

@@ -43,12 +43,14 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 
 // --- Map state -------------------------------------------------------------
 
+/// Returns the saved list of colonies, creating it when missing.
 /obj/map_metadata/proc/faction_colonies()
 	var/list/S = recruitment_state()
 	if (!islist(S["colonies"]))
 		S["colonies"] = list()
 	return S["colonies"]
 
+/// Removes malformed colony entries from the saved colony list.
 /obj/map_metadata/proc/colony_normalize()
 	var/list/colonies = faction_colonies()
 	for (var/name in colonies.Copy())
@@ -56,10 +58,12 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 		if (!istext(name) || !islist(row) || row.len != 2 || !colony_parent_valid(row[1]) || !isnum(row[2]))
 			colonies -= name
 
+/// Renames a colony record from old_name to new_name.
 /obj/map_metadata/proc/colony_rename(old_name, new_name)
 	faction_rename_assoc_key(faction_colonies(), old_name, new_name)
 
 // The local faction planted for parent, or null.
+/// Returns the name of the colony founded from the given parent, or null.
 /obj/map_metadata/proc/colony_named_for(parent)
 	var/list/colonies = faction_colonies()
 	for (var/name in colonies)
@@ -68,6 +72,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 			return name
 	return null
 
+/// Returns the colony charter post standing for the faction name, or null.
 /obj/map_metadata/proc/colony_charter_of(name)
 	for (var/obj/structure/colony_charter/C in colony_charters)
 		if (!QDELETED(C) && C.faction == name && isturf(C.loc))
@@ -76,6 +81,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 
 // The faction a member of parent joins on arrival here: the parent itself
 // when it was founded in this land, else its standing colony.
+/// Returns the colony faction that stands for the given parent, or null when there is none.
 /obj/map_metadata/proc/colony_home_faction(parent)
 	if (!colony_parent_valid(parent))
 		return null
@@ -89,6 +95,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 
 // Standing colonies for the land sample: parent, local name, age in whole
 // hours and living members (characters that belong to an account).
+/// Builds the list of active colonies with their parent, name, age in hours and member count.
 /obj/map_metadata/proc/colony_report()
 	var/list/report = list()
 	var/list/colonies = faction_colonies()
@@ -168,6 +175,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 // charter. Overseas visitors keep their home faction in colony_origin until
 // there is a local branch to join; a current local faction takes precedence.
 // Use the same ten-minute active-client window as province stake.
+/// Returns the player account of H when they are an eligible founder next to the charter for origin, or null.
 /obj/structure/colony_charter/proc/continent_founder_account(mob/living/human/H, origin)
 	if (!istype(H) || QDELETED(H) || H.stat || H.sleeping)
 		return null
@@ -183,6 +191,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 		return null
 	return C.ckey
 
+/// Returns TRUE when user and another distinct player account both qualify as founders for origin.
 /obj/structure/colony_charter/proc/continent_founders_ready(mob/living/human/user, origin)
 	var/account = continent_founder_account(user, origin)
 	if (!account)
@@ -196,6 +205,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 	return FALSE
 
 // Why user cannot plant a charter here now, or null.
+/// Returns a message explaining why user cannot plant this charter, or null when they can.
 /obj/structure/colony_charter/proc/plant_block(mob/living/human/user)
 	if (!map || !shard_group.enabled || !map.allows_custom_factions())
 		return "Colonies can only be planted in a land of the wider world."
@@ -251,6 +261,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 		return
 	plant(user)
 
+/// Plants the colony charter for user after rechecking. Returns TRUE when it was planted.
 /obj/structure/colony_charter/proc/plant(mob/living/human/user)
 	// Recheck after the prompt, immediately before changing charter or faction.
 	var/block = plant_block(user)
@@ -279,6 +290,7 @@ var/global/list/colony_charters = list() // every colony charter, bound or not
 // A new local faction named for the parent, led by the leader who planted it.
 // It starts with this land's research, like any new faction: knowledge lives
 // in books, which travellers can carry over.
+/// Founds the colony name under parent with founder as its first leader.
 /obj/map_metadata/proc/colony_found(mob/living/human/founder, name, parent)
 	// The founder's house moves into the colony with it (faction_houses.dm).
 	faction_house_move(faction_house_key(founder), name, founder, FALSE)

@@ -75,6 +75,7 @@
 /*	spawn(30)
 		do_wind()*/
 /*
+/// Drifts the smoke with the wind when it is outdoors.
 /obj/effect/effect/smoke/chem/proc/do_wind()
 	if (!src)
 		return
@@ -126,6 +127,7 @@
 // Creation does not call Crossed, so atoms already inside a new cloud get its
 // contact dose here. A wave of particles shares splashed_keys so each atom is
 // dosed once per wave rather than once per overlapping particle.
+/// Splashes the smoke's reagents on things nearby, skipping the keys in splashed_keys.
 /obj/effect/effect/smoke/chem/proc/initial_splash(list/splashed_keys = null)
 	if (!reagents || !reagents.total_volume)
 		return
@@ -140,6 +142,7 @@
 				reagents.splash(AM, splash_amount, copy = TRUE)
 
 // Fades out the smoke smoothly using it's alpha variable.
+/// Fades the smoke out over the given number of frames.
 /obj/effect/effect/smoke/chem/proc/fadeOut(var/frames = 16)
 	if (!alpha) return //already transparent
 

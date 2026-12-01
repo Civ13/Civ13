@@ -16,11 +16,13 @@
 /obj/item/weapon/grab
 	var/carrying = FALSE
 
+/// Returns TRUE when the grabbed mob is a human who is lying down or not conscious.
 /obj/item/weapon/grab/proc/carry_target_downed()
 	if (!ishuman(affecting))
 		return FALSE
 	return affecting.lying || affecting.stat != CONSCIOUS
 
+/// Returns TRUE when the grabber is conscious, upright and able to carry someone.
 /obj/item/weapon/grab/proc/fireman_carrier_ready()
 	return !QDELETED(assailant) && assailant.stat == CONSCIOUS && assailant.canmove && !assailant.lying && !assailant.prone
 
@@ -50,6 +52,7 @@
 	adjust_position()
 	return TRUE
 
+/// Ends the fireman carry and puts the carried mob down, announcing it when announce is set.
 /obj/item/weapon/grab/proc/stop_fireman_carry(announce = FALSE)
 	if (!carrying)
 		return

@@ -61,6 +61,7 @@ var/global/list/cement_mixer_charge = list(
 			vars[part[2]] = 0
 
 // What the drum still lacks for one batch, or null when it can turn.
+/// Returns a message saying what the drum still needs for a batch, or null when it has enough.
 /obj/structure/workshop_machine/cement_mixer/proc/batch_refusal()
 	for (var/kind in cement_mixer_charge)
 		var/list/part = cement_mixer_charge[kind]
@@ -68,6 +69,7 @@ var/global/list/cement_mixer_charge = list(
 			return "The drum needs [part[1]] [part[3]] for a batch."
 	return null
 
+/// Returns TRUE when H can work the cement mixer.
 /obj/structure/workshop_machine/cement_mixer/proc/mixer_ready(mob/living/human/H)
 	return !QDELETED(src) && anchored && istype(H) && get_dist(src, H) <= 1 && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
@@ -99,6 +101,7 @@ var/global/list/cement_mixer_charge = list(
 		return
 	mix(H)
 
+/// Mixes a batch in the cement mixer for H. Returns 0 when it could not.
 /obj/structure/workshop_machine/cement_mixer/proc/mix(mob/living/human/H)
 	if (busy || !mixer_ready(H))
 		return 0

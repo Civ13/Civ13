@@ -37,6 +37,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 
 // --- State -------------------------------------------------------------------
 
+/// Returns the saved treasury state, creating it when missing.
 /obj/map_metadata/proc/treasury_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["treasury"]))
@@ -44,6 +45,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	return S["treasury"]
 
 // The faction's treasury record, made when first needed.
+/// Returns a faction's treasury record with dues, wages, payments and ledger, creating it when needed.
 /obj/map_metadata/proc/treasury_record(faction)
 	var/list/T = treasury_state()
 	var/list/R = T[faction]
@@ -58,6 +60,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	return R
 
 // Drops malformed parts (a damaged save is never trusted).
+/// Repairs the saved treasury records and removes malformed entries.
 /obj/map_metadata/proc/treasury_normalize()
 	var/list/T = treasury_state()
 	for (var/faction in T.Copy())
@@ -86,6 +89,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 			if (!istext(line))
 				ledger -= line
 
+/// Renames a faction's treasury records and strongboxes from old_name to new_name.
 /obj/map_metadata/proc/treasury_rename(old_name, new_name)
 	faction_rename_assoc_key(treasury_state(), old_name, new_name)
 	for (var/obj/structure/closet/crate/faction_strongbox/B in faction_strongboxes)
@@ -94,6 +98,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 			B.update_box_name()
 
 // A character's legal rename updates existing wage labels without changing ownership or earnings.
+/// Updates a member's displayed name in wage records after a name change.
 /obj/map_metadata/proc/treasury_refresh_wage_name(account, old_name, new_name)
 	var/list/T = treasury_state()
 	for (var/faction in T)
@@ -105,6 +110,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		if (islist(row) && row.len >= 4 && row[4] == old_name)
 			row[4] = new_name
 
+/// Adds a dated line to the faction's ledger, trimming the oldest lines.
 /obj/map_metadata/proc/treasury_log(faction, text)
 	var/list/R = treasury_record(faction)
 	var/list/ledger = R["ledger"]
@@ -113,6 +119,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		ledger.Cut(1, 2)
 
 // The faction's standing strongbox, or null.
+/// Returns the strongbox standing for the faction, or null.
 /obj/map_metadata/proc/faction_strongbox(faction)
 	if (!istext(faction) || !length(faction))
 		return null
@@ -160,6 +167,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		row[5] = carry - extra_tenths * TREASURY_DAY
 	return row[2]
 
+/// Sets the wage rate for a member account, settling what had accrued. A rate of 0 or less removes it.
 /obj/map_metadata/proc/treasury_set_wage(faction, account, name, rate)
 	var/list/R = treasury_record(faction)
 	var/list/wages = R["wages"]
@@ -181,6 +189,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	return rate
 
 // Silver paid toward this week's dues.
+/// Returns the dues the account has paid in the current week.
 /obj/map_metadata/proc/treasury_dues_paid(faction, account)
 	var/list/R = treasury_record(faction)
 	var/list/paid = R["paid"]
@@ -189,6 +198,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		return 0
 	return row[1]
 
+/// Records a dues payment of worth for the account in the current week.
 /obj/map_metadata/proc/treasury_record_payment(faction, account, name, worth)
 	var/list/R = treasury_record(faction)
 	var/list/paid = R["paid"]
@@ -202,6 +212,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 
 // --- Coin in the box -----------------------------------------------------------
 
+/// Returns the metal coin stacks held in or beside this strongbox.
 /obj/structure/closet/crate/faction_strongbox/proc/coin_stacks()
 	var/list/stacks = list()
 	var/atom/holder = opened ? loc : src
@@ -210,6 +221,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 			stacks += M
 	return stacks
 
+/// Returns the total silver worth of coins in this strongbox.
 /obj/structure/closet/crate/faction_strongbox/proc/coin_worth()
 	var/worth = 0
 	for (var/obj/item/stack/money/M in coin_stacks())
@@ -218,6 +230,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 
 // Pays up to worth in whole coins from the box, never more, largest coins
 // first. Returns the worth paid.
+/// Pays worth silver in coins from the strongbox to to_user. Returns the amount paid.
 /obj/structure/closet/crate/faction_strongbox/proc/pay_out(worth, mob/living/human/to_user)
 	return coin_pay_from(coin_stacks(), worth, to_user)
 
@@ -245,6 +258,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	..()
 	update_box_name()
 
+/// Updates the strongbox's name, description and lock from its faction.
 /obj/structure/closet/crate/faction_strongbox/proc/update_box_name()
 	if (length(faction))
 		name = "strongbox of [faction]"
@@ -264,6 +278,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 			to_chat(user, SPAN_NOTICE("It holds coin worth [weighed_silver_text(coin_worth())]."))
 
 // The leader, or anyone with the faction's treasury power.
+/// Returns TRUE when H holds treasury power for this strongbox's faction.
 /obj/structure/closet/crate/faction_strongbox/proc/holds_key(mob/living/human/H)
 	if (!map || !length(faction))
 		return FALSE
@@ -288,6 +303,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		return
 	treasury_menu(user)
 
+/// Makes this box the treasury of civ for its leader user, moving it from any older box. Returns TRUE on success.
 /obj/structure/closet/crate/faction_strongbox/proc/designate(mob/living/human/user, civ)
 	if (length(faction) || !user.Adjacent(src) || user.civilization != civ || !map.is_faction_leader(user, civ) || !isturf(loc))
 		return FALSE
@@ -307,6 +323,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	log_game("[key_name(user)] designated a strongbox for [civ] at ([x],[y],[z]).")
 	return TRUE
 
+/// Shows user the strongbox menu and carries out the chosen action.
 /obj/structure/closet/crate/faction_strongbox/proc/treasury_menu(mob/living/human/user)
 	var/key = holds_key(user)
 	var/leader = map.is_faction_leader(user, faction)
@@ -372,6 +389,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 			update_box_name()
 			to_chat(user, SPAN_NOTICE("\The [src] is a plain chest again."))
 
+/// Moves the faction's gathered taxes into the strongbox as coin.
 /obj/structure/closet/crate/faction_strongbox/proc/collect_taxes(mob/living/human/user)
 	if (!(faction in map.custom_civs))
 		return
@@ -403,6 +421,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	map.treasury_log(faction, "[user.real_name] collected taxes: [text].")
 	to_chat(user, SPAN_NOTICE("You collect the faction's taxes into \the [src]: [text]."))
 
+/// Lets user set the faction's sales or business tax rate.
 /obj/structure/closet/crate/faction_strongbox/proc/set_taxes(mob/living/human/user)
 	if (!(faction in map.custom_civs))
 		return
@@ -437,6 +456,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		options["[options.len + 1]. [name] (saved wage)"] = list(account, name)
 	return options
 
+/// Lets user set the wage of a member of the faction.
 /obj/structure/closet/crate/faction_strongbox/proc/set_wages(mob/living/human/user)
 	var/selected_faction = faction
 	var/list/online_names = list()
@@ -476,6 +496,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	map.treasury_log(faction, "[user.real_name] set [name]'s wage at [rate] silver a day.")
 	to_chat(user, SPAN_NOTICE("[name]'s wage is now [rate] silver a day."))
 
+/// Pays user the wages the faction owes them from the strongbox.
 /obj/structure/closet/crate/faction_strongbox/proc/collect_wages(mob/living/human/user)
 	var/account = faction_roster_account(user)
 	var/list/R = map.treasury_record(faction)
@@ -498,6 +519,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	map.treasury_log(faction, "[user.real_name] collected wages worth [weighed_silver_text(paid)].")
 	to_chat(user, SPAN_NOTICE("You collect wages worth [weighed_silver_text(paid)][row[2] > 0 ? "; the box still owes you [weighed_silver_text(row[2])]" : ""]."))
 
+/// Takes user's held coins as payment of their weekly faction dues.
 /obj/structure/closet/crate/faction_strongbox/proc/pay_dues(mob/living/human/user)
 	var/obj/item/stack/money/M = user.get_active_hand()
 	if (!istype(M) || !M.is_metal_coin() || M.amount < 1)
@@ -514,6 +536,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	map.treasury_log(faction, "[user.real_name] paid dues worth [weighed_silver_text(worth)].")
 	to_chat(user, SPAN_NOTICE("You pay [weighed_silver_text(worth)] into \the [src]. This week you have paid [weighed_silver_text(map.treasury_dues_paid(faction, account))] of [R["dues"]] silver in dues."))
 
+/// Returns the ledger text for the faction, showing coin, taxes, dues, wages and the record.
 /obj/structure/closet/crate/faction_strongbox/proc/ledger_text()
 	var/list/R = map.treasury_record(faction)
 	var/list/lines = list("<b>Ledger of [faction]</b>")
@@ -552,6 +575,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 	to_chat(user, SPAN_NOTICE("\The [src] is locked."))
 	return TRUE
 
+/// Lets user try to pry the strongbox open after a delay, alerting online faction members.
 /obj/structure/closet/crate/faction_strongbox/proc/pry(mob/living/human/user)
 	if (!istype(user))
 		return

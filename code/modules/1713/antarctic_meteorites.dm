@@ -70,6 +70,7 @@ var/global/list/meteorites_lying = null // every meteorite item that exists
 		set_buried(FALSE)
 	..()
 
+/// Buries or unburies the meteorite, changing its name and icon.
 /obj/item/meteorite/proc/set_buried(on)
 	on = !!on
 	if (buried == on)

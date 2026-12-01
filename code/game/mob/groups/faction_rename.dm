@@ -25,6 +25,7 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 // Record for a faction's current name: list(previous name, value of
 // abandonment_season_changes at the rename, world.realtime at the rename).
 // Returns null when there is no rename still inside the notice window.
+/// Returns the recent rename record of faction, or null when none or expired.
 /obj/map_metadata/proc/faction_rename_record(faction)
 	if (!istext(faction))
 		return null
@@ -35,11 +36,13 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 		return null
 	return record
 
+/// Returns the previous name of a recently renamed faction, or null.
 /obj/map_metadata/proc/faction_previous_name(faction)
 	var/list/record = faction_rename_record(faction)
 	return record ? record[1] : null
 
 // One sentence, or "" when the faction has no recent rename.
+/// Returns a notice that a faction was recently renamed, or an empty string.
 /obj/map_metadata/proc/faction_rename_notice(faction)
 	var/previous = faction_previous_name(faction)
 	if (!previous)
@@ -47,12 +50,14 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 	return "[capitalize(previous)] was recently renamed to [faction]."
 
 // Drops records whose notice window has closed.
+/// Removes expired faction rename records.
 /obj/map_metadata/proc/prune_faction_renames()
 	for (var/faction in faction_renames.Copy())
 		if (!faction_rename_record(faction))
 			faction_renames -= faction
 
 // Why this faction can't be renamed right now, or null if it can.
+/// Returns the reason faction cannot be renamed now, or null when it can.
 /obj/map_metadata/proc/faction_rename_block_reason(faction)
 	if (!allows_custom_factions())
 		return "Factions can't be renamed on this map."
@@ -97,6 +102,7 @@ var/global/list/faction_rename_text_vars = list("faction", "tgtcmp")
 // Renames a player-founded faction everywhere its name is used as a key or a
 // reference. Callers check permissions; this checks only data consistency.
 // Returns TRUE on success.
+/// Renames the faction old_name to new_name across all records. Returns TRUE on success.
 /obj/map_metadata/proc/rename_faction(old_name, new_name)
 	if (!istext(old_name) || !istext(new_name) || !length(new_name) || old_name == new_name || new_name == "none")
 		return FALSE

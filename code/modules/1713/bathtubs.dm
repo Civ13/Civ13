@@ -23,6 +23,7 @@
 
 // ---- where the tub is -------------------------------------------------------
 
+/// Returns the list of turfs the bathtub covers.
 /obj/structure/shower/bathtub/proc/tub_turfs()
 	return list(get_turf(src))
 
@@ -34,9 +35,11 @@
 			if (T)
 				. += T
 
+/// Returns TRUE when M is standing in the tub.
 /obj/structure/shower/bathtub/proc/in_tub(mob/M)
 	return M && (get_turf(M) in tub_turfs())
 
+/// Returns TRUE when M is within one tile of the tub.
 /obj/structure/shower/bathtub/proc/near_tub(mob/M)
 	var/turf/MT = get_turf(M)
 	if (!MT || MT.z != z)
@@ -47,6 +50,7 @@
 	return FALSE
 
 // Where M would settle in the tub, or null when there is no room.
+/// Returns the turf M would sit on in the tub, or null if someone else is there.
 /obj/structure/shower/bathtub/proc/tub_spot_for(mob/living/M)
 	if (buckled_mob && buckled_mob != M)
 		return null
@@ -69,6 +73,7 @@
 			best = T
 	return best
 
+/// Returns a word describing the water temperature.
 /obj/structure/shower/bathtub/proc/water_word()
 	switch (watertemp)
 		if ("boiling")
@@ -121,6 +126,7 @@
 
 // ---- filling and emptying -----------------------------------------------------
 
+/// Fills the tub with water for user. Returns TRUE when it is full.
 /obj/structure/shower/bathtub/proc/fill_tub(mob/living/user)
 	if (on)
 		return TRUE
@@ -136,6 +142,7 @@
 	user.visible_message(SPAN_NOTICE("[user] fills \the [src]."), SPAN_NOTICE("You fill \the [src] with [water_word()] water."))
 	return TRUE
 
+/// Drains the tub for user. Returns FALSE if it is already empty.
 /obj/structure/shower/bathtub/proc/drain_tub(mob/living/user)
 	if (!on)
 		to_chat(user, SPAN_NOTICE("\The [src] is already empty."))
@@ -149,6 +156,7 @@
 
 // ---- getting in and out -------------------------------------------------------
 
+/// Puts M into the tub, helped by user. Returns TRUE on success.
 /obj/structure/shower/bathtub/proc/climb_in(mob/living/M, mob/living/user)
 	if (!istype(M) || !istype(user) || user.stat || user.restrained())
 		return FALSE
@@ -181,6 +189,7 @@
 	soak(M, user)
 	return TRUE
 
+/// Takes M out of the tub, towards direction if given. Returns TRUE on success.
 /obj/structure/shower/bathtub/proc/climb_out(mob/living/M, direction = null)
 	if (!istype(M) || M.stat || M.restrained())
 		return FALSE
@@ -195,6 +204,7 @@
 	return TRUE
 
 // A free floor tile next to the tub, nearest to the bather.
+/// Returns the turf M would step out onto from the tub.
 /obj/structure/shower/bathtub/proc/tub_exit_turf(mob/living/M)
 	var/list/inside = tub_turfs()
 	var/turf/MT = get_turf(M)
@@ -215,6 +225,7 @@
 
 // ---- soaking ------------------------------------------------------------------
 
+/// Has user wash M while they soak in the tub.
 /obj/structure/shower/bathtub/proc/soak(mob/living/M, mob/living/user)
 	if (!ishuman(M))
 		return
@@ -239,6 +250,7 @@
 		else
 			to_chat(H, SPAN_NOTICE("You soak in the warm water and scrub yourself clean."))
 
+/// Warns M when the bathwater is dangerously hot or cold for them.
 /obj/structure/shower/bathtub/proc/warn_heat(mob/living/M)
 	if (!ishuman(M))
 		return

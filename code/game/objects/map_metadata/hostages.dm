@@ -151,6 +151,7 @@
 
 	return TRUE
 
+/// Recounts the rescued, held and dead hostages and the points of each faction.
 /obj/map_metadata/hostages/proc/check_hostages()
 	rescued_hostages = 0
 	held_hostages = 0
@@ -198,6 +199,7 @@
 		return "draw"
 
 	return "failure"
+/// Announces the hostage status and repeats it every 5 minutes.
 /obj/map_metadata/hostages/proc/hostage_msg()
 	check_hostages()
 	spawn(1)

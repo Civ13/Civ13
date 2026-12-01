@@ -84,6 +84,7 @@ var/global/aqueduct_last_flow = -600
 	. = ..()
 	aqueduct_update_around(T, src)
 
+/// Updates the aqueduct's icon and overlays from its neighbours.
 /obj/structure/aqueduct/proc/aqueduct_update_icon()
 	overlays.Cut()
 	var/junction = 0
@@ -100,6 +101,7 @@ var/global/aqueduct_last_flow = -600
 			I.color = AQUEDUCT_FOUL_COLOR
 		overlays += I
 
+/// Sets whether the aqueduct is wet and foul, with water at level.
 /obj/structure/aqueduct/proc/set_wet(state, is_foul, level)
 	wet_level = level
 	if (wet == state && foul == is_foul)
@@ -110,6 +112,7 @@ var/global/aqueduct_last_flow = -600
 
 // The level of water this piece carries on, given water arriving at `level`,
 // or null if the water can't enter it.
+/// Returns the water level the aqueduct carries onward from level.
 /obj/structure/aqueduct/proc/carry_level(level)
 	return aqueduct_route_level(get_turf(src), level, raised, underground)
 
@@ -122,6 +125,7 @@ var/global/aqueduct_last_flow = -600
 	return raised ? level : h
 
 // Something lying in the channel that fouls the water from here on.
+/// Returns TRUE when the aqueduct is fouled, such as by a corpse on it.
 /obj/structure/aqueduct/proc/fouled_here()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -261,12 +265,14 @@ var/global/aqueduct_last_flow = -600
 	aqueduct_revision++
 	return ..()
 
+/// Turns the intake to face the water.
 /obj/structure/aqueduct_intake/proc/face_water()
 	var/turf/W = water_turf()
 	if (W)
 		dir = get_dir(src, W)
 
 // The fresh water this intake draws from, or null.
+/// Returns the water turf beside the intake, or null.
 /obj/structure/aqueduct_intake/proc/water_turf()
 	return aqueduct_bank_water(get_turf(src))
 
@@ -280,6 +286,7 @@ var/global/aqueduct_last_flow = -600
 	return null
 
 // Why no water comes in, or null.
+/// Returns the reason the intake is not flowing, or null when it is.
 /obj/structure/aqueduct_intake/proc/idle_reason()
 	var/turf/W = water_turf()
 	if (!W)
@@ -291,9 +298,11 @@ var/global/aqueduct_last_flow = -600
 	return null
 
 // Height the water stands at as it leaves the intake.
+/// Returns the terrain height of the intake's water.
 /obj/structure/aqueduct_intake/proc/head_level()
 	return terrain_height_at(water_turf())
 
+/// Returns TRUE when the intake's water source is fouled.
 /obj/structure/aqueduct_intake/proc/source_fouled()
 	var/turf/W = water_turf()
 	if (!W)
@@ -315,6 +324,7 @@ var/global/aqueduct_last_flow = -600
 
 // One minute of water down every network, from every intake at once: wet what
 // the water reaches, dry what it no longer does, and feed what stands beside it.
+/// Starts a minute of aqueduct flow unless one ran recently.
 /obj/structure/aqueduct_intake/proc/flow_minute()
 	if (world.time - aqueduct_last_flow < 550)
 		return
@@ -352,6 +362,7 @@ var/global/aqueduct_last_flow = -600
 				fed += A
 	return reached
 
+/// Hook to update the intake's flow icon. Does nothing by default.
 /obj/structure/aqueduct_intake/proc/flow_icon()
 	return
 
@@ -490,6 +501,7 @@ var/global/aqueduct_last_flow = -600
 /obj/structure/sink/aqueduct_fountain/refill()
 	return
 
+/// Records that the fountain was fed this minute, with foul water if is_foul.
 /obj/structure/sink/aqueduct_fountain/proc/fed_minute(is_foul)
 	last_fed = world.time
 	dirty = is_foul
@@ -529,6 +541,7 @@ var/global/aqueduct_last_flow = -600
 	update_icon()
 
 // Water that stood in lead pipes carries a little of it.
+/// Adds lead from the fountain's pipes to container RG.
 /obj/structure/sink/aqueduct_fountain/proc/give_lead(obj/item/weapon/reagent_containers/RG)
 	if (lead <= 0 || !RG.reagents)
 		return
@@ -537,6 +550,7 @@ var/global/aqueduct_last_flow = -600
 	lead--
 
 // Fill RG with foul water, germs and all. Returns the units drawn.
+/// Draws foul water into container RG. Returns the amount drawn.
 /obj/structure/sink/aqueduct_fountain/proc/draw_foul(obj/item/weapon/reagent_containers/RG)
 	var/amount = min(volume, RG.volume - RG.reagents.total_volume, RG.amount_per_transfer_from_this)
 	if (amount <= 0)
@@ -598,6 +612,7 @@ var/global/aqueduct_last_flow = -600
 /obj/structure/aqueduct_bath/persistence_runtime_var(key)
 	return key == "last_fed" || key == "busy" || ..()
 
+/// Records that the bath was fed this minute, with foul water if is_foul.
 /obj/structure/aqueduct_bath/proc/fed_minute(is_foul)
 	last_fed = world.time
 	full = TRUE
@@ -605,6 +620,7 @@ var/global/aqueduct_last_flow = -600
 	update_icon()
 
 // Water drains away a few minutes after the aqueduct stops.
+/// Returns TRUE when the bath still holds water, emptying it if not fed recently.
 /obj/structure/aqueduct_bath/proc/has_water()
 	if (full && world.time - last_fed > 3000)
 		full = FALSE
@@ -615,6 +631,7 @@ var/global/aqueduct_last_flow = -600
 	icon_state = full ? "bath_full" : "bath"
 	color = full && dirty ? AQUEDUCT_FOUL_COLOR : null
 
+/// Returns whether a heat source is near the bath.
 /obj/structure/aqueduct_bath/proc/warm()
 	return nearby_heat_source(src)
 
@@ -637,6 +654,7 @@ var/global/aqueduct_last_flow = -600
 	bathe(H)
 
 // What a full soak does. Returns TRUE if the bather got clean.
+/// Lets H bathe, washing them and putting out fire. Returns FALSE if the bath is empty.
 /obj/structure/aqueduct_bath/proc/bathe(mob/living/human/H)
 	if (!has_water())
 		return FALSE

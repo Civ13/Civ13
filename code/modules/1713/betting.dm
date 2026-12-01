@@ -29,11 +29,13 @@
 	..()
 	to_chat(user, "<b>There is a total of [process_totals()] [moneyname] inside.</b>")
 
+/// Clears all stored bets and resets the odds.
 /obj/structure/betting_box/proc/clear_bets()
 	odd = 2.0
 	storedvalues = list()
 	return
 
+/// Works out payouts for this box's bets given the result and the winning and losing totals.
 /obj/structure/betting_box/proc/process_results(var/result = "none", var/winning_total = 0, var/losing_total = 0)
 	if (result != "none" && result == bettingon)
 		for (var/i in storedvalues)
@@ -47,6 +49,7 @@
 	else
 		clear_bets()
 		return
+/// Returns the total amount currently bet in this box.
 /obj/structure/betting_box/proc/process_totals()
 	if (!storedvalues.len)
 		return 0
@@ -109,6 +112,7 @@
 	curr_area = get_area(loc)
 	process_combats()
 
+/// Looks for two fighters in the arena and starts a match when ready.
 /obj/effect/bet_processor/proc/process_combats()
 	if (!match_running)
 		var/found = 0
@@ -136,6 +140,7 @@
 	else
 		return
 
+/// Announces the match between the red and blue players and closes betting.
 /obj/effect/bet_processor/proc/start_match()
 	blue_player.visible_message("<big>A combat is starting between [red_player.real_name] (red) and [blue_player.real_name] (blue)!</big>")
 	for (var/obj/structure/betting_box/BB in range(5,src))
@@ -146,6 +151,7 @@
 	process_match()
 	return
 
+/// Settles all nearby betting boxes for the match result.
 /obj/effect/bet_processor/proc/settle_match(var/result)
 	var/list/boxes = list()
 	var/winning_total = 0
@@ -168,6 +174,7 @@
 	spawn(10)
 		process_combats()
 
+/// Checks the running match and declares a winner when a fighter is down or surrenders.
 /obj/effect/bet_processor/proc/process_match()
 	if (match_running)
 		for(var/mob/living/human/H in curr_area)

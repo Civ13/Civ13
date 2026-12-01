@@ -111,9 +111,11 @@
 // What the water at T puts in a cage, or null for nothing. Fish come out of
 // the fishing ground the cage sits in (fishing_grounds.dm), so a cage in a
 // fished-out stretch comes up empty; shellfish, crabs and the like do not.
+/// Returns TRUE when turf T is swamp or ice water where a fishing cage catches nothing.
 /obj/structure/fishing_cage/proc/barren_water(turf/T)
 	return istype(T, /turf/floor/beach/water/deep/swamp) || istype(T, /turf/floor/beach/water/swamp) || istype(T, /turf/floor/beach/water/ice)
 
+/// Returns the type of catch the cage finds in the water at turf T, or null.
 /obj/structure/fishing_cage/proc/pick_catch(turf/T)
 	if (barren_water(T))
 		return null
@@ -144,10 +146,12 @@
 		return null
 	return picked
 
+/// Cancels the pending soak so any waiting catch timer is ignored.
 /obj/structure/fishing_cage/proc/cancel_fishing_soak()
 	soak_generation++
 	generating = FALSE
 
+/// Starts soaking the cage in water so a catch is generated after a delay.
 /obj/structure/fishing_cage/proc/generate_fish()
 	if (generating || found || !istype(loc, /turf/floor/beach/water))
 		return
@@ -158,6 +162,7 @@
 	spawn(rand(18000,24000))
 		finish_fishing_soak(site, generation)
 
+/// Finishes a soak at turf site, filling the cage with a catch if this soak generation is still current.
 /obj/structure/fishing_cage/proc/finish_fishing_soak(turf/site, generation)
 	// An old wake-up must not clear a newer soak, even on the same water tile.
 	if (QDELETED(src) || generation != soak_generation)

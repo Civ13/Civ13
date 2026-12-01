@@ -210,6 +210,7 @@ var/global/list/crafting_purpose_cache = list()
 
 // TRUE when the modern window took this request; FALSE sends the caller on to
 // the classic list.
+/// Opens the crafting window for user when the modern UI is usable. Returns FALSE if the classic menu applies.
 /obj/item/stack/proc/crafting_window_shown(mob/user, reach = FALSE, focus = "")
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.client || H.client.crafting_window_classic || H.client.modern_ui_failed)
@@ -347,6 +348,7 @@ var/global/list/crafting_purpose_cache = list()
 		M.recipes = M.material.get_recipes_civs(viewer)
 
 // The row id of the first recipe in this stack's lists that makes the given type, or "".
+/// Returns the crafting window row for the recipe producing wanted, or an empty string.
 /obj/item/stack/proc/crafting_window_row_for(wanted)
 	if (!ispath(wanted) || !recipes)
 		return ""

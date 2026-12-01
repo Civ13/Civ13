@@ -49,6 +49,7 @@
 			return !faction1_can_cross_blocks()
 	return FALSE
 
+/// Announces the current points of both gangs every 30 seconds.
 /obj/map_metadata/alleyway/proc/points_check()
 	to_chat(world, "<big><b>Current Points:</b></big>")
 	to_chat(world, "<big>Yamaguchi-Gumi: [scores["Yamaguchi-Gumi"]]</big>")

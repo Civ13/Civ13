@@ -86,6 +86,7 @@ var/global/list/civil_defence_filters
 	icon_state = sounding ? "air_raid_siren_on" : "air_raid_siren"
 
 // TRUE when the grid gave it power.
+/// Returns TRUE when the siren can draw the power it needs.
 /obj/structure/air_raid_siren/proc/siren_powered()
 	powerneeded = SIREN_POWER
 	if (draw_cable_power())
@@ -93,6 +94,7 @@ var/global/list/civil_defence_filters
 	siren_release_power()
 	return FALSE
 
+/// Stops the siren drawing power.
 /obj/structure/air_raid_siren/proc/siren_release_power()
 	if (powerneeded)
 		powerneeded = 0
@@ -100,6 +102,7 @@ var/global/list/civil_defence_filters
 			draw_cable_power()
 
 // A running radar station near enough to arm it to, or null.
+/// Returns a working radar station within reach of the siren, or null.
 /obj/structure/air_raid_siren/proc/siren_radar()
 	for (var/obj/structure/radar_station/R in range(SIREN_RADAR_REACH, src))
 		if (R.on)
@@ -107,10 +110,12 @@ var/global/list/civil_defence_filters
 	return null
 
 // The aircraft its radar sees, by distance; empty without a radar.
+/// Returns the radar contacts seen by the siren's radar, if any.
 /obj/structure/air_raid_siren/proc/siren_threats()
 	var/obj/structure/radar_station/R = siren_radar()
 	return R ? R.radar_contacts() : list()
 
+/// Returns TRUE when the siren should be sounding now.
 /obj/structure/air_raid_siren/proc/siren_should_sound()
 	if (!manual && !armed)
 		return FALSE
@@ -128,6 +133,7 @@ var/global/list/civil_defence_filters
 		return PROCESS_KILL
 	siren_set(siren_should_sound())
 
+/// Switches the siren on or off according to on.
 /obj/structure/air_raid_siren/proc/siren_set(on)
 	if (on)
 		if (!sounding)
@@ -143,6 +149,7 @@ var/global/list/civil_defence_filters
 		visible_message(SPAN_NOTICE("\The [src] winds down."))
 
 // Everyone who hears it: within SIREN_RANGE, on its level or the next ones up and down.
+/// Returns the mobs able to hear the siren, including nearby levels.
 /obj/structure/air_raid_siren/proc/siren_listeners()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -160,6 +167,7 @@ var/global/list/civil_defence_filters
 
 // One rise and fall of the wail, and the warning when it is due. Returns how
 // many people were warned.
+/// Sounds the siren and warns nearby listeners when due.
 /obj/structure/air_raid_siren/proc/siren_wail()
 	. = 0
 	var/turf/here = get_turf(src)
@@ -183,6 +191,7 @@ var/global/list/civil_defence_filters
 			to_chat(H, SPAN_DANGER("An air-raid siren is wailing [bearing]! Take cover."))
 			.++
 
+/// Starts the siren processing.
 /obj/structure/air_raid_siren/proc/siren_start()
 	processing_objects |= src
 	process()
@@ -311,6 +320,7 @@ var/global/list/civil_defence_filters
 	return target
 
 // The ladder under it, set up on clear ground below when there is none yet.
+/// Returns the ladder shaft below the shelter hatch, creating it if the ground below is clear, or null.
 /obj/structure/multiz/ladder/shelter_hatch/proc/shelter_shaft()
 	if (find_target())
 		return target
@@ -322,6 +332,7 @@ var/global/list/civil_defence_filters
 	target = L
 	return L
 
+/// Opens or closes the shelter hatch for user. Returns FALSE if nothing changed or it is bolted.
 /obj/structure/multiz/ladder/shelter_hatch/proc/shelter_set_open(new_open, mob/user)
 	if (open == new_open)
 		return FALSE
@@ -337,6 +348,7 @@ var/global/list/civil_defence_filters
 	return TRUE
 
 // Why M cannot climb down through it, or null.
+/// Returns a message saying why M cannot use the hatch, or null.
 /obj/structure/multiz/ladder/shelter_hatch/proc/shelter_refusal(mob/M)
 	if (!open)
 		return bolted ? "\The [src] is bolted shut." : "\The [src] is shut."
@@ -436,6 +448,7 @@ var/global/list/civil_defence_filters
 		return
 	shelter_hatch_pass(M, src)
 
+/// Bolts or unbolts the shelter hatch top for M.
 /obj/structure/multiz/ladder/up/shelter_hatch/proc/shelter_toggle_bolt(obj/structure/multiz/ladder/shelter_hatch/top, mob/M)
 	if (top.open)
 		top.shelter_set_open(FALSE, M)
@@ -473,6 +486,7 @@ var/global/list/civil_defence_filters
 /obj/structure/air_filter/update_icon()
 	icon_state = on ? "air_filter_on" : "air_filter"
 
+/// Returns TRUE when the filter can draw the power it needs.
 /obj/structure/air_filter/proc/filter_powered()
 	powerneeded = FILTER_POWER
 	if (draw_cable_power())
@@ -483,6 +497,7 @@ var/global/list/civil_defence_filters
 	return FALSE
 
 // TRUE when it can run this tick, from the grid or the crank.
+/// Returns TRUE when the filter has power or crank time to run for the given seconds.
 /obj/structure/air_filter/proc/filter_running_power(seconds)
 	if (filter_powered())
 		return TRUE
@@ -491,6 +506,7 @@ var/global/list/civil_defence_filters
 		return TRUE
 	return FALSE
 
+/// Switches the filter on for user if it has power. Returns TRUE when on.
 /obj/structure/air_filter/proc/filter_switch_on(mob/user)
 	if (on)
 		return TRUE
@@ -509,6 +525,7 @@ var/global/list/civil_defence_filters
 			to_chat(user, SPAN_WARNING("The room is not sealed: the filter can't keep its air clean."))
 	return TRUE
 
+/// Switches the filter off for user, giving reason.
 /obj/structure/air_filter/proc/filter_switch_off(mob/user, reason)
 	processing_objects -= src
 	LAZYREMOVE(civil_defence_filters, src)
@@ -536,6 +553,7 @@ var/global/list/civil_defence_filters
 
 // The sealed room around it, as turf = TRUE, or null when it is open to the
 // sky or larger than FILTER_ROOM_TILES.
+/// Returns the connected room around the filter, or null.
 /obj/structure/air_filter/proc/filter_room()
 	var/turf/start = get_turf(src)
 	if (!start)
@@ -648,6 +666,7 @@ var/global/list/civil_defence_filters
 	flammable = FALSE
 	var/sealed = FALSE
 
+/// Returns TRUE when item W can be packed into the rations.
 /obj/item/civil_defence_rations/proc/ration_packable(obj/item/W)
 	return istype(W, /obj/item/weapon/reagent_containers/food) || istype(W, /obj/item/weapon/can)
 
@@ -675,6 +694,7 @@ var/global/list/civil_defence_filters
 		return
 	ration_open(user)
 
+/// Seals the rations for user. Returns FALSE when already sealed or empty.
 /obj/item/civil_defence_rations/proc/ration_seal(mob/user)
 	if (sealed)
 		return FALSE
@@ -689,6 +709,7 @@ var/global/list/civil_defence_filters
 
 // Tears it open: what was packed goes to user's hands or the floor, and the
 // carton is gone. Returns the items.
+/// Opens the rations for user and returns what was inside.
 /obj/item/civil_defence_rations/proc/ration_open(mob/user)
 	. = list()
 	var/turf/T = get_turf(user ? user : src)

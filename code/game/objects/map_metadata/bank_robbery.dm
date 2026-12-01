@@ -181,6 +181,7 @@
 			return !faction1_can_cross_blocks()
 	return FALSE
 
+/// Removes living civilians who reached the outside evacuation area and counts them as evacuated.
 /obj/map_metadata/bank_robbery/proc/civ_collector()
 	for(var/turf/T in get_area_turfs(/area/caribbean/british/land/outside))
 		for (var/mob/living/simple_animal/civilian/CVL in T)
@@ -215,6 +216,7 @@
 	spawn(300)
 		civ_collector()
 
+/// Counts the living civilians and stores the result.
 /obj/map_metadata/bank_robbery/proc/civ_counter()
 	var/count = 0
 	for (var/mob/living/simple_animal/civilian/HO in world)
@@ -227,6 +229,7 @@
 	spawn(100)
 		civ_counter()
 
+/// Announces the hostage, evacuation and arrest status after a delay, repeating.
 /obj/map_metadata/bank_robbery/proc/civ_status()
 	spawn(1200)
 		to_chat(world, "<big>Evacuated hostages: [civilians_evacuated] </big>")
@@ -243,6 +246,7 @@ var/message_spam_check_4 = FALSE
 var/message_spam_check_5 = FALSE
 var/message_spam_check_6 = FALSE
 
+/// Announces round progress messages when hostages are all evacuated or all dead.
 /obj/map_metadata/bank_robbery/proc/round_status()
 	if ((civilians_evacuated == civilians_alive && civilians_alive != 0) && message_spam_check_1 == FALSE)
 		to_chat(world, "<big><span class ='warning'>All remaining alive hostages have been evacuated! The Police is now securing the building with more units!</span></big>")
@@ -271,6 +275,7 @@ var/message_spam_check_6 = FALSE
 /obj/map_metadata/bank_robbery/var/next_level_police = 0
 /obj/map_metadata/bank_robbery/var/next_level_robbers = 0
 
+/// Handles extra supplies for the robbers based on the civilian kill count.
 /obj/map_metadata/bank_robbery/proc/supplies() //To be rebalanced
 	if (civilians_killed["Police"] >= kill_treshold && next_level_robbers == 0)
 		for (var/obj/structure/altar/stone/D in world)
@@ -374,6 +379,7 @@ var/message_spam_check_6 = FALSE
 			map.update_win_condition()
 	else
 		return
+/// Announces the stolen money total every 2 minutes, repeating.
 /obj/structure/money_bag/proc/timer()
 	spawn(1200)
 		to_chat(world, "<big>Stolen money: <b>[storedvalue]/10'000 Dollars</b></big>")

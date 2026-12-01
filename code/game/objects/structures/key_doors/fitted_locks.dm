@@ -788,9 +788,11 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	var/key_type = /obj/item/weapon/key/warded
 	var/list/refuses = null		// see /datum/lock: methods this lock refuses, for events
 
+/// Returns TRUE when this lock is a combination lock.
 /obj/item/fitted_lock/proc/combination_lock()
 	return lock_kind == LOCK_COMBINATION || lock_kind == LOCK_COMBO_PADLOCK
 
+/// Creates the lock datum for this fitted lock, for user.
 /obj/item/fitted_lock/proc/make_lock(mob/user)
 	var/datum/lock/L = new
 	L.kind = lock_kind
@@ -929,10 +931,12 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 #define KEY_LABEL_MAX 24
 
 // The name a nickname is added to: the key's own name, kept from before labelling.
+/// Returns the key's name without its label.
 /obj/item/weapon/key/proc/key_unlabelled_name()
 	return key_base_name || name
 
 // Display only: the code, family and lock fit are never touched.
+/// Sets the key's label to label, or clears it when empty.
 /obj/item/weapon/key/proc/set_key_label(label)
 	var/base = key_unlabelled_name()
 	label = sanitizeSafe(label, KEY_LABEL_MAX)
@@ -946,6 +950,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 		key_base_name = null
 
 // Write on the key with a pen. Cancel leaves it alone; an empty label clears it.
+/// Lets user write a label on the key with pen P. Returns TRUE when handled.
 /obj/item/weapon/key/proc/label_with_pen(obj/item/weapon/pen/P, mob/user)
 	if (!key_label_reachable(P, user))
 		return TRUE
@@ -960,6 +965,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 
 // The pen is still in hand and the key is on the writer or on the floor beside them,
 // never inside someone else's container.
+/// Returns TRUE when user can reach the key with pen P to label it.
 /obj/item/weapon/key/proc/key_label_reachable(obj/item/weapon/pen/P, mob/user)
 	if (QDELETED(src) || QDELETED(P) || !user || user.incapacitated())
 		return FALSE

@@ -77,6 +77,7 @@ var/global/list/bag_style_kinds = list(
 		layers += zone
 	return layers
 
+/// Rebuilds the bag's style overlays from its current style.
 /obj/item/proc/bag_style_refresh()
 	if (bag_style_overlays)
 		overlays -= bag_style_overlays
@@ -96,6 +97,7 @@ var/global/list/bag_style_kinds = list(
 	..()
 
 // Saved overlays are derived: clear them and draw the style once.
+/// Rebuilds the bag's style overlays after it is loaded from a save.
 /obj/item/proc/bag_style_rebuild_after_load()
 	if (!bag_style || !bag_style_kind(src))
 		return
@@ -140,10 +142,12 @@ var/global/list/bag_style_kinds = list(
 		to_chat(user, styled)
 
 // The bag must stay in the tailor's other hand for the whole job.
+/// Returns TRUE when user may still alter target at site for this save epoch.
 /obj/item/tailoring_project/proc/alteration_ready(mob/living/human/user, turf/site, datum/save_epoch, obj/item/target)
 	return actor_ready(user, site, save_epoch) && stage == 0 && fabric >= 1 && istype(target) && !QDELETED(target) && target.loc == user && (user.l_hand == target || user.r_hand == target)
 
 // A dye this person knows, null to cancel, or BAG_STYLE_UNSET to undo the part.
+/// Asks user which dye to use for zone, given current. Returns the chosen colour or an unset marker.
 /obj/item/tailoring_project/proc/choose_style_dye(mob/living/human/user, zone, current)
 	var/list/dyes = tailoring_known_dyes(user)
 	if (!dyes)
@@ -168,6 +172,7 @@ var/global/list/bag_style_kinds = list(
 			return FALSE
 	return TRUE
 
+/// Starts styling bag for user with this tailoring project.
 /obj/item/tailoring_project/proc/style_bag(mob/living/human/user, obj/item/bag)
 	var/turf/site = get_turf(user)
 	var/datum/save_epoch = persistence_admission_identity
@@ -187,6 +192,7 @@ var/global/list/bag_style_kinds = list(
 	if (!QDELETED(src))
 		tailoring_busy = FALSE
 
+/// Shows the zone menu for styling bag and lets user pick colours.
 /obj/item/tailoring_project/proc/style_bag_menu(mob/living/human/user, turf/site, datum/save_epoch, obj/item/bag, list/kind)
 	var/list/zones = kind[2]
 	var/list/colors = bag_style_colors(bag, bag.bag_style)
@@ -211,6 +217,7 @@ var/global/list/bag_style_kinds = list(
 	sew_bag_style(user, site, save_epoch, bag, colors)
 
 // Pays one sheet and the time, then puts the chosen colours on the bag.
+/// Sews the chosen colors onto bag for user. Returns TRUE on success.
 /obj/item/tailoring_project/proc/sew_bag_style(mob/living/human/user, turf/site, datum/save_epoch, obj/item/bag, list/colors)
 	var/list/kind = bag_style_kind(bag)
 	if (!kind || !islist(colors) || colors.len != length(kind[2]) || !alteration_ready(user, site, save_epoch, bag))
@@ -238,6 +245,7 @@ var/global/list/bag_style_kinds = list(
 	return TRUE
 
 // One sheet per job. A project down to its last sheet is used up.
+/// Uses up one sheet of fabric for an alteration by user. Returns TRUE when it was spent.
 /obj/item/tailoring_project/proc/spend_alteration_sheet(mob/living/human/user, turf/site)
 	if (stage != 0 || fabric < 1)
 		return FALSE

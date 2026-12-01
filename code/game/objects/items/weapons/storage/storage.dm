@@ -136,6 +136,7 @@
 		add_fingerprint(usr)
 
 
+/// Everything inside, including the contents of storage inside it.
 /obj/item/weapon/storage/proc/return_inv()
 
 	var/list/L = list(  )
@@ -146,9 +147,11 @@
 		L += S.return_inv()
 	return L
 
+/// Whether the contents can be reached now. TRUE by default.
 /obj/item/weapon/storage/proc/storage_contents_accessible()
 	return TRUE
 
+/// Shows user the storage's contents on their HUD.
 /obj/item/weapon/storage/proc/show_to(mob/user as mob)
 	if (!storage_contents_accessible())
 		return
@@ -185,6 +188,7 @@
 	storage_strip_apply(user, src)
 	return
 
+/// Hides the storage's contents from user's HUD.
 /obj/item/weapon/storage/proc/hide_from(mob/user as mob)
 	if (!user)
 		return
@@ -200,6 +204,7 @@
 		user.s_active = null
 	is_seeing -= user
 
+/// Opens the storage for user, in a window or on the HUD.
 /obj/item/weapon/storage/proc/open(mob/user as mob)
 	if (!storage_contents_accessible())
 		return
@@ -224,15 +229,18 @@
 		user.s_active.close(user)
 	show_to(user)
 
+/// Closes the storage for user.
 /obj/item/weapon/storage/proc/close(mob/user as mob)
 	hide_from(user)
 	return
 
+/// Closes the storage for everyone looking in. Returns TRUE if anyone was.
 /obj/item/weapon/storage/proc/close_all()
 	for (var/mob/M in can_see_contents())
 		close(M)
 		. = TRUE
 
+/// Mobs that have this storage open now.
 /obj/item/weapon/storage/proc/can_see_contents()
 	var/list/cansee = list()
 	for (var/mob/M in is_seeing)
@@ -244,6 +252,7 @@
 
 //This proc draws out the inventory and places the items on it. tx and ty are the upper left tile and mx, my are the bottm right.
 //The numbers are calculated from the bottom-left The bottom-left slot being TRUE,1.
+/// Lays out the HUD boxes for contents in a grid from tx, ty to mx, my.
 /obj/item/weapon/storage/proc/orient_objs(tx, ty, mx, my)
 	tx += hud_shift_x
 	mx += hud_shift_x
@@ -266,6 +275,7 @@
 	return
 
 //This proc draws out the inventory and places the items on it. It uses the standard position.
+/// Lays out slot-based storage of rows by cols on the HUD.
 /obj/item/weapon/storage/proc/slot_orient_objs(var/rows, var/cols, var/list/obj/item/display_contents, Xcord=4, Ycord=2)
 	Xcord += hud_shift_x
 	Ycord += hud_shift_y
@@ -299,6 +309,7 @@
 	closer.screen_loc = "[Xcord+cols+1]:16,[Ycord]:16"
 	return
 
+/// Lays out space-based storage on the HUD as a bar sized by item cost.
 /obj/item/weapon/storage/proc/space_orient_objs(var/list/obj/item/display_contents,var/Xcord = 4,var/Ycord = 2)
 	Xcord += hud_shift_x
 	Ycord += hud_shift_y
@@ -359,6 +370,7 @@
 		number = TRUE
 
 //This proc determines the size of the inventory to be displayed. Please touch it only if you know what you're doing.
+/// Arranges the storage's HUD for user.
 /obj/item/weapon/storage/proc/orient2hud(mob/user as mob)
 
 	var/adjusted_contents = shown_contents_count()
@@ -409,6 +421,7 @@
 
 // Moves the window to suit the viewer's HUD layout (scale and a dragged spot).
 // Without a viewer the last viewer's placement stays.
+/// Shifts the storage HUD so a w by h window at tile_x, tile_y stays on user's screen.
 /obj/item/weapon/storage/proc/hud_place_window(mob/user, tile_x, tile_y, w, h)
 	if (!ismob(user) || !user.client)
 		return
@@ -418,6 +431,7 @@
 
 //This proc return TRUE if the item can be picked up and FALSE if it can't.
 //Set the stop_messages to stop it from printing messages
+/// Whether W can be put in, telling usr why not unless stop_messages.
 /obj/item/weapon/storage/proc/can_be_inserted(obj/item/W as obj, stop_messages = FALSE)
 	if (!storage_contents_accessible())
 		return FALSE
@@ -482,6 +496,7 @@
 //This proc handles items being inserted. It does not perform any checks of whether an item can or can't be inserted. That's done by can_be_inserted()
 //The stop_warning parameter will stop the insertion message from being displayed. It is intended for cases where you are inserting multiple items at once,
 //such as when picking up all the items on a tile with one click.
+/// Puts W in (merging stacks), with messages unless prevent_warning. Returns TRUE when stored.
 /obj/item/weapon/storage/proc/handle_item_insertion(obj/item/W as obj, prevent_warning = FALSE)
 	if (!istype(W)) return FALSE
 	if (W.extraction_surface_source) return FALSE
@@ -527,6 +542,7 @@
 	return TRUE
 
 //Call this proc to handle the removal of an item from the storage item. The item will be moved to the atom sent as new_target
+/// Takes W out to new_location (default the storage's turf). Returns TRUE when removed.
 /obj/item/weapon/storage/proc/remove_from_storage(obj/item/W as obj, atom/new_location)
 	if (!istype(W)) return FALSE
 	if (W?.extraction_surface_source) return FALSE
@@ -645,6 +661,7 @@
 		remove_from_storage(I, T)
 
 // Rebuild only missing transient controls. Existing references may be shared by viewers.
+/// Creates the storage's HUD screen objects if missing.
 /obj/item/weapon/storage/proc/ensure_storage_controls()
 	var/changed = FALSE
 	if (!is_seeing)
@@ -739,6 +756,7 @@
 			quick_empty()
 			return TRUE
 
+/// Shrinks the storage to hold exactly what is in it now.
 /obj/item/weapon/storage/proc/make_exact_fit()
 	storage_slots = contents.len
 
@@ -786,6 +804,7 @@
 
 	return depth
 
+/// Storage space the item takes, from storage_cost or its size.
 /obj/item/proc/get_storage_cost()
 	if (storage_cost)
 		return storage_cost

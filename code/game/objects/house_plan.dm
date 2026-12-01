@@ -917,16 +917,20 @@
 
 // ---- The sheet ----
 
+/// Returns the house plan stored in this sheet's draught code, or null if blank.
 /obj/item/ship_draught/proc/house_plan()
 	return draught_code ? house_plan_from_code(draught_code) : null
 
+/// Returns TRUE when this sheet's draught code holds a house plan.
 /obj/item/ship_draught/proc/house_plan_kind()
 	return draught_code && design_code_kind(draught_code) == "HOUSE"
 
+/// Stores house plan D on the sheet and renames it, or clears the sheet if D is null.
 /obj/item/ship_draught/proc/take_house(datum/house_plan/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "house plan ([D.name])" : initial(name)
 
+/// Shows H the menu of actions for a house sheet, such as drawing, pegging out the plan or pulling up the pegs.
 /obj/item/ship_draught/proc/house_sheet_menu(mob/living/human/H, datum/house_plan/D)
 	var/pegged = peg_z && length(peg_set)
 	var/list/options = list("Draw on the sheet", pegged ? "Peg out the storey I stand on" : "Peg it out on the ground")

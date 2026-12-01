@@ -64,10 +64,12 @@
 	if (below)
 		below.chimney_refresh()
 
+/// Returns TRUE when no other chimney sits directly above this one.
 /obj/structure/chimney/proc/is_top()
 	var/turf/up = chimney_turf_above(get_turf(src))
 	return !up || !(locate(/obj/structure/chimney) in up)
 
+/// Updates whether this chimney is smoking and registers it for processing if it is the top one.
 /obj/structure/chimney/proc/chimney_refresh()
 	if (is_top())
 		processing_objects |= src

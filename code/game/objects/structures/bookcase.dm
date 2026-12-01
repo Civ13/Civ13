@@ -55,6 +55,7 @@
 		else
 	return
 
+/// Drops all the books onto the floor and removes the bookcase.
 /obj/structure/bookcase/proc/spill_books_and_delete()
 	for (var/obj/item/weapon/book/b in contents)
 		b.loc = (get_turf(src))
@@ -70,6 +71,7 @@
 
 //for civ mode
 
+/// Checks the research totals against the anti abuse limits for user.
 /obj/structure/bookcase/proc/anti_abuse(var/mob/living/user, var/tech1, var/tech2, var/tech3, var/sum1, var/sum2, var/sum3)
 	var/check1 = tech1 + sum1
 	var/check2 = tech2 + sum2
@@ -79,6 +81,7 @@
 	to_chat(user, "This holds too much information, you feel tired and can't figure it out. Maybe you should try small bits.")
 	return TRUE
 
+/// Returns TRUE when the projected research total passes the track cap before the deadline for nomad.
 /obj/structure/bookcase/proc/research_limit_reached(deadline, track_cap, projected_total, mob/living/human/nomad)
 	if (!(world.time < deadline))
 		return FALSE
@@ -89,6 +92,7 @@
 		return research[1] >= track_cap || research[2] >= track_cap || research[3] >= track_cap
 	return projected_total >= track_cap * 3
 
+/// Returns the time until which further research is blocked for nomad, or 0.
 /obj/structure/bookcase/proc/research_blocked_until(projected_total, mob/living/human/nomad)
 	if (map.age1_done == FALSE)
 		if (research_limit_reached(36000, 19, projected_total, nomad))
@@ -119,6 +123,7 @@
 			return map.age9_timer
 	return null
 
+/// Credits the research values to the faction from user's studying, after the anti abuse check.
 /obj/structure/bookcase/proc/credit_research(mob/living/user, research)
 	if (anti_abuse(user, research[1], research[2], research[3], sum_i, sum_m, sum_h))
 		sum_i = null
@@ -130,6 +135,7 @@
 	research[3] += sum_h
 	return TRUE
 
+/// Checks the research stored in the bookcase's books and credits it.
 /obj/structure/bookcase/proc/check_research()
 	if (!map.civilizations || map.tribes)
 		return

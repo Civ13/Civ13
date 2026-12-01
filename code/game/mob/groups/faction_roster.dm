@@ -33,12 +33,14 @@
 	return null
 
 // faction -> list(account -> list(joined, seen)); created on first use.
+/// Returns the saved faction rosters, creating them when missing.
 /obj/map_metadata/proc/faction_rosters()
 	var/list/S = recruitment_state()
 	if (!islist(S["rosters"]))
 		S["rosters"] = list()
 	return S["rosters"]
 
+/// Returns the saved per-faction member limits, creating them when missing.
 /obj/map_metadata/proc/faction_limits()
 	var/list/S = recruitment_state()
 	if (!islist(S["limits"]))
@@ -46,6 +48,7 @@
 	return S["limits"]
 
 // Drops malformed roster rows and limits (a damaged save is never trusted).
+/// Repairs the saved rosters, converting old entries to house rows.
 /obj/map_metadata/proc/faction_roster_normalize()
 	// Older saves: slot rows become house rows, one roster per house.
 	faction_house_normalize()
@@ -74,6 +77,7 @@
 	treaty_normalize()
 
 // The faction's roster with idle accounts removed.
+/// Returns the faction's roster after dropping malformed or long idle entries.
 /obj/map_metadata/proc/faction_roster(faction)
 	var/list/rosters = faction_rosters()
 	var/list/roster = rosters[faction]
@@ -88,9 +92,11 @@
 
 // The server ceiling, what the faction's hall and colonies support
 // (faction_hall.dm), and any lower limit its leader set.
+/// Returns the highest member count the faction may have, from the default and its infrastructure.
 /obj/map_metadata/proc/faction_member_cap(faction)
 	return min(faction_member_limit_default(), faction_infrastructure_limit(faction))
 
+/// Returns the member limit of a faction, honouring any lower limit it set.
 /obj/map_metadata/proc/faction_member_limit(faction)
 	var/limit = faction_member_cap(faction)
 	var/list/limits = faction_limits()
@@ -100,6 +106,7 @@
 
 // Roster places belong to houses (faction_houses.dm): a character-slot key
 // asks about its house.
+/// Returns TRUE when the account's house is on the faction's roster.
 /obj/map_metadata/proc/faction_on_roster(faction, account)
 	account = faction_house_of_key(account)
 	if (!account)
@@ -109,6 +116,7 @@
 
 // TRUE when account may not take a new place in faction: the roster is at
 // its limit and the account is not already on it.
+/// Returns TRUE when the faction is at its member limit and the account is not already on its roster.
 /obj/map_metadata/proc/faction_full_for(faction, account)
 	account = faction_house_of_key(account)
 	if (faction_on_roster(faction, account))
@@ -116,6 +124,7 @@
 	var/list/roster = faction_roster(faction)
 	return roster.len >= faction_member_limit(faction)
 
+/// Adds the account's house to the faction roster. Returns FALSE when the arguments are invalid.
 /obj/map_metadata/proc/faction_roster_add(faction, account)
 	account = faction_house_of_key(account)
 	if (!istext(faction) || faction == "none" || !account)
@@ -132,6 +141,7 @@
 		roster[account] = list(world.realtime, world.realtime)
 	return TRUE
 
+/// Removes the account's house from the faction roster.
 /obj/map_metadata/proc/faction_roster_remove(faction, account)
 	account = faction_house_of_key(account)
 	var/list/rosters = faction_rosters()
@@ -144,6 +154,7 @@
 // (faction_houses.dm). A character that was already a member before rosters
 // existed (or before it went idle) is put back: it is in the faction in play,
 // which is what earns the place.
+/// Refreshes H's roster entry and moves them into the faction their house has pledged to.
 /obj/map_metadata/proc/faction_roster_touch(mob/living/human/H)
 	if (!istype(H) || H.stat == DEAD)
 		return
@@ -156,6 +167,7 @@
 		return
 	faction_roster_add(H.civilization, house)
 
+/// Renames a faction in rosters, limits and every record that stores faction names.
 /obj/map_metadata/proc/faction_roster_rename(old_name, new_name)
 	faction_rename_assoc_key(faction_rosters(), old_name, new_name)
 	faction_rename_assoc_key(faction_limits(), old_name, new_name)

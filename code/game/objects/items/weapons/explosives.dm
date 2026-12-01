@@ -65,11 +65,13 @@
 
 // Planting intentionally hides an active charge in nullspace. Reject before
 // inventory changes during a save, and recheck after drop callbacks.
+/// Takes the charge from user's hand and out of the world to plant it. Returns FALSE during a save.
 /obj/item/weapon/plastique/proc/commit_planting(mob/user)
 	if (persistence_save_active()) return FALSE
 	user.drop_item()
 	return persistence_set_loc(null)
 
+/// Detonates the charge at location.
 /obj/item/weapon/plastique/proc/explode(var/turf/location)
 	var/original_mobs = list()
 	var/original_objs = list()

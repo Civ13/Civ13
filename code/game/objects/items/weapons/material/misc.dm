@@ -384,6 +384,7 @@
 	var/hatchet_handle_max
 	var/hatchet_handle_hp
 
+/// Sets up the hatchet's separate head and handle wear values once.
 /obj/item/weapon/material/hatchet/proc/init_hatchet_wear()
 	if (hatchet_head_max)
 		return
@@ -395,6 +396,7 @@
 	hatchet_head_hp = hatchet_head_max * condition
 	hatchet_handle_hp = hatchet_handle_max * condition
 
+/// Updates the hatchet's condition and health from its head and handle wear.
 /obj/item/weapon/material/hatchet/proc/sync_hatchet_wear()
 	tool_head_condition = hatchet_head_hp / hatchet_head_max
 	tool_handle_condition = hatchet_handle_hp / hatchet_handle_max
@@ -412,6 +414,7 @@
 	forged_grade = hatchet_stock_grade
 	sync_hatchet_wear()
 
+/// Returns TRUE when the hatchet head is brittle, as for flint.
 /obj/item/weapon/material/hatchet/proc/hatchet_brittle_head()
 	// Flint tools are brittle without changing the material globally.
 	return material.is_brittle() || material.name == "flint"
@@ -446,6 +449,7 @@
 	break_hatchet(consumed)
 	return TRUE
 
+/// Breaks the hatchet, leaving debris behind unless consumed is set.
 /obj/item/weapon/material/hatchet/proc/break_hatchet(consumed)
 	var/turf/T = get_turf(src)
 	if (!consumed && drops_debris && T)
@@ -804,6 +808,7 @@
 			check_dmg()
 			return
 
+/// Repeatedly checks whether the deployed sarissa is still held and damages it as needed.
 /obj/item/weapon/material/spear/sarissa/proc/check_dmg()
 	if (deployed)
 		spawn(3)

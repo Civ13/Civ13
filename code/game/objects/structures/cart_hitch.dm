@@ -36,6 +36,7 @@
 // ---- What a cart may hitch to ----
 
 // Why this cart cannot be hitched to leader (a sentence), or null.
+/// Returns the reason the cart cannot be hitched to leader, or null if it can.
 /obj/structure/closet/crate/cart/proc/hitch_refusal(atom/movable/leader)
 	if (QDELETED(src) || !isturf(loc))
 		return "\The [src] has to stand on the ground."
@@ -97,6 +98,7 @@
 
 // ---- Hitching and unhitching ----
 
+/// Hitches the cart behind leader. Returns TRUE on success.
 /obj/structure/closet/crate/cart/proc/hitch_to(atom/movable/leader)
 	if (hitch_refusal(leader))
 		return FALSE
@@ -123,6 +125,7 @@
 
 // Lets go of the leader, leaving the cart where it stands. With a reason, the
 // people around are told why it came loose.
+/// Unhitches the cart from its leader, optionally giving a reason. Returns TRUE if it was hitched.
 /obj/structure/closet/crate/cart/proc/unhitch(reason = null)
 	var/atom/movable/leader = hitched_to
 	if (!leader)
@@ -149,10 +152,12 @@
 		visible_message(SPAN_WARNING("\The [src] comes loose from \the [leader]: [reason]."))
 	return TRUE
 
+/// Unhitches the cart when its leader is removed.
 /obj/structure/closet/crate/cart/proc/leader_gone(atom/movable/leader)
 	if (leader == hitched_to)
 		unhitch()
 
+/// Makes the cart follow its leader after it moves from old_loc to new_loc.
 /obj/structure/closet/crate/cart/proc/leader_moved(atom/movable/leader, atom/old_loc, atom/new_loc)
 	if (leader != hitched_to)
 		return
@@ -160,6 +165,7 @@
 
 // Puts the cart where it belongs behind its leader, or lets it go.
 // A carriage turning in place swings its cart round, however far it goes.
+/// Moves the cart to follow its leader, optionally from the turf left or swinging around.
 /obj/structure/closet/crate/cart/proc/follow_leader(turf/left = null, swing = FALSE)
 	var/atom/movable/leader = hitched_to
 	if (!leader || QDELETED(src) || !isturf(loc))
@@ -211,6 +217,7 @@
 	return TRUE
 
 // The handles point at the animal pulling the cart.
+/// Turns the cart to face leader.
 /obj/structure/closet/crate/cart/proc/face_leader(atom/movable/leader)
 	var/want = get_dir(src, leader)
 	if (!(want in cardinal))
@@ -242,6 +249,7 @@
 // The tile centred behind a carriage's rear wheels when it faces that way:
 // the cart stands on the left one of the two tiles and is drawn half a tile
 // across.
+/// Returns the turf at the given side of the carriage where a cart hitches, or null.
 /obj/structure/vehicle/carriage/proc/hitch_turf(way)
 	if (!isturf(loc))
 		return null
@@ -258,6 +266,7 @@
 	return list(0, world.icon_size / 2)
 
 // What a hitched cart adds to the weight the team draws.
+/// Returns the weight of the cart hitched to the carriage, or 0.
 /obj/structure/vehicle/carriage/proc/hitched_cart_weight()
 	var/obj/structure/closet/crate/cart/cart = hitched_cart
 	if (!cart || QDELETED(cart) || cart.hitched_to != src)
@@ -292,6 +301,7 @@
 
 // ---- Player actions ----
 
+/// Lets user hitch the cart to leader, telling them why not if refused. Returns TRUE on success.
 /obj/structure/closet/crate/cart/proc/player_hitch(mob/living/human/user, atom/movable/leader)
 	if (!istype(user) || user.incapacitated() || !Adjacent(user))
 		return FALSE

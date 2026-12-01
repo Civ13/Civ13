@@ -239,11 +239,13 @@
 	return FALSE
 
 // The wear one block puts on the shield, before plating.
+/// Returns how much wear blocking damage from damage_source causes the shield.
 /obj/item/weapon/shield/proc/block_wear(atom/damage_source)
 	if (istype(damage_source, /obj/item/weapon/melee) || istype(damage_source, /obj/item/weapon/material/hatchet))
 		return 10
 	return 1
 
+/// Returns the shield's chance to block, including any shield wall bonus for user.
 /obj/item/weapon/shield/proc/get_block_chance(mob/user, var/damage, atom/damage_source = null, mob/attacker = null)
 	return base_block_chance + shield_wall_bonus(user)
 
@@ -253,6 +255,7 @@
 		return TRUE
 	return FALSE
 
+/// Breaks the shield apart, dropping it from its holder.
 /obj/item/weapon/shield/proc/shatter(var/consumed)
 	var/turf/T = get_turf(src)
 	T.visible_message("<span class='danger'>\The [src] is broken apart!</span>")

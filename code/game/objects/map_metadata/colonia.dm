@@ -184,6 +184,7 @@
 /obj/map_metadata/colonia/faction1_can_cross_blocks()
 	return (processes.ticker.playtime_elapsed >= 5 MINUTES || admin_ended_all_grace_periods)
 
+/// Keeps the external faction relations between 0 and 100, repeating every 30 seconds.
 /obj/map_metadata/colonia/proc/relations_subsystem()
 	spawn(30 SECONDS)
 		for(var/relation in external_relations.npc_faction_relations)
@@ -194,6 +195,7 @@
 		relations_subsystem()
 	return
 
+/// Counts the players each hour and decides on invasion events.
 /obj/map_metadata/colonia/proc/invasion_subsystem()
 	spawn(1 HOUR)
 		var/playercount = 0
@@ -238,6 +240,7 @@
 		invasion_subsystem()
 	return
 
+/// Clamps the faction relations to 0 to 100 and announces them.
 /obj/map_metadata/colonia/proc/check_relations_msg()
 	for(var/relation in external_relations.npc_faction_relations)
 		if (external_relations.npc_faction_relations[relation] > 100)
@@ -252,6 +255,7 @@
 		check_relations_msg()
 	return
 
+/// Slowly changes the relations of the Roman, barbarian and local tribes over time.
 /obj/map_metadata/colonia/proc/recover_relations()
 	if (ROMAN_RELATIONS > 0)
 		ROMAN_RELATIONS -= 0.02 //Romans demand their trade ties
@@ -265,6 +269,7 @@
 
 ////// TIME CODE ////// (thanks malt)
 
+/// Advances the game quarter, and the year after the fourth quarter.
 /obj/map_metadata/colonia/proc/time_quarters()
 	quarter++
 	if(quarter >=5)
@@ -275,6 +280,7 @@
 		to_chat(world, "<font size = 3><span class = 'notice'><b>The quarter has advanced to Q[quarter].</b></font></span>")
 	return
 
+/// Updates the date text and schedules the next quarter in 30 minutes.
 /obj/map_metadata/colonia/proc/time_update()
 	age = "[year] A.D. Q[quarter]"
 	world.log << "Time_update has been triggered, the date is now [year] A.D. Q[quarter]."

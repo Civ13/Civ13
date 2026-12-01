@@ -39,6 +39,7 @@
 	icon_state = "[state][base_state]"
 
 // Pours as much of I's reagents as the pot has room for; anything that doesn't fit stays in I.
+/// Pours the reagents of item I into the pot for H, within its free volume.
 /obj/structure/pot/proc/pour_into_pot(obj/item/I, mob/living/human/H)
 	var/free = reagents.maximum_volume - reagents.total_volume
 	if (free <= 0)
@@ -53,6 +54,7 @@
 // same share as the water taken: seawater's salt and river germs go into the
 // pot instead of staying behind in the vessel. Boiling later kills the germs;
 // the salt stays in the food.
+/// Dissolves a fraction of item I's reagents into the pot's water.
 /obj/structure/pot/proc/take_dissolved(obj/item/I, fraction, water_id)
 	if (fraction <= 0 || !I.reagents)
 		return
@@ -69,6 +71,7 @@
 		if (D.id == "sodiumchloride")
 			salt_water = TRUE
 
+/// Empties the pot's liquid and resets its state.
 /obj/structure/pot/proc/discard_pot_liquid()
 	state = STATE_EMPTY
 	food_toxin_origin = null
@@ -269,6 +272,7 @@
 	update_icon()
 
 // Boiling removes food poisoning and germs while preserving other reagents.
+/// Removes food poisoning from holder and kills its germs after boiling.
 /obj/structure/pot/proc/clean_boiled_reagents(datum/reagents/holder)
 	holder.del_reagent("food_poisoning")
 	holder.kill_germs()

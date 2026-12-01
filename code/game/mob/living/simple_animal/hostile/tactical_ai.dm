@@ -764,6 +764,7 @@
 
 // Thrown meat draws a starving predator off a person it is chasing or watching.
 // An animal anyone has hurt is not fooled, and a fed one has no interest.
+/// Returns TRUE when this food can lure predators, such as meat.
 /obj/item/weapon/reagent_containers/food/snacks/proc/is_predator_bait()
 	return non_vegetarian || istype(src, /obj/item/weapon/reagent_containers/food/snacks/meat) || istype(src, /obj/item/weapon/reagent_containers/food/snacks/rawfish)
 
@@ -773,6 +774,7 @@
 	if (isturf(hit_atom) && ishuman(H) && !QDELETED(src) && isturf(loc))
 		lure_starving_predators(H)
 
+/// Lures nearby hungry predators toward this food thrown by thrower. Returns how many were lured.
 /obj/item/weapon/reagent_containers/food/snacks/proc/lure_starving_predators(mob/living/human/thrower)
 	var/turf/T = get_turf(src)
 	if (!T || !isturf(loc) || !is_predator_bait())

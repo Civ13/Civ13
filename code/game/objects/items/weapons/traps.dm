@@ -9,6 +9,7 @@
 	var/disarm_start_sound
 	var/update_on_unhandled_hand = FALSE
 
+/// Returns TRUE when user can use the trap, needing free hands and consciousness.
 /obj/item/weapon/trap_lifecycle/proc/can_use(mob/user)
 	return (user.IsAdvancedToolUser() && !user.stat && !user.restrained())
 
@@ -72,6 +73,7 @@
 		anchored = FALSE
 	return released
 
+/// Finishes the trap going off, unanchoring it if no one is caught and marking it undeployed.
 /obj/item/weapon/trap_lifecycle/proc/finish_trigger()
 	if (!buckled_mob)
 		anchored = FALSE
@@ -99,6 +101,7 @@
 	icon_state = "beartrap1"
 	layer = 2
 
+/// Springs the bear trap on L, injuring a leg or foot.
 /obj/item/weapon/beartrap/proc/attack_mob(mob/living/L)
 
 	var/target_zone
@@ -164,6 +167,7 @@
 	update_on_unhandled_hand = TRUE
 	flags = FALSE
 
+/// Injures a leg or foot of L who stepped on the punji sticks.
 /obj/item/weapon/punji_sticks/proc/attack_mob(mob/living/L)
 	var/target_zone
 	if (L.lying)

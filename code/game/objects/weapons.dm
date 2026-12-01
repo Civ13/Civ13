@@ -32,6 +32,7 @@
 	pile_reveal() // this override skips /obj/item/pickup (item_piles.dm)
 	drawsound(user)
 
+/// Plays the draw sound and warns nearby players that user drew a weapon.
 /obj/item/weapon/proc/drawsound(mob/user)
 	if (drawsound && !warning_played)
 		user.visible_message(SPAN_WARNING("<b>[user] draws a weapon!</b></span>"), SPAN_WARNING("<b>You draw a weapon!</b>"))

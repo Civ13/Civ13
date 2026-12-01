@@ -12,10 +12,12 @@
 	alpha = 0
 	mouse_opacity = 0
 
+/// Returns the aircraft the viewer is driving, or null.
 /obj/screen/vehicle/flight/proc/flown_aircraft()
 	var/obj/structure/vehicleparts/axis/aircraft/A = resolve_driver_axis()
 	return istype(A) ? A : null
 
+/// Sets the small outlined caption text on this flight display element.
 /obj/screen/vehicle/flight/proc/label(text)
 	maptext = "<span style='font-size:7pt;color:#ffffff;text-align:center;-dm-text-outline:1px #000000'>[text]</span>"
 
@@ -34,11 +36,13 @@
 	mouse_opacity = 1
 	refresh_label(A)
 
+/// Hook to refresh the caption from aircraft A. Does nothing by default.
 /obj/screen/vehicle/flight/proc/refresh_label(obj/structure/vehicleparts/axis/aircraft/A)
 	return
 
 // Whether this tile belongs on the panel of aircraft A. A helicopter has its
 // own panel (hud_helicopter.dm) in place of the height buttons and the ILS.
+/// Returns TRUE when this display applies to aircraft A, which excludes helicopters by default.
 /obj/screen/vehicle/flight/proc/shows_for(obj/structure/vehicleparts/axis/aircraft/A)
 	return !istype(A, /obj/structure/vehicleparts/axis/aircraft/helicopter)
 
@@ -100,12 +104,14 @@
 	maptext_y = -48
 	var/shown_overlays = ""
 
+/// Returns text wrapped in a span of the given colour.
 /obj/screen/vehicle/flight/ils/proc/text_line(text, colour = "#ffffff")
 	return "<span style='color:[colour]'>[text]</span>"
 
 // One line for the linked map edge ahead, e.g. "EUROPE 12 READY": the place beyond it, the
 // tiles left to the edge and whether that map is ready to take the plane. The place name is
 // cut so the whole line stays within ILS_HUD_LINE_CHARS, which is what fits 96 pixels.
+/// Builds the landing approach status line from the approach list, with its distance and state word.
 /obj/screen/vehicle/flight/ils/proc/edge_line(list/approach)
 	var/word = "READY"
 	var/colour = "#80ff80"

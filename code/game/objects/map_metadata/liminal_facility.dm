@@ -49,6 +49,7 @@
 	spawn(0)
 		liminal_loop()
 
+/// Prepares the facility run, validating its state and the era policy. Returns TRUE when it is ready or under way.
 /obj/map_metadata/liminal_facility/proc/prepare()
 	if (liminal.state != "VALIDATED")
 		return liminal.state == "READY" || liminal.state == "EXPLORING"
@@ -58,11 +59,13 @@
 		return FALSE
 	return liminal.ready(era_policy)
 
+/// Admits H to the facility run if it is prepared. Returns FALSE on failure.
 /obj/map_metadata/liminal_facility/proc/join(mob/living/human/H)
 	if (!prepare())
 		return FALSE
 	return liminal.admit(H, world.time)
 
+/// Counts the participants who are alive and in the zone. Returns the two counts as a list.
 /obj/map_metadata/liminal_facility/proc/survey()
 	var/alive = 0
 	var/in_zone = 0
@@ -74,6 +77,7 @@
 			in_zone++
 	return list(alive, in_zone)
 
+/// Advances the facility run state at time now using the current participant counts.
 /obj/map_metadata/liminal_facility/proc/advance(now)
 	var/before = liminal.state
 	var/list/counts = survey()
@@ -91,6 +95,7 @@
 
 // The exported threat site, or null. The exporter places at most one
 // LiminalThreat landmark; like other named landmarks it leaves only its turf.
+/// Returns a threat spawn turf on this level, or null if there is none.
 /obj/map_metadata/liminal_facility/proc/threat_site()
 	var/list/sites = latejoin_turfs["LiminalThreat"]
 	if (!islist(sites))
@@ -104,6 +109,7 @@
 // stand, even inside a locker) is within threat_clearance tiles or has an
 // unblocked line to the site within a screen. hearers() checks opacity only,
 // so a dark corridor does not count as hiding the site.
+/// Returns TRUE when no living player can see the threat site.
 /obj/map_metadata/liminal_facility/proc/threat_site_clear(turf/site)
 	var/list/sightline = hearers(world.view, site)
 	for (var/mob/living/human/H in human_mob_list)
@@ -118,6 +124,7 @@
 
 // Places the single threat once its grace has passed and its site is out of
 // sight; a map without a site, or with threats disabled, never gets one.
+/// Places the threat at time now if one is due and its site is usable. Returns FALSE if not placed.
 /obj/map_metadata/liminal_facility/proc/place_threat(now)
 	if (!liminal.threat_due(now))
 		return FALSE
@@ -138,6 +145,7 @@
 	log_game("Liminal threat [threat] placed at [site.x],[site.y],[site.z]")
 	return TRUE
 
+/// Announces the end of the facility run once.
 /obj/map_metadata/liminal_facility/proc/finish()
 	if (announced)
 		return
@@ -147,6 +155,7 @@
 	win_condition_spam_check = TRUE
 	ticker.finished = TRUE
 
+/// Loops while the run is active, preparing the facility and placing threats.
 /obj/map_metadata/liminal_facility/proc/liminal_loop()
 	while (!liminal.terminal())
 		sleep(10)

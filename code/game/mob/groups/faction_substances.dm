@@ -13,6 +13,7 @@
 
 var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulant" = "stimulants", "nicotine" = "tobacco", "cannabis" = "cannabis", "alcohol" = "alcohol", "firearms" = "firearms", "explosives" = "explosives")
 
+/// Returns the faction's substance rules, dropping invalid ones.
 /obj/map_metadata/proc/substance_rules(faction)
 	var/list/R = papers_record(faction)
 	var/list/rules = R["substances"]
@@ -24,10 +25,12 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 			rules -= class
 	return rules
 
+/// Returns the faction's rule for a substance class: allowed, licensed or banned.
 /obj/map_metadata/proc/substance_rule(faction, class)
 	var/list/rules = substance_rules(faction)
 	return rules[class] || "allowed"
 
+/// Sets the faction's rule for a substance class. Returns FALSE when the class or rule is invalid.
 /obj/map_metadata/proc/substance_set_rule(faction, class, rule)
 	if (!(class in faction_substance_classes) || !(rule in list("allowed", "licensed", "banned")))
 		return FALSE
@@ -38,6 +41,7 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 		rules[class] = rule
 	return TRUE
 
+/// Returns text lines describing the faction's substance rules.
 /obj/map_metadata/proc/substance_rule_lines(faction)
 	. = list()
 	var/list/rules = substance_rules(faction)
@@ -95,6 +99,7 @@ var/global/list/faction_substance_classes = list("opioid" = "opiates", "stimulan
 	return found ? list(faction, found) : null
 
 // Examine (items.dm).
+/// Tells user when this item is banned or needs a permit on the land where it lies.
 /obj/item/proc/substance_examine(mob/user)
 	var/list/rule = item_substance_rule(src, get_turf(src))
 	if (!rule)

@@ -153,6 +153,7 @@
 	return seen
 
 // Binds a blank (or stale) map to the land at T.
+/// Starts a blank chart grid sized to the world, recording the land at turf T.
 /obj/item/weapon/cartography_map/proc/start_chart(turf/T)
 	chart_cell = cartography_cell_size()
 	chart_cols = CEILING(world.maxx / chart_cell, 1)
@@ -173,6 +174,7 @@
 	if (name == initial(name))
 		name = "map of [chart_label]"
 
+/// Returns TRUE when the chart grid dimensions are consistent with the stored chart data.
 /obj/item/weapon/cartography_map/proc/chart_valid()
 	return chart_cell > 0 && chart_cols > 0 && chart_rows > 0 && length(chart) == chart_cols * chart_rows
 
@@ -180,6 +182,7 @@
 // common terrain among its seen tiles; built-up land and roads count double so
 // narrow tracks and huts still show. Returns the number of cells redrawn, or
 // -1 when the turfs belong to another land than this map.
+/// Records the seen turfs around here onto the chart. Returns -1 when the map shows a different land.
 /obj/item/weapon/cartography_map/proc/record_turfs(turf/here, list/seen)
 	if (!chart_land)
 		start_chart(here)
@@ -211,6 +214,7 @@
 			changed++
 	return changed
 
+/// Returns the percentage of the chart that has been explored.
 /obj/item/weapon/cartography_map/proc/explored_percent()
 	if (!chart_valid())
 		return 0
@@ -240,6 +244,7 @@
 		return
 	sketch(user)
 
+/// Charts the surroundings of user onto this map, refusing if it shows a different land.
 /obj/item/weapon/cartography_map/proc/sketch(mob/user)
 	var/turf/here = get_turf(user)
 	if (!user || !here || loc != user)
@@ -298,6 +303,7 @@
 		return
 	return ..()
 
+/// Shows the map to user, offering any recorded sea routes.
 /obj/item/weapon/cartography_map/proc/read_map(mob/user)
 	if (!user || !user.client)
 		return
@@ -312,9 +318,11 @@
 		return
 	show_browse(user, map_html(get_turf(user)), "window=cartography_map;size=[min(900, chart_cols * map_scale() + 60)]x[min(900, chart_rows * map_scale() + 190 + 20 * length(chart_notes))]")
 
+/// Returns the pixel scale used to draw the chart, clamped between 2 and 8.
 /obj/item/weapon/cartography_map/proc/map_scale()
 	return clamp(round(640 / max(chart_cols, chart_rows)), 2, 8)
 
+/// Builds the HTML page showing the chart, marking the position of T when it is on this land.
 /obj/item/weapon/cartography_map/proc/map_html(turf/T, editing = FALSE)
 	var/px = 0
 	var/py = 0

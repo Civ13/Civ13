@@ -13,6 +13,7 @@
 	var/mailbox_color = null
 	layer = 3.01
 
+/// Returns TRUE when object O is paper, a photo or an envelope that can be mailed.
 /obj/structure/closet/crate/wall_mailbox/proc/is_mail_item(obj/O)
 	return istype(O, /obj/item/weapon/paper) || istype(O, /obj/item/weapon/photo) || istype(O, /obj/item/weapon/storage/envelope)
 
@@ -126,6 +127,7 @@
 	refresh_envelope_contents_icon(TRUE)
 	return TRUE
 
+/// Updates the envelope icon from its contents, optionally clearing it when empty.
 /obj/item/weapon/storage/envelope/proc/refresh_envelope_contents_icon(clear_when_empty = FALSE)
 	if (knifed)
 		icon_state = "envelope_knifed"
@@ -248,6 +250,7 @@
 
 // Addressing requires the same active pen, actor and reachable physical envelope
 // before and after each prompt. A complete address is not editable.
+/// Returns TRUE when the writer is still able to address the envelope.
 /obj/item/weapon/storage/envelope/proc/addressing_current(mob/writer, client/writer_client, datum/agent_character/writer_agent, obj/item/weapon/pen/pen, atom/expected_loc, expected_addressee, expected_sender)
 	if (gc_destroyed || opened || !writer || writer.gc_destroyed || writer.incapacitated())
 		return FALSE

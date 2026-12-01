@@ -121,6 +121,7 @@
 /obj/structure/barricade/on_break()
 	dismantle()
 
+/// Removes the barricade.
 /obj/structure/barricade/proc/dismantle()
 	qdel(src)
 	return
@@ -306,6 +307,7 @@
 	material_name = "stone"
 	color = null
 
+/// Damages the barricade according to explosion severity.
 /obj/structure/barricade/proc/stone_wall_explosion(severity)
 	switch(severity)
 		if (1.0)

@@ -19,6 +19,7 @@
 
 #define TRAPDOOR_FIT_TIME 40
 
+/// Returns TRUE when this door is a trapdoor. FALSE by default.
 /obj/structure/simple_door/proc/is_trapdoor()
 	return FALSE
 
@@ -118,6 +119,7 @@
 /obj/structure/simple_door/key_door/anyone/trapdoor/door_side_of(atom/A)
 	return trapdoor_side_from_turfs(get_turf(A), get_turf(src))
 
+/// Returns UP or DOWN for which side of the trapdoor turf T is on relative to turf D, or 0 if neither.
 /obj/structure/simple_door/key_door/anyone/trapdoor/proc/trapdoor_side_from_turfs(turf/T, turf/D)
 	if (!T || !D)
 		return 0
@@ -139,6 +141,7 @@
 
 // Close enough to work: beside it on its own level, or on or beside the tile
 // under it on the level below.
+/// Returns TRUE when user is close enough to the trapdoor, on the level above or below it.
 /obj/structure/simple_door/key_door/anyone/trapdoor/proc/trapdoor_within_reach(mob/user)
 	var/turf/T = get_turf(user)
 	var/turf/D = get_turf(src)
@@ -146,6 +149,7 @@
 		return FALSE
 	return trapdoor_side_from_turfs(T, D) != 0
 
+/// Returns the word describing side, either below or above.
 /obj/structure/simple_door/key_door/anyone/trapdoor/proc/trapdoor_side_name(side)
 	return side == DOWN ? "below" : "above"
 

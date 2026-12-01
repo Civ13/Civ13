@@ -111,6 +111,7 @@
 	else
 		..()
 
+/// Completes disarming the mine, unanchoring it and restoring its look.
 /obj/item/mine/proc/finish_disarm()
 	anchored = FALSE
 	icon_state = "mine"
@@ -122,6 +123,7 @@
 		else
 			CM.ap_mines_placed--
 
+/// Returns TRUE when a disarm attempt is still valid for the same arming generation and place.
 /obj/item/mine/proc/disarm_attempt_valid(generation, turf/start)
 	return !QDELETED(src) && anchored && arm_generation == generation && loc == start
 
@@ -152,6 +154,7 @@
 		if (AMM.mob_size <= MOB_SMALL) return
 	trigger(AM)
 
+/// Triggers the mine when AM steps on it, unless it is a projectile or still cooling down.
 /obj/item/mine/proc/trigger(atom/movable/AM)
 	if (istype(AM, /obj/item/projectile))
 		return
@@ -398,6 +401,7 @@
 
 // One fragment ring per detonation. The mine is removed shortly after, once,
 // rather than queueing a deletion for every fragment.
+/// Bursts the mine into fragments of fragment_type spread over spread_range.
 /obj/item/mine/proc/launch_mine_fragments(fragment_type, num_fragments, fragment_damage, damage_step, spread_range)
 	var/turf/T = get_turf(src)
 	if (!T)

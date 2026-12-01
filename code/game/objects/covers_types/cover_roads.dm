@@ -68,6 +68,7 @@
 	to_chat(user, SPAN_NOTICE("You reclaim the old road as a ploughed garden. Plant and water it like any other plot."))
 	return TRUE
 
+/// Returns a message explaining why user cannot reclaim this road as garden soil with the plough, or null when they can.
 /obj/covers/roads/dirt/worked/proc/garden_reclaim_problem(turf/floor/ground, mob/living/human/user, obj/item/weapon/plough/tool)
 	if (persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
 		return "Wait until the world finishes saving or loading."

@@ -44,6 +44,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 // --- Limits ----------------------------------------------------------------
 
 // The highest tier among the faction's standing halls (0 = none).
+/// Returns the highest tier of the faction's standing hall, or 0.
 /obj/map_metadata/proc/faction_hall_tier(faction)
 	var/best = 0
 	for (var/obj/structure/faction_hall/H in faction_halls)
@@ -53,6 +54,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 
 // Standing colonies of this faction in other lands, as the coordinator last
 // reported them (land_stage.dm).
+/// Returns how many active colonies belong to the faction's party.
 /obj/map_metadata/proc/faction_colony_count(faction)
 	if (!shard_group.enabled || faction_colonies()[faction])
 		return 0
@@ -68,6 +70,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 	return count
 
 // What the faction's infrastructure supports, before the server ceiling.
+/// Returns how many infrastructure pieces the faction may hold, from its hall tier and colonies.
 /obj/map_metadata/proc/faction_infrastructure_limit(faction)
 	var/tier = faction_hall_tier(faction)
 	var/limit = tier ? faction_hall_tiers[tier][2] : FACTION_HALL_BASE_LIMIT
@@ -93,6 +96,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 	var/last_words = "It is a capitol, the greatest hall." // said once fully built
 
 // The tiers this seat is raised through (faction_hall_tiers' layout).
+/// Returns the list of hall tiers.
 /obj/structure/faction_hall/proc/tiers()
 	return faction_hall_tiers
 
@@ -109,6 +113,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 	name = faction ? (tier ? "[faction] [tiers()[tier][1]]" : "[faction] [seat_name]") : initial(name)
 
 // A tier counts only where it may stand: indoor tiers need a roof.
+/// Returns TRUE when the hall can stand at tier t, including its indoor requirement.
 /obj/structure/faction_hall/proc/tier_stands(t)
 	if (t < 1 || t > tiers().len)
 		return FALSE
@@ -117,9 +122,11 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 	var/area/A = get_area(src)
 	return A && A.location != AREA_OUTSIDE
 
+/// Returns the next tier number, or 0 when the hall is at its highest tier.
 /obj/structure/faction_hall/proc/next_tier()
 	return tier < tiers().len ? tier + 1 : 0
 
+/// Returns the list of materials still missing for the next tier.
 /obj/structure/faction_hall/proc/remaining()
 	var/list/left = list()
 	var/t = next_tier()
@@ -133,6 +140,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 			left[kind] = missing
 	return left
 
+/// Returns text describing delivery progress toward the next tier.
 /obj/structure/faction_hall/proc/progress_text()
 	var/t = next_tier()
 	if (!t)
@@ -145,6 +153,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 	return "Toward a [tiers()[t][1]]: [jointext(parts, ", ")]."
 
 // Why the next tier cannot be built here yet, or null.
+/// Returns a message explaining why tier t cannot be built yet, or null.
 /obj/structure/faction_hall/proc/tier_block(t)
 	if (!t)
 		return "This hall cannot grow any further."
@@ -170,15 +179,18 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 	to_chat(user, progress_text())
 
 // What the seat's tiers do for its faction now, or null.
+/// Returns text giving how many members the faction may take in.
 /obj/structure/faction_hall/proc/limit_text()
 	return map ? "[faction] may take in up to [map.faction_member_limit(faction)] members." : null
 
 // Why user cannot designate this seat for their faction, or null.
+/// Returns a message when user may not designate a hall, or null for a faction leader.
 /obj/structure/faction_hall/proc/designate_block(mob/living/human/user)
 	if (!map || !map.allows_custom_factions() || !user.civilization || user.civilization == "none" || !map.is_faction_leader(user, user.civilization))
 		return "Only a faction's leader can designate a hall."
 	return null
 
+/// Returns the confirmation prompt for making this the hall of name.
 /obj/structure/faction_hall/proc/designate_prompt(name)
 	return "Make this the hall of [name]? Only a hall that stands lets the faction grow, and raiders can burn it."
 
@@ -234,6 +246,7 @@ var/global/list/faction_hall_tiers = faction_hall_tiers_table()
 		return TRUE
 	return ..()
 
+/// Raises the hall to its next tier, resetting deliveries and logging it.
 /obj/structure/faction_hall/proc/raise_tier(mob/user)
 	var/t = next_tier()
 	if (!t)

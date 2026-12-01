@@ -39,6 +39,7 @@
 		..()
 		spawn(3000)
 			score()
+/// Totals the contents of each faction treasury and announces the scores.
 /obj/map_metadata/four_colonies/proc/score()
 	to_chat(world, "<b><font color='yellow' size=3>Faction Treasuries:</font></b>")
 	for(var/obj/structure/closet/crate/chest/treasury/SF in world)

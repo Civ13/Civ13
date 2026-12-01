@@ -11,6 +11,7 @@
 // thrown things through, and people climb through it rather than walk.
 // Shutters block sight while shut; open, the window behind them decides.
 
+/// Returns TRUE when this door is a window fitting. FALSE by default.
 /obj/structure/simple_door/proc/is_window_door()
 	return FALSE
 
@@ -90,6 +91,7 @@
 	return ..()
 
 // Climbing straight through an open casement to the tile beyond it.
+/// Lets user climb through the casement. Returns TRUE on success.
 /obj/structure/simple_door/key_door/anyone/casement/proc/window_climb_through(mob/living/human/user)
 	if (!istype(user) || user.incapacitated() || user.restrained() || user.buckled)
 		return FALSE
@@ -159,6 +161,7 @@ var/global/list/casement_frame_types = list(
 
 // Closers, wedges, fusible links and panic bars are for doors, not windows.
 // Glass used on shutters goes to the frame behind them.
+/// Handles item W used by user on a window door, such as adding glass. Returns TRUE when handled.
 /obj/structure/simple_door/proc/window_door_attackby(obj/item/W, mob/user)
 	if (!is_window_door())
 		return FALSE

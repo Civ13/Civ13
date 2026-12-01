@@ -10,6 +10,7 @@
 // and the tools or extra materials checked by carving, joinery, the tablet
 // press and cloth recipes. Where the player stands (river banks, map edges,
 // sea decks, workshops) is not judged here: moving can fix those.
+/// Returns TRUE when user can make recipe R from this stack right now.
 /obj/item/stack/proc/recipe_makeable_now(mob/user, datum/stack_recipe/R)
 	if (!ishuman(user) || !R || !R.req_amount)
 		return FALSE

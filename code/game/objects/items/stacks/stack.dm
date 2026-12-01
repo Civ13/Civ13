@@ -49,6 +49,7 @@
 
 //Merging two stacks, logic to avoid going over the max_amount cap.
 //If we get stack with amount 0, we delete it.
+/// Moves as much of this stack as fits into stack S.
 /obj/item/stack/proc/merge(obj/item/stack/S)
 	if(S.amount == S.max_amount || src.amount == src.max_amount)
 		return
@@ -68,17 +69,20 @@
 
 //Return TRUE if an immediate subsequent call to use() would succeed.
 //Ensures that code dealing with stacks uses the same logic
+/// Whether the stack has at least used.
 /obj/item/stack/proc/can_use(var/used)
 	if (amount < used)
 		return FALSE
 	return TRUE
 
+/// Deletes the stack if it is empty. Returns TRUE when deleted.
 /obj/item/stack/proc/zero_amount()//Teeth shit
 	if (amount < 1)
 		qdel(src)
 		return TRUE
 	return FALSE
 
+/// Takes used from the stack, deleting it when empty; H's Production religion may save material. Returns TRUE when used.
 /obj/item/stack/proc/use(var/used,var/mob/living/human/H = null)
 	if (!can_use(used))
 		return FALSE
@@ -109,6 +113,7 @@
 */
 
 //attempts to transfer amount to S, and returns the amount actually transferred
+/// Moves _amount (default all) into S of the same kind, up to S's max. Returns how much moved.
 /obj/item/stack/proc/transfer_to(obj/item/stack/S, var/_amount=null)
 	if (stacktype != S.stacktype)
 		return FALSE
@@ -129,6 +134,7 @@
 	return FALSE
 
 //creates a new stack with the specified amount
+/// Splits _amount off into a new stack on the same tile and returns it.
 /obj/item/stack/proc/split(var/_amount)
 	if(!amount)
 		return null
@@ -203,9 +209,11 @@
 			update_strings(stackmaterial)
 			to_chat(user, SPAN_NOTICE("You take [stackmaterial] out of the stack."))
 
+/// Refreshes the stack's name and description for its amount. Does nothing by default.
 /obj/item/stack/proc/update_strings()
     return
 
+/// Splits amount off into user's hand.
 /obj/item/stack/proc/change_stack(mob/user, amount)
 	var/obj/item/stack/F = split(amount)
 	if (F)
@@ -233,6 +241,7 @@
 	// do_after interruption and once-only material/handle consumption.
 	return user && !QDELETED(user) && !QDELETED(src) && recipes && amount > 0 && loc == user && user.get_active_hand() == src && user.using_object == src
 
+/// Shows user the stack's crafting recipes, or the sublist recipes_sublist.
 /obj/item/stack/proc/list_recipes(mob/user as mob, recipes_sublist)
 	if (!recipes)
 		return
@@ -319,6 +328,7 @@
 
 // Custom qdel to allow returning of objects to hands on canceled build
 /obj/item/stack/var/handReturnMap[0]
+/// Hands user back the item A that a craft used up from their hand.
 /obj/item/stack/proc/qdelHandReturn(var/datum/A, var/mob/user)
 // add the item to the handReturnMap
 	if (!(user.key in handReturnMap))
@@ -331,6 +341,7 @@
 // Secondary craft inputs (rope, bronze, circuits...) are taken before the build checks.
 // Record each take so a refused or cancelled build can give them back.
 /mob/var/list/craft_secondary_takes = null
+/// Takes amt from secondary stack S for a craft and records it so it can be refunded.
 /obj/item/stack/proc/secondary_take(obj/item/stack/S, amt, mob/user)
 	S.amount -= amt
 	if (!user)
@@ -340,6 +351,7 @@
 	user.craft_secondary_takes += list(list(S, S.type, amt))
 	S.update_icon()
 
+/// Forgets user's recorded secondary takes after a craft finishes.
 /obj/item/stack/proc/secondary_forget(mob/user)
 	if (!user)
 		return
@@ -347,6 +359,7 @@
 	if (user.key in handReturnMap)
 		handReturnMap.Remove(user.key)
 
+/// Gives back the secondary materials a cancelled craft took from user.
 /obj/item/stack/proc/secondary_refund(mob/user)
 	if (!user)
 		return
@@ -372,6 +385,7 @@
 
 /mob/var/can_build_recipe = TRUE
 // options: answers to the recipe's craft_product prompts (craft_products.dm); missing ones are asked.
+/// user makes quantity of recipe from the stack, with options. Returns TRUE when it made something.
 /obj/item/stack/proc/produce_recipe(datum/stack_recipe/recipe, var/quantity, mob/user, list/options = null, recheck_source = FALSE)
 	var/required = quantity*recipe.req_amount
 	var/produced = min(quantity*recipe.res_amount, recipe.max_res_amount)
@@ -2387,6 +2401,7 @@
 
 // The normal menu requires a held stack. Preserve direct callers using a nearby
 // ground stack, while rejecting transferred, nested or remote source materials.
+/// Whether H can craft with this stack: in their hands or loose nearby.
 /obj/item/stack/proc/crafting_stack_accessible(mob/living/human/H)
 	if (QDELETED(src) || QDELETED(H))
 		return FALSE
@@ -2394,13 +2409,16 @@
 
 // Consume only removable equipment owned directly by the actor. Do not recurse
 // into storage: return_inv/get_contents do not enforce container accessibility.
+/// Whether handle is usable by H for a craft.
 /obj/item/stack/proc/crafting_handle_available(mob/living/human/H, obj/item/weapon/material/handle/handle)
 	return crafting_handle_usable(H, handle)
 
+/// A tool handle H can use for crafting, or null.
 /obj/item/stack/proc/find_crafting_handle(mob/living/human/H)
 	return crafting_handle_on(H)
 
 // Circuit batches pay one iron per circuit, only after both inputs survive the wait.
+/// For electronics made from copper: the iron in H's other hand holding at least quantity, or null.
 /obj/item/stack/proc/electronics_construction_iron(mob/living/human/H, quantity)
 	if (!istype(src, /obj/item/stack/material/copper) || !H || loc != H || quantity < 1 || quantity != round(quantity))
 		return null
@@ -2415,9 +2433,11 @@
 // Powered drills built from electronics also take 20 steel from the other
 // hand. Drill subtypes built from wood, iron or steel (water stamp mill,
 // trommel, amalgamator drum, shaking table, regolith rig) do not.
+/// Whether recipe is a drill built from electronics, which also needs steel.
 /obj/item/stack/proc/needs_drill_steel(datum/stack_recipe/recipe)
 	return istype(src, /obj/item/stack/material/electronics) && ispath(recipe?.result_type, /obj/structure/drill)
 
+/// For a drill built from electronics: 20 or more steel in H's other hand, or null.
 /obj/item/stack/proc/drill_construction_steel(mob/living/human/H)
 	if (!istype(src, /obj/item/stack/material/electronics) || !H)
 		return null

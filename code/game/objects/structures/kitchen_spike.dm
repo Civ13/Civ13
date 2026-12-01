@@ -29,6 +29,7 @@
 		else
 			to_chat(user, "<span class='danger'>They are too big for the spike, try something smaller!</span>")
 
+/// Hangs victim on the spike if it is a valid mob.
 /obj/structure/kitchenspike/proc/spike(var/mob/living/victim)
 
 	if (!istype(victim))

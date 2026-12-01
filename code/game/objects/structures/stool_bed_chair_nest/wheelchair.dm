@@ -119,6 +119,7 @@
 			if (occupant && (loc != occupant.loc))
 				forceMove(occupant.loc) // Failsafe to make sure the wheelchair stays beneath the occupant after driving
 
+/// Moves the seated occupant one step in direction while keeping them tied to the wheelchair. Returns the result of the step.
 /obj/structure/bed/chair/wheelchair/proc/move_wheelchair_rider(mob/living/occupant, direction = 0)
 	if (QDELETED(occupant) || occupant.buckled != src || occupant.wheelchair_carrying)
 		return FALSE
@@ -134,6 +135,7 @@
 		throw E
 	finish_wheelchair_rider_move(occupant)
 
+/// Restores the occupant's seat link after a wheelchair move finishes.
 /obj/structure/bed/chair/wheelchair/proc/finish_wheelchair_rider_move(mob/living/occupant)
 	if (QDELETED(occupant) || occupant.wheelchair_carrying != src)
 		return
@@ -186,6 +188,7 @@
 		else
 			occupant.visible_message("<span class='danger'>[occupant] crashed into \the [A]!</span>")
 
+/// Leaves a blood track decal behind the wheelchair.
 /obj/structure/bed/chair/wheelchair/proc/create_track()
 	var/obj/effect/decal/cleanable/blood/tracks/B = new(loc)
 	var/newdir = get_dir(get_step(loc, dir), loc)

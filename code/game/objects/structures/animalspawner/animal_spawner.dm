@@ -24,6 +24,7 @@
 /obj/structure/animalspawner/persistence_runtime_var(key)
 	return key == "dismantling" || ..()
 
+/// Updates the description from the current population, using empty_description when there are none.
 /obj/structure/animalspawner/proc/update_population_description(empty_description)
 	desc = empty_description
 	var/number_flavor = 0
@@ -39,6 +40,7 @@
 	else
 		desc += pick("You maybe have seen one pair of eyes, but it looks empty.", "You dont see anything inside it.")
 
+/// Returns TRUE when the spawner is empty and can be dismantled.
 /obj/structure/animalspawner/proc/can_dismantle()
 	return !QDELETED(src) && empty && !total_population && !males && !females && !cubs
 
@@ -60,9 +62,11 @@
 		new /obj/item/stack/material/stone(loc)
 	qdel(src)
 
+/// Hook to set the cave type. Does nothing by default.
 /obj/structure/animalspawner/proc/set_cavetype()
 	return
 
+/// Adds a cub when there is a breeding pair and the population is small enough.
 /obj/structure/animalspawner/proc/reproduction()
 	if(total_population >= 0 && total_population < 10)
 		if((females && males) && !procreate_cooldown)
@@ -71,6 +75,7 @@
 			spawn(procreate_holder)
 				procreate_cooldown = FALSE
 
+/// Handles reproduction and cub growth for the cave population.
 /obj/structure/animalspawner/proc/update_cave_population()
 	if(males && females)
 		reproduction()

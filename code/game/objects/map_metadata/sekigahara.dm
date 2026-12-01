@@ -30,6 +30,7 @@
 		..()
 		spawn(600) // 1 minute
 			points_check()
+/// Announces the current points of the Eastern and Western armies to the world.
 /obj/map_metadata/sekigahara/proc/points_check()
 	to_chat(world, "<big><b>Current Points:</b></big>")
 	to_chat(world, "<big>Eastern Army: [scores["Eastern Army"]]</big>")

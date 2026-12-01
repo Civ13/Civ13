@@ -54,6 +54,7 @@
 		return
 	return ..()
 
+/// Handles dragging this item onto over by user. Returns TRUE when the drag was handled.
 /obj/item/proc/inventory_drag_transfer(atom/over, mob/user)
 	if (!over || over == src || !ishuman(user))
 		return FALSE
@@ -148,6 +149,7 @@
 /obj/item/weapon/storage/proc/accepts_inventory_drag(obj/item/W, mob/user)
 	return TRUE
 
+/// Drags this item into storage S for user. Returns TRUE when the drag was handled.
 /obj/item/proc/inventory_drag_to_storage(obj/item/weapon/storage/S, mob/living/human/user)
 	if (loc == S || S == src)
 		return TRUE
@@ -175,6 +177,7 @@
 		inventory_drag_put_back(origin)
 	return TRUE
 
+/// Returns TRUE when user's hand for slot is attached and usable, otherwise tells them why not.
 /obj/item/proc/inventory_drag_hand_usable(slot, mob/living/human/user)
 	var/obj/item/organ/external/hand = user.organs_by_name[slot == slot_l_hand ? "l_hand" : "r_hand"]
 	if (!hand)
@@ -185,6 +188,7 @@
 		return FALSE
 	return TRUE
 
+/// Drags this item into the hand at slot for user. Returns TRUE when handled.
 /obj/item/proc/inventory_drag_to_hand(slot, mob/living/human/user)
 	var/obj/item/held = user.get_equipped_item(slot)
 	if (held == src)
@@ -232,12 +236,14 @@
 		inventory_drag_put_back(origin)
 	return TRUE
 
+/// Places this item in the hand for slot and returns whether it was placed.
 /obj/item/proc/inventory_drag_put_in_hand(slot, mob/living/human/user)
 	var/placed = (slot == slot_l_hand) ? user.put_in_l_hand(src) : user.put_in_r_hand(src)
 	if (placed)
 		add_fingerprint(user)
 	return placed
 
+/// Drags this item into the equipment slot for user. Returns TRUE when handled.
 /obj/item/proc/inventory_drag_to_slot(slot, mob/living/human/user)
 	if (user.get_equipped_item(slot))
 		return FALSE

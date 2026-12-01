@@ -62,6 +62,7 @@
 		show_content(usr)
 	return
 
+/// Shows the ledger contents to user.
 /obj/structure/gladiator_ledger/proc/show_content(mob/user as mob)
 	if (map.ID == MAP_GLADIATORS)
 		var/obj/map_metadata/gladiators/GD = map
@@ -163,6 +164,7 @@
 	spawn(1200)
 		run_proc()
 
+/// Picks the combat style for the next match based on the number of players.
 /obj/structure/gladiator_control/proc/pick_combat()
 	if (human_clients_mob_list.len <= 8)
 		current_style = "1 vs 1"
@@ -174,6 +176,7 @@
 		current_style = pick("1 vs 1","2 vs 2","4 people free-for-all","6 people free-for-all")
 		return
 
+/// Runs the gladiator match cycle.
 /obj/structure/gladiator_control/proc/run_proc()
 	active_emperor = FALSE
 /*
@@ -196,6 +199,7 @@
 	spawn(10)
 		run_proc()
 
+/// Sets up the teams for the next combat.
 /obj/structure/gladiator_control/proc/prepare_combat()
 	count = 0
 
@@ -285,6 +289,7 @@
 		return
 	return
 
+/// Checks the progress of the current combat and ends it when a team is defeated.
 /obj/structure/gladiator_control/proc/check_combat()
 	var/obj/map_metadata/gladiators/GD = map
 	var/area/A = get_area_name(arena)
@@ -641,6 +646,7 @@
 		name = "Clear [arena]"
 /obj/structure/functions/clean_arena1/attack_hand(mob/living/user)
 	clean_proc(user)
+/// Cleans the arena when user uses it. Returns FALSE when a save is active.
 /obj/structure/functions/clean_arena1/proc/clean_proc(mob/living/user)
 	if (persistence_save_active()) return FALSE
 	if (user)
@@ -675,6 +681,7 @@
 	if (user)
 		to_chat(user, "[arena] cleared.")
 	return
+/// Cleans the arena without a user. Returns FALSE when a save is active.
 /obj/structure/functions/clean_arena1/proc/clean_proc_nomob()
 	if (persistence_save_active()) return FALSE
 	var/area/A = get_area(src.loc)

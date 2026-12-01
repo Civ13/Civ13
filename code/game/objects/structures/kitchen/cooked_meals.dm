@@ -7,12 +7,14 @@
 	var/ingredient_cap = 15 // most ingredients the pot takes
 
 // Portions one cooking of count ingredients makes; bigger kettles override it.
+/// Returns how many portions a meal batch makes.
 /obj/structure/pot/proc/meal_batch(count)
 	return 3
 
 /obj/structure/pot/persistence_runtime_var(key)
 	return key == "meal_cooking" || ..()
 
+/// Returns TRUE when an oven next to the pot is hot enough to cook.
 /obj/structure/pot/proc/meal_heat()
 	if (!get_turf(src))
 		return FALSE
@@ -23,6 +25,7 @@
 
 // Only substantial, intact ingredients count. Duplicate vegetables add food,
 // but never a second variety. No arbitrary chemical mixture earns meal quality.
+/// Returns the meal the pot's contents make, or null.
 /obj/structure/pot/proc/meal_recipe()
 	var/starch = FALSE
 	var/protein = FALSE
@@ -63,6 +66,7 @@
 		return 3
 	return protein ? 2 : 1
 
+/// Returns TRUE when the pot is ready for H to start cooking a meal.
 /obj/structure/pot/proc/meal_ready(mob/living/human/H)
 	return istype(H) && H.stat == CONSCIOUS && H.loc && get_turf(src) && H.z == z && get_dist(H, src) <= 1 && fullness == 100 && (state == STATE_WATER || state == STATE_BOILING) && !meal_portions && meal_heat() && meal_recipe()
 
@@ -75,6 +79,7 @@
 	set category = null
 	cook_meal(usr)
 
+/// Starts cooking a meal in the pot for H. Returns FALSE when it is not ready.
 /obj/structure/pot/proc/cook_meal(mob/living/human/H)
 	if (meal_cooking || !meal_ready(H))
 		to_chat(H, "Fill the pot with water, add potato or corn and carrot, cabbage or tomato, and light a fire beside it. Ingredients must fit, be substantial and not rotten.")
@@ -104,6 +109,7 @@
 	visible_message("[H] finishes preparing [meal_portions] portions of [meal_quality == 3 ? "seasoned hearty stew" : (meal_quality == 2 ? "hearty stew" : "vegetable potage")].")
 	return TRUE
 
+/// Serves a portion of the cooked meal into bowl I held by H. Returns TRUE when served.
 /obj/structure/pot/proc/serve_meal(obj/item/I, mob/living/human/H)
 	if (!meal_portions || meal_cooking || !H || H.stat != CONSCIOUS || H.z != z || get_dist(H, src) > 1 || !get_turf(src))
 		return FALSE
@@ -171,6 +177,7 @@
 			set_mood(floor_mood, "a properly prepared meal")
 			to_chat(src, "The properly prepared meal lifts your spirits.")
 
+/// Has H take a bite of amount from the food and credits its nutrition and flavours.
 /obj/item/weapon/reagent_containers/food/snacks/proc/take_food_bite(mob/living/human/H, amount)
 	var/before = reagents.get_reagent_amount("nutriment") + reagents.get_reagent_amount("protein")
 	var/list/diet_flavours = diet_lineage_shares(reagents)

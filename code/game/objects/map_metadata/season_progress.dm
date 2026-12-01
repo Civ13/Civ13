@@ -6,6 +6,7 @@
 	var/tmp/season_change_due = 0 // world.time the next season change is expected
 
 // Call wherever a season change is scheduled, with the same delay as the timer.
+/// Records that the next season change will happen after delay, for progress reporting.
 /obj/map_metadata/proc/season_note_next_change(var/delay)
 	if (!isnum(delay) || delay <= 0)
 		return
@@ -13,6 +14,7 @@
 	season_change_due = world.time + delay
 
 // Returns list(started, due) in world.time, or null when no change is known.
+/// Returns the start and end of the current season window, from the world calendar or the recorded change.
 /obj/map_metadata/proc/season_change_window()
 	// The world calendar knows where this season began and ends (world_calendar.dm).
 	if (map == src && world_calendar_seasons_on())
@@ -32,6 +34,7 @@
 		return null
 	return list(started, due)
 
+/// Returns text describing how far through the current season it is, or null when seasons are off.
 /obj/map_metadata/proc/season_progress_text()
 	if (season_retired || !config || !config.seasons_on)
 		return null

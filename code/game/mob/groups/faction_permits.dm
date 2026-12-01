@@ -12,6 +12,7 @@
 
 var/global/list/faction_permit_kinds = list("build", "trade")
 
+/// Returns the list of permit kinds the faction requires, dropping unknown kinds.
 /obj/map_metadata/proc/permits_required(faction)
 	var/list/R = papers_record(faction)
 	var/list/require = R["require"]
@@ -26,11 +27,13 @@ var/global/list/faction_permit_kinds = list("build", "trade")
 		names += faction_paper_kinds[kind]
 	return names
 
+/// Returns TRUE when the faction requires the given kind of permit.
 /obj/map_metadata/proc/permit_required(faction, kind)
 	var/list/R = papers_record(faction)
 	var/list/require = R["require"]
 	return islist(require) && (kind in require)
 
+/// Sets whether the faction requires a permit kind. Returns FALSE for an unknown kind.
 /obj/map_metadata/proc/permit_set_required(faction, kind, on)
 	if (!(kind in faction_permit_kinds))
 		return FALSE

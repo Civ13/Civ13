@@ -78,6 +78,7 @@
 	else
 		to_chat(user, SPAN_WARNING("It is empty. Refill it with water."))
 
+/// Sprays the extinguisher from H toward target in direction cdir.
 /obj/item/weapon/reagent_containers/glass/fire_extinguisher/proc/fire(var/mob/living/human/H,var/cdir=null,atom/target)
 	if (!H || !target)
 		return
@@ -96,6 +97,7 @@
 
 // One burst: foam along the line to the target, up to max_range tiles, putting
 // out every fire and burning creature on the way. Walls stop it.
+/// Fires a foam spray from the extinguisher for user, using water. Returns FALSE if empty.
 /obj/item/weapon/reagent_containers/glass/fire_extinguisher/proc/process_foam(var/mob/living/human/user, var/cdir = null, atom/target)
 	lastfire = world.time+12
 	if (!reagents || reagents.get_reagent_amount("water") < shot_water)
@@ -380,6 +382,7 @@
 	var/ladder_target_key
 
 // Resolve only on the ladder's own tile. Relocation cannot confer remote access.
+/// Returns the structure the deployed siege ladder is attached to, or null.
 /obj/item/weapon/siegeladder/proc/deployed_target()
 	if (!deployed || !anchored || QDELETED(src) || !isturf(loc))
 		return null
@@ -408,6 +411,7 @@
 		return only_match
 	return null
 
+/// Deploys the siege ladder onto target for user. Returns FALSE if it cannot be placed.
 /obj/item/weapon/siegeladder/proc/deploy_on(obj/structure/target, mob/user)
 	if (QDELETED(src) || QDELETED(target) || deployed || !user || loc != user || !user.canUnEquip(src))
 		return FALSE
@@ -423,6 +427,7 @@
 	dir = target.dir
 	return TRUE
 
+/// Retracts the deployed siege ladder. Returns FALSE if it is not deployed.
 /obj/item/weapon/siegeladder/proc/retract()
 	if (!deployed || QDELETED(src))
 		return FALSE
@@ -588,11 +593,13 @@
 	return
 
 //Returns the amount of fuel in the welder
+/// Returns the amount of gasoline in fuel tank FM.
 /obj/item/weapon/weldingtool/proc/get_fuel(var/obj/item/weapon/reagent_containers/glass/welding_tank/FM)
 	return FM.reagents.get_reagent_amount("gasoline")
 
 
 //Removes fuel from the welding tool. If a mob is passed, it will perform an eyecheck on the mob. This should probably be renamed to use()
+/// Uses amount fuel from tank FM while welding. Returns FALSE if the tool is off or short on fuel.
 /obj/item/weapon/weldingtool/proc/remove_fuel(var/amount = TRUE, var/mob/M = null, var/obj/item/weapon/reagent_containers/glass/welding_tank/FM)
 	if (!welding)
 		return FALSE
@@ -607,6 +614,7 @@
 		return FALSE
 
 //Returns whether or not the welding tool is currently on.
+/// Returns whether the welding tool is lit.
 /obj/item/weapon/weldingtool/proc/isOn()
 	return welding
 
@@ -620,6 +628,7 @@
 
 //Sets the welding state of the welding tool. If you see W.welding = TRUE anywhere, please change it to W.setWelding(1)
 //so that the welding tool updates accordingly
+/// Turns the welding tool on or off for M, using fuel from tank FM.
 /obj/item/weapon/weldingtool/proc/setWelding(var/set_welding, var/mob/M, var/obj/item/weapon/reagent_containers/glass/welding_tank/FM)
 	var/turf/T = get_turf(src)
 	//If we're turning it on
@@ -656,6 +665,7 @@
 
 //Decides whether or not to damage a player's eyes based on what they're wearing as protection
 //Note: This should probably be moved to mob
+/// Checks and applies welding flash damage to the eyes of user.
 /obj/item/weapon/weldingtool/proc/eyecheck(mob/user as mob)
 	if (!ishuman(user))	return TRUE
 	if (istype(user, /mob/living/human))

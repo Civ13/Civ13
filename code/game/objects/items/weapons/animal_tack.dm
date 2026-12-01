@@ -6,6 +6,7 @@
 	w_class = ITEM_SIZE_NORMAL
 	flammable = TRUE
 
+/// Returns TRUE when this tack fits the animal. FALSE by default.
 /obj/item/animal_tack/proc/fits_animal(mob/living/simple_animal/animal)
 	return FALSE
 

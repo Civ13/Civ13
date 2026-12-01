@@ -70,6 +70,7 @@
 		amount_of_turfs++
 	return amount_of_turfs
 
+/// Returns how flooded the lower deck of faction 1's ship is.
 /obj/map_metadata/battle_ships/proc/get_sink_faction1()
 	var/t_level = 0
 	for (var/turf/T in get_area_all_atoms(/area/caribbean/faction1/ship/lower))
@@ -82,6 +83,7 @@
 		t_level += 50
 	return t_level
 
+/// Counts the engines left on faction 1's ship and stores the number.
 /obj/map_metadata/battle_ships/proc/check_engines_faction1()
 	var/amount_of_engines = 0
 	for (var/obj/structure/engine/E in get_area_all_atoms(/area/caribbean/faction1/ship/lower/engine))
@@ -105,6 +107,7 @@
 		amount_of_turfs++
 	return amount_of_turfs
 
+/// Returns how flooded the lower deck of faction 2's ship is.
 /obj/map_metadata/battle_ships/proc/get_sink_faction2()
 	var/t_level = 0
 	for (var/turf/T in get_area_all_atoms(/area/caribbean/faction2/ship/lower))
@@ -117,6 +120,7 @@
 		t_level += 50
 	return t_level
 
+/// Counts the engines left on faction 2's ship and stores the number.
 /obj/map_metadata/battle_ships/proc/check_engines_faction2()
 	var/amount_of_engines = 0
 	for(var/obj/structure/engine/E in get_area_all_atoms(/area/caribbean/faction2/ship/lower/engine))
@@ -165,6 +169,7 @@
 	spawn(300)
 		check_roundend_conditions()
 
+/// Announces how flooded each ship is after a delay.
 /obj/map_metadata/battle_ships/proc/announce_sink_status()
 	spawn(600) // 1 minute 
 		check_engines_faction1()
@@ -220,6 +225,7 @@
 			ship_faction2 = capitalize(replacetext(mapname, "_", " "))
 			to_chat(world, "<font size=4 color='blue'>The Blugoslavian ship in this battle is the <b>[ship_faction2]</b>.</font>")
 
+/// Clears faction 1's ship and the southern sea of mobs and objects.
 /obj/map_metadata/battle_ships/proc/clear_faction1()
 	ship_faction1 = null
 	// South
@@ -261,6 +267,7 @@
 		for (var/obj/effect/flooding/F in T)
 			qdel(F)
 
+/// Clears faction 2's ship and the northern sea of mobs and objects.
 /obj/map_metadata/battle_ships/proc/clear_faction2()
 	ship_faction2 = null
 	// North
@@ -306,6 +313,7 @@
 		for (var/obj/effect/flooding/F in T)
 			qdel(F)
 
+/// Clears the middle sea and island area of mobs and objects.
 /obj/map_metadata/battle_ships/proc/clear_middle()
 	island = null
 	// Middle
