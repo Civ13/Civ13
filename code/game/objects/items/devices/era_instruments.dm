@@ -11,7 +11,6 @@
 // tables add nothing to the world's global initialiser.
 var/global/list/era_instrument_sample_sets
 
-/// Returns the cached note-to-sound table for the instrument sample set set_name, building it on first use.
 /proc/era_instrument_samples(set_name)
 	if (!era_instrument_sample_sets)
 		era_instrument_sample_sets = list()
@@ -21,7 +20,6 @@ var/global/list/era_instrument_sample_sets
 		era_instrument_sample_sets[set_name] = samples
 	return samples
 
-/// Builds the note-to-sound table for the instrument sample set set_name.
 /proc/era_instrument_sample_list(set_name)
 	switch (set_name)
 		if ("harp")

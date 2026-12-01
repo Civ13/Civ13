@@ -42,7 +42,6 @@
 
 
 //This is used by both the whisper verb and human/say() to handle whispering
-/// Makes this mob whisper message in speaking, unless muzzled. alt_name and verb change how it is shown.
 /mob/living/human/proc/whisper_say(var/message, var/datum/language/speaking = null, var/alt_name="", var/verb="whispers")
 
 	if (istype(wear_mask, /obj/item/clothing/mask/muzzle) || istype(wear_mask, /obj/item/weapon/grenade))

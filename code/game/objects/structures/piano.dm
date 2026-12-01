@@ -34,7 +34,6 @@
 
 // Note name to sample; notes without a sample play the nearest one, retuned.
 /obj/structure/piano/var/static/list/samples = piano_samples_table()
-/// Returns the note-to-sound table for the piano.
 /proc/piano_samples_table()
 	return list(
 	"Cn1" = 'sound/piano/Cn1.ogg',

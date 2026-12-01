@@ -15,7 +15,6 @@
 // Exact type -> list(mask id, zone labels in drawing order). Subtypes are
 // other bags with their own art, so they are not styled by their parent's row.
 var/global/list/bag_style_kinds = bag_style_kinds_table()
-/// Returns the table mapping styleable bag types to their style kind name and colour zones.
 /proc/bag_style_kinds_table()
 	return list(
 	"/obj/item/weapon/storage/backpack" = list("backpack", list("Fabric", "Straps", "Trim")),
@@ -36,12 +35,10 @@ var/global/list/bag_style_kinds = bag_style_kinds_table()
 /obj/item/persistence_runtime_var(key)
 	return key == "bag_style_overlays" || ..()
 
-/// Returns the style kind entry for item I, or null when it cannot be styled.
 /proc/bag_style_kind(obj/item/I)
 	return istype(I) ? bag_style_kinds["[I.type]"] : null
 
 // One entry per zone: a colour, or null where the bag is as it was made.
-/// Parses style_text into a list of zone colours for item I, or null when invalid.
 /proc/bag_style_colors(obj/item/I, style_text)
 	var/list/kind = bag_style_kind(I)
 	if (!kind)
@@ -54,7 +51,6 @@ var/global/list/bag_style_kinds = bag_style_kinds_table()
 		colors += tailoring_color_valid(value) ? lowertext(value) : null
 	return colors
 
-/// Joins a list of zone colours into a single style text, using a placeholder for unset zones.
 /proc/bag_style_text(list/colors)
 	var/list/parts = list()
 	var/any = FALSE
@@ -64,7 +60,6 @@ var/global/list/bag_style_kinds = bag_style_kinds_table()
 	return any ? jointext(parts, "|") : null
 
 // The coloured overlays of a style, for the loose item or the worn sprite.
-/// Returns the coloured overlay layers for a styled bag I, as worn or in hand.
 /proc/bag_style_layers(obj/item/I, worn = FALSE)
 	var/list/layers = list()
 	var/list/kind = (istype(I) && I.bag_style) ? bag_style_kind(I) : null
@@ -122,7 +117,6 @@ var/global/list/bag_style_kinds = bag_style_kinds_table()
 	..()
 	bag_style_rebuild_after_load()
 
-/// Returns a description of the colours on styled bag I, or null when it is unstyled.
 /proc/bag_style_describe(obj/item/I)
 	var/list/kind = I.bag_style ? bag_style_kind(I) : null
 	if (!kind)
@@ -172,7 +166,6 @@ var/global/list/bag_style_kinds = bag_style_kinds_table()
 	return (picked in menu) ? menu[picked] : null
 
 // Every dye in a style must be one this person can make.
-/// Returns TRUE when H knows how to make every dye in colors.
 /proc/bag_style_allowed(mob/living/human/H, list/colors)
 	if (!tailoring_known_dyes(H)) // null: this person can mix any colour
 		return TRUE
