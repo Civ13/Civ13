@@ -244,7 +244,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 
 /obj/item/clothing/suit/pressure_suit/diving
 	name = "diving dress"
-	desc = "A rubberised canvas suit with weighted boots and a breastplate for the helmet. Sealed with a diving helmet and an air bottle on your back it lets you walk the seabed outside a submarine, but only on the shelf near the coast: deeper water crushes it."
+	desc = "A rubberised canvas suit with weighted boots and a breastplate for the helmet. Sealed with a diving helmet and an air bottle or a pumped air hose on your back it lets you walk the seabed outside a submarine, but only on the shelf near the coast: deeper water crushes it."
 	icon = 'icons/obj/clothing/diving.dmi'
 	icon_state = "diving_dress"
 	item_state = "diving_dress"

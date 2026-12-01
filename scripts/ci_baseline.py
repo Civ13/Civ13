@@ -1868,6 +1868,12 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # Diving bells, air pumps and hoses (the native probe is tests/diving_bell/probe.dm).
+    'diving_bell': {'files': ('tests/diving_bell/test_source.py',),
+        'paths': ('tests/diving_bell/',), 'shared_paths': (
+            'code/modules/1713/diving_bell.dm',
+            'code/modules/1713/machinery/modular_vehicles/ships/free_diving.dm',
+            'icons/obj/diving_bell.dmi', 'tests/sprites/create_diving_bell.py')},
     # Spinning wheel, jenny and cotton gin (the native probe is tests/spinning/probe.dm).
     'spinning': {'files': ('tests/spinning/test_source.py',),
         'paths': ('tests/spinning/',), 'shared_paths': (
