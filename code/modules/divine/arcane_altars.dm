@@ -222,14 +222,14 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 	if (map && map.persistence && (!persistence_player_restore_ready || persistence_save_in_progress || persistence_active_operation))
 		to_chat(src, SPAN_WARNING("Wait for the world save or load to finish."))
 		return FALSE
-	if (arcane_my_altars().len >= ARCANE_ALTARS_EACH)
+	if (arcane_my_altars().len + magic_elsewhere_count("altars") >= ARCANE_ALTARS_EACH)
 		to_chat(src, SPAN_WARNING("You already keep [ARCANE_ALTARS_EACH] altars. Let one go first."))
 		return FALSE
 	to_chat(src, SPAN_NOTICE("You lay your hands on [O] and pray quietly."))
 	if (!do_after(src, ARCANE_ALTAR_DEDICATE_TIME, O))
 		return FALSE
 	var/god = divine_book_key(divine_patron)
-	if (QDELETED(O) || !arcane_altar_surface(O) || !O.Adjacent(src) || !arcane_magic_user() || O.arcane_altar_live() == god || arcane_my_altars().len >= ARCANE_ALTARS_EACH)
+	if (QDELETED(O) || !arcane_altar_surface(O) || !O.Adjacent(src) || !arcane_magic_user() || O.arcane_altar_live() == god || arcane_my_altars().len + magic_elsewhere_count("altars") >= ARCANE_ALTARS_EACH)
 		return FALSE
 	if (O.arcane_altar_deity)
 		log_game("[key_name(src)] re-dedicated an altar of [O.arcane_altar_deity] at [O.arcane_altar_spot].")

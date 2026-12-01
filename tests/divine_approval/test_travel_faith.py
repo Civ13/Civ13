@@ -1,0 +1,63 @@
+"""Source contracts: religion and divine state travel between regions. Never launches BYOND."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+TRAVEL = (ROOT / 'code/modules/persistence/region_travel.dm').read_text(encoding='utf-8')
+FAITH = (ROOT / 'code/modules/persistence/region_travel_faith.dm').read_text(encoding='utf-8')
+
+
+def between(text, start, end):
+    return text[text.index(start):text.index(end, text.index(start))]
+
+
+class TravelFaithSources(unittest.TestCase):
+    def test_built(self):
+        dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')
+        self.assertIn('#include "code\\modules\\persistence\\region_travel_faith.dm"', dme)
+
+    def test_sent_cleaned_and_restored(self):
+        self.assertIn('var/list/faith = region_travel_faith()\n\tif(faith)\n\t\tP["faith"] = faith', TRAVEL)
+        self.assertIn('var/list/divine = region_travel_divine()\n\tif(divine)\n\t\tP["divine"] = divine', TRAVEL)
+        self.assertIn('if((field in P) && !islist(P[field])) return null', TRAVEL)
+        self.assertIn('P["faith"] = region_travel_faith_clean(P["faith"])', TRAVEL)
+        self.assertIn('P["divine"] = region_travel_divine_clean(P["divine"])', TRAVEL)
+        self.assertIn('H.region_travel_restore_faith(P["faith"])', TRAVEL)
+        self.assertIn('H.region_travel_restore_divine(P["divine"])', TRAVEL)
+
+    def test_every_religion_field_is_carried(self):
+        send = between(FAITH, '/mob/living/human/proc/region_travel_faith()', '/mob/living/human/proc/region_travel_restore_faith')
+        restore = between(FAITH, '/mob/living/human/proc/region_travel_restore_faith', '// ---------- what a god gave them')
+        for var in ('religion', 'religion_type', 'religion_style', 'religious_clergy', 'religious_leader', 'religious_title'):
+            self.assertIn(var, send, var)
+            self.assertIn(var, restore, var)
+
+    def test_every_divine_field_is_carried(self):
+        send = between(FAITH, '/mob/living/human/proc/region_travel_divine()', '/mob/living/human/proc/region_travel_restore_divine')
+        restore = FAITH[FAITH.index('/mob/living/human/proc/region_travel_restore_divine'):]
+        for var in ('divine_patron', 'divine_known', 'divine_slot_spent', 'divine_spent_realtime',
+                    'divine_ask', 'divine_joined_at', 'divine_policy_version',
+                    'arcane_renounced', 'arcane_apostate_of', 'arcane_apostate_at', 'arcane_apostate_uses', 'arcane_apostate_fades',
+                    'arcane_gathers_spent', 'arcane_gathers_since', 'arcane_communed_at',
+                    'heteromorph_id', 'heteromorph_colour', 'heteromorph_granted_by', 'heteromorph_cooldown_until'):
+            self.assertIn(var, send, var)
+            self.assertIn(var, restore, var)
+        self.assertIn('divine_refresh_verbs()', restore)
+
+    def test_land_bound_ids_wait_in_their_land(self):
+        self.assertIn('"kept" = magic_kept_repos, "registered" = magic_registered_repos, "altars" = arcane_altar_spots', FAITH)
+        self.assertIn('region_travel_divine_take_back()', FAITH)
+        for path in ('code/modules/divine/repository.dm', 'code/modules/divine/repository_tiers.dm'):
+            self.assertIn('magic_repos_kept().len + magic_elsewhere_count("kept") >= magic_repo_allowance()', (ROOT / path).read_text(encoding='utf-8'), path)
+        altars = (ROOT / 'code/modules/divine/arcane_altars.dm').read_text(encoding='utf-8')
+        self.assertEqual(altars.count('arcane_my_altars().len + magic_elsewhere_count("altars") >= ARCANE_ALTARS_EACH'), 2)
+        self.assertNotIn('arcane_my_altars().len >= ARCANE_ALTARS_EACH', altars)
+
+    def test_file_local_defines_undefined(self):
+        for name in ('REGION_TRAVEL_FAITH_TEXT', 'REGION_TRAVEL_DIVINE_IDS', 'REGION_TRAVEL_DIVINE_LANDS'):
+            self.assertIn('#define ' + name, FAITH)
+            self.assertIn('#undef ' + name, FAITH)
+
+
+if __name__ == '__main__':
+    unittest.main()

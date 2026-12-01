@@ -354,7 +354,7 @@ var/global/list/magic_balance_cache = null
 /mob/living/human/proc/magic_repo_consecrate_problem(obj/O)
 	if (!O.magic_repo_captured)
 		return "It is not fallen."
-	if (magic_repos_kept().len >= magic_repo_allowance())
+	if (magic_repos_kept().len + magic_elsewhere_count("kept") >= magic_repo_allowance()) // region_travel_faith.dm
 		return "You can't keep another one yet."
 	if (magic_skill() < magic_tier_value(O.magic_repo_tier, "skill", 100))
 		return "You are not yet skilled enough to take it up."
