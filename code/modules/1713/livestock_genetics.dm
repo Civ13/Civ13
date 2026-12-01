@@ -142,6 +142,7 @@
 	E.stock_constitution = stock_constitution
 	E.stock_generation = stock_generation
 
+/// Passes the egg's stock traits on to the hatched chick.
 /obj/item/weapon/reagent_containers/food/snacks/egg/proc/livestock_hatch(mob/living/simple_animal/chick)
 	if (!istype(chick) || !stock_productivity)
 		return
@@ -189,6 +190,7 @@
 	icon_state = "book4"
 	w_class = ITEM_SIZE_SMALL
 
+/// Shows user the recorded breeding line of animal A. Returns TRUE on success.
 /obj/item/herd_book/proc/read_line(mob/living/simple_animal/A, mob/user)
 	if (!livestock_kind(A))
 		to_chat(user, SPAN_WARNING("\The [A] is not stock you can keep a line of."))
@@ -223,6 +225,7 @@
 	var/sire_generation = 0
 	var/drawn_at = 0 // world.realtime when filled
 
+/// Returns TRUE while the straw is still fresh enough to use, longer if kept in a cold flask.
 /obj/item/semen_straw/proc/fresh()
 	if (!kind)
 		return FALSE

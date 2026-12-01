@@ -105,13 +105,16 @@
 /obj/structure/gene_lab/update_icon()
 	icon_state = busy ? "gene_lab_on" : "gene_lab"
 
+/// Returns TRUE when the gene lab draws power from its cable.
 /obj/structure/gene_lab/proc/gene_lab_power_on()
 	return draw_cable_power() ? TRUE : FALSE
 
+/// Releases the power the gene lab was drawing.
 /obj/structure/gene_lab/proc/release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 
+/// Returns TRUE when the lab can start work for user, checking it is idle, anchored, unlocked by node and powered.
 /obj/structure/gene_lab/proc/ready(mob/user, node)
 	if (busy)
 		to_chat(user, SPAN_WARNING("\The [src] is already running."))
@@ -127,6 +130,7 @@
 	return TRUE
 
 // One timed run with the bench lit. TRUE when it finished.
+/// Runs the bench for delay while user works, marking it busy. Returns TRUE when not interrupted.
 /obj/structure/gene_lab/proc/run_bench(mob/user, delay)
 	busy = TRUE
 	update_icon()
@@ -158,6 +162,7 @@
 	return ..()
 
 // Reads a donor into a cartridge. Returns the cartridge or null.
+/// Reads a gene from donor into a cartridge for user, choosing from traits. Returns the cartridge, or null.
 /obj/structure/gene_lab/proc/make_cartridge(obj/item/donor, mob/user, list/traits)
 	if (!ready(user, "genetic_engineering"))
 		return null
@@ -175,6 +180,7 @@
 	return finish_cartridge(donor, trait, user)
 
 // The bench's result: one donor used, one cartridge filled.
+/// Consumes donor and creates a gene cartridge holding trait. Returns the cartridge.
 /obj/structure/gene_lab/proc/finish_cartridge(obj/item/donor, trait, mob/user)
 	if (istype(donor, /obj/item/stack))
 		var/obj/item/stack/S = donor
@@ -189,6 +195,7 @@
 	return C
 
 // Gene editing: one seed of the pile gains a point in a chosen trait.
+/// Lets user choose a trait to edit on seed stack S. Returns the edited seeds, or null.
 /obj/structure/gene_lab/proc/gene_edit(obj/item/stack/farming/seeds/S, mob/user)
 	if (!ready(user, "gene_editing"))
 		return null
@@ -207,6 +214,7 @@
 		return null
 	return finish_edit(S, trait, user)
 
+/// Raises the trait of one seed from S by a step. Returns the edited seeds, or null.
 /obj/structure/gene_lab/proc/finish_edit(obj/item/stack/farming/seeds/S, trait, mob/user)
 	var/obj/item/stack/farming/seeds/one = S.amount > 1 ? S.split(1) : S
 	if (!one)
@@ -234,6 +242,7 @@
 	w_class = ITEM_SIZE_TINY
 	var/trait = null
 
+/// Fills the cartridge with new_trait and renames it.
 /obj/item/gene_cartridge/proc/fill(new_trait)
 	trait = new_trait
 	name = "gene cartridge ([trait])"
@@ -287,10 +296,12 @@
 	if (istype(A, /obj/item/stack/farming/seeds) || istype(A, /obj/structure/fish_pen))
 		fire_at(A, user)
 
+/// Returns the chance that user hits their aim with the gene gun, improved by farming skill.
 /obj/item/gene_gun/proc/aim_chance(mob/user)
 	return GENE_GUN_BASE_CHANCE + GENE_GUN_SKILL_CHANCE * clamp(harvest_skill_user_bonus(user, "farming"), 0, 1)
 
 // Fires the loaded cartridge at A. Returns the changed seed or pen, or null.
+/// Fires the loaded cartridge at A for user. Returns the result, or null when it cannot fire.
 /obj/item/gene_gun/proc/fire_at(atom/A, mob/user, hit = null)
 	if (!loaded)
 		to_chat(user, SPAN_WARNING("\The [src] is not loaded."))
@@ -351,6 +362,7 @@
 /obj/structure/fish_pen
 	var/fast_fish = FALSE // engineered brood: breeds twice as fast (fish_pen.dm)
 
+/// Returns how many breeding steps the pen takes per cycle.
 /obj/structure/fish_pen/proc/fish_breed_step()
 	return fast_fish ? 2 : 1
 

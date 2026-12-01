@@ -47,12 +47,15 @@
 /obj/item/furniture_project/persistence_runtime_var(key)
 	return key == "working" || ..()
 
+/// Returns TRUE when H is still holding the project at origin and can work on it.
 /obj/item/furniture_project/proc/ready(mob/living/human/H, turf/origin, datum/save_epoch)
 	return istype(H) && !QDELETED(H) && !QDELETED(src) && H.loc == origin && isturf(origin) && loc == H && (H.l_hand == src || H.r_hand == src) && !H.incapacitated() && H.can_use_hands() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity && crafting_node_allowed(H, "basic_furniture")
 
+/// Returns TRUE when the project design is valid for H.
 /obj/item/furniture_project/proc/design_allowed(mob/living/human/H)
 	return furniture_project_body(design_shape) && furniture_finish_color(design_finish) && furniture_upholstery_allowed(H, design_part_a) && (!design_part_b || (design_shape != "Stool" && furniture_upholstery_allowed(H, design_part_b)))
 
+/// Returns TRUE when H can still upholster with W at site.
 /obj/item/furniture_project/proc/upholstery_ready(mob/living/human/H, obj/item/W, turf/site, datum/save_epoch)
 	return ready(H, site, save_epoch) && !cut && !QDELETED(W) && W.loc == H && (W == H.l_hand || W == H.r_hand)
 
@@ -71,6 +74,7 @@
 	working = FALSE
 	return TRUE
 
+/// Asks H which part of the project to cover with sheet W of the given kind, and fits it.
 /obj/item/furniture_project/proc/choose_project_upholstery(mob/living/human/H, obj/item/W, turf/site, datum/save_epoch, kind)
 	var/list/slots = furniture_upholstery_slots(design_shape)
 	var/choice = WWinput(H, "Which part should this sheet cover?", "Upholstery", null, slots)
@@ -85,6 +89,7 @@
 	if (upholstery_ready(H, W, site, save_epoch) && furniture_upholstery_allowed(H, record))
 		fit_project_upholstery(W, site, index, record)
 
+/// Fits upholstery from stack S on part index of the project. Returns FALSE if it does not fit.
 /obj/item/furniture_project/proc/fit_project_upholstery(obj/item/stack/S, turf/site, index, record)
 	if (cut || QDELETED(src) || QDELETED(S) || !isturf(site) || (index != 1 && (index != 2 || design_shape == "Stool")))
 		return FALSE
@@ -98,6 +103,7 @@
 	furniture_refund_upholstery(previous, site)
 	return TRUE
 
+/// Removes the upholstery from part index and refunds it at site.
 /obj/item/furniture_project/proc/remove_project_upholstery(index, turf/site)
 	var/previous = index == 1 ? design_part_a : design_part_b
 	if (!furniture_refund_upholstery(previous, site))
@@ -107,6 +113,7 @@
 	else
 		design_part_b = null
 
+/// Returns TRUE when T is a clear floor where H can build furniture.
 /obj/item/furniture_project/proc/site_clear(mob/living/human/H, turf/T)
 	if (!istype(T, /turf/floor) || T.density || is_open_water(T) || istype(T, /turf/floor/space) || istype(T, /turf/floor/lava) || vessel_building_deck_at(H) || train_deck_at(T))
 		return FALSE
@@ -116,6 +123,7 @@
 	return TRUE
 
 // Preview uses the same frame and cushion sprites/tints as the finished item.
+/// Returns the preview tiles of the design for client C.
 /obj/item/furniture_project/proc/preview_tiles(client/C)
 	var/list/tiles = list()
 	if (!C)
@@ -142,6 +150,7 @@
 	design_menu(H, origin, save_epoch)
 	working = FALSE
 
+/// Shows H the furniture design menu at origin until they close it or the project is no longer valid.
 /obj/item/furniture_project/proc/design_menu(mob/living/human/H, turf/origin, datum/save_epoch)
 	while (ready(H, origin, save_epoch))
 		var/client/viewer = H.client
@@ -186,9 +195,11 @@
 				assemble(H, origin, save_epoch)
 				return
 
+/// Waits delay for H to work on the furniture. Returns TRUE if they finished.
 /obj/item/furniture_project/proc/wait_for_furniture(mob/living/human/H, delay)
 	return do_after(H, delay, src)
 
+/// Has H cut the parts of the project. Returns TRUE if they finished.
 /obj/item/furniture_project/proc/cut_parts(mob/living/human/H, turf/origin, datum/save_epoch)
 	if (cut || !ready(H, origin, save_epoch) || !design_allowed(H))
 		return FALSE
@@ -197,6 +208,7 @@
 	cut = TRUE
 	return TRUE
 
+/// Has H assemble the cut parts into furniture at origin. Returns null if refused or interrupted.
 /obj/item/furniture_project/proc/assemble(mob/living/human/H, turf/origin, datum/save_epoch)
 	if (!cut || !ready(H, origin, save_epoch) || !design_allowed(H) || !site_clear(H, origin))
 		return null

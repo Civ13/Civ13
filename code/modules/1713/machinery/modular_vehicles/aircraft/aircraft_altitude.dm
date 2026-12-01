@@ -75,6 +75,7 @@
 	return "the hillside"
 
 // Ground tiles straight below the frames.
+/// Returns the ground turfs below the aircraft's footprint.
 /obj/structure/vehicleparts/axis/aircraft/proc/ground_under_footprint()
 	. = list()
 	var/ground = ground_z()
@@ -86,16 +87,19 @@
 			. += G
 
 // The highest terrain under the footprint: what the wheels would touch.
+/// Returns the highest terrain height under the aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/ground_level()
 	. = 0
 	for (var/turf/G in ground_under_footprint())
 		. = max(., terrain_height_at(G))
 
 // Height above the ground under the airframe.
+/// Returns the aircraft's height above the ground below.
 /obj/structure/vehicleparts/axis/aircraft/proc/clearance()
 	return altitude - ground_level()
 
 // Where the altitude goes on the next tile flown.
+/// Returns the altitude for the next step, moving toward the target altitude at the climb rate.
 /obj/structure/vehicleparts/axis/aircraft/proc/next_altitude(ground = null)
 	if (isnull(ground))
 		ground = ground_level()
@@ -107,6 +111,7 @@
 	return altitude
 
 // Called on leaving the ground: lift-off just above the ground, climbing on.
+/// Sets the starting altitude and target for a takeoff.
 /obj/structure/vehicleparts/axis/aircraft/proc/start_altitude()
 	var/ground = ground_level()
 	altitude = ground + AIRCRAFT_LIFTOFF_CLEARANCE
@@ -115,6 +120,7 @@
 
 // In low flight, the first ground tile ahead of the frames (one step in m_dir)
 // that reaches the given altitude, or null.
+/// Returns what the aircraft would hit on the ground ahead in direction m_dir at the given altitude, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/ground_collision_ahead(m_dir, at_altitude)
 	var/ground = ground_z()
 	if (!ground)
@@ -129,6 +135,7 @@
 	return null
 
 // The highest ground top within AIRCRAFT_TERRAIN_LOOKAHEAD tiles ahead.
+/// Returns the highest ground ahead of the aircraft in direction m_dir.
 /obj/structure/vehicleparts/axis/aircraft/proc/highest_ground_ahead(m_dir)
 	. = 0
 	var/ground = ground_z()
@@ -145,6 +152,7 @@
 		. = max(., aircraft_ground_top(G))
 
 // The vertical part of a step in the air, after the aircraft has moved.
+/// Updates the aircraft's altitude and flight state for the current tick.
 /obj/structure/vehicleparts/axis/aircraft/proc/update_altitude()
 	if (!airborne())
 		return
@@ -172,6 +180,7 @@
 		terrain_warning()
 
 // Warns the pilot about ground ahead that reaches the aircraft's altitude.
+/// Warns the pilot of high terrain ahead, with a cooldown. Returns TRUE when a warning was given.
 /obj/structure/vehicleparts/axis/aircraft/proc/terrain_warning()
 	if (terrain_warned_at && world.time < terrain_warned_at + AIRCRAFT_TERRAIN_WARNING_COOLDOWN)
 		return FALSE
@@ -184,6 +193,7 @@
 
 // Why the aircraft can't sink from cruise into low flight here: an upper
 // storey on its own level, or ground that reaches the top of the scale.
+/// Returns what blocks low flight at the current spot, or null when it is clear.
 /obj/structure/vehicleparts/axis/aircraft/proc/low_flight_blocked()
 	var/hit = clear_at_level(flight_z())
 	if (hit)
@@ -194,6 +204,7 @@
 	return null
 
 // Whether the ground across the footprint is level enough to set down on.
+/// Returns the range of terrain heights under the footprint at the target level.
 /obj/structure/vehicleparts/axis/aircraft/proc/footprint_level(target_z)
 	var/low = null
 	var/high = null
@@ -205,6 +216,7 @@
 
 // The steepest step between neighbouring tiles under the footprint at
 // target_z, in levels (built ground counts as level, terrain_step_levels).
+/// Returns how uneven the ground under the footprint at the target level is.
 /obj/structure/vehicleparts/axis/aircraft/proc/footprint_grade(target_z)
 	. = 0
 	var/list/tiles = list()

@@ -71,12 +71,15 @@
 				break
 		to_chat(user, "<span class='notice'>Pulling power (vehicles): <b>[maxpower*pull_factor]</b>.</span>")
 		to_chat(user, "<span class='notice'>Cable power output: <b>[power_text(maxpower)]</b>.</span>")
+/// Hook for turning the engine on. Does nothing by default.
 /obj/structure/engine/proc/turn_on()
 	return
 
+/// Hook for the engine's running state. Does nothing by default.
 /obj/structure/engine/proc/running()
 	return
 
+/// Works out the power the engine supplies to its connections this tick.
 /obj/structure/engine/proc/process_power_output()
 	for (var/obj/structure/cable/CB in connections)
 		CB.rebuild_supply()
@@ -104,6 +107,7 @@
 	//TODO: differentiating between "movement" connections and "static" connections, so speed and weight can be calculated.
 
 
+/// Works out the total weight the engine currently drives.
 /obj/structure/engine/proc/process_current_weight()
 	currentweight = 0
 	if (!isemptylist(connections))
@@ -117,6 +121,7 @@
 //processes the engine load taking into account power, weight and torque
 
 
+/// Adds the engine's load to the vehicle axis source speed and returns the pull weight.
 /obj/structure/engine/proc/process_load(var/obj/structure/vehicleparts/axis/source = null)
 	var/pullweight = process_current_weight()
 	pullweight /= torque
@@ -124,6 +129,7 @@
 	return pullweight
 
 
+/// Plays the running sound and repeats it while the engine runs in the same generation.
 /obj/structure/engine/proc/running_sound(generation = null)
 	if (isnull(generation))
 		generation = run_generation
@@ -178,6 +184,7 @@
 	else
 		icon_state = "[engineclass]_static"
 
+/// Marks everything connected to the engine as unpowered.
 /obj/structure/engine/proc/power_off_connections()
 	for (var/obj/C in connections)
 		if (C.powerneeded > 0 && C.powersource == src)
@@ -189,6 +196,7 @@
 	return
 
 // Disable this engine (not other drives, pumps, or dry compartments) once.
+/// Floods the engine with water, stopping it. Returns FALSE if already flooded.
 /obj/structure/engine/proc/ship_waterlog()
 	if (waterlogged && !on)
 		return FALSE
@@ -204,6 +212,7 @@
 		visible_message(SPAN_WARNING("Water floods \the [src]. It will need servicing once dry."))
 	return first
 
+/// Returns TRUE when the engine may start, otherwise floods it and warns user.
 /obj/structure/engine/proc/ship_engine_start_allowed(mob/user)
 	if (!waterlogged && !ship_engine_wet(src))
 		return TRUE
@@ -213,6 +222,7 @@
 		to_chat(user, SPAN_WARNING("\The [src] is waterlogged. Pump the water out or haul it clear, then service it with a wrench."))
 	return FALSE
 
+/// Dries out a flooded engine using tool W by H.
 /obj/structure/engine/proc/dry_service(obj/item/W, mob/living/human/H)
 	if (!istype(H) || H.incapacitated() || persistence_admission_blocked())
 		return
@@ -597,6 +607,7 @@
 					done = FALSE
 					return
 
+/// Disconnects the engine from all its cables.
 /obj/structure/engine/proc/disconnect_cables()
 	for (var/obj/structure/cable/CB in connections.Copy())
 		connections -= CB

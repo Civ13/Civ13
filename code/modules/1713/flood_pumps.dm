@@ -59,6 +59,7 @@ var/global/list/windmill_pumps = list()
 /obj/structure/cellar_pump/update_icon()
 	icon_state = "[state_prefix][cellar_pumping() ? on_suffix : ""]"
 
+/// Switches the cellar pump on or off according to state and refreshes flooding.
 /obj/structure/cellar_pump/proc/set_running(state)
 	if (running == state)
 		return
@@ -67,6 +68,7 @@ var/global/list/windmill_pumps = list()
 	update_icon()
 
 // Once a minute with the hollows, for pumps on the cellar level.
+/// Hook run each minute for a cellar pump. Does nothing by default.
 /obj/structure/cellar_pump/proc/cellar_minute()
 	return
 
@@ -92,11 +94,13 @@ var/global/list/windmill_pumps = list()
 /obj/structure/cellar_pump/lever/cellar_pumping()
 	return world.time < pumped_until
 
+/// Registers one stroke of the lever, keeping the cellar dry for a while.
 /obj/structure/cellar_pump/lever/proc/stroke()
 	pumped_until = min(max(pumped_until, world.time) + LEVER_STROKE_DRY, world.time + LEVER_MAX_DRY)
 	flood_draw_revision++
 	refresh_after_dry_window()
 
+/// Reschedules itself until the dry window ends, then refreshes flooding.
 /obj/structure/cellar_pump/lever/proc/refresh_after_dry_window()
 	if (cellar_pumping())
 		// A tick-lag change can deliver a queued timer before the deadline.
@@ -204,10 +208,12 @@ var/global/list/windmill_pumps = list()
 	var/battery = SUMP_BATTERY_MAX
 
 // Water would stand here now if nothing pumped it.
+/// Returns TRUE when water is seeping into the cellar at the sump's location.
 /obj/structure/cellar_pump/sump/proc/water_coming_in()
 	var/datum/river_flood/F = map ? map.river_flood() : null
 	return F && z == F.cellar_z() && F.seep_depth_at(loc, TRUE) > 0
 
+/// Releases the power the sump pump was drawing.
 /obj/structure/cellar_pump/sump/proc/release_power()
 	var/need = powerneeded
 	powerneeded = 0
@@ -281,6 +287,7 @@ var/global/list/windmill_pumps = list()
 	return ..()
 
 // Once a minute with the hollows: lifts what the wind gives.
+/// Runs one minute of the windmill, lifting water according to the wind. Returns the amount lifted.
 /obj/structure/water_lift/windmill/proc/windmill_minute()
 	var/wind = braked ? 0 : weather_wind_at(src)
 	lift = wind * WINDMILL_LIFT_PER_WIND

@@ -80,6 +80,7 @@
 	to_chat(user, "You connect the cables on this tile.")
 	return
 
+/// Detaches the connector from all its cables.
 /obj/item/connector/proc/disconnect_cables()
 	var/list/previous = turflist.Copy()
 	for (var/list/pair in junction_pairs)
@@ -97,6 +98,7 @@
 	for (var/obj/structure/cable/C in previous)
 		C.rebuild_supply()
 
+/// Removes cable C from the connector's records.
 /obj/item/connector/proc/forget_cable(obj/structure/cable/C)
 	for (var/list/pair in junction_pairs.Copy())
 		if (C in pair)
@@ -104,6 +106,7 @@
 	turflist -= C
 	connections -= C
 
+/// Reconnects the connector to the cables on its turf.
 /obj/item/connector/proc/connect_cables()
 	disconnect_cables()
 	if (!anchored || !isturf(loc))
@@ -200,6 +203,7 @@
 //////////////////////////////////////////////
 
 // called when cable_coil is placed on a turf
+/// Lays cable from the coil on turf T for user in direction dirnew.
 /obj/item/stack/cable_coil/proc/place_turf(turf/T, mob/user, dirnew)
 	var/mob/living/human/H = user
 	if(!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.item_is_in_hands(src) || !isturf(H.loc))

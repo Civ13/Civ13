@@ -109,6 +109,7 @@ var/global/list/gem_pocket_weights = list(
 
 // Chisel in the active hand, hammer in the other. Cuts one stone per action.
 // Returns TRUE when the click was a cutting attempt (handled), else FALSE.
+/// Cuts this gemstone stack into cut_type with chisel W and a hammer for user. Returns TRUE when the tool was handled.
 /obj/item/stack/proc/cut_gemstone(obj/item/W, mob/user, cut_type)
 	if (!cut_type || !is_tool(W, TOOL_CHISEL) || !ishuman(user))
 		return FALSE
@@ -226,6 +227,7 @@ var/global/list/gem_pocket_weights = list(
 		return
 	..()
 
+/// Sets gemstone G into this clothing item for H. Returns TRUE when it was set.
 /obj/item/clothing/proc/set_gemstone(obj/item/stack/gemstone/G, mob/living/human/H)
 	if (set_gem)
 		to_chat(H, SPAN_WARNING("\The [src] is already set with \a [set_gem]."))
@@ -253,6 +255,7 @@ var/global/list/gem_pocket_weights = list(
 
 // The cut stone path for the set stone: the stored path, or the cut stone
 // with the same singular name for items set before set_gem_type existed.
+/// Returns the stack type of the gemstone set in this clothing, or null when none.
 /obj/item/clothing/proc/set_gemstone_type()
 	if (ispath(set_gem_type, /obj/item/stack/gemstone))
 		return set_gem_type
@@ -264,6 +267,7 @@ var/global/list/gem_pocket_weights = list(
 
 // Chisel the set stone back out: the same cut stone comes back whole, and the
 // item loses the stone's value and its tinted setting.
+/// Pries the set gemstone out of this clothing with tool W for H. Returns TRUE when the attempt was made.
 /obj/item/clothing/proc/pry_gemstone(obj/item/W, mob/living/human/H)
 	if (!set_gem)
 		return FALSE

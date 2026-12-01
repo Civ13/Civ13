@@ -42,6 +42,7 @@
 	return (key in list("battery_warned", "floodlight_source")) || ..(key)
 
 // How many of a fitting stand in her hull sections.
+/// Returns how many fittings of fitting_type are on the boat's frames.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/fitting_count(fitting_type)
 	. = 0
 	for (var/obj/structure/vehicleparts/frame/F in frames())
@@ -52,10 +53,12 @@
 // The cells under her deck hold half a bank; each battery bank adds a bank.
 // So the pen's boats, with one bank each, hold SUB_BATTERY_MAX, and a boat
 // drawn with more banks dives longer (sub_draught.dm).
+/// Returns the battery capacity, scaling with battery fittings.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/battery_capacity()
 	return SUB_BATTERY_MAX * (1 + fitting_count(/obj/structure/vehicleparts/sub_fitting/battery)) / 2
 
 // Draws from the battery; TRUE when it held enough.
+/// Draws amount from the battery. Returns TRUE if there was enough charge.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/battery_draw(amount)
 	if (amount <= 0)
 		return TRUE
@@ -68,6 +71,7 @@
 	return paid
 
 // One systems step of seconds, run with the hull air.
+/// Advances battery charge and drain, floodlights and hull pressure by seconds.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/systems_step(seconds)
 	if (seconds <= 0)
 		return
@@ -80,9 +84,11 @@
 	hull_pressure_step(seconds)
 
 // The depth zone the boat lies in now (0 on the surface).
+/// Returns the sea depth zone the boat is in, or 0 on the surface.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/boat_zone()
 	return submerged ? sea_zone_of(boat_turf()) : 0
 
+/// Applies hull pressure stress for seconds if the boat is deeper than its hull rating, possibly springing a leak.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_pressure_step(seconds)
 	var/over = boat_zone() - hull_rating
 	if (over <= 0)
@@ -95,15 +101,18 @@
 
 // ---- Floodlights ----
 
+/// Returns the ship wheel that carries the floodlights, or null.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/floodlight_holder()
 	for (var/obj/structure/vehicleparts/shipwheel/W in transporting)
 		if (W.ship == src)
 			return W
 	return null
 
+/// Returns TRUE when the floodlights are on, submerged and powered.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/floodlights_lit()
 	return floodlights && submerged && battery > 0
 
+/// Updates the floodlight light source on its holder.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/update_floodlights()
 	var/obj/O = floodlight_holder()
 	if (floodlight_source && floodlight_source != O)
@@ -118,6 +127,7 @@
 		O.set_light(0)
 		floodlight_source = null
 
+/// Switches the floodlights on or off, telling user.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/set_floodlights(on, mob/user)
 	floodlights = on
 	update_floodlights()
@@ -136,6 +146,7 @@
 			return
 		.++
 
+/// Returns the sonar report as a list of text lines.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/sonar_lines()
 	. = list()
 	var/turf/here = boat_turf()
@@ -151,6 +162,7 @@
 		. += fish
 	. += contacts()
 
+/// Sends a sonar ping for user, using battery. Returns FALSE if not submerged or too low on power.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/sonar_ping(mob/user)
 	if (!submerged)
 		to_chat(user, SPAN_WARNING("The sonar only works submerged."))
@@ -167,6 +179,7 @@
 	return TRUE
 
 // A blow to the hull (a mine, naval/naval_mines.dm) springs this many leaks.
+/// Adds count leaks to the hull, up to the maximum, and warns the crew.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/spring_leaks(count)
 	var/was = hull_leaks
 	hull_leaks = min(SUB_LEAKS_MAX, hull_leaks + count)
@@ -175,6 +188,7 @@
 
 // ---- Reports and repairs ----
 
+/// Returns a text report of battery, floodlights and hull rating.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/systems_report()
 	return "Battery [round(100 * battery / battery_capacity())]%[submerged ? "" : ", charging"]. Floodlights [floodlights ? "on" : "off"]. Hull rated for [sea_zone_name(hull_rating)]; [hull_leaks ? "[hull_leaks] leak\s" : "no leaks"]. [craft_of_axis(src).magnetic_text()]"
 

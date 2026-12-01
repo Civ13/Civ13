@@ -70,10 +70,12 @@ var/global/list/airborne_aircraft = list()
 /obj/structure/vehicleparts/axis/aircraft/persistence_runtime_var(key)
 	return (key in list("runway_roll", "takeoff_armed", "field_hint_given", "stall_seconds", "flight_watching", "force_landing_until", "no_airspace_warned", "edge_blocked")) || ..(key)
 
+/// Returns TRUE when the aircraft is off the ground.
 /obj/structure/vehicleparts/axis/aircraft/proc/airborne()
 	return flight_state != AIRCRAFT_GROUND
 
 // The axis sits inside a frame, where its own z reads 0.
+/// Returns the z level the aircraft is on, or 0.
 /obj/structure/vehicleparts/axis/aircraft/proc/flight_z()
 	var/turf/T = get_turf(src)
 	return T ? T.z : 0
@@ -83,10 +85,12 @@ var/global/list/airborne_aircraft = list()
 	clear_shadows()
 	return ..()
 
+/// Sends text to the aircraft's pilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/pilot_message(text)
 	if (driver)
 		to_chat(driver, text)
 
+/// Returns the living mobs aboard the aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/crew()
 	. = list()
 	for (var/mob/living/M in transporting)
@@ -158,12 +162,14 @@ var/global/list/airborne_aircraft = list()
 /proc/aircraft_runway_at(turf/T)
 	return T && (T.aircraft_runway() || (locate(/obj/covers/roads/modern/runway) in T))
 
+/// Returns the frames that belong to this aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/frames()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis == src && !QDELETED(F))
 			. += F
 
+/// Returns TRUE when every frame of the aircraft is on a runway.
 /obj/structure/vehicleparts/axis/aircraft/proc/on_runway()
 	var/list/F = frames()
 	if (!F.len)
@@ -174,6 +180,7 @@ var/global/list/airborne_aircraft = list()
 	return TRUE
 
 // The share of frames that would stand on runway at target_z, 0 to 1.
+/// Returns the share of the aircraft's frames on a runway at the given level.
 /obj/structure/vehicleparts/axis/aircraft/proc/runway_share(target_z)
 	var/list/F = frames()
 	if (!F.len)
@@ -185,6 +192,7 @@ var/global/list/airborne_aircraft = list()
 	return on / F.len
 
 // Whether every frame would stand on dry open ground at target_z.
+/// Returns TRUE when any frame has rough ground below it at the given level.
 /obj/structure/vehicleparts/axis/aircraft/proc/rough_ground_below(target_z)
 	var/list/F = frames()
 	if (!F.len)
@@ -198,6 +206,7 @@ var/global/list/airborne_aircraft = list()
 // Open ground flat and smooth enough for a landing without damage: no grade
 // at all under the footprint and no loose rock or gravel. Only checked where
 // rough_ground_below() already holds.
+/// Returns TRUE when the ground below at the given level is a smooth, level field.
 /obj/structure/vehicleparts/axis/aircraft/proc/smooth_field_below(target_z)
 	for (var/obj/structure/vehicleparts/frame/FR in frames())
 		var/turf/T = locate(FR.x, FR.y, target_z)
@@ -206,6 +215,7 @@ var/global/list/airborne_aircraft = list()
 	return footprint_grade(target_z) == 0
 
 // The first thing at T that an aircraft on that level would fly into.
+/// Returns what blocks the aircraft at turf T, or null when clear.
 /obj/structure/vehicleparts/axis/aircraft/proc/obstacle_at(turf/T)
 	if (!T)
 		return "the edge of the world"
@@ -224,6 +234,7 @@ var/global/list/airborne_aircraft = list()
 		return S
 	return null
 
+/// Returns the first obstacle in the aircraft's footprint at the level, offset by dx and dy, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/clear_at_level(target_z, dx = 0, dy = 0)
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = locate(F.x + dx, F.y + dy, target_z)
@@ -235,6 +246,7 @@ var/global/list/airborne_aircraft = list()
 // The nearest offset at which the whole footprint fits on target_z without
 // hitting anything, searching outward from straight below; null when none
 // is within AIRCRAFT_CRASH_SEARCH tiles.
+/// Returns the nearest x and y offset at which the footprint is clear on the level.
 /obj/structure/vehicleparts/axis/aircraft/proc/clear_footprint_offset(target_z)
 	if (!clear_at_level(target_z))
 		return list(0, 0)
@@ -250,10 +262,12 @@ var/global/list/airborne_aircraft = list()
 // Moves the whole aircraft and everything aboard to target_z, shifted by
 // dx, dy tiles (straight up or down by default). Altitude is whole tiles: a
 // plane moving by pixels squares on her tiles first (vehicle_offset_air.dm).
+/// Moves the whole aircraft to the target level, shifted by dx and dy.
 /obj/structure/vehicleparts/axis/aircraft/proc/aircraft_shift(target_z, dx = 0, dy = 0)
 	vehicle_offset_square()
 	return shift_vehicle_level(target_z, dx, dy)
 
+/// Sets the aircraft's flight state and updates what depends on whether it is airborne.
 /obj/structure/vehicleparts/axis/aircraft/proc/set_flight_state(state)
 	var/was_airborne = airborne()
 	flight_state = state
@@ -278,6 +292,7 @@ var/global/list/airborne_aircraft = list()
 		target_altitude = 0
 	update_flight_visuals()
 
+/// Tries to take off, refusing with a message to the pilot when something prevents it.
 /obj/structure/vehicleparts/axis/aircraft/proc/try_takeoff()
 	// A tow line keeps it on the ground; the roll starts over, so the
 	// warning repeats once per takeoff distance, not every tile. A glider on
@@ -313,6 +328,7 @@ var/global/list/airborne_aircraft = list()
 // What the pilot still has to do before the wheels leave the ground. Takeoff
 // itself is automatic (after_aircraft_move): on a runway always, on open ground
 // once Climb has lined the plane up for it.
+/// Returns a hint telling the pilot what is still needed to take off.
 /obj/structure/vehicleparts/axis/aircraft/proc/takeoff_hint()
 	if (!engine || !engine.on)
 		return "Start the engine first: use the control column."
@@ -324,6 +340,7 @@ var/global/list/airborne_aircraft = list()
 
 // Climb on the ground: line up for a takeoff, which off a runway is the only
 // way a roll lifts the plane. Taxiing never takes off from open ground by itself.
+/// Arms the takeoff roll for user when the engine runs and the landing gear works. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/proc/arm_takeoff(mob/user)
 	if (!engine || !engine.on || landing_gear_broken())
 		to_chat(user, SPAN_WARNING(landing_gear_broken() ? "The landing gear is broken. Weld any part of the airframe to fix it." : takeoff_hint()))
@@ -334,6 +351,7 @@ var/global/list/airborne_aircraft = list()
 	to_chat(user, SPAN_NOTICE("You line up for takeoff. [takeoff_hint()]"))
 	return TRUE
 
+/// Climbs the aircraft for user, arming takeoff on the ground or raising target altitude in the air.
 /obj/structure/vehicleparts/axis/aircraft/proc/climb(mob/user)
 	switch (flight_state)
 		if (AIRCRAFT_GROUND)
@@ -345,6 +363,7 @@ var/global/list/airborne_aircraft = list()
 	to_chat(user, SPAN_NOTICE("You pull back and climb toward height [target_altitude][target_altitude > AIRCRAFT_SURFACE_CEILING ? ", above the hilltops and rooftops" : ""]."))
 	return TRUE
 
+/// Descends the aircraft for user toward landing. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/proc/descend(mob/user)
 	if (flight_state == AIRCRAFT_GROUND)
 		to_chat(user, SPAN_WARNING("You are already on the ground."))
@@ -400,6 +419,7 @@ var/global/list/airborne_aircraft = list()
 
 // Down to the level below, broken and stopped. The aircraft comes down on the
 // nearest clear ground; with nothing clear nearby it breaks up (wreck()).
+/// Brings the aircraft down in a crash landing for the given reason. Returns FALSE if not airborne.
 /obj/structure/vehicleparts/axis/aircraft/proc/crash_land(reason = "a crash")
 	if (!airborne())
 		return FALSE
@@ -430,6 +450,7 @@ var/global/list/airborne_aircraft = list()
 // debris on the clear tiles under the footprint, and the rest is lost. Over
 // a building it comes down on the roof (aircraft_impact.dm); onto_buildings
 // is FALSE when the plane already spent its blow flying into one.
+/// Wrecks the aircraft for the given reason, optionally onto buildings below.
 /obj/structure/vehicleparts/axis/aircraft/proc/wreck(reason = "a crash", onto_buildings = TRUE)
 	var/down = multiz_level_below(flight_z())
 	if (onto_buildings)
@@ -466,12 +487,14 @@ var/global/list/airborne_aircraft = list()
 
 // While airborne: no lift for a few seconds means a stall and a crash. One
 // addtimer step per second; flight fuel burns here too.
+/// Starts the once per second flight watch timer if it is not already running.
 /obj/structure/vehicleparts/axis/aircraft/proc/flight_watch()
 	if (flight_watching)
 		return
 	flight_watching = TRUE
 	addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
 
+/// Runs one second of in-flight upkeep and reschedules while airborne.
 /obj/structure/vehicleparts/axis/aircraft/proc/flight_watch_tick()
 	if (QDELETED(src) || !airborne())
 		flight_watching = FALSE
@@ -508,6 +531,7 @@ var/global/list/airborne_aircraft = list()
 
 // Staying in the air costs more than rolling: a second of flight burns an
 // extra share of the engine's full-load consumption from its tank.
+/// Burns flight fuel from the engine tank and returns the amount burned.
 /obj/structure/vehicleparts/axis/aircraft/proc/burn_flight_fuel()
 	if (!engine || !engine.on || !engine.fueltank || !engine.fueltank.reagents)
 		return 0
@@ -605,10 +629,12 @@ var/global/list/airborne_aircraft = list()
 	// Ground, low flight and cruise each keep their own pace (aircraft_load.dm).
 	addtimer(CALLBACK(src, PROC_REF(next_aircraft_move)), aircraft_step_delay())
 
+/// Queues the aircraft's next movement step.
 /obj/structure/vehicleparts/axis/aircraft/proc/next_aircraft_move()
 	movement_processes--
 	movementloop()
 
+/// Runs the upkeep that follows each move, such as approach and altitude updates.
 /obj/structure/vehicleparts/axis/aircraft/proc/after_aircraft_move()
 	if (airborne())
 		// A coupled ILS approach sets the height for this tile (aircraft_ils.dm).
@@ -632,6 +658,7 @@ var/global/list/airborne_aircraft = list()
 // takeoff_distance() is in aircraft_load.dm: the load scales the roll.
 
 // Any frame standing on arresting wires catches the hook.
+/// Returns TRUE when any frame is over arresting wires.
 /obj/structure/vehicleparts/axis/aircraft/proc/on_arresting_wires()
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = get_turf(F)
@@ -641,6 +668,7 @@ var/global/list/airborne_aircraft = list()
 
 // On a deck, the step that would take a frame off it is stopped by the
 // crash barrier at the deck's edge rather than rolled into the sea.
+/// Returns TRUE when a carrier deck edge lies ahead of the aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/deck_edge_ahead()
 	var/m_dir = reverse ? OPPOSITE_DIR(dir) : dir
 	for (var/obj/structure/vehicleparts/frame/F in frames())

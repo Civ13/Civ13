@@ -12,6 +12,7 @@
 		return "#ffffff"
 	return lowertext("[value]")
 
+/// Clears the uncoloured flags of clothing whose dye has been restored after repair.
 /obj/item/clothing/proc/repair_restored_dye()
 	for (var/flag in list("uncolored", "uncolored1"))
 		if (!(flag in vars) || !vars[flag] || initial(vars[flag]))

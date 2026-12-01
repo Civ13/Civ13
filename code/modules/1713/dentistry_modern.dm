@@ -22,6 +22,7 @@
 	var/braces_minutes = 0
 	var/straight_teeth = FALSE
 
+/// Resets the head's modern dental work such as crowns and braces.
 /obj/item/organ/external/head/proc/reset_modern_dental_state()
 	crowned_teeth = 0
 	fluoride_minutes = 0
@@ -29,6 +30,7 @@
 	braces_minutes = 0
 	straight_teeth = FALSE
 
+/// Keeps the modern dental counts within valid limits.
 /obj/item/organ/external/head/proc/clamp_modern_dental_state()
 	crowned_teeth = Clamp(crowned_teeth, 0, filled_teeth)
 	fluoride_minutes = max(0, fluoride_minutes)
@@ -37,10 +39,12 @@
 		braces_minutes = 0
 
 // Fluoride hardens the enamel: while it lasts a sound tooth rots half as often.
+/// Returns the chance of tooth decay, halved while fluoride is active.
 /obj/item/organ/external/head/proc/dental_rot_chance(base)
 	return fluoride_minutes > 0 ? base / 2 : base
 
 // Brackets and wire trap food, so plaque builds half again as fast.
+/// Returns the plaque multiplier, higher while braces are on.
 /obj/item/organ/external/head/proc/dental_plaque_factor()
 	return braces_on ? 1.5 : 1
 

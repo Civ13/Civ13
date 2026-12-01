@@ -899,6 +899,7 @@
 			pixel_x = -16
 			pixel_y = 0
 
+/// Plays the siren sound periodically while the lights are on.
 /obj/structure/emergency_lights/proc/check_sound()
 	if (world.realtime >= lastsoundcheck)
 		if (on)
@@ -907,6 +908,7 @@
 				lastsoundcheck = world.realtime+55
 				spawn(55)
 					check_sound()
+/// Flashes the lights between red and blue while on, or turns them off.
 /obj/structure/emergency_lights/proc/check_color()
 	if (on)
 		set_light(7,1,pol_color)

@@ -34,15 +34,18 @@
 var/global/list/ground_crossing_vehicles = null
 
 // TRUE for the vehicles that cross by this way.
+/// Returns TRUE for ground vehicles, not aircraft or ships.
 /obj/structure/vehicleparts/axis/proc/ground_crossing_kind()
 	return !istype(src, /obj/structure/vehicleparts/axis/aircraft) && !istype(src, /obj/structure/vehicleparts/axis/ship) && !istype(src, /obj/structure/vehicleparts/axis/boat) && !istype(src, /obj/structure/vehicleparts/axis/bike) && !istype(src, /obj/structure/vehicleparts/axis/carriage)
 
+/// Sends text to the driver, if there is one.
 /obj/structure/vehicleparts/axis/proc/ground_crossing_tell(text)
 	if (driver)
 		to_chat(driver, text)
 
 // Called by do_vehicle_check() (axis.dm) when frame F meets the map edge
 // driving m_dir. TRUE when the vehicle sets off over it.
+/// Checks whether the vehicle, moving in m_dir from frame F, is driving onto a linked region edge and starts the crossing. Returns FALSE if not.
 /obj/structure/vehicleparts/axis/proc/ground_edge_drive_on(obj/structure/vehicleparts/frame/F, m_dir)
 	if (!ground_crossing_kind() || reverse || !driver || ground_edge_asking || world.time < ground_edge_refused_at + GROUND_CROSSING_RETRY)
 		return FALSE
@@ -63,6 +66,7 @@ var/global/list/ground_crossing_vehicles = null
 	addtimer(CALLBACK(src, PROC_REF(ground_edge_cross), id, list(side, region_edge_fraction(side, id, T), id), driver), 1)
 	return TRUE
 
+/// Returns the reason H cannot take the vehicle across a region edge now, or null if allowed.
 /obj/structure/vehicleparts/axis/proc/ground_crossing_refusal(mob/living/human/H)
 	if (!H || H != driver)
 		return "only the driver can take it over."
@@ -74,6 +78,7 @@ var/global/list/ground_crossing_vehicles = null
 		return "unhitch the trailer first."
 	return null
 
+/// Tries the crossing to region id over edge for H and tells the driver if it is refused.
 /obj/structure/vehicleparts/axis/proc/ground_edge_cross(id, list/edge, mob/living/human/H)
 	var/result = ground_cross(id, edge, H)
 	if (QDELETED(src))
@@ -84,6 +89,7 @@ var/global/list/ground_crossing_vehicles = null
 		ground_crossing_tell(SPAN_WARNING("You cannot drive on: [result]"))
 
 // Takes the vehicle over edge into region id. Null when it left, else why not. Sleeps.
+/// Prepares a crossing to region id over edge for H. Returns a refusal text on failure.
 /obj/structure/vehicleparts/axis/proc/ground_cross(id, list/edge, mob/living/human/H)
 	var/list/peer = shard_group.peers[id]
 	if (!peer)
@@ -102,6 +108,7 @@ var/global/list/ground_crossing_vehicles = null
 	. = ground_cross_on(id, edge, H)
 	travel_hold_end(held)
 
+/// Carries out the crossing to region id for H, waking the other region if needed. Returns a refusal text on failure.
 /obj/structure/vehicleparts/axis/proc/ground_cross_on(id, list/edge, mob/living/human/H)
 	var/list/peer = shard_group.peers[id]
 	if (peer["state"] != "UP")
@@ -214,6 +221,7 @@ var/global/list/ground_crossing_vehicles = null
 	return null
 
 // The stopped vehicle as a record: list("record", "transfer"), or text why not.
+/// Packs the vehicle and its contents into a transfer record for a region crossing.
 /obj/structure/vehicleparts/axis/proc/ground_crossing_pack()
 	var/queued = movement_processes
 	movement_processes = 0

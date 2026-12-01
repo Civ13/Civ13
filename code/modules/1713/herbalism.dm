@@ -54,6 +54,7 @@
 	start_grinding(W, user)
 	return TRUE
 
+/// Begins grinding W in the mortar for user. Returns TRUE if the grinding finished.
 /obj/item/weapon/reagent_containers/glass/mortar/proc/start_grinding(obj/item/W, mob/user)
 	if (grinding || !user || QDELETED(W))
 		return FALSE
@@ -63,6 +64,7 @@
 		return FALSE
 	return finish_grinding(W, user)
 
+/// Runs the timed grinding action and returns TRUE if it completed with the mortar and item intact.
 /obj/item/weapon/reagent_containers/glass/mortar/proc/wait_for_grinding(obj/item/W, mob/user, start_message)
 	grinding = TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts grinding \the [W] in \the [src]."), SPAN_NOTICE(start_message))
@@ -72,6 +74,7 @@
 
 // Same access as the inventory and adjacent floor-storage item click branches.
 // do_after() watches src.loc, which does not change when a carrier takes a bag.
+/// Returns TRUE when user may use the mortar, for example the lid is open.
 /obj/item/weapon/reagent_containers/glass/mortar/proc/grind_access(mob/user)
 	if (QDELETED(src) || QDELETED(user))
 		return FALSE
@@ -88,6 +91,7 @@
 	to_chat(user, SPAN_WARNING("You cannot reach the mortar to grind in it."))
 	return FALSE
 
+/// Returns TRUE when W can be ground in the mortar by user right now.
 /obj/item/weapon/reagent_containers/glass/mortar/proc/can_grind(obj/item/W, mob/user)
 	if (!grind_access(user))
 		return FALSE
@@ -103,6 +107,7 @@
 	return TRUE
 
 // The grinding itself, after the wait: one ingredient becomes its reagents.
+/// Completes grinding W into its ground result for user. Refused during persistence operations.
 /obj/item/weapon/reagent_containers/glass/mortar/proc/finish_grinding(obj/item/W, mob/user)
 	if (!can_grind(W, user))
 		return FALSE

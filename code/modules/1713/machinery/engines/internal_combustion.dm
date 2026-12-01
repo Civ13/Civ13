@@ -180,6 +180,7 @@
 	return
 
 // Starts a fresh fuel-consumption chain, ending any earlier one.
+/// Starts a new running generation for the engine.
 /obj/structure/engine/internal/proc/start_running()
 	run_generation++
 	running()
@@ -187,6 +188,7 @@
 // Driving a hull (naval/hull_drives.dm): pays for that many seconds at that
 // share of full power, on top of what idling takes. Returns 1 when paid; an
 // engine that cannot pay stalls and returns 0.
+/// Returns 1 when the engine is on and in working order, else 0.
 /obj/structure/engine/proc/craft_burn(share = 1, seconds = 1)
 	return (on && !broken && !waterlogged) ? 1 : 0
 

@@ -33,11 +33,13 @@
 	if (reagents && reagents.get_reagent_amount("honey_must") > 0)
 		to_chat(user, is_open_container() ? SPAN_NOTICE("Mead must sits in it. Put the lid on to let it ferment.") : SPAN_NOTICE("It gurgles faintly as the must inside ferments."))
 
+/// Schedules the mead fermentation timer on this barrel if it is closed and holds must.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/mead_schedule()
 	if (mead_timer || QDELETED(src) || is_open_container() || !reagents || reagents.get_reagent_amount("honey_must") <= 0)
 		return
 	mead_timer = addtimer(CALLBACK(src, PROC_REF(mead_work)), MEAD_SPELL, TIMER_STOPPABLE)
 
+/// Cancels the pending mead fermentation timer.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/mead_cancel()
 	if (mead_timer)
 		deltimer(mead_timer)
@@ -48,6 +50,7 @@
 	return ..()
 
 // One fermenting spell of a closed barrel. Returns the units turned to mead.
+/// Runs a fermentation step on the barrel, rescheduling it while the world is saving or loading.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/mead_work()
 	if (QDELETED(src))
 		return 0

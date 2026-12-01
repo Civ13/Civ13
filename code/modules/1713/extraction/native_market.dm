@@ -15,6 +15,7 @@
 	var/datum/extraction_ipc_service/native_market/adapter = new
 	var/used = FALSE
 
+/// Builds a trade quote for the selected items in payload and returns the offer datum, or null when the player cannot trade or the quote fails.
 /obj/map_metadata/extraction_survival/proc/native_market_quote(mob/living/human/H, list/payload)
 	if (!extraction_market_payload_valid(payload) || !supply_access(H) || !save_home(H.extraction_session)) return null
 	var/datum/extraction_session/S = H.extraction_session
@@ -27,6 +28,7 @@
 	offer.result = economy.quote(offer.adapter, offer.request, offer.candidate, S.profile, extraction_ipc_now())
 	return offer
 
+/// Confirms a previously quoted market offer for H and commits the trade. Returns the result list, or null when the offer is unusable.
 /obj/map_metadata/extraction_survival/proc/native_market_confirm(mob/living/human/H, datum/extraction_native_market_offer/offer)
 	if (!supply_access(H) || !offer || offer.used || offer.owner != H.extraction_session.owner || offer.result?["reason"] != "quote_created") return null
 	var/datum/extraction_session/S = H.extraction_session
@@ -56,17 +58,20 @@
 	to_chat(H, "Market result [result?["status"]]: [result?["reason"]]. Receipt [request["request_id"]]. Balance [game_credits(H.extraction_session)] game credits.")
 	return result
 
+/// Returns one page of the market catalog for H, or null when H cannot reach the terminal or page is invalid.
 /obj/map_metadata/extraction_survival/proc/native_market_catalog(mob/living/human/H, page = 0)
 	if (!supply_access(H) || !isnum(page) || page < 0 || page > 15 || round(page) != page) return null
 	var/datum/extraction_ipc_economy/economy = new(accounts)
 	var/datum/extraction_ipc_service/native_market/adapter = new
 	return economy.market_catalog(adapter, list("payload" = list("page" = page)), H.extraction_session.profile)
 
+/// Returns the saved receipt for request_id as a list, or null when none exists or H lacks terminal access.
 /obj/map_metadata/extraction_survival/proc/native_market_status(mob/living/human/H, request_id)
 	if (!supply_access(H) || !istext(request_id) || length(request_id) > 256) return null
 	var/list/receipt = H.extraction_session.profile["bot_receipts"]?[extraction_sha256(request_id)]
 	return islist(receipt) ? json_decode(json_encode(receipt)) : null
 
+/// Prompts H to pick up to sixteen stash items for the market. Returns the chosen item ids, or null when cancelled.
 /obj/map_metadata/extraction_survival/proc/choose_market_items(mob/living/human/H, require_fir)
 	var/datum/extraction_ipc_economy/economy = new(accounts)
 	var/list/options = list()
@@ -84,6 +89,7 @@
 		options -= choice
 	return selected.len ? selected : null
 
+/// Requests a quote for payload, shows its price to H and commits it on confirmation. Returns TRUE when the trade was committed.
 /obj/map_metadata/extraction_survival/proc/review_native_market(mob/living/human/H, list/payload)
 	var/datum/extraction_native_market_offer/offer = native_market_quote(H, payload)
 	if (!offer?.result) return FALSE
@@ -97,6 +103,7 @@
 	if (!result) to_chat(H, "Market confirmation rejected; check terminal access and quote freshness.")
 	return result?["status"] == "committed"
 
+/// Opens the market menu for H to sell gear, list gear, browse listings or inspect a receipt. Returns TRUE when an action completed.
 /obj/map_metadata/extraction_survival/proc/manage_native_market(mob/living/human/H)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
 	var/choice = WWinput(H, "Sell owned gear to the finite vendor treasury, list found-in-raid gear, browse listings or inspect a saved receipt. Online counterparties are busy until their private equipment is released.", "Safe-house market", "Cancel", list("Sell to vendor", "List gear", "Browse listings", "Inspect receipt", "Cancel"))

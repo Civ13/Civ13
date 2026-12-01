@@ -164,6 +164,7 @@
 	create_reagents(60)
 
 // The wait, as a proc so a test fixture can stand in for do_after.
+/// Makes H wait for the layup time next to the table. Returns TRUE when not interrupted.
 /obj/structure/layup_table/proc/layup_wait(mob/living/human/H)
 	return do_after(H, LAYUP_TIME, src)
 
@@ -185,6 +186,7 @@
 		return TRUE
 	return ..()
 
+/// Lays cloth S with epoxy into a fiberglass product for H. Returns TRUE on success.
 /obj/structure/layup_table/proc/lay_up(obj/item/stack/material/S, mob/living/human/H)
 	var/path = layup_product(S)
 	if (!path)

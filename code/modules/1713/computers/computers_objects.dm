@@ -554,6 +554,7 @@
 				on = FALSE
 				update_icon()
 				return
+/// Hook for manufacturing from precursor P by H. Does nothing by default.
 /obj/structure/assembler/proc/manufacture(var/obj/item/stack/precursor/P,var/mob/living/human/H)
 	return
 

@@ -18,6 +18,7 @@
 	var/tmp/air_approach_told = null
 
 // The plane's footprint as list(min x, min y, max x, max y), or null.
+/// Returns the bounding box of the aircraft's frames, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_approach_bounds()
 	var/list/B = null
 	for (var/obj/structure/vehicleparts/frame/F in frames())
@@ -34,6 +35,7 @@
 	return B
 
 // Once a second in the air (flight_watch_tick): what lies ahead over the edge.
+/// Updates what lies ahead of the aircraft toward the edge of the land.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_approach_tick()
 	if (!airborne() || !air_edge_travel_on() || air_crossing_asking)
 		air_approach = null
@@ -69,6 +71,7 @@
 
 // What would stop her flying over the edge on this route, or null. The
 // crew's own checks still run at the edge.
+/// Returns the reason the aircraft cannot make the flight along route, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_approach_refusal(list/route)
 	if (tow_in || tow_out)
 		return "cast off the tow line first"
@@ -81,5 +84,6 @@
 	return null
 
 // What the HUD shows, or null with no edge ahead.
+/// Returns the current edge approach reading, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/edge_approach_reading()
 	return air_approach

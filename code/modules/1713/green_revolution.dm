@@ -83,6 +83,7 @@
 	var/pest_proof = FALSE // sprayed with pesticide: mice leave its crop alone
 
 // A living sown crop takes the spray once. TRUE when it was protected now.
+/// Protects the plant with pesticide. Returns TRUE when it was newly treated.
 /obj/structure/farming/plant/proc/pesticide_treat()
 	if (vstatic || wild || pest_proof || stage > readyStageMax)
 		return FALSE
@@ -151,10 +152,12 @@
 	var/spray_reach = 0 // tiles around the target it treats
 	var/spray_time = 10
 
+/// Returns TRUE when the container holds a usable farm treatment.
 /obj/item/weapon/reagent_containers/glass/farm_chemical/proc/holds_treatment()
 	return reagents && (reagents.has_reagent("pesticide", PESTICIDE_DOSE) || reagents.has_reagent("herbicide", HERBICIDE_DOSE) || crop_holds_fungicide(reagents) || holds_glyphosate(reagents))
 
 // Treats the tiles within spray_reach of centre. Returns the units used.
+/// Sprays the treatment on all turfs around centre. Returns the number of things treated.
 /obj/item/weapon/reagent_containers/glass/farm_chemical/proc/treat_area(turf/centre)
 	. = 0
 	if (!centre)
@@ -162,6 +165,7 @@
 	for (var/turf/T in range(spray_reach, centre))
 		. += farm_chemical_treat_turf(T, reagents)
 
+/// Sprays turf T for user. Returns TRUE when the action was handled.
 /obj/item/weapon/reagent_containers/glass/farm_chemical/proc/try_treat(turf/T, mob/user)
 	if (!T || !user || user.a_intent == I_HARM || !holds_treatment())
 		return FALSE
@@ -214,6 +218,7 @@
 	w_class = ITEM_SIZE_NORMAL
 
 // Spreads one dose over the plot around T. Returns the tiles fed.
+/// Spreads one dose of synthetic fertilizer on turf T. Returns the amount applied.
 /obj/item/weapon/reagent_containers/glass/fertilizer_sack/proc/spread(turf/T)
 	if (!reagents || !reagents.has_reagent("synthetic_fertilizer", SACK_DOSE))
 		return 0
@@ -221,6 +226,7 @@
 	if (.)
 		reagents.remove_reagent("synthetic_fertilizer", SACK_DOSE)
 
+/// Lets user spread fertilizer from the sack on turf T. Returns TRUE when the action was handled.
 /obj/item/weapon/reagent_containers/glass/fertilizer_sack/proc/try_spread(turf/T, mob/user)
 	if (!istype(T, /turf/floor/dirt) || !user || user.a_intent == I_HARM)
 		return FALSE
@@ -271,6 +277,7 @@
 /proc/crop_duster_reagents()
 	return list("pesticide", "synthetic_fertilizer", "superphosphate")
 
+/// Returns TRUE when the hopper holds enough of a dusting chemical.
 /obj/item/crop_duster_hopper/proc/loaded()
 	if (!reagents)
 		return FALSE
@@ -302,6 +309,7 @@
 
 // Treats one tile from H: pesticide on its crops, fertilizer on ploughed soil.
 // Returns TRUE when it used any of its load.
+/// Dusts turf T with the hopper's contents. Returns TRUE when something was treated.
 /obj/item/crop_duster_hopper/proc/dust_tile(turf/T)
 	. = FALSE
 	if (!T || !reagents)
@@ -326,6 +334,7 @@
 			reagents.remove_reagent(id, CROP_DUST_DOSE)
 			return TRUE
 
+/// Returns the list of crop duster hoppers mounted on the aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/crop_hoppers()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in frames())
@@ -334,6 +343,7 @@
 				. += H
 
 // The ground tile just behind the middle of the plane, or null.
+/// Returns the ground turf behind the aircraft that crop dusting covers, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/crop_dust_ground()
 	var/ground = ground_z()
 	var/turf/centre = footprint_centre()
@@ -344,6 +354,7 @@
 	return behind ? behind : T
 
 // Why the hoppers cannot spray now, or null when they can.
+/// Returns the reason the aircraft cannot dust crops now, or null when it can.
 /obj/structure/vehicleparts/axis/aircraft/proc/crop_dust_refusal(list/hoppers)
 	if (!length(hoppers))
 		return "There is no crop duster hopper under her."
@@ -364,6 +375,7 @@
 	return null
 
 // Starts spraying. Null when the hoppers opened, else why not.
+/// Starts crop dusting by user. Returns a refusal text, or null when spraying began.
 /obj/structure/vehicleparts/axis/aircraft/proc/spray_crops(mob/living/user)
 	var/list/hoppers = crop_hoppers()
 	var/refusal = crop_dust_refusal(hoppers)
@@ -378,6 +390,7 @@
 	return null
 
 // One pass: the swath across the heading behind the plane. Returns the tiles treated.
+/// Dusts one swath of fields under the aircraft. Returns the number of tiles treated.
 /obj/structure/vehicleparts/axis/aircraft/proc/crop_dust_pass(list/hoppers, list/done)
 	. = 0
 	var/turf/T = crop_dust_ground()
@@ -394,6 +407,7 @@
 
 // One pass now and, while she flies low with a load left, the next one on a
 // timer; at most CROP_DUST_PASSES passes in all.
+/// Runs one step of crop dusting, repeating while the aircraft is low and hoppers have contents.
 /obj/structure/vehicleparts/axis/aircraft/proc/crop_dust_step(list/hoppers, list/done, pass)
 	if (QDELETED(src))
 		return

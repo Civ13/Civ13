@@ -71,11 +71,13 @@
 	if (detergent_ticks > 0)
 		to_chat(user, SPAN_NOTICE("A dose of [detergent_name] is loaded for the next wash."))
 
+/// Returns TRUE when the machine is anchored and has enough piped water for a wash.
 /obj/machinery/washing_machine/proc/wash_water_available()
 	if (fluid_networks_dirty)
 		fluid_rebuild_networks()
 	return anchored && fluid_network_of(src) && water_stored >= WASHING_MACHINE_WATER
 
+/// Takes the water for a wash from the pipe supply. Returns FALSE if there is not enough.
 /obj/machinery/washing_machine/proc/reserve_wash_water()
 	if (!needs_pipe_water)
 		return TRUE
@@ -111,6 +113,7 @@
 	complete_wash()
 
 // A finished cycle cleans everything still inside, like washing it at a sink.
+/// Finishes the wash, cleaning blood and fleas from what is inside.
 /obj/machinery/washing_machine/proc/complete_wash()
 	for(var/atom/A in washing)
 		if (QDELETED(A) || A.loc != src)
@@ -158,6 +161,7 @@
 	update_icon()
 
 // Takes one dose from a soap bar or detergent box for the next cycle.
+/// Loads detergent W into the machine for user. Returns FALSE if busy or already loaded.
 /obj/machinery/washing_machine/proc/load_detergent(obj/item/W, mob/user)
 	if (state == 5)
 		to_chat(user, SPAN_WARNING("\The [src] is busy."))

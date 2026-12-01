@@ -49,6 +49,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 		return null
 	return "\The [I] is not metal."
 
+/// Plates this item in the given metal. Returns FALSE if it is already plated or the metal is unknown.
 /obj/item/proc/apply_plating(metal)
 	var/list/data = plating_metals[metal]
 	if (!data || plating)
@@ -60,6 +61,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	return TRUE
 
 // Health a worn plated item actually loses out of amount.
+/// Returns amount scaled by the plating's wear factor.
 /obj/item/proc/plating_wear(amount)
 	if (!plating || !plating_metals[plating])
 		return amount
@@ -121,20 +123,24 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	else
 		icon_state = "centrifuge"
 
+/// Returns the item being plated, or null.
 /obj/structure/plating_bath/proc/workpiece()
 	for (var/obj/item/I in contents)
 		return I
 	return null
 
+/// Returns the amount of sulphuric acid in the bath.
 /obj/structure/plating_bath/proc/acid()
 	return reagents.get_reagent_amount("sacid")
 
+/// Releases the bath's power draw.
 /obj/structure/plating_bath/proc/plating_release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
 // Why the bath cannot start a coat on I right now, or null.
+/// Returns the reason item I cannot be plated now, or null when it can.
 /obj/structure/plating_bath/proc/start_refusal(obj/item/I)
 	if (workpiece())
 		return "\The [src] is already plating something."
@@ -149,12 +155,14 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 		return "\The [src] must be secured in place."
 	return null
 
+/// Starts plating item I in the bath.
 /obj/structure/plating_bath/proc/start_coat(obj/item/I)
 	I.forceMove(src)
 	progress = 0
 	processing_objects |= src
 	update_icon()
 
+/// Hangs a sheet of S as the anode. Returns FALSE if it cannot.
 /obj/structure/plating_bath/proc/hang_anode(obj/item/stack/material/S)
 	var/metal = plating_metal_of_sheet(S)
 	if (!metal || anode || !S.use(1))
@@ -183,6 +191,7 @@ var/global/list/plating_base_materials = list("iron", "steel", "bronze", "brass"
 	finish_coat(I)
 	return PROCESS_KILL
 
+/// Finishes the coat on item I, using up acid and the anode.
 /obj/structure/plating_bath/proc/finish_coat(obj/item/I)
 	reagents.remove_reagent("sacid", PLATING_ACID_PER_COAT)
 	var/metal = anode

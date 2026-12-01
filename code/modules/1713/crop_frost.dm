@@ -54,6 +54,7 @@
 	return null
 
 // TRUE for a crop the frost can hurt.
+/// Returns TRUE when frost can damage this plant.
 /obj/structure/farming/plant/proc/frost_tender()
 	if (vstatic || winter_hardy || stage > readyStageMax)
 		return FALSE
@@ -62,6 +63,7 @@
 	return TRUE
 
 // "", "frost" or "freeze": what tonight's cold does to this crop under its cover.
+/// Returns the frost level the plant is exposed to now, or an empty string when it is sheltered or warm.
 /obj/structure/farming/plant/proc/frost_now()
 	var/turf/T = get_turf(src)
 	var/area/A = T ? T.loc : null
@@ -78,6 +80,7 @@
 	return ""
 
 // Each growth tick (water_proc in farming.dm). TRUE when the cold killed it.
+/// Applies one frost check to the plant, damaging it if it is exposed. Returns TRUE if frost hit.
 /obj/structure/farming/plant/proc/frost_plant_step()
 	update_frost_cover()
 	if (!frost_tender())
@@ -97,6 +100,7 @@
 	return FALSE
 
 // Draw the cover: mulch under the crop, row cover and cloche over it.
+/// Redraws the plant's frost cover overlay if it changed.
 /obj/structure/farming/plant/proc/update_frost_cover()
 	if (frost_cover_drawn == frost_cover)
 		return
@@ -118,6 +122,7 @@
 	update_frost_cover()
 
 // Cover a crop. TRUE when it was handled.
+/// Covers the plant with stack S to protect it from frost. Returns TRUE when handled.
 /obj/structure/farming/plant/proc/apply_frost_cover(obj/item/stack/S, mob/user)
 	var/list/cover = crop_frost_cover_for(S)
 	if (!cover || vstatic || istype(src, /obj/structure/farming/plant/tree))
@@ -135,6 +140,7 @@
 	return TRUE
 
 // Take the cover off and give back what it was made of.
+/// Removes the plant's frost cover, returning the material to user's tile. Returns FALSE if none.
 /obj/structure/farming/plant/proc/remove_frost_cover(mob/user)
 	if (!frost_cover)
 		return FALSE

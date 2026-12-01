@@ -42,10 +42,12 @@
 	var/tmp/ram_tick = -1
 	var/tmp/ram_speed = 0
 
+/// Returns the direction the vehicle is ramming, accounting for reversing.
 /obj/structure/vehicleparts/axis/proc/ram_dir()
 	return reverse ? OPPOSITE_DIR(dir) : dir
 
 // The frames of this vehicle with no frame of their own vehicle ahead of them.
+/// Returns the frames at the leading edge of the vehicle in its ramming direction.
 /obj/structure/vehicleparts/axis/proc/ram_leading_frames()
 	var/list/lead = list()
 	var/m_dir = ram_dir()
@@ -62,6 +64,7 @@
 	return lead
 
 // The whole ram force of this vehicle at its present gear.
+/// Returns the ramming force from the vehicle's weight and speed.
 /obj/structure/vehicleparts/axis/proc/ram_force()
 	var/gear = ram_tick == world.time ? ram_speed : currentspeed
 	if (gear <= 0)
@@ -70,6 +73,7 @@
 
 // FR is about to move onto T. Hits the building parts there. Returns TRUE when
 // the way is clear (nothing to hit, or everything gave way).
+/// Rams what stands on T with frame FR. Returns TRUE if the way is clear or was cleared.
 /obj/structure/vehicleparts/axis/proc/vehicle_ram(obj/structure/vehicleparts/frame/FR, turf/T)
 	var/heavy = istype(src, /obj/structure/vehicleparts/axis/heavy)
 	var/list/parts = vehicle_ram_blockers(T, heavy)
@@ -108,6 +112,7 @@
 	return FALSE
 
 // The blow comes back on the leading hull plate of FR and on everyone aboard.
+/// Damages the front plate of frame FR for the force absorbed by a ram.
 /obj/structure/vehicleparts/axis/proc/ram_feedback(obj/structure/vehicleparts/frame/FR, absorbed)
 	if (absorbed <= 0)
 		return

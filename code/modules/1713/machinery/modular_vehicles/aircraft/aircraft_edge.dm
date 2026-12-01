@@ -169,6 +169,7 @@
 
 // Called by do_vehicle_check when she meets the map edge. TRUE when she has
 // set off over it (the flight runs on its own); FALSE leaves her at the edge.
+/// Flies the aircraft on over the map edge in direction m_dir when edge travel is on. Returns TRUE when handled.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_edge_fly_on(m_dir)
 	if (!air_edge_travel_on() || !driver || air_crossing_asking || air_crossing_hold > world.time)
 		return FALSE
@@ -189,6 +190,7 @@
 	addtimer(CALLBACK(src, PROC_REF(air_edge_cross), route, driver), 1)
 	return TRUE
 
+/// Starts a crossing along the given route for pilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_edge_cross(list/route, mob/living/human/pilot)
 	air_edge_along = route[3]
 	var/result = air_cross(route[1], route[4], pilot)

@@ -82,36 +82,45 @@
 	release_power()
 	return ..()
 
+/// Returns the free space left in the reservoir.
 /obj/structure/hydroponics_tray/proc/reservoir_free()
 	return max(0, HYDROPONICS_RESERVOIR - water_units - nutrient_units)
 
+/// Returns TRUE while a crop is growing but not yet ready.
 /obj/structure/hydroponics_tray/proc/growing()
 	return crop && stage >= 1 && stage < HYDROPONICS_READY_STAGE
 
+/// Returns TRUE when the crop is ready to harvest.
 /obj/structure/hydroponics_tray/proc/ready()
 	return crop && stage == HYDROPONICS_READY_STAGE
 
+/// Returns TRUE when the crop has died.
 /obj/structure/hydroponics_tray/proc/dead()
 	return crop && stage >= HYDROPONICS_DEAD_STAGE
 
+/// Returns TRUE when the reservoir holds enough water and nutrient for a growth cycle.
 /obj/structure/hydroponics_tray/proc/can_pay_cycle()
 	return water_units >= HYDROPONICS_CYCLE_WATER && nutrient_units >= HYDROPONICS_CYCLE_NUTRIENT
 
+/// Starts processing the tray when it has a living crop.
 /obj/structure/hydroponics_tray/proc/start_processing()
 	if (crop && !dead() && !registered)
 		last_tick = world.time
 		processing_objects |= src
 		registered = TRUE
 
+/// Stops processing the tray.
 /obj/structure/hydroponics_tray/proc/stop_processing()
 	processing_objects -= src
 	registered = FALSE
 
+/// Releases the power the tray was drawing and marks it unpowered.
 /obj/structure/hydroponics_tray/proc/release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
+/// Removes the crop and resets the growth state.
 /obj/structure/hydroponics_tray/proc/clear_crop()
 	crop = null
 	stage = 0
@@ -121,6 +130,7 @@
 	release_power()
 	update_icon()
 
+/// Kills the crop, giving the reason, and stops processing.
 /obj/structure/hydroponics_tray/proc/kill_crop(reason = "dead")
 	if (!crop)
 		return
@@ -132,6 +142,7 @@
 	update_icon()
 
 // Same outdoor weather that kills field crops; a roof or indoor area shelters the tray.
+/// Returns the weather that harms an exposed tray outdoors, or null when sheltered.
 /obj/structure/hydroponics_tray/proc/weather_exposure()
 	var/turf/T = get_turf(src)
 	var/area/A = get_area(T)
@@ -155,6 +166,7 @@
 	return advance(elapsed)
 
 // One bounded step; no catch-up loop. Returns PROCESS_KILL once nothing can change.
+/// Advances growth by the elapsed time, spending water and nutrient each cycle.
 /obj/structure/hydroponics_tray/proc/advance(elapsed)
 	var/exposure = weather_exposure()
 	if (exposure)
@@ -249,11 +261,13 @@
 		return
 	examine(H)
 
+/// Returns TRUE when W can be used to harvest the crop.
 /obj/structure/hydroponics_tray/proc/is_harvest_tool(obj/item/W)
 	return is_tool(W, TOOL_HATCHET) || istype(W, /obj/item/weapon/attachment/bayonet) || is_tool(W, TOOL_KNIFE) || istype(W, /obj/item/weapon/material/scythe)
 
 // Harvest authority is retired before any output is created, so a repeated
 // request emits nothing. Accepted yield: two seeds and one to three produce.
+/// Harvests the ready crop for user, optionally with a set produce count. Returns TRUE on success.
 /obj/structure/hydroponics_tray/proc/harvest(mob/user, produce_count = null)
 	if (!ready())
 		return FALSE
@@ -279,6 +293,7 @@
 		to_chat(user, SPAN_NOTICE("You harvest the [harvested] from \the [src]."))
 	return TRUE
 
+/// Plants seeds S in the tray for user. Returns TRUE on success.
 /obj/structure/hydroponics_tray/proc/plant_seed(mob/user, obj/item/stack/farming/seeds/S)
 	if (crop)
 		to_chat(user, SPAN_WARNING("\The [src] already has a crop. Harvest or clear it first."))
@@ -304,6 +319,7 @@
 	return TRUE
 
 // Only water is taken from the donor; anything else stays in it.
+/// Pours water from container C into the reservoir for user. Returns the amount added.
 /obj/structure/hydroponics_tray/proc/fill_water(mob/user, obj/item/weapon/reagent_containers/C)
 	var/available = C.reagents ? C.reagents.get_reagent_amount("water") : 0
 	if (available <= 0)
@@ -323,6 +339,7 @@
 
 // Empties the reservoir in place so a tray filled with only one ingredient
 // can be refilled with both. Nothing is refunded; the tray is kept.
+/// Empties the reservoir for user. Returns TRUE if there was anything to drain.
 /obj/structure/hydroponics_tray/proc/drain_reservoir(mob/user)
 	if (water_units <= 0 && nutrient_units <= 0)
 		to_chat(user, SPAN_WARNING("\The [src]'s reservoir is already empty."))
@@ -348,6 +365,7 @@
 		return
 	drain_reservoir(user)
 
+/// Adds compost item I to the reservoir as nutrient. Returns TRUE on success.
 /obj/structure/hydroponics_tray/proc/add_compost(mob/user, obj/item/I)
 	if (reservoir_free() < HYDROPONICS_COMPOST_NUTRIENT)
 		to_chat(user, SPAN_WARNING("\The [src]'s reservoir has no room for more nutrient."))

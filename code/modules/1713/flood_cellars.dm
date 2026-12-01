@@ -62,6 +62,7 @@ var/global/list/cellar_pumps = list()
 
 /obj/structure/var/cellar_reach = 0
 
+/// Returns TRUE when something is pumping out this structure's cellar. FALSE by default.
 /obj/structure/proc/cellar_pumping()
 	return FALSE
 
@@ -256,6 +257,7 @@ var/global/list/cellar_pumps = list()
 	flood_draw_revision++
 
 // Bail out seepage with an open container.
+/// Bails seeping water on turf T into this container for user. Returns TRUE when the action was handled.
 /obj/item/weapon/reagent_containers/glass/proc/try_bail(turf/T, mob/user)
 	if (!istype(T) || !is_open_container() || istype(src, /obj/item/weapon/reagent_containers/glass/fire_extinguisher) || user.a_intent == I_HARM)
 		return FALSE

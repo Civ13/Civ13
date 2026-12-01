@@ -392,6 +392,7 @@ var/global/list/fishing_grounds_published = null
 // Bait: raw meat or raw fish cut onto a line.
 /obj/item/weapon/fishing/var/bait_uses = 0
 
+/// Returns TRUE when item I can be used as fishing bait.
 /obj/item/weapon/fishing/proc/is_bait(obj/item/I)
 	return istype(I, /obj/item/weapon/reagent_containers/food/snacks/meat) || istype(I, /obj/item/weapon/reagent_containers/food/snacks/rawfish)
 

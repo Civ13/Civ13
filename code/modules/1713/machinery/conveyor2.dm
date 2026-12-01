@@ -33,6 +33,7 @@
 
 // Forward and backward movement follow the facing. Corner pieces carry
 // clockwise when running forward.
+/// Sets the forward and backward directions of the belt from its dir.
 /obj/machinery/conveyor/proc/set_belt_dirs()
 	if(dir & (dir-1)) // Diagonal. Forwards is *away* from dir, curving to the right.
 		forwards = turn(dir, 135)
@@ -54,6 +55,7 @@
 	processing_objects -= src
 	..()
 
+/// Sets the belt's movement direction from its operating state.
 /obj/machinery/conveyor/proc/setmove()
 	if(operating == 1)
 		movedir = forwards
@@ -66,6 +68,7 @@
 
 // A belt placed on a line takes the run state of its linked switch. Linked
 // switches share one position, so the first one found speaks for the line.
+/// Copies the position of the switch with the same id to this belt.
 /obj/machinery/conveyor/proc/sync_with_switch()
 	if(!id)
 		return
@@ -75,6 +78,7 @@
 			setmove()
 			return
 
+/// Updates the belt's icon and movement from its state.
 /obj/machinery/conveyor/proc/update()
 	if(!operable)
 		icon_state = "conveyor-broken"
@@ -141,6 +145,7 @@
 
 // make the conveyor broken
 // also propagate inoperability to any connected conveyor with the same ID
+/// Marks the belt as broken and updates it and the belt ahead.
 /obj/machinery/conveyor/proc/broken()
 	operable = 0
 	update()
@@ -156,6 +161,7 @@
 
 //set the operable var if ID matches, propagating in the given direction
 
+/// Sets whether the belt is operable for the matching id, passing it on down the line.
 /obj/machinery/conveyor/proc/set_operable(stepdir, match_id, op)
 
 	if(id != match_id || operable == op)
@@ -214,6 +220,7 @@
 	operated = 1
 	update()
 
+/// Updates the switch's icon from its position.
 /obj/machinery/conveyor_switch/proc/update()
 
 	if(position<0)

@@ -75,10 +75,12 @@
 	computer_lan_changed()
 	update_icon()
 
+/// Returns TRUE when the dish is anchored on data cable and powered.
 /obj/structure/data_dish/proc/powered()
 	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
 
 // Other working dishes the relay chain over this one reaches.
+/// Returns the other dishes linked to this one through the relay chain.
 /obj/structure/data_dish/proc/linked_dishes()
 	. = list()
 	if (!powered())
@@ -95,6 +97,7 @@
 				break
 
 // The networks across the sky from N.
+/// Returns the networks reachable from network N through linked dishes.
 /obj/structure/data_dish/proc/far_networks(datum/data_network/N)
 	. = list()
 	if (computer_lan_network_at(loc) != N)

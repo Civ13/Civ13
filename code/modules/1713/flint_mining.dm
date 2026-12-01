@@ -101,6 +101,7 @@
 	default_material = "flint"
 	force_divisor = 0.45
 
+/// Returns TRUE when item I is suitable for striking flint, a stone or an unsharpened flint.
 /obj/item/weapon/flint/proc/is_hammerstone(obj/item/I)
 	if (istype(I, /obj/item/stack/material/stone))
 		return TRUE
@@ -109,6 +110,7 @@
 		return !F.sharpened
 	return FALSE
 
+/// Returns TRUE when H still holds the hammer and can reach this flint to knap it.
 /obj/item/weapon/flint/proc/knap_reachable(mob/living/human/H, obj/item/hammer)
 	if (QDELETED(src) || QDELETED(hammer) || hammer.loc != H || H.get_active_hand() != hammer || H.stat != CONSCIOUS || H.incapacitated())
 		return FALSE
@@ -120,6 +122,7 @@
 		return
 	..()
 
+/// Lets H pick a knapping recipe and work this flint with hammer.
 /obj/item/weapon/flint/proc/knap(mob/living/human/H, obj/item/hammer)
 	if (!H.may_do_after || !knap_reachable(H, hammer))
 		return
@@ -228,6 +231,7 @@
 		qdel(F)
 	addtimer(CALLBACK(src, PROC_REF(snuff)), 5 SECONDS)
 
+/// Puts out the striker flame and turns off its light.
 /obj/item/weapon/flame/lighter/striker/proc/snuff()
 	if (!lit)
 		return
@@ -241,6 +245,7 @@
 	var/gunflint_shots = -1 // -1 = a fresh flint, rolled on first use
 	var/tmp/gunflint_aim_check = FALSE // aiming asks special_check without firing
 
+/// Returns how many shots the gunflint has left, rolling its lifetime on first use.
 /obj/item/weapon/gun/projectile/flintlock/proc/gunflint_left()
 	if (gunflint_shots < 0)
 		gunflint_shots = rand(GUNFLINT_SHOTS_MIN, GUNFLINT_SHOTS_MAX)

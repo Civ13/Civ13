@@ -68,6 +68,7 @@
 		return TRUE
 	return ..()
 
+/// Finishes hollowing the log into a dugout canoe for user.
 /obj/structure/dugout_log/proc/finish(mob/user)
 	var/obj/structure/vehicle/raft/dugout/C = new(get_turf(src))
 	C.dir = dir
@@ -109,6 +110,7 @@
 	var/seat_lift = DUGOUT_SEAT_LIFT
 	var/booms_fitted = FALSE             // Outrigger booms and float laid on, not yet lashed (naval/outrigger_canoe.dm).
 
+/// Returns TRUE when the driver holds a paddle.
 /obj/structure/vehicle/raft/dugout/proc/paddling()
 	return driver && (istype(driver.l_hand, /obj/item/weapon/paddle) || istype(driver.r_hand, /obj/item/weapon/paddle))
 
@@ -153,6 +155,7 @@
 
 // The hull's own look. An outrigger's sheet is three tiles square with the
 // hull in the middle, so it is drawn a tile down and left of where it stands.
+/// Sets the canoe's icon and offsets depending on whether outrigger booms are fitted.
 /obj/structure/vehicle/raft/dugout/proc/dress_hull()
 	if (booms_fitted)
 		icon = OUTRIGGER_ICON
@@ -179,6 +182,7 @@
 
 // One paddler sits amidships; two sit fore and aft. Lying east or west the hull
 // is drawn low on its tile, so they are lifted to keep their feet inside it.
+/// Positions the riders aboard in their paddling seats.
 /obj/structure/vehicle/raft/dugout/proc/seat_paddlers()
 	var/list/aboard = list()
 	for (var/mob/living/M in ontop)

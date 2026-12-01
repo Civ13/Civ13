@@ -77,6 +77,7 @@
 	candidate["garage_purchase"]["status"] = "complete"
 	return commit(candidate)
 
+/// Returns TRUE when the private car bay of session S is free of vehicles, parts and obstructions.
 /obj/map_metadata/extraction_survival/proc/car_bay_clear(datum/extraction_session/S)
 	var/turf/anchor = garage_anchor(S)
 	if (!anchor || S.garage_vehicle || S.garage_parts.len) return FALSE
@@ -88,9 +89,11 @@
 				if (!istype(O, /atom/movable/lighting_overlay)) return FALSE
 	return TRUE
 
+/// Asks H to confirm buying a car with workshop parts. Returns the chosen answer.
 /obj/map_metadata/extraction_survival/proc/confirm_car_purchase(mob/living/human/H)
 	return WWinput(H, "Buy a Piccolino for 25 workshop parts? The car has no fuel. Your level-two private bay must be clear. If the build is interrupted, your account is frozen until staff sort it out.", "Private garage", "Cancel", list("Buy car", "Cancel")) == "Buy car"
 
+/// Buys a car for H in exchange for workshop parts when the bay is clear. Returns TRUE on success.
 /obj/map_metadata/extraction_survival/proc/buy_car(mob/living/human/H)
 	if (!owned(H) || H.stat != CONSCIOUS) return FALSE
 	var/datum/extraction_session/S = H.extraction_session

@@ -17,14 +17,17 @@
 	var/stored_urine = 0
 
 // Whether this fixture keeps its waste in a pit that can be dug out.
+/// Returns TRUE when the latrine keeps its waste, that is it is not plumbed.
 /obj/structure/toilet/proc/keeps_waste()
 	return !is_plumbed()
 
+/// Returns TRUE when the latrine pit is full of night soil.
 /obj/structure/toilet/proc/latrine_full()
 	return night_soil >= LATRINE_CAPACITY
 
 // Takes one load of waste V into the pit. A full pit overflows: V is left on
 // the ground beside it. Returns TRUE when the pit took it.
+/// Takes item V into the pit as night soil. Returns TRUE if it fit, otherwise drops it on the floor.
 /obj/structure/toilet/proc/take_night_soil(obj/item/V)
 	if (!latrine_full())
 		night_soil++
@@ -35,6 +38,7 @@
 	return FALSE
 
 // Adds urine to the pit; what it cannot hold spills on the ground.
+/// Adds amount of urine to the latrine, up to its capacity.
 /obj/structure/toilet/proc/take_urine(amount)
 	if (amount <= 0)
 		return
@@ -46,6 +50,7 @@
 			new /obj/effect/decal/cleanable/urine(T)
 
 // Whether a hand can reach into the pit: an outhouse must be open.
+/// Returns TRUE when user can reach into the latrine, for example an outhouse that is open.
 /obj/structure/toilet/proc/latrine_reachable(mob/user)
 	if (istype(src, /obj/structure/toilet/outhouse) && !open)
 		to_chat(user, SPAN_NOTICE("Open \the [src] first."))
@@ -54,6 +59,7 @@
 
 // Shovel: digs out one load of night soil. Open container: draws off urine.
 // Returns TRUE when I was used on the pit.
+/// Handles item I used on the latrine by user, such as digging out night soil. Returns TRUE when handled.
 /obj/structure/toilet/proc/latrine_waste_tool(obj/item/I, mob/living/user)
 	if (!keeps_waste() || !I || !user)
 		return FALSE
@@ -65,6 +71,7 @@
 		return TRUE
 	return FALSE
 
+/// Digs night soil out of the pit using shovel I for user.
 /obj/structure/toilet/proc/dig_night_soil(obj/item/I, mob/living/user)
 	if (!latrine_reachable(user))
 		return
@@ -82,6 +89,7 @@
 		H.soil(2, DIRTY_HANDS_WASTE)
 	user.visible_message(SPAN_NOTICE("[user] digs a shovelful of night soil out of \the [src]."), SPAN_NOTICE("You dig a shovelful of night soil out of \the [src][night_soil <= 0 ? ". It is empty now" : ""]."))
 
+/// Draws stored urine into container RC for user.
 /obj/structure/toilet/proc/draw_urine(obj/item/weapon/reagent_containers/RC, mob/living/user)
 	if (!latrine_reachable(user))
 		return
@@ -105,6 +113,7 @@
 		H.soil(0, DIRTY_HANDS_WASTE)
 	user.visible_message(SPAN_NOTICE("[user] draws off some urine from \the [src] with \the [RC]."), SPAN_NOTICE("You draw off [amount] units of urine from \the [src] into \the [RC]."))
 
+/// Tells user how full the latrine pit looks when they are close.
 /obj/structure/toilet/proc/latrine_examine(mob/user)
 	if (!keeps_waste() || get_dist(src, user) > 2)
 		return

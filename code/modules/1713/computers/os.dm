@@ -5,6 +5,7 @@
 	"mail_subj" = "Subject",
 	"mail_msg" = "Message",
 )
+/// Resets the temporary form variables for mail to their defaults.
 /obj/structure/computer/proc/reset_tmp_vars()
 	tmp_comp_vars = list(
 		"mail_rec" = "Recipient",
@@ -12,6 +13,7 @@
 		"mail_subj" = "Subject",
 		"mail_msg" = "Message",
 	)
+/// Builds and shows the computer's HTML screen to user.
 /obj/structure/computer/proc/do_html(mob/user)
 	var/os = {"
 			<!DOCTYPE html>
@@ -29,6 +31,7 @@
 /obj/structure/computer/var/tmp/datum/program/active_console_program
 /obj/structure/computer/var/tmp/console_session_generation = 0
 
+/// Returns TRUE when H is able to operate this console.
 /obj/structure/computer/proc/console_operator_ready(mob/living/human/H)
 	if (!istype(H) || QDELETED(H) || QDELETED(src) || !active || H.stat || H.lying || H.restrained() || !H.can_use_hands())
 		return FALSE
@@ -85,6 +88,7 @@
 	if (H == user && console_operator_ready(H))
 		do_html(H)
 
+/// Boots the named operating system and builds its main menu.
 /obj/structure/computer/proc/boot(operatingsystem = "none")
 	if (operatingsystem == "unga OS 94" || operatingsystem == "unga OS 94 Law Enforcement Edition")
 		var/subt = ""

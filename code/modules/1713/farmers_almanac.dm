@@ -150,6 +150,7 @@ var/global/list/farmers_almanac_seed_cache = null
 	user.visible_message("<span class='notice'>[user] leafs through [src].</span>", "<span class='notice'>You leaf through [src].</span>")
 	show_browse(user, almanac_text(A, get_temp(user), T), "window=farmers_almanac;size=520x640")
 
+/// Builds the almanac page text for area A, local temperature and sky conditions at sky_at.
 /obj/item/weapon/farmers_almanac/proc/almanac_text(area/A, local_temp, turf/sky_at)
 	var/climate = A.climate
 	var/inside = (A.location == AREA_INSIDE)

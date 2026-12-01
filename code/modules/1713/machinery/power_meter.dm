@@ -66,12 +66,14 @@ var/global/list/power_meters = list()
 /obj/structure/power_meter/persistence_runtime_var(key)
 	return (key in list("supply_log", "demand_log", "served_log", "shortage_grid", "shortage_since", "shortage_announced", "readers", "registered")) || ..()
 
+/// Returns TRUE when the meter is secured on a cable and registered.
 /obj/structure/power_meter/proc/in_service()
 	return registered && anchored && isturf(loc) && powersource && isturf(powersource.loc) && powersource.loc == loc && (src in powersource.connections)
 
 /obj/structure/power_meter/update_icon()
 	icon_state = in_service() ? "terminal_on" : "terminal"
 
+/// Connects the meter to the cable on its turf. Returns FALSE if it cannot.
 /obj/structure/power_meter/proc/attach_cable()
 	if (!anchored || !isturf(loc))
 		return FALSE
@@ -88,6 +90,7 @@ var/global/list/power_meters = list()
 	..()
 	update_icon()
 
+/// Disconnects the meter from its cable and clears its logs.
 /obj/structure/power_meter/proc/detach_cable()
 	if (powersource)
 		powersource.connections -= src
@@ -121,6 +124,7 @@ var/global/list/power_meters = list()
 // A short, one-off refusal is shown but cannot trigger the audible warning.
 // Each connected meter warns once after five seconds, then rearms at recovery
 // or when it starts monitoring a different component.
+/// Tracks whether the grid has been short of power, raising an alarm if so, for now, shed and network.
 /obj/structure/power_meter/proc/shortage_alarm(now, shed, network)
 	if (!network || shortage_grid != network || shed <= 0)
 		shortage_grid = network
@@ -136,6 +140,7 @@ var/global/list/power_meters = list()
 	return TRUE
 
 // Called once a second by the civ_generation process.
+/// Takes one reading of supply, served power and shortage from the cable.
 /obj/structure/power_meter/proc/sample()
 	var/supply = 0
 	var/served = 0
@@ -175,6 +180,7 @@ var/global/list/power_meters = list()
 			ui_interact(M, force_open = FALSE)
 
 // The meter's window: live readings and a one-minute chart as panel sections.
+/// Returns the panel sections showing the meter's readings.
 /obj/structure/power_meter/proc/report_sections()
 	if (!in_service())
 		return list(panel_section("Readings", empty = "Not connected. Secure it on a cable with a wrench."))
@@ -251,6 +257,7 @@ var/global/list/power_meters = list()
 
 // Only set priority for machines the operator can actually reach, and recheck
 // physical and electrical ownership after the player dismisses the picker.
+/// Returns TRUE when H can reach this meter to set the priority of load.
 /obj/structure/power_meter/proc/priority_load_reachable(mob/living/human/H, obj/structure/load)
 	return istype(H) && H.stat == CONSCIOUS && !H.restrained() && H.z == z && H.Adjacent(src) && in_service() && istype(load) && !QDELETED(load) && H.z == load.z && H.Adjacent(load) && load.powerneeded > 0 && load.powersource && load.cable_reach(load.powersource) && (load in load.powersource.connections)
 

@@ -341,6 +341,7 @@
 	if (amount > 0)
 		radiation = min(radiation + amount, CROP_MUTATION_RADIATION + 2) // below the 8 that burns a crop
 
+/// Updates the seed stack's name to include its strain name.
 /obj/item/stack/farming/seeds/proc/update_strain_name()
 	name = strain_name ? "[initial(name)] ([strain_name])" : initial(name)
 
@@ -365,6 +366,7 @@
 		return
 	return ..()
 
+/// Lets user name this seed strain. Returns FALSE if it cannot be named.
 /obj/item/stack/farming/seeds/proc/name_strain(mob/user)
 	if (!strain_name)
 		to_chat(user, SPAN_WARNING("These are common seeds. Improve them by selection before you name their strain."))
@@ -385,6 +387,7 @@
 	return TRUE
 
 // Sowing carries the strain into the crop (farming.dm spawn_plant).
+/// Copies this seed's traits onto the sown plant P.
 /obj/item/stack/farming/seeds/proc/sow_genes(obj/structure/farming/plant/P)
 	if (istype(P))
 		crop_genes_copy(src, P)
@@ -396,6 +399,7 @@
 // ---- crops -------------------------------------------------------------------
 
 // Seed selection, called by the harvest in farming.dm before the seed is made.
+/// Handles the genetics part of a harvest by user, with the given bonus.
 /obj/structure/farming/plant/proc/crop_genetics_harvest(mob/user, bonus)
 	if (gene_flags & GM_VITAMIN)
 		produce_before = list()
@@ -412,6 +416,7 @@
 	crop_keep_pure(src)
 
 // Mutation breeding: each trait shifts by up to 2; sometimes no seed at all.
+/// Applies a mutation to the plant for user, or leaves it sterile. Returns the outcome.
 /obj/structure/farming/plant/proc/crop_mutate(mob/user)
 	if (prob(CROP_MUTATION_STERILE))
 		mutant_sterile = TRUE
@@ -434,11 +439,13 @@
 	return (yield_points > 0 && prob(yield_points * CROP_YIELD_EXTRA_CHANCE)) ? 1 : 0
 
 // Bred yield: one more unit of crop, after the normal produce.
+/// Spawns extra produce when the yield trait triggers.
 /obj/structure/farming/plant/proc/crop_gene_extra_yield()
 	. = crop_gene_bonus_unit(gene_yield) ? spawn_pollinated_extra(get_turf(src)) : null
 	crop_gm_enrich_produce()
 
 // Vitamin enrichment: this harvest's produce also counts as vegetables.
+/// Enriches newly grown produce with the plant's vitamin trait. Returns the number enriched.
 /obj/structure/farming/plant/proc/crop_gm_enrich_produce()
 	if (!(gene_flags & GM_VITAMIN) || !islist(produce_before))
 		return 0
@@ -450,15 +457,18 @@
 		.++
 	produce_before = null
 
+/// Returns the plant's nutrition level for the given soil, raised by its vigour trait.
 /obj/structure/farming/plant/proc/crop_gene_nutrition(soil)
 	return min(max_plant_nutrition, soil + gene_vigour * CROP_VIGOUR_NUTRITION)
 
+/// Returns how much water loss the plant's hardiness saves, given the amount lost.
 /obj/structure/farming/plant/proc/crop_gene_water_saved(lost)
 	var/hardiness = (gene_flags & GM_DROUGHT) ? CROP_GENE_MAX : gene_hardiness
 	if (lost <= 0 || hardiness <= 0)
 		return 0
 	return round(lost * hardiness * CROP_HARDINESS_WATER_SAVING)
 
+/// Returns TRUE when the plant resists a pest or blight attack, by trait or by chance.
 /obj/structure/farming/plant/proc/crop_gene_resists_pests()
 	if (gene_flags & GM_BT)
 		return TRUE
@@ -473,6 +483,7 @@
 	return pollen && pollen.len >= 6 && pollen[2] == P.strain_name && pollen[3] == P.gene_yield && pollen[4] == P.gene_vigour && pollen[5] == P.gene_hardiness && pollen[6] == P.gene_resistance
 
 // Turns this crop's genes into a cross with the pollen brushed on it.
+/// Crosses this plant with the pollen it carries, returning the resulting seed outcome, or null if the pollen does not match.
 /obj/structure/farming/plant/proc/crop_cross(mob/user)
 	var/list/father = pollen
 	pollen = null
@@ -512,6 +523,7 @@
 	return hybrid ? "hybrid" : "cross"
 
 // The pollinating brush and the notebook on a crop (farming.dm attackby).
+/// Handles breeding tools W used on this plant by user. Returns TRUE when handled.
 /obj/structure/farming/plant/proc/crop_genetics_tool(obj/item/W, mob/user)
 	if (istype(W, /obj/item/pollinating_brush))
 		var/obj/item/pollinating_brush/B = W
@@ -523,6 +535,7 @@
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when the plant is young enough to be in flower.
 /obj/structure/farming/plant/proc/crop_flowering()
 	return !vstatic && stage >= 3 && stage < readyStageMin
 
@@ -544,6 +557,7 @@
 		pollen = null
 		to_chat(user, SPAN_NOTICE("You flick the brush clean."))
 
+/// Brushes plant P for user, collecting or depositing pollen. Returns FALSE if it cannot.
 /obj/item/pollinating_brush/proc/brush(obj/structure/farming/plant/P, mob/user)
 	if (ishuman(user) && !crafting_node_allowed_or_warn(user, "mendelian_genetics"))
 		return FALSE
@@ -580,6 +594,7 @@
 	icon_state = "guard_journal"
 	w_class = ITEM_SIZE_SMALL
 
+/// Notes the strain traits of D into the notebook for user. Returns FALSE if not allowed.
 /obj/item/breeders_notebook/proc/read_strain(datum/D, mob/user)
 	if (ishuman(user) && !crafting_node_allowed_or_warn(user, "mendelian_genetics"))
 		return FALSE
@@ -594,6 +609,7 @@
 // ---- hardiness 4+: one more season -----------------------------------------------
 
 // Adds the first season next to the crop's own that it lacks. Temperate seasons only.
+/// Applies the hardiness trait so the plant survives winter. Returns FALSE if the trait is too weak.
 /obj/structure/farming/plant/proc/crop_hardy_seasons()
 	if (gene_hardiness < CROP_HARDY_SEASON || !islist(seasons))
 		return FALSE
@@ -611,6 +627,7 @@
 	return FALSE
 
 // Cold tolerance: the first of the colder biomes the crop lacks.
+/// Lets a cold tolerant plant grow in colder biomes. Returns FALSE if it lacks the trait.
 /obj/structure/farming/plant/proc/crop_cold_biome()
 	if (!(gene_flags & GM_COLD) || !islist(biomes))
 		return FALSE
@@ -640,6 +657,7 @@
 
 // Called on each growth step from water_proc (farming.dm). TRUE while blighted,
 // which skips the rest of the step's weather and water.
+/// Runs one blight check on the plant, spreading or worsening blight if present.
 /obj/structure/farming/plant/proc/crop_blight_step()
 	if (vstatic || wild || stage > readyStageMax)
 		return FALSE
@@ -655,6 +673,7 @@
 		set_dead("blighted")
 	return TRUE
 
+/// Infects the plant with blight. Returns FALSE if it is blighted or immune.
 /obj/structure/farming/plant/proc/crop_blight_infect()
 	if (blighted || blight_proof || (gene_flags & GM_BT))
 		return FALSE
@@ -664,6 +683,7 @@
 	return TRUE
 
 // Only crops of the very same strain catch it from this one.
+/// Spreads blight to susceptible neighbouring plants. Returns the number infected.
 /obj/structure/farming/plant/proc/crop_blight_spread()
 	. = 0
 	for (var/obj/structure/farming/plant/P in orange(1, src))
@@ -674,6 +694,7 @@
 		if (P.crop_blight_infect())
 			.++
 
+/// Treats the plant with Bordeaux mixture, curing blight and protecting it. Returns FALSE if not applicable.
 /obj/structure/farming/plant/proc/crop_bordeaux_treat()
 	if (vstatic || wild || stage > readyStageMax || (blight_proof && !blighted))
 		return FALSE
@@ -744,6 +765,7 @@
 
 // ---- hydroponics -------------------------------------------------------------
 
+/// Handles the genetics part of a hydroponics tray harvest by user, returning the seed outcome.
 /obj/structure/hydroponics_tray/proc/crop_genetics_harvest(mob/user, harvested)
 	if (strain_hybrid)
 		return crop_segregate(src, user)

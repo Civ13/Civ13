@@ -75,6 +75,7 @@
 	// Retain the paid food itself: normal decay, reagents and save contents apply.
 	var/input = null
 
+/// Clears a deleted input from the board and updates its icon.
 /obj/structure/cutting_board/proc/normalize_input()
 	var/obj/item/weapon/reagent_containers/food/snacks/food = input
 	if (istype(food) && QDELETED(food))
@@ -86,9 +87,11 @@
 	normalize_input()
 	return ..()
 
+/// Returns TRUE when user is still next to the board at site and able to keep working.
 /obj/structure/cutting_board/proc/actor_ready(mob/living/user, turf/site, datum/save_epoch)
 	return !QDELETED(src) && !QDELETED(user) && istype(user, /mob/living) && site && isturf(user.loc) && loc == site && user.z == site.z && Adjacent(user) && !user.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity
 
+/// Waits for delay while user prepares food. Returns FALSE if interrupted.
 /obj/structure/cutting_board/proc/wait_for_preparation(mob/living/user, delay)
 	return do_after(user, delay, src)
 

@@ -314,6 +314,7 @@
 
 // Assembly, its survey and taking a boat apart: craft/vehicle_assembly.dm.
 
+/// Checks the ship's sails and mast state while it is moving, stopping it if it would run aground when reversing.
 /obj/structure/vehicleparts/axis/ship/proc/check_sails()
 	var/timer = sail_step_delay(1)
 	if (!masts.len || !moving)

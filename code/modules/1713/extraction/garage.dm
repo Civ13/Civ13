@@ -7,10 +7,12 @@
 /obj/map_metadata/extraction_survival
 	var/datum/extraction_vehicle_codec/vehicle_codec = new
 
+/// Returns the turf anchoring session S's garage, or null if it has no house.
 /obj/map_metadata/extraction_survival/proc/garage_anchor(datum/extraction_session/S)
 	if (!S.house) return null
 	return locate(S.house.x - 2, S.house.y - 2, S.house.z)
 
+/// Returns TRUE when the stored vehicle record fits inside session S's garage.
 /obj/map_metadata/extraction_survival/proc/garage_record_fits(datum/extraction_session/S, list/record)
 	if (!S.house || !vehicle_codec.validate(record)) return FALSE
 	var/turf/anchor = garage_anchor(S)
@@ -20,6 +22,7 @@
 		if (!istype(T, /turf/floor/plating/extraction_house) || get_dist(T, S.house) > 4 || T == get_turf(S.house) || T == get_turf(house_crate(S))) return FALSE
 	return TRUE
 
+/// Restores session S's saved garage vehicle. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/restore_garage(datum/extraction_session/S)
 	var/list/garage = S.profile["garage"]
 	if (isnull(garage) || !garage.len) return TRUE
@@ -46,6 +49,7 @@
 	S.garage_parts = T.parts - T.cargo
 	return TRUE
 
+/// Returns a record of session S's garage vehicle, an empty list for none, or null on failure.
 /obj/map_metadata/extraction_survival/proc/garage_snapshot(datum/extraction_session/S)
 	if (!S.garage_vehicle) return S.garage_parts.len ? null : list()
 	var/obj/structure/vehicleparts/axis/A = S.garage_vehicle
@@ -60,6 +64,7 @@
 		if (!(O in S.garage_parts)) return null
 	return list(record)
 
+/// Removes session S's garage vehicle and its parts from the world.
 /obj/map_metadata/extraction_survival/proc/retire_garage(datum/extraction_session/S)
 	var/datum/extraction_vehicle_transfer/T = new
 	if (S.garage_vehicle && T.capture(S.garage_vehicle, TRUE))
@@ -71,6 +76,7 @@
 	S.garage_parts.Cut()
 	S.garage_vehicle = null
 
+/// Returns TRUE when turf T holds cargo for session S's garage vehicle.
 /obj/map_metadata/extraction_survival/proc/garage_cargo_turf(datum/extraction_session/S, turf/T)
 	if (!S.garage_vehicle) return FALSE
 	for (var/obj/structure/table/carboot/B in S.garage_parts)

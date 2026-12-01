@@ -11,6 +11,7 @@
 		var/datum/extraction_session/S = H.extraction_session
 		return !S.transitioning && S.profile["state"] == "home" && S.house?.room == room && z == S.house.z && get_dist(src, S.house) <= 4
 
+/// Returns the private workbench belonging to the house of session S, or null when there is none.
 /obj/map_metadata/extraction_survival/proc/house_workbench(datum/extraction_session/S)
 	if (!S?.house) return null
 	for (var/obj/structure/component_workbench/extraction_private/B in range(4, S.house))

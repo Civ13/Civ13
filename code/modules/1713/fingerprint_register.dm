@@ -50,6 +50,7 @@
 		return
 	return ..()
 
+/// Compares fingerprint card against the filed cards for user and prints a report.
 /obj/structure/filingcabinet/fingerprints/proc/search(obj/item/weapon/forensics/sample/print/card, mob/user)
 	var/filed = 0
 	for (var/obj/item/weapon/forensics/sample/print/F in src)

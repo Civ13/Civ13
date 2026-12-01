@@ -49,6 +49,7 @@
 	to_chat(user, H ? "Its mains run to a gas holder [get_dist(src, H)] tiles away." : "No gas holder with gas stands within [GAS_LAMP_MAINS] tiles.")
 
 // The nearest gas holder within reach of the mains holding hydrogen, or null.
+/// Returns the nearest gas holder in range with enough gas for the lamp, or null.
 /obj/structure/gas_lamp/proc/mains_holder()
 	var/obj/structure/gas_holder/best = null
 	for (var/obj/structure/gas_holder/H in range(GAS_LAMP_MAINS, src))
@@ -80,6 +81,7 @@
 	user.visible_message(SPAN_NOTICE("[user] puts out \the [src]."), SPAN_NOTICE("You turn off the gas and \the [src] goes out."))
 
 // Lights it if gas reaches it; TRUE when it burns.
+/// Lights the lamp by drawing gas. Returns TRUE when it is lit.
 /obj/structure/gas_lamp/proc/light_up()
 	if (lit)
 		return TRUE
@@ -91,6 +93,7 @@
 	burn_timer = addtimer(CALLBACK(src, PROC_REF(burn_tick)), GAS_LAMP_INTERVAL, TIMER_STOPPABLE)
 	return TRUE
 
+/// Puts out the lamp and cancels its burn timer.
 /obj/structure/gas_lamp/proc/put_out()
 	lit = FALSE
 	set_light(0)
@@ -100,6 +103,7 @@
 		burn_timer = null
 
 // Burns one draw of gas from the mains; FALSE when none came.
+/// Draws one dose of gas from a nearby holder. Returns TRUE when it did.
 /obj/structure/gas_lamp/proc/draw_gas()
 	var/obj/structure/gas_holder/H = mains_holder()
 	if (!H)
@@ -108,6 +112,7 @@
 	H.update_icon()
 	return TRUE
 
+/// Burns one interval of gas, putting the lamp out when the supply runs dry.
 /obj/structure/gas_lamp/proc/burn_tick()
 	burn_timer = null
 	if (QDELETED(src) || !lit)

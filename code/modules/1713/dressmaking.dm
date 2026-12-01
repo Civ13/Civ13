@@ -521,6 +521,7 @@ var/global/list/tailoring_dye_tiers = list(
 /obj/item/clothing/persistence_runtime_var(key)
 	return key == "tailoring_overlays" || ..()
 
+/// Refreshes the garment's name and appearance from its tailoring design. Returns FALSE if the design is invalid.
 /obj/item/clothing/proc/tailoring_refresh()
 	var/list/body = tailoring_body(design_body)
 	if (!body || !tailoring_design_valid(design_body, design_colors, design_pieces))
@@ -556,6 +557,7 @@ var/global/list/tailoring_dye_tiers = list(
 	update_clothing_icon()
 	return TRUE
 
+/// Returns the worn layers of the garment's tailoring design, or null.
 /obj/item/clothing/proc/worn_design_layers()
 	if (!design_body)
 		return null
@@ -563,6 +565,7 @@ var/global/list/tailoring_dye_tiers = list(
 
 // Saved overlays are derived. Rebuild in normal attachment order: design,
 // then accessories, then any existing stains.
+/// Rebuilds the tailored garment's overlays after loading.
 /obj/item/clothing/proc/tailoring_rebuild_after_load()
 	overlays.Cut()
 	tailoring_overlays = null
@@ -872,17 +875,21 @@ var/global/list/tailoring_dye_tiers = list(
 /obj/item/tailoring_project/persistence_runtime_var(key)
 	return key == "tailoring_busy" || ..()
 
+/// Returns TRUE when user still holds the project and can keep working at site.
 /obj/item/tailoring_project/proc/actor_ready(mob/living/human/user, turf/site, datum/save_epoch)
 	return istype(user) && !QDELETED(src) && !QDELETED(user) && !gcDestroyed && loc == user && (user.l_hand == src || user.r_hand == src) && isturf(user.loc) && user.loc == site && !user.incapacitated() && user.can_use_hands() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity && crafting_node_allowed(user, "weaving")
 
+/// Waits for delay while user tailors, faster at a sewing machine. Returns FALSE if interrupted.
 /obj/item/tailoring_project/proc/wait_for_tailoring(mob/living/human/user, delay)
 	// At a sewing machine the work takes a third of the time (farm_workshop_machines.dm).
 	return tailoring_machine_wait(user, trade_time(user, delay, "tailor"), src)
 
+/// Returns the fabric cost of the current design.
 /obj/item/tailoring_project/proc/body_cost()
 	return tailoring_design_cost(design_body, design_pieces)
 
 // A project starts on a garment its material can make: a leather one on gloves.
+/// Switches the design to a body that fits the fabric if the current one does not.
 /obj/item/tailoring_project/proc/fit_fabric()
 	if (stage != 0 || tailoring_body_fits(design_body, fabric_kind))
 		return
@@ -954,6 +961,7 @@ var/global/list/tailoring_dye_tiers = list(
 		user.client.hide_tailoring_preview()
 	tailoring_busy = FALSE
 
+/// Shows user the design menu until they cut the fabric or leave.
 /obj/item/tailoring_project/proc/design_menu(mob/living/human/user, turf/site, datum/save_epoch)
 	while (actor_ready(user, site, save_epoch) && (stage == 0 || stage == 1))
 		var/list/body = tailoring_body(design_body)
@@ -1023,6 +1031,7 @@ var/global/list/tailoring_dye_tiers = list(
 				return
 
 // Dyes this person knows, or any colour once they know textile mills.
+/// Asks user to choose a dye colour for piece, starting from current.
 /obj/item/tailoring_project/proc/choose_dye(mob/living/human/user, piece, current)
 	var/list/dyes = tailoring_known_dyes(user)
 	if (!dyes)
@@ -1034,6 +1043,7 @@ var/global/list/tailoring_dye_tiers = list(
 	return (picked in menu) ? menu[picked] : null
 
 // Pick a piece option, then one of its variants this person knows.
+/// Asks user to choose optional pieces for the design.
 /obj/item/tailoring_project/proc/choose_piece(mob/living/human/user, turf/site, datum/save_epoch)
 	var/list/body = tailoring_body(design_body)
 	var/list/options = body["options"]
@@ -1061,6 +1071,7 @@ var/global/list/tailoring_dye_tiers = list(
 	design_pieces = tailoring_set_piece(design_body, design_pieces, label, known[selected])
 	claim_design(user)
 
+/// Cuts the pattern pieces from the fabric. Returns FALSE if it cannot.
 /obj/item/tailoring_project/proc/cut_fabric(mob/living/human/user, turf/site, datum/save_epoch)
 	if (!actor_ready(user, site, save_epoch) || stage != 0 || !tailoring_design_valid(design_body, design_colors, design_pieces) || !tailoring_design_allowed(user, design_body, design_pieces, design_colors) || !tailoring_body_fits(design_body, fabric_kind) || fabric < body_cost())
 		return FALSE
@@ -1079,6 +1090,7 @@ var/global/list/tailoring_dye_tiers = list(
 	to_chat(user, SPAN_NOTICE("The pieces are cut[spare > 0 ? " and you set aside [spare] spare sheet\s" : ""]. Use the project in hand to sew them together."))
 	return TRUE
 
+/// Sews the cut pieces into the finished garment. Returns FALSE if it cannot.
 /obj/item/tailoring_project/proc/sew_garment(mob/living/human/user, turf/site, datum/save_epoch)
 	if (!actor_ready(user, site, save_epoch) || stage != 1 || !tailoring_design_valid(design_body, design_colors, design_pieces) || !tailoring_design_allowed(user, design_body, design_pieces, design_colors))
 		return FALSE
@@ -1248,10 +1260,12 @@ var/global/list/tailoring_name_block_list = null
 		return
 	to_chat(user, "It is a [body["name"]][maker ? ", designed by [maker]" : ""].")
 
+/// Records user as the maker of the design.
 /obj/item/tailoring_project/proc/claim_design(mob/living/human/user)
 	design_maker = user.real_name
 	design_author = user.ckey
 
+/// Asks user to name the design.
 /obj/item/tailoring_project/proc/choose_name(mob/living/human/user, turf/site, datum/save_epoch)
 	if (tailoring_name_blocked(user.ckey))
 		to_chat(user, SPAN_WARNING("Staff have stopped you naming designs."))
@@ -1271,10 +1285,12 @@ var/global/list/tailoring_name_block_list = null
 	claim_design(user)
 	tailoring_register(src)
 
+/// Loads the design from pattern P into the project for user.
 /obj/item/tailoring_project/proc/load_pattern(mob/living/human/user, obj/item/sewing_pattern/P)
 	return load_design(user, P.design_body, P.design_colors, P.design_pieces, P.design_name, P.design_maker, P.design_author, "pattern")
 
 // Copies a saved design (from a pattern or the pattern book) onto the uncut project.
+/// Loads a design given by body_id, colours and pieces into the project for user. Returns FALSE on failure.
 /obj/item/tailoring_project/proc/load_design(mob/living/human/user, body_id, colors_text, pieces_text, new_name, maker, author, source = "pattern")
 	if (stage != 0)
 		to_chat(user, SPAN_WARNING("The fabric is already cut."))
@@ -1344,6 +1360,7 @@ var/global/list/tailoring_name_block_list = null
 	var/design_maker = null
 	var/design_author = null
 
+/// Sets the design stored on this sewing pattern.
 /obj/item/sewing_pattern/proc/set_design(body_id, colors_text, new_name, maker, author, parchment, pieces_text = null)
 	design_body = body_id
 	design_colors = colors_text
@@ -1356,6 +1373,7 @@ var/global/list/tailoring_name_block_list = null
 	update_pattern_name()
 	tailoring_register(src)
 
+/// Updates the pattern's name from its design.
 /obj/item/sewing_pattern/proc/update_pattern_name()
 	var/list/body = tailoring_body(design_body)
 	name = "sewing pattern ([design_name ? design_name : (body ? body["name"] : "blank")])"
@@ -1503,6 +1521,7 @@ var/global/list/tailoring_books = list()
 		return "[entry["name"]] ([garment])"
 	return garment
 
+/// Shows user their pattern book to load a saved design.
 /obj/item/tailoring_project/proc/pattern_book_menu(mob/living/human/user, turf/site, datum/save_epoch)
 	var/list/book = tailoring_book(user.ckey)
 	if (!book)
@@ -1617,6 +1636,7 @@ var/global/list/tailoring_books = list()
 	var/design_name = F[4] == "-" ? null : tailoring_clean_name(replacetext(F[4], "_", " "))
 	return list("body" = body_id, "colors" = colors_text, "pieces" = pieces_text, "name" = design_name)
 
+/// Asks user to paste a clothing design code and loads it. Returns FALSE on failure.
 /obj/item/tailoring_project/proc/paste_design_code(mob/living/human/user, turf/site, datum/save_epoch)
 	var/code = design_code_ask(user, "Pattern book", "Paste the clothing design code (it starts with C13CLOTH/).")
 	if (!code || !actor_ready(user, site, save_epoch) || stage != 0)

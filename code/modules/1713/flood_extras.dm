@@ -83,10 +83,12 @@ var/global/list/river_gauge_bells = null
 		retention_ponds -= src
 	return ..()
 
+/// Updates the pond icon to match how much water it holds.
 /obj/structure/retention_pond/proc/pond_update_icon()
 	var/fill = held <= 0.05 ? 0 : clamp(round(held / RETENTION_POND_HOLD * 3, 1), 1, 3)
 	icon_state = "retention_pond[fill]"
 
+/// Returns the id of the flood hollow the pond sits in, or zero.
 /obj/structure/retention_pond/proc/pond_hollow(datum/river_flood/F)
 	var/turf/T = loc
 	if (!isturf(T) || !F || T.z != F.z_level || !F.hollow_count)
@@ -97,6 +99,7 @@ var/global/list/river_gauge_bells = null
 
 // One minute: take in what the hollow holds, soak some away. TRUE when the
 // hollow's water changed.
+/// Runs one minute of the pond: water soaks away and more is taken in from its hollow.
 /obj/structure/retention_pond/proc/pond_minute(datum/river_flood/F)
 	. = FALSE
 	var/before = held
@@ -161,6 +164,7 @@ var/global/list/river_gauge_bells = null
 		new /obj/item/weapon/handbell(get_turf(src))
 	return ..()
 
+/// Registers the gauge as having a flood bell and adds the bell overlay.
 /obj/structure/river_gauge/proc/gauge_bell_register()
 	if (!river_gauge_bells)
 		river_gauge_bells = list()
@@ -169,6 +173,7 @@ var/global/list/river_gauge_bells = null
 	overlays += image('icons/obj/items.dmi', "handbell")
 
 // How high the river stands against the banks here: 0, 1 or 2 (see bell_alert).
+/// Returns the flood alert level the gauge sees, zero for normal, higher for rising water.
 /obj/structure/river_gauge/proc/gauge_alert_level()
 	var/datum/river_flood/F = map ? map.river_flood() : null
 	var/r = gauge_reach(F)
@@ -183,6 +188,7 @@ var/global/list/river_gauge_bells = null
 		return 2
 	return gap > -1 ? 1 : 0
 
+/// Rings the flood bell and warns nearby players when the alert level rises.
 /obj/structure/river_gauge/proc/gauge_bell_minute()
 	var/level = gauge_alert_level()
 	if (level > bell_alert)

@@ -48,6 +48,7 @@
 
 // Finds what pays for `needs` among the room's own uninsured roots.
 // Returns list("take" = stack -> count, "sold" = items, "change" = currency -> face) or null.
+/// Works out how to pay the needs list from the items in S's home. Returns a payment plan list, or null when it cannot be covered.
 /obj/map_metadata/extraction_survival/proc/room_payment(datum/extraction_session/S, list/needs)
 	var/list/take = list()
 	var/list/sold = list()
@@ -77,6 +78,7 @@
 		if (count > 0) return null
 	return list("take" = take, "sold" = sold, "change" = change)
 
+/// Creates the change notes owed by payment. Returns a list of items, or null when the notes cannot be made.
 /obj/map_metadata/extraction_survival/proc/room_change_notes(list/payment)
 	. = list()
 	for (var/currency in payment["change"])
@@ -86,10 +88,12 @@
 			return null
 		. += notes
 
+/// Returns TRUE when H can still use a room quote: same profile digest, same stash and not yet expired.
 /obj/map_metadata/extraction_survival/proc/room_quote_current(mob/living/human/H, digest, expires)
 	var/datum/extraction_session/S = H.extraction_session
 	return supply_access(H) && world.time <= expires && md5(json_encode(S.profile)) == digest && json_encode(records(home_roots(S))) == json_encode(S.profile["stash"])
 
+/// Upgrades the given room of H's house by one level, charging its cost. Returns TRUE on success.
 /obj/map_metadata/extraction_survival/proc/room_upgrade(mob/living/human/H, room)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -121,6 +125,7 @@
 	to_chat(H, "The [lowertext(spec["name"])] is now level [level]. Stash capacity: [S.capacity()].")
 	return TRUE
 
+/// Starts the room job for recipe_id for H, consuming its inputs. Returns TRUE when the job started.
 /obj/map_metadata/extraction_survival/proc/room_start(mob/living/human/H, recipe_id)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -145,6 +150,7 @@
 	to_chat(H, "[recipe["label"]] started. Collect it at the terminal in [recipe["minutes"]] minutes.")
 	return TRUE
 
+/// Collects finished room jobs for H and delivers their products. Returns the number of jobs collected.
 /obj/map_metadata/extraction_survival/proc/room_collect(mob/living/human/H)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return 0
 	var/datum/extraction_session/S = H.extraction_session
@@ -168,6 +174,7 @@
 	to_chat(H, "Collected [given.len] finished job\s. They are in your room.")
 	return given.len
 
+/// Opens the room management menu for H to upgrade rooms, start jobs and collect results.
 /obj/map_metadata/extraction_survival/proc/manage_rooms(mob/living/human/H)
 	if (!supply_access(H)) return
 	var/datum/extraction_session/S = H.extraction_session

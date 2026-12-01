@@ -75,15 +75,18 @@ var/global/list/submarine_stripe_paints = list(
 	return ..()
 
 // The axis can sit inside a frame, where its own z reads 0.
+/// Returns the turf the submarine is on.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/boat_turf()
 	return get_turf(src)
 
+/// Returns a list of the submarine's frames that are not deleted.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/frames()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
 		if (F.axis == src && !QDELETED(F))
 			. += F
 
+/// Sends text to everyone aboard the submarine.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/crew_message(text)
 	for (var/mob/living/M in transporting)
 		to_chat(M, text)
@@ -91,6 +94,7 @@ var/global/list/submarine_stripe_paints = list(
 // What would stop the boat taking up target_z under (or over) its frames, or
 // null. Submerging needs open sea under every frame; surfacing needs open
 // ocean over every frame with nothing floating or built there.
+/// Returns what blocks the boat from moving to target_z (diving or surfacing), or null if clear.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/level_blocker(target_z, diving)
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = locate(F.x, F.y, target_z)
@@ -108,10 +112,12 @@ var/global/list/submarine_stripe_paints = list(
 	return null
 
 // Moves the whole boat and everything aboard straight to target_z.
+/// Moves the whole submarine to z level target_z.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/shift_level(target_z)
 	return shift_vehicle_level(target_z)
 
 // Why the boat cannot dive or surface now, or null.
+/// Returns the reason the boat cannot dive or surface now, or null if it can.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/depth_refusal(diving)
 	if (diving == submerged)
 		return diving ? "The boat is already submerged." : "The boat is already on the surface."
@@ -129,6 +135,7 @@ var/global/list/submarine_stripe_paints = list(
 	return null
 
 // Floods or blows the ballast tanks at once. Returns null on success, or why not.
+/// Dives or surfaces the boat. Returns a refusal text on failure.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/change_depth(diving)
 	var/reason = depth_refusal(diving)
 	if (reason)
@@ -149,6 +156,7 @@ var/global/list/submarine_stripe_paints = list(
 	return null
 
 // A user at the station dives or surfaces after the tanks have time to work.
+/// Has user order the boat to dive or surface, after the ballast delay. Returns FALSE if refused or interrupted.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/order_depth(mob/user, diving)
 	var/reason = depth_refusal(diving)
 	if (reason)
@@ -190,6 +198,7 @@ var/global/list/submarine_stripe_paints = list(
 		update_periscopes()
 
 // Below the surface the boat is in the dark; its lamps light the hull.
+/// Updates station lights and floodlights for the boat's depth state.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/update_boat_lights()
 	for (var/obj/structure/vehicleparts/sub_station/S in transporting)
 		S.update_light_state(submerged)
@@ -197,6 +206,7 @@ var/global/list/submarine_stripe_paints = list(
 
 // ---- Periscope ----
 
+/// Returns the turf a periscope looks from, or null if there is none.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/periscope_turf()
 	var/turf/here = boat_turf()
 	if (!here)
@@ -206,6 +216,7 @@ var/global/list/submarine_stripe_paints = list(
 	var/up = multiz_level_above(here.z)
 	return up ? locate(here.x, here.y, up) : null
 
+/// Lets user look through the periscope at station while submerged. Returns FALSE if they cannot.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/raise_periscope(mob/user, obj/structure/vehicleparts/sub_station/station)
 	if (!user || !user.client)
 		return FALSE
@@ -222,6 +233,7 @@ var/global/list/submarine_stripe_paints = list(
 	queue_periscope_check()
 	return TRUE
 
+/// Returns user's view to normal if they were using the periscope.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/lower_periscope(mob/user)
 	if (!(user in periscope_watchers))
 		return
@@ -230,10 +242,12 @@ var/global/list/submarine_stripe_paints = list(
 		user.client.perspective = MOB_PERSPECTIVE
 		user.client.eye = user
 
+/// Ends every periscope view on the boat.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/end_all_periscopes()
 	for (var/mob/M in periscope_watchers.Copy())
 		lower_periscope(M)
 
+/// Refreshes periscope views, ending those whose viewer can no longer use them.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/update_periscopes()
 	var/turf/view = periscope_turf()
 	for (var/mob/M in periscope_watchers.Copy())
@@ -243,12 +257,14 @@ var/global/list/submarine_stripe_paints = list(
 			continue
 		M.client.eye = view
 
+/// Schedules a periscope check unless one is already queued.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/queue_periscope_check()
 	if (periscope_check_queued)
 		return
 	periscope_check_queued = TRUE
 	addtimer(CALLBACK(src, PROC_REF(periscope_check)), SUBMARINE_PERISCOPE_CHECK)
 
+/// Updates the periscope views and requeues itself while anyone is watching.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/periscope_check()
 	periscope_check_queued = FALSE
 	if (QDELETED(src))
@@ -264,6 +280,7 @@ var/global/list/submarine_stripe_paints = list(
 	return d ? dir2text(d) : "overhead"
 
 // Lines describing what the periscope and sonar pick up around the boat.
+/// Returns a list of text lines describing the other ships in sight.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/contacts()
 	. = list()
 	var/turf/here = boat_turf()
@@ -306,6 +323,7 @@ var/global/list/ship_axes = list()
 	ship_axes -= src
 	return ..()
 
+/// Prints the boat's contacts to user.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/report_contacts(mob/user)
 	var/list/lines = contacts()
 	to_chat(user, SPAN_NOTICE("<b>[src] contacts</b> ([submerged ? "periscope and sonar" : "lookout"]):"))
@@ -319,6 +337,7 @@ var/global/list/ship_axes = list()
 
 // Gives the boat a name: her hull sections carry it too, so it is what
 // people read when they look at her.
+/// Renames the boat and its frames to new_name. Returns FALSE if the name is empty.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/rename_boat(new_name)
 	new_name = sanitize(copytext("[new_name]", 1, 40))
 	if (!length(new_name))
@@ -330,6 +349,7 @@ var/global/list/ship_axes = list()
 
 // Repaints the stripes across the hull. Returns FALSE for a colour that is
 // not one of the boat's paints.
+/// Paints the hull stripe with the named paint. Returns FALSE if the paint is unknown.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/paint_stripe(paint)
 	var/new_color = submarine_stripe_paints[paint]
 	if (!new_color)
@@ -339,12 +359,14 @@ var/global/list/ship_axes = list()
 		F.update_icon()
 	return TRUE
 
+/// Returns the name of the paint matching the current stripe colour.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/stripe_paint_name()
 	for (var/paint in submarine_stripe_paints)
 		if (submarine_stripe_paints[paint] == stripe_color)
 			return paint
 	return "Orange"
 
+/// Asks user for a new name for the boat and applies it.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/order_name(mob/living/human/user, obj/structure/vehicleparts/sub_station/station)
 	var/new_name = player_input(user, "What is she called? Her name is what people read on her hull.", "Name the boat", name, "text", null, TRUE)
 	if (isnull(new_name) || QDELETED(src) || QDELETED(station) || !station.Adjacent(user) || station.boat() != src)
@@ -353,6 +375,7 @@ var/global/list/ship_axes = list()
 		crew_message(SPAN_NOTICE("[user] names the boat the [name]."))
 
 // The stripes are on the outside of the hull: nobody paints them submerged.
+/// Lets user pick a paint for the hull stripes while the boat is surfaced.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/order_paint(mob/living/human/user, obj/structure/vehicleparts/sub_station/station)
 	if (submerged)
 		to_chat(user, SPAN_WARNING("The stripes are on the outside of the hull. Surface first."))
@@ -389,12 +412,14 @@ var/global/list/ship_axes = list()
 	density = FALSE
 	layer = 2.99
 
+/// Returns the submarine whose frame is on this station's turf, or null.
 /obj/structure/vehicleparts/sub_station/proc/boat()
 	for (var/obj/structure/vehicleparts/frame/F in loc)
 		if (istype(F.axis, /obj/structure/vehicleparts/axis/ship/submarine))
 			return F.axis
 	return null
 
+/// Turns the station light on when the boat is submerged and off otherwise.
 /obj/structure/vehicleparts/sub_station/proc/update_light_state(submerged)
 	if (submerged)
 		set_light(5, 1, "#a8c8ff")
@@ -510,6 +535,7 @@ var/global/list/ship_axes = list()
 
 // The hatch art laid over this section, or null: "sub_hatch_<column>" for a
 // hatch in a side column (1 or 3 of the layout table).
+/// Returns the hatch artwork for this hull frame. Null by default.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/proc/hatch_art()
 	return null
 
@@ -520,6 +546,7 @@ var/global/list/ship_axes = list()
 	return null
 
 // Whether one of the hull stripes crosses this section's roof.
+/// Returns TRUE when the hull icon file has a stripe state for this hull tile.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/proc/has_stripe()
 	var/static/list/stripe_states = null
 	if (!stripe_states)
@@ -530,12 +557,14 @@ var/global/list/ship_axes = list()
 	return stripe_states["[hull_tile]_stripe"]
 
 // The watertight doors in the bulkheads swing by hand from either side.
+/// Returns the list of this frame's walls that are submarine doors.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/proc/door_walls()
 	. = list()
 	for (var/list/wall in list(w_front, w_back, w_left, w_right))
 		if (wall[1] == "sub_door")
 			. += list(wall)
 
+/// Opens or closes all the submarine doors on this frame.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/proc/toggle_doors(mob/user)
 	var/list/doors = door_walls()
 	if (!doors.len)
@@ -570,6 +599,7 @@ var/global/list/ship_axes = list()
 // (F bow side, B stern side, L port, R starboard), each followed by its
 // wall (h hull, g glass, b bulkhead, d watertight door, t tank plating),
 // as in "Fg Rg".
+/// Sets this frame's walls from a hull layout code made of two-character parts.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/proc/set_hull_walls(code)
 	for (var/part in splittext(code, " "))
 		if (length(part) != 2)
@@ -610,9 +640,11 @@ var/global/list/ship_axes = list()
 	density = TRUE
 	layer = 2.99
 
+/// Returns the submarine at this fitting's turf.
 /obj/structure/vehicleparts/sub_fitting/proc/boat()
 	return submarine_at(get_turf(src))
 
+/// Returns the reading of this fitting for boat B. Null by default.
 /obj/structure/vehicleparts/sub_fitting/proc/reading(obj/structure/vehicleparts/axis/ship/submarine/B)
 	return null
 
@@ -713,6 +745,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 	hull_class = "explorer"
 	speedlist = alist(1=18,2=14,3=11)
 
+/// Returns the hull layout of the submarine, from its draught sheet or its hull class.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_layout()
 	if (sheet_code)
 		var/datum/sub_draught/D = sheet()
@@ -723,6 +756,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 	return submarine_layouts[hull_class] || submarine_layouts["scout"]
 
 // The side of the square of water the boat turns in: its length.
+/// Returns the size of the square needed to hold the hull layout.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_square()
 	. = 0
 	for (var/coords in hull_layout())

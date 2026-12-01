@@ -54,6 +54,7 @@
 /obj/item/blueprint/gun/attack_self(mob/user)
 	export_code(user)
 
+/// Shows user the shareable design code of this blueprint, if it is a whole design.
 /obj/item/blueprint/gun/proc/export_code(mob/user)
 	var/code = gun_blueprint_code(src)
 	if (!code)
@@ -62,6 +63,7 @@
 	design_code_show(user, "Gun blueprint: [custom_name]", code, "Import it at any gunsmithing bench to design the same gun there.")
 
 // Designs a gun from a pasted code, step by step through the bench's own flow.
+/// Asks H for a gun design code and builds that design on the bench.
 /obj/structure/gunbench/proc/import_design(mob/living/human/H)
 	if (!istype(H) || H.stat || get_dist(src, H) > 2)
 		return
@@ -77,6 +79,7 @@
 
 // The steps of an import once the code is in hand. Returns the new blueprint,
 // or null with the reason told to H.
+/// Decodes the typed design code for H and returns the gun design list, or null with a refusal message.
 /obj/structure/gunbench/proc/import_design_code(mob/living/human/H, typed)
 	var/list/G = gun_design_from_code(typed)
 	if (!G)
@@ -101,6 +104,7 @@
 	. = import_design_steps(H, typed, G, steps)
 	importing = FALSE
 
+/// Replays the design steps of an imported code on the bench for H. Returns null if the bench could not start.
 /obj/structure/gunbench/proc/import_design_steps(mob/living/human/H, typed, list/G, list/steps)
 	bench_action(H, list("action" = "start"))
 	if (!current_gun)

@@ -1,6 +1,7 @@
 // Adapted from RuCiv13 24434a66. A stationary seat can change its occupant's
 // facing without living.Move/facedir. Moving vehicle passengers refresh once
 // at the axis completion boundary instead of against intermediate geometry.
+/// Refreshes the vision of the mob seated in this chair while its vehicle transforms.
 /obj/structure/bed/chair/proc/refresh_seated_vision()
 	var/mob/living/M = buckled_mob
 	if (!M || QDELETED(M) || M.buckled != src)
@@ -29,6 +30,7 @@
 	control = null
 	..()
 
+/// Turns the vehicle left or right per newdir for mob. Returns FALSE if it cannot turn now.
 /obj/item/vehicleparts/wheel/modular/proc/turndir(var/mob/living/mob = null, var/newdir = "left")
 	if (!control || !control.axis || isnull(control.axis.turntimer))
 		return FALSE
@@ -382,6 +384,7 @@
 		..()
 		controls = new/obj/item/turret_controls(src)
 
+/// Connects this gunner seat and its controls to origin_turret.
 /obj/structure/bed/chair/gunner/proc/setup(var/obj/structure/turret/origin_turret)
 	turret = origin_turret
 	controls.turret = origin_turret
@@ -490,6 +493,7 @@
 		optics = new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope()
 		build_zooming()
 
+/// Returns the zoom amount of the turret optics, or the default if there are none.
 /obj/item/turret_controls/proc/get_zoom_amt()
 	if(!optics)
 		return ZOOM_CONSTANT
@@ -509,6 +513,7 @@
 		if (istype(holder) && (holder.l_hand == src || holder.r_hand == src))
 			azoom.Grant(holder)
 
+/// Creates the zoom action for the turret optics.
 /obj/item/turret_controls/proc/build_zooming()
 	azoom = new()
 	azoom.scope = optics
@@ -537,10 +542,12 @@
 	if (azoom)
 		azoom.Remove(user)
 
+/// Stops the turret rotating.
 /obj/item/turret_controls/proc/stop_rotation()
 	rotating_dir = 0
 	is_rotating = FALSE
 
+/// Starts the turret rotating in direction.
 /obj/item/turret_controls/proc/start_rotation(var/direction)
 	rotating_dir = direction
 	if(!is_rotating)
@@ -576,6 +583,7 @@
 		if (old_facing != buckled_mob.dir)
 			refresh_seated_vision()
 
+/// Rotates the turret one step in the current rotation direction while rotating.
 /obj/item/turret_controls/proc/rotate()
 	if(!turret)
 		return
@@ -590,6 +598,7 @@
 	spawn(0.1)
 		rotate()
 
+/// Raises or lowers the turret's target distance depending on the sign of distance.
 /obj/item/turret_controls/proc/increase_distance(var/distance)
 	if(!turret)
 		return
@@ -605,6 +614,7 @@
 		return
 	turret.open_fire()
 
+/// Makes the turret stop firing.
 /obj/item/turret_controls/proc/stop_firing()
 	if(!turret)
 		return
@@ -624,6 +634,7 @@
 	flammable = FALSE
 	var/obj/structure/turret/turret = null
 
+/// Connects this loader seat to origin_turret.
 /obj/structure/bed/chair/loader/proc/setup(var/obj/structure/turret/origin_turret)
 	turret = origin_turret
 	update_icon()
@@ -700,6 +711,7 @@
 		periscope = new/obj/item/weapon/attachment/scope/adjustable/binoculars/periscope(src)
 		periscope.commanderchair = src
 
+/// Connects this commander seat to origin_turret.
 /obj/structure/bed/chair/commander/proc/setup(var/obj/structure/turret/origin_turret)
 	turret = origin_turret
 	update_icon()

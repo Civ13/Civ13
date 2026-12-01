@@ -81,14 +81,17 @@ var/global/list/power_point_dirty_turfs
 	if (base_state)
 		icon_state = live_power() ? "[base_state]_live" : base_state
 
+/// Returns TRUE when the power point is anchored on a cable carrying power.
 /obj/structure/power_point/proc/live_power()
 	return anchored && powersource && isturf(powersource.loc) && powersource.powerflow > 0
 
+/// Returns TRUE when the power point is secured and connected to the cable on its turf.
 /obj/structure/power_point/proc/in_service()
 	return !QDELETED(src) && registered && anchored && isturf(loc) && powersource && !QDELETED(powersource) && isturf(powersource.loc) && powersource.loc == loc && (src in powersource.connections)
 
 // True when nothing solid lies on the straight line from here to O: a wall,
 // a closed door or other opaque structure, or a window.
+/// Returns TRUE when there is a clear line from this power point to O.
 /obj/structure/power_point/proc/line_clear(atom/O)
 	var/turf/start = get_turf(src)
 	var/turf/finish = get_turf(O)
@@ -106,6 +109,7 @@ var/global/list/power_point_dirty_turfs
 				return FALSE
 	return TRUE
 
+/// Returns TRUE when O is a machine that needs power and this point can serve it.
 /obj/structure/power_point/proc/can_serve(obj/O)
 	return O && O != src && !istype(O, /obj/structure/power_point) && O.powerneeded > 0 && isturf(O.loc) && O.z == z && get_dist(src, O) <= reach && line_clear(O)
 
@@ -113,16 +117,19 @@ var/global/list/power_point_dirty_turfs
 /obj/structure/power_point/power_point_serves(obj/O)
 	return in_service() && O.power_point == src && O.z == z && get_dist(src, O) <= reach
 
+/// Returns TRUE when this object has its own cable next to it.
 /obj/proc/power_point_has_direct_cable()
 	var/obj/structure/cable/C = powersource
 	return (!power_point || power_point.powersource != C) && C && !QDELETED(C) && isturf(loc) && isturf(C.loc) && z == C.z && get_dist(src, C) <= 1 && (src in C.connections)
 
+/// Clears this object's power point and removes it from that point's served list.
 /obj/proc/power_point_forget_owner()
 	var/obj/structure/power_point/P = power_point
 	if (istype(P))
 		P.served -= src
 	power_point = null
 
+/// Disconnects this object from its cable and turns it off.
 /obj/proc/power_point_unlink_source()
 	var/obj/structure/cable/C = powersource
 	if (C)
@@ -132,6 +139,7 @@ var/global/list/power_point_dirty_turfs
 	powersource = null
 	powered = FALSE
 
+/// Connects O to this power point's cable. Returns FALSE if it cannot be served.
 /obj/structure/power_point/proc/attach(obj/O)
 	if (!in_service() || !can_serve(O) || O.power_point_has_direct_cable())
 		return FALSE
@@ -144,6 +152,7 @@ var/global/list/power_point_dirty_turfs
 	served |= O
 	return TRUE
 
+/// Stops serving O and disconnects it from the cable if it used this point's.
 /obj/structure/power_point/proc/release(obj/O)
 	served -= O
 	if (!O || O.power_point != src)
@@ -155,6 +164,7 @@ var/global/list/power_point_dirty_turfs
 	else if (!O.powersource)
 		O.powered = FALSE
 
+/// Stops serving everything this power point served.
 /obj/structure/power_point/proc/release_all()
 	for (var/obj/O in served.Copy())
 		release(O)
@@ -162,6 +172,7 @@ var/global/list/power_point_dirty_turfs
 
 // Run the shared nearest-point selection even when a machine already has a
 // point. A newly secured closer point can take over without stealing direct wiring.
+/// Connects all valid objects in reach to this power point and returns how many.
 /obj/structure/power_point/proc/serve_nearby()
 	if (!in_service())
 		return 0
@@ -175,6 +186,7 @@ var/global/list/power_point_dirty_turfs
 			count++
 	return count
 
+/// Connects the power point to the cable on its turf. Returns FALSE if it cannot.
 /obj/structure/power_point/proc/attach_cable()
 	if (!anchored || !isturf(loc))
 		return FALSE
@@ -187,6 +199,7 @@ var/global/list/power_point_dirty_turfs
 	update_icon()
 	return TRUE
 
+/// Disconnects the power point from its cable and releases everything it served.
 /obj/structure/power_point/proc/detach_cable()
 	var/list/previous = served.Copy()
 	release_all()
@@ -284,6 +297,7 @@ var/global/list/power_point_dirty_turfs
 // ---------------------------------------------------------------- machines
 
 // Re-evaluate on construction, movement and local geometry edits.
+/// Re-checks which power point serves this object after it moves.
 /obj/proc/power_point_moved()
 	if (QDELETED(src) || istype(src, /obj/structure/power_point))
 		return
@@ -300,6 +314,7 @@ var/global/list/power_point_dirty_turfs
 	if (powersource && !power_point_has_direct_cable())
 		power_point_unlink_source()
 
+/// Looks for the best power point to serve this object. Returns TRUE if it found one.
 /obj/proc/seek_power_point()
 	if (power_point_has_direct_cable() || powerneeded <= 0 || !isturf(loc))
 		return FALSE
@@ -368,6 +383,7 @@ var/global/list/power_point_dirty_turfs
 	if (. && loc != previous)
 		power_point_structure_moved(previous)
 
+/// Updates power points after this structure moves, including anything it blocks.
 /obj/structure/proc/power_point_structure_moved(atom/previous)
 	if (power_point_barrier(src))
 		power_point_barrier_changed(get_turf(previous))
@@ -408,6 +424,7 @@ var/global/list/power_point_dirty_turfs
 	layer = 3.1
 
 // Turn the box toward the nearest wall so it is drawn against it.
+/// Turns the outlet to face an adjacent wall.
 /obj/structure/power_point/outlet/proc/face_wall()
 	if (!isturf(loc))
 		return
@@ -459,10 +476,12 @@ var/global/list/power_pole_span_start = list()
 /obj/structure/power_point/pole/persistence_runtime_var(key)
 	return key == "span_images" || ..()
 
+/// Returns TRUE when pole P is close enough to link with by wire.
 /obj/structure/power_point/pole/proc/span_ok(obj/structure/power_point/pole/P)
 	return istype(P) && P != src && !QDELETED(P) && P.z == z && get_dist(src, P) <= POWER_POLE_SPAN
 
 // Joins this pole's cable to each partner's while both are in service.
+/// Rebuilds the wire links to nearby poles, dropping those out of range.
 /obj/structure/power_point/pole/proc/relink_spans()
 	for (var/obj/structure/power_point/pole/P in span_poles.Copy())
 		if (!span_ok(P))
@@ -485,6 +504,7 @@ var/global/list/power_pole_span_start = list()
 	update_span_overlays()
 
 // Drops the links between this pole's cable and its partners' cables only.
+/// Removes the cable links to this pole's wired neighbours.
 /obj/structure/power_point/pole/proc/unlink_spans()
 	var/obj/structure/cable/A = powersource
 	if (!A || !A.riser_links)
@@ -504,6 +524,7 @@ var/global/list/power_pole_span_start = list()
 		A.riser_links = null
 
 // Takes down every wire on this pole, dropping the cable they used.
+/// Cuts all wires from this pole and returns the number of wire pieces, refunding them if refund is set.
 /obj/structure/power_point/pole/proc/cut_spans(refund = TRUE)
 	if (!span_poles.len)
 		return 0
@@ -525,6 +546,7 @@ var/global/list/power_pole_span_start = list()
 	update_span_overlays()
 	return pieces
 
+/// Wires this pole to pole P for user. Returns FALSE if too far, already linked or full.
 /obj/structure/power_point/pole/proc/link_span(obj/structure/power_point/pole/P, mob/user)
 	if (!span_ok(P))
 		to_chat(user, "<span class='warning'>That pole is too far: an overhead wire spans at most [POWER_POLE_SPAN] tiles.</span>")

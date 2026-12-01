@@ -57,19 +57,23 @@
 
 // What a structure offers wireless cards: tiles it reaches for this card
 // (0 = none) and how many machines it serves.
+/// Returns the wireless range this structure offers card. None by default.
 /obj/structure/proc/data_radio_range(obj/item/computer_module/network_card/card)
 	return 0
 
+/// Returns how many wireless clients this structure serves. None by default.
 /obj/structure/proc/data_radio_clients()
 	return 0
 
 // --- Wireless machines -------------------------------------------------------
 
+/// Returns the network card if it is wireless, otherwise null.
 /obj/structure/modular_computer/proc/wireless_card()
 	var/obj/item/computer_module/network_card/card = network_card()
 	return card && card.wireless ? card : null
 
 // The nearest access point or cell tower serving this machine, or null.
+/// Returns the best access point or tower in range of this computer, or null.
 /obj/structure/modular_computer/proc/wireless_link()
 	var/obj/item/computer_module/network_card/card = wireless_card()
 	var/turf/T = get_turf(src)
@@ -88,6 +92,7 @@
 			best_distance = distance
 	return best
 
+/// Returns text explaining why the wireless link fails, or an empty string.
 /obj/structure/modular_computer/proc/wireless_fault()
 	var/obj/item/computer_module/network_card/card = wireless_card()
 	var/obj/structure/radio = wireless_link()
@@ -148,6 +153,7 @@
 /obj/structure/data_access_point/anchor_toggled()
 	update_icon()
 
+/// Returns TRUE when the access point is anchored on data cable and powered.
 /obj/structure/data_access_point/proc/working()
 	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
 
@@ -231,6 +237,7 @@
 			return 1
 	return 0
 
+/// Returns the smartphone handset holding this computer, or null.
 /obj/structure/modular_computer/phone/proc/handset()
 	return istype(loc, /obj/item/weapon/telephone/mobile/smartphone) ? loc : null
 
@@ -262,6 +269,7 @@
 	return
 
 // The phone's computer, fitted out the first time it is asked for.
+/// Returns the phone's built-in apps computer, creating it if needed.
 /obj/item/weapon/telephone/mobile/smartphone/proc/apps_computer()
 	var/obj/structure/modular_computer/phone/C = locate(/obj/structure/modular_computer/phone) in contents
 	if (C)
@@ -278,6 +286,7 @@
 	C.case_open = FALSE
 	return C
 
+/// Opens the phone's apps screen for H if they are able to use it.
 /obj/item/weapon/telephone/mobile/smartphone/proc/open_apps(mob/living/human/H)
 	if (!istype(H) || H.stat != CONSCIOUS || !H.can_use_hands() || !H.contains(src))
 		return
@@ -299,6 +308,7 @@
 // --- Smart Home program -----------------------------------------------------------
 
 // Working smart hubs on the networks this machine reaches.
+/// Returns the smart home hubs reachable from this computer.
 /obj/structure/modular_computer/proc/reachable_hubs()
 	. = list()
 	if (lan_fault() != "")
@@ -310,6 +320,7 @@
 			if (!QDELETED(hub) && hub.operational())
 				. += hub
 
+/// Returns the smart home hub being viewed, or the first reachable one.
 /obj/structure/modular_computer/proc/viewed_hub()
 	var/list/hubs = reachable_hubs()
 	for (var/obj/structure/smart_hub/hub in hubs)
@@ -325,6 +336,7 @@
 			return "resident"
 	return "guest"
 
+/// Builds the interface data for the smart home program for user.
 /obj/structure/modular_computer/proc/smarthome_data(mob/user)
 	var/list/hubs = list()
 	var/obj/structure/smart_hub/chosen = viewed_hub()
@@ -338,6 +350,7 @@
 	return list("hubs" = hubs, "hub" = chosen ? chosen.hub_id : "", "access" = computer_smart_access_name(level), "devices" = devices,
 		"help" = chosen ? chosen.help_text() : "", "max_command" = COMPUTER_CHAT_LINE_MAX)
 
+/// Handles a smart home program action from H, returning an error message on failure.
 /obj/structure/modular_computer/proc/smarthome_action(action, list/params, mob/living/human/H, key)
 	switch (action)
 		if ("home_hub")

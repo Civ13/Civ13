@@ -7,6 +7,7 @@
 	var/tmp/datum/fracture_identity
 	var/tmp/fracture_faction
 
+/// Returns TRUE when T is a valid adjacent underground dirt turf for fracturing.
 /obj/structure/drill/fracking/proc/valid_fracture_target(turf/T)
 	return anchored && isturf(loc) && T && get_dist(src, T) == 1 && T.z == z && istype(T, /turf/floor/dirt/underground) && !istype(T, /turf/floor/dirt/underground/empty) && T.is_mineable
 
@@ -55,6 +56,7 @@
 	for (var/obj/item/I in contents)
 		I.loc = loc
 
+/// Fractures the target turf using water from the barrel, returning TRUE on success.
 /obj/structure/drill/fracking/proc/fracture_batch(commit_batch = FALSE)
 	if ((active || commit_batch) && fracking_refusal(fracture_faction, get_turf(src)))
 		return FALSE

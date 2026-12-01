@@ -101,6 +101,7 @@ var/global/datum/fallen_roll/fallen_roll = new
 		tag_faction = faction
 		self_name()
 
+/// Sets the dog tag name and description from its tag name and faction.
 /obj/item/weapon/dogtag/proc/self_name()
 	name = "[tag_name]'s dog tags"
 	desc = "The identity tags of [tag_name][tag_faction ? ", [tag_faction]" : ""]. Taken from the body to confirm the death."

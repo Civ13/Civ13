@@ -67,6 +67,7 @@
 	to_chat(usr, SPAN_NOTICE("You swing \the [src] to face [dir2text(dir)]."))
 
 // Fresh water beside the monitor to feed it.
+/// Returns a nearby fresh water turf that feeds the monitor, or null.
 /obj/structure/hydraulic_monitor/proc/water_feed()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -77,6 +78,7 @@
 	return null
 
 // Why the monitor cannot strip its target now, or null.
+/// Returns the reason the monitor cannot work now, or null when it can.
 /obj/structure/hydraulic_monitor/proc/monitor_refusal()
 	if (!anchored)
 		return "Fasten \the [src] down with a wrench first."
@@ -122,6 +124,7 @@
 	to_chat(H, SPAN_NOTICE("The bank collapses into a heap of wet gravel. Muddy water pours into the river."))
 
 // Tears T down into pay dirt and leaves stripped gravel.
+/// Strips the bank on turf T, turning it to stripped gravel and producing pay dirt.
 /obj/structure/hydraulic_monitor/proc/strip_bank(turf/T)
 	var/grade = pay_dirt_grade(T.x, T.y)
 	pay_dirt_stock -= "[T.x],[T.y],[T.z]"
@@ -177,6 +180,7 @@
 	P.use(1)
 	return cyanide_leach_load()
 
+/// Uses one load of cyanide in the vat and returns the list of leach results.
 /obj/structure/placer_washer/cyanide_vat/proc/cyanide_leach_load(roll = null)
 	. = list()
 	reagents.remove_reagent("cyanide", VAT_CYANIDE_PER_LOAD)
@@ -220,6 +224,7 @@
 	drain(usr)
 
 // Empties the solution onto the ground: into the river beside water.
+/// Drains the vat of cyanide and water for user. Returns TRUE if there was anything to drain.
 /obj/structure/placer_washer/cyanide_vat/proc/drain(mob/user)
 	var/cyanide = reagents ? reagents.get_reagent_amount("cyanide") : 0
 	if (cyanide <= 0 && water_store <= 0)

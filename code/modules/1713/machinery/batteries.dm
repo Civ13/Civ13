@@ -61,6 +61,7 @@
 	spawn(10)
 		battery_loop()
 
+/// Runs the battery's once per second loop until it is retired.
 /obj/structure/battery/proc/battery_loop()
 	while (!retired)
 		settle_tick()
@@ -78,6 +79,7 @@
 	return ..()
 
 
+/// Switches the battery off and detaches it from its cable.
 /obj/structure/battery/proc/disconnect_battery()
 	mode = "off"
 	output_power = 0
@@ -187,12 +189,15 @@
 	..()
 
 // BATTERY CONTRACTS: also compiled by the isolated fixture.
+/// Returns TRUE when the battery is anchored and connected to its cable.
 /obj/structure/battery/proc/connected()
 	return anchored && isturf(loc) && powersource && isturf(powersource.loc) && get_dist(src, powersource) == 0 && (src in powersource.connections)
 
+/// Returns the power the battery can currently supply, or 0 when not discharging.
 /obj/structure/battery/proc/available_output()
 	return connected() && mode == "discharge" && world.time < output_until ? output_power : 0
 
+/// Settles the battery's stored energy for the current second, once per second.
 /obj/structure/battery/proc/settle_tick()
 	var/epoch = round(world.time / 10)
 	if (last_tick == epoch || retired)
@@ -232,6 +237,7 @@
 	only.connections |= O
 	return only
 
+/// Returns the list of cables in this cable's network.
 /obj/structure/cable/proc/battery_network()
 	var/list/pending = list()
 	if (!isturf(loc))
@@ -245,6 +251,7 @@
 		CB.enqueue_grid_neighbors(pending, discovered)
 	return pending
 
+/// Reserves up to requested charge from batteries on this network. Returns the amount reserved.
 /obj/structure/cable/proc/reserve_battery_charge(requested)
 	if (requested <= 0) return 0
 	var/epoch = round(world.time / 10)

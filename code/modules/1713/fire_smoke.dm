@@ -37,6 +37,7 @@
 	processing_objects -= src
 	return ..()
 
+/// Sets the smoke thickness to amount, updating its opacity, or deletes it when none is left.
 /obj/effect/fire_smoke/proc/set_thickness(amount)
 	thickness = clamp(round(amount), 0, FIRE_SMOKE_MAX)
 	if (thickness <= 0)

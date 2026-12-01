@@ -102,6 +102,7 @@
 		busy = FALSE
 		return success
 
+/// Returns TRUE when the NPC N is currently allowed to use this exit, checking faction, fee, carried items and exit type.
 /obj/effect/extraction_exit/proc/npc_eligible(mob/living/simple_animal/hostile/human/extraction/N)
 	var/obj/map_metadata/extraction_survival/M = map
 	if (!istype(M) || M.nomads || !available() || !N || N.extraction_retired || N.stat != CONSCIOUS || !extraction_mission_z(N.z) || !extraction_mission_z(z) || !Adjacent(N) || !(N in M.npcs)) return FALSE

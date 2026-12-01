@@ -52,6 +52,7 @@
 	else
 		icon_state = "fax"
 
+/// Shows the given animation state on the fax machine for a short time.
 /obj/structure/fax_machine/proc/animate_fax(state)
 	animation_state = state
 	animation_until = world.time + FAX_ANIMATION_TIME
@@ -61,12 +62,15 @@
 /obj/structure/fax_machine/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	civ_attach_cable(O, H)
 
+/// Returns TRUE when the fax machine is anchored and draws power.
 /obj/structure/fax_machine/proc/fax_powered()
 	return !QDELETED(src) && anchored && isturf(loc) && draw_cable_power()
 
+/// Returns TRUE when H is standing next to the machine and able to operate it.
 /obj/structure/fax_machine/proc/fax_operator_ready(mob/living/human/H)
 	return istype(H) && !QDELETED(src) && H.client && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && get_dist(H, src) <= 1
 
+/// Returns the list of anchored fax machines on the same line.
 /obj/structure/fax_machine/proc/line_machines()
 	var/list/machines = list()
 	for (var/obj/structure/fax_machine/F in utility_line_stations(src, /obj/structure/fax_machine))
@@ -74,6 +78,7 @@
 			machines += F
 	return machines
 
+/// Returns the fax machine on this line with the given number, or null.
 /obj/structure/fax_machine/proc/line_machine(number)
 	for (var/obj/structure/fax_machine/F in line_machines())
 		if (F.fax_number == number)
@@ -87,6 +92,7 @@
 	if (choice == "Set Number" && fax_operator_ready(H))
 		set_number(H)
 
+/// Asks H for a new four digit fax number and sets it when it is valid and unused on the line.
 /obj/structure/fax_machine/proc/set_number(mob/living/human/H)
 	var/number = player_input(H, "Fax number ([FAX_NUMBER_MIN] to [FAX_NUMBER_MAX]):", name, fax_number, "num", null, TRUE)
 	if (isnull(number) || !fax_operator_ready(H))
@@ -111,6 +117,7 @@
 		return
 	return ..()
 
+/// Loads blank paper P into the paper tray. Returns TRUE when it was loaded.
 /obj/structure/fax_machine/proc/load_paper(obj/item/weapon/paper/P, mob/user)
 	if (paper_sheets >= FAX_PAPER_LIMIT)
 		to_chat(user, SPAN_WARNING("The paper tray is full."))
@@ -122,6 +129,7 @@
 	update_icon()
 	return TRUE
 
+/// Sends a copy of paper original held by H to a dialled machine. Returns TRUE when the fax was sent.
 /obj/structure/fax_machine/proc/send_fax(obj/item/weapon/paper/original, mob/living/human/H)
 	var/client/expected_client = H ? H.client : null
 	if (busy || !fax_operator_ready(H) || original.loc != H)
@@ -166,6 +174,7 @@
 	return result == "printed"
 
 // Returns "printed", "no paper" or "no answer".
+/// Prints a received fax from snapshot. Returns a status text such as no answer or no paper on failure.
 /obj/structure/fax_machine/proc/receive_fax(list/snapshot, from_number)
 	if (!fax_powered() || !isturf(loc))
 		return "no answer"

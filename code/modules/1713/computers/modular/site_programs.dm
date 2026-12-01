@@ -25,6 +25,7 @@
 			return list("text")
 	return null
 
+/// Adds the active site program's data to data.
 /obj/structure/modular_computer/proc/site_ui_data(list/data)
 	switch (active_program)
 		if ("dir")
@@ -36,6 +37,7 @@
 		if ("registry")
 			data["registry"] = registry_data()
 
+/// Builds the interface data for the directory program.
 /obj/structure/modular_computer/proc/dir_data()
 	var/datum/data_network/local = lan()
 	var/list/local_members = local ? local.members() : list()
@@ -56,6 +58,7 @@
 		if (findtext(D.file_names[i], COMPUTER_WEB_PREFIX) == 1 && length(D.file_names[i]) > prefix_length)
 			. += copytext(D.file_names[i], prefix_length + 1)
 
+/// Builds the interface data for the web browser program.
 /obj/structure/modular_computer/proc/web_data()
 	var/list/servers = lan_servers(COMPUTER_SERVICE_WEB)
 	var/obj/structure/modular_computer/S = null
@@ -72,6 +75,7 @@
 	return list("sites" = server_names(servers), "site" = S ? S.hostname() : "", "pages" = pages, "page" = body ? view_item : "", "body" = body,
 		"prefix" = COMPUTER_WEB_PREFIX)
 
+/// Builds the interface data for the market program.
 /obj/structure/modular_computer/proc/market_data()
 	var/list/servers = lan_servers(COMPUTER_SERVICE_MARKET)
 	var/obj/structure/modular_computer/S = viewed_server(COMPUTER_SERVICE_MARKET)
@@ -86,6 +90,7 @@
 	return list("servers" = server_names(servers), "server" = S ? S.hostname() : "", "ads" = ads, "moderator" = S == src ? 1 : 0,
 		"max_ads" = COMPUTER_MARKET_ADS, "max_title" = COMPUTER_MAIL_SUBJECT_MAX, "max_body" = COMPUTER_POST_BODY_MAX)
 
+/// Builds the interface data for the registry program.
 /obj/structure/modular_computer/proc/registry_data()
 	var/list/servers = lan_servers(COMPUTER_SERVICE_REGISTRY)
 	var/obj/structure/modular_computer/S = viewed_server(COMPUTER_SERVICE_REGISTRY)
@@ -105,6 +110,7 @@
 	return list("servers" = server_names(servers), "server" = S ? S.hostname() : "", "books" = books, "book" = query ? "" : view_item,
 		"query" = query, "entries" = entries, "clerk" = S == src ? 1 : 0, "max_field" = COMPUTER_REGISTRY_FIELD_MAX, "max_notes" = COMPUTER_POST_BODY_MAX)
 
+/// Handles a site program action from H, returning an error message on failure.
 /obj/structure/modular_computer/proc/site_action(action, list/params, mob/living/human/H, key, index)
 	var/value = params ? params["value"] : null
 	switch (action)
@@ -165,6 +171,7 @@
 			return smarthome_action(action, params, H, key)
 	return ""
 
+/// Posts a market advert from H to the viewed market server, returning an error message on failure.
 /obj/structure/modular_computer/proc/market_post(list/params, mob/living/human/H, key)
 	if (computer_muted(H))
 		return "You cannot post right now."
@@ -189,6 +196,7 @@
 	refresh_lan("market", S)
 	return "Listed."
 
+/// Saves a registry entry from params, returning an error message on failure.
 /obj/structure/modular_computer/proc/registry_save(list/params, key, index)
 	if (!hosts_service(COMPUTER_SERVICE_REGISTRY))
 		return "Only the registry's own console can write entries."
