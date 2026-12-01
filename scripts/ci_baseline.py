@@ -342,8 +342,9 @@ SUITES = {
         'paths': ('tests/splash_watering/',),
         'shared_paths': ('code/modules/reagents/Chemistry-Holder.dm', 'tests/primitive_woodworking/source_adapter.py')},
     # Leader orders: a weaker order never extends a stronger one (#5488).
-    'leader_orders': {'files': ('tests/leader_orders/test_order_expiry.py',), 'paths': (
-        'tests/leader_orders/', 'code/modules/1713/leader_orders.dm')},
+    'leader_orders': {'files': ('tests/leader_orders/test_order_expiry.py', 'tests/leader_orders/test_field_music.py'), 'paths': (
+        'tests/leader_orders/', 'code/modules/1713/leader_orders.dm', 'code/modules/1713/military_music.dm',
+        'icons/obj/military_music.dmi', 'tests/sprites/create_military_music.py')},
     # Grenade launchers only finish loading within reach (#5526).
     'grenade_launcher_reach': {'files': ('tests/grenade_launcher_reach/test_reach.py',), 'paths': (
         'tests/grenade_launcher_reach/', 'code/modules/1713/weapons/guns/grenade_launcher.dm')},
@@ -373,6 +374,10 @@ SUITES = {
     'work_speed': {'files': ('tests/work_speed/test_work_speed.py', 'tests/work_speed/test_carry_load.py',), 'paths': ('tests/work_speed/', 'code/modules/materials/work_speed.dm', 'code/__defines/tools.dm', 'code/modules/1713/earthworking_tools.dm'), 'shared_paths': ('code/game/mob/mob_movement.dm', 'code/modules/1713/movement_check.dm', 'code/game/turfs/floor_attackby.dm', 'code/modules/1713/trench.dm', 'code/modules/1713/tools.dm', 'code/modules/1713/sewers.dm', 'code/modules/1713/underground_excavation.dm', 'code/modules/1713/dug_wells.dm', 'code/modules/1713/road_tamping.dm', 'code/modules/1713/stone_age_storage.dm', 'code/modules/1713/placer.dm', 'code/modules/1713/open_cave_roof.dm', 'code/modules/1713/mountain_seams.dm', 'code/modules/provinces/province_rich.dm', 'code/game/objects/structures/wild.dm', 'code/game/objects/covers_types/cover_roads.dm', 'code/modules/multiz/dug_underground.dm')},
     'earthworking': {'files': ('tests/earthworking/test_sources.py',), 'paths': ('tests/earthworking/', 'code/modules/1713/earthworking_heavy.dm', 'tests/sprites/create_earthworking_tools.py', 'icons/obj/earthworking_tools.dmi', 'icons/mob/items/lefthand_earthworking.dmi', 'icons/mob/items/righthand_earthworking.dmi'), 'shared_paths': ('code/modules/1713/blast_quarry.dm', 'code/modules/1713/earthworks.dm', 'code/modules/1713/road_tamping.dm', 'config/crafting/material_recipes_global.txt')},
     'military_bridges': {'files': ('tests/military_bridges/test_sources.py',), 'paths': ('tests/military_bridges/', 'code/modules/1713/military_bridges.dm', 'tests/sprites/create_military_bridges.py', 'icons/obj/military_bridges.dmi'), 'shared_paths': ('code/modules/1713/bridges.dm', 'config/crafting/material_recipes_global.txt')},
+    'air_defence': {'files': ('tests/air_defence/test_sources.py',), 'paths': ('tests/air_defence/', 'code/modules/1713/machinery/modular_vehicles/aircraft/air_defence.dm', 'tests/aircraft/air_defence.dm', 'tests/sprites/create_air_defence.py', 'icons/obj/air_defence.dmi'), 'shared_paths': ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_arming.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_damage.dm', 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_bailout.dm', 'config/crafting/material_recipes_global.txt', 'config/crafting/factory_recipes.txt')},
+    'secure_comms': {'files': ('tests/secure_comms/test_sources.py',), 'paths': ('tests/secure_comms/', 'code/modules/1713/secure_comms.dm', 'tests/sprites/create_secure_comms.py', 'icons/obj/secure_comms.dmi'), 'shared_paths': ('code/modules/1713/radio.dm', 'code/game/mob/hear_say.dm', 'code/game/mob/living/say.dm', 'code/modules/1713/gem_science.dm', 'config/crafting/material_recipes_global.txt')},
+    'hydro_power': {'files': ('tests/hydro_power/test_sources.py',), 'paths': ('tests/hydro_power/', 'code/modules/1713/machinery/hydro_power.dm', 'tests/river_flow/hydro_probe.dm', 'tests/sprites/create_hydro_power.py', 'icons/obj/hydro_power.dmi'), 'shared_paths': ('code/modules/1713/machinery/renewable_generation.dm', 'code/game/objects/items/stacks/stack.dm', 'code/game/objects/items/stacks/craft_guards.dm', 'code/game/turfs/floor_types.dm', 'config/crafting/material_recipes_global.txt')},
+    'containers_freight': {'files': ('tests/containers_freight/test_sources.py',), 'paths': ('tests/containers_freight/', 'code/modules/1713/containers_freight.dm', 'tests/sprites/create_containers_freight.py', 'icons/obj/containers_freight.dmi'), 'shared_paths': ('config/crafting/material_recipes_global.txt',)},
     'balloons': {'files': ('tests/balloons/test_sources.py',), 'paths': ('tests/balloons/', 'code/modules/1713/balloons.dm', 'tests/sprites/create_balloons.py', 'icons/obj/balloons.dmi'), 'shared_paths': ('code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_altitude.dm', 'config/crafting/material_recipes_global.txt')},
     'gas_lighting': {'files': ('tests/gas_lighting/test_sources.py',), 'paths': ('tests/gas_lighting/', 'code/modules/1713/gas_lighting.dm', 'tests/sprites/create_gas_lamp.py', 'icons/obj/gas_lamp.dmi'), 'shared_paths': ('code/modules/research_tree/research_node.dm', 'config/crafting/material_recipes_global.txt')},
     'navigation_instruments': {'files': ('tests/navigation_instruments/test_sources.py',), 'paths': ('tests/navigation_instruments/', 'code/modules/1713/navigation_instruments.dm', 'tests/sprites/create_navigation_instruments.py', 'icons/obj/navigation_instruments.dmi'), 'shared_paths': ('code/modules/naval/voyage_provisions.dm', 'config/crafting/material_recipes_global.txt')},
@@ -1865,6 +1870,28 @@ SUITES = {
         'paths': ('tests/money_changer/',), 'shared_paths': (
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
+            'config/crafting/material_recipes_global.txt')},
+    # Horse artillery limbers (the native probe is tests/limber/probe.dm).
+    'limber': {'files': ('tests/limber/test_source.py',),
+        'paths': ('tests/limber/',), 'shared_paths': (
+            'code/modules/1713/limber.dm', 'code/game/objects/structures/cart_hitch.dm',
+            'icons/obj/limber.dmi', 'tests/sprites/create_limber.py')},
+    # Diving bells, air pumps and hoses (the native probe is tests/diving_bell/probe.dm).
+    'diving_bell': {'files': ('tests/diving_bell/test_source.py',),
+        'paths': ('tests/diving_bell/',), 'shared_paths': (
+            'code/modules/1713/diving_bell.dm',
+            'code/modules/1713/machinery/modular_vehicles/ships/free_diving.dm',
+            'icons/obj/diving_bell.dmi', 'tests/sprites/create_diving_bell.py')},
+    # Spinning wheel, jenny and cotton gin (the native probe is tests/spinning/probe.dm).
+    'spinning': {'files': ('tests/spinning/test_source.py',),
+        'paths': ('tests/spinning/',), 'shared_paths': (
+            'code/modules/1713/spinning.dm', 'code/modules/1713/production.dm',
+            'code/modules/1713/hopper_machines.dm', 'icons/obj/spinning.dmi',
+            'tests/sprites/create_spinning.py')},
+    # Banks: deposits, loans and marine insurance (the native probe is tests/banking/probe.dm).
+    'banking': {'files': ('tests/banking/test_source.py',),
+        'paths': ('tests/banking/',), 'shared_paths': (
+            'code/modules/1713/banking.dm', 'code/modules/naval/hull_ledger.dm',
             'config/crafting/material_recipes_global.txt')},
     # Building permits and trading licences (the native probe is tests/faction_permits/probe.dm).
     'faction_permits': {'files': ('tests/faction_permits/test_source.py',),

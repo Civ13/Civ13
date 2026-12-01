@@ -99,6 +99,10 @@
 		to_chat(H, SPAN_WARNING(why))
 		return null
 	var/obj/structure/vehicleparts/axis/aircraft/A = aircraft()
+	// An ejection seat (air_defence.dm) fires at once and brings its own chute.
+	var/seat = ejection_seat_fire(H)
+	if (seat)
+		instant = TRUE
 	var/way = A.open_for_bailout(H)
 	if (!instant)
 		H.visible_message(SPAN_WARNING("[H] makes for the [way == "door" ? "open door" : "open cockpit"] to bail out..."))
@@ -111,12 +115,17 @@
 	var/height = A.altitude
 	var/turf/T = bailout_landing(H)
 	H.forceMove(T)
-	aircraft_bailout_landing(H, height)
+	aircraft_bailout_landing(H, height, seat)
 	log_game("[key_name(H)] bailed out of [A] at altitude [height], landing at [T.x],[T.y],[T.z].")
 	return T
 
 // How a jumper comes down from altitude height.
-/proc/aircraft_bailout_landing(mob/living/human/H, height)
+/proc/aircraft_bailout_landing(mob/living/human/H, height, seat = FALSE)
+	if (seat)
+		to_chat(H, SPAN_NOTICE("The seat falls away and its parachute opens above you. You drift down and land on your feet."))
+		playsound(get_turf(H), 'sound/effects/thud.ogg', 40)
+		H.Weaken(1)
+		return "seat"
 	if (istype(H.back, /obj/item/weapon/storage/backpack/paratrooper))
 		to_chat(H, SPAN_NOTICE("Your parachute cracks open above you and you drift down, landing on your feet."))
 		playsound(get_turf(H), 'sound/effects/thud.ogg', 40)

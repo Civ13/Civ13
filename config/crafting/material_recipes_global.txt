@@ -263,6 +263,8 @@ RECIPE: /material/concrete/,concrete floor,/obj/covers/concretefloor,1,15,1,1,no
 RECIPE: /material/concrete/,concrete ramp,/obj/covers/concretefloor/ramp,1,20,1,1,none,103,0,0,8,null
 RECIPE: /material/concrete/,septic tank,/obj/structure/sewer_piece/cesspit/septic,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,concrete flood wall,/obj/structure/flood_wall/concrete,4,150,1,1,construction,0,0,0,8,null
+RECIPE: /material/concrete/,concrete dam block,/obj/structure/hydro_dam,6,150,1,1,construction,0,0,0,8,null
+RECIPE: /material/concrete/,spillway gate,/obj/structure/hydro_dam/spillway,6,200,1,1,construction,0,0,0,8,null
 RECIPE: /material/concrete/,concrete bridge span,/obj/item/weapon/bridge_span/concrete,6,100,0,1,none,103,0,0,8,null
 
 RECIPE: /material/clay/,clay brick bloomery,/obj/structure/furnace,10,150,1,1,none,26,0,0,8,null
@@ -317,6 +319,10 @@ RECIPE: /material/bronze/,coin die,/obj/item/coin_die,1,60,0,1,economy & product
 RECIPE: /material/wood/,strongbox,/obj/structure/closet/crate/faction_strongbox,10,120,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,war banner,/obj/structure/war_banner,8,90,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,money changer's table,/obj/structure/closet/crate/money_changer,6,80,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/,field drum,/obj/item/field_music/drum,4,100,0,1,none,0,0,0,8,null
+RECIPE: /material/wood/,fife,/obj/item/field_music/fife,1,60,0,1,none,0,0,0,8,null
+RECIPE: /material/brass/,bugle,/obj/item/field_music/bugle,3,100,0,1,none,0,0,0,8,null
+RECIPE: /material/wood/,bank counter,/obj/structure/closet/crate/bank_counter,10,120,1,1,economy & production,24,0,0,8,null
 RECIPE: /material/wood/,gavel block,/obj/item/weapon/gavelblock,1,30,0,1,paper & printing,0,0,0,8,null
 RECIPE: /material/wood/,gavel hammer,/obj/item/weapon/gavelhammer,1,30,0,1,paper & printing,0,0,0,8,null
 RECIPE: /material/stone/,boundary stone,/obj/structure/boundary_stone,2,60,1,1,economy & production,0,0,0,8,null
@@ -498,6 +504,11 @@ RECIPE: /material/electronics/,loudspeaker,/obj/structure/radio/receiver/loudspe
 RECIPE: /material/electronics/,portable radio,/obj/item/weapon/radio,12,100,0,1,none,141,0,0,8,null
 RECIPE: /material/electronics/,walkie-talkie radio,/obj/item/weapon/radio/walkietalkie,16,100,0,1,none,178,0,0,8,null
 RECIPE: /material/electronics/,radio headset,/obj/item/weapon/radio/walkietalkie/headset,8,80,0,1,none,210,0,0,8,null
+RECIPE: /material/electronics/,cipher machine,/obj/structure/cipher_machine,8,200,1,1,none,0,0,0,8,null
+RECIPE: /material/electronics/,radio jammer,/obj/structure/radio_jammer,15,250,1,1,none,0,0,0,8,null
+RECIPE: /material/electronics/,voice scrambler,/obj/item/voice_scrambler,4,100,0,1,none,0,0,0,8,null
+RECIPE: /material/electronics/,listening bug,/obj/item/listening_bug,2,80,0,1,none,0,0,0,8,null
+RECIPE: /material/electronics/,bug receiver,/obj/item/bug_receiver,4,100,0,1,none,0,0,0,8,null
 RECIPE: /material/electronics/,ILS localizer,/obj/structure/ils/localizer,10,200,1,1,none,126,0,0,8,null
 RECIPE: /material/electronics/,ILS glide slope antenna,/obj/structure/ils/glideslope,8,200,1,1,none,126,0,0,8,null
 RECIPE: /material/electronics/,mobile phone,/obj/item/weapon/telephone/mobile,20,100,0,1,none,212,0,0,8,null
@@ -2332,6 +2343,9 @@ RECIPE: /material/brass/,brass circlet,/obj/item/clothing/head/circlet,2,70,0,1,
 RECIPE: /material/brass/,mail slot,/obj/item/door_feature/mail_slot,1,40,0,1,construction,0,0,0,8,null
 RECIPE: /material/brass/,diving helmet,/obj/item/clothing/head/pressure_helmet/diving,8,200,0,1,none,126,0,0,8,null
 RECIPE: /material/steel/,diving air bottle,/obj/item/pressure_tank/diving,5,120,0,1,none,126,0,0,8,null
+RECIPE: /material/leather/,air hose,/obj/item/pressure_tank/air_hose,6,120,0,1,none,0,0,0,8,null
+RECIPE: /material/wood/,diving air pump,/obj/structure/diving_air_pump,10,200,1,1,none,0,0,0,8,null
+RECIPE: /material/bronze/,diving bell,/obj/structure/diving_bell,20,300,1,1,none,0,0,0,8,null
 RECIPE: /material/steel/,hard dive suit,/obj/item/clothing/suit/pressure_suit/diving/hard,20,250,0,1,none,150,0,0,8,null
 RECIPE: /material/steel/,hard dive helmet,/obj/item/clothing/head/pressure_helmet/diving/hard,10,200,0,1,none,150,0,0,8,null
 RECIPE: /material/glass/,dive mask,/obj/item/clothing/mask/dive_mask,2,120,0,1,clothing,150,0,0,8,null
@@ -2612,6 +2626,9 @@ RECIPE: /material/wood/soft/,salting container,/obj/structure/salting_container,
 RECIPE: /material/wood/soft/,small mill,/obj/structure/mill,4,90,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/,dehydrator,/obj/structure/dehydrator,5,110,1,1,economy & production,4,0,0,8,null
 RECIPE: /material/wood/soft/,loom,/obj/structure/loom,8,150,1,1,economy & production,19,0,0,8,null
+RECIPE: /material/wood/soft/,spinning wheel,/obj/structure/spinning,6,120,1,1,economy & production,19,0,0,8,null
+RECIPE: /material/wood/soft/,spinning jenny,/obj/structure/spinning/jenny,12,180,1,1,economy & production,24,0,0,8,null
+RECIPE: /material/wood/soft/,cotton gin,/obj/structure/cotton_gin,8,150,1,1,economy & production,24,0,0,8,null
 RECIPE: /material/wood/,silkworm tray,/obj/structure/silkworm_tray,4,80,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/,finishing pot,/obj/item/weapon/reagent_containers/glass/finishing_pot,2,60,0,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,retting trough,/obj/structure/converter/retting_trough,8,150,1,1,economy & production,19,0,0,8,null
@@ -2665,6 +2682,7 @@ RECIPE: /material/steel/,electric lift motor,/obj/structure/lift_drive/electric,
 RECIPE: /material/copper/,lift call button,/obj/structure/lift_call/button,2,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,steam roller,/obj/structure/workshop_machine/steam_site/road_roller,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,slip scraper,/obj/structure/closet/crate/cart/slip_scraper,6,150,1,1,logistics,0,0,0,8,null
+RECIPE: /material/wood/,gun limber,/obj/structure/closet/crate/cart/limber,20,200,1,1,siege weapons,0,0,0,8,null
 RECIPE: /material/wood/,seed drill,/obj/structure/closet/crate/cart/seed_drill,20,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,reaping machine,/obj/structure/closet/crate/cart/reaper,10,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/steel/,gang plough,/obj/structure/closet/crate/rover_trailer/gang_plough,12,200,1,1,logistics,0,0,0,8,null
@@ -3592,6 +3610,10 @@ RECIPE: /material/copper/,copper pipe,/obj/structure/fluid_pipe/plain,1,40,1,1,p
 RECIPE: /material/copper/,copper tank,/obj/structure/fluid_tank/plain,10,150,1,1,plumbing,0,0,0,8,copper
 RECIPE: /material/wood/,utility pole,/obj/structure/power_point/pole,6,100,1,1,none,105,0,0,8,null
 RECIPE: /material/iron/,waterwheel generator,/obj/structure/civ_generator/waterwheel,15,200,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,shipping container,/obj/structure/closet/crate/shipping_container,25,300,1,1,construction,0,0,0,8,null
+RECIPE: /material/steel/,forklift,/obj/structure/vehicle/motorcycle/forklift,30,400,1,1,none,105,0,0,8,null
+RECIPE: /material/steel/,container crane,/obj/structure/container_crane,40,500,1,1,construction,105,0,0,8,null
+RECIPE: /material/steel/,hydroelectric turbine,/obj/structure/civ_generator/hydro_turbine,20,300,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,wind turbine,/obj/structure/civ_generator/wind/turbine,30,300,1,1,none,105,0,0,8,null
 RECIPE: /material/electronics/,controlled reactor generator,/obj/structure/civ_generator/nuclear,40,300,1,1,none,105,0,0,8,null
 RECIPE: /material/steel/,reactor fuel processor,/obj/structure/reactor_fuel_processor,20,200,1,1,none,105,0,0,8,null
@@ -3712,6 +3734,11 @@ RECIPE: /material/steel/,magnetic naval mine,/obj/item/naval_mine/magnetic,12,24
 RECIPE: /material/steel/,degaussing coil,/obj/structure/degaussing_coil,15,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,wiping station,/obj/structure/wiping_station,20,300,1,1,production,0,0,0,8,null
 RECIPE: /material/steel/,radar station,/obj/structure/radar_station,25,300,1,1,production,0,0,0,8,null
+RECIPE: /material/steel/,shoulder missile launcher,/obj/item/weapon/sam_launcher,10,300,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,missile launcher,/obj/structure/sam_site,30,450,1,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,aircraft rocket pod,/obj/item/aircraft_rocket_pod/empty,8,250,0,1,weapons,0,0,0,8,null
+RECIPE: /material/steel/,flare dispenser,/obj/item/flare_dispenser,4,150,0,1,production,0,0,0,8,null
+RECIPE: /material/steel/,ejection seat,/obj/item/ejection_seat,12,300,0,1,production,0,0,0,8,null
 RECIPE: /material/steel/,magnetic sweep reel,/obj/structure/mine_sweep/magnetic,10,240,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,Oropesa sweep,/obj/structure/mine_sweep/oropesa,8,200,1,1,vehicle parts,0,0,0,8,null
 RECIPE: /material/steel/,torpedo tube,/obj/structure/torpedo_tube,25,300,1,1,weapons,0,0,0,8,null

@@ -20,6 +20,8 @@ REST = (PERSISTENCE / "character_rest.dm").read_text()
 BED = (PERSISTENCE / "bed_return.dm").read_text()
 HELPERS = (ROOT / "code/game/mob/living/carbon/human/human_helpers.dm").read_text()
 PAINTING = (PERSISTENCE / "region_gateway_room_painting.dm").read_text()
+WAKE = (PERSISTENCE / "region_gateway_wake.dm").read_text()
+SHARD = (PERSISTENCE / "shard_group.dm").read_text()
 
 
 def proc(source, name):
@@ -172,6 +174,21 @@ class CartographersRoom(unittest.TestCase):
         examine = proc(ROOM, "/proc/region_gateway_room_show_painting(")
         self.assertLess(examine.index("region_gateway_overview_session(C)"), examine.index("lobby.gateway_room_portrait_data"))
         self.assertIn("painting_show_full(lobby, region_gateway_room_painting())", examine)
+
+    def test_wake_panel_follows_the_wake_and_offers_retry_only_on_failure(self):
+        self.assertIn("code\\modules\\persistence\\region_gateway_wake.dm", DME)
+        self.assertIn('wake_panel(notify, id, "failed"', proc(SHARD, "/datum/shard_group/proc/wake_peer("))
+        self.assertIn('wake_panel(notify, id, "waking"', proc(SHARD, "/datum/shard_group/proc/await_peer("))
+        self.assertIn('wake_panel(notify, id, "ready"', proc(SHARD, "/datum/shard_group/proc/ready_notice("))
+        self.assertIn("istype(notify, /mob/new_player)", proc(SHARD, "/datum/shard_group/proc/wake_panel("))
+        self.assertIn('"sending"', GATE)
+        self.assertIn("region_gateway_wake_close(", GATE)
+        panel = proc(WAKE, "/proc/region_gateway_wake_panel(")
+        self.assertIn('phase == "failed" ? "byond://?gateway_retry=1" : null', panel)
+        page = proc(WAKE, "/proc/region_gateway_wake_page(")
+        self.assertNotIn("cancel", page.lower().replace("no state offers a cancel", ""))
+        for text in re.findall(r'"([^"\n]*)"', WAKE):
+            self.assertNotIn("Persistence", text)
 
     def test_public_text_does_not_name_the_mode(self):
         for source in (ROOM, PAGE):

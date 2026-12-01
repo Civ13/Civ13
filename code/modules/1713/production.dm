@@ -240,7 +240,7 @@
 	if (current_work)
 		to_chat(H, "<span class='warning'>\The [src.name] is busy, wait for the weaver to finish work.</span>")
 		return
-	current_work = new P(null, W.amount, FALSE) //in fact for information purpose only we really need new object
+	current_work = new P(null, W.amount * loom_yield(W), FALSE) //in fact for information purpose only we really need new object (spinning.dm: yarn weaves two)
 	current_material = W
 	current_user = H
 	H.visible_message(
@@ -325,6 +325,10 @@
 /obj/structure/loom/attackby(var/obj/item/stack/W as obj, var/mob/living/human/H as mob)
 	if (istype(W, /obj/item/stack/material/cotton) || istype(W, /obj/item/stack/material/rettedfabric))
 		produce(W, H, /obj/item/stack/material/cloth)
+		return
+	if (istype(W, /obj/item/stack/yarn)) // spinning.dm
+		var/obj/item/stack/yarn/Y = W
+		produce(W, H, Y.cloth_type)
 		return
 	if (istype(W, /obj/item/stack/material/preparedkevlar))
 		produce(W, H, /obj/item/stack/material/kevlar)
