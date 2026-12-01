@@ -262,10 +262,13 @@
 	var/result = stone_crush_result(S, TRUE, roll)
 	if (result && !T.deposit_small_resource(result, 1, output_stack_limit))
 		return FALSE
+	consume_hopper_unit(S)
+	return TRUE
+
+/obj/structure/drill/stamp_mill/proc/consume_hopper_unit(obj/item/stack/S)
 	S.amount--
 	if (S.amount <= 0)
 		qdel(S)
-	return TRUE
 
 /obj/structure/drill/stamp_mill/process_machine()
 	if (!active || process_pending)
