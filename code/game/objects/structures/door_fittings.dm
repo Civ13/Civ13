@@ -252,7 +252,6 @@
 	if (door_hold)
 		door_hold.release(TRUE)
 	door_lock_closed()
-	door_features_closed()
 	update_fitting_overlays()
 
 // ---- overlays and examine ---------------------------------------------------
