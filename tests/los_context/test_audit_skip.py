@@ -157,6 +157,16 @@ class Geometry(unittest.TestCase):
                             Keyed({self.tree: bounds(), other: bounds()})]:
             self.assertFalse(a.same_geometry(self.snapshot(tree_bounds=tree_bounds)))
 
+    def test_tree_bounds_length_guards_the_lookup(self):
+        populated = self.snapshot()
+        for empty_bounds in [None, Keyed()]:
+            empty = self.snapshot(tree_bounds=empty_bounds)
+            self.assertFalse(populated.same_geometry(empty))
+            self.assertFalse(empty.same_geometry(populated))
+        missing_value = self.snapshot(tree_bounds=Keyed({self.tree: None}))
+        self.assertFalse(populated.same_geometry(missing_value))
+        self.assertFalse(missing_value.same_geometry(populated))
+
     def test_empty_scan_and_last_blocker(self):
         empty = self.snapshot(blockers=DMList())
         self.assertTrue(empty.same_geometry(self.snapshot(blockers=DMList())))

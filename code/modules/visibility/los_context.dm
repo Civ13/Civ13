@@ -258,7 +258,7 @@ var/global/list/los_active_contexts
 		return FALSE
 	for (var/root in tree_bounds)
 		var/datum/los_tree_bounds/R = tree_bounds[root]
-		var/datum/los_tree_bounds/O = other.tree_bounds ? other.tree_bounds[root] : null
+		var/datum/los_tree_bounds/O = other.tree_bounds[root]
 		if (!R || !O || R.root_x != O.root_x || R.root_y != O.root_y || R.root_z != O.root_z || R.step_x != O.step_x || R.step_y != O.step_y || R.bound_x != O.bound_x || R.bound_y != O.bound_y || R.bound_width != O.bound_width || R.bound_height != O.bound_height)
 			return FALSE
 	return TRUE
