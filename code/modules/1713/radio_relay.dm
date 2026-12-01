@@ -476,8 +476,10 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (region_announce_tick())
 		channels += "announce"
 	var/list/on_air = civ_relay_on_air_list()
-	// Interconnector stations listen with no relay on the air (subsea_interconnector.dm).
-	if (on_air.len || subsea_interconnector_listening())
+	if (on_air.len)
+		channels += "radio"
+	else if (subsea_interconnector_listening())
+		// Interconnector stations listen with no relay on the air (subsea_interconnector.dm).
 		channels += "radio"
 	if (length(channels))
 		poll_message_inboxes(channels)
