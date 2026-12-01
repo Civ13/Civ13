@@ -50,6 +50,7 @@
 		return
 	return ..()
 
+/// Compares fingerprint card against the filed cards for user and prints a report.
 /obj/structure/filingcabinet/fingerprints/proc/search(obj/item/weapon/forensics/sample/print/card, mob/user)
 	var/filed = 0
 	for (var/obj/item/weapon/forensics/sample/print/F in src)
@@ -83,6 +84,8 @@
 		else
 			report.info += "fits the cards filed for [english_list(fits)]; too few clear ridges to tell them apart.<br>"
 	report.info += "<br>Searched by [user.name]."
+	// The court record takes the facts as the register gave them (faction_court_cases.dm).
+	report.court_evidence = justice_evidence_record("fingerprint register search", "[strip_html_properly(replacetext(copytext(report.info, 1, findtext(report.info, "<br>Searched by")), "<br>", " "))] Searched by [user.name] at [src].")
 	report.update_icon()
 	to_chat(user, report.info)
 

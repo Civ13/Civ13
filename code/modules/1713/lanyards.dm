@@ -159,6 +159,7 @@
 // Runs once the drop has settled. An item put somewhere on purpose (a bag,
 // another person's hands) is no longer tethered; one left on the ground is
 // caught by the loop or lanyard.
+/// Pulls the item back to H on its lanyard if it was dropped or lost.
 /obj/item/proc/tether_catch(mob/living/human/H)
 	if (QDELETED(src) || QDELETED(H))
 		return
@@ -203,6 +204,7 @@
 	lanyard_tied = istype(I) && istype(I.master_item, /obj/item/clothing/accessory/storage/lanyard)
 
 // A draw preserves a tie only when it ends in the owner's actual hand.
+/// Puts the item back into H's hands from the storage origin after a lanyard draw.
 /obj/item/proc/restore_lanyard_draw(atom/origin, mob/living/human/H)
 	if (!istype(H) || loc != H || !H.item_is_in_hands(src))
 		return

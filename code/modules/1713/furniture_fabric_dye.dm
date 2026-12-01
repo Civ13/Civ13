@@ -41,27 +41,32 @@
 		return FALSE
 	return TRUE
 
+/// Returns the colour of the bed's padding, the dye for cloth or the material colour.
 /obj/structure/bed/proc/padding_shade()
 	if (padding_color && padding_material && padding_material.name == "cloth")
 		return padding_color
 	return padding_material ? padding_material.icon_colour : null
 
+/// Returns the colour of the stool's padding, the dye for cloth or the material colour.
 /obj/item/weapon/stool/proc/padding_shade()
 	if (padding_color && padding_material && padding_material.name == "cloth")
 		return padding_color
 	return padding_material ? padding_material.icon_colour : null
 
+/// Returns the padding name for the bed, with its dye name for cloth. Uses use_name when set.
 /obj/structure/bed/proc/padding_label(use_name = FALSE)
 	var/base = use_name ? padding_material.use_name : padding_material.display_name
 	var/dye = padding_material.name == "cloth" ? fabric_dye_label(padding_color) : null
 	return dye ? "[dye] [base]" : base
 
+/// Returns the padding name for the stool, with its dye name for cloth. Uses use_name when set.
 /obj/item/weapon/stool/proc/padding_label(use_name = FALSE)
 	var/base = use_name ? padding_material.use_name : padding_material.display_name
 	var/dye = padding_material.name == "cloth" ? fabric_dye_label(padding_color) : null
 	return dye ? "[dye] [base]" : base
 
 // Returns TRUE when the click was a dye step.
+/// Dyes the bed's cloth padding with cloth W for user. Returns TRUE when W was handled.
 /obj/structure/bed/proc/fabric_dye_step(obj/item/W, mob/user)
 	if (!ishuman(user) || !padding_material || padding_material.name != "cloth")
 		return FALSE
@@ -77,6 +82,7 @@
 	to_chat(user, "<span class='notice'>You recover \the [src] in fresh cloth.</span>")
 	return TRUE
 
+/// Dyes the stool's cloth padding with cloth W for user. Returns TRUE when W was handled.
 /obj/item/weapon/stool/proc/fabric_dye_step(obj/item/W, mob/user)
 	if (!ishuman(user) || !padding_material || padding_material.name != "cloth")
 		return FALSE

@@ -83,22 +83,26 @@ var/global/list/factory_active_tanning_drums = list()
 	fluid_mark_dirty()
 	return ..()
 
+/// Returns the total number of hides in the drum.
 /obj/structure/tanning_drum/proc/hide_count()
 	var/total = 0
 	for (var/key in hides)
 		total += hides[key]
 	return total
 
+/// Registers the drum as active when it holds hides.
 /obj/structure/tanning_drum/proc/drum_wake()
 	if (hide_count() > 0)
 		factory_active_tanning_drums |= src
 
+/// Releases the drum's power draw and marks it unpowered.
 /obj/structure/tanning_drum/proc/drum_release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
 // Return every loaded hide and piece of bark to the drum's tile. Liquids stay.
+/// Ejects all hides and bark in the drum onto its tile and resets its state.
 /obj/structure/tanning_drum/proc/drum_eject()
 	var/turf/T = get_turf(src)
 	if (T)
@@ -123,6 +127,7 @@ var/global/list/factory_active_tanning_drums = list()
 		icon_state = "tanning_drum"
 
 // Units of a hide or bark stack the drum would take now.
+/// Returns how many units of stack I the drum can still accept.
 /obj/structure/tanning_drum/proc/drum_room_for(obj/item/I)
 	if (!anchored || !isturf(loc) || !istype(I, /obj/item/stack))
 		return 0
@@ -134,6 +139,7 @@ var/global/list/factory_active_tanning_drums = list()
 	return 0
 
 // Take amount units of a hide or bark stack into the hopper. Returns units taken.
+/// Loads up to amount of stack S into the drum. Returns the amount loaded.
 /obj/structure/tanning_drum/proc/drum_load(obj/item/stack/S, amount)
 	amount = min(amount, drum_room_for(S))
 	if (amount <= 0)
@@ -150,6 +156,7 @@ var/global/list/factory_active_tanning_drums = list()
 	return amount
 
 // Liquids: water and tannin only, each kept up to TANNING_DRUM_LIQUID.
+/// Returns how much more of liquid id the drum can hold.
 /obj/structure/tanning_drum/proc/liquid_room(id)
 	if (id != "water" && id != "tannin")
 		return 0
@@ -169,6 +176,7 @@ var/global/list/factory_active_tanning_drums = list()
 	drum_wake()
 
 // Pour the water and tannin from a container. Anything else stays in it.
+/// Pours water and tannin from container C into the drum for user. Returns the amount moved.
 /obj/structure/tanning_drum/proc/drum_pour(obj/item/weapon/reagent_containers/C, mob/user)
 	if (!C.reagents || !C.is_open_container())
 		to_chat(user, SPAN_WARNING("Open \the [C] first."))
@@ -234,6 +242,7 @@ var/global/list/factory_active_tanning_drums = list()
 
 // A waiting drum gives its grid reservation back so other machines can run
 // (#6856); drum_step() reserves again once it can work.
+/// Pauses the drum with the given reason, releasing power. Always returns FALSE.
 /obj/structure/tanning_drum/proc/drum_wait(reason)
 	wait_reason = reason
 	if (powersource && (src in powersource.power_consumers))
@@ -246,6 +255,7 @@ var/global/list/factory_active_tanning_drums = list()
 	return FALSE
 
 // The next hide stage to tan: washed hides first, as they need only tannin.
+/// Returns the key of the next hide type to process, preferring ones that need no wash.
 /obj/structure/tanning_drum/proc/next_hide()
 	var/fallback = null
 	for (var/key in hides)
@@ -257,10 +267,12 @@ var/global/list/factory_active_tanning_drums = list()
 			fallback = key
 	return fallback
 
+/// Returns TRUE when the drum has bark and water to brew tannin.
 /obj/structure/tanning_drum/proc/drum_can_brew()
 	return bark >= 1 && reagents.get_reagent_amount("tannin") < TANNING_DRUM_COST && reagents.get_reagent_amount("water") >= TANNING_DRUM_BARK_YIELD
 
 // Soak bark for tannin whenever there is not enough to tan the next hide.
+/// Brews tannin from bark and water in the drum when possible.
 /obj/structure/tanning_drum/proc/drum_brew()
 	if (!drum_can_brew())
 		return FALSE
@@ -270,6 +282,7 @@ var/global/list/factory_active_tanning_drums = list()
 	return TRUE
 
 // Why the next hide cannot be tanned from the liquids held now, or null.
+/// Returns text saying what the drum is missing, water or tannin, or null when supplied.
 /obj/structure/tanning_drum/proc/drum_supply_wait(wash)
 	if (wash && reagents.get_reagent_amount("water") < TANNING_DRUM_COST)
 		return "it needs water"
@@ -278,6 +291,7 @@ var/global/list/factory_active_tanning_drums = list()
 	return null
 
 // One process step (a second). Returns TRUE when a leather sheet was made.
+/// Runs one drum update, processing the next hide and drawing power. Returns FALSE when it stops.
 /obj/structure/tanning_drum/proc/drum_step()
 	if (QDELETED(src) || !isturf(loc))
 		factory_active_tanning_drums -= src

@@ -66,18 +66,22 @@
 	. = ..()
 	update_icon()
 
+/// Schedules the next stocking cycle of the pen.
 /obj/structure/fish_pen/proc/schedule_cycle()
 	cycle_epoch++
 	addtimer(CALLBACK(src, PROC_REF(fish_cycle), cycle_epoch), FISH_PEN_CYCLE)
 
+/// Returns TRUE when the pen sits in suitable water.
 /obj/structure/fish_pen/proc/in_water()
 	return isturf(loc) && fish_pen_water_ok(loc)
 
+/// Returns TRUE when the pen is outdoors in winter.
 /obj/structure/fish_pen/proc/cold_season()
 	var/area/A = get_area(src)
 	return A && A.location == AREA_OUTSIDE && season == SEASON_WINTER
 
 // One five-minute cycle. Returns FALSE for a stale or retired callback.
+/// Runs one cycle of the pen for epoch: fish eat feed, breed or die off. Returns FALSE for a stale epoch.
 /obj/structure/fish_pen/proc/fish_cycle(epoch)
 	if (QDELETED(src) || epoch != cycle_epoch)
 		return FALSE
@@ -173,6 +177,7 @@
 		return
 	return ..()
 
+/// Takes one fish from the pen for user. Returns the fish, or null when empty.
 /obj/structure/fish_pen/proc/catch_fish(mob/user)
 	if (stock <= 0)
 		return null

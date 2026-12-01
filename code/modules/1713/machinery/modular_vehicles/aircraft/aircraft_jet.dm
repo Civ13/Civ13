@@ -41,6 +41,7 @@
 	exhaust_state = "jet_exhaust_right"
 
 // The engine tile is the one ahead of the nozzle, along the plane's heading.
+/// Returns TRUE when the turbojet engine ahead of the nacelle is on.
 /obj/structure/vehicleparts/frame/car/aircraft/twin_nacelle/jet/proc/turbojet_running()
 	var/turf/ahead = get_step(src, dir)
 	if (!ahead)

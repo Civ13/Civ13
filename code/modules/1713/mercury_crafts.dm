@@ -45,6 +45,7 @@ var/global/list/fire_gilding_bases = list("copper", "bronze", "brass", "silver",
 			return "Gold amalgam only takes on copper, bronze, brass or silver."
 	return null
 
+/// Gilds this item with gold. Returns FALSE if it is already plated.
 /obj/item/proc/fire_gild()
 	var/list/data = plating_metals["gold"]
 	if (plating || !data)
@@ -55,6 +56,7 @@ var/global/list/fire_gilding_bases = list("copper", "bronze", "brass", "silver",
 	value += data[4]
 	return TRUE
 
+/// Returns TRUE when this amalgam is used for gilding.
 /obj/item/stack/ore/amalgam/proc/gilds()
 	return sponge_type == /obj/item/stack/ore/gold/sponge
 
@@ -66,6 +68,7 @@ var/global/list/fire_gilding_bases = list("copper", "bronze", "brass", "silver",
 		return TRUE
 	return ..()
 
+/// Has H gild the piece held in their other hand over the fire. Returns FALSE if it cannot.
 /obj/item/stack/ore/amalgam/proc/fire_gild_at(obj/structure/fire, mob/living/human/H)
 	if (!crafting_node_allowed_or_warn(H, "bronze_working"))
 		return FALSE
@@ -139,6 +142,7 @@ var/global/list/fire_gilding_bases = list("copper", "bronze", "brass", "silver",
 		return
 	return ..()
 
+/// Replaces this mirror with a finished one, telling H, and releases vapour.
 /obj/structure/mirror/unsilvered/proc/silver(mob/living/human/H)
 	var/obj/structure/mirror/M = new(loc)
 	M.pixel_x = pixel_x

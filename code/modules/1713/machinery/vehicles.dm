@@ -569,6 +569,7 @@ var/global/list/vehicle_axes = list()
 	turntimer = 8
 	vehicle_type = "car"
 
+/// Returns the engine power needed at the current speed, updating the power draw.
 /obj/structure/vehicleparts/axis/proc/get_speed()
 	if (currentspeed <= 0)
 		currentspeed = 0
@@ -593,6 +594,7 @@ var/global/list/vehicle_axes = list()
 		// Soft ground slows wheels and half-tracks (halftracks.dm).
 		return loaded_step_delay(delay, factor * terrain_speed_factor())
 
+/// Hook for checking the engine power for engine size esize. Does nothing by default.
 /obj/structure/vehicleparts/axis/proc/check_enginepower(var/esize = 0)
 	return
 
@@ -820,6 +822,7 @@ var/global/list/vehicle_axes = list()
 	maxstep = 3
 	targettype = /obj/structure/vehicle/boat/rhib
 
+/// Applies the custom colour mask overlay to the vehicle frame item.
 /obj/item/vehicleparts/frame/proc/do_color()
 	colorv = image("icon" = icon, "icon_state" = "[icon_state]_mask")
 	colorv.color = customcolor
@@ -880,6 +883,7 @@ var/global/list/vehicle_axes = list()
 			to_chat(user, SPAN_NOTICE("This engine is too small for \the [src]!"))
 			return
 
+/// Turns the frame into a finished vehicle once all build steps are done.
 /obj/item/vehicleparts/frame/proc/check_step()
 	if (step >= maxstep)
 		var/obj/structure/vehicle/NEWVEHICLE = new targettype(get_turf(src))

@@ -35,13 +35,16 @@
 	computer_lan_changed()
 	update_icon()
 
+/// Returns the data cable on the router's own tile, or null.
 /obj/structure/data_router/proc/cable_a()
 	return isturf(loc) ? locate(/obj/structure/data_lan_cable) in loc : null
 
+/// Returns the data cable on the tile the router faces, or null.
 /obj/structure/data_router/proc/cable_b()
 	var/turf/T = isturf(loc) ? get_step(src, dir) : null
 	return T ? locate(/obj/structure/data_lan_cable) in T : null
 
+/// Returns TRUE when the router is anchored, joined to both cables and powered.
 /obj/structure/data_router/proc/working()
 	return anchored && cable_a() && cable_b() && draw_cable_power()
 
@@ -49,6 +52,7 @@
 	icon_state = working() ? "router" : "router_off"
 
 // The network across the router from N, or null.
+/// Returns the network on the other side of the router from network N, or null.
 /obj/structure/data_router/proc/other_side(datum/data_network/N)
 	var/datum/data_network/A = computer_lan_network(cable_a())
 	var/datum/data_network/B = computer_lan_network(cable_b())
@@ -60,6 +64,7 @@
 		return A
 	return null
 
+/// Returns TRUE when the hostname is allowed through the router's filter.
 /obj/structure/data_router/proc/passes(hostname)
 	return !allowed || (hostname in allowed)
 
@@ -97,6 +102,7 @@
 	update_icon()
 
 // Sets the filter from typed text and returns what it says now.
+/// Sets the router's allowed hostname filter from text, keeping valid unique names.
 /obj/structure/data_router/proc/set_filter(text)
 	var/list/names = list()
 	for (var/word in splittext(replacetext("[text]", ",", " "), " "))

@@ -51,26 +51,31 @@
 /obj/structure/workshop_machine/hopper/update_icon()
 	icon_state = working ? "[base_state]_on" : base_state
 
+/// Returns the total number of items currently held in the hopper.
 /obj/structure/workshop_machine/hopper/proc/hopper_count()
 	. = 0
 	for (var/kind in hopper)
 		. += hopper[kind]
 
+/// Schedules the next work step and starts the hopper processing.
 /obj/structure/workshop_machine/hopper/proc/start_working()
 	if (!next_step || next_step < world.time)
 		next_step = world.time + HOPPER_STEP_TIME
 	processing_objects |= src
 
 // The kind of feed I is, or null when the hopper does not take it.
+/// Returns the feed kind of item I, or null if the hopper does not accept it. Overridden by subtypes.
 /obj/structure/workshop_machine/hopper/proc/feed_kind(obj/item/I)
 	return null
 
 // How many of I one item or stack holds as feed.
+/// Returns how many feed units item I is worth, its stack amount or 1.
 /obj/structure/workshop_machine/hopper/proc/feed_amount(obj/item/I)
 	var/obj/item/stack/S = I
 	return istype(S) ? S.amount : 1
 
 // Takes up to want of I into the hopper; returns how many went in.
+/// Takes up to want units of feed out of item I and returns how many were taken.
 /obj/structure/workshop_machine/hopper/proc/take_feed(obj/item/I, want)
 	var/obj/item/stack/S = I
 	if (istype(S))
@@ -81,25 +86,31 @@
 	return 1
 
 // Makes one batch's products from one unit of feed of this kind.
+/// Creates one product of the given kind at turf T. Overridden by subtypes.
 /obj/structure/workshop_machine/hopper/proc/make_product(kind, turf/T)
 	return
 
 // Feed of this kind put back as items, when the machine is taken apart.
+/// Returns unused feed of the given kind to turf T. Overridden by subtypes.
 /obj/structure/workshop_machine/hopper/proc/return_feed(kind, count, turf/T)
 	return
 
 // How many products already lie on T.
+/// Returns how many output items are on turf T. Overridden by subtypes.
 /obj/structure/workshop_machine/hopper/proc/output_count(turf/T)
 	return 0
 
+/// Returns the word used to describe the feed in messages.
 /obj/structure/workshop_machine/hopper/proc/feed_words()
 	return "feed"
 
 // Item types the machine makes, for factory arms that unload it.
+/// Returns the list of item types this hopper produces. Overridden by subtypes.
 /obj/structure/workshop_machine/hopper/proc/product_types()
 	return list()
 
 // Shuts or opens the hopper gate; TRUE when it moved.
+/// Opens or shuts the output gate. Returns TRUE when the state changed.
 /obj/structure/workshop_machine/hopper/proc/set_gate(shut)
 	if (shut == gate_shut)
 		return FALSE
@@ -111,6 +122,7 @@
 	return TRUE
 
 // A fastened belt beside the machine that carries away from it, if any.
+/// Returns the anchored belt next to the hopper that leads away from it, or null.
 /obj/structure/workshop_machine/hopper/proc/outgoing_belt()
 	for (var/d in cardinal)
 		var/turf/T = get_step(src, d)
@@ -120,6 +132,7 @@
 	return null
 
 // Products just made on T go onto an outgoing belt when there is one.
+/// Puts the new products on turf T that were not in the before list onto the outgoing belt.
 /obj/structure/workshop_machine/hopper/proc/send_products(turf/T, list/before)
 	var/obj/structure/factory_belt/B = outgoing_belt()
 	if (!B)
@@ -158,6 +171,7 @@
 /obj/structure/workshop_machine/hopper/factory_take(obj/item/I, atom/destination)
 	return factory_take_tile_output(src, I, destination)
 
+/// Loads feed from item I into the hopper for H. Returns the number of units loaded.
 /obj/structure/workshop_machine/hopper/proc/load_item(obj/item/I, mob/living/human/H)
 	var/kind = feed_kind(I)
 	if (!kind)
@@ -219,6 +233,7 @@
 	hopper.Cut()
 
 // TRUE while the machine still has work: then it stays on the object loop.
+/// Performs one work step of the hopper. Returns TRUE while there is more work to do.
 /obj/structure/workshop_machine/hopper/proc/work_step()
 	if (!hopper_count())
 		return FALSE

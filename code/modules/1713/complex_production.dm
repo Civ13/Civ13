@@ -206,6 +206,7 @@
 	else
 		..()
 
+/// Runs the salting timer, after which the product inside the container finishes salting.
 /obj/structure/salting_container/proc/salting()
 	spawn(rand(2900,3600))
 		salting = FALSE
@@ -326,6 +327,7 @@
 			dry_obj(producttype)
 			return
 // One paid batch occupies the rack until its callback completes.
+/// Loads gelatin from container into the rack to dry. Returns FALSE if the rack or container cannot take it.
 /obj/structure/drying_rack/proc/load_gelatin(obj/item/weapon/reagent_containers/glass/container)
 	if(gcDestroyed || gc_destroyed || !isturf(loc) || filled || gelatin_drying || !container || container.gcDestroyed || container.gc_destroyed || !container.reagents || !container.is_open_container())
 		return FALSE
@@ -355,9 +357,11 @@
 			dry_obj(producttype)
 
 // Only salted sausage dries into salami; finished salami and its slices do not.
+/// Returns TRUE when W is a salted sausage that can be dried on the rack.
 /obj/structure/drying_rack/proc/is_dryable_sausage(obj/item/W)
 	return istype(W, /obj/item/weapon/reagent_containers/food/snacks/sausage/salted) && !istype(W, /obj/item/weapon/reagent_containers/food/snacks/sausage/salted/salami)
 
+/// Finishes a gelatin drying batch identified by batch_id. Returns FALSE if the batch is no longer valid.
 /obj/structure/drying_rack/proc/finish_gelatin(batch_id)
 	if(gcDestroyed || gc_destroyed || batch_id != gelatin_batch_id || !gelatin_drying || filled != 1 || producttype != /obj/item/weapon/reagent_containers/glass || !isturf(loc))
 		return FALSE
@@ -369,6 +373,7 @@
 	visible_message("The gelatin finishes drying.")
 	return TRUE
 
+/// Dries the loaded item of obj_type after a delay, producing the dried product.
 /obj/structure/drying_rack/proc/dry_obj(var/obj_type = null)
 	spawn(1500) //2.5 minutes or so.
 		if (obj_type == /obj/item/weapon/reagent_containers/food/snacks/sausage/salted)

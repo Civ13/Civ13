@@ -214,6 +214,7 @@ var/global/list/computer_lan_state = null
 	computer_lan_changed()
 	update_icon()
 
+/// Returns TRUE when the switch is fastened on data cable and powered.
 /obj/structure/data_switch/proc/working()
 	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
 

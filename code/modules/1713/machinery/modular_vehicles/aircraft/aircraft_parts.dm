@@ -115,6 +115,7 @@
 	name = "control column"
 	desc = "Use it to throttle up, right-click it to throttle down, steer with the arrow keys. On the ground the plane taxis like a car in any gear. Climb and Descend change height: take off by rolling forward at full throttle along 8 tiles of runway, or press Climb on the ground to line up and roll 16 tiles of open ground; land by descending at low speed: smoothly over a runway or flat open ground, roughly over a gentle slope or loose rock."
 
+/// Returns the aircraft the user is flying through this control, or null if they lack the vehicle key or are not holding it.
 /obj/item/vehicleparts/wheel/modular/aircraft/proc/flown_aircraft(mob/user)
 	var/obj/structure/vehicleparts/axis/aircraft/A = control && control.axis
 	if (!istype(A) || loc != user)
@@ -246,6 +247,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 	return A
 
 // Planes take their wheels on the four corner sections, as cars do.
+/// Mounts the movement part W onto frame F by simulating a mouse drag.
 /obj/structure/vehicleparts/axis/aircraft/proc/mount_wheel(obj/structure/vehicleparts/movement/W, obj/structure/vehicleparts/frame/F)
 	W.MouseDrop(F)
 
@@ -427,6 +429,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 	..()
 	addtimer(CALLBACK(src, PROC_REF(build)), 1)
 
+/// Builds a light plane at this spawner's turf, then deletes the spawner.
 /obj/effect/aircraft_spawner/light_plane/proc/build()
 	build_light_plane(get_turf(src))
 	qdel(src)
@@ -443,6 +446,7 @@ var/global/list/aircraft_cargo_plane_layout = aircraft_cargo_plane_layout_table(
 	..()
 	addtimer(CALLBACK(src, PROC_REF(build)), 1)
 
+/// Builds an airstrip at this spawner's turf, then deletes the spawner.
 /obj/effect/aircraft_spawner/airstrip/proc/build()
 	build_airstrip(get_turf(src))
 	qdel(src)

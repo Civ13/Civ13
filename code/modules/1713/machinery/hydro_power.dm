@@ -87,6 +87,7 @@
 		return ..()
 	return FALSE
 
+/// Returns TRUE when this dam piece holds water back.
 /obj/structure/hydro_dam/proc/holds_water()
 	return TRUE
 
@@ -112,6 +113,7 @@
 		return
 	toggle_gate(user)
 
+/// Opens or shuts the spillway gate, telling user. Returns TRUE when open.
 /obj/structure/hydro_dam/spillway/proc/toggle_gate(mob/user)
 	open = !open
 	update_icon()
@@ -142,6 +144,7 @@
 	return FALSE
 
 // Head of water from the shut blocks joined to this one along the dam line.
+/// Returns the water head factor for the turbine from the dam line in front of it.
 /obj/structure/civ_generator/hydro_turbine/proc/head_factor()
 	if (!isturf(loc))
 		return 1
@@ -155,6 +158,7 @@
 	return min(head, HYDRO_HEAD_MAX)
 
 // In a flood every gate shut means the turbines trip to spare the wall.
+/// Returns TRUE when the turbine has tripped off because the river flow is blocked.
 /obj/structure/civ_generator/hydro_turbine/proc/tripped()
 	if (!isturf(loc) || river_stage_at(loc) < 1)
 		return FALSE

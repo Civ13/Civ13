@@ -1,7 +1,7 @@
 // Optional staged assembly. Components keep their native acquisition gates.
 /obj/structure/component_workbench
 	name = "tool assembly workbench"
-	desc = "Select a tool, insert its head and a handle, then assemble it. Inputs and finished tools can be retrieved."
+	desc = "Select a tool, insert its head and a handle, then assemble it. To rehaft a tool, place it on the bench and take it apart, then fit a new handle. Inputs and finished tools can be retrieved."
 	icon = 'icons/obj/assembly_benches.dmi'
 	icon_state = "tool_bench"
 	density = TRUE
@@ -24,7 +24,7 @@
 	if (!(selected_tool in tool_recipes())) selected_tool = "Pickaxe"
 
 /obj/structure/component_workbench/proc/tool_recipes()
-	return list("Pickaxe" = /obj/item/weapon/material/pickaxe, "Shovel" = /obj/item/weapon/material/shovel, "Hatchet" = /obj/item/weapon/material/hatchet)
+	return list("Pickaxe" = /obj/item/weapon/material/pickaxe, "Shovel" = /obj/item/weapon/material/shovel, "Hatchet" = /obj/item/weapon/material/hatchet, "Hoe" = /obj/item/weapon/plough/hoe, "Sickle" = /obj/item/weapon/material/kitchen/utensil/knife/sickle, "Scythe" = /obj/item/weapon/material/scythe/old, "Mattock" = /obj/item/weapon/material/shovel/mattock, "Pitchfork" = /obj/item/weapon/material/pitchfork, "Hammer" = /obj/item/weapon/hammer)
 
 // Heads this bench takes. Subtypes (weapon assembly) widen the family.
 /obj/structure/component_workbench/proc/accepts_head(obj/item/weapon/material/part/P)
@@ -45,8 +45,10 @@
 		if (valid_component(H)) return H
 
 /obj/structure/component_workbench/proc/insert(obj/item/weapon/material/I, mob/living/human/H)
-	if (busy || !can_use(H) || !valid_component(I) || I.loc != H || (H.l_hand != I && H.r_hand != I) || contents.len >= 2) return FALSE
-	if (istype(I, /obj/item/weapon/material/handle))
+	if (busy || !istype(I) || !can_use(H) || !valid_component(I) || I.loc != H || (H.l_hand != I && H.r_hand != I) || contents.len >= 2) return FALSE
+	if (rehaftable(I))
+		if (contents.len) return FALSE
+	else if (istype(I, /obj/item/weapon/material/handle))
 		if (find_handle()) return FALSE
 	else if (istype(I, /obj/item/weapon/material/part))
 		var/obj/item/weapon/material/part/P = I
@@ -62,7 +64,7 @@
 	if (insert(I, H))
 		to_chat(H, "You place [I] on [src].")
 	else
-		to_chat(H, "Select a matching recipe and hold one usable head or handle.")
+		to_chat(H, "Select a matching recipe and hold one usable head or handle, or the finished tool alone to rehaft it.")
 
 /obj/structure/component_workbench/proc/retrieve(mob/living/human/H)
 	if (!can_use(H)) return FALSE
@@ -97,8 +99,12 @@
 /obj/structure/component_workbench/proc/finish_assembly(mob/living/human/H, obj/item/weapon/material/part/P, obj/item/weapon/material/handle/B, choice)
 	if (!busy || cancelled || assembler != H || !can_use(H) || selected_tool != choice || !valid_component(P) || !valid_component(B) || P.loc != src || B.loc != src || P.result != tool_recipes()[choice] || !accepts_head(P)) return
 	if (!crafting_recipe_allowed(H, "[P.result]")) return
-	var/obj/item/weapon/material/M = new P.result(get_turf(src), P.material.name)
-	M.record_tool_components(P, B)
+	var/obj/item/M = new P.result(get_turf(src), P.material.name)
+	if (QDELETED(M)) return
+	if (!tool_took_head_material(M, P.material.name))
+		qdel(M)
+		return
+	fit_tool_components(M, P, B)
 	qdel(P)
 	qdel(B)
 	M.forceMove(src)
@@ -113,7 +119,7 @@
 	busy = TRUE
 	cancelled = FALSE
 	assembler = H
-	var/obj/item/weapon/material/M
+	var/obj/item/M
 	if (do_ship_fixture_after(H, reference_build_time(H, "[P.result]", assembly_time), src)) M = finish_assembly(H, P, B, choice)
 	busy = FALSE
 	assembler = null
@@ -131,11 +137,13 @@
 	var/list/options = list("Status", "Retrieve / cancel")
 	if (!busy) options += "Select recipe"
 	if (!busy && find_head() && find_handle()) options += "Assemble"
+	if (!busy && find_rehaft_tool()) options += "Take apart to rehaft"
 	var/action = player_input(H, "[selected_tool]: one matching usable head and one usable handle. [busy ? "Assembly in progress" : "Idle"].", name, null, "anything", options, TRUE)
 	if (!can_use(H)) return
 	switch (action)
 		if ("Retrieve / cancel") retrieve(H)
 		if ("Assemble") assemble(H)
+		if ("Take apart to rehaft") take_apart(H)
 		if ("Select recipe") recipe_prompt(H)
 		if ("Status")
 			to_chat(H, "[selected_tool] requires one matching head and one handle. Head: [find_head() ? "ready" : "missing"]. Handle: [find_handle() ? "ready" : "missing"]. [contents.len] item(s) stored; retrieve to collect or cancel.")
@@ -149,3 +157,32 @@
 /obj/structure/component_workbench/proc/recipe_manual_hint(mob/living/human/H, choice)
 	var/list/recipes = tool_recipes()
 	return crafting_recipe_manual_hint(H, "[recipes[choice]]")
+
+// Rehafting (tool_heads.dm): a finished tool of the selected recipe, placed on
+// the bench alone, is taken apart into its head, keeping the head's metal,
+// quality and wear; the old handle is spent. Fit a new handle and assemble.
+// Only the plain family tool, not a variant (stone pickaxe, jackhammer) or a
+// plain tool such as a hoe or hammer, which records no separate head.
+/obj/structure/component_workbench/proc/rehaftable(obj/item/I)
+	var/result = tool_recipes()[selected_tool]
+	if (!istype(I, /obj/item/weapon/material) || !result || I.type != result || !(result in work_tool_head_parts())) return FALSE
+	var/obj/item/weapon/material/M = I
+	return M.material && M.health > 0 && M.maxhealth > 0
+
+/obj/structure/component_workbench/proc/find_rehaft_tool()
+	if (contents.len != 1) return null
+	var/obj/item/I = contents[1]
+	return rehaftable(I) ? I : null
+
+/obj/structure/component_workbench/proc/take_apart(mob/living/human/H)
+	if (busy || !can_use(H)) return null
+	var/obj/item/weapon/material/M = find_rehaft_tool()
+	if (!M) return null
+	var/obj/item/weapon/material/part/P = M.recover_tool_head(src, work_tool_head_parts()[M.type])
+	if (!P)
+		to_chat(H, SPAN_WARNING("[M]'s head is too worn to fit a new handle."))
+		return null
+	qdel(M)
+	if (P.loc != src) P.forceMove(src)
+	to_chat(H, "You knock the old handle out of [P]. Insert a new handle and assemble.")
+	return P

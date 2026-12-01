@@ -40,6 +40,11 @@
 	if (speed)
 		usespeed = speed
 
+// A handle scales the mattock's own family speed, not the shovel's.
+/obj/item/weapon/material/shovel/mattock/apply_handle_speed(multiplier, head_name)
+	var/head_speed = tool_material_speed(/obj/item/weapon/material/shovel/mattock, head_name) || initial(usespeed)
+	usespeed = head_speed * multiplier
+
 // ---- wheelbarrow ----------------------------------------------------------
 
 #define WHEELBARROW_LOADS 6
@@ -62,9 +67,11 @@
 	..()
 	update_icon()
 
+/// Returns the total loads in the wheelbarrow.
 /obj/structure/wheelbarrow/proc/loads()
 	return dirt_loads + sand_loads
 
+/// Returns TRUE when the wheelbarrow can take another load.
 /obj/structure/wheelbarrow/proc/has_room()
 	return loads() < WHEELBARROW_LOADS
 
@@ -91,6 +98,7 @@
 		to_chat(user, "It holds [english_list(parts)] (room for [WHEELBARROW_LOADS]).")
 
 // Takes in one load of this kind ("dirt" or "sand"). FALSE when full.
+/// Adds a load of the given kind. Returns FALSE when full.
 /obj/structure/wheelbarrow/proc/take_load(kind)
 	if (!has_room())
 		return FALSE
@@ -102,6 +110,7 @@
 	return TRUE
 
 // Gives up one load of this kind; FALSE when it holds none.
+/// Removes a load of the given kind. Returns FALSE when there is none.
 /obj/structure/wheelbarrow/proc/give_load(kind)
 	if (kind == "sand")
 		if (sand_loads <= 0)

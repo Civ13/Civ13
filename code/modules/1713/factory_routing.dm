@@ -70,13 +70,16 @@ var/global/list/factory_powered_drives = list()
 		return
 	return ..()
 
+/// Returns TRUE when this running drive is in range of belt B.
 /obj/structure/factory_drive/proc/drive_covers(obj/structure/factory_belt/B)
 	return on && powered && anchored && !QDELETED(src) && isturf(loc) && B.z == z && get_dist(src, B) <= drive_range
 
+/// Wakes the drive so it is processed.
 /obj/structure/factory_drive/proc/drive_wake()
 	if (!QDELETED(src))
 		factory_active_drives |= src
 
+/// Stops the drive, removes it from the active lists and releases its power draw.
 /obj/structure/factory_drive/proc/drive_stop()
 	factory_active_drives -= src
 	factory_powered_drives -= src
@@ -84,6 +87,7 @@ var/global/list/factory_powered_drives = list()
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
+/// Runs one drive update, drawing power and waking belts in range when it gains power.
 /obj/structure/factory_drive/proc/drive_step()
 	if (!on || !anchored || !isturf(loc))
 		drive_stop()
@@ -117,6 +121,7 @@ var/global/list/factory_powered_drives = list()
 /obj/structure/factory_belt/routing
 	var/side_left = FALSE
 
+/// Returns the direction of the side output of this routing belt.
 /obj/structure/factory_belt/routing/proc/side_dir()
 	return turn(dir, side_left ? 90 : -90)
 
@@ -232,6 +237,7 @@ var/global/list/factory_powered_drives = list()
 	color = "#b0b0b0"
 	assembly_type = /obj/item/factory_belt_assembly/tunnel_exit
 
+/// Returns the matching tunnel exit in front of this belt, or null.
 /obj/structure/factory_belt/tunnel/proc/tunnel_exit()
 	var/turf/T = get_turf(src)
 	for (var/i in 1 to FACTORY_TUNNEL_LENGTH)

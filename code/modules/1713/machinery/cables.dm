@@ -126,6 +126,7 @@ By design, d1 is the smallest direction and d2 is the highest
 		to_chat(user, "<span class='warning'>Bare cable on the open seabed shorts out in the sea and carries nothing. Lay subsea cable here.</span>")
 
 // FALSE while the cable carries nothing (subsea_cable.dm).
+/// Returns TRUE when the cable is not shorted out and so carries power.
 /obj/structure/cable/proc/conducts()
 	return !cable_shorted_at(loc)
 
@@ -181,6 +182,7 @@ By design, d1 is the smallest direction and d2 is the highest
 // Network handling helpers
 //////////////////////////////////////////////
 
+/// Finds and links matching cables nearby to this cable.
 /obj/structure/cable/proc/get_connections()
 
 	if (!isturf(loc))
@@ -202,9 +204,11 @@ By design, d1 is the smallest direction and d2 is the highest
 // Renewed by a connected, live draw, never by component meters or rebuilds.
 /obj/var/tmp/grid_power_request_until = 0
 
+/// Returns TRUE when this power point serves object O. FALSE by default.
 /obj/proc/power_point_serves(obj/O)
 	return FALSE
 
+/// Returns TRUE when this object can reach cable C to draw power.
 /obj/proc/cable_reach(obj/structure/cable/C)
 	if (!C || !isturf(loc) || z != C.z)
 		return FALSE
@@ -230,6 +234,7 @@ var/global/cable_identity_sequence = 0
 // (cable_risers.dm). Runtime only: risers rebuild it from their positions.
 /obj/structure/cable/var/tmp/list/riser_links = null
 
+/// Returns this cable's grid identity number, assigning one if needed.
 /obj/structure/cable/proc/grid_identity()
 	if (!grid_serial)
 		grid_serial = ++cable_identity_sequence
@@ -242,6 +247,7 @@ var/global/cable_identity_sequence = 0
 
 // Track only recent renewals from real consumers, including reservations shed
 // by the allocator. The caller removes the reservation independently.
+/// Records that consumer was denied amount of power on this grid.
 /obj/structure/cable/proc/record_grid_denial(obj/consumer, amount)
 	if (amount <= 0 || consumer.grid_power_request_until <= world.time)
 		return
@@ -252,6 +258,7 @@ var/global/cable_identity_sequence = 0
 // Reads the published set without walking the grid or touching allocations.
 // Expired, disabled, disconnected or newly served requests stop counting even
 // when no generator next causes a rebuild.
+/// Sheds load to cover a grid shortage. Returns the amount shed.
 /obj/structure/cable/proc/grid_shortage(now, list/failed)
 	var/shed = 0
 	for (var/obj/consumer in component_denials)
@@ -269,6 +276,7 @@ var/global/cable_identity_sequence = 0
 	return shed
 
 //needed as this can, unlike other placements, disconnect cables
+/// Disconnects this cable from its neighbours and tries to reconnect those affected.
 /obj/structure/cable/proc/disconnect()
 	var/list/previous = connections.Copy()
 	var/list/auto_retry = null
@@ -313,12 +321,14 @@ var/global/cable_identity_sequence = 0
 	for (var/obj/OB in auto_retry)
 		OB.power_point_moved()
 
+/// Clears this object's power source and marks it unpowered.
 /obj/proc/clear_cable_connection()
 	powersource = null
 	powered = FALSE
 
 // One graph for delivery and storage. Ordinary cable links require local
 // contact. Risers and overhead spans use reciprocal runtime links.
+/// Adds this cable's connected neighbours that are not yet discovered to the pending list.
 /obj/structure/cable/proc/enqueue_grid_neighbors(list/pending, list/discovered)
 	for (var/obj/structure/cable/N in connections)
 		if (discovered[N] || !isturf(N.loc) || N.z != z || get_dist(src, N) > 1 || !(src in N.connections))
@@ -337,6 +347,7 @@ var/global/cable_identity_sequence = 0
 
 // Keep all-or-nothing machine loads; never round an indivisible load to a
 // fractional grant. Under normal capacity this never walks allocations again.
+/// Drops reserved power from loads of the given priority on the cables to cover the shortage. Returns the amount removed.
 /obj/structure/cable/proc/shed_grid_reservations(list/cables, shortage, priority, obj/protected_load = null)
 	var/removed = 0
 	for (var/obj/structure/cable/C in cables)
@@ -354,6 +365,7 @@ var/global/cable_identity_sequence = 0
 
 // Only preempt ordinary reservations when the priority load can really fit.
 // A failed oversized request must not needlessly shut down other machines.
+/// Returns TRUE when ordinary loads on the cables can be preempted to free the needed power.
 /obj/structure/cable/proc/can_preempt_ordinary_loads(list/cables, needed)
 	var/available = 0
 	for (var/obj/structure/cable/C in cables)
@@ -367,6 +379,7 @@ var/global/cable_identity_sequence = 0
 
 // Capacity is instantaneous engine output, not accumulated energy. Visit each
 // cable and engine once, including when a network contains loops or branches.
+/// Rebuilds the power supply of the grid, optionally for a requesting object. Returns TRUE on success.
 /obj/structure/cable/proc/rebuild_supply(obj/requester, request = 0)
 	if (requester && (request <= 0 || requester.powersource != src || !(requester in connections) || !requester.cable_reach(src)))
 		return FALSE
@@ -480,6 +493,7 @@ var/global/cable_identity_sequence = 0
 	return requester ? accepted : capacity
 
 // Reservations are keyed by the consumer, so repeated checks are idempotent.
+/// Records or clears the power draw of a consumer on this cable and optionally rechecks the supply.
 /obj/structure/cable/proc/update_power(var/powerval = 0, var/recheck = 0, obj/consumer)
 	if (consumer)
 		if (powerval > 0 && consumer.powersource == src && (consumer in connections))
@@ -492,6 +506,7 @@ var/global/cable_identity_sequence = 0
 				consumer.grid_power_request_until = 0
 	return rebuild_supply()
 
+/// Draws the power this object needs from its cable. Returns TRUE when powered.
 /obj/proc/draw_cable_power()
 	if (!powersource)
 		return FALSE
@@ -518,15 +533,18 @@ var/global/cable_identity_sequence = 0
 
 // Engines can be switched off by code that never notifies the grid, so the
 // fast path still sees a cut engine at once instead of up to a second late.
+/// Returns TRUE when every engine reserved for the rebuild is running.
 /obj/structure/cable/proc/reservation_engines_running()
 	for (var/obj/structure/engine/EN in rebuild_engines)
 		if (!EN.on || EN.broken || !EN.loc)
 			return FALSE
 	return TRUE
 
+/// Rebuilds the supply when power is switched on.
 /obj/structure/cable/proc/power_on(var/maxpower = 0)
 	return rebuild_supply()
 
+/// Rebuilds the supply when power is switched off.
 /obj/structure/cable/proc/power_off(var/maxpower = 0)
 	return rebuild_supply()
 
@@ -546,6 +564,7 @@ var/global/cable_identity_sequence = 0
 		disconnect()
 
 // Plastic insulation and copper are both paid before cable is created.
+/// Makes one insulated cable from a plastic and a copper conductor. Returns TRUE on success.
 /obj/item/stack/material/plastic/proc/make_insulated_cable(obj/item/stack/material/copper/conductor)
 	var/turf/site = get_turf(src)
 	if(gcDestroyed || gc_destroyed || !site || !can_use(1) || !conductor || conductor.gcDestroyed || conductor.gc_destroyed || !conductor.can_use(1))

@@ -102,6 +102,7 @@
 	.[/obj/item/stack/ore/tailings] = 1
 
 // Panning crushed ore in a wooden bowl beside water: slow and wasteful.
+/// Pans crushed ore beside shallow fresh water for H using the bowl.
 /obj/item/kitchen/wood_bowl/proc/pan_crushed_ore(obj/item/stack/ore/crushed_ore/C, mob/living/human/H)
 	var/turf/T = get_turf(H)
 	var/turf/water = T?.panning_water()

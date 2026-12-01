@@ -34,6 +34,7 @@
 /obj/structure/workshop_machine/sewing_machine/update_icon()
 	icon_state = busy ? "sewing_machine_on" : "sewing_machine"
 
+/// Returns TRUE when H is standing next to the anchored sewing machine and can use it.
 /obj/structure/workshop_machine/sewing_machine/proc/ready_for(mob/living/human/H)
 	return !QDELETED(src) && anchored && isturf(loc) && istype(H) && isturf(H.loc) && get_dist(src, H) <= 1
 
@@ -61,6 +62,7 @@
 	return M.treadle(user, max(1, round(delay * SEWING_MACHINE_FACTOR)), target)
 
 // The machine runs while user treadles; TRUE when the work was done.
+/// Shows the machine as busy while H treadles for delay. Returns TRUE when the work was not interrupted.
 /obj/structure/workshop_machine/sewing_machine/proc/treadle(mob/living/human/user, delay, atom/target)
 	busy = TRUE
 	update_icon()
@@ -80,6 +82,7 @@
 	return ..()
 
 // Patches C whole for one sheet of fabric held in the other hand.
+/// Mends damaged clothing C for H using cloth from their other hand. Returns TRUE when the repair started.
 /obj/structure/workshop_machine/sewing_machine/proc/mend(mob/living/human/H, obj/item/clothing/C)
 	if (!can_start_material_work(H) || !ready_for(H))
 		return FALSE
@@ -144,6 +147,7 @@
 
 // Tops up a plain pile of the same kind on T, so the output stays one pile each.
 // With an outgoing belt the new stack stays separate so send_products ships it.
+/// Places threshed output P on turf T, merging it into a matching stack unless a belt carries it away.
 /obj/structure/workshop_machine/hopper/threshing_machine/proc/thresher_pile(obj/item/stack/P, turf/T)
 	if (outgoing_belt())
 		return
@@ -174,6 +178,7 @@
 	if (istype(H) && hopper_count() > before && thresher_undriven())
 		to_chat(H, SPAN_WARNING("Nothing drives \the [src]. Belt it to a turning steam engine or other prime mover beside it."))
 
+/// Returns TRUE when the thresher gets enough mechanical drive.
 /obj/structure/workshop_machine/hopper/threshing_machine/proc/thresher_undriven()
 	return mechanical_drive_factor(src, FALSE) >= 1
 

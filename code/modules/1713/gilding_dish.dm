@@ -65,18 +65,22 @@ var/global/list/gilding_metals = list("gold", "silver")
 		icon_state = state
 
 // Everything a coat in progress needs is in place.
+/// Returns TRUE when the dish has an anode, grape juice and a charged battery to coat a piece.
 /obj/structure/gilding_dish/proc/can_coat()
 	return anode && anchored && isturf(loc) && juice() >= GILDING_JUICE_PER_COAT && power_cell()
 
+/// Returns the item being gilded in the dish, or null.
 /obj/structure/gilding_dish/proc/workpiece()
 	for (var/obj/item/I in contents)
 		return I
 	return null
 
+/// Returns the amount of grape juice in the dish.
 /obj/structure/gilding_dish/proc/juice()
 	return reagents.get_reagent_amount("grapejuice")
 
 // A charged cell on a neighbouring tile (or this one), fullest first.
+/// Returns the charged battery next to the dish with the most energy, or null.
 /obj/structure/gilding_dish/proc/power_cell()
 	var/obj/structure/battery/best = null
 	for (var/obj/structure/battery/B in range(1, src))
@@ -87,6 +91,7 @@ var/global/list/gilding_metals = list("gold", "silver")
 	return best
 
 // Why the dish cannot start a coat on I right now, or null.
+/// Returns the reason item I cannot be gilded now, or null when it can.
 /obj/structure/gilding_dish/proc/start_refusal(obj/item/I)
 	if (workpiece())
 		return "\The [src] is already gilding something."
@@ -105,12 +110,14 @@ var/global/list/gilding_metals = list("gold", "silver")
 		return "\The [src] needs a charged cell beside it."
 	return null
 
+/// Puts item I into the dish and starts the coating process.
 /obj/structure/gilding_dish/proc/start_coat(obj/item/I)
 	I.forceMove(src)
 	progress = 0
 	processing_objects |= src
 	update_icon()
 
+/// Hangs a sheet of gold or silver S as the anode. Returns TRUE when it was hung.
 /obj/structure/gilding_dish/proc/hang_anode(obj/item/stack/material/S)
 	var/metal = plating_metal_of_sheet(S)
 	if (!(metal in gilding_metals) || anode || !S.use(1))
@@ -133,6 +140,7 @@ var/global/list/gilding_metals = list("gold", "silver")
 		return
 	return finish_coat(I) ? PROCESS_KILL : null
 
+/// Finishes coating item I, spending battery energy and juice, and releases it plated.
 /obj/structure/gilding_dish/proc/finish_coat(obj/item/I)
 	var/obj/structure/battery/B = power_cell()
 	if (!B)

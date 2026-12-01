@@ -29,6 +29,7 @@
 	steep_herb(vessel, user)
 	return TRUE
 
+/// Steeps this herb into vessel for user, using it up. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/food/snacks/grown/proc/steep_herb(obj/vessel, mob/user)
 	if (!steep_reagent || QDELETED(src))
 		return FALSE

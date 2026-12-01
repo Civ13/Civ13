@@ -86,6 +86,7 @@
 	drill_bonus = 1.5
 
 // School points a set on G adds for this character.
+/// Returns the drill bonus this martial gear gives H.
 /obj/structure/martial_gear/proc/martial_drill_bonus(mob/living/human/H)
 	return drill_bonus
 

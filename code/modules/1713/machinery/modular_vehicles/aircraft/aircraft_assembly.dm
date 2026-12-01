@@ -46,6 +46,7 @@
 		return FALSE
 	return istype(F, /obj/structure/vehicleparts/frame/ship/steel/submarine) == istype(A, /obj/structure/vehicleparts/axis/ship/submarine)
 
+/// Returns the reason this vehicle cannot be assembled from survey S, or null. Overridden by subtypes.
 /obj/structure/vehicleparts/axis/proc/assembly_refusal(datum/vehicle_survey/S)
 	return null
 
@@ -91,6 +92,7 @@
 
 // Turns each surveyed section into its shaped piece for this facing. Sections
 // already of the right type stay; the rest are replaced in place.
+/// Shapes the airframe from survey S facing the given direction, assigning the frame parts.
 /obj/structure/vehicleparts/axis/aircraft/proc/shape_airframe(datum/vehicle_survey/S, facing)
 	// Rows count back from the nose, columns from the plane's own left.
 	for (var/obj/structure/vehicleparts/frame/F in S.frames)
@@ -188,6 +190,7 @@
 
 // The engines and tanks sit inside the airframe like the hangar's planes.
 // The first engine is the pilot's; any others (a twin's) run with it.
+/// Finishes the airframe parts once the aircraft is assembled.
 /obj/structure/vehicleparts/axis/aircraft/proc/finish_airframe_parts()
 	if (!engine)
 		return

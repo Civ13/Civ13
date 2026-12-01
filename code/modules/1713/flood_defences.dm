@@ -110,6 +110,7 @@
 		flood_ground_changed(loc)
 	return ..()
 
+/// Updates the sluice gate icon, density and flood ground to match whether it is open.
 /obj/structure/sluice_gate/proc/sluice_update()
 	icon_state = open ? "sluice_gate_open" : "sluice_gate"
 	density = !open
@@ -117,9 +118,11 @@
 		flood_ground_changed(loc)
 
 // The height it holds water back on its tile: nothing while drawn up.
+/// Returns the flood crest height this gate provides, zero when open.
 /obj/structure/sluice_gate/proc/crest()
 	return open ? 0 : flood_crest
 
+/// Opens or closes the sluice gate according to state. Returns TRUE when it changed.
 /obj/structure/sluice_gate/proc/set_open(state)
 	if (open == state)
 		return FALSE
@@ -163,6 +166,7 @@
 
 // The hollow it stands in and can empty, or 0: it must stand on the edge,
 // beside ground outside the hollow to pour the water onto.
+/// Returns the id of the flooded hollow the water lift stands beside, or zero.
 /obj/structure/water_lift/proc/lift_hollow()
 	var/turf/T = get_turf(src)
 	if (!T || !map)
@@ -180,6 +184,7 @@
 	return 0
 
 // Lift one load out: the water lifted, 0 when there is none to lift.
+/// Lifts one load of water out of the hollow. Returns the amount lifted.
 /obj/structure/water_lift/proc/lift_once()
 	var/h = lift_hollow()
 	if (!h)
@@ -260,6 +265,7 @@
 
 // One driven turn: lifts a load when a drive turns it and its hollow holds
 // water; TRUE when it lifted. Undriven or dry, it looks again in 30 s.
+/// Runs the screw's lifting cycle depending on drive, scheduling the next lift. Returns FALSE when it did not lift.
 /obj/structure/water_lift/archimedes_screw/proc/driven_lift()
 	// The hollow is looked up first: it is cheap, and most screws stand dry.
 	var/h = (anchored && !busy) ? lift_hollow() : 0
@@ -296,6 +302,7 @@
 
 // The reach whose banks this post reads, or 0: it must stand within two
 // tiles of the river's water.
+/// Returns the river reach the gauge measures, or zero when it is not beside the river.
 /obj/structure/river_gauge/proc/gauge_reach(datum/river_flood/F)
 	var/turf/T = get_turf(src)
 	if (!T || !F || T.z != F.z_level)
@@ -306,6 +313,7 @@
 	return F.reach_at(T.x, T.y) || F.reach_at(water.x, water.y)
 
 // What the marks show, or null when it stands by no river.
+/// Returns the lines describing the current river level as seen by the gauge, or null.
 /obj/structure/river_gauge/proc/reading()
 	var/datum/river_flood/F = map ? map.river_flood() : null
 	var/r = gauge_reach(F)
@@ -375,6 +383,7 @@
 	processing_objects -= src
 	return ..()
 
+/// Updates the cistern icon to match how full it is.
 /obj/structure/reagent_dispensers/cistern/proc/cistern_update_icon()
 	var/fill = reagents ? reagents.total_volume / max(1, reagents.maximum_volume) : 0
 	icon_state = "cistern[fill <= 0 ? 0 : (fill >= 0.9 ? 3 : (fill >= 0.4 ? 2 : 1))]"
@@ -384,6 +393,7 @@
 	cistern_update_icon()
 
 // Roofs within reach of its gutters, counted now and then.
+/// Returns the number of roofs near the cistern, recounting only periodically.
 /obj/structure/reagent_dispensers/cistern/proc/roof_count()
 	if (world.time - roofs_counted < CISTERN_ROOF_RECOUNT)
 		return roofs
@@ -395,6 +405,7 @@
 	return roofs
 
 // Water a minute it takes in now.
+/// Returns how much rainwater the cistern collects per minute under current weather.
 /obj/structure/reagent_dispensers/cistern/proc/collection_rate()
 	var/turf/T = loc
 	if (!isturf(T))
@@ -419,6 +430,7 @@
 	collect_minute()
 
 // One minute of rain into the tank.
+/// Adds one minute of collected rainwater to the cistern. Returns the amount added.
 /obj/structure/reagent_dispensers/cistern/proc/collect_minute()
 	if (!reagents || reagents.total_volume >= reagents.maximum_volume)
 		return 0

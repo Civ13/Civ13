@@ -125,6 +125,7 @@
 // --- Chewing -------------------------------------------------------------------
 
 // Click yourself with the leaves to chew a wad of them.
+/// Has user chew the stack into a wad, adding amount of reagent_id to their body. Returns FALSE if it cannot.
 /obj/item/stack/proc/chew_wad(mob/living/human/user, reagent_id, amount, verb_text)
 	if (!istype(user) || !user.ingested)
 		return FALSE

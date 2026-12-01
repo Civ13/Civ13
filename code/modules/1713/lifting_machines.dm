@@ -151,6 +151,7 @@ var/global/list/wheeled_load_types = list(
 	var/base_state = "shear_legs"
 
 // Why this cannot be slung, or null when it can.
+/// Returns the reason A cannot be slung from the shear legs, or null if it can.
 /obj/structure/workshop_machine/shear_legs/proc/sling_problem(atom/movable/A)
 	if (A == src || !isturf(A.loc) || !(istype(A, /obj/item) || istype(A, /obj/structure)))
 		return "That cannot be slung from \the [src]."
@@ -162,15 +163,18 @@ var/global/list/wheeled_load_types = list(
 
 // How far from the hoist a load on its own level can be slung. A rail crane
 // picks up anywhere under its jib (train_crane.dm).
+/// Returns how many tiles away the shear legs can sling a load from.
 /obj/structure/workshop_machine/shear_legs/proc/sling_reach()
 	return 1
 
+/// Returns TRUE when H is close and able enough to work the shear legs.
 /obj/structure/workshop_machine/shear_legs/proc/hauler_ready(mob/living/human/H)
 	return !QDELETED(src) && anchored && istype(H) && get_dist(src, H) <= 1 && H.z == z && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
 // The nearest clear, supported turf within reach of the legs on that level.
 // With below_open_air the tile over it on the legs' own level must be open
 // air, so a load is never lowered through a floor.
+/// Returns the best clear turf on the given level to land a load, or null.
 /obj/structure/workshop_machine/shear_legs/proc/landing_on(level, below_open_air = FALSE)
 	var/turf/centre = level ? locate(x, y, level) : null
 	if (!centre)
@@ -189,6 +193,7 @@ var/global/list/wheeled_load_types = list(
 	return best
 
 // Where a load beside the legs would go: list("Raise ..." = turf, ...).
+/// Returns the destinations the given load can be hauled to.
 /obj/structure/workshop_machine/shear_legs/proc/haul_choices(atom/movable/load)
 	var/list/choices = list()
 	var/up = multiz_level_above(z)
@@ -202,12 +207,15 @@ var/global/list/wheeled_load_types = list(
 	return choices
 
 // Powered cranes can admit a narrower recovery route without changing ordinary hoists.
+/// Returns TRUE when the column below the source turf is open air.
 /obj/structure/workshop_machine/shear_legs/proc/haul_below_column(turf/source)
 	return edge_open_air(locate(source.x, source.y, z))
 
+/// Returns TRUE when the load below may be hauled. True by default.
 /obj/structure/workshop_machine/shear_legs/proc/haul_below_load(obj/load, turf/source)
 	return TRUE
 
+/// Returns TRUE when the load can be hauled from where it is to the destination.
 /obj/structure/workshop_machine/shear_legs/proc/haul_route_valid(obj/load, turf/destination)
 	var/turf/source = load.loc
 	if (!istype(source))
@@ -219,6 +227,7 @@ var/global/list/wheeled_load_types = list(
 	return haul_below_column(source) && haul_below_load(load, source)
 
 // Unfastened objects on the level below, under open air within reach.
+/// Returns the list of loads on the level below that can be hauled up.
 /obj/structure/workshop_machine/shear_legs/proc/loads_below()
 	var/list/found = list()
 	var/down = multiz_level_below(z)
@@ -292,6 +301,7 @@ var/global/list/wheeled_load_types = list(
 	return ..()
 
 // One haul: the load leaves its tile only when the whole wait succeeds.
+/// Hauls load to the destination turf for H. Returns TRUE on success.
 /obj/structure/workshop_machine/shear_legs/proc/haul(mob/living/human/H, obj/load, turf/destination)
 	if (busy || !hauler_ready(H) || !destination || !haul_route_valid(load, destination) || !persistence_movement_allowed(load, destination))
 		return FALSE

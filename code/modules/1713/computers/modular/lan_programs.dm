@@ -58,10 +58,12 @@
 /proc/computer_service_needs_verified(service)
 	return service in list(COMPUTER_SERVICE_CHAT, COMPUTER_SERVICE_BOARD, COMPUTER_SERVICE_WEB, COMPUTER_SERVICE_MARKET)
 
+/// Returns the host name set on the network card, or an empty string.
 /obj/structure/modular_computer/proc/hostname()
 	var/obj/item/computer_module/network_card/N = network_card()
 	return N ? N.hostname : ""
 
+/// Returns the local network this computer is joined to, or null.
 /obj/structure/modular_computer/proc/lan()
 	var/obj/item/computer_module/network_card/card = network_card()
 	if (card && card.wireless)
@@ -72,6 +74,7 @@
 	return computer_lan_network(locate(/obj/structure/data_lan_cable) in loc)
 
 // Why this machine is off the network, or "".
+/// Returns text explaining why the computer cannot reach its network, or an empty string.
 /obj/structure/modular_computer/proc/lan_fault()
 	var/obj/item/computer_module/network_card/card = network_card()
 	if (!card)
@@ -88,6 +91,7 @@
 	return ""
 
 // Working machines on this network, in address order, this one included.
+/// Returns the working computers on the same network.
 /obj/structure/modular_computer/proc/lan_peers()
 	. = list()
 	if (lan_fault() != "")
@@ -99,6 +103,7 @@
 
 // Working machines this one reaches: its own network, then any network a
 // router joins to it whose filters let both hostnames through.
+/// Returns the computers reachable from this one, including across bridges.
 /obj/structure/modular_computer/proc/reachable_peers()
 	. = lan_peers()
 	if (!length(.))
@@ -124,14 +129,17 @@
 			if (ok)
 				. += M
 
+/// Returns this computer's address on its network, or 0.
 /obj/structure/modular_computer/proc/lan_address()
 	var/datum/data_network/N = lan()
 	return N ? N.members().Find(src) : 0
 
+/// Returns TRUE when this computer hosts the given service.
 /obj/structure/modular_computer/proc/hosts_service(service)
 	return (service in hosted_services) && !istype(src, /obj/structure/modular_computer/terminal) && (service == COMPUTER_SERVICE_TERMINALS || drive())
 
 // Working servers of one kind on this network.
+/// Returns the reachable computers that host the given service.
 /obj/structure/modular_computer/proc/lan_servers(service)
 	. = list()
 	for (var/obj/structure/modular_computer/M in reachable_peers())
@@ -139,6 +147,7 @@
 			. += M
 
 // The one working machine with this hostname, or null (none, or a clash).
+/// Returns the reachable computer with the given hostname, or null if none or ambiguous.
 /obj/structure/modular_computer/proc/lan_find(hostname, service = null)
 	var/obj/structure/modular_computer/found = null
 	for (var/obj/structure/modular_computer/M in reachable_peers())
@@ -151,6 +160,7 @@
 	return found
 
 // The server a program is looking at: the chosen one, else the first.
+/// Returns the server of the given service this computer is viewing.
 /obj/structure/modular_computer/proc/viewed_server(service)
 	var/list/servers = lan_servers(service)
 	if (!servers.len)
@@ -160,11 +170,13 @@
 			return M
 	return servers[1]
 
+/// Returns the host names of the given servers.
 /obj/structure/modular_computer/proc/server_names(list/servers)
 	. = list()
 	for (var/obj/structure/modular_computer/M in servers)
 		. += M.hostname()
 
+/// Refreshes the windows of reachable computers running the given program.
 /obj/structure/modular_computer/proc/refresh_lan(program, obj/structure/modular_computer/server)
 	for (var/obj/structure/modular_computer/M in reachable_peers())
 		if (M.active_program == program && (!server || M.viewed_server(program) == server))
@@ -175,6 +187,7 @@
 
 // --- Window data -------------------------------------------------------------
 
+/// Adds network information for the active program to data.
 /obj/structure/modular_computer/proc/lan_ui_data(list/data)
 	if (!(active_program in computer_lan_programs()))
 		return
@@ -196,6 +209,7 @@
 		else
 			site_ui_data(data)
 
+/// Builds the interface data for the network program.
 /obj/structure/modular_computer/proc/net_data()
 	var/datum/data_network/N = lan()
 	var/list/members = N.members()
@@ -217,6 +231,7 @@
 			"verified" = computer_service_needs_verified(service) ? 1 : 0, "reason" = reason))
 	return list("hosts" = hosts, "machines" = N.hosts.len, "capacity" = N.capacity(), "services" = offered, "max_name" = COMPUTER_HOSTNAME_MAX)
 
+/// Builds the interface data for the mail program.
 /obj/structure/modular_computer/proc/mail_data()
 	var/list/servers = lan_servers(COMPUTER_SERVICE_MAIL)
 	var/list/inbox = list()
@@ -234,12 +249,14 @@
 	return list("servers" = server_names(servers), "inbox" = inbox, "open" = open,
 		"max_subject" = COMPUTER_MAIL_SUBJECT_MAX, "max_body" = COMPUTER_MAIL_BODY_MAX)
 
+/// Builds the interface data for the chat program.
 /obj/structure/modular_computer/proc/chat_data()
 	var/list/servers = lan_servers(COMPUTER_SERVICE_CHAT)
 	var/obj/structure/modular_computer/S = viewed_server(COMPUTER_SERVICE_CHAT)
 	return list("servers" = server_names(servers), "server" = S ? S.hostname() : "", "lines" = S && S.chat_lines ? S.chat_lines.Copy() : list(),
 		"max_line" = COMPUTER_CHAT_LINE_MAX)
 
+/// Returns the thread titles of the posts stored on drive D.
 /obj/structure/modular_computer/proc/board_threads(obj/item/computer_module/D)
 	. = list()
 	for (var/i in D.records_of("post"))
@@ -247,6 +264,7 @@
 		if (f.len >= 4 && !(f[2] in .))
 			. += f[2]
 
+/// Builds the interface data for the bulletin board program.
 /obj/structure/modular_computer/proc/board_data()
 	var/list/servers = lan_servers(COMPUTER_SERVICE_BOARD)
 	var/obj/structure/modular_computer/S = viewed_server(COMPUTER_SERVICE_BOARD)
@@ -271,6 +289,7 @@
 		"posts" = posts, "moderator" = S == src ? 1 : 0, "max_threads" = COMPUTER_BOARD_THREADS, "max_body" = COMPUTER_POST_BODY_MAX)
 
 // Factory monitors standing on this network's cable, and what each one sees.
+/// Builds the interface data for the factory monitor program.
 /obj/structure/modular_computer/proc/factory_data()
 	var/datum/data_network/N = lan()
 	var/list/monitors = list()
@@ -287,6 +306,7 @@
 
 // --- Actions -------------------------------------------------------------------
 
+/// Handles a network program action from H, returning an error message on failure.
 /obj/structure/modular_computer/proc/lan_action(action, list/params, mob/living/human/H, key, index)
 	var/fault = lan_fault()
 	if (fault != "")
@@ -348,6 +368,7 @@
 			return ""
 	return site_action(action, params, H, key, index)
 
+/// Switches the given hosted service on or off, returning an error message on failure.
 /obj/structure/modular_computer/proc/toggle_service(service, key)
 	if (!(service in computer_all_services()))
 		return "No such service."
@@ -368,6 +389,7 @@
 	computer_log(key, "started a [computer_service_name(service)] on [hostname()]")
 	return "Started the [computer_service_name(service)]."
 
+/// Sends a mail message from H using params, returning an error message on failure.
 /obj/structure/modular_computer/proc/mail_send(list/params, mob/living/human/H, key)
 	if (computer_muted(H))
 		return "You cannot send messages right now."
@@ -411,6 +433,7 @@
 			M.refresh_windows()
 	return "Mail sent to [recipient]@[S.hostname()]."
 
+/// Sends a chat line from H to the viewed chat server, returning an error message on failure.
 /obj/structure/modular_computer/proc/chat_send(list/params, mob/living/human/H, key)
 	if (computer_muted(H))
 		return "You cannot send messages right now."
@@ -430,6 +453,7 @@
 	refresh_lan("chat", S)
 	return ""
 
+/// Posts a message from H to the viewed bulletin board, returning an error message on failure.
 /obj/structure/modular_computer/proc/board_post(list/params, mob/living/human/H, key)
 	if (computer_muted(H))
 		return "You cannot post right now."

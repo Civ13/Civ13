@@ -71,17 +71,20 @@
 	..()
 	schedule_check()
 
+/// Schedules a new check on whether the hole has frozen over.
 /obj/structure/ice_hole/proc/schedule_check()
 	check_epoch++
 	addtimer(CALLBACK(src, PROC_REF(refreeze_check), check_epoch), ICE_HOLE_CHECK)
 
 // TRUE while the hole is still open: on ice, and cut recently enough.
+/// Returns TRUE when the hole is still open at time now.
 /obj/structure/ice_hole/proc/open(now = trap_now_minutes())
 	if (!istype(loc, /turf/floor/beach/water/ice))
 		return FALSE
 	var/cut = trap_minutes(cut_at)
 	return cut && now >= cut && (now - cut) * 600 < ICE_HOLE_LIFE
 
+/// Checks whether the hole has frozen over for the given epoch, removing it if so.
 /obj/structure/ice_hole/proc/refreeze_check(epoch)
 	if (QDELETED(src) || epoch != check_epoch)
 		return FALSE
@@ -94,6 +97,7 @@
 	return TRUE
 
 // The ground under the ice: the one the open water has when it thaws.
+/// Returns the fishing ground record under the hole, creating it if create is set, or null.
 /obj/structure/ice_hole/proc/ground(create = TRUE)
 	if (!istype(loc, /turf/floor/beach/water/ice))
 		return null
@@ -146,6 +150,7 @@
 	fish_land(H, loc, G, G.kind, chance, 1, baited, FALSE)
 
 // Cuts a block of ice from the hole's edge and sets it at the cutter's feet.
+/// Cuts an ice block from the hole with tool W for H. Returns the block or null.
 /obj/structure/ice_hole/proc/cut_block(obj/item/W, mob/living/human/H)
 	if (cutting)
 		return null

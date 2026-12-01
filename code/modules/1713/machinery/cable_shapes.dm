@@ -15,6 +15,7 @@
 /proc/cable_reverse_dir(dir)
 	return turn(dir, 180)
 
+/// Returns the list of directions the cable's two ends point to.
 /obj/structure/cable/proc/cable_ends()
 	if (tiledir == "horizontal")
 		return list(EAST, WEST)
@@ -25,6 +26,7 @@
 	return list()
 
 // Sets the shape from two end directions and redraws it.
+/// Sets the cable shape from its two end directions.
 /obj/structure/cable/proc/set_cable_shape(end_a, end_b)
 	if ((end_a | end_b) == (EAST | WEST))
 		tiledir = "horizontal"
@@ -41,6 +43,7 @@
 	update_icon()
 
 // Reads a shape a mapper chose by icon_state. Returns FALSE when it names none.
+/// Reads the cable's shape from its icon state. Returns TRUE when it was recognised.
 /obj/structure/cable/proc/shape_from_icon_state()
 	if (icon_state == "horizontal" || icon_state == "vertical")
 		tiledir = icon_state
@@ -56,6 +59,7 @@
 	return TRUE
 
 // TRUE if some cable on the next tile in dir is already joined to this end.
+/// Returns TRUE when this cable is already linked to a cable in direction dir.
 /obj/structure/cable/proc/end_linked(dir)
 	var/turf/T = get_step(src, dir)
 	if (!T)
@@ -68,6 +72,7 @@
 // Joins each end to the cables on the next tile whose end points back.
 // Symmetric and idempotent; it never rebuilds supply, because placement must
 // finish same-tile junctions first.
+/// Links this cable's ends to neighbouring cables, telling user when notify is set. Returns the number joined.
 /obj/structure/cable/proc/link_end_neighbors(mob/user, notify = TRUE)
 	if (!isturf(loc))
 		return 0
@@ -191,6 +196,7 @@ var/global/list/cable_autolink_queue = list()
 
 // Joins a machine standing on a map-placed cable, the way laying a cable
 // under it would. Returns TRUE when it attached.
+/// Attaches this object to cable C as its power source if it needs power and is anchored. Returns TRUE on success.
 /obj/proc/map_cable_attach(obj/structure/cable/C)
 	if (powerneeded <= 0 || powersource || !anchored)
 		return FALSE

@@ -20,10 +20,12 @@
 	var/canopy_gone = FALSE
 
 // The aircraft this frame belongs to, or null.
+/// Returns the aircraft this frame belongs to, or null.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/aircraft()
 	return istype(axis, /obj/structure/vehicleparts/axis/aircraft) ? axis : null
 
 // A frame of hers with a working door, or null.
+/// Returns a frame with an opening door, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/door_frame()
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		if (F.opening_walls().len)
@@ -31,6 +33,7 @@
 	return null
 
 // Her cockpit, or the first of her frames when none is called one.
+/// Returns the cockpit frame, or any aircraft frame, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/canopy_frame()
 	var/list/F = frames()
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/cockpit/C in F)
@@ -40,6 +43,7 @@
 	return null
 
 // Why H cannot bail out of the aircraft this frame belongs to, or null.
+/// Returns the reason H cannot bail out, or null when they can.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/bailout_refusal(mob/living/human/H)
 	var/obj/structure/vehicleparts/axis/aircraft/A = aircraft()
 	if (!A)
@@ -55,6 +59,7 @@
 	return null
 
 // Where H comes down: the ground straight below, or the nearest open tile.
+/// Returns the turf where H would land after bailing out, or null.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/bailout_landing(mob/living/human/H)
 	var/obj/structure/vehicleparts/axis/aircraft/A = aircraft()
 	var/gz = A ? A.ground_z() : 0
@@ -77,6 +82,7 @@
 	return best
 
 // Opens her way out: a door, or the canopy jettisoned. Returns what was opened.
+/// Opens a door or canopy so H can bail out.
 /obj/structure/vehicleparts/axis/aircraft/proc/open_for_bailout(mob/living/human/H)
 	var/obj/structure/vehicleparts/frame/D = door_frame()
 	if (D)
@@ -93,6 +99,7 @@
 	return "canopy"
 
 // Bails H out. Returns the turf they land on, or null.
+/// Lets H bail out of the aircraft, immediately if instant is set. Returns null when refused.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/bail_out(mob/living/human/H, instant = FALSE)
 	var/why = bailout_refusal(H)
 	if (why)
@@ -169,6 +176,7 @@
 
 // On the ground, two sheets of glass refit a jettisoned canopy (called from
 // breach_attackby, vehicle_breaches.dm).
+/// Hook for refitting the canopy with item I by H. Does nothing by default.
 /obj/structure/vehicleparts/frame/proc/canopy_refit(obj/item/I, mob/living/human/H)
 	return FALSE
 

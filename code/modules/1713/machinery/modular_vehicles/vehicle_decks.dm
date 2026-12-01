@@ -371,6 +371,7 @@
 	leave_vehicle_deck(dest, "fall")
 
 // Everyone riding on top of this vehicle.
+/// Returns the list of humans riding on this vehicle's decks.
 /obj/structure/vehicleparts/axis/proc/deck_riders()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -382,6 +383,7 @@
 
 // A crash, a stall or a hard turn at speed: each rider on top is thrown off
 // with chance percent.
+/// Randomly throws deck riders off in throw_dir with the given chance percent, giving why.
 /obj/structure/vehicleparts/axis/proc/deck_jolt(chance, throw_dir, why)
 	if (chance <= 0)
 		return
@@ -391,6 +393,7 @@
 
 // After a step or a turn: a roof overhead sweeps riders off the top,
 // backwards (back_dir) when driving under it.
+/// Knocks off deck riders who are under a roof as the vehicle moves toward back_dir.
 /obj/structure/vehicleparts/axis/proc/deck_clearance(back_dir)
 	for (var/mob/living/human/H in deck_riders())
 		var/obj/roof/R = locate(/obj/roof) in H.loc
@@ -401,6 +404,7 @@
 
 // TRUE when this car has a roof to ride on: coaches, sleepers, dining,
 // storage and armored cars. Flatbeds and gun cars are open decks.
+/// Returns TRUE when this train platform has a roof over its riders.
 /obj/structure/trains/platform/proc/roofed()
 	if (wrecked || !isturf(loc))
 		return FALSE
@@ -414,6 +418,7 @@
 // The roof pictures of this segment's three tiles, drawn over the car for
 // everyone but those riding inside it (process_train_roofs). Made only when
 // the art for this car and position exists.
+/// Builds the roof images for this platform.
 /obj/structure/trains/platform/proc/make_roof_images()
 	roof_images = null
 	if (!roofed())
@@ -450,6 +455,7 @@ var/global/list/train_roof_segments = list()
 	return states
 
 // Hangs the side roof pictures on the deck parts made for them.
+/// Attaches the roof images to the platform's deck parts.
 /obj/structure/trains/platform/proc/hang_roof_images()
 	if (!roof_images)
 		return

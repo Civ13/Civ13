@@ -83,10 +83,12 @@
 	to_chat(user, SPAN_NOTICE("You seal the lid of \the [src] with clay."))
 
 // Percent chance a fully fired crucible cracks: skill brings it down.
+/// Returns the percent chance the crucible cracks, lowered by the packer's skill.
 /obj/item/weapon/steel_crucible/proc/crack_chance()
 	return clamp(round(CRUCIBLE_CRACK_CHANCE - (packer_skill - 1) * 40), 5, 40)
 
 // One kiln firing. Only a blown firing gets a crucible hot enough.
+/// Heats the sealed crucible when the kiln fires on turf T, with blown set when the bellows were pumped.
 /obj/item/weapon/steel_crucible/proc/kiln_fired(blown, turf/T)
 	if (!sealed)
 		return
@@ -106,12 +108,14 @@
 	spawn_stack(/obj/item/stack/material/steel/fine, T, 1)
 	qdel(src)
 
+/// Returns the crucibles inside the kiln.
 /obj/structure/furnace/kiln/proc/crucibles()
 	. = list()
 	for (var/obj/item/weapon/steel_crucible/C in contents)
 		. += C
 
 // refining.dm's kiln attackby offers a sealed crucible here first.
+/// Loads crucible I into the kiln for H. Returns FALSE if I is not a crucible.
 /obj/structure/furnace/kiln/proc/accept_crucible(obj/item/I, mob/living/human/H)
 	if (!istype(I, /obj/item/weapon/steel_crucible))
 		return FALSE
@@ -128,10 +132,12 @@
 	return TRUE
 
 // Each crucible in a kiln burns more fuel per firing.
+/// Returns the fuel the loaded crucibles need from the kiln.
 /obj/structure/furnace/kiln/proc/crucible_fuel()
 	return length(crucibles()) * CRUCIBLE_KILN_FUEL
 
 // After every kiln firing: crucibles take their heat and come out.
+/// Fires each loaded crucible in the kiln and moves it onto the tile.
 /obj/structure/furnace/kiln/proc/fire_crucibles()
 	var/turf/T = get_turf(src)
 	for (var/obj/item/weapon/steel_crucible/C in crucibles())

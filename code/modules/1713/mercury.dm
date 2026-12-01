@@ -70,6 +70,7 @@
 		return TRUE
 	return ..()
 
+/// Roasts this ore over fire for H, collecting the liquid in the open vessel in their other hand. Returns FALSE if it cannot.
 /obj/item/stack/ore/mercury/proc/roast_cinnabar(obj/structure/fire, mob/living/human/H)
 	if (!crafting_node_allowed_or_warn(H, "bronze_working"))
 		return FALSE
@@ -150,19 +151,23 @@
 		to_chat(user, SPAN_NOTICE("Its clay seal is getting worn."))
 
 // What is charged in the pot, for examine; amalgam.dm adds amalgam.
+/// Returns text describing what is in the retort.
 /obj/structure/workshop_machine/mercury_retort/proc/retort_contents()
 	return "[cinnabar] cinnabar"
 
 // Lumps charged in the pot; each adds to the firing time.
+/// Returns the amount currently charged into the retort.
 /obj/structure/workshop_machine/mercury_retort/proc/retort_charge()
 	return cinnabar
 
 // Empties the pot after a firing: the quicksilver it gives (before any leak),
 // and any metal it leaves (amalgam.dm).
+/// Empties the retort and returns the number of units it held.
 /obj/structure/workshop_machine/mercury_retort/proc/retort_empty(mob/living/human/H)
 	. = cinnabar * MERCURY_RETORT_UNITS
 	cinnabar = 0
 
+/// Returns TRUE when I is usable as fuel for the retort.
 /obj/structure/workshop_machine/mercury_retort/proc/retort_fuel(obj/item/I)
 	return istype(I, /obj/item/stack/ore/charcoal) || istype(I, /obj/item/stack/ore/coal) || istype(I, /obj/item/stack/material/wood)
 
@@ -196,6 +201,7 @@
 		return
 	return ..()
 
+/// Loads ore S into the retort for H, up to its free capacity.
 /obj/structure/workshop_machine/mercury_retort/proc/load_cinnabar(obj/item/stack/ore/mercury/S, mob/living/human/H)
 	var/room = min(RETORT_CAPACITY - retort_charge(), round((reagents.get_free_space()) / MERCURY_RETORT_UNITS) - cinnabar)
 	if (room <= 0)
@@ -206,6 +212,7 @@
 	cinnabar += moved
 	to_chat(H, SPAN_NOTICE("You charge \the [src] with [moved] cinnabar ([cinnabar]/[RETORT_CAPACITY])."))
 
+/// Seals the retort with clay S for H after a delay.
 /obj/structure/workshop_machine/mercury_retort/proc/patch_seal(obj/item/stack/material/clay/S, mob/living/human/H)
 	if (seal >= 100)
 		to_chat(H, SPAN_NOTICE("The seal is sound."))
@@ -217,6 +224,7 @@
 	update_icon()
 	to_chat(H, SPAN_NOTICE("You pack fresh clay around the lid and the pipe joint."))
 
+/// Fires the retort with fuel S for H, if it is anchored and charged.
 /obj/structure/workshop_machine/mercury_retort/proc/fire_retort(obj/item/stack/S, mob/living/human/H)
 	if (!anchored)
 		to_chat(H, SPAN_WARNING("Fasten \the [src] down with a wrench first."))

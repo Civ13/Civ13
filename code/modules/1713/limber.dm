@@ -35,6 +35,7 @@
 	update_icon()
 
 // The gun riding on this limber, or null.
+/// Returns the cannon carried on the limber, or null.
 /obj/structure/closet/crate/cart/limber/proc/limbered_gun()
 	return locate(/obj/structure/cannon) in contents
 
@@ -77,6 +78,7 @@
 	return (C.type in field_guns) ? TRUE : FALSE
 
 // Why C cannot be limbered onto this limber (a sentence), or null.
+/// Returns the reason cannon C cannot be limbered up, or null if it can.
 /obj/structure/closet/crate/cart/limber/proc/limber_refusal(obj/structure/cannon/C)
 	if (!isturf(loc))
 		return "\The [src] has to stand on the ground."
@@ -93,6 +95,7 @@
 	return null
 
 // Hooks C onto the limber. TRUE once it rides on it.
+/// Loads cannon C onto the limber. Returns TRUE on success.
 /obj/structure/closet/crate/cart/limber/proc/limber_up(obj/structure/cannon/C)
 	if (limber_refusal(C))
 		return FALSE
@@ -102,11 +105,13 @@
 	return TRUE
 
 // The tile the gun is set down on: behind the limber, away from its team.
+/// Returns the turf behind the limber where the gun would be set down.
 /obj/structure/closet/crate/cart/limber/proc/unlimber_turf()
 	if (!isturf(loc))
 		return null
 	return get_step(loc, turn(dir, 180))
 
+/// Returns the reason the carried gun cannot be unlimbered, or null if it can.
 /obj/structure/closet/crate/cart/limber/proc/unlimber_refusal()
 	var/obj/structure/cannon/C = limbered_gun()
 	if (!C)
@@ -120,6 +125,7 @@
 
 // Sets the gun down behind the limber, muzzle away from the team. Returns
 // the gun, or null.
+/// Sets the carried gun down behind the limber and returns it, or null if refused.
 /obj/structure/closet/crate/cart/limber/proc/unlimber()
 	if (unlimber_refusal())
 		return null
@@ -132,6 +138,7 @@
 
 // ---- Player actions ----
 
+/// Lets user limber up cannon C, with a timed action. Returns TRUE on success.
 /obj/structure/closet/crate/cart/limber/proc/player_limber(mob/living/human/user, obj/structure/cannon/C)
 	if (!istype(user) || user.incapacitated() || !Adjacent(user) || busy)
 		return FALSE
@@ -154,6 +161,7 @@
 	user.visible_message(SPAN_NOTICE("[user] limbers up \the [C]."), SPAN_NOTICE("You limber up \the [C]. It rides on \the [src] now."))
 	return TRUE
 
+/// Lets user unlimber the carried gun, with a timed action. Returns TRUE on success.
 /obj/structure/closet/crate/cart/limber/proc/player_unlimber(mob/living/human/user)
 	if (!istype(user) || user.incapacitated() || !Adjacent(user) || busy)
 		return FALSE

@@ -77,9 +77,11 @@
 		to_chat(user, SPAN_WARNING("It is badly scorched and will not last much longer."))
 
 // A swing either way: the odds this swing, and what it costs the tool.
+/// Returns the chance a swing puts out a fire, higher while the beater is wet.
 /obj/item/weapon/fire_beater/proc/swing_chance()
 	return wet_swings > 0 ? wet_chance : dry_chance
 
+/// Uses up one swing of the beater, drying and wearing it, and destroying it when worn out.
 /obj/item/weapon/fire_beater/proc/spend_swing(mob/user)
 	var/was_wet = wet_swings > 0
 	uses_left -= was_wet ? 1 : dry_wear
@@ -94,6 +96,7 @@
 			to_chat(user, SPAN_WARNING("\The [src] falls apart, charred through."))
 		qdel(src)
 
+/// Returns TRUE and starts the cooldown when the beater may be swung now.
 /obj/item/weapon/fire_beater/proc/ready_to_beat(mob/user)
 	if (world.time < next_beat)
 		return FALSE
@@ -103,6 +106,7 @@
 	return TRUE
 
 // Returns TRUE when the fire went out.
+/// Swings the beater at fire F. Returns TRUE when the swing was made.
 /obj/item/weapon/fire_beater/proc/beat_fire(obj/effect/fire/F, mob/user)
 	if (QDELETED(F) || !ready_to_beat(user))
 		return FALSE
@@ -122,6 +126,7 @@
 	return out
 
 // Beating the flames off a burning person. Returns TRUE when they are out.
+/// Beats flames off burning mob L. Returns TRUE when the swing was made.
 /obj/item/weapon/fire_beater/proc/beat_mob(mob/living/L, mob/user)
 	if (QDELETED(L) || !L.on_fire || !ready_to_beat(user))
 		return FALSE
@@ -139,6 +144,7 @@
 	spend_swing(user)
 	return out
 
+/// Soaks the beater in source. Returns TRUE when it was soaked.
 /obj/item/weapon/fire_beater/proc/soak(mob/user, atom/source)
 	if (wet_swings >= wet_capacity)
 		if (user)
@@ -153,6 +159,7 @@
 
 // What can wet a beater: open water, a well, sink or puddle that is not dry,
 // or an open container holding enough water.
+/// Tries to soak the beater in target A, such as water, a sink or a container. Returns TRUE when A was a water source.
 /obj/item/weapon/fire_beater/proc/try_soak(atom/A, mob/user)
 	if (istype(A, /turf/floor/beach/water))
 		soak(user, A)

@@ -5,6 +5,7 @@
 	var/static/list/open = list()
 	return open
 
+/// Opens the contraption planner for H using this sheet.
 /obj/item/ship_draught/proc/open_contraption_designer(mob/living/human/H)
 	if (!ship_designer_can_draw(H, src) || !in_hand(H) || persistence_admission_blocked())
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil, and try again when the world is ready."))
@@ -234,6 +235,7 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 		else
 			status = plan.place(cell, tool) ? "Part drawn." : "The sheet has no room for another part."
 
+/// Shows H the menu to review, redraw or share this contraption sheet.
 /obj/item/ship_draught/proc/contraption_sheet_menu(mob/living/human/H, datum/contraption_plan/D)
 	var/paper_code = draught_code
 	var/datum/admission = persistence_admission_identity

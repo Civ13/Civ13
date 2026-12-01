@@ -3,6 +3,7 @@ var/global/civ_landline_cursor = 1
 
 // Wired telephones and terminals share the native electricity cable graph.
 // This is a gameplay abstraction, not a physical mains/VoIP simulation.
+/// Returns TRUE when both objects are anchored and powered on the same cable network.
 /obj/proc/civ_network_connected(obj/target)
 	if (!target || !anchored || !target.anchored || !draw_cable_power() || !target.draw_cable_power())
 		return FALSE
@@ -36,10 +37,12 @@ var/global/civ_landline_cursor = 1
 // Restoring a level constructs every phone (each takes a temporary number)
 // before any after_load(). A phone whose restored number differs from what it
 // registered is still holding such a temporary number (#4222).
+/// Returns TRUE when this landline holds a temporary number.
 /obj/item/weapon/telephone/landline/proc/holds_temporary_number()
 	return !retired && registered_number && registered_number != phonenumber
 
 // Move a not-yet-restored phone's temporary number aside, keeping its saved one.
+/// Gives this landline a free temporary number.
 /obj/item/weapon/telephone/landline/proc/move_temporary_number()
 	phone_numbers -= registered_number
 	registered_number = 0
@@ -80,6 +83,7 @@ var/global/civ_landline_cursor = 1
 	if (civ_landlines.len < CIV_TELECOM_LIMIT)
 		civ_landlines |= src
 
+/// Ends the current call and clears the ringing state on both phones.
 /obj/item/weapon/telephone/landline/proc/hang_up()
 	var/obj/item/weapon/telephone/landline/P = origincall
 	origincall = null
@@ -114,6 +118,7 @@ var/global/civ_landline_cursor = 1
 		return TRUE
 	return ..()
 
+/// Dials number from this landline. Returns FALSE if it cannot connect.
 /obj/item/weapon/telephone/landline/proc/dial(number)
 	if (retired || origincall || !registered_number || !phonenumber || !(src in civ_landlines) || !isnum(number) || number < 1000 || number > 9999 || number != round(number))
 		return FALSE
@@ -131,6 +136,7 @@ var/global/civ_landline_cursor = 1
 		return TRUE
 	return FALSE
 
+/// Answers the incoming call. Returns FALSE and hangs up if it has run out or the route is gone.
 /obj/item/weapon/telephone/landline/proc/answer()
 	var/obj/item/weapon/telephone/landline/P = origincall
 	if (!ringingnum || !P || world.time >= call_deadline || !civ_phone_route(src, P))

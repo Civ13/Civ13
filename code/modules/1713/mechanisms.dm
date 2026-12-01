@@ -321,6 +321,7 @@
 	return ..()
 
 // Pull every cord. state as mechanism_pull_links.
+/// Pulls this mechanism to state, starting its cooldown, and returns the result for its links.
 /obj/structure/mechanism/proc/pull(state)
 	next_pull = world.time + MECHANISM_PULL_GAP
 	playsound(get_turf(src), 'sound/effects/rollermove.ogg', 30, TRUE)
@@ -380,12 +381,14 @@
 	var/owner_civilization = null
 	var/owner_faction = null
 
+/// Records H as the owner of this pressure plate.
 /obj/structure/mechanism/pressure_plate/proc/set_owner(mob/living/human/H)
 	owner_name = H.real_name
 	owner_civilization = H.civilization
 	owner_faction = H.faction_text
 
 // The setter and their people (civilization, or side on a team map) step on it safely.
+/// Returns TRUE when H counts as a friend of the plate's owner and will not set it off.
 /obj/structure/mechanism/pressure_plate/proc/is_friend(mob/living/human/H)
 	if (owner_name && H.real_name == owner_name)
 		return TRUE
@@ -395,6 +398,7 @@
 		return TRUE
 	return FALSE
 
+/// Returns TRUE when AM would trigger this pressure plate.
 /obj/structure/mechanism/pressure_plate/proc/presses(atom/movable/AM)
 	if (ishuman(AM))
 		var/mob/living/human/H = AM
@@ -565,6 +569,7 @@
 	icon_state = loaded ? "rock_drop" : "rock_drop_empty"
 
 // Let the stones go. TRUE when it was loaded.
+/// Drops the stones on whoever stands below. Returns FALSE if it is not loaded.
 /obj/structure/rock_drop/proc/release()
 	if (!loaded)
 		return FALSE

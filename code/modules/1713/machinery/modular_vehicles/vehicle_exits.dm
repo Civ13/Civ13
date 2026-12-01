@@ -15,6 +15,7 @@
 #define VEHICLE_BELLY_HATCH_TIME (6 SECONDS)
 
 // Inside a locked door: work the handle or the emergency release.
+/// Has user work the inside release of a locked door. Returns FALSE if interrupted.
 /obj/structure/vehicleparts/frame/proc/inside_release(mob/living/human/user)
 	user.visible_message(SPAN_NOTICE("[user] works the release of the door of \the [src]."), SPAN_NOTICE("The door is locked. You work the inside release..."))
 	if (!do_after(user, VEHICLE_RELEASE_TIME, src))
@@ -29,10 +30,12 @@
 	return TRUE
 
 // TRUE on a frame of a tank: a vehicle on a heavy axis.
+/// Returns TRUE when the vehicle has a belly escape hatch.
 /obj/structure/vehicleparts/frame/proc/has_belly_hatch()
 	return istype(axis, /obj/structure/vehicleparts/axis/heavy)
 
 // The nearest clear ground beside her that is not under her, or null.
+/// Returns the nearby turf where a user dropping through the belly hatch lands, or null.
 /obj/structure/vehicleparts/frame/proc/belly_hatch_exit(mob/user)
 	var/turf/here = get_turf(user)
 	if (!here)
@@ -56,6 +59,7 @@
 	return best
 
 // Why the escape hatch cannot be used now, or null.
+/// Returns the reason H cannot use the belly hatch now, or null if they can.
 /obj/structure/vehicleparts/frame/proc/belly_hatch_refusal(mob/living/human/H)
 	if (!has_belly_hatch())
 		return "She has no escape hatch."
@@ -71,6 +75,7 @@
 
 // Drops H through the escape hatch and out from under her. Returns the turf
 // they crawled out onto, or null.
+/// Has H drop out through the belly hatch, optionally instantly. Returns null if refused or interrupted.
 /obj/structure/vehicleparts/frame/proc/use_belly_hatch(mob/living/human/H, instant = FALSE)
 	var/why = belly_hatch_refusal(H)
 	if (why)

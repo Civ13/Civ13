@@ -312,6 +312,7 @@
 /obj/item/weapon/gun/persistence_runtime_var(key)
 	return (key in list("heat", "heat_time", "overheated")) || ..()
 
+/// Returns the heat one shot adds to this gun, 0 for guns that do not overheat.
 /obj/item/weapon/gun/proc/heat_per_shot()
 	// Light and mounted machine guns only; rifles share their skill but not this.
 	if (!istype(src, /obj/item/weapon/gun/projectile/automatic) || istype(src, /obj/item/weapon/gun/projectile/automatic/laser) || istype(src, /obj/item/weapon/gun/projectile/automatic/stationary/laser))
@@ -320,6 +321,7 @@
 		return 2
 	return 4
 
+/// Cools the gun by elapsed time and returns its current heat.
 /obj/item/weapon/gun/proc/current_heat()
 	if (heat > 0)
 		heat = max(0, heat - (world.time - heat_time) / 10 * GUN_COOL_PER_SECOND)
@@ -328,6 +330,7 @@
 		overheated = FALSE
 	return heat
 
+/// Adds the heat of one shot to the gun, notifying user if it overheats.
 /obj/item/weapon/gun/proc/add_heat(mob/user)
 	var/step = heat_per_shot()
 	if (!step)

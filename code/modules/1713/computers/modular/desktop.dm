@@ -40,6 +40,7 @@
 /obj/structure/modular_computer/laptop/update_icon()
 	icon_state = enabled && has_power() ? "laptop" : "laptop_close"
 
+/// Returns the laptop's battery module, or null.
 /obj/structure/modular_computer/laptop/proc/battery()
 	return locate(/obj/item/computer_module/battery) in contents
 
@@ -65,6 +66,7 @@
 		return
 	fold(user)
 
+/// Folds the laptop into a portable item for user. Returns the item, or null.
 /obj/structure/modular_computer/laptop/proc/fold(mob/living/human/user)
 	if (!isturf(loc))
 		return null
@@ -91,6 +93,7 @@
 	w_class = ITEM_SIZE_NORMAL
 	flammable = FALSE
 
+/// Returns the laptop stored inside this folded item, or null.
 /obj/item/folded_laptop/proc/laptop()
 	return locate(/obj/structure/modular_computer/laptop) in contents
 
@@ -98,6 +101,7 @@
 	unfold(user)
 
 // Opens the laptop on the holder's tile. Returns it, or null.
+/// Unfolds the laptop onto the floor for user. Returns the laptop, or null if there is no room.
 /obj/item/folded_laptop/proc/unfold(mob/living/human/user)
 	var/turf/T = get_turf(user ? user : src)
 	var/obj/structure/modular_computer/laptop/L = laptop()

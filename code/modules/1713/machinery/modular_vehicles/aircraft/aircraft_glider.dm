@@ -31,6 +31,7 @@
 // ---- Hooks on every aircraft ----
 
 // A tug may take off with a glider on its line (and nothing towing it).
+/// Returns TRUE when the tow line lets a towed glider take off with its tug.
 /obj/structure/vehicleparts/axis/aircraft/proc/glider_tow_takeoff_allowed()
 	if (tow_in || !tow_out)
 		return FALSE
@@ -38,6 +39,7 @@
 	return istype(G) && !QDELETED(G)
 
 // Lifts the glider on this tug's line up to the tug's level as it takes off.
+/// Lifts the glider on the tow line into the air with the tug. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/proc/lift_towed_glider()
 	var/obj/structure/vehicleparts/axis/aircraft/glider/G = tow_out ? tow_out.towed : null
 	if (!istype(G) || G.airborne())
@@ -57,10 +59,12 @@
 	return TRUE
 
 // Once a second in flight; a towed glider follows its tug's height.
+/// Hook run each flight tick for a towed aircraft. Does nothing by default.
 /obj/structure/vehicleparts/axis/aircraft/proc/towed_flight_tick()
 	return
 
 // TRUE when nothing holds the aircraft up this second: the stall watch.
+/// Returns TRUE when the aircraft is losing lift, for example it is too slow or stopped.
 /obj/structure/vehicleparts/axis/aircraft/proc/losing_lift()
 	return !moving || edge_blocked || currentspeed < stall_gear || !check_engine()
 
@@ -102,6 +106,7 @@
 	return airborne()
 
 // The tug the glider hangs behind in the air, or null.
+/// Returns the airborne aircraft towing this glider, or null.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/air_tug()
 	if (!tow_in || !tow_in.tug || QDELETED(tow_in.tug))
 		return null
@@ -128,6 +133,7 @@
 	update_flight_visuals()
 
 // Lets go of the tow. Aloft, the glider flies on at its gliding pace.
+/// Releases the glider from its tow line, telling user. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/release_tow(mob/user, reason = null)
 	if (!tow_in)
 		if (user)
@@ -143,6 +149,7 @@
 	return TRUE
 
 // Starts gliding on its own at its gliding pace from where it is now.
+/// Sets the glider to free gliding flight after release.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/glide_free()
 	currentspeed = max(currentspeed, glide_gear)
 	vehicle_m_delay = get_speed()
@@ -171,6 +178,7 @@
 			return
 	..()
 
+/// Brings the glider down to land. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/touch_down()
 	if (!airborne())
 		return FALSE
@@ -190,6 +198,7 @@
 	return FALSE
 
 // Climb on the ground: line up behind a ground tug, or push off a hilltop.
+/// Starts a ground launch of the glider for user, by tow or off a hill. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/ground_launch(mob/user)
 	if (landing_gear_broken())
 		to_chat(user, SPAN_WARNING("The landing gear is broken. Weld any part of the airframe to fix it."))
@@ -205,6 +214,7 @@
 	return hill_launch(user)
 
 // The highest terrain under the glider standing on the ground.
+/// Returns the highest terrain height under the glider.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/standing_height()
 	. = 0
 	for (var/obj/structure/vehicleparts/frame/F in frames())
@@ -212,6 +222,7 @@
 
 // TRUE when the ground GLIDER_HILL_LOOKAHEAD tiles ahead of every frame lies
 // below height.
+/// Returns TRUE when the ground drops away ahead of the glider below the given height.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/drop_ahead(height)
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = get_turf(F)
@@ -221,6 +232,7 @@
 			return FALSE
 	return TRUE
 
+/// Launches the glider off a hilltop for user. Returns FALSE if the hill is too low.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/hill_launch(mob/user)
 	var/height = standing_height()
 	if (height < GLIDER_HILL_HEIGHT || !drop_ahead(height))
@@ -229,6 +241,7 @@
 	return lift_off(height + 1, "\The [src] is pushed off the hilltop and glides out over the slope.")
 
 // Up to the level above and gliding free at altitude.
+/// Lifts the glider into the air at new_altitude, showing message. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/lift_off(new_altitude, message)
 	if (airborne())
 		return FALSE
@@ -265,6 +278,7 @@
 	if (runway_roll >= takeoff_distance(FALSE))
 		addtimer(CALLBACK(src, PROC_REF(tow_launch)), 1)
 
+/// Launches the glider behind its tug once the takeoff roll is done. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/glider/proc/tow_launch()
 	if (QDELETED(src) || airborne() || !tow_in || !takeoff_armed)
 		return FALSE
@@ -299,6 +313,7 @@
 	name = "glider control column"
 	desc = "Steer with the arrow keys. Use it in the air to dive a little for speed, right-click it to slow down. Climb on the ground lines up for a tow launch behind a vehicle, or pushes off a hilltop; Release Tow Line lets go of the tug in the air. Off the tow the glider sinks steadily: Descend near the ground at low speed to land."
 
+/// Returns the glider flown by user with this control, or null.
 /obj/item/vehicleparts/wheel/modular/aircraft/glider/proc/flown_glider(mob/user)
 	var/obj/structure/vehicleparts/axis/aircraft/glider/G = flown_aircraft(user)
 	return istype(G) ? G : null

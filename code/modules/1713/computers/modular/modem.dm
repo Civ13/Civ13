@@ -89,9 +89,11 @@
 			return n
 	return 0
 
+/// Returns TRUE when the modem is fastened on data cable and powered.
 /obj/structure/data_modem/proc/working()
 	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
 
+/// Returns a nearby phone line pole, or null.
 /obj/structure/data_modem/proc/pole()
 	if (!isturf(loc))
 		return null
@@ -100,12 +102,14 @@
 	return null
 
 // Whether the call is up at both ends right now.
+/// Returns TRUE when this modem and its peer are both working and linked.
 /obj/structure/data_modem/proc/linked()
 	if (!peer || QDELETED(peer) || peer.peer != src)
 		return FALSE
 	return working() && peer.working()
 
 // The network across the call from N, or null.
+/// Returns the network on the far side of the call for network N, or null.
 /obj/structure/data_modem/proc/other_side(datum/data_network/N)
 	if (!linked() || computer_lan_network_at(loc) != N)
 		return null
@@ -116,6 +120,7 @@
 	icon_state = linked() ? "modem_call" : (working() ? "modem" : "modem_off")
 
 // Dials a number. Returns what the modem says.
+/// Dials the modem numbered target. Returns text explaining a failure.
 /obj/structure/data_modem/proc/dial(target)
 	target = text2num("[target]")
 	if (!working())
@@ -143,6 +148,7 @@
 		return "Connected to [target]."
 	return "No modem answers at [target]."
 
+/// Ends the current call and unlinks the peer modem.
 /obj/structure/data_modem/proc/hang_up()
 	var/obj/structure/data_modem/D = peer
 	peer = null

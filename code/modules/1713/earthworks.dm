@@ -32,6 +32,7 @@ var/global/list/road_roller_types = list(
 	to_chat(user, SPAN_NOTICE("It has fuel for [round(fuel)] of [fuel_limit] jobs."))
 
 // TRUE, with the reason told, when it cannot work for want of fuel.
+/// Tells user the machine has no steam and returns TRUE when its fuel is out.
 /obj/structure/workshop_machine/steam_site/proc/out_of_fuel(mob/user)
 	if (fuel >= 1)
 		return FALSE
@@ -39,6 +40,7 @@ var/global/list/road_roller_types = list(
 	return TRUE
 
 // TRUE when the item was fuel and was dealt with.
+/// Loads fuel item I into the machine for H. Returns FALSE if it is not fuel.
 /obj/structure/workshop_machine/steam_site/proc/stoke(obj/item/I, mob/living/human/H)
 	var/obj/item/stack/S = I
 	var/each = istype(S) ? solid_fuel_unit_value(S, steam_crane_fuel_rates) : 0
@@ -54,6 +56,7 @@ var/global/list/road_roller_types = list(
 	visible_message(SPAN_NOTICE("[H] stokes \the [src]."))
 	return TRUE
 
+/// Returns TRUE when H is close enough and able to operate the machine.
 /obj/structure/workshop_machine/steam_site/proc/operator_ready(mob/living/human/H)
 	return !QDELETED(src) && isturf(loc) && istype(H) && get_dist(src, H) <= 1 && H.z == z && !H.incapacitated() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
@@ -100,6 +103,7 @@ var/global/list/road_roller_types = list(
 	return ..()
 
 // Why a road of this type cannot go on this tile, or null when it can.
+/// Returns the reason turf T cannot be paved with road_type, or null when it can.
 /obj/structure/workshop_machine/steam_site/road_roller/proc/tile_problem(turf/T, road_type)
 	if (!T || T.density || building_open_turf(T))
 		return "there is no ground"
@@ -111,6 +115,7 @@ var/global/list/road_roller_types = list(
 	return tile_build_refusal(T, road_type)
 
 // The tiles a job would pave, starting under the roller and running in direction.
+/// Returns the tiles the roller can pave in a run, adding reasons to why.
 /obj/structure/workshop_machine/steam_site/road_roller/proc/run_tiles(direction, road_type, list/why)
 	var/list/run = list()
 	var/turf/T = get_turf(src)
@@ -156,6 +161,7 @@ var/global/list/road_roller_types = list(
 	pave(H, direction, road_roller_types[choice])
 
 // One job: the run is paved and the roller moved only when the whole wait succeeds.
+/// Paves a run of road in the given direction for H. Returns the number of tiles laid.
 /obj/structure/workshop_machine/steam_site/road_roller/proc/pave(mob/living/human/H, direction, road_type)
 	if (busy || anchored || fuel < 1 || !operator_ready(H))
 		return 0
@@ -208,6 +214,7 @@ var/global/list/road_roller_types = list(
 	var/reach = 2
 
 // Tiles within reach it can cut down a level, up to a load (not its own tile).
+/// Returns the turfs within reach that the shovel could cut down.
 /obj/structure/workshop_machine/steam_site/steam_shovel/proc/cuttings()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -219,6 +226,7 @@ var/global/list/road_roller_types = list(
 		. += T
 
 // Cuts what it still can and heaps the spoil at the shovel's foot. Returns the tiles cut.
+/// Cuts down the turfs within reach for H, piling the spoil.
 /obj/structure/workshop_machine/steam_site/steam_shovel/proc/cut_down(mob/living/human/H)
 	var/turf/heap = get_turf(src)
 	var/cut = 0
@@ -237,6 +245,7 @@ var/global/list/road_roller_types = list(
 	return cut
 
 // list(turf = units to take) of loose dirt and sand within reach, up to a load.
+/// Returns the turfs within reach that can be dug, with the amount for each.
 /obj/structure/workshop_machine/steam_site/steam_shovel/proc/diggings()
 	var/list/found = list()
 	var/left = SHOVEL_MAX_LOAD
@@ -301,6 +310,7 @@ var/global/list/road_roller_types = list(
 		return
 	dig(H)
 
+/// Runs a timed cutting job for H over the given number of tiles.
 /obj/structure/workshop_machine/steam_site/steam_shovel/proc/steam_cut_job(mob/living/human/H, tiles)
 	busy = TRUE
 	fuel = max(0, fuel - 1)
@@ -318,6 +328,7 @@ var/global/list/road_roller_types = list(
 	cut_down(H)
 
 // Take what is still there and heap it at the shovel's foot. Returns the piles made.
+/// Digs the turfs within reach for H, piling dirt and sand.
 /obj/structure/workshop_machine/steam_site/steam_shovel/proc/dig(mob/living/human/H)
 	var/turf/heap = get_turf(src)
 	var/list/found = diggings()

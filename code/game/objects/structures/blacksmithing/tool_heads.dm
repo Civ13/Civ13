@@ -1,0 +1,134 @@
+// More work-tool heads for the tool assembly workbench (Val 2026-12-01).
+//
+// Hoe, sickle, scythe, mattock, pitchfork and hammer heads are forged at the
+// anvil ("tool heads"), cast in an axehead mold, or (hoe, hatchet, pickaxe,
+// hammer) knapped from stone. A head plus a handle makes the same tool as the
+// stack recipe, but the tool keeps the head's metal and quality and gets the
+// handle's durability and speed (apply_tool_handle). The stack recipes stay.
+//
+// Every value a fitted tool keeps is a number or text (tool_head_material,
+// tool_head_quality, usespeed, ...), so world saves and region travel carry
+// it as it is; nothing is derived from a list of types.
+
+// Finished tool type -> the head part that makes it. Built on first use: the
+// world's global initialiser is at its size limit (civ13-global-init-limit).
+/proc/work_tool_head_parts()
+	var/static/list/parts
+	if (!parts)
+		parts = list(
+			/obj/item/weapon/material/pickaxe = /obj/item/weapon/material/part/pickaxe,
+			/obj/item/weapon/material/shovel = /obj/item/weapon/material/part/shovel,
+			/obj/item/weapon/material/hatchet = /obj/item/weapon/material/part/axehead/hatchet,
+			/obj/item/weapon/plough/hoe = /obj/item/weapon/material/part/hoe,
+			/obj/item/weapon/material/kitchen/utensil/knife/sickle = /obj/item/weapon/material/part/sickle,
+			/obj/item/weapon/material/scythe/old = /obj/item/weapon/material/part/scythe,
+			/obj/item/weapon/material/shovel/mattock = /obj/item/weapon/material/part/mattock,
+			/obj/item/weapon/material/pitchfork = /obj/item/weapon/material/part/pitchfork,
+			/obj/item/weapon/hammer = /obj/item/weapon/material/part/hammer)
+	return parts
+
+/obj/item/weapon/material/part/hoe
+	name = "hoe blade"
+	icon = 'icons/obj/tool_heads.dmi'
+	icon_state = "hoe_head"
+	desc = "A hoe blade. Fit a handle to it by hand or at a tool assembly workbench."
+	result = /obj/item/weapon/plough/hoe
+	result_name = "hoe"
+	material = null
+
+/obj/item/weapon/material/part/sickle
+	name = "sickle blade"
+	icon = 'icons/obj/tool_heads.dmi'
+	icon_state = "sickle_head"
+	desc = "A curved sickle blade. Fit a handle to it by hand or at a tool assembly workbench."
+	result = /obj/item/weapon/material/kitchen/utensil/knife/sickle
+	result_name = "sickle"
+	material = null
+
+/obj/item/weapon/material/part/scythe
+	name = "scythe blade"
+	icon = 'icons/obj/tool_heads.dmi'
+	icon_state = "scythe_head"
+	desc = "A long scythe blade. Fit a handle to it by hand or at a tool assembly workbench."
+	result = /obj/item/weapon/material/scythe/old
+	result_name = "scythe"
+	material = null
+
+/obj/item/weapon/material/part/mattock
+	name = "mattock head"
+	icon = 'icons/obj/tool_heads.dmi'
+	icon_state = "mattock_head"
+	desc = "A pick-mattock head, adze blade on one side and pick on the other. Fit a handle to it by hand or at a tool assembly workbench."
+	result = /obj/item/weapon/material/shovel/mattock
+	result_name = "mattock"
+	material = null
+
+/obj/item/weapon/material/part/pitchfork
+	name = "pitchfork head"
+	icon = 'icons/obj/tool_heads.dmi'
+	icon_state = "pitchfork_head"
+	desc = "The tines of a pitchfork. Fit a handle to it by hand or at a tool assembly workbench."
+	result = /obj/item/weapon/material/pitchfork
+	result_name = "pitchfork"
+	material = null
+
+/obj/item/weapon/material/part/hammer
+	name = "hammer head"
+	icon = 'icons/obj/tool_heads.dmi'
+	icon_state = "hammer_head"
+	desc = "A hammer head. Fit a handle to it by hand or at a tool assembly workbench."
+	result = /obj/item/weapon/hammer
+	result_name = "hammer"
+	sharp = FALSE
+	edge = FALSE
+	attack_verb = list("bashed", "struck")
+	material = null
+
+// Gives a finished tool its head and handle. Material tools record both; a
+// plain tool (hoe, hammer) carries its head metal in tool_material already and
+// takes the handle's durability and speed.
+/proc/fit_tool_components(obj/item/tool, obj/item/weapon/material/part/head_part, obj/item/weapon/material/handle/HANDLE)
+	if (istype(tool, /obj/item/weapon/material))
+		var/obj/item/weapon/material/M = tool
+		M.record_tool_components(head_part, HANDLE)
+		return
+	apply_tool_handle(tool, HANDLE.material.name, HANDLE.crafting_quality, HANDLE.health / HANDLE.maxhealth)
+
+// Takes a fitted tool apart at the tool assembly workbench: makes its head as
+// a part of part_type at T, keeping the head's metal, quality and wear. The
+// old handle is spent. Returns the part, or null.
+/obj/item/weapon/material/proc/recover_tool_head(atom/T, part_type)
+	if (!material || !part_type)
+		return null
+	var/condition = wear_fraction()
+	if (isnull(condition) || condition <= 0)
+		return null
+	var/obj/item/weapon/material/part/P = new part_type(T, tool_head_material || material.name)
+	if (QDELETED(P))
+		return null
+	P.crafting_quality = max(0.5, min(2, tool_head_quality || crafting_quality))
+	P.health = P.maxhealth * min(1, condition)
+	P.update_force()
+	return P
+
+// A plain tool (hoe, hammer) only takes a head metal that can do its job
+// (set_tool_material); material tools take any metal. FALSE when the tool
+// was left in its usual material instead of the head's.
+/proc/tool_took_head_material(obj/item/tool, material_name)
+	if (!isitem(tool) || istype(tool, /obj/item/weapon/material) || !tool.tool_noun)
+		return TRUE
+	return tool.tool_material == material_name
+
+// Why the anvil will not make this tool head in this metal, or null. Keeps a
+// smith from casting a head that no handle could turn into a tool.
+/proc/tool_head_refusal(part_path, material_name)
+	if (!ispath(part_path, /obj/item/weapon/material/part) || !material_name)
+		return null
+	var/obj/item/weapon/material/part/head = part_path
+	var/obj/item/result = initial(head.result)
+	if (!ispath(result) || ispath(result, /obj/item/weapon/material) || !(result in work_tool_head_parts()))
+		return null
+	var/role = initial(result.tool_role)
+	if (!role || part_rating(role, material_name))
+		return null
+	return "[material_name] is too poor a metal for a working [initial(head.result_name)]."

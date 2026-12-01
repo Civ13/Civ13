@@ -50,13 +50,16 @@
 
 // Like the battery: the flasks in her hull hold half a bank and each air bank
 // adds a bank.
+/// Returns the most air the submarine's air bank can hold, scaling with air fittings.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/air_capacity()
 	return SUB_AIR_BANK_MAX * (1 + fitting_count(/obj/structure/vehicleparts/sub_fitting/air)) / 2
 
+/// Returns the air volume of the hull, based on its frame count.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_volume()
 	return max(1, frames().len * SUB_AIR_TILES_PER_FRAME)
 
 // The hull air, made fresh the first time it is needed.
+/// Returns the hull air ledger, creating a fresh one if there is none.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/hull_ledger()
 	if (!hull_air)
 		hull_air = new /datum/habitat_ledger(hull_volume())
@@ -71,6 +74,7 @@
 	L.temperature = 20
 
 // Living things aboard that breathe the hull air.
+/// Returns the number of living mobs aboard standing under cover.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/air_breathers()
 	. = 0
 	for (var/mob/living/M in transporting)
@@ -81,6 +85,7 @@
 			.++
 
 // Swaps up to fraction of the hull air for fresh bank air. Returns the bank air used.
+/// Vents the given fraction of hull air using the air bank. Returns the amount used.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/vent_hull(fraction)
 	var/datum/habitat_ledger/L = hull_ledger()
 	var/full = (SUB_AIR_OXYGEN_KPA + SUB_AIR_INERT_KPA) * L.volume
@@ -98,6 +103,7 @@
 
 // Advances the hull air by seconds: breathing, the blowers, and on the
 // surface open hatches and the compressor.
+/// Advances the hull air and air bank by seconds, recharging on the surface.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/air_step(seconds)
 	var/datum/habitat_ledger/L = hull_ledger()
 	if (seconds <= 0)
@@ -120,6 +126,7 @@
 		crew_message(SPAN_DANGER("The air bank is empty. The air will go stale: surface soon!"))
 
 // Brings the hull air up to now, at most once per SUB_AIR_STEP.
+/// Advances the air simulation by the time since the last step, capped at a minute.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/air_update()
 	hull_ledger()
 	var/elapsed = world.time - last_air_step
@@ -129,12 +136,14 @@
 	// A long gap (nobody aboard) never replays more than a minute.
 	air_step(min(elapsed, 60 SECONDS) / 10)
 
+/// Returns TRUE when the hull air can be breathed, always so on the surface.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/air_breathable()
 	if (!submerged)
 		return TRUE
 	air_update()
 	return hull_air.breathable()
 
+/// Returns a text report of the hull air and air bank.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/air_report()
 	air_update()
 	var/datum/habitat_ledger/L = hull_air
@@ -152,6 +161,7 @@
 	return null
 
 // Spends bank air to blow the lock-out chamber dry. FALSE when the bank is short.
+/// Spends air bank to blow the lock-out chamber. Returns FALSE if there is not enough air.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/blow_chamber()
 	if (air_bank < SUB_AIR_LOCKIN_COST)
 		return FALSE
@@ -159,6 +169,7 @@
 	return TRUE
 
 // Oxygen from the bank for a diving bottle. Returns the oxygen given.
+/// Takes up to oxygen from the air bank and returns the amount actually given.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/bank_oxygen(oxygen)
 	var/give = max(0, min(oxygen, air_bank * SUB_AIR_OXYGEN_SHARE))
 	air_bank -= give / SUB_AIR_OXYGEN_SHARE

@@ -222,6 +222,7 @@
 	desc = "Horseshoes worn thin on stone. They are only good for scrap now."
 	icon_state = "horseshoe_worn"
 
+/// Fits these horseshoes onto horse H for user. Returns TRUE on success.
 /obj/item/horseshoes/proc/shoe(mob/living/simple_animal/horse/H, mob/user)
 	if (istype(src, /obj/item/horseshoes/worn))
 		to_chat(user, SPAN_WARNING("These shoes are worn out."))
