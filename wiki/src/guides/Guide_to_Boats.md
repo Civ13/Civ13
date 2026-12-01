@@ -942,6 +942,8 @@ On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fi
 | **Diving station** | 30 electronics | Dives and surfaces her and shows her trim, her hull rating and her air bank. Cable it to power to refill the air bank under water. |
 | **Submersible bay** | 30 steel | A cradle on her deck that carries a [personal submersible](#personal-submersible). |
 
+You can also draw the ballast tanks, the diving station and the submersible bay on her [design sheet](#design-sheets), in the designer's **Diving** group, and the slipway builds them with her. A ship's [cable drum](Guide_to_Underwater_Bases.md#laying-cable-from-a-ship) is under **Gear**.
+
 To dive she needs:
 
 - enough ballast tanks on her deck to trim every tile of her hull, and a diving station;
