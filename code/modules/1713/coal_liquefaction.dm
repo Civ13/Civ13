@@ -51,12 +51,14 @@
 		on = FALSE
 		coaloil_start(null, TRUE)
 
+/// Returns the barrel inside the liquefier, or null.
 /obj/structure/coal_liquefaction/proc/coaloil_barrel()
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/B in contents)
 		return B
 	return null
 
 // Why a batch cannot run now, or null. Power is checked apart.
+/// Returns text explaining why a batch cannot start, or null when it can.
 /obj/structure/coal_liquefaction/proc/coaloil_problem()
 	if (coal < COALOIL_COAL)
 		return "It needs [COALOIL_COAL] coal a batch; the hopper holds [coal]."
@@ -72,6 +74,7 @@
 	return null
 
 // TRUE when the grid gave it power.
+/// Sets the power draw and returns TRUE when the liquefier can draw enough cable power.
 /obj/structure/coal_liquefaction/proc/coaloil_powered()
 	powerneeded = COALOIL_POWER
 	if (draw_cable_power())
@@ -80,6 +83,7 @@
 	draw_cable_power()
 	return FALSE
 
+/// Starts the liquefier for user, quietly if quiet is set. Returns TRUE when it is running.
 /obj/structure/coal_liquefaction/proc/coaloil_start(mob/user, quiet = FALSE)
 	if (on)
 		return TRUE
@@ -100,6 +104,7 @@
 		addtimer(CALLBACK(src, PROC_REF(coaloil_batch)), COALOIL_TIME)
 	return TRUE
 
+/// Stops the liquefier and releases its power draw, telling user the reason.
 /obj/structure/coal_liquefaction/proc/coaloil_stop(mob/user, reason)
 	if (!on)
 		return
@@ -112,6 +117,7 @@
 		visible_message(SPAN_WARNING("\The [src] shuts down: [reason]"))
 
 // One batch: coal and water in, petroleum out, then the next.
+/// Completes one batch of coal oil, or stops the liquefier if a batch cannot run.
 /obj/structure/coal_liquefaction/proc/coaloil_batch()
 	batching = FALSE
 	if (QDELETED(src) || !on)

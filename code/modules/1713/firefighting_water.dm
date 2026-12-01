@@ -61,6 +61,7 @@
 	if (wet_uses > 0)
 		to_chat(user, SPAN_NOTICE("It is soaking wet. Thrown over a fire or a burning person, it will smother the flames."))
 
+/// Returns TRUE and starts the cooldown when the blanket may be used now.
 /obj/item/weapon/bedsheet/proc/blanket_ready(mob/user)
 	if (world.time < next_smother)
 		return FALSE
@@ -70,6 +71,7 @@
 	return TRUE
 
 // A dry sheet in the flames may catch and burn up. Returns TRUE when it did.
+/// Uses up the blanket's wetness or may burn it up. Returns TRUE when it was destroyed.
 /obj/item/weapon/bedsheet/proc/spend_blanket(mob/user)
 	if (wet_uses > 0)
 		wet_uses--
@@ -84,6 +86,7 @@
 	return FALSE
 
 // Returns TRUE when the fire went out.
+/// Smothers fire F with the blanket. Returns TRUE when the attempt was made.
 /obj/item/weapon/bedsheet/proc/smother_fire(obj/effect/fire/F, mob/user)
 	if (QDELETED(F) || !blanket_ready(user))
 		return FALSE
@@ -103,6 +106,7 @@
 	return out
 
 // Returns TRUE when the person is no longer burning.
+/// Smothers flames on burning mob L with the blanket. Returns TRUE when the attempt was made.
 /obj/item/weapon/bedsheet/proc/smother_mob(mob/living/L, mob/user)
 	if (QDELETED(L) || !L.on_fire || !blanket_ready(user))
 		return FALSE
@@ -124,6 +128,7 @@
 	spend_blanket(user)
 	return out
 
+/// Soaks the blanket in source for user.
 /obj/item/weapon/bedsheet/proc/soak_blanket(mob/user, atom/source)
 	wet_uses = FIRE_BLANKET_WET_USES
 	playsound(get_turf(src), 'sound/effects/watersplash.ogg', 60, TRUE)
@@ -132,6 +137,7 @@
 
 // Open water, a well, sink or puddle that is not dry, or an open container
 // with enough water. Returns TRUE when the click was used.
+/// Tries to soak the blanket in target A. Returns TRUE when it was soaked.
 /obj/item/weapon/bedsheet/proc/try_soak_blanket(atom/A, mob/user)
 	var/already = wet_uses >= FIRE_BLANKET_WET_USES
 	if (istype(A, /turf/floor/beach/water))

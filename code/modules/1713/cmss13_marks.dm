@@ -337,6 +337,7 @@ var/global/list/field_marks = list()
 		beam = null
 	return ..()
 
+/// Returns the turf at the end of the searchlight's beam, or null.
 /obj/structure/searchlight/proc/beam_turf()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -361,6 +362,7 @@ var/global/list/field_marks = list()
 		return PROCESS_KILL
 	refresh_beam_position()
 
+/// Updates the searchlight icon, light and processing to match whether it is on.
 /obj/structure/searchlight/proc/update_beam()
 	icon_state = on ? "searchlight_on" : "searchlight"
 	if (on)
@@ -371,6 +373,7 @@ var/global/list/field_marks = list()
 		set_light(0)
 	return refresh_beam_position()
 
+/// Moves or removes the searchlight's beam marker to match its current beam turf.
 /obj/structure/searchlight/proc/refresh_beam_position()
 	var/turf/T = on ? beam_turf() : null
 	if (!T)

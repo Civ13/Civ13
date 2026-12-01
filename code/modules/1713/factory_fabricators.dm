@@ -203,6 +203,7 @@ var/global/list/factory_active_fabricators = list()
 /obj/structure/factory_fabricator/update_icon()
 	icon_state = (fab_active && powered) ? "[base_state]_on" : base_state
 
+/// Returns the selected recipe datum, or null when none is set or it cannot be made here.
 /obj/structure/factory_fabricator/proc/current_recipe()
 	if (!recipe_name)
 		return null
@@ -210,14 +211,17 @@ var/global/list/factory_active_fabricators = list()
 	var/datum/factory_recipe/R = recipes[recipe_name]
 	return recipe_medium_allowed(R) ? R : null
 
+/// Returns TRUE when recipe R can be made by this fabricator type.
 /obj/structure/factory_fabricator/proc/recipe_medium_allowed(datum/factory_recipe/R)
 	return R && !factory_plastic_molding(R)
 
+/// Returns the time in ticks one cycle of recipe R takes, scaled by work speed.
 /obj/structure/factory_fabricator/proc/cycle_time(datum/factory_recipe/R)
 	return max(FACTORY_FAB_STEP, round(R.time * work_speed))
 
 // Recipes this fabricator can run for a person of faction. With book research
 // on, user's own knowledge decides instead of the faction's research.
+/// Returns the names of recipes that faction or user has unlocked and this fabricator tier can make.
 /obj/structure/factory_fabricator/proc/available_recipes(faction, mob/living/human/user = null)
 	var/list/result = list()
 	for (var/name in factory_get_recipes())
@@ -329,6 +333,7 @@ var/global/list/factory_active_fabricators = list()
 	return ..()
 
 // Changing the recipe returns the old buffer to the floor and restarts the cycle.
+/// Selects the recipe called name, ejecting buffered items and resetting progress. Returns TRUE on success.
 /obj/structure/factory_fabricator/proc/set_recipe(name)
 	if (name && !recipe_medium_allowed(factory_get_recipes()[name]))
 		return FALSE
@@ -347,6 +352,7 @@ var/global/list/factory_active_fabricators = list()
 	update_icon()
 	return TRUE
 
+/// Returns the total amount of items of input_type buffered inside the fabricator.
 /obj/structure/factory_fabricator/proc/buffered(input_type)
 	var/total = 0
 	for (var/obj/item/I in contents)
@@ -354,6 +360,7 @@ var/global/list/factory_active_fabricators = list()
 			total += factory_item_amount(I)
 	return total
 
+/// Returns the recipe input type that item I satisfies, or null when none does.
 /obj/structure/factory_fabricator/proc/recipe_input_for(obj/item/I, datum/factory_recipe/R)
 	for (var/input_type in R.inputs)
 		if (istype(I, input_type))
@@ -394,6 +401,7 @@ var/global/list/factory_active_fabricators = list()
 	I.forceMove(destination)
 	return I.loc == destination
 
+/// Returns TRUE when item and reagent inputs for recipe R are all buffered.
 /obj/structure/factory_fabricator/proc/inputs_ready(datum/factory_recipe/R)
 	for (var/input_type in R.inputs)
 		if (buffered(input_type) < R.inputs[input_type])
@@ -413,16 +421,19 @@ var/global/list/factory_active_fabricators = list()
 	var/datum/reagent/D = chemical_reagents_list[id]
 	return D ? D.name : id
 
+/// Returns the fabricator's reagent tank, creating it on first use.
 /obj/structure/factory_fabricator/proc/fab_tank()
 	if (!reagents)
 		create_reagents(FACTORY_FAB_TANK)
 		flags |= NOREACT // feedstock waits in the tank; it never reacts there
 	return reagents
 
+/// Returns how much of reagent id the tank holds.
 /obj/structure/factory_fabricator/proc/tank_amount(id)
 	return reagents ? reagents.get_reagent_amount(id) : 0
 
 // Units of reagent id the current recipe still wants in the tank.
+/// Returns how much more of reagent id the tank can accept for the current recipe.
 /obj/structure/factory_fabricator/proc/tank_room(id)
 	var/datum/factory_recipe/R = current_recipe()
 	if (!R || !R.reagent_inputs || !R.reagent_inputs[id])
@@ -431,6 +442,7 @@ var/global/list/factory_active_fabricators = list()
 	return max(0, min(R.reagent_inputs[id] * FACTORY_FAB_BUFFER_CYCLES - tank.get_reagent_amount(id), tank.get_free_space()))
 
 // A new recipe empties what the old one left in the tank but does not use.
+/// Removes tank reagents that the current recipe does not use.
 /obj/structure/factory_fabricator/proc/drain_unused_reagents()
 	if (!reagents)
 		return
@@ -439,6 +451,7 @@ var/global/list/factory_active_fabricators = list()
 		if (!R || !R.reagent_inputs || !R.reagent_inputs[reagent.id])
 			reagents.del_reagent(reagent.id)
 
+/// Adds amount of reagent id to the tank, limited by room. Returns the amount added.
 /obj/structure/factory_fabricator/proc/tank_add(id, amount, data)
 	amount = min(amount, tank_room(id))
 	if (amount <= 0)
@@ -458,6 +471,7 @@ var/global/list/factory_active_fabricators = list()
 	return anchored ? tank_add(id, amount, data) : 0
 
 // Pour the recipe's reagents from a container. Anything else stays in it.
+/// Pours reagents the recipe needs from container C into the tank on behalf of user. Returns the amount moved.
 /obj/structure/factory_fabricator/proc/fab_pour(obj/item/weapon/reagent_containers/C, mob/user)
 	var/datum/factory_recipe/R = current_recipe()
 	if (!R || !R.reagent_inputs.len)
@@ -483,15 +497,18 @@ var/global/list/factory_active_fabricators = list()
 		to_chat(user, SPAN_WARNING("\The [src] takes only [english_list(names)] for this recipe, and has no room for what \the [C] holds."))
 	return moved
 
+/// Wakes the fabricator so it is processed.
 /obj/structure/factory_fabricator/proc/fab_wake()
 	if (!QDELETED(src) && !fab_active)
 		fab_active = TRUE
 		factory_active_fabricators |= src
 
+/// Puts the fabricator to sleep so it is no longer processed.
 /obj/structure/factory_fabricator/proc/fab_sleep()
 	fab_active = FALSE
 	factory_active_fabricators -= src
 
+/// Stops the fabricator, releases its power draw and marks it unpowered.
 /obj/structure/factory_fabricator/proc/fab_stop()
 	fab_sleep()
 	if (powersource)
@@ -500,6 +517,7 @@ var/global/list/factory_active_fabricators = list()
 
 // One powered step of work. A fabricator without inputs leaves the process
 // until an insert wakes it.
+/// Runs one fabricator update: checks recipe, inputs and power, and advances progress.
 /obj/structure/factory_fabricator/proc/fab_step()
 	var/datum/factory_recipe/R = current_recipe()
 	if (!R || !anchored || !isturf(loc))

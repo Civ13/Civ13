@@ -84,6 +84,7 @@
 
 // One growth minute. Returns TRUE while the plant stands in floodwater, which
 // waters it fully.
+/// Applies flooding to the plant, refilling its water and leaving silt when the flood recedes. Returns TRUE while flooded.
 /obj/structure/farming/plant/proc/flood_plant_step()
 	var/turf/T = get_turf(src)
 	var/band = flood_band_at(T)
@@ -106,6 +107,7 @@
 // ---- wells -----------------------------------------------------
 // Floodwater reaching a well shaft fouls it until it is cleaned.
 
+/// Fouls the well when flood water gets in. Returns TRUE when the well is dirty.
 /obj/structure/sink/well/proc/flood_foul()
 	if (!dirty && well_flood_ingress())
 		dirty = TRUE

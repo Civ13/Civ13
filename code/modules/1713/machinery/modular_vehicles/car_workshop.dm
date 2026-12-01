@@ -44,16 +44,19 @@ var/global/list/car_workshop_prototypes = list()
 	icon_state = initial(icon_state)
 	update_project_frames()
 
+/// Returns the list of vehicle models this workshop can assemble, mapped to their types.
 /obj/structure/car_workshop/proc/models()
 	. = list("ASNO Piccolino" = /obj/effects/premadevehicles/asno/piccolino, "ASNO Quattroporte" = /obj/effects/premadevehicles/asno/quattroporte, "Ubermacht Erstenklasse" = /obj/effects/premadevehicles/ubermacht/erstenklasse, "SMC Falcon" = /obj/effects/premadevehicles/smc/falcon, "SMC Falcon Unmarked" = /obj/effects/premadevehicles/smc/falcon/unmarked, "SMC Wyoming" = /obj/effects/premadevehicles/smc/wyoming, "Yamasaki Shinobu" = /obj/effects/premadevehicles/yamasaki/shinobu, "Yamasaki Police Shinobu" = /obj/effects/premadevehicles/yamasaki/shinobu/police, "Yamasaki Kazoku" = /obj/effects/premadevehicles/yamasaki/kazoku)
 	// Trucks, carriers and tanks, built piece by piece only (craft/vehicle_works.dm).
 	. += works_models()
 
 // Research the press needs before it will take inputs or assemble.
+/// Returns the research node ids a user needs to use this workshop.
 /obj/structure/car_workshop/proc/required_nodes()
 	return list("automobiles", "electricity")
 
 // Display names of the required research H's faction has not finished.
+/// Returns the names of required research that H has not yet learned.
 /obj/structure/car_workshop/proc/missing_research(mob/living/human/H)
 	. = list()
 	for (var/node_id in required_nodes())
@@ -61,9 +64,11 @@ var/global/list/car_workshop_prototypes = list()
 			var/datum/research_node/N = get_research_node(node_id)
 			. += N ? N.name : node_id
 
+/// Returns TRUE when H has all the research needed to use the workshop.
 /obj/structure/car_workshop/proc/allowed(mob/living/human/H)
 	return H && map && !length(missing_research(H))
 
+/// Returns the footprint size of model, or 0 if the workshop cannot build it.
 /obj/structure/car_workshop/proc/model_size(model)
 	if (!(model in models()))
 		return 0
@@ -72,6 +77,7 @@ var/global/list/car_workshop_prototypes = list()
 		return spec["size"]
 	return (model in list("ASNO Piccolino", "ASNO Quattroporte", "Yamasaki Kazoku")) ? 3 : 4
 
+/// Returns the materials needed to assemble model as a list, or null if it is unknown.
 /obj/structure/car_workshop/proc/costs(model)
 	var/size = model_size(model)
 	if (!size)
@@ -83,16 +89,20 @@ var/global/list/car_workshop_prototypes = list()
 		return works_hull_cost(works_cost.Copy(), spec["gun"], project == model ? project_hull : null)
 	return list("steel" = size == 3 ? 40 : 60, "glass" = size == 3 ? 6 : 8, "cloth" = size == 3 ? 4 : 6, "cable" = 10, "wheels" = 4)
 
+/// Returns text telling H which research is required.
 /obj/structure/car_workshop/proc/requirement_text(mob/living/human/H)
 	var/list/missing = missing_research(H)
 	return "[english_list(missing.len ? missing : required_nodes())] research [missing.len == 1 ? "is" : "are"] required."
 
+/// Returns the menu text showing the stored materials and typical costs.
 /obj/structure/car_workshop/proc/menu_text()
 	return "Stored: [stock["steel"]] steel, [stock["glass"]] glass, [stock["cloth"]] cloth, [stock["cable"]] cable, [stock["wheels"]] wheels. Small cars cost 40/6/4/10/4; large cars cost 60/8/6/10/4. Keep the northeast 4x4 bay empty. Trucks, carriers and tanks are built piece by piece, or from a vehicle sheet used on the press. Use a car vehicle sheet on the press to build its design; the bay it needs depends on the sheet."
 
+/// Returns the message shown when model has been assembled.
 /obj/structure/car_workshop/proc/assembled_message(model)
 	return "Your [model] is assembled. Add the correct fuel before driving."
 
+/// Returns TRUE when the stored materials cover the cost of model.
 /obj/structure/car_workshop/proc/has_inputs(model)
 	var/list/required = costs(model)
 	if (!required)
@@ -103,9 +113,11 @@ var/global/list/car_workshop_prototypes = list()
 	return TRUE
 
 // Assembly bay terrain: dry, open floor. Shared by assembly and placement.
+/// Returns TRUE when T is a dry, open floor turf usable as part of the assembly bay.
 /obj/structure/car_workshop/proc/bay_floor(turf/T)
 	return istype(T, /turf/floor) && !istype(T, /turf/floor/beach/water) && !T.density
 
+/// Returns the footprint size of the largest model the workshop can build.
 /obj/structure/car_workshop/proc/largest_model_size()
 	. = 0
 	for (var/model in models())
@@ -117,6 +129,7 @@ var/global/list/car_workshop_prototypes = list()
 // Why a press placed on origin by H could never assemble anything, or null.
 // Reuses the research, bay terrain and cable checks the press runs when used.
 // Loose items in the bay are not counted: assembly asks for them to be moved.
+/// Returns a message explaining why the workshop cannot be built at origin for H, or an empty result if it can.
 /obj/structure/car_workshop/proc/build_refusal(mob/living/human/H, turf/origin)
 	if (!isturf(origin))
 		return "The [name] must be built on the ground."
@@ -148,10 +161,12 @@ var/global/list/car_workshop_prototypes = list()
 // (bay_clear(), craft/vehicle_sheet_works.dm). Every lit turf holds a lighting
 // overlay, and ghosts or landmarks may share the square; none of those are
 // physical, so they don't count.
+/// Returns TRUE when the bay is clear for the footprint of model.
 /obj/structure/car_workshop/proc/clear_footprint(model)
 	return bay_clear(model_size(model))
 
 // The stock a fed stack goes to, or null. Subtypes take more kinds.
+/// Returns the stock key for the material item I, or null if the workshop does not accept it.
 /obj/structure/car_workshop/proc/stock_key(obj/item/I)
 	if (istype(I, /obj/item/stack/material/steel)) return "steel"
 	if (istype(I, /obj/item/stack/material/wood)) return "wood"
@@ -164,6 +179,7 @@ var/global/list/car_workshop_prototypes = list()
 // The most of a material the press holds: 200, or enough for its dearest
 // model (a carrier's 400 steel), or for a vehicle sheet
 // (craft/vehicle_sheet_works.dm, sheet_stock_cap()).
+/// Returns the most of material key the workshop can store.
 /obj/structure/car_workshop/proc/stock_cap(key)
 	. = max(200, sheet_stock_cap(key))
 	for (var/model in models())
@@ -265,17 +281,21 @@ var/global/list/car_workshop_prototypes = list()
 	assemble_for(H, choice)
 
 // Subtypes add menu entries (label = action) handled by extra_action().
+/// Returns extra menu options for subtypes. Empty by default.
 /obj/structure/car_workshop/proc/extra_options()
 	return list()
 
+/// Hook for handling an extra menu action chosen by H. Does nothing by default.
 /obj/structure/car_workshop/proc/extra_action(mob/living/human/H, action)
 	return
 
+/// Runs the assembly delay for H with the workshop shown as running. Returns TRUE if H finished.
 /obj/structure/car_workshop/proc/wait_for_assembly(mob/living/human/H)
 	icon_state = "[initial(icon_state)]_on"
 	. = do_after(H, trade_time(H, assembly_time, "mechanic"), src)
 	icon_state = initial(icon_state)
 
+/// Assembles the chosen model for H if they are allowed and inputs and space are available. Returns null on failure.
 /obj/structure/car_workshop/proc/assemble_for(mob/living/human/H, choice)
 	if (busy || !Adjacent(H) || !allowed(H))
 		return null
@@ -308,6 +328,7 @@ var/global/list/car_workshop_prototypes = list()
 // save does not keep the link. Before each draw the press joins a laid cable
 // on or next to its tile (a live one first), or else the nearest power point
 // in reach. A cable dragged onto the press is kept while it still reaches.
+/// Finds the nearest powered cable and connects the workshop to it.
 /obj/structure/car_workshop/proc/find_cable()
 	if (!isturf(loc))
 		return
@@ -354,6 +375,7 @@ var/global/list/car_workshop_prototypes = list()
 			return TRUE
 	return FALSE
 
+/// Ends assembly work, releasing the power draw and busy state.
 /obj/structure/car_workshop/proc/finish_work()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
@@ -365,6 +387,7 @@ var/global/list/car_workshop_prototypes = list()
 	clear_project_frames()
 	return ..()
 
+/// Drops all stored materials as stacks onto the workshop turf.
 /obj/structure/car_workshop/proc/unload()
 	// Separate the paid textile kinds before creating refundable stacks.
 	stock["woolcloth"] = min(stock["woolcloth"] || 0, stock["cloth"])
@@ -381,6 +404,7 @@ var/global/list/car_workshop_prototypes = list()
 		new /obj/structure/vehicleparts/movement(get_turf(src))
 		stock["wheels"]--
 
+/// Spends the stored materials and builds the finished model. Returns null on failure.
 /obj/structure/car_workshop/proc/complete_assembly(model)
 	if (!has_inputs(model) || !clear_footprint(model))
 		return null
@@ -403,6 +427,7 @@ var/global/list/car_workshop_prototypes = list()
 	if (!vehicle_key_service.issue_constructed(A, get_turf(src))) return null
 	return A
 
+/// Builds the parts of a premade vehicle B in the bay and returns its axis.
 /obj/structure/car_workshop/proc/assemble_layout(obj/effects/premadevehicles/B, size)
 	var/list/parts = list()
 	var/obj/structure/vehicleparts/axis/A = new B.axis()

@@ -35,6 +35,7 @@
 	return round(peak_output * fraction)
 
 // Output fraction by the local wind (weather_wind_at): 0 calm, 1 light, 2 moderate, 3 strong, 4 gale.
+/// Returns the fraction of full output at wind speed. Zero by default.
 /obj/structure/civ_generator/wind/proc/wind_fraction(speed)
 	return 0
 

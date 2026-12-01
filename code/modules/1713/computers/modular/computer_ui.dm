@@ -19,19 +19,23 @@
 	open_tgui(user, ui_key, "computer.tmpl", name, width, height, ui_data(user), ui, force_open, ui_state())
 
 // Battery left as a whole percentage, or null for a machine without one shown.
+/// Returns the battery charge percentage, or null when there is no battery.
 /obj/structure/modular_computer/proc/battery_percent()
 	return null
 
 // The window's reach rule; null is the default (beside it). A phone uses its holder's inventory.
+/// Returns the state of the interface, or null by default.
 /obj/structure/modular_computer/proc/ui_state()
 	return null
 
+/// Returns TRUE when the computer has every capability program P requires.
 /obj/structure/modular_computer/proc/program_available(datum/computer_program/P, list/caps)
 	for (var/need in P.requires)
 		if (!(need in caps))
 			return FALSE
 	return TRUE
 
+/// Returns text explaining which required capability program P is missing.
 /obj/structure/modular_computer/proc/program_reason(datum/computer_program/P, list/caps)
 	for (var/need in P.requires)
 		if (!(need in caps))
@@ -47,10 +51,12 @@
 			return "Needs more hardware."
 	return ""
 
+/// Returns the list of programs bundled with the operating system.
 /obj/structure/modular_computer/proc/installed_programs()
 	var/datum/computer_os/O = os()
 	return O && O.bundled ? O.bundled : list()
 
+/// Builds the interface data for user.
 /obj/structure/modular_computer/proc/ui_data(mob/user)
 	var/datum/computer_os/O = os()
 	var/list/caps = capabilities()
@@ -93,6 +99,7 @@
 	if (active_program == "smarthome" && .["lan"] && .["lan"]["fault"] == "")
 		.["smarthome"] = smarthome_data(user)
 
+/// Builds the interface data for the files program.
 /obj/structure/modular_computer/proc/files_data()
 	var/obj/item/computer_module/D = drive()
 	var/obj/item/computer_module/disk = disk()
@@ -134,6 +141,7 @@
 // Runs one window action on a working computer; returns the status line.
 // Separate from ui_act so the fixture can drive it without a client.
 // key is the acting player's account; sending anything needs one.
+/// Handles an interface action from H with its params, returning an error message on failure.
 /obj/structure/modular_computer/proc/computer_action(action, list/params, mob/living/human/H, key = null)
 	var/value = params ? params["value"] : null
 	var/index = text2num("[value]")
@@ -225,6 +233,7 @@
 			return "Diskette ejected."
 	return ""
 
+/// Prints file number index from drive D on the printer. Returns an error message on failure.
 /obj/structure/modular_computer/proc/print_file(obj/item/computer_module/D, index)
 	var/obj/item/computer_module/printer/P = printer()
 	if (!P)

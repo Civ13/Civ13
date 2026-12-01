@@ -19,6 +19,7 @@
 	w_class = ITEM_SIZE_SMALL
 	flammable = TRUE
 
+/// Returns TRUE when user is still holding this hay and able to keep working.
 /obj/item/stack/hay/proc/hay_worker_valid(mob/user)
 	return !QDELETED(src) && !QDELETED(user) && loc == user && user.stat == CONSCIOUS && !user.incapacitated()
 
@@ -35,6 +36,7 @@
 	else if (choice == thatch_choice)
 		bundle_thatch(user)
 
+/// Ties HAY_BALE_SIZE hay into a bale in front of user. Returns TRUE on success.
 /obj/item/stack/hay/proc/tie_hay_bale(mob/user)
 	if (amount < HAY_BALE_SIZE)
 		to_chat(user, SPAN_WARNING("You need [HAY_BALE_SIZE] hay to tie a bale."))
@@ -62,6 +64,7 @@
 			return FALSE
 	return TRUE
 
+/// Bundles hay into thatch roofing for user if they know the recipe. Returns TRUE on success.
 /obj/item/stack/hay/proc/bundle_thatch(mob/user)
 	if (!crafting_recipe_allowed(user, "/obj/item/weapon/roofbuilder/leaves"))
 		to_chat(user, SPAN_WARNING("You don't know how to make thatch roofing yet."))
@@ -87,6 +90,7 @@
 			return "Something is in the way."
 	return null
 
+/// Spreads the held grass cuttings on turf T to dry. Returns TRUE on success.
 /obj/item/stack/grass_cuttings/proc/spread_to_dry(mob/user, turf/T)
 	if (QDELETED(src) || QDELETED(user) || loc != user || user.stat != CONSCIOUS || user.incapacitated() || !isturf(T) || get_dist(user, T) > 1 || amount < 1)
 		return FALSE
@@ -133,16 +137,19 @@
 /obj/structure/hay_drying/update_icon()
 	icon_state = dry_steps * 2 >= HAY_DRY_STEPS ? "drying_grass_half" : "drying_grass"
 
+/// Starts a new drying run for the spread grass.
 /obj/structure/hay_drying/proc/start_drying()
 	drying_epoch++
 	return schedule_dry_step(drying_epoch)
 
+/// Updates the icon and schedules the next drying step for the given epoch.
 /obj/structure/hay_drying/proc/schedule_dry_step(epoch)
 	update_icon()
 	addtimer(CALLBACK(src, PROC_REF(dry_step), epoch), HAY_DRY_STEP_TIME)
 	return TRUE
 
 // Open sky with rain or snow keeps the grass wet; a roof or the indoors does not.
+/// Returns TRUE when rain is falling on this drying grass.
 /obj/structure/hay_drying/proc/rained_on()
 	var/turf/T = loc
 	if (!isturf(T))
@@ -152,6 +159,7 @@
 		return FALSE
 	return weather_intensity_at(T) > 0 && !!weather_precip_at(T)
 
+/// Advances drying by one step for the given epoch, finishing when enough dry steps are done.
 /obj/structure/hay_drying/proc/dry_step(epoch)
 	if (QDELETED(src) || epoch != drying_epoch || !isturf(loc) || portions < 1)
 		return FALSE
@@ -161,6 +169,7 @@
 		return finish_drying()
 	return schedule_dry_step(epoch)
 
+/// Turns the dried grass into hay on its turf and removes the rack.
 /obj/structure/hay_drying/proc/finish_drying()
 	var/turf/T = loc
 	var/count = portions
@@ -174,6 +183,7 @@
 	qdel(src)
 	return TRUE
 
+/// Adds grass cuttings G from user to the drying spread, up to the maximum. Returns TRUE on success.
 /obj/structure/hay_drying/proc/add_cuttings(obj/item/stack/grass_cuttings/G, mob/user)
 	if (QDELETED(src) || QDELETED(G) || G.loc != user || !user.Adjacent(src))
 		return FALSE
@@ -233,6 +243,7 @@
 	..()
 	to_chat(user, "It holds [hay_left] of [HAY_BALE_SIZE] hay.")
 
+/// Removes count hay from the bale, deleting it when empty. Returns TRUE on success.
 /obj/structure/hay_bale/proc/take_hay(count = 1)
 	if (QDELETED(src) || count < 1 || hay_left < count)
 		return FALSE

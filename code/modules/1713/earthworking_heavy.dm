@@ -70,6 +70,7 @@
 	return ..()
 
 // The scraper's tile and the tiles either side of it across direction d.
+/// Returns the turfs the scraper covers when moving in direction d.
 /obj/structure/closet/crate/cart/slip_scraper/proc/swath(d)
 	. = list()
 	var/turf/T = get_turf(src)
@@ -85,6 +86,7 @@
 
 // Why T cannot be graded one level in direction by the scraper, or null.
 // The scraper itself standing on T does not count as something in the way.
+/// Returns the problem with grading turf T in the given direction, or null.
 /obj/structure/closet/crate/cart/slip_scraper/proc/grade_problem(turf/T, direction)
 	var/was_dense = density
 	density = FALSE
@@ -99,6 +101,7 @@
 
 // Cuts the swath one level as the team draws the blade through it. Only a
 // draft animal can draw it through the ground.
+/// Scrapes earth in direction d into the scraper using its hitched animal. Returns the number of tiles cut.
 /obj/structure/closet/crate/cart/slip_scraper/proc/scrape(d)
 	var/mob/living/simple_animal/A = hitched_to
 	if (!istype(A) || !is_draft_animal(A) || A.stat == DEAD)
@@ -125,6 +128,7 @@
 
 // Tips the load to build up the swath across the scraper's facing, one load
 // a tile; earth with nowhere to go is left in piles on its tile.
+/// Has H tip the scraper's load out onto the ground.
 /obj/structure/closet/crate/cart/slip_scraper/proc/scraper_tip(mob/living/human/H)
 	H.visible_message(SPAN_NOTICE("[H] starts tipping \the [src]."), SPAN_NOTICE("You start tipping \the [src]."))
 	if (!do_after(H, work_delay(H, SCRAPER_TIP_TIME, WORK_SHIFT), src) || QDELETED(src) || blade_down || !loads)
@@ -138,6 +142,7 @@
 
 // Builds up the swath with the load; returns the tiles built up, or 0 when
 // none could be and the load was left in piles.
+/// Tips the scraper's loads onto the ground in front, building it up. Returns the number of tiles built.
 /obj/structure/closet/crate/cart/slip_scraper/proc/tip_load()
 	var/built = 0
 	for (var/turf/T in swath(dir))

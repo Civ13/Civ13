@@ -53,6 +53,7 @@
 
 // The worst wall of each side of the hull: side = 0..3 (see above), or no
 // entry for a side with no walls at all.
+/// Returns the hull wall data shown on the tank crew HUD.
 /obj/structure/vehicleparts/axis/proc/tank_hud_hull()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -74,6 +75,7 @@
 				.[side] = state
 
 // Which sides have a broken track or wheel: list("left" = TRUE, "right" = TRUE).
+/// Returns the broken running gear shown on the tank crew HUD.
 /obj/structure/vehicleparts/axis/proc/tank_hud_running_gear()
 	. = list()
 	for (var/obj/structure/vehicleparts/movement/MV in wheels)
@@ -97,6 +99,7 @@
 			.["right"] = TRUE
 
 // "none", "off", "on" or "broken".
+/// Returns the engine state for the HUD: none, broken, on or off.
 /obj/structure/vehicleparts/axis/proc/tank_hud_engine_state()
 	if (!engine || QDELETED(engine))
 		return "none"
@@ -105,6 +108,7 @@
 	return engine.on ? "on" : "off"
 
 // What is left in the fuel tank, 0 to 1, or null for an engine without one.
+/// Returns the fuel level from 0 to 1 for the HUD, or null without a tank.
 /obj/structure/vehicleparts/axis/proc/tank_hud_fuel()
 	if (!engine || QDELETED(engine) || !engine.fueltank || QDELETED(engine.fueltank))
 		return null
@@ -115,6 +119,7 @@
 
 // The crew seats of the vehicle, each "empty", "fit" or "down", for the
 // commander's roster.
+/// Returns the state of each crew station of the vehicle and turret T for the HUD.
 /obj/structure/vehicleparts/axis/proc/tank_hud_crew(obj/structure/turret/T)
 	. = list(TANK_STATION_DRIVER = "none", TANK_STATION_GUNNER = "none", TANK_STATION_LOADER = "none", TANK_STATION_COMMANDER = "none")
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -138,6 +143,7 @@
 	return state
 
 // The gun's bearing against the hull's nose, 0-359 degrees clockwise.
+/// Returns the turret bearing relative to the hull of vehicle A, in degrees.
 /obj/structure/turret/proc/tank_hud_bearing(obj/structure/vehicleparts/axis/A)
 	var/hull = A ? dir2angle(A.dir) : 0
 	if (isnull(hull))
@@ -148,6 +154,7 @@
 	return rel
 
 // The selected weapon: list(name, loaded round or null, busy loading, rounds within reach).
+/// Returns a list describing the selected weapon for the HUD.
 /obj/structure/turret/proc/tank_hud_weapon()
 	var/list/R = list("name" = null, "loaded" = null, "loading" = FALSE, "reach" = 0, "cannon" = FALSE)
 	if (weapons.len < selected_weapon)
@@ -202,12 +209,14 @@
 // redraw its crew's panels shortly, once for a burst of changes.
 /obj/structure/turret/var/tmp/tank_hud_pending = FALSE
 
+/// Schedules a HUD redraw unless one is already pending.
 /obj/structure/turret/proc/tank_hud_poke()
 	if (tank_hud_pending)
 		return
 	tank_hud_pending = TRUE
 	addtimer(CALLBACK(src, PROC_REF(tank_hud_redraw)), TANK_HUD_POKE_DELAY)
 
+/// Refreshes the tank HUD of each crew member of this turret.
 /obj/structure/turret/proc/tank_hud_redraw()
 	tank_hud_pending = FALSE
 	if (QDELETED(src))

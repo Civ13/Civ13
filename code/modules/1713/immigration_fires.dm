@@ -38,6 +38,7 @@ var/global/list/immigration_fires = list()
 	return !shard_group.enabled || !shard_group.mainland || shard_group.region == shard_group.mainland
 
 // Someone awake and connected close to the fire, to meet whoever arrives.
+/// Returns TRUE when a conscious player is near enough to host the fire.
 /obj/structure/oven/fireplace/proc/immigration_host_near()
 	for (var/client/C in clients)
 		var/mob/living/human/H = C.mob
@@ -46,12 +47,14 @@ var/global/list/immigration_fires = list()
 	return FALSE
 
 // The fire still stands lit under the open sky on the level newcomers start on.
+/// Returns TRUE when this fire is lit, outdoors under open sky and on the new player start level.
 /obj/structure/oven/fireplace/proc/immigration_standing()
 	if (QDELETED(src) || !on || !isturf(loc) || !signal_fire_open_sky(src))
 		return FALSE
 	var/obj/map_metadata/nomads/N = map
 	return istype(N) && N.new_player_start_z && z == N.new_player_start_z
 
+/// Closes the immigration offer and clears the fire's host and faction.
 /obj/structure/oven/fireplace/proc/immigration_close()
 	immigration_until = 0
 	immigration_host = null
@@ -60,6 +63,7 @@ var/global/list/immigration_fires = list()
 
 // Whether a newcomer may start at this fire right now. A fire that went out
 // or ran out of time is closed for good; a host who stepped away only pauses it.
+/// Returns TRUE while the immigration offer is still open, closing it when expired or the fire no longer qualifies.
 /obj/structure/oven/fireplace/proc/immigration_open()
 	if (!immigration_until)
 		return FALSE
@@ -70,6 +74,7 @@ var/global/list/immigration_fires = list()
 	return immigration_host_near()
 
 // Asked after each smoke signal. Signalling again while open renews the time.
+/// Offers user the chance to open immigration at this fire, if the fire and map allow it.
 /obj/structure/oven/fireplace/proc/immigration_offer(mob/living/human/user)
 	if (!istype(user) || !user.client || !immigration_land() || !immigration_standing())
 		return
@@ -118,6 +123,7 @@ var/global/list/immigration_fires = list()
 	return FALSE
 
 // A safe start a short walk from the fire, or null.
+/// Finds a ground turf for arriving immigrants near the fire, or null on a non-nomad map.
 /obj/structure/oven/fireplace/proc/immigration_ground()
 	var/obj/map_metadata/nomads/N = map
 	if (!istype(N))

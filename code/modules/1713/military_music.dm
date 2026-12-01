@@ -69,6 +69,7 @@
 
 // Sounds the last order this human heard to allies around them. Returns how
 // many allies got it, or 0.
+/// Has user sound the order they last heard on the instrument. Returns 0 if they cannot.
 /obj/item/field_music/proc/relay(mob/living/human/user)
 	if (!istype(user) || user.stat != CONSCIOUS)
 		return 0

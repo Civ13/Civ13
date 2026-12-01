@@ -111,6 +111,7 @@ var/global/list/factory_belt_moved = list()
 		return
 	return ..()
 
+/// Wakes the belt so it is polled each tick, registering it in the active belt lists.
 /obj/structure/factory_belt/proc/belt_wake()
 	next_poll = 0
 	if (!belt_active && !QDELETED(src))
@@ -119,6 +120,7 @@ var/global/list/factory_belt_moved = list()
 		if (belt_passes > 1)
 			factory_active_fast_belts |= src
 
+/// Puts the belt to sleep and removes it from the active belt lists.
 /obj/structure/factory_belt/proc/belt_sleep()
 	belt_active = FALSE
 	factory_active_belts -= src
@@ -126,6 +128,7 @@ var/global/list/factory_belt_moved = list()
 
 // A belt runs while a powered drive on its level is within the drive's range.
 // The last drive is cached; only a lost drive searches the powered drives.
+/// Returns TRUE when a powered drive covers this belt. Caches the drive when cache_drive is set.
 /obj/structure/factory_belt/proc/belt_powered(cache_drive = TRUE)
 	if (drive && drive.drive_covers(src))
 		return TRUE
@@ -148,12 +151,14 @@ var/global/list/factory_belt_moved = list()
 		I.pixel_x = 0
 		I.pixel_y = 0
 
+/// Returns the pixel offset list for the given cargo slot along the belt direction.
 /obj/structure/factory_belt/proc/slot_pixels(slot)
 	var/offset = factory_slot_offset(slot)
 	var/dx = (dir & EAST) ? 1 : ((dir & WEST) ? -1 : 0)
 	var/dy = (dir & NORTH) ? 1 : ((dir & SOUTH) ? -1 : 0)
 	return list(dx * offset, dy * offset)
 
+/// Moves item I to its visual position for slot, gliding there when glide is set.
 /obj/structure/factory_belt/proc/show_in_slot(obj/item/I, slot, glide = TRUE)
 	var/list/P = slot_pixels(slot)
 	if (glide)
@@ -167,6 +172,7 @@ var/global/list/factory_belt_moved = list()
 	return istype(I) && !QDELETED(I) && !I.anchored && !I.abstract && !I.throwing && isturf(I.loc)
 
 // Drop entries that left the tile and adopt loose items that arrived.
+/// Drops stale cargo entries and picks up loose items lying on the belt tile into free slots.
 /obj/structure/factory_belt/proc/belt_scan()
 	var/turf/T = loc
 	if (!isturf(T))
@@ -185,6 +191,7 @@ var/global/list/factory_belt_moved = list()
 		show_in_slot(I, slot, FALSE)
 
 // The free slot closest to where the item already sits along the belt.
+/// Returns the free cargo slot closest to where item I currently sits on the belt.
 /obj/structure/factory_belt/proc/free_slot_near(obj/item/I)
 	var/along = 0
 	if (dir & (EAST|WEST))
@@ -203,6 +210,7 @@ var/global/list/factory_belt_moved = list()
 	return best
 
 // A slot is free when empty or when its item has left the tile.
+/// Returns TRUE when the cargo slot is empty, clearing it first if its item is gone.
 /obj/structure/factory_belt/proc/slot_free(slot)
 	var/obj/item/I = cargo[slot]
 	if (I && (QDELETED(I) || I.loc != loc || I.anchored))
@@ -212,12 +220,14 @@ var/global/list/factory_belt_moved = list()
 
 // Slot an item arriving from from_dir enters: from behind at the start, from
 // a side partway along.
+/// Returns the slot an item entering from from_dir occupies.
 /obj/structure/factory_belt/proc/entry_slot(from_dir)
 	if (!from_dir || from_dir == turn(dir, 180))
 		return 1
 	return 2
 
 // Accept an item handed on by another belt. Returns TRUE when it moved here.
+/// Accepts item I onto the belt from from_dir. Returns TRUE when it was placed.
 /obj/structure/factory_belt/proc/belt_receive(obj/item/I, from_dir)
 	var/turf/T = loc
 	if (!isturf(T) || !factory_movable_item(I))
@@ -247,14 +257,17 @@ var/global/list/factory_belt_moved = list()
 	return I.persistence_set_loc(T)
 
 // Directions to try for the exit item, in order. Routing belts override this.
+/// Returns the list of directions in which item I may leave the belt.
 /obj/structure/factory_belt/proc/export_dirs(obj/item/I)
 	return list(dir)
 
 // Called after the exit item left toward d.
+/// Hook called after item I left the belt in direction d. Does nothing by default.
 /obj/structure/factory_belt/proc/exported(obj/item/I, d)
 	return
 
 // Hand the exit item to the first output that takes it.
+/// Tries to pass the item at the front of the belt onward. Returns TRUE when it left.
 /obj/structure/factory_belt/proc/export_front()
 	var/obj/item/I = cargo[FACTORY_BELT_SLOTS]
 	if (!I || factory_belt_moved[I])
@@ -266,6 +279,7 @@ var/global/list/factory_belt_moved = list()
 	return FALSE
 
 // Hand I to whatever is on the tile toward d: a belt, or a factory port.
+/// Tries to move item I from the belt onto the next belt or machine in direction d. Returns TRUE when it moved.
 /obj/structure/factory_belt/proc/export_to(obj/item/I, d)
 	var/turf/T = get_step(src, d)
 	if (!T)
@@ -286,6 +300,7 @@ var/global/list/factory_belt_moved = list()
 
 // Pass the exit item to next, which it enters from from_dir. A belt facing
 // back toward that side never takes it.
+/// Hands item I to the next belt, entering from from_dir. Returns TRUE when accepted.
 /obj/structure/factory_belt/proc/hand_to_belt(obj/item/I, obj/structure/factory_belt/next, from_dir)
 	if (next.dir == from_dir)
 		return FALSE
@@ -294,6 +309,7 @@ var/global/list/factory_belt_moved = list()
 		return TRUE
 	return FALSE
 
+/// Runs one belt update: checks power, scans for items, and moves cargo along.
 /obj/structure/factory_belt/proc/belt_step()
 	if (!isturf(loc))
 		belt_sleep()
@@ -351,6 +367,7 @@ var/global/list/factory_belt_moved = list()
 		next_poll = 0
 
 // Belts feeding this one may have been waiting for space.
+/// Resets the poll timer of active belts that feed into this one.
 /obj/structure/factory_belt/proc/wake_upstream()
 	for (var/d in cardinal)
 		if (d == dir)

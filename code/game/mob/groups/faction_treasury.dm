@@ -332,7 +332,7 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 		choices += opened ? "Close and lock it" : "Unlock and open it"
 		choices += "Collect taxes into the box"
 		choices += "Draw bills or notes"
-	choices += list("Collect my wages", "Pay dues from my hand", "Pay land tax from my hand", "Pay a fine from my hand", "Read the ledger")
+	choices += list("Collect my wages", "Pay dues from my hand", "Pay land tax from my hand", "Pay a fine from my hand", "Collect what the court holds for me", "Read the ledger")
 	if (leader)
 		choices += list("Set wages", "Set dues", "Set taxes", "Release the box")
 	choices += "Cancel"
@@ -366,6 +366,8 @@ var/global/list/faction_strongboxes = list() // every treasury strongbox
 			pay_land_tax(user)
 		if ("Pay a fine from my hand")
 			pay_fine(user)
+		if ("Collect what the court holds for me")
+			collect_judgment(user) // faction_civil.dm
 		if ("Read the ledger")
 			to_chat(user, ledger_text())
 		if ("Set wages")

@@ -37,6 +37,7 @@
 	return key == "load_factor" || key == "load_checked_at" || ..(key)
 
 // TRUE for land vehicles whose speed follows their load.
+/// Returns TRUE when the vehicle's speed depends on its load. True by default.
 /obj/structure/vehicleparts/axis/proc/uses_load_factor()
 	return TRUE
 
@@ -51,6 +52,7 @@
 
 // How heavy one wall side of F is, given its armour rating. Hull materials
 // lighter or heavier than steel change this (steel_only ignores them).
+/// Returns the weight of a wall list, optionally counting only its steel part.
 /obj/structure/vehicleparts/frame/proc/wall_weight(list/wall, steel_only = FALSE)
 	if (!islist(wall) || wall.len < 4 || !wall[1] || wall[1] == "none")
 		return 0
@@ -82,6 +84,7 @@
 
 // Weighs the vehicle once. Returns list(load, reference): the weight it
 // drives with, and the weight of the same body in steel with a normal load.
+/// Returns the vehicle's reference weight and actual weight used to work out its load factor.
 /obj/structure/vehicleparts/axis/proc/vehicle_load_weights()
 	var/fitted = 5
 	var/cargo = 0
@@ -116,6 +119,7 @@
 	return list(fitted + walls + max(cargo, allowance), fitted + steel_walls + allowance)
 
 // The current load factor, recalculated when stale or when force is set.
+/// Returns the load factor, how heavy the vehicle is against its engine, recalculating it when due or if force is set.
 /obj/structure/vehicleparts/axis/proc/get_load_factor(force = FALSE)
 	if (!uses_load_factor())
 		return 1
@@ -127,6 +131,7 @@
 	return load_factor
 
 // The highest gear the driver can select now: a light vehicle gets one more.
+/// Returns the highest gear available, with a bonus gear for lightly loaded vehicles.
 /obj/structure/vehicleparts/axis/proc/top_gear()
 	if (uses_load_factor() && speedlist && speeds >= 1 && load_factor <= VEHICLE_LOAD_BONUS_GEAR)
 		return speeds + 1
@@ -135,6 +140,7 @@
 // The base step delay for gear, before load. The bonus gear is a tenth of a
 // second per tile quicker than the last listed gear, or one server tick
 // quicker when that gear is already close to the floor.
+/// Returns the step delay for gear, or 0 if there is none.
 /obj/structure/vehicleparts/axis/proc/gear_delay(gear)
 	if (!speedlist || gear <= 0)
 		return 0
@@ -146,6 +152,7 @@
 	return speedlist[gear] || 0
 
 // How long a turn takes with this load.
+/// Returns the turning timer adjusted for the vehicle's load.
 /obj/structure/vehicleparts/axis/proc/loaded_turntimer()
 	if (isnull(turntimer))
 		return null
@@ -154,6 +161,7 @@
 	return turntimer * clamp(load_factor, VEHICLE_TURN_LOAD_MIN, VEHICLE_TURN_LOAD_MAX)
 
 // Plain words on how the load affects driving, for examine.
+/// Returns a description of how loaded the vehicle is.
 /obj/structure/vehicleparts/axis/proc/load_description()
 	var/F = get_load_factor(TRUE)
 	if (F >= 1.3)

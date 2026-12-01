@@ -24,6 +24,7 @@
 		if (H && H.stat == CONSCIOUS && H.can_use_hands() && H.z == z && get_dist(H, src) <= 1)
 			to_chat(H, "Delivered to [send_network_message(sanitize(message, 200))] terminals.")
 
+/// Sends message to terminals on the network. Returns the number reached, or 0 if it cannot send.
 /obj/structure/telecom/terminal/proc/send_network_message(message)
 	if (!message || world.time < last_message + 20 || !operational())
 		return 0

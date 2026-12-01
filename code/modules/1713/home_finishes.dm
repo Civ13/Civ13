@@ -15,6 +15,7 @@
 	var/finish_color = null   // "#rrggbb" of the coat, or null when bare
 	var/finish_applied = 0    // world.realtime the coat went on
 
+/// Returns TRUE when the applied finish has worn off.
 /obj/covers/proc/finish_faded()
 	return finish_color && world.realtime - finish_applied > FINISH_LIFE
 
@@ -23,6 +24,7 @@
 
 // Which covers take a coat: every built wall, and laid floors that are not
 // roads, bridges, carpets, thatch or mats.
+/// Returns TRUE when this cover can take a paint, stain or limewash finish.
 /obj/covers/proc/finish_accepts()
 	if (wall)
 		return TRUE
@@ -32,6 +34,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns the word describing the finish on this cover, or null when unfinished.
 /obj/covers/proc/finish_name()
 	if (!finish_color)
 		return null
@@ -55,6 +58,7 @@
 		return P.color || FINISH_LIME
 	return null
 
+/// Applies the finish from container C to this cover for user. Returns TRUE on success.
 /obj/covers/proc/try_finish(obj/item/weapon/reagent_containers/C, mob/user)
 	if (!finish_accepts())
 		return FALSE
@@ -125,6 +129,7 @@
 	return TRUE
 
 
+/// Returns the overlay image for a finish colour, faded or fresh, or null.
 /obj/covers/proc/finish_overlay(finish_color, faded)
 	if (!icon || !icon_state)
 		return null

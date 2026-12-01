@@ -3257,6 +3257,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 
 // Builds the preset parts once. A gun saved with parts keeps them; a gun saved
 // before parts existed gets its preset on first use, never twice.
+/// Returns TRUE when the gun's modular parts are set up, creating them from its preset on first use.
 /obj/item/weapon/gun/proc/firearm_parts_ready()
 	if (!firearm_family)
 		return FALSE
@@ -3272,12 +3273,14 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	firearm_apply_parts()
 	return TRUE
 
+/// Returns the component definition installed in slot, or null.
 /obj/item/weapon/gun/proc/firearm_part(slot)
 	if (!firearm_parts_ready())
 		return null
 	return firearm_component_def(firearm_part_ids[slot])
 
 // Why the gun cannot fire, or null when it can.
+/// Returns the reason the gun cannot fire from its parts, or null when it can.
 /obj/item/weapon/gun/proc/firearm_fire_block()
 	if (!firearm_parts_ready())
 		return null
@@ -3303,6 +3306,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	return furniture ? furniture.ergonomics : 0.75
 
 // Derives caliber, magazines and handling from the installed parts.
+/// Applies the installed parts to the gun's caliber, magazines and handling.
 /obj/item/weapon/gun/proc/firearm_apply_parts()
 	if (!islist(firearm_part_ids) || !istype(src, /obj/item/weapon/gun/projectile))
 		return
@@ -3331,9 +3335,11 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	configuration_base_ergonomics = initial(ergonomics) * handling
 	recompute_configuration()
 
+/// Returns TRUE when working on slot needs a firearm bench rather than bare hands.
 /obj/item/weapon/gun/proc/firearm_slot_needs_bench(slot)
 	return !(slot in firearm_field_slots)
 
+/// Returns TRUE when H may work on the gun's slot: unloaded, held and at a bench if needed.
 /obj/item/weapon/gun/proc/firearm_work_access(mob/living/human/H, slot)
 	if (!configuration_actor(H) || !configuration_unloaded())
 		return FALSE
@@ -3342,6 +3348,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	return TRUE
 
 // Why a part cannot go into this gun, or null when it fits.
+/// Returns the reason part P cannot be installed, or null when it fits.
 /obj/item/weapon/gun/proc/firearm_install_block(obj/item/weapon/gun_component/P)
 	if (!firearm_parts_ready())
 		return "this gun takes no modular parts"
@@ -3354,6 +3361,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		return "the [C.slot] slot is already filled"
 	return null
 
+/// Installs part P into the gun for H. Returns TRUE on success.
 /obj/item/weapon/gun/proc/firearm_install(obj/item/weapon/gun_component/P, mob/living/human/H)
 	if (!istype(P) || gun_work_busy || P.component_busy || QDELETED(P))
 		return FALSE
@@ -3379,6 +3387,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	to_chat(H, SPAN_NOTICE("You fit [C.name] into [name]."))
 	return TRUE
 
+/// Removes the part in slot from the gun for H and gives it to them. Returns TRUE on success.
 /obj/item/weapon/gun/proc/firearm_remove(slot, mob/living/human/H)
 	if (gun_work_busy || !firearm_parts_ready() || !firearm_part_ids[slot] || !firearm_work_access(H, slot))
 		return FALSE
@@ -3398,6 +3407,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	return P
 
 // One shot of barrel wear. Rebuilds nothing; firing checks the value.
+/// Wears the barrel by one shot.
 /obj/item/weapon/gun/proc/firearm_wear()
 	if (!firearm_family || !firearm_parts_ready() || !firearm_part_ids[FIREARM_SLOT_BARREL])
 		return
@@ -3405,6 +3415,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	// Snap float residue so the last shot of a barrel's life really ends it.
 	firearm_part_condition[FIREARM_SLOT_BARREL] = left < 0.5 / FIREARM_BARREL_LIFE ? 0 : left
 
+/// Returns a text report of the gun's parts and condition, or null when it has no modular parts.
 /obj/item/weapon/gun/proc/firearm_parts_report()
 	if (!firearm_parts_ready())
 		return null
@@ -3450,6 +3461,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	if (firearm_family)
 		verbs += /obj/item/weapon/gun/proc/remove_rifle_part
 
+/// Verb that opens the gun parts panel for the user.
 /obj/item/weapon/gun/proc/remove_rifle_part()
 	set name = "Gun Parts"
 	set desc = "Inspect, remove, fit and salvage parts. Unload first; magazine and stock come off by hand, the action and barrel need a firearm bench."
@@ -3476,6 +3488,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 
 // What this gun would be with P in P's slot (replacing any part there), without
 // touching the gun: list(fire_block, handling, caliber).
+/// Returns what the gun would be like with part P fitted, or null when it cannot be previewed.
 /obj/item/weapon/gun/proc/firearm_fit_preview(obj/item/weapon/gun_component/P)
 	var/datum/firearm_component/C = firearm_component_def(P.component_id)
 	if (!C || !firearm_parts_ready())
@@ -3486,6 +3499,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	conditions[C.slot] = P.condition
 	return list("fire_block" = firearm_assembly_block(ids, conditions), "handling" = firearm_assembly_handling(ids), "caliber" = firearm_assembly_caliber(ids))
 
+/// Returns the list of gun parts H carries that are not in use.
 /obj/item/weapon/gun/proc/firearm_carried_parts(mob/living/human/H)
 	var/list/parts = list()
 	for (var/obj/item/weapon/gun_component/P in H)
@@ -3493,6 +3507,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 			parts += P
 	return parts
 
+/// Returns the HTML of the gun parts panel for H, or null when the gun has no modular parts.
 /obj/item/weapon/gun/proc/firearm_panel_html(mob/living/human/H, obj/item/weapon/gun_component/pending_salvage = null)
 	if (!firearm_parts_ready())
 		return null
@@ -3546,6 +3561,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	out += "</body></html>"
 	return jointext(out, "")
 
+/// Shows the gun parts panel to H.
 /obj/item/weapon/gun/proc/firearm_panel(mob/living/human/H, obj/item/weapon/gun_component/pending_salvage = null)
 	if (!istype(H))
 		return
@@ -3554,6 +3570,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		show_browse(H, html, "window=firearm_parts;size=560x480")
 
 // Panel links. Every action re-checks access itself; the link is only a request.
+/// Handles an action link from the gun parts panel for H. Returns TRUE when it was handled.
 /obj/item/weapon/gun/proc/firearm_panel_act(mob/living/human/H, list/href_list)
 	if (!istype(H) || H.stat || !firearm_parts_ready() || !configuration_actor(H))
 		return FALSE
@@ -3628,12 +3645,14 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 		returned += "[yield[input_type]] [initial(I.name)]"
 	return "Salvaging destroys [P.name] ([round(P.condition * 100)]%) and returns [returned.len ? jointext(returned, ", ") : "nothing usable"]."
 
+/// Returns an anchored gun bench within reach of H, or null.
 /obj/item/weapon/gun_component/proc/salvage_bench(mob/living/human/H)
 	for (var/obj/structure/repair/gun/B in range(1, H))
 		if (!QDELETED(B) && isturf(B.loc) && B.anchored)
 			return B
 	return null
 
+/// Makes H wait while salvaging at a bench. Returns TRUE when not interrupted.
 /obj/item/weapon/gun_component/proc/salvage_wait(mob/living/human/H)
 	return do_after(H, 30, salvage_bench(H))
 
@@ -3695,6 +3714,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	..()
 	refresh_component()
 
+/// Updates the part's name, description and icon from its definition.
 /obj/item/weapon/gun_component/proc/refresh_component()
 	var/datum/firearm_component/C = firearm_component_def(component_id)
 	if (!C)

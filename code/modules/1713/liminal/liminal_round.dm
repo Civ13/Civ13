@@ -310,6 +310,7 @@ var/global/list/liminal_gates = list()
 	to_chat(user, SPAN_WARNING("It doesn't budge."))
 	return
 
+/// Opens the gate, making it passable. Returns FALSE if it is already open.
 /obj/structure/liminal_gate/proc/release()
 	if (open)
 		return FALSE

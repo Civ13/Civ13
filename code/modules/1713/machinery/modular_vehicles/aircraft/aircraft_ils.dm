@@ -80,6 +80,7 @@ var/global/list/ils_stations
 
 // Powered by a cable, like a radio. The answer is kept for a second, so many
 // planes reading one station check the grid once.
+/// Returns TRUE when the ILS station has power, checking at most once per cache period.
 /obj/structure/ils/proc/ils_powered()
 	if (world.time < powered_until)
 		return power_ok
@@ -106,6 +107,7 @@ var/global/list/ils_stations
 	set_dir(turn(dir, -90))
 	to_chat(usr, SPAN_NOTICE(ils_rotate_text()))
 
+/// Returns the message shown when the station is turned.
 /obj/structure/ils/proc/ils_rotate_text()
 	return "You turn \the [src]."
 
@@ -125,10 +127,12 @@ var/global/list/ils_stations
 	return ..()
 
 // The direction planes land in: toward the localizer, against its beam.
+/// Returns the direction aircraft land in on this localizer.
 /obj/structure/ils/localizer/proc/landing_dir()
 	return OPPOSITE_DIR(dir)
 
 // The runway number pilots know the approach by, from its landing heading.
+/// Returns the runway number text for the landing direction.
 /obj/structure/ils/localizer/proc/runway_number()
 	switch (landing_dir())
 		if (NORTH)
@@ -141,6 +145,7 @@ var/global/list/ils_stations
 			return "27"
 	return "00"
 
+/// Returns the approach name shown to pilots.
 /obj/structure/ils/localizer/proc/approach_name()
 	return "ILS [runway_number()][label]"
 
@@ -166,6 +171,7 @@ var/global/list/ils_stations
 // Along-course and cross-course position of a point, in tiles. along is how
 // far out on the beam it is; cross is how far right of the centreline it is,
 // looking the way planes land.
+/// Converts world coordinates px and py to beam coordinates along and across the approach.
 /obj/structure/ils/localizer/proc/beam_coords(px, py)
 	var/bx = 0
 	var/by = 0
@@ -182,11 +188,13 @@ var/global/list/ils_stations
 	var/dy = py - y
 	return list(dx * bx + dy * by, dx * -by + dy * bx)
 
+/// Returns TRUE when the position along and across the approach is inside the localizer beam.
 /obj/structure/ils/localizer/proc/in_beam(along, cross)
 	return along >= 1 && along <= ILS_LOC_RANGE && abs(cross) <= ILS_LOC_HALF_WIDTH + along / ILS_LOC_SPREAD
 
 // The glide slope antenna on this localizer's course, checked every few
 // seconds: the nearest one to the centreline.
+/// Returns the glideslope station paired with this localizer, or null.
 /obj/structure/ils/localizer/proc/ils_glideslope()
 	if (paired_gs && !QDELETED(paired_gs) && world.time < paired_checked_at + 5 SECONDS)
 		return paired_gs
@@ -238,6 +246,7 @@ var/global/list/ils_stations
 	var/tmp/ils_marker = 0
 	var/tmp/ils_slow_warned = FALSE
 
+/// Returns the localizer the aircraft is tuned to, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_station()
 	var/obj/structure/ils/localizer/L = ils_tuned_ref ? ils_tuned_ref.resolve() : null
 	if (!L || QDELETED(L))
@@ -246,6 +255,7 @@ var/global/list/ils_stations
 	return L
 
 // The middle of the airframe, unrounded.
+/// Returns the x and y centre of the aircraft's frames, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_centre()
 	var/list/F = frames()
 	if (!F.len)
@@ -264,11 +274,13 @@ var/global/list/ils_stations
 
 // The level the stations stand on: the ground under her in the air, her own
 // level when she is on it.
+/// Returns the ground level used for instrument landing.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_ground_z()
 	return airborne() ? ground_z() : flight_z()
 
 // Localizers she can tune here: powered or not, on her ground level, within
 // twice the beam's reach.
+/// Returns the localizers the aircraft can tune to.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_tunable()
 	. = list()
 	var/z = ils_ground_z()
@@ -280,6 +292,7 @@ var/global/list/ils_stations
 			. += L
 
 // What the cockpit instrument shows, or null when nothing is tuned.
+/// Returns a list reading of the tuned approach, with signal, deviation and distance, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_reading()
 	var/obj/structure/ils/localizer/L = ils_station()
 	if (!L)
@@ -308,10 +321,12 @@ var/global/list/ils_stations
 	.["gs_path"] = ils_glide_path(G, to_touchdown)
 
 // The glide path's height this many tiles from touchdown.
+/// Returns the glide path height at the given distance to touchdown for glideslope G.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_glide_path(obj/structure/ils/glideslope/G, to_touchdown)
 	return terrain_height_at(get_turf(G)) + max(1, round(to_touchdown / ILS_GLIDE_TILES_PER_LEVEL))
 
 // The tuning menu: control column verb and HUD instrument.
+/// Shows user the approach menu for tuning to a localizer.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_menu(mob/user)
 	if (!user)
 		return
@@ -355,6 +370,7 @@ var/global/list/ils_stations
 			var/list/R = ils_reading()
 			to_chat(user, SPAN_NOTICE("You tune [L.approach_name()]: land heading [ils_dir_name(L.landing_dir())]. [R && R["signal"] ? (R["gs"] ? "Localizer and glide slope received." : "Localizer received.") : "No signal here yet: fly into the beam over the approach."]"))
 
+/// Couples the aircraft to the approach for user if the signal is received. Returns TRUE on success.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_couple(mob/user)
 	var/list/R = ils_reading()
 	if (!R || !R["signal"])
@@ -368,6 +384,7 @@ var/global/list/ils_stations
 	to_chat(user, SPAN_NOTICE("Approach mode armed for [R["name"]]. [R["heading_ok"] ? "" : "Turn to head [ils_dir_name(ils_station().landing_dir())] to capture the localizer. "]Keep the throttle at gear [landing_gear] or lower for the landing; Climb, Descend or a turn off the approach disconnects it."))
 	return TRUE
 
+/// Uncouples the approach, telling the pilot the given text.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_disconnect(text)
 	if (!ils_coupled)
 		return
@@ -380,6 +397,7 @@ var/global/list/ils_stations
 
 // After each tile flown: the coupled approach follows the glide path. Runs
 // before her altitude moves toward its target for the tile.
+/// Updates the approach after each move, including markers and coupling.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_after_move()
 	if (!ils_tuned_ref)
 		return
@@ -390,6 +408,7 @@ var/global/list/ils_stations
 
 // Once a second in the air (flight_watch_tick): markers, and the coupled
 // approach's capture, course slips and hand-back.
+/// Runs the approach watch each tick.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_watch_tick()
 	// What lies ahead over the edge of the land (aircraft_edge_approach.dm).
 	air_approach_tick()
@@ -425,6 +444,7 @@ var/global/list/ils_stations
 
 // Slips the whole plane one tile sideways toward the centreline: side is +1
 // to her right, -1 to her left (looking the way she lands).
+/// Slips the aircraft sideways toward side to follow the localizer. Returns TRUE when it moved.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_slip(side)
 	var/obj/structure/ils/localizer/L = ils_station()
 	if (!L)
@@ -457,6 +477,7 @@ var/global/list/ils_stations
 
 // The glide path as her target height: down it from above, and holding
 // height below it until it comes down to meet her, as a real capture does.
+/// Adjusts the target altitude to follow the glide path from reading R.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_fly_vertical(list/R)
 	if (!ils_captured || !R || !R["signal"] || !R["gs"] || !R["heading_ok"])
 		return
@@ -478,6 +499,7 @@ var/global/list/ils_stations
 	target_altitude = max(ground_level() + 1, path)
 	ils_set_target = target_altitude
 
+/// Announces passing the outer and middle markers from reading R.
 /obj/structure/vehicleparts/axis/aircraft/proc/ils_markers(list/R)
 	if (!R || !R["signal"] || !R["gs"])
 		return

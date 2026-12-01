@@ -65,20 +65,25 @@
 // whenever it has feedstock, an output barrel with room and cable power.
 
 // Reagents the refinery takes as feedstock.
+/// Returns the list of reagent ids the refinery accepts from pipes.
 /obj/structure/refinery/proc/factory_feed_ids()
 	return list("petroleum")
 
 // Feedstock units this barrel holds that the refinery could take.
+/// Returns how much of the refinery feed reagent the reagents holder R contains.
 /obj/structure/refinery/proc/factory_feed_amount(datum/reagents/R)
 	return R.get_reagent_amount("petroleum")
 
+/// Returns how much more feed the refinery can hold.
 /obj/structure/refinery/proc/factory_feed_room()
 	return max(0, maxvolume - volume)
 
+/// Returns TRUE when the refinery holds enough feed to run.
 /obj/structure/refinery/proc/factory_has_feed()
 	return volume >= 1
 
 // Drain feedstock from R into the refinery's counters. Returns units taken.
+/// Moves feed reagent from R into the refinery up to its free room. Returns the amount moved.
 /obj/structure/refinery/proc/factory_drain_feed(datum/reagents/R)
 	var/amount = min(R.get_reagent_amount("petroleum"), factory_feed_room())
 	if (amount <= 0)
@@ -124,6 +129,7 @@
 			taken += ethanol
 	return taken
 
+/// Returns the output barrel inside the refinery, or null when there is none.
 /obj/structure/refinery/proc/factory_output_barrel()
 	if (!length(barrel))
 		return null
@@ -135,6 +141,7 @@
 
 // Petroleum output below the chemical minimum cannot be added by a batch.
 // Treat that barrel as full throughout the factory port, so an arm can take it.
+/// Returns TRUE when the reagents holder R is missing or too full to take more output.
 /obj/structure/refinery/proc/factory_output_unusable(datum/reagents/R)
 	return !R || R.get_free_space() < MINIMUM_CHEMICAL_VOLUME
 
@@ -171,6 +178,7 @@
 	return 1
 
 // Start as a person would by hand, but only when nothing is already scheduled.
+/// Starts a refining run when a barrel, feed and power are available. Returns TRUE when it started.
 /obj/structure/refinery/proc/factory_try_start()
 	if (refine_scheduled || !isturf(loc))
 		return FALSE
@@ -240,6 +248,7 @@
 // engine's connected fuel tank and is left on the engine's tile to be taken
 // away. Engines without a connected tank, or not secured, have no port.
 
+/// Returns the total amount of fuel in the reagents holder R that this engine can burn.
 /obj/structure/engine/internal/proc/factory_fuel_in(datum/reagents/R)
 	var/total = 0
 	for (var/F in fuels)
@@ -302,6 +311,7 @@
 	..()
 	flags |= NOREACT
 
+/// Returns the barrel held inside the station, or null.
 /obj/structure/reagent_dispensers/largebarrel/factory_station/proc/held_barrel()
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/B in contents)
 		return B
@@ -375,6 +385,7 @@
 	assembly_type = /obj/item/factory_belt_assembly/gate/reagent
 	var/filter_reagent = null
 
+/// Returns TRUE when container I matches the reagent filter of this gate.
 /obj/structure/factory_belt/routing/gate/reagent/proc/reagent_matches(obj/item/I)
 	if (!filter_reagent || !I || !I.reagents)
 		return FALSE
@@ -387,6 +398,7 @@
 		return list(side_dir())
 	return list(dir)
 
+/// Returns a text description of what the reagent filter lets through.
 /obj/structure/factory_belt/routing/gate/reagent/proc/reagent_filter_name()
 	if (filter_reagent == "empty")
 		return "empty containers"

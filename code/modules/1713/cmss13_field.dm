@@ -20,6 +20,7 @@
 	weight = 0.4
 	value = 10
 
+/// Returns TRUE when this gun has a bipod attachment fitted.
 /obj/item/weapon/gun/proc/has_bipod()
 	return istype(under, /obj/item/weapon/attachment/under/bipod)
 
@@ -41,6 +42,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when user has a bipod fitted gun and is braced by lying down or resting it ahead.
 /obj/item/weapon/gun/proc/bipod_braced(mob/user)
 	if (!has_bipod() || !user || !isturf(user.loc))
 		return FALSE
@@ -48,9 +50,11 @@
 		return FALSE
 	return user.lying || user.prone || bipod_rest_ahead(user)
 
+/// Returns the recoil multiplier for user, reduced when the bipod is braced, otherwise 1.
 /obj/item/weapon/gun/proc/bipod_recoil_mult(mob/user)
 	return bipod_braced(user) ? BIPOD_RECOIL_MULT : 1
 
+/// Returns the accuracy multiplier for user, improved when the bipod is braced, otherwise 1.
 /obj/item/weapon/gun/proc/bipod_accuracy_mult(mob/user)
 	return bipod_braced(user) ? BIPOD_ACCURACY_MULT : 1
 
@@ -67,6 +71,7 @@
 // AMMO COUNT: the holder can count the rounds; reloading pops up the count.
 //////////////////////////////////////////////////////////////////////////////
 
+/// Returns text describing the rounds loaded, such as empty or a count with one chambered.
 /obj/item/weapon/gun/projectile/proc/ammo_count_text()
 	var/rounds = getAmmo()
 	if (!rounds)
@@ -241,9 +246,11 @@
 	else if (!custom_code)
 		to_chat(user, "No key has been fitted to it yet.")
 
+/// Returns TRUE when the lockbox is locked and not broken.
 /obj/item/weapon/storage/lockbox/proc/is_shut()
 	return locked && !broken
 
+/// Returns TRUE when item W is a key that matches this lockbox, adopting the key code if the box has none.
 /obj/item/weapon/storage/lockbox/proc/matching_key(obj/item/W)
 	if (istype(W, /obj/item/weapon/key))
 		var/obj/item/weapon/key/K = W
@@ -256,6 +263,7 @@
 				return TRUE
 	return FALSE
 
+/// Toggles the lockbox between locked and unlocked for user, closing its views when locking.
 /obj/item/weapon/storage/lockbox/proc/toggle_lock(mob/user)
 	locked = !locked
 	if (locked)
@@ -320,9 +328,11 @@
 	var/light_on = FALSE
 	var/beam_range = 5
 
+/// Returns the weapon light attachment on this gun, or null if none is fitted.
 /obj/item/weapon/gun/proc/weapon_light()
 	return istype(under, /obj/item/weapon/attachment/under/weapon_light) ? under : null
 
+/// Returns TRUE when the fitted weapon light is on and the gun is held in a hand.
 /obj/item/weapon/gun/proc/weapon_light_shining()
 	var/obj/item/weapon/attachment/under/weapon_light/L = weapon_light()
 	if (!L || !L.light_on || !ismob(loc))
@@ -331,6 +341,7 @@
 	return M.l_hand == src || M.r_hand == src
 
 // Also called after a muzzle flash fades, so the beam comes back.
+/// Updates the light emitted by this gun to match whether its weapon light is shining.
 /obj/item/weapon/gun/proc/update_weapon_light()
 	var/obj/item/weapon/attachment/under/weapon_light/L = weapon_light()
 	if (weapon_light_shining())
@@ -390,6 +401,7 @@
 		return
 	user.visible_message("<span class='notice'>[user] fits a sling to \the [G].</span>", "<span class='notice'>You fit the sling to \the [G].</span>")
 
+/// Fits sling S to this gun for user. Returns FALSE if it already has a sling or cannot take one.
 /obj/item/weapon/gun/proc/fit_sling(mob/living/human/user, obj/item/weapon/gun_sling/S)
 	if (has_sling)
 		if (user)
@@ -406,6 +418,7 @@
 	qdel(S)
 	return TRUE
 
+/// Returns the equipment slot a sling on this gun hangs it from, or 0 if none.
 /obj/item/weapon/gun/proc/sling_slot()
 	if (slot_flags & SLOT_SHOULDER)
 		return slot_shoulder
@@ -413,6 +426,7 @@
 		return slot_back
 	return 0
 
+/// Returns TRUE when the slot this gun's sling uses is empty on H.
 /obj/item/weapon/gun/proc/sling_slot_free(mob/living/human/H)
 	var/slot = sling_slot()
 	if (slot == slot_shoulder)
@@ -422,6 +436,7 @@
 	return FALSE
 
 // TRUE when this gun should catch on its sling rather than hit the floor.
+/// Returns TRUE when the sling should catch the gun for H, who is down, stunned or unconscious.
 /obj/item/weapon/gun/proc/sling_catches(mob/living/human/H)
 	if (!has_sling || !istype(H) || !sling_slot_free(H))
 		return FALSE
@@ -490,12 +505,14 @@
 	..()
 	to_chat(user, "It is [on ? "on" : "off"].")
 
+/// Returns the conscious human holding this detector in a hand, or null.
 /obj/item/weapon/motion_detector/proc/holder()
 	var/mob/living/human/H = loc
 	if (istype(H) && (H.l_hand == src || H.r_hand == src) && H.stat == CONSCIOUS)
 		return H
 	return null
 
+/// Removes the displayed motion blips from the holder's screen.
 /obj/item/weapon/motion_detector/proc/clear_blips()
 	if (blip_client && blips)
 		blip_client.images -= blips
@@ -503,6 +520,7 @@
 	blip_client = null
 
 // The things the holder would see as blips right now.
+/// Returns a list of moving mobs within detector range of H.
 /obj/item/weapon/motion_detector/proc/moving_contacts(mob/living/human/H)
 	var/list/found = list()
 	var/turf/T = get_turf(H)

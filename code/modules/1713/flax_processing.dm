@@ -15,6 +15,7 @@
 	set src in usr
 	tie_bundle(usr)
 
+/// Ties two portions of flax into a bundle for user. Returns TRUE on success.
 /obj/item/stack/material/flax/proc/tie_bundle(mob/user)
 	if (!flax_worker_can_reach(user, src) || loc != user || amount < 2)
 		return FALSE
@@ -39,6 +40,7 @@
 /obj/item/flax_bundle/persistence_runtime_var(key)
 	return key == "soaking" || ..()
 
+/// Returns TRUE when W is fresh, clean water the bundle lies in.
 /obj/item/flax_bundle/proc/valid_water(turf/floor/beach/water/W)
 	return istype(W) && !W.salty && W.radiation <= 0 && loc == W
 
@@ -60,6 +62,7 @@
 		return
 	return ..()
 
+/// Rets the bundle in water W for user over several stages. Returns FALSE when interrupted.
 /obj/item/flax_bundle/proc/soak(mob/user, turf/floor/beach/water/W)
 	if (soaking || !valid_water(W) || !flax_worker_can_reach(user, src) || soak_stage < 0 || soak_stage >= 3)
 		return FALSE
@@ -135,6 +138,7 @@
 /obj/structure/flax_comb/attack_hand(mob/user)
 	return comb(user)
 
+/// Combs the flax on the comb for user. Returns TRUE when a stage finished.
 /obj/structure/flax_comb/proc/comb(mob/user)
 	var/obj/item/flax_work/B = locate() in contents
 	if (combing || !B || !flax_worker_can_reach(user, src))
@@ -147,6 +151,7 @@
 	combing = FALSE
 	return completed
 
+/// Finishes the current processing stage of flax B and drops its products. Returns TRUE on success.
 /obj/structure/flax_comb/proc/finish_stage(obj/item/flax_work/B)
 	if (!istype(loc, /turf) || !B || B.loc != src || B.units < 1 || B.units > 10 || B.stage < 0 || B.stage >= 3)
 		return FALSE
@@ -171,6 +176,7 @@
 	for (var/obj/item/flax_work/B in contents)
 		B.forceMove(get_turf(src))
 
+/// Drops all flax work out of the comb onto its tile.
 /obj/structure/flax_comb/proc/release_flax()
 	var/turf/T = get_turf(src)
 	if (T)

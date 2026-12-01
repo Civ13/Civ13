@@ -67,9 +67,11 @@
 	..()
 	update_icon()
 
+/// Returns the total loads in the wheelbarrow.
 /obj/structure/wheelbarrow/proc/loads()
 	return dirt_loads + sand_loads
 
+/// Returns TRUE when the wheelbarrow can take another load.
 /obj/structure/wheelbarrow/proc/has_room()
 	return loads() < WHEELBARROW_LOADS
 
@@ -96,6 +98,7 @@
 		to_chat(user, "It holds [english_list(parts)] (room for [WHEELBARROW_LOADS]).")
 
 // Takes in one load of this kind ("dirt" or "sand"). FALSE when full.
+/// Adds a load of the given kind. Returns FALSE when full.
 /obj/structure/wheelbarrow/proc/take_load(kind)
 	if (!has_room())
 		return FALSE
@@ -107,6 +110,7 @@
 	return TRUE
 
 // Gives up one load of this kind; FALSE when it holds none.
+/// Removes a load of the given kind. Returns FALSE when there is none.
 /obj/structure/wheelbarrow/proc/give_load(kind)
 	if (kind == "sand")
 		if (sand_loads <= 0)

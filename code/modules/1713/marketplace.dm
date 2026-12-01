@@ -15,6 +15,7 @@
 /obj/structure/stockmarket/attack_hand(var/mob/living/human/user as mob)
 	show_ui(user)
 
+/// Opens the stock market interface for user.
 /obj/structure/stockmarket/proc/show_ui(mob/living/human/user)
 	if (!istype(user))
 		return
@@ -37,6 +38,7 @@
 	return TRUE
 
 // Members of one company, shown in a window of its own.
+/// Returns the panel sections listing the members of company cmp and their shares.
 /obj/structure/stockmarket/proc/members_sections(cmp)
 	var/list/rows = list()
 	for (var/list/i in map.custom_company[cmp])
@@ -134,6 +136,7 @@
 
 // Links name a company by its position in custom_company_nr (companies are
 // only ever appended), so quotes, & or = in a name cannot break them.
+/// Returns the company named by the index in value, or null if invalid.
 /obj/structure/stockmarket/proc/href_company(var/value)
 	var/idx = text2num(value)
 	if (!isnum(idx) || idx != round(idx) || idx < 1 || idx > map.custom_company_nr.len)
@@ -141,6 +144,7 @@
 	return map.custom_company_nr[idx]
 
 // Former shareholders can still collect balances on their own retained rows.
+/// Returns TRUE when H has proceeds waiting from company cmp.
 /obj/structure/stockmarket/proc/has_company_proceeds(mob/living/human/H, cmp)
 	for (var/list/row in map.custom_company[cmp])
 		if (row[1] != H)
@@ -154,11 +158,13 @@
 					return TRUE
 	return FALSE
 
+/// Returns the currency of a listing, standard by default.
 /obj/structure/stockmarket/proc/listing_currency(list/listing)
 	return listing.len >= 6 ? listing[6] : "standard"
 
 // Keep the saved positional fields intact, including pre-fiat estate rows.
 // Mint once per listing. Persist the token with its row, not with a market window.
+/// Returns the unique token of a listing, creating one if it has none.
 /obj/structure/stockmarket/proc/listing_token(list/listing)
 	if (listing.len >= 7 && istext(listing[7]) && length(listing[7]))
 		return listing[7]
@@ -171,6 +177,7 @@
 	listing[7] = token
 	return token
 
+/// Returns the active listing with the given token, or null.
 /obj/structure/stockmarket/proc/live_listing(token)
 	if (!istext(token) || length(token) != 32)
 		return null
@@ -179,10 +186,12 @@
 			return listing
 	return null
 
+/// Returns the number of units per whole unit of currency for payments.
 /obj/structure/stockmarket/proc/payment_scale(currency)
 	return currency == "standard" ? STOCK_MARKET_COPPERS_PER_SILVER : 1
 
 // Format the payable value without rounding the last copper on a large quote.
+/// Returns units of currency as text, as silver and copper for the standard currency.
 /obj/structure/stockmarket/proc/payment_label(units, currency)
 	if (currency != "standard")
 		return num2text(units, 12)
@@ -193,6 +202,7 @@
 	return num2text(silver, 12)
 
 // DM currency values use floats. Tolerate representation noise, not a fractional coin.
+/// Converts amount to whole payment units at scale. Returns null if invalid or too large.
 /obj/structure/stockmarket/proc/exact_payment_units(amount, scale)
 	if (!isnum(amount) || amount < 0)
 		return null
@@ -209,6 +219,7 @@
 		return null
 	return units
 
+/// Returns the price of a listing in whole units of currency, or null if invalid.
 /obj/structure/stockmarket/proc/listing_price_units(list/listing, currency)
 	if (currency != "standard" && (!currency || !fiat.currency_list[currency]))
 		return null
@@ -228,6 +239,7 @@
 	return units
 
 // This is purchase change, not the whole-silver profit withdrawal policy.
+/// Pays out change_units of standard currency as coins.
 /obj/structure/stockmarket/proc/pay_standard_change(change_units)
 	var/silver = round(change_units / STOCK_MARKET_COPPERS_PER_SILVER)
 	var/copper = change_units - silver * STOCK_MARKET_COPPERS_PER_SILVER
@@ -239,6 +251,7 @@
 		C.update_icon()
 
 // Fiat stacks contain whole units; leave any fraction in the treasury.
+/// Withdraws fiat funds fid from the treasury for user. Returns FALSE if there is none.
 /obj/structure/stockmarket/proc/withdraw_treasury_fiat(list/treasury, fid, mob/user)
 	var/amount = treasury[fid]
 	if (!isnum(amount) || amount < 1)
@@ -255,6 +268,7 @@
 	market_action(usr, href_list)
 
 // One request from the window or a link, for the person who made it.
+/// Handles a button press from H on the market interface, such as buying stock.
 /obj/structure/stockmarket/proc/market_action(mob/living/human/H, list/href_list)
 	if (!istype(H) || H.stat || get_dist(src, H) > 2)
 		return
@@ -334,6 +348,8 @@
 					break
 			L[5] = 0
 			map.sales_registry -= list(L)
+			if (req_currency == "standard")
+				justice_garnish_sold(L, ord_price, req_currency, SELLER) // faction_civil.dm: a garnished stake pays the creditor
 			for (var/list/LL in map.sales_registry)
 				if (LL[1] == ord && LL[4] == SELLER)
 					LL[5] = 0

@@ -317,6 +317,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	var/outer_dogged = FALSE
 	var/tmp/last_knock = -1000
 
+/// Returns the submarine this hatch belongs to, or null.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/boat()
 	var/obj/structure/vehicleparts/axis/ship/submarine/B = axis
 	if (!istype(B) || QDELETED(B))
@@ -324,6 +325,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	return B
 
 // The open seabed cell the outer hatch opens onto, or null.
+/// Returns the open sea turf outside the hatch where a diver exits, or null if blocked.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/lockout_exit()
 	var/turf/here = get_turf(src)
 	if (!here)
@@ -362,6 +364,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 		to_chat(user, SPAN_NOTICE("Its outer hatch is [outer_dogged ? "dogged shut from inside" : "free to open from the seabed"]."))
 
 // What the crew can do with the hatch from inside a submerged boat.
+/// Shows user the lock-out chamber menu and runs the chosen action.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/inside_menu(mob/living/human/user)
 	var/list/options = list("Lock out (diving suit)", "Escape to the surface", outer_dogged ? "Free the outer hatch" : "Dog the outer hatch", "Cancel")
 	var/choice = WWinput(user, "The lock-out chamber. What do you do?", "Lock-out hatch", "Cancel", options)
@@ -376,6 +379,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 			dog_hatch(user, choice == "Dog the outer hatch")
 
 // Dogs the outer hatch shut (or frees it) from inside.
+/// Dogs the outer hatch shut or frees it, after a delay for user. Returns FALSE if nothing changed.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/dog_hatch(mob/living/human/user, dog)
 	if (outer_dogged == dog)
 		return FALSE
@@ -386,17 +390,20 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 		user.visible_message(SPAN_NOTICE("[user] [dog ? "spins the wheel and dogs the outer hatch of the lock-out chamber shut" : "spins the wheel and frees the outer hatch of the lock-out chamber"]."))
 	return TRUE
 
+/// Sets whether the outer hatch is dogged shut and plays a lock sound.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/set_dogged(dog)
 	outer_dogged = !!dog
 	playsound(loc, 'sound/effects/door_lock_unlock.ogg', 60)
 
 // Why someone on the seabed cannot come in through this hatch, or null.
+/// Returns the reason the hatch cannot be entered from outside, or null if it can.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/lock_in_refusal()
 	if (outer_dogged)
 		return "The outer hatch is dogged shut from inside. Hammer on it for the crew to let you in."
 	return null
 
 // Someone outside hammers on a dogged hatch: the crew hear it.
+/// Lets user hammer on the outer hatch to alert the crew, with a cooldown.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/knock(mob/living/human/user)
 	to_chat(user, SPAN_WARNING(lock_in_refusal()))
 	if (world.time < last_knock + SEABED_KNOCK_COOLDOWN)
@@ -410,6 +417,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	return TRUE
 
 // Why a crew member cannot make a free ascent from here, or null.
+/// Returns the reason a free ascent through the hatch is not possible, or null if it is.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/escape_refusal()
 	var/turf/exit = lockout_exit()
 	if (!exit)
@@ -422,12 +430,14 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	return null
 
 // The surface cell a free ascent comes up in.
+/// Returns the surface turf above the hatch exit, or null.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/escape_surface()
 	var/turf/exit = lockout_exit()
 	return exit ? locate(exit.x, exit.y, multiz_level_above(exit.z)) : null
 
 // The escape trunk: floods the chamber and lets a crew member without a suit
 // make a free ascent to the surface.
+/// Lets user escape through the hatch to the surface. Returns FALSE if refused or interrupted.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/escape(mob/living/human/user)
 	var/problem = escape_refusal()
 	if (problem)
@@ -454,6 +464,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 	return TRUE
 
 // Floods the chamber and lets a sealed diver out onto the seabed.
+/// Lets user lock out of the boat in a diving suit. Returns FALSE if refused or interrupted.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/lock_out(mob/living/human/user)
 	if (!user.can_walk_seabed())
 		to_chat(user, SPAN_WARNING("The chamber floods to the deckhead. You need a sealed diving suit: a diving dress, a diving helmet and an air bottle with air in it."))
@@ -476,6 +487,7 @@ var/global/list/seabed_zone_counts = list(0, 0, 0, 0)
 
 // Lets a diver in from the seabed and blows the chamber dry with bank air,
 // or pumps it out by hand when the bank is short.
+/// Lets user enter the boat through the outer hatch. Returns FALSE if refused.
 /obj/structure/vehicleparts/frame/ship/steel/submarine/hatch/proc/lock_in(mob/living/human/user)
 	var/problem = lock_in_refusal()
 	if (problem)

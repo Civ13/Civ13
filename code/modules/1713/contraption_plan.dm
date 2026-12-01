@@ -188,9 +188,11 @@
 				return null
 	return D
 
+/// Returns the contraption plan decoded from this sheet's code, or null.
 /obj/item/ship_draught/proc/contraption_plan()
 	return contraption_plan_from_code(draught_code)
 
+/// Stores plan D on this sheet and renames it after the plan.
 /obj/item/ship_draught/proc/take_contraption(datum/contraption_plan/D)
 	draught_code = D.to_code()
 	name = "contraption plan ([D.name])"

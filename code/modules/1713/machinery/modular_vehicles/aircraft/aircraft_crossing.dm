@@ -61,6 +61,7 @@ var/global/list/air_crossing_planes = list()
 	return place && place.len >= 4 && place[4]
 
 // TRUE when any frame of the plane is within AIR_CROSSING_EDGE of the map edge.
+/// Returns TRUE when any frame is near the edge of the map.
 /obj/structure/vehicleparts/axis/aircraft/proc/near_map_edge()
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = get_turf(F)
@@ -69,6 +70,7 @@ var/global/list/air_crossing_planes = list()
 	return FALSE
 
 // Fuel a second of cruise burns now, as burn_flight_fuel() would.
+/// Returns the fuel burned per second at cruise for pilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/cruise_fuel_per_second(mob/pilot)
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E))
@@ -76,10 +78,12 @@ var/global/list/air_crossing_planes = list()
 	return E.fuelefficiency * 2 * flight_fuel_node_scale(pilot) * load_scale()
 
 // The fuel a crossing of this many tiles of the layout burns.
+/// Returns the fuel needed to cross the given number of tiles for pilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_fuel_need(tiles, mob/pilot)
 	return round(cruise_fuel_per_second(pilot) * AIR_CROSSING_SECONDS_PER_TILE * tiles, 0.1)
 
 // The fuel id in her tank that holds amount, or null.
+/// Returns the id of a fuel in the tank with at least amount, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/fuel_holding(amount)
 	var/obj/structure/engine/internal/E = engine
 	if (!istype(E) || !E.fueltank || !E.fueltank.reagents)
@@ -90,6 +94,7 @@ var/global/list/air_crossing_planes = list()
 	return null
 
 // Why she cannot fly to another land now, or null.
+/// Returns the reason the pilot cannot set a crossing course, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_refusal(mob/living/human/pilot)
 	if (!airborne())
 		return "Take off first."
@@ -107,6 +112,7 @@ var/global/list/air_crossing_planes = list()
 
 // Takes the stopped plane apart into a record. Returns list("record", "transfer"),
 // or text when the codec refuses her. Deletes nothing.
+/// Packs the aircraft for a crossing and returns its encoded data.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_pack()
 	// Between steps her next step is already queued; the codec wants her still.
 	var/queued = movement_processes
@@ -114,6 +120,7 @@ var/global/list/air_crossing_planes = list()
 	. = air_crossing_encode()
 	movement_processes = queued
 
+/// Encodes the aircraft and its stored contents for a crossing.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_encode()
 	var/list/flags = list()
 	for (var/obj/O in vehicle_storage_objects(components | transporting))
@@ -132,6 +139,7 @@ var/global/list/air_crossing_planes = list()
 	return list("record" = record, "transfer" = transfer)
 
 // Gear, engine and course back as they were, with pilot at the controls.
+/// Resumes the aircraft after a crossing with the given gear, putting pilot back at the controls.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_crossing_resume(gear, mob/living/human/pilot)
 	if (engine)
 		engine.on = TRUE
@@ -149,6 +157,7 @@ var/global/list/air_crossing_planes = list()
 	startmovementloop()
 
 // Flies her to region id, tiles away. Null when she left, else why not. Sleeps.
+/// Flies the aircraft across to the land id over the given tiles. Returns a refusal message when it cannot.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_cross(id, tiles, mob/living/human/pilot)
 	var/reason = air_crossing_refusal(pilot)
 	if (reason)
@@ -177,6 +186,7 @@ var/global/list/air_crossing_planes = list()
 	travel_hold_end(held)
 
 // The rest of air_cross(), with everyone aboard held still.
+/// Continues a crossing to the peer land id once fuel and the peer are checked.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_cross_on(id, tiles, mob/living/human/pilot, need, fuel)
 	var/list/peer = shard_group.peers[id]
 	var/reason
@@ -201,12 +211,14 @@ var/global/list/air_crossing_planes = list()
 	if (. && !QDELETED(src) && !QDELETED(pilot) && wheel && wheel.loc == wheel.drivingchair && pilot.buckled == wheel.drivingchair)
 		pilot.put_in_active_hand(wheel)
 
+/// Stows the control column back into its chair from the pilot.
 /obj/structure/vehicleparts/axis/aircraft/proc/stow_column(mob/living/human/pilot)
 	if (wheel && wheel.drivingchair && wheel.loc == pilot)
 		pilot.remove_from_mob(wheel)
 		wheel.forceMove(wheel.drivingchair)
 
 // The rest of air_cross(), once the column is stowed.
+/// Checks and gathers the crew for a crossing. Returns a refusal message when someone cannot make it.
 /obj/structure/vehicleparts/axis/aircraft/proc/air_cross_crew(id, tiles, mob/living/human/pilot, need, fuel)
 	var/list/crew = list()
 	for (var/mob/living/M in transporting)
@@ -314,6 +326,7 @@ var/global/list/air_crossing_planes = list()
 	qdel(src)
 	return null
 
+/// Removes amount of the given fuel from the engine tank.
 /obj/structure/vehicleparts/axis/aircraft/proc/burn_crossing_fuel(fuel, amount)
 	var/obj/structure/engine/internal/E = engine
 	if (istype(E) && E.fueltank && E.fueltank.reagents)

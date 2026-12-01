@@ -28,6 +28,7 @@
 /obj/structure/vehicleparts/frame/var/list/breached_walls = null
 
 // FALSE for frames whose wrecked walls stay shut (submarine pressure hulls).
+/// Returns TRUE when a breach in this frame can be passed through.
 /obj/structure/vehicleparts/frame/proc/breach_passable()
 	return TRUE
 
@@ -36,6 +37,7 @@
 
 // What a wall becomes once its health is gone: a wrecked door hangs open, a
 // wrecked wall is a hole (or stays shut on a pressure hull).
+/// Returns the wall list that replaces wall on side once breached, remembering the original.
 /obj/structure/vehicleparts/frame/proc/breach_wall(side, list/wall)
 	var/door = wall[6] || findtext(wall[1], "door")
 	var/opens = door || breach_passable()
@@ -45,6 +47,7 @@
 			breached_walls[side] = wall.Copy()
 	return list(wall[1], FALSE, FALSE, 0, 0, FALSE, opens)
 
+/// Returns the wall list for side (front, back, left or right).
 /obj/structure/vehicleparts/frame/proc/wall_list(side)
 	switch (side)
 		if ("front")
@@ -57,6 +60,7 @@
 			return w_right
 	return null
 
+/// Stores wall as the wall list for side.
 /obj/structure/vehicleparts/frame/proc/set_wall_list(side, list/wall)
 	switch (side)
 		if ("front")
@@ -70,6 +74,7 @@
 
 // The side of this frame a mover leaving it toward world direction d passes
 // (the same table as CheckExit).
+/// Returns the frame side facing direction d, or null.
 /obj/structure/vehicleparts/frame/proc/side_toward(d)
 	var/list/order = list("front", "right", "back", "left")
 	var/list/headings = list(NORTH, EAST, SOUTH, WEST)
@@ -88,6 +93,7 @@
 		return FALSE
 	return findtext(name, "window") || findtext(name, "windshield") || findtext(name, "glass")
 
+/// Returns the list of sides that have glass walls.
 /obj/structure/vehicleparts/frame/proc/glass_sides()
 	. = list()
 	for (var/side in list("front", "back", "left", "right"))
@@ -95,6 +101,7 @@
 			. += side
 
 // The sides of this frame that are holes, mended or not yet.
+/// Returns the list of sides whose breached walls are destroyed.
 /obj/structure/vehicleparts/frame/proc/breach_sides()
 	. = list()
 	for (var/side in breached_walls)
@@ -103,6 +110,7 @@
 			. += side
 
 // Smashes the glass on side out of its frame.
+/// Smashes the glass wall on side. Returns FALSE if there is none.
 /obj/structure/vehicleparts/frame/proc/smash_glass(side)
 	var/list/wall = wall_list(side)
 	if (!vehicle_wall_glass(wall))
@@ -113,6 +121,7 @@
 	return TRUE
 
 // Welds the breach on side shut, as the wall was before it broke.
+/// Mends the breach on side. Returns FALSE if there was no breach.
 /obj/structure/vehicleparts/frame/proc/mend_breach(side)
 	var/list/was = breached_walls ? breached_walls[side] : null
 	if (!was)
@@ -131,6 +140,7 @@
 
 // Which of sides the user means: the one facing them from outside, or one
 // they pick from inside.
+/// Picks a side from sides for user, asking them if they stand on the frame. Returns null if none fits.
 /obj/structure/vehicleparts/frame/proc/pick_side(mob/user, list/sides, verb_text)
 	if (!sides.len)
 		return null
@@ -142,6 +152,7 @@
 	return WWinput(user, "Which side do you [verb_text]?", "Vehicle", sides[1], sides)
 
 // The frame's attackby hook (frame.dm): smashing glass and welding breaches.
+/// Handles item I used on this frame by H for breach repair and refitting. Returns TRUE if handled.
 /obj/structure/vehicleparts/frame/proc/breach_attackby(obj/item/I, mob/living/human/H)
 	if (!istype(H) || !I || H.travel_held() || !(Adjacent(H) || get_turf(H) == get_turf(src)))
 		return FALSE

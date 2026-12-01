@@ -163,6 +163,7 @@
 	return sewers_apply()
 
 // Whether the bath water at S's spot has somewhere to go, or is kept in.
+/// Returns TRUE when bath water is caught by a floor drain or a curtain.
 /obj/structure/shower/proc/bath_water_contained()
 	var/turf/T = get_turf(src)
 	if (floor_drain_near(T))
@@ -182,6 +183,7 @@
 	return F
 
 // A free floor tile beside a tub for its water to run onto.
+/// Returns a free floor turf beside the bath where spilled water can go, or null.
 /obj/structure/shower/proc/bath_spill_turf()
 	var/turf/T = get_turf(src)
 	for (var/d in list(dir, turn(dir, 90), turn(dir, -90), turn(dir, 180)))
@@ -197,6 +199,7 @@
 			return N
 	return null
 
+/// Called while the water runs, puddling the floor from a shower that is not contained.
 /obj/structure/shower/proc/bath_water_running()
 	drips_until = world.time + BATH_DRIP_TIME
 	if (!bath_water_applies() || istype(src, /obj/structure/shower/bathtub) || world.time < next_bath_spill)
@@ -206,6 +209,7 @@
 		return
 	bath_water_puddle(get_turf(src), 1)
 
+/// Called when the bath is turned off, spilling the bathwater when not contained.
 /obj/structure/shower/proc/bath_water_turned_off()
 	drips_until = world.time + BATH_DRIP_TIME
 	if (!bath_water_applies() || !istype(src, /obj/structure/shower/bathtub) || bath_water_contained())
@@ -232,6 +236,7 @@
 		return
 	addtimer(CALLBACK(src, PROC_REF(bath_drip), AM), 1)
 
+/// Makes H leave a puddle where they drip after bathing, unless a mat is there.
 /obj/structure/shower/proc/bath_drip(mob/living/human/H)
 	if (QDELETED(H) || QDELETED(src))
 		return

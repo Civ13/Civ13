@@ -57,19 +57,23 @@ var/global/list/flood_culverts = null
 		flood_culverts -= src
 	return ..()
 
+/// Updates the culvert icon to match whether it is clogged.
 /obj/structure/culvert/proc/culvert_update_icon()
 	icon_state = clogged ? "[state_prefix]_clogged" : state_prefix
 
+/// Sets whether the culvert is clogged and updates its icon.
 /obj/structure/culvert/proc/set_clogged(state)
 	if (clogged == state)
 		return
 	clogged = state
 	culvert_update_icon()
 
+/// Returns the flap gate on the culvert's tile, or null.
 /obj/structure/culvert/proc/flap_gate()
 	return locate(/obj/structure/sewer_flap_gate) in get_turf(src)
 
 // The hollow it drains, or 0.
+/// Returns the id of the flood hollow the culvert drains, or zero.
 /obj/structure/culvert/proc/culvert_hollow(datum/river_flood/F)
 	var/turf/T = loc
 	if (!isturf(T) || !F || T.z != F.z_level || !F.hollow_count)
@@ -79,10 +83,12 @@ var/global/list/flood_culverts = null
 	return hollow_id
 
 // The level its mouth lets water out at: its own ground.
+/// Returns the terrain height at the culvert's invert.
 /obj/structure/culvert/proc/invert()
 	return terrain_height_at(get_turf(src))
 
 // The level the river stands at outside, or null when it is below the mouth.
+/// Returns the river level outside the culvert when above its invert, otherwise null.
 /obj/structure/culvert/proc/river_outside(datum/river_flood/F)
 	var/turf/T = loc
 	var/r = F.reach_at(T.x, T.y)
@@ -92,6 +98,7 @@ var/global/list/flood_culverts = null
 	return s > invert() ? s : null
 
 // One minute: what it carried out (negative when the river ran back in).
+/// Runs one minute of culvert flow between the hollow and the river.
 /obj/structure/culvert/proc/culvert_minute(datum/river_flood/F)
 	. = 0
 	var/h = culvert_hollow(F)
@@ -219,6 +226,7 @@ var/global/list/flood_culverts = null
 			for (var/obj/structure/flood_wall/W in get_step(T, d))
 				W.flood_wall_update_icon()
 
+/// Refreshes flood ground and the icons of this wall and its neighbours after it changed.
 /obj/structure/flood_wall/proc/flood_wall_changed()
 	if (!isturf(loc))
 		return
@@ -229,6 +237,7 @@ var/global/list/flood_culverts = null
 			W.flood_wall_update_icon()
 
 // Joins up with the flood walls and barriers beside it (N=1, S=2, E=4, W=8).
+/// Updates the wall icon to join neighbouring flood walls.
 /obj/structure/flood_wall/proc/flood_wall_update_icon()
 	var/junction = 0
 	if (isturf(loc))
@@ -239,6 +248,7 @@ var/global/list/flood_culverts = null
 	icon_state = "[state_prefix][junction]"
 
 // The height it holds water back on its tile.
+/// Returns the flood crest height this wall provides.
 /obj/structure/flood_wall/proc/crest()
 	return flood_crest
 
@@ -268,6 +278,7 @@ var/global/list/flood_culverts = null
 	..()
 	barrier_update()
 
+/// Updates density, climbability and layer of the barrier to match whether it is fitted.
 /obj/structure/flood_wall/barrier/proc/barrier_update()
 	density = fitted
 	climbable = fitted
@@ -282,6 +293,7 @@ var/global/list/flood_culverts = null
 		return
 	..()
 
+/// Fits or removes the barrier according to state. Returns TRUE when it changed.
 /obj/structure/flood_wall/barrier/proc/set_fitted(state)
 	if (fitted == state)
 		return FALSE

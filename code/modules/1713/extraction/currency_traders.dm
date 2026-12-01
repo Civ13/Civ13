@@ -295,15 +295,18 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	if (istype(I, /obj/item/stack)) I:amount = entry["amount"]
 	return I
 
+/// Asks H to accept or cancel a trade. Returns TRUE when accepted.
 /obj/map_metadata/extraction_survival/proc/confirm_trade(mob/living/human/H, title, text)
 	return WWinput(H, text, title, "Cancel", list("Accept", "Cancel")) == "Accept"
 
+/// Returns the banknote stacks in the session's home that are in the given currency and not insured or locked away.
 /obj/map_metadata/extraction_survival/proc/money_roots(datum/extraction_session/S, currency)
 	. = list()
 	for (var/obj/item/stack/I in home_roots(S))
 		var/list/spec = extraction_currency_notes()[I.type]
 		if (spec && spec["currency"] == currency && !I.extraction_insurance_token && !I.extraction_secure_stored) . += I
 
+/// Returns the total face value of the session's money in the given currency.
 /obj/map_metadata/extraction_survival/proc/money_total(datum/extraction_session/S, currency)
 	if (currency == "CR") return game_credits(S)
 	. = 0
@@ -311,6 +314,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 		. += extraction_note_face(I)
 
 // What `trader_id` pays for `I`, as base value (euros), or 0 if refused.
+/// Returns the base price trader_id offers for item I, or 0 if they will not buy it.
 /obj/map_metadata/extraction_survival/proc/trader_base_offer(trader_id, obj/item/I, desk = 0)
 	var/list/trader = extraction_specialist_traders()[trader_id]
 	if (!trader || !I || I.extraction_insurance_token || I.extraction_secure_stored || extraction_currency_notes()[I.type]) return 0
@@ -328,6 +332,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 
 // Commits one trade as a single account snapshot, then changes the world to match.
 // take: note -> count handed over; sold: items given up; given: new items; credits: delta.
+/// Commits a trade for session S, removing taken and sold items, adding given items and applying the credit change. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/trader_commit(datum/extraction_session/S, list/take, list/sold, list/given, credits = 0, list/fields)
 	var/list/candidate = S.copy_profile()
 	var/list/removed = list()
@@ -387,17 +392,21 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	S.transitioning = FALSE
 	return TRUE
 
+/// Logs a receipt of the trade text for session S with trader_id.
 /obj/map_metadata/extraction_survival/proc/trade_receipt(datum/extraction_session/S, trader_id, text, list/snapshot)
 	log_game("EXTRACTION TRADE: [S.owner] with [trader_id]: [text]; [EXTRACTION_CREDIT_BASE]; FX snapshot [snapshot["id"]] ([snapshot["effective"]])")
 
+/// Saves H's home and returns the current exchange rate snapshot, or null when trading is not allowed.
 /obj/map_metadata/extraction_survival/proc/trader_ready(mob/living/human/H)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return null
 	return extraction_fx.round_snapshot()
 
+/// Returns TRUE when H's trade quote is still valid, unchanged and not expired.
 /obj/map_metadata/extraction_survival/proc/trader_still_valid(mob/living/human/H, digest, list/snapshot, expires)
 	var/datum/extraction_session/S = H.extraction_session
 	return supply_access(H) && world.time <= expires && extraction_fx.round_snapshot() == snapshot && md5(json_encode(S.profile)) == digest && json_encode(records(home_roots(S))) == json_encode(S.profile["stash"])
 
+/// Has H buy the stock item at index from trader_id, paying in currency. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/trader_buy(mob/living/human/H, trader_id, index, currency)
 	var/list/snapshot = trader_ready(H)
 	var/list/trader = extraction_specialist_traders()[trader_id]
@@ -434,6 +443,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	to_chat(H, "[entry["label"]] delivered to your room for [extraction_money_text(currency, price)].")
 	return TRUE
 
+/// Has H sell item I to trader_id for currency. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/trader_sell(mob/living/human/H, trader_id, obj/item/I, currency)
 	var/list/snapshot = trader_ready(H)
 	var/list/trader = extraction_specialist_traders()[trader_id]
@@ -468,6 +478,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	if (!isnum(out)) return 0
 	return round(out * (10000 - EXTRACTION_EXCHANGE_FEE_BPS) / 10000)
 
+/// Has H exchange amount of currency from into target at the current rates. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/trader_exchange(mob/living/human/H, amount, from, target)
 	var/list/snapshot = trader_ready(H)
 	var/list/currencies = list("EUR", "GBP", "CR")
@@ -508,6 +519,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 	to_chat(H, "Changed [extraction_money_text(from, amount)] into [extraction_money_text(target, out)].")
 	return TRUE
 
+/// Asks H to pick one of the given currencies, or returns the only one without asking.
 /obj/map_metadata/extraction_survival/proc/choose_currency(mob/living/human/H, list/currencies, prompt)
 	if (currencies.len == 1) return currencies[1]
 	var/list/options = list()
@@ -515,6 +527,7 @@ var/datum/extraction_trade_policy/extraction_trader_policy = new
 		options[currency == "EUR" ? "Euros" : (currency == "GBP" ? "Pounds" : "Game credits")] = currency
 	return options[WWinput(H, prompt, "Currency", "Cancel", options + list("Cancel"))]
 
+/// Opens the trader menu for H.
 /obj/map_metadata/extraction_survival/proc/manage_traders(mob/living/human/H)
 	if (!supply_access(H)) return
 	extraction_fx.poll()

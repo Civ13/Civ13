@@ -15,9 +15,11 @@
 #define AIRCRAFT_IMPACT_PER_FRAME 60
 #define AIRCRAFT_IMPACT_DEPTH 3
 
+/// Returns the force of an impact, scaled by frames, load and speed.
 /obj/structure/vehicleparts/axis/aircraft/proc/impact_force()
 	return AIRCRAFT_IMPACT_PER_FRAME * max(1, length(frames())) * load_scale() * max(1, currentspeed)
 
+/// Returns TRUE when the aircraft's engine tank holds fuel.
 /obj/structure/vehicleparts/axis/aircraft/proc/impact_fuelled()
 	return engine && engine.fueltank && engine.fueltank.reagents && engine.fueltank.reagents.total_volume > 0
 
@@ -70,6 +72,7 @@
 
 // The plane flies into a building on level z: every lane ahead that meets a
 // part takes a share of the blow, then the plane breaks up where it hit.
+/// Crashes the aircraft into buildings ahead in direction m_dir on level z, for the given reason.
 /obj/structure/vehicleparts/axis/aircraft/proc/building_crash(m_dir, z, reason)
 	var/force = impact_force()
 	var/fuelled = impact_fuelled()
@@ -101,6 +104,7 @@
 
 // A breaking-up airframe comes down on whatever building is under it: the
 // upper floor its frames lie on and the roof below.
+/// Wrecks the aircraft down onto the buildings on the level below.
 /obj/structure/vehicleparts/axis/aircraft/proc/wreck_onto_buildings(down)
 	var/list/F = frames()
 	if (!F.len)

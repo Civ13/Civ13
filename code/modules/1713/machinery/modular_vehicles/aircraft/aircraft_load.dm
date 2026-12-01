@@ -43,6 +43,7 @@
 
 // How heavy this frame's own structure is. Steel is AIRFRAME_STEEL_WEIGHT;
 // hull materials override it (the aluminium thread's material hook).
+/// Returns the weight this frame adds to the airframe.
 /obj/structure/vehicleparts/frame/proc/airframe_weight()
 	return AIRFRAME_STEEL_WEIGHT
 
@@ -55,6 +56,7 @@
 	return key == "flight_load" || key == "flight_load_checked_at" || ..(key)
 
 // The unclamped load ratio, reweighed when stale or when force is set.
+/// Returns the aircraft's load, rechecking at most once per recheck period unless force is set.
 /obj/structure/vehicleparts/axis/aircraft/proc/aircraft_load(force = FALSE)
 	if (!force && world.time < flight_load_checked_at + AIRCRAFT_LOAD_RECHECK)
 		return flight_load
@@ -68,14 +70,17 @@
 	return flight_load
 
 // The load ratio as it acts on flight.
+/// Returns the aircraft's load clamped to the allowed range.
 /obj/structure/vehicleparts/axis/aircraft/proc/load_scale(force = FALSE)
 	return clamp(aircraft_load(force), AIRCRAFT_LOAD_MIN, AIRCRAFT_LOAD_MAX)
 
+/// Returns TRUE when the load is above what the aircraft can fly with.
 /obj/structure/vehicleparts/axis/aircraft/proc/too_heavy_to_fly(force = FALSE)
 	return aircraft_load(force) > AIRCRAFT_LOAD_LIMIT
 
 // Full-throttle tiles needed to lift off from where the aircraft is now:
 // the model's roll for a normal load, longer when loaded down.
+/// Returns the takeoff roll length in tiles, longer when loaded or off a runway.
 /obj/structure/vehicleparts/axis/aircraft/proc/takeoff_distance(runway = -1)
 	if (runway == -1)
 		runway = on_runway()
@@ -83,6 +88,7 @@
 	return max(3, round(base * load_scale(), 1))
 
 // Altitude levels gained per tile flown.
+/// Returns how many levels per step the aircraft climbs, lower when heavily loaded.
 /obj/structure/vehicleparts/axis/aircraft/proc/aircraft_climb_rate()
 	var/L = load_scale()
 	if (L >= AIRCRAFT_HEAVY_LOAD)
@@ -93,6 +99,7 @@
 
 // Tenths of a second per tile at the current gear and flight state. The
 // aircraft loop schedules this interval directly, with no added overhead.
+/// Returns the delay between aircraft movement steps, slower pace in low flight and cruise.
 /obj/structure/vehicleparts/axis/aircraft/proc/aircraft_step_delay()
 	var/interval = vehicle_m_delay + AIRCRAFT_STEP_OVERHEAD
 	if (!airborne())

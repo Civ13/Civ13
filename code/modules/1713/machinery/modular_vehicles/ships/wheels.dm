@@ -11,6 +11,7 @@
 	var/mob/living/user = null
 	var/reversed = FALSE
 
+/// Opens the ship wheel interface for m.
 /obj/structure/vehicleparts/shipwheel/proc/do_html(var/mob/m)
 	if (m && ship)
 		ui_interact(m)
@@ -222,6 +223,7 @@
 	sleep(0.5)
 	do_html(user)
 
+/// Returns the ship's current speed setting as text.
 /obj/structure/vehicleparts/shipwheel/proc/speed2text()
 	if (!ship)
 		return ""
@@ -243,6 +245,7 @@
 		return "Engine Idle"
 	else
 		return "Engine Off"
+/// Turns the ship left or right per newdir for mob. Returns FALSE if it cannot turn now.
 /obj/structure/vehicleparts/shipwheel/proc/turndir(var/mob/living/mob = null, var/newdir = "left")
 	if (world.time <= lastdirchange)
 		return FALSE

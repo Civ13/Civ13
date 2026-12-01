@@ -95,6 +95,7 @@
 // ---- The engines ----
 
 // Engines aboard besides the one the pilot starts.
+/// Returns the list of extra internal engines fitted on this aircraft's frames besides its main engine.
 /obj/structure/vehicleparts/axis/aircraft/proc/wing_engines()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -105,6 +106,7 @@
 				. += E
 
 // The wing engines run with the pilot's engine while they have fuel.
+/// Switches the wing engines on or off to match the main engine, keeping them off when out of fuel or broken.
 /obj/structure/vehicleparts/axis/aircraft/proc/sync_wing_engines()
 	var/run = engine && engine.on
 	for (var/obj/structure/engine/internal/E in wing_engines())
@@ -139,6 +141,7 @@
 	return engine.on
 
 // Each engine aboard takes the tank standing with it, or any tank left over.
+/// Links the fuel tanks on the aircraft's frames to its engines.
 /obj/structure/vehicleparts/axis/aircraft/proc/link_fuel_tanks()
 	var/list/engines = list()
 	var/list/tanks = list()

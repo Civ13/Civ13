@@ -99,6 +99,28 @@ Sentences:
   attest it is not about a ruling, warrant or finding made in office; the attestation is on the
   record. Immunity ends for acts outside the office and for corruption proven on appeal or by staff.
 
+## Civil suits (`code/game/mob/groups/faction_civil.dm`)
+
+- **Bring a Suit** (IC tab, anyone with a place on a roster): beside a court's gavel block, sue
+  someone in sight or in the court's books under one of its civil laws in force. A suit can be
+  brought over a criminal act whatever the criminal verdict; both rulings stand. The defendant is
+  told and answers through Court Summons like any accused.
+- **Set court fees** (lawmaker): a filing fee of 0-50 silver for suits, owed by the plaintiff to
+  the treasury. Courts levy fees and costs, never taxes.
+- A suit is heard like a case ("Hear a case"), found liable or not liable. Remedies, never above
+  the law's maximum: damages (up to 500 silver, a judgment), return of goods (up to 5 items or 200
+  silver, defendant present), a keep-off order for one of the court's plots (up to 14 days), and
+  distraint.
+- Judgments are paid by anyone at the court's strongbox ("Pay a fine from my hand"); the court
+  holds the sum and the creditor collects it there ("Collect what the court holds for me").
+- **Distraint:** the creditor (Court Summons > Judgments owed to me) takes goods from a chest or
+  closet on a plot registered in the debtor's name where the court binds, up to the debt, item by
+  item on the record. Coins and what the debtor carries are never taken.
+- **Garnishment of stakes:** when ordering distraint the judge may garnish up to 49% of one
+  company per order (never more than the debtor holds). It is listed on the stock market at the
+  court's price; the price goes to the creditor, not the debtor. Unsold after 7 days, it passes to
+  the creditor's character at that price (settled when someone collects at the strongbox).
+
 ## Custody (`code/game/mob/groups/faction_custody.dm`)
 
 The cell timer is gone, in civilization worlds and battle rounds alike. Factions build and guard

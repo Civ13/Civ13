@@ -111,6 +111,7 @@ var/global/list/hueys = list()
 	overlays += image(icon, "uh1_tailrotor")
 	overlays += image(icon, "uh1_rotor")
 
+/// Returns TRUE while the helicopter is in the air.
 /obj/structure/huey/proc/airborne()
 	return state == HUEY_OUTBOUND || state == HUEY_RETURNING
 
@@ -118,6 +119,7 @@ var/global/list/hueys = list()
 	..()
 	to_chat(user, status_text())
 
+/// Returns a text line on seats taken and the landing zone.
 /obj/structure/huey/proc/status_text()
 	var/where = lz ? "Landing zone: [lz_name]." : "No landing zone yet: pop signal smoke on the ground, or climb in and pick one."
 	return "[passengers.len] of [HUEY_SEATS] seats taken. [where]"
@@ -133,6 +135,7 @@ var/global/list/hueys = list()
 		return
 	board(H)
 
+/// Seats H as a passenger. Returns TRUE on success.
 /obj/structure/huey/proc/board(mob/living/human/H)
 	if (H in passengers)
 		return FALSE
@@ -159,6 +162,7 @@ var/global/list/hueys = list()
 		return
 	pilot_menu(H)
 
+/// Shows H the pilot menu with options for the current state, such as lifting off or choosing a landing zone.
 /obj/structure/huey/proc/pilot_menu(mob/living/human/H)
 	var/list/options = list()
 	if (state == HUEY_PARKED || state == HUEY_BOARDING)
@@ -188,16 +192,19 @@ var/global/list/hueys = list()
 	if (findtext(choice, "Lift off") == 1)
 		call_lift()
 
+/// Sets the landing zone to turf T with name where and tells the crew.
 /obj/structure/huey/proc/set_lz(turf/T, where)
 	lz = T
 	lz_name = where
 	crew_message(SPAN_NOTICE("The pilot: \"Landing zone is [where]. Hang on.\""))
 
+/// Sends text to every passenger aboard.
 /obj/structure/huey/proc/crew_message(text)
 	for (var/mob/M in passengers)
 		to_chat(M, text)
 
 // Wheels up after HUEY_LIFT_DELAY, giving the rest of the squad time to run for it.
+/// Starts the boarding countdown for lift off. Returns FALSE if the helicopter cannot go yet.
 /obj/structure/huey/proc/call_lift()
 	if (state != HUEY_PARKED || !lz || !passengers.len)
 		return FALSE
@@ -211,6 +218,7 @@ var/global/list/hueys = list()
 	fly_timer = addtimer(CALLBACK(src, PROC_REF(lift_off)), HUEY_LIFT_DELAY, TIMER_STOPPABLE)
 	return TRUE
 
+/// Takes off and flies to the landing zone after boarding, or returns to parked if nobody or no zone.
 /obj/structure/huey/proc/lift_off()
 	fly_timer = null
 	if (QDELETED(src) || state != HUEY_BOARDING)
@@ -225,6 +233,7 @@ var/global/list/hueys = list()
 	fly_to(lz)
 	return TRUE
 
+/// Puts the helicopter in the air: raises its plane and layer and makes it targetable.
 /obj/structure/huey/proc/take_air()
 	update_icon()
 	plane = ROOF_PLANE
@@ -239,6 +248,7 @@ var/global/list/hueys = list()
 	animate(src, pixel_y = -128 + HUEY_ALTITUDE, time = HUEY_CLIMB_TIME)
 	playsound(get_turf(src), 'sound/effects/aircraft/uh1.ogg', 100, TRUE, extrarange = 70)
 
+/// Lowers the helicopter back to the ground and removes its shadow.
 /obj/structure/huey/proc/settle()
 	density = FALSE
 	animate(src, pixel_y = -128, time = HUEY_CLIMB_TIME)
@@ -246,6 +256,7 @@ var/global/list/hueys = list()
 		qdel(shadow)
 		shadow = null
 
+/// Starts flying toward turf T.
 /obj/structure/huey/proc/fly_to(turf/T)
 	flying_to = T
 	if (fly_timer)
@@ -253,6 +264,7 @@ var/global/list/hueys = list()
 	fly_timer = addtimer(CALLBACK(src, PROC_REF(fly)), HUEY_CLIMB_TIME, TIMER_STOPPABLE)
 
 // One step towards flying_to, drawn as one smooth slide.
+/// Moves the helicopter one flight step toward its destination.
 /obj/structure/huey/proc/fly()
 	fly_timer = null
 	if (QDELETED(src) || !flying_to)
@@ -279,6 +291,7 @@ var/global/list/hueys = list()
 		glide_slide(shadow, sx, sy, HUEY_STEP_TIME)
 	fly_timer = addtimer(CALLBACK(src, PROC_REF(fly)), HUEY_STEP_TIME, TIMER_STOPPABLE)
 
+/// Handles reaching the destination, landing at the zone or parking.
 /obj/structure/huey/proc/arrive()
 	flying_to = null
 	settle()
@@ -289,6 +302,7 @@ var/global/list/hueys = list()
 		fly_timer = addtimer(CALLBACK(src, PROC_REF(park)), HUEY_CLIMB_TIME, TIMER_STOPPABLE)
 
 // On the ground at the LZ: everyone out, then home.
+/// Lands at the landing zone, announces it and starts the door gunners.
 /obj/structure/huey/proc/touch_down()
 	fly_timer = null
 	plane = initial(plane)
@@ -303,6 +317,7 @@ var/global/list/hueys = list()
 	bound_for = null
 	fly_timer = addtimer(CALLBACK(src, PROC_REF(head_home)), HUEY_UNLOAD_TIME, TIMER_STOPPABLE)
 
+/// Starts the flight home.
 /obj/structure/huey/proc/head_home()
 	fly_timer = null
 	if (QDELETED(src))
@@ -311,6 +326,7 @@ var/global/list/hueys = list()
 	take_air()
 	fly_to(home)
 
+/// Parks the helicopter and resets its appearance.
 /obj/structure/huey/proc/park()
 	fly_timer = null
 	state = HUEY_PARKED
@@ -323,10 +339,12 @@ var/global/list/hueys = list()
 	if (lz)
 		visible_message(SPAN_NOTICE("The Huey is back. Climb aboard for [lz_name]."))
 
+/// Unloads every passenger onto turf T.
 /obj/structure/huey/proc/unload(turf/T)
 	for (var/mob/living/human/H in passengers.Copy())
 		drop_off(H, T)
 
+/// Drops passenger H off at a clear spot near turf T.
 /obj/structure/huey/proc/drop_off(mob/living/human/H, turf/T)
 	passengers -= H
 	if (QDELETED(H) || H.loc != src)
@@ -440,6 +458,7 @@ var/global/list/hueys = list()
 // ---- door gunners and shooting her down --------------------------------------
 
 // An enemy soldier the door gunners can see from where she is, or null.
+/// Returns a hostile human in door gunner range to shoot at, or null.
 /obj/structure/huey/proc/gunner_target()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -452,6 +471,7 @@ var/global/list/hueys = list()
 	return targets.len ? pick(targets) : null
 
 // One M60 burst from the doors, at most every HUEY_BURST_GAP ticks.
+/// Fires a door gunner burst at a target when ready. Returns the number of shots fired.
 /obj/structure/huey/proc/door_gunners()
 	if (state != HUEY_OUTBOUND && state != HUEY_RETURNING && state != HUEY_AT_LZ)
 		return 0
@@ -486,6 +506,7 @@ var/global/list/hueys = list()
 		return PROJECTILE_CONTINUE
 	take_fire(P.damage)
 
+/// Applies damage to the helicopter hull, bringing it down when the hull is gone.
 /obj/structure/huey/proc/take_fire(damage)
 	if (state == HUEY_DOWN || damage <= 0)
 		return
@@ -501,6 +522,7 @@ var/global/list/hueys = list()
 		crew_message(SPAN_WARNING("Rounds punch through the Huey's skin."))
 
 // She comes down where she is: everyone aboard is hurt and thrown clear.
+/// Brings the helicopter down in a crash at its current turf.
 /obj/structure/huey/proc/shot_down()
 	var/turf/T = get_turf(src)
 	state = HUEY_DOWN

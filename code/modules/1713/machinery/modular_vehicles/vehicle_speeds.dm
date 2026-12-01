@@ -39,6 +39,7 @@ var/global/list/vehicle_speed_ladder = vehicle_speed_ladder_table()
 
 // Takes the gears of speed_class from the ladder. Safe to call again: a
 // vehicle restored from an older save picks up the current table.
+/// Sets the vehicle's gear delays from its speed class. Returns FALSE if it has no class.
 /obj/structure/vehicleparts/axis/proc/apply_speed_class()
 	if (!speed_class)
 		return FALSE
@@ -53,6 +54,7 @@ var/global/list/vehicle_speed_ladder = vehicle_speed_ladder_table()
 	return TRUE
 
 // The time one tile takes in gear, before load (0 when it has no such gear).
+/// Returns the time between steps in gear, or 0 if none.
 /obj/structure/vehicleparts/axis/proc/gear_interval(gear)
 	var/delay = gear_delay(gear)
 	return delay ? delay + VEHICLE_STEP_OVERHEAD : 0
@@ -60,5 +62,6 @@ var/global/list/vehicle_speed_ladder = vehicle_speed_ladder_table()
 // The delay to hand the movement loop for a gear delay under a load factor.
 // The load scales the whole time a tile takes, not only the listed delay,
 // so a hull 30% lighter really is 30% quicker.
+/// Returns the step delay after scaling the full step interval by factor.
 /obj/structure/vehicleparts/axis/proc/loaded_step_delay(delay, factor)
 	return max(VEHICLE_MIN_DELAY, (delay + VEHICLE_STEP_OVERHEAD) * factor - VEHICLE_STEP_OVERHEAD)

@@ -22,17 +22,21 @@
 	var/base_state = ""
 
 // Why the mover is standing still, or null when it turns.
+/// Returns the reason this power source is not turning. Overridden by subtypes.
 /obj/structure/workshop_machine/mover/proc/idle_reason()
 	return "It has nothing to turn it."
 
+/// Returns TRUE when the mover is anchored and has nothing stopping it turning.
 /obj/structure/workshop_machine/mover/proc/turning()
 	return anchored && isturf(loc) && !idle_reason()
 
 // The share of hand time a step takes right now; 1 when standing still.
+/// Returns the speed factor the mover gives, or 1 when it is not turning.
 /obj/structure/workshop_machine/mover/proc/current_factor()
 	return turning() ? drive_factor : 1
 
 // The draw it turns at full speed right now; 0 when standing still.
+/// Returns the drive capacity the mover offers, or 0 when it is not turning.
 /obj/structure/workshop_machine/mover/proc/current_capacity()
 	return turning() ? drive_capacity : 0
 
@@ -156,6 +160,7 @@
 	return mechanical_load_factor(mechanical_drive_load(A, update_source_icons))
 
 // How long a step of base_time takes at this machine right now.
+/// Returns base_time scaled by the machine's mechanical drive, never below the minimum.
 /obj/structure/workshop_machine/proc/driven_time(base_time)
 	return max(MECHANICAL_MIN_TIME, round(base_time * mechanical_drive_factor(src)))
 
@@ -237,6 +242,7 @@ var/global/list/horse_gin_animals = list(
 	base_state = "windmill"
 	drive_factor = 0.5
 
+/// Returns the wind speed at the windmill from 0 to 4.
 /obj/structure/workshop_machine/mover/windmill/proc/wind_speed()
 	return map ? clamp(round(weather_wind_at(src)), 0, 4) : 0
 
@@ -283,10 +289,12 @@ var/global/list/horse_gin_animals = list(
 
 // The share of a forging job of this recipe category left to do by hand with
 // this machine helping: 1 when it gives no help right now.
+/// Returns the factor this machine gives to forge time for category. 1 by default.
 /obj/structure/workshop_machine/proc/forge_factor(category, preview = FALSE)
 	return 1
 
 // Called when a job this machine helps with starts.
+/// Plays the working animation when the forge uses this machine.
 /obj/structure/workshop_machine/proc/forge_used()
 	flick("[initial(icon_state)]_on", src)
 
@@ -300,6 +308,7 @@ var/global/list/horse_gin_animals = list(
 	var/idle_text = "Nothing is turning its cam shaft. It needs a turning prime mover next to it."
 
 // TRUE while a prime mover next to the fastened hammer is turning.
+/// Returns TRUE when the trip hammer is anchored and powered to strike.
 /obj/structure/workshop_machine/trip_hammer/proc/striking(preview = FALSE)
 	return anchored && isturf(loc) && mechanical_drive_factor(src, !preview) < 1
 
@@ -328,6 +337,7 @@ var/global/list/horse_gin_animals = list(
 
 // How long a forging job of base_time takes at this anvil right now. category
 // is the recipe's anvil category, or null for work that has none.
+/// Returns the forging time for base_time at this anvil, reduced by nearby powered machines.
 /obj/structure/anvil/proc/forge_time(base_time, category = null, use_assists = TRUE, list/preview_cache = null)
 	var/list/assists = islist(preview_cache) ? preview_cache[category] : null
 	if (!islist(assists))

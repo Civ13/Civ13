@@ -40,6 +40,7 @@
 	var/denture_type = null
 	var/denture_teeth = 0
 
+/// Resets the head's dental condition to healthy.
 /obj/item/organ/external/head/proc/reset_dental_state()
 	decayed_teeth = 0
 	prepared_teeth = 0
@@ -53,6 +54,7 @@
 	reset_modern_dental_state()
 
 // Keep every count inside the natural teeth left after a loss.
+/// Keeps the dental counts within valid limits for the teeth the head has.
 /obj/item/organ/external/head/proc/clamp_dental_state()
 	var/natural = get_teeth()
 	decayed_teeth = Clamp(decayed_teeth, 0, natural)
@@ -67,6 +69,7 @@
 	clamp_modern_dental_state()
 
 // Teeth lost by a blow or a pull are a random mix of rotten, filled and sound.
+/// Removes teeth from the dental counts when the given number is lost.
 /obj/item/organ/external/head/proc/lose_dental_teeth(lost, natural_before)
 	for (var/i = 1 to lost)
 		var/left = max(1, natural_before - i + 1)
@@ -80,9 +83,11 @@
 		new /obj/item/dental_bridge(get_turf(owner))
 		to_chat(owner, SPAN_WARNING("With too few teeth left to hold it, your band bridge comes loose and falls out."))
 
+/// Returns the number of natural teeth that are neither decayed nor filled.
 /obj/item/organ/external/head/proc/sound_teeth()
 	return max(0, get_teeth() - decayed_teeth - filled_teeth)
 
+/// Returns the chewing factor of the fitted denture, or 0 if none.
 /obj/item/organ/external/head/proc/denture_chew_factor()
 	if (!ispath(denture_type, /obj/item/dentures))
 		return 0
@@ -91,13 +96,16 @@
 
 // Teeth that bite: natural ones, bridged ones and a share of a denture set
 // (early carved sets were mostly for looks and were taken out to eat).
+/// Returns the effective number of teeth available for chewing.
 /obj/item/organ/external/head/proc/chewing_teeth()
 	return get_teeth() + bridge_teeth + denture_teeth * denture_chew_factor()
 
 // Teeth that shape speech and show in a smile.
+/// Returns the number of teeth visible, natural or false.
 /obj/item/organ/external/head/proc/visible_teeth()
 	return get_teeth() + bridge_teeth + denture_teeth
 
+/// Removes one natural tooth, preferring a decayed one if prefer_decayed is set. Returns the tooth, or null.
 /obj/item/organ/external/head/proc/remove_natural_tooth(prefer_decayed = TRUE)
 	var/natural = get_teeth()
 	if (natural <= 0)
@@ -130,6 +138,7 @@
 	clamp_dental_state()
 	return pulled
 
+/// Restores one natural tooth to the head. Returns FALSE if the head is already full.
 /obj/item/organ/external/head/proc/add_natural_tooth()
 	if (get_teeth() >= max_teeth)
 		return FALSE
@@ -148,6 +157,7 @@
 	return TRUE
 
 // Sweet food feeds the decay; plain starch barely does.
+/// Adds dental plaque from amount of the food in reagents R, more for sugar.
 /obj/item/organ/external/head/proc/add_food_plaque(datum/reagents/R, amount)
 	if (!R || R.total_volume <= 0 || amount <= 0)
 		return
@@ -155,6 +165,7 @@
 	var/sweet = (R.get_reagent_amount("sugar") + R.get_reagent_amount("honey") + R.get_reagent_amount("syrup")) * share
 	dental_plaque = min(DENTAL_PLAQUE_MAX, dental_plaque + (min(DENTAL_SWEET_PLAQUE, sweet) + 0.2) * dental_plaque_factor())
 
+/// Reduces dental plaque by amount.
 /obj/item/organ/external/head/proc/clean_teeth(amount)
 	dental_plaque = max(0, dental_plaque - amount)
 
@@ -278,14 +289,17 @@
 	var/tmp/tooth_owner = null // real_name of that mouth
 	var/rotten_tooth = FALSE
 
+/// Marks the tooth as freshly knocked out of the given human.
 /obj/item/stack/teeth/proc/mark_fresh(mob/living/human/from)
 	knocked_out_at = world.time
 	tooth_owner = from ? from.real_name : null
 
+/// Returns TRUE when this tooth came from M and is fresh enough to replant.
 /obj/item/stack/teeth/proc/is_fresh_for(mob/living/human/M)
 	return !rotten_tooth && !isnull(knocked_out_at) && istype(M) && tooth_owner && tooth_owner == M.real_name && world.time - knocked_out_at <= DENTAL_REPLANT_WINDOW
 
 // A merged pile is only as fresh as its stalest tooth, and only one person's.
+/// Merges the freshness of another tooth stack into this one.
 /obj/item/stack/teeth/proc/absorb_freshness(obj/item/stack/teeth/other)
 	if (!istype(other))
 		return
@@ -379,6 +393,7 @@
 			qdel(src)
 
 // Subtypes add what a brushing leaves behind (toothpaste, dentistry_modern.dm).
+/// Hook called after user cleans head H's teeth. Does nothing by default.
 /obj/item/weapon/tooth_cleaner/proc/after_cleaning(mob/living/human/user, obj/item/organ/external/head/H)
 	return
 
@@ -495,6 +510,7 @@
 	result = /obj/item/dentures/porcelain
 
 // Dentures and bridges can fly out with the teeth on a hard blow.
+/// Knocks out the head's false teeth where they may fall out. Returns FALSE if there is no owner.
 /obj/item/organ/external/head/proc/knock_out_prosthetics()
 	if (!owner)
 		return FALSE

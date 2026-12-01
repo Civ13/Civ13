@@ -7,6 +7,7 @@
 
 // Draws one wire to each partner in span_poles. A pair is drawn once, by the
 // pole whose reference sorts first, so two poles never stack the same wire.
+/// Redraws the overhead wire images between this pole and its linked poles.
 /obj/structure/power_point/pole/proc/update_span_overlays()
 	if (span_images)
 		overlays -= span_images

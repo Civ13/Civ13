@@ -116,6 +116,7 @@
 		return TRUE
 	return ..()
 
+/// Lights the pot's wick and starts its fuse for user.
 /obj/item/weapon/greek_fire_pot/proc/light(mob/user)
 	lit = TRUE
 	icon_state = "fire_pot_lit"
@@ -131,6 +132,7 @@
 		burst()
 
 // Shatters, spreading a 3x3 sheet of Greek fire where it is.
+/// Bursts the pot, spreading fire on nearby turfs. Returns the number of turfs set alight.
 /obj/item/weapon/greek_fire_pot/proc/burst()
 	if (QDELETED(src))
 		return 0
@@ -198,6 +200,7 @@
 	pump(user)
 
 // Pumps one jet down its facing; returns the tiles set burning.
+/// Pumps a jet of fire from the siphon for user when it has fuel and has cooled down. Returns the number of turfs burned.
 /obj/structure/greek_fire_siphon/proc/pump(mob/user)
 	if (world.time < next_shot)
 		to_chat(user, SPAN_WARNING("The pump is still drawing up the next charge."))
@@ -215,6 +218,7 @@
 	playsound(loc, 'sound/weapons/flamethrower.ogg', 80, TRUE)
 
 // The tiles ahead of the nozzle the jet reaches, stopping at the first wall.
+/// Sends a jet of fire along the siphon's facing direction. Returns the number of turfs burned.
 /obj/structure/greek_fire_siphon/proc/siphon_jet()
 	var/burned = 0
 	var/turf/T = get_turf(src)

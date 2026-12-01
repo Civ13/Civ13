@@ -38,6 +38,7 @@
 	..()
 	update_names()
 
+/// Updates the bomb's name and description depending on whether it is filled.
 /obj/item/weapon/aircraft_bomb/proc/update_names()
 	if (filled)
 		name = "aircraft bomb"
@@ -65,6 +66,7 @@
 
 // Bursts where it lies: a crater's worth on a deck, a breach's worth on a
 // hull wall beside it. An empty casing just clangs.
+/// Sets off the bomb at its turf. Returns FALSE if it is already going off.
 /obj/item/weapon/aircraft_bomb/proc/detonate()
 	if (going_off || QDELETED(src))
 		return FALSE
@@ -106,6 +108,7 @@
 	storage.max_storage_space = AIRCRAFT_BOMB_RACK_SLOTS * ITEM_SIZE_HUGE
 	storage.can_hold = list(/obj/item/weapon/aircraft_bomb)
 
+/// Returns the aircraft bombs held in the rack.
 /obj/structure/shellrack/bombs/proc/bombs()
 	. = list()
 	if (storage)
@@ -132,11 +135,13 @@
 
 // The nose section holds the gun and the wings the bombs; both are found in
 // the frames each time, so nothing on the axis has to be saved.
+/// Returns the aircraft's nose frame, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/nose_frame()
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/nose/center/N in frames())
 		return N
 	return null
 
+/// Returns the gun fitted in the nose, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/forward_gun()
 	var/obj/structure/vehicleparts/frame/N = nose_frame()
 	if (!N)
@@ -145,6 +150,7 @@
 		return G
 	return null
 
+/// Returns the bombs hung on the aircraft's hardpoints.
 /obj/structure/vehicleparts/axis/aircraft/proc/bombs()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in frames())
@@ -154,6 +160,7 @@
 
 // A hardpoint carries one store under it: a bomb, a rocket pod or a missile
 // (air_defence.dm), or a crop duster hopper (green_revolution.dm). Wings are hardpoints, and so are a helicopter's cabin sides.
+/// Returns TRUE when this frame can carry hung stores. FALSE by default.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/is_hardpoint()
 	return FALSE
 
@@ -163,6 +170,7 @@
 /proc/is_aircraft_store(obj/item/I)
 	return istype(I, /obj/item/weapon/aircraft_bomb) || istype(I, /obj/item/aircraft_rocket_pod) || istype(I, /obj/item/guided_missile) || istype(I, /obj/item/crop_duster_hopper)
 
+/// Returns the stores hung on this frame.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/hung_stores()
 	. = list()
 	for (var/obj/item/I in src)
@@ -172,6 +180,7 @@
 // What W fits into on this section, if anything: a store under a hardpoint,
 // taken down again with a wrench, or a fitting (air_defence.dm). TRUE when
 // it was handled.
+/// Handles item W used on the frame by H, such as hanging a store. Returns TRUE when handled.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/fitting_attackby(obj/item/W, mob/living/human/H)
 	if (!W || !H)
 		return FALSE
@@ -197,6 +206,7 @@
 		return TRUE
 	return FALSE
 
+/// Tells user what hangs under this frame or what could be hung there.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/hardpoint_examine(mob/user)
 	var/list/hung = hung_stores()
 	to_chat(user, hung.len ? "\A [hung[1]] hangs under \the [src]." : "A bomb, rocket pod, missile or crop duster hopper could be hung under \the [src].")
@@ -247,6 +257,7 @@
 
 // The turf the gun fires from: under the nose on the ground in low flight,
 // the nose's own tile on the ground. Null at cruise height.
+/// Returns the turf the nose gun fires from, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/gun_turf()
 	var/obj/structure/vehicleparts/frame/N = nose_frame()
 	var/turf/here = N ? get_turf(N) : null
@@ -261,6 +272,7 @@
 
 // Fires the forward gun along the heading. Returns null when it fired, else
 // why not.
+/// Fires the nose gun for user. Returns a refusal message when it cannot fire.
 /obj/structure/vehicleparts/axis/aircraft/proc/fire_guns(mob/living/user)
 	var/obj/item/weapon/gun/projectile/automatic/G = forward_gun()
 	if (!G)
@@ -290,6 +302,7 @@
 
 // Drops the first bomb hung under a wing onto the ground under the plane.
 // Returns null when it fell, else why not.
+/// Drops a hung bomb for user. Returns a refusal message when it cannot.
 /obj/structure/vehicleparts/axis/aircraft/proc/drop_bomb(mob/living/user)
 	var/list/hung = bombs()
 	if (!hung.len)

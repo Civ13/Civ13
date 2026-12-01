@@ -67,6 +67,7 @@
 
 // Tears the target down. A pulled-down wall or floor gives back half its
 // material, and nothing if it was already burning. Returns TRUE when it went.
+/// Pulls down target A with the hook, salvaging materials from coverings.
 /obj/item/weapon/fire_hook/proc/pull_down(atom/A, mob/user)
 	if (QDELETED(A) || !fire_hook_base_time(A))
 		return FALSE
@@ -83,6 +84,7 @@
 	qdel(A)
 	return TRUE
 
+/// Starts hooking target A for user and pulls it down when the delay finishes. Returns TRUE when A is hookable.
 /obj/item/weapon/fire_hook/proc/hook_target(atom/A, mob/user)
 	var/time = fire_hook_time(A)
 	if (!time || hooking)

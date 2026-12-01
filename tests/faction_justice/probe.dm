@@ -206,5 +206,32 @@ var/justice_p_runtime_error = FALSE
 	map.justice_normalize()
 	justice_p_check(!map.justice_case("Eagles", case_id), "malformed cases are dropped")
 
+	// Civil suits (faction_civil.dm).
+	var/list/debt = justice_law_make("Pay what you owe", "civil", "debt", "Distraint", "Ada Reeve", 0)
+	justice_p_check(justice_civil_remedies(debt, FALSE) ~= list("Damages", "Keep-off order", "Distraint") && ("Return of goods" in justice_civil_remedies(debt, TRUE)), "return of goods needs the defendant present")
+	var/jid = map.justice_judgment_add("Eagles", "cymiller", "Cy Miller", "adareeve", "Ada Reeve", 120)
+	justice_p_check(map.justice_judgment_pay("Eagles", jid, 20) == 100 && R["held"]["adareeve"] == 20, "a part payment is held for the creditor")
+	var/turf/payout = locate(6, 6, 1)
+	justice_p_check(map.justice_collect("Eagles", "adareeve", payout) == 20 && !R["held"]["adareeve"] && (locate(/obj/item/stack/money) in payout), "the creditor collects what the court holds")
+	justice_p_check(!map.justice_distrainable("Eagles", "adareeve").len, "no distraint until the court orders it")
+	R["judgments"][jid][7] = TRUE
+	justice_p_check(map.justice_distrainable("Eagles", "adareeve") ~= list(jid), "distraint once ordered")
+	// Garnishment: at most 49% per order, sold toward the judgment.
+	map.custom_company["Mill Co"] = list(list(A, 80, 0))
+	justice_p_check(map.justice_garnish("Eagles", jid, "Mill Co", 70, 60, A) == 49, "a garnishment takes at most 49%")
+	var/list/order = R["garnish"][1]
+	var/list/listing = null
+	for (var/list/LST in map.sales_registry)
+		if (LST.len >= 7 && LST[7] == order[1])
+			listing = LST
+	justice_p_check(listing && listing[4] == A && listing[2] == 49, "the stake is listed for sale in the debtor's name")
+	map.custom_company["Mill Co"][1][3] = 60 // the market credits the seller
+	justice_garnish_sold(listing, 60, "standard", A)
+	justice_p_check(map.custom_company["Mill Co"][1][3] == 0 && R["judgments"][jid][5] == 40 && R["held"]["adareeve"] == 60 && !length(R["garnish"]), "the sale pays the creditor, not the debtor")
+	map.justice_keepoff("Eagles", "cymiller", "Cy Miller", "1", 99)
+	justice_p_check(R["keepoff"]["cymiller"][3] <= recruitment_now() + 14 * 864000 + 1, "a keep-off order lasts at most 14 days")
+	R["civil_fee"] = 999
+	justice_p_check(map.justice_civil_fee("Eagles") == 50, "filing fees are capped")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

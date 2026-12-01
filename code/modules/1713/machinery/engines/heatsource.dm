@@ -80,6 +80,7 @@
 					return
 	..()
 
+/// Burns one unit of fuel while on, giving off pollution, and turns off when empty.
 /obj/structure/heatsource/proc/do_light()
 	if (on)
 		fuel--

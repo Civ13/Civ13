@@ -60,9 +60,11 @@ var/global/list/factory_active_mills = list()
 //////////////////////////////////////////////////////////////////////////////
 // Bloomery and blast furnace. Clay kilns work with molds and stay manual.
 
+/// Returns TRUE when the furnace can use factory ports.
 /obj/structure/furnace/proc/factory_port_ready()
 	return anchored && !istype(src, /obj/structure/furnace/kiln)
 
+/// Returns the list of item types the furnace outputs to factory ports.
 /obj/structure/furnace/proc/factory_output_types()
 	if (istype(src, /obj/structure/furnace/blast_furnace))
 		return list(/obj/item/stack/ore/iron_pig)
@@ -85,6 +87,7 @@ var/global/list/factory_active_mills = list()
 
 // Aim for enough fuel to fire the fullest load, so loading ore first
 // cannot leave the furnace stuck just short of ignition.
+/// Returns the maximum amount of fuel the furnace accepts from factory feeds.
 /obj/structure/furnace/proc/factory_fuel_limit()
 	return max(FACTORY_FURNACE_LIMIT, firing_fuel_cost_for(max(iron, FACTORY_FURNACE_LIMIT), iron_sand))
 
@@ -103,6 +106,7 @@ var/global/list/factory_active_mills = list()
 	return amount
 
 // Automation starts a smelt as soon as ore and enough fuel are loaded.
+/// Starts smelting when the furnace has ore and fuel and is not running.
 /obj/structure/furnace/proc/factory_try_start()
 	if (!on && iron > 0 && has_firing_fuel())
 		start_smelt()
@@ -120,6 +124,7 @@ var/global/list/factory_active_mills = list()
 
 /obj/structure/sawmill/powered/var/factory_logs = 0
 
+/// Returns TRUE when item I is an ordinary wood log the powered sawmill can take.
 /obj/structure/sawmill/powered/proc/factory_log_ok(obj/item/I)
 	if (!istype(I, /obj/item/stack/material/wood) || !factory_movable_item(I))
 		return FALSE
@@ -165,6 +170,7 @@ var/global/list/factory_active_mills = list()
 	return ..()
 
 // Cut one log from the hopper while anchored, powered and not cutting by hand.
+/// Cuts one buffered log into planks when the sawmill is anchored and powered.
 /obj/structure/sawmill/powered/proc/factory_cut()
 	if (factory_logs <= 0 || !isturf(loc))
 		factory_active_mills -= src

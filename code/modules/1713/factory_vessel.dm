@@ -74,10 +74,12 @@ var/global/list/fluid_vessels = list()
 /obj/structure/fluid_vessel/update_icon()
 	icon_state = stage == VESSEL_REACTING ? "distill_active" : (reagents && reagents.total_volume ? "distill" : "distill_empty")
 
+/// Returns the controlled reaction the vessel is set to, or null when no recipe is chosen.
 /obj/structure/fluid_vessel/proc/recipe()
 	return recipe_id ? controlled_reaction(recipe_id) : null
 
 // Whole batches of the recipe that fit, with room for its catalysts.
+/// Returns how many batches of the current recipe fit in the vessel at once.
 /obj/structure/fluid_vessel/proc/batch_count()
 	var/datum/chemical_reaction/R = recipe()
 	if (!R || !R.result || !R.required_reagents.len)
@@ -94,6 +96,7 @@ var/global/list/fluid_vessels = list()
 	return max(0, round((volume - catalysts) / per_batch))
 
 // Units of id the batch still needs.
+/// Returns how much more of reagent id the vessel needs to complete a batch.
 /obj/structure/fluid_vessel/proc/batch_want(id)
 	var/datum/chemical_reaction/R = recipe()
 	if (!R)
@@ -105,6 +108,7 @@ var/global/list/fluid_vessels = list()
 		want += R.catalysts[id]
 	return max(0, want - reagents.get_reagent_amount(id))
 
+/// Returns TRUE when the vessel holds everything needed for a batch of its recipe.
 /obj/structure/fluid_vessel/proc/batch_ready()
 	var/datum/chemical_reaction/R = recipe()
 	if (!R || batch_count() < 1)
@@ -115,18 +119,21 @@ var/global/list/fluid_vessels = list()
 	return TRUE
 
 // What is left once the batch's product and leftovers are out.
+/// Returns TRUE when reagent id is a catalyst that stays in the vessel when it is emptied.
 /obj/structure/fluid_vessel/proc/kept(id)
 	if (flushing)
 		return FALSE
 	var/datum/chemical_reaction/R = recipe()
 	return R && (id in R.catalysts)
 
+/// Returns TRUE when only kept reagents remain in the vessel.
 /obj/structure/fluid_vessel/proc/emptied()
 	for (var/datum/reagent/reagent in reagents.reagent_list)
 		if (reagent.volume > 0.01 && !kept(reagent.id))
 			return FALSE
 	return TRUE
 
+/// Releases the vessel's power draw and marks it unpowered.
 /obj/structure/fluid_vessel/proc/vessel_release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
@@ -134,6 +141,7 @@ var/global/list/fluid_vessels = list()
 
 // A finished batch keeps its power reservation until the next step, so one
 // grid's capacity runs only one batch per step.
+/// Moves the vessel to new_stage, releasing power unless keep_power is set, and refreshes its network.
 /obj/structure/fluid_vessel/proc/set_stage(new_stage, keep_power = FALSE)
 	stage = new_stage
 	react_steps = 0
@@ -145,12 +153,14 @@ var/global/list/fluid_vessels = list()
 	update_icon()
 
 // Run the batch. A recipe that cannot proceed consumes nothing and waits.
+/// Runs one reaction of the current recipe. Returns TRUE when it produced something.
 /obj/structure/fluid_vessel/proc/react_batch()
 	var/datum/chemical_reaction/R = recipe()
 	if (!R || !chemical_reagents_list[R.result] || !R.can_happen(reagents))
 		return FALSE
 	return R.process(reagents) > 0
 
+/// Runs one vessel update, moving between filling, reacting and emptying stages.
 /obj/structure/fluid_vessel/proc/vessel_step()
 	if (!anchored || !isturf(loc))
 		vessel_release_power()
@@ -228,6 +238,7 @@ var/global/list/fluid_vessels = list()
 		to_chat(user, SPAN_NOTICE("\The [src] now runs nothing."))
 
 // A new recipe flushes whatever the old one left behind, catalysts included.
+/// Sets the vessel recipe to id, flushing the vessel when it already holds reagents.
 /obj/structure/fluid_vessel/proc/set_recipe(id)
 	if (id == recipe_id)
 		return

@@ -97,6 +97,7 @@
 /obj/structure/bed/persistence_runtime_var(key)
 	return key == "furniture_refit_busy" || ..()
 
+/// Draws the modular furniture from its shape, finish and upholstery. Returns TRUE when it has a shape.
 /obj/structure/bed/proc/render_modular_furniture()
 	if (!modular_furniture_shape) return FALSE
 	var/list/slots = furniture_upholstery_slots(modular_furniture_shape)
@@ -108,6 +109,7 @@
 	// the padded armchair and does not fit the wooden frame drawn here.
 	return TRUE
 
+/// Removes both upholstery parts from the furniture and refunds them.
 /obj/structure/bed/proc/strip_modular_upholstery()
 	if (!modular_furniture_shape) return
 	var/turf/site = get_turf(src)
@@ -116,12 +118,14 @@
 	furniture_upholstery_a = null
 	furniture_upholstery_b = null
 
+/// Returns TRUE when the furniture is unoccupied and H may still refit it.
 /obj/structure/bed/proc/modular_refit_ready(mob/living/human/H, obj/item/W, turf/site, datum/save_epoch)
 	return !buckled_mob && furniture_refit_ready(src, H, W, site, save_epoch)
 
 /proc/furniture_refit_ready(atom/movable/F, mob/living/human/H, obj/item/W, turf/site, datum/save_epoch)
 	return isturf(site) && !QDELETED(F) && !QDELETED(H) && !QDELETED(W) && F.loc == site && H.Adjacent(F) && W.loc == H && (W == H.l_hand || W == H.r_hand) && !H.incapacitated() && H.can_use_hands() && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && save_epoch == persistence_admission_identity && crafting_node_allowed(H, "basic_furniture")
 
+/// Handles using item W on the modular furniture's upholstery for user. Returns TRUE when it was handled.
 /obj/structure/bed/proc/modular_upholstery_click(obj/item/W, mob/user)
 	if (!modular_furniture_shape) return FALSE
 	var/kind = furniture_upholstery_material(W)
@@ -142,6 +146,7 @@
 	furniture_refit_busy = FALSE
 	return TRUE
 
+/// Lets H choose a part of the furniture and refit its upholstery with item W.
 /obj/structure/bed/proc/refit_modular_upholstery(mob/living/human/H, obj/item/W, turf/site, datum/save_epoch, kind)
 	var/list/slots = furniture_upholstery_slots(modular_furniture_shape)
 	var/choice = WWinput(H, "Which part do you want to work on?", "Upholstery", null, slots)
@@ -162,6 +167,7 @@
 		return
 	commit_modular_upholstery(W, site, index, previous, kind, record)
 
+/// Commits a new upholstery record to the chosen part and refunds the old one. Returns TRUE on success.
 /obj/structure/bed/proc/commit_modular_upholstery(obj/item/W, turf/site, index, previous, kind, record)
 	if (!modular_furniture_shape || (index != 1 && index != 2) || loc != site || !isturf(site))
 		return FALSE
@@ -229,6 +235,7 @@
 	furniture_refit_busy = FALSE
 	return TRUE
 
+/// Lets H refit the stool seat with item W.
 /obj/item/weapon/stool/wood/modular/proc/refit_modular_seat(mob/living/human/H, obj/item/W, turf/site, datum/save_epoch, kind)
 	var/previous = furniture_upholstery_a
 	if (!kind && !previous)
@@ -245,6 +252,7 @@
 		return
 	commit_modular_seat(W, site, previous, kind, record)
 
+/// Commits a new seat upholstery record and refunds the old one. Returns TRUE on success.
 /obj/item/weapon/stool/wood/modular/proc/commit_modular_seat(obj/item/W, turf/site, previous, kind, record)
 	if (!isturf(site) || loc != site || furniture_upholstery_a != previous || !furniture_upholstery_pay(W, previous, kind, record))
 		return FALSE

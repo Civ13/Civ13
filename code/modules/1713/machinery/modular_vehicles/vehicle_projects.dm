@@ -36,6 +36,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 // What each stage of a project is called on this press: part -> list(stage
 // name, piece name).
+/// Returns the names used for each stage of a piece by piece project.
 /obj/structure/car_workshop/proc/project_words()
 	return list(
 		"frames" = list("Chassis", "chassis section"),
@@ -50,6 +51,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 // The piece plan for model, made from the press's ordinary costs, so a
 // project costs exactly what a one-go assembly does.
+/// Returns the piece plan for model, or null if it cannot be built piece by piece.
 /obj/structure/car_workshop/proc/project_plan(model)
 	if (!piece_projects || !(model in models()))
 		return null
@@ -105,6 +107,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 // Where the parts of model stand in the bay: "dx,dy" from the press -> part
 // paths, the same cells complete_assembly() fills.
+/// Returns the layout used to build model piece by piece, or null.
 /obj/structure/car_workshop/proc/project_layout(model)
 	var/key = "[type]|[model]"
 	if (vehicle_project_layouts[key])
@@ -153,17 +156,21 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 		var/list/C = splittext(coords, ",")
 		.["[1 + size - width + text2num(C[1]) - 1],[text2num(C[2])]"] = layout[coords]
 
+/// Returns the piece plan of the current project, or null.
 /obj/structure/car_workshop/proc/get_project_plan()
 	return project ? project_plan(project) : null
 
+/// Returns TRUE when every piece of the current project is done.
 /obj/structure/car_workshop/proc/project_finished()
 	var/datum/piece_plan/P = get_project_plan()
 	return P && !P.next_piece(project_done)
 
+/// Returns the materials still needed for the current piece.
 /obj/structure/car_workshop/proc/project_needed()
 	var/datum/piece_plan/P = get_project_plan()
 	return P ? P.still_needed(project_done, project_paid) : list()
 
+/// Returns a text status of the current project.
 /obj/structure/car_workshop/proc/project_status()
 	var/datum/piece_plan/P = get_project_plan()
 	if (!P)
@@ -173,6 +180,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	return P.progress_text(project_done, project_paid)
 
 // Why a project for model could not start here, or null.
+/// Returns the reason H cannot start a project for model, or null if allowed.
 /obj/structure/car_workshop/proc/project_refusal(model, mob/living/human/H)
 	if (!piece_projects || !project_plan(model) || !project_layout(model))
 		return "The [name] cannot build a [model] piece by piece."
@@ -190,6 +198,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 // What a project for model will cost in all once started in hull, for the
 // confirmation before the jig is set up (costs() only applies the hull of a
 // project already under way).
+/// Returns the materials needed to start model, using the given hull.
 /obj/structure/car_workshop/proc/project_start_cost(model, hull = null)
 	var/list/spec = works_spec(model)
 	if (spec && hull == "aluminium")
@@ -197,6 +206,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 		return works_hull_cost(works_cost.Copy(), spec["gun"], hull)
 	return costs(model)
 
+/// Starts a piece by piece project for model with the given hull.
 /obj/structure/car_workshop/proc/start_project(model, hull = null)
 	project = model
 	var/list/hulls = hull_choices(model)
@@ -207,6 +217,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 // Gives up the project: what was fitted is taken apart and its materials
 // stacked by the workshop. Returns what was given back (material -> amount).
+/// Abandons the current project and returns the refunded materials.
 /obj/structure/car_workshop/proc/abandon_project()
 	var/datum/piece_plan/P = get_project_plan()
 	. = P ? piece_refund(P.spent(project_done, project_paid), get_turf(src)) : list()
@@ -217,6 +228,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	clear_project_frames()
 
 // One piece is fitted once it is fully paid.
+/// Advances the project to the next piece once all its materials are paid. Returns FALSE if more are needed.
 /obj/structure/car_workshop/proc/project_piece_paid()
 	var/list/left = project_needed()
 	if (left.len)
@@ -227,6 +239,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	return TRUE
 
 // Pays from a stack. Returns the amount taken.
+/// Pays materials from stack S toward the current piece. Returns the amount used.
 /obj/structure/car_workshop/proc/project_pay(obj/item/stack/S)
 	var/datum/piece_plan/P = get_project_plan()
 	if (!P)
@@ -237,6 +250,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	return result[1]
 
 // Pays one free wheel. TRUE when it was taken.
+/// Pays the wheel W into the current piece. Returns TRUE if it was accepted.
 /obj/structure/car_workshop/proc/project_pay_wheel(obj/structure/vehicleparts/movement/W)
 	var/list/needed = project_needed()
 	var/key = workshop_wheel_key(W)
@@ -247,10 +261,12 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 	project_piece_paid()
 	return TRUE
 
+/// Runs the delay for fitting a piece by H, using the mechanic skill. Returns TRUE if completed.
 /obj/structure/car_workshop/proc/wait_for_piece(mob/living/human/H, atom/target)
 	return do_after(H, trade_time(H, VEHICLE_PIECE_TIME, "mechanic"), target || src)
 
 // A player brings a stack or a wheel to the press or to the vehicle in the bay.
+/// Adds item I to the project for H. Returns TRUE if the item was handled.
 /obj/structure/car_workshop/proc/project_add(mob/living/human/H, atom/movable/I, atom/target)
 	if (busy || !istype(H) || QDELETED(I))
 		return FALSE
@@ -291,6 +307,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 // The finished project goes through the press's ordinary assembly: its
 // materials are credited to the stock and spent by complete_assembly(), so
 // cars get their keys and planes their empty tank exactly as in one go.
+/// Rolls the finished project out of the bay as a vehicle for H. Returns null if it cannot.
 /obj/structure/car_workshop/proc/roll_out_project(mob/living/human/H)
 	if (busy || !project_finished())
 		return null
@@ -334,6 +351,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 
 // Menu entries for projects: label -> action. With H, models whose own
 // research H lacks are left out.
+/// Returns the project menu options available to H.
 /obj/structure/car_workshop/proc/project_options(mob/living/human/H = null)
 	. = list()
 	if (!piece_projects)
@@ -349,6 +367,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 		.["Roll out the [project]"] = "roll out"
 	.["Abandon the [project]"] = "abandon"
 
+/// Handles a project menu action chosen by H, such as rolling out or abandoning.
 /obj/structure/car_workshop/proc/project_action(mob/living/human/H, action)
 	if (action == "roll out")
 		roll_out_project(H)
@@ -424,6 +443,7 @@ var/global/list/vehicle_project_layouts = list() // "type|model" -> layout
 		return
 	return ..()
 
+/// Removes all project frame markers from the bay.
 /obj/structure/car_workshop/proc/clear_project_frames()
 	for (var/obj/structure/vehicle_project_part/F in project_frames.Copy())
 		F.workshop = null
@@ -518,6 +538,7 @@ var/global/list/vehicle_project_wheel_cache = list() // wheel and seat looks by 
 
 // Lays out the bay for the project as it stands. Each stage covers the
 // vehicle from the back row to the front, a share per piece fitted.
+/// Redraws the project frame markers in the bay to match the project progress.
 /obj/structure/car_workshop/proc/update_project_frames()
 	clear_project_frames()
 	var/datum/piece_plan/P = get_project_plan()

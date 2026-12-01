@@ -56,7 +56,7 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('justice_court_near(src)', trial.split('justice_pick_case(', 1)[0])
         tail = trial.split('// Everything is checked again after the prompts.', 1)[1]
         self.assertIn('justice_court_near(src)', tail)
-        self.assertIn('justice_can_judge(faction, src, "criminal")', tail)
+        self.assertIn('justice_can_judge(faction, src, book)', tail)
         self.assertIn('justice_recusal(C, justice_judge_account())', tail)
 
     def test_law_prompts_keep_controls_separate_from_stored_text(self):
@@ -94,6 +94,20 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('/mob/living/human/verb/court_summons()', cases)
         for define in ('JUSTICE_HEARING_WAIT', 'JUSTICE_CASE_FINE_MAX', 'JUSTICE_CASE_RANGE'):
             self.assertIn(f'#undef {define}', cases)
+
+    def test_civil_suits(self):
+        civil = read('code/game/mob/groups/faction_civil.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_civil.dm"', read('civ13.dme'))
+        self.assertIn('#define JUSTICE_GARNISH_PERCENT 49', civil)
+        self.assertIn('#define JUSTICE_GARNISH_DAYS 7', civil)
+        self.assertIn('#define JUSTICE_FEE_MAX 50', civil)
+        self.assertIn('justice_garnish_sold(L, ord_price, req_currency, SELLER)', read('code/modules/1713/marketplace.dm'))
+        self.assertIn('collect_judgment(user)', read('code/game/mob/groups/faction_treasury.dm'))
+        self.assertIn('/mob/living/human/verb/bring_suit()', civil)
+        self.assertIn('justice_civil_normalize(R)', self.text)
+        hearing = read('code/game/mob/groups/faction_court_cases.dm').split('/mob/living/human/proc/justice_hold_hearing(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('justice_civil_carry_out(faction, id, C, sentence, amount, items, A)', hearing)
+        self.assertNotIn('tax', civil.split('/mob/living/human/proc/justice_set_fee(', 1)[1].split('\n/', 1)[0].replace('never taxes', ''))
 
     def test_papers_escape_player_text(self):
         for proc in ('/proc/justice_warrant_text(', '/proc/justice_judgment_text('):

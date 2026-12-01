@@ -31,6 +31,7 @@ var/global/list/fluid_meters = list()
 	fluid_meters |= src
 	update_icon()
 
+/// Returns the fluid network of the pipe on this tile, or null.
 /obj/structure/fluid_meter/proc/network()
 	for (var/obj/structure/fluid_pipe/P in loc)
 		if (P.network)
@@ -81,6 +82,7 @@ var/global/list/fluid_meters = list()
 		roles += "taking"
 	return roles.len ? jointext(roles, " and ") : "idle"
 
+/// Returns a list of text lines describing the attached pipe network.
 /obj/structure/fluid_meter/proc/report()
 	var/datum/fluid_network/N = network()
 	if (!N)

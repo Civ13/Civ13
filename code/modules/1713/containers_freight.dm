@@ -92,6 +92,7 @@
 	forks(usr)
 
 // Lifts the crate the forks face, or sets the load down there. Returns the message.
+/// Raises or lowers the forklift forks for user, picking up or setting down its load in front.
 /obj/structure/vehicle/motorcycle/forklift/proc/forks(mob/user)
 	var/turf/front = get_step(src, dir)
 	var/message
@@ -153,15 +154,18 @@
 	return ..()
 
 // One haul's worth of power from the grid.
+/// Returns TRUE when the crane can draw the power it needs.
 /obj/structure/container_crane/proc/crane_powered()
 	powerneeded = CONTAINER_CRANE_POWER
 	. = powersource && draw_cable_power()
 	powerneeded = 0
 
+/// Plays the crane's working animation.
 /obj/structure/container_crane/proc/working()
 	flick("container_crane_on", src)
 
 // Hoists C; null on success, otherwise why not.
+/// Hoists crate C onto the spreader. Returns an error message on failure.
 /obj/structure/container_crane/proc/hoist(obj/structure/closet/crate/C)
 	if (held)
 		return "The spreader already holds \the [held]."
@@ -177,6 +181,7 @@
 	return null
 
 // Sets the load down on T; null on success, otherwise why not.
+/// Sets the held container down on turf T. Returns an error message on failure.
 /obj/structure/container_crane/proc/set_down(turf/T)
 	if (!held)
 		return "The spreader is empty."
@@ -193,6 +198,7 @@
 	return null
 
 // Free tiles within reach, labelled by where they lie from the crane.
+/// Returns the turfs within reach where the held container can be set down.
 /obj/structure/container_crane/proc/set_down_choices()
 	. = list()
 	for (var/turf/T in range(CONTAINER_CRANE_REACH, src))

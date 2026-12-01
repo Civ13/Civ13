@@ -77,6 +77,7 @@
 		return 5
 	return 4
 
+/// Opens the gunsmith design interface for user if they are allowed to design.
 /obj/structure/gunbench/proc/show_gunsmith_ui(mob/user)
 	var/mob/living/human/H = user
 	if (!istype(H) || importing)
@@ -87,6 +88,7 @@
 
 // The skill the bench asks before a new gun is designed, by hand or
 // from a design code.
+/// Returns TRUE when H has the crafting skill needed to design a new gun.
 /obj/structure/gunbench/proc/can_design(mob/living/human/H)
 	if (H.getStatCoeff("crafting") < 2.5 && map.civilizations)
 		to_chat(H, "You don't have the skills to design a new gun! Use an existing blueprint.")
@@ -95,6 +97,7 @@
 
 // What the design asks for next: 1 to 4 are the part steps, then "caliber",
 // "appearance", "look" and "name". null when no gun is being designed.
+/// Returns the current design stage number of the gun on the bench, or null with no gun.
 /obj/structure/gunbench/proc/design_stage()
 	if (!current_gun)
 		return null
@@ -109,6 +112,7 @@
 	return "name"
 
 // The choices a stage offers at this tech band, as choice = label shown.
+/// Returns the list of part choices offered at the given design stage for the technology band.
 /obj/structure/gunbench/proc/design_options(stage, band)
 	. = list()
 	switch (stage)
@@ -323,12 +327,14 @@
 	bench_action(H, href_list)
 	return TRUE
 
+/// Opens the rechambering interface for user when a gun is loaded for rechambering.
 /obj/structure/gunbench/proc/show_rechamber_ui(mob/user)
 	if (!rechambering_gun)
 		return
 	ui_interact(user, "rechamber")
 
 // Calibers the bench can convert this gun into.
+/// Returns the caliber choices a gun P can be rechambered to.
 /obj/structure/gunbench/proc/rechamber_options(obj/item/weapon/gun/projectile/P)
 	var/list/caliber_options = list()
 	if (istype(P, /obj/item/weapon/gun/projectile/custom))
@@ -363,6 +369,7 @@
 				caliber_options = list("7.62x39mm intermediate rifle","5.56x45mm intermediate rifle")
 	return caliber_options
 
+/// Converts gun P to the chosen caliber after a timed action by H.
 /obj/structure/gunbench/proc/do_rechamber(var/obj/item/weapon/gun/projectile/P, var/choice, var/mob/living/human/H)
 	to_chat(H, "You start converting \the [P] into [choice]...")
 	playsound(loc, 'sound/effects/gunbench.ogg', 100, TRUE)
@@ -381,6 +388,7 @@
 			P.desc = "[split_desc[1]]. Rechambered into [choice]."
 	rechambering_gun = null
 
+/// Handles a bench interface action sent by H in href_list, such as starting, choosing parts or rechambering.
 /obj/structure/gunbench/proc/bench_action(mob/living/human/H, list/href_list)
 	var/band = gunsmith_tech_band(H)
 
@@ -709,6 +717,7 @@
 	show_gunsmith_ui(H)
 	return
 
+/// Builds a gun from the blueprint bpsource using the materials on the bench, if there are enough.
 /obj/structure/gunbench/proc/assemble_from_blueprint(var/mob/living/user = null, var/obj/item/blueprint/gun/bpsource = null)
 	if (!bpsource)
 		return
@@ -810,6 +819,7 @@
 	loaded = list()
 	chambered = null
 
+/// Completes the custom gun once all four design steps are done, setting its final stats.
 /obj/item/weapon/gun/projectile/custom/proc/finish()
 	if (step != 4)
 		qdel(src)
@@ -1123,6 +1133,7 @@
 // alone. good_mags is a list of types, which region travel cannot carry, so a
 // gun rebuilt after a trip or a load sets it again here; otherwise it keeps
 // the empty list a new gun starts with and no magazine fits.
+/// Sets which magazine types fit this gun based on its receiver type.
 /obj/item/weapon/gun/projectile/custom/proc/set_magazine_compatibility()
 	good_mags = list()
 	switch (receiver_type)
@@ -1457,6 +1468,7 @@
 	return ..()
 
 
+/// Works the pump on a pump-action custom gun, ejecting the chambered shell.
 /obj/item/weapon/gun/projectile/custom/proc/pump(mob/M as mob)
 	if (receiver_type == "Pump-Action")
 		playsound(M, 'sound/weapons/guns/interact/shotgun_pump.ogg', 60, TRUE)

@@ -36,6 +36,7 @@
 	return key == "released_at" || key == "winding" || ..()
 
 // Deciseconds of fall the weight still has.
+/// Returns how much fall distance the counterweight has left.
 /obj/structure/workshop_machine/mover/counterweight/proc/fall_left()
 	if (!released)
 		return stored
@@ -43,6 +44,7 @@
 		released_at = world.time
 	return max(0, stored - (world.time - released_at))
 
+/// Sets whether the counterweight is released. Returns FALSE if unchanged.
 /obj/structure/workshop_machine/mover/counterweight/proc/set_released(want)
 	if (want == released)
 		return FALSE
@@ -75,6 +77,7 @@
 	set_released(!released)
 	H.visible_message(SPAN_NOTICE("[H] [released ? "lets off" : "sets"] the brake of \the [src]."), SPAN_NOTICE("You [released ? "let off" : "set"] the brake."))
 
+/// Lets H crank the counterweight up, adding stored fall.
 /obj/structure/workshop_machine/mover/counterweight/proc/wind(mob/living/human/H)
 	if (winding || !anchored)
 		examine(H, 1)
@@ -91,6 +94,7 @@
 	add_fall(COUNTERWEIGHT_WIND_FALL)
 	to_chat(H, SPAN_NOTICE("You crank the weight up."))
 
+/// Adds amount of stored fall to the counterweight, up to its maximum.
 /obj/structure/workshop_machine/mover/counterweight/proc/add_fall(amount)
 	stored = min(COUNTERWEIGHT_MAX_FALL, fall_left() + amount)
 	if (released)
@@ -116,6 +120,7 @@
 	return key == "last_burn" || ..()
 
 // Burns the fuel used since it was last asked.
+/// Burns fuel in the steam engine for the time since it last burned.
 /obj/structure/workshop_machine/mover/steam_engine/proc/burn()
 	var/minutes = last_burn ? (world.time - last_burn) / 600 : 0
 	last_burn = world.time
@@ -200,6 +205,7 @@
 	set_running(!running)
 	user.visible_message(SPAN_NOTICE("[user] [running ? "sets \the [src] running" : "stops \the [src]"]."), SPAN_NOTICE("You [running ? "set \the [src] running" : "stop \the [src]"]."))
 
+/// Starts or stops the cam drum depending on want.
 /obj/structure/mechanism/cam_drum/proc/set_running(want)
 	running = want
 	if (running)
@@ -211,6 +217,7 @@
 		update_icon()
 
 // Pulls the next cord if the drum is driven; TRUE when it pulled one.
+/// Advances the cam drum by one step, driving its linked mechanisms.
 /obj/structure/mechanism/cam_drum/proc/cam_step()
 	var/list/entries = mechanism_link_offsets(links)
 	var/factor = (anchored && isturf(loc)) ? mechanical_drive_factor(src) : 1
@@ -270,6 +277,7 @@
 	..(user, distance)
 	to_chat(user, SPAN_NOTICE("It is [closed ? "closed: the device here can draw power" : "open: the device here has no power"]."))
 
+/// Opens or closes the relay depending on want. Returns FALSE if unchanged.
 /obj/structure/mechanism_relay/proc/set_closed(want)
 	if (want == closed)
 		return FALSE

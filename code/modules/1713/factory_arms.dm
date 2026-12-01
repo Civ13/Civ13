@@ -101,6 +101,7 @@ var/global/list/factory_active_arms = list()
 	var/atom/A = type
 	return initial(A.name)
 
+/// Returns the item the arm is holding, or null.
 /obj/structure/factory_arm/proc/held_item()
 	for (var/obj/item/I in contents)
 		return I
@@ -147,6 +148,7 @@ var/global/list/factory_active_arms = list()
 	set src in oview(1)
 	arm_turn(usr, -90)
 
+/// Turns the arm by angle for user if it is switched off. Returns TRUE when it turned.
 /obj/structure/factory_arm/proc/arm_turn(mob/user, angle)
 	if (!isliving(user) || user.incapacitated())
 		return FALSE
@@ -172,25 +174,31 @@ var/global/list/factory_active_arms = list()
 	filter_type = null
 	to_chat(usr, SPAN_NOTICE("You clear \the [src]'s filter."))
 
+/// Adds the arm to the active list so it is processed.
 /obj/structure/factory_arm/proc/arm_wake()
 	if (!QDELETED(src))
 		factory_active_arms |= src
 
+/// Removes the arm from the active list so it stops being processed.
 /obj/structure/factory_arm/proc/arm_sleep()
 	factory_active_arms -= src
 
+/// Stops the arm, releases its power draw and marks it unpowered.
 /obj/structure/factory_arm/proc/arm_stop()
 	arm_sleep()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
+/// Returns the turf behind the arm, from which it picks items up.
 /obj/structure/factory_arm/proc/source_turf()
 	return get_step(src, turn(dir, 180))
 
+/// Returns the turf in front of the arm, where it puts items down.
 /obj/structure/factory_arm/proc/target_turf()
 	return get_step(src, dir)
 
+/// Returns TRUE when the arm's filter allows item I, optionally only of type kind.
 /obj/structure/factory_arm/proc/wanted(obj/item/I, kind = null)
 	if (can_filter && !filter_type && !filter_optional)
 		return FALSE
@@ -199,6 +207,7 @@ var/global/list/factory_active_arms = list()
 	return !filter_type || istype(I, filter_type)
 
 // Where an item would go in front: a port that takes it, else a clear floor.
+/// Finds where item I can be placed in front of the arm. Returns an accepting object or turf, or null.
 /obj/structure/factory_arm/proc/find_target(obj/item/I)
 	var/turf/T = target_turf()
 	if (!T || T.density)
@@ -218,6 +227,7 @@ var/global/list/factory_active_arms = list()
 
 // Lift an item from behind into the arm. Ports come first, then loose items.
 // kind limits it to one exact type, for the later lifts of a batch.
+/// Takes a suitable item from the source turf, optionally of type kind. Returns the result of the pick up, or FALSE.
 /obj/structure/factory_arm/proc/pick_up(kind = null)
 	var/turf/T = source_turf()
 	if (!T)
@@ -239,6 +249,7 @@ var/global/list/factory_active_arms = list()
 	return FALSE
 
 // Set the held item down in front. A partial insert keeps the rest held.
+/// Places item I at its target in front of the arm. Returns TRUE when it was placed.
 /obj/structure/factory_arm/proc/put_down(obj/item/I)
 	var/atom/target = find_target(I)
 	if (!target)
@@ -248,6 +259,7 @@ var/global/list/factory_active_arms = list()
 	var/obj/O = target
 	return O.factory_insert(I, turn(dir, 180)) > 0
 
+/// Runs one swing cycle of the arm: checks power and timing, then moves an item.
 /obj/structure/factory_arm/proc/arm_step()
 	if (!on || !anchored || !isturf(loc))
 		arm_status = "off"

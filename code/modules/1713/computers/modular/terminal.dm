@@ -18,6 +18,7 @@
 
 // The working host this terminal runs on, or null. Hosts are never terminals,
 // so working this out never asks another terminal for its host.
+/// Returns the operational host computer on the network offering terminals, or null.
 /obj/structure/modular_computer/terminal/proc/host()
 	if (!network_card() || lan_fault() != "")
 		return null
@@ -27,6 +28,7 @@
 			return M
 	return null
 
+/// Returns how many other terminals on the network are switched on.
 /obj/structure/modular_computer/terminal/proc/seats_taken(obj/structure/modular_computer/host)
 	. = 0
 	var/datum/data_network/N = lan()

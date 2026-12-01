@@ -73,6 +73,7 @@
 	return "Raise the collective (Climb) to spool the rotor up and lift off."
 
 // Whether it is in the air with the rotor driven: free to hover and pivot.
+/// Returns TRUE when the helicopter is airborne with a working engine.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/hovering()
 	return airborne() && check_engine()
 
@@ -97,6 +98,7 @@
 	return TRUE
 
 // The rotor is up to speed: lift off if the engine still runs.
+/// Finishes the rotor spool-up and attempts take off. Returns FALSE if it cannot lift off.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/finish_spool()
 	if (QDELETED(src) || !spooling)
 		return FALSE
@@ -134,6 +136,7 @@
 		return FALSE
 	return vertical_landing(down)
 
+/// Lands the helicopter straight down onto the level below, gently with a running engine or roughly without one.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/vertical_landing(down)
 	// With the engine dead it is an autorotation touchdown: hard on the skids.
 	if (!check_engine())
@@ -193,6 +196,7 @@
 	addtimer(CALLBACK(src, PROC_REF(flight_watch_tick)), 1 SECOND)
 
 // One second of autorotation. TRUE once the helicopter is down.
+/// Runs one second of engine-out autorotation, adjusting rotor speed and sinking the helicopter.
 /obj/structure/vehicleparts/axis/aircraft/helicopter/proc/autorotate()
 	stall_seconds++
 	if (stall_seconds == 1)
@@ -438,6 +442,7 @@ var/global/list/aircraft_huey_layout = aircraft_huey_layout_table()
 	..()
 	addtimer(CALLBACK(src, PROC_REF(build)), 1)
 
+/// Builds a Huey helicopter at this spawner's turf, then deletes the spawner.
 /obj/effect/aircraft_spawner/huey/proc/build()
 	build_huey(get_turf(src))
 	qdel(src)

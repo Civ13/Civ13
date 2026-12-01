@@ -53,6 +53,7 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	icon_state = "glass_bench"
 
 // The fuelled furnace beside the bench the gather is reheated in, or null.
+/// Returns a fuelled furnace next to the bench, or null.
 /obj/structure/workshop_machine/glass_bench/proc/glory_hole()
 	for (var/obj/structure/furnace/F in range(1, src))
 		if (!QDELETED(F) && F.fuel >= GLASS_BENCH_FUEL && Adjacent(F))
@@ -60,6 +61,7 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 	return null
 
 // A save or load can finish while the picker or batch is still waiting.
+/// Returns TRUE when H can keep working glass S at the bench.
 /obj/structure/workshop_machine/glass_bench/proc/glass_worker_ready(mob/living/human/H, obj/item/stack/material/glass/S, datum/admission)
 	return !persistence_admission_changed(admission) && !QDELETED(H) && worker_ready(H, S) && isturf(H.loc) && Adjacent(H)
 
@@ -96,6 +98,7 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 		return
 	blow_wares(H, I, choices[picked], picked, admission)
 
+/// Blows ware from glass S for H, one piece at a time while glass and fuel last. Returns the number made.
 /obj/structure/workshop_machine/glass_bench/proc/blow_wares(mob/living/human/H, obj/item/stack/material/glass/S, ware, label, datum/admission)
 	if (busy || !glass_worker_ready(H, S, admission))
 		return 0
@@ -152,6 +155,7 @@ var/global/list/masons_saw_cuts = masons_saw_cuts_table()
 		return
 	saw_blocks(H, I)
 
+/// Saws stone S into blocks for H. Returns the number of cuts made.
 /obj/structure/workshop_machine/masons_saw/proc/saw_blocks(mob/living/human/H, obj/item/stack/material/S)
 	if (busy || !worker_ready(H, S))
 		return 0

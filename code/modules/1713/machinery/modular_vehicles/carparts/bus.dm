@@ -55,6 +55,7 @@
 	anchored = TRUE
 	layer = 2.9
 
+/// Returns the walkable vehicle frame on this stair's turf, or null.
 /obj/structure/vehicle_stairs/proc/deck_frame()
 	for (var/obj/structure/vehicleparts/frame/F in loc)
 		if (F.axis && vehicle_deck_walkable(F))

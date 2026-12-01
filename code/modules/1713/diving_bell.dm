@@ -88,9 +88,11 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	LAZYREMOVE(diving_bells, src)
 	return ..()
 
+/// Returns TRUE when the bell is on the seabed.
 /obj/structure/diving_bell/proc/on_seabed()
 	return sea_layer_cell(get_turf(src)) ? TRUE : FALSE
 
+/// Returns text describing how much air the bell holds.
 /obj/structure/diving_bell/proc/air_text()
 	return "It holds about [round(air / 60)] minute\s of air."
 
@@ -99,6 +101,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	to_chat(user, SPAN_NOTICE(air_text()))
 
 // One second of breathing for a diver in it. TRUE when the bell gave it.
+/// Uses one unit of air while on the seabed. Returns FALSE when there is none.
 /obj/structure/diving_bell/proc/breathe()
 	if (air <= 0 || !on_seabed())
 		return FALSE
@@ -106,6 +109,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	return TRUE
 
 // Why the bell can't go down from here, or null.
+/// Returns the reason the bell cannot be lowered, or null when it can.
 /obj/structure/diving_bell/proc/lower_refusal()
 	if (on_seabed())
 		return "it is already on the seabed"
@@ -117,6 +121,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	return null
 
 // Sends it down, with the swimmers beside it. TRUE once down.
+/// Lowers the bell to the seabed. Returns FALSE when it cannot.
 /obj/structure/diving_bell/proc/lower()
 	if (lower_refusal())
 		return FALSE
@@ -132,6 +137,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	forceMove(B)
 	return TRUE
 
+/// Returns the reason the bell cannot be raised, or null when it can.
 /obj/structure/diving_bell/proc/raise_refusal()
 	if (!on_seabed())
 		return "it is not on the seabed"
@@ -142,6 +148,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	return null
 
 // Hauls it up. At the surface it fills with fresh air.
+/// Raises the bell to the surface and refills its air. Returns FALSE when it cannot.
 /obj/structure/diving_bell/proc/raise()
 	if (raise_refusal())
 		return FALSE
@@ -192,6 +199,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 	return ..()
 
 // One stroke. Returns how many hoses and bells it fed.
+/// Pumps air through the connected hoses. Returns the number supplied.
 /obj/structure/diving_air_pump/proc/stroke()
 	. = 0
 	for (var/obj/item/pressure_tank/air_hose/A in hoses)
@@ -263,6 +271,7 @@ var/global/list/diving_bells // every diving bell in the world; lazy
 		pump = null
 	return ..()
 
+/// Connects this air hose to pump P.
 /obj/item/pressure_tank/air_hose/proc/couple(obj/structure/diving_air_pump/P)
 	if (pump && pump != P && pump.hoses)
 		pump.hoses -= src
