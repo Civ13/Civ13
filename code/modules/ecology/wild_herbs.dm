@@ -28,6 +28,7 @@
 	var/sprigs = WILD_HERB_SPRIGS
 	var/sprig_type = null
 	var/use_hint = ""
+	var/seed_weight = 3 // relative chance among the herbs of a climate when patches are seeded
 	var/tmp/sprig_regrow_pending = FALSE
 	var/tmp/sprig_busy = FALSE
 
@@ -360,7 +361,31 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 			return list("temperate", "semiarid")
 		if (/obj/structure/wild/flowers/wild_herb/wormwood)
 			return list("temperate", "semiarid", "taiga")
+		// Poison plants (poisons.dm)
+		if (/obj/structure/wild/flowers/wild_herb/poison/hemlock)
+			return list("temperate", "taiga")
+		if (/obj/structure/wild/flowers/wild_herb/poison/aconite)
+			return list("temperate", "taiga", "tundra")
+		if (/obj/structure/wild/flowers/wild_herb/poison/nightshade)
+			return list("temperate", "semiarid")
+		if (/obj/structure/wild/flowers/wild_herb/poison/foxglove)
+			return list("temperate")
+		if (/obj/structure/wild/flowers/wild_herb/poison/death_cap)
+			return list("temperate", "taiga")
+		if (/obj/structure/wild/flowers/wild_herb/poison/strychnos)
+			return list("jungle")
 	return list()
+
+// Picks one herb type, weighted by seed_weight, so poison plants stay rarer
+// than the medicinal herbs they grow among.
+/proc/wild_herb_pick(list/types)
+	if (!types || !types.len)
+		return null
+	var/list/weights = list()
+	for (var/path in types)
+		var/obj/structure/wild/flowers/wild_herb/H = path
+		weights[path] = max(1, initial(H.seed_weight))
+	return pickweight(weights)
 
 /proc/wild_herb_site_ok(turf/T)
 	if (!T || ecology_ground(T) != ECO_GRASS)
@@ -392,7 +417,7 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 			continue
 		if (!force_visible && ecology_visible_to_players(site, WILD_HERB_SEED_VIEW_MARGIN))
 			continue
-		var/path = pick(wild_herb_types_for(ecology_outdoor_climate(site)))
+		var/path = wild_herb_pick(wild_herb_types_for(ecology_outdoor_climate(site)))
 		new path(site)
 		planted++
 		needed--
