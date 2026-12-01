@@ -1932,6 +1932,7 @@
 #include "code\modules\persistence\train_transfer_codec.dm"
 #include "code\modules\persistence\train_transfer.dm"
 #include "code\modules\persistence\train_edge_crossing.dm"
+#include "code\modules\persistence\train_journeys.dm"
 #include "code\modules\persistence\train_edge_approach.dm"
 #include "code\modules\persistence\train_escrow.dm"
 #include "code\modules\persistence\train_arrival.dm"
