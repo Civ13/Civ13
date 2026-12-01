@@ -277,6 +277,13 @@ var/global/list/region_travel_carry_types = list(
 	var/list/condition = region_travel_condition()
 	if(condition)
 		P["condition"] = condition
+	// Religion and what a god gave them (region_travel_faith.dm).
+	var/list/faith = region_travel_faith()
+	if(faith)
+		P["faith"] = faith
+	var/list/divine = region_travel_divine()
+	if(divine)
+		P["divine"] = divine
 	// Accolade progress (accolades.dm): time played, seasons, time in the faction.
 	var/list/progress = accolade_progress_clean(accolade_progress)
 	if(progress.len)
@@ -357,6 +364,12 @@ var/global/list/region_travel_carry_types = list(
 	if("condition" in P)
 		if(!islist(P["condition"])) return null
 		P["condition"] = region_travel_condition_clean(P["condition"])
+	for(var/field in list("faith", "divine"))
+		if((field in P) && !islist(P[field])) return null
+	if("faith" in P)
+		P["faith"] = region_travel_faith_clean(P["faith"])
+	if("divine" in P)
+		P["divine"] = region_travel_divine_clean(P["divine"])
 	if(("study_field_lock" in P) && !isnum(P["study_field_lock"])) return null
 	if(("trade_lock" in P) && !isnum(P["trade_lock"])) return null
 	if(("study_interest" in P) && !(P["study_interest"] in scholar_disciplines)) return null
@@ -629,6 +642,10 @@ var/global/list/region_travel_carry_types = list(
 		H.accolade_progress = progress
 	if(islist(P["condition"]))
 		H.region_travel_restore_condition(P["condition"])
+	if(islist(P["faith"]))
+		H.region_travel_restore_faith(P["faith"])
+	if(islist(P["divine"]))
+		H.region_travel_restore_divine(P["divine"])
 	if(isnum(P["study_field_lock"]))
 		H.study_field_lock = P["study_field_lock"]
 	if(isnum(P["trade_lock"]))
