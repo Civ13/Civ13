@@ -1052,6 +1052,14 @@ var/floor_probe_waits = 0
 	probe_check(findtext(doc_view, "died about 5 minutes ago") && findtext(doc_view, "defibrillator") || findtext(doc_view, "too late"), "medics see the time and whether a revive could work: [doc_view]")
 	probe_check(findtext(plain_view, "died about 5 minutes ago") && !findtext(plain_view, "defibrillator") && !findtext(plain_view, "too late"), "others see only the time: [plain_view]")
 
+// Record camera changes without attaching a network client.
+/mob/living/human/overwatch_probe
+	var/atom/recorded_eye
+
+/mob/living/human/overwatch_probe/reset_view(atom/eye)
+	recorded_eye = eye
+	return ..()
+
 /proc/eleventh_batch_checks()
 	// Helmet cameras
 	probe_check("helmet_camera" in icon_states('icons/obj/cmss13_ports.dmi'), "the helmet camera has a sprite")
@@ -1064,7 +1072,8 @@ var/floor_probe_waits = 0
 	// Overwatch
 	map.civilizations = FALSE
 	scout.faction_text = "Red"
-	var/mob/living/human/lt = probe_human(5, 27, "Overwatch Officer")
+	var/mob/living/human/overwatch_probe/lt = new(locate(5, 27, 1))
+	lt.real_name = "Overwatch Officer"
 	lt.faction_text = "Red"
 	var/datum/job/OJ = new
 	OJ.is_officer = TRUE
@@ -1091,6 +1100,19 @@ var/floor_probe_waits = 0
 	HC.helmet_camera_fitted = FALSE
 	probe_check(L.check_eye(lt) < 0 && !L.watching, "a removed camera cuts the feed")
 	HC.helmet_camera_fitted = TRUE
+
+	grunt.equip_to_slot_or_del(new /obj/item/clothing/head/helmet(grunt), slot_head)
+	probe_check(grunt.fit_helmet_camera(), "the second friendly camera is ready")
+	var/obj/item/overwatch_laptop/second_laptop = new(lt)
+	probe_check(lt.put_in_inactive_hand(second_laptop), "the officer holds a laptop in each hand")
+	probe_check(L.start_watching(lt, scout) && lt.recorded_eye == scout, "the first laptop shows the scout feed")
+	lt.swap_hand()
+	probe_check(lt.get_active_hand() == second_laptop && second_laptop.start_watching(lt, grunt) && lt.recorded_eye == grunt, "the officer switches to a second laptop and feed")
+	probe_check(!L.watcher && !L.watching && !L.watch_from && L.icon_state == "laptop_close", "switching laptops clears the previous feed")
+	lt.swap_hand()
+	probe_check(lt.get_active_hand() == L && lt.drop_item() && lt.using_object == second_laptop && lt.recorded_eye == grunt && second_laptop.check_eye(lt) == 0, "dropping the previous laptop preserves the active feed")
+	lt.swap_hand()
+	probe_check(lt.get_active_hand() == second_laptop && lt.drop_item() && !lt.using_object && !lt.recorded_eye, "dropping the active laptop still restores the officer's own view")
 
 	// Assistant gunner
 	var/obj/item/weapon/gun/projectile/automatic/stationary/MG = new(locate(25, 12, 1))
