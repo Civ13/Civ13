@@ -252,8 +252,11 @@ var/list/coefflist = list()
 // RuCiv13 3c1ee1fa: forced relocation bypasses living.Move's cone refresh.
 // Preserve forceMove's result; vehicle transactions refresh after final geometry.
 /mob/living/human/forceMove(atom/destination, var/special_event, list/throw_hop_token = null)
+	var/atom/cover_origin = loc
 	var/turf/origin = get_turf(src)
 	. = ..(destination, special_event, throw_hop_token)
+	if (. && loc != cover_origin)
+		update_directional_cover()
 	var/turf/target = get_turf(src)
 	if (!. || !target || origin == target)
 		return .
@@ -1406,6 +1409,7 @@ var/list/coefflist = list()
 	if (loc != old_location)
 		reset_corpse_decay_age()
 		process_static_roofs() // show or hide roofs on the step, not the next Life()
+		update_directional_cover()
 	if (human_subtile_pulse)
 		return .
 	if (subtile_pull_ownership.owners[src])
