@@ -268,7 +268,7 @@
 "/client:control_civilizationbot": ["", "Admin verb to check, start or restart the bot service on a Linux host, when allowed by config and host settings.", "CivilizationBot Service"],
 "/client:count_objects_all": ["", "Mapping verb that counts objects of a chosen type in the whole world.", "Count Objects All"],
 "/client:count_objects_on_z_level": ["", "Mapping verb that counts objects of a chosen type on a chosen z-level.", "Count Objects On Level"],
-"/client:courts_admin": ["", "Shows an admin the faction courts, their law allowances and pending requests.", "Courts"],
+"/client:courts_admin": ["", "Faction courts: law allowances and requests.", "Courts"],
 "/client:crossroads_loot_report": ["", "Admin verb that reports the state of the loot pads on this map.", "Loot Pad Report"],
 "/client:crossroads_reroll_loot_pads": ["", "Admin verb that rerolls the loot on every loot pad of this map.", "Reroll Loot Pads"],
 "/client:deadmin": ["", "Temporarily removes this client's admin rights. Returns TRUE."],

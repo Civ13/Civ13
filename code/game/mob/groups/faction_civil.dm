@@ -114,7 +114,7 @@
 	var/list/R = justice_record(court)
 	for (var/id in R["judgments"])
 		var/list/row = R["judgments"][id]
-		if (row[7] && faction_house_same(row[3], creditor))
+		if (row[7] && faction_house_same(row[3], creditor) && !justice_paused(court, row[1])) // appeals: faction_appeals.dm
 			. += id
 
 // --- Garnishment of company stakes -----------------------------------------------------------

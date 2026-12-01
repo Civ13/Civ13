@@ -100,7 +100,7 @@
 	. = 0
 	for (var/court in justice_courts_at(T))
 		var/list/laws = justice_signal_laws(court, trigger)
-		if (!laws.len || justice_can_judge(court, offender, "criminal"))
+		if (!laws.len || map.justice_frozen(court) || justice_can_judge(court, offender, "criminal"))
 			continue
 		var/mob/living/human/V = victim
 		if (istype(V) && justice_outlaw_at(V, get_turf(V)) == court) // faction_binding.dm
@@ -177,7 +177,7 @@
 		for (var/court in courts)
 			var/list/R = map.justice_record(court)
 			var/list/order = R["keepoff"][account]
-			if (account && islist(order) && order[3] > recruitment_now() && map.land_plot_at(T))
+			if (account && islist(order) && order[3] > recruitment_now() && map.land_plot_at(T) && !justice_paused(court, account))
 				var/list/at = map.land_plot_at(T)
 				if (at[1] == court && at[2] == order[2])
 					justice_crime_signal(H, "keepoff")
