@@ -60,7 +60,10 @@ var/global/list/region_edge_spans = list()
 	if (!shard_group || !shard_group.enabled || !istext(shard_group.region))
 		return null
 	var/list/links = world_links[shard_group.region]
-	return length(links) ? links : null
+	if (length(links))
+		return links
+	// The colonies of a body (code/modules/space/space_body_links.dm).
+	return space_body_links(shard_group.region)
 
 /proc/region_edge_dir(side)
 	switch (side)

@@ -2224,6 +2224,7 @@
 #include "code\modules\space\orbit_world.dm"
 #include "code\modules\space\orbit_eva.dm"
 #include "code\modules\space\orbit_station.dm"
+#include "code\modules\space\space_body_links.dm"
 #include "code\modules\space\orbital_flight.dm"
 #include "code\modules\space\orbit_upkeep.dm"
 #include "code\modules\space\orbit_wear.dm"

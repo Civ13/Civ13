@@ -71,6 +71,8 @@
 	title = "Mars"
 	// z 1 is unformed rock that forms as it is dug (dug_underground.dm).
 	underground_compiled_z = 1
+	// The surface (z 2) is the level walked over a linked edge (space_body_links.dm).
+	edge_crossing_z = 2
 	description = "A cold red world with thin, unbreathable air. Settlers live in sealed habitats and walk the surface in pressure suits."
 	battle_name = "settlement of Mars"
 	mission_start_message = "<big>A cold red world with thin, unbreathable air. Settlers who land here live in sealed habitats and walk the surface in pressure suits.</big>"
