@@ -60,6 +60,7 @@
 				tally += AC.slowdown
 	if (shoes)
 		tally += shoes.slowdown
+	tally -= armour_fit_relief() // armourer.dm
 	tally += wet_clothes_slowdown()
 	tally += hold_it_in_slowdown()
 	tally += armor_plate_slowdown()

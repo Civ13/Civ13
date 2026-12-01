@@ -21,7 +21,7 @@
 #define MOUSE_FLEA_SLEEP_CHANCE 10
 #define MOUSE_FLEA_DIG_CHANCE 25
 
-var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine")
+var/global/list/mouse_bait_poisons = list("arsenic", "cyanide", "solanine", "rat_poison")
 
 /obj/map_metadata
 	var/mouse_fleas = TRUE // flea-ridden nests can spread plague in eras 2-3

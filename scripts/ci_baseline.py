@@ -1484,6 +1484,13 @@ SUITES = {
         'shared_paths': ('code/modules/1713/weapons/guns/bow.dm', 'code/modules/research_tree/research_node.dm',
                          'config/crafting/material_recipes_global.txt', 'civ13.dme',
                          'icons/mob/items/lefthand_guns.dmi', 'icons/mob/items/righthand_guns.dmi')},
+    # Armourer's bench: fit armour to its wearer and rebuild worn armour.
+    'armourer': {'files': ('tests/armourer/test_armourer.py',),
+        'paths': ('tests/armourer/', 'code/game/objects/structures/blacksmithing/armourer.dm',
+                  'tests/sprites/create_assembly_benches.py', 'icons/obj/assembly_benches.dmi'),
+        'shared_paths': ('code/game/mob/living/carbon/human/human_movement.dm', 'code/modules/1713/movement_check.dm',
+                         'code/game/objects/armor_families.dm', 'code/modules/research_tree/research_node.dm',
+                         'config/crafting/material_recipes_global.txt', 'civ13.dme')},
     # Extra work-tool heads, stone heads and rehafting at the tool assembly workbench.
     'tool_heads': {'files': ('tests/tool_heads/test_tool_heads.py',),
         'paths': ('tests/tool_heads/', 'code/game/objects/structures/blacksmithing/tool_heads.dm',
@@ -3437,6 +3444,9 @@ SUITES = {
                   'code/modules/research_tree/book_interface.dm', 'code/modules/research_tree/book_research.dm', 'code/modules/research_tree/era_loss.dm',
                   'code/modules/research_tree/scholar_tools.dm', 'code/modules/research_tree/trade_learning.dm',
                   'code/modules/research_tree/_research_tree_defines.dm')},
+    'poisons': {'files': ('tests/poisons/test_poisons.py',),
+        'paths': ('tests/poisons/', 'code/modules/reagents/poisons.dm', 'icons/farming/poison_plants.dmi',
+                  'tests/sprites/create_poison_plants.py')},
     'wild_herbs': {'files': ('tests/wild_herbs/test_wild_herbs.py',),
         'paths': ('tests/wild_herbs/', 'code/modules/ecology/wild_herbs.dm', 'icons/farming/humanity_wild_herbs.dmi',
                   'icons/obj/food/food.dmi')},

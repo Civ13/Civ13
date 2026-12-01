@@ -28,6 +28,7 @@
 	var/sprigs = WILD_HERB_SPRIGS
 	var/sprig_type = null
 	var/use_hint = ""
+	var/seed_weight = 3 // relative chance among the herbs of a climate when patches are seeded
 	var/tmp/sprig_regrow_pending = FALSE
 	var/tmp/sprig_busy = FALSE
 
@@ -205,7 +206,6 @@ var/global/list/wild_herb_list = list()
 
 // Shared by every steepable herb: turns water in an open container held by
 // or next to the user into the same amount of tea.
-/// Steeps a herb in an open container of water held or adjacent to user, turning amount of water into reagent. Returns TRUE on success.
 /proc/herb_steep_into(source_name, obj/vessel, mob/user, reagent, amount, message)
 	if (!reagent || !user || QDELETED(vessel) || amount <= 0)
 		return FALSE
@@ -322,7 +322,6 @@ var/global/wild_herb_seed_wait = 0
 var/global/wild_herb_seed_report = ""
 var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a save or load
 
-/// Starts the one-time seeding of wild herb patches once the round and ecology allow it.
 /proc/wild_herb_seed_check()
 	if (wild_herb_seed_state || !map || !map.ecology_wildlife)
 		return
@@ -335,7 +334,6 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 	wild_herb_seed_state = 1
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(wild_herb_seed_run)), 1)
 
-/// Runs the wild herb seeding pass and records whether it completed or must retry.
 /proc/wild_herb_seed_run()
 	wild_herb_seed_patches()
 	// A save or load cut the pass short: wait again and retry once it is over,
@@ -343,7 +341,6 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 	wild_herb_seed_state = wild_herb_seed_interrupted ? 0 : 2
 
 // Herb types that grow in a climate.
-/// Returns the wild herb types that grow in the given climate.
 /proc/wild_herb_types_for(climate)
 	. = list()
 	if (!climate)
@@ -352,7 +349,6 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 		if (climate in wild_herb_climates(path))
 			. += path
 
-/// Returns the climates in which the wild herb type path grows.
 /proc/wild_herb_climates(path)
 	switch (path)
 		if (/obj/structure/wild/flowers/wild_herb/yarrow)
@@ -365,9 +361,32 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 			return list("temperate", "semiarid")
 		if (/obj/structure/wild/flowers/wild_herb/wormwood)
 			return list("temperate", "semiarid", "taiga")
+		// Poison plants (poisons.dm)
+		if (/obj/structure/wild/flowers/wild_herb/poison/hemlock)
+			return list("temperate", "taiga")
+		if (/obj/structure/wild/flowers/wild_herb/poison/aconite)
+			return list("temperate", "taiga", "tundra")
+		if (/obj/structure/wild/flowers/wild_herb/poison/nightshade)
+			return list("temperate", "semiarid")
+		if (/obj/structure/wild/flowers/wild_herb/poison/foxglove)
+			return list("temperate")
+		if (/obj/structure/wild/flowers/wild_herb/poison/death_cap)
+			return list("temperate", "taiga")
+		if (/obj/structure/wild/flowers/wild_herb/poison/strychnos)
+			return list("jungle")
 	return list()
 
-/// Returns TRUE when turf T is open grass in a climate where some wild herb can grow.
+// Picks one herb type, weighted by seed_weight, so poison plants stay rarer
+// than the medicinal herbs they grow among.
+/proc/wild_herb_pick(list/types)
+	if (!types || !types.len)
+		return null
+	var/list/weights = list()
+	for (var/path in types)
+		var/obj/structure/wild/flowers/wild_herb/H = path
+		weights[path] = max(1, initial(H.seed_weight))
+	return pickweight(weights)
+
 /proc/wild_herb_site_ok(turf/T)
 	if (!T || ecology_ground(T) != ECO_GRASS)
 		return FALSE
@@ -376,7 +395,6 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 	return !ecology_site_blocked(T)
 
 // Samples the registered grass turfs instead of walking the world.
-/// Plants wild herb patches on suitable grass until the target count is reached.
 /proc/wild_herb_seed_patches(force_visible = FALSE)
 	var/herbs = 0
 	for (var/obj/structure/wild/flowers/wild_herb/H in wild_herb_list)
@@ -399,7 +417,7 @@ var/global/wild_herb_seed_interrupted = FALSE // the last pass stopped for a sav
 			continue
 		if (!force_visible && ecology_visible_to_players(site, WILD_HERB_SEED_VIEW_MARGIN))
 			continue
-		var/path = pick(wild_herb_types_for(ecology_outdoor_climate(site)))
+		var/path = wild_herb_pick(wild_herb_types_for(ecology_outdoor_climate(site)))
 		new path(site)
 		planted++
 		needed--

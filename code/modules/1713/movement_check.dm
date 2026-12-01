@@ -65,6 +65,7 @@
 	movement_check_add(., "bulky clothing or armour", worn)
 	if (shoes)
 		movement_check_add(., "your [shoes.name]", shoes.slowdown)
+	movement_check_add(., "armour fitted for you", -armour_fit_relief())
 	movement_check_add(., "wet clothes (wring them out or dry off by a fire)", wet_clothes_slowdown())
 	movement_check_add(., "armour plates", armor_plate_slowdown())
 	if (istype(back, /obj/item/weapon/storage/backpack))

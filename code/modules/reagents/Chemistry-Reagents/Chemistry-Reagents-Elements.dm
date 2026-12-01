@@ -351,9 +351,12 @@
 	color = "#80b692"
 	atomic_nr = 33
 	chemical_symbol = "As"
+	metabolism = REM * 0.1 // a slow poison: a lethal dose works over several minutes
 
 /datum/reagent/arsenic/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	M.adjustToxLoss(20 * removed)
+	if (prob(2) && ishuman(M))
+		M.vomit()
 
 /datum/reagent/selenium
 	name = "Selenium"

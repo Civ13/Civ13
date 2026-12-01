@@ -11,6 +11,8 @@ and the bowyer's bench joins them in the same style:
   toolsmith_bench   an iron-topped bench with ingots, a hammer and a pickaxe
   bowyer_bench      a stave drawn on a tillering tree, a coil of bowstring and a
                     strung bow leaning on the bench
+  armourer_bench    a stake anvil and planishing hammer, a steel breastplate, a
+                    helm, a mail shirt and buckled straps hung over the front
 
 Every pixel is placed by this script from a fixed palette (Pillow only); no
 external or generated artwork. The timber, leather, iron and steel colours are
@@ -28,7 +30,7 @@ from PIL import Image, ImageDraw, PngImagePlugin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_clay_lime_fire import Frame, TIMBER, IRON, HIDE, STONE, CLAY, plank  # noqa: E402
-from create_machine_shop import STEEL  # noqa: E402
+from create_machine_shop import STEEL, BRASS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = ROOT / 'icons/obj/assembly_benches.dmi'
@@ -301,6 +303,80 @@ def bowyer_bench():
     return f
 
 
+def armourer_bench():
+    f = Frame()
+    bench(f)
+    # stake anvil at the left: an iron T-stake driven into a stump
+    f.rect(3, 15, 8, 18, TIMBER[2])
+    f.hline(3, 8, 15, TIMBER[1])
+    f.vline(8, 16, 18, TIMBER[3])
+    f.pts(TIMBER[4], (5, 17), (6, 16))                      # end-grain checks
+    f.rect(5, 11, 6, 14, IRON[1])
+    f.vline(5, 11, 14, IRON[0])
+    f.hline(2, 9, 9, IRON[0])                               # the stake's face
+    f.hline(3, 8, 10, IRON[1])
+    f.pts(IRON[2], (8, 10), (9, 9), (6, 14))
+    f.put(2, 9, STEEL[1])                                   # worn horn tip
+    # planishing hammer resting on the stake, handle to the right
+    f.rect(5, 6, 7, 8, STEEL[1])
+    f.vline(5, 6, 8, STEEL[0])
+    f.hline(5, 7, 8, STEEL[2])
+    f.hline(8, 11, 7, ASH[0])
+    f.put(11, 7, ASH[2])
+    # a steel breastplate stood on the bench: neck roll, arm holes, a keeled
+    # chest, a waist strap and two fauld lames
+    rows = {7: (14, 20), 8: (15, 19), 9: (14, 20), 10: (13, 21),
+            11: (13, 21), 12: (13, 21), 13: (14, 20), 14: (14, 20),
+            15: (13, 21), 16: (13, 21), 17: (12, 22), 18: (12, 22)}
+    f.pts(STEEL[0], (14, 6), (15, 6))                       # shoulders
+    f.pts(STEEL[2], (19, 6), (20, 6))
+    f.pts(HIDE[1], (14, 5), (15, 5), (19, 5), (20, 5))      # shoulder straps
+    f.pts(HIDE[3], (15, 4), (20, 4))
+    for y, (x0, x1) in rows.items():
+        for x in range(x0, x1 + 1):
+            c = STEEL[1]
+            if x <= x0 + 1:
+                c = STEEL[0]
+            elif x >= x1 - 1:
+                c = STEEL[2]
+            f.put(x, y, c)
+    f.pts(STEEL[0], (16, 9), (16, 10), (16, 11), (16, 12), (15, 10), (15, 11))   # glint
+    f.vline(17, 8, 13, STEEL[0])                            # keel
+    f.vline(18, 8, 13, STEEL[2])
+    f.hline(15, 19, 7, STEEL[0])                            # rolled neck
+    f.put(20, 7, STEEL[2])
+    f.hline(14, 20, 14, HIDE[2])                            # waist strap
+    f.pts(HIDE[1], (14, 14), (15, 14))
+    f.pts(BRASS[0], (17, 14))                               # buckle
+    f.hline(13, 21, 16, IRON[1])                            # lame laps
+    f.hline(12, 22, 18, STEEL[2])
+    f.pts(IRON[0], (13, 17), (21, 17), (14, 15), (20, 15))  # rivets
+    # an open-faced helm at the right
+    f.hline(26, 27, 12, STEEL[0])
+    f.hline(25, 28, 13, STEEL[1])
+    f.rect(24, 14, 29, 18, STEEL[1])
+    f.pts(STEEL[0], (25, 13), (24, 14), (25, 14), (24, 15), (24, 16))
+    f.pts(STEEL[2], (28, 13), (29, 14), (29, 15), (29, 16), (29, 17), (29, 18), (28, 18))
+    f.rect(25, 15, 27, 17, IRON[2])                         # face opening
+    f.vline(26, 14, 17, STEEL[0])                           # nasal
+    f.hline(24, 29, 18, STEEL[2])
+    # a mail shirt hung over the front edge
+    for y in range(19, 27):
+        for x in range(8, 15):
+            if y == 26 and x % 2:
+                continue                                    # dagged hem
+            f.put(x, y, STEEL[1] if (x + y) % 2 else IRON[1])
+    f.hline(8, 14, 19, STEEL[0])
+    f.vline(14, 20, 25, IRON[2])
+    # leather straps with buckles hung from the apron
+    for x, end in ((18, 26), (21, 24)):
+        f.vline(x, 22, end, HIDE[0])
+        f.vline(x + 1, 22, end, HIDE[2])
+        f.pts(BRASS[0], (x, end), (x + 1, end))
+    f.outline()
+    return f
+
+
 def states():
     """[(state, frame)] in sheet order."""
     return [
@@ -310,6 +386,7 @@ def states():
         ('fletcher_bench', fletcher_bench()),
         ('toolsmith_bench', toolsmith_bench()),
         ('bowyer_bench', bowyer_bench()),
+        ('armourer_bench', armourer_bench()),
     ]
 
 
