@@ -134,6 +134,33 @@ class HiveForageTests(unittest.TestCase):
         self.assertEqual(forage_points([self.crop(10) for _ in range(17)]), 16)
 
 
+    def test_managed_hive_types_share_forage_growth_and_bounds(self):
+        kept = HIVES.read_text(encoding='utf-8')
+        framed = SOURCE.read_text(encoding='utf-8')
+        forage_full = int(re.search(r'^#define KEPT_HIVE_FORAGE_FULL (\d+)', kept, re.M)[1])
+        growth = adapter.project(kept, '/proc/bee_colony_strength_after_forage', 'strength, forage_fraction',
+                                 {'max': max, 'min': min})
+        for source, kind, field, next_step in (
+            (kept, 'kept_hive', 'strength', 'if (combs <'),
+            (framed, 'beehive', 'bee_count', 'if (frames && !closed)'),
+        ):
+            tick = adapter.extract(source, f'/obj/structure/{kind}/proc/colony_tick')
+            start = tick.index('\t\tvar/f = ')
+            end = tick.index('\t\t' + next_step, start)
+            growth_step = ''.join(line[1:] + '\n' for line in tick[start:end].splitlines())
+            project_tick = adapter.project('/proc/project_tick()\n' + growth_step + f'\treturn {field}\n',
+                                           '/proc/project_tick', f'{field}, forage', {
+                                               'KEPT_HIVE_FORAGE_FULL': forage_full,
+                                               'bee_forage_full': lambda: forage_full,
+                                               'bee_colony_strength_after_forage': growth,
+                                           })
+            for strength, fraction, expected in (
+                (40, 0.0, 39), (1, 0.0, 1), (40, 0.099, 39),
+                (40, 0.1, 40.4), (40, 0.5, 42), (99, 1.0, 100),
+            ):
+                with self.subTest(hive=kind, strength=strength, forage_fraction=fraction):
+                    self.assertAlmostEqual(project_tick(strength, fraction * forage_full), expected)
+
     def test_swarming_debits_only_if_a_recoverable_cluster_is_placed(self):
         root = Path(__file__).resolve().parents[1]
         kept = (root / 'code/modules/1713/kept_hives.dm').read_text(encoding='utf-8')

@@ -254,10 +254,7 @@ var/global/list/frame_hives = list()
 			forage = bee_forage_points(src)
 			forage_at = world.time
 		var/f = forage / bee_forage_full()
-		if (f < 0.1)
-			bee_count = max(bee_count - 1, 1)
-		else
-			bee_count = min(bee_count + 4 * f, 100)
+		bee_count = bee_colony_strength_after_forage(bee_count, f)
 		if (frames && !closed)
 			// An open hive is chilled and robbed; the bees only defend it.
 			f *= 0.25
