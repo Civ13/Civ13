@@ -98,6 +98,7 @@
 	spawn(30)
 		update()
 
+/// Refreshes the HUD text showing the area and coordinates of the player.
 /obj/screen/areashow/proc/update()
 	if (!parentmob || !src)
 		return
@@ -128,6 +129,7 @@
 	spawn(100)
 		update()
 
+/// Refreshes the HUD text showing the time until the area closes.
 /obj/screen/areaclosing/proc/update()
 	if (!parentmob || !src)
 		return
@@ -158,6 +160,7 @@
 	spawn(100)
 		update()
 
+/// Refreshes the HUD text showing how many players are alive, repeating.
 /obj/screen/playersleft/proc/update()
 	if (!parentmob || !src)
 		return

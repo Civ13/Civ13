@@ -67,6 +67,7 @@ var/global/list/polar_stations = null
 	return ..()
 
 // Why it is not working, or null when it is.
+/// Returns the reason the station is not working, or null when it is.
 /obj/structure/polar_station/proc/idle_reason()
 	if (!polar_land())
 		return "It only works on Antarctica."
@@ -79,12 +80,14 @@ var/global/list/polar_stations = null
 		return "Nobody is keeping it."
 	return null
 
+/// Returns the conscious, connected people near the station.
 /obj/structure/polar_station/proc/crew()
 	. = list()
 	for (var/mob/living/human/H in range(POLAR_STATION_CREW_RANGE, src))
 		if (H.stat == CONSCIOUS && H.client)
 			. += H
 
+/// Returns TRUE when the station is working.
 /obj/structure/polar_station/proc/working()
 	return isnull(idle_reason())
 
@@ -95,6 +98,7 @@ var/global/list/polar_stations = null
 	to_chat(user, "It has written [logs_written] polar log\s.")
 
 // One step at each change of the time of day.
+/// Runs one step of the station's work. Returns FALSE when it is not working.
 /obj/structure/polar_station/proc/polar_step()
 	if (!polar_night())
 		winter_logs = 0
@@ -114,6 +118,7 @@ var/global/list/polar_stations = null
 				to_chat(H, SPAN_NOTICE("You have kept \the [src] through the polar night: a winter-over."))
 	return TRUE
 
+/// Writes a new station log paper on the station's turf.
 /obj/structure/polar_station/proc/write_log()
 	var/turf/T = get_turf(src)
 	logs_written++
@@ -186,6 +191,7 @@ var/global/list/polar_stations = null
 	var/obj/item/ice_core/C = drill_core(H)
 	to_chat(H, SPAN_NOTICE("You draw up \a [C]."))
 
+/// Returns the reason the drill cannot drill now, or null.
 /obj/structure/ice_core_drill/proc/drill_refusal()
 	if (!polar_land() || !polar_ice_ground(get_turf(src)))
 		return "\The [src] has to stand on the ice of Antarctica."
@@ -194,6 +200,7 @@ var/global/list/polar_stations = null
 	return null
 
 // One core from the next ICE_CORE_STEP metres.
+/// Drills the next ice core, spawning it on the drill's turf for H.
 /obj/structure/ice_core_drill/proc/drill_core(mob/living/human/H)
 	depth = min(ICE_CORE_MAX, depth + ICE_CORE_STEP)
 	var/obj/item/ice_core/C = new(get_turf(src))

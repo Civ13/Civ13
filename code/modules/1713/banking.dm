@@ -138,12 +138,15 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 /obj/structure/closet/crate/bank_counter/can_open()
 	return !locked
 
+/// Returns the bank's name, or a default if it has none.
 /obj/structure/closet/crate/bank_counter/proc/bank_title()
 	return length(bank_name) ? bank_name : "the bank"
 
+/// Returns TRUE when H is the account holder who keeps this bank.
 /obj/structure/closet/crate/bank_counter/proc/is_keeper(mob/living/human/H)
 	return istype(H) && length(owner_account) && faction_roster_account(H) == owner_account
 
+/// Returns the list of metal coin stacks held in the bank's vault.
 /obj/structure/closet/crate/bank_counter/proc/stock()
 	var/list/stacks = list()
 	var/atom/holder = opened ? loc : src
@@ -152,6 +155,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 			stacks += M
 	return stacks
 
+/// Returns the total worth of the coins in the vault.
 /obj/structure/closet/crate/bank_counter/proc/vault_worth()
 	var/worth = 0
 	for (var/obj/item/stack/money/M in stock())
@@ -159,15 +163,18 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	return round(worth, 0.1)
 
 // TRUE when the vault can pay worth exactly enough in whole coins.
+/// Returns TRUE when the vault can pay out worth.
 /obj/structure/closet/crate/bank_counter/proc/can_pay(worth)
 	return worth <= 0 || coin_pay_from(stock(), worth, null, TRUE) >= worth - 0.05
 
+/// Returns the next unused serial number and advances the counter.
 /obj/structure/closet/crate/bank_counter/proc/new_serial()
 	. = "[next_serial]"
 	next_serial++
 
 // ---- Deposits ----
 
+/// Returns what the deposit note with the given serial is currently worth, with interest.
 /obj/structure/closet/crate/bank_counter/proc/note_value(serial)
 	var/list/N = notes[serial]
 	if (!islist(N))
@@ -176,6 +183,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	return round(N["worth"] * (1 + N["rate"] / 100 * days), 0.1)
 
 // Writes a note for worth at rate and hands it to user. Returns the note.
+/// Writes a deposit note of worth at rate for user. Returns the note paper, or null.
 /obj/structure/closet/crate/bank_counter/proc/write_note(worth, rate, mob/living/human/user)
 	if (worth < 0.1 || notes.len >= BANK_BOOKS_MAX)
 		return null
@@ -192,6 +200,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	return P
 
 // The coin goes in the vault and the depositor gets a note for its worth.
+/// Takes the coins M from user as a deposit and returns the note written, or null.
 /obj/structure/closet/crate/bank_counter/proc/take_deposit(obj/item/stack/money/M, mob/living/human/user)
 	if (!istype(M) || !M.is_metal_coin() || notes.len >= BANK_BOOKS_MAX)
 		return null
@@ -206,6 +215,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	return P
 
 // Pays the note's bearer. TRUE when the note was paid and torn up.
+/// Redeems note P for user, paying out its worth. Returns TRUE on success.
 /obj/structure/closet/crate/bank_counter/proc/redeem_note(obj/item/bank_paper/note/P, mob/living/human/user)
 	if (!istype(P) || P.bank_id != bank_id || !islist(notes[P.serial]))
 		return FALSE
@@ -221,6 +231,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 // Takes a held coin stack for a payment of due. Change the vault can make
 // goes back in coin; anything it can't is written as a note. Returns the
 // worth taken in, or 0 when the coin falls short.
+/// Takes coins M from user as payment of due. Returns the amount taken, or 0.
 /obj/structure/closet/crate/bank_counter/proc/take_payment(obj/item/stack/money/M, due, mob/living/human/user)
 	if (!istype(M) || !M.is_metal_coin())
 		return 0
@@ -240,6 +251,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 // ---- Loans ----
 
+/// Returns how much is still owed on the loan with the given serial, including interest.
 /obj/structure/closet/crate/bank_counter/proc/loan_owed(serial)
 	var/list/L = loans[serial]
 	if (!islist(L))
@@ -248,6 +260,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	var/interest = min(L["principal"] * L["rate"] / 100 * days, L["principal"] * BANK_LOAN_INTEREST_CAP / 100)
 	return max(0, round(L["principal"] + interest - L["repaid"], 0.1))
 
+/// Returns the serials of loans held by account.
 /obj/structure/closet/crate/bank_counter/proc/loans_of(account)
 	var/list/found = list()
 	for (var/serial in loans)
@@ -258,6 +271,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 // Lends worth from the vault to borrower at rate for days. Returns the
 // loan's serial, or null when the vault can't pay it.
+/// Lends worth to borrower at rate for days. Returns the loan record, or null when refused.
 /obj/structure/closet/crate/bank_counter/proc/lend(mob/living/human/borrower, worth, rate, days)
 	var/account = faction_roster_account(borrower)
 	if (!account || worth < 0.1 || loans.len >= BANK_BOOKS_MAX || !can_pay(worth))
@@ -271,6 +285,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 // Coin in hand goes to the borrower's loans, oldest first. A payment over
 // what they owe comes back as a note. Returns the worth taken.
+/// Repays the user's loans using coins M. Returns the amount accepted.
 /obj/structure/closet/crate/bank_counter/proc/repay(obj/item/stack/money/M, mob/living/human/user)
 	var/account = faction_roster_account(user)
 	var/list/mine = loans_of(account)
@@ -298,9 +313,11 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 // ---- Marine insurance ----
 
+/// Returns the premium for insuring cover for days.
 /obj/structure/closet/crate/bank_counter/proc/premium_for(cover, days)
 	return max(0.1, round(cover * premium_rate / 100 * days, 0.1))
 
+/// Returns the serial of a policy in force for ship and party, or null.
 /obj/structure/closet/crate/bank_counter/proc/policy_in_force(ship, party)
 	var/today = bank_today()
 	for (var/serial in policies)
@@ -310,6 +327,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	return null
 
 // Writes a policy for user on craft C. The premium was taken already.
+/// Writes an insurance policy for craft C with cover for days, for user. Returns the policy, or null.
 /obj/structure/closet/crate/bank_counter/proc/write_policy(datum/craft/C, cover, days, mob/living/human/user)
 	if (!C || !C.register || !length(C.register.party) || policies.len >= BANK_BOOKS_MAX)
 		return null
@@ -328,6 +346,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	log_game("[bank_title()] kept by [owner_name] insured [C.name] of [C.register.party] for [cover] silver, [days] days, for [key_name(user)] ([x],[y],[z]).")
 	return P
 
+/// Marks any policies in force for ship and party as lost. Returns how many were marked.
 /obj/structure/closet/crate/bank_counter/proc/note_loss(ship, party)
 	. = 0
 	var/today = bank_today()
@@ -339,6 +358,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 // Pays a claim on a lost ship, or tears up a lapsed policy. TRUE when the
 // policy left the books.
+/// Settles insurance policy P for user. Returns TRUE on success.
 /obj/structure/closet/crate/bank_counter/proc/settle_policy(obj/item/bank_paper/policy/P, mob/living/human/user)
 	if (!istype(P) || P.bank_id != bank_id)
 		return FALSE
@@ -361,6 +381,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 
 // ---- Reading ----
 
+/// Returns the description text for bank paper P.
 /obj/structure/closet/crate/bank_counter/proc/paper_text(obj/item/bank_paper/P)
 	if (istype(P, /obj/item/bank_paper/note))
 		if (!islist(notes[P.serial]))
@@ -374,6 +395,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	var/state = R["lost"] ? "She was lost: the claim is good for [weighed_silver_text(R["cover"])]." : (R["to"] < today ? "It has lapsed." : "In force for [bank_days_text(R["to"] - today)] more.")
 	return "A policy of [bank_title()], No. [P.serial], on the [R["ship"]] for [weighed_silver_text(R["cover"])]. [state]"
 
+/// Returns the text of the bank's books: vault, notes, loans and policies.
 /obj/structure/closet/crate/bank_counter/proc/books_text()
 	var/today = bank_today()
 	var/list/lines = list("<b>[bank_title()]</b>[length(owner_name) ? ", kept by [owner_name]" : ""]")
@@ -441,6 +463,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	else if (choice == "Insure a ship")
 		insure_menu(user)
 
+/// Shows the keeper's menu to user.
 /obj/structure/closet/crate/bank_counter/proc/keeper_menu(mob/living/human/user)
 	var/list/choices = list(opened ? "Close and lock the vault" : "Open the vault", "Name the bank", "Set deposit interest", "Set marine insurance", "Lend coin", "Read the books", "Give up the bank", "Cancel")
 	var/choice = WWinput(user, "Your vault holds [weighed_silver_text(vault_worth())].", bank_title(), "Read the books", choices)
@@ -490,6 +513,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 			max_cover = 0
 			locked = FALSE
 
+/// Shows the lending menu so user can lend to a borrower at the counter.
 /obj/structure/closet/crate/bank_counter/proc/lend_menu(mob/living/human/user)
 	var/list/people = list()
 	for (var/mob/living/human/H in range(1, src))
@@ -528,6 +552,7 @@ var/global/list/bank_counters // every bank counter in the world; lazy
 	if (serial)
 		visible_message(SPAN_NOTICE("[user] lends [B] [weighed_silver_text(worth)] from [bank_title()]."))
 
+/// Shows the insurance menu so user can insure one of their party's ships.
 /obj/structure/closet/crate/bank_counter/proc/insure_menu(mob/living/human/user)
 	var/party = party_train_party_of(user)
 	var/list/ships = list()

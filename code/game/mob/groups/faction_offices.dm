@@ -58,12 +58,14 @@ var/global/list/faction_power_labels = list(
 
 // --- State -------------------------------------------------------------------
 
+/// Returns the saved offices state, creating it when missing.
 /obj/map_metadata/proc/office_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["offices"]))
 		S["offices"] = list()
 	return S["offices"]
 
+/// Returns a faction's office record with its offices and holders, creating defaults when needed.
 /obj/map_metadata/proc/office_record(faction)
 	var/list/S = office_state()
 	var/list/R = S[faction]
@@ -78,6 +80,7 @@ var/global/list/faction_power_labels = list(
 		R["term"] = 0
 	return R
 
+/// Repairs the saved office records and removes malformed entries.
 /obj/map_metadata/proc/office_normalize()
 	var/list/S = office_state()
 	for (var/faction in S.Copy())
@@ -135,6 +138,7 @@ var/global/list/faction_power_labels = list(
 		return FALSE
 	return E[1] == ELECTION_LEADER || (E[1] in offices)
 
+/// Renames a faction's office records from old_name to new_name.
 /obj/map_metadata/proc/office_rename(old_name, new_name)
 	faction_rename_assoc_key(office_state(), old_name, new_name)
 
@@ -147,6 +151,7 @@ var/global/list/faction_power_labels = list(
 	return clean
 
 // The office's real name in the record, matched without regard to case.
+/// Returns the office of a faction matching name ignoring case, or null.
 /obj/map_metadata/proc/office_find(faction, name)
 	if (!istext(name))
 		return null
@@ -157,6 +162,7 @@ var/global/list/faction_power_labels = list(
 			return office
 	return null
 
+/// Returns TRUE when the named office of a faction carries the given power.
 /obj/map_metadata/proc/office_has_power(faction, office, power)
 	office = office_find(faction, office)
 	if (!office)
@@ -166,6 +172,7 @@ var/global/list/faction_power_labels = list(
 	return islist(powers) && (power in powers)
 
 // The office's holder row if the appointment is still in force, else null.
+/// Returns the holder row of an office, or null when vacant or the term has ended.
 /obj/map_metadata/proc/office_holder_row(faction, office)
 	var/list/R = office_record(faction)
 	var/list/row = R["holders"][office]
@@ -180,6 +187,7 @@ var/global/list/faction_power_labels = list(
 // Whether H may act for faction with power: the leader; a member appointed to
 // an office with the power; or anyone holding an in-force seal of the faction
 // cut for such an office.
+/// Returns TRUE when H, as leader or officeholder, may use the given power for faction.
 /obj/map_metadata/proc/faction_power(mob/living/human/H, faction, power)
 	if (!istype(H) || H.stat != CONSCIOUS || !istext(faction) || !length(faction) || faction == "none")
 		return FALSE
@@ -205,6 +213,7 @@ var/global/list/faction_power_labels = list(
 	return FALSE
 
 // The offices H holds by appointment, for display.
+/// Returns the list of offices currently held by H's house.
 /obj/map_metadata/proc/offices_held(mob/living/human/H)
 	var/list/held = list()
 	if (!istype(H) || !H.civilization || H.civilization == "none")
@@ -218,6 +227,7 @@ var/global/list/faction_power_labels = list(
 	return held
 
 // account may be a house or a character-slot key; the office goes to the house.
+/// Appoints the account to an office for a number of days, or without limit when days is 0. Returns TRUE on success.
 /obj/map_metadata/proc/office_appoint(faction, office, account, name, days)
 	account = faction_house_of_key(account)
 	office = office_find(faction, office)
@@ -240,6 +250,7 @@ var/global/list/faction_power_labels = list(
 	return L
 
 // Notes when the leadership changes hands and returns when it began.
+/// Returns when the current faction leader took the seat, recording it if it changed.
 /obj/map_metadata/proc/office_leader_since(faction)
 	var/list/R = office_record(faction)
 	var/mob/living/human/L = office_leader_mob(faction)
@@ -252,6 +263,7 @@ var/global/list/faction_power_labels = list(
 
 // TRUE when any member may call a leader election: the seat is empty, the
 // leader's term has run out, or the leader has been away too long.
+/// Returns TRUE when the leader seat can be contested, because it is empty, abandoned or past its term.
 /obj/map_metadata/proc/office_leader_open(faction)
 	if (!office_leader_mob(faction))
 		return TRUE
@@ -264,6 +276,7 @@ var/global/list/faction_power_labels = list(
 // OFFICE_LEADER_AWAY_DAYS. Last played is the leader's house's roster row
 // (faction_roster.dm, touched on every login); without one, it is when the
 // leadership began. A leader who is connected is never away.
+/// Returns TRUE when the faction leader has been absent from the world for too long.
 /obj/map_metadata/proc/office_leader_away(faction)
 	var/mob/living/human/L = office_leader_mob(faction)
 	if (!L || L.client)
@@ -282,6 +295,7 @@ var/global/list/faction_power_labels = list(
 
 // --- Elections -------------------------------------------------------------------------
 
+/// Returns the faction's running election, closing it first when its time is up. Returns null when none.
 /obj/map_metadata/proc/office_election(faction)
 	var/list/R = office_record(faction)
 	var/list/E = R["election"]
@@ -292,6 +306,7 @@ var/global/list/faction_power_labels = list(
 		return null
 	return E
 
+/// Opens an election for an office, or the leadership, of faction. Returns TRUE when opened.
 /obj/map_metadata/proc/office_election_open(faction, office)
 	var/list/R = office_record(faction)
 	if (office_election(faction))
@@ -306,6 +321,7 @@ var/global/list/faction_power_labels = list(
 	office_announce(faction, "An election for [office == ELECTION_LEADER ? "the leadership" : "the office of [office]"] of [faction] is open for 30 minutes. Use Faction Offices to stand or vote.")
 	return TRUE
 
+/// Closes the faction's election when its closing time closes has been reached.
 /obj/map_metadata/proc/office_election_due(faction, closes)
 	var/list/R = office_record(faction)
 	var/list/E = R["election"]
@@ -313,6 +329,7 @@ var/global/list/faction_power_labels = list(
 		office_election_close(faction)
 
 // account and voter are houses (character-slot keys are taken to their house).
+/// Registers the account as a candidate in the faction's election. Returns TRUE on success.
 /obj/map_metadata/proc/office_stand(faction, account, name)
 	account = faction_house_of_key(account)
 	var/list/E = office_election(faction)
@@ -321,6 +338,7 @@ var/global/list/faction_power_labels = list(
 	E[3][account] = name
 	return TRUE
 
+/// Records the voter's vote for a candidate in the faction's election. Returns TRUE on success.
 /obj/map_metadata/proc/office_vote(faction, voter, candidate)
 	voter = faction_house_of_key(voter)
 	var/list/E = office_election(faction)
@@ -353,6 +371,7 @@ var/global/list/faction_power_labels = list(
 			found = M
 	return found
 
+/// Closes the faction's election, counts the votes and installs the winner.
 /obj/map_metadata/proc/office_election_close(faction)
 	var/list/R = office_record(faction)
 	var/list/E = R["election"]
@@ -392,6 +411,7 @@ var/global/list/faction_power_labels = list(
 	log_game("[faction] elected [winner_name] ([winner]) to [what] with [best] votes.")
 	return winner
 
+/// Sends text to every online member of faction.
 /obj/map_metadata/proc/office_announce(faction, text)
 	for (var/mob/living/human/M in human_mob_list)
 		if (M.client && M.civilization == faction)

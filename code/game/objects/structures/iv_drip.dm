@@ -78,13 +78,16 @@
 	else
 		return ..()
 
+/// Returns TRUE when person is on the floor level and not climbing or on a vehicle deck.
 /obj/structure/iv_drip/proc/is_at_floor_level(mob/person)
 	// Climbers and roof riders are above their underlying turfs.
 	return person && isturf(person.loc) && !los_up_tree(person) && !los_on_vehicle_deck(person)
 
+/// Returns TRUE when patient is adjacent and at floor level.
 /obj/structure/iv_drip/proc/can_reach_patient(mob/living/human/patient)
 	return is_at_floor_level(patient) && Adjacent(patient)
 
+/// Sets the patient attached to the drip and updates its icon.
 /obj/structure/iv_drip/proc/set_attached_patient(mob/living/human/patient)
 	attached = patient
 	update_icon()

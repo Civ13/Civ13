@@ -114,13 +114,16 @@
 	return ..()
 
 // TRUE when this tile belongs on the panel for reading R at this station.
+/// Returns TRUE when this display applies to the readout R at the station.
 /obj/screen/train/proc/shows(list/R, station)
 	return TRUE
 
+/// Hook to display the readout list R. Does nothing by default.
 /obj/screen/train/proc/show(list/R, station)
 	return
 
 // Lays states over the tile, rebuilding only when they change.
+/// Sets the overlays to the given icon states, skipping the change when they are already shown.
 /obj/screen/train/proc/lay(list/states)
 	var/wanted = jointext(states, " ")
 	if (wanted == shown_overlays)
@@ -130,6 +133,7 @@
 	for (var/state in states)
 		overlays += state
 
+/// Sets the small outlined white readout text when it changed.
 /obj/screen/train/proc/figure(text)
 	text = "<span style='font-size:6pt;color:#ffffff;text-align:center;-dm-text-outline:1px #000000'>[text]</span>"
 	if (maptext != text)

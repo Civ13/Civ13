@@ -41,6 +41,7 @@
 		R.update_icon()
 	..()
 
+/// Returns TRUE when mover can pass the railing, such as a flying drone or something that passes tables.
 /obj/structure/railing/proc/mover_ignores_railing(atom/movable/mover)
 	if (istype(mover, /obj/structure/drone))
 		var/obj/structure/drone/D = mover
@@ -67,6 +68,7 @@
 			if (0.5 to 1.0)
 				to_chat(user, "<span class='notice'>It has a few scrapes and dents.</span>")
 
+/// Reduces the railing's health by amount and breaks it when health runs out.
 /obj/structure/railing/proc/take_damage(amount)
 	health -= amount
 	if (health <= 0)
@@ -80,6 +82,7 @@
 				new /obj/item/stack/rods(T)
 		qdel(src)
 
+/// Recalculates how this railing joins neighbouring railings, optionally updating the neighbours too.
 /obj/structure/railing/proc/NeighborsCheck(var/UpdateNeighbors = TRUE)
 	check = FALSE
 	//if (!anchored) return

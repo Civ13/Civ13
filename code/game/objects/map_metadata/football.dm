@@ -54,6 +54,7 @@
 				T2.team = team2
 				T2.assign_team(team2)
 
+/// Loads the saved teams and assigns the two sides of the match, optionally chosen by triggerer.
 /obj/map_metadata/football/proc/assign_teams(client/triggerer = null)
 	load_teams()
 	var/list/teamlist = list()
@@ -110,6 +111,7 @@
 			else if (H.civilization == team2 || istype(H.original_job, /datum/job/civilian/football_blue))
 				H.civilization = team2
 				H.team = team2
+/// Writes the sports teams to their save file.
 /obj/map_metadata/football/proc/save_teams()
 	var/F = file("SQL/sports_teams.txt")
 	if (fexists(F))
@@ -118,6 +120,7 @@
 		var/txtexport = "[teams[i]["name"]]|||[list2params(teams[i]["main_uniform"])]===[list2params(teams[i]["secondary_uniform"])]===[list2params(teams[i]["goalkeeper_uniform"])]"
 		text2file(txtexport,F)
 	return
+/// Loads the sports teams from their save file.
 /obj/map_metadata/football/proc/load_teams()
 	var/F = file("SQL/sports_teams.txt")
 	var/list/teamlist = list()
@@ -136,12 +139,14 @@
 				teamlist += temp_stats2[1]
 				world.log << "Finished loading teams."
 	return
+/// Announces the current match score every 30 seconds.
 /obj/map_metadata/football/proc/points_check()
 	to_chat(world, "<font size=4 color='yellow'><b>Current Score:</font></b>")
 	to_chat(world, "<font size=3 color=[teams[team1][team1_kit]["shirt_color"]]><b>[teams[team1][1]]</font><font size=3 color='#FFF'> [teams[team1][2]] - [teams[team2][2]] </font><font size=3 color=[teams[team2][team2_kit]["shirt_color"]]>[teams[team2][1]]</b></font>")
 	spawn(300)
 		points_check()
 
+/// Announces the goal scorers of the match.
 /obj/map_metadata/football/proc/scorers_check()
 	if (scorers.len)
 		var/list/tmplistc = sortTim(scorers, /proc/cmp_numeric_dsc,TRUE)
@@ -195,6 +200,7 @@
 /obj/map_metadata/football/reverse_cross_message(faction)
 	return ""
 
+/// Returns the ball and players to their starting positions after a goal.
 /obj/map_metadata/football/proc/reset_ball()
 	// Admit the complete batch before changing ownership or match state.
 	// Ordinary same-z resets remain available while saving.

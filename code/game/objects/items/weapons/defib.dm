@@ -125,6 +125,7 @@
 		update_icon() //success
 
 //checks that the base unit is in the correct slot to be used
+/// Returns whether the defibrillator is worn in its proper slot by a mob.
 /obj/item/weapon/defibrillator/proc/slot_check()
 	var/mob/M = loc
 	if(!istype(M))
@@ -141,6 +142,7 @@
 	..()
 	reattach_paddles(user) //paddles attached to a base unit should never exist outside of their base unit or the mob equipping the base unit
 
+/// Returns the paddles to the defibrillator unit, dropping them from user's hands.
 /obj/item/weapon/defibrillator/proc/reattach_paddles(mob/user)
 	if(!paddles) return
 
@@ -204,6 +206,7 @@
 	var/cooldown = 0
 	var/busy = 0
 
+/// Puts the paddles on cooldown for delay, then restores them.
 /obj/item/weapon/shockpaddles/proc/set_cooldown(var/delay)
 	cooldown = 1
 	update_icon()
@@ -234,6 +237,7 @@
 	if(cooldown)
 		icon_state = "defibpaddles[wielded]_cooldown"
 
+/// Returns TRUE when user can use the paddles on M right now, checking for busy state and charge.
 /obj/item/weapon/shockpaddles/proc/can_use(mob/user, mob/M)
 	if(busy)
 		return FALSE
@@ -249,6 +253,7 @@
 	return TRUE
 
 //Checks for various conditions to see if the mob is revivable
+/// Returns a refusal message when H cannot be defibrillated, or null when they can.
 /obj/item/weapon/shockpaddles/proc/can_defib(mob/living/human/H) //This is checked before doing the defib operation
 	if((H.species.flags & NO_SCAN))
 		return "buzzes, \"Unrecognized physiology. Operation aborted.\""
@@ -259,11 +264,13 @@
 
 	return null
 
+/// Returns a refusal message when H cannot be revived, or null when they can.
 /obj/item/weapon/shockpaddles/proc/can_revive(mob/living/human/H) //This is checked right before attempting to revive
 	var/reason = H.resuscitation_blocker()
 	if(reason)
 		return "buzzes, \"Resuscitation failed. [reason]\""
 	return null
+/// Returns TRUE when the paddles can touch H's chest, which thick clothing blocks.
 /obj/item/weapon/shockpaddles/proc/check_contact(mob/living/human/H)
 	if(!combat)
 		for(var/obj/item/clothing/cloth in list(H.wear_suit, H.w_uniform))
@@ -271,6 +278,7 @@
 				return FALSE
 	return TRUE
 
+/// Returns TRUE when H's blood level is too low for the heart to restart.
 /obj/item/weapon/shockpaddles/proc/check_blood_level(mob/living/human/H)
 	if(!H.species.has_organ["heart"])
 		return FALSE
@@ -279,9 +287,11 @@
 		return TRUE
 	return FALSE
 
+/// Returns whether there is enough charge for charge_amt. Always 0 by default.
 /obj/item/weapon/shockpaddles/proc/check_charge(var/charge_amt)
 	return 0
 
+/// Uses charge_amt from the power source. Returns 0 by default.
 /obj/item/weapon/shockpaddles/proc/checked_use(var/charge_amt)
 	return 0
 
@@ -317,6 +327,7 @@
 	return ..()
 
 // This proc is used so that we can return out of the revive process while ensuring that busy and update_icon() are handled
+/// Attempts to resuscitate H with the paddles, used by user.
 /obj/item/weapon/shockpaddles/proc/do_revive(mob/living/human/H, mob/user)
 	if(H.ssd_check())
 		for(var/mob/observer/ghost/ghost in player_list)
@@ -390,6 +401,7 @@
 	log_and_message_admins("used \a [src] to revive [key_name(H)].")
 
 
+/// Shocks target_zone of H with the paddles, used by user, and damages the limb.
 /obj/item/weapon/shockpaddles/proc/do_electrocute(mob/living/human/H, mob/user, var/target_zone)
 	var/obj/item/organ/external/affecting = H.get_organ(target_zone)
 	if(!affecting)
@@ -428,9 +440,11 @@
 
 	admin_attack_log(user, H, "Electrocuted using \a [src]", "Was electrocuted with \a [src]", "used \a [src] to electrocute")
 
+/// Revives M from death. Returns whether it worked.
 /obj/item/weapon/shockpaddles/proc/make_alive(mob/living/human/M, mob/user) //This revives the mob
 	return M.restart_from_death(user)
 
+/// Makes the paddles announce message to people nearby.
 /obj/item/weapon/shockpaddles/proc/make_announcement(var/message, var/msg_class)
 	audible_message("<b>\The [src]</b> [message]", "\The [src] vibrates slightly.")
 

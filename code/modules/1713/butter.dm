@@ -71,19 +71,23 @@
 	churn(usr)
 
 // How many pats the churn holds the makings of: list(milk batches, cream batches).
+/// Returns a list of how many batches the milk and cream in the churn make.
 /obj/item/weapon/reagent_containers/glass/butter_churn/proc/churn_batch_counts()
 	if (!reagents)
 		return list(0, 0)
 	return list(round(reagents.get_reagent_amount("milk") / CHURN_MILK), round(reagents.get_reagent_amount("cream") / CHURN_CREAM))
 
+/// Returns the total number of batches the churn could make.
 /obj/item/weapon/reagent_containers/glass/butter_churn/proc/churn_batches()
 	var/list/counts = churn_batch_counts()
 	return counts[1] + counts[2]
 
 // The wait, as a proc so a test fixture can stand in for do_after.
+/// Waits for user to finish a churning round. Returns the result of the delay.
 /obj/item/weapon/reagent_containers/glass/butter_churn/proc/churn_wait(mob/user)
 	return do_after(user, CHURN_TIME, src)
 
+/// Churns the contents into butter for user. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/butter_churn/proc/churn(mob/user)
 	if (!user || user.incapacitated() || !Adjacent(user))
 		return FALSE
@@ -105,6 +109,7 @@
 	return churn_finish(user)
 
 // Turns every full batch in the churn into butter. Returns the pats made.
+/// Finishes churning, using up milk and cream and returning the butter made.
 /obj/item/weapon/reagent_containers/glass/butter_churn/proc/churn_finish(mob/user)
 	var/list/counts = churn_batch_counts()
 	var/pats = counts[1] + counts[2]
@@ -181,6 +186,7 @@
 		return TRUE
 	return ..()
 
+/// Spreads butter on bread slice S for user. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/food/snacks/butter/proc/spread_butter(obj/item/weapon/reagent_containers/food/snacks/breadslice/S, mob/user)
 	if (rotten)
 		to_chat(user, SPAN_WARNING("\The [src] is rancid."))
@@ -242,20 +248,24 @@
 
 /obj/item/weapon/reagent_containers/glass/crock/var/pot_progress = 0
 
+/// Returns the food in the crock that has not yet been potted.
 /obj/item/weapon/reagent_containers/glass/crock/proc/unpotted_food()
 	. = list()
 	for (var/obj/item/weapon/reagent_containers/food/snacks/S in contents)
 		if (crock_can_pot(S))
 			. += S
 
+/// Returns the total amount of sealing fat in the crock.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_fat_amount()
 	. = 0
 	for (var/id in crock_sealing_fats())
 		. += reagents.get_reagent_amount(id)
 
+/// Returns TRUE when the crock has enough fat to seal count foods.
 /obj/item/weapon/reagent_containers/glass/crock/proc/has_seal_for(count)
 	return count > 0 && reagents && crock_fat_amount() >= POT_FAT_PER_FOOD * count
 
+/// Uses up amount of the crock's sealing fat.
 /obj/item/weapon/reagent_containers/glass/crock/proc/use_sealing_fat(amount)
 	for (var/id in crock_sealing_fats())
 		var/used = min(amount, reagents.get_reagent_amount(id))
@@ -266,6 +276,7 @@
 			return
 
 // One working spell of potting (crock_work in preserves.dm). TRUE if it changed anything.
+/// Advances potting of the food in the crock by one step. Returns FALSE when there is not enough fat.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_pot_work()
 	var/list/food = unpotted_food()
 	if (!has_seal_for(food.len))
@@ -279,6 +290,7 @@
 	return TRUE
 
 // Pressing a pat of butter into an open crock melts it in as sealing fat.
+/// Presses butter B into the crock for user. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/crock/proc/press_butter(obj/item/weapon/reagent_containers/food/snacks/butter/B, mob/user)
 	if (!is_open_container())
 		to_chat(user, SPAN_WARNING("Take the lid off \the [src] first."))

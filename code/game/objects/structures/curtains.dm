@@ -32,6 +32,7 @@
 	toggle()
 	..()
 
+/// Opens or closes the curtain, changing whether it blocks sight, and refreshes lighting.
 /obj/structure/curtain/proc/toggle()
 	los_invalidate(src, TRUE)
 	opacity = !opacity
@@ -46,10 +47,12 @@
 	refresh_nearby_roofs(!opacity)
 	refresh_nearby_lighting_overlays()
 
+/// Refreshes the lighting overlays near the curtain.
 /obj/structure/curtain/proc/refresh_nearby_lighting_overlays()
 	for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 		L.update_overlay()
 
+/// Updates the transparency of roofs next to the curtain according to transparent.
 /obj/structure/curtain/proc/refresh_nearby_roofs(transparent)
 	for(var/obj/roof/R in range(1,src))
 		R.update_transparency(transparent)

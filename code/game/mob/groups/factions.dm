@@ -87,10 +87,12 @@
 
 // The map types where players may found their own factions -- the condition
 // the Create Faction verb has always gated on.
+/// Returns TRUE when players can found their own factions on this map.
 /obj/map_metadata/proc/allows_custom_factions()
 	return nomads == TRUE || nationsrp
 
 // except_faction: a faction renaming itself may take back its own old name.
+/// Returns TRUE when name is already used by a faction, other than except_faction.
 /obj/map_metadata/proc/faction_name_taken(name, except_faction = null)
 	for (var/i = 1, i <= custom_faction_nr.len, i++)
 		if (custom_faction_nr[i] == name)
@@ -371,12 +373,15 @@
 	var/banner_mount_dir = 0
 	var/banner_was_anchored = FALSE
 
+/// Returns TRUE when this banner type can be mounted on a wall.
 /obj/structure/banner/proc/banner_can_mount()
 	return type == /obj/structure/banner/faction || type == /obj/structure/banner/faction/banner_a || type == /obj/structure/banner/faction/banner_b || type == /obj/structure/banner/religious
 
+/// Returns TRUE when H is standing next to the banner and able to handle it.
 /obj/structure/banner/proc/banner_can_handle(mob/living/human/H)
 	return istype(H) && isturf(loc) && H.z == z && H.Adjacent(src) && H.stat == CONSCIOUS && !H.restrained()
 
+/// Handles a wall mounting tool W used on the banner by H. Returns TRUE when the tool was handled.
 /obj/structure/banner/proc/banner_wall_tool(obj/item/W, mob/living/human/H)
 	if (!banner_can_mount() || !istype(H) || !W)
 		return FALSE
@@ -390,6 +395,7 @@
 		return TRUE
 	return FALSE
 
+/// Mounts the banner on the wall H faces. Returns TRUE on success.
 /obj/structure/banner/proc/banner_mount(mob/living/human/H)
 	if (!banner_can_mount() || !banner_can_handle(H))
 		return FALSE
@@ -415,6 +421,7 @@
 	to_chat(H, SPAN_NOTICE("You hang the banner on the wall."))
 	return TRUE
 
+/// Returns TRUE when another banner, board or frame already hangs on that side of turf T.
 /obj/structure/banner/proc/banner_wall_occupied(turf/T, facing)
 	for (var/obj/structure/banner/B in T)
 		if (B != src && B.banner_mount_dir == facing)
@@ -432,6 +439,7 @@
 				return TRUE
 	return FALSE
 
+/// Takes the banner down from the wall. Returns TRUE on success.
 /obj/structure/banner/proc/banner_unmount(mob/living/human/H)
 	if (!banner_can_mount() || !banner_can_handle(H) || !banner_mount_dir)
 		return FALSE
@@ -550,6 +558,7 @@
 /obj/structure/banner/faction/team/attack_hand(mob/user as mob)
 	return
 
+/// Sets the banner's colors from a team, using the team kit on the football map.
 /obj/structure/banner/faction/team/proc/assign_team(new_team = null)
 	if (!new_team)
 		new_team = src.team
@@ -689,6 +698,7 @@
 		return
 	show_faction_list()
 
+/// Returns a list of faction names with their current number of members.
 /obj/map_metadata/proc/faction_list_tally()
 	var/list/counts = list()
 	// Keep player-founded factions in their existing order, then add preset clans.

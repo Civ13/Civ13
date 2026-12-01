@@ -33,6 +33,7 @@
 /obj/structure/filingcabinet/filingcabinet	//not changing the path to avoid unnecessary map issues, but please don't name stuff like this in the future -Pete
 	icon_state = "tallcabinet"
 
+/// Returns TRUE when item I is a paper, paper bundle or folder that can be filed.
 /obj/structure/filingcabinet/proc/is_fileable_document(obj/item/I)
 	return istype(I, /obj/item/weapon/paper) || istype(I, /obj/item/weapon/paper_bundle) || istype(I, /obj/item/weapon/folder)
 
@@ -115,6 +116,7 @@
 	var/virgin = TRUE
 
 
+/// Fills the cabinet with security record folders the first time it is used.
 /obj/structure/filingcabinet/security/proc/populate()
 	if (virgin)
 		for (var/datum/data/record/G in data_core.general)
@@ -151,6 +153,7 @@
 /obj/structure/filingcabinet/medical
 	var/virgin = TRUE
 
+/// Fills the cabinet with medical record folders the first time it is used.
 /obj/structure/filingcabinet/medical/proc/populate()
 	if (virgin)
 		for (var/datum/data/record/G in data_core.general)

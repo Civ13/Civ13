@@ -29,12 +29,14 @@
 		spawn(1200)
 			check_oil()
 
+/// Returns TRUE when the oil rush has begun, either because grace periods were ended or the grace timer elapsed.
 /obj/map_metadata/nomads/extended/proc/oil_rush_open()
 	return admin_ended_all_grace_periods || (processes && processes.ticker && processes.ticker.playtime_elapsed >= grace_wall_timer)
 
 /obj/map_metadata/nomads/extended/persistence_runtime_var(key)
 	return key == "oil_rush_progress" || ..()
 
+/// Returns a list of the stored oil totals per faction across all oil deposits.
 /obj/map_metadata/nomads/extended/proc/sample_oil_progress()
 	var/list/totals = list()
 	for (var/obj/structure/oil_deposits/OD in world)
@@ -42,6 +44,7 @@
 			totals[OD.faction] = (totals[OD.faction] || 0) + OD.storedvalue
 	return totals
 
+/// Periodically samples each faction's oil progress once the oil rush is open.
 /obj/map_metadata/nomads/extended/proc/check_oil()
 	if (oil_rush_open())
 		oil_rush_progress = sample_oil_progress()

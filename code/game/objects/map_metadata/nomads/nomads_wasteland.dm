@@ -34,6 +34,7 @@
 		else
 			supplydrop_proc()
 
+/// Launches a nuclear strike once playtime passes the timer threshold and nukes are enabled.
 /obj/map_metadata/nomads/wasteland/proc/nuke_proc(var/timer=72000)
 	if(uses_durable_metadata()) nomads_nuke_threshold = timer
 	if (processes.ticker.playtime_elapsed > timer && hasnukes)
@@ -62,6 +63,7 @@
 		spawn(600) // 1 minute
 			nuke_proc(timer)
 	return
+/// Drops a random supply crate type at a supply drop turf when radiation is high or zombies are active.
 /obj/map_metadata/nomads/wasteland/proc/supplydrop_proc()
 	if ((global_radiation >= 280 && hasnukes)||is_zombie == TRUE)
 		var/droptype = pick("supplies","food","weapons","military","medicine","rad","cold")
@@ -117,6 +119,7 @@
 	songs = list(
 		"Blawan - Why They Hide Their Bodies Under My Garage?:1" = "sound/music/whytheyhidetheirbodies.ogg",)
 
+/// Activates or deactivates the special zombie spawners according to start.
 /obj/map_metadata/nomads/wasteland/two/proc/zombies(var/start = TRUE)
 	for(var/obj/effect/spawner/mobspawner/zombies/special/S in world)
 		S.activated = start

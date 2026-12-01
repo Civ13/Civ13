@@ -25,6 +25,7 @@
 /obj/structure/charcoal_clamp/persistence_runtime_var(key)
 	return key == "burn_epoch" || ..()
 
+/// Returns how many lumps of charcoal the stacked wood would yield.
 /obj/structure/charcoal_clamp/proc/charcoal_yield()
 	return round(wood_charge / CHARCOAL_CLAMP_LOGS_PER_LUMP)
 
@@ -75,6 +76,7 @@
 		return
 	light(H)
 
+/// Lights the clamp for H if it holds enough wood.
 /obj/structure/charcoal_clamp/proc/light(mob/living/human/H)
 	if (burning)
 		to_chat(H, SPAN_NOTICE("\The [src] is already smouldering."))
@@ -91,9 +93,11 @@
 	visible_message(SPAN_NOTICE("[H] lights \the [src]. Thin smoke starts curling out of the vent."))
 	start_burn_loop()
 
+/// Schedules the first burn tick.
 /obj/structure/charcoal_clamp/proc/start_burn_loop()
 	addtimer(CALLBACK(src, PROC_REF(burn_tick), ++burn_epoch), CHARCOAL_CLAMP_TICK)
 
+/// Advances the burn by one tick and finishes it when the time is up.
 /obj/structure/charcoal_clamp/proc/burn_tick(epoch)
 	if (QDELETED(src) || !burning || epoch != burn_epoch)
 		return
@@ -103,6 +107,7 @@
 		return
 	addtimer(CALLBACK(src, PROC_REF(burn_tick), epoch), CHARCOAL_CLAMP_TICK)
 
+/// Ends the burn and produces the charcoal.
 /obj/structure/charcoal_clamp/proc/finish_burn()
 	var/lumps = charcoal_yield()
 	burning = FALSE
@@ -119,6 +124,7 @@
 	visible_message(SPAN_NOTICE("\The [src] burns down. Its earth cover cracks open on [lumps] lump\s of charcoal."))
 
 // A shovel takes the clamp down and gives back logs that were never burnt.
+/// Digs out the clamp for H. Refused while it is still smouldering.
 /obj/structure/charcoal_clamp/proc/dig_out(mob/living/human/H)
 	if (burning)
 		to_chat(H, SPAN_WARNING("\The [src] is still smouldering. Opening it now would let the fire in and burn everything to ash."))

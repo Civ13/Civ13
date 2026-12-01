@@ -77,6 +77,7 @@ var/global/photo_count = 0
 	else
 		to_chat(user, "<span class='notice'>It is too far away.</span>")
 
+/// Shows the photo to user in a browser window.
 /obj/item/weapon/photo/proc/show(mob/user as mob)
 	if (!user || !user.client)
 		return
@@ -221,6 +222,7 @@ var/global/photo_count = 0
 	..()
 
 
+/// Returns a text description of the humans on the_turf, including what they hold.
 /obj/item/camera/proc/get_mobs(turf/the_turf as turf)
 	var/mob_detail
 	for(var/mob/living/human/A in the_turf)
@@ -263,6 +265,7 @@ var/global/photo_count = 0
 	var/can_see = (T in view(viewer))
 	return can_see
 
+/// Captures the area around target as a photograph taken by user, including a description of the mobs in it.
 /obj/item/camera/proc/captureimage(atom/target, mob/living/user, flag)
 	var/x_c = target.x - (size-1)/2
 	var/y_c = target.y + (size-1)/2
@@ -280,6 +283,7 @@ var/global/photo_count = 0
 	var/obj/item/weapon/photo/p = createpicture(target, user, mobs, flag)
 	printpicture(user, p)
 
+/// Creates a photo of the area around target with the camera's colour set, and prints it for user.
 /obj/item/camera/proc/createpicture(atom/target, mob/user, mobs, flag)
 	var/x_c = target.x - (size-1)/2
 	var/y_c = target.y - (size-1)/2
@@ -306,10 +310,12 @@ var/global/photo_count = 0
 
 	return p
 
+/// Puts the printed photo p into user's inactive hand, or drops it on the floor.
 /obj/item/camera/proc/printpicture(mob/user, obj/item/weapon/photo/p)
 	if(!user.put_in_inactive_hand(p))
 		p.loc = user.loc
 
+/// Returns a new photo that copies this one.
 /obj/item/weapon/photo/proc/copy(var/copy_id = 0)
 	var/obj/item/weapon/photo/p = new/obj/item/weapon/photo()
 

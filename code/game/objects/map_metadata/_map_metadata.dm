@@ -356,6 +356,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	spawn(1200)
 		religious_timer()
 
+/// Updates the wind direction and speed with a random drift.
 /obj/map_metadata/proc/wind()
 	var/oldwind = winddirection
 	var/oldspeed = windspeedvar
@@ -390,6 +391,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	spawn(next_wind_delay)
 		wind()
 
+/// Applies pollution effects, changing the weather to smog when global pollution is high.
 /obj/map_metadata/proc/pollution()
 
 	if (global_pollution >= 2000)
@@ -406,6 +408,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	spawn(9000) //every 15 mins
 		pollution()
 
+/// Shows a random tip to players and schedules the next one.
 /obj/map_metadata/proc/tip_process()
 	var/list/tips = file2list("config/tips.txt")
 	show_tip(tips)
@@ -413,6 +416,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	spawn(6000) //every 10 mins
 		tip_process()
 
+/// Shows a random tip from the list tips to every player who has tips enabled.
 /obj/map_metadata/proc/show_tip(var/list/tips)
 	if (tips.len)
 		for(var/client/C in clients)
@@ -421,6 +425,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 				to_chat(C, "<font color='#5194BB'><b>Tip:</b> [pick(tips)]</font>")
 				to_chat(C, "<font color='#5194BB'>---</font>")
 
+/// Sets the numeric ordinal age from the map's age text.
 /obj/map_metadata/proc/set_ordinal_age()
 	if (age == "5000 B.C.")
 		ordinal_age = 0
@@ -445,6 +450,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	return
 
 
+/// Schedules the next automatic research increase when auto research is on.
 /obj/map_metadata/proc/autoresearch_proc()
 	if (autoresearch && default_research < LEGACY_RESEARCH_MAX)
 		if(durable_schedule("autoresearch", 600)) return
@@ -455,6 +461,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			if(autoresearch && default_research < LEGACY_RESEARCH_MAX)
 				autoresearch_step()
 
+/// Adds one step of automatic research to the default research level and the civilization research lists.
 /obj/map_metadata/proc/autoresearch_step()
 	default_research += autoresearch_mult
 	if (map.ID == MAP_CIVILIZATIONS)
@@ -472,6 +479,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			map.custom_civs[key][3] = default_research
 	autoresearch_proc()
 // called from the map process
+/// Runs one periodic tick of the map, announcing crossing changes and updating timers.
 /obj/map_metadata/proc/tick()
 	if (ar_to_close_timeleft > 0)
 		ar_to_close_timeleft--
@@ -620,6 +628,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 // Legacy pacing never moves the world backward. An era capstone (see
 // complete_node) can raise ordinal_age without setting the age flags, so a
 // later legacy step for an older age only marks that age done.
+/// Advances the age to new_ordinal and new_year, announcing message. Returns FALSE if already at or past it.
 /obj/map_metadata/proc/legacy_age_advance(new_ordinal, new_year, message)
 	if (ordinal_age >= new_ordinal)
 		return FALSE
@@ -628,6 +637,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	set_ordinal_age()
 	return TRUE
 
+/// Hook for map events. Returns TRUE by default.
 /obj/map_metadata/proc/check_events()
 	return TRUE
 
@@ -636,6 +646,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 // one_faction and a tile of two_area holds back two_faction for the whole round;
 // any other wall_area tile blocks everyone until the grace timer of grace_side
 // (1 or 2) ends. Pass null for two_area on maps with a single faction wall.
+/// Returns TRUE when H on turf T is blocked by a faction grace wall in wall_area.
 /obj/map_metadata/proc/check_faction_grace_wall(var/mob/living/human/H, var/turf/T, one_faction, two_faction, grace_side = 1, wall_area = /area/caribbean/no_mans_land/invisible_wall, one_area = /area/caribbean/no_mans_land/invisible_wall/one, two_area = /area/caribbean/no_mans_land/invisible_wall/two)
 	if (!istype(H) || !istype(T))
 		return FALSE
@@ -650,6 +661,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		return !faction2_can_cross_blocks()
 	return !faction1_can_cross_blocks()
 
+/// Returns TRUE when H on turf T is blocked by a Caribbean blocking area.
 /obj/map_metadata/proc/check_caribbean_block(var/mob/living/human/H, var/turf/T)
 	if (!istype(H) || !istype(T))
 		return FALSE
@@ -664,33 +676,41 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 				return !faction2_can_cross_blocks()
 	return FALSE
 
+/// Returns TRUE when faction 2 may cross the grace wall blocks.
 /obj/map_metadata/proc/faction2_can_cross_blocks()
 	return (processes.ticker.playtime_elapsed >= grace_wall_timer || admin_ended_all_grace_periods)
 
+/// Returns TRUE when faction 1 may cross the grace wall blocks.
 /obj/map_metadata/proc/faction1_can_cross_blocks()
 	return (processes.ticker.playtime_elapsed >= grace_wall_timer || admin_ended_all_grace_periods)
 
 
+/// Returns TRUE when the special faction may cross blocks. Always TRUE by default.
 /obj/map_metadata/proc/specialfaction_can_cross_blocks()
 	return TRUE
 
+/// Returns TRUE when both main factions may cross, meaning the game has really started.
 /obj/map_metadata/proc/game_really_started()
 	return (faction1_can_cross_blocks() && faction2_can_cross_blocks())
 
+/// Returns whether job J is enabled on this map, using its allowed maps list when it has one.
 /obj/map_metadata/proc/job_enabled_specialcheck(var/datum/job/J)
 	// new logic: if the job specifies which maps it belongs to, use that exclusively
 	if (J.allowed_maps.len > 0)
 		. = (ID in J.allowed_maps)
 		return .
 
+/// Returns the message announcing that faction may now cross the invisible wall.
 /obj/map_metadata/proc/cross_message(faction)
 	return "<font size = 4>The [faction_const2name(faction,ordinal_age)] may now cross the invisible wall!</font>"
 
+/// Returns the message announcing that faction may no longer cross the invisible wall.
 /obj/map_metadata/proc/reverse_cross_message(faction)
 	return "<span class = 'userdanger'>The [faction_const2name(faction,ordinal_age)] may no longer cross the invisible wall!</span>"
 
 
 // old game mode stuff
+/// Returns TRUE when enough players are ready for the round to start.
 /obj/map_metadata/proc/can_start()
 
 	var/playercount = 0
@@ -708,6 +728,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 
 	return FALSE
 
+/// Updates the win condition each tick, ending the round when a capture countdown completes.
 /obj/map_metadata/proc/update_win_condition()
 
 	if (capture_countdown_elapsed())
@@ -723,6 +744,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 
 // Ends the round once a held objective's countdown runs out. Returns TRUE when
 // update_win_condition() must stop and return FALSE.
+/// Returns TRUE and ends the round when the win countdown has elapsed.
 /obj/map_metadata/proc/capture_countdown_elapsed()
 	if (world.time < next_win || next_win == -1)
 		return FALSE
@@ -746,6 +768,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 // Starts, keeps or cancels the capture countdown. Side 1 taking side 2's base
 // is checked first, then side 2 taking side 1's; a 1.33 majority uses the short
 // timer and a 1.01 majority the long one.
+/// Updates which side is capturing the objective, announcing when control is lost.
 /obj/map_metadata/proc/update_capture_state()
 	if (!capture_branch(1, 2, 1.33, FALSE) && !capture_branch(1, 2, 1.01, TRUE) && !capture_branch(2, 1, 1.33, FALSE) && !capture_branch(2, 1, 1.01, TRUE))
 		if (current_win_condition != no_winner && current_winner && current_loser)
@@ -763,6 +786,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 // One step of the capture chain. Returns TRUE when the attackers hold the
 // defenders' base by the threshold, which ends the chain even if the defenders
 // also hold the attackers' base (then nothing changes this tick).
+/// Checks one capture direction for attacker against defender, using threshold and long_timer. Returns FALSE if no capture applies.
 /obj/map_metadata/proc/capture_branch(attacker, defender, threshold, long_timer)
 	if (!win_condition.check(typesof(roundend_condition_sides[roundend_condition_sides[defender]]), roundend_condition_sides[attacker], roundend_condition_sides[defender], threshold, TRUE))
 		return FALSE
@@ -779,11 +803,13 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 
 // Message for capture_step's message_id; maps with their own capture chain
 // override it. Built only when a capture is announced.
+/// Returns the capture message for id. Null by default.
 /obj/map_metadata/proc/capture_message(id)
 	return null
 
 // capture_branch with a map-specific message and timer argument, for maps
 // whose copied capture chains differ only in wording and timers.
+/// Applies one capture step for attacker against defender, setting the win condition message and timer.
 /obj/map_metadata/proc/capture_step(attacker, defender, threshold, long_timer, timer_arg, message_id)
 	if (!win_condition.check(typesof(roundend_condition_sides[roundend_condition_sides[defender]]), roundend_condition_sides[attacker], roundend_condition_sides[defender], threshold, TRUE))
 		return FALSE
@@ -796,6 +822,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			current_loser = roundend_condition_def2army(roundend_condition_sides[defender][1])
 	return TRUE
 
+/// Returns whether side currently occupies the base, using the current win condition.
 /obj/map_metadata/proc/has_occupied_base(side)
 
 	// hack
@@ -869,9 +896,11 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 
 	return FALSE
 
+/// Returns the minutes remaining until the round is won.
 /obj/map_metadata/proc/next_win_time()
 	return round((next_win - world.time)/600)
 
+/// Returns the current win condition text with the time and plural filled in.
 /obj/map_metadata/proc/current_stat_message()
 	var/next_win_time = max(0, next_win_time())
 	. = current_win_condition
@@ -882,9 +911,11 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		. = replacetext(., "{s}", "s")
 	return .
 
+/// Announces the current win condition to the whole world.
 /obj/map_metadata/proc/announce_current_win_condition()
 	to_chat(world, "<font size = 3>[current_stat_message()]</font>")
 
+/// Returns the short capture time for faction, based on player count and who is alive.
 /obj/map_metadata/proc/short_win_time(faction)
 	if (!(alive_n_of_side(faction1)) || !(alive_n_of_side(faction2)))
 		return 600
@@ -894,6 +925,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		else
 			return 1200 // 2 minutes
 
+/// Returns the long capture time for faction, based on player count and who is alive.
 /obj/map_metadata/proc/long_win_time(faction)
 	if (!(alive_n_of_side(faction1)) || !(alive_n_of_side(faction2)))
 		return 600
@@ -903,6 +935,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		else
 			return 2400 // 4 minutes
 
+/// Returns the display name of the faction define.
 /obj/map_metadata/proc/roundend_condition_def2name(define)
 	switch (define)
 		if (BRITISH)
@@ -963,6 +996,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		if (REDFACTION)
 			return "Redmenia"
 
+/// Returns the army name of the faction define, which can depend on the map.
 /obj/map_metadata/proc/roundend_condition_def2army(define)
 	switch (define)
 		if (BRITISH)
@@ -1035,6 +1069,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			return "CAFR Armed Forces"
 		if (TSFSR)
 			return "Turkestan Red Army"
+/// Returns the short faction name for the army name.
 /obj/map_metadata/proc/army2name(army)
 	switch (army)
 		if ("British Empire")
@@ -1088,6 +1123,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		if ("Turkestan Red Army")
 			return "Turkestani"
 
+/// Hook to relocate mob M specially. Returns FALSE by default.
 /obj/map_metadata/proc/special_relocate(var/mob/M)
 	return FALSE
 
@@ -1101,13 +1137,16 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	season_queue = list()
 	return ..()
 
+/// Returns TRUE when A is a live atom, and of expected_type if one is given.
 /obj/map_metadata/proc/season_candidate_valid(var/atom/A, var/expected_type)
 	return A && !A.gcDestroyed && (!expected_type || istype(A, expected_type))
 
+/// Returns TRUE when the season worker for epoch is still current.
 /obj/map_metadata/proc/season_worker_valid(var/epoch)
 	return !season_retired && map == src && season_epoch == epoch
 
 // Discovery is cheap; mutation can run constructors and icon callbacks.
+/// Yields periodically during season work so it does not hog the server. Returns FALSE if the work became stale.
 /obj/map_metadata/proc/season_work_pause(var/epoch, var/work, var/discovery = FALSE)
 	if (season_retired || map != src || season_epoch != epoch)
 		return FALSE
@@ -1119,6 +1158,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		sleep(0)
 	return !season_retired && map == src && season_epoch == epoch
 
+/// Returns a list of atoms of atom_type in the world for the season work, or null if stale.
 /obj/map_metadata/proc/season_world_candidates(var/atom_type, var/epoch)
 	if (!season_worker_valid(epoch))
 		return null
@@ -1156,6 +1196,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		return null
 	return candidates
 
+/// Schedules the named season phase after delay if the worker is still current.
 /obj/map_metadata/proc/season_schedule_phase(var/delay, var/phase, var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1166,6 +1207,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		season_queue += list(phase, epoch, FALSE, FALSE)
 		season_run_queue()
 
+/// Returns the delay in ticks before the next season change.
 /obj/map_metadata/proc/season_loop_delay()
 	// On the world calendar the loop wakes at the calendar's next season (world_calendar.dm).
 	if (map == src && world_calendar_seasons_on())
@@ -1178,6 +1220,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		minutes = 60
 	return minutes * 600
 
+/// Returns the next season phase in the cycle, or null if the cycle is invalid.
 /obj/map_metadata/proc/season_next_phase()
 	var/list/cycle = isnull(season_cycle) ? list("SPRING", "SUMMER", "FALL", "WINTER") : season_cycle
 	if (!islist(cycle) || cycle.len < 2 || cycle.len > 4)
@@ -1196,12 +1239,14 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		return null
 	return cycle[(position % cycle.len) + 1]
 
+/// Returns TRUE when the season change from previous_phase to next_phase is supported.
 /obj/map_metadata/proc/season_edge_supported(previous_phase, next_phase)
 	if (!(previous_phase in list("SPRING", "SUMMER", "FALL", "WINTER")) || !(next_phase in list("SPRING", "SUMMER", "FALL", "WINTER")) || previous_phase == next_phase)
 		return FALSE
 	// Retain the reviewed flow admission; new cold-entry edges need separate review.
 	return next_phase != "WINTER" || previous_phase == "FALL"
 
+/// Returns TRUE when next_phase follows previous_phase in the normal season order.
 /obj/map_metadata/proc/season_edge_is_default(previous_phase, next_phase)
 	switch (previous_phase)
 		if ("SPRING") return next_phase == "SUMMER"
@@ -1212,6 +1257,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 
 // Constant source profiles only, never executable configuration. Every fresh
 // filtered snapshot and mutation shares the current worker's budget/epoch.
+/// Replaces turfs of old_type with new_type in area_type for the season change. Returns FALSE if the work became stale.
 /obj/map_metadata/proc/season_replace_terrain(area_type, old_type, new_type, epoch, climate = null, upper_only = FALSE)
 	var/season_work = 0
 	for (var/turf/T in get_area_turfs(area_type, null, old_type, src, epoch))
@@ -1225,6 +1271,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		T.ChangeTurf(new_type)
 	return season_worker_valid(epoch)
 
+/// Removes snow walls when the season turns warm. Returns FALSE if the work became stale.
 /obj/map_metadata/proc/season_reconcile_warm(epoch)
 	var/season_work = 0
 	for (var/snow_type in list(/obj/structure/window/barrier/snowwall, /obj/covers/snow_wall, /obj/item/weapon/snowwall))
@@ -1238,6 +1285,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 				qdel(S)
 	return season_worker_valid(epoch)
 
+/// Updates sinks for the wet or dry season of next_phase. Returns FALSE if the work became stale.
 /obj/map_metadata/proc/season_reconcile_water(next_phase, epoch)
 	var/wet = next_phase == "SPRING"
 	var/season_work = 0
@@ -1269,6 +1317,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			return FALSE
 	return season_worker_valid(epoch)
 
+/// Cleans up the world for a non-standard season change from previous_phase to next_phase. Returns FALSE if unsupported.
 /obj/map_metadata/proc/season_reconcile_edge(previous_phase, next_phase, epoch)
 	if (!season_worker_valid(epoch) || !season_edge_supported(previous_phase, next_phase))
 		return FALSE
@@ -1278,6 +1327,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		return FALSE
 	return season_reconcile_water(next_phase, epoch)
 
+/// Schedules the repeating season loop if it is not already scheduled.
 /obj/map_metadata/proc/season_schedule_loop()
 	if (season_retired || season_loop_scheduled || map != src)
 		return
@@ -1290,6 +1340,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		if (!season_retired && map == src)
 			seasons()
 
+/// Queues a season change, optionally looping and forcing it, and advances decay if requested.
 /obj/map_metadata/proc/seasons(var/looping = TRUE, var/force = FALSE, var/advance_decay = null)
 	if (season_retired || map != src)
 		return
@@ -1315,6 +1366,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	season_queue += list("transition", looping, force, advance_decay)
 	season_run_queue()
 
+/// Processes queued season changes one at a time.
 /obj/map_metadata/proc/season_run_queue()
 	if (season_busy)
 		return
@@ -1356,6 +1408,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		season_queue = list()
 	season_busy = FALSE
 
+/// Hook called when a season transition for epoch is complete. Does nothing by default.
 /obj/map_metadata/proc/season_transition_complete(var/epoch)
 	return
 
@@ -1365,6 +1418,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		return TRUE
 	return ..(key)
 
+/// Applies the season change for epoch, moving to the next season phase and scheduling its follow-up work.
 /obj/map_metadata/proc/season_apply(var/force, var/advance_decay, var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1519,6 +1573,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			season_schedule_phase(100, "season_phase_7", epoch)
 			season_schedule_phase(15000, "season_phase_8", epoch)
 
+/// Season follow-up phase 1, which updates trees for the new season.
 /obj/map_metadata/proc/season_phase_1(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1530,6 +1585,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			continue
 		TREES.change_season()
 
+/// Season follow-up phase 2, which updates trees for the new season.
 /obj/map_metadata/proc/season_phase_2(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1541,6 +1597,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			continue
 		TREES.change_season()
 
+/// Season follow-up phase 3, which updates trees for the new season.
 /obj/map_metadata/proc/season_phase_3(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1552,6 +1609,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			continue
 		TREES.change_season()
 
+/// Season follow-up phase 4, which clears weather and updates snow structures.
 /obj/map_metadata/proc/season_phase_4(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1585,6 +1643,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			if (prob(60))
 				qdel(SW3)
 
+/// Season follow-up phase 5, which updates dirt turfs in semi-arid areas.
 /obj/map_metadata/proc/season_phase_5(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1624,6 +1683,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		if (A.climate != "tundra" && A.climate != "taiga")
 			qdel(SW3)
 
+/// Season follow-up phase 6, which updates trees for the new season.
 /obj/map_metadata/proc/season_phase_6(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
@@ -1635,22 +1695,26 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			continue
 		TREES.change_season()
 
+/// Season follow-up phase 7, which rolls for wet weather.
 /obj/map_metadata/proc/season_phase_7(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
 	weather_roll(WEATHER_WET)
 
+/// Season follow-up phase 8, which rolls for wet weather and schedules phase 9.
 /obj/map_metadata/proc/season_phase_8(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
 	weather_roll(WEATHER_WET)
 	season_schedule_phase(1200, "season_phase_9", epoch)
 
+/// Season follow-up phase 9, the last phase of the season change.
 /obj/map_metadata/proc/season_phase_9(var/epoch)
 	if (!season_worker_valid(epoch))
 		return
 //loads faction-specific recipes, if called on /New()
 
+/// Loads material recipes from the config file F3, or the default Caribbean file when none is given.
 /obj/map_metadata/proc/load_new_recipes(F3)
 	if (!F3)
 		F3 = file("config/crafting/material_recipes_carib.txt")
@@ -1666,6 +1730,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 				craftlist_lists[current_list] += list(current)
 				if (current.len != 13)
 					world.log << "Error! Recipe [current[2]] has a length of [current.len] (should be 13)."
+/// Adds value stock points to the bank entries of tfaction in the global marketplace.
 /obj/map_metadata/proc/give_stock_points(tfaction = "", value = 0)
 	if (value == 0)
 		return
@@ -1675,6 +1740,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 			if (istype(entry[2],/mob/living/human))
 				map.marketplaceaccounts[entry[1]] += value/2.5
 
+/// Spawns canopy strangler mobs on jungle grass turfs, each with the given chance.
 /obj/map_metadata/proc/spawn_canopy_stranglers(var/chance = 3)
 	if (grass_turf_list && grass_turf_list.len)
 		for (var/turf/floor/grass/jungle/T in grass_turf_list)
@@ -1686,5 +1752,6 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 				new /mob/living/simple_animal/hostile/canopy_strangler(T)
 
 //this shows up alongside the global report of X alive, X injured etc
+/// Hook to show the map report at round end. Does nothing by default.
 /obj/map_metadata/proc/show_map_report()
 	return

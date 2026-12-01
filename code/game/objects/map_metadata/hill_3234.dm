@@ -36,6 +36,7 @@
 	spawn(3000)
 		supplydrop_proc()
 
+/// Drops a random batch of supplies at a supply drop turf and announces it.
 /obj/map_metadata/hill_3234/proc/supplydrop_proc()
 	var/droptype = pick("supplies","pkm","defense","med","explo")
 	var/turf/locationt = pick(supplydrop_turfs)

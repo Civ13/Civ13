@@ -19,6 +19,7 @@
 	var/account = owner_key_account(slot_owner)
 	return account && account == C.ckey ? account : null
 
+/// Returns the id of the player house bound to the account, or null.
 /obj/map_metadata/proc/player_house_bound_id(account)
 	if(!istext(account) || !length(account) || owner_key_slot(account) != 1 || ckey(account) != account || persistence_guest_account(account))
 		return null
@@ -32,11 +33,13 @@
 		found = id
 	return found
 
+/// Returns the id of the player house H belongs to, or null.
 /obj/map_metadata/proc/player_house_of(mob/living/human/H)
 	if(src != map || !player_house_feature())
 		return null
 	return player_house_bound_id(player_house_account(H))
 
+/// Founds a new player house named house_name for H. Returns TRUE on success.
 /obj/map_metadata/proc/player_house_found(mob/living/human/H, house_name)
 	var/account = player_house_account(H)
 	if(src != map || !player_house_feature() || !account || persistence_admission_blocked() || length(player_houses_state) >= PLAYER_HOUSE_LIMIT)
@@ -80,6 +83,7 @@
 
 // Operations and company stock are separate. Historical unchartered
 // companies keep their shareholder-operated workflow until explicitly bound.
+/// Returns the id of the player house that controls the company, or null.
 /obj/map_metadata/proc/company_controlling_house(company)
 	if (!company || company == "Global")
 		return null
@@ -95,6 +99,7 @@
 			found = id
 	return found
 
+/// Attaches the company to the player house id on behalf of H. Returns TRUE on success.
 /obj/map_metadata/proc/company_attach_house(company, id, mob/living/human/H)
 	if (src != map || !player_house_feature() || !id || player_house_of(H) != id || !company || company == "Global" || company_controlling_house(company) || persistence_admission_blocked())
 		return FALSE

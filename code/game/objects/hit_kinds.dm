@@ -14,6 +14,7 @@
 		return HIT_PIERCE
 	return HIT_BLUNT
 
+/// Returns the hit kind of this object, using its explicit hit_kind or deriving it from sharp and edge.
 /obj/proc/get_hit_kind()
 	if (hit_kind)
 		return hit_kind

@@ -25,6 +25,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 
 // --- State -------------------------------------------------------------------
 
+/// Returns the saved treaty state, creating and repairing it when needed.
 /obj/map_metadata/proc/treaty_state()
 	var/list/S = recruitment_state()
 	var/list/R = S["treaties"]
@@ -37,6 +38,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 		R["treaties"] = list()
 	return R
 
+/// Returns the list of all treaties.
 /obj/map_metadata/proc/treaty_list()
 	var/list/R = treaty_state()
 	return R["treaties"]
@@ -53,12 +55,14 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 			return FALSE
 	return TRUE
 
+/// Removes malformed treaties from the saved list.
 /obj/map_metadata/proc/treaty_normalize()
 	var/list/treaties = treaty_list()
 	for (var/id in treaties.Copy())
 		if (!istext(id) || !treaty_valid(treaties[id]))
 			treaties -= id
 
+/// Renames a faction in the parties and drafters of every treaty.
 /obj/map_metadata/proc/treaty_rename(old_name, new_name)
 	var/list/treaties = treaty_list()
 	for (var/id in treaties)
@@ -70,11 +74,13 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 		if (T["drafted by"] == old_name)
 			T["drafted by"] = new_name
 
+/// Returns the treaty with the given id, or null when missing or invalid.
 /obj/map_metadata/proc/treaty_get(id)
 	var/list/treaties = treaty_list()
 	var/list/T = treaties[id]
 	return treaty_valid(T) ? T : null
 
+/// Adds a dated line to the treaty's history, keeping the latest 20.
 /obj/map_metadata/proc/treaty_note(list/T, text)
 	var/list/history = T["history"]
 	history += "[faction_seal_date(recruitment_now())]: [text]"
@@ -91,6 +97,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	return length(clean) <= max_length ? clean : ""
 
 // Drafts a treaty and signs it for the drafting faction. Returns its id, or null.
+/// Drafts a treaty from faction with others as parties, signed by signer. Returns its id, or null when invalid.
 /obj/map_metadata/proc/treaty_draft(faction, list/others, title, terms, signer)
 	title = treaty_text_clean(title, TREATY_TITLE_MAX)
 	terms = treaty_text_clean(terms, TREATY_TERMS_MAX)
@@ -122,6 +129,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	return id
 
 // Signs for faction. Returns TRUE when this signature put the treaty in force.
+/// Signs a draft treaty for a faction. Returns TRUE when it was signed.
 /obj/map_metadata/proc/treaty_sign(id, faction, signer)
 	var/list/T = treaty_get(id)
 	if (!T || T["status"] != "draft" || !(faction in T["parties"]) || T["parties"][faction] != 0)
@@ -135,6 +143,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	treaty_note(T, "In force.")
 	return TRUE
 
+/// Refuses a draft treaty on behalf of a faction. Returns TRUE when it was refused.
 /obj/map_metadata/proc/treaty_refuse(id, faction, who)
 	var/list/T = treaty_get(id)
 	if (!T || T["status"] != "draft" || !(faction in T["parties"]))
@@ -143,6 +152,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	treaty_note(T, "[who] refused it for [faction].")
 	return TRUE
 
+/// Renounces a treaty in force on behalf of a faction, with a reason. Returns TRUE when renounced.
 /obj/map_metadata/proc/treaty_renounce(id, faction, who, reason)
 	var/list/T = treaty_get(id)
 	if (!T || T["status"] != "in force" || !(faction in T["parties"]))
@@ -152,6 +162,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	treaty_note(T, "[who] renounced it for [faction][length(reason) ? ": [reason]" : ""].")
 	return TRUE
 
+/// Announces text to every party of treaty T.
 /obj/map_metadata/proc/treaty_announce(list/T, text)
 	for (var/party in T["parties"])
 		office_announce(party, text)

@@ -82,6 +82,7 @@
 		check_points_msg()
 		config.no_respawn_delays = FALSE
 
+/// Announces the guard and prisoner scores to the world.
 /obj/map_metadata/bagne13/proc/check_points_msg()
 	spawn(1)
 		to_chat(world, "<font size = 4><span class = 'notice'><b>Guards Score:</b> </span>[score_guards]</font>")
@@ -104,6 +105,7 @@
 		return (!faction1_can_cross_blocks() || !faction2_can_cross_blocks())
 	return FALSE
 
+/// Plays the alarm siren and announces it while the alarm is on, repeating.
 /obj/map_metadata/bagne13/proc/alarm_proc()
 	if (siren)
 		var/warning_sound = sound("sound/misc/siren.ogg", repeat = FALSE, wait = TRUE, channel = 777)

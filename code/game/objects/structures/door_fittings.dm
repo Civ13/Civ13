@@ -409,6 +409,7 @@
 	var/tmp/mob/living/human/holder = null
 	var/tmp/released = FALSE
 
+/// Attaches the hold to door D in user's active hand. Returns TRUE on success.
 /obj/item/door_hold/proc/attach(mob/living/human/user, obj/structure/simple_door/D)
 	if (!user || !D || !user.put_in_active_hand(src))
 		return FALSE
@@ -419,6 +420,7 @@
 	GLOB.moved_event.register(holder, src, /obj/item/door_hold/proc/holder_moved)
 	return TRUE
 
+/// Returns TRUE when the holder is still conscious, free and holding the door.
 /obj/item/door_hold/proc/valid_hold()
 	if (released || !holder || !door || QDELETED(holder) || QDELETED(door))
 		return FALSE
@@ -426,9 +428,11 @@
 		return FALSE
 	return door.state && get_dist(holder, door) <= 1 && holder.z == door.z
 
+/// Schedules a check of the hold after the holder moves.
 /obj/item/door_hold/proc/holder_moved(atom/movable/mover, atom/old_loc, atom/new_loc)
 	addtimer(CALLBACK(src, PROC_REF(check_hold)), 1)
 
+/// Releases the hold if it is no longer valid.
 /obj/item/door_hold/proc/check_hold()
 	if (!released && !valid_hold())
 		release()
@@ -447,6 +451,7 @@
 /obj/item/door_hold/attack_self(mob/user)
 	release()
 
+/// Releases the hold on the door, optionally without a message.
 /obj/item/door_hold/proc/release(silent = FALSE)
 	if (released)
 		return

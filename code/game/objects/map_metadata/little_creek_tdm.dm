@@ -101,6 +101,7 @@
 	else
 		return
 
+/// Announces the outlaws' stored dollar total to the world every few minutes, then reschedules itself.
 /obj/structure/carriage_tdm/proc/timer()
 	spawn(4000)
 		to_chat(world, "<big>Current status: Outlaws: <b>[storedvalue]/1500 Dollars</b></big>.")

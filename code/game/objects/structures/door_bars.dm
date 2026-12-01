@@ -249,13 +249,16 @@
 	if (. && tight)
 		hold_started = world.time
 
+/// Returns the current strain on the brace, recovering over time.
 /obj/item/door_hold/brace/proc/current_strain()
 	return max(0, strain - DOOR_BRACE_STRAIN_RECOVERY * (world.time - strain_time) / 10)
 
+/// Adds strain to the brace for one yank on the door.
 /obj/item/door_hold/brace/proc/add_strain()
 	strain = min(DOOR_BRACE_STRAIN_MAX, current_strain() + DOOR_BRACE_STRAIN_PER_YANK)
 	strain_time = world.time
 
+/// Returns the strength the holder applies to the brace, from their strength stat.
 /obj/item/door_hold/brace/proc/resist_strength()
 	if (!valid_hold())
 		return 0

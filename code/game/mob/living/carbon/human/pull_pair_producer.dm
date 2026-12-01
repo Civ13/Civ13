@@ -2,6 +2,7 @@
 /mob/living/human
 	var/tmp/human_subtile_pull_enabled = TRUE
 
+/// Returns TRUE when pulling this object may pulse the subtile pull pair. Returns FALSE by default.
 /obj/proc/subtile_pull_pulses_allowed()
 	return FALSE
 

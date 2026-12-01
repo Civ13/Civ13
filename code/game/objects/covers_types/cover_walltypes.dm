@@ -41,6 +41,7 @@
 	check_relatives(0,1)
 	..()
 
+/// Adds a random bullet hole mark to this wall, up to 13.
 /obj/covers/proc/new_bullethole()
 	if (bullethole_count.len >= 13)
 		return

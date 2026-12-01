@@ -123,6 +123,7 @@
 		parts += house_plan_count_text(left[label], label)
 	return "It is pegged out: [pegs] peg\s still ask for [english_list(parts)]."
 
+/// Lets H peg out house plan D on the ground where they stand.
 /obj/item/ship_draught/proc/house_peg_menu(mob/living/human/H, datum/house_plan/D)
 	if (sketch_refused(H))
 		return
@@ -212,6 +213,7 @@
 		return null
 	return "Show the pegs to my faction"
 
+/// Toggles whether the peg set set_id is shared with others, if H owns it.
 /obj/item/ship_draught/proc/peg_share_toggle(mob/living/human/H, set_id)
 	if (!istype(H) || build_marker_set_owner(set_id) != H.ckey)
 		return
@@ -222,6 +224,7 @@
 		build_markers_share(set_id, H.civilization)
 		to_chat(H, SPAN_NOTICE("Your faction can see these pegs now, and they can build to them."))
 
+/// Removes the pegs this sheet placed for H and resets the sheet's peg site.
 /obj/item/ship_draught/proc/house_pegs_forget(mob/living/human/H)
 	var/n = build_markers_pull(peg_set)
 	peg_set = ""

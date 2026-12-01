@@ -12,26 +12,31 @@
 /obj/item/var/heap_count = 1
 
 // TRUE when other can be folded into this heap. Off unless a type opts in.
+/// Returns TRUE when other can join this item's heap. FALSE by default.
 /obj/item/proc/heap_matches(obj/item/other)
 	return FALSE
 
 // A new single item identical to this one, at where. Types that heap supply it.
+/// Returns a copy of the item placed at where. Null by default.
 /obj/item/proc/heap_copy(atom/where)
 	return null
 
 // The heap on T that item could join, or null.
+/// Finds another item on turf T that this item can heap with, or null.
 /obj/item/proc/heap_find(turf/T)
 	for (var/obj/item/H in T)
 		if (H != src && !QDELETED(H) && H.heap_matches(src))
 			return H
 	return null
 
+/// Adds n to the heap count and refreshes the heap overlays.
 /obj/item/proc/heap_add(n)
 	heap_count = max(1, heap_count + n)
 	heap_update_overlays()
 
 // Extra items drawn around the first one, at fixed offsets so heaps of the
 // same size share their appearances.
+/// Rebuilds the stacked overlays that show how large the heap is.
 /obj/item/proc/heap_update_overlays()
 	overlays.Cut()
 	var/shown = min(heap_count - 1, ITEM_HEAP_VISIBLE_MAX)
@@ -43,6 +48,7 @@
 		overlays += I
 
 // Leaves all but one item of the heap on its tile, as a new heap.
+/// Splits one item off the heap and returns it, or null if the heap has only one.
 /obj/item/proc/heap_split_one()
 	if (heap_count <= 1 || !isturf(loc))
 		return null
@@ -56,6 +62,7 @@
 	return rest
 
 // Examine text for a heap; items.dm's examine calls it.
+/// Tells user how many items the heap holds.
 /obj/item/proc/heap_examine(mob/user)
 	if (heap_count > 1)
 		to_chat(user, "There are [heap_count] of them in this heap.")

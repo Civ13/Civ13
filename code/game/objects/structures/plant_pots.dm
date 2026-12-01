@@ -19,6 +19,7 @@
 	var/potted_quinine = null	// quinine left in a potted cinchona; null means a whole plant
 	var/potted_bitecount = 0
 
+/// Asks user which plastic plant to make and finishes pot S with the chosen look.
 /obj/structure/plant_pot/proc/finish_plastic_plant(obj/item/W, mob/user, obj/structure/plant_pot/S)
 	var/choice = WWinput(user, "What type of plastic plant?","Choose a plant type","Normal",list("Plastic Tree", "Plastic Pine Tree", "Plastic Palm Tree", "Plastic Leaf Plant"))
 	if (choice == "Plastic Tree")
@@ -47,6 +48,7 @@
 	qdel(src)
 	return
 
+/// Plants a cinchona W from user into the pot. Returns TRUE when handled.
 /obj/structure/plant_pot/proc/plant_cinchona(obj/item/W, mob/user)
 	if (filled_type || filled)
 		to_chat(user, "<span class = 'warning'>You need to remove the current plant first with the trowel before you [plantverb] this.</span>")
@@ -65,6 +67,7 @@
 	qdel(W)
 	return TRUE
 
+/// Records the quinine and bite state of cinchona C planted in the pot.
 /obj/structure/plant_pot/proc/record_potted_cinchona(obj/item/weapon/reagent_containers/food/snacks/grown/cinchona/C)
 	filled_type = /obj/item/weapon/reagent_containers/food/snacks/grown/cinchona
 	potted_quinine = C.reagents ? C.reagents.get_reagent_amount("quinine") : 0
@@ -72,6 +75,7 @@
 
 // Trowel removal returns the potted plant as it went in: a partly eaten
 // cinchona keeps only the quinine it had left (issue 6972).
+/// Removes the planted plant from the pot and returns the item created, or null when empty.
 /obj/structure/plant_pot/proc/remove_potted_plant()
 	if (!filled_type)
 		return null
@@ -456,6 +460,7 @@
 	else
 		..()
 
+/// Releases the unit stored in the pot back onto the pot's turf.
 /obj/structure/plant_pot/proc/release_stored()
 	if (stored_unit)
 		if (stored_unit.client)

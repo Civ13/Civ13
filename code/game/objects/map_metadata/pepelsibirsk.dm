@@ -192,6 +192,7 @@ var/global/datum/external_relations/external_relations = new()
 /obj/map_metadata/pepelsibirsk/faction1_can_cross_blocks()
 	return (processes.ticker.playtime_elapsed >= 4800 || admin_ended_all_grace_periods)
 
+/// Periodically checks the external faction relations and reacts to values over the threshold.
 /obj/map_metadata/pepelsibirsk/proc/relations_subsystem()
 	spawn(3 SECONDS)
 		for(var/relation in external_relations.npc_faction_relations)
@@ -202,6 +203,7 @@ var/global/datum/external_relations/external_relations = new()
 		relations_subsystem()
 	return
 
+/// Schedules an invasion along the invasion routes when military relations are low.
 /obj/map_metadata/pepelsibirsk/proc/invasion_subsystem()
 	spawn(36000)
 		if (MIL_RELATIONS <= 25)
@@ -231,6 +233,7 @@ var/global/datum/external_relations/external_relations = new()
 		invasion_subsystem()
 	return
 
+/// Announces the current diplomatic relations with each faction to the world.
 /obj/map_metadata/pepelsibirsk/proc/check_relations_msg()
 	to_chat(world, "<font size = 4><span class = 'notice'><b>Diplomatic Relations:</b></font></span>")
 	to_chat(world, "<br><font size = 3><span class = 'notice'>People's Republic of China: <b>[CHINA_RELATIONS]</b></span></font>")
@@ -242,6 +245,7 @@ var/global/datum/external_relations/external_relations = new()
 		check_relations_msg()
 	return
 
+/// Slowly raises civilian and military relations back toward their normal level.
 /obj/map_metadata/pepelsibirsk/proc/recover_relations()
 	if (CIV_RELATIONS <= 26)
 		CIV_RELATIONS += 0.02
@@ -253,6 +257,7 @@ var/global/datum/external_relations/external_relations = new()
 
 ////// TIME CODE ////// (thanks malt)
 
+/// Advances the in-game quarter of the year, rolling over to the next year after the fourth.
 /obj/map_metadata/pepelsibirsk/proc/time_quarters()
 	quarter++
 	if(quarter >=5)
@@ -263,6 +268,7 @@ var/global/datum/external_relations/external_relations = new()
 		to_chat(world, "<font size = 3><span class = 'notice'><b>The quarter has advanced to Q[quarter].</b></font></span>")
 	return
 
+/// Updates the displayed date from the year and quarter and schedules the next update.
 /obj/map_metadata/pepelsibirsk/proc/time_update()
 	age = "[year] A.D. Q[quarter]"
 	world.log << "Time_update has been triggered, the date is now [year] A.D. Q[quarter]."
@@ -466,6 +472,7 @@ var/global/datum/external_relations/external_relations = new()
 	desc = "Use this to request supplies to be delivered to the city. It appears like the microphone on it is set to much too high sensitivity for you to safely arrange a scam."
 	can_scam = FALSE
 
+/// Adjusts the diplomatic relations after a purchase of final_cost by user from the chosen company.
 /obj/structure/pepelsibirsk_radio/supply_radio/proc/update_cost(final_list, final_cost, choice, user, scam)
 	if (choice == "Pepelsibirsk 1 (MIL)" && scam != "Yes, scam them!")
 		MIL_RELATIONS += final_cost*0.02
@@ -492,6 +499,7 @@ var/global/datum/external_relations/external_relations = new()
 		to_chat(user, "Your [final_list[1]] has arrived.")
 	return
 
+/// Processes a purchase by user of an item from the catalogue of the chosen company.
 /obj/structure/pepelsibirsk_radio/supply_radio/proc/purchase(user, choice, catalogue)
 	///VARS///
 	var/final_cost //The final cost of the purchased product
@@ -546,6 +554,7 @@ var/global/datum/external_relations/external_relations = new()
 		money = 0
 		return
 
+/// Lets user pick a company and returns its catalogue of goods for sale.
 /obj/structure/pepelsibirsk_radio/supply_radio/proc/company(user)
 	///VARS///
 	var/catalogue = list()
@@ -636,6 +645,7 @@ var/global/datum/external_relations/external_relations = new()
 
 ////// ENEMY AIR BOMBING //////
 
+/// Carries out a bombing run over turf T heading in direction for the named aircraft.
 /obj/map_metadata/pepelsibirsk/proc/bombing(var/turf/T, direction, aircraft_name)
 	if (!T)
 		return
@@ -669,6 +679,7 @@ var/global/datum/external_relations/external_relations = new()
 			spawn(i*8)
 				explosion(locate((T.x + xoffset + direction_xoffset),(T.y + yoffset + direction_yoffset),T.z),0,1,5,3,sound="sound/weapons/Explosives/FragGrenade.ogg")
 
+/// Gives air defense a chance to shoot down the named aircraft before it bombs turf T.
 /obj/map_metadata/pepelsibirsk/proc/try_shoot_down_aircraft(var/turf/T, direction, aircraft_name)
 	spawn(8 SECONDS)
 		var/sound/sam_sound = sound("sound/effects/aircraft/sa6_sam_site.ogg", repeat = FALSE, wait = FALSE, channel = 777)
@@ -698,6 +709,7 @@ var/global/datum/external_relations/external_relations = new()
 							M.client << uploaded_sound
 				bombing(T, direction, aircraft_name)
 
+/// Starts a bombing attempt for faction at turf T heading in direction.
 /obj/map_metadata/pepelsibirsk/proc/try_bombing(var/turf/T, direction, faction)
 	var/aircraft_name
 	switch(faction)
@@ -718,6 +730,7 @@ var/global/datum/external_relations/external_relations = new()
 		bombing(T, direction, aircraft_name)
 	return
 
+/// Picks a random valid entry direction and turf for a bombing run by faction.
 /obj/map_metadata/pepelsibirsk/proc/bombing_location(faction)
 	var/direction = rand(1, 4)
 	var/turf/T
@@ -731,6 +744,7 @@ var/global/datum/external_relations/external_relations = new()
 		return
 	try_bombing(T, direction, faction)
 
+/// Runs the loop that schedules enemy bombing attacks at random intervals.
 /obj/map_metadata/pepelsibirsk/proc/enemy_attacks()
 	var/faction
 	var/next_bombing_1 = rand(30 SECONDS, 30 MINUTES)
@@ -832,6 +846,7 @@ var/global/datum/external_relations/external_relations = new()
 
 	open_tgui(user, ui_key, "warehouse_book.tmpl", name, 400, 500, data, ui, force_open)
 
+/// Returns a list of the supplies currently stored in the warehouse storage area.
 /obj/structure/warehouse_book/proc/get_supplies()
 	var/list/supplies = list()
 	var/list/t_turfs = get_area_turfs(/area/caribbean/pirates/ship/voyage/lower/storage)

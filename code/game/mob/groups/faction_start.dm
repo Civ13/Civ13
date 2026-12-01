@@ -41,6 +41,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 
 // A turf beside one of the faction's recruitment stations or its colony
 // charter where a new character can stand.
+/// Returns a turf where a member of faction may start, near its recruitment station or colony charter, or null.
 /obj/map_metadata/proc/faction_start_turf(faction)
 	var/list/anchors = list()
 	for (var/obj/structure/recruitment_station/S in recruitment_stations)
@@ -64,6 +65,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 
 // Factions this account may start with here now: on the roster (or granted
 // a start at this colony) and with a station or charter that has room beside it.
+/// Returns the factions the account may choose to start with, optionally including one granted by grant.
 /obj/map_metadata/proc/faction_start_choices(account, grant = null)
 	var/list/choices = list()
 	if (!account || !allows_custom_factions())
@@ -80,6 +82,7 @@ var/global/list/recruitment_stations = list() // every recruitment station, for 
 // Colonies in other lands this account may start at: factions founded here
 // that it is a member of, with a colony standing in a land that takes colony
 // starts (COLONY or OPEN). Returns label -> list(land, faction id).
+/// Returns the colony factions the account may choose to start with.
 /obj/map_metadata/proc/faction_colony_choices(account)
 	var/list/choices = list()
 	if (!account || !allows_custom_factions() || !shard_group.enabled)

@@ -73,6 +73,7 @@
 /obj/screen/hover_name/persistence_runtime_var(key)
 	return (key in list("hover_target", "hover_origin", "hover_storage", "hover_inventory", "hover_screen_loc", "hover_text", "hover_text_width", "hover_text_height", "hover_font_px", "hover_measured", "hover_measuring", "hover_checked_at", "maptext_width", "maptext_height", "parentmob", "maptext")) || ..()
 
+/// Clears the hover target and all cached label state and text.
 /obj/screen/hover_name/proc/clear_target()
 	hover_target = null
 	hover_origin = null
@@ -89,6 +90,7 @@
 // Rebuild the panel underlays for hover_text, or remove them when it is empty:
 // the border rectangle one pixel larger on every side, behind the fill, which
 // covers exactly the maptext box.
+/// Redraws the two-layer border and fill behind the hover label, or removes it when there is no text.
 /obj/screen/hover_name/proc/update_backdrop()
 	if (length(underlays))
 		underlays.Cut()
@@ -99,6 +101,7 @@
 
 // The label's font size: 11px at 100% Hover Text Size, scaled with it.
 // This is its own setting so the text can stay small with a large HUD.
+/// Returns the hover label font size in pixels from the viewer's text scale preference.
 /obj/screen/hover_name/proc/hover_label_px()
 	if (!parentmob || !parentmob.client)
 		return 11
@@ -110,6 +113,7 @@
 
 // Size the panel around text_w x text_h pixels of text; even sizes keep the
 // scaled rectangles on whole pixels.
+/// Sizes the label panel to the measured text width and height plus padding, then redraws the backdrop.
 /obj/screen/hover_name/proc/set_panel_size(text_w, text_h)
 	var/px = hover_font_px
 	var/w = min(HOVER_NAME_MAX_WIDTH, text_w + 2 * hover_name_pad_x(px))
@@ -125,6 +129,7 @@
 // Ask the client how large it draws a label, once per text and size. The
 // answer arrives after a round trip; a label that changed meanwhile only
 // caches it.
+/// Asks the client to measure text at font size px and caches the result for sizing the panel.
 /obj/screen/hover_name/proc/measure_label(text, px)
 	set waitfor = FALSE
 	var/key = hover_name_measure_key(text, px)
@@ -164,6 +169,7 @@
 		follow_pointer()
 
 // Draw an encoded label; an unchanged label resends nothing.
+/// Shows text as the hover label, sizing the panel from cached measurements when known.
 /obj/screen/hover_name/proc/show_label(text)
 	var/px = hover_label_px()
 	if (text == hover_text && px == hover_font_px && maptext)
@@ -188,6 +194,7 @@
 // Place the panel just below and right of the pointer, clamped to the right
 // edge and flipped above the pointer near the bottom, using the pixel position
 // the mouse callbacks parsed and the client's current view size.
+/// Moves the label panel to follow the mouse pointer, kept inside the viewport.
 /obj/screen/hover_name/proc/follow_pointer()
 	if (!parentmob || !parentmob.client)
 		return
@@ -218,6 +225,7 @@
 	parentmob = null
 	return ..()
 
+/// Returns TRUE when target is an inventory slot the viewer can currently see and point at.
 /obj/screen/hover_name/proc/inventory_slot_visible(atom/target)
 	if(!istype(target, /obj/screen/inventory) || !parentmob || !parentmob.client)
 		return FALSE
@@ -225,6 +233,7 @@
 	var/obj/screen/inventory/slot = target
 	return C.mob == parentmob && slot.parentmob == parentmob && (slot in parentmob.HUDinventory) && (slot in C.screen) && slot.screen_loc && slot.mouse_opacity && slot.alpha && slot.invisibility <= parentmob.see_invisible
 
+/// Returns TRUE when target is an item shown on the viewer's screen that may be hovered.
 /obj/screen/hover_name/proc/inventory_item_visible(atom/target)
 	if(!istype(target, /obj/item) || !parentmob || !parentmob.client)
 		return FALSE
@@ -243,6 +252,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when the hovered inventory item is still where the label was drawn for.
 /obj/screen/hover_name/proc/inventory_target_current(atom/target)
 	if(!inventory_item_visible(target))
 		return FALSE
@@ -257,12 +267,14 @@
 // A HUD tile that draws an item it does not hold (an attachment strip tile
 // shows an accessory hanging from worn clothes) names that item here, or null.
 // The tile itself decides whether the item is still this viewer's to show.
+/// Returns the item this screen tile shows to viewer for hover purposes, or null.
 /obj/screen/proc/hover_item(mob/viewer)
 	return null
 
 // Slot art can receive the mouse hit around a transparent item sprite. Resolve
 // only this body's current, visible slot and its actual displayed owned item.
 // Never use screen.master, a container search, or another body's equipment.
+/// Resolves the atom the hover label should describe for a pointer over origin, or null.
 /obj/screen/hover_name/proc/pointer_target(atom/origin)
 	if(!istype(origin, /obj/screen/inventory))
 		if(istype(origin, /obj/screen))
@@ -279,6 +291,7 @@
 		return null
 	return I
 
+/// Returns TRUE when the viewer may currently see and read the hover target.
 /obj/screen/hover_name/proc/target_visible(atom/target)
 	if (hud_tile_item_visible(target))
 		return TRUE
@@ -307,6 +320,7 @@
 // TRUE while the pointer's HUD tile is on this body's screen and still vouches
 // for target. Off-turf accessories never pass the world LOS read, so this is
 // checked first, as own inventory slots are.
+/// Returns TRUE when target is an item shown by a HUD tile that the viewer can currently see.
 /obj/screen/hover_name/proc/hud_tile_item_visible(atom/target)
 	if (!target || !parentmob || !parentmob.client)
 		return FALSE
@@ -320,6 +334,7 @@
 		return FALSE
 	return tile.hover_item(parentmob) == target && target.invisibility <= parentmob.see_invisible
 
+/// Sets the hover target from the atom under the pointer, only refreshing when it is unchanged.
 /obj/screen/hover_name/proc/set_target(atom/origin)
 	// A move across the current pointer target only refreshes: process() still
 	// revalidates with fresh visibility, but keeps the drawn label and underlays.

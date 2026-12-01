@@ -109,6 +109,7 @@
 	else
 		return ""
 
+/// Counts the control points held by each side and announces the score.
 /obj/map_metadata/kandahar/proc/points_check()
 	if (processes.ticker.playtime_elapsed > 4800)
 		var/c1 = 0
@@ -539,6 +540,7 @@
 				return
 	..()
 
+/// Updates the flags at the objective points to match the controlling side.
 /obj/map_metadata/kandahar/proc/handle_flags()
 	switch (a1_control)
 		if ("Soviets")

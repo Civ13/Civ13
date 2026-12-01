@@ -43,6 +43,7 @@
 // it, so a small fragile tool such as a twine-bound flint axe lasts as many
 // sharpenings as a sword. Repair never breaks an item: one too worn to take
 // the strain is refused and left as it is. Returns TRUE when it was repaired.
+/// Restores amount of health to the item, permanently lowering its maximum health by strain. Returns FALSE when the item is too worn to repair.
 /obj/item/proc/repair_wear(amount, strain = 0)
 	strain = min(strain, maxhealth * 0.1)
 	if (maxhealth - strain < 1)

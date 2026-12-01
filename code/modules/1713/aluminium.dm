@@ -150,19 +150,23 @@
 /obj/structure/aluminium_works/update_icon()
 	icon_state = powered ? "[base_state]_on" : base_state
 
+/// Releases the power the works was drawing.
 /obj/structure/aluminium_works/proc/works_release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
 // TRUE while the machine holds enough for another batch.
+/// Returns TRUE when the works is ready to run. FALSE by default.
 /obj/structure/aluminium_works/proc/can_work()
 	return FALSE
 
 // Makes one batch; the inputs were checked by can_work().
+/// Hook called when a batch finishes. Does nothing by default.
 /obj/structure/aluminium_works/proc/finish_batch()
 	return
 
+/// Starts processing the works if it can run.
 /obj/structure/aluminium_works/proc/wake()
 	if (can_work())
 		processing_objects |= src
@@ -183,6 +187,7 @@
 	progress = 0
 	finish_batch()
 
+/// Returns the number of steps a batch takes.
 /obj/structure/aluminium_works/proc/process_steps()
 	return DIGESTER_STEPS
 
@@ -208,6 +213,7 @@
 	..()
 	create_reagents(100)
 
+/// Returns the amount of caustic reagent in the digester.
 /obj/structure/aluminium_works/digester/proc/caustic()
 	return reagents.get_reagent_amount("sodium_hydroxide") + reagents.get_reagent_amount("lye")
 
@@ -229,6 +235,7 @@
 		new /obj/effect/decal/cleanable/red_mud(T)
 
 // Loads up to the digester's room from S; returns how many went in.
+/// Loads bauxite from stack S into the digester. Returns the amount loaded.
 /obj/structure/aluminium_works/digester/proc/load_bauxite(obj/item/stack/ore/bauxite/S)
 	var/amount = min(S.amount, DIGESTER_MAX_BAUXITE - bauxite)
 	if (amount <= 0 || !S.use(amount))
@@ -293,9 +300,11 @@
 	anode_wear = (anode_wear + 1) % REDUCTION_CARBON_EVERY
 	aluminium_works_output(get_turf(src), /obj/item/stack/material/aluminium)
 
+/// Returns TRUE when item W is a carbon source such as coal or charcoal.
 /obj/structure/aluminium_works/reduction_pot/proc/is_carbon(obj/item/W)
 	return istype(W, /obj/item/stack/ore/coal) || istype(W, /obj/item/stack/ore/charcoal)
 
+/// Loads carbon or alumina from stack S into the pot. Returns the amount loaded.
 /obj/structure/aluminium_works/reduction_pot/proc/load(obj/item/stack/S)
 	var/carbon_load = is_carbon(S)
 	if (!carbon_load && !istype(S, /obj/item/stack/ore/alumina))

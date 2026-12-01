@@ -36,6 +36,7 @@
 	var/roundend_msg = "The round has ended!"
 	var/list/statistics = list(0,0,list(0,0,0,0,0,0)) //roundend statistics: treasure, places visited, ships faced (per level)
 	var/no_spam = FALSE
+/// Returns how far the ship has sunk, as a flooding percentage of the lower decks.
 /obj/map_metadata/voyage/proc/get_sink()
 	var/t_level = 0
 	for(var/obj/effect/flooding/F in get_area_all_atoms(/area/caribbean/pirates/ship/voyage/lower))
@@ -48,6 +49,7 @@
 		t_level += F.flood_level*2
 	return t_level
 
+/// Ends the round when the ship has sunk or another end condition is reached.
 /obj/map_metadata/voyage/proc/check_roundend_conditions()
 	//sinking
 	if (get_sink() >= 100)
@@ -65,6 +67,7 @@
 			map.next_win = world.time - 100
 			return
 
+/// Shows the voyage statistics to the world.
 /obj/map_metadata/voyage/proc/show_stats()
 	if (no_spam)
 		return
@@ -86,6 +89,7 @@
 	to_chat(world, "<font size=4 color='yellow'>	Galleons (lvl 5): [statistics[3][5]]</font>")
 	to_chat(world, "<font size=4 color='yellow'>	Man-O-Wars (lvl 6): [statistics[3][6]]</font>")
 	no_spam = TRUE
+/// Returns the kind of approach for destination, such as island, fort or ship.
 /obj/map_metadata/voyage/proc/approach_kind(destination)
 	if (destination == "island" || destination == "fort")
 		return destination
@@ -93,6 +97,7 @@
 		return "ship"
 	return null
 
+/// Returns the approach available at the ship's current map cell, or null.
 /obj/map_metadata/voyage/proc/current_approach()
 	var/list/cell = mapgen["[latitude],[longitude]"]
 	if (!cell)
@@ -103,12 +108,14 @@
 		return null
 	return list(latitude, longitude, kind, destination)
 
+/// Returns TRUE when the offered order still matches the ship's current position and approach.
 /obj/map_metadata/voyage/proc/approach_is_current(list/order)
 	if (!order || order[1] != latitude || order[2] != longitude)
 		return FALSE
 	var/list/cell = mapgen["[latitude],[longitude]"]
 	return cell && cell[3] == order[4]
 
+/// Returns TRUE when the island or fort in the order was visited too recently to approach again.
 /obj/map_metadata/voyage/proc/approach_is_on_cooldown(list/order)
 	var/list/places = order[3] == "island" ? islands : (order[3] == "fort" ? forts : null)
 	for (var/list/place in places)
@@ -116,9 +123,11 @@
 			return TRUE
 	return FALSE
 
+/// Returns the course the ship is following, either its approach target or its set direction.
 /obj/map_metadata/voyage/proc/navigation_course()
 	return nav_approach ? nav_approach[3] : navdirection
 
+/// Moves the ship one navigation step, checking for end conditions, ships and events.
 /obj/map_metadata/voyage/proc/nav()
 	check_roundend_conditions()
 	if (navmoving && !ship_anchored)
@@ -164,6 +173,7 @@
 	spawn(600) // 1 minute
 		nav()
 //checks for ships when the player ship arrives in new coordinate
+/// Announces any ship at the current coordinates and starts the encounter.
 /obj/map_metadata/voyage/proc/check_ships()
 	for(var/list/L in ships)
 		if (L[3] == latitude && L[4] == longitude)
@@ -181,6 +191,7 @@
 
 
 //0 means random for numerical values
+/// Generates a ship of the given faction and size at slat and slon, choosing randomly when not set.
 /obj/map_metadata/voyage/proc/gen_ship(sfaction = "random", ssize = 0, slat = 0, slon = 0)
 	if (sfaction == "random" || !(sfaction in list("pirates","merchant","spanish","british","undead")))
 		sfaction = pick("pirates","merchant","spanish","british","undead")
@@ -198,6 +209,7 @@
 	if(mapgen["[slat],[slon]"])
 		mapgen["[slat],[slon]"][3] = "ship[ssize]_[sfaction]"
 	ships += list(list(ssize,sfaction,slat,slon))
+/// Returns the ship's speed from its masts.
 /obj/map_metadata/voyage/proc/calc_speed()
 	var/spd = 0
 	var/snum = 0
@@ -214,6 +226,7 @@
 	spd*=33 //how much % of progress per minute for each spd unit, ex: 2 masts in full condition = 1*33 = 33, 3 mins to change tiles
 	return spd+1
 
+/// Stops the ship and starts the event of the given kind at destination.
 /obj/map_metadata/voyage/proc/enter_event(kind, destination)
 	navmoving = FALSE
 	for(var/obj/effect/sailing_effect/S in world)
@@ -236,6 +249,7 @@
 		load_map(destination)
 	return
 
+/// Abandons the current approach and sets the ship sailing again.
 /obj/map_metadata/voyage/proc/abandon_event()
 	nav_approach = null
 	navmoving = TRUE
@@ -278,6 +292,7 @@
 			L2[4] = world.time + 18000
 	return
 
+/// Clears mobs and objects from the sea areas around the ship.
 /obj/map_metadata/voyage/proc/clear_map()
 	//North
 	for(var/turf/T in get_area_turfs(/area/caribbean/sea/top))
@@ -402,6 +417,7 @@
 			nz = A.z
 		return "OBJECT;[nx];[ny];[nz];[A.type];[list2text(.)]"
 
+/// Saves the game state to files in the saveloc folder.
 /obj/map_metadata/voyage/proc/do_export(saveloc = "maps/test")
 	to_chat(world, "<i><b>Saving the game... Might lag for a few seconds.</b></i>")
 	world.log << "Started saving at [time2text(world.realtime,"YYYY-MM-DD-(hh-mm-ss)")]."
@@ -529,12 +545,15 @@
 			nmap.nav_approach = null
 		visible_message("<font size=3 color='yellow'>The ship heads to the <b>[nmap.navigation_course()]</b>.</font>")
 
+/// Returns TRUE when H is able to use the ship wheel: adjacent, awake and not incapacitated.
 /obj/structure/voyage/shipwheel/proc/can_use_wheel(mob/living/human/H)
 	return istype(H) && !QDELETED(H) && !QDELETED(src) && !H.incapacitated() && Adjacent(H)
 
+/// Returns TRUE when H may steer the ship on map nmap, which must not be anchored or in a zone.
 /obj/structure/voyage/shipwheel/proc/steering_is_allowed(mob/living/human/H, obj/map_metadata/voyage/nmap)
 	return map == nmap && !nmap.ship_anchored && !nmap.inzone && can_use_wheel(H)
 
+/// Returns TRUE when H may approach the offered destination, warning H if it has changed.
 /obj/structure/voyage/shipwheel/proc/can_approach(mob/living/human/H, obj/map_metadata/voyage/nmap, list/offered)
 	if (!nmap.approach_is_current(offered))
 		to_chat(H, SPAN_WARNING("That destination has changed. Use the ship wheel again."))
@@ -544,9 +563,11 @@
 		return FALSE
 	return TRUE
 
+/// Asks H which direction to head from the options and returns the choice.
 /obj/structure/voyage/shipwheel/proc/choose_course(mob/living/human/H, course, default_course, list/options)
 	return WWinput(H, "The ship is currently heading to the [course]. Which direction do you want to head?", "Ship Wheel", default_course, options)
 
+/// Returns TRUE if H finishes the delay for turning the wheel.
 /obj/structure/voyage/shipwheel/proc/turn_wheel(mob/living/human/H)
 	return do_after(H, 50, src)
 
@@ -1021,6 +1042,7 @@
 	vp_reference = "Prow"
 	name = "voicepipe (prow post)"
 
+/// Passes msg spoken by speaker to the connected voice pipe listeners, ignoring emotes.
 /obj/structure/voyage/voicepipe/proc/broadcast(var/msg, var/mob/living/human/speaker, var/verbage = "says")
 
 	// ignore emotes.

@@ -45,6 +45,7 @@ var/list/seed_list_jungle
 /obj/structure/wild/var/trunk_height = 12
 /obj/structure/wild/var/tmp/trunk_fitted = FALSE
 
+/// Fits the object's collision bounds to its trunk. Returns FALSE when it has no trunk.
 /obj/structure/wild/proc/fit_trunk_bounds()
 	if (!trunk_center_x)
 		return FALSE
@@ -94,6 +95,7 @@ var/list/seed_list_jungle
 	// Trees cast a ground shadow away from the sun (sun_shadows.dm).
 	sun_shadow_register()
 
+/// Regrows one branch after a delay, up to the maximum.
 /obj/structure/wild/proc/grow_branch()
 	if (max_branches <= 0)
 		return
@@ -102,11 +104,13 @@ var/list/seed_list_jungle
 			branches = min(branches+1, max_branches)
 		return
 
+/// Starts the timer after which the plant can yield seeds again.
 /obj/structure/wild/proc/seedtimer_proc()
 	spawn(6000)
 		seedtimer = 1
 		return
 
+/// Builds the cached list of seed types that can occur in biome.
 /obj/structure/wild/proc/generate_seed_list(var/biome)
 	//generate seed list for empty list, called once per first empty entry in pick_seed_by_biome()
 	var/list/s_list
@@ -131,6 +135,7 @@ var/list/seed_list_jungle
 		if ("jungle")			seed_list_jungle = s_list
 		else 					seed_list = s_list
 
+/// Returns a random seed type suited to biome.
 /obj/structure/wild/proc/pick_seed_by_biome(var/biome = "")
 	biome = ckey(biome)
 	switch (biome)
@@ -171,6 +176,7 @@ var/list/seed_list_jungle
 				generate_seed_list(biome)
 			return pick(seed_list)
 
+/// Returns a random seed type appropriate to the map and area of this plant.
 /obj/structure/wild/proc/pickseed()
 	var/area/caribbean/A = get_area(get_turf(src))
 	if (!A)
@@ -200,6 +206,7 @@ var/list/seed_list_jungle
 		qdel(src)
 
 // it's windy out
+/// Switches the plant to a random swaying icon state if it sways.
 /obj/structure/wild/proc/sway()
 	if (!sways)
 		return
@@ -392,6 +399,7 @@ var/list/seed_list_jungle
 	return key == "cactus_water_busy" || ..()
 
 // Cutting a cactus open needs an edged or pointed item, or any knife tool.
+/// Returns TRUE when blade is sharp enough to cut the cactus open for water.
 /obj/structure/wild/tree/cactus/proc/cactus_water_blade(obj/item/blade)
 	if (!istype(blade) || QDELETED(blade))
 		return FALSE
@@ -531,6 +539,7 @@ var/list/seed_list_jungle
 	if (sun_tree_angles && sun_shadow_shape)
 		sun_shadow_update()
 
+/// Updates the tree's look for the current season, or shows it dead if irradiated.
 /obj/structure/wild/tree/live_tree/proc/change_season()
 	if (radiation >= 15)
 		icon = deadicon
@@ -689,6 +698,7 @@ var/list/seed_list_jungle
 	else
 		..()
 
+/// Finishes tapping sap from the palm into pot with knife for user. Returns TRUE on success.
 /obj/structure/wild/palm/proc/finish_sap_extraction(mob/user, obj/item/knife, obj/item/weapon/reagent_containers/food/drinks/drinkingglass/tribalpot/pot, pot_in_left_hand, datum/save_identity)
 	if (QDELETED(src) || QDELETED(user) || QDELETED(knife) || QDELETED(pot) || cooldown_sap || !isturf(loc) || !user.Adjacent(src) || user.stat != CONSCIOUS || user.incapacitated())
 		return FALSE
@@ -882,6 +892,7 @@ var/list/seed_list_jungle
 
 // Clearing a stump, by digging it out with any shovel (bone and wooden ones
 // included) or chopping it, gives a couple of logs from the roots.
+/// Drops the wood left in the stump and returns it, or null if none.
 /obj/structure/wild/tree_stump/proc/drop_stump_wood()
 	var/turf/T = get_turf(src)
 	if (!T || stump_wood <= 0)
@@ -946,6 +957,7 @@ var/list/seed_list_jungle
 			if (icon_state == "flower3")
 				icon_state = "flower2"
 
+/// Restores the flower's original icon when it has a fixed appearance.
 /obj/structure/wild/flowers/proc/restore_fixed_flower_appearance()
 	if (!fixed_flower_appearance)
 		return
@@ -1007,19 +1019,24 @@ var/list/seed_list_jungle
 	opacity = FALSE
 	density = FALSE
 
+/// Returns TRUE when tool can be used to cut grass.
 /obj/structure/wild/proc/grass_cutting_tool(obj/item/tool)
 	return !QDELETED(tool) && tool.sharp && !istype(tool, /obj/item/weapon/reagent_containers) && !istype(tool, /obj/item/weapon/macuahuitl)
 
+/// Returns TRUE when user is a connected player or agent-controlled character.
 /obj/structure/wild/proc/grass_cutting_actor_connected(mob/user)
 	// An agent-controlled character has no client but is driven like a player.
 	return user && (user.client || agent_character_for(user))
 
+/// Returns TRUE when this grass is still at site and can be cut by user with tool.
 /obj/structure/wild/proc/grass_cutting_valid(mob/user, obj/item/tool, turf/site)
 	return !QDELETED(src) && (istype(src, /obj/structure/wild/tallgrass) || istype(src, /obj/structure/wild/tallgrass2)) && isturf(loc) && loc == site && !QDELETED(user) && grass_cutting_actor_connected(user) && user.stat == CONSCIOUS && !user.incapacitated() && isturf(user.loc) && grass_cutting_tool(tool) && tool.loc == user && user.get_active_hand() == tool && get_dist(user, src) <= 1
 
+/// Waits for user to finish cutting the grass. Returns the result of the delay.
 /obj/structure/wild/proc/grass_cutting_wait(mob/user)
 	return do_after(user, 30, src)
 
+/// Lets user cut grass with tool to gather cuttings. Returns TRUE when the attempt was handled.
 /obj/structure/wild/proc/gather_grass_cuttings(mob/user, obj/item/tool)
 	// Refuse before announcing a start, claiming the plant or changing cooldown.
 	if (!user || !user.may_do_after)
@@ -1390,6 +1407,7 @@ var/list/seed_list_jungle
 			return
 	..()
 
+/// Regrows the jungle bush after a delay.
 /obj/structure/wild/junglebush/proc/regrow()
 	spawn(3000)
 		healthamount = 1
@@ -1466,6 +1484,7 @@ var/list/seed_list_jungle
 	else
 		..()
 
+/// Finishes hiding H inside the jungle plant. Returns TRUE when H was hidden.
 /obj/structure/wild/jungle/proc/finish_hiding(mob/living/human/H, datum/save_identity)
 	if (QDELETED(src) || QDELETED(H) || stored_unit || !isturf(loc) || !isturf(H.loc) || !H.Adjacent(src))
 		return FALSE
@@ -1496,6 +1515,7 @@ var/list/seed_list_jungle
 	else
 		..()
 
+/// Releases the hidden unit back out of the plant.
 /obj/structure/wild/proc/release_stored()
 	if (stored_unit)
 		var/mob/living/human/occupant = stored_unit

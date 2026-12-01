@@ -788,6 +788,7 @@
 	var/a3_control = "none"
 	var/a4_control = "none"
 
+/// Counts the control points held by each side and announces the score.
 /obj/map_metadata/campaign_new/campaign4b/proc/points_check()
 	if (processes.ticker.playtime_elapsed > 8 MINUTES)
 		var/c1 = 0

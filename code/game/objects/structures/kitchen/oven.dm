@@ -30,6 +30,7 @@
 
 // Paid chip batches use the existing one-fuel/one-wood-credit-per-log contract.
 // No wait or yielding callback may separate the debit from these two credits.
+/// Adds wood chips as fuel to the oven for H. Returns TRUE when they were added.
 /obj/structure/oven/proc/refuel_wood_chips(obj/item/stack/wood_chips/chips, mob/living/human/H)
 	if (gcDestroyed || gc_destroyed || !isturf(loc) || !istype(chips, /obj/item/stack/wood_chips) || chips.gcDestroyed || chips.gc_destroyed)
 		return FALSE
@@ -108,6 +109,7 @@
 	else
 		to_chat(H, "<span class = 'warning'>The [name] doesn't have enough fuel! Fill it with wood or coal.</span>")
 
+/// Burns fuel each cycle while the oven is lit and updates its icon.
 /obj/structure/oven/proc/fire_loop()
 	if (on && fuel > 0)
 		burn_structure_fuel(fuel_per_cycle)
@@ -260,6 +262,7 @@
 	for (var/obj/item/I in contents)
 		I.loc = get_turf(src)
 
+/// Removes and deletes the processed item I from the oven.
 /obj/structure/oven/proc/consume_processed_item(obj/item/I)
 	// Remove the input before the ejection pass, since qdel can defer deletion.
 	contents -= I
@@ -293,6 +296,7 @@
 /obj/structure/oven/fireplace/persistence_runtime_var(key)
 	return key == "stone_boil_busy" || key == "stone_boil_epoch" || key == "stone_upgrade_busy" || ..()
 
+/// Keeps the fireplace sound looping while it is lit, unless a newer lighting epoch exists.
 /obj/structure/oven/fireplace/proc/keep_sound_on(epoch)
 	if (QDELETED(src) || epoch != fire_epoch)
 		return
@@ -301,6 +305,7 @@
 		spawn(50) // 6 seconds
 			keep_sound_on(epoch)
 
+/// Keeps the fireplace burning while it is lit, unless a newer lighting epoch exists or it floods.
 /obj/structure/oven/fireplace/proc/keep_fire_on(epoch)
 	if (QDELETED(src) || epoch != fire_epoch)
 		return // A newer lighting owns the fire loop.
@@ -492,12 +497,14 @@
 			var/obj/map_metadata/antarctica/ANT = map
 			ANT.furnace = src
 
+/// Keeps the oven sound looping while it is lit.
 /obj/structure/oven/big/proc/keep_sound_on()
 	if (on && looping && fuel > 0)
 		playsound(get_turf(src), "sound/effects/fireplace-[rand(1, 6)].ogg", 75, TRUE, -1)
 		spawn(50) // 6 seconds
 			keep_sound_on()
 
+/// Keeps the oven light and icon updated while it is lit.
 /obj/structure/oven/big/proc/keep_fire_on()
 	if (on && looping && fuel > 0)
 		set_light(5)

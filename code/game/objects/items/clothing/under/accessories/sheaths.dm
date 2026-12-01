@@ -78,6 +78,7 @@
 			return TRUE
 
 // The keyboard path never drops a weapon on a failed draw.
+/// Sheathes weapon W for user when they hold one. Returns FALSE if it did not go in.
 /obj/item/clothing/accessory/storage/sheath/proc/quick_sheath(mob/living/human/user, obj/item/W)
 	if (W)
 		attackby(W, user)

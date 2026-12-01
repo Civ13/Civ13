@@ -132,6 +132,7 @@
 
 // Map-specific objects and mechanics //
 
+/// Calls the US reinforcements once their scheduled time has arrived.
 /obj/map_metadata/red_menace/proc/handle_reinforcements()
 	if (processes.ticker.playtime_elapsed  >= us_reinforcements_time && !reinforcements_called)
 		us_reinforcements()
@@ -140,6 +141,7 @@
 	spawn(100)
 		handle_reinforcements()
 
+/// Spawns the US reinforcement vehicles and opens the reinforcement jobs.
 /obj/map_metadata/red_menace/proc/us_reinforcements()
 	for (var/obj/effect/spawner/objspawner/m1a1_abrams/MA in world)
 		MA.spawnTarget()

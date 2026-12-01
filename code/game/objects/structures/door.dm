@@ -439,6 +439,7 @@
 // Jail doors take fitted locks like other doors: any lock when built without a
 // key, or a padlock on a hasp beside the door's own keyed lock. Keys and picks
 // go to whichever lock they can work; the bars' own tools still dismantle it.
+/// Handles item W used on the jail door by user, such as a key. Returns TRUE when handled.
 /obj/structure/simple_door/key_door/custom/jail/proc/jail_lock_attackby(obj/item/W, mob/user)
 	var/is_key = istype(W, /obj/item/weapon/key) || istype(W, /obj/item/weapon/storage/belt/keychain)
 	if (is_key && custom_code && !(door_lock && door_lock.matching_key(W)))
@@ -457,6 +458,7 @@
 		return FALSE
 	return ..()
 
+/// Dismantles the jail door, dropping its building materials.
 /obj/structure/simple_door/key_door/custom/jail/proc/jail_dismantle()
 	var/turf/T = get_turf(src)
 	for (var/i = TRUE, i <= buildstackamount, i++)
@@ -469,6 +471,7 @@
 	door_feature_parts_returned(T)
 	qdel(src)
 
+/// Locks or unlocks the jail door when user uses key W matching its code.
 /obj/structure/simple_door/key_door/custom/jail/proc/jail_key_interact(obj/item/weapon/W, mob/user)
 	if (istype(W, /obj/item/weapon/key))
 		if (W.code == custom_code)

@@ -11,6 +11,7 @@
 	force = 32
 
 //Needs two hands to use.
+/// Returns TRUE when user has both hands free to swing the sledgehammer, otherwise warns them.
 /obj/item/weapon/sledgehammer/proc/special_check(mob/user)
 		/*if(orc == 1 || gorillaman == 1)
 			//Orcs and Apes can use it onehanded.

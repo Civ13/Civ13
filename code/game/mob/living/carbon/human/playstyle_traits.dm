@@ -206,6 +206,7 @@ var/global/list/playstyle_combat_stats = list("rifle", "pistol", "bows", "machin
 	return (statname == "farming" && find_trait("Green Thumb")) ? GREEN_THUMB_HARVEST_BONUS : 0
 
 // Quartermasters count what is in a closed crate at a glance.
+/// Tells a user with the Quartermaster trait how many loose items a closed closet holds.
 /obj/structure/closet/proc/quartermaster_count(mob/user)
 	if (opened || !ishuman(user) || !user.find_trait("Quartermaster"))
 		return

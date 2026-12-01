@@ -26,12 +26,14 @@
 
 // --- State -------------------------------------------------------------------
 
+/// Returns the saved justice state, creating it when missing.
 /obj/map_metadata/proc/justice_state()
 	var/list/S = recruitment_state()
 	if (!islist(S["justice"]))
 		S["justice"] = list()
 	return S["justice"]
 
+/// Returns a faction's justice record with its laws, warrants, outlaws, fines and log, creating it when needed.
 /obj/map_metadata/proc/justice_record(faction)
 	var/list/S = justice_state()
 	var/list/R = S[faction]
@@ -43,6 +45,7 @@
 			R[key] = list()
 	return R
 
+/// Removes malformed justice records from the saved state.
 /obj/map_metadata/proc/justice_normalize()
 	var/list/S = justice_state()
 	for (var/faction in S.Copy())
@@ -65,9 +68,11 @@
 				else if (key == "fines" && (!isnum(row[2]) || row[2] <= 0))
 					L -= account
 
+/// Renames a faction's justice records from old_name to new_name.
 /obj/map_metadata/proc/justice_rename(old_name, new_name)
 	faction_rename_assoc_key(justice_state(), old_name, new_name)
 
+/// Adds text to a faction's dated justice record, trimming the oldest lines.
 /obj/map_metadata/proc/justice_log(faction, text)
 	var/list/R = justice_record(faction)
 	var/list/record = R["record"]
@@ -104,6 +109,7 @@
 
 // --- Rulings -----------------------------------------------------------------------
 
+/// Issues a warrant against the account for the charge. Returns TRUE when issued.
 /obj/map_metadata/proc/justice_warrant(faction, account, name, charge, issuer)
 	if (!istext(account) || !length(account))
 		return FALSE
@@ -112,6 +118,7 @@
 	justice_log(faction, "[issuer] issued a warrant for [name]: [charge].")
 	return TRUE
 
+/// Adds a fine of silver to the account's debt to the faction. Returns the amount fined.
 /obj/map_metadata/proc/justice_fine(faction, account, name, silver)
 	silver = clamp(round(silver), 1, JUSTICE_FINE_MAX)
 	var/list/R = justice_record(faction)
@@ -123,6 +130,7 @@
 		R["fines"][account] = list(name, silver)
 	return silver
 
+/// Reduces the account's fine by worth. Returns the silver still owed, 0 when cleared, or -1 when there is no fine.
 /obj/map_metadata/proc/justice_pay_fine(faction, account, worth)
 	var/list/R = justice_record(faction)
 	var/list/row = R["fines"][account]
@@ -136,6 +144,7 @@
 
 // Carries out a guilty verdict. sentence is one of the JUSTICE sentence names;
 // amount is silver for a fine and minutes for jail. Returns the judgment line.
+/// Applies a sentence from judge to the account, clearing its warrant and recording the outcome.
 /obj/map_metadata/proc/justice_sentence(faction, account, name, charge, sentence, amount, judge)
 	var/list/R = justice_record(faction)
 	R["warrants"] -= account
@@ -156,6 +165,7 @@
 	justice_log(faction, "[judge] found [name] guilty of [charge]: [line].")
 	return line
 
+/// Pardons the account's warrants, outlawry and fines. Returns the pardoned name, or null.
 /obj/map_metadata/proc/justice_pardon(faction, account, judge)
 	var/list/R = justice_record(faction)
 	var/name = null
@@ -431,6 +441,7 @@
 
 // --- Fines at the strongbox ------------------------------------------------------------
 
+/// Lets user pay a faction fine with the coins held in their hand.
 /obj/structure/closet/crate/faction_strongbox/proc/pay_fine(mob/living/human/user)
 	var/obj/item/stack/money/M = user.get_active_hand()
 	if (!istype(M) || !M.is_metal_coin() || M.amount < 1)

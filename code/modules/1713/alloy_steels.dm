@@ -155,6 +155,7 @@
 	return "Aged nickel-cobalt steel, very strong and still tough: the best steel for armour and blades."
 
 // refining.dm's kiln attackby offers unaged maraging steel here.
+/// Loads soft maraging steel I into the kiln for aging by H. Returns TRUE when accepted.
 /obj/structure/furnace/kiln/proc/accept_aging_steel(obj/item/I, mob/living/human/H)
 	if (!istype(I, /obj/item/stack/material/steel/maraging_soft))
 		return FALSE
@@ -173,6 +174,7 @@
 	return TRUE
 
 // After every kiln firing: unaged maraging steel comes out aged.
+/// Ages the loaded soft maraging steel into its hardened form.
 /obj/structure/furnace/kiln/proc/age_steel()
 	var/turf/T = get_turf(src)
 	var/aged = 0
@@ -209,6 +211,7 @@
 // Alloy additions in the steelworks (steel_works.dm calls these hooks)
 
 // Alloy ore this works takes as an addition, by key, or null.
+/// Returns the addition key that item I counts as, or null. Overridden by subtypes.
 /obj/structure/steel_works/proc/addition_key(obj/item/I)
 	return null
 
@@ -217,6 +220,7 @@
 		return "nickel"
 	return null
 
+/// Returns the ore type that the addition key stands for.
 /obj/structure/steel_works/proc/addition_path(key)
 	switch (key)
 		if ("nickel")
@@ -237,6 +241,7 @@
 	return null
 
 // Why this works won't take an addition now, or null.
+/// Returns a message explaining why the addition key is refused, or null. Overridden by subtypes.
 /obj/structure/steel_works/proc/addition_refusal(key)
 	return null
 
@@ -245,18 +250,22 @@
 		return "Nobody knows yet how to make steel of nickel and cobalt. Maraging steel comes in the Cold War age."
 	return null
 
+/// Returns the total units of additions currently loaded.
 /obj/structure/steel_works/proc/additions_total()
 	. = 0
 	for (var/key in additions)
 		. += additions[key]
 
 // Units of an addition stack this works still has room for.
+/// Returns how many more units of additions the works can take.
 /obj/structure/steel_works/proc/addition_room()
 	return max(0, ALLOY_ADDITION_LIMIT - additions_total())
 
+/// Records units of the addition key as loaded.
 /obj/structure/steel_works/proc/note_addition(key, units)
 	additions[key] = (additions[key] || 0) + units
 
+/// Loads additions from stack S into the works for H, within the remaining room.
 /obj/structure/steel_works/proc/load_addition(obj/item/stack/S, mob/living/human/H)
 	var/key = addition_key(S)
 	var/refusal = addition_refusal(key)
@@ -271,6 +280,7 @@
 	note_addition(key, units)
 	visible_message(SPAN_NOTICE("[H] adds [units] [S.name] to \the [src]'s charge."))
 
+/// Spawns all loaded additions as stacks on turf T and clears them.
 /obj/structure/steel_works/proc/return_additions(turf/T)
 	for (var/key in additions)
 		var/path = addition_path(key)
@@ -278,6 +288,7 @@
 			spawn_stack(path, T, additions[key])
 	additions = list()
 
+/// Returns a readable list of the loaded additions, or null when empty.
 /obj/structure/steel_works/proc/additions_text()
 	var/list/parts = list()
 	for (var/key in additions)
@@ -287,6 +298,7 @@
 
 // Of the steel one firing made, how much came out as an alloy (spawned here).
 // The rest is the works' ordinary output.
+/// Produces the alloy output on turf T from made units. Returns 0 by default.
 /obj/structure/steel_works/proc/alloy_output(turf/T, made)
 	return 0
 
@@ -299,6 +311,7 @@
 	spawn_stack(/obj/item/stack/material/steel/nickel, T, alloyed)
 	return alloyed
 
+/// Uses up units of the addition key.
 /obj/structure/steel_works/proc/use_addition(key, units)
 	additions[key] = (additions[key] || 0) - units
 	if (additions[key] <= 0)
@@ -329,6 +342,7 @@
 		. += inconel
 
 // What automation may take out beside the works' ordinary output.
+/// Returns the list of alloy types the works can produce. Empty by default.
 /obj/structure/steel_works/proc/alloy_output_types()
 	return list()
 

@@ -12,6 +12,7 @@
 #define FACTION_FIXTURE_TIME 50
 
 // The faction this structure is a fixture of, or null.
+/// Returns the faction this structure belongs to, or null. Overridden by faction fixtures.
 /obj/structure/proc/fixture_faction()
 	return null
 
@@ -28,6 +29,7 @@
 	return length(faction) ? faction : null
 
 // Why user cannot fasten or unfasten this fixture now, or null.
+/// Returns a message explaining why user cannot move this fixture, or null when they may.
 /obj/structure/proc/fixture_move_block(mob/living/human/user)
 	var/faction = fixture_faction()
 	if (!faction || !map)
@@ -38,6 +40,7 @@
 		return "Only the leader of [faction], or one of its officers trusted with its works, can move \the [src]."
 	return null
 
+/// Fastens or unfastens this faction fixture after a timed action by user.
 /obj/structure/proc/fixture_toggle(mob/living/human/user)
 	var/block = fixture_move_block(user)
 	if (block)
@@ -57,6 +60,7 @@
 	map.recruitment_audit(faction, "[user.real_name] [fasten ? "fastened" : "unfastened"] the [fixture_word()] at [x],[y].", faction_roster_account(user) || "")
 
 // What the audit log calls this fixture.
+/// Returns the word used for this fixture in messages.
 /obj/structure/proc/fixture_word()
 	return initial(name)
 

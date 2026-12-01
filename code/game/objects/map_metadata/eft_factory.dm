@@ -89,6 +89,7 @@
 	else
 		return ""
 
+/// Announces the extracted players every minute.
 /obj/map_metadata/eft_factory/proc/show_extractees()
 	if (extractees.len)
 		to_chat(world, "<big><b>Extracted:</b></big>")

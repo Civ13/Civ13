@@ -92,6 +92,7 @@
 		else
 			return ""
 
+/// Counts the control points held by each side and updates the score once the round is under way.
 /obj/map_metadata/operation_falcon/proc/points_check()
 	if (processes.ticker.playtime_elapsed > 3000)
 		var/c1 = 0
@@ -311,6 +312,7 @@
 /obj/map_metadata/operation_falcon/check_caribbean_block(var/mob/living/human/H, var/turf/T)
 	return check_faction_grace_wall(H, T, faction2, faction1)
 
+/// Plays a random jet flyby event.
 /obj/map_metadata/operation_falcon/proc/jet_flyby()
 	var/flyby_type = rand(1,4)
 	switch (flyby_type)

@@ -111,6 +111,7 @@
 
 // The tile's attachment when this mob may act on it now, else null. A strip
 // left behind by a body change or by clothes coming off is closed.
+/// Returns the attachment mob, or null when user can no longer use this strip entry (wrong mob, incapacitated or stale).
 /obj/screen/attachment/proc/usable_attachment(mob/user)
 	var/mob/living/human/H = user
 	if (!istype(H))

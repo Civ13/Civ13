@@ -162,9 +162,11 @@
 	flammable = FALSE
 	icon_state = "mayan_dm"
 
+/// Returns TRUE when structure S is a window or window frame that lets light through the roof.
 /obj/roof/proc/is_window_opening(obj/structure/S)
 	return istype(S, /obj/structure/window_frame) || (istype(S, /obj/structure/window) && !(istype(S, /obj/structure/window/barrier) || istype(S, /obj/structure/window/barrier/snowwall)))
 
+/// Returns TRUE when a nearby door, curtain or window gives a view through this roof.
 /obj/roof/proc/has_visible_opening()
 	for (var/obj/structure/S in range(1, src))
 		if (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/curtain) || is_window_opening(S))
@@ -174,6 +176,7 @@
 				return TRUE
 	return FALSE
 
+/// Makes the roof see-through when on is set, optionally rechecking nearby openings.
 /obj/roof/proc/update_transparency(var/on = TRUE, var/recheck_openings = FALSE) //to see through windows and stuff
 	if (!recheck_openings)
 		roof_overlay.alpha = 255
@@ -203,6 +206,7 @@
 		return TRUE
 		*/
 
+/// Recalculates which edges of this roof border other roof tiles, optionally updating neighbours too.
 /obj/roof/proc/recalculate_borders(var/recalculate_others = FALSE)
 	var/founddir = 0
 	for (var/drr in list(NORTH,SOUTH,EAST,WEST))
@@ -400,6 +404,7 @@
 /obj/roof/proc/collapse_check(slow = FALSE)
 	building_collapse_queue(src, slow)
 
+/// Starts the roof sagging visual state.
 /obj/roof/proc/sag()
 	if (sagging)
 		return
@@ -407,6 +412,7 @@
 	visible_message(SPAN_DANGER("\The [src] sags and creaks as dust trickles down. It will fall within a minute unless a wall or support is put under it!"))
 	addtimer(CALLBACK(src, PROC_REF(sag_end)), ROOF_SAG_TIME)
 
+/// Ends the roof sagging visual state.
 /obj/roof/proc/sag_end()
 	if (gcDestroyed || gc_destroyed)
 		return
@@ -528,11 +534,13 @@
 	..()
 	loose_pile_examine(user)
 
+/// Asks user to confirm building a roof in direction. Returns TRUE when they continue.
 /obj/item/weapon/roofbuilder/proc/building_confirm(mob/user, direction)
 	var/no_floor = building_floor_above_error(get_step(user, direction))
 	var/floor_note = no_floor ? no_floor : "A walkable floor for the next storey is added above it."
 	return WWinput(user, "Build a roof [dir2text(direction)] of you? [floor_note]", "Roof Construction", "Continue", list("Continue", "Stop")) == "Continue"
 
+/// Returns TRUE if user completes the build delay of duration at start.
 /obj/item/weapon/roofbuilder/proc/building_wait(mob/user, duration, turf/start)
 	return do_after(user, duration, start)
 

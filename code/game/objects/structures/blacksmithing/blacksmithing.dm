@@ -21,12 +21,14 @@
 
 // Sheet-metal estimates use the same rounding and work modifiers as the job.
 // A snapshot's temporary cache avoids scanning adjacent machines for every row.
+/// Returns how long forging a stack recipe row of the given cost takes for H.
 /obj/structure/anvil/proc/stack_forge_duration(mob/user, mob/living/human/H, list/row, cost, preview = FALSE, list/assist_cache = null)
 	var/base_delay = 10 * cost
 	if (row[2] == "flintlock parts")
 		return blackpowder_forge_duration(H, base_delay)
 	return reference_build_time(H, "[row[9]]", trade_time(user, forge_time(base_delay, row[2], !preview, assist_cache), "smith"), !preview)
 
+/// Forges the chosen stack recipe from stack P for H, offering the valid recipes of the material.
 /obj/structure/anvil/proc/forge_stack_recipe(obj/item/P, mob/user, mob/living/human/H, choice, material_index, material_name, picked = null)
 	var/list/newlist = list("Cancel")
 	var/valid_recipes = FALSE // Tracking if any valid recipes are found
@@ -71,10 +73,12 @@
 
 // Hook for each piece the anvil makes, from sheet metal (after its stock
 // grade) or from poured mold metal: quench_tub.dm clay-hardens and quenches it.
+/// Records smithing work by H on the finished piece made.
 /obj/structure/anvil/proc/finish_forged_piece(obj/item/made, mob/user, mob/living/human/H, material_name)
 	note_craftsman_head_work(H, made, "forge-head", 1)
 
 // Poured mold metal pays anvil_mold_cost(); the menu, wait and payment mirror forge_stack_recipe.
+/// Forges a mold recipe in category using the mold ML for H.
 /obj/structure/anvil/proc/forge_mold_recipe(obj/item/weapon/clay/mold/ML, mob/user, mob/living/human/H, category, list/materials = null)
 	var/material = ML.current_material
 	var/list/newlist = list("Cancel")
@@ -386,6 +390,7 @@
 					if ("keys")
 						return forge_mold_recipe(ML, user, H, "keys")
 // The cost column and name of a sheet metal the anvil works by hand, or null.
+/// Returns the list of amount needed and metal name for stack P, or null.
 /obj/structure/anvil/proc/stack_metal(obj/item/P)
 	if (istype(P, /obj/item/stack/material/iron))
 		return list(6, "iron")
@@ -399,6 +404,7 @@
 
 // The kinds of thing this anvil offers for a sheet metal in hand, "cancel"
 // first, as the menus list them. One table for the menus and the Crafting window.
+/// Returns the list of forging categories H can choose for metal stack P.
 /obj/structure/anvil/proc/stack_categories(obj/item/P, mob/living/human/H)
 	var/list/optlist = list("cancel")
 	if (istype(P, /obj/item/stack/material/iron))
@@ -449,6 +455,7 @@ var/global/list/anvil_steel_face_nodes = list("steelmaking", "tatara_smelting", 
 
 // A wrought iron anvil with a hardened steel face, the way smiths worked steel
 // for centuries before solid steel anvils: weld steel sheets onto an iron anvil.
+/// Starts forging a steel stack S into a face for H. Returns FALSE when not possible.
 /obj/structure/anvil/proc/forge_steel_face(obj/item/stack/material/steel/S, mob/living/human/H)
 	if (in_use || !istype(S) || !istype(H))
 		return FALSE

@@ -25,6 +25,7 @@
 	invisibility = 101
 	spawnerproc()
 
+/// Spawns the ammo again when fewer than the wanted number lie on its tile.
 /obj/effect/spawner/ammospawner/proc/spawnerproc()
 	if (!src)
 		return
@@ -98,6 +99,7 @@
 /obj/effect/spawner/mobspawner/persistence_runtime_var(key)
 	return key == "spawned_mobs" || key == "cull_restored_excess" || ..()
 
+/// Registers a living animal A as spawned by this spawner.
 /obj/effect/spawner/mobspawner/proc/register_spawned(mob/living/simple_animal/A)
 	if (!istype(A) || A.stat == DEAD || QDELETED(A))
 		return
@@ -106,6 +108,7 @@
 	spawned_mobs |= A
 	current_number = spawned_mobs.len
 
+/// Unregisters animal A from this spawner and refreshes the count.
 /obj/effect/spawner/mobspawner/proc/unregister_spawned(mob/living/simple_animal/A)
 	if (spawned_mobs)
 		spawned_mobs -= A
@@ -113,6 +116,7 @@
 
 // Living animals this spawner still owns. Drops dead, deleted and reassigned
 // entries and keeps current_number in step for admin views.
+/// Returns how many living animals this spawner still owns, dropping stale entries.
 /obj/effect/spawner/mobspawner/proc/living_spawned_count()
 	if (!spawned_mobs)
 		current_number = 0
@@ -127,9 +131,11 @@
 // Wild animals of this spawner's kind near it, whoever made them: restored
 // animals whose owner link was lost, offspring, and other spawners' animals.
 // The spawner stays quiet while its area already holds its quota.
+/// Returns the radius used when counting nearby animals of this kind.
 /obj/effect/spawner/mobspawner/proc/density_radius()
 	return max(max_range * 2, 10)
 
+/// Returns how many animals of this kind live within the density radius.
 /obj/effect/spawner/mobspawner/proc/nearby_population()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -156,6 +162,7 @@
 // Once per load: removes this spawner's restored animals above its quota.
 // Earlier builds refilled every spawner on each restart, so long-lived worlds
 // carry many times the intended population. Returns how many were removed.
+/// Removes animals above the spawner's maximum. Returns how many were removed.
 /obj/effect/spawner/mobspawner/proc/cull_excess()
 	cull_restored_excess = FALSE
 	var/excess = living_spawned_count() - max_number
@@ -189,6 +196,7 @@
 		log_game("Wildlife cull: [name] at ([x],[y],[z]) removed [removed] restored [create_path] above its quota of [max_number].")
 	return removed
 
+/// Scales the spawner's limits for the current game mode.
 /obj/effect/spawner/mobspawner/proc/buff()
 	if (map.chad_mode)
 		if (hostile)
@@ -200,6 +208,7 @@
 /proc/spawner_delay(timer)
 	return max(10, rand(timer, timer * 1.5))
 
+/// Returns a free turf within range of the spawner, or null.
 /obj/effect/spawner/proc/getEmptyTurf()
 	var/list/turf/emptyTurfs = new
 	for(var/turf/T in range(max_range,src))
@@ -215,6 +224,7 @@
 	if (emptyTurfs.len)
 		return pick(emptyTurfs)
 
+/// Spawns one wild animal on a free turf and registers it.
 /obj/effect/spawner/mobspawner/proc/spawnTarget()
 	var/turf/emptyTurf = getEmptyTurf()
 	if (emptyTurf)
@@ -231,6 +241,7 @@
 			if (prob(50))
 				W.female = TRUE
 
+/// Periodic check that spawns animals while below the maximum and conditions allow.
 /obj/effect/spawner/mobspawner/proc/spawnerproc()
 	// Restored animals register only once their level has finished loading.
 	// Where ecology spawning places this species by habitat, the fixed point
@@ -1051,6 +1062,7 @@
 		return
 	spawnerproc()
 
+/// Returns TRUE when fewer than the maximum matching objects lie within range.
 /obj/effect/spawner/objspawner/proc/getCurrent()
 	var/count = 0
 	for (var/obj/O in range(max_range,src))
@@ -1072,11 +1084,13 @@
 			return T
 	return null
 
+/// Spawns one object on a free turf.
 /obj/effect/spawner/objspawner/proc/spawnTarget()
 	var/turf/emptyTurf = getEmptyTurf()
 	if (emptyTurf)
 		new create_path(emptyTurf)
 
+/// Periodic check that spawns an object when fewer than the maximum exist.
 /obj/effect/spawner/objspawner/proc/spawnerproc()
 
 	if (getCurrent() == TRUE)

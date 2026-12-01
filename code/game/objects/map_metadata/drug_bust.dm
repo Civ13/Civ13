@@ -166,6 +166,7 @@
 			return !faction1_can_cross_blocks()
 	return FALSE
 
+/// Checks for restrained suspects outside and handles their capture.
 /obj/map_metadata/drug_bust/proc/collector()
 	for (var/mob/living/human/H in player_list)
 		var/area/A = get_area(H)

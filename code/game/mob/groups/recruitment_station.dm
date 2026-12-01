@@ -58,6 +58,7 @@
 		to_chat(user, "It recruits for [faction]: [recruitment_policy_summary(map.recruitment_policy(faction))].")
 
 // Valid for recruiting: designated for a faction that can recruit here.
+/// Returns TRUE when this station belongs to a faction that can recruit here and is placed validly.
 /obj/structure/recruitment_station/proc/valid_for_recruitment()
 	return faction && map && map.recruitment_supported(faction) && isturf(loc) && !province_station_problem(src)
 

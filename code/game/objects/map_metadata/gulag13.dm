@@ -87,6 +87,7 @@
 		check_points_msg()
 		config.no_respawn_delays = FALSE
 
+/// Recalculates the prison score for each team from the living players.
 /obj/map_metadata/gulag13/proc/check_points()
 	for(var/i in points)
 		if (i[1] != "Guards")
@@ -112,6 +113,7 @@
 					i[2]+=curval
 	return
 
+/// Updates the scores and announces the current score to the world.
 /obj/map_metadata/gulag13/proc/check_points_msg()
 	check_points()
 	spawn(1)
@@ -306,6 +308,7 @@
 				M.client << warning_sound
 			ABA.siren = FALSE
 
+/// Plays the alarm siren and announces it while the alarm is on, repeating.
 /obj/map_metadata/gulag13/proc/alarm_proc()
 	if (siren)
 		var/warning_sound = sound("sound/misc/siren.ogg", repeat = FALSE, wait = TRUE, channel = 777)

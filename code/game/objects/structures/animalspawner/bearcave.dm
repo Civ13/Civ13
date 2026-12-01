@@ -41,6 +41,7 @@
 	if (istype(get_area(src), /area/caribbean/void/caves/special))
 		src.t_climate = "brown"
 
+/// Runs one tick of the bear cave, guarded against overlapping ticks.
 /obj/structure/animalspawner/bearcave/proc/Tick()
 	if(ticking || gcDestroyed || gc_destroyed)
 		return
@@ -52,6 +53,7 @@
 		Ticker()
 		sleep(50)
 
+/// Updates the cave description and occasionally sends out a wandering bear.
 /obj/structure/animalspawner/bearcave/proc/Ticker()
 	update_population_description("That's a bearcave. You probably want to stay away from it.")
 	if(!wanderer_cooldown) //Configurations for wanderer bears
@@ -62,11 +64,13 @@
 			wanderer_cooldown = FALSE
 	update_cave_population()
 
+/// Marks bear C as a cub when is_cub is set.
 /obj/structure/animalspawner/bearcave/proc/process_cub(var/is_cub = FALSE, var/mob/living/simple_animal/hostile/bear/C)
 	if(is_cub)
 		C.cub = TRUE
 	return
 
+/// Releases a bear from the cave, removing it from the population.
 /obj/structure/animalspawner/bearcave/proc/bear_out()
 	var/B = /mob/living/simple_animal/hostile/bear
 	var/type_roll = null
@@ -111,6 +115,7 @@
 	else
 		return
 
+/// Makes the cave's bears attack nearby targets when the population is large enough.
 /obj/structure/animalspawner/bearcave/proc/aggro()
 	if(src.total_population > 0)
 		if(src.total_population > 5)

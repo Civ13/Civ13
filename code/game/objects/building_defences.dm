@@ -175,6 +175,7 @@
 /proc/pillar_roofs_held(obj/structure/S)
 	return building_load_held(S)
 
+/// Takes this pillar down after a delay by user, unless it is holding up a roof.
 /obj/structure/proc/pillar_dismantle(mob/user)
 	if (!pillar_dismantle_check(user))
 		return
@@ -193,6 +194,7 @@
 		user.visible_message(SPAN_NOTICE("[user] breaks \the [src] down."), SPAN_NOTICE("You break \the [src] down. Nothing of it is worth keeping."))
 	qdel(src)
 
+/// Returns TRUE when this pillar can be taken down, otherwise tells user what it holds up.
 /obj/structure/proc/pillar_dismantle_check(mob/user)
 	var/held = pillar_roofs_held(src)
 	if (!held)

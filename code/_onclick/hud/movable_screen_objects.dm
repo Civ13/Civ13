@@ -44,10 +44,12 @@
 		var/pix_Y = text2num(screen_loc_Y[2]) - 16
 		screen_loc = "[screen_loc_X[1]]:[pix_X],[screen_loc_Y[1]]:[pix_Y]"
 
+/// Returns half the viewport size along the given axis, rounded.
 /obj/screen/movable/proc/screen_half(axis)
 	var/list/V = getviewsize(usr.client.view)
 	return round(V[axis] / 2)
 
+/// Encodes a numeric screen column X as an edge-relative screen_loc text.
 /obj/screen/movable/proc/encode_screen_X(X)
 	var/half = screen_half(1)
 	if (X > half+1)
@@ -57,6 +59,7 @@
 	else
 		. = "CENTER"
 
+/// Decodes an edge-relative screen_loc column text X back into a column number.
 /obj/screen/movable/proc/decode_screen_X(X)
 	//Find EAST/WEST implementations
 	if (findtext(X,"EAST-"))
@@ -72,6 +75,7 @@
 	else if (findtext(X,"CENTER"))
 		. = screen_half(1)+1
 
+/// Encodes a numeric screen row Y as an edge-relative screen_loc text.
 /obj/screen/movable/proc/encode_screen_Y(Y)
 	var/half = screen_half(2)
 	if (Y > half+1)
@@ -81,6 +85,7 @@
 	else
 		. = "CENTER"
 
+/// Decodes an edge-relative screen_loc row text Y back into a row number.
 /obj/screen/movable/proc/decode_screen_Y(Y)
 	if (findtext(Y,"NORTH-"))
 		var/num = text2num(copytext(Y,7)) //Trim NORTH-

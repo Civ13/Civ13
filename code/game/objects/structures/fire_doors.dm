@@ -84,6 +84,7 @@
 	return fire_rated_wall(get_step(T, across)) && fire_rated_wall(get_step(T, turn(across, 180)))
 
 // Why a fire door is not rated right now, or null when it is.
+/// Returns the reason the fire door cannot hold, or null if it is sound.
 /obj/structure/simple_door/key_door/anyone/fire_door/proc/fire_rating_fault()
 	if (fire_rating_left <= 0)
 		return "its rating is spent"
@@ -306,9 +307,11 @@
 		return remove_panic_bar(W, user)
 	return FALSE
 
+/// Returns TRUE when the seals are intact and the fire rating is full.
 /obj/structure/simple_door/key_door/anyone/fire_door/proc/has_full_fire_seals()
 	return fire_seals_intact && fire_rating_left >= fire_rating_full
 
+/// Replaces the fire door's seals using S, as done by user.
 /obj/structure/simple_door/key_door/anyone/fire_door/proc/replace_fire_seals(obj/item/fire_seals/S, mob/living/human/user)
 	if (has_full_fire_seals())
 		to_chat(user, SPAN_NOTICE("The seals of \the [src] are whole."))

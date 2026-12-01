@@ -114,6 +114,7 @@
 	else
 		return 7 MINUTES
 
+/// Evacuates civilians in the collector area and counts them for the winning faction.
 /obj/map_metadata/campaign/proc/civ_collector()
 	for(var/turf/T in get_area_turfs(/area/caribbean/faction2/collector))
 		for (var/mob/living/simple_animal/civilian/CVL in T)
@@ -350,6 +351,7 @@ var/no_loop_ca = FALSE
 				LS1.IgniteMob()
 			new/obj/effect/fire(O)
 
+/// Launches an artillery strike around the given coordinates.
 /obj/map_metadata/campaign/proc/precision_strike(var/inputx, var/inputy, var/inputz)
 	var/xoffsetmin = inputx-2
 	var/xoffsetmax = inputx+2
@@ -360,11 +362,13 @@ var/no_loop_ca = FALSE
 		explosion(O,2,3,3,2)
 //40-106,34-77
 
+/// Launches the rocket barrages on the city.
 /obj/map_metadata/campaign/proc/city_mrl_strike()
 	mrl_strike(13,60,97,34,63,2)
 	spawn(100)
 		mrl_strike(5,97,105,34,73,2)
 
+/// Launches strikenum rockets in the given range on level inputz, playing a warning sound.
 /obj/map_metadata/campaign/proc/mrl_strike(var/strikenum = 18, var/xoffsetmin, var/xoffsetmax, var/yoffsetmin, var/yoffsetmax, var/inputz)
 	var/sound/uploaded_sound = sound("sound/weapons/Explosives/mrls.ogg", repeat = FALSE, wait = TRUE, channel = 780)
 	uploaded_sound.priority = 250
@@ -389,6 +393,7 @@ var/no_loop_ca = FALSE
 	name = "blue captured equipment zone"
 	icon_state = "blue3"
 
+/// Lists and announces the equipment captured by faction 1.
 /obj/map_metadata/campaign/proc/get_faction1_captured_equipment()
 	for(var/obj/I in get_area_all_atoms(/area/caribbean/captured_equipment/faction1))
 		if(locate(I) in capturable_equipment)
@@ -399,6 +404,7 @@ var/no_loop_ca = FALSE
 	else
 		to_chat(world, "<big>No equipment was captured.</big>")
 
+/// Lists and announces the equipment captured by faction 2.
 /obj/map_metadata/campaign/proc/get_faction2_captured_equipment()
 	for(var/obj/I in get_area_all_atoms(/area/caribbean/captured_equipment/faction2))
 		if(locate(I) in capturable_equipment)
@@ -410,6 +416,7 @@ var/no_loop_ca = FALSE
 		to_chat(world, "<big>No equipment was captured.</big>")
 
 
+/// Announces end-of-round civilian, mine and equipment statistics.
 /obj/map_metadata/campaign/proc/after_round_checks()
 	to_chat(world, "Civilians Rescued:</b> <font color='blue'>Blugoslavia</font> [civilians_evacuated["Blugoslavia"]], <font color='red'>Redmenia</font> [civilians_evacuated["Redmenia"]]</big>")
 	to_chat(world, "<big><b>Civilians Killed:</b> <font color='blue'>Blugoslavia</font> [civilians_killed["Blugoslavia"]], <font color='red'>Redmenia</font> [civilians_killed["Redmenia"]], <font color='grey'>Unknown</font> [civilians_killed["Unknown"]]</big>")

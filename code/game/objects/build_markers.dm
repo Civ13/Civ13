@@ -356,9 +356,11 @@
 	for (var/client/C in shown[set_id])
 		C.images |= tag_image
 
+/// Returns the list of items this marker still wants.
 /obj/effect/build_marker/proc/want_list()
 	return length(wants) ? splittext(wants, ";") : list()
 
+/// Updates the marker's icon and name from the first item it still wants.
 /obj/effect/build_marker/proc/update_tag()
 	var/list/left = want_list()
 	var/list/kinds = build_marker_kinds()
@@ -400,6 +402,7 @@
 	wants = jointext(left, ";")
 	update_tag()
 
+/// Returns the wanted items as readable text.
 /obj/effect/build_marker/proc/wants_text()
 	var/list/labels = list()
 	for (var/want in want_list())

@@ -73,6 +73,7 @@
 		to_chat(H, "You finish assembling the [result_name].")
 		return
 
+/// Returns TRUE when this part is the head of a work tool.
 /obj/item/weapon/material/part/proc/is_work_tool_head()
 	return result == /obj/item/weapon/material/pickaxe || result == /obj/item/weapon/material/shovel || result == /obj/item/weapon/material/hatchet
 
@@ -86,6 +87,7 @@
 
 // No waits or prompts between validation and consumption: a second callback
 // cannot reuse a queued-for-deletion ingredient or produce another output.
+/// Assembles this head with HANDLE into a work tool for H.
 /obj/item/weapon/material/part/proc/assemble_work_tool(obj/item/weapon/material/handle/HANDLE, mob/living/human/H)
 	if (!is_work_tool_head() || QDELETED(src) || QDELETED(HANDLE) || !istype(HANDLE) || !istype(H))
 		return

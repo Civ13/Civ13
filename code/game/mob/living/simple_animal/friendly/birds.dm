@@ -181,6 +181,7 @@
 			growing = TRUE
 			grow()
 
+/// Grows the egg over time and hatches it into a chicken when conditions allow.
 /obj/item/weapon/reagent_containers/food/snacks/egg/proc/grow()
 	if (QDELETED(src))
 		return
@@ -575,6 +576,7 @@
 				E.pixel_x = rand(-6,6)
 				E.pixel_y = rand(-6,6)
 
+/// Grows the egg over time and hatches it into a turkey when conditions allow.
 /obj/item/weapon/reagent_containers/food/snacks/turkeyegg/proc/grow()
 	if (QDELETED(src))
 		return

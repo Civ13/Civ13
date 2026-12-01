@@ -27,10 +27,12 @@
 	var/damage_step = 2	  //projectiles lose a fragment each time they travel this distance. Can be a non-integer.
 	//The radius of the circle used to launch projectiles. Lower values mean less projectiles are used but if set too low gaps may appear in the spread pattern
 	var/spread_range = 7
+/// Records the vehicle axis A and turf T the grenade is attached to on a vehicle exterior.
 /obj/item/weapon/grenade/proc/mark_vehicle_exterior(obj/structure/vehicleparts/axis/A, turf/T)
 	vehicle_exterior_owner = WEAKREF(A)
 	vehicle_exterior_location = T
 
+/// Returns TRUE when the grenade is still on the exterior of vehicle A where it was placed.
 /obj/item/weapon/grenade/proc/is_vehicle_exterior(obj/structure/vehicleparts/axis/A)
 	var/datum/owner = vehicle_exterior_owner?.resolve()
 	if (!owner || loc != vehicle_exterior_location)
@@ -79,6 +81,7 @@
 		var/mob/living/human/H = user
 		H.throw_mode_off()
 
+/// Primes the grenade, logging the attack if user did it, and starts the fuse.
 /obj/item/weapon/grenade/proc/activate(mob/living/human/user as mob)
 	if (active)
 		return
@@ -97,10 +100,12 @@
 		prime(user)
 		return
 
+/// Primes the grenade with a fuse shortened to a tenth.
 /obj/item/weapon/grenade/proc/fast_activate()
 	det_time = round(det_time/10)
 	activate()
 
+/// Hook called when the fuse ends. Does nothing by default.
 /obj/item/weapon/grenade/proc/prime()
 	return
 
@@ -111,6 +116,7 @@
 
 // Fragment grenade detonation: the blast (light_range wide) and, unless the
 // grenade is still held, one fragment ring that the source turf's mobs absorb.
+/// Detonates the grenade at its turf with an explosion and fragments, using light_range.
 /obj/item/weapon/grenade/proc/frag_detonate(light_range)
 	var/turf/T = get_turf(src)
 	if(!T) return
@@ -124,6 +130,7 @@
 	spawn (5)
 		qdel(src)
 
+/// Shakes and damages the vehicle hull panels near turf T.
 /obj/item/weapon/grenade/proc/damage_hull(var/turf/T)
 	for(var/obj/structure/vehicleparts/frame/F in range(1,T))
 		for (var/mob/M in F.axis.transporting)
@@ -629,6 +636,7 @@
 		return
 	return ..()
 
+/// Detonates the impact grenade once. Returns FALSE if it has already gone off.
 /obj/item/weapon/grenade/modern/impact/proc/impact_detonate()
 	if (detonated)
 		return FALSE
@@ -916,6 +924,7 @@
 /obj/item/weapon/grenade/antitank/n75/secondary_attack_self(mob/living/human/user)
 	return place_as_antitank_mine(user)
 
+/// Asks user to confirm and then places the grenade as an anti-tank mine.
 /obj/item/weapon/grenade/antitank/proc/place_as_antitank_mine(mob/living/human/user)
 	if (secondary_action)
 		var/inp = WWinput(user, "Are you sure you want to place an anti-tank mine here?", "Mining", "No", list("Yes","No"))
@@ -995,6 +1004,7 @@
 	src.transform = M
 	..()
 
+/// Makes the payload fall, becoming passable and landing with an impact at its turf.
 /obj/structure/payload/proc/drop()
 	density = FALSE
 	spawn(15)
@@ -1007,6 +1017,7 @@
 		explode()
 	return
 
+/// Detonates the payload after its timer, if it passes its reliability roll.
 /obj/structure/payload/proc/explode()
 	spawn(explosion_timer)
 		if (prob(reliability))

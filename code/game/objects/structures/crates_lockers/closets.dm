@@ -42,9 +42,11 @@
 			storage_capacity = content_size + 5
 
 // max w_class/2 * items = enough to fit items amount of items no matter the size
+/// Raises the closet's storage capacity to fit the given number of items.
 /obj/structure/closet/proc/update_capacity(items)
 	storage_capacity = max((2 * items) + 5,storage_capacity)
 
+/// Returns the number of storage units used by the items inside, optionally excluding anchored ones.
 /obj/structure/closet/proc/occupied_item_units(include_anchored = TRUE)
 	var/units = 0
 	for (var/obj/item/I in contents)
@@ -87,17 +89,20 @@
 	else
 		return TRUE
 
+/// Returns TRUE when the closet can be opened, which it cannot while welded.
 /obj/structure/closet/proc/can_open()
 	if (welded)
 		return FALSE
 	return TRUE
 
+/// Returns TRUE when the closet can be closed, which it cannot with another closet on its turf.
 /obj/structure/closet/proc/can_close()
 	for (var/obj/structure/closet/closet in get_turf(src))
 		if (closet != src)
 			return FALSE
 	return TRUE
 
+/// Moves the closet's contents out onto its turf, except retained_item.
 /obj/structure/closet/proc/dump_contents(obj/retained_item = null)
 	//Cham Projector Exception
 	for (var/obj/I in src)
@@ -110,12 +115,14 @@
 			M.client.eye = M.client.mob
 			M.client.perspective = MOB_PERSPECTIVE
 
+/// Opens the closet and dumps its contents. Returns TRUE when it opened.
 /obj/structure/closet/proc/open()
 	if (!try_open_lid())
 		return FALSE
 	density = FALSE
 	return TRUE
 
+/// Tries to open the lid. Returns FALSE if it is already open.
 /obj/structure/closet/proc/try_open_lid()
 	if (opened)
 		return FALSE
@@ -134,6 +141,7 @@
 	playsound(loc, open_sound, 100, TRUE, -3)
 	return TRUE
 
+/// Closes the closet and takes in what is on its turf. Returns TRUE when it closed.
 /obj/structure/closet/proc/close()
 	if (!opened)
 		return FALSE
@@ -158,10 +166,12 @@
 	return TRUE
 
 //Cham Projector Exception
+/// Hook for storing miscellaneous things when closing. Returns the units added, none by default.
 /obj/structure/closet/proc/store_misc(var/stored_units)
 	var/added_units = 0
 	return added_units
 
+/// Takes the items on the closet's turf into it, given the stored_units already used.
 /obj/structure/closet/proc/store_items(var/stored_units)
 	var/added_units = FALSE
 	for (var/obj/item/I in loc)
@@ -173,6 +183,7 @@
 			added_units += item_size
 	return added_units
 
+/// Takes mobs on the closet's turf into it, given the stored_units already used.
 /obj/structure/closet/proc/store_mobs(var/stored_units)
 	var/added_units = FALSE
 	for (var/mob/living/M in loc)
@@ -187,6 +198,7 @@
 		added_units += M.mob_size
 	return added_units
 
+/// user opens the closet if shut, or shuts it if open, when allowed.
 /obj/structure/closet/proc/toggle(mob/user as mob)
 	if (!opened && arcane_ward_refuses(user)) // arcane_ward.dm
 		return
@@ -215,6 +227,7 @@
 					A.forceMove(loc)
 				qdel(src)
 
+/// Damages the closet by damage, spilling its contents if it is destroyed.
 /obj/structure/closet/proc/damage(var/damage)
 	health -= damage
 	if (health <= 0)
@@ -335,6 +348,7 @@
 	finish_open_closet_drop(O, user)
 	add_fingerprint(user)
 
+/// Hook for handling an item O dropped onto the open closet by user. Returns FALSE by default.
 /obj/structure/closet/proc/finish_open_closet_drop(atom/movable/O, mob/user)
 	// Ordinary open closets can be walked into. Do not move things by dragging
 	// them onto a closet; that interferes with the climbing interaction.
@@ -402,6 +416,7 @@
 	spawn(1) qdel(src)
 	return TRUE
 
+/// Returns TRUE when a mob inside must break out because the closet is shut or welded.
 /obj/structure/closet/proc/req_breakout()
 	if (opened)
 		return FALSE //Door's open... wait, why are you in it's contents then?
@@ -409,6 +424,7 @@
 		return FALSE //closed but not welded...
 	return TRUE
 
+/// Lets escapee try to break out of the closet over time.
 /obj/structure/closet/proc/mob_breakout(var/mob/living/escapee)
 	var/breakout_time = 2 //2 minutes by default
 
@@ -447,12 +463,14 @@
 	break_open()
 	animate_shake()
 
+/// Breaks the closet open, unwelding it.
 /obj/structure/closet/proc/break_open()
 	welded = FALSE
 	update_icon()
 	//Do this to prevent contents from being opened into nullspace (read: bluespace)
 	open()
 
+/// Plays a short shaking animation on the closet.
 /obj/structure/closet/proc/animate_shake()
 	var/init_px = pixel_x
 	var/shake_dir = pick(-1, TRUE)

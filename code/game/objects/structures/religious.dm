@@ -94,6 +94,7 @@ obj/structure/religious/monument
 			top.icon_state = null
 		update_icon()
 
+/// Creates the top overlay image of the monument from top_state at top_layer.
 /obj/structure/religious/monument/proc/initialize_top(top_state, top_layer)
 	top = image(icon='icons/obj/statue.dmi', icon_state = top_state, layer=top_layer)
 	top.pixel_y = 32
@@ -446,9 +447,11 @@ obj/structure/religious/monument
 	spawn(10)
 		dedicate_totem()
 
+/// Returns the list of icon states a totem can be dedicated to.
 /obj/structure/religious/totem/proc/totem_dedicated_icon_states()
 	return list("bear","mouse","goose","wolf","turkey","monkey")
 
+/// Dedicates the totem to its custom religion, updating its name, description and look.
 /obj/structure/religious/totem/proc/dedicate_totem()
 	if (QDELETED(src) || religion == "none" || !map || !islist(map.custom_religions))
 		return
@@ -561,6 +564,7 @@ obj/structure/religious/monument
 
 // Fills the grave over whatever lies in it. Anyone still alive in it, in the
 // open or shut in a coffin, is buried alive (code/modules/1713/burial.dm).
+/// Fills in the grave. Returns FALSE when an occupant is buckled or pinned.
 /obj/structure/religious/grave/proc/cover_grave()
 	// The grave can't carry a seat or pin with its occupant. Refuse before moving anything.
 	for (var/mob/living/L in loc)
@@ -589,6 +593,7 @@ obj/structure/religious/monument
 	return TRUE
 
 // Opens the grave and lays what it held back on the ground.
+/// Opens the grave again and resets its mound.
 /obj/structure/religious/grave/proc/uncover_grave()
 	open = TRUE
 	icon = initial(icon)

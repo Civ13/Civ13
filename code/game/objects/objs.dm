@@ -123,6 +123,7 @@
 /obj/proc/CouldNotUseTopic(var/mob/user)
 	// Nada
 
+/// Hook called when this item is used on obj O by user. Does nothing by default.
 /obj/item/proc/is_used_on(obj/O, mob/user)
 
 /// Per-tick processing for objects in processing_objects; the default removes the object from the list.
@@ -207,6 +208,7 @@
 			client.eye = using_drone.connected_drone
 			client.perspective = EYE_PERSPECTIVE
 
+/// Refreshes the item's dialog for the mob holding it.
 /obj/item/proc/updateSelfDialog()
 	var/mob/M = loc
 	if (istype(M) && M.client && M.using_object == src)

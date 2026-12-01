@@ -10,6 +10,7 @@
 
 // The faction's actual leader, or a current member holding the Recruitment
 // permission, may invite and (later) review applications for that faction.
+/// Returns TRUE when H may recruit members into faction.
 /obj/map_metadata/proc/can_recruit_for_faction(mob/living/human/H, faction)
 	if (!istype(H) || QDELETED(H) || H.stat == DEAD)
 		return FALSE
@@ -25,6 +26,7 @@
 // holding Permission Management may manage Announcements and Giving Titles.
 // The mob's own leader flag is not enough: it used to be set by granting
 // Recruitment, so old saves can carry it on ordinary members.
+/// Returns TRUE when H may manage the faction's permissions for perm.
 /obj/map_metadata/proc/can_manage_faction_permissions(mob/living/human/H, faction, perm = 0)
 	if (!istype(H) || QDELETED(H) || H.stat == DEAD)
 		return FALSE
@@ -113,6 +115,7 @@
 // Return the authoritative record without inventing a faction or leader. Maps
 // without this record retain is_faction_leader()'s legacy flag fallback, but
 // cannot perform a stored-record leadership transition.
+/// Returns the faction's leader data list, or null.
 /obj/map_metadata/proc/faction_leader_record(faction)
 	if (!faction || faction == "none")
 		return null
@@ -121,6 +124,7 @@
 
 // Leaving and Nomad death clear only this exact character's stored position.
 // Never compare display names: unrelated characters can have identical names.
+/// Clears the leader of faction when it is H. Returns TRUE when cleared.
 /obj/map_metadata/proc/clear_faction_leader(mob/living/human/H, faction)
 	var/list/civ_data = faction_leader_record(faction)
 	if (!H || !civ_data || civ_data[4] != H)
@@ -137,6 +141,7 @@
 	return copytext(key, 1, 2) == "@" ? copytext(key, 3) : key
 
 // The faction another character of H's account leads, or null.
+/// Returns the name of another faction led by the same person as H, or null.
 /obj/map_metadata/proc/faction_kin_leads_elsewhere(mob/living/human/H, faction)
 	var/person = faction_leader_person(H)
 	if (!person)
@@ -153,6 +158,7 @@
 // Atomic, non-yielding claim/transfer of an existing faction's leader record.
 // A null previous leader means claiming a vacant position, not overriding one.
 // Callers own map eligibility, proximity, prompts and player-facing messages.
+/// Hands leadership of faction from previous to next. Returns TRUE when the change was made.
 /obj/map_metadata/proc/change_faction_leader(faction, mob/living/human/previous, mob/living/human/next)
 	var/list/civ_data = faction_leader_record(faction)
 	if (!civ_data || civ_data[4] != previous)
