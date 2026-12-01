@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'ecd7c1a466d09b78eb867760719b38702011d20c'
+WIKI_REVIEWED_REVISION = 'a122ab37099fafb9d622fc518f6ae9b8f7acabf5'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -195,7 +195,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides_overview.md': ('e3580b286fc5d9c4698bd7d87ea43edfb0089a6049b81673aff07b9d7d12fabb', 'guides overview list of guides index'),
     'guides/Guide_to_Accolades_and_Characters.md': ('2cae04321313d4bd63d1966af63c18e07ed1ff287591195ae5e629ea130d392d', 'accolades accolade achievements lifetime points extra second another character characters slot switch switching kin family relatives'),
     'guides/Guide_to_Amalgamation.md': ('c6e59ac3698ec0e0e9fd671045c1cb68b981941f4f9fcd4fe4ca8901f877e937', 'amalgamation amalgam mercury gold silver ore recovery retort patio'),
-    'guides/Guide_to_Armor.md': ('f1024c2c3032cbdbad66acae9a3fb5f05f4db9ba57cabbeffde1210e58dccc85', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
+    'guides/Guide_to_Armor.md': ('b16b42b7372d94dad04d37814492a4a6f24465831544c99a5b01078bee0d06c2', 'armor armour protection helmet cuirass plate mail chainmail shield padded gambeson body armor bullet proof vest dayfield layering'),
     'guides/Guide_to_Chat.md': ('e0bf322365aa67fdaae28f54461aa5608e8ebbe5231a26ba224bb8e8b5cc7497', 'chat window tabs tab filter translate translation translated language ooc looc repeated messages history connection lost ghost ears'),
     'guides/Guide_to_Factions.md': ('17607a3e294e65f3b023070d5b21b95e8069a7db08d3b7622c20575afdf7f722', 'faction factions province provinces claim territory stake resident hall leader officer office recruit recruitment station island border visitor pass nation vassal siege war banner defence window sleep protection treasury tax'),
     'guides/Guide_to_Companies.md': ('8f07a28b2786dc0cb614899b9a0c71da64db9a12f2002e39920fabb64652884f', 'company companies stock market shares shareholder stall stalls profits dividend business'),
@@ -226,7 +226,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Travel.md': ('f54bd7ed6f5d568ad3cc81888c1a973e2de226e08ced633f8b488dd60fcd1194', 'travel travelling trail trails land lands neighbouring walk walking edge leave home land party train rail yard freight raid worlds server'),
     'guides/Guide_to_Tribal_Life.md': ('9850870389868ec34eba898d67ed6bf2be045873230a5ae3f9dadb0e2f9f7a2c', 'tribe tribal totem pole deeds burial mound cairn feast feasts barter music'),
     'guides/Guide_to_the_Moon.md': ('bd1ea93f0761c1b34a0e5ba2170311069cb5230c1348013db4e8bcd398169609', 'moon mars lunar lander rocket launch pad habitat probe survey space airless'),
-    'guides/Guide_to_Crafting.md': ('c13bb8fa0ae61daafd0c2f6551f2a1ff8c501f54d59895609590f322a10e2061', 'crafting craft recipes workbench materials items make build vehicle designer'),
+    'guides/Guide_to_Crafting.md': ('258b8b86b4b20b0e94a7b045aecd04a68a06f915064851f772914b26327b22a6', 'crafting craft recipes workbench materials items make build vehicle designer'),
     'guides/Guide_to_Metallurgy.md': ('6506259891889f7993e53953c429a60a6613403d3552729352910d58bb6076fd', 'metallurgy metal smelting smelt ore ingot furnace bloomery iron copper tin bronze steel alloy anvil forge'),
     'Starter_Guide.md': ('908bc00a0f198c49bc247f6ad27f6d3aac591943729bab7bd88bd95720cd1f31', 'starter guide beginner basics first steps controls interface intents'),
     'Music.md': ('049a85fd6517277b3abffa464c88c43dbda8d3060307b13491cd595a7a541c1d', 'music instrument instruments song songs play sheet notes piano'),

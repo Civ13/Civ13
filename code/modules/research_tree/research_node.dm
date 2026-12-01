@@ -802,6 +802,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/component_workbench/toolsmith/foundry" = "machined_tools",
 		// mail_plate armor (steel_blades)
 		"/obj/item/clothing/gloves/gauntlets" = "mail_plate",
+		"/obj/structure/component_workbench/armourer" = "mail_plate",
 		"/obj/item/clothing/gloves/gauntlets/orc" = "mail_plate",
 		"/obj/item/clothing/head/helmet/bascinet" = "mail_plate",
 		"/obj/item/clothing/head/helmet/imperial/cabasset" = "mail_plate",
