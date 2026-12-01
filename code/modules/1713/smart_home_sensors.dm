@@ -74,11 +74,42 @@
 
 // ---------------------------------------------------------------- devices
 
+// Smart devices drawn in icons/obj/smart_home.dmi show whether they are
+// working: the hub and steward go dark, a sensor's LED and a heater's glow
+// light up. Called wherever a device checks its own power.
+/obj/structure/proc/smart_lit(lit)
+	var/base = smart_icon_base()
+	if (!base || icon != 'icons/obj/smart_home.dmi')
+		return
+	var/want = base
+	switch (base)
+		if ("smart_hub", "station_steward")
+			want = lit ? base : "[base]_off"
+		if ("motion_sensor", "smart_heater")
+			want = lit ? "[base]_on" : base
+	if (icon_state != want)
+		icon_state = want
+
+/obj/structure/proc/smart_icon_base()
+	return null
+
+/obj/structure/smart_hub/smart_icon_base()
+	return "smart_hub"
+
+/obj/structure/smart_sensor/smart_icon_base()
+	return "motion_sensor"
+
+/obj/structure/smart_sensor/doorbell/smart_icon_base()
+	return null
+
+/obj/structure/smart_heater/smart_icon_base()
+	return "smart_heater"
+
 /obj/structure/smart_sensor
 	name = "motion sensor"
 	desc = "A small cabled sensor that tells its smart hub when someone moves within three tiles, in light or dark. Drag an adjacent laid cable onto it to power it, then pair it at a smart hub."
-	icon = 'icons/obj/device.dmi'
-	icon_state = "intercom-p"
+	icon = 'icons/obj/smart_home.dmi'
+	icon_state = "motion_sensor"
 	anchored = TRUE
 	density = FALSE
 	not_movable = FALSE
@@ -98,7 +129,8 @@
 	return ..()
 
 /obj/structure/smart_sensor/proc/watching()
-	return anchored && isturf(loc) && draw_cable_power()
+	. = anchored && isturf(loc) && draw_cable_power()
+	smart_lit(.)
 
 // Living people in range. hearers() ignores darkness, like an infrared sensor.
 /obj/structure/smart_sensor/proc/people()
@@ -111,7 +143,7 @@
 /obj/structure/smart_sensor/doorbell
 	name = "doorbell camera"
 	desc = "A cabled doorbell with a small camera. Ringing it tells its smart hub, which says who is at the door and buzzes the residents' phones."
-	icon_state = "camera"
+	icon_state = "doorbell_camera"
 	powerneeded = 0.3
 	sensor_range = SMART_CAMERA_RANGE
 	var/tmp/next_ring = 0
@@ -145,8 +177,8 @@
 /obj/structure/smart_thermostat
 	name = "smart thermostat"
 	desc = "A cabled wall thermometer for a smart hub. The hub reads it to keep paired heaters at the temperature you ask for."
-	icon = 'icons/obj/device.dmi'
-	icon_state = "modern_intercom"
+	icon = 'icons/obj/smart_home.dmi'
+	icon_state = "smart_thermostat"
 	anchored = TRUE
 	density = FALSE
 	not_movable = FALSE
@@ -178,8 +210,8 @@
 /obj/structure/smart_heater
 	name = "smart heater"
 	desc = "A cabled electric panel heater that warms anyone within two tiles. Switch it on by hand, or pair it at a smart hub to run it from a thermostat. Drag an adjacent laid cable onto it to power it."
-	icon = 'icons/obj/junk.dmi'
-	icon_state = "radiator"
+	icon = 'icons/obj/smart_home.dmi'
+	icon_state = "smart_heater"
 	anchored = TRUE
 	density = FALSE
 	not_movable = FALSE
@@ -209,7 +241,8 @@
 	to_chat(user, on ? (heating() ? "It is warm." : "It is switched on but has no power.") : "It is switched off.")
 
 /obj/structure/smart_heater/proc/heating()
-	return on && anchored && isturf(loc) && draw_cable_power()
+	. = on && anchored && isturf(loc) && draw_cable_power()
+	smart_lit(.)
 
 // Called by nearby_heat_source() (weather.dm).
 /proc/smart_heater_near(atom/A)

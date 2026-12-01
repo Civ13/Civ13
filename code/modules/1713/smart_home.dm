@@ -86,8 +86,8 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_hub
 	name = "smart hub"
 	desc = "A cabled speaker hub. Say its name, then a command. Drag an adjacent laid cable onto it to power it."
-	icon = 'icons/obj/device.dmi'
-	icon_state = "radio_vintage"
+	icon = 'icons/obj/smart_home.dmi'
+	icon_state = "smart_hub"
 	anchored = TRUE
 	density = FALSE
 	not_movable = FALSE
@@ -159,7 +159,8 @@ var/global/list/smart_hubs = list()
 		to_chat(user, "Its light is off.")
 
 /obj/structure/smart_hub/proc/operational()
-	return enabled && anchored && isturf(loc) && !QDELETED(src) && draw_cable_power()
+	. = enabled && anchored && isturf(loc) && !QDELETED(src) && draw_cable_power()
+	smart_lit(.)
 
 /obj/structure/smart_hub/proc/access_level(mob/M)
 	if (!M)
@@ -686,8 +687,8 @@ var/global/list/smart_hubs = list()
 /obj/structure/smart_speaker
 	name = "smart speaker"
 	desc = "A small cabled speaker. It hears its hub's name for any smart hub on the same cable network."
-	icon = 'icons/obj/device.dmi'
-	icon_state = "radio_vintage"
+	icon = 'icons/obj/smart_home.dmi'
+	icon_state = "smart_speaker"
 	anchored = TRUE
 	density = FALSE
 	not_movable = FALSE
@@ -704,7 +705,7 @@ var/global/list/smart_hubs = list()
 	if (!anchored || !isturf(loc) || !draw_cable_power())
 		return
 	for (var/obj/structure/smart_hub/hub in smart_hubs)
-		if (hub.z == z && hub.reaches(src) && hub.heard(M, text, src))
+		if (hub.reaches(src) && hub.heard(M, text, src))
 			return
 
 // The smart lock: fitted to a plain door, cabled like any other device.

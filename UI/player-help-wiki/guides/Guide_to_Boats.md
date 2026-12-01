@@ -543,7 +543,7 @@ The **personal submersible** is a small sealed submersible for two. Craft it fro
 - **Battery:** moving, the lamps and the air scrubbers all run on the battery. Check it with **Gauges**. If the battery goes flat, the lamps go out and the submersible stops where it is. A powered submersible charger within two tiles recharges it, either at a pier on the surface or in a docking bay.
 - **Air:** the cabin holds its own air. While there is charge, an oxygen flask and the scrubbers keep that air fresh. The cabin airs out every time the submersible is on the surface or docked.
 - **Lamps and sonar:** **Toggle Lamps** lights the water around you, and **Sonar Ping** reports the depth and the rock around you. Both scare off shoals, but both also draw deep rays and abyssal hunters. A ram dents the hull but can't wreck the submersible on its own.
-- **Docking:** a [moon pool module](Guide_to_Underwater_Bases.md) on the seabed works as a docking bay for one submersible. Bring the submersible within a few tiles of the module and choose **Dock or Launch**. It rises into the pool, and the crew can climb out into the module. A charger inside the module recharges it. Choose **Dock or Launch** again to drop back out into the sea.
+- **Docking:** a [moon pool module](Guide_to_Underwater_Bases.md) on the seabed works as a docking bay for one submersible, and so does a [submersible bay](#diving-a-hull-you-built) in a dived submarine. Bring the submersible within a few tiles of the module and choose **Dock or Launch**. It rises into the pool, and the crew can climb out into the module. A charger inside the module recharges it. Choose **Dock or Launch** again to drop back out into the sea.
 
 ## Slipway ships
 
@@ -940,6 +940,9 @@ On **Gaia** a steel [hull you built yourself](#building-your-own-hull) can be fi
 | --- | --- | --- |
 | **Ballast tank** | 20 steel | Floods to take her down and is blown dry to bring her up. Each tank trims 40 tiles of her hull. |
 | **Diving station** | 30 electronics | Dives and surfaces her and shows her trim, her hull rating and her air bank. Cable it to power to refill the air bank under water. |
+| **Submersible bay** | 30 steel | A cradle on her deck that carries a [personal submersible](#personal-submersible). |
+
+You can also draw the ballast tanks, the diving station and the submersible bay on her [design sheet](#design-sheets), in the designer's **Diving** group, and the slipway builds them with her. A ship's [cable drum](Guide_to_Underwater_Bases.md#laying-cable-from-a-ship) is under **Gear**.
 
 To dive she needs:
 
@@ -956,6 +959,8 @@ Use the diving station and choose **Dive**. She goes down onto the dark water un
 - If she floods too far she loses her trim and lies on the bottom like any foundered hull. Patch her and pump her out to raise her.
 
 **Docking to a seabed base.** Build a watertight door into the edge of her hull. Dived, bring that door right up against a hatch in the hull of an [underwater base](Guide_to_Underwater_Bases.md) module, such as an airlock's outer hatch. The door and the hatch then make a sealed collar: open both and her crew walk between the base and the submarine without diving suits, and neither floods. Shut the door and the hatch before she leaves. If she moves off with them open, or the module floods, the sea comes in as usual.
+
+**Carrying a personal submersible.** Build a **submersible bay** on her deck. While she is dived, bring a personal submersible within a few tiles of the bay and choose **Dock or Launch**. It settles into the cradle inside her, its hatch opens and the crew climb out onto her deck. It stays in the bay while she moves. A submersible charger within two tiles of the bay recharges it. Choose **Dock or Launch** again to drop it out onto the seabed beside her. The bay holds one submersible.
 
 ### Ship's boats
 
