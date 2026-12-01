@@ -168,6 +168,7 @@
 	arcane_examine(user)
 	substance_examine(user) // faction_substances.dm
 	heap_examine(user) // item_heaps.dm
+	coating_examine(user) // poison_coatings.dm
 
 /obj/item/attack_hand(mob/user as mob)
 	if (extraction_surface_source)
