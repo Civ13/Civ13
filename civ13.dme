@@ -1454,6 +1454,7 @@
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_projects.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_speeds.dm"
 #include "code\modules\1713\machinery\modular_vehicles\vehicle_ram.dm"
+#include "code\modules\1713\machinery\modular_vehicles\ground_crossing.dm"
 #include "code\modules\1713\machinery\modular_vehicles\frame.dm"
 #include "code\modules\1713\machinery\modular_vehicles\frame_icons.dm"
 #include "code\modules\1713\machinery\modular_vehicles\frame_parts.dm"
