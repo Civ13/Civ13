@@ -444,7 +444,7 @@ var/global/list/millstone_grains = list(
 //////////////////////////////////////////////////////////////////////////////
 // Power loom: cotton and retted fibre to cloth, silk thread to silk.
 
-// Feed kind -> list(yarn, cloth). A plain proc, not a global or static list:
+// Feed kind -> list(feed type, cloth type, optional amount). A plain proc, not a global or static list:
 // the world's global initialiser is at BYOND's procedure size limit.
 /proc/power_loom_yarns()
 	return list(
@@ -452,9 +452,9 @@ var/global/list/millstone_grains = list(
 		"retted fibre" = list(/obj/item/stack/material/rettedfabric, /obj/item/stack/material/cloth),
 		"silk" = list(/obj/item/stack/silk_thread, /obj/item/stack/material/silk),
 		// Spun yarn weaves two cloth a skein (spinning.dm).
-		"cotton yarn" = list(/obj/item/stack/yarn/cotton, /obj/item/stack/material/cloth, 2),
-		"linen yarn" = list(/obj/item/stack/yarn/linen, /obj/item/stack/material/cloth, 2),
-		"wool yarn" = list(/obj/item/stack/yarn/wool, /obj/item/stack/material/woolcloth, 2),
+		"cotton yarn" = spun_yarn_loom_recipe(/obj/item/stack/yarn/cotton),
+		"linen yarn" = spun_yarn_loom_recipe(/obj/item/stack/yarn/linen),
+		"wool yarn" = spun_yarn_loom_recipe(/obj/item/stack/yarn/wool),
 	)
 
 /obj/structure/workshop_machine/hopper/power_loom
