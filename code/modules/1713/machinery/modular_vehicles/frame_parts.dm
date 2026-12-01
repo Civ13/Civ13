@@ -244,9 +244,11 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 	w_left = list("c_wall",TRUE,TRUE,10,30,FALSE,FALSE)
 	w_front = list("c_wall",TRUE,TRUE,10,30,FALSE,FALSE)
 
+/// Empty hook for adding walls. Does nothing by default.
 /obj/structure/vehicleparts/frame/proc/adding_walls()
 
 // TRUE when the given wall side of this frame is still empty.
+/// Returns TRUE when no wall has been built on the given side.
 /obj/structure/vehicleparts/frame/proc/wall_side_free(side)
 	switch (side)
 		if ("left")
@@ -260,6 +262,7 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 	return FALSE
 
 // Re-checks a wall build after its prompts and takes the material in one step.
+/// Uses cost from stack S held by H to pay for a wall on side. Returns the result, or FALSE if the payment is invalid.
 /obj/structure/vehicleparts/frame/proc/pay_for_wall(obj/item/stack/S, mob/living/human/H, side, cost)
 	if (QDELETED(src) || QDELETED(S) || QDELETED(H) || H.incapacitated() || S.loc != H || get_dist(src, H) > 1)
 		return FALSE
@@ -473,6 +476,7 @@ var/global/list/license_plate_numbers = list()
 /obj/structure/vehicleparts/axis
 	var/reg_number = "000"
 
+/// Generates a unique random license plate for this vehicle and records it.
 /obj/structure/vehicleparts/axis/proc/new_number()
 	var/tempnum = 0
 	tempnum = "[pick(alphabet_uppercase)][pick(alphabet_uppercase)][pick(alphabet_uppercase)] [rand(0,9)][rand(0,9)][rand(0,9)]"

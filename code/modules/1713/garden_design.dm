@@ -114,6 +114,7 @@
 	update_icon()
 
 // The shape while it is still kept, or null once it has grown shaggy.
+/// Returns the clipped shape of the topiary, or null when it has grown out.
 /obj/structure/topiary/proc/kept_shape()
 	if (!(shape in topiary_shape_table()))
 		return null
@@ -184,14 +185,17 @@
 /obj/structure/flower_bed/persistence_runtime_var(key)
 	return key == "overlays" || ..()
 
+/// Returns the colour of the flower bed's current bloom, or null.
 /obj/structure/flower_bed/proc/bloom_hex()
 	var/list/S = flower_bed_species()[flower]
 	return S ? S[2][bloom] : null
 
+/// Returns TRUE when the bed is outdoors in wet weather.
 /obj/structure/flower_bed/proc/rained_on()
 	var/area/A = get_area(src)
 	return A && A.location == AREA_OUTSIDE && A.weather == WEATHER_WET
 
+/// Returns TRUE when the bed has a bloom and was watered recently enough.
 /obj/structure/flower_bed/proc/blooming()
 	if (!bloom_hex())
 		return FALSE
@@ -245,6 +249,7 @@
 		return
 	return ..()
 
+/// Plants seeds S in the bed for user. Returns TRUE when they were planted.
 /obj/structure/flower_bed/proc/plant_seeds(obj/item/stack/farming/seeds/S, mob/user)
 	if (flower)
 		to_chat(user, SPAN_WARNING("Flowers already grow here. Dig them out with a shovel first."))

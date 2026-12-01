@@ -42,6 +42,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	visible_message(SPAN_DANGER("The [name] axis gets wrecked!"))
 	qdel(src)
 */
+/// Starts the vehicle's movement loop and engine sound, unless a loop was just started.
 /obj/structure/vehicleparts/axis/proc/startmovementloop()
 	if (world.time <= lastmovementloop)
 		return FALSE
@@ -55,6 +56,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	movementloop()
 	movementsound()
 
+/// Plays the track movement sound repeatedly while the vehicle is moving on tracks.
 /obj/structure/vehicleparts/axis/proc/movementsound()
 	if (!moving)
 		return
@@ -63,6 +65,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		spawn(30)
 			movementsound()
 
+/// Runs one step of the vehicle movement loop, stopping it if a wheel is broken.
 /obj/structure/vehicleparts/axis/proc/movementloop()
 	if (moving && !movement_processes)
 		// check_engine() weighs the vehicle for this step.
@@ -99,6 +102,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	else
 		return
 
+/// Stops the vehicle, resets its speed and updates its wheel icons.
 /obj/structure/vehicleparts/axis/proc/stopmovementloop()
 	moving = FALSE
 	currentspeed = 0
@@ -107,12 +111,14 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		W.update_icon()
 	return
 
+/// Recalculates and returns the total weight of the vehicle from its frames.
 /obj/structure/vehicleparts/axis/proc/get_weight()
 	current_weight = 5
 	for(var/obj/structure/vehicleparts/frame/FR in components)
 		current_weight += FR.total_weight()
 	return current_weight
 
+/// Returns TRUE when the vehicle may move: it has a working engine and enough unbroken wheels.
 /obj/structure/vehicleparts/axis/proc/do_vehicle_check()
 	if (check_engine())
 		if (wheels.len < 4)
@@ -283,6 +289,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 		stopmovementloop()
 		return FALSE
 
+/// Returns TRUE when the engine exists, has fuel and can pull the vehicle's weight.
 /obj/structure/vehicleparts/axis/proc/check_engine()
 	if (!engine)
 		return FALSE
@@ -304,6 +311,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			else
 				return FALSE
 
+/// Moves the whole vehicle and everything aboard one step in its direction.
 /obj/structure/vehicleparts/axis/proc/do_move()
 	if (transforming_vehicle)
 		return FALSE
@@ -401,6 +409,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 // Move a modular vehicle within this world; flight/depth policy stays in callers.
 // Validate the complete destination set before moving, then carry frames first.
 // Cleanup releases movement guards after an exception; it does not roll back moves.
+/// Shifts the whole vehicle to target_z, offset by dx and dy. Returns FALSE if it cannot.
 /obj/structure/vehicleparts/axis/proc/shift_vehicle_level(target_z, dx = 0, dy = 0)
 	if (!target_z || transforming_vehicle)
 		return FALSE
@@ -446,11 +455,13 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 // The fork's per-seat movement hooks ran before this branch's final hull/facing.
 // Rebuild cones only after a successful complete translation or rotation.
+/// Updates the vision cone of every living passenger.
 /obj/structure/vehicleparts/axis/proc/refresh_passenger_vision()
 	for (var/mob/living/M in transporting)
 		if (!QDELETED(M) && get_turf(M))
 			M.update_vision_cone()
 
+/// Releases the turfs claimed for a vehicle transformation and ends the transforming state.
 /obj/structure/vehicleparts/axis/proc/release_transform_tiles(var/list/tiles)
 	for (var/turf/T in tiles)
 		if (T.vehicle_transforming == src)
@@ -458,6 +469,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	transform_tiles = null
 	transforming_vehicle = FALSE
 
+/// Removes turning placeholders outside this vehicle's current turning square.
 /obj/structure/vehicleparts/axis/proc/prune_turning_placeholders()
 	// Older assemblies filled the entire 5x5 assembler area with placeholders.
 	// Keep only this vehicle's current turning square; never remove physical hull parts.
@@ -470,6 +482,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				components -= PV
 				qdel(PV)
 
+/// Rebuilds the list of things carried by the vehicle, optionally triggering mines.
 /obj/structure/vehicleparts/axis/proc/add_transporting(var/trigger_mines=TRUE)
 	transporting = list()
 	prune_turning_placeholders()
@@ -543,6 +556,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 //in this case, 1,1 is the FL, 1,3 is the FR, 4,1 is the BL, 4,3 is the BR.
 //so if we turn LEFT: we will be facing EAST, and it will change to:
 
+/// Computes the vehicle's turning matrix size from its corners. Returns FALSE if the corners are incomplete.
 /obj/structure/vehicleparts/axis/proc/check_matrix()
 	if (corners[1] == null || corners[2] == null || corners[3] == null || corners[4] == null)
 		world.log << "ERROR BUILDING MATRIX! (Incomplete Corner List)"
@@ -598,6 +612,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 	return TRUE
 
+/// Finds the four corner frames of the vehicle.
 /obj/structure/vehicleparts/axis/proc/check_corners()
 	corners = list(null, null, null, null) //Front-Right, Front-Left, Back-Right,Back-Left; FR, FL, BR, BL
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -701,6 +716,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					corners[1] = PVV
 		return FALSE
 
+/// Turns the vehicle from olddir to newdir, left or right per tdir, optionally for user. Returns FALSE if it cannot turn.
 /obj/structure/vehicleparts/axis/proc/do_matrix(var/olddir = 0, var/newdir = 0, var/tdir = "none", var/mob/user = null)
 	if (transforming_vehicle || olddir == 0 || newdir == 0 || !(tdir in list("left", "right")))
 		return FALSE

@@ -42,6 +42,7 @@
 	return ..()
 
 // Slots per chassis; later chassis override this.
+/// Returns how many modules fit in the given slot type.
 /obj/structure/modular_computer/proc/slot_capacity(slot)
 	switch (slot)
 		if (COMPUTER_SLOT_CPU, COMPUTER_SLOT_DRIVE, COMPUTER_SLOT_MEDIA, COMPUTER_SLOT_NET)
@@ -50,6 +51,7 @@
 			return 2
 	return 0
 
+/// Returns the display label for the given slot type.
 /obj/structure/modular_computer/proc/slot_label(slot)
 	switch (slot)
 		if (COMPUTER_SLOT_CPU)
@@ -66,47 +68,57 @@
 			return "Battery"
 	return "Slot"
 
+/// Returns the list of modules installed in slots.
 /obj/structure/modular_computer/proc/modules()
 	. = list()
 	for (var/obj/item/computer_module/M in contents)
 		if (M.slot)
 			. += M
 
+/// Returns the module installed in the given slot, or null.
 /obj/structure/modular_computer/proc/module_in(slot)
 	for (var/obj/item/computer_module/M in contents)
 		if (M.slot == slot)
 			return M
 	return null
 
+/// Returns how many modules are installed in the given slot.
 /obj/structure/modular_computer/proc/modules_in(slot)
 	. = 0
 	for (var/obj/item/computer_module/M in contents)
 		if (M.slot == slot)
 			.++
 
+/// Returns the combined capabilities of all installed modules.
 /obj/structure/modular_computer/proc/capabilities()
 	. = list()
 	for (var/obj/item/computer_module/M in modules())
 		if (M.capabilities)
 			. |= M.capabilities
 
+/// Returns the processor tier, or 0 with no processor.
 /obj/structure/modular_computer/proc/cpu_tier()
 	var/obj/item/computer_module/processor/P = module_in(COMPUTER_SLOT_CPU)
 	return P ? P.tier : 0
 
+/// Returns the installed storage drive module, or null.
 /obj/structure/modular_computer/proc/drive()
 	return module_in(COMPUTER_SLOT_DRIVE)
 
+/// Returns the disk in the media reader, or null.
 /obj/structure/modular_computer/proc/disk()
 	var/obj/item/computer_module/media_reader/R = module_in(COMPUTER_SLOT_MEDIA)
 	return R ? R.disk() : null
 
+/// Returns the installed printer module, or null.
 /obj/structure/modular_computer/proc/printer()
 	return locate(/obj/item/computer_module/printer) in contents
 
+/// Returns the operating system definition this computer runs.
 /obj/structure/modular_computer/proc/os()
 	return computer_os_def(os_id)
 
+/// Returns the installed network card module, or null.
 /obj/structure/modular_computer/proc/network_card()
 	return locate(/obj/item/computer_module/network_card) in contents
 
@@ -127,6 +139,7 @@
 	computer_lan_changed()
 
 // Why the computer cannot run, or "" when it can.
+/// Returns text describing why the computer cannot run, or an empty string when it can.
 /obj/structure/modular_computer/proc/fault()
 	var/datum/computer_os/O = os()
 	if (!O)
@@ -141,21 +154,26 @@
 	return ""
 
 // Why it cannot run where it is, or "". A phone (wireless.dm) runs in a pocket.
+/// Returns a fault message when the computer is not fastened down, otherwise an empty string.
 /obj/structure/modular_computer/proc/placement_fault()
 	return anchored && isturf(loc) ? "" : "It must be fastened down."
 
 // Whether H is close enough to work it: beside it, or holding the phone.
+/// Returns TRUE when H is close enough to use the computer.
 /obj/structure/modular_computer/proc/user_reaches(mob/living/human/H)
 	return H.Adjacent(src)
 
 // Power for running: cable power here; a laptop can also run off its battery.
+/// Returns TRUE when the computer can draw power from a cable.
 /obj/structure/modular_computer/proc/has_power()
 	return draw_cable_power()
 
 // Called once per window action on a running machine; FALSE stops it.
+/// Spends power for an action. Always succeeds by default.
 /obj/structure/modular_computer/proc/spend_power()
 	return TRUE
 
+/// Returns TRUE when the computer is on and has no fault.
 /obj/structure/modular_computer/proc/operational()
 	return enabled && fault() == ""
 
@@ -171,10 +189,12 @@
 	if (case_open)
 		to_chat(user, "The case is open.")
 
+/// Refreshes any open interface windows for this computer.
 /obj/structure/modular_computer/proc/refresh_windows()
 	if (GLOB.nanomanager)
 		GLOB.nanomanager.update_uis(src)
 
+/// Turns the computer off, closing its program and releasing its power draw.
 /obj/structure/modular_computer/proc/power_down()
 	enabled = FALSE
 	active_program = ""
@@ -257,6 +277,7 @@
 		return
 	return ..()
 
+/// Installs module M into its slot for H. Returns FALSE if the case is closed or the slot is unavailable.
 /obj/structure/modular_computer/proc/install_module(obj/item/computer_module/M, mob/living/human/H)
 	if (!case_open)
 		to_chat(H, "<span class='notice'>Open the case with a screwdriver first.</span>")
@@ -278,6 +299,7 @@
 	refresh_windows()
 	return TRUE
 
+/// Removes module M from the open case for H. Returns FALSE if it cannot be removed.
 /obj/structure/modular_computer/proc/remove_module(obj/item/computer_module/M, mob/living/human/H)
 	if (!case_open || !(M in modules()))
 		return FALSE

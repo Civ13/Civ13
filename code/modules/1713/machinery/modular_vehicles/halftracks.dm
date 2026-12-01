@@ -36,10 +36,12 @@
 
 // Tracks: track configs, and the older track types, which load a wheel's
 // config (movement_compatibility.dm) but are tracks all the same.
+/// Returns TRUE when this movement part is a track.
 /obj/structure/vehicleparts/movement/proc/is_track()
 	return ntype == "track" || istype(src, /obj/structure/vehicleparts/movement/tracks)
 
 // "wheels", "tracks" or "halftrack", from what runs on the corners.
+/// Returns the kind of running gear the vehicle uses, such as halftrack or tracks.
 /obj/structure/vehicleparts/axis/proc/running_gear()
 	var/track_count = 0
 	var/wheel_count = 0
@@ -57,6 +59,7 @@
 // How much longer a tile takes here than on firm ground for this running
 // gear. Called by get_speed() (vehicles.dm) for land vehicles, so a moving
 // vehicle reads the ground under it on every step.
+/// Returns the speed factor for the terrain under the vehicle's wheels, 1 meaning no penalty.
 /obj/structure/vehicleparts/axis/proc/terrain_speed_factor()
 	if (!uses_load_factor() || !length(wheels))
 		return 1
@@ -78,6 +81,7 @@
 	return 1 + (WHEELS_SOFT_FACTOR - 1) * share
 
 // Plain words for examine.
+/// Returns a description of how the vehicle's running gear handles terrain, or null.
 /obj/structure/vehicleparts/axis/proc/running_gear_description()
 	switch (running_gear())
 		if ("halftrack")

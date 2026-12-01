@@ -38,14 +38,17 @@
 	name = uppertext(trim(sanitize(copytext("[name]", 1, COMPUTER_FILE_NAME_MAX * 2), COMPUTER_FILE_NAME_MAX)))
 	return copytext(name, 1, COMPUTER_FILE_NAME_MAX + 1)
 
+/// Returns text describing the module's storage use or tier.
 /obj/item/computer_module/proc/detail_text()
 	if (capacity_kb)
 		return "[computer_kb_text(used_chars())] of [capacity_kb] KB"
 	return "tier [tier]"
 
+/// Returns how many files are stored on the module.
 /obj/item/computer_module/proc/file_count()
 	return file_names ? file_names.len : 0
 
+/// Returns the number of characters used by files and records on the module.
 /obj/item/computer_module/proc/used_chars()
 	. = 0
 	for (var/i = 1 to file_count())
@@ -54,6 +57,7 @@
 		. += length(line)
 
 // Adds a service record from its fields. Returns "" or the reason it failed.
+/// Adds a service record made of fields. Returns an error message when it does not fit.
 /obj/item/computer_module/proc/add_record(list/fields)
 	if (!capacity_kb)
 		return "The server has no drive."
@@ -66,18 +70,21 @@
 	return ""
 
 // Indices of records of one kind, oldest first.
+/// Returns the indexes of stored records of the given kind.
 /obj/item/computer_module/proc/records_of(kind)
 	. = list()
 	for (var/i = 1 to LAZYLEN(service_records))
 		if (findtext(service_records[i], "[kind]\t") == 1)
 			. += i
 
+/// Returns the fields of stored record i, or null.
 /obj/item/computer_module/proc/record_fields(i)
 	if (i < 1 || i > LAZYLEN(service_records))
 		return null
 	return splittext(service_records[i], "\t")
 
 // Replaces a record. Returns "" or the reason it failed.
+/// Replaces stored record i with fields. Returns an error message on failure.
 /obj/item/computer_module/proc/set_record(i, list/fields)
 	if (i < 1 || i > LAZYLEN(service_records))
 		return "That record is gone."
@@ -87,6 +94,7 @@
 	service_records[i] = line
 	return ""
 
+/// Deletes stored record i. Returns TRUE when it existed.
 /obj/item/computer_module/proc/delete_record(i)
 	if (i < 1 || i > LAZYLEN(service_records))
 		return FALSE
@@ -95,13 +103,16 @@
 		service_records = null
 	return TRUE
 
+/// Returns the size of file i in kilobytes.
 /obj/item/computer_module/proc/file_size_kb(i)
 	return round((length(file_names[i]) + length(file_bodies[i])) / COMPUTER_CHARS_PER_KB, 0.1)
 
+/// Returns the index of the file with the given name, or 0.
 /obj/item/computer_module/proc/file_index(name)
 	return file_names ? file_names.Find(name) : 0
 
 // Writes or replaces a file. Returns "" on success, otherwise the reason.
+/// Writes a file called name with body, replacing file replace_index if set. Returns an error message on failure.
 /obj/item/computer_module/proc/write_file(name, body, replace_index = 0)
 	if (!capacity_kb)
 		return "This holds no files."
@@ -132,6 +143,7 @@
 		file_bodies += body
 	return ""
 
+/// Deletes file i. Returns TRUE when it existed.
 /obj/item/computer_module/proc/delete_file(i)
 	if (i < 1 || i > file_count())
 		return FALSE
@@ -142,6 +154,7 @@
 		file_bodies = null
 	return TRUE
 
+/// Returns a list of the files stored on the module with their index, name and size.
 /obj/item/computer_module/proc/file_list()
 	. = list()
 	for (var/i = 1 to file_count())
@@ -205,6 +218,7 @@
 	slot = COMPUTER_SLOT_MEDIA
 	capabilities = list(COMPUTER_CAP_MEDIA)
 
+/// Returns the disk inserted in this media reader, or null.
 /obj/item/computer_module/media_reader/proc/disk()
 	return locate(/obj/item/computer_module/disk) in contents
 

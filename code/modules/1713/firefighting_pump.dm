@@ -45,6 +45,7 @@
 	if (nozzle_out())
 		to_chat(user, SPAN_NOTICE("Its hose is run out."))
 
+/// Tells user how much water the pump tub holds.
 /obj/structure/fire_pump/proc/examine_water(mob/user)
 	if (water <= 0)
 		to_chat(user, SPAN_WARNING("The tub is empty. Pour water in with a bucket."))
@@ -53,36 +54,44 @@
 
 // Water on hand for jets, and taking some of it. draw_water returns TRUE when
 // the whole amount was there to take.
+/// Returns the amount of water the pump has left.
 /obj/structure/fire_pump/proc/water_left()
 	return water
 
+/// Takes amount of water from the pump. Returns TRUE when enough was left.
 /obj/structure/fire_pump/proc/draw_water(amount)
 	if (water < amount)
 		return FALSE
 	water -= amount
 	return TRUE
 
+/// Returns the message shown when the pump is out of water.
 /obj/structure/fire_pump/proc/dry_message()
 	return "\The [src] is out of water. Pour more in with a bucket."
 
 // How far a jet from this engine reaches (fire_engine.dm makes it further).
+/// Returns the reach of the pump's water jet.
 /obj/structure/fire_pump/proc/jet_reach()
 	return FIRE_PUMP_RANGE
 
 // Why this engine can't pump right now (a sentence), or null.
+/// Returns a reason the pump refuses to fire a jet, or null when it can.
 /obj/structure/fire_pump/proc/jet_refusal()
 	return null
 
+/// Returns TRUE when the nozzle has been taken out of the pump.
 /obj/structure/fire_pump/proc/nozzle_out()
 	return nozzle && !QDELETED(nozzle) && nozzle.loc != src
 
 // The engine's one nozzle, made the first time it is needed.
+/// Returns the pump's nozzle, creating it when needed.
 /obj/structure/fire_pump/proc/get_nozzle()
 	if (!nozzle || QDELETED(nozzle))
 		nozzle = new nozzle_type(src)
 		nozzle.pump = src
 	return nozzle
 
+/// Puts the nozzle back into the pump. Returns TRUE when it was stowed.
 /obj/structure/fire_pump/proc/stow_nozzle()
 	if (!nozzle || QDELETED(nozzle) || nozzle.loc == src)
 		return FALSE
@@ -94,12 +103,14 @@
 	return TRUE
 
 // Returns the units of water that went in.
+/// Adds up to amount of water to the pump tub. Returns the amount taken.
 /obj/structure/fire_pump/proc/add_water(amount)
 	var/taken = max(0, min(amount, max_water - water))
 	water += taken
 	return taken
 
 // Pouring an open container's water into the tub. Returns TRUE when handled.
+/// Pours water from container RC into the pump tub for user. Returns TRUE when RC was a valid container.
 /obj/structure/fire_pump/proc/fill_from(obj/item/weapon/reagent_containers/RC, mob/user)
 	if (!istype(RC) || !RC.reagents || !RC.is_open_container())
 		return FALSE
@@ -182,6 +193,7 @@
 	return ..()
 
 // A nozzle with no engine is nothing; one out of anyone's hands goes home.
+/// Stows the nozzle when it is not held, or deletes it when its pump is gone.
 /obj/item/weapon/fire_nozzle/proc/check_tether()
 	if (QDELETED(src))
 		return
@@ -240,6 +252,7 @@
 	return out
 
 // Returns TRUE when a jet was thrown.
+/// Sprays water at target for user from the pump. Returns TRUE when a jet was fired.
 /obj/item/weapon/fire_nozzle/proc/spray(atom/target, mob/user)
 	if (!pump || QDELETED(pump))
 		qdel(src)
@@ -321,6 +334,7 @@
 	update_icon()
 
 // The sinks and wells this reel is plumbed to. Puddles do not count.
+/// Returns the list of nearby sinks that can supply the reel with water.
 /obj/structure/fire_pump/reel/proc/supplies()
 	var/list/found = list()
 	for (var/obj/structure/sink/S in range(FIRE_REEL_SUPPLY_RANGE, src))

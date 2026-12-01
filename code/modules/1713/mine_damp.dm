@@ -99,6 +99,7 @@ var/global/list/mine_fans = null
 			to_chat(H, SPAN_DANGER("You gasp, but the air here has nothing in it to breathe!"))
 
 // An open flame on this tile or carried by someone on it.
+/// Returns TRUE when a flame source is on this turf or held by someone standing here.
 /obj/effect/mine_damp/proc/flame_here()
 	for (var/atom/movable/A in loc)
 		if (A == src)
@@ -112,6 +113,7 @@ var/global/list/mine_fans = null
 	return FALSE
 
 // The whole pocket goes up together.
+/// Sets the gas alight, clearing nearby gas and causing an explosion.
 /obj/effect/mine_damp/proc/ignite()
 	var/turf/T = get_turf(src)
 	for (var/obj/effect/mine_damp/D in range(DAMP_SPREAD * 2 + 1, T))
@@ -218,6 +220,7 @@ var/global/list/mine_fans = null
 		if (T)
 			T.visible_message(SPAN_DANGER("The canary in \the [src] falls silent and drops from its perch!"))
 
+/// Brings the canary back to its perch after it was down.
 /obj/item/canary_cage/proc/recover()
 	down = FALSE
 	icon_state = initial(icon_state)

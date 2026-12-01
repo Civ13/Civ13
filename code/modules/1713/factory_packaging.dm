@@ -34,12 +34,14 @@
 	fluid_mark_dirty()
 	return ..()
 
+/// Returns the container held inside the bottler, or null.
 /obj/structure/fluid_bottler/proc/held_container()
 	for (var/obj/item/weapon/reagent_containers/C in contents)
 		return C
 	return null
 
 // An open container holding nothing but the bottler's reagent, with room left.
+/// Returns TRUE when container C is open, has space and holds only the filtered reagent.
 /obj/structure/fluid_bottler/proc/fillable(obj/item/weapon/reagent_containers/C)
 	if (!istype(C) || istype(C, /obj/item/weapon/reagent_containers/pill) || !C.reagents || !C.is_open_container())
 		return FALSE
@@ -50,6 +52,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when container C has no free space left.
 /obj/structure/fluid_bottler/proc/is_full(obj/item/weapon/reagent_containers/C)
 	return C && C.reagents && C.reagents.get_free_space() <= 0.01
 
@@ -69,6 +72,7 @@
 
 // Full, or no longer fillable (its reagent was changed or it was closed), so a
 // belt line never stalls on a container the bottler cannot finish.
+/// Returns TRUE when container C may leave the bottler, being full or unfillable.
 /obj/structure/fluid_bottler/proc/releasable(obj/item/weapon/reagent_containers/C)
 	return C && (is_full(C) || !fillable(C))
 
@@ -176,11 +180,13 @@ var/global/list/fluid_tablet_cost = list("calcium_carbonate" = 1, "aspirin" = 4)
 	fluid_presses |= src
 	fluid_mark_dirty()
 
+/// Releases the power the tablet press draws and marks it unpowered.
 /obj/structure/fluid_tablet_press/proc/press_release_power()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
+/// Returns TRUE when the tablet press is anchored, allowed, stocked and has room for output.
 /obj/structure/fluid_tablet_press/proc/can_press()
 	// Unfastened factory parts do no work (docs/factory-automation-design.md).
 	if (!anchored || !isturf(loc) || !tablet_press_year_allowed())
@@ -191,6 +197,7 @@ var/global/list/fluid_tablet_cost = list("calcium_carbonate" = 1, "aspirin" = 4)
 	return factory_loose_items(loc) < FLUID_PRESS_OUTPUT_LIMIT
 
 // Power is drawn only for a step that presses a tablet.
+/// Runs one press cycle, drawing power and producing a tablet. Returns FALSE when it cannot press.
 /obj/structure/fluid_tablet_press/proc/press_step()
 	if (!can_press())
 		if (powered)

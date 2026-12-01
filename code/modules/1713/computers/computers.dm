@@ -134,6 +134,7 @@
 		interact(H)
 	else
 		to_chat(H, "<span class = 'notice'>You need to turn the [src] on first!</span>")
+/// Powers the computer on and refreshes its icon.
 /obj/structure/computer/proc/power_on()
 	if (powered && active)
 		update_icon()
@@ -152,6 +153,7 @@
 // waits a minute; installing a polling program from a disk starts it again.
 /obj/structure/computer/var/tmp/program_checker_running = FALSE
 
+/// Polls the running programs that need periodic checks, rescheduling itself while any remain.
 /obj/structure/computer/proc/program_checker(first = FALSE)
 	program_checker_running = TRUE
 	var/polls = FALSE
@@ -168,6 +170,7 @@
 			return
 		program_checker_running = FALSE
 
+/// Starts the program checker loop if it is not already running.
 /obj/structure/computer/proc/start_program_checker()
 	if (!program_checker_running)
 		program_checker()

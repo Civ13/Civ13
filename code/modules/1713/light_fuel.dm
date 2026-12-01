@@ -29,10 +29,12 @@
 	else
 		to_chat(user, "It has about [round(100 * charge / max(1, max_charge))]% charge left.")
 
+/// Renames the battery as dead when it has no charge.
 /obj/item/weapon/battery/proc/update_name()
 	name = charge > 0 ? initial(name) : "dead [initial(name)]"
 
 // Moves up to room seconds of charge out of the battery and returns what moved.
+/// Takes up to room charge from the battery and returns the amount taken.
 /obj/item/weapon/battery/proc/draw_charge(room)
 	if (room <= 0 || charge <= 0)
 		return 0
@@ -90,6 +92,7 @@
 // FLASHLIGHT //
 ////////////////
 
+/// Returns text naming what this light is refuelled with.
 /obj/item/flashlight/proc/refuel_hint()
 	if (uses_batteries)
 		return "a battery"
@@ -116,6 +119,7 @@
 		return TRUE
 	return ..()
 
+/// Charges the light from battery B for user. Returns the amount of charge moved.
 /obj/item/flashlight/proc/charge_from_battery(obj/item/weapon/battery/B, mob/user)
 	if (unlimited)
 		to_chat(user, "\The [src] does not need batteries.")
@@ -131,6 +135,7 @@
 	to_chat(user, "<span class='notice'>You charge \the [src] from \the [B].</span>")
 	return added
 
+/// Refuels the light from container C for user. Returns the amount of fuel added.
 /obj/item/flashlight/proc/refuel_from_container(obj/item/weapon/reagent_containers/C, mob/user)
 	if (unlimited)
 		to_chat(user, "\The [src] does not need refuelling.")
@@ -150,6 +155,7 @@
 	return result[1]
 
 // Treat a piece of fat as handled even if the torch cannot take any.
+/// Refuels the light with animal fat W for user. Returns TRUE when W was animal fat.
 /obj/item/flashlight/proc/try_refuel_from_animal_fat(obj/item/W, mob/user, full_description)
 	if (!istype(W, /obj/item/weapon/reagent_containers/food/snacks/animalfat))
 		return FALSE
@@ -160,6 +166,7 @@
 	return TRUE
 
 // Called when the light runs dry while lit. Returns TRUE if the light was replaced.
+/// Turns the light off and empties its fuel. Returns FALSE.
 /obj/item/flashlight/proc/burn_out_light()
 	on = FALSE
 	fuel = 0
@@ -229,6 +236,7 @@
 		return TRUE
 	return ..()
 
+/// Makes a torch from this handle and fuel for user. Returns the torch, or null.
 /obj/item/weapon/material/handle/proc/make_torch(mob/user, fuel_amount, obj/item/consumed)
 	if (!crafting_recipe_allowed(user, "/obj/item/flashlight/torch")) return null
 	if (QDELETED(src) || health <= 0 || !material)
@@ -278,6 +286,7 @@
 		return TRUE
 	return istype(W, /obj/item/weapon) && (W.edge || W.sharp) && !istype(W, /obj/item/weapon/reagent_containers)
 
+/// Starts taking the tiki torch apart for user. Returns TRUE on success.
 /obj/item/flashlight/tiki_torch/proc/dismantle_tiki_torch(mob/user)
 	if (unlimited)
 		to_chat(user, "\The [src] is fixed in place.")
@@ -298,6 +307,7 @@
 
 // Leaves a handle and TIKI_TORCH_REFUND sheets of the pole material where the torch is.
 // Returns the handle; the caller deletes the torch.
+/// Turns the tiki torch into its frame material stack. Returns the stack or null.
 /obj/item/flashlight/tiki_torch/proc/take_apart_tiki_torch()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -335,6 +345,7 @@
 	set src in usr
 	wind_dynamo(usr)
 
+/// Winds the dynamo of the flashlight for user to restore its charge.
 /obj/item/flashlight/japflashlight/proc/wind_dynamo(mob/user)
 	if (!user || user.incapacitated() || loc != user)
 		return

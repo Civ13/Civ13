@@ -35,6 +35,7 @@
 	to_chat(src, "<span class='notice'>You clip the camera onto \the [H].</span>")
 	return TRUE
 
+/// Verb that lets the wearer remove a fitted helmet camera.
 /obj/item/clothing/head/proc/remove_helmet_camera()
 	set name = "Remove Helmet Camera"
 	set category = null
@@ -120,6 +121,7 @@
 		return
 	start_watching(user, names[choice])
 
+/// Starts user watching target's camera feed on this laptop. Returns FALSE if the feed or user is not valid.
 /obj/item/overwatch_laptop/proc/start_watching(mob/living/human/user, mob/living/human/target)
 	if (!overwatch_feed_ok(user, target) || !can_use_overwatch(user))
 		return FALSE
@@ -137,9 +139,11 @@
 	to_chat(user, "<span class='notice'>You watch through [target.real_name]'s helmet camera. Move, or use the laptop again, to stop.</span>")
 	return TRUE
 
+/// Returns TRUE when the current watcher can still view the feed.
 /obj/item/overwatch_laptop/proc/feed_ok()
 	return watcher && loc == watcher && get_turf(watcher) == watch_from && can_use_overwatch(watcher) && overwatch_feed_ok(watcher, watching)
 
+/// Ends the current watch, showing message to the watcher.
 /obj/item/overwatch_laptop/proc/stop_watching(message = "The feed cuts out.")
 	var/mob/living/human/user = watcher
 	var/owns_view = user && (user.using_object == src || (!user.using_object && watching && user.client && user.client.eye == watching))
@@ -185,6 +189,7 @@
 		return FALSE
 	return (!A.civilization || A.civilization == "none") && (!B.civilization || B.civilization == "none")
 
+/// Returns a conscious human next to this machine gun who can assist gunner, or null.
 /obj/item/weapon/gun/projectile/automatic/stationary/proc/mg_assistant(mob/living/human/gunner)
 	if (!istype(gunner) || !isturf(loc))
 		return null

@@ -71,6 +71,7 @@
 	return isnum(reserved) ? reserved : 0
 
 // One row per machine: list(name, kind, x, y, state, rate, detail, power).
+/// Returns a list of rows describing nearby factory machines for the monitor panel.
 /obj/structure/factory_monitor/proc/report_rows()
 	var/list/rows = list()
 	var/belts = 0
@@ -122,6 +123,7 @@
 
 // Power for the listed machines: list(total PU drawn, list(list(used, capacity)) per grid).
 // A grid's use covers everything on it, not only the machines listed here.
+/// Returns text lines summarising the power use of the machines in rows, per power grid.
 /obj/structure/factory_monitor/proc/power_summary(list/rows)
 	var/total = 0
 	for (var/list/row in rows)
@@ -144,6 +146,7 @@
 // One row per network reached by an open pipe within range. Read published
 // topology only: opening a monitor never rebuilds, pumps, wakes or reserves power.
 // Row: nearby pipe x/y, whole-network pipes, running pumps, all pumps, state, units.
+/// Returns a list of rows describing the pipe networks near the monitor.
 /obj/structure/factory_monitor/proc/pipe_network_rows()
 	var/list/rows = list()
 	var/turf/here = get_turf(src)
@@ -173,6 +176,7 @@
 		rows[++rows.len] = list(P.x, P.y, N.pipes.len, running, pumps, state, moved)
 	return rows
 
+/// Builds the panel section showing nearby pipe networks.
 /obj/structure/factory_monitor/proc/pipe_network_section()
 	if (fluid_networks_dirty)
 		return panel_section("Pipe networks", list("Pipe connections changed. Network information will update on the next fluid step."))
@@ -187,6 +191,7 @@
 		table = panel_table(list("Nearby pipe", "Pipes", "Pumps running", "State", "Units last step"), lines))
 
 // The monitor's window: machines, power and pipe networks as panel sections.
+/// Builds the list of panel sections shown by the monitor.
 /obj/structure/factory_monitor/proc/report_sections()
 	var/list/rows = report_rows()
 	var/list/sections = list()

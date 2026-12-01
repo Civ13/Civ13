@@ -128,6 +128,7 @@
 
 // ---- water in a dug well ---------------------------------------------------------
 
+/// Returns the deepest depth this well can be dug to.
 /obj/structure/sink/proc/dug_max_depth()
 	return 0
 
@@ -141,6 +142,7 @@
 	return WELL_DEPTH_TIMBER
 
 // A bare hole silts up and gives water half as fast.
+/// Returns the multiplier on how fast the well recharges.
 /obj/structure/sink/proc/dug_recharge_factor()
 	return 1
 
@@ -149,6 +151,7 @@
 
 // Spits from the rim down to the water now: a dry season or a heat wave
 // draws it down.
+/// Returns the depth of the water table at this well.
 /obj/structure/sink/proc/dug_table()
 	. = well_water_table(get_turf(src))
 	if (. <= 0)
@@ -159,10 +162,12 @@
 		. += WELL_DRY_SPELL
 
 // Levels of water standing in the bottom.
+/// Returns how much water column stands in the well above the water table.
 /obj/structure/sink/proc/dug_column()
 	return max(0, dug_depth - dug_table())
 
 // Bring the water up to date: what has seeped in since it was last used.
+/// Brings the well's water volume up to date for the time since it last settled.
 /obj/structure/sink/proc/dug_settle()
 	if (!dug_depth || well_pauses_recharge())
 		return
@@ -173,6 +178,7 @@
 	volume += minutes * min(column, WELL_RECHARGE_LEVELS) * WELL_RECHARGE_PER_LEVEL * dug_recharge_factor()
 	volume = clamp(volume, 0, max_volume)
 
+/// Returns TRUE when the well should not recharge. Never by default.
 /obj/structure/sink/proc/well_pauses_recharge()
 	return FALSE
 
@@ -186,6 +192,7 @@
 		return dug_column() <= 0
 	return ..()
 
+/// Tells user how deep the well is and how much water it holds.
 /obj/structure/sink/proc/dug_examine(mob/user)
 	if (!dug_depth || get_dist(src, user) > 2)
 		return
@@ -207,6 +214,7 @@
 		to_chat(user, SPAN_NOTICE("It is shallow enough to fail in a dry season or a heat wave."))
 
 // Drinking and drawing. Returns FALSE when the user cannot reach the water.
+/// Handles user reaching into the dug well with item O. Returns TRUE when handled.
 /obj/structure/sink/proc/dug_reach(mob/user, obj/item/O)
 	if (!dug_depth)
 		return TRUE
@@ -230,6 +238,7 @@
 	return do_after(H, round((table - WELL_HAND_REACH) * WELL_HAUL_TIME) + WELL_HAUL_TIME, src, check_for_repeats = FALSE)
 
 // A drink from the hands takes water out of a dug well.
+/// Lowers the well's volume after H drank from it.
 /obj/structure/sink/proc/dug_drink(mob/living/human/H, water_before)
 	if (dug_depth && istype(H) && H.water > water_before)
 		volume = max(0, volume - WELL_DRINK_VOLUME)
@@ -237,10 +246,12 @@
 
 // ---- digging -------------------------------------------------------------------
 
+/// Returns the time user needs to dig the well one level deeper with shovel S.
 /obj/structure/sink/proc/dug_dig_time(mob/user, obj/item/weapon/material/shovel/S, depth)
 	return work_delay_per_speed(user, WELL_DIG_TIME + (depth - 1) * WELL_DIG_TIME_PER_SPIT, WORK_DIG, S)
 
 // Why it cannot be dug a spit deeper, or null.
+/// Returns the reason the well cannot be dug deeper, or null when it can.
 /obj/structure/sink/proc/dug_deepen_problem()
 	if (!dug_depth)
 		return "\The [src] is fed by a spring: digging will not better it."
@@ -251,6 +262,7 @@
 	return null
 
 // One more spit, with the spoil heaped beside it.
+/// Digs the well one level deeper and leaves the spoil.
 /obj/structure/sink/proc/dug_deepen()
 	dug_settle()
 	dug_depth++
@@ -258,9 +270,11 @@
 	update_icon()
 	excavation_spoil(get_turf(src), 1)
 
+/// Fills the well in.
 /obj/structure/sink/proc/dug_fill_in()
 	qdel(src)
 
+/// Lets user choose to dig deeper or fill in the well with shovel S. Returns TRUE when handled.
 /obj/structure/sink/proc/dug_dig(mob/living/user, obj/item/weapon/material/shovel/S)
 	if (!dug_depth || !istype(user))
 		return FALSE
@@ -293,6 +307,7 @@
 		H.adaptStat("strength", 1)
 	return TRUE
 
+/// Digs a well at floor TB with this shovel for user, or continues an existing one.
 /obj/item/weapon/material/shovel/proc/shovel_dig_well(mob/living/user, turf/floor/TB)
 	var/obj/structure/sink/dug = well_dug_at(TB)
 	if (dug)
@@ -372,6 +387,7 @@
 	..()
 	well_adopt_site()
 
+/// Takes over the depth and state of any dug well on this tile.
 /obj/structure/sink/well/proc/well_adopt_site()
 	for (var/obj/structure/sink/S in loc)
 		if (S == src || !S.dug_depth)
@@ -397,6 +413,7 @@
 
 // Removing a well normally removes its fitting. Relining alone hands off the
 // installed fitting in place to the new lined well on the same tile.
+/// Replaces the previous lining S with this one.
 /obj/structure/sink/well/proc/well_retire_previous_lining(obj/structure/sink/S)
 	var/obj/structure/sink/well/old = S
 	if (istype(old) && old != src && old.dug_depth && dug_depth && isturf(loc) && old.loc == loc)
@@ -457,6 +474,7 @@
 /obj/structure/sink/well/well_pauses_recharge()
 	return well_bailed_for_cleanup
 
+/// Returns the reason the well cannot be cleaned out, or null when it can.
 /obj/structure/sink/well/proc/well_cleanup_source()
 	if (well_flood_ingress())
 		return "Wait for the floodwater to go down first."
@@ -464,9 +482,11 @@
 		return "Remove the nearby waste or stop the pollution reaching the well first."
 	return null
 
+/// Returns TRUE when H, bucket B and item S are still in place for cleaning out the well at site.
 /obj/structure/sink/well/proc/well_cleanup_context(mob/living/human/H, obj/item/weapon/reagent_containers/glass/bucket/B, obj/item/S, turf/site, datum/admission)
 	return !persistence_admission_changed(admission) && !QDELETED(src) && !QDELETED(H) && !QDELETED(B) && !QDELETED(S) && istype(B) && isturf(site) && loc == site && !well_cover_closed && isturf(H.loc) && H.z == z && H.Adjacent(src) && !H.incapacitated() && !H.restrained() && B.loc == H && S.loc == H && ((H.get_active_hand() == B && H.get_inactive_hand() == S) || (H.get_active_hand() == S && H.get_inactive_hand() == B)) && is_tool(S, TOOL_SHOVEL) && B.is_open_container() && B.reagents && B.reagents.total_volume <= 0
 
+/// Returns the time in ticks needed to bail the well, shorter with a pump or windlass.
 /obj/structure/sink/well/proc/well_bail_delay()
 	var/obj/structure/well_fitting/F = well_fitting()
 	if (istype(F, /obj/structure/well_fitting/pump))
@@ -475,6 +495,7 @@
 		return 100
 	return 180
 
+/// Empties the well's water to begin scraping it clean.
 /obj/structure/sink/well/proc/well_begin_scraping()
 	volume = 0
 	well_bailed_for_cleanup = TRUE
@@ -482,6 +503,7 @@
 
 // End the drain even on interruption. Only a complete scrape with no ongoing
 // source clears fecal fouling; mercury and radiation are not touched.
+/// Finishes scraping the well, cleaning it if completed and nothing blocks it.
 /obj/structure/sink/well/proc/well_finish_scraping(completed)
 	var/problem = completed ? well_cleanup_source() : null
 	well_bailed_for_cleanup = FALSE
@@ -562,6 +584,7 @@
 	var/civic_well_stages = 0
 	var/civic_filter_remaining = 0
 
+/// Returns TRUE when the tile in the given direction can serve as the well's runoff outlet.
 /obj/structure/sink/well/proc/well_runoff_outlet(direction)
 	var/turf/T = get_turf(src)
 	if (!T || !(direction in cardinal))
@@ -569,9 +592,11 @@
 	var/turf/floor/outlet = get_step(T, direction)
 	return istype(outlet) && !outlet.density && outlet.is_diggable && !outlet.terrain_floor_covered() && !istype(outlet, /turf/floor/beach/water) && !istype(outlet, /turf/floor/lava) && !sewer_piece_at(outlet) && !flood_depth_at(outlet) && terrain_height_at(outlet) < terrain_height_at(T)
 
+/// Returns TRUE when floodwater at the well's tile can enter it.
 /obj/structure/sink/well/proc/well_flood_ingress()
 	return well_flood_can_enter(flood_band_at(get_turf(src)))
 
+/// Returns TRUE when floodwater of the given band can enter the well past its cover, drain and rim.
 /obj/structure/sink/well/proc/well_flood_can_enter(band)
 	if (!band)
 		return FALSE
@@ -582,12 +607,14 @@
 	return TRUE
 
 // Tools used on the lining remain usable; a hand pump can draw through the cover.
+/// Returns TRUE when item O may be used on the well given its cover.
 /obj/structure/sink/well/proc/well_can_use_item(obj/item/O)
 	if (!well_cover_closed || is_tool(O, TOOL_HAMMER) || is_tool(O, TOOL_SHOVEL))
 		return TRUE
 	var/obj/item/weapon/reagent_containers/RG = O
 	return istype(well_fitting(), /obj/structure/well_fitting/pump) && istype(RG) && RG.is_open_container() && RG.reagents
 
+/// Returns TRUE when the sink's mouth is open to reach into. Always TRUE by default.
 /obj/structure/sink/proc/well_open_mouth(mob/user)
 	return TRUE
 
@@ -597,6 +624,7 @@
 	to_chat(user, SPAN_WARNING("Open the well cover first."))
 	return FALSE
 
+/// Tells user about the well's rim, cover and drain.
 /obj/structure/sink/well/proc/examine_well_protection(mob/user)
 	if (raised_well_rim)
 		to_chat(user, SPAN_NOTICE("A raised stone rim keeps out shallow and knee-deep floodwater."))
@@ -610,6 +638,7 @@
 	if (civic_filter_remaining > 0)
 		to_chat(user, SPAN_NOTICE("The municipal filter can treat [round(civic_filter_remaining, 0.1)] more units of foul water[istype(well_fitting(), /obj/structure/well_fitting/pump) ? " through the pump" : ", once a hand pump is fitted again"]."))
 
+/// Returns TRUE when H is still in place to work on the well at site.
 /obj/structure/sink/well/proc/well_protection_context(mob/living/human/H, turf/site, datum/admission)
 	return !persistence_admission_changed(admission) && !QDELETED(src) && istype(H) && !QDELETED(H) && !H.incapacitated() && !H.restrained() && isturf(site) && loc == site && isturf(H.loc) && H.z == z && H.Adjacent(src)
 
@@ -680,13 +709,16 @@
 
 // ---- municipal well trials --------------------------------------------------------
 
+/// Returns TRUE when the current map allows municipal well research.
 /obj/structure/sink/well/proc/civic_well_available()
 	return map && map.ordinal_age >= 5 && map.book_research_enabled()
 
+/// Returns TRUE when H can do municipal well work at site.
 /obj/structure/sink/well/proc/civic_well_context(mob/living/human/H, turf/site, datum/admission)
 	return civic_well_available() && well_protection_context(H, site, admission) && H.client && H.client.mob == H && !well_bailed_for_cleanup
 
 // Says why a municipal verb does nothing here. TRUE when it explained a refusal.
+/// Tells H why municipal well work is unavailable. Returns TRUE when it refused.
 /obj/structure/sink/well/proc/civic_well_refused(mob/living/human/H)
 	if (!istype(H) || persistence_admission_blocked())
 		return FALSE
@@ -701,6 +733,7 @@
 		return TRUE
 	return FALSE
 
+/// Records field work by H for the given stage and activity, awarding scholarship in subject. Returns FALSE if not awarded.
 /obj/structure/sink/well/proc/civic_note(mob/living/human/H, stage, activity, subject, scholarship)
 	// A collaborator who has already reached the personal cap must not
 	// consume this site's still-unclaimed research report.
@@ -775,6 +808,7 @@
 // A fitting comes off first, then the lining is broken up. A dug shaft is left as
 // a bare waterhole a shovel can fill in; a well over a spring leaves its puddle.
 
+/// Returns TRUE when the dug sink is lined. Never by default.
 /obj/structure/sink/proc/dug_lined()
 	return FALSE
 
@@ -782,6 +816,7 @@
 	return TRUE
 
 // What is got back, about half of what went in.
+/// Returns the materials recovered when the well lining is broken.
 /obj/structure/sink/well/proc/well_salvage()
 	return list(/obj/item/stack/material/stone = 3)
 
@@ -799,6 +834,7 @@
 		new path(T, salvage[path])
 
 // The lining comes out. Unlined sides only stand so deep, so the rest caves in.
+/// Breaks the well lining, dropping salvage when salvage is set.
 /obj/structure/sink/well/proc/well_break_lining(salvage = TRUE)
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -823,6 +859,7 @@
 	qdel(src)
 	return left
 
+/// Has user take off the well's fitting or break its lining.
 /obj/structure/sink/well/proc/well_break(mob/living/user)
 	if (!istype(user))
 		return
@@ -847,6 +884,7 @@
 	var/obj/structure/sink/left = well_break_lining()
 	to_chat(user, SPAN_NOTICE("You break up the lining. [istype(left, /obj/structure/sink/puddle/waterhole) ? "A bare hole is left: a shovel will fill it in." : "The spring is left as a puddle."]"))
 
+/// Removes this fitting from the well and drops its salvage.
 /obj/structure/well_fitting/proc/unfit()
 	well_drop_salvage(get_turf(src), salvage)
 	qdel(src)
@@ -865,6 +903,7 @@
 // ---- fittings --------------------------------------------------------------------
 
 // The windlass or pump over this water, or null.
+/// Returns the fitting on this sink, or null.
 /obj/structure/sink/proc/well_fitting()
 	return null
 
@@ -897,6 +936,7 @@
 	var/draw_text = "wind a full pail up"
 	var/list/salvage = list(/obj/item/stack/material/wood = 2, /obj/item/stack/material/rope = 1)
 
+/// Returns the well this fitting is on, or null.
 /obj/structure/well_fitting/proc/well()
 	return locate(/obj/structure/sink/well) in loc
 
@@ -920,10 +960,12 @@
 	return ..()
 
 // Units a container takes in one drawing: all it has room for.
+/// Returns how much water container RG can draw from well W.
 /obj/structure/well_fitting/proc/draw_amount(obj/structure/sink/well/W, obj/item/weapon/reagent_containers/RG)
 	return max(0, min(RG.volume - RG.reagents.total_volume, W.volume))
 
 // Fill RG from the well in one go, foul water and all. Returns the units drawn.
+/// Draws water from well W into container RG for the operator. Returns the amount drawn.
 /obj/structure/well_fitting/proc/draw_into(obj/structure/sink/well/W, obj/item/weapon/reagent_containers/RG, mob/living/human/operator = null)
 	if (W.well_cover_closed && !istype(src, /obj/structure/well_fitting/pump))
 		return 0
@@ -958,6 +1000,7 @@
 	return amount
 
 // Drawing with an open container. Returns TRUE when the fitting dealt with it.
+/// Draws water from well W into item O for user. Returns TRUE when handled.
 /obj/structure/well_fitting/proc/draw(obj/structure/sink/well/W, obj/item/O, mob/user)
 	var/obj/item/weapon/reagent_containers/RG = O
 	if (!istype(RG) || !RG.is_open_container() || !RG.reagents)

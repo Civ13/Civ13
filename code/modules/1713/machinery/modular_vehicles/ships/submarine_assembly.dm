@@ -66,6 +66,7 @@
 // Turns each surveyed section into its piece of the pen's plan for this
 // facing: the hull type, its art tile and its walls. Rows count back from
 // the bow, columns from the boat's starboard side, as submarine_layouts does.
+/// Shapes the surveyed frames S into the hull layout, facing the given direction.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/shape_hull(datum/vehicle_survey/S, facing, hull, list/layout = null, length = 0)
 	if (!layout)
 		layout = submarine_layouts[hull]
@@ -143,6 +144,7 @@
 	// Saved: her plan (hull_layout()) and what the controls shape next time.
 	var/sheet_code = ""
 
+/// Returns the draught sheet decoded from the boat's sheet code, or null.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/sheet()
 	return sheet_code ? sub_draught_from_code(sheet_code) : null
 

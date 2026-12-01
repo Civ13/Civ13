@@ -71,15 +71,18 @@ var/global/list/hydraulic_press_words = list("helmet", "armor", "shield", "headw
 	var/work = "work" // what it takes off the smith, for messages
 
 // TRUE when the fastened machine can work right now.
+/// Returns TRUE when the fitting machine is anchored and ready to work.
 /obj/structure/workshop_machine/fitting/proc/ready(preview = FALSE)
 	return anchored && isturf(loc)
 
+/// Returns TRUE when the machine helps with the given category of work. FALSE by default.
 /obj/structure/workshop_machine/fitting/proc/helps(category)
 	return FALSE
 
 /obj/structure/workshop_machine/fitting/forge_factor(category, preview = FALSE)
 	return (category && ready(preview) && helps(category)) ? FITTING_FACTOR : 1
 
+/// Returns the reason the machine is idle, or null. Overridden by subtypes.
 /obj/structure/workshop_machine/fitting/proc/idle_reason()
 	return null
 

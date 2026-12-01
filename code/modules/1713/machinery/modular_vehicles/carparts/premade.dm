@@ -113,6 +113,7 @@
 	spawn(100)
 		if(src)
 			qdel(src)
+/// Generates a unique random license plate for this premade vehicle and records it.
 /obj/effects/premadevehicles/proc/new_number()
 	var/tempnum = 0
 	tempnum = "[pick(alphabet_uppercase)][pick(alphabet_uppercase)][pick(alphabet_uppercase)] [rand(0,9)][rand(0,9)][rand(0,9)]"

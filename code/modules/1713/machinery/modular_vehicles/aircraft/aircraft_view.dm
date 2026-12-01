@@ -34,6 +34,7 @@
 
 // A copy of the frame's look rather than the frame in vis_contents: a frame is a
 // saved structure, and a vis_locs entry on it must never point at a shadow.
+/// Makes this shadow look like frame F, shifted diagonally by offset pixels.
 /obj/effect/aircraft_shadow/proc/copy_frame(obj/structure/vehicleparts/frame/F, offset)
 	appearance = F.appearance
 	name = initial(name)
@@ -46,12 +47,14 @@
 	pixel_x = offset
 	pixel_y = -offset
 
+/// Returns the z level of the ground below the aircraft, or 0 if there is none.
 /obj/structure/vehicleparts/axis/aircraft/proc/ground_z()
 	var/z = flight_z()
 	return z ? multiz_level_below(z) : 0
 
 // The tile at the middle of the airframe (the frames' bounding box); the axis
 // itself sits in a corner frame.
+/// Returns the turf at the centre of the aircraft's frame footprint.
 /obj/structure/vehicleparts/axis/aircraft/proc/footprint_centre()
 	var/list/F = frames()
 	if (!F.len)
@@ -69,6 +72,7 @@
 		z = FR.z
 	return locate(round((min_x + max_x) / 2), round((min_y + max_y) / 2), z)
 
+/// Creates, moves or removes the ground shadows of the aircraft's frames depending on altitude.
 /obj/structure/vehicleparts/axis/aircraft/proc/update_shadows()
 	var/ground = ground_z()
 	if (!airborne() || !ground)
@@ -106,6 +110,7 @@
 		if (below)
 			below.vis_contents += S
 
+/// Removes and deletes the shadow cast by frame F.
 /obj/structure/vehicleparts/axis/aircraft/proc/drop_shadow(obj/structure/vehicleparts/frame/F)
 	var/obj/effect/aircraft_shadow/S = shadows[F]
 	shadows -= F
@@ -117,6 +122,7 @@
 	shadow_turfs -= S
 	qdel(S)
 
+/// Removes every shadow the aircraft currently casts.
 /obj/structure/vehicleparts/axis/aircraft/proc/clear_shadows()
 	if (!shadows)
 		return
@@ -125,6 +131,7 @@
 	shadows = null
 	shadow_turfs = null
 
+/// Refreshes the visual effects of flight, currently the ground shadows.
 /obj/structure/vehicleparts/axis/aircraft/proc/update_flight_visuals()
 	update_shadows()
 
@@ -141,6 +148,7 @@
 	if (aloft_over_open_air())
 		addtimer(CALLBACK(src, PROC_REF(set_down_after_restore)), 1)
 
+/// Returns TRUE when any frame of the aircraft sits over open sky with no cover.
 /obj/structure/vehicleparts/axis/aircraft/proc/aloft_over_open_air()
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		var/turf/T = get_turf(F)
@@ -148,6 +156,7 @@
 			return TRUE
 	return FALSE
 
+/// Brings an aircraft restored in open air down to the ground below, as a hard landing if the spot is not clear. Returns FALSE if nothing was done.
 /obj/structure/vehicleparts/axis/aircraft/proc/set_down_after_restore()
 	if (QDELETED(src) || !aloft_over_open_air())
 		return FALSE

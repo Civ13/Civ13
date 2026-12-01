@@ -13,9 +13,11 @@ var/global/obj/effect/extraction_hub_terminal/extraction_hub_terminal
 	var/obj/map_metadata/extraction_survival/M = map
 	return istype(M) ? M.mission_z(level) : level == 1
 
+/// Returns TRUE when level is the raid level.
 /obj/map_metadata/extraction_survival/proc/mission_z(level)
 	return level == 1
 
+/// Returns a random open raid arrival turf, or null.
 /obj/map_metadata/extraction_survival/proc/raid_arrival_turf()
 	var/list/eligible = list()
 	for (var/obj/effect/extraction_raid_marker/marker in extraction_raid_markers)
@@ -157,6 +159,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			if ("Link Discord") M.link_discord(H)
 			if ("Visit hub") M.visit_hub(H)
 
+/// Moves H from their house to the hub after saving. Returns FALSE when not allowed.
 /obj/map_metadata/extraction_survival/proc/visit_hub(mob/living/human/H)
 	if (!owned(H) || H.stat != CONSCIOUS || !extraction_hub_terminal) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -165,6 +168,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	H.forceMove(get_turf(extraction_hub_terminal))
 	return TRUE
 
+/// Moves H from the hub back to their house. Returns FALSE when not allowed.
 /obj/map_metadata/extraction_survival/proc/return_home(mob/living/human/H)
 	if (!owned(H) || H.stat != CONSCIOUS || !extraction_hub_terminal || !extraction_hub_terminal.Adjacent(H)) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -322,11 +326,13 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		var/obj/map_metadata/extraction_survival/M = map
 		if (istype(M) && options[choice]) M.private_storage(H, options[choice], src, FALSE)
 
+/// Returns the secure crate of session S's house, or null.
 /obj/map_metadata/extraction_survival/proc/house_crate(datum/extraction_session/S)
 	for (var/obj/effect/extraction_secure_crate/C in extraction_secure_crates)
 		if (C.room == S.house?.room && C.z == S.house.z && get_dist(C, S.house) <= 4) return C
 	return null
 
+/// Deposits item I into, or withdraws it from, secure crate C for H. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/private_storage(mob/living/human/H, obj/item/I, obj/effect/extraction_secure_crate/C, deposit)
 	if (!C?.authorized(H) || !I || (deposit ? I.loc != H : I.loc != C)) return FALSE
 	var/atom/old_location = I.loc
@@ -341,6 +347,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		return FALSE
 	return TRUE
 
+/// Ships item I from H into the stash through drop box. Returns FALSE when rejected.
 /obj/map_metadata/extraction_survival/proc/deposit_item(mob/living/human/H, obj/item/I, obj/effect/extraction_drop_box/box)
 	if (!owned(H) || H.stat != CONSCIOUS || !extraction_mission_z(H.z) || !extraction_mission_z(box?.z) || !box.Adjacent(H) || I?.loc != H) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -399,13 +406,16 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 /obj/map_metadata/extraction_survival/update_win_condition()
 	return game_over
 
+/// Returns the ckey that identifies H.
 /obj/map_metadata/extraction_survival/proc/identity(mob/living/human/H)
 	return H?.client?.ckey
 
+/// Returns TRUE when H is the active body of their session in a round that is still open.
 /obj/map_metadata/extraction_survival/proc/owned(mob/living/human/H)
 	var/datum/extraction_session/S = H?.extraction_session
 	return !round_closing && (!round_deadline || world.time < round_deadline) && S && S.active() && S.body == H && identity(H) == S.owner
 
+/// Returns the stash record for item I, assigning it an id if it has none. Returns null if it cannot be encoded.
 /obj/map_metadata/extraction_survival/proc/record_item(obj/item/I)
 	var/list/graph = codec.encode(I)
 	if (!graph) return null
@@ -415,6 +425,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	I.should_save = FALSE
 	return list("id" = I.extraction_item_id, "equipment" = graph, "salvage" = istype(I, /obj/item/extraction_salvage), "secure" = I.extraction_secure_stored)
 
+/// Returns the items directly carried by H, excluding organs.
 /obj/map_metadata/extraction_survival/proc/player_roots(mob/living/human/H)
 	var/list/items = list()
 	if (!H) return items
@@ -422,6 +433,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		if (!istype(I, /obj/item/organ) && I.loc == H) items += I
 	return items
 
+/// Returns the items belonging to session S: carried, in its house room, and in its secure crate.
 /obj/map_metadata/extraction_survival/proc/home_roots(datum/extraction_session/S)
 	var/list/items = player_roots(S.body)
 	if (!S.house) return items
@@ -439,6 +451,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			if (I.loc == B) items |= I
 	return items
 
+/// Returns the records for the given items, or null if there are too many or one cannot be recorded.
 /obj/map_metadata/extraction_survival/proc/records(list/items)
 	if (items.len > 64) return null
 	var/list/result = list()
@@ -453,6 +466,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		result += list(entry)
 	return result
 
+/// Admits H into the round with a house and session. Returns FALSE when it cannot.
 /obj/map_metadata/extraction_survival/proc/admit(mob/living/human/H)
 	if (round_closing || !ensure_round() || !identity(H) || H.extraction_session) return FALSE
 	if (!round_participants[identity(H)] && round_participants.len >= 32)
@@ -517,6 +531,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	round_participants[S.owner] = TRUE
 	return TRUE
 
+/// Saves session S's home stash and garage. Returns FALSE when it cannot.
 /obj/map_metadata/extraction_survival/proc/save_home(datum/extraction_session/S)
 	if (!S.active() || S.transitioning || S.profile["state"] != "home") return FALSE
 	var/list/snapshot = records(home_roots(S))
@@ -526,6 +541,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		return FALSE
 	return TRUE
 
+/// Sends H on a raid as raid_faction, optionally insured. Returns FALSE when it cannot.
 /obj/map_metadata/extraction_survival/proc/deploy(mob/living/human/H, raid_faction = "PMC", insured = FALSE)
 	if (!owned(H) || H.stat != CONSCIOUS || !extraction_raid_markers.len) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -571,6 +587,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	to_chat(H, "Raid [raid["sequence"]] started. Extract to keep your carried loot. Death or an interrupted server raid forfeits this loadout.")
 	return TRUE
 
+/// Extracts H through exit E after a wait next to it. Returns FALSE when it fails.
 /obj/map_metadata/extraction_survival/proc/extract_player(mob/living/human/H, obj/effect/extraction_exit/E)
 	if (!E?.eligible(H) || E.requires_vehicle) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -595,11 +612,13 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	to_chat(H, "Extracted. Your equipment is now committed to your private stash.")
 	return TRUE
 
+/// Waits for H to stay at exit E for the extraction time. Returns FALSE when interrupted.
 /obj/map_metadata/extraction_survival/proc/wait_for_extraction(mob/living/human/H, obj/effect/extraction_exit/E)
 	for (var/i in 1 to 10)
 		if (!E.eligible(H) || !do_after(H, 1 SECOND, E, FALSE, can_move = TRUE) || !E.eligible(H)) return FALSE
 	return TRUE
 
+/// Upgrades session S's house using chosen workshop parts. Returns FALSE when it cannot.
 /obj/map_metadata/extraction_survival/proc/upgrade_house(datum/extraction_session/S)
 	if (!owned(S?.body) || S.body.stat != CONSCIOUS || !S.body.Adjacent(S.house) || !save_home(S)) return FALSE
 	var/list/cost = choose_upgrade_parts(S)
@@ -630,6 +649,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 	to_chat(S.body, "House upgraded to level [S.profile["level"]], capacity [S.capacity()].")
 	return TRUE
 
+/// Asks session S's player to choose the workshop parts for a house upgrade, or returns null.
 /obj/map_metadata/extraction_survival/proc/choose_upgrade_parts(datum/extraction_session/S)
 	var/datum/extraction_ipc_economy/economy = new(accounts)
 	var/list/options = list()
@@ -645,19 +665,23 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		options -= choice
 	return selected
 
+/// Asks session S's player to confirm a house upgrade using the item ids.
 /obj/map_metadata/extraction_survival/proc/confirm_house_upgrade(datum/extraction_session/S, list/ids)
 	return WWinput(S.body, "Upgrade house [S.profile["level"]] to [S.profile["level"] + 1] for [ids.len] workshop parts? Selected item IDs: [jointext(ids, ", ")].", "Upgrade quote", "Cancel", list("Pay and upgrade", "Cancel")) == "Pay and upgrade"
 
+/// Returns the stash detail page for item_id for H, or null when not allowed.
 /obj/map_metadata/extraction_survival/proc/home_stash_detail(mob/living/human/H, item_id, page)
 	if (!supply_access(H) || !isnum(page) || page < 0 || page > 31 || round(page) != page) return null
 	return extraction_ipc_detail_projection(H.extraction_session.profile, item_id, page)
 
+/// Returns a text line describing a stash item node.
 /obj/map_metadata/extraction_survival/proc/stash_node_text(list/node)
 	var/obj/item/prototype = text2path(node["type"])
 	var/list/condition = node["condition"]
 	var/list/ammunition = node["ammo_refs"]
 	return "[initial(prototype.name)] - ID [node["id"]]; part [node["index"]], parent [node["parent"]]; found in raid: [node["found_in_raid"] ? "yes" : "no"]; condition [condition["health"]]/[condition["maxhealth"]]; material [node["material_key"]]; amount [node["amount"]]; ammunition links [json_encode(ammunition)]"
 
+/// Lets H pick and inspect an item in their home stash. Returns FALSE when not allowed.
 /obj/map_metadata/extraction_survival/proc/inspect_home_stash(mob/living/human/H)
 	if (!supply_access(H) || !save_home(H.extraction_session)) return FALSE
 	var/list/options = list()
@@ -683,6 +707,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		page = detail["next_page"]
 	return TRUE
 
+/// Releases session S, saving it if save is set and leaving its group if leave_group is set. Returns FALSE when saving fails.
 /obj/map_metadata/extraction_survival/proc/release(datum/extraction_session/S, save = TRUE, leave_group = TRUE)
 	if (leave_group) leave_party(S.owner)
 	if (save && S.profile["state"] == "home" && !save_home(S)) return FALSE
@@ -765,6 +790,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			qdel(M)
 	population_tick()
 
+/// Periodically spawns hostile NPCs up to the population cap.
 /obj/map_metadata/extraction_survival/proc/population_tick()
 	if (world.time < next_population) return
 	next_population = world.time + 30 SECONDS
@@ -784,6 +810,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 			N.pmc_contact_hostile = !N.contractor && npcs.len % 2 == 1
 			npcs += N
 
+/// Tracks item I and everything inside it as raid loot. Returns FALSE on failure.
 /obj/map_metadata/extraction_survival/proc/track_loot(obj/item/I)
 	if (!I) return FALSE
 	var/list/pending = list(I)
@@ -800,6 +827,7 @@ var/global/obj/structure/simple_door/key_door/extraction_room/extraction_room_do
 		raid_items[next] = world.time + 30 MINUTES
 	return TRUE
 
+/// Spawns raid loot of the given path at turf T and tracks it. Returns the item, or null.
 /obj/map_metadata/extraction_survival/proc/spawn_loot(turf/T, path)
 	if (!T || raid_items.len >= 2048) return null
 	var/obj/item/I = new path(T)

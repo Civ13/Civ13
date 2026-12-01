@@ -23,6 +23,7 @@
 		layer = 12.0
 		overlays += image("icon" = 'icons/obj/decals_wider.dmi', "icon_state" = "rocket_o", "pixel_y" = -96)
 
+/// Launches the missile, playing its sound to players and animating its flight.
 /obj/structure/nuclear_missile/proc/activate()
 	if (!active)
 		active = TRUE
@@ -55,6 +56,7 @@
 	var/flight_distance = 15 // in tiles
 	layer = 30
 
+/// Animates the plane flying in its facing direction and moves it to the end point.
 /obj/structure/plane/proc/fly()
 	switch(dir)
 		if (NORTH)

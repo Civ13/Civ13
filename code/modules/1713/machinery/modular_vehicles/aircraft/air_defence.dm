@@ -192,6 +192,7 @@
 	return ..()
 
 // Why user cannot fire it now, or null.
+/// Returns the reason user cannot fire the launcher, or null when it can fire.
 /obj/item/weapon/sam_launcher/proc/fire_refusal(mob/user)
 	if (!loaded)
 		return "\The [src] is empty."
@@ -201,6 +202,7 @@
 	return null
 
 // Locks on and fires. Returns the target, or null.
+/// Fires the launcher at aircraft A for user, with a lock if lock is set. Returns the missile or null.
 /obj/item/weapon/sam_launcher/proc/fire_at(mob/living/user, obj/structure/vehicleparts/axis/aircraft/A, lock = TRUE)
 	var/why = fire_refusal(user)
 	if (why)
@@ -270,6 +272,7 @@
 		to_chat(user, SPAN_WARNING("No radar station is running within [SAM_SITE_RADAR_RANGE] tiles to aim it."))
 
 // A switched-on radar station near enough to aim it, or null.
+/// Returns a running radar station near the site, or null.
 /obj/structure/sam_site/proc/site_radar()
 	for (var/obj/structure/radar_station/R in range(SAM_SITE_RADAR_RANGE, src))
 		if (R.on)
@@ -291,6 +294,7 @@
 	return ..()
 
 // Fires one missile at A. Null when it fired, else why not.
+/// Fires a missile at aircraft A for user. Returns a refusal message when it cannot fire.
 /obj/structure/sam_site/proc/fire_at(mob/user, obj/structure/vehicleparts/axis/aircraft/A)
 	if (!missiles)
 		return "The rails are empty."
@@ -359,6 +363,7 @@
 		return
 	return ..()
 
+/// Returns the loaded rocket pods hung on the aircraft's hardpoints.
 /obj/structure/vehicleparts/axis/aircraft/proc/rocket_pods()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in frames())
@@ -367,6 +372,7 @@
 				if (P.rockets > 0)
 					. += P
 
+/// Returns the guided missiles hung on the aircraft's hardpoints.
 /obj/structure/vehicleparts/axis/aircraft/proc/hung_missiles()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/car/aircraft/F in frames())
@@ -375,6 +381,7 @@
 				. += M
 
 // Fires a pair of rockets at the ground ahead. Null when they flew, else why not.
+/// Fires the aircraft's rockets for user. Returns a refusal message when it cannot.
 /obj/structure/vehicleparts/axis/aircraft/proc/fire_rockets(mob/living/user)
 	var/list/pods = rocket_pods()
 	if (!pods.len)
@@ -408,6 +415,7 @@
 	return null
 
 // Fires a hung missile at another aircraft. Null when it flew, else why not.
+/// Fires a hung missile at the target aircraft for user. Returns a refusal message when it cannot.
 /obj/structure/vehicleparts/axis/aircraft/proc/fire_air_missile(mob/living/user, obj/structure/vehicleparts/axis/aircraft/target)
 	var/list/hung = hung_missiles()
 	if (!hung.len)
@@ -442,6 +450,7 @@
 	..()
 	to_chat(user, "[charges] of [FLARE_CHARGES] cartridges left.")
 
+/// Loads flare F into the dispenser for user. Returns TRUE on success.
 /obj/item/flare_dispenser/proc/reload(obj/item/flashlight/flare/F, mob/user)
 	if (charges >= FLARE_CHARGES)
 		to_chat(user, SPAN_WARNING("\The [src] is full."))
@@ -459,6 +468,7 @@
 		return
 	return ..()
 
+/// Returns the flare dispenser fitted to the aircraft, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/flare_dispenser()
 	for (var/obj/structure/vehicleparts/frame/F in frames())
 		for (var/obj/item/flare_dispenser/D in F)
@@ -466,6 +476,7 @@
 	return null
 
 // Releases flares. Null when they went out, else why not.
+/// Releases flares from the aircraft for user. Returns a refusal message when it cannot.
 /obj/structure/vehicleparts/axis/aircraft/proc/release_flares(mob/living/user)
 	var/obj/item/flare_dispenser/D = flare_dispenser()
 	if (!D)
@@ -492,6 +503,7 @@
 	weight = 30
 
 // Spends this section's ejection seat for H. TRUE when one fired.
+/// Fires the ejection seat to throw H clear of the aircraft. Returns FALSE with no seat.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/ejection_seat_fire(mob/living/human/H)
 	var/obj/item/ejection_seat/S = locate() in src
 	if (!S)
@@ -507,6 +519,7 @@
 // Flare dispensers and ejection seats fit into any section; a flare reloads
 // the fitted dispenser. TRUE when handled (from fitting_attackby,
 // aircraft_arming.dm).
+/// Handles fitting a flare dispenser or ejection seat W onto the frame by H. Returns TRUE when handled.
 /obj/structure/vehicleparts/frame/car/aircraft/proc/air_defence_fitting_attackby(obj/item/W, mob/living/human/H)
 	var/obj/structure/vehicleparts/axis/aircraft/A = axis
 	if (istype(W, /obj/item/flare_dispenser) || istype(W, /obj/item/ejection_seat))

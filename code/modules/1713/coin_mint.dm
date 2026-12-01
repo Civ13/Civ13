@@ -25,9 +25,11 @@
 	var/fineness = 1 // share of each coin that is the named metal
 
 // Metal coins only; other money types keep the old behaviour.
+/// Returns TRUE when this stack is a copper, silver or gold coin.
 /obj/item/stack/money/proc/is_metal_coin()
 	return !isnull(coin_metal())
 
+/// Returns the metal name of this coin, or null if it is not a metal coin.
 /obj/item/stack/money/proc/coin_metal()
 	if (istype(src, /obj/item/stack/money/coppercoin))
 		return "copper"
@@ -43,6 +45,7 @@
 	return round(value, 0.01)
 
 // Value follows metal content: the named metal for its share, copper for the rest.
+/// Stamps the coin with an issuer name and fineness. Does nothing for non-metal coins.
 /obj/item/stack/money/proc/apply_coin_mark(new_issuer, new_fineness)
 	var/metal = coin_metal()
 	if (isnull(metal))
@@ -107,6 +110,7 @@
 	w_class = ITEM_SIZE_TINY
 	var/issuer = ""
 
+/// Updates the die's name and description from its issuer.
 /obj/item/coin_die/proc/update_die_name()
 	if (length(issuer))
 		name = "coin die of [issuer]"
@@ -138,6 +142,7 @@
 	log_game("[key_name(user)] cut a coin die for [faction].")
 
 // Rename the faction's dies and coins with it.
+/// Renames the issuer on all coin dies from old_name to new_name.
 /obj/map_metadata/proc/coin_issuer_rename(old_name, new_name)
 	for (var/obj/item/coin_die/D in coin_dies)
 		if (D.issuer == old_name)
@@ -202,6 +207,7 @@ var/global/list/coin_dies = list()
 	strike(target, user)
 	return TRUE
 
+/// Strikes coins from metal sheet S with this die for user. Returns FALSE if it cannot.
 /obj/item/coin_die/proc/strike(obj/item/stack/material/S, mob/living/human/user)
 	if (!istype(user) || !S || !S.material)
 		return FALSE

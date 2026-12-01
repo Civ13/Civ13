@@ -187,6 +187,7 @@
 	return
 
 // The tile was broken open (again): count from the start.
+/// Sets up the opened ice channel from the original ice's saltiness and depth.
 /obj/structure/broken_ice/proc/opened(was_salty, was_shallow)
 	salty = was_salty
 	shallow = was_shallow
@@ -195,6 +196,7 @@
 	broken_ice_register(src)
 
 // TRUE while salt on the tile still works.
+/// Returns TRUE while salt on the opening still prevents it freezing.
 /obj/structure/broken_ice/proc/salted(now = trap_now_minutes())
 	return salted_until > now
 
@@ -228,10 +230,12 @@ var/global/broken_ice_pass_due = FALSE
 		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(broken_ice_pass)), ICE_BREAK_CHECK)
 
 // The air over the tile.
+/// Returns the air temperature at the opening.
 /obj/structure/broken_ice/proc/air_temp()
 	return ice_dynamics_on() ? ice_area_temp(loc) : get_temp(loc)
 
 // Nothing in the water that freezing would trap.
+/// Returns TRUE when the open water is clear and uncovered.
 /obj/structure/broken_ice/proc/water_clear()
 	var/turf/T = loc
 	if (!istype(T) || T.iscovered())
@@ -245,6 +249,7 @@ var/global/broken_ice_pass_due = FALSE
 
 // One look at the tile: freeze, thicken, melt or wait. Salt keeps ice
 // rotting and water open while the air is above ICE_SALT_LIMIT.
+/// Checks whether the opening should freeze over now. Returns FALSE if it was removed.
 /obj/structure/broken_ice/proc/freeze_check()
 	if (QDELETED(src))
 		return FALSE
@@ -292,6 +297,7 @@ var/global/broken_ice_pass_due = FALSE
 	return TRUE
 
 // The open water skins over as thin ice.
+/// Freezes the opening over into thin ice. Returns TRUE on success.
 /obj/structure/broken_ice/proc/freeze_over()
 	var/turf/T = loc
 	var/turf/I = T.ChangeTurf(ice_type_for(salty, shallow))
@@ -304,6 +310,7 @@ var/global/broken_ice_pass_due = FALSE
 	return TRUE
 
 // The ice melts back to open water: thin ice in a thaw, or salted ice.
+/// Melts thin ice back into open water, showing the message. Returns TRUE on success.
 /obj/structure/broken_ice/proc/thaw(message = "The thin ice melts back into open water.")
 	var/turf/floor/beach/water/ice/T = loc
 	if (!istype(T))
@@ -329,6 +336,7 @@ var/global/broken_ice_pass_due = FALSE
 	var/tmp/turf/ice_told = null // the ice her driver was last told blocks her
 
 // The tile her driver is heading onto, for the ice check.
+/// Returns the turf in front of the craft's driver, or null.
 /obj/structure/vehicle/proc/small_craft_ahead()
 	if (!driver || !isturf(loc))
 		return null
@@ -336,6 +344,7 @@ var/global/broken_ice_pass_due = FALSE
 
 // TRUE when this small craft may go onto T as far as ice goes. Thin ice
 // breaks under her bow; thick ice stops her.
+/// Returns TRUE when the small craft may enter turf T given the ice there.
 /obj/structure/vehicle/proc/small_craft_ice_ok(turf/T)
 	if (!istype(T, /turf/floor/beach/water/ice))
 		if (is_liquid_water(T))

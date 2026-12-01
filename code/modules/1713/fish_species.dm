@@ -54,6 +54,7 @@
 
 // Cuts a fish of an unusual size into its own number of fillets. Returns TRUE
 // when W cut it.
+/// Cuts the fish into count fillets using tool W for user. Returns TRUE when it was cut.
 /obj/item/weapon/reagent_containers/food/snacks/rawfish/proc/cut_fillets(obj/item/W, mob/user, count)
 	if (roasted || rotten || !(istype(W, /obj/item/weapon/attachment/bayonet) || is_tool(W, TOOL_KNIFE) || is_tool(W, TOOL_HATCHET)))
 		return FALSE

@@ -40,10 +40,12 @@
 	icon_state = open ? "fire_hydrant_open" : "fire_hydrant"
 
 // What feeds it endlessly, as a phrase, or null.
+/// Returns TRUE when the hydrant is connected to a running water feed.
 /obj/structure/fire_hydrant/proc/main_feed()
 	return running_water_feed(src)
 
 // Water it can give now: a huge amount on a running main.
+/// Returns how much water the hydrant can supply, zero when closed.
 /obj/structure/fire_hydrant/proc/hydrant_water()
 	if (!open)
 		return 0
@@ -52,6 +54,7 @@
 	return water_store
 
 // Takes amount; TRUE when it was all there.
+/// Takes amount of water from the hydrant. Returns TRUE when enough was available.
 /obj/structure/fire_hydrant/proc/hydrant_draw(amount)
 	if (hydrant_water() < amount)
 		return FALSE
@@ -89,11 +92,13 @@
 			. += H
 
 // Every engine and reel also draws on an open hydrant beside it.
+/// Returns the total water available from hydrants next to the pump.
 /obj/structure/fire_pump/proc/hydrant_water_left()
 	. = 0
 	for (var/obj/structure/fire_hydrant/H in fire_hydrants_beside(src))
 		. += H.hydrant_water()
 
+/// Draws amount of water from a hydrant beside the pump. Returns TRUE when one supplied it.
 /obj/structure/fire_pump/proc/hydrant_draw(amount)
 	for (var/obj/structure/fire_hydrant/H in fire_hydrants_beside(src))
 		if (H.hydrant_draw(amount))
@@ -121,12 +126,14 @@
 	update_icon()
 
 // Burns the fuel used since it was last asked.
+/// Burns fuel for the time passed since the last burn.
 /obj/structure/fire_pump/steam/proc/burn()
 	var/minutes = last_burn ? (world.time - last_burn) / 600 : 0
 	last_burn = world.time
 	if (minutes > 0 && fuel > 0)
 		fuel = max(0, fuel - minutes)
 
+/// Burns fuel and returns TRUE when the steam pump still has fuel.
 /obj/structure/fire_pump/steam/proc/steam_up()
 	burn()
 	return fuel > 0

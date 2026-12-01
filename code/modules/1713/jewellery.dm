@@ -178,6 +178,7 @@
 		M.update_inv_head()
 
 // The worn circlet's metal tint and stone (update_inv_head, update_icons.dm).
+/// Adds the circlet colour and gem overlay to the worn image standing.
 /obj/item/clothing/head/circlet/proc/worn_layers(image/standing)
 	standing.color = color
 	var/image/G = jewellery_gem_image(icon_override, "circlet_gem", set_gem_colour)

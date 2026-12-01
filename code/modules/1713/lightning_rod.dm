@@ -51,6 +51,7 @@ var/global/list/lightning_rod_list = null
 
 // How far this rod reaches, in tiles, or 0 when it cannot draw lightning
 // here: not set up, under a roof or a floor above, or below the ground.
+/// Returns the reach of the rod, or 0 when it is not anchored outdoors in the open.
 /obj/structure/lightning_rod/proc/lightning_rod_reach()
 	var/turf/T = loc
 	if (!istype(T) || !anchored)
@@ -89,6 +90,7 @@ var/global/list/lightning_rod_list = null
 	return best
 
 // The strike lands on the rod: seen and heard as any bolt, no fire.
+/// Takes a lightning strike, counting it and letting the charge run into the ground.
 /obj/structure/lightning_rod/proc/take_strike()
 	strikes++
 	. = weather_lightning(x, y)

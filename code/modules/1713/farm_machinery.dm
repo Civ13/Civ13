@@ -165,6 +165,7 @@
 		drill(isturf(before) ? get_dir(before, loc) : dir)
 
 // The first seed in the box that may be sown on T, or null.
+/// Returns a seed stack in the drill that can be planted on turf T, or null.
 /obj/structure/closet/crate/cart/seed_drill/proc/seed_for(turf/T)
 	for (var/obj/item/stack/farming/seeds/S in contents)
 		if (S.amount > 0 && !S.planting_error(T))
@@ -172,6 +173,7 @@
 	return null
 
 // Sows and feeds the swath behind a draft team; returns the tiles sown.
+/// Sows seeds on ploughed turf in a swath in direction d behind the drill. Returns the number of tiles sown.
 /obj/structure/closet/crate/cart/seed_drill/proc/drill(d)
 	if (opened || !hitched_to)
 		return 0
@@ -251,6 +253,7 @@
 	if (. && isturf(loc) && loc != before)
 		plough_swath(isturf(before) ? get_dir(before, loc) : dir)
 
+/// Ploughs a swath of turf facing direction d. Returns the number of tiles ploughed.
 /obj/structure/closet/crate/rover_trailer/gang_plough/proc/plough_swath(d)
 	set_dir(d)
 	var/ploughed = 0

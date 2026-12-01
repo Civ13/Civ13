@@ -23,6 +23,7 @@
 	desc = "A conduit that carries power between levels. Secure it on a cable, and secure another riser at the same spot on the level above or below: every cable on both tiles joins one grid."
 	color = "#c0a060"
 
+/// Returns the risers on the levels above and below that this riser connects to.
 /obj/item/connector/riser/proc/riser_partners()
 	var/list/partners = list()
 	if (!anchored || !isturf(loc))

@@ -89,9 +89,11 @@ var/global/kept_hive_cycle_count = 0
 	// An empty hive can be pulled to a swarm; a lived-in one stays put.
 	anchored = occupied
 
+/// Returns TRUE while the bees are still calmed by smoke.
 /obj/structure/kept_hive/proc/smoked()
 	return world.time < smoked_until
 
+/// Returns a phrase describing the colony strength.
 /obj/structure/kept_hive/proc/strength_text()
 	switch (strength)
 		if (70 to INFINITY)
@@ -138,6 +140,7 @@ var/global/kept_hive_cycle_count = 0
 	return ..()
 
 // Fixed comb has to be cut out, and the brood in it dies with it.
+/// Cuts honey comb out of the hive for user with the given knife.
 /obj/structure/kept_hive/proc/cut_comb(mob/living/human/user, knife)
 	if (combs <= 0)
 		to_chat(user, SPAN_NOTICE("There is no honey comb in \the [src] to cut."))
@@ -167,6 +170,7 @@ var/global/kept_hive_cycle_count = 0
 	to_chat(user, SPAN_NOTICE("You cut out a heavy comb of honey[strength < 35 ? ". The colony looks thin now" : ""]."))
 	update_icon()
 
+/// Settles a bee colony of the given strength in the hive.
 /obj/structure/kept_hive/proc/settle(colony_strength)
 	occupied = TRUE
 	strength = clamp(colony_strength, 10, 100)
@@ -174,6 +178,7 @@ var/global/kept_hive_cycle_count = 0
 	forage_at = -1
 	update_icon()
 
+/// Empties the hive after its colony dies and tells nearby players.
 /obj/structure/kept_hive/proc/die_out()
 	occupied = FALSE
 	strength = 0
@@ -182,6 +187,7 @@ var/global/kept_hive_cycle_count = 0
 	visible_message(SPAN_WARNING("The last bees in \the [src] have died."))
 
 // Flowering and fruiting things within reach: crops, wild plants and trees.
+/// Recounts the flowers the bees can forage nearby.
 /obj/structure/kept_hive/proc/refresh_forage()
 	forage = bee_forage_points(src)
 	forage_at = world.time
@@ -203,6 +209,7 @@ var/global/kept_hive_cycle_count = 0
 /proc/bee_forage_full()
 	return KEPT_HIVE_FORAGE_FULL
 
+/// Advances the colony by one tick, foraging when active and producing comb or swarming by season.
 /obj/structure/kept_hive/proc/colony_tick(active, swarm_season)
 	if (!occupied)
 		return
@@ -247,6 +254,7 @@ var/global/kept_hive_cycle_count = 0
 	colony_strength = colony
 	addtimer(CALLBACK(src, PROC_REF(fly_off)), BEE_SWARM_LIFETIME)
 
+/// Removes the swarm cluster as it flies away.
 /obj/structure/bee_swarm_cluster/proc/fly_off()
 	if (QDELETED(src))
 		return

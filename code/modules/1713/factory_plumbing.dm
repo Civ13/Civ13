@@ -52,6 +52,7 @@
 	else
 		to_chat(user, SPAN_WARNING("It is dry. Pipe it to a pumped network with water on it."))
 
+/// Tells user the tap is dry and returns TRUE when it holds less than amount.
 /obj/structure/water_tap/proc/dry_check(mob/user, amount = 1)
 	if (reagents.total_volume < amount)
 		to_chat(user, SPAN_WARNING("\The [src] is dry."))

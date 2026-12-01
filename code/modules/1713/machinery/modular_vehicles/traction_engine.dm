@@ -26,6 +26,7 @@
 // ---- Belt power ----
 
 // Power a belt-driven machine next to this can draw now; 0 for none.
+/// Returns the belt power this object offers. Zero by default.
 /obj/proc/belt_power_available()
 	return 0
 
@@ -57,11 +58,13 @@
 	torque = 2
 
 // TRUE when the axis runs on an external steam engine with no fuel tank.
+/// Returns TRUE when the vehicle runs on steam. FALSE by default.
 /obj/structure/vehicleparts/axis/proc/runs_on_steam()
 	return FALSE
 
 // Starts the steam engine from the driver's wheel. TRUE when it already runs
 // and the vehicle may shift gear; starting it takes the click.
+/// Returns TRUE when the steam engine is ready to run, preparing the vehicle and telling user if needed.
 /obj/structure/vehicleparts/axis/proc/steam_ready(mob/user)
 	if (!engine || engine.broken)
 		return FALSE
@@ -82,16 +85,19 @@
 	return key == "hitched_cart" || ..(key)
 
 // TRUE when a hand cart may be hitched behind this vehicle.
+/// Returns TRUE when the vehicle can hitch carts. FALSE by default.
 /obj/structure/vehicleparts/axis/proc/hitches_carts()
 	return FALSE
 
 // What a hitched cart adds to the weight the vehicle pulls.
+/// Returns the weight of the hitched cart and its load, or 0 if none.
 /obj/structure/vehicleparts/axis/proc/hitched_cart_weight()
 	if (!hitched_cart || QDELETED(hitched_cart) || hitched_cart.hitched_to != src)
 		return 0
 	return 30 + hitched_cart.cart_load()
 
 // The tile behind the middle of the vehicle's back row.
+/// Returns the turf behind the vehicle where a cart hitches.
 /obj/structure/vehicleparts/axis/proc/cart_hitch_turf()
 	var/back = OPPOSITE_DIR(dir)
 	var/list/rear = list()
@@ -178,6 +184,7 @@
 // ---- A hand cart behind a traction engine (cart_hitch.dm) ----
 
 // Why this cart cannot be hitched behind V, or null.
+/// Returns the reason this cart cannot be hitched to V, or null if it can.
 /obj/structure/closet/crate/cart/proc/vehicle_hitch_refusal(obj/structure/vehicleparts/axis/V)
 	if (QDELETED(V) || !V.hitches_carts())
 		return "\The [src] can only be hitched behind a horse, an ox, a carriage or a traction engine."
@@ -193,6 +200,7 @@
 	return null
 
 // The cart rolls to its place behind the vehicle after each step or turn.
+/// Moves the cart behind vehicle V, unhitching it if it was left behind or blocked. Returns FALSE if unhitched.
 /obj/structure/closet/crate/cart/proc/follow_vehicle(obj/structure/vehicleparts/axis/V, swing = FALSE)
 	var/turf/T = V.cart_hitch_turf()
 	if (!T || T.z != z || (!swing && get_dist(src, T) > 1) || get_dist(src, T) > TRACTION_CART_SLACK)
@@ -207,6 +215,7 @@
 	return TRUE
 
 // The vehicles near this cart that it could be hitched behind.
+/// Returns the nearby vehicles this cart could be hitched to.
 /obj/structure/closet/crate/cart/proc/hitchable_vehicles()
 	. = list()
 	for (var/obj/structure/vehicleparts/frame/F in range(3, src))

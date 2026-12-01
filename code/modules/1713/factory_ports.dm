@@ -7,20 +7,24 @@
 // side-effect free except factory_insert and factory_take.
 
 // How much of I this object would take right now, from direction from_dir.
+/// Returns how many units of item I this object can accept from from_dir. Zero by default.
 /obj/proc/factory_accepts(obj/item/I, from_dir = 0)
 	return 0
 
 // Take up to factory_accepts() of I. A stack may be split; the remainder stays
 // where it was. Returns the amount taken.
+/// Inserts item I arriving from from_dir. Returns how many units were taken, zero by default.
 /obj/proc/factory_insert(obj/item/I, from_dir = 0)
 	return 0
 
 // The next item automation may take out toward to_dir, optionally limited to
 // filter_type. Returns null when there is nothing to offer.
+/// Offers an item facing to_dir, optionally of type filter_type. Returns null by default.
 /obj/proc/factory_offer(to_dir = 0, filter_type = null)
 	return null
 
 // Move an offered item to destination. Returns TRUE when it moved.
+/// Hands item I over to destination. Returns FALSE by default.
 /obj/proc/factory_take(obj/item/I, atom/destination)
 	return FALSE
 
@@ -96,6 +100,7 @@
 // Closets and crates: closed storage accepts anything that fits its capacity
 // and offers its contents. Open storage has its items on the floor instead.
 
+/// Returns how much of the closet's capacity its contents use.
 /obj/structure/closet/proc/factory_used_capacity()
 	var/used = 0
 	for (var/obj/item/I in contents)
@@ -104,6 +109,7 @@
 		used += M.mob_size
 	return used
 
+/// Returns how much more of stack S's kind the closet's existing stacks can absorb.
 /obj/structure/closet/proc/factory_merge_space(obj/item/stack/S)
 	var/space = 0
 	for (var/obj/item/stack/existing in contents)

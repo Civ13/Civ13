@@ -63,6 +63,7 @@
 
 // Chisel in the active hand, hammer in the other: drills one cut stone into
 // jewel bearings. Returns TRUE when the click was a drilling attempt.
+/// Drills the gemstone into jewel bearings using chisel W for user. Returns TRUE when the tool was handled.
 /obj/item/stack/gemstone/proc/drill_jewel_bearings(obj/item/W, mob/user)
 	if (!bearing_type || !is_tool(W, TOOL_CHISEL) || !ishuman(user))
 		return FALSE
@@ -230,9 +231,11 @@
 /proc/gem_needs_diamond(cut_type)
 	return ispath(cut_type, /obj/item/stack/gemstone/diamond) || ispath(cut_type, /obj/item/stack/gemstone/ruby) || ispath(cut_type, /obj/item/stack/gemstone/sapphire)
 
+/// Returns TRUE when the wheel has grit to cut the given cut type.
 /obj/structure/lapping_wheel/proc/can_cut(cut_type)
 	return charges > 0 || (emery_charges > 0 && !gem_needs_diamond(cut_type))
 
+/// Uses one charge of grit for cut_type. Returns TRUE when a charge was spent.
 /obj/structure/lapping_wheel/proc/use_charge(cut_type)
 	if (emery_charges > 0 && !gem_needs_diamond(cut_type))
 		emery_charges--
@@ -273,6 +276,7 @@
 
 // Grinding diamond-set cutting edges onto a steel crown makes a core bit
 // for the industrial drill (rotary diamond drilling, 1863).
+/// Lets H set a drill crown on steel S using grit from the wheel.
 /obj/structure/lapping_wheel/proc/make_drill_bit(obj/item/stack/material/steel/S, mob/living/human/H)
 	if (!H.may_do_after || !crafting_node_allowed_or_warn(H, "machined_tools"))
 		return
@@ -408,6 +412,7 @@
 /obj/item
 	var/quartz_movement = FALSE // a quartz oscillator keeps its time (1969)
 
+/// Lets H fit quartz unit Q as the watch movement.
 /obj/item/clothing/gloves/watch/proc/fit_quartz(obj/item/quartz_crystal_unit/Q, mob/living/human/H)
 	if (quartz_movement)
 		to_chat(H, SPAN_NOTICE("\The [src] already keeps quartz time."))
@@ -665,6 +670,7 @@
 		return
 	..()
 
+/// Lets H grind boule B into a rod using grit from the wheel.
 /obj/structure/lapping_wheel/proc/make_ruby_rod(obj/item/ruby_boule/B, mob/living/human/H)
 	if (!Adjacent(H) || !H.may_do_after || !crafting_node_allowed_or_warn(H, "consumer_electronics"))
 		return
@@ -777,6 +783,7 @@
 	value = 18
 	node = "electricity"
 
+/// Hook for testing a stone A for H with data. Does nothing by default.
 /obj/item/gem_tester/proc/test_stone(atom/A, mob/living/human/H, list/data)
 	return
 

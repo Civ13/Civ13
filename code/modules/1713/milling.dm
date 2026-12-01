@@ -49,6 +49,7 @@
 	return ..()
 
 // Check or take the water for one load, or return FALSE with the reason set.
+/// Uses water for the mill, or only checks for it if check_only is set. Returns FALSE and records the reason when it has run out.
 /obj/structure/drill/stamp_mill/water/mill/proc/mill_water(check_only = FALSE)
 	if (check_only ? station_has_water() : station_take_water(null))
 		return TRUE
@@ -56,6 +57,7 @@
 	return FALSE
 
 // Check the water supply before placing tailings, then debit it on a successful deposit.
+/// Deposits tailings_type on the mill's turf using water. Returns the turf, or null if it cannot.
 /obj/structure/drill/stamp_mill/water/mill/proc/deposit_mill_tailings(tailings_type)
 	if (!mill_water(TRUE))
 		return null
@@ -67,6 +69,7 @@
 	return T
 
 // One unit of hopper feed, used up.
+/// Takes one unit of stone from the hopper and returns its type, or null if empty.
 /obj/structure/drill/stamp_mill/water/mill/proc/take_feed()
 	var/obj/item/stack/S = loaded_stone()
 	if (!S)
@@ -89,6 +92,7 @@
 /obj/structure/drill/stamp_mill/water/mill/trommel/hopper_accepts(obj/item/I)
 	return istype(I, /obj/item/stack/ore/pay_dirt)
 
+/// Returns the idle sluice washer next to this trommel, or null.
 /obj/structure/drill/stamp_mill/water/mill/trommel/proc/fed_sluice()
 	for (var/obj/structure/placer_washer/sluice/S in range(1, src))
 		if (S != src && !S.washing)
@@ -136,9 +140,11 @@
 	if (!reagents)
 		create_reagents(30)
 
+/// Returns the separator next to this drum, if any.
 /obj/structure/drill/stamp_mill/water/mill/drum/proc/separated()
 	return locate(/obj/structure/mercury_separator) in range(1, src)
 
+/// Returns the loss rate of the drum, lower with a separator nearby.
 /obj/structure/drill/stamp_mill/water/mill/drum/proc/loss()
 	return separated() ? DRUM_SEPARATED_LOSS : DRUM_LOSS
 
@@ -222,6 +228,7 @@
 /obj/structure/drill/stamp_mill/water
 	plates_overlay = "plates_overlay_water"
 
+/// Redraws the plates overlay of the stamp mill.
 /obj/structure/drill/stamp_mill/proc/update_plates_overlay()
 	overlays.Cut()
 	if (plates)
@@ -231,6 +238,7 @@
 	..()
 	update_plates_overlay()
 
+/// Returns the amount of mercury on the mill plates.
 /obj/structure/drill/stamp_mill/proc/plate_mercury()
 	return reagents ? reagents.get_reagent_amount("mercury") : 0
 
@@ -274,6 +282,7 @@
 	finish_amalgam_load(T, metal, PLATES_LOSS, PLATES_RECOVERY, roll)
 	return TRUE
 
+/// Finishes an amalgam load of metal at T, spending mercury and possibly producing amalgam by the given roll.
 /obj/structure/drill/stamp_mill/proc/finish_amalgam_load(turf/T, metal, spend, recovery, roll)
 	reagents.remove_reagent("mercury", spend)
 	river_mercury_spill(T, spend)

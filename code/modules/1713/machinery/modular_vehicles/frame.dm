@@ -61,6 +61,7 @@
 		if (axis?.vehicle_type == "car") dir = axis.dir
 		update_icon()
 
+/// Sets the wall types on each side of the frame and syncs the legacy wall lists.
 /obj/structure/vehicleparts/frame/proc/initialize_walls(f_type="", b_type="", l_type="", r_type="")
 	walls.set_wall(NORTH, f_type)
 	walls.set_wall(SOUTH, b_type)
@@ -74,6 +75,7 @@
 	if (walls.right) w_right = list(walls.right.wall_type, walls.right.opacity, walls.right.density, walls.right.armor, walls.right.max_health, walls.right.can_open, walls.right.is_open, FALSE)
 
 
+/// Returns the weight of this frame including the objects on its turf.
 /obj/structure/vehicleparts/frame/proc/total_weight()
 	var/tmpsum = 10
 	for (var/obj/O in loc)
@@ -335,6 +337,7 @@
 	else
 		..()
 
+/// Returns whether the wall named w_name has an ambrasure.
 /obj/structure/vehicleparts/frame/proc/is_ambrasure(var/w_name)
 	if (w_name == "front" && w_front.len >= 8)
 		return w_front[8]
@@ -367,6 +370,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns the name of the wall facing w_dir relative to the frame's direction.
 /obj/structure/vehicleparts/frame/proc/get_wall_name(var/w_dir)
 	var/w_dirs = list(NORTH, NORTHEAST, EAST, SOUTHEAST, SOUTH, SOUTHWEST, WEST, NORTHWEST)
 	var/w_names = list("back", "backleft", "left", "frontleft", "front", "frontright", "right", "backright")
@@ -381,6 +385,7 @@
 		if (w_dir == w_dirs[i])
 			return w_names[i]
 
+/// Returns the health of the wall named w_name.
 /obj/structure/vehicleparts/frame/proc/wall_hp(var/w_name)
 	var/walls_hp_list = list (
 		"front" = w_front[5],
@@ -394,6 +399,7 @@
 	)
 	return walls_hp_list[w_name]
 
+/// Returns the armor of the wall named w_name.
 /obj/structure/vehicleparts/frame/proc/wall_armor(var/w_name)
 	var/walls_armor_list = list (
 		"front" = w_front[4],
@@ -407,6 +413,7 @@
 	)
 	return walls_armor_list[w_name]
 
+/// Works out which wall a projectile or explosive proj hits, based on where it came from.
 /obj/structure/vehicleparts/frame/proc/CheckPenLoc(var/obj/item/proj)
 	var/turf/startingturf = null
 
@@ -431,6 +438,7 @@
 
 	return get_wall_name(incdir)
 
+/// Returns TRUE when proj penetrates the wall at penloc, based on its armor penetration and range.
 /obj/structure/vehicleparts/frame/proc/CheckPen(var/obj/item/projectile/proj, var/penloc = "front")
 	if (!penloc)
 		return FALSE

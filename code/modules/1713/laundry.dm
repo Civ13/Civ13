@@ -19,6 +19,7 @@
 	var/dirt_resist_left = 0 // worn life ticks the finish still lasts
 
 // Adds worn dirt, reduced while a laundry finish lasts.
+/// Makes the clothing dirtier by amount, reduced while a dirt resisting treatment lasts.
 /obj/item/clothing/proc/gain_dirt(amount)
 	if (dirt_resist_left > 0)
 		amount *= max(0, 100 - dirt_resist) / 100
@@ -31,6 +32,7 @@
 		dirtyness = 100
 
 // A fresh treatment replaces whatever finish the garment had.
+/// Gives the clothing a dirt resistance of resist percent for ticks soilings. Returns TRUE on success.
 /obj/item/clothing/proc/apply_laundry_treatment(resist, ticks)
 	if (resist <= 0 || ticks <= 0)
 		return FALSE
@@ -40,6 +42,7 @@
 
 // Shared by every hand-washing spot. A soap or detergent in the user's other
 // hand is spent to leave a finish. Returns the cleaner used, if any.
+/// Washes the clothing by hand, clearing blood, dirt and fleas, with a message to user.
 /obj/item/clothing/proc/hand_wash(mob/user)
 	clean_blood()
 	radiation = 0
@@ -55,17 +58,21 @@
 	cleaner.use_laundry_dose(user)
 	return cleaner
 
+/// Tells user when the clothing still resists dirt from washing.
 /obj/item/clothing/proc/examine_laundry(mob/user)
 	if (dirt_resist_left > 0)
 		to_chat(user, SPAN_NOTICE("It was washed with soap or detergent and resists dirt for now."))
 
 // Laundry cleaner interface. Items that are not cleaners answer 0.
+/// Returns the dirt resistance percent this item gives when used in laundry. Zero by default.
 /obj/item/proc/laundry_resist()
 	return 0
 
+/// Returns how many soilings the laundry treatment from this item lasts. Zero by default.
 /obj/item/proc/laundry_ticks()
 	return 0
 
+/// Uses up one dose of this item after laundry for user. Does nothing by default.
 /obj/item/proc/use_laundry_dose(mob/user)
 	return
 

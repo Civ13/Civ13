@@ -49,29 +49,36 @@ var/global/fluid_step_serial = 0
 // fluid_supply_tier(), and takes them through fluid_demand()/fluid_receive()
 // at fluid_demand_tier(). Zero tiers mean no role.
 
+/// Returns the supply priority tier this object has on a fluid network. Zero by default.
 /obj/proc/fluid_supply_tier()
 	return 0
 
+/// Returns the demand priority tier this object has on a fluid network. Zero by default.
 /obj/proc/fluid_demand_tier()
 	return 0
 
+/// Returns the reagents holder this object supplies a fluid network from, or null.
 /obj/proc/fluid_supply_holder()
 	return null
 
 // Whether pipes join this object. Items stay out unless they opt in, like a
 // steel barrel fitted with a wrench (piped_barrel.dm).
+/// Returns TRUE when this object may join the given fluid pipe.
 /obj/proc/fluid_pipe_joinable(obj/structure/fluid_pipe/pipe)
 	return !istype(src, /obj/item)
 
 // Whether this machine lets reagent id out through pipes.
+/// Returns TRUE when this object can supply reagent id to a fluid network.
 /obj/proc/fluid_supplies(id)
 	return TRUE
 
 // Units of reagent id this machine would take now.
+/// Returns how much of reagent id this object wants from a fluid network. Zero by default.
 /obj/proc/fluid_demand(id)
 	return 0
 
 // Take amount units of reagent id. Returns the units taken.
+/// Receives amount of reagent id with data from a fluid network. Returns the amount taken, zero by default.
 /obj/proc/fluid_receive(id, amount, data)
 	return 0
 
@@ -446,6 +453,7 @@ var/global/fluid_step_serial = 0
 	fluid_mark_dirty()
 
 // An unfastened pipe joins nothing until it is wrenched down again.
+/// Returns TRUE when the pipe is anchored and so connects to neighbours.
 /obj/structure/fluid_pipe/proc/fluid_open()
 	return anchored
 
@@ -456,6 +464,7 @@ var/global/fluid_step_serial = 0
 	if (fluid_pipes.len)
 		fluid_mark_dirty()
 
+/// Returns the list of turfs next to the pipe in the four cardinal directions.
 /obj/structure/fluid_pipe/proc/fluid_adjacent_turfs()
 	var/list/turfs = list()
 	for (var/d in cardinal)
@@ -465,6 +474,7 @@ var/global/fluid_step_serial = 0
 	return turfs
 
 // The directions this pipe visibly joins: open pipes and machines.
+/// Returns the directions in which this pipe joins neighbouring pipes or fittings.
 /obj/structure/fluid_pipe/proc/joined_dirs()
 	var/list/dirs = list()
 	if (!fluid_open())
@@ -602,11 +612,13 @@ var/global/fluid_step_serial = 0
 	..(user, distance)
 	to_chat(user, SPAN_NOTICE("It is [on ? "on" : "off"][on && !powered ? ", without power" : ""]."))
 
+/// Releases the pump's power draw and marks it unpowered.
 /obj/structure/fluid_pump/proc/pump_stop()
 	if (powersource)
 		powersource.update_power(-powerneeded, 1, src)
 	powered = FALSE
 
+/// Runs one pump update, drawing power and waking an idle network when power returns.
 /obj/structure/fluid_pump/proc/pump_step()
 	if (!on || !anchored || !isturf(loc))
 		if (powered)
@@ -713,6 +725,7 @@ var/global/fluid_step_serial = 0
 	fluid_mark_dirty()
 	return ..()
 
+/// Returns an adjacent non-ice water turf the intake can draw from, or null.
 /obj/structure/fluid_intake/proc/water_turf()
 	for (var/d in cardinal)
 		var/turf/floor/beach/water/W = get_step(src, d)
@@ -721,6 +734,7 @@ var/global/fluid_step_serial = 0
 	return null
 
 // Draw this step's water: the same mix a person gets filling a container.
+/// Draws water from the adjacent water turf into the intake, carrying germs and salt with it.
 /obj/structure/fluid_intake/proc/draw_water()
 	var/turf/floor/beach/water/W = water_turf()
 	var/amount = reagents.get_free_space()

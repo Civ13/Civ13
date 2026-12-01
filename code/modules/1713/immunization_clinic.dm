@@ -77,9 +77,11 @@
 
 // Standalone worlds need no compatibility rollout. In a region group, enable
 // dosing only after all eligible receivers understand the optional field.
+/// Returns TRUE when the clinic is available in the current age and shard settings.
 /obj/structure/workshop_machine/immunization_clinic/proc/clinic_active()
 	return map && map.ordinal_age >= CLINIC_IMMUNIZATION_EPOCH && (!shard_group || !shard_group.enabled || (config && config.shard_immunization_records))
 
+/// Returns TRUE when patient H is a present, able player at the anchored clinic.
 /obj/structure/workshop_machine/immunization_clinic/proc/clinic_present(mob/living/human/H)
 	return !QDELETED(src) && anchored && isturf(loc) && !QDELETED(H) && istype(H) && H.client && H.client.mob == H && !H.incapacitated() && !H.inducedSSD && !H.droid && !H.orc && !H.crab && isturf(H.loc) && H.z == z && get_dist(src, H) <= 1 && Adjacent(H) && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required
 
@@ -111,6 +113,7 @@
 
 // Called only after actor, consent, stock and world admission have been
 // rechecked. No yield between checking the record and consuming one dose.
+/// Gives patient one clinic dose if any remain. Returns TRUE when a dose was given.
 /obj/structure/workshop_machine/immunization_clinic/proc/apply_clinic_dose(mob/living/human/patient, now)
 	if (clinic_doses <= 0 || !patient.receive_clinic_immunization("cholera", now))
 		return FALSE

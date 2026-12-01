@@ -43,6 +43,7 @@
 		drain_muck()
 	return ..()
 
+/// Returns TRUE when cleanable C is the kind of muck the grating drains away.
 /obj/covers/iron_grating/proc/drains(obj/effect/decal/cleanable/C)
 	// Solid remains and things stuck to the bars stay where they are.
 	if (istype(C, /obj/effect/decal/cleanable/blood/gibs) || istype(C, /obj/effect/decal/cleanable/blood/writing))
@@ -51,6 +52,7 @@
 		return FALSE
 	return TRUE
 
+/// Removes drainable muck from the grating's turf.
 /obj/covers/iron_grating/proc/drain_muck()
 	for (var/obj/effect/decal/cleanable/C in loc)
 		if (drains(C))

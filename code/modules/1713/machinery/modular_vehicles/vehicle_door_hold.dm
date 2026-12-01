@@ -25,6 +25,7 @@
 	var/tmp/obj/item/car_door_hold/door_hold = null
 
 // Walls with a working door or hatch on this frame.
+/// Returns the list of this frame's walls that can open.
 /obj/structure/vehicleparts/frame/proc/opening_walls()
 	. = list()
 	for (var/list/wall in list(w_front, w_back, w_left, w_right))
@@ -32,6 +33,7 @@
 			. += list(wall)
 
 // Land vehicle doors only: ships and submarines keep their own hatches.
+/// Returns TRUE when this frame, not a ship, has a hand-operated door.
 /obj/structure/vehicleparts/frame/proc/has_hand_door()
 	if (istype(src, /obj/structure/vehicleparts/frame/ship))
 		return FALSE
@@ -40,20 +42,24 @@
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when any of the frame's doors is open.
 /obj/structure/vehicleparts/frame/proc/doors_open()
 	for (var/list/wall in opening_walls())
 		if (wall[7])
 			return TRUE
 	return FALSE
 
+/// Returns the door code or vehicle key id when the doors can be locked.
 /obj/structure/vehicleparts/frame/proc/has_door_lock()
 	return doorcode || axis?.keyed_vehicle_id
 
+/// Returns TRUE when the doors are locked and closed.
 /obj/structure/vehicleparts/frame/proc/doors_locked()
 	return has_door_lock() && !door_unlocked && !doors_open()
 
 // Opens or shuts every door on the frame, and the matching doors of a
 // convertible's roof sections beside it.
+/// Opens or closes all the frame's doors, including linked frames that share a removable roof.
 /obj/structure/vehicleparts/frame/proc/set_doors_open(open)
 	open = open ? TRUE : FALSE
 	for (var/list/wall in opening_walls())
@@ -74,6 +80,7 @@
 
 // A matching key: an open door shuts and locks, a shut unlocked door locks,
 // and a locked door unlocks and swings open.
+/// Locks or unlocks the doors with a key turned by H. Returns FALSE if there are no doors.
 /obj/structure/vehicleparts/frame/proc/key_turn_doors(mob/living/human/H)
 	if (!opening_walls().len)
 		return FALSE
@@ -94,6 +101,7 @@
 
 // Inside: standing on this frame, or on a frame of the same vehicle next to it.
 // Riders on the roof are outside.
+/// Returns TRUE when H is standing inside the vehicle at this frame.
 /obj/structure/vehicleparts/frame/proc/door_inside(mob/living/human/H)
 	if (!H || H.vehicle_deck || !isturf(H.loc))
 		return FALSE
@@ -106,6 +114,7 @@
 			return TRUE
 	return FALSE
 
+/// Returns the door hold on this frame, releasing it first if it is no longer valid.
 /obj/structure/vehicleparts/frame/proc/door_held()
 	if (door_hold && !door_hold.valid_hold())
 		door_hold.release()
@@ -121,6 +130,7 @@
 	else
 		outside_door_hand(user)
 
+/// Has user pull the door shut by hand and unlock it.
 /obj/structure/vehicleparts/frame/proc/shut_door_by_hand(mob/living/human/user)
 	door_unlocked = TRUE
 	set_doors_open(FALSE)
@@ -128,6 +138,7 @@
 	user.visible_message("[user] pulls the door of \the [src] shut.", "You pull the door shut.")
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 
+/// Handles user using the door by hand from inside: grab it, shut it, or work the release.
 /obj/structure/vehicleparts/frame/proc/inside_door_hand(mob/living/human/user)
 	if (user.a_intent == I_GRAB)
 		take_door_hold(user)
@@ -147,6 +158,7 @@
 	user.visible_message("[user] opens the door of \the [src].", "You open the door.")
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 
+/// Has user take hold of the door to keep it shut, or change their grip. Returns FALSE if not taken.
 /obj/structure/vehicleparts/frame/proc/take_door_hold(mob/living/human/user)
 	var/obj/item/car_door_hold/hold = door_held()
 	if (hold)
@@ -167,6 +179,7 @@
 	user.visible_message(SPAN_NOTICE("[user] grabs hold of the door of \the [src]."), SPAN_NOTICE("You grab hold of the door. Tighten your grip to brace it against anyone pulling from outside."))
 	return TRUE
 
+/// Handles user using the door by hand from outside: shutting it or tugging a locked door.
 /obj/structure/vehicleparts/frame/proc/outside_door_hand(mob/living/human/user)
 	if (doors_open())
 		shut_door_by_hand(user)
@@ -185,6 +198,7 @@
 	yank_door(user)
 
 // Someone outside pulls on a door someone inside is holding shut.
+/// Has user yank on a held door to force it open. Returns FALSE if interrupted or failed.
 /obj/structure/vehicleparts/frame/proc/yank_door(mob/living/human/user)
 	var/obj/item/car_door_hold/hold = door_hold
 	user.visible_message(SPAN_WARNING("[user] grabs the door of \the [src] and starts yanking on it!"), SPAN_WARNING("Someone is holding the door shut. You start yanking on it!"))
@@ -262,6 +276,7 @@
 	var/tmp/strain_time = 0
 	var/tmp/released = FALSE
 
+/// Makes user hold the door of frame F with this hold item. Returns FALSE if they cannot.
 /obj/item/car_door_hold/proc/attach(mob/living/human/user, obj/structure/vehicleparts/frame/F)
 	if (!user || !F || !user.put_in_active_hand(src))
 		return FALSE
@@ -274,6 +289,7 @@
 	GLOB.moved_event.register(holder, src, /obj/item/car_door_hold/proc/holder_moved)
 	return TRUE
 
+/// Returns TRUE when the holder can still hold the door shut.
 /obj/item/car_door_hold/proc/valid_hold()
 	if (released || !holder || !door_frame || QDELETED(holder) || QDELETED(door_frame))
 		return FALSE
@@ -282,22 +298,27 @@
 	return door_frame.door_inside(holder) && !door_frame.doors_open()
 
 // The vehicle moves its riders and frames one after another; check once it settles.
+/// Schedules a hold check after the holder moves.
 /obj/item/car_door_hold/proc/holder_moved(atom/movable/mover, atom/old_loc, atom/new_loc)
 	addtimer(CALLBACK(src, PROC_REF(check_hold)), 1)
 
+/// Releases the hold if it is no longer valid.
 /obj/item/car_door_hold/proc/check_hold()
 	if (!released && !valid_hold())
 		release()
 
+/// Returns the current strain on the holder from yanking, after recovery over time.
 /obj/item/car_door_hold/proc/current_strain()
 	return max(0, strain - CAR_DOOR_STRAIN_RECOVERY * (world.time - strain_time) / 10)
 
+/// Adds strain from one yank to the holder.
 /obj/item/car_door_hold/proc/add_strain()
 	strain = min(CAR_DOOR_STRAIN_MAX, current_strain() + CAR_DOOR_STRAIN_PER_YANK)
 	strain_time = world.time
 
 // How hard the hold resists a yank: strength, a tightened grip, whether it was
 // braced in time, and how tired the arm is.
+/// Returns how strongly the holder resists the door being yanked open.
 /obj/item/car_door_hold/proc/resist_strength()
 	if (!valid_hold())
 		return 0
@@ -329,6 +350,7 @@
 	..()
 	release()
 
+/// Releases the door hold, optionally silently.
 /obj/item/car_door_hold/proc/release(silent = FALSE)
 	if (released)
 		return

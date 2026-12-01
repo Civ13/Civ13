@@ -57,20 +57,25 @@
 	candidate["vehicle_returned"] = list("id" = vehicle["id"], "sequence" = sequence)
 	return commit(candidate)
 
+/// Returns TRUE when the current map supports vehicle missions.
 /obj/map_metadata/extraction_survival/proc/vehicle_mission_supported()
 	// Allowlisted lifecycle maps still require a clear footprint at deployment.
 	return ID in list(MAP_EXTRACTION_SURVIVAL, MAP_EXTRACTION_CITY)
 
+/// Returns TRUE when a vehicle may enter the mission through this raid marker.
 /obj/map_metadata/extraction_survival/proc/vehicle_entry_allowed(obj/effect/extraction_raid_marker/marker)
 	return marker && marker.z == 1
 
+/// Returns TRUE when a vehicle may leave the mission through exit E.
 /obj/map_metadata/extraction_survival/proc/vehicle_exit_allowed(obj/effect/extraction_exit/E)
 	return E && mission_z(E.z) && !E.forbid_backpack && !istype(E, /obj/effect/extraction_exit/locked_room)
 
+/// Returns TRUE when vehicle A is close enough to exit E and E accepts vehicles.
 /obj/map_metadata/extraction_survival/proc/vehicle_at_exit(obj/structure/vehicleparts/axis/A, obj/effect/extraction_exit/E)
 	var/turf/T = get_turf(A)
 	return vehicle_exit_allowed(E) && T && T.z == E.z && get_dist(T, E) <= 4
 
+/// Finds a clear turf near destination where the vehicle transfer T can arrive. Returns the turf, or null.
 /obj/map_metadata/extraction_survival/proc/vehicle_arrival_turf(datum/extraction_vehicle_transfer/T, turf/destination)
 	var/list/targets = T.destination_tiles(destination)
 	if (!targets) return null
@@ -84,6 +89,7 @@
 		if (!blocked) return F
 	return null
 
+/// Finds a turf near a raid entry point where the vehicle transfer T fits. Returns the turf, or null.
 /obj/map_metadata/extraction_survival/proc/vehicle_raid_destination(datum/extraction_vehicle_transfer/T)
 	if (!vehicle_mission_supported()) return null
 	// Search a bounded radius around existing entry points, preserving map atoms.
@@ -93,6 +99,7 @@
 			if (mission_z(F.z) && F.z == marker.z && T.destination_tiles(F)) return F
 	return null
 
+/// Returns the raid vehicle near exit E that H may extract, preferring their own, or null when none qualifies.
 /obj/map_metadata/extraction_survival/proc/nearby_raid_vehicle(mob/living/human/H, obj/effect/extraction_exit/E)
 	if (!owned(H) || !vehicle_exit_allowed(E) || !E.eligible(H)) return null
 	var/obj/structure/vehicleparts/axis/preferred = H.extraction_session.raid_vehicle
@@ -108,6 +115,7 @@
 			nearest_distance = distance
 	return nearest
 
+/// Sends H's garaged vehicle and carried gear out on a raid. Returns TRUE on success.
 /obj/map_metadata/extraction_survival/proc/deploy_vehicle(mob/living/human/H)
 	if (!vehicle_mission_supported() || !owned(H) || H.stat != CONSCIOUS || raid_vehicles.len >= 32) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -155,6 +163,7 @@
 	to_chat(H, "Car and cargo deployed. Park near a vehicle extraction point, stop the engine and leave the seats before extracting. Failed raids forfeit this car.")
 	return TRUE
 
+/// Extracts a parked or driven raid vehicle through exit E for H. Returns TRUE when extraction began.
 /obj/map_metadata/extraction_survival/proc/extract_vehicle(mob/living/human/H, obj/effect/extraction_exit/E, obj/structure/vehicleparts/axis/chosen_vehicle)
 	if (!vehicle_exit_allowed(E) || !E?.eligible(H)) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
@@ -201,20 +210,24 @@
 	to_chat(H, "Car, cargo and carried equipment are committed to your private account.")
 	return TRUE
 
+/// Returns TRUE when rider H may extract through exit E, checking position, state, faction and fee.
 /obj/map_metadata/extraction_survival/proc/vehicle_rider_eligible(mob/living/human/H, obj/effect/extraction_exit/E)
 	if (!vehicle_exit_allowed(E) || !owned(H) || H.stat != CONSCIOUS || !mission_z(H.z) || H.z != E.z || !E.available() || get_dist(H, E) > 4 || !H.extraction_session.house) return FALSE
 	var/datum/extraction_session/S = H.extraction_session
 	if (!isnum(E.extraction_fee) || E.extraction_fee < 0 || E.extraction_fee > 1000000 || round(E.extraction_fee) != E.extraction_fee || S.profile["credits"] < E.extraction_fee) return FALSE
 	return S.profile["state"] == "raid" && (E.allowed_faction == "all" || E.allowed_faction == S.profile["raid_faction"])
 
+/// Returns the list of items carried by rider H of vehicle A that go home with them.
 /obj/map_metadata/extraction_survival/proc/vehicle_rider_roots(mob/living/human/H, obj/structure/vehicleparts/axis/A)
 	var/list/roots = player_roots(H)
 	if (A.driver == H && istype(H.buckled, /obj/structure/bed/chair/drivers/car) && H.buckled:axis == A && H.buckled:wheel == A.wheel && A.wheel.loc == H) roots -= A.wheel
 	return roots
 
+/// Asks H to confirm leaving the car and paying fee to extract to their own house. Returns the chosen answer.
 /obj/map_metadata/extraction_survival/proc/confirm_vehicle_return(mob/living/human/H, car_owner, fee = 0)
 	return WWinput(H, "Leave your car seat, pay [fee] game credits and extract your carried equipment to your own house? The car and boot cargo return to [car_owner]'s garage only after every rider account is committed.", "Passenger extraction", "Decline", list("Extract", "Decline")) == "Extract"
 
+/// Extracts a driven vehicle together with its riders through exit E. Returns TRUE when the extraction started.
 /obj/map_metadata/extraction_survival/proc/extract_vehicle_riders(mob/living/human/driver, obj/effect/extraction_exit/E, obj/structure/vehicleparts/axis/A)
 	last_vehicle_return_error = "Rider preflight"
 	if (!vehicle_at_exit(A, E) || !E.eligible(driver) || A.driver != driver || !raid_vehicles[A] || A.moving || A.currentspeed || A.movement_processes || A.transforming_vehicle || !A.engine || A.engine.on) return FALSE
@@ -301,6 +314,7 @@
 	last_vehicle_return_error = null
 	return TRUE
 
+/// Removes all raid vehicles and their parts from the map and clears the raid vehicle list.
 /obj/map_metadata/extraction_survival/proc/retire_raid_vehicles()
 	for (var/obj/structure/vehicleparts/axis/A in raid_vehicles)
 		if (A.engine) A.engine.on = FALSE

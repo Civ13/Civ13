@@ -30,6 +30,7 @@
 /obj/item/weapon/gun/persistence_runtime_var(key)
 	return (key in list("gun_work_busy", "configuration_base_actions", "configuration_base_verbs", "actions", "scope_image", "barrel_image", "under_image", "launcher_image", "mag_image")) || ..()
 
+/// Returns the attachment slot that part P occupies, or zero when it is not an attachment.
 /obj/item/weapon/gun/proc/configuration_slot(obj/item/P)
 	if (istype(P, /obj/item/weapon/attachment))
 		var/obj/item/weapon/attachment/A = P
@@ -38,6 +39,7 @@
 		return ATTACH_UNDER
 	return 0
 
+/// Returns the list of attachments currently fitted to the gun.
 /obj/item/weapon/gun/proc/configuration_parts()
 	var/list/parts = list()
 	for (var/obj/item/P in contents)
@@ -47,6 +49,7 @@
 			if (A.A_attached) parts |= A
 	return parts
 
+/// Records the gun's base actions, verbs and ergonomics before attachments change them.
 /obj/item/weapon/gun/proc/initialize_configuration()
 	if (optic_rail && optic_rail.loc != src) optic_rail = null
 	if (!configuration_base_actions)
@@ -63,6 +66,7 @@
 		configuration_base_ergonomics = ergonomics / factor
 	if (isnull(configuration_base_weight)) configuration_base_weight = weight
 
+/// Recomputes the gun's attachments and the stats they change. user is who changed them.
 /obj/item/weapon/gun/proc/recompute_configuration(mob/user)
 	initialize_configuration()
 	var/list/parts = configuration_parts()
@@ -113,6 +117,7 @@
 	if (istype(holder) && (holder.l_hand == src || holder.r_hand == src))
 		update_attachment_actions(holder)
 
+/// Returns TRUE when the gun has no round or grenade loaded.
 /obj/item/weapon/gun/proc/configuration_unloaded()
 	if (istype(src, /obj/item/weapon/gun/projectile))
 		var/obj/item/weapon/gun/projectile/G = src
@@ -123,14 +128,17 @@
 	if (launcher && launcher.grenades.len) return FALSE
 	return TRUE
 
+/// Returns TRUE when H is holding this gun and able to work on it.
 /obj/item/weapon/gun/proc/configuration_actor(mob/living/human/H)
 	return !QDELETED(src) && !QDELETED(H) && loc == H && isturf(H.loc) && (H.get_active_hand() == src || H.get_inactive_hand() == src) && !H.incapacitated()
 
+/// Returns an anchored gun bench within reach of H, or null.
 /obj/item/weapon/gun/proc/configuration_bench(mob/living/human/H)
 	for (var/obj/structure/repair/gun/B in range(1, H))
 		if (!QDELETED(B) && isturf(B.loc) && B.anchored) return B
 	return null
 
+/// Returns whether H has the tools needed to fit part P, a bench or a screwdriver.
 /obj/item/weapon/gun/proc/configuration_tools(obj/item/P, mob/living/human/H)
 	if (istype(P, /obj/item/weapon/attachment/under) || istype(P, /obj/item/weapon/gun/launcher/grenade/underslung))
 		return configuration_bench(H)
@@ -140,6 +148,7 @@
 		return FALSE
 	return TRUE
 
+/// Returns TRUE when part P can be fitted to this gun.
 /obj/item/weapon/gun/proc/configuration_compatible(obj/item/P)
 	if (QDELETED(P)) return FALSE
 	if (istype(P, /obj/item/weapon/gun_mount))
@@ -166,6 +175,7 @@
 	var/obj/item/weapon/gun/launcher/grenade/underslung/L = P
 	return !L.A_attached && !L.grenades.len && (L.mount in under_mounts)
 
+/// Gets, or sets when value is given, whether part P is busy being fitted or removed.
 /obj/item/weapon/gun/proc/configuration_part_busy(obj/item/P, value = null)
 	if (!P) return FALSE
 	if (istype(P, /obj/item/weapon/attachment))
@@ -180,9 +190,11 @@
 	if (!isnull(value)) L.gun_work_busy = value
 	return L.gun_work_busy
 
+/// Makes H wait for delay while working on the gun. Returns TRUE when not interrupted.
 /obj/item/weapon/gun/proc/wait_for_configuration(mob/living/human/H, delay)
 	return do_after(H, delay, src)
 
+/// Fits part P to the gun for H, or directly when spawn_part is set. Returns TRUE on success.
 /obj/item/weapon/gun/proc/install_configuration(obj/item/P, mob/living/human/H, spawn_part = FALSE)
 	initialize_configuration()
 	if (!P || gun_work_busy || !configuration_compatible(P) || configuration_part_busy(P)) return FALSE
@@ -210,6 +222,7 @@
 	if (!spawn_part) to_chat(H, SPAN_NOTICE("You attach [P.name] to [name]."))
 	return TRUE
 
+/// Removes fitted part P from the gun for H. Returns TRUE on success.
 /obj/item/weapon/gun/proc/remove_configuration(obj/item/P, mob/living/human/H)
 	if (!configuration_slot(P) && !istype(P, /obj/item/weapon/gun_mount)) return FALSE
 	if (!P || gun_work_busy || configuration_part_busy(P) || !configuration_actor(H) || !configuration_unloaded() || !configuration_tools(P,H)) return FALSE
@@ -243,21 +256,28 @@
 	to_chat(H, SPAN_NOTICE("You remove [P.name] from [name]."))
 	return TRUE
 
+/// Attaches this attachment to gun G for user. Returns TRUE on success.
 /obj/item/weapon/attachment/proc/attached(mob/user, obj/item/weapon/gun/G, quick = FALSE)
 	return G && G.install_configuration(src, user, quick && !user)
+/// Removes this attachment from gun G for user. Returns TRUE on success.
 /obj/item/weapon/attachment/proc/removed(mob/user, obj/item/weapon/gun/G)
 	return G && G.remove_configuration(src,user)
+/// Attaches this underslung launcher to gun G for user. Returns TRUE on success.
 /obj/item/weapon/gun/launcher/grenade/underslung/proc/attached(mob/user, obj/item/weapon/gun/G, quick = FALSE)
 	return G && G.install_configuration(src,user,quick && !user)
+/// Removes this underslung launcher from gun G for user. Returns TRUE on success.
 /obj/item/weapon/gun/launcher/grenade/underslung/proc/removed(mob/user, obj/item/weapon/gun/G)
 	return G && G.remove_configuration(src,user)
+/// Fits attachment A at spawn without needing a user. Returns TRUE on success.
 /obj/item/weapon/gun/proc/spawn_add_attachment(obj/item/weapon/attachment/A)
 	return install_configuration(A, null, TRUE)
+/// Tries to fit part P for user, warning them what is needed on failure. Returns TRUE on success.
 /obj/item/weapon/gun/proc/try_attach(obj/item/P, mob/user)
 	if (!install_configuration(P,user))
 		to_chat(user, SPAN_WARNING("Unload and hold the gun, hold a compatible part in your active hand, and have the required screwdriver or firearm bench available."))
 		return FALSE
 	return TRUE
+/// Attaches part P for user. Returns TRUE on success.
 /obj/item/weapon/gun/proc/attach_A(obj/item/P, mob/user)
 	return try_attach(P,user)
 
@@ -279,12 +299,14 @@
 /obj/structure/repair/gun/persistence_runtime_var(key)
 	return key == "firearm_service_busy" || ..()
 
+/// Returns TRUE when H may service the gun with kit K or bench B.
 /obj/item/weapon/gun/proc/firearm_service_access(mob/living/human/H, obj/item/weapon/gun_cleaning_kit/K, obj/structure/repair/gun/B)
 	if (!configuration_actor(H) || !configuration_unloaded() || !isnum(health) || !isnum(maxhealth) || health <= 0 || maxhealth <= 0) return FALSE
 	if (B)
 		return !QDELETED(B) && isturf(B.loc) && B.anchored && in_range(B,H) && maxhealth > B.damageamount
 	return !QDELETED(K) && K.loc == H && H.get_active_hand() == K && !istype(src,/obj/item/weapon/gun/projectile/bow) && health/maxhealth >= 0.5 && health/maxhealth < 0.8
 
+/// Services the gun for H with kit K or bench B, restoring its condition. Returns TRUE on success.
 /obj/item/weapon/gun/proc/service_firearm(mob/living/human/H, obj/item/weapon/gun_cleaning_kit/K, obj/structure/repair/gun/B)
 	if (gun_work_busy || (B && B.firearm_service_busy) || !firearm_service_access(H,K,B)) return FALSE
 	gun_work_busy = TRUE

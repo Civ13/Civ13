@@ -23,6 +23,7 @@
 	return null
 
 // Rebuilds this frame in hull. Walls are scaled from their steel values.
+/// Sets the hull material of this frame and scales its wall stats. Returns FALSE if unknown or already set.
 /obj/structure/vehicleparts/frame/proc/set_hull(hull)
 	var/list/stats = vehicle_hull_stats(hull)
 	if (!stats || hull_material)
@@ -36,6 +37,7 @@
 	return TRUE
 
 // Every frame of A in hull.
+/// Sets the hull material of every frame in the vehicle. Returns FALSE if the hull is unknown.
 /obj/structure/vehicleparts/axis/proc/set_hull(hull)
 	if (!vehicle_hull_stats(hull))
 		return FALSE
@@ -60,6 +62,7 @@
 // The hull a works model may be built in beyond steel: every works vehicle
 // can be aluminium once Aluminium Refining is known. A spec "hull" is the
 // model's only hull (the tracked carrier is aluminium).
+/// Returns the hull materials H can choose for model.
 /obj/structure/car_workshop/proc/hull_choices(model, mob/living/human/H)
 	var/list/spec = works_spec(model)
 	if (!spec)

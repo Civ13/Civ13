@@ -108,6 +108,7 @@
 		icon_state = "[base_icon]_empty"
 	else if (lamp_inside && lamp_broken)
 		icon_state = "[base_icon]_broken"
+/// Lights the lamp if it has a working bulb and power.
 /obj/structure/lamp/proc/do_light()
 	if (!lamp_broken && lamp_inside)
 		if (check_power() || !powerneeded)
@@ -132,6 +133,7 @@
 	spawn(10)
 		do_light()
 
+/// Returns TRUE when the lamp can draw cable power, turning it on.
 /obj/structure/lamp/proc/check_power()
 	if (!powersource || !powerneeded)
 		return FALSE
@@ -421,6 +423,7 @@
 	set src in range(1)
 	remove_output_barrel(usr)
 
+/// Removes the output barrel from the refinery for user. Returns FALSE if running or none is there.
 /obj/structure/refinery/proc/remove_output_barrel(mob/user)
 	var/obj/item/weapon/reagent_containers/glass/barrel/B = factory_output_barrel()
 	if (active)
@@ -487,6 +490,7 @@
 		to_chat(H, SPAN_NOTICE("There is not enough power to start the refinery."))
 		return
 
+/// Starts the refinery cycle if it is active, scheduling the next refining step.
 /obj/structure/refinery/proc/power_on()
 	if (active)
 		update_icon()
@@ -501,6 +505,7 @@
 
 // Credit the barrel first and debit only the crude used for its accepted output.
 // A partly full barrel must not cause the refinery to discard the rest of a batch.
+/// Refines a batch of petroleum into output, based on the refinery product. Returns the amount made.
 /obj/structure/refinery/proc/refine_petroleum_batch(datum/reagents/output)
 	if (!output || volume <= 0)
 		return 0
@@ -521,6 +526,7 @@
 	volume = max(0, volume - produced / rate)
 	return produced
 
+/// Runs a refining step, stopping the refinery when the output barrel is full.
 /obj/structure/refinery/proc/refine()
 	if (powered && active && volume > 0 && !isemptylist(barrel))
 		var/obj/item/weapon/reagent_containers/glass/barrel/B = factory_output_barrel()
@@ -567,6 +573,7 @@
 // Pours feed from a barrel into the shared feed store. Ethanol and oil share
 // maxvolume, so the donor only loses what fits; impure ethanol stores less
 // than it pours, scaled by its purity.
+/// Pours reagent_id from container C into the refinery for H. Returns the amount taken.
 /obj/structure/refinery/biofuel/proc/pour_feed(mob/living/human/H, obj/item/weapon/reagent_containers/C, reagent_id, label)
 	var/free = maxvolume - volume_et - volume_di
 	if (free <= 0)
@@ -738,6 +745,7 @@
 		..()
 
 
+/// Loads petroleum from container C into the bakelizer. Returns the amount taken.
 /obj/structure/bakelizer/proc/bakelizer_load_petroleum(obj/item/weapon/reagent_containers/C)
 	if (QDELETED(C) || !C.reagents || !isturf(loc) || persistence_admission_blocked())
 		return 0
@@ -772,6 +780,7 @@
 	queue_refine(++refine_epoch)
 	to_chat(H, SPAN_NOTICE("You start the [src]. The first batch takes one minute."))
 
+/// Stops the bakelizer and releases its power draw.
 /obj/structure/bakelizer/proc/stop_refining()
 	refine_epoch++
 	active = FALSE
@@ -781,6 +790,7 @@
 	update_icon()
 	bakelizer_desc()
 
+/// Refines one batch for the bakelizer's current setting. Returns TRUE if it made something.
 /obj/structure/bakelizer/proc/bakelizer_refine_batch()
 	if (!bakelizer_batch_ready() || !(setting in bakelizer_settings()) || (map && map.ordinal_age < bakelizer_setting_age(setting)) || persistence_admission_blocked())
 		return FALSE
@@ -791,9 +801,11 @@
 	bakelizer_desc()
 	return TRUE
 
+/// Schedules the next refine step for epoch in a minute.
 /obj/structure/bakelizer/proc/queue_refine(epoch)
 	addtimer(CALLBACK(src, PROC_REF(refine), epoch), 1 MINUTE)
 
+/// Runs a refine step for epoch, stopping the bakelizer if it can no longer refine.
 /obj/structure/bakelizer/proc/refine(epoch)
 	// An old timer may not refine after a stop, restart or restored state.
 	if (QDELETED(src) || !active || epoch != refine_epoch)
@@ -1151,10 +1163,12 @@
 	var/output_stack_limit = 12
 	powerneeded = 150
 
+/// Draws cable power for the drill and returns whether it is powered.
 /obj/structure/drill/proc/check_power()
 	powered = draw_cable_power()
 	return powered
 
+/// Stops the drill and releases its power draw.
 /obj/structure/drill/proc/stop_drilling()
 	active = FALSE
 	next_spawn = -1
@@ -1194,6 +1208,7 @@
 		to_chat(H, "You power up \the [src].")
 
 // Validate the whole batch before changing stacks. No retained output queue.
+/// Deposits quantity of ore_type on the drill's turf, with a bonus unit from a diamond bit. Returns the result.
 /obj/structure/drill/proc/produce_minerals(var/ore_type, var/quantity)
 	if (diamond_bit) // a diamond bit (gem_science.dm) brings up one more
 		quantity++
@@ -1201,9 +1216,11 @@
 	return T && T.deposit_small_resource(ore_type, quantity, output_stack_limit)
 
 // Any z-level: the surface and cave floors on every map both qualify.
+/// Returns TRUE when the drill is anchored on uncovered dirt.
 /obj/structure/drill/proc/valid_drill_site()
 	return anchored && istype(loc, /turf/floor/dirt) && !(locate(/obj/covers) in loc)
 
+/// Runs the drill's processing step, stopping it if the site is invalid or power is lost.
 /obj/structure/drill/proc/process_machine()
 	if (!active || process_pending)
 		return

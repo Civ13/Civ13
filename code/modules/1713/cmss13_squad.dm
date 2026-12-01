@@ -147,12 +147,14 @@
 	owner = null
 	return ..()
 
+/// Removes the HUD images from the owner's screen.
 /obj/field_hud/proc/clear()
 	if (shown_to && shown)
 		shown_to.images -= shown
 	shown = null
 	shown_to = null
 
+/// Returns a HUD image of the given state at where, optionally tinted with colour.
 /obj/field_hud/proc/hud_image(atom/where, state, colour)
 	var/image/I = image('icons/obj/cmss13_ports.dmi', where, state, FLY_LAYER)
 	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
@@ -160,6 +162,7 @@
 		I.color = colour
 	return I
 
+/// Returns the tracker arrow image pointing the owner at their tracked target, or null.
 /obj/field_hud/proc/tracker_image()
 	var/mob/living/human/H = owner
 	if (!istype(H))
@@ -182,10 +185,12 @@
 	I.pixel_y = round(cos(angle) * 20)
 	return I
 
+/// Returns the fire team badge image for H, coloured differently for team leads.
 /obj/field_hud/proc/fire_team_badge(mob/living/human/H)
 	return hud_image(H, "fireteam_[H.fire_team]", H.fire_team_lead ? FIRE_TEAM_LEAD_COLOUR : null)
 
 // Everything the owner should see right now.
+/// Builds the list of HUD images shown to the owner.
 /obj/field_hud/proc/build()
 	if (istype(owner, /mob/observer))
 		return build_observer()
@@ -217,6 +222,7 @@
 	return L
 
 // Ghosts see everyone's squad chevrons, fire team badges and health badges.
+/// Builds the list of HUD images shown to an observer owner.
 /obj/field_hud/proc/build_observer()
 	var/list/L = list()
 	for (var/mob/living/human/H in view(world.view, owner))
@@ -326,12 +332,14 @@
 	..()
 	to_chat(user, "It is [on ? "on" : "off"].")
 
+/// Returns the conscious human holding this mine detector in a hand, or null.
 /obj/item/weapon/mine_detector/proc/holder()
 	var/mob/living/human/H = loc
 	if (istype(H) && (H.l_hand == src || H.r_hand == src) && H.stat == CONSCIOUS)
 		return H
 	return null
 
+/// Removes the displayed mine marks from the holder's screen.
 /obj/item/weapon/mine_detector/proc/clear_marks()
 	if (mark_client && marks)
 		mark_client.images -= marks
@@ -339,6 +347,7 @@
 	mark_client = null
 
 // Armed mines in range, nearest first.
+/// Returns a list of armed mines near turf T within detector range.
 /obj/item/weapon/mine_detector/proc/armed_mines_near(turf/T)
 	var/list/found = list()
 	if (!T)

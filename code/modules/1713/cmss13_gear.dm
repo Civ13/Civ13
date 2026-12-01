@@ -114,6 +114,7 @@
 	return trim(text)
 
 // Sets or clears the label. Returns TRUE when the name changed.
+/// Sets the player given label on this container, or clears it when text is empty. Returns FALSE if nothing changed.
 /obj/proc/set_container_label(text)
 	text = container_label_clean(text)
 	var/base = initial(name)
@@ -127,6 +128,7 @@
 	name = "[base] ([text])"
 	return TRUE
 
+/// Has user write a label on this container with a pen in hand. Returns FALSE if they cannot.
 /obj/proc/label_container_with_pen(mob/user)
 	if (!user || user.stat != CONSCIOUS || !istype(user.get_active_hand(), /obj/item/weapon/pen))
 		to_chat(user, SPAN_WARNING("You need a pen in your hand to write a label."))
@@ -187,6 +189,7 @@
 	update_icon()
 
 // The item on show is whatever the case holds; nothing else keeps a reference.
+/// Returns the item shown in the display case, or null.
 /obj/structure/display_case/proc/shown_item()
 	return locate(/obj/item) in contents
 
@@ -216,6 +219,7 @@
 	if (locked)
 		to_chat(user, "It is locked.")
 
+/// Tries key K on the display case for user, binding the lock to the key if it has no code yet. Returns TRUE when handled.
 /obj/structure/display_case/proc/try_key(obj/item/weapon/key/K, mob/user)
 	if (custom_code == 0 && K.code != 0)
 		custom_code = K.code
@@ -262,6 +266,7 @@
 	user.visible_message(SPAN_NOTICE("[user] takes \the [I] from \the [src]."))
 	update_icon()
 
+/// Shatters the display case, unlocking it and breaking its glass.
 /obj/structure/display_case/proc/shatter()
 	broken = TRUE
 	locked = FALSE
@@ -319,11 +324,13 @@
 /obj/structure/tripwire_alarm/persistence_runtime_var(key)
 	return key == "next_rattle" || ..()
 
+/// Records H as the owner of this tripwire alarm by name, civilization and faction.
 /obj/structure/tripwire_alarm/proc/set_owner(mob/living/human/H)
 	owner_name = H.real_name
 	owner_civilization = H.civilization
 	owner_faction = H.faction_text
 
+/// Returns TRUE when H is the owner or a friend of the owner of this alarm.
 /obj/structure/tripwire_alarm/proc/is_friend(mob/living/human/H)
 	if (H.real_name == owner_name)
 		return TRUE
@@ -334,6 +341,7 @@
 	return FALSE
 
 // Returns TRUE when the crossing set off the alarm.
+/// Rattles the alarm when H, who is not a friend, trips it. Returns FALSE when it does not sound.
 /obj/structure/tripwire_alarm/proc/trip(mob/living/human/H)
 	if (!istype(H) || H.stat == DEAD || is_friend(H) || world.time < next_rattle)
 		return FALSE

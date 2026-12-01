@@ -38,6 +38,7 @@
 	return ..()
 
 // Two tiles on one sheet of prepared Kevlar make one panel.
+/// Bonds ceramic tiles to prepared kevlar to make a composite panel for H. Returns FALSE if it cannot.
 /obj/item/stack/ceramic_tile/proc/make_composite_panel(mob/living/human/H, obj/item/stack/material/preparedkevlar/K)
 	if (!istype(H) || !istype(K))
 		return FALSE
@@ -79,17 +80,20 @@
 	var/list/composite_bonus = null // side name -> armour a panel added
 
 // The wall lists by side name.
+/// Returns a list of this frame's armour walls keyed by side.
 /obj/structure/vehicleparts/frame/proc/walls_by_side()
 	return list("front" = w_front, "back" = w_back, "left" = w_left, "right" = w_right)
 
 // Armour a composite panel adds to wall: half its steel armour, at least
 // COMPOSITE_MIN_BONUS. Zero for a side that takes no panel.
+/// Returns the armour bonus a composite panel would add to wall, or 0 if it cannot take one.
 /obj/structure/vehicleparts/frame/proc/composite_bonus_for(list/wall)
 	if (!islist(wall) || wall.len < 5 || !wall[1] || wall[1] == "none" || wall[4] <= 0)
 		return 0
 	return max(COMPOSITE_MIN_BONUS, round(wall[4] * 0.5))
 
 // The sides of this frame that can still take a panel.
+/// Returns the list of sides that can still take a composite panel.
 /obj/structure/vehicleparts/frame/proc/composite_free_sides()
 	. = list()
 	var/list/walls = walls_by_side()
@@ -100,6 +104,7 @@
 			. += side
 
 // Fits one panel over side. TRUE when it was fitted.
+/// Fits a composite panel on the given side, raising that wall's armour. Returns FALSE if not possible.
 /obj/structure/vehicleparts/frame/proc/fit_composite(side)
 	var/list/walls = walls_by_side()
 	var/list/wall = walls[side]
@@ -116,6 +121,7 @@
 	return TRUE
 
 // Armour the panel on wall added, or 0 (vehicle_load.dm wall_weight()).
+/// Returns the composite bonus fitted to wall, or 0 if none.
 /obj/structure/vehicleparts/frame/proc/composite_bonus_on(list/wall)
 	if (!composite_bonus)
 		return 0
@@ -126,6 +132,7 @@
 	return 0
 
 // frame_parts.dm attackby hook: a panel used on a frame.
+/// Fits composite panel I to a free wall of this frame for H. Returns TRUE when the item was handled.
 /obj/structure/vehicleparts/frame/proc/fit_composite_panel(obj/item/I, mob/living/human/H)
 	if (!istype(I, /obj/item/stack/composite_panel) || !istype(H))
 		return FALSE
@@ -146,6 +153,7 @@
 	return TRUE
 
 // Examine text for a frame with panels (vehicle_hulls.dm examine).
+/// Returns examine text listing the walls covered by composite panels, or null.
 /obj/structure/vehicleparts/frame/proc/composite_examine_text()
 	if (!length(composite_bonus))
 		return null
@@ -157,6 +165,7 @@
 // ---- The kiln fires alumina into tiles ----
 
 // refining.dm's kiln attackby offers alumina here.
+/// Loads alumina ore I into the kiln for H. Returns FALSE if I is not alumina.
 /obj/structure/furnace/kiln/proc/accept_alumina(obj/item/I, mob/living/human/H)
 	if (!istype(I, /obj/item/stack/ore/alumina))
 		return FALSE
@@ -175,6 +184,7 @@
 	return TRUE
 
 // After every kiln firing: alumina comes out as ceramic tiles.
+/// Fires the alumina held in the kiln into ceramic tiles.
 /obj/structure/furnace/kiln/proc/fire_alumina()
 	var/fired = 0
 	for (var/obj/item/stack/ore/alumina/A in contents)

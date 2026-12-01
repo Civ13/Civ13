@@ -72,16 +72,20 @@
 
 /obj/structure/wild/tree/live_tree/var/tmp/lacquer_tapped_at = null // world.time of the last tap
 
+/// Returns TRUE when this tree is a kind that can be tapped for lacquer.
 /obj/structure/wild/tree/live_tree/proc/lacquer_tree()
 	return mulberry_tree() // silk.dm: the broadleaf trees of the silk lands
 
+/// Returns TRUE while the tree is still recovering from a recent tapping.
 /obj/structure/wild/tree/live_tree/proc/lacquer_bled_out()
 	return !isnull(lacquer_tapped_at) && world.time < lacquer_tapped_at + LACQUER_TAP_WAIT
 
 // The waits, as procs so a test fixture can stand in for do_after.
+/// Runs the timed tapping action for H and returns TRUE if it completed.
 /obj/structure/wild/tree/live_tree/proc/lacquer_tap_wait(mob/living/human/H)
 	return do_after(H, LACQUER_TAP_TIME, src)
 
+/// Runs the timed finishing action for H on target and returns TRUE if it completed.
 /obj/item/proc/finish_wait(mob/living/human/H, obj/item/target)
 	return do_after(H, FINISH_TIME, target)
 
@@ -138,6 +142,7 @@
 		return null
 	return "\The [I] is not wood or leather."
 
+/// Applies the finish with the given id to this item. Returns TRUE on success.
 /obj/item/proc/apply_finish(id)
 	var/list/data = item_finish(id)
 	if (!data)
@@ -147,6 +152,7 @@
 	return TRUE
 
 // Health a worn finished item actually loses out of amount (item_wear.dm).
+/// Wears down the item's finish by amount and returns the wear that passes through to the item.
 /obj/item/proc/finish_wear(amount)
 	if (!finish || finish_left <= 0 || amount <= 0)
 		return amount
@@ -185,6 +191,7 @@
 	update_icon()
 
 // The finish the pot can brush on now, or null.
+/// Returns the id of the finish the pot holds enough of, or null.
 /obj/item/weapon/reagent_containers/glass/finishing_pot/proc/pot_finish()
 	if (!reagents)
 		return null
@@ -199,6 +206,7 @@
 		return TRUE
 	return ..()
 
+/// Brushes the pot's finish onto item I for H. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/finishing_pot/proc/brush_finish(obj/item/I, mob/living/human/H)
 	var/id = pot_finish()
 	if (!id)

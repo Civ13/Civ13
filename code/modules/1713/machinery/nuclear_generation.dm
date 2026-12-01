@@ -62,6 +62,7 @@
 	if (powersource)
 		powersource.rebuild_supply()
 
+/// Returns TRUE when H is next to the generator, in reach for heating.
 /obj/structure/civ_generator/nuclear/proc/local_heat_target(mob/living/human/H)
 	return H && isturf(H.loc) && isturf(loc) && H.z == z && get_dist(src, H) <= 1 && get_area(H) == get_area(src)
 
@@ -116,9 +117,11 @@
 	var/tmp/fuel_processing = FALSE
 	var/tmp/fuel_retired = FALSE
 
+/// Runs the processing delay for H. Returns TRUE if they finished.
 /obj/structure/reactor_fuel_processor/proc/processing_wait(mob/living/human/H)
 	return do_after(H, 100, src)
 
+/// Returns TRUE when H and the uranium ore U are valid and close enough to be processed here.
 /obj/structure/reactor_fuel_processor/proc/processing_access(mob/living/human/H, obj/item/stack/ore/uranium/U)
 	if (!H || !U || H.gc_destroyed || H.gcDestroyed || U.gc_destroyed || U.gcDestroyed || U.uranium_retired || U.amount < 1 || !civ_generation_can_build(H, /obj/structure/reactor_fuel_processor) || !(U.loc == H || isturf(U.loc)))
 		return FALSE

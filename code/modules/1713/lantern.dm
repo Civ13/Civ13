@@ -214,6 +214,7 @@
 		if (holder && !holder.gcDestroyed)
 			holder.update_icon()
 
+/// Burns the torch down over time, warning when it is about to run out.
 /obj/item/flashlight/proc/do_torch()
 	spawn(10)
 		if (fuel == 50 && on)
@@ -282,6 +283,7 @@
 /obj/item/flashlight/militarylight/secondary_attack_self(mob/living/human/user)
 	return cycle_lens(user, "militarylight_on_red", "militarylight_on_green", "militarylight_on")
 
+/// Cycles the light's lens colour for user among the red, green and clear states.
 /obj/item/flashlight/militarylight/proc/cycle_lens(mob/living/human/user, red_state, green_state, clear_state)
 
 	lens +=1

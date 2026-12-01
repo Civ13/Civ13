@@ -40,10 +40,12 @@
 	computer_lan_changed()
 	update_icon()
 
+/// Returns TRUE when the uplink is anchored on data cable and powered.
 /obj/structure/data_uplink/proc/powered()
 	return anchored && isturf(loc) && (locate(/obj/structure/data_lan_cable) in loc) && draw_cable_power()
 
 // On-air relays beside it.
+/// Returns the telecom relays on air near the uplink.
 /obj/structure/data_uplink/proc/relays()
 	. = list()
 	if (!isturf(loc))
@@ -54,6 +56,7 @@
 
 // Interconnector stations beside it that can trade with another land
 // (space/subsea_interconnector.dm): mail rides their subsea cable instead.
+/// Returns the ready interconnectors near the uplink.
 /obj/structure/data_uplink/proc/interconnectors()
 	. = list()
 	if (!isturf(loc))
@@ -62,6 +65,7 @@
 		if (!QDELETED(I) && I.interconnector_ready())
 			. += I
 
+/// Returns TRUE when the uplink is powered and has a relay or interconnector.
 /obj/structure/data_uplink/proc/working()
 	return powered() && (length(relays()) || length(interconnectors()))
 
@@ -101,6 +105,7 @@
 		. += lowertext(shard_group.name)
 
 // Working uplinks on the networks M reaches.
+/// Returns the working uplinks reachable from this computer's networks.
 /obj/structure/modular_computer/proc/reachable_uplinks()
 	. = list()
 	if (lan_fault() != "")
@@ -113,6 +118,7 @@
 				. += U
 
 // Sends mail to another land. to_text is HOST@SERVER/LAND, already upper-case.
+/// Sends mail from H to another land through an uplink, returning an error message on failure.
 /obj/structure/modular_computer/proc/uplink_mail_send(to_text, list/params, mob/living/human/H, key)
 	if (!account_verified(key))
 		return "Sending mail to another land needs a verified account (Verify Discord)."

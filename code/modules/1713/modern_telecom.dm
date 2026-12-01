@@ -102,12 +102,14 @@ var/global/civ_telecom_cursor = 1
 		return TRUE
 	return ..()
 
+/// Returns TRUE when the device is allowed, enabled, anchored and powered.
 /obj/structure/telecom/proc/operational()
 	return civ_telecom_era_allowed(type) && !retired && (src in civ_telecom_devices) && enabled && anchored && isturf(loc) && draw_cable_power()
 
 /obj/structure/telecom/MouseDrop_T(atom/movable/O, mob/living/human/H)
 	civ_attach_cable(O, H)
 
+/// Connects this object to the cable O for H if they can reach both.
 /obj/proc/civ_attach_cable(atom/movable/O, mob/living/human/H)
 	if (!istype(O, /obj/structure/cable) || !H || H.stat != CONSCIOUS || !H.can_use_hands() || H.z != z || O.z != z || get_dist(H, src) > 1 || get_dist(H, O) > 1 || get_dist(src, O) > 1 || !anchored || !isturf(loc))
 		return
@@ -118,6 +120,7 @@ var/global/civ_telecom_cursor = 1
 	powersource = O
 	powersource.connections |= src
 
+/// Switches the equipment on or off and releases its power draw when off.
 /obj/structure/telecom/proc/toggle_equipment_power()
 	interrupt_node_reception()
 	enabled = !enabled
@@ -184,6 +187,7 @@ var/global/civ_telecom_cursor = 1
 	if (!enabled && presenter)
 		stop_presenting(presenter)
 
+/// Returns TRUE when H is able to present at this station.
 /obj/structure/telecom/station/proc/can_present(mob/living/human/H)
 	return istype(H) && H.broadcast_online() && H.stat == CONSCIOUS && !H.sleeping && !H.choked_by && !H.is_muzzled() && H.z == z && get_dist(H, src) <= 1 && (!H.client || !(H.client.prefs.muted & MUTE_IC))
 
@@ -225,6 +229,7 @@ var/global/civ_telecom_cursor = 1
 		else
 			faction_tag = value
 
+/// Returns the label this station broadcasts under.
 /obj/structure/telecom/station/proc/broadcast_label()
 	return "[station_name][length(faction_tag) ? " ([faction_tag])" : ""]"
 
@@ -234,6 +239,7 @@ var/global/civ_telecom_cursor = 1
 		return
 	return transmit_live(M, text, speaking)
 
+/// Broadcasts the live message from presenter H in the given language. Returns 0 if it cannot.
 /obj/structure/telecom/station/proc/transmit_live(mob/living/human/H, message, datum/language/speaking)
 	if (H != presenter || !can_present(H) || say_disabled || !operational() || !has_antenna() || world.time < next_live_broadcast)
 		return 0
@@ -279,6 +285,7 @@ var/global/civ_telecom_cursor = 1
 	icon_state = "radio_powered"
 	powerneeded = 0
 
+/// Returns TRUE when an antenna is connected next to the station.
 /obj/structure/telecom/station/proc/has_antenna()
 	for (var/obj/structure/telecom/antenna/A in range(1, src))
 		if (!A.retired && (A in civ_telecom_devices) && A.anchored && isturf(A.loc) && A.z == z)
@@ -289,6 +296,7 @@ var/global/civ_telecom_cursor = 1
 	. = ..()
 	to_chat(user, "Educational schedule repeats every ten running-server minutes: crafting 1:00-1:59 (Fall/Winter), farming 3:00-3:59 (Spring/Summer), medical 5:00-5:59 (all seasons). Fixed/no-cycle maps use all courses in every season. Radio from 1903; television from 1969. Six unique lessons per course, once per character.")
 
+/// Sends the next scheduled lesson broadcast from the station when due.
 /obj/structure/telecom/station/proc/transmit_lesson()
 	if (presenter && (!enabled || !can_present(presenter)))
 		presenter = null

@@ -257,20 +257,24 @@
 
 
 // Internal code for doctor_handbook
+/// Returns the severity index for damage out of max_damage.
 /obj/item/weapon/doctor_handbook/proc/pick_severity(var/damage, var/max_damage = 200)
 	if (damage > max_damage)
 		damage = max_damage
 	return pick_severity_by_percent(round((damage / max_damage)*100))
 
+/// Returns the severity index for a damage percent.
 /obj/item/weapon/doctor_handbook/proc/pick_severity_by_percent(var/percent)
 	return round(percent - (percent % get_factor()))/(get_factor())
 
+/// Returns the percent step between severity levels.
 /obj/item/weapon/doctor_handbook/proc/get_factor()
 	if (!sev_factor)
 		sev_factor = 100/severity_adj.len
 	return sev_factor
 
 // Names the illness the patient carries and how far along it is, or null.
+/// Returns a description of H's disease, or null when healthy.
 /obj/item/weapon/doctor_handbook/proc/diagnose_disease(mob/living/human/H)
 	if (!H.disease || !H.disease_type || H.disease_type == "none")
 		return null
@@ -304,6 +308,7 @@
 
 // Signs of poison in the blood and stomach. A handbook cannot tell which
 // poison or how much: that takes a lab test (blood_lab_report()).
+/// Returns a list of descriptions of poisons found in H.
 /obj/item/weapon/doctor_handbook/proc/diagnose_poisons(mob/living/human/H)
 	. = list()
 	var/in_blood = FALSE
@@ -326,6 +331,7 @@
 		. += "Signs of poison in the blood: a racing pulse, weakness and pallor."
 
 // Resistance left over from past illnesses and tolerance built up to poisons.
+/// Returns a list of descriptions of H's built up disease immunity.
 /obj/item/weapon/doctor_handbook/proc/diagnose_immunity(mob/living/human/H)
 	. = list()
 	var/list/names = list("flu" = "influenza", "plague" = "plague", "typhus" = "typhus", "malaria" = "malaria", "cholera" = "cholera")
@@ -347,5 +353,6 @@
 		var/datum/reagent/R = chemical_reagents_list[id]
 		. += "Has built a tolerance to [R ? R.name : id] and takes [less]% less harm from it."
 
+/// Returns TRUE when reagent A counts as a poison for the handbook.
 /obj/item/weapon/doctor_handbook/proc/is_handbook_poison(datum/reagent/A)
 	return medicine_is_poison(A)

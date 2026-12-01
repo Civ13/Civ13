@@ -29,6 +29,7 @@
 	var/anti_aircraft = FALSE
 
 // The airborne frame whose shadow falls on T, if any.
+/// Returns the frame whose shadow lies on turf T, or null.
 /obj/structure/vehicleparts/axis/aircraft/proc/frame_over(turf/T)
 	if (!shadows || !T)
 		return null
@@ -38,6 +39,7 @@
 	return null
 
 // Whether P can reach this aircraft at its current height.
+/// Returns TRUE when projectile P can hit the airborne aircraft.
 /obj/structure/vehicleparts/axis/aircraft/proc/reachable_by(obj/item/projectile/P)
 	if (!airborne() || !P)
 		return FALSE
@@ -45,6 +47,7 @@
 		return P.damage >= AIRCRAFT_AA_DAMAGE
 	return TRUE
 
+/// Returns the chance a shot hits the aircraft, depending on its flight state.
 /obj/structure/vehicleparts/axis/aircraft/proc/hit_chance()
 	return flight_state == AIRCRAFT_CRUISE ? AIRCRAFT_HIT_CHANCE_CRUISE : AIRCRAFT_HIT_CHANCE_LOW
 
@@ -68,6 +71,7 @@
 	return FALSE
 
 // A projectile strikes frame F.
+/// Applies projectile P hitting frame F to the airframe damage. Returns TRUE when handled.
 /obj/structure/vehicleparts/axis/aircraft/proc/airframe_hit(obj/structure/vehicleparts/frame/F, obj/item/projectile/P)
 	if (!F || !P)
 		return FALSE
@@ -96,6 +100,7 @@
 
 // A warhead bursting against the airframe (air_defence.dm): heavy damage, and
 // a chance of stopping the engine wherever it strikes. TRUE when she breaks up.
+/// Applies a warhead hit of the given damage to the aircraft, with a chance of damaging the engine.
 /obj/structure/vehicleparts/axis/aircraft/proc/warhead_hit(damage, engine_chance)
 	airframe_damage += max(1, damage)
 	var/turf/here = footprint_centre()
@@ -116,6 +121,7 @@
 		pilot_message(SPAN_WARNING("The airframe is shaking apart. Land soon."))
 	return FALSE
 
+/// Returns TRUE when any wheel of the landing gear is broken.
 /obj/structure/vehicleparts/axis/aircraft/proc/landing_gear_broken()
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		if (W.broken)
@@ -123,6 +129,7 @@
 	return FALSE
 
 // The landing gear is one part: mending it fixes every wheel at once.
+/// Repairs all the landing gear wheels.
 /obj/structure/vehicleparts/axis/aircraft/proc/mend_landing_gear()
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		W.broken = FALSE
@@ -163,6 +170,7 @@
 // Down on open ground without a runway: the plane lands, but the rough ground
 // strains the airframe and drags it to a stop. One already badly shaken lands
 // on a broken landing gear, which a weld mends.
+/// Lands the aircraft roughly on the level down, adding airframe damage. Returns FALSE if it could not move there.
 /obj/structure/vehicleparts/axis/aircraft/proc/rough_landing(down)
 	if (!aircraft_shift(down))
 		return FALSE

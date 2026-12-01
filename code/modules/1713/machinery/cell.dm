@@ -48,17 +48,21 @@
 		if(overlay_state)
 			overlays += image('icons/obj/machines/power.dmi', overlay_state)
 
+/// Returns the charge of the cell as a percentage.
 /obj/item/weapon/cell/proc/percent() // return % charge of cell
 	return maxcharge && (100.0*charge/maxcharge)
 
+/// Returns TRUE when the cell is full.
 /obj/item/weapon/cell/proc/fully_charged()
 	return (charge == maxcharge)
 
 // checks if the power cell is able to provide the specified amount of charge
+/// Returns TRUE when the cell holds at least amount charge.
 /obj/item/weapon/cell/proc/check_charge(var/amount)
 	return (charge >= amount)
 
 // use power from a cell, returns the amount actually used
+/// Takes up to amount charge from the cell and returns the amount taken.
 /obj/item/weapon/cell/proc/use(var/amount)
 	var/used = min(charge, amount)
 	charge -= used
@@ -67,12 +71,14 @@
 
 // Checks if the specified amount can be provided. If it can, it removes the amount
 // from the cell and returns 1. Otherwise does nothing and returns 0.
+/// Takes amount charge only if the cell has all of it. Returns 1 on success, else 0.
 /obj/item/weapon/cell/proc/checked_use(var/amount)
 	if(!check_charge(amount))
 		return 0
 	use(amount)
 	return 1
 
+/// Adds up to amount charge to the cell and returns the amount accepted.
 /obj/item/weapon/cell/proc/give(var/amount)
 	if(maxcharge < amount)	return 0
 	var/amount_used = min(maxcharge-charge,amount)

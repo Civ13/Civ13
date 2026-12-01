@@ -37,6 +37,7 @@ var/global/list/civ_generators = list()
 	..()
 	register_generator()
 
+/// Registers the generator in the global list, within the limit. Returns TRUE when registered.
 /obj/structure/civ_generator/proc/register_generator()
 	if (registered || retired || civ_generators.len >= CIV_GENERATOR_LIMIT)
 		return registered
@@ -44,15 +45,18 @@ var/global/list/civ_generators = list()
 	registered = TRUE
 	return TRUE
 
+/// Returns TRUE when the generator is anchored and connected to its cable.
 /obj/structure/civ_generator/proc/connected()
 	return !retired && registered && anchored && isturf(loc) && powersource && isturf(powersource.loc) && powersource.loc == loc && (src in powersource.connections)
 
+/// Stops generation and clears its output.
 /obj/structure/civ_generator/proc/stop_generation()
 	enabled = FALSE
 	output_power = 0
 	output_until = 0
 	// Keep this interval's charge ledger: toggling cannot mint another budget.
 
+/// Stops generation and detaches the generator from its cable.
 /obj/structure/civ_generator/proc/disconnect_generation()
 	stop_generation()
 	if (powersource)
@@ -62,6 +66,7 @@ var/global/list/civ_generators = list()
 		powersource = null
 		CB.rebuild_supply()
 
+/// Retires the generator permanently and removes it from the list.
 /obj/structure/civ_generator/proc/retire_generator()
 	if (retired)
 		return
@@ -106,6 +111,7 @@ var/global/list/civ_generators = list()
 	if (powersource)
 		powersource.rebuild_supply()
 
+/// Returns the rated output of the generator. Zero by default.
 /obj/structure/civ_generator/proc/rated_output()
 	return 0
 
@@ -150,6 +156,7 @@ var/global/list/civ_generators = list()
 		return
 	..()
 
+/// Settles the generator's output for the current second, once per second.
 /obj/structure/civ_generator/proc/settle_generation()
 	var/epoch = round(world.time / 10)
 	if (retired || output_epoch == epoch)
@@ -165,11 +172,13 @@ var/global/list/civ_generators = list()
 	output_until = world.time + 10
 	powersource.rebuild_supply()
 
+/// Returns the output still available this second, or 0 when it cannot supply.
 /obj/structure/civ_generator/proc/available_output()
 	if (!enabled || !connected() || !map || map.ordinal_age < min_age || world.time >= output_until)
 		return 0
 	return max(0, output_power - charge_power)
 
+/// Reserves up to requested power from the generator and returns the amount reserved.
 /obj/structure/civ_generator/proc/reserve_charge(requested)
 	var/transfer = min(max(0, requested), available_output())
 	charge_power += transfer

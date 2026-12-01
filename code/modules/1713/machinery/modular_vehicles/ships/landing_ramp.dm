@@ -18,6 +18,7 @@
 	w_front = list("boat_ramp",TRUE,TRUE,20,30,TRUE,FALSE)
 
 // Whether she carries a bow ramp.
+/// Returns TRUE when the ship has a bow landing ramp.
 /obj/structure/vehicleparts/axis/ship/proc/has_bow_ramp()
 	for (var/obj/structure/vehicleparts/frame/ship/steel/ramp/R in components)
 		if (R.axis == src)
@@ -32,6 +33,7 @@
 // Whether frame FR may go ahead onto dry turf T: only going ahead, only a
 // boat with a bow ramp, only her bow row, and only off the water's edge, so
 // she runs up one tile and stops.
+/// Returns TRUE when the ship can land on the beach at T with frame FR at its bow, using its bow ramp.
 /obj/structure/vehicleparts/axis/ship/proc/beach_landing_ok(obj/structure/vehicleparts/frame/FR, turf/T)
 	if (reverse || !FR || !beachable_ground(T) || !has_bow_ramp())
 		return FALSE
@@ -42,10 +44,12 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when this ramp is lowered.
 /obj/structure/vehicleparts/frame/ship/steel/ramp/proc/ramp_down()
 	return w_front.len >= 7 && w_front[7]
 
 // Lowers or raises the ramp. TRUE when it moved.
+/// Raises or lowers the ramp, telling user if it is jammed. Returns FALSE if nothing changed.
 /obj/structure/vehicleparts/frame/ship/steel/ramp/proc/set_ramp(down, mob/user)
 	down = down ? TRUE : FALSE
 	if (w_front.len < 7 || w_front[1] == "" || ramp_down() == down)

@@ -216,9 +216,11 @@ proc/is_complete_print(var/print)
 	if(evidence && evidence.len)
 		icon_state = "fingerprint1"
 
+/// Copies evidence from the supplied atom into the sample. Does nothing by default.
 /obj/item/weapon/forensics/sample/proc/copy_evidence(var/atom/supplied)
 	return
 
+/// Merges the evidence of supplied into this sample for user. Returns 1 when something was merged.
 /obj/item/weapon/forensics/sample/proc/merge_evidence(var/obj/item/weapon/forensics/sample/supplied, var/mob/user)
 	if(!supplied.evidence || !supplied.evidence.len)
 		return 0
@@ -332,6 +334,7 @@ proc/is_complete_print(var/print)
 	var/evidence_type = "fingerprint"
 	var/evidence_path = /obj/item/weapon/forensics/sample/print
 
+/// Creates a sample from the supplied atom for user.
 /obj/item/weapon/forensics/sample_kit/proc/take_sample(var/mob/user, var/atom/supplied)
 	var/obj/item/weapon/forensics/sample/S = new evidence_path(get_turf(user), supplied)
 	to_chat(user, SPAN_NOTICE("You transfer [S.evidence.len] [S.evidence.len > 1 ? "[evidence_type]s" : "[evidence_type]"] to \the [S]."))
@@ -348,6 +351,7 @@ proc/is_complete_print(var/print)
 		return ..()
 
 
+/// Returns TRUE when the supplied atom has fingerprints to sample.
 /obj/item/weapon/forensics/sample_kit/proc/can_take_sample(var/mob/user, var/atom/supplied)
 	return (supplied.fingerprints && supplied.fingerprints.len)
 
@@ -361,6 +365,7 @@ proc/is_complete_print(var/print)
 	var/list/dna
 	var/used = FALSE
 
+/// Returns TRUE when the swab has been used.
 /obj/item/weapon/forensics/swab/proc/is_used()
 	return used
 
@@ -478,6 +483,7 @@ proc/is_complete_print(var/print)
 		user.visible_message("\The [user] swabs \the [A] for a sample.", "You swab \the [A] for a sample.")
 		set_used(sample_type, A)
 
+/// Marks the swab as used, labelling it with sample_str and its source.
 /obj/item/weapon/forensics/swab/proc/set_used(var/sample_str, var/atom/source)
 	name = "[initial(name)] ([sample_str] - [source])"
 	desc = "[initial(desc)] The label on the vial reads 'Sample of [sample_str] from [source].'."
@@ -516,6 +522,7 @@ proc/is_complete_print(var/print)
 		processing_objects -= src
 		icon_state = "uv_off"
 
+/// Restores everything the last UV scan revealed to its previous visibility.
 /obj/item/device/uv_light/proc/clear_last_scan()
 	if(scanned.len)
 		for(var/atom/O in scanned)
@@ -679,6 +686,7 @@ proc/is_complete_print(var/print)
 			to_chat(user, report.info)
 	return
 
+/// Takes the sample out of the microscope and gives it to remover.
 /obj/machinery/microscope/proc/remove_sample(var/mob/living/remover)
 	if(!istype(remover) || remover.incapacitated() || !Adjacent(remover))
 		return
@@ -750,6 +758,7 @@ proc/is_complete_print(var/print)
 		to_chat(user, SPAN_WARNING("\The [src] only accepts used swabs."))
 		return
 
+/// Finishes the DNA scan, chimes and prints a report.
 /obj/machinery/dnaforensics/proc/complete_scan()
 	src.visible_message(SPAN_NOTICE("\icon[getFlatIcon(src)] makes an insistent chime."), 2)
 	playsound(loc, 'sound/machines/computer/beep.ogg', 80, TRUE)
