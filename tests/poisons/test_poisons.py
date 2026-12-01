@@ -222,5 +222,29 @@ class PoisonTreatmentTests(unittest.TestCase):
             self.assertIn(f'#undef {name}', self.source)
 
 
+
+class PoisonEvidenceTests(unittest.TestCase):
+    """Lab reports that name a poison are court evidence (poisons plan, PR 5)."""
+
+    def test_lab_reports_become_court_evidence(self):
+        reports = {
+            'code/modules/reagents/Chemistry-Machinery.dm': 'justice_forensic_evidence(report, "blood test")',
+            'code/modules/medicine/stomach_samples.dm': 'justice_forensic_evidence(report, "stomach test")',
+            'code/modules/1713/forensics.dm': 'justice_forensic_evidence(report, "microscope analysis")',
+        }
+        for path, call in reports.items():
+            self.assertIn(call, (ROOT / path).read_text(encoding='utf-8'), path)
+
+    def test_residue_reaches_the_microscope_report(self):
+        forensics = (ROOT / 'code/modules/1713/forensics.dm').read_text(encoding='utf-8')
+        self.assertLess(forensics.index('report.info += swab_poison_report(swab)'), forensics.index('justice_forensic_evidence(report, "microscope analysis")'))
+
+    def test_poisoner_records_stay_admin_only(self):
+        # The food's poisoner note is for admin logs; no player-facing report reads it.
+        for path in ('code/modules/reagents/Chemistry-Machinery.dm', 'code/modules/medicine/stomach_samples.dm',
+                     'code/modules/1713/forensics.dm', 'code/modules/reagents/poison_treatment.dm'):
+            self.assertNotIn('food_toxin_origin', (ROOT / path).read_text(encoding='utf-8'), path)
+
+
 if __name__ == '__main__':
     unittest.main()

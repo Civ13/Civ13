@@ -589,6 +589,7 @@
 	report.name = "blood test report"
 	report.info = text
 	report.update_icon()
+	justice_forensic_evidence(report, "blood test") // faction_witness.dm: court evidence
 	visible_message(SPAN_NOTICE("\The [src] prints a blood test report."))
 	return report
 
