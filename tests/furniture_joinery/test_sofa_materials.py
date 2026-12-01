@@ -433,5 +433,46 @@ class ChairPaddingAppearance(unittest.TestCase):
         self.assertEqual(chair.overlays, [])
 
 
+class FabricDyeAdmission(unittest.TestCase):
+    def test_cloth_is_only_spent_if_post_prompt_checks_pass(self):
+        source = (ROOT / 'code/modules/1713/furniture_fabric_dye.dm').read_text()
+        can_apply, _ = compile_body(source, '/proc/fabric_dye_can_apply(',
+                                    'target, user, sheet, colour', {})
+        callers = (
+            ('/obj/structure/bed/proc/fabric_dye_step(', True),
+            ('/obj/item/weapon/stool/proc/fabric_dye_step(', True),
+            ('/obj/structure/curtain/attackby(', False),
+        )
+        cases = (
+            # Colour, adjacent, holding cloth, cloth amount, padding present.
+            ('#ffffff', True, True, 1, True),
+            (None, True, True, 1, True),
+            ('#ffffff', False, True, 1, True),
+            ('#ffffff', True, False, 1, True),
+            ('#ffffff', True, True, 0, True),
+            ('#ffffff', True, True, 1, False),
+        )
+        for caller, requires_padding in callers:
+            lines = block(source, caller).splitlines()
+            prompt = next(i for i, line in enumerate(lines)
+                          if line.startswith('\tvar/colour = furniture_choose_dye('))
+            spend = lines.index('\tC.use(1)')
+            self.assertLess(prompt, spend)
+            after_prompt = '\n'.join(['/test', *lines[prompt + 1:spend + 1], '\treturn TRUE'])
+            apply_dye, _ = compile_body(after_prompt, '/test', 'self, user, C, colour',
+                                        dict(fabric_dye_can_apply=can_apply), fields=('padding_material',))
+            for colour, adjacent, holding, amount, padding in cases:
+                with self.subTest(caller=caller, colour=colour, adjacent=adjacent,
+                                  holding=holding, amount=amount, padding=padding):
+                    target = NS(padding_material=object() if padding else None)
+                    user = NS(Adjacent=lambda other: adjacent and other is target)
+                    sheet = material_stack(amount=amount)
+                    sheet.loc = user if holding else None
+                    spends = bool(colour and adjacent and holding and amount
+                                  and (padding or not requires_padding))
+                    self.assertIs(apply_dye(target, user, sheet, colour), True)
+                    self.assertEqual(sheet.amount, amount - spends)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -35,6 +35,12 @@
 	var/obj/item/stack/material/cloth/C = W
 	return C.amount >= 1 ? C : null
 
+// The dye picker can yield while the user moves or the cloth sheet changes hands.
+/proc/fabric_dye_can_apply(obj/target, mob/user, obj/item/stack/material/cloth/sheet, colour)
+	if (!colour || !user.Adjacent(target) || sheet.loc != user || sheet.amount < 1)
+		return FALSE
+	return TRUE
+
 /obj/structure/bed/proc/padding_shade()
 	if (padding_color && padding_material && padding_material.name == "cloth")
 		return padding_color
@@ -63,7 +69,7 @@
 	if (!C)
 		return FALSE
 	var/colour = furniture_choose_dye(user, "\the [src]'s padding", padding_color)
-	if (!colour || !user.Adjacent(src) || C.loc != user || C.amount < 1 || !padding_material)
+	if (!fabric_dye_can_apply(src, user, C, colour) || !padding_material)
 		return TRUE
 	C.use(1)
 	padding_color = lowertext(colour) == FABRIC_UNDYED ? null : colour
@@ -78,7 +84,7 @@
 	if (!C)
 		return FALSE
 	var/colour = furniture_choose_dye(user, "\the [src]'s padding", padding_color)
-	if (!colour || !user.Adjacent(src) || C.loc != user || C.amount < 1 || !padding_material)
+	if (!fabric_dye_can_apply(src, user, C, colour) || !padding_material)
 		return TRUE
 	C.use(1)
 	padding_color = lowertext(colour) == FABRIC_UNDYED ? null : colour
@@ -131,7 +137,7 @@
 	if (!C || !ishuman(user) || istype(src, /obj/structure/curtain/leather))
 		return ..()
 	var/colour = furniture_choose_dye(user, "\the [src]", color)
-	if (!colour || !user.Adjacent(src) || C.loc != user || C.amount < 1)
+	if (!fabric_dye_can_apply(src, user, C, colour))
 		return TRUE
 	C.use(1)
 	color = lowertext(colour) == FABRIC_UNDYED ? null : colour
