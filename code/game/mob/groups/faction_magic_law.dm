@@ -185,9 +185,9 @@
 		if ("everyone")
 			return TRUE
 		if ("everyone but members")
-			return H.civilization != court
+			return H.civilization != court || H.taboo_shunned() // taboo_stain.dm: wards take the deeply stained for outsiders
 		if ("everyone without its papers")
-			return H.civilization != court && !papers_admit(H, court, PAPERS_ADMIT_PASSES)
+			return (H.civilization != court || H.taboo_shunned()) && !papers_admit(H, court, PAPERS_ADMIT_PASSES)
 		if ("only its exiles and outlaws")
 			var/list/R = map.justice_record(court)
 			return account && (islist(R["outlaws"][account]) || justice_row_live(R["exiles"][account], 3))

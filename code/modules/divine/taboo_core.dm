@@ -159,6 +159,7 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		"t3_fire" = "Dominion of the Stolen Fire",
 		"crossing" = "Walker of Many Paths",
 		"return" = "One Who Came Back",
+		"unspoken" = "The Unspoken",
 	)
 	return names
 
@@ -381,9 +382,11 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 
 /mob/living/human/proc/taboo_add_stain(amount)
 	taboo_stain_decay()
+	var/before = taboo_stain
 	taboo_stain = clamp(round(taboo_stain + amount), 0, 100)
 	if (taboo_stain >= 75)
 		taboo_grant_title("crossing")
+	taboo_stain_changed(before) // taboo_stain.dm
 
 // Stain fades by a little each real day with no new act.
 /mob/living/human/proc/taboo_stain_decay()
@@ -401,12 +404,14 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 
 // Beseech > Look inward (covenant.dm): the walker's own titles, for followers.
 /mob/living/human/proc/taboo_has_record()
-	return length(taboo_titles) || length(taboo_nodes) || length(taboo_ready_thresholds()) // taboo_thresholds.dm
+	return length(taboo_titles) || length(taboo_nodes) || length(taboo_ready_thresholds()) || taboo_unspoken_ready() // taboo_thresholds.dm, taboo_stain.dm
 
 /mob/living/human/proc/taboo_look_inward()
 	if (!taboo_follower())
 		return
 	taboo_offer_thresholds() // taboo_thresholds.dm
+	taboo_offer_unspoken() // taboo_stain.dm
+	taboo_offer_return()
 	var/list/lines = list()
 	for (var/id in taboo_titles)
 		var/name = taboo_title_name(id)
@@ -425,7 +430,8 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 		"last_threshold" = taboo_last_threshold_at, "day" = taboo_day, "day_count" = taboo_day_count,
 		"sacrifice_day" = taboo_sacrifice_day, "last_act_at" = taboo_last_act_at, "stain_checked_at" = taboo_stain_checked_at,
 		"stain_by" = taboo_stain_by, "refused_end_day" = taboo_refused_end_day,
-		"faces_until" = taboo_faces_until, "allegiance_day" = taboo_allegiance_day)
+		"faces_until" = taboo_faces_until, "allegiance_day" = taboo_allegiance_day,
+		"return_state" = taboo_return_state, "unnamed_day" = taboo_unnamed_day, "unnamed_until" = taboo_unnamed_until)
 	return taboo_travel_clean(T)
 
 // Cleaned on both sides: unknown acts, paths and titles are dropped.
@@ -456,17 +462,19 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	var/list/last = region_travel_faith_numbers(T["last_threshold"], taboo_paths(), 1e12)
 	if (last.len)
 		.["last_threshold"] = last
-	for (var/field in list("day", "sacrifice_day", "refused_end_day", "allegiance_day"))
+	for (var/field in list("day", "sacrifice_day", "refused_end_day", "allegiance_day", "unnamed_day"))
 		if (region_travel_faith_text(T[field], 8))
 			.[field] = T[field]
 	if (isnum(T["day_count"]) && T["day_count"] > 0)
 		.["day_count"] = clamp(round(T["day_count"]), 0, 100)
-	for (var/field in list("last_act_at", "stain_checked_at", "faces_until"))
+	for (var/field in list("last_act_at", "stain_checked_at", "faces_until", "unnamed_until"))
 		if (isnum(T[field]) && T[field] > 0)
 			.[field] = region_travel_faith_time(T[field])
 	var/list/by = T["stain_by"]
 	if (islist(by) && istext(by["act"]) && (by["act"] in taboo_acts_table()) && isnum(by["at"]))
 		.["stain_by"] = list("ckey" = region_travel_faith_text(by["ckey"], 32) ? ckey(by["ckey"]) : null, "act" = by["act"], "at" = region_travel_faith_time(by["at"]))
+	if (T["return_state"] in list("deep", "pending"))
+		.["return_state"] = T["return_state"]
 	if (!length(.))
 		return null
 
@@ -492,6 +500,9 @@ var/global/list/taboo_recent = null // staff log lines, newest last
 	taboo_refused_end_day = T["refused_end_day"]
 	taboo_faces_until = T["faces_until"] ? T["faces_until"] : 0
 	taboo_allegiance_day = T["allegiance_day"]
+	taboo_return_state = T["return_state"]
+	taboo_unnamed_day = T["unnamed_day"]
+	taboo_unnamed_until = T["unnamed_until"] ? T["unnamed_until"] : 0
 
 #undef TABOO_LEDGER_FILE
 #undef TABOO_SEEN_MAX
