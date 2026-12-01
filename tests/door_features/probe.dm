@@ -118,16 +118,34 @@ var/door_features_runtime = null
 	door_features_hands(inside, hatch, driver)
 	D.attackby(hatch, inside)
 	door_features_assert(D.door_has_feature(2), "hatch_fitted")
+	var/turf/doorway = get_turf(D)
+	var/turf/lamp_turf = locate(4, 5, 1)
+	door_features_open(D)
+	lamp_turf.set_light(3)
+	var/datum/light_source/lamp = lamp_turf.light
+	// The probe does not start the lighting scheduler. Apply the stationary light
+	// from the open doorway before closing the leaf with its hatch shut.
+	var/process/lighting_sources/source_updates = new
+	source_updates.fire()
+	door_features_assert(lamp in doorway.affecting_lights, "doorway_receives_stationary_light")
+	D.Close()
+	sleep(12)
+	source_updates.fire()
+	door_features_assert(doorway.has_opaque_atom && !lamp.vis_update, "hatch_starts_opaque_with_settled_light")
 	door_features_assert(!D.slide_judas_hatch(outside) && !D.judas_open, "hatch_slides_from_inside_only")
 	door_features_assert(D.slide_judas_hatch(inside) && D.judas_open && !D.opacity, "hatch_open")
+	door_features_assert(!doorway.has_opaque_atom && lamp.vis_update, "hatch_open_updates_lighting")
 	door_features_assert(D.door_can_look_through(outside), "outside_sees_through_hatch")
+	source_updates.fire()
 	D.Open()
 	sleep(12)
 	D.Close()
 	sleep(12)
 	door_features_assert(!D.state && D.judas_open && !D.opacity, "hatch_stays_open_when_shut")
+	door_features_assert(!doorway.has_opaque_atom && !lamp.vis_update, "shut_leaf_with_open_hatch_keeps_lighting_clear")
 	D.slide_judas_hatch(inside)
 	door_features_assert(!D.judas_open && D.opacity && !D.door_can_look_through(outside), "hatch_shut")
+	door_features_assert(doorway.has_opaque_atom && lamp.vis_update, "hatch_shut_updates_lighting")
 
 	// Post from outside drops through to the inside, into a crate if one stands there.
 	door_features_hands(inside, slot, driver)

@@ -221,7 +221,9 @@
 /obj/structure/simple_door/proc/set_judas_open(open)
 	judas_open = open ? TRUE : FALSE
 	if (!state)
-		opacity = (judas_open || override_opacity) ? FALSE : TRUE
+		var/old_opacity = opacity
+		opacity = !(override_opacity || judas_open)
+		refresh_door_lighting(old_opacity)
 	update_fitting_overlays()
 
 /obj/structure/simple_door/proc/slide_judas_hatch(mob/user)
@@ -237,11 +239,6 @@
 	playsound(get_turf(src), 'sound/machines/click.ogg', 40, TRUE)
 	user.visible_message(SPAN_NOTICE("[user] slides the hatch in \the [src] [judas_open ? "open" : "shut"]."), SPAN_NOTICE("You slide the hatch [judas_open ? "open" : "shut"]."))
 	return TRUE
-
-// Shutting the door shuts out the view unless the hatch is open.
-/obj/structure/simple_door/proc/door_features_closed()
-	if (judas_open && !override_opacity)
-		opacity = FALSE
 
 // ---- pet door -------------------------------------------------------------------------
 
