@@ -1090,6 +1090,7 @@
 #include "code\modules\1713\leader_orders.dm"
 #include "code\modules\1713\military_music.dm"
 #include "code\modules\1713\light_fuel.dm"
+#include "code\modules\1713\limber.dm"
 #include "code\modules\1713\liminal\liminal_round.dm"
 #include "code\modules\1713\location_blurb.dm"
 #include "code\modules\1713\mags_fallout.dm"
