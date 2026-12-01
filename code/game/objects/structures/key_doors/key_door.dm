@@ -76,6 +76,7 @@ var/list/nonbreaking_types = list(
 		to_chat(H, SPAN_NOTICE("You pick the lock."))
 		log_game("Faction door: [key_name(H)] picked [faction]'s door at [x],[y],[z].")
 		Open()
+		justice_crime_signal(H, "lockpick") // faction_witness.dm
 	else if (prob(60))
 		qdel(W)
 		to_chat(H, SPAN_WARNING("Your lockpick broke!"))

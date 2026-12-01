@@ -101,6 +101,7 @@
 /proc/justice_binding_tick()
 	if (!map)
 		return
+	justice_signal_tick() // faction_witness.dm
 	var/list/exiled = list()
 	var/list/S = map.justice_state()
 	for (var/court in S)

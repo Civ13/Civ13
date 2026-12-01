@@ -277,5 +277,48 @@ var/justice_p_runtime_error = FALSE
 	justice_p_check(("Fine" in sentences) == !!research_node_known(J, "bronze_working") && ("Brand" in sentences) == !!research_node_known(J, "iron_smithing"), "fines and brands follow the judge's era")
 	justice_p_check(!("Brand" in justice_hearing_sentences(justice_law_make("No murder", "criminal", "violence", "Brand", "Ada Reeve", 0), FALSE)), "a brand needs the convict present")
 
+	// Mechanical laws and testimony (faction_witness.dm).
+	var/list/assault = justice_law_make("No assault", "criminal", "violence", "Custody", "Ada Reeve", 0)
+	assault["effective"] = 0
+	R["laws"] += list(assault)
+	justice_p_check(justice_signal_fits(assault, "harm") && !justice_signal_fits(assault, "lockpick"), "a signal must fit the law's class")
+	justice_p_check(!justice_signal_laws("Eagles", "harm").len, "a law signals nothing until it is set to")
+	assault["trigger"] = "harm"
+	justice_p_check(justice_signal_laws("Eagles", "harm").len == 1, "a law in force with a signal is watched")
+	assault["effective"] = recruitment_now() + 1000
+	justice_p_check(!justice_signal_laws("Eagles", "harm").len, "no signal while the law waits to take effect")
+	assault["effective"] = 0
+	assault["trigger"] = "contraband"
+	map.justice_normalize()
+	justice_p_check(!assault["trigger"], "a signal that does not fit the class is dropped on load")
+	assault["trigger"] = "harm"
+	var/room = 0
+	for (var/i in 1 to 25)
+		if (map.justice_signal_room("Eagles"))
+			room++
+	justice_p_check(room == 20, "signals per court are capped each minute")
+	var/inc_id = map.justice_incident("Eagles", "cymiller", "Cy Miller", "No assault", locate(4, 4, 1), list("botanner" = "Bo Tanner"))
+	var/list/inc = R["incidents"][inc_id]
+	justice_p_check(islist(inc) && findtext(justice_incident_facts(inc_id, inc), "Cy Miller was seen breaking No assault"), "a signal writes a witness record")
+	justice_p_check(!map.justice_testify("Eagles", inc_id, "adareeve", "Ada Reeve", "I heard of it"), "only those who saw it may testify")
+	justice_p_check(map.justice_testify("Eagles", inc_id, "botanner", "Bo Tanner", "He struck the miller"), "a witness testifies")
+	justice_p_check(!map.justice_testify("Eagles", inc_id, "botanner", "Bo Tanner", "Again"), "once per witness per incident")
+	var/list/evidence = justice_incident_evidence("Eagles", "cymiller")
+	justice_p_check(evidence.len == 1 && justice_evidence_valid(evidence[1]) && findtext(evidence[1]["facts"], "He struck the miller"), "the record goes on a case as evidence")
+	justice_p_check(!justice_incident_evidence("Eagles", "adareeve").len, "and only against the one seen")
+	var/old_id = map.justice_incident("Eagles", "cymiller", "Cy Miller", "No assault", locate(4, 4, 1), list("botanner" = "Bo Tanner"))
+	R["incidents"][old_id]["at"] = recruitment_now() - 4 * 864000
+	justice_p_check(!map.justice_testify("Eagles", old_id, "botanner", "Bo Tanner", "Late"), "testimony has a filing window")
+	justice_p_check(map.justice_find_false("Eagles", inc_id, "botanner", "Ada Reeve") && !map.justice_perjury_barred("Eagles", "botanner"), "one false finding is recorded")
+	var/third = map.justice_incident("Eagles", "cymiller", "Cy Miller", "No assault", locate(4, 4, 1), list("botanner" = "Bo Tanner"))
+	map.justice_testify("Eagles", third, "botanner", "Bo Tanner", "Lies")
+	map.justice_find_false("Eagles", third, "botanner", "Ada Reeve")
+	var/fourth = map.justice_incident("Eagles", "cymiller", "Cy Miller", "No assault", locate(4, 4, 1), list("botanner" = "Bo Tanner"))
+	justice_p_check(map.justice_perjury_barred("Eagles", "botanner") && !map.justice_testify("Eagles", fourth, "botanner", "Bo Tanner", "More"), "two false findings bar the witness")
+	var/obj/item/weapon/paper/lab = new(locate(5, 5, 1))
+	lab.info = "<b>Fingerprint analysis</b><br>string abc"
+	justice_forensic_evidence(lab, "microscope analysis")
+	justice_p_check(justice_evidence_valid(lab.court_evidence) && findtext(lab.court_evidence["facts"], "string abc"), "forensic reports become court evidence")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")
