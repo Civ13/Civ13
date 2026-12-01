@@ -194,6 +194,23 @@ A vehicle that will not move by itself, with no fuel, a dead engine or a broken 
 
 Examining either vehicle tells you what it tows or what tows it. Boats tow boats the same way; aircraft cannot be towed.
 
+### Half-tracks and soft ground
+
+Wheels bog down on soft ground: snow, mud, flooded ground, standing water and sand. Roads and floors are always firm.
+
+- **Wheels** are **1.6x** slower on soft ground.
+- **Tracks** keep their speed everywhere.
+- **Half-tracks**, with wheels at the front and tracks at the back, are a little slower than wheels on firm ground (1.25x) but much better on soft ground (1.3x).
+
+With **Mechanized Warfare**, the automobile workshop builds an armoured half-track. The vehicle designer also lets you put wheels on some corners and tracks on others.
+
+### Steam traction engine
+
+The **steam traction engine** is a road locomotive. The automobile workshop builds one, or you can assemble it by hand. It has no fuel tank: light the furnace beside the engine, then start it from the driver's wheel.
+
+- It is slow, but it pulls very heavy loads. Tow vehicles behind it with a rope, or hitch a hand cart with **Hitch Cart**.
+- Parked with its engine running, it drives belted machines next to it like a stationary engine.
+
 ### Vehicle papers
 
 A vehicle nobody has registered drives for anyone who sits in it. To make a tank, truck or car yours, **right-click the driver's seat** and choose **Vehicle Papers**.
