@@ -38,16 +38,18 @@ public sealed record RegionCard(string Id, string Name, bool Mainland, RegionRun
 }
 
 public sealed record RunningRevision(string Sha, DateTimeOffset? Committed) {
-    internal static RunningRevision? From(JsonElement world) {
+    public bool LastObserved { get; init; }
+
+    internal static RunningRevision? From(JsonElement world, bool cached) {
         if (!world.TryGetProperty("revision", out var value) || value.ValueKind != JsonValueKind.String ||
                 value.GetString() is not { Length: 40 } sha || !sha.All(char.IsAsciiHexDigitLower)) return null;
         DateTimeOffset? committed = world.TryGetProperty("committed", out var stamp) && stamp.ValueKind == JsonValueKind.Number &&
             stamp.TryGetInt64(out var unix) && unix is > 0 and <= 253402300799 ? DateTimeOffset.FromUnixTimeSeconds(unix) : null;
-        return new(sha, committed);
+        return new(sha, committed) { LastObserved = cached };
     }
 
     public string Describe(DateTimeOffset now, bool full = false) {
-        var text = "commit " + (full ? Sha : Sha[..7]);
+        var text = (LastObserved ? "last observed commit " : "commit ") + (full ? Sha : Sha[..7]);
         if (Committed is not { } committed || committed > now) return text + " (age unknown)";
         var age = now - committed;
         if (age.TotalMinutes < 1) return text + " (less than a minute ago)";
@@ -254,16 +256,23 @@ public static class HostBoard {
 
     // The regions of shard_group.py status that run an action (their action lock is held) or are being
     // handed over to a new build. Only these are locked in the launcher; every other region stays usable.
-    public static IReadOnlySet<string> BusyRegions(string statusOutput) {
+    public static IReadOnlySet<string> BusyRegions(string statusOutput, IReadOnlySet<string>? previous = null) {
         var busy = new HashSet<string>();
         if (LastObject(statusOutput) is not { } document) return busy;
         using (document) {
             var json = document.RootElement;
             if (!Bool(json, "ok") || !json.TryGetProperty("regions", out var regions) || regions.ValueKind != JsonValueKind.Object) return busy;
-            foreach (var region in regions.EnumerateObject().Take(LocalHosting.MaxRegions))
-                if (region.Value.ValueKind == JsonValueKind.Object && (Bool(region.Value, "busy")
-                        || (region.Value.TryGetProperty("standby", out var standby) && standby.ValueKind == JsonValueKind.Object)))
+            foreach (var region in regions.EnumerateObject().Take(LocalHosting.MaxRegions)) {
+                var value = region.Value;
+                var known = value.ValueKind == JsonValueKind.Object;
+                // A partially failed status is not proof that this region settled.
+                // Keep only this region's prior lock; other rows still update.
+                bool incomplete = !known || Str(value, "state") is not ("awake" or "asleep" or "cold" or "stopped");
+                if ((known && (Bool(value, "busy") || (value.TryGetProperty("standby", out var standby)
+                            && standby.ValueKind == JsonValueKind.Object)))
+                        || (incomplete && previous?.Contains(region.Name) == true))
                     busy.Add(region.Name);
+            }
         }
         return busy;
     }
@@ -329,7 +338,7 @@ public static class HostBoard {
         RunningRevision? revision = null;
         if (entry.TryGetProperty("world", out var world) && world.ValueKind == JsonValueKind.Object) {
             if (world.TryGetProperty("clients", out var clients) && clients.ValueKind == JsonValueKind.Number && clients.TryGetInt32(out var count)) players = count;
-            if (listening && state == "awake") revision = RunningRevision.From(world);
+            if (listening && state == "awake") revision = RunningRevision.From(world, Bool(entry, "world_cached"));
             if (Str(world, "error") is { Length: > 0 } worldError) problems.Add(BoardAdvice.WorldError("World error: " + Short(worldError), worldError));
             // gaia_host.py reports ready as 1/0 or true/false.
             loading = world.TryGetProperty("ready", out var ready) && (ready.ValueKind == JsonValueKind.False
@@ -420,9 +429,15 @@ public static class HostBoard {
                 problems.Add(BoardAdvice.BuildFailed("Update build failed" + (error != null ? ": " + Short(error) : ""), error));
                 return (RegionBuild.Failed, "Build failed");
             }
-            if (phase == "ready" && Bool(stage, "pending")) {
-                notes.Add(Str(stage, "install") is { } install && install.StartsWith("not installed") ? Short(install) : "ready to hand over");
-                return (RegionBuild.Built, "Update built");
+            if (phase == "ready") {
+                if (Bool(stage, "pending")) {
+                    notes.Add(Str(stage, "install") is { } install && install.StartsWith("not installed") ? Short(install) : "ready to hand over");
+                    return (RegionBuild.Built, "Update built");
+                }
+                if (stage.TryGetProperty("pending", out var pending) && pending.ValueKind == JsonValueKind.Null) {
+                    notes.Add("use Check status to verify handover readiness");
+                    return (RegionBuild.Behind, "Update staged");
+                }
             }
             if (phase is not ("ready" or "current")) {
                 notes.Add("building update: " + Words(phase));

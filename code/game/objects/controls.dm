@@ -40,6 +40,7 @@
 					G.density = TRUE
 					G.opacity = TRUE
 					los_invalidate(G, TRUE)
+					G.refresh_gate_lighting()
 			else
 				user.visible_message("<span class='warning'>[user] opens the blast doors!</span>",
 									"<span class='notice'>You open the blast doors.</span>",
@@ -54,6 +55,7 @@
 					G.density = FALSE
 					G.opacity = FALSE
 					los_invalidate(G, TRUE)
+					G.refresh_gate_lighting()
 
 /obj/structure/gatecontrol/blastcontrol/garage
 	name = "garage shutter control"
@@ -75,6 +77,7 @@
 					G.density = TRUE
 					G.opacity = TRUE
 					los_invalidate(G, TRUE)
+					G.refresh_gate_lighting()
 			else
 				user.visible_message("<span class='warning'>[user] opens the shutters!</span>",
 									"<span class='notice'>You open the shutters.</span>",
@@ -88,6 +91,7 @@
 					G.density = FALSE
 					G.opacity = FALSE
 					los_invalidate(G, TRUE)
+					G.refresh_gate_lighting()
 
 /obj/structure/gatecontrol/sandstone
 	name = "gate control"
@@ -252,6 +256,12 @@
 							"<span class='warning'>You hit \the [src] uselessly!</span>",
 							"You hear something being hit!")
 		..()
+
+/obj/structure/gate/blast/proc/refresh_gate_lighting()
+	var/turf/T = loc
+	if (isturf(T))
+		T.recalc_atom_opacity()
+		T.reconsider_lights()
 
 /obj/structure/gate/blast/garage
 	name = "garage shutter"

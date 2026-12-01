@@ -98,6 +98,15 @@
 	furniture_refund_upholstery(previous, site)
 	return TRUE
 
+/obj/item/furniture_project/proc/remove_project_upholstery(index, turf/site)
+	var/previous = index == 1 ? design_part_a : design_part_b
+	if (!furniture_refund_upholstery(previous, site))
+		return
+	if (index == 1)
+		design_part_a = null
+	else
+		design_part_b = null
+
 /obj/item/furniture_project/proc/site_clear(mob/living/human/H, turf/T)
 	if (!istype(T, /turf/floor) || T.density || is_open_water(T) || istype(T, /turf/floor/space) || istype(T, /turf/floor/lava) || vessel_building_deck_at(H) || train_deck_at(T))
 		return FALSE
@@ -155,8 +164,8 @@
 			if ("Frame")
 				var/shape = WWinput(H, "Which frame do you want to make?", "Frame", design_shape, list("Chair", "Bed", "Stool"))
 				if (ready(H, origin, save_epoch) && furniture_project_body(shape))
-					if (shape == "Stool" && design_part_b && furniture_refund_upholstery(design_part_b, origin))
-						design_part_b = null
+					if (shape == "Stool" && design_part_b)
+						remove_project_upholstery(2, origin)
 					design_shape = shape
 			if ("Wood finish")
 				var/finish = WWinput(H, "Choose a finish for the frame.", "Wood finish", design_finish, list("Natural", "Honey", "Dark"))
@@ -166,12 +175,7 @@
 				var/part = WWinput(H, "Which part should be left bare?", "Remove upholstery", null, slots)
 				var/index = slots.Find(part)
 				if (index && !cut && ready(H, origin, save_epoch))
-					var/previous = index == 1 ? design_part_a : design_part_b
-					if (furniture_refund_upholstery(previous, origin))
-						if (index == 1)
-							design_part_a = null
-						else
-							design_part_b = null
+					remove_project_upholstery(index, origin)
 			if ("Cut parts")
 				if (WWinput(H, "Cutting locks this design. Cut the parts?", "Cut parts", "Keep designing", list("Keep designing", "Cut parts")) == "Cut parts")
 					cut_parts(H, origin, save_epoch)

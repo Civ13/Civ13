@@ -43,6 +43,9 @@ def project(source, signature, env, fields):
         counted = re.fullmatch(r'for \(var/(\w+) = 1, \1 <= ([\w.]+)\.len, \1\+\+\)', line)
         if counted:
             line = 'for '+counted[1]+' in py_range(1, len('+counted[2]+')+1):'
+        numeric_range = re.fullmatch(r'for \(var/(\w+) in 1 to ([\w.]+(?: - \d+)?)\)', line)
+        if numeric_range:
+            line = 'for '+numeric_range[1]+' in py_range(1, ('+numeric_range[2]+')+1):'
         loop = re.fullmatch(r'for \(var/(?:[\w]+/)*(\w+) in (.+)\)', line)
         if loop:
             line = 'for '+loop[1]+' in dm_iter('+loop[2].replace('range(', 'scene_range(')+'):'
@@ -153,6 +156,21 @@ class Geometry(unittest.TestCase):
                             Keyed({self.tree: bounds(root_x=6)}), Keyed({other: bounds()}),
                             Keyed({self.tree: bounds(), other: bounds()})]:
             self.assertFalse(a.same_geometry(self.snapshot(tree_bounds=tree_bounds)))
+
+    def test_empty_scan_and_last_blocker(self):
+        empty = self.snapshot(blockers=DMList())
+        self.assertTrue(empty.same_geometry(self.snapshot(blockers=DMList())))
+        self.assertFalse(empty.same_geometry(self.snapshot()))
+        self.assertFalse(self.snapshot().same_geometry(empty))
+
+        for count in (1, 2, 16, 17, 64, 196):
+            with self.subTest(count=count):
+                def blockers(final_offset=0):
+                    return DMList(cell(i//15, i%15, self.wall, dx=final_offset if i == count-1 else 0)
+                                  for i in range(count))
+                a = self.snapshot(blockers=blockers())
+                self.assertTrue(a.same_geometry(self.snapshot(blockers=blockers())))
+                self.assertFalse(a.same_geometry(self.snapshot(blockers=blockers(0.0625))))
 
     def test_owner_and_bound_comparisons_are_not_redundant(self):
         source = CORE.read_text()

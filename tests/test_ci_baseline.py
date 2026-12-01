@@ -53,6 +53,13 @@ def fixtures(paths=('README.md',)):
 
 
 class BaselinePolicyTests(unittest.TestCase):
+    def test_gate_controls_keep_conservative_fallback(self):
+        path = 'code/game/objects/controls.dm'
+        impact = ci.impact([path])
+        self.assertIn('Unmapped impact: ' + path, impact['fallback_reasons'])
+        self.assertIn('Affected input: ' + path, impact['suites']['door_lighting']['reason'])
+        self.assertTrue(all(suite['selected'] for suite in impact['suites'].values()))
+
     def test_outhouse_occupancy_suite_is_bounded_and_selected(self):
         name = 'outhouse_occupancy'
         suite = ci.SUITES[name]

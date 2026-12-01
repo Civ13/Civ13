@@ -325,10 +325,10 @@
 
 // Hay bales supplement pasture, including when all nearby grass is grazed down.
 /mob/living/simple_animal/proc/seek_hay_bale()
-	var/list/nearby = range(6, src)
+	// Let the engine filter the scan. Only look up pasture if a bale exists.
 	var/obj/structure/hay_bale/closest
 	var/closest_distance = 7
-	for (var/obj/structure/hay_bale/B in nearby)
+	for (var/obj/structure/hay_bale/B in range(6, src))
 		if (QDELETED(B) || B.hay_left < 1)
 			continue
 		var/distance = get_dist(src, B)
@@ -337,7 +337,7 @@
 			closest_distance = distance
 	if (!closest)
 		return FALSE
-	for (var/turf/floor/F in nearby)
+	for (var/turf/floor/F in range(6, src))
 		if (F.pasture_ready())
 			return FALSE
 	// A failed nearby-hay roll should not send the animal away from its food.

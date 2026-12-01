@@ -189,8 +189,7 @@ var/global/region_ooc_next_poll = 0
 	oocdiary << line
 	return TRUE
 
-// Called by the radio process once a second: posts queued lines and shows
-// lines from the other regions.
+// Called by the radio process: posts queued lines and reports when its inbox is due.
 /proc/region_ooc_tick()
 	if (!region_ooc_linked())
 		region_ooc_outbound_queue.Cut()
@@ -217,11 +216,13 @@ var/global/region_ooc_next_poll = 0
 	if (world.time < region_ooc_next_poll)
 		return
 	region_ooc_next_poll = world.time + REGION_OOC_POLL_INTERVAL
-	var/list/answer = transfer_bridge.request("/ooc/inbox", list())
-	if (!islist(answer) || !answer["ok"] || !islist(answer["result"]) || !islist(answer["result"]["envelopes"]))
+	return TRUE // the shared poll can now receive this channel
+
+/proc/region_ooc_take_inbox(list/envelopes)
+	if (!islist(envelopes))
 		return
 	var/count = 0
-	for (var/list/envelope in answer["result"]["envelopes"])
+	for (var/list/envelope in envelopes)
 		if (++count > REGION_OOC_RECEIVE_LIMIT)
 			break
 		region_ooc_receive(envelope)

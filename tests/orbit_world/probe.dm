@@ -2119,16 +2119,39 @@ var/global/orbit_failures = 0
 /datum/transfer_bridge/probe_strikes
 	var/list/fired = list()
 	var/list/incoming = list()
+	var/list/claimed = list()
+	var/list/finished = list()
+	var/refuse_prepare = FALSE
+	var/miss_commit = FALSE
+	var/list/committed = list()
 
 /datum/transfer_bridge/probe_strikes/request(path, list/body)
 	switch (path)
-		if ("/strike/send")
-			fired += list(body["envelope"])
-			return list("ok" = 1, "result" = list("id" = "probe-strike"))
-		if ("/strike/inbox")
+		if ("/orbit-actions/prepare")
+			if (refuse_prepare)
+				return null
+			var/list/envelope = body["envelope"]
+			envelope["id"] = body["id"]
+			fired += list(envelope)
+			return list("ok" = 1, "result" = list("state" = "prepared"))
+		if ("/orbit-actions/commit")
+			committed += body["id"]
+			if (miss_commit)
+				return null
+			return list("ok" = 1, "result" = list("state" = "queued"))
+		if ("/orbit-actions/inbox")
 			var/list/due = incoming
 			incoming = list()
-			return list("ok" = 1, "result" = list("envelopes" = due))
+			return list("ok" = 1, "result" = list("actions" = due))
+		if ("/orbit-actions/claim")
+			var/id = body["id"]
+			var/granted = id && !(id in claimed)
+			if (granted)
+				claimed += id
+			return list("ok" = 1, "result" = list("granted" = granted))
+		if ("/orbit-actions/finish")
+			finished[body["id"]] = body["state"]
+			return list("ok" = 1, "result" = list("state" = body["state"]))
 	return list("ok" = 1, "result" = list())
 
 // Orbital artillery (orbit_artillery.dm): the battery on a station plane, its
@@ -2179,7 +2202,15 @@ var/global/orbit_failures = 0
 	B.shells = 6
 	orbit_check("battery refuses a sleeping world", findtext("[B.fire(null, "spotter", "moon", 30, 12)]", "not below") ? 1 : 0, 1)
 	orbit_check("battery refuses the rail yard", findtext("[B.fire(null, "imagery", "railyard", 30, 12)]", "not below") ? 1 : 0, 1)
+	agent.refuse_prepare = TRUE
+	orbit_check("lost prepare response spends no ammo", findtext("[B.fire(null, "spotter", "gaia", 30, 12)]", "No shells") && B.shells == 6 ? 1 : 0, 1)
+	agent.refuse_prepare = FALSE
+	agent.miss_commit = TRUE
 	orbit_check("spotter salvo fires", "[B.fire(null, "spotter", "gaia", 30, 12)]", "")
+	orbit_check("lost commit response keeps a pending action", B.strike_needs_commit ? 1 : 0, 1)
+	agent.miss_commit = FALSE
+	B.process()
+	orbit_check("commit retry keeps the same ID", agent.committed[1] == agent.committed[2] && !B.strike_needs_commit ? 1 : 0, 1)
 	orbit_check("a salvo spends three shells", B.shells, 3)
 	orbit_check("spotter cooldown", B.cooldown, 600)
 	orbit_check("battery cools before firing again", findtext("[B.fire(null, "imagery", "gaia", 30, 12)]", "cooling") ? 1 : 0, 1)
@@ -2234,6 +2265,14 @@ var/global/orbit_failures = 0
 	orbit_artillery_tick()
 	var/obj/effect/orbital_strike/S = locate() in locate(30, 12, 1)
 	orbit_check("the strike arrives and starts its warning", S ? S.left : 0, 30)
+	orbit_check("scheduling is acknowledged", agent.finished[spotter["id"]], "scheduled")
+	agent.incoming = list(spotter)
+	orbit_artillery_next_poll = 0
+	orbit_artillery_tick()
+	var/strikes = 0
+	for (var/obj/effect/orbital_strike/duplicate in locate(30, 12, 1))
+		strikes++
+	orbit_check("repeat claim does not schedule again", strikes, 1)
 	if (S)
 		processing_objects -= S
 		qdel(S)

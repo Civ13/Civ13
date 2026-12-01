@@ -91,9 +91,9 @@ seconds by the factory process:
   (including one on the pipe's own tile); a closed valve joins nothing. Pipes
   reuse the existing atmospheric pipe sprites and redraw as straight runs,
   bends and junctions.
-- Pipes hold no reagents. A network is rebuilt only when a pipe, valve, pump,
-  tank or intake changes, and at least once a minute so machines placed next to
-  pipes join it. Networks are runtime-only and rebuilt after load.
+- Pipes hold no reagents. Networks are runtime-only and rebuilt after load.
+  Topology changes prompt a rebuild; a periodic audit catches changes that do
+  not go through a normal placement or movement hook.
 - Each step, a network with powered pumps moves 20 units per pump. Sinks
   (refinery feed, engine fuel tanks, filling barrel stations) take first, from
   sources (oil well barrels, refinery output barrels, water intakes, draining
@@ -120,6 +120,17 @@ process tick while running, turning itself off when it runs dry. The ordinary
 sink and shower still never run out. In space settlements the water recycler
 is a pipe source and the electrolyser a pipe sink, so modules can share water
 (`code/modules/space/self_sufficiency.dm`).
+
+A lone valve change rewalks only the connected runs it can split or join.
+Batched, unscoped, or ambiguous topology changes use the full rebuild. The
+periodic repair pass starts every 60 seconds at the normal cadence, never
+overlaps itself, and checks up to 32 pipe neighborhoods per two-second fluid
+step. At most one initial 60-second wait plus about two seconds per batch is
+needed to reach a pipe in a quiet, stable registry. The pass still catches
+unreported movement and lost fittings without rebuilding unchanged networks
+or redrawing their pipes. A reported topology edit is applied on the next
+fluid step, or earlier if a washing machine requests a fresh topology. Flow
+and network state stay on schedule while a quiet run is being inspected.
 
 ## Phase 2 as built
 

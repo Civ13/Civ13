@@ -106,20 +106,34 @@ class RegionOoc(unittest.TestCase):
 
     def test_rides_the_radio_process_before_the_relay_gate(self):
         fire = proc(RELAY, '/process/civ_radio_relay/fire')
-        self.assertLess(fire.index('region_ooc_tick()'), fire.index('if (!on_air.len)'))
+        self.assertLess(fire.index('region_ooc_tick()'), fire.index('if (on_air.len)'))
         tick = proc(OOC, '/proc/region_ooc_tick')
         exchange = proc(OOC, '/proc/region_ooc_exchange')
         self.assertIn('"/ooc/send"', exchange)
-        self.assertIn('"/ooc/inbox"', exchange)
+        self.assertIn('return TRUE', exchange)
+        self.assertIn('region_ooc_receive(envelope)', proc(OOC, '/proc/region_ooc_take_inbox'))
         # One OOC exchange at a time, and the inbox is polled every few seconds,
         # so a stalled agent cannot pile up rust_g requests (Rail Yard, 2026-11-08).
         self.assertLess(tick.index('if (region_ooc_busy)'), tick.index('region_ooc_exchange()'))
-        self.assertLess(exchange.index('region_ooc_next_poll'), exchange.index('"/ooc/inbox"'))
+        self.assertLess(exchange.index('region_ooc_next_poll'), exchange.index('return TRUE'))
         bridge = proc(read('code/modules/persistence/transfer_bridge.dm'), '/datum/transfer_bridge/proc/request')
         self.assertIn('TRANSFER_BRIDGE_ABANDONED_LIMIT', bridge)
         self.assertIn('abandoned += R', bridge)
         self.assertIn('shard_group.enabled', proc(OOC, '/proc/region_ooc_linked'))
         self.assertIn('region_ooc_linked()', proc(OOC, '/proc/region_ooc_enabled'))
+
+    def test_batch_routes_each_channel_and_only_uses_legacy_after_404(self):
+        fire = proc(RELAY, '/process/civ_radio_relay/fire')
+        self.assertIn('if (on_air.len)\n\t\tchannels += "radio"', fire)
+        self.assertIn('poll_message_inboxes(channels)', fire)
+        poll = proc(RELAY, '/process/civ_radio_relay/proc/poll_message_inboxes')
+        self.assertIn('if (http_meta["status"] != 404)\n\t\t\treturn', poll)
+        self.assertLess(poll.index('"/messages/inbox"'), poll.index('"/[channel]/inbox"'))
+        self.assertLess(poll.index('http_meta["status"] != 404'), poll.index('"/[channel]/inbox"'))
+        self.assertIn('legacy_inbox_until = world.time + 60 SECONDS', poll)
+        dispatch = proc(RELAY, '/process/civ_radio_relay/proc/take_message_inbox')
+        for channel in ('ooc', 'asay', 'announce'):
+            self.assertIn(f'if ("{channel}")\n\t\t\treturn region_{channel}_take_inbox(envelopes)', dispatch)
 
     def test_lines_said_before_the_round_wait_instead_of_dropping(self):
         # Val's Rail Yard line during the save load never left (2026-11-08).

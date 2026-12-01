@@ -892,21 +892,24 @@ class Host:
         except (OSError, RuntimeError, ValueError):
             return None
 
-    def status(self):
-        frozen = self.frozen()
+    def status(self, observed_world=None):
+        """Use an explicit non-probing reader for the host service snapshot."""
+        cached = observed_world is not None
+        frozen = self.frozen(reconcile=False) if cached else self.frozen()
+        busy = self.lock.exists if cached else self.busy
         if frozen:  # a frozen world cannot answer, and probing it only queues a connection
             return {'port': self.config['port'], 'listening': True, 'state': 'asleep', 'frozen': frozen,
-                    'operation': self.read_state() or None, 'busy': self.busy(),
+                    'operation': self.read_state() or None, 'busy': busy(),
                     'lifecycle_token': self.token() is not None}
         listening = self.platform.listening(self.config['port'])
-        world = self.world() if listening else None
-        cold = None if listening else self.cold()
+        world = (self.world() if observed_world is None else observed_world()) if listening else None
+        cold = None if listening else (self.read_json(self.cold_file) if cached else self.cold())
         # awake: running; asleep: frozen in memory; cold: down, starts from its save
         # when woken; stopped: down on purpose, wakes are refused.
-        busy = self.busy()  # before the state is read: releasing a dead action's lock records it as failed
+        held = busy()  # live diagnostics may record a dead action before reading operation.json
         report = {'port': self.config['port'], 'listening': listening,
                   'state': 'awake' if listening else ('cold' if cold else 'stopped'),
-                  'operation': self.read_state() or None, 'busy': busy,
+                  'operation': self.read_state() or None, 'busy': held,
                   'lifecycle_token': self.token() is not None}
         if cold:
             report['cold'] = cold
@@ -919,10 +922,13 @@ class Host:
             watchdog['restarts'] = [moment for moment in watchdog.get('restarts', [])
                                     if type(moment) is int and now - moment < WATCHDOG_WINDOW_SECONDS]
             report['watchdog'] = watchdog
-        history = self.recent_history(10)
-        if history:
-            report['history'] = history
+        if not cached:
+            history = self.recent_history(10)
+            if history:
+                report['history'] = history
         if world:
+            if cached:
+                report['world_cached'] = True
             report['world'] = {key: world.get(key) for key in
                                ('ready', 'busy', 'clients', 'map', 'generation', 'revision', 'error')}
             # A staged build or a checkout can be newer than the process answering here.
@@ -1048,7 +1054,7 @@ class Host:
         boot = getattr(self.platform, 'boot_time', lambda: None)()
         return boot is not None and moment is not None and boot > moment + 60
 
-    def frozen(self):
+    def frozen(self, reconcile=True):
         """The freeze record while the frozen process still exists, else None.
 
         A frozen process that is gone (the machine was powered down or it was killed)
@@ -1062,6 +1068,8 @@ class Host:
         if (isinstance(state, dict) and type(state.get('pid')) is int and self.platform.alive(state['pid'])
                 and not self.booted_since(state.get('frozen_at'))):
             return state
+        if not reconcile:
+            return None
         if isinstance(state, dict) and not self.platform.listening(self.config['port']):
             self.write_json(self.cold_file, {'frozen_at': state.get('frozen_at'), 'pid': state.get('pid'),
                                              'detected_at': int(self.platform.now())})
@@ -1470,6 +1478,7 @@ class Host:
             return None, self.check_crash()
         self.down_since = None
         world = self.world()
+        self.launcher_world = (time.monotonic(), world) if world else None
         hung = self.check_hang(world)
         if hung is not None:
             return None, hung
@@ -1520,6 +1529,7 @@ class Host:
 
     # -- watchdog --------------------------------------------------------------
     def forget_answers(self):
+        self.launcher_world = None
         self.listening_since = None
         self.last_answer = None
         self.last_busy = False
@@ -2236,6 +2246,16 @@ def region_host(config):
     return shard_group_module().RegionHost(config)
 
 
+class SnapshotPlatform(Platform):
+    """Read one OS socket table for every row, never connect to a game port."""
+
+    def __init__(self):
+        self.listeners = {row[0] for row in self.tcp_rows() if row[2] == 'LISTENING'}
+
+    def listening(self, port):
+        return port in self.listeners
+
+
 class GroupWatch:
     """One group config the host service serves: its region hosts, its supervisor, and a
     check that loads the file again when it changes (a region moved to another port, or
@@ -2260,9 +2280,39 @@ class GroupWatch:
         return status.st_mtime_ns, status.st_size
 
     def load(self):
-        self.group = self.shard_group.load_group(self.path)
-        self.hosts = [host for _, host in self.shard_group.hosts(self.group)]
+        signature = self.signature()
+        group = self.shard_group.load_group(self.path)
+        hosts = [host for _, host in self.shard_group.hosts(group)]
+        # If load_group persisted automatically allocated ports, the next reload
+        # will pair the report with the final config bytes.
+        self.snapshot_source = (group, hosts, signature)
+        self.group, self.hosts = group, hosts
         self.record()
+
+    def signature(self):
+        return hashlib.sha256(Path(self.path).read_bytes()).hexdigest()
+
+    def publish_launcher_status(self, observe, wall=time.time):
+        group, hosts, signature = self.snapshot_source
+        root = Path(group['root'])
+        if not root.is_absolute() or signature != self.signature():
+            return False
+        views = observe(hosts)
+        if views is None:  # config reloaded or refused by the doorman
+            return False
+        sampled = int(wall())
+        report = dict(self.shard_group.group_status(group, platform=SnapshotPlatform(), observations=views), ok=True)
+        if signature != self.signature():
+            return False
+        target = root / 'launcher-host-status.json'
+        temporary = target.with_suffix('.tmp')
+        payload = json.dumps({'schema': 1, 'sampled_at': sampled,
+                              'config_sha256': signature, 'status': report}) + '\n'
+        if len(payload) > 8 * 1024 * 1024:
+            return False
+        temporary.write_text(payload, encoding='utf-8')
+        replace_file(temporary, target)
+        return True
 
     def record(self):
         try:

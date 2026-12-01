@@ -238,7 +238,11 @@ python3 tools/transfer_storage/coordinator.py --db coordinator.sqlite --group pi
 
 The coordinator relays every five seconds (`--interval`). A pass that can't
 reach an agent is reported on stderr, and that agent's outbox waits for the
-next pass.
+next pass. The ledger, home and shared-record work still has one writer.
+The radio and optional Gateway workers read committed authority from
+separate read-only WAL connections. A busy or mismatched authority or a
+missing peer can still make a Gateway lookup unavailable; the worker does
+not route on partial evidence.
 
 ## Cross-region radio
 
@@ -247,16 +251,28 @@ network key (`docs/cross-shard-radio.md`). `radio.py` keeps an in-memory ring
 of 200 envelopes per direction, each deliverable for 30 seconds, and the relay
 heartbeats of this region and its peers. The world posts `/radio/send` (or
 `/radio/send_batch` with up to 50 envelopes, checked one by one) and
-`/radio/heartbeat` and polls `/radio/inbox` and `/radio/status`; the
+`/radio/heartbeat` and polls `/messages/inbox` and `/radio/status`; the
 coordinator drains `/radio/outbox` and fans each envelope out to every other
 region's `/radio/deliver` once a second (`--radio-interval`, never longer than
-`--interval`). Nothing touches the SQLite ledger: a restart loses what was in
-flight, duplicates, stale envelopes, wrong-group envelopes and envelopes from
-unknown or self regions are dropped and counted in `/radio/status`.
+`--interval`) when agents answer promptly. Fetches and deliveries each run
+in bounded parallel batches (at most 12 requests in flight per phase);
+a slow wave can delay the next radio sweep but does not block Gateway or
+ledger work. The outboxes are still best-effort and do not write the SQLite
+ledger: a restart loses what was in flight. Duplicates, stale envelopes,
+wrong-group envelopes and envelopes from unknown or self regions are dropped
+and counted in `/radio/status`.
+
+The game requests only due inboxes in a single `/messages/inbox` POST
+(`channels`: radio, ooc, asay, or announce). Each stays distinct and keeps
+any unread FIFO remainder within the existing ring size and expiry. A poll
+takes up to 50 lines per channel (20 announcements) and at most 128 KiB of
+encoded messages per channel. The world requests radio only with an operational
+relay and falls back to individual inbox routes when an older agent returns
+404. An ordinary timeout does not trigger fallback.
 
 OOC chat is shared by every region of the group the same way, in its own ring
 and without relay stations (`code/modules/persistence/region_ooc.dm`). The
-world posts each OOC line said there to `/ooc/send` and polls `/ooc/inbox`;
+world posts each OOC line said there to `/ooc/send` and requests the OOC inbox;
 the coordinator's radio pass carries the lines in the `ooc` list of
 `/radio/outbox` and `/radio/deliver`. Only the region a line was said in posts
 it to Discord, so CivilizationBot sees it once; receiving regions show it
@@ -277,12 +293,25 @@ Admin announcements (Announce (All Regions),
 Receiving worlds show the announcement to all their players. Like radio, a
 region that is down or asleep misses it; nothing is queued for it.
 
-Orbital strikes (`code/modules/space/orbit_artillery.dm`) ride a third ring.
-A station's battery posts one to `/strike/send` naming the region it fires
-on; the coordinator's radio pass carries it in the `strikes` list and hands it
-only to that region's `/radio/deliver`, and that world polls
-`/strike/inbox`. The target world decides whether the strike lands. Like a
-chat line, a strike in flight is lost if an agent restarts.
+Orbital actions (`code/modules/space/orbit_artillery.dm`) have a separate,
+durable `/orbit-actions/*` protocol. The battery reserves an action ID with
+its local agent before spending shells, then commits the same ID. A failed
+reservation does not launch or spend anything. The coordinator retries the
+same action until the target returns a final state; the target agent stores
+the receipt before permitting one world claim. The world confirms scheduling
+or rejects a failed aim. Examining the battery shows the last action's status
+and ID; scheduling does not confirm impact.
+
+A world has 30 seconds to claim an action. It never wakes for an action.
+If a world loses its reply or stops after claiming, the action is not played
+back; it reports an uncertain outcome rather than risking duplicate effects.
+Agents keep action receipts for up to seven days, with bounded queues. The
+database receipt is not atomic with either game's world save: after a world
+rollback, shell debits or world effects may also roll back. There is no
+automatic refund after commit. During rolling updates, old agents do not
+accept reservations, and old coordinators/worlds cannot claim the new
+protocol; actions expire rather than falling back to best-effort dispatch.
+The legacy ring remains only for worlds still on the previous protocol.
 
 ## Two-region pilot (phase 3)
 
