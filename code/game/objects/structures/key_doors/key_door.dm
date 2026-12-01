@@ -33,6 +33,8 @@ var/list/nonbreaking_types = list(
 /obj/structure/simple_door/key_door/faction_door/proc/faction_door_admits(mob/living/human/H)
 	if (!istype(H))
 		return FALSE
+	if (justice_door_refuses(H, faction)) // exiled by this faction's court
+		return FALSE
 	return H.civilization == faction || papers_admit(H, faction, admits)
 
 /obj/structure/simple_door/key_door/faction_door/door_hand_locked(mob/user)

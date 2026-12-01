@@ -233,5 +233,49 @@ var/justice_p_runtime_error = FALSE
 	R["civil_fee"] = 999
 	justice_p_check(map.justice_civil_fee("Eagles") == 50, "filing fees are capped")
 
+	// Binding effects (faction_binding.dm).
+	map.justice_sentence("Eagles", "cymiller", "Cy Miller", "No robbery", "Exile", 3, "Ada Reeve")
+	justice_p_check(justice_exiled_at("cymiller", locate(3, 3, 1)) == "Eagles" && !justice_exiled_at("cymiller", locate(20, 20, 1)), "exile binds only on the court's land")
+	justice_p_check(findtext(justice_exile_refusal(A, locate(3, 3, 1)), "exiled from the land of Eagles") && !justice_exile_refusal(L, locate(3, 3, 1)), "an exile cannot build, trade or claim a bed there")
+	justice_p_check(justice_door_refuses(A, "Eagles") && !justice_door_refuses(A, "Wolves"), "the exiling faction's doors refuse them")
+	justice_p_check(!justice_outlaw_at(A, locate(3, 3, 1)), "an exile is not yet an outlaw")
+	A.justice_exile_court = "Eagles"
+	A.justice_exile_minutes = 2
+	justice_p_check(justice_outlaw_at(A, locate(3, 3, 1)) == "Eagles" && !justice_outlaw_at(A, locate(20, 20, 1)), "an exile who stays counts as an outlaw there only")
+	A.justice_exile_court = null
+	A.justice_exile_minutes = 0
+	map.justice_pardon("Eagles", "cymiller", "Ada Reeve")
+	map.justice_sentence("Eagles", "cymiller", "Cy Miller", "theft", "Fine", 20, "Bo Tanner")
+	map.justice_fines_overdue("Eagles")
+	justice_p_check(isnum(R["fine_due"]["cymiller"]) && !R["warrants"]["cymiller"], "a new fine starts its clock")
+	R["fine_due"]["cymiller"] = recruitment_now() - 4 * 864000
+	map.justice_fines_overdue("Eagles")
+	justice_p_check(islist(R["warrants"]["cymiller"]) && findtext(R["warrants"]["cymiller"][2], "unpaid fine"), "an unpaid fine becomes a warrant after three days")
+	map.justice_pardon("Eagles", "cymiller", "Ada Reeve")
+	map.justice_normalize()
+	justice_p_check(!R["fine_due"]["cymiller"], "a paid or pardoned fine stops its clock")
+	map.justice_sentence("Eagles", "cymiller", "Cy Miller", "murder", "Outlawry", 0, "Bo Tanner")
+	R["bounties"]["cymiller"] = list("Cy Miller", 50, "Ada Reeve")
+	R["bounties"]["nobody"] = list("Nobody", 50, "Ada Reeve")
+	map.justice_normalize()
+	justice_p_check(islist(R["bounties"]["cymiller"]) && !R["bounties"]["nobody"], "a bounty lasts only while its outlaw does")
+	map.justice_mark("Eagles", "cymiller", "Cy Miller", "theft")
+	var/list/marks = justice_mark_lines(A, L)
+	justice_p_check(marks.len == 1 && findtext(marks[1], "court mark of Eagles"), "members see the court mark")
+	var/mob/living/human/justice_probe/W = justice_p_member("Di Wolfe", "diwolfe", 13)
+	W.civilization = "Wolves"
+	justice_p_check(!justice_mark_lines(A, W).len, "strangers do not")
+	map.justice_pardon("Eagles", "cymiller", "Ada Reeve")
+	justice_p_check(!R["bounties"]["cymiller"] && !R["marks"]["cymiller"], "a pardon ends bounties and marks")
+	var/obj/item/weapon/branding_iron/iron = new(locate(5, 5, 1))
+	justice_p_check(!iron.is_branding_hot(), "a branding iron starts cold")
+	iron.hot_until = world.time + 100
+	J.probe_hand = iron
+	justice_p_check(iron.is_branding_hot(), "heated, it can brand")
+	J.probe_hand = null
+	var/list/sentences = justice_hearing_sentences(justice_law_make("No murder", "criminal", "violence", "Brand", "Ada Reeve", 0), TRUE, J)
+	justice_p_check(("Fine" in sentences) == !!research_node_known(J, "bronze_working") && ("Brand" in sentences) == !!research_node_known(J, "iron_smithing"), "fines and brands follow the judge's era")
+	justice_p_check(!("Brand" in justice_hearing_sentences(justice_law_make("No murder", "criminal", "violence", "Brand", "Ada Reeve", 0), FALSE)), "a brand needs the convict present")
+
 	map.justice_rename("Eagles", "Hawks")
 	justice_p_check(islist(map.justice_state()["Hawks"]) && !map.justice_state()["Eagles"], "the court follows a faction rename")

@@ -152,6 +152,9 @@ var/global/province_stake_cached_at = 0
 	var/turf/T = get_turf(B)
 	if (!province_name_at(T))
 		return "your bed is in no province"
+	var/exiled = justice_exiled_at(account, T)
+	if (exiled)
+		return "you are exiled from the land of [justice_court_name(exiled)]"
 	if (!province_near_faction_seat(faction, T))
 		return "your bed is not within [STAKE_HALL_RANGE] tiles of a hall of [faction] or on its land"
 	var/list/act = province_activity_of(account)

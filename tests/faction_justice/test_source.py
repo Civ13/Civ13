@@ -84,7 +84,9 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('#define JUSTICE_DAILY_SILVER 1000', cases)
         self.assertIn('justice_cases_normalize(R)', self.text)
         sentences = cases.split('/proc/justice_hearing_sentences(', 1)[1].split('\n/', 1)[0]
-        self.assertIn('if (!present && (sentence in list("Confiscation", "Custody", "Pillory")))', sentences)
+        self.assertIn('if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Brand")))', sentences)
+        self.assertIn('research_node_known(judge, "bronze_working")', sentences)
+        self.assertIn('research_node_known(judge, "iron_smithing")', sentences)
         summon = cases.split('/mob/living/human/proc/justice_summon(', 1)[1].split('\n/', 1)[0]
         self.assertIn('justice_holds_office(target)', summon)
         self.assertIn('research_node_known(src, "papermaking")', summon)
@@ -109,6 +111,26 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('justice_civil_carry_out(faction, id, C, sentence, amount, items, A)', hearing)
         self.assertNotIn('tax', civil.split('/mob/living/human/proc/justice_set_fee(', 1)[1].split('\n/', 1)[0].replace('never taxes', ''))
 
+    def test_binding_effects(self):
+        binding = read('code/game/mob/groups/faction_binding.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_civil.dm"\n#include "code\\game\\mob\\groups\\faction_binding.dm"', read('civ13.dme'))
+        self.assertIn('justice_binding_normalize(R)', self.text)
+        self.assertIn('justice_binding_tick()', read('code/game/mob/groups/faction_custody.dm'))
+        self.assertIn('justice_door_refuses(H, faction)', read('code/game/objects/structures/key_doors/key_door.dm'))
+        self.assertIn('justice_exile_refusal(H, get_turf(H))', read('code/game/mob/groups/faction_permits.dm'))
+        self.assertIn('justice_exile_refusal(src, get_turf(bed))', read('code/modules/persistence/bed_return.dm'))
+        self.assertIn('justice_exiled_at(account, T)', read('code/modules/provinces/province_stake.dm'))
+        self.assertIn("icon('icons/mob/brand_mark.dmi', \"brand\")", read('code/game/mob/living/carbon/human/update_icons.dm'))
+        self.assertIn('justice_mark_lines(src, viewer)', self.text)
+        self.assertIn('An outlaw of [justice_court_name(court)] cannot sue before it.', read('code/game/mob/groups/faction_civil.dm'))
+        self.assertIn('RECIPE: /material/iron/,branding iron,/obj/item/weapon/branding_iron,', read('config/crafting/material_recipes_global.txt'))
+        self.assertIn('"/obj/item/weapon/branding_iron" = "iron_smithing"', read('code/modules/research_tree/research_node.dm'))
+        claim = binding.split('/mob/living/human/proc/justice_claim_bounty(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('(M.handcuffed || M.legcuffed)', claim)
+        self.assertIn('justice_court_near(src)', claim)
+        for define in ('JUSTICE_MARK_DAYS', 'JUSTICE_FINE_DAYS', 'JUSTICE_EXILE_GRACE'):
+            self.assertIn(f'#undef {define}', binding)
+
     def test_papers_escape_player_text(self):
         for proc in ('/proc/justice_warrant_text(', '/proc/justice_judgment_text('):
             body = self.text.split(proc, 1)[1].split('\n/', 1)[0]
@@ -122,7 +144,7 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('if (remedy == "Death" && class != "violence")', books)
         self.assertIn('justice_laws_normalize(R)', self.text)
         trial = read('code/game/mob/groups/faction_court_cases.dm').split('/mob/living/human/proc/justice_hold_hearing(', 1)[1].split('\n/', 1)[0]
-        self.assertIn('justice_hearing_sentences(C["law"], present)', trial)
+        self.assertIn('justice_hearing_sentences(C["law"], present, src)', trial)
         self.assertIn('!(sentence in sentences)', trial)
         for define in ('JUSTICE_LAW_DELAY', 'JUSTICE_ALLOWANCE_START', 'JUSTICE_PROPOSAL_DAYS'):
             self.assertIn(f'#undef {define}', books)

@@ -165,7 +165,8 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"air_crossing_hold" = list(/obj/structure/vehicleparts/axis/aircraft),
 	"hold_started" = list(/obj/item/car_door_hold),
 	"strain_time" = list(/obj/item/car_door_hold),
-	"ashore_since" = list(/obj/structure/vehicle/raft)
+	"ashore_since" = list(/obj/structure/vehicle/raft),
+	"hot_until" = list(/obj/item/weapon/branding_iron)
 )
 
 /proc/persistence_world_time_stamp(datum/D, key)

@@ -93,6 +93,9 @@ var/global/list/faction_permit_kinds = list("build", "trade")
 	if (!ispath(R.result_type, /obj/structure) && !ispath(R.result_type, /obj/covers) && !ispath(R.result_type, /turf))
 		return null
 	var/kind = ispath(R.result_type, /obj/structure/vending/sales) ? "trade" : "build"
+	var/exiled = justice_exile_refusal(H, get_turf(H)) // faction_binding.dm
+	if (exiled)
+		return phase == CRAFT_GUARD_START ? SPAN_WARNING("You cannot [kind == "trade" ? "set up a stall" : "build"] here: [exiled].") : ""
 	var/faction = permit_missing(H, get_turf(H), kind)
 	if (!faction)
 		return null

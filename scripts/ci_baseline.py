@@ -1974,7 +1974,10 @@ SUITES = {
             'code/game/mob/groups/faction_law_books.dm', 'code/modules/admin/courts_admin.dm',
             'code/game/mob/groups/faction_custody.dm', 'code/modules/accolades/accolades.dm',
             'code/game/mob/groups/faction_court_cases.dm', 'code/modules/1713/fingerprint_register.dm',
-            'code/game/mob/groups/faction_civil.dm', 'code/modules/1713/marketplace.dm')},
+            'code/game/mob/groups/faction_civil.dm', 'code/modules/1713/marketplace.dm',
+            'code/game/mob/groups/faction_binding.dm', 'code/game/mob/groups/faction_permits.dm',
+            'code/game/objects/structures/key_doors/key_door.dm', 'code/modules/persistence/bed_return.dm',
+            'code/modules/provinces/province_stake.dm')},
     # Faction offices, powers and elections (the native probe is tests/faction_offices/probe.dm).
     'faction_offices': {'files': ('tests/faction_offices/test_source.py',),
         'paths': ('tests/faction_offices/',), 'shared_paths': (

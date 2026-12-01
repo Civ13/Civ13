@@ -215,12 +215,18 @@
 
 // The sentences open to this hearing: within the law, and those that need the
 // body only when the accused is there.
-/proc/justice_hearing_sentences(list/law, present)
+// judge, when given, limits sentences to their era: fines need metal coinage
+// (bronze working) and brands need iron smithing (faction_binding.dm).
+/proc/justice_hearing_sentences(list/law, present, mob/living/human/judge = null)
 	. = list()
-	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry"))
+	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry", "Brand"))
 		if (!justice_remedy_within(law, sentence))
 			continue
-		if (!present && (sentence in list("Confiscation", "Custody", "Pillory")))
+		if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Brand")))
+			continue
+		if (judge && sentence == "Fine" && !research_node_known(judge, "bronze_working"))
+			continue
+		if (judge && sentence == "Brand" && !research_node_known(judge, "iron_smithing"))
 			continue
 		. += sentence
 
@@ -439,7 +445,7 @@
 	var/costs = 0
 	var/list/items = null
 	if (verdict == found)
-		var/list/sentences = civil ? justice_civil_remedies(C["law"], present) : justice_hearing_sentences(C["law"], present)
+		var/list/sentences = civil ? justice_civil_remedies(C["law"], present) : justice_hearing_sentences(C["law"], present, src)
 		sentence = WWinput(src, "The [civil ? "remedy" : "sentence"]? This law allows up to [lowertext(C["law"]["max"])][present ? "" : "; the accused is absent"].", "Hearing", sentences[1], sentences)
 		if (!(sentence in sentences))
 			return
@@ -480,8 +486,12 @@
 	if (!justice_case_valid(C) || C["state"] != "open" || !justice_court_near(src) || civilization != faction || !justice_can_judge(faction, src, book) || justice_recusal(C, justice_judge_account()))
 		return
 	present = A && !QDELETED(A) && get_dist(src, A) <= JUSTICE_CASE_RANGE && faction_roster_account(A) == C["account"]
-	if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Return of goods")))
+	if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Return of goods", "Brand")))
 		to_chat(src, SPAN_WARNING("[C["name"]] is no longer before the court."))
+		return
+	var/obj/item/weapon/branding_iron/iron = get_active_hand()
+	if (sentence == "Brand" && (!istype(iron) || !iron.is_branding_hot()))
+		to_chat(src, SPAN_WARNING("Hold a hot branding iron in your hand to carry out a brand."))
 		return
 	var/line
 	if (verdict == found)
@@ -590,6 +600,14 @@
 			return "to forfeit [english_list(names)]"
 		if ("Exile")
 			return map.justice_sentence(court, C["account"], C["name"], C["law"]["text"], "Exile", amount, real_name)
+		if ("Brand")
+			if (!justice_apply_brand(court, A)) // faction_binding.dm
+				return "sentenced to a brand, but it was not carried out"
+			map.justice_mark(court, C["account"], C["name"], C["law"]["text"])
+			map.justice_log(court, "[real_name] found [C["name"]] guilty of [C["law"]["text"]] and branded them.")
+			var/list/R = map.justice_record(court)
+			R["warrants"] -= C["account"]
+			return "branded, and carries the court's mark"
 	return map.justice_sentence(court, C["account"], C["name"], C["law"]["text"], sentence, amount, real_name)
 
 // --- The accused: Court Summons -----------------------------------------------------------------
@@ -604,9 +622,12 @@
 	if (!account)
 		to_chat(src, SPAN_NOTICE("No court has a case against you."))
 		return
-	var/side = WWinput(src, "Which matters?", "Court Summons", "Cases against me", list("Cases against me", "Judgments owed to me", "Cancel"))
+	var/side = WWinput(src, "Which matters?", "Court Summons", "Cases against me", list("Cases against me", "Judgments owed to me", "Claim a bounty", "Cancel"))
 	if (side == "Judgments owed to me")
 		justice_creditor_menu() // faction_civil.dm
+		return
+	if (side == "Claim a bounty")
+		justice_claim_bounty() // faction_binding.dm
 		return
 	if (side != "Cases against me")
 		return

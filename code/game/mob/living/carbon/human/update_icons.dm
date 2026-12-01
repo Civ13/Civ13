@@ -342,6 +342,8 @@ var/global/list/damage_icon_parts = list()
 				icon_key += "#000000"
 	
 	reload_cached_icons(icon_key, forced)
+	if (justice_brand) // a court brand (faction_binding.dm), above the skin and below the hair
+		stand_icon.Blend(icon('icons/mob/brand_mark.dmi', "brand"), ICON_OVERLAY)
 
 	if (update_icons)	update_icons()
 

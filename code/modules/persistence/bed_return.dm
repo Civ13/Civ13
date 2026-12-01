@@ -162,6 +162,8 @@
 			if(!B.anchored || !B.buckle_lying) return "This bed is not fastened to the floor. Use a stationary bed."
 		return "This bed is not on solid, dry floor. Use a bed on solid ground."
 	if(buckled && buckled != bed) return "Get up from where you are sitting, then try Sleep again."
+	var/exiled = justice_exile_refusal(src, get_turf(bed))
+	if(exiled) return "You cannot claim a bed here: [exiled]."
 	return null
 
 /mob/living/human/proc/enter_saved_bed_sleep()
