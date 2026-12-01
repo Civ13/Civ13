@@ -11,6 +11,11 @@ import source_adapter
 DOOR_TYPE = '/obj/structure/simple_door'
 DOOR_SOURCE = 'code/game/objects/structures/door.dm'
 KEY_DOOR_SOURCE = 'code/game/objects/structures/key_doors/key_door.dm'
+CONTROLS_SOURCE = 'code/game/objects/controls.dm'
+GATE_CONTROLLERS = (
+    '/obj/structure/gatecontrol/blastcontrol',
+    '/obj/structure/gatecontrol/blastcontrol/garage',
+)
 
 
 def completed_transition(body, indent, density):
@@ -20,11 +25,24 @@ def completed_transition(body, indent, density):
     return '/fixture/transition()\n\tdensity = ' + density + state_change.replace('\n' + indent, '\n\t') + '\n'
 
 
+def completed_gate_transition(body, density):
+    indent = '\t' * 5
+    lines = body.splitlines()
+    start = lines.index(indent + 'G.density = ' + density)
+    transition = []
+    for line in lines[start:]:
+        if not line.startswith(indent):
+            break
+        transition.append(line[len(indent) - 1:])
+    return '/fixture/transition()\n' + '\n'.join(transition) + '\n'
+
+
 class DoorLightingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         door = source_adapter.read(DOOR_SOURCE)
         key_door = source_adapter.read(KEY_DOOR_SOURCE)
+        controls = source_adapter.read(CONTROLS_SOURCE)
         turf = source_adapter.read('code/modules/lighting/lighting_turf.dm')
         opened = source_adapter.extract(door, DOOR_TYPE + '/proc/Open')
         closed = source_adapter.extract(door, DOOR_TYPE + '/proc/Close')
@@ -44,11 +62,19 @@ class DoorLightingTests(unittest.TestCase):
                 ('recalc', turf, '/turf/proc/recalc_atom_opacity', 'src'),
                 ('reconsider', turf, '/turf/proc/reconsider_lights', 'src'),
                 ('refresh_lighting', door, DOOR_TYPE + '/proc/refresh_door_lighting', 'src, old_opacity'),
+                ('refresh_gate_lighting', controls, '/obj/structure/gate/blast/proc/refresh_gate_lighting', 'src'),
                 ('open', completed_transition(opened, '\t\t', 'FALSE'), '/fixture/transition', 'src'),
                 ('close', completed_transition(closed, '\t\t', 'TRUE'), '/fixture/transition', 'src'),
                 ('breach', completed_transition(breached, '\t\t\t', 'FALSE'), '/fixture/transition', 'src'),
             ):
                 setattr(cls, name, staticmethod(source_adapter.project(source, declaration, args, env.copy(), method=True)))
+            cls.gate_transitions = {}
+            for controller in GATE_CONTROLLERS:
+                body = source_adapter.extract(controls, controller + '/attack_hand')
+                for density in ('FALSE', 'TRUE'):
+                    cls.gate_transitions[controller, density] = source_adapter.project(
+                        completed_gate_transition(body, density), '/fixture/transition', 'G', env.copy()
+                    )
         finally:
             source_adapter.FIELDS = fields
 
@@ -95,6 +121,28 @@ class DoorLightingTests(unittest.TestCase):
         self.breach(door)
         self.assertEqual((door.density, door.opacity, turf.has_opaque_atom, door.state), (False, False, False, True))
         self.assertEqual(updates, [False])
+
+    def test_gate_controls_refresh_stationary_light_when_opening_and_closing(self):
+        for controller in GATE_CONTROLLERS:
+            with self.subTest(controller=controller):
+                gate, turf, updates = self.fixture()
+                gate.refresh_gate_lighting = self.refresh_gate_lighting.__get__(gate)
+                self.gate_transitions[controller, 'FALSE'](gate)
+                self.assertEqual((gate.density, gate.opacity, turf.has_opaque_atom), (False, False, False))
+                self.assertEqual(updates, [False])
+                self.gate_transitions[controller, 'TRUE'](gate)
+                self.assertEqual((gate.density, gate.opacity, turf.has_opaque_atom), (True, True, True))
+                self.assertEqual(updates, [False, True])
+
+    def test_gate_controls_preserve_other_opaque_objects_when_opening(self):
+        for controller in GATE_CONTROLLERS:
+            with self.subTest(controller=controller):
+                gate, turf, updates = self.fixture(extra_blocker=True)
+                gate.refresh_gate_lighting = self.refresh_gate_lighting.__get__(gate)
+                self.gate_transitions[controller, 'FALSE'](gate)
+                self.assertFalse(gate.opacity)
+                self.assertTrue(turf.has_opaque_atom)
+                self.assertEqual(updates, [True])
 
 
 class Turf:

@@ -15,12 +15,16 @@ account requests in their agents; each pass decides them in a fixed order and
 sends every agent the ledger rows it has not seen. The database is durable authority: after loss, restore it rather than
 resetting homes. Explicit bootstrap is only for a genuinely new group.
 """
-import secrets
-import os
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import http.client
 import json
+import os
+from pathlib import Path
+import secrets
 import sqlite3
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -47,7 +51,7 @@ from tools.transfer_storage.lobby import OWNER_KEY, PARKED_HOME
 from tools.transfer_storage.orbital_actions import relay_once as relay_orbital_actions
 from tools.transfer_storage.train_custody import TrainCustody
 from tools.transfer_storage.region import LAND_STAGES, account_key_valid, colony_valid, faction_id_valid, land_id_valid
-from tools.transfer_storage.world_chart import WorldChart, land_home, owner_valid, tile_valid
+from tools.transfer_storage.world_chart import WorldChart, chart_template, land_home, owner_valid, tile_valid
 from tools.transfer_storage.nations import Nations
 from tools.transfer_storage.mine_service import MineService
 from tools.transfer_storage import records as player_records
@@ -154,7 +158,198 @@ def read_lands(path, mainland, now=None):
         db.close()
 
 
-class Coordinator(TrainCustody):
+class CoordinatorQueries:
+    """Read authority and forward best-effort messages without writing the ledger."""
+
+    def close(self):
+        self.db.close()
+
+    def regions(self):
+        return {r: (u, t) for r, u, t in self.db.execute('SELECT region, url, token FROM region ORDER BY region')}
+
+    def _ledger(self, key):
+        return self.db.execute('SELECT value FROM ledger WHERE key = ?', (key,)).fetchone()[0]
+
+    def recovery_status(self):
+        return {'state': self._ledger('recovery'),
+                'roster': json.loads(self._ledger('roster')),
+                'bootstrap_requested': self._ledger('bootstrap') == '1'}
+
+    def home(self, ckey):
+        row = self.db.execute('SELECT region FROM home WHERE ckey = ?', (ckey,)).fetchone()
+        return row[0] if row else None
+
+    def _lobby_snapshot(self, ckey):
+        """One read transaction, without holding a DB lock across agent I/O."""
+        self.db.execute('BEGIN')
+        try:
+            recovery = self.recovery_status()
+            regions = self.regions()
+            if recovery['state'] != 'ready' or not regions or set(recovery['roster']) != regions.keys():
+                return None
+            return (regions, self._ledger('epoch'), int(self._ledger('rev')), self.home(ckey),
+                    bool(self.db.execute('SELECT 1 FROM train_account_lock WHERE ckey = ?', (ckey,)).fetchone()),
+                    bool(self.db.execute('SELECT 1 FROM travelling WHERE ckey = ?', (ckey,)).fetchone()))
+        finally:
+            self.db.execute('ROLLBACK')  # read-only, including early returns
+
+    def lobby_home(self, ckey, include_snapshot=False):
+        """Resolve an account's route without claiming custody or starting a world.
+
+        Only the reconciled coordinator is authoritative. Its cached travel
+        rows do not rule out a new, uncollected request in a region, so every
+        enrolled agent must give a fresh, consistent answer before we route.
+        The gateway mailbox may request the verified epoch and revision.
+        The destination still checks admission after handoff.
+        """
+        unavailable = {'state': 'UNAVAILABLE'}
+        if not account_key_valid(ckey):
+            return unavailable
+        try:
+            snapshot = self._lobby_snapshot(ckey)
+        except (sqlite3.Error, ValueError, TypeError, IndexError):
+            return unavailable
+        if snapshot is None:
+            return unavailable
+        regions, epoch, rev, home, train_locked, travelling = snapshot
+        if train_locked:
+            return {'state': 'PENDING'}
+        if travelling:
+            return {'state': 'TRAVELLING'}
+        barriers = set()
+        deadline = time.monotonic() + 2
+        for region, (url, token) in regions.items():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return unavailable
+            try:
+                answer = call(url, token, '/lobby/account-status', {'ckey': ckey}, timeout=min(1, remaining))
+            except (OSError, ValueError, http.client.HTTPException):
+                return unavailable
+            if type(answer) is not dict or answer.get('ok') is not True:
+                return unavailable
+            status = answer.get('result')
+            if (type(status) is not dict or status.get('region') != region or status.get('group') != self.group
+                    or status.get('epoch') != epoch or type(status.get('rev')) is not int or status['rev'] != rev
+                    or status.get('state') not in ('CLEAR', 'PENDING', 'TRAVELLING')):
+                return unavailable
+            barriers.add(status['state'])
+        if time.monotonic() >= deadline:
+            return unavailable
+        try:
+            if self._lobby_snapshot(ckey) != snapshot:
+                return unavailable
+        except (sqlite3.Error, ValueError, TypeError, IndexError):
+            return unavailable
+        if 'PENDING' in barriers:
+            return {'state': 'PENDING'}
+        if 'TRAVELLING' in barriers:
+            return {'state': 'TRAVELLING'}
+        region = home if home is not None else self.start_region
+        if region in regions:
+            answer = {'state': 'HOME' if home is not None else 'NO_HOME', 'region': region}
+        else:
+            parked = PARKED_HOME.fullmatch(home) if isinstance(home, str) else None
+            if not parked:
+                return unavailable
+            x, y = map(int, parked.groups())
+            tile = chart_template(self.db, x, y) if tile_valid(x, y) else None
+            if not tile or not tile.get('parked') or tile.get('state') not in ('LANDED', 'SETTLED', 'CLAIMED'):
+                return unavailable
+            answer = {'state': 'PARKED', 'home': home}
+        if include_snapshot:
+            answer.update(epoch=epoch, rev=rev)
+        return answer
+
+    def lobby_once(self, gateway):
+        """Process at most one expiring lookup on the designated gateway agent."""
+        endpoint = self.regions().get(gateway)
+        if not endpoint:
+            return False
+        url, token = endpoint
+        try:
+            reply = call(url, token, '/lobby/home-pending', timeout=0.2)
+            if type(reply) is not dict or reply.get('ok') is not True or type(reply.get('result')) is not dict:
+                return False
+            requests = reply['result'].get('requests')
+            if type(requests) is not list or len(requests) != 1 or type(requests[0]) is not dict:
+                return False
+            key, request_id = requests[0].get('owner'), requests[0].get('id')
+            if (not isinstance(key, str) or not OWNER_KEY.fullmatch(key) or
+                    not isinstance(request_id, str) or len(request_id) != 32 or
+                    any(c not in '0123456789abcdef' for c in request_id)):
+                return False
+            answer = self.lobby_home(key, include_snapshot=True)
+            if answer.get('region') == gateway:
+                answer = {'state': 'UNAVAILABLE'}
+            done = call(url, token, '/lobby/home-result',
+                        {'owner': key, 'id': request_id, 'answer': answer}, timeout=0.2)
+            return (type(done) is dict and done.get('ok') is True and type(done.get('result')) is dict
+                    and done['result'].get('accepted') is True)
+        except (OSError, ValueError, TypeError, http.client.HTTPException):
+            return False
+
+    def relay_radio_once(self, executor=None):
+        """Fan out best-effort messages and relay heartbeats.
+
+        An unavailable agent does not prevent a pass from serving the others.
+        Each phase may run concurrently, but the sends keep the existing
+        per-source order. Returns the number of envelopes handed over.
+        """
+        regions = self.regions()
+        run = executor.map if executor is not None else map
+
+        def read(peer):
+            name, (url, token) = peer
+            try:
+                answer = call(url, token, '/radio/outbox', timeout=2)
+            except (OSError, ValueError, http.client.HTTPException):
+                return name, None
+            result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
+            if not isinstance(result, dict):
+                return name, None
+            return name, tuple(
+                (result.get(key) if isinstance(result.get(key), kind) else kind())
+                for key, kind in (('envelopes', list), ('heartbeats', dict), ('ooc', list),
+                                  ('strikes', list), ('asay', list), ('announce', list)))
+
+        collected = {name: result for name, result in run(read, regions.items()) if result is not None}
+
+        def deliver(peer):
+            name, (url, token) = peer
+            envelopes = [e for source, (batch, _, _, _, _, _) in collected.items() if source != name for e in batch
+                         if type(e) is dict and e.get('group') == self.group]
+            heartbeats = {source: beats for source, (_, beats, _, _, _, _) in collected.items() if source != name}
+            # OOC lines go to every other region whether or not it has a relay.
+            ooc = [e for source, (_, _, lines, _, _, _) in collected.items() if source != name for e in lines
+                   if type(e) is dict and e.get('group') == self.group]
+            # A strike goes only to the region it names.
+            strikes = [e for source, (_, _, _, fired, _, _) in collected.items() if source != name for e in fired
+                       if type(e) is dict and e.get('group') == self.group and e.get('target') == name]
+            # Admin chat goes to every other region, like OOC, in its own list.
+            asay = [e for source, (_, _, _, _, lines, _) in collected.items() if source != name for e in lines
+                    if type(e) is dict and e.get('group') == self.group]
+            # Admin announcements go to every other region's players, in their own list.
+            announce = [e for source, (_, _, _, _, _, lines) in collected.items() if source != name for e in lines
+                        if type(e) is dict and e.get('group') == self.group]
+            if not envelopes and not heartbeats and not ooc and not strikes and not asay and not announce:
+                return 0
+            try:
+                answer = call(url, token, '/radio/deliver',
+                              {'envelopes': envelopes, 'heartbeats': heartbeats, 'ooc': ooc, 'strikes': strikes,
+                               'asay': asay, 'announce': announce}, timeout=2)
+            except (OSError, ValueError, http.client.HTTPException):
+                return None
+            result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
+            if not isinstance(result, dict):
+                return None
+            return sum(result.get(key, 0) for key in ('queued', 'ooc', 'strikes', 'asay', 'announce')
+                             if type(result.get(key, 0)) is int)
+
+        return sum(count for count in run(deliver, regions.items()) if count is not None)
+
+
+class Coordinator(TrainCustody, CoordinatorQueries):
     def __init__(self, path, group, mainland=None, bootstrap_new_group=False, slots=(), expeditions=None, start_region=None,
                  records_dir=None, activity_db=None):
         self.group = group
@@ -238,9 +433,6 @@ class Coordinator(TrainCustody):
         # Hidden karma (karma.py): per-ckey files in shared-records/karma/.
         self.karma = player_karma.KarmaFiles(self.db, self.records.root)
 
-    def close(self):
-        self.db.close()
-
     def enroll(self, region, url, token):
         if not url.startswith('http://127.0.0.1:'):
             raise ValueError('the pilot coordinator only reaches loopback agents')
@@ -258,131 +450,6 @@ class Coordinator(TrainCustody):
         except Exception:
             self.db.execute('ROLLBACK')
             raise
-
-    def regions(self):
-        return {r: (u, t) for r, u, t in self.db.execute('SELECT region, url, token FROM region ORDER BY region')}
-
-    def _ledger(self, key):
-        return self.db.execute('SELECT value FROM ledger WHERE key = ?', (key,)).fetchone()[0]
-
-    def recovery_status(self):
-        return {'state': self._ledger('recovery'),
-                'roster': json.loads(self._ledger('roster')),
-                'bootstrap_requested': self._ledger('bootstrap') == '1'}
-
-    def home(self, ckey):
-        row = self.db.execute('SELECT region FROM home WHERE ckey = ?', (ckey,)).fetchone()
-        return row[0] if row else None
-
-    def _lobby_snapshot(self, ckey):
-        """One read transaction, without holding a DB lock across agent I/O."""
-        self.db.execute('BEGIN')
-        try:
-            recovery = self.recovery_status()
-            regions = self.regions()
-            if recovery['state'] != 'ready' or not regions or set(recovery['roster']) != regions.keys():
-                return None
-            return (regions, self._ledger('epoch'), int(self._ledger('rev')), self.home(ckey),
-                    bool(self.db.execute('SELECT 1 FROM train_account_lock WHERE ckey = ?', (ckey,)).fetchone()),
-                    bool(self.db.execute('SELECT 1 FROM travelling WHERE ckey = ?', (ckey,)).fetchone()))
-        finally:
-            self.db.execute('ROLLBACK')  # read-only, including early returns
-
-    def lobby_home(self, ckey, include_snapshot=False):
-        """Resolve an account's route without claiming custody or starting a world.
-
-        Only the reconciled coordinator is authoritative. Its cached travel
-        rows do not rule out a new, uncollected request in a region, so every
-        enrolled agent must give a fresh, consistent answer before we route.
-        The gateway mailbox may request the verified epoch and revision.
-        The destination still checks admission after handoff.
-        """
-        unavailable = {'state': 'UNAVAILABLE'}
-        if not account_key_valid(ckey):
-            return unavailable
-        try:
-            snapshot = self._lobby_snapshot(ckey)
-        except (sqlite3.Error, ValueError, TypeError, IndexError):
-            return unavailable
-        if snapshot is None:
-            return unavailable
-        regions, epoch, rev, home, train_locked, travelling = snapshot
-        if train_locked:
-            return {'state': 'PENDING'}
-        if travelling:
-            return {'state': 'TRAVELLING'}
-        barriers = set()
-        deadline = time.monotonic() + 2
-        for region, (url, token) in regions.items():
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return unavailable
-            try:
-                answer = call(url, token, '/lobby/account-status', {'ckey': ckey}, timeout=min(1, remaining))
-            except (OSError, ValueError):
-                return unavailable
-            if type(answer) is not dict or answer.get('ok') is not True:
-                return unavailable
-            status = answer.get('result')
-            if (type(status) is not dict or status.get('region') != region or status.get('group') != self.group
-                    or status.get('epoch') != epoch or type(status.get('rev')) is not int or status['rev'] != rev
-                    or status.get('state') not in ('CLEAR', 'PENDING', 'TRAVELLING')):
-                return unavailable
-            barriers.add(status['state'])
-        if time.monotonic() >= deadline:
-            return unavailable
-        try:
-            if self._lobby_snapshot(ckey) != snapshot:
-                return unavailable
-        except (sqlite3.Error, ValueError, TypeError, IndexError):
-            return unavailable
-        if 'PENDING' in barriers:
-            return {'state': 'PENDING'}
-        if 'TRAVELLING' in barriers:
-            return {'state': 'TRAVELLING'}
-        region = home if home is not None else self.start_region
-        if region in regions:
-            answer = {'state': 'HOME' if home is not None else 'NO_HOME', 'region': region}
-        else:
-            parked = PARKED_HOME.fullmatch(home) if isinstance(home, str) else None
-            if not parked:
-                return unavailable
-            x, y = map(int, parked.groups())
-            tile = self.chart.template(x, y) if tile_valid(x, y) else None
-            if not tile or not tile.get('parked') or tile.get('state') not in ('LANDED', 'SETTLED', 'CLAIMED'):
-                return unavailable
-            answer = {'state': 'PARKED', 'home': home}
-        if include_snapshot:
-            answer.update(epoch=epoch, rev=rev)
-        return answer
-
-    def lobby_once(self, gateway):
-        """Process at most one expiring lookup on the designated gateway agent."""
-        endpoint = self.regions().get(gateway)
-        if not endpoint:
-            return False
-        url, token = endpoint
-        try:
-            reply = call(url, token, '/lobby/home-pending', timeout=0.2)
-            if type(reply) is not dict or reply.get('ok') is not True or type(reply.get('result')) is not dict:
-                return False
-            requests = reply['result'].get('requests')
-            if type(requests) is not list or len(requests) != 1 or type(requests[0]) is not dict:
-                return False
-            key, request_id = requests[0].get('owner'), requests[0].get('id')
-            if (not isinstance(key, str) or not OWNER_KEY.fullmatch(key) or
-                    not isinstance(request_id, str) or len(request_id) != 32 or
-                    any(c not in '0123456789abcdef' for c in request_id)):
-                return False
-            answer = self.lobby_home(key, include_snapshot=True)
-            if answer.get('region') == gateway:
-                answer = {'state': 'UNAVAILABLE'}
-            done = call(url, token, '/lobby/home-result',
-                        {'owner': key, 'id': request_id, 'answer': answer}, timeout=0.2)
-            return (type(done) is dict and done.get('ok') is True and type(done.get('result')) is dict
-                    and done['result'].get('accepted') is True)
-        except (OSError, ValueError, TypeError):
-            return False
 
     def homes(self):
         return {c: r for c, r in self.db.execute('SELECT ckey, region FROM home WHERE region IS NOT NULL ORDER BY ckey')}
@@ -823,60 +890,6 @@ class Coordinator(TrainCustody):
                 continue
         return len(queue)
 
-    def relay_radio_once(self):
-        """Fan every region's radio envelopes, relay heartbeats, OOC and admin chat lines, admin announcements and strikes out to every other region.
-
-        Radio is ephemeral: an agent that is down keeps nothing waiting, and a
-        pass that fails for one region still serves the others. Returns the
-        number of envelopes and OOC lines handed over.
-        """
-        regions = self.regions()
-        collected = {}
-        for name, (url, token) in regions.items():
-            try:
-                answer = call(url, token, '/radio/outbox', timeout=2)
-            except (OSError, ValueError):
-                continue
-            result = answer.get('result') if answer.get('ok') else None
-            if type(result) is dict:
-                ooc = result.get('ooc')
-                strikes = result.get('strikes')
-                asay = result.get('asay')
-                announce = result.get('announce')
-                collected[name] = (result.get('envelopes') or [], result.get('heartbeats') or {},
-                                   ooc if isinstance(ooc, list) else [], strikes if isinstance(strikes, list) else [],
-                                   asay if isinstance(asay, list) else [], announce if isinstance(announce, list) else [])
-        delivered = 0
-        for name, (url, token) in regions.items():
-            envelopes = [e for source, (batch, _, _, _, _, _) in collected.items() if source != name for e in batch
-                         if type(e) is dict and e.get('group') == self.group]
-            heartbeats = {source: beats for source, (_, beats, _, _, _, _) in collected.items() if source != name}
-            # OOC lines go to every other region whether or not it has a relay.
-            ooc = [e for source, (_, _, lines, _, _, _) in collected.items() if source != name for e in lines
-                   if type(e) is dict and e.get('group') == self.group]
-            # A strike goes only to the region it names.
-            strikes = [e for source, (_, _, _, fired, _, _) in collected.items() if source != name for e in fired
-                       if type(e) is dict and e.get('group') == self.group and e.get('target') == name]
-            # Admin chat goes to every other region, like OOC, in its own list.
-            asay = [e for source, (_, _, _, _, lines, _) in collected.items() if source != name for e in lines
-                    if type(e) is dict and e.get('group') == self.group]
-            # Admin announcements go to every other region's players, in their own list.
-            announce = [e for source, (_, _, _, _, _, lines) in collected.items() if source != name for e in lines
-                        if type(e) is dict and e.get('group') == self.group]
-            if not envelopes and not heartbeats and not ooc and not strikes and not asay and not announce:
-                continue
-            try:
-                answer = call(url, token, '/radio/deliver',
-                              {'envelopes': envelopes, 'heartbeats': heartbeats, 'ooc': ooc, 'strikes': strikes,
-                               'asay': asay, 'announce': announce}, timeout=2)
-            except (OSError, ValueError):
-                continue
-            if answer.get('ok'):
-                result = answer.get('result') or {}
-                delivered += result.get('queued', 0) + result.get('ooc', 0) + result.get('strikes', 0) + result.get('asay', 0)
-                delivered += result.get('announce', 0)
-        return delivered
-
     def relay_gameplay_once(self):
         relay_orbital_actions(self.regions(), self.group, call)
 
@@ -993,6 +1006,82 @@ def chart_cli(parser, chart, args):
             print('\n'.join(chart.text_rows(owner)))
 
 
+class CoordinatorReadView(CoordinatorQueries):
+    """Worker-thread view of committed authority. Never initialize or write it."""
+
+    def __init__(self, path, group, start_region):
+        self.group, self.start_region = group, start_region
+        self.db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=ro',
+                                  uri=True, isolation_level=None, timeout=0.2)
+
+
+def start_read_lane(path, coordinator, stop, interval, gateway):
+    group, start_region = coordinator.group, coordinator.start_region
+    name = 'gateway' if gateway else 'radio'
+
+    def loop(poll):
+        while not stop.is_set():
+            try:
+                poll()
+            except (sqlite3.Error, OSError, ValueError) as error:
+                print('%s pass failed: %s' % (name, error), file=sys.stderr)
+            stop.wait(interval)
+
+    def work():
+        # Retry opening the reader independently rather than losing the
+        # service for the writer's lifetime on a transient open failure.
+        while not stop.is_set():
+            try:
+                view = CoordinatorReadView(path, group, start_region)
+                break
+            except (sqlite3.Error, OSError, ValueError) as error:
+                print('%s lane could not open: %s' % (name, error), file=sys.stderr)
+                stop.wait(interval)
+        else:
+            return
+        try:
+            if gateway:
+                loop(lambda: view.lobby_once(gateway))
+            else:
+                # One bounded pool, not a new set of threads each tick. Never
+                # queue a second sweep before the current one finishes.
+                with ThreadPoolExecutor(max_workers=12, thread_name_prefix='region-radio') as peers:
+                    loop(lambda: view.relay_radio_once(peers))
+        finally:
+            view.close()
+
+    worker = threading.Thread(target=work, name='coordinator-' + name)
+    worker.start()
+    return worker
+
+
+def run_ledger_pass(coordinator):
+    try:
+        coordinator.relay_once()
+    except (OSError, ValueError) as e:
+        # An agent is down or answered garbage: its outbox waits for the next pass.
+        print('relay pass failed: %s' % e, file=sys.stderr)
+    # Durable cross-region gameplay actions (orbital_actions.py).
+    coordinator.relay_gameplay_once()
+    # Homes are decided even when one agent's outbox is unreachable:
+    # homes_once skips agents that are down by itself.
+    try:
+        coordinator.homes_once()
+        status = coordinator.recovery_status()
+        if status['state'] != 'ready':
+            print('Home authority held (%s, roster %s): no answering agent proves this database\'s epoch. '
+                  'It lifts once a running agent holds it; otherwise '
+                  'restore the original coordinator database. --bootstrap-new-group is only for '
+                  'a genuinely new, clean group.' % (status['state'], ', '.join(status['roster']) or 'empty'),
+                  file=sys.stderr)
+    except (OSError, ValueError) as e:
+        print('home pass failed: %s' % e, file=sys.stderr)
+    try:
+        coordinator.records_once()
+    except (OSError, ValueError, sqlite3.Error) as e:
+        print('player records pass failed: %s' % e, file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--db', required=True)
@@ -1057,41 +1146,28 @@ def main(argv=None):
     try:
         for name, url, token in enrollments:
             coordinator.enroll(name, url, token)
-        radio_interval = max(0.1, min(args.radio_interval, args.interval))
-        next_ledger = 0.0
-        while True:
-            now = time.monotonic()
-            if now >= next_ledger:
-                next_ledger = now + args.interval
-                try:
-                    coordinator.relay_once()
-                except (OSError, ValueError) as e:
-                    # An agent is down or answered garbage: its outbox waits for the next pass.
-                    print('relay pass failed: %s' % e, file=sys.stderr)
-                coordinator.relay_gameplay_once()
-                # Homes are decided even when one agent's outbox is unreachable:
-                # homes_once skips agents that are down by itself.
-                try:
-                    coordinator.homes_once()
-                    status = coordinator.recovery_status()
-                    if status['state'] != 'ready':
-                        print('Home authority held (%s, roster %s): no answering agent proves this database\'s epoch. '
-                              'It lifts once a running agent holds it; otherwise '
-                              'restore the original coordinator database. --bootstrap-new-group is only for '
-                              'a genuinely new, clean group.' % (status['state'], ', '.join(status['roster']) or 'empty'),
-                              file=sys.stderr)
-                except (OSError, ValueError) as e:
-                    print('home pass failed: %s' % e, file=sys.stderr)
-                try:
-                    coordinator.records_once()
-                except (OSError, ValueError, sqlite3.Error) as e:
-                    print('player records pass failed: %s' % e, file=sys.stderr)
+        if args.once:
+            run_ledger_pass(coordinator)
             coordinator.relay_radio_once()
             if args.lobby_gateway:
                 coordinator.lobby_once(args.lobby_gateway)
-            if args.once:
-                return
-            time.sleep(radio_interval)
+            return
+
+        radio_interval = max(0.1, min(args.radio_interval, args.interval))
+        stop = threading.Event()
+        lanes = []
+        try:
+            lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, None))
+            if args.lobby_gateway:
+                lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, args.lobby_gateway))
+            while not stop.is_set():
+                started = time.monotonic()
+                run_ledger_pass(coordinator)
+                stop.wait(max(0.1, args.interval - (time.monotonic() - started)))
+        finally:
+            stop.set()
+            for lane in lanes:
+                lane.join()
     finally:
         coordinator.close()
 

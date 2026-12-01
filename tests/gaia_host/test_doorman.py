@@ -99,6 +99,20 @@ class DoormanTests(base.GaiaHostTests):
         self.door.step()
         self.assertNotIn('region', self.ask('host_status=1')['instances'][0])
 
+    def test_launcher_observations_expire_and_are_not_public(self):
+        self.running()
+        self.machine.region = {'group': 'earth', 'region': 'gaia', 'event_away': 3}
+        with mock.patch.object(doorman.time, 'monotonic', return_value=1000.0):
+            self.door.step()
+            lifecycle, region = self.door.launcher_observations([self.host])[1714]
+            self.assertTrue(lifecycle['ready'])
+            self.assertEqual(3, region['event_away'])
+            self.assertNotIn('event_away', self.ask('host_status=1')['instances'][0]['region'])
+        with mock.patch.object(doorman.time, 'monotonic', return_value=1046.0):
+            self.assertEqual({1714: (None, None)}, self.door.launcher_observations([self.host]))
+        unrelated = gaia_host.Host(self.config, self.machine, script=Path('gaia_host.py'))
+        self.assertIsNone(self.door.launcher_observations([unrelated]))
+
     def test_wake_thaws_once_and_reads_waking_until_the_world_answers(self):
         self.running()
         self.door.step()
