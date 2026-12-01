@@ -1476,6 +1476,14 @@ SUITES = {
                          'config/crafting/material_recipes_global.txt', 'code/modules/1713/production.dm',
                          'code/modules/1713/factory_pipes.dm', 'code/modules/1713/machinery/cables.dm',
                          'code/modules/1713/machinery/cables_types.dm')},
+    # Bowyer's bench: bows whose draw comes from stave, string and backing.
+    'bowyer': {'files': ('tests/bowyer/test_bowyer.py',),
+        'paths': ('tests/bowyer/', 'code/game/objects/structures/blacksmithing/bowyer.dm',
+                  'tests/sprites/create_composite_bow.py', 'tests/sprites/create_assembly_benches.py',
+                  'icons/obj/guns/bows.dmi', 'icons/obj/assembly_benches.dmi'),
+        'shared_paths': ('code/modules/1713/weapons/guns/bow.dm', 'code/modules/research_tree/research_node.dm',
+                         'config/crafting/material_recipes_global.txt', 'civ13.dme',
+                         'icons/mob/items/lefthand_guns.dmi', 'icons/mob/items/righthand_guns.dmi')},
     # Extra work-tool heads, stone heads and rehafting at the tool assembly workbench.
     'tool_heads': {'files': ('tests/tool_heads/test_tool_heads.py',),
         'paths': ('tests/tool_heads/', 'code/game/objects/structures/blacksmithing/tool_heads.dm',
