@@ -188,8 +188,8 @@
 	if (cache && cache[key])
 		return cache[key]
 	var/list/pal = painting_palette_list(palette)
-	var/plain = pal && pal[1] == FLOOR_PAINT_BASE ? painting_unpack(packed, FLOOR_PAINT_SIZE * FLOOR_PAINT_SIZE) : null
-	if (!plain || painting_max_index(plain) >= pal.len || !painting_max_index(plain))
+	var/plain = pal && pal[1] == FLOOR_PAINT_BASE ? painting_unpack_for_palette(packed, FLOOR_PAINT_SIZE * FLOOR_PAINT_SIZE, pal) : null
+	if (!plain || !painting_max_index(plain))
 		return null
 	var/icon/I = icon('icons/turf/flooring/terracotta.dmi', "terracotta")
 	I.Blend("#00000000", ICON_MULTIPLY)

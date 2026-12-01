@@ -56,9 +56,9 @@ var/global/list/pottery_band_cache = list()
 	var/w = rect[3]
 	var/h = rect[4]
 	var/list/pal = painting_palette_list(band_palette)
-	var/plain = pal ? painting_unpack(band_data, w * h) : null
+	var/plain = painting_unpack_for_palette(band_data, w * h, pal)
 	var/icon/I = null
-	if (plain && painting_max_index(plain) < pal.len)
+	if (plain)
 		I = icon('icons/obj/pottery_designs.dmi', "[shape]_shade")
 		I.Blend("#00000000", ICON_MULTIPLY)
 		var/drawn = FALSE

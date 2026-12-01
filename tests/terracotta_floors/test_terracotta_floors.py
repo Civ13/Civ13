@@ -65,6 +65,20 @@ class TerracottaFloorTest(unittest.TestCase):
             self.assertIn(state, states)
         self.assertIn('#include "code\\modules\\1713\\terracotta_floors.dm"', (ROOT / 'civ13.dme').read_text())
 
+    def test_ceramic_renderers_validate_palette_indices_and_keep_their_blank_rules(self):
+        codec = (ROOT / 'code/modules/paintings/painting_codec.dm').read_text(encoding='utf-8')
+        pottery = (ROOT / 'code/modules/1713/pottery_design.dm').read_text(encoding='utf-8')
+        unpack = codec.split('/proc/painting_unpack_for_palette(', 1)[1].split('\n/', 1)[0]
+        band = pottery.split('/proc/pottery_band_icon(', 1)[1].split('\n/', 1)[0]
+        tile = SOURCE.split('/proc/floor_design_icon(', 1)[1].split('\n/', 1)[0]
+
+        self.assertIn('var/plain = painting_unpack(packed, count)', unpack)
+        self.assertRegex(unpack, r'if \(!plain \|\| painting_max_index\(plain\) >= palette\.len\)\n\s+return null')
+        self.assertIn('var/plain = painting_unpack_for_palette(band_data, w * h, pal)', band)
+        self.assertIn('if (hex == POTTERY_BISQUE)', band)
+        self.assertIn('pal[1] == FLOOR_PAINT_BASE ? painting_unpack_for_palette(', tile)
+        self.assertIn('if (!plain || !painting_max_index(plain))', tile)
+
 
 if __name__ == '__main__':
     unittest.main()
