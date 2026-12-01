@@ -56,3 +56,13 @@ acute exposure.
 | 2.0 Gy - 3.0 Gy     | Frequent blackouts, vomiting blood, brain damage                 |
 | 3.0 Gy - 5.0 Gy     | Frequent blackouts, vomiting blood, brain damage, possible death |
 | Over 5.0 Gy         | Unavoidable death                                                |
+
+## Civil defence
+
+Cold War towns can prepare for air raids and fallout. Everything here needs **Mechanized Warfare** research, except the air filter, which needs **Nuclear Power**.
+
+- **Air-raid siren** (8 steel): connect it to a powered cable. Use it to sound the alarm by hand, or arm it to a running [radar station](Guide_to_Aircraft.md#radar) within 7 tiles. An armed siren wails whenever the radar sees aircraft in the air and winds down once they have gone. Everyone within 50 tiles, on its level and the levels just above and below, hears it and is warned to take cover.
+- **Blast door** (30 steel, the door with a wheel on its inner side): a lockable steel door. Shut, it is airtight and survives several blasts that would blow in a wall.
+- **Shelter hatch** (10 steel): a hatch set flush in the ground with a ladder to the level below. From below, use grab intent to pull it shut and to bolt or unbolt it. While it is bolted, nobody can open it from above.
+- **Air filter** (12 steel): runs from a powered cable, or crank it by hand for 2 minutes of running time per turn, up to 20 minutes. It keeps the air clean in a sealed room of up to 100 tiles that is under a roof and closed by walls, windows and shut blast or fire doors. Ordinary doors are not airtight. People inside take no fallout or radiation and are not touched by chemical gas clouds. Examine the filter to see whether its room counts as sealed.
+- **Civil-defence ration box** (2 tin): pack up to 6 food or drink items into it and use it in hand to seal it. Food sealed inside never spoils. Use it in hand again to tear it open.
