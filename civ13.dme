@@ -2583,6 +2583,7 @@
 #include "code\modules\1713\smart_home.dm"
 #include "code\modules\1713\smart_home_assistant.dm"
 #include "code\modules\1713\smart_home_sensors.dm"
+#include "code\modules\1713\postwar_home.dm"
 #include "code\modules\1713\modern_terminal.dm"
 #include "code\modules\1713\physical_data_lan.dm"
 #include "code\modules\1713\training_course.dm"

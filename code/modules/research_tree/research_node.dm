@@ -1053,6 +1053,18 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/factory_monitor" = "automation",
 		"/obj/item/factory_belt_assembly/tunnel" = "automation",
 		"/obj/item/factory_belt_assembly/tunnel_exit" = "automation",
+		// Postwar home appliances and music (postwar_home.dm).
+		"/obj/structure/postwar_appliance/air_conditioner" = "automation",
+		"/obj/structure/postwar_appliance/dishwasher" = "automation",
+		"/obj/item/vacuum_cleaner" = "automation",
+		"/obj/structure/postwar_appliance/music_player/record_player" = "automation",
+		"/obj/item/vinyl_record" = "automation",
+		"/obj/structure/postwar_appliance/music_player/jukebox" = "automation",
+		"/obj/structure/postwar_appliance/film_projector" = "automation",
+		"/obj/structure/cinema_screen" = "automation",
+		"/obj/structure/oven/microwave" = "electronic_computing",
+		"/obj/item/shamisen/era/guitar/electric" = "electronic_computing",
+		"/obj/structure/postwar_appliance/guitar_amp" = "electronic_computing",
 		"/obj/structure/vending/sales/vending" = "assembly_line",
 		// --- automobiles (14) ---
 		"/obj/structure/cargo_hold" = "automobiles",
