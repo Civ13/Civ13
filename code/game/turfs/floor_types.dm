@@ -429,6 +429,10 @@
 /turf/proc/iscovered()
 	for(var/obj/covers/C in src.contents)
 		return TRUE
+	for (var/obj/structure/hydro_dam/HD in src.contents) // a dam's walkway (hydro_power.dm)
+		return TRUE
+	for (var/obj/structure/civ_generator/hydro_turbine/HT in src.contents)
+		return TRUE
 	for (var/obj/structure/vehicleparts/frame/ship/S in src.contents)
 		return TRUE
 	for(var/obj/structure/multiz/ladder/ST in src.contents)
