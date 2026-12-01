@@ -1870,6 +1870,11 @@ SUITES = {
             'code/modules/1713/money_changer.dm', 'code/game/mob/groups/faction_treasury.dm',
             'code/game/mob/groups/nation.dm', 'tools/transfer_storage/nations.py',
             'config/crafting/material_recipes_global.txt')},
+    # War rockets (the native probe is tests/war_rockets/probe.dm).
+    'war_rockets': {'files': ('tests/war_rockets/test_source.py',),
+        'paths': ('tests/war_rockets/',), 'shared_paths': (
+            'code/modules/1713/siege/war_rockets.dm', 'code/modules/1713/siege/piece.dm',
+            'icons/obj/war_rockets.dmi', 'tests/sprites/create_war_rockets.py')},
     # The Gatling gun (the native probe is tests/gatling/probe.dm).
     'gatling': {'files': ('tests/gatling/test_source.py',),
         'paths': ('tests/gatling/',), 'shared_paths': (

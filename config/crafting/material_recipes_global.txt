@@ -2280,6 +2280,7 @@ RECIPE: /material/steel/,fire hose reel,/obj/structure/fire_pump/reel,10,150,1,1
 RECIPE: /material/steel/,cannon,/obj/structure/cannon,35,600,1,1,siege weapons,71,79,0,4,null
 RECIPE: /material/bronze/,bronze cannon,/obj/structure/cannon,35,600,1,1,siege weapons,71,79,0,4,bronze
 RECIPE: /material/iron/,iron cannon,/obj/structure/cannon,35,600,1,1,siege weapons,71,79,0,4,iron
+RECIPE: /material/iron/,war rocket frame,/obj/structure/cannon/rocket/war_frame,10,200,1,1,siege weapons,0,0,0,8,null
 RECIPE: /material/wood/,iron-hooped wooden cannon,/obj/structure/cannon/hooped,12,400,1,1,siege weapons,71,79,0,4,wood
 RECIPE: /material/steel/,artillery cannon,/obj/structure/cannon/modern,40,600,1,1,siege weapons,95,109,0,8,null
 
@@ -3418,6 +3419,7 @@ RECIPE: /material/iron/,blunderbuss ball (x2),/obj/item/stack/ammopart/blunderbu
 RECIPE: /material/iron/,iron bullet (x3),/obj/item/stack/ammopart/bullet,1,25,0,1,projectiles,0,92,0,8,null
 
 RECIPE: /material/iron/,cannon ball,/obj/item/cannon_ball,5,40,0,1,projectiles,0,80,0,5,null
+RECIPE: /material/iron/,war rocket,/obj/item/cannon_ball/rocket/war,4,60,0,1,projectiles,0,0,0,8,null
 
 RECIPE: /material/iron/,revolver speedloader (6),/obj/item/ammo_magazine/emptyspeedloader,1,45,0,1,magazines,100,0,0,8,null
 RECIPE: /material/iron/,pistol magazine (8),/obj/item/ammo_magazine/emptymagazine/pistol/a45,2,45,0,1,magazines,105,0,0,8,null

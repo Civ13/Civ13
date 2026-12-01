@@ -1319,6 +1319,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/cannon_ball" = "cannon",
 		"/obj/structure/cannon" = "cannon",
 		"/obj/structure/cannon/hooped" = "cannon",
+		"/obj/structure/cannon/rocket/war_frame" = "cannon",
+		"/obj/item/cannon_ball/rocket/war" = "cannon",
 		"/obj/structure/closet/crate/cart/limber" = "cannon",
 		"/obj/structure/railing/built/gunwale/gun_port" = "cannon",
 		// --- cartridge_ammo (5) ---
