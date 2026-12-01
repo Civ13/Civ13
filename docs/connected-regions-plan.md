@@ -103,7 +103,9 @@ mainland); and every region follows the mainland's epoch.
    edges whole ([train edge crossing](train-edge-crossing.md)) and station
    boards plan journeys over them ([interregion trains](interregion-trains-plan.md)),
    so no colony-only party train is needed.
-5. Rovers crossing edge exits with their crew and cargo.
+5. **Done:** vehicles over edge exits. Cars, trucks, tanks and rovers driven
+   off a linked edge cross whole with their crew and cargo
+   ([edge crossings, Vehicles](edge-crossings.md#vehicles)).
 6. A second Moon colony on the live group, after Val agrees to the RAM and
    ports: run the colonies command, commit `maps/space/moon2.dmm` and
    `config/space/survey/moon2.json` with map renders, and add the `group.json`

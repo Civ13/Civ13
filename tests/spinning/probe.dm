@@ -1,0 +1,107 @@
+// Native spinning probe, included by tests/ecology_spawning/run_linux.py,
+// never by the game DME. It drives code/modules/1713/spinning.dm.
+/world
+	hub = ""
+	hub_password = ""
+	maxx = 30
+	maxy = 30
+	maxz = 1
+	turf = /turf
+	area = /area
+	visibility = 0
+/world/OpenPort(port)
+	if (port == "none")
+		return ..()
+	return FALSE
+/obj/map_metadata/spin_probe/New()
+	map = src
+/mob/living/human/spin_probe
+	var/obj/item/probe_hand = null
+/mob/living/human/spin_probe/New()
+	icon_update = FALSE
+	return
+/mob/living/human/spin_probe/get_active_hand()
+	return probe_hand
+/mob/living/human/spin_probe/get_inactive_hand()
+	return null
+/mob/living/human/spin_probe/restrained()
+	return FALSE
+/mob/living/human/spin_probe/put_in_hands(obj/item/W)
+	return FALSE
+var/spin_p_failures = 0
+var/spin_p_runtime_error = FALSE
+/proc/spin_p_check(condition, label)
+	if (!condition)
+		spin_p_failures++
+	world.log << "[condition ? "PASS" : "FAIL"]: [label]"
+/world/Error(exception/e)
+	spin_p_runtime_error = TRUE
+	world.log << "runtime error [e] [e.file]:[e.line]"
+
+/world/New()
+	OpenPort("none")
+	try
+		GLOB.all_observable_events = list()
+		GLOB.moved_event = new
+		GLOB.dir_set_event = new
+		GLOB.destroyed_event = new
+		movementMachine = new
+		new /obj/map_metadata/spin_probe
+		for (var/turf/T in block(locate(1, 1, 1), locate(30, 30, 1)))
+			T.ChangeTurf(/turf/floor/grass, FALSE, FALSE)
+		spin_p_checks()
+	catch(var/exception/e)
+		spin_p_check(FALSE, "exception [e] [e.file]:[e.line]")
+	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = spin_p_failures, "runtime_error" = spin_p_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")
+	del(world)
+
+/proc/spin_p_person(name, ckey, x)
+	var/mob/living/human/spin_probe/H = new(locate(x, 10, 1))
+	H.real_name = name
+	H.name = name
+	H.stat = CONSCIOUS
+	H.civilization = "none"
+	H.persistence_owner_ckey = ckey
+	human_mob_list |= H
+	return H
+
+/proc/spin_p_coins(type, amount, issuer, atom/where)
+	var/obj/item/stack/money/M = new type(where, amount)
+	M.apply_coin_mark(issuer, 1)
+	return M
+
+/proc/spin_p_worth(turf/T, issuer)
+	var/worth = 0
+	for (var/obj/item/stack/money/M in T)
+		if (isnull(issuer) || M.issuer == issuer)
+			worth += M.amount * M.value
+	return round(worth, 0.1)
+
+/proc/spin_p_checks()
+	var/mob/living/human/spin_probe/U = spin_p_person("Ada Spinner", "ada", 10)
+	var/turf/feet = get_turf(U)
+	var/obj/structure/spinning/W = new(locate(11, 11, 1))
+	var/obj/structure/spinning/jenny/J = new(locate(12, 11, 1))
+	var/obj/item/stack/material/cotton/C = new(feet, 10)
+	spin_p_check(W.spin_time(C) == 30 && J.spin_time(C) == 7.5, "a jenny spins four times as fast as a wheel")
+	var/obj/item/stack/ginned_cotton/G = new(feet, 10)
+	spin_p_check(W.spin_time(G) == 15, "ginned cotton spins in half the time")
+	var/obj/item/stack/yarn/Y = W.spin_pile(C, U)
+	spin_p_check(istype(Y, /obj/item/stack/yarn/cotton) && Y.amount == 10 && QDELETED(C), "a pile spins into as many skeins")
+	var/obj/item/stack/material/wool/Wo = new(feet, 4)
+	var/obj/item/stack/yarn/WY = J.spin_pile(Wo, U)
+	spin_p_check(istype(WY, /obj/item/stack/yarn/wool) && WY.cloth_type == /obj/item/stack/material/woolcloth, "wool spins into wool yarn for wool cloth")
+	var/obj/item/stack/material/rettedfabric/R = new(feet, 3)
+	spin_p_check(spinning_yield(R)[1] == /obj/item/stack/yarn/linen, "retted fibre spins into linen yarn")
+	spin_p_check(!spinning_yield(new /obj/item/stack/material/cloth(feet, 1)), "cloth does not spin")
+	var/obj/structure/loom/L = new(locate(13, 11, 1))
+	spin_p_check(L.loom_yield(Y) == 2 && L.loom_yield(R) == 1, "a loom weaves two cloth a skein and one a raw pile")
+	var/list/P = power_loom_yarns()["cotton yarn"]
+	spin_p_check(P[1] == /obj/item/stack/yarn/cotton && P[3] == 2, "the power loom weaves yarn two for one")
+	var/obj/structure/cotton_gin/Gin = new(locate(14, 11, 1))
+	var/obj/item/stack/material/cotton/C2 = new(feet, 12)
+	var/obj/item/stack/ginned_cotton/GC = Gin.gin_pile(C2, U)
+	var/seeds = 0
+	for (var/obj/item/stack/farming/seeds/cotton/S in feet)
+		seeds += S.amount
+	spin_p_check(GC.amount == 12 && seeds == 2 && Gin.seed_carry == 2, "the gin gives lint and a handful of seed every five piles")

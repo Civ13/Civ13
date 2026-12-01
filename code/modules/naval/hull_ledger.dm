@@ -745,6 +745,8 @@ var/global/hull_ledger_timer_off = FALSE
 	log_game("Built hull [craft.name] lost buoyancy at [B.px],[B.py],[B.z].")
 	// Part of her loose cargo breaks free (plunder.dm).
 	release_cargo()
+	// Her underwriters mark the loss (banking.dm).
+	marine_insurance_loss(craft)
 	step_hull_depth()
 	return TRUE
 

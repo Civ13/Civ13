@@ -593,6 +593,7 @@ FACTORY: VZ-58 stock|/obj/item/weapon/gun_component/vz58_furniture_stock|1|/obj/
 FACTORY: 12.7x108mm ammo can|/obj/item/ammo_magazine/ammo127|1|/obj/item/stack/material/copper=3;/obj/item/stack/material/steel=1;/obj/item/stack/ore/saltpeter=2|150|1|selfloading_firearms
 FACTORY: 30mm AP-T ammo belt|/obj/item/ammo_magazine/a30mm_ap|1|/obj/item/stack/material/copper=8;/obj/item/stack/material/steel=6;/obj/item/stack/ore/saltpeter=8|400|1|automatic_weapons
 FACTORY: 30mm HE-T ammo belt|/obj/item/ammo_magazine/a30mm_he|1|/obj/item/stack/material/copper=8;/obj/item/stack/material/steel=6;/obj/item/stack/ore/saltpeter=10|400|1|automatic_weapons
+FACTORY: anti-aircraft missile|/obj/item/guided_missile|1|/obj/item/stack/material/steel=4;/obj/item/stack/material/electronics=2;/obj/item/stack/ore/saltpeter=4;/obj/item/stack/ore/sulphur=2|400|2|missiles
 FACTORY: .50 BMG ammo can|/obj/item/ammo_magazine/a50cal_can|1|/obj/item/stack/material/copper=6;/obj/item/stack/material/steel=2;/obj/item/stack/ore/saltpeter=4|300|1|selfloading_firearms
 FACTORY: 40mm flak clip|/obj/item/ammo_magazine/a40mm_flak|1|/obj/item/stack/material/copper=4;/obj/item/stack/material/steel=3;/obj/item/stack/ore/saltpeter=4|200|1|selfloading_firearms
 // Machine gun parts (issue #4443).

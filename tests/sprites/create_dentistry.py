@@ -34,9 +34,24 @@ leaves every other state and every other DMI untouched:
 - dentures_vulcanite: a dark reddish-brown hard rubber base with white
   porcelain teeth.
 - dentures_acrylic: bright pink acrylic gums with clean white teeth.
+- endo_files: three slim steel root-canal files fanned out from their tips,
+  each a thin twisted shank under a small plastic handle cap in the ISO size
+  colours white, yellow and red.
+- crown_gold: a single gold crown, a hollow cap shaped like the top of a
+  molar with two cusps and a fissure, with a bright highlight.
+- crown_porcelain_unfired: the same crown modelled in the dull grey-buff clay
+  of porcelain_unfired: low contrast, no highlight.
+- crown_porcelain: the fired crown: glossy tooth-white with a small specular
+  highlight.
+- braces: orthodontic braces seen from the front: a steel archwire dipping
+  gently in the middle through a row of five small square brackets.
+- toothpaste: a modern squeeze tube on the diagonal: white tube with a teal
+  band, a red cap at the top right and a flat crimped end at the bottom left.
 
 The six denture states share one stamp (DENTURE) and differ only in their
-palette remap and a small detail layer. To change the look, edit this script
+palette remap and a small detail layer. The three crown states share one stamp
+(CROWN) in the same way, and the three endodontic files differ only in the
+remap of their handle cap. To change the look, edit this script
 and rerun it; do not hand-edit the DMI.
 """
 import sys
@@ -81,6 +96,12 @@ PAL = {
     # acrylic
     'ac_o': '#5a1f33', 'ac_1': '#ffb3c0', 'ac_2': '#f58aa0', 'ac_3': '#d9627e', 'ac_4': '#ad4462',
     'ac_T': '#ffffff', 'ac_t': '#e4e9f0', 'ac_u': '#aab3c2', 'ac_X': '#33101c',
+    # red plastic: the third endodontic file's cap and the toothpaste cap
+    'rd_1': '#f0605a', 'rd_2': '#b02c30',
+    # fired porcelain crown, tooth-white under a pure white glint
+    'cr_1': '#f8f5ec', 'cr_2': '#e7e8e6', 'cr_3': '#c2c9d4', 'cr_u': '#9aa4b4',
+    # toothpaste tube: white plastic and its teal band
+    'tu_1': '#f4f6f8', 'tu_2': '#d5dbe3', 'tu_3': '#a4adbb', 'tl_1': '#35b8b0', 'tl_2': '#1d7f80',
 }
 
 
@@ -277,6 +298,142 @@ SHEEN = [
     '.....PPP..............',
 ]
 
+# --------------------------------------------------------------- endo files
+# Three files, each 20 rows tall, fanned so the handle caps spread at the top
+# and the tips nearly meet at the bottom. A a are the cap's light and shade;
+# the shank alternates l and d down its length for the twist of the flutes.
+ENDO_Y = 6
+ENDO_L_X, ENDO_M_X, ENDO_R_X = 7, 14, 17
+ENDO_L = [
+    '.oo.....',
+    'oAao....',
+    'oAao....',
+    'oAao....',
+    '.oAao...',
+    '.oaao...',
+    '..oo....',
+    '..lo....',
+    '..do....',
+    '..lo....',
+    '...do...',
+    '...lo...',
+    '...do...',
+    '....lo..',
+    '....do..',
+    '....lo..',
+    '.....do.',
+    '.....lo.',
+    '.....do.',
+    '.....o..',
+]
+ENDO_M = [
+    '.oo.',
+    'oAao',
+    'oAao',
+    'oAao',
+    'oAao',
+    'oaao',
+    '.oo.',
+    '.lo.',
+    '.do.',
+    '.lo.',
+    '.do.',
+    '.lo.',
+    '.do.',
+    '.lo.',
+    '.do.',
+    '.lo.',
+    '.do.',
+    '.lo.',
+    '.do.',
+    '.o..',
+]
+ENDO_R = [
+    '.....oo.',
+    '....oAao',
+    '....oAao',
+    '....oAao',
+    '...oAao.',
+    '...oaao.',
+    '....oo..',
+    '....lo..',
+    '....do..',
+    '....lo..',
+    '...do...',
+    '...lo...',
+    '...do...',
+    '..lo....',
+    '..do....',
+    '..lo....',
+    '.do.....',
+    '.lo.....',
+    '.do.....',
+    '.o......',
+]
+CAP_WHITE = {'A': 'i', 'a': 'x'}
+CAP_YELLOW = {'A': 'Y', 'a': 'G'}
+CAP_RED = {'A': 'rd_1', 'a': 'rd_2'}
+
+# -------------------------------------------------------------------- crown
+# 14 x 11, placed at 9, 10: a hollow cap shaped like a molar's top, two cusps
+# above a fissure. E outline, P Q q light to dark, u the fissure, H the glint.
+CROWN_X, CROWN_Y = 9, 10
+CROWN = [
+    '..EEE....EEE..',
+    '.EPPQE..EPPQE.',
+    'EPHHQQEEPPQQqE',
+    'EPHQQQuuQQQQqE',
+    'EPQQQQQuQQQQqE',
+    'EPQQQQQQQQQqqE',
+    'EPQQQQQQQQQqqE',
+    '.EQQQQQQQQqqE.',
+    '.EQQQQQQQqqqE.',
+    '..EqqqqqqqqE..',
+    '..EEEEEEEEEE..',
+]
+CROWN_GOLD = {'E': 'k', 'P': 'Y', 'Q': 'G', 'q': 'g', 'u': 'g', 'H': 'i'}
+CROWN_CLAY = {'E': 'cl_o', 'P': 'cl_1', 'Q': 'cl_2', 'q': 'cl_3', 'u': 'cl_4', 'H': 'cl_1'}
+CROWN_FIRED = {'E': 'o', 'P': 'cr_1', 'Q': 'cr_2', 'q': 'cr_3', 'u': 'cr_u', 'H': 'h'}
+
+# ------------------------------------------------------------------- braces
+# 29 x 7, placed at 2, 12: five square brackets on an archwire that dips one
+# pixel per bracket towards the middle.
+BRACES_X, BRACES_Y = 2, 12
+BRACES = [
+    'ooooo...................ooooo',
+    'ohllooooooo.......ooooooohllo',
+    'ollmolohllooooooooohllolollmo',
+    'omddooollmolohllolollmooomddo',
+    'ooooo.omddooollmooomddo.ooooo',
+    '......ooooo.omddo.ooooo......',
+    '............ooooo............',
+]
+
+# --------------------------------------------------------------- toothpaste
+# placed at 7, 7: red cap at the top right, crimped end at the bottom left.
+PASTE_X, PASTE_Y = 7, 7
+PASTE = [
+    '.............o...',
+    '............oRo..',
+    '.........oooRrro.',
+    '........ohWorro..',
+    '.......ohWWWoo...',
+    '......ohWWWWwo...',
+    '.....oTTWWWwxo...',
+    '....ohTTTWwxo....',
+    '...ohWWTTTto.....',
+    '..ohWWWWTto......',
+    'oohWWWWwxo.......',
+    'odmWWWWwxo.......',
+    '.omdWWwxo........',
+    '..odmwxo.........',
+    '...omdo..........',
+    '....odo..........',
+    '.....o...........',
+]
+PASTE_KEYS = {'h': 'h', 'W': 'tu_1', 'w': 'tu_2', 'x': 'tu_3',
+              'T': 'tl_1', 't': 'tl_2', 'R': 'rd_1', 'r': 'rd_2'}
+
 
 def build():
     def denture(remap, *extra):
@@ -294,6 +451,13 @@ def build():
         ('dentures_porcelain', denture(PORCELAIN, (GLINT, None, 0, 0))),
         ('dentures_vulcanite', denture(VULCANITE, (SHEEN, VULCANITE, 0, 0))),
         ('dentures_acrylic', denture(ACRYLIC, (SHEEN, ACRYLIC, 0, 0))),
+        ('endo_files', art(0, ENDO_Y, (ENDO_L, CAP_WHITE, ENDO_L_X, 0),
+                           (ENDO_M, CAP_YELLOW, ENDO_M_X, 0), (ENDO_R, CAP_RED, ENDO_R_X, 0))),
+        ('crown_gold', art(CROWN_X, CROWN_Y, (CROWN, CROWN_GOLD, 0, 0))),
+        ('crown_porcelain_unfired', art(CROWN_X, CROWN_Y, (CROWN, CROWN_CLAY, 0, 0))),
+        ('crown_porcelain', art(CROWN_X, CROWN_Y, (CROWN, CROWN_FIRED, 0, 0))),
+        ('braces', art(BRACES_X, BRACES_Y, (BRACES, None, 0, 0))),
+        ('toothpaste', art(PASTE_X, PASTE_Y, (PASTE, PASTE_KEYS, 0, 0))),
     ]}
 
 

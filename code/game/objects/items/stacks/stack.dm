@@ -1958,8 +1958,8 @@
 		if (offer_stone_hatchet)
 			offer_crafted_axe_to_active_hand(user, O)
 
-		if (istype(O, /obj/structure/civ_generator/waterwheel))
-			var/obj/structure/civ_generator/waterwheel/WW = O
+		if (river_built_path(O.type))
+			var/obj/WW = O
 			if (!WW.persistence_set_loc(waterwheel_build_target(user))) return FALSE
 			WW.update_icon()
 			return

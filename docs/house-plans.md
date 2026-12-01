@@ -16,17 +16,67 @@ regret.
 - 20 by 20 tiles a storey, north to the top; 6 storeys (what concrete carries).
 - A tile of a storey holds one floor, one piece and one roofing.
 - Pieces: timber wall, stone wall, concrete wall, door, timber window, stone
-  window, roof support, stone pillar, concrete pillar, stairs, ladder.
+  window, roof support, stone pillar, concrete pillar, stairs, ladder, and the
+  braces: buttress, flying buttress, stone corbel, wooden corbel.
 - Floors: wood, stone, concrete. On the ground a stone or concrete floor is a
   foundation.
 - Roofing: thatch, wood, clay tile, concrete, glass. A roof is the floor of the
   storey above, as in the game.
 - Up to 12 notes of 80 plain characters, each pinned to a tile.
+- A cellar (storey 0) under the ground floor: see below.
 
 A piece stands for its class: "timber wall" is any wall that carries two
 storeys, "stone wall" any that carries four. The bill of materials uses one
 usual recipe for each (a log wall, a stone wall, a wooden door and so on) and
 says so.
+
+## The cellar
+
+Storey 0 is a cellar dug out of the cave level under the house
+(`underground-level.md`). Every drawn cellar tile is dug out: floor key `d`
+("dug-out floor", no cost, cellar only) unless a floor is laid over it. The
+rock overhead is the ceiling, so `set_cell()` refuses roofing and stairs
+there. A ladder in the cellar is a shaft dug down (shovel, Tunnel) from the
+ground-floor tile straight above it. `Y` is a wooden mine support (2 wood),
+which holds no roof above ground.
+
+A dug tile stays up when a mine support (wooden, or a stone or concrete
+pillar, all `/obj/structure/mine_support`) stands within 2 tiles of it
+(`mine_supported()`); the check runs 5 seconds after the dig, so a support set
+on the tile at once counts. Undug rock beside a tile holds nothing
+underground. `dig_order()` digs from the
+shafts one orthogonal neighbour at a time, a support tile first, then any tile
+a set support covers: what it cannot reach is a warning, what it reaches but
+cannot dig safely is an error ("caves in as drawn"). Also warned: no ladder
+down, and a shaft under a ground-floor piece.
+
+Pegging out a fresh plan pegs its cellar too on the level below
+(`house_peg_cellar_level()`): `dig` pegs on rock, `shaft` on the ground-floor
+tile above each cellar ladder. Unformed rock is skipped; peg the cellar again
+from inside it as you dig.
+
+## Braces
+
+Braces (`building_buttresses.dm`) hold nothing themselves; each serves one
+wall. The plan reads them as `building_brace_best_dir()` does with no wanted
+way: a brace serves the first wall it can, looking north, south, east and west
+in that order, `distance` tiles out (1, or 2 for a flying buttress). A builder
+who sets a brace facing another wall it can serve gets that wall in the game,
+so the peg names the way to face (`brace_<key>` build-marker kinds, matched by
+exact type).
+
+| Brace | Distance | Wall carries | Wall reaches | Serves |
+| --- | --- | --- | --- | --- |
+| buttress | 1 | +1 storey | - | stone and concrete walls |
+| flying buttress | 2 | +1 storey | 2 tiles | stone and concrete walls |
+| stone corbel | 1 | - | 2 tiles | any wall |
+| wooden corbel | 1 | - | 2 tiles | any wall |
+
+`support_tier()` and `support_reach()` give a wall's figures with its braces;
+every roof rule uses them. A brace that serves no wall is a warning. The probe
+builds each brace against each wall and compares the figures with
+`building_support_tier()` and `building_support_reach()`, and builds a stone
+hall whose middle only a flying buttress reaches.
 
 ## Design code
 
@@ -109,11 +159,30 @@ Val (2026-11-23): a plan can be marked out on the ground as build markers.
 - A note pinned to a tile rides on that tile's peg and keeps the peg standing
   after the tile is built, until someone pulls it.
 
+## Tracing a standing building
+
+`house_plan_trace.dm`. A blank sheet (or a house plan with no site) offers
+"Trace the building around me": after 5 seconds the 20 by 20 tiles round the
+tracer, north to the top, are drawn as the ground floor, and the sheet keeps
+the site in `peg_x`, `peg_y`, `peg_z` (with no pegs). "Trace the storey I stand
+on" then redraws the storey or cellar the tracer stands in; "Forget the site"
+clears it. A first trace must start on the ground floor.
+
+Only what the tracer can walk to is drawn: the tiles reached from where they
+stand without passing anything dense or a window frame (a shut door stops
+them), and what stands beside those tiles. A locked house traced from outside
+shows its outer walls and doors, not its rooms.
+
+Each tile maps to the nearest part: a wall by the storeys it carries without
+its braces (2 timber, 4 stone, 6 concrete), any window frame as a timber or
+stone window, any roofing by kind (other roofs read as wood), a laid floor as
+stone or concrete when it is a foundation and wood otherwise. The upper face of
+a roof is not a floor. In the cellar every open tile of the cave level is dug
+out. The probe builds the cabin and the two-storey house from their plans,
+traces them and compares every tile, and traces a dug cellar.
+
 ## Not done
 
 - The window has not been opened in a BYOND client.
 - Pegging a plan out has not been tried in a BYOND client.
-- A standing building cannot yet be drawn onto a sheet.
-- Cellars and underground levels are not planned.
-- Buttresses and corbels, which let a wall reach a tile further, are not on
-  the palette.
+- Tracing has not been tried in a BYOND client.

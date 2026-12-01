@@ -60,7 +60,7 @@ const craftRow = (id: string, name: string, state: string, extra: Data = {}) => 
 add('religion-list', 'religion_list.tmpl', { religions: [{ name: 'Sun Wardens', points: 340 }, { name: 'River Mothers', points: 215 }, { name: 'Order of the Ash', points: 90 }] });
 add('ship-stocks', 'ship_stocks.tmpl', { stocks: ([['Treasury', 1240, 'reales'], ['Wood', 86, 'logs'], ['Cloth', 40, 'sheets'], ['Rope', 22, 'coils'], ['Food', 310, 'doses']] as [string, number, string][]).map(([label, amount, unit]) => ({ label, amount, unit })) });
 add('crew-log', 'crew_log.tmpl', { crew: [['Anne Hale', 'Captain'], ['Tom Reed', 'Boatswain'], ['Will Marsh', 'Sailor'], ['Edda Stone', 'Surgeon']].map(([name, job]) => ({ name, job })) });
-add('faction-list', 'faction_list.tmpl', { factions: [{ name: 'Dawnward Guild', motto: 'Build together', flavour: 'A fictional fellowship.', members: 4, symbol: '', renamed: '' }, { name: 'Ash Company', members: 1, symbol: '' }] });
+add('faction-list', 'faction_list.tmpl', { factions: [{ name: 'Dawnward Guild', motto: 'Build together', flavour: 'A fictional fellowship.', members: 4, symbol: '', renamed: '', nation: 'Lantern League' }, { name: 'Ash Company', members: 1, symbol: '', nation: '' }] });
 add('known-languages', 'known_languages.tmpl', { current_default: 'Common', languages: [{ name: 'Common', prefix: ',0', description: 'Spoken nearly everywhere.', is_default: 1 }, { name: 'Old Tongue', prefix: ',o', description: 'A scholarly language.' }] });
 // A speaker whose people's language split off: the family block under the list.
 add('known-languages-family', 'known_languages.tmpl', { current_default: 'Dawnish', languages: [

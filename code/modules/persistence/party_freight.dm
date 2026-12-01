@@ -381,11 +381,16 @@ var/global/list/safehouse_depots = list()
 	if(held.len)
 		options["Recall a shipment"] = "recall"
 	options["Safe house rooms and work"] = "rooms"
+	if(held.len && shard_group.enabled)
+		options["Forward a shipment to another land"] = "forward" // safehouse_forwarding.dm
 	var/choice = WWinput(H, "[party_train_party_name(party)]'s safe house holds [held.len]/[safehouse_capacity(party)] shipments.", name, "Cancel", options + list("Cancel"))
 	if(!(choice in options))
 		return
 	if(options[choice] == "rooms")
 		rooms_menu(H, party)
+		return
+	if(options[choice] == "forward")
+		forward_menu(H, party)
 		return
 	use_depot(H, party, options[choice])
 

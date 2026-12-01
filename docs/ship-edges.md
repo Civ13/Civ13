@@ -97,8 +97,22 @@ Code: `code/modules/naval/hull_masts.dm`, hooked from the mast's
 - A crow's nest is fitted with 8 wood used on the mast (`fit_crows_nest`). On
   a draught it is piece `N` (`/obj/structure/vehicleparts/movement/sail/crows_nest`,
   23 wood), which drives her like a mast (`mast_count()`).
-- The crow's nest gives the view boost on every map. A platform on the level
-  above, where a world has one, is not built.
+- The crow's nest gives the view boost on every map. Where her hull has a
+  level above her deck (`building_upper_z()`), the nest is also a real
+  platform there: `ensure_nest_platform()` (on fitting, and on each climb for
+  a drawn `N` mast) builds a wood roof over the mast's tile with a
+  `/obj/covers/repairedfloor/crows_nest` as its upper face. The nest makes the
+  mast a support of tier 2 for its own tile only
+  (`building_support_tier()`, reach 0), so the roof stands by the ordinary
+  roof rules. It is built only when the tile above is open air and the mast
+  tile has no roof. The platform is part of her upper deck
+  (`upper_deck_cell()`), so it sails with her and nothing is saved for it
+  beyond the roof and floor themselves.
+- With a platform, climbing the mast puts the climber on it (`go_up_to_nest`)
+  instead of the masthead pose; they are her lookout there (`mast_aloft()`
+  finds anyone on the platform). A movement key on the platform does not walk
+  off it: `Uncross` starts `climb_down_from_nest`, which waits the climb time
+  and lands them on a free deck tile beside the mast (`land_from_nest`).
 - A nest fitted by hand to a plain mast is not kept across a sea crossing; a
   drawn `N` mast is.
 

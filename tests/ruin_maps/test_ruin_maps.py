@@ -97,6 +97,54 @@ class GeneratorTests(unittest.TestCase):
                 if path.endswith('/area/caribbean/void/caves/ruins'):
                     break
 
+    def test_rooms_have_purposes_and_their_dressing_never_closes_the_way(self):
+        self.assertEqual(2, ruin.GENERATOR)
+        for flavor in ruin.TIERS:
+            for number in range(1, 41):
+                layout, floors, objects, doors, checks = ruin.ruin_tiles(record(flavor, number, '%016x' % (number * 7919)))
+                rooms = layout['rooms']
+                self.assertEqual('landing', rooms[layout['arrival']]['theme'])
+                self.assertEqual('vault', rooms[layout['vault']]['theme'])
+                self.assertTrue(all(r['theme'] in ruin.THEMES for r in rooms.values()))
+                self.assertGreaterEqual(len({r['theme'] for r in rooms.values()}), 4, (flavor, number))
+                solid = {t for t, paths in objects.items() if any(ruin._bare(p) in ruin.SOLID for p in paths)}
+                # Every tile of floor that can be stood on is reached with the side doors shut.
+                ax, ay = rooms[layout['arrival']]['centre']
+                shut = ruin._reach((ax, ay - 1), floors, objects, doors, False)
+                self.assertEqual(set(floors) - solid - doors, set(shut), (flavor, number))
+                # The wide passages keep their three lanes, and every room its eight tiles round the middle.
+                for tiles in (layout['passage_tiles'][pair] for pair in layout['passages']):
+                    self.assertFalse(solid & set(tiles), (flavor, number))
+                for room in rooms.values():
+                    x, y = room['centre']
+                    ring = {(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - {(x, y)}
+                    self.assertFalse(solid & ring, (flavor, number, room['theme']))
+                    self.assertLessEqual(max(room['hw'], room['hh']), ruin.REACH)
+                # Rock from a cave-in is never floor, a sconce always hangs on a wall, guardians stand on floor.
+                self.assertFalse(layout['rock'] & set(floors))
+                for (x, y), paths in objects.items():
+                    self.assertIn((x, y), floors)
+                    for path in paths:
+                        if path.startswith(ruin.SCONCE):
+                            way = {1: (0, 1), 2: (0, -1), 4: (1, 0), 8: (-1, 0)}[int(re.search(r'dir = (\d)', path).group(1))]
+                            self.assertNotIn((x + way[0], y + way[1]), floors, (flavor, number))
+                    if ruin.GUARDIAN in paths or ruin.SNAKE in paths:
+                        self.assertNotIn((x, y), solid)
+                self.assertEqual(checks['guardians'], sum(paths.count(ruin.GUARDIAN) for paths in objects.values()))
+                self.assertEqual(checks['snakes'], sum(paths.count(ruin.SNAKE) for paths in objects.values()))
+
+    def test_every_purpose_is_built_and_every_fixture_is_a_real_type(self):
+        seen, used = set(), set()
+        for flavor in ruin.TIERS:
+            for number in range(1, 41):
+                layout, floors, objects, doors, checks = ruin.ruin_tiles(record(flavor, number, '%016x' % (number * 7919)))
+                seen |= {r['theme'] for r in layout['rooms'].values()}
+                used |= {ruin._bare(p) for paths in objects.values() for p in paths} | set(floors.values())
+        self.assertEqual(set(ruin.THEMES), seen)
+        known = dm_paths()
+        self.assertFalse(sorted(used - known))
+        self.assertFalse(sorted((ruin.SOLID | {ruin.ROCK, ruin.WALL, ruin.BEDROCK}) - known - {ruin.WAY_UP}))
+
     def test_build_writes_the_map_and_its_summary(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:

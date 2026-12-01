@@ -42,7 +42,14 @@
 		"floor" = list("name" = "floor", "state" = "floor"),
 		"roof" = list("name" = "roof", "state" = "roof"),
 		"rail" = list("name" = "track", "state" = "rail"),
+		"dig" = list("name" = "dug-out tile", "state" = "peg"),
+		"shaft" = list("name" = "shaft", "state" = "peg"),
 		)
+		var/list/house_pieces = house_plan_pieces()
+		for (var/key in house_pieces)
+			var/list/P = house_pieces[key]
+			if (P["kind"] == "brace")
+				table["brace_[key]"] = list("name" = P["name"], "state" = "peg", "type" = P["type"])
 		var/list/water_parts = waterworks_parts()
 		for (var/key in water_parts)
 			var/list/P = water_parts[key]
@@ -87,6 +94,11 @@
 					return TRUE
 		if ("roof")
 			return (locate(/obj/roof) in T) ? TRUE : FALSE
+		if ("dig")
+			// Rock and cave-in rubble are still to dig.
+			return istype(T, /turf/floor) && !istype(T, /turf/floor/dirt/underground) && !T.density && !dug_underground_unformed(T)
+		if ("shaft")
+			return (locate(/obj/structure/multiz) in T) ? TRUE : FALSE
 		if ("rail")
 			// Finished track only: loose sleepers are /obj/structure/rail_bed.
 			return (locate(/obj/structure/rails) in T) ? TRUE : FALSE
