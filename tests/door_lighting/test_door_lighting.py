@@ -62,7 +62,7 @@ class DoorLightingTests(unittest.TestCase):
         fields = source_adapter.FIELDS
         try:
             source_adapter.FIELDS += (
-                'opacity', 'density', 'state', 'override_opacity', 'refresh_door_lighting',
+                'opacity', 'density', 'state', 'override_opacity', 'judas_open', 'refresh_door_lighting',
                 'has_opaque_atom', 'affecting_lights',
                 'open', 'ispartial', 'protection_chance', 'update_icon', 'toggle_port',
             )
@@ -104,7 +104,8 @@ class DoorLightingTests(unittest.TestCase):
             source_adapter.FIELDS = fields
 
     def fixture(self, *, transparent=False, extra_blocker=False):
-        door = SimpleNamespace(opacity=not transparent, density=True, state=False, override_opacity=transparent)
+        door = SimpleNamespace(opacity=not transparent, density=True, state=False, override_opacity=transparent,
+                               judas_open=False)
         door.refresh_door_lighting = self.refresh_lighting.__get__(door)
         turf = door.loc = Turf()
         turf.opacity = False
@@ -139,6 +140,17 @@ class DoorLightingTests(unittest.TestCase):
         self.assertTrue(door.density)
         self.assertFalse(door.opacity)
         self.assertFalse(turf.has_opaque_atom)
+        self.assertEqual(updates, [])
+
+    def test_closing_door_with_open_hatch_keeps_lighting_clear(self):
+        door, turf, updates = self.fixture()
+        self.open(door)
+        door.judas_open = True
+        updates.clear()
+
+        self.close(door)
+
+        self.assertEqual((door.density, door.opacity, turf.has_opaque_atom, door.state), (True, False, False, False))
         self.assertEqual(updates, [])
 
     def test_breach_recalculates_then_queues_stationary_light(self):
