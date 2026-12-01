@@ -293,13 +293,17 @@
 		// Asleep or unconscious, in a bed or not: a full stomach lasts about 35 hours.
 		// This used to be the full awake rate unless buckled to a bed, ten times the
 		// idle awake rate, so a sleeping body went hungry faster than a resting one.
+		// Calories are not burned asleep; the stomach empties four times more slowly.
 		else if (stat == UNCONSCIOUS)
-			nutrition -= ((0.01) * HUNGER_THIRST_MULTIPLIER * food_m)
+			nutrition -= STOMACH_DIGEST_RATE * STOMACH_ASLEEP_SHARE * food_m
 			water -= ((0.01) * HUNGER_THIRST_MULTIPLIER * water_m)
 
-		else if (stat == CONSCIOUS) // workload and climate set the rate (survival_work_food_m), idle is a tenth
+		// Workload and climate set the calorie burn (survival_work_food_m), idle is a tenth.
+		// The stomach empties at a steady pace whatever the work (code/modules/diet/calories.dm).
+		else if (stat == CONSCIOUS)
 			var/workload = survival_current_workload()
-			nutrition -= ((0.27) * HUNGER_THIRST_MULTIPLIER * food_m * activity_m * survival_work_food_m(workload) * survival_climate_food_m())
+			burn_food((0.27) * HUNGER_THIRST_MULTIPLIER * food_m * activity_m * survival_work_food_m(workload) * survival_climate_food_m())
+			nutrition -= STOMACH_DIGEST_RATE * food_m
 			water -= ((0.27) * HUNGER_THIRST_MULTIPLIER * water_m * activity_m * survival_work_water_m(workload) * survival_climate_water_m())
 		handle_playstyle_traits()
 	#undef HUNGER_THIRST_MULTIPLIER
@@ -319,10 +323,12 @@
 		if (getStat("stamina") == getMaxStat("stamina")-1 && m_intent == "walk")
 			to_chat(src, "<span class = 'good'>You feel like you can run for a while.</span>")
 
-	nutrition = min(nutrition, max_nutrition)
-	nutrition = max(nutrition, -max_nutrition)
+	nutrition = clamp(nutrition, 0, stomach_capacity())
 
-	water = min(water, max_water)
+	// Water drunk past full passes to the bladder (code/modules/diet/calories.dm).
+	if (water > max_water)
+		bladder += water - max_water
+		water = max_water
 	water = max(water, -max_water)
 
 	// make us die very slowly if we're unconscious, but recover oxyloss if we're conscious
@@ -718,8 +724,8 @@
 		return //too busy for pesky metabolic regulation
 
 	if (bodytemperature < species.cold_level_1) //260.15 is 310.15 - 50, the temperature where you start to feel effects.
-		if (nutrition >= 2 && !inducedSSD) //If we are very, very cold we'll use up quite a bit of nutriment to heat us up.
-			nutrition -= stat == UNCONSCIOUS ? 0.01 : 0.10 // a sleeping body burns far less
+		if (calories > 0 && !inducedSSD) //If we are very, very cold we'll burn quite a few calories to heat us up.
+			burn_food(stat == UNCONSCIOUS ? 0.01 : 0.10) // a sleeping body shivers far less
 		bodytemperature += 0.1
 	else if (bodytemperature > species.heat_level_1) //360.15 is 310.15 + 50, the temperature where you start to feel effects.
 		bodytemperature -= 0.1
@@ -1028,141 +1034,12 @@
 				handle_starvation()
 			else
 				nutrition = max_nutrition
+				calories = max(calories, CALORIE_HEALTHY)
 
 			if (config.use_thirst)
 				handle_dehydration()
 			else
 				water = max_water
-
-/*Hardcore mode stuff. This was moved here because constants that are only used
-  at one spot in the code shouldn't be in the __defines folder */
-
-#define STARVATION_MIN 0 //If you have less nutrition than this value, the hunger indicator starts flashing
-
-#define STARVATION_NOTICE -15 //If you have more nutrition than this value, you get an occasional message reminding you that you're going to starve soon
-
-#define STARVATION_WEAKNESS -40 //Otherwise, if you have more nutrition than this value, you occasionally become weak and receive minor damage
-
-#define STARVATION_NEARDEATH -55 //Otherwise, if you have more nutrition than this value, you have seizures and occasionally receive damage
-
-#define STARVATION_NEGATIVE_INFINITY -10000 // because trying to parse INFINITY into text is bad
-
-//If you have less nutrition than STARVATION_NEARDEATH, you start getting damage
-
-#define STARVATION_TOX_DAMAGE 2.5
-#define STARVATION_BRAIN_DAMAGE 2.5
-
-/mob/living/human/var/list/informed_starvation[4]
-
-/mob/living/human/proc/handle_starvation()//Making this it's own proc for my sanity's sake - Matt
-
-	if (nutrition < 220 && nutrition >= 150)
-		if (prob(3))
-			to_chat(src, "<span class = 'warning'>You're getting a bit hungry.</span>")
-
-	else if (nutrition < 150 && nutrition >= 100)
-		if (prob(4))
-			to_chat(src, "<span class = 'warning'>You're pretty hungry.</span>")
-
-	else if (nutrition < 100 && nutrition >= 20)
-		if (prob(5))
-			to_chat(src, "<span class = 'danger'>You're getting really hungry!</span>")
-
-	else if (nutrition < 20) //Nutrition is below 20 = starvation
-
-		var/static/list/hunger_phrases = list(
-			"You feel weak and malnourished. You must find something to eat now!",
-			"You haven't eaten in ages, and your body feels weak! It's time to eat something.",
-			"You can barely remember the last time you had a proper, nutritional meal. Your body will shut down soon if you don't eat something!",
-			"Your body is running out of essential nutrients! You have to eat something soon.",
-			"If you don't eat something very soon, you're going to starve to death."
-			)
-
-		//When you're starving, the rate at which oxygen damage is healed is reduced by 80% (you only restore TRUE oxygen damage per life tick, instead of 5)
-
-		switch(nutrition)
-			if (STARVATION_NOTICE to STARVATION_MIN)
-				if (sleeping) return
-
-				if (!informed_starvation[num2text(-STARVATION_NOTICE)])
-					to_chat(src, "<span class='warning'>[pick("You're very hungry.","You really could use a meal right now.")]</span>")
-
-				informed_starvation[num2text(-STARVATION_NOTICE)] = TRUE
-				informed_starvation[num2text(-STARVATION_WEAKNESS)] = FALSE
-				informed_starvation[num2text(-STARVATION_NEARDEATH)] = FALSE
-				informed_starvation[num2text(-STARVATION_NEGATIVE_INFINITY)] = FALSE
-
-				if (prob(10))
-					to_chat(src, "<span class='warning'>[pick("You're very hungry.","You really could use a meal right now.")]</span>")
-
-			if (STARVATION_WEAKNESS to STARVATION_NOTICE)
-				if (sleeping) return
-
-				if (!informed_starvation[num2text(-STARVATION_WEAKNESS)])
-					to_chat(src, "<span class='danger'>[pick(hunger_phrases)]</span>")
-
-				informed_starvation[num2text(-STARVATION_NOTICE)] = TRUE
-				informed_starvation[num2text(-STARVATION_WEAKNESS)] = TRUE
-				informed_starvation[num2text(-STARVATION_NEARDEATH)] = FALSE
-				informed_starvation[num2text(-STARVATION_NEGATIVE_INFINITY)] = FALSE
-
-				if (prob(6)) //6% chance of a tiny amount of toxin damage (1-5)
-
-					adjustToxLoss(rand(1,5))
-					to_chat(src, "<span class='danger'>[pick(hunger_phrases)]</span>")
-
-				else if (prob(5)) //5% chance of being weakened
-
-					eye_blurry += 10
-					Weaken(10)
-					adjustToxLoss(rand(1,15))
-					to_chat(src, "<span class='danger'>You're starving! The lack of strength makes you black out for a few moments...</span>")
-
-			if (STARVATION_NEARDEATH to STARVATION_WEAKNESS) //5-30, 5% chance of weakening and TRUE-230 oxygen damage. 5% chance of a seizure. 10% chance of dropping item
-				if (sleeping) return
-
-				if (!informed_starvation[num2text(-STARVATION_NEARDEATH)])
-					to_chat(src, "<span class='danger'>You're starving. You feel your life force slowly leaving your body...</span>")
-
-				informed_starvation[num2text(-STARVATION_NOTICE)] = TRUE
-				informed_starvation[num2text(-STARVATION_WEAKNESS)] = TRUE
-				informed_starvation[num2text(-STARVATION_NEARDEATH)] = TRUE
-				informed_starvation[num2text(-STARVATION_NEGATIVE_INFINITY)] = FALSE
-
-				if (prob(7))
-
-					adjustToxLoss(rand(1,20))
-					to_chat(src, "<span class='danger'>You're starving. You feel your life force slowly leaving your body...</span>")
-					eye_blurry += 20
-					if (weakened < 1) Weaken(20)
-
-				else if (paralysis<1 && prob(7)) //Mini seizure (25% duration and strength of a normal seizure)
-
-					visible_message("<span class='danger'>\The [src] starts having a seizure!</span>", \
-							"<span class='warning'>You have a seizure!</span>")
-					Paralyse(5)
-					make_jittery(500)
-					adjustToxLoss(rand(1,25))
-					eye_blurry += 20
-
-			if (-INFINITY to STARVATION_NEARDEATH) //Fuck the whole body up at this point
-
-				if (!informed_starvation[num2text(-STARVATION_NEGATIVE_INFINITY)])
-					to_chat(src, "<span class='danger'>You are dying from starvation!</span>")
-
-				informed_starvation[num2text(-STARVATION_NOTICE)] = TRUE
-				informed_starvation[num2text(-STARVATION_WEAKNESS)] = TRUE
-				informed_starvation[num2text(-STARVATION_NEARDEATH)] = TRUE
-				informed_starvation[num2text(-STARVATION_NEGATIVE_INFINITY)] = TRUE
-
-				if (prob(10))
-					to_chat(src, "<span class='danger'>You are dying from starvation!</span>")
-
-				adjustToxLoss(STARVATION_TOX_DAMAGE)
-				adjustBrainLoss(STARVATION_BRAIN_DAMAGE)
-
-				if (prob(10))
-					Weaken(15)
 
 #define DEHYDRATION_MIN FALSE
 #define DEHYDRATION_NOTICE -15

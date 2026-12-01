@@ -19,7 +19,7 @@ var/global/list/survival_hint_texts = list(
 
 #define SURVIVAL_HINT_EVERY 5 // life ticks between checks
 // A quarter of the starting 600 food and 500 water.
-#define SURVIVAL_HINT_FOOD 150
+#define SURVIVAL_HINT_FOOD CALORIE_LEAN // the calorie store (diet/calories.dm)
 #define SURVIVAL_HINT_WATER 125
 
 // The hint this character's situation calls for that `seen` lacks, or null.
@@ -33,7 +33,7 @@ var/global/list/survival_hint_texts = list(
 		return "cold"
 	if (!("soaked" in seen) && cold_wetness >= 1)
 		return "soaked"
-	if (!("starving" in seen) && nutrition <= SURVIVAL_HINT_FOOD)
+	if (!("starving" in seen) && calories <= SURVIVAL_HINT_FOOD)
 		return "starving"
 	if (!("parched" in seen) && water <= SURVIVAL_HINT_WATER)
 		return "parched"

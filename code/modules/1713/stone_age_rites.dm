@@ -222,6 +222,7 @@
 	var/until = trap_minutes_text(now + FEAST_MINUTES)
 	for (var/mob/living/human/H in people)
 		H.nutrition = H.max_nutrition
+		H.digest_food(H.max_nutrition) // a full meal's calories (diet/calories.dm)
 		H.feast_until = until
 		H.adjust_mood(10, "shared a feast")
 		to_chat(H, SPAN_NOTICE("You eat your fill at the feast. You will stay full for hours."))

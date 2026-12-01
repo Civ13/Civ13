@@ -22,19 +22,8 @@
 		movement_check_add(., "injuries", health_deficiency / 25)
 	if (!(species && (species.flags & NO_PAIN)) && halloss >= 30)
 		movement_check_add(., "pain", halloss / 25)
-	var/hunger = 0
-	switch (nutrition)
-		if (-INFINITY to 50)
-			hunger = 2.50
-		if (50 to 75)
-			hunger = 2.25
-		if (75 to 100)
-			hunger = 2.00
-		if (100 to 150)
-			hunger = 1.75
-		if (150 to 220)
-			hunger = 1.50
-	movement_check_add(., "hunger (eat until you are over half full)", hunger)
+	// Calories, malnourishment and a stuffed stomach (diet/calories.dm); an empty stomach alone never slows you.
+	movement_check_add(., "hunger (low calories, malnourished or stuffed; see Body Status)", food_slowdown())
 	var/thirst = 0
 	switch (water)
 		if (-INFINITY to 50)

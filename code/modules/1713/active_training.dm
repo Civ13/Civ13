@@ -135,8 +135,8 @@
 
 /// Returns a message when hunger or thirst stops the mob from training, or null when it can continue.
 /mob/living/human/proc/exercise_need_refusal()
-	if (nutrition < 50)
-		return "You are too hungry to keep training."
+	if (calories < CALORIE_LOW)
+		return "You are too weak from hunger to keep training."
 	if (water < 50)
 		return "You are too thirsty to keep training."
 	return null
@@ -147,8 +147,8 @@
 	recover_exercise()
 	if (exercise_fatigue >= 6)
 		return "You are too fatigued to gain anything more. Rest; one fatigue point recovers each minute."
-	if (nutrition < 50)
-		return "You are too hungry to train."
+	if (calories < CALORIE_LOW)
+		return "You are too weak from hunger to train."
 	if (water < 50)
 		return "You are too thirsty to train."
 	return null
@@ -157,7 +157,7 @@
 /// Adds fatigue and drains nutrition and water for one exercise action.
 /mob/living/human/proc/exercise_spend(fatigue = 2)
 	exercise_fatigue = min(6, exercise_fatigue + fatigue)
-	nutrition = max(0, nutrition - 2 * fatigue)
+	burn_food(2 * fatigue)
 	water = max(0, water - 3 * fatigue)
 
 // Pay one skill. `rate` is the fractional gain before fatigue; gains halve at

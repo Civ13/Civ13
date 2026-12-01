@@ -847,7 +847,7 @@
 				if (mob_is_human)
 					var/upkeep = sprint_step ? SPRINT_UPKEEP_MULT : 1
 					var/effort = sprint_step ? SPRINT_STAMINA_MULT : 1
-					H.nutrition -= 0.005 * distance_fraction * upkeep
+					H.burn_food(0.005 * distance_fraction * upkeep)
 					H.water -= 0.005 * distance_fraction * upkeep
 					if (H.stats["stamina"][1] > 0)
 						if (H.find_trait("Flat Footed"))
@@ -861,17 +861,17 @@
 			if ("walk")
 				move_delay += mob.get_walk_delay() + standing_on_snow
 				if (mob_is_human)
-					H.nutrition -= 0.002 * distance_fraction
+					H.burn_food(0.002 * distance_fraction)
 					H.water -= 0.002 * distance_fraction
 			if ("stealth")
 				move_delay += mob.get_stealth_delay() + standing_on_snow
 				if (mob_is_human)
-					H.nutrition -= 0.004 * distance_fraction
+					H.burn_food(0.004 * distance_fraction)
 					H.water -= 0.004 * distance_fraction
 			if ("proning")
 				move_delay += standing_on_snow
 				if (mob_is_human)
-					H.nutrition -= 0.0015 * distance_fraction
+					H.burn_food(0.0015 * distance_fraction)
 					H.water -= 0.0015 * distance_fraction
 		// Hills: climbing costs time, going downhill saves it (terrain_height.dm).
 		// Free slides follow the hill from the body's exact spot and carry

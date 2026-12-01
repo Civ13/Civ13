@@ -164,7 +164,7 @@
 /proc/agent_walk_costs(mob/living/human/H)
 	switch (H.m_intent)
 		if ("run")
-			H.nutrition -= 0.005
+			H.burn_food(0.005)
 			H.water -= 0.005
 			if (H.stats["stamina"][1] > 0)
 				H.stats["stamina"][1] -= H.find_trait("Flat Footed") ? 2 : 1
@@ -174,13 +174,13 @@
 				to_chat(H, SPAN_WARNING("You're too tired to keep running."))
 				H.m_intent = "walk"
 		if ("walk")
-			H.nutrition -= 0.002
+			H.burn_food(0.002)
 			H.water -= 0.002
 		if ("stealth")
-			H.nutrition -= 0.004
+			H.burn_food(0.004)
 			H.water -= 0.004
 		if ("proning")
-			H.nutrition -= 0.0015
+			H.burn_food(0.0015)
 			H.water -= 0.0015
 
 // walk_to (docs/agent-control.md#walk-to): the route a player gets with

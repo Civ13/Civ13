@@ -22,17 +22,7 @@
 	if (!(species && (species.flags & NO_PAIN)))
 		if (halloss >= 30) tally += (halloss / 25) //halloss shouldn't slow you down if you can't even feel it
 
-	switch (nutrition)
-		if (-INFINITY to 50)
-			tally += 2.50
-		if (50 to 75)
-			tally += 2.25
-		if (75 to 100)
-			tally += 2.00
-		if (100 to 150)
-			tally += 1.75
-		if (150 to 220)
-			tally += 1.50
+	tally += food_slowdown() // calories, malnourishment and a stuffed stomach (diet/calories.dm)
 
 	switch (water)
 		if (-INFINITY to 50)

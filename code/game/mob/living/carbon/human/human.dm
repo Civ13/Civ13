@@ -68,6 +68,7 @@
 			spawn(10)
 				if (istype(original_job, /datum/job/civilian/prisoner))
 					nutrition = max_nutrition*0.1
+					calories = CALORIE_LEAN // prisoners arrive underfed (diet/calories.dm)
 					water = max_water*0.2
 		else if (map.ID == MAP_ANTARCTICA)
 			spawn(10)
@@ -658,6 +659,8 @@ var/list/coefflist = list()
 	rotting_stage = 0
 	shock_stage = 0
 	nutrition = max_nutrition
+	calories = max(calories, CALORIE_START)
+	malnourishment = 0
 	water = max_water
 	for (var/obj/item/organ/external/E in bad_external_organs)
 		E.wounds.Cut()

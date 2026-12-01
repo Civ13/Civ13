@@ -183,9 +183,13 @@
 /obj/item/weapon/reagent_containers/food/snacks/proc/take_food_bite(mob/living/human/H, amount)
 	var/before = reagents.get_reagent_amount("nutriment") + reagents.get_reagent_amount("protein")
 	var/list/diet_flavours = diet_lineage_shares(reagents)
+	var/value_before = nutriments_value()
+	var/meal_nutrients = ishuman(H) ? H.diet_food_summary(src) : ""
 	if (ishuman(H))
 		amount = H.dental_bite(src, amount) // dentistry.dm: plaque and chewing
 	reagents.trans_to_mob(H, amount, CHEM_INGEST)
+	if (ishuman(H))
+		H.note_meal(name, value_before - nutriments_value(), meal_nutrients) // diet/calories.dm, for Body Status
 	var/food_eaten = max(0, before - reagents.get_reagent_amount("nutriment") - reagents.get_reagent_amount("protein"))
 	if (istype(src, /obj/item/weapon/reagent_containers/food/snacks/prepared_meal))
 		var/obj/item/weapon/reagent_containers/food/snacks/prepared_meal/M = src

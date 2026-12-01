@@ -240,6 +240,7 @@
 				else if (!user.orc && !user.crab)
 					user.adjust_mood(-(10), "eating ants")
 				user.nutrition += 80
+				user.digest_food(80)
 				return
 	else
 		..()

@@ -43,9 +43,9 @@
 
 /datum/reagent/nutriment/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
 	if (issmall(M)) removed *= 2 // Small bodymass, more effect from lower volume.
-	M.heal_organ_damage(0.5 * removed, FALSE)
-	M.nutrition += nutriment_factor * removed // For hunger and fatness
-	M.bowels += (nutriment_factor * removed)/6
+	// Food fills the stomach and the calorie store; it no longer heals wounds (code/modules/diet/calories.dm).
+	M.nutrition += nutriment_factor * removed
+	M.digest_food(nutriment_factor * removed)
 	M.add_chemical_effect(CE_BLOODRESTORE, 4 * removed)
 	M.diet_intake(src, removed)
 
@@ -351,6 +351,8 @@
 
 /datum/reagent/sodiumchloride/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
 	salt_thirst(M, removed)
+	if (istype(M))
+		M.kidney_filter(removed * KIDNEY_SALT_LOAD) // the kidneys pass the salt (diet/calories.dm)
 
 /datum/reagent/sodiumchloride/affect_blood(var/mob/living/human/M, var/alien, var/removed)
 	salt_thirst(M, removed * 2)
@@ -540,7 +542,7 @@
 /datum/reagent/drink/affect_ingest(var/mob/living/human/M, var/alien, var/removed)
 	M.nutrition += nutrition * removed
 	M.bladder += removed
-	M.bowels += (nutrition * removed)/6
+	M.digest_food(nutrition * removed)
 	if (nutrition > 0)
 		M.diet_intake(src, removed)
 
