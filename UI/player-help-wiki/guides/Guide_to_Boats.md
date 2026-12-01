@@ -220,6 +220,12 @@ Boats glide smoothly rather than jumping from tile to tile, the same way you wal
 
 **Cargo:** a RHIB can carry **one** loose structure, such as a crate or a small cannon. Drag it onto the boat to load it. Click the boat to unload it beside you.
 
+## The captain's view
+
+Whoever steers sees much further when she runs flat out on open water. That is the driver of a boat, the person in a ship's driver's seat, or whoever stands at a hull's tiller or wheel. She must be at her **top speed**: full throttle or full sail on a small boat, the top gear on a modular ship, or the fastest telegraph order her drives allow on a hull. She must also have **deep water all round** for about a dozen tiles. Once both hold, the view opens out over a few seconds.
+
+It closes again when she slows, comes near land, shallows or ice, or the captain leaves the helm. Using a scope or looking into the distance takes over as usual, and the wider view comes back afterwards. You can turn it off in Preferences with **Wider view at the helm at full speed**.
+
 ## Modular ships
 
 Ships are built tile by tile out of frames, like [modular tanks](Guide_to_Crafting.md#modular-tanks), but they float. A ship can be at most **5x5 tiles** (25 frames) and should be a **rectangle**. Every ship is assembled facing **north**, so the top row of frames is the bow.
