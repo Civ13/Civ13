@@ -59,15 +59,13 @@
 /obj/structure/vehicleparts/axis/ship/submarine/proc/battery_draw(amount)
 	if (amount <= 0)
 		return TRUE
-	if (battery < amount)
-		battery = 0
-		if (!battery_warned)
-			battery_warned = TRUE
-			crew_message(SPAN_DANGER("The battery is flat! The motors, floodlights and sonar are dead until you surface to charge it."))
-			update_floodlights()
-		return FALSE
-	battery -= amount
-	return TRUE
+	var/paid = battery >= amount
+	battery = max(0, battery - amount)
+	if (!battery && !battery_warned)
+		battery_warned = TRUE
+		crew_message(SPAN_DANGER("The battery is flat! The motors, floodlights and sonar are dead until you surface to charge it."))
+		update_floodlights()
+	return paid
 
 // One systems step of seconds, run with the hull air.
 /obj/structure/vehicleparts/axis/ship/submarine/proc/systems_step(seconds)
