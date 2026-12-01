@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "paths": {
+    "severed": true,
+    "grave": true,
+    "vow": true,
+    "hunger": true,
+    "fire": true
+  },
+  "thresholds": [
+    {"name": "Glimpse", "acts": 1, "distinct": 1, "magic": 20, "wait_days": 0, "stain": 5},
+    {"name": "Grasp", "acts": 3, "distinct": 2, "magic": 40, "wait_days": 3, "stain": 10},
+    {"name": "Dominion", "acts": 6, "distinct": 4, "magic": 60, "wait_days": 7, "stain": 15}
+  ],
+  "daily_cap": 2,
+  "pair_days": 7,
+  "victim_hours": 5,
+  "sacrifice_daily": 1,
+  "mutual_days": 30,
+  "mutual_limit": 2,
+  "stain_decay_per_day": 1,
+  "deed_titles": [10, 25],
+  "titles": {}
+}
