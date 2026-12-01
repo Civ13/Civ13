@@ -43,9 +43,8 @@ which holds no roof above ground.
 A dug tile stays up when a mine support (wooden, or a stone or concrete
 pillar, all `/obj/structure/mine_support`) stands within 2 tiles of it
 (`mine_supported()`); the check runs 5 seconds after the dig, so a support set
-on the tile at once counts. The rule's rock count looks in each neighbour's
-contents and never finds a turf, so in practice rock beside a tile holds
-nothing; the plan models the game as it is. `dig_order()` digs from the
+on the tile at once counts. Undug rock beside a tile holds nothing
+underground. `dig_order()` digs from the
 shafts one orthogonal neighbour at a time, a support tile first, then any tile
 a set support covers: what it cannot reach is a warning, what it reaches but
 cannot dig safely is an error ("caves in as drawn"). Also warned: no ladder
