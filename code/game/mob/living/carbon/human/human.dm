@@ -1433,6 +1433,8 @@ var/list/coefflist = list()
 
 /mob/living/human/Move()
 	var/atom/old_location = loc
+	if (map && map.justice_border_live && length(args) && justice_border_stops(src, args[1])) // faction_magic_law.dm
+		return FALSE
 	. = ..()
 	if (loc != old_location)
 		reset_corpse_decay_age()

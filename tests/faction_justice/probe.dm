@@ -432,6 +432,43 @@ var/justice_p_runtime_error = FALSE
 	justice_p_check(W.justice_ward_hunger_m() == 1, "but never below a safe floor")
 	map.justice_pardon("Eagles", "diwolfe", "Ada Reeve")
 	justice_p_check(!R["ward_sentences"]["diwolfe"], "a pardon lifts it")
+	map.justice_ward_sentence("Eagles", "diwolfe", "Di Wolfe", 2, "Ada Reeve", list("weariness", "dullness", "plenty", "weariness", "hunger"))
+	justice_p_check(R["ward_sentences"]["diwolfe"][3] ~= list("weariness", "dullness", "hunger"), "a sentence carries up to three banes and never a blessing")
+	R["ward_sentences"]["old"] = list("Old One", recruitment_now() + 600)
+	map.justice_normalize()
+	justice_p_check(R["ward_sentences"]["old"][3] ~= list("hunger"), "an older sentence keeps its hunger")
+	W.justice_ward_hunger = 0.75
+	justice_p_check(W.justice_ward_hunger_m() == 0.75, "plenty slows hunger even when fed little")
+	W.justice_ward_hunger = 1
+	var/full_cap = W.diet_stamina_cap()
+	W.justice_ward_pool = 0.75
+	justice_p_check(W.diet_stamina_cap() < full_cap, "weariness shrinks the store of stamina")
+	W.justice_ward_pool = 1
+	var/sharp = W.getStatCoeff("crafting")
+	W.justice_ward_dull = 20
+	justice_p_check(W.getStatCoeff("crafting") < sharp && W.getStatCoeff("crafting") > 0, "dullness lowers skills but never to nothing")
+	W.justice_ward_dull = 0
+	R["border_wards"] = list(list("kind" = "entry", "binds" = "everyone"), list("kind" = "fly", "binds" = "everyone"), list("kind" = "exit", "binds" = "everyone"), list("kind" = "goods", "binds" = "everyone"), list("kind" = "entry", "binds" = "everyone but members"))
+	map.justice_normalize()
+	justice_p_check(length(R["border_wards"]) == 3 && map.justice_border_live >= 1, "at most three border wards, and the world knows to check them")
+	justice_p_check(!justice_border_stops(W, locate(W.x + 1, W.y, W.z)), "no repository, no border ward")
+	var/list/NR = map.justice_record("nation:probe")
+	NR["nation_effects"] = list(list("effect" = "vigour", "target" = "its members"), list("effect" = "storms", "target" = "everyone"))
+	map.justice_normalize()
+	justice_p_check(length(NR["nation_effects"]) == 1, "a nation lays only known blessings and banes")
+	justice_p_check(justice_nation_target_on("nation:probe", "everyone", W) && !justice_nation_target_on("nation:probe", "its members", W), "a nation's effect touches only whom it names")
+	var/list/wards_listed = justice_magic_laws_listing()
+	var/border_name = null
+	for (var/name in wards_listed)
+		if (wards_listed[name][1] == "border_wards")
+			border_name = name
+	justice_p_check(border_name && wards_listed.len >= 4, "staff see every border ward and nation effect")
+	justice_magic_switch_off(wards_listed[border_name])
+	justice_p_check(length(R["border_wards"]) == 2, "staff switch a border ward off")
+	R["border_wards"] = list()
+	map.justice_border_count()
+	justice_p_check(!map.justice_border_live, "with no border wards nobody's steps are checked")
+	map.justice_pardon("Eagles", "diwolfe", "Ada Reeve")
 
 	// Court offices (faction_court_offices.dm).
 	var/mob/living/human/justice_probe/K = justice_p_member("Kit Clerk", "kitclerk", 14)

@@ -226,6 +226,17 @@ class FactionJusticeSource(unittest.TestCase):
         self.assertIn('justice_magic_check(P.firer, "harm", src, FALSE)', read('code/game/mob/living/carbon/human/human_defense.dm'))
         self.assertIn('justice_magic_check(H, "harm", src)', read('code/game/mob/living/carbon/human/human_attackhand.dm'))
         self.assertIn('justice_ward_hunger_m()', read('code/game/mob/living/carbon/human/human_life.dm'))
+        self.assertIn('justice_border_stops(src, args[1])', read('code/game/mob/living/carbon/human/human.dm'))
+        self.assertIn('* justice_ward_pool)', read('code/modules/diet/diet.dm'))
+        self.assertIn('justice_ward_dull', read('code/game/mob/living/carbon/human/human_stats.dm'))
+        self.assertIn('if (nation && magic_allowed() && justice_can_enact(nation, src, "criminal"))', self.text)
+        self.assertIn('justice_magic_switch_off(warded[pick])', read('code/modules/admin/courts_admin.dm'))
+        border = ward.split('/proc/justice_border_stops(', 1)[1].split('\n/', 1)[0]
+        for part in ('justice_can_judge(court, H, "criminal")', 'hidden_from_wards()', 'arcane_veil_crossed(', 'JUSTICE_EXIT_HOLDS', 'justice_court_ward(court, at, 4)'):
+            self.assertIn(part, border)
+        self.assertIn('ward_draw_nation(nation, owed[nation])', ward)
+        for menu in ('justice_border_menu(', 'justice_nation_effects_menu('):
+            self.assertIn('if (!magic_allowed()', ward.split('/mob/living/human/proc/' + menu, 1)[1].split('\n/', 1)[0])
         docs = read('docs/faction-justice.md').lower()
         self.assertNotIn('warded', docs)
         self.assertNotIn('repository', docs)

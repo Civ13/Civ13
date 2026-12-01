@@ -324,7 +324,7 @@ var/global/list/diet_validated_category_cache
 /// Returns the stamina cap including the diet bonus.
 /mob/living/human/proc/diet_stamina_cap()
 	var/base = stats["stamina"][2]
-	return base + round(base * diet_capacity_bonus())
+	return round((base + round(base * diet_capacity_bonus())) * justice_ward_pool) // faction_magic_law.dm
 
 // Mild fatigue only after prolonged imbalance, only when enabled, never on top of starvation.
 /// Returns the factor applied to stamina recovery, lowered by scurvy or a long unbalanced diet.
