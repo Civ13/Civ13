@@ -29,7 +29,8 @@
 	map.ordinal_age = 6
 	component_check(!W.recipe_available(H, "Aramid panels"), "armor early era bypass")
 	map.ordinal_age = 9
-	component_check(!W.recipe_available(H, "Aramid panels"), "armor late era bypass")
+	// Armour never goes out of date (Val 2026-11-18): later eras keep every recipe.
+	component_check(W.recipe_available(H, "Aramid panels"), "armor late era lost recipe")
 	map.ordinal_age = 7
 	component_check(W.recipe_available(H, "Aramid panels"), "armor unlocked recipe unavailable")
 	var/obj/item/stack/material/cloth/C = armor_stage(W, H, /obj/item/stack/material/cloth, 5)
@@ -55,7 +56,7 @@
 	component_check(vest && vest.armor["gun"] == 65 && vest.slowdown == 0.4, "armor legacy vest stats")
 	W.retrieve(H)
 	qdel(vest)
-	for (var/scenario in list("cancel", "remove", "amount", "move", "bench_move", "era", "epoch", "delete"))
+	for (var/scenario in list("cancel", "remove", "amount", "move", "bench_move", "epoch", "delete"))
 		W.selected_tool = "Armor carrier"
 		C = armor_stage(W, H, /obj/item/stack/material/cloth, 4)
 		L = armor_stage(W, H, /obj/item/stack/material/leather, 2)
@@ -69,7 +70,6 @@
 				if ("amount") C.amount = 5
 				if ("move") H.loc = locate(3,1,1)
 				if ("bench_move") W.forceMove(locate(2,1,1))
-				if ("era") map.ordinal_age = 9
 				if ("epoch") persistence_admission_identity = new /datum
 				if ("delete") qdel(W)
 		component_check(!W.assemble(H), "armor failed action produced output [scenario]")

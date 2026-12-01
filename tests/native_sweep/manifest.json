@@ -38,6 +38,9 @@
   "tests/train_step_bench/run.py": {
    "serial": true
   },
+  "tests/travel_roundtrip/run.py": {
+   "timeout": 2400
+  },
   "tests/wildlife_arrival/run.py": {
    "serial": true
   }

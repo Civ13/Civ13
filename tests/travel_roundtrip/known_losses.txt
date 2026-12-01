@@ -1,0 +1,126 @@
+# Item fields that come back different after region travel today
+# (tests/travel_roundtrip). Each group gives the reason it is accepted.
+# A pair ending in " ?" may or may not differ in a run, and may use * for
+# any text.
+
+# Gun configuration baselines: a new gun has none until something asks for
+# them; the arriving gun works them out after its load from its own fields.
+/obj/item/weapon/gun configuration_base_ergonomics
+/obj/item/weapon/gun configuration_base_weight
+/obj/item/weapon/gun/launcher configuration_base_ergonomics
+/obj/item/weapon/gun/launcher configuration_base_weight
+/obj/item/weapon/gun/launcher/flaregun configuration_base_ergonomics
+/obj/item/weapon/gun/launcher/flaregun configuration_base_weight
+/obj/item/weapon/gun/launcher/flaregun/civilian configuration_base_ergonomics
+/obj/item/weapon/gun/launcher/flaregun/civilian configuration_base_weight
+/obj/item/weapon/gun/launcher/grenade configuration_base_ergonomics
+/obj/item/weapon/gun/launcher/grenade configuration_base_weight
+/obj/item/weapon/gun/launcher/grenade/loaded configuration_base_ergonomics
+/obj/item/weapon/gun/launcher/grenade/loaded configuration_base_weight
+/obj/item/weapon/gun/launcher/grenade/underslung configuration_base_ergonomics
+/obj/item/weapon/gun/launcher/grenade/underslung configuration_base_weight
+/obj/item/weapon/gun/launcher/grenade/underslung/gp25 configuration_base_ergonomics
+/obj/item/weapon/gun/launcher/grenade/underslung/gp25 configuration_base_weight
+/obj/item/weapon/gun/launcher/grenade/underslung/m203 configuration_base_ergonomics
+/obj/item/weapon/gun/launcher/grenade/underslung/m203 configuration_base_weight
+
+# Random picks a new item makes (a sprinkled donut, a berry's taste, a
+# cigarette brand, an ore grade). The record carries a field new items do
+# not agree on, but five samples can agree by chance, so these may differ.
+/obj/item/stack/ore/uranium/random icon_state ?
+/obj/item/weapon/reagent_containers/food/snacks/grown/berries* nutriment_desc ?
+/obj/item/weapon/reagent_containers/food/snacks/donut* * ?
+/obj/item/weapon/storage/fancy/cigarettes/randompack* icon_state ?
+
+# A new item still shows its compiled look or text; the arriving one is
+# drawn again from its real state (an empty launcher, box, can, bottle,
+# magazine or cell, an unworn shemagh, a written page, a mint mark, the
+# tile under punji sticks or tape). The arriving value is the right one.
+/obj/item/ammo_magazine/aps/empty caliber
+/obj/item/ammo_magazine/aps/empty icon_state
+/obj/item/ammo_magazine/aps/empty name
+/obj/item/ammo_magazine/borchardt/empty caliber
+/obj/item/ammo_magazine/borchardt/empty icon_state
+/obj/item/ammo_magazine/borchardt/empty name
+/obj/item/ammo_magazine/c8mmnambu/empty caliber
+/obj/item/ammo_magazine/c8mmnambu/empty icon_state
+/obj/item/ammo_magazine/c8mmnambu/empty name
+/obj/item/ammo_magazine/luger/empty caliber
+/obj/item/ammo_magazine/luger/empty icon_state
+/obj/item/ammo_magazine/luger/empty name
+/obj/item/ammo_magazine/m1911/empty caliber
+/obj/item/ammo_magazine/m1911/empty icon_state
+/obj/item/ammo_magazine/m1911/empty name
+/obj/item/ammo_magazine/makarov/empty caliber
+/obj/item/ammo_magazine/makarov/empty icon_state
+/obj/item/ammo_magazine/makarov/empty name
+/obj/item/ammo_magazine/tt30/empty caliber
+/obj/item/ammo_magazine/tt30/empty icon_state
+/obj/item/ammo_magazine/tt30/empty name
+/obj/item/ammo_magazine/walther/empty caliber
+/obj/item/ammo_magazine/walther/empty icon_state
+/obj/item/ammo_magazine/walther/empty name
+/obj/item/clothing/mask/shemagh body_parts_covered
+/obj/item/clothing/mask/shemagh heat_protection
+/obj/item/clothing/mask/shemagh/bluekerchief body_parts_covered
+/obj/item/clothing/mask/shemagh/bluekerchief heat_protection
+/obj/item/clothing/mask/shemagh/greykerchief body_parts_covered
+/obj/item/clothing/mask/shemagh/greykerchief heat_protection
+/obj/item/clothing/mask/shemagh/redkerchief body_parts_covered
+/obj/item/clothing/mask/shemagh/redkerchief heat_protection
+/obj/item/clothing/mask/shemagh/yellowkerchief body_parts_covered
+/obj/item/clothing/mask/shemagh/yellowkerchief heat_protection
+/obj/item/clothing/shoes/heavyboots/wrappedboots/jap_ww2 item_state_slots
+/obj/item/clothing/shoes/heavyboots/wrappedboots/jap_ww2/navy item_state_slots
+/obj/item/organ_specimen name
+/obj/item/stack/money/coppercoin desc
+/obj/item/stack/money/coppercoin/twohundred desc
+/obj/item/stack/money/goldcoin desc
+/obj/item/stack/money/silvercoin desc
+/obj/item/stack/money/silvercoin/twenty desc
+/obj/item/stack/money/silvercoin/twohundred desc
+/obj/item/tape icon_state
+/obj/item/tape/police icon_state
+/obj/item/weapon/book/node_book name
+/obj/item/weapon/book/node_book/pottery_storage name
+/obj/item/weapon/cell/high/empty overlay_state
+/obj/item/weapon/cell/hyper/empty overlay_state
+/obj/item/weapon/cell/standard/empty overlay_state
+/obj/item/weapon/cell/super/empty overlay_state
+/obj/item/weapon/gun/launcher/rocket icon_state
+/obj/item/weapon/gun/launcher/rocket item_state
+/obj/item/weapon/gun/launcher/rocket/bazooka item_state
+/obj/item/weapon/gun/launcher/rocket/fatman item_state
+/obj/item/weapon/gun/launcher/rocket/rpb54 item_state
+/obj/item/weapon/gun/launcher/rocket/rpg7 item_state
+/obj/item/weapon/gun/launcher/rocket/rpg7/makeshift item_state
+/obj/item/weapon/paper/Court/british icon_state
+/obj/item/weapon/paper/Court/pirates icon_state
+/obj/item/weapon/paper/k9_manual icon_state
+/obj/item/weapon/paper/official/fna/document icon_state
+/obj/item/weapon/paper/research_page desc
+/obj/item/weapon/paper/research_page info
+/obj/item/weapon/paper_bin/police icon_state
+/obj/item/weapon/punji_sticks icon_state
+/obj/item/weapon/reagent_containers/cocaineblock/torn desc
+/obj/item/weapon/reagent_containers/food/drinks/bottle icon_state
+/obj/item/weapon/reagent_containers/food/drinks/bottle/small/sake icon_state
+/obj/item/weapon/reagent_containers/food/drinks/bottle/small/sake/empty icon_state
+/obj/item/weapon/reagent_containers/food/drinks/can icon_state
+/obj/item/weapon/shockpaddles item_state
+/obj/item/weapon/shockpaddles/linked item_state
+/obj/item/weapon/shockpaddles/linked/combat item_state
+/obj/item/weapon/storage/box/flare icon_state
+/obj/item/weapon/storage/fancy/cigar/full icon_state
+/obj/item/weapon/storage/fancy/medal icon_state
+/obj/item/weapon/storage/fancy/medal/occupation icon_state
+
+# Never carried by design: a handful or a hand with nothing in it is not
+# a real item, a photo's thumbnail is redrawn, and every landline takes the
+# next free phone number.
+/obj/item/ammo_handful icon
+/obj/item/ammo_handful icon_state
+/obj/item/weapon/hand icon
+/obj/item/weapon/hand icon_state
+/obj/item/weapon/photo tiny
+/obj/item/weapon/telephone/landline phonenumber
