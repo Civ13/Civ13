@@ -248,10 +248,8 @@ var/global/datum/shard_group/shard_group = new
 	if(istext(settings["start_region"]) && (settings["start_region"] in found))
 		start_region = settings["start_region"]
 	configure_relay(settings)
-	// The shared admins file and magic whitelist follow the gate (admins_file(), magic_whitelist_file()).
+	// The shared admins file follows the gate (admins_file()).
 	admins_file_path = null
-	magic_whitelist_path = null
-	magic_whitelist_read_at = -1
 	load_admins()
 	world.log << "Region group: directory reloaded; the front door is [gate ? gate : mainland]."
 	return "reloaded"

@@ -2,8 +2,8 @@
 // Repository upkeep (Val, 2026-11-19). Hidden mechanic: keep it out of
 // changelog lines, the wiki and anything an ordinary player sees.
 // ------------------------------------------------------------
-// Too few keepers: a shrine or greater repository needs as many keepers on the
-// magic whitelist as its tier asks (config "keepers"). Short of that it keeps
+// Too few keepers: a shrine or greater repository needs as many keepers allowed
+// magic (Discord-verified, magic_access.dm) as its tier asks (config "keepers"). Short of that it keeps
 // working for a grace period (config "keeper_grace_days"), then goes still
 // until the count is met again. Nothing is lost.
 //
@@ -25,11 +25,11 @@
 /obj/proc/magic_repo_keeper_count()
 	if (!islist(magic_repo_keepers))
 		return 0
-	if (!magic_whitelist_applies())
+	if (!magic_access_applies())
 		return magic_repo_keepers.len
 	. = 0
 	for (var/key in magic_repo_keepers)
-		if (magic_whitelisted(key))
+		if (magic_key_allowed(key))
 			.++
 
 // The grace period has run out with too few keepers (magic_repo_dormant()).

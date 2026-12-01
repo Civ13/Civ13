@@ -241,7 +241,6 @@
 "/client:cmd_admin_karma": ["", "A player's hidden karma: who remembers them kindly or poorly, and how those givers stand.", "Karma"],
 "/client:cmd_admin_lift_sleep_protection": ["", "Remove a logged-off sleeper's protection after an adminhelp or prayer asks for it.", "Lift Sleep Protection"],
 "/client:cmd_admin_list_open_jobs": ["", "Admin verb that lists each job with its total number of positions.", "List free slots"],
-"/client:cmd_admin_magic_whitelist": ["", "Choose which players may follow a god and learn magic on persistent worlds.", "Magic Whitelist"],
 "/client:cmd_admin_merge_language": ["", "Admin verb that undoes a language split, giving everyone the parent language instead.", "Merge Language Back"],
 "/client:cmd_admin_merge_people": ["", "Admin verb that undoes a people so its members return to the people it grew from.", "Merge People Back"],
 "/client:cmd_admin_pm": ["var/client/C, var/msg = null", "Sends a private message from this client to C (or asks for the text if msg is empty), logging it for admins."],

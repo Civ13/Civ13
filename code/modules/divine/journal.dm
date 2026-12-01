@@ -6,7 +6,7 @@
 	// Only a character a god has initiated (covenant.dm), played by its own
 	// client. Possession, mathematics, a password and an admin client are not
 	// initiation.
-	// and only while the player is on the magic whitelist (magic_whitelist.dm).
+	// and only while the player's account is verified through Discord (magic_access.dm).
 	return istext(divine_patron) && length(divine_patron) && client && client.mob == src && magic_allowed()
 
 /obj/item/weapon/book

@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NATIONS = (ROOT / 'code/modules/divine/repository_nations.dm').read_text()
 TIERS = (ROOT / 'code/modules/divine/repository_tiers.dm').read_text()
 COVENANT = (ROOT / 'code/modules/divine/covenant.dm').read_text()
-WHITELIST = (ROOT / 'code/modules/divine/magic_whitelist.dm').read_text()
+WHITELIST = (ROOT / 'code/modules/divine/magic_access.dm').read_text()
 PATRON = (ROOT / 'code/modules/admin/verbs/divine_patron.dm').read_text()
 STAFF = (ROOT / 'code/modules/admin/verbs/divine_repositories.dm').read_text()
 
@@ -47,7 +47,7 @@ class RepositoryNations(unittest.TestCase):
         self.assertIn('divine_identity_is_staff(key)', own)
         self.assertIn('divine_self_worship()', body(COVENANT, '/mob/living/human/Login()'))
         allowed = body(WHITELIST, '/mob/living/human/proc/magic_allowed()')
-        self.assertLess(allowed.index('divine_is_own_god()'), allowed.index('magic_whitelisted(magic_key())'))
+        self.assertLess(allowed.index('divine_is_own_god()'), allowed.index('magic_key_allowed(magic_key())'))
 
     def test_self_approval_is_shown_to_staff(self):
         grant = body(COVENANT, '/proc/divine_grant(')

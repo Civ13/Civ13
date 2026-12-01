@@ -105,10 +105,10 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30)
 		return TRUE
 	if (magic_repo_short_dormant()) // repository_upkeep.dm
 		return TRUE
-	if (!magic_whitelist_applies())
+	if (!magic_access_applies())
 		return FALSE
 	for (var/key in magic_repo_keepers)
-		if (magic_whitelisted(key))
+		if (magic_key_allowed(key))
 			return FALSE
 	return TRUE
 

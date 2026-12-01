@@ -48,7 +48,7 @@ class OwnerKeySourceTest(unittest.TestCase):
         for path, needle in (
                 ("code/modules/accolades/accolades.dm", "account = owner_key_account(account)"),
                 ("code/modules/karma/karma_give.dm", "owner_key_account(H.persistence_owner_ckey)"),
-                ("code/modules/divine/magic_whitelist.dm", "ckey(owner_key_account(persistence_owner_ckey))"),
+                ("code/modules/divine/magic_access.dm", "ckey(owner_key_account(persistence_owner_ckey))"),
                 ("code/modules/player_activity/player_activity.dm", "owner_key_account(H.persistence_owner_ckey)"),
                 ("code/modules/admin/verbs/research_knowledge.dm", "owner_key_account(persistence_owner_ckey)"),
                 ("code/game/mob/groups/nation.dm", "owner_key_account(H.persistence_owner_ckey) == actor")):

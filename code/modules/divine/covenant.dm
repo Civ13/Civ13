@@ -80,7 +80,7 @@ var/global/list/divine_invocation_names = list(
 	return null
 
 /mob/living/human/proc/divine_refresh_verbs()
-	// Off the magic whitelist (magic_whitelist.dm) the patron stays saved but Beseech goes away.
+	// Without a Discord-verified account (magic_access.dm) the patron stays saved but Beseech goes away.
 	if ((istext(divine_patron) && length(divine_patron) && magic_allowed()) || arcane_apostate_can_pray()) // apostates: arcane_apostate.dm
 		verbs |= /mob/living/human/proc/divine_beseech
 	else
