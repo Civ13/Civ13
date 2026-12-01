@@ -243,6 +243,11 @@
 					S.name = "sumerian clay door"
 					S.density = FALSE
 					S.opacity = FALSE
+					if (isturf(S.loc))
+						var/turf/T = S.loc
+						T.recalc_atom_opacity()
+						T.reconsider_lights()
+					los_invalidate(S, TRUE)
 				else if (choice == "Window")
 					new /obj/structure/window_frame/sumerian(S.loc)
 					qdel(S)
