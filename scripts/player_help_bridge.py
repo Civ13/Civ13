@@ -116,7 +116,7 @@ def evidence_budget(num_ctx):
 
 # Additional public player guides reviewed from civ13-wiki at this revision.
 # Hashes are over UTF-8 text with line endings normalized to LF; paths are exact.
-WIKI_REVIEWED_REVISION = 'd92f639aefaba4dbee0e672ff169573470a0ed75'
+WIKI_REVIEWED_REVISION = '1497323f99eca0189bc6f53ccddbbeedee88673f'
 WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Animals.md': ('ddc81d099db33ec4093d752ec92c90e6b24f3c86d14052bcb3f73bd0bef40893', 'animals dog dogs taming tame mount riding horse carriage'),
     'guides/Guide_to_Character.md': ('99b096b25b4cb796cc4694952b60d24c4c9334620c1c91d880d282ad2b7c9779', 'character skills traits languages'),
@@ -140,7 +140,7 @@ WIKI_REVIEWED_GUIDES = {
     'guides/Guide_to_Treatments.md': ('0e2eeda30273d9193435308d5c7eac323fb967b134b65f10bfe45de6cff8e602', 'treatment treatments ailment illness cure remedy first aid'),
     'guides/Guide_to_Pollution.md': ('f084e6ca8e6592361aba0dbc37f37d58b3f09bd20686bd067fdecdd71543f7ef', 'pollution polluted soot smog smoke charcoal clean ground growth'),
     'guides/Guide_to_Power.md': ('f735587abc5bd1a160673ac4da0a254102d703fbb256dea8972281ecf0578802', 'power battery batteries electricity generator'),
-    'guides/Guide_to_Radiation.md': ('6b6295a3bb2bf0eb54d559e32a49eb18d512a50bec9366757df81b049e0e8d00', 'radiation radioactive exposure'),
+    'guides/Guide_to_Radiation.md': ('52742ad32eb36b53e1f6035cd7f2c9ac1cbafdb9c95408a8721bda505e1423e8', 'radiation radioactive exposure'),
     'guides/Guide_to_Ranching.md': ('c5b92460b874621e2889ff2d1f4da25885f89060857e1133be2d5bb0c2748f39', 'ranching livestock animal breeding'),
     'guides/Guide_to_Wild_Animals.md': ('6f828383525baec34c923e8f30a41faf81ce88fa9fecf84410e3b1aeb53e6f81', 'wild animals wildlife animal deer elk reindeer rabbit hare boar bison buffalo camel wolf bear polar fox arctic lion panther jaguar alligator gorilla monkey snake cobra python boa crab penguin habitat climate pelt pelts hide fat bone'),
     'guides/Guide_to_Hunting.md': ('51d11e2ea2d3c98d83a3043140efdde277096dc1fb0960531b37a70839fc965a', 'hunting hunt hunter prey predator predators chase flee bite bites whale whales whaling seal seals harpoon blubber wolf bear lion snake venom constrictor piranha piranhas mosquito mosquitoes malaria swatter bees sting butcher skin taming tame herd'),
