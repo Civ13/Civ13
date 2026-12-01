@@ -31,6 +31,24 @@ class DesignCodesTest(unittest.TestCase):
                 self.assertIn(writer, text)
                 self.assertIn(reader, text)
 
+    def test_picture_and_symbol_share_palette_fields_but_keep_pixel_rules(self):
+        source = read('code/modules/paintings/design_codes.dm')
+        cases = (
+            ('painting_design_code', 'painting_parse_design_code', 'pal', 2,
+             'painting_unpack(F[3], w * h)'),
+            ('faction_symbol_design_code', 'faction_symbol_parse_design_code', 'palette', 1,
+             'painting_unpack(lowertext(F[2]), FACTION_SYMBOL_SIZE * FACTION_SYMBOL_SIZE)'),
+        )
+        for writer, reader, palette, field, unpack in cases:
+            with self.subTest(reader=reader):
+                export = source.split(f'/proc/{writer}(', 1)[1].split('\n/proc/', 1)[0]
+                parse = source.split(f'/proc/{reader}(', 1)[1].split('\n/proc/', 1)[0]
+                self.assertIn(f'/[design_code_palette_out({palette})]/', export)
+                self.assertIn(f'var/list/hexes = design_code_palette_in(F[{field}])\n'
+                              '\tif (!hexes)\n\t\treturn null', parse)
+                self.assertIn(unpack, parse)
+                self.assertIn('painting_max_index(plain) >= hexes.len', parse)
+
     def test_every_import_is_logged_and_rate_limited(self):
         for path, kind in (('code/game/objects/structures/sign_flags.dm', '"flag"'),
                            ('code/modules/1713/structures.dm', '"pole flag"'),

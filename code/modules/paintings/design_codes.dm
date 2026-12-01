@@ -115,6 +115,24 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 /proc/design_code_colour_in(value)
 	return istext(value) && length(value) == 6 ? painting_hex("#[value]") : null
 
+// A normalized palette as the comma-separated colour field in a design code.
+/proc/design_code_palette_out(list/palette)
+	var/list/out = list()
+	for (var/hex in palette)
+		out += copytext(hex, 2)
+	return jointext(out, ",")
+
+// A design code's colour field as an ordered list of normalized colours, or null.
+/proc/design_code_palette_in(field)
+	var/list/hexes = splittext(field, ",")
+	if (!hexes.len || hexes.len > PAINT_MAX_COLOURS)
+		return null
+	for (var/i = 1, i <= hexes.len, i++)
+		hexes[i] = design_code_colour_in(hexes[i])
+		if (!hexes[i])
+			return null
+	return hexes
+
 // Asks the player to paste a code. Returns the text, or null when cancelled
 // or pasted again too soon.
 /proc/design_code_ask(mob/user, title, prompt, max_length = DESIGN_CODE_SHORT_MAX)
@@ -164,10 +182,7 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	var/list/pal = painting_palette_list(palette_text)
 	if (!pal || !istext(packed))
 		return null
-	var/list/out = list()
-	for (var/hex in pal)
-		out += copytext(hex, 2)
-	return "C13ART/1/[w]x[h]/[jointext(out, ",")]/[packed]"
+	return "C13ART/1/[w]x[h]/[design_code_palette_out(pal)]/[packed]"
 
 // A picture code -> list("w", "h", "palette" = "#rrggbb,...", "plain"), or null.
 // The editor reads codes in the browser; this is the same check on the server.
@@ -182,13 +197,9 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 	var/h = text2num(size[2])
 	if (!isnum(w) || !isnum(h) || w != round(w) || h != round(h) || w < 1 || h < 1 || w > PAINT_MAX_SIDE || h > PAINT_MAX_SIDE)
 		return null
-	var/list/hexes = splittext(F[2], ",")
-	if (!hexes.len || hexes.len > PAINT_MAX_COLOURS)
+	var/list/hexes = design_code_palette_in(F[2])
+	if (!hexes)
 		return null
-	for (var/i = 1, i <= hexes.len, i++)
-		hexes[i] = design_code_colour_in(hexes[i])
-		if (!hexes[i])
-			return null
 	var/plain = painting_unpack(F[3], w * h)
 	if (!plain || painting_max_index(plain) >= hexes.len)
 		return null
@@ -265,23 +276,16 @@ var/global/list/design_code_last_import = list() // ckey -> world.time
 					index = k
 			nearest[hex] = index
 		plain += copytext(DESIGN_CODE_DIGITS, index, index + 1)
-	var/list/out = list()
-	for (var/hex in palette)
-		out += copytext(hex, 2)
-	return "C13SYMBOL/1/[jointext(out, ",")]/[painting_pack(jointext(plain, ""))]"
+	return "C13SYMBOL/1/[design_code_palette_out(palette)]/[painting_pack(jointext(plain, ""))]"
 
 // A symbol code -> a new grid ("#RRGGBB" per pixel, row by row from the top), or null.
 /proc/faction_symbol_parse_design_code(code)
 	var/list/F = design_code_fields(code, "SYMBOL", DESIGN_CODE_SYMBOL_MAX)
 	if (!F || F.len != 2)
 		return null
-	var/list/hexes = splittext(F[1], ",")
-	if (!hexes.len || hexes.len > PAINT_MAX_COLOURS)
+	var/list/hexes = design_code_palette_in(F[1])
+	if (!hexes)
 		return null
-	for (var/i = 1, i <= hexes.len, i++)
-		hexes[i] = design_code_colour_in(hexes[i])
-		if (!hexes[i])
-			return null
 	var/plain = painting_unpack(lowertext(F[2]), FACTION_SYMBOL_SIZE * FACTION_SYMBOL_SIZE)
 	if (!plain || painting_max_index(plain) >= hexes.len)
 		return null
