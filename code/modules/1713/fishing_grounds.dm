@@ -541,6 +541,15 @@ var/global/list/fishing_grounds_published = null
 		chance *= fish_ship_factor(TRUE, VESSEL_SPEED_STOP)
 	fish_land(H, src, G, kind, chance, profile[4], baited, spear)
 
+// Land one successful bite from a shoal or the ground beneath it.
+/proc/fish_land_one(mob/living/human/H, turf/water, datum/fishing_ground/G, kind, baited, towed, shoal)
+	if (!(shoal && prob(FISH_SHOAL_FREE)) && !G.take(1))
+		return null
+	var/catch_path = fish_catch_type(water, kind, baited, towed, shoal)
+	var/obj/item/fish = new catch_path(get_turf(H))
+	river_mercury_taint_catch(fish, water) // amalgam.dm
+	return fish
+
 // The roll and the landing, for a cast and for a towed line. Returns the
 // number of fish landed.
 /proc/fish_land(mob/living/human/H, turf/water, datum/fishing_ground/G, kind, chance, hauls, baited, spear, towed = FALSE)
@@ -550,13 +559,10 @@ var/global/list/fishing_grounds_published = null
 	for (var/haul = 1 to hauls)
 		if (!prob(round(chance)))
 			continue
-		// Under a shoal some of the fish came with it and cost the ground nothing.
-		if (!(shoal && prob(FISH_SHOAL_FREE)) && !G.take(1)) // the ground ran out, or someone else took the last fish during the wait
+		var/obj/item/fish = fish_land_one(H, water, G, kind, baited, towed, shoal)
+		if (!fish)
 			escaped = TRUE
 			continue
-		var/catch_path = fish_catch_type(water, kind, baited, towed, shoal)
-		var/obj/item/fish = new catch_path(get_turf(H))
-		river_mercury_taint_catch(fish, water) // amalgam.dm
 		landed += fish
 	if (!H)
 		return landed.len
