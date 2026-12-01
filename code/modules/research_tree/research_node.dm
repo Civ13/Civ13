@@ -1331,6 +1331,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/cannon_ball" = "cannon",
 		"/obj/structure/cannon" = "cannon",
 		"/obj/structure/cannon/hooped" = "cannon",
+		"/obj/structure/cannon/rocket/war_frame" = "cannon",
+		"/obj/item/cannon_ball/rocket/war" = "cannon",
+		"/obj/structure/closet/crate/cart/limber" = "cannon",
 		"/obj/structure/railing/built/gunwale/gun_port" = "cannon",
 		// --- cartridge_ammo (5) ---
 		"/obj/item/clothing/accessory/storage/lanyard/pistol" = "cartridge_ammo",
@@ -1338,6 +1341,8 @@ var/global/list/node_grid_col_cache = null
 		// Emplaced machine guns, forged at the anvil: the water-cooled WW1 guns
 		// with cartridges, the WW2 guns and the 12.7mm heavies with self-loading
 		// arms, the post-war general-purpose guns with automatic weapons.
+		"/obj/item/weapon/gun/projectile/automatic/stationary/gatling" = "rifling",
+		"/obj/item/ammo_magazine/gatling" = "rifling",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/maxim" = "cartridge_ammo",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/mg08" = "cartridge_ammo",
 		"/obj/item/weapon/gun/projectile/automatic/stationary/vickers" = "cartridge_ammo",
@@ -1701,6 +1706,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/train_car_kit/loco_electric" = "electricity",
 		"/obj/structure/train_car_kit/loco_tram" = "electricity",
 		"/obj/structure/civ_generator/waterwheel" = "electricity",
+		"/obj/structure/closet/crate/shipping_container" = "automation",
+		"/obj/structure/container_crane" = "automation",
+		"/obj/structure/vehicle/motorcycle/forklift" = "power_tools",
 		"/obj/structure/civ_generator/hydro_turbine" = "electricity",
 		"/obj/structure/hydro_dam" = "electricity",
 		"/obj/structure/hydro_dam/spillway" = "electricity",
@@ -3239,6 +3247,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/stack/rail_lengths/wooden" = "wagons_ships",
 		"/obj/structure/trains/storage/chaldron" = "wagons_ships",
 		"/obj/structure/fire_pump" = "wagons_ships",
+		"/obj/structure/fire_pump/steam" = "steam_power",
+		"/obj/structure/fire_hydrant" = "steam_power",
 		"/obj/structure/slipway" = "wagons_ships",
 		"/obj/structure/boathouse" = "wagons_ships",
 		"/obj/structure/berth/quay" = "wagons_ships",

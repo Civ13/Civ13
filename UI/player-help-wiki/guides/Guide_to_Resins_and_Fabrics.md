@@ -6,6 +6,16 @@ Tree sap and treated cloth run through every era. In the Stone Age you tap pine 
 Tapping a tree and cutting bark both need a **knife in your other hand**. A tapped tree needs about twenty minutes before it bleeds again, so tap several trees.
 ```
 
+## Spinning yarn
+
+A loom weaves one cloth from each pile of raw cotton, retted fibre or wool. Spin the fibre into **yarn** first and every skein weaves **two** cloth, on a hand loom or a power loom.
+
+- **Spinning wheel** (6 soft wood, Tailoring): use cotton, ginned cotton, retted fibre or wool on it to spin the whole pile, about 3 seconds a skein (quicker with good dexterity). Cotton makes cotton yarn, retted fibre makes linen yarn and wool makes wool yarn, which weaves wool cloth.
+- **Spinning jenny** (12 soft wood, Fine Garments): works the same way, four times as fast.
+- **Cotton gin** (8 soft wood, Fine Garments): crank picked cotton through it to get **ginned cotton**, which spins in half the time. Every five piles ginned give back a cotton seed.
+
+Wrench the machines in place before use, and break them down for planks with a hammer.
+
 ## Pine resin
 
 Any living pine, on any land, bleeds resin.
