@@ -292,11 +292,21 @@ var/submarine_runtime_error = FALSE
 	submarine_check(leak_cost > (bank_before - S.air_bank), "a leaking hull costs the air bank more ([leak_cost] vs [bank_before - S.air_bank])")
 	var/list/sonar = S.sonar_lines()
 	submarine_check(findtext(sonar[1], "open water") && findtext(sonar[2], "west"), "a sonar ping reports the depth and the rock to the west ([jointext(sonar, " | ")])")
-	S.battery = 0
-	S.battery_draw(1)
-	submarine_check(!S.floodlight_source && !W.light_range, "a flat battery puts the floodlights out")
+	S.battery = 2
+	S.systems_step(1)
+	submarine_check(S.battery == 1 && S.floodlight_source == W && W.light_range == 7 && W.light, "the floodlights stay on while a submerged step leaves charge")
+	S.systems_step(1)
+	submarine_check(!S.battery && !S.floodlight_source && !W.light_range && !W.light, "spending exactly the remaining charge puts the floodlights out")
+	submarine_check(S.floodlights && S.battery_warned, "exact depletion warns the crew and leaves the floodlight switch on")
+	S.systems_step(1)
+	submarine_check(!S.floodlight_source && !W.light, "another submerged systems step leaves the floodlights out")
+	submarine_check(!S.battery_draw(1), "a flat battery cannot pay a positive cost")
 	submarine_check(!S.do_vehicle_check(), "a flat battery stops the submerged boat")
 	submarine_check(!S.sonar_ping(crew), "a flat battery cannot ping")
+	S.battery = 1
+	S.battery_warned = FALSE
+	S.update_floodlights()
+	submarine_check(S.battery_draw(1) && !S.battery && !W.light, "a fully paid draw succeeds and puts out the lamp when it uses the last charge")
 	S.battery = 5400
 	S.set_floodlights(FALSE)
 	submarine_check(S.change_depth(TRUE) == "The boat is already submerged.", "a second dive is refused")
@@ -363,8 +373,9 @@ var/submarine_runtime_error = FALSE
 	var/datum/research_node/N = get_research_node("submarines")
 	submarine_check(N && ("combustion" in N.prereqs) && ("wagons_ships" in N.prereqs) && N.era_tier == 5, "Submarines research follows ships and combustion")
 	submarine_check(get_recipe_node_req("/obj/structure/car_workshop/submarine_pen") == "submarines", "Submarines research gates the pen (got [get_recipe_node_req("/obj/structure/car_workshop/submarine_pen")])")
-	for (var/gear in list("/obj/item/clothing/suit/pressure_suit/diving", "/obj/item/clothing/head/pressure_helmet/diving", "/obj/item/pressure_tank/diving"))
-		submarine_check(get_recipe_node_req(gear) == "submarines", "Submarines research gates [gear]")
+	for (var/gear in list("/obj/item/clothing/suit/pressure_suit/diving", "/obj/item/clothing/head/pressure_helmet/diving"))
+		submarine_check(get_recipe_node_req(gear) == "naval_mines", "Naval Mines research gates [gear]")
+	submarine_check(get_recipe_node_req("/obj/item/pressure_tank/diving") == "submarines", "Submarines research gates the diving bottle")
 	for (var/gear in list("/obj/item/clothing/suit/pressure_suit/diving/hard", "/obj/item/clothing/head/pressure_helmet/diving/hard", "/obj/item/sub_hull_plating"))
 		submarine_check(get_recipe_node_req(gear) == "naval_aviation", "Naval Aviation research gates [gear]")
 	submarine_check(new /obj/item/clothing/suit/pressure_suit/diving/hard(locate(1, 1, 2)).depth_rating == SEA_ZONE_DEEP, "the hard dive suit is built for the deep")
