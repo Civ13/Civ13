@@ -83,6 +83,7 @@
 					return
 	..()
 
+/// Burns one unit of fuel while the brazier is lit, putting it out when empty.
 /obj/structure/brazier/proc/do_light()
 	if (on)
 		fuel--
@@ -121,6 +122,7 @@
 
 // Only items produced as food or butchered animal materials are disposable.
 // Keep the list explicit: it must never include mobs or general containers.
+/// Returns TRUE when item I is organic waste the brazier can dispose of.
 /obj/structure/brazier/stone/proc/is_disposable_organic(obj/item/I)
 	return istype(I, /obj/item/weapon/reagent_containers/food/snacks) || istype(I, /obj/item/weapon/chicken_carcass) || istype(I, /obj/item/weapon/pigleg) || istype(I, /obj/item/stack/sinew) || istype(I, /obj/item/stack/material/bone) || istype(I, /obj/item/stack/material/rawhide) || istype(I, /obj/item/stack/material/pelt)
 

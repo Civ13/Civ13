@@ -306,6 +306,7 @@
 	if (!vessel && vessel_state)
 		vessel = vessel_restore_state(vessel_state)
 
+/// Returns a text status line for the ship at this helm: speed, heading and anchor.
 /obj/structure/vessel_helm/proc/status_text()
 	if (!vessel)
 		return "The wheel is not connected to a ship."
@@ -412,6 +413,7 @@
 	not_disassemblable = TRUE
 	var/tmp/datum/vessel/vessel
 
+/// Returns the ship this bunker belongs to, finding it from its tile if needed.
 /obj/structure/vessel_bunker/proc/ship()
 	if (!vessel)
 		vessel = vessel_at(get_turf(src))
@@ -469,6 +471,7 @@
 	..()
 	vessel = vessel_at(get_turf(src))
 
+/// Returns the ship this lever belongs to, finding it from its tile if needed.
 /obj/structure/vessel_lever/proc/ship()
 	if (!vessel)
 		vessel = vessel_at(get_turf(src))
@@ -483,6 +486,7 @@
 	desc = "The control lever of an aircraft elevator. Pull it to move whatever stands on the platform beside it to the other deck."
 
 // The platform tiles this lever serves, on its own level.
+/// Returns the elevator platform tiles within reach of the lever.
 /obj/structure/vessel_lever/elevator/proc/platform()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -493,6 +497,7 @@
 			. += T
 
 // The level the platform moves to: down from the flight deck, up from the hangar.
+/// Returns the z level the elevator platform would move to.
 /obj/structure/vessel_lever/elevator/proc/target_z()
 	var/turf/here = get_turf(src)
 	if (!here)
@@ -512,6 +517,7 @@
 		to_chat(H, SPAN_WARNING(result))
 
 // Moves the platform's load. Returns null when done, else the reason it stayed.
+/// Runs the elevator for user, moving its platform to the other deck. Returns a refusal text on failure.
 /obj/structure/vessel_lever/elevator/proc/operate(mob/user)
 	if (busy)
 		return "The elevator is already moving."
@@ -581,6 +587,7 @@
 	name = "catapult lever"
 	desc = "The firing lever of the bow catapult. A plane parked on the track beside it, nose to the bow with its engine running, is thrown into the air."
 
+/// Returns the catapult track tiles within reach of the lever.
 /obj/structure/vessel_lever/catapult/proc/track()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -598,6 +605,7 @@
 		to_chat(H, SPAN_WARNING(result))
 
 // Launches the plane on the track. Returns null when it flew, else why not.
+/// Launches the aircraft on the catapult track for user. Returns a refusal text on failure.
 /obj/structure/vessel_lever/catapult/proc/launch(mob/user)
 	if (busy)
 		return "The catapult is still being run back."
@@ -681,12 +689,14 @@
 	not_disassemblable = TRUE
 	var/tmp/datum/vessel/vessel
 
+/// Returns the ship this radar belongs to, finding it from its tile if needed.
 /obj/structure/vessel_radar/proc/ship()
 	if (!vessel)
 		vessel = vessel_at(get_turf(src))
 	return vessel
 
 // Lines describing every contact in range. The ship herself is left out.
+/// Returns the radar contacts around the ship as readable lines.
 /obj/structure/vessel_radar/proc/contacts()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -754,6 +764,7 @@
 	..()
 	addtimer(CALLBACK(src, PROC_REF(build)), 1)
 
+/// Lays down a carrier at the spawner and deletes the spawner, logging a message if it is refused.
 /obj/effect/vessel_spawner/carrier/proc/build()
 	var/result = carrier_lay_down(get_turf(src), EAST)
 	if (islist(result))

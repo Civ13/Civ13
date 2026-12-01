@@ -44,6 +44,7 @@
 	..()
 	item_state = initial(item_state)
 
+/// Pumps the shotgun for M, ejecting the chambered casing and chambering the next one.
 /obj/item/weapon/gun/projectile/shotgun/pump/proc/pump(mob/M as mob)
 	playsound(M, 'sound/weapons/guns/interact/shotgun_pump.ogg', 60, TRUE)
 

@@ -153,6 +153,7 @@ var/global/list/find_not_animals = list(
 
 // ---------- The book's record ----------
 
+/// Returns the list of find records stored in this book.
 /obj/item/weapon/book/proc/find_list()
 	var/list/result = list()
 	if (istext(research_finds) && length(research_finds))
@@ -161,6 +162,7 @@ var/global/list/find_not_animals = list(
 				result += part
 	return result
 
+/// Returns TRUE when this book already records a find of the given kind.
 /obj/item/weapon/book/proc/has_find(kind)
 	for (var/entry in find_list())
 		var/list/parts = splittext(entry, ">")
@@ -169,6 +171,7 @@ var/global/list/find_not_animals = list(
 	return FALSE
 
 // Points finds have already written into a chapter of this book.
+/// Returns the total research points recorded from finds toward node_id in this book.
 /obj/item/weapon/book/proc/find_points(node_id)
 	. = 0
 	for (var/entry in find_list())
@@ -177,6 +180,7 @@ var/global/list/find_not_animals = list(
 			. += text2num(parts[3])
 
 // Points one more find would add to a chapter of this book (0 when it takes none).
+/// Returns how many research points a find of kind can still add toward node_id in this book.
 /obj/item/weapon/book/proc/find_room(node_id, kind, double = FALSE)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !valid_recipe_node_id(node_id) || has_research_chapter(node_id) || has_find(kind))
@@ -185,6 +189,7 @@ var/global/list/find_not_animals = list(
 	return max(0, min(room, max(1, round(N.cost_ticks * FIND_POINTS * (double ? 2 : 1)))))
 
 // Writes one find into the book. Returns the points added, or 0.
+/// Records a find of kind for node_id in this book and adds its research work. Returns the points added, or 0.
 /obj/item/weapon/book/proc/record_find(node_id, kind, double = FALSE, mob/living/human/contributor = null)
 	var/points = find_room(node_id, kind, double)
 	if (points <= 0)
@@ -350,6 +355,7 @@ var/global/list/find_not_animals = list(
 		H.record_a_find(src)
 
 // Naturalist's notes used on a bench working on a subject of their discipline.
+/// Takes find notes P into the placed book for user when they suit the assigned research. Returns TRUE when handled.
 /obj/structure/research_bench/proc/take_find_notes(obj/item/weapon/paper/P, mob/living/human/user)
 	if (!istype(P) || !P.find_kind)
 		return FALSE

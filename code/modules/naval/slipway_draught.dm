@@ -188,6 +188,7 @@
 	var/tmp/list/working = list()   // shipwrights at work on her now
 
 // The plan for the draught being built, made once per code.
+/// Returns the plan decoded from the sheet laid on the slipway, using a cache.
 /obj/structure/slipway/proc/draught_plan()
 	if (!draught_code)
 		return null
@@ -203,6 +204,7 @@
 	return draught_cache
 
 // The tile of the berth under sheet tile (x, y) of D, or null off the map.
+/// Returns the berth turf for the sheet cell at x, y, turned to the slipway's direction.
 /obj/structure/slipway/proc/draught_turf(datum/ship_draught/D, x, y)
 	var/turf/front = get_step(src, dir)
 	var/list/B = D.extent()
@@ -212,6 +214,7 @@
 	return locate(front.x + R[1], front.y + R[2], z)
 
 // The berth for D: turf -> sheet key. Null when any tile is off the map.
+/// Returns an assoc list of berth turfs to sheet cell keys for draught D, or null.
 /obj/structure/slipway/proc/draught_berth(datum/ship_draught/D)
 	. = list()
 	for (var/key in D.cells)
@@ -222,10 +225,12 @@
 		.[T] = key
 
 // A piece's facing on the sheet as it stands on the berth.
+/// Returns sheet_dir turned to match the slipway's direction.
 /obj/structure/slipway/proc/draught_dir(sheet_dir)
 	return (sheet_dir in cardinal) ? turn(sheet_dir, craft_turn_angle(NORTH, dir)) : dir
 
 // Why draught D could not be laid out here, or null.
+/// Returns why draught D cannot be laid on this slipway, or null when it can.
 /obj/structure/slipway/proc/draught_refusal(datum/ship_draught/D)
 	if (!isturf(loc))
 		return "The slipway must stand on the ground."
@@ -260,6 +265,7 @@
 		return "There is no open water for the [D.name] within [draught_length(D) + SLIPWAY_DRAUGHT_RUN] tiles [dir2text(dir)] of the slipway. Face the slipway to the water with a wrench."
 	return null
 
+/// Lays draught D as the build on this slipway.
 /obj/structure/slipway/proc/lay_draught(datum/ship_draught/D)
 	draught_code = D.to_code()
 	design = D.name
@@ -268,6 +274,7 @@
 	update_frames()
 
 // Using a ship's draught on an empty post lays her out on the berth.
+/// Offers the sheet S to the slipway for H, laying it as a build when allowed.
 /obj/structure/slipway/proc/offer_draught(mob/living/human/H, obj/item/ship_draught/S)
 	if (!istype(H) || busy || !Adjacent(H))
 		return
@@ -299,6 +306,7 @@
 	qdel(D)
 
 // Builds piece index i of the draught on the berth.
+/// Returns the placement of piece i of plan P, or null when out of range.
 /obj/structure/slipway/proc/draught_place(datum/slipway_design/draught/P, i)
 	if (!P || i < 1 || i > P.order.len)
 		return null
@@ -348,6 +356,7 @@
 	return locate(T.x, T.y, uz)
 
 // Builds one piece of her other decks over or under berth tile T.
+/// Places the deck piece described by entry on turf T for plan P.
 /obj/structure/slipway/proc/draught_place_deck(datum/slipway_design/draught/P, list/entry, turf/T)
 	switch (entry[2])
 		if ("hold")
@@ -391,6 +400,7 @@
 
 // Why her other decks cannot be built at this berth, or null: her hold wants
 // rock or deep water below the berth, her deck above open air over it.
+/// Returns why the deck levels of draught D cannot be built on the berth, or null.
 /obj/structure/slipway/proc/draught_decks_refusal(datum/ship_draught/D, list/berth)
 	for (var/turf/T in berth)
 		var/key = berth[T]
@@ -416,6 +426,7 @@
 
 // A shipwright brings materials to the berth: they fit the next piece and
 // keep on while the stack in hand pays for the next. Others may work beside them.
+/// Adds a piece from stack S by H toward the drawn plan. Returns TRUE when handled.
 /obj/structure/slipway/proc/add_draught_piece(mob/living/human/H, obj/item/stack/S, atom/target)
 	var/datum/slipway_design/draught/P = draught_plan()
 	if (!P)
@@ -464,6 +475,7 @@
 	return B ? B[4] - B[2] + 1 : 0
 
 // One tile along the ways: list(dx, dy).
+/// Returns the x, y step along the ways in the slipway's direction.
 /obj/structure/slipway/proc/ways_step()
 	switch (dir)
 		if (EAST)
@@ -476,6 +488,7 @@
 
 // The slide, in tiles, that puts every tile of the berth on open water with
 // nothing in the way and no other floor alongside; -1 when there is none.
+/// Returns how far the hull must run down the ways to land in open water, or a negative value.
 /obj/structure/slipway/proc/draught_landing(list/berth, length)
 	var/list/W = ways_step()
 	var/list/hull = list()
@@ -517,6 +530,7 @@
 	return FALSE
 
 // Launches the finished draught. Returns her tiller, or the reason she stayed.
+/// Launches the finished drawn ship. Returns an error string when it cannot.
 /obj/structure/slipway/proc/launch_draught()
 	var/datum/slipway_design/draught/P = draught_plan()
 	if (!P)
@@ -581,6 +595,7 @@
 // Shows what is still to build on tile T (sheet key): the cradle where her
 // floor goes, then a faint fitting where one is still to stand. No marker
 // once the tile is built.
+/// Rebuilds the frame marker and floor state of one berth tile for plan P.
 /obj/structure/slipway/proc/refresh_draught_tile(datum/slipway_design/draught/P, turf/T, key)
 	for (var/obj/structure/slipway_frame/F in T)
 		if (F.slipway == src)
@@ -620,6 +635,7 @@
 	F.name = "marked place for a [piece["name"]]"
 	F.desc = "The [P.name]'s sheet puts a [piece["name"]] here. Bring the materials here or to the slipway post."
 
+/// Rebuilds all frame markers for the drawn plan.
 /obj/structure/slipway/proc/draught_frames()
 	var/datum/slipway_design/draught/P = draught_plan()
 	if (!P || !isturf(loc))

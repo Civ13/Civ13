@@ -44,6 +44,7 @@
 	base_icon_state = "buoy_y"
 
 // TRUE when the buoy floats on open sea with seabed (or a base) below it.
+/// Returns TRUE when the buoy floats over open seabed or a base marked by it.
 /obj/structure/buoy/marker/proc/over_seabed()
 	var/turf/T = get_turf(src)
 	if (!T || !sea_layer_open_surface(T))
@@ -65,6 +66,7 @@
 		to_chat(user, SPAN_NOTICE("Float it on open sea to mark a site on the seabed."))
 
 // A free seabed tile near the foot of the line, or null.
+/// Returns a free seabed turf near the buoy where a line can be anchored, or null.
 /obj/structure/buoy/marker/proc/line_foot()
 	var/turf/T = get_turf(src)
 	if (!over_seabed())
@@ -148,10 +150,12 @@
 /obj/structure/seabed_works/ex_act(severity)
 	return
 
+/// Returns the seabase plan chosen for the works, or null.
 /obj/structure/seabed_works/proc/plan()
 	return plan_code ? seabase_plan_from_code(plan_code) : null
 
 // The marker buoy over seabed within reach, nearest first, or null.
+/// Returns the nearest marker buoy over the seabed in range, or null.
 /obj/structure/seabed_works/proc/buoy()
 	var/obj/structure/buoy/marker/best = null
 	for (var/obj/structure/buoy/marker/B in range(SEABED_WORKS_BUOY_RANGE, src))
@@ -162,6 +166,7 @@
 	return best
 
 // kind = list(stack type, amount needed, label) for the plan, or an empty list.
+/// Returns the materials the base project needs for its plan.
 /obj/structure/seabed_works/proc/requirements()
 	. = list()
 	var/datum/seabase_plan/D = plan()
@@ -175,6 +180,7 @@
 		if (costs[kind])
 			.[kind] = list(row[1], costs[kind], row[2])
 
+/// Returns a map of the materials still missing for the base project.
 /obj/structure/seabed_works/proc/remaining()
 	. = list()
 	var/list/needs = requirements()
@@ -184,6 +190,7 @@
 		if (missing > 0)
 			.[kind] = missing
 
+/// Returns text showing delivered and needed amounts of each material.
 /obj/structure/seabed_works/proc/progress_text()
 	var/list/parts = list()
 	var/list/needs = requirements()
@@ -199,6 +206,7 @@
 	return null
 
 // Null when user's party may start a base here, otherwise why not.
+/// Returns a text reason user cannot start a base project for new_party here, or null.
 /obj/structure/seabed_works/proc/start_refusal(mob/living/human/user, new_party)
 	if (!map || map.ordinal_age < ORBIT_MIN_AGE)
 		return "Underwater bases can be built from 1969."
@@ -231,6 +239,7 @@
 		return
 	found(user)
 
+/// Starts an underwater base project for user's party after confirmation.
 /obj/structure/seabed_works/proc/start(mob/living/human/user)
 	if (IsGuestKey(user.client.key))
 		to_chat(user, SPAN_WARNING("Only players with a BYOND account can build an underwater base."))
@@ -281,6 +290,7 @@
 	return ..()
 
 // Why the office will not build plan D for user, or null.
+/// Returns a text reason user cannot use the base plan D, or null.
 /obj/structure/seabed_works/proc/plan_refusal(mob/living/human/user, datum/seabase_plan/D)
 	if (!D)
 		return "That base plan cannot be read."
@@ -302,6 +312,7 @@
 
 // The office builds the base drawn on sheet S from now on. What has been
 // handed over counts toward it.
+/// Sets the base plan from draught S for user's project. Returns TRUE when it was accepted.
 /obj/structure/seabed_works/proc/take_plan(mob/living/human/user, obj/item/ship_draught/S)
 	var/datum/seabase_plan/D = S.seabase_plan()
 	var/reason = plan_refusal(user, D)
@@ -318,6 +329,7 @@
 
 // Founds the base under the buoy. Returns the command core, or null with a
 // reason told to user and nothing built.
+/// Founds the underwater base at the marker buoy for user. Returns the new base or null.
 /obj/structure/seabed_works/proc/found(mob/living/human/user)
 	var/obj/structure/buoy/marker/B = buoy()
 	if (!B)

@@ -10,6 +10,7 @@
 	var/mob_passthrough_check = FALSE
 	var/shield_recovery_casing = null
 
+/// Lets the arrow or bolt be recovered, possibly dropping its casing, after hitting defender's shield.
 /obj/item/projectile/arrow/proc/recover_from_shield(mob/defender)
 	if (!shield_recovery_casing)
 		return

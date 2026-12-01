@@ -104,6 +104,7 @@
 
 	return FALSE
 
+/// Detonates the shell at turf T, scorching ground and exploding according to its type and caliber.
 /obj/item/projectile/shell/proc/initiate(var/turf/T)
 	if(!T)
 		return

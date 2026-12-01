@@ -316,16 +316,20 @@
 
 // ---- The sheet ----
 
+/// Returns the station plan stored on the sheet, or null if it holds none.
 /obj/item/ship_draught/proc/station_plan()
 	return draught_code ? station_plan_from_code(draught_code) : null
 
+/// Returns TRUE when the sheet holds a station plan.
 /obj/item/ship_draught/proc/station_plan_kind()
 	return draught_code && design_code_kind(draught_code) == "STATION"
 
+/// Stores plan D on the sheet and renames the sheet after it, or clears the sheet when D is null.
 /obj/item/ship_draught/proc/take_station(datum/station_plan/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "station plan ([D.name])" : initial(name)
 
+/// Shows H the sheet menu for plan D: draw, export or import.
 /obj/item/ship_draught/proc/station_sheet_menu(mob/living/human/H, datum/station_plan/D)
 	var/choice = WWinput(H, D.summary_text(), name, "Cancel", list("Draw on the sheet", DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel"))
 	if (choice == "Draw on the sheet")

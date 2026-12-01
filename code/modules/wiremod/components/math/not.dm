@@ -11,5 +11,6 @@
 	value_input = add_input_port("Input", PORT_TYPE_BOOLEAN, trigger = PROC_REF(invert))
 	result = add_output_port("Result", PORT_TYPE_BOOLEAN)
 
+/// Outputs the logical negation of the input value.
 /obj/item/circuit_component/not/proc/invert(datum/port/input/input)
 	result.set_output(!value_input.value)

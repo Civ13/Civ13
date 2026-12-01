@@ -102,6 +102,7 @@
 	var/research_bills = "" // "node=key:amount,key:amount;node2=..."
 
 // node id => list(key => delivered), damaged entries dropped.
+/// Parses the book's stored bill text into a map of node id to a list of delivered materials.
 /obj/item/weapon/book/proc/research_bill_map()
 	var/list/out = list()
 	if (!istext(research_bills) || !length(research_bills))
@@ -127,6 +128,7 @@
 			out[node_id] = got
 	return out
 
+/// Stores the delivered-materials map back into the book's bill text.
 /obj/item/weapon/book/proc/set_research_bill_map(list/map_in)
 	var/list/entries = list()
 	for (var/node_id in map_in)
@@ -139,11 +141,13 @@
 			entries += "[node_id]=[jointext(parts, ",")]"
 	research_bills = jointext(entries, ";")
 
+/// Returns how much of material key has been delivered toward node_id's bill in this book.
 /obj/item/weapon/book/proc/bill_delivered(node_id, key)
 	var/list/got = research_bill_map()[node_id]
 	return islist(got) ? (got[key] || 0) : 0
 
 // key => amount still to deliver for node_id (empty when paid or no bill).
+/// Returns a list of the materials still owed on node_id's bill and their amounts.
 /obj/item/weapon/book/proc/bill_left(node_id)
 	var/list/left = list()
 	var/list/bill = node_bill(node_id)
@@ -156,10 +160,12 @@
 			left[key] = need
 	return left
 
+/// Returns TRUE when nothing remains owed on node_id's bill.
 /obj/item/weapon/book/proc/bill_complete(node_id)
 	var/list/left = bill_left(node_id)
 	return !left.len
 
+/// Removes the recorded bill deliveries for node_id from this book.
 /obj/item/weapon/book/proc/clear_research_bill(node_id)
 	var/list/M = research_bill_map()
 	if (!(node_id in M))
@@ -168,6 +174,7 @@
 	set_research_bill_map(M)
 
 // Puts up to amount of key toward node_id's bill; returns how much it took.
+/// Records amount of material key delivered toward node_id's bill, capped at what is still owed. Returns the amount taken.
 /obj/item/weapon/book/proc/deliver_bill(node_id, key, amount)
 	var/list/left = bill_left(node_id)
 	var/take = min(max(0, round(amount)), left[key] || 0)
@@ -186,6 +193,7 @@
 
 // Takes W toward the bill of the subject on the bench. TRUE when it was used
 // (or refused with a message); FALSE when W is no part of this bill.
+/// Accepts item W from user as a delivery toward the bill for N in book B. Returns TRUE when handled.
 /obj/structure/research_bench/proc/take_bill_delivery(obj/item/W, mob/living/human/user, obj/item/weapon/book/B, datum/research_node/N)
 	if (!B || !N)
 		return FALSE

@@ -48,6 +48,7 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 )
 
 // Model -> layout for the works vehicles this press builds.
+/// Returns the models this workshop builds, mapped to their vehicle paths.
 /obj/structure/car_workshop/proc/works_models()
 	. = list()
 	for (var/model in works_vehicle_specs)
@@ -55,6 +56,7 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 		.[model] = spec["path"]
 
 // The spec of a works vehicle this press builds, or null for its other models.
+/// Returns the spec for model if it is offered here, or null.
 /obj/structure/car_workshop/proc/works_spec(model)
 	var/list/spec = works_vehicle_specs[model]
 	if (!spec)
@@ -63,11 +65,13 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 	return choices[model] == spec["path"] ? spec : null
 
 // TRUE when the press assembles model in one go from its stock.
+/// Returns TRUE when model is offered here but has no spec in the works list.
 /obj/structure/car_workshop/proc/one_go(model)
 	return (model in models()) && !works_spec(model)
 
 // Display names of the research model needs beyond the press's own that H
 // has not finished.
+/// Returns the names of research H still lacks to build model.
 /obj/structure/car_workshop/proc/model_missing_research(mob/living/human/H, model)
 	. = list()
 	var/list/spec = works_spec(model)
@@ -98,6 +102,7 @@ var/global/list/works_vehicle_specs = works_vehicle_specs_table()
 // cannon and a gunner's and a loader's seat, fitted as a hand-built tank's
 // are (vehicle_turret.dm), and the vehicle counts as hand built, so its
 // owners can restyle the turret, refit it or take it apart.
+/// Fits turret weapons and seats on the new vehicle A according to spec.
 /obj/structure/car_workshop/proc/works_fit(obj/structure/vehicleparts/axis/A, list/spec)
 	for (var/obj/structure/turret/built/B in A.built_turrets())
 		var/turf/T = get_turf(B)

@@ -53,20 +53,25 @@
 	set_light(burning ? 3 : 0)
 
 // Fuel kinds it burns, in fuel units (a charcoal is 2).
+/// Returns the list of fuels the works accepts and their rates.
 /obj/structure/steel_works/proc/fuel_rates()
 	return list("charcoal" = 2, "coke" = 3)
 
+/// Returns how much fuel firing the works needs with the current charge.
 /obj/structure/steel_works/proc/fuel_needed()
 	return fuel_base + charge * fuel_per_charge
 
+/// Returns TRUE when item I is the kind of charge this works accepts.
 /obj/structure/steel_works/proc/accepts_charge(obj/item/I)
 	return istype(I, charge_type)
 
 // Units of charge one item adds (stacks count their amount).
+/// Returns how many charge units item I counts for.
 /obj/structure/steel_works/proc/charge_units(obj/item/I)
 	var/obj/item/stack/S = I
 	return istype(S) ? S.amount : 1
 
+/// Returns the names of the accepted fuels as a text list joined with or.
 /obj/structure/steel_works/proc/fuel_names()
 	var/list/names = list()
 	for (var/kind in fuel_rates())
@@ -118,6 +123,7 @@
 			return
 	return ..()
 
+/// Loads item I into the works as charge for H, up to the charge limit.
 /obj/structure/steel_works/proc/load_charge(obj/item/I, mob/living/human/H)
 	var/units = charge_units(I)
 	var/room = charge_limit - charge
@@ -134,11 +140,13 @@
 	note_loaded(I.type, units)
 	visible_message(SPAN_NOTICE("[H] loads [units] [charge_name] into \the [src]."))
 
+/// Records units of the item type path as loaded into the works.
 /obj/structure/steel_works/proc/note_loaded(path, units)
 	charge += units
 	loaded["[path]"] = (loaded["[path]"] || 0) + units
 
 // Units of the charge that are steel of any grade.
+/// Returns how many loaded units are steel stacks.
 /obj/structure/steel_works/proc/loaded_steel()
 	. = 0
 	for (var/key in loaded)
@@ -155,10 +163,12 @@
 	start_firing(H)
 
 // Something to do while it is at work (stirring, tipping). Default: nothing.
+/// Tells H that the works is busy.
 /obj/structure/steel_works/proc/work_firing(mob/living/human/H)
 	to_chat(H, SPAN_NOTICE("\The [src] is at work."))
 
 // Why it can't start now, or null.
+/// Returns text saying why the works cannot start firing, or null if it can.
 /obj/structure/steel_works/proc/start_problem()
 	if (!anchored)
 		return "Fasten \the [src] down first."
@@ -168,6 +178,7 @@
 		return "It needs [fuel_needed()] fuel ([fuel_names()]) and holds [round(fuel, 0.1)]."
 	return null
 
+/// Starts firing the works for H, using up fuel. Returns FALSE when it is already burning or cannot start.
 /obj/structure/steel_works/proc/start_firing(mob/living/human/H)
 	if (burning)
 		return FALSE
@@ -186,16 +197,20 @@
 	start_burn_loop()
 	return TRUE
 
+/// Hook called when firing starts. Does nothing by default.
 /obj/structure/steel_works/proc/firing_started(mob/living/human/H)
 	return
 
+/// Starts the timer loop that steps the burn.
 /obj/structure/steel_works/proc/start_burn_loop()
 	addtimer(CALLBACK(src, PROC_REF(burn_step), ++burn_epoch), burn_tick)
 
 // Whether the firing may advance this tick (power, blast).
+/// Returns TRUE when the burn may advance this step. Always TRUE by default.
 /obj/structure/steel_works/proc/can_advance()
 	return TRUE
 
+/// Advances the burn by one tick for the given epoch and finishes the firing when it is done.
 /obj/structure/steel_works/proc/burn_step(epoch)
 	if (QDELETED(src) || !burning || epoch != burn_epoch)
 		return
@@ -209,9 +224,11 @@
 		return
 	addtimer(CALLBACK(src, PROC_REF(burn_step), epoch), burn_tick)
 
+/// Hook called on every burn tick. Does nothing by default.
 /obj/structure/steel_works/proc/firing_ticked()
 	return
 
+/// Finishes the firing, producing the output on the works' turf and clearing the charge.
 /obj/structure/steel_works/proc/finish_firing()
 	burning = FALSE
 	burn_left = 0
@@ -223,6 +240,7 @@
 	update_icon()
 
 // Puts out what one firing made. Default: output_ratio per unit of charge.
+/// Creates the output stacks at turf T from the charge, and returns how many pieces were made.
 /obj/structure/steel_works/proc/produce(turf/T)
 	var/made = round(charge * output_ratio)
 	var/alloyed = alloy_output(T, made) // alloy_steels.dm
@@ -253,6 +271,7 @@
 		loaded = list()
 		visible_message(SPAN_NOTICE("[usr] empties \the [src]."))
 
+/// Returns the loaded stack items to turf T.
 /obj/structure/steel_works/proc/return_charge(turf/T)
 	for (var/key in loaded)
 		var/path = text2path(key)
@@ -472,9 +491,11 @@
 /obj/structure/steel_works/bessemer/fuel_rates()
 	return list("coke" = 3)
 
+/// Returns how long the converter has been blowing.
 /obj/structure/steel_works/bessemer/proc/blown()
 	return burn_time - burn_left
 
+/// Returns the length of the window in which the blow can be stopped, scaled by the worker's skill.
 /obj/structure/steel_works/bessemer/proc/tip_window()
 	return round(BESSEMER_WINDOW * clamp(worker_skill, 0.5, 2))
 
@@ -511,6 +532,7 @@
 	loaded = list()
 	update_icon()
 
+/// Spills wrought iron at turf T when the blow ran too long. Returns the amount made.
 /obj/structure/steel_works/bessemer/proc/overblown(turf/T)
 	var/made = round(charge * 0.8)
 	if (made > 0)

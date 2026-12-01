@@ -24,6 +24,7 @@
 
 // Pours up to FEEDSTOCK_GAS_POUR units of the bag's gas into the bench's
 // secured beaker. TRUE when the bag was handled.
+/// Pours the gas in vessel V into the beaker secured in the bench for user. Returns TRUE when handled.
 /obj/structure/reaction_bench/proc/pour_gas_vessel(obj/item/weapon/reagent_containers/gas_vessel/V, mob/user)
 	if (!istype(V) || !V.reagents)
 		return FALSE
@@ -66,6 +67,7 @@
 	return TRUE
 
 // Takes the salt and the water from an open container. TRUE when it took any.
+/// Pours salt and water from container C into the brine cell for user. Returns TRUE when something was taken.
 /obj/structure/gas_works/brine_cell/proc/pour_brine(obj/item/weapon/reagent_containers/C, mob/user)
 	if (!istype(C) || !C.is_open_container() || !C.reagents)
 		return FALSE
@@ -156,6 +158,7 @@
 	color = "#E8E2D0"
 
 // Called by /obj/item/stack/material/bone/attackby (biochemistry.dm).
+/// Handles using W on bone, filling an extraction kit with bone ash for H. Returns TRUE when handled.
 /obj/item/stack/material/bone/proc/bone_ash_attackby(obj/item/W, mob/living/human/H)
 	if (!istype(W, /obj/item/weapon/reagent_containers/glass/extraction_kit) || !istype(H))
 		return FALSE

@@ -5,6 +5,7 @@
 
 /obj/structure/var/school_property = FALSE
 
+/// Marks every structure in the roofed and house areas as school property.
 /obj/map_metadata/wizard_boy/proc/mark_school_property()
 	for (var/area/A in area_list)
 		if (!istype(A, /area/caribbean/roofed) && !istype(A, /area/caribbean/houses))

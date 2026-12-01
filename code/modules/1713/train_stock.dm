@@ -57,6 +57,7 @@
 
 // The bunker that cools this locker: the one on its own car, kept between
 // looks for as long as it stays in reach.
+/// Returns the reefer bunker that feeds this cold locker from the same car, or null.
 /obj/structure/closet/ice_house/cold_locker/proc/bunker()
 	if (feed && !QDELETED(feed) && feed.z == z && get_dist(src, feed) <= COLD_LOCKER_REACH)
 		return feed

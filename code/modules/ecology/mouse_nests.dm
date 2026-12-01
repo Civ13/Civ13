@@ -110,6 +110,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	out_mice = null
 	return ..()
 
+/// Returns the most mice this nest can hold.
 /obj/structure/mouse_nest/proc/max_population()
 	return commensal ? MOUSE_HOUSE_MAX : MOUSE_BURROW_MAX
 
@@ -123,6 +124,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	else
 		icon_state = "nest_overrun"
 
+/// Returns text hinting at how many mice live in the nest.
 /obj/structure/mouse_nest/proc/size_text()
 	if (!commensal)
 		return population >= MOUSE_BURROW_MAX ? "Fresh earth and tracks around it; it is busy." : "A few tracks lead in and out."
@@ -185,6 +187,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 
 // One look around the nest. Each entry is list(thing, access, holder):
 // holder is the store it sits in, or its turf.
+/// Scans around the nest for food, traps and bait. Returns the food found.
 /obj/structure/mouse_nest/proc/forage_scan()
 	var/list/found = list()
 	scan_traps = list()
@@ -229,11 +232,13 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	. = round(.)
 
 // Food mice can reach from this nest, in units: one per open item, a quarter per gnawable one.
+/// Returns the units of food the mice can reach from this nest.
 /obj/structure/mouse_nest/proc/reachable_food_units()
 	return rodent_food_units(forage_scan())
 
 // Applies every whole interval since the last settle, at most MOUSE_SETTLE_MAX_STEPS.
 // Returns the number of intervals applied. One look around serves every step.
+/// Catches the nest up on elapsed time to now by running its settle steps. Returns 0 if no time has passed.
 /obj/structure/mouse_nest/proc/settle(now = trap_now_minutes())
 	var/last = trap_minutes(last_settle)
 	var/steps = round((now - last) / MOUSE_SETTLE_MINUTES)
@@ -252,6 +257,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	update_icon()
 	return steps
 
+/// Runs one settling step for the nest, feeding and changing its mouse population using scan.
 /obj/structure/mouse_nest/proc/settle_step(list/scan = null)
 	if (isnull(scan))
 		scan = forage_scan()
@@ -286,6 +292,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		try_spread(scan)
 
 // Mice eat half their number in food each step, from open stores first.
+/// Has the mice eat from the food in scan. Returns how much was eaten.
 /obj/structure/mouse_nest/proc/feed(list/scan)
 	var/bites = round((population + 1) / 2)
 	var/list/open = list()
@@ -346,6 +353,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 /obj/item/weapon/reagent_containers/food
 	var/rodent_fouled = FALSE
 
+/// Fouls this food with gnawing and spoilage. Returns FALSE if it was already fouled.
 /obj/item/weapon/reagent_containers/food/proc/rodent_foul()
 	if (rodent_fouled)
 		return FALSE
@@ -358,6 +366,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	return TRUE
 
 // The ripe crop is eaten; the plant lives and grows another harvest.
+/// Strips a ready crop of its harvest, setting the plant back. Returns TRUE if it was stripped.
 /obj/structure/farming/plant/proc/rodent_strip_harvest()
 	if (vstatic || pest_proof || !readyHarvest())
 		return FALSE
@@ -399,6 +408,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	return null
 
 // A full nest with food sends a colony to found a house nest beside a store.
+/// Tries to start a new nest near food in scan. Returns the new nest, or null.
 /obj/structure/mouse_nest/proc/try_spread(list/scan)
 	if (mouse_nest_list.len >= MOUSE_NEST_CAP || !scan.len)
 		return null
@@ -420,6 +430,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	return null
 
 // Lets one mouse out when someone is near enough to meet it.
+/// Tries to send a mouse out of the nest. Returns the mouse, or null.
 /obj/structure/mouse_nest/proc/try_emerge()
 	if (!isturf(loc) || population <= 0)
 		return null
@@ -434,12 +445,14 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 	return M
 
 // A mouse came back inside: it was always part of the population.
+/// Called when mouse M returns home. Removes it from the nest's outside list and deletes it.
 /obj/structure/mouse_nest/proc/mouse_returned(mob/living/simple_animal/mouse/M)
 	out_mice -= M
 	M.home = null
 	qdel(M)
 
 // A mouse from this nest was killed.
+/// Called when mouse M dies, reducing the nest's population.
 /obj/structure/mouse_nest/proc/mouse_died(mob/living/simple_animal/mouse/M)
 	out_mice -= M
 	population = max(0, population - 1)
@@ -451,6 +464,7 @@ var/global/datum/ecology_species/mouse_burrow_habitat = null
 		return TRUE
 	return ..()
 
+/// Has user dig out the nest, scattering its mice.
 /obj/structure/mouse_nest/proc/dig_out(mob/user)
 	user.visible_message(SPAN_NOTICE("[user] starts digging out \the [src]."), SPAN_NOTICE("You start digging out \the [src]."))
 	if (!do_after(user, MOUSE_DIG_TIME, src))

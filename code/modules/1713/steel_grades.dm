@@ -34,10 +34,12 @@
 	. = ..()
 	stacktype = type
 
+/// Returns the grade name of this steel stack. Null by default.
 /obj/item/stack/material/steel/proc/grade_name()
 	return null
 
 // A graded stack is drawn as its own sheet in steelmaking.dmi.
+/// Returns the grade sheet of this steel stack. Null by default.
 /obj/item/stack/material/steel/proc/grade_sheet()
 	return null
 
@@ -71,6 +73,7 @@
 	if (more)
 		desc = "[desc] [more]"
 
+/// Returns the grade description of this steel stack. Null by default.
 /obj/item/stack/material/steel/proc/grade_desc()
 	return null
 
@@ -84,6 +87,7 @@
 /obj/item/weapon/material/var/tmp/forged_grade = 1
 
 // Returns the piece, so the anvil can pass it on to finish_forged_piece().
+/// Applies the grade of the steel stock to the forged item I and returns it.
 /obj/structure/anvil/proc/apply_stock_grade(obj/item/I, obj/item/stack/material/stock)
 	. = I
 	if (!istype(stock))
@@ -152,6 +156,7 @@
 			.++
 
 // Steely bloom sorts into blister steel on any anvil that works iron.
+/// Sorts a steely bloom P into blister steel for user, hammering out the slag.
 /obj/structure/anvil/proc/sort_steely_bloom(obj/item/stack/ore/iron_sponge/steely/P, mob/user)
 	to_chat(user, "You begin sorting the steely bloom...")
 	icon_state = "[base_icon]_anvil_use"
@@ -174,17 +179,21 @@
 #define BLOOMERY_FIRING_BASE 2 // fuel to bring a furnace to heat
 #define BLOOMERY_FUEL_PER_ORE 1 // fuel per unit of iron ore
 
+/// Returns the fuel cost of firing the furnace with its current iron and iron sand.
 /obj/structure/furnace/proc/firing_fuel_cost()
 	return firing_fuel_cost_for(iron, iron_sand)
 
 // What a firing of this much ore and iron sand would cost.
+/// Returns the fuel cost of firing the bloomery with the given amounts of ore and sand.
 /obj/structure/furnace/proc/firing_fuel_cost_for(ore, sand = 0)
 	return BLOOMERY_FIRING_BASE + max(0, ore) * BLOOMERY_FUEL_PER_ORE + max(0, sand) * BLOOMERY_FUEL_PER_ORE / 2
 
+/// Returns TRUE when the furnace has enough fuel to fire and nothing refuses the firing.
 /obj/structure/furnace/proc/has_firing_fuel()
 	return fuel > 1 && fuel >= firing_fuel_cost() && !firing_refusal()
 
 // Why this furnace can't fire now (besides fuel), or null.
+/// Returns text explaining why the furnace cannot be fired, or null if it can.
 /obj/structure/furnace/proc/firing_refusal()
 	return null
 
@@ -206,6 +215,7 @@
 	return fuel > 1
 
 // Fuel rates this furnace burns by hand and from automation.
+/// Returns the list of accepted fuels and their rates for the furnace.
 /obj/structure/furnace/proc/fuel_rates()
 	return bloomery_fuel_rates
 
@@ -219,6 +229,7 @@
 /obj/structure/furnace/kiln/fuel_rates()
 	return furnace_fuel_rates
 
+/// Returns text explaining why item I cannot be used as fuel, or null if it is allowed.
 /obj/structure/furnace/proc/fuel_refusal(obj/item/I)
 	if (istype(I, /obj/item/stack/ore/coal))
 		return "Raw coal's sulphur would ruin the iron. Burn charcoal, wood or coke."

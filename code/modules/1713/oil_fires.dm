@@ -13,6 +13,7 @@
 
 // TRUE when this spring gives oil on this land (continent_resources.dm). A
 // spring that does not runs dry and stays dry.
+/// Returns TRUE when the oil spring sits on oil-bearing land and can flow.
 /obj/structure/oil_spring/proc/flows()
 	if (continent_land_oil_at(get_turf(src)))
 		return TRUE
@@ -82,6 +83,7 @@
 	else
 		icon_state = "oil_spring0"
 
+/// Refills the oil spring's supply over time when it is flowing.
 /obj/structure/oil_spring/proc/refill()
 	if (refill_pending || !isturf(loc) || !flows())
 		return
@@ -109,6 +111,7 @@
 		timeout = world.time + 600
 		refill()
 
+/// Makes the oil spring explode, burning nearby mobs and spawning fire.
 /obj/structure/oil_spring/proc/oil_explode()
 	playsound(loc, 'sound/effects/Explosion2.ogg', 100, FALSE, 12)
 	for (var/mob/living/LS1 in locate(x,y,z))
@@ -247,17 +250,21 @@ var/global/list/nomads_fire_callbacks = list()
 /obj/effect/fire/Destroy()
 	for(var/datum/nomads_fire_callback/C in nomads_pending_callbacks.Copy()) C.cancel()
 	return ..()
+/// Schedules the named method on this fire after delay with the given arguments.
 /obj/effect/fire/proc/fire_defer(delay, method, list/arguments = list())
 	if(isDeleted(src) || !loc) return
 	var/datum/nomads_fire_callback/C = new(src)
 	C.schedule(delay, method, arguments)
+/// Begins the fire's burning pass once.
 /obj/effect/fire/proc/fire_start_burning()
 	if(!runonce)
 		burningproc_work()
 		runonce = TRUE
+/// Turns off the fire's light and deletes it.
 /obj/effect/fire/proc/fire_expire()
 	set_light(0)
 	qdel(src)
+/// Deletes the blood cleanable O if it exists.
 /obj/effect/fire/proc/fire_blood_cleanup(obj/effect/decal/cleanable/blood/O)
 	if(O) qdel(O)
 
@@ -266,6 +273,7 @@ var/global/list/nomads_fire_callbacks = list()
 	if (istype(W, /obj/item/weapon/reagent_containers))
 		return douse_fire_with_container(src, W, user)
 
+/// Schedules the fire's burning work through a callback.
 /obj/effect/fire/proc/burningproc()
 	if(isDeleted(src) || !loc) return
 	var/datum/nomads_fire_callback/C = new(src)
@@ -277,6 +285,7 @@ var/global/list/nomads_fire_callbacks = list()
 		return null
 	return new/obj/effect/fire(target)
 
+/// Performs the fire's burning work. Overridden by fire subtypes.
 /obj/effect/fire/proc/burningproc_work()
 //this tile
 	if (prob(3))

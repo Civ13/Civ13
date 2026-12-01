@@ -34,6 +34,7 @@
 
 // TRUE while H stands inside a cab of this walk-in engine, or on a one-tile
 // engine's own tile.
+/// Returns TRUE when H is standing in this locomotive's cab.
 /obj/structure/trains/locomotive/proc/cab_holds(mob/living/human/H)
 	if (!H || !isturf(H.loc) || !isturf(loc))
 		return FALSE
@@ -45,6 +46,7 @@
 	return FALSE
 
 // TRUE while H, who took this engine's controls, is still at them.
+/// Returns TRUE when H is close enough to the cab controls to stand at them.
 /obj/structure/trains/locomotive/proc/cab_stand_ok(mob/living/human/H)
 	if (!H || !isturf(H.loc) || !isturf(loc) || H.z != z)
 		return FALSE
@@ -74,6 +76,7 @@
 
 // user has worked this engine's controls: their panel comes up now rather
 // than at their next life tick.
+/// Puts user's HUD on this locomotive's cab if they can stand at it.
 /obj/structure/trains/locomotive/proc/cab_take_stand(mob/living/human/user)
 	if (istype(user) && user.hud_used && cab_stand_ok(user))
 		user.hud_used.set_train_stand(user, src)
@@ -82,6 +85,7 @@
 // The reading
 
 // "steam", "diesel", "electric" or "motor": which gauges the panel shows.
+/// Returns the kind of cab gauges to show, motor by default.
 /obj/structure/trains/locomotive/proc/cab_kind()
 	return "motor"
 
@@ -96,6 +100,7 @@
 
 // What this kind of engine adds to reading R, and the warnings it gives.
 // Each warning is list(text, colour); the gravest go in first.
+/// Adds the fuel gauge and engine warnings to the cab reading R and warning list warn.
 /obj/structure/trains/locomotive/proc/cab_fill(list/R, list/warn)
 	R["fuel"] = max_fuel ? clamp(fuel / max_fuel, 0, 1) : 1
 	if (!on)
@@ -134,6 +139,7 @@
 
 // The car that leads the train the way it is set to run, and that way as a
 // direction, as list(car, heading). A standing train is read by its links.
+/// Returns the train piece at the leading end for the direction of travel.
 /obj/structure/trains/locomotive/proc/cab_lead()
 	var/way = train_way()
 	var/obj/structure/trains/lead = null
@@ -177,6 +183,7 @@
 
 // What stands beside the line ahead of lead: the nearest signal and the
 // nearest named station board.
+/// Adds the nearest trackside signal and station ahead of lead to the cab reading R.
 /obj/structure/trains/locomotive/proc/cab_lineside(obj/structure/trains/lead, heading, list/R)
 	if (!train_lineside.len)
 		return
@@ -201,6 +208,7 @@
 
 // One reading of everything the panel shows. It is shared by every panel
 // that asks within CAB_READING_FRESH.
+/// Returns the cab gauge readings for the HUD, reusing a recent reading when there is one.
 /obj/structure/trains/locomotive/proc/cab_gauges()
 	if (cab_reading && world.time - cab_read_at < CAB_READING_FRESH && world.time >= cab_read_at)
 		return cab_reading
@@ -257,6 +265,7 @@
 // Keeping the panels up to date
 
 // Redraws the panels that show this engine now.
+/// Refreshes the cab HUD of everyone watching this locomotive.
 /obj/structure/trains/locomotive/proc/cab_hud_show()
 	if (!cab_watchers)
 		return
@@ -271,6 +280,7 @@
 // The engine moved or a control was worked. A drive loop calls this each
 // step; panels redraw at most every CAB_READING_FRESH unless forced. The
 // units worked in multiple with this one show the same reading.
+/// Refreshes the cab HUDs of this and the linked locomotives, at most once per reading interval unless forced.
 /obj/structure/trains/locomotive/proc/cab_hud_poke(force = FALSE)
 	if (!force && world.time - cab_poked_at < CAB_READING_FRESH && world.time >= cab_poked_at)
 		return

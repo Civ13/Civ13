@@ -119,6 +119,7 @@ var/global/zombie_city_evac_turn = 0
 	waiting = null
 	return ..()
 
+/// Sets the gate's evacuation point number and name.
 /obj/structure/region_gate/raid_exit/zombie_city/proc/set_ordinal(value)
 	ordinal = value
 	name = ordinal ? "evacuation point [ordinal]" : "evacuation point"

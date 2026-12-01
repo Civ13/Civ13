@@ -33,10 +33,12 @@
 
 // TRUE when this structure is a berth holding every tile of C (the cells
 // her body covers now).
+/// Returns TRUE when this structure holds craft C within cells. FALSE by default.
 /obj/structure/proc/berth_holds(datum/craft/C, list/cells)
 	return FALSE
 
 // TRUE when the berth holds C out of the water (hauled out or drained).
+/// Returns TRUE when this structure keeps craft C dry. FALSE by default.
 /obj/structure/proc/berth_dry(datum/craft/C)
 	return FALSE
 
@@ -84,6 +86,7 @@
 	return TRUE
 
 // The built hulls lying wholly in the slip.
+/// Returns the built hulls lying wholly in the slip.
 /obj/structure/boathouse/proc/hulls_in_slip()
 	. = list()
 	var/list/seen = list()
@@ -207,6 +210,7 @@
 	for (var/line in work)
 		. += "<br>- [line]"
 
+/// Returns a text line describing the vehicle's condition for a berth survey.
 /obj/structure/vehicle/proc/berth_condition_text()
 	return "<b>[capitalize(name)].</b>[small_craft_text()]"
 
@@ -218,6 +222,7 @@
 		. += " Stored here, she dries out [BOATHOUSE_DRY_FACTOR] times as fast as on the shore."
 
 // The condition of every hull and small boat in the slip or stored.
+/// Returns condition lines for every hull and boat in the slip and the boathouse.
 /obj/structure/boathouse/proc/condition_report()
 	. = list()
 	for (var/datum/craft/C in hulls_in_slip())
@@ -231,6 +236,7 @@
 		if (istype(V))
 			. += V.berth_condition_text()
 
+/// Shows H the condition report for the slip and boathouse.
 /obj/structure/boathouse/proc/show_condition(mob/living/human/H)
 	var/list/report = condition_report()
 	if (!report.len)
@@ -241,6 +247,7 @@
 
 // ---- Small boats dry faster indoors ----
 
+/// Returns the factor by which stored boats dry out, or 1 if not stored.
 /obj/structure/vehicle/raft/proc/dry_factor()
 	return istype(loc, /obj/structure/boathouse_stored_tile) ? BOATHOUSE_DRY_FACTOR : 1
 

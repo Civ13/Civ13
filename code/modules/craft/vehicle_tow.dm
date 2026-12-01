@@ -207,6 +207,7 @@
 // the two axes along their heading), or null with a reason in tow_refusal.
 /obj/structure/vehicleparts/axis/var/tmp/tow_refusal = ""
 
+/// Looks ahead for a vehicle to tow. Returns a plan list, or null and sets the refusal reason.
 /obj/structure/vehicleparts/axis/proc/tow_plan()
 	tow_refusal = "no vehicle stands within [TOW_REACH] tiles ahead of it"
 	var/obj/structure/vehicleparts/axis/found = null
@@ -265,6 +266,7 @@
 
 // Hitches this vehicle behind the one ahead. Returns the line, or null with
 // tow_refusal set.
+/// Hitches a tow line to the vehicle ahead. Returns the new tow line, or null.
 /obj/structure/vehicleparts/axis/proc/hitch_tow()
 	if (tow_in)
 		tow_refusal = "it is already on a tow line"
@@ -274,6 +276,7 @@
 		return null
 	return new /datum/vehicle_tow(plan[1], src, plan[2])
 
+/// Returns text describing any tow line to or from this vehicle.
 /obj/structure/vehicleparts/axis/proc/tow_text()
 	var/list/lines = list()
 	if (tow_in && tow_in.tug)
@@ -314,6 +317,7 @@
 	H.visible_message(SPAN_NOTICE("[H] hitches \the [A] behind \the [tug]. It follows wherever the [tug.name] drives, and comes loose if it is left more than [TOW_SLACK] tiles behind."))
 
 // Added to the frames of both vehicles while a line joins them.
+/// Verb letting the user cast off the tow line attached to this vehicle part.
 /obj/structure/vehicleparts/frame/proc/cast_off_tow_line()
 	set name = "Cast Off Tow Line"
 	set category = null

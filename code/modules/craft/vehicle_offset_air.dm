@@ -24,6 +24,7 @@
 
 // Her movement loop while she moves by pixels. TRUE when it has handled the
 // loop; FALSE hands it to the tile loop.
+/// Runs the pixel-offset movement loop for the aircraft. Returns TRUE when it handled the loop.
 /obj/structure/vehicleparts/axis/aircraft/proc/aircraft_offset_movementloop()
 	if (!offset_drive || movement_processes || !(moving || offset_coast > 0))
 		return FALSE

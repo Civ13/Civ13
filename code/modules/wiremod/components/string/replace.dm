@@ -15,6 +15,7 @@
 	replacement = add_input_port("Replacement", PORT_TYPE_STRING, trigger = PROC_REF(replace_text))
 	result = add_output_port("Result", PORT_TYPE_STRING)
 
+/// Outputs the input text with the search text replaced by the replacement, limited by the port length cap.
 /obj/item/circuit_component/string_replace/proc/replace_text(datum/port/input/input)
 	if(isnull(value_input.value) || !length(search.value))
 		result.set_output(value_input.value)

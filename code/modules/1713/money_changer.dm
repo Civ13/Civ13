@@ -103,6 +103,7 @@
 			rates -= issuer
 	locked = length(owner_account) ? TRUE : FALSE
 
+/// Returns the list of metal coin stacks held in the table, optionally only those from the given issuer.
 /obj/structure/closet/crate/money_changer/proc/stock(issuer = null)
 	var/list/stacks = list()
 	var/atom/holder = opened ? loc : src
@@ -111,15 +112,18 @@
 			stacks += M
 	return stacks
 
+/// Returns the total weighed worth of the stocked coin, optionally only from the given issuer.
 /obj/structure/closet/crate/money_changer/proc/stock_worth(issuer = null)
 	var/worth = 0
 	for (var/obj/item/stack/money/M in stock(issuer))
 		worth += M.amount * M.value
 	return round(worth, 0.1)
 
+/// Returns TRUE when H is the keeper who owns this money changer's table.
 /obj/structure/closet/crate/money_changer/proc/is_keeper(mob/living/human/H)
 	return istype(H) && length(owner_account) && faction_roster_account(H) == owner_account
 
+/// Returns a text description of the table's name, keeper, buy rates and held coin.
 /obj/structure/closet/crate/money_changer/proc/rates_text()
 	var/list/lines = list("<b>[name]</b>[length(owner_name) ? ", kept by [owner_name]" : ""]")
 	if (!rates.len)
@@ -165,6 +169,7 @@
 		return
 	keeper_menu(user)
 
+/// Opens the keeper's menu for user to manage the till, rates and ownership of the table.
 /obj/structure/closet/crate/money_changer/proc/keeper_menu(mob/living/human/user)
 	var/list/choices = list(opened ? "Close and lock the till" : "Open the till", "Set a rate", "Stop buying a coin", "Read the rates", "Give up the table", "Cancel")
 	var/choice = WWinput(user, "Your money changer's table holds coin worth [weighed_silver_text(stock_worth())].", "Money changer", "Read the rates", choices)
@@ -234,6 +239,7 @@
 	return change_coins(M, user)
 
 // The table buys coins from user at its rate and pays in the issuer they pick.
+/// Lets user trade the coin stack M to the table at its set rate for the issuer.
 /obj/structure/closet/crate/money_changer/proc/change_coins(obj/item/stack/money/M, mob/living/human/user)
 	var/issuer = M.issuer
 	if (!(issuer in rates))

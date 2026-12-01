@@ -52,13 +52,16 @@
 	var/seg = 1
 	var/side = 0
 
+/// Returns the direction across the warehouse bay.
 /obj/structure/rail_warehouse/proc/axis()
 	return turn(dir, 90)
 
+/// Returns the turf at the centre of the warehouse bay entrance.
 /obj/structure/rail_warehouse/proc/centre()
 	return get_step(get_step(src, dir), dir)
 
 // The bay track tiles, from one end to the other along axis().
+/// Returns the list of turfs making up the warehouse bay.
 /obj/structure/rail_warehouse/proc/bay()
 	var/list/tiles = list()
 	var/turf/T = centre()
@@ -76,6 +79,7 @@
 		T = get_step(T, axis())
 	return tiles
 
+/// Returns the list of rail units stored in the warehouse.
 /obj/structure/rail_warehouse/proc/stored_units()
 	var/list/units = list()
 	for (var/obj/structure/rail_stored_unit/U in contents)
@@ -132,6 +136,7 @@
 	return front.lead_car()
 
 // The units in the bay that can come off now: nothing is hitched behind them.
+/// Returns the list of rail units standing at the rear of the bay.
 /obj/structure/rail_warehouse/proc/rear_units()
 	var/list/bay = bay()
 	var/list/units = list()
@@ -150,6 +155,7 @@
 				units += list(unit)
 	return units
 
+/// Returns a text explaining why unit cannot be stored, or null when it can.
 /obj/structure/rail_warehouse/proc/store_problem(list/unit)
 	// An individual option can outlive a coupling or a removed segment.
 	if (!unit?.len || QDELETED(unit[1]))
@@ -199,6 +205,7 @@
 	return list(null, S.loc, null)
 
 // Packs the unit into a holder inside the post.
+/// Puts the rail unit away inside the warehouse.
 /obj/structure/rail_warehouse/proc/store_unit(list/unit)
 	var/obj/structure/trains/leader = rail_warehouse_leader(unit)
 	if (leader)
@@ -239,6 +246,7 @@
 	return U
 
 // Where a stored unit would roll out: list(front tile, heading, wagon to couple to).
+/// Returns the placement, heading and rear car for retrieving stored unit U into the bay.
 /obj/structure/rail_warehouse/proc/retrieve_place(obj/structure/rail_stored_unit/U)
 	var/list/bay = bay()
 	for (var/list/unit in rear_units())
@@ -252,6 +260,7 @@
 	// An empty bay: the unit rolls to the far end it faces.
 	return list(heading == axis() ? bay[bay.len] : bay[1], heading, null)
 
+/// Returns the list of turfs a retrieved unit would occupy from front, or null if off the map.
 /obj/structure/rail_warehouse/proc/retrieve_turfs(turf/front, heading, length)
 	var/list/turfs = list()
 	var/turf/T = front
@@ -262,6 +271,7 @@
 		T = get_step(T, OPPOSITE_DIR(heading))
 	return turfs
 
+/// Returns a text explaining why stored unit U cannot be retrieved at place, or null when it can.
 /obj/structure/rail_warehouse/proc/retrieve_problem(obj/structure/rail_stored_unit/U, list/place)
 	var/list/bay = bay()
 	var/heading = place[2]
@@ -289,6 +299,7 @@
 	return null
 
 // Rolls the stored unit out and couples it behind the train in the bay.
+/// Retrieves stored unit U into the bay. Returns the placed unit, or null if it cannot be placed.
 /obj/structure/rail_warehouse/proc/retrieve_unit(obj/structure/rail_stored_unit/U)
 	var/list/place = retrieve_place(U)
 	if (retrieve_problem(U, place))
@@ -343,6 +354,7 @@
 	return ..()
 
 // Puts away unit, or with all every car of the train in the bay from the back.
+/// Puts away unit, or all units in the bay when all is set, for user.
 /obj/structure/rail_warehouse/proc/put_away(mob/user, list/unit, all)
 	var/stored = 0
 	while (TRUE)
@@ -376,6 +388,7 @@
 
 // The label distinguishes identical stock; its value is the selected unit,
 // not a type or name to look up again after the prompt.
+/// Returns a list of menu options for putting away each of the given units.
 /obj/structure/rail_warehouse/proc/put_away_options(list/units)
 	var/list/options = list()
 	for (var/i in 1 to units.len)

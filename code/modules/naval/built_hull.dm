@@ -41,11 +41,13 @@
 		qdel(C)
 	return ..()
 
+/// Returns the hull body of the tiller's craft, or null if it is not commissioned.
 /obj/structure/hull_tiller/proc/body()
 	return craft ? craft.body : null
 
 // Surveys the floors around the tiller and makes (or remakes) the craft.
 // Returns null when done, else the reason.
+/// Commissions the hull around the tiller as a ship named hull_name with its bow toward heading. Returns a refusal text on failure.
 /obj/structure/hull_tiller/proc/commission(hull_name = null, heading = null, list/crossing_offsets = null)
 	if (craft?.ledger?.depth_disabled)
 		return "Refloat her before refitting or recommissioning."
@@ -92,6 +94,7 @@
 	return null
 
 // Strikes the hull: the floors stay where they are, nothing sails.
+/// Strikes the hull's commission, ending any voyage and removing its craft and hull body.
 /obj/structure/hull_tiller/proc/decommission()
 	if (!craft)
 		return
@@ -158,6 +161,7 @@
 	if (islist(state["sea"]) && open_sea_world())
 		craft.open_sea_restore(state["sea"])
 
+/// Returns a text status line for the hull: size, speed, heading and open sides.
 /obj/structure/hull_tiller/proc/status_text()
 	if (!craft)
 		return "The tiller is not commissioned. It must stand on a floor built over water, with the hull free of the shore."
@@ -374,6 +378,7 @@
 		craft.ledger?.note_storm_pilot(null)
 	craft.crew_message(SPAN_NOTICE("[H] at the tiller: [choice]. [status_text()]"))
 
+/// Asks H which way the bow should point and what to name her, then commissions the hull. Offers to rail open sides first.
 /obj/structure/hull_tiller/proc/commission_menu(mob/living/human/H)
 	var/survey = built_hull_survey(get_turf(src))
 	if (istext(survey))

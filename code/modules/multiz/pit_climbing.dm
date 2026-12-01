@@ -25,6 +25,7 @@
 		icon_state = "punji2"
 		name = "leaves"
 
+/// Returns the clear turf at the bottom of this pit, or null if there is none.
 /obj/structure/multiz/ladder/ww2/tunneltop/pit/proc/landing()
 	var/level = multiz_level_below(z)
 	var/turf/T = level ? locate(x, y, level) : null

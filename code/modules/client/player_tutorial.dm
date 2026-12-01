@@ -401,6 +401,7 @@
 	should_save = FALSE
 	var/tmp/datum/player_tutorial/tutorial
 
+/// Sets the hint's on-screen text, styled and HTML-encoded.
 /obj/screen/tutorial_hint/proc/set_text(text)
 	maptext = "<span style='font-family:Verdana;font-size:8pt;text-align:center;vertical-align:top;color:#f2e6c8;-dm-text-outline:1px #1b140c'>[html_encode(text)]</span>"
 

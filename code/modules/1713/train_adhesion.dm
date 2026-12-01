@@ -15,11 +15,13 @@
 	var/tmp/slipping = 0 // slips in a row
 
 // 1 on dry rails, less in rain or snow.
+/// Returns the rail grip factor, lower in wet weather.
 /obj/structure/trains/locomotive/proc/rail_grip()
 	var/sky = weather_at(src)
 	return (sky == WEATHER_WET || sky == WEATHER_EXTREME) ? TRAIN_WET_GRIP : 1
 
 // TRUE when the throttle asks for more than the wheels can put down.
+/// Returns TRUE when the locomotive's wheels slip under the current throttle and grip.
 /obj/structure/trains/locomotive/proc/wheels_slip(grip = null)
 	if (sanding > 0 || throttle <= 0 || rail_speed > TRAIN_SLIP_SPEED)
 		return FALSE
@@ -28,6 +30,7 @@
 	return throttle_share() > TRAIN_ADHESION * grip * pull_ratio()
 
 // One spin of the wheels: steam and fuel for nothing.
+/// Handles a wheel slip, warning nearby players and burning fuel.
 /obj/structure/trains/locomotive/proc/wheel_slip()
 	slipping++
 	if (slipping % 4 == 1)
@@ -37,6 +40,7 @@
 	burn_fuel()
 
 // Drops sand under the wheels for the next few tiles.
+/// Opens the sanders to improve grip for user. Returns FALSE if the sandbox is empty.
 /obj/structure/trains/locomotive/proc/sand_rails(mob/user)
 	if (sand <= 0)
 		if (user)
@@ -50,6 +54,7 @@
 	return TRUE
 
 // Fills the sandbox from a pile of sand. TRUE when W was sand.
+/// Fills the sandbox from the sand pile W for user. Returns TRUE if W was a sand pile.
 /obj/structure/trains/locomotive/proc/fill_sand(obj/item/W, mob/user)
 	var/obj/item/stack/ore/glass/pile = W
 	if (!istype(pile))
@@ -65,6 +70,7 @@
 	return TRUE
 
 // Charges the sandbox still takes (train_depot.dm).
+/// Returns how much sand the sandbox can still take.
 /obj/structure/trains/locomotive/proc/sand_room()
 	return max(0, TRAIN_SAND_MAX - sand)
 
@@ -73,6 +79,7 @@
 		return
 	return ..()
 
+/// Returns the text describing the sandbox contents and whether the sanders are running.
 /obj/structure/trains/locomotive/proc/sand_text()
 	return "Sandbox: [sand] of [TRAIN_SAND_MAX][sanding > 0 ? ", sanders running" : ""]."
 

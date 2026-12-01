@@ -13,6 +13,7 @@
 	value_input = add_input_port("Value", PORT_TYPE_ANY, trigger = PROC_REF(add_value))
 	result = add_output_port("Result", PORT_TYPE_LIST)
 
+/// Outputs a copy of the input list with the value appended, up to the length limit.
 /obj/item/circuit_component/list_add/proc/add_value(datum/port/input/input)
 	var/list/source_list = list_input.value
 	var/list/result_list = islist(source_list) ? source_list.Copy() : list()

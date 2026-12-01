@@ -45,6 +45,7 @@ var/global/province_stake_cached_at = 0
 /proc/province_day()
 	return round(world.realtime / 864000)
 
+/// Returns the saved list of province activity, creating it if needed.
 /obj/map_metadata/proc/province_activity()
 	var/list/S = recruitment_state()
 	if (!islist(S["province_activity"]))

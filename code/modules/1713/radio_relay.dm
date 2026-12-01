@@ -60,6 +60,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (!civ_relay_key_valid(network_key))
 		network_key = ""
 
+/// Returns TRUE when the relay has a satellite link or an anchored antenna nearby.
 /obj/structure/telecom/relay/proc/has_antenna()
 	// A comms satellite overhead stands in for the antenna (space/satellites.dm).
 	if (satellite_comms_link(src))
@@ -70,13 +71,16 @@ var/global/list/civ_relay_outbound_queue = list()
 	return FALSE
 
 // Powered, switched on, with an antenna and some condition left: it wears.
+/// Returns TRUE when the relay is operational, has an antenna and is in working condition.
 /obj/structure/telecom/relay/proc/running()
 	return operational() && has_antenna() && condition > 0
 
 // On the air: running with a key set.
+/// Returns TRUE when the relay is running and its network key is valid.
 /obj/structure/telecom/relay/proc/on_air()
 	return running() && civ_relay_key_valid(network_key)
 
+/// Wears the relay's condition down by amount, going silent when it reaches zero.
 /obj/structure/telecom/relay/proc/wear(amount)
 	if (!running() || amount <= 0)
 		return
@@ -86,12 +90,14 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (!condition)
 		visible_message("<span class='warning'>[src] crackles and falls silent. It needs repair.</span>")
 
+/// Returns message, garbled when the relay's condition is low.
 /obj/structure/telecom/relay/proc/garble(message)
 	if (condition >= CIV_RELAY_GARBLE_BELOW || !prob(CIV_RELAY_GARBLE_BELOW - condition))
 		return message
 	return stars(message)
 
 // At most CIV_RELAY_RATE_LIMIT outbound messages per CIV_RELAY_RATE_WINDOW deciseconds.
+/// Returns TRUE when the relay is under its send rate limit, recording the send.
 /obj/structure/telecom/relay/proc/allow_send()
 	var/now = world.time
 	var/list/kept = list()

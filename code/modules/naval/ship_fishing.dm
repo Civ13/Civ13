@@ -73,6 +73,7 @@
 	update_icon()
 
 // 0 to 1: how far the line has soaked.
+/// Returns how soaked the longline is, from 0 to 1.
 /obj/structure/buoy/longline/proc/soak()
 	return clamp((world.time - set_at) / LONGLINE_SOAK, 0, 1)
 

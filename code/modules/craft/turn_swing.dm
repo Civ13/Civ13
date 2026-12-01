@@ -258,6 +258,7 @@ var/global/list/turn_swing_last = null
 	turn_swings = TRUE
 
 // After its facing changed from was: shows the change as a short turn.
+/// Animates the vehicle swinging round from its old facing was to its current facing.
 /obj/structure/vehicle/proc/turn_swing_facing(was)
 	if (!turn_swings || !was || was == dir || !isturf(loc))
 		return

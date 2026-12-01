@@ -42,6 +42,7 @@ var/global/list/train_lamps = list()
 	return TRUE
 
 // Names the station. TRUE when the board changed.
+/// Sets the station name on the board from text. Returns TRUE when it changed.
 /obj/structure/train_lineside/station/proc/set_station(text)
 	text = sanitize(text, 40)
 	if (!text || text == station)
@@ -82,6 +83,7 @@ var/global/list/train_lamps = list()
 	to_chat(user, station ? "It reads: [station]. Everybody aboard a train that comes up to it is told so. With an empty hand, plan a journey from here." : "It is blank. Use a pen on it to name the station.")
 
 // The people riding the train this engine drives.
+/// Returns the list of humans riding anywhere on the train.
 /obj/structure/trains/locomotive/proc/train_riders()
 	. = list()
 	for (var/obj/structure/trains/car in train_consist_list(train_head()))
@@ -92,6 +94,7 @@ var/global/list/train_lamps = list()
 /////////////////////////////////////////////////////////////////////////////
 // Whistle and bell
 
+/// Returns the word for this locomotive's signal, whistle by default.
 /obj/structure/trains/locomotive/proc/whistle_name()
 	return "whistle"
 
@@ -118,6 +121,7 @@ var/global/list/train_lamps = list()
 
 // Sounds the whistle. Returns how many people out of sight heard it, or null
 // when it made no sound.
+/// Sounds the whistle or horn, blown by user. Returns null when it cannot sound, for example with the engine off or no steam.
 /obj/structure/trains/locomotive/proc/sound_whistle(mob/user)
 	if (!isturf(loc))
 		return null
@@ -142,6 +146,7 @@ var/global/list/train_lamps = list()
 		to_chat(H, "You hear a train [whistle_name()] to the [dir2text(get_dir(H, src))].")
 		.++
 
+/// Rings the locomotive bell. Returns TRUE when it rang.
 /obj/structure/trains/locomotive/proc/sound_bell(mob/user)
 	if (!isturf(loc))
 		return FALSE
@@ -152,6 +157,7 @@ var/global/list/train_lamps = list()
 /////////////////////////////////////////////////////////////////////////////
 // Lamps
 
+/// Lights or puts out the headlamp according to state, announcing it for user. Returns TRUE when it changed.
 /obj/structure/trains/locomotive/proc/set_headlamp(state, mob/user)
 	if (!!headlamp == !!state)
 		return FALSE
@@ -181,6 +187,7 @@ var/global/list/train_lamps = list()
 
 // 1, or 0.5 when the train this engine drives runs in the dark with no
 // light at its leading end. Also sets the light the leading car shows.
+/// Updates the lamp ranges and works out the night speed factor of the train from its lamps. Returns the factor.
 /obj/structure/trains/locomotive/proc/night_factor()
 	var/way = train_way()
 	var/obj/structure/trains/lead = (way > 0) ? drive_head : drive_tail
@@ -200,6 +207,7 @@ var/global/list/train_lamps = list()
 			to_chat(M, SPAN_WARNING("It is dark and the train shows no light ahead: it runs blind, at half speed. Light the headlamp[E ? "" : ", or have somebody show a white lamp on the leading car"]."))
 	return 0.5
 
+/// Returns the examine text about the headlamp or running blind in the dark.
 /obj/structure/trains/locomotive/proc/night_text()
 	if (running_blind)
 		return " Running blind in the dark."
@@ -230,6 +238,7 @@ var/global/list/train_lamps = list()
 	return ..()
 
 // Turns the shade. Returns what the lamp shows now.
+/// Sets the lamp shade to white, red or green, or none for anything else. Returns the shade.
 /obj/item/train_lamp/proc/set_shade(new_shade)
 	if (!(new_shade in list("white", "red", "green")))
 		new_shade = null

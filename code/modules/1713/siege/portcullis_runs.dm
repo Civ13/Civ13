@@ -12,6 +12,7 @@
 	var/tmp/join_suffix = ""
 
 // The neighbouring section in a direction, if there is one.
+/// Returns the portcullis next to this one in the given direction, or null.
 /obj/structure/castle_gate/portcullis/proc/portcullis_neighbour(direction)
 	var/turf/T = get_step(src, direction)
 	if (!T)
@@ -20,6 +21,7 @@
 
 // Which way this section's run goes: EAST for side by side, NORTH for stacked,
 // 0 on its own. Side by side wins when a section touches both.
+/// Returns the axis along which this portcullis joins its neighbours, or 0.
 /obj/structure/castle_gate/portcullis/proc/portcullis_axis()
 	if (portcullis_neighbour(EAST) || portcullis_neighbour(WEST))
 		return EAST
@@ -28,6 +30,7 @@
 	return 0
 
 // Every section in this one's straight run, this one included.
+/// Returns the list of connected portcullis sections in this run.
 /obj/structure/castle_gate/portcullis/proc/portcullis_run()
 	. = list(src)
 	var/axis = portcullis_axis()
@@ -39,6 +42,7 @@
 			. += P
 			P = P.portcullis_neighbour(direction)
 
+/// Updates the portcullis's join icon from its neighbours.
 /obj/structure/castle_gate/portcullis/proc/update_join()
 	var/axis = portcullis_axis()
 	join_suffix = ""
@@ -57,6 +61,7 @@
 	update_join()
 
 // Sections rejoin their neighbours when one is built, moved or destroyed.
+/// Updates the join icons of neighbouring portcullises.
 /obj/structure/castle_gate/portcullis/proc/refresh_neighbours()
 	for (var/direction in cardinal)
 		var/obj/structure/castle_gate/portcullis/P = portcullis_neighbour(direction)
@@ -83,12 +88,14 @@
 
 // The two kinds of iron barrier keep separate runs. The old arch sprites do
 // not form portcullis frames, but adjacent sections can still share a winch.
+/// Returns the iron grid gate next to this one in the given direction, if any.
 /obj/structure/gate/proc/iron_grid_neighbour(direction)
 	var/turf/T = get_step(src, direction)
 	for (var/obj/structure/gate/G in T)
 		if (!QDELETED(G) && G.is_iron_grid_gate())
 			return G
 
+/// Returns the list of connected iron grid gates in this run.
 /obj/structure/gate/proc/iron_grid_run()
 	. = list(src)
 	var/axis = 0
@@ -107,6 +114,7 @@
 // ---- the winch works whole runs ----------------------------------------------------
 
 // How long winding takes: longer for wider runs, halved by a helper at the winch.
+/// Returns the time the winch takes to raise or drop the gate sections in G.
 /obj/structure/castle_winch/proc/wind_time(list/G, raise, mob/user)
 	if (!raise)
 		return PORTCULLIS_DROP_TIME

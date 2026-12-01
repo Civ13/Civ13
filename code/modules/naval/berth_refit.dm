@@ -44,6 +44,7 @@
 	should_save = FALSE
 	var/kind = "add"
 
+/// Sets the refit mark to add or remove, with a matching colour, name and description of what.
 /obj/structure/berth_refit_mark/proc/set_kind(new_kind, what)
 	kind = new_kind
 	icon_state = "refit_[kind]"
@@ -67,6 +68,7 @@
 			desc = "The refit turns [what] here."
 
 // What tile T of her has: list(floor key, piece key or null, piece dir).
+/// Returns a list of floor kind, piece and facing for turf T, for the refit.
 /obj/structure/hull_tiller/proc/refit_tile(turf/T)
 	var/floor = (locate(/obj/covers/steelplating) in T) ? "s" : "w"
 	var/list/piece = ship_draught_piece_on(T, src)
@@ -74,6 +76,7 @@
 
 // Where each tile of draught D falls when it is laid over her, with its
 // tiller on hers and its bow her way: "x,y" = turf. Text when it cannot be laid.
+/// Maps the cells of ship sheet D to turfs on the hull. Returns the map, or a refusal text.
 /obj/structure/hull_tiller/proc/refit_turfs(datum/ship_draught/D)
 	var/datum/craft_body/built/B = body()
 	if (!istype(B) || !B.placed())
@@ -101,6 +104,7 @@
 
 // The draught D laid over her: turf = list(floor, piece, dir as it stands).
 // Text when it cannot be laid over her.
+/// Returns the target layout for refitting the hull to sheet D, keyed by turf, or a refusal text.
 /obj/structure/hull_tiller/proc/refit_target(datum/ship_draught/D)
 	var/list/at = refit_turfs(D)
 	if (istext(at))
@@ -113,6 +117,7 @@
 		.[at[key]] = list(C[1], C[2], (C[3] in cardinal) ? turn(C[3], angle) : NORTH)
 
 // Every tile where she and the draught differ: turf = list(kind, what).
+/// Returns the differences between the hull and the target layout, keyed by turf.
 /obj/structure/hull_tiller/proc/refit_diff(list/target)
 	. = list()
 	var/datum/craft_body/built/B = body()
@@ -143,12 +148,14 @@
 			var/list/old = have[2] ? ship_draught_pieces()[have[2]] : null
 			.[T] = list("remove", old ? "the floor and the [old["name"]]" : "the floor")
 
+/// Deletes all refit marks.
 /obj/structure/hull_tiller/proc/clear_refit_marks()
 	for (var/obj/structure/berth_refit_mark/M in refit_marks)
 		qdel(M)
 	refit_marks = list()
 
 // Why she cannot be refitted to a draught here now, or null.
+/// Returns the reason the hull cannot be refitted now, or null if it can.
 /obj/structure/hull_tiller/proc/refit_refusal()
 	if (!craft || !craft.ledger)
 		return "Only a commissioned hull can be refitted."
@@ -160,6 +167,7 @@
 
 // Marks her for the refit to the draught she holds, as she stands now.
 // Returns the differences (turf = list(kind, what)), or text.
+/// Marks out the refit on the hull from the stored sheet. Returns a refusal text on failure, otherwise the result of the marking.
 /obj/structure/hull_tiller/proc/mark_refit()
 	clear_refit_marks()
 	if (!refit_code)
@@ -207,6 +215,7 @@
 	return english_list(parts)
 
 // The tiller's menu entries for a refit at a berth.
+/// Returns the refit menu choices offered to H.
 /obj/structure/hull_tiller/proc/refit_options(mob/living/human/H)
 	. = list()
 	if (!craft || !craft_berth(craft))
@@ -219,6 +228,7 @@
 		. += list("Check the refit", "Clear the refit marks")
 
 // TRUE when choice was a refit action.
+/// Carries out the refit menu choice chosen by H. Returns TRUE when handled.
 /obj/structure/hull_tiller/proc/refit_action(mob/living/human/H, choice)
 	switch (choice)
 		if ("Mark out a refit")
@@ -247,6 +257,7 @@
 			return TRUE
 	return FALSE
 
+/// Tells H the result of the refit check, or the reason it failed.
 /obj/structure/hull_tiller/proc/report_refit(mob/living/human/H, result, first)
 	if (istext(result))
 		refit_code = ""

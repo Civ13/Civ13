@@ -10,6 +10,7 @@
 /obj/map_metadata/var/foraging_enabled = FALSE
 
 // Persistence worlds forage (Val, 2026-11-10); round maps opt in with foraging_enabled.
+/// Returns TRUE when foraging is active on this map.
 /obj/map_metadata/proc/foraging_active()
 	return foraging_enabled || persistence
 
@@ -60,16 +61,19 @@
 /proc/foraging_clock()
 	return roundduration2text_in_ticks
 
+/// Returns TRUE when the cell's renewal time is empty or a sensible number.
 /obj/foraging_cell/proc/valid_renewal()
 	return isnull(renew_from) || (isnum(renew_from) && renew_from >= 0 && renew_from <= 1e15)
 
 // Stock at clock reading now, without changing anything.
+/// Returns how many units the cell holds at time now, counting regrowth.
 /obj/foraging_cell/proc/units_at(now)
 	if (remaining >= FORAGING_CELL_STOCK || !isnum(renew_from) || now < renew_from)
 		return remaining
 	return min(FORAGING_CELL_STOCK, remaining + round((now - renew_from) / FORAGING_RENEW_TIME))
 
 // Brings the stored stock and stamp up to now. Callers fence saves first.
+/// Updates the cell's stock and renewal time to time now.
 /obj/foraging_cell/proc/settle(now)
 	if (remaining >= FORAGING_CELL_STOCK)
 		renew_from = null

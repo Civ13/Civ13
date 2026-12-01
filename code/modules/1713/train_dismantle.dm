@@ -12,6 +12,7 @@
 #define TRAIN_DISMANTLE_TIME 80
 
 // TRUE when W was a crowbar used to take this car apart (or try to).
+/// Dismantles the train piece with a crowbar W used by user. Returns TRUE when handled.
 /obj/structure/trains/proc/dismantle_use(obj/item/W, mob/living/user)
 	if (!is_tool(W, TOOL_CROWBAR))
 		return FALSE
@@ -25,6 +26,7 @@
 	return TRUE
 
 // Why a one-tile car cannot be taken apart now, or null.
+/// Returns text explaining why the wagon cannot be dismantled now, or null if it can.
 /obj/structure/trains/proc/wagon_dismantle_problem()
 	if (!isturf(loc) || QDELETED(src))
 		return "It cannot be taken apart here."
@@ -53,6 +55,7 @@
 
 // What taking it apart gives back: half of what it cost, never more than
 // that (dismantle_refund.dm).
+/// Creates and returns the half refund stack for dismantling this wagon, or null if there is none.
 /obj/structure/trains/proc/wagon_refund()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -63,6 +66,7 @@
 		return null
 	return new refund(T, units)
 
+/// Has user take the wagon apart after a delay. Returns FALSE if it cannot be done or is interrupted.
 /obj/structure/trains/proc/dismantle_wagon(mob/living/user)
 	var/problem = wagon_dismantle_problem()
 	if (problem)
@@ -81,12 +85,14 @@
 	return TRUE
 
 // Leaves the refund where the car stood and removes the car: the refund.
+/// Removes the wagon and returns its refund stack.
 /obj/structure/trains/proc/take_apart()
 	var/obj/item/stack/S = wagon_refund()
 	qdel(src)
 	return S
 
 // Every section of this heavy locomotive, the engine first.
+/// Returns this locomotive and the car sections that belong to it.
 /obj/structure/trains/locomotive/proc/unit_sections()
 	. = list(src)
 	for (var/obj/structure/trains/platform/P in range(body_length() + 1, src))
@@ -94,6 +100,7 @@
 			. += P
 
 // Why this heavy locomotive cannot be packed into its kit now, or null.
+/// Returns text explaining why the locomotive cannot be packed into a kit, or null if it can.
 /obj/structure/trains/locomotive/proc/pack_problem()
 	if (!isturf(loc) || QDELETED(src) || !body_kind)
 		return "It cannot be taken apart here."
@@ -118,6 +125,7 @@
 					return "Clear everything off \the [src] first, including \the [AM]."
 	return null
 
+/// Has user pack the locomotive into a kit after a delay. Returns null if it cannot be done or is interrupted.
 /obj/structure/trains/locomotive/proc/pack_engine(mob/living/user)
 	var/problem = pack_problem()
 	if (problem)
@@ -136,6 +144,7 @@
 	return K
 
 // Packs the whole engine into an unfurnished kit at its front tile.
+/// Replaces the locomotive and its sections with a car kit and returns the kit.
 /obj/structure/trains/locomotive/proc/pack_into_kit()
 	var/obj/structure/train_car_kit/K = new(loc)
 	K.set_kind("loco_[body_kind]")

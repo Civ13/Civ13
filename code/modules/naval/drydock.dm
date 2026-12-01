@@ -63,6 +63,7 @@ var/global/list/dock_basin_turfs = list()
 	icon_state = shut ? "dock_gate_shut" : "dock_gate_open"
 
 // The level of the open water outside the gate.
+/// Returns the water level of the sea outside the gate.
 /obj/structure/canal_lock/dock_gate/proc/sea_level()
 	var/turf/T = get_turf(src)
 	var/list/B = basin()
@@ -78,6 +79,7 @@ var/global/list/dock_basin_turfs = list()
 		return mouth.trench_water_level
 	return terrain_height_at(T)
 
+/// Shuts or opens the gate according to state and updates its level and icon.
 /obj/structure/canal_lock/dock_gate/proc/set_shut(state)
 	shut = state
 	density = shut
@@ -88,6 +90,7 @@ var/global/list/dock_basin_turfs = list()
 
 // The basin tiles, or a text reason there is no basin. Fills gates with the
 // dock gates around it.
+/// Surveys the dug basin behind the gate. Returns a list of basin turfs or an error string.
 /obj/structure/canal_lock/dock_gate/proc/survey_basin(list/gates = null)
 	var/turf/start = get_turf(src)
 	if (!istype(start, /turf/floor/trench))
@@ -126,17 +129,20 @@ var/global/list/dock_basin_turfs = list()
 		return "There is no dug basin behind the gate."
 	return basin
 
+/// Returns the cached list of basin turfs, surveying it first when needed.
 /obj/structure/canal_lock/dock_gate/proc/basin()
 	if (!basin_cache)
 		refresh_basin()
 	return basin_cache
 
+/// Clears the cached basin and its entries in the basin lookup.
 /obj/structure/canal_lock/dock_gate/proc/forget_basin()
 	for (var/turf/T in dock_basin_turfs.Copy())
 		if (dock_basin_turfs[T] == src)
 			dock_basin_turfs -= T
 	basin_cache = null
 
+/// Re-surveys the basin and refreshes the cache and lookup.
 /obj/structure/canal_lock/dock_gate/proc/refresh_basin()
 	forget_basin()
 	var/list/B = survey_basin()
@@ -150,6 +156,7 @@ var/global/list/dock_basin_turfs = list()
 		dock_basin_turfs[G] = src
 
 // Every dock gate of this basin.
+/// Returns the list of all dock gates serving the same basin.
 /obj/structure/canal_lock/dock_gate/proc/all_gates()
 	. = list()
 	var/B = survey_basin(.)
@@ -157,6 +164,7 @@ var/global/list/dock_basin_turfs = list()
 		. = list(src)
 
 // TRUE when every tile of the basin is dry.
+/// Returns TRUE when no basin turf is flooded.
 /obj/structure/canal_lock/dock_gate/proc/basin_dry()
 	var/list/B = basin()
 	if (!B)
@@ -168,6 +176,7 @@ var/global/list/dock_basin_turfs = list()
 
 // The built hulls with every tile in the basin, and whether any lies across
 // the gate or half out of it.
+/// Returns the crafts lying in the basin, filling astray with any that are partly outside it.
 /obj/structure/canal_lock/dock_gate/proc/hulls_in_basin(list/astray = null)
 	. = list()
 	var/list/B = basin()
@@ -236,6 +245,7 @@ var/global/list/dock_basin_turfs = list()
 // ---- Working the dock ----
 
 // Why the dock cannot be pumped out now, or null.
+/// Returns the reason the basin cannot be pumped out now, or null when it can.
 /obj/structure/canal_lock/dock_gate/proc/pump_refusal()
 	var/B = survey_basin()
 	if (!islist(B))
@@ -253,6 +263,7 @@ var/global/list/dock_basin_turfs = list()
 	return null
 
 // Tiles one go at the pump drains, with the pumps standing near the gates.
+/// Returns the pumping rate from the pumps near the basin's gates.
 /obj/structure/canal_lock/dock_gate/proc/pump_rate()
 	. = 1
 	var/hand = 0
@@ -269,6 +280,7 @@ var/global/list/dock_basin_turfs = list()
 	. += hand
 
 // Runs the whole basin dry and settles the hulls in it on the floor.
+/// Drains the basin and settles the hulls in it. Returns FALSE when there is no basin.
 /obj/structure/canal_lock/dock_gate/proc/drain()
 	var/list/B = basin()
 	if (!B)
@@ -292,6 +304,7 @@ var/global/list/dock_basin_turfs = list()
 	return TRUE
 
 // Floods the basin from the sea again.
+/// Floods the basin from the sea. Returns FALSE when it cannot be flooded.
 /obj/structure/canal_lock/dock_gate/proc/flood()
 	var/list/B = basin()
 	if (!B)

@@ -555,10 +555,12 @@
 			New()
 			return
 
+/// Sets the global export tax to N.
 /obj/structure/exportbook/proc/change_export_tax(N as num)
 	global.global_export_tax = N
 	return
 
+/// Sets the global import tax to N.
 /obj/structure/supplybook/proc/change_import_tax(N as num)
 	global.global_import_tax = N
 	return

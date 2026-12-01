@@ -18,6 +18,7 @@
 	direction_output = add_output_port("Direction", PORT_TYPE_STRING)
 	distance_output = add_output_port("Distance", PORT_TYPE_NUMBER)
 
+/// Outputs the compass direction and distance to the target entity, or null when out of range.
 /obj/item/circuit_component/direction/proc/find_target(datum/port/input/input)
 	var/turf/here = get_turf(parent)
 	var/turf/there = get_turf(wiremod_entity(target_input.value))

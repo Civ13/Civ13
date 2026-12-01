@@ -25,11 +25,13 @@
 		operation = add_input_port("Operation", PORT_TYPE_OPTION, trigger = PROC_REF(run_operation), default = operations[1], options = operations)
 	result = add_output_port("Result", result_type)
 
+/// Runs operate on the two inputs and outputs the result, if both are present when required.
 /obj/item/circuit_component/operator/proc/run_operation(datum/port/input/input)
 	if(needs_both_inputs && (isnull(input_a.value) || isnull(input_b.value)))
 		return
 	result.set_output(operate(input_a.value, input_b.value, operation?.value))
 
 // The result for these two input values. No value (null) is a valid answer.
+/// Returns the result of the operation on left and right. Overridden by subtypes.
 /obj/item/circuit_component/operator/proc/operate(left, right, chosen)
 	return null

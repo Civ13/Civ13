@@ -34,6 +34,7 @@
 	var/hits = 0 // hard blows it has taken
 
 // TRUE when it takes a blow of this impact and stands.
+/// Returns TRUE when the buffer stop holds a train of the given impact, counting hard hits.
 /obj/structure/train_buffer_stop/proc/hold(impact)
 	if (impact > TRAIN_BUFFER_HOLD)
 		return FALSE
@@ -42,6 +43,7 @@
 	return TRUE
 
 // Broken up by a train it could not hold: the rails stay, the stop is scrap.
+/// Smashes the buffer stop, leaving iron.
 /obj/structure/train_buffer_stop/proc/smash()
 	var/turf/T = get_turf(src)
 	if (T)
@@ -118,6 +120,7 @@
 	return heading == turn(dir, 90) || heading == turn(dir, -90)
 
 // The gates of this crossing, itself first.
+/// Returns the list of crossing gates that work together with this one.
 /obj/structure/train_lineside/gate/proc/crossing_gates()
 	var/list/gates = list(src)
 	for (var/obj/structure/train_lineside/gate/G in train_lineside)
@@ -127,6 +130,7 @@
 
 // The one gate of the crossing that speaks for it: only one line is said to
 // a cab, and only one passing is counted.
+/// Returns TRUE when this gate is the one that speaks for its crossing.
 /obj/structure/train_lineside/gate/proc/speaks_for_crossing()
 	for (var/obj/structure/train_lineside/gate/G in crossing_gates())
 		if ("\ref[G]" < "\ref[src]")
@@ -134,6 +138,7 @@
 	return TRUE
 
 // The lever frame that works this crossing, or null.
+/// Returns the lever frame that works the gates of this crossing, or null.
 /obj/structure/train_lineside/gate/proc/crossing_frame()
 	for (var/obj/structure/train_lineside/gate/G in crossing_gates())
 		var/obj/structure/train_lever_frame/F = G.worked_by ? train_frame_by_id(G.worked_by, G) : null
@@ -142,6 +147,7 @@
 	return null
 
 // Swings every gate of the crossing. TRUE when they moved.
+/// Shuts or opens all gates of the crossing according to state. Returns TRUE when any changed.
 /obj/structure/train_lineside/gate/proc/set_shut(state)
 	. = FALSE
 	for (var/obj/structure/train_lineside/gate/G in crossing_gates())
@@ -154,6 +160,7 @@
 		playsound(loc, 'sound/effects/lever.ogg', 60, TRUE)
 
 // Why the gates cannot swing across the road now, or null.
+/// Returns text saying what stands in the way of shutting the gates, or null when clear.
 /obj/structure/train_lineside/gate/proc/shut_problem()
 	for (var/obj/structure/train_lineside/gate/G in crossing_gates())
 		for (var/atom/movable/AM in G.loc)

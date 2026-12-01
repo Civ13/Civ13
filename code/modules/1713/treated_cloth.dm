@@ -218,6 +218,7 @@
 	return TRUE
 
 // The wait, as a proc so a test fixture can stand in for do_after.
+/// Waits for H to treat the cloth with a timed action. Returns whether it was not interrupted.
 /obj/item/stack/material/proc/cloth_treat_wait(mob/living/human/H)
 	return do_after(H, CLOTH_COAT_TIME, src)
 

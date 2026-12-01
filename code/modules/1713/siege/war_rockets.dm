@@ -30,6 +30,7 @@
 	..()
 	refresh_frame()
 
+/// Updates the rocket frame's icon from whether it holds rockets.
 /obj/structure/cannon/rocket/war_frame/proc/refresh_frame()
 	icon_state = loaded.len ? "rocket_frame_loaded" : "rocket_frame"
 

@@ -344,6 +344,7 @@
 	not_disassemblable = TRUE
 	should_save = FALSE
 
+/// Returns TRUE when H owns this practice room and stands next to the lesson board.
 /obj/structure/practice_lesson_board/proc/readable_by(mob/living/human/practice/H)
 	return istype(H) && H.practice && H.practice.owns_room(H) && H.practice.owns_room(src) && Adjacent(H)
 
@@ -457,10 +458,12 @@
 		"Pencil" = /obj/item/weapon/pen/pencil,
 	)
 
+/// Returns TRUE when H owns this practice room and stands next to the stores.
 /obj/structure/practice_stores/proc/usable_by(mob/living/human/practice/H)
 	return istype(H) && H.practice && H.practice.owns_room(H) && H.practice.owns_room(src) && Adjacent(H)
 
 // Puts one of a stocked kind at the trainee's feet. Returns it, or null.
+/// Hands out the stock item named label to H at their feet. Returns the item or null.
 /obj/structure/practice_stores/proc/hand_out(mob/living/human/practice/H, label)
 	var/path = practice_stores_stock()[label]
 	if (!path || !usable_by(H))
@@ -516,6 +519,7 @@
 	if (tutorial_workshop_access(H, src))
 		return ..()
 
+/// Returns TRUE when the submarine controls are inside the owner's practice room paved area.
 /obj/structure/vehicleparts/axis/ship/submarine/controls/practice/proc/practice_site()
 	return session && session.owner && z == session.owner.room_z() && session.owns_rect(src, session.props["paved"])
 

@@ -91,6 +91,7 @@
 	// The spray plays once in 8 frames.
 	addtimer(CALLBACK(src, PROC_REF(expire)), 8)
 
+/// Deletes the shot splash effect.
 /obj/effect/shot_splash/proc/expire()
 	qdel(src)
 

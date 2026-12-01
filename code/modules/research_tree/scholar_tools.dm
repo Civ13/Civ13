@@ -116,6 +116,7 @@
 
 // Research speed from a library: distinct chapters on the node's groundwork or
 // in its discipline, in books on bookcases near the bench.
+/// Returns chapters in nearby bookcases that relate to node_id by prerequisite or discipline.
 /obj/structure/research_bench/proc/library_chapters(node_id)
 	var/list/relevant = list()
 	var/datum/research_node/N = get_research_node(node_id)
@@ -129,6 +130,7 @@
 					relevant |= chapter
 	return relevant
 
+/// Returns the research rate multiplier the nearby library gives for node_id.
 /obj/structure/research_bench/proc/library_rate(node_id)
 	var/list/relevant = library_chapters(node_id)
 	return 1 + min(LIBRARY_MAX_BONUS, relevant.len * LIBRARY_CHAPTER_BONUS)
@@ -140,6 +142,7 @@
 // Supplies fed to the bench, per discipline (saved as text: "discipline=points;...").
 /obj/structure/research_bench/var/research_supplies = ""
 
+/// Parses the bench's stored supplies into a map of discipline to points, capped at the supply limit.
 /obj/structure/research_bench/proc/supply_map()
 	var/list/out = list()
 	for (var/entry in splittext(research_supplies, ";"))
@@ -151,6 +154,7 @@
 			out[parts[1]] = min(SCHOLAR_SUPPLY_CAP, round(points))
 	return out
 
+/// Stores the supplies map back into the bench's supply text.
 /obj/structure/research_bench/proc/set_supply_map(list/supplies)
 	var/list/parts = list()
 	for (var/discipline in supplies)
@@ -158,6 +162,7 @@
 			parts += "[discipline]=[supplies[discipline]]"
 	research_supplies = jointext(parts, ";")
 
+/// Returns the supply points the bench holds for discipline.
 /obj/structure/research_bench/proc/supply_points(discipline)
 	var/list/supplies = supply_map()
 	return supplies[discipline] || 0
@@ -211,6 +216,7 @@
 	return "nothing"
 
 // Feeds W into the bench's supplies for the subject's discipline. TRUE if used.
+/// Feeds item W from user into the bench's supplies for the assigned subject. Returns TRUE when W was handled.
 /obj/structure/research_bench/proc/feed_research_supply(obj/item/W, mob/living/human/user)
 	if (!assigned_node)
 		return FALSE
@@ -241,6 +247,7 @@
 	return TRUE
 
 // Blank sheets from a bundle, one at a time until the bench is full.
+/// Feeds the blank sheets of bundle B from user into the bench's supplies for discipline. Returns TRUE when handled.
 /obj/structure/research_bench/proc/feed_research_bundle(obj/item/weapon/paper_bundle/B, mob/living/human/user, discipline)
 	var/list/sheets = bundle_blank_sheets(B)
 	if (!sheets.len || scholar_supply_value(sheets[1], discipline) <= 0)
@@ -268,6 +275,7 @@
 
 // Uses one supply point per interval of work for node_id's discipline; the
 // rate this tick runs at (part supplied, part not when the points run out).
+/// Uses supplies for node_id's discipline over intervals and returns the resulting rate multiplier.
 /obj/structure/research_bench/proc/use_research_supply(node_id, intervals = 1)
 	var/discipline = node_discipline(node_id)
 	var/list/supplies = supply_map()
@@ -280,6 +288,7 @@
 	set_supply_map(supplies)
 	return (used + (needed - used) * SCHOLAR_UNSUPPLIED_RATE) / needed
 
+/// Returns TRUE when the bench is lit well enough to read and write research.
 /obj/structure/research_bench/proc/research_lit()
 	var/turf/T = get_turf(src)
 	return T && T.get_lumcount() >= SCHOLAR_MIN_LIGHT
@@ -356,6 +365,7 @@
 	return FALSE
 
 // Whether node_id's instrument is at the bench (or held by researcher).
+/// Returns TRUE when node_id needs no instrument, or a suitable instrument is near the bench or in researcher's hands.
 /obj/structure/research_bench/proc/has_research_instrument(node_id, mob/living/human/researcher = null)
 	if (!node_needs_instrument(node_id))
 		return TRUE
@@ -471,6 +481,7 @@
 
 // Research at a bench: the researcher's apprentices nearby learn by watching,
 // and a researcher working beside their own master learns faster.
+/// Gives nearby apprentices of researcher a scholarship gain and returns the research multiplier for a master being nearby.
 /obj/structure/research_bench/proc/apprentice_research_gain(mob/living/human/researcher, node_id)
 	for (var/mob/living/human/A in range(SCHOLAR_APPRENTICE_REACH, src))
 		if (A != researcher && A.stat == CONSCIOUS && A.research_presence() && A.is_apprentice_of(researcher))

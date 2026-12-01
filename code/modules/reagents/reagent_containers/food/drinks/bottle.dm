@@ -92,6 +92,7 @@
 // call shatter when you want it to become a broken_bottle
 
 
+/// Returns the alcohol power of the bottle, from its contents and rag.
 /obj/item/weapon/reagent_containers/food/drinks/bottle/proc/calculate_alcohol_power()
 	. = 0
 
@@ -101,6 +102,7 @@
 	if (rag && rag.reagents)
 		. = accumulate_alcohol_power(rag.reagents, .)
 
+/// Adds the alcohol power of the reagents in holder to power and returns the total.
 /obj/item/weapon/reagent_containers/food/drinks/bottle/proc/accumulate_alcohol_power(datum/reagents/holder, power)
 	. = power
 	for (var/datum/reagent/R in holder.reagent_list)
@@ -108,6 +110,7 @@
 			var/datum/reagent/ethanol/E = R
 			. += (min(max(E.strength, 25), 50) * E.volume)
 
+/// Returns TRUE when the bottle shatters after being thrown for distance, by chance.
 /obj/item/weapon/reagent_containers/food/drinks/bottle/proc/shatter_check(var/distance)
 	if (!isGlass || !shatter_duration)
 		return FALSE
@@ -140,6 +143,7 @@
 	..(A, yes)
 
 // molotov recode, 4/7/18 - Kachnov
+/// Shatters the bottle at newloc, spilling its contents and spawning shards. Alcohol_power sets fire strength.
 /obj/item/weapon/reagent_containers/food/drinks/bottle/proc/shatter(var/newloc, atom/against = null, var/alcohol_power = 0)
 
 	if (!newloc)
@@ -216,6 +220,7 @@
 	else
 		..()
 
+/// Stuffs rag R from user into the bottle.
 /obj/item/weapon/reagent_containers/food/drinks/bottle/proc/insert_rag(obj/item/weapon/reagent_containers/glass/rag/R, mob/user)
 	if (!isGlass || rag) return
 	if (user.unEquip(R))
@@ -225,6 +230,7 @@
 		flags &= ~OPENCONTAINER
 		update_icon()
 
+/// Takes the rag out of the bottle into the hands of user.
 /obj/item/weapon/reagent_containers/food/drinks/bottle/proc/remove_rag(mob/user)
 	if (!rag) return
 	user.put_in_hands(rag)

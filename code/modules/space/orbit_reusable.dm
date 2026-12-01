@@ -38,6 +38,7 @@
 	to_chat(user, SPAN_NOTICE("Booster condition: [round(condition)]%. Each flight wears it by [ORBIT_BOOSTER_WEAR], or [ORBIT_BOOSTER_WEAR_METHALOX] on methalox; steel sheets refurbish it."))
 
 // What the next flight costs the booster.
+/// Returns the wear a flight adds to the booster, depending on the fuel used.
 /obj/structure/crewed_lander/orbital_rocket/reusable/proc/flight_wear()
 	return fuel_kind == "methalox" ? ORBIT_BOOSTER_WEAR_METHALOX : ORBIT_BOOSTER_WEAR
 

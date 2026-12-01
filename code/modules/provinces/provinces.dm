@@ -85,6 +85,7 @@
 		P.rows += row
 	return P
 
+/// Returns the province map for this map's terrain, loading and caching it on first use, or null.
 /obj/map_metadata/proc/province_map()
 	if (province_map_loaded)
 		return province_map_cache

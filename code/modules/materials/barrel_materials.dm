@@ -50,10 +50,12 @@ var/global/list/barrel_life_cache = list()
 	. = ..()
 	apply_barrel_material()
 
+/// Returns the cannon's name for barrel material M.
 /obj/structure/cannon/proc/barrel_name(material/M)
 	return "[M.display_name] cannon"
 
 // A steel cannon keeps the name and look it always had.
+/// Applies the barrel material's name and colour to the cannon, unless it is steel.
 /obj/structure/cannon/proc/apply_barrel_material()
 	var/material/M = get_material_by_name(barrel_material)
 	if (!M || barrel_material == "steel")
@@ -71,6 +73,7 @@ var/global/list/barrel_life_cache = list()
 /obj/structure/cannon/hooped/barrel_name(material/M)
 	return "iron-hooped [M.name == "wood" ? "wooden" : M.display_name] cannon"
 
+/// Bursts the cannon barrel in an explosion and deletes the cannon.
 /obj/structure/cannon/proc/barrel_burst()
 	visible_message(SPAN_DANGER("The barrel of \the [src] bursts!"))
 	var/turf/T = get_turf(src)
@@ -79,6 +82,7 @@ var/global/list/barrel_life_cache = list()
 		explosion(T, 0, 1, 2, 3)
 
 // Charge one shot to the barrel. Returns TRUE when it burst.
+/// Adds wear to the barrel for one shot, possibly bursting it. Returns TRUE if it burst.
 /obj/structure/cannon/proc/barrel_shot()
 	if (barrel_material == "steel")
 		return FALSE

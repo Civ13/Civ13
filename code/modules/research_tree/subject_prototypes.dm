@@ -70,6 +70,7 @@
 
 // ---------- Prototypes ----------
 
+/// Parses the book's stored prototype counts into a map of node id to number made.
 /obj/item/weapon/book/proc/prototype_counts()
 	var/list/counts = list()
 	if (istext(research_prototypes) && length(research_prototypes))
@@ -79,9 +80,11 @@
 				counts[pair[1]] = max(0, text2num(pair[2]) || 0)
 	return counts
 
+/// Returns how many prototypes for node_id this book records as made.
 /obj/item/weapon/book/proc/prototypes_made(node_id)
 	return prototype_counts()[node_id] || 0
 
+/// Records one more prototype made for node_id in this book.
 /obj/item/weapon/book/proc/add_prototype_made(node_id)
 	var/list/counts = prototype_counts()
 	counts[node_id] = (counts[node_id] || 0) + 1
@@ -195,6 +198,7 @@
 	return points
 
 // Prototypes a book has recorded for a subject, and the most that count.
+/// Returns a list of prototypes made and the maximum counted for node_id.
 /obj/item/weapon/book/proc/prototype_progress(node_id)
 	return list(prototypes_made(node_id), SUBJECT_PROTO_MAX)
 
@@ -287,6 +291,7 @@
 	..()
 	trial_work = list()
 
+/// Parses the book's stored lesson counts into a map of node id to lessons learned.
 /obj/item/weapon/book/proc/lesson_counts()
 	var/list/counts = list()
 	if (istext(research_lessons) && length(research_lessons))
@@ -296,9 +301,11 @@
 				counts[pair[1]] = max(0, text2num(pair[2]) || 0)
 	return counts
 
+/// Returns how many lessons for node_id this book records as learned.
 /obj/item/weapon/book/proc/lessons_learned(node_id)
 	return lesson_counts()[node_id] || 0
 
+/// Records one more lesson learned for node_id in this book.
 /obj/item/weapon/book/proc/add_lesson_learned(node_id)
 	var/list/counts = lesson_counts()
 	counts[node_id] = (counts[node_id] || 0) + 1
@@ -455,6 +462,7 @@
 
 // ---------- Field study ----------
 
+/// Returns the list of field study records stored in this book.
 /obj/item/weapon/book/proc/field_study_list()
 	var/list/result = list()
 	if (istext(research_fieldstudies) && length(research_fieldstudies))
@@ -463,19 +471,23 @@
 				result |= part
 	return result
 
+/// Returns how many field studies this book records for node_id.
 /obj/item/weapon/book/proc/field_study_count(node_id)
 	. = 0
 	for (var/entry in field_study_list())
 		if (findtext(entry, "[node_id]>") == 1)
 			.++
 
+/// Returns TRUE when this book records a field study of the given kind for node_id.
 /obj/item/weapon/book/proc/has_field_study(node_id, kind)
 	return "[node_id]>[kind]" in field_study_list()
 
+/// Returns TRUE when another field study of kind can be recorded for node_id in this book.
 /obj/item/weapon/book/proc/can_take_field_study(node_id, kind)
 	return valid_recipe_node_id(node_id) && !has_research_chapter(node_id) && !has_field_study(node_id, kind) && field_study_count(node_id) < FIELD_STUDY_MAX
 
 // Writes one study into the book. Returns the points added, or 0.
+/// Records a field study of kind for node_id in this book and adds its research work. Returns the points added, or 0.
 /obj/item/weapon/book/proc/record_field_study(node_id, kind, mob/living/human/contributor = null)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !can_take_field_study(node_id, kind))
@@ -602,6 +614,7 @@
 		H.study_in_field(src)
 
 // Field notes used on a bench working on the same subject.
+/// Takes field notes P into the placed book for user when they match the assigned research. Returns TRUE when handled.
 /obj/structure/research_bench/proc/take_field_notes(obj/item/weapon/paper/P, mob/living/human/user)
 	if (!istype(P) || !P.field_study_node)
 		return FALSE

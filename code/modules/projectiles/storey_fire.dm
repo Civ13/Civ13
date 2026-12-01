@@ -13,6 +13,7 @@
 	return ..()
 
 // TRUE when this shot was aimed at open air T and has dropped through it.
+/// Drops a shot aimed at turf T down to the level below through an open floor. Returns TRUE when it dropped.
 /obj/item/projectile/proc/storey_drop_shot(turf/T)
 	if (lobbed || !T || T == starting || !original || get_turf(original) != T || !building_open_turf(T))
 		return FALSE

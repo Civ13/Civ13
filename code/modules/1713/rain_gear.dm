@@ -60,12 +60,14 @@
 	rain_resist = 30
 
 // Effective resistance of one worn piece, including a grease finish.
+/// Returns the clothing's rain resistance, higher while its waterproofing lasts.
 /obj/item/clothing/proc/get_rain_resist()
 	if (waterproof_left > 0)
 		return max(rain_resist, waterproof_resist)
 	return rain_resist
 
 // A grease finish wears off only while rain is actually falling on it.
+/// Uses up one step of the clothing's waterproofing.
 /obj/item/clothing/proc/weather_waterproofing()
 	if (waterproof_left <= 0)
 		return
@@ -76,6 +78,7 @@
 		if (ismob(loc))
 			to_chat(loc, SPAN_WARNING("The grease on \the [src] has washed out."))
 
+/// Gives the clothing temporary waterproofing of strength resist lasting ticks. Returns TRUE when applied.
 /obj/item/clothing/proc/apply_waterproofing(resist, ticks)
 	if (resist <= 0 || ticks <= 0)
 		return FALSE
@@ -83,6 +86,7 @@
 	waterproof_left = ticks
 	return TRUE
 
+/// Tells user how well the clothing keeps out rain.
 /obj/item/clothing/proc/examine_rain_gear(mob/user)
 	var/resist = get_rain_resist()
 	if (resist >= 75)
@@ -104,6 +108,7 @@
 	return sources
 
 // Rub grease from a held container into this garment. TRUE when handled.
+/// Tries to waterproof the clothing with the reagent container I for user. Returns TRUE when handled.
 /obj/item/clothing/proc/try_waterproof(obj/item/I, mob/user)
 	if (!istype(I, /obj/item/weapon/reagent_containers) || !I.reagents)
 		return FALSE
@@ -141,9 +146,11 @@
 	icon_override = 'icons/mob/suit.dmi'
 	ripable = FALSE
 
+/// Returns the suit wrapped inside this worn cape, or null.
 /obj/item/clothing/accessory/worn_cape/proc/get_cape()
 	return locate(/obj/item/clothing/suit) in contents
 
+/// Wraps suit C into this cape accessory, copying its name and appearance.
 /obj/item/clothing/accessory/worn_cape/proc/wrap(obj/item/clothing/suit/C)
 	C.forceMove(src)
 	name = C.name
@@ -207,6 +214,7 @@
 		. |= W.cold_protection
 
 // Fasten a held cape onto this garment. TRUE when handled.
+/// Tries to fasten suit C onto this clothing as a cape for user. Returns TRUE on success.
 /obj/item/clothing/proc/try_fasten_cape(obj/item/clothing/suit/C, mob/user)
 	if (!istype(C) || !C.cape_wearable || C == src || istype(src, /obj/item/clothing/accessory))
 		return FALSE
@@ -331,6 +339,7 @@
 	rain_resist = 85
 	wind_flip_chance = 2
 
+/// Returns TRUE when the umbrella is open and not blown inside out.
 /obj/item/weapon/umbrella/proc/shelters()
 	return open && !inside_out
 
@@ -364,6 +373,7 @@
 	if (inside_out)
 		to_chat(user, SPAN_WARNING("It has been blown inside out. Use it in hand to fix it."))
 
+/// Rolls a chance for strong wind to turn the open umbrella inside out.
 /obj/item/weapon/umbrella/proc/wind_step(mob/user, wind)
 	if (!shelters() || wind < 3 || !prob(wind_flip_chance))
 		return

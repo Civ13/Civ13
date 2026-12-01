@@ -259,6 +259,7 @@
 		return FALSE
 	return ..()
 
+/// Opens or closes the cover of the gun for user after a short delay.
 /obj/item/weapon/gun/projectile/automatic/manual/proc/toggle_cover(mob/user)
 	if (do_after(user, cover_toggle_time, src, can_move = TRUE, needhand = FALSE))
 		cover_open ? playsound(loc, cover_close_sound, 100, TRUE) : playsound(loc, cover_open_sound, 100, TRUE)
@@ -468,6 +469,7 @@
 		return FALSE
 	return ..()
 
+/// Opens or closes the magazine latch of the gun for user after a short delay.
 /obj/item/weapon/gun/projectile/automatic/breda30/proc/toggle_cover(mob/user)
 	if (do_after(user, 12, src, can_move = TRUE))
 		cover_open ? playsound(loc, cover_close_sound, 100, TRUE) : playsound(loc, cover_open_sound, 100, TRUE)

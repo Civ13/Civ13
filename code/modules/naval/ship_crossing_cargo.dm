@@ -63,6 +63,7 @@
 // A cart or boat built again from a crossing record. An outboard clamped in
 // her crossed inside her; it arrives stopped and coupled to her tank again,
 // which the record cannot keep (the two are parts of her, not of each other).
+/// Resets the engine and fuel tank links after the vehicle has been rebuilt from a crossing.
 /obj/structure/vehicle/proc/crossing_rebuilt()
 	if (!engine || engine.loc != src)
 		return

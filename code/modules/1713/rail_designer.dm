@@ -71,6 +71,7 @@
 /proc/rail_designer_other_drawing(obj/item/ship_draught/S)
 	return S.draught_code && design_code_kind(S.draught_code) != "RAIL"
 
+/// Opens the rail plan designer on the draught sheet for H.
 /obj/item/ship_draught/proc/open_rail_designer(mob/living/human/H)
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))

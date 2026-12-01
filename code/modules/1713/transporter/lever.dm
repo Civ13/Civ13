@@ -14,6 +14,7 @@
 	var/next_activation = -1;
 	var/trip_id = 0 // Each departure invalidates callbacks left by an earlier trip.
 
+/// Puts the lever back to the previous position and clears the area after a failed transfer. Returns FALSE.
 /obj/structure/transport_lever/proc/cancel_save_transfer(previous_position)
 	position = previous_position
 	icon_state = none_state

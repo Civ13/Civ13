@@ -45,9 +45,11 @@
 	return key == "handling" || key == "tree_climber" || ..()
 
 // TRUE for a mast standing free on a deck with a sail rigged.
+/// Returns TRUE when the sail is on a ship deck and can be worked by hand.
 /obj/structure/vehicleparts/movement/sail/proc/handled_here()
 	return isturf(loc) && !axis && sails && !broken
 
+/// Returns the word for the sail's canvas state: furled, reefed or set full.
 /obj/structure/vehicleparts/movement/sail/proc/canvas_name()
 	switch (canvas)
 		if (SAIL_FURLED)
@@ -118,6 +120,7 @@
 	return FALSE
 
 // H carries her sail a new way. TRUE when it was done.
+/// Has H furl, reef or set the sail to new_canvas. Returns TRUE when it changed.
 /obj/structure/vehicleparts/movement/sail/proc/handle_sail(mob/living/H, new_canvas)
 	if (!handled_here() || handling || new_canvas == canvas)
 		return FALSE
@@ -135,6 +138,7 @@
 	return TRUE
 
 // Carries the sail a new way and tells the hull under it.
+/// Sets the sail's canvas state, trims it and updates the craft.
 /obj/structure/vehicleparts/movement/sail/proc/set_canvas(new_canvas)
 	canvas = clamp(new_canvas, SAIL_FURLED, SAIL_FULL)
 	aback = FALSE // handling a sail trims it (hull_capstan.dm)
@@ -197,6 +201,7 @@
 		return TRUE
 	return ..()
 
+/// Mends a torn sail and updates the craft's sail trim.
 /obj/structure/vehicleparts/movement/sail/proc/mend_sail()
 	torn = FALSE
 	var/datum/craft/C = isturf(loc) ? craft_at(loc) : null

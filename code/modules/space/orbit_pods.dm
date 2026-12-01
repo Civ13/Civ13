@@ -72,6 +72,7 @@ var/global/list/orbit_pods = list()
 /obj/structure/orbit_pod/ex_act(severity)
 	return
 
+/// Sets the pod's module kind and core type and renames it.
 /obj/structure/orbit_pod/proc/set_kind(new_kind, new_core_type)
 	kind = new_kind
 	core_type = new_core_type
@@ -110,6 +111,7 @@ var/global/list/orbit_pods = list()
 			return C
 	return null
 
+/// Returns the module core the pod is lined up with for docking, or null.
 /obj/structure/orbit_pod/proc/dock_core()
 	return orbit_pod_dock_core_at(get_turf(src))
 
@@ -124,6 +126,7 @@ var/global/list/orbit_pods = list()
 		return "This pod answers only to [party_train_party_name(party)]."
 	return null
 
+/// Returns a text reason user cannot burn the pod's thrusters now, or null.
 /obj/structure/orbit_pod/proc/burn_refusal(mob/user)
 	if (!orbit_world())
 		return "\The [src] can only fly in orbit."
@@ -139,6 +142,7 @@ var/global/list/orbit_pods = list()
 	return null
 
 // Starts a burn of up to tiles in direction. Returns null or a reason.
+/// Starts a thruster burn of tiles in direction for user. Returns a message when it fails.
 /obj/structure/orbit_pod/proc/burn(direction, tiles, mob/user)
 	. = burn_refusal(user)
 	if (.)
@@ -163,6 +167,7 @@ var/global/list/orbit_pods = list()
 		P.visible_message(SPAN_NOTICE("\The [P] comes to rest lined up with a docking port."))
 
 // Moves one tile, or stops (and takes damage when it hit something).
+/// Moves the pod one tile in direction, using propellant, or stops it if blocked. Returns FALSE when it stopped.
 /obj/structure/orbit_pod/proc/move_one(direction)
 	var/turf/T = get_step(src, direction)
 	var/blocker = orbit_pod_blocker(T, src)
@@ -184,6 +189,7 @@ var/global/list/orbit_pods = list()
 
 // ---------------------------------------------------------------- docking
 
+/// Returns a text reason user cannot dock the pod now, or null.
 /obj/structure/orbit_pod/proc/dock_refusal(mob/user)
 	if (!orbit_world())
 		return "\The [src] can only dock in orbit."
@@ -199,6 +205,7 @@ var/global/list/orbit_pods = list()
 	return habitat_module_refusal(get_turf(src), user)
 
 // Unfolds into a module docked to the core it lines up with. Returns the core.
+/// Unfolds the pod into a habitat module at its position. Returns the module, or null on failure.
 /obj/structure/orbit_pod/proc/hard_dock(mob/user)
 	var/turf/T = get_turf(src)
 	loc = null
@@ -343,6 +350,7 @@ var/global/list/orbit_pods = list()
 // ---------------------------------------------------------------- folding
 
 // Null when user may fold this module back into a pod, otherwise why not.
+/// Returns a text reason user cannot fold this module back into a pod, or null.
 /obj/structure/habitat_core/proc/fold_refusal(mob/user)
 	if (!orbit_world())
 		return "Modules only fold back into pods in orbit."
@@ -373,6 +381,7 @@ var/global/list/orbit_pods = list()
 
 // Folds this module into a pod on its centre and opens its site to vacuum;
 // a docked neighbour keeps the shared wall, sealed. Returns the pod.
+/// Folds the module back into a pod, keeping its air. Done by user.
 /obj/structure/habitat_core/proc/fold(mob/user)
 	var/turf/centre = get_turf(src)
 	store_air()
@@ -432,6 +441,7 @@ var/global/list/orbit_pods = list()
 	var/obj/structure/orbit_pod/P = fold(user)
 	user.visible_message(SPAN_NOTICE("[user] folds the module into \a [P]."))
 
+/// Returns the living mobs inside the module.
 /obj/structure/habitat_core/proc/breathers_list()
 	var/list/found = list()
 	for (var/turf/T in interior())
@@ -442,6 +452,7 @@ var/global/list/orbit_pods = list()
 // ---------------------------------------------------------------- console
 
 // Pods a console on this plane can steer, by name.
+/// Returns a map of names to pods that user can steer from this console.
 /obj/structure/orbit_console/proc/steerable_pods(mob/user)
 	var/list/found = list()
 	for (var/obj/structure/orbit_pod/P in orbit_pods)

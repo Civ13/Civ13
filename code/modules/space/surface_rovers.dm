@@ -47,6 +47,7 @@
 	reagents.add_reagent("rover_charge", ROVER_BATTERY_UNITS)
 
 // Whether this engine can run on the ground under it.
+/// Returns TRUE when the outside air here is breathable for the engine.
 /obj/structure/engine/internal/proc/engine_has_air()
 	var/turf/T = get_turf(src)
 	return !T || T.outside_air_breathable()
@@ -80,16 +81,19 @@
 	not_movable = FALSE
 	powerneeded = 20
 
+/// Returns TRUE when the charger can draw cable power.
 /obj/structure/rover_charger/proc/has_power()
 	return draw_cable_power()
 
 // The battery of a rover with an electric drive parked beside the post.
+/// Returns the fuel tank of a nearby electric rover, or null if none is in reach.
 /obj/structure/rover_charger/proc/rover_battery()
 	for (var/obj/structure/vehicleparts/axis/A in range(ROVER_CHARGER_RANGE + 4, src))
 		if (!QDELETED(A) && istype(A.engine, /obj/structure/engine/internal/electric_drive) && A.engine.fueltank && rover_near(A))
 			return A.engine.fueltank
 	return null
 
+/// Returns TRUE when a frame of rover A is within the charger's range.
 /obj/structure/rover_charger/proc/rover_near(obj/structure/vehicleparts/axis/A)
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		if (get_dist(src, F) <= ROVER_CHARGER_RANGE)
@@ -97,6 +101,7 @@
 	return FALSE
 
 // Adds up to one charge's worth; returns the units added.
+/// Adds rover charge to fuel tank B. Returns the amount added, or 0 without power or room.
 /obj/structure/rover_charger/proc/charge(obj/item/weapon/reagent_containers/glass/barrel/fueltank/B)
 	if (!B || !B.reagents || !has_power())
 		return 0
@@ -159,6 +164,7 @@
 	cabin_air = null
 	return ..()
 
+/// Returns the list of intact frames that make up the rover's cabin.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_frames()
 	var/list/found = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
@@ -166,9 +172,11 @@
 			found += F
 	return found
 
+/// Returns the cabin volume, at least 1, counted in frames.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_volume()
 	return max(1, length(cabin_frames()))
 
+/// Refills the cabin with breathable air and resets its oxygen reserve.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/fill_cabin()
 	var/volume = cabin_volume()
 	cabin_oxygen = ROVER_OXYGEN_KPA * volume
@@ -178,6 +186,7 @@
 	oxygen_reserve = 4 * HABITAT_BREATH_PER_SECOND * 3600
 	cabin_air = null
 
+/// Returns the cabin air ledger, creating it from the stored gas values if needed.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin()
 	if (!cabin_air)
 		cabin_air = new /datum/habitat_ledger(cabin_volume())
@@ -185,6 +194,7 @@
 			cabin_air.temperature = BARREN_AMBIENT_C
 	return cabin_air
 
+/// Copies the cabin air ledger values back into the stored cabin gas variables.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/store_cabin()
 	if (!cabin_air)
 		return
@@ -194,6 +204,7 @@
 	cabin_temperature = cabin_air.temperature
 
 // Open doors and wrecked frames.
+/// Returns the number of breaches in the cabin, from broken frames and open walls.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_breaches()
 	. = 0
 	for (var/obj/structure/vehicleparts/frame/F in cabin_frames())
@@ -204,6 +215,7 @@
 			if (length(wall) >= 7 && wall[6] && wall[7])
 				.++
 
+/// Returns the number of living humans inside the cabin.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_occupants()
 	. = 0
 	for (var/obj/structure/vehicleparts/frame/F in cabin_frames())
@@ -211,6 +223,7 @@
 			if (H.stat != DEAD)
 				.++
 
+/// Returns the rover charge held in the engine's fuel tank.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/battery_charge()
 	if (!engine || !engine.fueltank || !engine.fueltank.reagents)
 		return 0
@@ -223,6 +236,7 @@
 
 // One bounded step: breathing, leaks and cooling, then, while the battery
 // has charge, the panel tops up oxygen, scrubs CO2 and heats.
+/// Advances the cabin air by seconds with occupants, spending battery charge on life support. Returns FALSE if the ledger did not advance.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_step(seconds, occupants)
 	var/datum/habitat_ledger/L = cabin()
 	if (!L.advance(seconds, occupants, cabin_breaches(), barren_ambient_c()))
@@ -252,6 +266,7 @@
 	density = FALSE
 	layer = 3.1
 
+/// Returns the sealed rover this panel sits on, or null.
 /obj/structure/rover_cabin_panel/proc/rover()
 	for (var/obj/structure/vehicleparts/frame/F in loc)
 		if (istype(F.axis, /obj/structure/vehicleparts/axis/car/rover_sealed))
@@ -411,6 +426,7 @@ var/global/list/rover_trailers = list()
 	to_chat(user, SPAN_NOTICE(hitch ? "It is hitched to a vehicle." : "It is not hitched. Use Hitch trailer beside a rover or car."))
 
 // The vehicle frame nearest the trailer, and how far it is.
+/// Returns the frame of vehicle A nearest this trailer, or null.
 /obj/structure/closet/crate/rover_trailer/proc/nearest_frame(obj/structure/vehicleparts/axis/A)
 	var/obj/structure/vehicleparts/frame/best = null
 	var/best_dist = 1000
@@ -424,12 +440,14 @@ var/global/list/rover_trailers = list()
 	return best
 
 // A car axis with a frame next to the trailer, or null.
+/// Returns the car beside the trailer, or null if none is adjacent.
 /obj/structure/closet/crate/rover_trailer/proc/vehicle_beside()
 	for (var/obj/structure/vehicleparts/frame/F in range(1, src))
 		if (F.axis && istype(F.axis, /obj/structure/vehicleparts/axis/car) && !QDELETED(F.axis))
 			return F.axis
 	return null
 
+/// Hitches the trailer to vehicle A. Returns TRUE on success.
 /obj/structure/closet/crate/rover_trailer/proc/hitch_to(obj/structure/vehicleparts/axis/A)
 	if (!A || !isturf(loc))
 		return FALSE
@@ -437,6 +455,7 @@ var/global/list/rover_trailers = list()
 	anchored = FALSE
 	return TRUE
 
+/// Unhitches the trailer, announcing reason if given. Returns TRUE if it was hitched.
 /obj/structure/closet/crate/rover_trailer/proc/unhitch(reason = null)
 	if (!hitch)
 		return FALSE
@@ -446,6 +465,7 @@ var/global/list/rover_trailers = list()
 	return TRUE
 
 // Called after the hitched vehicle moves: close up to a tile behind it.
+/// Moves the trailer to follow its hitched vehicle. Returns TRUE while it keeps up.
 /obj/structure/closet/crate/rover_trailer/proc/follow()
 	if (!hitch || QDELETED(hitch) || !isturf(loc))
 		hitch = null

@@ -37,6 +37,7 @@
 
 // Whether this section has a car end there. A car of several sections has
 // one at its first and last section only; an engine's body carries the rear.
+/// Returns TRUE when this car has a coupling at the given end. Always TRUE by default.
 /obj/structure/trains/proc/has_coupling_end(front)
 	return TRUE
 
@@ -46,9 +47,11 @@
 /obj/structure/trains/locomotive/has_coupling_end(front)
 	return front || !body_kind
 
+/// Returns the coupling condition value at the front or rear end.
 /obj/structure/trains/proc/coupling_at(front)
 	return front ? front_coupling : rear_coupling
 
+/// Sets the coupling value at the front or rear end and updates the coupler visuals.
 /obj/structure/trains/proc/set_coupling(front, value)
 	if (front)
 		front_coupling = value
@@ -57,10 +60,12 @@
 	update_couplers()
 
 // TRUE when that end points towards the front of the train's order.
+/// Returns TRUE when the given end faces the direction the train leads in.
 /obj/structure/trains/proc/coupling_end_ahead(front)
 	return front ? !reversed : reversed
 
 // The other car hitched at that end, if any.
+/// Returns the car joined at the given end, or null if there is none or it is the same car.
 /obj/structure/trains/proc/end_neighbour(front)
 	var/obj/structure/trains/other = coupling_end_ahead(front) ? lead_car() : connected
 	if (other && car_id && other.car_id == car_id)
@@ -68,9 +73,11 @@
 	return other
 
 // Which of this car's ends is hitched to that neighbour: TRUE for its front.
+/// Returns which end of this car faces the other car.
 /obj/structure/trains/proc/end_towards(obj/structure/trains/other)
 	return (connected == other) ? reversed : !reversed
 
+/// Returns the coupling state at the given end: none, broken, linked or free.
 /obj/structure/trains/proc/coupling_state(front)
 	var/v = coupling_at(front)
 	if (v == TRAIN_COUPLING_NONE)
@@ -79,6 +86,7 @@
 		return "broken"
 	return end_neighbour(front) ? "linked" : "free"
 
+/// Removes both coupler visuals.
 /obj/structure/trains/proc/clear_couplers()
 	for (var/obj/effect/train_coupler/C in list(coupler_f, coupler_r))
 		vis_contents -= C
@@ -90,6 +98,7 @@
 // Rebuilds the visible parts from the saved state. Cheap, and safe to call
 // at any time: after a spawn or a load, and whenever a link or a coupling
 // changes.
+/// Updates the coupler visuals at both ends of the car.
 /obj/structure/trains/proc/update_couplers()
 	if (!isturf(loc) || QDELETED(src))
 		clear_couplers()
@@ -126,6 +135,7 @@
 			C.overlays += blade
 
 // Unhitches at that end without a word. Returns the car that was there.
+/// Parts the train at the given end, leaving the neighbouring car disconnected.
 /obj/structure/trains/proc/part_at(front)
 	var/obj/structure/trains/other = end_neighbour(front)
 	if (!other)
@@ -146,6 +156,7 @@
 	return other
 
 // Wears a coupling down. At nothing it breaks, and the train parts there.
+/// Damages the coupling at the given end, breaking it if it is used up. Returns TRUE if there was a coupling to damage.
 /obj/structure/trains/proc/damage_coupling(front, amount)
 	var/v = coupling_at(front)
 	if (!has_coupling_end(front) || v <= 0 || amount <= 0)
@@ -165,6 +176,7 @@
 	return TRUE
 
 // Takes the coupling off a free end. Returns it as an item.
+/// Removes the coupling at the given end and returns it as an item, or null if it cannot be removed.
 /obj/structure/trains/proc/remove_coupling(front, turf/where)
 	var/v = coupling_at(front)
 	if (!has_coupling_end(front) || v == TRAIN_COUPLING_NONE || end_neighbour(front))
@@ -179,6 +191,7 @@
 	set_coupling(front, TRAIN_COUPLING_NONE)
 	return I
 
+/// Fits the spare coupling I at the given end. Returns TRUE if it was fitted.
 /obj/structure/trains/proc/fit_coupling(front, obj/item/train_coupling/I)
 	if (!has_coupling_end(front) || coupling_at(front) != TRAIN_COUPLING_NONE || !istype(I))
 		return FALSE
@@ -191,12 +204,14 @@
 	return TRUE
 
 // An engine in this train is pulling: the couplings are drawn tight.
+/// Returns TRUE when a locomotive in the train is driving with the throttle open.
 /obj/structure/trains/proc/train_under_power()
 	for (var/obj/structure/trains/locomotive/L in train_consist_list(train_head()))
 		if (L.driving && L.on && L.throttle > 0)
 			return TRUE
 	return FALSE
 
+/// Returns the text describing the condition of the coupling at the given end.
 /obj/structure/trains/proc/coupling_text(front)
 	var/v = coupling_at(front)
 	var/end = front ? "front" : "rear"
@@ -229,6 +244,7 @@
 	blast_couplings(severity)
 	return ..()
 
+/// Damages both couplings by an amount that depends on the blast severity.
 /obj/structure/trains/proc/blast_couplings(severity)
 	var/blow = (severity <= 1) ? 100 : ((severity <= 2) ? 60 : 25)
 	for (var/front in list(TRUE, FALSE))
@@ -237,6 +253,7 @@
 // A player works the coupling at one end: by hand to couple or uncouple, a
 // spare to fit, a wrench to take it off, a welder to mend it, and a weapon
 // on harm intent to break it.
+/// Handles user working the coupling at the given end with the item in hand. Returns TRUE when handled.
 /obj/structure/trains/proc/coupler_use(mob/living/user, front)
 	if (!istype(user) || user.incapacitated() || !isturf(loc) || get_dist(user, src) > 1 || !has_coupling_end(front))
 		return FALSE
@@ -374,6 +391,7 @@
 	throwforce = 10
 	var/condition = TRAIN_COUPLING_HEALTH
 
+/// Sets the coupling item's condition and renames it to a broken coupling if it is used up.
 /obj/item/train_coupling/proc/set_condition(value)
 	condition = clamp(value, 0, TRAIN_COUPLING_HEALTH)
 	name = condition > 0 ? initial(name) : "broken train coupling"

@@ -126,6 +126,7 @@
 	return result
 
 //TO DO TODO: make this procedure global using
+/// Lets H fasten or unfasten the structure with a wrench, unless cables are still attached.
 /obj/structure/proc/wrench_action(var/mob/living/human/H)
 	if (powersource)
 		to_chat(H, SPAN_NOTICE("Remove the cables first."))
@@ -141,6 +142,7 @@
 		to_chat(H, "<span class='warning'>\The [src] is not movable.</span>")
 
 //TO DO TODO: make this procedure global using
+/// Lets H dismantle the structure with weapon W, taking work_amount time and returning components in quantities.
 /obj/structure/proc/hammer_action(var/mob/living/human/H, var/obj/item/weapon/W, var/work_amount = 50, var/list/components = list(), var/list/quantities = list())
 	// Dismantling procedure
 	// Good: when set work_amount as time of creation, quantities as 75% of used items
@@ -207,6 +209,7 @@
 	var/tmp/mob/living/human/current_user = null
 	var/tmp/work_time_amount = 0
 
+/// Finishes the loom's current weave and gives the product to the user.
 /obj/structure/loom/proc/finish_work()
 	if (current_work)
 		current_user.visible_message(
@@ -231,6 +234,7 @@
 	current_user = null
 	work_time_amount = 0
 
+/// Starts H weaving material W on the loom to make product P.
 /obj/structure/loom/proc/produce(var/obj/item/stack/W, var/mob/living/human/H, var/obj/item/stack/P)
 	if (!H.in_mood())
 		return
@@ -404,9 +408,11 @@
 	if (was_anchored && !anchored)
 		work_epoch++
 
+/// Returns TRUE when the hand mill still holds its input material.
 /obj/structure/mill/proc/has_hand_mill_input()
 	return !QDELETED(current_material) && current_material.loc == src
 
+/// Cancels a hand mill batch, rewarding workers for completed intervals and clearing the work.
 /obj/structure/mill/proc/cancel_hand_mill_batch()
 	// Only completed intervals earn XP. A hammer has already released contents.
 	for (var/mob/living/human/worker in workers_list)
@@ -451,6 +457,7 @@
 		if (current_material)
 			to_chat(user, "<span class='notice'>Some grain are in.</span>")
 
+/// Finishes the mill's current grinding and produces its output.
 /obj/structure/mill/proc/finish_work()
 	if (current_work)
 		if (!istype(src, /obj/structure/mill/large) && !has_hand_mill_input())
@@ -476,6 +483,7 @@
 	workers_list.Cut()
 	workers_work.Cut()
 
+/// Starts H grinding material W in the mill to make product P.
 /obj/structure/mill/proc/produce(var/obj/item/weapon/reagent_containers/W, var/mob/living/human/H, var/obj/item/weapon/reagent_containers/P)
 	if (!istype(H) || !crafting_recipe_allowed(H, "[type]")) return
 	if(!anchored)
@@ -674,6 +682,7 @@
 /obj/structure/dehydrator/persistence_runtime_var(key)
 	return (key in list("slots", "storage", "current_process_id")) || ..()
 
+/// Makes sure the dehydrator has its internal storage, rebuilding or reusing it after a load.
 /obj/structure/dehydrator/proc/ensure_runtime_storage()
 	// Load_Entry replaces constructor contents. Reuse a legacy restored wrapper,
 	// or rebuild an absent one, without retaining the detached constructor child.
@@ -722,6 +731,7 @@
 			return base
 	return null
 
+/// Returns the rack width and height for an item of dry size from_int, swapped when is_rotated.
 /obj/structure/dehydrator/proc/split_size(from_int, is_rotated = FALSE)
 	var/rows = from_int % 4
 	if (rows==0)
@@ -731,6 +741,7 @@
 		return list(columns, rows)
 	return list(rows, columns)
 
+/// Places item W in the dehydrator storage at pos with size sizeHV. Returns TRUE on success.
 /obj/structure/dehydrator/proc/put_in_place(var/obj/item/W, var/list/pos = list(1, 1), var/list/sizeHV = list(1, 1), is_rotated = FALSE, init = FALSE)
 	// Take custody before publishing a slot, so a slot never names an item the rack lacks.
 	if (!storage.handle_item_insertion(W, TRUE) || QDELETED(W) || W.loc != storage)
@@ -753,6 +764,7 @@
 	update_icon()
 	return TRUE
 
+/// Clears the slot at slot_row and slot_pos along with its busy markers.
 /obj/structure/dehydrator/proc/clean_by(slot_row, slot_pos)
 	for (var/R=1, R<5, R++)
 		for (var/P=1, P<4, P++)
@@ -760,6 +772,7 @@
 				slots[R][P] = null
 	slots[slot_row][slot_pos] = null
 
+/// Clears every rack slot occupied by the item at slot_row and slot_pos.
 /obj/structure/dehydrator/proc/clean_from(slot_row, slot_pos)
 	var/obj/item/I = slots[slot_row][slot_pos]
 	var/list/sizeHV = split_size(I.dry_size, !!findtext(I.name, "_ROTATED_"))
@@ -767,6 +780,7 @@
 		for (var/H=0, H<sizeHV[2], H++)
 			slots[slot_row+H][slot_pos+W] = null
 
+/// Finds free room on the rack for item D, trying both orientations, and hangs it. Returns TRUE when hung.
 /obj/structure/dehydrator/proc/hang_on(var/obj/item/D, var/list/sizeHV = list())
 	var/is_rotated = TRUE
 	var/place_found = FALSE
@@ -819,6 +833,7 @@
 			sizeHV.Swap(1, 2)
 			return hang_on(D, sizeHV) //trying to hang this item rotated
 
+/// Returns a text describing how dry the item I is.
 /obj/structure/dehydrator/proc/dry_as_text(var/obj/item/I)
 	switch(get_dry_timer(I)/TIME_TO_DRY)
 		if (0 to 0.15) return "drying"
@@ -843,12 +858,15 @@
 			dryed_now += "[additional_info ? "[dry_as_text(I)]" : ""] [normal_item_name(I)]"
 		to_chat(user, SPAN_NOTICE("There hangs \a [english_list(dryed_now, and_text = " and a ")].")) // \a because we need "there hangs an almost dried..."
 
+/// Returns the item's real name without the dehydrator marker.
 /obj/structure/dehydrator/proc/normal_item_name(var/obj/item/I)
 	return copytext(I.name, 1, findtext(I.name, "ON_DEHYDRATOR"))
 
+/// Returns the drying timer value stored in the item's name.
 /obj/structure/dehydrator/proc/get_dry_timer(var/obj/item/I)
 	return text2num(copytext(I.name, findtext(I.name,"TIMER_")+6, findtext(I.name,"TIMER_")+14))
 
+/// Stores new_timer as the drying timer in the item's name.
 /obj/structure/dehydrator/proc/set_dry_timer(var/obj/item/I, new_timer)
 	I.name = splicetext(I.name, findtext(I.name,"TIMER_")+6, findtext(I.name,"TIMER_")+14, num2text(new_timer, 8, 10))
 
@@ -903,9 +921,11 @@
 // Refill can restore encoded inputs without going through attackby admission.
 // Leave unsafe inputs owned by the rack; never manufacture a fresh replacement.
 // Drying time each 15-second pass; a loft dries faster (storey_stores.dm).
+/// Returns the number of ticks added to drying each step.
 /obj/structure/dehydrator/proc/dry_step()
 	return 150
 
+/// Returns TRUE when the input is safe to dry, so not rotten food.
 /obj/structure/dehydrator/proc/drying_input_is_safe(obj/item/input)
 	if (!istype(input, /obj/item/weapon/reagent_containers/food))
 		return TRUE
@@ -924,6 +944,7 @@
 		return FALSE
 	return TRUE
 
+/// Runs the dehydrator's repeating drying pass over its hung items.
 /obj/structure/dehydrator/proc/dry_process(var/this_process = null)
 	var/list/pos
 	var/obj/item/P
@@ -989,6 +1010,7 @@
 						update_icon()
 		dry_process(this_process)
 
+/// Takes the product at the clicked icon position out of the dehydrator into new_location. Returns FALSE when none is there.
 /obj/structure/dehydrator/proc/take_product_by_x_y(icon_x, icon_y, new_location)
 	var/row = max(1,min(5-ceil((icon_y-3)/6),4))
 	var/pos = max(1,min(ceil((icon_x-8)/5),3))
@@ -1034,6 +1056,7 @@
 			return ..(P, def_zone) //hit to dehydrator leg
 	return PROJECTILE_CONTINUE //miss
 
+/// Drops all rack items out of storage, to be restored on reinit.
 /obj/structure/dehydrator/proc/clean_drop_slots() //Drop all items out without changing names, they will be restored on reinit()
 	for (var/R=1, R<5, R++)
 		for (var/P=1, P<4, P++)
@@ -1045,6 +1068,7 @@
 					dropped_item.mouse_opacity = 0
 				slots[R][P] = null
 
+/// Rebuilds the rack slots from stored and nearby loose items.
 /obj/structure/dehydrator/proc/refill()
 	var/is_rotated
 	var/obj/item/weapon/reagent_containers/food/snacks/S
@@ -1074,6 +1098,7 @@
 			attackby(S, null)
 	update_icon()
 
+/// Returns TRUE when the rack area at pos with size sizeHV is inside the rack and free.
 /obj/structure/dehydrator/proc/dehydrator_area_free(list/pos, list/sizeHV)
 	if (!islist(pos) || pos.len < 2 || !islist(sizeHV) || sizeHV.len < 2)
 		return FALSE
@@ -1088,6 +1113,7 @@
 // A live world save drops every hung item to the turf with its encoded rack state.
 // Without a world restart nothing put them back, so the rack kept drawing them while
 // players could walk off with "...ON_DEHYDRATOR..." items. Re-adopt once the save ends.
+/// Waits for a save to end, then restores the dehydrator or reveals stray drops.
 /obj/structure/dehydrator/proc/readopt_after_save(map_storage/save_storage)
 	var/turf/drop_turf = get_turf(src)
 	spawn(10)
@@ -1107,6 +1133,7 @@
 		if (findtext(E.name, "ON_DEHYDRATOR"))
 			E.mouse_opacity = initial(E.mouse_opacity)
 
+/// Restarts the dehydrator's storage, slots and drying process after load.
 /obj/structure/dehydrator/proc/reinit()
 	spawn(rand(5,15)) //To prevent too much load when starting the server and to slightly spread the processes of dehydrators loaded from the map in time.
 		if (current_process_id == "SAVE_REPAIR_REQUIRED")
@@ -1124,6 +1151,7 @@
 	spawn(rand(5,15))
 		reinit()
 
+/// Removes the item at row and pos from the dehydrator to new_location and restores its decay.
 /obj/structure/dehydrator/proc/remove_from_dehydrator(row, pos, new_location)
 	var/obj/item/S
 	var/T
@@ -1215,6 +1243,7 @@
 
 // Restores an item that left a rack without going through remove_from_dehydrator().
 // Mirrors that proc: plain name, encoded decay limit back, decay loop restarted.
+/// Strips the dehydrator marker from the item's name and restores its decay. Returns FALSE if it had none.
 /obj/item/proc/clear_dehydrator_marker(restart_delay = 600)
 	var/marker = findtext(name, "ON_DEHYDRATOR")
 	if (!marker)
@@ -1232,6 +1261,7 @@
 					D.food_decay()
 	return TRUE
 
+/// Returns TRUE when the item carries a dehydrator marker but is no longer held by any rack.
 /obj/item/proc/dehydrator_marker_orphaned()
 	if (!findtext(name, "ON_DEHYDRATOR"))
 		return FALSE
@@ -1330,6 +1360,7 @@
 	else
 		..()
 
+/// Advances the starter jar's flour fermentation once it is ready.
 /obj/item/weapon/starterjar/proc/fermenting_process()
 	if (ferment_loop || fermenting != 1)
 		return
@@ -1345,10 +1376,12 @@
 			ferment_loop = FALSE
 			fermenting_process()
 
+/// Cancels the starter jar's pending yeast growth.
 /obj/item/weapon/starterjar/proc/cancel_yeast_growth()
 	growth_generation++
 	growth_loop = FALSE
 
+/// Schedules the next yeast growth step of the starter jar.
 /obj/item/weapon/starterjar/proc/yeast_growth()
 	if (growth_loop || fermenting_contents <= 0)
 		return
@@ -1357,6 +1390,7 @@
 	spawn(1500+rand(0,400))
 		finish_yeast_growth_tick(generation)
 
+/// Finishes a yeast growth step for the given generation, growing the culture.
 /obj/item/weapon/starterjar/proc/finish_yeast_growth_tick(generation)
 	// A stale callback must not clear the replacement culture's guard.
 	if (gcDestroyed || generation != growth_generation)
@@ -1383,6 +1417,7 @@
 	else
 		..()
 
+/// Restores the jar's fermentation state from its icon state after a load.
 /obj/item/weapon/starterjar/proc/restore_from_icon_state()
 	if (fermenting==0 && icon_state<>"jar0")
 		switch(icon_state)
@@ -1400,12 +1435,14 @@
 
 // A saved jar keeps its state but not its timer or pending callback: restart
 // whichever loop the saved state needs, with a fresh fermentation wait.
+/// Resumes the jar's fermentation or yeast growth.
 /obj/item/weapon/starterjar/proc/resume_fermentation()
 	if (fermenting == 1 && !ferment_loop)
 		restart_fermentation_wait()
 	else if (fermenting == 2)
 		yeast_growth()
 
+/// Restarts the jar's fermentation wait timer.
 /obj/item/weapon/starterjar/proc/restart_fermentation_wait()
 	fermenting_timer = world.time + (icon_state == "jarG" ? 1200 : 900)
 	fermenting_process()
@@ -1706,6 +1743,7 @@
 	. = ..()
 	link_to_spring(FALSE)
 
+/// Links the oil well to the spring on its tile and starts extraction.
 /obj/structure/oilwell/proc/link_to_spring(load_floor_barrel = FALSE)
 	base = null
 	for (var/obj/structure/oil_spring/OS in src.loc)
@@ -1714,6 +1752,7 @@
 	load_barrel(load_floor_barrel)
 	start_extraction()
 
+/// Starts oil extraction when the well has a source and barrel.
 /obj/structure/oilwell/proc/start_extraction()
 	if (has_source() && work_barrel && work_barrel.loc == src && !extracting_now)
 		extracting_now = TRUE
@@ -1722,10 +1761,12 @@
 
 // The petroleum source this well draws from: the colocated spring here, a
 // seabed oil field for offshore rigs (offshore_rig.dm).
+/// Returns TRUE when the well sits on a spring that is flowing.
 /obj/structure/oilwell/proc/has_source()
 	return base && base.loc == loc && base.flows()
 
 // One due batch into the work barrel.
+/// Pumps one batch of petroleum from the spring into the well's barrel, using up spring supply.
 /obj/structure/oilwell/proc/pump_batch()
 	// The pump's shaft and bearing wear with every stroke (materials/machine_slots.dm).
 	if (!machine_pump_batch_allowed(src))
@@ -1738,10 +1779,12 @@
 		base.timeout = world.time + 600
 		base.refill()
 
+/// Stops the well's oil extraction.
 /obj/structure/oilwell/proc/stop_extraction()
 	extracting_now = FALSE
 	extraction_due = 0
 
+/// Runs the well's repeating extraction, pumping oil while it has a source and room in its barrel.
 /obj/structure/oilwell/proc/extract()
 	if (!extracting_now || extraction_pending)
 		return
@@ -1767,6 +1810,7 @@
 
 // The saved contents own the barrels; work_barrel is only a runtime link.
 // Full barrels must remain reachable for removal, automation and pipe output.
+/// Returns the well's working barrel, finding one inside it if needed.
 /obj/structure/oilwell/proc/recover_barrel()
 	if (work_barrel && work_barrel.loc == src)
 		return work_barrel
@@ -1778,6 +1822,7 @@
 			break
 	return work_barrel
 
+/// Loads a barrel into the well, optionally taking one from the floor, and starts extraction.
 /obj/structure/oilwell/proc/load_barrel(load_floor_barrel = TRUE)
 	if (recover_barrel())
 		start_extraction()
@@ -1791,6 +1836,7 @@
 			start_extraction()
 			break
 
+/// Stops extraction and drops the well's barrel onto its tile.
 /obj/structure/oilwell/proc/unload_barrel()
 	recover_barrel()
 	stop_extraction()
@@ -1952,6 +1998,7 @@
 	else
 		..()
 
+/// Lets user feed a book or map into the printing press to copy it. Returns TRUE on success.
 /obj/structure/printingpress/proc/insert_press_book_or_map(obj/item/weapon/document, mob/living/user)
 	var/client/session = user ? user.client : null
 	if (copying || !paper_document_copy_actor_valid(user, session, src) || QDELETED(document) || document.loc != user || user.get_active_hand() != document || !islist(base) || !islist(copy))
@@ -2009,6 +2056,7 @@
 		return
 	eject_press_documents(get_turf(src), usr)
 
+/// Returns TRUE when the press still holds document D.
 /obj/structure/printingpress/proc/press_retains_document(obj/item/D)
 	return !QDELETED(D) && (D.loc == src || isnull(D.loc))
 
@@ -2252,6 +2300,7 @@
 	else
 		..()
 
+/// Applies the can's custom colour overlays.
 /obj/item/weapon/can/proc/do_color()
 	if (customcolor1)
 		var/image/colorov1 = image("icon" = icon, "icon_state" = "[base_icon]_o1")
@@ -2300,6 +2349,7 @@
 	spawn(1)
 		do_color()
 
+/// Fills the can with several canned items of one random food type.
 /obj/item/weapon/can/filled/proc/fill()
 	var/list/tlist = list()
 	currspawn = pick(filllist)
@@ -2340,6 +2390,7 @@
 	spawn(1)
 		do_color()
 
+/// Fills the ration can with several canned items of one random food type.
 /obj/item/weapon/can/JPNMRE/proc/fill()
 	var/list/tlist = list()
 	currspawn = pick(filllist)
@@ -2404,6 +2455,7 @@
 		initialize()
 
 // Only the save marker may restore a legacy balance above the input cap.
+/// Adds amount_to_add of item W from H to the compost bin and consumes the item.
 /obj/structure/compost/proc/add(obj/item/W, mob/living/human/H, amount_to_add, legacy_marker = FALSE)
 	if (!legacy_marker && amount_to_add > 10 - current)
 		return
@@ -2429,6 +2481,7 @@
 		return TRUE
 	to_chat(H, "<span class='warning'>\the [W] is not suitable for compost.</span>")
 
+/// Loads compostable items on the bin's tile into it, warning H when it is full.
 /obj/structure/compost/proc/auto_load(var/mob/living/human/H)
 	if (nitrary_mode)
 		return
@@ -2456,6 +2509,7 @@
 		if (units_per_compost)
 			add_compost_stack(W, H, units_per_compost)
 
+/// Returns how many units of the stack W make one unit of compost.
 /obj/structure/compost/proc/compost_stack_units_per_credit(obj/item/W)
 	if (istype(W, /obj/item/stack/material/leaf))
 		return 18
@@ -2467,6 +2521,7 @@
 		return 4
 	return 0
 
+/// Runs the compost bin's composting cycle.
 /obj/structure/compost/proc/compost()
 	if (nitrary_mode)
 		return
@@ -2555,12 +2610,14 @@
 	powerneeded = 1
 
 // Only the primitive mill uses this blade. It cannot be removed and reinserted.
+/// Returns TRUE when the sawmill is the primitive hand-cut kind.
 /obj/structure/sawmill/proc/is_primitive_mill()
 	return !istype(src, /obj/structure/sawmill/large) && !istype(src, /obj/structure/sawmill/powered)
 
 /obj/structure/sawmill/persistence_runtime_var(key)
 	return key == "primitive_busy" || key == "primitive_epoch" || ..()
 
+/// Cancels any primitive sawmill work in progress.
 /obj/structure/sawmill/proc/cancel_primitive_work()
 	primitive_epoch++
 	primitive_busy = FALSE
@@ -2573,9 +2630,11 @@
 	if (is_primitive_mill() && anchored != was_anchored)
 		cancel_primitive_work()
 
+/// Returns TRUE when H may work the primitive sawmill with item I.
 /obj/structure/sawmill/proc/primitive_access(obj/item/I, mob/living/human/H)
 	return !QDELETED(src) && !QDELETED(I) && !QDELETED(H) && !persistence_save_in_progress && !persistence_active_operation && !persistence_load_recovery_required && isturf(loc) && isturf(H.loc) && in_range(src, H) && I.loc == H && H.item_is_in_hands(I) && !H.incapacitated()
 
+/// Installs a sharpened flint blade F into the primitive sawmill. Returns TRUE on success.
 /obj/structure/sawmill/proc/install_flint(obj/item/weapon/flint/F, mob/living/human/H)
 	if (primitive_busy || flint_blade_uses > 0 || !primitive_access(F, H) || !F.sharpened)
 		to_chat(H, SPAN_WARNING("The mill needs an empty blade mount and sharpened flint held in your hand."))
@@ -2589,6 +2648,7 @@
 
 // Like the stone crusher, keep cutting the held stack one log at a time until
 // it runs out, the blade breaks, or the worker moves away or stops.
+/// Cuts logs W into planks one by one for H until the blade or logs run out.
 /obj/structure/sawmill/proc/cut_primitive_logs(obj/item/stack/material/wood/W, mob/living/human/H)
 	var/cut = 0
 	while (cut_primitive_log(W, H, cut > 0))
@@ -2601,6 +2661,7 @@
 
 // continuing is set for the second and later logs of a loop: the loop ends
 // quietly instead of repeating the refusal warning.
+/// Cuts one log W into planks for H on the primitive sawmill. Returns TRUE when it was cut.
 /obj/structure/sawmill/proc/cut_primitive_log(obj/item/stack/material/wood/W, mob/living/human/H, continuing = FALSE)
 	// The only defined log-to-plank material mapping is wood -> woodplank.
 	// Refuse unknown material variants instead of silently changing their type.
@@ -2655,6 +2716,7 @@
 		to_chat(H, SPAN_NOTICE("You cut the log into a plank and collect its bark."))
 	return TRUE
 
+/// Returns TRUE when the sawmill has enough cable power, switching it on.
 /obj/structure/sawmill/proc/check_power()
 	if (!powersource || !powerneeded)
 		return FALSE
@@ -2667,6 +2729,7 @@
 			powered = FALSE
 			return
 
+/// Finishes the sawmill's current cut and produces its output.
 /obj/structure/sawmill/proc/finish_work()
 	check_power()
 	if (current_work)
@@ -2698,6 +2761,7 @@
 	current_user = null
 	work_time_amount = 0
 
+/// Starts H cutting material W in the sawmill to make product P.
 /obj/structure/sawmill/proc/produce(var/obj/item/stack/W, var/mob/living/human/H, var/obj/item/stack/P)
 	if (!crafting_recipe_allowed(H, "[type]")) return
 	check_power()
@@ -2893,12 +2957,14 @@
 		finish_work()
 
 // Compost loading helpers (both input paths share credit and messaging).
+/// Adds credit to the bin's compost level and tells H the item was composted.
 /obj/structure/compost/proc/credit_compost(mob/living/human/H, item_name, credit)
 	current += credit
 	if (H)
 		H.visible_message("<span class='warning'>[H] places \the [item_name] in \the [src], composting it.</span>",
 			"<span class='notice'>You place \the [item_name] in \the [src], composting it.</span>")
 
+/// Composts as much of stack S as fits in the bin, at units_per_compost units per credit.
 /obj/structure/compost/proc/add_compost_stack(obj/item/stack/S, mob/living/human/H, units_per_compost)
 	// DM round() floors. Only take whole stack units, without the crafting discount.
 	var/units = min(S.amount, round(max(0, 10 - current) * units_per_compost + 0.00001))

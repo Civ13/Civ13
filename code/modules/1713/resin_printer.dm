@@ -34,6 +34,7 @@
 	return FALSE
 
 // Which printing rows a printer runs: the plastic printer takes the others.
+/// Returns TRUE when this fabricator prints with resin. FALSE by default.
 /obj/structure/factory_fabricator/printer/proc/prints_resin()
 	return FALSE
 
@@ -69,6 +70,7 @@
 // The bakelizer's photopolymer bottles (Remove verb, modern_items.dm).
 /obj/structure/bakelizer/var/photopolymer = 0
 
+/// Ejects the bakelizer's photopolymer onto its tile. Returns TRUE when any came out.
 /obj/structure/bakelizer/proc/bakelizer_eject_photopolymer(mob/user)
 	if (photopolymer <= 0)
 		photopolymer = 0

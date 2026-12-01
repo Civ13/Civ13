@@ -11,6 +11,7 @@
 
 // The houses this land knows: on a roster, under a cooldown, or with a living
 // character here. Sorted by display name.
+/// Returns the list of house names known to staff tools, from faction rosters and house cooldowns.
 /obj/map_metadata/proc/house_staff_keys()
 	var/list/keys = list()
 	var/list/rosters = faction_rosters()
@@ -41,6 +42,7 @@
 //      "joined" = realtime or 0, "seen" = realtime or 0, "leader" = TRUE/FALSE,
 //      "offices" = list(office names), "characters" = list(list(name, online, faction)),
 //      "cooldowns" = list(faction = hours left))
+/// Returns one row of staff-facing data for each known house, including its members, pledge and cooldowns.
 /obj/map_metadata/proc/house_staff_rows()
 	var/list/rows = list()
 	var/list/cooldowns = faction_house_cooldowns()
@@ -75,6 +77,7 @@
 // --- Acts ------------------------------------------------------------------------
 
 // Clears house's rejoin cooldown for faction, on the house and its characters.
+/// Clears the cooldown that keeps house from rejoining faction. Returns TRUE when something was cleared.
 /obj/map_metadata/proc/house_staff_clear_cooldown(house, faction)
 	if (!istext(house) || !istext(faction))
 		return FALSE
@@ -95,6 +98,7 @@
 
 // Takes house out of its faction (no rejoin cooldown) or puts it into faction.
 // Returns the faction it left, "" if it had none, or null if nothing changed.
+/// Moves house to faction (or to none). Returns null if the move is invalid or changes nothing, otherwise a result describing the move.
 /obj/map_metadata/proc/house_staff_move(house, faction)
 	if (!istext(house) || !length(house))
 		return null

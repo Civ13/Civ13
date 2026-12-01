@@ -50,6 +50,7 @@
 	return null
 
 // Hull damage from a crash.
+/// Reduces the train piece's health by amount, to a minimum of 0.
 /obj/structure/trains/proc/crash_damage(amount)
 	health = max(0, health - amount)
 
@@ -68,6 +69,7 @@
 
 // Thrown off the rails. A car lies wrecked until it is welded back; a heavy
 // engine is broken down the same way; a small engine loses its fire.
+/// Derails this train piece. Returns FALSE by default.
 /obj/structure/trains/proc/derail()
 	return FALSE
 
@@ -111,6 +113,7 @@
 	return off
 
 // Everything a car carries: the people and loose things on its tiles.
+/// Returns the turfs this train piece covers for crash purposes.
 /obj/structure/trains/proc/crash_tiles()
 	if (!isturf(loc))
 		return list()
@@ -120,6 +123,7 @@
 
 // The jolt on one car: way is the way the train was running, force the impact
 // that reaches this car. seen keeps anybody from being thrown twice.
+/// Jolts everything on the piece's tiles in a crash of the given force and way, hurting and throwing them.
 /obj/structure/trains/proc/crash_jolt(way, force, list/seen)
 	if (force <= 0)
 		return
@@ -176,6 +180,7 @@
 			break
 
 // The train led by src has run into hit. TRUE when that was a crash.
+/// Handles the train hitting hit at the given impact. Returns FALSE when the impact is too weak or hit is part of the train.
 /obj/structure/trains/proc/train_crash(atom/hit, impact, fdir)
 	if (impact < TRAIN_CRASH_IMPACT)
 		return FALSE

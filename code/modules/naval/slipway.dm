@@ -129,18 +129,21 @@ var/global/list/slipway_designs = null
 	clear_frames()
 	return ..()
 
+/// Returns the design being built on the slipway, from a drawn plan or a chosen design.
 /obj/structure/slipway/proc/get_design()
 	if (draught_code)
 		return draught_plan()
 	return design ? slipway_design_list()[design] : null
 
 // A fresh unplaced vessel of the design, for geometry and fit checks.
+/// Returns a new vessel of the design D's type, or null.
 /obj/structure/slipway/proc/prototype(datum/slipway_design/D)
 	if (!D || !D.vessel_type)
 		return null
 	var/path = D.vessel_type
 	return new path
 
+/// Returns the base level of vessel V.
 /obj/structure/slipway/proc/base_level(datum/vessel/V)
 	for (var/datum/vessel_level/L in V.levels)
 		if (!L.dz)
@@ -148,6 +151,7 @@ var/global/list/slipway_designs = null
 	return null
 
 // The box corner of the ship slid k tiles along the ways: list(x, y).
+/// Returns the coordinates of the vessel's corner on the berth, offset by k along the run.
 /obj/structure/slipway/proc/corner(datum/vessel/V, k = 0)
 	var/turf/front = get_step(src, dir)
 	if (!front)
@@ -164,6 +168,7 @@ var/global/list/slipway_designs = null
 
 // The surface cells of the ship slid k tiles along the ways: turf -> list(u, v).
 // Null when any cell is off the map.
+/// Returns the list of turfs the vessel covers on the berth, or null.
 /obj/structure/slipway/proc/berth_cells(datum/vessel/V, k = 0)
 	var/list/C = corner(V, k)
 	var/datum/vessel_level/L = base_level(V)
@@ -184,6 +189,7 @@ var/global/list/slipway_designs = null
 	return istype(T, /turf/floor) && !T.density
 
 // The first slide (0 for a ship built afloat) at which V floats, or -1.
+/// Returns how far down the run vessel V must slide to fit, or -1 when it never does.
 /obj/structure/slipway/proc/launch_offset(datum/vessel/V)
 	var/list/C
 	for (var/k = 0, k <= V.length + SLIPWAY_RUN, k++)
@@ -193,6 +199,7 @@ var/global/list/slipway_designs = null
 	return -1
 
 // Why a keel of design D could not be laid here, or null.
+/// Returns why H cannot lay down a keel for design D, or null when they can.
 /obj/structure/slipway/proc/keel_refusal(datum/slipway_design/D, mob/living/human/H)
 	if (!isturf(loc))
 		return "The slipway must stand on the ground."
@@ -209,6 +216,7 @@ var/global/list/slipway_designs = null
 	qdel(V)
 
 // Why the berth in front of the post cannot carry V's hull, or null.
+/// Returns why vessel V does not fit the berth, or null.
 /obj/structure/slipway/proc/berth_problem(datum/vessel/V)
 	var/list/cells = berth_cells(V)
 	if (!cells)
@@ -231,23 +239,28 @@ var/global/list/slipway_designs = null
 
 // list(stage index, piece index within it), both from 1, for the next piece;
 // null when the ship is finished.
+/// Returns the next piece to build for the design, or null when finished.
 /obj/structure/slipway/proc/next_piece()
 	var/datum/slipway_design/D = get_design()
 	return D ? D.next_piece(pieces_done) : null
 
+/// Returns TRUE when the design is chosen and all pieces are built.
 /obj/structure/slipway/proc/finished()
 	return design && !next_piece()
 
 // What the next piece still needs: material -> amount.
+/// Returns the list of materials still needed for the current piece.
 /obj/structure/slipway/proc/still_needed()
 	var/datum/slipway_design/D = get_design()
 	return D ? D.still_needed(pieces_done, paid) : list()
 
 // How many pieces of each stage are fitted: stage index -> count.
+/// Returns the progress of the build stages.
 /obj/structure/slipway/proc/stage_progress()
 	var/datum/slipway_design/D = get_design()
 	return D ? D.stage_progress(pieces_done) : list()
 
+/// Returns the text describing the state of the slipway build.
 /obj/structure/slipway/proc/status_text()
 	var/datum/slipway_design/D = get_design()
 	if (!D)
@@ -262,6 +275,7 @@ var/global/list/slipway_designs = null
 
 // Pays what the held stack can towards the next piece and fits it when it is
 // paid for. Returns the amount taken.
+/// Pays materials from stack S toward the current piece. Returns the result of the payment.
 /obj/structure/slipway/proc/pay(obj/item/stack/S)
 	var/datum/slipway_design/D = get_design()
 	if (!D)
@@ -277,6 +291,7 @@ var/global/list/slipway_designs = null
 	return result[1]
 
 // A player brings materials to the berth (the post or any part of the hull).
+/// Adds material I from H toward the build on the slipway. Returns TRUE when handled.
 /obj/structure/slipway/proc/add_piece(mob/living/human/H, obj/item/I, atom/target)
 	if (busy || !istype(H) || !istype(I, /obj/item/stack))
 		return FALSE
@@ -314,6 +329,7 @@ var/global/list/slipway_designs = null
 	return TRUE
 
 // pieces_done as it stood when next was read.
+/// Returns the index in the design of the given next piece.
 /obj/structure/slipway/proc/next_index_of(list/next)
 	var/datum/slipway_design/D = get_design()
 	return D.index_of(next)
@@ -399,6 +415,7 @@ var/global/list/slipway_designs = null
 		var/list/back = abandon()
 		to_chat(H, SPAN_NOTICE("The berth is cleared.[back.len ? " [capitalize(piece_cost_text(back))] [back.len == 1 && back[back[1]] == 1 ? "is" : "are"] stacked by the post." : ""]"))
 
+/// Lays a keel for design D and starts the build with no pieces done.
 /obj/structure/slipway/proc/lay_keel(datum/slipway_design/D)
 	draught_code = ""
 	design = D.name
@@ -410,6 +427,7 @@ var/global/list/slipway_designs = null
 // are stacked by the post again; a draught's floors and fittings stand where
 // they are, and only what was paid towards the next piece comes back.
 // Returns what was given back (material -> amount).
+/// Abandons the build and returns the refunded materials.
 /obj/structure/slipway/proc/abandon()
 	var/datum/slipway_design/D = get_design()
 	. = list()
@@ -425,6 +443,7 @@ var/global/list/slipway_designs = null
 
 // Why the finished ship cannot be launched yet, or null. Fills place with
 // list(vessel, k) when she can.
+/// Returns why the finished ship cannot launch now, or null, filling place with the launch details.
 /obj/structure/slipway/proc/launch_problem(list/place)
 	var/datum/slipway_design/D = get_design()
 	if (!D)
@@ -463,6 +482,7 @@ var/global/list/slipway_designs = null
 	return null
 
 // Launches the finished ship. Returns the vessel, or the reason she stayed.
+/// Launches the finished ship. Returns an error string when it cannot.
 /obj/structure/slipway/proc/launch()
 	if (draught_code)
 		return launch_draught()
@@ -549,6 +569,7 @@ var/global/list/slipway_designs = null
 		return
 	return ..()
 
+/// Removes all frame markers from the berth.
 /obj/structure/slipway/proc/clear_frames()
 	for (var/obj/structure/slipway_frame/F in frames.Copy())
 		F.slipway = null
@@ -561,6 +582,7 @@ var/global/list/slipway_designs = null
 
 // Lays out the frames for the project as it stands. Each stage covers its
 // cells from stern to bow, a share per piece fitted.
+/// Rebuilds the frame markers for the current design.
 /obj/structure/slipway/proc/update_frames()
 	clear_frames()
 	if (draught_code)

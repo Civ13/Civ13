@@ -46,6 +46,7 @@ var/GRACE_PERIOD_LENGTH = 7
 			map.seed_the_map()
 	return TRUE
 
+/// Seeds the map at round start, planting floors and populating jungle turfs.
 /obj/map_metadata/proc/seed_the_map()
 	var/list/jungleriverturfs = list()
 	var/list/jungleturfs = list()

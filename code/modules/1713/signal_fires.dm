@@ -94,6 +94,7 @@
 	return H && H.stat == CONSCIOUS && !H.blinded && !H.paralysis && H.sleeping <= 0
 
 // The people who see a signal from fire F (the signaller is told separately).
+/// Returns the list of players who can see a smoke signal from this fireplace.
 /obj/structure/oven/fireplace/proc/signal_fire_watchers(mob/signaller)
 	. = list()
 	var/turf/T = get_turf(src)
@@ -111,6 +112,7 @@
 		. += H
 
 // Returns TRUE when the attack was used up by the signal attempt.
+/// Sends a smoke signal by burning stack S in the fireplace for user. Returns TRUE when handled.
 /obj/structure/oven/fireplace/proc/send_smoke_signal(obj/item/stack/S, mob/living/human/user)
 	if (!on || !istype(S) || !user)
 		return FALSE
@@ -174,6 +176,7 @@
 	animate(alpha = 0, pixel_y = 12, time = 30)
 	addtimer(CALLBACK(GLOBAL_PROC, .proc/retire_effect_lifetime, src, lifetime), time_to_live)
 
+/// Shows the smoke plume of a signal fire above the fireplace.
 /obj/structure/oven/fireplace/proc/show_signal_plume()
 	var/turf/T = get_turf(src)
 	if (T)

@@ -23,6 +23,7 @@
 /obj/item/weapon/reagent_containers/persistence_runtime_var(key)
 	return key == "heated_until" || ..()
 
+/// Returns TRUE when the container is still heated.
 /obj/item/weapon/reagent_containers/proc/is_hot()
 	return heated_until > world.time
 
@@ -196,6 +197,7 @@
 // ---- pouring and dropping ------------------------------------------------------
 
 // Where something poured or dropped through `opening` lands.
+/// Returns the structure's pour target. Null by default.
 /obj/structure/proc/pour_target()
 	return null
 
@@ -345,6 +347,7 @@
 	..()
 	addtimer(CALLBACK(src, PROC_REF(expire)), 12)
 
+/// Deletes the splash effect.
 /obj/effect/castle_splash/proc/expire()
 	qdel(src)
 
@@ -360,6 +363,7 @@
 	..()
 	addtimer(CALLBACK(src, PROC_REF(expire)), 8)
 
+/// Deletes the falling stone effect.
 /obj/effect/castle_falling_stone/proc/expire()
 	qdel(src)
 
@@ -386,6 +390,7 @@
 	..()
 	qdel(src)
 
+/// Periodically checks the slick, deleting it once it has expired.
 /obj/effect/castle_slick/proc/slick_check()
 	if (QDELETED(src))
 		return
@@ -394,6 +399,7 @@
 		return
 	addtimer(CALLBACK(src, PROC_REF(slick_check)), 50)
 
+/// Sets the slick alight, burning mobs on its tile.
 /obj/effect/castle_slick/proc/ignite()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -473,6 +479,7 @@
 	..()
 	icon_state = "hoarding"
 
+/// Sets the hoarding on fire if it is not already burning.
 /obj/structure/castle_overhang/hoarding/proc/catch_fire()
 	if (burning || QDELETED(src))
 		return
@@ -481,6 +488,7 @@
 	visible_message(SPAN_DANGER("\The [src] catches fire!"))
 	addtimer(CALLBACK(src, PROC_REF(burn_tick)), 20)
 
+/// Damages the burning hoarding, destroying it when its health runs out.
 /obj/structure/castle_overhang/hoarding/proc/burn_tick()
 	if (QDELETED(src) || !burning)
 		return
@@ -615,6 +623,7 @@
 		return
 	return ..()
 
+/// Advances the tar kiln's burn, ending it when the fuel is spent.
 /obj/structure/tar_kiln/proc/kiln_tick()
 	if (QDELETED(src) || !burning)
 		return

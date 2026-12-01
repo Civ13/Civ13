@@ -38,6 +38,7 @@
 	if (material)
 		to_chat(user, "It reaps up to [sickle_reach(material.name)] ripe neighbours with each cut.")
 
+/// Returns up to reach ripe neighbouring plants of the same kind that a sickle can cut together.
 /obj/structure/farming/plant/proc/metal_sickle_neighbours(reach)
 	. = list()
 	for (var/obj/structure/farming/plant/P in orange(1, src))

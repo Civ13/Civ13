@@ -36,6 +36,7 @@
 	var/tmp/mending = FALSE
 
 // TRUE for the craft this file covers.
+/// Returns TRUE when the small craft can take on water. FALSE by default.
 /obj/structure/vehicle/proc/takes_water()
 	return FALSE
 
@@ -46,12 +47,14 @@
 	return TRUE
 
 // What mends her: wood or planks, and cloth for an inflatable.
+/// Returns TRUE when item W can be used to mend the craft.
 /obj/structure/vehicle/proc/mends_with(obj/item/W)
 	return istype(W, /obj/item/stack/material/wood) || istype(W, /obj/item/stack/material/woodplank)
 
 /obj/structure/vehicle/boat/rhib/mends_with(obj/item/W)
 	return istype(W, /obj/item/stack/material/cloth)
 
+/// Returns the name of the materials that mend the craft.
 /obj/structure/vehicle/proc/mend_name()
 	return "Wood or planks"
 
@@ -59,25 +62,30 @@
 	return "Cloth"
 
 // TRUE when she is damaged enough to ship water.
+/// Returns TRUE when the craft is damaged enough to leak.
 /obj/structure/vehicle/proc/leaky()
 	return takes_water() && !isnull(health) && health < initial(health) / 2
 
+/// Returns TRUE when the craft is swamped with water.
 /obj/structure/vehicle/proc/swamped()
 	return takes_water() && bilge >= SMALL_CRAFT_SWAMPED
 
 // The chance in a hundred that a move ships one bucketful: 30 just under
 // half strength, 100 for a hulk.
+/// Returns the percentage chance that the craft takes water when moving.
 /obj/structure/vehicle/proc/leak_chance()
 	if (!leaky())
 		return 0
 	var/half = initial(health) / 2
 	return round(30 + 70 * (1 - max(health, 0) / half))
 
+/// Sends text to the mobs riding the craft.
 /obj/structure/vehicle/proc/small_craft_message(text)
 	for (var/mob/living/M in ontop)
 		to_chat(M, text)
 
 // One move's worth of leaking. Returns the bucketfuls shipped.
+/// Adds amount of water to the bilge and warns the crew. Returns the amount taken.
 /obj/structure/vehicle/proc/ship_water(amount = 1)
 	if (!takes_water() || bilge >= SMALL_CRAFT_SWAMPED)
 		return 0
@@ -94,6 +102,7 @@
 // A swamped craft refuses to move, and tells whoever takes her paddle once.
 // Thick ice ahead stops her too, and thin ice breaks under her bow
 // (ice_breaking.dm); every small craft's move check asks here first.
+/// Returns TRUE when the craft cannot move because it is swamped or blocked by ice.
 /obj/structure/vehicle/proc/swamped_refusal()
 	if (!small_craft_ice_ok(small_craft_ahead()))
 		return TRUE
@@ -133,6 +142,7 @@
 // ---- Damage ----
 
 // Blows and shots wear her down to a hulk and no further.
+/// Damages the craft by amount and warns when it is stove in. Returns TRUE when applied.
 /obj/structure/vehicle/proc/small_craft_damage(amount)
 	if (!takes_water() || isnull(health) || amount <= 0)
 		return FALSE
@@ -155,6 +165,7 @@
 // ---- Bailing and mending ----
 
 // Why H cannot work on her, or null.
+/// Returns why H cannot work on the craft now, or null.
 /obj/structure/vehicle/proc/small_craft_work_refusal(mob/living/human/H)
 	if (!istype(H) || H.stat || H.lying || H.restrained())
 		return "you are in no state for it"
@@ -162,10 +173,12 @@
 		return "you are too far away"
 	return null
 
+/// Returns TRUE when bucket B is open and empty, ready for bailing.
 /obj/structure/vehicle/proc/small_craft_bucket_ready(obj/item/weapon/reagent_containers/glass/bucket/B)
 	return !QDELETED(B) && B.is_open_container() && B.reagents && B.reagents.total_volume <= 0
 
 // H bails with W until she is dry or they stop. Returns the bucketfuls out.
+/// Has H bail water out of the craft with bucket W. Returns the amount bailed.
 /obj/structure/vehicle/proc/small_craft_bail(mob/living/human/H, obj/item/weapon/reagent_containers/glass/bucket/W)
 	. = 0
 	var/why = small_craft_work_refusal(H)
@@ -187,6 +200,7 @@
 		to_chat(H, SPAN_NOTICE("You bail \the [src]. [bilge > 0 ? "There is still water in her." : "She is dry."]"))
 
 // H fits one piece of S. TRUE when her strength came back.
+/// Has H mend the craft with stack S. Returns TRUE when mended.
 /obj/structure/vehicle/proc/small_craft_mend(mob/living/human/H, obj/item/stack/S)
 	var/why = small_craft_work_refusal(H)
 	if (why)
@@ -212,6 +226,7 @@
 
 // An empty bucket bails, her mending stuff mends, a weapon swung in anger
 // harms. Everything else does what it always did. TRUE when handled here.
+/// Handles using item W on the craft, such as bailing or mending. Returns TRUE when handled.
 /obj/structure/vehicle/proc/small_craft_attackby(obj/item/W, mob/user)
 	if (!takes_water() || !W || !ishuman(user))
 		return FALSE
@@ -250,6 +265,7 @@
 
 // ---- What a look tells ----
 
+/// Returns the text describing the craft's damage and water state, or null.
 /obj/structure/vehicle/proc/small_craft_text()
 	if (!takes_water())
 		return null

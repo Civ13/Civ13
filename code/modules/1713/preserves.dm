@@ -96,6 +96,7 @@
 		return TRUE
 	return ..()
 
+/// Returns the list of snack items packed in the crock.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_food()
 	. = list()
 	for (var/obj/item/weapon/reagent_containers/food/snacks/S in contents)
@@ -108,6 +109,7 @@
 		return FALSE
 	return TRUE
 
+/// Packs the food S into the crock for user, if it is open and the food keeps. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/crock/proc/pack_food(obj/item/weapon/reagent_containers/food/snacks/S, mob/user)
 	if (!is_open_container())
 		to_chat(user, SPAN_WARNING("Take the lid off \the [src] first."))
@@ -141,6 +143,7 @@
 	set src in view(1)
 	take_food(usr)
 
+/// Lets user take a packed food item out of the open crock. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/crock/proc/take_food(mob/user)
 	if (!user || user.incapacitated() || !Adjacent(user))
 		return FALSE
@@ -160,22 +163,26 @@
 	to_chat(user, SPAN_NOTICE("You take \the [I] out of \the [src]."))
 	return TRUE
 
+/// Returns the list of packed food that can still be pickled.
 /obj/item/weapon/reagent_containers/glass/crock/proc/unpickled_food()
 	. = list()
 	for (var/obj/item/weapon/reagent_containers/food/snacks/S in contents)
 		if (crock_can_pickle(S))
 			. += S
 
+/// Returns TRUE when the crock holds enough vinegar and salt to pickle count items.
 /obj/item/weapon/reagent_containers/glass/crock/proc/has_brine_for(count)
 	return count > 0 && reagents.get_reagent_amount("vinegar") >= PICKLE_VINEGAR * count && reagents.get_reagent_amount("sodiumchloride") >= PICKLE_SALT * count
 
 // Return the first alcohol the closed crock can turn into vinegar.
+/// Returns the id of an alcoholic drink in the crock that can sour, or null.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_souring_source()
 	for (var/id in list("wine", "cider", "beer", "mead"))
 		if (reagents.get_reagent_amount(id) > 0)
 			return id
 	return null
 
+/// Returns TRUE when the sealed crock has souring, pickling or potting work to do.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_has_work()
 	if (is_open_container() || !reagents)
 		return FALSE
@@ -185,17 +192,20 @@
 	var/list/to_pot = unpotted_food()
 	return has_brine_for(food.len) || has_seal_for(to_pot.len)
 
+/// Schedules the crock's next work pass if it has work and none is pending.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_schedule()
 	if (crock_timer || QDELETED(src) || !crock_has_work())
 		return
 	crock_timer = addtimer(CALLBACK(src, PROC_REF(crock_work)), CROCK_WORK_TIME, TIMER_STOPPABLE)
 
+/// Cancels the crock's pending work timer.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_cancel()
 	if (crock_timer)
 		deltimer(crock_timer)
 		crock_timer = null
 
 // One working spell of a closed crock. Returns TRUE if anything changed.
+/// Performs one pass of the crock's souring, pickling and potting work. Returns TRUE if anything changed.
 /obj/item/weapon/reagent_containers/glass/crock/proc/crock_work()
 	if (QDELETED(src))
 		return FALSE
@@ -275,6 +285,7 @@
 		return TRUE
 	return ..()
 
+/// Spreads jam from the jar onto bread slice B for user. Returns TRUE on success.
 /obj/item/weapon/reagent_containers/glass/preserve_jar/proc/spread_jam(obj/item/weapon/reagent_containers/food/snacks/breadslice/B, mob/user)
 	if (!is_open_container())
 		to_chat(user, SPAN_WARNING("Take the cover off \the [src] first."))

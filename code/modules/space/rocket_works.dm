@@ -90,6 +90,7 @@
 	refresh_name()
 
 // Sets the name and the sprite: section_<piece>, with _<frame> on the framed tank and decoupler.
+/// Updates the section's icon and name from its piece and frame.
 /obj/structure/rocket_section/proc/refresh_name()
 	icon_state = "section_[lowertext(piece)]"
 	if (frame && (piece in list("T", "D")))
@@ -108,6 +109,7 @@
 	to_chat(user, SPAN_NOTICE("Condition: [round(condition)]%. Flights: [flights].[inspected ? "" : " It has not been inspected since its last flight."]"))
 
 // Why it will not mount, or null.
+/// Returns a text reason the section cannot be mounted (worn or uninspected), or null.
 /obj/structure/rocket_section/proc/mount_refusal()
 	if (condition < ROCKET_SECTION_MIN_CONDITION)
 		return "\The [src] is too worn to fly ([round(condition)]%). Repair it first."
@@ -131,6 +133,7 @@
 /obj/structure/rocket_storey/ex_act(severity)
 	return
 
+/// Returns the rocket stand below this storey, or null.
 /obj/structure/rocket_storey/proc/stand()
 	var/turf/T = get_turf(src)
 	var/level = T ? T.z : 0
@@ -177,12 +180,15 @@
 	icon = initial(icon)
 	icon_state = initial(icon_state)
 
+/// Returns the rocket plan being built by the works, or null.
 /obj/structure/rocket_works/proc/order()
 	return order_code ? rocket_plan_from_code(order_code) : null
 
+/// Returns TRUE when H has the research to work the rocket works.
 /obj/structure/rocket_works/proc/allowed(mob/living/human/H)
 	return H && research_node_known(H, "orbital_flight")
 
+/// Returns text listing the materials stocked in the works.
 /obj/structure/rocket_works/proc/stock_text()
 	var/list/parts = list()
 	for (var/key in rocket_works_stock_types())
@@ -212,6 +218,7 @@
 			return
 	return ..()
 
+/// Returns a text reason H cannot order the plan D, or null.
 /obj/structure/rocket_works/proc/order_refusal(mob/living/human/H, datum/rocket_plan/D)
 	if (!D)
 		return "That rocket sheet cannot be read."
@@ -222,6 +229,7 @@
 		return "The [D.name] cannot be built as drawn: [problems[1]]"
 	return rocket_plan_node_refusal(H, D) // antarctic_programme.dm
 
+/// Takes a rocket order from sheet for H, replacing a partly built rocket if confirmed. Returns TRUE when taken.
 /obj/structure/rocket_works/proc/take_order(mob/living/human/H, obj/item/ship_draught/sheet)
 	var/datum/rocket_plan/D = sheet.rocket_plan()
 	var/reason = order_refusal(H, D)
@@ -276,6 +284,7 @@
 	qdel(D)
 
 // Where a new section is set down: a clear floor beside the works.
+/// Returns a clear floor turf beside the works where output can be placed, or null.
 /obj/structure/rocket_works/proc/output_turf()
 	for (var/d in list(EAST, SOUTH, WEST, NORTH))
 		var/turf/T = get_step(src, d)
@@ -291,6 +300,7 @@
 	return null
 
 // Builds the next piece of the order. Returns the section, or null.
+/// Builds the next piece of the ordered rocket for H if the works hold the materials.
 /obj/structure/rocket_works/proc/build_next(mob/living/human/H)
 	var/datum/rocket_plan/D = order()
 	if (!D || built >= D.stack.len)
@@ -333,6 +343,7 @@
 	qdel(D)
 	return S
 
+/// Unloads all stocked materials from the works onto the floor as stacks.
 /obj/structure/rocket_works/proc/unload()
 	var/list/types = rocket_works_stock_types()
 	for (var/key in types)
@@ -367,18 +378,22 @@
 	icon = initial(icon)
 	icon_state = initial(icon_state)
 
+/// Returns the rocket plan this stand is stacking, or null.
 /obj/structure/rocket_stand/proc/plan()
 	return plan_code ? rocket_plan_from_code(plan_code) : null
 
+/// Returns the rocket standing on this stand, or null.
 /obj/structure/rocket_stand/proc/rocket()
 	return locate(/obj/structure/crewed_lander/modular_rocket) in get_turf(src)
 
+/// Returns the launch pad beside the stand, or null.
 /obj/structure/rocket_stand/proc/find_pad()
 	for (var/obj/structure/region_gate/trail_marker/launch_pad/P in range(1, src))
 		if (!QDELETED(P))
 			return P
 	return null
 
+/// Returns the sections mounted on the stand's rocket.
 /obj/structure/rocket_stand/proc/mounted()
 	var/obj/structure/crewed_lander/modular_rocket/R = rocket()
 	return R ? R.sections() : list()
@@ -395,6 +410,7 @@
 
 // The turf of the column over the stand where storey n mounts: the level
 // n - 1 above the stand, or the highest the world has.
+/// Returns the turf of storey n in the rocket column above the stand.
 /obj/structure/rocket_stand/proc/storey_turf(n)
 	var/level = z
 	for (var/k = 2, k <= n, k++)
@@ -405,6 +421,7 @@
 	return locate(x, y, level)
 
 // Why section S cannot be mounted next by user, or null.
+/// Returns a text reason user cannot mount section S on the stand, or null.
 /obj/structure/rocket_stand/proc/mount_refusal(mob/living/human/user, obj/structure/rocket_section/S)
 	if (!istype(S))
 		return "Only rocket sections mount on \the [src]."
@@ -447,6 +464,7 @@
 /obj/structure/rocket_stand/MouseDrop_T(atom/movable/O, mob/living/human/user)
 	mount(user, O)
 
+/// Mounts section S on the stand for user after a delay. Returns TRUE on success.
 /obj/structure/rocket_stand/proc/mount(mob/living/human/user, obj/structure/rocket_section/S)
 	if (busy || !istype(S))
 		return FALSE
@@ -468,6 +486,7 @@
 	return attach(S, user)
 
 // Puts S on the stack (checks done). Returns TRUE.
+/// Attaches section S to the rocket on the stand, creating the rocket if needed. Done by user.
 /obj/structure/rocket_stand/proc/attach(obj/structure/rocket_section/S, mob/user = null)
 	var/datum/rocket_plan/D = plan()
 	var/obj/structure/crewed_lander/modular_rocket/R = rocket()
@@ -496,6 +515,7 @@
 		return TRUE
 	return ..()
 
+/// Sets the stand's plan from rocket sheet for H. Returns TRUE when it was accepted.
 /obj/structure/rocket_stand/proc/take_plan(mob/living/human/H, obj/item/ship_draught/sheet)
 	var/datum/rocket_plan/D = sheet.rocket_plan()
 	if (!D)
@@ -542,6 +562,7 @@
 	qdel(D)
 
 // Takes the top section off and sets it down beside the column on its level.
+/// Takes the top section off the stand's rocket for H. Returns the section, or null.
 /obj/structure/rocket_stand/proc/take_down(mob/living/human/H)
 	var/obj/structure/crewed_lander/modular_rocket/R = rocket()
 	var/datum/rocket_plan/D = plan()
@@ -609,20 +630,24 @@
 		qdel(R)
 	return ..()
 
+/// Returns the rocket plan for this rocket, or null.
 /obj/structure/crewed_lander/modular_rocket/proc/plan()
 	return plan_code ? rocket_plan_from_code(plan_code) : null
 
+/// Returns the rocket sections inside this rocket.
 /obj/structure/crewed_lander/modular_rocket/proc/sections()
 	. = list()
 	for (var/obj/structure/rocket_section/S in contents)
 		. += S
 
+/// Returns TRUE when every section in the plan has been mounted.
 /obj/structure/crewed_lander/modular_rocket/proc/complete()
 	var/datum/rocket_plan/D = plan()
 	. = D && sections().len >= D.stack.len
 	qdel(D)
 
 // Seats, hold and tank follow what is mounted.
+/// Updates the rocket's name, propellant need and bays from its plan and sections.
 /obj/structure/crewed_lander/modular_rocket/proc/refresh()
 	var/datum/rocket_plan/D = plan()
 	if (!D)
@@ -641,9 +666,11 @@
 	qdel(D)
 
 // The hold's mass on the planner, in tonnes.
+/// Returns the weight of the cargo in the hold in tonnes.
 /obj/structure/crewed_lander/modular_rocket/proc/cargo_tonnes()
 	return length(hold()) * ROCKET_ITEM_TONNES
 
+/// Returns text describing the rocket's launch planner and any unready pieces.
 /obj/structure/crewed_lander/modular_rocket/proc/planner_text()
 	var/datum/rocket_plan/D = plan()
 	if (!D)

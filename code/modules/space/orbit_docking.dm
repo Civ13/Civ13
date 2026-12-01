@@ -79,6 +79,7 @@ var/global/list/orbit_docking_ports = list()
 	..()
 	give_port_id()
 
+/// Gives the docking port a new id when it lacks a valid one.
 /obj/structure/docking_port/proc/give_port_id()
 	if (!orbit_docking_valid_id(port_id))
 		port_id = "port-[num2text(world.realtime, 20)]-[rand(100000, 999999)]"
@@ -90,10 +91,12 @@ var/global/list/orbit_docking_ports = list()
 	return ..()
 
 // The party whose station this port belongs to, or null.
+/// Returns the party that owns the station this port stands on, or null.
 /obj/structure/docking_port/proc/owner()
 	return isturf(loc) ? orbit_station_party(z) : null
 
 // TRUE when party may dock here.
+/// Returns TRUE when the port welcomes the given party.
 /obj/structure/docking_port/proc/welcomes(party)
 	var/owner = owner()
 	if (!owner || !party)
@@ -112,6 +115,7 @@ var/global/list/orbit_docking_ports = list()
 	to_chat(user, SPAN_NOTICE("Station of [party_train_party_name(owner)]. It welcomes [mode]. Parcels waiting: [length(parcels())]."))
 	to_chat(user, SPAN_NOTICE(berth_text()))
 
+/// Returns the parcels held at the port, optionally only those for party.
 /obj/structure/docking_port/proc/parcels(party = null)
 	var/list/found = list()
 	for (var/obj/item/station_parcel/P in contents)
@@ -120,6 +124,7 @@ var/global/list/orbit_docking_ports = list()
 	return found
 
 // Null when user may use the port at all, otherwise why not.
+/// Returns a text reason user cannot use the port, or null.
 /obj/structure/docking_port/proc/use_refusal(mob/living/human/user)
 	if (!orbit_world())
 		return "A docking port only works in orbit."
@@ -232,6 +237,7 @@ var/global/list/orbit_docking_ports = list()
 
 // The way out to the berth: from an outer hatch, the side facing open space
 // (or a docked capsule's deck). 0 when the port is not on an outer hatch.
+/// Returns the direction facing outward from the airlock hatch, or 0 when it has none.
 /obj/structure/docking_port/proc/outward()
 	var/turf/T = loc
 	if (!isturf(T) || !(locate(/obj/structure/simple_door/habitat_hatch) in T))
@@ -244,6 +250,7 @@ var/global/list/orbit_docking_ports = list()
 
 // Where a docked capsule's core stands: two tiles out, so its deck touches
 // the hatch. Null when the port has no berth.
+/// Returns the turf where a capsule berths at this port, or null.
 /obj/structure/docking_port/proc/berth_turf()
 	var/d = outward()
 	if (!d)
@@ -251,6 +258,7 @@ var/global/list/orbit_docking_ports = list()
 	return get_step(get_step(loc, d), d)
 
 // TRUE when a capsule can dock here now.
+/// Returns TRUE when the port's berth is clear for a capsule.
 /obj/structure/docking_port/proc/berth_free()
 	if (QDELETED(src) || !owner())
 		return FALSE
@@ -258,11 +266,13 @@ var/global/list/orbit_docking_ports = list()
 	return B && orbit_capsule_site_clear(B.x, B.y, B.z)
 
 // The capsule docked here, or null.
+/// Returns the capsule docked at the port's berth, or null.
 /obj/structure/docking_port/proc/docked_capsule()
 	var/turf/B = berth_turf()
 	var/obj/structure/landed_lander/capsule/C = B ? (locate() in B) : null
 	return (C && !QDELETED(C)) ? C : null
 
+/// Returns a list of text lines describing the port's berth and bars.
 /obj/structure/docking_port/proc/berth_text()
 	. = list()
 	if (!outward())
@@ -281,6 +291,7 @@ var/global/list/orbit_docking_ports = list()
 
 // "inside" when user stands on the station side, "outside" on the berth side,
 // else null (on the hatch itself, or not beside it).
+/// Returns which side of the port user stands on (inside or outside), or null.
 /obj/structure/docking_port/proc/bar_side(mob/user)
 	var/d = outward()
 	var/turf/T = get_turf(user)
@@ -292,6 +303,7 @@ var/global/list/orbit_docking_ports = list()
 		return "inside"
 	return null
 
+/// Sets whether the port is barred on side, as done by user.
 /obj/structure/docking_port/proc/set_bar(mob/user, side, barred)
 	if (side == "inside")
 		barred_inside = barred
@@ -385,6 +397,7 @@ var/global/list/orbit_docking_ports = list()
 			return TRUE
 	return FALSE
 
+/// Adds party to the port's guest list. Returns TRUE when it is a guest.
 /obj/structure/docking_port/proc/add_guest(party)
 	if (!party_train_valid_party(party) || party == owner())
 		return FALSE
@@ -396,6 +409,7 @@ var/global/list/orbit_docking_ports = list()
 	return TRUE
 
 // TRUE while some of this station's owners are online to defend it.
+/// Returns the owner party's members who are online.
 /obj/structure/docking_port/proc/crew_aboard()
 	return party_members_online(owner())
 
@@ -411,6 +425,7 @@ var/global/list/orbit_docking_ports = list()
 // Where a party member can ferry to from here, as label = turf. With
 // forced, the stations they could board by force instead: ports that do not
 // welcome them while some of their owners are online.
+/// Returns a map of ferry choices to destination turfs for party, or forced boarding targets.
 /obj/structure/docking_port/proc/ferry_choices(party, forced = FALSE)
 	var/list/choices = list()
 	if (forced)
@@ -440,6 +455,7 @@ var/global/list/orbit_docking_ports = list()
 			choices["Home: your station"] = get_turf(H)
 	return choices
 
+/// Asks user which station to ferry to, or board by force, and carries it out.
 /obj/structure/docking_port/proc/ferry_prompt(mob/living/human/user, forced = FALSE)
 	var/party = party_train_party_of(user)
 	var/list/choices = ferry_choices(party, forced)
@@ -455,6 +471,7 @@ var/global/list/orbit_docking_ports = list()
 
 // Ferries user to the choice labelled pick. Returns null once they crossed,
 // or why they did not.
+/// Ferries user to the chosen pick, after any delay for forced boarding. Returns a message when it fails.
 /obj/structure/docking_port/proc/ferry(mob/living/human/user, pick, forced = FALSE)
 	var/extra = 0
 	if (forced)
@@ -475,6 +492,7 @@ var/global/list/orbit_docking_ports = list()
 	return cross(user, pick, forced)
 
 // Moves user to the choice labelled pick, checked again now.
+/// Moves user across to the chosen pick. Returns a message when it fails.
 /obj/structure/docking_port/proc/cross(mob/living/human/user, pick, forced = FALSE)
 	var/party = party_train_party_of(user)
 	var/list/choices = ferry_choices(party, forced)
@@ -498,6 +516,7 @@ var/global/list/orbit_docking_ports = list()
 	w_class = ITEM_SIZE_HUGE
 	var/for_party = null
 
+/// Asks user which party to send the item they hold to, then leaves it as a parcel.
 /obj/structure/docking_port/proc/leave_parcel_prompt(mob/living/human/user)
 	var/obj/item/I = user.get_active_hand()
 	if (!I)
@@ -525,6 +544,7 @@ var/global/list/orbit_docking_ports = list()
 	to_chat(user, SPAN_NOTICE("You seal \the [I] in a parcel for [party_train_party_name(to_party)]."))
 
 // Wraps I as a parcel for party. Returns null when it did, or why not.
+/// Turns item I held by user into a parcel at the port for party. Returns a message when it fails.
 /obj/structure/docking_port/proc/leave_parcel(mob/living/human/user, obj/item/I, party)
 	if (!istype(I) || istype(I, /obj/item/station_parcel))
 		return "That cannot be sent as a parcel."
@@ -541,6 +561,7 @@ var/global/list/orbit_docking_ports = list()
 	return null
 
 // Unwraps every parcel for user's party beside them. Returns how many.
+/// Gives user the parcels left for their party at the port. Returns how many were collected.
 /obj/structure/docking_port/proc/collect_parcels(mob/living/human/user)
 	var/party = party_train_party_of(user)
 	var/turf/T = get_turf(user)

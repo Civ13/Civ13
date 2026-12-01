@@ -90,6 +90,7 @@ var/global/list/orbit_point_defences = list()
 	return ..()
 
 // TRUE when the turret can fire now.
+/// Returns TRUE when the point defence is in place, powered and the era allows it.
 /obj/structure/point_defence/proc/ready()
 	if (!isturf(loc) || !map || map.ordinal_age < 8)
 		return FALSE

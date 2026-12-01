@@ -13,6 +13,7 @@
 	separator = add_input_port("Separator", PORT_TYPE_STRING, trigger = PROC_REF(split), default = ",")
 	result = add_output_port("Parts", PORT_TYPE_LIST)
 
+/// Outputs the input text split by the separator into a list.
 /obj/item/circuit_component/string_split/proc/split(datum/port/input/input)
 	if(isnull(value_input.value))
 		result.set_output(null)

@@ -169,6 +169,7 @@
 	// the title context; preserve literal entities without allowing HTML breakout.
 	return html_encode(html_decode(value))
 
+/// Returns the classic HTML view of the paper for reader, or null if not viewable.
 /obj/item/weapon/paper/proc/document_classic_html(mob/reader, forceshow = FALSE, route = "paper", atom/owner = null)
 	var/datum/paper_document_reader/request = new(src, reader, route, owner)
 	var/list/data = request.project(reader, forceshow)
@@ -179,6 +180,7 @@
 	paper_stamp_send_assets(reader, src)
 	return "<HTML><HEAD><TITLE>" + paper_document_view_title(name) + "</TITLE></HEAD><BODY style=\"background:#FFFFFF;color:#000000\">" + body + drawings_html(src, reader) + "</BODY></HTML>"
 
+/// Shows the paper to reader in a browser window. Returns TRUE when shown.
 /obj/item/weapon/paper/proc/show_document(mob/reader, forceshow = FALSE, route = "paper", atom/owner = null)
 	var/html = document_classic_html(reader, forceshow, route, owner)
 	if (isnull(html))

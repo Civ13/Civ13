@@ -10,6 +10,7 @@
 	opacity = FALSE
 	var/currmsg = ""
 	var/list/allowedlist = list("a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z")
+/// Converts message to the uppercase text form sent over the telegraph.
 /obj/structure/telegraph/proc/convertmsg(var/message)
 	var/output = ""
 	for (var/i=1, i<=length(message), i++)
@@ -37,6 +38,7 @@
 		name = sanitize(_name, 20)
 	return
 
+/// Sends msg, with the plain text stripmsg, to the nearby phone line.
 /obj/structure/telegraph/proc/transmit(var/msg, var/stripmsg)
 	if (!msg)
 		return
@@ -84,12 +86,15 @@
 	else
 		to_chat(H, SPAN_NOTICE("Shipment confirmation reached [receiver.clinic_station_label()], but no teleprinter recorded it."))
 
+/// Returns TRUE when H is still a valid operator at this telegraph.
 /obj/structure/telegraph/proc/clinic_operator_valid(mob/living/human/H, client/operator_client, turf/terminal)
 	return !QDELETED(src) && !QDELETED(H) && operator_client && H.client == operator_client && operator_client.mob == H && !H.incapacitated() && terminal && loc == terminal && isturf(H.loc) && H.z == terminal.z && get_dist(H, src) <= 1
 
+/// Returns the station name used as this telegraph's label, safe for display.
 /obj/structure/telegraph/proc/clinic_station_label()
 	return html_encode(html_decode(name))
 
+/// Returns value cleaned to an uppercase alphanumeric reference of up to 12 characters, or null if invalid.
 /obj/structure/telegraph/proc/clinic_reference(value)
 	if (!istext(value) || !length(value) || length(value) > 12)
 		return null
@@ -105,6 +110,7 @@
 				return null
 	return result
 
+/// Returns the one other telegraph in stations whose label matches destination, or null if none or several do.
 /obj/structure/telegraph/proc/clinic_receiver(list/stations, destination)
 	var/obj/structure/telegraph/match = null
 	for (var/obj/structure/telegraph/candidate in stations)
@@ -114,6 +120,7 @@
 			match = candidate
 	return match
 
+/// Receives a telegram, plays a sound, shows msg and prints stripmsg on nearby teleprinters. Returns TRUE when printed.
 /obj/structure/telegraph/proc/receive(var/msg, var/stripmsg)
 	if (!msg || !stripmsg)
 		return
@@ -180,6 +187,7 @@
 		update_icon()
 	return
 
+/// Prints new_text as a telegram entry on the loaded paper. Returns TRUE when it was printed.
 /obj/structure/teleprinter/proc/print(var/new_text)
 	if (isemptylist(inpaper))
 		return FALSE
@@ -215,6 +223,7 @@
 
 // reached holds the telegraphs this transmission has already delivered to, so
 // a telegraph within reach of two poles prints the message once (#6235).
+/// Passes a telegram msg along the connected phone line poles, ending loops by marking this pole.
 /obj/structure/phoneline/proc/transmit(var/msg, var/stripmsg, var/obj/structure/telegraph/TL, var/obj/structure/phoneline/origin, var/list/reached = null)
 	if (!msg || !TL)
 		return
@@ -256,6 +265,7 @@
 				TLG.receive(msg,stripmsg)
 // A lookup must inspect the whole connected network without consuming the
 // shared transmission cooldown. Keep traversal state local to this lookup.
+/// Collects the telegraph stations reachable along the phone line poles into reached, for TL.
 /obj/structure/phoneline/proc/collect_clinic_stations(obj/structure/telegraph/TL, list/visited, list/reached)
 	if (src in visited)
 		return
@@ -274,6 +284,7 @@
 		if (TLG != TL && !(TLG in reached))
 			reached += TLG
 
+/// Rings the target telephone number along the connected phone line poles, ending loops by marking this pole.
 /obj/structure/phoneline/proc/ring_phone(var/target, var/origin, var/obj/item/weapon/telephone/originphone)
 	if (!origin || !target)
 		return
@@ -332,6 +343,7 @@
 /obj/structure/phonecable/vertical/v2
 	icon_state = "cable_v2"
 
+/// Builds the missing cable segments between this pole and the neighbouring poles.
 /obj/structure/phoneline/proc/update_lines()
 	//left
 	for (var/obj/structure/phoneline/PL in get_turf(locate(x-3,y,z)))
@@ -422,6 +434,7 @@
 			bdrunning = TRUE
 		return
 
+/// Repeats a stored phrase on nearby radios every 15 seconds while the recorder is on.
 /obj/structure/radiorecorder/proc/broadcast()
 	if (!on)
 		bdrunning = FALSE

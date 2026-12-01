@@ -107,6 +107,7 @@
 
 // Voyage defines find_roles [getter] proc.
 
+/// Finds which of the captain, boatswain and quartermaster roles are held by living humans.
 /obj/structure/voting/proc/find_roles()
 	// Initialize the roles to FALSE, we're about to get them.
 	found_captain = FALSE
@@ -203,6 +204,7 @@
 		message_admins("[user.ckey] triggered a ballot box vote.")
 		start_timer(1200)
 
+/// Ends the election after time ticks, counting the votes and announcing the winner.
 /obj/structure/voting/proc/start_timer(var/time = 1800)
 	spawn(time)
 		in_election = FALSE

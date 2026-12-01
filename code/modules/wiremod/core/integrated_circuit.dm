@@ -87,6 +87,7 @@
 	circuit_variables.Cut()
 	return ..()
 
+/// Attaches component to the circuit if limits allow. Returns TRUE on success.
 /obj/item/integrated_circuit/proc/add_component(obj/item/circuit_component/component, mob/user)
 	if(!istype(component) || component.parent || QDELETED(component) || QDELETED(src))
 		return FALSE
@@ -112,6 +113,7 @@
 	return TRUE
 
 // The attached component with this circuit_id, or null.
+/// Returns the attached component with the given id, or null.
 /obj/item/integrated_circuit/proc/component_by_id(id)
 	for(var/obj/item/circuit_component/component as anything in attached_components)
 		if(component.circuit_id == id)
@@ -120,6 +122,7 @@
 
 // Unlinks a component. It stays inside the circuit unless a destination is
 // given; the caller deletes it or hands it on.
+/// Removes component from the circuit, moving it to destination if given. Returns TRUE on success.
 /obj/item/integrated_circuit/proc/remove_component(obj/item/circuit_component/component, atom/destination = null)
 	if(!component || component.parent != src)
 		return FALSE
@@ -136,6 +139,7 @@
 
 // Takes a component out for a user. One made in the editor is deleted; one
 // inserted by hand goes back to the user.
+/// Detaches a removable component, giving it to user or deleting it if printed. Returns TRUE on success.
 /obj/item/integrated_circuit/proc/detach_component(obj/item/circuit_component/component, mob/user)
 	if(!component || component.parent != src || !component.removable)
 		return FALSE
@@ -150,6 +154,7 @@
 // never trimmed while it runs, so its length is the number of calls this
 // propagation has made: at CIRCUIT_MAX_EXECUTIONS the rest is dropped and the
 // circuit overloads, which is what stops a feedback loop.
+/// Queues input_port to run, unless the circuit is off, overloaded or its queue is full.
 /obj/item/integrated_circuit/proc/queue_input(datum/port/input/input_port)
 	if(!on || world.time < overloaded_until || !input_port || input_port.connected_component?.parent != src)
 		return
@@ -181,6 +186,7 @@
 	if(failure)
 		throw failure
 
+/// Makes the circuit go quiet for a cooldown and warns the holder.
 /obj/item/integrated_circuit/proc/overload()
 	overloaded_until = world.time + CIRCUIT_OVERLOAD_COOLDOWN
 	var/atom/holder = loc

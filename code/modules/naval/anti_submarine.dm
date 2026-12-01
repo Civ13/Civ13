@@ -119,6 +119,7 @@
 	return TRUE
 
 // The charge goes off. Returns how many submerged boats it shook.
+/// Sets off the sinking depth charge, blasting the water below. Does nothing if it already fired.
 /obj/effect/depth_charge_sinking/proc/burst()
 	. = 0
 	if (fired)
@@ -160,6 +161,7 @@
 	blast_at(B)
 
 // The burst stays under water: nothing on the surface is caught in it.
+/// Explodes the depth charge at turf B.
 /obj/effect/depth_charge_sinking/proc/blast_at(turf/B)
 	explosion(B, -1, 0, 2, 0, z_transfer = 0, create_smoke = FALSE)
 
@@ -181,6 +183,7 @@
 
 // The tile it rolls onto: the first one past the rack's own hull along its
 // line, or null.
+/// Returns the turf where a charge from the rack would land, or null if it would not clear the ship.
 /obj/structure/depth_charge_rack/proc/drop_turf()
 	var/turf/T = get_turf(src)
 	var/datum/craft/C = null
@@ -195,6 +198,7 @@
 	return null
 
 // Why it cannot release a charge now, or null.
+/// Returns the reason the rack cannot release a charge now, or null if it can.
 /obj/structure/depth_charge_rack/proc/release_problem()
 	if (!charges)
 		return "\The [src] is empty."
@@ -207,6 +211,7 @@
 
 // Rolls one charge off the end. Returns the turf it went in at, or null.
 // timed is FALSE only for the probe, which sets charges off itself.
+/// Releases a depth charge from the rack. Returns null and warns user if it cannot.
 /obj/structure/depth_charge_rack/proc/release(mob/user, timed = TRUE)
 	var/problem = release_problem()
 	if (problem)
@@ -280,6 +285,7 @@
 	var/tmp/listening = FALSE
 
 // Why it hears nothing from here, or null.
+/// Returns the reason the hydrophone cannot listen now, or null if it can.
 /obj/structure/hydrophone/proc/listen_problem()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -296,6 +302,7 @@
 	return null
 
 // What it hears from where it stands: one line per submerged boat.
+/// Returns text lines describing the submerged submarines the hydrophone can hear.
 /obj/structure/hydrophone/proc/hydrophone_lines()
 	. = list()
 	var/turf/here = get_turf(src)

@@ -40,9 +40,11 @@
 #define STEWARD_SCAN_RANGE 12
 
 // Hooks the plain hub leaves empty.
+/// Hook for station commands spoken to the hub. Returns null by default.
 /obj/structure/smart_hub/proc/station_command(mob/M, level, list/kept, phrase, routine)
 	return null
 
+/// Hook run on each station tick. Does nothing by default.
 /obj/structure/smart_hub/proc/station_step()
 	return
 
@@ -80,6 +82,7 @@
 // ---------------------------------------------------------------- modules
 
 // The module the steward stands in, or the nearest within three tiles.
+/// Returns the habitat core under the steward, or the nearest one within three tiles.
 /obj/structure/smart_hub/steward/proc/home_core()
 	var/turf/floor/habitat/F = get_turf(src)
 	if (istype(F))
@@ -94,6 +97,7 @@
 
 // Every module joined to the steward's own through a hatch, open or shut,
 // starting with its own.
+/// Returns the list of habitat cores joined to the home core through hatches, up to the module limit.
 /obj/structure/smart_hub/steward/proc/station_cores()
 	var/obj/structure/habitat_core/start = home_core()
 	if (!start)
@@ -122,12 +126,14 @@
 	return found
 
 // The levels the station's modules stand on, the steward's own first.
+/// Returns the z levels (decks) the station's modules occupy.
 /obj/structure/smart_hub/steward/proc/station_decks()
 	. = list(z)
 	for (var/obj/structure/habitat_core/C in station_cores())
 		. |= C.z
 
 // Everything of type within range of the steward's x and y on every deck.
+/// Returns all live atoms of the given type within distance of the steward on every station deck.
 /obj/structure/smart_hub/steward/proc/deck_scan(type, distance)
 	. = list()
 	for (var/level in station_decks())
@@ -167,12 +173,14 @@
 		if (reaches(S))
 			. += S
 
+/// Returns a display name for module number index of core C, noting if it is on another deck.
 /obj/structure/smart_hub/steward/proc/module_name(index, obj/structure/habitat_core/C)
 	if (C.z != z)
 		var/deck = C.z > z ? "above" : "below"
 		return "module [index] ([C.kind], deck [deck])"
 	return "module [index] ([C.kind])"
 
+/// Returns the list of hatches around the module of core C.
 /obj/structure/smart_hub/steward/proc/module_hatches(obj/structure/habitat_core/C)
 	. = list()
 	for (var/turf/T in C.ring())
@@ -181,6 +189,7 @@
 			. += H
 
 // "module:issue" = what to say, for every problem now.
+/// Returns an assoc list of current station problems, such as flooding or breaches, keyed by issue.
 /obj/structure/smart_hub/steward/proc/station_issues()
 	. = list()
 	var/list/cores = station_cores()
@@ -205,6 +214,7 @@
 		.["power"] = "the batteries have about [round(power["minutes"])] minutes left"
 
 // One check: announce what is new, and say when everything is safe again.
+/// Checks the station for problems and announces any new ones. Does nothing when not operational.
 /obj/structure/smart_hub/steward/proc/station_check()
 	if (!operational())
 		return
@@ -225,6 +235,7 @@
 		alert_phones("All modules are safe again.")
 
 // Says it at the console and at every working smart speaker on its network.
+/// Speaks message from the steward and from powered speakers in range.
 /obj/structure/smart_hub/steward/proc/announce(message)
 	speak(message)
 	for (var/obj/structure/smart_speaker/S in deck_scan(/obj/structure/smart_speaker, STEWARD_RANGE))
@@ -233,6 +244,7 @@
 
 // list(stored PU s, draw PU, minutes, discharging) for battery banks on the
 // steward's own grid, or null when there are none.
+/// Returns a list describing the battery banks on the steward's grid, or null when it has no grid.
 /obj/structure/smart_hub/steward/proc/battery_state()
 	if (!powersource || !powersource.component_id)
 		return null
@@ -292,6 +304,7 @@
 		return altitude_report()
 	return null
 
+/// Returns the steward's spoken air report for the station, or its problems if any.
 /obj/structure/smart_hub/steward/proc/air_report()
 	var/list/cores = station_cores()
 	if (!cores.len)
@@ -307,6 +320,7 @@
 	var/datum/habitat_ledger/L = home.air()
 	return "All [cores.len] module[cores.len == 1 ? " is" : "s are"] breathable. Here: [round(L.pressure_kpa())] kPa, [round(L.oxygen_kpa(), 0.1)] kPa oxygen, [round(L.co2_kpa(), 0.1)] kPa CO2, [round(L.temperature)] C."
 
+/// Returns the steward's spoken report listing the modules and their open hatches.
 /obj/structure/smart_hub/steward/proc/module_report()
 	var/list/cores = station_cores()
 	if (!cores.len)
@@ -321,6 +335,7 @@
 		parts += "[module_name(i, C)][open ? ", [open] hatch[open == 1 ? "" : "es"] open" : ""]"
 	return "[capitalize(jointext(parts, "; "))]."
 
+/// Returns the steward's spoken report on the station's life support machines.
 /obj/structure/smart_hub/steward/proc/life_support_report()
 	var/list/cores = station_cores()
 	var/list/parts = list()
@@ -334,6 +349,7 @@
 		return "No life support machines are in the station's modules."
 	return "[capitalize(jointext(parts, "; "))]."
 
+/// Returns the steward's spoken report on battery charge and how long it will last.
 /obj/structure/smart_hub/steward/proc/power_report()
 	var/list/power = battery_state()
 	if (!power)
@@ -345,22 +361,26 @@
 		text += " They are not being drawn on."
 	return text
 
+/// Returns the docking ports within the steward's range.
 /obj/structure/smart_hub/steward/proc/station_ports()
 	. = list()
 	for (var/obj/structure/docking_port/P in range(STEWARD_RANGE, src))
 		if (!QDELETED(P))
 			. += P
 
+/// Returns the orbit thrusters within the steward's range.
 /obj/structure/smart_hub/steward/proc/station_thrusters()
 	. = list()
 	for (var/obj/structure/orbit_thruster/T in range(STEWARD_RANGE, src))
 		if (!QDELETED(T))
 			. += T
 
+/// Returns a short spoken description of docking port P by direction and distance.
 /obj/structure/smart_hub/steward/proc/port_label(obj/structure/docking_port/P)
 	var/d = dir2text(get_dir(src, P))
 	return "the port [d ? d : "here"], [get_dist(src, P)] tiles"
 
+/// Returns the steward's spoken report on nearby docking ports and who they welcome.
 /obj/structure/smart_hub/steward/proc/docking_report()
 	var/list/ports = station_ports()
 	if (!ports.len)
@@ -371,6 +391,7 @@
 		parts += "[port_label(P)] welcomes [mode][P.barred_inside ? " and is barred from inside" : ""]"
 	return "[capitalize(jointext(parts, "; "))]."
 
+/// Returns the steward's spoken report of the station's orbital altitude.
 /obj/structure/smart_hub/steward/proc/altitude_report()
 	var/party = orbit_station_party(z)
 	if (!party)
@@ -378,6 +399,7 @@
 	return "The station is at [round(orbit_station_altitude(party))] km."
 
 // Closes every open hatch of one module, or of the whole station. Never opens.
+/// Handles a spoken seal command for the modules named in kept. Returns the reply text.
 /obj/structure/smart_hub/steward/proc/seal_command(list/kept)
 	var/list/cores = station_cores()
 	if (!cores.len)
@@ -450,6 +472,7 @@
 		if ("Steer a module pod")
 			pod_console(H)
 
+/// Returns TRUE when H can use the steward, being conscious, adjacent and, if crew, a resident.
 /obj/structure/smart_hub/steward/proc/steward_user_ok(mob/living/human/H, crew = FALSE)
 	if (!H || QDELETED(src) || H.stat != CONSCIOUS || !H.can_use_hands() || get_dist(H, src) > 1)
 		return FALSE
@@ -457,6 +480,7 @@
 		return FALSE
 	return TRUE
 
+/// Asks H to pick one of the station's modules. Returns its index, or null.
 /obj/structure/smart_hub/steward/proc/pick_module(mob/living/human/H, message)
 	var/list/cores = station_cores()
 	if (!cores.len)
@@ -469,6 +493,7 @@
 	return options[picked]
 
 // Console only: opens every closed, unlocked hatch of one module.
+/// Opens the closed hatches of module number index. Returns a reply text.
 /obj/structure/smart_hub/steward/proc/open_module(index)
 	var/list/cores = station_cores()
 	if (index < 1 || index > cores.len)
@@ -482,6 +507,7 @@
 	return opening ? "Opening [opening] hatch[opening == 1 ? "" : "es"] of module [index]." : "Module [index] has no closed hatch to open."
 
 // Null when H's party may work this port's settings, else why not.
+/// Returns the reason H may not work docking port P, or null when allowed.
 /obj/structure/smart_hub/steward/proc/port_refusal(obj/structure/docking_port/P, mob/living/human/H)
 	if (!P || QDELETED(P) || P.z != z)
 		return "That port is gone."
@@ -492,6 +518,7 @@
 		return "Only the station's own party can work its ports."
 	return null
 
+/// Lets H choose a nearby docking port and change its settings.
 /obj/structure/smart_hub/steward/proc/docking_console(mob/living/human/H)
 	var/list/options = list()
 	for (var/obj/structure/docking_port/P in station_ports())
@@ -528,6 +555,7 @@
 			announce("[capitalize(port_label(P))] now welcomes [lowertext(mode)].")
 
 // Module pods on the steward's deck that this person may steer.
+/// Returns an assoc list of module pods near the steward that H may steer, keyed by description.
 /obj/structure/smart_hub/steward/proc/station_pods(mob/living/human/H)
 	. = list()
 	for (var/obj/structure/orbit_pod/P in orbit_pods)
@@ -537,6 +565,7 @@
 		.["[capitalize(P.name)] ([P.kind]) [d ? d : "here"], [get_dist(src, P)] tiles, [round(P.propellant)] propellant"] = P
 
 // Console only: one RCS burn, through the pod's own steering checks.
+/// Lets H choose a nearby module pod and steer it.
 /obj/structure/smart_hub/steward/proc/pod_console(mob/living/human/H)
 	var/list/options = station_pods(H)
 	if (!options.len)
@@ -551,6 +580,7 @@
 		log_game("Station steward: [key_name(H)] steered a [P.kind] pod from [P.x],[P.y],[P.z].")
 		announce("Pod burn under way. Keep clear of the [P.kind] pod.")
 
+/// Lets H choose a nearby reboost thruster and fire it.
 /obj/structure/smart_hub/steward/proc/reboost_console(mob/living/human/H)
 	var/list/options = list()
 	for (var/obj/structure/orbit_thruster/T in station_thrusters())

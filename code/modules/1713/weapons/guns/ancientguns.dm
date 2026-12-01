@@ -175,6 +175,7 @@ obj/item/weapon/gun/projectile/ancient/tanegashima
 		..()
 
 // The round a loose ball loads as: stone shot, or a lead musket ball.
+/// Returns the casing type for the ammo part W, or null when it is not a ball.
 /obj/item/weapon/gun/projectile/ancient/proc/ancient_ball_casing(obj/item/W)
 	if (istype(W, /obj/item/stack/ammopart/stoneball))
 		return /obj/item/ammo_casing/stoneball
@@ -182,12 +183,14 @@ obj/item/weapon/gun/projectile/ancient/tanegashima
 		return /obj/item/ammo_casing/musketball
 	return null
 
+/// Returns the time user takes to load the gun, shorter with higher stats.
 /obj/item/weapon/gun/projectile/ancient/proc/ancient_load_delay(mob/user)
 	if (ishuman(user))
 		var/mob/living/human/H = user
 		return 100 / H.getStatCoeff(stat)
 	return 100
 
+/// Loads the casing C into the gun for user and updates its icon.
 /obj/item/weapon/gun/projectile/ancient/proc/ancient_chamber(obj/item/ammo_casing/C, mob/user)
 	to_chat(user, "<span class='notice'>You load \the [src].</span>")
 	bullet = TRUE

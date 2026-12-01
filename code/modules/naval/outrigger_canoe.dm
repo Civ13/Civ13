@@ -89,6 +89,7 @@
 
 // Why nobody can work on her here, or null. Boat work is done ashore or
 // standing in the shallows, with her empty.
+/// Returns why work cannot be done on the canoe now, or null when it can.
 /obj/structure/vehicle/raft/dugout/proc/canoe_work_refusal()
 	if (istype(loc, /turf/floor/beach/water/deep))
 		return "she has to be ashore or in the shallows"
@@ -96,6 +97,7 @@
 		return "she has to be empty"
 	return null
 
+/// Warns user that they cannot do what to the canoe now. Returns TRUE when work is refused.
 /obj/structure/vehicle/raft/dugout/proc/canoe_refuse(mob/user, what)
 	var/why = canoe_work_refusal()
 	if (why)
@@ -104,6 +106,7 @@
 	return FALSE
 
 // What taking her apart gives back: about half the wood, and all the rope.
+/// Drops the wood salvaged from the canoe onto turf T.
 /obj/structure/vehicle/raft/dugout/proc/canoe_salvage(turf/T)
 	var/obj/item/stack/material/wood/W = new(T)
 	W.amount = 6
@@ -124,6 +127,7 @@
 	drop_outboard(T)
 
 // TRUE when the click was boat work and is done with.
+/// Handles using tool O on the canoe, such as taking it apart. Returns TRUE when handled.
 /obj/structure/vehicle/raft/dugout/proc/canoe_work(obj/item/O, mob/user)
 	if (!ishuman(user) || !O)
 		return FALSE
@@ -150,6 +154,7 @@
 	return canoe_fitting(O, user)
 
 // A plain dugout takes the booms and float, then the lashings.
+/// Handles fitting booms and float to the canoe using wood O. Returns TRUE when handled.
 /obj/structure/vehicle/raft/dugout/proc/canoe_fitting(obj/item/O, mob/user)
 	if (!booms_fitted && (istype(O, /obj/item/stack/material/wood) || istype(O, /obj/item/stack/material/woodplank)))
 		if (health < initial(health))
@@ -179,6 +184,7 @@
 		return TRUE
 	return FALSE
 
+/// Replaces the dugout with an outrigger canoe, keeping its state.
 /obj/structure/vehicle/raft/dugout/proc/become_outrigger(mob/user)
 	var/obj/structure/vehicle/raft/dugout/outrigger/C = new(get_turf(src))
 	C.dir = dir
@@ -252,6 +258,7 @@
 			return TRUE
 	return FALSE
 
+/// Drops the canoe's mast and sail onto turf T.
 /obj/structure/vehicle/raft/dugout/outrigger/proc/drop_sail(turf/T)
 	if (!mast)
 		return
@@ -262,6 +269,7 @@
 	sail_torn = FALSE
 	sail_path = null
 
+/// Drops the canoe's outboard engine and fuel tank onto turf T.
 /obj/structure/vehicle/raft/dugout/outrigger/proc/drop_outboard(turf/T)
 	motor_on = FALSE
 	if (fueltank)
@@ -362,16 +370,19 @@
 	playsound(loc, engine.starting_snd, 35, FALSE, 2)
 	to_chat(H, SPAN_NOTICE("The engine catches. Hold a direction to drive her."))
 
+/// Stops the outboard motor.
 /obj/structure/vehicle/raft/dugout/outrigger/proc/stop_motor()
 	if (motor_on && engine)
 		playsound(loc, engine.ending_snd, 65, FALSE, 2)
 	motor_on = FALSE
 
 // Units of fuel one tile under power burns.
+/// Returns the fuel amount the motor burns per step.
 /obj/structure/vehicle/raft/dugout/outrigger/proc/motor_burn()
 	return engine ? engine.enginesize / 1000 : 0
 
 // The fuel in the tank the engine can burn a tile's worth of, or null.
+/// Returns the fuel reagent the motor can burn from its tank, or null.
 /obj/structure/vehicle/raft/dugout/outrigger/proc/motor_fuel()
 	if (!engine || !fueltank || !fueltank.reagents)
 		return null
@@ -381,6 +392,7 @@
 	return null
 
 // Tenths of a second a tile takes under power: 7 for the smallest engine, 3 for the biggest.
+/// Returns the delay between motor steps, shorter for bigger engines.
 /obj/structure/vehicle/raft/dugout/outrigger/proc/motor_delay()
 	return max(3, round(8 - engine.enginesize / 80))
 

@@ -36,6 +36,7 @@
 
 // The one lock hook: the shared lock system (door locks thread) fills this in.
 // Opening the window, putting in and Dump Out all ask it first.
+/// Returns TRUE when user may open this container's storage.
 /obj/structure/storage_container/proc/storage_access_allowed(mob/user)
 	return lock_hand_access(src, user)
 
@@ -56,6 +57,7 @@
 
 // A load replaces the constructor's holder with the saved one: bind whichever
 // holder the container now holds, or build an empty one.
+/// Makes sure the container has a working internal storage object, creating one if needed.
 /obj/structure/storage_container/proc/ensure_storage()
 	if (!storage || QDELETED(storage) || storage.loc != src)
 		storage = null
@@ -74,6 +76,7 @@
 	storage.can_hold = hold_only ? hold_only.Copy() : list()
 	return storage
 
+/// Returns the storage space used by the items in the container.
 /obj/structure/storage_container/proc/storage_used_space()
 	. = 0
 	if (!storage)
@@ -81,6 +84,7 @@
 	for (var/obj/item/I in storage.contents)
 		. += I.get_storage_cost()
 
+/// Returns a copy of the list of items stored in the container.
 /obj/structure/storage_container/proc/stored_items()
 	ensure_storage()
 	return storage.contents.Copy()
@@ -146,6 +150,7 @@
 		return
 	return ..()
 
+/// Has H tip out all the contents of the container after a delay. Returns the number of items emptied, or FALSE.
 /obj/structure/storage_container/proc/dump_contents_by(mob/living/human/H)
 	if (!storage_access_allowed(H))
 		return FALSE
@@ -160,6 +165,7 @@
 	H.visible_message(SPAN_NOTICE("[H] tips out \the [src]."), SPAN_NOTICE("You tip out \the [src]."))
 
 // Everything inside onto a turf. Returns how many things came out.
+/// Empties every stored item onto turf T and returns how many were moved.
 /obj/structure/storage_container/proc/empty_out(turf/T)
 	. = 0
 	if (!storage || !T)
@@ -185,6 +191,7 @@
 	return 300
 
 // The keeping speed right now; a container whose keeping changes overrides it.
+/// Returns the food decay step used for food kept in this container.
 /obj/structure/storage_container/proc/food_keeping_step()
 	return food_decay_step
 
@@ -309,6 +316,7 @@
 	icon_state = "[base_state][water > 0 ? "_wet" : ""][full ? "_full" : ""]"
 
 // Water lost per minute: none when freezing, fastest in dry heat.
+/// Returns how fast the pot's water evaporates per minute, depending on the temperature and climate.
 /obj/structure/storage_container/storage_jar/zeer_pot/proc/evaporation_rate()
 	var/temp = get_temp(src)
 	if (temp <= 0)
@@ -320,6 +328,7 @@
 
 // Charge elapsed time at the last observed rate, then sample the present
 // surroundings. A newly hot or cold tile cannot rewrite the prior interval.
+/// Updates the pot's water level for the time passed since the last update and returns it.
 /obj/structure/storage_container/storage_jar/zeer_pot/proc/settle_water()
 	if (water <= 0)
 		return water
@@ -361,6 +370,7 @@
 			return
 	return ..()
 
+/// Pours water from container RC into the pot for user. Returns FALSE if the pot cannot take any.
 /obj/structure/storage_container/storage_jar/zeer_pot/proc/pour_water(obj/item/weapon/reagent_containers/RC, mob/user)
 	settle_water()
 	var/room = ZEER_WATER_MAX - water

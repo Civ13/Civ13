@@ -43,6 +43,7 @@
 		return 0
 	return ..()
 
+/// Loads pellets S held by H into the molder's buffer. Returns the amount loaded.
 /obj/structure/factory_fabricator/plastic_molder/proc/load_held_pellets(obj/item/stack/polymer_pellets/S, mob/living/human/H)
 	var/datum/factory_recipe/R = current_recipe()
 	if (!R || !anchored || !isturf(loc) || QDELETED(S) || !istype(H) || !H.Adjacent(src) || H.incapacitated() || H.restrained() || S.loc != H || !H.item_is_in_hands(S) || S.nodrop || S.nodrop_special_check() || persistence_admission_blocked())

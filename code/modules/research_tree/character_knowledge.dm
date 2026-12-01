@@ -3,6 +3,7 @@
 // on there since the research relaunch (Val, 2026-11-10).
 /obj/map_metadata/var/recipe_books = TRUE
 
+/// Returns TRUE when this map has persistence and recipe books both enabled.
 /obj/map_metadata/proc/recipe_knowledge_enabled()
 	return persistence && recipe_books
 
@@ -87,6 +88,7 @@
 	if (stat == DEAD)
 		forget_recipe_knowledge()
 
+/// Operator hook that turns recipe books on for the map and migrates living humans. Returns TRUE on success.
 /obj/map_metadata/proc/activate_recipe_books()
 	// Explicit operator integration point. Not called by this feature; a map
 	// choosing live activation must snapshot existing bodies before any yield.
@@ -106,6 +108,7 @@
 	flammable = TRUE
 	var/node_id = null
 
+/// Updates the manual's name from its node id. Returns FALSE when the node id is invalid.
 /obj/item/weapon/book/node_book/proc/refresh_node_title()
 	if (!valid_recipe_node_id(node_id))
 		name = "unreadable recipe manual"
@@ -135,6 +138,7 @@
 
 // Offers "Read the notes" next to studying once someone has written in it.
 // Returns TRUE when the reader chose to read (or backed out of the choice).
+/// Offers user the choice of reading the book's notes or studying it. Returns TRUE when the notes were handled.
 /obj/item/weapon/book/proc/offer_notes_reading(mob/user, study_label)
 	if (!dat || !user)
 		return FALSE
@@ -165,6 +169,7 @@
 	if (H.learn_recipe_node(reading_node))
 		to_chat(H, SPAN_NOTICE("You have learned the recipes in [src]. The manual can be used again."))
 
+/// Creates one manual for node_id near a bench or member of faction when the node is first finished.
 /obj/map_metadata/proc/produce_first_node_book(faction, node_id)
 	if (!recipe_knowledge_enabled() || book_research_enabled())
 		return

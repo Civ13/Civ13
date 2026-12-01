@@ -72,6 +72,7 @@
 
 // The map whose continent rates apply here: this one, or for a mine the land
 // it hangs from (mine_world.dm).
+/// Returns the map's continent identifier.
 /obj/map_metadata/proc/continent_map_id()
 	return ID
 
@@ -83,6 +84,7 @@
 	return homes[map.continent_map_id()]
 
 // The realtime the lowered rates started phasing in; set on first use.
+/// Returns the real time from which continent resources count, setting it to now on first use.
 /obj/map_metadata/proc/continent_resources_from()
 	var/list/S = recruitment_state()
 	if (!isnum(S["continent_resources_from"]))

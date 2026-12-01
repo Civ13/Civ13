@@ -101,6 +101,7 @@
 /proc/paper_document_copy_actor_valid(mob/actor, client/expected_client, atom/machine)
 	return istype(actor) && expected_client && actor.client == expected_client && expected_client.mob == actor && !actor.stat && !actor.restrained() && machine && !machine.gc_destroyed && machine.Adjacent(actor)
 
+/// Loads paper P from actor into the printing press for copying. Returns TRUE on success.
 /obj/structure/printingpress/proc/insert_copy_paper(obj/item/weapon/paper/P, mob/actor)
 	var/client/expected_client = actor ? actor.client : null
 	if (src.copying || !istype(actor, /mob/living) || !paper_document_copy_actor_valid(actor, expected_client, src) || !P || P.loc != actor || actor.get_active_hand() != P || !islist(src.base) || !islist(src.copy))
@@ -152,6 +153,7 @@
 	src.refund_printing_sheets(place)
 	return ..()
 
+/// Ejects the documents held in the press onto place. Returns TRUE when something was ejected.
 /obj/structure/printingpress/proc/eject_press_documents(turf/place, mob/user = null)
 	if (!isturf(place))
 		return FALSE
@@ -172,6 +174,7 @@
 				to_chat(user, SPAN_NOTICE("You remove \the [D]."))
 	return TRUE
 
+/// Prints a copy of the loaded paper document for actor. Returns TRUE on success.
 /obj/structure/printingpress/proc/copy_paper_document(mob/actor)
 	var/client/expected_client = actor ? actor.client : null
 	if (src.copying || !paper_document_copy_actor_valid(actor, expected_client, src) || !islist(src.base) || !islist(src.copy) || src.base.len != 1 || src.copy.len != 1)
@@ -230,6 +233,7 @@
 
 // Mail retains the existing faction fanout and generic facsimile output type.
 // Prepare every output first; a failed receiver/source check retains the letter.
+/// Sends a copy of paper original from actor through the mailbox. Returns TRUE on success.
 /obj/structure/mailbox/proc/copy_paper_delivery(obj/item/weapon/paper/original, mob/actor)
 	var/client/expected_client = actor ? actor.client : null
 	if (src.receive_only || !paper_document_copy_actor_valid(actor, expected_client, src) || !original || original.loc != actor)

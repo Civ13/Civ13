@@ -80,6 +80,7 @@
 
 // The levels this platform can stop at, bottom first: up through open air and
 // down to the ground under it. Every stop between keeps the shaft clear.
+/// Returns the z levels the lift can reach through its open shaft.
 /obj/structure/lift_platform/proc/shaft_levels()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -109,6 +110,7 @@
 		z = multiz_level_above(z)
 
 // Every cell of the shaft, on each level it can stop at.
+/// Returns the shaft turfs on every level the lift can reach.
 /obj/structure/lift_platform/proc/shaft_turfs()
 	. = list()
 	var/turf/here = get_turf(src)
@@ -126,16 +128,20 @@
 	not_disassemblable = FALSE
 	var/base_state = ""
 
+/// Returns TRUE when the lift drive can run. FALSE by default.
 /obj/structure/lift_drive/proc/ready()
 	return FALSE
 
 // Spend what one trip of storeys costs; FALSE when it cannot.
+/// Spends the drive's effort for a trip of storeys. Returns TRUE if it can run.
 /obj/structure/lift_drive/proc/spend(storeys)
 	return ready()
 
+/// Sets the drive's icon to show it running or stopped, depending on on.
 /obj/structure/lift_drive/proc/run_icon(on)
 	icon_state = on ? "[base_state]_on" : base_state
 
+/// Returns the kind of drive this is. Hand-driven by default.
 /obj/structure/lift_drive/proc/lift_drive_kind()
 	return LIFT_DRIVE_HAND
 
@@ -226,6 +232,7 @@
 
 // The best drive working this platform's shaft: an electric motor, a steam
 // engine, then a turning prime mover, beside any stop of the shaft.
+/// Returns the best ready drive near the shaft, a mover marker if only a mechanical mover is present, or null.
 /obj/structure/lift_platform/proc/best_drive()
 	var/obj/structure/lift_drive/best = null
 	var/mover = FALSE
@@ -239,6 +246,7 @@
 		return best
 	return mover ? LIFT_DRIVE_MOVER : null
 
+/// Returns the kind of lift drive that drive represents.
 /obj/structure/lift_platform/proc/drive_kind(drive)
 	if (istype(drive, /obj/structure/lift_drive))
 		var/obj/structure/lift_drive/D = drive
@@ -246,6 +254,7 @@
 	return drive == LIFT_DRIVE_MOVER ? LIFT_DRIVE_MOVER : LIFT_DRIVE_HAND
 
 // Deciseconds to travel this many storeys with drive.
+/// Returns how long a trip of storeys takes with the given drive.
 /obj/structure/lift_platform/proc/travel_time(drive, storeys)
 	switch (drive_kind(drive))
 		if (LIFT_DRIVE_ELECTRIC)
@@ -262,11 +271,13 @@
 // ---- riding --------------------------------------------------------------------------
 
 // Storeys counted from the bottom of the shaft (1 is the bottom).
+/// Returns the label of the stop at level z among levels.
 /obj/structure/lift_platform/proc/storey_label(list/levels, z)
 	var/index = levels.Find(z)
 	return index ? "[building_storey_name(index)] stop" : "stop"
 
 // What on the platform's tile rides with it.
+/// Returns the movable things riding on the lift platform.
 /obj/structure/lift_platform/proc/riders()
 	. = list()
 	var/turf/T = get_turf(src)
@@ -285,6 +296,7 @@
 			carried -= M
 
 // Why the platform refuses to carry what is on it, or null.
+/// Returns the reason the platform cannot carry its load (too heavy), or null if it can.
 /obj/structure/lift_platform/proc/load_refusal(list/carried = null)
 	if (carries_heavy)
 		return null
@@ -296,6 +308,7 @@
 	return null
 
 // Moves the platform and its riders to level z. TRUE when it got there.
+/// Moves the platform and its load to level z. Returns FALSE if the stop is blocked.
 /obj/structure/lift_platform/proc/arrive(z, list/carried = null)
 	var/turf/here = get_turf(src)
 	var/turf/there = lift_turf_on(here, z)
@@ -323,6 +336,7 @@
 	return TRUE
 
 // Rides to level z, worked by user (the rider, or whoever called it).
+/// Starts a trip of the platform to level z for user. Returns FALSE if it cannot go.
 /obj/structure/lift_platform/proc/travel(mob/living/user, z, rider = TRUE)
 	if (moving || !z || z == src.z)
 		return FALSE
@@ -358,6 +372,7 @@
 	return finish_travel(user, z, levels)
 
 // Take one fresh snapshot after winding. Use it for both admission and arrival.
+/// Completes a trip to level z, moving the load and announcing the stop. Returns TRUE on success.
 /obj/structure/lift_platform/proc/finish_travel(mob/living/user, z, list/levels)
 	var/list/carried = riders()
 	var/refusal = load_refusal(carried)
@@ -434,6 +449,7 @@
 	lit_state = "lift_button_lit"
 
 // The platform of the shaft beside this call, on any level of its column.
+/// Returns the lift platform this call button is next to, or null if none is found.
 /obj/structure/lift_call/proc/find_platform()
 	var/turf/here = get_turf(src)
 	if (!here)

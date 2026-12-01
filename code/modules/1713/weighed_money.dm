@@ -105,6 +105,7 @@ var/global/list/weighed_metal_worth = list(
 
 // --- The barter mat ---------------------------------------------------------
 
+/// Returns text describing what each trader has offered on the mat, with the weighed silver value of their metal.
 /obj/structure/barter_mat/proc/weighed_offers_text()
 	tidy()
 	if (!traders.len)

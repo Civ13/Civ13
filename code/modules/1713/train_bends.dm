@@ -78,6 +78,7 @@
 
 // Looked at from the drive loop when the train could not step: TRUE when it
 // ran at bends too tight for it faster than a crawl and left the rails.
+/// Returns TRUE when the locomotive is taking a bend too tight for its speed and consist.
 /obj/structure/trains/locomotive/proc/tight_bend_check()
 	if (rail_speed <= TRAIN_BEND_CRAWL)
 		return FALSE

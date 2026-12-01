@@ -102,6 +102,7 @@
 		var/obj/item/weapon/attachment/A = new /obj/item/weapon/attachment/scope/iron_sights(src)
 		spawn_add_attachment(A, src)
 
+/// Rebuilds the overlays for the attached scope, barrel, magazine and underbarrel parts.
 /obj/item/weapon/gun/projectile/proc/update_attachment_icon()
 	overlays -= mag_image
 	overlays -= scope_image
@@ -152,6 +153,7 @@
 	if (folding_stock)
 		icon_state = folded ? "[base_icon]_folded" : "[base_icon]"
 
+/// Folds or extends the gun's stock for user, adjusting recoil.
 /obj/item/weapon/gun/projectile/proc/toggle_folding_stock(mob/user)
 	if (folded)
 		folded = FALSE
@@ -166,6 +168,7 @@
 	set_stock()
 	update_icon()
 
+/// Sets the gun's slot flags according to whether the stock is folded.
 /obj/item/weapon/gun/projectile/proc/set_stock()
 	if (folded)
 		slot_flags = SLOT_SHOULDER|SLOT_BELT
@@ -177,6 +180,7 @@
 /obj/item/weapon/gun/projectile/fallback_sprite_states()
 	return list(base_icon) + ..()
 
+/// Plays the cocking sound after a short delay for user.
 /obj/item/weapon/gun/projectile/proc/cock_gun(mob/user)
 	set waitfor = FALSE
 	if (cocked_sound)
@@ -184,6 +188,7 @@
 		if (user && loc) playsound(loc, cocked_sound, 75, TRUE)
 
 
+/// Returns TRUE when a live round is chambered or a next casing can be taken.
 /obj/item/weapon/gun/projectile/proc/has_next_projectile()
 
 	// a live round already in the chamber (a pumped or bolted shell) fires first (#6329)
@@ -236,6 +241,7 @@
 	..()
 	process_chambered()
 
+/// Handles the chambered round after firing, such as residue, ejecting or keeping the casing.
 /obj/item/weapon/gun/projectile/proc/process_chambered()
 	if (!chambered) return
 
@@ -272,6 +278,7 @@
 // join a heap of the same cartridge on the tile (item_heaps.dm), so a machine
 // gun firing from one spot leaves one object, not hundreds. A heap holds at most
 // CASINGS_PER_TILE casings; later ones are deleted. Live rounds are always kept.
+/// Drops spent casing C on the turf under the gun, or deletes it if there is none.
 /obj/item/weapon/gun/projectile/proc/drop_casing(obj/item/ammo_casing/C)
 	if (!C)
 		return
@@ -290,12 +297,14 @@
 	C.randomrotation()
 
 // Called only after a casing transfer into the internal loaded list.
+/// Hook called after casings were loaded internally. Does nothing by default.
 /obj/item/weapon/gun/projectile/proc/on_internal_casings_loaded()
 	return
 
 //Attempts to load A into src, depending on the type of thing being loaded and the load_method
 //Maybe this should be broken up into separate procs for each load method?
 /mob/var/next_load = -1
+/// Loads ammo A into the gun for user. Handles magazines, speed loaders and single casings.
 /obj/item/weapon/gun/projectile/proc/load_ammo(var/obj/item/A, mob/user)
 	if (gun_work_busy) return FALSE
 
@@ -406,6 +415,7 @@
 
 	update_icon()
 
+/// Returns TRUE when casing C can be loaded singly into the gun, telling user why when not.
 /obj/item/weapon/gun/projectile/proc/ammo_casing_fits(obj/item/ammo_casing/C, mob/user)
 	if (!(load_method & SINGLE_CASING))
 		to_chat(user, "<span class='warning'>You can't load \the [src] with a single casing!</span>")
@@ -422,6 +432,7 @@
 	return TRUE
 
 // Loose balls or shot that a cartridge is made from, offered to the gun they fit.
+/// Tells user to use gunpowder when they try loading loose projectile P into a gun that takes paper cartridges. Returns TRUE if hinted.
 /obj/item/weapon/gun/projectile/proc/loose_projectile_hint(obj/item/stack/ammopart/P, mob/user)
 	if (!P.resultpath || !ispath(P.resultpath, /obj/item/ammo_casing) || !(load_method & SINGLE_CASING))
 		return FALSE
@@ -432,6 +443,7 @@
 	return TRUE
 
 //attempts to unload  If allow_dump is set to FALSE, the speedloader unloading method will be disabled
+/// Unloads the magazine or the loaded rounds into the hands or onto the floor for user.
 /obj/item/weapon/gun/projectile/proc/unload_ammo(mob/user, var/allow_dump=1)
 	if (ammo_magazine)
 		user.put_in_hands(ammo_magazine)
@@ -462,6 +474,7 @@
 		to_chat(user, "<span class='warning'>[src] is empty.</span>")
 	update_icon()
 
+/// Swaps the magazine for A while keeping the chambered round, for user. Returns TRUE when done.
 /obj/item/weapon/gun/projectile/proc/tactical_reload(var/obj/item/A as obj, mob/user)
 	if (gun_work_busy) return FALSE
 	if(!can_tactical_reload)
@@ -524,6 +537,7 @@
 	else
 		..()
 
+/// Verb that toggles the grenade launcher on and off.
 /obj/item/weapon/gun/projectile/proc/set_gp()
 	set name = "Toggle Grenade Launcher"
 	set category = null
@@ -565,6 +579,7 @@
 		else
 			to_chat(user, "<i>Serial no. <b>[serial]</b></i>")
 
+/// Returns the total number of rounds in the gun, including magazine and chamber.
 /obj/item/weapon/gun/projectile/proc/getAmmo()
 	var/bullets = FALSE
 	if (loaded)
@@ -575,6 +590,7 @@
 		bullets += 1
 	return bullets
 
+/// Returns a vague description of how much ammo the gun has left, shown to the holder.
 /obj/item/weapon/gun/projectile/proc/inexactAmmo()
 	var/ammo = getAmmo()
 	var/message

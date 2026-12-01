@@ -83,6 +83,7 @@
 		return 0
 	return terrain_height_at(T) > terrain_height_at(standing) ? -1 : 0
 
+/// Lets user tamp the road at turf T with the rammer. Returns TRUE when done.
 /obj/item/weapon/stone_rammer/proc/tamp(turf/T, mob/user)
 	var/problem = road_tamping_problem(T)
 	if (problem)

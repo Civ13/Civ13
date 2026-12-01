@@ -80,6 +80,7 @@
 	. = ..()
 	bumped = FALSE //can hit all mobs in a tile. pellets is decremented inside attack_mob so this should be fine.
 
+/// Returns how many pellets remain at distance, losing some per range step.
 /obj/item/projectile/bullet/pellet/proc/get_pellets(var/distance)
 	var/pellet_loss = round((distance - 1)/range_step) //pellets lost due to distance
 	return max(pellets - pellet_loss, 1)

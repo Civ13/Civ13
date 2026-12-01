@@ -10,6 +10,7 @@
 /obj/item/weapon/storage/var/merges_stacks = TRUE
 
 // The stacks in S that W may top up for user.
+/// Returns the stacks in this storage that stack W could merge into for user.
 /obj/item/weapon/storage/proc/stack_merge_targets(obj/item/W, mob/user)
 	. = list()
 	if (!merges_stacks)
@@ -45,12 +46,14 @@
 	return S.stack_merge_room(ST, user) >= ST.amount
 
 // How many of W the stacks already in S can take.
+/// Returns how many more units of stack W the storage's existing stacks can take.
 /obj/item/weapon/storage/proc/stack_merge_room(obj/item/W, mob/user)
 	. = 0
 	for (var/obj/item/stack/other in stack_merge_targets(W, user))
 		. += other.max_amount - other.amount
 
 // Tops up matching stacks. TRUE when all of W went in (W is then deleted).
+/// Merges stack W into matching stacks in the storage. Returns TRUE when something merged.
 /obj/item/weapon/storage/proc/merge_stack_in(obj/item/W, mob/user, prevent_warning = FALSE)
 	var/obj/item/stack/ST = W
 	if (!istype(ST))

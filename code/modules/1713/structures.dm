@@ -244,6 +244,7 @@
 
 ///////CHAIN-LINK FENCE PROC AND DEFINES/////////////
 
+/// Updates the fence's icon and density for the size of the hole cut in it.
 /obj/structure/grille/chainlinkfence/proc/update_cut_status()
 	if(!cuttable)
 		return
@@ -298,6 +299,7 @@
 		toggle(user)
 	return TRUE
 
+/// Opens or closes the fence gate for user.
 /obj/structure/grille/chainlinkfence/door/proc/toggle(mob/user)
 	switch(open)
 		if(FALSE)
@@ -316,6 +318,7 @@
 	update_door_status()
 	playsound(src, 'sound/machines/click.ogg', 100, 1)
 
+/// Updates the gate's density and icon for whether it is open.
 /obj/structure/grille/chainlinkfence/door/proc/update_door_status()
 	switch(open)
 		if(FALSE)
@@ -325,6 +328,7 @@
 			density = FALSE
 			icon_state = "chainlinkfence_door_open"
 
+/// Returns TRUE when user may open the gate. Always TRUE by default.
 /obj/structure/grille/chainlinkfence/door/proc/can_open(mob/user)
 	return TRUE
 
@@ -580,6 +584,7 @@
 	name = "plastic pipe junction"
 	icon_state = "s_pipe_connection3_thin"
 
+/// Dismantles the plastic pipe into a plastic sheet. Returns TRUE on success.
 /obj/structure/props/piping/small/plastic/proc/dismantle_plastic_pipe()
 	var/turf/site = get_turf(src)
 	if(gcDestroyed || gc_destroyed || !site)
@@ -1329,6 +1334,7 @@
 			return TRUE
 	return FALSE
 
+/// Sets the flag's cloth colour, symbol and symbol colour and redraws it.
 /obj/structure/flag/pole/custom/proc/apply_design(new_flagcolor, new_symbol, new_symbolcolor)
 	flagcolor = new_flagcolor
 	symbol = new_symbol
@@ -1342,6 +1348,7 @@
 	overlays = list(flag, border, csymbol)
 
 // C13POLE/1/<cloth colour>/<symbol>/<symbol colour>, or null.
+/// Returns the shareable design code of the flag, or null if it has no valid design.
 /obj/structure/flag/pole/custom/proc/design_code()
 	var/cloth = design_code_colour_out(flagcolor)
 	var/mark = design_code_colour_out(symbolcolor)
@@ -1442,6 +1449,7 @@
 
 // The wall menu and build wait sleep, so a lagged repeat click can reach here
 // after the first build already used this frame. Pay only for a live frame.
+/// Takes the payment of cost from item W held by H for building. Returns TRUE if paid.
 /obj/structure/wallframe/proc/pay_for_build(obj/item/W, mob/living/human/H, cost)
 	if (QDELETED(src) || QDELETED(W) || QDELETED(H) || W.loc != H)
 		return FALSE
@@ -1742,6 +1750,7 @@
 
 // A load replaces the constructor's holder with the saved one; bind whichever
 // holder the mount now contains back to the mount and its torch/lantern rules.
+/// Makes sure the torch stand has an internal storage holding one small item, creating it if needed.
 /obj/structure/torch_stand/proc/ensure_storage()
 	if (!storage || QDELETED(storage) || storage.loc != src)
 		storage = null

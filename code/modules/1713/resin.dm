@@ -84,6 +84,7 @@
 		return
 	return ..()
 
+/// Melts resin into the hot open container RG for user. Returns TRUE on success.
 /obj/item/stack/material/resin/proc/resin_melt(obj/item/weapon/reagent_containers/RG, mob/user)
 	if (!RG.is_open_container() || !RG.reagents)
 		to_chat(user, SPAN_WARNING("Open \the [RG] first."))
@@ -102,16 +103,20 @@
 
 /obj/structure/wild/tree/live_tree/pine/var/tmp/resin_tapped_at = null // world.time of the last tap
 
+/// Returns TRUE when the pine was tapped recently and is still bled out.
 /obj/structure/wild/tree/live_tree/pine/proc/resin_bled_out()
 	return !isnull(resin_tapped_at) && world.time < resin_tapped_at + RESIN_TAP_WAIT
 
+/// Returns TRUE when the pine is healthy and clean enough to be tapped for resin.
 /obj/structure/wild/tree/live_tree/pine/proc/resin_tree()
 	return health > 0 && radiation < 15
 
 // The waits, as procs so a test fixture can stand in for do_after.
+/// Waits for H to finish tapping the pine. Returns TRUE if not interrupted.
 /obj/structure/wild/tree/live_tree/pine/proc/resin_tap_wait(mob/living/human/H)
 	return do_after(H, RESIN_TAP_TIME, src)
 
+/// Waits for H to finish cooking resin at source. Returns TRUE if not interrupted.
 /obj/item/weapon/reagent_containers/proc/resin_cook_wait(mob/living/human/H, atom/source)
 	return do_after(H, RESIN_COOK_TIME, source)
 

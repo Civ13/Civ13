@@ -67,6 +67,7 @@
 	return ..()
 
 // Takes damage off the suit's integrity. Returns TRUE when this tore it open.
+/// Wears the suit down by amount. Returns TRUE when it has no integrity left.
 /obj/item/clothing/suit/pressure_suit/proc/wear_down(amount)
 	if (amount <= 0 || integrity <= 0)
 		return FALSE
@@ -96,10 +97,12 @@
 	to_chat(user, SPAN_NOTICE("About [round(air_seconds / 60)] minute\s of air left."))
 
 // The oxygen (kPa-tiles of a habitat ledger) that tops this tank up.
+/// Returns the amount of oxygen needed to fill the tank.
 /obj/item/pressure_tank/proc/refill_need()
 	return max(0, SUIT_TANK_SECONDS - air_seconds) * HABITAT_BREATH_PER_SECOND
 
 // Adds air bought with this much oxygen; returns the oxygen used.
+/// Refills the tank from the given oxygen. Returns the amount used.
 /obj/item/pressure_tank/proc/refill(oxygen)
 	var/used = min(max(0, oxygen), refill_need())
 	air_seconds = min(SUIT_TANK_SECONDS, air_seconds + used / HABITAT_BREATH_PER_SECOND)
@@ -119,6 +122,7 @@
 		return TRUE
 	return ..()
 
+/// Uses this patch on suit S as user, after a delay. Returns TRUE when it patched the suit.
 /obj/item/pressure_suit_patch/proc/patch(obj/item/clothing/suit/pressure_suit/S, mob/user)
 	if (!istype(S))
 		return FALSE

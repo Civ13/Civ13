@@ -46,12 +46,14 @@
 		offset_mover = null
 	return ..()
 
+/// Returns the vehicle's offset mover, creating it if needed.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_mover()
 	if (!offset_mover)
 		offset_mover = new /datum/vehicle_offset/axis(src)
 	return offset_mover
 
 // TRUE when a cargo trailer is hitched behind (it follows a tile at a time).
+/// Returns TRUE when a rover trailer is hitched to this vehicle.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_has_trailer()
 	for (var/obj/structure/closet/crate/rover_trailer/T in rover_trailers)
 		if (T.hitch == src)
@@ -59,6 +61,7 @@
 	return FALSE
 
 // TRUE while this vehicle should roll by pixels right now.
+/// Returns TRUE when the vehicle should move by pixel offsets right now.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_drives()
 	// An aircraft's controls sit inside one of her frames.
 	if (!offset_drive || !(isturf(loc) || istype(loc, /obj/structure/vehicleparts/frame)) || persistence_save_in_progress || transforming_vehicle)
@@ -69,6 +72,7 @@
 	return O.watched()
 
 // The way it rolls: the way it faces, or backwards in reverse.
+/// Returns the direction the vehicle is heading, accounting for reversing.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_heading()
 	return reverse ? OPPOSITE_DIR(dir) : dir
 
@@ -76,6 +80,7 @@
 // Someone filed on a frame tile whose centre is off the body as it is drawn
 // (just stepped off, or not yet aboard) is left alone, and anything that has
 // left the frames is dropped where it is drawn.
+/// Syncs the offset mover with the parts and passengers aboard the vehicle.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_sync()
 	var/datum/vehicle_offset/axis/O = vehicle_offset_mover()
 	add_transporting(FALSE)
@@ -116,6 +121,7 @@
 			vehicle_offset_refile(A)
 
 // Back to whole tiles: square on its tiles, nobody carried.
+/// Stops pixel movement, snaps the vehicle to its tile and drops everything it carried.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_release()
 	offset_coast = 0
 	if (!offset_mover)
@@ -125,18 +131,21 @@
 		offset_mover.drop(A, TRUE)
 
 // Drops a leftover offset once the vehicle is back on whole tiles.
+/// Releases the offset state if the vehicle is off its tile or carrying anything.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_settle()
 	if (offset_mover && (offset_mover.ox || offset_mover.oy || offset_mover.carried.len))
 		vehicle_offset_release()
 
 // Squares it on its tiles for a whole-tile move of its own (a change of
 // level), keeping any coast so a moving vehicle rolls on afterwards.
+/// Settles the vehicle onto its tile while keeping its coasting speed.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_square()
 	var/coast = offset_coast
 	vehicle_offset_settle()
 	offset_coast = coast
 
 // Ticks of time since the last pixel tick: 1 to 4, 1 after a rest.
+/// Returns the number of ticks since the last offset update, treating odd gaps as one tick.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_ticks()
 	var/ticks = (world.time - offset_last_tick) / world.tick_lag
 	if (ticks < 1 || ticks > 4)
@@ -145,6 +154,7 @@
 	return ticks
 
 // Pixels still to roll along the heading to stand square on a tile again.
+/// Returns how far the vehicle is from a square tile position along its heading.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_to_square()
 	if (!offset_mover)
 		return 0
@@ -163,6 +173,7 @@
 	return d < 0 ? -d : VEHICLE_OFFSET_TILE - d
 
 // One tick of pixel driving. Returns the delay before the next one, or 0 when it has stopped.
+/// Runs one tick of pixel movement for the vehicle.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_tick()
 	vehicle_offset_sync()
 	var/ticks = vehicle_offset_ticks()
@@ -195,11 +206,13 @@
 	return world.tick_lag
 
 // Deciseconds a tile takes at its pace now: the tile loop's step interval.
+/// Returns the delay for crossing one tile at the vehicle's current speed.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_tile_time()
 	return vehicle_m_delay + 1
 
 // Refused at the tiles ahead. Returns the delay before the next tick, or 0
 // when it has stopped. On the ground that is the tile loop's stop.
+/// Handles the vehicle being blocked, stopping it and throwing riders off if it was going fast. Returns 0.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_blocked(speed_before, d)
 	// A crash or a stall at speed throws riders off the roof, as on whole tiles.
 	if (!offset_quiet_stop && speed_before >= 2)
@@ -230,6 +243,7 @@
 		return
 	addtimer(CALLBACK(src, PROC_REF(vehicle_offset_next)), delay)
 
+/// Schedules the next movement step if the vehicle is still in gear or rolling, otherwise settles it.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_next()
 	movement_processes--
 	if (QDELETED(src))
@@ -260,6 +274,7 @@
 		. = vehicle_offset_filter_transporting()
 
 // Drops from transporting whatever the offset does not carry. Returns the count left.
+/// Removes from the transporting list anything the offset mover is not carrying. Returns the remaining count.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_filter_transporting()
 	if (offset_committing && offset_mover)
 		for (var/atom/movable/M in transporting.Copy())
@@ -268,12 +283,14 @@
 	return transporting.len
 
 // TRUE while it should roll no further than the next square (ships coming about).
+/// Returns TRUE when the vehicle should hold for something. FALSE by default.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_hold()
 	return FALSE
 
 // Its own checks for the tiles it starts to overlap, before do_vehicle_check()
 // (a ship's sails and the wind). FALSE stops it. A broken wheel stops it, as
 // before each step of the tile loop.
+/// Checks the way ahead for the vehicle, stopping it if a wheel is broken. Returns TRUE when it may continue.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_tile_ahead()
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		if (W.broken)
@@ -291,6 +308,7 @@
 	return ..()
 
 // After a tile step under the offset: what the tile loop does after its own step.
+/// Updates wheel icons and the vehicle's pace after it has stepped.
 /obj/structure/vehicleparts/axis/proc/vehicle_offset_stepped()
 	for (var/obj/structure/vehicleparts/movement/W in wheels)
 		W.update_icon()

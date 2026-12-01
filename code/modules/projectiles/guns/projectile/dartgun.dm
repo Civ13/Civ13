@@ -193,6 +193,7 @@
 	..()
 
 //fills the given dart with reagents
+/// Fills dart with reagents from the mixed beakers.
 /obj/item/weapon/gun/projectile/dartgun/proc/fill_dart(var/obj/item/projectile/bullet/chemdart/dart)
 	if(mixing.len)
 		var/mix_amount = dart.reagent_amount/mixing.len
@@ -227,6 +228,7 @@
 			panel_row("Shots", shots ? "[shots] remaining" : "Empty", shots ? null : "warn", list(panel_button("Eject", "eject_cart"))))))
 	open_panel(user, "[name] mixing control", 440, 380, sections, ui = ui, force_open = force_open)
 
+/// Returns TRUE when beaker B is selected for mixing.
 /obj/item/weapon/gun/projectile/dartgun/proc/check_beaker_mixing(var/obj/item/B)
 	if(!mixing || !beakers)
 		return FALSE
@@ -237,6 +239,7 @@
 
 // Resolve only against the containers still attached to this gun. Stale panel
 // actions must not be interpreted as positions in a reordered list.
+/// Returns the attached beaker matching beaker_ref, or null.
 /obj/item/weapon/gun/projectile/dartgun/proc/attached_beaker_with_ref(beaker_ref)
 	for (var/obj/item/weapon/reagent_containers/B in beakers)
 		if (!QDELETED(B) && B.loc == src && "\ref[B]" == beaker_ref)

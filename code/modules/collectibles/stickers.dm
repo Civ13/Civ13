@@ -1102,10 +1102,12 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 		sticker_id = _sticker_id
 	update_appearance()
 
+/// Returns this sticker's registry datum, or null if it has no sticker id.
 /obj/item/sticker/proc/get_sticker_datum()
 	if(sticker_id)
 		return GLOB.sticker_registry[sticker_id]
 
+/// Updates the sticker's name, description and icon from its registry datum, or marks it blank if unknown.
 /obj/item/sticker/proc/update_appearance()
 	var/datum/sticker/S = get_sticker_datum()
 	if(S)
@@ -1161,6 +1163,7 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 		stickers = initial_ids.Copy()
 	update_pile()
 
+/// Refreshes the pile's name and description. An empty pile is deleted and a single sticker becomes a lone sticker.
 /obj/item/sticker_pile/proc/update_pile()
 	if(!length(stickers))
 		qdel(src)
@@ -1172,6 +1175,7 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 	name = "pile of [length(stickers)] stickers"
 	desc = "A messy stack of [length(stickers)] collectible stickers. Use it to pull one out."
 
+/// Adds sticker S to the pile and deletes the item.
 /obj/item/sticker_pile/proc/add_sticker(obj/item/sticker/S)
 	if(!istype(S) || !S.sticker_id) return
 	stickers += S.sticker_id
@@ -1193,6 +1197,7 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 		return remove_sticker_prompt(user)
 	return ..()
 
+/// Asks user which sticker to pull out of the pile and removes it.
 /obj/item/sticker_pile/proc/remove_sticker_prompt(mob/user)
 	if(!length(stickers)) return
 	
@@ -1344,6 +1349,7 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 		new /obj/item/sticker(get_turf(src), pick(pool))
 	qdel(src)
 
+/// Builds a weighted list of sticker ids, repeating each by its rarity weight.
 /obj/effect/spawner/sticker_single/proc/build_pool()
 	var/list/pool = list()
 	for(var/id in GLOB.sticker_registry)

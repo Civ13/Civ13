@@ -30,14 +30,17 @@
 	return ..()
 
 // The chart this console steers on. The base console has none.
+/// Returns the chart this helm reads. Overridden by subtypes; null by default.
 /obj/structure/chart_helm/proc/chart()
 	return null
 
+/// Returns the craft the helm stands on.
 /obj/structure/chart_helm/proc/helm_craft()
 	return craft_at(get_turf(src))
 
 // The token this console steers, put on its chart the first time it is asked
 // for: at the saved place, or the middle of the chart.
+/// Returns the helm's chart token, creating or refreshing it for the current chart and craft. Null if there is no chart.
 /obj/structure/chart_helm/proc/helm_token()
 	var/datum/chart/C = chart()
 	if (!C)
@@ -76,17 +79,21 @@
 
 // Orders a subtype adds to the console's menu, what each does, and a call
 // before any order is carried out.
+/// Returns extra order choices offered to H at this helm. Empty by default.
 /obj/structure/chart_helm/proc/extra_orders(mob/living/human/H)
 	return list()
 
+/// Hook for carrying out an extra order choice by H. Does nothing by default.
 /obj/structure/chart_helm/proc/extra_order(mob/living/human/H, choice)
 	return
 
+/// Hook called after H gives a helm order choice. Does nothing by default.
 /obj/structure/chart_helm/proc/ordered(mob/living/human/H, choice)
 	return
 
 // The chart as the console shows it: her place and motion, then every
 // contact her sensors make out with its distance and bearing.
+/// Returns the console's text readout: position, motion, interference, hazards and contacts.
 /obj/structure/chart_helm/proc/read_text()
 	var/datum/chart_token/T = helm_token()
 	if (!T)

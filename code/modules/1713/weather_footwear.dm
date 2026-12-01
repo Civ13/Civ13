@@ -31,6 +31,7 @@
 	if (traits.len)
 		to_chat(user, SPAN_NOTICE("[jointext(traits, " ")]"))
 
+/// Returns the list of notes about how these shoes behave in snow and mud.
 /obj/item/clothing/shoes/proc/footwear_trait_notes()
 	. = list()
 	if (snow_mult <= 0.4)

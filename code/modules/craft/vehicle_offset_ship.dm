@@ -26,6 +26,7 @@
 
 // Her movement loop while she sails by pixels. TRUE when it has handled the
 // loop; FALSE hands it to the tile loop.
+/// Runs the pixel-offset movement loop for the ship. Returns TRUE when it handled the loop.
 /obj/structure/vehicleparts/axis/ship/proc/ship_offset_movementloop()
 	if (!offset_drive || movement_processes || !(moving || offset_coast > 0))
 		return FALSE
@@ -101,6 +102,7 @@
 	return ..()
 
 // Makes the held turn, now that she is square (or back on whole tiles).
+/// Carries out any pending ship turn immediately. Returns the result of the turn.
 /obj/structure/vehicleparts/axis/ship/proc/ship_offset_turn_now()
 	if (!offset_turn)
 		return FALSE

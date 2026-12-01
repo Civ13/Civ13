@@ -720,6 +720,7 @@
 	retrieve()
 
 // Alt-click bypasses the verb's range limit, so retrieval checks reach itself.
+/// Returns TRUE when user is a human able to retrieve the folded launcher next to it.
 /obj/item/weapon/gun/projectile/automatic/stationary/atgm/foldable/proc/can_retrieve(mob/user)
 	return ishuman(user) && !QDELETED(src) && !user.incapacitated() && user.Adjacent(src)
 

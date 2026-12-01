@@ -13,8 +13,10 @@
 /obj/item/organ/lungs/set_dna(var/datum/dna/new_dna)
 	..()
 
+/// Hook for breathing in the given breath mixture. Does nothing by default.
 /obj/item/organ/lungs/proc/handle_breath(datum/gas_mixture/breath)
 	return
+/// Hook for temperature effects of the given breath mixture. Does nothing by default.
 /obj/item/organ/lungs/proc/handle_temperature_effects(datum/gas_mixture/breath)
 	return
 

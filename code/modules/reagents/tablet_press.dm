@@ -170,6 +170,7 @@
 	tablet_action = null
 	flags &= ~OPENCONTAINER // Clear the legacy open-container flag on restore.
 
+/// Returns TRUE when user can operate the tablet press and knows the pharmacology research.
 /obj/structure/chem_master/tablet_press/proc/can_operate(mob/living/human/user)
 	if (gcDestroyed || gc_destroyed || !anchored || !user || user.stat || user.restrained() || !tablet_press_year_allowed())
 		return FALSE
@@ -237,6 +238,7 @@
 	updateUsrDialog()
 	return TRUE
 
+/// Moves reagents from source to target for user, paying the cost. Returns TRUE on success.
 /obj/structure/chem_master/tablet_press/proc/move_stock(mob/living/human/user, datum/reagents/source, datum/reagents/target, list/cost)
 	if (tablet_action || !can_operate(user))
 		return FALSE
@@ -248,6 +250,7 @@
 	qdel(action)
 	return success
 
+/// Presses a tablet from the loaded reagents for user. Returns TRUE on success.
 /obj/structure/chem_master/tablet_press/proc/press_tablet(mob/living/human/user)
 	if (tablet_action || !can_operate(user))
 		return FALSE

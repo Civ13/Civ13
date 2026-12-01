@@ -164,6 +164,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 /obj/structure/window/classic/stained/persistence_runtime_var(key)
 	return key == "overlays" || ..()
 
+/// Returns the stained glass canvas held in this window, if any.
 /obj/structure/window/classic/stained/proc/held_canvas()
 	return locate(/obj/item/canvas/stained_glass) in contents
 
@@ -178,6 +179,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 	name = C && C.title ? "\"[C.title]\" (stained glass)" : initial(name)
 
 // Lit from behind: daylight on one side, a roofed room on the other.
+/// Returns TRUE when daylight is shining on the window from outside toward an indoor side.
 /obj/structure/window/classic/stained/proc/lit_from_behind()
 	if (time_of_day2luminosity[time_of_day] < time_of_day2luminosity["Early Morning"])
 		return FALSE
@@ -196,6 +198,7 @@ var/global/list/stained_glass_windows // lazy; laid stained windows, for the tim
 			inside = TRUE
 	return outside && inside
 
+/// Updates the window's coloured light, which glows only when it holds a canvas and is lit from behind.
 /obj/structure/window/classic/stained/proc/daylight_glow()
 	var/obj/item/canvas/stained_glass/C = held_canvas()
 	var/colour = C ? stained_glass_glow_colour(C.small) : null

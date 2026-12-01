@@ -29,6 +29,7 @@ var/global/list/rock_art_icon_cache = list()
 	w_class = ITEM_SIZE_HUGE
 
 // Only the paint, with the bare rock left clear.
+/// Returns the cached icon of the rock art canvas, building it if needed.
 /obj/item/canvas/rock/proc/rock_icon()
 	if (!small)
 		return null
@@ -68,9 +69,11 @@ var/global/list/rock_art_icon_cache = list()
 /obj/structure/rock_art/persistence_runtime_var(key)
 	return key == "overlays" || ..()
 
+/// Returns the rock art canvas held in this structure, if any.
 /obj/structure/rock_art/proc/held_canvas()
 	return locate(/obj/item/canvas/rock) in contents
 
+/// Positions the rock art on its wall according to its direction.
 /obj/structure/rock_art/proc/place()
 	pixel_x = 0
 	pixel_y = 0

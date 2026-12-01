@@ -22,11 +22,13 @@
 #define BERTH_GATE_REACH 24
 
 // TRUE when this berth lets hull floors stand on T off the water.
+/// Returns TRUE when turf T counts as ground at this berth. FALSE by default.
 /obj/structure/proc/berth_ground(turf/T)
 	return FALSE
 
 // Why a hull of these tiles, her bow to heading, cannot be commissioned at
 // this berth, or null.
+/// Returns the reason this berth refuses to commission a hull on turfs facing heading, or null. Null by default.
 /obj/structure/proc/berth_commission_refusal(list/turfs, heading)
 	return null
 

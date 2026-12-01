@@ -108,15 +108,18 @@ var/global/list/deck_berths = list()
 	return S ? "a davit of the [S.name]" : "a boat davit"
 
 // The ship whose deck it stands on, or null.
+/// Returns the ship craft whose deck the davit stands on.
 /obj/structure/berth/deck/proc/ship()
 	return craft_at(get_turf(src))
 
 // The way the cradle lies from the davit.
+/// Returns the direction the cradle extends, defaulting to south if not cardinal.
 /obj/structure/berth/deck/proc/ahead()
 	return (dir in cardinal) ? dir : SOUTH
 
 // The tiles of the cradle: berth_length rows ahead of the davit, each
 // berth_beam tiles to the right of that way. Fewer at the edge of the map.
+/// Returns the list of deck turfs that make up the cradle.
 /obj/structure/berth/deck/proc/cradle()
 	. = list()
 	var/way = ahead()
@@ -157,6 +160,7 @@ var/global/list/deck_berths = list()
 	return box
 
 // The vehicle standing wholly in the cradle, or null.
+/// Returns the vehicle axis sitting wholly inside the cradle, or null.
 /obj/structure/berth/deck/proc/vehicle_in()
 	var/list/cells = cradle()
 	var/list/seen = list()
@@ -176,9 +180,11 @@ var/global/list/deck_berths = list()
 	return null
 
 // The vehicle the davit holds: one wholly in the cradle of a davit on a ship.
+/// Returns the vehicle held in the cradle, if the davit is on a ship.
 /obj/structure/berth/deck/proc/held()
 	return ship() ? vehicle_in() : null
 
+/// Releases the current occupant craft from the cradle.
 /obj/structure/berth/deck/proc/let_go()
 	var/datum/craft/C = occupant
 	occupant = null
@@ -191,6 +197,7 @@ var/global/list/deck_berths = list()
 
 // Looks at the cradle and sets who lies in it. Returns the craft berthed
 // here now, or null.
+/// Re-checks what the cradle holds and updates the occupant. Returns the craft now held, or null.
 /obj/structure/berth/deck/proc/refresh()
 	var/datum/craft/parent = ship()
 	var/obj/structure/vehicleparts/axis/A = parent ? vehicle_in() : null
@@ -211,6 +218,7 @@ var/global/list/deck_berths = list()
 
 // The level her waterline is on: where a boat is hoisted from and lowered
 // to. A davit may stand on a deck above it.
+/// Returns the z level of the sea the ship floats on.
 /obj/structure/berth/deck/proc/sea_z()
 	var/datum/craft/parent = ship()
 	var/turf/O = (parent && parent.body) ? parent.body.origin() : null
@@ -238,6 +246,7 @@ var/global/list/deck_berths = list()
 	return null
 
 // Why the davit cannot work at all, or null.
+/// Returns the reason the cradle cannot be worked (off the deck, over the edge, below the waterline), or null.
 /obj/structure/berth/deck/proc/cradle_refusal()
 	var/datum/craft/parent = ship()
 	if (!parent || !parent.body)
@@ -256,6 +265,7 @@ var/global/list/deck_berths = list()
 
 // Why this character may not work the davit, or null. A ship nobody
 // registered is worked by anyone.
+/// Returns the reason H may not work the davit (not of the ship's crew), or null.
 /obj/structure/berth/deck/proc/hand_refusal(mob/living/human/H)
 	var/datum/craft/parent = ship()
 	var/datum/craft_register/R = parent ? parent.register : null
@@ -265,6 +275,7 @@ var/global/list/deck_berths = list()
 
 // Plans hoisting a boat into the cradle. Returns list(dx, dy) or, in plain
 // words, why not. Writes nothing.
+/// Checks whether boat axis A can be hoisted into the cradle. Returns a refusal text, or the plan list when it can.
 /obj/structure/berth/deck/proc/hoist_plan(obj/structure/vehicleparts/axis/A)
 	var/why = cradle_refusal()
 	if (why)
@@ -302,6 +313,7 @@ var/global/list/deck_berths = list()
 
 // Plans lowering the held vehicle over the side that way. Returns
 // list(dx, dy, z) or why not. Writes nothing.
+/// Checks whether the held boat A can be lowered in direction way. Returns a refusal text, or the plan list when it can.
 /obj/structure/berth/deck/proc/launch_plan(obj/structure/vehicleparts/axis/A, way)
 	var/datum/craft/parent = ship()
 	if (!parent || !parent.body)
@@ -341,6 +353,7 @@ var/global/list/deck_berths = list()
 	return "there is no open water within reach to the [dir2text(way)]"
 
 // The boats that lie where the davit could hoist them: name = axis.
+/// Returns the boats within reach of the davit that can be hoisted, keyed by label.
 /obj/structure/berth/deck/proc/boats_in_reach()
 	. = list()
 	var/on = sea_z()
@@ -359,6 +372,7 @@ var/global/list/deck_berths = list()
 	return .
 
 // Moves the boat by the plan and makes it fast in the cradle.
+/// Hoists boat A into the cradle. Returns a refusal text on failure, or null on success.
 /obj/structure/berth/deck/proc/hoist(obj/structure/vehicleparts/axis/A)
 	var/list/plan = hoist_plan(A)
 	if (!islist(plan))
@@ -374,6 +388,7 @@ var/global/list/deck_berths = list()
 	return null
 
 // Lowers the held vehicle over that side and lets it go.
+/// Lowers the held boat into the sea in direction way. Returns a refusal text on failure, or null on success.
 /obj/structure/berth/deck/proc/launch(way)
 	var/obj/structure/vehicleparts/axis/A = held()
 	if (!A)
@@ -387,6 +402,7 @@ var/global/list/deck_berths = list()
 	refresh()
 	return null
 
+/// Returns a text summary of the cradle, its occupant and why it cannot be worked.
 /obj/structure/berth/deck/proc/status_text()
 	var/list/lines = list()
 	var/why = cradle_refusal()
@@ -405,6 +421,7 @@ var/global/list/deck_berths = list()
 	to_chat(user, status_text())
 
 // Shows the cradle's tiles for a few seconds.
+/// Briefly marks the cradle tiles with path effects.
 /obj/structure/berth/deck/proc/mark_cradle()
 	var/list/marks = list()
 	for (var/turf/T in cradle())
@@ -482,6 +499,7 @@ var/global/list/deck_berths = list()
 				work(H, held(), sides[choice])
 
 // The lift itself: the wait, the check again and the move.
+/// Has H work the capstan to hoist boat A aboard, or to lower it toward way. Returns TRUE on success.
 /obj/structure/berth/deck/proc/work(mob/living/human/H, obj/structure/vehicleparts/axis/A, way)
 	if (!A || hoisting)
 		return FALSE
@@ -508,6 +526,7 @@ var/global/list/deck_berths = list()
 	var/tmp/obj/structure/berth/deck/cradle
 
 // The davit whose cradle holds this vehicle, or null.
+/// Returns the deck davit cradle this vehicle currently sits in, or null.
 /obj/structure/vehicleparts/axis/proc/in_cradle()
 	if (cradle && (QDELETED(cradle) || cradle.held() != src))
 		cradle = null

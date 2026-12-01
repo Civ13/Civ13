@@ -42,6 +42,7 @@
 
 // How deep below the surface a level at underground depth lies. On a land the
 // two are the same; a mine's first floor lies at its top depth (mine_world.dm).
+/// Returns the true depth for the given depth on this map. Unchanged by default.
 /obj/map_metadata/proc/underground_true_depth(depth)
 	return depth
 

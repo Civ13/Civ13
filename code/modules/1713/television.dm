@@ -55,6 +55,7 @@ var/global/list/civ_tv_receivers = list()
 	civ_tv_cameras -= src
 	return ..()
 
+/// Returns the thing the camera sees from, the camera itself if fixed or its wearer if portable, or null.
 /obj/item/tv_camera/proc/camera_eye()
 	if (!portable) return isturf(loc) && anchored ? src : null
 	var/obj/item/clothing/head/H = loc
@@ -62,6 +63,7 @@ var/global/list/civ_tv_receivers = list()
 	var/mob/living/human/wearer = H.loc
 	return istype(wearer) && wearer.head == H && wearer.stat != DEAD ? wearer : null
 
+/// Returns TRUE when the camera is registered, enabled, undamaged and has a view.
 /obj/item/tv_camera/proc/operational()
 	return !retired && !QDELETED(src) && (src in civ_tv_cameras) && civ_telecom_era_allowed(type) && enabled && camera_health > 0 && camera_eye() && (portable ? battery_charge > 0 : draw_cable_power())
 
@@ -73,6 +75,7 @@ var/global/list/civ_tv_receivers = list()
 	to_chat(user, SPAN_NOTICE("Visible television camera, frequency [frequency]. [length(network_id) ? "Paired to a station." : "Not paired."] [enabled ? "The red power light is on." : "Switched off."]"))
 	if (portable) to_chat(user, "Battery: [round(battery_charge)]/1000.")
 
+/// Returns TRUE when H can reach and configure the camera.
 /obj/item/tv_camera/proc/can_configure(mob/living/human/H)
 	var/turf/T = get_turf(src)
 	return T && istype(H) && (loc == H || isturf(loc)) && H.stat == CONSCIOUS && H.can_use_hands() && H.z == T.z && get_dist(H, src) <= 1
@@ -129,6 +132,7 @@ var/global/list/civ_tv_receivers = list()
 	camera_health -= P.damage
 	if (camera_health <= 0) qdel(src)
 
+/// Verb that removes the television camera from this headgear and puts it in the user's hands.
 /obj/item/clothing/head/proc/remove_tv_camera()
 	set name = "Remove Television Camera"
 	set category = null
@@ -169,6 +173,7 @@ var/global/list/civ_tv_receivers = list()
 		return
 	return ..()
 
+/// Pairs camera C held by H to this television station. Returns TRUE on success.
 /obj/structure/telecom/station/tv/proc/pair_camera(mob/living/human/H, obj/item/tv_camera/C)
 	if (!can_present(H) || !H.can_use_hands() || !C || C.loc != H || !civ_telecom_era_allowed(type)) return FALSE
 	if (!length(tv_network_id)) tv_network_id = md5("[world.realtime]-[rand(1,1000000000)]-\ref[src]")
@@ -178,10 +183,12 @@ var/global/list/civ_tv_receivers = list()
 	civ_tick_tv_views()
 	return TRUE
 
+/// Returns TRUE when camera C is paired to this station, on its frequency, in range and working.
 /obj/structure/telecom/station/tv/proc/camera_available(obj/item/tv_camera/C)
 	var/turf/T = get_turf(C)
 	return T && C && !QDELETED(C) && length(tv_network_id) && C.network_id == tv_network_id && C.frequency == frequency && T.z == z && get_dist(src, T) <= 60 && C.operational()
 
+/// Asks H which paired camera to put on air and starts the broadcast.
 /obj/structure/telecom/station/tv/proc/prompt_video(mob/living/human/H)
 	if (!can_present(H)) return
 	var/list/options = list()
@@ -194,6 +201,7 @@ var/global/list/civ_tv_receivers = list()
 	var/choice = player_input(H, "Put a paired camera on air", name, null, "anything", options, TRUE)
 	if (choice && can_present(H) && H.can_use_hands()) start_video(options[choice])
 
+/// Puts camera C on air from this station. Returns TRUE on success.
 /obj/structure/telecom/station/tv/proc/start_video(obj/item/tv_camera/C)
 	if (!operational() || !has_antenna() || !camera_available(C)) return FALSE
 	stop_video()
@@ -203,9 +211,11 @@ var/global/list/civ_tv_receivers = list()
 	video_desk_origin = get_turf(src)
 	return TRUE
 
+/// Returns TRUE when the station can still broadcast its camera feed.
 /obj/structure/telecom/station/tv/proc/video_available()
 	return operational() && has_antenna() && get_turf(src) == video_desk_origin && camera_available(video_camera) && video_camera.camera_eye() == video_eye && (video_camera.portable || get_turf(video_camera) == video_camera_origin)
 
+/// Stops the station's video broadcast and all viewing of it.
 /obj/structure/telecom/station/tv/proc/stop_video()
 	video_camera = null
 	video_eye = null
@@ -235,6 +245,7 @@ var/global/list/civ_tv_receivers = list()
 	stop_all_watching()
 	return ..()
 
+/// Returns TRUE when H is close enough and able to watch this television.
 /obj/structure/telecom/tv/proc/can_watch(mob/living/human/H)
 	return H && !QDELETED(H) && H.broadcast_online() && H.stat == CONSCIOUS && !H.sleeping && !H.blinded && H.z == z && get_dist(H, src) <= 1
 
@@ -257,6 +268,7 @@ var/global/list/civ_tv_receivers = list()
 	var/selected = player_input(H, "Choose a station's video feed", name, null, "anything", options, TRUE)
 	if (selected) start_watching(H, options[selected])
 
+/// Starts H watching the broadcast of station S on this television. Returns TRUE on success.
 /obj/structure/telecom/tv/proc/start_watching(mob/living/human/H, obj/structure/telecom/station/tv/S)
 	if (!can_watch(H) || !S || !S.node_receiver_available(src) || !S.video_available()) return FALSE
 	var/count = 0
@@ -280,9 +292,11 @@ var/global/list/civ_tv_receivers = list()
 	to_chat(H, "You watch the television feed. Move or click the receiver to stop.")
 	return TRUE
 
+/// Returns TRUE when H can still watch the feed of this television.
 /obj/structure/telecom/tv/proc/feed_ok(mob/living/human/H)
 	return (H in tv_watchers) && H.using_object == src && can_watch(H) && get_turf(H) == tv_watchers[H] && get_turf(src) == receiver_origin && watching_station && watching_station.node_receiver_available(src) && watching_station.video_available()
 
+/// Stops H watching this television and ends their view of the feed.
 /obj/structure/telecom/tv/proc/stop_watching(mob/living/human/H)
 	tv_watchers -= H
 	var/owns_view = H && (H.using_object == src || (!H.using_object && H.client && H.client.eye == receiver_eye))
@@ -296,6 +310,7 @@ var/global/list/civ_tv_receivers = list()
 		receiver_origin = null
 		receiver_eye = null
 
+/// Stops every viewer from watching this television.
 /obj/structure/telecom/tv/proc/stop_all_watching()
 	for (var/mob/living/human/H in tv_watchers.Copy()) stop_watching(H)
 	civ_tv_receivers -= src

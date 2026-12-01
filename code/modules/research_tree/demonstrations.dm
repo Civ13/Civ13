@@ -323,6 +323,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	O.make_experimental(kit_node)
 	return TRUE
 
+/// Marks this structure as a crude experimental build for node_id that will fall apart after a limited time.
 /obj/structure/proc/make_experimental(node_id)
 	experimental_node = node_id
 	experimental_expires = world.realtime + EXPERIMENTAL_LIFETIME
@@ -334,9 +335,11 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		G.min_age = 0
 	schedule_experimental_decay()
 
+/// Schedules the check that makes an experimental structure decay when its lifetime ends.
 /obj/structure/proc/schedule_experimental_decay()
 	addtimer(CALLBACK(src, PROC_REF(experimental_decay_check)), max(10, experimental_expires - world.realtime))
 
+/// Timer callback that makes an expired experimental structure fall apart, or reschedules itself.
 /obj/structure/proc/experimental_decay_check()
 	if (QDELETED(src) || !experimental_node)
 		return
@@ -345,6 +348,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		return
 	experimental_fall_apart("falls apart")
 
+/// Shows a message about how the experimental structure fails, then deletes it.
 /obj/structure/proc/experimental_fall_apart(how)
 	visible_message(SPAN_WARNING("\The [src] [how]."))
 	qdel(src)
@@ -362,6 +366,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 // never experimental and are left loose.
 
 // Called by the aircraft's assemble() once the plane is whole.
+/// Takes over the earliest-expiring experimental marking from parts attached to this aircraft frame.
 /obj/structure/vehicleparts/axis/aircraft/proc/absorb_experimental_parts()
 	var/node = experimental_node
 	var/expires = experimental_expires
@@ -585,6 +590,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		H.record_demonstration(src)
 
 // Demonstration notes used on a bench working on the same subject.
+/// Takes demonstration notes P into the placed book for user when they match the assigned research. Returns TRUE when handled.
 /obj/structure/research_bench/proc/take_demonstration_notes(obj/item/weapon/paper/P, mob/living/human/user)
 	var/obj/item/weapon/book/B = placed_book()
 	if (!istype(P) || !P.demonstration_node)

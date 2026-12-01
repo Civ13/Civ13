@@ -87,6 +87,7 @@ var/global/list/orbit_station_requirements = list(
 	return FALSE
 
 // The launch pad set for orbit to orbit within reach, or null.
+/// Returns an approved launch pad near the office set for orbit, or null.
 /obj/structure/region_gate/launch_complex/proc/launch_pad()
 	if (!isturf(loc))
 		return null
@@ -96,6 +97,7 @@ var/global/list/orbit_station_requirements = list(
 	return null
 
 // What the station takes: the starter's materials, or the plan's.
+/// Returns the materials the station project needs, from the chosen plan or the default.
 /obj/structure/region_gate/launch_complex/proc/requirements()
 	var/datum/station_plan/D = plan_code ? station_plan_from_code(plan_code) : null
 	if (!D)
@@ -107,6 +109,7 @@ var/global/list/orbit_station_requirements = list(
 		var/list/need = orbit_station_requirements[kind]
 		.[kind] = list(need[1], costs[kind] || 0, need[3])
 
+/// Returns a map of the materials still missing for the station project.
 /obj/structure/region_gate/launch_complex/proc/remaining()
 	var/list/left = list()
 	var/list/needs = requirements()
@@ -117,6 +120,7 @@ var/global/list/orbit_station_requirements = list(
 			left[kind] = missing
 	return left
 
+/// Returns text showing delivered and needed amounts of each material.
 /obj/structure/region_gate/launch_complex/proc/progress_text()
 	var/list/parts = list()
 	var/list/needs = requirements()
@@ -170,6 +174,7 @@ var/global/list/orbit_station_requirements = list(
 	return null
 
 // Null when user's party may start a project here, otherwise why not.
+/// Returns a text reason user cannot start a station project for new_party here, or null.
 /obj/structure/region_gate/launch_complex/proc/start_refusal(mob/living/human/user, new_party)
 	if (!shard_group.enabled)
 		return "No orbit serves this land."
@@ -184,6 +189,7 @@ var/global/list/orbit_station_requirements = list(
 		return "[party_train_party_name(new_party)] already has a station project at [other.x],[other.y]."
 	return null
 
+/// Starts a station project for user's party after confirmation.
 /obj/structure/region_gate/launch_complex/proc/start(mob/living/human/user)
 	if (IsGuestKey(user.client.key))
 		to_chat(user, SPAN_WARNING("Only players with a BYOND account can build a station."))
@@ -234,6 +240,7 @@ var/global/list/orbit_station_requirements = list(
 	return ..()
 
 // Why the office will not build plan D for user, or null.
+/// Returns a text reason the station plan D cannot be used by user, or null.
 /obj/structure/region_gate/launch_complex/proc/plan_refusal(mob/living/human/user, datum/station_plan/D)
 	if (!D)
 		return "That station plan cannot be read."
@@ -257,6 +264,7 @@ var/global/list/orbit_station_requirements = list(
 
 // The office builds the station drawn on sheet S from now on. What has been
 // handed over counts toward it.
+/// Sets the station plan from draught S for user's project. Returns TRUE when it was accepted.
 /obj/structure/region_gate/launch_complex/proc/take_plan(mob/living/human/user, obj/item/ship_draught/S)
 	var/datum/station_plan/D = S.station_plan()
 	var/reason = plan_refusal(user, D)
@@ -280,6 +288,7 @@ var/global/list/orbit_station_requirements = list(
 		. = islist(.) ? . : list()
 		.["station_plan"] = plan_code
 
+/// Marks the station project as complete and announces it. Done by user.
 /obj/structure/region_gate/launch_complex/proc/complete(mob/user)
 	if (completed)
 		return
@@ -647,6 +656,7 @@ var/global/list/orbit_station_requirements = list(
 	density = TRUE
 	flammable = FALSE
 
+/// Returns the console's status text lines on the station, sunlight and altitude.
 /obj/structure/orbit_console/proc/status_lines()
 	var/list/lines = list()
 	if (!orbit_world())
@@ -674,6 +684,7 @@ var/global/list/orbit_station_requirements = list(
 		to_chat(user, SPAN_NOTICE(line))
 
 // Null when user may recover drifters from here, otherwise why not.
+/// Returns a text reason user cannot use the console to recover drifters, or null.
 /obj/structure/orbit_console/proc/recovery_refusal(mob/user)
 	if (!orbit_world())
 		return "There is nothing to recover here."
@@ -683,6 +694,7 @@ var/global/list/orbit_station_requirements = list(
 	return null
 
 // Brings H back beside the console. Returns TRUE when it did.
+/// Recovers the lost drifter H to a free tile beside the console. Returns TRUE on success.
 /obj/structure/orbit_console/proc/recover(mob/living/human/H)
 	if (!H || !(H in orbit_lost_drifters()))
 		return FALSE

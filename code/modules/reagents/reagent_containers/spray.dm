@@ -53,6 +53,7 @@
 		log_game("[key_name(user)] fired Space lube from \a [src].")
 	return
 
+/// Sprays the contents at A for user, splashing it if adjacent and dense, otherwise firing a puff.
 /obj/item/weapon/reagent_containers/spray/proc/Spray_at(atom/A as mob|obj, mob/user as mob, proximity)
 	if (A.density && proximity)
 		A.visible_message("[usr] sprays [A] with [src].")

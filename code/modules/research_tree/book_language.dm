@@ -17,6 +17,7 @@
 /obj/item/weapon/paper/research_page
 	var/chapter_language = ""	// the language of the torn-out chapter
 
+/// Returns an assoc list of chapter node id to the language it is written in.
 /obj/item/weapon/book/proc/chapter_language_map()
 	var/list/languages = list()
 	if (!istext(chapter_languages) || !length(chapter_languages))
@@ -27,6 +28,7 @@
 			languages[copytext(entry, 1, cut)] = copytext(entry, cut + 1)
 	return languages
 
+/// Records language_name as the language of the chapter node_id, or clears it.
 /obj/item/weapon/book/proc/set_chapter_language(node_id, language_name)
 	var/list/languages = chapter_language_map()
 	languages -= node_id
@@ -38,6 +40,7 @@
 	chapter_languages = jointext(entries, ";")
 
 // The language a chapter is written in, or null when it is plain to everyone.
+/// Returns the language datum the chapter node_id is written in, or null.
 /obj/item/weapon/book/proc/chapter_language(node_id)
 	var/list/languages = chapter_language_map()
 	var/language_name = languages[node_id]
@@ -54,6 +57,7 @@
 
 // Who is writing when the caller did not say: whoever holds the book, else
 // the person acting on it from beside it.
+/// Returns the human likely writing in the book, the holder or an adjacent user, or null.
 /obj/item/weapon/book/proc/infer_chapter_writer()
 	if (ishuman(loc))
 		return loc
@@ -63,6 +67,7 @@
 
 // Record the language of a chapter that has just come into being. An explicit
 // language (text, "" for plain) wins; otherwise it is the writer's.
+/// Records the language a chapter was written in, using writer or language when given.
 /obj/item/weapon/book/proc/record_chapter_language(node_id, mob/living/human/writer = null, language = null)
 	if (!map || !map.book_research_enabled())
 		return
@@ -74,6 +79,7 @@
 	set_chapter_language(node_id, language)
 
 // A printed book carries the languages of its original.
+/// Copies the chapter language records of original onto this book.
 /obj/item/weapon/book/proc/copy_chapter_languages_from(obj/item/weapon/book/original)
 	if (istype(original))
 		chapter_languages = original.chapter_languages
@@ -88,6 +94,7 @@
 	return "This chapter is written in [L.name], and you can't follow enough [L.name] to study it. Learn the language, or find someone to copy it out in yours."
 
 // Tells a reader why the chapter's language keeps them out. TRUE when it does.
+/// Tells H why they cannot read the chapter node_id and returns TRUE when its language blocks them.
 /obj/item/weapon/book/proc/chapter_refuses(mob/living/human/H, node_id, needed = LANGUAGE_BROKEN)
 	var/problem = language_reading_problem(H, chapter_language(node_id), needed)
 	if (!problem)
@@ -106,6 +113,7 @@
 	return 1 + (LANGUAGE_FLUENT - max(score, LANGUAGE_BROKEN)) / (LANGUAGE_FLUENT - LANGUAGE_BROKEN)
 
 // One line for the book window: which languages its chapters are in.
+/// Returns a note listing the languages the book's chapters are written in, or null.
 /obj/item/weapon/book/proc/chapter_language_note(mob/living/human/H)
 	var/list/names = list()
 	var/list/languages = chapter_language_map()

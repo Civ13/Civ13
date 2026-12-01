@@ -56,6 +56,7 @@ var/global/era_loss_next_check = 0
 	return ..()
 
 // The research node ids an item records in writing.
+/// Returns the research node ids this item serves as an era record for. Overridden by record items.
 /obj/item/proc/era_record_node_ids()
 	return null
 
@@ -101,6 +102,7 @@ var/global/era_loss_next_check = 0
 				. = tier
 
 // A saved clock, or null when unset or unreadable.
+/// Returns the stored timestamp for the era record clock key, or null when unset.
 /obj/map_metadata/proc/era_record_clock(key)
 	if (!islist(era_records_state))
 		era_records_state = list()
@@ -109,6 +111,7 @@ var/global/era_loss_next_check = 0
 		value = text2num(value)
 	return isnum(value) ? value : null
 
+/// Sets the era record clock key to value, or clears it when value is null.
 /obj/map_metadata/proc/set_era_record_clock(key, value)
 	if (!islist(era_records_state))
 		era_records_state = list()
@@ -119,6 +122,7 @@ var/global/era_loss_next_check = 0
 
 // Time since a clock started, starting it now when unset. A clock that reads
 // later than now (the host's clock went back) starts again.
+/// Returns how long the era record clock key has run as of now, starting it if it was unset.
 /obj/map_metadata/proc/era_record_elapsed(key, now)
 	var/since = era_record_clock(key)
 	if (isnull(since) || since > now)
@@ -126,15 +130,18 @@ var/global/era_loss_next_check = 0
 		return 0
 	return now - since
 
+/// Returns TRUE when enough time has passed since the last era step as of now.
 /obj/map_metadata/proc/era_record_step_ready(now)
 	var/last = era_record_clock("last_step")
 	return isnull(last) || last > now || now - last >= ERA_RECORD_STEP
 
 // The land's era now matches its records (a capstone was just written).
+/// Clears the clocks tracking missing and surplus era records.
 /obj/map_metadata/proc/era_records_settled()
 	set_era_record_clock("missing_since", null)
 	set_era_record_clock("above_since", null)
 
+/// Periodic check that runs the era record check when its interval has elapsed.
 /obj/map_metadata/proc/era_loss_tick()
 	if (world.time < era_loss_next_check)
 		return FALSE
@@ -142,6 +149,7 @@ var/global/era_loss_next_check = 0
 	return check_era_records()
 
 // Returns TRUE when this check moved the land's era, down or up.
+/// Compares the surviving era records in items against the current era and steps the era down or up when the window has passed. Returns TRUE when the era changed.
 /obj/map_metadata/proc/check_era_records(list/items = era_record_items, now = world.realtime)
 	// The clocks wait through a save or a load rather than starting over.
 	if (!persistence || !book_research_enabled() || persistence_save_in_progress || !persistence_player_restore_ready)
@@ -171,6 +179,7 @@ var/global/era_loss_next_check = 0
 		set_era_record_clock("above_since", null)
 	return TRUE
 
+/// Drops the map back one era and resets its era flags. Returns FALSE when already at the first era.
 /obj/map_metadata/proc/lose_era()
 	if (ordinal_age <= 0)
 		return FALSE

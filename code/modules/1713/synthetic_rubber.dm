@@ -18,17 +18,20 @@
 /obj/structure/bakelizer/var/synthetic_rubber = 0 // sheets made and not yet taken out
 
 // Whether a batch has its feed: petroleum, or alcohol for synthetic rubber.
+/// Returns TRUE when the bakelizer has enough petroleum or alcohol for a batch.
 /obj/structure/bakelizer/proc/bakelizer_batch_ready()
 	if (volume >= 5)
 		return TRUE
 	return setting == "synthetic_rubber" && alcohol >= SYNTHETIC_RUBBER_ALCOHOL
 
+/// Returns text telling players what the bakelizer needs for one batch.
 /obj/structure/bakelizer/proc/bakelizer_feed_hint()
 	if (setting == "synthetic_rubber")
 		return "The bakelizer needs five units of crude petroleum or [SYNTHETIC_RUBBER_ALCOHOL] units of alcohol for one batch of synthetic rubber."
 	return "The bakelizer needs at least five units of crude petroleum for one batch."
 
 // One batch's feed from the alcohol, when it is making rubber. TRUE if used.
+/// Uses up the alcohol for a synthetic rubber batch. Returns FALSE if it is not set for rubber or lacks alcohol.
 /obj/structure/bakelizer/proc/bakelizer_use_alcohol()
 	if (setting != "synthetic_rubber" || alcohol < SYNTHETIC_RUBBER_ALCOHOL)
 		return FALSE
@@ -37,6 +40,7 @@
 
 // Ethanol poured into a bakelizer set to make synthetic rubber. TRUE when
 // the container was handled.
+/// Loads the ethanol from container C into the bakelizer for user. Returns TRUE when handled.
 /obj/structure/bakelizer/proc/bakelizer_load_alcohol(obj/item/weapon/reagent_containers/C, mob/user)
 	if (QDELETED(C) || !C.reagents || !C.reagents.has_reagent("ethanol") || persistence_admission_blocked())
 		return FALSE
@@ -56,6 +60,7 @@
 	return TRUE
 
 // Hand out the synthetic rubber (the Remove verb, modern_items.dm). TRUE if any.
+/// Ejects the made synthetic rubber as sheets onto the bakelizer's turf. Returns FALSE if none can be ejected.
 /obj/structure/bakelizer/proc/bakelizer_eject_rubber(mob/user)
 	if (synthetic_rubber <= 0)
 		synthetic_rubber = 0

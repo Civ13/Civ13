@@ -91,15 +91,18 @@ var/global/list/subsea_interconnectors
 
 // TRUE when this station can trade: built, cabled, switched on, keyed, in
 // repair, and its subsea cable reaching the edge of the world.
+/// Returns TRUE when the interconnector is on, powered, in good condition, keyed, reaches the edge and the age allows it.
 /obj/structure/civ_generator/interconnector/proc/interconnector_ready()
 	return enabled && connected() && condition > 0 && civ_relay_key_valid(link_key) && reaches_edge && map && map.ordinal_age >= min_age
 
 // The other land's region id while its station keeps in touch, else null.
+/// Returns the recent peer source on the same key, or null when not ready or stale.
 /obj/structure/civ_generator/interconnector/proc/interconnector_peer()
 	if (!interconnector_ready() || !peer_source || peer_at < 0 || world.time - peer_at > INTERCONNECTOR_PEER_TTL)
 		return null
 	return peer_source
 
+/// Surveys the cable run and records whether it reaches the world edge. Returns the survey.
 /obj/structure/civ_generator/interconnector/proc/survey_edge()
 	var/list/S = cable_landing_survey(loc, INTERCONNECTOR_EDGE_REACH)
 	reaches_edge = S["edge"] ? TRUE : FALSE
@@ -115,6 +118,7 @@ var/global/list/subsea_interconnectors
 	exporting = draw_cable_power()
 
 // Once a minute: measure this grid, send the offer, settle both flows.
+/// Works out the power this station offers and wants from its grid. Returns FALSE when not ready.
 /obj/structure/civ_generator/interconnector/proc/exchange()
 	survey_edge()
 	if (!interconnector_ready())
@@ -143,6 +147,7 @@ var/global/list/subsea_interconnectors
 			condition = max(0, condition - 1)
 	return TRUE
 
+/// Queues a relay message offering and requesting power to peers on the link key.
 /obj/structure/civ_generator/interconnector/proc/send_offer()
 	LAZYINITLIST(civ_relay_outbound_queue)
 	civ_relay_outbound_queue += list(list(
@@ -160,6 +165,7 @@ var/global/list/subsea_interconnectors
 
 // Both lands settle from the same two offers: each way, the smaller of one
 // side's offer and the other's want, never past the cable's rating.
+/// Sets the imported and exported power from the peer's offer and want.
 /obj/structure/civ_generator/interconnector/proc/settle_flows()
 	if (!interconnector_peer())
 		import = 0
@@ -212,6 +218,7 @@ var/global/list/subsea_interconnectors
 			return TRUE
 	return FALSE
 
+/// Returns the status board text: link key, condition, cable run, breaks and trading state.
 /obj/structure/civ_generator/interconnector/proc/board_text()
 	var/list/S = survey_edge()
 	var/list/lines = list()

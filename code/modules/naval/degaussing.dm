@@ -134,6 +134,7 @@ var/global/list/degaussing_coils = list()
 /obj/structure/degaussing_coil/update_icon()
 	icon_state = on ? "coil_on" : "coil"
 
+/// Returns the craft this coil stands aboard, or null when it is not on a ship.
 /obj/structure/degaussing_coil/proc/aboard()
 	if (!isturf(loc))
 		return null
@@ -144,6 +145,7 @@ var/global/list/degaussing_coils = list()
 	return craft_at(loc)
 
 // Switched off because the power failed.
+/// Switches the coil off for craft C when its power fails and tells the crew.
 /obj/structure/degaussing_coil/proc/trip(datum/craft/C)
 	if (!on)
 		return
@@ -219,6 +221,7 @@ var/global/list/degaussing_coils = list()
 	return ..()
 
 // The steel craft lying alongside, or null.
+/// Returns the craft lying within wiping range of this station, or null.
 /obj/structure/wiping_station/proc/alongside()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -232,6 +235,7 @@ var/global/list/degaussing_coils = list()
 	return null
 
 // Why this craft cannot be wiped now, or null.
+/// Returns the reason craft C cannot be wiped here, or null when it can.
 /obj/structure/wiping_station/proc/wipe_problem(datum/craft/C)
 	if (!C)
 		return "No ship lies alongside: she must be within [DEGAUSS_WIPE_RANGE] tiles of the station."
@@ -244,6 +248,7 @@ var/global/list/degaussing_coils = list()
 	return null
 
 // Wipes her: TRUE when it took. Draws power and cable.
+/// Wipes the magnetic signature of craft C using cable and power. Returns FALSE when it cannot.
 /obj/structure/wiping_station/proc/wipe(datum/craft/C)
 	if (wipe_problem(C))
 		return FALSE

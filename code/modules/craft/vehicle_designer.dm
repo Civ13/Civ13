@@ -88,6 +88,7 @@ var/global/list/vehicle_designer_sprites = list(
 
 // start_axis opens a blank sheet on that axis's first ready-made sheet: the
 // light tank for "heavy", the light plane for "plane".
+/// Opens the vehicle designer for H on this sheet, starting from start_axis. Needs H to hold the sheet and a pen or pencil.
 /obj/item/ship_draught/proc/open_vehicle_designer(mob/living/human/H, start_axis = "car")
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
