@@ -933,8 +933,12 @@
 	var/share = pegged ? peg_share_label(H, peg_set) : null
 	if (pegged)
 		options += "Pull up the pegs and forget the site"
+	else if (peg_z)
+		options += "Forget the site"
 	if (share)
 		options += share
+	var/trace = peg_z ? "Trace the storey I stand on" : "Trace the building around me"
+	options += trace
 	options += list(DRAUGHT_EXPORT_LABEL, DRAUGHT_IMPORT_LABEL, "Cancel")
 	var/text = D.summary_text()
 	if (pegged)
@@ -951,7 +955,9 @@
 		if (now)
 			house_peg_menu(H, now)
 			qdel(now)
-	else if (choice == "Pull up the pegs and forget the site")
+	else if (choice == trace)
+		house_trace_menu(H)
+	else if (choice == "Pull up the pegs and forget the site" || choice == "Forget the site")
 		house_pegs_forget(H)
 	else if (choice == DRAUGHT_EXPORT_LABEL)
 		draught_export(H, D.name)
