@@ -147,7 +147,12 @@
 	if (state != STATE_STEWING)
 		return
 	if (istype(I, /obj/item/kitchen/snack_bowl) || istype(I, /obj/item/kitchen/wood_bowl))
+		if (H.l_hand != I && H.r_hand != I)
+			return
 		var/obj/item/weapon/reagent_containers/food/snacks/stew_wood/w_stew = new
+		w_stew.trash = I.type
+		if (istype(I, /obj/item/kitchen/snack_bowl))
+			w_stew.icon_state = "stew"
 		if (stew_desc)
 			w_stew.name = stew_desc
 			w_stew.nutriment_desc.Cut()

@@ -75,3 +75,7 @@ paths execute. Controls `human`, `payment`, `portions`, `reward`, `persistence`,
 mutate generated source only and must fail their named assertion. CI selects
 this new suite for this PR; existing suites remain opt-in. This is isolated
 production-path evidence, not full-map, client, live server or deployment proof.
+
+Finishing or letting a bowl of food expire leaves a reusable empty bowl of
+the same type. Held food returns the bowl to your inventory when possible;
+unheld food leaves it where the food was, including in storage.

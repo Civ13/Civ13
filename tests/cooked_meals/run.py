@@ -17,7 +17,7 @@ CONTROLS = {
  'human': ('istype(H) && H.stat == CONSCIOUS', 'H && H.stat == CONSCIOUS', 'FAIL: nonhuman readiness rejected without lock'),
  'payment': ('F.reagents.trans_to_holder(reagents, F.reagents.total_volume)', 'reagents.add_reagent("nutriment", 50)', 'FAIL: paid nutrients conserved'),
  'portions': ('reagents.total_volume / meal_portions', 'reagents.total_volume', 'FAIL: equal paid portions'),
- 'reward': ('set_mood(floor_mood)', 'adjust_mood(floor_mood)', 'FAIL: substantial actual ingestion earns seasoned reward'),
+ 'reward': ('set_mood(floor_mood, "a properly prepared meal")', 'adjust_mood(floor_mood, "a properly prepared meal")', 'FAIL: substantial actual ingestion earns seasoned reward'),
  'persistence': ('key == "meal_cooking" || ..()', '..()', 'FAIL: cooking lock excluded'),
  'heat': ('&& meal_heat() && meal_recipe()', '&& meal_recipe()', 'FAIL: unlit fire cannot cook'),
 }
@@ -70,8 +70,9 @@ def main():
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     paths = [CORE, 'code/modules/persistence/saving.dm',
              'code/modules/persistence/loading.dm', 'code/modules/persistence/functions.dm',
-             'code/game/objects/structures/kitchen/pot.dm', 'code/modules/reagents/reagent_containers/food/snacks.dm', 'code/game/mob/living/carbon/human/human_life.dm',
-             'tests/cooked_meals/probe.dm', 'tests/cooked_meals/run.py']
+             'code/game/objects/structures/kitchen/pot.dm', 'code/modules/reagents/reagent_containers/food.dm',
+             'code/modules/reagents/reagent_containers/food/snacks.dm', 'code/game/mob/living/carbon/human/human_life.dm',
+             'tests/cooked_meals/probe.dm', 'tests/cooked_meals/bowl_lifecycle.dm', 'tests/cooked_meals/run.py']
     metadata = {'head_sha': commit, 'control': args.negative_control,
                 'source_sha256': {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths}}
     (args.output / 'metadata.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
@@ -101,7 +102,7 @@ def main():
         else:
             source += '\n#include "' + generated[3].name + '"\n'
         source = re.sub(r'^#include ".*\.dmm".*$', '', source, flags=re.M)
-        generated[0].write_text(source + '\n#include "tests/cooked_meals/probe.dm"\n', encoding='utf-8')
+        generated[0].write_text(source + '\n#include "tests/cooked_meals/probe.dm"\n#include "tests/cooked_meals/bowl_lifecycle.dm"\n', encoding='utf-8')
         build = subprocess.run([str(compiler), '-max_errors', '0', str(generated[0])],
                                cwd=ROOT, capture_output=True, text=True, timeout=180, creationflags=flags)
         output = build.stdout + build.stderr
