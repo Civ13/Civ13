@@ -3454,6 +3454,8 @@ SUITES = {
         'paths': ('tests/drug_crops/',)},
     'coffee': {'files': ('tests/coffee/test_coffee.py',),
         'paths': ('tests/coffee/', 'code/modules/1713/coffee.dm', 'tests/sprites/create_coffee.py')},
+    'pine_tea': {'files': ('tests/pine_tea/test_pine_tea.py',),
+        'paths': ('tests/pine_tea/', 'code/modules/1713/pine_tea.dm', 'tests/sprites/create_bark.py')},
     'dentistry': {'files': ('tests/dentistry/test_dentistry.py',),
         'paths': ('tests/dentistry/', 'code/modules/1713/dentistry.dm', 'tests/sprites/create_dentistry.py')},
     'butter': {'files': ('tests/butter/test_butter.py',),
