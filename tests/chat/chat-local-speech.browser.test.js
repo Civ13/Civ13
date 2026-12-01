@@ -101,6 +101,17 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
         configurable: true,
       });
     });
+    if (process.env.CHAT_TEST_HUB_STORAGE === '1') {
+      await page.addInitScript(() => {
+        const backing = window.localStorage;
+        window.hubStorage = {
+          getItem: key => backing.getItem('hub:' + key),
+          setItem: (key, value) => backing.setItem('hub:' + key, value),
+          removeItem: key => backing.removeItem('hub:' + key),
+        };
+        Object.defineProperty(window, 'localStorage', { get() { throw new Error('Disabled in this client'); } });
+      });
+    }
     await page.goto(pathToFileURL(file).href);
     await page.evaluate(() => window.setChatIdentity('fixturelistener'));
     await send(page, tts('Off by default'));
@@ -230,6 +241,24 @@ const openSettings = page => page.locator('#chat-tab-settings').click();
     await send(page, tts('System voice after forgetting'));
     assert.equal((await speakLog(page)).at(-1)[0], 'System voice after forgetting');
     await finish(page);
+
+    // A valid 20-second utterance must outlive the 15-second network timeout.
+    await page.clock.install();
+    await page.locator('#chat-tts-worker-code').fill(code);
+    await page.locator('#chat-tts-worker-pair').click();
+    await send(page, tts('Long, fully received audio'));
+    await page.evaluate(() => {
+      const pcm = btoa('\x01\x00'.repeat(480000));
+      window.sendWorkerData(JSON.stringify({engine: 'Kokoro', rate: 24000, pcm}) + '\n{"done":true}\n');
+      window.workerStream.close();
+    });
+    await page.waitForFunction(() => window.pcmStarts.length === 5);
+    await page.clock.fastForward(16000);
+    assert.equal(await page.evaluate(() => window.pcmStops), 2, 'completed long speech is not cut off by the network timer');
+    await page.evaluate(() => window.finishAudio());
+    await send(page, tts('New speech after the long line'));
+    assert.equal(await page.evaluate(() => window.workerRequests.at(-1).text), 'New speech after the long line');
+    await page.locator('#chat-tts-worker-disconnect').click();
 
     const legacy = await context.newPage();
     await legacy.addInitScript(() => {
