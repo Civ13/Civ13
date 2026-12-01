@@ -28,7 +28,7 @@ class TravelFaithSources(unittest.TestCase):
     def test_every_religion_field_is_carried(self):
         send = between(FAITH, '/mob/living/human/proc/region_travel_faith()', '/mob/living/human/proc/region_travel_restore_faith')
         restore = between(FAITH, '/mob/living/human/proc/region_travel_restore_faith', '// ---------- what a god gave them')
-        for var in ('religion', 'religion_type', 'religion_style', 'religious_clergy', 'religious_leader', 'religious_title'):
+        for var in ('religion', 'religion_type', 'religion_style', 'religious_clergy', 'religious_leader', 'religious_title', 'faith_rank', 'faith_uplifted_at'):
             self.assertIn(var, send, var)
             self.assertIn(var, restore, var)
 
