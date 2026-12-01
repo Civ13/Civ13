@@ -198,6 +198,7 @@ proc/sort_surgeries()
 	var/tmp/list/in_progress = list()
 	var/tmp/list/selected_organs = list()
 
+/// Clears the organ selection and in-progress mark for zone.
 /datum/surgery_status/proc/release_zone(zone)
 	selected_organs -= zone
 	in_progress -= zone

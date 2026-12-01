@@ -59,6 +59,7 @@ var/global/list/yard_offices
 	return ..()
 
 // The yard office whose reach A lies in, or null.
+/// Returns the yard office on the same level near A, or null.
 /proc/yard_office_near(atom/A)
 	var/turf/T = get_turf(A)
 	if (!T)
@@ -71,6 +72,7 @@ var/global/list/yard_offices
 	return null
 
 // How long work taking time takes at A: faster within a yard office's reach.
+/// Returns time shortened by the yard speed when A is near a yard office, else unchanged.
 /proc/yard_time(atom/A, time)
 	return yard_office_near(A) ? max(1, round(time / YARD_SPEED)) : time
 

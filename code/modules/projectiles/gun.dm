@@ -743,6 +743,7 @@
 	if (user.get_inactive_hand() == src)
 		user:swap_hand()*/
 
+/// Verb that ejects the magazine from the gun in the player's hand.
 /mob/living/human/verb/eject_magazine()
 	set name = "Eject magazine"
 	set category = null

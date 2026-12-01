@@ -28,9 +28,11 @@
 // A swing-bed scrubber (long_stays.dm) regenerates its own sorbent.
 /obj/structure/life_support/scrubber/var/regenerates = FALSE
 
+/// Returns TRUE when scrubber S has sorbent left or does not need it.
 /proc/orbit_sorbent_ready(obj/structure/life_support/scrubber/S)
 	return !orbit_world() || S.regenerates || S.sorbent > 0
 
+/// Uses up sorbent in scrubber S for the given amount of scrubbing, warning when the bed is spent.
 /proc/orbit_sorbent_use(obj/structure/life_support/scrubber/S, amount)
 	if (!orbit_world() || S.regenerates || !isnum(amount) || amount <= 0)
 		return
@@ -91,6 +93,7 @@
 	return ..()
 
 // Panel wear for one hazard step: wings in sunlight age.
+/// Wears solar panels over seconds of sunlight. Returns TRUE when applied.
 /proc/orbit_wear_step(seconds)
 	if (!orbit_world() || !isnum(seconds) || seconds <= 0)
 		return FALSE

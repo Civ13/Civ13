@@ -168,6 +168,7 @@ var/global/list/mine_sweeps = list()
 
 // ---- After every move ----
 
+/// Handles streamed mine sweeps after the craft moves the given tiles. Returns the number of sweeps affected.
 /datum/craft/proc/sweep_moved(tiles)
 	if (!mine_sweeps.len || !body || !body.placed())
 		return 0

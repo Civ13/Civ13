@@ -35,6 +35,7 @@
 	var/static/list/books = list()
 	return books
 
+/// Returns the sketchbook of the player with the given ckey, creating it if needed.
 /proc/design_sketchbook_for(ckey)
 	if (!length(ckey))
 		return null
@@ -57,6 +58,7 @@
 	ckey = owner
 	load()
 
+/// Returns the save file location of this sketchbook, copying an older save across if needed.
 /datum/design_sketchbook/proc/file_path()
 	var/relative = "data/player_saves/[copytext(ckey, 1, 2)]/[ckey]/sketches.sav"
 	var/shared = account_shared_path("sketches", ckey, "sav")
@@ -83,6 +85,7 @@
 		qdel(S)
 	B.sketches = list()
 
+/// Loads the saved design codes into the sketchbook, up to the sketch limit.
 /datum/design_sketchbook/proc/load()
 	var/savefile/F = new(file_path())
 	var/list/codes = null
@@ -96,6 +99,7 @@
 			add(code)
 	saved_codes = codes_now()
 
+/// Returns the design codes of all the sketches currently in the book.
 /datum/design_sketchbook/proc/codes_now()
 	. = list()
 	for (var/obj/item/ship_draught/sketch/S in sketches)
@@ -128,6 +132,7 @@
 	watching = TRUE
 	addtimer(CALLBACK(src, PROC_REF(look)), DESIGN_SKETCH_SAVE_WAIT)
 
+/// Saves the sketchbook and reschedules itself while the player is still connected.
 /datum/design_sketchbook/proc/look()
 	save()
 	if (directory[ckey] && !dropped)
@@ -161,6 +166,7 @@
 			sketches -= S
 			qdel(S)
 
+/// Removes sketch S from the book, deletes it and saves.
 /datum/design_sketchbook/proc/remove(obj/item/ship_draught/sketch/S)
 	sketches -= S
 	qdel(S)
@@ -183,12 +189,14 @@
 	qdel(D)
 	return TRUE
 
+/// Opens the sketchbook menu to draw a ship, vehicle, building or other plan in your notes.
 /mob/living/human/verb/sketch_a_design()
 	set name = "Sketch a design"
 	set category = "IC"
 	set desc = "Draw a ship, vehicle, building or any other plan in your notes, with no sheet or pen."
 	design_sketch_menu(src)
 
+/// Shows H the list of their sketches and lets them open, copy or tear out one.
 /proc/design_sketch_menu(mob/living/human/H)
 	if (!istype(H) || !H.client || H.stat == DEAD || !length(H.ckey))
 		return
@@ -238,6 +246,7 @@
 	else if (by_label[choice])
 		design_sketch_entry_menu(H, B, by_label[choice])
 
+/// Shows H the options for sketch S: open it, copy it onto the held design sheet or tear it out.
 /proc/design_sketch_entry_menu(mob/living/human/H, datum/design_sketchbook/B, obj/item/ship_draught/sketch/S)
 	var/list/options = list("Open it")
 	var/obj/item/ship_draught/held = design_sketch_held_sheet(H)

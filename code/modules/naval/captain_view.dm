@@ -32,16 +32,19 @@
 	enabled_description = "Yes"
 	disabled_description = "No"
 
+/// Startup hook that begins the repeating captain view update timer.
 /hook/startup/proc/captain_view_start()
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(captain_view_tick)), CAPTAIN_VIEW_INTERVAL, TIMER_LOOP | TIMER_STOPPABLE)
 	return TRUE
 
+/// Updates the captain view of every connected client.
 /proc/captain_view_tick()
 	for (var/client/C in clients)
 		C.captain_view_update()
 
 // The view a client has at stage n: rows grow by two a stage and columns keep
 // the default view's shape, both odd so the captain stays centred.
+/// Returns the view size text widened by n captain view stages from base_view.
 /proc/captain_view_at(base_view, n)
 	var/list/V = getviewsize(base_view)
 	if (n <= 0 || !V || V.len != 2 || V[2] < 1)
@@ -52,6 +55,7 @@
 		cols++
 	return "[cols]x[rows]"
 
+/// Widens or restores this client's view depending on whether the captain view is wanted.
 /client/proc/captain_view_update()
 	var/base = default_view()
 	// Something else took the view over: let it be, and start again from the
@@ -80,6 +84,7 @@
 			H.apply_hud_layout()
 
 // TRUE when this client's mob steers a craft at her top speed on open water.
+/// Returns TRUE when this client has the captain view enabled and its mob is at a helm over open water.
 /client/proc/captain_view_wanted()
 	if (!is_preference_enabled(/datum/client_preference/captain_view))
 		return FALSE
@@ -92,6 +97,7 @@
 	return captain_view_open_water(get_turf(at_helm), at_helm)
 
 // What H steers at her top speed: a helm, seat or boat, or null.
+/// Returns the boat or ship this mob is helming under full sail or throttle, or null.
 /mob/living/human/proc/captain_view_craft()
 	// An outrigger or motor boat, under full sail or full throttle.
 	if (driver && istype(driver_vehicle, /obj/structure/vehicle/boat))
@@ -128,6 +134,7 @@
 // TRUE when every sample of the water round T, out to CAPTAIN_VIEW_SEA_FAR
 // tiles, is deep open water or the craft's own deck: no shore, shallows, ice
 // or seabed in sight.
+/// Returns TRUE when the sea around T is open deep water in every direction, so the wide view is allowed.
 /proc/captain_view_open_water(turf/T, atom/at_helm)
 	if (!T)
 		return FALSE

@@ -12,9 +12,11 @@
 
 var/global/list/drawing_holders = list() // papers and books with drawings
 
+/// Returns how many drawings the item A can hold, books holding more than paper.
 /proc/drawing_limit(atom/A)
 	return istype(A, /obj/item/weapon/book) ? DRAWINGS_PER_BOOK : DRAWINGS_PER_PAPER
 
+/// Returns the drawings list of paper or book A, or null for other things.
 /proc/drawing_list(atom/A)
 	if (istype(A, /obj/item/weapon/paper))
 		var/obj/item/weapon/paper/P = A
@@ -24,6 +26,7 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 		return B.drawings
 	return null
 
+/// Sets the drawings list of paper or book A to value.
 /proc/drawing_set_list(atom/A, list/value)
 	if (istype(A, /obj/item/weapon/paper))
 		var/obj/item/weapon/paper/P = A
@@ -41,12 +44,14 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 		F.update_icon()
 
 // A checked drawing record, or null.
+/// Returns TRUE when drawing D has a valid size, palette, pixel data and title.
 /proc/drawing_valid(list/D)
 	if (!islist(D) || !isnum(D["w"]) || !isnum(D["h"]) || !(D["w"] in list(32, 64)) || D["w"] != D["h"])
 		return FALSE
 	var/list/pal = painting_palette_list(D["palette"])
 	return pal && painting_unpack(D["data"], D["w"] * D["h"]) && istext(D["title"])
 
+/// Returns a copy of the valid drawings in source, or null when none.
 /proc/drawings_copy(list/source)
 	if (!length(source))
 		return null
@@ -56,6 +61,7 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 			out += list(D.Copy())
 	return out.len ? out : null
 
+/// Adds drawing D to A if it is valid and there is room. Returns TRUE when added.
 /proc/drawing_add(atom/A, list/D)
 	var/list/current = drawing_list(A)
 	if (!islist(current))
@@ -67,6 +73,7 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 	return TRUE
 
 // Every drawing on a page or book, for the reader's browser.
+/// Returns the HTML showing the drawings on A, for the optional reader.
 /proc/drawings_html(atom/A, mob/reader = null)
 	var/list/items = drawing_list(A)
 	if (!length(items))
@@ -88,6 +95,7 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 
 // The same artwork, reduced to the existing table-frame window. The
 // original drawing record and full-resolution pixels remain on its sheet.
+/// Returns a thumbnail icon of the first valid drawing on paper P, or null.
 /proc/framed_sketch_thumbnail(obj/item/weapon/paper/P)
 	if (!istype(P) || QDELETED(P) || !length(P.drawings))
 		return null
@@ -144,12 +152,14 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 	drawing_start(usr, src)
 
 // What a drawing hand holds: a pen, crayon, pencil or pigment.
+/// Returns the pen or pigment the user holds, or null.
 /proc/drawing_tool(mob/user)
 	var/obj/item/I = user.get_active_hand()
 	if (istype(I, /obj/item/weapon/pen) || istype(I, /obj/item/pigment))
 		return I
 	return null
 
+/// Starts drawing on target for the user, if they hold a drawing tool and there is room.
 /proc/drawing_start(mob/user, atom/target)
 	if (!user || !user.client || user.incapacitated())
 		return
@@ -227,6 +237,7 @@ var/global/list/drawing_holders = list() // papers and books with drawings
 	if (length(drawings))
 		drawing_holders |= src
 
+/// Forgets tracked drawing holders that are deleted or have no drawings left.
 /proc/drawing_holders_refresh()
 	for (var/atom/A in drawing_holders.Copy())
 		if (QDELETED(A) || !length(drawing_list(A)))

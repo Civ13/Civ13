@@ -17,6 +17,7 @@
 #define LAND_GAME_TARGET 2 // and times its usual cap
 
 // The land's slot_world entry (ores, rare, game), or null off a land.
+/// Returns the resource record of the current expedition land, or null.
 /proc/expedition_land_resources()
 	var/list/info = expedition_land()
 	if (!islist(info) || !islist(info["slot_world"]))
@@ -24,6 +25,7 @@
 	return info["slot_world"]
 
 // Percent per mined wall of a lode, by the land's ore richness.
+/// Returns the percent chance of a lode from the land's ore richness.
 /proc/expedition_lode_chance()
 	var/list/res = expedition_land_resources()
 	if (!res)
@@ -37,6 +39,7 @@
 	return 0
 
 // The land's ore kinds a miner in this era can find.
+/// Returns the list of lode kinds this land offers at the current age.
 /proc/expedition_lode_kinds()
 	var/list/res = expedition_land_resources()
 	var/list/kinds = list()
@@ -57,6 +60,7 @@
 
 // Ore kind -> list(stack type, least, most). Flint is loose nodules instead.
 var/global/list/expedition_lode_types = expedition_lode_types_table()
+/// Returns the table mapping lode kinds to ore type and yield range.
 /proc/expedition_lode_types_table()
 	return list(
 	"iron" = list(/obj/item/stack/ore/iron, 12, 24),
@@ -73,6 +77,7 @@ var/global/list/expedition_lode_types = expedition_lode_types_table()
 )
 
 // Leaves a lode of kind on src. Returns the item, or null for an unknown kind.
+/// Spawns a lode of the given kind on this turf and returns the item found.
 /turf/proc/expedition_lode(kind, list/rubble = null)
 	if (kind == "flint")
 		var/obj/item/weapon/flint/F = null
@@ -88,6 +93,7 @@ var/global/list/expedition_lode_types = expedition_lode_types_table()
 	return quarry_drop_ore(path, amount, rubble)
 
 // One more roll per mined wall on a land across the sea (mining_proc).
+/// Maybe finds a lode when H mines this turf on an expedition land, returning the item or null.
 /turf/proc/mining_expedition_lode(mob/living/human/H, list/rubble = null)
 	var/list/res = expedition_land_resources()
 	if (!res)
@@ -123,6 +129,7 @@ var/global/list/expedition_lode_types = expedition_lode_types_table()
 
 // Makes the land's own game plentiful (ecology_spawner New). Returns how many
 // species were raised.
+/// Raises populations of the land's game species in table. Returns how many were changed.
 /proc/expedition_land_tune_species(list/table)
 	var/list/res = expedition_land_resources()
 	if (!res || !islist(res["game"]) || !islist(table))

@@ -46,6 +46,7 @@
 // ---- Sea legs and seasickness ----
 
 // Sea legs as of now: what faded ashore since the last step aboard is taken off.
+/// Returns the current sea legs value, fading it with time spent ashore.
 /mob/living/human/proc/sea_legs_now()
 	if (sea_legs <= 0)
 		return 0
@@ -57,6 +58,7 @@
 
 // One step aboard for H: sea legs grow, and in rough water someone without
 // them may be sick. seconds: the length of the step.
+/// Builds up sea legs for the given seconds aboard, telling the player when they have found them.
 /mob/living/human/proc/sea_step(seconds, rough)
 	if (stat || inducedSSD)
 		return
@@ -69,6 +71,7 @@
 		seasick_roll(seconds)
 
 // TRUE when H was sick just now.
+/// Rolls for seasickness over the given seconds. Returns TRUE when the mob is sick.
 /mob/living/human/proc/seasick_roll(seconds)
 	if (sea_legs >= SEA_LEGS_SAFE || world.time < seasick_next)
 		return FALSE
@@ -80,6 +83,7 @@
 	vomit()
 	return TRUE
 
+/// Returns a phrase describing how good the mob's sea legs are.
 /mob/living/human/proc/sea_legs_name()
 	var/legs = sea_legs_now()
 	if (legs >= 90)
@@ -91,6 +95,7 @@
 	return "no sea legs yet"
 
 // Everyone aboard a hull that is under way (called from step_ledger).
+/// Applies sea legs and seasickness to everyone aboard for the given seconds.
 /datum/hull_ledger/proc/step_aboard(seconds)
 	if (!craft || !craft.body || !under_way())
 		return
@@ -102,6 +107,7 @@
 // ---- Scurvy ----
 
 // One life tick of scurvy (called from handle_diet).
+/// Advances or recovers scurvy according to vitamin reserves.
 /mob/living/human/proc/handle_scurvy()
 	if (!diet_penalties_active())
 		return
@@ -121,10 +127,12 @@
 		to_chat(src, SPAN_WARNING(pick("Your gums bleed.", "Your joints ache.", "An old bruise throbs.")))
 
 // Whether scurvy shows yet (the doctor's handbook, pine_tea.dm).
+/// Returns TRUE when scurvy has reached the onset level.
 /mob/living/human/proc/has_scurvy()
 	return scurvy >= SCURVY_ONSET
 
 // The share of stamina recovery scurvy leaves.
+/// Returns the recovery multiplier for scurvy, lower when it is worse.
 /mob/living/human/proc/scurvy_recovery_factor()
 	if (scurvy >= SCURVY_SEVERE)
 		return 0.5
@@ -133,6 +141,7 @@
 	return 1
 
 // A line for Check Diet, or null.
+/// Returns a message describing the mob's scurvy, or null if none.
 /mob/living/human/proc/scurvy_text()
 	if (scurvy >= SCURVY_SEVERE)
 		return "You have bad scurvy. Fruit or vegetables will cure it; pine bark tea helps."

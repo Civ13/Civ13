@@ -29,11 +29,13 @@ var/global/list/gas_works = list()
 var/global/list/stored_gases = list("hydrogen", "helium", "oxygen")
 var/global/list/lifting_gases = list("hydrogen", "helium")
 
+/// Returns the lowercase name of the gas with the given reagent id.
 /proc/gas_name(id)
 	var/datum/reagent/R = chemical_reagents_list[id]
 	return R ? lowertext(R.name) : id
 
 // The one gas a holder holds, or null when it is empty.
+/// Returns the id of the stored gas held in R, or null if none.
 /proc/gas_held(datum/reagents/R)
 	if (!R)
 		return null
@@ -43,6 +45,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	return null
 
 // Moves up to amount units of gas id from one holder to another.
+/// Moves up to amount of gas id from giver to taker, limited by what is held and the free space. Returns the amount moved.
 /proc/gas_move(datum/reagents/giver, datum/reagents/taker, id, amount)
 	if (!giver || !taker || !id)
 		return 0
@@ -54,6 +57,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	return amount
 
 // Called every pipe network step (factory_pipes.dm).
+/// Runs one step of every gas works machine, updating icons when their working state changes.
 /proc/gas_works_step()
 	for (var/obj/structure/gas_works/W in gas_works.Copy())
 		if (QDELETED(W))
@@ -128,6 +132,7 @@ var/global/list/lifting_gases = list("hydrogen", "helium")
 	icon_state = id ? "cylinder_[id]" : "cylinder_empty"
 
 // Fills vessel V from the gases in R, asking which when there are several.
+/// Fills gas vessel V for user from reagents R at source, asking which gas to fill if needed. Returns TRUE on success.
 /proc/gas_fill_vessel(mob/user, obj/item/weapon/reagent_containers/gas_vessel/V, datum/reagents/R, atom/source)
 	var/id = gas_held(V.reagents)
 	if (!id)
@@ -673,6 +678,7 @@ var/global/list/gas_works_compressors = list()
 		fluid_mark_dirty()
 	compress()
 
+/// Runs one step of every gas compressor, dropping any that have been deleted.
 /proc/gas_compressors_step()
 	for (var/obj/structure/gas_compressor/C in gas_works_compressors.Copy())
 		if (QDELETED(C))

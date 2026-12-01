@@ -43,6 +43,7 @@
 	return floors + ladders
 
 // What one piece of hold work costs: material key -> amount.
+/// Returns the material cost of building the hold piece W, a ladder or a hold deck.
 /proc/refit_hold_cost(list/W)
 	if (W[1] == "ladder")
 		var/list/X = ship_draught_pieces()["X"]
@@ -86,6 +87,7 @@
 	return up
 
 // "1 steel", "4 wood".
+/// Returns a cost list as readable text.
 /proc/refit_hold_cost_text(list/cost)
 	var/list/parts = list()
 	for (var/key in cost)

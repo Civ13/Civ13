@@ -25,10 +25,12 @@
 #define CONTINENT_GAIA_CROPS 25 // percent: Gaia's crops grow about a quarter faster
 
 // Map id -> the resources it is rich in.
+/// Returns the table of home resources for each continent map.
 /proc/continent_home_resources()
 	var/static/list/homes = continent_resources_homes_table()
 	return homes
 
+/// Builds the table of home resources for each continent map.
 /proc/continent_resources_homes_table()
 	return list(
 		MAP_NOMADS_GAIA = list("copper"),
@@ -48,10 +50,12 @@
 	)
 
 // Resource -> its rate on a continent that is not its home.
+/// Returns the table of resource rates for lands away from a home continent.
 /proc/continent_away_rates()
 	var/static/list/rates = continent_resources_rates_table()
 	return rates
 
+/// Builds the table of resource rates away from home.
 /proc/continent_resources_rates_table()
 	return list(
 		"iron" = 1, "uranium" = 1,
@@ -61,11 +65,13 @@
 	)
 
 // Gaia, the start continent, differs from the away rates here.
+/// Returns the table of resource rates for the Gaia continent.
 /proc/continent_gaia_rates()
 	var/static/list/rates = list("tin" = 1, "bauxite" = 0, "uranium" = 0)
 	return rates
 
 // Source-unknown legacy stone takes Gaia's settled, province-neutral rates.
+/// Returns the base availability rate of resource on the Gaia continent.
 /proc/continent_gaia_base_rate(resource)
 	var/list/homes = continent_home_resources()
 	if (resource in homes[MAP_NOMADS_GAIA])
@@ -83,6 +89,7 @@
 	return ID
 
 // The resources this land is rich in, or null when it is not a continent.
+/// Returns the home resources of the current continent, or null if there is none.
 /proc/continent_home()
 	if (!map)
 		return null
@@ -98,6 +105,7 @@
 	return S["continent_resources_from"]
 
 // The rate a lowered resource has reached in its phase-in.
+/// Returns rate scaled by how many days have passed since the continent resource rules began.
 /proc/continent_phased(rate)
 	if (rate >= 1)
 		return rate
@@ -109,6 +117,7 @@
 	return rate
 
 // The final rate of resource here (at turf T when given), before any phase-in.
+/// Returns the availability rate of resource on this continent, optionally at turf T.
 /proc/continent_rate(resource, turf/T = null)
 	var/list/home = continent_home()
 	if (!home)
@@ -123,14 +132,17 @@
 	return isnull(away[resource]) ? 1 : away[resource]
 
 // What a chance or an amount of resource is multiplied by when mined here now.
+/// Returns the combined continent and underground ore factor for resource, optionally at turf T.
 /proc/continent_ore_factor(resource, turf/T = null)
 	return continent_phased(continent_rate(resource, T)) * underground_ore_factor(resource, T) // underground_ores.dm
 
 // The resource an ore type counts as, or null for one the continents leave alone.
+/// Returns the resource name an ore type counts as, or null.
 /proc/continent_ore_resource(ore_type)
 	var/static/list/kinds = continent_resources_kinds_table()
 	return kinds[ore_type]
 
+/// Builds the table mapping ore types to resource names.
 /proc/continent_resources_kinds_table()
 	return list(
 		/obj/item/stack/ore/copper = "copper", /obj/item/stack/ore/tin = "tin",
@@ -144,6 +156,7 @@
 
 // A mountain seam's load (mountain_seams.dm): the amount to give, 0 when the
 // continent's lower rate leaves only stone this time.
+/// Returns how much of an ore seam amount to yield after the continent resource rate is applied.
 /proc/continent_seam_amount(ore_type, amount, turf/T = null)
 	var/resource = continent_ore_resource(ore_type)
 	if (!resource)
@@ -157,14 +170,17 @@
 // ground of the oil lands. Elsewhere on the continents they run dry once the
 // lowered rates have phased in; offshore wells work everywhere and fracking in
 // the Americas (province_fracking.dm).
+/// Returns the list of lands where petroleum flows on land.
 /proc/continent_oil_lands()
 	var/static/list/lands = list(MAP_NOMADS_DESERT, MAP_NOMADS_EARTH_AFRICA)
 	return lands
 
+/// Returns TRUE when turf T is desert sand or dust.
 /proc/continent_desert_ground(turf/T)
 	return istype(T, /turf/floor/beach/sand/desert) || istype(T, /turf/floor/dirt/dust)
 
 // TRUE when a land petroleum spring at T gives oil.
+/// Returns TRUE when land oil can flow at turf T on this continent.
 /proc/continent_land_oil_at(turf/T)
 	if (!continent_home())
 		return TRUE
@@ -172,11 +188,13 @@
 		return TRUE
 	return continent_phased(0) > 0
 
+/// Returns the text that says where land oil flows on this continent.
 /proc/continent_land_oil_text()
 	if (map.ID in continent_oil_lands())
 		return "Petroleum springs flow on its desert ground and nowhere else."
 	return "Petroleum springs on land are dry here: land oil flows only on the desert ground of [english_list(continent_oil_land_names())]. Offshore wells still work[(map.ID in fracking_lands()) ? ", and so does fracking" : ""]."
 
+/// Returns the list of display names of the lands where land oil flows.
 /proc/continent_oil_land_names()
 	var/list/names = list()
 	for (var/id in continent_oil_lands())
@@ -193,6 +211,7 @@
 		stageGrowth()
 
 // One line for Faction > Province Holdings and Admin > Land Status.
+/// Returns the text describing this continent's resources, or empty text if none.
 /proc/continent_resources_text()
 	var/list/home = continent_home()
 	if (!home)

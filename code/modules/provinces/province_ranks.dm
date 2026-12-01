@@ -34,10 +34,12 @@
 // char -> list(checked at, seat, rank met, rows); rows: list(rank, label, met)
 var/global/list/province_rank_checks = list()
 
+/// Returns the list of province rank names, from Camp to City.
 /proc/province_rank_names()
 	var/static/list/names = list("Camp", "Village", "Town", "City")
 	return names
 
+/// Returns the name of a province rank number, or no rank when out of range.
 /proc/province_rank_name(rank)
 	return rank >= 1 && rank <= 4 ? province_rank_names()[rank] : "no rank"
 
@@ -48,6 +50,7 @@ var/global/list/province_rank_checks = list()
 		S["province_ranks"] = list()
 	return S["province_ranks"]
 
+/// Returns the stored rank row for province c, resetting it if invalid.
 /proc/province_rank_row(c)
 	var/list/R = map.province_ranks()
 	var/list/row = R[c]
@@ -56,6 +59,7 @@ var/global/list/province_rank_checks = list()
 		R[c] = row
 	return row
 
+/// Returns the current rank number of province c, from 0 to 4.
 /proc/province_rank_of(c)
 	if (!map || !c)
 		return 0
@@ -66,6 +70,7 @@ var/global/list/province_rank_checks = list()
 // --- What ranks give ------------------------------------------------------------
 
 // How many times the holder's stake a rival needs to take the province.
+/// Returns the stake margin a rival needs over the holder of a province of the given rank.
 /proc/province_rank_margin(rank)
 	switch (rank)
 		if (2) return 1.35
@@ -74,6 +79,7 @@ var/global/list/province_rank_checks = list()
 	return 1.25
 
 // How long a holder that falls short keeps the province.
+/// Returns the hours a province of the given rank must fail its requirements before losing the rank.
 /proc/province_rank_lose_hours(rank)
 	switch (rank)
 		if (3) return 60
@@ -81,6 +87,7 @@ var/global/list/province_rank_checks = list()
 	return 48
 
 // Extra members a faction may take in, from its side's best ranked province.
+/// Returns the member bonus a faction gets from the best-ranked province its group holds.
 /proc/province_rank_member_bonus(faction)
 	if (!map || !faction || !map.province_map())
 		return 0
@@ -94,6 +101,7 @@ var/global/list/province_rank_checks = list()
 // The extra a bed start costs in death knowledge, as returns (2 ** extra times
 // the loss): double outside a Town or City of the account's own side, 1.5 times
 // inside a Town, 1.25 times inside a City.
+/// Returns the bed multiplier for account at turf T from the rank of the province there.
 /proc/province_rank_bed_extra(account, turf/T)
 	if (!map || !account || !T || !map.province_map())
 		return 1
@@ -113,12 +121,14 @@ var/global/list/province_rank_checks = list()
 		return 1
 	return rank >= 4 ? 0.3219 : 0.585 // log2(1.25), log2(1.5)
 
+/// Returns the text describing the bed bonus of a province rank.
 /proc/province_rank_bed_text(rank)
 	return rank >= 4 ? "1.25 times" : (rank == 3 ? "1.5 times" : "double")
 
 // --- The seat ---------------------------------------------------------------------
 
 // The holder's best standing hall in province c, or null.
+/// Returns the faction hall that serves as the seat of group in province c, or null.
 /proc/province_seat(c, group)
 	var/datum/province_map/P = map ? map.province_map() : null
 	if (!P || !c || !group)
@@ -136,6 +146,7 @@ var/global/list/province_rank_checks = list()
 	return best
 
 // The factions of a side (a nation's members, or the faction itself).
+/// Returns the list of factions that belong to group.
 /proc/province_group_factions(group)
 	var/list/out = list()
 	for (var/faction in map.custom_civs)
@@ -145,12 +156,14 @@ var/global/list/province_rank_checks = list()
 
 // --- The wall ring -----------------------------------------------------------------
 
+/// Returns the door or gate object on turf N, or null.
 /proc/province_ring_door(turf/N)
 	for (var/obj/O in N)
 		if (istype(O, /obj/structure/simple_door) || istype(O, /obj/structure/castle_gate))
 			return O
 	return null
 
+/// Returns the dense wall turf or object on turf N that blocks the ring, or null.
 /proc/province_ring_wall(turf/N)
 	if (N.density)
 		return N
@@ -163,11 +176,13 @@ var/global/list/province_rank_checks = list()
 			return O
 	return null
 
+/// Returns TRUE when atom A is a turf or stone or brick wall counting as stone for the ring.
 /proc/province_ring_stone(atom/A)
 	if (isturf(A))
 		return TRUE
 	return istype(A, /obj/covers/stone_wall) || istype(A, /obj/covers/brick_wall) || istype(A, /obj/covers/marble_wall) || istype(A, /obj/covers/cement_wall) || istype(A, /obj/covers/tiled_wall) || istype(A, /obj/covers/sandstone_wall) || istype(A, /obj/structure/barricade/stone_h) || istype(A, /obj/structure/barricade/stone_v) || istype(A, /obj/structure/barricade/sandstone_h) || istype(A, /obj/structure/barricade/sandstone_v) || istype(A, /obj/structure/window/barrier/rock) || istype(A, /obj/structure/window/barrier/sandstone) || istype(A, /obj/structure/window/barrier/concrete)
 
+/// Returns TRUE when atom A is a wall or battlement with an arrow slit.
 /proc/province_ring_slit(atom/A)
 	if (istype(A, /obj/covers))
 		var/obj/covers/C = A
@@ -176,11 +191,13 @@ var/global/list/province_rank_checks = list()
 		return is_battlement_type(A)
 	return istype(A, /obj/structure/window/barrier/rock/parapet) || istype(A, /obj/structure/window/barrier/sandstone/parapet)
 
+/// Returns TRUE when turf T is indoors.
 /proc/province_indoors(turf/T)
 	var/area/A = T ? get_area(T) : null
 	return A && A.location != AREA_OUTSIDE
 
 // One flood fill from the seat: list("closed", "gates", "stone", "slits", "paved").
+/// Scans the walled ring around a faction hall seat and returns a list describing it: closed, gates, stone, slits and paving.
 /proc/province_ring(obj/structure/faction_hall/seat)
 	var/turf/start = get_turf(seat)
 	var/list/result = list("closed" = FALSE, "gates" = list(), "stone" = FALSE, "slits" = 0, "paved" = 0)
@@ -230,6 +247,7 @@ var/global/list/province_rank_checks = list()
 	return result
 
 // A roofed upper floor within RANK_WATCHTOWER_RANGE of one of the gates.
+/// Returns TRUE when a watchtower stands within range of one of the gates.
 /proc/province_watchtower(list/gates)
 	for (var/turf/G in gates)
 		var/up = multiz_level_above(G.z)
@@ -241,6 +259,7 @@ var/global/list/province_rank_checks = list()
 	return FALSE
 
 // Gates with a portcullis on or beside them, or a murder hole above.
+/// Returns how many of the gates are strengthened, for example by a portcullis.
 /proc/province_strong_gates(list/gates)
 	var/count = 0
 	for (var/turf/G in gates)
@@ -262,6 +281,7 @@ var/global/list/province_rank_checks = list()
 // --- The checklist ------------------------------------------------------------------
 
 // Rows list(rank, label, met) for the settlement around seat.
+/// Returns the list of rank requirement rows for a seat, group and residents, with whether each is met.
 /proc/province_rank_rows(obj/structure/faction_hall/seat, group, residents)
 	var/list/rows = list()
 	var/list/factions = province_group_factions(group)
@@ -344,6 +364,7 @@ var/global/list/province_rank_checks = list()
 	return rows
 
 // The highest rank whose list, and every lower one, is met.
+/// Returns the highest rank whose requirement rows are all met.
 /proc/province_rank_met(list/rows)
 	var/rank = 0
 	for (var/r in 1 to 4)
@@ -354,6 +375,7 @@ var/global/list/province_rank_checks = list()
 	return rank
 
 // Rechecks province c held by group, at most every RANK_CHECK_INTERVAL unless forced.
+/// Returns the rank check results for province c, reusing a recent check unless force is set.
 /proc/province_rank_check(c, group, residents, force = FALSE)
 	var/list/check = province_rank_checks[c]
 	if (!force && islist(check) && world.time - check[1] < RANK_CHECK_INTERVAL && check[5] == group)
@@ -368,6 +390,7 @@ var/global/list/province_rank_checks = list()
 	return check
 
 // Moves ranks on; called by province_holding_update for every province.
+/// Updates the stored rank of province c for its holder from the stake and announces changes under name.
 /proc/province_rank_update(c, holder, list/stake, name)
 	var/list/row = province_rank_row(c)
 	if (!holder)
@@ -401,6 +424,7 @@ var/global/list/province_rank_checks = list()
 	row[2] = row[1] > met ? now : 0
 	province_tell_leaders(holder, "Your settlement in the [name] has dropped to [row[1] ? "a [province_rank_name(row[1])]" : "no rank"].")
 
+/// Returns the text describing the rank of province c, or null if it has none.
 /proc/province_rank_text(c)
 	var/rank = province_rank_of(c)
 	if (!rank)
@@ -414,6 +438,7 @@ var/global/list/province_rank_checks = list()
 // --- The Province ledger -----------------------------------------------------------
 
 // Shown by a seat's hall to anyone who uses it (faction_hall.dm).
+/// Shows user the ledger of the province around a faction hall. Returns FALSE when it cannot be shown.
 /proc/province_ledger_show(mob/user, obj/structure/faction_hall/hall)
 	if (!user || !hall || !hall.faction || !map || !map.province_map())
 		return FALSE

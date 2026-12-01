@@ -45,6 +45,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	return ..()
 
 // The chart of a level, made the first time it is asked for.
+/// Returns the sea chart for level z, creating it if needed, or null if z is not a valid level.
 /proc/sea_chart(z)
 	if (!isnum(z) || z < 1 || z > world.maxz)
 		return null
@@ -56,6 +57,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	return list(-round(-T.x / SEA_CHART_SQUARE), -round(-T.y / SEA_CHART_SQUARE))
 
 // A square as a navigator says it: letters across, numbers up ("C4").
+/// Returns the chart square name, such as a letter and a number, for the coordinates x and y.
 /datum/chart/proc/square_name(x, y)
 	var/letters = ""
 	var/n = max(1, round(x))
@@ -65,6 +67,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	return "[letters][max(1, round(y))]"
 
 // Where on the real map a token is, or null.
+/// Returns the turf where this chart token is placed, the centre of its craft.
 /datum/chart_token/proc/place()
 	return craft ? craft.centre() : null
 
@@ -83,6 +86,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 
 // Brings the chart up to date: drops what has gone, adds what has come and
 // moves every token to where its ship or harbour really is.
+/// Refreshes the sea chart: removes stale tokens and creates tokens for crafts on this level.
 /datum/chart/sea/proc/refresh()
 	crafts_prune()
 	for (var/datum/chart_token/T in tokens.Copy())
@@ -119,6 +123,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	var/tmp/list/docking = null
 
 // The middle tile of her box on her main level, or null.
+/// Returns the turf at the centre of this craft's body, or null if it is not placed.
 /datum/craft/proc/centre()
 	if (!body || !body.placed())
 		return null
@@ -131,6 +136,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	return locate(O.x + round(((sideways ? along : across) - 1) / 2), O.y + round(((sideways ? across : along) - 1) / 2), O.z)
 
 // TRUE while she is under way, whichever body she has.
+/// Returns TRUE when the craft is under way: moving and not anchored.
 /datum/craft/proc/making_way()
 	var/datum/craft_body/template/B = body
 	if (istype(B))
@@ -139,6 +145,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 
 // The sea chart read at her helm: where she is, the ships her lookout can
 // see and every harbour on this sea with whether it would take her.
+/// Returns the sea chart text for this craft: its square, position, berth and what is in her davits.
 /datum/craft/proc/sea_chart_text()
 	var/turf/here = centre()
 	var/datum/chart/sea/S = here ? sea_chart(here.z) : null
@@ -198,6 +205,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 // What a modular boat or aircraft is called by a viewer of this party: the
 // name in its papers when it has one (craft/vehicle_papers.dm), marked as
 // ours when it is registered to the viewer's party.
+/// Returns the display name of the boat or ship at axis A, marking it as ours when it belongs to the given party.
 /proc/sea_contact_name(obj/structure/vehicleparts/axis/A, party = null)
 	var/datum/craft/vehicle/C = A.craft
 	if (!C || QDELETED(C) || !C.register || !C.register.party)
@@ -206,6 +214,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 
 // Modular boats within reach in the same waters, one line each. The
 // sea chart and the carrier's radar both read these.
+/// Returns text lines for ships within reach of surface, with distance, bearing and heading.
 /proc/sea_boat_contacts(turf/surface, reach, party = null)
 	. = list()
 	if (!surface)
@@ -220,6 +229,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		. += "Ship: [sea_contact_name(S, party)], [get_dist(T, surface)] tiles [submarine_bearing(surface, T)], heading [dir2text(S.dir)][S.moving ? "" : ", stopped"]."
 
 // Aircraft flying over those waters within reach, one line each.
+/// Returns text lines for aircraft flying within reach above surface, with distance, bearing and heading.
 /proc/sea_aircraft_contacts(turf/surface, reach, party = null)
 	. = list()
 	if (!surface)
@@ -234,6 +244,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		. += "Aircraft: [sea_contact_name(A, party)], [get_dist(below, surface)] tiles [submarine_bearing(surface, below)], heading [dir2text(A.dir)][A.flight_state == AIRCRAFT_CRUISE ? ", high" : ", low"]."
 
 // Stops her hopping while she slides into a berth, and lets her go again.
+/// Orders the craft to come about to the given heading.
 /datum/craft_body/proc/hold(heading)
 	if (craft)
 		craft.turning_to = heading
@@ -244,6 +255,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 		vessel.turning_to = heading
 
 // All stop and anchor down.
+/// Stops the craft and drops anchor.
 /datum/craft_body/proc/make_fast()
 	if (craft)
 		craft.set_speed(VESSEL_SPEED_STOP)
@@ -256,6 +268,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 
 // Asks a mooring post for its berth. TRUE when she has it and is sliding in;
 // FALSE with last_refusal set when she cannot.
+/// Orders the craft to dock at quay Q. Returns FALSE and records the refusal if she cannot.
 /datum/craft/proc/order_dock(obj/structure/berth/quay/Q, forced = FALSE)
 	var/turf/here = centre()
 	if (!here)
@@ -292,6 +305,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	return TRUE
 
 // The slide into the berth, QUAY_DOCK_WARNING after it was ordered.
+/// Completes a docking manoeuvre, settling the craft into its berth. Returns FALSE if it fails.
 /datum/craft/proc/finish_dock()
 	var/list/plan = docking
 	docking = null
@@ -325,6 +339,7 @@ var/global/list/sea_harbours = list()    // /obj/structure/berth/quay
 	return TRUE
 
 // The helm's berth menu: every mooring post in reach.
+/// Lets H choose a nearby berth for the craft to dock at.
 /datum/craft/proc/dock_menu(mob/living/human/H, atom/at)
 	var/turf/here = centre()
 	if (!istype(H) || QDELETED(at) || !here)

@@ -13,6 +13,7 @@ var/global/list/los_active_contexts
 
 // These primitives receive bounded eye-relative coordinates, including native
 // 2px movement fractions. Closed contact blocks; no epsilon opens a corner crack.
+/// Returns TRUE when the given axis separates the unit cell at (ex, ey) from the triangle.
 /proc/los_axis_separates(nx, ny, ex, ey, ax, ay, bx, by, cx, cy)
 	var/p = nx * ex + ny * ey
 	var/q = nx * ax + ny * ay
@@ -21,6 +22,7 @@ var/global/list/los_active_contexts
 	var/radius = (abs(nx) + abs(ny)) * 0.5
 	return max(p, q, r) < center - radius || center + radius < min(p, q, r)
 
+/// Returns TRUE when the triangle overlaps the unit cell at (ex, ey), using separating axis tests.
 /proc/los_triangle_hits_cell(ex, ey, ax, ay, bx, by, cx, cy)
 	if (los_axis_separates(1, 0, ex, ey, ax, ay, bx, by, cx, cy))
 		return FALSE
@@ -39,6 +41,7 @@ var/global/list/los_active_contexts
 // target-square interval. Normals to eye->all four corners contain both hull
 // silhouette edges; x/y contain square hull edges and blocker square edges.
 // Extra (non-hull) axes cannot separate intersecting convex sets.
+/// Returns TRUE when the given axis separates a cell from the eye to target footprint hull.
 /proc/los_hull_axis_separates(nx, ny, ex, ey, tx, ty, half_size, cx, cy)
 	var/eye = nx * ex + ny * ey
 	var/target = nx * tx + ny * ty
@@ -48,6 +51,7 @@ var/global/list/los_active_contexts
 	var/cell_radius = extent * 0.5
 	return max(eye, target + target_radius) < cell - cell_radius || cell + cell_radius < min(eye, target - target_radius)
 
+/// Returns TRUE when the eye to target footprint overlaps the cell at (cx, cy).
 /proc/los_footprint_hits_cell(ex, ey, tx, ty, half_size, cx, cy)
 	// Exact x/y SAT; strict inequalities preserve edge and corner contact.
 	if (max(ex, tx+half_size) < cx-0.5 || min(ex, tx-half_size) > cx+0.5 || max(ey, ty+half_size) < cy-0.5 || min(ey, ty-half_size) > cy+0.5)
@@ -69,6 +73,7 @@ var/global/list/los_active_contexts
 // Co-located world roots share the tile's visibility, including offset objects
 // and multiple opaque owners. Native tile identity is separate from fractional
 // geometry; blockers on OTHER tiles still occlude the target normally.
+/// Returns TRUE when the blocker cell at (cx, cy) hides the target at (tx, ty) from the eye, unless both share a tile.
 /proc/los_target_blocked(tx, ty, cx, cy, target_tile_x, target_tile_y, blocker_tile_x, blocker_tile_y, opaque_target)
 	if (target_tile_x == blocker_tile_x && target_tile_y == blocker_tile_y)
 		return FALSE
@@ -79,16 +84,20 @@ var/global/list/los_active_contexts
 // BYOND's one-argument round is floor, including negative fractional values.
 // Expand the eye/footprint hull by the blocker's half-cell extent. Inclusive
 // bin bounds retain edge/corner contact, not just centers inside the hull.
+/// Returns the spatial bucket index for a coordinate, in blocks of four tiles.
 /proc/los_bucket_index(coordinate)
 	return round(coordinate / 4)
 
+/// Returns the lowest bucket index that can hold blockers near a target, given its half size.
 /proc/los_bucket_lower(target_coordinate, half_size)
 	return los_bucket_index(min(0, target_coordinate-half_size) - 0.5)
 
+/// Returns the highest bucket index that can hold blockers near a target, given its half size.
 /proc/los_bucket_upper(target_coordinate, half_size)
 	return los_bucket_index(max(0, target_coordinate+half_size) + 0.5)
 
 // Rational slab intervals [low numerator, high numerator, positive denominator].
+/// Computes the parametric range where a ray from e toward t passes through cell c on one axis, or null when it never does.
 /proc/los_ray_axis(e, t, c)
 	var/d = 2 * (t - e)
 	if (!d)
@@ -99,6 +108,7 @@ var/global/list/los_active_contexts
 		return list(2*c-1-2*e, 2*c+1-2*e, d)
 	return list(2*e-2*c-1, 2*e-2*c+1, -d)
 
+/// Returns where a ray from the eye to the target enters the cell at (cx, cy), or null when it misses it.
 /proc/los_ray_entry(ex, ey, tx, ty, cx, cy)
 	var/list/u = los_ray_axis(ex, tx, cx)
 	var/list/v = los_ray_axis(ey, ty, cy)
@@ -201,6 +211,7 @@ var/global/list/los_active_contexts
 // Static blockers sit on whole tiles, so one grid slot per tile holds them;
 // blockers with a step offset, and any second cell on one tile, stay in the
 // small loose list that every query scans in full.
+/// Builds the lookup structures used to find blockers quickly, skipped when there are few blockers.
 /datum/los_snapshot/proc/index_blockers()
 	blocker_bins = null
 	blocking_tiles = null
@@ -227,6 +238,7 @@ var/global/list/los_active_contexts
 		blocker_grid[slot] = B
 
 // Spatial bins for the tree surface pass, built only when a tree asks.
+/// Builds and returns the spatial bins of blockers when there are enough of them to need binning.
 /datum/los_snapshot/proc/ensure_blocker_bins()
 	if(blocker_bins || blockers.len <= 16)
 		return blocker_bins
@@ -244,6 +256,7 @@ var/global/list/los_active_contexts
 // viewport in one fixed order, so two captures of an unchanged scene produce
 // the same blockers in the same order. Fresh cells are compared by value; no
 // cell, bin or footprint cache is shared between the two snapshots.
+/// Returns TRUE when other has the same eye, view size and blockers as this snapshot.
 /datum/los_snapshot/proc/same_geometry(datum/los_snapshot/other)
 	if (!other || other.presentation != presentation || other.eye_x != eye_x || other.eye_y != eye_y || other.eye_z != eye_z || other.radius_x != radius_x || other.radius_y != radius_y)
 		return FALSE
@@ -265,6 +278,7 @@ var/global/list/los_active_contexts
 
 // True when one of the eight neighbours of this eye-relative native tile is
 // open (holds no blocker) and its own quarter footprint is visible.
+/// Returns whether the opaque tiles bordering the target tile leave its borders visible.
 /datum/los_snapshot/proc/opaque_borders_visible(target_tile_x, target_tile_y)
 	if (!blocking_tiles)
 		blocking_tiles = list()
@@ -297,6 +311,7 @@ var/global/list/los_active_contexts
 // range is tested, a superset of the blockers the hull can reach, in a few
 // grid reads per tile of distance instead of every blocker in the bounding
 // box (about 20 exact tests per query on an indoor map).
+/// Returns TRUE when any blocker hides the target at (tx, ty) from the eye.
 /datum/los_snapshot/proc/blocks_target(tx, ty, target_tile_x, target_tile_y, opaque_target)
 	if(!blocker_grid)
 		for(var/datum/los_cell/B in blockers)
@@ -366,6 +381,7 @@ var/global/list/los_active_contexts
 // A unit blocker's shadow on an eye-facing unit edge. Depth is positive in
 // this coordinate system. Keep slope ratios: multiplying face into both sides
 // would add an unnecessary third factor to bounded subtile comparisons.
+/// Returns the part of a surface edge shadowed by a blocking cell at (cx, cy), or null when none.
 /proc/los_surface_shadow(face, edge_low, edge_high, cx, cy)
 	var/near_depth = max(0, cx - 0.5)
 	var/far_depth = min(face, cx + 0.5)
@@ -389,6 +405,7 @@ var/global/list/los_active_contexts
 			high_d = face
 	return list(low_n, low_d, high_n, high_d)
 
+/// Returns the blockers that can shadow a surface at (tx, ty).
 /datum/los_snapshot/proc/surface_blockers(tx, ty)
 	if (!ensure_blocker_bins())
 		return blockers
@@ -407,6 +424,7 @@ var/global/list/los_active_contexts
 // Every nearer unit blocker projects a shadow at least one unit wide. On a
 // unit target edge it can therefore cover only a prefix, a suffix, or all of
 // the edge. Their union needs two bounds, not sorting or per-pixel ray casts.
+/// Returns whether any part of a surface edge stays visible once the candidate blockers are applied.
 /datum/los_snapshot/proc/surface_edge_visible(face, edge_low, edge_high, axis, direction, tile_x, tile_y, atom/target, list/candidates)
 	var/visible_low_n = edge_low
 	var/visible_low_d = face
@@ -449,6 +467,7 @@ var/global/list/los_active_contexts
 // Freeze the actual physical rectangle once per opaque movable. Native turf
 // contents includes fractional overlaps; shifting a full unit for EVERY such
 // turf would fabricate surfaces beyond the physical tree. Reads skip this path.
+/// Records the bounds of a movable and its tree parts for later surface checks.
 /datum/los_snapshot/proc/capture_tree_bounds(atom/movable/A)
 	if (!tree_bounds)
 		tree_bounds = list()
@@ -470,6 +489,7 @@ var/global/list/los_active_contexts
 	R.top = R.bottom + A.bound_height / 32
 	tree_bounds[A] = R
 
+/// Returns the cached surface cells for target, or null when its recorded bounds are out of date.
 /datum/los_snapshot/proc/owned_surface_cells(atom/movable/target)
 	if (!tree_bounds)
 		return null
@@ -495,6 +515,7 @@ var/global/list/los_active_contexts
 			R.cells += C
 	return R.cells
 
+/// Returns TRUE when any surface cell of the target tree is visible.
 /datum/los_snapshot/proc/tree_surface_visible(atom/target, tx, ty, tile_x, tile_y)
 	var/list/cells = owned_surface_cells(target)
 	for (var/datum/los_surface_cell/owned in cells)
@@ -561,6 +582,7 @@ var/global/list/los_active_contexts
 	retire()
 	return ..()
 
+/// Retires this context and its presenter so it stops affecting what the player sees.
 /datum/los_context/proc/retire()
 	retired = TRUE
 	// Without a presentation nothing masks what the height flags would send.
@@ -590,6 +612,7 @@ var/global/list/los_active_contexts
 	movement_turf = null
 	movement_bucket = null
 
+/// Increments the revision so older snapshots become stale. Returns FALSE if the context had to retire.
 /datum/los_context/proc/advance_revision()
 	if (retired || revision >= 1000000)
 		retire()
@@ -597,6 +620,7 @@ var/global/list/los_active_contexts
 	revision++
 	return TRUE
 
+/// Opens a tracked change to the world that may affect sight. Returns the mutation, or null if the context retired.
 /datum/los_context/proc/begin_change()
 	if (mutations.len >= 16)
 		retire()
@@ -614,6 +638,7 @@ var/global/list/los_active_contexts
 	return M
 
 // Closing an outer ticket cannot clear a nested or newer mutation.
+/// Closes a tracked change M started by begin_change. Returns TRUE when it was open.
 /datum/los_context/proc/finish_change(datum/los_mutation/M)
 	if (!M || M.closed || M.context != src || !(M in mutations))
 		return FALSE
@@ -625,9 +650,11 @@ var/global/list/los_active_contexts
 // Unsupported camera/observer modes retain their established native behavior.
 // Blindness, mutations and save activity are NOT eligibility exemptions: they
 // suspend presentation and deny world information for an otherwise owned viewer.
+/// Returns TRUE when this context is still active for its client and living human body.
 /datum/los_context/proc/eligible()
 	return !retired && owner && owner.los_context == src && body && istype(body, /mob/living/human) && owner.mob == body && owner.eye == body && !owner.adminobs && isturf(body.loc)
 
+/// Returns the cached parsed view size of the owner's client, or null without an owner.
 /datum/los_context/proc/viewport()
 	if (!owner)
 		return null
@@ -648,6 +675,7 @@ var/global/list/los_active_contexts
 // between body-centered and panned view, so animation cannot expose an uncaptured
 // leading edge. Keep the existing 63-cell view admission; do not move the eye
 // or truncate the camera sweep, which could leave native pixels unmasked.
+/// Returns the horizontal and vertical radii of the view in tiles, including camera pan, or null.
 /datum/los_context/proc/viewport_radii()
 	var/list/dimensions = viewport()
 	if (!dimensions)
@@ -665,6 +693,7 @@ var/global/list/los_active_contexts
 		radius_y = max(radius_y, owner.los_camera_radius_y)
 	return list(radius_x, radius_y)
 
+/// Returns a text key describing the viewer's state that sight data depends on, or null when sight cannot be computed. Pass tile_anchored for presentation.
 /datum/los_context/proc/policy_key(tile_anchored = FALSE)
 	if (!eligible() || !viewport() || mutations.len || (persistence_active_operation && persistence_active_operation.kind != "save") || body.stat || is_blind(body))
 		return null
@@ -672,6 +701,7 @@ var/global/list/los_active_contexts
 	var/offset_key = tile_anchored ? ",q[los_eye_bucket(body)]" : ",[body.step_x],[body.step_y]"
 	return "[revision]|\ref[body]|[body.x],[body.y],[body.z][offset_key]|[owner.view]|[owner.pixel_x],[owner.pixel_y]|[world.time <= owner.los_camera_union_until ? owner.los_camera_radius_x : 0],[world.time <= owner.los_camera_union_until ? owner.los_camera_radius_y : 0]|[owner.perspective]|[body.sight & ~body.los_height_sight]|[body.see_invisible]|[body.see_in_dark]|[body.dir]|[body.resting],[body.lying],[body.prone],[los_up_tree(body)],[los_on_vehicle_deck(body)]|[config ? config.disable_fov : 1]|\ref[body.pulling]"
 
+/// Returns the policy key used to decide whether the presented view must be redrawn.
 /datum/los_context/proc/presentation_key()
 	return policy_key(TRUE)
 
@@ -679,6 +709,7 @@ var/global/list/los_active_contexts
 // it for every tile and atom in view. A pass checks its snapshot once here,
 // makes only non-sleeping decisions, then ends the pass and rechecks policy
 // and revision before it publishes anything. Other reads still check fresh.
+/// Marks snapshot S as verified for this tick when it matches the current revision and policy. Returns TRUE if so.
 /datum/los_context/proc/begin_snapshot_pass(datum/los_snapshot/S)
 	verified_snapshot = null
 	if (S && S.revision == revision && S.policy == policy_key())
@@ -686,6 +717,7 @@ var/global/list/los_active_contexts
 		verified_snapshot_time = world.time
 	return !!verified_snapshot
 
+/// Clears the verified snapshot after a pass.
 /datum/los_context/proc/end_snapshot_pass()
 	verified_snapshot = null
 	verified_snapshot_time = -1
@@ -697,20 +729,24 @@ var/global/list/los_active_contexts
 // skip condition for an already published presentation: any new, removed or
 // changed atom, blocker, tree bound, client image or screen object, or any
 // policy change, still takes the full refresh.
+/// Returns the radius around the body that the scene audit inspects for snapshot S.
 /datum/los_context/proc/audit_scene_radius(datum/los_snapshot/S)
 	return max(S.radius_x, S.radius_y) + 6
 
+/// Returns TRUE when atom A counts toward the scene audit, ignoring lighting masks.
 /datum/los_context/proc/audit_scene_member(atom/A)
 	// Lighting masks are never presented and change colour constantly; their
 	// tree lighting reaches the compositor through root_tree_light_changed.
 	return !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright)
 
+/// Forgets the recorded audit scene.
 /datum/los_context/proc/clear_audit_scene()
 	audit_snapshot = null
 	audit_appearances = null
 	audit_image_count = -1
 	audit_screen_count = -1
 
+/// Records the appearances near the body for snapshot S so later changes can be detected. Returns TRUE on success.
 /datum/los_context/proc/record_audit_scene(datum/los_snapshot/S)
 	clear_audit_scene()
 	if (!S || !S.presentation || retired || !owner || !body)
@@ -725,6 +761,7 @@ var/global/list/los_active_contexts
 	audit_screen_count = length(owner.screen)
 	return TRUE
 
+/// Returns TRUE when the scene near the body still matches what was recorded for snapshot S.
 /datum/los_context/proc/audit_scene_unchanged(datum/los_snapshot/S)
 	if (!S || !S.presentation || !audit_snapshot || !audit_appearances || retired || !owner || !body)
 		return FALSE
@@ -744,6 +781,7 @@ var/global/list/los_active_contexts
 // A focus (one read's target, never a presentation) limits the walk to the
 // box spanning the eye and that target plus three tiles: every blocker the
 // eye-target hull or a neighbour check can touch lies inside it.
+/// Captures a snapshot of the blockers around the viewer. Returns the snapshot, or null when the context is not eligible.
 /datum/los_context/proc/capture(presentation = FALSE, atom/focus = null)
 	var/key = policy_key()
 	if (!key)
@@ -843,6 +881,7 @@ var/global/list/los_active_contexts
 
 // Shared synchronous geometric decision for a renderer's single captured pass.
 // Coordinates are eye-relative, keeping products small on large Gaia maps.
+/// Decides whether target is visible in snapshot S for the given operation. Returns a LOS decision value.
 /datum/los_context/proc/decision_snapshot(atom/target, datum/los_snapshot/S, operation = "visual")
 	if (!S || !target || target.gcDestroyed || target.gc_destroyed || S.revision != revision || ((S != verified_snapshot || verified_snapshot_time != world.time) && S.policy != policy_key()))
 		return LOS_DENY
@@ -918,6 +957,7 @@ var/global/list/los_active_contexts
 // Touch reach is the click system's own Adjacent() rule (border objects,
 // passable diagonal corner). It never grants a new action; it only stops the
 // geometric mask from hiding a world root the body can already interact with.
+/// Returns TRUE when body can reach target physically, as used for sight checks.
 /proc/los_reach_admits(mob/body, atom/target)
 	if (!body || !target || !isturf(body.loc))
 		return FALSE
@@ -951,9 +991,11 @@ var/global/list/los_active_contexts
 // (wild.dm fit_trunk_bounds) a human can stand beside it. BYOND's own view
 // treats the eye's tile as clear, but the geometric rule above would blind
 // the viewer like a closed curtain. Curtains, doors and walls keep blinding.
+/// Returns TRUE when A is a tree part standing on the same tile as body.
 /proc/los_own_tree(mob/body, atom/movable/A)
 	return body && A && A.loc == body.loc && isturf(body.loc) && root_tree_family(A)
 
+/// Returns TRUE when the tile the body stands on blocks its own sight.
 /proc/los_turf_blocks_own_sight(mob/body)
 	if (!body || !isturf(body.loc))
 		return TRUE
@@ -965,6 +1007,7 @@ var/global/list/los_active_contexts
 			return TRUE
 	return FALSE
 
+/// Returns TRUE when turf T or an opaque object on it, other than ignore, blocks sight.
 /proc/los_turf_blocks_sight(turf/T, atom/ignore = null)
 	if (!T || T.opacity)
 		return TRUE
@@ -976,6 +1019,7 @@ var/global/list/los_active_contexts
 // A displayed storage item is readable (hover and shift-click examine) only
 // through this body's current open storage view. Screen membership alone does
 // not authorize hidden contents.
+/// Returns TRUE when user may see the item target shown in their open storage while hovering it.
 /proc/los_storage_hover_visible(mob/user, atom/target)
 	if (!user || !user.client || !istype(target, /obj/item))
 		return FALSE
@@ -989,6 +1033,7 @@ var/global/list/los_active_contexts
 	return I.screen_loc && (I in C.screen)
 
 // Fresh raw geometry on EACH information read covers direct opacity writers.
+/// Decides whether user may hover, examine, observe or click target. Returns a LOS decision value.
 /datum/los_context/proc/decision(mob/user, atom/target, operation)
 	if (operation != "hover" && operation != "examine" && operation != "observe" && operation != "click")
 		return LOS_DENY
@@ -1016,6 +1061,7 @@ var/global/list/los_active_contexts
 		focus = target
 	return decision_snapshot(target, capture(FALSE, focus), operation)
 
+/// Returns TRUE when user may use target for the given operation under line of sight rules.
 /proc/los_read_allowed(mob/user, atom/target, operation)
 	if (!CIV13_GEOMETRIC_LOS_CORE)
 		return TRUE

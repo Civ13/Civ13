@@ -79,6 +79,7 @@
 	..()
 
 // Chugging seawater eventually makes you throw up. Returns TRUE when it does.
+/// Makes M vomit from drinking seawater at a high enough dose, by chance. Returns TRUE when they did.
 /datum/reagent/water/proc/brine_nausea(var/mob/living/human/M)
 	if (!istype(M) || M.lastpuke || dose < SEAWATER_NAUSEA_DOSE || !prob(SEAWATER_VOMIT_CHANCE))
 		return FALSE

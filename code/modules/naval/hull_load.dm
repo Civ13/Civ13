@@ -33,6 +33,7 @@
 #define HULL_LADEN_OVER 2
 
 // What this weighs on a deck, in tiles of hull.
+/// Returns how much weight this object adds to a hull's load. Zero by default.
 /atom/movable/proc/hull_load()
 	return 0
 
@@ -75,35 +76,42 @@
 	var/tmp/crank_told = FALSE
 
 // TRUE when load and ballast count for her.
+/// Returns TRUE when the hull is large enough for its load to matter.
 /datum/hull_ledger/proc/carries_load()
 	return hull_class() != HULL_CLASS_SMALL
 
 // The weight she carries for nothing.
+/// Returns how much load the hull can carry before it sits deep.
 /datum/hull_ledger/proc/burden()
 	return tiles * HULL_BURDEN_PER_TILE
 
 // Tiles of hull her load weighs on her drives.
+/// Returns how much load beyond the burden weighs on the hull.
 /datum/hull_ledger/proc/load_weight()
 	if (!carries_load())
 		return 0
 	return max(0, round(load - burden()))
 
+/// Returns the laden class of the hull: light, deep or over.
 /datum/hull_ledger/proc/laden()
 	if (!carries_load() || load <= burden())
 		return HULL_LADEN_LIGHT
 	return load > burden() * HULL_OVERLADEN ? HULL_LADEN_OVER : HULL_LADEN_DEEP
 
 // The weight a ship with masts wants low in her, and whether she lacks it.
+/// Returns how much ballast a masted ship wants to stay stable.
 /datum/hull_ledger/proc/ballast_wanted()
 	if (hull_class() != HULL_CLASS_SHIP || masts <= 0)
 		return 0
 	return tiles * HULL_BALLAST_PER_MAST * masts
 
+/// Returns TRUE when the hull carries less than the ballast it wants, making it crank.
 /datum/hull_ledger/proc/crank()
 	return ballast_wanted() > 0 && load < ballast_wanted()
 
 // The count from a walk of her deck. Her crew hears when she goes a mark
 // deeper.
+/// Sets the hull's load and rigged mast count, and warns the crew when she becomes deep laden or overladen.
 /datum/hull_ledger/proc/set_load(weight, rigged_masts)
 	load = max(0, weight)
 	masts = max(0, rigged_masts)
@@ -116,6 +124,7 @@
 	laden_told = now
 
 // Walks her deck and counts, for a hull lying still.
+/// Surveys the weight of everything aboard and the rigged masts, and updates the hull's load.
 /datum/hull_ledger/proc/survey_load()
 	if (!craft || !craft.body || !carries_load())
 		return
@@ -130,6 +139,7 @@
 	set_load(weight, rigged)
 
 // TRUE when a sail is pushing her now.
+/// Returns TRUE when the hull is under way with a ready sail.
 /datum/hull_ledger/proc/under_sail()
 	if (!under_way())
 		return FALSE
@@ -139,6 +149,7 @@
 	return FALSE
 
 // One step of what her load lets in.
+/// Advances load effects by the given seconds: an overladen hull ships water, and a crank hull does in strong wind.
 /datum/hull_ledger/proc/step_load(seconds)
 	if (!carries_load())
 		return
@@ -157,6 +168,7 @@
 			return
 	crank_told = FALSE
 
+/// Returns text describing the hull's load against its burden.
 /datum/hull_ledger/proc/load_text()
 	if (!carries_load())
 		return ""

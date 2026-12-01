@@ -33,6 +33,7 @@
 	return null
 
 // The berth whose ground T is, or null.
+/// Returns the berth structure that provides building ground at T, or null if there is none.
 /proc/berth_ground_at(turf/T)
 	if (!T)
 		return null

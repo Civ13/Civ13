@@ -26,6 +26,7 @@
 		refresh_work(work)
 		PROCESS_TICK_CHECK
 
+/// Refreshes the open air view for one work item, either a client or an open air view effect.
 /process/open_air_view/proc/refresh_work(work)
 	var/atom/where
 	try

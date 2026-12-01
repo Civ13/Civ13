@@ -101,6 +101,7 @@ var/list/delayed_hard_garbage = list()
 
 
 
+/// Adds A to the garbage queue to be hard-deleted if it has not been collected.
 /process/garbage/proc/AddTrash(datum/A)
 	if (!istype(A) || A.gcDestroyed > 0)
 		return
@@ -116,6 +117,7 @@ var/list/delayed_hard_garbage = list()
 	enqueued++
 	queue_high_water = max(queue_high_water, destroyed.len)
 
+/// Returns the age in seconds of the oldest datum waiting in the destroyed queue, or 0 when empty.
 /process/garbage/proc/oldest_queue_seconds()
 	if (!destroyed.len)
 		return 0
@@ -209,6 +211,7 @@ var/list/delayed_hard_garbage = list()
 					processes.garbage.triage_outcome("", "direct_incomplete", profile_type)
 
 
+/// Qdels every item in list L, warning if L is not a list.
 /proc/qdel_list(var/list/L)
 	if (!L)
 		return

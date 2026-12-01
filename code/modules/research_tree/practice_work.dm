@@ -38,6 +38,7 @@ var/global/list/subject_deeds = subject_deeds_table()
 
 // Built in a proc: the engine puts every initialised global into one proc
 // with a size limit, and this list is large.
+/// Returns the table of hand-written practice deeds for each research node.
 /proc/subject_deeds_table()
 	return list(
 	"bronze_working" = list(
@@ -272,10 +273,12 @@ var/global/list/subject_deeds = subject_deeds_table()
 // result path => list of deed activities it counts towards. Built with the experiments.
 var/global/list/deed_paths = list()
 
+/// Returns the activity key text for deed key of research node node_id.
 /proc/deed_activity(node_id, key)
 	return "deed:[node_id]:[key]"
 
 // Counts a finished piece of work towards every deed it belongs to.
+/// Credits field work to user for every deed that making result_path_string completes. Returns TRUE when any was credited.
 /proc/note_deed_work(mob/user, result_path_string)
 	build_practice_experiments()
 	. = FALSE
@@ -287,15 +290,18 @@ var/global/list/deed_paths = list()
 				. = TRUE
 
 // The activity id that counts things made from node_id's recipes.
+/// Returns the activity key text for practising craft of node_id.
 /proc/practice_activity(node_id)
 	return "craft:[node_id]"
 
 // How many things a practice experiment asks for: more for costlier nodes.
+/// Returns how many items must be made to practise research node N, clamped to the allowed range.
 /proc/practice_items_needed(datum/research_node/N)
 	return clamp(round(N.cost_ticks / 12), PRACTICE_MIN_ITEMS, PRACTICE_MAX_ITEMS)
 
 // Adds one practice experiment per prerequisite of every early node. Runs once,
 // the first time field work is looked up after the tree exists.
+/// Builds the generated practice experiments for research nodes once.
 /proc/build_practice_experiments()
 	if (practice_experiments_built || !research_nodes.len)
 		return
@@ -329,6 +335,7 @@ var/global/list/deed_paths = list()
 
 // Called when someone finishes making something. The recipe's own research
 // node decides which practice it counts towards.
+/// Notes that user made result_path_string for craft practice, deeds, guided work and prototypes. Returns the deed credit result.
 /proc/note_craft_practice(mob/user, result_path_string)
 	if (!istext(result_path_string) || !map || !map.book_research_enabled())
 		return FALSE

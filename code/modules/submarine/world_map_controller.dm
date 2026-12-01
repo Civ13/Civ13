@@ -22,6 +22,7 @@ var/global/datum/world_map_controller/subcom_map
 	if(!global.subcom_flooding)
 		new /datum/flooding_controller()
 
+/// Sets up the controller for the player submarine and records its start position.
 /datum/world_map_controller/proc/initialize(var/datum/submarine/_player_sub)
 	player_sub = _player_sub
 	if(player_sub)
@@ -32,6 +33,7 @@ var/global/datum/world_map_controller/subcom_map
 
 // ---- Main Process Loop (called on SUB_MAP_TICK_INTERVAL cadence) ----
 
+/// Runs one tick of the world map: noise, vessels and torpedoes.
 /datum/world_map_controller/proc/process_tick()
 	tick_counter++
 
@@ -65,6 +67,7 @@ var/global/datum/world_map_controller/subcom_map
 
 // ---- Player Noise Calculation ----
 
+/// Updates the noise level of the player submarine.
 /datum/world_map_controller/proc/update_player_noise()
 	if(!player_sub)
 		return
@@ -84,6 +87,7 @@ var/global/datum/world_map_controller/subcom_map
 
 // ---- Contact Spawning ----
 
+/// Spawns the starting NPC vessels.
 /datum/world_map_controller/proc/spawn_initial_contacts()
 	var/datum/vessel_contact/npc/NPC
 	NPC = spawn_enemy_npc(/datum/subcom_enemy/destroyer)
@@ -95,6 +99,7 @@ var/global/datum/world_map_controller/subcom_map
 	NPC = spawn_enemy_npc(/datum/subcom_enemy/cargo_ship, rand(600, 800), rand(600, 800))
 	if(NPC) active_vessels += NPC
 
+/// Spawns an NPC vessel of enemy_type_path at spawn_x and spawn_y and tracks it.
 /datum/world_map_controller/proc/spawn_npc(var/enemy_type_path, var/spawn_x, var/spawn_y)
 	var/datum/vessel_contact/npc/NPC = spawn_enemy_npc(enemy_type_path, spawn_x, spawn_y)
 	if(NPC)
@@ -103,10 +108,12 @@ var/global/datum/world_map_controller/subcom_map
 
 // ---- Cleanup ----
 
+/// Stops tracking NPC vessel NPC and deletes it.
 /datum/world_map_controller/proc/remove_vessel(var/datum/vessel_contact/npc/NPC)
 	active_vessels -= NPC
 	qdel(NPC)
 
+/// Stops tracking torpedo T and deletes it.
 /datum/world_map_controller/proc/remove_torpedo(var/datum/projectile/torpedo/T)
 	active_torpedoes -= T
 	qdel(T)

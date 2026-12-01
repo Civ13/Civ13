@@ -8,6 +8,7 @@
 
 #define BOOK_QUEUE_MAX 12
 
+/// Converts deciseconds to minutes for display, rounded to half minutes.
 /proc/ui_minutes(deciseconds)
 	return max(0.5, round(deciseconds / 600, 0.5))
 
@@ -15,6 +16,7 @@
 // Blank sheets
 // ------------------------------------------------------------
 
+/// Returns how many blank writing sheets this mob carries.
 /mob/living/human/proc/blank_sheet_count()
 	var/count = 0
 	for (var/obj/item/weapon/paper/P in get_contents())
@@ -25,6 +27,7 @@
 	return count
 
 // Check the hands without touching inventory; the write menu uses this too.
+/// Returns the blank writing sheet held in a hand, or null.
 /mob/living/human/proc/held_blank_sheet()
 	for (var/obj/item/weapon/paper/P in list(l_hand, r_hand))
 		if (blank_writing_sheet(P))
@@ -33,6 +36,7 @@
 
 // A blank sheet in hand for writing or copying. With none in hand and a hand
 // free, one is taken out of the writer's pockets or bags.
+/// Returns a blank sheet to write on, from hand or inventory, or null.
 /mob/living/human/proc/ready_blank_sheet()
 	var/obj/item/weapon/paper/held = held_blank_sheet()
 	if (held)
@@ -76,12 +80,14 @@
 // ------------------------------------------------------------
 
 // "known", "study" (can be studied now) or "locked" (needs groundwork).
+/// Returns the reading state of a chapter for H: known, study or locked.
 /proc/chapter_reader_state(mob/living/human/H, node_id)
 	if (H.knows_recipe_node(node_id))
 		return "known"
 	return H.knows_research_prereqs(node_id) ? "study" : "locked"
 
 // The groundwork of a node: list(list("id", "name", "known")).
+/// Returns display rows for the groundwork chapters N needs, with whether H knows each.
 /proc/node_groundwork_rows(mob/living/human/H, datum/research_node/N)
 	var/list/rows = list()
 	for (var/req in N.prereqs)
@@ -90,6 +96,7 @@
 	return rows
 
 // Scholarship a node needs to be researched: list(list("label", "ok")).
+/// Returns display rows for the scholar skill a node requires, with H's level.
 /proc/node_scholar_rows(mob/living/human/H, node_id)
 	var/list/rows = list()
 	var/req = node_scholar_requirement(node_id)
@@ -330,6 +337,7 @@
 	return list("name" = "[B.name]", "idx" = index, "is_target" = index == 1 ? 1 : 0, "chapters" = chapters, "unfinished" = unfinished, "copy_missing" = missing, "other_name" = other ? "[other.name]" : null)
 
 // What the viewer brings to the bench.
+/// Returns the data for the book viewer window for H, including skills and tools.
 /proc/book_viewer_ui(mob/living/human/H)
 	var/list/skills = list()
 	for (var/discipline in scholar_disciplines)

@@ -18,6 +18,7 @@
 // Null until first asked.
 var/global/list/space_body_links_cache = null
 
+/// Returns the cached table of space body links for all regions, building it on first use.
 /proc/space_body_links_all()
 	if (islist(space_body_links_cache))
 		return space_body_links_cache
@@ -34,6 +35,7 @@ var/global/list/space_body_links_cache = null
 			log_debug("space bodies: [name] has a link that is not well formed; its links are skipped.")
 	return space_body_links_cache
 
+/// Returns TRUE when id is a text identifier of 1 to 32 allowed characters.
 /proc/space_body_id_ok(id)
 	if (!istext(id) || !length(id) || length(id) > 32)
 		return FALSE
@@ -43,6 +45,7 @@ var/global/list/space_body_links_cache = null
 	return TRUE
 
 // A stretch of an edge, list(from, to) within 0..1, or null.
+/// Returns the offset and scale pair for a link stretch value, defaulting to 0 and 1.
 /proc/space_body_stretch(value)
 	if (isnull(value))
 		return list(0, 1)
@@ -52,6 +55,7 @@ var/global/list/space_body_links_cache = null
 	return list(S[1], S[2])
 
 // Adds one plan's links both ways. FALSE (and nothing added) when any link is bad.
+/// Adds the links of colony plan into the list into. Returns FALSE when the plan is malformed.
 /proc/space_body_links_add(list/into, list/plan)
 	if (!islist(plan) || !islist(plan["links"]) || !islist(plan["colonies"]))
 		return FALSE
@@ -84,6 +88,7 @@ var/global/list/space_body_links_cache = null
 	return TRUE
 
 // This region's links to colonies that run in this shard group, or null.
+/// Returns the links on each side of region, or null when the region has none or no shard peers exist.
 /proc/space_body_links(region)
 	var/list/sides = istext(region) ? space_body_links_all()[region] : null
 	if (!islist(sides) || !shard_group || !shard_group.peers)

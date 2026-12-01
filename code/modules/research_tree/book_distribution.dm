@@ -4,15 +4,19 @@
 #define RECIPE_TEACH_TIME 1200
 #define RECIPE_CACHE_RESTOCK 36000
 
+/// Returns TRUE when H is able to read, write or teach recipe books right now.
 /proc/recipe_book_actor_valid(mob/living/human/H)
 	return istype(H) && H.client && H.stat == CONSCIOUS && !H.incapacitated() && !H.restrained() && map && map.recipe_knowledge_enabled()
 
+/// Returns TRUE when P is a plain blank sheet of paper or parchment.
 /proc/recipe_blank_paper(obj/item/weapon/paper/P)
 	return istype(P) && (P.type == /obj/item/weapon/paper || P.type == /obj/item/weapon/paper/parchment) && isnull(P.document_record) && !P.gcDestroyed && P.loc && !length(P.info) && !length(P.stamps) && !length(P.stamped) && !length(P.contents)
 
+/// Returns TRUE when H is holding item I in either hand.
 /proc/recipe_held(mob/living/human/H, obj/item/I)
 	return I && !I.gcDestroyed && I.loc == H && (H.get_active_hand() == I || H.get_inactive_hand() == I)
 
+/// Verb that writes a manual of a recipe group the player knows.
 /mob/living/human/verb/write_recipe_manual()
 	set name = "Write recipe manual"
 	set category = "IC"
@@ -28,6 +32,7 @@
 		return
 	copy_recipe_manual(id, P, paper)
 
+/// Copies the recipe manual id onto paper using pen P over time. Returns TRUE when done.
 /mob/living/human/proc/copy_recipe_manual(id, obj/item/weapon/pen/P, obj/item/weapon/paper/paper)
 	if(!recipe_book_actor_valid(src) || !knows_recipe_node(id) || !can_learn_recipe_node(id) || !recipe_held(src, P) || !recipe_held(src, paper) || !recipe_blank_paper(paper)) return FALSE
 	if(too_dark_to_read()) return FALSE
@@ -62,6 +67,7 @@
 	qdel(paper)
 	return TRUE
 
+/// Verb to teach a recipe group you know to a nearby student.
 /mob/living/human/verb/teach_recipe_group(mob/living/human/student in oview(1))
 	set name = "Teach recipe group"
 	set category = "IC"
@@ -72,9 +78,11 @@
 	if(player_alert(student, "[src] offers a two-minute lesson in [get_research_node(id).name]. Stay together?", "Recipe lesson", list("Learn", "Decline")) != "Learn") return
 	teach_recipe_node(student, id)
 
+/// Returns TRUE when teacher may teach recipe group id to student.
 /proc/recipe_teaching_valid(mob/living/human/teacher, mob/living/human/student, id)
 	return teacher != student && recipe_book_actor_valid(teacher) && recipe_book_actor_valid(student) && teacher.Adjacent(student) && teacher.knows_recipe_node(id) && teacher.can_learn_recipe_node(id) && student.can_learn_recipe_node(id) && !student.knows_recipe_node(id)
 
+/// Teaches recipe group id to student over time. Returns TRUE when they learned it.
 /mob/living/human/proc/teach_recipe_node(mob/living/human/student, id)
 	if(!recipe_teaching_valid(src, student, id)) return FALSE
 	var/client/teacher_session = client
@@ -204,6 +212,7 @@
 	if(!claim_manual(H)) to_chat(H, SPAN_NOTICE("There is no manual ready in the cache."))
 
 // Travel encodes only bounded chapter IDs, never object/datum references.
+/// Returns the list of recipe ids encoded in a compendium kind text, or null if invalid.
 /proc/recipe_compendium_wire_ids(kind)
 	if(!istext(kind) || copytext(kind, 1, 12) != "compendium:" || length(kind) > 2048) return null
 	var/list/ids

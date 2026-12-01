@@ -32,6 +32,7 @@
 
 // A chart tile's time in waters W (voyage_waters.dm): the winds there take a
 // ship under sail faster or slower; engines keep their own pace.
+/// Returns tile adjusted for the waters W sailing factor, never below 1 once past the sail threshold.
 /proc/voyage_tile_in_waters(tile, list/W)
 	if (!isnum(tile) || !islist(W) || !isnum(W["sail"]) || tile < VOYAGE_TILE_SAIL)
 		return tile
@@ -154,6 +155,7 @@
 	return voyage_storm(mine, kind)
 
 // What a hazard the crew choose about is called aboard.
+/// Returns the noun for the hazard in mine, such as the local cyclone name or ice.
 /proc/voyage_hazard_noun(list/mine)
 	var/list/W = mine ? mine["waters"] : null
 	switch (mine ? mine["hazard"] : null)

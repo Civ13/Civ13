@@ -26,6 +26,7 @@
 #define SEABASE_PLAN_ALLOWANCE 4
 
 // The modules a plan can hold. kit: the module kit whose recipe gates it.
+/// Returns the static table of seabase piece types.
 /proc/seabase_plan_pieces()
 	var/static/list/table
 	if (!table)
@@ -46,12 +47,15 @@
 	// "col,row" = piece key. Column 1 is west, row 1 north.
 	var/list/cells = list()
 
+/// Returns the piece key at col and row of the plan, or null.
 /datum/seabase_plan/proc/piece(col, row)
 	return cells["[col],[row]"]
 
+/// Returns TRUE when col and row are whole numbers inside the plan grid.
 /datum/seabase_plan/proc/in_grid(col, row)
 	return isnum(col) && isnum(row) && col == round(col) && row == round(row) && col >= 1 && row >= 1 && col <= STATION_PLAN_SIDE && row <= STATION_PLAN_SIDE
 
+/// Sets or clears (empty key) the piece at col and row. Returns FALSE on a bad cell or key.
 /datum/seabase_plan/proc/set_piece(col, row, key)
 	if (!in_grid(col, row) || (key && !seabase_plan_pieces()[key]))
 		return FALSE
@@ -61,21 +65,25 @@
 		cells -= "[col],[row]"
 	return TRUE
 
+/// Sets the hull depth rating to zone. Returns FALSE when zone is not a valid sea zone.
 /datum/seabase_plan/proc/set_rating(zone)
 	if (!isnum(zone) || zone != round(zone) || zone < SEA_ZONE_SHELF || zone > SEA_ZONE_ABYSS)
 		return FALSE
 	hull_rating = zone
 	return TRUE
 
+/// Returns the list of cells holding the piece key.
 /datum/seabase_plan/proc/piece_cells(key)
 	. = list()
 	for (var/at in cells)
 		if (cells[at] == key)
 			. += at
 
+/// Returns the number of modules in the plan.
 /datum/seabase_plan/proc/module_count()
 	return cells.len
 
+/// Returns the occupied cells next to cell at.
 /datum/seabase_plan/proc/neighbours(at)
 	. = list()
 	var/list/xy = splittext(at, ",")
@@ -87,6 +95,7 @@
 			. += key
 
 // How many hatches each module joined to the command module is from it.
+/// Returns the cells reached walking out from the command piece, with hop counts.
 /datum/seabase_plan/proc/hops()
 	. = list()
 	var/list/start = piece_cells("C")
@@ -105,6 +114,7 @@
 
 // The way an airlock's outer hatch faces (away from the one module it docks
 // to), or 0 when it docks to none or more than one.
+/// Returns the outward direction of a single-docked module at cell at, or 0 when it is not.
 /datum/seabase_plan/proc/outer_dir(at)
 	var/list/docked = neighbours(at)
 	if (docked.len != 1)
@@ -119,11 +129,13 @@
 		return WEST
 	return dr > 0 ? SOUTH : NORTH
 
+/// Returns the material cost list of the plan, scaled by module count and hull rating.
 /datum/seabase_plan/proc/costs()
 	var/steel = SEABASE_PLAN_BASE_STEEL + max(0, module_count() - SEABASE_PLAN_ALLOWANCE) * SEABASE_PLAN_EXTRA_STEEL
 	steel += module_count() * (hull_rating - SEA_ZONE_SHELF) * SEABASE_PLAN_DEPTH_STEEL
 	return list("steel" = steel, "glass" = 20, "copper" = 30, "electronics" = 40)
 
+/// Returns the plan cost as readable text.
 /datum/seabase_plan/proc/costs_text()
 	var/list/C = costs()
 	var/list/parts = list()
@@ -132,6 +144,7 @@
 	return english_list(parts)
 
 // The research nodes it needs: its kits' recipes and the life support.
+/// Returns the list of service nodes the plan provides.
 /datum/seabase_plan/proc/nodes()
 	. = list("life_support")
 	for (var/at in cells)
@@ -140,12 +153,15 @@
 		if (node_id)
 			. |= node_id
 
+/// Returns the list of design errors in the plan.
 /datum/seabase_plan/proc/problems()
 	return design_errors("seabase_plan", src)
 
+/// Runs the design checks and returns the design report for the plan.
 /datum/seabase_plan/proc/check_design()
 	return design_report("seabase_plan", src)
 
+/// Returns the plan described as readable text.
 /datum/seabase_plan/proc/summary_text()
 	var/list/lines = list()
 	lines += "<b>[name]</b>: an underwater base of [module_count()] module\s, north to the top of the sheet, her hull built for [sea_zone_name(hull_rating)]."
@@ -158,6 +174,7 @@
 
 // ---- Design codes ----
 
+/// Encodes the plan as a shareable design code string.
 /datum/seabase_plan/proc/to_code()
 	var/list/slots = list()
 	for (var/row = 1, row <= STATION_PLAN_SIDE, row++)
@@ -167,6 +184,7 @@
 				slots += "[col],[row],[key]"
 	return "C13SEABASE/1/[ship_draught_code_name(name)]/[hull_rating]/[jointext(slots, ";")]"
 
+/// Decodes a design code into a new seabase plan. Returns null when the code is invalid.
 /proc/seabase_plan_from_code(code)
 	var/list/F = design_code_fields(code, "SEABASE", DESIGN_CODE_SEABASE_MAX)
 	if (!F || F.len != 3)
@@ -192,6 +210,7 @@
 			return null
 	return D
 
+/// Returns text cleaned into a safe plan name, with separators removed.
 /proc/seabase_plan_clean_name(text)
 	if (!istext(text))
 		return "underwater base"
@@ -202,6 +221,7 @@
 // ---- Ready-made plans ----
 
 // A plan from rows of piece keys, north row first; "." is an empty slot.
+/// Builds a seabase plan named new_name with the given rating from rows of piece keys.
 /proc/seabase_plan_from_rows(new_name, rating, list/rows)
 	var/datum/seabase_plan/D = new
 	D.name = new_name
@@ -217,6 +237,7 @@
 	return D
 
 // Each one can be built as drawn (the probe checks).
+/// Returns a list of example seabase plans.
 /proc/seabase_plan_examples()
 	. = list()
 	// A shelf habitat: command, quarters and a moon pool.

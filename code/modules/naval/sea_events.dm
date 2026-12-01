@@ -43,6 +43,7 @@
 	var/tmp/ghost_seen_at = 0
 
 // Ships afloat, by a label an admin can pick from.
+/// Returns an assoc list of placed ships labelled by name and position.
 /proc/sea_event_ships()
 	. = list()
 	for (var/datum/craft/C in crafts)
@@ -53,6 +54,7 @@
 
 // A sailor aboard her to hand something to: her captain, else one of her
 // crew, else anyone aboard with a player. Null when none.
+/// Returns a living player aboard to receive events, preferring crew, or null.
 /datum/craft/proc/sea_event_sailor()
 	if (!body)
 		return null
@@ -182,10 +184,12 @@
 		return
 	mammal_step(get_dir(src, hull))
 
+/// Returns TRUE when the whale's target ship is still afloat.
 /mob/living/simple_animal/sea_mammal/whale/rogue/proc/rogue_quarry_ok()
 	return quarry && !QDELETED(quarry) && quarry.body && quarry.body.placed()
 
 // The nearest of her tiles on this level.
+/// Returns the nearest hull tile of the whale's target ship.
 /mob/living/simple_animal/sea_mammal/whale/rogue/proc/rogue_nearest_cell()
 	var/turf/best = null
 	var/best_dist = 1000
@@ -198,6 +202,7 @@
 			best = T
 	return best
 
+/// Makes the whale ram the hull turf, shaking the crew and damaging the ship.
 /mob/living/simple_animal/sea_mammal/whale/rogue/proc/rogue_ram(turf/hull)
 	next_ram = world.time + SEA_ROGUE_RAM_GAP
 	set_dir(get_dir(src, hull))
@@ -209,6 +214,7 @@
 	quarry.body.hazard_damage(SEA_ROGUE_RAM)
 
 // Brings a rogue whale up within reach of C. Returns it, or null.
+/// Spawns a rogue whale near craft C and returns it, or null if there is no spot.
 /proc/sea_rogue_whale(datum/craft/C)
 	var/turf/middle = C ? C.centre() : null
 	if (!middle)
@@ -228,6 +234,7 @@
 // ---- Ghost ship ----
 
 // Sets her on quarry (null calls her off). Returns why not, or null.
+/// Sets or clears the craft this ghost ship pursues.
 /datum/craft/proc/ghost_set(datum/craft/quarry)
 	if (ghost_timer)
 		deltimer(ghost_timer)
@@ -247,6 +254,7 @@
 	ghost_tick()
 	return null
 
+/// Periodic tick that steers the ghost ship after its quarry and fires at it.
 /datum/craft/proc/ghost_tick()
 	if (QDELETED(src))
 		if (ghost_timer)
@@ -278,6 +286,7 @@
 		ghost_fire(Q)
 
 // Every loaded gun aboard that bears on Q fires. Returns how many fired.
+/// Fires this craft's loaded cannons at the quarry Q. Returns the number fired.
 /datum/craft/proc/ghost_fire(datum/craft/Q)
 	. = 0
 	var/list/targets = Q.body.cells()

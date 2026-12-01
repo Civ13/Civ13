@@ -47,6 +47,7 @@
 // from an earlier subject or be in the kit list: tests/late_research checks
 // no demonstration needs the subject it proves (Val, 2026-11-18).
 var/global/list/capstone_demonstrations = capstone_demonstrations_table()
+/// Returns the table of capstone demonstrations by research node.
 /proc/capstone_demonstrations_table()
 	return list(
 	"steam_power" = list("Keep a steam engine running for a minute", 60, list(/obj/structure/engine/external/steam), list(/obj/structure/engine/external/steam)),
@@ -57,15 +58,18 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	"digital_computing" = list("Keep a computerized fabricator running for a minute", 60, list(/obj/structure/factory_fabricator/computerized), list(/obj/structure/factory_fabricator/computerized)),
 	"digital_networks" = list("Keep a mobile phone call connected through a cell tower for a minute", 60, list(), list(/obj/item/weapon/telephone/mobile, /obj/structure/cell_tower)))
 
+/// Returns the demonstration needed for node_id, or null if none or book research is off.
 /proc/node_demonstration(node_id)
 	if (!map || !map.book_research_enabled() || !istext(node_id))
 		return null
 	return capstone_demonstrations[node_id]
 
+/// Returns TRUE when node_id needs a demonstration.
 /proc/node_needs_demonstration(node_id)
 	return node_demonstration(node_id) ? TRUE : FALSE
 
 // What a capstone still needs besides study, for the research windows.
+/// Returns the label describing the prototype a research node needs.
 /proc/prototype_need_label(datum/research_node/N)
 	if (!N)
 		return "A working prototype"
@@ -81,6 +85,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return "A working [pname ? pname : "prototype"] used on the bench"
 
 // The machine an experimental build makes for node_id's demonstration, or null.
+/// Returns the name of the kit a demonstration of node_id needs, or null.
 /proc/demonstration_kit_name(node_id)
 	var/list/D = capstone_demonstrations[node_id]
 	if (!D)
@@ -95,6 +100,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 // Crafting hint for a machine an experimental build allows, while H knows the
 // groundwork but carries no book half written: null when it does not apply.
+/// Returns a hint to H about the demonstration kit needed to build the result, or null.
 /proc/demonstration_kit_hint(mob/living/human/H, result_path_string)
 	if (!istype(H) || !map || !map.book_research_enabled())
 		return null
@@ -109,6 +115,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 		return "Carry a book with half the [N.name] chapter written to build an experimental one"
 	return null
 
+/// Returns the description of the demonstration for node_id, or null.
 /proc/demonstration_text(node_id)
 	var/list/D = capstone_demonstrations[node_id]
 	return D ? D[DEMO_TEXT] : null
@@ -123,6 +130,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 // ---------- Is the machine running? ----------
 
 // Phones near the recorder, on the ground or in someone's hands.
+/// Returns the list of mobile phones in range of H, held or lying about.
 /proc/demonstration_nearby_phones(mob/living/human/H)
 	var/list/phones = list()
 	for (var/obj/item/weapon/telephone/mobile/P in range(DEMO_RANGE, H))
@@ -132,6 +140,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			phones |= P
 	return phones
 
+/// Returns TRUE when machine A is running as the demonstration of node_id requires.
 /proc/demonstration_machine_running(node_id, atom/A)
 	if (!A || QDELETED(A))
 		return FALSE
@@ -160,6 +169,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return FALSE
 
 // The vehicle's engine is a running internal combustion engine with fuel in its tank.
+/// Returns TRUE when vehicle V has a running engine with fuel in its tank.
 /proc/demonstration_engine_fueled(obj/structure/vehicleparts/axis/V)
 	if (!istype(V) || QDELETED(V))
 		return FALSE
@@ -167,12 +177,14 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return istype(E) && E.on && E.fueltank && E.fueltank.reagents && E.fueltank.reagents.total_volume > 0
 
 // A land vehicle with an engine: not a plane, boat or ship.
+/// Returns TRUE when V is a motor vehicle with an internal combustion engine.
 /proc/demonstration_motor_vehicle(obj/structure/vehicleparts/axis/V)
 	if (!istype(V) || QDELETED(V) || istype(V, /obj/structure/vehicleparts/axis/aircraft) || istype(V, /obj/structure/vehicleparts/axis/ship) || istype(V, /obj/structure/vehicleparts/axis/boat))
 		return FALSE
 	return istype(V.engine, /obj/structure/engine/internal)
 
 // A crate with something in it rides on V.
+/// Returns TRUE when vehicle V is carrying a crate that holds something.
 /proc/demonstration_loaded_crate(obj/structure/vehicleparts/axis/V)
 	if (!istype(V))
 		return FALSE
@@ -182,6 +194,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return FALSE
 
 // Vehicles with a frame within DEMO_RANGE of H.
+/// Returns the list of vehicles in range of H.
 /proc/demonstration_nearby_vehicles(mob/living/human/H)
 	var/list/found = list()
 	for (var/obj/structure/vehicleparts/frame/F in range(DEMO_RANGE, get_turf(H)))
@@ -193,15 +206,18 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 // The recorder of a vehicle trial rides in the vehicle, so moving with it
 // must not end the notes (do_reading stops on any move).
+/// Returns TRUE when the demonstration for node_id has the observer ride along.
 /proc/demonstration_rides_along(node_id)
 	return node_id == "powered_flight" || node_id == "mechanized_war"
 
+/// Waits one demonstration step for H. Returns FALSE when interrupted or too dark to read.
 /proc/demonstration_ride_wait(mob/living/human/H)
 	if (!istype(H) || H.too_dark_to_read())
 		return FALSE
 	return do_after(H, DEMO_STEP, null, TRUE, FALSE, INCAPACITATION_DEFAULT, TRUE)
 
 // Called each check while a demonstration is recorded: notes progress.
+/// Records one step of a demonstration trial, tracking distance moved by machine.
 /proc/demonstration_trial_step(node_id, atom/machine, list/trial)
 	if (node_id != "mechanized_war" || !islist(trial))
 		return
@@ -212,6 +228,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	trial["at"] = T
 
 // Once the watching time is up: has the trial ended well, badly, or not yet?
+/// Returns the result of a demonstration trial for node_id: success, failure or still going.
 /proc/demonstration_trial_result(node_id, atom/machine, list/trial)
 	switch (node_id)
 		if ("powered_flight")
@@ -231,6 +248,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 // While a trial runs past its watching time: is it still going? A plane may
 // be coming in to land; a convoy must keep its engine, fuel and cargo.
+/// Returns TRUE when the demonstration trial of node_id is still going on machine.
 /proc/demonstration_trial_going(node_id, atom/machine)
 	if (!machine || QDELETED(machine))
 		return FALSE
@@ -240,6 +258,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return demonstration_machine_running(node_id, machine)
 
 // A machine near H that is demonstrating node_id right now, or null.
+/// Returns the machine near H that can serve as the demonstration of node_id, or null.
 /proc/find_demonstration_machine(mob/living/human/H, node_id)
 	if (!istype(H) || !capstone_demonstrations[node_id])
 		return null
@@ -262,6 +281,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			return A
 	return null
 
+/// Returns the list of things of type path within demonstration range of H.
 /proc/typesof_in_range(mob/living/human/H, path)
 	var/list/found = list()
 	for (var/atom/movable/A in range(DEMO_RANGE, H))
@@ -272,6 +292,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 // ---------- Experimental builds ----------
 
 // A book on H (hands or worn) holding at least half of node_id, unfinished.
+/// Returns the book H carries that can hold the demonstration of node_id, or null.
 /mob/living/human/proc/demonstration_book(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N)
@@ -283,6 +304,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			return B
 	return null
 
+/// Returns the list of items held or carried by this mob.
 /mob/living/human/proc/get_demonstration_carried()
 	var/list/items = list(l_hand, r_hand)
 	for (var/obj/item/I in contents)
@@ -291,6 +313,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 // The capstone an experimental build of result_path_string would be for, if
 // H may make one (they know the groundwork and carry a half-written chapter).
+/// Returns the research node whose experimental kit H may build for result_path_string, or null.
 /proc/demonstration_kit_node(mob/living/human/H, result_path_string)
 	if (!istype(H) || !istext(result_path_string) || !map || !map.book_research_enabled())
 		return null
@@ -307,10 +330,12 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 			return node_id
 	return null
 
+/// Returns TRUE when H may build the result as an experimental kit.
 /proc/demonstration_kit_allowed(mob/living/human/H, result_path_string)
 	return demonstration_kit_node(H, result_path_string) ? TRUE : FALSE
 
 // Called when something is built: a build only the kit allowed is experimental.
+/// Marks O as an experimental build by H when they lack the needed research. Returns TRUE when marked.
 /proc/mark_experimental_build(mob/living/human/H, obj/structure/O, result_path_string)
 	if (!istype(O) || !istype(H))
 		return FALSE
@@ -411,6 +436,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 
 // One check during a demonstration: an experimental machine may fail. Returns
 // TRUE when it did, which ends the demonstration.
+/// Possibly causes a mishap on an experimental machine. Returns TRUE when one happened.
 /proc/demonstration_mishap(atom/machine, node_id)
 	var/obj/structure/O = machine
 	if (!istype(O) || !O.experimental_node || !prob(EXPERIMENTAL_MISHAP_CHANCE))
@@ -443,6 +469,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 // ---------- Recording ----------
 
 // Demonstrations H could record right now, node id => machine.
+/// Returns the list of demonstrations H can currently see being carried out.
 /proc/demonstrations_in_view(mob/living/human/H)
 	var/list/found = list()
 	if (!istype(H) || !map || !map.book_research_enabled())
@@ -456,6 +483,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return found
 
 // Whether carrier can take a demonstration of node_id.
+/// Returns TRUE when carrier is a paper or book that can record the demonstration of node_id.
 /proc/demonstration_carrier_ok(obj/item/carrier, node_id)
 	if (istype(carrier, /obj/item/weapon/paper))
 		var/obj/item/weapon/paper/P = carrier
@@ -467,6 +495,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	return FALSE
 
 // Writes a finished demonstration down. No waiting here.
+/// Records the demonstration of node_id onto carrier for H. Returns FALSE when it cannot.
 /proc/commit_demonstration(mob/living/human/H, obj/item/carrier, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!istype(H) || !N || !demonstration_carrier_ok(carrier, node_id))
@@ -483,6 +512,7 @@ var/global/list/capstone_demonstrations = capstone_demonstrations_table()
 	H.gain_active_scholarship(node_id, demonstration_lesson_points(N), "demonstration:[node_id]")
 	return TRUE
 
+/// Has this mob record a demonstration onto the held carrier. Returns FALSE when it cannot.
 /mob/living/human/proc/record_demonstration(obj/item/carrier)
 	if (!map || !map.book_research_enabled())
 		to_chat(src, SPAN_WARNING("There is nothing here to record."))

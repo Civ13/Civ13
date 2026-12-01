@@ -2,21 +2,26 @@
 /client/var/tmp/datum/root_tree_presenter/root_tree_presenter
 var/global/list/root_tree_presenters
 
+/// Returns TRUE when matrix M is null or the identity transform.
 /proc/root_tree_identity_transform(matrix/M)
 	return isnull(M) || (istype(M, /matrix) && M.a == 1 && M.b == 0 && M.c == 0 && M.d == 0 && M.e == 1 && M.f == 0)
 
+/// Returns TRUE when A is a tree, jungle tree or palm.
 /proc/root_tree_family(atom/A)
 	return istype(A, /obj/structure/wild/tree) || istype(A, /obj/structure/wild/jungle) || istype(A, /obj/structure/wild/palm)
 
 // Hover and examine read a tree canopy by the same "visual_tree" rule the
 // presenter draws it with, rather than BYOND's stricter view().
+/// Returns TRUE when A is an opaque tree whose canopy can be read through the compositor.
 /proc/los_tree_canopy_readable(atom/A)
 	return CIV13_ROOT_TREE_PRESENTATION && A && A.opacity && root_tree_family(A) && isturf(A.loc)
 
+/// Returns TRUE when tree A qualifies for the lit tree compositor.
 /datum/los_context/proc/root_tree_admitted(atom/A)
 	return CIV13_ROOT_TREE_PRESENTATION && root_tree_family(A) && !A.gcDestroyed && !A.gc_destroyed && isturf(A.loc) && A.plane == GAME_PLANE && A.layer == 5.11 && abs(A.pixel_x) <= 32 && abs(A.pixel_y) <= 32 && !A.pixel_w && !A.pixel_z && root_tree_identity_transform(A.transform) && !length(A.overlays) && !length(A.underlays) && !length(A.filters) && !length(A:vis_contents) && !A.render_source && !A.render_target && !A.maptext
 
 // Kept for isolated callers; production discovers roots in the current viewport.
+/// Adds tree T to the compositor trees. Returns TRUE when it qualified.
 /datum/los_context/proc/admit_root_tree(atom/T)
 	if(!root_tree_admitted(T))
 		return FALSE
@@ -85,6 +90,7 @@ var/global/list/root_tree_presenters
 		root_tree_presenters = list()
 	root_tree_presenters += src
 
+/// Creates the display planes and relays the tree compositor needs. Returns TRUE when ready.
 /datum/root_tree_presenter/proc/setup_scene()
 	if(scene_active)
 		return TRUE
@@ -117,6 +123,7 @@ var/global/list/root_tree_presenters
 	scene_active = TRUE
 	return TRUE
 
+/// Borrows plane P for the compositor by giving it a render target named with suffix.
 /datum/root_tree_presenter/proc/lease(obj/screen/P, suffix)
 	var/target = "*root-[suffix]-\ref[src]"
 	P.render_target = target
@@ -124,6 +131,7 @@ var/global/list/root_tree_presenters
 	lease_targets[P] = target
 	return target
 
+/// Creates a compositor display plane at the given plane number.
 /datum/root_tree_presenter/proc/make_plane(number)
 	var/obj/screen/root_scene_master/P = new
 	P.plane = number
@@ -135,6 +143,7 @@ var/global/list/root_tree_presenters
 	owner.screen += P
 	return P
 
+/// Creates a relay that draws source on plane number at layer order, optionally passing mouse clicks.
 /datum/root_tree_presenter/proc/make_relay(source, number, order, mouse_passthrough = FALSE)
 	var/obj/screen/root_scene_relay/R = new
 	R.render_source = source
@@ -149,6 +158,7 @@ var/global/list/root_tree_presenters
 	owner.screen += R
 	return R
 
+/// Creates a relay for source that is lit by mask_source on plane number at layer order.
 /datum/root_tree_presenter/proc/make_lit_relay(source, mask_source, number, order, mouse_passthrough = FALSE)
 	var/obj/screen/root_scene_relay/R = make_relay(source, number, order, mouse_passthrough)
 	// Both inputs are full-viewport plane slates. Apply the mask directly as
@@ -158,6 +168,7 @@ var/global/list/root_tree_presenters
 	R.filters += filter(type="layer", render_source=mask_source, flags=FILTER_OVERLAY, blend_mode=BLEND_MULTIPLY)
 	return R
 
+/// Returns TRUE when the planes the compositor depends on are still in their expected state.
 /datum/root_tree_presenter/proc/planes_admitted()
 	if(!scene_active)
 		return !retired && owner && !leased_planes.len && !screens.len
@@ -171,6 +182,7 @@ var/global/list/root_tree_presenters
 			return FALSE
 	return TRUE
 
+/// Marks the compositor stale after changed was altered so it is rebuilt.
 /datum/root_tree_presenter/proc/invalidate(atom/changed, possible_opacity = FALSE, viewer_refresh = FALSE)
 	if(retired || !owner)
 		return
@@ -191,6 +203,7 @@ var/global/list/root_tree_presenters
 			continue
 		withdraw_tree(I.loc, I)
 
+/// Rebuilds the lit tree images from snapshot S. Returns FALSE when the presenter is not current.
 /datum/root_tree_presenter/proc/refresh(datum/los_snapshot/S)
 	if(retired || !owner || owner.root_tree_presenter != src || owner.los_context != context)
 		return FALSE
@@ -292,11 +305,13 @@ var/global/list/root_tree_presenters
 // Image.icon is an engine appearance getter, not our publication identity.
 // Track the exact cached frame we submitted instead of comparing that getter
 // against a mutable /icon datum on every audit. Invalidation clears this lease.
+/// Returns TRUE when tree T needs its frame published again because it or its appearance changed.
 /datum/root_tree_presenter/proc/frame_needs_publication(atom/T, icon/frame, source_appearance)
 	if(isnull(source_appearance))
 		source_appearance = T.appearance
 	return published_frames[T] != frame || source_appearances[T] != source_appearance
 
+/// Stops showing the composited frame of tree T. Returns TRUE when something was withdrawn.
 /datum/root_tree_presenter/proc/withdraw_tree(atom/T, image/I)
 	clear_work_images(T)
 	if(!I || !published_frames[T])
@@ -309,6 +324,7 @@ var/global/list/root_tree_presenters
 	I.mouse_opacity = 0
 	return TRUE
 
+/// Removes the temporary work image I from the client.
 /datum/root_tree_presenter/proc/remove_work_image(image/I)
 	if(!work_images[I])
 		return
@@ -317,6 +333,7 @@ var/global/list/root_tree_presenters
 	owned_images -= I
 	work_images -= I
 
+/// Removes temporary work images, only those of tree T when given.
 /datum/root_tree_presenter/proc/clear_work_images(atom/T)
 	if(!work_images.len)
 		return
@@ -325,6 +342,7 @@ var/global/list/root_tree_presenters
 			continue
 		remove_work_image(I)
 
+/// Returns the light colour for tree T, reusing cached values.
 /datum/root_tree_presenter/proc/cached_light(obj/structure/wild/T)
 	var/turf/root = T.loc
 	if(context.body.see_invisible >= INVISIBILITY_LEVEL_TWO || (!root.lighting_overlay && root.needs_fullbright_coverage()))
@@ -358,6 +376,7 @@ var/global/list/root_tree_presenters
 // Each distinct light colour bakes a new tree icon that every viewer must
 // download. Rounding channels to steps of 8 (about 3%) is not visible but
 // stops gradual day/night changes from minting a new frame on every tick.
+/// Returns a hex colour rounded to coarse steps so close shades share a value.
 /proc/root_tree_quantize_rgb(rgb)
 	if(!istext(rgb) || length(rgb) != 7 || rgb == "#ffffff")
 		return rgb
@@ -368,6 +387,7 @@ var/global/list/root_tree_presenters
 		channels[i] = min(255, round(channels[i] / 8 + 0.5) * 8)
 	return rgb(channels[1], channels[2], channels[3])
 
+/// Sets image I to show tree T using the given frame.
 /proc/root_tree_set_frame(image/I, obj/structure/wild/T, icon/frame)
 	I.appearance = T.appearance
 	I.loc = T
@@ -390,6 +410,7 @@ var/global/list/root_tree_presenters
 // A separate root pass cannot preserve arbitrary interleaving GAME layers.
 // Keep the complete native scene whenever uncertain; never borrow/remove an
 // additive client image owned by roof, vehicle, or another gameplay system.
+/// Returns TRUE when appearance A has parts that draw in the foreground, within a size budget.
 /proc/root_tree_foreground_appearance(A, inherited_plane, inherited_layer, depth = 0, list/budget)
 	if(!A)
 		return FALSE
@@ -416,6 +437,7 @@ var/global/list/root_tree_presenters
 			return TRUE
 	return FALSE
 
+/// Returns a reason text when the scene conflicts with compositing the given roots, or null when it is safe.
 /datum/root_tree_presenter/proc/composition_conflict(datum/los_snapshot/S, list/roots)
 	if(length(owner.images) > 2048)
 		return "client image audit budget exceeded"
@@ -463,9 +485,11 @@ var/global/list/root_tree_presenters
 			return budget[1] <= 0 ? "appearance audit budget exceeded" : "client-owned foreground image"
 	return null
 
+/// Returns TRUE when this presenter currently shows tree A.
 /datum/root_tree_presenter/proc/owns_tree(atom/A)
 	return scene_active && !retired && !!images[A]
 
+/// Removes every image, screen object and plane this presenter added.
 /datum/root_tree_presenter/proc/release_owned_scene()
 	if(owner)
 		owner.images -= owned_images
@@ -497,6 +521,7 @@ var/global/list/root_tree_presenters
 	original_filters = null
 	scene_active = FALSE
 
+/// Stops this presenter and releases its scene.
 /datum/root_tree_presenter/proc/retire()
 	if(retired)
 		return
@@ -517,6 +542,7 @@ var/global/list/root_tree_presenters
 	retire()
 	return ..()
 
+/// Marks line of sight stale after changed was altered.
 /proc/root_tree_invalidate(atom/changed)
 	return los_invalidate(changed)
 
@@ -524,6 +550,7 @@ var/global/list/root_tree_presenters
 // Photometric work does not change occlusion. Keep each published tree at the
 // same committed lighting as the native mask until the next matrix is ready.
 // Blocker/appearance/lifetime changes still use synchronous los_invalidate.
+/// Refreshes the lit tree images when the lighting of turf root changed.
 /proc/root_tree_light_changed(turf/root)
 	if(!root || !root_tree_presenters)
 		return

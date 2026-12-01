@@ -94,6 +94,7 @@
 	research_prototypes = jointext(parts, ";")
 
 // A carried book that can still take a prototype of node_id, or null.
+/// Returns the book this human carries that can serve as a prototype reference for node_id, or null.
 /mob/living/human/proc/prototype_book(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N)
@@ -118,6 +119,7 @@
 
 // A carried book holding node_id's finished chapter, or null: reading it is
 // how the subject is learned (crafting hints name it).
+/// Returns a carried book holding the chapter for node_id, or null.
 /mob/living/human/proc/carried_chapter_book(node_id)
 	for (var/obj/item/weapon/book/B in get_demonstration_carried())
 		if (!istype(B, /obj/item/weapon/book/research/tree_book) && B.has_research_chapter(node_id))
@@ -125,6 +127,7 @@
 	return null
 
 // The subject a prototype of result_path_string would be for, if H may make one.
+/// Returns the research node H could make a prototype of for result_path_string, or null when none applies.
 /proc/subject_prototype_node(mob/living/human/H, result_path_string)
 	if (!istype(H) || !istext(result_path_string) || !map || !map.book_research_enabled())
 		return null
@@ -135,18 +138,21 @@
 		return null
 	return H.prototype_book(node_id) ? node_id : null
 
+/// Returns TRUE when H may make result_path_string as a prototype.
 /proc/subject_prototype_allowed(mob/living/human/H, result_path_string)
 	return subject_prototype_node(H, result_path_string) ? TRUE : FALSE
 
 // Builds from a book before learning the subject: counted per character, so
 // practice makes it quicker even across books.
 #define REFERENCE_SLOW_BUILDS 5
+/// Returns the trial record key for building a reference of node_id.
 /proc/reference_build_key(node_id)
 	return "ref:[node_id]"
 
 // How many times as long H takes to make result_path_string: more than 1 only
 // while working from a book without knowing the subject. Guided work beside a
 // teacher (trade_learning.dm) is not slowed.
+/// Returns the build time multiplier for H making result_path_string from a reference book, slower for early builds.
 /proc/reference_build_mult(mob/living/human/H, result_path_string)
 	if (!istype(H) || guided_work_node(H, result_path_string))
 		return 1
@@ -158,6 +164,7 @@
 
 // Called by whatever makes things, before its wait: the wait while working
 // from a book (Val, 2026-11-17: unlimited uses, but slower until learned).
+/// Returns time scaled by the reference build slowdown for user, telling them when it applies.
 /proc/reference_build_time(mob/user, result_path_string, time, announce = TRUE)
 	var/mult = reference_build_mult(user, "[result_path_string]")
 	if (mult <= 1)
@@ -168,6 +175,7 @@
 
 // Called when something is made (from note_craft_practice): a prototype writes
 // its share into the carried book.
+/// Records that H made result_path_string as a prototype, crediting the book. Returns the result, or 0 when not applicable.
 /proc/record_subject_prototype(mob/living/human/H, result_path_string)
 	var/node_id = subject_prototype_node(H, result_path_string)
 	if (!node_id)
@@ -204,6 +212,7 @@
 
 // H carries a book that is working on node_id: its recipes stay listed in the
 // crafting menu, so a refused prototype says why instead of vanishing.
+/// Returns TRUE when H carries a book with trial or research work on node_id.
 /proc/subject_in_carried_book(mob/living/human/H, node_id)
 	if (!istype(H) || !istext(node_id) || !map || !map.book_research_enabled())
 		return FALSE
@@ -218,6 +227,7 @@
 // naming what is missing (Val, 2026-11-16: a researcher with the chapter
 // nearly written was simply told nothing). Null when the recipe's subject is
 // not one they could be working on, so the caller keeps its own message.
+/// Returns the warning text explaining why H cannot make result_path_string yet, or null.
 /proc/subject_prototype_refusal(mob/living/human/H, result_path_string)
 	if (!istype(H) || !istext(result_path_string) || !map || !map.book_research_enabled())
 		return null
@@ -257,12 +267,14 @@
 	desc = "What is left of an attempt that did not work."
 	icon_state = "trash_3"
 
+/// Returns the number of recorded trials for key.
 /mob/living/human/proc/trial_count(key)
 	if (!islist(trial_work))
 		return 0
 	var/value = trial_work[key]
 	return isnum(value) ? max(0, value) : 0
 
+/// Adds one to the trial count for key, up to most, within the record limit.
 /mob/living/human/proc/add_trial_count(key, most = 9)
 	if (!islist(trial_work))
 		trial_work = list()
@@ -270,6 +282,7 @@
 		return
 	trial_work[key] = min(most, trial_count(key) + 1)
 
+/// Returns a sanitised trial work list from saved value.
 /proc/clean_trial_work(value)
 	var/list/result = list()
 	if (islist(value))
@@ -315,6 +328,7 @@
 	research_lessons = jointext(parts, ";")
 
 // Subjects H could set a book to attempt: groundwork known, subject not.
+/// Returns the subjects, by name, that this human could attempt by trial and error in book B.
 /mob/living/human/proc/trial_subject_choices(obj/item/weapon/book/B)
 	var/list/names = list()
 	if (!istype(B) || !B.can_hold_research() || istype(B, /obj/item/weapon/book/research/tree_book))
@@ -329,6 +343,7 @@
 	return names
 
 // Sets what the book's carrier attempts. No waiting here.
+/// Sets book B to the trial subject node_id if it is offered. Returns TRUE when set.
 /mob/living/human/proc/set_trial_subject(obj/item/weapon/book/B, node_id)
 	var/datum/research_node/N = get_research_node(node_id)
 	var/offered = FALSE
@@ -342,6 +357,7 @@
 	to_chat(src, SPAN_NOTICE("You open [B] to a fresh page headed <b>[N.name]</b>. While you carry it you can try to make that subject's things. Expect most early attempts to fail: the materials are used either way, and each failure teaches something."))
 	return TRUE
 
+/// Lets the human pick a subject to attempt by trial and error in book B. Returns TRUE when one was set.
 /mob/living/human/proc/attempt_a_subject(obj/item/weapon/book/B)
 	if (!map || !map.book_research_enabled())
 		to_chat(src, SPAN_WARNING("There is nothing to attempt here."))
@@ -364,6 +380,7 @@
 		H.attempt_a_subject(src)
 
 // Percent chance that H's next attempt at result_path_string works.
+/// Returns the percent chance that a trial of result_path_string for node_id in book B succeeds.
 /mob/living/human/proc/trial_success_chance(node_id, result_path_string, obj/item/weapon/book/B)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N || !istype(B))
@@ -377,6 +394,7 @@
 
 // A working piece made early: counted on the character, and the first of
 // each thing is a breakthrough worth telling people about.
+/// Records a trial success for node_id and announces the breakthrough the first time. Returns TRUE when it was a first success.
 /mob/living/human/proc/note_trial_success(node_id, result_path_string)
 	add_trial_count(node_id, TRIAL_CHARACTER_MAX)
 	var/first_key = "[node_id]![result_path_string]"
@@ -389,6 +407,7 @@
 
 // Writes down a failed attempt. Returns the points its lesson wrote (0 once
 // the book has all the lessons it takes).
+/// Records a failed trial by H, adding lessons to book B and research points. Returns the points gained, or 0.
 /proc/commit_trial_failure(mob/living/human/H, node_id, result_path_string, obj/item/weapon/book/B)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!istype(H) || !N || !istype(B))
@@ -414,6 +433,7 @@
 	return points
 
 // What a failed attempt at a dangerous subject does to its maker, or null.
+/// Applies the mishap from a failed trial of research node N to H, if any. Returns null when there is none.
 /proc/trial_mishap(mob/living/human/H, datum/research_node/N)
 	if (!istype(H) || !N || N.era_tier < TRIAL_MISHAP_TIER)
 		return null
@@ -438,6 +458,7 @@
 // Called by whatever makes things, once the materials are spent and before
 // (or just after) the result exists. TRUE means the attempt failed: the
 // caller must not hand over the result.
+/// Returns TRUE when user's craft of result_path_string is ruined by a failed guided or trial attempt.
 /proc/trial_craft_ruined(mob/user, result_path_string)
 	var/mob/living/human/H = user
 	if (!istype(H))
@@ -500,6 +521,7 @@
 	return points
 
 // The subject a thing teaches about, for someone who could research it now.
+/// Returns the research node that field studying atom A would help H with, or null.
 /proc/field_study_node(mob/living/human/H, atom/movable/A)
 	if (!istype(H) || !istype(A) || !map || !map.book_research_enabled())
 		return null
@@ -511,6 +533,7 @@
 	return node_id
 
 // Things near H worth studying, thing => subject.
+/// Returns a list of nearby things H can study in the field, mapped to their research node ids.
 /proc/field_study_targets(mob/living/human/H)
 	var/list/found = list()
 	if (!istype(H))
@@ -523,6 +546,7 @@
 			found[A] = node_id
 	return found
 
+/// Returns TRUE when carrier, a paper or book, can take field notes for node_id of the given kind.
 /proc/field_study_carrier_ok(obj/item/carrier, node_id, kind)
 	if (istype(carrier, /obj/item/weapon/paper))
 		var/obj/item/weapon/paper/P = carrier
@@ -533,6 +557,7 @@
 	return FALSE
 
 // Writes a finished study down. No waiting here.
+/// Writes field study notes of node_id and kind for H onto carrier. Returns 1 on success, 0 otherwise.
 /proc/commit_field_study(mob/living/human/H, obj/item/carrier, node_id, kind, thing_name)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!istype(H) || !N || !field_study_carrier_ok(carrier, node_id, kind))
@@ -549,6 +574,7 @@
 	. = B.record_field_study(node_id, kind, H)
 	H.gain_active_scholarship(node_id, ., "study:[node_id]:[kind]")
 
+/// Lets the human study something nearby and take field notes on carrier. Returns TRUE when notes were taken.
 /mob/living/human/proc/study_in_field(obj/item/carrier)
 	if (!map || !map.book_research_enabled())
 		to_chat(src, SPAN_WARNING("There is nothing here to study."))

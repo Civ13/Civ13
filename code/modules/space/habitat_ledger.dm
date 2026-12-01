@@ -48,27 +48,34 @@
 	..()
 	volume = habitat_clamp(new_volume, 1, HABITAT_MAX_VOLUME)
 
+/// Returns TRUE when value is a finite number within sane bounds.
 /proc/habitat_finite(value)
 	return isnum(value) && value == value && value < 1e30 && value > -1e30
 
+/// Returns value clamped between low and high, or low when it is not finite.
 /proc/habitat_clamp(value, low, high)
 	if (!habitat_finite(value))
 		return low
 	return min(high, max(low, value))
 
+/// Returns the oxygen partial pressure in kPa.
 /datum/habitat_ledger/proc/oxygen_kpa()
 	return oxygen / volume
 
+/// Returns the carbon dioxide partial pressure in kPa.
 /datum/habitat_ledger/proc/co2_kpa()
 	return co2 / volume
 
+/// Returns the total pressure in kPa.
 /datum/habitat_ledger/proc/pressure_kpa()
 	return (oxygen + co2 + inert) / volume
 
+/// Returns TRUE when the air has enough oxygen and pressure and low enough carbon dioxide to breathe.
 /datum/habitat_ledger/proc/breathable()
 	return oxygen_kpa() >= HABITAT_MIN_OXYGEN_KPA && co2_kpa() <= HABITAT_MAX_CO2_KPA && pressure_kpa() >= HABITAT_MIN_PRESSURE_KPA
 
 // Fill from a tank or generator. Amounts are kPa-tiles and never negative.
+/// Adds the given amounts of oxygen, carbon dioxide and inert gas, within limits.
 /datum/habitat_ledger/proc/add_gas(add_oxygen = 0, add_co2 = 0, add_inert = 0)
 	oxygen += max(0, habitat_clamp(add_oxygen, 0, HABITAT_MAX_PARTIAL_KPA * volume))
 	co2 += max(0, habitat_clamp(add_co2, 0, HABITAT_MAX_PARTIAL_KPA * volume))
@@ -76,18 +83,21 @@
 	clamp_contents()
 
 // Remove CO2 (a scrubber). Returns the amount actually removed.
+/// Removes up to amount of carbon dioxide and returns how much was removed.
 /datum/habitat_ledger/proc/scrub_co2(amount)
 	var/taken = min(co2, max(0, habitat_clamp(amount, 0, co2)))
 	co2 -= taken
 	return taken
 
 // A module joins or leaves: quantities stay, so pressure changes.
+/// Changes the air volume to new_volume within limits.
 /datum/habitat_ledger/proc/resize(new_volume)
 	volume = habitat_clamp(new_volume, 1, HABITAT_MAX_VOLUME)
 	clamp_contents()
 
 // An open hatch joins two volumes: both end at the shared partial pressures
 // and volume-weighted temperature. Total gas is conserved.
+/// Mixes this ledger with other so both reach the same composition and temperature. Returns FALSE when other is invalid.
 /datum/habitat_ledger/proc/mix_with(datum/habitat_ledger/other)
 	if (!istype(other) || other == src)
 		return FALSE
@@ -110,6 +120,7 @@
 // still vent and the module still cools). breaches: open holes to the
 // outside. ambient: outside temperature (C), or null for none. The caller
 // decides whether the world is awake; returns FALSE only for no time.
+/// Advances the air over seconds for the given occupants, breaches and ambient temperature. Returns FALSE when no time passes.
 /datum/habitat_ledger/proc/advance(seconds, occupants = 0, breaches = 0, ambient = null)
 	var/dt = habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS)
 	if (dt <= 0)
@@ -131,6 +142,7 @@
 	clamp_contents()
 	return TRUE
 
+/// Clamps the gas amounts and temperature to their allowed limits.
 /datum/habitat_ledger/proc/clamp_contents()
 	var/limit = HABITAT_MAX_PARTIAL_KPA * volume
 	oxygen = habitat_clamp(oxygen, 0, limit)
@@ -139,10 +151,12 @@
 	temperature = habitat_clamp(temperature, -273, 1000)
 
 // Saved form: plain scalars only, no world.time and no references.
+/// Returns the ledger contents as a list for saving.
 /datum/habitat_ledger/proc/to_list()
 	return list("volume" = volume, "oxygen" = oxygen, "co2" = co2, "inert" = inert, "temperature" = temperature)
 
 // Rebuild from a saved list. Bad or missing values are refused, not guessed.
+/// Loads the ledger contents from a saved list. Returns FALSE when the list is invalid.
 /datum/habitat_ledger/proc/from_list(list/saved)
 	if (!islist(saved))
 		return FALSE

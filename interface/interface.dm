@@ -69,6 +69,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 </font>"}
 
 //Please use mob or src (not usr) in these procs. This way they can be called in the same fashion as procs.
+/// Opens the server website in the player's browser after confirmation, if one is configured.
 /client/verb/website()
 	set name = "website"
 	set desc = "Visit the website"
@@ -81,6 +82,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 		to_chat(src, "<span class='warning'>The website URL is not set in the server configuration.</span>")
 	return
 
+/// Opens the wiki in the player's browser after confirmation, if one is configured.
 /client/verb/wiki()
 	set name = "wiki"
 	set desc = "Visit the wiki"
@@ -93,6 +95,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 		to_chat(src, "<span class='warning'>The wiki URL is not set in the server configuration.</span>")
 	return
 
+/// Opens the donation page in the player's browser after confirmation, if one is configured.
 /client/verb/donate()
 	set name = "donate"
 	set desc = "Support the server via paypal."
@@ -105,6 +108,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 		to_chat(src, "<span class='warning'>The donation URL is not set in the server configuration.</span>")
 	return
 
+/// Opens the Github page in the player's browser after confirmation, if one is configured.
 /client/verb/github()
 	set name = "Github"
 	set desc = "Visit the Github"
@@ -117,6 +121,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 		to_chat(src, "<span class='warning'>The Github URL is not set in the server configuration.</span>")
 	return
 
+/// Opens the Discord invite in the player's browser after confirmation, if one is configured.
 /client/verb/discord()
 	set name = "discord"
 	set desc = "Visit the discord"
@@ -130,6 +135,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 	return
 
 #define RULES_FILE "config/rules.html"
+/// Opens the server rules in the player's browser after confirmation, if one is configured.
 /client/verb/rules()
 	set name = "Rules"
 	set desc = "Show Server Rules"
@@ -143,6 +149,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 	return
 #undef RULES_FILE
 
+/// Shows the player the default hotkeys and how to change their keybindings.
 /client/verb/hotkeys_help()
 	set name = "Hotkeys Help"
 	set category = "OOC"
@@ -150,6 +157,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 	to_chat(src, "Use OOC > Keybindings (or the Keybindings menu) to view and change your saved action keys. The list below shows the factory defaults.")
 	to_chat(src, HOTKEY_MODE_OPTIONS)
 
+/// Changes a human's intent to input, or cycles it left or right.
 /mob/verb/a_intent_change(input as text)
 	set name = "a-intent"
 	set hidden = TRUE
@@ -169,6 +177,7 @@ Any-Mode: (hotkey doesn't need to be on)\n  \
 		var/obj/screen/intent/I = HUDneed["intent"]
 		I.update_icon()
 
+/// Changes a human's defense intent to input (dodge or parry) and refreshes the HUD mode icon.
 /mob/verb/combatmode_change(input as text)
 	set name = "a-combat"
 	set hidden = TRUE

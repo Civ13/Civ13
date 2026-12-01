@@ -24,11 +24,13 @@
 	var/tmp/list/push_heaves = null // pusher = list(direction, strength, world.time)
 
 // The strength of people it takes to push her.
+/// Returns the strength needed to push this craft, based on its mass.
 /datum/craft/proc/push_strength_needed()
 	return max(1, round(mass() / HULL_PUSH_TILES_PER_PERSON, 0.1))
 
 // The tile of her hull H stands beside, pushing towards plank P, or null with
 // the reason in reason.
+/// Returns text saying why human H cannot push hull plank P, or null when pushing is allowed.
 /proc/hull_push_refusal(mob/living/human/H, obj/covers/P)
 	if (!istype(H) || !P)
 		return "nothing to push"
@@ -69,6 +71,7 @@
 	return ..()
 
 // One heave by H against plank P. TRUE when she moved.
+/// Has H heave on hull plank P to push the craft. Returns TRUE when the heave was applied.
 /proc/hull_push_heave(mob/living/human/H, obj/covers/P)
 	var/why = hull_push_refusal(H, P)
 	if (why)
@@ -87,6 +90,7 @@
 
 // Counts H's heave towards direction, and moves her one tile that way when
 // enough people heaved together. TRUE when she moved.
+/// Records a heave by H in the given direction and adds up the combined push of the crew.
 /proc/hull_push_add(datum/craft/C, mob/living/human/H, direction)
 	if (!C.push_heaves)
 		C.push_heaves = list()

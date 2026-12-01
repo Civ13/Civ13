@@ -95,6 +95,7 @@
 // A wait that a step of the hull under the worker does not spoil: the hull
 // carries worker and work together, so the wait starts again.
 // climb: 1 pulls the body up, -1 down, for each attempt (body_motion.dm).
+/// Waits time for mob H working on target, retrying if H drifts, with optional climbing motion. Returns TRUE when the work completes.
 /proc/hull_wait(mob/living/H, time, atom/target, climb = 0)
 	// A shanty aboard keeps the work going (crew_life.dm).
 	time = max(1, round(time * sea_shanty_factor(H)))
@@ -212,6 +213,7 @@
 	var/tmp/gale_told = FALSE
 
 // The chance in a hundred that this canvas tears in this wind in a half minute.
+/// Returns the chance a sail tears, given the canvas setting and wind strength.
 /proc/sail_tear_chance(canvas, wind)
 	if (wind < SAIL_TEAR_WIND || canvas == SAIL_FURLED)
 		return 0
@@ -220,6 +222,7 @@
 	return wind >= SAIL_GALE_WIND ? SAIL_TEAR_REEFED : 0
 
 // One step of what the wind does to her sails. Returns the sails torn.
+/// Steps rigging wear and gale damage to sails for the given seconds while under way.
 /datum/hull_ledger/proc/step_rigging(seconds)
 	. = 0
 	// Sailing wears her running rigging (hull_duties.dm).
@@ -252,6 +255,7 @@
 		craft.sail_trim()
 
 // How her sails are carried, for the tiller.
+/// Returns text describing the state of the sails and rigging.
 /datum/hull_ledger/proc/rigging_text()
 	if (!craft)
 		return ""

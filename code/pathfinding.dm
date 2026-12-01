@@ -1,5 +1,6 @@
 //ported from goonstation 2020 release. WIP
 
+/// Finds an A star path from start to goal, stopping min_dist short and after maxtraverse turfs. Returns a list of turfs, empty when none.
 /proc/cirrAstar(var/turf/start, var/turf/goal, var/min_dist=1, var/maxtraverse = 500)
 	if(!start || !goal) return list()
 	var/list/closedSet = list()    // turf -> TRUE, O(1) lookup
@@ -70,11 +71,13 @@
 			return list()
 	return list()
 
+/// Returns the Manhattan distance between two turfs, or null if either is missing.
 /proc/heuristic(turf/start, turf/goal)
 	if(!start || !goal)
 		return null
 	return abs(start.x - goal.x) + abs(start.y - goal.y)
 
+/// Returns the straight line distance between two turfs, or null if either is missing.
 /proc/distance(turf/start, turf/goal)
 	if(!start || !goal)
 		return null
@@ -82,6 +85,7 @@
 	var/dy = goal.y - start.y
 	return sqrt(dx*dx + dy*dy)
 
+/// Builds the path from the start to current by following the cameFrom links. Returns a list of turfs.
 /proc/reconstructPath(list/cameFrom, turf/current)
 	var/list/totalPath = list(current)
 	while(current in cameFrom)
@@ -92,6 +96,7 @@
 		tlist += totalPath[i]
 	return tlist
 
+/// Returns the passable neighbouring turfs of current in the given directions, using passableCache.
 /proc/getNeighbors(turf/current, list/directions, list/passableCache)
 	var/cardinal_bits = 0
 	// Reuse a single list across all calls to avoid GC churn.
@@ -133,6 +138,7 @@
 					if(clear)
 						. += T
 
+/// Returns TRUE when a mob can walk through turf T, considering dense objects and doors.
 /proc/checkTurfPassable(turf/T)
 	if(!T || T.density)
 		return FALSE
@@ -174,6 +180,7 @@
 			return FALSE
 	return TRUE
 
+/// Moves the animal one step along its path toward tgt or its current target. Returns FALSE when it cannot.
 /mob/living/simple_animal/proc/do_movement(var/atom/tgt = null)
 	if (stat == 2 || stat == 1) // DEAD or UNCONSCIOUS
 		moving = FALSE
@@ -261,6 +268,7 @@
 			moving = FALSE
 	return TRUE
 
+/// Finds a path for the animal to tgt or its target, limited in how often it runs. Returns FALSE when no path is made.
 /mob/living/simple_animal/proc/get_path(var/atom/tgt = null)
 	if (tgt)
 		target_obj = tgt

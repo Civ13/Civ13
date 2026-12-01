@@ -198,6 +198,7 @@
 	return diff
 
 // "Add 3, lift 2, change 1, turn 1."
+/// Returns a text summary of a refit diff: the tiles to add, lift, change or turn.
 /proc/berth_refit_summary(list/diff)
 	var/list/count = list("add" = 0, "remove" = 0, "change" = 0, "turn" = 0)
 	for (var/turf/T in diff)

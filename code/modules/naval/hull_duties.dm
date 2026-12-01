@@ -39,6 +39,7 @@
 // ---- Mood ----
 
 // H finished a job of the ship's work.
+/// Records that H did ship's work, improving their mood and adding to their duty tally.
 /proc/hull_duty_done(mob/living/human/H)
 	if (istype(H))
 		H.mood_leisure("ship's work", HULL_DUTY_MOOD, HULL_DUTY_MOOD_GAP)
@@ -53,13 +54,16 @@
 	var/tmp/list/swabbers = list()
 
 // TRUE when she has a wooden deck that dries and seams it can open.
+/// Returns TRUE when the deck is wooden and can dry out.
 /datum/hull_ledger/proc/deck_dries()
 	return has_seams()
 
 // How much faster a dry deck wears her seams: 1 wet, 2 parched.
+/// Returns the multiplier a dry deck puts on the seam loosening rate.
 /datum/hull_ledger/proc/deck_seam_factor()
 	return deck_dries() ? 1 + clamp(deck_dry, 0, 1) : 1
 
+/// Returns a word for how dry the deck is: parched, dry or wet.
 /datum/hull_ledger/proc/deck_name()
 	if (deck_dry >= 0.9)
 		return "parched"
@@ -68,6 +72,7 @@
 	return "wet"
 
 // One step of the sun and rain on her deck (called from step_ledger).
+/// Advances the deck drying by the given seconds, wetting it in rain or when awash.
 /datum/hull_ledger/proc/step_deck(seconds)
 	if (!deck_dries() || !craft || !craft.body)
 		return
@@ -82,6 +87,7 @@
 		craft.crew_message(SPAN_NOTICE("The deck of the [craft.name] is drying out in the sun and wind, and a dry deck works her seams loose. Swab her planks with a wet mop or a bucket of water."))
 
 // Why H cannot swab the deck under plank P, or null.
+/// Returns the reason H cannot swab deck P, or null when it is allowed.
 /proc/hull_swab_refusal(mob/living/human/H, obj/covers/P)
 	var/turf/plank = P ? get_turf(P) : null
 	var/datum/craft/C = plank ? craft_at(plank) : null
@@ -96,6 +102,7 @@
 	return null
 
 // H swabs with W (a mop or bucket holding water). TRUE when the deck was swabbed.
+/// Has H swab deck P using the water in W. Returns TRUE when swabbing began.
 /proc/hull_swab(mob/living/human/H, obj/item/W, obj/covers/P)
 	var/why = hull_swab_refusal(H, P)
 	if (why)
@@ -124,6 +131,7 @@
 	return TRUE
 
 // A mop used on a deck plank of a hull that needs it swabs (mop.dm hook).
+/// Handles using mop M on deck A as a swab. Returns TRUE when it applied.
 /proc/hull_mop_swab(obj/item/weapon/mop/M, atom/A, mob/user)
 	var/obj/covers/P = A
 	if (!istype(P) || !ishuman(user))
@@ -158,6 +166,7 @@
 	return 1
 
 // One step of wear on the rigging of her set sails (called from step_rigging).
+/// Advances sail chafing by the given seconds while the hull is under way, faster in strong wind.
 /datum/hull_ledger/proc/step_chafe(seconds)
 	if (!craft || hull_class() == HULL_CLASS_SMALL || !under_way())
 		return
@@ -202,6 +211,7 @@
 // ---- The ship's work ----
 
 // Every job she needs, worst first, as plain lines.
+/// Returns the list of ship's work the hull needs, most pressing first.
 /datum/hull_ledger/proc/duties()
 	. = list()
 	if (!craft)
@@ -234,6 +244,7 @@
 	if (fouls() && fouling >= HULL_FOUL_WEEDY)
 		. += "Scrape her [fouling_name()] bottom: lay her in the shallows and work along her side with a shovel or a knife."
 
+/// Returns the ship's work list as numbered HTML text.
 /datum/hull_ledger/proc/duties_text()
 	var/list/jobs = duties()
 	if (!jobs.len)

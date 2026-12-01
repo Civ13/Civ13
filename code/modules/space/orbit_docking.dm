@@ -133,6 +133,7 @@ var/global/list/orbit_docking_ports = list()
 	return null
 
 // TRUE once ferries, boarding and parcels work (2013); berths work from 1969.
+/// Returns TRUE when the current age allows docking visits.
 /proc/orbit_docking_visits_open()
 	return map && map.ordinal_age >= ORBIT_DOCKING_AGE
 
@@ -218,6 +219,7 @@ var/global/list/orbit_docking_ports = list()
 
 // ---------------------------------------------------------------- berths
 
+/// Returns TRUE when id is a well formed docking port id.
 /proc/orbit_docking_valid_id(id)
 	if (!istext(id) || length(id) < 6 || length(id) > 48)
 		return FALSE
@@ -227,6 +229,7 @@ var/global/list/orbit_docking_ports = list()
 			return FALSE
 	return TRUE
 
+/// Returns the docking port with the given id, or null.
 /proc/orbit_docking_port_by_id(id)
 	if (!orbit_docking_valid_id(id))
 		return null
@@ -327,6 +330,7 @@ var/global/list/orbit_docking_ports = list()
 	return ..()
 
 // What the orbit world tells other worlds: every free berth, for launches.
+/// Returns the list of free docking ports to advertise to other servers.
 /proc/orbit_docking_advertisements()
 	. = list()
 	if (!orbit_world())
@@ -345,6 +349,7 @@ var/global/list/orbit_docking_ports = list()
 		. += list(list("id" = P.port_id, "party" = owner, "name" = copytext("[party_train_party_name(owner)] ([dir2text(P.outward())] port)", 1, 65), "welcome" = P.welcome, "guests" = guest_list))
 
 // A peer's advertised berths, checked field by field.
+/// Returns a sanitised list of docking advertisements from records.
 /proc/orbit_docking_clean_advertisements(list/records)
 	. = list()
 	if (!islist(records) || records.len > ORBIT_DOCKING_ADVERTISED)
@@ -363,6 +368,7 @@ var/global/list/orbit_docking_ports = list()
 		. += list(list("id" = id, "party" = entry["party"], "name" = istext(entry["name"]) ? copytext(entry["name"], 1, 65) : "Space station", "welcome" = entry["welcome"], "guests" = guest_list))
 
 // The free berths of orbit region id that welcome party, as label = port id.
+/// Returns the berths on the peer server id that party may dock at, labelled for a menu.
 /proc/orbit_docking_berth_choices(id, party)
 	. = list()
 	var/list/peer = shard_group && shard_group.peers[id]
@@ -379,6 +385,7 @@ var/global/list/orbit_docking_ports = list()
 		.[label] = entry["id"]
 // Fits a docking port on the outer hatch of the airlock centred on centre,
 // facing dir. Returns the port.
+/// Returns the docking port beside centre in direction dir, creating it if needed.
 /proc/orbit_station_docking_port(turf/centre, dir)
 	var/turf/T = centre ? get_step(get_step(centre, dir), dir) : null
 	if (!T)
@@ -390,6 +397,7 @@ var/global/list/orbit_docking_ports = list()
 	return P
 
 // TRUE while port id is still a free berth of region id that welcomes party.
+/// Returns TRUE when port is among the berths party may use on peer id.
 /proc/orbit_docking_berth_listed(id, port, party)
 	var/list/choices = orbit_docking_berth_choices(id, party)
 	for (var/label in choices)
@@ -414,6 +422,7 @@ var/global/list/orbit_docking_ports = list()
 	return party_members_online(owner())
 
 // Parties with a docking port on their station.
+/// Returns the parties that own a docking port.
 /proc/orbit_docking_parties()
 	var/list/parties = list()
 	for (var/obj/structure/docking_port/P in orbit_docking_ports)

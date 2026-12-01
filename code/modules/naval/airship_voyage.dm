@@ -8,9 +8,11 @@
 
 // How near the edge ahead she must be to set out, and how many may go
 // (airship_edge_approach.dm reads these).
+/// Returns how many tiles from the map edge an airship must be to set out on a voyage.
 /proc/airship_voyage_edge_tiles()
 	return AIRSHIP_VOYAGE_EDGE
 
+/// Returns the most crew an airship voyage can carry.
 /proc/airship_voyage_max_crew()
 	return AIRSHIP_VOYAGE_MAX_CREW
 
@@ -20,6 +22,7 @@
 		voyage_hull_id = md5("[shard_group.region]|[world.realtime]|[rand(1, 1000000000)]|[REF(src)]")
 	return voyage_hull_id
 
+/// Returns TRUE when T is within the voyage edge distance of the given map side.
 /proc/airship_voyage_side_close(turf/T, side)
 	switch (side)
 		if (NORTH) return T.y > world.maxy - AIRSHIP_VOYAGE_EDGE
@@ -310,6 +313,7 @@
 		return "The airship or her cargo is too large or cannot be packed safely."
 	return list("record" = R, "objects" = objects)
 
+/// Returns the non-mob items nested inside M, recursively, that travel with it.
 /proc/airship_voyage_contained(atom/movable/M)
 	. = list()
 	for (var/atom/movable/C in M.contents)
@@ -317,6 +321,7 @@
 			. += C
 			. += airship_voyage_contained(C)
 
+/// Packs a deck object M into a record for the voyage. Returns null if it cannot travel.
 /proc/airship_voyage_pack_object(atom/movable/M, list/deck)
 	if (istype(M, /obj/structure/airship_gas_cell))
 		var/obj/structure/airship_gas_cell/G = M
@@ -337,12 +342,15 @@
 			return list("cargo", "item:[json_encode(R)]")
 	return null
 
+/// Returns TRUE when value is a whole number from low to high.
 /proc/airship_voyage_integer(value, low, high)
 	return isnum(value) && value >= low && value <= high && value == round(value)
 
+/// Returns TRUE when value is a valid positive health number.
 /proc/airship_voyage_health(value)
 	return isnum(value) && value > 0 && value <= 1000000
 
+/// Returns TRUE when value is a 32 character lowercase hex key.
 /proc/airship_voyage_key_ok(value)
 	if (!istext(value) || length(value) != 32)
 		return FALSE
@@ -351,9 +359,11 @@
 			return FALSE
 	return TRUE
 
+/// Returns TRUE when P is a valid pair of offsets within the allowed range.
 /proc/airship_voyage_offset_ok(list/P)
 	return islist(P) && P.len == 2 && airship_voyage_integer(P[1], -AIRSHIP_VOYAGE_OFFSET, AIRSHIP_VOYAGE_OFFSET) && airship_voyage_integer(P[2], -AIRSHIP_VOYAGE_OFFSET, AIRSHIP_VOYAGE_OFFSET)
 
+/// Returns TRUE when E is a valid packed voyage entry such as a gas cell, engine or cargo.
 /proc/airship_voyage_entry_ok(list/E)
 	if (!islist(E) || E.len < 2 || !istext(E[2]))
 		return FALSE
@@ -370,6 +380,7 @@
 			return ispath(path, /obj/item) || sea_crossing_closet_ok(path)
 	return FALSE
 
+/// Returns TRUE when R is a valid saved airship voyage record.
 /proc/airship_voyage_record_ok(list/R)
 	if (!islist(R) || R["v"] != 1 || !airship_voyage_key_ok(R["id"]) || !istext(R["name"]) || !length(R["name"]) || length(R["name"]) > 80 || !(R["dir"] in cardinal) || !(R["side"] in cardinal) || (!isnull(R["helm_health"]) && !airship_voyage_health(R["helm_health"])))
 		return FALSE
@@ -416,6 +427,7 @@
 				seen -= key
 	return !seen.len
 
+/// Returns TRUE when the traveller payload P holds a valid airship flight and does not clash with other vehicle records.
 /proc/airship_voyage_payload_ok(list/P)
 	if (isnull(P["airship_flight"]))
 		return isnull(P["airship"]) && isnull(P["airship_seat"])
@@ -426,6 +438,7 @@
 		return FALSE
 	return isnull(P["airship"]) || airship_voyage_record_ok(P["airship"])
 
+/// Removes the airship at helm and its deck objects from the world after it sets out.
 /proc/airship_voyage_remove(obj/structure/airship_helm/helm, list/objects)
 	if (!QDELETED(helm))
 		helm.decommission()
@@ -440,6 +453,7 @@
 	if (!QDELETED(helm))
 		qdel(helm)
 
+/// Deletes M and everything in it, moving any mobs out onto the turf first.
 /proc/airship_voyage_delete_cargo(atom/movable/M)
 	for (var/atom/movable/N in M.contents.Copy())
 		if (ismob(N))
@@ -449,6 +463,7 @@
 	qdel(M)
 
 // The receiving world reserves the whole footprint, never a lone pivot.
+/// Returns TRUE when the airship in record R can be laid out clear around pivot.
 /proc/airship_voyage_clear(list/R, turf/pivot)
 	if (!istype(pivot))
 		return FALSE
@@ -461,6 +476,7 @@
 				return FALSE
 	return TRUE
 
+/// Finds a clear anchorage for the airship in record R, for an incoming or returning voyage. Returns a turf or null.
 /proc/airship_voyage_anchorage(list/R, incoming)
 	var/list/origin = R["origin"]
 	if (!incoming)
@@ -502,6 +518,7 @@
 							return T
 	return null
 
+/// Builds one packed voyage entry E on turf T and returns the result.
 /proc/airship_voyage_make_entry(list/E, turf/T)
 	if (E[1] == "e")
 		return sea_crossing_engine_build(E, T)
@@ -518,6 +535,7 @@
 	G.update_icon()
 	return G
 
+/// Rebuilds the airship in record R around pivot for the given flight. Returns the new helm, or null.
 /proc/airship_voyage_build(list/R, turf/pivot, flight)
 	if (!airship_voyage_clear(R, pivot))
 		return null
@@ -559,6 +577,7 @@
 	helm.craft.update_views()
 	return helm
 
+/// Returns the helm of the airship that arrived on the given flight, or null.
 /proc/airship_voyage_find(flight)
 	for (var/datum/craft/air/C in air_hull_crafts)
 		var/datum/craft_body/built/air/B = C.body
@@ -570,6 +589,7 @@
 			return helm
 	return null
 
+/// Places the airship for traveller payload P at its arrival point, building it if needed. Returns the helm or null.
 /proc/airship_voyage_arrival(list/P, incoming, turf/fallback)
 	var/flight = P["airship_flight"]
 	if (!flight)
@@ -595,6 +615,7 @@
 	var/turf/T = locate(helm.x + seat[1], helm.y + seat[2], helm.z)
 	return B.contains(T) ? T : get_turf(helm)
 
+/// Tells H whether their airship holds position at arrival or was packed because the sky was not clear.
 /proc/airship_voyage_arrived(mob/living/human/H, list/P, incoming)
 	if (!P["airship_flight"])
 		return

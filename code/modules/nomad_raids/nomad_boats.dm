@@ -24,11 +24,13 @@
 	var/tmp/list/rafts = list() // member = their raft
 	var/tmp/next_sail = 0
 
+/// Returns TRUE when the goal can be reached from origin on land within the boat reach.
 /proc/nomad_raid_land_reachable(turf/origin, turf/goal)
 	return agent_route_search(origin, goal, NOMAD_BOAT_REACH, FALSE) ? TRUE : FALSE
 
 // Unseen open deep water at a map edge with one water crossing to the target.
 // Returns list(turf, edge, path, landing) or null.
+/// Finds a water launch site and landing for a boat crossing to target, or null when none is found.
 /proc/nomad_raid_water_site(turf/target)
 	if (!target)
 		return null
@@ -72,6 +74,7 @@
 	return null
 
 // The water leg from a deep water start to the target, if it is the only one.
+/// Returns the water crossing plan from start to target, or null when no route exists.
 /proc/nomad_raid_crossing(turf/start, turf/target)
 	var/list/path = agent_route_search(start, target, NOMAD_BOAT_REACH, TRUE)
 	if (!path || path.len < 2)
@@ -93,6 +96,7 @@
 
 // Called from setup(): when the edge site cannot reach the target on foot,
 // switch to a water start. Returns the new site, the old one, or null.
+/// Returns site when the target is reachable by land, otherwise plans a boat crossing and returns its launch site.
 /datum/nomad_raid/proc/plan_crossing(list/site)
 	if (site && nomad_raid_land_reachable(site["turf"], target))
 		return site
@@ -104,6 +108,7 @@
 	return crossing
 
 // Each member on a raft at the water edge, in single file.
+/// Spawns a raft for each raider at the start of the sail path.
 /datum/nomad_raid/proc/launch_boats()
 	var/i = 0
 	for (var/mob/living/simple_animal/hostile/human/nomad_raider/M in members)
@@ -119,6 +124,7 @@
 	set_state("sail", "crossing the water to [landing.x],[landing.y]")
 
 // Moves every raft one tile along the water route.
+/// Advances the raider rafts along the sail path when the next sail step is due.
 /datum/nomad_raid/proc/sail_step()
 	if (world.time < next_sail || !sail_path)
 		return
@@ -151,6 +157,7 @@
 		M.forceMove(T)
 		order_halt(M)
 
+/// Lands raider M from its raft at the landing spot or a nearby free tile.
 /datum/nomad_raid/proc/go_ashore(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	sail_pos -= M
 	sail_dir -= M
@@ -162,6 +169,7 @@
 				break
 	M.forceMove(spot)
 
+/// Sails the rafts and switches to marching once every raider has landed.
 /datum/nomad_raid/proc/tick_sail(list/alive)
 	sail_step()
 	for (var/M in sail_pos)
@@ -171,6 +179,7 @@
 
 // Leaving by water: walk to the landing, board, paddle out. TRUE when the
 // member is handled here.
+/// Sends raider M back to its raft to leave by boat. Returns TRUE when it is leaving or on the way.
 /datum/nomad_raid/proc/leave_by_boat(mob/living/simple_animal/hostile/human/nomad_raider/M)
 	if (!sail_path)
 		return FALSE
@@ -195,6 +204,7 @@
 	sail_dir[M] = -1
 	return TRUE
 
+/// Deletes all raider rafts and clears the sailing records.
 /datum/nomad_raid/proc/clear_boats()
 	for (var/M in rafts)
 		var/obj/structure/vehicle/raft/R = rafts[M]

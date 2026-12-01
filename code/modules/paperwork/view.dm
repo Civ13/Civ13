@@ -2,9 +2,11 @@
 // is exposed here. Every classic paper payload uses this server-owned boundary.
 // One line of a folder's or clipboard's panel window: the document with its
 // Open, Rename and Remove buttons. The container's Topic re-checks each ref.
+/// Builds one panel row for a paper-holding item with Read, Rename and Remove buttons.
 /proc/paper_document_container_row(obj/item/weapon/item, open_action, open_label = "Read")
 	return panel_item(item.name, null, list(panel_button(open_label, open_action, "\ref[item]"), panel_button("Rename", "rename", "\ref[item]"), panel_button("Remove", "remove", "\ref[item]")))
 
+/// Returns TRUE when reader may open paper P by the given route (paper, editor, clipboard and so on), checking range, state and holder.
 /proc/paper_document_route_access(obj/item/weapon/paper/P, mob/reader, route, atom/owner)
 	if (!P || P.gc_destroyed || !reader)
 		return FALSE
@@ -36,6 +38,7 @@
 
 // Legacy prompts bind the actual body, control session and pen. No classified
 // field/EOF write may silently rebase new text as legacy_unclassified.
+/// Returns TRUE when actor may still edit legacy paper P with pen, checking the client, held pen and where the paper is.
 /proc/paper_document_legacy_edit_allowed(obj/item/weapon/paper/P, mob/actor, client/expected_client, obj/item/weapon/pen/pen)
 	if (!P || P.gc_destroyed || !isnull(P.document_record) || !actor || !expected_client || actor.client != expected_client || expected_client.mob != actor || actor.stat || actor.restrained())
 		return FALSE
@@ -109,6 +112,7 @@
 			result["legacy_body_html"] = isnull(paper.document_record) ? "[paper.info_links][paper.stamps]" : "[paper.info][paper.stamps]"
 	return result
 
+/// Builds the HTML body for viewing a document from its data, or an error message when it cannot be read.
 /proc/paper_document_view_body(list/data, obj/item/weapon/paper/P)
 	if (!data || data["error"])
 		return "<b>Unable to read this document.</b>"
@@ -130,12 +134,14 @@
 		result += "<BR>" + run
 	return result
 
+/// Returns the HTML for the answer written for field id, or a blank underlined space when unanswered.
 /proc/paper_document_view_answer(list/sections, id, obj/item/weapon/paper/P)
 	for (var/list/section in sections)
 		if (section["kind"] == "field_answer" && section["target"] == id)
 			return "<u>" + paper_document_view_run(section, P) + "</u>"
 	return "<u>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u>"
 
+/// Returns the HTML for one written section of paper P, applying its font, tool and kind styling.
 /proc/paper_document_view_run(list/section, obj/item/weapon/paper/P)
 	var/font = section["tool"] == "crayon" ? P.crayonfont : P.deffont
 	var/text = html_encode(section["text"])
@@ -154,6 +160,7 @@
 // The editor's only render-time pencode, applied to already encoded section
 // text. Trailing closers stop an unbalanced tag from styling later sections;
 // browsers ignore the extra closers.
+/// Converts the simple bold, italic and line break tags in text to HTML and closes any left open.
 /proc/paper_document_section_pencode(text)
 	if (!findtext(text, "\[b\]") && !findtext(text, "\[i\]") && !findtext(text, "\[br\]"))
 		return text
@@ -164,6 +171,7 @@
 	text = replacetext(text, "\[br\]", "\n")
 	return text + "</i></b>"
 
+/// Returns a renamed document title safely escaped for display in a title.
 /proc/paper_document_view_title(value)
 	// sanitizeSafe already encodes renamed labels. Decode once, then escape for
 	// the title context; preserve literal entities without allowing HTML breakout.

@@ -23,6 +23,7 @@
 #define SLIPWAY_HAUL_REACH 12 // tiles off the foot of the ways she may lie
 
 // TRUE for dry open ground a hauled hull can rest on.
+/// Returns TRUE when T is slipway ground that is not water or a flooded trench.
 /proc/slipway_haul_ground(turf/T)
 	return T && slipway_ground(T) && !istype(T, /turf/floor/beach/water) && !istype(T, /turf/floor/trench/flooded)
 
@@ -100,6 +101,7 @@
 			. += 2
 
 // Hands it takes to haul C.
+/// Returns how many hands craft C needs to haul its hull, at least 1.
 /proc/slipway_hands_needed(datum/craft/C)
 	return max(1, CEILING(C.ledger.tiles / SLIPWAY_HAUL_TILES, 1))
 

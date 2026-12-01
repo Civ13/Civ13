@@ -11,9 +11,11 @@
 	var/list/known_recipe_nodes = null
 	var/recipe_knowledge_initialized = FALSE
 
+/// Returns TRUE when node_id names a real research node.
 /proc/valid_recipe_node_id(node_id)
 	return istext(node_id) && length(node_id) && !!get_research_node(node_id)
 
+/// Returns a list of the valid node ids in value.
 /proc/clean_recipe_node_ids(value)
 	var/list/result = list()
 	if (islist(value))
@@ -22,14 +24,17 @@
 				result |= node_id
 	return result
 
+/// Returns TRUE when this mob is agent-controlled and so needs no personal recipe books.
 /mob/living/human/proc/recipe_knowledge_exempt()
 	// Agent-controlled Nomads remain subject to faction/era research, but do
 	// not need a player's personal book collection. NPC traders are structures.
 	return !!agent_character_for(src)
 
+/// Returns TRUE when this living mob knows the recipe node node_id.
 /mob/living/human/proc/knows_recipe_node(node_id)
 	return valid_recipe_node_id(node_id) && stat != DEAD && (recipe_knowledge_exempt() || (islist(known_recipe_nodes) && ((node_id in known_recipe_nodes) || (node_id == "lighter_than_air_flight" && ("powered_flight" in known_recipe_nodes)))))
 
+/// Returns TRUE when this mob can currently learn recipe node node_id.
 /mob/living/human/proc/can_learn_recipe_node(node_id)
 	if (stat != CONSCIOUS || !valid_recipe_node_id(node_id) || !map || !map.recipe_knowledge_enabled())
 		return FALSE
@@ -39,6 +44,7 @@
 		return knows_research_prereqs(node_id)
 	return map.is_node_done(civilization, node_id)
 
+/// Teaches this mob recipe node node_id. Returns FALSE when they cannot learn it.
 /mob/living/human/proc/learn_recipe_node(node_id)
 	if (!can_learn_recipe_node(node_id))
 		return FALSE
@@ -52,16 +58,19 @@
 		accolade_check_knowledge()
 	return TRUE
 
+/// Sets up empty recipe knowledge for a brand new body.
 /mob/living/human/proc/initialize_recipe_knowledge()
 	// Called only for a genuine new body, never during saved construction.
 	known_recipe_nodes = list()
 	recipe_knowledge_initialized = map && map.recipe_knowledge_enabled()
 
+/// Clears this mob's recipe knowledge.
 /mob/living/human/proc/forget_recipe_knowledge()
 	known_recipe_nodes = list()
 	// A corpse or subsequently revived body must not receive a migration grant.
 	recipe_knowledge_initialized = TRUE
 
+/// Migrates an older character to the recipe knowledge system once. Returns FALSE if not needed.
 /mob/living/human/proc/migrate_recipe_knowledge()
 	if (!map || !map.recipe_knowledge_enabled() || recipe_knowledge_initialized)
 		return FALSE
@@ -123,6 +132,7 @@
 		node_id = null
 	refresh_node_title()
 
+/// Creates a book at location holding the recipe node node_id. Returns null if the id is invalid.
 /proc/create_node_book(atom/location, node_id)
 	if (!location || !valid_recipe_node_id(node_id))
 		return null

@@ -46,6 +46,7 @@
 	to_chat(user, SPAN_NOTICE("Click a tile of open water next to you with it in hand to roll it over the side, or load it into a depth charge rack."))
 
 // Why a charge cannot go into the water here, or null.
+/// Returns the reason a depth charge cannot be dropped on T (not open water, or a hull is there), or null when it can.
 /proc/depth_charge_drop_problem(turf/T)
 	if (!T)
 		return "There is nothing there."
@@ -80,6 +81,7 @@
 	depth_charge_sink(T)
 
 // A charge splashes in at T and goes off below a few seconds later.
+/// Drops a depth charge into the sea at T and returns the sinking charge effect. If timed is set it explodes on a timer.
 /proc/depth_charge_sink(turf/T, timed = TRUE)
 	if (!T)
 		return null
@@ -88,6 +90,7 @@
 	return new /obj/effect/depth_charge_sinking(T, timed)
 
 // The sea layer cell straight under surface turf T, or null.
+/// Returns the sea floor turf under T where a depth charge detonates, or null if there is none.
 /proc/depth_charge_depth_turf(turf/T)
 	if (!T)
 		return null

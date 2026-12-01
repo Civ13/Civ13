@@ -50,6 +50,7 @@ var/global/list/hull_gangways_out = list()
 	return ..()
 
 // The gangway's list of planks: both gangway kinds keep one.
+/// Returns the list of gangplank planks of gunwale G, or null if it is not a gangway.
 /proc/hull_gangway_planks(obj/structure/railing/built/gunwale/G)
 	if (istype(G, /obj/structure/railing/built/gunwale/gangway))
 		var/obj/structure/railing/built/gunwale/gangway/W = G
@@ -59,10 +60,12 @@ var/global/list/hull_gangways_out = list()
 		return S.planks
 	return null
 
+/// Returns TRUE when A is a gangway gunwale.
 /proc/hull_is_gangway(atom/A)
 	return istype(A, /obj/structure/railing/built/gunwale/gangway) || istype(A, /obj/structure/railing/built/gunwale/bulwark/gangway)
 
 // One plank was broken or burnt: the rest are taken in.
+/// Removes plank P from the gangway G and takes in the rest of the gangplank.
 /proc/hull_gangplank_lost(obj/structure/railing/built/gunwale/G, obj/covers/P)
 	var/list/planks = hull_gangway_planks(G)
 	if (planks)
@@ -71,6 +74,7 @@ var/global/list/hull_gangways_out = list()
 
 // Where the plank from gangway G would run: list of water (or, a level up,
 // open air) turfs to lay it over, or a refusal text.
+/// Plans a gangplank run out from gunwale G. Returns a list of turfs, or a refusal text.
 /proc/hull_gangplank_plan(obj/structure/railing/built/gunwale/G)
 	var/turf/T = get_turf(G)
 	var/aloft = building_open_turf(T)
@@ -96,6 +100,7 @@ var/global/list/hull_gangways_out = list()
 	return "There is no pier, quay, shore or ship within [HULL_GANGPLANK_MAX] tiles to run the gangplank out to."
 
 // Runs the gangplank out from gangway G. Returns null, or why not.
+/// Runs the gangplank out from gunwale G, optionally by H. Returns a refusal text if it cannot go out.
 /proc/hull_run_out_gangplank(obj/structure/railing/built/gunwale/G, mob/living/human/H = null)
 	var/list/planks = hull_gangway_planks(G)
 	if (!planks)
@@ -123,6 +128,7 @@ var/global/list/hull_gangways_out = list()
 	return null
 
 // Takes in the gangplank of gangway G.
+/// Takes in the gangplank of gunwale G, removing its planks. Returns TRUE when something was taken in.
 /proc/hull_take_in_gangplank(obj/structure/railing/built/gunwale/G)
 	var/list/planks = hull_gangway_planks(G)
 	hull_gangways_out -= G
@@ -139,6 +145,7 @@ var/global/list/hull_gangways_out = list()
 	return TRUE
 
 // Why she will not answer a sailing order while a gangplank is out, or null.
+/// Returns a refusal text when a gangplank is out and the craft may not move, otherwise null.
 /datum/craft/proc/gangplank_refusal()
 	for (var/obj/structure/railing/built/gunwale/G in hull_gangways_out)
 		if (QDELETED(G))
@@ -156,6 +163,7 @@ var/global/list/hull_gangways_out = list()
 
 // ---- At the gangway ----
 
+/// Has H run out or take in the gangplank of gunwale G over time.
 /proc/hull_gangway_use(obj/structure/railing/built/gunwale/G, mob/living/human/H)
 	if (!istype(H) || H.incapacitated() || !G.Adjacent(H))
 		return

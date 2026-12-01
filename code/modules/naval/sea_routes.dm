@@ -11,10 +11,12 @@
 /obj/structure/hull_tiller/var/sea_route_short = FALSE
 /obj/structure/hull_tiller/var/sea_route_abandon
 
+/// Returns TRUE when key is a valid route coordinate string.
 /proc/sea_route_key_valid(key)
 	var/static/regex/coordinates = regex("^(0|\[1-9\]\[0-9\]{0,2}),(0|\[1-9\]\[0-9\]{0,2})$")
 	return istext(key) && coordinates.Find(key)
 
+/// Returns TRUE when routes is a valid list of sea routes within the limit.
 /proc/sea_routes_valid(list/routes)
 	if (!islist(routes) || length(routes) > SEA_ROUTE_LIMIT)
 		return FALSE
@@ -24,6 +26,7 @@
 			return FALSE
 	return TRUE
 
+/// Returns the chart template for the route key, or null if lost or unknown.
 /proc/sea_route_template(key)
 	var/list/tiles = world_chart["tiles"]
 	var/list/row = islist(tiles) ? tiles[key] : null
@@ -32,14 +35,17 @@
 		return template
 	return null
 
+/// Returns the seed of the route key's template, or null.
 /proc/sea_route_seed(key)
 	var/list/template = sea_route_template(key)
 	return template ? template["seed"] : null
 
+/// Returns a display label for the route key.
 /proc/sea_route_label(key)
 	var/list/land = sea_route_template(key)
 	return land ? "[capitalize(world_chart_tile_label(land))] ([key])" : "Unverified route ([key])"
 
+/// Returns TRUE when H knows the route key and seed from their records, voyages or the chart.
 /proc/sea_route_known(mob/living/human/H, key, seed)
 	if (sea_routes_valid(H.known_sea_routes) && H.known_sea_routes[key] == seed)
 		return TRUE
@@ -53,6 +59,7 @@
 	var/claim = island_access_claimant_at(key)
 	return row["state"] == "CLAIMED" && claim && island_access_admits(H, claim)
 
+/// Returns the cardinal direction from from toward the point x, y, or 0 when equal.
 /proc/sea_route_bearing(list/from, x, y)
 	var/dx = x - from[1]
 	var/dy = y - from[2]
@@ -62,6 +69,7 @@
 		return dx > 0 ? EAST : WEST
 	return dy > 0 ? NORTH : SOUTH
 
+/// Adds the route key and seed to routes, dropping the oldest when full, and returns the list.
 /proc/sea_route_remember(list/routes, key, seed)
 	if (!sea_routes_valid(routes))
 		routes = list()
@@ -241,6 +249,7 @@
 
 // Only an outward attempt against the actual bound is a departure. In
 // particular a hull touching two edges cannot take the other edge's course.
+/// Returns the sea chart boundary the craft is heading for, or null when it has no helm and chart.
 /datum/craft/proc/sea_chart_boundary()
 	var/datum/craft_body/built/B = body
 	if (!istype(B) || !B.placed() || istype(B, /datum/craft_body/built/air))
@@ -313,9 +322,11 @@
 		if (voyage && abandon)
 			voyage["abandon"] = TRUE
 
+/// Returns TRUE when R is a valid saved sea chart record.
 /proc/sea_chart_record_valid(list/R)
 	return islist(R) && R.len == 2 && istext(R["name"]) && length(R["name"]) <= MAX_NAME_LEN && (isnull(R["routes"]) || sea_routes_valid(R["routes"]))
 
+/// Recreates a saved sea chart item at where from record R.
 /proc/sea_chart_restore(list/R, atom/where)
 	if (!sea_chart_record_valid(R))
 		return

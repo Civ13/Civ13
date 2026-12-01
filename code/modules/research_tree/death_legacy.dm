@@ -37,13 +37,16 @@ var/global/death_legacy_test_hours = 0
 // bed assigned before this was recorded, which counts as long held.
 /obj/structure/bed/var/persistence_bed_assigned_at
 
+/// Returns TRUE when death legacy is enabled on this map.
 /proc/death_legacy_enabled()
 	return map && map.recipe_knowledge_enabled()
 
 // Whole real hours since 2000: small enough to survive every save format.
+/// Returns the current time in hours used for death legacy records.
 /proc/death_legacy_now()
 	return round(world.realtime / 36000) + death_legacy_test_hours
 
+/// Returns the account key that H's death legacy record is stored under, or null for guests.
 /proc/death_legacy_account(mob/living/human/H)
 	if (!istype(H))
 		return null
@@ -51,6 +54,7 @@ var/global/death_legacy_test_hours = 0
 	var/account = H.client ? H.client.owner_key() : (H.persistence_owner_ckey || H.ckey)
 	return istext(account) && length(account) && copytext(account, 1, 6) != "guest" ? account : null
 
+/// Returns TRUE when turf T is near where the legacy record was made.
 /proc/death_legacy_near(list/record, turf/T)
 	return T && isnum(record["x"]) && max(abs(T.x - record["x"]), abs(T.y - record["y"])) <= DEATH_LEGACY_RANGE
 
@@ -64,6 +68,7 @@ var/global/death_legacy_test_hours = 0
 // What a cause of death costs on return: list(fraction of body skill gains,
 // fraction of scholarship, fraction of crafting and dexterity gains, subjects).
 // Each earlier return in the same day doubles it.
+/// Returns the list of loss fractions for a death cause, adjusted for returns.
 /proc/death_legacy_loss(cause, returns = 0)
 	var/list/loss
 	switch (cause)
@@ -80,6 +85,7 @@ var/global/death_legacy_test_hours = 0
 	var/times = 2 ** clamp(returns, 0, 6)
 	return list(min(1, loss[1] * times), min(1, loss[2] * times), min(1, loss[3] * times), loss[4] * times)
 
+/// Returns a word for a fraction, such as all or a tenth.
 /proc/death_legacy_share_text(fraction)
 	if (fraction >= 1)
 		return "all"
@@ -94,6 +100,7 @@ var/global/death_legacy_test_hours = 0
 			return "four fifths"
 	return "[round(fraction * 100)]%"
 
+/// Returns the wording of a death cause.
 /proc/death_legacy_cause_text(cause)
 	switch (cause)
 		if ("starved")
@@ -119,6 +126,7 @@ var/global/death_legacy_test_hours = 0
 	return "died of wounds"
 
 // One sentence naming what a return costs.
+/// Returns the text describing what is lost on a death from cause.
 /proc/death_legacy_loss_text(cause, returns = 0)
 	var/list/loss = death_legacy_loss(cause, returns)
 	var/list/parts = list()
@@ -133,6 +141,7 @@ var/global/death_legacy_test_hours = 0
 	return english_list(parts)
 
 // The account's record if it still holds knowledge, else null.
+/// Returns the unexpired death legacy record for account, or null.
 /proc/death_legacy_record(account)
 	var/list/record = account ? death_legacies[account] : null
 	if (!islist(record) || !record["kept"] || death_legacy_now() - record["at"] >= DEATH_LEGACY_HOURS)
@@ -140,6 +149,7 @@ var/global/death_legacy_test_hours = 0
 	return record
 
 // Called by death() before the dead forget what they knew.
+/// Records the death legacy of H, noting its cause and place.
 /proc/death_legacy_note(mob/living/human/H, gibbed)
 	if (!death_legacy_enabled() || !istype(H) || istype(H, /mob/living/human/corpse))
 		return
@@ -182,6 +192,7 @@ var/global/death_legacy_test_hours = 0
 	to_chat(H, SPAN_NOTICE("What you knew is not lost yet. For one day, a new character who starts within [DEATH_LEGACY_RANGE] tiles of here, beside your faction's recruitment station[record["bed"] ? " or at your own bed" : " or at a bed you had held for a day"], keeps it, less [death_legacy_loss_text(cause[1], returns)]."))
 
 // TRUE when a character starting on T this way would get the record back.
+/// Returns TRUE when the death legacy of account can be reached at turf T.
 /proc/death_legacy_reachable(account, turf/T, by_station)
 	var/list/record = death_legacy_record(account)
 	if (!record || !T || !death_legacy_near(record, T))
@@ -194,6 +205,7 @@ var/global/death_legacy_test_hours = 0
 	return B && B.legacy_established(account, record["at"]) && get_dist(T, get_turf(B)) <= 1 && T.z == B.z
 
 // For the lobby's starting place question: what each choice keeps.
+/// Returns the lobby preview text of this player's death legacy, or empty text.
 /mob/new_player/proc/death_legacy_preview(list/factions, wilds)
 	if (!client || !death_legacy_enabled())
 		return ""
@@ -221,11 +233,13 @@ var/global/death_legacy_test_hours = 0
 
 // Called once a new character stands at its start. Returns TRUE when it took
 // the record back.
+/// Applies the death legacy of H's account when they return. Returns FALSE if none applies.
 /proc/death_legacy_return(mob/living/human/H)
 	if (!istype(H) || !H.client || IsGuestKey(H.client.key))
 		return FALSE
 	return death_legacy_apply(H, H.client.owner_key())
 
+/// Applies the death legacy record of account to H. Returns TRUE when applied.
 /proc/death_legacy_apply(mob/living/human/H, account)
 	if (!death_legacy_enabled() || !istype(H) || !account)
 		return FALSE
@@ -279,6 +293,7 @@ var/global/death_legacy_test_hours = 0
 // ---------- Weakness after a death ----------
 
 // Counts down only while the player is at the keys and awake.
+/// Counts down the death weakness of this mob over time.
 /mob/living/human/proc/handle_death_weakness()
 	if (death_weakness_left <= 0)
 		return
@@ -292,6 +307,7 @@ var/global/death_legacy_test_hours = 0
 		to_chat(src, SPAN_NOTICE("You have found your strength again. You deal full damage to people."))
 
 // Multiplier on combat damage this attacker deals to target.
+/// Returns the damage scale for an attacker still weakened from a death against target.
 /proc/death_weakness_scale(mob/living/attacker, mob/living/target)
 	var/mob/living/human/H = attacker
 	if (!istype(H) || H.death_weakness_left <= 0 || !istype(target, /mob/living/human) || target == attacker)
@@ -300,6 +316,7 @@ var/global/death_legacy_test_hours = 0
 
 // ---------- Saved with the world ----------
 
+/// Returns a cleaned copy of a saved death legacy record, or null if invalid.
 /proc/death_legacy_clean(list/one)
 	if (!islist(one) || !isnum(one["at"]) || one["at"] <= 0)
 		return null
@@ -333,6 +350,7 @@ var/global/death_legacy_test_hours = 0
 
 // Drops what is spent: a record past its day keeps only a weakness still
 // owed (for a week) and the count of returns (for its own day).
+/// Removes expired or invalid death legacy records.
 /proc/death_legacy_prune()
 	var/now = death_legacy_now()
 	for (var/account in death_legacies.Copy())

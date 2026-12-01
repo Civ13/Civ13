@@ -51,6 +51,7 @@
 // ---------------------------------------------------------------- crews
 
 // TRUE for someone who takes the long-duration crew benefits.
+/// Returns TRUE when this human counts as a long duration crew member, through research and winter work.
 /mob/living/human/proc/long_duration_crew()
 	if (!research_node_known(src, "long_duration_crews"))
 		return FALSE
@@ -59,14 +60,17 @@
 	return field_work_amount("winter_over") >= 1
 
 // A solar flare's dose on open ground for this person (surface_hazards.dm).
+/// Returns the radiation flare dose after the long duration crew reduction.
 /mob/living/human/proc/barren_flare_dose(dose)
 	return long_duration_crew() ? dose * LONG_CREW_FLARE_FACTOR : dose
 
 // Suit heater battery seconds used per life tick (pressure_suits.dm).
+/// Returns the suit heater drain over seconds after the long duration crew reduction.
 /mob/living/human/proc/suit_heater_drain(seconds)
 	return long_duration_crew() ? seconds * LONG_CREW_HEATER_FACTOR : seconds
 
 // How much warmer than outside an unheated suit keeps this person.
+/// Returns the unheated suit insulation including the long duration crew bonus.
 /mob/living/human/proc/suit_unheated_insulation(insulation)
 	return long_duration_crew() ? insulation + LONG_CREW_EXTRA_INSULATION_C : insulation
 

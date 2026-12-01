@@ -134,9 +134,11 @@
 	last_task = 0
 	current = null
 
+/// Returns TRUE when this process may run in the current game state.
 /process/proc/may_fire()
 	return fires_at_gamestates.len == 4 || (ticker && fires_at_gamestates.Find(ticker.current_state))
 
+/// Called when a run begins: resets history, notes the start time and sets the running state.
 /process/proc/started()
 	// A newly admitted run must not lose its history to an old denial.
 	runtime_history_reset_at = 0
@@ -149,6 +151,7 @@
 
 	onStart()
 
+/// Called when a run ends: counts the tick, sets idle and reports to the scheduler. fire_result is what fire returned.
 /process/proc/finished(fire_result = null)
 	ticks++
 	idle()
@@ -166,6 +169,7 @@
 		resume_pending = FALSE
 	return fire_result
 
+/// Does this process's work for one run. Overridden by each process.
 /process/proc/fire()
 	return
 
@@ -187,9 +191,11 @@
 	. = fire()
 	. = finished(.)
 
+/// Hook called once to set the process up. Does nothing by default.
 /process/proc/setup()
 	return
 
+/// Runs one pass: starts, fires unless paused, and finishes. Returns the result of finishing.
 /process/proc/process()
 	. = TRUE
 	started()
@@ -198,6 +204,7 @@
 	. = finished(.)
 	return .
 
+/// Sets the state to running.
 /process/proc/running()
 	idle = FALSE
 	queued = FALSE
@@ -205,6 +212,7 @@
 	hung = FALSE
 	setStatus(PROCESS_STATUS_RUNNING)
 
+/// Sets the state to idle.
 /process/proc/idle()
 	queued = FALSE
 	running = FALSE
@@ -212,6 +220,7 @@
 	hung = FALSE
 	setStatus(PROCESS_STATUS_IDLE)
 
+/// Sets the state to queued.
 /process/proc/queued()
 	idle = FALSE
 	running = FALSE
@@ -219,10 +228,12 @@
 	hung = FALSE
 	setStatus(PROCESS_STATUS_QUEUED)
 
+/// Marks this process as hung.
 /process/proc/hung()
 	hung = TRUE
 	setStatus(PROCESS_STATUS_HUNG)
 
+/// Logs and reports a hung process.
 /process/proc/handleHung()
 	var/datum/lastObj = current
 	var/lastObjType = "null"
@@ -235,6 +246,7 @@
 
 	main.restartProcess(name)
 
+/// Kills this process, reporting it to admins, and lets subtypes clean up.
 /process/proc/kill()
 	if (!killed)
 		var/msg = "PROCESS SCHEDULER: [name] process was killed at tick #[ticks]."
@@ -251,6 +263,7 @@
 		// This should del
 		del(src)
 
+/// Updates the process status and detects when it has been running too long.
 /process/proc/update()
 	// Clear delta
 	if (previousStatus != status)
@@ -268,15 +281,19 @@
 	else if (elapsedTime > hang_warning_time)
 		setStatus(PROCESS_STATUS_MAYBE_HUNG)
 
+/// Returns the time since the current run started.
 /process/proc/getElapsedTime()
 	return TimeOfGame - run_start
 
+/// Hook for extra detail about the current tick. Does nothing by default.
 /process/proc/tickDetail()
 	return
 
+/// Returns a table row of the process's run time statistics.
 /process/proc/getContext()
 	return "<tr><td>[name]</td><td>[main.averageRunTime(src)]</td><td>[main.last_run_time[src]]</td><td>[main.highest_run_time[src]]</td><td>[ticks]</td></tr>\n"
 
+/// Returns a list of the process's name, run times, ticks and schedule.
 /process/proc/getContextData()
 	return list(
 	"name" = name,
@@ -289,9 +306,11 @@
 	"disabled" = disabled
 	)
 
+/// Returns the current status code.
 /process/proc/getStatus()
 	return status
 
+/// Returns the status as text, for s or the current status.
 /process/proc/getStatusText(var/s = FALSE)
 	if (!s)
 		s = status
@@ -311,20 +330,25 @@
 		else
 			return "UNKNOWN"
 
+/// Returns the previous status code.
 /process/proc/getPreviousStatus()
 	return previousStatus
 
+/// Returns the previous status as text.
 /process/proc/getPreviousStatusText()
 	return getStatusText(previousStatus)
 
+/// Sets the status to newStatus and remembers the previous one.
 /process/proc/setStatus(var/newStatus)
 	previousStatus = status
 	status = newStatus
 
+/// Records the current task and the object being worked on.
 /process/proc/setLastTask(var/task, var/object)
 	last_task = task
 	current = object
 
+/// Copies the state of the old process target into this one, replacing it in the process list.
 /process/proc/_copyStateFrom(var/process/target)
 
 	// make sure we're set to the right datum in the processes list datum
@@ -356,48 +380,61 @@
 	current = target.current
 	copyStateFrom(target)
 
+/// Hook for subtypes to copy their own state from target. Does nothing by default.
 /process/proc/copyStateFrom(var/process/target)
 	return
 
+/// Hook called when the process is killed. Does nothing by default.
 /process/proc/onKill()
 	return
 
+/// Hook called when the process starts. Does nothing by default.
 /process/proc/onStart()
 	return
 
+/// Hook called when a run finishes. Does nothing by default.
 /process/proc/onFinish()
 	return
 
+/// Disables the process.
 /process/proc/disable()
 	disabled = TRUE
 
+/// Enables the process.
 /process/proc/enable()
 	disabled = FALSE
 
+/// Returns the average run time of this process.
 /process/proc/getAverageRunTime()
 	return main.averageRunTime(src)
 
+/// Returns the last run time of this process.
 /process/proc/getLastRunTime()
 	return main.getProcessLastRunTime(src)
 
+/// Returns the highest run time of this process.
 /process/proc/getHighestRunTime()
 	return main.getProcessHighestRunTime(src)
 
+/// Returns how many times this process has run.
 /process/proc/getTicks()
 	return ticks
 
+/// Adds this process's statistics to the stat panel of client C.
 /process/proc/statProcess(client/C)
 	var/averageRunTime = round(getAverageRunTime(), 0.1)/10
 	var/lastRunTime = round(getLastRunTime(), 0.1)/10
 	var/highestRunTime = round(getHighestRunTime(), 0.1)/10
 	C.add_stat("[name]", "T#[getTicks()] | AR [averageRunTime] | LR [lastRunTime] | HR [highestRunTime]")
 
+/// Returns this process's statistics as an HTML line.
 /process/proc/htmlProcess()
 	var/averageRunTime = round(getAverageRunTime(), 0.1)/10
 	var/lastRunTime = round(getLastRunTime(), 0.1)/10
 	var/highestRunTime = round(getHighestRunTime(), 0.1)/10
 	return "T#[getTicks()] | AR [averageRunTime] | LR [lastRunTime] | HR [highestRunTime]<br>"
 
+/// Logs an exception thrown by thrower during this process.
 /process/proc/catchException(var/exception/e, var/thrower)
 	if (ispath(thrower) || istext(thrower))
 		log_to_dd("PROCESS SCHEDULER: [src].catchException() was given a path or text type, [thrower], which was set to null.")
@@ -437,6 +474,7 @@
 		spawn(6000)
 			exceptions[eid] = 0
 
+/// Reports an object of an unexpected type found in the process queue.
 /process/proc/catchBadType(var/datum/caught)
 	if (isnull(caught) || !istype(caught) || caught.gcDestroyed)
 		return // Only bother with types we can identify and that don't belong
@@ -447,6 +485,7 @@
 	if (priority != PROCESS_PRIORITY_IRRELEVANT)
 		PROCESS_USE_FASTEST_LIST(list())
 
+/// Returns how much run time this process may use, given recent run times and tick_usage_allowance.
 /process/proc/may_run(tick_usage_allowance)
 	var/list/history = main.last_twenty_run_times[src]
 	if (runtime_history_reset_at && world.time >= runtime_history_reset_at)
@@ -469,6 +508,7 @@
 /datum/subsystem_module/New(process/P)
 	parent = P
 
+/// Does the module's work. Overridden by subtypes.
 /datum/subsystem_module/proc/fire()
 	return
 

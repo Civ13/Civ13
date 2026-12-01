@@ -57,9 +57,11 @@
 	// Joining before the call is allowed; walking away from it drops out.
 	var/tmp/list/shanty_hands
 
+/// Returns TRUE when H is fit and near capstan C on the hull's deck to join the shanty.
 /datum/hull_ledger/proc/shanty_hand_ready(mob/living/human/H, obj/structure/hull_capstan/C)
 	return !QDELETED(H) && !QDELETED(C) && !H.stat && !H.lying && !H.restrained() && deck_holds(get_turf(H)) && H.z == C.z && get_dist(H, C) <= 1 && hull_ledger_at(get_turf(C)) == src
 
+/// Has H join or leave the capstan shanty chorus.
 /datum/hull_ledger/proc/toggle_shanty_hand(mob/living/human/H, obj/structure/hull_capstan/C)
 	if (anchor_shanty && anchor_shanty.leader == H)
 		to_chat(H, SPAN_NOTICE("You are already leading the shanty."))
@@ -113,14 +115,17 @@
 	leader = null
 	return ..()
 
+/// Returns TRUE when H is able and aboard the hull.
 /datum/anchor_shanty/proc/fit_aboard(mob/living/human/H)
 	return !QDELETED(H) && !H.stat && !H.lying && !H.restrained() && ledger.deck_holds(get_turf(H))
 
+/// Returns TRUE while the anchor shanty should continue, with the helm, ledger and crew still in place.
 /datum/anchor_shanty/proc/working()
 	return !QDELETED(helm) && !QDELETED(ledger) && helm.craft == ledger.craft && ledger.craft?.anchored && !helm.voyage && !helm.crossing_hold_current() && fit_aboard(leader) && leader.z == helm.z && get_dist(leader, helm) <= 1 && world.time < deadline
 
 // Use the singer for a call and only the capstans actually answering for a
 // response. A chorus heard from multiple capstans is still one voice cue.
+/// Returns the sources of the current beat: the leader on odd beats, the chorus capstans otherwise.
 /datum/anchor_shanty/proc/beat_sources()
 	if (beat % 2)
 		return list(leader)
@@ -132,6 +137,7 @@
 		else if (H.client)
 			. |= C
 
+/// Returns how loudly mob M hears the shanty from source, or 0 if they cannot hear it.
 /datum/anchor_shanty/proc/listener_volume(atom/source, mob/living/M)
 	var/turf/origin = get_turf(source)
 	var/turf/target = get_turf(M)
@@ -143,6 +149,7 @@
 // Check only the recipients of the current beat between cues. The full
 // earshot query runs again for the next beat. A stale client or deck departure
 // doesn't stay subscribed to the rest of the song.
+/// Drops listeners that are out of range of the shanty and ends it if the work stopped.
 /datum/anchor_shanty/proc/check_listener_range()
 	hearing_timer = null
 	if (!working())
@@ -161,6 +168,7 @@
 	if (listeners.len && world.time + SHANTY_HEARING_CHECK < beat_ends)
 		hearing_timer = addtimer(CALLBACK(src, PROC_REF(check_listener_range)), SHANTY_HEARING_CHECK, TIMER_STOPPABLE)
 
+/// Advances the shanty to its next beat, or ends it if the work stopped.
 /datum/anchor_shanty/proc/next_beat()
 	timer = null
 	if (hearing_timer)
@@ -197,6 +205,7 @@
 // ---- Weighing anchor ----
 
 // Deciseconds one person takes to weigh her anchors, or 0 when it is instant.
+/// Returns the time needed to weigh anchor, from the hull's holding power.
 /datum/hull_ledger/proc/weigh_time()
 	if (!needs_anchor() || grounded)
 		return 0
@@ -204,6 +213,7 @@
 	return power * HULL_WEIGH_PER_TILE
 
 // Everyone but H standing beside a capstan on her deck, awake and on their feet.
+/// Returns the list of crew working the capstan, optionally including H.
 /datum/hull_ledger/proc/capstan_hands(mob/living/human/H = null)
 	. = list()
 	if (!craft || !craft.body)
@@ -263,6 +273,7 @@
 	var/aback = FALSE
 
 // Her set sails are taken aback when she comes about (from /datum/craft/on_turn).
+/// Turns the hull's ready sails aback and returns how many were turned.
 /datum/hull_ledger/proc/sails_taken_aback()
 	. = 0
 	if (!craft || hull_class() == HULL_CLASS_SMALL)
@@ -301,6 +312,7 @@
 	return TRUE
 
 // Sails aback, for the ship's work.
+/// Returns how many of the hull's sails are currently aback.
 /datum/hull_ledger/proc/sails_aback()
 	. = 0
 	if (!craft)

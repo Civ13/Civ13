@@ -29,6 +29,7 @@
 // ---- Lightning on masts ----
 
 // TRUE when mast M stands under the open sky where lightning can find it.
+/// Returns TRUE when sail mast M stands outdoors and unsheltered where lightning could reach it.
 /proc/sea_mast_exposed(obj/structure/vehicleparts/movement/sail/M)
 	var/turf/T = M ? M.loc : null
 	if (!istype(T) || QDELETED(M) || M.axis || M.broken)
@@ -42,6 +43,7 @@
 	return TRUE
 
 // The exposed ship's mast nearest x,y within reach, or null.
+/// Returns the exposed sail mast nearest to the point x, y, or null.
 /proc/sea_mast_catching(x, y)
 	if (!length(hull_ledgers))
 		return null
@@ -63,6 +65,7 @@
 	return best
 
 // The bolt lands on mast M. Returns how many players saw or heard it.
+/// Strikes mast M with lightning, tearing its sails and hurting the craft.
 /proc/sea_mast_strike(obj/structure/vehicleparts/movement/sail/M)
 	. = weather_lightning(M.x, M.y)
 	M.visible_message(SPAN_DANGER("Lightning strikes \the [M] with a blinding crack!"))
@@ -99,6 +102,7 @@
 
 // ---- Sea state at the tiller ----
 
+/// Returns a sentence about the sea state while under way on open sea, or empty text.
 /datum/hull_ledger/proc/sea_text()
 	if (!craft || !craft.body || !under_way())
 		return ""
@@ -179,6 +183,7 @@
 	if (prob(10))
 		.[/obj/item/weapon/reagent_containers/glass/barrel] = 1
 
+/// Has H haul in flotsam F after a delay. Returns TRUE when hauled.
 /proc/sea_flotsam_haul(obj/structure/flotsam/F, mob/living/human/H)
 	if (F.hauling || !isturf(H.loc) || get_dist(H, F) > 1 || H.incapacitated())
 		return FALSE
@@ -194,6 +199,7 @@
 	return TRUE
 
 // An open sea tile some way off the ship, out of every player's sight, or null.
+/// Returns a random open sea turf near the hull to float flotsam on, or null.
 /datum/hull_ledger/proc/flotsam_site()
 	var/turf/at = craft.body.origin()
 	if (!at)
@@ -211,6 +217,7 @@
 	return null
 
 // One ledger step: a crewed ship under way may pass some flotsam.
+/// Maybe floats flotsam near the hull for the given seconds. Returns the flotsam or null.
 /datum/hull_ledger/proc/step_flotsam(seconds, chance = SEA_FLOTSAM_CHANCE, need_crew = TRUE)
 	if (!craft || !craft.body || !under_way() || dived || (map && map.sea_flotsam_afloat >= SEA_FLOTSAM_MAX))
 		return null

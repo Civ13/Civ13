@@ -34,6 +34,7 @@
 
 // Movement/opacity hooks mark the local viewport dirty. The shared process
 // supplies a fresh capture; this owner never starts its own sleeping driver.
+/// Marks the presented view stale after changed was altered so it is rebuilt.
 /datum/los_presenter/proc/invalidate(atom/changed, possible_opacity = FALSE, viewer_refresh = FALSE)
 	if(retired || !owner || !context || !context.body)
 		return
@@ -87,6 +88,7 @@
 			owned_images[I] = TRUE
 			owner.images |= I
 
+/// Returns TRUE when atom A is one this presenter manages, excluding screen objects and lighting masks.
 /datum/los_presenter/proc/owns_atom(atom/A)
 	if(!A || A.gcDestroyed || A.gc_destroyed)
 		return FALSE
@@ -100,6 +102,7 @@
 	// owner-specific visibility and must not be blanked through their loc chain.
 	return isturf(A) || isturf(A.loc)
 
+/// Returns the image used to hide atom A from the client, creating it when needed.
 /datum/los_presenter/proc/hidden_image(atom/A)
 	withdraw_tree_image(A)
 	var/image/I = images[A]
@@ -124,6 +127,7 @@
 // TILE_BOUND, which would otherwise clip an admitted overhanging canopy.
 // Keep the real atom, native light/plane and mouse identity; remove only the
 // engine's tile clipping flag. Screen compositor ownership remains separate.
+/// Returns the image that shows tree A natively, reusing it while its appearance is unchanged.
 /datum/los_presenter/proc/native_tree_image(atom/A)
 	var/image/I = tree_images[A]
 	if(I && tree_appearances[A] == A.appearance)
@@ -137,6 +141,7 @@
 	I.mouse_opacity = A.mouse_opacity
 	return I
 
+/// Removes the tree image for atom A from the client.
 /datum/los_presenter/proc/withdraw_tree_image(atom/A)
 	var/image/I = tree_images[A]
 	if(!I)
@@ -147,6 +152,7 @@
 	tree_images -= A
 	tree_appearances -= A
 
+/// Rebuilds which atoms the client sees from snapshot S. Returns FALSE when the presenter is not current.
 /datum/los_presenter/proc/refresh(datum/los_snapshot/S)
 	if(retired || !owner || owner.los_presenter != src || !context || owner.los_context != context)
 		return FALSE
@@ -271,6 +277,7 @@
 // Re-decide only these atoms against a fresh capture: transparent movers,
 // which block nothing, so no other atom's verdict can have changed. Same
 // region and rules as refresh(); FALSE asks for the full refresh instead.
+/// Refreshes only the given targets from snapshot S. Returns FALSE when a full refresh is needed.
 /datum/los_presenter/proc/refresh_targets(datum/los_snapshot/S, list/targets)
 	if(retired || dirty || !last_policy || !owner || owner.los_presenter != src || !context || owner.los_context != context || !context.eligible())
 		return FALSE
@@ -310,6 +317,7 @@
 		return FALSE
 	return TRUE
 
+/// Removes every image this presenter added to the client.
 /datum/los_presenter/proc/clear_images()
 	if(owner)
 		owner.images -= owned_images
@@ -320,6 +328,7 @@
 	owned_images.Cut()
 	dirty = TRUE
 
+/// Stops this presenter and removes its images.
 /datum/los_presenter/proc/retire()
 	if(retired)
 		return

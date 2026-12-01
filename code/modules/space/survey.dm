@@ -34,6 +34,7 @@
 // A probe aimed at a cell lands on a plain within this many cells of it.
 #define SURVEY_LANDING_SCATTER 2
 
+/// Returns the movement cost of crossing a survey map cell of the given type.
 /proc/survey_move_cost(cell)
 	switch (cell)
 		if (SURVEY_PLAIN)
@@ -46,9 +47,11 @@
 
 // Moon regions have ids starting "moon" (the Moon itself is "moon"; later
 // colonies get their own ids, see docs/connected-regions-plan.md).
+/// Returns TRUE when region names a lunar survey region.
 /proc/survey_region_lunar(region)
 	return istext(region) && copytext(region, 1, 5) == "moon"
 
+/// Returns the display name of a survey map cell type, with wording suited to lunar regions.
 /proc/survey_cell_name(cell, region = null)
 	var/lunar = survey_region_lunar(region)
 	switch (cell)
@@ -63,6 +66,7 @@
 	return "unknown"
 
 // The name players see for a survey destination.
+/// Returns the display name of the world a survey region covers.
 /proc/survey_world_name(region)
 	if (region == SURVEY_DEFAULT_REGION)
 		return "Mars"
@@ -84,6 +88,7 @@
 	var/rows_digest = null
 	var/error = null
 
+/// Loads the survey map from JSON text. Records a failure when the text is not valid.
 /datum/survey_map/proc/load_text(text)
 	var/list/data = null
 	try
@@ -125,16 +130,19 @@
 	return TRUE
 
 // Identifies the terrain itself; cached because rows never change after load.
+/// Returns the cached digest of the map rows.
 /datum/survey_map/proc/digest()
 	if (!rows_digest)
 		rows_digest = md5(jointext(rows, ""))
 	return rows_digest
 
+/// Returns the cell character at x and y, or null outside the map.
 /datum/survey_map/proc/cell(x, y)
 	if (!isnum(x) || !isnum(y) || x < 1 || y < 1 || x > width || y > height)
 		return null
 	return copytext(rows[y], x, x + 1)
 
+/// Returns the list of plain terrain cells of the map.
 /datum/survey_map/proc/plain_cells()
 	. = list()
 	for (var/y = 1 to height)
@@ -146,11 +154,13 @@
 var/global/list/space_survey_maps = list()
 
 // Region ids name files, so only lowercase letters and digits pass.
+/// Returns TRUE when region is a valid survey region name.
 /proc/survey_region_ok(region)
 	return istext(region) && length(region) >= 1 && length(region) <= 32 && ckey(region) == region
 
 // The epoch (map.ordinal_age) a world opens in (Val, 2026-11-06): the Moon
 // from 1969 (Cold War, 7), Mars from 2026 (Digital Age, 9).
+/// Returns the earliest map era in which the survey region opens.
 /proc/survey_region_min_age(region)
 	if (region == SURVEY_DEFAULT_REGION)
 		return 9
@@ -159,16 +169,19 @@ var/global/list/space_survey_maps = list()
 	return 0
 
 // TRUE when this world's epoch has reached region's opening year.
+/// Returns TRUE when the current map era has reached the survey region.
 /proc/survey_region_open(region)
 	return map && map.ordinal_age >= survey_region_min_age(region)
 
 // Why region cannot be reached yet, or null.
+/// Returns the text explaining why a survey region is closed, or null when it is open.
 /proc/survey_region_closed_reason(region)
 	if (survey_region_open(region))
 		return null
 	return "[capitalize(survey_world_name(region))] is out of reach until [ordinal_age_year(survey_region_min_age(region))]."
 
 // Region ids of every survey map that ships with the game and loads.
+/// Returns the list of survey regions that have a map file.
 /proc/space_survey_regions()
 	. = list()
 	for (var/name in flist(SURVEY_MAP_DIR))
@@ -178,6 +191,7 @@ var/global/list/space_survey_maps = list()
 		if (get_space_survey_map(region))
 			. += region
 
+/// Returns the loaded survey map of region, loading and caching it on first use. Returns null for an invalid region.
 /proc/get_space_survey_map(region = SURVEY_DEFAULT_REGION)
 	if (!survey_region_ok(region))
 		return null
@@ -196,6 +210,7 @@ var/global/list/space_survey_maps = list()
 
 // TRUE when a bundle manifest (seed.manifest.json text) is the bundle the
 // survey map was drawn from. Phase 2 refuses a crewed launch otherwise.
+/// Returns TRUE when survey map M matches the hash recorded in manifest_text.
 /proc/survey_map_matches_manifest(datum/survey_map/M, manifest_text)
 	if (!M || !length(M.ir_sha256) || !istext(manifest_text))
 		return FALSE
@@ -209,6 +224,7 @@ var/global/list/space_survey_maps = list()
 	var/list/result = data["generation_result"]
 	return istext(result["ir_sha256"]) && lowertext(result["ir_sha256"]) == M.ir_sha256
 
+/// Returns TRUE when the survey map of region matches the manifest in bundle_dir.
 /proc/survey_map_matches_bundle(region, bundle_dir)
 	var/datum/survey_map/M = get_space_survey_map(region)
 	var/path = "[bundle_dir]/seed.manifest.json"
@@ -267,6 +283,7 @@ var/global/list/space_survey_maps = list()
 	color = "#d8f0ff"
 	kind = "ice"
 
+/// Returns the sample item type for the given kind of survey sample.
 /proc/survey_sample_type(kind)
 	switch (kind)
 		if ("rock")
@@ -504,6 +521,7 @@ var/global/list/space_survey_maps = list()
 
 // Picks the landing cell: anywhere flat with no aim, else a plain within
 // `scatter` cells of the aim (the aim itself only when scatter is 0).
+/// Returns the cell where a lander touches down on map M near lx and ly, scattered by scatter.
 /proc/survey_landing_cell(datum/survey_map/M, lx, ly, scatter)
 	if (isnull(lx) || isnull(ly))
 		return pick(M.plain_cells())
@@ -565,6 +583,7 @@ var/global/list/space_survey_maps = list()
 		data = null
 	return islist(data) ? data : null
 
+/// Returns a clean list of the text entries in L.
 /proc/survey_text_list(list/L)
 	. = list()
 	if (islist(L))
@@ -802,6 +821,7 @@ var/global/list/space_survey_maps = list()
 // How much a sample is worth as notes (a multiple of ordinary notes): ice
 // tells most about the world, loose regolith least, and the first sample of
 // each kind a console analyses counts half again, so players explore.
+/// Returns the value of a survey sample of the given kind, higher for the first of its kind.
 /proc/survey_sample_value(kind, first)
 	var/value = 1
 	switch (kind)

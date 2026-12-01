@@ -52,6 +52,7 @@
 	return null
 
 // Null when H can climb mast M now, otherwise why not.
+/// Returns the reason this mob cannot climb mast M, or null when it can.
 /mob/living/human/proc/mast_climb_refusal(obj/structure/vehicleparts/movement/sail/M)
 	if (QDELETED(M) || !isturf(M.loc) || M.axis)
 		return "That mast can't be climbed."
@@ -71,6 +72,7 @@
 		return "You can't climb while someone holds you."
 	return null
 
+/// Has this mob climb mast M. Returns FALSE if they cannot.
 /mob/living/human/proc/climb_mast(obj/structure/vehicleparts/movement/sail/M)
 	if (!M)
 		return FALSE
@@ -102,6 +104,7 @@
 	return go_aloft(M)
 
 // Puts H on the crow's nest platform of M on the level above.
+/// Moves this mob up into crow's nest N on mast M. Returns FALSE if they cannot move there.
 /mob/living/human/proc/go_up_to_nest(obj/structure/vehicleparts/movement/sail/M, obj/covers/repairedfloor/crows_nest/N)
 	var/turf/T = get_turf(N)
 	if (!T || !persistence_movement_allowed(src, T))
@@ -117,6 +120,7 @@
 	return TRUE
 
 // Puts H at the masthead of M at once.
+/// Moves this mob up onto mast M, remembering where they climbed from.
 /mob/living/human/proc/go_aloft(obj/structure/vehicleparts/movement/sail/M)
 	stop_pulling()
 	if (pulledby)
@@ -244,6 +248,7 @@
 			return M
 	return null
 
+/// Has this mob climb down from crow's nest N to the foot of its mast.
 /mob/living/human/proc/climb_down_from_nest(obj/covers/repairedfloor/crows_nest/N)
 	if (tree_climb_busy || QDELETED(N) || loc != get_turf(N))
 		return
@@ -264,6 +269,7 @@
 
 // Puts the climber of nest N on a free deck tile beside its mast M, or on the
 // mast's own tile. TRUE when they came down.
+/// Lands this mob from nest N on a free tile beside the foot of mast M. Returns FALSE if they cannot.
 /mob/living/human/proc/land_from_nest(obj/covers/repairedfloor/crows_nest/N, obj/structure/vehicleparts/movement/sail/M)
 	var/turf/mast_turf = M ? get_turf(M) : null
 	if (!mast_turf)
@@ -292,6 +298,7 @@
 		to_chat(user, SPAN_NOTICE("Grab it with a free hand to climb it[crows_nest ? " to the crow's nest" : ""].[crows_nest ? "" : " [MAST_NEST_WOOD] wood used on it builds a crow's nest."]"))
 
 // How far Look into Distance reaches from the masthead.
+/// Returns how far a lookout on mast M can see: more from a crow's nest than from the mast.
 /proc/mast_look_amount(obj/structure/vehicleparts/movement/sail/M)
 	return M.crows_nest ? MAST_NEST_LOOK : MAST_ALOFT_LOOK
 
@@ -301,6 +308,7 @@ var/global/list/masts_aloft = list()
 
 // How many tiles further her lookout sees with someone aloft: the best of
 // her manned masts.
+/// Returns the farthest lookout reach from the masts of this craft that someone is aloft on.
 /datum/craft/proc/aloft_reach()
 	. = 0
 	for (var/obj/structure/vehicleparts/movement/sail/M in masts_aloft)

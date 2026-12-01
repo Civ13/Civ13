@@ -137,6 +137,7 @@
 	if (strait_boom_broken_count(S))
 		to_chat(user, SPAN_WARNING("[strait_boom_broken_count(S)] of its segments are broken."))
 
+/// Returns how many booms in the list S are broken.
 /proc/strait_boom_broken_count(list/S)
 	. = 0
 	for (var/obj/structure/strait_boom/B in S)
@@ -186,6 +187,7 @@
 	return strait_province_refusal(H, get_turf(src))
 
 // On a land with provinces, a boom goes only where no other side holds the shore.
+/// Returns a refusal message when H cannot cross the province boundary at turf T, or null when allowed.
 /proc/strait_province_refusal(mob/living/human/H, turf/T)
 	if (!map || !T)
 		return null
@@ -367,6 +369,7 @@
 // ---- Ramming (called from sail_hop in under_way.dm) ----
 
 // The raised boom segments just ahead of her bow, as list(segment -> her tile behind it).
+/// Returns the list of strait booms directly ahead of this craft's hull.
 /datum/craft/proc/booms_ahead()
 	. = list()
 	if (!body)
@@ -382,6 +385,7 @@
 
 // A refused hop against a raised boom: at full speed she breaks through
 // and her bow is holed; slower, she simply stops. TRUE when she rammed.
+/// Rams the booms ahead when the craft is at full speed. Returns TRUE when any were hit.
 /datum/craft/proc/boom_ram()
 	if (speed < VESSEL_SPEED_FULL)
 		return FALSE
@@ -406,6 +410,7 @@
 
 // Region id -> list(name, x, y). The centre of each narrows, on water.
 var/global/list/named_straits = named_straits_table()
+/// Returns the table of named straits per region, each with its name and chart coordinates.
 /proc/named_straits_table()
 	return list(
 	"mediterranean" = list(
@@ -428,10 +433,12 @@ var/global/list/named_straits = named_straits_table()
 /datum/craft
 	var/tmp/in_strait = null
 
+/// Returns the current region name for straits, or null without a shard group.
 /proc/strait_region()
 	return shard_group ? shard_group.region : null
 
 // The named strait a turf lies in, or null.
+/// Returns the name of the named strait at turf T in the given region, or null.
 /proc/strait_named_at(turf/T, region = strait_region())
 	if (!T || T.z != 1)
 		return null
@@ -444,6 +451,7 @@ var/global/list/named_straits = named_straits_table()
 	return null
 
 // Called after every hop: tells the crew when she enters a named strait.
+/// Tells the crew when the craft enters or leaves a named strait.
 /datum/craft/proc/strait_notice()
 	var/name = body ? strait_named_at(body.origin()) : null
 	if (name == in_strait)

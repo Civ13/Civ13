@@ -54,6 +54,7 @@ var/global/list/charcoal_unabsorbed_toxins = list("cholera", "typhus", "plague",
 // Binds poison chemicals in the blood and stomach (food poisoning, amatoxin,
 // solanine and the rest of /datum/reagent/toxin), 3 units per unit of charcoal.
 // The budget is shared across every poison in both holders (#6312).
+/// Has charcoal absorb poisons from the blood and stomach of M, up to a budget set by the amount removed.
 /proc/charcoal_absorb_poisons(mob/living/human/M, removed)
 	if (!istype(M) || removed <= 0)
 		return

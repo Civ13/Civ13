@@ -53,6 +53,7 @@ var/global/datum/terrain_heights/los_terrain_cache_source = null
 #endif
 var/global/los_eye_offsets_paused = FALSE
 
+/// Returns TRUE when per-step eye offsets are allowed, pausing them while server CPU load is high.
 /proc/los_eye_offsets_allowed()
 	if (los_eye_offsets_paused)
 		if (LOS_EYE_CPU < LOS_EYE_OFFSET_RESUME_CPU)
@@ -63,11 +64,13 @@ var/global/los_eye_offsets_paused = FALSE
 
 // Physical quadrant index per axis. Signed offsets also cover riders drawn
 // beyond their anchor turf.
+/// Returns the eye offset quadrant for a step value.
 /proc/los_eye_quadrant(step)
 	return round(step / LOS_EYE_OFFSET_QUANTUM)
 
 // Keep the established sight origin at alignment; quadrant admission limits
 // when this sampled position may change, not where the eye starts at rest.
+/// Returns a step value rounded to the middle of its eye offset quadrant.
 /proc/los_eye_quantized(step)
 	return round(step / LOS_EYE_OFFSET_QUANTUM + 0.5) * LOS_EYE_OFFSET_QUANTUM
 
@@ -76,6 +79,7 @@ var/global/los_eye_offsets_paused = FALSE
 // offset at a quadrant crossing otherwise). A body standing still keeps its
 // eye. The CPU share swings across the pause thresholds many times a second; reading it on every refresh moved a still viewer's eye between the
 // tile centre and its offset, redrawing hills and walls at random.
+/// Returns the live line of sight context of mob M, or null when it has none.
 /proc/los_eye_context(mob/M)
 	if (!M || !M.client)
 		return null
@@ -84,6 +88,7 @@ var/global/los_eye_offsets_paused = FALSE
 		return null
 	return V
 
+/// Returns the quantized horizontal eye position of mob M.
 /proc/los_eye_x(mob/M)
 	var/datum/los_context/V = los_eye_context(M)
 	if (V)
@@ -93,6 +98,7 @@ var/global/los_eye_offsets_paused = FALSE
 		return 0
 	return los_eye_quantized(M.step_x)
 
+/// Returns the quantized vertical eye position of mob M.
 /proc/los_eye_y(mob/M)
 	var/datum/los_context/V = los_eye_context(M)
 	if (V)
@@ -111,6 +117,7 @@ var/global/los_eye_offsets_paused = FALSE
 /datum/los_context/var/eye_quadrant_x
 /datum/los_context/var/eye_quadrant_y
 
+/// Updates the stored quantized eye position when the body has moved.
 /datum/los_context/proc/settle_eye()
 	if (!body)
 		return
@@ -137,11 +144,13 @@ var/global/los_eye_offsets_paused = FALSE
 		eye_qy = 0
 	eye_loc = where
 
+/// Returns the eye position of M as a text key, or null.
 /proc/los_eye_bucket(mob/M)
 	if (!M)
 		return null
 	return "[los_eye_x(M)],[los_eye_y(M)]"
 
+/// Returns the eye height level of M, such as standing or climbed.
 /proc/los_eye_level(mob/M)
 	if (!M)
 		return LOS_EYE_STANDING
@@ -156,6 +165,7 @@ var/global/los_eye_offsets_paused = FALSE
 // Height of an atom's top above its ground, in levels. A target is seen over
 // the terrain when its top is. People and tall things show over a crest
 // before the ground they stand on does.
+/// Returns the height of the top of atom A for sight checks.
 /proc/los_target_top(atom/A)
 	if (isturf(A))
 		return A.opacity ? 3 : LOS_GROUND_TOP
@@ -185,12 +195,14 @@ var/global/los_eye_offsets_paused = FALSE
 	var/list/ground
 	var/list/required
 
+/// Returns the list index for the cell at offset (i, j) from the field centre.
 /datum/los_terrain_field/proc/index(i, j)
 	return (i + radius) * side + (j + radius) + 1
 
 // TRUE when a target on the cell (i, j), whose top is top levels above its
 // ground, is above the terrain's sight-line floor. Cells beyond the field have
 // no terrain answer and are left to the other sight rules.
+/// Returns TRUE when a target of height top at offset (i, j) is visible over terrain.
 /datum/los_terrain_field/proc/visible(i, j, top)
 	if (abs(i) > radius || abs(j) > radius)
 		return TRUE
@@ -202,6 +214,7 @@ var/global/los_eye_offsets_paused = FALSE
 
 // Fills the field for an eye at the tile (x, y, z) shifted by (fx, fy) tiles,
 // each within half a tile. Returns FALSE for flat ground.
+/// Builds the terrain visibility field around (x, y, z) from the height data H.
 /datum/los_terrain_field/proc/build(datum/terrain_heights/H, x, y, z, fx, fy, eye_level, view_radius)
 	radius = max(1, view_radius)
 	side = radius * 2 + 1
@@ -319,6 +332,7 @@ var/global/los_eye_offsets_paused = FALSE
 
 // The shared terrain answer for a body's eye, or null when the body's level
 // has no heights or the ground in view is flat.
+/// Returns the terrain visibility field for body, or null when the map has no height data.
 /proc/los_terrain_for(mob/body, view_radius)
 	if (!body || !map || !isturf(body.loc))
 		return null
@@ -352,6 +366,7 @@ var/global/los_eye_offsets_paused = FALSE
 // can be seen over even where the ground has no heights. The field is open
 // (no ground hides anything); only its eye and ground levels matter, for
 // los_blocker_top and los_height_clears. Null for anyone not up a tree.
+/// Returns the canopy visibility field for a body up a tree or on a vehicle deck, or null otherwise.
 /proc/los_canopy_field_for(mob/body, view_radius, datum/terrain_heights/H)
 	if (!los_up_tree(body) && !los_on_vehicle_deck(body))
 		return null
@@ -380,6 +395,7 @@ var/global/los_eye_offsets_paused = FALSE
 // over the canopy from LOS_EYE_CLIMBED.
 /mob/var/tmp/atom/movable/climbed_tree = null
 
+/// Returns TRUE when mob M is up a tree on its current tile.
 /proc/los_up_tree(mob/M)
 	return ismob(M) && M.climbed_tree && M.climbed_tree.loc == M.loc && isturf(M.loc)
 
@@ -387,6 +403,7 @@ var/global/los_eye_offsets_paused = FALSE
 // level: the frame under their feet rides with them.
 /mob/var/tmp/obj/vehicle_deck = null
 
+/// Returns TRUE when mob M is on a vehicle deck on its current tile.
 /proc/los_on_vehicle_deck(mob/M)
 	return ismob(M) && M.vehicle_deck && M.vehicle_deck.loc == M.loc && isturf(M.loc)
 
@@ -395,6 +412,7 @@ var/global/los_eye_offsets_paused = FALSE
 // rises above it, with the same relief and allowance as the sweep. One sample per tile along the longer axis; the viewer's
 // neighbours (always seen, as in the sweep) and the target's tile are skipped.
 // About a dozen height reads; levels without heights return at once.
+/// Returns TRUE when terrain height blocks the line from viewer to target.
 /proc/los_terrain_ray_blocked(atom/viewer, atom/target)
 	if (!viewer || !target || !map || !map.terrain_height_file)
 		return FALSE
@@ -420,12 +438,14 @@ var/global/los_eye_offsets_paused = FALSE
 
 // Grading changed a tile's level: drop every cached answer (grading is rare)
 // and refresh the viewers around it.
+/// Clears cached terrain data after the heights near T changed and invalidates sight there.
 /proc/los_terrain_heights_changed(turf/T)
 	los_terrain_cache = list()
 	if (T)
 		los_invalidate(T, TRUE)
 
 // Height-aware sight for one target against a snapshot's terrain answer.
+/// Returns TRUE when target is visible over the terrain recorded in snapshot S.
 /proc/los_terrain_target_visible(datum/los_snapshot/S, atom/target)
 	if (!S || !S.terrain || !target)
 		return TRUE
@@ -449,12 +469,14 @@ var/global/los_eye_offsets_paused = FALSE
 
 // TRUE inside a roofed area (area location AREA_INSIDE, which is 0; areas.dm
 // is compiled after this file).
+/// Returns TRUE when turf T lies in an area with a roof.
 /proc/los_turf_roofed(turf/T)
 	var/area/A = T ? T.loc : null
 	return A && A.location == 0
 
 // Absolute top of a blocker standing on T, height levels tall; null when it
 // blocks from any height (roofed, or outside the terrain answer).
+/// Returns the top height of a blocker on turf T for snapshot S, or null when unknown.
 /proc/los_blocker_top(datum/los_snapshot/S, turf/T, height)
 	if (!S || !S.terrain || !T || los_turf_roofed(T))
 		return null
@@ -465,6 +487,7 @@ var/global/los_eye_offsets_paused = FALSE
 		return null
 	return F.ground[F.index(i, j)] + height
 
+/// Sets whether the viewer in snapshot S can see over any of its blockers.
 /proc/los_snapshot_see_over(datum/los_snapshot/S)
 	S.see_over = FALSE
 	if (!S.terrain)
@@ -476,6 +499,7 @@ var/global/los_eye_offsets_paused = FALSE
 
 // The target's absolute top for seeing over blockers, or null when the rule
 // does not apply (flat ground, nothing low enough, or the target is indoors).
+/// Returns the height used to test whether target can be seen over blockers, or null.
 /proc/los_height_query_top(datum/los_snapshot/S, atom/target)
 	if (!S || !S.see_over || !target)
 		return null
@@ -487,6 +511,7 @@ var/global/los_eye_offsets_paused = FALSE
 
 // TRUE when the sight line from the eye to the query target passes over the
 // blocker B, measured at the blocker's centre.
+/// Returns TRUE when the viewer's height lets sight pass over blocker B toward (tx, ty).
 /proc/los_height_clears(datum/los_snapshot/S, datum/los_cell/B, tx, ty)
 	if (isnull(S.query_top) || isnull(B.top))
 		return FALSE
@@ -497,6 +522,7 @@ var/global/los_eye_offsets_paused = FALSE
 	return B.top < S.eye_top + (S.query_top - S.eye_top) * t - LOS_TERRAIN_EPSILON
 
 // Called after a full publication: grant or drop the sight flags.
+/// Grants or removes the height based sight of mob M according to snapshot S.
 /proc/los_height_sight_update(mob/M, datum/los_snapshot/S)
 	if (!M)
 		return
@@ -508,6 +534,7 @@ var/global/los_eye_offsets_paused = FALSE
 		los_height_sight_revoke(M)
 
 // Drops the flags, keeping any that equipment provides.
+/// Removes the height based sight from mob M.
 /proc/los_height_sight_revoke(mob/M)
 	if (!M || !M.los_height_sight)
 		return
@@ -520,6 +547,7 @@ var/global/los_eye_offsets_paused = FALSE
 
 // A viewer who only sees past walls through height still gets visible
 // messages only for what the height rule shows it.
+/// Returns TRUE when a message from source should be hidden from M by line of sight.
 /proc/los_height_message_hidden(mob/M, atom/source)
 	if (!M || !M.los_height_sight || !source || !M.client)
 		return FALSE

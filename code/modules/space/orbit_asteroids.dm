@@ -25,6 +25,7 @@ var/global/list/orbit_asteroids = list()
 
 // kind = list(ore path, lumps in a fresh asteroid (min, max))
 var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
+/// Returns the table of ores asteroids can hold with their types and amount ranges.
 /proc/orbit_asteroid_ores_table()
 	return list(
 	"iron" = list(/obj/item/stack/ore/iron, 10, 16),
@@ -133,6 +134,7 @@ var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
 	return TRUE
 
 // Asteroids on plane z.
+/// Returns the asteroids on z level z.
 /proc/orbit_asteroids_on(z)
 	var/list/found = list()
 	for (var/obj/structure/orbit_asteroid/A in orbit_asteroids)
@@ -141,6 +143,7 @@ var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
 	return found
 
 // Puts a fresh asteroid on a clear orbit tile of plane z. Returns it, or null.
+/// Spawns a filled asteroid at a random clear spot on z level z. Returns it, or null.
 /proc/orbit_asteroid_arrive(z)
 	if (!z || z > world.maxz)
 		return null
@@ -156,6 +159,7 @@ var/global/list/orbit_asteroid_ores = orbit_asteroid_ores_table()
 
 // One hazard step (orbit_upkeep.dm): drift asteroids on and, when roll is
 // TRUE, maybe bring one to each station.
+/// Drifts every asteroid over seconds and, when roll is set, may bring new asteroids to station planes.
 /proc/orbit_asteroid_step(seconds, roll = TRUE)
 	for (var/obj/structure/orbit_asteroid/A in orbit_asteroids.Copy())
 		if (!QDELETED(A))

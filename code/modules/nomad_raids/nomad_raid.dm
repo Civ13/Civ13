@@ -51,12 +51,14 @@
 var/global/datum/nomad_raid/nomad_raid = null // the one running visit, raid or trade
 var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last raid on them
 
+/// Returns the list of raiding clan names.
 /proc/nomad_raid_clans()
 	return list("Wolf Clan", "Ash Riders", "Red Hand", "Bone Wanderers", "Grey Hawks", "Salt Walkers")
 
 // ---------------------------------------------------------------------------
 // Cooldowns survive restarts in real time.
 
+/// Loads the raid cooldown table from disk if not loaded yet.
 /proc/nomad_raid_load_cooldowns()
 	if (islist(nomad_raid_cooldowns))
 		return
@@ -74,6 +76,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 		if (istext(key) && isnum(data[key]))
 			nomad_raid_cooldowns[key] = data[key]
 
+/// Saves the raid cooldown table to disk, dropping expired entries.
 /proc/nomad_raid_save_cooldowns()
 	nomad_raid_load_cooldowns()
 	for (var/key in nomad_raid_cooldowns.Copy())
@@ -83,6 +86,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 		fdel(NOMAD_RAID_COOLDOWN_FILE)
 	text2file(json_encode(nomad_raid_cooldowns), NOMAD_RAID_COOLDOWN_FILE)
 
+/// Returns TRUE when the ckey was raided too recently to be a target again.
 /proc/nomad_raid_on_cooldown(ckey)
 	nomad_raid_load_cooldowns()
 	var/last = nomad_raid_cooldowns[ckey]
@@ -92,11 +96,13 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 // Targeting: groups of active players, scored by size, buildings and history.
 
 // An active, awake player in a human body. Raiders and agent bodies have no client.
+/// Returns TRUE when H is a conscious, active human who counts as a defender.
 /proc/nomad_raid_defender(mob/living/human/H)
 	if (!istype(H) || H.stat != CONSCIOUS || !H.client || H.client.inactivity > 5 MINUTES)
 		return FALSE
 	return get_turf(H) ? TRUE : FALSE
 
+/// Returns the list of defenders within radius of turf T.
 /proc/nomad_raid_defenders_near(turf/T, radius = NOMAD_RAID_GROUP_RANGE)
 	var/list/found = list()
 	if (!T)
@@ -110,6 +116,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 			found += H
 	return found
 
+/// Returns the raid target score of T from its defenders and nearby building.
 /proc/nomad_raid_score(turf/T, defenders)
 	var/built = 0
 	for (var/obj/roof/R in range(7, T))
@@ -126,6 +133,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 	return score
 
 // Each candidate: list("turf", "ckeys", "score"). Groups with a member on cooldown are left out.
+/// Returns the list of possible raid targets with their scores, needing at least min_defenders.
 /proc/nomad_raid_candidates(min_defenders = NOMAD_RAID_MIN_DEFENDERS)
 	var/list/defenders = list()
 	for (var/client/C in clients)
@@ -166,6 +174,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 	return out
 
 // Weighted by score: the busiest settlement is likelier, not certain.
+/// Picks one candidate at random, weighted by score, or null when there are none.
 /proc/nomad_raid_pick(list/candidates)
 	if (!candidates || !candidates.len)
 		return null
@@ -182,6 +191,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 // ---------------------------------------------------------------------------
 // Spawning at the map edge, out of every player's sight.
 
+/// Returns an error name when T is not a valid raider spawn point, or null when it is.
 /proc/nomad_raid_spawn_error(turf/T)
 	var/error = nomad_raid_ground_error(T)
 	if (error)
@@ -191,6 +201,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 	return null
 
 // Open, outdoor, unroofed, unoccupied ground.
+/// Returns an error name when T is not suitable ground for raiders, or null when it is.
 /proc/nomad_raid_ground_error(turf/T)
 	if (!T || T.density || istype(T, /turf/wall) || istype(T, /turf/floor/beach/water) || istype(T, /turf/floor/lava))
 		return "ground"
@@ -205,6 +216,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 	return null
 
 // Edges nearest first; on a far edge, a point NOMAD_RAID_EDGE_LIMIT tiles out on that heading.
+/// Returns a spawn turf on the map edge nearest to target, or null.
 /proc/nomad_raid_edge_site(turf/target)
 	if (!target)
 		return null
@@ -244,6 +256,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 	return null
 
 // What a loose item is worth to a raider; 0 means leave it.
+/// Returns the loot worth of item I to raiders, or 0 when it cannot be taken.
 /proc/nomad_raid_worth(obj/item/I, held = FALSE)
 	if (!istype(I) || I.anchored || (!held && !isturf(I.loc)) || I.w_class > ITEM_SIZE_LARGE)
 		return 0
@@ -259,6 +272,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 	return worth
 
 // The mob carrying an item, through bags and pockets.
+/// Returns the mob holding A, directly or through containers, or null.
 /proc/nomad_raid_holder(atom/movable/A)
 	var/atom/at = A ? A.loc : null
 	while (at && !isturf(at))
@@ -268,6 +282,7 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 	return null
 
 // The turf dist tiles from T toward dir, kept on the map.
+/// Returns the turf dist tiles from T in direction dir, or null.
 /proc/nomad_raid_offset(turf/T, dir, dist)
 	if (!T)
 		return null

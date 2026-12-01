@@ -26,6 +26,7 @@
 
 	var/flags = FALSE
 
+/// Startup hook: builds the gas data table from the gas definitions.
 /hook/startup/proc/generateGasData()
 	gas_data = new
 	for (var/p in (typesof(/decl/xgm_gas) - /decl/xgm_gas))

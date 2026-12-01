@@ -19,6 +19,7 @@ var/global/datum/tdm_link/tdm_link = new
 
 // Reads the pair from the region group once it is configured. Off unless this
 // world is a BARRACKS or BATTLE region, the group has both, and the token exists.
+/// Reads the shard group settings and sets up the link between barracks and battle worlds. Returns FALSE when not applicable.
 /datum/tdm_link/proc/configure()
 	configured = TRUE
 	token = null
@@ -49,19 +50,23 @@ var/global/datum/tdm_link/tdm_link = new
 	token = value
 	return TRUE
 
+/// Returns TRUE when the link is configured and usable.
 /datum/tdm_link/proc/ready()
 	if(!configured)
 		configure()
 	return !!token
 
+/// Returns TRUE when this world is a TDM battle world with a working link.
 /proc/tdm_battle_active()
 	return tdm_link.ready() && shard_group.kind == "BATTLE"
 
+/// Returns TRUE when this world is the TDM barracks with a working link.
 /proc/tdm_barracks_active()
 	return tdm_link.ready() && shard_group.kind == "BARRACKS"
 
 // Sends one report to the barracks over loopback. Blocks for the round trip,
 // which is short on one host. TRUE when the barracks accepted it.
+/// Sends a report from the battle world to the barracks. Returns TRUE when acknowledged.
 /datum/tdm_link/proc/report(kind, list/data)
 	if(!ready() || shard_group.kind != "BATTLE")
 		return FALSE
@@ -70,12 +75,14 @@ var/global/datum/tdm_link/tdm_link = new
 
 // The Barracks asks the battle world for something (the Barracks map vote,
 // barracks_map_vote.dm). The battle's answer, or null when it did not answer.
+/// Sends a command from the barracks to the battle world and returns its reply list, or null.
 /datum/tdm_link/proc/command(kind, list/data)
 	if(!ready() || shard_group.kind != "BARRACKS")
 		return null
 	return send(battle_id, "tdm_command", kind, data)
 
 // One signed message to the other world of the pair; its decoded answer or null.
+/// Sends a request to the peer world and returns its decoded reply list, or null on failure or when the peer is asleep.
 /datum/tdm_link/proc/send(peer_id, keyword, kind, list/data)
 	var/list/peer = shard_group.peers[peer_id]
 	if(!peer)
@@ -139,6 +146,7 @@ var/global/datum/tdm_link/tdm_link = new
 			return tdm_battle.barracks_map(data["map"])
 	return list("ok" = 0)
 
+/// Startup hook: configures the link and starts the battle or barracks service.
 /hook/startup/proc/tdm_link_startup()
 	tdm_link.configure()
 	if(tdm_battle_active())
@@ -148,6 +156,7 @@ var/global/datum/tdm_link/tdm_link = new
 	return TRUE
 
 // Plain text for a number of seconds: 4:05, 1:02:03.
+/// Returns a number of seconds as a clock text, minutes and seconds with hours when needed.
 /proc/tdm_clock(seconds)
 	seconds = max(0, round(seconds))
 	var/hours = round(seconds / 3600)

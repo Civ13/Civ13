@@ -28,6 +28,7 @@
 #define SPACECRAFT_BUILD_DELAY 100
 
 // The modules a plan can hold. kit: the module kit that builds it.
+/// Returns the static table of spacecraft piece types.
 /proc/spacecraft_plan_pieces()
 	var/static/list/table
 	if (!table)
@@ -47,17 +48,21 @@
 	// "deck,col,row" = piece key. Deck 1 is the lowest, column 1 west, row 1 north.
 	var/list/cells = list()
 
+/// Returns the cell key text for the given deck, col and row.
 /proc/spacecraft_plan_key(deck, col, row)
 	return "[deck],[col],[row]"
 
 // list(deck, col, row) of a cell key.
+/// Returns the list of deck, column and row numbers parsed from cell key at.
 /proc/spacecraft_plan_where(at)
 	var/list/parts = splittext(at, ",")
 	return list(text2num(parts[1]), text2num(parts[2]), text2num(parts[3]))
 
+/// Returns the piece key at the given deck, col and row, or null.
 /datum/spacecraft_plan/proc/piece(deck, col, row)
 	return cells[spacecraft_plan_key(deck, col, row)]
 
+/// Returns TRUE when deck, col and row are whole numbers inside the plan grid.
 /datum/spacecraft_plan/proc/in_grid(deck, col, row)
 	for (var/n in list(deck, col, row))
 		if (!isnum(n) || n != round(n) || n < 1)
@@ -65,6 +70,7 @@
 	return deck <= SPACECRAFT_MAX_DECKS && col <= SPACECRAFT_PLAN_SIDE && row <= SPACECRAFT_PLAN_SIDE
 
 // A piece key, or null to clear the slot.
+/// Sets or clears (empty key) the piece at deck, col and row. Returns FALSE on a bad cell or key.
 /datum/spacecraft_plan/proc/set_piece(deck, col, row, key)
 	if (!in_grid(deck, col, row) || (key && !spacecraft_plan_pieces()[key]))
 		return FALSE
@@ -74,16 +80,19 @@
 		cells -= spacecraft_plan_key(deck, col, row)
 	return TRUE
 
+/// Returns the list of cells holding the piece key.
 /datum/spacecraft_plan/proc/piece_cells(key)
 	. = list()
 	for (var/at in cells)
 		if (cells[at] == key)
 			. += at
 
+/// Returns the number of modules in the plan.
 /datum/spacecraft_plan/proc/module_count()
 	return cells.len
 
 // The cells of one deck.
+/// Returns the list of occupied cells on the given deck.
 /datum/spacecraft_plan/proc/deck_cells(deck)
 	. = list()
 	for (var/at in cells)
@@ -92,6 +101,7 @@
 			. += at
 
 // The decks that hold a module, lowest first.
+/// Returns the list of deck numbers that hold at least one module.
 /datum/spacecraft_plan/proc/used_decks()
 	. = list()
 	for (var/deck = 1, deck <= SPACECRAFT_MAX_DECKS, deck++)
@@ -99,6 +109,7 @@
 			. += deck
 
 // The deck the bridge is on, or 0.
+/// Returns the deck holding the single bridge, or 0 when there is not exactly one bridge.
 /datum/spacecraft_plan/proc/bridge_deck()
 	var/list/at = piece_cells("H")
 	if (at.len != 1)
@@ -108,6 +119,7 @@
 
 // The slots joined to at: beside it on its deck, and through a node shaft
 // (a node over or under a node) on the decks either side.
+/// Returns the occupied cells next to cell at on the same deck.
 /datum/spacecraft_plan/proc/neighbours(at)
 	. = list()
 	var/list/W = spacecraft_plan_where(at)
@@ -122,6 +134,7 @@
 				. += key
 
 // Every module joined to the bridge, nearest first.
+/// Returns the cells joined to the bridge, found by walking outward from it.
 /datum/spacecraft_plan/proc/joined()
 	var/list/start = piece_cells("H")
 	if (!start.len)
@@ -137,6 +150,7 @@
 
 // Node modules with no node over or under them: their deck hatch leads to
 // open space until a deck is built there.
+/// Returns the list of shaft cells that are not open to a deck above or below.
 /datum/spacecraft_plan/proc/open_shafts()
 	. = list()
 	for (var/at in piece_cells("N"))
@@ -146,6 +160,7 @@
 
 // The way an airlock's outer hatch faces: away from the one module beside
 // it, or south when it docks to none or more than one.
+/// Returns the outward direction of a single-docked module at cell at, or 0 when it is not.
 /datum/spacecraft_plan/proc/outer_dir(at)
 	var/list/W = spacecraft_plan_where(at)
 	var/list/beside = list()
@@ -154,11 +169,13 @@
 			beside += step[3]
 	return beside.len == 1 ? turn(beside[1], 180) : SOUTH
 
+/// Returns the number of bunks the plan provides, two per quarters and bridge.
 /datum/spacecraft_plan/proc/bunks()
 	return (piece_cells("Q").len + piece_cells("H").len) * 2
 
 // Module kit type = how many the plan needs; the bridge counts as the
 // module the helm stands in, so it needs none.
+/// Returns the list of build kits needed for the plan, by type with counts.
 /datum/spacecraft_plan/proc/kits()
 	. = list()
 	for (var/at in cells)
@@ -168,6 +185,7 @@
 		var/path = spacecraft_plan_pieces()[key]["kit"]
 		.[path] = (.[path] || 0) + 1
 
+/// Returns the kit list K (default the plan's kits) as readable text.
 /datum/spacecraft_plan/proc/kits_text(list/K = null)
 	if (!K)
 		K = kits()
@@ -178,6 +196,7 @@
 	return parts.len ? english_list(parts) : "nothing past the bridge"
 
 // The steel her module kits take at the workbench.
+/// Returns the total steel needed for the plan's kits.
 /datum/spacecraft_plan/proc/steel()
 	. = 0
 	var/list/K = kits()
@@ -187,12 +206,15 @@
 	if (piece_cells("H").len)
 		. += 60
 
+/// Returns the list of design errors in the plan.
 /datum/spacecraft_plan/proc/problems()
 	return design_errors("spacecraft_plan", src)
 
+/// Runs the design checks and returns the design report for the plan.
 /datum/spacecraft_plan/proc/check_design()
 	return design_report("spacecraft_plan", src)
 
+/// Returns the plan described as readable text.
 /datum/spacecraft_plan/proc/summary_text()
 	var/list/lines = list()
 	var/decks = length(used_decks())
@@ -206,6 +228,7 @@
 
 // ---- Design codes ----
 
+/// Encodes the plan as a shareable design code string.
 /datum/spacecraft_plan/proc/to_code()
 	var/list/slots = list()
 	for (var/deck = 1, deck <= SPACECRAFT_MAX_DECKS, deck++)
@@ -216,6 +239,7 @@
 					slots += "[deck],[col],[row],[key]"
 	return "C13CRAFT/1/[ship_draught_code_name(name)]/[jointext(slots, ";")]"
 
+/// Decodes a design code into a new spacecraft plan. Returns null when the code is invalid.
 /proc/spacecraft_plan_from_code(code)
 	var/list/F = design_code_fields(code, "CRAFT", DESIGN_CODE_CRAFT_MAX)
 	if (!F || F.len != 2)
@@ -239,6 +263,7 @@
 			return null
 	return D
 
+/// Returns text cleaned into a safe plan name, with separators removed.
 /proc/spacecraft_plan_clean_name(text)
 	if (!istext(text))
 		return "spacecraft"
@@ -250,6 +275,7 @@
 
 // A plan from decks of rows of piece keys, lowest deck first, north row
 // first; "." is an empty slot. Rows are centred on the grid.
+/// Builds a spacecraft plan named new_name from lists of deck rows of piece keys.
 /proc/spacecraft_plan_from_decks(new_name, list/decks)
 	var/datum/spacecraft_plan/D = new
 	D.name = new_name
@@ -266,6 +292,7 @@
 	return D
 
 // Each one can be built as drawn (the probe checks).
+/// Returns a list of example spacecraft plans.
 /proc/spacecraft_plan_examples()
 	. = list()
 	// A shuttle: the bridge and an airlock.
@@ -316,6 +343,7 @@
 
 // ---- Drawing a ship ----
 
+/// Returns the plan piece key matching habitat core C.
 /proc/spacecraft_plan_piece_of(obj/structure/habitat_core/C)
 	if (istype(C, /obj/structure/habitat_core/airlock))
 		return "A"
@@ -375,6 +403,7 @@
 
 // The turf of a plan cell when the bridge is core bridge, or null when the
 // deck has no plane linked there.
+/// Returns the turf for plan cell at, relative to the bridge core and its cell, following deck levels.
 /proc/spacecraft_plan_turf(obj/structure/habitat_core/bridge, list/bridge_at, list/at)
 	var/level = bridge.z
 	var/dl = at[1] - bridge_at[1]

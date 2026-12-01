@@ -23,6 +23,7 @@ var/global/list/painting_icon_cache = list() // "<format>|<small>" -> icon
 var/global/list/painting_linear_table = null // 0..255 sRGB -> linear light
 var/global/list/painting_registry = list() // finished paintings in this world
 
+/// Converts an sRGB channel value c from 0 to 255 to linear light.
 /proc/painting_linear(c)
 	if (!painting_linear_table)
 		painting_linear_table = new /list(256)
@@ -31,12 +32,14 @@ var/global/list/painting_registry = list() // finished paintings in this world
 			painting_linear_table[i + 1] = v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
 	return painting_linear_table[clamp(round(c), 0, 255) + 1]
 
+/// Converts a linear light value v from 0 to 1 back to an sRGB channel from 0 to 255.
 /proc/painting_srgb(v)
 	v = clamp(v, 0, 1)
 	v = v <= 0.0031308 ? v * 12.92 : 1.055 * (v ** (1 / 2.4)) - 0.055
 	return clamp(round(v * 255), 0, 255)
 
 // "#rrggbb" in lower case, or null.
+/// Returns value lowercased when it is a valid hash plus six hex digits colour, else null.
 /proc/painting_hex(value)
 	if (!istext(value) || length(value) != 7 || copytext(value, 1, 2) != "#")
 		return null
@@ -47,19 +50,23 @@ var/global/list/painting_registry = list() // finished paintings in this world
 			return null
 	return value
 
+/// Returns the red, green and blue values of the hex colour as a list.
 /proc/painting_rgb(hex)
 	return list(hex2num(copytext(hex, 2, 4)), hex2num(copytext(hex, 4, 6)), hex2num(copytext(hex, 6, 8)))
 
+/// Returns the lowercase hex colour for the given red, green and blue values.
 /proc/painting_hex_of(r, g, b)
 	return lowertext(rgb(r, g, b))
 
 // Two colours mixed half and half, as the editor mixes them.
+/// Returns the average colour of hex colours a and b.
 /proc/painting_mix(a, b)
 	var/list/x = painting_rgb(a)
 	var/list/y = painting_rgb(b)
 	return painting_hex_of(round((x[1] + y[1]) / 2), round((x[2] + y[2]) / 2), round((x[3] + y[3]) / 2))
 
 // The palette text as a list, or null when malformed.
+/// Returns the list of colours parsed from comma separated palette text, or null when invalid.
 /proc/painting_palette_list(text)
 	if (!istext(text) || !length(text))
 		return null
@@ -74,6 +81,7 @@ var/global/list/painting_registry = list() // finished paintings in this world
 
 // Packed pixels -> plain text of one digit per pixel, or null when malformed
 // or not exactly count pixels long.
+/// Unpacks run length encoded pixel text into count pixel characters, or null when invalid.
 /proc/painting_unpack(packed, count)
 	if (!istext(packed) || count < 1)
 		return null
@@ -104,12 +112,14 @@ var/global/list/painting_registry = list() // finished paintings in this world
 		return null
 	return jointext(out, "")
 
+/// Returns the character c repeated run times.
 /proc/painting_repeat(c, run)
 	var/list/parts = list()
 	for (var/k = 1, k <= run, k++)
 		parts += c
 	return jointext(parts, "")
 
+/// Packs pixel text plain into run length encoded form.
 /proc/painting_pack(plain)
 	var/list/out = list()
 	var/n = length(plain)
@@ -128,6 +138,7 @@ var/global/list/painting_registry = list() // finished paintings in this world
 	return jointext(out, "")
 
 // The highest palette digit used by plain pixels.
+/// Returns the highest palette index used in pixel text plain.
 /proc/painting_max_index(plain)
 	var/top = 0
 	for (var/i = 1, i <= length(plain), i++)
@@ -138,6 +149,7 @@ var/global/list/painting_registry = list() // finished paintings in this world
 	return top
 
 // Decode packed pixels only if every index names a colour in the palette.
+/// Unpacks pixels and checks they only use colours from the palette, or returns null.
 /proc/painting_unpack_for_palette(packed, count, list/palette)
 	if (!length(palette))
 		return null
@@ -148,6 +160,7 @@ var/global/list/painting_registry = list() // finished paintings in this world
 
 // Shrinks w x h plain pixels to aw x ah by averaging each source block in
 // linear light. Returns 3 hex digits per small pixel, top row first.
+/// Shrinks pixel text plain of w by h to aw by ah by averaging colours from the palette.
 /proc/painting_shrink(plain, list/palette, w, h, aw, ah)
 	var/list/lin = list()
 	for (var/hex in palette)
@@ -178,12 +191,14 @@ var/global/list/painting_registry = list() // finished paintings in this world
 			out += painting_small_digit(painting_srgb(b / n))
 	return jointext(out, "")
 
+/// Returns the hex digit for a channel value c from 0 to 255.
 /proc/painting_small_digit(c)
 	var/v = round((c + 8) / 17)
 	return copytext("0123456789abcdef", clamp(v, 0, 15) + 1, clamp(v, 0, 15) + 2)
 
 // An icon (copy of base_icon/base_state, blanked) with the small pixels drawn
 // with their top left at pixel (left, top) counted from the icon's top left.
+/// Builds and caches an icon from small pixel data over the base icon state, or returns null when invalid.
 /proc/painting_build_icon(small, aw, ah, left, top, base_icon, base_state, only_dir = 0)
 	var/key = "[base_state]|[aw]x[ah]|[left],[top]|[only_dir]|[small]"
 	var/icon/cached = painting_icon_cache[key]
@@ -211,6 +226,7 @@ var/global/list/painting_registry = list() // finished paintings in this world
 
 // Client-side drawing shared by the full view, the editor and the admin list.
 // Raw string: no DM interpolation inside.
+/// Returns the script text used by the painting drawing window.
 /proc/painting_draw_script()
 	return @{"
 function unpackArt(p,n){var o=[],i=0;while(i<p.length){var c=p.charAt(i++),r=1;if(p.charAt(i)=='~'){var s=p.indexOf('.',i);r=parseInt(p.substring(i+1,s),10);i=s+1;}for(var k=0;k<r;k++)o.push(c);}return o.join('');}
@@ -219,6 +235,7 @@ function drawArt(cv,w,h,pal,plain,k){cv.width=w*k;cv.height=h*k;var g=cv.getCont
 "}
 
 // The full painting in a pop-up, drawn by the viewer's browser.
+/// Shows the user a full size view of the canvas C.
 /proc/painting_show_full(mob/user, obj/item/canvas/C)
 	if (!user || !user.client || !istype(C) || !C.paint_data)
 		return
@@ -241,6 +258,7 @@ function drawArt(cv,w,h,pal,plain,k){cv.width=w*k;cv.height=h*k;var g=cv.getCont
 	var/list/notes = list()
 	var/accent_label = "fitting or special part" // what a pale tile means on this kind of plan
 
+/// Adds a tile at x, y with a mark and description to the layer, optionally accented.
 /datum/framed_plan_diagram/proc/tile(layer, x, y, mark, description, accent = FALSE)
 	var/list/tiles = layers[layer]
 	if (!tiles)
@@ -248,6 +266,7 @@ function drawArt(cv,w,h,pal,plain,k){cv.width=w*k;cv.height=h*k;var g=cv.getCont
 		layers[layer] = tiles
 	tiles += list(list(x, y, mark, description, accent))
 
+/// Returns the bounding box of the tiles in the layer, or in all layers when none is given.
 /datum/framed_plan_diagram/proc/tile_bounds(layer)
 	var/list/B
 	for (var/label in layers)
@@ -263,6 +282,7 @@ function drawArt(cv,w,h,pal,plain,k){cv.width=w*k;cv.height=h*k;var g=cv.getCont
 				B[4] = max(B[4], T[2])
 	return B
 
+/// Returns the HTML page of the plan diagram.
 /datum/framed_plan_diagram/proc/html()
 	var/list/out = list("<html><head><meta charset='utf-8'><title>Framed plan</title><style>")
 	// Blueprint on parchment. Pale tiles use the same two colours as the wall thumbnail.
@@ -307,6 +327,7 @@ function drawArt(cv,w,h,pal,plain,k){cv.width=w*k;cv.height=h*k;var g=cv.getCont
 
 // The small decorative image is rebuilt from the first non-empty layer,
 // inside the existing 16x16 table-frame opening; generated overlays aren't saved.
+/// Returns a small thumbnail icon of the plan's first layer.
 /datum/framed_plan_diagram/proc/thumbnail()
 	var/list/tiles = layers[layers[1]]
 	var/list/B = tile_bounds(layers[1])
@@ -331,12 +352,14 @@ function drawArt(cv,w,h,pal,plain,k){cv.width=w*k;cv.height=h*k;var g=cv.getCont
 
 // Window size that shows the widest layer and, where it fits, every layer
 // without scrolling. Larger plans scroll inside the capped window.
+/// Returns the window size text suited to the diagram.
 /datum/framed_plan_diagram/proc/window_size()
 	var/list/B = tile_bounds()
 	var/w = (B[3] - B[1] + 1) * 31
 	var/h = (B[4] - B[2] + 1) * 31
 	return "[clamp(w + 80, 480, 1100)]x[clamp(layers.len * (h + 50) + notes.len * 26 + 170, 300, 760)]"
 
+/// Returns the label for a ship plan tile from its floor, piece and facing.
 /proc/framed_plan_ship_label(floor, piece, facing)
 	var/list/parts = ship_draught_pieces()
 	var/list/P = piece ? parts[piece] : null

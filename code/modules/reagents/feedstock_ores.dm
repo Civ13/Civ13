@@ -99,11 +99,13 @@
 	mine_age = 1
 	find_colour = "#8d5bb8"
 
+/// Returns the list of feedstock ore types.
 /proc/feedstock_ore_types()
 	return list(/obj/item/stack/ore/feedstock/borax, /obj/item/stack/ore/feedstock/rutile, /obj/item/stack/ore/feedstock/wolframite, /obj/item/stack/ore/feedstock/spodumene, /obj/item/stack/ore/feedstock/fluorite)
 
 // Feedstock ores found in one mined wall, independent of the other ore rolls
 // (floor_attackby.dm). TRUE when any were found.
+/// Gives H a chance of feedstock ores when mining this turf, adding to rubble. Returns TRUE if any were found.
 /turf/proc/mining_feedstock_ores(mob/living/human/H, list/rubble = null)
 	. = FALSE
 	if (!map)
@@ -124,6 +126,7 @@
 
 // Draws one of ids from W's store into an open glass container, asking which
 // when there are several. TRUE when the container was handled.
+/// Has user fill container G from gas works W. Returns FALSE when it cannot.
 /proc/gas_works_draw(obj/structure/gas_works/W, obj/item/weapon/reagent_containers/glass/G, mob/user, list/ids)
 	if (!istype(W) || !istype(G) || !G.is_open_container() || !G.reagents)
 		return FALSE

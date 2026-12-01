@@ -23,6 +23,7 @@
 #define BILGE_SUMP_CHARGE 5
 
 // The ledger of the hull whose deck holds T, on either of her decks.
+/// Returns the hull ledger whose deck contains turf T, or null.
 /proc/hull_ledger_at(turf/T)
 	if (!T)
 		return null
@@ -32,6 +33,7 @@
 	return null
 
 // The pumps standing on her decks.
+/// Returns the list of bilge pumps standing on this hull's deck.
 /datum/hull_ledger/proc/pumps()
 	. = list()
 	for (var/obj/structure/cellar_pump/P in cellar_pumps)
@@ -39,6 +41,7 @@
 			. += P
 
 // One step of her powered pumps. Returns the bucketfuls they lifted.
+/// Runs every pump on the hull for the given seconds and returns the total water removed.
 /datum/hull_ledger/proc/pump_bilge(seconds)
 	. = 0
 	if (!cellar_pumps.len)
@@ -160,6 +163,7 @@
 			to_chat(user, SPAN_NOTICE("Aboard the [L.craft.name] it pumps her bilge, which is [hull_depth_name(L.depth())]."))
 
 // The tiller counts her pumps.
+/// Returns a sentence describing how many pumps stand on the deck and how many are working, or empty text.
 /datum/hull_ledger/proc/pumps_text()
 	var/list/aboard = pumps()
 	if (!aboard.len)

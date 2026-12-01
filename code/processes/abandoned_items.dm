@@ -19,6 +19,7 @@ var/global/abandonment_season_changes = 0
 		return TRUE
 	return config && config.seasons_on && season_is_temperate()
 
+/// Returns whether a decay pass should advance abandoned item age: advance_decay if set, otherwise TRUE unless the pass is forced.
 /proc/season_decay_requested(force, advance_decay)
 	// Natural cycles age debris. Forced calls preserve it unless explicitly opted in.
 	return isnull(advance_decay) ? !force : advance_decay

@@ -17,6 +17,7 @@
 	var/cover_passage = 0
 	var/summary = null
 
+/// Applies this profile's damage, penetration and other multipliers to projectile P.
 /datum/ammo_profile/proc/apply(obj/item/projectile/P)
 	P.damage = P.base_damage * damage_mult
 	var/pen = P.base_armor_penetration * armor_penetration_mult
@@ -48,6 +49,7 @@
 var/global/list/ammo_profiles_by_id = null
 
 // Unknown ids fall back to the standard profile instead of failing.
+/// Returns the ammo profile datum with the given id, building the lookup on first use.
 /proc/ammo_profile(id)
 	if (!ammo_profiles_by_id)
 		ammo_profiles_by_id = list()
@@ -64,6 +66,7 @@ var/global/list/ammo_profiles_by_id = null
 #define BULLET_TIER_INTERMEDIATE 60
 #define BULLET_TIER_RIFLE 80
 
+/// Returns the bullet protection tier name for an armor value, or null for none.
 /proc/bullet_protection_tier(armor)
 	if (armor <= 0)
 		return null
@@ -75,6 +78,7 @@ var/global/list/ammo_profiles_by_id = null
 		return "heavy"
 	return "very heavy"
 
+/// Returns the description text of the bullet protection an armor value gives.
 /proc/bullet_protection_text(armor)
 	switch (bullet_protection_tier(armor))
 		if ("light")
@@ -109,6 +113,7 @@ var/global/list/ammo_profiles_by_id = null
 	target = null
 	return ..()
 
+/// Works out the outcome of projectile P hitting this mob at def_zone and returns the impact datum.
 /mob/living/proc/resolve_projectile_impact(obj/item/projectile/P, def_zone)
 	var/datum/projectile_impact/impact = new
 	impact.target = src

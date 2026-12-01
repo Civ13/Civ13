@@ -65,6 +65,7 @@ var/datum/process_list/processes = new
 	var/next_get_num_processes = -1
 	var/last_num_processes = 0
 
+/// Returns the number of processes in this list, cached for a short time.
 /datum/process_list/proc/get_num_processes()
 	if (world.time >= next_get_num_processes)
 		. = 0

@@ -17,6 +17,7 @@
 /process/job_data/fire()
 	return
 
+/// Returns the number of active players, with a client not idle for long, currently assigned to job J.
 /process/job_data/proc/get_active_positions(var/datum/job/J)
 	. = 0
 	if (!job2players[J.title] || !islist(job2players[J.title]))
@@ -25,6 +26,7 @@
 		if (M.mind && M.client && M.mind.assigned_role == J.title && M.client.inactivity <= 10 * 60 * 10)
 			++.
 
+/// Returns the number of active players, with a client not idle for long, currently assigned to the job titled J.
 /process/job_data/proc/get_active_positions_name(var/J)
 	. = 0
 	if (!job2players[J] || !islist(job2players[J]))

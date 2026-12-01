@@ -86,6 +86,7 @@
 	pigment_uses = 40
 
 // What grinds into a pigment in the stone mortar (herbalism.dm).
+/// Returns the pigment type made by grinding item I in a mortar, or null.
 /proc/mortar_pigment_result(obj/item/I)
 	if (istype(I, /obj/item/stack/ore/charcoal))
 		return /obj/item/pigment/charcoal
@@ -132,6 +133,7 @@
 
 // Colours the user may paint with: the canvas colour, every carried
 // pigment's colours, and any two of those mixed half and half.
+/// Returns the list of colours the user may paint canvas C with, from its base colours and carried pigments.
 /proc/painting_allowed_colours(mob/user, obj/item/canvas/C)
 	var/list/base = list(C.base_colour) | C.extra_colours(user)
 	for (var/obj/item/pigment/P in (C.uses_pigments ? user.get_contents() : list()))
@@ -145,6 +147,7 @@
 			out |= painting_mix(base[i], base[j])
 	return out
 
+/// Returns the list of pigments the user carries that still have uses.
 /proc/painting_carried_pigments(mob/user)
 	var/list/out = list()
 	for (var/obj/item/pigment/P in user.get_contents())
@@ -373,6 +376,7 @@
 			worn_small = painting_shrink(plain, pal, canvas_w, canvas_h, 8, 8)
 	return worn_small
 
+/// Returns the total weight of all registered paintings.
 /proc/painting_weight_total()
 	var/total = 0
 	for (var/obj/item/canvas/C in painting_registry)
@@ -408,6 +412,7 @@
 			qdel(P)
 
 // Whether hex is pc mixed with any other colour the user may paint with.
+/// Returns how many uses of pigment are needed for colour hex, given the colours the user has.
 /proc/painting_colour_uses(hex, pc, mob/user, obj/item/canvas/C)
 	var/list/base = list(C.base_colour)
 	for (var/obj/item/pigment/P in user.get_contents())
@@ -496,6 +501,7 @@
 
 /////////////////////////////// Hanging on walls ///////////////////////////////
 
+/// Returns TRUE when A is a dense wall a painting can hang on.
 /proc/painting_is_wall(atom/A)
 	if (isturf(A))
 		return A.density
@@ -504,6 +510,7 @@
 		return C.wall && C.density
 	return FALSE
 
+/// Hangs canvas C on the wall for the user. Returns the result of mounting it.
 /proc/painting_hang(mob/user, obj/item/canvas/C, atom/wall)
 	var/mob/living/holder = user
 	return wall_frame_mount(holder, C, wall)
@@ -529,6 +536,7 @@
 		return ..()
 	wall_frame_mount(holder, src, target)
 
+/// Returns TRUE when a painting frame already occupies the turf T on the facing side.
 /proc/painting_frame_occupies(turf/T, facing)
 	for (var/obj/structure/painting_frame/F in T)
 		if (!QDELETED(F) && F.dir == facing)
@@ -540,6 +548,7 @@
 				return TRUE
 	return FALSE
 
+/// Mounts the held item original as a frame on the wall for the user. Returns TRUE when it worked.
 /proc/wall_frame_mount(mob/living/user, obj/item/original, atom/wall, datum/framed_plan_diagram/V)
 	if (!istype(user) || QDELETED(user) || QDELETED(original) || QDELETED(wall) || user.incapacitated() || original.loc != user || !user.item_is_in_hands(original) || !painting_is_wall(wall))
 		return FALSE
@@ -593,6 +602,7 @@
 	user.visible_message(SPAN_NOTICE("[user] hangs \the [original] on the wall."), SPAN_NOTICE("You hang \the [original] on the wall."))
 	return TRUE
 
+/// Returns TRUE when turf T is a wall or holds a dense wall cover.
 /proc/painting_is_wall_turf(turf/T)
 	if (!T)
 		return FALSE

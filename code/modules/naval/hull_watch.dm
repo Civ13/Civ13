@@ -24,10 +24,12 @@
 	var/tmp/sighted = 0
 
 // TRUE when H can stand a watch: alive, awake and on their feet.
+/// Returns TRUE when H is a living human who is standing.
 /proc/watch_fit(mob/living/human/H)
 	return istype(H) && !QDELETED(H) && !H.stat && !H.lying
 
 // How far along her heading T lies: the larger, the nearer her bow.
+/// Returns the coordinate of turf T measured along the hull's heading.
 /datum/hull_ledger/proc/along(turf/T)
 	switch (craft.body.heading())
 		if (NORTH)
@@ -41,6 +43,7 @@
 	return 0
 
 // Where her foremost tiles lie, as along() counts it, or null.
+/// Returns the furthest forward position of the hull along its heading, or null if unplaced.
 /datum/hull_ledger/proc/bow_line()
 	. = null
 	if (!craft || !craft.body || !craft.body.placed())
@@ -51,6 +54,7 @@
 			. = a
 
 // TRUE when T is in her bow: her two foremost rows, on either deck.
+/// Returns TRUE when turf T is on deck and within the bow area. line is the bow line, computed if omitted.
 /datum/hull_ledger/proc/in_bow(turf/T, line = null)
 	if (!deck_holds(T))
 		return FALSE
@@ -59,6 +63,7 @@
 	return !isnull(line) && along(T) >= line - 1
 
 // The tiller she is steered from.
+/// Returns the tiller at the hull's origin, or null.
 /datum/hull_ledger/proc/helm()
 	var/datum/craft_body/built/B = craft ? craft.body : null
 	if (!istype(B) || !B.placed())
@@ -69,16 +74,19 @@
 	return null
 
 // TRUE when H is busy at the helm or an oar and so keeps no lookout.
+/// Returns TRUE when H sits at a rowing bench or stands next to the tiller.
 /datum/hull_ledger/proc/at_helm_or_oar(mob/living/human/H, obj/structure/hull_tiller/tiller)
 	if (istype(H.buckled, /obj/structure/bed/chair/wood/rowing_bench))
 		return TRUE
 	return tiller && H.z == tiller.z && get_dist(H, tiller) <= 1
 
 // TRUE when a hull of her size keeps a lookout at all.
+/// Returns TRUE when this hull class keeps a lookout, which small boats do not.
 /datum/hull_ledger/proc/keeps_lookout()
 	return hull_class() != HULL_CLASS_SMALL
 
 // Whoever keeps the lookout in her bow, or null.
+/// Returns a fit crew member standing in the bow and not at the helm or an oar, or null.
 /datum/hull_ledger/proc/lookout(list/aboard = null)
 	if (!craft || !craft.body || !craft.body.placed() || !keeps_lookout())
 		return null
@@ -93,6 +101,7 @@
 
 // What lies on her course within reach tiles: list(tiles off, what), or null
 // when the water is clear. Writes nothing.
+/// Looks ahead up to reach tiles for obstacles in the hull's path. Returns what blocks it, or null.
 /datum/hull_ledger/proc/sight_ahead(reach = WATCH_SIGHT)
 	var/datum/craft_body/B = craft ? craft.body : null
 	var/turf/O = B && B.placed() ? B.origin() : null
@@ -118,6 +127,7 @@
 	B.last_refusal = refusal_was
 
 // One step of the lookout. TRUE when they called something.
+/// Runs the lookout check while under way and warns when an obstacle is sighted. Returns TRUE on a sighting.
 /datum/hull_ledger/proc/step_watch()
 	if (!under_way() || craft.turning_to)
 		sighted = 0
@@ -139,6 +149,7 @@
 	return TRUE
 
 // Where H stands on her, in words.
+/// Returns text describing where H is stationed aboard, such as at the helm or at an oar.
 /datum/hull_ledger/proc/station_of(mob/living/human/H, list/aboard, obj/structure/hull_tiller/tiller, line)
 	if (!watch_fit(H))
 		return "laid out on her deck"
@@ -160,6 +171,7 @@
 	return "on deck"
 
 // Everyone aboard and their station, for the helm.
+/// Returns the muster text listing each crew member aboard and their station.
 /datum/hull_ledger/proc/muster_text()
 	if (!craft || !craft.body || !craft.body.placed())
 		return "She is not afloat."

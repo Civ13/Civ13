@@ -17,6 +17,7 @@
 // entry for its id changes.
 /obj/map_metadata/var/list/sea_coasts = null
 
+/// Returns the layout record of the continent place id, or null.
 /proc/continent_place(id)
 	if (!istext(id))
 		return null
@@ -25,6 +26,7 @@
 
 // Map sides facing continent toward, nearest first: the main axis, then the
 // other axis, then the two away from it.
+/// Returns the sides of place here that face toward another place.
 /proc/continent_sides_toward(here, toward)
 	var/list/A = continent_place(here)
 	var/list/B = continent_place(toward)
@@ -38,6 +40,7 @@
 
 // The sides of this map a ship from continent from makes landfall off, best
 // first: its coasts facing from, its other coasts. Empty when from is unknown.
+/// Returns the sides of this place's coast from which sea lanes lead to place from.
 /proc/sea_lane_sides(from)
 	. = list()
 	var/list/here = continent_place(shard_group ? shard_group.region : null)

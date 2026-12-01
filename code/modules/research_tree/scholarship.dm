@@ -19,6 +19,7 @@ var/global/list/scholar_disciplines = list(
 
 // Nodes whose discipline differs from their category's default.
 var/global/list/scholar_node_disciplines = scholar_node_disciplines_table()
+/// Returns the table mapping research node ids to the scholar discipline each belongs to.
 /proc/scholar_node_disciplines_table()
 	return list(
 	"early_economy" = "mathematics",
@@ -54,6 +55,7 @@ var/global/list/scholar_node_disciplines = scholar_node_disciplines_table()
 // Basic Mathematics share again. Nothing is gated by it: a subject still
 // needs only its own discipline, and the tree order is unchanged.
 var/global/list/scholar_node_related = scholar_node_related_table()
+/// Returns the table mapping research node ids to a second discipline they also teach.
 /proc/scholar_node_related_table()
 	return list(
 	"pottery_storage" = "natural_science",
@@ -88,14 +90,17 @@ var/global/list/scholar_node_related = scholar_node_related_table()
 	"local_resources" = "natural_science")
 
 // The related discipline node_id also teaches, or null.
+/// Returns the related discipline node_id also teaches, or null when there is none or it matches its main discipline.
 /proc/node_related_discipline(node_id)
 	var/related = scholar_node_related[node_id]
 	return (related && related != node_discipline(node_id)) ? related : null
 
 // TRUE when work on node_id counts toward discipline, as its own or related one.
+/// Returns TRUE when node_id belongs to or is related to discipline.
 /proc/node_teaches_discipline(node_id, discipline)
 	return node_discipline(node_id) == discipline || node_related_discipline(node_id) == discipline
 
+/// Returns the scholar discipline of research node node_id, from the table or its category.
 /proc/node_discipline(node_id)
 	if (node_id in scholar_node_disciplines)
 		return scholar_node_disciplines[node_id]
@@ -116,6 +121,7 @@ var/global/list/scholar_node_related = scholar_node_related_table()
 // (Natural Science begins at era 1, not era 0).
 var/global/list/scholar_entry_tiers = null
 
+/// Returns the lowest era tier of any research node in discipline, caching the result.
 /proc/scholar_entry_tier(discipline)
 	if (!scholar_entry_tiers)
 		var/list/tiers = list()
@@ -131,6 +137,7 @@ var/global/list/scholar_entry_tiers = null
 	var/tier = scholar_entry_tiers[discipline]
 	return isnum(tier) ? tier : 0
 
+/// Returns the scholarship level needed to research node_id, optionally measured against a given discipline.
 /proc/node_scholar_requirement(node_id, discipline = null)
 	var/datum/research_node/N = get_research_node(node_id)
 	if (!N)
@@ -141,23 +148,27 @@ var/global/list/scholar_entry_tiers = null
 /mob/living/human
 	var/list/scholarship = null // discipline => level (0-100)
 
+/// Returns this human's scholarship level in discipline, between 0 and the maximum.
 /mob/living/human/proc/scholar_level(discipline)
 	if (!islist(scholarship))
 		return 0
 	var/level = scholarship[discipline]
 	return isnum(level) ? clamp(level, 0, SCHOLAR_MAX_LEVEL) : 0
 
+/// Returns TRUE when this human has the scholarship needed to research node_id.
 /mob/living/human/proc/meets_scholar_requirement(node_id)
 	var/req = node_scholar_requirement(node_id)
 	return scholar_level(node_discipline(node_id)) >= req && scholar_level("mathematics") >= req / 2
 
 // Research speed multiplier: 1 at the requirement, up to 2 well above it.
+/// Returns the research speed multiplier for node_id from scholarship margin and traits.
 /mob/living/human/proc/scholar_research_rate(node_id)
 	var/margin = scholar_level(node_discipline(node_id)) - node_scholar_requirement(node_id)
 	return (1 + clamp(margin / 50, 0, 1)) * recluse_rate() * study_field_research_mult(node_discipline(node_id)) * adhd_bench_mult()
 
 // Adds skill for work on node_id. Work well below the character's level
 // teaches less, so the way up is the next tier, not old chapters.
+/// Adds amount of scholarship in the discipline of node_id, scaled by traits, level and field of study.
 /mob/living/human/proc/gain_scholarship(node_id, amount)
 	if (amount <= 0 || !valid_recipe_node_id(node_id))
 		return
@@ -186,6 +197,7 @@ var/global/list/scholar_entry_tiers = null
 		var/related_amount = base_amount * SCHOLAR_RELATED_SHARE * trait_scholarship_gain_mult(related) * study_field_gain_mult(related)
 		scholarship[related] = min(SCHOLAR_MAX_LEVEL, round(related_level + related_amount * related_factor, 0.01))
 
+/// Returns a sanitised scholarship list from saved value, keeping valid disciplines with positive capped levels.
 /proc/clean_scholarship(value)
 	var/list/result = list()
 	if (islist(value))
@@ -214,12 +226,14 @@ var/global/list/scholar_entry_tiers = null
 	next_science_investigation = 0
 	scholar_master = null
 
+/// Returns text describing the scholarship needed for node_id.
 /mob/living/human/proc/scholar_requirement_text(node_id)
 	var/req = node_scholar_requirement(node_id)
 	if (!req)
 		return "No scholarship needed"
 	return "Needs [scholar_disciplines[node_discipline(node_id)]] [req] and Basic Mathematics [round(req / 2)]"
 
+/// Verb: shows the player their scholarship level in each discipline.
 /mob/living/human/verb/check_scholarship()
 	set name = "Check scholarship"
 	set category = "IC"
@@ -239,6 +253,7 @@ var/global/list/scholar_entry_tiers = null
 // node_scholar_requirement(): each tier past the discipline's first needs
 // SCHOLAR_LEVEL_PER_TIER more levels (capped at the maximum), plus Basic
 // Mathematics at half that.
+/// Returns the highest era tier this human can research in discipline given their scholarship.
 /mob/living/human/proc/scholar_research_reach(discipline)
 	var/entry = scholar_entry_tier(discipline)
 	var/level = scholar_level(discipline)
@@ -252,6 +267,7 @@ var/global/list/scholar_entry_tiers = null
 	return reach
 
 // Rows for the Scholarship tab: list(label, value) pairs.
+/// Returns the rows of the scholarship section for the character panel.
 /mob/living/human/proc/scholarship_panel_rows()
 	var/list/rows = list()
 	rows[++rows.len] = list("<h3>Scholarship</h3>", "")
