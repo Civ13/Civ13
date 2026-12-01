@@ -158,6 +158,30 @@ Every effect holds only where the court binds (`justice_courts_at()`), never a w
 - **Fines:** a fine needs the judge to know bronze working (metal coinage). A fine unpaid 3 days
   after it was set becomes a warrant ("an unpaid fine"), at most one per 3 days.
 
+## Crime signals and testimony (`code/game/mob/groups/faction_witness.dm`)
+
+- **Crime signals** (lawmaker, Faction Justice > Crime signals): a criminal law can signal one
+  thing the game watches for where the court binds: harming a person (violence laws), picking a
+  lock (theft or trespass), carrying banned or unlicensed regulated goods (contraband, checked
+  once a minute) or standing on a plot under a keep-off order (trespass or public order, once a
+  minute). Off by default, per law, and silent until the law is in force.
+- A signal shows to the offender and to everyone with a line of sight to them, naming the law.
+  Nobody out of sight is told. It is an alert, never a verdict. The court's officers are exempt,
+  members and licence holders are exempt for goods, and harming the court's own outlaw on its land
+  signals nothing. Caps: one per offender, court and kind a minute; 20 per court a minute.
+- Each signal writes an incident: the name the witnesses saw (the account only if the face was
+  seen), the law, place, time and witnesses. Incidents are kept 7 days, at most 100 per court.
+- **Write Testimony** (IC tab): a witness holding a blank page testifies once per incident,
+  within 3 days, on what they saw themselves. The game writes the facts; the witness adds up to
+  600 characters of their own. The page is court evidence and the court keeps the testimony even
+  if the page is lost.
+- **Enter on a case** offers the court's witness records of the accused as evidence. The accused
+  reads them in Court Summons like any entry.
+- **Find testimony false** (judge): the finding goes on the record. Two in 30 days bar the witness
+  from testifying to that court; the court may also charge them under a law.
+- Forensic microscope and DNA reports (`forensics.dm`) carry court evidence like the fingerprint
+  register's search reports, so they can be entered on a case.
+
 Examining anyone shows whether some faction has a warrant out for them or has declared them an
 outlaw. Anyone can pay a fine at the faction's strongbox ("Pay a fine from my hand"), including for
 someone else.
@@ -168,5 +192,6 @@ The gavel block and gavel hammer are now craftable (1 wood each, paper & printin
 
 `map.faction_recruitment["justice"]`: court (faction, or `nation:<id>`) -> laws (rows), allowance,
 proposals, allowance_request, warrants, outlaws, fines, record, exiles, marks (account -> name,
-charge, until), bounties (account -> name, silver, posted by), fine_due (account -> realtime).
+charge, until), bounties (account -> name, silver, posted by), fine_due (account -> realtime), incidents (id -> account, name,
+law, place, at, witnesses, testimony), perjury (account -> times), signals (minute, count).
 Renamed through `faction_roster_rename()` and cleaned by `faction_roster_normalize()`.

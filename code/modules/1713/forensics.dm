@@ -682,6 +682,7 @@ proc/is_complete_print(var/print)
 
 	if(report)
 		report.update_icon()
+		justice_forensic_evidence(report, "microscope analysis") // faction_witness.dm: court evidence
 		if(report.info)
 			to_chat(user, report.info)
 	return
@@ -778,6 +779,7 @@ proc/is_complete_print(var/print)
 			data += "No DNA found.<br>"
 		P.info = "<b>[src] analysis report #[report_num]</b><br>"
 		P.info += "<b>Scanned item:</b><br>[bloodsamp.name]<br>[bloodsamp.desc]<br><br>" + data
+		justice_forensic_evidence(P, "DNA analysis") // faction_witness.dm: court evidence
 		P.forceMove(src.loc)
 		P.update_icon()
 		scanning = 0

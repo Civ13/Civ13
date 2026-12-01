@@ -195,6 +195,7 @@
 			var/obj/item/organ/external/affecting = get_organ(hit_zone)
 			if (H != src)
 				note_struck_by(H, hit_zone, H.attacking_arm())
+				justice_crime_signal(H, "harm", src) // faction_witness.dm
 
 			if (!affecting || affecting.is_stump())
 				to_chat(M, SPAN_WARNING("They are missing that limb!"))

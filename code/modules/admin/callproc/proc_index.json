@@ -582,6 +582,7 @@
 "/mob/living/human:view_birth_chart": ["", "View your own character's private roleplay chart.", "Birth Chart"],
 "/mob/living/human:view_star_chart": ["", "Read the current fictional sky and compare it privately with your own birth chart.", "Star Chart"],
 "/mob/living/human:welcome_among_us": ["", "Welcome someone raised among your people as one of your own. Their people of birth stays as it is.", "Welcome Among Us"],
+"/mob/living/human:write_testimony": ["", "Testify about a crime you saw, on a blank page in your hand.", "Write Testimony"],
 "/mob/living/simple_animal/heteromorph_form:heteromorph_breathe_fire": ["", "Breathe a cone of fire ahead of you.", "Breathe Fire"],
 "/mob/living/simple_animal/heteromorph_form:heteromorph_breathe_haze": ["", "Breathe a haze that leaves those it touches weak and weary.", "Breathe Golden Haze"],
 "/mob/living/simple_animal/heteromorph_form:heteromorph_return_verb": ["", "Fold your true form away and stand as a human again.", "Return to Human Form"],

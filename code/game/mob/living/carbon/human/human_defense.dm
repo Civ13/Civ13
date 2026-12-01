@@ -160,6 +160,8 @@ bullet_act
 		P.damage *= death_weakness_scale(P.firer, src)
 	if (round_facts && P.firer && ishuman(P.firer))
 		round_facts.record_hit(src, P.firer, P.firedfrom ? P.firedfrom.name : null)
+	if (P.firer != src && ishuman(P.firer) && P.damage > 0)
+		justice_crime_signal(P.firer, "harm", src) // faction_witness.dm
 	if (P.firer && ishuman(P.firer))
 		if (map.ID == MAP_THE_ART_OF_THE_DEAL)// To be optimized in the future
 			var/mob/living/human/Huser = P.firer
@@ -588,6 +590,8 @@ bullet_act
 
 /mob/living/human/hit_with_weapon(obj/item/I, mob/living/user, var/effective_force, var/hit_zone)
 	effective_force *= death_weakness_scale(user, src)
+	if (user != src && effective_force > 0)
+		justice_crime_signal(user, "harm", src) // faction_witness.dm
 	var/obj/item/organ/external/affecting = get_organ(hit_zone)
 	if (!affecting)
 		return //should be prevented by attacked_with_item() but for sanity.

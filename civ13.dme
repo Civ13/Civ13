@@ -296,6 +296,7 @@
 #include "code\game\mob\groups\faction_court_cases.dm"
 #include "code\game\mob\groups\faction_civil.dm"
 #include "code\game\mob\groups\faction_binding.dm"
+#include "code\game\mob\groups\faction_witness.dm"
 #include "code\game\mob\groups\faction_fixtures.dm"
 #include "code\game\mob\groups\faction_rename.dm"
 #include "code\game\mob\groups\faction_symbol.dm"
