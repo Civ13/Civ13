@@ -566,6 +566,9 @@ SUITES = {
         'code/game/objects/structures/key_doors/key_door.dm',
         'code/game/turfs/ships/shipwalls.dm', 'code/modules/lighting/lighting_turf.dm'),
         'shared_paths': ('tests/save_movement/source_adapter.py', 'code/game/objects/controls.dm')},
+    'sumerian_doorway_lighting': {'files': ('tests/sumerian_doorway_lighting/test_lighting.py',), 'paths': (
+        'tests/sumerian_doorway_lighting/', 'code/game/objects/covers_types/covers_buildable.dm',
+        'code/modules/lighting/lighting_turf.dm'), 'shared_paths': ('tests/save_movement/source_adapter.py',)},
     'curtain_lighting': {'files': ('tests/curtain_lighting/test_curtain_lighting.py',), 'paths': (
         'tests/curtain_lighting/', 'code/game/objects/structures/curtains.dm'), 'shared_paths': (
         'tests/save_movement/source_adapter.py',)},
