@@ -44,6 +44,15 @@ From the First World War, the armor assembly workbench makes a **resin body shie
 
 The same workbench makes the **Dayfield body armor** from 4 resin laminate and 6 steel: steel plates between resin-hardened layers. It stops more than the resin shield and is not too heavy. The **heavy Dayfield body armor** takes 6 resin laminate and 14 steel. It can stop a rifle bullet, but it is very heavy. Make resin laminate at a hot press.
 
+## The armourer's bench
+
+Build an **armourer's bench** from 10 soft wood once you know Mail & Plate. Place one piece of padded, leather, lamellar, mail or plate armor on it, load the stock, then click the bench with an empty hand.
+
+- **Fit to wearer.** Load 2 leather. The person being fitted stands beside the bench; you can fit yourself. After about 30 seconds, the piece slows that character 25% less. Anyone else wears it as before. Examine shows who a piece was fitted for, and fitting it for someone new costs another 2 leather. Helmets are not fitted.
+- **Rebuild.** Load the stock the piece was made from: cloth for padded armor, leather for leather armor, or the bronze, iron or steel it was forged from. Rebuilding takes a quarter of the piece's anvil metal, at least 2, and about a minute. It brings the piece back to full condition, and unlike the armor repair workbench it does not lower the piece's maximum condition. Helmets can be rebuilt too.
+
+A higher Crafting skill makes both jobs quicker. **Status** shows what the piece needs, and **Retrieve / cancel** returns everything on the bench.
+
 ## Armor never goes out of date
 
 Every armor recipe stays craftable from the age it unlocks until the end. Iron, steel and bronze anvils keep offering armor in later ages.
