@@ -152,7 +152,9 @@ class RegionWakeTests(unittest.TestCase):
         stopped = body.index('shard_group.peer_closed(destination)')
         self.assertLess(stopped, body.index('Nobody seems to be coming back'))
         self.assertIn('is closed for now: its land is not running', body)
-        wake = proc(GROUP, '/datum/shard_group/proc/wake_peer')
+        # wake_peer reports through the gateway panel; wake_peer_answer does the asking.
+        self.assertIn('wake_peer_answer(id, notify)', proc(GROUP, '/datum/shard_group/proc/wake_peer'))
+        wake = proc(GROUP, '/datum/shard_group/proc/wake_peer_answer')
         self.assertIn('ask_wake(id)', wake)
         ask = proc(GROUP, '/datum/shard_group/proc/ask_wake')
         stopped = ask.index('if(peer_closed(id))')
@@ -176,7 +178,7 @@ class RegionWakeTests(unittest.TestCase):
         self.assertLess(ask.index('peer["preparing"] = reply'), ask.index('"result" = "accepted"'))
         # A start that failed reads stopped again, so travellers stop waiting.
         self.assertIn('peer_start_ended(id)', proc(GROUP, '/datum/shard_group/proc/await_peer'))
-        self.assertIn('could not be made ready', proc(GROUP, '/datum/shard_group/proc/wake_peer'))
+        self.assertIn('could not be made ready', proc(GROUP, '/datum/shard_group/proc/wake_peer_answer'))
 
     def test_admins_hear_when_a_stopped_land_turns_travellers_back(self):
         travel = proc(TRAVEL, GATE + '/proc/travel')
@@ -208,7 +210,7 @@ class RegionWakeTests(unittest.TestCase):
 
     def test_waking_is_bounded(self):
         ask = proc(GROUP, '/datum/shard_group/proc/ask_wake')
-        wake = proc(GROUP, '/datum/shard_group/proc/wake_peer')
+        wake = proc(GROUP, '/datum/shard_group/proc/wake_peer_answer')
         await_peer = proc(GROUP, '/datum/shard_group/proc/await_peer')
         self.assertIn('var/eta_cap = peer["preparing"] ? 1800 : 900', ask)
         self.assertIn('Clamp(reply["eta"], 0, eta_cap)', ask)
