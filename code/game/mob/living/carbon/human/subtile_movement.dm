@@ -326,6 +326,7 @@
 	// the centre crosses, so the roof view follows the re-filing too.
 	if (old_loc.loc != T.loc)
 		process_static_roofs()
+	update_directional_cover()
 	return TRUE
 
 // The body's position as BYOND's own lower-left filing: list(tile x, tile y,

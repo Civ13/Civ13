@@ -3,8 +3,8 @@
  "source": "tests/firearm_coverage/run.py (pinned compiler, initial() values)",
  "scope_rule": "modern = cartridge revolvers, pistols, rifles, shotguns, SMGs and machine guns; blackpowder, energy, launchers, bows, darts and custom gunsmith guns are separate categories",
  "summary": {
-  "types": 536,
-  "modern": 433,
+  "types": 537,
+  "modern": 434,
   "by_category": {
    "base": 2,
    "blackpowder": 33,
@@ -14,7 +14,7 @@
    "energy": 23,
    "launcher": 31,
    "machine_gun": 49,
-   "machine_gun_mounted": 33,
+   "machine_gun_mounted": 34,
    "pistol": 58,
    "revolver": 42,
    "rifle_bolt": 66,
@@ -25,7 +25,7 @@
   },
   "modern_calibers": 62,
   "migrated": 382,
-  "fixed": 40
+  "fixed": 41
  },
  "modern_calibers": [
   "12gauge",
@@ -1486,6 +1486,20 @@
    "max_shells": 500,
    "magazine_type": "/obj/item/ammo_magazine/pkm",
    "ammo_type": "/obj/item/ammo_casing/a762x54/weak",
+   "family": null,
+   "migration": "fixed",
+   "fixed_reason": "emplaced or vehicle-mounted weapon, serviced in place"
+  },
+  {
+   "path": "/obj/item/weapon/gun/projectile/automatic/stationary/gatling",
+   "name": "Gatling gun",
+   "category": "machine_gun_mounted",
+   "scope": "modern",
+   "caliber": "a4570",
+   "load_method": 4,
+   "max_shells": 40,
+   "magazine_type": "/obj/item/ammo_magazine/gatling",
+   "ammo_type": "/obj/item/ammo_casing/a4570",
    "family": null,
    "migration": "fixed",
    "fixed_reason": "emplaced or vehicle-mounted weapon, serviced in place"

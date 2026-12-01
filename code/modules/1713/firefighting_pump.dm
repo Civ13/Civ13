@@ -65,6 +65,14 @@
 /obj/structure/fire_pump/proc/dry_message()
 	return "\The [src] is out of water. Pour more in with a bucket."
 
+// How far a jet from this engine reaches (fire_engine.dm makes it further).
+/obj/structure/fire_pump/proc/jet_reach()
+	return FIRE_PUMP_RANGE
+
+// Why this engine can't pump right now (a sentence), or null.
+/obj/structure/fire_pump/proc/jet_refusal()
+	return null
+
 /obj/structure/fire_pump/proc/nozzle_out()
 	return nozzle && !QDELETED(nozzle) && nozzle.loc != src
 
@@ -131,7 +139,7 @@
 		N.forceMove(src)
 		to_chat(M, SPAN_WARNING("You need a free hand for the nozzle."))
 		return TRUE
-	to_chat(M, SPAN_NOTICE("You take the nozzle of \the [src]. Click where the water should land, up to [FIRE_PUMP_RANGE] tiles away. Stay within [hose_length] tiles of \the [src]."))
+	to_chat(M, SPAN_NOTICE("You take the nozzle of \the [src]. Click where the water should land, up to [jet_reach()] tiles away. Stay within [hose_length] tiles of \the [src]."))
 	update_icon()
 	return TRUE
 
@@ -242,10 +250,14 @@
 		pump.stow_nozzle()
 		to_chat(user, SPAN_WARNING("The hose pulls taut and the nozzle is dragged out of your hands."))
 		return FALSE
+	var/why = pump.jet_refusal()
+	if (why)
+		to_chat(user, SPAN_WARNING(why))
+		return FALSE
 	if (pump.water_left() < FIRE_PUMP_SHOT_WATER)
 		to_chat(user, SPAN_WARNING(pump.dry_message()))
 		return FALSE
-	var/turf/landing = fire_jet_landing(user, target)
+	var/turf/landing = fire_jet_landing(user, target, pump.jet_reach())
 	if (!landing)
 		return FALSE
 	next_spray = world.time + FIRE_PUMP_COOLDOWN
@@ -318,7 +330,7 @@
 	return found
 
 /obj/structure/fire_pump/reel/water_left()
-	var/total = 0
+	var/total = hydrant_water_left()
 	for (var/obj/structure/sink/S in supplies())
 		total += S.volume
 	return total
@@ -326,6 +338,8 @@
 /obj/structure/fire_pump/reel/draw_water(amount)
 	if (water_left() < amount)
 		return FALSE
+	if (hydrant_draw(amount))
+		return TRUE
 	for (var/obj/structure/sink/S in supplies())
 		var/taken = min(amount, S.volume)
 		S.volume -= taken
@@ -338,7 +352,7 @@
 	return FALSE
 
 /obj/structure/fire_pump/reel/dry_message()
-	return "No water comes: \the [src] needs a sink or well with water in it right beside it."
+	return "No water comes: \the [src] needs a sink, a well or an open fire hydrant with water in it right beside it."
 
 /obj/structure/fire_pump/reel/examine_water(mob/user)
 	var/left = water_left()
