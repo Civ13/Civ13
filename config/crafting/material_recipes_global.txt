@@ -2682,6 +2682,7 @@ RECIPE: /material/steel/,electric lift motor,/obj/structure/lift_drive/electric,
 RECIPE: /material/copper/,lift call button,/obj/structure/lift_call/button,2,40,1,1,construction,0,0,0,8,null
 RECIPE: /material/iron/,steam roller,/obj/structure/workshop_machine/steam_site/road_roller,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/iron/,slip scraper,/obj/structure/closet/crate/cart/slip_scraper,6,150,1,1,logistics,0,0,0,8,null
+RECIPE: /material/wood/,gun limber,/obj/structure/closet/crate/cart/limber,20,200,1,1,siege weapons,0,0,0,8,null
 RECIPE: /material/wood/,seed drill,/obj/structure/closet/crate/cart/seed_drill,20,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,reaping machine,/obj/structure/closet/crate/cart/reaper,10,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/steel/,gang plough,/obj/structure/closet/crate/rover_trailer/gang_plough,12,200,1,1,logistics,0,0,0,8,null

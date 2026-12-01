@@ -6,7 +6,7 @@
     "material_recipes_camp.txt": 227,
     "material_recipes_carib.txt": 1286,
     "material_recipes_crustacean.txt": 1341,
-    "material_recipes_global.txt": 2717,
+    "material_recipes_global.txt": 2718,
     "material_recipes_gorilla.txt": 1300,
     "material_recipes_kwai.txt": 204,
     "material_recipes_pygmy.txt": 1280,
@@ -75,7 +75,7 @@
     "religious & decoration": 278,
     "roads": 29,
     "shoes & clothing": 27,
-    "siege weapons": 48,
+    "siege weapons": 49,
     "signalling": 4,
     "signs": 36,
     "spaceflight": 84,
@@ -127,6 +127,6 @@
   ],
   "reviewed_follow_on_families": 14,
   "reviewed_legacy_bedroll_rows": 11,
-  "current_furniture_candidates": 597,
+  "current_furniture_candidates": 598,
   "reviewed_legacy_canopy_rows": 12
 }
