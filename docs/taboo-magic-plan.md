@@ -58,7 +58,7 @@ anti-farming ledger is per account.
 
 | Act | Feeds path | What counts | Hook it rides |
 | --- | --- | --- | --- |
-| Killing the helpless | Severed Thread | Killing another player's character who was restrained, asleep or unconscious, outside a court sentence | Human death, using the last attacker and the victim's restraint state |
+| Killing the helpless | Severed Thread | Killing another player's character who was restrained or asleep (not merely knocked down in a fight), outside a court sentence | Human death, using the last attacker and the victim's restraint state |
 | Kinslaying | Broken Vow | Killing a member of your own faction, or a follower of your own god | Human death, faction and patron check |
 | Renouncing your god | Broken Vow | Completing the Renounce kneel | `arcane_renounce()` finish |
 | Breaking a sworn deed | Broken Vow | Defaulting on a court judgment or fleeing a served sentence (after the law plan lands) | Law plan sentence and judgment hooks |
@@ -72,6 +72,7 @@ anti-farming ledger is per account.
 | Robbing a repository | Stolen Fire | Draining charge from a repository you are not tied to (Siphon, below) | repository.dm `ward_drain` |
 | Burning the written word | Stolen Fire | Destroying a copy of a land's current capstone book | era_loss.dm book records |
 | Ritual sacrifice | Severed Thread | Killing a restrained animal or NPC on an altar as an offering outside the god's listed rites | arcane_rites.dm altar offering |
+| Desecrating the dead | Open Grave | Desecrating a player's corpse so it can never be revived or buried; the greatest taboo (most Stain of any act, never excused by a faith stance) | Clergy plan's Desecrate the body action |
 
 Prevented acts never count: if a magic law stops the act, the act did not
 happen. Acts in TDM, tutorials, practice rooms and Backrooms instances never
@@ -363,8 +364,16 @@ nothing from the law plan; PR 9 waits for the law PRs it names.
    drain, repository upkeep and capacity) and to taboo powers as they land;
    arrival flavour text; balance JSON table.
 4. **Act hooks.** Wire the acts table into death, graves, food, life tick,
-   illness recovery, altars, Unbinding, renouncing and capstone book
-   destruction, each through an existing hook proc.
+   illness recovery, altars, Unbinding and renouncing, each through an
+   existing hook proc (`code/modules/divine/taboo_hooks.dm`). Adds the
+   *Desecrating the dead* act (Open Grave, the most Stain of any single act,
+   never excused by a faith stance; the clergy plan's Desecrate the body action
+   records it), per-act Stain (`act_stain`), and `taboo_stain_by` (the victim
+   account of the act that last raised Stain). Acts with no base hook yet wait
+   for the PR that makes them: bargaining with the dead (Open Grave powers),
+   burning the written word (Stolen Fire powers), breaking a sworn deed (law
+   tie-ins) and robbing a repository (the clergy plan's drawing from other
+   repositories, counted only when the drawer's god forbids the draw).
 5. **Thresholds and titles.** Offer on waking, Accept / Refuse / Not yet, magic
    gates and waits, god alerts, faith stance per god in Set customs, title
    names and passives.

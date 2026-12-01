@@ -233,6 +233,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 		return FALSE
 	if (O.arcane_altar_deity)
 		log_game("[key_name(src)] re-dedicated an altar of [O.arcane_altar_deity] at [O.arcane_altar_spot].")
+		taboo_record_act(src, "desecrate_altar", null, "altar:[O.arcane_altar_spot]") // taboo_core.dm
 	O.arcane_altar_end()
 	O.arcane_altar_deity = god
 	O.arcane_altar_by = ckey

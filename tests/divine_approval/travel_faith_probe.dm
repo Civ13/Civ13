@@ -77,6 +77,7 @@ var/travel_faith_runtime_error = FALSE
 	H.taboo_titles = list("first_grave", "not a title")
 	H.taboo_stain = 15
 	H.taboo_last_act_at = 6000
+	H.taboo_stain_by = list("ckey" = "SomeVictim", "act" = "desecrate_dead", "at" = 7000)
 	H.divine_spent_realtime = 5000
 	H.arcane_renounced = TRUE
 	H.arcane_apostate_of = "the old flame"
@@ -132,7 +133,7 @@ var/travel_faith_runtime_error = FALSE
 	var/list/row = map.custom_religions["Order of the Ash"]
 	travel_faith_check(islist(row) && row.len == 7 && row[1] == A && row[4] == "Tree" && row[5] == "#112233" && row[7] == "Monks" && ("Order of the Ash" in map.custom_religion_nr), "a land that never heard of the faith learns it from the traveller")
 	travel_faith_check(A && A.divine_patron == "The Ember" && ("mercy" in A.divine_known) && ("omen" in A.divine_known) && A.divine_slot_spent && A.divine_spent_realtime == 5000, "the patron, taught invocations and spent slot arrive")
-	travel_faith_check(A && A.taboo_acts && A.taboo_acts["open_grave"] == 2 && !("not an act" in A.taboo_acts) && length(A.taboo_seen) == 2 && length(A.taboo_titles) == 1 && ("first_grave" in A.taboo_titles) && A.taboo_stain == 15 && A.taboo_last_act_at == 6000, "taboo acts, titles and Stain arrive; unknown ones are dropped")
+	travel_faith_check(A && A.taboo_acts && A.taboo_acts["open_grave"] == 2 && !("not an act" in A.taboo_acts) && length(A.taboo_seen) == 2 && length(A.taboo_titles) == 1 && ("first_grave" in A.taboo_titles) && A.taboo_stain == 15 && A.taboo_last_act_at == 6000 && A.taboo_stain_by && A.taboo_stain_by["ckey"] == "somevictim" && A.taboo_stain_by["act"] == "desecrate_dead", "taboo acts, titles and Stain arrive; unknown ones are dropped")
 	travel_faith_check(A && length(A.divine_ask) == 1 && ("omen" in A.divine_ask) && A.divine_joined_at == 3000 && A.divine_policy_version == 4, "uses needing approval and the applied policy arrive")
 	travel_faith_check(A && A.arcane_renounced && A.arcane_apostate_of == "the old flame" && A.arcane_apostate_at == 4000 && A.arcane_apostate_uses["mercy"] == 3 && A.arcane_apostate_fades["mercy"] == 9000, "apostate state arrives")
 	travel_faith_check(A && A.arcane_gathers_spent == 2 && A.arcane_gathers_since == 4500 && A.arcane_communed_at == 4600, "attunement and communion rests arrive")
