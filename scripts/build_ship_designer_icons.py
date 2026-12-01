@@ -8,7 +8,8 @@ needed states into plain PNGs under icons/ship_designer/, which the window
 is sent with browse_rsc. Most pictures are the first frame of an existing
 state, tinted or layered the way the game does it. A fitting that stands on
 a floor also gets a one-pixel ink outline, so it reads on planks and on steel
-plate alike at any zoom.
+plate alike at any zoom. The submersible bay's grating, which fills its tile,
+is inked round its edge for the same reason.
 
 Two fittings are drawn for the sheet instead, pixel by pixel in this file,
 because their game sprites say nothing at one tile seen from above: the ship
@@ -246,7 +247,8 @@ def draw_hooped_cannon():
 # (dmi, state, tint or None). "turns" makes one picture per facing. "crop"
 # takes one tile's box out of a bigger sprite. "draw" is a picture made in
 # this file instead (facing south, if it turns). "outline" inks round a fitting that stands on a floor
-# (not one that fills its tile: walls, doors and windows).
+# (not one that fills its tile: walls, doors and windows). "frame" inks the
+# edge of a picture that fills its tile, to part it from the floor round it.
 # Names are the draught's keys, spelt out so no two differ only by case.
 SPRITES = {
     # /obj/covers/repairedfloor
@@ -316,6 +318,16 @@ SPRITES = {
     'piece_WB': {'layers': [('icons/turf/wall_masks.dmi', 'sub0', None)]},
     # /obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight
     'piece_WT': {'layers': [('icons/obj/doors/fire_doors.dmi', 'firedoor_steel', None)], 'turns': True},
+    # Submarine fittings for a built hull (hull_diving.dm, hull_sub_bay.dm).
+    # /obj/structure/hull_ballast: the tank fills its tile
+    'piece_BT': {'layers': [('icons/obj/machines/submarine.dmi', 'ballast', None)]},
+    # /obj/structure/hull_dive_station: its screen, as it faces in the game
+    'piece_DV': {'layers': [('icons/obj/computers.dmi', 'sonar_screen', None)], 'turns': True, 'outline': True},
+    # /obj/structure/hull_sub_bay: the cradle's grating fills its tile, and
+    # is grey on grey over steel floor, so it is inked round its edge
+    'piece_SB': {'layers': [('icons/obj/machines/submarine.dmi', 'steel_grid', None)], 'frame': True},
+    # /obj/structure/subsea_cable_drum, as it faces in the game
+    'piece_CR': {'layers': [('icons/obj/strait_booms.dmi', 'winch', None)], 'turns': True, 'outline': True},
 }
 
 _sheets = {}
@@ -411,6 +423,18 @@ def outline(img):
     return out
 
 
+def framed(img):
+    """Inks the outermost pixels of a picture that fills its tile."""
+    out = img.copy()
+    px = out.load()
+    w, h = out.size
+    for i in range(w):
+        px[i, 0] = px[i, h - 1] = INK
+    for i in range(h):
+        px[0, i] = px[w - 1, i] = INK
+    return out
+
+
 def build(spec, facing=2):
     if 'draw' in spec:
         out = spec['draw']()
@@ -431,6 +455,8 @@ def build(spec, facing=2):
         out = out.crop(spec['crop'])
     if out.size != (TILE, TILE):
         raise SystemExit('a picture must be one %dx%d tile: give a bigger sprite a "crop"' % (TILE, TILE))
+    if spec.get('frame'):
+        out = framed(out)
     return outline(out) if spec.get('outline') else out
 
 

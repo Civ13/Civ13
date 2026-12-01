@@ -127,7 +127,7 @@ It is not the carrier's shipyard office (`shipyard.dm`).
   It is used for slipway pieces (template and draught), hauling up the ways,
   planking over patches, and pumping and flooding a dock.
 - Stock: stacks that `piece_material()` knows (wood, steel, iron, planks,
-  aluminium, glass, rope, cable, cloth) are stored in the office. "Fit from
+  aluminium, glass, rope, cable, cloth, electronics) are stored in the office. "Fit from
   the yard stock" at a slipway post (`yard_options()`, `fit_from_stock()`)
   pays piece after piece from it, 4 s a piece before the yard's speed-up.
 - Shelf: up to 20 ship's draughts are filed in the office and taken down from

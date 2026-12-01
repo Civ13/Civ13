@@ -105,6 +105,13 @@
 	"GS" = list("name" = "steel gun port", "path" = /obj/structure/railing/built/gunwale/bulwark/gun_port, "cost" = list("steel" = 4), "load" = 0, "turns" = TRUE, "decks" = TRUE),
 	"CH" = list("name" = "cargo hatch", "path" = /obj/structure/cargo_hatch, "cost" = list("wood" = 6), "load" = 0.1),
 	"LD" = list("name" = "lifeboat davits", "path" = /obj/structure/lifeboat_davit, "cost" = list("steel" = 6), "load" = 0.1, "turns" = TRUE),
+	// What makes a steel hull a submarine (hull_diving.dm, hull_sub_bay.dm),
+	// and a drum that lays subsea cable from her deck (subsea_cable_drum.dm).
+	// All four work from her main deck.
+	"BT" = list("name" = "ballast tank", "path" = /obj/structure/hull_ballast, "cost" = list("steel" = 20), "load" = 0.5),
+	"DV" = list("name" = "diving station", "path" = /obj/structure/hull_dive_station, "cost" = list("electronics" = 30), "load" = 0.5, "turns" = TRUE),
+	"SB" = list("name" = "submersible bay", "path" = /obj/structure/hull_sub_bay, "cost" = list("steel" = 30), "load" = 0.1),
+	"CR" = list("name" = "cable drum", "path" = /obj/structure/subsea_cable_drum, "cost" = list("steel" = 25), "load" = 0.5, "turns" = TRUE),
 )
 	return table
 
