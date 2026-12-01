@@ -23,7 +23,6 @@ var/global/list/tailoring_catalogue = null
 // fabrics? (the materials it can be made of; woven cloth when unset),
 // garment? (the item it is sewn into; the slot's tailored garment when unset)).
 // Every state is existing greyscale art in the slot's worn and item icons.
-/// Returns the catalogue of tailoring garment bodies, building and caching it on first use.
 /proc/tailoring_bodies()
 	if (tailoring_catalogue)
 		return tailoring_catalogue
@@ -126,7 +125,6 @@ var/global/list/tailoring_catalogue = null
 // Pieces not listed need only the body's own knowledge, no extra fabric, and
 // cover nothing the body does not.
 var/global/list/tailoring_piece_info = tailoring_piece_info_table()
-/// Returns the table of tailoring piece options with their required node, fabric cost and coverage.
 /proc/tailoring_piece_info_table()
 	return list(
 	"tl_sleeve_long" = list("weaving", 1, ARMS),
@@ -178,7 +176,6 @@ var/global/list/tailoring_piece_info = tailoring_piece_info_table()
 // leather shows its own tan through every dye). Leather is for gloves,
 // footwear and belts only, whose warmth and protection come from the item.
 var/global/list/tailoring_fabrics = tailoring_fabrics_table()
-/// Returns the table of tailoring fabrics with their stack types, names, cold protection and tone.
 /proc/tailoring_fabrics_table()
 	return list(
 	"cloth" = list("stack" = /obj/item/stack/material/cloth, "name" = "linen", "under_cold" = 240, "suit_cold" = 225, "padding" = 0, "tone" = "#ffffff"),
@@ -188,7 +185,6 @@ var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 #define TAILORING_WOVEN list("cloth", "woolcloth")
 
 // Whether a body can be made of this material.
-/// Returns TRUE when the garment body body_id can be made from fabric_kind.
 /proc/tailoring_body_fits(body_id, fabric_kind)
 	var/list/body = tailoring_body(body_id)
 	if (!body)
@@ -199,7 +195,6 @@ var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 	return (fabric_kind in fabrics)
 
 // "leather or wool": the materials a body can be made of.
-/// Returns the names of the fabrics a body can use, joined with 'or'.
 /proc/tailoring_body_fabric_names(body_id)
 	var/list/body = tailoring_body(body_id)
 	var/list/names = list()
@@ -211,7 +206,6 @@ var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 	return jointext(names, " or ")
 
 // The first body in the catalogue this material can make.
-/// Returns the id of the first garment body that fits fabric_kind, or null.
 /proc/tailoring_default_body(fabric_kind)
 	var/list/C = tailoring_bodies()
 	for (var/body_id in C)
@@ -219,11 +213,9 @@ var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 			return body_id
 	return null
 
-/// Returns the fabric data for kind, falling back to cloth.
 /proc/tailoring_fabric(kind)
 	return (istext(kind) && tailoring_fabrics[kind]) ? tailoring_fabrics[kind] : tailoring_fabrics["cloth"]
 
-/// Returns the fabric kind that matches stack S, or null.
 /proc/tailoring_fabric_kind_of(obj/item/stack/S)
 	for (var/kind in tailoring_fabrics)
 		var/list/F = tailoring_fabrics[kind]
@@ -232,7 +224,6 @@ var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 	return null
 
 // A dye seen through the fabric: each channel multiplied by the fabric tone.
-/// Multiplies a colour by a fabric tone and returns the tinted colour.
 /proc/tailoring_tint(color, tone)
 	if (!tone || tone == "#ffffff")
 		return color
@@ -244,7 +235,6 @@ var/global/list/tailoring_fabrics = tailoring_fabrics_table()
 // classical dress and costly dyes with fine garments; textile mills mix any
 // colour. Colour name -> hex, all lower case.
 var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
-/// Returns the table of dye colours available at each tailoring knowledge tier.
 /proc/tailoring_dye_tiers_table()
 	return list(
 	"weaving" = list("undyed" = "#ffffff", "oatmeal" = "#d8ccb0", "walnut brown" = "#6e4c30", "ochre yellow" = "#c8962e", "red ochre" = "#9a4a2e", "charcoal grey" = "#4c4a48", "pale woad blue" = "#7890a8", "moss green" = "#74805a"),
@@ -254,7 +244,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 #define TAILORING_ANY_DYE_NODE "textile_mills"
 
 // Dye name -> hex this person can make, or null when any colour is possible.
-/// Returns the list of dyes H knows, or null when they may use any dye.
 /proc/tailoring_known_dyes(mob/living/human/H)
 	if (crafting_node_allowed(H, TAILORING_ANY_DYE_NODE))
 		return null
@@ -265,7 +254,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return known
 
 // The knowledge a colour needs: its dye tier, or textile mills for any other.
-/// Returns the knowledge node needed to use the dye colour.
 /proc/tailoring_dye_node(color)
 	color = lowertext(color)
 	for (var/node in tailoring_dye_tiers)
@@ -275,7 +263,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 				return node
 	return TAILORING_ANY_DYE_NODE
 
-/// Returns the dye name for a colour, or null if it is not a known dye.
 /proc/tailoring_dye_name(color)
 	color = lowertext(color)
 	for (var/node in tailoring_dye_tiers)
@@ -287,7 +274,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 
 // Option label -> chosen variant label, fitted to the body: unknown or
 // missing choices become the option's first variant.
-/// Parses pieces_text into the chosen variant for each option of the body, defaulting invalid entries.
 /proc/tailoring_pieces(body_id, pieces_text)
 	var/list/body = tailoring_body(body_id)
 	var/list/chosen = list()
@@ -303,7 +289,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		chosen[label] = (value && (value in variants)) ? value : variants[1]
 	return chosen
 
-/// Joins the chosen piece variants into the pipe separated text form.
 /proc/tailoring_pieces_text(list/chosen)
 	var/list/values = list()
 	for (var/label in chosen)
@@ -311,7 +296,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return jointext(values, "|")
 
 // The drawn state of every chosen piece, null where the variant draws nothing.
-/// Returns the icon states of the chosen piece variants for a body.
 /proc/tailoring_piece_states(body_id, pieces_text)
 	var/list/body = tailoring_body(body_id)
 	var/list/states = list()
@@ -324,18 +308,15 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		states += variants[chosen[label]]
 	return states
 
-/// Returns the knowledge node a piece icon state requires, or null.
 /proc/tailoring_piece_node(state)
 	var/list/info = state ? tailoring_piece_info[state] : null
 	return info ? info[1] : null
 
-/// Returns TRUE when H knows what the piece variant state requires.
 /proc/tailoring_variant_allowed(mob/living/human/H, list/body, state)
 	var/node = tailoring_piece_node(state)
 	return !node || crafting_node_allowed(H, node)
 
 // Fabric for the body and every chosen piece.
-/// Returns the total fabric cost of a body and its chosen pieces.
 /proc/tailoring_design_cost(body_id, pieces_text)
 	var/list/body = tailoring_body(body_id)
 	if (!body)
@@ -348,12 +329,10 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return cost
 
 // The body, every chosen piece and every dye must be known.
-/// Returns TRUE when H is allowed to make the given design.
 /proc/tailoring_design_allowed(mob/living/human/H, body_id, pieces_text, colors_text)
 	return tailoring_body(body_id) && !tailoring_missing_node(H, body_id, pieces_text, colors_text)
 
 // Names the knowledge a design still needs, or null when it is all known.
-/// Returns the first knowledge node H lacks for the design, or null if they know them all.
 /proc/tailoring_missing_node(mob/living/human/H, body_id, pieces_text, colors_text)
 	var/list/body = tailoring_body(body_id)
 	if (!body)
@@ -371,7 +350,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return null
 
 // Body parts the body and its chosen pieces cover.
-/// Returns the body part coverage flags of a body plus its chosen pieces.
 /proc/tailoring_design_covers(body_id, pieces_text)
 	var/list/body = tailoring_body(body_id)
 	if (!body)
@@ -383,7 +361,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 			covers |= info[3]
 	return covers
 
-/// Returns pieces_text with the option label set to value, unchanged if invalid.
 /proc/tailoring_set_piece(body_id, pieces_text, label, value)
 	var/list/chosen = tailoring_pieces(body_id, pieces_text)
 	var/list/body = tailoring_body(body_id)
@@ -393,7 +370,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	chosen[label] = value
 	return tailoring_pieces_text(chosen)
 
-/// Returns the garment body data for body_id, or null.
 /proc/tailoring_body(body_id)
 	if (!istext(body_id))
 		return null
@@ -401,7 +377,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return C[body_id]
 
 // The worn and loose icon files for a body's slot.
-/// Returns the icon file for a body, worn or as an item.
 /proc/tailoring_art(list/body, worn)
 	if (body["art"] == "tailoring")
 		return worn ? 'icons/mob/tailoring.dmi' : 'icons/obj/clothing/tailoring.dmi'
@@ -412,7 +387,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return worn ? 'icons/mob/uniform.dmi' : 'icons/obj/clothing/uniforms.dmi'
 
 // "Body" first, then the pattern pieces in drawing order.
-/// Returns the list of colourable part labels for a body.
 /proc/tailoring_piece_labels(list/body)
 	var/list/labels = list("Body")
 	var/list/panels = body["panels"]
@@ -422,12 +396,10 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		labels += options
 	return labels
 
-/// Returns TRUE when H knows the node needed for body_id.
 /proc/tailoring_body_allowed(mob/living/human/H, body_id)
 	var/list/body = tailoring_body(body_id)
 	return body && crafting_node_allowed(H, body["node"])
 
-/// Returns the player facing name of the equipment slot a body occupies.
 /proc/tailoring_slot_name(list/body)
 	switch (body["slot"])
 		if ("suit")
@@ -443,7 +415,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return "clothing"
 
 // Bodies this person knows how to cut from this material, as display name -> id.
-/// Returns an assoc list of menu labels to body ids that H can make from fabric_kind.
 /proc/tailoring_known_bodies(mob/living/human/H, fabric_kind = "cloth")
 	var/list/known = list()
 	var/list/C = tailoring_bodies()
@@ -454,7 +425,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return known
 
 // Opaque RGB only: transparent or malformed input must never hide the garment.
-/// Returns TRUE when value is a valid hash prefixed hex colour of seven characters.
 /proc/tailoring_color_valid(value)
 	if (!istext(value) || length(value) != 7 || copytext(value, 1, 2) != "#")
 		return FALSE
@@ -464,7 +434,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	return TRUE
 
 // The design's colours fitted to the body: one per label, white where unset.
-/// Parses colors_text into one valid colour per part of the body, defaulting to white.
 /proc/tailoring_colors(body_id, colors_text)
 	var/list/body = tailoring_body(body_id)
 	if (!body)
@@ -477,7 +446,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		colors += tailoring_color_valid(value) ? lowertext(value) : "#ffffff"
 	return colors
 
-/// Returns TRUE when the body, colours and chosen pieces form a valid design.
 /proc/tailoring_design_valid(body_id, colors_text, pieces_text = null)
 	var/list/body = tailoring_body(body_id)
 	if (!body)
@@ -504,7 +472,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 
 // The coloured body, then each coloured piece, then uncoloured fixed parts.
 // The same list drives the loose item, the worn sprite and the preview.
-/// Builds the list of tinted image layers for a design, worn or as an item.
 /proc/tailoring_layers(body_id, colors_text, worn = FALSE, pieces_text = null, fabric_kind = null)
 	if (!tailoring_design_valid(body_id, colors_text, pieces_text))
 		return list()
@@ -536,7 +503,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		layers += image(icon = art, icon_state = state)
 	return layers
 
-/// Returns colors_text with the colour at index set to value, unchanged if invalid.
 /proc/tailoring_set_color(body_id, colors_text, index, value)
 	var/list/colors = tailoring_colors(body_id, colors_text)
 	if (!colors || index < 1 || index > colors.len || !tailoring_color_valid(value))
@@ -835,7 +801,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	tailoring_named_items -= src
 	return ..()
 
-/// Returns the garment item type that a body produces.
 /proc/tailoring_garment_type(list/body)
 	if (body["garment"])
 		return body["garment"]
@@ -863,7 +828,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 	layer = 20
 	mouse_opacity = 0
 
-/// Removes the tailoring design preview from the client's screen.
 /client/proc/hide_tailoring_preview()
 	if (!tailoring_preview)
 		return
@@ -872,7 +836,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		qdel(T)
 	tailoring_preview = null
 
-/// Shows a four facing preview of the design on the client's screen. Returns FALSE if the design is invalid.
 /client/proc/show_tailoring_preview(body_id, colors_text, pieces_text = null, fabric_kind = null)
 	hide_tailoring_preview()
 	var/list/body = tailoring_body(body_id)
@@ -1176,7 +1139,6 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 		to_chat(user, "Design: [body["name"]]. The cut pieces are ready to sew.")
 
 // Projects and dresses from the earlier dress-only version restore as tailoring.
-/// Converts an old style dress cut and colours into the new body id and colours text, or null.
 /proc/tailoring_legacy_dress(cut, primary, secondary, accent)
 	var/list/ids = list("Layered" = "layered_dress", "Buttoned" = "buttoned_dress", "Laced" = "laced_dress")
 	var/body_id = ids[cut]
@@ -1237,12 +1199,10 @@ var/global/list/tailoring_dye_tiers = tailoring_dye_tiers_table()
 var/global/list/tailoring_named_items = list()
 var/global/list/tailoring_name_block_list = null
 
-/// Registers a named tailored item so its design name can be found later.
 /proc/tailoring_register(obj/item/I)
 	if (istype(I) && !QDELETED(I) && ("design_name" in I.vars) && I.vars["design_name"])
 		tailoring_named_items |= I
 
-/// Sanitises a design name and returns it, or null when it is invalid or too short.
 /proc/tailoring_clean_name(text)
 	if (!istext(text))
 		return null
@@ -1251,7 +1211,6 @@ var/global/list/tailoring_name_block_list = null
 		return null
 	return text
 
-/// Returns the list of ckeys barred from naming designs, loading it from the saved file on first use.
 /proc/tailoring_name_blocks()
 	if (!tailoring_name_block_list)
 		tailoring_name_block_list = list()
@@ -1265,11 +1224,9 @@ var/global/list/tailoring_name_block_list = null
 						tailoring_name_block_list |= ckey(key)
 	return tailoring_name_block_list
 
-/// Returns TRUE when key is barred from naming designs.
 /proc/tailoring_name_blocked(key)
 	return key && (ckey(key) in tailoring_name_blocks())
 
-/// Adds or removes key from the design naming block list and saves it.
 /proc/tailoring_set_name_block(key, blocked)
 	key = ckey(key)
 	if (!key)
@@ -1284,7 +1241,6 @@ var/global/list/tailoring_name_block_list = null
 
 // "Body" and each panel with its colour, then each piece option's chosen
 // variant; options left plain are not listed.
-/// Returns a text description of a design's parts, colours and chosen pieces.
 /proc/tailoring_describe(body_id, colors_text, pieces_text)
 	var/list/body = tailoring_body(body_id)
 	var/list/labels = tailoring_piece_labels(body)
@@ -1304,7 +1260,6 @@ var/global/list/tailoring_name_block_list = null
 		lines += "<font color='[colors[i]]'>&#9632;</font> [text][dye ? " ([dye])" : ""]"
 	return jointext(lines, ", ")
 
-/// Tells user which garment body an item is and who designed it.
 /proc/tailoring_examine_credit(mob/user, body_id, maker)
 	var/list/body = tailoring_body(body_id)
 	if (!body)
@@ -1372,12 +1327,10 @@ var/global/list/tailoring_name_block_list = null
 	to_chat(user, SPAN_NOTICE("You copy the [design_name ? "\"[design_name]\"" : body["name"]] [source] onto the project. It needs [body_cost()] fabric."))
 	return TRUE
 
-/// Waits for the human to trace a pattern from source, scaled by tailor skill. Returns the do_after result.
 /mob/living/human/proc/tailoring_trace_wait(obj/item/source)
 	return do_after(src, trade_time(src, TAILORING_TRACE_TIME, "tailor"), source)
 
 // Traces a design onto a blank sheet the user holds, which becomes a pattern.
-/// Traces a finished design from source onto a blank sheet of paper held by user. Returns TRUE on success.
 /proc/tailoring_trace_pattern(mob/living/human/user, obj/item/weapon/paper/sheet, obj/item/source, body_id, colors_text, design_name, maker, author, pieces_text = null)
 	if (!istype(user) || !recipe_blank_paper(sheet) || sheet.loc != user || !source)
 		return FALSE
@@ -1474,14 +1427,12 @@ var/global/list/tailoring_name_block_list = null
 // Account key -> list of saved designs, each list("body" = ..., "colors" = ..., ...).
 var/global/list/tailoring_books = list()
 
-/// Returns the save file path of a player's tailoring pattern book, or null for an empty key.
 /proc/tailoring_book_path(key)
 	key = ckey(key)
 	if (!key)
 		return null
 	return "[get_player_notes_file_dir()][copytext(key, 1, 2)]/[key]/tailoring_patterns.sav"
 
-/// Builds a pattern book entry list from a valid design, or null when the design is invalid.
 /proc/tailoring_book_entry(body_id, colors_text, pieces_text, design_name, maker, author)
 	if (!tailoring_design_valid(body_id, colors_text, pieces_text))
 		return null
@@ -1492,7 +1443,6 @@ var/global/list/tailoring_books = list()
 
 // The account's book, read once from disk; entries that no longer fit the
 // catalogue are dropped.
-/// Returns the player's tailoring pattern book list, loading it from disk and caching it on first use.
 /proc/tailoring_book(key)
 	key = ckey(key)
 	if (!key)
@@ -1517,7 +1467,6 @@ var/global/list/tailoring_books = list()
 	tailoring_books[key] = book
 	return book
 
-/// Saves the player's pattern book to disk. Returns TRUE on success.
 /proc/tailoring_book_write(key)
 	key = ckey(key)
 	var/list/book = tailoring_books[key]
@@ -1530,7 +1479,6 @@ var/global/list/tailoring_books = list()
 	S["designs"] << book
 	return TRUE
 
-/// Returns TRUE when two pattern book entries match in every compared field.
 /proc/tailoring_book_same(list/A, list/B)
 	for (var/field in TAILORING_BOOK_FIELDS)
 		if (A[field] != B[field])
@@ -1538,7 +1486,6 @@ var/global/list/tailoring_books = list()
 	return TRUE
 
 // Adds a design; returns the entry, "full", "duplicate" or null when invalid.
-/// Adds a design to the player's pattern book. Returns the new entry, or "duplicate", "full" or null on failure.
 /proc/tailoring_book_add(key, body_id, colors_text, pieces_text, design_name, maker, author)
 	var/list/book = tailoring_book(key)
 	var/list/entry = tailoring_book_entry(body_id, colors_text, pieces_text, design_name, maker, author)
@@ -1553,7 +1500,6 @@ var/global/list/tailoring_books = list()
 	tailoring_book_write(key)
 	return entry
 
-/// Adds a design to the pattern book and tells user the outcome. Returns TRUE when it was added.
 /proc/tailoring_book_add_feedback(mob/user, key, body_id, colors_text, pieces_text, design_name, maker, author)
 	var/result = tailoring_book_add(key, body_id, colors_text, pieces_text, design_name, maker, author)
 	if (result == "full")
@@ -1566,7 +1512,6 @@ var/global/list/tailoring_books = list()
 		to_chat(user, SPAN_WARNING("There is no finished design to note down."))
 	return islist(result)
 
-/// Removes entry from the player's pattern book and saves it. Returns TRUE on success.
 /proc/tailoring_book_remove(key, list/entry)
 	var/list/book = tailoring_book(key)
 	if (!book || !(entry in book))
@@ -1575,7 +1520,6 @@ var/global/list/tailoring_books = list()
 	tailoring_book_write(key)
 	return TRUE
 
-/// Returns the display label of a pattern book entry: its design name and garment, or just the garment.
 /proc/tailoring_book_label(list/entry)
 	var/list/body = tailoring_body(entry["body"])
 	var/garment = body ? body["name"] : "garment"
@@ -1641,7 +1585,6 @@ var/global/list/tailoring_books = list()
 // Design codes (design_codes.dm): C13CLOTH/1/<body>/<colours>/<pieces>/<name>.
 // Colours are hex without "#" joined by ".", pieces are the 1-based variant
 // number of every option, and the name has "_" for spaces; "-" is empty.
-/// Encodes a valid design as a shareable design code text, or null when invalid.
 /proc/tailoring_design_code(body_id, colors_text, pieces_text, design_name)
 	if (!tailoring_design_valid(body_id, colors_text, pieces_text))
 		return null
@@ -1664,7 +1607,6 @@ var/global/list/tailoring_books = list()
 	return "C13CLOTH/1/[body_id]/[colours.len ? jointext(colours, ".") : "-"]/[numbers.len ? jointext(numbers, ".") : "-"]/[name_field]"
 
 // A clothing code -> list("body", "colors", "pieces", "name"), or null.
-/// Parses a shared design code and returns the design it describes, or null when it is malformed.
 /proc/tailoring_parse_design_code(code)
 	var/list/F = design_code_fields(code, "CLOTH")
 	if (!F || F.len != 4)
@@ -1716,7 +1658,6 @@ var/global/list/tailoring_books = list()
 	return TRUE
 
 // Staff panel: every named design in the world, its designer and account.
-/// Returns TRUE when the client is an admin or moderator who may manage clothing designs.
 /proc/tailoring_admin_allowed(client/C)
 	return C && C.holder && (C.holder.rights & (R_ADMIN|R_MOD))
 
@@ -1724,7 +1665,6 @@ var/global/datum/tailoring_admin_panel/tailoring_admin = new
 
 /datum/tailoring_admin_panel
 
-/// Admin verb: opens the panel listing player-named clothing designs, to rename or clear them and block naming.
 /client/proc/admin_clothing_designs()
 	set category = "Admin"
 	set name = "Clothing Designs"
@@ -1733,7 +1673,6 @@ var/global/datum/tailoring_admin_panel/tailoring_admin = new
 		return
 	tailoring_admin.open(src)
 
-/// Shows the clothing design management page to admin C.
 /datum/tailoring_admin_panel/proc/open(client/C)
 	if (!tailoring_admin_allowed(C))
 		return
@@ -1797,7 +1736,6 @@ var/global/datum/tailoring_admin_panel/tailoring_admin = new
 			message_admins("[key_name_admin(C)] [blocked ? "stopped" : "allowed"] [key] [blocked ? "from naming" : "to name"] clothing designs.")
 	open(C)
 
-/// Sets or clears the design name on item I and refreshes its appearance and name registration.
 /proc/tailoring_apply_name(obj/item/I, new_name)
 	I.vars["design_name"] = new_name
 	if (istype(I, /obj/item/clothing))

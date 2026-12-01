@@ -179,6 +179,8 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 /// Returns the lines of text describing treaty id with its signatures.
 /proc/treaty_text(id, list/T)
 	var/list/lines = list("<b>Treaty [id]: [html_encode(T["title"])]</b> ([T["status"]])", "Between [html_encode(treaty_parties_text(T))].", html_encode(T["terms"]))
+	if (T["extradition"])
+		lines += "Extradition: the parties' courts honour each other's warrants, exiles and civil judgments."
 	for (var/party in T["parties"])
 		var/list/sign = T["parties"][party]
 		lines += islist(sign) ? "Signed for [html_encode(party)] by [html_encode(sign[1])], [faction_seal_date(sign[2])]." : "Not yet signed for [html_encode(party)]."
@@ -327,6 +329,7 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 	if (!length(terms))
 		to_chat(src, SPAN_WARNING("A treaty needs terms of at most [TREATY_TERMS_MAX] letters."))
 		return
+	var/extradition = WWinput(src, "Add an extradition clause? The parties' courts would honour each other's warrants, exiles and civil judgments.", "Draft a treaty", "No", list("Yes", "No")) == "Yes"
 	if (civilization != faction || !map.faction_power(src, faction, "diplomacy"))
 		return
 	var/id = map.treaty_draft(faction, parties, title, terms, real_name)
@@ -334,6 +337,9 @@ var/global/list/treaty_statuses = list("draft", "in force", "refused", "renounce
 		to_chat(src, SPAN_WARNING("The register holds no more treaties in draft or in force."))
 		return
 	var/list/T = map.treaty_get(id)
+	if (extradition)
+		T["extradition"] = TRUE
+		map.treaty_note(T, "It carries an extradition clause.")
 	map.treaty_announce(T, "[faction] proposes a treaty, [title], to [treaty_parties_text(T)]. Use Faction Treaties to read and sign it.")
 	log_game("[key_name(src)] drafted treaty [id] for [faction]: [title].")
 

@@ -228,7 +228,7 @@
 /// Returns the sentences a judge may pass under law given present.
 /proc/justice_hearing_sentences(list/law, present, mob/living/human/judge = null)
 	. = list()
-	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry", "Brand"))
+	for (var/sentence in list("Warning", "Fine", "Confiscation", "Custody", "Pillory", "Exile", "Outlawry", "Brand", "Death"))
 		if (!justice_remedy_within(law, sentence))
 			continue
 		if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Brand")))
@@ -363,14 +363,18 @@
 	if (!id)
 		return
 	var/list/held = justice_held_evidence()
+	var/list/case_row = map.justice_case(faction, id)
+	var/list/records = justice_incident_evidence(faction, case_row["account"]) // faction_witness.dm
 	var/list/choices = list("A plain note (no evidence presented)")
 	if (held.len)
 		choices += "The evidence in my hands"
+	if (records.len)
+		choices += "The court's witness records of the accused"
 	var/how = WWinput(src, "What do you enter? Entries cannot be changed once filed.", "Case [id]", "Cancel", choices + "Cancel")
 	if (!(how in choices))
 		return
 	var/text = justice_text_clean(player_input(src, how == "The evidence in my hands" ? "A note beside the evidence (optional):" : "Your note:", "Case [id]", "", "text", null, TRUE))
-	if (how != "The evidence in my hands" && !length(text))
+	if (how == "A plain note (no evidence presented)" && !length(text))
 		return
 	if (civilization != faction || !justice_can_judge(faction, src, "criminal"))
 		return
@@ -378,6 +382,10 @@
 	if (how == "The evidence in my hands")
 		for (var/obj/item/I in justice_held_evidence())
 			evidence += list(I.court_evidence)
+		if (!evidence.len)
+			return
+	if (how == "The court's witness records of the accused")
+		evidence = justice_incident_evidence(faction, case_row["account"])
 		if (!evidence.len)
 			return
 	if (map.justice_case_enter(faction, id, real_name, justice_judge_account(), text, evidence))
@@ -465,6 +473,8 @@
 	var/list/items = null
 	if (verdict == found)
 		var/list/sentences = civil ? justice_civil_remedies(C["law"], present) : justice_hearing_sentences(C["law"], present, src)
+		if (("Death" in sentences) && justice_death_refusal(faction, C)) // faction_death.dm
+			sentences -= "Death"
 		sentence = WWinput(src, "The [civil ? "remedy" : "sentence"]? This law allows up to [lowertext(C["law"]["max"])][present ? "" : "; the accused is absent"].", "Hearing", sentences[1], sentences)
 		if (!(sentence in sentences))
 			return
@@ -507,6 +517,9 @@
 	present = A && !QDELETED(A) && get_dist(src, A) <= JUSTICE_CASE_RANGE && faction_roster_account(A) == C["account"]
 	if (!present && (sentence in list("Confiscation", "Custody", "Pillory", "Return of goods", "Brand")))
 		to_chat(src, SPAN_WARNING("[C["name"]] is no longer before the court."))
+		return
+	if (sentence == "Death" && justice_death_refusal(faction, C))
+		to_chat(src, SPAN_WARNING("No death sentence: [justice_death_refusal(faction, C)]."))
 		return
 	var/obj/item/weapon/branding_iron/iron = get_active_hand()
 	if (sentence == "Brand" && (!istype(iron) || !iron.is_branding_hot()))
@@ -624,6 +637,10 @@
 			return "to forfeit [english_list(names)]"
 		if ("Exile")
 			return map.justice_sentence(court, C["account"], C["name"], C["law"]["text"], "Exile", amount, real_name)
+		if ("Death")
+			map.justice_death_sentence(court, C["account"], C["name"], C["law"]["text"], real_name) // faction_death.dm
+			put_in_hands(justice_death_warrant(get_turf(src), court, C["account"], C["name"], C["law"]["text"], real_name))
+			return "sentenced to death: marked for death for [justice_death_days()] days once the death warrant is served on them in person"
 		if ("Brand")
 			if (!justice_apply_brand(court, A)) // faction_binding.dm
 				return "sentenced to a brand, but it was not carried out"

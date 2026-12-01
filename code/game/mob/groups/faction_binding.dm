@@ -64,9 +64,10 @@
 	if (!map || !account || !T)
 		return null
 	for (var/court in justice_courts_at(T))
-		var/list/R = map.justice_record(court)
-		if (justice_row_live(R["exiles"][account], 3))
-			return court
+		for (var/exiler in list(court) + justice_extradition_partners(court)) // treaty partners honour exiles (faction_death.dm)
+			var/list/R = map.justice_record(exiler)
+			if (justice_row_live(R["exiles"][account], 3))
+				return exiler
 	return null
 
 // The court whose outlaw account is at T (an exile overstaying counts), or null.
@@ -90,8 +91,11 @@
 	var/account = faction_roster_account(H)
 	if (!account || !map)
 		return FALSE
-	var/list/R = map.justice_record(faction)
-	return justice_row_live(R["exiles"][account], 3)
+	for (var/exiler in list(faction) + justice_extradition_partners(faction))
+		var/list/R = map.justice_record(exiler)
+		if (justice_row_live(R["exiles"][account], 3))
+			return TRUE
+	return FALSE
 
 // Building, stalls (faction_permits.dm), beds (bed_return.dm) and province stake.
 /// Returns a refusal message when H is exiled from the land at T, or null.
@@ -107,6 +111,8 @@
 /proc/justice_binding_tick()
 	if (!map)
 		return
+	justice_signal_tick() // faction_witness.dm
+	justice_ledger_tick() // faction_death.dm
 	var/list/exiled = list()
 	var/list/S = map.justice_state()
 	for (var/court in S)
@@ -295,6 +301,7 @@
 				. += "[H.real_name] bears the court mark of [justice_court_name(court)] for [R["marks"][account][2]]."
 	if (H.justice_brand)
 		. += "[H.real_name] has a brand scarred into one cheek."
+	. += justice_known_lines(H, viewer) // faction_death.dm
 
 #undef JUSTICE_MARK_DAYS
 #undef JUSTICE_FINE_DAYS

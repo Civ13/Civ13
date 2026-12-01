@@ -385,7 +385,7 @@
 	var/obj/structure/closet/box = null
 	for (var/obj/structure/closet/X in range(1, src))
 		var/list/plot = map.land_plot_at(get_turf(X))
-		if (!plot || !justice_binds(court, get_turf(X)))
+		if (!plot || !justice_binds_or_partner(court, get_turf(X))) // treaty partners honour judgments (faction_death.dm)
 			continue
 		var/list/LS = map.land_state()
 		var/list/plots = LS[plot[1]]

@@ -104,6 +104,8 @@
 		return "[src] is not dead."
 	if (istype(src, /mob/living/human/corpse) || !species)
 		return "[src] is beyond any help."
+	if (justice_executed) // faction_death.dm
+		return "[src] died marked for death by a court and is beyond any help."
 	if (!species.has_organ["heart"])
 		return "[src] has no heartbeat to restart."
 	var/obj/item/organ/external/head = organs_by_name["head"]

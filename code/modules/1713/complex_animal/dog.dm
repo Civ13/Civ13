@@ -71,7 +71,6 @@
 	dog_mob_list -= src
 	..()
 
-/// Verb that lets the player give this animal a name.
 /mob/living/simple_animal/verb/name_pet()
 	set category = null
 	set name = "Name"
@@ -108,7 +107,6 @@
 				name = sanitize(_name, 50)
 				return
 	return
-/// Returns TRUE when H's rank is one of ranks and may command this dog.
 /mob/living/simple_animal/complex_animal/dog/proc/check_can_command(var/list/ranks, var/mob/living/human/H)
 	if (!islist(ranks))
 		. = list()
@@ -213,7 +211,6 @@
 // parse messages that people say (WIP)
 	// needs faction, friendly, etc support
 	// commands list needs to be filled
-/// Handles message spoken by H as a command to the dog when it ends with an exclamation mark.
 /mob/living/simple_animal/complex_animal/dog/proc/hear_command(var/message, var/mob/living/human/H)
 	if (!faction)
 		return
@@ -318,28 +315,24 @@
 	return TRUE
 
 // "frontend" procs
-/// Puts the dog in attack mode on command from H.
 /mob/living/simple_animal/complex_animal/dog/proc/attack(var/mob/living/human/H)
 	if (!(attack_mode == "attack"))
 		visible_message("<span class = 'warning'>\The [src] looks around aggressively.</span>")
 	attack_mode = "attack"
 	onModeChange()
 
-/// Puts the dog in kill mode on command from H.
 /mob/living/simple_animal/complex_animal/dog/proc/kill(var/mob/living/human/H)
 	if (!(attack_mode == "kill"))
 		visible_message("<span class = 'warning'>\The [src] looks around murderously.</span>")
 	attack_mode = "kill"
 	onModeChange()
 
-/// Puts the dog in guard mode on command from H.
 /mob/living/simple_animal/complex_animal/dog/proc/guard(var/mob/living/human/H)
 	if (!(attack_mode == "guard"))
 		visible_message("<span class = 'warning'>\The [src] starts guarding their domain.</span>")
 	attack_mode = "guard"
 	onModeChange()
 
-/// Makes the dog start patrolling on command from H.
 /mob/living/simple_animal/complex_animal/dog/proc/patrol(var/mob/living/human/H)
 	if (!patrolling)
 		visible_message("<span class = 'warning'>\The [src] starts patrolling.</span>")
@@ -348,7 +341,6 @@
 	wander_probability = 80
 	onModeChange()
 
-/// Makes the dog stop patrolling on command from H.
 /mob/living/simple_animal/complex_animal/dog/proc/stop_patrol(var/mob/living/human/H)
 	if (patrolling)
 		visible_message("<span class = 'warning'>\The [src] stops patrolling.</span>")
@@ -360,7 +352,6 @@
 /mob/living/simple_animal/complex_animal/dog/persistence_runtime_var(key)
 	return key == "bite_order_epoch" || ..()
 
-/// Makes the dog calm and passive on command from H.
 /mob/living/simple_animal/complex_animal/dog/proc/passive(var/mob/living/human/H)
 	if (attack_mode != -1)
 		visible_message("<span class = 'notice'>\The [src] looks calm.</span>")
@@ -372,7 +363,6 @@
 	if (H && !following)
 		follow(H)
 
-/// Makes the dog stop everything it was doing on command from H.
 /mob/living/simple_animal/complex_animal/dog/proc/stop(var/mob/living/human/H)
 	passive()
 	stop_patrol()
@@ -380,7 +370,6 @@
 	if (H && !following)
 		follow(H)
 
-/// Makes the dog follow H.
 /mob/living/simple_animal/complex_animal/dog/proc/follow(var/mob/living/human/H)
 	visible_message("<span class = 'notice'>\The [src] starts following [H].</span>")
 	if (following)
@@ -390,7 +379,6 @@
 	walking_to = H
 	following = H
 
-/// Makes the dog stop following, optionally announcing it.
 /mob/living/simple_animal/complex_animal/dog/proc/stop_following(var/mob/living/human/H, var/message = TRUE)
 	if (following)
 		if (message)
@@ -398,21 +386,18 @@
 		walking_to = null
 		following = null
 
-/// Makes the dog prefer following over attacking enemies.
 /mob/living/simple_animal/complex_animal/dog/proc/prioritize_following(var/mob/living/human/H)
 	var/o_prioritizes = prioritizes
 	prioritizes = "following"
 	if (o_prioritizes != prioritizes)
 		visible_message("<span class = 'notice'>\The [src] will no longer attack enemies when it is following somebody.</span>")
 
-/// Makes the dog prefer attacking over following.
 /mob/living/simple_animal/complex_animal/dog/proc/prioritize_attacking(var/mob/living/human/H)
 	var/o_prioritizes = prioritizes
 	prioritizes = "attacking"
 	if (o_prioritizes != prioritizes)
 		visible_message("<span class = 'notice'>\The [src] will no longer follow you when it is attacking somebody.</span>")
 
-/// Makes the dog reassess the humans in view after its attack mode changed.
 /mob/living/simple_animal/complex_animal/dog/proc/onModeChange()
 	for (var/mob/living/human/H in view(10, src))
 		onHumanMovement(H)
@@ -487,7 +472,6 @@
 					CheckForExplosives()
 // Contraband checking
 
-/// Makes the dog react to item I when it smells contraband.
 /mob/living/simple_animal/complex_animal/dog/proc/CheckForContraband(var/obj/item/I)
 	var/message = "It smells contraband nearby"
 	if (!I)
@@ -499,7 +483,6 @@
 			next_bork = world.time + 500
 			return
 
-/// Makes the dog bark when it detects an armed explosive nearby.
 /mob/living/simple_animal/complex_animal/dog/proc/CheckForExplosives()
 	if (prob(20) && world.time >= next_bork)
 		visible_message ("<span class = 'warning'>\The [src] starts barking! It detects an armed explosive in the near 3 tiles!</span>")
@@ -511,17 +494,14 @@
 
 
 // Timers belong to the attack order in force when they were scheduled.
-/// Queues a bite on H after delay, only if the dog's orders have not changed since.
 /mob/living/simple_animal/complex_animal/dog/proc/queue_bite(mob/living/human/H, delay, autonomous_only = FALSE)
 	addtimer(CALLBACK(src, PROC_REF(bite_if_current), H, bite_order_epoch, autonomous_only), delay)
 
-/// Bites H if the dog is still under the order epoch it was queued in.
 /mob/living/simple_animal/complex_animal/dog/proc/bite_if_current(mob/living/human/H, order_epoch, autonomous_only)
 	if (QDELETED(src) || QDELETED(H) || order_epoch != bite_order_epoch || (autonomous_only && client))
 		return
 	shred(H)
 
-/// Makes the dog bite H when in range, subject to a cooldown.
 /mob/living/simple_animal/complex_animal/dog/proc/shred(var/mob/living/human/H)
 	if (stat == CONSCIOUS && !resting && H.stat != DEAD && H.getBruteLoss() <= 500)
 		if (world.time >= next_shred)
@@ -541,7 +521,6 @@
 				queue_bite(H, 20, TRUE)
 
 /*
-/// Makes the dog leap at H after a short wind-up.
 /mob/living/simple_animal/complex_animal/dog/proc/pounce(var/mob/living/human/H)
 	// Prepare to leap.
 	visible_message(SPAN_WARNING("\The [src] prepares to pounce on [H]!"))
@@ -598,7 +577,6 @@
 					D.enemies |= H
 					D.onHumanMovement(H)
 
-/// Returns TRUE when H should be treated as hostile by this dog.
 /mob/living/simple_animal/complex_animal/dog/proc/hostileCheck(var/mob/living/human/H)
 	if (!H.original_job)
 		return TRUE
@@ -617,7 +595,6 @@
 			. = faction != H.original_job.base_type_flag()
 
 /* check if we should go after an enemy */
-/// Returns TRUE when the dog should attack H, an enemy who entered its area.
 /mob/living/simple_animal/complex_animal/dog/proc/shouldGoAfter(var/mob/living/human/H)
 	. = FALSE // when can we attack random enemies who enter our area
 	if (attack_mode == "kill")

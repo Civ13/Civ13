@@ -24,7 +24,6 @@ var/global/list/instrument_beats = null // "\ref[instrument]" = list(time, turf,
 var/global/list/instrument_live_windows = null // ckey = list(window start, notes)
 
 // "C#3" -> semitones above C0, or null for anything that is not a note.
-/// Converts a note name such as Cn3 to a semitone index. Returns null if the note is invalid.
 /proc/instrument_note_semitone(note)
 	if (!istext(note) || length(note) != 3)
 		return null
@@ -39,7 +38,6 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	return semitone
 
 // The instrument's samples indexed by semitone + 1, built once per type.
-/// Returns the semitone-indexed sound table for instrument I, building and caching it from samples on first use.
 /proc/instrument_sample_table(obj/I, list/samples)
 	var/list/table = instrument_sample_tables["[I.type]"]
 	if (table)
@@ -54,7 +52,6 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 
 // Plays one note to every player in earshot. A note without its own sample uses
 // the nearest sample, retuned by changing its playback rate.
-/// Plays note on instrument I using the nearest available sample, retuned if needed. Returns FALSE if it cannot play.
 /proc/instrument_play_note(obj/I, note, list/samples)
 	var/target = instrument_note_semitone(note)
 	if (isnull(target))
@@ -89,7 +86,6 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 // Everyone in earshot of I for this beat. Every note of a chord is played in
 // the same tick, so the hearers() scan runs once per beat, not once per note.
 // Returns null once the beat already holds INSTRUMENT_CHORD_MAX notes.
-/// Returns the list of mobs that hear a note from instrument I at source, or null when the chord limit is reached.
 /proc/instrument_listeners(obj/I, turf/source)
 	var/key = "\ref[I]"
 	var/list/beat = LAZYACCESS(instrument_beats, key)
@@ -109,13 +105,11 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	return heard
 
 // Only players are sent notes: a mob without a client has nothing to play them on.
-/// Returns TRUE when this mob can hear instrument notes, which is true for mobs with a client.
 /mob/proc/hears_instruments()
 	return client != null
 
 // MIDI note number (60 is middle C, C4) to a note name such as "C#4", or null
 // outside the instrument range.
-/// Converts a MIDI note number to an instrument note name. Returns null if out of range.
 /proc/instrument_midi_note_name(number)
 	if (!isnum(number) || number != round(number))
 		return null
@@ -129,7 +123,6 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 // point for live input (its callers answer a client's request): only the one holding the instrument (or standing at
 // a fixed one) may play it, at most INSTRUMENT_LIVE_RATE notes a second, and a
 // chord is capped like a written song's.
-/// Plays a single live MIDI note on instrument I for user. Returns TRUE when the note was played.
 /proc/instrument_live_note(obj/I, mob/user, number)
 	if (!I || !user || user.stat || user.restrained())
 		return FALSE
@@ -159,18 +152,15 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	var/list/lines = new()
 	var/tempo = 5
 
-/// Returns TRUE when line_number is a valid line of this song.
 /datum/song/proc/has_line(line_number)
 	return line_number >= 1 && line_number <= lines.len
 
-/// Returns TRUE when instrument I can be played by holder (anchored if a structure, otherwise held by a living mob).
 /proc/instrument_ready(obj/I, atom/holder)
 	if (istype(I, /obj/structure))
 		return I.anchored
 	return isliving(holder)
 
 // Redraws the song panel for everyone using the instrument.
-/// Refreshes the open instrument panel for everyone using instrument I.
 /proc/instrument_refresh(obj/I)
 	if (istype(I, /obj/structure))
 		I.updateUsrDialog()
@@ -180,7 +170,6 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 		if (M.client && M.using_object == I)
 			held.attack_self(M)
 
-/// Plays instrument I's song line by line, honouring repeats, until it ends or is stopped.
 /proc/instrument_playsong(obj/I)
 	var/datum/song/song = I:song
 	do
@@ -227,14 +216,12 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	if (istype(I, /obj/structure))
 		I.updateUsrDialog()
 
-/// Opens the instrument panel for user for a held instrument if they are able to use it.
 /proc/instrument_open_held_panel(obj/item/instrument, mob/user, title, window, max_lines)
 	if (!isliving(user) || user.stat || user.restrained() || user.lying)
 		return
 	user.set_using_object(instrument)
 	instrument_panel(instrument, user, title, window, max_lines)
 
-/// Builds and shows the instrument control panel to user.
 /proc/instrument_panel(obj/I, mob/user, title, window, max_lines)
 	var/datum/song/song = I:song
 	var/dat = "<HEAD><TITLE>[title]</TITLE></HEAD><BODY>"
@@ -290,14 +277,12 @@ var/global/list/instrument_live_windows = null // ckey = list(window start, note
 	show_browse(user, dat, "window=[window];size=700x300")
 	onclose(user, window)
 
-/// Prompts user for one song line and returns it HTML-encoded and truncated to the line limit.
 /proc/instrument_prompt_for_line(mob/user, title, default_line)
 	var/line = html_encode(player_input(user, "Enter your line: ", title, default_line, "text", null, TRUE))
 	if (line && length(line) > MAX_CHARS_PER_LINE)
 		line = copytext(line, TRUE, MAX_CHARS_PER_LINE)
 	return line
 
-/// Handles clicks in the instrument panel for user, such as play, stop, edit and sheet music actions.
 /proc/instrument_topic(obj/I, mob/user, list/href_list, title, window, max_lines)
 	if (!in_range(I, user) || !instrument_ready(I, user) || !user.canmove || user.restrained())
 		show_browse(user, null, "window=[window];size=700x300")

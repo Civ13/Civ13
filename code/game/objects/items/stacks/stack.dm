@@ -2450,7 +2450,6 @@
 
 // Icon suffix for a stack drawn as a growing pile: "" below the first
 // threshold, then "_2", "_3"... for each threshold the amount reaches.
-/// Returns the icon suffix for a pile of amount given the size thresholds.
 /proc/pile_suffix(amount, list/thresholds)
 	. = ""
 	for (var/i = thresholds.len, i >= 1, i--)

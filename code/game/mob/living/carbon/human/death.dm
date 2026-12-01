@@ -49,6 +49,7 @@
 	water_overlay = FALSE
 	update_fire(1)
 	if (stat == DEAD) return
+	justice_on_death(src) // faction_death.dm: a court's death mark, the estate
 	note_revival_window() // before the dead forget what they knew
 	death_legacy_note(src, gibbed)
 	forget_recipe_knowledge()

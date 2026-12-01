@@ -131,6 +131,54 @@ class FactionJusticeSource(unittest.TestCase):
         for define in ('JUSTICE_MARK_DAYS', 'JUSTICE_FINE_DAYS', 'JUSTICE_EXILE_GRACE'):
             self.assertIn(f'#undef {define}', binding)
 
+    def test_crime_signals_and_testimony(self):
+        witness = read('code/game/mob/groups/faction_witness.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_binding.dm"\n#include "code\\game\\mob\\groups\\faction_witness.dm"', read('civ13.dme'))
+        self.assertIn('justice_witness_normalize(R)', self.text)
+        self.assertIn('justice_signal_tick()', read('code/game/mob/groups/faction_binding.dm'))
+        self.assertEqual(read('code/game/mob/living/carbon/human/human_defense.dm').count('justice_crime_signal('), 2)
+        self.assertIn('justice_crime_signal(H, "harm", src)', read('code/game/mob/living/carbon/human/human_attackhand.dm'))
+        self.assertIn('justice_crime_signal(user, "lockpick")', read('code/game/objects/structures/key_doors/fitted_locks.dm'))
+        self.assertIn('justice_crime_signal(H, "lockpick")', read('code/game/objects/structures/key_doors/key_door.dm'))
+        self.assertEqual(read('code/modules/1713/forensics.dm').count('justice_forensic_evidence('), 2)
+        self.assertIn('justice_incident_evidence(faction, case_row["account"])', read('code/game/mob/groups/faction_court_cases.dm'))
+        signal = witness.split('/proc/justice_crime_signal(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('justice_can_judge(court, offender, "criminal")', signal)
+        self.assertIn('JUSTICE_SIGNAL_GAP', signal)
+        self.assertIn('map.justice_signal_room(court)', signal)
+        show = witness.split('/proc/justice_signal_show(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('viewers(world.view, offender)', show)
+        self.assertIn('to_chat(offender,', show)
+        verb = witness.split('/mob/living/human/verb/write_testimony()', 1)[1].split('\n/', 1)[0]
+        self.assertIn('P.court_evidence = justice_evidence_record("witness testimony"', verb)
+        self.assertIn('justice_perjury_barred(court, account)', verb)
+        self.assertNotIn('var/global', witness)
+
+    def test_death_sentences_and_other_lands(self):
+        death = read('code/game/mob/groups/faction_death.dm')
+        self.assertIn('#include "code\\game\\mob\\groups\\faction_witness.dm"\n#include "code\\game\\mob\\groups\\faction_death.dm"', read('civ13.dme'))
+        self.assertIn('justice_death_normalize(R)', self.text)
+        self.assertIn('justice_on_death(src)', read('code/game/mob/living/carbon/human/death.dm'))
+        self.assertIn('H.justice_executed', read('code/modules/research_tree/death_legacy.dm'))
+        self.assertIn('if (justice_executed)', read('code/game/mob/living/carbon/human/resuscitation.dm'))
+        travel = read('code/modules/persistence/region_travel_condition.dm')
+        for hook in ('C["court"] = justice_travel_state()', 'justice_travel_clean(C["court"])', 'justice_travel_restore(C["court"])'):
+            self.assertIn(hook, travel)
+        refusal = death.split('/proc/justice_death_refusal(', 1)[1].split('\n/', 1)[0]
+        for check in ('R["death_allowed"]', 'JUSTICE_DEATH_RANK', 'justice_case_has_evidence(C)', 'justice_death_live(C["account"])', 'JUSTICE_DEATH_PER_DAY'):
+            self.assertIn(check, refusal)
+        self.assertEqual(read('code/game/mob/groups/faction_court_cases.dm').count('justice_death_refusal(faction, C)'), 3)
+        serve = death.split('/proc/justice_serve_death(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('user.Adjacent(H)', serve)
+        self.assertIn('message_admins(', serve)
+        self.assertIn('justice_ledger_tick()', read('code/game/mob/groups/faction_binding.dm'))
+        self.assertIn('account_shared_path("court-ledger", account, "json")', death)
+        self.assertIn('T["extradition"] = TRUE', read('code/game/mob/groups/faction_treaties.dm'))
+        self.assertIn('justice_warrant_honoured(faction, account)', read('code/game/mob/groups/faction_custody.dm'))
+        self.assertIn('justice_binds_or_partner(court, get_turf(X))', read('code/game/mob/groups/faction_civil.dm'))
+        self.assertIn('justice_set_death_days(days)', read('code/modules/admin/courts_admin.dm'))
+        self.assertNotIn('var/global', death)
+
     def test_papers_escape_player_text(self):
         for proc in ('/proc/justice_warrant_text(', '/proc/justice_judgment_text('):
             body = self.text.split(proc, 1)[1].split('\n/', 1)[0]

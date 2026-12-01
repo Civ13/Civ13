@@ -612,6 +612,7 @@ var/global/list/LOCK_DEFEAT_METHODS = list("pick", "skeleton", "shim", "crack", 
 	if (prob(dex * chance_scale))
 		L.locked = FALSE
 		to_chat(user, SPAN_NOTICE("You pick the lock."))
+		justice_crime_signal(user, "lockpick") // faction_witness.dm
 		return TRUE
 	if (prob(60))
 		qdel(P)
