@@ -160,8 +160,30 @@ Val (2026-11-23): a plan can be marked out on the ground as build markers.
 - A note pinned to a tile rides on that tile's peg and keeps the peg standing
   after the tile is built, until someone pulls it.
 
+## Tracing a standing building
+
+`house_plan_trace.dm`. A blank sheet (or a house plan with no site) offers
+"Trace the building around me": after 5 seconds the 20 by 20 tiles round the
+tracer, north to the top, are drawn as the ground floor, and the sheet keeps
+the site in `peg_x`, `peg_y`, `peg_z` (with no pegs). "Trace the storey I stand
+on" then redraws the storey or cellar the tracer stands in; "Forget the site"
+clears it. A first trace must start on the ground floor.
+
+Only what the tracer can walk to is drawn: the tiles reached from where they
+stand without passing anything dense or a window frame (a shut door stops
+them), and what stands beside those tiles. A locked house traced from outside
+shows its outer walls and doors, not its rooms.
+
+Each tile maps to the nearest part: a wall by the storeys it carries without
+its braces (2 timber, 4 stone, 6 concrete), any window frame as a timber or
+stone window, any roofing by kind (other roofs read as wood), a laid floor as
+stone or concrete when it is a foundation and wood otherwise. The upper face of
+a roof is not a floor. In the cellar every open tile of the cave level is dug
+out. The probe builds the cabin and the two-storey house from their plans,
+traces them and compares every tile, and traces a dug cellar.
+
 ## Not done
 
 - The window has not been opened in a BYOND client.
 - Pegging a plan out has not been tried in a BYOND client.
-- A standing building cannot yet be drawn onto a sheet.
+- Tracing has not been tried in a BYOND client.

@@ -503,6 +503,7 @@
 #include "code\game\objects\house_plan.dm"
 #include "code\game\objects\house_plan_checks.dm"
 #include "code\game\objects\house_plan_pegs.dm"
+#include "code\game\objects\house_plan_trace.dm"
 #include "code\game\objects\house_designer.dm"
 #include "code\game\objects\storey_chimney.dm"
 #include "code\game\objects\tile_occupancy.dm"

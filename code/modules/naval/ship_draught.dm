@@ -1069,6 +1069,7 @@ var/global/list/ship_draught_decks = list(
 		options.Insert(2, DRAUGHT_EXPORT_LABEL)
 	else
 		options.Insert(2, "Draw a house on the sheet")
+		options.Insert(3, "Trace the building around me")
 		options.Insert(3, "Draw a contraption on the sheet")
 		options.Insert(3, "Draw a submarine on the sheet")
 		options.Insert(4, "Draw a vehicle on the sheet")
@@ -1093,6 +1094,8 @@ var/global/list/ship_draught_decks = list(
 		open_waterworks_designer(H)
 	else if (choice == "Draw a house on the sheet" && !draught_code)
 		open_house_designer(H)
+	else if (choice == "Trace the building around me" && !draught_code)
+		house_trace_menu(H)
 	else if (choice == "Draw a contraption on the sheet" && !draught_code)
 		open_contraption_designer(H)
 	else if (choice == "Draw a submarine on the sheet" && !draught_code)
