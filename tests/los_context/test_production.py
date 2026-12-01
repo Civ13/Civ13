@@ -1030,8 +1030,7 @@ class BlockingTreeSurface(unittest.TestCase):
             head,body=text.split('\n',1)
             for field in fields:
                 body=re.sub(r'(?<![\w./])'+field+r'\b','self.'+field,body)
-            body=body.replace('for (var/bx = min_x, bx <= max_x, bx++)','for (var/bx in inclusive_range(min_x, max_x))')
-            body=body.replace('for (var/by = min_y, by <= max_y, by++)','for (var/by in inclusive_range(min_y, max_y))')
+            body=re.sub(r'for \(var/(b[xy]) in (min_[xy]) to ([^)]+)\)', r'for (var/\1 in inclusive_range(\2, \3))', body)
             body=body.replace('"[bx],[by]"','bin_key(bx, by)')
             body=body.replace('self.tree_bounds = list()','self.tree_bounds = owner_map()')
             body=body.replace('var/datum/los_tree_bounds/R = new','var/datum/los_tree_bounds/R = new_bounds()')
@@ -1358,6 +1357,25 @@ class BlockingTreeSurface(unittest.TestCase):
                 entries=[reference_entry(0,0,*point,Q(x),Q(y)) for x,y in blockers]
                 if not any(t is not None and t<1 for t in entries):return True
         return False
+
+    def test_surface_blocker_bins_keep_endpoints_and_order(self):
+        from collections import defaultdict
+
+        m = self.model()
+        self.assertIs(m.S.surface_blockers(8, -8), m.S.blockers)
+
+        m.S.blocker_bins = defaultdict(lambda: None, {
+            "-1,-3": ["first", "second"],
+            "-1,0": ["last y"],
+            "2,-3": ["last x"],
+            "2,0": ["last x and y"],
+            "3,0": ["outside x"],
+            "2,1": ["outside y"],
+        })
+        self.assertEqual(
+            m.S.surface_blockers(8, -8),
+            ["first", "second", "last y", "last x", "last x and y"],
+        )
 
     def test_rational_visibility_oracle_with_offsets_and_binned_flat_parity(self):
         import random
