@@ -434,6 +434,15 @@ or herbs in one go, but internal bleeding still needs surgery. Any
 medical item used on a limb that is cut open on an operating surface
 takes part in the surgery instead of treating the skin.
 
+### Hospital machines
+
+**Modern Medicine** research adds four electronic hospital machines. Each is built from electronics and needs a cable coil used on it to connect it to a powered grid. The three bedside machines disconnect when the patient leaves the bed or moves away from it, and switch off if their power fails.
+
+- **X-ray machine** (8 electronics): the patient lies on a bed, an operating table or a table beside it. Each exposure prints an X-ray film showing broken bones (open or splinted), shrapnel and other objects inside the body, missing limbs and damaged organs, with where each one is. Only someone with a medical skill of 120 or more can read the film. Each exposure gives the patient a small dose of radiation.
+- **Ventilator** (6 electronics): buckle the patient into a bed beside it, then use the machine or drag it onto them. While it runs it breathes for them, even if they are unconscious or their lungs are damaged.
+- **Dialysis machine** (6 electronics): connected the same way, it steadily removes toxins and chemicals from the blood, including the build-up from damaged kidneys.
+- **Chemo pump** (4 electronics): load a beaker or a blood or IV bag and set the drip rate. It drips the contents into the patient's blood. Charcoal, potassium iodide or pentetic acid given through it also draws out extra [radiation](Guide_to_Radiation.md).
+
 ## Continued Care
 
 Without proper care, individuals may end up ill or even worse.
