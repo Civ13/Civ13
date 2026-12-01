@@ -397,8 +397,8 @@ var/global/list/los_active_contexts
 	var/max_x = los_bucket_upper(tx, 0.5)
 	var/min_y = los_bucket_lower(ty, 0.5)
 	var/max_y = los_bucket_upper(ty, 0.5)
-	for (var/bx = min_x, bx <= max_x, bx++)
-		for (var/by = min_y, by <= max_y, by++)
+	for (var/bx in min_x to max_x)
+		for (var/by in min_y to max_y)
 			var/list/bin = blocker_bins["[bx],[by]"]
 			if (bin)
 				candidates += bin
