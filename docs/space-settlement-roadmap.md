@@ -1,6 +1,6 @@
 # Space travel and off-world settlement: phased roadmap
 
-Status: **design only, nothing implemented.** Written 2026-11-05 against master
+Status: **phases 0-6 built; only the live balance pass is left.** Written 2026-11-05 against master
 `e069aae` (after #3745). Val asked (2026-11-05) for the roadmap to include going
 to space, building a base and living there, with the feature set of a
 Mars-colony simulator such as Bohemia Interactive's *Take On Mars*. No phase
@@ -293,9 +293,13 @@ come with phase 3, when there is something to save.
   20 C. Each growing plant in a module turns 0.005 of CO2 into oxygen a
   second, half a person's breathing. Power comes from the existing grid, and
   the existing solar controllers already lose output at night and in dust
-  storms (extreme weather in the barren desert climate). Not built yet: water
-  from ice (phase 5), grey water recycling, an isotope generator, and roofs
-  over modules.
+  storms (extreme weather in the barren desert climate). Built since: water
+  from ice and the water recycler (phase 6, which reclaims the occupants'
+  water, so a separate grey water loop is not needed), the radioisotope
+  generator (Orbital Flight, `orbit_station.dm`, buildable on any world), and
+  hull armour plates and point-defence turrets that stop meteorite strikes
+  (`orbit_defences.dm`). Roofs over modules are not needed: a module is a
+  sealed hull and its people are indoors for every hazard.
 
 ### Phase 4: EVA and hazards
 
@@ -363,8 +367,8 @@ come with phase 3, when there is something to save.
   CO2 and holds 20 C. On breathable ground the cabin is ignored. A cargo
   trailer (Surface Vehicles, 20 steel) is a 40-capacity crate that hitches
   to any car or rover beside it and closes up a tile behind after each move;
-  it comes loose if it falls more than 3 tiles behind. Not built: dedicated
-  survey drones (the existing drone controller works on any map).
+  it comes loose if it falls more than 3 tiles behind. Survey drones are the
+  existing drone controller, which works on any map.
 
 ### Phase 6: self-sufficiency and expansion
 
