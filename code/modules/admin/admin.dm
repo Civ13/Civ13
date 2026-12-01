@@ -146,29 +146,11 @@ proc/admin_notice(var/message, var/rights)
 
 /datum/admins/proc/game_panel()
 	if (!check_rights(R_ADMIN))	return
-
-	var/dat = {"
-		<br>
-		<center><big><b>Game Panel</b></big></center><hr>\n
-		"}
-
-	dat += {"
-		<br>
-		<A href='?src=\ref[src];create_object=1'>Create Object</A> (<A href='?src=\ref[src];quick_create_object=1'>Quick</A>)<br><br>
-		<A href='?src=\ref[src];create_turf=1'>Create Turf</A><br><br>
-		<A href='?src=\ref[src];create_mob=1'>Create Mob</A><br><br>
-		<br><br>
-		<A href='?src=\ref[src];debug_global=1'>View/Debug a Global Variable, List, or Object</A><br><br>
-		<br><br>
-		<A href='?src=\ref[src];modify_global=1'>Modify a Global Variable (may not be an object or list)</A><br><br>
-		<br><br>
-		<A href='?src=\ref[src];modify_world_var=1'>Modify a World Variable (may not be an object or list)</A><br><br>
-		"}
-
-	dat = "<html>[common_browser_style]<center><big>[dat]</big></center></html>"
-
-	usr << browse(dat, "window=admin2;size=400x500")
-	return
+	var/list/data = list("title" = "Game Panel", "subtitle" = "[map && map.title ? map.title : world.name]", "sections" = game_panel_sections())
+	var/page = file2text('code/modules/admin/game_panel.html')
+	// The JSON sits inside a script block, so "</" must not close it early.
+	page = replacetext(page, "/*GAME_PANEL_DATA*/null", replacetext(json_encode(data), "</", "<\\/"))
+	usr << browse(page, "window=admin2;size=460x670")
 
 /////////////////////////////////////////////////////////////////////////////////////////////////admins2.dm merge
 //i.e. buttons/verbs
