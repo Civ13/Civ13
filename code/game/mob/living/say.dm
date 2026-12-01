@@ -160,6 +160,8 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 		var/list/hear = hear(message_range,T)
 		if (!animal && recording_tape_recorders.len)
 			tape_recorders_hear(src, message, verb, speaking, hear)
+		if (!animal && LAZYLEN(listening_bugs))
+			listening_bugs_hear(src, message, verb, speaking, hear)
 		var/list/hearturfs = list()
 
 		for (var/I in hear)
