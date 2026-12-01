@@ -100,10 +100,11 @@
 	for (var/mob/living/M in contents)
 		. += M
 
-// TRUE while it lies on the sea layer, out in the open sea.
+// TRUE while it lies on the sea layer, out in the open sea. Docked in a
+// dived submarine's bay it is inside her, not in the sea.
 /obj/structure/submersible/proc/submerged()
 	var/turf/T = loc
-	return istype(T) && sea_layer_cell(T)
+	return istype(T) && sea_layer_cell(T) && !docked
 
 // The deepest sea zone the hull is built for; a battered hull only the shelf.
 /obj/structure/submersible/proc/depth_rating()
@@ -248,7 +249,8 @@
 	var/turf/wet = null
 	for (var/d in alldirs)
 		var/turf/T = get_step(src, d)
-		if (!T || T.density || sea_layer_cell(T))
+		// A dived submarine's deck lies on the sea layer but is dry inside.
+		if (!T || T.density || (sea_layer_cell(T) && !craft_at(T)))
 			continue
 		var/blocked = FALSE
 		for (var/atom/movable/A in T)
@@ -450,13 +452,17 @@
 	crew_message(SPAN_NOTICE("\The [src] drops out of \the [bay] into the sea."))
 	return TRUE
 
-// The nearest bay it could dock in from here.
+// The nearest bay it could dock in from here: a moon pool, or anything else
+// that gives a dock site (a large submarine's bay, naval/hull_sub_bay.dm).
 /obj/structure/submersible/proc/bay_near()
 	if (!submerged())
 		return null
 	for (var/obj/structure/habitat_core/moon_pool/P in range(SUBMERSIBLE_DOCK_RANGE, src))
 		if (!dock_refusal(P))
 			return P
+	for (var/obj/structure/O in range(SUBMERSIBLE_DOCK_RANGE, src))
+		if (O != src && !istype(O, /obj/structure/habitat_core/moon_pool) && O.submersible_dock_site() && !dock_refusal(O))
+			return O
 	return null
 
 // ---- Lamps and sonar ----
@@ -559,7 +565,7 @@
 		return
 	var/obj/bay = bay_near()
 	if (!bay)
-		to_chat(usr, SPAN_WARNING("There is no free docking bay close enough. Bring her under a moon pool module."))
+		to_chat(usr, SPAN_WARNING("There is no free docking bay close enough. Bring her under a moon pool module or beside the bay of a dived submarine."))
 		return
 	dock_into(bay)
 
