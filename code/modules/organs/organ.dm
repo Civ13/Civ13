@@ -45,7 +45,6 @@
 
 	return ..()
 
-/// Removes the organ after a long delay if it is left lying on the ground or has no location.
 /obj/item/organ/proc/organ_check()
 	if (!src)
 		return
@@ -59,7 +58,6 @@
 		if (src)
 			organ_check()
 
-/// Hook for updating the organ's health state. Does nothing by default.
 /obj/item/organ/proc/update_health()
 	return
 
@@ -98,7 +96,6 @@
 	organ_list -= src
 	..()
 
-/// Copies new_dna onto this organ and resets its blood DNA to match.
 /obj/item/organ/proc/set_dna(var/datum/dna/new_dna)
 	if (new_dna)
 		dna = new_dna.Clone()
@@ -108,7 +105,6 @@
 		blood_DNA[dna.unique_enzymes] = dna.b_type
 		species = all_species[new_dna.species]
 
-/// Kills the organ, setting damage to maximum and switching to its dead icon.
 /obj/item/organ/proc/die()
 	damage = max_damage
 	status |= ORGAN_DEAD
@@ -195,7 +191,6 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 			units += ingested.get_reagent_amount(id)
 		. += units * antibiotic_strengths[id]
 
-/// Handles infection progression and its effects on the owner, accounting for antibiotics.
 /obj/item/organ/proc/handle_germ_effects()
 	//** Handle the effects of infections
 	var/antibiotics = owner.get_antibiotic_dose()
@@ -221,7 +216,6 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 		if (prob(3))	//about once every 30 seconds
 			take_damage(1,silent=prob(30))
 
-/// Processes rejection of a transplanted organ whose DNA does not match the owner.
 /obj/item/organ/proc/handle_rejection()
 	// Process unsuitable transplants. TODO: consider some kind of
 	// immunosuppressant that changes transplant data to make it match.
@@ -246,28 +240,22 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 						germ_level += rand(3,5)
 						owner.reagents.add_reagent("toxin", rand(1,2))
 
-/// Hook for reacting to a chemical. Returns FALSE by default.
 /obj/item/organ/proc/receive_chem(chemical as obj)
 	return FALSE
 
-/// Fully heals the organ, clearing damage and status.
 /obj/item/organ/proc/rejuvenate()
 	damage = FALSE
 	status = 0
-/// Returns TRUE when the organ has any damage.
 /obj/item/organ/proc/is_damaged()
 	return damage > 0
 
-/// Returns TRUE when the organ's damage has reached the bruised level.
 /obj/item/organ/proc/is_bruised()
 	return damage >= min_bruised_damage
 
-/// Returns TRUE when the organ is broken, cut away or has the broken status.
 /obj/item/organ/proc/is_broken()
 	return (damage >= min_broken_damage || (status & ORGAN_CUT_AWAY) || (status & ORGAN_BROKEN))
 
 //Germs
-/// Reduces germ level over time when the owner has enough antibiotics in their system.
 /obj/item/organ/proc/handle_antibiotics()
 	var/antibiotics = FALSE
 	if (owner)
@@ -283,7 +271,6 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 	else
 		germ_level -= 2 //at germ_level == 1000, this will cure the infection in 5 minutes
 
-/// Adds amount of damage to the organ, clamped to its maximum. Silent suppresses messages.
 /obj/item/organ/proc/take_damage(amount, silent = 0)
 	if (amount > 0 && owner && owner.offline_sleep_protected())
 		return
@@ -295,12 +282,10 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 		if (parent && !silent)
 			owner.custom_pain("Something inside your [parent.name] hurts a lot.", 50)
 
-/// Raises the organ's damage to at least the bruised level.
 /obj/item/organ/proc/bruise()
 	damage = max(damage, min_bruised_damage)
 
 
-/// Detaches the organ from its owner, clearing the owner's references to it.
 /obj/item/organ/proc/removed(var/mob/living/user)
 
 	if (!istype(owner))
@@ -332,7 +317,6 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 
 	owner = null
 
-/// Transplants the organ into target at the affected limb, recording transplant blood data.
 /obj/item/organ/proc/replaced(var/mob/living/human/target,var/obj/item/organ/external/affected)
 
 	if (!istype(target)) return
@@ -365,7 +349,6 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 		target.update_eyes()
 	..()
 
-/// Handles user taking a bite out of the organ, splattering blood.
 /obj/item/organ/proc/bitten(mob/user)
 
 
@@ -408,11 +391,9 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 					meat.name = "[name] meatsteak"
 				qdel(src)
 
-/// Returns TRUE when the organ's species can feel pain.
 /obj/item/organ/proc/can_feel_pain()
 	return (!species || !(species.flags & NO_PAIN))
 
-/// Returns TRUE when the organ is not cut away, mutated or dead.
 /obj/item/organ/proc/is_usable()
 	return !(status & (ORGAN_CUT_AWAY|ORGAN_MUTATED|ORGAN_DEAD))
 
@@ -421,7 +402,6 @@ var/list/antibiotic_strengths = list("penicillin" = 1, "prontosil" = 0.75, "herb
 
 // Slow natural recovery for living, attached internal organs. Called after
 // subtype processing so brain/heart overrides cannot skip it. No offline catch-up.
-/// Slowly repairs internal damage of an organ in a living owner when conditions allow.
 /obj/item/organ/proc/recover_internal_damage()
 	if (!owner || loc != owner || !(src in owner.internal_organs) || owner.stat == DEAD || owner.inducedSSD)
 		return

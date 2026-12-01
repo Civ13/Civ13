@@ -24,7 +24,6 @@
 		handle_blood()
 	..()
 
-/// Updates the owner's pulse from their condition and organ state.
 /obj/item/organ/heart/proc/handle_pulse()
 	if (owner.stat == DEAD)
 		pulse = PULSE_NONE	//that's it, you're dead (or your metal heart is), nothing can influence your pulse
@@ -45,7 +44,6 @@
 		if (chem_pulse)
 			pulse = Clamp(pulse + chem_pulse, PULSE_SLOW, PULSE_2FAST)
 
-/// Plays the heartbeat sound to the owner when the pulse is fast or they are in shock.
 /obj/item/organ/heart/proc/handle_heartbeat()
 	if (pulse >= PULSE_2FAST || owner.shock_stage >= 10)
 		//PULSE_THREADY - maximum value for pulse, currently it 5.
@@ -59,7 +57,6 @@
 		else
 			heartbeat++
 
-/// Handles blood circulation, regeneration and loss for the owner each tick.
 /obj/item/organ/heart/proc/handle_blood()
 	if (!owner)
 		return
@@ -188,7 +185,6 @@
 		else
 			owner.drip(blood_max)
 
-/// Returns TRUE when the heart is usable and pumping, or the owner is faking death.
 /obj/item/organ/heart/proc/is_working()
 	if(!is_usable())
 		return FALSE

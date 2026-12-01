@@ -163,7 +163,6 @@
 				return
 	..()
 
-/// Returns TRUE when this limb or any parent limb is dislocated.
 /obj/item/organ/external/proc/is_dislocated()
 	if (dislocated > 0)
 		return TRUE
@@ -171,7 +170,6 @@
 		return parent.is_dislocated()
 	return FALSE
 
-/// Dislocates this limb, with primary marking it as the main dislocation rather than a spillover.
 /obj/item/organ/external/proc/dislocate(var/primary)
 	if (dislocated == -1)
 		return
@@ -185,7 +183,6 @@
 		for (var/obj/item/organ/external/child in children)
 			child.dislocate()
 
-/// Relocates this limb and any dislocated child limbs.
 /obj/item/organ/external/proc/undislocate()
 	if (dislocated != -1)
 		dislocated = 0
@@ -251,7 +248,6 @@
 /mob/living/human
 	var/tmp/bite_fracture_guard = 0
 
-/// Returns TRUE when the limb can still take additional_damage without exceeding its maximum, or is vital.
 /obj/item/organ/external/proc/is_damageable(var/additional_damage = FALSE)
 	return (vital || brute_dam + burn_dam + additional_damage <= max_damage)
 
@@ -366,7 +362,6 @@
 
 	return created_wound
 
-/// Spreads damage_amt from a hit to the internal organs inside this limb, depending on sharpness and edge.
 /obj/item/organ/external/proc/damage_internal_organs(damage_amt = 0, sharp = FALSE, edge = FALSE)
 	var/cur_damage = brute_dam
 
@@ -399,7 +394,6 @@
 			else
 				victim.take_damage(damage_amt*0.5)
 
-/// Heals brute and burn damage on the limb and its wounds, optionally including internal damage. Awards healer for treating others.
 /obj/item/organ/external/proc/heal_damage(brute, burn, internal = FALSE, robo_repair = FALSE, var/mob/living/human/healer = null)
 
 	if (healer && healer != owner)
@@ -467,7 +461,6 @@ This function completely restores a damaged organ to perfect condition.
 	owner.updatehealth()
 
 
-/// Creates or enlarges a wound of the given type for damage, possibly causing an internal wound.
 /obj/item/organ/external/proc/createwound(var/type = CUT, var/damage)
 	if (damage == FALSE) return
 
@@ -518,11 +511,9 @@ This function completely restores a damaged organ to perfect condition.
 	return ((status & ORGAN_CUT_AWAY) || ((status & ORGAN_BROKEN) && !is_held_still()))
 
 // A splint, or the owner's own free hand holding the limb, keeps a break still.
-/// Returns TRUE when the limb is splinted or braced by a hand.
 /obj/item/organ/external/proc/is_held_still()
 	return (status & ORGAN_SPLINTED) || hand_braced()
 
-/// Returns TRUE when the owner is bracing or pressing this limb with a free hand.
 /obj/item/organ/external/proc/hand_braced()
 	if (!owner)
 		return FALSE
@@ -533,7 +524,6 @@ This function completely restores a damaged organ to perfect condition.
 	return FALSE
 
 //Determines if we even need to process this organ.
-/// Returns TRUE when the limb has a status or damage that needs processing each tick.
 /obj/item/organ/external/proc/need_process()
 	if (status & (ORGAN_CUT_AWAY|ORGAN_BLEEDING|ORGAN_BROKEN|ORGAN_DESTROYED|ORGAN_SPLINTED|ORGAN_DEAD|ORGAN_MUTATED))
 		return TRUE
@@ -599,7 +589,6 @@ INFECTION_LEVEL_THREE	above this germ level the player will take additional toxi
 
 Note that amputating the affected organ does in fact remove the infection from the player's body.
 */
-/// Updates germ levels on the limb unless the owner is too cold, syncing with wounds.
 /obj/item/organ/external/proc/update_germs()
 
 	if (owner.bodytemperature >= 170)	//cryo stops germs from moving and doing their bad stuffs
@@ -612,7 +601,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		//** Handle the effects of infections
 		handle_germ_effects()
 
-/// Syncs germ levels between the owner, the limb and its wounds, applying antibiotic effects.
 /obj/item/organ/external/proc/handle_germ_sync()
 	var/antibiotics = owner.get_antibiotic_dose()
 	for (var/datum/wound/W in wounds)
@@ -676,7 +664,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		owner.adjustToxLoss(1)
 
 //Updating wounds. Handles wound natural I had some free spachealing, internal bleedings and infections
-/// Removes healed wounds and merges or updates the limb's remaining wounds.
 /obj/item/organ/external/proc/update_wounds()
 
 	for (var/datum/wound/W in wounds)
@@ -729,7 +716,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		owner.UpdateDamageIcon(1)
 
 //Updates brute_damn and burn_damn from wound damages. Updates BLEEDING status.
-/// Recalculates brute and burn damage, wound counts and bleeding status from the limb's wounds.
 /obj/item/organ/external/proc/update_damages()
 
 	number_wounds = 0
@@ -780,7 +766,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	update_damage_ratios()
 
 //Returns TRUE if damage_state changed
-/// Refreshes the damage state text. Returns TRUE when it changed.
 /obj/item/organ/external/proc/update_damstate()
 	var/n_is = damage_state_text()
 	if (n_is != damage_state)
@@ -790,7 +775,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 
 // new damage icon system
 // returns just the brute/burn damage code
-/// Returns the text key describing the limb's brute and burn damage level, used for icons.
 /obj/item/organ/external/proc/damage_state_text()
 
 	var/tburn = FALSE
@@ -820,7 +804,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 ****************************************************/
 
 //Handles dismemberment
-/// Severs the limb from the owner. Clean avoids gore, disintegrate sets the manner of loss, ignore_children skips attached limbs.
 /obj/item/organ/external/proc/droplimb(var/clean, var/disintegrate = DROPLIMB_EDGE, var/ignore_children = null)
 
 	if (cannot_amputate || !owner)
@@ -933,7 +916,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 			   HELPERS
 ****************************************************/
 
-/// Clears the amputation wound belonging to a grafted limb in the given slot.
 /obj/item/organ/external/proc/clear_grafted_limb_wound(slot)
 	// The chest (arms) and groin (legs) each hold multiple amputation wounds.
 	// Older unlabelled wounds cannot be safely attributed to either side.
@@ -946,17 +928,14 @@ Note that amputating the affected organ does in fact remove the infection from t
 		qdel(W)
 		break
 
-/// Updates the brute and burn damage ratios relative to the limb's maximum damage.
 /obj/item/organ/external/proc/update_damage_ratios()
 	var/limb_loss_threshold = max_damage
 	brute_ratio = brute_dam / (limb_loss_threshold * 2)
 	burn_ratio = burn_dam / (limb_loss_threshold * 2)
 
-/// Returns TRUE when this limb is a stump. FALSE by default.
 /obj/item/organ/external/proc/is_stump()
 	return FALSE
 
-/// Removes handcuffs from the holder (default the owner) if they are restraining this limb.
 /obj/item/organ/external/proc/release_restraints(var/mob/living/human/holder)
 	if (!holder)
 		holder = owner
@@ -974,7 +953,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		holder.drop_from_inventory(holder.legcuffed)
 
 // checks if all wounds on the organ are bandaged
-/// Returns TRUE when all external wounds are bandaged.
 /obj/item/organ/external/proc/is_bandaged()
 	for (var/datum/wound/W in wounds)
 		if (W.internal) continue
@@ -983,7 +961,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	return TRUE
 
 // checks if all wounds on the organ are salved
-/// Returns TRUE when all external wounds are salved.
 /obj/item/organ/external/proc/is_salved()
 	for (var/datum/wound/W in wounds)
 		if (W.internal) continue
@@ -992,7 +969,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	return TRUE
 
 // checks if all wounds on the organ are disinfected
-/// Returns TRUE when all external wounds are disinfected.
 /obj/item/organ/external/proc/is_disinfected()
 	for (var/datum/wound/W in wounds)
 		if (W.internal) continue
@@ -1002,7 +978,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 
 // Expert field treatment: closes every treated external wound at once.
 // Internal wounds (internal bleeding) still need surgery, so they stay.
-/// Removes all external wounds from the limb and recalculates its damage.
 /obj/item/organ/external/proc/clear_treated_external_wounds()
 	for (var/datum/wound/W in wounds)
 		if (W.internal)
@@ -1013,7 +988,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		owner.UpdateDamageIcon()
 		owner.updatehealth()
 
-/// Bandages all external wounds and stops bleeding. Returns TRUE if anything changed.
 /obj/item/organ/external/proc/bandage()
 	var/rval = FALSE
 	status &= ~ORGAN_BLEEDING
@@ -1023,7 +997,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		W.bandage()
 	return rval
 
-/// Salves all external wounds. Returns TRUE if anything changed.
 /obj/item/organ/external/proc/salve()
 	var/rval = FALSE
 	for (var/datum/wound/W in wounds)
@@ -1033,7 +1006,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		W.germ_level *= 0.5
 	return rval
 
-/// Disinfects all external wounds. Returns TRUE if anything changed.
 /obj/item/organ/external/proc/disinfect()
 	var/rval = FALSE
 	for (var/datum/wound/W in wounds)
@@ -1043,7 +1015,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		W.germ_level = FALSE
 	return rval
 
-/// Clamps bleeding vessels, stopping bleeding and clamping an open incision. Returns TRUE if anything changed.
 /obj/item/organ/external/proc/clamping()
 	var/rval = FALSE
 	status &= ~ORGAN_BLEEDING
@@ -1056,7 +1027,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		W.clamped = TRUE
 	return rval
 
-/// Breaks the bone of this limb unless it is already broken or cannot break.
 /obj/item/organ/external/proc/fracture()
 	if ((status & ORGAN_BROKEN) || cannot_break)
 		return
@@ -1077,7 +1047,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		release_restraints()
 	return
 
-/// Clears the broken status and fracture healing state. Returns TRUE.
 /obj/item/organ/external/proc/mend_fracture()
 	status &= ~ORGAN_BROKEN
 	fracture_heal_ticks = 0
@@ -1087,7 +1056,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 
 // A splinted break slowly knits back together; resting doubles the pace.
 // Bone surgery remains the fast path.
-/// Advances fracture healing for a splinted broken limb, mending it once enough ticks pass.
 /obj/item/organ/external/proc/handle_fracture_healing()
 	if (!owner || !(status & ORGAN_BROKEN) || !(status & ORGAN_SPLINTED) || (status & ORGAN_DEAD))
 		return
@@ -1101,7 +1069,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	to_chat(owner, SPAN_NOTICE("The bone in your [name] has knit back together. You take off the splint."))
 
 // One unit returns, even when the original item was taken from a full stack.
-/// Removes the splint and returns a new splint item at drop_site, or null if none was fitted.
 /obj/item/organ/external/proc/recover_splint(turf/drop_site, fallback_type)
 	if (!(status & ORGAN_SPLINTED))
 		return null
@@ -1109,17 +1076,14 @@ Note that amputating the affected organ does in fact remove the infection from t
 	clear_splint()
 	return new refund_type(drop_site, 1, FALSE)
 
-/// Clears the splinted status and splint type.
 /obj/item/organ/external/proc/clear_splint()
 	status &= ~ORGAN_SPLINTED
 	splint_type = null
 
-/// Returns TRUE when this limb is one a tourniquet can be applied to.
 /obj/item/organ/external/proc/can_take_tourniquet()
 	return limb_name in list("l_arm", "r_arm", "l_leg", "r_leg", "l_hand", "r_hand", "l_foot", "r_foot")
 
 // TRUE when this limb, or a limb above it, is under a tourniquet.
-/// Returns TRUE when this limb or a parent limb has a tourniquet.
 /obj/item/organ/external/proc/is_tourniqueted()
 	var/obj/item/organ/external/E = src
 	while (E)
@@ -1129,7 +1093,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	return FALSE
 
 // TRUE when any outer wound on the limb is bandaged (pressure on the bleed).
-/// Returns TRUE when any external wound on the limb is bandaged.
 /obj/item/organ/external/proc/has_bandaged_wound()
 	for (var/datum/wound/W in wounds)
 		if (!W.internal && W.bandaged)
@@ -1149,7 +1112,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 
 // lasts: Life ticks a makeshift (rope, twine) tourniquet holds before slipping
 // loose; 0 for a proper one.
-/// Applies a tourniquet. Lasts is the number of ticks a makeshift one holds, 0 for a proper one.
 /obj/item/organ/external/proc/apply_tourniquet(lasts = 0)
 	tourniquet = TRUE
 	tourniquet_ticks = 0
@@ -1157,7 +1119,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	if (owner)
 		owner.bad_external_organs |= src
 
-/// Removes the tourniquet from the limb.
 /obj/item/organ/external/proc/remove_tourniquet()
 	tourniquet = FALSE
 	tourniquet_ticks = 0
@@ -1165,7 +1126,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 
 // How well bleeding on this limb is stopped from above: TOURNIQUET_FULL stops
 // it, TOURNIQUET_MAKESHIFT only slows it unless a hand also holds the wound.
-/// Returns the grade of tourniquet on this limb or its parents (none, makeshift or proper).
 /obj/item/organ/external/proc/tourniquet_grade()
 	. = TOURNIQUET_NONE
 	var/obj/item/organ/external/E = src
@@ -1179,7 +1139,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 // A tourniquet stops all bleeding below it. A small (severity 1) artery under
 // a tourniquet and a bandage clots closed after a while. Left on too long the
 // limb goes numb and finally dies (debridement surgery treats necrosis).
-/// Ticks the tourniquet, loosening a makeshift one when it runs out.
 /obj/item/organ/external/proc/handle_tourniquet()
 	if (!tourniquet || !owner)
 		return
@@ -1203,7 +1162,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 
 
 // Run from the tied limb so the covered limbs use its timer and its removal site.
-/// Clots arteries in the covered limb that this limb's tourniquet protects.
 /obj/item/organ/external/proc/clot_covered_arteries(obj/item/organ/external/covered)
 	if (covered.owner != owner || (covered.status & ORGAN_DESTROYED))
 		return
@@ -1215,7 +1173,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 			clot_covered_arteries(child)
 
 
-/// Returns the total damage of the limb, including lasting injury from a loose broken bone.
 /obj/item/organ/external/proc/get_damage()	//returns total damage
 	// perma_injury is the brute a fracture was dealt with; it only keeps hurting
 	// while the bone is still broken and loose, so a healed, splinted or
@@ -1224,7 +1181,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		return brute_dam + burn_dam
 	return max(brute_dam + burn_dam - perma_injury, perma_injury)
 
-/// Returns TRUE when any wound has an infection above the first level.
 /obj/item/organ/external/proc/has_infected_wound()
 	for (var/datum/wound/W in wounds)
 		if (W.germ_level > INFECTION_LEVEL_ONE)
@@ -1234,7 +1190,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 /obj/item/organ/external/is_usable()
 	return !is_dislocated() && !(status & (ORGAN_MUTATED|ORGAN_DEAD))
 
-/// Embeds weapon W in the limb unless it is too large. Silent suppresses messages, supplied_message replaces the default.
 /obj/item/organ/external/proc/embed(var/obj/item/weapon/W, var/silent = FALSE, var/supplied_message)
 
 	// w_class 2 tends to not embed, w_class 3+ never embeds - Kachnov
@@ -1313,7 +1268,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	victim.organs_by_name[limb_name] = null // Remove from owner's vars.
 
 
-/// Disfigures the limb (brute or burn), which changes how the owner is identified.
 /obj/item/organ/external/proc/disfigure(var/type = "brute")
 	if (disfigured)
 		return
@@ -1329,7 +1283,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	*/ //No! Fuck that shit.
 	disfigured = TRUE
 
-/// Returns a text description of the limb's wounds and condition.
 /obj/item/organ/external/proc/get_wounds_desc()
 	. = ""
 	if (status & ORGAN_DESTROYED && !is_stump())
@@ -1554,7 +1507,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 			disfigure("burn")
 
 
-/// Returns the hair and facial hair overlay icon for the owner's head.
 /obj/item/organ/external/head/proc/get_hair_icon()
 	var/image/res = image(species.icon_template,"")
 	if(owner.f_style)
@@ -1570,7 +1522,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	return res
 
 
-/// Returns the total number of teeth in the head.
 /obj/item/organ/external/head/proc/get_teeth() //returns collective amount of teeth
 	var/amt = FALSE
 	if (!teeth_list) teeth_list = list()
@@ -1578,7 +1529,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		amt += teeth.amount
 	return amt
 
-/// Knocks out up to num teeth, throwing them in throw_dir.
 /obj/item/organ/external/head/proc/knock_out_teeth(throw_dir, num=32) //Won't support knocking teeth out of a dismembered head or anything like that yet.
 	num = Clamp(num, TRUE, 32)
 	var/done = knock_out_prosthetics() // dentistry.dm
@@ -1631,7 +1581,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	name = "teeth"
 
 
-/// Cuts the limb's artery, if the species has a heart.
 /obj/item/organ/external/proc/sever_artery()
 	if(!(status & ORGAN_ARTERY_CUT) && species && species.has_organ["heart"])
 		status |= ORGAN_ARTERY_CUT
@@ -1641,7 +1590,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	return FALSE
 
 
-/// Jostles a broken bone with the given force, possibly causing extra damage.
 /obj/item/organ/external/proc/jostle_bone(force)
 	if(!(status & ORGAN_BROKEN)) //intact bones stay still
 		return
@@ -1653,7 +1601,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		I.take_damage(rand(3,5))
 
 // Pain/halloss
-/// Returns the limb's current pain, updating its health first.
 /obj/item/organ/external/proc/get_pain()
 
 	update_health()
@@ -1664,7 +1611,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 		lasting_pain += 5
 	return pain + lasting_pain + (1.2 * brute_dam) + (1.5 * burn_dam)
 
-/// Reduces the limb's pain by amount.
 /obj/item/organ/external/proc/remove_pain(var/amount)
 
 	update_health()
@@ -1672,7 +1618,6 @@ Note that amputating the affected organ does in fact remove the infection from t
 	pain = max(0,min(max_damage,pain-amount))
 	return -(pain-last_pain)
 
-/// Increases the limb's pain by amount, unless it cannot feel pain.
 /obj/item/organ/external/proc/add_pain(var/amount)
 	if(!can_feel_pain())
 		pain = 0
@@ -1686,15 +1631,12 @@ Note that amputating the affected organ does in fact remove the infection from t
 		owner.emote("painscream")
 	return pain-last_pain
 
-/// Hook for the limb reacting to stun_amount and agony_amount. Does nothing by default.
 /obj/item/organ/external/proc/stun_act(var/stun_amount, var/agony_amount)
 	return
 
-/// Returns the multiplier applied to agony on this limb. 1 by default.
 /obj/item/organ/external/proc/get_agony_multiplier()
 	return 1
 
-/// Decides whether a hit of the given brute, burn and edge causes the limb to be severed, or forces it with force_droplimb.
 /obj/item/organ/external/proc/attempt_dismemberment(brute, burn, edge, used_weapon, spillover, force_droplimb)
 	if(force_droplimb)
 		if(brute >= burn)

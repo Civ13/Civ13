@@ -20,13 +20,11 @@
 	return (key in list("collection_seconds", "collection_mode", "last_collection_tick")) || ..()
 
 // Registration is cheap and idempotent; the first tick drops closed barrels.
-/// Starts the barrel's rain collection and processing.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/start_rain_collection()
 	reset_rain_collection()
 	if (collects_rain && !QDELETED(src))
 		processing_objects |= src
 
-/// Resets the barrel's rain collection counters.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/reset_rain_collection()
 	collection_seconds = 0
 	collection_mode = 0
@@ -41,7 +39,6 @@
 
 // Values are game balance, using the existing area/time/temperature model.
 // A wet enum alone also covers snow: use the visible rain/monsoon state.
-/// Returns the barrel's current rain collection rate, 0 when it cannot collect.
 /obj/item/weapon/reagent_containers/glass/barrel/proc/collection_rate()
 	if (!collects_rain || QDELETED(src) || !is_open_container() || !isturf(loc) || radiation > 0)
 		return 0
@@ -115,7 +112,6 @@
 	convert_to_barrel()
 	return PROCESS_KILL
 
-/// Converts the dew collector into a plain barrel keeping its contents.
 /obj/structure/reagent_dispensers/dew_collector/proc/convert_to_barrel()
 	var/obj/item/weapon/reagent_containers/glass/barrel/B = new /obj/item/weapon/reagent_containers/glass/barrel(loc)
 	if (reagents && B.reagents)

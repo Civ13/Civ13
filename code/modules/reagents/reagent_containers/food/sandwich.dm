@@ -42,7 +42,6 @@
 		return
 	..()
 
-/// Rebuilds the sandwich's name and overlays from its ingredients.
 /obj/item/weapon/reagent_containers/food/snacks/csandwich/proc/update()
 	var/fullname = "" //We need to build this from the contents of the var.
 	var/i = FALSE
