@@ -730,6 +730,9 @@ var/global/list/node_grid_col_cache = null
 		"/obj/structure/battery/pile" = "galvanic_cells",
 		"/obj/structure/lightning_rod" = "galvanic_cells",
 		// gunsmithing
+		"/obj/item/field_music/drum" = "gunsmithing",
+		"/obj/item/field_music/fife" = "gunsmithing",
+		"/obj/item/field_music/bugle" = "gunsmithing",
 		"/obj/item/blackpowder_part/barrel/musket" = "gunsmithing",
 		"/obj/item/blackpowder_part/barrel/pistol" = "gunsmithing",
 		"/obj/item/blackpowder_part/mechanism" = "gunsmithing",

@@ -342,8 +342,9 @@ SUITES = {
         'paths': ('tests/splash_watering/',),
         'shared_paths': ('code/modules/reagents/Chemistry-Holder.dm', 'tests/primitive_woodworking/source_adapter.py')},
     # Leader orders: a weaker order never extends a stronger one (#5488).
-    'leader_orders': {'files': ('tests/leader_orders/test_order_expiry.py',), 'paths': (
-        'tests/leader_orders/', 'code/modules/1713/leader_orders.dm')},
+    'leader_orders': {'files': ('tests/leader_orders/test_order_expiry.py', 'tests/leader_orders/test_field_music.py'), 'paths': (
+        'tests/leader_orders/', 'code/modules/1713/leader_orders.dm', 'code/modules/1713/military_music.dm',
+        'icons/obj/military_music.dmi', 'tests/sprites/create_military_music.py')},
     # Grenade launchers only finish loading within reach (#5526).
     'grenade_launcher_reach': {'files': ('tests/grenade_launcher_reach/test_reach.py',), 'paths': (
         'tests/grenade_launcher_reach/', 'code/modules/1713/weapons/guns/grenade_launcher.dm')},
