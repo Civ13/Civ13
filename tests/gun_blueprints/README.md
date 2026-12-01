@@ -18,4 +18,5 @@ stocked bench: a whole design becomes a blueprint and its gun, spending the
 same steel and wood as designing by hand. Held coins stay unchanged, and the
 blueprint exports the same code. Stocks, receivers and looks from a later age, a
 caliber the receiver cannot take, a bare bench and an unskilled maker are refused. A gunsmithed pistol that crosses
-to another region still takes its pistol magazine and reloads.
+to another region still takes its pistol magazine and reloads,
+and a selective-fire rifle keeps its fire modes and the selected one.
