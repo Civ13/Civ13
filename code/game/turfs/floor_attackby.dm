@@ -58,7 +58,7 @@
 	to_chat(user, SPAN_NOTICE("You gather two portions of grass cuttings."))
 
 // Read-only: whether an opened tile here stays up (a mine support within 2, a wall
-// or open sky next to it, or rock on three sides). collapse_check and agent
+// or open sky next to it; undug rock round it holds nothing). collapse_check and agent
 // characters' observations share it. Defined on every floor because a mined
 // tile has already become an ordinary floor when collapse_check asks.
 /turf/floor/proc/mine_supported()
@@ -70,16 +70,9 @@
 		var/area/AA = get_area(TT)
 		if (AA.location == AREA_OUTSIDE)
 			return TRUE
-	var/supportcount = 0
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x-1,y,z)))
-		supportcount++
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x+1,y,z)))
-		supportcount++
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x,y+1,z)))
-		supportcount++
-	for (var/turf/floor/dirt/underground/U in get_turf(locate(x,y-1,z)))
-		supportcount++
-	return supportcount >= 3
+	// Undug rock round a tile does not hold it up: underground, only a mine
+	// support, a wall or the open air beside it does.
+	return FALSE
 
 /turf/floor/dirt/underground/collapse_check()
 	spawn(50)
