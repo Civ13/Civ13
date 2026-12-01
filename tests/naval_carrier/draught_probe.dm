@@ -641,6 +641,22 @@ var/naval_runtime_error = FALSE
 		naval_check(ship_draught_piece_on(mast_turf, petrel_tiller) ~= list("N", aloft_mast.dir), "drawing her lines draws a mast with a crow's nest as one")
 		topman.climb_down_tree()
 		naval_check(!topman.climbed_tree && !aloft_mast.mast_aloft() && !petrel_craft.aloft_reach(), "climbed down, nobody is aloft")
+		// With a level above her deck the nest is a real platform there.
+		var/obj/covers/repairedfloor/crows_nest/nest = aloft_mast.ensure_nest_platform()
+		var/turf/nest_turf = nest ? get_turf(nest) : null
+		naval_check(nest && nest_turf.z == building_upper_z(mast_turf.z) && nest_turf.x == mast_turf.x && nest_turf.y == mast_turf.y && aloft_mast.building_support_tier() == 2 && nest.building_roof() && nest.building_roof().loc == mast_turf, "a crow's nest with a level above is a platform there, its roof held up by the nest")
+		naval_check(aloft_mast.ensure_nest_platform() == nest && nest.nest_mast() == aloft_mast, "the platform is built once and knows its mast")
+		var/datum/craft_body/built/nest_body = petrel_craft.body
+		naval_check(istype(nest_body) && nest_body.upper_deck_cell(mast_turf, building_upper_z(mast_turf.z)) == nest_turf, "the platform is part of her upper deck, so it sails with her")
+		naval_check(topman.go_up_to_nest(aloft_mast, nest) && topman.loc == nest_turf && aloft_mast.mast_aloft() == topman && petrel_craft.aloft_reach() == 8, "up the mast, the sailor stands in the crow's nest and her lookout sees 8 tiles further")
+		naval_check(!nest.Uncross(topman, get_step(nest_turf, NORTH)) && topman.loc == nest_turf, "a step off the nest is not a fall: it climbs down the mast")
+		sleep(1)
+		topman.tree_climb_busy = FALSE
+		naval_check(topman.land_from_nest(nest, aloft_mast) && topman.z == mast_turf.z && get_dist(topman, mast_turf) <= 1 && !aloft_mast.mast_aloft(), "climbed down from the nest, the sailor is on deck beside the mast")
+		var/obj/roof/nest_roof = nest.building_roof()
+		qdel(nest)
+		if (!QDELETED(nest_roof))
+			qdel(nest_roof)
 		qdel(aloft_mast)
 		qdel(topman)
 

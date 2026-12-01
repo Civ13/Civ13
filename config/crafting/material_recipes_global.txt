@@ -319,6 +319,7 @@ RECIPE: /material/bronze/,coin die,/obj/item/coin_die,1,60,0,1,economy & product
 RECIPE: /material/wood/,strongbox,/obj/structure/closet/crate/faction_strongbox,10,120,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,war banner,/obj/structure/war_banner,8,90,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,money changer's table,/obj/structure/closet/crate/money_changer,6,80,1,1,economy & production,0,0,0,8,null
+RECIPE: /material/wood/,bank counter,/obj/structure/closet/crate/bank_counter,10,120,1,1,economy & production,24,0,0,8,null
 RECIPE: /material/wood/,gavel block,/obj/item/weapon/gavelblock,1,30,0,1,paper & printing,0,0,0,8,null
 RECIPE: /material/wood/,gavel hammer,/obj/item/weapon/gavelhammer,1,30,0,1,paper & printing,0,0,0,8,null
 RECIPE: /material/stone/,boundary stone,/obj/structure/boundary_stone,2,60,1,1,economy & production,0,0,0,8,null
@@ -2619,6 +2620,9 @@ RECIPE: /material/wood/soft/,salting container,/obj/structure/salting_container,
 RECIPE: /material/wood/soft/,small mill,/obj/structure/mill,4,90,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/,dehydrator,/obj/structure/dehydrator,5,110,1,1,economy & production,4,0,0,8,null
 RECIPE: /material/wood/soft/,loom,/obj/structure/loom,8,150,1,1,economy & production,19,0,0,8,null
+RECIPE: /material/wood/soft/,spinning wheel,/obj/structure/spinning,6,120,1,1,economy & production,19,0,0,8,null
+RECIPE: /material/wood/soft/,spinning jenny,/obj/structure/spinning/jenny,12,180,1,1,economy & production,24,0,0,8,null
+RECIPE: /material/wood/soft/,cotton gin,/obj/structure/cotton_gin,8,150,1,1,economy & production,24,0,0,8,null
 RECIPE: /material/wood/,silkworm tray,/obj/structure/silkworm_tray,4,80,1,1,economy & production,19,0,0,8,null
 RECIPE: /material/wood/,finishing pot,/obj/item/weapon/reagent_containers/glass/finishing_pot,2,60,0,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,retting trough,/obj/structure/converter/retting_trough,8,150,1,1,economy & production,19,0,0,8,null
