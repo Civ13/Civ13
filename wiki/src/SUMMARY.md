@@ -114,6 +114,7 @@
 - [Society & Trade](topics/Society_and_Trade.md)
     - [Factions, Provinces & Nations](guides/Guide_to_Factions.md)
     - [Communications](guides/Guide_to_Communications.md)
+    - [Laws and Courts](guides/Guide_to_Laws_and_Courts.md)
     - [Criminal Investigation](guides/Guide_to_Criminal_Investigation.md)
     - [Peoples and Languages](guides/Guide_to_Peoples_and_Languages.md)
     - [Races](guides/Guide_to_Races.md)

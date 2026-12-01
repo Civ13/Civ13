@@ -312,21 +312,7 @@ You can take a new name, for a new faith, a trade, a fresh start or any other re
 
 #### Laws and courts
 
-**Faction Justice** on the **Faction tab** holds your faction's laws and court record.
-
-  - The leader writes the faction's laws (up to 20) and can repeal them. Every member online hears about each change.
-  - Any member can read the laws, the warrants, outlaws and fines, and the record of past rulings.
-  - Anyone with the **justice** power can hold a trial: the leader, a Judge or any office given that power, or someone carrying that office's seal. Stand beside a **gavel block** (1 wood, paper & printing). Pick the accused from people nearby, the charge, the verdict and the sentence. The judge gets a written judgment to seal.
-  - Sentences are:
-      - a fine of up to 500 silver
-      - jail for up to 30 minutes
-      - banishment
-      - outlawry
-      - a warning
-  - Fines are paid at the faction's [strongbox](../guides/Guide_to_Money.md#faction-treasury) with **Pay a fine from my hand**. Anyone can pay one, even for someone else.
-  - For jail, shut the convict behind a door and use **Cell Timer** on it. Judges can set cell timers as well as the leader.
-  - Judges can issue a **warrant**, which prints a wanted poster, and can **pardon** someone.
-  - Examining someone shows if a faction has a warrant out for them or has declared them an outlaw. The game doesn't punish anyone by itself. The faction carries out its own rulings.
+**Faction Justice** on the **Faction tab** holds your faction's laws and court record. The leader writes the laws, judges hear cases at a **gavel block**, and rulings bind on the faction's own land. See [Laws and Courts](../guides/Guide_to_Laws_and_Courts.md) for cases, sentences, custody, juries, suits and appeals.
 
 #### Census and papers
 
