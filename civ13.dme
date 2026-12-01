@@ -1611,6 +1611,7 @@
 #include "code\modules\admin\player_panel_pages.dm"
 #include "code\modules\admin\topic.dm"
 #include "code\modules\admin\ToRban.dm"
+#include "code\modules\admin\var_browser.dm"
 #include "code\modules\admin\callproc\callproc.dm"
 #include "code\modules\admin\callproc\proc_browser.dm"
 #include "code\modules\admin\permissionverbs\permissionedit.dm"

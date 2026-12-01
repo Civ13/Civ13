@@ -679,7 +679,9 @@
 	else if (href_list["debug_global"])
 		if (!check_rights(R_DEBUG))	return
 		var/client/C = isclient(usr) ? usr : usr.client
-		var/somevar = input(usr, "Debug what global variable?") as text
+		var/somevar = href_list["var_name"]
+		if (!somevar)
+			somevar = input(usr, "Debug what global variable?") as text
 		if (global.vars:Find(somevar)) // prevents runtimes
 			var/thing = global.vars[somevar]
 			if (isdatum(thing) || isclient(thing))
@@ -701,7 +703,9 @@
 
 	else if (href_list["modify_global"])
 		if (!check_rights(R_DEBUG))	return
-		var/somevar = input(usr, "Modify what global variable?") as text
+		var/somevar = href_list["var_name"]
+		if (!somevar)
+			somevar = input(usr, "Modify what global variable?") as text
 		if (global.vars:Find(somevar)) // prevents runtimes
 			var/thing = global.vars[somevar]
 			if (isdatum(thing) || isclient(thing) || islist(thing))
@@ -716,10 +720,15 @@
 						global.vars[somevar] = input(usr, "What text?") as text
 					if ("num")
 						global.vars[somevar] = input(usr, "What num?") as num
+					else
+						return
+				log_admin("[key_name(usr)] set global [somevar] to [global.vars[somevar]]")
 
 	else if (href_list["modify_world_var"])
 		if (!check_rights(R_DEBUG))	return
-		var/somevar = input(usr, "Modify what world variable?") as text
+		var/somevar = href_list["var_name"]
+		if (!somevar)
+			somevar = input(usr, "Modify what world variable?") as text
 		if (new_z_dimension_variable(somevar))
 			to_chat(usr, "World dimensions cannot be edited directly. Use the reviewed level allocator; existing saves are never shrunk to meet a budget.")
 			return
@@ -739,6 +748,24 @@
 						world.vars[somevar] = input(usr, "What text?") as text
 					if ("num")
 						world.vars[somevar] = input(usr, "What num?") as num
+					else
+						return
+				log_admin("[key_name(usr)] set world.[somevar] to [world.vars[somevar]]")
+
+	else if (href_list["var_browser"])
+		var_browser_show(href_list["var_browser"] == "world")
+
+	else if (href_list["var_browser_view"])
+		var_browser_view(href_list["var_browser_view"] == "world", href_list["var_name"])
+
+	else if (href_list["gp_proc_target"])
+		usr.client.game_panel_proc_target()
+
+	else if (href_list["gp_debug_menu"])
+		usr.client.proc_browser_debug_menu()
+
+	else if (href_list["gp_global_procs"])
+		usr.client.proc_browser_global()
 
 	else if (href_list["object_list"])			//this is the laggiest thing ever
 		if (!check_rights(R_SPAWN))	return

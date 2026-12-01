@@ -47,6 +47,13 @@ h2 small{font:normal 8pt Verdana,sans-serif;color:#5b6470}
 .x.e{color:#a3a9b2;font-size:8pt;font-style:italic}
 #none{padding:28px 10px;text-align:center;color:#5b6470}
 footer{flex:none;padding:3px 10px;background:#e8ebf0;border-top:1px solid #c9ced6;color:#5b6470;font-size:8pt}
+.v .n{flex-wrap:nowrap;align-items:center}
+.v .n b{flex:0 1 auto;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Consolas,"Lucida Console",monospace;font-size:8pt;color:#3d444d}
+.w.e{color:#a3a9b2;font-style:italic}
+.v .t{flex:none;margin-left:0}
+.eb{flex:none;font-size:8pt;line-height:1.3;padding:0 7px;background:#fff}
+.eb:hover{background:#2a5db0;border-color:#234f96;color:#fff}
 kbd{font:8pt Consolas,monospace;background:#fff;border:1px solid #c0c5cd;border-radius:2px;padding:0 3px}
 </style>
 </head>
@@ -56,17 +63,33 @@ kbd{font:8pt Consolas,monospace;background:#fff;border:1px solid #c0c5cd;border-
 <div id="sub"></div>
 <div class="bar">
 <input id="q" type="text" placeholder="Search name, description, arguments..." autocomplete="off" spellcheck="false">
-<label><input id="od" type="checkbox">Only described</label>
+<label id="odl"><input id="od" type="checkbox">Only described</label>
 <label><input id="fl" type="checkbox">Flat A-Z list</label>
 <button id="ca" type="button">Collapse all</button>
 <button id="m" type="button">Call by name...</button>
 </div>
 </header>
 <div id="list" tabindex="-1"></div>
-<footer><kbd>Up</kbd> <kbd>Down</kbd> select - <kbd>Enter</kbd> or click to call - <kbd>Esc</kbd> clear search</footer>
+<footer id="ft"><kbd>Up</kbd> <kbd>Down</kbd> select - <kbd>Enter</kbd> or click to call - <kbd>Esc</kbd> clear search</footer>
 <script>
 const DATA = /*PROC_BROWSER_DATA*/null;
-const D = DATA || {title:"Airlock (/obj/structure/door/airlock)",subtitle:"Sample data - template preview",mode:"procs",manual:"#manual",group_label:"Defined on",rows:[
+const SAMPLE_VARS = {title:"Global Variable Browser",subtitle:"Sample data - template preview",mode:"vars",manual:"#manual",group_label:"Kind",rows:[
+{n:"master_controller",t:"Datum",k:"Datum",x:"/datum/controller/game_controller",h:"#v1",e:""},
+{n:"ticker",t:"Datum",k:"Datum",x:"/datum/controller/gameticker",h:"#v2",e:""},
+{n:"map",t:"Datum",k:"Datum",x:"/obj/map_metadata/nomads_continental (Nomads Continental)",h:"#v3",e:""},
+{n:"player_list",t:"List",k:"List",x:"/list (42): /mob/living/human (Aldric Thorne), /mob/living/human (Mira Voss), /mob/observer/ghost (Bren), ...",h:"#v4",e:"#e4"},
+{n:"clients",t:"List",k:"List",x:"/list (45)",h:"#v5",e:"#e5"},
+{n:"admin_verbs_default",t:"List",k:"List",x:"/list (18): /client/proc/deadmin_self, /client/proc/hide_verbs, ...",h:"#v6",e:"#e6"},
+{n:"round_progressing",t:"Number",k:"Number",x:"1",h:"#v7",e:"#e7"},
+{n:"season_cycle_minutes",t:"Number",k:"Number",x:"90",h:"#v8",e:"#e8"},
+{n:"global_ooc_enabled",t:"Number",k:"Number",x:"0",h:"#v9",e:"#e9"},
+{n:"join_motd",t:"Text",k:"Text",x:"\"<h2>Welcome to Civilization 13!</h2>Read the rules before you join the round and ask in LOOC if you are lost.\"",h:"#v10",e:"#e10"},
+{n:"season",t:"Text",k:"Text",x:"\"SPRING\"",h:"#v11",e:"#e11"},
+{n:"custom_event_msg",t:"Null",k:"Null",x:"null",h:"#v12",e:"#e12"},
+{n:"next_map_override",t:"Null",k:"Null",x:"null",h:"#v13",e:"#e13"},
+{n:"default_mob_type",t:"Type path",k:"Type path",x:"/mob/living/human",h:"#v14",e:"#e14"},
+{n:"world_log_file",t:"Other",k:"Other",x:"file(\"data/logs/2026/12-01.log\")",h:"#v15",e:""}]};
+const D = DATA || (/[?&#]vars\b/.test(window.location.search + window.location.hash) ? SAMPLE_VARS : null) || {title:"Airlock (/obj/structure/door/airlock)",subtitle:"Sample data - template preview",mode:"procs",manual:"#manual",group_label:"Defined on",rows:[
 {n:"open",d:"",t:"/obj/structure/door",k:"proc",a:"forced = FALSE, mob/user",x:"Opens the door, playing its sound and animation.",h:"#open"},
 {n:"close",d:"",t:"/obj/structure/door",k:"proc",a:"forced = FALSE",x:"Closes the door unless something blocks the doorway.",h:"#close"},
 {n:"toggle_lock",d:"Toggle Lock",t:"/obj/structure/door",k:"verb",a:"",x:"",h:"#lock"},
@@ -76,7 +99,8 @@ const D = DATA || {title:"Airlock (/obj/structure/door/airlock)",subtitle:"Sampl
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const R = Array.isArray(D.rows) ? D.rows : [];
-const noun = D.mode == "verbs" ? "verb" : "proc";
+const VARS = D.mode == "vars";
+const noun = VARS ? "variable" : D.mode == "verbs" ? "verb" : "proc";
 const plural = n => n + " " + noun + (n == 1 ? "" : "s");
 const byName = (a, b) => a.n < b.n ? -1 : a.n > b.n ? 1 : 0;
 const collapsed = new Set();
@@ -85,12 +109,18 @@ let G = [], vis = [], sel = null, described = 0;
 R.forEach((r, i) => {
 	r.i = i;
 	r.u = r.a == null; // arguments unknown: the proc has no index entry yet
-	for (const f of ["n", "d", "t", "a", "x", "h"]) r[f] = r[f] == null ? "" : String(r[f]);
+	for (const f of ["n", "d", "t", "a", "x", "h", "e"]) r[f] = r[f] == null ? "" : String(r[f]);
 	r.q = (r.n + "\n" + r.d + "\n" + r.x + "\n" + r.a).toLowerCase();
+	if (VARS) r.q = (r.n + "\n" + r.x).toLowerCase();
 	if (r.x) described++;
 });
 
 function rowHtml(r, flat) {
+	if (VARS) return '<div class="r v" data-i="' + r.i + '"><div class="n"><b title="' + esc(r.n) + '">' + esc(r.n) + '</b>'
+		+ '<span class="w' + (r.x ? '" title="' + esc(r.x) + '">' + esc(r.x) : ' e">(empty)') + '</span>'
+		+ (flat && r.t ? '<span class="t">' + esc(r.t) + '</span>' : '')
+		+ (r.e ? '<button class="eb" type="button" tabindex="-1" title="Edit ' + esc(r.n) + ' (Shift+Enter)">Edit</button>' : '')
+		+ '</div></div>';
 	return '<div class="r" data-i="' + r.i + '"><div class="n"><b>' + esc(r.n) + '</b>' + (r.u ? '' : '<span class="a">(' + esc(r.a) + ')</span>')
 		+ (r.k == "verb" ? '<span class="k">verb</span>' : '')
 		+ (r.d && r.d != r.n ? '<span class="d">' + esc(r.d) + '</span>' : '')
@@ -150,7 +180,7 @@ function filter() {
 		g.el.classList.toggle("h", !n);
 		if (g.em) g.em.textContent = n == g.rows.length ? n : n + " of " + g.rows.length;
 	}
-	$("cnt").textContent = (shown == R.length ? "" : shown + " of ") + plural(R.length) + ", " + described + " described";
+	$("cnt").textContent = (shown == R.length ? "" : shown + " of ") + plural(R.length) + (VARS ? "" : ", " + described + " described");
 	const none = $("none");
 	none.classList.toggle("h", shown > 0);
 	none.textContent = R.length ? "No " + noun + "s match this filter." : "Nothing to show.";
@@ -164,6 +194,7 @@ function select(e, scroll) {
 	if (e) { e.classList.add("s"); if (scroll) e.scrollIntoView({block: "nearest"}); }
 }
 function go(e) { if (e && e.r.h) window.location.href = e.r.h; }
+function edit(e) { if (e && e.r.e) window.location.href = e.r.e; }
 function setCollapsed(g, c) {
 	g.el.classList.toggle("c", c);
 	if (c) collapsed.add(g.name); else collapsed.delete(g.name);
@@ -186,6 +217,7 @@ $("list").addEventListener("click", ev => {
 		return filter();
 	}
 	const e = ev.target.closest(".r");
+	if (e && ev.target.closest(".eb")) { ev.stopPropagation(); select(e); return edit(e); }
 	if (e) { select(e); go(e); }
 });
 document.addEventListener("keydown", ev => {
@@ -200,7 +232,7 @@ document.addEventListener("keydown", ev => {
 	} else if (k == "Enter") {
 		if (tag == "BUTTON" || (tag == "INPUT" && !inQ)) return;
 		clearTimeout(timer); filter();
-		go(sel);
+		if (VARS && ev.shiftKey) edit(sel); else go(sel);
 		ev.preventDefault();
 	} else if (k == "Escape") {
 		if ($("q").value) { $("q").value = ""; filter(); }
@@ -215,6 +247,12 @@ $("sub").textContent = D.subtitle || "";
 document.title = D.title || "Proc Browser";
 if (D.manual) $("m").addEventListener("click", () => { window.location.href = D.manual; });
 else $("m").style.display = "none";
+if (VARS) {
+	$("odl").style.display = "none";
+	$("m").textContent = "By name...";
+	$("q").placeholder = "Search name or value...";
+	$("ft").innerHTML = '<kbd>Up</kbd> <kbd>Down</kbd> select - <kbd>Enter</kbd> or click to view - <kbd>Shift</kbd>+<kbd>Enter</kbd> edit - <kbd>Esc</kbd> clear search';
+}
 build();
 $("q").focus();
 </script>
