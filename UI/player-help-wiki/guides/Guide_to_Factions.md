@@ -224,6 +224,7 @@ In the wider world, factions can join into a **nation** with **Nation** on the *
 - **Secede:** leave at any time (some governments ask for notice). You cannot reapply for 3 days.
 - **Size:** a nation holds 3 factions, raised to 4, 6 or 8 by a **nation assembly** (30 planks) and some governments.
 - **Money:** members can vote to adopt one member's coin as the common money.
+- **Flag:** the leaders of the head faction (or the ruler, under a government with one) choose a national flag under **Nation > National flag**: a charge in one colour on a field of another. Any citizen standing beside a free-standing banner of their faction can choose **Nation > Raise the national flag** to turn it into the nation's flag. **Check Faction List** shows which nation each faction belongs to.
 
 **Why it matters for land:** a nation's factions pool their stake and share the 3-province cap, and treaties decide who may fight over provinces.
 
