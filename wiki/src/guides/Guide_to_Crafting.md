@@ -501,6 +501,7 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 | Weapon assembly workbench | 10 soft wood | Spear, battle axe or throwing axe | Matching anvil or mold head and a handle |
 | Fletcher's bench | 10 soft wood (arrow-shaft research) | Arrows or crossbow bolts | One bare shaft and one arrowhead or sharpened flint |
 | Bowyer's bench | 10 soft wood (archery research) | Primitive bow, shortbow, longbow or composite bow | A wood stave, a bowstring, and bone and sinew for a composite bow |
+| Armourer's bench | 10 soft wood (Mail & Plate research) | Fits armor to a wearer or rebuilds worn armor | 2 leather to fit; the piece's own metal, leather or cloth to rebuild |
 | Toolsmith's bench | 10 iron (iron-anvil research) | Hatchet, pickaxe, shovel, spear, throwing axe or battle axe | Smelted metal (2 for a shovel, 8 for a battle axe, 3 otherwise) and 1 soft wood |
 | Casting foundry | 20 steel (steel-anvil research) | Hatchet, pickaxe, shovel, spear or throwing axe | The same metal, as molten metal from a blacksmith pot or jug, and 1 soft wood |
 
@@ -511,6 +512,8 @@ Each of these stations is set to one recipe at a time. Click it with an empty ha
 **Bowyer's bench.** Pick a bow, then load one stack of stave wood (logs, hardwood logs, planks or bamboo) and one bowstring (sinew, catgut, or flax or hemp yarn). A primitive bow or shortbow takes 6 stave, a longbow 10, and a composite bow 4 stave plus 2 bone and 2 sinew for its backing. Every bow also takes one string. **Make bow** takes about 10 seconds plus a moment per stave unit, and the bow is left beside the bench.
 
 What the bow is made of sets its **draw**. Hardwood pulls hardest, then bamboo, then plain logs, and planks are weakest because they are sawn across the grain. Sinew and catgut strings pull harder than flax, and hemp is weakest. A bone-and-sinew backing adds a lot more. A heavier draw adds arrow damage but takes longer to draw, and a light draw is quicker but hits softer. Examine a bench-made bow to see its stave, string and draw. Bows made by hand work as before.
+
+**Armourer's bench.** Fits a piece of armor to one character, who is then slowed less by it, or rebuilds worn armor to full condition. See [the armor guide](Guide_to_Armor.md#the-armourers-bench).
 
 **Toolsmith's bench.** A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can't take iron and steel needs a steel-faced or steel anvil. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then **Make tools**. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head's era limit.
 
